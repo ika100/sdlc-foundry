@@ -74,6 +74,7 @@ tasks:
     covers: [AC-225.1, AC-225.2, AC-225.3, AC-225.5, AC-225.6]
     parallel_safe: true
     depends_on: [t2, t3, t4]
+    done: true
   - id: c6
     title: "[pr1] Mark, run and fix blocks; check statements: README, landing and the other site pages"
     files: [README.md, site/src/content/docs/index.mdx, site/src/content/docs/compare.md, site/src/content/docs/problem.md, site/src/content/docs/value.md, site/src/content/docs/vision/index.md, docs/specs/225-reader-docs-whose-samples-run-and-that/record/pages-other.md]
