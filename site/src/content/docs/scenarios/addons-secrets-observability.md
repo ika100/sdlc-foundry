@@ -20,6 +20,7 @@ In the GitOps repository, declare the resources, then the components that use th
 
 Each command opens one pull request with the `system.yaml` change and the rendered manifests. Observability is a setting of the environment, not a resource: add `observability: {ui: lgtm}` under `environments.dev` in `system.yaml`. Merge the pull requests, then locally:
 
+<!-- sample: manual: needs the local cluster, a Claude Code session and a secret prompt -->
 ```bash
 devbox run cluster-up                                         # installs the operators the declarations need
 /instance:secret set shop-api/dev shop-api-stripe STRIPE_KEY  # hidden prompt; the value goes to the local secret store only
