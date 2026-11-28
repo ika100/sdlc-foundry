@@ -2152,7 +2152,7 @@ step "Doc blocks of the reader pages (e2e markers)"
 doc_log="$work/doc-blocks.log"
 export LOCAL_CLUSTER=$cluster WITH_ARGO=0 REGISTRY_PORT=$regport
 doc_rc=0
-python3 "$root/scripts/docsamples_run.py" --mode e2e --work "$work" --system e2e --port "$port" > "$doc_log" 2>&1 || doc_rc=$?
+uv run -q --with-requirements "$root/requirements-test.txt" python "$root/scripts/docsamples_run.py" --mode e2e --work "$work" --system e2e --port "$port" > "$doc_log" 2>&1 || doc_rc=$?
 cat "$doc_log"
 [ "$doc_rc" = 0 ] || fail "doc block $(sed -n 's/^FAIL //p' "$doc_log" | head -1)"
 fi  # end part
