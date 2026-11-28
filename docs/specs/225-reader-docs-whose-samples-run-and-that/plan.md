@@ -25,6 +25,7 @@ tasks:
     covers: [AC-225.2, AC-225.3]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: "[pr1] check-docs code references: cplat subcommands and flags, shapes, plugin:agent, generated shape and starter lists"
     files: [scripts/docrefs.py, scripts/check-docs.py]
