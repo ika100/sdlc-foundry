@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Check that the user-facing docs name only things that exist (spec 161, CI guard, `quality`, `ci-local`).
 
-  check-docs.py [--strict] [PATH...]   default: the user-facing pages (README, docs/*.md guides, hand-written site pages, plugin READMEs)
+  check-docs.py [--strict] [--write-generated] [PATH...]   default: the user-facing pages (README, docs/*.md guides, hand-written site pages, plugin READMEs)
 
 The reader pages (scripts/docsamples.py) also get the rule `samples` (spec 225): each shell, console or YAML block carries a
-sample marker. Rules in `ADVISORY` print as `WARN` and are not counted; `--strict` counts them.
+sample marker, and the rule `code-refs` (spec 225, scripts/docrefs.py): cplat subcommands and flags, shape ids and
+`<plugin>:<agent>` names exist, and the `<!-- generated: shapes|starter -->` lists are current (`--write-generated`
+rewrites them). Rules in `ADVISORY` print as `WARN` and are not counted; `--strict` counts them.
 
 For every page it checks: each `/<plugin>:<command>` exists and is not a tombstone, each `--flag` written after a command in
 code is in the command's usage line, each `/plugin install <name>@sdlc-foundry` names a plugin that is more than tombstones,
@@ -30,6 +32,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "cplat"))
 import plugin_set  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "scripts"))
+import docrefs  # noqa: E402
 import docsamples  # noqa: E402
 from docsamples import SITE_GENERATED, check_manifest  # noqa: E402,F401
 
@@ -39,7 +42,7 @@ STARTER = tuple(
     for d in json.loads((ROOT / "plugins" / plugin_set.STARTER / ".claude-plugin" / "plugin.json").read_text())["dependencies"])
 SITE = ROOT / "site" / "src" / "content" / "docs"
 # rules whose problems print as WARN and are not counted until their pages are marked (spec 225); --strict counts them
-ADVISORY = {"samples"}
+ADVISORY = {"samples", "code-refs"}
 DOCS_SKIPPED = {"CHANGELOG.md", "backlog.md"}
 # recipes a repo defines itself (repo-owned companions, ADR-031)
 OWN_RECIPES = {"ci-extra"}
@@ -116,6 +119,8 @@ def check_page_rules(f: Path, cmds, plugins, known_recipes) -> list[tuple[str, s
     if f.resolve() in READERS:
         seen = {t for _, t in out}
         out += [("samples", p) for p in docsamples.check_samples(f, f.relative_to(ROOT).as_posix()) if p not in seen]
+        rel = f.relative_to(ROOT).as_posix()
+        out += [("code-refs", p) for p in docrefs.check_refs(f, rel, known_recipes, STARTER) if p not in seen]
     return out
 
 
@@ -195,7 +200,12 @@ def check_base(f: Path, cmds, plugins, known_recipes) -> list[str]:
 
 def main(argv: list[str]) -> int:
     strict = "--strict" in argv
-    argv = [a for a in argv if a != "--strict"]
+    write = "--write-generated" in argv
+    argv = [a for a in argv if a not in ("--strict", "--write-generated")]
+    if write:
+        for f in sorted(READERS):
+            if docrefs.write_generated(f, STARTER):
+                print(f"wrote {f.relative_to(ROOT).as_posix()}")
     cmds = commands()
     plugins, known = live_plugins(cmds), recipes()
     found = [p for f in pages(argv, plugins) for p in check_page_rules(f, cmds, plugins, known)]
