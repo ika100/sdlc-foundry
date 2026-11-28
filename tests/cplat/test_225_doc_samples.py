@@ -436,6 +436,8 @@ def record_commit():
 def blocks_at(commit, tmp_path):
     """(rel page, block) of every reader page as it was at the commit of the run, so later edits do not turn the record red."""
     ds = load_script("docsamples")
+    known = subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=ROOT, capture_output=True)
+    assert known.returncode == 0, f"record commit {commit} is not in this clone; pin the record to a commit on main"
     found = []
     for p in ds.reader_pages():
         rel = p.relative_to(ROOT).as_posix()

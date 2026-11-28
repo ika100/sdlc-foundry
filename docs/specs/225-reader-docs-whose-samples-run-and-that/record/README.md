@@ -1,6 +1,6 @@
 # Verification record of the real run (spec 225, task r1)
 
-- Platform version: 5.30.0 (latest released in `docs/CHANGELOG.md`), run on commit `e82436c7` of the spec 225 branch.
+- Platform version: 5.30.0 (latest released in `docs/CHANGELOG.md`), pinned to commit `27305368` on `main` (the squash merge of #1132). The run itself was on `e82436c7` of the spec 225 branch, whose reader pages are the same.
 - Date: 2026-11-28.
 - Machine: macOS (Apple silicon), Docker Desktop, k3d 5.9.0 (k3s 1.32.5).
 
