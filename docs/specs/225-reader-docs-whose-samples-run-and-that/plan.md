@@ -59,6 +59,7 @@ tasks:
     covers: [AC-225.1, AC-225.2, AC-225.3, AC-225.5, AC-225.6]
     parallel_safe: true
     depends_on: [t2, t3, t4]
+    done: true
   - id: c4
     title: "[pr1] Mark, run and fix blocks; check statements: docs guides A to M"
     files: [docs/ADOPTING.md, docs/ARCHITECTURE.md, docs/BACKUP-AND-RESTORE.md, docs/CLUSTERS.md, docs/DOMAIN-MODEL.md, docs/HOW-IT-WORKS.md, docs/autonomy.md, docs/console.md, docs/dispatch.md, docs/specs/225-reader-docs-whose-samples-run-and-that/record/pages-guides-a-m.md]
