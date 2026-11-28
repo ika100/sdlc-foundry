@@ -32,6 +32,7 @@ tasks:
     covers: [AC-225.6]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: "[pr1] Cluster e2e runs the e2e doc blocks in page order and prints their count"
     files: [tests/e2e/run.sh]
