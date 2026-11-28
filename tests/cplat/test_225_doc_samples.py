@@ -98,8 +98,9 @@ def test_an_unmarked_block_fails_with_file_and_line_ac_225_1(tmp_path, lang):  #
 
 
 def test_other_languages_need_no_marker_ac_225_1(tmp_path):  # AC-225.1
-    rc, out = strict(mini_root(tmp_path), page_of(fence("text", "hello"), fence("json", "{}")))
-    assert rc == 0, out
+    # one page: text and json blocks pass unmarked, the unmarked bash block is the only problem
+    rc, out = strict(mini_root(tmp_path), page_of(fence("text", "hello"), fence("json", "{}"), fence("bash", "echo hi")))
+    assert rc == 1 and out.count("has no sample marker") == 1 and "bash block has no sample marker" in out, out
 
 
 def test_every_marker_kind_is_accepted_ac_225_1(tmp_path):  # AC-225.1
@@ -519,8 +520,10 @@ def test_a_flag_the_parser_does_not_accept_fails_ac_225_6(tmp_path):  # AC-225.6
 def test_real_commands_flags_and_help_pass_ac_225_6(tmp_path):  # AC-225.6
     body = ("cplat system new <manifest> --no-github\ncplat system status\ncplat runs\n"
             "cplat quiet test-fast\ncplat system ship --help\ncplat component add <name> | cat")
-    rc, out = strict(mini_root(tmp_path), page_of(fence("bash", body, "illustration")))
-    assert rc == 0, out
+    # the real references pass; the one bad flag on the same page is the only problem
+    rc, out = strict(mini_root(tmp_path), page_of(fence("bash", body + "\ncplat system status --no-such-flag", "illustration")))
+    problems = [line for line in out.splitlines() if line.startswith("docs/page.md:")]
+    assert rc == 1 and len(problems) == 1 and "--no-such-flag" in problems[0], out
 
 
 @pytest.mark.parametrize("snippet, found", [
@@ -534,8 +537,10 @@ def test_an_unknown_shape_fails_with_the_registry_ids_ac_225_6(tmp_path, snippet
 
 
 def test_a_registered_shape_passes_ac_225_6(tmp_path):  # AC-225.6
-    rc, out = strict(mini_root(tmp_path), "# Page\n\nA lead.\n\nUse `service-python` or `templates/library-python`.\n")
-    assert rc == 0, out
+    page = "# Page\n\nA lead.\n\nUse `service-python` or `templates/library-python`, not `service-cobol`.\n"
+    rc, out = strict(mini_root(tmp_path), page)
+    problems = [line for line in out.splitlines() if line.startswith("docs/page.md:")]
+    assert rc == 1 and len(problems) == 1 and "shape service-cobol is not in shapes.yml" in problems[0], out
 
 
 def test_a_plugin_agent_that_does_not_exist_fails_ac_225_6(tmp_path):  # AC-225.6
