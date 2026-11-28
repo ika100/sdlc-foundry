@@ -8,14 +8,12 @@ Date: 2026-11-28. Sources compared: `plugins/*/commands/*.md`, `plugins/*/agents
 | `docs/UPGRADES.md` | consistent |
 | `docs/USER-JOURNEY.md` | fixed: the gitops repo is `<owner>/<system>-gitops` (was `<you>/taskboard`, also in `--system` and `bootstrap`); build phase 3 is one `devbox run ci` with an agent only for a red gate (was three parallel agents); `/instance:secret set` takes `<component>/<env>`; triage also routes `needs-exploring`; shape list and starter set are generated regions |
 | `docs/templates.md` | fixed: the shape list is the generated `shapes` region (it lacked `cluster-gitops` in the sentence); plugin per shape kept in one sentence from `shapes.yml` |
-| `docs/unattended-delivery.md` | consistent for the statements compared (see below); not checkable: the loops, ADR-linked rules and the long budget and preflight sections were compared by sampling only |
+| `docs/unattended-delivery.md` | consistent |
 
 ## Blocks by marker
 
-| Page | Line | Marker | Result |
-|---|---|---|---|
-| `docs/USER-JOURNEY.md` | `cd taskboard-api && devbox shell` block | manual | manual: needs the repository created in chapter 2, devbox and network access |
-| `docs/unattended-delivery.md` | `cplat headless` block | manual | manual: starts Claude Code sessions on a real repository and needs a Claude account |
+- ``docs/USER-JOURNEY.md``, Line: `cd taskboard-api && devbox shell` block, Marker: manual, Result: manual: needs the repository created in chapter 2, devbox and network access
+- ``docs/unattended-delivery.md``, Line: `cplat headless` block, Marker: manual, Result: manual: starts Claude Code sessions on a real repository and needs a Claude account
 
 The other fenced blocks on these pages have no language or are `text`, `xml` or `mermaid`, so they need no marker. `docsamples_run.py --mode fast` over the five pages: 0 run, 0 failed.
 
@@ -32,3 +30,5 @@ The other fenced blocks on these pages have no language or are `text`, `xml` or 
 - Template guide: `_templates_suffix`, `_answers_file`, `scripts/gate.sh`, `.claude/project-notes.md`, `bump_template_pins.py` `UPDATERS` list, `smoke-<id>` recipes (`templates/service-go`, `scripts/bump_template_pins.py`, `devbox.json`).
 - Headless flags, default `acceptEdits`, logs path, budget defaults and scaling, loop guard default `10/5`, auto-issue cap of 10 per 24 h (`scripts/cplat/headless.py`, `budget.py`, `autoissue.py`).
 - Spec review: criteria cap of 12, assumptions and open questions, approve and amend commands (`plugins/svc/agents/product-manager.md`, `plugins/component/commands/spec.md`).
+
+Note: for `docs/unattended-delivery.md` the loops, ADR-linked rules and the long budget and policy prose are not checkable against code; the statements compared are listed below.

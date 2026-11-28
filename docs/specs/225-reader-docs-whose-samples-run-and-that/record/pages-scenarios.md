@@ -2,17 +2,17 @@
 
 | Page | Result |
 |---|---|
-| scenarios/addons-secrets-observability.md | consistent; one bash block marked manual |
-| scenarios/adopt-existing.md | consistent |
-| scenarios/backup-and-restore.md | consistent |
-| scenarios/build-a-feature.md | fixed: the shape list named Python, Java, Go and Next.js; it now adds TypeScript and .NET |
-| scenarios/extend-the-platform.md | fixed: Redis is no longer missing (the `cache` type is Valkey); `detection` added to the registry fields; `detect-shape.sh` has two lists; resource types are `RESOURCE_TYPES` in `render.py` |
-| scenarios/harden-for-audit.md | fixed: "the Postgres resource has no backup policy" is wrong since database backups exist; it now points to the backup scenario |
-| scenarios/index.md | consistent |
-| scenarios/own-clusters.md | consistent; one bash block marked manual |
-| scenarios/project-management-app.md | consistent; slash command blocks are `text`, not run |
-| scenarios/promote-safely.md | fixed: `--accept-digest-mismatch` reason is a sentence of 3 or more words |
-| scenarios/ship-a-product.md | consistent; `shop.yml` is a `fast` block (valid manifest), `cluster-up` is manual |
+| `site/src/content/docs/scenarios/addons-secrets-observability.md` | consistent |
+| `site/src/content/docs/scenarios/adopt-existing.md` | consistent |
+| `site/src/content/docs/scenarios/backup-and-restore.md` | consistent |
+| `site/src/content/docs/scenarios/build-a-feature.md` | fixed: the shape list named Python, Java, Go and Next.js; it now adds TypeScript and .NET |
+| `site/src/content/docs/scenarios/extend-the-platform.md` | fixed: Redis is no longer missing (the `cache` type is Valkey); `detection` added to the registry fields; `detect-shape.sh` has two lists; resource types are `RESOURCE_TYPES` in `render.py` |
+| `site/src/content/docs/scenarios/harden-for-audit.md` | fixed: "the Postgres resource has no backup policy" is wrong since database backups exist; it now points to the backup scenario |
+| `site/src/content/docs/scenarios/index.md` | consistent |
+| `site/src/content/docs/scenarios/own-clusters.md` | consistent |
+| `site/src/content/docs/scenarios/project-management-app.md` | consistent |
+| `site/src/content/docs/scenarios/promote-safely.md` | fixed: `--accept-digest-mismatch` reason is a sentence of 3 or more words |
+| `site/src/content/docs/scenarios/ship-a-product.md` | consistent |
 
 Blocks: fast 1 (`ship-a-product.md` shop.yml), manual 3 (`cluster-up` twice, `bootstrap`). The slash-command blocks are `text` fences and need no marker.
 

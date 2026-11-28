@@ -10,11 +10,9 @@ Platform 5.30.0, branch of spec 225, 2026-11-28.
 
 ## Blocks
 
-| Page | Markers |
-|---|---|
-| QUICKSTART | 1 illustration (`taskboard.yaml`, has `<your-github-user>`), 4 manual (cluster-up, two curl, clean-up) |
-| local-cluster | 3 manual (cluster commands, `LOCAL_HTTP_PORT` example), 1 illustration (kubectl with `<app>`) |
-| watch-a-run | none |
+- `QUICKSTART`, Markers: 1 illustration (`taskboard.yaml`, has `<your-github-user>`), 4 manual (cluster-up, two curl, clean-up)
+- `local-cluster`, Markers: 3 manual (cluster commands, `LOCAL_HTTP_PORT` example), 1 illustration (kubectl with `<app>`)
+- `watch-a-run`, Markers: none
 
 No `fast` or `e2e` block: every command needs Docker, GitHub or the shipped repositories. No `output` block.
 

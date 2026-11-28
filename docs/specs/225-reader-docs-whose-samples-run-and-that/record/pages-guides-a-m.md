@@ -4,26 +4,24 @@ Platform version: latest released section of `docs/CHANGELOG.md`, branch of spec
 
 | Page | Result |
 |---|---|
-| docs/ADOPTING.md | fixed: `cplat smoke` of the 4.7 table no longer in a code span (is `cplat instance verify`); `/component:new` options completed (`--public`, `--no-github`, `--dir`, `--data`, `--dry-run`, `--org` default); topic purpose corrected; "four things differ" counted five; command and agent list after adoption completed |
-| docs/ARCHITECTURE.md | fixed: plugin list (was seven 4.x plugins), `/svc:*` orchestrators, `promote` agent that does not exist, ApplicationSet discovery by GitHub topic (now generated list generators), platform GitOps repo (now cluster repo), shape list lacks `cluster-gitops` |
-| docs/BACKUP-AND-RESTORE.md | consistent |
-| docs/CLUSTERS.md | consistent |
-| docs/DOMAIN-MODEL.md | consistent (command table checked against plugin command files) |
-| docs/HOW-IT-WORKS.md | fixed: diagram label named 4.x plugins; resources paragraph said backups are not provided (they are; pooling is not) and named only postgres |
-| docs/autonomy.md | consistent |
-| docs/console.md | consistent (no screenshots changed; stages, keys and start commands compared) |
-| docs/dispatch.md | consistent |
+| `docs/ADOPTING.md` | fixed: `cplat smoke` of the 4.7 table no longer in a code span (is `cplat instance verify`); `/component:new` options completed (`--public`, `--no-github`, `--dir`, `--data`, `--dry-run`, `--org` default); topic purpose corrected; "four things differ" counted five; command and agent list after adoption completed |
+| `docs/ARCHITECTURE.md` | fixed: plugin list (was seven 4.x plugins), `/svc:*` orchestrators, `promote` agent that does not exist, ApplicationSet discovery by GitHub topic (now generated list generators), platform GitOps repo (now cluster repo), shape list lacks `cluster-gitops` |
+| `docs/BACKUP-AND-RESTORE.md` | consistent |
+| `docs/CLUSTERS.md` | consistent |
+| `docs/DOMAIN-MODEL.md` | consistent |
+| `docs/HOW-IT-WORKS.md` | fixed: diagram label named 4.x plugins; resources paragraph said backups are not provided (they are; pooling is not) and named only postgres |
+| `docs/autonomy.md` | consistent |
+| `docs/console.md` | consistent |
+| `docs/dispatch.md` | consistent |
 
 ## Blocks by marker
 
-| Page | fast | illustration | manual |
-|---|---|---|---|
-| ADOPTING.md | 1 (manifest, `file=manifest.yaml`) | 1 (`.copier-answers.yml` with placeholders) | 1 (removes in-tree agents of an existing repo) |
-| BACKUP-AND-RESTORE.md | 0 | 1 | 0 |
-| DOMAIN-MODEL.md | 0 | 5 | 0 |
-| autonomy.md | 0 | 1 | 1 (slash commands in Claude Code) |
-| console.md | 0 | 1 | 0 |
-| dispatch.md | 0 | 2 | 0 |
+- `ADOPTING.md`, fast: 1 (manifest, `file=manifest.yaml`), illustration: 1 (`.copier-answers.yml` with placeholders), manual: 1 (removes in-tree agents of an existing repo)
+- `BACKUP-AND-RESTORE.md`, fast: 0, illustration: 1, manual: 0
+- `DOMAIN-MODEL.md`, fast: 0, illustration: 5, manual: 0
+- `autonomy.md`, fast: 0, illustration: 1, manual: 1 (slash commands in Claude Code)
+- `console.md`, fast: 0, illustration: 1, manual: 0
+- `dispatch.md`, fast: 0, illustration: 2, manual: 0
 
 ## Statements compared
 

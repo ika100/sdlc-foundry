@@ -2,15 +2,15 @@
 
 | Page | Result |
 |---|---|
-| concepts/addons.md | fixed: Postgres majors said 15 to 18; render.py renders 15 but only 16 to 18 are upgrade targets (15 is deprecated) |
-| concepts/agents.md | consistent |
-| concepts/domain-model.md | fixed: the one `system.yaml` block was unmarked (now `fast`, a valid manifest) |
-| concepts/environments.md | fixed: staging tag was `sha-<first 7>`; promote.py pins `sha-<40-character commit>` |
-| concepts/gitops-model.md | consistent |
-| concepts/guard-rails.md | consistent |
-| concepts/index.md | consistent |
-| concepts/secrets.md | not checkable: the External Secrets behaviour needs a cluster; the declaration modes match render.py |
-| concepts/shapes.md | fixed: `cluster-gitops` was missing from the list; added the generated `shapes` region |
+| `site/src/content/docs/concepts/addons.md` | fixed: Postgres majors said 15 to 18; render.py renders 15 but only 16 to 18 are upgrade targets (15 is deprecated) |
+| `site/src/content/docs/concepts/agents.md` | consistent |
+| `site/src/content/docs/concepts/domain-model.md` | fixed: the one `system.yaml` block was unmarked (now `fast`, a valid manifest) |
+| `site/src/content/docs/concepts/environments.md` | fixed: staging tag was `sha-<first 7>`; promote.py pins `sha-<40-character commit>` |
+| `site/src/content/docs/concepts/gitops-model.md` | consistent |
+| `site/src/content/docs/concepts/guard-rails.md` | consistent |
+| `site/src/content/docs/concepts/index.md` | consistent |
+| `site/src/content/docs/concepts/secrets.md` | not checkable: the External Secrets behaviour needs a cluster; the declaration modes match render.py |
+| `site/src/content/docs/concepts/shapes.md` | fixed: `cluster-gitops` was missing from the list; added the generated `shapes` region |
 
 Blocks: `domain-model.md:37` `fast` (yaml). The `mermaid` block of gitops-model.md needs no marker.
 
