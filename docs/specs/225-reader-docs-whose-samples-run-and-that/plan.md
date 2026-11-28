@@ -95,6 +95,7 @@ tasks:
     covers: [AC-225.4, AC-225.5]
     parallel_safe: false
     depends_on: [e1]
+    done: true
   # ---------------- PR 2: text and readability ----------------
   - id: t6
     title: "[pr2] Readability, replaced-term and glossary first-use rules: docprose.py, wired into check-docs.py (advisory)"
