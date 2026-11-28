@@ -19,7 +19,7 @@ A **shape** is a kind of repo the platform can bootstrap and operate. The shapes
 | `library-java` | java | no | stable |
 <!-- /generated: shapes -->
 
-The plugin of a shape is its `plugin:` in `shapes.yml`: `svc-ts` for `service-typescript` and `library-typescript`, `svc-dotnet` for `service-dotnet` and `library-dotnet`, `svc-java` for `service-java` and `library-java`, `svc-go` for `service-go`, `svc` for the Python shapes, `web` for `web-nextjs`, `system` for `gitops-app` and `cluster` for `cluster-gitops`.
+The plugin of a shape is its `plugin:` in `shapes.yml`: `svc-ts` for the TypeScript services and libraries, `svc-dotnet` for the .NET ones, `svc-java` for the Java ones, `svc-go` for `service-go`, `svc` for the Python shapes, `web` for `web-nextjs`, `system` for `gitops-app` and `cluster` for `cluster-gitops`.
 
 This guide is the contract from [platform-vision §4.1](requirements/platform-vision.md) made concrete; `service-go` and `service-java` are the worked examples (copy their layout), and `web-nextjs` shows a non-Python JS stack. `uv run scripts/shapes.py check` (run in CI) enforces everything marked **[checked]** below.
 
@@ -93,4 +93,4 @@ The `/svc:*` orchestrators route to `<plugin>:<role>` through `cplat shape` (`sc
 
 ## 6. Keeping dependency pins current
 
-Dependabot cannot read `*.jinja` manifests, so the `bump-template-pins` workflow (Mondays, or run it by hand) does it: `scripts/bump_template_pins.py` renders `service-java`, `library-java`, `web-nextjs`, `service-typescript`, `library-typescript`, `service-dotnet`, `library-dotnet` and `service-go`, lets Maven / npm-check-updates / `dotnet list package --highest-minor` / Go bump the rendered manifest (minor and patch only), copies each changed line back into the template when it is literal and unique, and re-renders to verify. The resulting pull request runs the normal smoke tests. To cover a new shape, add an entry to `UPDATERS` in the script. Setup: a repository secret `BUMP_TOKEN` (fine-grained, Contents + Pull requests write) makes CI start for the bot's pull request; without it the PR says to close and reopen it.
+Dependabot cannot read `*.jinja` manifests, so the `bump-template-pins` workflow (Mondays, or run it by hand) does it: `scripts/bump_template_pins.py` renders the Java, TypeScript, .NET and Go shapes and `web-nextjs`, lets Maven / npm-check-updates / `dotnet list package --highest-minor` / Go bump the rendered manifest (minor and patch only), copies each changed line back into the template when it is literal and unique, and re-renders to verify. The resulting pull request runs the normal smoke tests. To cover a new shape, add an entry to `UPDATERS` in the script. Setup: a repository secret `BUMP_TOKEN` (fine-grained, Contents + Pull requests write) makes CI start for the bot's pull request; without it the PR says to close and reopen it.

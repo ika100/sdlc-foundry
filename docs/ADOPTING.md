@@ -48,11 +48,11 @@ components:
 ```
 
 ```
-/system:new manifest.yaml                                                  # GitOps repo my-saas + one repo per component, listed in system.yaml
+/system:new manifest.yaml                                                  # GitOps repo my-saas-gitops + one repo per component, listed in system.yaml
 # in each component repo:
 /component:spec "ping endpoint"                                            # spec with acceptance criteria; answer, approve
 /component:plan 001 && /component:build 001                                # plan → failing tests → coders → QA → verify → PR
-# in the my-saas repo:
+# in the my-saas-gitops repo:
 /instance:promote my-saas-api my-saas-web --to staging                     # pin staging (one PR), Argo reconciles
 /system:spec "add billing" → /system:plan 003 → /system:ship 003          # system spec → criteria per repo → repos built in parallel
 ```
@@ -117,7 +117,7 @@ Both commands route through the marketplace plugins.
 
 If you also want skeleton updates (CI workflow, devbox recipes, Dockerfile, CLAUDE.md) to flow from the platform template via `/platform:update`:
 
-1. Pick your shape's template under `templates/` (`service-python`, `library-python`, `web-nextjs`, `gitops-app`, `service-java`, `library-java`, `service-go`, `service-typescript`, `library-typescript`, `service-dotnet`, `library-dotnet`) and create `.copier-answers.yml` at the repo root recording the answers your repo *would* have given — the questions are the top-level keys of that template's `copier.yml`. For `service-python`:
+1. Pick your shape's template under `templates/` (<!-- generated: shapes -->`service-python`, `library-python`, `web-nextjs`, `gitops-app`, `cluster-gitops`, `service-java`, `service-go`, `service-typescript`, `library-typescript`, `service-dotnet`, `library-dotnet` and `library-java`<!-- /generated: shapes -->) and create `.copier-answers.yml` at the repo root recording the answers your repo *would* have given — the questions are the top-level keys of that template's `copier.yml`. For `service-python`:
 
    <!-- sample: illustration -->
    ```yaml

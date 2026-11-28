@@ -24,9 +24,9 @@ components:
 /system:new shop.yml
 ```
 
-It creates the GitOps repository `shop` and both services from their templates (CI, Dockerfile, `devbox` recipes, agent instructions), protects each `main` with its CI checks, and opens one pull request in `shop` that composes the services. Merge it. (One repository at a time works too: `/component:new shop-api "Catalog and orders API" --type service --lang java --system acme/shop`, then `/component:add shop-api` in `shop`.)
+It creates the GitOps repository `shop-gitops` and both services from their templates (CI, Dockerfile, `devbox` recipes, agent instructions), protects each `main` with its CI checks, and opens one pull request in `shop-gitops` that composes the services. Merge it. (One repository at a time works too: `/component:new shop-api "Catalog and orders API" --type service --lang java --system acme/shop-gitops`, then `/component:add shop-api` in `shop-gitops`.)
 
-Build the first feature across the system, spec first, in `shop`:
+Build the first feature across the system, spec first, in `shop-gitops`:
 
 ```text
 /system:spec "customers browse the catalog and place an order"   # answer its questions, approve
@@ -34,7 +34,7 @@ Build the first feature across the system, spec first, in `shop`:
 /system:ship 001                                                # every repo in plan order, each shipped through its own slice
 ```
 
-The plan also carries the system wiring: exposing `shop-web`, `API_URL` for it, a Postgres database for `shop-api`. `/system:ship` applies that in `shop` first (the PR marked **merge first**), then builds each component from its own slice of the spec. See [Build a feature](/sdlc-foundry/scenarios/build-a-feature/). Merge the pull requests, then run the system locally:
+The plan also carries the system wiring: exposing `shop-web`, `API_URL` for it, a Postgres database for `shop-api`. `/system:ship` applies that in `shop-gitops` first (the PR marked **merge first**), then builds each component from its own slice of the spec. See [Build a feature](/sdlc-foundry/scenarios/build-a-feature/). Merge the pull requests, then run the system locally:
 
 <!-- sample: manual: needs the local cluster and GitHub credentials -->
 ```bash
@@ -47,7 +47,7 @@ To run the whole thing unattended, ship the approved spec:
 /system:ship 001                                                # spec and plan PR merged on green, every repo shipped in plan order
 ```
 
-`/system:ship` runs one `/component:ship` per repository, starting each once the repositories it depends on passed their gate (a service is Synced/Healthy in dev and, if exposed, passes its smoke test). Pull requests in `shop` merge one at a time. A repository that escalates stops only its dependents, and it needs a kube context for the system's cluster ([ADR-042](/sdlc-foundry/reference/adr/042/)).
+`/system:ship` runs one `/component:ship` per repository, starting each once the repositories it depends on passed their gate (a service is Synced/Healthy in dev and, if exposed, passes its smoke test). Pull requests in `shop-gitops` merge one at a time. A repository that escalates stops only its dependents, and it needs a kube context for the system's cluster ([ADR-042](/sdlc-foundry/reference/adr/042/)).
 
 ## What you get
 

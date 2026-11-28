@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-Every repository has a **shape**: `service-python`, `service-java`, `service-go`, `service-typescript`, `service-dotnet`, `web-nextjs`, `library-python`, `library-typescript`, `library-dotnet`, `library-java`, `gitops-app` or `cluster-gitops` (the repository of a cluster, see the [cluster guide](/sdlc-foundry/guides/clusters/)). In the [domain model](/sdlc-foundry/concepts/domain-model/) a shape is a component's `type` and `lang` in `system.yaml` (`service` + `java` is `service-java`, `service` + `typescript` is `service-typescript`, `service` + `csharp` is `service-dotnet`, `website` + `typescript` is `web-nextjs`, `library` + `typescript` is `library-typescript`, `library` + `csharp` is `library-dotnet`); `gitops-app` is the repository of the system itself. The shapes of this version:
+Every repository has a **shape**, one of <!-- generated: shapes -->`service-python`, `library-python`, `web-nextjs`, `gitops-app`, `cluster-gitops`, `service-java`, `service-go`, `service-typescript`, `library-typescript`, `service-dotnet`, `library-dotnet` and `library-java`<!-- /generated: shapes --> (the repository of a cluster, see the [cluster guide](/sdlc-foundry/guides/clusters/)). In the [domain model](/sdlc-foundry/concepts/domain-model/) a shape is a component's `type` and `lang` in `system.yaml` (`service` + `java` is `service-java`, `service` + `typescript` is `service-typescript`, `service` + `csharp` is `service-dotnet`, `website` + `typescript` is `web-nextjs`, `library` + `typescript` is `library-typescript`, `library` + `csharp` is `library-dotnet`); `gitops-app` is the repository of the system itself. The shapes of this version:
 
 <!-- generated: shapes -->
 | Shape | What it is | Deployable | Status |

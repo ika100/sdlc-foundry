@@ -47,7 +47,7 @@ You need Claude Code, `git` and a logged-in `gh`, `uv`, [devbox](https://www.jet
 /plugin install starter@sdlc-foundry
 ```
 
-`starter` installs `shared`, `system`, `component` and `platform`; each plugin can be installed alone (for example `component`, which brings `shared`); plugins bring their dependencies from Claude Code 2.1.311 (`claude update`).
+`starter` installs <!-- generated: starter -->`shared`, `system`, `component` and `platform`<!-- /generated: starter -->; each plugin can be installed alone (for example `component`, which brings `shared`); plugins bring their dependencies from Claude Code 2.1.311 (`claude update`).
 
 Restart Claude Code, run `/platform:doctor`, then:
 
