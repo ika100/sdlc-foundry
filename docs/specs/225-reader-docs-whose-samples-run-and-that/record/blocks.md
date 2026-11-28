@@ -1,6 +1,6 @@
 # Verification record: every marked block
 
-Platform 5.30.0 (latest released in `docs/CHANGELOG.md`), commit `69a36837` of the spec 225 branch, 2026-11-28.
+Platform 5.30.0 (latest released in `docs/CHANGELOG.md`), commit `e82436c7` of the spec 225 branch, 2026-11-28.
 
 Results: `fast` blocks ran in `docsamples_run.py --mode fast` (3 run, 0 failed); `illustration` blocks passed when they parse (`check-docs.py`); `manual` blocks were not run: each needs GitHub, Claude Code, a real cluster or a block before it (the default `cluster-up` reads the GitHub login for Argo CD). No `e2e` or `output` block exists yet.
 
