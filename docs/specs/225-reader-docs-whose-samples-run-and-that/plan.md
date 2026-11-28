@@ -11,12 +11,14 @@ tasks:
     covers: [AC-225.1]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: "[pr1] Site: a manual block shows 'Not run automatically: <reason>' (remark plugin)"
     files: [site/src/plugins/remark-sample-notes.mjs, site/astro.config.mjs, site/src/styles/custom.css]
     covers: [AC-225.1]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: "[pr1] Sample runner docsamples_run.py: fast and e2e execution, normalisation, output comparison"
     files: [scripts/docsamples_run.py]
