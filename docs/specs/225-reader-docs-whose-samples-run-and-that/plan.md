@@ -39,6 +39,7 @@ tasks:
     covers: [AC-225.3]
     parallel_safe: true
     depends_on: [t3]
+    done: true
   - id: c1
     title: "[pr1] Mark, run and fix blocks; check statements: quickstart, local cluster, watch a run"
     files: [docs/QUICKSTART.md, site/src/content/docs/get-started/local-cluster.md, site/src/content/docs/get-started/watch-a-run.mdx, docs/specs/225-reader-docs-whose-samples-run-and-that/record/pages-get-started.md]
