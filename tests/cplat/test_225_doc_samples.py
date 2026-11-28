@@ -5,6 +5,7 @@ next to links to the real plugins, templates and shape registry), so the tests n
 """
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -31,6 +32,10 @@ def mini_root(tmp_path):
         if (ROOT / name).exists():
             (root / name).symlink_to(ROOT / name)
     (root / "docs").mkdir()
+    # the reader pages are the ones sync-docs.mjs publishes, so the fixture pages are listed there
+    (root / "site" / "scripts").mkdir(parents=True)
+    (root / "site" / "scripts" / "sync-docs.mjs").write_text(
+        "export const pages = [\n  { src: 'docs/page.md' },\n  { src: 'docs/shapes.md' },\n]\n")
     (root / "site" / "src" / "content" / "docs").mkdir(parents=True)
     return root
 
@@ -179,11 +184,36 @@ def test_list_cli_prints_markers_as_text_and_json_ac_225_1(tmp_path):  # AC-225.
     assert [r["marker"] for r in only] == ["fast"]
 
 
+NOTE_SCRIPT = """
+import { pathToFileURL } from 'node:url';
+const mod = await import(pathToFileURL(process.argv[1]).href);
+const tree = { type: 'root', children: [
+  { type: 'html', value: '<!-- sample: manual: needs a GitHub account -->' },
+  { type: 'code', lang: 'bash', value: 'gh repo create' },
+  { type: 'html', value: '<!-- sample: fast -->' },
+  { type: 'code', lang: 'bash', value: 'echo hi' },
+] };
+const attacher = mod.default ?? Object.values(mod).find((v) => typeof v === 'function');
+const transform = attacher();
+await transform(tree);
+console.log(JSON.stringify(tree));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 def test_the_site_shows_the_reason_of_a_manual_block_ac_225_1():  # AC-225.1
     plugin = ROOT / "site" / "src" / "plugins" / "remark-sample-notes.mjs"
     assert plugin.is_file(), "site/src/plugins/remark-sample-notes.mjs does not exist yet"
-    assert "Not run automatically" in plugin.read_text() and "sample-manual" in plugin.read_text()
     assert "remark-sample-notes" in (ROOT / "site" / "astro.config.mjs").read_text()
+    p = subprocess.run(["node", "--input-type=module", "-e", NOTE_SCRIPT, str(plugin)], cwd=ROOT / "site",
+                       capture_output=True, text=True, timeout=60)
+    assert p.returncode == 0, p.stderr
+    kids = json.loads(p.stdout)["children"]
+    codes = [i for i, k in enumerate(kids) if k["type"] == "code"]
+    assert len(codes) == 2, kids
+    assert "Not run automatically: needs a GitHub account" in json.dumps(kids[codes[0] - 1]), kids
+    assert not any("sample:" in json.dumps(k) for k in kids), "a marker is left in the output"
+    assert "Not run automatically" not in json.dumps(kids[codes[1] - 1])
 
 
 def test_every_block_on_the_real_reader_pages_is_marked_ac_225_1():  # AC-225.1
@@ -194,9 +224,18 @@ def test_every_block_on_the_real_reader_pages_is_marked_ac_225_1():  # AC-225.1
     assert not unmarked, unmarked[:20]
 
 
-def test_the_real_reader_pages_pass_strict_ac_225_1():  # AC-225.1
+OWN_PROBLEMS = re.compile(
+    r"has no sample marker|sample marker manual|unknown sample marker|illustration is not valid|illustration has no <placeholder>"
+    r"|output block follows no block|is not a cplat command|is cplat .* since 5\.0|cplat .* has no verb|cplat .* has no --"
+    r"|is not in shapes\.yml|names no agent|generated .* list is out of date")
+
+
+def test_the_real_reader_pages_have_no_samples_or_code_refs_problem_ac_225_1():  # AC-225.1
     load_script("docsamples")  # the rule needs the marker module
-    p = subprocess.run([sys.executable, "scripts/check-docs.py", "--strict"], cwd=ROOT, capture_output=True, text=True)
+    # not --strict: the advisory rules of later pull requests may warn, these two rules must not (advisory or blocking)
+    p = subprocess.run([sys.executable, "scripts/check-docs.py"], cwd=ROOT, capture_output=True, text=True)
+    own = [line for line in (p.stdout + p.stderr).splitlines() if OWN_PROBLEMS.search(line)]
+    assert not own, own[:20]
     assert p.returncode == 0, (p.stdout + p.stderr)[-3000:]
 
 
@@ -291,8 +330,11 @@ def test_an_unknown_repo_shape_fails_ac_225_2(tmp_path):  # AC-225.2
     assert rc == 1 and "unknown shape no-such-shape" in out, out
 
 
-@pytest.mark.skipif(shutil.which("copier") is None, reason="copier is not installed")
 def test_a_repo_block_runs_in_a_generated_repository_ac_225_2(tmp_path):  # AC-225.2
+    if shutil.which("copier") is None:
+        if os.environ.get("CI"):
+            pytest.fail("copier is required in CI")
+        pytest.skip("copier is not installed")
     root = mini_root(tmp_path)
     rc, out = run_samples(root, fast_page(root, fence("bash", "test -d .git\ntest -f devbox.json", "fast repo=service-python")))
     assert rc == 0, out
@@ -308,6 +350,17 @@ def test_normalise_and_matches_api_ac_225_2(tmp_path):  # AC-225.2
     assert norm("id 123e4567-e89b-12d3-a456-426614174000", scratch=None) == "id <id>"
     assert norm("commit 0123abc", scratch=None) == "commit <hash>"
     assert run.matches("a\nb\nc", "a\n...\nc") and run.matches("a\nc", "a\n...\nc") and not run.matches("a\nb", "a\nc")
+
+
+def test_the_fast_suite_has_one_case_per_reader_page_with_fast_blocks_ac_225_2():  # AC-225.2
+    ds = load_script("docsamples")
+    suite = ROOT / "tests" / "cplat" / "test_doc_samples_pages.py"
+    assert suite.is_file(), "tests/cplat/test_doc_samples_pages.py does not exist yet"
+    expected = {p.relative_to(ROOT).as_posix() for p in ds.reader_pages() if any(b.marker == "fast" for b in ds.blocks(p))}
+    p = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", str(suite)],
+                       cwd=ROOT, capture_output=True, text=True, timeout=120)
+    ids = set(re.findall(r"test_fast_blocks_pass\[(.+?)\]", p.stdout))
+    assert ids == expected, (sorted(expected - ids)[:10], sorted(ids - expected)[:10], p.stdout[-500:])
 
 
 # ---------------- AC-225.3: e2e blocks ----------------
@@ -370,20 +423,45 @@ def table_rows(path):
     return rows
 
 
+def record_commit():
+    """The commit the real run used, from the header of record/README.md ("commit <sha>")."""
+    readme = RECORD / "README.md"
+    assert readme.is_file(), "record/README.md does not exist yet"
+    m = re.search(r"commit[:\s`]*([0-9a-f]{7,40})\b", readme.read_text(), re.I)
+    assert m, "record/README.md names no commit of the run"
+    return m.group(1)
+
+
+def blocks_at(commit, tmp_path):
+    """(rel page, block) of every reader page as it was at the commit of the run, so later edits do not turn the record red."""
+    ds = load_script("docsamples")
+    found = []
+    for p in ds.reader_pages():
+        rel = p.relative_to(ROOT).as_posix()
+        shown = subprocess.run(["git", "show", f"{commit}:{rel}"], cwd=ROOT, capture_output=True, text=True)
+        if shown.returncode != 0:
+            continue  # the page did not exist at the run
+        copy = tmp_path / "at" / rel
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        copy.write_text(shown.stdout)
+        found.append((rel, ds.blocks(copy)))
+    return found
+
+
 def test_the_record_names_version_date_and_links_ac_225_4():  # AC-225.4
     readme = RECORD / "README.md"
     assert readme.is_file(), "record/README.md does not exist yet"
     text = readme.read_text()
     assert re.search(r"\b\d+\.\d+\.\d+\b", text) and re.search(r"\b20\d\d-\d\d-\d\d\b", text), "version and date missing"
     assert "blocks.md" in text
+    record_commit()
 
 
-def test_the_record_lists_every_marked_block_with_a_result_ac_225_4():  # AC-225.4
+def test_the_record_lists_every_marked_block_with_a_result_ac_225_4(tmp_path):  # AC-225.4
     blocks_md = RECORD / "blocks.md"
     assert blocks_md.is_file(), "record/blocks.md does not exist yet"
     ds = load_script("docsamples")
-    expected = {(p.relative_to(ROOT).as_posix(), str(b.line), b.marker) for p in ds.reader_pages() for b in ds.blocks(p)
-                if b.marker}
+    expected = {(rel, str(b.line), b.marker) for rel, bs in blocks_at(record_commit(), tmp_path) for b in bs if b.marker}
     rows = table_rows(blocks_md)
     listed = {(r[0], r[1], r[2]) for r in rows}
     assert not expected - listed, f"blocks missing from the record: {sorted(expected - listed)[:10]}"
@@ -397,14 +475,16 @@ def test_the_record_lists_every_marked_block_with_a_result_ac_225_4():  # AC-225
 def test_every_reader_page_is_judged_in_a_pages_record_ac_225_5():  # AC-225.5
     files = sorted(RECORD.glob("pages-*.md"))
     assert files, "no record/pages-<group>.md exists yet"
-    ds = load_script("docsamples")
+    commit = record_commit()
     results = {}
     for f in files:
         text = f.read_text()
         assert re.search(r"plugins/|scripts/cplat|templates/|shapes\.yml|devbox\.json", text), f"{f.name} names no source"
         for r in table_rows(f):
             results[r[0]] = r[1]
-    pages = {p.relative_to(ROOT).as_posix() for p in ds.reader_pages()}
+    ds = load_script("docsamples")
+    pages = {p.relative_to(ROOT).as_posix() for p in ds.reader_pages()
+             if subprocess.run(["git", "cat-file", "-e", f"{commit}:{p.relative_to(ROOT).as_posix()}"], cwd=ROOT).returncode == 0}
     assert not pages - set(results), f"pages without a result: {sorted(pages - set(results))[:10]}"
     for page, result in results.items():
         assert re.fullmatch(r"consistent|fixed: .+|not checkable: .+", result), f"{page}: {result!r}"
@@ -415,7 +495,7 @@ def test_every_reader_page_is_judged_in_a_pages_record_ac_225_5():  # AC-225.5
 def test_an_unknown_cplat_subcommand_fails_in_blocks_and_spans_ac_225_6(tmp_path):  # AC-225.6
     root = mini_root(tmp_path)
     rc, out = strict(root, page_of(fence("bash", "cplat frobnicate now", "fast")))
-    assert rc == 1 and "docs/page.md:6: cplat frobnicate is not a cplat command" in out, out
+    assert rc == 1 and "docs/page.md:7: cplat frobnicate is not a cplat command" in out, out
     rc, out = strict(root, "# Page\n\nA lead.\n\nRun `cplat frobnicate` first.\n")
     assert rc == 1 and re.search(r"docs/page\.md:5: cplat frobnicate is not a cplat command", out), out
 
@@ -433,7 +513,7 @@ def test_an_unknown_verb_lists_the_verbs_ac_225_6(tmp_path):  # AC-225.6
 def test_a_flag_the_parser_does_not_accept_fails_ac_225_6(tmp_path):  # AC-225.6
     root = mini_root(tmp_path)
     rc, out = strict(root, page_of(fence("bash", "cplat system new <manifest> --bogus-flag", "fast")))
-    assert rc == 1 and re.search(r"docs/page\.md:6: cplat .* has no --bogus-flag", out), out
+    assert rc == 1 and re.search(r"docs/page\.md:7: cplat .* has no --bogus-flag", out), out
 
 
 def test_real_commands_flags_and_help_pass_ac_225_6(tmp_path):  # AC-225.6
@@ -450,7 +530,7 @@ def test_real_commands_flags_and_help_pass_ac_225_6(tmp_path):  # AC-225.6
 ])
 def test_an_unknown_shape_fails_with_the_registry_ids_ac_225_6(tmp_path, snippet, found):  # AC-225.6
     rc, out = strict(mini_root(tmp_path), page_of(fence("bash", snippet, "illustration")))
-    assert rc == 1 and f"docs/page.md:6: {found}" in out and "service-python" in out, out
+    assert rc == 1 and f"docs/page.md:7: {found}" in out and "service-python" in out, out
 
 
 def test_a_registered_shape_passes_ac_225_6(tmp_path):  # AC-225.6
