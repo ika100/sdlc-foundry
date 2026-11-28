@@ -42,7 +42,7 @@ STARTER = tuple(
     for d in json.loads((ROOT / "plugins" / plugin_set.STARTER / ".claude-plugin" / "plugin.json").read_text())["dependencies"])
 SITE = ROOT / "site" / "src" / "content" / "docs"
 # rules whose problems print as WARN and are not counted until their pages are marked (spec 225); --strict counts them
-ADVISORY = {"samples", "code-refs"}
+ADVISORY: set[str] = set()
 DOCS_SKIPPED = {"CHANGELOG.md", "backlog.md"}
 # recipes a repo defines itself (repo-owned companions, ADR-031)
 OWN_RECIPES = {"ci-extra"}
