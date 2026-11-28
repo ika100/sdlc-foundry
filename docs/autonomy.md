@@ -20,6 +20,7 @@ Two rules hold at every level. A spec always needs a person's approval, so the o
 
 ## Declare it in `system.yaml`
 
+<!-- sample: illustration -->
 ```yaml
 autonomy: {paused: true}             # optional, top level; written by /system:autonomy pause
 environments:
@@ -87,6 +88,7 @@ The rules are the code in `scripts/cplat/autonomy.py` (`outside()`); an engine i
 
 Run these in the system's gitops-app clone, or use the System > Autonomy tab of the [console](console.md#autonomy-the-system-tab-for-what-runs-on-its-own).
 
+<!-- sample: manual: slash commands run in Claude Code against a system repo -->
 ```bash
 /system:autonomy show
 /system:autonomy set prod propose --max-files 3 --engine https://ai-ops.example.com

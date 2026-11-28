@@ -12,7 +12,7 @@ From any directory (needs `copier`, `git`, and — for the GitHub steps — `gh`
 /component:new payments-api Stripe webhooks to Postgres
 ```
 
-One command: renders the template, commits, creates a **private** GitHub repo, protects `main` with the type's CI checks, and (for deployable types) adds the `deployable-service` topic so ArgoCD discovers it. The first word is the repo name (kebab-case), everything else is the description; flags can go anywhere.
+One command: renders the template, commits, creates a **private** GitHub repo, protects `main` with the type's CI checks, and (for deployable types) adds the `deployable-service` topic so the repo can be added to a system. The first word is the repo name (kebab-case), everything else is the description; flags can go anywhere.
 
 | You want | Flags | Template | GitOps topic |
 |---|---|---|---|
@@ -29,7 +29,7 @@ One command: renders the template, commits, creates a **private** GitHub repo, p
 
 `--type` is `service`, `website` or `library`; `--lang` is `python`, `java`, `go`, `typescript` or `csharp`. Give one and the other follows from its first valid pair (`--lang typescript` alone is a website); give neither and you get `service` in Python. A system's GitOps repo is created by `/system:new`, never by `/component:new`.
 
-Other options: `--org <org>` (default: your `gh` login), `--python 3.12|3.13` (Python types), `--ref <tag>` (pin the platform version), `--system <org>/<gitops-app-repo>` (service types: writes `.platform-app.yml` so `/instance:promote` finds the system's repo).
+Other options: `--org <org>` (default: the owner of `--system`, else your `gh` login), `--python 3.12|3.13` (Python types), `--ref <tag>` (pin the platform version), `--public` (default: private), `--no-github` (local repo only), `--dir <dir>` (parent directory), `--data key=value` (a template answer), `--dry-run` (show the plan), `--system <org>/<gitops-app-repo>` (service types: writes `.platform-app.yml` so `/instance:promote` finds the system's repo).
 
 Then, in the new repo: `cd <name> && devbox shell`, `devbox run quality && devbox run test`, `/component:spec <first feature>` (then `/component:plan` and `/component:build`). Later, pull skeleton improvements with `/platform:update`.
 
@@ -37,6 +37,7 @@ Then, in the new repo: `cd <name> && devbox shell`, `devbox run quality && devbo
 
 A system = one `gitops-app` repo + its components (services, websites, libraries). Write a manifest and let `/system:new` create everything:
 
+<!-- sample: fast file=manifest.yaml -->
 ```yaml
 # manifest.yaml
 system: my-saas
@@ -91,6 +92,7 @@ Keep your existing `permissions` block as-is.
 
 ### Step 2 — Remove the now-duplicate in-tree definitions
 
+<!-- sample: manual: edits the in-tree agent definitions of an existing repo -->
 ```bash
 git rm -r .claude/agents/ .claude/commands/ .claude/AGENTS.md
 git commit -m "chore(agents): adopt sdlc-foundry marketplace, drop in-tree definitions"
@@ -117,6 +119,7 @@ If you also want skeleton updates (CI workflow, devbox recipes, Dockerfile, CLAU
 
 1. Pick your shape's template under `templates/` (`service-python`, `library-python`, `web-nextjs`, `gitops-app`, `service-java`, `library-java`, `service-go`, `service-typescript`, `library-typescript`, `service-dotnet`, `library-dotnet`) and create `.copier-answers.yml` at the repo root recording the answers your repo *would* have given — the questions are the top-level keys of that template's `copier.yml`. For `service-python`:
 
+   <!-- sample: illustration -->
    ```yaml
    _src_path: gh:ika100/sdlc-foundry/templates/service-python
    project_name: <your-repo-name>
@@ -214,7 +217,7 @@ Host templates change their placeholders: `{service}` is `{component}` and `{app
 | Where it runs | `/gitops:promote`, digest check | Instance, next Environment; Release for prod | `/instance:promote --to` |
 | | `/gitops:secret` | Instance | `/instance:secret` |
 | | `/shared:status` | every Instance of a System | `/system:status` |
-| | `cplat smoke`, deploy gate | Instance | `/instance:verify` |
+| | the 4.7 smoke command (cplat smoke), deploy gate | Instance | `/instance:verify` |
 | | `promotion:`, Kyverno policies | Environment rules | `environments:` in system.yaml |
 | Delivery | `/shared:triage`, `/shared:report-issue` | Issue | `/issue:triage` · `/issue:report` |
 | | `/app:spec`, `/svc:spec` | Spec of a System or a Component | `/system:spec`, `/component:spec` |
@@ -270,7 +273,7 @@ Specs, plans and builds can run without anyone at the keyboard (`claude -p`, `/l
 
 ## What you get after adoption
 
-- Slash commands by noun: `/component:spec`, `/component:plan`, `/component:build`, `/component:verify`, `/component:check`, `/component:fix`, `/component:release`, `/component:ship`, `/component:new`, `/api:list`, `/instance:promote`, `/instance:secret`, `/instance:verify`, `/issue:triage`, `/issue:report`, `/platform:doctor`, `/platform:update`, `/platform:fleet`, `/platform:runs`, `/platform:retro`; in gitops-app repos also `/system:new`, `/system:status`, `/system:spec`, `/system:plan`, `/system:ship`, `/component:add`, `/component:set`, `/component:remove`, `/resource:add`, `/resource:remove`.
-- Shape-specific agents (`coder`, `tester`, `deployment`, `observability`, `release`) from the plugin that owns your shape, plus the shape-agnostic `product-manager`, `architect`, `quality`, `security`.
+- Slash commands by noun: `/component:spec`, `/component:plan`, `/component:build`, `/component:verify`, `/component:check`, `/component:fix`, `/component:release`, `/component:ship`, `/component:new`, `/api:list`, `/instance:promote`, `/instance:secret`, `/instance:verify`, `/issue:triage`, `/issue:report`, `/platform:doctor`, `/platform:update`, `/platform:fleet`, `/platform:next`, `/platform:ui`, `/platform:runs`, `/platform:retro`, `/platform:release`, `/component:explore`; in gitops-app repos also `/system:new`, `/system:set`, `/system:status`, `/system:explore`, `/system:spec`, `/system:plan`, `/system:ship`, `/system:restore`, `/system:autonomy`, `/component:add`, `/component:set`, `/component:remove`, `/resource:add`, `/resource:remove`, `/resource:backup`, `/resource:restore`, `/resource:query`, `/resource:upgrade`; in cluster repos `/cluster:new`, `/cluster:add`, `/cluster:remove`, `/cluster:promote`.
+- Shape-specific agents (`coder`, `tester`, `deployment`, `observability`, `release`) from the plugin that owns your shape (the web plugin also has `ux-designer`, the `svc` plugin `migrations`), plus the shape-agnostic `product-manager`, `architect`, `reviewer`, `planner`, `quality`, `security`.
 - For Python repos, a SessionStart hook runs `devbox run -- uv sync --all-extras` (only when `pyproject.toml` exists); the web, Java and Go plugins run their own dependency check on session start.
 - One source of truth: agent updates flow via `/plugin marketplace update`, skeleton updates flow via `/platform:update`. The two channels are independent.
