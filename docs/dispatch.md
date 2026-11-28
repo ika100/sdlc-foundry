@@ -13,6 +13,7 @@ triage, you approve specs (unless you let the dispatcher do it), you promote to 
    GitHub and creates no branch, worktree or claim.
 2. **One slot, issues only.** Commit `.platform/dispatch.yml` with a daily limit in US dollars and leave `slots` at 1 and `sources` at `[issues]`:
 
+   <!-- sample: illustration -->
    ```yaml
    slots: 1
    budget:
@@ -61,6 +62,7 @@ adopts the units that still run. Keep it alive with a terminal multiplexer, laun
 
 A full file:
 
+<!-- sample: illustration -->
 ```yaml
 slots: 2
 budget:

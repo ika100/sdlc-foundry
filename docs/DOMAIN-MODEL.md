@@ -93,6 +93,7 @@ Its relations to the rest of the model:
 
 `system.yaml` is the only file you edit by hand in a system's GitOps repo (`applications/<system>/system.yaml`). Each environment's rules live in one place. Versions are never in the file: the platform writes them when it pins and promotes. `render.py` checks the file and refuses unknown keys with a message that names the key.
 
+<!-- sample: illustration -->
 ```yaml
 system: todo
 owner: team-todo
@@ -218,6 +219,7 @@ An instance can scale between a minimum and a maximum number of replicas instead
 
 `scale` has `min` (0 to `max`, default 1), `max` (1 to 20, required) and `on` (required, exactly one trigger). The four trigger forms (`on` is written in quotes in the examples so that YAML 1.1 readers do not turn it into `true`; the renderer accepts it either way):
 
+<!-- sample: illustration -->
 ```yaml
 components:
   web:
@@ -226,6 +228,7 @@ components:
         scale: {min: 2, max: 10, "on": {cpu: 70}}       # average CPU use, in percent of the CPU request
 ```
 
+<!-- sample: illustration -->
 ```yaml
 components:
   report:
@@ -234,6 +237,7 @@ components:
         scale: {max: 6, "on": {memory: 80}}             # average memory use, in percent of the memory request
 ```
 
+<!-- sample: illustration -->
 ```yaml
 components:
   worker:
@@ -243,6 +247,7 @@ components:
         scale: {min: 0, max: 5, "on": {consumes: jobs, lag: 10}}   # one replica per 10 pending messages of the events API jobs
 ```
 
+<!-- sample: illustration -->
 ```yaml
 components:
   mailer:
