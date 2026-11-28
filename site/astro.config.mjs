@@ -1,6 +1,8 @@
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
+import { satteri } from '@astrojs/markdown-satteri';
+import { satteriSampleNotes } from './src/plugins/remark-sample-notes.mjs';
 
 const description =
   'An agentic SDLC platform: Claude Code agents, slash commands and Copier templates that take a product from idea to Kubernetes via GitOps: secrets, Postgres, OpenTelemetry and Kyverno guard rails are one declaration each.';
@@ -9,6 +11,8 @@ export default defineConfig({
   site: 'https://ika100.github.io',
   base: '/sdlc-foundry',
   trailingSlash: 'always',
+  // Astro 7 renders Markdown with Sätteri, so the sample-marker plugin is an mdast plugin of it
+  markdown: { processor: satteri({ mdastPlugins: [satteriSampleNotes] }) },
   integrations: [
     starlight({
       title: 'sdlc-foundry',
