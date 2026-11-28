@@ -30,4 +30,4 @@ Then `devbox run render` and `devbox run validate`: any workload that violates a
 
 ## Be precise about scope
 
-The platform makes these controls the default and checkable; it does not certify you. Operators' own pods are outside the Deployment policies, the Postgres resource has no backup policy, and your cloud account, identity provider and secret backend remain your responsibility. See [Client value](/sdlc-foundry/value/#honest-limits) and [SECURITY.md](/sdlc-foundry/community/security/).
+The platform makes these controls the default and checkable; it does not certify you. Operators' own pods are outside the Deployment policies, a database has no backup until you declare one ([Back up and restore data](/sdlc-foundry/scenarios/backup-and-restore/)), and your cloud account, identity provider and secret backend remain your responsibility. See [Client value](/sdlc-foundry/value/#honest-limits) and [SECURITY.md](/sdlc-foundry/community/security/).

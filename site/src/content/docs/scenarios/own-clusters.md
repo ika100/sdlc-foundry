@@ -15,6 +15,7 @@ Create the cluster repo once:
 
 Give its CI read access to the system repos (`gh secret set SYSTEMS_TOKEN -R acme/home`, a fine-grained token with Contents: read), then bootstrap the cluster once from the new repo:
 
+<!-- sample: manual: bootstraps a real cluster with a read-only token -->
 ```bash
 KUBE_CONTEXT=home REPO_TOKEN=<read-only token> devbox run bootstrap
 ```

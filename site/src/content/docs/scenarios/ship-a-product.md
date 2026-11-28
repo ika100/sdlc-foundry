@@ -10,6 +10,7 @@ description: "From an idea to a running, promoted system: GitOps repo, component
 
 Describe the system once and let the platform create every repository:
 
+<!-- sample: fast file=shop.yml -->
 ```yaml
 # shop.yml
 system: shop
@@ -35,6 +36,7 @@ Build the first feature across the system, spec first, in `shop`:
 
 The plan also carries the system wiring: exposing `shop-web`, `API_URL` for it, a Postgres database for `shop-api`. `/system:ship` applies that in `shop` first (the PR marked **merge first**), then builds each component from its own slice of the spec. See [Build a feature](/sdlc-foundry/scenarios/build-a-feature/). Merge the pull requests, then run the system locally:
 
+<!-- sample: manual: needs the local cluster and GitHub credentials -->
 ```bash
 devbox run cluster-up      # k3d, ArgoCD, Gateway API, your GitHub credentials, the root Application
 ```
