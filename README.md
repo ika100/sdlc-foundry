@@ -29,7 +29,7 @@
 
 *A real run on public demo repos ([demo-taskboard-api](https://github.com/ika100/demo-taskboard-api), [demo-taskboard-gitops](https://github.com/ika100/demo-taskboard-gitops)), with every wait cut: [about 30 minutes of work](docs/BASELINES.md#the-2026-11-03-demo-run) shown in 4. The ship run stops once to ask about a formatter change to the acceptance tests; that is part of the run, not edited out.*
 
-You describe what you want in Claude Code; sdlc-foundry scaffolds the repositories (Python, Java, Go and Next.js services, plus one GitOps repository per system), turns your sentence into a spec with acceptance criteria, builds it test-first, merges it on green CI and lets Argo CD deploy it. Every Kubernetes manifest is rendered from one declarative file, `system.yaml`.
+You describe what you want in Claude Code; sdlc-foundry scaffolds the repositories (Python, Java, Go, TypeScript, .NET and Next.js components, plus one GitOps repository per system), turns your sentence into a spec with acceptance criteria, builds it test-first, merges it on green CI and lets Argo CD deploy it. Every Kubernetes manifest is rendered from one declarative file, `system.yaml`.
 
 ## Why
 
