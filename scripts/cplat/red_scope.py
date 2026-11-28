@@ -30,6 +30,7 @@ class Scope:
     sha: str
     active: set[str]
     changed: set[str]
+    met: set[str] | None = None      # set when the scope comes from the verification's `met` rows, not from an amendment
 
 
 def _collapse(text: str) -> str:
@@ -103,9 +104,26 @@ def criteria(text: str) -> dict[str, str]:
     return {k: _collapse(v) for k, v in out.items()}
 
 
+def met_criteria(sp) -> set[str]:
+    """The active criteria its verification.md marks `met` (empty without a verification)."""
+    import spec
+    return {a for a, v in spec._verdicts(sp).items() if v == "met"} & set(sp.active_acs())
+
+
+def partly_delivered(sp) -> bool:
+    """Some active criterion is `met` in the verification and at least one is not: an earlier PR of the spec built the rest."""
+    met = met_criteria(sp)
+    return bool(met) and bool(set(sp.active_acs()) - met)
+
+
 def scope(root: Path, sp) -> Scope | None:
-    """None when the spec is not amended after a build; PlatformError when its last `done` commit is not in the history."""
+    """None when the spec is neither amended after a build nor partly delivered; PlatformError when an amended spec's last
+    `done` commit is not in the history."""
     if not amended(sp):
+        if partly_delivered(sp):
+            met = met_criteria(sp)
+            active = set(sp.active_acs())
+            return Scope(sp.id, sp.number, "", active, active - met, met)
         return None
     root = root.resolve()
     sha = done_commit(root, sp)
@@ -280,6 +298,9 @@ def apply(rows: list[tuple[str, str, str]], sc: Scope, root: Path,
 
 
 def scope_line(sc: Scope) -> str:
+    if sc.met is not None:
+        return (f"red check: judging the tests of {', '.join(sort_ids(sc.changed))} (not yet met in verification.md; "
+                f"{', '.join(sort_ids(sc.met))} met); every other test must pass")
     if sc.changed:
         return (f"red check: judging the tests of {', '.join(sort_ids(sc.changed))} (new or changed since {sc.sha[:7]}); "
                 "every other test must pass")
