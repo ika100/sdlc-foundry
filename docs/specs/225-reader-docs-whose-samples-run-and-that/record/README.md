@@ -5,7 +5,7 @@
 - Machine: macOS (Apple silicon), Docker Desktop, k3d 5.9.0 (k3s 1.32.5).
 
 What ran: `docsamples_run.py --mode fast` over all reader pages, and the cluster e2e `E2E_PART=core bash tests/e2e/run.sh` (ended `E2E OK`; its doc-block step printed `doc blocks: 0 run, 0 failed`, since no block is marked `e2e`).
-The e2e needs `python3` with PyYAML for the doc-block step; on a plain devbox python3 the step fails with `No module named 'yaml'` (reported as a defect, not fixed here). The run above used a `python3` shim that adds PyYAML, with `run.sh` unchanged.
+The first e2e run found that the doc-block step needed PyYAML that plain `python3` lacks (`No module named 'yaml'`); it was run once with a `python3` shim, then fixed in `tests/e2e/run.sh` (the step runs through `uv run --with-requirements requirements-test.txt`) and rerun without the shim: `E2E OK`, `doc blocks: 0 run, 0 failed`.
 The run found no wrong sample, so no page changed because of it.
 
 Results per block (30 marked blocks):
