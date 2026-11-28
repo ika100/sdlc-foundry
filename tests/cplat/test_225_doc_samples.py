@@ -574,3 +574,48 @@ def test_write_generated_renders_the_starter_set_and_shapes_ac_225_6(tmp_path): 
     assert "service-python" in rendered and "nothing" not in rendered
     rc, out = check(root, "--strict", "docs/page.md", "docs/shapes.md")
     assert rc == 0, out
+
+
+def registered_shape_ids():
+    import yaml
+
+    return [e["id"] for e in yaml.safe_load((ROOT / "shapes.yml").read_text())["shapes"]
+            if not e.get("detection", {}).get("declared")]
+
+
+@pytest.mark.parametrize("sentence", [
+    "The starter set is `shared`, `system`, `component` and `platform`.",
+    "You install shared, system, component and platform first.",
+    "- shared\n- system\n- component\n- platform",
+])
+def test_a_hand_written_starter_set_outside_a_generated_region_fails_ac_225_6(tmp_path, sentence):  # AC-225.6
+    rc, out = strict(mini_root(tmp_path), f"# Page\n\nA lead.\n\n{sentence}\n")
+    assert rc == 1 and re.search(r"docs/page\.md:[5-8]: .*generated starter", out), out
+
+
+@pytest.mark.parametrize("as_list", [False, True])
+def test_a_hand_written_shape_list_outside_a_generated_region_fails_ac_225_6(tmp_path, as_list):  # AC-225.6
+    ids = registered_shape_ids()
+    body = "\n".join(f"- `{i}`" for i in ids) if as_list else "Shapes: " + ", ".join(f"`{i}`" for i in ids) + "."
+    rc, out = strict(mini_root(tmp_path), f"# Page\n\nA lead.\n\n{body}\n")
+    assert rc == 1 and re.search(r"docs/page\.md:\d+: .*generated shapes", out), out
+
+
+def test_the_real_pages_hold_no_hand_written_starter_set_or_shape_list_ac_225_6():  # AC-225.6
+    docrefs = load_script("docrefs")  # the rule lives in docrefs.py
+    assert docrefs is not None
+    ds = load_script("docsamples")
+    region = re.compile(r"<!-- generated: (\w+) -->.*?<!-- /generated: \1 -->|\{/\* generated: (\w+) \*/\}.*?\{/\* /generated: \2 \*/\}", re.S)
+    ids, found = registered_shape_ids(), []
+    for page in ds.reader_pages():
+        text = region.sub(lambda m: "\n" * m.group(0).count("\n"), page.read_text())
+        for n, line in enumerate(text.splitlines(), 1):
+            where = f"{page.relative_to(ROOT).as_posix()}:{n}"
+            if all(re.search(rf"\b{w}\b", line) for w in ("shared", "system", "component", "platform")):
+                found.append(f"{where} starter set")
+            if sum(i in line for i in ids) >= 8:
+                found.append(f"{where} shape list")
+    assert not found, f"hand-written lists outside a generated region: {found}"
+    p = subprocess.run([sys.executable, "scripts/check-docs.py"], cwd=ROOT, capture_output=True, text=True)
+    own = [line for line in (p.stdout + p.stderr).splitlines() if re.search(r"generated (starter|shapes)", line)]
+    assert not own, own[:20]
