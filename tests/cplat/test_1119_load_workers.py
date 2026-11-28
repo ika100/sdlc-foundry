@@ -1,6 +1,7 @@
 """#1119: test-fast sizes pytest workers by the machine load, and a give-up under high load names the machine."""
 import core
 import quiet_limit
+from waiting import with_prelude
 
 
 def fake(monkeypatch, cpus, load):
@@ -40,8 +41,8 @@ def _run_test_fast(tmp_path, env_workers, *args):
     import json, os, subprocess
     bin_ = tmp_path / "bin"
     bin_.mkdir()
-    (bin_ / "uv").write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{tmp_path}/uv-args"\n')
-    (bin_ / "python3").write_text("#!/bin/sh\nexit 0\n")      # testselect prints no selection
+    (bin_ / "uv").write_text(with_prelude(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{tmp_path}/uv-args"\n'))
+    (bin_ / "python3").write_text(with_prelude("#!/bin/sh\nexit 0\n"))      # testselect prints no selection
     for f in ("uv", "python3"):
         (bin_ / f).chmod(0o755)
     script = json.loads((core.PLATFORM_ROOT / "devbox.json").read_text())["shell"]["scripts"]["test-fast"]
