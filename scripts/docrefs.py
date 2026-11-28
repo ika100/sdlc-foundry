@@ -182,15 +182,22 @@ def render_shapes() -> str:
     return "\n".join(rows)
 
 
-def _render(name: str, starter) -> str:
-    return render_starter(starter) if name == "starter" else render_shapes()
+def render_shape_ids() -> str:
+    return render_starter([e["id"] for e in _shapes() if not _is_declared(e)])
+
+
+def _render(name: str, starter, inline: bool = False) -> str:
+    """The starter set and, in an inline region (no line break inside), the shape ids render as one phrase."""
+    if name == "starter":
+        return render_starter(starter)
+    return render_shape_ids() if inline else render_shapes()
 
 
 def _stale(text: str, rel: str, starter) -> list[str]:
     out = []
     for name in GENERATED:
         for m in _regions(text, name):
-            if m.group(1).strip() != _render(name, starter).strip():
+            if m.group(1).strip() != _render(name, starter, "\n" not in m.group(1)).strip():
                 n = text.count("\n", 0, m.start()) + 1
                 out.append(f"{rel}:{n}: generated {name} list is out of date: run python scripts/check-docs.py --write-generated")
     return out
@@ -203,8 +210,9 @@ def write_generated(page: Path, starter) -> bool:
     for name in GENERATED:
         for pat in (HTML_REGION, MDX_REGION):
             def sub(m: re.Match, name=name) -> str:
-                body = _render(name, starter)
-                inner = body if name == "starter" else f"\n{body}\n"
+                inline = "\n" not in m.group(1)
+                body = _render(name, starter, inline)
+                inner = body if name == "starter" or inline else f"\n{body}\n"
                 whole = m.group(0)
                 return whole[:m.start(1) - m.start()] + inner + whole[m.end(1) - m.start():]
             new = re.sub(pat.format(n=name), sub, new, flags=re.S)
@@ -213,11 +221,51 @@ def write_generated(page: Path, starter) -> bool:
     return new != text
 
 
+LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+`?[\w-]+`?\s*$")  # an item that is one bare name
+
+
+def _word(w: str, line: str) -> bool:
+    return re.search(rf"(?<![\w-]){re.escape(w)}(?![\w-])", line) is not None
+
+
+def _hand_written(text: str, skip: set[int], rel: str, starter) -> list[str]:
+    """A starter set or a full shape list written outside a generated region fails (AC-225.6)."""
+    ids, lines, out = shape_ids(), text.splitlines(), []
+    start_msg = "hand-written starter set: put it in a <!-- generated: starter --> region (check-docs.py --write-generated)"
+    shape_msg = "hand-written shape list: put it in a <!-- generated: shapes --> region (check-docs.py --write-generated)"
+
+    def n_ids(line: str) -> int:
+        return sum(_word(i, line) for i in ids)
+
+    for n, line in enumerate(lines, 1):
+        if n in skip:
+            continue
+        if all(_word(w, line) for w in starter):
+            out.append(f"{rel}:{n}: {start_msg}")
+        if n_ids(line) >= 8:
+            out.append(f"{rel}:{n}: {shape_msg}")
+    n = 0
+    while n < len(lines):  # runs of list items, one name per item
+        if n + 1 in skip or not LIST_ITEM.match(lines[n]):
+            n += 1
+            continue
+        end = n
+        while end < len(lines) and end + 1 not in skip and LIST_ITEM.match(lines[end]):
+            end += 1
+        run = "\n".join(lines[n:end])
+        if end - n > 1 and all(_word(w, run) for w in starter):
+            out.append(f"{rel}:{n + 1}: {start_msg}")
+        if n_ids(run) >= 8:
+            out.append(f"{rel}:{n + 1}: {shape_msg}")
+        n = end
+    return out
+
+
 def check_refs(page: Path, rel: str, recipes: set[str], starter) -> list[str]:
     """Problem lines of the rule `code-refs`."""
     text = page.read_text()
     skip = generated_lines(text)
-    problems = _stale(text, rel, starter)
+    problems = _stale(text, rel, starter) + _hand_written(text, skip, rel, starter)
     lines = text.splitlines()
     in_block: set[int] = set()
 
