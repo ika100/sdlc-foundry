@@ -1,6 +1,27 @@
 # Adding a new shape (template authoring guide)
 
-A **shape** is a kind of repo the platform can bootstrap and operate: `service-python`, `library-python`, `web-nextjs`, `gitops-app`, `service-java`, `service-go`, `service-typescript` and `library-typescript` (plugin `svc-ts`), and `service-dotnet` and `library-dotnet` (plugin `svc-dotnet`), and `library-java` (plugin `svc-java`). This guide is the contract from [platform-vision §4.1](requirements/platform-vision.md) made concrete; `service-go` and `service-java` are the worked examples (copy their layout), and `web-nextjs` shows a non-Python JS stack. `uv run scripts/shapes.py check` (run in CI) enforces everything marked **[checked]** below.
+A **shape** is a kind of repo the platform can bootstrap and operate. The shapes of this platform release:
+
+<!-- generated: shapes -->
+| Shape | What it is | Deployable | Status |
+|---|---|---|---|
+| `service-python` | python / fastapi | yes | stable |
+| `library-python` | python | no | stable |
+| `web-nextjs` | typescript / nextjs-app-router | yes | stable |
+| `gitops-app` | gitops | no | stable |
+| `cluster-gitops` | gitops | no | stable |
+| `service-java` | java / spring-boot-3 | yes | stable |
+| `service-go` | go | yes | stable |
+| `service-typescript` | typescript / fastify | yes | stable |
+| `library-typescript` | typescript | no | stable |
+| `service-dotnet` | csharp / aspnetcore-minimal-api | yes | stable |
+| `library-dotnet` | csharp | no | stable |
+| `library-java` | java | no | stable |
+<!-- /generated: shapes -->
+
+The plugin of a shape is its `plugin:` in `shapes.yml`: `svc-ts` for `service-typescript` and `library-typescript`, `svc-dotnet` for `service-dotnet` and `library-dotnet`, `svc-java` for `service-java` and `library-java`, `svc-go` for `service-go`, `svc` for the Python shapes, `web` for `web-nextjs`, `system` for `gitops-app` and `cluster` for `cluster-gitops`.
+
+This guide is the contract from [platform-vision §4.1](requirements/platform-vision.md) made concrete; `service-go` and `service-java` are the worked examples (copy their layout), and `web-nextjs` shows a non-Python JS stack. `uv run scripts/shapes.py check` (run in CI) enforces everything marked **[checked]** below.
 
 Deliver all of it in one PR.
 

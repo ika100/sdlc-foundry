@@ -26,7 +26,7 @@ Each criterion becomes a test that is written before the code and frozen, and th
 - **Two behaviours in one criterion.** One criterion, one behaviour, so that a failing test points at one thing.
 - **Restating the problem.** A criterion that repeats the story in other words tests nothing.
 - **Too many criteria.** A spec with more than about twelve criteria is usually two features; split it.
-- **Changes what an earlier spec promised.** If the feature changes behaviour an earlier spec defines (tasks that used to be lost on restart are now kept), the new criterion must say which old criterion it replaces, and the old one must be struck through as withdrawn. Otherwise both stay active, and a later verification or test checks behaviour that no longer holds.
+- **Changes what an earlier spec promised.** If the feature changes behaviour an earlier spec defines (tasks that used to be lost on restart are now kept), the new criterion must end with `(replaces AC-<NNN>.<n>)`, and the old one must be marked as superseded by it. Otherwise both stay active, and a later verification or test checks behaviour that no longer holds.
 
 ## Assumptions: decisions taken for you
 

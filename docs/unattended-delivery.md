@@ -24,6 +24,7 @@ When the security gate is red because of dependencies with a released fix, the r
 
 ## Run it without a terminal session
 
+<!-- sample: manual: starts Claude Code sessions on a real repository and needs a Claude account -->
 ```bash
 cplat headless "/component:ship 012"                         # in the repo; resumes in fresh sessions until done or escalated
 cplat headless "/component:ship 012" --quiet 23:30-07:00     # never start inside that window (wait for it to end)
