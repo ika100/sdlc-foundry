@@ -5,7 +5,7 @@
 #   otherwise                         -> <args> alone          (e.g. a test file or node id)
 set -euo pipefail
 
-workers="${CPLAT_TEST_WORKERS:-auto}"   # cplat quiet sizes it by the machine load (#1119)
+workers="${TEST_FAST_WORKERS:-auto}"   # cplat quiet sizes it by the machine load (#1119)
 
 named=0
 for a in "$@"; do

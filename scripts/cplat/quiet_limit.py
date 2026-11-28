@@ -14,7 +14,7 @@ STOP_GRACE_SECONDS = 5
 PROGRESS_ENV = "PYTEST_PROGRESS_FILE"
 PLUGIN_DIR = Path(__file__).resolve().parent / "test_progress"
 NOT_REPORTED = "not reported by this test runner"
-WORKERS_ENV = "CPLAT_TEST_WORKERS"
+WORKERS_ENV = "TEST_FAST_WORKERS"
 OVERLOAD_PER_CPU = 1.0            # load per CPU from which a slow run is the machine's, not the tests'
 
 
