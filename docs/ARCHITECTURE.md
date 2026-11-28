@@ -14,7 +14,7 @@ The ika100 fleet has many Python service repos (FastAPI-style, devbox-driven, k8
 
 Two channels of distribution:
 
-1. **Claude Code marketplace** — plugins published from this repo: one per noun (`system`, `component`, `api`, `resource`, `cluster`, `instance`, `issue`, `platform`), the shape plugins (`svc`, `web`, `svc-java`, `svc-go`, `svc-ts`, `svc-dotnet`), `shared`, and `starter`, which installs <!-- generated: starter -->`shared`, `system`, `component` and `platform`<!-- /generated: starter --> together. `app` and `gitops` hold only tombstones of the 4.x commands. Consumers reference the marketplace in their `.claude/settings.json`; updates flow via `/plugin marketplace update`.
+1. **Claude Code marketplace** — plugins published from this repo: one per noun (`system`, `component`, `api`, `resource`, `cluster`, `instance`, `issue`, `platform`), the shape plugins (`svc`, `web`, `svc-java`, `svc-go`, `svc-ts`, `svc-dotnet`), the common plugin, and `starter`, which installs <!-- generated: starter -->`shared`, `system`, `component` and `platform`<!-- /generated: starter --> together. `app` and `gitops` hold only tombstones of the 4.x commands. Consumers reference the marketplace in their `.claude/settings.json`; updates flow via `/plugin marketplace update`.
 
 2. **Copier templates** — one template per shape (see `shapes.yml`) that ships the project skeleton: `devbox.json`, CI workflow, `CLAUDE.md`, Dockerfile, language manifests (no Kubernetes files: the gitops-app repo owns them, ADR-017). Updates flow via `/platform:update`, which re-applies the template with the repo's recorded answers on a review branch.
 
