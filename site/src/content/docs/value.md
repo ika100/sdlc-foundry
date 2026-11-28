@@ -16,7 +16,7 @@ description: "What sdlc-foundry gives you, by role, with the measured evidence a
 
 ### Developer working on one service
 
-- `/component:spec` → `/component:plan` → `/component:build` (spec-driven pipeline) and `/component:fix` (small change) work the same in Python, Java, Go and Next.js repositories; the right agents are routed automatically.
+- `/component:spec` → `/component:plan` → `/component:build` (spec-driven pipeline) and `/component:fix` (small change) work the same in Python, Java, Go, TypeScript, .NET and Next.js repositories; the right agents are routed automatically.
 - You never need to know the manifests. A service repository contains code and a Dockerfile, nothing about Kubernetes.
 - `devbox run <recipe>` runs identically on your laptop, in CI and for agents.
 
@@ -34,7 +34,7 @@ description: "What sdlc-foundry gives you, by role, with the measured evidence a
 | Supply chain | CI actions pinned by commit SHA, least-privilege tokens, Trivy image scan that blocks release builds, CycloneDX SBOM per architecture | [ADR-019](/sdlc-foundry/reference/adr/019/) |
 | Runtime hardening | Numeric non-root user, read-only filesystem, no privilege escalation, capabilities dropped | Generated manifests, [ADR-017](/sdlc-foundry/reference/adr/017/) |
 | Guard rails | Kyverno policies evaluated offline in your pull request and enforced in the cluster | [ADR-022](/sdlc-foundry/reference/adr/022/) |
-| Change control | Promotion and composition happen through reviewed pull requests; a protected `main` | [Promote safely](/sdlc-foundry/scenarios/promote-safely/) |
+| Change control | Promotion and composition happen through reviewed pull requests; merges that wait for green CI in code, since a free GitHub plan has no branch protection (ADR-028) | [Promote safely](/sdlc-foundry/scenarios/promote-safely/) |
 | Licenses | REUSE-compliant repository, third-party notices, SBOMs for generated images | [Third-party notices](/sdlc-foundry/community/third-party-notices/) |
 
 This supports an audit; it is not a certification. You remain responsible for your own controls.
@@ -63,7 +63,7 @@ Measured on one test application and Apple-silicon laptops with GitHub-hosted ru
 - **Slash commands are prompts around scripts.** The scripts are tested; the prompts that call them are not deterministic and always ask before outward actions.
 - **Cross-repository work is planned centrally, built per repository.** `/system:spec` and `/system:plan` produce a system spec and a validated plan that assigns every criterion to a repository; each repository builds its part from its own spec, and nothing merges without you.
 - **The cluster is yours.** The platform installs operators and ArgoCD on a local k3d cluster; real clusters are bootstrapped by a human once (`devbox run bootstrap`), and operators (External Secrets, CloudNativePG, Kyverno) must exist there if you use their features.
-- **Resources are deliberately small.** The Postgres resource has no backups, point-in-time recovery or pooling; observability collects and forwards but ships no alert rules; Go services expose Prometheus metrics but no OpenTelemetry traces yet.
+- **Resources are deliberately small.** The Postgres resource has no connection pooling; scheduled backups to a bucket resource and point-in-time restore are there (`/resource:backup`, `/resource:restore`); observability collects and forwards but ships no alert rules; Go services expose Prometheus metrics but no OpenTelemetry traces yet.
 - **Guard rails cover what the platform renders.** Policies check Deployments; pods created by operators are out of scope.
 - **Single maintainer.** It is an open-source project with best-effort support.
 
