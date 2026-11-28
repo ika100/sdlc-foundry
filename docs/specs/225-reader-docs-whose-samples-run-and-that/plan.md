@@ -77,6 +77,7 @@ tasks:
     covers: [AC-225.1, AC-225.2, AC-225.3, AC-225.5, AC-225.6]
     parallel_safe: true
     depends_on: [t2, t3, t4]
+    done: true
   - id: e1
     title: "[pr1] Enforce the samples and code-refs rules; the fast suite runs every fast block; changelog fragment"
     files: [scripts/check-docs.py, tests/cplat/test_doc_samples_pages.py, docs/changelog.d/225-doc-samples-run.added.md]
