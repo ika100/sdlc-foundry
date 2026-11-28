@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Check that the user-facing docs name only things that exist (spec 161, CI guard, `quality`, `ci-local`).
 
-  check-docs.py [PATH...]     default: the user-facing pages (README, docs/*.md guides, hand-written site pages, plugin READMEs)
+  check-docs.py [--strict] [PATH...]   default: the user-facing pages (README, docs/*.md guides, hand-written site pages, plugin READMEs)
+
+The reader pages (scripts/docsamples.py) also get the rule `samples` (spec 225): each shell, console or YAML block carries a
+sample marker. Rules in `ADVISORY` print as `WARN` and are not counted; `--strict` counts them.
 
 For every page it checks: each `/<plugin>:<command>` exists and is not a tombstone, each `--flag` written after a command in
 code is in the command's usage line, each `/plugin install <name>@sdlc-foundry` names a plugin that is more than tombstones,
@@ -26,13 +29,17 @@ sys.path.insert(0, str(ROOT / "scripts" / "cplat"))
 
 import plugin_set  # noqa: E402
 
+sys.path.insert(0, str(ROOT / "scripts"))
+import docsamples  # noqa: E402
+from docsamples import SITE_GENERATED, check_manifest  # noqa: E402,F401
+
 # what a newcomer installs in an empty folder, read from the starter plugin (spec 174); generated repos enable the rest in .claude/settings.json
 STARTER = tuple(
     plugin_set.dependency_name(d)
     for d in json.loads((ROOT / "plugins" / plugin_set.STARTER / ".claude-plugin" / "plugin.json").read_text())["dependencies"])
 SITE = ROOT / "site" / "src" / "content" / "docs"
-# synced from docs/ at build time (site/.gitignore): checked at their source
-SITE_GENERATED = ("guides/", "reference/", "community/", "vision/design-history", "vision/end-to-end-scenario")
+# rules whose problems print as WARN and are not counted until their pages are marked (spec 225); --strict counts them
+ADVISORY = {"samples"}
 DOCS_SKIPPED = {"CHANGELOG.md", "backlog.md"}
 # recipes a repo defines itself (repo-owned companions, ADR-031)
 OWN_RECIPES = {"ci-extra"}
@@ -49,6 +56,9 @@ RECIPE = re.compile(r"devbox run ([a-z][a-z0-9-]*)")
 JARGON = re.compile(r"\bspecs? \d{2,3}\b|\bAC-\d+\.\d+", re.I)
 FENCE = re.compile(r"^\s*(```|~~~)\s*([\w-]*)")
 CODE_SPAN = re.compile(r"`([^`\n]+)`")
+
+
+READERS = {p.resolve() for p in docsamples.reader_pages(ROOT)}
 
 
 def commands() -> dict[str, tuple[bool, set[str]]]:
@@ -94,26 +104,22 @@ def is_plain(f: Path) -> bool:
     return rel not in RECORDS and any(rel == p or rel.startswith(p + "/") for p in PLAIN)
 
 
-def check_manifest(block: str) -> str | None:
-    import newapp
-    from core import PlatformError
-    try:
-        data = yaml.safe_load(block)
-    except yaml.YAMLError:
-        return None
-    if not isinstance(data, dict) or not isinstance(data.get("system"), str) or not isinstance(data.get("components"), list):
-        return None
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "manifest.yml"
-        path.write_text(block)
-        try:
-            newapp.load_manifest(path)
-        except PlatformError as e:
-            return f"invalid system manifest: {e}"
-    return None
-
-
 def check_page(f: Path, cmds, plugins, known_recipes) -> list[str]:
+    return [text for _, text in check_page_rules(f, cmds, plugins, known_recipes)]
+
+
+def check_page_rules(f: Path, cmds, plugins, known_recipes) -> list[tuple[str, str]]:
+    """The problems of a page as (rule id, text); the old rules are `base`, the new ones run on reader pages only."""
+    if "<!-- historical -->" in f.read_text():
+        return []
+    out = [("base", p) for p in check_base(f, cmds, plugins, known_recipes)]
+    if f.resolve() in READERS:
+        seen = {t for _, t in out}
+        out += [("samples", p) for p in docsamples.check_samples(f, f.relative_to(ROOT).as_posix()) if p not in seen]
+    return out
+
+
+def check_base(f: Path, cmds, plugins, known_recipes) -> list[str]:
     text = f.read_text()
     if "<!-- historical -->" in text:
         return []
@@ -188,12 +194,19 @@ def check_page(f: Path, cmds, plugins, known_recipes) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
+    strict = "--strict" in argv
+    argv = [a for a in argv if a != "--strict"]
     cmds = commands()
     plugins, known = live_plugins(cmds), recipes()
-    problems = [p for f in pages(argv, plugins) for p in check_page(f, cmds, plugins, known)]
-    for p in problems:
-        print(p)
-    print(f"{'FAIL' if problems else 'OK'}: {len(problems)} problem(s) in the user-facing docs")
+    found = [p for f in pages(argv, plugins) for p in check_page_rules(f, cmds, plugins, known)]
+    advisory = [t for r, t in found if r in ADVISORY and not strict]
+    problems = [t for r, t in found if r not in ADVISORY or strict]
+    for t in advisory:
+        print(f"WARN {t}")
+    for t in problems:
+        print(t)
+    extra = f" ({len(advisory)} advisory)" if advisory else ""
+    print(f"{'FAIL' if problems else 'OK'}: {len(problems)} problem(s) in the user-facing docs{extra}")
     return 1 if problems else 0
 
 
