@@ -231,8 +231,8 @@ def _word(w: str, line: str) -> bool:
 def _hand_written(text: str, skip: set[int], rel: str, starter) -> list[str]:
     """A starter set or a full shape list written outside a generated region fails (AC-225.6)."""
     ids, lines, out = shape_ids(), text.splitlines(), []
-    start_msg = "hand-written starter set: put it in a <!-- generated: starter --> region (check-docs.py --write-generated)"
-    shape_msg = "hand-written shape list: put it in a <!-- generated: shapes --> region (check-docs.py --write-generated)"
+    start_msg = "hand-written starter set outside a generated starter region: wrap it in <!-- generated: starter --> (check-docs.py --write-generated)"
+    shape_msg = "hand-written shape list outside a generated shapes region: wrap it in <!-- generated: shapes --> (check-docs.py --write-generated)"
 
     def n_ids(line: str) -> int:
         return sum(_word(i, line) for i in ids)
