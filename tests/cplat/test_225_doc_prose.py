@@ -38,7 +38,7 @@ Plain words for the terms the docs use.
 
 ## System
 
-Also: workspace
+Also: workspace.
 Home: docs/model.md
 A system groups components that ship together.
 
@@ -52,7 +52,7 @@ A resource instance is one running copy of a resource in an environment.
 
 ## Resource
 
-Also: backing service, registry
+Also: backing service, registry.
 A resource is a thing a component needs, such as a database.
 """
 
@@ -221,7 +221,7 @@ def test_code_tables_headings_comments_and_html_are_not_prose_ac_225_7(tmp_path)
     root = prose_root(tmp_path)
     rc, out = strict(root, text)
     assert not re.search(r"is replaced|sentence of|paragraph of|mean sentence", out), out
-    extra = next_line(text)
+    extra = next_line(text) + 1  # the appended sentence follows one blank line
     rc, out = strict(root, text + "\nAn addon sentence.\n")
     assert rc == 1 and out.count("is replaced") == 1, out
     assert f"docs/page.md:{extra}: 'addon' is replaced: use 'resource'" in out, out
@@ -242,7 +242,8 @@ def test_a_replaced_term_needs_a_whole_word_ac_225_7(tmp_path):  # AC-225.7
     root = prose_root(tmp_path)
     rc, out = strict(root, body("An addon ships.\n\nThe addons ship.\n\nThe addonization ships.\n\nA broadaddon ships."))
     assert "docs/page.md:7: 'addon' is replaced: use 'resource'" in out, out
-    assert out.count("is replaced") == 1, out
+    assert re.search(r"docs/page\.md:9: '[^']*addon[^']*' is replaced: use 'resource'", out), out  # the plural is a use
+    assert out.count("is replaced") == 2, out  # addonization and broadaddon are not
 
 
 def test_the_style_guide_may_quote_the_terms_it_bans_ac_225_7(tmp_path):  # AC-225.7
@@ -278,6 +279,15 @@ def test_the_real_reader_pages_link_the_first_use_of_each_term_ac_225_8():  # AC
     assert not bad, "\n".join(bad[:30])
 
 
+def test_prose_and_glossary_problems_fail_without_strict_ac_225_8(tmp_path):  # AC-225.7, AC-225.8
+    root = prose_root(tmp_path)
+    write_page(root, body(f"{s(36)}\n\nThe system ships today."))
+    rc, out = check(root, PAGE)
+    assert rc == 1, out
+    assert "sentence of 36 words" in out and "first use of" in out, out
+    assert not [line for line in out.splitlines() if line.startswith("WARN") and re.search(r"sentence of|first use", line)], out
+
+
 # ---------------- AC-225.8: the style guide, the glossary, the site ----------------
 
 def style_terms(text):
@@ -308,10 +318,18 @@ def test_the_style_guide_states_the_rules_with_their_numbers_ac_225_8():  # AC-2
     path = ROOT / "docs" / "STYLE-GUIDE.md"
     assert path.is_file(), "docs/STYLE-GUIDE.md does not exist yet"
     text = path.read_text()
-    numbered = set(re.findall(r"^\s*(?:#+\s*)?(?:Rule\s+)?([1-6])[.)]\s", text, re.M))
-    assert numbered == set("123456"), f"rules 1 to 6 not all numbered, found {sorted(numbered)}"
-    for number in ("35", "20", "100", "2", "50"):
-        assert re.search(rf"(?<![\w.]){number}(?![\w.])", text), f"the number {number} is not stated"
+    rules = {}
+    for m in re.finditer(r"^\s*(?:#+\s*)?(?:Rule\s+)?([1-6])[.)]\s+(.*(?:\n(?!\s*(?:#+\s*)?(?:Rule\s+)?[1-6][.)]\s|\s*\n|#).*)*)", text, re.M):
+        rules[m.group(1)] = m.group(2).lower()
+    assert set(rules) == set("123456"), f"rules 1 to 6 not all numbered, found {sorted(rules)}"
+    number = lambda n, r: re.search(rf"(?<![\w.]){n}(?![\w.])", r)  # noqa: E731
+    lead = next((r for r in rules.values() if "lead" in r), "")
+    assert number(2, lead) and number(50, lead), f"the lead rule lacks 2 and 50: {lead}"
+    for word, limit in (("sentence", 35), ("mean", 20), ("paragraph", 100)):
+        rule = next((r for r in rules.values() if word in r and number(limit, r)), None)
+        assert rule, f"no numbered rule states the {word} limit {limit}"
+    assert any("term" in r or "replace" in r for r in rules.values()), "no numbered rule on replaced terms"
+    assert any("glossary" in r for r in rules.values()), "no numbered rule on the glossary first use"
 
 
 def test_the_style_guide_lists_the_replaced_terms_ac_225_8():  # AC-225.8
@@ -332,6 +350,9 @@ def test_the_glossary_defines_every_term_of_the_style_guide_ac_225_8():  # AC-22
     assert not {t for t in wanted if t.lower() not in known}, f"no entry for {sorted(t for t in wanted if t.lower() not in known)}"
     domain = {"System", "Component", "API", "Resource", "Resource instance", "Cluster", "Environment", "Instance", "Spec", "Shape"}
     assert domain <= set(entries), f"missing entries {sorted(domain - set(entries))}"
+    assert domain <= set(items), f"not listed under '## Glossary terms': {sorted(domain - set(items))}"
+    model = (ROOT / "docs" / "DOMAIN-MODEL.md").read_text().lower()
+    assert not [i for _, i in rows if i.lower() not in model], "a 'Use instead' term is not in docs/DOMAIN-MODEL.md"
 
 
 def test_every_glossary_entry_is_one_or_two_plain_sentences_ac_225_8():  # AC-225.8
@@ -348,7 +369,9 @@ def test_the_site_publishes_the_glossary_under_reference_ac_225_8():  # AC-225.8
     sync = (ROOT / "site" / "scripts" / "sync-docs.mjs").read_text()
     assert re.search(r"src:\s*'docs/GLOSSARY\.md'[^}]*slug:\s*'reference/glossary'", sync), "sync-docs.mjs does not publish it"
     astro = (ROOT / "site" / "astro.config.mjs").read_text()
-    assert re.search(r"slug:\s*['\"]reference/glossary['\"]", astro), "the sidebar does not list reference/glossary"
+    group = re.search(r"label:\s*'Reference',\s*items:\s*\[(.*?)\n\s*\],\s*\n\s*\}", astro, re.S)
+    assert group, "no Reference group in the sidebar"
+    assert re.search(r"slug:\s*['\"]reference/glossary['\"]", group.group(1)), "the Reference group does not list reference/glossary"
 
 
 # ---------------- AC-225.8: the first-use link ----------------
@@ -391,11 +414,13 @@ def test_the_absolute_site_links_work_on_a_docs_page_ac_225_8(tmp_path):  # AC-2
         assert "first use of" not in out, (target, out)
 
 
-def test_the_link_must_point_to_the_entry_anchor_ac_225_8(tmp_path):  # AC-225.8
+def test_a_link_to_another_target_is_not_a_use_ac_225_8(tmp_path):  # AC-225.8
     root = prose_root(tmp_path)
     for target in ("GLOSSARY.md#systems", "GLOSSARY.md", "https://example.com/system", "GLOSSARY.md#resource"):
-        rc, out = strict(root, body(f"The [system]({target}) ships today."))
-        assert rc == 1 and re.search(first_use(PAGE, "system", 7, "GLOSSARY.md"), out, re.I), (target, out)
+        text = body(f"The [system]({target}) ships today.\n\nThe system ships again.")
+        rc, out = strict(root, text)
+        assert rc == 1 and re.search(first_use(PAGE, "system", 9, "GLOSSARY.md"), out, re.I), (target, out)
+        assert not re.search(r"docs/page\.md:7: first use", out), (target, out)
 
 
 @pytest.mark.parametrize("text,anchor", [
@@ -445,7 +470,7 @@ def test_code_headings_alt_text_and_other_links_are_not_uses_ac_225_8(tmp_path):
     root = prose_root(tmp_path)
     rc, out = strict(root, text)
     assert "first use of" not in out, out
-    last = next_line(text)
+    last = next_line(text) + 1  # the appended sentence follows one blank line
     rc, out = strict(root, text + "\nNow the system is used.\n")
     assert rc == 1 and re.search(first_use(PAGE, "system", last, "GLOSSARY.md"), out, re.I), out
 
