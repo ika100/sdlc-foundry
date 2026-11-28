@@ -18,6 +18,14 @@ import json
 import quiet
 from test_172_quiet import pytest_out
 from waiting import DELAY, fake_prelude, wait_file, wait_for, wait_gone
+import quiet_limit
+
+
+@pytest.fixture(autouse=True)
+def _idle_machine(monkeypatch):
+    """#1119: a give-up on a loaded machine adds an `environment:` line; these tests are about the plain give-up, so the load is idle
+    (CI runners are often loaded, which made the exact-list asserts depend on the runner)."""
+    monkeypatch.setattr(quiet_limit, "load", lambda: 0.0)
 
 ROOT = Path(__file__).resolve().parents[2]
 GAVE_UP = "FAILED (gave up after 9 min): devbox run test-fast (log: "
