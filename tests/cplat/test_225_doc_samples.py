@@ -331,10 +331,10 @@ def test_an_unknown_repo_shape_fails_ac_225_2(tmp_path):  # AC-225.2
 
 
 def test_a_repo_block_runs_in_a_generated_repository_ac_225_2(tmp_path):  # AC-225.2
-    if shutil.which("copier") is None:
+    if shutil.which("uv") is None:  # copier runs as `uv tool run --from copier copier`, as in cluster_fixtures._copier
         if os.environ.get("CI"):
-            pytest.fail("copier is required in CI")
-        pytest.skip("copier is not installed")
+            pytest.fail("uv is required in CI")
+        pytest.skip("uv is not installed")
     root = mini_root(tmp_path)
     rc, out = run_samples(root, fast_page(root, fence("bash", "test -d .git\ntest -f devbox.json", "fast repo=service-python")))
     assert rc == 0, out
