@@ -46,6 +46,7 @@ tasks:
     covers: [AC-225.1, AC-225.2, AC-225.3, AC-225.5, AC-225.6]
     parallel_safe: true
     depends_on: [t2, t3, t4]
+    done: true
   - id: c2
     title: "[pr1] Mark, run and fix blocks; check statements: concepts pages"
     files: [site/src/content/docs/concepts/addons.md, site/src/content/docs/concepts/agents.md, site/src/content/docs/concepts/domain-model.md, site/src/content/docs/concepts/environments.md, site/src/content/docs/concepts/gitops-model.md, site/src/content/docs/concepts/guard-rails.md, site/src/content/docs/concepts/index.md, site/src/content/docs/concepts/secrets.md, site/src/content/docs/concepts/shapes.md, docs/specs/225-reader-docs-whose-samples-run-and-that/record/pages-concepts.md]
