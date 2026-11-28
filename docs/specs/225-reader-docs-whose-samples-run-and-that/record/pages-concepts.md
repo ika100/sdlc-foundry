@@ -12,7 +12,7 @@
 | `site/src/content/docs/concepts/secrets.md` | not checkable: the External Secrets behaviour needs a cluster; the declaration modes match render.py |
 | `site/src/content/docs/concepts/shapes.md` | fixed: `cluster-gitops` was missing from the list; added the generated `shapes` region |
 
-Blocks: `domain-model.md:37` `fast` (yaml). The `mermaid` block of gitops-model.md needs no marker.
+Blocks: `domain-model.md:38` `fast` (yaml). The `mermaid` block of gitops-model.md needs no marker.
 
 ## Statements compared
 

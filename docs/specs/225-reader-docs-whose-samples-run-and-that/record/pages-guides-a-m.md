@@ -4,7 +4,7 @@ Platform version: latest released section of `docs/CHANGELOG.md`, branch of spec
 
 | Page | Result |
 |---|---|
-| `docs/ADOPTING.md` | fixed: `cplat smoke` of the 4.7 table no longer in a code span (is `cplat instance verify`); `/component:new` options completed (`--public`, `--no-github`, `--dir`, `--data`, `--dry-run`, `--org` default); topic purpose corrected; "four things differ" counted five; command and agent list after adoption completed |
+| `docs/ADOPTING.md` | fixed: `cplat smoke` of the 4.7 table no longer in a code span (is `cplat instance verify`); `/component:new` options completed (`--public`, `--no-github`, `--dir`, `--data`, `--dry-run`, `--org` default); topic purpose corrected; "four things differ" counted five; command and agent list after adoption completed; the GitOps repo of `/system:new` is `<system>-gitops`, not `<system>` |
 | `docs/ARCHITECTURE.md` | fixed: plugin list (was seven 4.x plugins), `/svc:*` orchestrators, `promote` agent that does not exist, ApplicationSet discovery by GitHub topic (now generated list generators), platform GitOps repo (now cluster repo), shape list lacks `cluster-gitops` |
 | `docs/BACKUP-AND-RESTORE.md` | consistent |
 | `docs/CLUSTERS.md` | consistent |

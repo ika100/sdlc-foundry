@@ -9,10 +9,10 @@
 | `site/src/content/docs/scenarios/extend-the-platform.md` | fixed: Redis is no longer missing (the `cache` type is Valkey); `detection` added to the registry fields; `detect-shape.sh` has two lists; resource types are `RESOURCE_TYPES` in `render.py` |
 | `site/src/content/docs/scenarios/harden-for-audit.md` | fixed: "the Postgres resource has no backup policy" is wrong since database backups exist; it now points to the backup scenario |
 | `site/src/content/docs/scenarios/index.md` | consistent |
-| `site/src/content/docs/scenarios/own-clusters.md` | consistent |
+| `site/src/content/docs/scenarios/own-clusters.md` | fixed: `/cluster:add` named `acme/shop` and `acme/todo`; the GitOps repository of a system is `<system>-gitops` (`scripts/cplat/newapp.py`), now `acme/shop-gitops` and `acme/todo-gitops` |
 | `site/src/content/docs/scenarios/project-management-app.md` | consistent |
 | `site/src/content/docs/scenarios/promote-safely.md` | fixed: `--accept-digest-mismatch` reason is a sentence of 3 or more words |
-| `site/src/content/docs/scenarios/ship-a-product.md` | consistent |
+| `site/src/content/docs/scenarios/ship-a-product.md` | fixed: the GitOps repository was called `shop` and `--system acme/shop`; `/system:new` creates `shop-gitops` (`scripts/cplat/newapp.py`), now named so in four places |
 
 Blocks: fast 1 (`ship-a-product.md` shop.yml), manual 3 (`cluster-up` twice, `bootstrap`). The slash-command blocks are `text` fences and need no marker.
 
