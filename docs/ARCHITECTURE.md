@@ -1,10 +1,10 @@
 # Architecture
 
-Why the platform looks the way it does.
+This page is for developers and platform maintainers who want to know why the platform has two distribution channels, several plugins and generated GitOps manifests.
 
 ## The problem
 
-The ika100 fleet has many Python service repos (FastAPI-style, devbox-driven, k8s-deployed) plus one GitOps repo that wires them together via ArgoCD. The agentic Claude Code setup we built for the first service (money-maker) is ~99% generic — the 10 agents, 7 slash commands, and orchestration model would work for any repo with the same shape. But hand-copying them into each new repo doesn't scale:
+The ika100 fleet has many Python service repos (FastAPI-style, devbox-driven, k8s-deployed) plus one GitOps repo that wires them together via ArgoCD. The agentic Claude Code setup we built for the first service (money-maker) is ~99% generic — the 10 agents, 7 slash commands, and orchestration model would work for any repo with the same [shape](GLOSSARY.md#shape). But hand-copying them into each new repo doesn't scale:
 
 - **Drift.** Each copy diverges from the others as agents get tweaked.
 - **No central updates.** Improving the architect's plan format requires editing N repos.
@@ -24,13 +24,20 @@ These two channels run at different speeds — agents evolve frequently, project
 
 The platform is multi-shape: <!-- generated: shapes -->`service-python`, `library-python`, `web-nextjs`, `gitops-app`, `cluster-gitops`, `service-java`, `service-go`, `service-typescript`, `library-typescript`, `service-dotnet`, `library-dotnet` and `library-java`<!-- /generated: shapes -->. `shapes.yml` is the registry (id → plugin, template, deployable?, detection). Commands detect a repo's shape from `.copier-answers.yml` (fallback: file sniffing, `scripts/detect-shape.sh`) and route each role to `<plugin>:<role>`; the `/component:*` and `/system:*` orchestrators, product-manager and architect stay shape-agnostic. Adding a shape is a documented checklist (`docs/templates.md`) enforced by `scripts/shapes.py check` in CI. Decisions: ADR-008 (detection), ADR-013 (plugin enablement), ADR-015 (registry).
 
-**GitOps owns the manifests (v2).** Services ship an image; the system's `gitops-app` repo describes how each one runs in `system.yaml` and generates Deployment/Service/HTTPRoute with `render.py`. Argo reads only that repo, wiring between components is system configuration, and promotion pins an image tag (ADR-017).
+**GitOps owns the manifests (v2).** Services ship an image; the [system](GLOSSARY.md#system)'s `gitops-app` repo describes how each one runs in `system.yaml` and generates Deployment/Service/HTTPRoute with `render.py`. Argo reads only that repo, wiring between [components](GLOSSARY.md#component) is system configuration, and promotion pins an image tag (ADR-017).
 
-**Two kinds of GitOps repo.** A *cluster* repo (`cluster-gitops`) owns what several systems on a cluster share ([CLUSTERS.md](CLUSTERS.md)). A *`gitops-app`* repo (one per SaaS system) lists the system's components in `system.yaml` and pins versions per environment (`dev` tracks main, `staging`/`prod` are pinned by `/instance:promote`); the ApplicationSets and overlays are generated from it (ADR-006/014). `/system:spec`, `/system:plan` and `/system:ship` take a feature across a system's repos: one system spec, its criteria assigned per repo, each repo built from its own slice (ADR-011/023/026).
+**Two kinds of GitOps repo.**
+
+- A [*cluster*](GLOSSARY.md#cluster) repo (`cluster-gitops`) owns what several systems on a cluster share ([CLUSTERS.md](CLUSTERS.md)).
+- A *`gitops-app`* repo (one per SaaS system) lists the system's components in `system.yaml`. It pins versions per [environment](GLOSSARY.md#environment): `dev` tracks main, and `/instance:promote` pins `staging` and `prod`. The ApplicationSets and overlays are generated from it (ADR-006/014).
+
+`/system:spec`, `/system:plan` and `/system:ship` take a feature across a system's repos. There is one [system spec](GLOSSARY.md#system-spec), its criteria are assigned per repo, and each repo is built from its own slice (ADR-011/023/026).
 
 ## Why not GitHub Templates
 
-GitHub Templates fork once and then drift forever. Copier re-applies a template to an existing repo from recorded answers, skipping project-owned files (`_skip_if_exists`), so improvements to the CI workflow or devbox recipes flow into existing repos without re-cloning. (Copier's own 3-way `copier update` is not usable here: it needs the template's git history, and our templates live in subdirectories of this repo — hence `/platform:update`.)
+GitHub Templates fork once and then drift forever. Copier re-applies a template to an existing repo from recorded answers and skips project-owned files (`_skip_if_exists`). So improvements to the CI workflow or devbox recipes flow into existing repos without re-cloning.
+
+Copier's own 3-way `copier update` is not usable here. It needs the template's git history, and our templates live in subdirectories of this repo. Hence `/platform:update`.
 
 ## Why several plugins, not one
 
@@ -46,7 +53,7 @@ Single-plugin would force every consumer to load every agent. The split lets eac
 
 ## Why ArgoCD ApplicationSet
 
-The standard alternative — manually registering each new service in the GitOps repo by editing a list of Applications — is friction that scales linearly with services. In a `gitops-app` repo, `render.py` generates the `ApplicationSet`s (list generators, one element per component) and the root Application from `system.yaml`, so a new component is one `/component:add` pull request and nobody edits an Application by hand.
+The standard alternative — manually registering each new service in the GitOps repo by editing a list of Applications — is friction that scales linearly with services. In a `gitops-app` repo, `render.py` generates the `ApplicationSet`s and the root Application from `system.yaml`. The ApplicationSets are list generators with one element per component. So a new component is one `/component:add` pull request and nobody edits an Application by hand.
 
 The contract enforced by this convention:
 

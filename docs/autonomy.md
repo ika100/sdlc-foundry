@@ -1,6 +1,8 @@
 # Autonomy per environment
 
-Autonomy lets an always-on **engine** fix a running system without waiting for a person, within limits you declare per environment. It is optional and off by default: every environment is at `observe` until you say otherwise, and a system that never mentions autonomy renders exactly as before. Everything on the platform still works from Claude Code alone; the console and an engine only add to it.
+This page is for people who run a [system](GLOSSARY.md#system) and want an always-on **engine** to fix it without waiting for a person, within limits they declare per [environment](GLOSSARY.md#environment). Autonomy is optional and off by default.
+
+Every environment is at `observe` until you say otherwise, and a system that never mentions autonomy renders exactly as before. Everything on the platform still works from Claude Code alone; the console and an engine only add to it.
 
 The decision behind it is [ADR-063](adr/063-autonomy-in-system-yaml-and-the-engine-contract.md). The full contract for engine authors is in [design.md](specs/124-autonomy-is-declared-per-environment-and/design.md) and [contract.openapi.yaml](specs/124-autonomy-is-declared-per-environment-and/contract.openapi.yaml).
 
@@ -16,7 +18,10 @@ Each level includes the ones before it.
 | `act` | also merge fixes within the guardrails, roll back after a failed smoke, and let a person undo |
 | `improve` | act as `act` until a later spec defines it |
 
-Two rules hold at every level. A spec always needs a person's approval, so the only auto-merge route is `fix`. And an engine never promotes forward into any environment: promotion stays with the rules in [DOMAIN-MODEL.md](DOMAIN-MODEL.md#one-file-per-system). Its only pin change is a rollback in dev (see Undo).
+Two rules hold at every level:
+
+- A [spec](GLOSSARY.md#spec) always needs a person's approval, so the only auto-merge route is `fix`.
+- An engine never promotes forward into any environment. Promotion stays with the rules in [DOMAIN-MODEL.md](DOMAIN-MODEL.md#one-file-per-system). Its only pin change is a rollback in dev (see Undo).
 
 ## Declare it in `system.yaml`
 
@@ -63,10 +68,10 @@ Quote times (`"17:00"`): YAML reads an unquoted `17:00` as a number. The rendere
 ### Caps
 
 - **Prod cap.** `environments.prod.autonomy.level` is at most `act`. `improve` in prod fails the render.
-- **Per-component cap.** `instances.<env>.autonomy.max` lets one component act below its environment, for example `propose` for a payment service in an environment at `act`. It can only lower the level, never raise it. It is also allowed on external components.
+- **Per-[component](GLOSSARY.md#component) cap.** `instances.<env>.autonomy.max` lets one component act below its environment, for example `propose` for a payment service in an environment at `act`. It can only lower the level, never raise it. It is also allowed on external components.
 - **Pause.** While paused (in git or by a signal), every environment acts as `observe`.
 
-The effective level of an environment is `observe` when paused, otherwise `act` for a declared `improve`, otherwise the declared level. An instance acts at the lower of its environment's effective level and its `max`.
+The effective level of an environment is `observe` when paused, otherwise `act` for a declared `improve`, otherwise the declared level. An [instance](GLOSSARY.md#instance) acts at the lower of its environment's effective level and its `max`.
 
 ## Guardrails
 
@@ -108,7 +113,7 @@ If an engine cannot be reached, the pull request still records your intent and t
 
 ## What it did, and Undo
 
-An engine writes its runs and audit events to the private run store. `/system:autonomy show` and the console list what it did on its own in the last 24 hours, with the policy level and commit that allowed each action.
+An engine writes its runs and audit events to the private run store. `/system:autonomy show` and the console list what it did on its own in the last 24 hours. Each entry has the policy level and commit that allowed the action.
 
 - `/system:autonomy undo <event>` takes back an action done at level `act`, inside the environment's `undoWindow`, once. An undo is a pin back to a version the environment ran before, through a pull request: `--sha <previous>` in staging and `--version <previous>` in prod, as with any promotion.
 - **Dev rollback.** Dev normally follows main, so `/instance:promote <component> --to dev` fails with "dev follows main". The one exception is `--to dev --version <tag>`, allowed only when `<tag>` is a version the dev overlay pinned before, according to the gitops repo's git history. The engine's rollback after a failed smoke and the undo of a dev action use it.
