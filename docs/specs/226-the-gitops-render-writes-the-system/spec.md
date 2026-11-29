@@ -1,7 +1,7 @@
 ---
 spec_id: 226-the-gitops-render-writes-the-system
 title: The gitops render writes the system model into the cluster for the ai-ops engine
-status: draft
+status: approved
 priority: P2
 shape: platform
 tracks: [240]
@@ -41,7 +41,8 @@ Spec 124 (AC-124.9) lets an engine read the autonomy policy "from `cplat model s
 
 ## Assumptions
 
-- **A1** The ConfigMap goes into the fixed namespace `ai-ops`, ai-ops' default, under the fixed name `ai-ops-model` and key `model.json` (other option: derive the namespace from the engine component's `external.namespace`, or a new key; affects AC-226.1). The first open question asks whether this holds.
+- **A1** The ConfigMap goes into the fixed namespace `ai-ops`, ai-ops' default, under the fixed name `ai-ops-model` and key `model.json` (other option: derive the namespace from the engine component's `external.namespace`, or a new key; affects AC-226.1). Confirmed by you on 2026-11-29: the system's Argo CD applications may write this ConfigMap into `ai-ops`, outside `<system>-<env>`; a configurable namespace belongs to #265/#268.
+- **A8** The whole model, references only and never a secret value, may be readable in the cluster by anyone allowed to read ConfigMaps in `ai-ops` (decided by you on 2026-11-29; other option: only the autonomy part, which breaks ai-ops' AC-013.1; affects AC-226.2, AC-226.6).
 - **A2** No ConfigMap without `engine`, even with a level set, because ai-ops then falls back to its `AutonomyPolicy` (AC-013.2) (other option: render it whenever `autonomy` is declared; affects AC-226.3).
 - **A3** The whole schema 2 document is written, the same for every environment, not one slice per environment (other option: only that environment's part; affects AC-226.2).
 - **A4** `model.json` is compared as parsed JSON, not byte for byte, with the output of `cplat model show --json` (other option: byte equality with sorted keys; affects AC-226.2).
@@ -56,10 +57,12 @@ Spec 124 (AC-124.9) lets an engine read the autonomy policy "from `cplat model s
 
 ## Open questions
 
-- Is the fixed namespace `ai-ops` right, and may the system's Argo CD applications write into a namespace outside `<system>-<env>`? (suggested: yes, `ai-ops` fixed and allowed for this one ConfigMap; a configurable namespace comes with the cluster model of #265/#268; affects AC-226.1, AC-226.8)
-- The whole model (component repos, images and tags, hosts, engine URLs, secret names and store paths) becomes readable in the cluster to anyone who may read ConfigMaps in `ai-ops`; today it is only in the gitops repo. Is that exposure acceptable? (suggested: yes, it holds references only and every reader of the gitops repo sees it already; the other answer, only the autonomy part, breaks ai-ops' AC-013.1; affects AC-226.2, AC-226.6)
+- ~~Is the fixed namespace `ai-ops` right, and may the system's Argo CD applications write into a namespace outside `<system>-<env>`?~~ Answered 2026-11-29: yes, `ai-ops` is fixed now and the Argo CD applications may write there; making it configurable belongs to #265/#268. See A1, AC-226.1, AC-226.8.
+- ~~The whole model becomes readable in the cluster to anyone who may read ConfigMaps in `ai-ops`. Is that exposure acceptable?~~ Answered 2026-11-29: yes, it holds references only and no secret values. See A8, AC-226.2, AC-226.6.
 
 ## Changelog
 
 - 2026-11-29 created
 - 2026-11-29 priority P2 given by you
+- 2026-11-29 amended: both open questions answered (namespace `ai-ops` fixed, Argo CD may write outside `<system>-<env>`; the whole model may be readable in the cluster), folded into A1 and A8
+- 2026-11-29 approved
