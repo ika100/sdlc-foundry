@@ -10,7 +10,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 cplat system status <ARGS>
 ```
 
-Pass `--context k3d-<system>-local` (or the user's cluster context) when they want the Argo column. A scaled instance's cell shows `replicas <n> (<min>–<max>)`, or `?` when the cluster cannot be read. Show it verbatim (with its Resource versions and Backups sections), then add at most three lines: anything not `ok`/`Synced/Healthy`, whether staging/prod lag behind dev, and the one command that fixes the worst problem. Read-only: never change anything, so that a status call is always safe.
+Pass `--context k3d-<system>-local` (or the user's cluster context) when they want the Argo column. A scaled instance's cell shows `replicas <n> (<min>–<max>)`, or `?` when the cluster cannot be read. Show it verbatim (with its Resource versions, Argo revision and Backups sections), then add at most three lines: anything not `ok`/`Synced/Healthy`, whether staging/prod lag behind dev, and the one command that fixes the worst problem. Read-only: never change anything, so that a status call is always safe.
 
 Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered.
 
