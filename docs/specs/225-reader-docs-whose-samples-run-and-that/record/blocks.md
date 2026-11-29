@@ -28,9 +28,6 @@ Results: `fast` blocks ran in `docsamples_run.py --mode fast` (3 run, 0 failed);
 | docs/DOMAIN-MODEL.md | 241 | illustration | passed |
 | docs/DOMAIN-MODEL.md | 251 | illustration | passed |
 | site/src/content/docs/concepts/domain-model.md | 38 | fast | passed |
-| site/src/content/docs/get-started/local-cluster.md | 21 | manual | manual: starts, opens and removes a k3d cluster in Docker with your GitHub login |
-| site/src/content/docs/get-started/local-cluster.md | 40 | illustration | passed |
-| site/src/content/docs/get-started/local-cluster.md | 56 | manual | manual: creates a k3d cluster in Docker with your GitHub login |
 | site/src/content/docs/index.mdx | 116 | illustration | passed |
 | site/src/content/docs/scenarios/addons-secrets-observability.md | 24 | manual | manual: needs the local cluster, a Claude Code session and a secret prompt |
 | site/src/content/docs/scenarios/own-clusters.md | 19 | manual | manual: bootstraps a real cluster with a read-only token |
