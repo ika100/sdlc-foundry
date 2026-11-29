@@ -195,6 +195,7 @@ tasks:
     covers: [AC-225.10, AC-225.11]
     parallel_safe: true
     depends_on: [t8]
+    done: true
   - id: l1
     title: "[pr3] Quickstart and local-cluster page: Starlight steps, asides and macOS/Linux tabs"
     files: [docs/QUICKSTART.md, site/src/content/docs/get-started/local-cluster.md, site/src/content/docs/get-started/local-cluster.mdx, tests/cplat/test_161_docs.py, tests/cplat/test_174_plugin_deps.py]
