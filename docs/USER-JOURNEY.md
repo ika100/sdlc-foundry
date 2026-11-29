@@ -1,6 +1,8 @@
 # User journey: from empty folder to a running SaaS system
 
-A guided walk-through of the whole platform, told through one made-up system, **Taskboard** (a Python API + a Next.js frontend, deployed by ArgoCD). Use it to explain the setup to someone new; every command below exists, and the reference docs are linked at the end.
+This walk-through is for newcomers who want to see the whole platform once. It builds one made-up [system](GLOSSARY.md#system), **Taskboard**: a Python [API](GLOSSARY.md#api) and a Next.js frontend, deployed by ArgoCD.
+
+Every command below exists, and the reference docs are linked at the end.
 
 **You type slash commands in Claude Code. Claude does the engineering; you review pull requests.**
 
@@ -40,9 +42,9 @@ flowchart TB
 
 Four ideas carry everything:
 
-1. **Shapes.** Every repo has a *shape* (the table below lists them). The shape decides which template creates it and which agents work on it. You never pick agents; commands detect the shape.
+1. **[Shapes](GLOSSARY.md#shape).** Every repo has a *shape* (the table below lists them). The shape decides which template creates it and which agents work on it. You never pick agents; commands detect the shape.
 2. **`devbox run <recipe>` is the only way anything runs** (`test`, `quality`, `security`, `image-build`, …). Same recipes in every shape, so humans, CI and agents behave identically.
-3. **Specs drive the work.** A feature starts as a spec in `docs/specs/` with numbered acceptance criteria you approve; the build writes failing tests from them first, then the code, and verifies every criterion before the pull request. Small changes and bug fixes skip the spec.
+3. **[Specs](GLOSSARY.md#spec) drive the work.** A feature starts as a spec in `docs/specs/` with numbered acceptance criteria you approve. The build writes failing tests from them first, then the code. It verifies every criterion before the pull request. Small changes and bug fixes skip the spec.
 4. **Two update channels.** Agents and commands update with `/plugin marketplace update`; the project skeleton (CI, Dockerfile, devbox, CLAUDE.md) updates with `/platform:update`. Your own code is never touched by either.
 
 The shapes of this platform release:
@@ -64,7 +66,7 @@ The shapes of this platform release:
 | `library-java` | java | no | stable |
 <!-- /generated: shapes -->
 
-The nouns behind all of this (system, component, API, resource, environment, instance, spec, run) are in the [domain model](DOMAIN-MODEL.md). It is the model the platform speaks since 5.0; its last section maps the 4.x names onto it.
+The nouns behind all of this are [component](GLOSSARY.md#component), [resource](GLOSSARY.md#resource), [environment](GLOSSARY.md#environment), [instance](GLOSSARY.md#instance) and run, plus the system, API and spec above. They are in the [domain model](DOMAIN-MODEL.md). It is the model the platform speaks since 5.0; its last section maps the 4.x names onto it.
 
 ---
 
@@ -98,21 +100,27 @@ Every generated repo enables the other plugins it needs in its own `.claude/sett
 /system:new taskboard.yml
 ```
 
-`taskboard.yml` is a small manifest: `system: taskboard`, `owner: <you>`, and `components:` with `name`, `description`, `type`, `lang`. The command creates the gitops-app repo and every component repo (chapter 2) in one go; chapters 1 to 3 show what each step does.
+`taskboard.yml` is a small manifest: `system: taskboard`, `owner: <you>`, and `components:` with `name`, `description`, `type`, `lang`. The command creates the gitops-app repo and every component repo (chapter 2) in one go. Chapters 1 to 3 show what each step does.
 
 What happens (no questions asked beyond the name and a description):
 
 1. The `gitops-app` template is rendered, committed, and pushed to a new **private** repo `<you>/taskboard-gitops`.
-2. You get `applications/taskboard/` with a `system.yaml` (the one file you edit: environments with hosts and policy, components, APIs, resources), generated ApplicationSets (dev/staging/prod), a `bootstrap/` root Argo Application, plus CI that validates everything offline (`kustomize build`, `kubeconform` incl. the Argo and Gateway CRDs, label check, secret scan). **This repo will own every Kubernetes manifest of the system** — the services only ship images.
+2. You get `applications/taskboard/`. It holds:
+   - a `system.yaml`, the one file you edit: environments with hosts and policy, components, APIs, resources;
+   - generated ApplicationSets (dev/staging/prod);
+   - a `bootstrap/` root Argo Application;
+   - CI that validates everything offline: `kustomize build`, `kubeconform` incl. the Argo and Gateway CRDs, label check, secret scan.
+
+   **This repo will own every Kubernetes manifest of the system** — the services only ship images.
 3. It is *not* tagged `deployable-service` (it is the GitOps source, not a service).
 
 > **One command for the whole system.** `/system:new` creates the GitOps repo and every component in the right order and opens one pull request that adds the components to `system.yaml`. Add `--dry-run` to preview; after a failure, `--resume` continues.
 
 Open it: `cd taskboard-gitops && claude`. Its `CLAUDE.md` already explains the layout and pin policy to Claude.
 
-> **One-time cluster step (human, once per cluster).** Make sure Argo can read your GitHub repos (repo credentials), then run `KUBE_CONTEXT=<your-cluster> devbox run bootstrap` in `taskboard-gitops` (it applies `bootstrap/taskboard-root.yaml`). That root Application watches `applications/taskboard/applicationset.yaml` in git — from then on every change reaches the cluster through merged pull requests, and agents never run `kubectl apply`.
+> **One-time [cluster](GLOSSARY.md#cluster) step (human, once per cluster).** Make sure Argo can read your GitHub repos (repo credentials), then run `KUBE_CONTEXT=<your-cluster> devbox run bootstrap` in `taskboard-gitops` (it applies `bootstrap/taskboard-root.yaml`). That root Application watches `applications/taskboard/applicationset.yaml` in git — from then on every change reaches the cluster through merged pull requests, and agents never run `kubectl apply`.
 
-> **Just want to try it on your laptop?** `devbox run cluster-up` creates a local k3d cluster (`taskboard-local`), installs ArgoCD and the Gateway API (Traefik), gives Argo your `gh` token for this private repo and the cluster a GHCR pull secret, applies the root Application and prints the URLs of exposed services; `devbox run cluster-down` removes it. Needs Docker running.
+> **Just want to try it on your laptop?** `devbox run cluster-up` creates a local k3d cluster (`taskboard-local`) and installs ArgoCD and the Gateway API (Traefik). It gives Argo your `gh` token for this private repo and the cluster a GHCR pull secret. It then applies the root Application and prints the URLs of exposed services. `devbox run cluster-down` removes it. Needs Docker running.
 
 ---
 
@@ -142,7 +150,7 @@ devbox run quality && devbox run test      # sanity check — should be green ou
 
 ## Chapter 3 — Build a feature from a spec
 
-You can start immediately after Chapter 1: the feature branch is cut from the bootstrap commit, so the first pipeline run on `main` does not need to finish (or even be merged anywhere) before work begins. Its only job is to publish the first image, which you need again only when you deploy.
+You can start immediately after Chapter 1. The feature branch is cut from the bootstrap commit, so the first pipeline run on `main` does not need to finish before work begins. Its only job is to publish the first image, which you need again only when you deploy.
 
 In `taskboard-api`, inside Claude Code:
 
@@ -154,7 +162,7 @@ In `taskboard-api`, inside Claude Code:
 
 **The spec** (`/component:spec`) is the contract: the product-manager writes the problem, stories, **acceptance criteria** with ids (`AC-001.1` … in Given / when / then), non-goals and open questions. It never guesses a decision that is yours: the command asks you each open question (with a suggested answer) and folds your answers in. A spec is built only after you approve it (`/component:spec approve 001`, or "Approve" when the command asks). Changing it later: `/component:spec --amend 001 "<change>"`.
 
-**The plan** (`/component:plan`): the architect writes `design.md` (decisions and the API contract) and `plan.md` (tasks with files, dependencies and the criteria each task `covers`). `cplat spec check` rejects a plan that leaves a criterion uncovered or lets two parallel tasks touch the same file, and rejects it again if the spec's criteria change afterwards.
+**The plan** (`/component:plan`): the architect writes two files. The file `design.md` holds the decisions and the API contract. The file `plan.md` holds the tasks with files, dependencies and the criteria each task `covers`. The check `cplat spec check` rejects a plan that leaves a criterion uncovered or lets two parallel tasks touch the same file. It rejects the plan again if the spec's criteria change afterwards.
 
 What `/component:build` does (you watch phase headers, you are only asked before pushing):
 
@@ -184,7 +192,15 @@ Both services have merged to `main` and their images exist. In `taskboard-gitops
 /component:add taskboard-api taskboard-web
 ```
 
-The script verifies each repo exists and has the `deployable-service` topic, reads its type, language and port from the component's `.copier-answers.yml`, and writes a **complete, explicit** entry per component into `components:` of `system.yaml` (type, lang, port, probes, numeric user, writable volumes, env, replicas, resources — the shape's defaults), regenerates ApplicationSets and manifests (`devbox run render`) and opens **one PR**. New components start with a **dev instance only**.
+The script does five things:
+
+1. It verifies each repo exists and has the `deployable-service` topic.
+2. It reads the type, language and port from the component's `.copier-answers.yml`.
+3. It writes a **complete, explicit** entry per component into `components:` of `system.yaml`: type, lang, port, probes, numeric user, writable volumes, env, replicas, resources (the shape's defaults).
+4. It regenerates ApplicationSets and manifests (`devbox run render`).
+5. It opens **one PR**.
+
+New components start with a **dev instance only**.
 
 Wiring and exposure are decided here, in the system repo — not in the components:
 
@@ -194,7 +210,9 @@ Wiring and exposure are decided here, in the system repo — not in the componen
 /component:set taskboard-web --env FEATURE_X=on     # later: change a component that is already added
 ```
 
-`--expose` publishes `taskboard-web` through the Gateway: after the PR merges, `http://taskboard-web.taskboard-dev.localhost:8088/` (the local cluster's port, or the next free one that `cluster-up` prints; `*.localhost` needs no DNS setup) serves the UI. Edit `replicas`, `resources` or `secretRefs` of a component in `system.yaml` any time and run `devbox run render` (or ask Claude). Merge the PR; Argo creates the Applications. **dev** follows each service's `main`: every merge opens a pin PR to its `sha-<40>` in this repo that merges itself after CI ([ADR-027](adr/027-dev-follows-main-through-pin-prs.md); set the `GITOPS_TOKEN` secret that `/component:new` names).
+`--expose` publishes `taskboard-web` through the Gateway. After the PR merges, `http://taskboard-web.taskboard-dev.localhost:8088/` serves the UI. That is the local cluster's port, or the next free one that `cluster-up` prints; `*.localhost` needs no DNS setup.
+
+Edit `replicas`, `resources` or `secretRefs` of a component in `system.yaml` any time and run `devbox run render` (or ask Claude). Merge the PR; Argo creates the Applications. **dev** follows each service's `main`. Every merge opens a pin PR to its `sha-<40>` in this repo that merges itself after CI ([ADR-027](adr/027-dev-follows-main-through-pin-prs.md)). Set the `GITOPS_TOKEN` secret that `/component:new` names.
 
 ---
 
@@ -204,11 +222,18 @@ Wiring and exposure are decided here, in the system repo — not in the componen
 /instance:promote taskboard-api taskboard-web --to staging
 ```
 
-One PR that adds a **staging** instance to both components and pins each to the `sha-<40>` image built from its `main` — the script checks that the image exists in GHCR first, so a promotion can never point at a build that CI has not finished. Merge → Argo creates and rolls staging.
+One PR adds a **staging** instance to both components and pins each to the `sha-<40>` image built from its `main`. The script checks that the image exists in GHCR first, so a promotion can never point at a build that CI has not finished. Merge, and Argo creates and rolls staging.
 
-After the first promotion, staging follows dev by itself: when a build passes its smoke tests in dev, `/component:ship` has the gitops-app's `pin-staging` workflow open a PR that merges itself once CI passes ([ADR-041](adr/041-staging-follows-green-dev-smoke.md)), then smokes staging. Turn it off with `promote: manual` on the `staging` environment in `system.yaml`, or on one component's `staging` instance.
+After the first promotion, staging follows dev by itself. When a build passes its smoke tests in dev, `/component:ship` has the gitops-app's `pin-staging` workflow open a PR. That PR merges itself once CI passes ([ADR-041](adr/041-staging-follows-green-dev-smoke.md)), and then staging is smoked. Turn it off with `promote: manual` on the `staging` environment in `system.yaml`, or on one component's `staging` instance.
 
-For **prod** you pin a release: in each service repo run `/component:release` (the commit staging runs → quality gate → test gate → security gate → tag `vX.Y.Z` on that commit → CI re-tags its image with the semver tags → follow-up PR with the changelog and the next development version). Then:
+For **prod** you pin a release. In each service repo run `/component:release`. It takes the commit staging runs through these steps:
+
+1. Quality gate, test gate, security gate.
+2. Tag `vX.Y.Z` on that commit.
+3. CI re-tags its image with the semver tags.
+4. A follow-up PR with the changelog and the next development version.
+
+Then:
 
 ```
 /instance:promote taskboard-api --to prod            # newest release that has a published image
@@ -229,11 +254,19 @@ Prod pins the release image `1.2.0` (the `v1.2.0` git tag without the `v`, exact
 /system:ship 003                                  # every ready repo in parallel, each ending at an open PR
 ```
 
-`/system:spec` writes one **system spec** in `docs/specs/` with criteria users of the system observe, asking you its open questions and for approval. `/system:plan` has the planner assign **every criterion to a repo** (`plan-check` refuses a plan that leaves one out), order the repos by real dependencies (library → API; an API and the web app that calls it run in parallel when the plan's `## Contract` section fixes the interface) and plan the version pins.
+`/system:spec` writes one **[system spec](GLOSSARY.md#system-spec)** in `docs/specs/`. Its criteria are what users of the system observe. The command asks you its open questions and for approval.
 
-When the feature needs wiring in this repo (a resource, exposure, an env variable), the plan lists it as `gitops:` operations on the `taskboard-gitops` entry; `/system:ship` applies them here with `cplat resource add` and `cplat component set` and opens that PR first, marked **merge first**.
+`/system:plan` has the planner do three things:
 
-`/system:ship` then starts one agent per ready repo **in parallel**. Each runs `/component:spec --from-plan` in its repo: the platform writes the repo's own spec with the system criteria it owns and the contract, the product-manager turns them into the repo's criteria, and the normal Chapter 3 pipeline (`/component:plan`, `/component:build`) runs to an open PR. Questions a repo spec raises come back to you. You merge; it moves on to the next level and finally prints the `/instance:promote` commands. By hand, the same per repo: `cd ../taskboard-api && /component:spec --from-plan <plan> taskboard-api`, then `/component:plan` and `/component:build`. `/system:spec` shows the progress.
+- assign **every criterion to a repo**; `plan-check` refuses a plan that leaves one out;
+- order the repos by real dependencies (library → API); an API and the web app that calls it run in parallel when the plan's `## Contract` section fixes the interface;
+- plan the version pins.
+
+Some features need wiring in this repo, such as a resource, exposure or an env variable. The plan lists it as `gitops:` operations on the `taskboard-gitops` entry. `/system:ship` applies them here with `cplat resource add` and `cplat component set` and opens that PR first, marked **merge first**.
+
+`/system:ship` then starts one agent per ready repo **in parallel**. Each runs `/component:spec --from-plan` in its repo. The platform writes the repo's own spec with the system criteria it owns and the contract. The product-manager turns them into the repo's criteria. The normal Chapter 3 pipeline (`/component:plan`, `/component:build`) then runs to an open PR.
+
+Questions a repo spec raises come back to you. You merge; it moves on to the next level and finally prints the `/instance:promote` commands. By hand, the same per repo: `cd ../taskboard-api && /component:spec --from-plan <plan> taskboard-api`, then `/component:plan` and `/component:build`. `/system:spec` shows the progress.
 
 ---
 
@@ -291,8 +324,8 @@ Everything here is a declaration in the GitOps repo; `render.py` turns it into m
 
 ## Honest limits to mention when presenting
 
-- The deterministic work (`cplat system new|status`, `component new|add|set|remove`, `resource add|remove`, `instance promote|secret|verify`, `platform update|doctor`) is a tested script (`cplat`) with a preview; the slash commands that call it, and the agent pipelines (`/component:*`), are Claude prompts: they follow the documented flow and ask before pushing or opening PRs, but their wording is not deterministic.
-- Cross-repo work is specified and planned in one place and built per repo: `/system:plan` produces a validated plan; `/component:spec --from-plan` (by you, or by `/system:ship`) turns each repo's part into its own spec, and nothing merges without you.
+- The deterministic work is a tested script (`cplat`) with a preview. It covers `cplat system new|status`, `component new|add|set|remove`, `resource add|remove`, `instance promote|secret|verify` and `platform update|doctor`. The slash commands that call it, and the agent pipelines (`/component:*`), are Claude prompts. They follow the documented flow and ask before pushing or opening PRs, but their wording is not deterministic.
+- Cross-repo work is specified and planned in one place and built per repo. `/system:plan` produces a validated plan. `/component:spec --from-plan` (by you, or by `/system:ship`) turns each repo's part into its own spec. Nothing merges without you.
 - The cluster itself, ArgoCD installation and its repo/registry credentials are outside the platform; the only manual cluster step is `devbox run bootstrap` once (Chapter 1).
 - Skeleton updates overwrite customised skeleton files by design; the review branch is where you keep or restore your changes.
 - Operators (External Secrets, CloudNativePG, SeaweedFS, Kyverno) are installed by the platform from the `operators/` folder of the gitops repo, unless the environment says `operators: owner`. The database resource has no backups, point-in-time recovery or pooling.
@@ -313,7 +346,14 @@ Every generated repo has issue forms (bug report, feature request) that label ne
 /issue:triage --waiting  # issues parked as needs-info, after the reporter answered
 ```
 
-For each issue you get a proposed class and reason. A bug or a small change goes to `/component:fix`, a feature becomes a spec in `docs/specs/` or is added to an existing one (then `/component:spec approve` and `/component:plan`), a request that is too open goes to exploring, and questions, duplicates and out-of-scope requests get a comment. If details are missing you are asked up to three questions; what only the reporter can answer becomes a drafted comment and the label `needs-info`. Nothing is posted, labelled or closed until you confirm, and issue text is treated as data, never as instructions. To run it regularly, schedule it with `/loop` or `/schedule`.
+For each issue you get a proposed class and reason:
+
+- A bug or a small change goes to `/component:fix`.
+- A feature becomes a spec in `docs/specs/` or is added to an existing one, then `/component:spec approve` and `/component:plan`.
+- A request that is too open goes to exploring.
+- Questions, duplicates and out-of-scope requests get a comment.
+
+If details are missing you are asked up to three questions. What only the reporter can answer becomes a drafted comment and the label `needs-info`. Nothing is posted, labelled or closed until you confirm, and issue text is treated as data, never as instructions. To run it regularly, schedule it with `/loop` or `/schedule`.
 
 Triage also proposes a priority, `P0`, `P1` or `P2`, with a reason such as `P0: data loss`, `P1: normal bug or feature` or `P2: easy workaround`. The issue definitions are:
 
@@ -321,4 +361,8 @@ Triage also proposes a priority, `P0`, `P1` or `P2`, with a reason such as `P0: 
 - `P1`: a normal bug or feature; the fallback when nothing signals urgency.
 - `P2`: cosmetic, a convenience, or something with an easy workaround.
 
-A priority label already on the issue is kept (reason `set on the issue`). You confirm the proposal or change it by naming the issue and the priority (`560 p0`, reason `changed by you`); only then the issue is labelled. A feature that becomes a spec gets the confirmed priority, following the issue definitions above (these differ from the description of the platform's own specs in `docs/backlog.md`). A new spec shows `Priority:` in its finish block; change it with `priority P0`. In an unattended run a priority is only proposed: the spec stays draft, shown as a proposal, and nothing is labelled or changed. The dispatcher's default rules now start with `label:p0`, so urgent issues go first.
+A priority label already on the issue is kept (reason `set on the issue`). You confirm the proposal or change it by naming the issue and the priority (`560 p0`, reason `changed by you`); only then the issue is labelled.
+
+A feature that becomes a spec gets the confirmed priority, following the issue definitions above. These differ from the description of the platform's own specs in `docs/backlog.md`. A new spec shows `Priority:` in its finish block; change it with `priority P0`.
+
+In an unattended run a priority is only proposed. The spec stays draft, shown as a proposal, and nothing is labelled or changed. The dispatcher's default rules now start with `label:p0`, so urgent issues go first.
