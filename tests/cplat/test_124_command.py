@@ -96,7 +96,7 @@ def test_raising_a_level_opens_one_pr_that_changes_only_that_environments_autono
     assert rc == 0, err
     [pr] = world.prs
     assert pr["branch"] == "system/autonomy-staging" and pr["title"] == "chore(system): autonomy staging propose → act"
-    assert pr["changed"] == [f"{APP}/autonomy.json", f"{APP}/system.yaml"]
+    assert pr["changed"] == [f"{APP}/autonomy.json", f"{APP}/engine/dev/configmap.yaml", f"{APP}/system.yaml"]
     after = sysdoc(world)
     assert after["environments"]["staging"]["autonomy"]["level"] == "act"
     after["environments"]["staging"]["autonomy"]["level"] = "propose"
@@ -269,7 +269,7 @@ def test_pause_signals_every_environment_then_opens_the_pr_that_records_it_ac_12
     text = pr["system_yaml"]
     assert yaml.safe_load(text)["autonomy"] == {"paused": True}
     assert text.index("\nautonomy:") < text.index("\nenvironments:"), "paused sits at the top of system.yaml"
-    assert pr["changed"] == [f"{APP}/autonomy.json", f"{APP}/system.yaml"]
+    assert pr["changed"] == [f"{APP}/autonomy.json", f"{APP}/engine/dev/configmap.yaml", f"{APP}/system.yaml"]
     assert json.loads((world.repo / APP / "autonomy.json").read_text())["paused"] is True
 
 
