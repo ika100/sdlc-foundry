@@ -138,6 +138,7 @@ tasks:
     covers: [AC-225.7, AC-225.8]
     parallel_safe: true
     depends_on: [t6, t7]
+    done: true
   - id: d5
     title: "[pr2] Rewrite to the style bar with glossary links: docs guides N to Z"
     files: [docs/REVIEWING-A-SPEC.md, docs/UPGRADES.md, docs/USER-JOURNEY.md, docs/templates.md, docs/unattended-delivery.md]
