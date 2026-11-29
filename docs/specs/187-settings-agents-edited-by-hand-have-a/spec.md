@@ -60,8 +60,8 @@ The `/resource:add` command also still tells the agent that no backups are provi
 - **AC-187.7** Given `cplat resource backup <db> --env <env>` without `--to`, `--schedule`, `--retention` and `--off`, when it
   runs, then it takes an on-demand backup and changes nothing in git, exactly as AC-117.31 and AC-117.32 define.
 - **AC-187.8** Given the platform's commands after this spec is built, when an agent reads `/resource:add`, then it is told
-  that database backups are set with `/resource:backup <db> --env <env> --to <bucket>` and that PITR and pooling are not
-  provided, and no longer that backups are not provided; `/system:set` and `/resource:backup` name their new options in their
+  that database backups are set with `/resource:backup <db> --env <env> --to <bucket>`, that they allow a restore to a point
+  in time with `/resource:restore`, and that connection pooling is not provided, and no longer that backups are not provided; `/system:set` and `/resource:backup` name their new options in their
   usage line.
 
 ## Non-goals
@@ -102,3 +102,4 @@ None.
 - 2026-11-12 approved
 - 2026-11-12 building
 - 2026-11-12 done
+- 2026-11-29 amended: AC-187.8 no longer says point-in-time recovery is not provided; it exists since spec 117 (`/resource:restore --to <time>`), only pooling is not provided

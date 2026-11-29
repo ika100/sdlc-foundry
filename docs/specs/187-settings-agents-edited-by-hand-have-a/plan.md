@@ -1,7 +1,7 @@
 ---
 spec_id: 187-settings-agents-edited-by-hand-have-a
 shape: platform
-spec_hash: 2aad77a45042
+spec_hash: 6015f582d223
 summary: "`cplat system set --observability` and the backup setting on `cplat resource backup`, so neither needs a hand edit of system.yaml"
 tasks:
   - id: t1

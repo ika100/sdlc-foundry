@@ -306,5 +306,7 @@ def test_system_set_usage_line_names_the_observability_option_ac_187_8():  # AC-
 def test_resource_add_points_to_resource_backup_ac_187_8():  # AC-187.8
     _, text = front("plugins/resource/commands/add.md")
     assert "/resource:backup" in text and "--to <bucket>" in text
-    assert re.search(r"(?i)PITR and pooling are not provided", text)
+    assert re.search(r"/resource:restore <db> --env <env> --to <time>", text)  # point-in-time restore exists (spec 117)
+    assert re.search(r"(?i)connection pooling is not provided", text)
+    assert not re.search(r"(?i)PITR (and pooling )?(is|are) not provided", text)
     assert not re.search(r"(?i)\bno backups\b|backups? (is|are) not provided", text)
