@@ -5,7 +5,9 @@ sidebar:
   order: 5
 ---
 
-A **resource** is declared once under `resources:` in `system.yaml` and used by name from a component's `uses`. Components see a **contract** (a Secret and environment variables), never the implementation. Observability is not a resource: it is switched on per environment.
+A **resource** is declared once under `resources:` in `system.yaml` and used by name from a [component](/sdlc-foundry/reference/glossary/#component)'s `uses`. Components see a **contract** (a Secret and variables), never the implementation.
+
+Observability is not a resource: it is switched on per [environment](/sdlc-foundry/reference/glossary/#environment).
 
 | Resource or setting | Declare | Components get | Implementation |
 |---|---|---|---|
@@ -17,12 +19,12 @@ A **resource** is declared once under `resources:` in `system.yaml` and used by 
 
 A Spring Boot component generated with `--data needs_database=true` is already wired to these variables (JPA, Flyway, Testcontainers tests, `devbox run db-up` for local development).
 
-With observability on, firing alerts become issues. A scheduled poll on the gitops-app repo's self-hosted runner (every 15 minutes) evaluates rules declared under the environment's `observability` in `system.yaml` (plus a built-in `ServiceDown`) and files one `[auto] [alert]` issue per alert in the owning component's repository, falling back to the gitops-app. A repeat comments on the existing issue, and a resolved alert is commented on (and closed if nobody triaged it). Route these issues with `/issue:triage`.
+With observability on, firing alerts become issues. A scheduled poll runs every 15 minutes on the gitops-app repo's self-hosted runner. It evaluates rules declared under the environment's `observability` in `system.yaml` (plus a built-in `ServiceDown`) and files one `[auto] [alert]` issue per alert in the owning component's repository, falling back to the gitops-app. A repeat comments on the existing issue, and a resolved alert is commented on (and closed if nobody triaged it). Route these issues with `/issue:triage`.
 
 The service-python and web-nextjs templates count every request in one metrics middleware with a `route` label (the matched path template; this was `endpoint` before 4.7.0, so update dashboards and alerts that used it). For run usage, an optional live OpenTelemetry export (metrics only) feeds a Grafana dashboard in the lgtm stack.
 
-Operators are cluster prerequisites: `cluster-up` installs them locally; the platform installs them on real clusters from the `operators/` folder of the gitops repo (apply `operators/root.yaml` once), unless an environment sets `operators: owner`. Removing a resource never deletes a database (its Argo Application is not pruned).
+Operators are [cluster](/sdlc-foundry/reference/glossary/#cluster) prerequisites: `cluster-up` installs them locally; the platform installs them on real clusters from the `operators/` folder of the gitops repo (apply `operators/root.yaml` once), unless an environment sets `operators: owner`. Removing a resource never deletes a database (its Argo Application is not pruned).
 
-**Backups.** `backup: {to: <bucket>, schedule, retention}` on an environment backs up its persistent volumes and objects (Velero); on a database instance it backs up that database with continuous archiving and point-in-time restore (CloudNativePG with the Barman Cloud plugin). Databases are restored only with `/resource:restore`, environments with `/system:restore`; an external database is backed up by its provider. See [Backup and restore](/sdlc-foundry/guides/backup-and-restore/).
+**Backups.** `backup: {to: <bucket>, schedule, retention}` on an environment backs up its persistent volumes and objects (Velero); on a database [instance](/sdlc-foundry/reference/glossary/#instance) it backs up that database with continuous archiving and point-in-time restore (CloudNativePG with the Barman Cloud plugin). Databases are restored only with `/resource:restore`, environments with `/system:restore`; an external database is backed up by its provider. See [Backup and restore](/sdlc-foundry/guides/backup-and-restore/).
 
 Because the contract is stable, an implementation can be swapped without touching any service ([ADR-020](/sdlc-foundry/reference/adr/020/), [ADR-021](/sdlc-foundry/reference/adr/021/)). Try it: [Add Postgres, secrets and observability](/sdlc-foundry/scenarios/addons-secrets-observability/).

@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-Git holds **references**, never values. A component declares `secrets:` in `system.yaml`; `render.py` emits an `ExternalSecret` for each and exposes the resulting Secret to the pod through `envFrom`.
+Git holds **references**, never values. A [component](/sdlc-foundry/reference/glossary/#component) declares `secrets:` in `system.yaml`; `render.py` emits an `ExternalSecret` for each and exposes the resulting Secret to the pod through `envFrom`.
 
 | Mode | Declare | What happens |
 |---|---|---|
