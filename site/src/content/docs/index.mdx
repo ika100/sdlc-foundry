@@ -35,7 +35,7 @@ import DemoWalkthrough from '../../components/DemoWalkthrough.astro';
 
 ## Watch a real run
 
-One system, recorded in one run from an empty folder to prod, in three parts. Part 1 creates the repos and a local cluster and ships a first endpoint to dev. Part 2 adds a Postgres database and a web UI with one system spec shipped across three repos. Part 3 adds staging, observability, a release from the tested builds, prod with daily backups, and a restore drill. Click a chapter to jump.
+One [system](/sdlc-foundry/reference/glossary/#system), recorded in one run from an empty folder to prod, in three parts. Part 1 creates the repos and a local [cluster](/sdlc-foundry/reference/glossary/#cluster) and ships a first endpoint to dev. Part 2 adds a Postgres database and a web UI with one [system spec](/sdlc-foundry/reference/glossary/#system-spec) shipped across three repos. Part 3 adds staging, observability, a release from the tested builds, prod with daily backups, and a restore drill. Click a chapter to jump.
 
 <DemoWalkthrough compact />
 
@@ -59,7 +59,7 @@ One system, recorded in one run from an empty folder to prod, in three parts. Pa
 
 <p class="lead">A platform team for a small team: agents build the feature, the platform runs it, and you decide only what matters.</p>
 
-The tools we compared do one half. Spec-driven frameworks and coding agents stop at the code or the pull request; developer platforms and DevOps agents do not build features. sdlc-foundry is both, and that shows in ten things none of them does, ranked by value:
+The tools we compared do one half. [Spec](/sdlc-foundry/reference/glossary/#spec)-driven frameworks and coding agents stop at the code or the pull request. Developer platforms and DevOps agents do not build features. sdlc-foundry is both, and that shows in ten things none of them does, ranked by value:
 
 <ol class="rank">
   <li><strong>An approved spec ends as a feature running in dev, unattended.</strong><span>Plan, failing tests, code, review, PR, merge on green CI, GitOps deploy and smoke tests; your one decision is the spec.</span></li>
@@ -78,7 +78,7 @@ The tools we compared do one half. Spec-driven frameworks and coding agents stop
 
 ## A model you can hold in your head
 
-A **system** is made of **components** (services, websites, libraries), the **APIs** between them and the **resources** they use. Each part runs once per **environment** as an **instance**, and promoting moves a version one cell to the right. Every command is named after the noun it acts on: `/system:new`, `/component:add`, `/resource:add`, `/instance:promote`.
+A **system** is made of **[components](/sdlc-foundry/reference/glossary/#component)** (services, websites, libraries), the **[APIs](/sdlc-foundry/reference/glossary/#api)** between them and the **[resources](/sdlc-foundry/reference/glossary/#resource)** they use. Each part runs once per **[environment](/sdlc-foundry/reference/glossary/#environment)** as an **[instance](/sdlc-foundry/reference/glossary/#instance)**, and promoting moves a version one cell to the right. Every command is named after the noun it acts on: `/system:new`, `/component:add`, `/resource:add`, `/instance:promote`.
 
 <figure class="map map-model">
   <div class="map-scroll">
@@ -89,7 +89,7 @@ A **system** is made of **components** (services, websites, libraries), the **AP
 
 ## From an issue to production
 
-You decide at three points: route an issue, approve its spec, promote to prod. `/component:ship` runs everything in the green band (the dispatcher, spec 167, can start those runs for you), and every run, failure and alert comes back as an issue for the next round.
+You decide at three points: route an issue, approve its spec, promote to prod. `/component:ship` runs everything in the green band, and the dispatcher can start those runs for you. Every run, failure and alert comes back as an issue for the next round.
 
 <figure class="map">
   <div class="map-scroll">
@@ -140,7 +140,14 @@ resources:
 </div>
 <div>
 
-From that file the platform renders, per environment: Deployments with numeric non-root users and read-only filesystems, Services, Gateway API routes, an `ExternalSecret` that creates the JWT key in the cluster, a CloudNativePG database whose connection string reaches `shop-api` as `DATABASE_URL`, an OpenTelemetry collector, and Kyverno policies that check all of it. ArgoCD syncs the result. Nothing is applied by hand, and no secret value touches git.
+From that file the platform renders, per environment:
+
+- Deployments with numeric non-root users and read-only filesystems, Services and Gateway API routes.
+- An `ExternalSecret` that creates the JWT key in the cluster.
+- A CloudNativePG database whose connection string reaches `shop-api` as `DATABASE_URL`.
+- An OpenTelemetry collector, and Kyverno policies that check all of it.
+
+ArgoCD syncs the result. Nothing is applied by hand, and no secret value touches git.
 
 [How it works](/sdlc-foundry/guides/how-it-works/) · [Configuration reference](/sdlc-foundry/reference/configuration/)
 
@@ -154,7 +161,7 @@ From that file the platform renders, per environment: Deployments with numeric n
     `/component:new` creates Python, Java, Go, TypeScript, .NET and Next.js services and websites, libraries and the GitOps repo from tested templates, with CI, Dockerfile, devbox recipes and agent instructions. [Shapes](/sdlc-foundry/reference/shapes/)
   </Card>
   <Card title="Agent pipeline" icon="random">
-    `/component:spec`, `/component:plan` and `/component:build` go from an approved spec to failing acceptance tests, code that passes them, a check against every criterion and a pull request, with the right agents for each shape. [Agents model](/sdlc-foundry/guides/agents/)
+    `/component:spec`, `/component:plan` and `/component:build` go from an approved spec to failing acceptance tests, code that passes them, a check against every criterion and a pull request, with the right agents for each [shape](/sdlc-foundry/reference/glossary/#shape). [Agents model](/sdlc-foundry/guides/agents/)
   </Card>
   <Card title="GitOps that is generated" icon="setting">
     `/component:add` edits one `system.yaml`; `render.py` writes every manifest. `/instance:promote` pins verified image tags per environment. [Concepts](/sdlc-foundry/concepts/)

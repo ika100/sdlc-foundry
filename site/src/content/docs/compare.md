@@ -8,11 +8,13 @@ sidebar:
 
 AI coding tools in 2026 fall into three groups, and each covers one part of the way from an idea to running software:
 
-- **Spec-driven frameworks** ([GitHub Spec Kit](https://github.com/github/spec-kit), [Kiro](https://kiro.dev/docs/specs/), [BMAD-METHOD](https://github.com/bmad-code-org/BMAD-METHOD), [OpenSpec](https://github.com/Fission-AI/OpenSpec), Claude Code plugin sets such as [ClosedLoop](https://github.com/closedloop-ai/claude-plugins)) turn a request into a spec, a plan and code. They stop at the code or the pull request.
+- **[Spec](/sdlc-foundry/reference/glossary/#spec)-driven frameworks** ([GitHub Spec Kit](https://github.com/github/spec-kit), [Kiro](https://kiro.dev/docs/specs/), [BMAD-METHOD](https://github.com/bmad-code-org/BMAD-METHOD), [OpenSpec](https://github.com/Fission-AI/OpenSpec), Claude Code plugin sets such as [ClosedLoop](https://github.com/closedloop-ai/claude-plugins)) turn a request into a spec, a plan and code. They stop at the code or the pull request.
 - **Coding agents** (GitHub Copilot's coding agent, Devin, Cursor's cloud agents) take an issue and return a pull request. Merging, deploying and checking the result stay with you.
-- **DevOps and GitOps agents** (GitLab Duo Agent Platform, Harness, kagent, Akuity) work on pipelines and clusters. They do not build a feature from a spec.
+- **DevOps and GitOps agents** (GitLab Duo Agent Platform, Harness, kagent, Akuity) work on pipelines and [clusters](/sdlc-foundry/reference/glossary/#cluster). They do not build a feature from a spec.
 
-sdlc-foundry is both halves: **a platform team for a small team**. Agents build the feature, the platform runs it, and you decide only what matters. A spec you approve becomes tested code that is merged, deployed through GitOps and checked in a running environment, and what happens there comes back as the next issue. The platform half is included: one `system.yaml` renders every Kubernetes manifest, with secrets created in the cluster (no value in git), Postgres, cache, broker and buckets, OpenTelemetry, Kyverno policies, autoscaling and backups. Coding frameworks render no infrastructure, and developer platforms (Backstage, Port, Humanitec) do not build features with agents.
+sdlc-foundry is both halves: **a platform team for a small team**. Agents build the feature, the platform runs it, and you decide only what matters. A spec you approve becomes tested code that is merged, deployed through GitOps and checked in a running [environment](/sdlc-foundry/reference/glossary/#environment). What happens there comes back as the next issue.
+
+The platform half is included: one `system.yaml` renders every Kubernetes manifest, with secrets created in the cluster (no value in git), Postgres, cache, broker and buckets, OpenTelemetry, Kyverno policies, autoscaling and backups. Coding frameworks render no infrastructure, and developer platforms (Backstage, Port, Humanitec) do not build features with agents.
 
 That combination shows in ten things none of the compared tools does.
 
@@ -37,11 +39,28 @@ Ranked by what each saves a small team: the work it takes off people, and the ri
 
 - **Portability.** Spec Kit works with more than 30 coding agents; sdlc-foundry runs on Claude Code only.
 - **An IDE experience.** Kiro builds specs into its editor; sdlc-foundry works in the terminal, with an optional [local console](/sdlc-foundry/guides/console/).
-- **Any stack, any host.** The frameworks above work in any repository. sdlc-foundry generates Python, Java, Go, TypeScript, .NET and Next.js components, needs GitHub, and deploys to Kubernetes.
+- **Any stack, any host.** The frameworks above work in any repository. sdlc-foundry generates Python, Java, Go, TypeScript, .NET and Next.js [components](/sdlc-foundry/reference/glossary/#component), needs GitHub, and deploys to Kubernetes.
 - **Maturity.** It is a young, single-maintainer project; see the [honest limits](/sdlc-foundry/value/#honest-limits).
 
 ## How we compared
 
 Compared on 2026-11-04 from each tool's own documentation (README, docs pages) and, where none covered a point, recent independent write-ups. A tool counts as "not doing" something when its documentation does not describe it; tell us in an [issue](https://github.com/ika100/sdlc-foundry/issues/new/choose) when that is out of date and we will correct the page.
 
-Sources: [Spec Kit](https://github.com/github/spec-kit) and its [method](https://github.com/github/spec-kit/blob/main/spec-driven.md) · [Kiro specs](https://kiro.dev/docs/specs/) and [hooks](https://kiro.dev/docs/hooks/) · [BMAD-METHOD](https://github.com/bmad-code-org/BMAD-METHOD) · [OpenSpec](https://github.com/Fission-AI/OpenSpec) · [ClosedLoop plugins](https://github.com/closedloop-ai/claude-plugins) · [Copilot coding agent limits (Microsoft Learn)](https://learn.microsoft.com/en-us/training/modules/github-copilot-code-agent/2-security-risks-limitations-copilot-code-agent) · [Cursor and Windsurf background agents and deployment](https://bex.co/blog/2026/07/18/ai-ide-background-agents-deploy-gap) · [Devin and its deployment flow](https://www.deployhq.com/guides/devin) · [GitLab Duo issue to merge request flow](https://docs.gitlab.com/user/duo_agent_platform/flows/issue_to_mr/) · [GitLab Duo deployment agent](https://about.gitlab.com/blog/automate-deployment-with-duo-agent-platform/) · [Harness AI agents](https://www.harness.io/press-and-news/harness-adds-autonomous-ai-agents-to-automate-devops-workflows) · [kagent](https://kagent.dev/) · [Akuity agents](https://akuity.io/blog/beyond-dashboards-ai-agents-for-gitops-operations) · [autonomy per environment](/sdlc-foundry/guides/autonomy/) · [developer portals in 2026](https://northflank.com/blog/top-internal-developer-portals) · [agent-referee](https://github.com/vanovri/agent-referee).
+Sources:
+
+- [Spec Kit](https://github.com/github/spec-kit) and its [method](https://github.com/github/spec-kit/blob/main/spec-driven.md)
+- [Kiro specs](https://kiro.dev/docs/specs/) and [hooks](https://kiro.dev/docs/hooks/)
+- [BMAD-METHOD](https://github.com/bmad-code-org/BMAD-METHOD)
+- [OpenSpec](https://github.com/Fission-AI/OpenSpec)
+- [ClosedLoop plugins](https://github.com/closedloop-ai/claude-plugins)
+- [Copilot coding agent limits (Microsoft Learn)](https://learn.microsoft.com/en-us/training/modules/github-copilot-code-agent/2-security-risks-limitations-copilot-code-agent)
+- [Cursor and Windsurf background agents and deployment](https://bex.co/blog/2026/07/18/ai-ide-background-agents-deploy-gap)
+- [Devin and its deployment flow](https://www.deployhq.com/guides/devin)
+- [GitLab Duo issue to merge request flow](https://docs.gitlab.com/user/duo_agent_platform/flows/issue_to_mr/)
+- [GitLab Duo deployment agent](https://about.gitlab.com/blog/automate-deployment-with-duo-agent-platform/)
+- [Harness AI agents](https://www.harness.io/press-and-news/harness-adds-autonomous-ai-agents-to-automate-devops-workflows)
+- [kagent](https://kagent.dev/)
+- [Akuity agents](https://akuity.io/blog/beyond-dashboards-ai-agents-for-gitops-operations)
+- [autonomy per environment](/sdlc-foundry/guides/autonomy/)
+- [developer portals in 2026](https://northflank.com/blog/top-internal-developer-portals)
+- [agent-referee](https://github.com/vanovri/agent-referee)
