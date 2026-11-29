@@ -24,6 +24,7 @@ tasks:
     covers: [AC-226.4]
     parallel_safe: false
     depends_on: [t2]
+    done: true
   - id: t4
     title: "System ship refresh re-renders conflicts under applications/<s>/engine/"
     files: [scripts/cplat/appship_joint.py]

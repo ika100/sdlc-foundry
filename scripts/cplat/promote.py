@@ -184,6 +184,11 @@ def _rollback_dev(ns: argparse.Namespace, repo: Path, app_dir: Path, names: list
         r.emit(True, ns.json)
         return 0
     model.write_pin(app_dir, "dev", n, tag)
+    try:
+        gitops.render(repo)      # spec 226 (AC-226.4): the pin carries the engine model, as the forward promotion does
+    except PlatformError:
+        gitops.discard_changes(repo)
+        raise
     r.did.append(f"pinned {n}={tag}")
     if ns.pr:
         title = f"chore(promote): rollback {n} dev to {tag}"

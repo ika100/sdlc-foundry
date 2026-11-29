@@ -45,8 +45,8 @@ environments:
   staging: {host: '{component}.staging.example.test', promote: %(promote)s}
   prod: {}
 components:
-  shop-api: {type: service, lang: python, repo: acme/shop-api, expose: true, instances: {dev: {}, staging: {}}}
-  shop-web: {type: website, lang: typescript, repo: acme/shop-web, expose: true, instances: {dev: {}, staging: {}}}
+  shop-api: {type: service, lang: python, repo: acme/shop-api, image: ghcr.io/acme/shop-api, port: 8000, probes: {liveness: /health, readiness: /ready}, expose: true, instances: {dev: {}, staging: {}}}
+  shop-web: {type: website, lang: typescript, repo: acme/shop-web, image: ghcr.io/acme/shop-web, port: 3000, probes: {liveness: /, readiness: /}, expose: true, instances: {dev: {}, staging: {}}}
 """
 
 GH_144 = FAKE_GH.replace(
@@ -112,6 +112,8 @@ class JointWorld(World):
             (g / ".github" / "workflows").mkdir(parents=True)
             (g / ".github" / "workflows" / "pin-dev.yml").write_text("name: pin-dev\n# rendered before spec 144\n")
         shutil.copy(core.PLATFORM_ROOT / "templates" / "gitops-app" / "scripts" / "pin.py", g / "scripts" / "pin.py")
+        shutil.copy(core.PLATFORM_ROOT / "templates" / "gitops-app" / "scripts" / "render.py", g / "scripts" / "render.py")   # spec 226: pin.py re-renders
+        (g / ".gitignore").write_text("__pycache__/\n")    # as the template's: importing render leaves one
         (g / "applications" / "shop" / "system.yaml").write_text(SYSTEM % {"promote": self.promote})
         for env in ("dev", "staging"):
             for comp in ("shop-api", "shop-web"):
