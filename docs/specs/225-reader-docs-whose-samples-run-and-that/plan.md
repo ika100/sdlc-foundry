@@ -230,6 +230,7 @@ tasks:
     covers: [AC-225.9, AC-225.10, AC-225.11, AC-225.12]
     parallel_safe: false
     depends_on: [l1, l3, l5, t10]
+    done: true
 human_steps:
   - "Before PR 3 merges, look at every new recording and screenshot (docs/media.yml) and confirm it shows no GitHub account, organisation, home path or other personal data; only a person can judge pixels."
 ---
