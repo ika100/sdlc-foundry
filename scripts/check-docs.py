@@ -7,7 +7,8 @@ The reader pages (scripts/docsamples.py) also get the rule `samples` (spec 225):
 sample marker, and the rule `code-refs` (spec 225, scripts/docrefs.py): cplat subcommands and flags, shape ids and
 `<plugin>:<agent>` names exist, and the `<!-- generated: shapes|starter -->` lists are current (`--write-generated`
 rewrites them), and the rules `prose` and `glossary` (spec 225, scripts/docprose.py): readability limits, replaced terms
-and the first-use link to docs/GLOSSARY.md. Rules in `ADVISORY` print as `WARN` and are not counted; `--strict` counts them.
+and the first-use link to docs/GLOSSARY.md, and the rule `media` (spec 225, scripts/docmedia.py): alt text on every image and
+docs/media.yml for screenshots and recordings. Rules in `ADVISORY` print as `WARN` and are not counted; `--strict` counts them.
 
 For every page it checks: each `/<plugin>:<command>` exists and is not a tombstone, each `--flag` written after a command in
 code is in the command's usage line, each `/plugin install <name>@sdlc-foundry` names a plugin that is more than tombstones,
@@ -33,6 +34,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "cplat"))
 import plugin_set  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "scripts"))
+import docmedia  # noqa: E402
 import docprose  # noqa: E402
 import docrefs  # noqa: E402
 import docsamples  # noqa: E402
@@ -44,7 +46,7 @@ STARTER = tuple(
     for d in json.loads((ROOT / "plugins" / plugin_set.STARTER / ".claude-plugin" / "plugin.json").read_text())["dependencies"])
 SITE = ROOT / "site" / "src" / "content" / "docs"
 # rules whose problems print as WARN and are not counted until their pages are marked (spec 225); --strict counts them
-ADVISORY: set[str] = set()
+ADVISORY: set[str] = {"media"}  # until the pages show the new recording and screenshots (spec 225, e3)
 DOCS_SKIPPED = {"CHANGELOG.md", "backlog.md"}
 # recipes a repo defines itself (repo-owned companions, ADR-031)
 OWN_RECIPES = {"ci-extra"}
@@ -124,6 +126,7 @@ def check_page_rules(f: Path, cmds, plugins, known_recipes) -> list[tuple[str, s
         rel = f.relative_to(ROOT).as_posix()
         out += [("code-refs", p) for p in docrefs.check_refs(f, rel, known_recipes, STARTER) if p not in seen]
         out += [(r, p) for r, p in docprose.check_prose(f, rel, ROOT) if p not in seen]
+        out += [("media", p) for p in docmedia.check_images(f, rel, ROOT) if p not in seen]
     return out
 
 
@@ -212,6 +215,7 @@ def main(argv: list[str]) -> int:
     cmds = commands()
     plugins, known = live_plugins(cmds), recipes()
     found = [p for f in pages(argv, plugins) for p in check_page_rules(f, cmds, plugins, known)]
+    found += [("media", p) for p in docmedia.check_list(ROOT, sorted(READERS))]
     advisory = [t for r, t in found if r in ADVISORY and not strict]
     problems = [t for r, t in found if r not in ADVISORY or strict]
     for t in advisory:
