@@ -99,12 +99,12 @@ Eight loops bring what happens in runs and in running [systems](GLOSSARY.md#syst
 
 | Loop | Signal | Lands in | Setup |
 |---|---|---|---|
-| [Run records](#run-records) (087, 099) | phases, CI rounds, escalations, tokens and cost of every run | the private run store | `cplat platform runs init <owner/name>` |
-| [Agent quality](#agent-metrics) (089) | fix rounds, red CI, review findings, re-plans per agent, shape and model | the run store | none |
-| [Weekly retro](#weekly-retro) (090) | the last complete week against the one before | a `Weekly retro` issue with evidence-checked spec proposals | store workflow, runner and two secrets |
-| [Platform failures](#auto-filed-platform-issues) (088) | escalations with cause `platform`, `cplat` crashes | one issue per signature in `ika100/sdlc-foundry` | `cplat issue triage setup-labels` |
-| [Smoke in dev](#smoke-in-dev) (091) | `(smoke)` criteria against the deployed service | the run record; a `smoke-failure` issue in the service repo | `expose:` and `hosts.dev` in `system.yaml` |
-| [Firing alerts](adr/038-alert-poll-on-the-gitops-runner.md) (092) | alert rules of the `observability` setting and `ServiceDown` | an issue with an `env:` label in the owning repo | `ALERTS_TOKEN` in the gitops-app, self-hosted runner |
+| [Run records](#run-records) | phases, CI rounds, escalations, tokens and cost of every run | the private run store | `cplat platform runs init <owner/name>` |
+| [Agent quality](#agent-metrics) | fix rounds, red CI, review findings, re-plans per agent, shape and model | the run store | none |
+| [Weekly retro](#weekly-retro) | the last complete week against the one before | a `Weekly retro` issue with evidence-checked spec proposals | store workflow, runner and two secrets |
+| [Platform failures](#auto-filed-platform-issues) | escalations with cause `platform`, `cplat` crashes | one issue per signature in `ika100/sdlc-foundry` | `cplat issue triage setup-labels` |
+| [Smoke in dev](#smoke-in-dev) | `(smoke)` criteria against the deployed service | the run record; a `smoke-failure` issue in the service repo | `expose:` and `hosts.dev` in `system.yaml` |
+| [Firing alerts](adr/038-alert-poll-on-the-gitops-runner.md) | alert rules of the `observability` setting and `ServiceDown` | an issue with an `env:` label in the owning repo | `ALERTS_TOKEN` in the gitops-app, self-hosted runner |
 | Report an issue (`/issue:report`) | anything a person or agent hits, secrets removed | an issue, filed after your OK | `gh` logged in |
 | Triage (`/issue:triage`) | new issues from all of the above | a spec, quick-task, fix-bug or reply | none |
 
@@ -261,6 +261,22 @@ The preflight first checks the run's refused rules against two sets of commands.
 
 The run stops before any session, so a rule that is too wide no longer shows only after two sessions without a commit. A `gh api` read of a pull request's `mergeable` or `mergeStateStatus` is not refused; the merge calls still are.
 
+| Category | What to do |
+|---|---|
+| `no-repo-allowlist` | `.claude/settings.json` is missing: run `/platform:update` or `cplat adopt` |
+| `blocked-by-settings` | a `deny` or `ask` rule matches a git or gh command the run needs: remove or narrow the rule, or run the command attended |
+| `git-identity` | set `git config --global user.name` and `user.email` (needed for `commit -s`) |
+| `gh-auth` | `gh auth login --hostname <host>`; the login is tried three times over 45 s, so a login that fails for a moment passes, and on macOS a locked login keychain is a possible cause: unlock it |
+| `no-push-access` | ask for write access to the repository |
+| `untrusted-folder` | the folder is not trusted and its committed settings set `env`, `permissions.additionalDirectories` or a plugin that is neither installed nor passed with `--plugin-dir`: open `claude` in the folder once and accept the trust dialog |
+| `subagent-tools` | an agent of the run is refused its shell or a command it needs (a deny or ask rule, a missing allow rule, a definition without `Bash`): remove or narrow the named rule, add the allow rule it prints, or add `Bash` to the agent's `tools` |
+| `agent-worktree` | an agent worktree cannot be created, or lands outside the folders the session may work in: run `git worktree prune`, and make `.claude/worktrees` a plain folder inside the repo |
+| `model-unreachable` | a model the run uses is excluded by `availableModels` or `deniedModels`, or cannot be called with this machine's login: change the setting, run `claude /login`, or set a model the account may use |
+
+The checks run in this order: the existing ones, then the trust of each folder, the commands the agents run, the agent definitions, the agent worktree, and the models' settings. A model check call happens only when every other check passed. That call is not counted in the budget. It is cached for an hour per model and account, and its tokens are listed under `preflight` in the run's log. The tool `cplat` never accepts a trust dialog itself: you do that once in `claude`.
+
+The sessions get a **run allowlist** ([ADR-076](adr/076-an-unattended-run-gets-its-permissions-per-session-from-a-checked-run-allowlist.md)): the feature branch (switch, create), `commit -s`, `push` of that branch without force and `gh pr create`. It applies to this run's sessions only and no settings file is changed; `cplat headless` prints it at the start. Force pushes, pushes to the default branch and merges outside `cplat component ship land` stay refused.
+
 ### A system ship answers or holds an escalated repo
 
 The command `cplat system ship next --json` returns the action `answer` for an escalated repo, even while other repos still run. It carries the repo id, the cause, the reason and the questions with their suggested answers. `next --wait` returns it at the first poll. The system ship then decides per repo:
@@ -281,22 +297,6 @@ The command `/component:release` runs `cplat component release gates --commit <s
 - it finished at most 7 days ago.
 
 Then the command prints `gates: reused CI run <url> on <short sha>` and runs no gate locally. Otherwise it prints `gates: run locally (<reason>)` and the gates run as before. A run still in progress is waited for. For this, [component](GLOSSARY.md#component) CI in the service and web templates builds the image next to the gates and tags it only after every gate passed. Repos get that through `/platform:update`.
-
-| Category | What to do |
-|---|---|
-| `no-repo-allowlist` | `.claude/settings.json` is missing: run `/platform:update` or `cplat adopt` |
-| `blocked-by-settings` | a `deny` or `ask` rule matches a git or gh command the run needs: remove or narrow the rule, or run the command attended |
-| `git-identity` | set `git config --global user.name` and `user.email` (needed for `commit -s`) |
-| `gh-auth` | `gh auth login --hostname <host>`; the login is tried three times over 45 s, so a login that fails for a moment passes, and on macOS a locked login keychain is a possible cause: unlock it |
-| `no-push-access` | ask for write access to the repository |
-| `untrusted-folder` | the folder is not trusted and its committed settings set `env`, `permissions.additionalDirectories` or a plugin that is neither installed nor passed with `--plugin-dir`: open `claude` in the folder once and accept the trust dialog |
-| `subagent-tools` | an agent of the run is refused its shell or a command it needs (a deny or ask rule, a missing allow rule, a definition without `Bash`): remove or narrow the named rule, add the allow rule it prints, or add `Bash` to the agent's `tools` |
-| `agent-worktree` | an agent worktree cannot be created, or lands outside the folders the session may work in: run `git worktree prune`, and make `.claude/worktrees` a plain folder inside the repo |
-| `model-unreachable` | a model the run uses is excluded by `availableModels` or `deniedModels`, or cannot be called with this machine's login: change the setting, run `claude /login`, or set a model the account may use |
-
-The checks run in this order: the existing ones, then the trust of each folder, the commands the agents run, the agent definitions, the agent worktree, and the models' settings. A model check call happens only when every other check passed. That call is not counted in the budget. It is cached for an hour per model and account, and its tokens are listed under `preflight` in the run's log. The tool `cplat` never accepts a trust dialog itself: you do that once in `claude`.
-
-The sessions get a **run allowlist** ([ADR-076](adr/076-an-unattended-run-gets-its-permissions-per-session-from-a-checked-run-allowlist.md)): the feature branch (switch, create), `commit -s`, `push` of that branch without force and `gh pr create`. It applies to this run's sessions only and no settings file is changed; `cplat headless` prints it at the start. Force pushes, pushes to the default branch and merges outside `cplat component ship land` stay refused.
 
 ## Budgets and repeated failures
 
