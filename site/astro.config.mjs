@@ -65,6 +65,7 @@ export default defineConfig({
             { label: 'Shapes', slug: 'reference/shapes' },
             { label: 'Configuration', slug: 'reference/configuration' },
             { label: 'The cplat CLI', slug: 'reference/cplat' },
+            { label: 'Glossary', slug: 'reference/glossary' },
             { label: 'Performance measurements', slug: 'reference/performance' },
             { label: 'Measured baselines', slug: 'reference/baselines' },
             { label: 'Architecture decisions', collapsed: true, items: [{ autogenerate: { directory: 'reference/adr' } }] },
