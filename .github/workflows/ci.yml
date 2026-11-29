@@ -1332,6 +1332,9 @@ jobs:
       - name: Build the site (fails on a broken internal link)
         working-directory: site
         run: npm run build
+      - name: Check the built site (no third-party request, copy buttons, titles)
+        working-directory: site
+        run: npm run check-dist
 
   dco:
     name: DCO sign-off
