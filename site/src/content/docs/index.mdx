@@ -35,11 +35,11 @@ import DemoWalkthrough from '../../components/DemoWalkthrough.astro';
 
 ## Watch a real run
 
-One [system](/sdlc-foundry/reference/glossary/#system), recorded in one run from an empty folder to prod, in three parts. Part 1 creates the repos and a local [cluster](/sdlc-foundry/reference/glossary/#cluster) and ships a first endpoint to dev. Part 2 adds a Postgres database and a web UI with one [system spec](/sdlc-foundry/reference/glossary/#system-spec) shipped across three repos. Part 3 adds staging, observability, a release from the tested builds, prod with daily backups, and a restore drill. Click a chapter to jump.
+One [system](/sdlc-foundry/reference/glossary/#system), recorded on a laptop: three repos from a manifest, a local [cluster](/sdlc-foundry/reference/glossary/#cluster), and a Python [API](/sdlc-foundry/reference/glossary/#api) and a Next.js web UI answering in dev. Click a chapter to jump.
 
 <DemoWalkthrough compact />
 
-<p class="demo-caption">A real run on the public demo repos <a href="https://github.com/ika100-demo/taskboard16-api">taskboard16-api</a>, <a href="https://github.com/ika100-demo/taskboard16-web">taskboard16-web</a> and <a href="https://github.com/ika100-demo/taskboard16-gitops">taskboard16-gitops</a>, run unattended on 5.22.1: about 1 h 44 of work from an empty folder to a checked restore, CI rounds included, 3 minutes of a person's time, shown in under 5 minutes (<a href="/sdlc-foundry/get-started/watch-a-run/#about-the-timing">where the time went</a>). <a href="/sdlc-foundry/get-started/watch-a-run/"><strong>Walk through it step by step →</strong></a> what Claude asked, what it did and a link to every pull request.</p>
+<p class="demo-caption">A real local run on sdlc-foundry 5.30.0, recorded on 2026-11-29: about 5 minutes from a manifest to two components answering in dev, shown in 91 seconds with every wait cut. Steps that need GitHub are manual and not recorded. <a href="/sdlc-foundry/get-started/watch-a-run/"><strong>Walk through it step by step →</strong></a> every command, what it printed, and what the recording leaves out.</p>
 
 ## Platform glue should not cost a small team months
 

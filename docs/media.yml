@@ -48,49 +48,45 @@ media:
     shows: "/platform:ui: the How it works page with the eight stages"
     version: 5.7.0
     date: 2026-11-04
-  # the demo run (README, Watch a run); replaced by the new recording
-  - path: docs/img/demo.gif
-    kind: screenshot
-    shows: "/system:new, devbox run cluster-up, /component:spec, /component:ship and curl against the new endpoint in dev, sped up"
-    version: 5.7.0
-    date: 2026-11-03
+  # the local demo run (README, Watch a run, the landing page), recorded in ~/work with the owner demo-org
   - path: site/public/demo/demo-run.cast.gz
     kind: recording
-    shows: "/system:new, devbox run cluster-up, /component:spec, /component:ship and curl against the new endpoint in dev"
-    version: 5.7.0
-    date: 2026-11-03
+    shows: "cplat system new taskboard.yaml --no-github --org demo-org, cplat system set --env dev --observability lgtm, devbox run render, WITH_ARGO=0 devbox run cluster-up, docker build, k3d image import, devbox run pin, kubectl apply -k, curl of both health endpoints, cplat system status"
+    version: 5.30.0
+    date: 2026-11-29
+  - path: docs/img/demo.gif
+    kind: recording
+    shows: "cplat system new taskboard.yaml --no-github --org demo-org, cplat system set --env dev --observability lgtm, devbox run render, WITH_ARGO=0 devbox run cluster-up, docker build, k3d image import, devbox run pin, kubectl apply -k, curl of both health endpoints, cplat system status; the same recording as a GIF, 1.25 times faster"
+    version: 5.30.0
+    date: 2026-11-29
+  # screenshots of the same local run (Watch a run), taken after a curl loop sent requests
   - path: site/public/demo/shots/web.png
     kind: screenshot
-    shows: "the taskboard web UI in prod in a browser"
-    version: 5.12.1
-    date: 2026-11-06
+    shows: "uv run --with playwright python3 scripts/journey/shots.py taskboard --env dev: the taskboard-web start page in dev in a browser"
+    version: 5.30.0
+    date: 2026-11-29
   - path: site/public/demo/shots/api-docs.png
     kind: screenshot
-    shows: "the OpenAPI page of the taskboard API in a browser"
-    version: 5.12.1
-    date: 2026-11-06
-  - path: site/public/demo/shots/argocd.png
-    kind: screenshot
-    shows: "Argo CD listing the taskboard applications"
-    version: 5.12.1
-    date: 2026-11-06
+    shows: "uv run --with playwright python3 scripts/journey/shots.py taskboard --env dev: the OpenAPI page of taskboard-api in dev in a browser"
+    version: 5.30.0
+    date: 2026-11-29
   - path: site/public/demo/shots/grafana.png
     kind: screenshot
-    shows: "Grafana Explore with the request rate of the taskboard API"
-    version: 5.12.1
-    date: 2026-11-06
+    shows: "uv run --with playwright python3 scripts/journey/shots.py taskboard --env dev: Grafana Explore with the request rate of taskboard-api in dev"
+    version: 5.30.0
+    date: 2026-11-29
   - path: site/public/demo/shots/tempo.png
     kind: screenshot
-    shows: "Grafana Explore with a Tempo trace of the taskboard API"
-    version: 5.17.0
-    date: 2026-11-10
+    shows: "uv run --with playwright python3 scripts/journey/shots.py taskboard --env dev: Grafana Explore with a Tempo trace of GET /ping of taskboard-api in dev"
+    version: 5.30.0
+    date: 2026-11-29
   - path: site/public/demo/shots/loki.png
     kind: screenshot
-    shows: "Grafana Explore with the Loki log lines of the taskboard API"
-    version: 5.20.0
-    date: 2026-11-12
+    shows: "uv run --with playwright python3 scripts/journey/shots.py taskboard --env dev: Grafana Explore with the Loki log lines of taskboard-api in dev"
+    version: 5.30.0
+    date: 2026-11-29
   - path: site/public/demo/shots/k9s.png
     kind: screenshot
-    shows: "k9s listing the pods of the local cluster"
-    version: 5.12.1
-    date: 2026-11-06
+    shows: "uv run --with playwright python3 scripts/journey/shots.py taskboard --env dev: k9s listing the pods of the local cluster"
+    version: 5.30.0
+    date: 2026-11-29
