@@ -185,6 +185,7 @@ tasks:
     covers: [AC-225.9]
     parallel_safe: true
     depends_on: [e2]
+    done: true
   - id: t10
     title: "[pr3] Theme: explicit light and dark palette meeting the contrast bar, code-block colours, inline-diagram plugin"
     files: [site/src/styles/custom.css, site/astro.config.mjs, site/src/plugins/rehype-inline-diagrams.mjs]
