@@ -29,6 +29,7 @@ tasks:
     covers: [AC-226.4]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t5
     title: "Validate the engine tree, document the cluster model, changelog fragment"
     files: [templates/gitops-app/devbox.json, docs/autonomy.md, docs/changelog.d/226-ai-ops-model-configmap.added.md]

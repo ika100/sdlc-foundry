@@ -234,7 +234,7 @@ def pin(gitops: Path, st: dict, repo_id: str, tag: str) -> tuple[str, list[str]]
 # ---------------- refresh before land (spec 166) ----------------
 
 # what render.py writes (and cplat's restore state): a conflict there is resolved by taking main's file and rendering again
-GENERATED = re.compile(r"^(?:applications/[^/]+/(?:applicationset\.yaml|overlays/|addons/|policies/|autonomy\.json)|operators/|bootstrap/)")
+GENERATED = re.compile(r"^(?:applications/[^/]+/(?:applicationset\.yaml|overlays/|addons/|policies/|engine/|autonomy\.json)|operators/|bootstrap/)")
 
 
 def _newer_pin(e: dict, ours: str, theirs: str | None, org: str, rid: str) -> bool:
