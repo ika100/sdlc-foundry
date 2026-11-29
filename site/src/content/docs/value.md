@@ -12,7 +12,7 @@ This page is for founders, developers, platform engineers, security reviewers an
 - **Time to first deploy:** one slash command creates a repository that already builds, tests, scans and publishes a multi-arch image. The GitOps repository runs it locally in a few minutes. In the platform's own test, `devbox run cluster-up` took about 1m40s from no [cluster](/sdlc-foundry/reference/glossary/#cluster) to every ArgoCD application healthy.
 - **You do not become a platform team.** Secrets, a database, telemetry and policy are declarations in one file, not projects.
 - **Reviewable change:** adding a service or promoting a version is a pull request with the generated diff, not a sequence of commands you hope you remembered.
-- **Leave any time:** the output is plain Kubernetes, Kustomize, ArgoCD, Gateway API and OpenTelemetry; the platform is Apache-2.0.
+- **Leave any time:** the output is plain Kubernetes, Kustomize, ArgoCD, [Gateway API](https://gateway-api.sigs.k8s.io/) and OpenTelemetry; the platform is Apache-2.0.
 
 ### Developer working on one service
 
