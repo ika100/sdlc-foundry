@@ -14,7 +14,29 @@ You type slash commands in Claude Code, or just say what you want ("create a [sy
 | [`devbox`](https://www.jetify.com/devbox) | `devbox version` (install: `curl -fsSL https://get.jetify.com/devbox/install.sh \| bash`) |
 | Docker, running | `docker info` |
 
-You do not install `kubectl`, `k3d`, Argo CD or any language toolchain: each generated repository brings its own through `devbox`.
+> [!NOTE]
+> You do not install `kubectl`, `k3d`, Argo CD or any language toolchain: each generated repository brings its own through `devbox`.
+
+To install `devbox` and Docker:
+
+<!-- tabs -->
+<!-- tab: macOS -->
+<!-- sample: manual: installs software on your machine -->
+```bash
+curl -fsSL https://get.jetify.com/devbox/install.sh | bash
+brew install --cask docker
+```
+
+Start Docker Desktop once, then check with `docker info`.
+<!-- tab: Linux -->
+<!-- sample: manual: installs software on your machine -->
+```bash
+curl -fsSL https://get.jetify.com/devbox/install.sh | bash
+curl -fsSL https://get.docker.com | sh
+```
+
+Start the Docker service (`sudo systemctl enable --now docker`), then check with `docker info`.
+<!-- /tabs -->
 
 ## 1. Install the plugins (2 minutes)
 
@@ -35,7 +57,8 @@ Start Claude Code in an empty folder and run:
 
 **You will see** one row per check (tools, `gh` scopes, Docker, plugin versions), each `ok` or with the exact command that fixes it.
 
-**If a row fails:** run the fix it prints and run `/platform:doctor` again. A missing `gh` scope is fixed with `gh auth refresh -s repo,workflow,read:packages`.
+> [!TIP]
+> **If a row fails:** run the fix it prints and run `/platform:doctor` again. A missing `gh` scope is fixed with `gh auth refresh -s repo,workflow,read:packages`.
 
 The `starter` plugin is the starter set. Repositories created by the platform enable every other plugin they need (`instance`, `resource`, `api`, the language agents) in their own `.claude/settings.json`.
 
@@ -59,12 +82,17 @@ Then run:
 
 **You will see** a plan first (a dry run): which repositories it creates and which steps reach GitHub, marked `[outward]`. Your command is the confirmation. It then creates two private repositories, `taskboard-gitops` (what runs where) and `taskboard-api` (the service, from the Python template), and opens a pull request in `taskboard-gitops` that adds the API to its `system.yaml`. It ends with the next steps, among them one manual step: a fine-grained `GITOPS_TOKEN` secret for the service repository (the command prints it), so that dev follows `main`.
 
-**If it stops:** a name that is taken or invalid is refused before anything is created; change it in `taskboard.yaml`. If it stops halfway (a dropped network), run `/system:new taskboard.yaml --resume`.
+> [!TIP]
+> **If it stops:** a name that is taken or invalid is refused before anything is created; change it in `taskboard.yaml`. If it stops halfway (a dropped network), run `/system:new taskboard.yaml --resume`.
 
 ## 3. Run it in a local cluster (7 minutes)
 
+> [!WARNING]
+> The first `cluster-up` starts a k3d cluster in Docker and reads your GitHub login. Make sure Docker is running.
+
 Open Claude Code in the new `taskboard-gitops` folder.
 
+<!-- steps -->
 1. Merge the pull request from step 2 once its CI is green.
 2. Start the cluster:
 
@@ -81,6 +109,7 @@ Open Claude Code in the new `taskboard-gitops` folder.
    ```
 
    This opens one pull request with the route and merges it itself once CI is green (tell it not to merge and it leaves the pull request open for you).
+<!-- /steps -->
 
 **You will see** the API answer within a minute or two of the merge:
 
@@ -89,7 +118,8 @@ Open Claude Code in the new `taskboard-gitops` folder.
 curl http://taskboard-api.taskboard-dev.localhost:8088/health
 ```
 
-**If it does not answer:** run `/system:status` for one table of what runs where and whether Argo CD is synced. Port 8088 taken? `cluster-up` picks the next free port and prints it. More in [Run it on your laptop](https://ika100.github.io/sdlc-foundry/get-started/local-cluster/).
+> [!TIP]
+> **If it does not answer:** run `/system:status` for one table of what runs where and whether Argo CD is synced. Port 8088 taken? `cluster-up` picks the next free port and prints it. More in [Run it on your laptop](https://ika100.github.io/sdlc-foundry/get-started/local-cluster/).
 
 ## 4. Describe a feature (5 minutes)
 
@@ -105,7 +135,8 @@ Open Claude Code in the `taskboard-api` folder:
 /component:spec approve 001
 ```
 
-**If the spec is not what you meant:** say what to change ("titles up to 200 characters"); it amends the spec before you approve.
+> [!TIP]
+> **If the spec is not what you meant:** say what to change ("titles up to 200 characters"); it amends the spec before you approve.
 
 ## 5. Ship it (about 20 minutes)
 
@@ -130,7 +161,8 @@ When it reports done:
 curl http://taskboard-api.taskboard-dev.localhost:8088/tasks
 ```
 
-**If it stops and asks:** answer, and it continues. If the session ends, run `/component:ship 001` again; it resumes where it stopped.
+> [!TIP]
+> **If it stops and asks:** answer, and it continues. If the session ends, run `/component:ship 001` again; it resumes where it stopped.
 
 ## What just happened
 
