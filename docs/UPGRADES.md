@@ -1,18 +1,32 @@
 # Upgrades
 
-A system runs engines (Postgres, Valkey, NATS, SeaweedFS) and operators (CloudNativePG, External Secrets, Kyverno, KEDA, NACK, SeaweedFS). Every one of them has an exact version in one table. This guide shows how to read it, how a platform update moves it, how you roll a database, cache or broker to a new major version one environment at a time, and what to do when a step fails. The decisions behind it are [ADR-068](adr/068-resource-and-operator-upgrades-roll-through-environments-in-verified-steps.md) and [ADR-069](adr/069-one-versions-table-pins-everything-and-every-release-proves-the-upgrade.md).
+This guide is for whoever runs a [system](GLOSSARY.md#system). It shows how to read the versions table, how a platform update moves it, and how to roll a database, cache or broker to a new major version one [environment](GLOSSARY.md#environment) at a time.
+
+A system runs engines (Postgres, Valkey, NATS, SeaweedFS) and operators (CloudNativePG, External Secrets, Kyverno, KEDA, NACK, SeaweedFS). Every one of them has an exact version in one table. The decisions behind it are [ADR-068](adr/068-resource-and-operator-upgrades-roll-through-environments-in-verified-steps.md) and [ADR-069](adr/069-one-versions-table-pins-everything-and-every-release-proves-the-upgrade.md).
 
 ## See what runs
 
-`cplat platform versions` prints the versions table of the platform release you have: every image with its exact tag and digest, every operator chart with its app version and the CRD versions it serves. `--json` gives the same as data. `/system:status` adds a section "Resource versions" with the major, the image and the verification result of every resource instance, and `/platform:doctor` has a row per operator that compares the installed version with the table.
+`cplat platform versions` prints the versions table of the platform release you have. It lists:
 
-Run doctor with `--context <ENV>=<ctx>` (`doctor --context`) to look at a real cluster. The reading of an operator is `ok`, `older`, `newer` or `missing`. Without a context a missing operator stays a warning, because doctor cannot see the cluster. With a context, `missing` fails, and so does an installed operator that is a major version older than the table (for a `0.x` operator the second number decides). A custom resource definition (CRD) that lacks a version the table expects makes the operator `older`; a CRD that is gone is listed as missing.
+- every image with its exact tag and digest;
+- every operator chart with its app version and the CRD versions it serves.
+
+`--json` gives the same as data. `/system:status` adds a section "[Resource](GLOSSARY.md#resource) versions". It shows the major, the image and the verification result of every [resource instance](GLOSSARY.md#resource-instance). `/platform:doctor` has a row per operator that compares the installed version with the table.
+
+Run doctor with `--context <ENV>=<ctx>` (`doctor --context`) to look at a real [cluster](GLOSSARY.md#cluster). The reading of an operator is `ok`, `older`, `newer` or `missing`. Without a context a missing operator stays a warning, because doctor cannot see the cluster. With a context, `missing` fails, and so does an installed operator that is a major version older than the table (for a `0.x` operator the second number decides). A custom resource definition (CRD) that lacks a version the table expects makes the operator `older`; a CRD that is gone is listed as missing.
 
 ## What a platform update does
 
 `/platform:update` renders the repo with the new release and lists what moves. Dev takes the new engine pins at once. Staging and prod keep the image they run now: the pin stays held, the way an image tag in an overlay stays until you promote. The report says, for example, `postgres 16: keeps ghcr.io/cloudnative-pg/postgresql:16 until /resource:upgrade postgres --to 16 --env staging`. Operators are different: they run once per cluster, so an operator version moves with dev's step and the report says which environments share it.
 
-After the update is merged and synced, `cplat platform update --verify` waits for the operators to be `ok` (their CRDs must serve the table's versions), checks every dev resource whose pin moved, runs the smoke tests of every component instance on the cluster, and records the result. On success staging follows by itself where an environment says `promote: after-dev-smoke`, otherwise the command prints the next step. Pass `--context <ENV>=<ctx>` to name the cluster and `--component-dir <component>=<dir>` to point at a component checkout for its smoke tests.
+After the update is merged and synced, `cplat platform update --verify` does four things:
+
+1. It waits for the operators to be `ok`, so their CRDs must serve the table's versions.
+2. It checks every dev resource whose pin moved.
+3. It runs the smoke tests of every [component](GLOSSARY.md#component) [instance](GLOSSARY.md#instance) on the cluster.
+4. It records the result.
+
+On success staging follows by itself where an environment says `promote: after-dev-smoke`, otherwise the command prints the next step. Pass `--context <ENV>=<ctx>` to name the cluster and `--component-dir <component>=<dir>` to point at a component checkout for its smoke tests.
 
 ## Upgrade a resource
 
@@ -38,7 +52,7 @@ Each refusal happens before anything is written and leaves the tree unchanged. I
 - the target is not a version of that type, is deprecated, or is lower than the current one (`/resource:upgrade` only moves up; for a database the way back is `/resource:restore`);
 - the jump is not a supported path for the engine; the message names the intermediate major to go to first;
 - the earlier environment is not ready: it does not run the target, or is on it but not verified, or failed its verification; the message names the command that fixes it;
-- the environment still holds an older pin from an earlier platform release: move it to this release's pin of the current major first with `/resource:upgrade <name> --to <current major> --env <env>` (a pin move needs no backup, and it is ready when the earlier environment runs the same or a higher major, verified at its own pin, so a held environment can catch up after dev has moved on; a pin move is also allowed on a deprecated major, e.g. Postgres 15, to release a hold);
+- the environment still holds an older pin from an earlier platform release: move it to this release's pin of the current major first with `/resource:upgrade <name> --to <current major> --env <env>`. A pin move needs no backup. It is ready when the earlier environment runs the same or a higher major, verified at its own pin, so a held environment can catch up after dev has moved on. A pin move is also allowed on a deprecated major, such as Postgres 15, to release a hold;
 - a database major step while a restore is open: `restore-state.yaml` has a `restored` or `previous` instance (switch to it or discard it first with `/resource:restore <name> --env <env> --discard`; a pin move is still allowed);
 - the resource already runs the target (it says so and exits 0);
 - a database major step has no `backup` in that environment, or the last successful backup is older than 60 minutes, or the backups cannot be read.
@@ -49,7 +63,13 @@ A database major step needs a backup from the last 60 minutes in that environmen
 
 ## Verification and the record
 
-A step counts only when it is verified: the resource is healthy at the new image within 15 minutes, its connection Secret keeps its name, and the smoke tests of every component instance that uses it in that environment pass (a component without a `smoke` recipe blocks the rollout until it has one). The result is recorded in the cluster, in the ConfigMap `<system>-<resource>-upgrade` of the environment's namespace, and the next environment reads it. A pull request that was merged but not verified is verified later with `cplat resource upgrade <name> --verify --env <env>`.
+A step counts only when it is verified. Three things must hold:
+
+- the resource is healthy at the new image within 15 minutes;
+- its connection Secret keeps its name;
+- the smoke tests of every component instance that uses it in that environment pass. A component without a `smoke` recipe blocks the rollout until it has one.
+
+The result is recorded in the cluster, in the ConfigMap `<system>-<resource>-upgrade` of the environment's namespace, and the next environment reads it. A pull request that was merged but not verified is verified later with `cplat resource upgrade <name> --verify --env <env>`.
 
 A resource that is not yet verified prints `NOT VERIFIED` and the next environment refuses to follow.
 
@@ -59,7 +79,7 @@ A failed verification stops the rollout with exit code 1 and names the way back.
 
 - For a database, restore with `/resource:restore <name> --env <env> --to <time|latest>`. A restore to a time before the upgrade recovers into a generation on the old major, from the archive of that major. Taking the backup first (the rule above) is what makes this possible.
 - For CloudNativePG itself: when the `pg_upgrade` job fails, the cluster keeps its old data directory. Revert `imageName` in the rendered cluster to the old image by hand and let Argo CD sync, then look at the job's logs before trying again.
-- For a cache or broker, set the old version back only for a cache without persistence; a persistent cache or a broker may not be able to read the files of the newer version, so restore the volume from the environment backup (`/system:restore`) instead.
+- For a cache or broker, set the old version back only for a cache without persistence. A persistent cache or a broker may not be able to read the files of the newer version. Restore the volume from the environment backup (`/system:restore`) instead.
 
 If the platform itself misbehaves, run `/issue:report`.
 
@@ -86,7 +106,14 @@ Change the answer in `.copier-answers.yml` and run `/platform:update` to move a 
 
 Every pin lives in the versions table in `templates/gitops-app/scripts/render.py`; a pin check in CI refuses a reference outside it, an image without a digest and a floating tag. A release lists every changed row in the CHANGELOG, and a major operator move, a dropped CRD version or a dropped resource major is refused unless the release is a new major platform version.
 
-The release gate requires two checks: `upgrade render check` (a comparison of the rendered manifests, from the previous and the oldest supported release, that fails on changes Kubernetes cannot apply in place or that lose data) and `e2e upgrade (previous release → candidate)` (an end-to-end test that starts from the previous release, writes data, runs the platform update and reads the data back). The run from the oldest supported release and the database major upgrade drill (a refused upgrade without a recent backup, a forced failed verification, Postgres 16 to 17) run nightly and on the changes that touch them, and do not gate. The release procedure tags only a commit with both green, and a check on tag pushes turns red otherwise. A deliberate breaking change is accepted by an `Upgrade step: <Kind> <field>: <what to do>` line in the changelog; when you jump releases, read those lines for the releases you skip. No automation tags or deletes tags. See [CONTRIBUTING.md](../CONTRIBUTING.md).
+The release gate requires two checks:
+
+- `upgrade render check` compares the rendered manifests from the previous and the oldest supported release. It fails on changes Kubernetes cannot apply in place or that lose data.
+- `e2e upgrade (previous release → candidate)` is an end-to-end test. It starts from the previous release, writes data, runs the platform update and reads the data back.
+
+Two more runs do not gate. They run nightly and on the changes that touch them. One starts from the oldest supported release. The other is the database major upgrade drill: a refused upgrade without a recent backup, a forced failed verification, Postgres 16 to 17.
+
+ The release procedure tags only a commit with both green, and a check on tag pushes turns red otherwise. A deliberate breaking change is accepted by an `Upgrade step: <Kind> <field>: <what to do>` line in the changelog; when you jump releases, read those lines for the releases you skip. No automation tags or deletes tags. See [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Not included
 
