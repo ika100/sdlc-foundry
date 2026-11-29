@@ -109,6 +109,7 @@ tasks:
     covers: [AC-225.8]
     parallel_safe: true
     depends_on: [r1]
+    done: true
   - id: d1
     title: "[pr2] Rewrite to the style bar with glossary links: quickstart, local cluster, watch a run"
     files: [docs/QUICKSTART.md, site/src/content/docs/get-started/local-cluster.md, site/src/content/docs/get-started/watch-a-run.mdx]
