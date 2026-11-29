@@ -150,6 +150,7 @@ tasks:
     covers: [AC-225.7, AC-225.8]
     parallel_safe: true
     depends_on: [t6, t7]
+    done: true
   - id: e2
     title: "[pr2] Enforce the prose and glossary rules; changelog fragment"
     files: [scripts/check-docs.py, docs/changelog.d/225-reader-pages-read-well.added.md]
