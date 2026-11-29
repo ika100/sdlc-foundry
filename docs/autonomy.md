@@ -130,7 +130,7 @@ Without a token, a signal is reported as not sent ("no engine token") and the pu
 
 ## The engine reads the model in the cluster
 
-An engine that runs in the cluster reads the system model from the ConfigMap `ai-ops/ai-ops-model`, key `model.json`, and needs no checkout. The value is the whole `cplat model show --json` document: references only, never a secret value.
+An engine that runs in the [cluster](GLOSSARY.md#cluster) reads the system model from the ConfigMap `ai-ops/ai-ops-model`, key `model.json`, and needs no checkout. The value is the whole `cplat model show --json` document: references only, never a secret value.
 
 - **When it exists.** The gitops render writes it for each environment that sets `engine`, to `applications/<system>/engine/<env>/`, and a `<system>-engine-<env>` ApplicationSet syncs it. When several environments share one cluster (`environments.<env>.cluster`), only the first in promotion order (dev, staging, prod) owns it, so there is one ConfigMap per cluster.
 - **Pins update it.** A pin (pin-dev, pin-staging, a promotion, the dev rollback) re-renders `model.json` in the same commit.

@@ -17,6 +17,7 @@ tasks:
     covers: [AC-226.1, AC-226.2, AC-226.3, AC-226.4, AC-226.5, AC-226.6, AC-226.7, AC-226.8]
     parallel_safe: false
     depends_on: [t1]
+    done: true
   - id: t3
     title: "Pins carry the model change: pin.py writes engine/ after a pin, the dev rollback re-renders"
     files: [templates/gitops-app/scripts/pin.py, scripts/cplat/promote.py]

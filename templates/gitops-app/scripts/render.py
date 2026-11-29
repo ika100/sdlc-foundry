@@ -10,7 +10,9 @@ The GitOps repo owns every manifest. applications/<system>/system.yaml is the on
   applications/<system>/addons/<env>/<resource>/               cluster.yaml, kustomization.yaml (only where a running component `uses` the resource)
   applications/<system>/policies/<env>/                        policy.yaml, kustomization.yaml (Kyverno guard rails, unless `policy: off`)
   applications/<system>/autonomy.json                         only when system.yaml declares autonomy (spec 124): what an engine reads
-  operators/                                                   Argo CD applications of the operators the system needs (versions table); with the answer
+  applications/<system>/engine/<env>/                          configmap.yaml (ai-ops-model, model.json), kustomization.yaml: only for the environment
+                                                               that owns the model of its cluster, when an environment declares autonomy.engine (spec 226)
+  operators/                                                  Argo CD applications of the operators the system needs (versions table); with the answer
                                                                property_operators: install (.copier-answers.yml, default owner) also External Secrets,
                                                                Kyverno and LGTM (operators/apps/lgtm.yaml, operators/lgtm/); never for operators: owner
   applications/<system>/addons/<env>/<db>/restore-state.yaml  written by `cplat resource restore`/`upgrade`: clusters and archives (server, major)
@@ -4111,6 +4113,24 @@ def model_document(app_dir: Path, doc: dict, system: dict, out: dict[Path, str])
     }
 
 
+MODEL_LIMIT = 1_000_000      # a ConfigMap holds at most 1 MiB; the model JSON stays below this many bytes
+
+
+def engine_owners(system: dict) -> list[str]:
+    """The environments that render the ai-ops-model ConfigMap (spec 226): those with an `autonomy.engine`, the first of each
+    cluster (environments.<env>.cluster; absent: one shared group) in ENVS order."""
+    seen: set = set()
+    owners = []
+    for env in ENVS:
+        if not system["autonomy_doc"]["environments"][env].get("engine"):
+            continue
+        group = system["cfg"]["cluster"].get(env)
+        if group not in seen:
+            seen.add(group)
+            owners.append(env)
+    return owners
+
+
 def render_app(app_dir: Path, ans: dict) -> dict[Path, str]:
     app = app_dir.name
     system = load_system(app_dir)
@@ -4228,6 +4248,24 @@ def render_app(app_dir: Path, ans: dict) -> dict[Path, str]:
         })
         for fname, doc in backup_files(app, env, cfg).items():
             out[app_dir / "backup" / env / fname] = dump(doc)
+    owners = engine_owners(system)
+    for env in owners:      # spec 226: the model ConfigMap has its own application, which Argo CD deletes with the ApplicationSet
+        docs.append({
+            "apiVersion": "argoproj.io/v1alpha1", "kind": "ApplicationSet",
+            "metadata": {"name": f"{app}-engine-{env}", "namespace": "argocd"},
+            "spec": {
+                "generators": [{"list": {"elements": [{"name": "model"}]}}],
+                "template": {
+                    "metadata": {"name": f"{app}-engine-{env}", "finalizers": ["resources-finalizer.argocd.argoproj.io"]},
+                    "spec": {
+                        "project": "default",
+                        "source": {"repoURL": gitops_repo, "targetRevision": "main", "path": f"applications/{app}/engine/{env}"},
+                        "destination": {"server": server, "namespace": "ai-ops"},
+                        "syncPolicy": {"automated": {"prune": True, "selfHeal": True}, "syncOptions": ["CreateNamespace=true"]},
+                    },
+                },
+            },
+        })
     out[app_dir / "applicationset.yaml"] = "---\n".join(dump(d) for d in docs)
     root_meta: dict = {"name": f"{app}-root", "namespace": "argocd"}
     if split:
@@ -4236,6 +4274,9 @@ def render_app(app_dir: Path, ans: dict) -> dict[Path, str]:
             part = []
             for d in docs:
                 if d["metadata"]["name"].endswith(f"-{env}"):
+                    if d["metadata"]["name"] == f"{app}-engine-{env}":
+                        part.append(d)      # spec 226: not preserved, so removing `engine` deletes the ConfigMap
+                        continue
                     d = {**d, "spec": {**d["spec"], "syncPolicy": {"preserveResourcesOnDeletion": True}}}
                     part.append(d)
             out[app_dir / f"applicationset-{env}.yaml"] = "---\n".join(dump(d) for d in part)
@@ -4292,6 +4333,19 @@ def render_app(app_dir: Path, ans: dict) -> dict[Path, str]:
             })
     if system["autonomy"] is not None:
         out[app_dir / "autonomy.json"] = system["autonomy"]
+    if owners:
+        model_json = json.dumps(model_document(app_dir, system["doc"], system, out), indent=2, sort_keys=True) + "\n"
+        if len(model_json.encode()) > MODEL_LIMIT:
+            fail(f"ai-ops-model: model.json is {len(model_json.encode())} bytes, at most {MODEL_LIMIT} fit into a ConfigMap")
+        for env in owners:
+            base = app_dir / "engine" / env
+            out[base / "configmap.yaml"] = dump({
+                "apiVersion": "v1", "kind": "ConfigMap",
+                "metadata": {"name": "ai-ops-model", "namespace": "ai-ops",
+                             "labels": {"app.kubernetes.io/part-of": app, "app.kubernetes.io/managed-by": "gitops-app"}},
+                "data": {"model.json": Literal(model_json)}})
+            out[base / "kustomization.yaml"] = dump({"apiVersion": "kustomize.config.k8s.io/v1beta1", "kind": "Kustomization",
+                                                     "resources": ["configmap.yaml"]})
     return out
 
 
@@ -4529,16 +4583,16 @@ def stale_paths(app_dir: Path, wanted: set[Path]) -> list[Path]:
                 stale.append(d)
                 continue
             stale += [f for f in d.iterdir() if (f.name in MANAGED_FILES or f.name.startswith(MANAGED_PREFIXES)) and f not in wanted]
-    for kind in ("addons", "policies", "backup"):
+    for kind in ("addons", "policies", "backup", "engine"):
         top = app_dir / kind
-        if top.is_dir() and not any(top in p.parents for p in wanted):
+        if kind != "engine" and top.is_dir() and not any(top in p.parents for p in wanted):
             stale.append(top)          # nothing of this kind is wanted any more: remove the whole directory
             continue
         for env in ENVS:
             base = app_dir / kind / env
             if not base.is_dir():
                 continue
-            if kind in ("policies", "backup"):
+            if kind in ("policies", "backup", "engine"):
                 if not any(p.parent == base for p in wanted):
                     stale.append(base)
                 continue
@@ -4604,6 +4658,14 @@ def nothing_compared() -> str:
             "run `devbox run render` and check that applications/<system>/system.yaml exists")
 
 
+def engine_env(app_dir: Path, path: Path) -> str | None:
+    """The environment of a path under applications/<s>/engine/<env> (spec 226: check lines name it), else None."""
+    top = app_dir / "engine"
+    if top not in path.parents:
+        return None
+    return path.relative_to(top).parts[0]
+
+
 def main() -> int:
     if "--versions" in sys.argv[1:]:
         print(json.dumps(versions_table(), indent=2))
@@ -4639,16 +4701,21 @@ def main() -> int:
     for app_dir, rendered in plans:
         for path, content in rendered.items():
             if not path.is_file() or path.read_text() != content:
-                drift.append(str(path.relative_to(ROOT)))
+                env = engine_env(app_dir, path)
+                drift.append(str(path.relative_to(ROOT)) + (f" (ai-ops-model of {env})" if env else ""))
                 if not check:
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text(content)
         stale = stale_paths(app_dir, set(rendered))
         retired += retired_notes(app_dir, stale)
         for st in stale:
-            drift.append(f"{st.relative_to(ROOT)} (stale)")
+            env = engine_env(app_dir, st)
+            drift.append(f"{st.relative_to(ROOT)} (stale{f', ai-ops-model of {env}' if env else ''})")
             if not check:
                 shutil.rmtree(st) if st.is_dir() else st.unlink()
+        engine_top = app_dir / "engine"
+        if not check and engine_top.is_dir() and not any(engine_top.iterdir()):
+            engine_top.rmdir()
     for path, content in operators.items():
         if not path.is_file() or path.read_text() != content:
             drift.append(str(path.relative_to(ROOT)))
