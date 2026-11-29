@@ -119,3 +119,69 @@ export function usageCell(usage) {
 export function mdTableCell(s) {
   return String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 }
+
+/** Apply `fn` to the prose of a page; fenced code blocks stay verbatim. */
+function mapOutsideFences(markdown, fn) {
+  return markdown.split(/(^```[\s\S]*?^```[^\n]*$)/m).map((part, i) => (i % 2 === 1 ? part : fn(part))).join('');
+}
+
+const ALERTS = { NOTE: 'note', TIP: 'tip', WARNING: 'caution', CAUTION: 'danger' };
+
+/** GitHub alerts (`> [!NOTE]` and the lines quoted after it) -> Starlight asides (`:::note` ... `:::`). */
+export function alertsToAsides(markdown) {
+  return mapOutsideFences(markdown, (seg) =>
+    seg.replace(/^> \[!(NOTE|TIP|WARNING|CAUTION)\][ \t]*\n((?:>.*(?:\n|$))*)/gm, (_, kind, body) => {
+      const inner = body.split('\n').map((l) => l.replace(/^> ?/, '')).join('\n').replace(/\n+$/, '');
+      return `:::${ALERTS[kind]}\n${inner}\n:::\n`;
+    }));
+}
+
+/** Escape what MDX would read as JSX or an expression; inline code stays verbatim. */
+function escapeMdxProse(seg) {
+  return seg
+    .split(/(`[^`\n]*`)/)
+    .map((s, i) => {
+      if (i % 2 === 1) return s;
+      return s
+        .replace(/<(https?:\/\/[^>\s]+)>/g, '[$1]($1)')
+        .replace(/[{}]/g, (c) => `\\${c}`)
+        .replace(/</g, '&lt;');
+    })
+    .join('');
+}
+
+/**
+ * Markdown with `<!-- steps -->` and `<!-- tabs -->` regions -> MDX with Starlight `<Steps>`, `<Tabs>` and `<TabItem>`.
+ * Other HTML comments become MDX comments (so `<!-- sample: ... -->` markers stay visible to the remark plugin),
+ * and `{`, `}` and `<` in prose are escaped. Fenced code and inline code stay verbatim.
+ */
+export function regionsToMdx(markdown) {
+  const used = new Set();
+  let tabOpen = false;
+  const slots = [];
+  const slot = (s) => {
+    slots.push(s);
+    return `\u0000${slots.length - 1}\u0000`;
+  };
+  const body = mapOutsideFences(markdown, (seg) => {
+    const marked = seg.replace(/<!--([\s\S]*?)-->/g, (_, raw) => {
+      const c = raw.trim();
+      if (c === 'steps') { used.add('Steps'); return slot('\n<Steps>\n\n'); }
+      if (c === '/steps') return slot('\n</Steps>\n');
+      if (c === 'tabs') { used.add('Tabs'); return slot('\n<Tabs>\n'); }
+      if (c === '/tabs') { const close = tabOpen ? '\n</TabItem>' : ''; tabOpen = false; return slot(`${close}\n</Tabs>\n`); }
+      const tab = c.match(/^tab:\s*(.+)$/);
+      if (tab) {
+        used.add('TabItem');
+        const close = tabOpen ? '\n</TabItem>\n' : '';
+        tabOpen = true;
+        return slot(`${close}\n<TabItem label=${JSON.stringify(tab[1].trim())}>\n`);
+      }
+      return slot(`{/* ${c.replace(/\*\//g, '* /')} */}`);
+    });
+    return escapeMdxProse(marked);
+  }).replace(/\u0000(\d+)\u0000/g, (_, n) => slots[Number(n)]);
+  const names = ['Steps', 'Tabs', 'TabItem'].filter((n) => used.has(n));
+  const imports = names.length ? `import { ${names.join(', ')} } from '@astrojs/starlight/components';\n\n` : '';
+  return imports + body;
+}

@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { convertWikiLinks, firstHeading, rewriteLinks, stripFirstHeading, withFrontMatter } from './lib.mjs';
+import { alertsToAsides, convertWikiLinks, firstHeading, regionsToMdx, rewriteLinks, stripFirstHeading, withFrontMatter } from './lib.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = path.join(ROOT, 'site', 'src', 'content', 'docs');
@@ -74,9 +74,12 @@ for (const page of PAGES) {
   let body = convertWikiLinks(stripFirstHeading(src), (n) => names.get(n.toLowerCase()), (n) => nameTitles.get(n.toLowerCase()));
   const { text, unresolved } = rewriteLinks(body, page.src, { pageFor: (p) => bySrc.get(p), exists, base: BASE, assetFor, titleFor: (p) => titles.get(p) });
   problems = problems.concat(unresolved);
-  const out = path.join(OUT, `${page.slug}.md`);
-  fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, withFrontMatter(text, { title: page.title, label: page.label, description: description(src), order: page.order, editUrl: false }));
+  const hasRegions = /<!--\s*(steps|tabs)\s*-->/.test(text);
+  const converted = hasRegions ? regionsToMdx(alertsToAsides(text)) : alertsToAsides(text);
+  const outBase = path.join(OUT, page.slug);
+  fs.mkdirSync(path.dirname(outBase), { recursive: true });
+  for (const ext of ['.md', '.mdx']) fs.rmSync(outBase + ext, { force: true });
+  fs.writeFileSync(outBase + (hasRegions ? '.mdx' : '.md'), withFrontMatter(converted, { title: page.title, label: page.label, description: description(src), order: page.order, editUrl: false }));
 }
 // the ADR index is the landing page of its folder
 fs.mkdirSync(path.join(OUT, 'reference', 'adr'), { recursive: true });
