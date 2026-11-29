@@ -209,6 +209,7 @@ tasks:
     covers: [AC-225.12]
     parallel_safe: true
     depends_on: [t9, l2]
+    done: true
   - id: l3
     title: "[pr3] Four theme-coloured SVG diagrams: SDLC loop, GitOps and promotion, environments, domain model"
     files: [docs/img/diagrams/sdlc-loop.svg, docs/img/diagrams/gitops-promotion.svg, docs/img/diagrams/environments.svg, docs/img/diagrams/domain-model.svg, site/src/content/docs/concepts/agents.md, site/src/content/docs/concepts/gitops-model.md, site/src/content/docs/concepts/environments.md, site/src/content/docs/concepts/domain-model.md]
@@ -222,6 +223,7 @@ tasks:
     covers: [AC-225.12]
     parallel_safe: true
     depends_on: [l4]
+    done: true
   - id: e3
     title: "[pr3] Enforce the media rule; changelog fragment"
     files: [scripts/check-docs.py, docs/changelog.d/225-docs-site-look.changed.md]
