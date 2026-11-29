@@ -42,7 +42,7 @@ Every Kubernetes manifest is rendered from one declarative file, `system.yaml`.
 - **One file says what runs where.** Databases, buckets, caches, secrets, observability and policies are one declaration each in `system.yaml`; promotion between [environments](docs/GLOSSARY.md#environment) is a reviewed pull request.
 - **Specs drive the agents.** A feature starts as numbered acceptance criteria you approve; failing tests come first, then the code, then a review against every criterion.
 - **Deterministic where it can be.** Everything that can be code is a tested CLI (`cplat`); agents orchestrate it and ask before anything leaves your machine.
-- **Runs unattended.** Approve a spec and come back to it running in dev. [Watch a real run](https://ika100.github.io/sdlc-foundry/get-started/watch-a-run/) shows a recorded local run, from a manifest to two running services.
+- **Runs unattended.** Approve a spec and come back to it running in dev. [Watch a real run](https://ika100.github.io/sdlc-foundry/get-started/watch-a-run/) shows a recorded local run, from a manifest to two running components.
 
 ## Quickstart
 
