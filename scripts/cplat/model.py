@@ -333,6 +333,7 @@ class Model:
         return out
 
     def to_dict(self) -> dict:
+        # render.py's model_document mirrors this and `build`; the spec 226 equality tests hold them equal: change both together.
         def obs(o: Observability | None) -> dict | None:
             if o is None:
                 return None

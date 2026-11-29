@@ -10,6 +10,7 @@ tasks:
     covers: [AC-226.2, AC-226.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: "Render the ai-ops-model ConfigMap, its ApplicationSet, size limit, stale engine dirs and check lines"
     files: [templates/gitops-app/scripts/render.py, templates/cluster-gitops/scripts/system_render.py]
