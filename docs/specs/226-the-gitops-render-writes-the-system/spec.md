@@ -1,7 +1,7 @@
 ---
 spec_id: 226-the-gitops-render-writes-the-system
 title: The gitops render writes the system model into the cluster for the ai-ops engine
-status: approved
+status: done
 priority: P2
 shape: platform
 tracks: [240]
@@ -66,3 +66,5 @@ Spec 124 (AC-124.9) lets an engine read the autonomy policy "from `cplat model s
 - 2026-11-29 priority P2 given by you
 - 2026-11-29 amended: both open questions answered (namespace `ai-ops` fixed, Argo CD may write outside `<system>-<env>`; the whole model may be readable in the cluster), folded into A1 and A8
 - 2026-11-29 approved
+- 2026-11-29 building
+- 2026-11-29 done

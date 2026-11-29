@@ -15,7 +15,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | Spec | Priority | Status | Criteria | Tracks |
 |---|---|---|---|---|
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
-| [226-the-gitops-render-writes-the-system](specs/226-the-gitops-render-writes-the-system/spec.md) — The gitops render writes the system model into the cluster for the ai-ops engine | P2 | approved | 8 | #240 |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 9 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
 | [003-pull-template-updates-into-an-existing](specs/003-pull-template-updates-into-an-existing/spec.md) — Pull template updates into an existing repo safely | P0 | done | 5 |  |
@@ -238,6 +237,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [173-the-guides-read-without-spec-numbers](specs/173-the-guides-read-without-spec-numbers/spec.md) — The guides read without spec numbers | P2 | done | 3 |  |
 | [177-triage-asks-reporters-plainly-and-closes](specs/177-triage-asks-reporters-plainly-and-closes/spec.md) — Triage asks reporters plainly and closes what needs no work | P2 | done | 4 |  |
 | [209-inline-scripts-add-no-uv-environment-per](specs/209-inline-scripts-add-no-uv-environment-per/spec.md) — Inline scripts add no uv environment per worktree | P2 | done | 7 |  |
+| [226-the-gitops-render-writes-the-system](specs/226-the-gitops-render-writes-the-system/spec.md) — The gitops render writes the system model into the cluster for the ai-ops engine | P2 | done | 8 | #240 |
 <!-- spec-index:end -->
 
 ## Not built (specified in the PRD, absent from the code)
