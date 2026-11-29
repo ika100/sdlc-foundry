@@ -36,7 +36,7 @@ Taken right after the run, from the local cluster it created (`scripts/journey/s
 
 ## About the timing
 
-Every time on this page is wall-clock time with CI rounds included. Nobody watched this run. Claude Code typed the sentences and took the suggested answer to the three questions the run asked. A person's time is therefore 3 minutes: the answers and the gaps until the next sentence. **Part 1 took 28 minutes, part 2 44 and part 3 32**, 104 in all; the recording shows them in under 4 minutes. Earlier runs, and what changed in the platform between them, are in [Performance measurements](/sdlc-foundry/reference/performance/).
+Every time on this page is wall-clock time with CI rounds included. Nobody watched this run. Claude Code typed the sentences and took the suggested answer to the three questions the run asked. A person's time is therefore 3 minutes: the answers and the gaps until the next sentence. The run took **104 minutes**: 28 for part 1, 44 for part 2 and 32 for part 3. The recording shows them in under 4 minutes. Earlier runs, and what changed in the platform between them, are in [Performance measurements](/sdlc-foundry/reference/performance/).
 
 **What was edited:** waiting is cut and the host name in the status bar is blanked. Nothing else is changed. The journey was recorded with [asciinema](https://asciinema.org) on 2026-11-14 with sdlc-foundry 5.22.1, in the public demo organisation [ika100-demo](https://github.com/ika100-demo); Claude Code typed the sentences on the user's behalf in the same recorded terminal.
 
@@ -73,7 +73,7 @@ Tokens per step count every session of the run: the three sessions that typed th
 
 **CI, as GitHub measured it:** 167 Actions runs (2 failed), 109 minutes of run time summed and 6 minutes in queues; CI was running during 44 of the 104 minutes.
 
-**Tokens:** 35 M in 627 [API](/sdlc-foundry/reference/glossary/#api) calls: 34.6 M read (95 % of them from the cache) and 0.28 M written by the models; about $17 at Claude API list prices. The sessions that typed the sentences ran on Claude Opus 5.5. "Plan and ship it to dev" used half of them, "Ship the [spec](/sdlc-foundry/reference/glossary/#spec)" a quarter.
+**Tokens:** 35 M in 627 model calls: 34.6 M read (95 % of them from the cache) and 0.28 M written by the models; about $17 at Anthropic list prices. The sessions that typed the sentences ran on Claude Opus 5.5. "Plan and ship it to dev" used half of them, "Ship the [spec](/sdlc-foundry/reference/glossary/#spec)" a quarter.
 
 **What the run found:** no defect that stopped it. The fixes since journey 13 held:
 
@@ -84,4 +84,4 @@ Tokens per step count every session of the run: the three sessions that typed th
 - no test run hung;
 - every local URL used the cluster's real port.
 
-One gap: the API's landing step escalated a Linux-only fix of a test helper, because it counts any helper change as a weaker test. Claude settled it with the suggested answer within a minute. A later change lets the landing step make such a fix itself.
+One gap: the [API](/sdlc-foundry/reference/glossary/#api)'s landing step escalated a Linux-only fix of a test helper, because it counts any helper change as a weaker test. Claude settled it with the suggested answer within a minute. A later change lets the landing step make such a fix itself.
