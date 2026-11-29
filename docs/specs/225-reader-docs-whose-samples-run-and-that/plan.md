@@ -124,6 +124,7 @@ tasks:
     covers: [AC-225.7, AC-225.8]
     parallel_safe: true
     depends_on: [t6, t7]
+    done: true
   - id: d3
     title: "[pr2] Rewrite to the style bar with glossary links: scenarios pages"
     files: [site/src/content/docs/scenarios/addons-secrets-observability.md, site/src/content/docs/scenarios/adopt-existing.md, site/src/content/docs/scenarios/backup-and-restore.md, site/src/content/docs/scenarios/build-a-feature.md, site/src/content/docs/scenarios/extend-the-platform.md, site/src/content/docs/scenarios/harden-for-audit.md, site/src/content/docs/scenarios/index.md, site/src/content/docs/scenarios/own-clusters.md, site/src/content/docs/scenarios/project-management-app.md, site/src/content/docs/scenarios/promote-safely.md, site/src/content/docs/scenarios/ship-a-product.md]
