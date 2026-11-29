@@ -24,15 +24,27 @@ def _git(path: Path, *args: str) -> str | None:
     return p.stdout.strip() if p.returncode == 0 else None
 
 
+LAUNCHER: Path | None = Path(__file__).resolve().parents[2]   # the checkout this cplat runs from (tests replace this)
+
+
+def is_platform(path: Path | str | None) -> bool:
+    if path is None:
+        return False
+    try:
+        lines = (Path(path) / ".platform-settings.yml").read_text().splitlines()
+    except OSError:
+        return False
+    return any(x.replace(" ", "") == "shape:platform" for x in lines)
+
+
 def _root(repo: Path | str) -> Path | None:
+    """CPLAT_PLATFORM, else the platform checkout this launcher runs from (#1135: not the repo's own, possibly stale one), else the repo."""
     env = os.environ.get("CPLAT_PLATFORM")
     if env:
         return Path(env)
-    try:
-        lines = (Path(repo) / ".platform-settings.yml").read_text().splitlines()
-    except OSError:
-        return None
-    return Path(repo) if any(x.replace(" ", "") == "shape:platform" for x in lines) else None
+    if is_platform(LAUNCHER):
+        return LAUNCHER
+    return Path(repo) if is_platform(repo) else None
 
 
 def state(repo: Path | str, fetch: bool = False) -> dict | None:
