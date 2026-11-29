@@ -65,7 +65,7 @@ def test_what_exists_passes_and_history_is_skipped_ac_161_1(tmp_path, monkeypatc
 def test_the_default_pages_cover_readme_guides_site_and_plugin_readmes_ac_161_1():  # AC-161.1
     rel = {p.relative_to(ROOT).as_posix() for p in check_docs.pages([], PLUGINS)}
     assert {"README.md", "docs/QUICKSTART.md", "docs/USER-JOURNEY.md", "plugins/component/README.md",
-            "site/src/content/docs/get-started/local-cluster.md"} <= rel
+            "site/src/content/docs/get-started/local-cluster.mdx"} <= rel
     assert not rel & {"docs/CHANGELOG.md", "docs/backlog.md", "plugins/gitops/README.md"}
     assert not any(r.startswith(("docs/adr/", "docs/specs/", "site/src/content/docs/guides/")) for r in rel)
 
@@ -187,7 +187,7 @@ def test_get_started_leads_with_the_quickstart_ac_161_9():  # AC-161.9
 
 def test_newcomer_pages_keep_spec_numbers_in_background_ac_161_10(tmp_path, monkeypatch):  # AC-161.10
     for page in ("README.md", "docs/QUICKSTART.md", "docs/USER-JOURNEY.md", "docs/HOW-IT-WORKS.md",
-                 "site/src/content/docs/get-started/local-cluster.md", "site/src/content/docs/concepts/index.md"):
+                 "site/src/content/docs/get-started/local-cluster.mdx", "site/src/content/docs/concepts/index.md"):
         assert check_docs.is_plain(ROOT / page), page
     out = problems_in(tmp_path, monkeypatch, "# Page\n\nStaging follows dev (spec 093, AC-093.2).\n", plain=True)
     assert out and "'spec 093' on a reader page" in out[0]

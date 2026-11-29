@@ -35,6 +35,7 @@ MARKER = re.compile(r"^\s*(?:<!--\s*sample:\s*(.*?)\s*-->|\{/\*\s*sample:\s*(.*?
 SYSTEM = re.compile(r"^\s*(?:<!--\s*sample-system:\s*(.*?)\s*-->|\{/\*\s*sample-system:\s*(.*?)\s*\*/\})\s*$")
 PLACEHOLDER = re.compile(r"<[A-Za-z][\w .:/|-]*>")
 SYNCED = re.compile(r"src:\s*'(docs/[^']+)'")
+SYNCED_SLUG = re.compile(r"src:\s*'[^']+',\s*slug:\s*'([^']+)'")  # the site copies sync-docs writes (git-ignored)
 
 
 @dataclass(frozen=True)
@@ -60,8 +61,10 @@ def reader_pages(root: Path = ROOT) -> list[Path]:
         if (root / src).is_file():
             out.append(root / src)
     site = root / "site" / "src" / "content" / "docs"
+    copies = set(SYNCED_SLUG.findall(sync.read_text())) if sync.is_file() else set()
     out += [f for f in sorted(site.rglob("*.md*"))
-            if f.suffix in (".md", ".mdx") and not f.relative_to(site).as_posix().startswith(SITE_GENERATED)]
+            if f.suffix in (".md", ".mdx") and not f.relative_to(site).as_posix().startswith(SITE_GENERATED)
+            and f.relative_to(site).with_suffix("").as_posix() not in copies]
     return [p for p in out if p.is_file()]
 
 

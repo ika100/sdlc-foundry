@@ -1,6 +1,8 @@
 # Adding a new shape (template authoring guide)
 
-A **shape** is a kind of repo the platform can bootstrap and operate. The shapes of this platform release:
+This guide is for maintainers who add a new backend or frontend stack to the platform. It lists everything one pull request must deliver.
+
+A **[shape](GLOSSARY.md#shape)** is a kind of repo the platform can bootstrap and operate. The shapes of this platform release:
 
 <!-- generated: shapes -->
 | Shape | What it is | Deployable | Status |
@@ -19,17 +21,28 @@ A **shape** is a kind of repo the platform can bootstrap and operate. The shapes
 | `library-java` | java | no | stable |
 <!-- /generated: shapes -->
 
-The plugin of a shape is its `plugin:` in `shapes.yml`: `svc-ts` for the TypeScript services and libraries, `svc-dotnet` for the .NET ones, `svc-java` for the Java ones, `svc-go` for `service-go`, `svc` for the Python shapes, `web` for `web-nextjs`, `system` for `gitops-app` and `cluster` for `cluster-gitops`.
+The plugin of a shape is its `plugin:` in `shapes.yml`:
 
-This guide is the contract from [platform-vision §4.1](requirements/platform-vision.md) made concrete; `service-go` and `service-java` are the worked examples (copy their layout), and `web-nextjs` shows a non-Python JS stack. `uv run scripts/shapes.py check` (run in CI) enforces everything marked **[checked]** below.
+- `svc-ts` for the TypeScript services and libraries;
+- `svc-dotnet` for the .NET ones;
+- `svc-java` for the Java ones;
+- `svc-go` for `service-go`;
+- `svc` for the Python shapes;
+- `web` for `web-nextjs`;
+- `system` for `gitops-app`;
+- `cluster` for `cluster-gitops`.
+
+This guide is the contract from [platform-vision §4.1](requirements/platform-vision.md) made concrete. `service-go` and `service-java` are the worked examples, so copy their layout. `web-nextjs` shows a non-Python JS stack. The command `uv run scripts/shapes.py check` (run in CI) enforces everything marked **[checked]** below.
 
 Deliver all of it in one PR.
 
 ## 1. Registry entry — `shapes.yml` [checked]
 
-Library shapes need a `publish:` block with `registry` (`github-release`, `github-npm`, `github-maven` or `github-nuget`) and a template that publishes only from its release tag: a `publish` recipe (`publish vX.Y.Z [--dry-run]`) and a `publish` CI job that needs every gate and holds the workflow's only write permission ([ADR-125](adr/125-library-releases-publish-to-github-on-the-tag.md)) **[checked]**.
-Deployable shapes also need a `runtime:` block (port, probes, numeric `user`, `volumes`, `env`, `resources`): `/component:add` copies it into the component's entry in `system.yaml` (ADR-017). 
-Add the shape (see [ADR-015](adr/015-shape-registry-as-code.md) for every field). Start with `status: planned` while the template is incomplete; switch to `stable` in the same PR that makes the check pass. `deployable: true` means `/component:new` adds the `deployable-service` topic. Add a row to the PRD §4 table (the check compares shape id, plugin and template).
+- **Library shapes** need a `publish:` block with `registry` (`github-release`, `github-npm`, `github-maven` or `github-nuget`). The template publishes only from its release tag. It needs a `publish` recipe (`publish vX.Y.Z [--dry-run]`). It also needs a `publish` CI job that needs every gate and holds the workflow's only write permission ([ADR-125](adr/125-library-releases-publish-to-github-on-the-tag.md)) **[checked]**.
+- **Deployable shapes** also need a `runtime:` block (port, probes, numeric `user`, `volumes`, `env`, `resources`). `/component:add` copies it into the [component](GLOSSARY.md#component)'s entry in `system.yaml` (ADR-017). 
+- **Every shape:** add it (see [ADR-015](adr/015-shape-registry-as-code.md) for every field). Start with `status: planned` while the template is incomplete. Switch to `stable` in the same PR that makes the check pass.
+- `deployable: true` means `/component:new` adds the `deployable-service` topic.
+- Add a row to the PRD §4 table. The check compares shape id, plugin and template.
 
 ## 2. Copier template — `templates/<id>/`
 
@@ -74,7 +87,10 @@ Required files [checked unless noted]:
 [checked for non-gitops plugins: agents exist] Agents: at minimum `coder` and `tester`; deployable shapes also `deployment`, `observability`, `release`. A new plugin needs `.claude-plugin/plugin.json`, an entry in `.claude-plugin/marketplace.json` with the **same version** (CI compares), a `README.md`, and `hooks/hooks.json` if the repo needs a SessionStart step. Rules every agent follows:
 
 - Everything goes through `devbox run <recipe>`; one-off tool calls use `devbox run -- <tool> …`.
-- `coder` writes the shape's idioms and never edits lock/format config by hand; `tester` never fixes bugs; `deployment` owns the image (Dockerfile, CI docker job, smoke start) and never writes manifests; `observability` verifies-then-extends the scaffolding the template ships.
+- `coder` writes the shape's idioms and never edits lock/format config by hand.
+- `tester` never fixes bugs.
+- `deployment` owns the image (Dockerfile, CI docker job, smoke start) and never writes manifests.
+- `observability` verifies-then-extends the scaffolding the template ships.
 - The `release` agent differs only in how the version is bumped ([ADR-012](adr/012-per-plugin-release-agent.md)).
 
 The `/svc:*` orchestrators route to `<plugin>:<role>` through `cplat shape` (`scripts/cplat/shapecmd.py`, driven by `shapes.yml`); nothing in `svc` needs editing for a new backend shape.
@@ -93,4 +109,13 @@ The `/svc:*` orchestrators route to `<plugin>:<role>` through `cplat shape` (`sc
 
 ## 6. Keeping dependency pins current
 
-Dependabot cannot read `*.jinja` manifests, so the `bump-template-pins` workflow (Mondays, or run it by hand) does it: `scripts/bump_template_pins.py` renders the Java, TypeScript, .NET and Go shapes and `web-nextjs`, lets Maven / npm-check-updates / `dotnet list package --highest-minor` / Go bump the rendered manifest (minor and patch only), copies each changed line back into the template when it is literal and unique, and re-renders to verify. The resulting pull request runs the normal smoke tests. To cover a new shape, add an entry to `UPDATERS` in the script. Setup: a repository secret `BUMP_TOKEN` (fine-grained, Contents + Pull requests write) makes CI start for the bot's pull request; without it the PR says to close and reopen it.
+Dependabot cannot read `*.jinja` manifests, so the `bump-template-pins` workflow does it. It runs on Mondays, or you run it by hand. The script `scripts/bump_template_pins.py` works in four steps:
+
+1. It renders the Java, TypeScript, .NET and Go shapes and `web-nextjs`.
+2. Maven, npm-check-updates, `dotnet list package --highest-minor` or Go bump the rendered manifest (minor and patch only).
+3. It copies each changed line back into the template when it is literal and unique.
+4. It re-renders to verify.
+
+The resulting pull request runs the normal smoke tests. To cover a new shape, add an entry to `UPDATERS` in the script.
+
+Setup: a repository secret `BUMP_TOKEN` (fine-grained, Contents + Pull requests write) makes CI start for the bot's pull request. Without it the PR says to close and reopen it.

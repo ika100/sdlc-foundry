@@ -28,7 +28,7 @@ The shape decides:
 
 - which **template** creates the repository (CI, Dockerfile, `devbox` recipes, agent instructions),
 - which **agents** work on it (a Java coder knows Maven and Spring; a web tester knows Vitest and Playwright; the `svc-ts` agents know Fastify and Drizzle; the `svc-dotnet` agents know ASP.NET Core and EF Core),
-- the **runtime defaults** the GitOps repository uses when it composes the service: port, probes, user, writable volumes, resources, metrics path.
+- the **runtime defaults** the GitOps repository uses when it composes the service: port, probes, user, writable volumes, CPU and memory settings, metrics path.
 
 The orchestration commands (`/component:spec`, `/component:plan`, `/component:build` and friends) are the same for every shape; the shape is detected from the repository and the right agents are routed in. All shapes share the same `devbox run` recipes, so humans, CI and agents behave identically.
 

@@ -1,6 +1,6 @@
 # Backup and restore
 
-Two kinds of backup exist, and they cover different data ([ADR-061](adr/061-database-backups-with-the-barman-cloud-plugin-and-restore-by-generation.md), [ADR-062](adr/062-environment-backups-with-velero.md)). Both write to a **bucket resource** of the system, and both are declared in `system.yaml`.
+This page is for people who run a [system](GLOSSARY.md#system) and need to back up and restore its data in each [environment](GLOSSARY.md#environment): it covers two kinds of backup, each for different data ([ADR-061](adr/061-database-backups-with-the-barman-cloud-plugin-and-restore-by-generation.md), [ADR-062](adr/062-environment-backups-with-velero.md)). Both write to a **bucket [resource](GLOSSARY.md#resource)** and both are declared in `system.yaml`.
 
 | Data | Covered by | Not covered |
 |---|---|---|
@@ -12,9 +12,11 @@ Two kinds of backup exist, and they cover different data ([ADR-061](adr/061-data
 | Broker data (the JetStream volumes of an in-cluster broker) | An environment backup | Nothing to configure: the volumes of a broker's pods are in the environment backup like any other workload volume. An external broker is backed up by its provider |
 | An external bucket (the data in it) | Its provider | Only the use of a bucket as a backup *target* is supported |
 
-An environment backup is not a consistent database backup: it copies files of a running database. Databases are restored only with `/resource:restore`; `/system:restore` never restores one and says so.
+An environment backup is not a consistent database backup: it copies files of a running database. Databases are restored only with `/resource:restore`. `/system:restore` never restores one and says so.
 
 ## Declare it
+
+The example has no [component](GLOSSARY.md#component) in it: backups are declared on environments and resources only.
 
 <!-- sample: illustration -->
 ```yaml
@@ -34,9 +36,9 @@ resources:
       s3: {endpoint: "https://s3.eu-central-1.amazonaws.com", bucket: acme-backups, region: eu-central-1, forcePathStyle: false}
 ```
 
-Set it with `/resource:backup <db> --env <env> --to <bucket> [--schedule <cron>] [--retention <n>d|<n>w]` (`--off` removes it), one PR (a `--to` bucket that is not declared yet is declared in it, in-cluster); without an option the command takes one backup now.
+Set it with `/resource:backup <db> --env <env> --to <bucket> [--schedule <cron>] [--retention <n>d|<n>w]`. `--off` removes it. The change is one PR, and a `--to` bucket that is not declared yet is declared in it, in the [cluster](GLOSSARY.md#cluster). Without an option the command takes one backup now.
 
-- `to` names a bucket resource of the system; no component needs to use it. The target gets its instance in that environment from the backup itself (for a database backup, once a component that uses the database runs there), and its credentials go only to the backup machinery (the database's ObjectStore, Velero), so an app cannot read or delete its own backups. A component that lists the bucket in `uses` gets its S3_*/AWS_* variables as usual; for an external target with no such component, the ExternalSecret of its credentials is rendered in `addons/<env>/<bucket>/`.
+- `to` names a bucket resource of the system; no component needs to use it. The target gets its [instance](GLOSSARY.md#instance) in that environment from the backup itself. For a database backup, that happens once a component that uses the database runs there. Its credentials go only to the backup machinery (the database's ObjectStore, Velero), so an app cannot read or delete its own backups. A component that lists the bucket in `uses` gets its S3_*/AWS_* variables as usual. For an external target with no such component, the ExternalSecret of its credentials is rendered in `addons/<env>/<bucket>/`.
 - `schedule` is a five-field cron in UTC with numbers only (default `0 3 * * *`); the command also takes `hourly` (`0 * * * *`), `daily` (`0 3 * * *`) and `weekly` (`0 3 * * 0`) and stores the cron; `retention` is `<n>d` or `<n>w` (default `30d`).
 - `backup` sits on an environment and on `instances.<env>` of a database, never on the resource itself. An external database takes none.
 - `remote.s3` (`endpoint`, `bucket`, `region`, `forcePathStyle`, all four) is required when the target bucket is `external: true`: the backup objects take these as literal values, so they live in git (they are not secret). The keys stay in the secret store.
@@ -51,7 +53,7 @@ The platform installs what backups need (the Barman Cloud plugin, cert-manager, 
 /resource:backup orders-db --env prod
 ```
 
-Waits until the base backup finishes (up to 30 minutes). Scheduled backups need no command. A cluster takes one backup at a time: when a backup of the database is still running (the schedule takes its first one as soon as it is set), the command says so, waits for it and reports it as the result; a backup that completed less than a minute ago is the result without a new one. When a backup fails, the output gives its own error and names a backup it overlapped.
+Waits until the base backup finishes (up to 30 minutes). Scheduled backups need no command. A cluster takes one backup at a time. When a backup of the database is still running, the command says so, waits for it and reports it as the result. (The schedule takes its first backup as soon as it is set.) A backup that completed less than a minute ago is the result without a new one. When a backup fails, the output gives its own error and names a backup it overlapped.
 
 ## Restore a database
 
@@ -95,4 +97,4 @@ In prod, `--switch` and `--discard` first print what they would do and change no
 
 - `/system:status` shows, from the cluster, the last backup, whether WAL archiving works, the restore window (earliest and latest point in time) and any restored or previous instance, per database and per environment.
 - When a backup or WAL archiving has failed for more than an hour, the alert poll opens one issue, `[auto] [alert] backup failing: <db or environment>/<env>`, for environments with `observability` alerts on.
-- Right after you turn on `backup` for a database that already runs, the database restarts once to load the backup plugin, so the very first scheduled backup cannot run. Status then says `last base backup never (first backup pending)`, not "failing". cplat takes the first base backup by itself as soon as the plugin is loaded: at the end of `/resource:restore --switch`, or in the next alert poll. `/resource:backup` always works too.
+- Right after you turn on `backup` for a database that already runs, the database restarts once to load the backup plugin, so the very first scheduled backup cannot run. Status then says `last base backup never (first backup pending)`, not "failing". The platform takes the first base backup by itself as soon as the plugin is loaded: at the end of `/resource:restore --switch`, or in the next alert poll. `/resource:backup` always works too.

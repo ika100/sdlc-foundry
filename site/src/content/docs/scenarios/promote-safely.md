@@ -13,7 +13,7 @@ description: "Move a verified image through dev, staging and production with one
 | `staging` | `sha-<40>` of the commit | a green dev smoke in `/component:ship` (self-merging `pin-staging` PR), or `/instance:promote` |
 | `prod` | `X.Y.Z` from the service's `vX.Y.Z` release tag | `/instance:promote` after `/component:release` |
 
-Automatic staging promotion is on in new gitops-apps. Switch it off with `promote: manual` on `environments.staging` in `system.yaml`, or per component under its `instances`. Production is never automatic and runs the image staging tested: `/instance:promote shop-api --to prod` refuses if the release tag's digest differs from the staging build (`--accept-digest-mismatch "<reason>"` overrides; the reason is a sentence of 3 or more words and is recorded). It first prints an evidence summary (smoke in dev and staging, open issues).
+Automatic staging promotion is on in new gitops-apps. Switch it off with `promote: manual` on `environments.staging` in `system.yaml`, or per [component](/sdlc-foundry/reference/glossary/#component) under its `instances`. Production is never automatic and runs the image staging tested. The command `/instance:promote shop-api --to prod` refuses if the release tag's digest differs from the staging build. The flag `--accept-digest-mismatch "<reason>"` overrides this; the reason is a sentence of 3 or more words and is recorded. The command first prints an evidence summary (smoke in dev and staging, open issues).
 
 If the staging smoke is red, the platform files a `smoke-failure` issue and leaves staging as it is; it does not roll back.
 
@@ -25,11 +25,11 @@ If the staging smoke is red, the platform files a `smoke-failure` issue and leav
 /instance:promote shop-api --to prod
 ```
 
-The command verifies in GHCR that the image tag exists before it opens the pull request, adds the environment to the component's `instances`, renders the overlay and pins the tag. Promotion only moves forward, one environment at a time. Production pull requests say so in their description.
+The command verifies in GHCR that the image tag exists before it opens the pull request, adds the [environment](/sdlc-foundry/reference/glossary/#environment) to the component's `instances`, renders the overlay and pins the tag. Promotion only moves forward, one environment at a time. Production pull requests say so in their description.
 
 ## When a spec limits the environments
 
-A spec can say where its behaviour may run: `environments: [dev]` in its front matter, out of `dev`, `staging` and `prod`. While such a spec is `building` or `done`, promotion refuses every target it leaves out, so a half-finished feature does not reach staging or production by accident. The rule covers `/instance:promote` and the automatic staging pin; moving a version back in `dev` is never refused.
+A [spec](/sdlc-foundry/reference/glossary/#spec) can say where its behaviour may run: `environments: [dev]` in its front matter, out of `dev`, `staging` and `prod`. While such a spec is `building` or `done`, promotion refuses every target it leaves out, so a half-finished feature does not reach staging or production by accident. The rule covers `/instance:promote` and the automatic staging pin; moving a version back in `dev` is never refused.
 
 ```text
 $ /instance:promote shop-api --to staging

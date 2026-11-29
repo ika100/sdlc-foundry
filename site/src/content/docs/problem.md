@@ -3,7 +3,7 @@ title: "The problem"
 description: "Why running a system on Kubernetes costs a small team so much glue work, and why AI agents alone make it worse."
 ---
 
-<p class="lead">Writing the system is the smaller half of shipping it. The other half is the glue, and the glue is where small teams lose months.</p>
+This page is for small teams who ship services on Kubernetes. It shows why the glue around the code, not the code, costs them months.
 
 ## The glue
 
@@ -11,15 +11,15 @@ For every service you ship, someone has to produce and keep consistent:
 
 - a CI pipeline that builds, tests, scans and publishes an image for the right architectures;
 - a Dockerfile that runs as a non-root user with a read-only filesystem;
-- Kubernetes manifests: Deployment, Service, routes, probes, resources, per environment;
-- secrets that never touch git, and credentials for the cluster to pull images;
+- Kubernetes manifests: Deployment, Service, routes, probes, CPU and memory limits, per [environment](/sdlc-foundry/reference/glossary/#environment);
+- secrets that never touch git, and credentials for the [cluster](/sdlc-foundry/reference/glossary/#cluster) to pull images;
 - a database, telemetry, policies, and a safe way to move a version from dev to production.
 
 Each piece is well understood. The cost is that they are *many*, they must agree with each other, and they are re-created for every repository with slightly different mistakes.
 
 ## What goes wrong in practice
 
-These are not hypotheticals. They are some of the twelve defects the platform's own end-to-end test found when it generated a real three-repository application (a Java API, a Next.js UI and a GitOps repository) and deployed it to a local cluster:
+These are not hypotheticals. They are some of the twelve defects the platform's own end-to-end test found. The test generated a real three-repository application (a Java [API](/sdlc-foundry/reference/glossary/#api), a Next.js UI and a GitOps repository) and deployed it to a local cluster:
 
 | What happened | Why it hurts |
 |---|---|

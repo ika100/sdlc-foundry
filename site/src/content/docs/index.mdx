@@ -21,25 +21,25 @@ hero:
     - text: "Quickstart: running in 15 minutes"
       link: /sdlc-foundry/get-started/
       icon: right-arrow
-    - text: Why it exists
-      link: /sdlc-foundry/problem/
-      variant: secondary
-    - text: View on GitHub
-      link: https://github.com/ika100/sdlc-foundry
-      variant: minimal
-      icon: external
 ---
 
 import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
 import DemoWalkthrough from '../../components/DemoWalkthrough.astro';
 
+<CardGrid>
+  <LinkCard title="Get started" description="Install the platform and have a first service running in 15 minutes." href="/sdlc-foundry/get-started/" />
+  <LinkCard title="Concepts" description="The model behind it: systems, components, instances and guard rails." href="/sdlc-foundry/concepts/" />
+  <LinkCard title="Scenarios" description="Worked paths from a request to production." href="/sdlc-foundry/scenarios/" />
+  <LinkCard title="Guides" description="How the pipeline and its agents fit together." href="/sdlc-foundry/guides/how-it-works/" />
+</CardGrid>
+
 ## Watch a real run
 
-One system, recorded in one run from an empty folder to prod, in three parts. Part 1 creates the repos and a local cluster and ships a first endpoint to dev. Part 2 adds a Postgres database and a web UI with one system spec shipped across three repos. Part 3 adds staging, observability, a release from the tested builds, prod with daily backups, and a restore drill. Click a chapter to jump.
+One [system](/sdlc-foundry/reference/glossary/#system), recorded on a laptop: three repos from a manifest, a local [cluster](/sdlc-foundry/reference/glossary/#cluster), and a Python [API](/sdlc-foundry/reference/glossary/#api) and a Next.js web UI answering in dev. Click a chapter to jump.
 
 <DemoWalkthrough compact />
 
-<p class="demo-caption">A real run on the public demo repos <a href="https://github.com/ika100-demo/taskboard16-api">taskboard16-api</a>, <a href="https://github.com/ika100-demo/taskboard16-web">taskboard16-web</a> and <a href="https://github.com/ika100-demo/taskboard16-gitops">taskboard16-gitops</a>, run unattended on 5.22.1: about 1 h 44 of work from an empty folder to a checked restore, CI rounds included, 3 minutes of a person's time, shown in under 5 minutes (<a href="/sdlc-foundry/get-started/watch-a-run/#about-the-timing">where the time went</a>). <a href="/sdlc-foundry/get-started/watch-a-run/"><strong>Walk through it step by step →</strong></a> what Claude asked, what it did and a link to every pull request.</p>
+<p class="demo-caption">A real local run on sdlc-foundry 5.30.0, recorded on 2026-11-29: about 5 minutes from a manifest to two components answering in dev, shown in 91 seconds with every wait cut. Steps that need GitHub are manual and not recorded. <a href="/sdlc-foundry/get-started/watch-a-run/"><strong>Walk through it step by step →</strong></a> every command, what it printed, and what the recording leaves out.</p>
 
 ## Platform glue should not cost a small team months
 
@@ -59,7 +59,7 @@ One system, recorded in one run from an empty folder to prod, in three parts. Pa
 
 <p class="lead">A platform team for a small team: agents build the feature, the platform runs it, and you decide only what matters.</p>
 
-The tools we compared do one half. Spec-driven frameworks and coding agents stop at the code or the pull request; developer platforms and DevOps agents do not build features. sdlc-foundry is both, and that shows in ten things none of them does, ranked by value:
+The tools we compared do one half. [Spec](/sdlc-foundry/reference/glossary/#spec)-driven frameworks and coding agents stop at the code or the pull request. Developer platforms and DevOps agents do not build features. sdlc-foundry is both, and that shows in ten things none of them does, ranked by value:
 
 <ol class="rank">
   <li><strong>An approved spec ends as a feature running in dev, unattended.</strong><span>Plan, failing tests, code, review, PR, merge on green CI, GitOps deploy and smoke tests; your one decision is the spec.</span></li>
@@ -78,7 +78,7 @@ The tools we compared do one half. Spec-driven frameworks and coding agents stop
 
 ## A model you can hold in your head
 
-A **system** is made of **components** (services, websites, libraries), the **APIs** between them and the **resources** they use. Each part runs once per **environment** as an **instance**, and promoting moves a version one cell to the right. Every command is named after the noun it acts on: `/system:new`, `/component:add`, `/resource:add`, `/instance:promote`.
+A **system** is made of **[components](/sdlc-foundry/reference/glossary/#component)** (services, websites, libraries), the **[APIs](/sdlc-foundry/reference/glossary/#api)** between them and the **[resources](/sdlc-foundry/reference/glossary/#resource)** they use. Each part runs once per **[environment](/sdlc-foundry/reference/glossary/#environment)** as an **[instance](/sdlc-foundry/reference/glossary/#instance)**, and promoting moves a version one cell to the right. Every command is named after the noun it acts on: `/system:new`, `/component:add`, `/resource:add`, `/instance:promote`.
 
 <figure class="map map-model">
   <div class="map-scroll">
@@ -89,11 +89,11 @@ A **system** is made of **components** (services, websites, libraries), the **AP
 
 ## From an issue to production
 
-You decide at three points: route an issue, approve its spec, promote to prod. `/component:ship` runs everything in the green band (the dispatcher, spec 167, can start those runs for you), and every run, failure and alert comes back as an issue for the next round.
+You decide at three points: route an issue, approve its spec, promote to prod. `/component:ship` runs everything in the green band, and the dispatcher can start those runs for you. Every run, failure and alert comes back as an issue for the next round.
 
 <figure class="map">
   <div class="map-scroll">
-    <img src="/sdlc-foundry/img/sdlc-map.svg" width="1440" height="650" alt="Swimlane map of the delivery flow and its feedback loops: you route an issue and approve the spec, which merges its draft pull request; agents write spec, plan, red tests, code and verification; a dispatcher (spec 167) starts the fix and ship runs; the `cplat` CLI runs the gates, opens the PR, merges on green, runs the smoke tests in dev and promotes to staging; escalations reach you in the console Inbox; prod promotion stays yours. Run records, the weekly retro, platform failures, red smoke tests and firing alerts come back as deduplicated issues that you route in triage; an optional autonomy engine can open fix pull requests." />
+    <img src="/sdlc-foundry/img/sdlc-map.svg" width="1440" height="650" alt="Swimlane map of the delivery flow and its feedback loops: you route an issue and approve the spec, which merges its draft pull request; agents write spec, plan, red tests, code and verification; a dispatcher starts the fix and ship runs; the `cplat` CLI runs the gates, opens the PR, merges on green, runs the smoke tests in dev and promotes to staging; escalations reach you in the console Inbox; prod promotion stays yours. Run records, the weekly retro, platform failures, red smoke tests and firing alerts come back as deduplicated issues that you route in triage; an optional autonomy engine can open fix pull requests." />
   </div>
   <figcaption>[How it works](/sdlc-foundry/guides/how-it-works/#the-map) explains the map and lists the feedback loops · [open it full size](/sdlc-foundry/img/sdlc-map.svg)</figcaption>
 </figure>
@@ -140,7 +140,14 @@ resources:
 </div>
 <div>
 
-From that file the platform renders, per environment: Deployments with numeric non-root users and read-only filesystems, Services, Gateway API routes, an `ExternalSecret` that creates the JWT key in the cluster, a CloudNativePG database whose connection string reaches `shop-api` as `DATABASE_URL`, an OpenTelemetry collector, and Kyverno policies that check all of it. ArgoCD syncs the result. Nothing is applied by hand, and no secret value touches git.
+From that file the platform renders, per environment:
+
+- Deployments with numeric non-root users and read-only filesystems, Services and Gateway API routes.
+- An `ExternalSecret` that creates the JWT key in the cluster.
+- A CloudNativePG database whose connection string reaches `shop-api` as `DATABASE_URL`.
+- An OpenTelemetry collector, and Kyverno policies that check all of it.
+
+ArgoCD syncs the result. Nothing is applied by hand, and no secret value touches git.
 
 [How it works](/sdlc-foundry/guides/how-it-works/) · [Configuration reference](/sdlc-foundry/reference/configuration/)
 
@@ -154,7 +161,7 @@ From that file the platform renders, per environment: Deployments with numeric n
     `/component:new` creates Python, Java, Go, TypeScript, .NET and Next.js services and websites, libraries and the GitOps repo from tested templates, with CI, Dockerfile, devbox recipes and agent instructions. [Shapes](/sdlc-foundry/reference/shapes/)
   </Card>
   <Card title="Agent pipeline" icon="random">
-    `/component:spec`, `/component:plan` and `/component:build` go from an approved spec to failing acceptance tests, code that passes them, a check against every criterion and a pull request, with the right agents for each shape. [Agents model](/sdlc-foundry/guides/agents/)
+    `/component:spec`, `/component:plan` and `/component:build` go from an approved spec to failing acceptance tests, code that passes them, a check against every criterion and a pull request, with the right agents for each [shape](/sdlc-foundry/reference/glossary/#shape). [Agents model](/sdlc-foundry/guides/agents/)
   </Card>
   <Card title="GitOps that is generated" icon="setting">
     `/component:add` edits one `system.yaml`; `render.py` writes every manifest. `/instance:promote` pins verified image tags per environment. [Concepts](/sdlc-foundry/concepts/)
@@ -179,7 +186,7 @@ From that file the platform renders, per environment: Deployments with numeric n
   <li><strong>−61 %</strong><span>tokens per run (90.5 M → 34.9 M) since the first unattended journey</span></li>
 </ul>
 
-All four come from one journey that is recorded the same way each time, on a demo system: one run, not an average over many systems. The time, tokens, a person's minutes and the quality of every journey are in the [performance record](/sdlc-foundry/reference/performance/), and you can [watch the latest run](/sdlc-foundry/get-started/watch-a-run/). The goal is 60 minutes and is not reached yet: about half of today's time is waiting for CI and deploys. Older measurements (image builds, cluster start) are on the [baselines page](/sdlc-foundry/reference/baselines/), and limits are stated plainly on the [client value page](/sdlc-foundry/value/#honest-limits).
+All four come from one journey that is recorded the same way each time, on a demo system: one run, not an average over many systems. The time, tokens, a person's minutes and the quality of every journey are in the [performance record](/sdlc-foundry/reference/performance/). The goal is 60 minutes and is not reached yet: about half of today's time is waiting for CI and deploys. Older measurements (image builds, cluster start) are on the [baselines page](/sdlc-foundry/reference/baselines/), and limits are stated plainly on the [client value page](/sdlc-foundry/value/#honest-limits).
 
 ## Pick a scenario
 

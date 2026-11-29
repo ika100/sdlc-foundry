@@ -16,7 +16,7 @@ MARKET = ROOT / ".claude-plugin" / "marketplace.json"
 LIVE = ("svc", "web", "svc-go", "svc-java", "system", "component", "api", "resource", "instance", "issue", "platform", "cluster")
 TOMBS = ("app", "gitops")
 INSTALL_BLOCK = "/plugin marketplace add ika100/sdlc-foundry\n/plugin install starter@sdlc-foundry\n"
-PAGES = ("docs/QUICKSTART.md", "README.md", "docs/USER-JOURNEY.md", "site/src/content/docs/get-started/local-cluster.md")
+PAGES = ("docs/QUICKSTART.md", "README.md", "docs/USER-JOURNEY.md", "site/src/content/docs/get-started/local-cluster.mdx")
 SHARED_DESC = ("The cplat launcher every sdlc-foundry command calls, the quality and security agents and the session hooks. "
                "The other plugins depend on it and install it with them.")
 

@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { convertWikiLinks, firstHeading, rewriteLinks, stripFirstHeading, withFrontMatter } from './lib.mjs';
+import { alertsToAsides, convertWikiLinks, firstHeading, regionsToMdx, rewriteLinks, stripFirstHeading, withFrontMatter } from './lib.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = path.join(ROOT, 'site', 'src', 'content', 'docs');
@@ -29,6 +29,8 @@ const PAGES = [
   { src: 'docs/templates.md', slug: 'guides/add-a-shape', title: 'Adding a new shape', order: 13 },
   { src: 'docs/BASELINES.md', slug: 'reference/baselines', title: 'Measured baselines', order: 20 },
   { src: 'docs/PERFORMANCE.md', slug: 'reference/performance', title: 'Performance measurements', order: 19 },
+  { src: 'docs/GLOSSARY.md', slug: 'reference/glossary', title: 'Glossary', order: 5 },
+  { src: 'docs/STYLE-GUIDE.md', slug: 'community/style-guide', title: 'Writing the docs', order: 6 },
   { src: 'docs/CHANGELOG.md', slug: 'reference/changelog', title: 'Changelog', order: 30 },
   { src: 'docs/adr/README.md', slug: 'reference/adr', title: 'Architecture decision records', order: 25 },
   { src: 'CONTRIBUTING.md', slug: 'community/contributing', title: 'Contributing', order: 1 },
@@ -72,9 +74,12 @@ for (const page of PAGES) {
   let body = convertWikiLinks(stripFirstHeading(src), (n) => names.get(n.toLowerCase()), (n) => nameTitles.get(n.toLowerCase()));
   const { text, unresolved } = rewriteLinks(body, page.src, { pageFor: (p) => bySrc.get(p), exists, base: BASE, assetFor, titleFor: (p) => titles.get(p) });
   problems = problems.concat(unresolved);
-  const out = path.join(OUT, `${page.slug}.md`);
-  fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, withFrontMatter(text, { title: page.title, label: page.label, description: description(src), order: page.order, editUrl: false }));
+  const hasRegions = /<!--\s*(steps|tabs)\s*-->/.test(text);
+  const converted = hasRegions ? regionsToMdx(alertsToAsides(text)) : alertsToAsides(text);
+  const outBase = path.join(OUT, page.slug);
+  fs.mkdirSync(path.dirname(outBase), { recursive: true });
+  for (const ext of ['.md', '.mdx']) fs.rmSync(outBase + ext, { force: true });
+  fs.writeFileSync(outBase + (hasRegions ? '.mdx' : '.md'), withFrontMatter(converted, { title: page.title, label: page.label, description: description(src), order: page.order, editUrl: false }));
 }
 // the ADR index is the landing page of its folder
 fs.mkdirSync(path.join(OUT, 'reference', 'adr'), { recursive: true });

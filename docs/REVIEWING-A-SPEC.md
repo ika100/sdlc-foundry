@@ -1,8 +1,10 @@
 # Reviewing a spec before you approve it
 
-Approving a spec is the one decision the platform cannot take for you. Everything after it, the plan, the acceptance tests, the code, the verification and the merge, follows the criteria you approved, and an unattended ship runs them to the end without asking again. A wrong turn costs a sentence to fix in the spec and an hour of agent work, CI and a redo once it is built.
+This page is for the person who approves a [spec](GLOSSARY.md#spec). It shows how to check one in two to five minutes, because everything after approval follows it.
 
-The review takes two to five minutes. You do not need to read every line; you need to answer one question per part, in an order that lets you stop at the first part that is wrong.
+Approving is the one decision the platform cannot take for you. The plan, the acceptance tests, the code, the verification and the merge all follow the criteria you approved, and an unattended ship runs them to the end without asking again. A wrong turn costs one sentence to fix in the spec. Once it is built, it costs an hour of agent work, CI and a redo.
+
+You do not need to read every line; you need to answer one question per part, in an order that lets you stop at the first part that is wrong.
 
 ## Read it in this order
 
@@ -26,7 +28,7 @@ Each criterion becomes a test that is written before the code and frozen, and th
 - **Two behaviours in one criterion.** One criterion, one behaviour, so that a failing test points at one thing.
 - **Restating the problem.** A criterion that repeats the story in other words tests nothing.
 - **Too many criteria.** A spec with more than about twelve criteria is usually two features; split it.
-- **Changes what an earlier spec promised.** If the feature changes behaviour an earlier spec defines (tasks that used to be lost on restart are now kept), the new criterion must end with `(replaces AC-<NNN>.<n>)`, and the old one must be marked as superseded by it. Otherwise both stay active, and a later verification or test checks behaviour that no longer holds.
+- **Changes what an earlier spec promised.** The feature changes behaviour an earlier spec defines, such as tasks that used to be lost on restart and are now kept. In that case the new criterion must end with `(replaces AC-<NNN>.<n>)`. The old one must be marked as superseded by it. Otherwise both stay active, and a later verification or test checks behaviour that no longer holds.
 
 ## Assumptions: decisions taken for you
 
@@ -34,7 +36,7 @@ The spec decides everything it safely can by default and lists those decisions a
 
 ## A system spec and its repos
 
-A system spec describes one feature across several repos. When you review it, also check that each criterion can be placed in a repo: a criterion about configuration (two replicas of the API, an environment variable) needs a repo that changes too, not only the code repos. After `/system:plan`, every repo gets its own spec with a few criteria; those follow from the plan and need no second approval.
+A [system spec](GLOSSARY.md#system-spec) describes one feature across several repos. Also check that each criterion can be placed in a repo. A criterion about configuration needs a repo that changes too, not only the code repos. Two replicas of the [API](GLOSSARY.md#api) or an [environment](GLOSSARY.md#environment) variable are examples. After `/system:plan`, every repo gets its own spec with a few criteria; those follow from the plan and need no second approval.
 
 ## Pushing back is cheap
 

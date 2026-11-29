@@ -82,3 +82,17 @@ test('usage cells keep option groups together and escape HTML and pipes', () => 
   assert.equal(usageCell('/x:y <id> [--a|--b] [--env <e>]'),
     '<code>/x:y <span class="nw">&lt;id&gt;</span> <span class="nw">[&#45;&#45;a&#124;&#45;&#45;b]</span> <span class="nw">[&#45;&#45;env &lt;e&gt;]</span></code>');
 });
+
+import { alertsToAsides, regionsToMdx } from '../scripts/lib.mjs';
+
+test('alerts become asides, not inside fenced code', () => {
+  assert.equal(alertsToAsides('> [!WARNING]\n> Careful.\n\nAfter\n'), ':::caution\nCareful.\n:::\n\nAfter\n');
+  assert.ok(alertsToAsides('```\n> [!NOTE]\n> x\n```\n').includes('> [!NOTE]'));
+});
+
+test('regions become Steps and Tabs with imports; comments and prose are escaped', () => {
+  const out = regionsToMdx('<!-- tabs -->\n<!-- tab: macOS -->\nA {x} < b `{y}`\n<!-- tab: Linux -->\nC\n<!-- /tabs -->\n<!-- sample: s -->\n```sh\necho {a} <b>\n```\n');
+  assert.match(out, /^import \{ Tabs, TabItem \} from '@astrojs\/starlight\/components';/);
+  assert.equal((out.match(/<\/TabItem>/g) || []).length, 2);
+  assert.ok(out.includes('{/* sample: s */}') && out.includes('A \\{x\\} &lt; b `{y}`') && out.includes('echo {a} <b>'));
+});

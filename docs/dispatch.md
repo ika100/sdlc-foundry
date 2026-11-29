@@ -1,10 +1,11 @@
 # The dispatcher: run the backlog in parallel slots
 
-`cplat dispatch` ([ADR-088](adr/088-a-dispatcher-schedules-orchestrator-runs-from-a-policy-file.md)) works through the backlog of a repo
-so you do not start each run yourself. It reads a policy file, picks the issues and specs that are ready, and starts the existing
-`/component:fix` and `/component:ship` runs, one per slot, each in its own git worktree. It is plain code: it calls a model only to check
-whether an issue is still true on `main` and whether a spec's work splits into parallel tasks. Your decisions stay yours: you route issues in
-triage, you approve specs (unless you let the dispatcher do it), you promote to prod.
+This page is for developers who want to work through a repo's backlog without starting each run themselves. The command `cplat dispatch`
+([ADR-088](adr/088-a-dispatcher-schedules-orchestrator-runs-from-a-policy-file.md)) reads a policy file, picks the issues and
+[specs](GLOSSARY.md#spec) that are ready, and starts the existing `/component:fix` and `/component:ship` runs.
+
+It runs one per slot, each in its own git worktree. It is plain code. It calls a model only to check whether an issue is still true on `main` and whether a spec's work splits into parallel tasks.
+Your decisions stay yours: you route issues in triage, you approve specs (unless you let the dispatcher do it), you promote to prod.
 
 ## Turn it on step by step
 
@@ -28,9 +29,9 @@ triage, you approve specs (unless you let the dispatcher do it), you promote to 
 4. **Optional: let the dispatcher approve.** `gates.approve_specs: self` approves a draft that has no open question and passes
    `cplat spec check`. The approval is a commit on the feature branch (`approved by cplat dispatch` in the changelog of the spec).
 
-`/platform:next` does steps 2 and 3 by choosing: without a policy file it offers to set one up (`cplat dispatch setup`, a pull request
-that merges on green CI, with a budget from the 7-day hint), then it starts the build (`cplat dispatch build --slots N`), which runs the loop
-in its own session so that closing the terminal does not stop it.
+`/platform:next` does steps 2 and 3 by choosing. Without a policy file it offers to set one up (`cplat dispatch setup`, a pull request
+that merges on green CI, with a budget from the 7-day hint). Then it starts the build (`cplat dispatch build --slots N`). The build runs the loop
+in its own session, so closing the terminal does not stop it.
 
 `start` runs in the foreground until Ctrl-C or SIGTERM (`start --detach` runs it in its own session and returns). Units are started detached, so ending the loop never kills a unit; the next `start`
 adopts the units that still run. Keep it alive with a terminal multiplexer, launchd or systemd. One loop per repo and machine.
@@ -124,8 +125,8 @@ that names `cplat dispatch`). Fix units are landed by the dispatcher itself (`cp
   with the log path.
 - A unit that **escalates** gets the label `needs-decision` and a comment with the reason and the log path. Remove the label to let the
   dispatcher try again; the next unit reuses the worktree and branch, and a ship resumes its escalated run.
-- A unit whose session only talks (`guard.loop_calls` model calls without a tool call or other progress within `guard.loop_minutes`) is
-  stopped and **escalates** with cause `platform` and a reason that starts `looping:`; `status` lists it under `escalated today` as
+- A unit whose session only talks is stopped. That means `guard.loop_calls` model calls without a tool call or other progress within
+  `guard.loop_minutes`. The unit **escalates** with cause `platform` and a reason that starts `looping:`. `status` lists it under `escalated today` as
   `escalated: looping`. The dispatcher passes the effective guard to every unit as `--loop-guard <calls>/<minutes>`
   ([ADR-115](adr/115-a-waiting-session-stops-and-its-wait-outlives-it.md)).
 - Labels used: `triaged`, `needs-decision`, `stale-premise`, `in-progress`.
@@ -134,37 +135,47 @@ that names `cplat dispatch`). Fix units are landed by the dispatcher itself (`cp
 
 Every merge into the default branch that cplat makes holds a machine-wide lock per repository ([ADR-089](adr/089-every-merge-into-main-holds-the-repo-merge-lock.md)),
 with or without a policy file. Inside it, a branch behind `main` is updated with `gh pr update-branch`, its checks run again, and only then
-does the merge happen with `--match-head-commit`. This is how parallel slots can land one after another without breaking `main`. While it waits,
-cplat prints who holds the lock; past its timeout the command fails with `the merge lock of <repo> is held by ...`, which is no red check and
+does the merge happen with `--match-head-commit`. This is how parallel slots can land one after another without breaking `main`.
+
+While it waits, cplat prints who holds the lock. Past its timeout the command fails with `the merge lock of <repo> is held by ...`. That is no red check and
 no fix round: run it again. With `serialize: [merge, e2e]` the lock covers the whole land phase, so only one PR at a time waits for its
 end-to-end checks.
 
-A land that is inside the e2e scope and waits on the checks of its updated head lets go of the lock for that wait and queues its merge
-behind other in-scope lands; a land outside the e2e scope takes the fast lane and merges meanwhile (`fast lane: <PR> waits on its checks;
-merging <PR> outside the e2e scope`). When the commits that arrived in `main` since the last green e2e are all outside the e2e scope,
-the land keeps that e2e (`e2e: kept the green e2e of <sha>; <n> commit(s) since are outside the e2e scope`) and cancels the e2e runs of
-the new head after the merge; otherwise it prints why it waits for the e2e (`e2e: waiting for the e2e of <sha>: <reason> is inside the e2e
-scope`). A repo without an e2e workflow that runs `scripts/e2e-scope.py` behaves as before.
+How a land behaves with the e2e scope:
 
-During a platform release every merge into that repository waits for the release hold instead: cplat prints
-`waiting for the release hold of <repo>: release <version> since <time>` every minute, the wait has no timeout, and the merge continues by
-itself when the hold is cleared or expires. `cplat dispatch status` shows it as `release hold:`, and `cplat platform hold --clear` lifts a
+- A land that is inside the e2e scope and waits on the checks of its updated head lets go of the lock for that wait. It queues its merge
+  behind other in-scope lands.
+- A land outside the e2e scope takes the fast lane and merges meanwhile (`fast lane: <PR> waits on its checks;
+  merging <PR> outside the e2e scope`).
+- When all commits that arrived in `main` since the last green e2e are outside the e2e scope, the land keeps that e2e
+  (`e2e: kept the green e2e of <sha>; <n> commit(s) since are outside the e2e scope`). It cancels the e2e runs of
+  the new head after the merge.
+- Otherwise it prints why it waits for the e2e (`e2e: waiting for the e2e of <sha>: <reason> is inside the e2e
+  scope`).
+
+A repo without an e2e workflow that runs `scripts/e2e-scope.py` behaves as before.
+
+During a platform release every merge into that repository waits for the release hold instead. cplat prints
+`waiting for the release hold of <repo>: release <version> since <time>` every minute. The wait has no timeout, and the merge continues by
+itself when the hold is cleared or expires. `cplat dispatch status` shows it as `release hold:`. `cplat platform hold --clear` lifts a
 hold a release left at a confirmation stop.
 
 ## Budget
 
-The day is your local calendar day, the month starts on the 1st. The mode is the one the policy states (`cost` by default) and never
-changes on its own; `plan` and `status` only print a hint when another mode fits (readings of a subscription found while the mode is
-`cost`, or an API key and no readings in mode `plan`). Both verbs show the mode's line: `cost today: $1.20 of $5.00` or
+The day is your local calendar day, and the month starts on the 1st. The mode is the one the policy states (`cost` by default) and never
+changes on its own. `plan` and `status` print a hint only when another mode fits. That is the case with readings of a subscription found while the mode is
+`cost`, or with a pay-per-use key and no readings in mode `plan`. Both verbs show the mode's line: `cost today: $1.20 of $5.00` or
 `plan usage: 5h 83 % (stop 80 %, resets 15:45) · week 41 % (pace 46 %, target 92 %, resets Mon 00:00) · reading 4 min old`.
 
 ### Mode cost
 
-The dispatcher adds up the US dollar cost of every unit and of its own model calls (the reported cost of a call, else its tokens priced
-from the platform's price table) since local midnight. At `budget.usd_per_day` no unit starts and no model call is made; running units go on
-within their own budgets, and you get one `budget` need per day. With `budget.usd_per_month` the same holds for the sum since the 1st, with
-one need per month. Starts continue after midnight, on the 1st or when you raise the limit. When a unit's usage is unknown, or its model has
-no price in the table, no unit starts until it is known, and `status` names the unit.
+The dispatcher adds up the US dollar cost of every unit and of its own model calls since local midnight. The cost of a call is the reported
+cost, else its tokens priced from the platform's price table.
+
+- At `budget.usd_per_day` no unit starts and no model call is made. Running units go on within their own budgets, and you get one `budget` need per day.
+- With `budget.usd_per_month` the same holds for the sum since the 1st, with one need per month.
+- Starts continue after midnight, on the 1st or when you raise the limit.
+- When a unit's usage is unknown, or its model has no price in the table, no unit starts until it is known. `status` names the unit.
 
 `budget.tokens_per_day` still works as a deprecated cap in raw tokens, and `plan` and `status` warn about it with the cost of today. With
 both keys, the first limit reached holds starts. Without `budget.usd_per_day`, `plan` shows the key as unset with the cost of the last 7 days.
@@ -181,7 +192,7 @@ On a subscription the limits are shares of your plan, not dollars. The dispatche
   the tokens per percentage point of the readings of the last 7 days. A window whose reset has passed counts from 0 %. `plan` shows
   `source: estimate`. Without a reading, or without a calibration for a stale one, no unit starts and `plan` shows
   `held: plan usage unknown (install the sensor and open an interactive session)`.
-- **Limit messages.** A unit that ends with the usage-limit message (a session or weekly limit) holds every start until the reset it names,
+- **Limit messages.** A unit may end with the usage-limit message (a session or weekly limit). That holds every start until the reset it names,
   or for 60 minutes without one, even when a later reading is lower. `plan` shows `source: limit`. Usage credits are never spent to go on.
 
 `budget.usd_per_day`, `budget.usd_per_month` and `budget.tokens_per_day` are optional in mode `plan`; when set, they cap as in mode `cost`.
@@ -221,7 +232,7 @@ In this order:
    answers yet, at most 3 per weekly window, one at a time. Each opens a pull request with a draft spec that tracks the retro issue.
    The pull request stays open for you: the dispatcher never approves or lands it, even with `gates.approve_specs: self`.
 
-`cplat dispatch budget --today N` raises the limit for today only (N above the current limit): it is local state, no file changes, and it ends at
+`cplat dispatch budget --today N` raises the limit for today only (N above the current limit). It is local state, no file changes, and it ends at
 midnight. `cplat dispatch budget --reset-today` takes it back; `cplat dispatch budget` prints the limit of the day ([ADR-119](adr/README.md)).
 
 ## Verbs
@@ -247,19 +258,20 @@ All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox
 | `cplat dispatch prioritize <item>` | pin an item first |
 | `cplat dispatch skip <item> --reason <text>` | hold an item |
 
-An item is `#<N>` or `issue-<N>` (the issue), or `spec-<N>`, a zero-padded number (`054`) or the spec id (the spec). A bare number is the spec or the open issue with that number, and is refused (exit 2, nothing changes) when it is both or neither, or when it matches a spec and the open issues cannot be read; write `spec-<N>` or `#<N>` then. Each verb prints what it acted on (`skipped: spec <id> (reason: ...)`, `prioritized: issue #<N>`). Steering takes effect within one cycle (60 seconds, sooner when a
+An item is `#<N>` or `issue-<N>` (the issue), or `spec-<N>`, a zero-padded number (`054`) or the spec id (the spec). A bare number is the spec or the open issue with that number. It is refused (exit 2, nothing changes) when it is both or neither, or when it matches a spec and the open issues cannot be read. Write `spec-<N>` or `#<N>` then. Each verb prints what it acted on (`skipped: spec <id> (reason: ...)`, `prioritized: issue #<N>`). Steering takes effect within one cycle (60 seconds, sooner when a
 unit ends) and survives a restart of the loop.
 
 ## Needs and notifications
 
-`cplat needs` in a repo with `.platform/dispatch.yml` but no system lists the needs of that repo; inside a system nothing changes except two
-new kinds: `budget` (the daily limit was reached) and `stuck` (a unit ended twice without finishing). Each cycle the dispatcher sends
-notifications through the channels of `notify.yaml` ([console](console.md)). In a repo linked to a system the console notifies `approve`,
-`answer`, `escalation` and `triage`, and the dispatcher only `budget` and `stuck`; elsewhere it sends all six. No event is notified twice.
+`cplat needs` in a repo with `.platform/dispatch.yml` but no [system](GLOSSARY.md#system) lists the needs of that repo. Inside a system nothing changes except two
+new kinds: `budget` (the daily limit was reached) and `stuck` (a unit ended twice without finishing).
+
+Each cycle the dispatcher sends notifications through the channels of `notify.yaml` ([console](console.md)). In a repo linked to a system the console notifies `approve`,
+`answer`, `escalation` and `triage`, and the dispatcher only `budget` and `stuck`. Elsewhere it sends all six. No event is notified twice.
 Starts and completions are not notified. The recommended preset sets `triage` and `budget` to desktop and `stuck` to GitHub and desktop.
 
-**Daily digest.** Once a day at `digest.at` of `notify.yaml` (default 09:00 local), outside quiet hours, every `slack` or `email` channel
-that has an event set to `digest` gets the sections Delivered, Escalated, Held, Queue and Tokens since the last digest. An empty digest is
+**Daily digest.** Once a day at `digest.at` of `notify.yaml` (default 09:00 local), outside quiet hours, a digest goes out. Every `slack` or `email` channel
+with an event set to `digest` gets the sections Delivered, Escalated, Held, Queue and Tokens since the last digest. An empty digest is
 not sent.
 
 ## State

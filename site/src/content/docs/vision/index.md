@@ -3,18 +3,18 @@ title: "Vision"
 description: "Where sdlc-foundry is going and the principles that decide what it will and will not do."
 ---
 
-<p class="lead">A small team should be able to run a system the way a platform team would run it, without hiring a platform team.</p>
+This page is for anyone judging where sdlc-foundry is going. Its thesis: a small team should run a [system](/sdlc-foundry/reference/glossary/#system) the way a platform team would, without hiring one, and the principles below follow from it.
 
 ## North star
 
-You describe a system in a few sentences and a handful of declarations. The platform creates the repositories, builds and scans the images, renders every Kubernetes manifest, keeps secrets out of git, wires databases and telemetry, checks its own conventions, and moves releases through environments by pull request. People review and approve; machines do the repetitive work, and every step is reproducible by a script, not just by a prompt.
+You describe a [system](/sdlc-foundry/reference/glossary/#system) in a few sentences and a handful of declarations. The platform creates the repositories, builds and scans the images, renders every Kubernetes manifest, keeps secrets out of git, wires databases and telemetry, checks its own conventions, and moves releases through [environments](/sdlc-foundry/reference/glossary/#environment) by pull request. People review and approve; machines do the repetitive work, and every step is reproducible by a script, not just by a prompt.
 
 ## Principles
 
-1. **Declare once, derive the rest.** The GitOps repository owns every manifest and generates them from one `system.yaml`. A component repository ships only an image. Anything you can derive you should not hand-write ([ADR-017](/sdlc-foundry/reference/adr/017/)).
-2. **Scripts do the work, agents orchestrate.** Everything that can be code is a tested script (`cplat`) with a preview and a machine-readable result. Agents decide *what* to do. Outward-facing actions need your permission: approving a spec is that permission for its whole delivery (push, pull request, merge on green CI, deploy to dev), and everything else (repository creation, promotion to prod, anything a spec does not cover) asks first ([ADR-012](/sdlc-foundry/reference/adr/012/), [ADR-028](/sdlc-foundry/reference/adr/028/)).
-3. **Secure by default, checked before merge.** Non-root numeric users, read-only filesystems, dropped capabilities, SHA-pinned CI actions, scanned images with an SBOM, secrets created in the cluster, policies evaluated in your pull request ([ADR-018](/sdlc-foundry/reference/adr/018/), [019](/sdlc-foundry/reference/adr/019/), [022](/sdlc-foundry/reference/adr/022/)).
-4. **Vendor-neutral where it counts.** OpenTelemetry for telemetry, Gateway API for ingress, standard Kubernetes for everything, a contract in front of every resource so the implementation can change without touching your services ([ADR-020](/sdlc-foundry/reference/adr/020/), [021](/sdlc-foundry/reference/adr/021/)).
+1. **Declare once, derive the rest.** The GitOps repository owns every manifest and generates them from one `system.yaml`. A [component](/sdlc-foundry/reference/glossary/#component) repository ships only an image. Anything you can derive you should not hand-write ([ADR-017](/sdlc-foundry/reference/adr/017/)).
+2. **Scripts do the work, agents orchestrate.** Everything that can be code is a tested script (`cplat`) with a preview and a machine-readable result. Agents decide *what* to do. Outward-facing actions need your permission. Approving a [spec](/sdlc-foundry/reference/glossary/#spec) is that permission for its whole delivery (push, pull request, merge on green CI, deploy to dev). Everything else asks first (repository creation, promotion to prod, anything a spec does not cover) ([ADR-012](/sdlc-foundry/reference/adr/012/), [ADR-028](/sdlc-foundry/reference/adr/028/)).
+3. **Secure by default, checked before merge.** Non-root numeric users, read-only filesystems, dropped capabilities, SHA-pinned CI actions, scanned images with an SBOM, secrets created in the [cluster](/sdlc-foundry/reference/glossary/#cluster), policies evaluated in your pull request ([ADR-018](/sdlc-foundry/reference/adr/018/), [019](/sdlc-foundry/reference/adr/019/), [022](/sdlc-foundry/reference/adr/022/)).
+4. **Vendor-neutral where it counts.** OpenTelemetry for telemetry, [Gateway API](https://gateway-api.sigs.k8s.io/) for ingress, standard Kubernetes for everything, a contract in front of every [resource](/sdlc-foundry/reference/glossary/#resource) so the implementation can change without touching your services ([ADR-020](/sdlc-foundry/reference/adr/020/), [021](/sdlc-foundry/reference/adr/021/)).
 5. **Honest about limits.** The platform states what it does not do (see [client value](/sdlc-foundry/value/#honest-limits)) and measures what it claims.
 6. **One path for humans, CI and agents.** `devbox run <recipe>` is the only way anything runs, so the three behave identically.
 
@@ -23,7 +23,7 @@ You describe a system in a few sentences and a handful of declarations. The plat
 - Not a developer portal or service catalog (revisit past roughly 15 to 20 services).
 - Not a cloud abstraction layer: the output is plain Kubernetes, Kustomize and ArgoCD.
 - Not an agent framework: it extends the Claude Code plugin model rather than replacing it.
-- Not a managed service: you run the clusters, the platform removes the toil of describing what runs on them.
+- Not a managed service: you run the [clusters](/sdlc-foundry/reference/glossary/#cluster), the platform removes the toil of describing what runs on them.
 
 ## Roadmap
 

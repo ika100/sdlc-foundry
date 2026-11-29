@@ -3,7 +3,7 @@ title: "Worked example: a project management app"
 description: "A Spring Boot API, a Next.js UI and PostgreSQL, built and run on a laptop with the platform's own commands."
 ---
 
-**Situation.** You want a real, small system end to end: create, update and delete projects in a web UI, business logic in a backend, data in PostgreSQL, running on your laptop through the same GitOps flow as production. The sample consisted of three repositories, `pm-gitops`, `pm-backend` and `pm-web-ui`; they were a temporary demo and have been removed, so the steps below show how to build your own.
+**Situation.** You want a small [system](/sdlc-foundry/reference/glossary/#system) with a web UI, a backend and PostgreSQL on your laptop, through the production GitOps flow; the demo repositories are gone, so the steps show how to build your own.
 
 ## 1. Create the repositories
 
@@ -11,7 +11,12 @@ description: "A Spring Boot API, a Next.js UI and PostgreSQL, built and run on a
 /system:new pm.yml --public
 ```
 
-`pm.yml` names the system `pm-gitops` and lists its components: `pm-backend` (`type: service`, `lang: java`, `data: {needs_database: true}`) and `pm-web-ui` (`type: website`, `lang: typescript`). `--public` is explicit because repositories are private by default; `needs_database` adds JPA, Flyway, the PostgreSQL driver and Testcontainers tests, already wired to the variables the Postgres resource provides.
+`pm.yml` names the system `pm-gitops` and lists its [components](/sdlc-foundry/reference/glossary/#component):
+
+- `pm-backend` (`type: service`, `lang: java`, `data: {needs_database: true}`)
+- `pm-web-ui` (`type: website`, `lang: typescript`)
+
+`--public` is explicit because repositories are private by default. `needs_database` adds JPA, Flyway, the PostgreSQL driver and Testcontainers tests. They are already wired to the variables the Postgres [resource](/sdlc-foundry/reference/glossary/#resource) provides.
 
 ## 2. Build the two services
 
@@ -27,7 +32,7 @@ In `pm-gitops`, one command per decision:
 /component:add pm-web-ui --expose --env API_URL=http://pm-backend --secret-ref pm-backend-auth
 ```
 
-The API key is generated inside the cluster by External Secrets; `--secret-ref` lets the UI read the Secret generated for the backend. Observability is `environments.dev.observability: {ui: lgtm}` in `system.yaml`. Setting `policy: enforce` on an environment there switches on the Kyverno guard rails, and `devbox run validate` checks the rendered workloads against them offline.
+The key the UI uses to call the backend is generated inside the [cluster](/sdlc-foundry/reference/glossary/#cluster) by External Secrets; `--secret-ref` lets the UI read the Secret generated for the backend. Observability is `environments.dev.observability: {ui: lgtm}` in `system.yaml`. Setting `policy: enforce` on an [environment](/sdlc-foundry/reference/glossary/#environment) there switches on the Kyverno guard rails, and `devbox run validate` checks the rendered workloads against them offline.
 
 ## 4. Install it on your laptop
 
@@ -45,7 +50,17 @@ LOCAL_HTTP_PORT=auto devbox run cluster-up
 
 ## What building it improved in the platform
 
-Building this sample found and fixed: private-only repository creation (`--public`), no way to pass template options (`--data`), no Java database support, no way to reference another component's generated Secret (`--secret-ref`), a silent clash when the default local port is busy, hard-coded ports in the docs, and pull-request titles that could not be re-checked after a fix. See the [changelog](../../reference/changelog/).
+Building this sample found and fixed these gaps:
+
+- Private-only repository creation (now `--public`).
+- No way to pass template options (now `--data`).
+- No Java database support.
+- No way to reference another component's generated Secret (now `--secret-ref`).
+- A silent clash when the default local port is busy.
+- Hard-coded ports in the docs.
+- Pull-request titles that could not be re-checked after a fix.
+
+See the [changelog](../../reference/changelog/).
 
 ## Honest limits
 
