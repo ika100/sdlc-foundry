@@ -6,7 +6,17 @@ tableOfContents: false
 
 import DemoWalkthrough from '../../../components/DemoWalkthrough.astro';
 
-One system, recorded in one run from an empty folder to prod. **Part 1** (steps 1–4) creates the repos and a local cluster and ships a first endpoint to dev. **Part 2** (steps 5–7) adds a Postgres database and a Next.js web UI with one system spec shipped across three repos. **Part 3** (steps 8–12) adds staging, observability, a release from the tested builds, prod with daily backups, and a restore drill. Each part runs in a fresh Claude Code session (`/clear`): every command keeps its state in the repos. Every step is one sentence in Claude Code: say what you want in your own words and Claude runs the matching slash command, or type the command yourself. Each step shows both. Open a step to jump the recording there and see what was typed, what Claude asked, what it did and the result. Each step links to the real pull requests in the public demo repos [taskboard16-api](https://github.com/ika100-demo/taskboard16-api), [taskboard16-web](https://github.com/ika100-demo/taskboard16-web) and [taskboard16-gitops](https://github.com/ika100-demo/taskboard16-gitops), so you can check every claim.
+This page is for anyone who wants to see the whole path before trying it: one [system](/sdlc-foundry/reference/glossary/#system) recorded from an empty folder to prod, step by step, with links to the real pull requests.
+
+The run has three parts, each in a fresh Claude Code session (`/clear`), because every command keeps its state in the repos:
+
+- **Part 1** (steps 1–4) creates the repos and a local [cluster](/sdlc-foundry/reference/glossary/#cluster), and ships a first endpoint to dev.
+- **Part 2** (steps 5–7) adds a Postgres database and a Next.js web UI, with one [system spec](/sdlc-foundry/reference/glossary/#system-spec) shipped across three repos.
+- **Part 3** (steps 8–12) adds staging, observability, a release from the tested builds, prod with daily backups, and a restore drill.
+
+Every step is one sentence in Claude Code. Say what you want in your own words and Claude runs the matching slash command, or type the command yourself; each step shows both. Open a step to jump the recording there. You see what was typed, what Claude asked, what it did and the result.
+
+Each step links to the real pull requests in the public demo repos [taskboard16-api](https://github.com/ika100-demo/taskboard16-api), [taskboard16-web](https://github.com/ika100-demo/taskboard16-web) and [taskboard16-gitops](https://github.com/ika100-demo/taskboard16-gitops), so you can check every claim.
 
 <DemoWalkthrough />
 
@@ -26,13 +36,13 @@ Taken right after the run, from the local cluster it created (`scripts/journey/s
 
 ## About the timing
 
-Every time on this page is wall-clock time with CI rounds included. Nobody watched this run: Claude Code typed the sentences and took the suggested answer to the three questions the run asked, so a person's time is the 3 minutes those answers and the gaps until the next sentence took. **Part 1 took 28 minutes, part 2 44 and part 3 32**, 104 in all; the recording shows them in under 4 minutes. Earlier runs, and what changed in the platform between them, are in [Performance measurements](/sdlc-foundry/reference/performance/).
+Every time on this page is wall-clock time with CI rounds included. Nobody watched this run. Claude Code typed the sentences and took the suggested answer to the three questions the run asked. A person's time is therefore 3 minutes: the answers and the gaps until the next sentence. **Part 1 took 28 minutes, part 2 44 and part 3 32**, 104 in all; the recording shows them in under 4 minutes. Earlier runs, and what changed in the platform between them, are in [Performance measurements](/sdlc-foundry/reference/performance/).
 
 **What was edited:** waiting is cut and the host name in the status bar is blanked. Nothing else is changed. The journey was recorded with [asciinema](https://asciinema.org) on 2026-11-14 with sdlc-foundry 5.22.1, in the public demo organisation [ika100-demo](https://github.com/ika100-demo); Claude Code typed the sentences on the user's behalf in the same recorded terminal.
 
 ## Background: timing in detail
 
-All times are minutes, measured from the recording, the journey record (`cplat platform runs journey`), the session transcripts and the GitHub Actions runs of the demo repos. The platform's goal is a journey of 60 minutes ([spec 136](https://github.com/ika100/sdlc-foundry/pull/489)).
+All times are minutes, measured from the recording, the journey record (`cplat platform runs journey`), the session transcripts and the GitHub Actions runs of the demo repos. The platform's goal is a journey of 60 minutes ([the measurement plan](https://github.com/ika100/sdlc-foundry/pull/489)).
 
 **Per step:**
 
@@ -63,6 +73,15 @@ Tokens per step count every session of the run: the three sessions that typed th
 
 **CI, as GitHub measured it:** 167 Actions runs (2 failed), 109 minutes of run time summed and 6 minutes in queues; CI was running during 44 of the 104 minutes.
 
-**Tokens:** 35 M in 627 API calls: 34.6 M read (95 % of them from the cache) and 0.28 M written by the models; about $17 at Claude API list prices. The sessions that typed the sentences ran on Claude Opus 5.5. "Plan and ship it to dev" used half of them, "Ship the spec" a quarter.
+**Tokens:** 35 M in 627 [API](/sdlc-foundry/reference/glossary/#api) calls: 34.6 M read (95 % of them from the cache) and 0.28 M written by the models; about $17 at Claude API list prices. The sessions that typed the sentences ran on Claude Opus 5.5. "Plan and ship it to dev" used half of them, "Ship the [spec](/sdlc-foundry/reference/glossary/#spec)" a quarter.
 
-**What the run found:** no defect that stopped it, and the fixes since journey 13 held: the build check took the tester's commit, the findings took a merged task, the observability command printed the Grafana URL, the web release needed no workaround, no test run hung, and every local URL used the cluster's real port. One gap: the API's landing step escalated a Linux-only fix of a test helper, because it counts any helper change as a weaker test; Claude settled it with the suggested answer within a minute, and spec 200 lets the landing step make such a fix itself.
+**What the run found:** no defect that stopped it. The fixes since journey 13 held:
+
+- the build check took the tester's commit;
+- the findings took a merged task;
+- the observability command printed the Grafana URL;
+- the web release needed no workaround;
+- no test run hung;
+- every local URL used the cluster's real port.
+
+One gap: the API's landing step escalated a Linux-only fix of a test helper, because it counts any helper change as a weaker test. Claude settled it with the suggested answer within a minute. A later change lets the landing step make such a fix itself.
