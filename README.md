@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>From a new repo to Kubernetes, declared once.</strong><br>
-  Claude Code agents, slash commands and Copier templates that take a [system](docs/GLOSSARY.md#system) from idea to "running in Kubernetes via GitOps".
+  Claude Code agents, slash commands and Copier templates that take your idea to "running in Kubernetes via GitOps".
 </p>
 
 <p align="center">
@@ -31,7 +31,7 @@
 
 You describe what you want in Claude Code. sdlc-foundry then does the rest:
 
-- It scaffolds the repositories: Python, Java, Go, TypeScript, .NET and Next.js [components](docs/GLOSSARY.md#component), plus one GitOps repository per system.
+- It scaffolds the repositories: Python, Java, Go, TypeScript, .NET and Next.js [components](docs/GLOSSARY.md#component), plus one GitOps repository per [system](docs/GLOSSARY.md#system).
 - It turns your sentence into a [spec](docs/GLOSSARY.md#spec) with acceptance criteria.
 - It builds the spec test-first, merges it on green CI and lets Argo CD deploy it.
 

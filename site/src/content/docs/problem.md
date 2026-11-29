@@ -11,7 +11,7 @@ For every service you ship, someone has to produce and keep consistent:
 
 - a CI pipeline that builds, tests, scans and publishes an image for the right architectures;
 - a Dockerfile that runs as a non-root user with a read-only filesystem;
-- Kubernetes manifests: Deployment, Service, routes, probes, [resources](/sdlc-foundry/reference/glossary/#resource), per [environment](/sdlc-foundry/reference/glossary/#environment);
+- Kubernetes manifests: Deployment, Service, routes, probes, CPU and memory limits, per [environment](/sdlc-foundry/reference/glossary/#environment);
 - secrets that never touch git, and credentials for the [cluster](/sdlc-foundry/reference/glossary/#cluster) to pull images;
 - a database, telemetry, policies, and a safe way to move a version from dev to production.
 

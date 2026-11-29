@@ -3,7 +3,7 @@ title: "Client value"
 description: "What sdlc-foundry gives you, by role, with the measured evidence and the honest limits."
 ---
 
-This page is for founders, developers, platform engineers, security reviewers and finance leads who ask what sdlc-foundry gives them. It lists the value by role, with measured evidence and honest limits.
+This page is for founders, developers, platform engineers, security reviewers and finance leads. By role, it shows what sdlc-foundry gives them: fewer decisions to remember, fewer places for mistakes to hide, and every outward step reviewable.
 
 ## By role
 

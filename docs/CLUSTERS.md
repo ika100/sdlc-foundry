@@ -11,7 +11,7 @@ See [the domain model](DOMAIN-MODEL.md) and [ADR-060](adr/060-a-cluster-repo-own
    - List the operators the cluster installs (`operators: [cloudnative-pg, external-secrets]`).
    - Add `nack` if any system on the cluster runs an in-cluster broker (`type: broker`), since NACK creates its streams and consumers.
    - Add `keda` if any [instance](GLOSSARY.md#instance) scales on a queue (`scale.on.consumes` or `scale.on.cache`).
-   - Add `metrics-server` only on a cluster that serves no [resource](GLOSSARY.md#resource) metrics, where `cpu` or `memory` scaling needs it (the system's `resource_metrics: install`).
+   - Add `metrics-server` only on a cluster that serves no CPU and memory metrics, where `cpu` or `memory` scaling needs it (the system's `resource_metrics: install`).
    - Add `secretStore` only if you do not want the default `platform-secrets` store.
    - Run `devbox run render` and commit the result under `cluster/`.
 3. Let CI read the systems: `gh secret set SYSTEMS_TOKEN -R <org>/<name>`, a fine-grained token with Contents: read on the system repos.

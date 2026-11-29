@@ -3,7 +3,7 @@ title: "Vision"
 description: "Where sdlc-foundry is going and the principles that decide what it will and will not do."
 ---
 
-This page is for anyone judging where sdlc-foundry is going. It sets out the principles that decide what it will and will not do.
+This page is for anyone judging where sdlc-foundry is going. Its thesis: a small team should run a [system](/sdlc-foundry/reference/glossary/#system) the way a platform team would, without hiring one, and the principles below follow from it.
 
 ## North star
 

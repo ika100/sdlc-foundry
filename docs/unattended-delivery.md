@@ -392,7 +392,7 @@ Start with `cplat dispatch plan`, then one slot for fixes, then specs and more s
 
 A run settles these itself instead of stopping for you:
 
-- **[Instance](GLOSSARY.md#instance) settings.** Settings from the system plan (the gitops entry operations replicas, [resources](GLOSSARY.md#resource), host and env, in order `before-merge`) are applied as planned.
+- **[Instance](GLOSSARY.md#instance) settings.** Settings from the system plan (the gitops entry operations replicas, CPU and memory, host and env, in order `before-merge`) are applied as planned.
 - **Removing tracked files.** `git rm` is on the allowlist; a forced removal is still refused, and a removed frozen test is still flagged by `cplat spec test-diff`.
 - **Type-only test changes.** A change to a test's types alone is recorded with `--tighten` and does not wait for you.
 - **One test review.** The acceptance tests are reviewed once, before they freeze ([ADR-101](adr/101-acceptance-tests-are-reviewed-once-before-they-freeze.md)).

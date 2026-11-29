@@ -32,7 +32,7 @@ In `pm-gitops`, one command per decision:
 /component:add pm-web-ui --expose --env API_URL=http://pm-backend --secret-ref pm-backend-auth
 ```
 
-The [API](/sdlc-foundry/reference/glossary/#api) key is generated inside the [cluster](/sdlc-foundry/reference/glossary/#cluster) by External Secrets; `--secret-ref` lets the UI read the Secret generated for the backend. Observability is `environments.dev.observability: {ui: lgtm}` in `system.yaml`. Setting `policy: enforce` on an [environment](/sdlc-foundry/reference/glossary/#environment) there switches on the Kyverno guard rails, and `devbox run validate` checks the rendered workloads against them offline.
+The key the UI uses to call the backend is generated inside the [cluster](/sdlc-foundry/reference/glossary/#cluster) by External Secrets; `--secret-ref` lets the UI read the Secret generated for the backend. Observability is `environments.dev.observability: {ui: lgtm}` in `system.yaml`. Setting `policy: enforce` on an [environment](/sdlc-foundry/reference/glossary/#environment) there switches on the Kyverno guard rails, and `devbox run validate` checks the rendered workloads against them offline.
 
 ## 4. Install it on your laptop
 
