@@ -13,6 +13,7 @@ def _g(path, *args):
 @pytest.fixture()
 def world(tmp_path, monkeypatch):
     monkeypatch.delenv("CPLAT_PLATFORM", raising=False)
+    monkeypatch.setattr(dp, "LAUNCHER", None)
     origin, work = tmp_path / "origin", tmp_path / "work"
     for p in (origin, work):
         p.mkdir()
@@ -57,4 +58,17 @@ def test_a_branch_checkout_is_left_alone_and_named(world):
 
 def test_no_platform_checkout_shows_nothing(tmp_path, monkeypatch):
     monkeypatch.delenv("CPLAT_PLATFORM", raising=False)
+    monkeypatch.setattr(dp, "LAUNCHER", None)
     assert dp.state(tmp_path) is None and dp.advance(tmp_path) == [] and dp.note(tmp_path) == "" and dp.line(None) == ""
+
+
+def test_the_launcher_checkout_wins_over_the_repos_stale_one(world, tmp_path, monkeypatch):
+    _, work = world
+    fresh = tmp_path / "fresh"
+    fresh.mkdir()
+    _g(fresh, "init", "-q", "-b", "main")
+    (fresh / ".platform-settings.yml").write_text("shape: platform\n")
+    monkeypatch.setattr(dp, "LAUNCHER", fresh)
+    assert dp.state(work)["path"] == str(fresh)
+    monkeypatch.setenv("CPLAT_PLATFORM", str(work))
+    assert dp.state(work)["path"] == str(work)

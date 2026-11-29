@@ -63,9 +63,10 @@ def ephemeral(path: str | Path) -> bool:
 
 def cplat_cmd() -> list[str]:
     """The argv prefix that runs cplat.py in a process that outlives this one: this interpreter, or `uv-script.sh` (which
-    makes its own environment) when the interpreter is uv's temporary one (#1122)."""
+    makes its own environment) when the interpreter is uv's temporary one (#1122). Bash is named by its absolute path,
+    because the loop's self-restart passes this argv to `os.execv`, which does not search PATH (#1146)."""
     if ephemeral(sys.executable) and UV_SCRIPT.is_file():
-        return ["bash", str(UV_SCRIPT), str(CPLAT)]
+        return [shutil.which("bash") or "/bin/bash", str(UV_SCRIPT), str(CPLAT)]
     return [sys.executable, str(CPLAT)]
 MAX_STARTS = 2                      # a unit whose process ended unfinished is started once more; a second end is stuck
 ENDED = ("done", "escalated", "stuck")

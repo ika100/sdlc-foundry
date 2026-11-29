@@ -6,6 +6,100 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.31.0] - 2026-11-29
+
+### Added
+
+**Private GitHub Packages dependencies install in the image builds of `web-nextjs` and `service-typescript` (#965).** The image build could not read a private `@<owner>` package, so a repo that depended on one failed in Docker while `devbox run install` worked. The Dockerfiles now use frontend `dockerfile:1.10` and mount `PACKAGES_READ_TOKEN` as a BuildKit secret (`NODE_AUTH_TOKEN`) for the strict install, so the token is in no layer, build argument or history; CI passes it to the install steps and the image build, and the build works unchanged without it. `/platform:doctor` reports a missing `PACKAGES_READ_TOKEN` when `.npmrc` or `pyproject.toml` reads private packages. Update with `/shared:update-service`, then `gh secret set PACKAGES_READ_TOKEN` ([spec 104](specs/104-generated-repos-build-and-observe/spec.md)).
+
+**`/system:status` shows the revision Argo CD synced next to the head of main (#1083).** After a merge Argo CD can stay on the old revision for minutes and the status showed only its health. With a kube context, `cplat system status` now prints an "Argo revision" section per cluster, and a line when Argo has not picked up the latest merge yet.
+
+**`/issue:triage` asks reporters plainly and closes what needs no work (#177).** Triage named internal terms and asked for fields the issue form already holds, and confirmed question, duplicate and wontfix issues stayed open for ever. Now the batch names the missing form fields, plain reporter comments are checked (thanks, each missing item in plain words, no spec numbers or labels, a days-and-reopen sentence), and `cplat issue triage act` closes the confirmed question, duplicate, wontfix and silent `needs-info` rows as not planned, only when a person names them in `--rows`; an unattended run closes nothing. A closed `needs-info` issue its reporter answers is requeued and reopened. The days of silence come from `needs_info_close_days` in `.platform-settings.yml` (default 14). The hard rule `triage-never-closes` now reads "never close an issue without the user's confirmation" ([ADR-130](adr/130-triage-closes-confirmed-issues.md), [spec](specs/177-triage-asks-reporters-plainly-and-closes/spec.md)). Update the plugins (`/plugin marketplace update`).
+
+**Change quality: fix causes and attempts to done (spec 223).** A `fixed` fragment now ends in a checked `Caused by: #<PR> | v<X.Y.Z> | none | unknown` line (`cplat platform pr-check` verifies it on GitHub, CI checks the form), `cplat platform change-quality [--since vX.Y.Z] [--json]` reports per release the fixes it caused, their blast radius and the change-failure rate, and the `Chains:` block of `cplat platform runs report` groups ship, build and fix runs into chains with attempts to done and chain cost ([spec](specs/223-change-quality-fix-causes-and-attempts/spec.md)).
+
+**The code blocks of the reader pages are marked, and the fast suite runs them (spec 225).** A reader copied commands from a page that no longer matched the platform. Each fenced block on a reader page now carries a `<!-- sample: … -->` marker (`fast`, `e2e`, `output`, `illustration` or `manual: <reason>`; `{/* sample: … */}` in `.mdx`). `devbox run test-fast` runs every `fast` block on a scratch repository without network, and the cluster e2e runs the `e2e` blocks. `scripts/check-docs.py` now fails an unmarked block, a `cplat` command or flag that does not exist, an unknown shape or `<plugin>:<agent>`, and a stale generated list (`--write-generated` rewrites it) ([spec 225](specs/225-reader-docs-whose-samples-run-and-that/spec.md)).
+
+**The reader pages follow a style guide, and a glossary explains the platform's terms (spec 225).** Long sentences and walls of text made the guides hard to follow for a newcomer, and terms such as system, resource or instance were used without being explained. The new [style guide](STYLE-GUIDE.md) sets the bar (ADR-136): a lead of at most 2 sentences and 50 words, sentences of at most 35 words, a mean of 20 per page, paragraphs of at most 100 words, and no replaced term such as `addon`. The new [glossary](GLOSSARY.md), on the site under Reference, defines each term in one or two sentences, and the first use of a term on a page links to it. Every reader page was rewritten to that bar, and `scripts/check-docs.py` now fails a page that breaks it, with file and line ([spec 225](specs/225-reader-docs-whose-samples-run-and-that/spec.md)).
+
+### Changed
+
+**`/component:release` asks for the release target once (#1030).** Phase 1 ran `cplat component release target` for its lines and then `target --json` for the values, two coordinator turns per repo. `target --json` now carries the same lines in a `lines` field, and the command makes one call, shows `lines` and reads the values from that result. A refusal still exits 1 and stops the release. Update the plugins (`/plugin marketplace update`).
+
+**`cplat pr wait` tells checks that never started apart from failures (#1084).** When GitHub Actions cannot start (a billing or spending-limit block on a free private repo), every check reports a failure without having run, and nothing stops a manual merge. The wait now ends with `NOT RUN: … never started` instead of `RED`, records the result `not-started`, and points to `devbox run ci` as the local merge gate. A run in which any check did start is still red.
+
+**The red check of an amended spec judges only the tests of its new or changed criteria (#1094).** When a spec was amended after it was built, the red check of build Phase 1 sent the passing tests of the built criteria back to the tester as `passes`, so the build could not freeze the tests of the amendment without a person. Now `cplat component build tests <id> --red` adds `--spec <id>` for a spec whose Changelog has an `amended` line after a `done` line, and `cplat quiet test-fast --red --spec <id> -- <files>` judges only the tests that trace to a criterion new or changed since the spec's last `done` commit. Every other test must pass and prints `passes (not judged: <ids> unchanged)`; one that fails prints `regression`, and the build escalates with cause `code` before any coder runs. A spec built for the first time is checked as before ([ADR-131](adr/131-an-amended-spec-judges-only-the-tests-of-its-changed-criteria.md), [spec 205](specs/205-acceptance-tests-are-proven-passable/spec.md)). Update the plugins (`/plugin marketplace update`).
+
+**The dispatcher loop restarts itself when its platform checkout moves (#1108).** `cplat dispatch start` kept the code it started with while its units already ran the newer checkout, so merged fixes to the loop needed a manual restart and a lazily imported module could come from the newer code. After a cycle with no unit running, the loop now compares the checkout's commit with the one it started at and, when it moved, releases the lock and re-executes itself (same pid, same log); its state is on disk and nothing is lost.
+
+**The seam tests of spec 178 share one plain ship run instead of repeating it four times (#1115).** Four tests of `test_178_seam.py` each ran `cplat headless` on a freshly built world, 20–26 s apiece, although they only read what one unchanged run leaves behind. A module-scoped fixture now runs it once; the three variants that change the world keep their own run, and no assertion changed.
+
+**Two prompt rules the 2026-W47 retro found unused are retired (#1116).** The web and svc-java testers lose the "never the whole page" rule, whose cause, #478, occurred in 0 of 2787 runs; their register entries are marked `retired` with the retro as the reason. The spec-format rule for striking a superseded criterion stays, because AC-183.8 requires it. Update the plugins (`/plugin marketplace update`).
+
+**A docs-only land no longer waits for a code PR's catch-up e2e, and a green e2e is kept when `main` moved only outside its scope (#1068).** Docs PRs waited about 35 minutes behind a code PR that held the merge lock through its cluster e2e after an update-branch, and lock waits reached 26 minutes. Now a land inside the e2e scope releases the lock's flock under a catch-up claim while its checks run, so lands outside the e2e scope merge in a fast lane; in-scope and release lands still queue. When the commits that arrived since the last green e2e are all outside the e2e scope, the land keeps that e2e and cancels the new head's e2e runs after the merge. Every land records its lock and catch-up waits, and `cplat platform runs report` shows the median and p90 per docs and code lands ([ADR-089](adr/089-every-merge-into-main-holds-the-repo-merge-lock.md), [spec 220](specs/220-a-docs-only-land-does-not-wait-for-a/spec.md)).
+
+**The docs site got a clearer look: steps, asides and tabs, four theme-coloured diagrams, a contrast-checked theme and a new real recording (spec 225).** The quickstart and the local-cluster page now show their numbered steps as Starlight steps, prerequisites, warnings and failure hints as asides, and macOS and Linux commands as tabs; the landing page has one call to action and cards to Get started, Concepts, Scenarios and Guides. The SDLC loop, GitOps and promotion, environments and the domain model each have a diagram that is inlined at build time and follows the light or dark theme (ADR-137). The theme's text, links, code and headings meet a tested contrast bar, and a build check fails on any third-party request and on a code block without its copy button. The terminal recording, GIF and screenshots come from one real local run with neutral names; `docs/media.yml` lists every recording and screenshot with the command, version and date, and `scripts/check-docs.py` fails an image without alt text or a listing, and a recording that shows a home path or account ([spec 225](specs/225-reader-docs-whose-samples-run-and-that/spec.md)).
+
+### Fixed
+
+**The postgres add-on no longer waits minutes for the deletion of its finished bucket-wait Job (#1010).** The wait Jobs (bucket and backup plugin) carried `HookSucceeded`, so Argo CD waited for the foreground deletion of the finished Job and its pod before it went on; on a first prod sync the add-on stayed OutOfSync for about 8 minutes. The Jobs now carry only `BeforeHookCreation` and `ttlSecondsAfterFinished: 300`, so Kubernetes removes them in the background. **Action:** re-render with `/platform:update`.
+
+**The e2e and smoke image builds no longer fail on a Docker Hub rate limit (#1045).** Every job that builds images logs in to Docker Hub when the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` are set (one pinned `docker/login-action`); without them (forks, a repo without the secrets) the step is skipped and the build runs anonymously as before. The e2e scripts build through `e2e_docker_build` (`tests/e2e/lib/docker-build.sh`), which retries once after a `429` in the build output. The owner adds the two secrets.
+
+**A test of a changelog criterion no longer breaks at the release (#1071).** `tests/cplat/changelog_support.py` has `changelog_entry(match)`, which searches the fragments and the released paragraphs of `docs/CHANGELOG.md`; the tester prompt names it, and `cplat platform rules check` fails (`changelog-glob`) a test that globs `docs/changelog.d` without also reading `docs/CHANGELOG.md`.
+
+**`cplat dispatch resume <spec>` removes the `needs-decision` label its own escalation put on the spec's tracked issues (#1073).** Before, the verb found the issues only through the spec's worktree unit and printed `resumed: spec …` while the spec stayed `held: needs-decision`, and the label came back with each escalation. Now it finds the issues through every unit of the spec and the spec's `tracks`, removes the label where the dispatcher's escalation comment is on the issue, and prints `still held: spec …: #N …` with the reason (exit 1) when a label a person set stays or the removal fails.
+
+**The dispatcher keeps its platform checkout current and shows where it stands (#1074).** Units ran on the platform checkout the dispatcher was started in, so fixes merged to `main` later (for example the red-check fix #1051) never reached them and the units kept failing with the old bug. `cplat dispatch status` now shows a `platform:` line with the commit the units run on and how many commits it is behind `origin/main`; before each unit starts, the dispatcher fetches and moves a clean, detached platform checkout to `origin/main`. A dirty or branch checkout is left alone, and `status` and any escalation name it and how far it is behind.
+
+**The land resolves conflicting plugin versions itself (#1075).** A pull request that bumped a plugin version in `plugin.json` and `marketplace.json` while `main` bumped it too was held as "rebase is a human decision". The land now takes the higher version (one patch above main's when the branch's is not higher), merges the rest of the file as text, and still hands any other conflict to a person; ADR index rows and `docs/backlog.md` were already resolved this way.
+
+**A land checks the prompt bytes of the merged tree before it catches a PR up (#1076).** Inside the merge lock, when the base and the branch each fit the prompt baseline but together pass it, the land now stops before the update with a land problem that names the overshoot and the next step (shorten the prompts or rebaseline), instead of failing late on CI after the wait.
+
+`cplat pr wait` waits out a lost network up to its own timeout, prints one line a minute and does not hold the merge lock meanwhile (#1077).
+
+**The dispatcher no longer starts, or keeps holding, a spec that another session already shipped (#1078).** A spec merged elsewhere after the backlog snapshot was read still got a ship unit, which reset its branch to `origin/main` and was held as `needs-decision`. Before a ship start the dispatcher now fetches `origin/main` and skips a spec whose status there is `done`, and each cycle clears the hold of a spec that is no longer draft, approved or building on main.
+
+`cplat dispatch sensor install` no longer writes uv's temporary Python into the status line command: it picks the first `python3` on PATH outside uv's cache and checks that the written command runs before it reports success (#1095).
+
+**A dispatcher restart or land works on the remote branch, not a stale local one (#1101).** Before a unit is restarted or its land starts, the worktree's branch is fast-forwarded to `origin/<branch>` when it is behind and the tree is clean, so a conflict already resolved and pushed is no longer reported again as a human decision. A diverged or dirty branch is left as it was.
+
+**Dispatcher escalation reasons say the reason (#1107).** A red pull request escalates with the first red check's name and the first line of its failure summary instead of a cut from the middle of the log, and a fix or draft session that ends without a pull request reports its own last message instead of "finished" (the headless result file now carries it as `message`).
+Caused by: unknown
+
+**The build of an amendment adds a dated `done` line to the spec's Changelog (#1109).** A spec that is already `done` and amended in place got no new `done` bullet when a fix or ship built the amendment, so the red check of the next amendment (AC-205.8) compared with the old `done` commit and judged the earlier amendment's criteria again. `cplat pr open` now appends the `done` bullet to an amended, done spec in a PR that also changes files outside `docs/`.
+Caused by: unknown
+
+`cplat dispatch prioritize <item>` now lifts the `held: filler only` hold of that item in mode `plan`, so a prioritized P2 or enhancement item starts without relabelling (#1110).
+Caused by: unknown
+
+**Run statistics no longer count a unit's continued build as abandoned or show every repo's shape as unknown (#1117).** A unit session's `runs begin build` without `--spec` now continues the open build run instead of finishing it as abandoned and starting a second one, and the retro reads a run's own recorded `shape` when its agent entries carry none.
+Caused by: unknown
+
+**`cplat quiet test-fast` sizes its pytest workers by the machine load and names an overloaded machine (#1119).** Every dispatcher unit ran `pytest -n auto`, so several units started several times the CPU count in workers, and the fixed 9-minute cap turned a slow, healthy run red. `test-fast` now uses the CPUs the load leaves free (at least 2), and a run that gives up while the load is at or above one per CPU reports `environment: machine overloaded (load X)`.
+Caused by: unknown
+
+`cplat dispatch start --detach`, the loop restart and every unit start no longer run on uv's temporary Python, which uv deletes when the launching `uv run` exits: they go through `uv-script.sh` then, and a detach refuses such a path (#1122).
+
+
+Caused by: #1096
+
+**The red check of a spec delivered over several PRs judges only the criteria its verification has not yet marked met (#1133).** A later PR can now freeze its acceptance tests; the tests of the criteria an earlier PR built must pass, and one that fails is a `regression`.
+Caused by: unknown
+
+`cplat dispatch start` runs units on the platform checkout its launcher came from when `CPLAT_PLATFORM` is unset, not on the repo's own, possibly stale checkout; `dispatch status` names that platform (#1135).
+
+Caused by: #1124
+
+**`/resource:add` no longer tells agents that point-in-time recovery is missing (spec 187).** The command said "PITR and pooling are not provided", although database backups have included continuous WAL archiving since spec 117 and `/resource:restore <db> --env <env> --to <time>` restores to a point in time. It now names that restore and says only that connection pooling is not provided. Update the plugins (`/plugin marketplace update`).
+Caused by: #686
+
+**The red check of an amended spec no longer judges tests of other specs that share its test file (spec 205).** A test that names another spec's criterion (`# AC-189.1`), or that names none and was not added or changed by the build, took the amended spec's criteria from the whole file. Its pass then stopped the build. Now such a test is unjudged and must only pass ([spec 205](specs/205-acceptance-tests-are-proven-passable/spec.md)).
+
+Caused by: #1103
+
+**The service-typescript image has a size budget the platform CI checks (#968).** The template already loads only the OpenTelemetry instrumentations it uses (http, fastify, pg, pino) instead of the auto-instrumentations bundle; the `smoke-test-service-typescript` job now measures the unpacked filesystem of every variant with `docker export | wc -c` and fails above 250,000,000 bytes, so a larger base image or an instrumentation bundle cannot slip in.
+
 ## [5.30.0] - 2026-11-24
 
 ### Added

@@ -25,7 +25,7 @@ A resource has a name (lower-case letters, digits and `-`) and a type: `database
 - **`--external [--path P]`**: the platform does not run the database; its connection data comes from the secret store. The user puts the keys `uri`, `host`, `port`, `dbname`, `user`, `password` in the store under the key `cplat` prints (default `<system>-<env>-<name>`, or `--path P`); it needs a secret store.
 - **Operator**: in-cluster databases need CloudNativePG, buckets the SeaweedFS operator, brokers NACK; the platform installs them through `operators/`. Apply `operators/root.yaml` once per cluster (`KUBE_CONTEXT=<ctx> devbox run bootstrap`; locally `devbox run cluster-up`). With `operators: owner`, an environment's owner installs the operator.
 
-Observability is not a resource: set it per environment under `environments.<env>.observability` in `system.yaml`; `resource add observability` exits 1 and says so. Removing a resource leaves the database, bucket or broker data in place. Set database backups with `/resource:backup <db> --env <env> --to <bucket>`; PITR and pooling are not provided.
+Observability is not a resource: set it per environment under `environments.<env>.observability` in `system.yaml`; `resource add observability` exits 1 and says so. Removing a resource leaves the database, bucket or broker data in place. Set database backups with `/resource:backup <db> --env <env> --to <bucket>`; they allow a restore to a point in time with `/resource:restore <db> --env <env> --to <time>`. Connection pooling is not provided.
 
 Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered.
 

@@ -66,6 +66,45 @@ def read_argo(context: str | None) -> dict[str, str] | None:
         return None
 
 
+def read_revisions(context: str | None) -> set[str] | None:
+    """#1083: the Git revisions the Argo applications of a cluster have synced; None when unreadable."""
+    if not context:
+        return None
+    out = sh(["kubectl", "--context", context, "-n", "argocd", "get", "applications", "-o", "json"])
+    try:
+        items = json.loads(out or "").get("items", [])
+        return {r for i in items if (r := (i.get("status", {}).get("sync") or {}).get("revision"))}
+    except (ValueError, AttributeError, TypeError):
+        return None
+
+
+def main_head(repo: Path) -> str | None:
+    """#1083: the head of main on the gitops repo's origin (one read-only ask of GitHub), None when unreadable."""
+    out = sh(["git", "-C", str(repo), "ls-remote", "origin", "refs/heads/main"])
+    return out.split()[0] if out and out.split() else None
+
+
+def revision_lines(repo: Path, contexts: list[str] | str | None) -> list[str]:
+    """#1083: Argo's synced revision next to main's head, and a lag line when Argo has not picked up the latest merge."""
+    ctxs = [contexts] if isinstance(contexts, str) else list(contexts or [])
+    ctxs = sorted({c.split("=", 1)[-1] for c in ctxs})
+    if not ctxs:
+        return []
+    head = main_head(repo)
+    lines = ["", f"Argo revision (main head {head[:7] if head else 'unknown'}):"]
+    for ctx in ctxs:
+        revs = read_revisions(ctx)
+        if revs is None:
+            lines.append(f"  {ctx}: unknown (cannot read the Argo applications)")
+            continue
+        shown = ", ".join(sorted(r[:7] for r in revs)) or "none"
+        lag = bool(head) and any(r != head for r in revs)
+        lines.append(f"  {ctx}: synced {shown}" + ("  <- behind main" if lag else ""))
+        if lag:
+            lines.append(f"  Argo has not picked up the latest merge on {ctx} yet; `cplat system wait` asks for a hard refresh.")
+    return lines
+
+
 def argo_state(context: str | None) -> dict[str, str]:
     return read_argo(context) or {}
 
@@ -514,7 +553,7 @@ def version_lines(versions: list[dict], envs: list[str], context: object) -> lis
 
 
 def render_table(app: str, envs: list[str], rows: list[dict], resources: list[dict], stamp: dict, context: object,
-                 backups: dict | None = None, versions: list[dict] | None = None) -> str:
+                 backups: dict | None = None, versions: list[dict] | None = None, repo: Path | None = None) -> str:
     lines = [f"## {app} (system) — platform {core.platform_version()} available, repo stamped {stamp.get('platform', 'none')}", ""]
     if rows:
         lines += _grid(["component", *envs, "platform"], [[r["component"], *(_cell(r["cells"].get(e)) for e in envs), r["platform"]] for r in rows])
@@ -525,6 +564,8 @@ def render_table(app: str, envs: list[str], rows: list[dict], resources: list[di
     lines += version_lines(versions or [], envs, context)
     if backups:
         lines += backup_lines(backups)
+    if repo is not None:
+        lines += revision_lines(repo, context)
     if not context:
         lines += ["", "Argo column empty? pass --context <kube-context> (e.g. k3d-" + app + "-local)."]
     return "\n".join(lines)
@@ -546,5 +587,5 @@ def main(argv: list[str]) -> int:
     if ns.json:
         print(json.dumps({**d, "backups": public_backups(backups)}, indent=2))
     else:
-        print(render_table(d["system"], d["environments"], d["rows"], d["resources"], core.read_stamp(repo), contexts, backups, d["resource_versions"]))
+        print(render_table(d["system"], d["environments"], d["rows"], d["resources"], core.read_stamp(repo), contexts, backups, d["resource_versions"], repo))
     return 1 if unreachable else 0
