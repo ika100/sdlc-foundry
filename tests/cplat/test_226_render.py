@@ -3,6 +3,7 @@
 
 Contract: design.md "Contract" (files, ApplicationSet, error text, check lines). The renderer runs as a script in a hand-built
 checkout (system_fixtures.render5), as in the spec 124 render tests."""
+import copy
 import json
 import shutil
 import subprocess
@@ -103,6 +104,21 @@ def test_a_system_without_engine_renders_as_before_ac_226_3(tmp_path, doc):  # A
     ok(tmp_path / "now", doc)
     assert not any("/engine/" in k for k in before)
     assert generated(tmp_path / "now") == before, "byte for byte as the renderer before this spec wrote it"
+    # the same system with `engine` set differs from that render only by the engine/ files and the engine ApplicationSet
+    with_engine = copy.deepcopy(doc)
+    with_engine["environments"]["dev"].setdefault("autonomy", {})["engine"] = DEV_URL
+    ok(tmp_path / "engine", with_engine)
+    assert cm_path(tmp_path / "engine", "dev").is_file(), "an engine render carries the ai-ops-model ConfigMap"
+    after = generated(tmp_path / "engine")
+    added = {k for k in after if k not in before}
+    assert {f"{APP}/engine/dev/configmap.yaml", f"{APP}/engine/dev/kustomization.yaml"} <= added
+    assert all(k.startswith(f"{APP}/engine/") or k == f"{APP}/autonomy.json" for k in added), added
+    assert {k: v for k, v in after.items() if k in before and k not in (f"{APP}/applicationset.yaml", f"{APP}/autonomy.json")} == \
+           {k: v for k, v in before.items() if k not in (f"{APP}/applicationset.yaml", f"{APP}/autonomy.json")}
+    docs_before = [d for d in yaml.safe_load_all(before[f"{APP}/applicationset.yaml"]) if d]
+    docs_after = [d for d in yaml.safe_load_all(after[f"{APP}/applicationset.yaml"]) if d]
+    assert [d for d in docs_after if "-engine-" not in d["metadata"]["name"]] == docs_before
+    assert [d["metadata"]["name"] for d in docs_after if "-engine-" in d["metadata"]["name"]] == ["shop-engine-dev"]
 
 
 def split_docs(root, env):
