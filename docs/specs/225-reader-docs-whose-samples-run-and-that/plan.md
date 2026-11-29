@@ -215,6 +215,7 @@ tasks:
     covers: [AC-225.10]
     parallel_safe: true
     depends_on: [t10]
+    done: true
   - id: l5
     title: "[pr3] Screenshots from the real local run with neutral names on the watch-a-run page"
     files: [site/public/demo/shots/web.png, site/public/demo/shots/api-docs.png, site/public/demo/shots/argocd.png, site/public/demo/shots/grafana.png, site/public/demo/shots/tempo.png, site/public/demo/shots/loki.png, site/public/demo/shots/k9s.png, site/src/content/docs/get-started/watch-a-run.mdx, docs/media.yml, docs/specs/225-reader-docs-whose-samples-run-and-that/record/media.md]
