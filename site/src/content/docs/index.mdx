@@ -21,17 +21,17 @@ hero:
     - text: "Quickstart: running in 15 minutes"
       link: /sdlc-foundry/get-started/
       icon: right-arrow
-    - text: Why it exists
-      link: /sdlc-foundry/problem/
-      variant: secondary
-    - text: View on GitHub
-      link: https://github.com/ika100/sdlc-foundry
-      variant: minimal
-      icon: external
 ---
 
 import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
 import DemoWalkthrough from '../../components/DemoWalkthrough.astro';
+
+<CardGrid>
+  <LinkCard title="Get started" description="Install the platform and have a first service running in 15 minutes." href="/sdlc-foundry/get-started/" />
+  <LinkCard title="Concepts" description="The model behind it: systems, components, instances and guard rails." href="/sdlc-foundry/concepts/" />
+  <LinkCard title="Scenarios" description="Worked paths from a request to production." href="/sdlc-foundry/scenarios/" />
+  <LinkCard title="Guides" description="How the pipeline and its agents fit together." href="/sdlc-foundry/guides/how-it-works/" />
+</CardGrid>
 
 ## Watch a real run
 
@@ -191,7 +191,7 @@ All four come from one journey that is recorded the same way each time, on a dem
 ## Pick a scenario
 
 <CardGrid>
-  <LinkCard title="Ship a system from zero" description="GitOps repo, services, first environment, recorded end to end." href="/sdlc-foundry/scenarios/ship-a-system/" />
+  <LinkCard title="Ship a system from zero" description="GitOps repo, services, first environment, recorded end to end." href="/sdlc-foundry/scenarios/ship-a-product/" />
   <LinkCard title="Build a feature with agents" description="From a request to a tested pull request." href="/sdlc-foundry/scenarios/build-a-feature/" />
   <LinkCard title="Promote to production safely" description="Verified tags, one pull request per move." href="/sdlc-foundry/scenarios/promote-safely/" />
   <LinkCard title="Add databases, caches, brokers, buckets" description="Declarations instead of projects; no credential in git." href="/sdlc-foundry/scenarios/addons-secrets-observability/" />
