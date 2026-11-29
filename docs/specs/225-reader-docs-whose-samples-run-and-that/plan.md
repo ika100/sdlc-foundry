@@ -180,6 +180,7 @@ tasks:
     covers: [AC-225.9]
     parallel_safe: true
     depends_on: [e2]
+    done: true
   - id: l2
     title: "[pr3] Landing: one quickstart action in the hero, cards to Get started, Concepts, Scenarios and Guides"
     files: [site/src/content/docs/index.mdx]
