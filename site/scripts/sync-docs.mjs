@@ -29,6 +29,8 @@ const PAGES = [
   { src: 'docs/templates.md', slug: 'guides/add-a-shape', title: 'Adding a new shape', order: 13 },
   { src: 'docs/BASELINES.md', slug: 'reference/baselines', title: 'Measured baselines', order: 20 },
   { src: 'docs/PERFORMANCE.md', slug: 'reference/performance', title: 'Performance measurements', order: 19 },
+  { src: 'docs/GLOSSARY.md', slug: 'reference/glossary', title: 'Glossary', order: 5 },
+  { src: 'docs/STYLE-GUIDE.md', slug: 'community/style-guide', title: 'Writing the docs', order: 6 },
   { src: 'docs/CHANGELOG.md', slug: 'reference/changelog', title: 'Changelog', order: 30 },
   { src: 'docs/adr/README.md', slug: 'reference/adr', title: 'Architecture decision records', order: 25 },
   { src: 'CONTRIBUTING.md', slug: 'community/contributing', title: 'Contributing', order: 1 },
