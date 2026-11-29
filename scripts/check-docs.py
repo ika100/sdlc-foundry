@@ -6,7 +6,8 @@
 The reader pages (scripts/docsamples.py) also get the rule `samples` (spec 225): each shell, console or YAML block carries a
 sample marker, and the rule `code-refs` (spec 225, scripts/docrefs.py): cplat subcommands and flags, shape ids and
 `<plugin>:<agent>` names exist, and the `<!-- generated: shapes|starter -->` lists are current (`--write-generated`
-rewrites them). Rules in `ADVISORY` print as `WARN` and are not counted; `--strict` counts them.
+rewrites them), and the rules `prose` and `glossary` (spec 225, scripts/docprose.py): readability limits, replaced terms
+and the first-use link to docs/GLOSSARY.md. Rules in `ADVISORY` print as `WARN` and are not counted; `--strict` counts them.
 
 For every page it checks: each `/<plugin>:<command>` exists and is not a tombstone, each `--flag` written after a command in
 code is in the command's usage line, each `/plugin install <name>@sdlc-foundry` names a plugin that is more than tombstones,
@@ -32,6 +33,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "cplat"))
 import plugin_set  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "scripts"))
+import docprose  # noqa: E402
 import docrefs  # noqa: E402
 import docsamples  # noqa: E402
 from docsamples import SITE_GENERATED, check_manifest  # noqa: E402,F401
@@ -42,7 +44,7 @@ STARTER = tuple(
     for d in json.loads((ROOT / "plugins" / plugin_set.STARTER / ".claude-plugin" / "plugin.json").read_text())["dependencies"])
 SITE = ROOT / "site" / "src" / "content" / "docs"
 # rules whose problems print as WARN and are not counted until their pages are marked (spec 225); --strict counts them
-ADVISORY: set[str] = set()
+ADVISORY: set[str] = {"prose", "glossary"}
 DOCS_SKIPPED = {"CHANGELOG.md", "backlog.md"}
 # recipes a repo defines itself (repo-owned companions, ADR-031)
 OWN_RECIPES = {"ci-extra"}
@@ -121,6 +123,7 @@ def check_page_rules(f: Path, cmds, plugins, known_recipes) -> list[tuple[str, s
         out += [("samples", p) for p in docsamples.check_samples(f, f.relative_to(ROOT).as_posix()) if p not in seen]
         rel = f.relative_to(ROOT).as_posix()
         out += [("code-refs", p) for p in docrefs.check_refs(f, rel, known_recipes, STARTER) if p not in seen]
+        out += [(r, p) for r, p in docprose.check_prose(f, rel, ROOT) if p not in seen]
     return out
 
 
