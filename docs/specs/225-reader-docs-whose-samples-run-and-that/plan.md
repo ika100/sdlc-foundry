@@ -159,6 +159,7 @@ tasks:
     covers: [AC-225.7, AC-225.8]
     parallel_safe: false
     depends_on: [d1, d2, d3, d4, d5, d6]
+    done: true
   # ---------------- PR 3: look ----------------
   - id: t8
     title: "[pr3] Build tests: no third-party request, copy buttons and titles (check-dist.mjs); theme contrast (contrast.mjs); wired into CI"
