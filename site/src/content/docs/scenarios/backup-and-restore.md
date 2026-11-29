@@ -3,7 +3,7 @@ title: "Back up and restore data"
 description: "Scheduled database and environment backups, a restore to a point in time, checked before anything switches."
 ---
 
-**Situation.** `shop` runs in production with the database `orders-db`. You want nightly backups outside the cluster, and when someone deletes the wrong rows you want the data from 09:30 back without touching the running database first.
+**Situation.** `shop` runs in production with the database `orders-db`. You want nightly backups outside the [cluster](/sdlc-foundry/reference/glossary/#cluster), and when someone deletes the wrong rows you want the data from 09:30 back without touching the running database first.
 
 ## Steps
 
@@ -14,7 +14,7 @@ Declare a bucket outside the cluster as the backup target, then the backups, in 
 /resource:backup orders-db --env prod --to backups --schedule "0 3 * * *" --retention 8w
 ```
 
-The environment backup (the namespace's volumes and objects) is one line in `system.yaml`: `backup: {to: backups, schedule: "0 3 * * *", retention: 30d}` under `environments.prod`. The external bucket also needs its `remote.s3` settings there; the [backup guide](/sdlc-foundry/guides/backup-and-restore/) shows the whole block. Merge the pull requests. The first database backup runs right away, so a restore point exists at once.
+The [environment](/sdlc-foundry/reference/glossary/#environment) backup (the namespace's volumes and objects) is one line in `system.yaml`: `backup: {to: backups, schedule: "0 3 * * *", retention: 30d}` under `environments.prod`. The external bucket also needs its `remote.s3` settings there; the [backup guide](/sdlc-foundry/guides/backup-and-restore/) shows the whole block. Merge the pull requests. The first database backup runs right away, so a restore point exists at once.
 
 To restore, work on a copy first:
 

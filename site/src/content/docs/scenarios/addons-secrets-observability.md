@@ -3,11 +3,11 @@ title: "Add databases, caches, brokers and buckets"
 description: "Give components a database, a cache, a message broker, file storage, secrets and telemetry by declaring them in system.yaml."
 ---
 
-**Situation.** `shop-api` needs a Postgres database for orders, a cache for sessions, a bucket for catalog images, a signing key and a payment-provider key. It publishes order events that `shop-mailer` reads. You want neither a project for each nor a credential in git.
+**Situation.** `shop-api` needs a Postgres database for orders, a cache for sessions, a bucket for catalog images, a signing key and a payment-provider key, publishes order events for `shop-mailer`, and keeps credentials out of git.
 
 ## Steps
 
-In the GitOps repository, declare the resources, then the components that use them:
+In the GitOps repository, declare the [resources](/sdlc-foundry/reference/glossary/#resource), then the [components](/sdlc-foundry/reference/glossary/#component) that use them:
 
 ```text
 /resource:add orders-db --type database
@@ -18,7 +18,7 @@ In the GitOps repository, declare the resources, then the components that use th
 /component:add shop-mailer --consumes orders
 ```
 
-Each command opens one pull request with the `system.yaml` change and the rendered manifests. Observability is a setting of the environment, not a resource: add `observability: {ui: lgtm}` under `environments.dev` in `system.yaml`. Merge the pull requests, then locally:
+Each command opens one pull request with the `system.yaml` change and the rendered manifests. Observability is a setting of the [environment](/sdlc-foundry/reference/glossary/#environment), not a resource: add `observability: {ui: lgtm}` under `environments.dev` in `system.yaml`. Merge the pull requests, then locally:
 
 <!-- sample: manual: needs the local cluster, a Claude Code session and a secret prompt -->
 ```bash
@@ -38,7 +38,7 @@ devbox run cluster-up                                         # installs the ope
 | `--secret shop-api-stripe=STRIPE_KEY` | An `ExternalSecret` that reads the value from your secret store (locally the `secrets-store` namespace; in production Vault, AWS or GCP) | `STRIPE_KEY` |
 | `environments.<env>.observability` | An OpenTelemetry Collector per environment; with `ui: lgtm` a local Grafana | the standard `OTEL_*` variables |
 
-Every resource can live outside the cluster instead: `/resource:add orders-db --type database --external` renders no server, only the `ExternalSecret` that fills the same variables from your secret store. The variables stay the same in every environment, in the cluster or outside it.
+Every resource can live outside the [cluster](/sdlc-foundry/reference/glossary/#cluster) instead: `/resource:add orders-db --type database --external` renders no server, only the `ExternalSecret` that fills the same variables from your secret store. The variables stay the same in every environment, in the cluster or outside it.
 
 ## Check it
 
