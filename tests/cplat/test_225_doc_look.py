@@ -85,8 +85,10 @@ def test_regions_to_mdx_comments_and_escaping_ac_225_9():  # AC-225.9
 def test_quickstart_has_steps_tabs_and_asides_ac_225_9():  # AC-225.9
     text = read(ROOT / "docs" / "QUICKSTART.md")
     assert "<!-- steps -->" in text and "<!-- /steps -->" in text
-    assert "<!-- tabs -->" in text and "<!-- tab: " in text and "<!-- /tabs -->" in text
-    assert "> [!NOTE]" in text and "> [!WARNING]" in text or "> [!TIP]" in text
+    assert "<!-- tabs -->" in text and "<!-- /tabs -->" in text
+    assert "<!-- tab: macOS -->" in text and "<!-- tab: Linux -->" in text
+    for alert in ("NOTE", "WARNING", "TIP"):
+        assert f"> [!{alert}]" in text, alert
 
 
 def test_sync_writes_the_quickstart_as_mdx_ac_225_9():  # AC-225.9
@@ -101,6 +103,7 @@ def test_local_cluster_page_uses_starlight_components_ac_225_9():  # AC-225.9
     assert "<Steps>" in text and "<Tabs>" in text and "<TabItem" in text
     assert re.search(r"^:::(note|caution|tip|danger)", text, re.M)
     assert "@astrojs/starlight/components" in text
+    assert 'label="macOS"' in text and 'label="Linux"' in text
 
 
 def test_landing_has_one_action_and_four_cards_ac_225_9():  # AC-225.9
@@ -108,10 +111,10 @@ def test_landing_has_one_action_and_four_cards_ac_225_9():  # AC-225.9
     actions = front_matter(index)["hero"]["actions"]
     assert [a["link"] for a in actions] == ["/sdlc-foundry/get-started/"]
     body = read(index).split("---", 2)[2]
-    grid = re.search(r"<CardGrid>(?:(?!<Card\b)[\s\S])*?(<LinkCard[\s\S]*?)</CardGrid>", body)
-    assert grid, "no CardGrid of LinkCards"
-    assert len(re.findall(r"<LinkCard\b", body)) == 4
-    assert set(re.findall(r'<LinkCard[^>]*?href="([^"]+)"', body, re.S)) == {
+    grid = re.search(r"<CardGrid>([\s\S]*?)</CardGrid>", body)  # the first grid; later grids stay
+    assert grid, "no CardGrid"
+    assert len(re.findall(r"<LinkCard\b", grid.group(1))) == 4
+    assert set(re.findall(r'<LinkCard[^>]*?href="([^"]+)"', grid.group(1), re.S)) == {
         "/sdlc-foundry/get-started/", "/sdlc-foundry/concepts/", "/sdlc-foundry/scenarios/",
         "/sdlc-foundry/guides/how-it-works/"}
 
@@ -147,31 +150,29 @@ def test_concept_pages_show_their_diagram_with_alt_text_ac_225_10():  # AC-225.1
     assert "```mermaid" not in read(DOCS / "concepts" / "gitops-model.md")
 
 
+@pytest.mark.skipif(not (SITE / "node_modules" / "satteri").is_dir(), reason="site/node_modules is not installed")
 def test_rehype_plugin_inlines_a_diagram_ac_225_10():  # AC-225.10
     plugin = (SITE / "src" / "plugins" / "rehype-inline-diagrams.mjs").as_posix()
-    script = ("import plugin from '" + plugin + "';"
-              "const img = (src) => ({type:'root',children:[{type:'element',tagName:'p',properties:{},children:["
-              "{type:'element',tagName:'img',properties:{src,alt:'The loop in four steps'},children:[]}]}]});"
-              "const t = img('/sdlc-foundry/img/diagrams/sdlc-loop.svg'); await plugin()(t);"
-              "const out = JSON.stringify(t); console.log(JSON.stringify({out}));"
-              "let threw = false; try { await plugin()(img('/sdlc-foundry/img/diagrams/nope.svg')); } catch { threw = true; }"
-              "console.log(JSON.stringify({threw}));")
+    script = ("import {markdownToHtml} from 'satteri'; import {satteriInlineDiagrams as p} from '" + plugin + "';"
+              "const run = (src) => markdownToHtml('![The loop in four steps](' + src + ')', {hastPlugins: [p]});"
+              "const ok = await run('/sdlc-foundry/img/diagrams/sdlc-loop.svg');"
+              "let threw = false; try { await run('/sdlc-foundry/img/diagrams/nope.svg'); } catch { threw = true; }"
+              "console.log(JSON.stringify({html: typeof ok === 'string' ? ok : ok.html, threw}));")
     code, out, err = node(script)
     assert code == 0, err
-    first, second = (json.loads(x) for x in out.strip().splitlines())
-    tree = first["out"]
-    assert '"tagName":"img"' not in tree and "svg" in tree
-    assert "The loop in four steps" in tree and "aria-label" in tree.lower().replace("arialabel", "aria-label")
-    assert "role" in tree and "title" in tree
-    assert second["threw"] is True, "a missing diagram file must throw"
+    res = json.loads(out.strip().splitlines()[-1])
+    assert "<img" not in res["html"]
+    assert '<svg role="img" aria-label="The loop in four steps"' in res["html"]
+    assert "<title>The loop in four steps</title>" in res["html"]
+    assert res["threw"] is True, "a missing diagram file must throw"
 
 
 def test_astro_config_wires_the_inline_diagram_plugin_ac_225_10():  # AC-225.10
-    assert "rehype-inline-diagrams" in read(SITE / "astro.config.mjs")
+    config = read(SITE / "astro.config.mjs")
     assert (SITE / "src" / "plugins" / "rehype-inline-diagrams.mjs").is_file()
+    assert re.search(r"satteri\(\{[^}]*hastPlugins:\s*\[[^\]]*satteriInlineDiagrams", config, re.S)
+    assert "rehypePlugins" not in config
 
-
-# --- check-dist.mjs on a fixture dist folder ---
 
 COPY = '<div class="copy"><button title="Copy to clipboard" data-copied="Copied!"></button></div>'
 CODE = f'<div class="expressive-code"><figure class="frame"><pre data-language="bash"><code>x</code></pre>{COPY}</figure></div>'
@@ -286,11 +287,22 @@ def test_contrast_ratio_known_values_ac_225_11():  # AC-225.11
 
 
 def test_theme_pairs_reads_both_theme_blocks_ac_225_11():  # AC-225.11
-    code, out, err = contrast(CSS)
+    css = (CSS.replace("--sl-color-text-accent: #000000", "--sl-color-text-accent: #bbbbbb")
+           .replace("--sl-color-text-accent: #ffffff", "--sl-color-text-accent: #cccccc")
+           .replace("--code-bg: #000000", "--code-bg: #111111").replace("--sl-color-white: #ffffff", "--sl-color-white: #eeeeee"))
+    script = ("import {ratio, themePairs} from '" + (SITE / "scripts" / "contrast.mjs").as_posix() + "';"
+              "console.log(JSON.stringify(themePairs(process.argv[1]).map((p) => ({...p, ratio: ratio(p.fg, p.bg)}))));")
+    code, out, err = node(script, css)
     assert code == 0, err
     pairs = json.loads(out)
-    assert len(pairs) >= 10 and {round(p["ratio"], 1) for p in pairs} == {21}
-    assert sorted({p["min"] for p in pairs}) == [3, 4.5]
+    assert len(pairs) == 10
+    assert {(p["theme"], p["name"]) for p in pairs} == {(t, n) for t in ("dark", "light")
+                                                         for n in ("text", "link", "inline-code", "code", "heading")}
+    assert all(p["min"] == (3 if p["name"] == "heading" else 4.5) for p in pairs)
+    link = next(p for p in pairs if (p["theme"], p["name"]) == ("light", "link"))
+    assert (link["fg"].lower(), link["bg"].lower()) == ("#bbbbbb", "#ffffff") and 1.8 < link["ratio"] < 2.0
+    text = next(p for p in pairs if (p["theme"], p["name"]) == ("dark", "text"))
+    assert round(text["ratio"], 1) == 21
 
 
 @pytest.mark.parametrize("css,named", [
@@ -396,17 +408,49 @@ def test_media_rule_flags_an_unused_entry_ac_225_12(tmp_path):  # AC-225.12
     assert code == 1 and f"docs/media.yml: {SHOT}: not used on a reader page" in out
 
 
+@pytest.mark.parametrize("body,line", [
+    ('<img src="img/shot.png">', "docs/page.md:5: image img/shot.png has no alt text"),
+    ("![](https://example.com/badge.svg)", "docs/page.md:5: image https://example.com/badge.svg has no alt text"),
+    ("![](img/diagram.svg)", "docs/page.md:5: image img/diagram.svg has no alt text"),
+], ids=["html-img", "remote", "svg"])
+def test_media_rule_flags_every_image_form_without_alt_ac_225_12(tmp_path, body, line):  # AC-225.12
+    code, out = media(tmp_path, body + "\n", [ENTRY])
+    assert code == 1 and line in out
+
+
+@pytest.mark.parametrize("src,path", [
+    ("/sdlc-foundry/img/shot.png", "docs/img/shot.png"),
+    ("/sdlc-foundry/demo/shot.png", "site/public/demo/shot.png"),
+], ids=["img", "demo"])
+def test_media_rule_maps_site_paths_to_repo_paths_ac_225_12(tmp_path, src, path):  # AC-225.12
+    body = f"![The status]({src})\n"
+    files = {path: "x"} if path.startswith("site") else None
+    root = media_root(tmp_path / "a", body, [], casts=files)
+    code, out = check(root, "--strict", "docs/page.md")
+    assert code == 1 and f"docs/page.md:5: image {src} is not in docs/media.yml" in out
+    code, out = media(tmp_path / "b", body, [{**ENTRY, "path": path}], casts=files)
+    assert code == 0 and "is not in docs/media.yml" not in out, out
+
+
 CAST = '{"version": 2, "width": 80, "height": 24}\n[0.1, "o", "%s\\r\\n"]\n'
 
 
-@pytest.mark.parametrize("leak", ["/Users/x/work $ ls", "/home/x/work $ ls", "Eike Hensler", "eike.hensler@gmail.com",
-                                  "git push ika100/other"])
-def test_media_rule_scans_recordings_for_private_names_ac_225_12(tmp_path, leak):  # AC-225.12
+OWNER = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())["owner"]
+
+
+@pytest.mark.parametrize("text,found", [
+    ("/Users/x/work $ ls", "/Users/x"),
+    ("/home/x/work $ ls", "/home/x"),
+    (OWNER["name"], OWNER["name"]),
+    (OWNER["email"], OWNER["email"]),
+    ("git push ika100/other", "ika100"),
+], ids=["users", "home", "owner-name", "owner-email", "github-owner"])
+def test_media_rule_scans_recordings_for_private_names_ac_225_12(tmp_path, text, found):  # AC-225.12
     cast = "site/public/demo/leak.cast"
     entry = {**ENTRY, "path": cast, "kind": "recording"}
-    code, out = media(tmp_path, "![The status](img/shot.png)\n", [ENTRY, entry], casts={cast: CAST % leak})
-    assert code == 1 and re.search(rf"^{re.escape(cast)}: recording shows .*{re.escape(leak.split()[-1] if 'push' in leak else leak)}",
-                                   out, re.M), out
+    code, out = media(tmp_path, "![The status](img/shot.png)\n", [ENTRY, entry], casts={cast: CAST % text})
+    assert code == 1 and re.search(rf"^{re.escape(cast)}: recording shows .*{re.escape(found)}", out, re.M), out
+    assert not re.search(rf"^{re.escape(cast)}: recording shows .*(0\.1|\\r\\n)", out, re.M), "names the match, not the cast line"
 
 
 def test_media_scan_allows_the_repository_slug_and_reads_gzip_ac_225_12(tmp_path):  # AC-225.12
@@ -476,15 +520,23 @@ def test_real_listed_recordings_pass_the_scan_ac_225_12():  # AC-225.12
 
 
 def test_record_media_table_lists_the_media_file_ac_225_12():  # AC-225.12
-    table = read(SPEC / "record" / "media.md")
-    for e in media_list():
-        assert e["path"] in table, e["path"]
+    text = read(SPEC / "record" / "media.md")
+    assert "| File | Kind | Shows | Version | Date | Pages |" in text
+    rows = {}
+    for line in text.splitlines():
+        cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+        if line.startswith("|") and len(cells) == 6 and cells[0] not in ("File",) and not set(cells[0]) <= set("-: "):
+            rows[cells[0]] = cells
+    entries = {e["path"]: e for e in media_list()}
+    assert rows.keys() == entries.keys()
+    for path, e in entries.items():
+        assert rows[path][1:5] == [e["kind"], e["shows"], str(e["version"]), str(e["date"])], path
 
 
-def test_media_rule_is_enforced_not_advisory_ac_225_12():  # AC-225.12
-    script = read(ROOT / "scripts" / "check-docs.py")
-    assert re.search(r"^ADVISORY[^=]*=\s*(set\(\)|\{\s*\})", script, re.M)
-    assert (ROOT / "scripts" / "docmedia.py").is_file()
+def test_media_rule_is_enforced_not_advisory_ac_225_12(tmp_path):  # AC-225.12
+    root = media_root(tmp_path, "![](img/shot.png)\n", [])
+    code, out = check(root, "docs/page.md")  # without --strict
+    assert code == 1 and "docs/page.md:5: image img/shot.png has no alt text" in out and "WARN" not in out, out
 
 
 # ---------------- changelog ----------------
