@@ -136,3 +136,4 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [135](135-doc-sample-markers.md) | Shell, console and YAML blocks on reader pages carry a sample marker comment; fast blocks run in the fast suite, e2e blocks in the cluster e2e |
 | [136](136-reader-page-readability-bar.md) | check-docs.py holds reader pages to 35/20/100-word sentence/mean/paragraph limits, a 2-sentence/50-word lead, a replaced-term list and glossary first-use links |
 | [137](137-themed-diagrams-inlined-at-build.md) | Diagrams are committed SVGs using theme variables, inlined into the page at build time; no view-time renderer |
+| [138](138-rendered-model-configmap.md) | render.py also writes the whole schema 2 model as ConfigMap ai-ops/ai-ops-model, built by a port held equal to cplat model show --json by test; it extends ADR-063 decision 2 |
