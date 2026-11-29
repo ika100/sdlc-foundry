@@ -103,6 +103,7 @@ tasks:
     covers: [AC-225.7, AC-225.8]
     parallel_safe: true
     depends_on: [r1]
+    done: true
   - id: t7
     title: "[pr2] Style guide and glossary page (site: Reference), synced and in the sidebar"
     files: [docs/STYLE-GUIDE.md, docs/GLOSSARY.md, site/scripts/sync-docs.mjs, site/astro.config.mjs]
