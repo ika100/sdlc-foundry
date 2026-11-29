@@ -189,7 +189,7 @@ flowchart LR
 - Promote to staging and prod: [Promote safely](https://ika100.github.io/sdlc-foundry/scenarios/promote-safely/).
 - Lost track? `/platform:next` shows where you are in the process and what waits for you, as choices.
 - See what waits for you in a browser: `/platform:ui` ([the local console](console.md)).
-- Watch the whole path recorded, from an empty folder to prod: [Watch a real run](https://ika100.github.io/sdlc-foundry/get-started/watch-a-run/).
+- See a recorded local run, from a manifest to two running services: [Watch a real run](https://ika100.github.io/sdlc-foundry/get-started/watch-a-run/).
 
 ## Clean up
 
