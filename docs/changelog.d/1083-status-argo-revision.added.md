@@ -1,1 +1,0 @@
-**`/system:status` shows the revision Argo CD synced next to the head of main (#1083).** After a merge Argo CD can stay on the old revision for minutes and the status showed only its health. With a kube context, `cplat system status` now prints an "Argo revision" section per cluster, and a line when Argo has not picked up the latest merge yet.

@@ -1,2 +1,0 @@
-**`/resource:add` no longer tells agents that point-in-time recovery is missing (spec 187).** The command said "PITR and pooling are not provided", although database backups have included continuous WAL archiving since spec 117 and `/resource:restore <db> --env <env> --to <time>` restores to a point in time. It now names that restore and says only that connection pooling is not provided. Update the plugins (`/plugin marketplace update`).
-Caused by: #686
