@@ -36,6 +36,7 @@ tasks:
     covers: [AC-226.1]
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 # Plan — 226 The gitops render writes the system model into the cluster for the ai-ops engine

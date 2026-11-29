@@ -128,6 +128,16 @@ An engine writes its runs and audit events to the private run store. `/system:au
 
 Without a token, a signal is reported as not sent ("no engine token") and the pull request is still opened. The token is never written to a file in the repo.
 
+## The engine reads the model in the cluster
+
+An engine that runs in the cluster reads the system model from the ConfigMap `ai-ops/ai-ops-model`, key `model.json`, and needs no checkout. The value is the whole `cplat model show --json` document: references only, never a secret value.
+
+- **When it exists.** The gitops render writes it for each environment that sets `engine`, to `applications/<system>/engine/<env>/`, and a `<system>-engine-<env>` ApplicationSet syncs it. When several environments share one cluster (`environments.<env>.cluster`), only the first in promotion order (dev, staging, prod) owns it, so there is one ConfigMap per cluster.
+- **Pins update it.** A pin (pin-dev, pin-staging, a promotion, the dev rollback) re-renders `model.json` in the same commit.
+- **Removing `engine` deletes it.** The render drops the ApplicationSet, and Argo CD deletes the ConfigMap with it, so a policy that git no longer holds does not steer the engine.
+- **Size limit.** `model.json` may have at most 1,000,000 bytes. A larger model fails the render with `ai-ops-model: model.json is <n> bytes, at most 1000000 fit into a ConfigMap`.
+- **One system per cluster.** Two systems with an `engine` in one cluster would both render `ai-ops/ai-ops-model`. Telling them apart is open (#265, #268).
+
 ## One-time setup
 
 1. Run `/platform:update` in each gitops-app repo that will declare autonomy, so its `scripts/render.py` knows the keys and writes `applications/<system>/autonomy.json`.
