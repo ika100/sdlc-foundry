@@ -5,6 +5,7 @@ Contract: design.md "Contract" (files, ApplicationSet, error text, check lines).
 checkout (system_fixtures.render5), as in the spec 124 render tests."""
 import json
 import shutil
+import subprocess
 
 import pytest
 import yaml
@@ -12,7 +13,7 @@ import yaml
 from autonomy_support import APP, DEV_URL, rich5, tiny, tiny_auto, with_autonomy
 from support_226 import (HEADER, check, cm_path, engine_appsets, engine_envs, engined, model_configmaps, model_doc, model_text, ok, read_cm,
                          yaml_docs)
-from system_fixtures import generated, render5, write_system
+from system_fixtures import ROOT, generated, render, render5, write_system
 
 
 # ---------------- AC-226.1: the ConfigMap, its kustomization and its ApplicationSet ----------------
@@ -81,20 +82,38 @@ def test_removing_engine_removes_the_configmap_and_its_directory_ac_226_3(tmp_pa
     assert check(tmp_path).returncode == 0
 
 
-def test_a_system_without_engine_renders_as_before_ac_226_3(tmp_path):  # AC-226.3
-    without = tmp_path / "a"
-    ok(without, tiny())
-    withit = tmp_path / "b"
-    ok(withit, engined(dev=None))
-    assert cm_path(withit, "dev").is_file(), "the comparison needs the engine render to carry the ConfigMap"
-    a, b = generated(without), generated(withit)
-    assert not any("/engine/" in k for k in a) and not any("ai-ops" in v for v in a.values())
-    extra = {k for k in b if k not in a}
-    assert extra <= {f"{APP}/engine/dev/configmap.yaml", f"{APP}/engine/dev/kustomization.yaml", f"{APP}/autonomy.json"}
-    assert {k: v for k, v in b.items() if k in a and not k.endswith("applicationset.yaml")} == {k: v for k, v in a.items() if not k.endswith("applicationset.yaml")}
-    docs_a = [d for d in yaml.safe_load_all(a[f"{APP}/applicationset.yaml"]) if d]
-    docs_b = [d for d in yaml.safe_load_all(b[f"{APP}/applicationset.yaml"]) if d]
-    assert [d for d in docs_b if "-engine-" not in d["metadata"]["name"]] == docs_a
+def base_render(tmp_path, doc):
+    """The render of the same system by the renderer of the commit this branch started from (before this spec)."""
+    ref = subprocess.run(["git", "merge-base", "main", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+    text = subprocess.run(["git", "show", f"{ref}:templates/gitops-app/scripts/render.py"], cwd=ROOT, capture_output=True, text=True,
+                          check=True).stdout
+    script = tmp_path / "base" / "render_base.py"
+    script.parent.mkdir(parents=True)
+    script.write_text(text)
+    root = tmp_path / "before"
+    write_system(root, doc)
+    p = render(root, script=script)
+    assert p.returncode == 0, p.stdout + p.stderr
+    return generated(root)
+
+
+@pytest.mark.parametrize("doc", [tiny(), tiny_auto(dev={"level": "act"})], ids=["no-autonomy", "autonomy-without-engine"])
+def test_a_system_without_engine_renders_as_before_ac_226_3(tmp_path, doc):  # AC-226.3
+    before = base_render(tmp_path, doc)
+    ok(tmp_path / "now", doc)
+    assert not any("/engine/" in k for k in before)
+    assert generated(tmp_path / "now") == before, "byte for byte as the renderer before this spec wrote it"
+
+
+def split_docs(root, env):
+    """The documents of applications/shop/applicationset-<env>.yaml (split form)."""
+    p = root / APP / f"applicationset-{env}.yaml"
+    assert p.is_file(), f"missing {p.relative_to(root)}"
+    return [d for d in yaml.safe_load_all(p.read_text()) if d]
+
+
+def preserves(d) -> bool:
+    return bool(d["spec"].get("preserveResourcesOnDeletion") or (d["spec"].get("syncPolicy") or {}).get("preserveResourcesOnDeletion"))
 
 
 def test_the_split_form_engine_applicationset_deletes_its_configmap_with_it_ac_226_3(tmp_path):  # AC-226.3
@@ -102,11 +121,12 @@ def test_the_split_form_engine_applicationset_deletes_its_configmap_with_it_ac_2
     for env, c in {"dev": "local", "staging": "home", "prod": "home"}.items():
         doc["environments"][env]["cluster"] = c
     ok(tmp_path, doc)
-    sets = engine_appsets(tmp_path)
-    assert list(sets) == ["shop-engine-dev"]
-    assert not sets["shop-engine-dev"]["spec"].get("preserveResourcesOnDeletion"), "removing engine must delete the ConfigMap"
-    others = [d for d in yaml_docs(tmp_path) if d[1].get("kind") == "ApplicationSet" and "-engine-" not in d[1]["metadata"]["name"]]
-    assert any(d["spec"].get("preserveResourcesOnDeletion") for _, d in others), "the other ApplicationSets keep theirs"
+    docs = split_docs(tmp_path, "dev")
+    engine = [d for d in docs if d["metadata"]["name"] == "shop-engine-dev"]
+    assert len(engine) == 1, "the engine ApplicationSet is in applicationset-dev.yaml"
+    assert not preserves(engine[0]), "removing engine must delete the ConfigMap"
+    others = [d for d in docs if d is not engine[0]]
+    assert others and all(preserves(d) for d in others), "the other ApplicationSets of the file keep their applications"
 
 
 # ---------------- AC-226.5: check mode names the environment ----------------
@@ -259,5 +279,10 @@ def test_environments_in_different_clusters_each_get_their_own_ac_226_8(tmp_path
     ok(tmp_path, cluster_doc({"dev": "local", "staging": "home", "prod": "home"}))
     assert engine_envs(tmp_path) == ["dev", "staging"], "prod shares home with staging, which owns it"
     assert sorted(engine_appsets(tmp_path)) == ["shop-engine-dev", "shop-engine-staging"]
+    for env in ("dev", "staging"):
+        engine = [d for d in split_docs(tmp_path, env) if "-engine-" in d["metadata"]["name"]]
+        assert [d["metadata"]["name"] for d in engine] == [f"shop-engine-{env}"], "in the file of its owner"
+        assert engine[0]["spec"]["template"]["spec"]["destination"]["server"] == "https://kubernetes.default.svc"
+    assert not [d for d in split_docs(tmp_path, "prod") if "-engine-" in d["metadata"]["name"]]
     assert model_text(tmp_path, "dev") == model_text(tmp_path, "staging"), "the same document for every owner (A3)"
     assert check(tmp_path).returncode == 0
