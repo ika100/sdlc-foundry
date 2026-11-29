@@ -5,7 +5,7 @@ This page is for anyone who meets a platform term and wants its plain meaning. E
 ## System
 
 Home: site/src/content/docs/concepts/domain-model.md
-A system is a product: all its components, resources and environments, delivered together. It has one file, `system.yaml`.
+A system is what you deliver as one: all its components, resources and environments. It has one file, `system.yaml`.
 
 ## Component
 

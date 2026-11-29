@@ -31,12 +31,12 @@ What happens in runs and in running systems comes back as data or as a deduplica
 
 | Loop | Signal | Lands in |
 |---|---|---|
-| [Run records](unattended-delivery.md#run-records) (087, 099) | phases, CI rounds, escalations, tokens and cost of every run | the private run store, `cplat platform runs report` |
-| [Agent quality](unattended-delivery.md#agent-metrics) (089) | fix rounds, red CI, review findings, re-plans per agent, shape and model | the run store, `cplat platform runs report --agents` |
-| [Weekly retro](unattended-delivery.md#weekly-retro) (090) | the last complete week against the one before | a `Weekly retro` issue with evidence-checked spec proposals |
-| [Platform failures](unattended-delivery.md#auto-filed-platform-issues) (088) | an escalation with cause `platform`, a `cplat` crash | one issue per signature in `ika100/sdlc-foundry` |
-| [Smoke in dev](unattended-delivery.md#smoke-in-dev) (091) | the spec's `(smoke)` criteria against the deployed service | a `smoke-failure` issue in the service repo |
-| [Firing alerts](adr/038-alert-poll-on-the-gitops-runner.md) (092) | alert rules of the `observability` setting of an environment and `ServiceDown` | an issue with an `env:` label in the owning repo |
+| [Run records](unattended-delivery.md#run-records) | phases, CI rounds, escalations, tokens and cost of every run | the private run store, `cplat platform runs report` |
+| [Agent quality](unattended-delivery.md#agent-metrics) | fix rounds, red CI, review findings, re-plans per agent, shape and model | the run store, `cplat platform runs report --agents` |
+| [Weekly retro](unattended-delivery.md#weekly-retro) | the last complete week against the one before | a `Weekly retro` issue with evidence-checked spec proposals |
+| [Platform failures](unattended-delivery.md#auto-filed-platform-issues) | an escalation with cause `platform`, a `cplat` crash | one issue per signature in `ika100/sdlc-foundry` |
+| [Smoke in dev](unattended-delivery.md#smoke-in-dev) | the spec's `(smoke)` criteria against the deployed service | a `smoke-failure` issue in the service repo |
+| [Firing alerts](adr/038-alert-poll-on-the-gitops-runner.md) | alert rules of the `observability` setting of an environment and `ServiceDown` | an issue with an `env:` label in the owning repo |
 | `/issue:report` | anything a person or agent hits, secrets removed | an issue, filed after your OK |
 
 ## The moving parts

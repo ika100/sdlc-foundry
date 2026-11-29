@@ -340,7 +340,8 @@ def hits(path: Path) -> list[str]:
     for i, line in enumerate(path.read_text().splitlines(), 1):
         if path.suffix == ".md" and rel in HISTORY_SECTIONS and line.startswith("## "):
             skip = any(h in line for h in HISTORY_SECTIONS[rel])
-        if skip or (rel == "docs/DOMAIN-MODEL.md" and line.startswith("|")):
+        # the style guide's Terms table quotes the replaced words it bans (ADR-136)
+        if skip or (rel in ("docs/DOMAIN-MODEL.md", "docs/STYLE-GUIDE.md") and line.startswith("|")):
             continue
         for rx in (OLD_COMMAND, OLD_NOUN):
             m = rx.search(line)
