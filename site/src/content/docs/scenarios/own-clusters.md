@@ -3,7 +3,7 @@ title: "Run your systems on your own cluster"
 description: "One cluster repo installs the shared operators once and lists the systems that run there."
 ---
 
-**Situation.** `shop` and `todo` both run on the same cluster at home. Each system would install its own operators (CloudNativePG, External Secrets, the policy engine), and the two copies would drift. You want one place that owns the cluster's shared parts and says which systems run there.
+**Situation.** `shop` and `todo` both run on one [cluster](/sdlc-foundry/reference/glossary/#cluster) at home. You want one place that owns the cluster's shared operators (CloudNativePG, External Secrets, the policy engine) and lists which [systems](/sdlc-foundry/reference/glossary/#system) run there, so no system installs its own drifting copies.
 
 ## Steps
 
@@ -27,7 +27,7 @@ Install each system, in the cluster repo:
 /cluster:add acme/todo-gitops
 ```
 
-In each system's GitOps repo, set `operators: owner` on every environment in `system.yaml` and render, so the system stops installing its own operators. Merge the system's pull request, then the cluster's.
+In each system's GitOps repo, set `operators: owner` on every [environment](/sdlc-foundry/reference/glossary/#environment) in `system.yaml` and render, so the system stops installing its own operators. Merge the system's pull request, then the cluster's.
 
 ## What you get
 

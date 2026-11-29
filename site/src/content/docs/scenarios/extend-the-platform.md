@@ -3,11 +3,11 @@ title: "Extend the platform"
 description: "Add a new language shape, a resource or an agent through the documented contracts."
 ---
 
-**Situation.** Your team uses Rust or Kotlin, or needs a resource type the platform does not have, such as a search engine.
+**Situation.** Your team uses Rust or Kotlin, or needs a [resource](/sdlc-foundry/reference/glossary/#resource) type the platform does not have, such as a search engine.
 
 ## A new shape
 
-A shape is a registry entry plus a template plus a plugin:
+A [shape](/sdlc-foundry/reference/glossary/#shape) is a registry entry plus a template plus a plugin:
 
 1. Add the entry to `shapes.yml` (id, plugin, template, deployable, detection, runtime defaults: port, probes, numeric user, volumes, resources, metrics path).
 2. Create `templates/<shape>/` (a Copier template with the same `devbox` recipes as the other shapes: `quality`, `test`, `security`, image build).
@@ -19,11 +19,11 @@ Step-by-step with the contract: [Adding a new shape](/sdlc-foundry/guides/add-a-
 
 ## A new resource
 
-Resources are declared under `resources:` in `system.yaml` and implement a **connection contract** (the Secret and environment variables components receive). Add the type to `RESOURCE_TYPES` in `templates/gitops-app/scripts/render.py` plus a manifest function, tests in `tests/cplat`, and an ADR. Components never learn the implementation, so it can later be swapped (a spike evaluated kro this way; see [ADR-020](/sdlc-foundry/reference/adr/020/)).
+Resources are declared under `resources:` in `system.yaml` and implement a **connection contract** (the Secret and [environment](/sdlc-foundry/reference/glossary/#environment) variables [components](/sdlc-foundry/reference/glossary/#component) receive). Add the type to `RESOURCE_TYPES` in `templates/gitops-app/scripts/render.py` plus a manifest function, tests in `tests/cplat`, and an ADR. Components never learn the implementation, so it can later be swapped (a spike evaluated kro this way; see [ADR-020](/sdlc-foundry/reference/adr/020/)).
 
 ## An agent or command
 
-Write `plugins/<name>/agents/<agent>.md` or `commands/<command>.md` with front matter (`description` at most 260 characters because it is loaded into every session), bump the plugin version in `plugin.json` and the marketplace, and keep commands thin: they should run a tested script and relay its output.
+Write `plugins/<name>/agents/<agent>.md` or `commands/<command>.md` with front matter. Keep `description` to 260 characters at most, because it is loaded into every session. Bump the plugin version in `plugin.json` and the marketplace. Keep commands thin: they should run a tested script and relay its output.
 
 ## Contribute it back
 
