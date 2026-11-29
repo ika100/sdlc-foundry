@@ -6,6 +6,12 @@
   --sl-color-accent: #6366f1;
   --sl-color-accent-high: #c7d2fe;
   --sl-color-bg: #0b0d17;
+  --sl-color-text: #d6d9ee;
+  --sl-color-white: #ffffff;
+  --sl-color-text-accent: #a5b4fc;
+  --code-fg: #e4e6f5;
+  --code-bg: #12142a;
+  --sl-color-bg-inline-code: #1a1d38;
   --sl-color-bg-nav: #10121f;
   --sl-color-bg-sidebar: #0d0f1b;
   --brand-1: #4f46e5;
@@ -23,6 +29,12 @@
   --sl-color-accent: #4f46e5;
   --sl-color-accent-high: #3730a3;
   --sl-color-bg: #f8f9fe;
+  --sl-color-text: #23264a;
+  --sl-color-white: #0b0d17;
+  --sl-color-text-accent: #4338ca;
+  --code-fg: #1b1e3d;
+  --code-bg: #eceefb;
+  --sl-color-bg-inline-code: #e8eafa;
   --sl-color-bg-nav: #ffffff;
   --sl-color-bg-sidebar: #f8f9fe;
   --surface: #ffffff;
@@ -93,7 +105,7 @@ h1#_top {
   padding: 0.12em 0.4em;
   border-radius: 0.35rem;
   border: 1px solid var(--sl-color-hairline);
-  background: var(--surface-strong);
+  background: var(--sl-color-bg-inline-code);
   font-size: 0.86em;
 }
 
@@ -309,7 +321,9 @@ header.header {
   line-height: 1.5;
 }
 
-.lead {
+/* the first paragraph of a page is its lead, with or without the class (some pages set it, some do not) */
+.lead,
+.sl-markdown-content > p:first-child {
   font-size: var(--sl-text-lg);
   color: var(--sl-color-gray-2);
   max-width: 48rem;

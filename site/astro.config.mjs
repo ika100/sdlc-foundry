@@ -3,6 +3,7 @@ import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
 import { satteri } from '@astrojs/markdown-satteri';
 import { satteriSampleNotes } from './src/plugins/remark-sample-notes.mjs';
+import { satteriInlineDiagrams } from './src/plugins/rehype-inline-diagrams.mjs';
 
 const description =
   'An agentic SDLC platform: Claude Code agents, slash commands and Copier templates that take a product from idea to Kubernetes via GitOps: secrets, Postgres, OpenTelemetry and Kyverno guard rails are one declaration each.';
@@ -11,8 +12,8 @@ export default defineConfig({
   site: 'https://ika100.github.io',
   base: '/sdlc-foundry',
   trailingSlash: 'always',
-  // Astro 7 renders Markdown with Sätteri, so the sample-marker plugin is an mdast plugin of it
-  markdown: { processor: satteri({ mdastPlugins: [satteriSampleNotes] }) },
+  // Astro 7 renders Markdown with Sätteri: the sample-marker plugin is an mdast plugin, the diagram inliner a hast plugin
+  markdown: { processor: satteri({ mdastPlugins: [satteriSampleNotes], hastPlugins: [satteriInlineDiagrams] }) },
   integrations: [
     starlight({
       title: 'sdlc-foundry',
@@ -24,7 +25,13 @@ export default defineConfig({
       customCss: ['@fontsource-variable/inter', '@fontsource-variable/jetbrains-mono', './src/styles/custom.css'],
       expressiveCode: {
         themes: ['github-dark-default', 'github-light'],
-        styleOverrides: { borderRadius: '0.75rem', codeFontFamily: 'var(--sl-font-mono)', uiFontFamily: 'var(--sl-font)' },
+        styleOverrides: {
+          borderRadius: '0.75rem',
+          codeFontFamily: 'var(--sl-font-mono)',
+          uiFontFamily: 'var(--sl-font)',
+          codeBackground: 'var(--code-bg)',
+          codeForeground: 'var(--code-fg)',
+        },
       },
       // pages written for the site link to their source; pages copied from docs/ set editUrl: false
       editLink: { baseUrl: 'https://github.com/ika100/sdlc-foundry/edit/main/site/' },
