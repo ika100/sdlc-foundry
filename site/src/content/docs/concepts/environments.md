@@ -7,6 +7,8 @@ sidebar:
 
 Each [system](/sdlc-foundry/reference/glossary/#system) has three environments, each in its own namespace `<system>-<env>`. A [component](/sdlc-foundry/reference/glossary/#component) is rendered only for the environments that are keys of its `instances` (default dev only), so a new component never reaches production by accident.
 
+![The dev, staging and prod environments with their settings and how each is promoted to the next](/sdlc-foundry/img/diagrams/environments.svg)
+
 | Environment | Pinned image tag | Moves when |
 |---|---|---|
 | `dev` | `latest` (tracks the service's `main`) | the service's CI publishes |

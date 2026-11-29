@@ -17,6 +17,8 @@ The first part is [Backstage's system model](https://backstage.io/docs/features/
 
 ## Three layers
 
+![System, component, API, resource, instance, environment and cluster, and how they relate](/sdlc-foundry/img/diagrams/domain-model.svg)
+
 ![System model: what it is, where it runs, how it changes](/sdlc-foundry/img/model-system.svg)
 
 - **What it is.** An Owner owns a System. Three kinds of part belong to it:
