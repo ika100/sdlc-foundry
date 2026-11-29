@@ -202,6 +202,7 @@ tasks:
     covers: [AC-225.9]
     parallel_safe: true
     depends_on: [t11]
+    done: true
   - id: l4
     title: "[pr3] Terminal recordings from a real local run with neutral names: cast, GIF, walkthrough chapters"
     files: [site/public/demo/demo-run.cast.gz, docs/img/demo.gif, site/src/components/demo-steps.ts, site/src/components/DemoWalkthrough.astro, site/src/content/docs/get-started/watch-a-run.mdx, site/src/content/docs/index.mdx, README.md, docs/media.yml, docs/specs/225-reader-docs-whose-samples-run-and-that/record/media.md]

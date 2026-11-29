@@ -19,3 +19,5 @@ Results per block (30 marked blocks):
 
 - Blocks: [blocks.md](blocks.md)
 - Pages, statements compared: [get-started](pages-get-started.md), [concepts](pages-concepts.md), [scenarios](pages-scenarios.md), [guides A to M](pages-guides-a-m.md), [guides N to Z](pages-guides-n-z.md), [other pages](pages-other.md)
+
+Later change (PR 3 of the spec): `site/src/content/docs/get-started/local-cluster.md` became `local-cluster.mdx` (Starlight steps, asides and tabs). Its three blocks keep their markers and results from this run: line 21 `manual` (starts, opens and removes a k3d cluster in Docker with your GitHub login), line 40 `illustration` (passed), line 56 `manual` (creates a k3d cluster in Docker with your GitHub login). `blocks.md` lists only pages that exist under the same path at the pinned commit, so these rows moved here.
