@@ -144,6 +144,7 @@ tasks:
     covers: [AC-225.7, AC-225.8]
     parallel_safe: true
     depends_on: [t6, t7]
+    done: true
   - id: d6
     title: "[pr2] Rewrite to the style bar with glossary links: README, landing and the other site pages"
     files: [README.md, site/src/content/docs/index.mdx, site/src/content/docs/compare.md, site/src/content/docs/problem.md, site/src/content/docs/value.md, site/src/content/docs/vision/index.md]
