@@ -103,3 +103,4 @@ None.
 - 2026-11-12 building
 - 2026-11-12 done
 - 2026-11-29 amended: AC-187.8 no longer says point-in-time recovery is not provided; it exists since spec 117 (`/resource:restore --to <time>`), only pooling is not provided
+- 2026-11-29 done: the amendment is built
