@@ -598,3 +598,11 @@ header.header {
   color: var(--sl-color-gray-3);
   font-size: var(--sl-text-sm);
 }
+
+.sl-markdown-content .sample-manual {
+  margin-bottom: -0.5rem;
+  padding: 0.25rem 0.75rem;
+  border-inline-start: 3px solid var(--sl-color-accent);
+  color: var(--sl-color-gray-2);
+  font-size: var(--sl-text-sm);
+}

@@ -34,6 +34,7 @@ Read the left column as "what the system is" and the grid as "where each part ru
 
 Everything in the first two layers is declared in one file, `applications/<system>/system.yaml` in the system's [GitOps repository](/sdlc-foundry/concepts/gitops-model/). Versions are never in it.
 
+<!-- sample: fast -->
 ```yaml title="applications/todo/system.yaml"
 system: todo
 owner: team-todo

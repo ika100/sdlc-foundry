@@ -112,6 +112,7 @@ Everything runs from Claude Code. If you want an overview, `/platform:ui` opens 
 <div class="split">
 <div>
 
+{/* sample: illustration */}
 ```yaml title="applications/shop/system.yaml"
 # abbreviated: /component:add fills in port, probes, user and resources from the component type's defaults
 system: shop
@@ -150,7 +151,7 @@ From that file the platform renders, per environment: Deployments with numeric n
 
 <CardGrid>
   <Card title="Scaffold any shape" icon="document">
-    `/component:new` creates Python, Java, Go and Next.js services, libraries and the GitOps repo from tested templates, with CI, Dockerfile, devbox recipes and agent instructions. [Shapes](/sdlc-foundry/reference/shapes/)
+    `/component:new` creates Python, Java, Go, TypeScript, .NET and Next.js services and websites, libraries and the GitOps repo from tested templates, with CI, Dockerfile, devbox recipes and agent instructions. [Shapes](/sdlc-foundry/reference/shapes/)
   </Card>
   <Card title="Agent pipeline" icon="random">
     `/component:spec`, `/component:plan` and `/component:build` go from an approved spec to failing acceptance tests, code that passes them, a check against every criterion and a pull request, with the right agents for each shape. [Agents model](/sdlc-foundry/guides/agents/)
@@ -162,7 +163,7 @@ From that file the platform renders, per environment: Deployments with numeric n
     External Secrets Operator creates and reads secrets in the cluster; generated passwords never leave it. [Secrets](/sdlc-foundry/concepts/secrets/)
   </Card>
   <Card title="Resources and observability" icon="seti:db">
-    Postgres via CloudNativePG; OpenTelemetry collector with optional Grafana dev stack. [Resources](/sdlc-foundry/concepts/addons/)
+    Postgres via CloudNativePG, buckets, caches and brokers; OpenTelemetry collector with optional Grafana dev stack. [Resources](/sdlc-foundry/concepts/addons/)
   </Card>
   <Card title="Guard rails" icon="seti:lock">
     Kyverno policies for the platform's own conventions, checked before merge; pinned Actions, scanned images and SBOMs. [Guard rails](/sdlc-foundry/concepts/guard-rails/)

@@ -16,6 +16,7 @@ An environment backup is not a consistent database backup: it copies files of a 
 
 ## Declare it
 
+<!-- sample: illustration -->
 ```yaml
 environments:
   prod:

@@ -31,9 +31,9 @@ You describe a system in a few sentences and a handful of declarations. The plat
 |---|---|
 | Done (v1) | Shape registry, Python, Java, Go and Next.js templates, per-shape agents, GitOps repo with ApplicationSets and promotion |
 | Done (v2) | GitOps repo owns all manifests, Gateway API exposure, tested `cplat` CLI, native multi-arch builds, end-to-end test in CI, `doctor` and `status` |
-| Done (v2.1 and later) | External Secrets, supply-chain hardening, Postgres and OpenTelemetry resources, Kyverno guard rails, report-issue feedback loop, designed web starter UI, open source |
-| Next | Real multi-environment and multi-cluster guidance, OpenTelemetry SDK for Go services, more shapes through the documented extension contract, release automation |
-| Later, if asked | Backups and pooling for the Postgres resource, per-framework alert rules, additional UI stacks for observability |
+| Done (v2.1 and later) | Backups and point-in-time restore, cache, broker and bucket resources, a cluster repository for shared operators, TypeScript, Java library and .NET shapes, platform releases and fleet updates, per-environment autonomy, External Secrets, supply-chain hardening, Postgres and OpenTelemetry resources, Kyverno guard rails, report-issue feedback loop, designed web starter UI, open source |
+| Next | OpenTelemetry SDK for Go services, more shapes through the documented extension contract |
+| Later, if asked | Pooling for the Postgres resource, per-framework alert rules, additional UI stacks for observability |
 
 The roadmap is a direction, not a promise; priorities follow what real users report through [issues](https://github.com/ika100/sdlc-foundry/issues).
 

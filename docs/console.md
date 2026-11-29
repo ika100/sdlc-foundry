@@ -113,6 +113,7 @@ A button runs one slash command through `cplat headless` in the right clone: app
 
 Choose channels in `~/.config/sdlc-foundry/notify.yaml` (shown under **Menu → Settings**):
 
+<!-- sample: illustration -->
 ```yaml
 preset: recommended          # GitHub and desktop for decisions and alerts
 events:                      # approve answer escalation promote alert smoke run-done retro

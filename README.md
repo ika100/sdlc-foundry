@@ -29,7 +29,7 @@
 
 *A real run on public demo repos ([demo-taskboard-api](https://github.com/ika100/demo-taskboard-api), [demo-taskboard-gitops](https://github.com/ika100/demo-taskboard-gitops)), with every wait cut: [about 30 minutes of work](docs/BASELINES.md#the-2026-11-03-demo-run) shown in 4. The ship run stops once to ask about a formatter change to the acceptance tests; that is part of the run, not edited out.*
 
-You describe what you want in Claude Code; sdlc-foundry scaffolds the repositories (Python, Java, Go and Next.js services, plus one GitOps repository per system), turns your sentence into a spec with acceptance criteria, builds it test-first, merges it on green CI and lets Argo CD deploy it. Every Kubernetes manifest is rendered from one declarative file, `system.yaml`.
+You describe what you want in Claude Code; sdlc-foundry scaffolds the repositories (Python, Java, Go, TypeScript, .NET and Next.js components, plus one GitOps repository per system), turns your sentence into a spec with acceptance criteria, builds it test-first, merges it on green CI and lets Argo CD deploy it. Every Kubernetes manifest is rendered from one declarative file, `system.yaml`.
 
 ## Why
 
@@ -47,7 +47,7 @@ You need Claude Code, `git` and a logged-in `gh`, `uv`, [devbox](https://www.jet
 /plugin install starter@sdlc-foundry
 ```
 
-`starter` installs `shared`, `system`, `component` and `platform`; each plugin can be installed alone (for example `component`, which brings `shared`); plugins bring their dependencies from Claude Code 2.1.311 (`claude update`).
+`starter` installs <!-- generated: starter -->`shared`, `system`, `component` and `platform`<!-- /generated: starter -->; each plugin can be installed alone (for example `component`, which brings `shared`); plugins bring their dependencies from Claude Code 2.1.311 (`claude update`).
 
 Restart Claude Code, run `/platform:doctor`, then:
 

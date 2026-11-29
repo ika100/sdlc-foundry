@@ -133,3 +133,6 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [132](132-fix-entries-name-their-cause.md) | A platform fix entry names its cause in a closing Caused by: line; change-quality derives the change-failure rate from it |
 | [133](133-pytest-testmon-and-pytest-impact-are-not-adopted.md) | pytest-testmon and pytest-impact are rejected: change-aware test selection is built natively (spec 212, ADR-123) |
 | [134](134-codebase-memory-mcp-is-not-adopted.md) | Codebase-Memory MCP is rejected: in a live A/B the agents did not use it and no gain was measurable |
+| [135](135-doc-sample-markers.md) | Shell, console and YAML blocks on reader pages carry a sample marker comment; fast blocks run in the fast suite, e2e blocks in the cluster e2e |
+| [136](136-reader-page-readability-bar.md) | check-docs.py holds reader pages to 35/20/100-word sentence/mean/paragraph limits, a 2-sentence/50-word lead, a replaced-term list and glossary first-use links |
+| [137](137-themed-diagrams-inlined-at-build.md) | Diagrams are committed SVGs using theme variables, inlined into the page at build time; no view-time renderer |

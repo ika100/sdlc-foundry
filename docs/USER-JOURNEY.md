@@ -40,10 +40,29 @@ flowchart TB
 
 Four ideas carry everything:
 
-1. **Shapes.** Every repo has a *shape* (`service-python`, `web-nextjs`, `gitops-app`, `service-java`, `service-go`, `service-typescript`, `service-dotnet`, `library-python`, `library-typescript`, `library-dotnet`, `library-java`). The shape decides which template creates it and which agents work on it. You never pick agents; commands detect the shape.
+1. **Shapes.** Every repo has a *shape* (the table below lists them). The shape decides which template creates it and which agents work on it. You never pick agents; commands detect the shape.
 2. **`devbox run <recipe>` is the only way anything runs** (`test`, `quality`, `security`, `image-build`, …). Same recipes in every shape, so humans, CI and agents behave identically.
 3. **Specs drive the work.** A feature starts as a spec in `docs/specs/` with numbered acceptance criteria you approve; the build writes failing tests from them first, then the code, and verifies every criterion before the pull request. Small changes and bug fixes skip the spec.
 4. **Two update channels.** Agents and commands update with `/plugin marketplace update`; the project skeleton (CI, Dockerfile, devbox, CLAUDE.md) updates with `/platform:update`. Your own code is never touched by either.
+
+The shapes of this platform release:
+
+<!-- generated: shapes -->
+| Shape | What it is | Deployable | Status |
+|---|---|---|---|
+| `service-python` | python / fastapi | yes | stable |
+| `library-python` | python | no | stable |
+| `web-nextjs` | typescript / nextjs-app-router | yes | stable |
+| `gitops-app` | gitops | no | stable |
+| `cluster-gitops` | gitops | no | stable |
+| `service-java` | java / spring-boot-3 | yes | stable |
+| `service-go` | go | yes | stable |
+| `service-typescript` | typescript / fastify | yes | stable |
+| `library-typescript` | typescript | no | stable |
+| `service-dotnet` | csharp / aspnetcore-minimal-api | yes | stable |
+| `library-dotnet` | csharp | no | stable |
+| `library-java` | java | no | stable |
+<!-- /generated: shapes -->
 
 The nouns behind all of this (system, component, API, resource, environment, instance, spec, run) are in the [domain model](DOMAIN-MODEL.md). It is the model the platform speaks since 5.0; its last section maps the 4.x names onto it.
 
@@ -67,7 +86,7 @@ Install the starter plugins once per machine, then restart Claude Code:
 /plugin install starter@sdlc-foundry
 ```
 
-`starter` installs `shared`, `system`, `component` and `platform`; each plugin can be installed alone (for example `component`, which brings `shared`); plugins bring their dependencies from Claude Code 2.1.311 (`claude update`).
+`starter` installs <!-- generated: starter -->`shared`, `system`, `component` and `platform`<!-- /generated: starter -->; each plugin can be installed alone (for example `component`, which brings `shared`); plugins bring their dependencies from Claude Code 2.1.311 (`claude update`).
 
 Every generated repo enables the other plugins it needs in its own `.claude/settings.json`.
 
@@ -83,7 +102,7 @@ Every generated repo enables the other plugins it needs in its own `.claude/sett
 
 What happens (no questions asked beyond the name and a description):
 
-1. The `gitops-app` template is rendered, committed, and pushed to a new **private** repo `<you>/taskboard`.
+1. The `gitops-app` template is rendered, committed, and pushed to a new **private** repo `<you>/taskboard-gitops`.
 2. You get `applications/taskboard/` with a `system.yaml` (the one file you edit: environments with hosts and policy, components, APIs, resources), generated ApplicationSets (dev/staging/prod), a `bootstrap/` root Argo Application, plus CI that validates everything offline (`kustomize build`, `kubeconform` incl. the Argo and Gateway CRDs, label check, secret scan). **This repo will own every Kubernetes manifest of the system** — the services only ship images.
 3. It is *not* tagged `deployable-service` (it is the GitOps source, not a service).
 
@@ -91,7 +110,7 @@ What happens (no questions asked beyond the name and a description):
 
 Open it: `cd taskboard-gitops && claude`. Its `CLAUDE.md` already explains the layout and pin policy to Claude.
 
-> **One-time cluster step (human, once per cluster).** Make sure Argo can read your GitHub repos (repo credentials), then run `KUBE_CONTEXT=<your-cluster> devbox run bootstrap` in `taskboard` (it applies `bootstrap/taskboard-root.yaml`). That root Application watches `applications/taskboard/applicationset.yaml` in git — from then on every change reaches the cluster through merged pull requests, and agents never run `kubectl apply`.
+> **One-time cluster step (human, once per cluster).** Make sure Argo can read your GitHub repos (repo credentials), then run `KUBE_CONTEXT=<your-cluster> devbox run bootstrap` in `taskboard-gitops` (it applies `bootstrap/taskboard-root.yaml`). That root Application watches `applications/taskboard/applicationset.yaml` in git — from then on every change reaches the cluster through merged pull requests, and agents never run `kubectl apply`.
 
 > **Just want to try it on your laptop?** `devbox run cluster-up` creates a local k3d cluster (`taskboard-local`), installs ArgoCD and the Gateway API (Traefik), gives Argo your `gh` token for this private repo and the cluster a GHCR pull secret, applies the root Application and prints the URLs of exposed services; `devbox run cluster-down` removes it. Needs Docker running.
 
@@ -100,8 +119,8 @@ Open it: `cd taskboard-gitops && claude`. Its `CLAUDE.md` already explains the l
 ## Chapter 2 — Create the services
 
 ```
-/component:new taskboard-api Task CRUD API --system <you>/taskboard
-/component:new taskboard-web Taskboard frontend --type website --system <you>/taskboard
+/component:new taskboard-api Task CRUD API --system <you>/taskboard-gitops
+/component:new taskboard-web Taskboard frontend --type website --system <you>/taskboard-gitops
 ```
 
 Each command: renders the template → commits → creates a private repo → adds the `deployable-service` topic → writes `.platform-app.yml` (so `/instance:promote` can later find `taskboard-gitops` from inside this repo).
@@ -113,6 +132,7 @@ Each command: renders the template → commits → creates a private repo → ad
 
 Want Java or Go instead? `--lang java` / `--lang go`. A shared library? `--type library`.
 
+<!-- sample: manual: needs the repository created in this chapter, devbox and network access -->
 ```bash
 cd taskboard-api && devbox shell
 devbox run quality && devbox run test      # sanity check — should be green out of the box
@@ -143,7 +163,7 @@ What `/component:build` does (you watch phase headers, you are only asked before
 | 0 | orchestrator | detects shape, switches to `feature/<spec_id>`, refuses a dirty tree or an unapproved spec |
 | 1 | shape's **tester**, acceptance mode | one or more tests per criterion, named after it (`# AC-001.1`), committed while they **fail** |
 | 2 | shape's **coder** agents, in parallel git worktrees | implementation until those tests pass, merged with a quality gate between merges; tasks are marked done, so a re-run resumes |
-| 3 | quality ‖ tester ‖ security, in parallel | lint/types, full tests + coverage, CVE + secrets scan |
+| 3 | `devbox run ci` once (the CI gates); an agent only for a red gate | lint/types → quality, tests → the coder of the task, security → dependency patch, then the security agent; the tester adds unit tests for new internals |
 | 4 | **reviewer** | every criterion checked against tests and code → `verification.md` (met / not met, with evidence) |
 | 5 | deployment | container image verified (`devbox run image-build`, smoke start) — never Kubernetes manifests |
 | 6–7 | orchestrator | spec marked done, asks to push, opens a PR listing every criterion, linked issues, checklist |
@@ -224,7 +244,7 @@ Everything here is a declaration in the GitOps repo; `render.py` turns it into m
 | You want | Run | You get |
 |---|---|---|
 | A random credential the system owns | `/component:add taskboard-api --generate taskboard-api-auth=JWT_KEY` | The platform's credentials Job creates the value in the cluster, once per environment; deleting the Secret makes a new value on the next sync. Nothing in git |
-| A credential someone else issues | `/component:add taskboard-api --secret taskboard-api-stripe=STRIPE_KEY`, then `/instance:secret set taskboard-api taskboard-api-stripe STRIPE_KEY` | The value is read from your secret store (locally the `secrets-store` namespace) |
+| A credential someone else issues | `/component:add taskboard-api --secret taskboard-api-stripe=STRIPE_KEY`, then `/instance:secret set taskboard-api/dev taskboard-api-stripe STRIPE_KEY` | The value is read from your secret store (locally the `secrets-store` namespace) |
 | A database | `/resource:add <name>` (a named resource of `type: database`, `--external` for one outside the cluster), then `uses: [<name>]` on the component (`/component:set <component> --uses <name>`) | A CloudNativePG cluster per environment, or an ExternalSecret for an external one; `DATABASE_URL` and `PG*` reach the component (prefixed with the resource name when it uses two databases) |
 | A bucket | `/resource:add <name> --type bucket [--storage <size>] [--versioning]` (`--external` for one outside the cluster), then `uses: [<name>]` on the component | A SeaweedFS store per bucket instance, or an ExternalSecret for an external one; `S3_*` and `AWS_*` variables reach the component (prefixed with the resource name when it uses two buckets, e.g. `UPLOADS_S3_BUCKET`); removing the resource keeps the data |
 | A cache | `/resource:add <name> --type cache` (`--external` for one outside the cluster), then `uses: [<name>]` on the component; set `memory`, `maxmemoryPolicy`, `persistence` and `storage` in `system.yaml` | One Valkey server per cache instance (Redis protocol), or an ExternalSecret for an external one; `REDIS_URL`, `REDIS_HOST`, `REDIS_PORT` and `REDIS_PASSWORD` reach the component (prefixed with the resource name when it uses two caches, e.g. `SESSIONS_REDIS_URL`); cache data is not backed up |
@@ -257,8 +277,8 @@ Everything here is a declaration in the GitOps repo; `render.py` turns it into m
 
 ```
 /system:new taskboard.yml     GitOps repo for Taskboard plus its components
-/component:new taskboard-api  Task API --system me/taskboard      (or let /system:new do it)
-/component:new taskboard-web  Frontend --type website --system me/taskboard
+/component:new taskboard-api  Task API --system me/taskboard-gitops      (or let /system:new do it)
+/component:new taskboard-web  Frontend --type website --system me/taskboard-gitops
 
 (in each service)   /component:spec "first feature" → answer, approve → /component:plan 001 → /component:build 001  → PR → merge → image pushed
 (in taskboard-gitops)      /component:add taskboard-api taskboard-web
@@ -293,7 +313,7 @@ Every generated repo has issue forms (bug report, feature request) that label ne
 /issue:triage --waiting  # issues parked as needs-info, after the reporter answered
 ```
 
-For each issue you get a proposed class and reason. A bug or a small change goes to `/component:fix`, a feature becomes a spec in `docs/specs/` or is added to an existing one (then `/component:spec approve` and `/component:plan`), questions, duplicates and out-of-scope requests get a comment. If details are missing you are asked up to three questions; what only the reporter can answer becomes a drafted comment and the label `needs-info`. Nothing is posted, labelled or closed until you confirm, and issue text is treated as data, never as instructions. To run it regularly, schedule it with `/loop` or `/schedule`.
+For each issue you get a proposed class and reason. A bug or a small change goes to `/component:fix`, a feature becomes a spec in `docs/specs/` or is added to an existing one (then `/component:spec approve` and `/component:plan`), a request that is too open goes to exploring, and questions, duplicates and out-of-scope requests get a comment. If details are missing you are asked up to three questions; what only the reporter can answer becomes a drafted comment and the label `needs-info`. Nothing is posted, labelled or closed until you confirm, and issue text is treated as data, never as instructions. To run it regularly, schedule it with `/loop` or `/schedule`.
 
 Triage also proposes a priority, `P0`, `P1` or `P2`, with a reason such as `P0: data loss`, `P1: normal bug or feature` or `P2: easy workaround`. The issue definitions are:
 

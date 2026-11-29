@@ -15,6 +15,7 @@ Create the cluster repo once:
 
 Give its CI read access to the system repos (`gh secret set SYSTEMS_TOKEN -R acme/home`, a fine-grained token with Contents: read), then bootstrap the cluster once from the new repo:
 
+<!-- sample: manual: bootstraps a real cluster with a read-only token -->
 ```bash
 KUBE_CONTEXT=home REPO_TOKEN=<read-only token> devbox run bootstrap
 ```
@@ -22,8 +23,8 @@ KUBE_CONTEXT=home REPO_TOKEN=<read-only token> devbox run bootstrap
 Install each system, in the cluster repo:
 
 ```text
-/cluster:add acme/shop
-/cluster:add acme/todo
+/cluster:add acme/shop-gitops
+/cluster:add acme/todo-gitops
 ```
 
 In each system's GitOps repo, set `operators: owner` on every environment in `system.yaml` and render, so the system stops installing its own operators. Merge the system's pull request, then the cluster's.
