@@ -166,6 +166,13 @@ def no_run_environment(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_launcher_platform(monkeypatch):
+    """#1135: the dispatcher prefers the platform checkout cplat runs from; a test never sees the checkout it runs in."""
+    import dispatch_platform
+    monkeypatch.setattr(dispatch_platform, "LAUNCHER", None)
+
+
+@pytest.fixture(autouse=True)
 def isolated_state_home(monkeypatch, tmp_path_factory):
     """Spec 167: the repo merge lock lives under the state home; a test never takes the developer's real lock, and tests in
     parallel never wait for each other's. Tests that need their own state home set XDG_STATE_HOME after this."""

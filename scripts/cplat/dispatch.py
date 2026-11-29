@@ -493,6 +493,8 @@ def _run(ns: argparse.Namespace) -> int:
     if v == "sensor":
         return _sensor(ns.action)
     if v == "start":
+        if dispatch_platform.is_platform(dispatch_platform.LAUNCHER):
+            os.environ.setdefault("CPLAT_PLATFORM", str(dispatch_platform.LAUNCHER))   # units run this platform, not the repo's checkout (#1135)
         if ns.detach:
             if ns.once:
                 raise ds.ItemRefused("--detach and --once cannot be combined")
