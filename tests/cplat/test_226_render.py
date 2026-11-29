@@ -57,7 +57,7 @@ def test_an_applicationset_named_system_engine_env_syncs_the_directory_into_ai_o
     s = sets["shop-engine-dev"]
     assert s["metadata"]["namespace"] == "argocd"
     t = s["spec"]["template"]
-    assert t["metadata"]["name"] == "shop-engine-dev" and "resources-finalizer.argocd.argoproj.io" in t["metadata"]["finalizers"]
+    assert t["metadata"]["name"] == "shop-engine-dev" and t["metadata"]["finalizers"] == ["resources-finalizer.argocd.argoproj.io"]
     assert t["spec"]["source"]["path"] == f"{APP}/engine/dev" and t["spec"]["source"]["targetRevision"] == "main"
     assert t["spec"]["destination"]["namespace"] == "ai-ops"
     assert t["spec"]["syncPolicy"]["automated"] == {"prune": True, "selfHeal": True}
@@ -83,10 +83,14 @@ def test_removing_engine_removes_the_configmap_and_its_directory_ac_226_3(tmp_pa
     assert check(tmp_path).returncode == 0
 
 
+BEFORE = "v5.31.0"   # the last release without spec 226
+
+
 def base_render(tmp_path, doc):
-    """The render of the same system by the renderer of the commit this branch started from (before this spec)."""
-    ref = subprocess.run(["git", "merge-base", "main", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
-    text = subprocess.run(["git", "show", f"{ref}:templates/gitops-app/scripts/render.py"], cwd=ROOT, capture_output=True, text=True,
+    """The render of the same system by the renderer of the last release before this spec (v5.31.0), pinned like
+    resources_fixtures pins v5.0.0: a `main` branch need not exist in the checkout (CI has none), and after the merge
+    `merge-base main HEAD` would be this spec's own commit."""
+    text = subprocess.run(["git", "show", f"{BEFORE}:templates/gitops-app/scripts/render.py"], cwd=ROOT, capture_output=True, text=True,
                           check=True).stdout
     script = tmp_path / "base" / "render_base.py"
     script.parent.mkdir(parents=True)
