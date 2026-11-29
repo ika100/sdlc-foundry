@@ -8,17 +8,12 @@ import core
 PLUGINS = core.PLATFORM_ROOT / "plugins"
 
 
-@pytest.mark.parametrize("plugin", ["svc", "svc-java", "svc-go", "web"])
+@pytest.mark.parametrize("plugin", ["svc", "svc-go"])   # #1116 retired the rule in the svc-java and web testers (W47 retro: unused)
 def test_the_tester_scopes_acceptance_assertions_to_the_features_region(plugin):
     text = (PLUGINS / plugin / "agents/tester.md").read_text()
     accept = text[text.index("## Acceptance mode"):]
     assert "test id" in accept and "landmark" in accept and "whole page" in accept
     assert "navigation" in accept and "footer" in accept
-
-
-def test_the_web_tester_names_the_locators():
-    text = (PLUGINS / "web/agents/tester.md").read_text()
-    assert "data-testid" in text and "getByRole('main')" in text
 
 
 def test_the_reviewer_flags_template_owned_layout_the_spec_does_not_ask_for():
