@@ -48,17 +48,17 @@ media:
     shows: "/platform:ui: the How it works page with the eight stages"
     version: 5.7.0
     date: 2026-11-04
-  # the demo run (README, Watch a run); replaced by the new recording
-  - path: docs/img/demo.gif
-    kind: screenshot
-    shows: "/system:new, devbox run cluster-up, /component:spec, /component:ship and curl against the new endpoint in dev, sped up"
-    version: 5.7.0
-    date: 2026-11-03
+  # the local demo run (README, Watch a run, the landing page), recorded in ~/work with the owner demo-org
   - path: site/public/demo/demo-run.cast.gz
     kind: recording
-    shows: "/system:new, devbox run cluster-up, /component:spec, /component:ship and curl against the new endpoint in dev"
-    version: 5.7.0
-    date: 2026-11-03
+    shows: "cplat system new taskboard.yaml --no-github --org demo-org, cplat system set --env dev --observability lgtm, devbox run render, WITH_ARGO=0 devbox run cluster-up, docker build, k3d image import, devbox run pin, kubectl apply -k, curl of both health endpoints, cplat system status"
+    version: 5.30.0
+    date: 2026-11-29
+  - path: docs/img/demo.gif
+    kind: recording
+    shows: "cplat system new taskboard.yaml --no-github --org demo-org, cplat system set --env dev --observability lgtm, devbox run render, WITH_ARGO=0 devbox run cluster-up, docker build, k3d image import, devbox run pin, kubectl apply -k, curl of both health endpoints, cplat system status; the same recording as a GIF, 1.25 times faster"
+    version: 5.30.0
+    date: 2026-11-29
   - path: site/public/demo/shots/web.png
     kind: screenshot
     shows: "the taskboard web UI in prod in a browser"
