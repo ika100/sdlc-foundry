@@ -167,6 +167,7 @@ tasks:
     covers: [AC-225.10, AC-225.11]
     parallel_safe: true
     depends_on: [e2]
+    done: true
   - id: t9
     title: "[pr3] Media rule (alt text, docs/media.yml, recording scan) and scrub-recording.py; list the images that stay (advisory)"
     files: [scripts/docmedia.py, scripts/check-docs.py, scripts/scrub-recording.py, docs/media.yml]
