@@ -131,6 +131,7 @@ tasks:
     covers: [AC-225.7, AC-225.8]
     parallel_safe: true
     depends_on: [t6, t7]
+    done: true
   - id: d4
     title: "[pr2] Rewrite to the style bar with glossary links: docs guides A to M"
     files: [docs/ADOPTING.md, docs/ARCHITECTURE.md, docs/BACKUP-AND-RESTORE.md, docs/CLUSTERS.md, docs/DOMAIN-MODEL.md, docs/HOW-IT-WORKS.md, docs/autonomy.md, docs/console.md, docs/dispatch.md]
