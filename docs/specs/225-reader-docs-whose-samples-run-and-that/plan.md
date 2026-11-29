@@ -193,7 +193,7 @@ tasks:
     depends_on: [t8]
   - id: l1
     title: "[pr3] Quickstart and local-cluster page: Starlight steps, asides and macOS/Linux tabs"
-    files: [docs/QUICKSTART.md, site/src/content/docs/get-started/local-cluster.md, site/src/content/docs/get-started/local-cluster.mdx, tests/cplat/test_161_docs.py]
+    files: [docs/QUICKSTART.md, site/src/content/docs/get-started/local-cluster.md, site/src/content/docs/get-started/local-cluster.mdx, tests/cplat/test_161_docs.py, tests/cplat/test_174_plugin_deps.py]
     covers: [AC-225.9]
     parallel_safe: true
     depends_on: [t11]
@@ -501,7 +501,7 @@ Reader pages in every task: `README.md`, the `docs/` guides that the site publis
 
 **Implementation notes:**
 - `custom.css`: literal hex values in both theme blocks for the variables `contrast.mjs` reads, including `--code-fg` and `--code-bg`. Keep the brand indigo and violet, and tune them until `themePairs` passes. Keep `@fontsource-variable/*`, with no font host.
-- `astro.config.mjs`: `expressiveCode.styleOverrides.codeBackground` and `codeForeground` as in design.md, the copy button on (the default; do not disable `frames`), and `markdown.rehypePlugins: [rehypeInlineDiagrams]` next to t2's remark plugin.
+- `astro.config.mjs`: `expressiveCode.styleOverrides.codeBackground` and `codeForeground` as in design.md, the copy button on (the default; do not disable `frames`), and `satteriInlineDiagrams` in `satteri({ hastPlugins: [...] })` next to t2's mdast plugin (Astro 7 with Sätteri has no `markdown.rehypePlugins`).
 - `rehype-inline-diagrams.mjs`: for `img` elements whose `src` ends in `/img/diagrams/<name>.svg`, read `docs/img/diagrams/<name>.svg`, strip the XML prolog, and set `role="img"`, `aria-label` (the alt) and `<title>`. Throw on a missing file or an SVG with `<script>` or an external reference.
 - No new npm dependency, so the lock file stays untouched.
 
@@ -509,7 +509,7 @@ Reader pages in every task: `README.md`, the `docs/` guides that the site publis
 
 ## l1 — [pr3] Quickstart and local cluster: steps, asides, tabs
 
-**Files:** docs/QUICKSTART.md, site/src/content/docs/get-started/local-cluster.md (removed), site/src/content/docs/get-started/local-cluster.mdx (new), tests/cplat/test_161_docs.py
+**Files:** docs/QUICKSTART.md, site/src/content/docs/get-started/local-cluster.md (removed), site/src/content/docs/get-started/local-cluster.mdx (new), tests/cplat/test_161_docs.py, tests/cplat/test_174_plugin_deps.py
 **Covers:** AC-225.9
 **Goal:** the numbered steps of both pages render as Starlight steps, prerequisites, warnings and failure hints as asides, and alternative macOS and Linux commands as tabs.
 
@@ -520,7 +520,7 @@ Reader pages in every task: `README.md`, the `docs/` guides that the site publis
   - put the macOS and Linux alternatives (Docker, devbox install) in `<!-- tabs -->` regions;
   - keep the `## N. … (N minutes)` headings and `**You will see**`.
 - `local-cluster.mdx`: the same content with the pr1 markers as `{/* */}`, using `<Steps>`, `:::note`/`:::caution`/`:::tip` and `<Tabs>`/`<TabItem>` directly. The front matter and slug are unchanged.
-- `test_161_docs.py`: change only the expected path `site/src/content/docs/get-started/local-cluster.md` to `.mdx` (AC-161.1 page list). Nothing else in it changes.
+- `test_161_docs.py` (AC-161.1 page list and the AC-161.10 list) and `test_174_plugin_deps.py` (`PAGES`): change only the path `site/src/content/docs/get-started/local-cluster.md` to `.mdx`. Nothing else in them changes.
 - `docsamples_run.py --mode fast` and `check-docs.py --strict` must still pass on both pages.
 
 **Done when:** the acceptance tests for AC-225.9 (quickstart and local-cluster part) pass, `test_161_docs.py` passes, and the built pages contain `sl-steps`, `starlight-aside` and `starlight-tabs`.
