@@ -101,13 +101,14 @@ def build_tests(root: Path, ref: str, task: str | None, load: bool, base: str | 
         import red_scope
         doc["red"] = True
         doc["amended"] = red_scope.amended(sp)
+        doc["partial"] = red_scope.partly_delivered(sp)
         if not quiet_red.runs_pytest(root):
             doc["reason"] = "test-fast does not run pytest"
         else:
             doc["files"] = sorted({f for fs in trace.values() for f in fs if matches(f, globs)})
             if doc["files"]:
                 doc["args"] = list(doc["files"])
-                scoped = f"--spec {shlex.quote(sp.id)} " if doc["amended"] else ""
+                scoped = f"--spec {shlex.quote(sp.id)} " if doc["amended"] or doc["partial"] else ""
                 doc["command"] = f"cplat quiet test-fast --red {scoped}-- " + shlex.join(doc["args"])
             else:
                 doc["reason"] = "no acceptance test files test-fast runs"

@@ -29,7 +29,7 @@ What happens in runs and in running systems comes back as data or as a deduplica
 ```mermaid
 flowchart LR
   subgraph Claude["Claude Code (your machine)"]
-    C["slash commands<br/>/shared /svc /gitops /app"]
+    C["slash commands<br/>/system /component /instance /resource /platform"]
     A["agents<br/>coder, tester, …"]
   end
   S["scripts/cplat (tested Python)<br/>component new · platform update · component add · instance promote · system status · platform doctor"]
@@ -122,7 +122,7 @@ Git holds only references. `system.yaml` `secrets:` becomes Secrets: `generate: 
 
 ### Resources (Postgres)
 
-`/resource:add postgres` declares a database for the application; a service opts in with `uses: [postgres]` (`/component:add <svc> --uses postgres`). The platform renders a CloudNativePG `Cluster` for each environment where a service uses it and injects `DATABASE_URL` and `PG*` from the operator's Secret. Removing the resource never deletes the data; backups and pooling are not provided. Details: ADR-020.
+`/resource:add postgres` declares a database for the application; a service opts in with `uses: [postgres]` (`/component:add <svc> --uses postgres`). The platform renders a CloudNativePG `Cluster` for each environment where a service uses it and injects `DATABASE_URL` and `PG*` from the operator's Secret. The same command declares a `bucket`, `cache` or `broker` (`--type`). Removing the resource never deletes the data; connection pooling is not provided. Database and environment backups, with restore to a point in time, are in [BACKUP-AND-RESTORE.md](BACKUP-AND-RESTORE.md). Details: ADR-020.
 
 ### Observability (OpenTelemetry)
 

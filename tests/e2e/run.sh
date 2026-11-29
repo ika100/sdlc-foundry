@@ -37,6 +37,7 @@
 # removes every scaling object (AC-120.27). Time budget: the scaling steps take at most 13 minutes in the log (the scale-down is the floor, a
 # bounded background watcher overlaps it with the status, cpu, doctor and refusal steps), KEDA at cluster-up and the worker image at most
 # 1.5 minutes more; the e2e job has 90 minutes.
+# The last core step runs every `e2e` block of the reader pages in page order against this system (the doc sample runner, spec 225).
 # It exercises: cplat system new, resource add, component ship, instance promote|secret|verify, the templates'
 # Dockerfiles (non-root numeric user, read-only filesystem), render.py on system.yaml, the generated
 # Deployment/Service/HTTPRoute against a real API server, and the Gateway API on k3s' Traefik.
@@ -2145,6 +2146,15 @@ esac
 
 step "End the ship run"
 (cd "$api_repo" && $cplat component ship finish)
+
+step "Doc blocks of the reader pages (e2e markers)"
+# spec 225: every `e2e` block of the reader pages runs in page order against this system (e2e-api, localhost:$port)
+doc_log="$work/doc-blocks.log"
+export LOCAL_CLUSTER=$cluster WITH_ARGO=0 REGISTRY_PORT=$regport
+doc_rc=0
+uv run -q --with-requirements "$root/requirements-test.txt" python "$root/scripts/docsamples_run.py" --mode e2e --work "$work" --system e2e --port "$port" > "$doc_log" 2>&1 || doc_rc=$?
+cat "$doc_log"
+[ "$doc_rc" = 0 ] || fail "doc block $(sed -n 's/^FAIL //p' "$doc_log" | head -1)"
 fi  # end part
 
 if in_part "backups and restores (spec 117)" backups; then

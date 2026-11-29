@@ -12,11 +12,12 @@ In Claude Code, once per machine, then restart it:
 /plugin install starter@sdlc-foundry
 ```
 
-`starter` installs `shared`, `system`, `component` and `platform`; each plugin can be installed alone (for example `component`, which brings `shared`); plugins bring their dependencies from Claude Code 2.1.311 (`claude update`).
+`starter` installs <!-- generated: starter -->`shared`, `system`, `component` and `platform`<!-- /generated: starter -->; each plugin can be installed alone (for example `component`, which brings `shared`); plugins bring their dependencies from Claude Code 2.1.311 (`claude update`).
 
 ## In the GitOps repository
 
 
+<!-- sample: manual: starts, opens and removes a k3d cluster in Docker with your GitHub login -->
 ```bash
 devbox run cluster-up      # about 2 minutes the first time
 devbox run cluster-ui      # opens k9s on the cluster (namespace <app>-dev)
@@ -25,14 +26,17 @@ devbox run cluster-down    # removes the cluster and its registry
 
 ## What `cluster-up` does
 
+`<app>` is the system's name (the folder under `applications/`).
+
 1. Creates (or reuses) a k3d cluster named `<app>-local` on a pinned k3s image, mapping port `8088` to the Gateway, or the next free port when 8088 is taken (it says which; `LOCAL_HTTP_PORT=<port>` forces one). cplat finds the port the cluster got, so the smoke and Grafana links follow it without `LOCAL_HTTP_PORT`.
 2. Enables the Gateway API on k3s' built-in Traefik, so `HTTPRoute`s work and `*.localhost` host names resolve without any DNS setup.
-3. Installs ArgoCD, hands it read access to your private GitOps repository, pre-creates the `<app>-dev`, `-staging` and `-prod` namespaces with an image pull secret for GHCR, and applies the root Application.
-4. Installs only what your declarations need: External Secrets Operator, CloudNativePG (if the system declares the postgres resource), Kyverno (if an environment has a `policy`), a Grafana dev stack (if an environment sets `observability: {ui: lgtm}`).
+3. Installs ArgoCD, hands it read access to your private GitOps repository, pre-creates the `<app>-dev`, `<app>-staging` and `<app>-prod` namespaces with an image pull secret (`ghcr-pull`) for GHCR, and applies the root Application.
+4. Installs the operators your declarations need: External Secrets Operator (always, `WITH_ESO=0` skips it), Kyverno (unless every environment has `policy: off`; an environment without a `policy` gets audit, audit and enforce), CloudNativePG (if the system declares the postgres resource), a Grafana dev stack (if an environment sets `observability: {ui: lgtm}`), and, when their resources are declared, the SeaweedFS operator, the Barman Cloud plugin with cert-manager, Velero, NACK, KEDA and the pinned metrics-server.
 5. Prints the URLs of exposed components and of Grafana.
 
 Then watch it converge:
 
+<!-- sample: illustration -->
 ```bash
 kubectl --context k3d-<app>-local -n argocd get applications
 kubectl --context k3d-<app>-local -n <app>-dev get pods
@@ -48,6 +52,7 @@ By default `cluster-up` uses your `gh` login for ArgoCD and for the image pull s
 
 All environment variables (versions, `WITH_*` switches, ports, registry) are listed in the [configuration reference](/sdlc-foundry/reference/configuration/#devbox-run-cluster-up-local-clustersh). Examples:
 
+<!-- sample: manual: creates a k3d cluster in Docker with your GitHub login -->
 ```bash
 LOCAL_HTTP_PORT=9090 devbox run cluster-up   # different host port
 WITH_KYVERNO=0 devbox run cluster-up         # skip an operator

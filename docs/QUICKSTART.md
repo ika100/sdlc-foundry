@@ -25,7 +25,7 @@ Start Claude Code in an empty folder and run:
 /plugin install starter@sdlc-foundry
 ```
 
-`starter` installs the four plugins you need to begin: `shared`, `system`, `component` and `platform`. You can also install a plugin on its own; `component`, for example, brings `shared` with it. This needs Claude Code 2.1.311 or later (`claude update`).
+`starter` installs the four plugins you need to begin: <!-- generated: starter -->`shared`, `system`, `component` and `platform`<!-- /generated: starter -->. You can also install a plugin on its own; `component`, for example, brings `shared` with it. This needs Claude Code 2.1.311 or later (`claude update`).
 
 **Restart Claude Code** (a running session keeps the old commands), then check your machine:
 
@@ -43,6 +43,7 @@ The `starter` plugin is the starter set. Repositories created by the platform en
 
 Save this as `taskboard.yaml`, with your GitHub user or organisation as `owner`:
 
+<!-- sample: illustration file=taskboard.yaml -->
 ```yaml
 system: taskboard
 owner: <your-github-user>
@@ -56,7 +57,7 @@ Then run:
 /system:new taskboard.yaml
 ```
 
-**You will see** a plan first: which repositories it creates and which steps reach GitHub, marked `[outward]`. Nothing happens until you say yes. Then it creates two private repositories, `taskboard-gitops` (what runs where) and `taskboard-api` (the service, from the Python template), and opens a pull request in `taskboard-gitops` that adds the API to its `system.yaml`. It ends with the next steps.
+**You will see** a plan first (a dry run): which repositories it creates and which steps reach GitHub, marked `[outward]`. Your command is the confirmation, so it then creates two private repositories, `taskboard-gitops` (what runs where) and `taskboard-api` (the service, from the Python template), and opens a pull request in `taskboard-gitops` that adds the API to its `system.yaml`. It ends with the next steps, among them one manual step: a fine-grained `GITOPS_TOKEN` secret for the service repository (the command prints it), so that dev follows `main`.
 
 **If it stops:** a name that is taken or invalid is refused before anything is created; change it in `taskboard.yaml`. If it stops halfway (a dropped network), run `/system:new taskboard.yaml --resume`.
 
@@ -67,6 +68,7 @@ Open Claude Code in the new `taskboard-gitops` folder.
 1. Merge the pull request from step 2 once its CI is green.
 2. Start the cluster:
 
+   <!-- sample: manual: starts a k3d cluster in Docker and reads your GitHub login -->
    ```bash
    devbox run cluster-up
    ```
@@ -78,10 +80,11 @@ Open Claude Code in the new `taskboard-gitops` folder.
    /component:set taskboard-api --expose
    ```
 
-   This opens one pull request with the route; merge it when CI is green.
+   This opens one pull request with the route and merges it itself once CI is green (tell it not to merge and it leaves the pull request open for you).
 
 **You will see** the API answer within a minute or two of the merge:
 
+<!-- sample: manual: needs the repositories and the merged pull requests from steps 2 and 3 on GitHub -->
 ```bash
 curl http://taskboard-api.taskboard-dev.localhost:8088/health
 ```
@@ -114,6 +117,7 @@ Open Claude Code in the `taskboard-api` folder:
 
 When it reports done:
 
+<!-- sample: manual: needs the feature shipped in step 5 -->
 ```bash
 curl http://taskboard-api.taskboard-dev.localhost:8088/tasks
 ```
@@ -149,6 +153,7 @@ flowchart LR
 
 ## Clean up
 
+<!-- sample: manual: removes the cluster and deletes your GitHub repositories -->
 ```bash
 devbox run cluster-down              # in taskboard-gitops: removes the cluster and its registry
 gh repo delete <owner>/taskboard-api --yes
