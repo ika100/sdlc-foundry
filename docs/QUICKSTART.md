@@ -1,8 +1,8 @@
 # Quickstart: from an empty folder to a shipped feature
 
-In about **15 minutes** you have a Python API running in a local Kubernetes cluster, deployed by Argo CD from its own GitOps repository. About **25 minutes** later a feature you described in one sentence is specified, tested, merged and running there. Most of that time is CI and the cluster working; your part is a few commands and a couple of answers.
+For new users: in about **15 minutes** you get a Python [API](GLOSSARY.md#api) running in a local Kubernetes [cluster](GLOSSARY.md#cluster), and about **25 minutes** later a feature you described in one sentence runs there. Most of that time is CI; your part is a few commands and answers.
 
-You type slash commands in Claude Code, or just say what you want ("create a system with one Python API") and Claude runs the matching command. Every step below shows the command.
+You type slash commands in Claude Code, or just say what you want ("create a [system](GLOSSARY.md#system) with one Python API") and Claude runs the matching command. Every step below shows the command.
 
 ## Before you start
 
@@ -57,7 +57,7 @@ Then run:
 /system:new taskboard.yaml
 ```
 
-**You will see** a plan first (a dry run): which repositories it creates and which steps reach GitHub, marked `[outward]`. Your command is the confirmation, so it then creates two private repositories, `taskboard-gitops` (what runs where) and `taskboard-api` (the service, from the Python template), and opens a pull request in `taskboard-gitops` that adds the API to its `system.yaml`. It ends with the next steps, among them one manual step: a fine-grained `GITOPS_TOKEN` secret for the service repository (the command prints it), so that dev follows `main`.
+**You will see** a plan first (a dry run): which repositories it creates and which steps reach GitHub, marked `[outward]`. Your command is the confirmation. It then creates two private repositories, `taskboard-gitops` (what runs where) and `taskboard-api` (the service, from the Python template), and opens a pull request in `taskboard-gitops` that adds the API to its `system.yaml`. It ends with the next steps, among them one manual step: a fine-grained `GITOPS_TOKEN` secret for the service repository (the command prints it), so that dev follows `main`.
 
 **If it stops:** a name that is taken or invalid is refused before anything is created; change it in `taskboard.yaml`. If it stops halfway (a dropped network), run `/system:new taskboard.yaml --resume`.
 
@@ -99,7 +99,7 @@ Open Claude Code in the `taskboard-api` folder:
 /component:spec "create and list tasks, each with a title and an optional due date, kept in memory"
 ```
 
-**You will see** a spec with numbered acceptance criteria, the assumptions it made for you, and at most a few questions. Answer them, read the criteria ([what to look for](REVIEWING-A-SPEC.md)), then approve:
+**You will see** a [spec](GLOSSARY.md#spec) with numbered acceptance criteria, the assumptions it made for you, and at most a few questions. Answer them, read the criteria ([what to look for](REVIEWING-A-SPEC.md)), then approve:
 
 ```text
 /component:spec approve 001
@@ -113,7 +113,15 @@ Open Claude Code in the `taskboard-api` folder:
 /component:ship 001
 ```
 
-**You will see** it work on its own: a design and a plan, failing acceptance tests written from your criteria, code until they pass, quality and security checks, a pull request, the merge on green CI, and the wait until dev runs the new image. It stops only when it needs a decision from you.
+**You will see** it work on its own:
+
+- a design and a plan;
+- failing acceptance tests written from your criteria;
+- code until they pass, then quality and security checks;
+- a pull request, merged on green CI;
+- the wait until dev runs the new image.
+
+It stops only when it needs a decision from you.
 
 When it reports done:
 
@@ -138,13 +146,13 @@ flowchart LR
   IMG -.-> K8S
 ```
 
-- **One file says what runs where.** `system.yaml` in the GitOps repository lists the components, their resources and environments; every Kubernetes manifest is rendered from it.
+- **One file says what runs where.** `system.yaml` in the GitOps repository lists the [components](GLOSSARY.md#component), their [resources](GLOSSARY.md#resource) and [environments](GLOSSARY.md#environment); every Kubernetes manifest is rendered from it.
 - **Specs drive the code.** Your sentence became acceptance criteria, the criteria became tests, and the build was done when they passed.
 - **Pull requests are the only way in.** Every change, including the deployment, was a reviewed pull request that Argo CD then applied.
 
 ## Next steps
 
-- Add a database: `/resource:add postgres --type database`, then `/component:set taskboard-api --uses postgres`. See [Add-ons, secrets and observability](https://ika100.github.io/sdlc-foundry/scenarios/addons-secrets-observability/).
+- Add a database: `/resource:add postgres --type database`, then `/component:set taskboard-api --uses postgres`. See the scenario on [resources, secrets and observability](https://ika100.github.io/sdlc-foundry/scenarios/addons-secrets-observability/).
 - Add a web UI and ship one spec across both repos: [User journey](USER-JOURNEY.md), chapters 2 to 4.
 - Promote to staging and prod: [Promote safely](https://ika100.github.io/sdlc-foundry/scenarios/promote-safely/).
 - Lost track? `/platform:next` shows where you are in the process and what waits for you, as choices.
