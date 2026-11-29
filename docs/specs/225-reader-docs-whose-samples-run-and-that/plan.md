@@ -174,6 +174,7 @@ tasks:
     covers: [AC-225.12]
     parallel_safe: true
     depends_on: [e2]
+    done: true
   - id: t11
     title: "[pr3] Sync transforms: GitHub alerts to asides, steps and tabs regions to MDX"
     files: [site/scripts/lib.mjs, site/scripts/sync-docs.mjs, site/.gitignore]
