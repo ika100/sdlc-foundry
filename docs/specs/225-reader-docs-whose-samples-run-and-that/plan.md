@@ -167,60 +167,70 @@ tasks:
     covers: [AC-225.10, AC-225.11]
     parallel_safe: true
     depends_on: [e2]
+    done: true
   - id: t9
     title: "[pr3] Media rule (alt text, docs/media.yml, recording scan) and scrub-recording.py; list the images that stay (advisory)"
     files: [scripts/docmedia.py, scripts/check-docs.py, scripts/scrub-recording.py, docs/media.yml]
     covers: [AC-225.12]
     parallel_safe: true
     depends_on: [e2]
+    done: true
   - id: t11
     title: "[pr3] Sync transforms: GitHub alerts to asides, steps and tabs regions to MDX"
     files: [site/scripts/lib.mjs, site/scripts/sync-docs.mjs, site/.gitignore]
     covers: [AC-225.9]
     parallel_safe: true
     depends_on: [e2]
+    done: true
   - id: l2
     title: "[pr3] Landing: one quickstart action in the hero, cards to Get started, Concepts, Scenarios and Guides"
     files: [site/src/content/docs/index.mdx]
     covers: [AC-225.9]
     parallel_safe: true
     depends_on: [e2]
+    done: true
   - id: t10
     title: "[pr3] Theme: explicit light and dark palette meeting the contrast bar, code-block colours, inline-diagram plugin"
     files: [site/src/styles/custom.css, site/astro.config.mjs, site/src/plugins/rehype-inline-diagrams.mjs]
     covers: [AC-225.10, AC-225.11]
     parallel_safe: true
     depends_on: [t8]
+    done: true
   - id: l1
     title: "[pr3] Quickstart and local-cluster page: Starlight steps, asides and macOS/Linux tabs"
-    files: [docs/QUICKSTART.md, site/src/content/docs/get-started/local-cluster.md, site/src/content/docs/get-started/local-cluster.mdx, tests/cplat/test_161_docs.py]
+    files: [docs/QUICKSTART.md, site/src/content/docs/get-started/local-cluster.md, site/src/content/docs/get-started/local-cluster.mdx, tests/cplat/test_161_docs.py, tests/cplat/test_174_plugin_deps.py]
     covers: [AC-225.9]
     parallel_safe: true
     depends_on: [t11]
+    done: true
   - id: l4
     title: "[pr3] Terminal recordings from a real local run with neutral names: cast, GIF, walkthrough chapters"
     files: [site/public/demo/demo-run.cast.gz, docs/img/demo.gif, site/src/components/demo-steps.ts, site/src/components/DemoWalkthrough.astro, site/src/content/docs/get-started/watch-a-run.mdx, site/src/content/docs/index.mdx, README.md, docs/media.yml, docs/specs/225-reader-docs-whose-samples-run-and-that/record/media.md]
     covers: [AC-225.12]
     parallel_safe: true
     depends_on: [t9, l2]
+    done: true
   - id: l3
     title: "[pr3] Four theme-coloured SVG diagrams: SDLC loop, GitOps and promotion, environments, domain model"
     files: [docs/img/diagrams/sdlc-loop.svg, docs/img/diagrams/gitops-promotion.svg, docs/img/diagrams/environments.svg, docs/img/diagrams/domain-model.svg, site/src/content/docs/concepts/agents.md, site/src/content/docs/concepts/gitops-model.md, site/src/content/docs/concepts/environments.md, site/src/content/docs/concepts/domain-model.md]
     covers: [AC-225.10]
     parallel_safe: true
     depends_on: [t10]
+    done: true
   - id: l5
     title: "[pr3] Screenshots from the real local run with neutral names on the watch-a-run page"
     files: [site/public/demo/shots/web.png, site/public/demo/shots/api-docs.png, site/public/demo/shots/argocd.png, site/public/demo/shots/grafana.png, site/public/demo/shots/tempo.png, site/public/demo/shots/loki.png, site/public/demo/shots/k9s.png, site/src/content/docs/get-started/watch-a-run.mdx, docs/media.yml, docs/specs/225-reader-docs-whose-samples-run-and-that/record/media.md]
     covers: [AC-225.12]
     parallel_safe: true
     depends_on: [l4]
+    done: true
   - id: e3
     title: "[pr3] Enforce the media rule; changelog fragment"
     files: [scripts/check-docs.py, docs/changelog.d/225-docs-site-look.changed.md]
     covers: [AC-225.9, AC-225.10, AC-225.11, AC-225.12]
     parallel_safe: false
     depends_on: [l1, l3, l5, t10]
+    done: true
 human_steps:
   - "Before PR 3 merges, look at every new recording and screenshot (docs/media.yml) and confirm it shows no GitHub account, organisation, home path or other personal data; only a person can judge pixels."
 ---
@@ -501,7 +511,7 @@ Reader pages in every task: `README.md`, the `docs/` guides that the site publis
 
 **Implementation notes:**
 - `custom.css`: literal hex values in both theme blocks for the variables `contrast.mjs` reads, including `--code-fg` and `--code-bg`. Keep the brand indigo and violet, and tune them until `themePairs` passes. Keep `@fontsource-variable/*`, with no font host.
-- `astro.config.mjs`: `expressiveCode.styleOverrides.codeBackground` and `codeForeground` as in design.md, the copy button on (the default; do not disable `frames`), and `markdown.rehypePlugins: [rehypeInlineDiagrams]` next to t2's remark plugin.
+- `astro.config.mjs`: `expressiveCode.styleOverrides.codeBackground` and `codeForeground` as in design.md, the copy button on (the default; do not disable `frames`), and `satteriInlineDiagrams` in `satteri({ hastPlugins: [...] })` next to t2's mdast plugin (Astro 7 with Sätteri has no `markdown.rehypePlugins`).
 - `rehype-inline-diagrams.mjs`: for `img` elements whose `src` ends in `/img/diagrams/<name>.svg`, read `docs/img/diagrams/<name>.svg`, strip the XML prolog, and set `role="img"`, `aria-label` (the alt) and `<title>`. Throw on a missing file or an SVG with `<script>` or an external reference.
 - No new npm dependency, so the lock file stays untouched.
 
@@ -509,7 +519,7 @@ Reader pages in every task: `README.md`, the `docs/` guides that the site publis
 
 ## l1 — [pr3] Quickstart and local cluster: steps, asides, tabs
 
-**Files:** docs/QUICKSTART.md, site/src/content/docs/get-started/local-cluster.md (removed), site/src/content/docs/get-started/local-cluster.mdx (new), tests/cplat/test_161_docs.py
+**Files:** docs/QUICKSTART.md, site/src/content/docs/get-started/local-cluster.md (removed), site/src/content/docs/get-started/local-cluster.mdx (new), tests/cplat/test_161_docs.py, tests/cplat/test_174_plugin_deps.py
 **Covers:** AC-225.9
 **Goal:** the numbered steps of both pages render as Starlight steps, prerequisites, warnings and failure hints as asides, and alternative macOS and Linux commands as tabs.
 
@@ -520,7 +530,7 @@ Reader pages in every task: `README.md`, the `docs/` guides that the site publis
   - put the macOS and Linux alternatives (Docker, devbox install) in `<!-- tabs -->` regions;
   - keep the `## N. … (N minutes)` headings and `**You will see**`.
 - `local-cluster.mdx`: the same content with the pr1 markers as `{/* */}`, using `<Steps>`, `:::note`/`:::caution`/`:::tip` and `<Tabs>`/`<TabItem>` directly. The front matter and slug are unchanged.
-- `test_161_docs.py`: change only the expected path `site/src/content/docs/get-started/local-cluster.md` to `.mdx` (AC-161.1 page list). Nothing else in it changes.
+- `test_161_docs.py` (AC-161.1 page list and the AC-161.10 list) and `test_174_plugin_deps.py` (`PAGES`): change only the path `site/src/content/docs/get-started/local-cluster.md` to `.mdx`. Nothing else in them changes.
 - `docsamples_run.py --mode fast` and `check-docs.py --strict` must still pass on both pages.
 
 **Done when:** the acceptance tests for AC-225.9 (quickstart and local-cluster part) pass, `test_161_docs.py` passes, and the built pages contain `sl-steps`, `starlight-aside` and `starlight-tabs`.

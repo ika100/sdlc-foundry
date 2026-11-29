@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/logo.svg" width="72" height="72" alt="">
+  <img src="docs/img/logo.svg" width="72" height="72" alt="sdlc-foundry logo">
 </p>
 
 <h1 align="center">sdlc-foundry</h1>
@@ -25,9 +25,9 @@
   <a href="docs/CHANGELOG.md">Changelog</a>
 </p>
 
-![A real run, sped up: /system:new creates the repos, cluster-up starts a local cluster, /component:spec asks its questions, /component:ship plans, tests, builds and merges, and curl reaches the new endpoint in dev](docs/img/demo.gif)
+![A real local run, sped up: cplat system new creates three repos, cluster-up starts a local cluster, the images are built and pinned, kubectl applies the rendered manifests, curl gets {"status":"ok"} from both components in dev, and cplat system status shows the pinned tags](docs/img/demo.gif)
 
-*A real run on public demo repos ([demo-taskboard-api](https://github.com/ika100/demo-taskboard-api), [demo-taskboard-gitops](https://github.com/ika100/demo-taskboard-gitops)), with every wait cut: [about 30 minutes of work](docs/BASELINES.md#the-2026-11-03-demo-run) shown in 4. The ship run stops once to ask about a formatter change to the acceptance tests; that is part of the run, not edited out.*
+*A real local run on sdlc-foundry 5.30.0 (2026-11-29), in `~/work` with the owner `demo-org`: about 5 minutes from a manifest to two [components](docs/GLOSSARY.md#component) answering in dev, with every wait cut. Steps that need GitHub (CI, Argo CD, `/component:ship`) are manual and not recorded; [Watch a real run](https://ika100.github.io/sdlc-foundry/get-started/watch-a-run/) walks through each step.*
 
 You describe what you want in Claude Code. sdlc-foundry then does the rest:
 
@@ -42,7 +42,7 @@ Every Kubernetes manifest is rendered from one declarative file, `system.yaml`.
 - **One file says what runs where.** Databases, buckets, caches, secrets, observability and policies are one declaration each in `system.yaml`; promotion between [environments](docs/GLOSSARY.md#environment) is a reviewed pull request.
 - **Specs drive the agents.** A feature starts as numbered acceptance criteria you approve; failing tests come first, then the code, then a review against every criterion.
 - **Deterministic where it can be.** Everything that can be code is a tested CLI (`cplat`); agents orchestrate it and ask before anything leaves your machine.
-- **Runs unattended.** Approve a spec and come back to it running in dev. The [recorded journeys](https://ika100.github.io/sdlc-foundry/get-started/watch-a-run/) show the whole path to prod with every pull request.
+- **Runs unattended.** Approve a spec and come back to it running in dev. [Watch a real run](https://ika100.github.io/sdlc-foundry/get-started/watch-a-run/) shows a recorded local run, from a manifest to two running components.
 
 ## Quickstart
 

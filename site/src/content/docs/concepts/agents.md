@@ -10,6 +10,8 @@ Two layers:
 1. **`cplat`**, a tested CLI grouped by noun (`system`, `component`, `api`, `resource`, `instance`, `issue`, `platform`) plus plumbing (`feedback`, `pr`, `budget`, `validate`, and more). Every command has `--dry-run` and a clear report (what it will do, what it did, how to undo).
 2. **Slash commands and agents**, thin prompts that run the script, show you the preview, and relay the result. Orchestration commands (`/component:spec`, `/component:plan`, `/component:build`, `/component:fix`, `/component:release`, and the unattended `/component:ship` and `/system:ship`) spawn specialised agents (product manager, architect, coder, tester, security, deployment, release) in phases, routed by [shape](/sdlc-foundry/reference/glossary/#shape).
 
+![The delivery loop from issue to spec, plan, red tests, code, verification, pull request and dev, then back through feedback loops](/sdlc-foundry/img/diagrams/sdlc-loop.svg)
+
 Runs are lean by default:
 
 - A headless session starts its coordinator on Sonnet. `--model` or `coordinator_model` in `.platform-settings.yml` or `~/.config/sdlc-foundry/settings.yml` changes it. The architect and reviewer keep their own model.

@@ -52,6 +52,9 @@ jobs:
       - name: Build (syncs docs, generates the reference, validates every internal link)
         working-directory: site
         run: npm run build
+      - name: Check the built site (no third-party request, copy buttons, titles)
+        working-directory: site
+        run: npm run check-dist
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

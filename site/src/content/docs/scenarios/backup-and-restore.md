@@ -38,8 +38,6 @@ To restore, work on a copy first:
 - `/platform:doctor` warns when prod backups live in the cluster they protect, and when something runs in prod without a backup.
 - When a backup has failed for more than an hour, the alert poll opens an issue for it (environments with alerts on).
 
-Every journey on [Watch a real run](/sdlc-foundry/get-started/watch-a-run/) ends with this restore drill in prod.
-
 ## Limits to know
 
 Cache data is not backed up. An external database is backed up by its provider. Moving data from one cluster to another is not covered. Details are in [Backup and restore](/sdlc-foundry/guides/backup-and-restore/).

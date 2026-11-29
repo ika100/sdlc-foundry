@@ -1,87 +1,45 @@
 ---
 title: Watch a real run
-description: "A recorded end-to-end run of sdlc-foundry: from an empty folder to prod with a checked restore, step by step, with what Claude asked, what it did and links to the real pull requests."
+description: "A recorded local run of sdlc-foundry: from a manifest to two components answering in a local cluster, step by step, with every command and its output."
 tableOfContents: false
 ---
 
 import DemoWalkthrough from '../../../components/DemoWalkthrough.astro';
 
-This page is for anyone who wants to see the whole path before trying it: one [system](/sdlc-foundry/reference/glossary/#system) recorded from an empty folder to prod, step by step, with links to the real pull requests.
+This page is for anyone who wants to see the platform work before trying it. It shows one [system](/sdlc-foundry/reference/glossary/#system) recorded on a laptop, from a manifest to two [components](/sdlc-foundry/reference/glossary/#component) answering in a local [cluster](/sdlc-foundry/reference/glossary/#cluster).
 
-The run has three parts, each in a fresh Claude Code session (`/clear`), because every command keeps its state in the repos:
-
-- **Part 1** (steps 1–4) creates the repos and a local [cluster](/sdlc-foundry/reference/glossary/#cluster), and ships a first endpoint to dev.
-- **Part 2** (steps 5–7) adds a Postgres database and a Next.js web UI, with one [system spec](/sdlc-foundry/reference/glossary/#system-spec) shipped across three repos.
-- **Part 3** (steps 8–12) adds staging, observability, a release from the tested builds, prod with daily backups, and a restore drill.
-
-Every step is one sentence in Claude Code. Say what you want in your own words and Claude runs the matching slash command, or type the command yourself; each step shows both. Open a step to jump the recording there. You see what was typed, what Claude asked, what it did and the result.
-
-Each step links to the real pull requests in the public demo repos [taskboard16-api](https://github.com/ika100-demo/taskboard16-api), [taskboard16-web](https://github.com/ika100-demo/taskboard16-web) and [taskboard16-gitops](https://github.com/ika100-demo/taskboard16-gitops), so you can check every claim.
+The run creates three repos, starts the cluster, builds both images and deploys a Python [API](/sdlc-foundry/reference/glossary/#api) and a Next.js web UI to dev. Every step is a shell command, and nothing reaches GitHub. Open a step to jump the recording there and see what ran and what it printed.
 
 <DemoWalkthrough />
 
+## What the recording leaves out
+
+The steps that need GitHub are manual and not recorded:
+
+- pushing the repos, and the `/component:add` pull request that adds the components to `system.yaml`;
+- CI, which builds, tests and scans each push and publishes the image to GHCR;
+- Argo CD, which syncs dev from the gitops repo's `main`;
+- writing a [spec](/sdlc-foundry/reference/glossary/#spec) and shipping it with `/component:ship`, which merges on green CI.
+
+The local run does by hand what they would do: it writes the component entries into `system.yaml`, builds the images, pins their tags and applies the rendered manifests. The [Quickstart](/sdlc-foundry/get-started/) walks through the full path with GitHub.
+
 ## What the run built
 
-Taken right after the run, from the local cluster it created (`scripts/journey/shots.py`). Select a picture to see it full size.
+Taken right after the recording, from the same local cluster, with `scripts/journey/shots.py`. A curl loop sent requests to `/ping`, `/docs` and the web UI for a few minutes first, so the charts, traces and logs have data. Select a picture to see it full size.
 
 <div class="shots">
-  <figure class="map"><a href="/sdlc-foundry/demo/shots/web.png"><img src="/sdlc-foundry/demo/shots/web.png" alt="The taskboard16 web UI in prod: a form with title and due date, and the task Prod check below it" loading="lazy" width="1440" height="900" /></a><figcaption>The Next.js web UI in prod, with the "Prod check" task that step 11 created and the restore drill found in its copy.</figcaption></figure>
-  <figure class="map"><a href="/sdlc-foundry/demo/shots/api-docs.png"><img src="/sdlc-foundry/demo/shots/api-docs.png" alt="The OpenAPI page of taskboard16-api 0.1.0 with GET and POST /tasks, health, ready, ping and metrics" loading="lazy" width="1440" height="900" /></a><figcaption>The API in prod: version 0.1.0 from the release, the task endpoints from the spec and the template's health, ready and metrics endpoints.</figcaption></figure>
-  <figure class="map"><a href="/sdlc-foundry/demo/shots/argocd.png"><img src="/sdlc-foundry/demo/shots/argocd.png" alt="Argo CD listing taskboard16-api and taskboard16-web in dev, staging and prod, all Healthy and Synced" loading="lazy" width="1440" height="900" /></a><figcaption>Argo CD: both components in dev, staging and prod, all Synced and Healthy, each from the gitops repo's <code>main</code>.</figcaption></figure>
-  <figure class="map"><a href="/sdlc-foundry/demo/shots/grafana.png"><img src="/sdlc-foundry/demo/shots/grafana.png" alt="Grafana Explore showing the request rate of taskboard16-api" loading="lazy" width="1440" height="900" /></a><figcaption>Grafana in dev: the API's requests per second since the observability stack was turned on.</figcaption></figure>
-  <figure class="map"><a href="/sdlc-foundry/demo/shots/tempo.png"><img src="/sdlc-foundry/demo/shots/tempo.png" alt="Grafana Explore with a Tempo trace of taskboard16-api: GET /tasks and its spans" loading="lazy" width="1440" height="900" /></a><figcaption>Tracing in dev: one <code>GET /tasks</code> request of the API in Tempo, with its spans, sent by the OpenTelemetry collector the observability setting deploys.</figcaption></figure>
-  <figure class="map"><a href="/sdlc-foundry/demo/shots/loki.png"><img src="/sdlc-foundry/demo/shots/loki.png" alt="Grafana Explore with Loki: the stdout log lines of taskboard16-api in dev" loading="lazy" width="1440" height="900" /></a><figcaption>Logs in dev: the API pod's stdout lines in Loki, followed by the collector's log tailer with the service, namespace and pod as labels.</figcaption></figure>
-  <figure class="map"><a href="/sdlc-foundry/demo/shots/k9s.png"><img src="/sdlc-foundry/demo/shots/k9s.png" alt="k9s listing the cluster's pods: Argo CD, operators, the observability stack and taskboard16 in dev, staging and prod, all Running" loading="lazy" /></a><figcaption>k9s on the local cluster: the operators, the observability stack, Postgres and both components in every environment, all Running.</figcaption></figure>
+  <figure class="map"><a href="/sdlc-foundry/demo/shots/web.png"><img src="/sdlc-foundry/demo/shots/web.png" alt="The taskboard-web start page in dev: the title taskboard-web, the description Task web UI, an Up and running badge and the template cards" loading="lazy" width="1440" height="900" /></a><figcaption>The Next.js web UI in dev, as the template renders it: no feature was built in this run.</figcaption></figure>
+  <figure class="map"><a href="/sdlc-foundry/demo/shots/api-docs.png"><img src="/sdlc-foundry/demo/shots/api-docs.png" alt="The OpenAPI page of taskboard-api 0.1.0 with GET /health, /ready, /ping and /metrics" loading="lazy" width="1440" height="900" /></a><figcaption>The API in dev: version 0.1.0 and the template's health, ready, ping and metrics endpoints.</figcaption></figure>
+  <figure class="map"><a href="/sdlc-foundry/demo/shots/grafana.png"><img src="/sdlc-foundry/demo/shots/grafana.png" alt="Grafana Explore in dev with the request rate of taskboard-api rising at the right edge of the chart" loading="lazy" width="1440" height="900" /></a><figcaption>Grafana in dev: the API's requests per second, from the moment the curl loop started.</figcaption></figure>
+  <figure class="map"><a href="/sdlc-foundry/demo/shots/tempo.png"><img src="/sdlc-foundry/demo/shots/tempo.png" alt="Grafana Explore with a Tempo trace of taskboard-api: GET /ping and its spans" loading="lazy" width="1440" height="900" /></a><figcaption>Tracing in dev: one <code>GET /ping</code> request of the API in Tempo, sent by the OpenTelemetry collector that the observability setting deploys.</figcaption></figure>
+  <figure class="map"><a href="/sdlc-foundry/demo/shots/loki.png"><img src="/sdlc-foundry/demo/shots/loki.png" alt="Grafana Explore with Loki: the log lines of taskboard-api in the taskboard-dev namespace" loading="lazy" width="1440" height="900" /></a><figcaption>Logs in dev: the API pod's log lines in Loki, collected by the collector's log tailer with the namespace and service as labels.</figcaption></figure>
+  <figure class="map"><a href="/sdlc-foundry/demo/shots/k9s.png"><img src="/sdlc-foundry/demo/shots/k9s.png" alt="k9s listing the pods of the local cluster: External Secrets, the Gateway, the Grafana stack, the collector and both components in taskboard-dev, all Running" loading="lazy" /></a><figcaption>k9s on the local cluster: the operators, the Grafana stack, the collector and both components in dev, all Running.</figcaption></figure>
 </div>
 
-## About the timing
+There is no Argo CD picture: Argo CD reads the gitops repo from GitHub, so this run starts the cluster without it.
 
-Every time on this page is wall-clock time with CI rounds included. Nobody watched this run. Claude Code typed the sentences and took the suggested answer to the three questions the run asked. A person's time is therefore 3 minutes: the answers and the gaps until the next sentence. The run took **104 minutes**: 28 for part 1, 44 for part 2 and 32 for part 3. The recording shows them in under 4 minutes. Earlier runs, and what changed in the platform between them, are in [Performance measurements](/sdlc-foundry/reference/performance/).
+## About the recording
 
-**What was edited:** waiting is cut and the host name in the status bar is blanked. Nothing else is changed. The journey was recorded with [asciinema](https://asciinema.org) on 2026-11-14 with sdlc-foundry 5.22.1, in the public demo organisation [ika100-demo](https://github.com/ika100-demo); Claude Code typed the sentences on the user's behalf in the same recorded terminal.
+The run was recorded with [asciinema](https://asciinema.org) on 2026-11-29 with sdlc-foundry 5.30.0 at commit `3d798a85`. It ran in the folder `~/work`, with `demo-org` as the system owner. The run took 4 minutes 50 seconds, and `cluster-up` took 3 of them.
 
-## Background: timing in detail
-
-All times are minutes, measured from the recording, the journey record (`cplat platform runs journey`), the session transcripts and the GitHub Actions runs of the demo repos. The platform's goal is a journey of 60 minutes ([the measurement plan](https://github.com/ika100/sdlc-foundry/pull/489)).
-
-**Per step:**
-
-| # | Step | Minutes | Agents working | Waiting | Tokens | What takes the time |
-|---|---|---|---|---|---|---|
-| 1 | Create the system | 1.7 | 1.3 | 0 | 0.3 M | two repos from their templates |
-| 2 | Merge, cluster and expose | 5.9 | 1.0 | 4.5 | 0.7 M | the cluster (2.4), two CI rounds |
-| 3 | Write and approve the spec | 3.8 | 1.7 | 1.7 | 0.9 M | the approval with 9 assumptions, one CI round |
-| 4 | Ship the spec | 16.7 | 10.9 | 5.8 | 8.6 M | plan, acceptance tests, coders, a mutation check, one PR, deploy and smoke |
-| 5 | Add a web UI | 6.0 | 1.5 | 4.3 | 0.8 M | a new repo from its template, one CI round, a deploy |
-| 6 | One spec for the whole system | 5.7 | 3.1 | 2.0 | 1.5 M | one question (no login), the approval with 10 assumptions, one CI round |
-| 7 | Plan and ship it to dev | 32.8 | 23.0 | 9.7 | 16.9 M | the plan, two repo sessions building in parallel, a second API CI round after a Linux-only test-helper fix, one landing, deploy and smoke |
-| 8 | Hosts, observability and staging | 9.9 | 1.6 | 8.1 | 1.2 M | four PRs, staging promotion and smoke |
-| 9 | Release | 4.3 | 1.9 | 2.2 | 1.4 M | tags on the staging commit, two follow-up PRs; no local gates, CI already passed them |
-| 10 | Backups and the prod PR | 5.2 | 1.0 | 4.1 | 1.2 M | the backups bucket and the daily backup, one prod PR for both components |
-| 11 | Prod | 5.9 | 0.7 | 4.9 | 0.7 M | CI on the prod PR, Argo CD rolling out, smoke, the "Prod check" task |
-| 12 | Restore drill | 6.6 | 1.2 | 5.4 | 0.9 M | an on-demand backup, the restored copy (2.7 minutes of waiting for it), the query, the discard |
-
-Tokens per step count every session of the run: the three sessions that typed the sentences, their subagents and the repo sessions of the system ship.
-
-**Where the wall clock went** (each minute counted once, from the session transcripts; agent work counts first):
-
-| Share | Minutes |
-|---|---|
-| A person | 3 (3 %): the answers to three questions and the gaps until the next sentence |
-| Waiting, no agent working | 52 (50 %): CI checks and merges 22.5, deploys, Argo CD and smoke 16, promotions 4.8, restores 2.8, the cluster 2.4, unexplained 4 |
-| Agents working | 49 (47 %): the sessions that typed the sentences 33, the system ship's repo sessions and subagents 16 |
-
-**CI, as GitHub measured it:** 167 Actions runs (2 failed), 109 minutes of run time summed and 6 minutes in queues; CI was running during 44 of the 104 minutes.
-
-**Tokens:** 35 M in 627 model calls: 34.6 M read (95 % of them from the cache) and 0.28 M written by the models; about $17 at Anthropic list prices. The sessions that typed the sentences ran on Claude Opus 5.5. "Plan and ship it to dev" used half of them, "Ship the [spec](/sdlc-foundry/reference/glossary/#spec)" a quarter.
-
-**What the run found:** no defect that stopped it. The fixes since journey 13 held:
-
-- the build check took the tester's commit;
-- the findings took a merged task;
-- the observability command printed the Grafana URL;
-- the web release needed no workaround;
-- no test run hung;
-- every local URL used the cluster's real port.
-
-One gap: the [API](/sdlc-foundry/reference/glossary/#api)'s landing step escalated a Linux-only fix of a test helper, because it counts any helper change as a weaker test. Claude settled it with the suggested answer within a minute. A later change lets the landing step make such a fix itself.
+**What was edited:** every wait is cut to at most 1.5 seconds, so the recording plays in 91 seconds. The work folder's path is shown as `~/work`. Nothing else is changed. A small script typed each command and ran it in the recorded shell. The same steps ran once before as a rehearsal on the same machine, so both image builds came from Docker's layer cache. The GIF in the README is the same recording, played 1.25 times faster.

@@ -14,14 +14,7 @@ A [system](/sdlc-foundry/reference/glossary/#system) has one **GitOps repository
 
 `scripts/render.py` derives everything else (`devbox run render`). Per environment and component it writes a Deployment, a Service, an optional `HTTPRoute`, `ExternalSecret`s and a `kustomization.yaml` that pins the image tag. It also writes the ArgoCD ApplicationSets and a root Application. `devbox run validate` fails if the tree differs from what would be rendered, so generated files cannot be edited by hand.
 
-```mermaid
-flowchart LR
-  A[system.yaml] -->|render.py| B[overlays/ env / component]
-  B -->|pull request| C[main]
-  C -->|ArgoCD syncs| D[Kubernetes]
-  E[component repos: code + Dockerfile] -->|CI publishes| F[(GHCR images)]
-  F -.->|pinned by tag| B
-```
+![Component CI publishes an image, a pull request pins its tag in the GitOps repo, and Argo CD syncs each environment in turn](/sdlc-foundry/img/diagrams/gitops-promotion.svg)
 
 **Components ship only an image.** A component repository has no Kubernetes files, so Kubernetes defects cannot hide in many repositories, and nothing in CI or ArgoCD needs credentials to read other repositories ([ADR-017](/sdlc-foundry/reference/adr/017/)).
 

@@ -19,3 +19,7 @@ Results per block (30 marked blocks):
 
 - Blocks: [blocks.md](blocks.md)
 - Pages, statements compared: [get-started](pages-get-started.md), [concepts](pages-concepts.md), [scenarios](pages-scenarios.md), [guides A to M](pages-guides-a-m.md), [guides N to Z](pages-guides-n-z.md), [other pages](pages-other.md)
+
+Later change (PR 3 of the spec): `site/src/content/docs/get-started/local-cluster.md` became `local-cluster.mdx` (Starlight steps, asides and tabs). Its three blocks keep their markers and results from this run: line 21 `manual` (starts, opens and removes a k3d cluster in Docker with your GitHub login), line 40 `illustration` (passed), line 56 `manual` (creates a k3d cluster in Docker with your GitHub login). `blocks.md` lists only pages that exist under the same path at the pinned commit, so these rows moved here.
+
+Blocks added in PR 3, after the run: the macOS and Linux install tabs, `docs/QUICKSTART.md:24` and `:32` and `site/src/content/docs/get-started/local-cluster.mdx:18` and `:27`, each `manual: installs software on your machine` (they install devbox or Docker on the reader's machine, so they are not run). With them the reader pages hold 34 marked blocks; `blocks.md` keeps the 30 of the run at the pinned commit.
