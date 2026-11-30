@@ -12,8 +12,9 @@ from __future__ import annotations
 import datetime as dt
 import os
 import subprocess
-import sys
 from pathlib import Path
+
+import detached
 
 CPLAT = Path(__file__).resolve().with_name("cplat.py")
 MAX_STARTS = 2          # AC-155.5: a session that ends before its ship once more is started again, a second end escalates
@@ -22,7 +23,7 @@ MAX_STARTS = 2          # AC-155.5: a session that ends before its ship once mor
 def command(spec_id: str) -> list[str]:
     """The repo's headless ship, with the plugin folders the system ship's own headless run was given (benchmarks)."""
     dirs = [d for d in os.environ.get("CPLAT_PLUGIN_DIRS", "").split(os.pathsep) if d]
-    return [sys.executable, str(CPLAT), "headless", *[a for d in dirs for a in ("--plugin-dir", d)], f"/component:ship {spec_id}"]
+    return [*detached.cplat_cmd(), "headless", *[a for d in dirs for a in ("--plugin-dir", d)], f"/component:ship {spec_id}"]
 
 
 def spawn(clone: Path, spec_id: str, gitops: Path, parent_run: str | None, starts: int = 1,
@@ -38,7 +39,7 @@ def spawn(clone: Path, spec_id: str, gitops: Path, parent_run: str | None, start
     if answer is not None:
         env["CPLAT_SHIP_ANSWER"] = answer
     with open(log, "ab") as out:
-        p = subprocess.Popen(command(spec_id), cwd=clone, env=env, stdin=subprocess.DEVNULL, stdout=out,
+        p = subprocess.Popen(detached.refuse_ephemeral(command(spec_id)), cwd=clone, env=env, stdin=subprocess.DEVNULL, stdout=out,
                              stderr=subprocess.STDOUT, start_new_session=True)
     return {"pid": p.pid, "log": str(log), "started": dt.datetime.now().isoformat(timespec="seconds"), "starts": starts}
 

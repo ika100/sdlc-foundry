@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import core
+import detached
 
 DIR = ("cplat-waits", "detached")
 TAIL_LINES = 20
@@ -261,7 +262,7 @@ def front(argv: list[str]) -> int:
     command = command_of(argv)
     log = d / f"{ident}.log"
     with log.open("wb") as out:
-        proc = subprocess.Popen([sys.executable, str(Path(__file__).with_name("cplat.py")), *argv], cwd=cwd, stdin=subprocess.DEVNULL,
+        proc = subprocess.Popen(detached.refuse_ephemeral([*detached.cplat_cmd(), *argv]), cwd=cwd, stdin=subprocess.DEVNULL,
                                 stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
                                 env={**os.environ, "CPLAT_WAIT_CHILD": ident})
     session = next((v for n in ("CLAUDE_CODE_SESSION_ID", "CPLAT_SESSION_ID") if (v := (os.environ.get(n) or "").strip())), None)

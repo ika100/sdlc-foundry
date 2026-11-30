@@ -14,12 +14,12 @@ import json
 import os
 import re
 import subprocess
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 import appship_proc
 import appship_state as state
+import detached
 from core import PlatformError
 
 MAX_STARTS = 2                       # AC-216.6: a driver that ends early is started once more, a second early end escalates
@@ -51,10 +51,10 @@ def spawn(gitops: Path, run_id: str, starts: int) -> dict:
     log = headless.log_dir(Path(gitops)) / f"{dt.datetime.now():%Y-%m-%d_%H%M%S}-system-ship-driver.log"
     env = {k: v for k, v in os.environ.items() if k not in SCRUBBED}
     env[RUN_VAR] = run_id
-    cmd = [sys.executable, str(appship_proc.CPLAT), "system", "ship", "--repo", str(gitops), "drive", "--loop"]
+    cmd = [*detached.cplat_cmd(), "system", "ship", "--repo", str(gitops), "drive", "--loop"]
     with open(log, "ab") as out:
-        p = subprocess.Popen(cmd, cwd=gitops, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
-                             start_new_session=True)
+        p = subprocess.Popen(detached.refuse_ephemeral(cmd), cwd=gitops, env=env, stdin=subprocess.DEVNULL, stdout=out,
+                             stderr=subprocess.STDOUT, start_new_session=True)
     return {"pid": p.pid, "log": str(log), "started": now_iso(), "run_id": run_id, "starts": starts}
 
 
@@ -64,7 +64,7 @@ def alive(pid: int | None) -> bool:
 
 def run_step(gitops: Path, argv: list[str]) -> Step:
     """One `cplat system ship <argv>` as a subprocess, the output captured."""
-    res = subprocess.run([sys.executable, str(appship_proc.CPLAT), "system", "ship", "--repo", str(gitops), *argv],
+    res = subprocess.run([*detached.cplat_cmd(), "system", "ship", "--repo", str(gitops), *argv],
                          cwd=gitops, capture_output=True, text=True, check=False)
     return Step(res.returncode, res.stdout, res.stderr)
 
