@@ -50,6 +50,7 @@ tasks:
     covers: [AC-227.9, AC-227.1, AC-227.6]
     parallel_safe: false
     depends_on: []
+    done: true
   - id: t2
     title: Validate, carry and list each cluster's extras (render and check)
     files:
