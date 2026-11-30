@@ -13,13 +13,13 @@ See [the domain model](DOMAIN-MODEL.md) and [ADR-060](adr/060-a-cluster-repo-own
    - Add `keda` if any [instance](GLOSSARY.md#instance) scales on a queue (`scale.on.consumes` or `scale.on.cache`).
    - Add `metrics-server` only on a cluster that serves no CPU and memory metrics, where `cpu` or `memory` scaling needs it (the system's `resource_metrics: install`).
    - Add `secretStore` only if you do not want the default `platform-secrets` store.
-   - Run `devbox run render` and commit the result under `cluster/`.
+   - Run `devbox run render` and commit the result under `rendered/`.
 3. Let CI read the systems: `gh secret set SYSTEMS_TOKEN -R <org>/<name>`, a fine-grained token with Contents: read on the system repos.
 4. Bootstrap once per cluster: `KUBE_CONTEXT=<ctx> REPO_TOKEN=<read-only token> devbox run bootstrap`. Locally, run `devbox run cluster-up`; it prints the `kubectl` and `k9s` commands to look at Argo CD.
 
 ## Install a system
 
-1. Run `/cluster:add <owner>/<system-gitops-repo>` in the cluster repo (`--name` when the repo holds several systems). It adds the system to `cluster.yaml`, renders `cluster/systems/<system>.yaml` and opens a pull request.
+1. Run `/cluster:add <owner>/<system-gitops-repo>` in the cluster repo (`--name` when the repo holds several systems). It adds the system to `cluster.yaml`, renders `rendered/systems/<system>.yaml` and opens a pull request.
 2. In the system repo, set `operators: owner` in every [environment](GLOSSARY.md#environment) of `system.yaml`, including one that runs nothing, then render. The system no longer renders `operators/`; the cluster provides them.
 3. Merge the cluster PR. Argo CD syncs the system's `bootstrap/`. The CI check of the cluster repo names any operator the system still needs and any platform release mismatch.
 
@@ -29,12 +29,68 @@ To take a system away, run `/cluster:remove <system>`. Merging deletes nothing: 
 
 An operator exists once per cluster, so its version moves once: a system's `/platform:update` moves it with dev's step, and the other environments on that cluster are checked by the smoke tests. In a cluster repo the operator list in `cluster.yaml` owns that move. Keep the cluster repo and its systems on the same platform release.
 
-`lgtm` is not a cluster-repo operator: a cluster repo never installs it. A system repo answers one of two values for `property_operators`:
+`lgtm` is not a cluster-repo operator: a cluster repo never installs `lgtm` as a platform operator (an LGTM you run yourself can be an [extra](#extras)). A system repo answers one of two values for `property_operators`:
 
 - `install` has the platform render External Secrets, Kyverno and LGTM under its own `operators/`. New systems do this.
 - `owner` (older repos) means the cluster's owner installs them, as an environment with `operators: owner` does.
 
 See [UPGRADES.md](UPGRADES.md).
+
+## Extras
+
+An extra is an Argo CD `Application` you write by hand and the cluster repo syncs to one cluster, for example the Actions Runner Controller or an LGTM stack you run yourself. The render never generates or changes one. The generated tree is `rendered/` and holds no hand-written file.
+
+### Where extras live
+
+| Repo | Hand-edited extras directory | Rendered copy |
+|---|---|---|
+| without `clusters` | `extras/` | `rendered/extras/<file>` |
+| with `clusters` | `clusters/<name>/extras/` | `rendered/<name>/extras/<file>` |
+
+Put one `.yaml` or `.yml` file per application directly in the directory, or several documents in one file. `devbox run render` copies each file byte for byte. It also adds `platform-extras`, a root application that syncs the copies with prune and self-heal and carries no finalizer. A cluster that already runs gets the root from git without a new bootstrap, because `platform-operators` syncs it. Once a cluster has the root, it keeps it, so removing the last extra still prunes that extra.
+
+A subfolder of the extras directory is not copied. An extra that needs manifests or chart values points at their hand-edited path, for example `clusters/<name>/extras/runner-values`. Render only checks that the YAML there is valid.
+
+`devbox run render` and `devbox run check` print `EXTRAS: <cluster>: <name>, <name>` for each cluster (`none` where it has none), and `/platform:doctor` shows each extra's sync and health.
+
+### What fails the render
+
+Every problem is one `ERROR:` line naming the cluster, the file and the reason. Nothing is written until all are fixed. `devbox run check` reports the same lines. These fail:
+
+- a file that is not valid YAML, in the directory or in a subfolder;
+- a file directly in the directory that is not `.yaml` or `.yml`, or a document that is not an Argo CD `Application`;
+- an Application with no name, in a namespace other than `argocd`, or whose name another extra already uses (a duplicate);
+- a name the render writes itself: `platform-operators`, `platform-systems`, `platform-extras`, `operator-<op>` and `system-<s>`;
+- a `resources-finalizer.argocd.argoproj.io` finalizer, so that removing an extra deletes no workload;
+- a `Secret` with `data` or `stringData`, anywhere in extras. Secrets come only through an `ExternalSecret` from the cluster's secret store;
+- a top-level `extras/` in a repo with `clusters`. Each cluster keeps its own.
+
+An extra may take charts and manifests from any source the cluster's Argo CD reaches without new credentials, for example a public Helm or OCI registry. It may use the project `default` or any project that exists. Whoever can merge to the cluster repo already controls the cluster. Give each extra a `syncPolicy.retry`, so that it recovers when a dependency starts later.
+
+A system with `property_operators: install` renders its own LGTM. An LGTM extra on the same cluster needs other names and other namespaces.
+
+### Adopt a running application
+
+Do the steps in this order. Remove the finalizer first and let the old owner go second, so that no step can cascade into a delete of the workloads.
+
+1. In the old owner's repo, remove the `resources-finalizer.argocd.argoproj.io*` entry from the Application and add the annotation `argocd.argoproj.io/sync-options: Prune=false`. Merge, wait for the sync, and check that `kubectl -n argocd get application <name> -o jsonpath='{.metadata.finalizers}'` prints nothing. For an Application you applied by hand, run `kubectl patch` to remove the finalizer.
+2. Take it out of the old owner's repo: delete the document and merge. The Application stays in the cluster, unmanaged.
+3. Put the same document, without the finalizer and without the `Prune=false` annotation, into the cluster's extras with the same name and namespace. Run `devbox run render` and merge.
+4. Check with `/platform:doctor`: the extra is `Synced, Healthy` and has no second manager.
+
+With the finalizer gone, deleting the Application object never deletes what it created. With `Prune=false`, the old owner's own sync prunes nothing before it lets go. Pods, claims and namespaces keep running, so nothing is reinstalled or restarted.
+
+### Remove an extra
+
+Merging a PR that removes an extra's document deletes only the `Application` object, as removing a system does. Everything it created stays in the cluster. `devbox run render` prints `UNMANAGED: <cluster> <application>: its resources stay in the cluster; delete them by hand` once. To delete what stays, run `kubectl delete` on the namespaces and objects it created.
+
+### Promotion and extras
+
+`/cluster:promote` does not carry extras. It moves only the platform release, the operators and the systems, and it changes none of a cluster's extras. To upgrade an extra, edit the extras of the first cluster, merge, and prove it there. Then edit the next cluster's extras in its own PR.
+
+### The move to `rendered/`
+
+An earlier release wrote the generated tree to `cluster/`. `/platform:update` moves it from `cluster/` to `rendered/` in its one commit and names the move in one line. After you merge it, run `KUBE_CONTEXT=<ctx> REPO_TOKEN=<read-only token> devbox run bootstrap <name>` once for each bootstrapped cluster. Until then its roots point at the removed path, and Argo CD syncs nothing and prunes nothing. The child applications keep their names, so nothing is reinstalled.
 
 ## Moving an existing cluster
 
@@ -56,9 +112,9 @@ One cluster repo can manage several clusters, for example a local one for dev an
 
 1. In `cluster.yaml`, add `clusters: [local, home]`. The order is the upgrade order: the first cluster takes each `/platform:update` directly, a later one follows through `/cluster:promote`.
 2. Create `clusters/<name>/cluster.yaml` for every listed cluster. It holds only the exceptions to the shared settings (`operators: {<operator>: true|false}`, `secretStore`, `server`) and may be empty or only comments, because git cannot hold an empty directory. Any other directory under `clusters/` fails the render.
-3. Run `devbox run render`. It writes one tree per cluster under `cluster/<name>/` and prints every exception (`EXCEPTION:` lines), every cluster that runs an older platform release than the first (`BEHIND:`) and every environment that moved (`MOVED:`). Commit the result.
+3. Run `devbox run render`. It writes one tree per cluster under `rendered/<name>/` and prints every exception (`EXCEPTION:` lines), every cluster that runs an older platform release than the first (`BEHIND:`) and every environment that moved (`MOVED:`). Commit the result.
 4. Bootstrap each cluster by its name: `KUBE_CONTEXT=<ctx> REPO_TOKEN=<read-only token> devbox run bootstrap <name>`.
-5. Run bootstrap again for the existing cluster right after the merge. Its roots move to `cluster/<first>/`; nothing is reinstalled.
+5. Run bootstrap again for the existing cluster right after the merge. Its roots move to `rendered/<first>/`; nothing is reinstalled.
 6. Record the context names once per machine in `~/.config/sdlc-foundry/settings.yml`: `kube_contexts: {local: <ctx>, home: <ctx>}`. Names only; credentials stay in the kubeconfig.
 
 ### Assign environments

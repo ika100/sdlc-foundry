@@ -77,8 +77,8 @@ def render(repo: Path, doc=None, *args: str) -> subprocess.CompletedProcess:
 
 
 def rendered(repo: Path) -> dict[str, str]:
-    """Every file under cluster/ (relative path -> text)."""
-    base_dir = repo / "cluster"
+    """Every file under rendered/ (relative path -> text)."""
+    base_dir = repo / "rendered"
     return {p.relative_to(repo).as_posix(): p.read_text() for p in sorted(base_dir.rglob("*")) if p.is_file()}
 
 

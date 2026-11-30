@@ -84,13 +84,13 @@ printf '%s\n' \
   "  beta: {repo: e2e/beta-gitops}" > "$work/e2e-cluster/cluster.yaml"
 (cd "$work/e2e-cluster" && uv run scripts/render.py >/dev/null)
 for f in operators/cloudnative-pg.yaml operators/external-secrets.yaml systems/alpha.yaml systems/beta.yaml; do
-  [ -f "$work/e2e-cluster/cluster/$f" ] || fail "the cluster render did not write cluster/$f"
+  [ -f "$work/e2e-cluster/rendered/$f" ] || fail "the cluster render did not write rendered/$f"
 done
-grep -q 'name: operator-cloudnative-pg' "$work/e2e-cluster/cluster/operators/cloudnative-pg.yaml" || fail "no Application operator-cloudnative-pg"
-grep -q 'name: operator-external-secrets' "$work/e2e-cluster/cluster/operators/external-secrets.yaml" || fail "no Application operator-external-secrets"
+grep -q 'name: operator-cloudnative-pg' "$work/e2e-cluster/rendered/operators/cloudnative-pg.yaml" || fail "no Application operator-cloudnative-pg"
+grep -q 'name: operator-external-secrets' "$work/e2e-cluster/rendered/operators/external-secrets.yaml" || fail "no Application operator-external-secrets"
 pin() { sed -n 's/^[[:space:]]*targetRevision:[[:space:]]*["'"'"']\{0,1\}\([^"'"'"'[:space:]]*\).*/\1/p' "$1" | head -1; }
-cnpg_pin=$(pin "$work/e2e-cluster/cluster/operators/cloudnative-pg.yaml")
-eso_pin=$(pin "$work/e2e-cluster/cluster/operators/external-secrets.yaml")
+cnpg_pin=$(pin "$work/e2e-cluster/rendered/operators/cloudnative-pg.yaml")
+eso_pin=$(pin "$work/e2e-cluster/rendered/operators/external-secrets.yaml")
 [ -n "$cnpg_pin" ] && [ -n "$eso_pin" ] || fail "no targetRevision pins in the cluster render (cnpg '$cnpg_pin', eso '$eso_pin')"
 echo "ok   pins: cloudnative-pg $cnpg_pin, external-secrets $eso_pin"
 

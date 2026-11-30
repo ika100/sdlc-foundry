@@ -1,6 +1,6 @@
 # Copier template: cluster-gitops
 # A cluster repo: one repo per cluster. `cluster.yaml` registers the systems that run there and names the cluster-level
-# operators; `devbox run render` writes the Argo CD applications under cluster/ (spec 125, ADR-060).
+# operators; `devbox run render` writes the Argo CD applications under rendered/ (spec 125, ADR-060).
 #
 # Usage:
 #   copier copy <platform-checkout>/templates/cluster-gitops ./<project> --data project_name=<name>
@@ -20,7 +20,9 @@ _skip_if_exists:
   - README.md                # project-owned after creation (spec 060)
   - .github/ISSUE_TEMPLATE/**
   - cluster.yaml             # the only hand-edited file
-  - cluster/**               # owned by scripts/render.py
+  - cluster/**               # the generated tree of an earlier release, which a render removes
+  - rendered/**              # owned by scripts/render.py
+  - extras/**                # hand-written Argo CD applications (spec 227)
   - clusters/**              # hand-edited exceptions of each cluster, and the release a cluster is kept at
   - .platform/**             # the renderers of the releases later clusters are kept at
 
@@ -31,7 +33,7 @@ _exclude:
 _tasks:
   - "git init -q -b main"
   - "devbox install"
-  - "{% if operators %}devbox run render{% else %}true{% endif %}"   # cluster/operators/ matches cluster.yaml from the first commit (#259)
+  - "{% if operators %}devbox run render{% else %}true{% endif %}"   # rendered/operators/ matches cluster.yaml from the first commit (#259)
   - "git add -A && git -c user.email=bootstrap@ika100 -c user.name=bootstrap commit -q -m 'chore: bootstrap from cluster-gitops template'"
   - "echo 'Bootstrap complete. Run: cd {{ project_name }} && devbox run quality'"
 

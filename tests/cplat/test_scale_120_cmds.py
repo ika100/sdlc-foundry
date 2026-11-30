@@ -722,8 +722,8 @@ def keda_doc(name="alpha", scale=None):
 def test_a_cluster_repo_may_list_keda_and_metrics_server_and_renders_the_same_applications_ac_120_25(shared_renders, tmp_path):  # AC-120.25
     repo = cluster_repo(shared_renders, tmp_path)
     got = render_ok(repo, base(operators=["keda", "metrics-server"]))
-    assert yaml.safe_load(got["cluster/operators/keda.yaml"]) == expected_operator(KEDA)
-    assert yaml.safe_load(got["cluster/operators/metrics-server.yaml"]) == expected_operator(METRICS)
+    assert yaml.safe_load(got["rendered/operators/keda.yaml"]) == expected_operator(KEDA)
+    assert yaml.safe_load(got["rendered/operators/metrics-server.yaml"]) == expected_operator(METRICS)
 
 
 def test_the_crds_flag_skips_an_operator_without_a_crd_ac_120_25(shared_renders, tmp_path):  # AC-120.25

@@ -250,6 +250,15 @@ def _release_lines(out: _Lines, item: dict, head_shown: bool = False) -> None:
         out.more(changes)
     elif kind == "promote":
         out.lines(bs.promote_lines(item, when))
+    elif (item.get("consequence") or {}).get("promotion"):         # #1167: the prod promotion PR waits for the person
+        cons = item["consequence"]
+        ci = {"passed": "CI green", "failed": "CI red", "pending": "CI running"}.get(str(cons.get("ci")), "CI unknown")
+        shown = str(item.get("what") or "the prod promotion")
+        out.add(f"{shown[:1].upper() + shown[1:]} waits for your review and merge ({ci}"
+                f"{', gate evidence in the PR' if cons.get('evidence') else ''}).{when}")
+        if obj.get("url"):
+            out.add(f"  {obj['url']}", 4)
+        out.add(f"  Next: review it, then merge it: {item.get('command')}", 4)
     else:
         out.add(f"A fix waits for your review (PR #{obj.get('pr')}).{when}")
 
@@ -389,6 +398,8 @@ def _your_part(state: dict, group: str | None, shown: list[dict]) -> str:
     if group == "issues":
         return "Your part: triage the new issues."
     if group == "release":
+        if first.get("kind") == "review" and (first.get("consequence") or {}).get("promotion"):
+            return "Your part: review the prod promotion PR and merge it."
         return {"promote": bs.your_part("promote"),
                 "review": "Your part: review the fix."}.get(first.get("kind"), "Your part: release, or wait for more changes.")
     if state.get("unavailable"):

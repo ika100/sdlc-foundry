@@ -130,6 +130,10 @@ def what(item: dict, titles: dict[str, str] | None = None) -> str:
         return "a release"
     if kind == "promote":
         return f"{obj.get('component')} {obj.get('version')}".strip()
+    if kind == "review" and (item.get("consequence") or {}).get("promotion"):     # #1167
+        pins = (item.get("consequence") or {}).get("pins") or {}
+        shown = ", ".join(f"{c} {str(t).lstrip('v')}" for c, t in pins.items())
+        return f"the prod promotion{' of ' + shown if shown else ''} (PR #{obj.get('pr')})"
     if kind == "review":
         return f"a fix for #{obj['issue']}" if obj.get("issue") else f"a fix (PR #{obj.get('pr')})"
     if obj.get("issue"):

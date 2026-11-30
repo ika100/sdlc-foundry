@@ -52,6 +52,10 @@ def setup(repo: Path, doc, exceptions: dict | None = None, listed=None) -> None:
         exc = (exceptions or {}).get(c)
         text = "" if exc is None else exc if isinstance(exc, str) else yaml.safe_dump(exc, sort_keys=False)
         (d / "cluster.yaml").write_text(text)
+    if listed is not None and isinstance(doc, dict):  # a cluster the document lists but `listed` leaves out has no directory file
+        for c in doc.get("clusters") or []:
+            if isinstance(c, str) and c not in listed:
+                (repo / "clusters" / c / "cluster.yaml").unlink(missing_ok=True)
 
 
 def run_render(repo: Path, doc, exceptions: dict | None = None, *args: str):
@@ -67,7 +71,7 @@ def render_clusters(repo: Path, doc, exceptions: dict | None = None):
 
 def tree(repo: Path, cluster: str) -> dict[str, str]:
     """Every file of one cluster's tree (path relative to the repo root -> text)."""
-    return {k: v for k, v in rendered(repo).items() if k.startswith(f"cluster/{cluster}/")}
+    return {k: v for k, v in rendered(repo).items() if k.startswith(f"rendered/{cluster}/")}
 
 
 def load(repo: Path, rel: str):
@@ -79,7 +83,7 @@ def docs_of(text: str) -> list[dict]:
 
 
 def system_app(repo: Path, cluster: str, system: str = "todo") -> dict:
-    return load(repo, f"cluster/{cluster}/systems/{system}.yaml")
+    return load(repo, f"rendered/{cluster}/systems/{system}.yaml")
 
 
 def fails(repo: Path, doc, message: str, file: str = "cluster.yaml", exceptions: dict | None = None, listed=None) -> None:

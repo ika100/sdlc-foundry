@@ -3,7 +3,8 @@
 `cplat system ship drive` starts one detached driver per run (`drive --loop`, hidden) in the gitops repo. The driver applies the
 rules `/system:ship` prescribed for the phases `publish`, `repos` and `complete`, one `cplat system ship` subprocess per step, and
 starts no model. It ends on the gitops entry (the session builds it), a stop rule, an escalation or `finish`. Its state is the
-system ship state (key `driver`: {pid, log, started, run_id, starts}) and its progress file `<git dir>/cplat-app-ship-driver.json`
+system ship state (key `driver`: {pid, log, started, run_id, starts}; pid is the process `spawn` started, possibly a wrapper of the driver's
+Python, and the leader of its own session) and its progress file `<git dir>/cplat-app-ship-driver.json`
 (written only by the driver process, atomically; it outlives `finish`, which archives the state). `spawn`, `alive` and `run_step`
 are the seams tests replace.
 """
@@ -85,9 +86,26 @@ def progress(gitops: Path, st: dict | None = None) -> dict | None:
     if not isinstance(data, dict):
         return None
     st = st if st is not None else state.load_state(gitops)
-    if st and st.get("driver") and data.get("pid") != st["driver"].get("pid"):
+    if st and st.get("driver") and not written_by(data, st["driver"]):
         return None
     return data
+
+
+def written_by(data: dict, drv: dict) -> bool:
+    """True when the progress file `data` comes from the driver the state's `driver` entry started (#1165). `spawn` records
+    the pid it started, which is a wrapper (`bash uv-script.sh` exec'ing `uv run`, whose child is the driver's Python) on uv's
+    temporary Python; the driver writes its own pid and its session id. `spawn` starts a new session, so the session id of
+    every process in it, the driver's included, is the pid `spawn` recorded, whatever wrapper sits in between."""
+    pid = drv.get("pid")
+    return pid is not None and pid in (data.get("pid"), data.get("sid"))
+
+
+def _sid() -> int | None:
+    """This process's session id: the pid `spawn` recorded (it starts a new session), seen through any wrapper (#1165)."""
+    try:
+        return os.getsid(0)
+    except OSError:
+        return None
 
 
 def _write_progress(gitops: Path, data: dict) -> None:
@@ -173,7 +191,7 @@ class _Loop:
         drv = st.get("driver") or {}
         self.gitops = gitops
         self.log = drv.get("log")
-        self.data: dict = {"spec": st["spec"], "run_id": st.get("run_id"), "pid": os.getpid(), "log": self.log,
+        self.data: dict = {"spec": st["spec"], "run_id": st.get("run_id"), "pid": os.getpid(), "sid": _sid(), "log": self.log,
                            "started": now_iso(), "steps": [], "end": None}
         _write_progress(gitops, self.data)
 

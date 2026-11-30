@@ -267,7 +267,7 @@ def test_cluster_gitops_empty_build_keeps_failing_prints_the_summary_and_the_lin
 def test_cluster_gitops_validate_fix_text_is_the_contract_ac_130_8(world):  # AC-130.8
     repo, e = world("cluster-gitops")
     proc = run_sh(recipe_of(repo, "validate"), repo, e)
-    assert ("validate: checked nothing: 0 resources - run `devbox run render` and check that cluster/kustomization.yaml lists resources"
+    assert ("validate: checked nothing: 0 resources - run `devbox run render` and check that rendered/kustomization.yaml lists resources"
             in proc.stderr)
     assert "validate: kubeconform checked 0 resources" not in proc.stderr, "the #278 line is replaced by the AC-130.1 line"
 

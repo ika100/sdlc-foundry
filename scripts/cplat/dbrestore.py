@@ -25,6 +25,9 @@ from core import PlatformError, Report
 POLL_S = 10.0
 TIMEOUT_S = 30 * 60.0
 ARGO_TIMEOUT_S = 10 * 60.0
+TERMINATE_S = 2 * 60.0   # #1168: the controller closes out a terminated sync within seconds; longer means it is wedged
+STUCK_S = 5 * 60.0       # #1168: a retry whose attempt finished this long ago without starting again is stuck
+RESYNC_S = 60.0          # #1168: a sync request the controller took no notice of is sent again after this
 PR_TIMEOUT_S = 30 * 60.0
 PLUGIN_TIMEOUT_S = 10 * 60.0
 FIRST_SETTLE_S = 180.0   # longer than backupstate.FIRST_GRACE: then a cluster without any Backup gets its first one
@@ -151,7 +154,8 @@ def _publish(repo: Path, app_dir: Path, ns: argparse.Namespace, title: str, acti
         core.run(["git", "checkout", "-q", branch if branch != "HEAD" else "main"], cwd=repo)
         core.run(["git", "pull", "-q"], cwd=repo, check=False)
         head = core.run(["git", "rev-parse", "HEAD"], cwd=repo).stdout.strip()
-        _end_stale_sync(app, head, ctx, r)
+        _end_stale_sync(app, head, ctx, r, again="run the discard again" if action == "discard" else
+                        f"check that Argo CD applies {head[:7]} ({_ctl(ctx)} -n argocd get applications.argoproj.io {app})")
         rc, _out, err = backupstate.kubectl(["-n", "argocd", "annotate", "applications.argoproj.io", app,
                                              "argocd.argoproj.io/refresh=normal", "--overwrite"], ctx)
         if rc == 0:
@@ -184,26 +188,82 @@ def _publish(repo: Path, app_dir: Path, ns: argparse.Namespace, title: str, acti
     return False
 
 
-def _end_stale_sync(app: str, head: str, ctx: str | None, r: Report) -> None:
-    """J21-5: after a restore whose copy never became healthy, Argo CD's sync of the addon app kept waiting for that copy, and the
-    discard and later restores merged but were never applied. A sync still running for another revision than `head` is ended
-    (its `operation` removed) before the refresh, so the merged change is applied."""
+def _ctl(ctx: str | None) -> str:
+    return "kubectl" + (f" --context {ctx}" if ctx else "")
+
+
+def _restart_hint(ctx: str | None, again: str) -> str:
+    return (f"restart Argo CD's application controller ({_ctl(ctx)} -n argocd rollout restart statefulset "
+            f"argocd-application-controller), then {again}")
+
+
+def _when(text: object) -> datetime.datetime | None:
+    try:
+        when = datetime.datetime.fromisoformat(str(text)) if text else None
+        return when.replace(tzinfo=datetime.UTC) if when and when.tzinfo is None else when
+    except ValueError:
+        return None
+
+
+def _stale_sync(obj: dict, at) -> tuple[bool, str, str]:
+    """(stale, revision, first message line) of the application's sync operation. #1168: a sync is stale while it is Running
+    (or Terminating) for a revision `at` does not accept, also when the application has no `.operation` any more (Argo CD
+    removes it once it takes the request; a sync in retry keeps only `status.operationState`). A Running retry for an
+    accepted revision is stale too once its attempt finished more than STUCK_S ago without the retry starting."""
+    op = (obj.get("status") or {}).get("operationState") or {}
+    phase = str(op.get("phase") or "")
+    rev = str((op.get("syncResult") or {}).get("revision") or ((op.get("operation") or {}).get("sync") or {}).get("revision") or "")
+    msg = ((op.get("message") or "").strip().splitlines()[:1] or [f"revision {rev[:7] or '?'}"])[0]
+    if phase not in ("Running", "Terminating"):
+        return False, rev, msg
+    if not at(rev):
+        return True, rev, msg
+    done = _when(op.get("finishedAt"))
+    stuck = bool(done) and not obj.get("operation") and (datetime.datetime.now(datetime.UTC) - done).total_seconds() > STUCK_S
+    return stuck, rev, msg
+
+
+def _end_stale_sync(app: str, head: str, ctx: str | None, r: Report, at=None, again: str = "run the command again") -> bool:
+    """J21-5, #1168: a sync still running for another revision than `head` (or a retry that never ran) is ended the way
+    `argocd app terminate-op` ends it: `status.operationState.phase` set to Terminating (and a pending `.operation` removed).
+    Then the command waits until Argo CD's application controller has closed it out, so the next sync request is not
+    swallowed. A controller that does not act within TERMINATE_S is wedged: that is said at once, with the next step.
+    Returns True when a sync was ended."""
+    at = at or (lambda rev: rev == head)
     try:
         obj = backupstate.get_json(["applications.argoproj.io", app, "-n", "argocd"], ctx)
     except backupstate.ReadError:
-        return
-    op = (obj.get("status") or {}).get("operationState") or {}
-    rev = (op.get("syncResult") or {}).get("revision") or ((op.get("operation") or {}).get("sync") or {}).get("revision")
-    if not obj.get("operation") or op.get("phase") != "Running" or rev == head:
-        return
-    waits = (op.get("message") or "").strip().splitlines()[:1] or [f"revision {str(rev or '?')[:7]}"]
-    rc, _out, err = backupstate.kubectl(["-n", "argocd", "patch", "applications.argoproj.io", app, "--type", "json",
-                                         "-p", '[{"op": "remove", "path": "/operation"}]'], ctx)
-    if rc == 0:
-        r.did.append(f"ended the sync of {app} that was still running ({waits[0]})")
-    else:
+        return False
+    stale, rev, waits = _stale_sync(obj, at)
+    if not stale:
+        return False
+    body: dict = {"status": {"operationState": {"phase": "Terminating"}}}
+    if obj.get("operation"):
+        body["operation"] = None
+    rc, _out, err = backupstate.kubectl(["-n", "argocd", "patch", "applications.argoproj.io", app, "--type", "merge",
+                                         "-p", json.dumps(body)], ctx)
+    if rc != 0:
         why = (err or "").strip().splitlines()[-1:] or ["no reason given"]
-        r.did.append(f"could not end the sync of {app} that is still running ({why[0]}); end it with: argocd app terminate-op {app}")
+        raise PlatformError(f"Argo CD application {app} still runs a sync of {rev[:7] or 'an older revision'} ({waits}) and "
+                            f"it could not be ended: {why[0]}",
+                            hint=(f"end it with: {_ctl(ctx)} -n argocd patch applications.argoproj.io {app} --type merge "
+                                  f"-p '{json.dumps(body)}', then {again}"))
+    deadline = time.monotonic() + TERMINATE_S
+    while True:
+        try:
+            phase = str((((backupstate.get_json(["applications.argoproj.io", app, "-n", "argocd"], ctx).get("status") or {})
+                          .get("operationState") or {}).get("phase")) or "")
+        except backupstate.ReadError:
+            phase = "Terminating"
+        if phase not in ("Running", "Terminating"):
+            r.did.append(f"ended the sync of {app} that was still running ({waits})")
+            return True
+        if time.monotonic() >= deadline:
+            raise PlatformError(f"Argo CD's application controller did not end the stuck sync of {app} "
+                                f"({rev[:7] or '?'}: {waits}) within {int(TERMINATE_S // 60)} minutes: the controller is "
+                                f"not acting on {app}", hint=_restart_hint(ctx, again))
+        time.sleep(POLL_S)
+
 
 def _sync_op(obj: dict) -> tuple[str, str, bool]:
     """(phase, revision, running) of the application's last or current sync operation."""
@@ -213,16 +273,30 @@ def _sync_op(obj: dict) -> tuple[str, str, bool]:
     return phase, str(rev), bool(obj.get("operation")) or phase in ("Running", "Terminating")
 
 
+def _ask_sync(app: str, head: str, rev: str, ctx: str | None, r: Report) -> None:
+    body = json.dumps({"operation": {"initiatedBy": {"username": "cplat"}, "sync": {"revision": head, "prune": False}}})
+    rc, _out, err = backupstate.kubectl(["-n", "argocd", "patch", "applications.argoproj.io", app, "--type", "merge",
+                                         "-p", body], ctx)
+    if rc == 0:
+        r.did.append(f"asked Argo CD to sync {app} to {head[:7]} (it was at {rev[:7] or 'no sync yet'})")
+    else:
+        why = (err or "").strip().splitlines()[-1:] or ["no reason given"]
+        r.did.append(f"could not ask Argo CD to sync {app} ({why[0]}); waiting for its own sync")
+
+
 def _wait_synced(app: str, head: str, repo: Path, ctx: str | None, r: Report) -> None:
     """#1153: a copy is deleted only once the application has synced `head` (the discard's merge commit) or a later commit.
     Until then Argo CD's selfHeal still holds the copy's revision and re-creates a deleted copy, which `prune: false` then
     never removes. Argo CD does not sync a change that only removes a resource while automated prune is off, so the
-    command starts that sync itself (without prune: the copy is deleted below, by the command)."""
+    command starts that sync itself (without prune: the copy is deleted below, by the command).
+    #1168: a sync stuck in Running for an older revision is ended first (it would hold the application for good), and a
+    request the controller took no notice of is sent again after RESYNC_S; a controller that never acts is named."""
     import envwait
     at = envwait.Ancestry(repo, head)
-    asked = False
+    again = "run the discard again"
+    asks, asked_at, ended = 0, 0.0, False
     deadline = time.monotonic() + ARGO_TIMEOUT_S
-    phase, rev = "", ""
+    phase, rev, obj = "", "", {}
     while True:
         try:
             obj = backupstate.get_json(["applications.argoproj.io", app, "-n", "argocd"], ctx)
@@ -232,24 +306,26 @@ def _wait_synced(app: str, head: str, repo: Path, ctx: str | None, r: Report) ->
         if obj and not running and phase == "Succeeded" and at(rev):
             r.did.append(f"Argo CD synced {app} at {rev[:7]}")
             return
-        if obj and not running and phase in ("Failed", "Error") and asked and at(rev):
+        if obj and not running and phase in ("Failed", "Error") and asks and at(rev):
             msg = (((obj.get("status") or {}).get("operationState") or {}).get("message") or "").strip().splitlines()[:1]
             raise PlatformError(f"Argo CD could not sync {app} to {head[:7]}: {phase}" + (f": {msg[0]}" if msg else ""),
-                                hint=f"the copy is kept; fix the sync (argocd app get {app}), then run the discard again")
-        if obj and not running and not asked:
-            body = json.dumps({"operation": {"initiatedBy": {"username": "cplat"}, "sync": {"revision": head, "prune": False}}})
-            rc, _out, err = backupstate.kubectl(["-n", "argocd", "patch", "applications.argoproj.io", app, "--type", "merge",
-                                                 "-p", body], ctx)
-            asked = True
-            if rc == 0:
-                r.did.append(f"asked Argo CD to sync {app} to {head[:7]} (it was at {rev[:7] or 'no sync yet'})")
-            else:
-                why = (err or "").strip().splitlines()[-1:] or ["no reason given"]
-                r.did.append(f"could not ask Argo CD to sync {app} ({why[0]}); waiting for its own sync")
+                                hint=f"the copy is kept; fix the sync ({_ctl(ctx)} -n argocd get applications.argoproj.io {app} "
+                                     f"-o yaml), then {again}")
+        if obj and running and not ended and _stale_sync(obj, at)[0]:
+            ended = _end_stale_sync(app, head, ctx, r, at, again)
+            continue
+        if obj and not running and (asks == 0 or (asks < 3 and not obj.get("operation") and not at(rev)
+                                                   and time.monotonic() - asked_at >= RESYNC_S)):
+            _ask_sync(app, head, rev, ctx, r)
+            asks, asked_at = asks + 1, time.monotonic()
         if time.monotonic() >= deadline:
+            if obj.get("operation") and asks:
+                raise PlatformError(f"Argo CD's application controller did not take the sync request of {app} "
+                                    f"({head[:7]}) within 10 minutes: the controller is not acting on {app}; the copy is "
+                                    "kept, since Argo CD would re-create it", hint=_restart_hint(ctx, again))
             raise PlatformError(f"Argo CD application {app} did not sync {head[:7]} within 10 minutes (last synced "
-                                f"{rev[:7] or 'unknown'}); the copy is kept, since Argo CD would re-create it",
-                                hint=f"sync it (argocd app sync {app}), then run the discard again")
+                                f"{rev[:7] or 'unknown'}, {phase or 'no sync'}); the copy is kept, since Argo CD would "
+                                "re-create it", hint=_restart_hint(ctx, again))
         time.sleep(POLL_S)
 
 

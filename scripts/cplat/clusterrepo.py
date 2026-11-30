@@ -218,7 +218,8 @@ def _render(repo: Path, original: str) -> None:
 def _pr(repo: Path, branch: str, title: str, body: str) -> str:
     title = pr_rules.fit(title)
     run(["git", "checkout", "-q", "-b", branch], cwd=repo)
-    run(["git", "add", "cluster.yaml", "cluster"], cwd=repo)
+    tree = [p for p in ("rendered", "cluster") if (repo / p).exists() or run(["git", "ls-files", "--", p], cwd=repo).stdout.strip()]
+    run(["git", "add", "-A", "--", "cluster.yaml", *tree], cwd=repo)
     run(["git", *core.git_identity(repo), "commit", "-q", "-s", "-m", title], cwd=repo)
     run(["git", "push", "-q", "-u", "origin", branch], cwd=repo)
     out = run(["gh", "pr", "create", "--base", "main", "--title", title, "--body", body], cwd=repo).stdout.strip().splitlines()
@@ -267,7 +268,7 @@ def cmd_add(ns: argparse.Namespace) -> Report:
     r = Report(title=f"Register system {system} ({slug})")
     _preflight(repo, system, slug)
     steps = [f"checked {system} against this cluster (scripts/check.py): no problems",
-             f"add systems.{system}: {{repo: {slug}}} to cluster.yaml", "run uv run scripts/render.py (cluster/systems/" + system + ".yaml)",
+             f"add systems.{system}: {{repo: {slug}}} to cluster.yaml", "run uv run scripts/render.py (rendered/systems/" + system + ".yaml)",
              f"[outward] branch cluster/add-{system}, commit '{title}' (signed off), push and open one PR"]
     r.next_steps = [f"merge it: Argo CD then syncs {slug}'s bootstrap/; the CI check names any operator the system still needs"]
     if ns.dry_run:
@@ -276,7 +277,7 @@ def cmd_add(ns: argparse.Namespace) -> Report:
     original = _edit(repo, lambda s: s.__setitem__(system, _block(CommentedMap([("repo", slug)]))))
     _render(repo, original)
     url = _pr(repo, f"cluster/add-{system}", title, f"Registers system `{system}` ({slug}) in cluster.yaml and renders its Argo CD application.")
-    r.did = [steps[0], f"added systems.{system} to cluster.yaml and rendered cluster/", f"opened {url}"]
+    r.did = [steps[0], f"added systems.{system} to cluster.yaml and rendered rendered/", f"opened {url}"]
     r.data = {"system": system, "pr": url}
     return r
 
@@ -294,13 +295,13 @@ def cmd_remove(ns: argparse.Namespace) -> Report:
     title = f"feat(cluster): remove {system}"
     r = Report(title=f"Remove system {system}")
     if ns.dry_run:
-        r.will_do = [f"remove systems.{system} from cluster.yaml", f"run uv run scripts/render.py (cluster/systems/{system}.yaml disappears)",
+        r.will_do = [f"remove systems.{system} from cluster.yaml", f"run uv run scripts/render.py (rendered/systems/{system}.yaml disappears)",
                      f"[outward] branch cluster/remove-{system}, commit '{title}' (signed off), push and open one PR", kept]
         return r
     original = _edit(repo, lambda s: s.pop(system))
     _render(repo, original)
     url = _pr(repo, f"cluster/remove-{system}", title, f"Removes system `{system}` and its Argo CD application.\n\n{kept}")
-    r.did = [f"removed systems.{system} from cluster.yaml and rendered cluster/", f"opened {url}", kept]
+    r.did = [f"removed systems.{system} from cluster.yaml and rendered rendered/", f"opened {url}", kept]
     r.data = {"system": system, "pr": url}
     return r
 
