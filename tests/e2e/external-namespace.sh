@@ -115,7 +115,10 @@ ext="$work/ext-gitops"
 copy gitops-app "$ext" --data project_name=ext-gitops --data github_org=e2e
 pkg="$ext/applications/ext/kust-pkg"
 mkdir -p "$pkg"
-printf '%s\n' "apiVersion: kustomize.config.k8s.io/v1beta1" "kind: Kustomization" "resources: [pvc.yaml, deployment.yaml]" > "$pkg/kustomization.yaml"
+printf '%s\n' "apiVersion: kustomize.config.k8s.io/v1beta1" "kind: Kustomization" "resources: [namespace.yaml, pvc.yaml, deployment.yaml]" > "$pkg/kustomization.yaml"
+# the package owns its namespace: the overlay's `namespace:` renames this object too (kw-a, later kw-b); Argo CD's CreateNamespace
+# only creates the Application's destination namespace (<system>-<env>), not the one the overlay sets
+printf '%s\n' "apiVersion: v1" "kind: Namespace" "metadata: {name: placeholder}" > "$pkg/namespace.yaml"
 printf '%s\n' \
   "apiVersion: v1" \
   "kind: PersistentVolumeClaim" \

@@ -25,6 +25,7 @@ components:
 
 - `external.envNamespace` maps an environment to its namespace. An environment missing from it uses `external.namespace`, and without that `<system>-<env>`. Above, dev deploys into `ai-ops-dev`, staging into `ai-ops-staging` and prod keeps `ai-ops`, where its release and data live.
 - `external.helm.skipCrds` is `true` (skip the chart's `crds/` folder in every environment), or a map of environments to `true`/`false`. Only the `crds/` folder is skipped; CRDs in `templates/` stay. A kustomize component has no `skipCrds`: leave the CRDs out of one environment's package with `{env}` in its path.
+- A kustomize package that is deployed into a namespace set this way includes a `Namespace` object (the overlay's `namespace:` renames it): Argo CD creates only the Application's own destination namespace, so a namespace set by `envNamespace` or `namespace` does not exist unless the package declares it. A helm release gets its namespace created.
 - A key for an environment the component does not run in fails the render, so a typo never passes silently. The environments a component runs in are the keys of `instances`.
 - To promote a component into a second environment, add `instances.<env>` and `envNamespace.<env>` in one edit; the namespace key alone fails until the environment exists.
 
