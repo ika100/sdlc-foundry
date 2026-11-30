@@ -179,6 +179,11 @@ def test_external_components_without_the_new_keys_render_as_before(tmp_path):  #
     # the complete text of every rendered file, as the renderer of the release before spec 228 wrote it (zz_gen228.json)
     golden = json.loads(GOLDEN.read_text())
     assert tree(tmp_path) == golden
+    # the same system with a new key shows the change (red until the behaviour exists); the keys-free render above stays the golden
+    keyed = tmp_path / "keyed"
+    ok(keyed, system(helm_comp(("dev",), namespace="ai-ops", envNamespace={"dev": "ai-ops-dev"})))
+    assert destination(keyed, "dev") == "ai-ops-dev"
+    assert tree(tmp_path) == golden
 
 
 def test_a_second_render_changes_nothing_and_prints_no_move_line(tmp_path):  # AC-228.6
@@ -188,6 +193,11 @@ def test_a_second_render_changes_nothing_and_prints_no_move_line(tmp_path):  # A
     p = ok(tmp_path, doc)
     assert {q: q.read_bytes() for q in sorted((tmp_path / "applications").rglob("*")) if q.is_file()} == before
     assert "UNMANAGED" not in p.stdout and ok(tmp_path, doc, "--check").stdout.strip().endswith("OK: up to date")
+    # a new key on the same system does change the overlay (red until the behaviour exists), and the keys-free render stays as it was
+    keyed = tmp_path / "keyed"
+    ok(keyed, system(kust_comp(("dev",), namespace="ai-ops", envNamespace={"dev": "ai-ops-dev"})))
+    assert kust_overlay(keyed, "dev").get("namespace") == "ai-ops-dev"
+    assert {q: q.read_bytes() for q in sorted((tmp_path / "applications").rglob("*")) if q.is_file()} == before
 
 
 # ---------------- AC-228.9: a namespace move keeps the old resources ----------------

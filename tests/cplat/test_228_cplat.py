@@ -76,6 +76,10 @@ def test_without_the_keys_the_json_is_what_it_was(tmp_path, capsys):  # AC-228.6
     assert namespaces(doc, "api") == {"dev": "shop-dev"}
     ext = next(c for c in doc["components"] if c["name"] == "ai-ops")["external"]
     assert ext == {"kind": "helm", "namespace": "ai-ops"}
+    # the same system with a new key shows the change, so this guard stays red until the behaviour exists
+    keyed = tmp_path / "keyed"
+    write_system(keyed, system(helm_comp(("dev", "prod"), namespace="ai-ops", envNamespace={"dev": "ai-ops-dev"})))
+    assert namespaces(show(keyed, capsys)) == {"dev": "ai-ops-dev", "prod": "ai-ops"}
 
 
 def test_the_json_external_block_keeps_two_keys_even_with_the_new_keys(tmp_path, capsys):  # AC-228.6
