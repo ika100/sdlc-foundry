@@ -28,7 +28,6 @@ import shlex
 import shutil
 import signal
 import subprocess
-import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -50,24 +49,8 @@ import spec as specmod
 import triage_task
 from core import PlatformError
 
-CPLAT = Path(__file__).resolve().with_name("cplat.py")
-UV_SCRIPT = CPLAT.parents[1] / "uv-script.sh"
-_EPHEMERAL = {"builds-v0", "environments-v2", "archive-v0"}
+from detached import CPLAT, UV_SCRIPT, cplat_cmd, ephemeral, refuse_ephemeral  # noqa: F401  (#1148: shared by every detach)
 
-
-def ephemeral(path: str | Path) -> bool:
-    """True for a path inside uv's temporary environments, which uv deletes when its `uv run` parent exits (#1122)."""
-    parts = Path(path).parts
-    return "uv" in parts and bool(_EPHEMERAL & set(parts))
-
-
-def cplat_cmd() -> list[str]:
-    """The argv prefix that runs cplat.py in a process that outlives this one: this interpreter, or `uv-script.sh` (which
-    makes its own environment) when the interpreter is uv's temporary one (#1122). Bash is named by its absolute path,
-    because the loop's self-restart passes this argv to `os.execv`, which does not search PATH (#1146)."""
-    if ephemeral(sys.executable) and UV_SCRIPT.is_file():
-        return [shutil.which("bash") or "/bin/bash", str(UV_SCRIPT), str(CPLAT)]
-    return [sys.executable, str(CPLAT)]
 MAX_STARTS = 2                      # a unit whose process ended unfinished is started once more; a second end is stuck
 ENDED = ("done", "escalated", "stuck")
 LAND_TIMEOUT = 7200
@@ -153,11 +136,9 @@ def alive(pid: int | None) -> bool:
 
 
 def _detach(cmd: list[str], cwd: Path | str, env: dict[str, str], log: Path) -> int:
-    if any(ephemeral(a) for a in cmd):
-        raise OSError(f"refusing to detach a command on uv's temporary Python, which uv deletes on exit: {cmd[0]}")
     log.parent.mkdir(parents=True, exist_ok=True)
     with open(log, "ab") as out:
-        p = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+        p = subprocess.Popen(refuse_ephemeral(cmd), cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
     return p.pid
 
 

@@ -23,6 +23,7 @@ import core
 import runs
 import ship
 import ship_handoff
+import stopgate
 import units
 import waits
 from core import PlatformError
@@ -64,11 +65,26 @@ def _branch_head(repo: Path, branch: str | None) -> str:
     return p.stdout.strip() if p.returncode == 0 else ""
 
 
+def _owned_here(st: dict) -> list[str] | None:
+    """#1149: the run is owned by this session and no live headless process runs it: it advances only here, so a wait
+    would only repeat an old result."""
+    me = stopgate.session_of_env()
+    hand = st.get("headless")
+    if not me or st.get("owner") != me or st.get("escalated") or st.get("phase") == "done":
+        return None
+    if hand and ship_handoff.alive(hand.get("pid")):
+        return None
+    return [f"OWNED: this session owns ship {st['spec']} (phase {st['phase']}); it runs here, there is nothing to wait for",
+            f"next: {ship.next_step(st)}"]
+
+
 def ship_wait(repo: Path, phase: str | None, timeout: float, interval: float = SHIP_INTERVAL) -> tuple[int, list[str]]:
     st = ship.load_state(repo)
     if not st:
         raise PlatformError(f"no ship run in {repo}", hint="start one with /component:ship <spec> (cplat component ship start <spec>)")
     spec, target = st["spec"], ship.PHASES.index(phase or "done")
+    if (owned := _owned_here(st)) is not None:
+        return waits.REACHED, owned
     begin = waits.now()
     seen, since = None, begin
     known: set[str] | None = None

@@ -10,10 +10,10 @@ import json
 import re
 import shlex
 import subprocess
-import sys
 import threading
 from pathlib import Path
 
+import detached
 from console import actions, layout
 from console.html import command_block, esc, freshness
 
@@ -66,7 +66,7 @@ def open_system(repo: str, repo_dir: str | Path | None = None) -> dict:
     clone = actions.system_clone_of(repo, repo_dir)
     if not actions.valid_system_clone(repo, clone):
         raise ValueError(f"no local clone of {repo} (a folder with origin github.com/{repo}): clone it first")
-    argv = [sys.executable, str(CPLAT), "ui", "--repo-dir", str(clone), "--no-open", "--port", "0"]
+    argv = [*detached.cplat_cmd(), "ui", "--repo-dir", str(clone), "--no-open", "--port", "0"]
     command = "cplat ui --repo-dir " + shlex.quote(str(clone))
     proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,  # noqa: S603
                             text=True, start_new_session=True)

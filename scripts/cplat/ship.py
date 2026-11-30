@@ -264,6 +264,10 @@ def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, pro
             say("this run now merges its PR after green CI" if merge else "this run now stops at a green PR (--no-merge): you merge")
         st.pop("escalated", None)              # a re-run after an escalation resumes where it stopped
         st.pop("cause", None)
+        if not detach and st.get("headless") and os.environ.get("CPLAT_HEADLESS") != "1":
+            import ship_handoff                # #1149: an in-session takeover ends the hand-off to a process that is gone
+            if not ship_handoff.alive(st["headless"].get("pid")):
+                st.pop("headless")
         st.pop("questions", None)
         if not detach and (answer := (os.environ.get("CPLAT_SHIP_ANSWER") or "").strip()):
             answers = st.setdefault("answers", [])

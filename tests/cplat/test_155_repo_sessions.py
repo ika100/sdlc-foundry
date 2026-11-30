@@ -17,6 +17,7 @@ import pytest
 import appship_proc
 import appship_sched
 import appship_state
+import detached
 import runs
 import ship
 import spec as specmod
@@ -162,9 +163,10 @@ def test_one_repo_alone_ships_in_its_own_session_ac_155_9(w):  # AC-155.9
 
 def test_the_session_runs_the_standalone_component_ship_command_ac_155_3(monkeypatch):  # AC-155.3
     monkeypatch.delenv("CPLAT_PLUGIN_DIRS", raising=False)
-    assert appship_proc.command("003-labels") == [sys.executable, str(appship_proc.CPLAT), "headless", "/component:ship 003-labels"]
+    assert appship_proc.command("003-labels") == [*detached.cplat_cmd(), "headless", "/component:ship 003-labels"]   # #1148
     monkeypatch.setenv("CPLAT_PLUGIN_DIRS", os.pathsep.join(["/p/system", "/p/component"]))
-    assert appship_proc.command("003-labels")[3:] == ["--plugin-dir", "/p/system", "--plugin-dir", "/p/component", "/component:ship 003-labels"]
+    rest = appship_proc.command("003-labels")[len(detached.cplat_cmd()) + 1:]
+    assert rest == ["--plugin-dir", "/p/system", "--plugin-dir", "/p/component", "/component:ship 003-labels"]
 
 
 def test_the_component_ship_links_itself_from_the_environment_ac_155_3(w, monkeypatch):  # AC-155.3
