@@ -131,6 +131,7 @@ def check_system(name: str, repo: str, root: Path, cluster_ops: list[str], relea
         for d in sorted(p for p in apps.iterdir() if (p / "system.yaml").is_file()):
             try:
                 loaded.append(sr.load_system(d))
+                lines.extend(f"WARNING: {name}: {w}" for w in loaded[-1].get("warnings", []))
             except sr.RenderError as e:
                 err(f"{name}: {repo} does not render with this cluster's platform release {release or 'unknown'}: {e}")
                 loaded = []
