@@ -84,7 +84,7 @@ printf '%s\n' \
   "  beta: {repo: e2e/beta-gitops}" > "$work/e2e-cluster/cluster.yaml"
 (cd "$work/e2e-cluster" && uv run scripts/render.py >/dev/null)
 for f in operators/cloudnative-pg.yaml operators/external-secrets.yaml systems/alpha.yaml systems/beta.yaml; do
-  [ -f "$work/e2e-cluster/cluster/$f" ] || fail "the cluster render did not write cluster/$f"
+  [ -f "$work/e2e-cluster/rendered/$f" ] || fail "the cluster render did not write rendered/$f"
 done
 grep -q 'name: operator-cloudnative-pg' "$work/e2e-cluster/rendered/operators/cloudnative-pg.yaml" || fail "no Application operator-cloudnative-pg"
 grep -q 'name: operator-external-secrets' "$work/e2e-cluster/rendered/operators/external-secrets.yaml" || fail "no Application operator-external-secrets"

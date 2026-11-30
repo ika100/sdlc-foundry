@@ -122,7 +122,7 @@ printf '%s\n' \
 (cd "$cr" && uv run scripts/render.py >/dev/null)
 for c in one two; do
   for f in operators-root.yaml systems-root.yaml operators/cloudnative-pg.yaml systems/todo.yaml kustomization.yaml; do
-    [ -f "$cr/cluster/$c/$f" ] || fail "the cluster render did not write cluster/$c/$f"
+    [ -f "$cr/rendered/$c/$f" ] || fail "the cluster render did not write rendered/$c/$f"
   done
 done
 grep -q 'name: operator-cloudnative-pg' "$cr/rendered/one/operators/cloudnative-pg.yaml" || fail "no Application operator-cloudnative-pg on cluster one"
