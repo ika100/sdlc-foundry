@@ -291,7 +291,7 @@ def _criteria(repo: Path, spec: specmod.Spec | None, tests: list[tuple[str, str]
         return {}
     shape = spec.meta.get("shape") or specmod.repo_shape(repo)
     tag = specmod.smoke_tag(shape)
-    files = specmod.smoke_trace(repo, spec, specmod.smoke_globs(shape), tag) if tag else {}
+    files = specmod.smoke_trace(repo, spec, specmod.smoke_globs(shape, repo), tag) if tag else {}
     out: dict[str, str] = {}
     for ac in spec.smoke_acs():
         mine = set(files.get(ac, []))

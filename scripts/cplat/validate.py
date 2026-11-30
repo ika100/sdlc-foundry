@@ -195,13 +195,13 @@ def mandatory_categories(root: Path, files: list[str], shape: dict) -> dict[str,
                 continue   # a deleted spec file has nothing left to validate; it falls to `no rule` (not documentation)
             if matches(f, globs):
                 hit.setdefault(cat, []).append(f)
-        if (TEST_NAME.search(f) or matches(f, specmod.test_globs(shape.get("id")))) and specmod.AC_ANY.search(_read_text(root, f)):
+        if (TEST_NAME.search(f) or matches(f, specmod.repo_test_globs(root, shape.get("id")))) and specmod.AC_ANY.search(_read_text(root, f)):
             hit.setdefault("acceptance-test", []).append(f)
     return hit
 
 
-def _is_test(path: str, shape: dict) -> bool:
-    return bool(TEST_NAME.search(path)) or matches(path, specmod.test_globs(shape.get("id")))
+def _is_test(path: str, globs: list[str]) -> bool:
+    return bool(TEST_NAME.search(path)) or matches(path, globs)
 
 
 def _task_matches(path: str, task_files: list) -> bool:
@@ -227,13 +227,13 @@ def mapped(root: Path, files: list[str], shape: dict, tracked: list[str]) -> tup
     if not selector:
         return f"shape {shape.get('id') or 'unknown'} has no test selector"
     specs = specmod.all_specs(root)
-    globs = specmod.test_globs(shape.get("id"))
+    globs = specmod.repo_test_globs(root, shape.get("id"))
     traces = {s.id: specmod.trace(root, s, globs) for s in specs if s.plan}
     unit: set[str] = set()
     acceptance: set[str] = set()
     sources = False
     for f in files:
-        if _is_test(f, shape):
+        if _is_test(f, globs):
             unit.add(f)
             continue
         sources = True

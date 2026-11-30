@@ -137,7 +137,7 @@ def mutate(root: Path, spec_id: str, base: str = "origin/main", limit: int = MAX
     shape = specmod.spec_shape(spec, specmod.repo_shape(root))
     if shape not in SHAPES:
         return {"spec": spec.id, "status": "skipped", "reason": f"no mutation check for shape {shape or 'unknown'} yet"}
-    tests = sorted({f for fs in specmod.trace(root, spec, specmod.test_globs(shape)).values() for f in fs})
+    tests = sorted({f for fs in specmod.trace(root, spec, specmod.repo_test_globs(root, shape)).values() for f in fs})
     if not tests:
         return {"spec": spec.id, "status": "skipped", "reason": "no test names a criterion of the spec"}
     lines = changed_lines(root, base)

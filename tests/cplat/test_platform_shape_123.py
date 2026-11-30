@@ -107,7 +107,7 @@ def test_ac_123_1_declared_platform_resolves_with_its_routing(tmp_path, capsys):
     rc, out, err = cp(capsys, "shape", "--repo", r)
     assert rc == 0, err
     doc = json.loads(out)
-    assert list(doc) == ["shape", "plugin", "deployable", "library", "agents"]
+    assert list(doc) == ["shape", "plugin", "deployable", "library", "agents", "test_globs", "test_globs_source"]
     assert (doc["shape"], doc["plugin"], doc["deployable"], doc["library"]) == ("platform", "svc", False, False)
     assert list(doc["agents"]) == ORDER
     assert doc["agents"] == {"coder": "svc:coder", "tester": "svc:tester", "product-manager": "svc:product-manager",

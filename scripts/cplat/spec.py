@@ -256,8 +256,25 @@ def repo_shape(root: Path) -> str | None:
 
 
 def test_globs(shape: str | None) -> list[str]:
+    """The shape's test globs from shapes.yml, else the default; callers with a repo use `repo_test_globs` (#1173)."""
     entry = next((s for s in core.registry.load() if s["id"] == shape), None) if shape else None
     return (entry or {}).get("test_globs") or DEFAULT_TEST_GLOBS
+
+
+def test_globs_source(root: Path | None, shape: str | None) -> tuple[list[str], str]:
+    """(effective test globs, where they come from) (#1173): the repo's `test_globs` in .platform-settings.yml, else the
+    shape's in shapes.yml, else the default. Raises PlatformError for an invalid override."""
+    import settings
+    override = settings.test_globs(root) if root is not None else None
+    if override:
+        return override, f"{settings.PROJECT_FILE} test_globs"
+    entry = next((s for s in core.registry.load() if s["id"] == shape), None) if shape else None
+    return test_globs(shape), (f"shapes.yml ({shape})" if (entry or {}).get("test_globs") else "default")
+
+
+def repo_test_globs(root: Path | None, shape: str | None) -> list[str]:
+    """The effective test globs of the repo at `root` for `shape` (#1173); see `test_globs_source`."""
+    return test_globs_source(root, shape)[0]
 
 
 def smoke_tag(shape: str | None) -> re.Pattern | None:
@@ -267,9 +284,10 @@ def smoke_tag(shape: str | None) -> re.Pattern | None:
     return re.compile(tag) if tag else None
 
 
-def smoke_globs(shape: str | None) -> list[str]:
+def smoke_globs(shape: str | None, root: Path | None = None) -> list[str]:
+    """The shape's smoke globs, else the effective test globs (the repo's `test_globs` override when `root` is given)."""
     entry = next((s for s in core.registry.load() if s["id"] == shape), None) if shape else None
-    return (entry or {}).get("smoke_globs") or test_globs(shape)
+    return (entry or {}).get("smoke_globs") or (repo_test_globs(root, shape) if root is not None else test_globs(shape))
 
 
 # ---------------- check ----------------
@@ -467,7 +485,7 @@ def _smoke_traced(root: Path, spec: Spec, shape: str | None) -> dict[str, list[s
     tag = smoke_tag(shape)
     if not spec.smoke_acs() or tag is None:
         return {}
-    return smoke_trace(root, spec, smoke_globs(shape), tag)
+    return smoke_trace(root, spec, smoke_globs(shape, root), tag)
 
 
 class Orphan(NamedTuple):
@@ -749,7 +767,7 @@ def test_diff(root: Path, base: str, files: list[str], *, red: str | None = None
         ids = {a for s in building for a in (x.id for x in s.acs())}
         planned = [str(p) for s in building if s.plan for t in (s.plan[0].get("tasks") or []) if isinstance(t, dict)
                    for p in (t.get("files") or [])]
-        tests = {str(p.relative_to(root)) for g in test_globs(repo_shape(root)) for p in root.glob(g)}   # spec 063
+        tests = {str(p.relative_to(root)) for g in repo_test_globs(root, repo_shape(root)) for p in root.glob(g)}   # spec 063
 
         def created_by_plan(f: str) -> bool:
             if not any(p == f or (p.endswith("/") and f.startswith(p)) or fnmatch.fnmatch(f, p) for p in planned):
@@ -1269,7 +1287,7 @@ def _question(text: str) -> dict:
 
 
 def _criteria(root: Path, spec: Spec, shape: str | None) -> list[dict]:
-    traced = trace(root, spec, test_globs(shape)) if spec.dir.is_relative_to(root) else {}
+    traced = trace(root, spec, repo_test_globs(root, shape)) if spec.dir.is_relative_to(root) else {}
     smoke = _smoke_traced(root, spec, shape)
     verdicts = _verdicts(spec)
     lines = sections(spec.body).get("acceptance criteria", "").splitlines()
@@ -1500,7 +1518,7 @@ def ci_problems(root: Path) -> list[tuple[Spec, str]]:
         out += [(s, e) for e in check(s, shape=shape)]
         own_shape = spec_shape(s, shape)
         if s.status in {"building", "done"} and own_shape != "gitops-app":
-            out += [(s, f"{ac} is not named by any test") for ac, files in trace(root, s, test_globs(own_shape)).items() if not files]
+            out += [(s, f"{ac} is not named by any test") for ac, files in trace(root, s, repo_test_globs(root, own_shape)).items() if not files]
             out += [(s, f"{ac} smoke: no smoke-tagged test") for ac, files in _smoke_traced(root, s, own_shape).items() if not files]
     return out
 
@@ -1521,7 +1539,7 @@ def ci(root: Path, strict: bool) -> int:
     print(f"spec-check: {n} spec(s), {len(problems) + len(bad)} problem(s)" + ("" if strict or not problems else " (warnings only; fix them before this check becomes required)"))
     specs = all_specs(root)
     shape = repo_shape(root)
-    globs = sorted({g for s in specs for g in test_globs(spec_shape(s, shape))})
+    globs = sorted({g for s in specs for g in repo_test_globs(root, spec_shape(s, shape))})
     orphans = orphan_tests(root, specs, globs)
     for o in orphans:
         print(f"::warning file={o.file},title=spec {o.spec_id}::{o.file} names {o.kind} criterion {o.id}")
@@ -1761,7 +1779,7 @@ def main(argv: list[str]) -> int:
             import spec_chain
             return spec_chain.main_chain(root, spec, as_json=ns.json)
         own_shape = spec_shape(spec, repo_shape(root))
-        result = trace(root, spec, test_globs(own_shape))
+        result = trace(root, spec, repo_test_globs(root, own_shape))
         smoke = _smoke_traced(root, spec, own_shape)
         missing = [a for a, f in result.items() if not f or (a in smoke and not smoke[a])]
         superseded = {a.id: a.superseded_by for a in spec.acs() if a.superseded_by}

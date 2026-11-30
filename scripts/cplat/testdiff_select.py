@@ -37,7 +37,7 @@ def frozen_files(root: Path, given: str, frozen: str, building: list) -> set[str
     if not any(in_range(root, given, c) for cs in reds.values() for c in cs):
         return None
     ids = {a.id for s in building for a in s.acs()}
-    globs = sp.test_globs(sp.repo_shape(root))
+    globs = sp.repo_test_globs(root, sp.repo_shape(root))
     pats = [_glob_re(g) for g in globs]
     paths: set[str] = set()
     for cs in reds.values():

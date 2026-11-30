@@ -170,7 +170,7 @@ class Chain:
     # ---- tests ----
     def tests(self) -> dict[str, dict]:
         def run() -> dict:
-            globs = specmod.test_globs(self.own_shape)
+            globs = specmod.repo_test_globs(self.root, self.own_shape)
             traced = specmod.trace(self.root, self.spec, globs)
             smoke = specmod._smoke_traced(self.root, self.spec, self.own_shape)
             out = {}
@@ -426,7 +426,7 @@ def build(root: Path, spec: specmod.Spec) -> dict:
             for cr in criteria for link in cr["links"] if link["state"] in {"missing", "stale"}]
     try:
         orphans = [{"file": o.file, "id": o.id, "kind": o.kind, "state": "stale", "text": f"names {o.kind} {o.id}"}
-                   for o in specmod.orphan_tests(root, [spec], specmod.test_globs(c.own_shape))]
+                   for o in specmod.orphan_tests(root, [spec], specmod.repo_test_globs(root, c.own_shape))]
     except Exception as ex:  # noqa: BLE001
         orphans = [{"file": "", "id": "", "kind": "unknown", "state": "unknown", "text": f"{type(ex).__name__}: {ex}"}]
     unreached = list(c.remote.unreached)
