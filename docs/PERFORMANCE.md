@@ -418,7 +418,7 @@ The 5.33.0 fixes held where the run reached them:
 - **Next-step view:** `cplat next` listed the open prod PR with its link and merge command.
 - **Restore drill:** restore, query and discard ran once each in 8.5 minutes (journey 30: 100 minutes behind a hung sync on an overloaded host); no stuck sync came up, so the new stuck-sync path was not exercised.
 
-Where the time went: parts 1 and 2 took 67 minutes (journey 30: 65), part 3 35 (journey 30: 146). The system ship sentence (29 minutes, 14.4 M tokens) is again the largest step. The machine stayed quiet; GitHub dropped connections a few times in sentences 11 and 12, which cplat retried, and the run records it buffered were uploaded by later cplat runs.
+Where the time went: parts 1 and 2 took 67 minutes (journey 30: 65), part 3 35 (journey 30: 146). The system ship sentence (29 minutes, 14.4 M tokens) is again the largest step. The machine stayed quiet; GitHub dropped connections a few times in sentences 11 and 12, which cplat retried, and the run records it buffered reached the run store with later cplat commands.
 
 The one defect: GitHub answered the prod PR's squash merge with a GraphQL error but wrote the commit; `cplat pr wait --merge` read the PR once, saw it still open, and said to merge again; the retry added an empty second commit of the PR to main ([#1184](https://github.com/ika100/sdlc-foundry/issues/1184)). Nothing broke and prod synced, but the history carries the promotion twice.
 
