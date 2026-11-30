@@ -226,11 +226,11 @@ def load(repo: Path, app: str | None) -> tuple[Path, model.Model]:
     return app_dir, model.load_dir(app_dir)
 
 
-def _replicas_of(system: str, component: str, env: str, context: str | None) -> int | None:
-    """Spec 120: the Deployment's `.spec.replicas` in <system>-<env>; None without a context or when it cannot be read."""
+def _replicas_of(namespace: str, component: str, context: str | None) -> int | None:
+    """Spec 120: the Deployment's `.spec.replicas` in the instance's namespace; None without a context or when it cannot be read."""
     if not context:
         return None
-    out = sh(["kubectl", "--context", context, "-n", f"{system}-{env}", "get", "deployments.apps", component, "-o", "jsonpath={.spec.replicas}"])
+    out = sh(["kubectl", "--context", context, "-n", namespace, "get", "deployments.apps", component, "-o", "jsonpath={.spec.replicas}"])
     try:
         return int(out) if out is not None and out.strip() != "" else None
     except ValueError:
@@ -343,7 +343,7 @@ def collect_all(repo: Path, app: str | None, contexts: list[str] | str | None,
                           "digest": (smoke or {}).get("digest") or (pin if pin.startswith("sha256:") else None),
                           "release": pin if re.fullmatch(r"v?\d+\.\d+\.\d+", pin) else None}
             if inst.scale:
-                cells[env]["scale"] = {"replicas": _replicas_of(m.system, c.name, env, by_env.get(env)),
+                cells[env]["scale"] = {"replicas": _replicas_of(inst.namespace, c.name, by_env.get(env)),
                                        "min": inst.scale["min"], "max": inst.scale["max"]}
             if env == "staging":
                 candidate = _release_candidate(c, cells[env], smoke)

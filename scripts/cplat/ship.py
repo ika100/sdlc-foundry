@@ -1898,9 +1898,11 @@ def dev_namespace(repo: Path, apps: list[str], svc: str) -> str:
         for slug in apps:
             for a in smoke._app_dirs(slug, repo)[0] or []:
                 doc = smoke._read(slug, f"applications/{a}/system.yaml", repo)
-                comps = model.build(doc, a).components if isinstance(doc, dict) else ()
-                if any(c.repo == me or c.name == svc for c in comps):
-                    return f"{a}-dev"
+                built = model.build(doc, a) if isinstance(doc, dict) else None
+                hit = next((c for c in built.components if c.repo == me or c.name == svc), None) if built else None
+                if built and hit:
+                    dev = next((i.namespace for i in built.instances if i.component == hit.name and i.environment == "dev"), None)
+                    return dev or f"{a}-dev"
     except Exception:  # noqa: BLE001
         pass
     return f"{svc}-dev"
