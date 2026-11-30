@@ -6,6 +6,32 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.33.0] - 2026-11-30
+
+### Added
+
+**A cluster repo keeps hand-written Argo CD applications per cluster, called extras, and its generated tree is now `rendered/` (spec 227, [ADR-139](adr/139-cluster-repo-extras-and-the-rendered-tree.md)).** Put `Application` files in `extras/` (or `clusters/<name>/extras/` with `clusters`); `devbox run render` checks them, copies them into the cluster's tree beside a sticky `platform-extras` root, and prints `EXTRAS:` and `UNMANAGED:` lines. Removing an extra deletes only its `Application`, promotion leaves extras alone, and `/platform:doctor` shows each extra's sync and health. The generated tree moves from `cluster/` to `rendered/`, and `/platform:update` makes the move. The cluster guide has the new "Extras" section, with how to adopt a running application in place. The `cluster` plugin is 1.7.0. **Action:** run `/platform:update` in each cluster repo, merge, then run `KUBE_CONTEXT=<ctx> REPO_TOKEN=<token> devbox run bootstrap <cluster>` once per bootstrapped cluster; until then its roots point at the removed `cluster/` path and Argo CD syncs nothing (it prunes nothing either).
+
+### Fixed
+
+**The system ship driver's planned end at the gitops entry is no longer read as a death (#1165).** Since 5.32.0 the driver starts through `bash uv-script.sh` on uv's temporary Python, so the pid the state recorded was the `uv run` wrapper's, while the driver wrote its own pid into its progress file. The progress file was ignored, and seconds after `/system:ship` started, the run escalated with "system ship driver ended twice ... cause environment". The driver now also writes its session id, which is the recorded pid because the spawn starts a new session, so its progress file is read whatever wrapper sits in between. A detached process whose wrapper has ended also counts as running while a process of its session still runs it. Update the plugins (`/plugin marketplace update`).
+Caused by: #1157
+
+**`cplat instance promote --smoke` and `cplat system wait` read the system's own cluster, not a current context another session switched (#1166).** Without `--context` or a configured context, the staging wait used the kube current context. If that context pointed at another system's cluster with an app of the same resource name (`addon-postgres-dev`), the check "is this the system's cluster" passed there, and the wait gave up after 9 minutes. The wait now takes the context the system ship run recorded, else the `k3d-<system>-local` cluster that `cluster-up` makes when the kubeconfig has it, before the current context. Only apps named after the system's components count in that check, so the wait stops at once, naming the context, on another system's cluster. Update the plugins (`/plugin marketplace update`).
+Caused by: #490
+
+**`cplat next` lists an open prod promotion pull request as yours, with its link and the merge command (#1167).** While the prod promotion PR waited for the person's review and merge, `cplat next` said "Nothing is waiting for you … You can walk away", because only a promotion that was not opened yet gave an item. An open pull request from a `promote/…-prod` branch of the gitops repo is now the person's item, in the gitops repo and in the component repos it pins: what it pins, its CI and gate evidence, its link and `gh pr merge`. The promote item it already carries is no longer offered a second time.
+Caused by: unknown
+
+**`/resource:restore` ends an Argo CD sync stuck in Running, then syncs, and names a wedged controller (#1168).** A sync in retry keeps only `status.operationState` at `Running` once Argo CD removes the application's `.operation`, so the discard neither ended it nor sent its own sync, waited 10 minutes and kept the copy; finishing it took a hand patch and a controller restart. A sync still running for an older revision (or a retry that never ran) is now ended the way `argocd app terminate-op` ends it, and the discard sends its own sync once it is closed out, again when the controller swallowed the first request. A controller that does not act is said within two minutes, with the next step (restart `argocd-application-controller` with `kubectl`, then run the discard again); no hint needs the argocd CLI any more.
+Caused by: #795, #1158
+
+**`/platform:update` keeps the repo's `.gitignore` entries, never commits what the repo ignored, and prints an undo that keeps local data (#1173).** The template's `.gitignore` replaced the repo's, so a `--migrate` of a 4.x repo dropped entries such as `app/data/` and committed thousands of local data files and SQLite databases; the printed undo (`git checkout main && git branch -D …`) then deleted those files from disk. Now the repo's own entries are kept below the template's (the report lists them under `kept in .gitignore`), the commit leaves out any file the old `.gitignore` ignored and names it, and the undo drops the commit with `git reset`, restores the changed files and removes only the template's new files, so ignored files stay. When the template's `ci.yml` drops a self-hosted `runs-on`, the `replaced .github/workflows/ci.yml` note names it and says how to keep it (`gh variable set CI_RUNNER --body <label>`).
+Caused by: unknown
+
+**A repo whose tests live outside the shape's test folder can name them in `test_globs` (#1173).** cplat took a shape's test globs only from `shapes.yml` (`tests/**/*.py` for a Python service), so in a repo with its tests in `app/tests/` `cplat spec trace` reported every criterion as untraced and stopped `/component:build` and `/component:ship`, and `cplat spec test-diff`, `cplat component build tests` and the mutation check ignored those tests, which turned the acceptance-test integrity check off. A non-empty list `test_globs: ["app/tests/**/*.py"]` in the committed `.platform-settings.yml` now replaces the shape's globs for trace, test-diff, build tests, mutation, validation and the spec checks; any other value is refused with one line, and `cplat shape` prints the globs in effect and where they come from. pytest still takes its paths from the repo's `pyproject.toml` (`testpaths`); see [Adopting, Tests outside `tests/`](ADOPTING.md#tests-outside-tests). Update the plugins (`/plugin marketplace update`).
+Caused by: none
+
 ## [5.32.0] - 2026-11-30
 
 ### Added
