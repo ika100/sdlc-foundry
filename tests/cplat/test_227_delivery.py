@@ -58,7 +58,9 @@ def test_ac_227_8_the_guide_gives_the_adoption_steps_in_order():  # AC-227.8
     sub = flat(section(guide(), "Adopt a running application"))
     assert FINALIZER in sub and "Prune=false" in sub
     assert "old owner" in sub.lower()
-    order = [sub.index(FINALIZER), sub.index("Prune=false"), sub.index("devbox run render"), sub.index("/platform:doctor")]
+    take_out = re.search(r"(take|taking) it out of the old owner|out of the old owner'?s? repo", sub, re.I)
+    assert take_out, "the step of taking the document out of the old owner's repo"
+    order = [sub.index(FINALIZER), sub.index("Prune=false"), take_out.start(), sub.index("devbox run render"), sub.index("/platform:doctor")]
     assert order == sorted(order), "the finalizer goes first, then the old owner lets go, then the cluster's extras, then the check"
     assert sub.count("Prune=false") >= 2, "added in the old owner's repo, absent from the document that goes into extras"
     assert "kubectl" in sub and "Synced" in sub and "Healthy" in sub
@@ -73,7 +75,7 @@ def test_ac_227_8_the_guide_says_removing_an_extra_deletes_nothing_and_how_to_de
 def test_ac_227_8_the_guide_says_promotion_does_not_carry_extras():  # AC-227.8
     low = flat(extras()).lower()
     assert "/cluster:promote" in low and re.search(r"(does not|never) (carry|copy|touch|change)", low), low
-    assert "first cluster" in low and "separate pr" in low or "its own pr" in low, "an extra is upgraded on the first cluster first, then by hand"
+    assert "first cluster" in low and ("separate pr" in low or "its own pr" in low), "an extra is upgraded on the first cluster first, then by hand"
 
 
 def test_ac_227_8_the_guide_describes_the_move_to_rendered_and_the_bootstrap_step():  # AC-227.8

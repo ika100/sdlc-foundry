@@ -230,7 +230,7 @@ APPS_OK = {"operator-cloudnative-pg": "Synced Healthy"}
 LOCAL_CTX, HOME_CTX = "k3d-local", "k3d-home"
 
 
-def promote_world(shared_renders, tmp_path, monkeypatch, *, later=None, prepare=None):
+def promote_world(shared_renders, tmp_path, monkeypatch, *, later=None, prepare=None, clusters=(LOCAL, HOME), apps=None, smoke=(True, "3 passed")):
     """Cluster repo (local, home) on release 5.1.0 with `home` kept at `later`; `prepare(repo)` writes extras before the render."""
     import upgradeverify
     from cluster_fixtures import cluster_repo
@@ -240,10 +240,11 @@ def promote_world(shared_renders, tmp_path, monkeypatch, *, later=None, prepare=
     repo = cluster_repo(shared_renders, tmp_path / "w")
     s = stubs(tmp_path, monkeypatch)
     split_repo(s["fixtures"], split_doc())
-    state = {c: {"apps": APPS_OK} for c in (LOCAL_CTX, HOME_CTX)}
-    support_201.kube_stub(tmp_path, monkeypatch, reachable=(LOCAL_CTX, HOME_CTX), state=state)
-    user_settings(tmp_path, monkeypatch, f"kube_contexts: {{local: {LOCAL_CTX}, home: {HOME_CTX}}}\n")
-    setup(repo, multi(operators=["cloudnative-pg"], systems=todo()))
+    ctxs = {LOCAL: LOCAL_CTX, HOME: HOME_CTX, "edge": "k3d-edge"}
+    state = {ctxs[c]: {"apps": APPS_OK if apps is None else apps} for c in clusters}
+    support_201.kube_stub(tmp_path, monkeypatch, reachable=tuple(state), state=state)
+    user_settings(tmp_path, monkeypatch, "kube_contexts: {" + ", ".join(f"{c}: {ctxs[c]}" for c in clusters) + "}\n")
+    setup(repo, multi(clusters=clusters, operators=["cloudnative-pg"], systems=todo()))
     (repo / ".platform-version").write_text("platform: 5.1.0\n")
     for cluster, release in (later or {}).items():
         (repo / "clusters" / cluster / "release.yaml").write_text(f"platform: {release}\n")
@@ -254,7 +255,7 @@ def promote_world(shared_renders, tmp_path, monkeypatch, *, later=None, prepare=
     assert p.returncode == 0, p.stdout + p.stderr
     git_repo(repo, tmp_path)
     calls = []
-    monkeypatch.setattr(upgradeverify, "run_component_smoke", lambda m, comp, env, dirs: calls.append((comp.name, env)) or (True, "3 passed"))
+    monkeypatch.setattr(upgradeverify, "run_component_smoke", lambda m, comp, env, dirs: calls.append((comp.name, env)) or smoke)
     return repo, s, calls
 
 

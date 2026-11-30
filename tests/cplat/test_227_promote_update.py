@@ -74,12 +74,57 @@ def test_ac_227_6_when_the_clusters_run_the_same_release_no_pr_is_opened_whateve
     assert pr_creates(s) == [] and BRANCH not in git(repo, "branch", "--format=%(refname:short)").split() and calls == []
 
 
-def test_ac_227_6_the_dry_run_names_no_extras_file(shared_renders, tmp_path, monkeypatch, capsys):  # AC-227.6
+def test_ac_227_6_the_dry_run_names_the_tree_and_no_extras_file(shared_renders, tmp_path, monkeypatch, capsys):  # AC-227.6
     repo, s, _ = promote_world(shared_renders, tmp_path, monkeypatch, later={HOME: "4.12.0"}, prepare=extras_for_both)
+    assert (repo / "clusters/local/extras/lgtm.yaml").is_file() and (repo / "clusters/home/extras/lgtm.yaml").is_file()
     code, out, err = promote(repo, capsys, HOME, "--dry-run", "--component-dir", f"api={tmp_path}")
     assert code == 0, out + err
     assert "rendered/home" in out, "the plan names the generated tree it would change"
+    assert not [w for w in ("lgtm.yaml", "runner.yaml", "platform-extras", "extras/") if w in out], "the plan names no extras file"
     assert pr_creates(s) == [] and git(repo, "status", "--porcelain").strip() == ""
+
+
+# ---------------- no PR and the order of the clusters (AC-121.20 gates, as AC-201.8) ----------------
+
+def branches(repo):
+    return [b.strip().lstrip("* ") for b in git(repo, "branch", "--format=%(refname:short)").splitlines()]
+
+
+def test_ac_227_6_unhealthy_operators_on_the_cluster_before_open_no_pr_and_name_what_is_missing(shared_renders, tmp_path, monkeypatch, capsys):  # AC-227.6
+    repo, s, _ = promote_world(shared_renders, tmp_path, monkeypatch, later={HOME: "4.12.0"}, prepare=extras_for_both,
+                               apps={"operator-cloudnative-pg": "OutOfSync Degraded"})
+    assert snap(repo, "rendered/local/extras"), "the render wrote local's extras"
+    code, out, err = promote(repo, capsys, HOME, "--component-dir", f"api={tmp_path}")
+    assert code == 1
+    assert "NOT PROMOTED: local is not ready:" in out and "  operator-cloudnative-pg: OutOfSync, Degraded" in out
+    assert BRANCH not in branches(repo) and pr_creates(s) == []
+
+
+def test_ac_227_6_red_smoke_tests_on_the_cluster_before_open_no_pr_and_name_the_component(shared_renders, tmp_path, monkeypatch, capsys):  # AC-227.6
+    repo, s, _ = promote_world(shared_renders, tmp_path, monkeypatch, later={HOME: "4.12.0"}, prepare=extras_for_both,
+                               smoke=(False, "1 failed: GET /health"))
+    assert snap(repo, "rendered/local/extras"), "the render wrote local's extras"
+    code, out, err = promote(repo, capsys, HOME, "--component-dir", f"api={tmp_path}")
+    assert code == 1 and "NOT PROMOTED: local is not ready:" in out
+    assert "  smoke api (dev): 1 failed: GET /health" in out and "  smoke api (staging): 1 failed: GET /health" in out
+    assert BRANCH not in branches(repo) and pr_creates(s) == []
+
+
+def test_ac_227_6_a_cluster_is_promoted_only_to_what_the_cluster_listed_before_it_runs(shared_renders, tmp_path, monkeypatch, capsys):  # AC-227.6
+    def three(repo):
+        extra(repo, "edge", "runner.yaml", app("runner"))
+        extra(repo, HOME, "lgtm.yaml", app("lgtm"))
+    repo, s, calls = promote_world(shared_renders, tmp_path, monkeypatch, clusters=(LOCAL, HOME, "edge"),
+                                   later={HOME: "4.12.0", "edge": "4.0.0"}, prepare=three)
+    assert snap(repo, "rendered/edge/extras"), "the render wrote edge's extras"
+    code, out, err = promote(repo, capsys, "edge", "--component-dir", f"api={tmp_path}")
+    assert code == 0, out + err
+    files = changed(repo, "cluster/promote-edge-4.12.0")
+    assert "clusters/edge/release.yaml" in files and any(f.startswith("rendered/edge/") for f in files)
+    assert not [f for f in files if "extras" in f], "no extras file changes"
+    assert sorted({e for _, e in calls}) == ["prod"], "the gates read home (prod), not local"
+    code, out, err = promote(repo, capsys, LOCAL)
+    assert code != 0 and len(pr_creates(s)) == 1, "the first cluster is not promoted"
 
 
 # ---------------- /platform:update ----------------

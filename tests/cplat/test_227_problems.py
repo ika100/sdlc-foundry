@@ -7,7 +7,7 @@ import re
 
 import pytest
 
-from cluster_fixtures import cluster_repo, render, script
+from cluster_fixtures import cluster_repo, render, script, stubs
 from support_201 import multi, setup
 from support_227 import FINALIZER, HOME, LOCAL, TODO_REPO, app, check, extra, lines, ok_render, one, put, rtree, whole
 
@@ -119,7 +119,7 @@ def problems(text: str) -> list[str]:
     return [ln for ln in lines(text) if ln.startswith(("ERROR: cluster ", "ERROR: extras: "))]
 
 
-def run_all(repo, expected):
+def run_all(repo, expected, others=0):
     before = whole(repo)
     p = render(repo, None)
     assert p.returncode == 1, f"render must fail: {p.stdout}{p.stderr}"
@@ -133,7 +133,7 @@ def run_all(repo, expected):
     out = lines(k.stdout)
     assert k.returncode == 1, k.stdout + k.stderr
     assert matches(problems(k.stdout), expected), out
-    assert f"FAILED: {len(expected)} problem(s)" in out, out
+    assert f"FAILED: {len(expected) + others} problem(s)" in out, out
     assert whole(repo) == before, "render --check and check write nothing"
 
 
@@ -143,9 +143,10 @@ def test_ac_227_3_a_problem_in_a_one_cluster_repo_fails_render_and_check_with_on
     run_all(repo, case[2])
 
 
-def test_ac_227_3_an_application_with_the_name_of_a_system_the_render_writes_fails(repo):  # AC-227.3
+def test_ac_227_3_an_application_with_the_name_of_a_system_the_render_writes_fails(repo, tmp_path, monkeypatch):  # AC-227.3
+    stubs(tmp_path, monkeypatch)    # no fixture repo for todo: check.py adds its own `ERROR: todo: cannot read ...`, one more problem
     build(repo, None, SYSTEM_CASE)
-    run_all(repo, SYSTEM_CASE[2])
+    run_all(repo, SYSTEM_CASE[2], others=1)
 
 
 @pytest.mark.parametrize("case", [pytest.param(c, id=c[0]) for c in cases("clusters/home/extras")])

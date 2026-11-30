@@ -3,6 +3,10 @@ documents carried into each cluster's tree beside the `platform-extras` root (AC
 
 Contract: design.md, "Layout" and "render.py functions". The cluster repo is a shared Copier render of templates/cluster-gitops
 (cluster_fixtures); `scripts/render.py` runs as a script, like `devbox run render`."""
+import json
+import subprocess
+import sys
+
 import pytest
 
 from cluster_fixtures import cluster_repo, render
@@ -237,6 +241,15 @@ def test_ac_227_2_a_repo_without_extras_renders_as_before_apart_from_the_trees_n
         "operators-root.yaml", "systems-root.yaml", "operators/cloudnative-pg.yaml", "operators/external-secrets.yaml",
         "operators/secret-store.yaml"]
     assert [k for k in whole(repo) if "platform-extras" in k or "/extras/" in k] == []
+    # byte for byte as an earlier release wrote it, with the tree's name substituted (the tree path and the two roots' `path:`)
+    # `--render-cluster` (version 1) is the earlier release's renderer of one tree and does not change
+    spec = {"version": 1, "tree": "cluster", "repo_url": "https://github.com/acme/home", "server": SERVER, "operators": OPS, "store": None,
+            "systems": []}
+    p = subprocess.run([sys.executable, "scripts/render.py", "--render-cluster"], cwd=repo, input=json.dumps(spec), capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr
+    legacy = {k.removeprefix("cluster/"): v for k, v in json.loads(p.stdout)["files"].items()}
+    assert {k: v.replace("rendered/", "cluster/") for k, v in t.items()} == legacy, "nothing but the tree's name changed"
+    assert t["operators-root.yaml"] != legacy["operators-root.yaml"], "the root's path: value is the one change"
 
 
 def test_ac_227_2_a_repo_without_extras_gets_no_extras_root_and_prints_no_extras_line(repo):  # AC-227.2
