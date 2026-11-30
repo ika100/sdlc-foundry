@@ -120,6 +120,11 @@ class Environment:
 class External:
     kind: str
     namespace: str | None = None
+    env_namespace: tuple[tuple[str, str], ...] = ()
+
+    def namespace_in(self, env: str, system: str) -> str:
+        """envNamespace[env], else namespace, else `<system>-<env>`."""
+        return dict(self.env_namespace).get(env) or self.namespace or f"{system}-{env}"
 
 
 @dataclass(frozen=True)
@@ -498,7 +503,9 @@ def _external(entry: dict) -> External | None:
     if not isinstance(ext, dict):
         return External("kustomize", None)
     kind = next((k for k in ("kustomize", "helm") if k in ext), "kustomize")
-    return External(kind, _str_or_none(ext.get("namespace")))
+    per_env = ext.get("envNamespace")
+    envs = tuple((str(k), v) for k, v in per_env.items() if isinstance(v, str) and v) if isinstance(per_env, dict) else ()
+    return External(kind, _str_or_none(ext.get("namespace")), envs)
 
 
 def _replicas(entry: dict, inst: dict) -> int | None:
@@ -720,7 +727,7 @@ def build(doc: dict | None, system: str, *, pins: Pins | None = None, shapes: li
             overrides = {str(s["name"]): s for s in _secret_entries(idoc)}
             instances.append(Instance(
                 component=c.name, environment=env, image=c.image, replicas=None if scale else _replicas(entry, idoc), scale=scale,
-                namespace=(ext.namespace if ext and ext.namespace else None) or f"{system}-{env}",
+                namespace=ext.namespace_in(env, system) if ext else f"{system}-{env}",
                 argo_application=f"{c.name}-{env}", exposed=bool(c.expose and e.host), _rule=(system, c, e),
                 staging_promotion=c.promotion_staging or by_env["staging"].promotion,
                 secrets=_instance_secrets(system, c, env, overrides), _pins=pins,
