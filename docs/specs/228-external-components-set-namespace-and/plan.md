@@ -24,12 +24,14 @@ tasks:
     covers: [AC-228.9, AC-228.6]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: "Cluster check prints the system's namespace warnings"
     files: [templates/cluster-gitops/scripts/check.py]
     covers: [AC-228.4]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: "External-components guide, agent guide, ADR-029 amendment, changelog fragment"
     files: [docs/EXTERNAL-COMPONENTS.md, templates/gitops-app/CLAUDE.md.jinja, docs/adr/029-external-services.md, docs/CLUSTERS.md, docs/changelog.d/228-external-namespace-per-environment.added.md]
