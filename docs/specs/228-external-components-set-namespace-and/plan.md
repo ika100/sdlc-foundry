@@ -45,7 +45,7 @@ tasks:
     covers: [AC-228.7, AC-228.9]
     parallel_safe: true
     depends_on: [t3, t5]
-    done: false
+    done: true
 ---
 
 # Plan — 228 External components set namespace and CRDs per environment

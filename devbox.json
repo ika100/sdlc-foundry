@@ -23,6 +23,7 @@
       "smoke-service": "rm -rf /tmp/test-svc && uv tool run --from copier copier copy ./templates/service-python /tmp/test-svc --defaults --trust --data project_name=test-svc --data module_name=test_svc --data description=test && cd /tmp/test-svc && devbox install && devbox run lint && devbox run typecheck",
       "smoke-library": "rm -rf /tmp/test-lib && uv tool run --from copier copier copy ./templates/library-python /tmp/test-lib --defaults --trust --data project_name=test-lib --data module_name=test_lib --data description=test && cd /tmp/test-lib && devbox install && devbox run lint && devbox run typecheck",
       "ci-local":      "bash scripts/ci-local.sh",
+      "e2e-external-namespace": "bash tests/e2e/external-namespace.sh",
       "shapes-check":  "bash scripts/uv-script.sh scripts/shapes.py check",
       "test-detect":   "bash scripts/test-detect-shape.sh",
       "smoke-gitops":  "rm -rf /tmp/test-gitops && uv tool run --from copier copier copy ./templates/gitops-app /tmp/test-gitops --defaults --trust --skip-tasks --data project_name=test-gitops --data app_name=test --data description=test && cd /tmp/test-gitops && bash scripts/uv-script.sh scripts/render.py --check",
