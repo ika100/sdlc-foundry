@@ -20,6 +20,7 @@ import gitops
 import migrate5
 import settingsmerge
 import shapecmd
+import updatesafety
 from core import PLATFORM_ROOT, PlatformError, Report, run
 from uvscript import script_cmd
 
@@ -1091,7 +1092,7 @@ WHERE_FILES = {
     settingsmerge.REL: "only your own permission entries (allow, ask, deny) are kept; other settings are the platform's",
     "CLAUDE.md": "project guidance belongs in .claude/project-notes.md (CLAUDE.md loads it; updates never change it)",
 }
-NOT_CUSTOMISATION = ("devbox.json", settingsmerge.REL, ".copier-answers.yml", ".platform-version")
+NOT_CUSTOMISATION = ("devbox.json", settingsmerge.REL, ".copier-answers.yml", ".platform-version", updatesafety.GITIGNORE)   # entries kept (#1173)
 
 
 def _where_file(path: str) -> str:
@@ -1173,6 +1174,9 @@ def execute(req: dict) -> Report:
     settings_before = settings_file.read_text() if settings_file.is_file() else None
     ci_file = repo / ".github" / "workflows" / "ci.yml"
     had_pin_dev = (ci_file.is_file() and "\n  pin-dev:" in ci_file.read_text()) or (repo / ".github/workflows/pin-dev.yml").is_file()
+    gitignore_file = repo / updatesafety.GITIGNORE
+    keep = {"gitignore": gitignore_file.read_text() if gitignore_file.is_file() else None,   # #1173: what the update must not lose
+            "ci": ci_file.read_text() if ci_file.is_file() else None, "ignored": updatesafety.ignored_paths(repo)}
 
     cmd = [*core.find_copier(), "copy", str(PLATFORM_ROOT / "templates" / req["template"]), ".", "--data-file", ".copier-answers.yml",
            "--overwrite", "--defaults", "--trust", "--skip-tasks"]
@@ -1238,13 +1242,13 @@ def execute(req: dict) -> Report:
     if req["migrate"]:
         r.data["migration"] = mig
     try:
-        return _finish(req, r, before, devbox_before, settings_before, had_pin_dev, cur, branch, Path(tmp.name), generated)
+        return _finish(req, r, before, devbox_before, settings_before, had_pin_dev, cur, branch, Path(tmp.name), generated, keep)
     finally:
         tmp.cleanup()
 
 
 def _finish(req: dict, r: Report, before: str, devbox_before: str | None, settings_before: str | None, had_pin_dev: bool,
-            cur: str, branch: str, tmp: Path, generated: set[str] = frozenset()) -> Report:
+            cur: str, branch: str, tmp: Path, generated: set[str] = frozenset(), keep: dict | None = None) -> Report:
     repo: Path = req["repo"]
     answers = repo / ".copier-answers.yml"
     base_root: Path | None = None
@@ -1254,6 +1258,10 @@ def _finish(req: dict, r: Report, before: str, devbox_before: str | None, settin
     base_settings = _load_json(base_root / settingsmerge.REL) if base_root else None
     kept, replaced, devbox_note, moved, dropped_gates = merge_devbox_file(repo, devbox_before, base_devbox)
     settings, settings_note = settingsmerge.merge_settings_file(repo, settings_before, base_settings)
+    keep = keep or {}
+    kept_ignores = updatesafety.merge_gitignore_file(repo, keep.get("gitignore"))
+    ci_after = (repo / updatesafety.CI).read_text() if (repo / updatesafety.CI).is_file() else None
+    runners = updatesafety.dropped_runs_on(keep.get("ci"), ci_after)
 
     if req["shape"] == "web-nextjs":
         added, lock_next = ensure_playwright(repo, req["template"])
@@ -1275,6 +1283,8 @@ def _finish(req: dict, r: Report, before: str, devbox_before: str | None, settin
         r.did.append("moved to ci-extra: " + ", ".join(moved))
     if settings["kept"]:
         r.did.append("kept in .claude/settings.json: " + "; ".join(f"{k['list']} {k['entry']}" for k in settings["kept"]))
+    if kept_ignores:
+        r.did.append("kept in .gitignore: " + ", ".join(kept_ignores))
     if settings["removed_by_platform"]:
         r.did.append("removed by the platform from .claude/settings.json: " + "; ".join(f"{k['list']} {k['entry']}" for k in settings["removed_by_platform"]))
     if not changed:
@@ -1285,12 +1295,22 @@ def _finish(req: dict, r: Report, before: str, devbox_before: str | None, settin
         return r
     current_extra = _current_ci_extra(devbox_before)
     lost = _lost(repo, modified, replaced, dropped_gates, settings, base_root, current_extra, [devbox_note, settings_note], generated)
+    if runners:   # #1173: the "replaced ci.yml" note names the dropped runs-on and how to keep it
+        note = updatesafety.runs_on_note(runners, ci_after)
+        entry = next((e for e in lost if e["file"] == updatesafety.CI and e["entry"] is None), None)
+        if entry:
+            entry["where"] = f"{note}; {entry['where']}"
+        else:
+            lost.append({"kind": "file", "file": updatesafety.CI, "entry": "runs-on", "was": None, "where": note})
     lock_step = refresh_devbox_lock(repo, changed)
     if lock_step:
         r.next_steps.append(lock_step)
     elif "devbox.json" in changed and (repo / "devbox.lock").is_file():
         r.did.append("refreshed devbox.lock for the merged devbox.json")
     run(["git", "add", "-A"], cwd=repo)
+    left_out = updatesafety.unstage_ignored(repo, keep.get("ignored") or set())   # #1173: never publish what was ignored
+    if left_out:
+        r.next_steps.append(updatesafety.left_out_note(left_out))
     run(["git", *core.git_identity(repo), "commit", "-q", "-m", f"chore: update skeleton from platform {req['new']}"], cwd=repo)
     r.did.append(f"re-applied the template; {len(changed)} file(s) changed, committed on {branch if cur in ('main','master') else cur}")
     notes = core.changelog_between(req["old"], req["new"])
@@ -1298,7 +1318,8 @@ def _finish(req: dict, r: Report, before: str, devbox_before: str | None, settin
               "baseline": req["old"] if base_root else None,
               "devbox": {"kept": kept, "replaced": [{"entry": k, "was": v} for k, v in replaced],
                          "moved_to_ci_extra": moved, "dropped_gates": dropped_gates},
-              "settings": settings, "lost": lost}
+              "settings": settings, "lost": lost,
+              "gitignore": {"kept": kept_ignores, "left_out": left_out}, "dropped_runs_on": runners}
     if dropped_gates:
         r.next_steps.append(f"dropped from ci (ci-extra exists and was left unchanged): {', '.join(dropped_gates)}; add them with "
                             + _ci_extra_line(current_extra, dropped_gates))
@@ -1321,7 +1342,7 @@ def _finish(req: dict, r: Report, before: str, devbox_before: str | None, settin
     if notes:
         r.next_steps.append("platform changes since your version are in docs/CHANGELOG.md of sdlc-foundry (see changelog in --json output)")
     r.next_steps.append("run the repo's checks: devbox run quality && devbox run test-fast, then push the branch and open a PR")
-    r.undo.append(f"git checkout {cur} && git branch -D {branch}" if cur in ("main", "master") else "git reset --hard HEAD~1")
+    r.undo.append(updatesafety.safe_undo(repo, cur, branch, cur in ("main", "master")))   # keeps untracked files (#1173)
     return r
 
 
