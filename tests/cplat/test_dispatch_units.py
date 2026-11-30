@@ -271,3 +271,36 @@ def test_a_diverged_or_dirty_unit_branch_is_left_alone(tmp_path):
     git(clone, "reset", "-q", "--hard", "HEAD~1")
     (clone / "a").write_text("dirty")
     assert du.sync_branch(unit) is None and (clone / "a").read_text() == "dirty"         # dirty
+
+
+def _repo_with_lock(tmp_path, age):
+    import subprocess
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    lock = tmp_path / ".git" / "index.lock"
+    lock.write_text("")
+    t = __import__("time").time() - age
+    os.utime(lock, (t, t))
+    return lock
+
+
+def test_git_removes_a_stale_index_lock_and_runs_again(tmp_path, monkeypatch):
+    lock = _repo_with_lock(tmp_path, 120)
+    monkeypatch.setattr(du, "_lock_held", lambda p: False)
+    du.git(["add", "-A"], cwd=tmp_path)
+    assert not lock.exists()
+
+
+def test_git_keeps_a_lock_a_process_holds(tmp_path, monkeypatch):
+    lock = _repo_with_lock(tmp_path, 120)
+    monkeypatch.setattr(du, "_lock_held", lambda p: True)
+    with pytest.raises(Exception, match="index.lock"):
+        du.git(["add", "-A"], cwd=tmp_path)
+    assert lock.exists()
+
+
+def test_git_keeps_a_young_lock(tmp_path, monkeypatch):
+    lock = _repo_with_lock(tmp_path, 1)
+    monkeypatch.setattr(du, "_lock_held", lambda p: False)
+    with pytest.raises(Exception, match="index.lock"):
+        du.git(["add", "-A"], cwd=tmp_path)
+    assert lock.exists()

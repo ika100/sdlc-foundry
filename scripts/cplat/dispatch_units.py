@@ -29,6 +29,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -122,8 +123,44 @@ def gh(args: list[str], *, cwd: Path | str) -> str | None:   # tests replace thi
     return p.stdout if p.returncode == 0 else None
 
 
+STALE_LOCK_SECONDS = 30.0   # #1155: a younger lock may belong to a git process that is about to finish
+_LOCK_PATH = re.compile(r"Unable to create '([^']*index\.lock)'")
+
+
+def _lock_held(lock: Path) -> bool:
+    """True while a process has the lock file open (`lsof`); without `lsof` the lock counts as held, so nothing live is touched."""
+    try:
+        p = subprocess.run(["lsof", "--", str(lock)], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return bool(p.stdout.strip())
+
+
+def _stale_lock(said: str) -> Path | None:
+    """The `index.lock` a failed git call names when it is older than STALE_LOCK_SECONDS and no process holds it."""
+    m = _LOCK_PATH.search(said)
+    if not m:
+        return None
+    lock = Path(m.group(1))
+    try:
+        age = time.time() - lock.stat().st_mtime
+    except OSError:
+        return None
+    return lock if age >= STALE_LOCK_SECONDS and not _lock_held(lock) else None
+
+
 def git(args: list[str], *, cwd: Path | str, check: bool = True) -> str:
-    return core.run(["git", *args], cwd=cwd, check=check).stdout.strip()
+    """Run git. A call that fails on a stale `index.lock` (#1155) removes that lock, says so and runs once more."""
+    p = core.run(["git", *args], cwd=cwd, check=False)
+    lock = _stale_lock(p.stderr or "") if p.returncode != 0 else None
+    if lock:
+        lock.unlink(missing_ok=True)
+        print(f"dispatch: removed the stale {lock} (no process holds it); running `git {' '.join(args)}` again", file=sys.stderr, flush=True)
+        p = core.run(["git", *args], cwd=cwd, check=False)
+    if p.returncode != 0 and check:
+        detail = " | ".join(x.strip() for x in ((p.stderr or ""), (p.stdout or "")) if x.strip())
+        raise PlatformError(f"`git {' '.join(args[:4])}` failed (exit {p.returncode}): {detail}")
+    return p.stdout.strip()
 
 
 def alive(pid: int | None) -> bool:
