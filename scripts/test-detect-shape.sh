@@ -32,6 +32,8 @@ done
 # (b) sniffing fallback
 d=$(mk sniff-gitops);  mkdir -p "$d/applications/app"; touch "$d/applications/app/applicationset.yaml"; expect "sniff gitops-app" gitops-app "$d"
 d=$(mk sniff-cluster); mkdir -p "$d/cluster"; touch "$d/cluster.yaml" "$d/cluster/operators-root.yaml"; expect "sniff cluster-gitops" cluster-gitops "$d"
+d=$(mk sniff-rendered); mkdir -p "$d/rendered"; touch "$d/cluster.yaml" "$d/rendered/operators-root.yaml"; expect "sniff cluster-gitops (rendered)" cluster-gitops "$d"
+d=$(mk sniff-rendered-c); mkdir -p "$d/rendered/home"; touch "$d/cluster.yaml" "$d/rendered/home/operators-root.yaml"; expect "sniff cluster-gitops (rendered/<c>)" cluster-gitops "$d"
 d=$(mk sniff-next-cfg); touch "$d/next.config.mjs"; expect "sniff next.config" web-nextjs "$d"
 d=$(mk sniff-next-pkg); echo '{"dependencies":{"next":"15.0.0"}}' > "$d/package.json"; expect "sniff package.json next" web-nextjs "$d"
 d=$(mk sniff-fastify);  echo '{"dependencies":{"fastify":"^5.0.0"}}' > "$d/package.json"; expect "sniff package.json fastify" service-typescript "$d"

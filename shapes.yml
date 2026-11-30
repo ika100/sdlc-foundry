@@ -120,7 +120,7 @@ shapes:
     ci_checks: ["quality (render-check + kustomize build + kubeconform)", "check (registered systems)", "security (detect-secrets)", "ci-extra"]
     validation: {selector: null}
     library: false
-    detection: {copier_src: templates/cluster-gitops, sniff: ["cluster.yaml + cluster/operators-root.yaml"]}
+    detection: {copier_src: templates/cluster-gitops, sniff: ["cluster.yaml + rendered/operators-root.yaml", "cluster.yaml + rendered/*/operators-root.yaml", "cluster.yaml + cluster/operators-root.yaml"]}
     default_stack: {kind: argocd-app-of-apps}
     status: stable
     adr: [60]

@@ -25,7 +25,7 @@ def repo(shared_renders, tmp_path):
 
 
 def relative(files: dict[str, str], cluster: str) -> dict[str, str]:
-    return {k.removeprefix(f"cluster/{cluster}/"): v for k, v in files.items()}
+    return {k.removeprefix(f"rendered/{cluster}/"): v for k, v in files.items()}
 
 
 def allowed_operators() -> str:
@@ -38,19 +38,19 @@ def test_ac_201_1_each_listed_cluster_gets_its_own_tree_with_the_layout_of_a_sin
     render_clusters(repo, multi(operators=OPS))
     files = rendered(repo)
     for c in (LOCAL, HOME):
-        want = {f"cluster/{c}/{n}" for n in ("operators-root.yaml", "systems-root.yaml", "kustomization.yaml", "operators/cloudnative-pg.yaml",
+        want = {f"rendered/{c}/{n}" for n in ("operators-root.yaml", "systems-root.yaml", "kustomization.yaml", "operators/cloudnative-pg.yaml",
                                               "operators/external-secrets.yaml", "operators/secret-store.yaml", "systems/.gitkeep")}
-        assert {k for k in files if k.startswith(f"cluster/{c}/")} == want
-    assert not [k for k in files if not k.startswith((f"cluster/{LOCAL}/", f"cluster/{HOME}/"))], "no tree outside the cluster directories"
+        assert {k for k in files if k.startswith(f"rendered/{c}/")} == want
+    assert not [k for k in files if not k.startswith((f"rendered/{LOCAL}/", f"rendered/{HOME}/"))], "no tree outside the cluster directories"
 
 
 def test_ac_201_1_each_cluster_root_points_at_its_own_tree(repo):  # AC-201.1
     render_clusters(repo, multi(operators=OPS, systems=todo()))
     for c in (LOCAL, HOME):
-        ops, systems = load(repo, f"cluster/{c}/operators-root.yaml"), load(repo, f"cluster/{c}/systems-root.yaml")
-        assert (ops["metadata"]["name"], ops["spec"]["source"]["path"]) == ("platform-operators", f"cluster/{c}/operators")
-        assert (systems["metadata"]["name"], systems["spec"]["source"]["path"]) == ("platform-systems", f"cluster/{c}/systems")
-        kust = load(repo, f"cluster/{c}/kustomization.yaml")
+        ops, systems = load(repo, f"rendered/{c}/operators-root.yaml"), load(repo, f"rendered/{c}/systems-root.yaml")
+        assert (ops["metadata"]["name"], ops["spec"]["source"]["path"]) == ("platform-operators", f"rendered/{c}/operators")
+        assert (systems["metadata"]["name"], systems["spec"]["source"]["path"]) == ("platform-systems", f"rendered/{c}/systems")
+        kust = load(repo, f"rendered/{c}/kustomization.yaml")
         assert "operators-root.yaml" in kust["resources"] and "systems-root.yaml" in kust["resources"]
         assert all(not r.startswith("cluster/") for r in kust["resources"]), "the manifests are relative to the tree"
 
@@ -61,14 +61,14 @@ def test_ac_201_1_operators_and_the_secret_store_appear_the_same_in_each_tree(re
     a, b = relative(tree_of(files, LOCAL), LOCAL), relative(tree_of(files, HOME), HOME)
     for name in ("operators/cloudnative-pg.yaml", "operators/external-secrets.yaml", "operators/secret-store.yaml"):
         assert a[name] == b[name], name
-    assert a["operators-root.yaml"] == b["operators-root.yaml"].replace(f"cluster/{HOME}/", f"cluster/{LOCAL}/"), "the roots differ only in the tree path"
-    assert f"cluster/{LOCAL}/operators" in a["operators-root.yaml"] and f"cluster/{HOME}/" not in a["operators-root.yaml"]
+    assert a["operators-root.yaml"] == b["operators-root.yaml"].replace(f"rendered/{HOME}/", f"rendered/{LOCAL}/"), "the roots differ only in the tree path"
+    assert f"rendered/{LOCAL}/operators" in a["operators-root.yaml"] and f"rendered/{HOME}/" not in a["operators-root.yaml"]
     store = docs_of(a["operators/secret-store.yaml"])[-1]
     assert store["kind"] == "ClusterSecretStore" and store["metadata"]["name"] == "shared-store"
 
 
 def tree_of(files: dict[str, str], c: str) -> dict[str, str]:
-    return {k: v for k, v in files.items() if k.startswith(f"cluster/{c}/")}
+    return {k: v for k, v in files.items() if k.startswith(f"rendered/{c}/")}
 
 
 def test_ac_201_1_a_second_render_changes_no_file(repo):  # AC-201.1
@@ -83,9 +83,9 @@ def test_ac_201_1_a_second_render_changes_no_file(repo):  # AC-201.1
 
 def test_ac_201_1_check_reports_a_stale_file_in_a_cluster_tree(repo):  # AC-201.1
     render_clusters(repo, multi(operators=OPS))
-    (repo / "cluster" / HOME / "operators" / "stray.yaml").write_text("kind: ConfigMap\n")
+    (repo / "rendered" / HOME / "operators" / "stray.yaml").write_text("kind: ConfigMap\n")
     p = script(repo, "render.py", "--check")
-    assert p.returncode == 1 and "cluster/home/operators/stray.yaml" in p.stdout + p.stderr
+    assert p.returncode == 1 and "rendered/home/operators/stray.yaml" in p.stdout + p.stderr
 
 
 def test_ac_201_1_a_cluster_directory_may_hold_only_comments_or_nothing(repo):  # AC-201.1
@@ -159,7 +159,7 @@ def test_ac_201_2_an_operator_exception_changes_only_that_clusters_tree_and_prin
     assert p.returncode == 0, p.stderr
     after = rendered(repo)
     assert tree_of(after, LOCAL) == tree_of(before, LOCAL), "the other cluster's tree is untouched"
-    assert "cluster/home/operators/kyverno.yaml" in after and "cluster/local/operators/kyverno.yaml" not in after
+    assert "rendered/home/operators/kyverno.yaml" in after and "rendered/local/operators/kyverno.yaml" not in after
     assert "EXCEPTION: cluster home: operator kyverno: installed (shared: not installed)" in stdout_lines(p)
 
 
@@ -167,7 +167,7 @@ def test_ac_201_2_an_operator_left_out_on_one_cluster_is_gone_from_its_tree_only
     p = exception_run(repo, {HOME: {"operators": {"cloudnative-pg": False}}})
     assert p.returncode == 0, p.stderr
     files = rendered(repo)
-    assert "cluster/local/operators/cloudnative-pg.yaml" in files and "cluster/home/operators/cloudnative-pg.yaml" not in files
+    assert "rendered/local/operators/cloudnative-pg.yaml" in files and "rendered/home/operators/cloudnative-pg.yaml" not in files
     assert "EXCEPTION: cluster home: operator cloudnative-pg: not installed (shared: installed)" in stdout_lines(p)
 
 
@@ -175,7 +175,7 @@ def test_ac_201_2_a_server_exception_moves_that_clusters_applications(repo):  # 
     p = exception_run(repo, {HOME: {"server": "https://10.0.0.5:6443"}})
     assert p.returncode == 0, p.stderr
     assert f"EXCEPTION: cluster home: server: https://10.0.0.5:6443 (shared: {SERVER})" in stdout_lines(p)
-    home, local = load(repo, "cluster/home/operators/cloudnative-pg.yaml"), load(repo, "cluster/local/operators/cloudnative-pg.yaml")
+    home, local = load(repo, "rendered/home/operators/cloudnative-pg.yaml"), load(repo, "rendered/local/operators/cloudnative-pg.yaml")
     assert home["spec"]["destination"]["server"] == "https://10.0.0.5:6443" and local["spec"]["destination"]["server"] == SERVER
 
 
@@ -187,8 +187,8 @@ def test_ac_201_2_a_secret_store_exception_changes_only_that_stores_file(repo): 
     after = rendered(repo)
     assert tree_of(after, LOCAL) == tree_of(before, LOCAL)
     changed = {k for k in after if after[k] != before.get(k)}
-    assert changed == {"cluster/home/operators/secret-store.yaml"}
-    assert docs_of(after["cluster/home/operators/secret-store.yaml"])[-1]["metadata"]["name"] == "vault-secrets"
+    assert changed == {"rendered/home/operators/secret-store.yaml"}
+    assert docs_of(after["rendered/home/operators/secret-store.yaml"])[-1]["metadata"]["name"] == "vault-secrets"
     assert "EXCEPTION: cluster home: secretStore: name vault-secrets, provider vault (shared: name shared-store, provider fake)" in stdout_lines(p)
 
 
@@ -277,14 +277,14 @@ def test_ac_201_3_a_system_without_environments_runs_on_the_first_cluster_only(r
     app = system_app(repo, LOCAL)
     assert app["spec"]["source"]["path"] == "bootstrap" and "directory" not in app["spec"]["source"]
     assert app["spec"]["source"]["repoURL"] == f"https://github.com/{TODO_REPO}" and app["spec"]["source"]["targetRevision"] == "main"
-    assert not (repo / "cluster" / HOME / "systems" / "todo.yaml").exists()
-    assert "finalizers" not in (repo / "cluster" / LOCAL / "systems" / "todo.yaml").read_text()
+    assert not (repo / "rendered" / HOME / "systems" / "todo.yaml").exists()
+    assert "finalizers" not in (repo / "rendered" / LOCAL / "systems" / "todo.yaml").read_text()
 
 
 def test_ac_201_3_the_system_applications_are_listed_in_the_trees_kustomization(repo):  # AC-201.3
     render_clusters(repo, multi(systems=todo()))
     for c in (LOCAL, HOME):
-        assert "systems/todo.yaml" in load(repo, f"cluster/{c}/kustomization.yaml")["resources"]
+        assert "systems/todo.yaml" in load(repo, f"rendered/{c}/kustomization.yaml")["resources"]
 
 
 @pytest.mark.parametrize("systems, message", [
@@ -317,8 +317,8 @@ def test_ac_201_3_an_entry_may_assign_only_some_environments(repo):  # AC-201.3
 def test_ac_201_4_a_repo_without_clusters_keeps_the_single_tree(repo):  # AC-201.4
     render_ok(repo, base(operators=["cloudnative-pg"], systems={"todo": {"repo": TODO_REPO}}))
     files = rendered(repo)
-    assert {"cluster/operators-root.yaml", "cluster/systems-root.yaml", "cluster/operators/cloudnative-pg.yaml", "cluster/systems/todo.yaml"} <= set(files)
-    assert load(repo, "cluster/systems/todo.yaml")["spec"]["source"]["path"] == "bootstrap"
+    assert {"rendered/operators-root.yaml", "rendered/systems-root.yaml", "rendered/operators/cloudnative-pg.yaml", "rendered/systems/todo.yaml"} <= set(files)
+    assert load(repo, "rendered/systems/todo.yaml")["spec"]["source"]["path"] == "bootstrap"
     assert not (repo / "clusters").exists()
 
 
@@ -327,7 +327,7 @@ def test_ac_201_4_the_new_listing_flags_name_the_one_cluster_of_a_repo_without_c
     p = script(repo, "render.py", "--clusters")
     assert p.returncode == 0 and p.stdout.strip() == "", p.stdout + p.stderr
     t = script(repo, "render.py", "--trees")
-    assert t.returncode == 0 and stdout_lines(t) == ["home cluster"], t.stdout + t.stderr
+    assert t.returncode == 0 and stdout_lines(t) == ["home rendered"], t.stdout + t.stderr
     e = script(repo, "render.py", "--envs", "home")
     assert e.returncode == 0 and sorted(stdout_lines(e)) == ["todo dev", "todo prod", "todo staging"], e.stdout + e.stderr
     c = script(repo, "render.py", "--crds")
@@ -378,7 +378,7 @@ def test_ac_201_5_the_old_cluster_keeps_no_application_for_the_environment_and_d
     run_render(repo, multi(systems=todo({"dev": LOCAL, "staging": LOCAL, "prod": LOCAL})))
     app = system_app(repo, LOCAL)
     assert app["spec"]["source"]["directory"] == {"include": "{*-dev.yaml,*-staging.yaml,*-prod.yaml}"}
-    assert NO_FINALIZER not in (repo / "cluster" / LOCAL / "systems" / "todo.yaml").read_text()
+    assert NO_FINALIZER not in (repo / "rendered" / LOCAL / "systems" / "todo.yaml").read_text()
     assert system_app(repo, HOME)["spec"]["source"]["directory"] == {"exclude": "*"}
 
 
@@ -390,10 +390,10 @@ def test_ac_201_7_a_later_cluster_renders_with_the_kept_renderer_of_its_release(
     p = render(repo, None)
     assert p.returncode == 0, p.stdout + p.stderr
     files = rendered(repo)
-    assert tree_of(files, HOME) == {"cluster/home/operators-root.yaml": "kept: cluster/home by 4.12.0\n"}
-    assert "cluster/local/operators/cloudnative-pg.yaml" in files, "the first cluster renders with this release"
+    assert tree_of(files, HOME) == {"rendered/home/operators-root.yaml": "kept: rendered/home by 4.12.0\n"}
+    assert "rendered/local/operators/cloudnative-pg.yaml" in files, "the first cluster renders with this release"
     spec = json.loads((repo / ".platform" / "releases" / "4.12.0" / "stdin.json").read_text())
-    assert spec["version"] == 1 and spec["tree"] == "cluster/home" and spec["operators"] == OPS and spec["server"] == SERVER
+    assert spec["version"] == 1 and spec["tree"] == "rendered/home" and spec["operators"] == OPS and spec["server"] == SERVER
     assert spec["repo_url"] == f"https://github.com/{ORG}/home" and spec["store"] is None
     assert spec["systems"] == [{"name": "todo", "repo": TODO_REPO, "environments": ["prod"]}]
 
@@ -415,7 +415,7 @@ def test_ac_201_7_a_cluster_on_the_same_release_is_not_behind_and_needs_no_kept_
     p = render(repo, None)
     assert p.returncode == 0, p.stdout + p.stderr
     assert not [ln for ln in stdout_lines(p) if ln.startswith("BEHIND")]
-    assert "cluster/home/operators/cloudnative-pg.yaml" in rendered(repo)
+    assert "rendered/home/operators/cloudnative-pg.yaml" in rendered(repo)
 
 
 def test_ac_201_7_the_first_cluster_may_not_pin_a_release(repo):  # AC-201.7
@@ -466,7 +466,7 @@ def test_ac_201_7_render_never_touches_the_kept_renderers(repo):  # AC-201.7
 def test_ac_201_1_the_listing_flags_follow_the_assignment(repo):  # AC-201.1
     render_clusters(repo, multi(systems=todo()))
     assert stdout_lines(script(repo, "render.py", "--clusters")) == [LOCAL, HOME]
-    assert stdout_lines(script(repo, "render.py", "--trees")) == ["local cluster/local", "home cluster/home"]
+    assert stdout_lines(script(repo, "render.py", "--trees")) == ["local rendered/local", "home rendered/home"]
     assert sorted(stdout_lines(script(repo, "render.py", "--envs", LOCAL))) == ["todo dev", "todo staging"]
     assert stdout_lines(script(repo, "render.py", "--envs", HOME)) == ["todo prod"]
     assert stdout_lines(script(repo, "render.py", "--systems")) == [f"todo {TODO_REPO}"]
@@ -503,8 +503,8 @@ def test_ac_201_1_effective_describes_each_cluster_as_json(repo):  # AC-201.1
     eff = json.loads(p.stdout)
     assert eff["release"] == "5.1.0"
     local, home = eff["clusters"]
-    assert [local["name"], local["first"], local["tree"], local["server"], local["release"]] == [LOCAL, True, "cluster/local", SERVER, "5.1.0"]
-    assert [home["name"], home["first"], home["tree"], home["server"]] == [HOME, False, "cluster/home", "https://10.0.0.5:6443"]
+    assert [local["name"], local["first"], local["tree"], local["server"], local["release"]] == [LOCAL, True, "rendered/local", SERVER, "5.1.0"]
+    assert [home["name"], home["first"], home["tree"], home["server"]] == [HOME, False, "rendered/home", "https://10.0.0.5:6443"]
     assert local["operators"] == OPS and home["operators"] == OPS
     assert local["exceptions"] == [] and home["exceptions"] == [f"cluster home: server: https://10.0.0.5:6443 (shared: {SERVER})"]
     assert local["systems"] == [{"name": "todo", "repo": TODO_REPO, "environments": ["dev", "staging"]}]
@@ -514,19 +514,19 @@ def test_ac_201_1_effective_describes_each_cluster_as_json(repo):  # AC-201.1
 def test_ac_201_4_effective_of_a_repo_without_clusters_has_one_entry_named_after_the_cluster(repo):  # AC-201.4
     render_ok(repo, base(operators=["cloudnative-pg"], systems={"todo": {"repo": TODO_REPO}}))
     eff = json.loads(script(repo, "render.py", "--effective").stdout)
-    assert [(c["name"], c["tree"], c["first"]) for c in eff["clusters"]] == [("home", "cluster", True)]
+    assert [(c["name"], c["tree"], c["first"]) for c in eff["clusters"]] == [("home", "rendered", True)]
     assert eff["clusters"][0]["systems"] == [{"name": "todo", "repo": TODO_REPO, "environments": None}]
 
 
 def test_ac_201_7_render_cluster_is_a_stable_json_interface(repo):  # AC-201.7
-    spec = {"version": 1, "tree": "cluster/home", "repo_url": f"https://github.com/{ORG}/home", "server": SERVER, "operators": ["cloudnative-pg"],
+    spec = {"version": 1, "tree": "rendered/home", "repo_url": f"https://github.com/{ORG}/home", "server": SERVER, "operators": ["cloudnative-pg"],
             "store": None, "systems": [{"name": "todo", "repo": TODO_REPO, "environments": ["prod"]}]}
     import subprocess
     import sys
     p = subprocess.run([sys.executable, "scripts/render.py", "--render-cluster"], cwd=repo, input=json.dumps(spec), capture_output=True, text=True)
     assert p.returncode == 0, p.stderr
     files = json.loads(p.stdout)["files"]
-    assert {"cluster/home/operators-root.yaml", "cluster/home/systems-root.yaml", "cluster/home/operators/cloudnative-pg.yaml",
-            "cluster/home/systems/todo.yaml", "cluster/home/kustomization.yaml"} <= set(files)
-    app = yaml.safe_load(files["cluster/home/systems/todo.yaml"])
+    assert {"rendered/home/operators-root.yaml", "rendered/home/systems-root.yaml", "rendered/home/operators/cloudnative-pg.yaml",
+            "rendered/home/systems/todo.yaml", "rendered/home/kustomization.yaml"} <= set(files)
+    app = yaml.safe_load(files["rendered/home/systems/todo.yaml"])
     assert app["spec"]["source"]["directory"] == {"include": "*-prod.yaml"}

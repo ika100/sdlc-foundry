@@ -14,6 +14,10 @@ A **cluster repo** (shape `cluster-gitops`) owns what a cluster shares between s
 
 All four run `cplat cluster <verb>`, preview with `--dry-run` first, and change nothing when they fail.
 
+## Extras
+
+A cluster repo also keeps hand-written Argo CD applications per cluster (extras) in `extras/` or `clusters/<name>/extras/`. Render checks and copies them into the generated tree `rendered/`, `/platform:doctor` shows their state, and `/cluster:promote` leaves them alone. See [docs/CLUSTERS.md](../../docs/CLUSTERS.md), "Extras".
+
 ## Several clusters
 
 A cluster repo may list several clusters (`clusters` in `cluster.yaml`); an environment runs on the cluster its system assigns it to. `/cluster:add` then waits on each cluster that runs the system, and `/cluster:promote` moves a later cluster up. See [docs/CLUSTERS.md](../../docs/CLUSTERS.md), "Several clusters".

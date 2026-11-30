@@ -57,12 +57,12 @@ def test_ac_201_6_bootstrap_applies_the_credential_then_that_clusters_operators_
     assert p.returncode == 0, p.stdout + p.stderr
     c = kube_calls(log)
     cred = index(c, "github-creds")
-    ops = index(c, "cluster/home/operators-root.yaml")
+    ops = index(c, "rendered/home/operators-root.yaml")
     crds = [index(c, f"get crd {crd}") for crd in ("clusters.postgresql.cnpg.io", "clustersecretstores.external-secrets.io",
                                                   "namespacedvalidatingpolicies.policies.kyverno.io")]
-    systems = index(c, "cluster/home/systems-root.yaml")
+    systems = index(c, "rendered/home/systems-root.yaml")
     assert cred < ops < min(crds) and max(crds) < systems, c
-    assert not any("cluster/local/" in ln for ln in c)
+    assert not any("rendered/local/" in ln for ln in c)
 
 
 def test_ac_201_6_the_crds_waited_for_are_those_of_the_clusters_own_operators(world):  # AC-201.6
@@ -70,9 +70,9 @@ def test_ac_201_6_the_crds_waited_for_are_those_of_the_clusters_own_operators(wo
     clustered(repo, {HOME: {"operators": {"kyverno": True}}})
     assert boot(repo, LOCAL).returncode == 0
     c = kube_calls(log)
-    assert index(c, "get crd clusters.postgresql.cnpg.io") < index(c, "cluster/local/systems-root.yaml")
+    assert index(c, "get crd clusters.postgresql.cnpg.io") < index(c, "rendered/local/systems-root.yaml")
     assert not any("kyverno" in ln for ln in c), "local does not install kyverno"
-    assert not any("cluster/home/" in ln for ln in c)
+    assert not any("rendered/home/" in ln for ln in c)
 
 
 def test_ac_201_6_the_credential_template_is_for_the_org_with_the_read_only_token(world):  # AC-201.6
@@ -100,7 +100,7 @@ def test_ac_201_6_a_missing_crd_fails_after_ten_minutes_naming_the_crd_and_the_a
     assert f"kubectl --context {CTX} -n argocd get application operator-cloudnative-pg -o yaml" in p.stderr
     c = kube_calls(log)
     assert sum("get crd clusters.postgresql.cnpg.io" in ln for ln in c) == 200
-    assert not any("cluster/home/systems-root.yaml" in ln for ln in c), "the systems follow the operators' CRDs"
+    assert not any("rendered/home/systems-root.yaml" in ln for ln in c), "the systems follow the operators' CRDs"
 
 
 def test_ac_201_6_running_it_again_applies_the_same_objects(world):  # AC-201.6
@@ -138,7 +138,7 @@ def test_ac_201_6_the_name_is_optional_in_a_repo_without_clusters(world):  # AC-
     p = boot(repo)
     assert p.returncode == 0, p.stdout + p.stderr
     c = kube_calls(log)
-    assert index(c, "cluster/operators-root.yaml") < index(c, "cluster/systems-root.yaml")
+    assert index(c, "rendered/operators-root.yaml") < index(c, "rendered/systems-root.yaml")
     log.write_text("")
     assert boot(repo, "home").returncode == 0, "the cluster's own name is accepted"
 
@@ -204,8 +204,8 @@ def test_ac_201_6_cluster_up_builds_the_first_listed_cluster_by_default(world): 
     text = log.read_text()
     assert "k3d cluster create home-local" in text
     c = kube_calls(log)
-    assert index(c, "cluster/local/operators-root.yaml") < index(c, "cluster/local/systems-root.yaml")
-    assert "--context k3d-home-local" in c[index(c, "cluster/local/operators-root.yaml")]
+    assert index(c, "rendered/local/operators-root.yaml") < index(c, "rendered/local/systems-root.yaml")
+    assert "--context k3d-home-local" in c[index(c, "rendered/local/operators-root.yaml")]
     assert "Record the context for cplat: kube_contexts: {local: k3d-home-local} in ~/.config/sdlc-foundry/settings.yml" in out
 
 
@@ -226,7 +226,7 @@ def test_ac_201_6_cluster_up_for_a_named_cluster_builds_that_cluster(world):  # 
     assert "k3d cluster create home-home" in text, "LOCAL_CLUSTER defaults to <cluster>-<name>"
     assert "namespace todo-prod" in text and "namespace todo-dev" not in text
     c = kube_calls(log)
-    assert any("cluster/home/operators-root.yaml" in ln for ln in c) and not any("cluster/local/" in ln for ln in c)
+    assert any("rendered/home/operators-root.yaml" in ln for ln in c) and not any("rendered/local/" in ln for ln in c)
     assert "Record the context for cplat: kube_contexts: {home: k3d-home-home}" in p.stdout + p.stderr
 
 

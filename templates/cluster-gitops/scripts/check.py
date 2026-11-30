@@ -110,7 +110,7 @@ def check_system(name: str, repo: str, root: Path, cluster_ops: list[str], relea
     lines: list[str] = []
     errors: list[str] = []
     wanted: set[str] = set()
-    clusters = eff["clusters"] if eff and len(eff["clusters"]) > 0 and eff["clusters"][0]["tree"] != "cluster" else []
+    clusters = eff["clusters"] if eff and len(eff["clusters"]) > 0 and eff["clusters"][0]["tree"] != "rendered" else []
     assigned: dict[str, str] | None = None     # env -> cluster, None for form 125 (the first cluster runs all three)
     for cl in clusters:
         for sysentry in cl["systems"]:
@@ -210,16 +210,26 @@ def main() -> int:
     except render.ClusterError as err:
         print(f"ERROR: {err.file}: {err}", file=sys.stderr)
         return 1
+    problems = 0
     if not flags:
         for line in [f"EXCEPTION: {x}" for cl in eff["clusters"] for x in cl["exceptions"]] + render.behind_lines(eff):
             print(line)
+        extras = render.read_extras(c, eff)
+        for problem in extras["problems"]:
+            print(f"ERROR: {problem}")
+        problems = len(extras["problems"])
+        if not problems:
+            for line in render.extras_lines(eff["clusters"], extras):
+                print(line)
     if not c["systems"]:
+        if problems:
+            print(f"FAILED: {problems} problem(s)")
+            return 1
         if not flags:
             print("OK: no systems registered")
         return 0
     release = release_of(ROOT)
     tmp = Path(tempfile.mkdtemp(prefix="cluster-check-"))
-    problems = 0
     oks: list[str] = []
     try:
         for i, (name, repo) in enumerate(c["systems"].items()):
