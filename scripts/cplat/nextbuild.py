@@ -297,16 +297,20 @@ def _deploy(repo_dir: Path, shape: str | None, items: list[dict], tags: list[tup
         newest = tags[0][0]
         if prod is None or str(prod.tag).lstrip("v") != newest.lstrip("v"):
             step, version = "prod", newest
+    opened = needs.pinned_by(needs.open_promotions(app), name, version) if step == "prod" else None
     return {"component": name, "staging": promotion, "step": step, "version": version, "head": head, "app": app,
-            "first_staging": first and step == "staging",
+            "first_staging": first and step == "staging", "open_pr": opened,
             "missing_backups": needs.missing_prod_backups(model, [name]) if step == "prod" else []}
 
 
 def promote_item(slug: str, deploy: dict, since: str) -> dict | None:
-    """The promote item of the deploy step (staging or prod), None for the release step or none."""
+    """The promote item of the deploy step (staging or prod), None for the release step or none. #1167: a prod step whose
+    promotion pull request is open already gives that pull request's review item (`needs.open_promotions`)."""
     step, name, version = deploy.get("step"), deploy["component"], deploy.get("version")
     if step not in ("staging", "prod") or not version:
         return None
+    if step == "prod" and deploy.get("open_pr"):
+        return dict(deploy["open_pr"])
     shown = version if step == "staging" else version.lstrip("v")
     command = f"/instance:promote {name} --to staging" if step == "staging" else f"/instance:promote {name} --to prod --version {version}"
     first = bool(deploy.get("first_staging"))
