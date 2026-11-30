@@ -245,7 +245,7 @@ class FakeKube:
                 self._created(d)
         if verb == "apply" and "-k" in args and self.on_apply_k:
             self.on_apply_k(self, args)
-        if "patch" in args and "applications.argoproj.io" in args:
+        if "patch" in args and any(a == "applications.argoproj.io" for a in args):   # a kind, not a URL
             self._argo_patch(args)
         return 0, "", ""
 
