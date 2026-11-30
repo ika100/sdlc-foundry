@@ -42,6 +42,10 @@ rules:
     text: "A suggested answer or assumption never keeps the feature out of an environment the request asked for (such as \"reachable in every environment\"), because promotion refuses what `environments:` leaves out"
     class: experience
     source: "#688"
+  - id: R14
+    text: "Only a question asked as `limits to <envs>` and answered so sets `environments: [<envs>]`; an access answer naming an environment never does, because promotion would refuse a later request."
+    class: experience
+    source: "#1151"
   - id: R8
     text: "Do not invent another format."
     class: retired

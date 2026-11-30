@@ -32,7 +32,7 @@ Then `TOUCHED_FILES=$(git diff --name-only $BASE_REF -- .)`.
 
 ## Step 2 — Parallel QA fan-out (quality + tester)
 
-**quality** and **tester** in a single message, in the foreground (`run_in_background: false`), each prompt starting with the `<project-map>$PROJECT_MAP</project-map>` and `<touched-files>$TOUCHED_FILES</touched-files>` blocks.
+**quality** and **tester** in a single message, each prompt starting with the `<project-map>$PROJECT_MAP</project-map>` and `<touched-files>$TOUCHED_FILES</touched-files>` blocks.
 
 1. **Quality**: "Run `cplat quiet lint-fix` then `cplat quiet quality`. Report remaining violations."
 2. **Tester**: "Run `devbox run test` (or `cplat quiet test-fast` while iterating) and write any missing tests for the changed code paths. Report pass/fail count and coverage."

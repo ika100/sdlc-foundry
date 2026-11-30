@@ -22,7 +22,7 @@ The platform is released through its own procedure: version bumps in .claude-plu
 Release the platform with /platform:release (or cplat platform release).
 ```
 
-Agents: tester `agents.tester`, release `agents.release` (ADR-012), all in the foreground (`run_in_background: false`). Skip the image scan in Phase 4 when `deployable` is false.
+Agents: tester `agents.tester`, release `agents.release` (ADR-012). Skip the image scan in Phase 4 when `deployable` is false.
 
 ## Phase 1 — Release target
 

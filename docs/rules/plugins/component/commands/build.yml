@@ -112,9 +112,9 @@ rules:
     hard: conflicts-not-resolved-by-hand
     source: spec 094
   - id: R28
-    text: "never poll for one in a shell loop, because such a loop can wait forever"
+    text: "never poll or do their work yourself, because both cost turns."
     class: experience
-    source: "#496"
+    source: "#496, #1150"
   - id: R29
     text: "run every tool through `devbox run <script>`, never `pytest`, `ruff` or `uv` directly"
     class: practice

@@ -223,11 +223,15 @@ def test_security_agent_summarises_unfixable_base_image_findings():
 
 # ---------------- wave 2 (specs 046, 047, 053) ----------------
 
-def test_app_build_waits_for_repo_agents_in_the_foreground():
-    """AC-046.1: print mode stops background agents after 600 s; foreground calls in one message still run in parallel."""
+def test_app_build_waits_without_a_shell_loop():
+    """AC-046.1: repos ship in their own sessions (spec 155); the coordinator waits through cplat, not a loop.
+
+    #1150: Claude Code runs subagents in the background whatever the flag, so no prompt asks for the foreground.
+    """
     text = (APP / "commands" / "ship.md").read_text()
-    # spec 155: repos ship in their own sessions; a subagent the coordinator still starts runs in the foreground
-    assert "foreground" in text
+    assert "shell loop" in text and "foreground" not in text
+    for prompt in PLUGINS.glob("*/commands/*.md"):
+        assert "run_in_background: false" not in prompt.read_text(), prompt
 
 
 def test_unattended_runs_are_documented():

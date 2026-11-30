@@ -3,9 +3,9 @@ rules:
     text: "never ask for the shape."
     class: practice
   - id: R2
-    text: "Run subagents in the foreground (`run_in_background: false`), never polling in a shell loop, because a loop can match itself and never end."
+    text: "Subagents report by notification: start independent ones in one message, then wait; never poll or do their work yourself, because both cost turns."
     class: experience
-    source: "#496"
+    source: "#496, #1150"
   - id: R3
     text: "Never ask the user, because the spec's approval was the decision."
     class: practice
