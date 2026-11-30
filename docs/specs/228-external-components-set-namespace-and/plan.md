@@ -10,12 +10,14 @@ tasks:
     covers: [AC-228.1, AC-228.2, AC-228.3, AC-228.4, AC-228.5, AC-228.6, AC-228.8]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: "cplat model resolves an external instance's namespace per environment; status and ship read it"
     files: [scripts/cplat/model.py, scripts/cplat/status.py, scripts/cplat/ship.py]
     covers: [AC-228.5, AC-228.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: "render.py: namespace moves keep the old resources (helm renamed Application, kustomize retained copy) and print UNMANAGED"
     files: [templates/gitops-app/scripts/render.py, templates/cluster-gitops/scripts/system_render.py]
@@ -34,6 +36,7 @@ tasks:
     covers: [AC-228.7, AC-228.8, AC-228.9]
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 # Plan — 228 External components set namespace and CRDs per environment
