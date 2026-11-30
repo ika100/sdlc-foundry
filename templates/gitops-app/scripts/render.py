@@ -1897,17 +1897,91 @@ def skip_crds(ext: dict, env: str) -> bool:
     return sk.get(env) is True if isinstance(sk, dict) else sk is True
 
 
-def external_files(app: str, svc: dict, env: str, tag: str, server: str) -> dict[str, dict]:
+def read_yaml_file(path: Path) -> dict:
+    """A YAML mapping from a file; {} when it is missing, empty or unreadable."""
+    try:
+        doc = yaml.safe_load(path.read_text()) if path.is_file() else None
+    except (OSError, yaml.YAMLError):
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def existing_namespace(app_dir: Path, app: str, svc: dict, env: str) -> tuple[str | None, str | None]:
+    """(namespace, chart Application name) an external component runs in per its overlay on disk (spec 228), or (None, None)
+    when it has no overlay of its own kind. A helm overlay reads application.yaml; a kustomize one current/kustomization.yaml,
+    else kustomization.yaml, else the default <system>-<env>."""
+    base = app_dir / "overlays" / env / svc["name"]
+    if "kustomize" not in svc["external"]:
+        doc = read_yaml_file(base / "application.yaml")
+        if doc.get("kind") != "Application":
+            return None, None
+        ns = ((doc.get("spec") or {}).get("destination") or {}).get("namespace")
+        name = (doc.get("metadata") or {}).get("name")
+        return (ns if isinstance(ns, str) else None), (name if isinstance(name, str) else None)
+    top = read_yaml_file(base / "kustomization.yaml")
+    resources = top.get("resources") or []
+    if not resources or not all(isinstance(r, str) and r.startswith(("../", "current", RETAINED)) for r in resources):
+        return None, None
+    cur = base / "current" / "kustomization.yaml"
+    doc = read_yaml_file(cur) if cur.is_file() else top
+    return (doc.get("namespace") or f"{app}-{env}"), None
+
+
+def chart_app_name(c: str, env: str, ns: str, existing: tuple[str | None, str | None] | None) -> str:
+    """Name of the Argo Application of a helm chart: <c>-<env>-chart, after a namespace move <c>-<env>-<ns>-chart (a hash of
+    the namespace when that is over 63 characters) so the old Application is not the same object; kept while its namespace matches."""
+    old_ns, old_name = existing or (None, None)
+    if old_ns is None:
+        return f"{c}-{env}-chart"
+    if old_ns == ns and old_name:
+        return old_name
+    name = f"{c}-{env}-{ns}-chart"
+    if len(name) > 63:
+        name = f"{c}-{env}-{hashlib.sha256(ns.encode()).hexdigest()[:8]}-chart"
+    return name
+
+
+RETAINED = "retained-"
+RETAINED_ANNOTATIONS = {"argocd.argoproj.io/sync-options": "Prune=false", "argocd.argoproj.io/compare-options": "IgnoreExtraneous"}
+
+
+def retained_namespaces(base: Path, old: str | None, new: str) -> list[str]:
+    """Namespaces whose retained copy an overlay keeps: those on disk and the one just left, never the one in use."""
+    found = {d.name[len(RETAINED):] for d in base.iterdir() if d.is_dir() and d.name.startswith(RETAINED)} if base.is_dir() else set()
+    if old is not None:
+        found.add(old)
+    return sorted(found - {new})
+
+
+def external_files(app: str, svc: dict, env: str, tag: str, server: str, app_dir: Path) -> dict[str, dict]:
     """The overlay of an external component: its package (kustomize) or an Argo Application for its chart (helm)."""
     ext = svc["external"]
     image = {"name": svc["image"], "newTag": tag}
     kust: dict = {"apiVersion": "kustomize.config.k8s.io/v1beta1", "kind": "Kustomization"}
+    existing = existing_namespace(app_dir, app, svc, env)
+    new = external_namespace(app, svc, env)
     if "kustomize" in ext:
-        kust["resources"] = ["../../../" + str(ext["kustomize"]).format(env=env).strip("/")]
+        package = str(ext["kustomize"]).format(env=env).strip("/")
+        kept = retained_namespaces(app_dir / "overlays" / env / svc["name"], existing[0], new)
+        if not kept:
+            kust["resources"] = ["../../../" + package]
+            if external_namespace_set(svc, env):
+                kust["namespace"] = new
+            kust["images"] = [image]
+            return {"kustomization.yaml": kust}
+        current: dict = {"apiVersion": kust["apiVersion"], "kind": kust["kind"]}
         if external_namespace_set(svc, env):
-            kust["namespace"] = external_namespace(app, svc, env)
+            current["namespace"] = new
+        current["resources"] = ["../../../../" + package]
+        files: dict[str, dict] = {"current/kustomization.yaml": current}
+        for ns in kept:
+            files[f"{RETAINED}{ns}/kustomization.yaml"] = {
+                "apiVersion": kust["apiVersion"], "kind": kust["kind"], "namespace": ns,
+                "resources": ["../../../../" + package], "commonAnnotations": dict(RETAINED_ANNOTATIONS)}
+        kust["resources"] = ["current", *[f"{RETAINED}{ns}" for ns in kept]]
         kust["images"] = [image]
-        return {"kustomization.yaml": kust}
+        files["kustomization.yaml"] = kust
+        return files
     helm = ext["helm"]
     values = deep_merge(ext.get("values") or {}, (ext.get("envValues") or {}).get(env) or {})
     values = set_path(values, str(helm.get("imageTag") or "image.tag"), tag)
@@ -1917,13 +1991,13 @@ def external_files(app: str, svc: dict, env: str, tag: str, server: str) -> dict
     helm_source["valuesObject"] = values
     application = {
         "apiVersion": "argoproj.io/v1alpha1", "kind": "Application",
-        "metadata": {"name": f"{svc['name']}-{env}-chart", "namespace": "argocd",
+        "metadata": {"name": chart_app_name(svc["name"], env, new, existing), "namespace": "argocd",
                      "labels": {"app.kubernetes.io/part-of": app, "app.kubernetes.io/managed-by": "gitops-app"}},
         "spec": {
             "project": "default",
             "source": {"repoURL": helm["repoURL"], "path": helm["path"], "targetRevision": str(helm.get("revision") or "main"),
                        "helm": helm_source},
-            "destination": {"server": server, "namespace": external_namespace(app, svc, env)},
+            "destination": {"server": server, "namespace": new},
             "syncPolicy": {"automated": {"prune": True, "selfHeal": True},
                            "syncOptions": ["CreateNamespace=true", "ServerSideApply=true"]},
         },
@@ -4425,7 +4499,7 @@ def render_app(app_dir: Path, ans: dict) -> dict[Path, str]:
             base = app_dir / "overlays" / env / s["name"]
             if "external" in s:
                 tag = existing_tag(base / "kustomization.yaml") or "latest"
-                for fname, doc in external_files(app, s, env, tag, server).items():
+                for fname, doc in external_files(app, s, env, tag, server, app_dir).items():
                     out[base / fname] = dump(doc)
                 continue
             files = {"deployment.yaml": deployment(app, s, env, env in cfg["observability"], cfg["resources"], cfg["events"]), "service.yaml": service(app, s)}
@@ -4626,6 +4700,24 @@ def render_notes(app_dir: Path) -> tuple[list[str], list[str]]:
     return unbound, external
 
 
+def namespace_moves(app_dir: Path) -> list[str]:
+    """One UNMANAGED line per external component and environment whose resolved namespace differs from the one on disk (spec 228)."""
+    system = load_system(app_dir)
+    app, lines = app_dir.name, []
+    for comp in system["services"]:
+        for env in ENVS:
+            if env not in envs_of(comp):
+                continue
+            s = at(comp, env)
+            if "external" not in s:
+                continue
+            old = existing_namespace(app_dir, app, s, env)[0]
+            new = external_namespace(app, s, env)
+            if old is not None and old != new:
+                lines.append(f"UNMANAGED: {s['name']} {env}: {old} -> {new}: its resources in {old} stay; delete them by hand")
+    return lines
+
+
 def archive_notes(app_dir: Path) -> list[str]:
     """A database whose active generation runs on another major than the instance's (restored from before an upgrade, spec 121)."""
     system = load_system(app_dir)
@@ -4694,6 +4786,8 @@ def stale_paths(app_dir: Path, wanted: set[Path]) -> list[Path]:
                 stale.append(d)
                 continue
             stale += [f for f in d.iterdir() if (f.name in MANAGED_FILES or f.name.startswith(MANAGED_PREFIXES)) and f not in wanted]
+            stale += [f for f in d.iterdir() if f.is_dir() and (f.name == "current" or f.name.startswith("retained-"))
+                      and not any(p.parent == f for p in wanted)]
     for kind in ("addons", "policies", "backup", "engine"):
         top = app_dir / kind
         if kind != "engine" and top.is_dir() and not any(top in p.parents for p in wanted):
@@ -4803,7 +4897,9 @@ def main() -> int:
         unbound_notes: list[str] = []
         external_notes: list[str] = []
         warning_notes: list[str] = []
+        move_notes: list[str] = []
         for app_dir in apps:
+            move_notes += namespace_moves(app_dir)
             warning_notes += [f"WARNING: {w}" for w in load_system(app_dir)["warnings"]]
             u, x = render_notes(app_dir)
             unbound_notes += u
@@ -4845,7 +4941,7 @@ def main() -> int:
             for d in sorted((p for p in op_dir.rglob("*") if p.is_dir()), reverse=True) + [op_dir]:
                 if not any(d.iterdir()):
                     d.rmdir()
-    for note in [*warning_notes, *unbound_notes, *external_notes, *retired]:
+    for note in [*warning_notes, *unbound_notes, *external_notes, *move_notes, *retired]:
         print(note)
     if check and drift:
         print("ERROR: rendered files are out of date — run `devbox run render`:", file=sys.stderr)
