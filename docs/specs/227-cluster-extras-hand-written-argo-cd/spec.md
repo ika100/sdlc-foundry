@@ -1,7 +1,7 @@
 ---
 spec_id: 227-cluster-extras-hand-written-argo-cd
 title: Cluster extras (hand-written Argo CD applications) in a cluster repo
-status: building
+status: done
 priority: P1
 shape: platform
 ---
@@ -109,3 +109,4 @@ None open: the three questions of the first draft are answered in A9 to A11.
 - 2026-11-30 open questions answered (A9–A11, secret rule added to AC-227.3); AC-227.9 renames the generated tree to `rendered/` (A12)
 - 2026-11-30 approved
 - 2026-11-30 building
+- 2026-11-30 done
