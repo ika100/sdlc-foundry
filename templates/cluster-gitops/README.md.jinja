@@ -13,6 +13,6 @@ devbox run check                   # does the cluster have what every registered
 devbox run quality                 # render check + kustomize build + kubeconform
 ```
 
-`cluster.yaml` (and, with `clusters`, `clusters/<name>/cluster.yaml`) are the only files you edit by hand; `/cluster:promote <name>` moves a later cluster to this repo's release, and `devbox run bootstrap <cluster>` bootstraps one; `devbox run render` writes everything under `cluster/`. CI's `check` job reads the system repos with the secret `SYSTEMS_TOKEN` (Contents: read on each): `gh secret set SYSTEMS_TOKEN -R {{ github_org }}/{{ project_name }}`.
+`cluster.yaml` (and, with `clusters`, `clusters/<name>/cluster.yaml`) are the only files you edit by hand besides your extras (Argo CD `Application` files in `extras/`, or `clusters/<name>/extras/` with `clusters`); `/cluster:promote <name>` moves a later cluster to this repo's release, and `devbox run bootstrap <cluster>` bootstraps one; `devbox run render` writes everything under `rendered/`. CI's `check` job reads the system repos with the secret `SYSTEMS_TOKEN` (Contents: read on each): `gh secret set SYSTEMS_TOKEN -R {{ github_org }}/{{ project_name }}`.
 
 Guide: [docs/CLUSTERS.md](https://github.com/ika100/sdlc-foundry/blob/main/docs/CLUSTERS.md). Updates to this skeleton: `/platform:update`.

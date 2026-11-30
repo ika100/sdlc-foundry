@@ -81,6 +81,7 @@ tasks:
     covers: [AC-227.8, AC-227.4]
     parallel_safe: true
     depends_on: []
+    done: true
 human_steps:
   - After the release, run `KUBE_CONTEXT=<ctx> REPO_TOKEN=<token> devbox run bootstrap [<cluster>]` once per bootstrapped cluster right after merging the /platform:update PR of each cluster repo; until then its roots point at the removed cluster/ path and Argo CD syncs nothing (it prunes nothing either)
 ---
