@@ -115,7 +115,7 @@ def test_a_driver_whose_wrapper_died_still_counts_as_alive(monkeypatch):
     """The wrapper is killed, its child (the real process) runs on: the recorded pid's session still runs it, so it is alive;
     once the child ends too, it is not."""
     monkeypatch.setattr(appship_proc, "alive", appship_proc.REAL_ALIVE)   # conftest replaces it for every test
-    child = [sys.executable, "-c", "import time; time.sleep(60)", "drive", "--loop"]
+    child = [sys.executable, "-c", "import signal; signal.pause()", "drive", "--loop"]
     p = subprocess.Popen([*WRAPPER, *child], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True)
     try:
