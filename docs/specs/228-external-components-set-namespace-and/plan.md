@@ -39,6 +39,13 @@ tasks:
     parallel_safe: true
     depends_on: []
     done: true
+  - id: t6
+    title: "tests/e2e kind sync: no CRD deleted on skipCrds, old namespace stays after a helm and a kustomize move"
+    files: [tests/e2e/external-namespace.sh, devbox.json]
+    covers: [AC-228.7, AC-228.9]
+    parallel_safe: true
+    depends_on: [t3, t5]
+    done: false
 ---
 
 # Plan — 228 External components set namespace and CRDs per environment
@@ -139,3 +146,14 @@ A repo without the new keys renders byte for byte as before.
 - Fragment (`added`, not BREAKING): bold summary `(#228).`, what is new, and `**Action:**` for a repo whose helm component shares a namespace on one cluster (set `envNamespace`).
 
 **Done when:** the acceptance tests for AC-228.8 and AC-228.7's guide steps pass, and `uv run scripts/check-docs.py`, the Markdown link check and `cplat platform pr-check` pass.
+
+## t6 — kind e2e for AC-228.7 and AC-228.9
+
+**Files:** tests/e2e/external-namespace.sh, devbox.json
+**Covers:** AC-228.7, AC-228.9
+**Goal:** a repeatable e2e on a k3d cluster (model it on `tests/e2e/clusters.sh`: same helpers, local git server, own kubeconfig, clean under `scripts/check-e2e-probes.py`) replaces a recorded manual run.
+- Helm: render a system with one local-chart external helm component that ships a CRD and a custom resource, sync it, then merge `skipCrds` for the environment (the guide's steps in `docs/EXTERNAL-COMPONENTS.md`): no CRD or custom resource is deleted and the Application ends `Synced Healthy` (AC-228.7).
+- Helm move and kustomize move: change the namespace of a running environment, render (the `UNMANAGED` line, exit 0), sync: every resource and PVC in the old namespace is still there and the component runs in the new one (AC-228.9).
+- Add a `devbox.json` script `e2e-external-namespace`; it is not wired into the PR e2e jobs.
+
+**Done when:** the script passes `bash -n`, `devbox run quality` and `check-e2e-probes.py`; it is run on kind if docker and k3d are available, and the report says whether it was.
