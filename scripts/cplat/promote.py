@@ -45,7 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--smoke", action="store_true",
                    help="staging, after the merge: wait until staging runs the pins, then run and record each component's staging smoke")
     p.add_argument("--refresh", action="store_true", help="--smoke: ask Argo CD for a hard refresh (right after a merge you made)")
-    p.add_argument("--context", help="--smoke: kube context (default: the configured one, else the current one)")
+    p.add_argument("--context", help="--smoke: kube context (default: the configured one, else the system's cluster, else the current one)")
     p.add_argument("--timeout", type=float, default=None, help="--smoke: seconds to wait for staging")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--json", action="store_true")
