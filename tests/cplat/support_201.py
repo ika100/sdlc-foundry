@@ -52,6 +52,10 @@ def setup(repo: Path, doc, exceptions: dict | None = None, listed=None) -> None:
         exc = (exceptions or {}).get(c)
         text = "" if exc is None else exc if isinstance(exc, str) else yaml.safe_dump(exc, sort_keys=False)
         (d / "cluster.yaml").write_text(text)
+    if listed is not None and isinstance(doc, dict):  # a cluster the document lists but `listed` leaves out has no directory file
+        for c in doc.get("clusters") or []:
+            if isinstance(c, str) and c not in listed:
+                (repo / "clusters" / c / "cluster.yaml").unlink(missing_ok=True)
 
 
 def run_render(repo: Path, doc, exceptions: dict | None = None, *args: str):

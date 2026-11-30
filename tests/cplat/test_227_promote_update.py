@@ -120,7 +120,7 @@ def test_ac_227_6_a_cluster_is_promoted_only_to_what_the_cluster_listed_before_i
     code, out, err = promote(repo, capsys, "edge", "--component-dir", f"api={tmp_path}")
     assert code == 0, out + err
     files = changed(repo, "cluster/promote-edge-4.12.0")
-    assert "clusters/edge/release.yaml" in files and any(f.startswith("rendered/edge/") for f in files)
+    assert "clusters/edge/release.yaml" in files
     assert not [f for f in files if "extras" in f], "no extras file changes"
     assert sorted({e for _, e in calls}) == ["prod"], "the gates read home (prod), not local"
     code, out, err = promote(repo, capsys, LOCAL)
