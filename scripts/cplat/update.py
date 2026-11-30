@@ -709,22 +709,32 @@ def _operator_revisions(repo: Path) -> dict[str, str]:
 
 
 def rerender_cluster(repo: Path, written: set[str]) -> int:
-    """A cluster repo: re-render cluster/ with the updated scripts/render.py, which the template update never touches (it is the
-    render's output), so the review branch passes its own render check (#264). Adds the changed paths to `written`; returns their count."""
-    before = _generated_snapshot(repo, ("cluster",))
+    """A cluster repo: re-render rendered/ with the updated scripts/render.py, which the template update never touches (it is the
+    render's output), so the review branch passes its own render check (#264). The render also removes the cluster/ of an earlier
+    release (spec 227). Adds the changed paths to `written`; returns their count."""
+    before = _generated_snapshot(repo, ("cluster", "rendered"))
     core.drop_render_cache(repo)
     res = run(script_cmd("scripts/render.py"), cwd=repo, check=False, env=core.RENDER_ENV)
     if res.returncode != 0:
         lines = [ln for ln in (res.stderr or res.stdout or "").splitlines() if ln.strip()]
         raise PlatformError("the updated cluster render fails: " + (lines[-1] if lines else f"exit {res.returncode}"),
                             hint="fix cluster.yaml, then run the update again")
-    after = _generated_snapshot(repo, ("cluster",))
+    after = _generated_snapshot(repo, ("cluster", "rendered"))
     changed = {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}
     written |= changed
     return len(changed)
 
 
 RELEASE_HEADER = "# Written by /platform:update and /cluster:promote: the platform release this cluster's tree is rendered with.\n"
+
+
+def _lists_clusters(repo: Path) -> bool:
+    """Whether cluster.yaml lists `clusters` (spec 201), so that a bootstrap names the cluster."""
+    try:
+        doc = yaml.safe_load((repo / "cluster.yaml").read_text())
+    except (OSError, yaml.YAMLError):
+        return False
+    return isinstance(doc, dict) and bool(doc.get("clusters"))
 
 
 def later_clusters(req: dict) -> list[str]:
@@ -772,7 +782,7 @@ def _pinned(repo: Path, cluster: str) -> str | None:
 def release_unused_clusters(repo: Path, old: str, later: list[str], frozen: list[str], written: set[str]) -> list[str]:
     """Design 6 after the re-render: a frozen cluster whose tree the new renderer leaves unchanged is released again; the kept renderer
     goes when no cluster names `old`. Returns the clusters still kept at `old`."""
-    trees = {c: f"cluster/{c}" for c in frozen}
+    trees = {c: f"rendered/{c}" for c in frozen}
     snap = {c: _generated_snapshot(repo, (t,)) for c, t in trees.items()}
     releases = {c: repo / "clusters" / c / "release.yaml" for c in frozen}
     texts = {c: f.read_text() for c, f in releases.items()}
@@ -1048,7 +1058,7 @@ def plan(req: dict) -> Report:
     if req["migrate"] and req["unmigrated"]:
         r.will_do.append("DELETE k8s/ (v1 → v2 migration: manifests are generated in the system's gitops-app repo; recoverable from git history)")
     if req["shape"] == "cluster-gitops":
-        r.will_do.append("re-render cluster/ with the updated scripts/render.py (its output; the template update leaves it alone)")
+        r.will_do.append("re-render rendered/ with the updated scripts/render.py (its output; the template update leaves it alone)")
     if later_clusters(req):
         r.will_do.append(f"keep the later clusters ({', '.join(later_clusters(req))}) at platform {req['old'] or 'unknown'} unless the release leaves their trees unchanged")
     r.will_do.append("restore the stable template source in .copier-answers.yml and stamp .platform-version")
@@ -1208,8 +1218,13 @@ def execute(req: dict) -> Report:
                 r.data["versions"] = versions
                 r.did.append(f"re-rendered with the new renderer; {len(versions['lines'])} version change(s) listed below")
         if rendering_cluster:
+            had_cluster_tree = (repo / "cluster").is_dir()
             n = rerender_cluster(repo, generated)
-            r.did.append(f"re-rendered cluster/ with the updated scripts/render.py ({n} file(s) changed)")
+            r.did.append(f"re-rendered rendered/ with the updated scripts/render.py ({n} file(s) changed)")
+            if had_cluster_tree:
+                which = " <cluster>" if _lists_clusters(repo) else ""
+                r.did.append("moved the generated tree cluster/ to rendered/; after the merge run KUBE_CONTEXT=<ctx> REPO_TOKEN=<token> "
+                             f"devbox run bootstrap{which} once for each cluster (docs/CLUSTERS.md)")
             if later:
                 still = release_unused_clusters(repo, req["old"], later, frozen, generated) if frozen else []
                 kept_rel = [c for c in later if c not in frozen and _pinned(repo, c) == req["old"]]

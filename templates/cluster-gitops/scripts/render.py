@@ -2,17 +2,17 @@
 # /// script
 # dependencies = ["pyyaml"]
 # ///
-"""Render cluster/ from cluster.yaml (spec 125).
+"""Render rendered/ from cluster.yaml (spec 125; the tree was cluster/ before spec 227, and a render removes that).
 
-cluster.yaml is the only hand-edited file of a cluster repo; this script derives every file under cluster/:
-  cluster/operators-root.yaml       Argo CD application platform-operators (directory source cluster/operators)
-  cluster/systems-root.yaml         Argo CD application platform-systems (directory source cluster/systems)
-  cluster/operators/<op>.yaml       operator-<op>, the same document the system renderer writes (ADR-058)
-  cluster/operators/secret-store.yaml   the ClusterSecretStore (with external-secrets)
-  cluster/systems/<system>.yaml     system-<system>, syncing bootstrap/ of the system's repo
-  cluster/kustomization.yaml        every manifest above (CI only: kustomize build cluster)
+cluster.yaml is the only hand-edited file of a cluster repo; this script derives every file under rendered/:
+  rendered/operators-root.yaml       Argo CD application platform-operators (directory source rendered/operators)
+  rendered/systems-root.yaml         Argo CD application platform-systems (directory source rendered/systems)
+  rendered/operators/<op>.yaml       operator-<op>, the same document the system renderer writes (ADR-058)
+  rendered/operators/secret-store.yaml   the ClusterSecretStore (with external-secrets)
+  rendered/systems/<system>.yaml     system-<system>, syncing bootstrap/ of the system's repo
+  rendered/kustomization.yaml        every manifest above (CI only: kustomize build rendered)
 
-With `clusters` in cluster.yaml (spec 201) every listed cluster gets its own tree cluster/<name>/ with the same layout, `clusters/<name>/cluster.yaml`
+With `clusters` in cluster.yaml (spec 201) every listed cluster gets its own tree rendered/<name>/ with the same layout, `clusters/<name>/cluster.yaml`
 holds that cluster's exceptions, and a later cluster may stay on an earlier platform release (clusters/<name>/release.yaml, rendered by the
 renderer kept in .platform/releases/<release>/).
 
@@ -407,9 +407,9 @@ def effective(c: dict | None = None) -> dict:
                         systems.append({"name": s, "repo": repo, "environments": None})
                 else:
                     systems.append({"name": s, "repo": repo, "environments": [e for e in ENVS if assigned.get(e) == name]})
-            tree = f"cluster/{name}"
+            tree = f"rendered/{name}"
         else:
-            operators, server, store, pinned, tree = list(c["operators"]), c["server"], c["store"], None, "cluster"
+            operators, server, store, pinned, tree = list(c["operators"]), c["server"], c["store"], None, "rendered"
             systems = [{"name": s, "repo": repo, "environments": None} for s, repo in c["systems"].items()]
         out.append({"name": name, "first": i == 0, "release": pinned or release, "tree": tree, "server": server, "operators": operators,
                     "store": {"name": store["name"], "provider": next(iter(store["provider"])) if store["provider"] else "kubernetes"}
@@ -478,7 +478,7 @@ def placements(eff: dict) -> dict[tuple[str, str], str]:
 def on_disk(first_name: str) -> dict[tuple[str, str], str]:
     """(system, environment) -> cluster as the trees on disk place them (form 125: all three; split form: its include patterns)."""
     old: dict[tuple[str, str], str] = {}
-    base = ROOT / "cluster"
+    base = ROOT / "rendered" if (ROOT / "rendered").is_dir() else ROOT / "cluster"
     trees = [(first_name, base / "systems")] + [(d.name, d / "systems") for d in sorted(base.iterdir()) if d.is_dir() and d.name != "systems"] \
         if base.is_dir() else []
     for name, folder in trees:
@@ -505,12 +505,14 @@ def moved_lines(eff: dict, old: dict[tuple[str, str], str]) -> list[str]:
             for (s, e) in new if (s, e) in old and old[(s, e)] != new[(s, e)]]
 
 
+TREE_DIRS = ("rendered", "cluster")  # the generated tree, and the one of an earlier release that a render removes
+
+
 def diff(files: dict[str, str]) -> tuple[list[str], list[str]]:
     """(paths to write, stale paths to delete), both relative to the repo root."""
     changed = [p for p, text in files.items() if not (ROOT / p).is_file() or (ROOT / p).read_text() != text]
-    base = ROOT / "cluster"
-    stale = sorted(p.relative_to(ROOT).as_posix() for p in base.rglob("*") if p.is_file() and p.relative_to(ROOT).as_posix() not in files) \
-        if base.is_dir() else []
+    stale = sorted(p.relative_to(ROOT).as_posix() for name in TREE_DIRS if (ROOT / name).is_dir() for p in (ROOT / name).rglob("*")
+                   if p.is_file() and p.relative_to(ROOT).as_posix() not in files)
     return changed, stale
 
 
@@ -522,10 +524,13 @@ def write(files: dict[str, str]) -> int:
         f.write_text(files[p])
     for p in stale:
         (ROOT / p).unlink()
-    base = ROOT / "cluster"
-    for d in sorted((d for d in base.rglob("*") if d.is_dir()), key=lambda d: len(d.parts), reverse=True):
-        if not any(d.iterdir()):
-            d.rmdir()
+    for name in TREE_DIRS:
+        base = ROOT / name
+        for d in sorted((d for d in base.rglob("*") if d.is_dir()), key=lambda d: len(d.parts), reverse=True) if base.is_dir() else []:
+            if not any(d.iterdir()):
+                d.rmdir()
+        if name == "cluster" and base.is_dir() and not any(base.iterdir()):
+            base.rmdir()
     return len(changed) + len(stale)
 
 
@@ -600,6 +605,9 @@ def main() -> int:
         if not changed and not stale:
             print("OK: up to date")
             return 0
+        if (ROOT / "cluster").is_dir():
+            print("ERROR: cluster/ is the generated tree of an earlier release; run devbox run render (it writes rendered/ and removes cluster/)",
+                  file=sys.stderr)
         print("ERROR: rendered files are out of date — run `devbox run render`:", file=sys.stderr)
         for p in sorted(changed):
             print(f"  {p}", file=sys.stderr)

@@ -40,7 +40,7 @@ COVERED.update({t: ["test", "test-fast", "validate", "render-check", "secrets-sc
 # <fix> texts of the contract table
 FIX_TESTS = "add at least one test"
 FIX_VALIDATE_APP = "run `devbox run render` and check that the system has components"
-FIX_VALIDATE_CLUSTER = "run `devbox run render` and check that cluster/kustomization.yaml lists resources"
+FIX_VALIDATE_CLUSTER = "run `devbox run render` and check that rendered/kustomization.yaml lists resources"
 FIX_RENDER_APP = "run `devbox run render` and check that applications/<system>/system.yaml exists"
 FIX_RENDER_CLUSTER = "run `devbox run render` and check cluster.yaml"
 FIX_SECRETS = "commit at least one file that the scan does not exclude (`git add`)"

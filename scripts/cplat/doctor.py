@@ -269,7 +269,7 @@ def _effective_clusters(repo: Path) -> dict | None:
         eff = _load_module("cplat_doctor_cluster_render", repo / "scripts" / "render.py").effective()
     except Exception:  # noqa: BLE001  (an unreadable or invalid cluster.yaml: today's rows report it)
         return None
-    return eff if str(eff["clusters"][0]["tree"]).startswith("cluster/") else None
+    return eff if str(eff["clusters"][0]["tree"]).startswith(("rendered/", "cluster/")) else None
 
 
 CLUSTER_ITEM_FIX = "upgrade it outside the platform (a cluster prerequisite)"

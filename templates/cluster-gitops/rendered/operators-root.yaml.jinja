@@ -1,14 +1,14 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: platform-systems
+  name: platform-operators
   namespace: argocd
 spec:
   project: default
   source:
     repoURL: https://github.com/{{ github_org }}/{{ project_name }}
     targetRevision: main
-    path: cluster/systems
+    path: rendered/operators
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd
@@ -16,3 +16,9 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

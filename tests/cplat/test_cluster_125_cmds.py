@@ -148,7 +148,7 @@ def test_ac_125_7_add_reads_the_name_adds_the_entry_renders_and_opens_one_pr(wor
     assert "# the cluster (keep this comment)" in text
     import yaml
     assert yaml.safe_load(text)["systems"] == {"todo": {"repo": TODO}}
-    assert (repo / "cluster" / "systems" / "todo.yaml").exists() and not (repo / "cluster" / "systems" / ".gitkeep").exists()
+    assert (repo / "rendered" / "systems" / "todo.yaml").exists() and not (repo / "rendered" / "systems" / ".gitkeep").exists()
     msg = git(repo, "log", "-1", "--format=%B")
     assert msg.startswith("feat(cluster): install todo from acme/todo-gitops") and "Signed-off-by:" in msg
     assert "cluster/add-todo" in git(repo, "ls-remote", "--heads", "origin")
@@ -262,14 +262,14 @@ def test_ac_125_7_a_render_failure_restores_cluster_yaml(world, tmp_path, capsys
 
 def test_ac_125_8_remove_deletes_the_entry_and_its_application_in_one_pr(world, tmp_path, capsys):  # AC-125.8
     repo = committed(world, tmp_path, base(systems={"todo": {"repo": TODO}}))
-    assert (repo / "cluster" / "systems" / "todo.yaml").exists()
+    assert (repo / "rendered" / "systems" / "todo.yaml").exists()
     rc, out, err = run("remove", "todo", "--repo-dir", repo, capsys=capsys)
     assert rc == 0, out + err
     assert "cluster/remove-todo" in branches(repo)
     git(repo, "checkout", "-q", "cluster/remove-todo")
     import yaml
     assert not (yaml.safe_load((repo / "cluster.yaml").read_text()).get("systems"))
-    assert not (repo / "cluster" / "systems" / "todo.yaml").exists() and (repo / "cluster" / "systems" / ".gitkeep").exists()
+    assert not (repo / "rendered" / "systems" / "todo.yaml").exists() and (repo / "rendered" / "systems" / ".gitkeep").exists()
     msg = git(repo, "log", "-1", "--format=%B")
     assert msg.startswith("feat(cluster): remove todo") and "Signed-off-by:" in msg
     assert sum(c.startswith("pr create") for c in gh_calls(world)) == 1

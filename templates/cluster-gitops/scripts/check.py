@@ -110,7 +110,7 @@ def check_system(name: str, repo: str, root: Path, cluster_ops: list[str], relea
     lines: list[str] = []
     errors: list[str] = []
     wanted: set[str] = set()
-    clusters = eff["clusters"] if eff and len(eff["clusters"]) > 0 and eff["clusters"][0]["tree"] != "cluster" else []
+    clusters = eff["clusters"] if eff and len(eff["clusters"]) > 0 and eff["clusters"][0]["tree"] != "rendered" else []
     assigned: dict[str, str] | None = None     # env -> cluster, None for form 125 (the first cluster runs all three)
     for cl in clusters:
         for sysentry in cl["systems"]:

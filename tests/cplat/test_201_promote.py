@@ -87,13 +87,13 @@ def test_ac_201_8_promote_opens_one_pr_that_moves_the_cluster_to_what_the_cluste
     assert branch in branches(repo)
     files = changed(repo, branch)
     assert "clusters/home/release.yaml" in files, "the cluster pins no release any more: it runs this repo's"
-    assert any(f.startswith("cluster/home/") for f in files) and any(f.startswith(".platform/releases/4.12.0/") for f in files)
-    assert all(f == "clusters/home/release.yaml" or f.startswith(("cluster/home/", ".platform/releases/4.12.0/")) for f in files), files
+    assert any(f.startswith("rendered/home/") for f in files) and any(f.startswith(".platform/releases/4.12.0/") for f in files)
+    assert all(f == "clusters/home/release.yaml" or f.startswith(("rendered/home/", ".platform/releases/4.12.0/")) for f in files), files
     git(repo, "checkout", "-q", branch)
     check = subprocess.run(["uv", "run", "scripts/render.py", "--check"], cwd=repo, capture_output=True, text=True)
     assert check.returncode == 0 and "OK: up to date" in check.stdout, check.stdout + check.stderr
     import yaml
-    home_op, local_op = (yaml.safe_load((repo / f"cluster/{c}/operators/cloudnative-pg.yaml").read_text()) for c in (HOME, LOCAL))
+    home_op, local_op = (yaml.safe_load((repo / f"rendered/{c}/operators/cloudnative-pg.yaml").read_text()) for c in (HOME, LOCAL))
     assert home_op["spec"].get("source") or home_op["spec"].get("sources"), "home holds this release's pin of the operator"
     assert (home_op["spec"].get("source"), home_op["spec"].get("sources")) == (local_op["spec"].get("source"), local_op["spec"].get("sources"))
     git(repo, "checkout", "-q", "main")
@@ -103,7 +103,7 @@ def test_ac_201_8_promote_opens_one_pr_that_moves_the_cluster_to_what_the_cluste
 
 def test_ac_201_8_the_pr_leaves_the_rest_of_the_repo_alone(shared_renders, tmp_path, monkeypatch, capsys):  # AC-201.8
     repo, _, _, _ = world(shared_renders, tmp_path, monkeypatch, later={HOME: "4.12.0"})
-    local_before = {p: (repo / p).read_bytes() for p in ("cluster/local/operators-root.yaml", "cluster.yaml", ".platform-version")}
+    local_before = {p: (repo / p).read_bytes() for p in ("rendered/local/operators-root.yaml", "cluster.yaml", ".platform-version")}
     assert promote(repo, capsys, HOME, "--component-dir", f"api={tmp_path}")[0] == 0
     git(repo, "checkout", "-q", "cluster/promote-home-5.1.0")
     assert {p: (repo / p).read_bytes() for p in local_before} == local_before
@@ -133,7 +133,7 @@ def test_ac_201_8_with_three_clusters_the_third_is_promoted_to_what_the_second_r
     assert branch in branches(repo)
     files = changed(repo, branch)
     assert "clusters/edge/release.yaml" in files and any(f.startswith(".platform/releases/4.0.0/") for f in files)
-    assert all(f == "clusters/edge/release.yaml" or f.startswith(("cluster/edge/", ".platform/releases/4.0.0/")) for f in files), files
+    assert all(f == "clusters/edge/release.yaml" or f.startswith(("rendered/edge/", ".platform/releases/4.0.0/")) for f in files), files
     git(repo, "checkout", "-q", branch)
     assert (repo / "clusters/edge/release.yaml").read_text().strip().endswith("platform: 4.12.0")
     assert (repo / ".platform/releases/4.12.0").is_dir(), "home still runs it"

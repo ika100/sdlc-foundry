@@ -35,7 +35,11 @@ fi
 
 # Sniffing fallback — first match wins.
 shopt -s nullglob
-if [ -f cluster.yaml ] && [ -f cluster/operators-root.yaml ]; then echo cluster-gitops; exit 0; fi
+if [ -f cluster.yaml ]; then   # spec 227: the generated tree is rendered/ (cluster/ before)
+  for f in rendered/operators-root.yaml rendered/*/operators-root.yaml cluster/operators-root.yaml; do
+    if [ -f "$f" ]; then echo cluster-gitops; exit 0; fi
+  done
+fi
 appsets=(applications/*/applicationset.yaml)
 if [ ${#appsets[@]} -gt 0 ]; then echo gitops-app; exit 0; fi
 

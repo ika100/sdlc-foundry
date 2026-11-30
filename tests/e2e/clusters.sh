@@ -125,14 +125,14 @@ for c in one two; do
     [ -f "$cr/cluster/$c/$f" ] || fail "the cluster render did not write cluster/$c/$f"
   done
 done
-grep -q 'name: operator-cloudnative-pg' "$cr/cluster/one/operators/cloudnative-pg.yaml" || fail "no Application operator-cloudnative-pg on cluster one"
-grep -q 'name: operator-cloudnative-pg' "$cr/cluster/two/operators/cloudnative-pg.yaml" || fail "no Application operator-cloudnative-pg on cluster two"
-cnpg_one=$(pin "$cr/cluster/one/operators/cloudnative-pg.yaml")
-cnpg_two=$(pin "$cr/cluster/two/operators/cloudnative-pg.yaml")
+grep -q 'name: operator-cloudnative-pg' "$cr/rendered/one/operators/cloudnative-pg.yaml" || fail "no Application operator-cloudnative-pg on cluster one"
+grep -q 'name: operator-cloudnative-pg' "$cr/rendered/two/operators/cloudnative-pg.yaml" || fail "no Application operator-cloudnative-pg on cluster two"
+cnpg_one=$(pin "$cr/rendered/one/operators/cloudnative-pg.yaml")
+cnpg_two=$(pin "$cr/rendered/two/operators/cloudnative-pg.yaml")
 [ -n "$cnpg_one" ] && [ "$cnpg_one" = "$cnpg_two" ] || fail "the clusters pin different cloudnative-pg versions ('$cnpg_one', '$cnpg_two')"
-grep -q 'include: .{\*-dev.yaml,\*-staging.yaml}.' "$cr/cluster/one/systems/todo.yaml" || fail "cluster one does not select dev and staging of todo"
-grep -q 'include: .\*-prod.yaml.' "$cr/cluster/two/systems/todo.yaml" || fail "cluster two does not select prod of todo"
-echo "ok   cluster/one runs todo dev and staging, cluster/two runs todo prod; both pin cloudnative-pg $cnpg_one"
+grep -q 'include: .{\*-dev.yaml,\*-staging.yaml}.' "$cr/rendered/one/systems/todo.yaml" || fail "cluster one does not select dev and staging of todo"
+grep -q 'include: .\*-prod.yaml.' "$cr/rendered/two/systems/todo.yaml" || fail "cluster two does not select prod of todo"
+echo "ok   rendered/one runs todo dev and staging, rendered/two runs todo prod; both pin cloudnative-pg $cnpg_one"
 
 step "Start the git server: an HTTPS smart-git server for github.com/e2e/*, serving both repos"
 for r in todo-gitops e2e-clusters; do
