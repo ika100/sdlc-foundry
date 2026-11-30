@@ -32,7 +32,6 @@ def position(doc: str, pattern: str, start: int = 0) -> int:
 
 def test_the_guide_gives_the_crd_steps_in_their_order():  # AC-228.7
     doc = text(GUIDE)
-    # interface: a person types these commands and keys, so the steps are pinned by them
     annotate = position(doc, r"kubectl annotate crd\b.*?argocd\.argoproj\.io/sync-options=Prune=false")
     turn_on = position(doc, r"skipCrds", annotate)
     take_over = position(doc, r"tracking-id-", turn_on)
@@ -44,8 +43,7 @@ def test_the_guide_gives_the_crd_steps_in_their_order():  # AC-228.7
 
 def test_the_guide_keeps_the_crds_in_the_first_environment_of_the_cluster():  # AC-228.7
     doc = text(GUIDE).lower()
-    assert "promotion order" in doc  # interface: the rule names the order the guide must state
-    assert "first environment" in doc and "crd" in doc
+    assert "promotion order" in doc    assert "first environment" in doc and "crd" in doc
 
 
 # ---------------- AC-228.8: the reference, the agent guide, ADR-029, the changelog ----------------
@@ -78,8 +76,7 @@ def test_the_guide_has_the_example_of_two_environments_on_one_cluster_and_prod_o
 
 def test_the_guide_says_a_namespace_change_is_not_a_data_move():  # AC-228.8
     doc = text(GUIDE).lower()
-    assert "not a data move" in doc  # interface: the sentence the spec asks the guide to say
-
+    assert "not a data move" in doc
 
 def test_the_guide_is_linked_where_environments_share_a_cluster():  # AC-228.8
     assert "EXTERNAL-COMPONENTS.md" in text(CLUSTERS)
@@ -102,5 +99,4 @@ def test_the_changelog_lists_a_minor_entry_that_is_not_breaking():  # AC-228.8
 def test_the_guide_says_what_a_move_leaves_and_how_to_release_the_kustomize_copy():  # AC-228.9
     doc = text(GUIDE)
     assert "UNMANAGED" in doc
-    assert "retained-" in doc  # interface: the directory name a person deletes
-    assert "by hand" in doc
+    assert "retained-" in doc    assert "by hand" in doc
