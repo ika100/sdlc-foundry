@@ -90,6 +90,12 @@ def now() -> float:                   # tests replace this
     return time.time()
 
 
+def wait_clock() -> float:
+    """`now()` without the time slept out GitHub rate limits: the clock of every CI grace period and timeout, so a wait for
+    the API's reset never uses them up (#1152)."""
+    return now() - core.rate_waited()
+
+
 def say(line: str) -> None:           # progress while waiting (tests replace this)
     print(line, flush=True)
 
@@ -936,8 +942,8 @@ class CheckWatch:
             self.concluded_since = None
         elif absent:
             if self.concluded_since is None:
-                self.concluded_since = now()
-            if now() - self.concluded_since > NO_CHECKS_GRACE:
+                self.concluded_since = wait_clock()
+            if wait_clock() - self.concluded_since > NO_CHECKS_GRACE:
                 for n in [n for n in absent if not self.expected[n] and n not in buckets]:
                     say(f"  {n} did not run on {(self.head or '')[:7]}: not expected")
                     del self.expected[n]
@@ -1089,8 +1095,8 @@ class CheckWatch:
             self.no_pr_run_since = None
             return False
         if self.no_pr_run_since is None:
-            self.no_pr_run_since = now()
-        elif now() - self.no_pr_run_since > NO_CHECKS_GRACE:
+            self.no_pr_run_since = wait_clock()
+        elif wait_clock() - self.no_pr_run_since > NO_CHECKS_GRACE:
             if self.conflicting():       # #863: GitHub creates no pull_request run for a conflicting PR; the runner is fine
                 raise _conflicting(self)
             raise NoChecks(f"no pull_request workflow run was created on {(self.head or '')[:7]} of {self.pr} after "
@@ -1230,18 +1236,18 @@ class CheckWatch:
             if running or not all(c.get("state") in QUEUED for c in cs):
                 self.queued_since.pop(r, None)
                 continue
-            since = self.queued_since.setdefault(r, now())
-            if now() - since <= self.queue_timeout:
+            since = self.queued_since.setdefault(r, wait_clock())
+            if wait_clock() - since <= self.queue_timeout:
                 continue
             if self.healed.get(r, ("",))[0] == "queued":
                 labels = runner_labels(slug, rid) or "?"
-                raise PlatformError(f"jobs of run {rid} ({slug}) queued for {int(now() - since)}s again after a cancel "
+                raise PlatformError(f"jobs of run {rid} ({slug}) queued for {int(wait_clock() - since)}s again after a cancel "
                                     f"and rerun: the runner set {labels} picks up no jobs",
                                     hint="check the ARC listener and runner pods of that scale set; escalate")
             if not budget.allow_rerun(self.run_id):
                 self.refused, self.refused_checks = budget.REFUSED_RERUN, cs
                 continue
-            say(f"  rerun    run {rid}: only queued jobs for {int(now() - since)}s (cancel + rerun)")
+            say(f"  rerun    run {rid}: only queued jobs for {int(wait_clock() - since)}s (cancel + rerun)")
             cancel_and_rerun(self.repo, slug, rid)
             runs.rerun(self.run_id, ", ".join(sorted(c["name"] for c in cs)), "stuck")
             self.healed[r] = ("queued", now())
@@ -1298,16 +1304,18 @@ def pr_workflows(repo: Path) -> bool:
 
 def wait_checks(watch: CheckWatch, timeout: float, interval: float) -> tuple[str, list[dict], list[dict]]:
     """Poll until every check concluded or one is red. A PR without any check, or one that conflicts with its base, is
-    never green."""
-    begin = now()
+    never green. Time slept out a GitHub rate limit counts towards neither the grace period nor the timeout, and a poll
+    during which such a wait happened is read again before anything is reported (#1152)."""
+    begin = wait_clock()
     seen = False
     blind = 0.0                           # #356: seconds gh could not be asked; they do not count towards NO_CHECKS_GRACE
     backoff = interval
     while True:
+        paused = core.rate_waited()
         try:
             status, cs, failed = watch.poll()
         except GhError as e:
-            if now() - begin > timeout:
+            if wait_clock() - begin > timeout:
                 raise
             say(f"  gh error {e}; retrying in {int(backoff)}s")
             sleep(backoff)
@@ -1315,13 +1323,16 @@ def wait_checks(watch: CheckWatch, timeout: float, interval: float) -> tuple[str
             backoff = min(backoff * 2, NO_CHECKS_GRACE)
             continue
         backoff = interval
+        if core.rate_waited() > paused:   # #1152: the answer straddles a rate-limit wait; read the checks again first
+            say(f"  waited {int(core.rate_waited() - paused)}s for GitHub's rate limit; reading the checks again")
+            continue
         seen = seen or bool(cs)
         if status == "green" and watch.conflicting():
             raise _conflicting(watch)
         if status != "pending":
             runs.ci_round(watch.run_id)
             return status, cs, failed
-        waited = now() - begin
+        waited = wait_clock() - begin
         if not cs and not seen and waited - blind > NO_CHECKS_GRACE:     # once checks were seen, an empty answer is a gh hiccup (#370)
             if watch.conflicting():
                 raise _conflicting(watch)

@@ -245,7 +245,28 @@ class FakeKube:
                 self._created(d)
         if verb == "apply" and "-k" in args and self.on_apply_k:
             self.on_apply_k(self, args)
+        if "patch" in args and "applications.argoproj.io" in args:
+            self._argo_patch(args)
         return 0, "", ""
+
+    def _argo_patch(self, args):
+        """Argo CD as far as a restore needs it: removing `/operation` ends a running sync (Terminated); setting
+        `operation.sync` runs that sync at once (Succeeded at its revision, #1153)."""
+        name = next((a for a in args[1:] if a.startswith("addon-")), None)
+        app = next((o for o in self.store.get("application", []) if o["metadata"]["name"] == name), None)
+        if app is None:
+            return
+        body = json.loads(args[args.index("-p") + 1])
+        st = app.setdefault("status", {})
+        if isinstance(body, list):        # a JSON patch: [{"op": "remove", "path": "/operation"}]
+            app.pop("operation", None)
+            op = st.get("operationState") or {}
+            if op.get("phase") == "Running":
+                op["phase"] = "Terminated"
+            return
+        rev = ((body.get("operation") or {}).get("sync") or {}).get("revision")
+        if rev:
+            st["operationState"] = {"phase": "Succeeded", "operation": body["operation"], "syncResult": {"revision": rev}}
 
     def _created(self, d):
         if not isinstance(d, dict) or "kind" not in d:

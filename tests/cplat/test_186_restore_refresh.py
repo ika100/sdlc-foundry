@@ -104,8 +104,9 @@ def test_a_discard_ends_a_sync_still_running_for_an_earlier_restore_before_the_r
     kube.put("application", stuck_sync(argo_app(APP, revision=head_of(repo))))
     rc, out = restore(repo, capsys, "--discard", "--json")
     assert rc == 0, out
-    (args,) = patches(kube)
+    args, *later = patches(kube)          # #1153: then the sync of the merged discard, started by the command
     assert APP in args and '"/operation"' in args[-1] and '"remove"' in args[-1]
+    assert [json.loads(p[-1])["operation"]["sync"]["revision"] for p in later] == [head_of(repo)]
     assert kube.calls.index(next(c for c in kube.calls if c[0] == args)) < annotations(kube)[0][0]
     did = json.loads(out[out.index("{"):])["did"]
     assert any(d.startswith(f"ended the sync of {APP}") and "shop-orders-db-g1" in d for d in did)

@@ -170,6 +170,8 @@ def _publish(repo: Path, app_dir: Path, ns: argparse.Namespace, title: str, acti
             if time.monotonic() >= deadline:
                 raise PlatformError(f"Argo CD application {app} did not sync {head[:7]} within 10 minutes")
             time.sleep(POLL_S)
+        if action == "discard":
+            _wait_synced(app, head, repo, ctx, r)
         r.did.append(f"merged and synced by Argo CD ({app})")
         return True
     core.run(["git", "add", "-A"], cwd=repo)
@@ -202,6 +204,71 @@ def _end_stale_sync(app: str, head: str, ctx: str | None, r: Report) -> None:
     else:
         why = (err or "").strip().splitlines()[-1:] or ["no reason given"]
         r.did.append(f"could not end the sync of {app} that is still running ({why[0]}); end it with: argocd app terminate-op {app}")
+
+def _sync_op(obj: dict) -> tuple[str, str, bool]:
+    """(phase, revision, running) of the application's last or current sync operation."""
+    op = (obj.get("status") or {}).get("operationState") or {}
+    rev = (op.get("syncResult") or {}).get("revision") or ((op.get("operation") or {}).get("sync") or {}).get("revision") or ""
+    phase = str(op.get("phase") or "")
+    return phase, str(rev), bool(obj.get("operation")) or phase in ("Running", "Terminating")
+
+
+def _wait_synced(app: str, head: str, repo: Path, ctx: str | None, r: Report) -> None:
+    """#1153: a copy is deleted only once the application has synced `head` (the discard's merge commit) or a later commit.
+    Until then Argo CD's selfHeal still holds the copy's revision and re-creates a deleted copy, which `prune: false` then
+    never removes. Argo CD does not sync a change that only removes a resource while automated prune is off, so the
+    command starts that sync itself (without prune: the copy is deleted below, by the command)."""
+    import envwait
+    at = envwait.Ancestry(repo, head)
+    asked = False
+    deadline = time.monotonic() + ARGO_TIMEOUT_S
+    phase, rev = "", ""
+    while True:
+        try:
+            obj = backupstate.get_json(["applications.argoproj.io", app, "-n", "argocd"], ctx)
+        except backupstate.ReadError:
+            obj = {}
+        phase, rev, running = _sync_op(obj)
+        if obj and not running and phase == "Succeeded" and at(rev):
+            r.did.append(f"Argo CD synced {app} at {rev[:7]}")
+            return
+        if obj and not running and phase in ("Failed", "Error") and asked and at(rev):
+            msg = (((obj.get("status") or {}).get("operationState") or {}).get("message") or "").strip().splitlines()[:1]
+            raise PlatformError(f"Argo CD could not sync {app} to {head[:7]}: {phase}" + (f": {msg[0]}" if msg else ""),
+                                hint=f"the copy is kept; fix the sync (argocd app get {app}), then run the discard again")
+        if obj and not running and not asked:
+            body = json.dumps({"operation": {"initiatedBy": {"username": "cplat"}, "sync": {"revision": head, "prune": False}}})
+            rc, _out, err = backupstate.kubectl(["-n", "argocd", "patch", "applications.argoproj.io", app, "--type", "merge",
+                                                 "-p", body], ctx)
+            asked = True
+            if rc == 0:
+                r.did.append(f"asked Argo CD to sync {app} to {head[:7]} (it was at {rev[:7] or 'no sync yet'})")
+            else:
+                why = (err or "").strip().splitlines()[-1:] or ["no reason given"]
+                r.did.append(f"could not ask Argo CD to sync {app} ({why[0]}); waiting for its own sync")
+        if time.monotonic() >= deadline:
+            raise PlatformError(f"Argo CD application {app} did not sync {head[:7]} within 10 minutes (last synced "
+                                f"{rev[:7] or 'unknown'}); the copy is kept, since Argo CD would re-create it",
+                                hint=f"sync it (argocd app sync {app}), then run the discard again")
+        time.sleep(POLL_S)
+
+
+def _uid(name: str, kns: str, ctx: str | None) -> str | None:
+    """The uid of the cluster object, else None (also when it is gone or unreadable)."""
+    try:
+        meta = backupstate.get_json([CLUSTER_KIND, name, "-n", kns], ctx).get("metadata") or {}
+    except backupstate.ReadError:
+        return None
+    return str(meta.get("uid") or meta.get("creationTimestamp") or "") or None
+
+
+def _delete_copy(name: str, kns: str, ctx: str | None, app: str | None) -> None:
+    """Delete the cluster and wait until its volumes are gone. A cluster that comes back with a new uid was re-created (by
+    Argo CD's selfHeal from an older revision, #1153): that is said at once, never waited out for 30 minutes."""
+    before = _uid(name, kns, ctx)
+    _write(["delete", CLUSTER_KIND, name, "-n", kns, "--ignore-not-found"], ctx, f"cannot delete the cluster {name}")
+    _wait_volumes_gone(name, kns, ctx, before, app)
+
 
 def _only_prune_left(app: str, ctx: str | None) -> bool:
     """True when every OutOfSync resource of the Argo CD application only waits to be pruned. The database addon's
@@ -281,9 +348,15 @@ def _first_backup_lines(system: str, db: str, env: str, name: str, kns: str, ctx
         time.sleep(POLL_S)
 
 
-def _wait_volumes_gone(name: str, kns: str, ctx: str | None) -> None:
+def _wait_volumes_gone(name: str, kns: str, ctx: str | None, uid: str | None = None, app: str | None = None) -> None:
     deadline = time.monotonic() + TIMEOUT_S
     while True:
+        again = _uid(name, kns, ctx) if uid else None
+        if again and again != uid:
+            by = f"Argo CD ({app}) still syncs a revision that has it" if app else "something in the cluster applied it again"
+            raise PlatformError(f"the cluster {name} came back after it was deleted: {by}; its volumes stay",
+                                hint=(f"check `argocd app get {app}` (synced revision, selfHeal), then run the discard again"
+                                      if app else "find what applies it, then run the discard again"))
         try:
             left = backupstate.get_items(["persistentvolumeclaims", "-n", kns, "-l", f"cnpg.io/cluster={name}"], ctx)
         except backupstate.ReadError as e:
@@ -295,7 +368,7 @@ def _wait_volumes_gone(name: str, kns: str, ctx: str | None) -> None:
         time.sleep(POLL_S)
 
 
-def _finish_leftover(ns: argparse.Namespace, name: str, kns: str, ctx: str | None, r: Report) -> int:
+def _finish_leftover(ns: argparse.Namespace, repo: Path, name: str, kns: str, ctx: str | None, r: Report) -> int:
     """Finish a discard that stopped after its state change merged: delete the cluster and wait for its volumes (#424)."""
     what = f"delete the cluster {name}, which restore-state.yaml no longer lists (an unfinished discard), and wait until its volumes are gone"
     r.will_do.append(what)
@@ -304,8 +377,12 @@ def _finish_leftover(ns: argparse.Namespace, name: str, kns: str, ctx: str | Non
     if ns.dry_run:
         print("\n".join([f"## {r.title}  (dry run - nothing was changed)", f"will_do: {what}"]))
         return 0
-    _write(["delete", CLUSTER_KIND, name, "-n", kns, "--ignore-not-found"], ctx, f"cannot delete the cluster {name}")
-    _wait_volumes_gone(name, kns, ctx)
+    app = f"addon-{ns.name}-{ns.env}"
+    if not _argo_app(app, ctx):
+        app = None
+    else:           # #1153: the merged discard must be what Argo CD last synced, or selfHeal re-creates the copy
+        _wait_synced(app, core.run(["git", "rev-parse", "HEAD"], cwd=repo).stdout.strip(), repo, ctx, r)
+    _delete_copy(name, kns, ctx, app)
     print(f"discarded {name} (left by an unfinished discard) and its volumes; the backups in the bucket are unchanged")
     return 0
 
@@ -389,7 +466,7 @@ def main(argv: list[str]) -> int:
             left = leftover_clusters(system, db, kns, state, ctx)
             if not left:
                 raise PlatformError(f"{db}/{env} has no restored or previous instance to discard")
-            return _finish_leftover(ns, left[0], kns, ctx, r)
+            return _finish_leftover(ns, repo, left[0], kns, ctx, r)
         role = "restored" if roles["restored"] else "previous"
         new["clusters"] = [c for c in new["clusters"] if c["name"] != name]
         title = f"chore(restore): discard {name} of {db}/{env}"
@@ -448,8 +525,7 @@ def main(argv: list[str]) -> int:
             lines += _first_backup_lines(system, db, env, name, kns, ctx, new)
         r.data = {"result": "switched", "cluster": name, "previous": old}
     else:
-        _write(["delete", CLUSTER_KIND, name, "-n", kns, "--ignore-not-found"], ctx, f"cannot delete the cluster {name}")
-        _wait_volumes_gone(name, kns, ctx)
+        _delete_copy(name, kns, ctx, f"addon-{db}-{env}" if via_argo else None)
         active = backupstate.cluster_roles(system, db, new)["active"]
         lines = [f"discarded {name} ({role}) of {db}/{env} and its volumes; {active} stays active, the backups in the bucket are unchanged"]
         r.data = {"result": "discarded", "cluster": name, "role": role}
