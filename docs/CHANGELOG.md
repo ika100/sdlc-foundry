@@ -6,6 +6,13 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.33.1] - 2026-11-30
+
+### Fixed
+
+**`cplat pr wait --merge` no longer merges a pull request twice when GitHub reports a merge as failed that landed (#1184).** After a failed `gh pr merge` the land read the pull request once, saw it still open (GitHub's API lags its base for a few seconds) and hinted "run the merge again", which wrote a second, empty squash commit. Now it reads the pull request and its base again for about 30 s, and a commit on the base whose subject ends in `(#N)` counts as the merge. While that stays unknown, the hint says to check the pull request and the base first. A `pr wait --merge` on a pull request whose squash commit is already on the base stops and says so, without merging or waiting for checks.
+Caused by: none
+
 ## [5.33.0] - 2026-11-30
 
 ### Added
