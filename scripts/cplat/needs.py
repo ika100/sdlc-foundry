@@ -1,7 +1,7 @@
 """`cplat needs [--json] [--repo-dir DIR] [--system NAME]`: every open decision point of a system (spec 122, AC-122.4).
 
 Kinds: a draft spec is `answer` (open questions) or `approve`, an escalated run is `escalation`, a release verified in
-staging and not in prod is `promote`, an unrouted alert or smoke issue is `triage`, a dispatcher that reached its daily token
+staging and not in prod is `promote` (an open prod promotion pull request is `review`, #1167), an unrouted alert or smoke issue is `triage`, a dispatcher that reached its daily token
 budget is `budget`, a unit it could not finish is `stuck` (spec 167). In a repo with `.platform/dispatch.yml` and no
 system the document is that of the repo. Each item carries the consequence and the
 way back of its decision (AC-122.34, AC-122.35). A source that fails is listed under `unavailable` with the kinds it hides;
@@ -598,6 +598,52 @@ def _releases(components: dict[str, str], since_days: int) -> list[dict]:
     return sorted(out, key=lambda r: r["published_at"], reverse=True)
 
 
+PROMOTION_BRANCH = re.compile(r"^promote/.+-prod$")      # the branch `instance promote --to prod` opens its pull request from
+_PIN = re.compile(r"^- ([\w.-]+): `([^`]+)`", re.MULTILINE)
+
+
+def open_promotions(slug: str | None) -> list[dict]:
+    """#1167: a `review` item per open prod promotion pull request of the gitops repo `slug`: the platform leaves it for a
+    person to review and merge (`instance promote --to prod` never merges it). The item names what the pull request pins,
+    its CI and gate evidence, its link and the merge command."""
+    if not slug:
+        return []
+    prs = _json(["pr", "list", "-R", slug, "--state", "open", "--json", "number,title,url,headRefName,createdAt,body,isDraft"]) or []
+    items = []
+    for pr in prs:
+        if not isinstance(pr, dict) or pr.get("isDraft") or not PROMOTION_BRANCH.match(str(pr.get("headRefName") or "")):
+            continue
+        n, body = pr["number"], str(pr.get("body") or "")
+        pins = dict(_PIN.findall(body))
+        ci, is_open = _ci(slug, n)
+        if not is_open:
+            continue
+        shown = ", ".join(f"{c} {t.lstrip('v')}" for c, t in pins.items())
+        items.append({
+            "id": f"review:{slug}#{n}", "kind": "review", "stage": "Prod",
+            "object": _obj("pr", slug, pr=n, url=pr.get("url"), component=", ".join(pins) or None),
+            "since": str(pr.get("createdAt") or ""),
+            "reason": f"the prod promotion{' of ' + shown if shown else ''} is open (PR #{n}) and waits for your review and merge",
+            "command": f"gh pr merge {n} -R {slug} --squash --delete-branch", "cwd_repo": slug,
+            "consequence": {"promotion": True, "env": "prod", "pins": pins, "ci": ci, "evidence": "## Evidence" in body,
+                            "title": pr.get("title"), "url": pr.get("url")},
+            "way_back": {"text": "After the merge, a revert pull request takes prod back; Argo CD converges."}})
+    return items
+
+
+def pinned_by(prs: list[dict], component: str, version: str | None) -> dict | None:
+    """The open promotion item (of `open_promotions`) that pins `component` at `version` (with or without the `v`)."""
+    want = str(version or "").lstrip("v")
+    return next((i for i in prs if want and str((i["consequence"]["pins"] or {}).get(component, "")).lstrip("v") == want), None)
+
+
+def _without_opened(items: list[dict], prs: list[dict]) -> list[dict]:
+    """#1167: a promote item whose promotion pull request is open already: its review item replaces it, so nothing recommends
+    opening a second pull request."""
+    return [i for i in items if not (i.get("kind") == "promote" and pinned_by(prs, (i.get("object") or {}).get("component") or "",
+                                                                                (i.get("object") or {}).get("version")))]
+
+
 def _dispatch_items(repos: list[str], src: _Sources) -> list[dict]:
     """The `budget` and `stuck` items the dispatchers wrote (`dispatch/*/needs.json`) for these repos."""
     items = []
@@ -667,6 +713,7 @@ def collect(repo_dir: Path, system: str | None = None, since_days: int = 90) -> 
         per_repo = [(pool.submit(_drafts, slug), pool.submit(_triage, slug), pool.submit(_issues, slug, since_days)) for slug in repos]
         status_f = pool.submit(status.collect, repo_dir, system, None)
         releases_f = pool.submit(_releases, components, since_days)
+        opened_f = pool.submit(open_promotions, gitops_slug)
         done: list[dict] = []
         try:
             rows = rows_f.result()
@@ -693,6 +740,11 @@ def collect(repo_dir: Path, system: str | None = None, since_days: int = 90) -> 
             items += _promotions(status_rows, components, _prod_promotion(m), {c: missing_prod_backups(m, [c]) for c in components})
         except Exception as e:  # noqa: BLE001
             src.fail("cluster", e, ["promote"])
+        try:
+            opened = opened_f.result()
+            items = _without_opened(items, opened) + opened
+        except Exception as e:  # noqa: BLE001
+            src.fail("github", e, ["review"])
         items += _dispatch_items(repos, src)
         releases: list[dict] = []
         try:

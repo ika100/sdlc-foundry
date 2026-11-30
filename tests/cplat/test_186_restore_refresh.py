@@ -105,7 +105,8 @@ def test_a_discard_ends_a_sync_still_running_for_an_earlier_restore_before_the_r
     rc, out = restore(repo, capsys, "--discard", "--json")
     assert rc == 0, out
     args, *later = patches(kube)          # #1153: then the sync of the merged discard, started by the command
-    assert APP in args and '"/operation"' in args[-1] and '"remove"' in args[-1]
+    end = json.loads(args[-1])            # #1168: ended as `argocd app terminate-op` does, the pending operation removed
+    assert APP in args and end["status"]["operationState"]["phase"] == "Terminating" and end["operation"] is None
     assert [json.loads(p[-1])["operation"]["sync"]["revision"] for p in later] == [head_of(repo)]
     assert kube.calls.index(next(c for c in kube.calls if c[0] == args)) < annotations(kube)[0][0]
     did = json.loads(out[out.index("{"):])["did"]
