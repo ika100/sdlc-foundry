@@ -177,24 +177,76 @@ def wait_green(repo: Path, url: str, watch: ship.CheckWatch, timeout: float, int
             return status, cs, failed, lines
 
 
-def merge(repo: Path, url: str, head: str | None, run) -> tuple[str, str]:
-    """("merged", merge commit) | ("head-moved", new head) | ("refused", reason) | ("conflicting", ""); `MergeFailed` otherwise."""
+LANDED_POLLS = 6      # #1184: re-reads after a failed `gh pr merge` ...
+LANDED_PAUSE = 5.0    # ... over about 30 s, since GitHub's API lags its base branch after a merge
+LANDED_PAGE = 50
+
+
+def _number(url: str, view: dict) -> str:
+    n = view.get("number")
+    if n:
+        return str(n)
+    m = re.search(r"/pull/(\d+)", url or "")
+    return m.group(1) if m else ""
+
+
+def landed(repo: Path, url: str, view: dict) -> str | None:
+    """#1184: the sha of a commit on the base whose subject ends with `(#N)` (the squash of this pull request), "" when
+    there is none, None when the base is unreadable. One API call; `view` carries number, baseRefName, createdAt."""
+    number = _number(url, view)
+    if not number:
+        return None
+    base = view.get("baseRefName") or "main"
+    query = f"sha={base}&per_page={LANDED_PAGE}" + (f"&since={view['createdAt']}" if view.get("createdAt") else "")
+    try:
+        commits = json.loads(ship.gh(["api", f"repos/{merge_lock.slug_of(repo, url)}/commits?{query}"], cwd=repo, check=False) or "null")
+    except ValueError:
+        return None
+    if not isinstance(commits, list):
+        return None
+    mark = re.compile(rf"\(#{number}\)\s*$")
+    for c in commits:
+        subject = (((c or {}).get("commit") or {}).get("message") or "").splitlines()[:1]
+        if subject and mark.search(subject[0]):
+            return c.get("sha") or ""
+    return ""
+
+
+def merge(repo: Path, url: str, head: str | None, run, polls: int = LANDED_POLLS, pause: float = LANDED_PAUSE) -> tuple[str, str]:
+    """("merged", merge commit) | ("head-moved", new head) | ("refused", reason) | ("conflicting", ""); `MergeFailed` otherwise.
+    After a failed `gh pr merge` the pull request and its base are read again `polls` times, `pause` s apart (#1184): a
+    merge GitHub reported as failed may have landed, and its squash commit on the base is a merge."""
     cmd = ["gh", "pr", "merge", url, "--squash"] + (["--match-head-commit", head] if head else [])
     res = run(cmd, cwd=repo, check=False)
     if res.returncode == 0:
         return "merged", (_view(repo, url, "mergeCommit").get("mergeCommit") or {}).get("oid") or ""
     detail = _last_line(res)
-    view = _view(repo, url, "state,mergeable,headRefOid,mergeCommit")
-    if view.get("state") == "MERGED":
-        return "merged", (view.get("mergeCommit") or {}).get("oid") or ""
-    new = view.get("headRefOid")
-    if head and new and new != head:
-        return "head-moved", new
-    if view.get("mergeable") == "CONFLICTING":
-        return "conflicting", ""
-    if REFUSED.search(detail):
-        return "refused", detail
-    raise MergeFailed(f"merging {url} failed: {detail}", hint="read the error, then run the merge again")
+    unknown = False
+    for attempt in range(max(polls, 1)):
+        view = _view(repo, url, "state,mergeable,headRefOid,mergeCommit,number,baseRefName,createdAt")
+        if view.get("state") == "MERGED":
+            return "merged", (view.get("mergeCommit") or {}).get("oid") or ""
+        sha = landed(repo, url, view)
+        if sha:
+            return "merged", sha
+        unknown = sha is None or not view
+        new = view.get("headRefOid")
+        if head and new and new != head:
+            return "head-moved", new
+        if view.get("mergeable") == "CONFLICTING":
+            return "conflicting", ""
+        if REFUSED.search(detail):
+            return "refused", detail
+        if attempt < polls - 1:
+            ship.sleep(pause)
+    base = (view.get("baseRefName") if view else None) or "main"
+    if unknown:
+        hint = (f"whether it landed is unknown: check the pull request and the history of {base} for a commit ending in "
+                f"(#{_number(url, view)}) before you merge again")
+    else:
+        hint = (f"read the error; the pull request is open and {base} has no commit of it, so check both once more, "
+                "then merge again")
+    raise MergeFailed(f"merging {url} failed: {detail}", hint=hint)
 
 
 def _worktrees(repo: Path, run) -> list[tuple[Path, str]]:

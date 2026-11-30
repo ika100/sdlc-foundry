@@ -73,7 +73,7 @@ class Gh(FakeGh):
         self.run_heads: dict[str, str] = {}   # run id -> commit it ran on
 
     def __call__(self, args, *, cwd, check=True):
-        if args[:2] == ["pr", "view"] and "state,url" in args:
+        if args[:2] == ["pr", "view"] and any(a.startswith("state,url") for a in args):
             self.calls.append(args)
             return json.dumps({"state": self.state, "url": "https://github.com/acme/other/pull/5"})
         if args[:2] == ["run", "view"] and "--log-failed" in args:
