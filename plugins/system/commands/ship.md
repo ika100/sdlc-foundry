@@ -20,7 +20,7 @@ When `system ship start` refuses, show its hint and stop.
 
 - Ask the user only `do: ask`, because the spec's approval was the decision. Never merge by hand or promote beyond dev, because `cplat` merges on green checks. **Hard rule:** push only through `cplat`, never to a default branch or forced, because a shell push reaches GitHub before any check runs.
 - Never answer a repo spec's questions, because `repo start` writes the spec from the plan and none arise.
-- A subagent you start runs in the foreground. Never wait with a shell loop on a file, git HEAD or an image, because `cplat system ship next --wait` blocks until a repo finishes.
+- Never wait with a shell loop on a file, git HEAD or an image, because `cplat system ship next --wait` blocks until a repo finishes.
 
 ## Phase `plan`
 

@@ -97,10 +97,14 @@ def refusal_line(lim: Limit, target: str) -> str:
     return f"environment limit: {lim.spec_id} allows {envs_text(lim.environments)}, not {target} ({lim.title})"
 
 
+OVERRIDE = '--accept-environment-limit "Requested: <the person\'s words>."'
+
+
 def fix_text(limits: list[Limit]) -> str:
+    """The person's own request for this promotion comes first: it is the override (#1151)."""
     amend = " / ".join(f"/system:spec --amend {lim.number}" for lim in limits)
-    return (f"widen the spec with {amend} once the work that lifts the limit has shipped, or promote anyway with "
-            "--accept-environment-limit \"<reason>\" (a person's decision)")
+    return (f"a person who asked for this promotion has decided it: rerun with {OVERRIDE}; otherwise widen the spec "
+            f"with {amend} once the work that lifts the limit has shipped")
 
 
 def accepted_line(lim: Limit, reason: str) -> str:

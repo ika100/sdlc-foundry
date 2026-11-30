@@ -120,7 +120,7 @@ Run the line `cplat component build tests <id> --load` prints (`cplat quiet test
 - **Hard rule:** only approved specs are built, and only as planned, because approval is the user's consent. An unanswered decision stops it.
 - **Hard rule:** push only in the pull request phase, through `cplat pr open`, because it runs every check first.
 - **Hard rule:** Never edit conflicting hunks: a merge conflict is re-planned once per task (at most 3 re-plans per build), then escalated; it is never resolved by hand, because the plan split the work wrongly.
-- **Subagents run in the foreground** (`run_in_background: false`); never poll for one in a shell loop, because such a loop can wait forever.
+- **Subagents report by notification:** start independent ones in one message, then wait; never poll or do their work yourself, because both cost turns.
 - **Shell rule:** run every tool through `devbox run <script>`, never `pytest`, `ruff` or `uv` directly, so that versions and flags match CI.
 - **Hard rule:** never use `--no-verify` or `--no-gpg-sign`, because a skipped hook leaves no trace.
 

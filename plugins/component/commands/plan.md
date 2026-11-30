@@ -29,11 +29,11 @@ Print its output verbatim.
 
 ## 2. UX design
 
-Routing with `agents.ux-designer` (a website): `cplat spec ux <id> --json`. `needed` → **ux-designer** agent (foreground), prompt: `SPEC_DIR`, `SPEC_HASH`, `<project-map>`; its `BLOCKERS` stop as the architect's do, and `cplat spec check <id>` errors go back to it once. `none` or `done` → go on.
+Routing with `agents.ux-designer` (a website): `cplat spec ux <id> --json`. `needed` → **ux-designer** agent, prompt: `SPEC_DIR`, `SPEC_HASH`, `<project-map>`; its `BLOCKERS` stop as the architect's do, and `cplat spec check <id>` errors go back to it once. `none` or `done` → go on.
 
 ## 3. Architect
 
-**architect** agent (`agents.architect`, or `svc:architect`; in the foreground, `run_in_background: false`), prompt: `SPEC_DIR: docs/specs/<spec_id>/`, `SHAPE`, `SPEC_HASH`, `<project-map>`, `UX: <SPEC_DIR>/ux.md` when it exists, and "read the spec and the code, write design.md if warranted and plan.md, follow the spec-format references; create ADRs with `cplat adr add`".
+**architect** agent (`agents.architect`, or `svc:architect`), prompt: `SPEC_DIR: docs/specs/<spec_id>/`, `SHAPE`, `SPEC_HASH`, `<project-map>`, `UX: <SPEC_DIR>/ux.md` when it exists, and "read the spec and the code, write design.md if warranted and plan.md, follow the spec-format references; create ADRs with `cplat adr add`".
 
 - `BLOCKERS` other than `none` → stop. Show them and recommend `/component:spec --amend <NNN> <answers>`; the plan is not committed.
 - `cplat spec check <id>`. On errors, send them verbatim to the architect (at most 2 rounds); if they persist, stop and show them.

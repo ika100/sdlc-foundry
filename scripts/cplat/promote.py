@@ -307,6 +307,7 @@ def main(argv: list[str]) -> int:
         rr = Report(title=f"promote {shown}: {frm} → {to} ({app_dir.name})")
         rr.will_do += [f"REFUSED: {line}" for line in refused] + [f"fix: {envlimit.fix_text(limits)}"]
         rr.data["environment_limits"] = limit_data
+        rr.data["override"] = envlimit.OVERRIDE
         rr.emit(True, ns.json)
         return 1
     limit_lines = [envlimit.accepted_line(lim, reason) for lim in limits] if reason is not None else []
