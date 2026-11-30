@@ -714,7 +714,9 @@ def test_an_external_helm_chart_gets_an_argo_application_with_the_pinned_tag(git
 
 def test_pin_and_promote_move_external_services(gitops_repo, gh):
     """AC-069.3: pin.py (pin-dev) and /gitops:promote pin external services; render --check stays green."""
-    add_external(gitops_repo, STOCK, AIOPS)
+    aiops = copy.deepcopy(AIOPS)       # without the global namespace: promote takes it into a second environment of one cluster (spec 228)
+    del aiops["ai-ops"]["external"]["namespace"]
+    add_external(gitops_repo, STOCK, aiops)
     for svc in ("stock-manager", "ai-ops"):
         out = run_pin(gitops_repo, "dev", svc, "sha-abc1234")
         assert out.returncode == 0, out.stderr

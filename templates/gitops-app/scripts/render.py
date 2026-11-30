@@ -151,6 +151,18 @@ It takes only type, lang, repo, image, external, provides, consumes and instance
     external: {helm: {repoURL: https://github.com/org/ai-ops, path: charts/ai-ops, revision: main, imageTag: image.tag},
                namespace: ai-ops, values: {replicas: 1}, envValues: {prod: {replicas: 2}}}
 
+The namespace of an external component per environment (spec 228): `external.envNamespace: {<env>: <namespace>}`, else the global
+`external.namespace`, else <system>-<env>. A helm chart can leave its CRDs out of an environment with `external.helm.skipCrds`
+(true, false or {<env>: true|false}; helm only). Two environments of one cluster with one helm namespace fail (two Applications
+would own one Helm release); a kustomize package there only warns. Dev and staging on the cluster `local`, prod on `home`:
+  environments: {dev: {cluster: local}, staging: {cluster: local}, prod: {cluster: home}}
+  ai-ops:
+    external: {helm: {repoURL: https://github.com/org/ai-ops, path: charts/ai-ops, revision: main, imageTag: image.tag,
+                      skipCrds: {staging: true}},         # dev installs the CRDs, staging uses them
+               namespace: ai-ops,                         # prod
+               envNamespace: {dev: ai-ops-dev, staging: ai-ops-staging}}
+    instances: {dev: {}, staging: {}, prod: {}}
+
 Usage:
   render.py            write files
   render.py --check    exit 1 if the tree differs from what would be rendered (CI / quality gate)
@@ -512,8 +524,16 @@ class RenderError(Exception):
     pass
 
 
+class PlainRenderError(RenderError):
+    """An error whose text already names the component: `load_system` adds no file prefix (spec 228)."""
+
+
 def fail(text: str):
     raise RenderError(text)
+
+
+def fail_plain(text: str):
+    raise PlainRenderError(text)
 
 
 class Literal(str):
@@ -878,6 +898,57 @@ def validate_external(app_dir: Path, s: dict) -> None:
     ns = ext.get("namespace")
     if ns is not None and not SECRET_NAME.match(str(ns)):
         fail(f"components.{n}: external.namespace '{ns}' must be a lowercase DNS label")
+    validate_external_envs(s, ext)
+
+
+def validate_external_envs(s: dict, ext: dict) -> None:
+    """envNamespace and skipCrds (spec 228), in the order of the error table of design.md."""
+    n = s["name"]
+    runs = [e for e in ENVS if e in s["environments"]]
+    in_envs = ", ".join(runs)
+    fail = fail_plain       # these texts name the component: no file prefix
+    if "envNamespace" in ext:
+        en = ext["envNamespace"]
+        if not isinstance(en, dict):
+            fail(f"components.{n}: external.envNamespace must be a mapping of environments to namespaces, e.g. {{dev: {n}-dev}}")
+        for e, v in en.items():
+            if e not in runs:
+                fail(f"components.{n}: external.envNamespace.{e}: {n} does not run in {e} (it runs in: {in_envs})")
+            if not isinstance(v, str) or not SECRET_NAME.match(v):
+                fail(f"components.{n}: external.envNamespace.{e} '{v}' must be a lowercase DNS label")
+    if "skipCrds" in ext:
+        if "kustomize" in ext:
+            fail(f"components.{n}: skipCrds is for a helm chart; a kustomize package leaves CRDs out of an environment's "
+                 f"package with {{env}} in its path")
+        fail(f"components.{n}: skipCrds belongs under external.helm (external.helm.skipCrds)")
+    helm = ext.get("helm")
+    if isinstance(helm, dict) and "skipCrds" in helm:
+        sk = helm["skipCrds"]
+        if isinstance(sk, dict):
+            for e, v in sk.items():
+                if not isinstance(v, bool):
+                    fail(f"components.{n}: external.helm.skipCrds.{e} must be true or false, got {yaml_text(v)}")
+                if e not in runs:
+                    fail(f"components.{n}: external.helm.skipCrds.{e}: {n} does not run in {e} (it runs in: {in_envs})")
+        elif not isinstance(sk, bool):
+            fail(f"components.{n}: external.helm.skipCrds must be true, false or a mapping of environments to true/false, got {yaml_text(sk)}")
+
+
+def namespace_collisions(app: str, services: list[dict], cluster: dict) -> list[tuple[str, str, str, str, str, str]]:
+    """(component, kind, env1, env2, namespace, cluster) for each pair of environments of one external component that deploy
+    into one namespace of one cluster, in component then ENVS order; `cluster` maps environments to cluster names."""
+    out = []
+    for s in services:
+        if "external" not in s:
+            continue
+        kind = "helm" if "helm" in s["external"] else "kustomize"
+        envs = [e for e in ENVS if e in s["environments"]]
+        for i, e1 in enumerate(envs):
+            for e2 in envs[i + 1:]:
+                ns = external_namespace(app, s, e1)
+                if ns == external_namespace(app, s, e2) and cluster.get(e1) == cluster.get(e2):
+                    out.append((s["name"], kind, e1, e2, ns, cluster.get(e1) or "(unnamed)"))
+    return out
 
 
 def names_list(items) -> str:
@@ -1732,6 +1803,8 @@ def load_system(app_dir: Path) -> dict:
     environment, resources per environment, registries), `libraries`, `system` and `owner`."""
     try:
         return _load_system(app_dir)
+    except PlainRenderError:
+        raise
     except RenderError as e:
         raise RenderError(f"applications/{app_dir.name}/system.yaml: {e}") from None
 
@@ -1771,6 +1844,13 @@ def _load_system(app_dir: Path) -> dict:
     if not isinstance(registries, list):
         fail("registries must be a list of image prefixes, e.g. [ghcr.io/acme/]")
     services = [{**c, "uses": effective_uses(c, resources, events)} for c in comps if c["type"] != "library"]
+    warnings: list[str] = []
+    for c, kind, e1, e2, ns, cluster in namespace_collisions(d, services, env_conf["cluster"]):
+        if kind == "helm":
+            fail_plain(f"components.{c}: external helm chart in {e1} and {e2} deploys into namespace {ns} on cluster {cluster}: "
+                 f"two Applications would own one Helm release; give one of them its own namespace with external.envNamespace.{e2}")
+        warnings.append(f"components.{c}: external kustomize package in {e1} and {e2} deploys into namespace {ns} on cluster {cluster}; "
+                        f"name its objects per environment or give one its own namespace with external.envNamespace")
     cfg = {"gateway": doc.get("gateway"), "secretStore": doc.get("secretStore"), "hosts": hosts, "registries": [str(r) for r in registries],
            "policy": env_conf["policy"], "observability": env_conf["observability"], "operators": env_conf["operators"],
            "backup": backups, "resources": resources, "events": events, "cluster": env_conf["cluster"]}
@@ -1779,7 +1859,7 @@ def _load_system(app_dir: Path) -> dict:
     declared = "autonomy" in doc or env_conf["declared"] or any("autonomy_max" in s["_eff"][e] for s in services for e in s["environments"])
     autonomy_all = autonomy_doc(d, paused, env_conf["autonomy"], env_conf["promote"], services)
     autonomy = json.dumps(autonomy_all, indent=2, sort_keys=True) + "\n" if declared else None
-    return {"system": d, "owner": doc["owner"], "autonomy": autonomy, "doc": doc, "autonomy_doc": autonomy_all, "services": services, "libraries": [c["name"] for c in comps if c["type"] == "library"], "cfg": cfg}
+    return {"system": d, "owner": doc["owner"], "autonomy": autonomy, "doc": doc, "autonomy_doc": autonomy_all, "warnings": warnings, "services": services, "libraries": [c["name"] for c in comps if c["type"] == "library"], "cfg": cfg}
 
 
 # ---------------- manifests ----------------
@@ -1800,6 +1880,23 @@ def set_path(doc: dict, dotted: str, value) -> dict:
     return deep_merge(doc, nested)
 
 
+def external_namespace(app: str, svc: dict, env: str) -> str:
+    """Where an external component runs in `env` (spec 228): external.envNamespace.<env>, else external.namespace, else <system>-<env>."""
+    ext = svc["external"]
+    return (ext.get("envNamespace") or {}).get(env) or ext.get("namespace") or f"{app}-{env}"
+
+
+def external_namespace_set(svc: dict, env: str) -> bool:
+    """True when the namespace of `env` comes from the keys, so a kustomize overlay sets it."""
+    ext = svc["external"]
+    return bool((ext.get("envNamespace") or {}).get(env) or ext.get("namespace"))
+
+
+def skip_crds(ext: dict, env: str) -> bool:
+    sk = (ext.get("helm") or {}).get("skipCrds")
+    return sk.get(env) is True if isinstance(sk, dict) else sk is True
+
+
 def external_files(app: str, svc: dict, env: str, tag: str, server: str) -> dict[str, dict]:
     """The overlay of an external component: its package (kustomize) or an Argo Application for its chart (helm)."""
     ext = svc["external"]
@@ -1807,13 +1904,17 @@ def external_files(app: str, svc: dict, env: str, tag: str, server: str) -> dict
     kust: dict = {"apiVersion": "kustomize.config.k8s.io/v1beta1", "kind": "Kustomization"}
     if "kustomize" in ext:
         kust["resources"] = ["../../../" + str(ext["kustomize"]).format(env=env).strip("/")]
-        if ext.get("namespace"):
-            kust["namespace"] = ext["namespace"]
+        if external_namespace_set(svc, env):
+            kust["namespace"] = external_namespace(app, svc, env)
         kust["images"] = [image]
         return {"kustomization.yaml": kust}
     helm = ext["helm"]
     values = deep_merge(ext.get("values") or {}, (ext.get("envValues") or {}).get(env) or {})
     values = set_path(values, str(helm.get("imageTag") or "image.tag"), tag)
+    helm_source: dict = {"releaseName": str(helm.get("releaseName") or svc["name"])}
+    if skip_crds(ext, env):
+        helm_source["skipCrds"] = True
+    helm_source["valuesObject"] = values
     application = {
         "apiVersion": "argoproj.io/v1alpha1", "kind": "Application",
         "metadata": {"name": f"{svc['name']}-{env}-chart", "namespace": "argocd",
@@ -1821,8 +1922,8 @@ def external_files(app: str, svc: dict, env: str, tag: str, server: str) -> dict
         "spec": {
             "project": "default",
             "source": {"repoURL": helm["repoURL"], "path": helm["path"], "targetRevision": str(helm.get("revision") or "main"),
-                       "helm": {"releaseName": str(helm.get("releaseName") or svc["name"]), "valuesObject": values}},
-            "destination": {"server": server, "namespace": ext.get("namespace") or f"{app}-{env}"},
+                       "helm": helm_source},
+            "destination": {"server": server, "namespace": external_namespace(app, svc, env)},
             "syncPolicy": {"automated": {"prune": True, "selfHeal": True},
                            "syncOptions": ["CreateNamespace=true", "ServerSideApply=true"]},
         },
@@ -3782,6 +3883,16 @@ def _m_external(entry: dict) -> dict | None:
     return {"kind": next((k for k in ("kustomize", "helm") if k in ext), "kustomize"), "namespace": _m_str(ext.get("namespace"))}
 
 
+def _m_external_namespace(app: str, entry: dict, env: str) -> str:
+    """The resolver of `external_namespace` on the raw entry: only string values count (cplat does not validate)."""
+    ext = entry.get("external")
+    if not isinstance(ext, dict):
+        return f"{app}-{env}"
+    en = ext.get("envNamespace")
+    v = en.get(env) if isinstance(en, dict) else None
+    return (v if isinstance(v, str) and v else None) or _m_str(ext.get("namespace")) or f"{app}-{env}"
+
+
 def _m_replicas(entry: dict, inst: dict) -> int | None:
     if entry.get("external"):
         return None
@@ -3998,7 +4109,7 @@ def model_document(app_dir: Path, doc: dict, system: dict, out: dict[Path, str])
                 "component": c["name"], "environment": env, "image": c["image"],
                 "tag": _m_pin_of(out.get(app_dir / "overlays" / env / c["name"] / "kustomization.yaml")),
                 "replicas": None if scale else _m_replicas(entry, idoc), "scale": scale,
-                "namespace": (ext["namespace"] if ext and ext["namespace"] else None) or f"{app}-{env}",
+                "namespace": _m_external_namespace(app, entry, env),
                 "argo_application": f"{c['name']}-{env}", "url": _m_url(app, c, e), "exposed": bool(c["expose"] and e["host"]),
                 "promoted_from": f"{c['name']}/{ENVS[i - 1]}" if i > 0 and ENVS[i - 1] in c["environments"] else None,
                 "secrets": _m_instance_secrets(app, c, env, overrides),
@@ -4691,7 +4802,9 @@ def main() -> int:
         operators = operator_files(apps, ans)
         unbound_notes: list[str] = []
         external_notes: list[str] = []
+        warning_notes: list[str] = []
         for app_dir in apps:
+            warning_notes += [f"WARNING: {w}" for w in load_system(app_dir)["warnings"]]
             u, x = render_notes(app_dir)
             unbound_notes += u
             external_notes += x + archive_notes(app_dir)
@@ -4732,7 +4845,7 @@ def main() -> int:
             for d in sorted((p for p in op_dir.rglob("*") if p.is_dir()), reverse=True) + [op_dir]:
                 if not any(d.iterdir()):
                     d.rmdir()
-    for note in [*unbound_notes, *external_notes, *retired]:
+    for note in [*warning_notes, *unbound_notes, *external_notes, *retired]:
         print(note)
     if check and drift:
         print("ERROR: rendered files are out of date — run `devbox run render`:", file=sys.stderr)
