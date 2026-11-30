@@ -368,7 +368,7 @@ def _wait_volumes_gone(name: str, kns: str, ctx: str | None, uid: str | None = N
         time.sleep(POLL_S)
 
 
-def _finish_leftover(ns: argparse.Namespace, repo: Path, name: str, kns: str, ctx: str | None, r: Report) -> int:
+def _finish_leftover(ns: argparse.Namespace, name: str, kns: str, ctx: str | None, r: Report, repo: Path | None = None) -> int:
     """Finish a discard that stopped after its state change merged: delete the cluster and wait for its volumes (#424)."""
     what = f"delete the cluster {name}, which restore-state.yaml no longer lists (an unfinished discard), and wait until its volumes are gone"
     r.will_do.append(what)
@@ -377,10 +377,10 @@ def _finish_leftover(ns: argparse.Namespace, repo: Path, name: str, kns: str, ct
     if ns.dry_run:
         print("\n".join([f"## {r.title}  (dry run - nothing was changed)", f"will_do: {what}"]))
         return 0
-    app = f"addon-{ns.name}-{ns.env}"
-    if not _argo_app(app, ctx):
+    app = f"addon-{ns.name}-{ns.env}" if repo is not None else None
+    if app is not None and not _argo_app(app, ctx):
         app = None
-    else:           # #1153: the merged discard must be what Argo CD last synced, or selfHeal re-creates the copy
+    elif app is not None and repo is not None:           # #1153: the merged discard must be what Argo CD last synced, or selfHeal re-creates the copy
         _wait_synced(app, core.run(["git", "rev-parse", "HEAD"], cwd=repo).stdout.strip(), repo, ctx, r)
     _delete_copy(name, kns, ctx, app)
     print(f"discarded {name} (left by an unfinished discard) and its volumes; the backups in the bucket are unchanged")
@@ -466,7 +466,7 @@ def main(argv: list[str]) -> int:
             left = leftover_clusters(system, db, kns, state, ctx)
             if not left:
                 raise PlatformError(f"{db}/{env} has no restored or previous instance to discard")
-            return _finish_leftover(ns, repo, left[0], kns, ctx, r)
+            return _finish_leftover(ns, left[0], kns, ctx, r, repo)
         role = "restored" if roles["restored"] else "previous"
         new["clusters"] = [c for c in new["clusters"] if c["name"] != name]
         title = f"chore(restore): discard {name} of {db}/{env}"
