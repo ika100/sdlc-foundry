@@ -1,2 +1,0 @@
-**`cplat pr wait` no longer reports "no CI checks" right after waiting out GitHub's rate limit (#1152).** The time cplat slept until the API's reset counted towards the 300 s no-checks grace and the wait's timeout, so the first empty answer after a 10-minute pause ended the wait although every check had passed, and a restore discard stopped before its merge. Time spent waiting for the rate limit now counts towards neither (nor towards the other grace periods of the wait), and the checks are read again after such a pause before anything is reported.
-Caused by: #436

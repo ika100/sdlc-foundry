@@ -6,6 +6,33 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.32.0] - 2026-11-30
+
+### Added
+
+**The gitops render writes the system model into the cluster for the ai-ops engine (spec 226).** For each environment that sets `engine`, `render.py` writes the ConfigMap `ai-ops/ai-ops-model` (key `model.json`, the `cplat model show --json` document) with its own ApplicationSet, one per cluster; pins re-render it and `--check` names the environment. **Action:** run `/platform:update` in gitops repos that declare `engine`.
+
+### Fixed
+
+The dispatcher loop no longer dies when it restarts itself on new platform code: the restart names bash by its absolute path, since `os.execv` does not search `PATH` (#1146).
+
+Caused by: #1124
+
+**Detached cplat processes outlive the launcher's Python, and a ship taken over in the session forgets its dead run process (#1148, #1149).** The headless component ship, the system ship driver, its repo sessions, detached waits and the console's actions ran on uv's temporary Python, which uv deletes when the launching `cplat` call ends, so they died at once and escalated with cause `environment`. Every cplat process cplat starts now gets its command from one helper that runs it through `scripts/uv-script.sh` when the interpreter is uv's temporary one, as the dispatcher has since #1124. After `/component:ship --here` took over an escalated hand-off, the ship state kept the dead process: the Stop hook named its pid and `ship wait` escalated the run again. The takeover now drops a run process that is no longer running, the Stop hook never names a pid that is not running, and `ship wait` in the session that owns the run says so (`OWNED:`) instead of repeating an old result.
+Caused by: #822, #753
+
+**Coordinators no longer ask for foreground subagents, which Claude Code starts in the background anyway (#1150).** `/component:build`, `/component:ship`, `/component:plan`, `/component:fix`, `/component:release` and `/system:ship` asked for `run_in_background: false`, but current Claude Code runs every subagent async and hands back by notification, so each agent cost the coordinator an extra turn and a remark on the mismatch. The prompts now say that subagents report by notification: start independent ones in one message, then wait, never polling or doing their work meanwhile. Update the plugins (`/plugin marketplace update`).
+Caused by: none
+
+**A person's own request to promote is the override of a spec's environment limit, and an access answer no longer sets one (#1151).** A Recommended "Yes, dev only" answer to an access question became `environments: [dev]`, which then refused the person's explicit "promote to staging" and "open the prod PR", and the prod question put "hold" first. The product-manager now sets `environments:` only from a question asked as `limits to <envs>`; the `cplat instance promote` refusal names the request first, with the flag to run (`--accept-environment-limit "Requested: <the person's words>."`, also `override` in the dry-run JSON), and `/instance:promote` takes the request as the person's yes, records it and notes the limit in one line. Update the plugins (`/plugin marketplace update`).
+Caused by: #790
+
+**`cplat pr wait` no longer reports "no CI checks" right after waiting out GitHub's rate limit (#1152).** The time cplat slept until the API's reset counted towards the 300 s no-checks grace and the wait's timeout, so the first empty answer after a 10-minute pause ended the wait although every check had passed, and a restore discard stopped before its merge. Time spent waiting for the rate limit now counts towards neither (nor towards the other grace periods of the wait), and the checks are read again after such a pause before anything is reported.
+Caused by: #436
+
+**`/resource:restore --discard` deletes the copy only after Argo CD has synced the discard, and says so when the copy comes back (#1153).** The discard deleted the restored cluster as soon as its pull request merged; Argo CD's selfHeal, still on the restore's revision, re-created it, and with `prune: false` nothing removed it, so the discard waited 30 minutes for volumes that never went. It now waits until the addon application's last sync is the discard's merge commit or a later one, and starts that sync itself (without prune) when Argo CD would not, since it never auto-syncs a change that only removes a resource. A copy that is re-created after its deletion now ends the discard at once with the reason, instead of a silent 30-minute wait.
+Caused by: #443
+
 ## [5.31.0] - 2026-11-29
 
 ### Added
