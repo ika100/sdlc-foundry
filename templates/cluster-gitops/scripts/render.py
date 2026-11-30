@@ -449,9 +449,153 @@ def run_kept(cluster: dict, spec: dict) -> dict[str, str]:
     return files
 
 
-def render_files(c: dict, ans: dict, eff: dict | None = None) -> dict[str, str]:
+APP_API, APP_KIND = "argoproj.io/v1alpha1", "Application"
+EXTRAS_FINALIZER = "resources-finalizer.argocd.argoproj.io"
+EXTRAS_ROOT = "platform-extras"
+
+
+def read_extras(c: dict, eff: dict) -> dict:
+    """Spec 227: each cluster's hand-written extras and the problems in them (one line each); reads only, never writes.
+
+    {"clusters": {<cluster>: {"dir", "exists", "files": {<name>: <text>}, "names": [<Application name>]}}, "problems": [...]}"""
+    problems: list[str] = []
+    if c["clusters"] and (ROOT / "extras").exists():
+        problems.append("extras: a repo with clusters keeps extras per cluster in clusters/<name>/extras/")
+    out: dict[str, dict] = {}
+    for cl in eff["clusters"]:
+        name = cl["name"]
+        rel = f"clusters/{name}/extras" if c["clusters"] else "extras"
+        base = ROOT / rel
+        info = {"dir": rel, "exists": base.is_dir(), "files": {}, "names": []}
+        out[name] = info
+        found: list[tuple[str, int, int, str, str]] = []    # path, document, rule order, where, reason
+        taken = {"platform-operators": "operators root", "platform-systems": "systems root", EXTRAS_ROOT: "extras root"}
+        taken.update({f"operator-{o}": f"operator {o}" for o in cl["operators"]})
+        taken.update({f"system-{s['name']}": f"system {s['name']}" for s in cl["systems"]})
+        defined: dict[str, str] = {}
+        paths = sorted((p for p in base.rglob("*") if p.is_file()), key=lambda p: p.relative_to(ROOT).as_posix()) if base.is_dir() else []
+        for p in paths:
+            path = p.relative_to(ROOT).as_posix()
+            direct = p.parent == base
+            if p.suffix not in (".yaml", ".yml"):
+                if direct and p.name != ".gitkeep":
+                    found.append((path, 0, 1, path, "is not a .yaml or .yml file; only Application files belong directly in the extras "
+                                                    "directory (put other files in a subfolder)"))
+                continue
+            try:
+                text = p.read_text()
+                docs = list(yaml.safe_load_all(text))
+            except (yaml.YAMLError, UnicodeDecodeError) as err:
+                found.append((path, 0, 0, path, f"is not valid YAML ({(str(err).splitlines() or ['?'])[0]})"))
+                continue
+            if direct:
+                info["files"][p.name] = text
+
+            def where(n: int, path: str = path, many: bool = len(docs) > 1) -> str:
+                return f"{path} (document {n})" if many else path
+            for n, doc in enumerate(docs, 1):
+                if doc is None:
+                    continue
+                at = where(n)
+                meta = doc.get("metadata") if isinstance(doc, dict) else None
+                meta = meta if isinstance(meta, dict) else {}
+                if isinstance(doc, dict) and doc.get("kind") == "Secret" and ("data" in doc or "stringData" in doc):
+                    found.append((path, n, 9, at, f"Secret {meta.get('name') or '-'} holds data or stringData; extras take secrets from the "
+                                                  "secret store through an ExternalSecret"))
+                if not direct:
+                    continue
+                if not (isinstance(doc, dict) and doc.get("apiVersion") == APP_API and doc.get("kind") == APP_KIND):
+                    api, kind = (doc.get("apiVersion"), doc.get("kind")) if isinstance(doc, dict) else (None, None)
+                    found.append((path, n, 2, at, f"is not an Argo CD Application (apiVersion {APP_API}, kind {APP_KIND}): "
+                                                  f"found {api or '-'} {kind or '-'}"))
+                    continue
+                app_name = meta.get("name")
+                if not app_name:
+                    found.append((path, n, 3, at, "Application has no metadata.name"))
+                    continue
+                if meta.get("namespace") not in (None, "argocd"):
+                    found.append((path, n, 4, at, f"Application {app_name} is in namespace {meta['namespace']}; extras live in argocd"))
+                if app_name in defined:
+                    found.append((path, n, 5, at, f"Application {app_name} is already defined in {defined[app_name]}"))
+                else:
+                    defined[app_name] = at
+                    info["names"].append(str(app_name))
+                if app_name in taken:
+                    found.append((path, n, 6, at, f"Application {app_name}: the render writes an application of this name ({taken[app_name]})"))
+                for entry in meta.get("finalizers") or []:
+                    if isinstance(entry, str) and entry.startswith(EXTRAS_FINALIZER):
+                        found.append((path, n, 7, at, f"Application {app_name} has the finalizer {entry}; remove it, "
+                                                      "so that removing the extra deletes nothing"))
+                        break
+        info["names"].sort()
+        for _, _, _, label, reason in sorted(found, key=lambda f: f[:3]):
+            problems.append(f"cluster {name}: {label}: {reason}")
+    return {"clusters": out, "problems": problems}
+
+
+def is_rooted(cl: dict, extras: dict) -> bool:
+    """The extras directory exists or the tree on disk already holds the extras root (the root is sticky)."""
+    return extras["clusters"][cl["name"]]["exists"] or (ROOT / cl["tree"] / "operators" / f"{EXTRAS_ROOT}.yaml").is_file()
+
+
+def with_extras(files: dict[str, str], cl: dict, extras: dict, repo_url: str, rooted: bool) -> dict[str, str]:
+    """`files` (one cluster's tree) plus the extras root, the copied extras and the kustomization entries; unchanged when not rooted."""
+    if not rooted:
+        return files
+    tree = cl["tree"]
+    out = dict(files)
+    out.pop(f"{tree}/operators/.gitkeep", None)
+    doc = root_app(EXTRAS_ROOT, repo_url, f"{tree}/extras", cl["server"], False)
+    doc["metadata"]["annotations"] = {"argocd.argoproj.io/sync-wave": "2"}
+    doc["spec"]["syncPolicy"]["automated"]["allowEmpty"] = True
+    out[f"{tree}/operators/{EXTRAS_ROOT}.yaml"] = system_render.dump(doc)
+    names = sorted(extras["clusters"][cl["name"]]["files"])
+    for n in names:
+        out[f"{tree}/extras/{n}"] = extras["clusters"][cl["name"]]["files"][n]
+    if not names:
+        out[f"{tree}/extras/.gitkeep"] = ""
+    kfile = f"{tree}/kustomization.yaml"
+    kust = yaml.safe_load(out[kfile])
+    kust["resources"] = list(kust.get("resources") or []) + [f"operators/{EXTRAS_ROOT}.yaml"] + [f"extras/{n}" for n in names]
+    out[kfile] = system_render.dump(kust)
+    return out
+
+
+def app_names(text: str) -> set[str]:
+    try:
+        return {d["metadata"]["name"] for d in yaml.safe_load_all(text)
+                if isinstance(d, dict) and d.get("kind") == APP_KIND and isinstance(d.get("metadata"), dict) and d["metadata"].get("name")}
+    except (yaml.YAMLError, KeyError, TypeError):
+        return set()
+
+
+def unmanaged_lines(clusters: list[dict], files: dict[str, str]) -> list[str]:
+    """One line per Application of the on-disk extras that the new render no longer holds."""
+    out: list[str] = []
+    for cl in clusters:
+        folder = ROOT / cl["tree"] / "extras"
+        old: set[str] = set()
+        for f in sorted(folder.glob("*.y*ml")) if folder.is_dir() else []:
+            old |= app_names(f.read_text())
+        new: set[str] = set()
+        for path, text in files.items():
+            if path.startswith(f"{cl['tree']}/extras/") and path.endswith((".yaml", ".yml")):
+                new |= app_names(text)
+        out += [f"UNMANAGED: {cl['name']} {a}: its resources stay in the cluster; delete them by hand" for a in sorted(old - new)]
+    return out
+
+
+def extras_lines(clusters: list[dict], extras: dict) -> list[str]:
+    """`EXTRAS:` per cluster, only when at least one cluster of the repo is rooted."""
+    if not any(is_rooted(cl, extras) for cl in clusters):
+        return []
+    return [f"EXTRAS: {cl['name']}: {', '.join(extras['clusters'][cl['name']]['names']) or 'none'}" for cl in clusters]
+
+
+def render_files(c: dict, ans: dict, eff: dict | None = None, extras: dict | None = None) -> dict[str, str]:
     """Relative path (under the repo root) -> text of every file the render owns."""
     eff = eff or effective(c)
+    extras = extras or read_extras(c, eff)
     org = ans.get("github_org") or c["org"]
     repo_url = f"https://github.com/{org}/{ans.get('project_name') or ROOT.name}"
     files: dict[str, str] = {}
@@ -459,9 +603,10 @@ def render_files(c: dict, ans: dict, eff: dict | None = None) -> dict[str, str]:
         spec = {"version": 1, "tree": cl["tree"], "repo_url": repo_url, "server": cl["server"], "operators": cl["operators"],
                 "store": cluster_store(c, cl["name"]), "systems": cl["systems"]}
         if cl["release"] == eff["release"]:
-            files.update(render_cluster(spec))
+            tree = render_cluster(spec)
         else:
-            files.update(run_kept(cl, spec))
+            tree = run_kept(cl, spec)
+        files.update(with_extras(tree, cl, extras, repo_url, is_rooted(cl, extras)))
     return files
 
 
@@ -556,7 +701,12 @@ def main() -> int:
     try:
         c = validate(load(), ans.get("github_org") or "")
         eff = effective(c)
-        files = render_files(c, ans, eff) if flag in ("", "--check") else {}
+        extras = read_extras(c, eff) if flag in ("", "--check") else {"clusters": {}, "problems": []}
+        if extras["problems"]:
+            for problem in extras["problems"]:
+                print(f"ERROR: {problem}", file=sys.stderr)
+            return 1
+        files = render_files(c, ans, eff, extras) if flag in ("", "--check") else {}
     except ClusterError as err:
         print(f"ERROR: {err.file}: {err}", file=sys.stderr)
         return 1
@@ -617,6 +767,7 @@ def main() -> int:
     else:
         old = on_disk(clusters[0]["name"])
         lines = [f"EXCEPTION: {t}" for cl in clusters for t in cl["exceptions"]] + behind_lines(eff) + moved_lines(eff, old)
+        lines += unmanaged_lines(clusters, files) + extras_lines(clusters, extras)
         for ln in lines:
             print(ln)
         print(f"rendered ({write(files)} file(s) changed)")
