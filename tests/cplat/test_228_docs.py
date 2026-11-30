@@ -43,7 +43,8 @@ def test_the_guide_gives_the_crd_steps_in_their_order():  # AC-228.7
 
 def test_the_guide_keeps_the_crds_in_the_first_environment_of_the_cluster():  # AC-228.7
     doc = text(GUIDE).lower()
-    assert "promotion order" in doc    assert "first environment" in doc and "crd" in doc
+    assert "promotion order" in doc
+    assert "first environment" in doc and "crd" in doc
 
 
 # ---------------- AC-228.8: the reference, the agent guide, ADR-029, the changelog ----------------
@@ -78,6 +79,7 @@ def test_the_guide_says_a_namespace_change_is_not_a_data_move():  # AC-228.8
     doc = text(GUIDE).lower()
     assert "not a data move" in doc
 
+
 def test_the_guide_is_linked_where_environments_share_a_cluster():  # AC-228.8
     assert "EXTERNAL-COMPONENTS.md" in text(CLUSTERS)
 
@@ -99,4 +101,5 @@ def test_the_changelog_lists_a_minor_entry_that_is_not_breaking():  # AC-228.8
 def test_the_guide_says_what_a_move_leaves_and_how_to_release_the_kustomize_copy():  # AC-228.9
     doc = text(GUIDE)
     assert "UNMANAGED" in doc
-    assert "retained-" in doc    assert "by hand" in doc
+    assert "retained-" in doc
+    assert "by hand" in doc
