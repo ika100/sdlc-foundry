@@ -1,7 +1,7 @@
 ---
 spec_id: 228-external-components-set-namespace-and
 title: External components set namespace and CRDs per environment
-status: building
+status: done
 priority: P1
 shape: platform
 ---
@@ -70,3 +70,4 @@ None open.
 - 2026-11-30 open question on namespace changes answered (nothing in the old namespace is pruned); AC-228.9 and A7 added
 - 2026-11-30 approved
 - 2026-11-30 building
+- 2026-11-30 done
