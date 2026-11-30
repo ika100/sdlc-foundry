@@ -67,6 +67,7 @@ tasks:
     covers: [AC-227.7]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t4
     title: Cluster guide section on extras, ADR, changelog fragment and cluster plugin version
     files:
