@@ -59,6 +59,7 @@ tasks:
     covers: [AC-227.1, AC-227.2, AC-227.3, AC-227.4, AC-227.5, AC-227.6, AC-227.7]
     parallel_safe: false
     depends_on: [t1]
+    done: true
   - id: t3
     title: Doctor lists each cluster's extras with their sync and health state
     files:
