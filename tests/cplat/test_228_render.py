@@ -3,12 +3,17 @@ CRD option (AC-228.2), the one-line errors (AC-228.3), shared namespaces on one 
 (AC-228.6) and namespace moves that keep the old resources (AC-228.9).
 
 Contract: docs/specs/228-external-components-set-namespace-and/design.md "Contract"."""
+import json
+from pathlib import Path
+
 import pytest
 
 from support_228 import (
     ENVS, LOCAL, PER_ENV, SPLIT, application, destination, helm_comp, kust_comp, kust_overlay, load, ok, overlay_dir, run, stderr_lines,
-    stdout_lines, system,
+    stdout_lines, system, tree,
 )
+
+GOLDEN = Path(__file__).with_name("zz_gen228.json")   # every file the unchanged renderer wrote for the keys-free system of the test below
 
 ALL_LOCAL = {"dev": LOCAL, "staging": LOCAL, "prod": LOCAL}
 
@@ -171,12 +176,9 @@ def test_external_components_without_the_new_keys_render_as_before(tmp_path):  #
     doc = system(helm_comp(("dev",), namespace="ai-ops"))
     doc["components"]["stock"] = kust_comp(("dev",), namespace="stock")
     ok(tmp_path, doc)
-    app = application(tmp_path, "dev")
-    assert app["spec"]["destination"]["namespace"] == "ai-ops"
-    assert app["spec"]["source"]["helm"].keys() == {"releaseName", "valuesObject"}
-    assert app["metadata"]["name"] == "ai-ops-dev-chart" and "finalizers" not in app["metadata"]
-    assert load(overlay_dir(tmp_path, "dev") / "kustomization.yaml")["resources"] == ["application.yaml"]
-    assert load(tmp_path / "applications/shop/overlays/dev/stock/kustomization.yaml")["namespace"] == "stock"
+    # the complete text of every rendered file, as the renderer of the release before spec 228 wrote it (zz_gen228.json)
+    golden = json.loads(GOLDEN.read_text())
+    assert tree(tmp_path) == golden
 
 
 def test_a_second_render_changes_nothing_and_prints_no_move_line(tmp_path):  # AC-228.6

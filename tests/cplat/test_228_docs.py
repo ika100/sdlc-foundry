@@ -54,12 +54,19 @@ def test_the_system_file_format_comment_documents_both_keys_with_the_example(): 
     doc = text(RENDER).split('"""')[1]
     for needle in ("envNamespace", "skipCrds", "ai-ops-dev", "ai-ops-staging"):
         assert needle in doc, f"the format comment of render.py does not mention {needle}"
+    assert_two_clusters_example(doc)
+
+
+def assert_two_clusters_example(doc: str) -> None:
+    """The example of dev and staging on one cluster (local) and prod on another (home)."""
+    assert re.search(r"cluster:\s*local", doc) and re.search(r"cluster:\s*home", doc), "no example with the clusters local and home"
 
 
 def test_the_agent_guide_names_both_keys_and_links_the_guide():  # AC-228.8
     doc = text(AGENT_GUIDE)
     assert "envNamespace" in doc and "skipCrds" in doc
     assert "EXTERNAL-COMPONENTS.md" in doc
+    assert_two_clusters_example(doc)
 
 
 def test_the_guide_has_the_example_of_two_environments_on_one_cluster_and_prod_on_another():  # AC-228.8
