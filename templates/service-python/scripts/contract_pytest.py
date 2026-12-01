@@ -10,6 +10,7 @@ and the answer is compared with the contract. The copy is written by
 from __future__ import annotations
 
 import copy
+import importlib
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -239,8 +240,8 @@ def contract_send() -> Send:
     """(endpoint "POST /todos", body) -> (status, json or text), against the app in-process."""
     from fastapi.testclient import TestClient
 
-    from {{ module_name }}.main import app
-
+    # by name: an import of the app would sort differently under each repo's isort settings (#1188)
+    app = importlib.import_module("{{ module_name }}.main").app
     client = TestClient(app)
 
     def send(endpoint: str, body: dict[str, Any]) -> tuple[int, Any]:
