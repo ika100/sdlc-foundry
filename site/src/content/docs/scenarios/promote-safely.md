@@ -15,6 +15,8 @@ description: "Move a verified image through dev, staging and production with one
 
 Automatic staging promotion is on in new gitops-apps. Switch it off with `promote: manual` on `environments.staging` in `system.yaml`, or per [component](/sdlc-foundry/reference/glossary/#component) under its `instances`. Production is never automatic and runs the image staging tested. The command `/instance:promote shop-api --to prod` refuses if the release tag's digest differs from the staging build. The flag `--accept-digest-mismatch "<reason>"` overrides this; the reason is a sentence of 3 or more words and is recorded. The command first prints an evidence summary (smoke in dev and staging, open issues).
 
+When the run store cannot be read, the summary says the staging smoke could not be checked; once the store answers, `cplat instance promote --refresh-evidence <pr>` reads it again and replaces the evidence in the open pull request.
+
 If the staging smoke is red, the platform files a `smoke-failure` issue and leaves staging as it is; it does not roll back.
 
 ## Steps

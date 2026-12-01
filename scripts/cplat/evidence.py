@@ -7,11 +7,16 @@ It reads the run store (spec 085) for the smoke outcomes of the release's commit
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import re
+import sys
+import time
 from dataclasses import dataclass, field
 from datetime import date
+from pathlib import Path
 
+import core
 import registry
 import runlist
 import runs
@@ -35,6 +40,12 @@ def open_store(slug: str):   # tests replace this
 
 
 UNCHECKED = "unchecked: "   # prefix of a warning whose evidence could not be read (J21-2)
+# #1196: a run-store read that failed on the network is tried again with the backoff of every other `gh` call (core.run:
+# 10 s doubling to 60 s, for up to NETWORK_RETRY_MAX_WAIT in all) before the evidence says "could not be checked"
+TRANSIENT = re.compile(r"\btime(?:d)?[ -]?out\b|timed out", re.I)
+REUSE_FOR = 30 * 60   # #1196: seconds a store read of the preview (`--dry-run`) is reused by the `--pr` run that follows it
+sleep = time.sleep    # tests replace these two
+now = time.time
 
 
 def today() -> date:         # tests replace this
@@ -161,17 +172,70 @@ def _entry(sec: dict, path: str, store: str, fallback: str | None) -> dict:
             "link": f"https://github.com/{store}/blob/HEAD/{path}" if path else "on this machine, not uploaded yet"}
 
 
-def _records(svc_repo: str, shas: set[str], days: int) -> tuple[dict | None, dict | None, str | None]:
+def _transient(error: Exception) -> bool:
+    """A store read that failed on the network or a timeout, so it may succeed when tried again (#1196)."""
+    said = str(error)
+    return bool(core.NETWORK_DOWN.search(said) or core.NETWORK_FLAKY.search(said) or TRANSIENT.search(said))
+
+
+def _read_store(store: str, days: list[date], patience: float) -> list[tuple[str, str]]:
+    """The run store's files of `days`; a transient failure is tried again for up to `patience` seconds (#1196)."""
+    waited, backoff = 0.0, 10.0
+    while True:
+        try:
+            return runlist.read_days(open_store(store), store, days)
+        except Exception as e:  # noqa: BLE001  (the caller turns the last error into "not readable")
+            if not _transient(e) or waited + backoff > patience:
+                raise
+            print(f"run store {store} hit a network error ({str(e).strip().splitlines()[-1] if str(e).strip() else type(e).__name__}): "
+                  f"trying again in {int(backoff)} s (waited {int(waited // 60)} of {int(patience // 60)} min)",
+                  file=sys.stderr, flush=True)
+            sleep(backoff)
+            waited += backoff
+            backoff = min(backoff * 2, 60.0)
+
+
+def _cache_file(svc_repo: str, shas: set[str]) -> Path:
+    key = hashlib.sha1(f"{svc_repo} {' '.join(sorted(shas))}".encode()).hexdigest()[:16]
+    return runs.state_dir() / "evidence" / f"{key}.json"
+
+
+def _cached(svc_repo: str, shas: set[str]) -> tuple[dict | None, dict | None] | None:
+    """(dev, staging) of a successful read of these records less than REUSE_FOR ago (#1196), or None."""
+    try:
+        data = json.loads(_cache_file(svc_repo, shas).read_text())
+        if data.get("repo") == svc_repo and 0 <= now() - float(data["at"]) < REUSE_FOR:
+            return data.get("dev"), data.get("staging")
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
+def _remember(svc_repo: str, shas: set[str], dev: dict | None, stg: dict | None) -> None:
+    try:
+        f = _cache_file(svc_repo, shas)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({"repo": svc_repo, "at": now(), "dev": dev, "staging": stg}))
+    except OSError:
+        pass
+
+
+def _records(svc_repo: str, shas: set[str], days: int, *, patience: float = 0.0,
+             reuse: bool = False) -> tuple[dict | None, dict | None, str | None]:
     """(newest dev entry, newest staging entry, why not) from the last 30 days of the run store: the smoke sections of
     ship records and of `instance verify` records (#422). Records still in this machine's buffer count too (J21-1: a
-    network drop left the staging smoke unuploaded, and the prod check missed it); `why` names an unreadable store."""
+    network drop left the staging smoke unuploaded, and the prod check missed it); `why` names an unreadable store.
+    #1196: a transient failure is read again for up to `patience` seconds; with `reuse`, a successful read of the same
+    records in the last REUSE_FOR seconds (the preview's) is used instead of a new one, and a successful read is kept."""
     store = runs.configured_repo()
     if not store:
         return None, None, "no run store configured: set CPLAT_RUNS_REPO"
+    if reuse and (hit := _cached(svc_repo, shas)) is not None:
+        return hit[0], hit[1], None
     why = None
     try:
         days = [today() - dt.timedelta(days=n) for n in range(days)]
-        files = runlist.read_days(open_store(store), store, days)
+        files = _read_store(store, days, patience)
     except Exception as e:  # noqa: BLE001  (an unreadable store is "no record")
         files, why = [], f"run store {store} not readable: {e}"
     found = [(path, text) for path, text in files] + [(None, rec) for rec in runs._safe_buffer() if not rec.get("followup")]
@@ -194,6 +258,8 @@ def _records(svc_repo: str, shas: set[str], days: int) -> tuple[dict | None, dic
                         best[env] = e
         except (ValueError, KeyError, TypeError):
             continue
+    if why is None and shas:
+        _remember(svc_repo, shas, best.get("dev"), best.get("staging"))
     return best.get("dev"), best.get("staging"), why
 
 
@@ -211,8 +277,9 @@ def _issues(repo: str) -> tuple[list[dict], str | None]:
     return list(seen.values()), None
 
 
-def summary(svc: dict, version: str, staging_tag: str | None, *, days: int = 30) -> Evidence:
-    """The evidence for `svc` at release `version` (e.g. v1.4.0) with staging pinned to `staging_tag`. Never raises."""
+def summary(svc: dict, version: str, staging_tag: str | None, *, days: int = 30, fresh: bool = False) -> Evidence:
+    """The evidence for `svc` at release `version` (e.g. v1.4.0) with staging pinned to `staging_tag`. Never raises. The
+    store read waits out a dropped network and reuses the preview's read unless `fresh` (#1196)."""
     ev = Evidence(service=str(svc.get("name")), version=version, staging_tag=staging_tag)
     try:
         repo = str(svc.get("repo"))
@@ -221,7 +288,7 @@ def summary(svc: dict, version: str, staging_tag: str | None, *, days: int = 30)
         if ev.commit and ev.staging_commit == ev.commit:     # staging runs the tagged commit itself: that build is the evidence,
             ev.evidence_commit, ev.note = ev.commit, None    # even when it only changes the release files (journey 2026-11-05)
         shas = {s for e in (ev.evidence_commit,) if e for s in (f"sha-{e}", f"sha-{e[:7]}")}
-        dev, stg, why = _records(repo, shas, days)
+        dev, stg, why = _records(repo, shas, days, patience=core.NETWORK_RETRY_MAX_WAIT, reuse=not fresh)
         absent = f"no record ({why})" if why else "no record"
         ev.dev = dev or {"outcome": None, "text": absent}
         ev.staging = stg or {"outcome": None, "text": absent}
