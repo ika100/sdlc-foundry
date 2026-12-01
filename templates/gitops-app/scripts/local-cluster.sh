@@ -57,6 +57,9 @@
 #   PREPULL_POSTGRES     1 = pull the pinned Postgres image into the cluster's nodes in the background after the cluster starts, 0 = never;
 #                        default: 1 when a database is rendered (imageName in applications/) or the CloudNativePG operator is listed. The
 #                        image is the rendered one, else the versions table's default major; a failed pull is logged, never fatal (#925).
+#   CLUSTER_WAIT_TIMEOUT seconds a wait (Traefik's CRD job, every operator and Argo CD rollout) goes on without progress before it
+#                        fails (default 300); progress is a pod still pulling or creating, or one more container ready (#1193)
+#   CLUSTER_WAIT_MAX     seconds a wait goes on in all, progress or not (default 1200)
 #   REGISTRY_PORT        also create a local image registry reachable as localhost:<port> from the host and as
 #                        k3d-<cluster>-registry:<port> from the cluster
 #   DOCKERHUB_MIRROR     URL of a Docker Hub pull-through cache the nodes pull docker.io images through (for example
@@ -64,7 +67,7 @@
 #                        registry:2`); applies when the cluster is created. Unset: the nodes pull from Docker Hub directly.
 # With Argo CD, External Secrets, Kyverno and the LGTM stack come from operators/apps/<name>.yaml (applied from operators/root.yaml) when
 # that file exists; otherwise (or with WITH_ARGO=0) this script installs them itself.
-# Re-running `up` is safe; it re-applies credentials and the root Application.
+# Re-running `up` is safe; it reuses the cluster, re-applies credentials and the root Application, and waits again where a wait failed.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -191,14 +194,55 @@ eso_argo=0; kyverno_argo=0; lgtm_argo=0
 registry="${name}-registry"
 org=$(sed -n 's/^github_org:[[:space:]]*//p' .copier-answers.yml | head -1)
 k() { kubectl --context "$ctx" "$@"; }
+# #1193: a wait goes on while its namespace makes progress: a pod is still pulling or creating, or one more container became
+# ready. It fails after CLUSTER_WAIT_TIMEOUT seconds without progress, or CLUSTER_WAIT_MAX seconds in all, and then names the
+# pods that are not ready and how to go on (re-running cluster-up reuses the cluster).
+wait_idle="${CLUSTER_WAIT_TIMEOUT:-300}"
+wait_max="${CLUSTER_WAIT_MAX:-1200}"
+wait_chunk="${CLUSTER_WAIT_CHUNK:-20}"   # seconds of one kubectl wait between two progress checks
+wait_poll="${CLUSTER_WAIT_POLL:-2}"
+pod_states() {   # pod_states <ns>: one line per container: <pod> <ready> <waiting reason|Running|Terminated|phase> <image>
+  k -n "$1" get pods -o go-template='{{range .items}}{{$p := .metadata.name}}{{if not .status.containerStatuses}}{{$p}} false {{.status.phase}} -{{"\n"}}{{end}}{{range .status.initContainerStatuses}}{{if not .state.terminated}}{{$p}} {{.ready}} {{if .state.waiting}}{{.state.waiting.reason}}{{else}}Running{{end}} {{.image}}{{"\n"}}{{end}}{{end}}{{range .status.containerStatuses}}{{$p}} {{.ready}} {{if .state.waiting}}{{.state.waiting.reason}}{{else if .state.running}}Running{{else}}Terminated{{end}} {{.image}}{{"\n"}}{{end}}{{end}}' 2>/dev/null || true
+}
+wait_ready() {   # wait_ready <ns> <kubectl args...>: `kubectl -n <ns> <args> --timeout=<chunk>` until it succeeds; exit 1 when stuck
+  local ns="$1" start=$SECONDS last=$SECONDS said=$SECONDS ready_before=-1 ready states pulling why
+  shift
+  while :; do
+    if k -n "$ns" "$@" --timeout="${wait_chunk}s" >/dev/null 2>&1; then return 0; fi
+    states=$(pod_states "$ns")
+    ready=$(printf '%s\n' "$states" | awk '$2 == "true"' | grep -c . || true)
+    pulling=$(printf '%s\n' "$states" | awk '$2 != "true" && $3 ~ /^(ContainerCreating|PodInitializing|ErrImagePull|ImagePullBackOff)$/' || true)
+    if [ -n "$pulling" ] || [ "$ready" -gt "$ready_before" ]; then last=$SECONDS; fi
+    ready_before=$ready
+    why=""
+    if [ $((SECONDS - start)) -ge "$wait_max" ]; then why="after ${wait_max} s (CLUSTER_WAIT_MAX)"
+    elif [ $((SECONDS - last)) -ge "$wait_idle" ]; then why="after ${wait_idle} s without progress (CLUSTER_WAIT_TIMEOUT)"; fi
+    if [ -n "$why" ]; then
+      echo "ERROR: '$*' in namespace $ns did not finish $why." >&2
+      if printf '%s\n' "$states" | awk '$2 != "true" && $3 != "Terminated"' | grep -q .; then
+        echo "  not ready (pod, state, image):" >&2
+        printf '%s\n' "$states" | awk '$2 != "true" && $3 != "Terminated" {print "    " $1 "  " $3 "  " $4}' >&2
+      fi
+      if [ -n "$pulling" ]; then echo "  Images are still pulling (a slow registry); they go on in the background." >&2; fi
+      echo "  fix: re-run 'devbox run cluster-up': it reuses cluster $name and continues from here (CLUSTER_WAIT_TIMEOUT=<s> waits longer)" >&2
+      echo "  inspect: kubectl --context $ctx -n $ns get pods,events" >&2
+      exit 1
+    fi
+    if [ $((SECONDS - said)) -ge 60 ]; then
+      said=$SECONDS
+      echo "  still waiting for '$*' in $ns ($((SECONDS - start)) s)$([ -n "$pulling" ] && printf '; pulling: %s' "$(printf '%s\n' "$pulling" | awk '{print $4}' | sort -u | tr '\n' ' ' | sed 's/ $//')")"
+    fi
+    sleep "$wait_poll"
+  done
+}
 wait_keda_deployments() {   # keda-operator, keda-operator-metrics-apiserver, keda-admission-webhooks (chart 2.19.0), each bounded
   local d
   for d in keda-operator keda-operator-metrics-apiserver keda-admission-webhooks; do
     for _ in $(seq 1 100); do k -n keda get "deploy/$d" >/dev/null 2>&1 && break; sleep 3; done
   done
-  k -n keda rollout status deploy/keda-operator --timeout=300s >/dev/null
-  k -n keda rollout status deploy/keda-operator-metrics-apiserver --timeout=300s >/dev/null
-  k -n keda rollout status deploy/keda-admission-webhooks --timeout=300s >/dev/null
+  wait_ready keda rollout status deploy/keda-operator
+  wait_ready keda rollout status deploy/keda-operator-metrics-apiserver
+  wait_ready keda rollout status deploy/keda-admission-webhooks
 }
 wait_resource_metrics() {   # cpu and memory scaling need metrics.k8s.io; warn, never fail
   local i
@@ -222,13 +266,18 @@ postgres_refs() {   # #925: the Postgres images a first database pulls: the rend
   fi
   printf '%s\n' "$refs" | grep . || true
 }
+any_file() {   # any_file <glob words>: true when the glob matched a file (#1192: devbox's minimal bash has no completion builtins)
+  local f
+  for f in "$@"; do [ -e "$f" ] && return 0; done
+  return 1
+}
 prepull_postgres() {   # #925: crictl pull in each node (keeps the registry digest the kubelet asks for), in the background
   local want refs nodes log
   want="${PREPULL_POSTGRES:-auto}"
   if [ "$want" = auto ]; then
     want=0
     if [ "$with_cnpg" = 1 ] || [ -f operators/apps/cloudnative-pg.yaml ] || [ -f cluster/operators/cloudnative-pg.yaml ] ||
-       [ -f rendered/operators/cloudnative-pg.yaml ] || compgen -G 'rendered/*/operators/cloudnative-pg.yaml' >/dev/null ||
+       [ -f rendered/operators/cloudnative-pg.yaml ] || any_file rendered/*/operators/cloudnative-pg.yaml ||
        grep -rqs 'ghcr\.io/cloudnative-pg/postgresql:' applications 2>/dev/null; then want=1; fi
   fi
   [ "$want" = 1 ] || return 0
@@ -372,7 +421,7 @@ case "${1:-up}" in
     # first so that anything we add cannot race with it (applying the CRDs ourselves breaks the Helm install), and only
     # add the CRDs if the chart did not.
     for _ in $(seq 1 60); do k -n kube-system get job helm-install-traefik-crd >/dev/null 2>&1 && break; sleep 2; done
-    k -n kube-system wait --for=condition=complete job/helm-install-traefik-crd --timeout=240s >/dev/null
+    wait_ready kube-system wait --for=condition=complete job/helm-install-traefik-crd
     if ! k get crd gatewayclasses.gateway.networking.k8s.io >/dev/null 2>&1; then
       k apply --server-side -f "https://github.com/kubernetes-sigs/gateway-api/releases/download/${gateway_api_version}/standard-install.yaml" >/dev/null
     fi
@@ -402,7 +451,7 @@ YAML
     if [ "$ready" != 1 ]; then
       echo "ERROR: the Traefik Gateway did not become ready within 5 minutes." >&2
       k -n kube-system get pods,job 2>&1 | tail -15 >&2
-      echo "  fix: check the k3s version (K3S_IMAGE) and 'kubectl --context $ctx -n kube-system logs deploy/traefik'" >&2
+      echo "  fix: check the k3s version (K3S_IMAGE) and 'kubectl --context $ctx -n kube-system logs deploy/traefik'; while images still pull, re-run 'devbox run cluster-up' (it reuses cluster $name)" >&2
       exit 1
     fi
 
@@ -433,7 +482,7 @@ YAML
       for d in external-secrets external-secrets-webhook external-secrets-cert-controller; do
         # the CRDs appear before the chart's Deployments do
         for _ in $(seq 1 100); do k -n external-secrets get "deploy/$d" >/dev/null 2>&1 && break; sleep 3; done
-        k -n external-secrets rollout status "deploy/$d" --timeout=300s >/dev/null
+        wait_ready external-secrets rollout status "deploy/$d"
       done
       apply_eso_store
     fi
@@ -456,7 +505,7 @@ YAML
       for _ in $(seq 1 60); do k get crd namespacedvalidatingpolicies.policies.kyverno.io >/dev/null 2>&1 && break; sleep 3; done
       for d in kyverno-admission-controller kyverno-background-controller kyverno-reports-controller kyverno-cleanup-controller; do
         for _ in $(seq 1 100); do k -n kyverno get "deploy/$d" >/dev/null 2>&1 && break; sleep 3; done
-        k -n kyverno rollout status "deploy/$d" --timeout=300s >/dev/null
+        wait_ready kyverno rollout status "deploy/$d"
       done
     fi
 
@@ -479,7 +528,7 @@ spec:
 YAML
       for _ in $(seq 1 60); do k get crd clusters.postgresql.cnpg.io >/dev/null 2>&1 && break; sleep 3; done
       for _ in $(seq 1 100); do k -n cnpg-system get deploy/cnpg-cloudnative-pg >/dev/null 2>&1 && break; sleep 3; done
-      k -n cnpg-system rollout status deploy/cnpg-cloudnative-pg --timeout=300s >/dev/null
+      wait_ready cnpg-system rollout status deploy/cnpg-cloudnative-pg
     fi
 
     if [ "$with_seaweedfs" = 1 ] && [ "$with_argo" = 1 ]; then
@@ -501,7 +550,7 @@ spec:
 YAML
       for _ in $(seq 1 60); do k get crd buckets.seaweed.seaweedfs.com >/dev/null 2>&1 && break; sleep 3; done
       for _ in $(seq 1 100); do [ -n "$(k -n seaweedfs-operator get deploy -l app.kubernetes.io/name=seaweedfs-operator -o name 2>/dev/null)" ] && break; sleep 3; done
-      k -n seaweedfs-operator rollout status deploy -l app.kubernetes.io/name=seaweedfs-operator --timeout=300s >/dev/null
+      wait_ready seaweedfs-operator rollout status deploy -l app.kubernetes.io/name=seaweedfs-operator
     fi
 
     if [ "$with_barman" = 1 ] && [ "$with_argo" = 1 ]; then
@@ -527,7 +576,7 @@ YAML
       for _ in $(seq 1 60); do k get crd certificates.cert-manager.io >/dev/null 2>&1 && break; sleep 3; done
       for d in cert-manager cert-manager-webhook cert-manager-cainjector; do
         for _ in $(seq 1 100); do k -n cert-manager get "deploy/$d" >/dev/null 2>&1 && break; sleep 3; done
-        k -n cert-manager rollout status "deploy/$d" --timeout=300s >/dev/null
+        wait_ready cert-manager rollout status "deploy/$d"
       done
       echo "Installing the Barman Cloud plugin ($barman_version)"
       k apply -f - >/dev/null <<YAML
@@ -545,7 +594,7 @@ spec:
 YAML
       for _ in $(seq 1 60); do k get crd objectstores.barmancloud.cnpg.io >/dev/null 2>&1 && break; sleep 3; done
       for _ in $(seq 1 100); do [ -n "$(k -n cnpg-system get deploy -l app.kubernetes.io/name=plugin-barman-cloud -o name 2>/dev/null)" ] && break; sleep 3; done
-      k -n cnpg-system rollout status deploy -l app.kubernetes.io/name=plugin-barman-cloud --timeout=300s >/dev/null
+      wait_ready cnpg-system rollout status deploy -l app.kubernetes.io/name=plugin-barman-cloud
     fi
 
     if [ "$with_velero" = 1 ] && [ "$with_argo" = 1 ]; then
@@ -583,9 +632,9 @@ spec:
 YAML
       for _ in $(seq 1 60); do k get crd schedules.velero.io >/dev/null 2>&1 && break; sleep 3; done
       for _ in $(seq 1 100); do k -n velero get deploy/velero >/dev/null 2>&1 && break; sleep 3; done
-      k -n velero rollout status deploy/velero --timeout=300s >/dev/null
+      wait_ready velero rollout status deploy/velero
       for _ in $(seq 1 100); do k -n velero get daemonset/node-agent >/dev/null 2>&1 && break; sleep 3; done
-      k -n velero rollout status daemonset/node-agent --timeout=300s >/dev/null
+      wait_ready velero rollout status daemonset/node-agent
     fi
 
     if [ "$with_nack" = 1 ] && [ "$with_argo" = 1 ] && [ ! -f "$nack_file" ]; then
@@ -611,7 +660,7 @@ spec:
 YAML
       for _ in $(seq 1 60); do k get crd streams.jetstream.nats.io >/dev/null 2>&1 && break; sleep 3; done
       for _ in $(seq 1 100); do [ -n "$(k -n nack get deploy -l app=nack -o name 2>/dev/null)" ] && break; sleep 3; done
-      k -n nack rollout status deploy -l app=nack --timeout=300s >/dev/null
+      wait_ready nack rollout status deploy -l app=nack
     fi
 
     if [ "$with_keda" = 1 ] && [ "$with_argo" = 1 ] && [ ! -f "$keda_file" ]; then
@@ -716,7 +765,7 @@ spec:
   hostnames: [grafana.localhost]
   rules: [{matches: [{path: {type: PathPrefix, value: /}}], backendRefs: [{group: "", kind: Service, name: lgtm, port: 3000, weight: 1}]}]
 YAML
-      k -n observability rollout status deploy/lgtm --timeout=300s >/dev/null
+      wait_ready observability rollout status deploy/lgtm
     fi
 
     if [ "$with_argo" = 1 ]; then
@@ -724,13 +773,13 @@ YAML
       k create namespace argocd --dry-run=client -o yaml | k apply -f - >/dev/null
       k apply -n argocd --server-side -f "https://raw.githubusercontent.com/argoproj/argo-cd/${argocd_version}/manifests/install.yaml" >/dev/null
       for d in argocd-repo-server argocd-applicationset-controller argocd-server; do
-        k -n argocd rollout status "deploy/$d" --timeout=300s
+        wait_ready argocd rollout status "deploy/$d"
       done
       cur=$(k -n argocd get configmap argocd-cm -o jsonpath='{.data.timeout\.reconciliation}' 2>/dev/null || true)
       if [ "$cur" != 30s ]; then
         k -n argocd patch configmap argocd-cm --type merge -p '{"data":{"timeout.reconciliation":"30s"}}' >/dev/null
         k -n argocd rollout restart statefulset/argocd-application-controller >/dev/null
-        k -n argocd rollout status statefulset/argocd-application-controller --timeout=300s
+        wait_ready argocd rollout status statefulset/argocd-application-controller
       fi
       echo "Argo CD polls git every 30s (timeout.reconciliation)"
 
@@ -784,7 +833,7 @@ YAML
             for _ in $(seq 1 200); do k get crd clustersecretstores.external-secrets.io >/dev/null 2>&1 && break; sleep 3; done
             for d in external-secrets external-secrets-webhook external-secrets-cert-controller; do
               for _ in $(seq 1 100); do k -n external-secrets get "deploy/$d" >/dev/null 2>&1 && break; sleep 3; done
-              k -n external-secrets rollout status "deploy/$d" --timeout=300s >/dev/null
+              wait_ready external-secrets rollout status "deploy/$d"
             done
             k create namespace secrets-store --dry-run=client -o yaml | k apply -f - >/dev/null
             apply_eso_store
@@ -793,12 +842,12 @@ YAML
             for _ in $(seq 1 200); do k get crd namespacedvalidatingpolicies.policies.kyverno.io >/dev/null 2>&1 && break; sleep 3; done
             for d in kyverno-admission-controller kyverno-background-controller kyverno-reports-controller kyverno-cleanup-controller; do
               for _ in $(seq 1 100); do k -n kyverno get "deploy/$d" >/dev/null 2>&1 && break; sleep 3; done
-              k -n kyverno rollout status "deploy/$d" --timeout=300s >/dev/null
+              wait_ready kyverno rollout status "deploy/$d"
             done
           fi
           if [ "$lgtm_argo" = 1 ]; then
             for _ in $(seq 1 100); do k -n observability get deploy/lgtm >/dev/null 2>&1 && break; sleep 3; done
-            k -n observability rollout status deploy/lgtm --timeout=300s >/dev/null
+            wait_ready observability rollout status deploy/lgtm
             k apply -f - >/dev/null <<'YAML'
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -812,34 +861,34 @@ YAML
           if [ "$with_cnpg" = 1 ]; then
             for _ in $(seq 1 200); do k get crd clusters.postgresql.cnpg.io >/dev/null 2>&1 && break; sleep 3; done
             for _ in $(seq 1 100); do k -n cnpg-system get deploy/cnpg-cloudnative-pg >/dev/null 2>&1 && break; sleep 3; done
-            k -n cnpg-system rollout status deploy/cnpg-cloudnative-pg --timeout=300s >/dev/null
+            wait_ready cnpg-system rollout status deploy/cnpg-cloudnative-pg
           fi
           if [ "$with_seaweedfs" = 1 ]; then
             for _ in $(seq 1 200); do k get crd buckets.seaweed.seaweedfs.com >/dev/null 2>&1 && break; sleep 3; done
             for _ in $(seq 1 100); do [ -n "$(k -n seaweedfs-operator get deploy -l app.kubernetes.io/name=seaweedfs-operator -o name 2>/dev/null)" ] && break; sleep 3; done
-            k -n seaweedfs-operator rollout status deploy -l app.kubernetes.io/name=seaweedfs-operator --timeout=300s >/dev/null
+            wait_ready seaweedfs-operator rollout status deploy -l app.kubernetes.io/name=seaweedfs-operator
           fi
           if [ "$with_barman" = 1 ]; then
             for _ in $(seq 1 200); do k get crd certificates.cert-manager.io >/dev/null 2>&1 && break; sleep 3; done
             for d in cert-manager cert-manager-webhook cert-manager-cainjector; do
               for _ in $(seq 1 100); do k -n cert-manager get "deploy/$d" >/dev/null 2>&1 && break; sleep 3; done
-              k -n cert-manager rollout status "deploy/$d" --timeout=300s >/dev/null
+              wait_ready cert-manager rollout status "deploy/$d"
             done
             for _ in $(seq 1 200); do k get crd objectstores.barmancloud.cnpg.io >/dev/null 2>&1 && break; sleep 3; done
             for _ in $(seq 1 100); do [ -n "$(k -n cnpg-system get deploy -l app.kubernetes.io/name=plugin-barman-cloud -o name 2>/dev/null)" ] && break; sleep 3; done
-            k -n cnpg-system rollout status deploy -l app.kubernetes.io/name=plugin-barman-cloud --timeout=300s >/dev/null
+            wait_ready cnpg-system rollout status deploy -l app.kubernetes.io/name=plugin-barman-cloud
           fi
           if [ "$with_velero" = 1 ]; then
             for _ in $(seq 1 200); do k get crd schedules.velero.io >/dev/null 2>&1 && break; sleep 3; done
             for _ in $(seq 1 100); do k -n velero get deploy/velero >/dev/null 2>&1 && break; sleep 3; done
-            k -n velero rollout status deploy/velero --timeout=300s >/dev/null
+            wait_ready velero rollout status deploy/velero
             for _ in $(seq 1 100); do k -n velero get daemonset/node-agent >/dev/null 2>&1 && break; sleep 3; done
-            k -n velero rollout status daemonset/node-agent --timeout=300s >/dev/null
+            wait_ready velero rollout status daemonset/node-agent
           fi
           if [ "$with_nack" = 1 ]; then
             for _ in $(seq 1 200); do k get crd streams.jetstream.nats.io >/dev/null 2>&1 && break; sleep 3; done
             for _ in $(seq 1 100); do k -n nack get deploy/nack >/dev/null 2>&1 && break; sleep 3; done
-            k -n nack rollout status deploy/nack --timeout=300s >/dev/null
+            wait_ready nack rollout status deploy/nack
           fi
           if [ "$with_keda" = 1 ]; then
             for _ in $(seq 1 200); do k get crd scaledobjects.keda.sh >/dev/null 2>&1 && break; sleep 3; done

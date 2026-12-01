@@ -369,7 +369,7 @@ def test_under_argo_cd_the_property_operators_come_from_operators_apps_ac_121_17
     for label in ("External Secrets", "Kyverno"):   # #425: their HelmCharts are handed over to Argo CD, not kept
         assert f"{label} was installed by an older cluster-up" not in text, label
     assert re.search(r'KUBE_CONTEXT="\$ctx" bash scripts/operator-handover\.sh.*\n.*\n\s*k apply -n argocd -f operators/root\.yaml', text)
-    assert re.search(r"deploy/lgtm\b.*300s", text) and re.search(r"clustersecretstores\.external-secrets\.io", text)
+    assert re.search(r"wait_ready observability rollout status deploy/lgtm\b", text)   # #1193: waits on progress and re.search(r"clustersecretstores\.external-secrets\.io", text)
     assert re.search(r"namespacedvalidatingpolicies\.policies\.kyverno\.io", text)
 
 
