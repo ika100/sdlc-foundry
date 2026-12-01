@@ -513,7 +513,7 @@ jobs:
           grep -q "ERR_PNPM_OUTDATED_LOCKFILE" /tmp/stale.out || { cat /tmp/stale.out; echo "failed for another reason"; exit 1; }
       - name: Log in to Docker Hub (anonymous pulls are rate-limited, #1045)
         if: env.DOCKERHUB_USERNAME != ''   # forks and a repo without the secrets build anonymously
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -631,7 +631,7 @@ jobs:
           version: latest
       - name: Log in to Docker Hub (anonymous pulls are rate-limited, #1045)
         if: env.DOCKERHUB_USERNAME != ''   # forks and a repo without the secrets build anonymously
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -729,7 +729,7 @@ jobs:
           grep -q "ERR_PNPM_OUTDATED_LOCKFILE" /tmp/stale.out || { cat /tmp/stale.out; echo "failed for another reason"; exit 1; }
       - name: Log in to Docker Hub (anonymous pulls are rate-limited, #1045)
         if: env.DOCKERHUB_USERNAME != ''   # forks and a repo without the secrets build anonymously
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -865,7 +865,7 @@ jobs:
           grep -Fx "test-fast: checked nothing: 0 tests ran - add at least one test" /tmp/neg.err
       - name: Log in to Docker Hub (anonymous pulls are rate-limited, #1045)
         if: env.DOCKERHUB_USERNAME != ''   # forks and a repo without the secrets build anonymously
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -1125,7 +1125,7 @@ jobs:
           grep -Fx "test-fast: checked nothing: 0 tests ran - add at least one test" /tmp/neg.err
       - name: Log in to Docker Hub (anonymous pulls are rate-limited, #1045)
         if: env.DOCKERHUB_USERNAME != ''   # forks and a repo without the secrets build anonymously
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -1292,7 +1292,7 @@ jobs:
           sh -c "$(jq -r '.shell.scripts["test"]' devbox.json)"
       - name: Log in to Docker Hub (anonymous pulls are rate-limited, #1045)
         if: env.DOCKERHUB_USERNAME != ''   # forks and a repo without the secrets build anonymously
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
