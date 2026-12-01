@@ -23,7 +23,10 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import yaml
@@ -621,6 +624,56 @@ def check_all(path: Path) -> tuple[list[str], list[str]]:
     return errs + late, []
 
 
+# ---------------- #1195: the plan passes the repo's own detect-secrets before it is pushed ----------------
+
+# Planner prose such as "`PGPASSWORD` from the Secret `<name>`" reads as a Secret Keyword to detect-secrets, and CI's secrets-scan
+# failed the plan PR on it. `validate` runs the same hook, with the repo's baseline and filters, on each plan and its spec's files.
+SCAN_HIT = re.compile(r"Secret Type:\s*(.+?)\s*\n\s*Location:\s*(.+?):(\d+)")
+SCAN_HOOK = "detect-secrets-hook"
+SCAN_FILTER = "detect_secrets.filters.gibberish.should_exclude_secret"   # disabled as in the secrets-scan recipe
+ALLOW = "<!-- pragma: allowlist secret -->"
+
+
+def scan_files(plans: list[Path]) -> list[Path]:
+    """The plans and the Markdown files of the specs they name: what the plan PR adds."""
+    out = list(plans)
+    for p in plans:
+        try:
+            spec = load(p)[0].get("spec")
+        except Exception:  # noqa: BLE001  (an unreadable plan is reported by check_all)
+            continue
+        if spec and (SPEC_DIR / str(spec)).is_dir():
+            out += sorted((SPEC_DIR / str(spec)).glob("*.md"))
+    return list(dict.fromkeys(out))
+
+
+def scan_findings(files: list[Path]) -> tuple[list[str], list[str]]:
+    """(errors, notes) of the repo's detect-secrets on `files`. The baseline is copied first, so a scan never rewrites it."""
+    hook = shutil.which(SCAN_HOOK)
+    if not files:
+        return [], []
+    if hook is None:
+        return [], [f"{SCAN_HOOK} is not on PATH: the plan was not scanned for secrets (run `devbox run plan-check`)"]
+    names = [str(f.relative_to(ROOT)) for f in files]
+    cmd = [hook, "--disable-filter", SCAN_FILTER]
+    with tempfile.TemporaryDirectory() as tmp:
+        if (ROOT / ".secrets.baseline.json").is_file():
+            copy = Path(tmp) / "baseline.json"
+            shutil.copy(ROOT / ".secrets.baseline.json", copy)
+            cmd += ["--baseline", str(copy)]
+        proc = subprocess.run([*cmd, *names], cwd=ROOT, capture_output=True, text=True)
+    if proc.returncode == 0:
+        return [], []
+    said = f"{proc.stdout}\n{proc.stderr}"
+    hits = SCAN_HIT.findall(said)
+    if not hits:
+        last = [ln for ln in said.splitlines() if ln.strip()][-1:] or ["no output"]
+        return [], [f"{SCAN_HOOK} failed without a finding: {last[0].strip()}"]
+    return [f"{where}:{line}: reads as a secret to detect-secrets ({kind}), so CI's secrets-scan would fail: reword the line so "
+            f"no word like password, secret or token is followed by a name or value, or, when it holds no secret, end it with "
+            f"`{ALLOW}`" for kind, where, line in hits], []
+
+
 def plan_path(slug: str) -> Path:
     p = PLAN_DIR / f"{slug}.md"
     if not p.is_file():
@@ -680,6 +733,12 @@ def main(argv: list[str]) -> int:
             for e in errors:
                 print(f"ERROR: {p.relative_to(ROOT)}: {e}", file=sys.stderr)
                 bad += 1
+        errors, notes = scan_findings(scan_files(targets))
+        for n in notes:
+            print(f"note: {n}")
+        for e in errors:
+            print(f"ERROR: {e}", file=sys.stderr)
+            bad += 1
         print(f"OK: {len(targets)} plan(s) valid" if not bad else f"{bad} error(s)")
         return 1 if bad else 0
 
