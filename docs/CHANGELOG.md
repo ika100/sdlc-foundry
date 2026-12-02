@@ -6,6 +6,22 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.34.2] - 2026-12-02
+
+### Fixed
+
+**`devbox run cluster-up` waits while images still pull, says how to go on when it stops, and no longer prints `compgen: command not found` (#1192, #1193).** The Postgres pre-pull check used `compgen`, which the bash devbox puts on PATH does not have: every run printed an error line and the pre-pull never saw a cluster repo's `rendered/<cluster>/operators/` layout. It now uses a plain glob test. The waits for Traefik's CRD job and for every operator and Argo CD rollout had fixed 240/300 s timeouts and stopped with only kubectl's `timed out waiting for the condition` when registries were slow. They now go on while their namespace makes progress (a pod still pulling or creating, or one more container ready) and fail after `CLUSTER_WAIT_TIMEOUT` seconds without progress (default 300) or `CLUSTER_WAIT_MAX` seconds in all (default 1200). On a timeout cluster-up names the pods that are not ready with their state and image, says to re-run `devbox run cluster-up` (it reuses the cluster), and prints the `kubectl get pods,events` command. **Action:** run `/platform:update` in gitops-app and cluster repos.
+Caused by: #1164
+
+**The reviewer's git calls are no longer denied in an unattended ship (#1194).** In journeys 31 and 32 the `svc:reviewer` of a headless `/component:ship` ran `git -C <repo> diff …` and compound calls with `;` and shell variables; none matches the repo's allowlist (`git diff *`, `cat *`), so each was denied and the review saw no per-file diff. The reviewer now runs one plain command per call from the repo, never `-C`, `;`, `&&` or variables, and a test checks that every git command its prompt shows matches the allowlist of every template. The allowlists stay as they are: a `git -C * diff *` rule would also allow writes such as `git -C . reset --hard diff`. Update the plugins (`/plugin marketplace update`).
+Caused by: unknown
+
+**`plan-check` runs the repo's detect-secrets on the plan, so planner prose no longer fails the plan PR in CI (#1195).** A plan line such as "`PGPASSWORD` from the Secret `<name>`" reads as a Secret Keyword to detect-secrets: `/system:plan` pushed it, and CI's `security (detect-secrets)` check failed the PR, which cost a fix commit and a CI round. Now `devbox run plan-check` (which the planner and `/system:plan` run before the push) runs the same hook, with the repo's baseline and filters, on each plan and its spec's files, and names each flagged line with the fix: reword it, or end a false positive with `<!-- pragma: allowlist secret -->`. The baseline is never rewritten by the check. Update the gitops-app with `/platform:update`.
+Caused by: unknown
+
+**A run-store timeout no longer leaves an unremovable WARNING in a prod promotion PR (#1196).** The prod evidence read the run store once: one timeout or dropped connection wrote "the staging smoke … could not be checked" into the PR body, and nothing could refresh it short of closing the PR. Now the read is tried again with the backoff of the other `gh` calls (10 s doubling to 60 s, up to 5 min), the `--pr` run reuses the records its `--dry-run` preview read in the last 30 minutes instead of reading them again, and `cplat instance promote --refresh-evidence <pr>` reads the records again and replaces the Evidence section of an open prod promotion PR. A PR whose evidence could not be read names that command. A red staging smoke still gives a WARNING.
+Caused by: unknown
+
 ## [5.34.1] - 2026-12-01
 
 ### Fixed
