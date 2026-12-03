@@ -360,6 +360,45 @@ def plan_hash(spec: Spec, meta: dict) -> str:
     return m.group(1) if m else str(meta.get("spec_hash"))
 
 
+# #1218: the files that declare or lock third-party packages, by file name; `*.csproj` by suffix
+DEPENDENCY_FILES = {"pyproject.toml", "uv.lock", "poetry.lock", "package.json", "package-lock.json", "pnpm-lock.yaml",
+                    "yarn.lock", "go.mod", "go.sum", "pom.xml", "build.gradle", "build.gradle.kts", "gradle.lockfile",
+                    "packages.lock.json", "Directory.Packages.props"}
+
+
+def dependency_file(path: str) -> bool:
+    name = str(path).rsplit("/", 1)[-1]
+    return name in DEPENDENCY_FILES or name.endswith(".csproj") or (name.startswith("requirements") and name.endswith(".txt"))
+
+
+def before_tests(task: dict) -> bool:
+    """#1218: a dependency task (only dependency files, no criteria) runs before the acceptance tests that import its packages."""
+    files = task.get("files") or []
+    return (not task.get("repo") and not task.get("covers") and bool(files)
+            and all(dependency_file(f) for f in files))
+
+
+def _dependency_errors(spec: Spec, tasks: list[dict]) -> list[str]:
+    """#1218: a new package is added by a dependency task, never by a task that also writes code, because the acceptance
+    tests run before that code. Plans of a spec that is building or later are left alone, since their tests already ran."""
+    if RANK.get(spec.status, 9) >= RANK["building"]:
+        return []
+    errs = []
+    for t in tasks:
+        files = [str(f) for f in t.get("files") or []]
+        deps = [f for f in files if dependency_file(f)]
+        if t.get("repo") or t.get("done") or not deps or before_tests(t):
+            continue
+        errs.append(f"task {t.get('id', '<no id>')}: {', '.join(deps)} beside code or criteria: move the dependency change "
+                    "into its own task with only those files, `covers: []` and `depends_on: []`, which the build runs "
+                    "before the acceptance tests that import the packages (#1218)")
+    for t in tasks:
+        if before_tests(t) and t.get("depends_on"):
+            errs.append(f"task {t.get('id', '<no id>')}: a dependency task runs before the acceptance tests, so it "
+                        "cannot depend on another task (#1218)")
+    return errs
+
+
 def check_plan(spec: Spec, meta: dict, _body: str) -> list[str]:
     errs: list[str] = []
     for k in ("spec_id", "spec_hash", "tasks"):
@@ -406,6 +445,7 @@ def check_plan(spec: Spec, meta: dict, _body: str) -> list[str]:
         errs.append("human_steps must be a list of non-empty strings")
     for a in sorted(active - covered):
         errs.append(f"{a} is not covered by any task")
+    errs += _dependency_errors(spec, [t for t in tasks if isinstance(t, dict)])
     if errs:
         return errs
     try:

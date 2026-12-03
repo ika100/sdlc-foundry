@@ -69,7 +69,7 @@ def schedule(repo: Path, ref: str) -> dict:
         levels.append([{"tasks": b["tasks"], "parallel": len(b["tasks"]) >= 2} for b in batches])
     hist = replan.history(repo, sp.id)
     open_ids = set(order)
-    return {"spec": sp.id, "done": done, "gitops": gitops,
+    return {"spec": sp.id, "done": done, "gitops": gitops, "before_tests": [t["id"] for t in remaining if specmod.before_tests(t)],
             "replanned": [t for t in replan.replanned_tasks(hist) if t in open_ids],
             "replans": len(hist), "cap": replan.CAP, "levels": levels}
 
@@ -81,6 +81,8 @@ def schedule_text(data: dict) -> str:
             names = ", ".join(f"{t} (re-planned)" if t in data["replanned"] else t for t in b["tasks"])
             rows.append(f"| {i} | {j} | {names} | {'parallel' if b['parallel'] else 'sequential'} |")
     parts = []
+    if data.get("before_tests"):   # #1218: dependency tasks, run at the start of Phase 1
+        parts.append("before tests: " + ", ".join(data["before_tests"]))
     if data["done"]:
         parts.append("done: " + ", ".join(data["done"]))
     if data["gitops"]:
