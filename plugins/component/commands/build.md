@@ -55,6 +55,7 @@ Before the first parallel batch, a probe Agent in a worktree reports `git rev-pa
 - **Done when:** the acceptance tests of its `covers` criteria pass (`cplat quiet test-fast -- <the task's test files>`).
 - "**Hard rule:** never edit, skip or weaken the acceptance tests, because they are the approved criteria. A linter false positive in one gets the linter's line suppression naming the rule, nothing else (spec 160); name the suppressed rules in the commit." A type-only change the type check needs (type annotation, cast or import; no assertion line touched) is allowed, since the build records it.
 - `git rm` of tracked files is allowed (never `-f`), because the allowlist refuses it.
+- Undo a change outside `files` with Edit, never `git checkout` or `git restore`, because unattended runs refuse them.
 - A re-planned task (`replans[].tasks[]` in `cplat component build state <id> --json`, unmerged) → read `${CLAUDE_PLUGIN_ROOT}/references/build-replan.md` and add its text to the prompt.
 - Parallel batch only (`FEATURE_HEAD` = HEAD before the batch): "You are in an isolated worktree. First `cplat component build reset <FEATURE_HEAD>`. Commit locally (`git add` + `git commit -s -m '<type>(<scope>): <title>'`, task id in the body; `-s` is required) before returning. **Hard rule:** do not push or switch branches, because `cplat pr open` pushes after its checks."
 

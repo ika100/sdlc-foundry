@@ -181,3 +181,7 @@ rules:
     text: "Change only these tests so that each fails because the behaviour is missing: <lines>"
     class: practice
     source: spec 205
+  - id: R47
+    text: "Undo a change outside `files` with Edit, never `git checkout` or `git restore`, because unattended runs refuse them."
+    class: experience
+    source: "#1209"

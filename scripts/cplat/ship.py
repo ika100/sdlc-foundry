@@ -477,7 +477,10 @@ def escalate(repo: Path, reason: str, cause: str | None = None, *, command: str 
     cause, message = _coerce_cause(cause)
     if message:
         report.append(message)
-    if cause == "unknown":                     # AC-088.15: a missing or unknown cause is classified by the reason
+    if (denied := escalation_rules.denial(cause, reason)) is not None:   # #1209: the allowlist is the platform's
+        cause = denied.cause
+        report.append(escalation_rules.message(denied))
+    elif cause == "unknown":                     # AC-088.15: a missing or unknown cause is classified by the reason
         classified = escalation_rules.message(escalation_rules.resolve(None, reason))
         if classified:
             report.append(classified)
