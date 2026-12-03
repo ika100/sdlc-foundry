@@ -182,7 +182,7 @@ def next_step(st: dict) -> str:
     }[phase]
 
 
-def describe(st: dict, repo: Path | None = None, next: bool = True) -> str:  # noqa: A002  (the contract names the keyword)
+def describe(st: dict, repo: Path | None = None, next: bool = True, answers: bool = True) -> str:  # noqa: A002  (the contract names the keyword)
     lines = [f"ship {st['spec']}: phase {st['phase']}" + (f" — ESCALATED: {st['escalated']}" if st.get("escalated") else "")]
     lines.append(f"  session: {st['owner']}" if st.get("owner")
                  else f"  session: none (resume with /component:ship {st['spec']} to own the run)")
@@ -200,7 +200,7 @@ def describe(st: dict, repo: Path | None = None, next: bool = True) -> str:  # n
         lines.append(f"  CI fix rounds: {st['fix_rounds']}")
     if st.get("headless") and os.environ.get("CPLAT_HEADLESS") != "1":   # a session of the run itself never hands off (#757)
         lines.append(f"  run process: pid {st['headless'].get('pid')}, log {st['headless'].get('log')}")
-    if st.get("answers"):
+    if answers and st.get("answers"):
         lines.append(f"  answer from the {st['answers'][-1].get('from') or 'system ship'}: {st['answers'][-1]['text']}")
     if repo is not None:
         lines += resume_lines(repo, st)
