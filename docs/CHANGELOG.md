@@ -6,6 +6,16 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.34.3] - 2026-12-03
+
+### Fixed
+
+**A command the unattended allowlist denies now escalates as `platform`, and coders undo a stray change with Edit (#1209).** In journey 33 a headless coder ran `git checkout tests/conftest.py` to undo an import that `lint-fix` had reordered outside its task; the allowlist denied it, the unit escalated, and the coordinator stated cause `environment`, so the platform's own defect was neither filed nor counted. An escalation whose reason names a denied command (Claude Code's `Permission to use … has been denied`, an allowlist that refused a command, a call blocked until someone approves it) is now recorded as `platform` by rule `permission-denied`, also when `environment` was stated, and filed. The coder brief of `/component:build` says to undo a change outside the task's files with Edit, never `git checkout` or `git restore`. The allowlists stay as they are: `git checkout -- *` or `git restore *` would also allow `git checkout -- .`, which discards a coder's uncommitted work. Update the plugins (`/plugin marketplace update`).
+Caused by: unknown
+
+**`cplat system ship wait` reports a held repo at once instead of after the other repos finish (#1210).** In journey 33 the api repo escalated and the driver held it for the person, but the wait kept answering `WAIT: driver still going` until the web repo had shipped, so the api sat idle for 19 minutes. The wait now ends with `HELD: <repo>: <reason> (cause <cause>)`, the repo table and the `cplat system ship repo resume <repo> --answer '…'` line as soon as a repo is held, while the other repos keep running; a later wait does not report the same hold again. `/system:ship` prints it, waits on, and resumes the held repo once the user has answered or fixed it. Update the plugins (`/plugin marketplace update`).
+Caused by: unknown
+
 ## [5.34.2] - 2026-12-02
 
 ### Fixed
