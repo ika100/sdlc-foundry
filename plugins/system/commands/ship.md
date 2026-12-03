@@ -36,7 +36,8 @@ After `phase publish`, `cplat system ship drive`: a detached driver runs them, s
   - `ENTRY:`: build it with `${CLAUDE_PLUGIN_ROOT}/references/ship-entry.md`, then `cplat system ship drive`.
   - `ENDED:`: `cplat system ship drive`.
   - `DONE:`: print the report. `ESCALATED:` or `STOPPED:`: print the result.
-- Never run the verbs of the driver (`cplat system ship next --json`, `repo start`, `repo resume`, `repo hold`, `land`, `phase complete`, `complete`, `finish`), because it applies those rules and a second actor would race it on the state.
+  - `HELD:`: print it and wait again, because the other repos go on; once the user answered or fixed it, run the `repo resume` it prints, since the driver leaves a held repo alone.
+- Never run the verbs of the driver (`cplat system ship next --json`, `repo start`, `repo hold`, `land`, `phase complete`, `complete`, `finish`; `repo resume` only for a `HELD:` repo), because it applies those rules and a second actor would race it on the state.
 
 ## Escalate
 
