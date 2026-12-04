@@ -6,6 +6,22 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.34.4] - 2026-12-04
+
+### Fixed
+
+**A prod promotion PR no longer reuses a stale "no staging smoke record" (#1216).** The run-store read that a promotion preview keeps for its `--pr` run (#1196) was kept even when it found no smoke record, so a staging smoke recorded after the preview, or by `cplat instance verify staging` to fix the warning, stayed hidden for 30 minutes and the PR body got a false WARNING. Now only a read with a green dev and a green staging smoke is kept, and every new ship or verify record of the repo drops it; a retry after a network drop and the reuse of a green read work as before.
+Caused by: #1199
+
+**`cplat component ship start --detach --answer` prints the answer it was given (#1217).** The detaching call printed the last
+answer stored in the run state, which was the answer of the previous resume: the new answer travels only in the headless
+process's environment and is stored once that process starts. Now the hand-off prints `answer passed to the run: <answer>`, never
+an earlier answer, and says `answer not passed` when the run is still running and asks nothing.
+Caused by: #753
+
+**A new package is added by a dependency task that the build runs before the acceptance tests (#1218).** A plan could add a library the acceptance tests import (a database driver, testcontainers) inside a code task, so the red-tests step met `No module named …`, could not add the package itself and had to escalate. `cplat spec check` now refuses a plan that is not yet building when a task lists a manifest or lock file (`pyproject.toml`, `uv.lock`, `package.json`, `go.mod`, `pom.xml`, `*.csproj`, …) beside code or criteria: the package goes into its own task of only those files with `covers: []` and no `depends_on`. `cplat component build schedule` names such tasks on a `before tests:` line, and `/component:build` runs them at the start of Phase 1. Update the plugins (`/plugin marketplace update`).
+Caused by: none
+
 ## [5.34.3] - 2026-12-03
 
 ### Fixed
