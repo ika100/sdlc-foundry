@@ -17,7 +17,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 ```
 ## Release refused: the platform is not released with /component:release
 
-The platform is released through its own procedure: version bumps in .claude-plugin/marketplace.json and each changed plugin's .claude-plugin/plugin.json, the CHANGELOG section, a release PR and a tag. It is described in CONTRIBUTING.md, section Releases.
+The platform has its own release procedure: CONTRIBUTING.md, section Releases.
 
 Release the platform with /platform:release (or cplat platform release).
 ```
@@ -56,13 +56,15 @@ The tag goes on `TAG_COMMIT`, before any release PR merges. The tag job re-tags 
 cplat component release wait --commit <TAG_COMMIT>
 ```
 
-`GREEN:` (exit 0) → tag. `RED:` or `NO RUN:` (exit 1; a Markdown change builds no image) → stop and report it; do not tag, since no image exists to re-tag. `TIMEOUT:` (exit 2) → run the same wait again, at most twice; after the third, stop and report an environment problem (cause `environment`); do not tag, since the run has not shown green. Never write a polling loop on `gh` or `cplat`, because `cplat component release wait` already waits and reruns. Then:
+`GREEN:` (exit 0) → tag. `RED:` or `NO RUN:` (exit 1; a failed run, scan findings, or a Markdown change) → stop and report it; do not tag, since no image would be published. `TIMEOUT:` (exit 2) → run the same wait again, at most twice; after the third, stop and report an environment problem (cause `environment`); do not tag, since the run has not shown green. Never write a polling loop on `gh` or `cplat`, because `cplat component release wait` already waits and reruns. Then:
 
 ```bash
 git tag -a vX.Y.Z <TAG_COMMIT> -m "Release vX.Y.Z"
 git push origin vX.Y.Z
 git switch main && git merge --ff-only origin/main
 ```
+
+Then `cplat component release wait --tag vX.Y.Z` (read as above): on `RED:` or `NO RUN:` stop before Phase 6, report its lines, never report it done or ready for prod, because no X.Y.Z image exists.
 
 Print `## Phase 5 complete — tag vX.Y.Z pushed on <TAG_COMMIT>`.
 
@@ -82,13 +84,13 @@ Then `cplat pr wait <PR URL> --merge` (never a polling loop, since the wait reru
 ## Release Pipeline Complete
 
 Release target: vX.Y.Z on <commit> · Quality, Test (X% coverage), Security gates: PASS (or `Gates: reused CI run <url>`)
-Tag: vX.Y.Z pushed to origin on <commit>
+Tag: vX.Y.Z on <commit>, its image job passed
 Follow-up PR: <URL>: CHANGELOG entry, <VERSION_FILE> → <NEXT_DEV> (or "CHANGELOG only"), merged
 Issues closed: #42, #7 (or "none")
 
 Tagged commit: <commit> — the commit staging runs (sha-<commit>): CI re-tags that image X.Y.Z without a rebuild, so prod gets the digest staging tested (spec 106).
    (without staging: <commit> — main's head: <why from the target>, tagged after its ci run passed.)
-Version: the tagged commit's version file shows the previous development version; the release version is the tag vX.Y.Z. main now carries <NEXT_DEV> from the follow-up PR.
+Version: the tag vX.Y.Z (the tagged commit's file shows the previous development version); main carries <NEXT_DEV> from the follow-up PR.
 ```
 
 ## Rules

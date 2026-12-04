@@ -1,5 +1,6 @@
 """`cplat component release target|wait|gates`: the commit a component release tags (spec 138, #426), the wait for `main`'s
-`ci` run on it before the tag (spec 143), and the decision whether that green run stands in for the release gates (`gates`,
+`ci` run on it before the tag (spec 143; refused when its image scan found fixable HIGH/CRITICAL vulnerabilities, #1177),
+the wait for the pushed tag's own run (`wait --tag`, #1177: the release is done once its image job passed), and the decision whether that green run stands in for the release gates (`gates`,
 spec 186: exit 0 reuse, 1 run them locally, 2 still running).
 
 A release tag never rebuilds: CI gives the `sha-<40>` image of the tagged commit its `X.Y.Z` tags, and prod is refused unless
@@ -203,7 +204,8 @@ def ci_wait(repo: Path, sha: str, timeout: float, interval: float = 10.0, grace:
                 return waits.RED, [f"RED: main's ci run {rid} on {s7} {failed[0]['conclusion']}; do not tag",
                                    *ship.run_logs(repo, [(slug, rid)])]
             if all(r.get("status") == "completed" for r in rs):
-                return waits.REACHED, [f"GREEN: main's ci run on {s7} passed; its image can be tagged"]
+                rid = str(max(rs, key=lambda r: r.get("databaseId") or 0).get("databaseId"))
+                return _scanned(repo, slug, rid, s7)
         elif not known:                           # #614: a commit of another repo has no run here either
             args = ["api", f"repos/{slug}/commits/{sha}", "--jq", ".sha"]
             found = ship.gh(args, cwd=repo, check=False) or ""
@@ -219,6 +221,136 @@ def ci_wait(repo: Path, sha: str, timeout: float, interval: float = 10.0, grace:
         if left <= 0:
             return waits.TIMEOUT, [f"TIMEOUT: main's ci run on {s7} is still running after {int(timeout)}s",
                                    "run the same wait again"]
+        waits.sleep(min(interval, left))
+
+
+# ---------------- the image scan of a ci run (#1177) ----------------
+# main's docker jobs scan the image with exit-code 0 (they only report); the tag's release-image job runs the same scan with
+# exit-code 1. So a finding in main's run means the tag job will fail: `wait` refuses the tag instead of giving GREEN.
+
+SCAN_TOTAL = re.compile(r"\bTotal:\s*(\d+)\s*\(")
+VULN_ID = re.compile(r"\b(CVE-\d{4}-\d{4,}|GHSA(?:-[0-9a-z]{4}){3})\b")
+SEVERE = re.compile(r"\b(HIGH|CRITICAL)\b")
+IMAGE_JOB = re.compile(r"^(docker|release-image)\b")
+SCAN_READ_TRIES = 2
+SCAN_NEXT = ("rebuild on a patched base image (bump the Dockerfile's base image, merge, let staging run the new build), or "
+             "wait for the upstream fix and rebuild; then run /component:release again")
+
+
+def scan_findings(log: str) -> tuple[int, list[str]]:
+    """(findings, their ids in order) in the log of a job that ran the image scan: Trivy's table prints
+    `Total: N (HIGH: h, CRITICAL: c)` per target and one row per finding (only fixable ones: `ignore-unfixed`)."""
+    total = sum(int(m.group(1)) for m in SCAN_TOTAL.finditer(log))
+    ids: list[str] = []
+    for ln in log.splitlines():
+        if SEVERE.search(ln):
+            ids += [i for i in VULN_ID.findall(ln) if i not in ids]
+    return total, ids
+
+
+def image_scan(repo: Path, slug: str, rid: str) -> tuple[int, list[str], str]:
+    """The image scan findings of ci run `rid`: (count, ids, "") or (0, [], why the logs could not be read). A run without an
+    image job has none. A failed read is tried again once, so a network blip does not decide."""
+    import ship
+    import waits
+    err = ""
+    for attempt in range(SCAN_READ_TRIES):
+        if attempt:
+            waits.sleep(5)
+        try:
+            view = _gh_json(repo, ["run", "view", rid, "-R", slug, "--json", "jobs"])
+            jobs = [j for j in view.get("jobs") or []                                    # type: ignore[union-attr]
+                    if IMAGE_JOB.match(j.get("name") or "") and j.get("conclusion") not in (None, "", "skipped")]
+            count, ids = 0, []
+            for j in jobs:
+                ship.GH_ERRORS.pop("run view", None)
+                log = ship.gh(["run", "view", "-R", slug, "--job", str(j["databaseId"]), "--log"], cwd=repo, check=False)
+                failed = ship.GH_ERRORS.get("run view", "")
+                if failed or not log:
+                    raise PlatformError(f"log of job {j.get('name')}: {(failed or 'empty').splitlines()[-1]}")
+                n, found = scan_findings(log)
+                count += n
+                ids += [i for i in found if i not in ids]
+            return count, ids, ""
+        except (PlatformError, AttributeError, KeyError, TypeError) as e:
+            err = str(e)
+    return 0, [], err
+
+
+def _named(count: int, ids: list[str]) -> str:
+    return ", ".join(ids) if ids else f"{count} finding{'s' if count != 1 else ''} (ids not readable from the log)"
+
+
+def _scanned(repo: Path, slug: str, rid: str, s7: str) -> tuple[int, list[str]]:
+    """GREEN for main's passed run `rid`, unless its image scan reported fixable HIGH/CRITICAL findings (RED, no tag)."""
+    import waits
+    green = f"GREEN: main's ci run on {s7} passed; its image can be tagged"
+    count, ids, err = image_scan(repo, slug, rid)
+    if err:
+        return waits.REACHED, [green, f"WARNING: cannot read the image scan of ci run {rid} ({err}); the tag's own scan decides, "
+                                      "so wait for the tag's image job after the tag (cplat component release wait --tag vX.Y.Z)"]
+    if count or ids:
+        return waits.RED, [f"RED: main's ci run {rid} on {s7} passed, but its image scan found fixable HIGH/CRITICAL "
+                           f"vulnerabilities: {_named(count, ids)}; the tag's release-image job runs the same scan with "
+                           "exit-code 1 and would fail, so do not tag",
+                           f"Next: {SCAN_NEXT}. No tag is pushed."]
+    return waits.REACHED, [green]
+
+
+# ---------------- wait --tag: the tag's ci run, which gives the image its X.Y.Z tags (#1177) ----------------
+
+RELEASE_JOB = re.compile(r"^(release-image|publish)\b")
+
+
+def tag_wait(repo: Path, tag: str, timeout: float, interval: float = 10.0,
+             grace: float = NO_RUN_GRACE) -> tuple[int, list[str]]:
+    """Wait for the `ci` run of the pushed tag `tag`: GREEN 0 once it passed (its release-image or publish job made the
+    X.Y.Z artifact), RED 1 when it failed (with the cause and the next step) or never started, TIMEOUT 2."""
+    import ship
+    import waits
+    slug, ver = ship.service_slug(repo), tag.lstrip("v")
+    begin, last = waits.now(), None
+    while True:
+        out = ship.gh(["run", "list", "-R", slug, "--workflow", "ci", "--branch", tag, "--event", "push",
+                       "--json", "databaseId,status,conclusion"], cwd=repo, check=False)
+        try:
+            rs = json.loads(out or "[]")
+        except ValueError:
+            rs = []
+        elapsed = waits.now() - begin
+        if rs:
+            r = max(rs, key=lambda x: x.get("databaseId") or 0)
+            rid, state = str(r.get("databaseId")), r.get("conclusion") or r.get("status")
+            if state != last:
+                print(f"{waits.clock()} {tag}: run {rid}: {state}", file=sys.stderr, flush=True)
+                last = state
+            if r.get("status") == "completed":
+                try:
+                    view = _gh_json(repo, ["run", "view", rid, "-R", slug, "--json", "jobs"])
+                    jobs = [j for j in view.get("jobs") or [] if RELEASE_JOB.match(j.get("name") or "")]  # type: ignore[union-attr]
+                except (PlatformError, AttributeError):
+                    jobs = []
+                names = ", ".join(f"{j.get('name')}: {j.get('conclusion')}" for j in jobs) or "no release-image job read"
+                if r.get("conclusion") == "success":
+                    return waits.REACHED, [f"GREEN: {tag}'s ci run {rid} passed ({names}); the {ver} image (or package) is "
+                                           "published, so the release is ready for prod promotion"]
+                count, ids, _ = image_scan(repo, slug, rid)
+                outl = [f"RED: {tag}'s ci run {rid} {r.get('conclusion')} ({names}); no {ver} image exists, so the release "
+                        "is not done and not ready for prod"]
+                if count or ids:
+                    outl.append(f"Cause: the image scan found fixable HIGH/CRITICAL vulnerabilities: {_named(count, ids)}")
+                    nxt = f"Next: {SCAN_NEXT}, which releases the next version; the tag {tag} stays without an image"
+                else:
+                    nxt = (f"Next: read the log above; a transient failure: `gh run rerun {rid} --failed -R {slug}`, then this "
+                           f"wait again; otherwise fix it on main and run /component:release again (the tag {tag} stays "
+                           "without an image)")
+                return waits.RED, [*outl, *ship.run_logs(repo, [(slug, rid)]), nxt]
+        if not rs and elapsed >= grace:
+            return waits.RED, [f"NO RUN: no ci run for the tag {tag} after {int(grace)}s, so no {ver} image exists; check that "
+                               f"the tag reached GitHub (`git ls-remote --tags origin {tag}`) and its Actions run"]
+        left = timeout - elapsed
+        if left <= 0:
+            return waits.TIMEOUT, [f"TIMEOUT: {tag}'s ci run is still running after {int(timeout)}s", "run the same wait again"]
         waits.sleep(min(interval, left))
 
 
@@ -313,8 +445,10 @@ def main(argv: list[str]) -> int:
     p = sub.add_parser("target", help="the commit to tag (staging's, or main's head without staging) and the version")
     p.add_argument("--repo", default=".")
     p.add_argument("--json", action="store_true")
-    p = sub.add_parser("wait", help="wait for main's ci run on the commit to tag (spec 143)")
-    p.add_argument("--commit", required=True)
+    p = sub.add_parser("wait", help="wait for main's ci run on the commit to tag (spec 143), or for the pushed tag's run (--tag)")
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--commit")
+    g.add_argument("--tag", help="the pushed release tag vX.Y.Z: wait until its release-image (or publish) job passed")
     p.add_argument("--timeout", type=float, default=540.0)
     p.add_argument("--interval", type=float, default=10.0, help=argparse.SUPPRESS)
     p.add_argument("--repo", default=".")
@@ -359,7 +493,10 @@ def main(argv: list[str]) -> int:
         repo = Path(ns.repo).resolve()
 
         def body() -> tuple[int, str]:
-            code, out = ci_wait(repo, ns.commit, ns.timeout, ns.interval)
+            if ns.tag:
+                code, out = tag_wait(repo, "v" + ns.tag.lstrip("v"), ns.timeout, ns.interval)
+            else:
+                code, out = ci_wait(repo, ns.commit, ns.timeout, ns.interval)
             print("\n".join(out), flush=True)
             return code, waits.RESULTS[code]
         return waits.record(repo, "component release wait", body)

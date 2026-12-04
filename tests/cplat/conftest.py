@@ -66,7 +66,7 @@ def _trace_of_every_spec_reads_each_file_once(request, monkeypatch):
     def read_text(self, encoding=None, errors=None, newline=None):
         if encoding is None and newline is None and ROOT in self.parents:
             return read(self, errors)
-        return real_read(self, encoding, errors, newline)
+        return real_read(self, encoding, errors) if newline is None else real_read(self, encoding, errors, newline)  # 3.12: no newline
 
     monkeypatch.setattr(Path, "read_text", read_text)
     monkeypatch.setattr(spec, "_ignored", functools.lru_cache(maxsize=None)(real_ignored))

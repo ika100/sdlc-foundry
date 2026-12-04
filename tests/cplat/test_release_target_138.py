@@ -337,7 +337,6 @@ def test_the_target_output_explains_the_version_file_ac_138_7(comp):  # AC-138.7
     out = run_target(repo)[1]
     line = next(ln for ln in out.splitlines() if ln.startswith("Version file:"))
     assert "pyproject.toml" in line and "0.3.1.dev0" in line and "previous development version" in line
-    # interface: the explanation line cplat prints
     assert "the release version is the tag" in line
 
 
