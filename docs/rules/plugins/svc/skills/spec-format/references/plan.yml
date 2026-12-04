@@ -20,3 +20,8 @@ rules:
     retired: 2026-11-10
     reason: repeats the two-release rule stated earlier in the same item
     benchmark_runs: [20261110T000411Z-cc03e09e, 20261110T000533Z-a616f78e]
+  - id: R5
+    text: "**New packages** come in a task of only manifests and lock files, `covers: []`, because the build runs it before the tests that import them."
+    class: experience
+    source: "#1218"
+    enforced_by: cplat spec check

@@ -29,6 +29,8 @@ One `cplat` call per Bash invocation, output read whole (no `grep`, `head` or `t
 
 `cplat platform runs phase build:tests` (a unit's start sets it); skip if `reviewed acceptance tests for` is committed, since the tests are frozen; only `cplat spec trace <id>` passing → start at the review.
 
+Tasks on the `before tests:` line of `cplat component build schedule <id>` go first (a coder each, `cplat spec task-done <id> <task-id>`, commit), because the tests import their packages.
+
 **tester** (`agents.tester`): "**Acceptance mode.**" + `<project-map>` + the brief: `Criteria` (every active criterion in full, the non-goals), `Contract` (`design.md`'s contract, verbatim), `Commands` (`cplat quiet test-fast`). It writes criterion-tagged tests (a `(smoke)` one also a smoke test, base URL only), confirms they fail because the behaviour is missing, and commits only test files. Then:
 - `cplat spec trace <id>` must pass; else the missing ids go back to the tester once, so that every criterion has a red test.
 - `cplat quiet test-fast`: the new tests fail, nothing else newly fails.
