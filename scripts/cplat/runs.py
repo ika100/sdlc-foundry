@@ -789,6 +789,9 @@ def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, 
             dropped = _buffer_add(rec)
             _active_path(run_id).unlink(missing_ok=True)
             _incomplete_path(run_id).unlink(missing_ok=True)
+        if rec.get("kind") in ("ship", "verify"):   # #1216: a new smoke record makes a kept evidence read of the repo stale
+            with contextlib.suppress(Exception):
+                importlib.import_module("evidence").forget(rec.get("repo"))
     except Exception as e:  # noqa: BLE001
         return _emit(_warning(f"recording failed: {type(e).__name__}: {e}", buffered_count(), dropped))
     problem = None

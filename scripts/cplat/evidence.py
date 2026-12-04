@@ -44,6 +44,8 @@ UNCHECKED = "unchecked: "   # prefix of a warning whose evidence could not be re
 # 10 s doubling to 60 s, for up to NETWORK_RETRY_MAX_WAIT in all) before the evidence says "could not be checked"
 TRANSIENT = re.compile(r"\btime(?:d)?[ -]?out\b|timed out", re.I)
 REUSE_FOR = 30 * 60   # #1196: seconds a store read of the preview (`--dry-run`) is reused by the `--pr` run that follows it
+# #1216: only a read with a green dev and a green staging smoke is kept, and a new ship or verify record of the repo drops it,
+# so a cached "no record" (or red) never hides a smoke recorded after it
 sleep = time.sleep    # tests replace these two
 now = time.time
 
@@ -211,7 +213,32 @@ def _cached(svc_repo: str, shas: set[str]) -> tuple[dict | None, dict | None] | 
     return None
 
 
+def _settled(entry: dict | None) -> bool:
+    return isinstance(entry, dict) and entry.get("outcome") in GREEN
+
+
+def forget(svc_repo: str | None) -> None:
+    """Drop every kept read of `svc_repo`'s records: a new ship or verify record may change them (#1216). Never raises."""
+    if not svc_repo:
+        return
+    try:
+        for f in (runs.state_dir() / "evidence").glob("*.json"):
+            try:
+                if json.loads(f.read_text()).get("repo") == svc_repo:
+                    f.unlink(missing_ok=True)
+            except (OSError, ValueError, AttributeError):
+                continue
+    except OSError:
+        pass
+
+
 def _remember(svc_repo: str, shas: set[str], dev: dict | None, stg: dict | None) -> None:
+    if not (_settled(dev) and _settled(stg)):     # #1216: a missing or red smoke may be followed by a green one: read again
+        try:
+            _cache_file(svc_repo, shas).unlink(missing_ok=True)
+        except OSError:
+            pass
+        return
     try:
         f = _cache_file(svc_repo, shas)
         f.parent.mkdir(parents=True, exist_ok=True)
@@ -226,7 +253,8 @@ def _records(svc_repo: str, shas: set[str], days: int, *, patience: float = 0.0,
     ship records and of `instance verify` records (#422). Records still in this machine's buffer count too (J21-1: a
     network drop left the staging smoke unuploaded, and the prod check missed it); `why` names an unreadable store.
     #1196: a transient failure is read again for up to `patience` seconds; with `reuse`, a successful read of the same
-    records in the last REUSE_FOR seconds (the preview's) is used instead of a new one, and a successful read is kept."""
+    records in the last REUSE_FOR seconds (the preview's) is used instead of a new one, and a successful read with green dev
+    and staging smokes is kept (#1216: a "no record" is never kept, and a new ship or verify record drops the kept read)."""
     store = runs.configured_repo()
     if not store:
         return None, None, "no run store configured: set CPLAT_RUNS_REPO"
