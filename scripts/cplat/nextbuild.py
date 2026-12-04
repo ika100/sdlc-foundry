@@ -20,6 +20,7 @@ from __future__ import annotations
 import datetime
 import re
 import statistics
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import comprelease
@@ -386,6 +387,15 @@ def collect(repo_dir: Path | str, slug: str, shape: str | None, local: dict, ite
     """The `build` object (module docstring); also puts each stopped item's `stop` into `items`."""
     repo_dir = Path(repo_dir)
     st = ds.load(slug)
+    current = ds.build_of(slug)
+    deployable = False
+    if shape and shape not in NOT_COMPONENTS:
+        deployable = bool(_try(src, "repo", [], lambda: core.registry.get(shape)["deployable"], False))
+    tags = _try(src, "repo", [], lambda: _tags(repo_dir), []) if deployable or current else []
+    # #1225: the gitops-app read of the deploy step runs beside the queue's GitHub reads, not after them
+    deploying = ThreadPoolExecutor(max_workers=1) if deployable else None
+    pending = deploying.submit(_try, src, "gitops-app", ["promote", "release"],
+                               lambda: _deploy(repo_dir, shape, items, tags), None) if deploying else None
     policy = _try(src, "dispatcher", ["build"], lambda: dispatch_policy.load(repo_dir), None)
     history = [h for h in st.get("history") or [] if isinstance(h, dict)]
     queue = _try(src, "dispatcher", ["build"], lambda: _queue(repo_dir, policy, history), []) if policy else []
@@ -394,17 +404,13 @@ def collect(repo_dir: Path | str, slug: str, shape: str | None, local: dict, ite
     for item in items:
         if item.get("kind") in ("budget", "escalation", "stuck"):
             item["stop"] = _try(src, "dispatcher", [str(item["kind"])], lambda i=item: stop_of(i, slug, events=events_all), None)
-    current = ds.build_of(slug)
     running = _try(src, "dispatcher", [], lambda: _running(slug, titles), [])
     events = _events(st, current, titles)
     alive = ds.loop_alive(slug)
     deploy: dict | None | bool = False        # False: not a deployable component; None: the gitops-app could not be read
-    deployable = False
-    if shape and shape not in NOT_COMPONENTS:
-        deployable = bool(_try(src, "repo", [], lambda: core.registry.get(shape)["deployable"], False))
-    tags = _try(src, "repo", [], lambda: _tags(repo_dir), []) if deployable or current else []
-    if deployable:
-        deploy = _try(src, "gitops-app", ["promote", "release"], lambda: _deploy(repo_dir, shape, items, tags), None)
+    if pending is not None and deploying is not None:
+        deploy = pending.result()
+        deploying.shutdown(wait=False)
     if not (queue or current or running or isinstance(deploy, dict)):
         return None
     steering = st["steering"]

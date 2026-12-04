@@ -18,6 +18,8 @@ Public API:
   runs, queues or stopped; a first-parent commit that changes only `docs/specs/` is no release change.
 - #921: in a gitops repo the `ship` item of an approved system spec recommends `/system:plan <n>` (no `docs/plan/<id>.md`)
   or `/system:ship <n>` (planned, no system ship run, or a stopped one to resume).
+- #1225: when the repo, runs, github or dispatcher source failed or timed out, no deploy-step item (promote, release step)
+  and no `ship` item is derived from the partial state.
 - `plain(text)`: the plain words of the screen (no dispatcher, slot, unit, claim, escalation or held).
 - `what(item)`, `size_of(criteria)`, `assumption_of(text)`: item descriptions the screen and the questions share.
 
@@ -55,6 +57,7 @@ from core import run
 
 SOURCE_SECONDS = 20
 TOTAL_SECONDS = 60
+PARTIAL_SOURCES = ("repo", "runs", "github", "dispatcher")   # #1225: without them the derived items are not shown
 GROUPS = ("stopped", "specs", "issues", "build", "ship", "release")
 GROUP_OF = {"escalation": "stopped", "stuck": "stopped", "budget": "stopped", "answer": "specs", "approve": "specs",
             "triage": "issues", "build": "build", "ship": "ship", "release": "release", "promote": "release", "review": "release"}
@@ -411,6 +414,9 @@ def _collect(repo_dir: Path) -> dict:
     for e in errors:
         src.fail("dispatcher", e, ["budget", "stuck"])
     config = wait("notifications", "notifications", [], None)
+    # #1225: a repo, runs, github or dispatcher read that failed or timed out leaves a partial state: the deploy step and
+    # the ship items are derived from it (no release items, no running work), so they are left out rather than guessed.
+    partial = any(e["source"] in PARTIAL_SOURCES for e in src.listing())
 
     titles = {sid: str(s.meta.get("title") or "") for sid, s in local.items() if s.meta.get("title")}
     estimates = _estimates(slug, rows, local)
@@ -430,22 +436,25 @@ def _collect(repo_dir: Path) -> dict:
         item["what"] = what(item, titles)
     running, slots = _running(slug, rows, shape, titles, dispatch_doc)
     build = _within("dispatcher", ["build"], lambda: nextbuild.collect(repo_dir, slug, shape, local, items, src), None, deadline, src, flags)
-    items = _with_build(items, build, slug, titles)
-    items += _ship_items(repo_dir, slug, shape, local, items, running, build, titles)
+    partial = partial or any(e["source"] == "dispatcher" and "build" in e["kinds"] for e in src.listing())
+    items = _with_build(items, build, slug, titles, partial)
+    if not partial:
+        items += _ship_items(repo_dir, slug, shape, local, items, running, build, titles)
     items.sort(key=lambda i: i.get("since") or "")
     return {"repo": slug, "shape": shape, "system": doc.get("system"), "items": items, "running": running, "slots": slots,
             "parked": parked, "channels": channels, "estimates": estimates, "abandoned": flags["abandoned"], "build": build,
             "unavailable": [*doc.get("unavailable", []), *src.listing()]}
 
 
-def _with_build(items: list[dict], build: dict | None, slug: str, titles: dict[str, str]) -> list[dict]:
+def _with_build(items: list[dict], build: dict | None, slug: str, titles: dict[str, str], partial: bool = False) -> list[dict]:
     """The items after the build state: the `build:<repo>` item while a queue waits and nothing builds, and in a deployable repo
-    only the item of `deploy.step` (staging promote, release or prod promote; a `needs.json` promote item of the same id kept once)."""
+    only the item of `deploy.step` (staging promote, release or prod promote; a `needs.json` promote item of the same id kept once).
+    `partial` (a source failed, #1225) leaves the deploy step out: it is derived from the release items and the running work."""
     if not build:
         return items
     now = runs._iso(runs.utcnow())
     deploy = build.get("deploy")
-    if isinstance(deploy, dict):
+    if isinstance(deploy, dict) and not partial:
         item = nextbuild.promote_item(slug, deploy, now)
         items = [i for i in items if not (i["kind"] == "release" and deploy.get("step") != "release")]
         if item and (same := next((i for i in items if i["id"] == item["id"]), None)):
