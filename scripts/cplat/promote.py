@@ -380,6 +380,7 @@ def main(argv: list[str]) -> int:
                                  "component's newest release")
 
     repo = Path(ns.repo_dir).resolve()
+    gitops.say_sync(repo)
     app_dir = gitops.find_app(repo, ns.app)
     if ns.smoke:
         return _smoke_staging(ns, repo, app_dir, names)
@@ -417,7 +418,7 @@ def main(argv: list[str]) -> int:
     if ns.versions is not None and (extra := sorted(set(ns.versions) - set(names))):
         raise PlatformError(f"--version names {', '.join(extra)}, which this promotion does not include",
                             hint="name each component once, with its version: --version api=v0.1.0,web=v0.1.0")
-    r = Report(title=f"promote {', '.join(names)}: {frm} → {to} ({app_dir.name})")
+    r = Report(title=f"promote {', '.join(names)}: {frm} → {to} ({app_dir.name})", show_plan=True)
     r.data["environment_limits"] = limit_data
     r.will_do += limit_lines
     plan: list[tuple[str, str]] = []

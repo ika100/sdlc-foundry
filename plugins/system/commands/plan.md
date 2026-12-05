@@ -10,19 +10,13 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 
 ## cplat
 
-Run `cplat` one call per Bash invocation. Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered. First call:
-
-```bash
-cplat shape
-```
-
-Stop when it does not report `shape: gitops-app`, because a component repo plans with `/component:plan`.
+Run `cplat` one call per Bash invocation. Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered.
 
 ## 1. Pre-flight
 
 1. Require an empty `git status --porcelain` and a `plan` recipe in `devbox.json` (else `/platform:update` first), so that the branch holds just the spec and plan.
 2. `git switch -C docs/spec-<spec_id> main`.
-3. `cplat spec check <id> --require approved`; on failure show the fix (`/system:spec approve <NNN>`) and stop. `GITOPS_APP` = `github_org`/`project_name` from `.copier-answers.yml`.
+3. `cplat spec check <id> --require approved --expect-shape gitops-app`: it refuses a component repo (plan with `/component:plan`) and an unapproved spec (fix: `/system:spec approve <NNN>`); show it and stop. `GITOPS_APP` = `github_org`/`project_name` from `.copier-answers.yml`.
 4. If `docs/plan/<spec_id>.md` exists and any repo is `done: true`, the system is partly built: ask before re-planning.
 
 ## 2. Planner
