@@ -48,11 +48,13 @@ def recipe(
     return json.loads(line)
 
 
-def run(template, tmp_path, *args):
+def run(template, tmp_path, *args, pyproject=None):
     work = tmp_path / "repo"
     (work / "scripts").mkdir(parents=True)
     for f in ("deps.sh", "deps_pyproject.py"):
         shutil.copy(TEMPLATES / template / "scripts" / f, work / "scripts" / f)
+    if pyproject is not None:
+        (work / "pyproject.toml").write_text(pyproject)
     bindir = tmp_path / "bin"
     bindir.mkdir()
     (bindir / "uv").write_text(with_prelude(UV))
@@ -107,3 +109,22 @@ def test_findings_report_is_on_the_lock_too(tmp_path, template):
         calls
     )
     assert json.loads(out.read_text())["dependencies"] == [] and req.is_file()
+
+
+WORKSPACE = """[project]
+name = "root"
+version = "0.1.0"
+
+[tool.uv.workspace]
+members = ["app"]
+"""
+
+
+def test_audit_exports_every_workspace_member(tmp_path):
+    # #1244: a uv workspace's root has no dependencies of its own; without --all-packages the export audits nothing
+    for template in PYTHON:
+        proc, calls, _ = run(
+            template, tmp_path / template, recipe(template, "audit"), pyproject=WORKSPACE
+        )
+        assert proc.returncode == 0, proc.stderr
+        assert "--all-packages" in calls[0].split() and "--no-emit-workspace" in calls[0].split(), calls

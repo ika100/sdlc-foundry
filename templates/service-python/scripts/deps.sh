@@ -15,9 +15,12 @@ helper="$here/deps_pyproject.py"
 
 # pip-audit on an export of uv.lock, so the result depends on the repo, not on the Python that runs it (#936)
 locked_audit() {
-  local req rc=0
+  local req rc=0 flags=""
   req="$(mktemp)"
-  if ! uv export --frozen --no-hashes --no-emit-project --all-extras > "$req"; then
+  # #1244: a uv workspace's members are not the root project, so export them too (the lock pins them all)
+  if grep -qsF '[tool.uv.workspace]' pyproject.toml; then flags="--all-packages --no-emit-workspace"; fi
+  # shellcheck disable=SC2086
+  if ! uv export --frozen --no-hashes --no-emit-project --all-extras $flags > "$req"; then
     rm -f "$req"
     echo "audit: uv export of uv.lock failed" >&2
     return 1
