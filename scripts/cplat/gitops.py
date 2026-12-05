@@ -88,11 +88,14 @@ def require_clean(repo: Path) -> None:
         raise PlatformError("the working tree has uncommitted changes", hint="commit or stash first; each operation is one reviewable PR")
 
 
-def sync_main(repo: Path) -> str | None:
+def sync_main(repo: Path, pr: bool = False) -> str | None:
     """Bring the local `main` up to date before a command reads system.yaml, so no `git pull` is run first (journey 35).
 
     On `main` with a clean tree: fetch origin's main and fast-forward. On a clean branch whose every commit was pushed and
     whose remote branch is gone (its PR was merged): switch to `main` first, keeping the branch. Never discards a change.
+    With `pr` (the command opens a pull request, #1241) a clean clone on any other branch switches to `main` too, keeping
+    that branch, so the new PR branch starts at origin/main and not at the branch an earlier PR left; uncommitted changes,
+    or commits on `main` that origin/main lacks, refuse instead of being carried into the PR.
     Returns one line saying what happened, or None when there is nothing to say (no origin, detached, another branch)."""
     def git(*args: str) -> subprocess.CompletedProcess[str]:   # best effort: no network retry, so a dropped network costs no wait
         return subprocess.run(["git", *args], cwd=repo, text=True, capture_output=True, check=False, timeout=60,
@@ -103,15 +106,27 @@ def sync_main(repo: Path) -> str | None:
         if not branch or git("remote", "get-url", "origin").returncode != 0:
             return None
         clean = not git("status", "--porcelain").stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if pr and not clean:
+        raise PlatformError(f"the working tree has uncommitted changes (on {branch}); a --pr command cuts its branch from "
+                            "origin/main and leaves them alone", hint="commit or stash them first; each operation is one reviewable PR")
+    try:
         left = ""
         if branch != "main":
             tracking = f"refs/remotes/origin/{branch}"
-            if not clean or git("rev-parse", "--verify", "-q", tracking).returncode != 0 \
+            if pr:
+                if git("switch", "-q", "main").returncode != 0:
+                    raise PlatformError(f"cannot switch from {branch} to main; a --pr command cuts its branch from origin/main",
+                                        hint="git switch main, then run the command again")
+                left = f" (left {branch}: a --pr command starts from origin/main)"
+            elif not clean or git("rev-parse", "--verify", "-q", tracking).returncode != 0 \
                     or git("rev-list", "--count", f"{tracking}..{branch}").stdout.strip() != "0" \
                     or git("ls-remote", "--exit-code", "--heads", "origin", branch).returncode != 2 \
                     or git("switch", "-q", "main").returncode != 0:
                 return None
-            left = f" (left {branch}: its remote branch is gone)"
+            else:
+                left = f" (left {branch}: its remote branch is gone)"
         if not clean:
             return "local main not updated: the working tree has uncommitted changes"
         if git("fetch", "-q", "origin", "main").returncode != 0:
@@ -119,17 +134,31 @@ def sync_main(repo: Path) -> str | None:
         here, there = (git("rev-parse", "--short", ref).stdout.strip() for ref in ("main", "origin/main"))
         if here == there:
             return f"local main: up to date at {here}{left}"
-        if git("merge", "-q", "--ff-only", "origin/main").returncode != 0:
+        if git("merge-base", "--is-ancestor", "main", "origin/main").returncode != 0 \
+                or git("merge", "-q", "--ff-only", "origin/main").returncode != 0:   # ahead of origin: merge says "up to date"
+            if pr:
+                raise PlatformError(f"local main has commits origin/main lacks{left}; a --pr command would carry them into its PR",
+                                    hint="push them in their own PR, or reset main to origin/main, then run the command again")
             return f"local main not updated: it has commits origin/main lacks{left}"
         return f"local main: fast-forwarded {here}..{there}{left}"
-    except (PlatformError, OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError):
         return None
 
 
-def say_sync(repo: Path) -> None:
+def say_sync(repo: Path, pr: bool = False) -> None:
     """sync_main, its line on stderr (stdout may be JSON)."""
-    if line := sync_main(repo):
+    if line := sync_main(repo, pr):
         print(line, file=sys.stderr, flush=True)
+
+
+def require_at_origin_main(repo: Path) -> None:
+    """Refuse a PR branch that would not start at origin/main (#1241): it would carry another branch's commits."""
+    there = run(["git", "rev-parse", "--verify", "-q", "refs/remotes/origin/main"], cwd=repo, check=False).stdout.strip()
+    here = run(["git", "rev-parse", "HEAD"], cwd=repo, check=False).stdout.strip()
+    if there and here != there:
+        on = run(["git", "branch", "--show-current"], cwd=repo, check=False).stdout.strip() or "a detached HEAD"
+        raise PlatformError(f"the PR branch would start at {on} ({here[:7]}), not at origin/main ({there[:7]}): "
+                            "run `git switch main && git pull --ff-only` first")
 
 
 def scratch_tree(path: Path) -> None:
@@ -175,6 +204,7 @@ def open_pr(repo: Path, branch: str, title: str, body: str) -> str:
     """Create the branch, commit everything under the GENERATED folders, push, and open a PR. Returns the URL. A change left
     outside the commit refuses the PR before the push (#504: CI's render-check would fail on it, the next command on it).
 
+    The branch starts at origin/main (#1241; the command ran sync_main with pr=True first), else the PR is refused.
     A local branch of that name left by a merged PR (its remote branch is gone) is replaced. When a step fails, the clone
     is restored before the error is raised: back on the starting branch, the change discarded, the new local branch deleted
     (spec 142, AC-142.5), so the next run starts clean; a pushed branch is named in the error."""
@@ -185,6 +215,7 @@ def open_pr(repo: Path, branch: str, title: str, body: str) -> str:
             run(["git", "branch", "-q", "-D", branch], cwd=repo)          # stale: its PR was merged and the branch deleted
     created = pushed = False
     try:
+        require_at_origin_main(repo)
         run(["git", "checkout", "-q", "-b", branch], cwd=repo)
         created = True
         for d in GENERATED:

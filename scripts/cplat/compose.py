@@ -219,7 +219,7 @@ def check_remote(slug: str) -> str | None:
 def main(argv: list[str]) -> int:
     ns = build_parser().parse_args(argv)
     repo = Path(ns.repo_dir).resolve()
-    gitops.say_sync(repo)
+    gitops.say_sync(repo, pr=ns.pr and not ns.dry_run)
     app_dir = gitops.find_app(repo, ns.system)
     ans = gitops.answers(repo)
     org = ans.get("github_org", "ika100")

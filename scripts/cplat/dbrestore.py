@@ -466,7 +466,7 @@ def _finish_leftover(ns: argparse.Namespace, name: str, kns: str, ctx: str | Non
 def main(argv: list[str]) -> int:
     ns = build_parser().parse_args(argv)
     repo = Path(ns.repo_dir).resolve()
-    gitops.say_sync(repo)
+    gitops.say_sync(repo, pr=not ns.dry_run)
     app_dir = gitops.find_app(repo, ns.app)
     m = model.load_dir(app_dir)
     ri = check(ns, m)
