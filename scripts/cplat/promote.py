@@ -341,7 +341,10 @@ def _smoke_staging(ns: argparse.Namespace, repo: Path, app_dir: Path, names: lis
             worst = max(worst, 3)
             continue
         print(f"staging smoke of {n} ({clone}):", flush=True)
-        worst = max(worst, smoke.main(["run", "staging", "--repo", str(clone)]))
+        smoke_argv = ["run", "staging", "--repo", str(clone)]
+        if ns.context:                       # #1178: the smoke's cluster check uses the same context as the wait
+            smoke_argv += ["--context", ns.context]
+        worst = max(worst, smoke.main(smoke_argv))
     return worst
 
 
