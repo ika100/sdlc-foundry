@@ -94,8 +94,9 @@ def sync_main(repo: Path) -> str | None:
     On `main` with a clean tree: fetch origin's main and fast-forward. On a clean branch whose every commit was pushed and
     whose remote branch is gone (its PR was merged): switch to `main` first, keeping the branch. Never discards a change.
     Returns one line saying what happened, or None when there is nothing to say (no origin, detached, another branch)."""
-    def git(*args: str) -> subprocess.CompletedProcess[str]:
-        return run(["git", *args], cwd=repo, check=False, timeout=60)
+    def git(*args: str) -> subprocess.CompletedProcess[str]:   # best effort: no network retry, so a dropped network costs no wait
+        return subprocess.run(["git", *args], cwd=repo, text=True, capture_output=True, check=False, timeout=60,
+                              stdin=subprocess.DEVNULL)
 
     try:
         branch = git("branch", "--show-current").stdout.strip()
