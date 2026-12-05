@@ -466,6 +466,7 @@ def _finish_leftover(ns: argparse.Namespace, name: str, kns: str, ctx: str | Non
 def main(argv: list[str]) -> int:
     ns = build_parser().parse_args(argv)
     repo = Path(ns.repo_dir).resolve()
+    gitops.say_sync(repo)
     app_dir = gitops.find_app(repo, ns.app)
     m = model.load_dir(app_dir)
     ri = check(ns, m)
@@ -561,6 +562,8 @@ def main(argv: list[str]) -> int:
             print("\n".join([f"## {r.title}  (dry run - nothing was changed)", *(f"will_do: {s}" for s in r.will_do)]))
         return 0
     gitops.require_clean(repo)
+    if not ns.json:     # the plan a --dry-run prints, so a restore needs no separate preview (journey 35)
+        print("\n".join([f"## {r.title}", *(f"will_do: {s}" for s in r.will_do)]), flush=True)
 
     try:
         backupstate.write_restore_state(app_dir, env, db, new)
