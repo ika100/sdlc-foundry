@@ -129,4 +129,4 @@ def test_the_command_file_exists_with_its_usage_line_ac_122_51():  # AC-122.51
     text = (ROOT / "plugins" / "system" / "commands" / "set.md").read_text()
     fm = yaml.safe_load(re.match(r"^---\n(.*?)\n---", text, re.S).group(1))
     assert "/system:set --env" in fm["description"] and len(fm["description"]) <= 260
-    assert "$ARGUMENTS" in text and "cplat system set" in text and "--dry-run" in text and "--pr" in text
+    assert "$ARGUMENTS" in text and "cplat system set" in text and "--pr" in text

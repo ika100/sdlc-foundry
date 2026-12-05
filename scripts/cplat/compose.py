@@ -219,6 +219,7 @@ def check_remote(slug: str) -> str | None:
 def main(argv: list[str]) -> int:
     ns = build_parser().parse_args(argv)
     repo = Path(ns.repo_dir).resolve()
+    gitops.say_sync(repo)
     app_dir = gitops.find_app(repo, ns.system)
     ans = gitops.answers(repo)
     org = ans.get("github_org", "ika100")
@@ -249,7 +250,7 @@ def main(argv: list[str]) -> int:
     for cname in ns.consumes:
         if cname not in declared_apis:
             raise PlatformError(f"--consumes {cname}: no component is the provider of this API", hint=f"declare it first with --provides {cname}[:TYPE] on the component that serves it")
-    r = Report(title=f"component {ns.action}: {', '.join(ns.services)} ({app_dir.name})")
+    r = Report(title=f"component {ns.action}: {', '.join(ns.services)} ({app_dir.name})", show_plan=True)
     names: list[str] = []
 
     if ns.action == "add":

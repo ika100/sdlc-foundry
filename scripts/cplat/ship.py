@@ -8,8 +8,8 @@ It needs no branch protection or auto-merge, so it works for private repos on Gi
                                          (--unit: a unit session's start; first the shape, last the unit line and its briefing, spec 211)
                                          (--system-dir: /system:ship only, links the run to a system ship, spec 097)
   cplat component ship status [--json]             the state of the current run
-  cplat component ship unit [--json]               in a unit session ($CPLAT_UNIT): the shape, where the run stands, is the unit
-                                         at its checkpoint, and its briefing (specs 131, 211)
+  cplat component ship unit [--brief] [--json]     in a unit session ($CPLAT_UNIT): the shape, where the run stands, is the unit
+                                         at its checkpoint; --brief adds its briefing (specs 131, 211; --json always has it)
   cplat component ship phase <phase>               record progress (plan, build, pr, land, deploy, done)
   cplat component ship pr --title T --body-file F [--no-spec]   check the title and the spec rule, run `devbox run ci`, push and open (or reuse) its PR
   cplat component ship gitops prepare <task>       a checkout of a gitops task's repo on spec/<spec>-<task> (spec 076)
@@ -2366,18 +2366,18 @@ def _unit_tail(repo: Path, unit: str, command: str, data: dict | None) -> dict:
     return {"lines": lines, "commit": commit, "why": why, "next": nxt, "briefing": text, "reason": reason}
 
 
-def _print_unit(repo: Path, unit: str, head: list[str], tail: dict) -> None:
-    """Print the parts of a unit start in their order, then set the unit-start marker."""
+def _print_unit(repo: Path, unit: str, head: list[str], tail: dict, brief: bool = True) -> None:
+    """Print the parts of a unit start in their order (the briefing only with `brief`), then set the unit-start marker."""
     text, reason = tail["briefing"], tail["reason"]
     last = text.rstrip("\n") if text is not None else \
         f"briefing unavailable: {reason}; read the build instructions and the unit-mode reference in full"
-    print("\n".join([*head, *tail["lines"], "", last]))
+    print("\n".join([*head, *tail["lines"], *(["", last] if brief else [])]))
     runs.unit_started(repo, unit)
 
 
-def unit_command(repo: Path, as_json: bool) -> int:
+def unit_command(repo: Path, as_json: bool, brief: bool = False) -> int:
     """`ship unit`: the shape, where the run stands, whether the session's own unit ($CPLAT_UNIT) reached its checkpoint,
-    and its briefing (specs 131, 211). Read-only apart from the unit-start marker."""
+    and with `brief` its briefing (specs 131, 211; once per session, j35). Read-only apart from the unit-start marker."""
     import briefing
     import shapecmd
     unit = os.environ.get("CPLAT_UNIT")
@@ -2404,7 +2404,7 @@ def unit_command(repo: Path, as_json: bool) -> int:
     if data is not None:
         status = (describe(st, repo).splitlines() if st and st.get("spec") == data["spec"]
                   else [f"build {data['spec']}:", *units.describe_lines(repo)])
-    _print_unit(repo, unit, ["shape: " + json.dumps(shape), *status], tail)
+    _print_unit(repo, unit, ["shape: " + json.dumps(shape), *status], tail, brief)
     return 0
 
 
@@ -2555,6 +2555,8 @@ def main(argv: list[str]) -> int:
     sub.add_parser("gate")
     p = sub.add_parser("unit")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--brief", action="store_true", help="also print the unit's briefing (a build unit's first call; "
+                   "`ship start --unit` prints it in a ship)")
     ns = ap.parse_args(argv)
     repo = Path(ns.repo).resolve()
 
@@ -2584,7 +2586,7 @@ def main(argv: list[str]) -> int:
             return ship_handoff.detach(repo, ns)
         return start_plain(repo, ns)
     if ns.cmd == "unit":
-        return unit_command(repo, ns.json)
+        return unit_command(repo, ns.json, ns.brief)
     if ns.cmd == "wait":
         return _wait_command(Path(ns.wait_repo).resolve() if ns.wait_repo else repo, ns)
     if ns.cmd == "status":
