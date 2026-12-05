@@ -131,6 +131,7 @@ def restore(repo: Path, before: dict[Path, bytes]) -> None:
 def main(argv: list[str]) -> int:
     ns = build_parser().parse_args(argv)
     repo = Path(ns.repo_dir).resolve()
+    gitops.say_sync(repo)
     app_dir = gitops.find_app(repo, ns.system)
     localport.use_repo(repo)
     y, data = gitops.load(app_dir)

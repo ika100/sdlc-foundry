@@ -439,6 +439,16 @@ def gates(repo: Path, sha: str, timeout: float, interval: float = 10.0, now: dat
     return 0, _decision(True, None, info, jobs, line)
 
 
+def shape_route(repo: Path) -> dict:
+    """`cplat shape`'s routing (shape, plugin, deployable, library, agents), so the release needs no `cplat shape` call
+    first (journey 35); {"error": …} when the shape does not resolve."""
+    import shapecmd
+    try:
+        return shapecmd.route(repo)
+    except PlatformError as e:
+        return {"error": str(e) + (f" ({e.hint})" if getattr(e, "hint", None) else "")}
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="cplat component release", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -500,8 +510,9 @@ def main(argv: list[str]) -> int:
             print("\n".join(out), flush=True)
             return code, waits.RESULTS[code]
         return waits.record(repo, "component release wait", body)
-    d = target(Path(ns.repo).resolve())
-    print(json.dumps({**d, "lines": lines(d)}, indent=2) if ns.json else "\n".join(lines(d)))
+    repo = Path(ns.repo).resolve()
+    d = target(repo)
+    print(json.dumps({**d, "route": shape_route(repo), "lines": lines(d)}, indent=2) if ns.json else "\n".join(lines(d)))
     return 0 if d["ok"] else 1
 
 

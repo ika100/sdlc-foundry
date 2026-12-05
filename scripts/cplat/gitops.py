@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 from ruamel.yaml import YAML
@@ -85,6 +86,49 @@ def rendered_changes(repo: Path) -> list[str]:
 def require_clean(repo: Path) -> None:
     if run(["git", "status", "--porcelain"], cwd=repo).stdout.strip():
         raise PlatformError("the working tree has uncommitted changes", hint="commit or stash first; each operation is one reviewable PR")
+
+
+def sync_main(repo: Path) -> str | None:
+    """Bring the local `main` up to date before a command reads system.yaml, so no `git pull` is run first (journey 35).
+
+    On `main` with a clean tree: fetch origin's main and fast-forward. On a clean branch whose every commit was pushed and
+    whose remote branch is gone (its PR was merged): switch to `main` first, keeping the branch. Never discards a change.
+    Returns one line saying what happened, or None when there is nothing to say (no origin, detached, another branch)."""
+    def git(*args: str) -> subprocess.CompletedProcess[str]:
+        return run(["git", *args], cwd=repo, check=False, timeout=60)
+
+    try:
+        branch = git("branch", "--show-current").stdout.strip()
+        if not branch or git("remote", "get-url", "origin").returncode != 0:
+            return None
+        clean = not git("status", "--porcelain").stdout.strip()
+        left = ""
+        if branch != "main":
+            tracking = f"refs/remotes/origin/{branch}"
+            if not clean or git("rev-parse", "--verify", "-q", tracking).returncode != 0 \
+                    or git("rev-list", "--count", f"{tracking}..{branch}").stdout.strip() != "0" \
+                    or git("ls-remote", "--exit-code", "--heads", "origin", branch).returncode != 2 \
+                    or git("switch", "-q", "main").returncode != 0:
+                return None
+            left = f" (left {branch}: its remote branch is gone)"
+        if not clean:
+            return "local main not updated: the working tree has uncommitted changes"
+        if git("fetch", "-q", "origin", "main").returncode != 0:
+            return f"local main not updated: fetching origin failed{left}"
+        here, there = (git("rev-parse", "--short", ref).stdout.strip() for ref in ("main", "origin/main"))
+        if here == there:
+            return f"local main: up to date at {here}{left}"
+        if git("merge", "-q", "--ff-only", "origin/main").returncode != 0:
+            return f"local main not updated: it has commits origin/main lacks{left}"
+        return f"local main: fast-forwarded {here}..{there}{left}"
+    except (PlatformError, OSError, subprocess.SubprocessError):
+        return None
+
+
+def say_sync(repo: Path) -> None:
+    """sync_main, its line on stderr (stdout may be JSON)."""
+    if line := sync_main(repo):
+        print(line, file=sys.stderr, flush=True)
 
 
 def scratch_tree(path: Path) -> None:

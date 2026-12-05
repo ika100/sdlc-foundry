@@ -1633,6 +1633,7 @@ def main(argv: list[str]) -> int:
     p = sub.add_parser("check", help="validate specs and plans (all if none given)")
     p.add_argument("ids", nargs="*")
     p.add_argument("--require", choices=list(RANK))
+    p.add_argument("--expect-shape", metavar="SHAPE", help="refuse a repo of another shape (a command's first call)")
     p = sub.add_parser("adr-next", help="the next ADR number no pushed branch or open PR uses (#337)")
     p.add_argument("--offline", action="store_true", help="do not ask GitHub for open PRs")
     p = sub.add_parser("approve", help="check a draft and set it approved")
@@ -1727,6 +1728,9 @@ def main(argv: list[str]) -> int:
         else:
             specs, bad = scan(root)
         shape = repo_shape(root)
+        if ns.expect_shape and shape != ns.expect_shape:     # journey 35: the check is the first call, so no `cplat shape`
+            print(f"ERROR: this is a {shape or 'shape-less'} repo, not {ns.expect_shape}")
+            return 1
         results = {s.id: check(s, require=ns.require, shape=shape) for s in specs}
         results.update({b.id: [b.one_line()] for b in bad})
         import adr

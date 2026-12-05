@@ -12,7 +12,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 
 ## Phase 0 — Shape dispatch
 
-`cplat shape`: JSON with `shape`, `plugin`, `deployable`, `library`, `agents` (spawn each role with that type; skip a missing one). `unsupported` → stop and show it. If `agents` has no `release` role (shape `platform`), stop before anything changes and print:
+`cplat component release target --json` (it fetches `origin` itself): `route` has `shape`, `plugin`, `deployable`, `library`, `agents` (spawn each role with that type; skip a missing one). `unsupported` or `error` → stop and show it. If `agents` has no `release` role (shape `platform`), stop before anything changes and print:
 
 ```
 ## Release refused: the platform is not released with /component:release
@@ -26,7 +26,7 @@ Agents: tester `agents.tester`, release `agents.release` (ADR-012). Skip the ima
 
 ## Phase 1 — Release target
 
-`cplat component release target --json`: show its `lines` verbatim. Exit 1 (`REFUSED:`, names the next step): **stop**, run no gate, tag or PR. Otherwise read from the same result: `commit` (`TAG_COMMIT`), `source` (`staging` or `main`), `version` (`VERSION`), `previous` (`PREVIOUS`, empty for the first release), `version_file.file` and `.next` (`VERSION_FILE`, `NEXT_DEV`; both `none` when `version_file` is null). Use these values throughout; never compute a version or pick another commit, because the tag, the gates and the staged image must name one commit.
+Its `lines`: show them verbatim. Exit 1 (`REFUSED:`, names the next step): **stop**, run no gate, tag or PR. Otherwise read from the same result: `commit` (`TAG_COMMIT`), `source` (`staging` or `main`), `version` (`VERSION`), `previous` (`PREVIOUS`, empty for the first release), `version_file.file` and `.next` (`VERSION_FILE`, `NEXT_DEV`; both `none` when `version_file` is null). Use these values throughout; never compute a version or pick another commit, because the tag, the gates and the staged image must name one commit.
 
 `git status --porcelain` must be empty so that the gates check only what is released (else stop: "Working tree has uncommitted changes — commit or stash before releasing."). Then `git switch --detach <TAG_COMMIT>`.
 
