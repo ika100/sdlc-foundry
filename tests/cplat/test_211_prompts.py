@@ -33,7 +33,7 @@ def test_the_ship_instructions_start_a_unit_session_with_one_call_ac_211_6():  #
 
 def test_the_build_instructions_start_a_unit_session_with_ship_unit_ac_211_6():  # AC-211.6
     text = BUILD.read_text()
-    assert "cplat component ship unit" in text  # interface: the command a unit session of a build starts with (design section 7)
+    assert "cplat component ship unit --brief" in text
 
 
 NEGATION = r"\b(no|not|never|without|instead of)\b"
