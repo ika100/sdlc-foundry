@@ -210,6 +210,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [225-reader-docs-whose-samples-run-and-that](specs/225-reader-docs-whose-samples-run-and-that/spec.md) — Reader docs whose samples run and that read well | P1 | done | 12 |  |
 | [227-cluster-extras-hand-written-argo-cd](specs/227-cluster-extras-hand-written-argo-cd/spec.md) — Cluster extras (hand-written Argo CD applications) in a cluster repo | P1 | done | 9 |  |
 | [228-external-components-set-namespace-and](specs/228-external-components-set-namespace-and/spec.md) — External components set namespace and CRDs per environment | P1 | done | 9 |  |
+| [232-accepted-vulnerabilities-at-release](specs/232-accepted-vulnerabilities-at-release/spec.md) — Accepted vulnerabilities at release | P1 | done | 8 | #1224 |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |
 | [036-plans-are-approved-before-they-are-built](specs/036-plans-are-approved-before-they-are-built/spec.md) — Plans are approved before they are built | P2 | superseded | 4 |  |

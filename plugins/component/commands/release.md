@@ -6,7 +6,7 @@ You are the **release orchestrator**: target, gates, tag, follow-up PR, issues, 
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 
-**What is tagged (spec 138):** the commit staging runs (CI re-tags its `sha-<40>` image `X.Y.Z` without a rebuild, spec 106); without staging (a library, or no gitops-app link) `main`'s head.
+**What is tagged (spec 138):** the commit staging runs (CI re-tags its `sha-<40>` image `X.Y.Z`, spec 106); without staging (a library, or no gitops-app link) `main`'s head.
 
 **Arguments:** $ARGUMENTS (none expected; ignore any).
 
@@ -22,7 +22,7 @@ The platform has its own release procedure: CONTRIBUTING.md, section Releases.
 Release the platform with /platform:release (or cplat platform release).
 ```
 
-Agents: tester `agents.tester`, release `agents.release` (ADR-012). Skip the image scan in Phase 4 when `deployable` is false.
+Agents: tester `agents.tester`, release `agents.release`. Skip the image scan in Phase 4 when `deployable` is false.
 
 ## Phase 1 — Release target
 
@@ -70,13 +70,13 @@ Print `## Phase 5 complete — tag vX.Y.Z pushed on <TAG_COMMIT>`.
 
 ## Phase 6 — Follow-up PR: CHANGELOG and next development version
 
-**release agent**: "Write the follow-up of the tagged release. VERSION=<VERSION>, PREVIOUS=<PREVIOUS>, TAG_COMMIT=<TAG_COMMIT>, VERSION_FILE=<VERSION_FILE>, NEXT_DEV=<NEXT_DEV>. Start from `origin/main`, add the CHANGELOG.md entry for VERSION (the commits `PREVIOUS..VERSION`), set NEXT_DEV in VERSION_FILE (skip when `none`), commit on `release/VERSION`, push it and open the PR. **Hard rule:** never tag, commit to main or force-push, because GitHub Free has no branch protection."
+**release agent**: "Write the follow-up of the tagged release. VERSION=<VERSION>, PREVIOUS=<PREVIOUS>, TAG_COMMIT=<TAG_COMMIT>, VERSION_FILE=<VERSION_FILE>, NEXT_DEV=<NEXT_DEV>. Start from `origin/main`, add the CHANGELOG.md entry for VERSION (the commits `PREVIOUS..VERSION`; `### Accepted vulnerabilities`: the wait's `ACCEPTED:` line, if any), set NEXT_DEV in VERSION_FILE (skip when `none`), commit on `release/VERSION`, push it and open the PR. **Hard rule:** never tag, commit to main or force-push, because GitHub Free has no branch protection."
 
 Then `cplat pr wait <PR URL> --merge` (never a polling loop, since the wait reruns a stuck check). The follow-up commit stays untagged (a later release ignores `chore(release): …`). If either fails, the release stays tagged: report it and the PR. Print `## Phase 6 complete — follow-up PR merged: <URL>`.
 
 ## Phase 7 — Linked issues
 
-`cplat component release issues --version <VERSION>`; show its lines. `cplat` posts the milestone comment and closes the open issues itself, without asking, and prints the `## Phase 7 complete — …` line.
+`cplat component release issues --version <VERSION>`; show its lines. `cplat` posts the milestone comment and closes the open issues itself and prints the `## Phase 7 complete — …` line.
 
 ## Final Summary
 
@@ -88,8 +88,8 @@ Tag: vX.Y.Z on <commit>, its image job passed
 Follow-up PR: <URL>: CHANGELOG entry, <VERSION_FILE> → <NEXT_DEV> (or "CHANGELOG only"), merged
 Issues closed: #42, #7 (or "none")
 
-Tagged commit: <commit> — the commit staging runs (sha-<commit>): CI re-tags that image X.Y.Z without a rebuild, so prod gets the digest staging tested (spec 106).
-   (without staging: <commit> — main's head: <why from the target>, tagged after its ci run passed.)
+Tagged commit: <commit> — the commit staging runs (sha-<commit>): CI re-tags that image X.Y.Z, so prod gets the digest staging tested (spec 106).
+   (without staging: <commit> — main's head: <why from the target>, tagged after its ci run.)
 Version: the tag vX.Y.Z (the tagged commit's file shows the previous development version); main carries <NEXT_DEV> from the follow-up PR.
 ```
 
