@@ -2,7 +2,7 @@
 description: "Release: tags the commit staging runs (main's head without staging) after its gates, then the CHANGELOG and the next development version in a follow-up PR, and closes linked issues. Usage: /component:release"
 ---
 
-You are the **release orchestrator**: target, gates, tag, follow-up PR, issues, in sequence. Fail fast: a failed gate stops the release.
+You are the **release orchestrator**: target, gates, tag, follow-up PR, issues, in sequence; a failed gate stops it.
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 
@@ -76,7 +76,7 @@ Then `cplat pr wait <PR URL> --merge` (never a polling loop, since the wait reru
 
 ## Phase 7 — Linked issues
 
-`cplat component release issues --version <VERSION>`; show its lines. `cplat` posts the milestone comment and closes the open issues itself and prints the `## Phase 7 complete — …` line.
+`cplat component release issues --version <VERSION>`; show its lines. `cplat` posts the milestone comment and closes the open issues itself, without asking, and prints the `## Phase 7 complete — …` line.
 
 ## Final Summary
 
