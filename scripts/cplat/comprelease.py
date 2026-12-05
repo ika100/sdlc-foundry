@@ -205,7 +205,7 @@ def ci_wait(repo: Path, sha: str, timeout: float, interval: float = 10.0, grace:
                                    *ship.run_logs(repo, [(slug, rid)])]
             if all(r.get("status") == "completed" for r in rs):
                 rid = str(max(rs, key=lambda r: r.get("databaseId") or 0).get("databaseId"))
-                return _scanned(repo, slug, rid, s7)
+                return _scanned(repo, slug, rid, s7, sha)
         elif not known:                           # #614: a commit of another repo has no run here either
             args = ["api", f"repos/{slug}/commits/{sha}", "--jq", ".sha"]
             found = ship.gh(args, cwd=repo, check=False) or ""
@@ -234,7 +234,9 @@ SEVERE = re.compile(r"\b(HIGH|CRITICAL)\b")
 IMAGE_JOB = re.compile(r"^(docker|release-image)\b")
 SCAN_READ_TRIES = 2
 SCAN_NEXT = ("rebuild on a patched base image (bump the Dockerfile's base image, merge, let staging run the new build), or "
-             "wait for the upstream fix and rebuild; then run /component:release again")
+             "wait for the upstream fix and rebuild, or, after a review shows the finding does not affect this app, accept it "
+             "in .trivyignore.yaml (id, statement, expired_at at most 30 days ahead; spec 232), merge and let staging run that "
+             "build; then run /component:release again")
 
 
 def scan_findings(log: str) -> tuple[int, list[str]]:
@@ -281,20 +283,31 @@ def _named(count: int, ids: list[str]) -> str:
     return ", ".join(ids) if ids else f"{count} finding{'s' if count != 1 else ''} (ids not readable from the log)"
 
 
-def _scanned(repo: Path, slug: str, rid: str, s7: str) -> tuple[int, list[str]]:
+def _scanned(repo: Path, slug: str, rid: str, s7: str, sha: str = "") -> tuple[int, list[str]]:
     """GREEN for main's passed run `rid`, unless its image scan reported fixable HIGH/CRITICAL findings (RED, no tag)."""
+    import accepted
     import waits
     green = f"GREEN: main's ci run on {s7} passed; its image can be tagged"
+    entries, problems = accepted.parse(accepted.at_commit(repo, sha) if sha else None, accepted.today())
+    if problems:                       # spec 232: the tag's release-image job checks the same file and would fail
+        return waits.RED, [f"RED: {accepted.FILE} on {s7} has entries the tag's release-image job refuses, so do not tag:",
+                           *[f"  {p}" for p in problems],
+                           f"Next: fix the finding or renew the review in {accepted.FILE} on main, let staging run that "
+                           "build, then run /component:release again. No tag is pushed."]
+    known = {e.id for e in entries}
+    tail = [accepted.summary(entries)] if entries else []
     count, ids, err = image_scan(repo, slug, rid)
     if err:
-        return waits.REACHED, [green, f"WARNING: cannot read the image scan of ci run {rid} ({err}); the tag's own scan decides, "
-                                      "so wait for the tag's image job after the tag (cplat component release wait --tag vX.Y.Z)"]
-    if count or ids:
+        return waits.REACHED, [green, *tail, f"WARNING: cannot read the image scan of ci run {rid} ({err}); the tag's own scan "
+                                             "decides, so wait for the tag's image job after the tag (cplat component release "
+                                             "wait --tag vX.Y.Z)"]
+    blocking = [i for i in ids if i not in known]
+    if blocking or (count and not ids):
         return waits.RED, [f"RED: main's ci run {rid} on {s7} passed, but its image scan found fixable HIGH/CRITICAL "
-                           f"vulnerabilities: {_named(count, ids)}; the tag's release-image job runs the same scan with "
+                           f"vulnerabilities: {_named(count, blocking)}; the tag's release-image job runs the same scan with "
                            "exit-code 1 and would fail, so do not tag",
                            f"Next: {SCAN_NEXT}. No tag is pushed."]
-    return waits.REACHED, [green]
+    return waits.REACHED, [green, *tail]
 
 
 # ---------------- wait --tag: the tag's ci run, which gives the image its X.Y.Z tags (#1177) ----------------
@@ -473,7 +486,21 @@ def main(argv: list[str]) -> int:
     p.add_argument("--previous")
     p.add_argument("--repo", default=".")
     p.add_argument("--json", action="store_true")
+    p = sub.add_parser("accepted", help="check .trivyignore.yaml, the accepted vulnerabilities, and list them (spec 232)")
+    p.add_argument("--commit", help="read the file at this commit (default: the working tree)")
+    p.add_argument("--today", help=argparse.SUPPRESS)
+    p.add_argument("--repo", default=".")
+    p.add_argument("--json", action="store_true")
     ns = ap.parse_args(argv)
+    if ns.cmd == "accepted":
+        import accepted
+        today = datetime.strptime(ns.today, "%Y-%m-%d").date() if ns.today else accepted.today()
+        entries, problems = accepted.parse(accepted.at_commit(Path(ns.repo).resolve(), ns.commit), today)
+        if ns.json:
+            print(json.dumps({"ok": not problems, "accepted": [e.data() for e in entries], "problems": problems}, indent=2))
+        else:
+            print("\n".join(accepted.lines(entries, problems)))
+        return 1 if problems else 0
     if ns.cmd == "issues":
         import milestones_release as mr
         repo, version = Path(ns.repo).resolve(), "v" + ns.version.lstrip("v")

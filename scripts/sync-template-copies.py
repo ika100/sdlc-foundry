@@ -28,6 +28,9 @@ COPIES: list[tuple[Path, Path]] = [
               "library-dotnet",
               "library-java")
 ] + [
+    (TEMPLATES / "service-python" / "scripts" / "accepted-cves.sh", TEMPLATES / t / "scripts" / "accepted-cves.sh")   # spec 232
+    for t in ("service-go", "service-java", "web-nextjs", "service-typescript", "service-dotnet")
+] + [
     (TEMPLATES / "service-dotnet" / name, TEMPLATES / "library-dotnet" / name)   # spec 221: one .NET deps recipe and style
     for name in ("scripts/deps.sh", ".editorconfig")
 ] + [
