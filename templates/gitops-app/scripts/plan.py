@@ -104,6 +104,8 @@ SETTING_KEY = re.compile(r"\b(replicas|host|resources|env)\b", re.I)
 KNOWN_RESOURCES = {"postgres"}                                  # `resource add postgres` needs no --type
 RESOURCE_TYPES = {"database", "bucket", "cache", "broker"}
 RESOURCE_NAME = re.compile(r"[a-z][a-z0-9-]{0,40}")
+SERVICE_PORT = 80   # #1240: render.py's SERVICE_PORT, the port of every component's Service (targetPort: the container port)
+SERVICE_URL = re.compile(r"https?://([a-z0-9][a-z0-9-]*)((?:\.[a-z0-9-]+)?(?:\.svc(?:\.cluster\.local)?)?):(\d+)")
 
 
 def known_components() -> set[str]:
@@ -111,6 +113,17 @@ def known_components() -> set[str]:
     for f in (ROOT / "applications").glob("*/system.yaml"):
         comps = (yaml.safe_load(f.read_text()) or {}).get("components")
         names |= set(comps) if isinstance(comps, dict) else set()
+    return names
+
+
+def known_services() -> set[str]:
+    """The components of system.yaml that get a rendered Service: not libraries, not external packages (#1240)."""
+    names: set[str] = set()
+    for f in (ROOT / "applications").glob("*/system.yaml"):
+        comps = (yaml.safe_load(f.read_text()) or {}).get("components")
+        for n, c in (comps.items() if isinstance(comps, dict) else []):
+            if not isinstance(c, dict) or (c.get("type") != "library" and "external" not in c):
+                names.add(n)
     return names
 
 
@@ -165,6 +178,18 @@ def check_gitops(rid: str, ops, components: set[str]) -> list[str]:
             errs.append(f"repo {rid}: gitops operation 'resources' takes requests/limits of cpu and memory as quantities "
                         "(e.g. {requests: {cpu: 100m}})")
     return errs
+
+
+def check_service_urls(text: str, components: set[str]) -> list[str]:
+    """#1240: a component calls another one in the cluster at http://<component>; its container port is not reachable
+    through the Service, so a URL with it in the plan (contract or `env` operation) would time out in every environment."""
+    errs = []
+    for m in SERVICE_URL.finditer(text):
+        name, port = m.group(1), int(m.group(3))
+        if name in components and port != SERVICE_PORT:
+            errs.append(f"{m.group(0)}: the Service of {name} listens on port {SERVICE_PORT}; write http://{name}, "
+                        "the in-cluster address of every component (#1240)")
+    return list(dict.fromkeys(errs))
 
 
 def _resources_ok(res) -> bool:
@@ -611,6 +636,8 @@ def check_all(path: Path) -> tuple[list[str], list[str]]:
         except ValueError as e:
             errs.append(str(e))
     late += check_contract(meta, body)
+    if meta["status"] not in FINISHED:
+        errs += check_service_urls(path.read_text(), known_services() | {i for i in ids if isinstance(i, str)})
     if meta["status"] == "completed" and not all(r.get("done") for r in repos):
         errs.append("status is completed but not every repo is done")
     if meta["status"] in FINISHED:
