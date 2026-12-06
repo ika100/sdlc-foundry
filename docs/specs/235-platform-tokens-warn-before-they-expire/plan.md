@@ -10,6 +10,7 @@ tasks:
     covers: [AC-235.1, AC-235.2, AC-235.3, AC-235.4, AC-235.5, AC-235.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: "Template token check: tokens.yml and token-check.sh in every holder"
     files: [templates/gitops-app/scripts/token-check.sh, templates/cluster-gitops/scripts/token-check.sh, templates/service-python/scripts/token-check.sh, templates/service-go/scripts/token-check.sh, templates/service-java/scripts/token-check.sh, templates/service-dotnet/scripts/token-check.sh, templates/service-typescript/scripts/token-check.sh, templates/web-nextjs/scripts/token-check.sh, scripts/sync-template-copies.py, templates/gitops-app/.github/workflows/tokens.yml, templates/cluster-gitops/.github/workflows/tokens.yml, templates/service-python/.github/workflows/tokens.yml, templates/service-go/.github/workflows/tokens.yml, templates/service-java/.github/workflows/tokens.yml, templates/service-dotnet/.github/workflows/tokens.yml, templates/service-typescript/.github/workflows/tokens.yml, templates/web-nextjs/.github/workflows/tokens.yml]
@@ -22,6 +23,7 @@ tasks:
     covers: [AC-235.8]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: "Run store token check and the platform-side 401 lines (retro, alert poll)"
     files: [scripts/cplat/assets/workflows/cplat-tokens.yml, scripts/cplat/retro_setup.py, scripts/cplat/retro.py, scripts/cplat/alerts.py, docs/unattended-delivery.md]
