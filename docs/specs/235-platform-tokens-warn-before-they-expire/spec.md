@@ -1,7 +1,7 @@
 ---
 spec_id: 235-platform-tokens-warn-before-they-expire
 title: Platform tokens warn before they expire and name themselves on a 401
-status: approved
+status: building
 priority: P1
 shape: platform
 tracks: [1262]
@@ -126,3 +126,4 @@ read from outside its repo, so the warning has to come from the repo that holds 
 - 2026-12-06 priority P1 given by you
 - 2026-12-06 amended: open question answered (token issues are filed in public repos too, holding name, date and fix, never a value; AC-235.6)
 - 2026-12-06 approved
+- 2026-12-06 building
