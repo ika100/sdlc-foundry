@@ -46,15 +46,17 @@ def serve(monkeypatch, issues, *, workflow=WORKFLOW, slug=SLUG, now=NOW):
 
 # ---------------- doctor ----------------
 
-def stub_checks(monkeypatch, tmp_path, rows):
-    """run_checks with every producer stubbed except the token rows; `rows` are the OK rows the secret producers give."""
+def stub_checks(monkeypatch, tmp_path, rows, real=()):
+    """run_checks with every producer stubbed except the token rows; `rows` are the OK rows the secret producers give;
+    the producers named in `real` are not stubbed."""
     import gates
     import notify_config
     for name in ("check_tools", "check_gh", "check_docker", "check_kube", "check_kube_envs", "check_plugins", "check_platform_source",
                  "check_session", "check_migration", "check_repo", "check_retro_schedule", "check_service_repos_token", "check_alerts_token"):
         monkeypatch.setattr(doctor, name, lambda *a, **k: [])
     monkeypatch.setattr(doctor, "check_run_store", lambda: doctor.check(doctor.OK, "run store", "stub"))
-    monkeypatch.setattr(doctor, "check_gitops_token", lambda repo: list(rows))
+    if "check_gitops_token" not in real:
+        monkeypatch.setattr(doctor, "check_gitops_token", lambda repo: list(rows))
     monkeypatch.setattr(gates, "check_gates", lambda repo: [])
     monkeypatch.setattr(notify_config, "doctor_checks", lambda: [])
     import doctor_packages
@@ -111,6 +113,32 @@ def test_a_set_secret_without_an_open_issue_says_so(tmp_path, monkeypatch):  # A
     assert named["secret GITOPS_TOKEN"]["status"] == doctor.OK
     assert named["secret SERVICE_REPOS_READ_TOKEN"]["detail"] == "set; no expiry warning open"
     assert named["secret PACKAGES_READ_TOKEN"]["detail"] == "set"                  # not a platform token of spec 235
+
+
+def test_every_registry_secret_with_an_ok_row_says_no_expiry_warning_is_open(tmp_path, monkeypatch):  # AC-235.7
+    t = s.tokens()
+    stub_checks(monkeypatch, tmp_path, [ok_row(f"secret {name}", "set") for name in t.SECRETS])
+    serve(monkeypatch, [])
+    named, _ = rows_of(tmp_path)
+    for name in t.SECRETS:                                    # GITOPS, SERVICE_REPOS_READ, ALERTS, SYSTEMS and RETRO_GH
+        assert named[f"secret {name}"]["detail"] == "set; no expiry warning open", name
+        assert named[f"secret {name}"]["status"] == doctor.OK
+    assert {"GITOPS_TOKEN", "SERVICE_REPOS_READ_TOKEN", "ALERTS_TOKEN", "SYSTEMS_TOKEN", "RETRO_GH_TOKEN"} <= set(t.SECRETS)
+
+
+def test_the_real_gitops_token_row_gets_the_ok_text_when_the_list_was_read(tmp_path, monkeypatch):  # AC-235.7
+    import ship
+    stub_checks(monkeypatch, tmp_path, [], real=("check_gitops_token",))     # the producer of the row runs for real
+    (tmp_path / ".platform-app.yml").write_text("apps:\n  - acme/shop-gitops\n")
+    monkeypatch.setattr(doctor.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(ship, "missing_gitops_token", lambda repo: False)
+    serve(monkeypatch, [])
+    named, _ = rows_of(tmp_path)
+    assert named["secret GITOPS_TOKEN"]["detail"] == "set; no expiry warning open"
+    assert named["secret GITOPS_TOKEN"]["status"] == doctor.OK
+    serve(monkeypatch, [token_issue()])
+    named, _ = rows_of(tmp_path)
+    assert named["secret GITOPS_TOKEN"]["status"] == doctor.FAIL
 
 
 def test_an_issue_of_one_secret_leaves_the_other_ok_rows_ok(tmp_path, monkeypatch):  # AC-235.7
@@ -238,6 +266,25 @@ def test_a_failing_token_source_is_listed_as_unavailable_and_the_rest_still_show
     serve(monkeypatch, autoissue.TrackerError("GitHub refused: HTTP 502"))
     doc = world.doc(capsys)
     assert doc["waiting"]["group"] == "specs"
+    failed = [u for u in doc["unavailable"] if "token" in u.get("kinds", [])]
+    assert len(failed) == 1 and failed[0]["source"] == "github"
+
+
+def test_the_also_waiting_line_names_platform_tokens_to_renew(world, monkeypatch, capsys):  # AC-235.7
+    """Tokens are in the first group, so they only land under `Also waiting:` when a hand-built state files them elsewhere."""
+    import nextscreen
+    import nextstate
+    world.stuck(500)
+    serve(monkeypatch, [token_issue(number=7), expiring_issue("ALERTS_TOKEN", number=8)])
+    state = nextstate.collect(world.repo)
+    tokens = [i for i in state["items"] if i["kind"] == "token"]
+    assert len(tokens) == 2 and {i["group"] for i in tokens} == {"stopped"}
+    tokens[0]["group"] = tokens[1]["group"] = "release"          # shown group stays "stopped" (the stuck run)
+    line = [ln for ln in nextscreen.render(state)["screen"].splitlines() if ln.startswith("Also waiting:")]
+    assert line and "2 platform tokens to renew" in line[0]
+    state["items"] = [i for i in state["items"] if i is not tokens[1]]
+    line = [ln for ln in nextscreen.render(state)["screen"].splitlines() if ln.startswith("Also waiting:")]
+    assert line and "1 platform token to renew" in line[0]
 
 
 def test_next_with_a_token_changes_nothing(world, monkeypatch, capsys):  # AC-235.7
@@ -272,3 +319,80 @@ def test_a_token_item_has_the_contract_shape_and_no_actions(world, monkeypatch, 
     assert item["object"]["workflow"] == WORKFLOW and item["since"] == "2026-11-12T08:00:00Z"
     assert item["reason"] == "GITOPS_TOKEN expires on 2026-11-20" and item["command"] == f"gh secret set GITOPS_TOKEN -R {SLUG}"
     assert nextquestions.actions(item) == []
+
+
+# ---------------- the real holder, open_issues and parse (nothing stubbed but `gh`) ----------------
+
+def test_the_holder_of_a_platform_repo_is_the_run_store_and_cplat_tokens_yml(tmp_path, monkeypatch):  # AC-235.7
+    w = World(tmp_path, monkeypatch, shape="platform")
+    monkeypatch.setenv("CPLAT_RUNS_REPO", "acme/runs")
+    assert s.tokens().holder(w.repo) == ("acme/runs", "cplat-tokens.yml")
+
+
+def test_the_holder_of_another_shape_is_the_origin_and_tokens_yml(tmp_path, monkeypatch):  # AC-235.7
+    w = World(tmp_path, monkeypatch, shape="service-python")
+    monkeypatch.setenv("CPLAT_RUNS_REPO", "acme/runs")             # the run store plays no part outside the platform repo
+    assert s.tokens().holder(w.repo) == (w.slug, "tokens.yml")
+
+
+def fake_gh(monkeypatch, answer):
+    calls = []
+
+    def gh(args, **kw):
+        calls.append(list(args))
+        return answer
+
+    monkeypatch.setattr(autoissue, "gh", gh)
+    return calls
+
+
+def gh_issue(number, body, *, created="2026-11-12T08:00:00Z"):
+    return {"number": number, "title": f"[auto] t{number}", "url": f"https://github.com/{SLUG}/issues/{number}", "body": body,
+            "createdAt": created}
+
+
+def test_open_issues_lists_the_open_platform_token_issues_of_the_holder(monkeypatch):  # AC-235.7
+    import json
+    calls = fake_gh(monkeypatch, (0, json.dumps([]), ""))
+    assert s.tokens().open_issues(SLUG) == []
+    (args,) = calls
+    assert args[:2] == ["issue", "list"] and args[args.index("-R") + 1] == SLUG
+    assert args[args.index("--label") + 1] == "platform-token" and args[args.index("--state") + 1] == "open"
+    assert set(args[args.index("--json") + 1].split(",")) >= {"number", "title", "url", "body", "createdAt"}
+
+
+def test_open_issues_raises_a_tracker_error_when_the_list_cannot_be_read(monkeypatch):  # AC-235.7
+    fake_gh(monkeypatch, (1, "", "HTTP 502"))
+    with pytest.raises(autoissue.TrackerError):
+        s.tokens().open_issues(SLUG)
+
+
+def test_an_issue_without_a_secret_and_state_line_is_ignored(monkeypatch):  # AC-235.7
+    import json
+    good = "- secret: ALERTS_TOKEN\n- repo: o/store\n- state: rejected\n- rejected: HTTP 401, seen 2026-11-14T05:00:12Z\n"
+    fake_gh(monkeypatch, (0, json.dumps([gh_issue(1, "no lines at all"), gh_issue(2, "- secret: ALERTS_TOKEN\n"),
+                                         gh_issue(3, "- state: rejected\n"), gh_issue(4, good), gh_issue(5, "")]), ""))
+    found = s.tokens().open_issues(SLUG)
+    assert [i.number for i in found] == [4]
+    assert found[0].secret == "ALERTS_TOKEN" and found[0].state == "rejected" and found[0].status == 401
+
+
+@pytest.mark.parametrize("probe_args, state, expires, status", [
+    ((200, 10), "expiring", dt.date(2026, 12, 16), None),
+    ((401,), "rejected", None, 401),
+])
+def test_a_body_written_by_tokens_check_parses_back(tmp_path, monkeypatch, capsys, probe_args, state, expires, status):  # AC-235.7
+    import json
+    w = s.World(tmp_path, monkeypatch, capsys)
+    w.component_repo()
+    w.set_secret("GITOPS_TOKEN")
+    w.answers[s.GITOPS] = s.probe_result(*probe_args)
+    w.check("GITOPS_TOKEN")
+    issue = w.one()
+    fake_gh(monkeypatch, (0, json.dumps([{"number": issue.number, "title": issue.title, "url": issue.url, "body": issue.body,
+                                          "createdAt": "2026-12-06T05:00:12Z"}]), ""))
+    (back,) = s.tokens().open_issues(s.HOLDER)
+    assert (back.secret, back.state, back.expires, back.status) == ("GITOPS_TOKEN", state, expires, status)
+    assert back.holder == s.HOLDER and back.number == issue.number and back.created_at == "2026-12-06T05:00:12Z"
+    if state == "rejected":
+        assert back.seen == "2026-12-06T05:00:12Z"

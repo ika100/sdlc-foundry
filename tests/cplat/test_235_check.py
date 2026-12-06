@@ -240,6 +240,21 @@ def test_a_token_that_expires_today_or_yesterday_is_expiring(w):  # AC-235.2
     assert code == 0 and w.titles() == ["[auto] GITOPS_TOKEN expires on 2026-12-06"]
 
 
+def test_a_token_whose_expiry_date_is_past_is_expiring(w):  # AC-235.2
+    expiring(w, -1)                                         # negative days_left, still accepted (2xx)
+    code, out = w.check("GITOPS_TOKEN")
+    assert code == 0 and w.titles() == ["[auto] GITOPS_TOKEN expires on 2026-12-05"]
+    assert "::warning::GITOPS_TOKEN expires on 2026-12-05" in out
+
+
+def test_a_near_expiry_with_a_404_is_expiring_not_unknown(w):  # AC-235.2
+    w.component_repo()
+    w.set_secret("GITOPS_TOKEN")
+    w.answers[GITOPS] = probe_result(404, 3)
+    code, out = w.check("GITOPS_TOKEN")
+    assert code == 0 and w.titles() == ["[auto] GITOPS_TOKEN expires on 2026-12-09"]
+
+
 def test_a_token_issue_is_filed_in_the_holding_repo_only(w):  # AC-235.2
     expiring(w, 5)
     w.check("GITOPS_TOKEN")
@@ -325,6 +340,27 @@ def test_the_title_and_body_follow_the_current_state_and_a_changed_state_gets_on
     assert code == 1 and issue.title == "[auto] GITOPS_TOKEN was rejected by GitHub (HTTP 401)" and "HTTP 401" in issue.body
     assert w.comments(issue)[-1] == "State changed: GITOPS_TOKEN was rejected by GitHub (HTTP 401)" and len(w.comments(issue)) == 2
     assert len(w.tr.issues[HOLDER]) == 1
+
+
+def test_rejected_to_expiring_is_a_state_change_with_one_comment(w):  # AC-235.4
+    rejected(w)
+    w.check("GITOPS_TOKEN")
+    w.answers[GITOPS] = probe_result(200, 5)
+    code, out = w.check("GITOPS_TOKEN")
+    issue = w.one()
+    assert code == 0 and issue.title == "[auto] GITOPS_TOKEN expires on 2026-12-11"
+    assert w.comments(issue) == ["State changed: GITOPS_TOKEN expires on 2026-12-11"]
+    assert len(w.tr.issues[HOLDER]) == 1
+
+
+def test_a_401_turning_into_a_403_is_a_state_change_with_one_comment(w):  # AC-235.4
+    rejected(w, 401)
+    w.check("GITOPS_TOKEN")
+    w.answers[GITOPS] = probe_result(403)
+    code, out = w.check("GITOPS_TOKEN")
+    issue = w.one()
+    assert code == 1 and issue.title == "[auto] GITOPS_TOKEN was rejected by GitHub (HTTP 403)"
+    assert w.comments(issue) == ["State changed: GITOPS_TOKEN was rejected by GitHub (HTTP 403)"]
 
 
 def test_an_unchanged_state_updates_the_seen_time_but_adds_no_comment(w):  # AC-235.4
@@ -471,6 +507,15 @@ def test_no_token_value_or_part_of_one_is_written_anywhere(w):  # AC-235.6
 def test_a_probe_error_text_never_leaks_the_token(w):  # AC-235.6
     w.component_repo()
     w.set_secret("GITOPS_TOKEN")
-    w.answers[GITOPS] = probe_result(None, error=f"connection reset while sending Bearer {s.VALUES['GITOPS_TOKEN']}")
+    leak = f"connection reset while sending Bearer {s.VALUES['GITOPS_TOKEN']}"
+    w.answers[GITOPS] = probe_result(None, error=leak)
     code, out = w.check("GITOPS_TOKEN")
-    assert s.VALUES["GITOPS_TOKEN"] not in out
+    w.no_value_anywhere(out)
+    # states that write an issue (rejected, then expiring: create, edit, comment) with the error text on the probe
+    w.answers[GITOPS] = probe_result(401, error=leak)
+    code, out2 = w.check("GITOPS_TOKEN")
+    assert code == 1 and w.one()
+    w.answers[GITOPS] = probe_result(200, 3, error=leak)
+    _, out3 = w.check("GITOPS_TOKEN")
+    assert w.tr.of("create") and w.tr.of("edit") and w.tr.of("comment")
+    w.no_value_anywhere(out + out2 + out3)

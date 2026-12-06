@@ -86,6 +86,16 @@ def test_every_holder_has_the_same_token_check_script(template):  # AC-235.1
     assert copy.read_text() == source.read_text()
 
 
+@pytest.mark.parametrize("template", sorted(SECRETS_OF))
+def test_the_token_files_are_not_project_owned_so_platform_update_delivers_them(template):  # AC-235.1
+    import fnmatch
+    answers = yaml.safe_load((TEMPLATES / template / "copier.yml").read_text())
+    skip = answers.get("_skip_if_exists", [])
+    for rel in (".github/workflows/tokens.yml", "scripts/token-check.sh"):
+        hit = [p for p in skip if p == rel or fnmatch.fnmatch(rel, p) or (p.endswith("/**") and rel.startswith(p[:-2]))]
+        assert not hit, f"{template}: {rel} is in _skip_if_exists ({hit}), so /platform:update would not deliver it"
+
+
 def _fake_uv(bin_dir: Path, log: Path):
     uv = bin_dir / "uv"
     uv.write_text(with_prelude(f'#!{sys.executable}\nimport json, sys\nopen({str(log)!r}, "a").write(json.dumps(sys.argv[1:]) + "\\n")\n'))

@@ -38,6 +38,18 @@ def test_the_alert_poll_names_the_secret_once_when_a_service_repo_rejects_it(w, 
     assert s.VALUES["ALERTS_TOKEN"] not in out
 
 
+def test_two_rejecting_service_repos_still_print_the_line_once(w, monkeypatch):  # AC-235.8
+    w.app()
+    w.net.on(Q, [*FIRING, {"job": "shop-web", "deployment_environment_name": "dev"}])
+    monkeypatch.setenv("ALERTS_TOKEN", s.VALUES["ALERTS_TOKEN"])
+    in_actions(monkeypatch, GITOPS)
+    w.tr.raises[API] = "GitHub refused: HTTP 401: Bad credentials"
+    w.tr.raises["acme/shop-web"] = "GitHub refused: HTTP 401: Bad credentials"
+    code, out = w.poll()
+    assert code == 1
+    assert out.count(LINE_ALERTS) == 1, out
+
+
 def test_the_alert_poll_keeps_its_exit_status_with_and_without_the_line(w, monkeypatch):  # AC-235.8
     w.app()
     w.net.on(Q, FIRING)
