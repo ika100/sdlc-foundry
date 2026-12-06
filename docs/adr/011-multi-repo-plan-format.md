@@ -161,3 +161,58 @@ errors:
 ### Timeouts
 
 Stated as prose, as before (for example `3 s`).
+
+## Amendment (spec 231)
+
+The contract checks accept the error shape a framework already sends (#1046, #985). For a `service-python` provider (FastAPI 422, Pydantic codes) the plan states the native block, so the provider needs no custom error handler:
+
+```yaml
+rules:
+  - id: title-max
+    endpoint: POST /todos
+    field: title
+    kind: max_length
+    value: 200
+    code: string_too_long  # optional: the framework's error code
+    provider: todo-api
+    consumers: [todo-web]
+  - id: title-required
+    endpoint: POST /todos
+    field: title
+    kind: required
+    value: true
+    code: missing
+    provider: todo-api
+    consumers: [todo-web]
+  - id: status-values
+    endpoint: PATCH /todos/{id}
+    field: status
+    kind: allowed
+    value: [open, done]
+    code: literal_error
+    provider: todo-api
+    consumers: [todo-web]
+```
+
+The `service-python` provider's errors block:
+
+```yaml
+errors:
+  status: 422
+  body: {list: detail, field: loc, rule: type, message: msg}  # rule: optional
+  unlisted: {message: "Something went wrong. Please try again."}
+  shown: {todo-web: fixed}  # provider (default) | fixed
+```
+
+`body.rule` is optional, and so is `code:` on a rule. The rule is found by the code the body carries, so a rule without `code:` is matched by field and kind only. The `code` of each kind in Pydantic:
+
+| Kind | Code |
+|---|---|
+| `max_length` | `string_too_long` |
+| `min_length` | `string_too_short` |
+| `required` | `missing` |
+| `allowed` | `literal_error` |
+| `min_value` | `greater_than_equal` |
+| `max_value` | `less_than_equal` |
+
+`shown` states, per consuming repo, which message the user sees at the field. `provider` (the default) shows the provider's message. `fixed` shows the repo's own non-empty message at the field, for a web repo that keeps its own texts.

@@ -85,6 +85,7 @@ rules:
     field: title
     kind: max_length
     value: 200
+    code: string_too_long  # optional
     provider: todo-api
     consumers: [todo-web]
   - id: title-required
@@ -92,6 +93,7 @@ rules:
     field: title
     kind: required
     value: true
+    code: missing
     provider: todo-api
     consumers: [todo-web]
   - id: status-values
@@ -99,6 +101,7 @@ rules:
     field: status
     kind: allowed
     value: [open, done]
+    code: literal_error
     provider: todo-api
     consumers: [todo-web]
 ```
@@ -107,16 +110,14 @@ rules:
 
 ### Errors
 
+`service-python` provider:
+
 ```yaml
 errors:
   status: 422
-  body:
-    list: errors        # omit for a single error object
-    field: field
-    rule: rule
-    message: message
-  unlisted:
-    message: "Something went wrong. Please try again."
+  body: {list: detail, field: loc, rule: type, message: msg}  # rule: optional
+  unlisted: {message: "Something went wrong. Please try again."}
+  shown: {todo-web: fixed}  # provider (default) | fixed
 ```
 
 <how a caller treats a response the contract does not list>
