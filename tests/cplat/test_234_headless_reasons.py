@@ -147,7 +147,8 @@ def test_an_escalated_invocation_without_an_escalated_child_has_cause_unknown_ac
     headless.main(["/svc:ship 7", "--repo", str(hl_repo)])
     (h,) = [r for r in stored(store) if r["kind"] == "headless"]
     assert h["outcome"] == "escalated" and h["escalation"], h
-    assert h["escalation"]["cause"] == "unknown" and h["escalation"]["reason"] and h["escalation"]["reason"] != "no message"
+    assert h["escalation"]["cause"] == "unknown"
+    assert h["escalation"]["reason"] == "needs you: 007-price-alerts escalated in phase land: merge conflict in alerts.go", h["escalation"]   # the headless stop reason
 
 
 # ---------------- AC-234.6, AC-234.7, AC-234.8: the report ----------------
