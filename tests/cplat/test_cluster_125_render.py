@@ -206,7 +206,7 @@ def test_ac_125_4_a_store_without_external_secrets_fails_naming_both_keys(repo):
 
 @pytest.mark.parametrize("store,message", [
     ("platform-secrets", "secretStore must be a mapping with name and provider"),
-    ({"nme": "x"}, "secretStore: unknown key 'nme' (allowed: name, provider)"),
+    ({"nme": "x"}, "secretStore: unknown key 'nme' (allowed: name, provider, external)"),
     ({"name": "Bad_Name"}, "secretStore.name: 'Bad_Name' must be a lowercase DNS name"),
     ({"provider": {"a": {}, "b": {}}}, "secretStore.provider must be a mapping with exactly one provider, e.g. {vault: {...}}"),
     ({"provider": "vault"}, "secretStore.provider must be a mapping with exactly one provider, e.g. {vault: {...}}"),
