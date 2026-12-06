@@ -12,6 +12,7 @@ tasks:
     covers: [AC-233.1, AC-233.3, AC-233.6, AC-233.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Kept trees, the external record and the switch lines (UNMANAGED, WARNING)
     files:
@@ -47,6 +48,7 @@ tasks:
     covers: [AC-233.8]
     parallel_safe: true
     depends_on: []
+    done: true
 human_steps:
   - 'After the release, in the owner''s cluster repo run /platform:update, add to clusters/home/cluster.yaml `operators: {cloudnative-pg: {external: "0.29.1"}, external-secrets: {external: "2.12.0"}}` and `secretStore: {name: platform-secrets, external: true}`, run `devbox run render` and `devbox run check`, and merge; then assign prod to home'
 ---
