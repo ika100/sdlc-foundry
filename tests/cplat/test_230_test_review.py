@@ -141,6 +141,7 @@ def test_a_count_equal_to_the_kinds_is_accepted_ac_230_3(world, capsys):  # AC-2
 
 
 def test_findings_without_kinds_is_still_accepted_ac_230_3(world, capsys):  # AC-230.3
+    assert tr().KINDS == KINDS   # the kinds exist, yet a bare count is still accepted
     rc, out, err = reviewed(capsys, world, "--findings", "4")
     assert rc == 0, err
     assert body_of(world).splitlines()[0] == "findings: 4"

@@ -169,6 +169,7 @@ def test_a_refused_file_keeps_its_old_reason_ac_230_5(built):  # AC-230.5
 def test_a_changed_test_beside_an_added_one_is_refused_by_the_command_ac_230_5(built, capsys):  # AC-230.5
     root, t = built
     t.write_text((t.read_text() + ADD).replace("assert send(password)", "assert not send(password)"))
+    assert judge(OLD, t.read_text()) is None   # the new judge decides the case: not added tests only
     capsys.readouterr()
     assert spec.main(["--repo", str(root), "test-diff", "HEAD", FILE]) == 1
     assert "added tests only" not in capsys.readouterr().out
@@ -228,6 +229,7 @@ def test_a_deleted_frozen_file_is_still_refused_in_the_fallback_ac_230_6(tmp_pat
     root, base = fallback_world(tmp_path)
     (root / "tests" / "test_alerts.py").unlink()
     commit(root, "chore: drop")
+    assert judge_new(NEW) is not None   # the new judge exists and accepts a plain new file; a deletion is not its case
     assert spec.test_diff(root, base, ["tests/test_alerts.py"]) == {"tests/test_alerts.py": (False, "new or deleted file")}
 
 
@@ -237,11 +239,13 @@ def test_a_new_file_without_a_test_or_with_an_autouse_is_refused_in_the_fallback
     root, base = fallback_world(tmp_path)
     (root / "tests" / "test_new.py").write_text(text)
     commit(root, "chore: edit")
+    assert judge_new(text) is None   # the new judge refuses this file
     assert spec.test_diff(root, base, [])["tests/test_new.py"] == (False, "new or deleted file")
 
 
 def test_an_explicit_new_file_keeps_todays_refusal_ac_230_6(tmp_path):  # AC-230.6
     root, base = fallback_world(tmp_path)
+    assert judge_new(NEW) is not None   # the new judge would accept it, but an explicit path keeps the refusal
     assert spec.test_diff(root, base, ["tests/test_new.py"]) == {"tests/test_new.py": (False, "new or deleted file")}
 
 
