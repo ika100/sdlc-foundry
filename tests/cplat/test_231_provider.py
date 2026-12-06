@@ -126,6 +126,25 @@ def test_a_rule_status_overrides_the_block_status_ac_231_2(tmp_path):  # AC-231.
     assert "expected rejected 400" in failure(past, _api(status=422), mod)
 
 
+@pytest.mark.parametrize("send, why", [
+    (_api(put_rule=False, status=400), "wrong status"),
+    (_api(put_rule=False, field=("body", "name")), "wrong field"),
+    (_api(put_rule=False, message=""), "empty message"),
+])
+def test_without_body_rule_status_field_and_message_are_still_checked_ac_231_2(tmp_path, send, why):  # AC-231.2
+    root = _provider(tmp_path, [_rule("title-max", "title", "max_length", 200)], native(rule=False))
+    mod = engine()
+    past = by_id(mod, root)[f"{PLAN}:title-max:past-limit"]
+    assert "contract 003-todos rule title-max field title: past-limit" in failure(past, send, mod), why
+
+
+def test_without_body_rule_a_differing_rule_entry_is_not_compared_ac_231_2(tmp_path):  # AC-231.2
+    root = _provider(tmp_path, [_rule("title-max", "title", "max_length", 200, "string_too_long")], native(rule=False))
+    mod = engine()
+    past = by_id(mod, root)[f"{PLAN}:title-max:past-limit"]
+    mod.check_case(past, _api(rule_value="something-else"), base)               # the entry says type=something-else: ignored
+
+
 # ---------------- AC-231.3: a real FastAPI app, default error handler ----------------
 
 class Todo(BaseModel):

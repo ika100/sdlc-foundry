@@ -36,7 +36,7 @@ const adapter = {
       items = list ?? [body];
     }
     const e = items.find((i) => i && typeof i === "object" && (i.field !== undefined || i.loc !== undefined));
-    if (!e) return { fields: {}, form: o.unlisted };
+    if (!e) return { fields: o.unlistedAtField ? { title: o.unlisted } : {}, form: o.unlisted };
     const field = e.field ?? e.loc;
     const message = e.message ?? e.msg;
     if (o.placement === "form") return { fields: {}, form: message };

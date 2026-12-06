@@ -45,11 +45,12 @@ def test_a_repo_the_plan_does_not_name_gets_codes_but_no_mode_ac_231_6(tmp_path,
     assert {r["id"]: r["code"] for r in doc["rules"]} == CODES
 
 
-def test_the_spec_lists_the_codes_and_the_mode_in_its_contract_rules_ac_231_6(tmp_path, product, capsys):  # AC-231.6
+def test_the_spec_lists_the_codes_in_its_contract_rules_ac_231_6(tmp_path, product, capsys):  # AC-231.6
     web = tmp_path / "todo-web"
-    _write(web, plan_file(product), "todo-web", capsys)
+    web_doc = _write(web, plan_file(product), "todo-web", capsys)
     api = tmp_path / "todo-api"
-    _write(api, plan_file(product), "todo-api", capsys)
+    api_doc = _write(api, plan_file(product), "todo-api", capsys)
+    assert web_doc["errors"]["shown"] == "fixed" and "shown" not in api_doc["errors"]       # the mode lives in the JSON copy
 
     def part(repo):
         (spec_dir,) = (repo / "docs" / "specs").iterdir()
@@ -58,7 +59,6 @@ def test_the_spec_lists_the_codes_and_the_mode_in_its_contract_rules_ac_231_6(tm
 
     for code in CODES.values():
         assert code in part(web) and code in part(api)
-    assert "fixed" in part(web) and "fixed" not in part(api)
 
 
 # ---------------- AC-231.6: the pin check ----------------

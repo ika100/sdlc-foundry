@@ -142,11 +142,8 @@ def test_shown_provider_does_not_excuse_the_clause_ac_231_5(root):  # AC-231.5
 
 
 def test_shown_values_and_repos_are_validated_ac_231_5(root):  # AC-231.5
-    cases = [
-        ("fixd", "### Errors: shown for todo-web: 'fixd' must be provider or fixed"),
-    ]
-    for value, message in cases:
-        assert has_error(validate(root, _plan(RULES, native({"todo-web": value}))), message)
+    assert has_error(validate(root, _plan(RULES, native({"todo-web": "fixd"}))),
+                     "### Errors: shown for todo-web: 'fixd' must be provider or fixed")
     assert has_error(validate(root, _plan(RULES, native("fixed"))), "### Errors: `shown` must map repo ids to provider or fixed")
     assert has_error(validate(root, _plan(RULES, native({"todo-x": "fixed"}))),
                      "### Errors: shown names 'todo-x', which is not a repo of this plan")

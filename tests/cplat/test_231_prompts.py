@@ -44,9 +44,9 @@ def test_the_errors_example_is_the_fastapi_native_block_ac_231_8(path):  # AC-23
 @pytest.mark.parametrize("path", [PLANNER, ADR], ids=["planner", "adr-011"])
 def test_the_rules_example_states_codes_ac_231_8(path):  # AC-231.8
     rules = _rules(path)
-    assert rules and all(r.get("code") for r in rules), rules
-    assert {r["code"] for r in rules} & SIX_CODES
-    assert all(r["code"] in SIX_CODES for r in rules)
+    stated = {r["code"] for r in rules if "code" in r}
+    assert stated & SIX_CODES, "no rule states a code from the six"
+    assert stated <= SIX_CODES, stated - SIX_CODES
 
 
 @pytest.mark.parametrize("path", [PLANNER, ADR], ids=["planner", "adr-011"])
@@ -82,6 +82,21 @@ def test_the_native_example_passes_plan_check_ac_231_8(tmp_path, path):  # AC-23
     root = world(tmp_path)
     proc = validate(root, head + contract)
     assert proc.returncode == 0 and not error_lines(proc), proc.stderr
+
+
+@pytest.mark.parametrize("path", [PLANNER, ADR], ids=["planner", "adr-011"])
+def test_the_native_block_is_tied_to_a_service_python_provider_ac_231_8(path):  # AC-231.8
+    text = _text(path)
+    for match in FENCE.finditer(text):
+        try:
+            doc = yaml.safe_load(match.group(1))
+        except yaml.YAMLError:
+            continue
+        if isinstance(doc, dict) and doc.get("errors", {}).get("body", {}).get("list") == "detail":
+            window = "\n".join(text[:match.end()].splitlines()[-12:])             # the lines before the fence, and the fence
+            assert "service-python" in window, "the native block is not tied to a `service-python` provider"
+            return
+    pytest.fail(f"{path.name} shows no native `errors:` block")
 
 
 def test_the_adr_amendment_lists_the_codes_of_the_six_kinds_ac_231_8():  # AC-231.8

@@ -113,6 +113,9 @@ def test_an_unlisted_status_still_shows_the_unlisted_message_at_form_level_in_bo
             message = bad[f"{P}:{endpoint}:unlisted"]["result"] or ""
             assert message.startswith(f"contract {P} {endpoint}: unlisted response 500: expected form message "
                                       f'"{UNLISTED}", got '), message
+        leaking = run_engine(sub, root, fixedText="Own text", unlistedAtField=True)       # right form text, but also a field message
+        for endpoint in ("POST /todos", "PATCH /todos/{id}"):
+            assert f"{endpoint}: unlisted response 500" in (leaking[f"{P}:{endpoint}:unlisted"]["result"] or ""), mode
 
 
 def test_the_engine_feeds_the_native_shape_with_the_code_under_the_rule_key_ac_231_4(tmp_path):  # AC-231.4
