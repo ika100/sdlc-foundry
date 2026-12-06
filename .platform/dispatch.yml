@@ -4,5 +4,5 @@ slots: 4
 budget:
   mode: plan
   plan:
-    filler_only: [priority:P2]   # P1 issues labelled enhancement are real work, not filler
+    filler_only: []   # 2026-11-28: P2 runs as regular work, after P0/P1 (was [priority:P2])
 sources: [issues, specs]

@@ -6,6 +6,52 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.35.0] - 2026-12-05
+
+### Added
+
+**A component can accept a reviewed image vulnerability at release, with a reason and an expiry ([spec 232](specs/232-accepted-vulnerabilities-at-release/spec.md), #1224).** A base-image finding without a patched base used to block the release with no way out: the tag's `release-image` job never read a `.trivyignore`, and `ci.yml` is platform-owned. Now a repo-owned `.trivyignore.yaml` (Trivy's YAML ignore format, never overwritten by `/platform:update`) lists each accepted CVE or GHSA id with a `statement` and an `expired_at` at most 30 days ahead. The image scans of main's build and of the tag's `release-image` job read it (that job now checks out the file), and `scripts/accepted-cves.sh` runs first in both and fails the build on an expired, unreasoned or too-long entry. `cplat component release wait --commit` lets accepted findings through, refuses the tag on an invalid entry and prints an `ACCEPTED:` line that `/component:release` copies into the CHANGELOG entry; the prod promotion evidence lists the accepted ids; `cplat component release accepted` checks the file locally. The image scans of the Java templates now read `.trivyignore.yaml` instead of the plain `.trivyignore`, which stays for `devbox run audit`. Update the plugins (`/plugin marketplace update`) and run `/platform:update` in component repos.
+
+### Changed
+
+**The gitops commands need no separate preview, `git pull` or `cplat shape` call around them (#1232).** Journey 35 spent 36 coordinator calls on round trips the commands asked for: a `--dry-run` before the same `--pr` run, `git checkout main && git pull` before and after a change, and `cplat shape` at the start of a flow. Now `component add`/`set`, `resource backup` and `instance promote` print the `Plan:` their dry run printed in the real run, and `resource restore` prints its plan as it runs, so `/system:set`, `/component:add`, `/component:set`, `/resource:backup`, `/instance:promote` to staging and `/resource:restore --to` run with `--pr` (or for real) at once; a prod promotion and a restore `--switch` or `--discard` keep their preview. `system set`, `component add`/`set`/`remove`, `instance promote`, `resource backup` and `resource restore` fast-forward the local `main` themselves (also from a merged branch whose remote branch is gone) and say so in one `local main:` line, never touching a local change; `cplat pr wait --merge` names the updated local `main`. `cplat component release target --json` carries the shape routing (`route`), `cplat spec check --expect-shape gitops-app` refuses another shape, and `/system:ship` starts with `cplat system ship start`, so `/component:release`, `/system:plan` and `/system:ship` make no `cplat shape` call. Update the plugins (`/plugin marketplace update`).
+
+**Unattended runs cost about 8 % less: headless sessions write the 5-minute prompt cache, a unit session gets its briefing once, and the test review runs on Sonnet (#1233).** Journey 35 paid the 1-hour cache-write price for every `cplat headless` session although none idled 5 minutes, printed the 10 k-character unit briefing again on each `cplat component ship unit`, and ran the closed test-review checklist on Opus. `cplat headless` now starts `claude -p` with `CLAUDE_CODE_PROMPT_CACHE_TTL=5m` unless you set the variable yourself (the coordinator session keeps its default). `cplat component ship unit` prints the shape and where the run stands; `--brief` adds the briefing, which a build unit asks for on its first call and a ship unit gets from `ship start --unit`. `/component:build` spawns the Test-review mode reviewer with `model: "sonnet"`; verification and the architect stay on Opus. Update the plugins (`/plugin marketplace update`).
+
+### Fixed
+
+**`/component:release` no longer tags a commit whose image the tag job's scan will reject, and no longer reports a release done before its image exists (#1177).** Main's ci run scans the image for fixable HIGH/CRITICAL vulnerabilities but only reports them (exit-code 0); the tag's `release-image` job runs the same scan with exit-code 1. `cplat component release wait --commit` gave `GREEN` without looking, so journey 35 pushed v0.1.0 of a website, its `release-image` job failed on two libssl CVEs, no `0.1.0` image existed, and the release still said "ready for prod promotion". Now `release wait --commit` reads the scan in the image jobs' logs of main's run and refuses the tag (`RED:`) naming the CVEs, with the next step (a patched base image, or wait for the upstream fix); a log it cannot read after one retry gives `GREEN` with a `WARNING:` line instead of blocking. After the push, the new `cplat component release wait --tag vX.Y.Z` waits for the tag's own ci run: `GREEN` once its `release-image` (or `publish`) job passed, `RED:` with the cause and the next step otherwise, and the release stops there instead of reporting it done. Update the plugins (`/plugin marketplace update`).
+Caused by: #490
+
+**`cplat next` reads its sources in about 3 s instead of 10 to 20 s, and a source that times out no longer adds a promote or ship item (#1225).** Each call read every record text of the whole run store for 31 days (one graphql query per 3 days), 6 to 12 s on a healthy network, so the run records and GitHub sources often missed their 20 s limit, the screen asked "Try again?", and the deploy step derived from the partial state showed a false "1 release to promote". The run store now keeps each day it read in the local state directory, keyed by the day's git tree id: one small query asks the tree ids and only changed days (mostly today) are fetched again. The store status is asked once per call instead of three times, and the gitops-app read of the deploy step runs beside the run queue's GitHub reads. When the repo, runs, GitHub or run queue source fails or times out, `cplat next` leaves out the deploy-step and ship items rather than guess them.
+Caused by: none
+
+## [5.34.4] - 2026-12-04
+
+### Fixed
+
+**A prod promotion PR no longer reuses a stale "no staging smoke record" (#1216).** The run-store read that a promotion preview keeps for its `--pr` run (#1196) was kept even when it found no smoke record, so a staging smoke recorded after the preview, or by `cplat instance verify staging` to fix the warning, stayed hidden for 30 minutes and the PR body got a false WARNING. Now only a read with a green dev and a green staging smoke is kept, and every new ship or verify record of the repo drops it; a retry after a network drop and the reuse of a green read work as before.
+Caused by: #1199
+
+**`cplat component ship start --detach --answer` prints the answer it was given (#1217).** The detaching call printed the last
+answer stored in the run state, which was the answer of the previous resume: the new answer travels only in the headless
+process's environment and is stored once that process starts. Now the hand-off prints `answer passed to the run: <answer>`, never
+an earlier answer, and says `answer not passed` when the run is still running and asks nothing.
+Caused by: #753
+
+**A new package is added by a dependency task that the build runs before the acceptance tests (#1218).** A plan could add a library the acceptance tests import (a database driver, testcontainers) inside a code task, so the red-tests step met `No module named …`, could not add the package itself and had to escalate. `cplat spec check` now refuses a plan that is not yet building when a task lists a manifest or lock file (`pyproject.toml`, `uv.lock`, `package.json`, `go.mod`, `pom.xml`, `*.csproj`, …) beside code or criteria: the package goes into its own task of only those files with `covers: []` and no `depends_on`. `cplat component build schedule` names such tasks on a `before tests:` line, and `/component:build` runs them at the start of Phase 1. Update the plugins (`/plugin marketplace update`).
+Caused by: none
+
+## [5.34.3] - 2026-12-03
+
+### Fixed
+
+**A command the unattended allowlist denies now escalates as `platform`, and coders undo a stray change with Edit (#1209).** In journey 33 a headless coder ran `git checkout tests/conftest.py` to undo an import that `lint-fix` had reordered outside its task; the allowlist denied it, the unit escalated, and the coordinator stated cause `environment`, so the platform's own defect was neither filed nor counted. An escalation whose reason names a denied command (Claude Code's `Permission to use … has been denied`, an allowlist that refused a command, a call blocked until someone approves it) is now recorded as `platform` by rule `permission-denied`, also when `environment` was stated, and filed. The coder brief of `/component:build` says to undo a change outside the task's files with Edit, never `git checkout` or `git restore`. The allowlists stay as they are: `git checkout -- *` or `git restore *` would also allow `git checkout -- .`, which discards a coder's uncommitted work. Update the plugins (`/plugin marketplace update`).
+Caused by: unknown
+
+**`cplat system ship wait` reports a held repo at once instead of after the other repos finish (#1210).** In journey 33 the api repo escalated and the driver held it for the person, but the wait kept answering `WAIT: driver still going` until the web repo had shipped, so the api sat idle for 19 minutes. The wait now ends with `HELD: <repo>: <reason> (cause <cause>)`, the repo table and the `cplat system ship repo resume <repo> --answer '…'` line as soon as a repo is held, while the other repos keep running; a later wait does not report the same hold again. `/system:ship` prints it, waits on, and resumes the held repo once the user has answered or fixed it. Update the plugins (`/plugin marketplace update`).
+Caused by: unknown
+
 ## [5.34.2] - 2026-12-02
 
 ### Fixed

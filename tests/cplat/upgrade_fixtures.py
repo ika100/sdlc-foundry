@@ -95,6 +95,9 @@ def read_system(repo: Path, ref: str | None = None) -> dict:
 def commit_all(repo: Path, message: str = "x") -> None:
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "--allow-empty", "-m", message)
+    if subprocess.run(["git", "remote", "get-url", "origin"], cwd=repo, capture_output=True).returncode == 0 \
+            and git(repo, "branch", "--show-current").strip() == "main":
+        git(repo, "push", "-q", "origin", "main")   # the state stands for merged PRs: a --pr command starts at origin/main (#1241)
 
 
 def rerender_commit(repo: Path, doc: dict) -> None:

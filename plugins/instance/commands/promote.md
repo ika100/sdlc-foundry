@@ -6,7 +6,7 @@ Run in the gitops-app repo. **Request:** $ARGUMENTS
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 
-One `cplat` call per Bash invocation, from the repo root:
+One `cplat` call per Bash invocation, from the repo root; it updates the local `main` itself:
 
 ```bash
 cplat instance promote <ARGS>
@@ -14,7 +14,7 @@ cplat instance promote <ARGS>
 
 Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered.
 
-1. **Preview** with `--dry-run`; show it verbatim. For `--to prod` it starts with the evidence summary from the run store (smoke outcomes in dev and staging, open `smoke-failure` and `alert` issues); show it verbatim. For `--to prod` it also prints per component the registry digests of staging and prod, `match` or `mismatch` (spec 106); a mismatch exits 1. Errors carry a `fix:` line.
+1. **Preview** `--to prod` with `--dry-run` and show it verbatim, because the person decides on it: the evidence summary from the run store (smoke outcomes in dev and staging, open `smoke-failure` and `alert` issues), then per component the registry digests of staging and prod, `match` or `mismatch` (spec 106); a mismatch exits 1. Errors carry a `fix:` line.
 2. **Production gate.** If the target is `prod`, print `ABOUT TO PROMOTE TO PRODUCTION` with the components and tags and repeat any `WARNING:` line of the evidence summary. **Hard rule:** never run it without the user's explicit yes, because a prod promotion changes what the users run.
 3. **Run** with `--pr`.
 4. **Report** the script's output. Rollback = revert the merged PR.

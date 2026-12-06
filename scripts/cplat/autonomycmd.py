@@ -380,6 +380,7 @@ def _plan_signal(env_obj, old: dict, new: dict, system_paused: bool) -> tuple[di
 
 def cmd_set(ns: argparse.Namespace) -> int:
     repo = Path(ns.repo_dir).resolve()
+    gitops.say_sync(repo, pr=ns.pr and not ns.dry_run)
     app_dir = gitops.find_app(repo, ns.system)
     m = model.load_dir(app_dir)
     env_obj = _env_of(m, ns.env)
@@ -487,6 +488,7 @@ def _set_paused(data, paused: bool) -> bool:
 
 def _pause_resume(ns: argparse.Namespace, kind: str) -> int:
     repo = Path(ns.repo_dir).resolve()
+    gitops.say_sync(repo, pr=ns.pr and not ns.dry_run)
     app_dir = gitops.find_app(repo, ns.system)
     m = model.load_dir(app_dir)
     targets = _targets(m)

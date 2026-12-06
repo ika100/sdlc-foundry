@@ -262,9 +262,11 @@ def _finished(r: dict, issue: dict | None, cache: dict, texts: dict | None = Non
 def _escalations(rows: list[dict], texts: dict | None = None) -> list[dict]:
     """Escalated runs with no newer active or done run of the same repo and spec (of a run for an issue: the same issue)
     and whose work is not already finished (`_finished`); a dispatcher unit whose `escalation.run` names another
-    escalated run is left to that run's item."""
+    escalated run is left to that run's item, and so is a headless session record or any run whose parent run is listed
+    (#1236). A run without a spec id or issue gets no command (nothing to try again)."""
     items = []
     escalated = {r["run_id"] for r in rows if r.get("phase") == "escalated"}
+    ids = {r.get("run_id") for r in rows}
     cache: dict = {}
     for r in rows:
         if r.get("phase") != "escalated":
@@ -272,6 +274,8 @@ def _escalations(rows: list[dict], texts: dict | None = None) -> list[dict]:
         issue = _issue_of(r)
         if r.get("kind") == "dispatch" and (r.get("escalation") or {}).get("run") in escalated - {r["run_id"]}:
             continue
+        if r.get("parent") and (r.get("kind") == "headless" or r["parent"] in ids):
+            continue        # #1236: the session of a run (headless) or a child run stops with its parent run, whose item it is
         newer = [o for o in rows if o is not r and o.get("repo") == r.get("repo") and o.get("spec") == r.get("spec")
                  and (not issue or (_issue_of(o) or {}).get("number") == issue["number"])
                  and (o.get("active") or o.get("phase") == "done") and str(o.get("started_at") or "") >= str(r.get("ended_at") or r.get("started_at") or "")]
@@ -285,8 +289,10 @@ def _escalations(rows: list[dict], texts: dict | None = None) -> list[dict]:
             command = f"gh issue edit {issue['number']} --remove-label needs-decision" if issue else f"cplat dispatch resume {spec_id}"
         elif issue:
             command = f"/component:fix #{issue['number']}"
+        elif number:
+            command = f"/{r.get('level') or 'component'}:ship {number}"
         else:
-            command = f"/{r.get('level') or 'component'}:ship {number}".rstrip()
+            command = None      # #1236: a ship run with no spec id has nothing to try again
         items.append({
             "id": f"escalation:{r['run_id']}", "kind": "escalation", "stage": r.get("stage") or "Build",
             "object": _obj("run", r.get("repo"), spec=spec_id, run_id=r["run_id"], pr=pr.get("number"), url=pr.get("url"),
