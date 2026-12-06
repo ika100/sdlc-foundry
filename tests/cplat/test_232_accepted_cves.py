@@ -22,6 +22,7 @@ import evidence
 import ship
 from changelog_support import changelog_entry
 from structure import points_to
+from trivy_fixtures import trivy_log as real_trivy_log
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES = ROOT / "templates"
@@ -31,7 +32,6 @@ RELEASE = ROOT / "plugins" / "component" / "commands" / "release.md"
 RELEASE_REL = "plugins/component/commands/release.md"
 TODAY = dt.date(2026, 12, 5)
 TS = "2026-12-04T14:30:00.0000000Z"
-STEP = "Scan the image for fixable HIGHCRITICAL vulnerabilities"
 GOOD = """vulnerabilities:
   - id: CVE-2026-107494
     statement: libssl in the distroless base; the app does not use QUIC
@@ -191,9 +191,7 @@ def test_the_cplat_check_lists_and_refuses_ac_232_4(tmp_path, capsys):
 # ---------------- AC-232.5: release wait --commit ----------------
 
 def trivy_log(job, rows):
-    lines = [f"{job}\t{STEP}\t{TS} Total: {len(rows)} (HIGH: {len(rows)}, CRITICAL: 0)"]
-    lines += [f"{job}\t{STEP}\t{TS} │ libssl3 │ {cve} │ HIGH │ fixed │ 3.5.1-1 │ 3.5.1-2 │ x │" for cve in rows]
-    return "\n".join(lines) + "\n"
+    return real_trivy_log(job, [("libssl3", cve, "HIGH") for cve in rows])
 
 
 @pytest.fixture()

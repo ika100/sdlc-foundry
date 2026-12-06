@@ -68,6 +68,25 @@ def test_dependency_files_by_name(path):
     assert not spec.dependency_file("src/pyproject_tools.py")
 
 
+@pytest.mark.parametrize("path", ["devbox.json", "devbox.lock", "pnpm-workspace.yaml", "global.json",
+                                  ".config/dotnet-tools.json", "gradle/libs.versions.toml"])
+def test_dev_environment_files_are_dependency_files_1239(path):
+    assert spec.dependency_file(path)
+
+
+def test_a_devbox_package_task_passes_and_runs_before_the_tests_1239(tmp_path, monkeypatch):
+    """#1239: a task adding a devbox package (postgresql for the test fixtures) runs before the acceptance tests, so
+    `cplat spec check` passes it as a dependency task and the schedule names it on its `before tests:` line."""
+    monkeypatch.setattr(replan, "history", lambda repo, spec_id: [])
+    make(tmp_path, status="approved")
+    t4 = "{id: t4, title: postgres, files: [devbox.json, devbox.lock], covers: [], parallel_safe: true, depends_on: []}"
+    s = edit_plan(tmp_path, f"  - {T1}", f"  - {T1}\n  - {t4}")
+    assert plan_errors(s) == []
+    assert buildcmd.schedule(tmp_path, "7")["before_tests"] == ["t4"]
+    s = edit_plan(tmp_path, "files: [devbox.json, devbox.lock]", "files: [a.py, devbox.json, devbox.lock]")
+    assert [e for e in plan_errors(s) if e.startswith("task t4: devbox.json, devbox.lock beside code")]
+
+
 def test_the_schedule_names_the_dependency_tasks_before_the_tests(tmp_path, monkeypatch):
     monkeypatch.setattr(replan, "history", lambda repo, spec_id: [])
     make(tmp_path, status="building")
