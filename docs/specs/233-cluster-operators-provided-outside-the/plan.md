@@ -20,6 +20,7 @@ tasks:
     covers: [AC-233.3, AC-233.5, AC-233.6, AC-233.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: Check counts external operators, compares their version with the pin and names an external store; doctor ignores external entries
     files:
@@ -36,6 +37,7 @@ tasks:
     covers: [AC-233.4, AC-233.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: Cluster guide section, cluster.yaml comments, ADR, changelog fragment and cluster plugin version
     files:
