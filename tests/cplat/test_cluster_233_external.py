@@ -442,7 +442,9 @@ def test_ac_233_4_a_missing_external_crd_stops_before_the_systems_root_with_one_
     assert p.returncode == 1, p.stdout + p.stderr
     errors = [ln for ln in p.stderr.splitlines() if ln.startswith("ERROR:")]
     assert len(errors) == 1, p.stderr
-    assert "cloudnative-pg" in errors[0] and "clusters.postgresql.cnpg.io" in errors[0] and "installed outside this repo" in errors[0] and CTX in errors[0]
+    crd = platform_module("render_233_wait").OPERATORS[CPG]["crd"]
+    assert crd == "clusters.postgresql.cnpg.io"
+    assert "cloudnative-pg" in errors[0] and crd in errors[0] and "installed outside this repo" in errors[0] and CTX in errors[0]
     log = kube(s)
     assert not [ln for ln in log if "systems-root.yaml" in ln], "the systems root is never applied"
     assert len([ln for ln in log if "get crd clusters.postgresql.cnpg.io" in ln]) == 1, "checked once, without waiting"
