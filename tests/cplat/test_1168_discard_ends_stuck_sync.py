@@ -92,3 +92,13 @@ def test_a_finished_sync_is_not_ended(repo, kube, capsys, clock, monkeypatch):
     assert rc == 0, out
     assert not [b for b in bodies(kube) if "status" in b]
     assert COPY in out
+
+
+def test_a_sleeping_thread_of_another_test_does_not_move_the_clock(clock):   # #1237: the wedged-controller test was flaky
+    import threading
+    began = clock.now
+    stray = threading.Thread(target=lambda: [clock.sleep(0.001) for _ in range(50)])
+    stray.start()
+    stray.join()
+    clock.sleep(10)
+    assert clock.now - began == 10
