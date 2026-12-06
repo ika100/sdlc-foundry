@@ -56,4 +56,4 @@ def test_ui_explains_what_to_do_when_the_cluster_is_not_running(tmp_path):
 def test_devbox_ships_k9s_and_the_recipe():
     devbox = json.loads((TEMPLATE / "devbox.json").read_text())
     assert "k9s@latest" in devbox["packages"]
-    assert devbox["shell"]["scripts"]["cluster-ui"] == "bash scripts/local-cluster.sh ui"
+    assert devbox["shell"]["scripts"]["cluster-ui"].startswith("bash scripts/local-cluster.sh ui")

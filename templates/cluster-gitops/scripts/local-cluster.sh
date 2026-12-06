@@ -351,12 +351,31 @@ spec:
 YAML
 }
 
+own_cluster() {   # own_cluster <action> [<name>]: only this repo's cluster (#1182); never the current context, never k3d's default
+  if [ -z "$name" ] || [ "$name" = "-local" ]; then
+    echo "ERROR: no cluster name: applications/ has no system and LOCAL_CLUSTER is not set; nothing to $1" >&2
+    exit 2
+  fi
+  if [ "$#" -gt 2 ]; then
+    echo "ERROR: cluster-$1 takes at most one name, got: ${*:2}" >&2
+    exit 2
+  fi
+  if [ -n "${2:-}" ] && [ "$2" != "$name" ] && [ "$2" != "$ctx" ]; then
+    echo "ERROR: '$2' is not this repo's cluster; cluster-$1 acts only on ${name}${LOCAL_CLUSTER:+ (LOCAL_CLUSTER)}" >&2
+    echo "  fix: devbox run cluster-$1   (cluster ${name}); for another repo's cluster run cluster-$1 in that repo" >&2
+    exit 2
+  fi
+}
+
 case "${1:-up}" in
   down)
+    own_cluster down "${@:2}"
+    echo "Deleting k3d cluster ${name}"
     k3d cluster delete "$name"
     k3d registry delete "k3d-${registry}" >/dev/null 2>&1 || true
     ;;
   up)
+    own_cluster up "${@:2}"
     warn_overrides
     if ! k3d cluster list "$name" >/dev/null 2>&1; then    # a new cluster binds the host ports: check them first
       if [ "$port" = default ]; then   # spec 056: no LOCAL_HTTP_PORT → the preferred port, or the next free one

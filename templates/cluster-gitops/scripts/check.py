@@ -8,8 +8,9 @@ For every system in cluster.yaml it reads the system repo's `main` (GH_TOKEN, Co
 needs and fails, one line per gap, when cluster.yaml does not list them or when an environment would install operators itself.
 A different platform release only warns.
 
-Usage: check.py [--urls]
+Usage: check.py [--urls [<cluster>]]
   --urls   print `<system> <host>` for every hostname the systems expose (used by `cluster-up`); never fails on an unreadable repo.
+           With <cluster>, only the hostnames of the environments that cluster runs (#1182).
 """
 from __future__ import annotations
 
@@ -188,19 +189,33 @@ def assignment_errors(system: dict, assigned: dict[str, str], listed: list[str],
             err(f"{s}: {repo} has no bootstrap/environments/{s}-{env}.yaml on main; run devbox run render in {repo} and merge it")
 
 
-def urls(name: str, root: Path) -> list[str]:
+def urls(name: str, root: Path, envs: set[str] | None = None) -> list[str]:
     hosts: list[str] = []
     for f in sorted((root / "applications").glob("*/overlays/*/*/httproute.yaml")):
+        if envs is not None and f.parent.parent.name not in envs:
+            continue
         names = (read_yaml(f).get("spec") or {}).get("hostnames") or []
         hosts += [str(h) for h in names if str(h) not in hosts]
     return [f"{name} {h}" for h in hosts]
 
 
+def envs_on(eff: dict, cluster: str | None, system: str) -> set[str] | None:
+    """The environments of `system` that `cluster` runs; None (no filter) without a cluster name."""
+    if cluster is None:
+        return None
+    target = next((cl for cl in eff["clusters"] if cl["name"] == cluster), None)
+    found = next((s for s in (target or {}).get("systems", []) if s["name"] == system), None)
+    if found is None:
+        return set()
+    return set(sr.ENVS if found["environments"] is None else found["environments"])
+
+
 def main() -> int:
     flags = sys.argv[1:]
-    if flags not in ([], ["--urls"]):
-        print("usage: check.py [--urls]", file=sys.stderr)
+    if not (flags in ([], ["--urls"]) or (len(flags) == 2 and flags[0] == "--urls")):
+        print("usage: check.py [--urls [<cluster>]]", file=sys.stderr)
         return 2
+    only = flags[1] if len(flags) == 2 else None
     try:
         c = render.validate(render.load(), render.answers().get("github_org") or "")
     except render.ClusterError as err:
@@ -240,7 +255,7 @@ def main() -> int:
                 if failure:
                     print(f"WARNING: {name}: cannot read {repo}", file=sys.stderr)
                 else:
-                    for line in urls(name, dest):
+                    for line in urls(name, dest, envs_on(eff, only, name)):
                         print(line)
                 continue
             if failure:
