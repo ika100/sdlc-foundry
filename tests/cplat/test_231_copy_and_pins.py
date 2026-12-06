@@ -82,7 +82,10 @@ def test_a_pinned_copy_with_the_plans_codes_and_mode_passes_ac_231_6(gitops):  #
     with Fake() as fake:
         fake.serve("acme/todo-web", NEW, _doc("todo-web", "consumer", shown="fixed"))
         proc = run(gitops, fake)
-    assert proc.returncode == 0 and not errors(proc), proc.lines
+        assert proc.returncode == 0 and not errors(proc), proc.lines
+        fake.serve("acme/todo-web", NEW, _doc("todo-web", "consumer", shown="fixed", codes={**CODES, "title-max": "x"}))
+        other = run(gitops, fake)                                                  # the same copy with another code
+    assert other.returncode == 1 and any("rule title-max" in ln and "code=" in ln for ln in errors(other)), other.lines
 
 
 def test_a_pinned_code_that_differs_fails_naming_service_rule_and_both_values_ac_231_6(gitops):  # AC-231.6
@@ -125,7 +128,12 @@ def test_an_old_copy_matches_a_plan_without_codes_and_mode_ac_231_7(gitops):  # 
     with Fake() as fake:
         fake.serve("acme/todo-api", NEW, copy_doc("todo-api", "provider"))
         proc = run(gitops, fake)
-    assert proc.returncode == 0 and not errors(proc), proc.lines
+        assert proc.returncode == 0 and not errors(proc), proc.lines
+        coded = copy_doc("todo-api", "provider")
+        rule_of(coded, "title-max")["code"] = "string_too_long"
+        fake.serve("acme/todo-api", NEW, coded)
+        other = run(gitops, fake)                                                  # a code the plan does not state
+    assert other.returncode == 1 and any("rule title-max" in ln and "code=string_too_long" in ln for ln in errors(other)), other.lines
 
 
 def test_a_stated_default_mode_equals_no_mode_ac_231_7(gitops):  # AC-231.7
@@ -135,14 +143,22 @@ def test_a_stated_default_mode_equals_no_mode_ac_231_7(gitops):  # AC-231.7
     with Fake() as fake:
         fake.serve("acme/todo-web", NEW, doc)
         proc = run(gitops, fake)
-    assert proc.returncode == 0 and not errors(proc), proc.lines
+        assert proc.returncode == 0 and not errors(proc), proc.lines
+        doc["errors"]["shown"] = "fixed"
+        fake.serve("acme/todo-web", NEW, doc)
+        fixed = run(gitops, fake)                                                  # but `fixed` differs from the plan's default
+    assert errors(fixed) == [f"ERROR: todo-web: plan 003-todos rule errors: plan errors.shown=provider, "
+                             f"pinned {PINNED_WEB} errors.shown=fixed"], fixed.lines
 
 
 def test_an_old_copy_still_fails_on_a_changed_value_ac_231_7(gitops):  # AC-231.7
     pin(gitops, "todo-api")
     doc = copy_doc("todo-api", "provider")
     rule_of(doc, "title-max")["value"] = 120
+    doc["errors"]["shown"] = "fixed"                                               # and a mode the plan does not state
     with Fake() as fake:
         fake.serve("acme/todo-api", NEW, doc)
         proc = run(gitops, fake)
-    assert errors(proc) == [f"ERROR: todo-api: plan 003-todos rule title-max: plan value=200, pinned {PINNED_API} value=120"]
+    assert sorted(errors(proc)) == sorted([
+        f"ERROR: todo-api: plan 003-todos rule errors: plan errors.shown=provider, pinned {PINNED_API} errors.shown=fixed",
+        f"ERROR: todo-api: plan 003-todos rule title-max: plan value=200, pinned {PINNED_API} value=120"]), proc.lines

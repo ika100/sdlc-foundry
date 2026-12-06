@@ -16,6 +16,9 @@ def root(tmp_path):
     return world(tmp_path)
 
 
+SHOWN = {"todo-web": "fixed"}
+
+
 def _plan(rules=RULES, errors=ERRORS):
     return plan_text(contract_text(rules, errors))
 
@@ -30,12 +33,15 @@ def test_the_native_block_without_body_rule_passes_ac_231_1(root):  # AC-231.1
 def test_the_native_block_with_rule_and_codes_passes_ac_231_1(root):  # AC-231.1
     proc = validate(root, _plan(CODED_RULES, native()))
     assert proc.returncode == 0 and not error_lines(proc), proc.stderr
+    refused = validate(root, _plan(CODED_RULES, native(rule=False)))                 # the same codes without `body.rule`
+    assert refused.returncode == 1 and has_error(refused, "rule title-max: `code:` needs `body.rule`"), refused.stderr
 
 
 def test_a_numeric_code_passes_ac_231_1(root):  # AC-231.1
     rules = [{**r, "code": 1000 + i} for i, r in enumerate(RULES)]
     proc = validate(root, _plan(rules, native()))
     assert proc.returncode == 0 and not error_lines(proc), proc.stderr
+    assert validate(root, _plan(RULES, native(rule=False))).returncode == 0          # and `body.rule` may be left out
 
 
 def test_a_code_while_the_block_has_no_body_rule_is_refused_naming_the_rule_ac_231_1(root):  # AC-231.1
@@ -76,12 +82,14 @@ def test_field_message_and_unlisted_message_stay_required_ac_231_1(root, path, m
     node.pop(path[-1])
     proc = validate(root, _plan(RULES, errors))
     assert proc.returncode == 1 and has_error(proc, message), proc.stderr
+    assert not has_error(proc, "`body.rule` is missing"), proc.stderr             # `body.rule` is optional: never the finding
 
 
 @pytest.mark.parametrize("status", [399, 600, 99, 200])
 def test_a_status_outside_400_to_599_is_refused_ac_231_1(root, status):  # AC-231.1
     proc = validate(root, _plan(RULES, {**native(rule=False), "status": status}))
     assert proc.returncode == 1 and has_error(proc, "### Errors: status must be a code 400-599"), proc.stderr
+    assert not has_error(proc, "`body.rule` is missing"), proc.stderr
 
 
 @pytest.mark.parametrize("status", [400, 599])
@@ -98,6 +106,8 @@ def test_a_rule_without_a_status_is_still_refused_naming_it_ac_231_1(root):  # A
         assert has_error(proc, f"rule {rule['id']}: no status code for a violation"), proc.stderr
     own = [{**r, "status": 422} for r in RULES[:2]] + [RULES[2]]
     assert has_error(validate(root, _plan(own, no_status)), "rule status-values: no status code for a violation")
+    every = [{**r, "status": 422} for r in RULES]                                    # a status on every rule, no `body.rule`
+    assert validate(root, _plan(every, no_status)).returncode == 0
 
 
 def test_a_block_without_yaml_is_refused_and_names_the_optional_rule_ac_231_1(root):  # AC-231.1
@@ -139,6 +149,7 @@ def test_shown_provider_does_not_excuse_the_clause_ac_231_5(root):  # AC-231.5
     _spec(root, A8_J26)
     proc = validate(root, _plan(CODED_RULES, native({"todo-web": "provider"})))
     assert proc.returncode == 1 and any("(#985)" in ln for ln in error_lines(proc)), proc.stderr
+    assert any("shown: {todo-web: fixed}" in ln for ln in error_lines(proc)), proc.stderr     # and the refusal names the way out
 
 
 def test_shown_values_and_repos_are_validated_ac_231_5(root):  # AC-231.5
@@ -178,3 +189,6 @@ def test_a_plan_with_neither_codes_nor_shown_gives_the_old_slice_ac_231_6(root):
     plan_file(root).write_text(_plan(RULES, ERRORS))
     doc = _slice(root, "todo-web")
     assert doc["errors"] == ERRORS and all("code" not in r for r in doc["rules"])
+    plan_file(root).write_text(_plan(RULES, {**ERRORS, "shown": SHOWN}))             # the same plan stating a mode for the web repo
+    assert _slice(root, "todo-web")["errors"] == {**ERRORS, "shown": "fixed"}
+    assert "shown" not in _slice(root, "todo-api")["errors"]

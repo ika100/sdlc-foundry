@@ -16,7 +16,7 @@ PLAN = "003-todos"
 
 def _provider(tmp_path, rules, errors):
     root = tmp_path / "todo-api"
-    root.mkdir()
+    root.mkdir(parents=True)
     write_copy(root, copy_doc("todo-api", "provider", rules=rules, errors=errors))
     return root
 
@@ -79,6 +79,8 @@ def test_without_a_code_the_rule_id_is_expected_ac_231_2(tmp_path):  # AC-231.2
     past = by_id(mod, root)[f"{PLAN}:title-max:past-limit"]
     mod.check_case(past, _api(rule_value="title-max"), base)
     assert "type=title-max" in failure(past, _api(rule_value="string_too_long"), mod)
+    plain = _provider(tmp_path / "plain", [_rule("title-max", "title", "max_length", 200)], native(rule=False))
+    mod.check_case(by_id(mod, plain)[f"{PLAN}:title-max:past-limit"], _api(rule_value="string_too_long"), base)   # no body.rule: no id
 
 
 def test_the_failure_without_body_rule_names_no_rule_part_ac_231_2(tmp_path):  # AC-231.2
@@ -101,6 +103,7 @@ def test_every_other_difference_still_fails_ac_231_2(tmp_path, send, why):  # AC
     root = _provider(tmp_path, [_rule("title-max", "title", "max_length", 200, "string_too_long")], native())
     mod = engine()
     past = by_id(mod, root)[f"{PLAN}:title-max:past-limit"]
+    mod.check_case(past, _api(), base)                                           # the framework's own answer passes
     assert "contract 003-todos rule title-max field title" in failure(past, send, mod), why
 
 
@@ -135,6 +138,7 @@ def test_without_body_rule_status_field_and_message_are_still_checked_ac_231_2(t
     root = _provider(tmp_path, [_rule("title-max", "title", "max_length", 200)], native(rule=False))
     mod = engine()
     past = by_id(mod, root)[f"{PLAN}:title-max:past-limit"]
+    mod.check_case(past, _api(put_rule=False), base)                             # a good answer without a rule entry passes
     assert "contract 003-todos rule title-max field title: past-limit" in failure(past, send, mod), why
 
 
@@ -235,6 +239,8 @@ def test_an_old_copy_passes_and_fails_on_the_same_cases_ac_231_7(tmp_path):  # A
     past = cases[f"{PLAN}:title-max:past-limit"]
     for send in (_old_api(rule="string_too_long"), _old_api(message=""), _old_api(status=400)):
         assert "contract 003-todos rule title-max field title" in failure(past, send, mod)
+    coded = _provider(tmp_path / "coded", [_rule("title-max", "title", "max_length", 200, "string_too_long")], OLD_ERRORS)
+    mod.check_case(by_id(mod, coded)[f"{PLAN}:title-max:past-limit"], _old_api(rule="string_too_long"), base)   # a code replaces the id
 
 
 def test_an_old_copy_still_names_the_rule_id_in_the_failure_ac_231_7(tmp_path):  # AC-231.7
@@ -243,6 +249,9 @@ def test_an_old_copy_still_names_the_rule_id_in_the_failure_ac_231_7(tmp_path): 
     past = by_id(mod, root)[f"{PLAN}:title-max:past-limit"]
     message = failure(past, lambda endpoint, body: (200, {}), mod)
     assert re.search(r"expected rejected 422 with field=title rule=title-max and a message, got 200 ", message), message
+    coded = _provider(tmp_path / "coded", [_rule("title-max", "title", "max_length", 200, "string_too_long")], OLD_ERRORS)
+    message = failure(by_id(mod, coded)[f"{PLAN}:title-max:past-limit"], lambda endpoint, body: (200, {}), mod)
+    assert "expected rejected 422 with field=title rule=string_too_long and a message, got 200 " in message
 
 
 def test_an_old_copy_with_a_plain_field_name_needs_no_path_ac_231_7(tmp_path):  # AC-231.7
@@ -252,3 +261,6 @@ def test_an_old_copy_with_a_plain_field_name_needs_no_path_ac_231_7(tmp_path):  
     mod.check_case(past, _old_api(), base)
     path_form = lambda endpoint, body: (422, {"errors": [{"field": ["body", "title"], "rule": "title-max", "message": "m"}]})  # noqa: E731
     mod.check_case(past, path_form, base)                      # a path ending in the field matched before this spec too
+    no_rule = {**OLD_ERRORS, "body": {k: v for k, v in OLD_ERRORS["body"].items() if k != "rule"}}
+    plain = _provider(tmp_path / "plain", [_rule("title-max", "title", "max_length", 200)], no_rule)
+    mod.check_case(by_id(mod, plain)[f"{PLAN}:title-max:past-limit"], _old_api(rule="anything"), base)   # the key may now be left out

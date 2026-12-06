@@ -69,7 +69,8 @@ def test_body_rule_and_code_are_marked_optional_ac_231_8(path):  # AC-231.8
 
 @pytest.mark.parametrize("path", [PLANNER, ADR], ids=["planner", "adr-011"])
 def test_the_native_example_passes_plan_check_ac_231_8(tmp_path, path):  # AC-231.8
-    errors = next((e for e in _errors(path) if "shown" in e), _errors(path)[0])
+    errors = next((e for e in _errors(path) if "shown" in e), None)
+    assert errors is not None, f"{path.name} shows no `errors:` block with `shown:` to check"
     rules = _rules(path)
     provider = rules[0]["provider"]
     consumers = sorted({c for r in rules for c in r["consumers"]})

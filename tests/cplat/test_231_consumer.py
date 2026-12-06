@@ -42,6 +42,13 @@ def _failed(results):
     return {n: r["result"] for n, r in results.items() if r["result"]}
 
 
+def _code_is_fed(results):
+    """The response case of each rule is fed the native item with the rule's code under `type`."""
+    for rule in CODED_RULES:
+        [fed] = results[f"{P}:{rule['id']}:response"]["fed"]
+        assert fed["body"]["detail"][0]["type"] == rule["code"], (rule["id"], fed)
+
+
 FIXED = {**native(), "shown": "fixed"}        # the copy of a repo that keeps its own messages
 PROVIDER = {**native(), "shown": "provider"}
 EXPECTED_FIXED = r"expected a non-empty message \(shown: fixed\) at {field}, got "
@@ -72,6 +79,7 @@ def test_with_shown_fixed_an_empty_message_at_the_field_fails_ac_231_4(tmp_path,
     results = run_engine(tmp_path, root, fixedText=text)
     for rule, field in RESPONSE_RULES:
         assert f"rule {rule} field {field}: response 422" in (results[f"{P}:{rule}:response"]["result"] or "")
+    assert _failed(run_engine(tmp_path, root, fixedText="Own text")) == {}               # a non-empty text passes
 
 
 def test_with_shown_provider_the_message_at_the_field_passes_ac_231_4(tmp_path):  # AC-231.4
@@ -79,7 +87,9 @@ def test_with_shown_provider_the_message_at_the_field_passes_ac_231_4(tmp_path):
         sub = tmp_path / name
         sub.mkdir()
         root = _consumer(sub, errors, CODED_RULES)
-        assert _failed(run_engine(sub, root)) == {}, name
+        results = run_engine(sub, root)
+        assert _failed(results) == {}, name
+        _code_is_fed(results)
 
 
 @pytest.mark.parametrize("name, errors", [("stated", PROVIDER), ("default", native())])
@@ -90,6 +100,7 @@ def test_with_shown_provider_another_text_at_the_field_fails_ac_231_4(tmp_path, 
         message = results[f"{P}:{rule}:response"]["result"] or ""
         assert re.match(rf"contract {P} rule {rule} field {field}: response 422: " + EXPECTED_PROVIDER.format(rule=rule, field=field),
                         message), message
+    _code_is_fed(results)
 
 
 @pytest.mark.parametrize("placement", ["form", "other", "none"])
@@ -98,6 +109,7 @@ def test_with_shown_provider_a_message_not_at_the_field_fails_ac_231_4(tmp_path,
     results = run_engine(tmp_path, root, placement=placement)
     for rule, field in RESPONSE_RULES:
         assert f"rule {rule} field {field}: response 422" in (results[f"{P}:{rule}:response"]["result"] or "")
+    _code_is_fed(results)
 
 
 def test_an_unlisted_status_still_shows_the_unlisted_message_at_form_level_in_both_modes_ac_231_4(tmp_path):  # AC-231.4
@@ -108,6 +120,8 @@ def test_an_unlisted_status_still_shows_the_unlisted_message_at_form_level_in_bo
         ok = run_engine(sub, root, fixedText="Own text")
         for endpoint in ("POST /todos", "PATCH /todos/{id}"):
             assert ok[f"{P}:{endpoint}:unlisted"]["result"] is None, mode
+        if mode == "fixed":
+            assert _failed(ok) == {}                                  # the whole run passes with the form's own text at the fields
         bad = run_engine(sub, root, fixedText="Own text", unlisted="Oops")
         for endpoint in ("POST /todos", "PATCH /todos/{id}"):
             message = bad[f"{P}:{endpoint}:unlisted"]["result"] or ""
@@ -152,6 +166,7 @@ def test_a_rule_status_is_the_status_fed_ac_231_4(tmp_path):  # AC-231.4
     results = run_engine(tmp_path, root)
     [fed] = results[f"{P}:{doc['rules'][0]['id']}:response"]["fed"]
     assert fed["status"] == 400
+    assert fed["body"]["detail"][0]["type"] == doc["rules"][0]["code"]
 
 
 # ---------------- AC-231.7: an old copy (body.rule set, no codes, no shown) ----------------
@@ -166,6 +181,11 @@ def test_an_old_copy_feeds_the_rule_id_and_passes_ac_231_7(tmp_path):  # AC-231.
     assert _failed(results) == {}
     [fed] = results[f"{P}:title-max:response"]["fed"]
     assert fed["body"] == {"errors": [{"field": "title", "rule": "title-max", "message": "title-max violated (contract check)"}]}
+    sub = tmp_path / "coded"
+    sub.mkdir()
+    coded = run_engine(sub, _consumer(sub, OLD_ERRORS, CODED_RULES))                  # the same block, rules that state a code
+    [fed] = coded[f"{P}:title-max:response"]["fed"]
+    assert fed["body"]["errors"][0]["rule"] == "string_too_long" and _failed(coded) == {}
 
 
 def test_an_old_copy_fails_on_the_same_cases_as_before_ac_231_7(tmp_path):  # AC-231.7
@@ -179,3 +199,6 @@ def test_an_old_copy_fails_on_the_same_cases_as_before_ac_231_7(tmp_path):  # AC
     assert "past-limit" in (run_engine(tmp_path, root, titleMax=250)[f"{P}:title-max:past-limit"]["result"] or "")
     assert re.fullmatch(rf"contract {P} POST /todos: unlisted response 500: expected form message \"{UNLISTED}\", got .*",
                         run_engine(tmp_path, root, unlisted="Oops")[f"{P}:POST /todos:unlisted"]["result"] or "")
+    sub = tmp_path / "fixed"
+    sub.mkdir()
+    assert _failed(run_engine(sub, _consumer(sub, {**OLD_ERRORS, "shown": "fixed"}), fixedText="Own text")) == {}   # a copy that states the mode
