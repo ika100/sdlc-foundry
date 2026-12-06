@@ -236,6 +236,26 @@ def _record_shape(st: dict) -> None:
         runs.set_section(st.get("run_id"), "shape", st["shape"])
 
 
+def _resume_escalated(repo: Path, st: dict, parent: str | None) -> None:
+    """Spec 087: a resumed escalated run is a new run that `resumes` the escalated one; the escalation is cleared, so the
+    new run's end record (done, or a new escalation) is the run's state (#1236: also when a step command resumes it)."""
+    st["resumed_from"] = {"reason": st["escalated"], "cause": st.get("cause")}   # #856: re-check it, never repeat it
+    old = st.get("run_id")
+    st["run_id"] = runs.start("ship", repo=runs.repo_slug(repo), spec=st["spec"], resumes=old, parent=parent)
+    st["recorded"] = False
+    st.pop("escalated", None)
+    st.pop("cause", None)
+
+
+def _resume_step(repo: Path, st: dict, step: str) -> None:
+    """#1236: `ship land` or `ship deploy` run on an escalated run resume it (the escalation names them as the way on), so
+    a run that finishes this way ends `done` and is no longer listed as stopped."""
+    if st.get("escalated") and st.get("phase") != "done":
+        say(f"resuming the escalated run of {st['spec']} with `cplat component ship {step}`")
+        _resume_escalated(repo, st, (st.get("product") or {}).get("run_id"))
+        save_state(repo, st)
+
+
 def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, product: Path | None = None,
           budget_options: list[str] | dict | None = None, *, detach: bool = False) -> dict:
     import shapecmd
@@ -258,11 +278,7 @@ def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, pro
         say(f"resuming the escalated run of {sp.id} (phase {st['phase']}) from its archived state")
     if st and st["spec"] == sp.id:
         if st.get("escalated"):                # spec 087: a resumed escalated run is a new run
-            st["resumed_from"] = {"reason": st["escalated"], "cause": st.get("cause")}   # #856: re-check it, never repeat it
-            old = st.get("run_id")
-            st["run_id"] = runs.start("ship", repo=runs.repo_slug(repo), spec=st["spec"], resumes=old,
-                                      parent=link["run_id"] if link else None)
-            st["recorded"] = False
+            _resume_escalated(repo, st, link["run_id"] if link else None)
         if link:
             st["product"] = link
         if merge is not None and bool(st.get("merge", True)) != merge:   # #703: a hold needed a hand edit of the state
@@ -1479,6 +1495,7 @@ def land(repo: Path, timeout: float, interval: float, queue_timeout: float = QUE
     gitops PRs, then the PR (unless --no-merge). Returns (merged_or_green, report lines)."""
     import merge_lock
     st = require_state(repo)
+    _resume_step(repo, st, "land")
     pr = st.get("pr")
     if not pr:
         raise PlatformError("the run has no PR yet", hint="cplat component ship pr --title <title> --body-file .pr-body.md")
@@ -1934,6 +1951,7 @@ def deploy(repo: Path, timeout: float, interval: float, context: str | None,
     st = require_state(repo)
     if st["phase"] == "done":
         return True, ["already done"]
+    _resume_step(repo, st, "deploy")
     if st.get("shape") == "platform" or (not st.get("shape") and shapecmd.resolve(repo) == "platform"):
         # spec 123: nothing to deploy; no kube context, pin PR, Argo, smoke or staging
         st["smoke"] = {"outcome": "not-run", "row": "not deployable", "reason": "not deployable (platform)"}
