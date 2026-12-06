@@ -676,9 +676,70 @@ def render_files(c: dict, ans: dict, eff: dict | None = None, extras: dict | Non
         if cl["release"] == eff["release"]:
             tree = render_cluster(spec)
         else:
-            tree = run_kept(cl, spec)
+            tree = fit_store(run_kept(cl, spec), cl["tree"], has_store, store)
+        record = external_record(cl, store)
+        if record is not None:
+            tree[f"{cl['tree']}/external.yaml"] = record
         files.update(with_extras(tree, cl, extras, repo_url, is_rooted(cl, extras)))
     return files
+
+
+def fit_store(files: dict[str, str], tree: str, rendered: bool, store: dict | None) -> dict[str, str]:
+    """A kept renderer's tree made to agree on whether `<tree>/operators/secret-store.yaml` exists (an earlier release ignores `store_rendered`)."""
+    path = f"{tree}/operators/secret-store.yaml"
+    if (path in files) == rendered:
+        return files
+    out = dict(files)
+    kfile = f"{tree}/kustomization.yaml"
+    kust = yaml.safe_load(out[kfile])
+    res = list(kust.get("resources") or [])
+    if rendered:
+        out[path] = "---\n".join(system_render.dump(d) for d in secret_store_docs(store))
+        out.pop(f"{tree}/operators/.gitkeep", None)
+        at = max((i + 1 for i, r in enumerate(res) if r.startswith("operators/")), default=2)
+        res.insert(at, "operators/secret-store.yaml")
+    else:
+        del out[path]
+        res = [r for r in res if r != "operators/secret-store.yaml"]
+        if not any(r.startswith("operators/") for r in res):
+            out[f"{tree}/operators/.gitkeep"] = ""
+    kust["resources"] = res
+    out[kfile] = system_render.dump(kust)
+    return out
+
+
+def external_record(cl: dict, store: dict | None) -> str | None:
+    """`<tree>/external.yaml` text: what the cluster gets from outside this repo; None when nothing is external."""
+    doc: dict = {}
+    if cl["external"]:
+        doc["operators"] = dict(cl["external"])
+    if store and store["external"]:
+        doc["secretStore"] = store["name"]
+    if not doc:
+        return None
+    head = "# Written by scripts/render.py (spec 233): what this cluster gets from outside this repo. Argo CD does not read this file.\n"
+    return head + system_render.dump(doc)
+
+
+def switch_lines(clusters: list[dict], files: dict[str, str]) -> list[str]:
+    """`UNMANAGED:` for an operator that became external, `WARNING:` for an external operator or a store that is now rendered by Argo CD."""
+    out: list[str] = []
+    for cl in clusters:
+        tree, name = cl["tree"], cl["name"]
+        for op in cl["external"]:
+            if (ROOT / tree / "operators" / f"{op}.yaml").is_file() and f"{tree}/operators/{op}.yaml" not in files:
+                out.append(f"UNMANAGED: {name} operator-{op}: its resources stay in the cluster, now provided outside this repo")
+        record = ROOT / tree / "external.yaml"
+        try:
+            old = (yaml.safe_load(record.read_text()) or {}).get("operators") or {} if record.is_file() else {}
+        except (yaml.YAMLError, AttributeError):
+            old = {}
+        out += [f"WARNING: {name}: operator-{op} will be installed by Argo CD; remove the installation outside this repo first (see the cluster guide)"
+                for op in old if f"{tree}/operators/{op}.yaml" in files]
+        if cl["store"] and cl["store"]["external"] and (ROOT / tree / "operators" / "secret-store.yaml").is_file():
+            out.append(f"WARNING: {name}: secret store {cl['store']['name']} was rendered by this repo; Argo CD deletes it when this merges, "
+                       "create the outside store first (see the cluster guide)")
+    return out
 
 
 def behind_lines(eff: dict) -> list[str]:
@@ -841,7 +902,7 @@ def main() -> int:
     else:
         old = on_disk(clusters[0]["name"])
         lines = [f"EXCEPTION: {t}" for t in eff["external_lines"]] + [f"EXCEPTION: {t}" for cl in clusters for t in cl["exceptions"]] + behind_lines(eff) + moved_lines(eff, old)
-        lines += unmanaged_lines(clusters, files) + extras_lines(clusters, extras)
+        lines += switch_lines(clusters, files) + unmanaged_lines(clusters, files) + extras_lines(clusters, extras)
         for ln in lines:
             print(ln)
         print(f"rendered ({write(files)} file(s) changed)")
