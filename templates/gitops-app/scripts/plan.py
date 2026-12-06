@@ -236,8 +236,8 @@ NO_RULES_LINE = re.compile(r"^[ \t]*No shared rules:[ \t]*(.*)$", re.M)
 NO_RULES_SECTION = ("the contract has no `### Rules` section: add `### Rules` under `## Contract` with a yaml block `rules:` of the "
                     "shared input rules, or the line `No shared rules: <reason>` (spec 110)")
 NEITHER = "### Rules has neither a yaml block with `rules:` nor the line `No shared rules: <reason>` (spec 110)"
-NO_ERRORS_BLOCK = ("### Errors has no yaml block with `errors:`: state the status code, the body fields (field, rule, message) and "
-                   "`unlisted.message` (spec 110)")
+NO_ERRORS_BLOCK = ("### Errors has no yaml block with `errors:`: state the status code, the body fields (field, message; rule optional) "
+                   "and `unlisted.message` (spec 110)")
 
 
 def subsection(contract: str, name: str) -> str | None:
@@ -334,7 +334,9 @@ def parse_rules(contract: str, repo_ids) -> tuple[list[dict] | None, str | None,
             errs.append(f"rule {rid}: step must be a positive number, for min_value and max_value only")
         if "status" in r and not _code(r["status"]):
             errs.append(f"rule {rid}: status must be a code 400-599")
-        ep = r.get("endpoint")
+        if "code" in r and not ((isinstance(r["code"], str) and r["code"].strip()) or _whole(r["code"])):
+            errs.append(f"rule {rid}: code must be a non-empty string or a whole number")
+        ep =r.get("endpoint")
         if ep and not (isinstance(ep, str) and ENDPOINT.fullmatch(ep)):
             errs.append(f"rule {rid}: endpoint must be 'POST|PUT|PATCH /path', got '{ep}'")
         prov, cons = r.get("provider"), r.get("consumers")
@@ -363,15 +365,34 @@ def parse_errors(contract: str) -> tuple[dict | None, list[str]]:
     if "status" in err and not _code(err["status"]):
         errs.append("### Errors: status must be a code 400-599")
     body = err.get("body") if isinstance(err.get("body"), dict) else {}
-    for k in ("field", "rule", "message"):
+    for k in ("field", "message"):
         if not isinstance(body.get(k), str) or not body[k]:
             errs.append(f"### Errors: `body.{k}` is missing")
+    if "rule" in body and (not isinstance(body["rule"], str) or not body["rule"].strip()):
+        errs.append("### Errors: `body.rule` must be a non-empty string")
     if "list" in body and (not isinstance(body["list"], str) or not body["list"]):
         errs.append("### Errors: `body.list` must be a non-empty string")
     unlisted = err.get("unlisted") if isinstance(err.get("unlisted"), dict) else {}
     if not isinstance(unlisted.get("message"), str) or not unlisted["message"]:
         errs.append("### Errors: `unlisted.message` is missing")
+    if "shown" in err:
+        shown = err["shown"]
+        if not isinstance(shown, dict):
+            errs.append("### Errors: `shown` must map repo ids to provider or fixed")
+        else:
+            errs += [f"### Errors: shown for {repo}: '{v}' must be provider or fixed"
+                     for repo, v in shown.items() if v not in SHOWN_MODES]
     return err, errs
+
+
+SHOWN_MODES = ("provider", "fixed")
+
+
+def shown_mode(block: dict | None, repo_id: str) -> str:
+    """The message mode a plan states for `repo_id` (`errors.shown`): provider (the default) or fixed."""
+    shown = block.get("shown") if isinstance(block, dict) else None
+    mode = shown.get(repo_id) if isinstance(shown, dict) else None
+    return mode if mode in SHOWN_MODES else "provider"
 
 
 def resolved(rules: list[dict], errors_block: dict | None) -> list[dict]:
@@ -396,7 +417,12 @@ def repo_slice(rules: list[dict], errors_block: dict | None, repo_id: str) -> tu
         elif repo_id in r["consumers"]:
             mine.append({**r, "role": "consumer"})
     mine.sort(key=lambda r: r["id"])
-    return mine, (errors_block if mine else None)
+    if not mine or errors_block is None:
+        return mine, None
+    block = {k: v for k, v in errors_block.items() if k != "shown"}
+    if isinstance(errors_block.get("shown"), dict) and repo_id in errors_block["shown"]:
+        block["shown"] = shown_mode(errors_block, repo_id)
+    return mine, block
 
 
 def contract_findings(contract: str, repo_ids) -> tuple[list[dict] | None, dict | None, list[str]]:
@@ -406,6 +432,22 @@ def contract_findings(contract: str, repo_ids) -> tuple[list[dict] | None, dict 
     if rules is not None and re.search(r"^### +Errors\b", contract, re.M):
         block, more = parse_errors(contract)
         errs += more
+        if block is not None:
+            body = block.get("body") if isinstance(block.get("body"), dict) else {}
+            if not body.get("rule"):
+                errs += [f"rule {r.get('id', f'#{n}')}: `code:` needs `body.rule` in `### Errors` (the key the provider puts the "
+                         "code under) (spec 231)" for n, r in enumerate(rules, 1) if "code" in r]
+            shown = block.get("shown") if isinstance(block.get("shown"), dict) else {}
+            ids = set(repo_ids)
+            consumers: set = set()
+            for r in rules:
+                c = r.get("consumers")
+                consumers.update(c if isinstance(c, list) else [c])
+            for repo in shown:
+                if repo not in ids:
+                    errs.append(f"### Errors: shown names '{repo}', which is not a repo of this plan")
+                elif repo not in consumers:
+                    errs.append(f"### Errors: shown names '{repo}', which consumes no rule")
         if block is not None and "status" not in block:
             errs += [f"rule {r.get('id', f'#{n}')}: no status code for a violation: add `status:` to the `errors:` block or to the "
                      "rule (spec 110)" for n, r in enumerate(rules, 1) if "status" not in r]
@@ -434,6 +476,7 @@ def check_contract(meta: dict, body: str) -> list[str]:
 # body of `### Errors` and expects `body.message` at the rule's field. A consumer that "shows its own fixed messages, never the
 # API's detail" can never pass it. The plan format holds that decision only as prose (a spec assumption, the contract text, the
 # repo's notes), so this is a text match per clause: the clause names the provider's error text and says it is held back.
+# Spec 231: a repo the plan marks `errors.shown: {<repo>: fixed}` has decided that and is skipped: its engine accepts any message.
 TESTED_CONSUMERS = {"web-nextjs"}   # the shapes whose generated contract test has the response case
 OTHER_OPTION = re.compile(r"\(\s*other options?\b(?:[^()]|\([^()]*\))*\)", re.I)
 HELD_BACK = re.compile(
@@ -498,6 +541,8 @@ def check_shown_message(meta: dict, body: str, contract: str, rules: list[dict] 
     errs: list[str] = []
     for rid, ids in sorted(mine.items()):
         repo = repos[rid]
+        if shown_mode(block, rid) == "fixed":
+            continue
         acs = set(repo.get("acs") or [])
         sources = [(f"assumption {a} of docs/specs/{meta['spec']}/spec.md", t) for a, t in _assumptions(str(meta["spec"]))
                    if not AC_ID.search(t) or set(AC_ID.findall(t)) & acs]
@@ -514,9 +559,9 @@ def check_shown_message(meta: dict, body: str, contract: str, rules: list[dict] 
             errs.append(
                 f"repo {rid}: {where} holds the provider's error message back from the field (\"{short}\"), but {rid} consumes "
                 f"rule {', '.join(sorted(ids))} and its contract test (web-nextjs lib/contract/engine.ts, the response case of "
-                f"AC-110.7) answers `{status}` with `errors.body.{message_key}` and expects that message at the field: show the "
-                f"provider's `{message_key}` at the field (the board may still check before sending), or change the contract "
-                "(#985)")
+                f"AC-110.7 and AC-231.4) answers `{status}` with `errors.body.{message_key}` and expects that message at the "
+                f"field: show the provider's `{message_key}` at the field (the board may still check before sending), or change "
+                f"the contract: state `shown: {{{rid}: fixed}}` under `errors:` in `### Errors` (#985)")
     return errs
 
 

@@ -11,8 +11,8 @@ from support_110 import (ERRORS, NO_RULES, RULES, contract_cmd, contract_text, e
 NO_RULES_SECTION = ("the contract has no `### Rules` section: add `### Rules` under `## Contract` with a yaml block `rules:` of the "
                     "shared input rules, or the line `No shared rules: <reason>` (spec 110)")
 NEITHER = "### Rules has neither a yaml block with `rules:` nor the line `No shared rules: <reason>` (spec 110)"
-NO_ERRORS_BLOCK = ("### Errors has no yaml block with `errors:`: state the status code, the body fields (field, rule, message) and "
-                   "`unlisted.message` (spec 110)")
+NO_ERRORS_BLOCK = ("### Errors has no yaml block with `errors:`: state the status code, the body fields (field, message; rule optional) "
+                   "and `unlisted.message` (spec 110)")
 
 
 @pytest.fixture()
@@ -130,7 +130,6 @@ def _errors_without(*path):
 
 @pytest.mark.parametrize("errors, message", [
     (_errors_without("body", "field"), "### Errors: `body.field` is missing"),
-    (_errors_without("body", "rule"), "### Errors: `body.rule` is missing"),
     (_errors_without("body", "message"), "### Errors: `body.message` is missing"),
     (_errors_without("unlisted", "message"), "### Errors: `unlisted.message` is missing"),
     ({**ERRORS, "status": 99}, "### Errors: status must be a code 400-599"),

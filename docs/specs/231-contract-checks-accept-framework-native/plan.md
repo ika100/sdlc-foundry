@@ -17,6 +17,7 @@ tasks:
     covers: [AC-231.1, AC-231.5, AC-231.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: "Pin check and copy section: code and shown mode"
     files: [templates/gitops-app/scripts/check-contract-pins.py, scripts/cplat/contract_copy.py]
