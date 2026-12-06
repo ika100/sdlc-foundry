@@ -9,7 +9,7 @@ import yaml
 from waiting import with_prelude
 
 ROOT = Path(__file__).resolve().parents[2]
-LOGIN = "docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9"
+LOGIN = "docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550"
 BUILD_JOBS = {
     "e2e.yml": ["e2e", "e2e-cluster", "e2e-clusters", "e2e-external-namespace"],
     "e2e-upgrade.yml": ["upgrade", "upgrade-oldest"],
