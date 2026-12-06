@@ -12,6 +12,7 @@ import pytest
 
 import core
 import newsvc
+from waiting import with_prelude
 
 STUB = r'''#!{py}
 import json, os, pathlib, subprocess, sys, time
@@ -49,7 +50,7 @@ def world(tmp_path, monkeypatch):
     for d in (bin_dir, state, repo):
         d.mkdir()
     for tool in ("gh", "git"):
-        (bin_dir / tool).write_text(STUB.format(py=sys.executable, tool=tool))
+        (bin_dir / tool).write_text(with_prelude(STUB.format(py=sys.executable, tool=tool)))
         (bin_dir / tool).chmod(0o755)
     subprocess.run([real_git, "init", "-q", "-b", "main"], cwd=repo, check=True)
     subprocess.run([real_git, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "boot"], cwd=repo, check=True)
