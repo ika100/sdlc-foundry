@@ -49,7 +49,7 @@ class TestAlerts:
     (OLD + "\n\nclass Helper:\n    pass\n" + ADD, "test_second"),
     (OLD + "\n\n@pytest.fixture\ndef fresh():\n    return 1\n" + ADD, "test_second"),
     (OLD + "\n\n@pytest.fixture(autouse=False)\ndef fresh():\n    return 1\n" + ADD, "test_second"),
-    (OLD + "\n\nclass TestNew:\n    # AC-007.2\n    def test_x(self):\n        assert 1\n", "TestNew::test_x"),
+    (OLD + "\n\nclass TestNew:\n    \"\"\"AC-007.2\"\"\"\n\n    def test_x(self):\n        assert 1\n", "TestNew::test_x"),
     (OLD + "\n\n# AC-007.1\nclass TestNew:\n    def test_x(self):\n        assert 1\n\n    def test_y(self):\n        assert 2\n",
      "TestNew::test_x, TestNew::test_y"),
 ])
@@ -160,9 +160,10 @@ def test_a_refused_file_keeps_its_old_reason_ac_230_5(built):  # AC-230.5
     root, t = built
     t.write_text(t.read_text() + "\n\npytestmark = 1\n")
     before = spec.test_diff(root, "HEAD", [FILE])[FILE]
-    t.write_text(t.read_text() + ADD)
+    # the added test names AC-007.1 like the base, so the criteria set stays the same
+    t.write_text(t.read_text() + ADD.replace("AC-007.2", "AC-007.1"))
     after = spec.test_diff(root, "HEAD", [FILE])[FILE]
-    assert after[0] is False and after == before                        # the added test changes nothing about the refusal
+    assert after[0] is False and after == before                       # the added test changes nothing about the refusal
 
 
 def test_a_changed_test_beside_an_added_one_is_refused_by_the_command_ac_230_5(built, capsys):  # AC-230.5
