@@ -16,6 +16,7 @@ _skip_if_exists:
   - .secrets.baseline.json    # repo-owned once created: it records the repo's own false positives (seeded when missing)
   - .claude/project-notes.md   # repo-owned notes, loaded by CLAUDE.md (spec 086)
   - README.md                # project-owned after creation (spec 060)
+  - .trivyignore.yaml         # repo-owned: the reviewed, accepted vulnerabilities of the image scans (spec 232)
   - .github/ISSUE_TEMPLATE/**
   - pyproject.toml
   - src/**

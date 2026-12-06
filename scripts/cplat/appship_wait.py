@@ -1,7 +1,8 @@
 """Spec 216: `cplat system ship wait [--timeout T]` blocks on the detached system ship driver (AC-216.6).
 
 It prints one timed line per driver step that ended during the call and ends with exactly one result: `DONE:`, `STOPPED:`,
-`ESCALATED:`, `ENTRY:`, `ENDED:`, `WAIT:` (progress at the deadline) or `TIMEOUT:` (nothing changed). The polls use
+`ESCALATED:`, `HELD:` (#1210: a repo held for the person while the others run), `ENTRY:`, `ENDED:`, `WAIT:` (progress at
+the deadline) or `TIMEOUT:` (nothing changed). The polls use
 `waits.now` / `waits.sleep` against a fixed deadline, so the call ends by T + 10 s at the latest.
 """
 from __future__ import annotations
@@ -32,6 +33,36 @@ def escalated_lines(st: dict) -> list[str]:
     lines += appship_report.state_table(st)
     lines += [f"log: {(st.get('driver') or {}).get('log') or '-'}", f"resume it with /system:ship {spec}"]
     return lines
+
+
+def held_lines(st: dict, ids: list[str]) -> list[str]:
+    """#1210: the `HELD:` block, one per repo the driver held for the person; the other repos keep running."""
+    lines: list[str] = []
+    for rid in ids:
+        r = st["repos"][rid]
+        lines.append(f"HELD: {rid}: {r.get('reason') or '-'} (cause {r.get('cause') or 'unknown'}); the other repos go on")
+        for q in appship_sched.questions_of(r.get("reason") or "", r.get("questions")):
+            suggested = f"suggested: {q['suggested']}" if q.get("suggested") else "no suggestion"
+            lines.append(f"{rid}: question: {q['text']} ({suggested})")
+    lines += appship_report.state_table(st)
+    lines += [f"after the fix or answer: cplat system ship repo resume {rid} --answer '<what changed>'" for rid in ids]
+    return lines
+
+
+def _new_holds(gitops: Path, st: dict | None) -> list[str]:
+    """The repos held for the person that no wait reported yet; marks them reported (`held_seen`), so that the next
+    wait goes on waiting for the others instead of returning the same hold again."""
+    if not st or st.get("escalated"):
+        return []
+    new = [i for i, r in (st.get("repos") or {}).items()
+           if r.get("state") == "escalated" and r.get("held") and not r.get("held_seen")]
+    if new:
+        def seen(s: dict) -> None:
+            for i in new:
+                if i in (s.get("repos") or {}):
+                    s["repos"][i]["held_seen"] = True
+        state.update(gitops, seen)
+    return new
 
 
 def _words(argv: list[str]) -> str:
@@ -108,6 +139,8 @@ def wait(gitops: Path, timeout: float, interval: float = 5.0) -> tuple[int, list
             progressed = True
         if (res := _result(st, prog, gitops)) is not None:
             return res
+        if held := _new_holds(gitops, st):                  # #1210: at once, not after the other repos finish
+            return 1, held_lines(state.load_state(gitops) or st, held)
         left = deadline - waits.now()
         if left <= 0:
             break

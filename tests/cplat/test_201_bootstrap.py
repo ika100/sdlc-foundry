@@ -249,11 +249,12 @@ def test_ac_201_6_cluster_down_removes_the_named_cluster(world):  # AC-201.6
     assert "k3d cluster delete home-home" in log.read_text()
 
 
-def test_ac_201_6_cluster_down_defaults_to_the_first_listed_cluster(world):  # AC-201.6
+def test_ac_201_6_cluster_down_without_a_name_lists_the_clusters_and_deletes_nothing(world):  # AC-201.6, #1182
     repo, log = world
     clustered(repo)
-    assert script(repo, "cluster-down.sh").returncode == 0
-    assert "k3d cluster delete home-local" in log.read_text()
+    p = script(repo, "cluster-down.sh")
+    assert p.returncode != 0 and "clusters: local, home" in p.stderr
+    assert "k3d cluster delete" not in log.read_text()
 
 
 # ---------------- the template ----------------

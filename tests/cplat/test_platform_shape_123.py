@@ -593,7 +593,7 @@ def test_ac_123_23_release_refuses_without_a_release_role(tmp_path, capsys):  # 
     rc, out, _ = cp(capsys, "shape", "--repo", mkrepo(tmp_path))
     assert rc == 0 and "release" not in json.loads(out)["agents"]
     md = text(CMDS / "release.md")
-    assert md and structure.points_to(f"{COMMANDS}/release.md", "cplat shape")
+    assert md and structure.points_to(f"{COMMANDS}/release.md", "cplat component release")
     assert any("Shape dispatch" in h for h in structure.headings(f"{COMMANDS}/release.md"))
     assert structure.points_to(f"{COMMANDS}/release.md", "/platform:release")
     assert "CONTRIBUTING.md" in md

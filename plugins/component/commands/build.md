@@ -12,7 +12,7 @@ Run the phases in order, printing `## Phase N complete — <one line>` after eac
 
 ## cplat
 
-One `cplat` call per Bash invocation, output read whole (no `grep`, `head` or `tail`). First `cplat shape` (in a ship: the `shape:` line `ship start` printed); a unit session runs `cplat component ship unit` instead, which prints the shape and its briefing. `unsupported` or no shape → stop.
+One `cplat` call per Bash invocation, output read whole (no `grep`, `head` or `tail`). First `cplat shape` (in a ship: the `shape:` line `ship start` printed); a unit session runs `cplat component ship unit --brief` (shape, briefing) instead. `unsupported` or no shape → stop.
 
 - A `cplat shape` error that names `.platform-settings.yml` (an invalid shape declaration) → stop and show it; never ask for the shape, since the user declared it.
 
@@ -29,6 +29,8 @@ One `cplat` call per Bash invocation, output read whole (no `grep`, `head` or `t
 
 `cplat platform runs phase build:tests` (a unit's start sets it); skip if `reviewed acceptance tests for` is committed, since the tests are frozen; only `cplat spec trace <id>` passing → start at the review.
 
+Tasks on the `before tests:` line of `cplat component build schedule <id>` go first (a coder each, `cplat spec task-done <id> <task-id>`, commit), because the tests import their packages.
+
 **tester** (`agents.tester`): "**Acceptance mode.**" + `<project-map>` + the brief: `Criteria` (every active criterion in full, the non-goals), `Contract` (`design.md`'s contract, verbatim), `Commands` (`cplat quiet test-fast`). It writes criterion-tagged tests (a `(smoke)` one also a smoke test, base URL only), confirms they fail because the behaviour is missing, and commits only test files. Then:
 - `cplat spec trace <id>` must pass; else the missing ids go back to the tester once, so that every criterion has a red test.
 - `cplat quiet test-fast`: the new tests fail, nothing else newly fails.
@@ -36,7 +38,7 @@ One `cplat` call per Bash invocation, output read whole (no `grep`, `head` or `t
 - Trace files `test-fast` does not run (`e2e/` specs): `cplat quiet e2e` once; one failing before asserting the missing behaviour goes back as a wrong failure.
 - One call: `cplat platform runs agent tester [--untraced <AC>]... [--wrong-failure <test>]...`.
 - `cplat spec trace <id> --json` → `TRACE` (criterion → test files).
-- **reviewer** in `**Test-review mode.**` (criteria, `Contract`, `TRACE`) reports `TEST FINDINGS:`; the tester gets them once: "**Acceptance mode.** Resolve only these test-review findings, changing only the tests named, so that nothing else moves: <findings>. Commit as `test(<number>): resolve test-review findings for <id>`. Reply `UNRESOLVED: <finding> — <why>` per line, or `UNRESOLVED: none`." A failing `cplat spec trace <id>` after it → `git revert --no-edit HEAD`, all unresolved, since a broken trace leaves a criterion untested. No second review.
+- **reviewer** in `**Test-review mode.**` (criteria, `Contract`, `TRACE`; `model: "sonnet"`: closed checklist) reports `TEST FINDINGS:`; the tester gets them once: "**Acceptance mode.** Resolve only these test-review findings, changing only the tests named, so that nothing else moves: <findings>. Commit as `test(<number>): resolve test-review findings for <id>`. Reply `UNRESOLVED: <finding> — <why>` per line, or `UNRESOLVED: none`." A failing `cplat spec trace <id>` after it → `git revert --no-edit HEAD`, all unresolved, since a broken trace leaves a criterion untested. No second review.
 - `cplat quiet lint-fix`; commit `test(<slug>): lint-fix acceptance tests for <id>`; `cplat component build reviewed <id> --findings <n> [--unresolved '<test> | <AC> | <what>']...`.
 
 ## Phase 2 — Implement (parallel via git worktrees)
@@ -55,6 +57,7 @@ Before the first parallel batch, a probe Agent in a worktree reports `git rev-pa
 - **Done when:** the acceptance tests of its `covers` criteria pass (`cplat quiet test-fast -- <the task's test files>`).
 - "**Hard rule:** never edit, skip or weaken the acceptance tests, because they are the approved criteria. A linter false positive in one gets the linter's line suppression naming the rule, nothing else (spec 160); name the suppressed rules in the commit." A type-only change the type check needs (type annotation, cast or import; no assertion line touched) is allowed, since the build records it.
 - `git rm` of tracked files is allowed (never `-f`), because the allowlist refuses it.
+- Undo a change outside `files` with Edit, never `git checkout` or `git restore`, because unattended runs refuse them.
 - A re-planned task (`replans[].tasks[]` in `cplat component build state <id> --json`, unmerged) → read `${CLAUDE_PLUGIN_ROOT}/references/build-replan.md` and add its text to the prompt.
 - Parallel batch only (`FEATURE_HEAD` = HEAD before the batch): "You are in an isolated worktree. First `cplat component build reset <FEATURE_HEAD>`. Commit locally (`git add` + `git commit -s -m '<type>(<scope>): <title>'`, task id in the body; `-s` is required) before returning. **Hard rule:** do not push or switch branches, because `cplat pr open` pushes after its checks."
 
