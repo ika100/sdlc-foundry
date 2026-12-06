@@ -22,16 +22,37 @@ pip_audit_version() {
 # Every workspace member's dependencies, never the members themselves (#1244: without --all-packages a workspace
 # exports only the root's). pip-audit runs from uvx in its own environment: devbox's Nix pip-audit has no pip, and
 # its pip_api calls `python -m pip` at import even with --disable-pip (#1244).
-locked_audit() {
-  local req ver rc=0
-  req="$(mktemp)"
-  if ! uv export --frozen --no-hashes --no-emit-workspace --all-packages --all-extras > "$req"; then
-    rm -f "$req"
-    echo "audit: uv export of uv.lock failed" >&2
+#
+# export_lock <recipe> <req-file>: uv.lock must exist and match pyproject.toml (--locked, not --frozen, which
+# exports a stale lock without complaint); otherwise the last stderr line names the file (spec 229).
+export_lock() {
+  local recipe="$1" req="$2"
+  if [ ! -f uv.lock ]; then
+    echo "$recipe: uv.lock: read failed (missing)" >&2
     return 1
   fi
+  if ! uv export --locked --no-hashes --no-emit-workspace --all-packages --all-extras > "$req"; then
+    echo "$recipe: uv.lock: uv export --locked failed (out of date with pyproject.toml, or unreadable)" >&2
+    return 1
+  fi
+}
+
+pip_audit() { # <req-file> [pip-audit args]
+  local req="$1" ver
+  shift
   ver="$(pip_audit_version)"
-  uvx --from "pip-audit${ver:+==$ver}" pip-audit -r "$req" --no-deps --disable-pip "$@" || rc=$?
+  uvx --from "pip-audit${ver:+==$ver}" pip-audit -r "$req" --no-deps --disable-pip "$@"
+}
+
+locked_audit() { # <recipe> [pip-audit args]
+  local recipe="$1" req rc=0
+  shift
+  req="$(mktemp)"
+  if ! export_lock "$recipe" "$req"; then
+    rm -f "$req"
+    return 1
+  fi
+  pip_audit "$req" "$@" || rc=$?
   rm -f "$req"
   return "$rc"
 }
@@ -43,8 +64,15 @@ findings() {
     exit 2
   fi
   rm -f "$out"
-  # pip-audit exits 1 when it finds vulnerabilities; the report is still written
-  locked_audit -f json -o "$out" >&2 || true
+  # an unreadable or stale lock stops here; only pip-audit's exit 1 (vulnerabilities found, report written) is tolerated
+  local req
+  req="$(mktemp)"
+  if ! export_lock deps-findings "$req"; then
+    rm -f "$req"
+    exit 1
+  fi
+  pip_audit "$req" -f json -o "$out" >&2 || true
+  rm -f "$req"
   if [ ! -s "$out" ] || ! python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$out" 2>/dev/null; then
     echo "deps-findings: pip-audit wrote no valid JSON report" >&2
     exit 1
@@ -86,7 +114,7 @@ bump() {
 }
 
 case "$cmd" in
-  audit) locked_audit "$@" ;;
+  audit) locked_audit audit "$@" ;;
   findings) findings "$@" ;;
   bump) bump "$@" ;;
   *) echo "usage: deps.sh audit | findings <out-file> | bump <package> <version>" >&2; exit 2 ;;
