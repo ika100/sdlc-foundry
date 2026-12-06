@@ -138,3 +138,4 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [137](137-themed-diagrams-inlined-at-build.md) | Diagrams are committed SVGs using theme variables, inlined into the page at build time; no view-time renderer |
 | [138](138-rendered-model-configmap.md) | render.py also writes the whole schema 2 model as ConfigMap ai-ops/ai-ops-model, built by a port held equal to cplat model show --json by test; it extends ADR-063 decision 2 |
 | [139](139-cluster-repo-extras-and-the-rendered-tree.md) | A cluster repo holds hand-written Argo CD applications per cluster (extras) beside its generated tree rendered/, synced by a platform-extras root; promotion leaves them alone |
+| [143](143-platform-tokens-checked-by-their-holder.md) | Platform tokens are checked daily by the repo that holds them, via cplat tokens check filing one platform-token issue per secret |
