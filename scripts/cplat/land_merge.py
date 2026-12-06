@@ -280,7 +280,8 @@ def _step(name: str, warnings: list[str], fn: Callable[[], object]) -> bool:
 
 
 def cleanup(repo: Path, url: str, run) -> list[str]:
-    """After a merge GitHub accepted: the remote branch, then the local steps. WARNING lines only, never an exception."""
+    """After a merge GitHub accepted: the remote branch, then the local steps. WARNING lines and the line naming the updated
+    local base, never an exception."""
     warnings: list[str] = []
     try:
         view = _view(repo, url, "headRefName,baseRefName,isCrossRepository")
@@ -320,7 +321,9 @@ def _local(repo: Path, head: str, base: str, run, warnings: list[str]) -> None:
     current = run(["git", "branch", "--show-current"], cwd=repo, check=False).stdout.strip()
     if current != base and not _step(f"switching to {base}", warnings, lambda: run(["git", "switch", "-q", base], cwd=repo, check=False)):
         return
-    _step(f"updating {base}", warnings, lambda: run(["git", "pull", "-q", "--ff-only"], cwd=repo, check=False))
+    if _step(f"updating {base}", warnings, lambda: run(["git", "pull", "-q", "--ff-only"], cwd=repo, check=False)):
+        sha = run(["git", "rev-parse", "--short", "HEAD"], cwd=repo, check=False).stdout.strip()
+        warnings.append(f"local {base}: up to date at {sha}, no git pull needed")    # journey 35: said, so nobody pulls again
     if exists:
         _step(f"deleting the local branch {head}", warnings, lambda: run(["git", "branch", "-D", "-q", head], cwd=repo, check=False))
 

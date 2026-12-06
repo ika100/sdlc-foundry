@@ -30,7 +30,8 @@ def land(world, before_merge=None):
 def test_a_clean_land_merges_without_delete_branch_and_cleans_up(world):
     out, rounds, _ = land(world)
     assert out.status == "merged" and out.sha == world.main_tip() and rounds.used == 0
-    assert out.lines == [f"merged {PR_URL} (squash)"]
+    sha = git(world.repo, "rev-parse", "--short", "HEAD")
+    assert out.lines == [f"merged {PR_URL} (squash)", f"local main: up to date at {sha}, no git pull needed"]
     assert [e["delete_branch"] for e in world.events("merge-attempt")] == [False]
     assert git(world.repo, "branch", "--show-current") == "main" and git(world.repo, "branch", "--list", BRANCH) == ""
     assert world.bare_git("branch", "--list", BRANCH) == ""

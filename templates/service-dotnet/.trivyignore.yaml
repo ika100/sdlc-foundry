@@ -6,7 +6,7 @@
 # Check it with `bash scripts/accepted-cves.sh` or `cplat component release accepted`. Example:
 #
 # vulnerabilities:
-#   - id: CVE-2026-107494
+#   - id: CVE-0000-00000
 #     statement: libssl in the distroless base; the app does not use QUIC and no patched base image exists yet
 #     expired_at: 2027-01-03
 #

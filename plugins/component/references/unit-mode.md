@@ -1,6 +1,6 @@
 # Unit mode
 
-`cplat headless` runs a long ship or build as short sessions, one **unit** each, (`--unit <unit>` of `/component:ship` or `/component:build`). This file is the only place the per-unit rules are written. Follow your unit's rules and nothing else.
+`cplat headless` runs a long ship or build as short sessions, one **unit** each (`--unit <unit>` of `/component:ship` or `/component:build`). This file is the only place the per-unit rules are written. Follow your unit's rules and nothing else.
 
 **Permissions:** the session is granted the run allowlist: the feature branch, `commit -s`, `git rm` of tracked files (never forced), push without force and the PR; force pushes, default-branch pushes and merges outside `cplat component ship land` are refused (ADR-076).
 
@@ -17,7 +17,7 @@
 
 ## Rules for every unit
 
-- Check with `cplat component ship unit` where the run stands, then stop at once when your unit is done.
+- `cplat component ship unit` prints the state; stop as soon as your unit is done.
 - Never start another unit, because a unit is one short session.
 - Commit what is done before every stop, so the next session starts clean.
 - `wait <command> ended: …` start lines are the result of the wait the previous session started; act on them as your phase says, never restart the wait, because it already ended.

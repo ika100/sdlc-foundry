@@ -10,7 +10,7 @@ $ARGUMENTS
 
 ## cplat
 
-One call per Bash invocation, output read whole (never piped into `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered). First `cplat shape`, then `cplat system ship start <spec> [--max N] [--context C] [--until repos]`; print both verbatim.
+One call per Bash invocation, output read whole (never piped into `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered). First `cplat system ship start <spec> [--max N] [--context C] [--until repos]`; print it verbatim.
 
 When `system ship start` refuses, show its hint and stop.
 

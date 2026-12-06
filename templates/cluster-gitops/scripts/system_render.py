@@ -195,6 +195,9 @@ VALID_PAIRS = [("service", "python"), ("service", "java"), ("service", "go"), ("
                ("service", "unknown")]
 PAIR_TEXT = ", ".join(f"{t}/{lang}" for t, lang in VALID_PAIRS if lang != "unknown")
 COMMON_KEYS = ["type", "lang", "repo"]
+# #1240: every component's Service listens on this port (targetPort: its container `port`), so another component reaches
+# it in the cluster at http://<component>, never at the container port. plan.py mirrors it for the plan check.
+SERVICE_PORT = 80
 SERVICE_KEYS = [*COMMON_KEYS, "image", "port", "probes", "user", "volumes", "env", "secretRefs", "secrets", "replicas", "resources",
                 "expose", "metrics", "provides", "consumes", "uses", "instances", "scale"]
 # Keys an external component may carry: its package owns ports, probes, secrets and exposure (spec 069).
@@ -874,6 +877,33 @@ def validate_env_vars(label: str, env, defer: bool = True) -> None:
         if LITERAL_SECRET.search(k) and str(v).strip():
             fail(f"{label}: env {k} looks like a secret; values in system.yaml are committed to git. "
                  f"Declare it under `secrets:` (generate: [{k}] or remote: {{keys: [{k}]}}) instead")
+
+
+def in_cluster_url(name: str) -> str:
+    """#1240: the address another component of the system calls this one at."""
+    return "http://" + name if SERVICE_PORT == 80 else f"http://{name}:{SERVICE_PORT}"
+
+
+def service_url_port(value, names) -> tuple[str, int] | None:
+    """#1240: (component, port) when `value` is an http(s) URL of a component of `names` with a port other than its
+    Service's (`http://api:8080`, `http://api.<ns>.svc.cluster.local:8080`), else None."""
+    for m in re.finditer(r"https?://([a-z0-9][a-z0-9-]*)((?:\.[a-z0-9-]+)?(?:\.svc(?:\.cluster\.local)?)?):(\d+)", str(value)):
+        if m.group(1) in names and int(m.group(3)) != SERVICE_PORT:
+            return m.group(1), int(m.group(3))
+    return None
+
+
+def validate_service_urls(comps: list[dict]) -> None:
+    """#1240: an env value that calls another component at its container port times out, because the Service only
+    listens on SERVICE_PORT; render-check refuses it with the address to use."""
+    names = {c["name"] for c in comps if c["type"] != "library" and "external" not in c}
+    for c in comps:
+        for e, eff in sorted((c.get("_eff") or {}).items()):
+            for k, v in sorted((eff.get("env") or {}).items()):
+                hit = service_url_port(v, names)
+                if hit:
+                    fail(f"components.{c['name']}: env {k} ({e}) calls {hit[0]} at port {hit[1]}, but its Service listens on "
+                         f"port {SERVICE_PORT}: use {in_cluster_url(hit[0])}")
 
 
 def validate_external(app_dir: Path, s: dict) -> None:
@@ -1833,6 +1863,7 @@ def _load_system(app_dir: Path) -> dict:
     if not isinstance(comps_doc, dict):
         fail("components must be a mapping of names to components")
     comps = [validate_component(app_dir, str(c), spec) for c, spec in comps_doc.items()]
+    validate_service_urls(comps)
     validate_apis(doc, comps)
     resources = validate_resources(doc, app_dir)
     events = bind_events(doc, comps, resources)
@@ -2240,7 +2271,7 @@ def service(app: str, svc: dict) -> dict:
         "apiVersion": "v1", "kind": "Service",
         "metadata": {"name": svc["name"], "labels": labels_for(app, svc)},
         "spec": {"type": "ClusterIP", "selector": {"app": svc["name"]},
-                 "ports": [{"name": "http", "port": 80, "targetPort": "http"}]},
+                 "ports": [{"name": "http", "port": SERVICE_PORT, "targetPort": "http"}]},
     }
 
 
@@ -2256,7 +2287,7 @@ def httproute(app: str, svc: dict, env: str, cfg: dict) -> dict | None:
         "metadata": {"name": svc["name"], "labels": labels_for(app, svc)},
         "spec": {"parentRefs": [{"name": gw["name"], "namespace": gw.get("namespace", "kube-system")}], "hostnames": [host],
                  "rules": [{"matches": [{"path": {"type": "PathPrefix", "value": (expose.get("path", "/") if isinstance(expose, dict) else "/")}}],
-                            "backendRefs": [{"name": svc["name"], "port": 80}]}]},
+                            "backendRefs": [{"name": svc["name"], "port": SERVICE_PORT}]}]},
     }
 
 

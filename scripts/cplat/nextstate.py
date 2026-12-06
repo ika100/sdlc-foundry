@@ -59,9 +59,9 @@ SOURCE_SECONDS = 20
 TOTAL_SECONDS = 60
 PARTIAL_SOURCES = ("repo", "runs", "github", "dispatcher")   # #1225: without them the derived items are not shown
 GROUPS = ("stopped", "specs", "issues", "build", "ship", "release")
-GROUP_OF = {"escalation": "stopped", "stuck": "stopped", "budget": "stopped", "answer": "specs", "approve": "specs",
+GROUP_OF = {"escalation": "stopped", "stuck": "stopped", "budget": "stopped", "deploy": "stopped", "answer": "specs", "approve": "specs",
             "triage": "issues", "build": "build", "ship": "ship", "release": "release", "promote": "release", "review": "release"}
-KINDS = ("escalation", "stuck", "budget", "answer", "approve", "triage", "build", "ship", "release", "promote", "review")
+KINDS = ("escalation", "stuck", "budget", "deploy", "answer", "approve", "triage", "build", "ship", "release", "promote", "review")
 MIN_COMPARABLE = 3
 PROBLEM_LIMIT = 600
 ASSUMPTION_LIMIT = 120
@@ -131,7 +131,7 @@ def what(item: dict, titles: dict[str, str] | None = None) -> str:
         return "the run queue"
     if kind == "release":
         return "a release"
-    if kind == "promote":
+    if kind in ("promote", "deploy"):
         return f"{obj.get('component')} {obj.get('version')}".strip()
     if kind == "review" and (item.get("consequence") or {}).get("promotion"):     # #1167
         pins = (item.get("consequence") or {}).get("pins") or {}
@@ -455,12 +455,12 @@ def _with_build(items: list[dict], build: dict | None, slug: str, titles: dict[s
     now = runs._iso(runs.utcnow())
     deploy = build.get("deploy")
     if isinstance(deploy, dict) and not partial:
-        item = nextbuild.promote_item(slug, deploy, now)
+        item = nextbuild.promote_item(slug, deploy, now) or nextbuild.dev_item(slug, deploy, now)
         items = [i for i in items if not (i["kind"] == "release" and deploy.get("step") != "release")]
         if item and (same := next((i for i in items if i["id"] == item["id"]), None)):
             same["consequence"] = {**(same.get("consequence") or {}), "env": "prod"}
         elif item:
-            items.append({**item, "group": "release", "what": what(item, titles)})
+            items.append({**item, "group": GROUP_OF[item["kind"]], "what": what(item, titles)})
     queue = build.get("queue") or []
     loop = build.get("loop") or {}
     if queue and not build.get("running") and (not loop.get("running") or build.get("paused")):

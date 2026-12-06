@@ -12,12 +12,16 @@ Public API:
 - `release_sections(repo_dir, shape, subjects) -> dict`: `{"Fixed", "Added", "Changed"}` lines of a release item (platform: the
   fragments of `docs/changelog.d`; other component shapes: the first-parent subjects).
 - `ref_of(key)`, `key_of(item)`, `estimate(history, kind)`: item words and the median estimates the screens share.
+- `promote_item(slug, deploy, since)`, `dev_item(slug, deploy, since)`: the item of the deploy step. #1236: the staging step
+  needs dev to run main's head (`deploy.dev` is None); otherwise the step is `dev` and `deploy.dev` says why (main's CI or the
+  pin pull request still runs, or a stop: a failed main CI job with its error, a closed or missing pin pull request).
 
 Git goes through `nextstate.git`, GitHub through `needs.gh`, the clock through `dispatch_state.now` (local) and `notify.now` (UTC).
 """
 from __future__ import annotations
 
 import datetime
+import json
 import re
 import statistics
 from concurrent.futures import ThreadPoolExecutor
@@ -45,6 +49,8 @@ SECTIONS = ("Fixed", "Added", "Changed")
 EVENT_WORDS = ("started", "done", "escalated", "red", "stuck", "stale")
 PERSON_DAYS = 366
 NOT_COMPONENTS = ("gitops-app", "cluster-gitops")
+FAILED = ("failure", "cancelled", "timed_out", "startup_failure")
+PIN_GRACE = 300       # seconds after main's CI passed in which pin-dev opens its pin pull request (#1236)
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -288,6 +294,9 @@ def _deploy(repo_dir: Path, shape: str | None, items: list[dict], tags: list[tup
     first = inst is None    # `release target` refuses without staging (comprelease.no_staging); its first promotion is manual (#920)
     if first or (promotion == "manual" and (not head or staging.resolve(me, inst.tag, repo_dir) != head)):
         step, version = "staging", head[:7] or None
+    dev = _dev_check(repo_dir, me, app, model, name, ship.service_name(repo_dir), head) if step == "staging" else None
+    if dev is not None:
+        step = "dev"          # #1236: staging gets the build dev runs; one dev does not run yet is no staging offer
     if step is None and any(i.get("kind") == "release" for i in items):
         # the release tags the commit staging runs: offered unless that commit is released already (`release target`, #920)
         runs_now = head if promotion == "manual" else staging.resolve(me, inst.tag, repo_dir)
@@ -300,8 +309,99 @@ def _deploy(repo_dir: Path, shape: str | None, items: list[dict], tags: list[tup
             step, version = "prod", newest
     opened = needs.pinned_by(needs.open_promotions(app), name, version) if step == "prod" else None
     return {"component": name, "staging": promotion, "step": step, "version": version, "head": head, "app": app,
-            "first_staging": first and step == "staging", "open_pr": opened,
+            "first_staging": first and step == "staging", "open_pr": opened, "dev": dev,
             "missing_backups": needs.missing_prod_backups(model, [name]) if step == "prod" else []}
+
+
+def _gh_json(args: list[str]):
+    try:
+        return json.loads(needs.gh(args) or "null")
+    except ValueError:
+        return None
+
+
+def _since_seconds(stamp: object) -> float | None:
+    try:
+        when = datetime.datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    now = notify.now()
+    now = now if now.tzinfo else now.astimezone()
+    return (now - (when if when.tzinfo else when.astimezone())).total_seconds()
+
+
+def _failed_error(me: str, rid: str) -> tuple[str | None, str | None]:
+    """(name of the first failed job, its error line) of a failed main CI run; None for what cannot be read."""
+    jobs = (_gh_json(["run", "view", rid, "-R", me, "--json", "jobs"]) or {}).get("jobs") or []
+    job = next((j for j in jobs if isinstance(j, dict) and j.get("conclusion") in FAILED), None)
+    name = str(job.get("name") or "") or None if job else None
+    try:
+        log = needs.gh(["run", "view", rid, "-R", me, "--log-failed"]) or ""
+    except Exception:  # noqa: BLE001 - the cause is named without its error line
+        log = ""
+    lines = [ln.split("\t")[-1].strip() for ln in log.splitlines()]
+    lines = [re.sub(r"^\S*Z\s+", "", ln).removeprefix("##[error]").strip() for ln in lines]
+    errors = [ln for ln in lines if ln and not ln.startswith("Process completed with exit code")]
+    picked = next((ln for ln in reversed(errors) if re.search(r"error|denied|credentials|HTTP \d{3}|fail", ln, re.I)), None)
+    return name, (picked or (errors[-1] if errors else None))
+
+
+def _dev_check(repo_dir: Path, me: str, app: str, model, name: str, svc: str, head: str) -> dict | None:
+    """#1236: whether dev runs `head`, the build a staging promotion would pin. None when it does or nothing tells (no dev
+    instance, a tag that names no commit, no main CI run for `head`: a docs-only commit); else `{state, reason, command, url}`
+    with state `deploying` (main's CI or the pin pull request still runs) or `stopped` (main's CI failed, the pin pull request
+    was closed, or none came after main's CI passed)."""
+    import staging
+    dev = model.instance(name, "dev")
+    if dev is None or not head:
+        return None
+    runs_now = staging.resolve(me, dev.tag, repo_dir)
+    if not runs_now or runs_now == head:
+        return None
+    short, was = head[:7], f"dev runs {runs_now[:7]}"
+    rows = _gh_json(["run", "list", "-R", me, "--commit", head, "--event", "push", "--json",
+                     "databaseId,status,conclusion,updatedAt,url,workflowName"]) or []
+    rows = [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+    if not rows:
+        return None
+    failed = next((r for r in rows if r.get("conclusion") in FAILED), None)
+    if failed:
+        rid = str(failed.get("databaseId"))
+        job, error = _failed_error(me, rid)
+        where = f" in {job}" if job else ""
+        return {"state": "stopped", "url": failed.get("url"), "command": f"gh run rerun {rid} --failed -R {me}",
+                "reason": f"main's CI for {short} failed{where}" + (f": {error}" if error else "") + f"; {was}"}
+    if any(r.get("status") != "completed" for r in rows):
+        return {"state": "deploying", "url": None, "command": None, "reason": f"main's CI for {short} still runs; {was}"}
+    prs = _gh_json(["pr", "list", "-R", app, "--state", "all", "--head", f"pin/dev-{svc}-{short}", "--json", "number,state,url"]) or []
+    pr = prs[0] if isinstance(prs, list) and prs and isinstance(prs[0], dict) else None
+    state = str((pr or {}).get("state") or "").upper()
+    if state == "MERGED":
+        return None
+    if state == "OPEN":
+        return {"state": "deploying", "url": pr.get("url"), "command": None,
+                "reason": f"the pin pull request #{pr.get('number')} of {short} waits for its CI; {was}"}
+    rid = str(rows[0].get("databaseId"))
+    if state == "CLOSED":
+        return {"state": "stopped", "url": pr.get("url"), "command": f"gh run rerun {rid} -R {me}",
+                "reason": f"the pin pull request #{pr.get('number')} of {short} was closed without merging; {was}"}
+    passed = max((s for s in (_since_seconds(r.get("updatedAt")) for r in rows) if s is not None), default=None)
+    if passed is not None and passed < PIN_GRACE:
+        return {"state": "deploying", "url": None, "command": None, "reason": f"pin-dev pins {short} in {app}; {was}"}
+    return {"state": "stopped", "url": rows[0].get("url"), "command": f"gh run rerun {rid} -R {me}",
+            "reason": f"main's CI for {short} passed, but {app} has no pin pull request for it (is GITOPS_TOKEN set?); {was}"}
+
+
+def dev_item(slug: str, deploy: dict, since: str) -> dict | None:
+    """#1236: the stop at Dev of a build dev does not run (`deploy.dev` stopped), None otherwise."""
+    dev = deploy.get("dev") or {}
+    if deploy.get("step") != "dev" or dev.get("state") != "stopped":
+        return None
+    name, short = deploy["component"], str(deploy.get("head") or "")[:7]
+    return {"id": f"deploy:{name}:{short}", "kind": "deploy", "stage": "Dev",
+            "object": needs._obj("component", slug, component=name, version=short, url=dev.get("url")), "since": since,
+            "reason": dev.get("reason") or "dev does not run it", "command": dev.get("command"), "cwd_repo": slug,
+            "consequence": {"env": "dev", "url": dev.get("url")}, "way_back": None}
 
 
 def promote_item(slug: str, deploy: dict, since: str) -> dict | None:
