@@ -45,6 +45,7 @@ tasks:
     covers: [AC-234.1, AC-234.2, AC-234.4, AC-234.5]
     parallel_safe: false
     depends_on: [t1, t3]
+    done: true
 ---
 
 # Plan — 234 Unattended runs settle guard tests and missing dependencies and record why they stop

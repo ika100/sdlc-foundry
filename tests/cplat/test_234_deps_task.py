@@ -218,6 +218,6 @@ def test_the_plan_check_gets_no_new_rule_for_the_dependency_ac_234_5(tmp_path, c
 
 def test_the_build_prompt_runs_the_deps_command_and_escalates_as_environment_ac_234_4():  # AC-234.4
     text = BUILD.read_text()
-    assert re.search(r"cplat\s+component\s+build\s+deps", text)       # interface: the command line the build runs
-    assert re.search(r"--cause\s+environment", text)                  # interface: the escalation flag it passes on exit 4
-    assert re.search(r"missing dependency", text)                     # interface: the red-check line it routes
+    assert re.search(r"cplat\s+component\s+build\s+deps", text)
+    assert re.search(r"--cause\s+environment", text)
+    assert re.search(r"missing dependency", text)

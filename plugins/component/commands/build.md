@@ -34,7 +34,7 @@ Tasks on the `before tests:` line of `cplat component build schedule <id>` go fi
 **tester** (`agents.tester`): "**Acceptance mode.**" + `<project-map>` + the brief: `Criteria` (every active criterion in full, the non-goals), `Contract` (`design.md`'s contract, verbatim), `Commands` (`cplat quiet test-fast`). It writes criterion-tagged tests (a `(smoke)` one also a smoke test, base URL only), confirms they fail because the behaviour is missing, and commits only test files. Then:
 - `cplat spec trace <id>` must pass; else the missing ids go back to the tester once, so that every criterion has a red test.
 - `cplat quiet test-fast`: the new tests fail, nothing else newly fails.
-- After each tester round (test-review too), run what `cplat component build tests <id> --red` prints. Each `test error` or `passes` line goes back: "**Acceptance mode.** Change only these tests so that each fails because the behaviour is missing: <lines>". A `regression` line at once (`regression of built criteria: <node id> (<exception line>); …`) or lines left after 2 rounds (`wrong failures after 2 tester rounds: <node id> (<class>: <exception line>); …`) → escalate `--cause code`. `none: …` → an erroring test goes back.
+- After each tester round (test-review too), run what `cplat component build tests <id> --red` prints. A `(missing dependency: …)` line never goes to the tester, since a test cannot install a package, and uses no round: `cplat component build deps <id>`; exit 3 → a coder (no isolation), `cplat spec task-done <id> <task>`, commit, red check and `deps` again; exit 4 → escalate with its `ESCALATE` text, `--cause environment`. Each other `test error` or `passes` line goes back: "**Acceptance mode.** Change only these tests so that each fails because the behaviour is missing: <lines>"; `passes (guard: …)` lines stay like `passes (not judged …)`. A `regression` line at once (`regression of built criteria: <node id> (<exception line>); …`) or lines left after 2 rounds → escalate `--cause code` with the `on escalation:` text, since it names the fix. `none: …` → an erroring test goes back.
 - Trace files `test-fast` does not run (`e2e/` specs): `cplat quiet e2e` once; one failing before asserting the missing behaviour goes back as a wrong failure.
 - One call: `cplat platform runs agent tester [--untraced <AC>]... [--wrong-failure <test>]...`.
 - `cplat spec trace <id> --json` → `TRACE` (criterion → test files).
@@ -64,7 +64,7 @@ Before the first parallel batch, a probe Agent in a worktree reports `git rev-pa
 ### 2.4 Run batches
 
 **Parallel batch (≥ 2 tasks):** one coder per task **in a single message**, each `isolation: "worktree"`. For each `(branch, worktree_path)` that changed something:
-1. `cplat component build merge <id> <task> <branch> [--helper <path>]...`. Exit 0 → step 2. Exit 1 naming commits without `Signed-off-by` → run the printed `git -C <worktree> rebase --signoff <sha>`, merge again unasked. Exit 3 → set aside (`cplat platform runs agent conflict <task>`, `git merge --abort`). Exit 4 → `cplat platform runs end --outcome escalated --reason '<the ESCALATE line>'` and stop.
+1. `cplat component build merge <id> <task> <branch> [--helper <path>]...`. Exit 0 → step 2. Exit 1 naming commits without `Signed-off-by` → run the printed `git -C <worktree> rebase --signoff <sha>`, merge again. Exit 3 → set aside (`cplat platform runs agent conflict <task>`, `git merge --abort`). Exit 4 → `cplat platform runs end --outcome escalated --reason '<the ESCALATE line>'` and stop.
 2. `cplat quiet lint-fix`, stage; `cplat spec test-diff --task <task>`: exit 1 means a test was weakened or changed: stop and show the user the file and the reason (a `test helper` or `type-only` line: `build-tighten.md` instead). **Hard rule:** never decide yourself that it is a false alarm, because a changed test is a changed spec. The user approves it → read `${CLAUDE_PLUGIN_ROOT}/references/build-test-approval.md`. Then `cplat quiet quality`; failures go back to that coder (lint/type only; `cplat platform runs agent fix-round lint/type --task <task>`).
 3. `cplat validate run`; failures go back to the coder (`cplat platform runs agent fix-round test --task <task>`); failing only because a later task tM depending on it has not landed → `cplat plan merge <task> tM --reason '<why>'`, go on with tM without asking or escalating, because the plan's split was a mistake, not a decision.
 4. `git worktree remove <path>`; `git branch -d <branch>`.
@@ -75,11 +75,11 @@ Each task merged and green: `cplat spec task-done <id> <task-id>`, `cplat compon
 
 ### 2.4a Re-plan after a conflict
 
-Merge exit 3 or a task in `replans[]` → read `${CLAUDE_PLUGIN_ROOT}/references/build-replan.md` and follow it (`cplat component build replan-commit`; a BLOCKER → `cplat component build replan-abort`): re-plan **without asking the user**, attended or not.
+Merge exit 3 or a task in `replans[]` → read `${CLAUDE_PLUGIN_ROOT}/references/build-replan.md` and follow it (`cplat component build replan-commit`; a BLOCKER → `cplat component build replan-abort`): re-plan **without asking the user**.
 
 ### 2.5 All green
 
-`cplat quiet test-fast`: every acceptance test passes. A test with `test error` in `cplat quiet test-fast --red -- <failing tests>` (pytest; others: the summary's innermost frame is in a test) goes to the tester as a harness fix (`${CLAUDE_PLUGIN_ROOT}/references/build-tighten.md`) unasked, since the test is wrong. Others go to a coder of a covering task (at most 2 rounds, each `cplat platform runs agent fix-round test --task <task>`), then escalate. All pass → `cplat platform runs gate acceptance passed`; failing → `... gate acceptance failed`.
+`cplat quiet test-fast`: every acceptance test passes. A `test error` in `cplat quiet test-fast --red -- <failing tests>` goes to the tester as a harness fix (`${CLAUDE_PLUGIN_ROOT}/references/build-tighten.md`) unasked, since the test is wrong. Others go to a coder of a covering task (at most 2 rounds, each `cplat platform runs agent fix-round test --task <task>`), then escalate. All pass → `cplat platform runs gate acceptance passed`; failing → `... gate acceptance failed`.
 
 `TOUCHED_FILES=$(git diff --name-only $BASE_REF..HEAD)`.
 
@@ -90,7 +90,7 @@ Run the line `cplat component build tests <id> --load` prints (`cplat quiet test
 ## Phase 3 — QA: one CI gate, agents only where it is red
 
 1. Stage the tree, then `devbox run lint-fix` and `devbox run ci` as `cplat quiet lint-fix` and `cplat quiet ci`: the CI gates; `ci` records the security gate and stage.
-2. **Red** → `cplat validate final --check <name> failed` per failed check, then spawn only the agent that owns the red gate, with `<project-map>`, `<touched-files>` and the summary and log path `cplat quiet` printed (log if not enough), so that no green gate is touched:
+2. **Red** → `cplat validate final --check <name> failed` per failed check, then spawn only the agent that owns the red gate, with `<project-map>`, `<touched-files>` and the summary and log path `cplat quiet` printed, so that no green gate is touched:
    - lint or type → **quality** (`agents.quality`), lint/type fixes only;
    - tests → the **coder** of the task whose files are involved (acceptance tests stay fixed; `cplat platform runs agent fix-round ci --task <task>`);
    - security → `cplat deps patch` first, then read `${CLAUDE_PLUGIN_ROOT}/references/build-security-red.md` and follow it (exit 0 → step 3; exit 3 → escalate with its `ESCALATE` reason and `--cause <CAUSE>`, via `cplat component ship escalate` in a ship, else `cplat platform runs end --outcome escalated`; exit 4 → **security** agent). A red gate after a bump never goes to a coder, because a dependency is at fault.
@@ -104,7 +104,7 @@ Run the line `cplat component build tests <id> --load` prints (`cplat quiet test
 1. `cplat spec trace <id> --json` must pass, so that every criterion has its test.
 2. **reviewer** (`agents.reviewer`): `SPEC_DIR`, `BASE_REF`, `<touched-files>`, the trace JSON, the Phase 3 summary, and `SUPPRESSIONS`: the `lint suppression only` lines of the last test diff (Phase 3, step 4), or `none`, `TIGHTENED` (`build-tighten.md`) or `none`, and `TEST REVIEW`: the `unresolved:` lines of `git log -1 --format=%b --grep 'reviewed acceptance tests for'`, or `none`. After each pass (cycle `<n>`): `cplat platform runs agent findings --cycle <n> [--deviation <AC or task>]...`.
 3. A `NOT MET` item marked `TEST LOOSER` → read `${CLAUDE_PLUGIN_ROOT}/references/build-tighten.md` and follow it. `RESULT: fail` → each other `NOT MET` item to a coder of a covering task (`cplat platform runs agent fix-round verification --task <task>`), then `cplat spec test-diff --task <task>` (exit 1 stops; a `test helper` line: `build-tighten.md`), `cplat quiet test-fast` and the reviewer; at most 2 cycles, then escalate. A `SMOKE: <file> — <finding>` line is no `NOT MET`: the tester gets it in the same round without asking: "Tighten only `<file>` so that it fails without the feature: `<finding>`. Change no other test."; then `cplat platform runs agent smoke <file> --finding '<finding>'` and run it (`cplat quiet test-fast -- <file>`, else `cplat quiet e2e`); a failure goes back once. `SMOKE` items alone need no new cycle.
-4. `cplat spec mutate <id> --write` (report only; it never fails the build).
+4. `cplat spec mutate <id> --write` (it never fails the build).
 5. Commit `docs/specs/<spec_id>/verification.md`: `docs(spec): verify <spec_id>`.
 
 ## Phase 5 — Container image
@@ -116,7 +116,7 @@ Run the line `cplat component build tests <id> --load` prints (`cplat quiet test
 
 ## Phase 7 — Pull request
 
-`cplat platform runs phase build:pr`; follow `${CLAUDE_PLUGIN_ROOT}/references/build-pr.md`: `.pr-body.md`, `cplat pr open --spec <spec_id>` ("How this was built"), the Final Report. `cplat` puts a Summary at the top of the PR body, not the orchestrator. End with the hand-over: `cplat next --json`, follow its `how`, so that the person goes on by choosing.
+`cplat platform runs phase build:pr`; follow `${CLAUDE_PLUGIN_ROOT}/references/build-pr.md`: `.pr-body.md`, `cplat pr open --spec <spec_id>` ("How this was built"), the Final Report. End with the hand-over: `cplat next --json`, follow its `how`, so that the person goes on by choosing.
 
 ## Rules
 
