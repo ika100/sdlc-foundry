@@ -12,21 +12,9 @@ import pytest
 import cplat
 import comprelease
 import ship
+from trivy_fixtures import TS, trivy_log
 
 SHA = "2b9da3e" + "0" * 33
-TS = "2026-12-04T14:30:00.0000000Z"
-STEP = "Scan the image for fixable HIGHCRITICAL vulnerabilities"
-
-
-def trivy_log(job, rows):
-    """A `gh run view --job --log` of a docker job whose scan printed Trivy's table with `rows` (pkg, id, severity)."""
-    lines = [f"{job}\tBuild\t{TS} #12 DONE 3.1s",
-             f"{job}\t{STEP}\t{TS} ghcr.io/acme/web@sha256:abc (debian 13.8)",
-             f"{job}\t{STEP}\t{TS} Total: {len(rows)} (HIGH: {len(rows)}, CRITICAL: 0)"]
-    lines += [f"{job}\t{STEP}\t{TS} │ {pkg} │ {cve} │ {sev} │ fixed │ 3.5.1-1 │ 3.5.1-2 │ openssl: x │" for pkg, cve, sev in rows]
-    return "\n".join(lines) + "\n"
-
-
 FINDINGS = [("libssl3", "CVE-2026-107494", "HIGH"), ("libssl3", "CVE-2026-124709", "HIGH")]
 
 

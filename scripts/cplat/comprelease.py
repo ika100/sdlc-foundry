@@ -176,6 +176,32 @@ def lines(d: dict) -> list[str]:
 # ---------------- wait: main's ci run on the commit to tag (spec 143) ----------------
 
 NO_RUN_GRACE = 120.0
+FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
+SHORT_SHA = re.compile(r"^[0-9a-f]{4,39}$")
+
+
+def resolve_commit(repo: Path, sha: str) -> str:
+    """The full 40-character SHA of `sha`: GitHub matches `gh run list --commit` only on the full SHA, so a short one found
+    no run (#1243). Resolved in the clone first, then by GitHub; an ambiguous or unknown prefix is refused at once."""
+    import ship
+    given = sha.strip().lower()
+    if FULL_SHA.match(given):
+        return given
+    if not SHORT_SHA.match(given):
+        raise PlatformError(f"--commit {sha!r} is not a commit SHA", "pass the full 40-character SHA (git rev-parse <ref>)")
+    r = run(["git", "rev-parse", "--verify", "--quiet", "--end-of-options", f"{given}^{{commit}}"], cwd=repo, check=False)
+    full = (r.stdout or "").strip()
+    if r.returncode == 0 and FULL_SHA.match(full):
+        return full
+    if len([ln for ln in _git(repo, "rev-parse", "--disambiguate=" + given, check=False).splitlines() if ln]) > 1:
+        raise PlatformError(f"--commit {given} is ambiguous: several commits start with it",
+                            "pass more characters or the full SHA (git rev-parse <ref>)")
+    slug = ship.service_slug(repo)
+    found = (ship.gh(["api", f"repos/{slug}/commits/{given}", "--jq", ".sha"], cwd=repo, check=False) or "").strip()
+    if FULL_SHA.match(found) and found.startswith(given):
+        return found
+    raise PlatformError(f"--commit {given} is not a commit known here or on {slug}",
+                        "fetch (git fetch origin) and pass the full SHA (git rev-parse <ref>), in the repo that has it")
 RED_CONCLUSIONS = {"failure", "cancelled", "timed_out", "startup_failure"}
 
 
@@ -228,9 +254,14 @@ def ci_wait(repo: Path, sha: str, timeout: float, interval: float = 10.0, grace:
 # main's docker jobs scan the image with exit-code 0 (they only report); the tag's release-image job runs the same scan with
 # exit-code 1. So a finding in main's run means the tag job will fail: `wait` refuses the tag instead of giving GREEN.
 
-SCAN_TOTAL = re.compile(r"\bTotal:\s*(\d+)\s*\(")
-VULN_ID = re.compile(r"\b(CVE-\d{4}-\d{4,}|GHSA(?:-[0-9a-z]{4}){3})\b")
-SEVERE = re.compile(r"\b(HIGH|CRITICAL)\b")
+SCAN_TOTAL = re.compile(r"^Total:\s*(\d+)\s*\(")
+VULN_ID = re.compile(r"CVE-\d{4}-\d{4,}|GHSA(?:-[0-9a-z]{4}){3}")
+SEVERE = re.compile(r"HIGH|CRITICAL")
+# `gh run view --log` starts every line with `<job>\t<step>\t<timestamp> ` (the first line of a step with a BOM); the step
+# is named "Scan the image for fixable HIGH/CRITICAL vulnerabilities" and prints .trivyignore.yaml, so only the text after
+# the prefix is read, and only Trivy's table rows count (#1242).
+LOG_PREFIX = re.compile(r"^[^\t]*\t[^\t]*\t\ufeff?\d{4}-\d\d-\d\dT[0-9:.]+Z ?")
+CELL_EDGE = re.compile(r"[│├┤┼]")
 IMAGE_JOB = re.compile(r"^(docker|release-image)\b")
 SCAN_READ_TRIES = 2
 SCAN_NEXT = ("rebuild on a patched base image (bump the Dockerfile's base image, merge, let staging run the new build), or "
@@ -241,12 +272,36 @@ SCAN_NEXT = ("rebuild on a patched base image (bump the Dockerfile's base image,
 
 def scan_findings(log: str) -> tuple[int, list[str]]:
     """(findings, their ids in order) in the log of a job that ran the image scan: Trivy's table prints
-    `Total: N (HIGH: h, CRITICAL: c)` per target and one row per finding (only fixable ones: `ignore-unfixed`)."""
-    total = sum(int(m.group(1)) for m in SCAN_TOTAL.finditer(log))
-    ids: list[str] = []
-    for ln in log.splitlines():
-        if SEVERE.search(ln):
-            ids += [i for i in VULN_ID.findall(ln) if i not in ids]
+    `Total: N (HIGH: h, CRITICAL: c)` per target and one row per finding (only fixable ones: `ignore-unfixed`). An id counts
+    only in a vulnerability table row (columns from its `Vulnerability`/`Severity` header; Trivy leaves a merged severity or
+    fixed version blank on the next rows) with severity HIGH or CRITICAL and a fixed version; a commented or printed file
+    line never counts (#1242)."""
+    total, ids = 0, []
+    cols: tuple[int, int, int | None] | None = None
+    sev = fixed = ""
+    for raw in log.splitlines():
+        ln = LOG_PREFIX.sub("", raw, count=1).strip()
+        if m := SCAN_TOTAL.match(ln):
+            total += int(m.group(1))
+            continue
+        if not ln.startswith(("│", "├")):
+            if not ln.startswith("┌"):
+                cols = None                        # a table ended (└) or other output: no row continues
+            continue
+        cells = [c.strip() for c in CELL_EDGE.split(ln)[1:-1]]
+        if "Vulnerability" in cells and "Severity" in cells:
+            cols = (cells.index("Vulnerability"), cells.index("Severity"),
+                    cells.index("Fixed Version") if "Fixed Version" in cells else None)
+            sev = fixed = ""
+            continue
+        if cols is None or len(cells) <= max(c for c in cols if c is not None):
+            continue
+        vi, si, fi = cols
+        rule = lambda c: bool(c) and set(c) == {"─"}  # noqa: E731  (a separator cell: the merged value above ends)
+        sev = "" if rule(cells[si]) else (cells[si] or sev)
+        fixed = "n/a" if fi is None else "" if rule(cells[fi]) else (cells[fi] or fixed)
+        if VULN_ID.fullmatch(cells[vi]) and SEVERE.fullmatch(sev) and fixed and cells[vi] not in ids:
+            ids.append(cells[vi])
     return total, ids
 
 
@@ -517,8 +572,10 @@ def main(argv: list[str]) -> int:
         import waits
         repo = Path(ns.repo).resolve()
 
+        sha = resolve_commit(repo, ns.commit)
+
         def decide() -> tuple[int, str]:
-            code, d = gates(repo, ns.commit, ns.timeout, ns.interval)
+            code, d = gates(repo, sha, ns.timeout, ns.interval)
             if code == 2:
                 print("\n".join(d["timeout"]), flush=True)
             else:
@@ -528,12 +585,13 @@ def main(argv: list[str]) -> int:
     if ns.cmd == "wait":
         import waits
         repo = Path(ns.repo).resolve()
+        sha = resolve_commit(repo, ns.commit) if ns.commit else ""
 
         def body() -> tuple[int, str]:
             if ns.tag:
                 code, out = tag_wait(repo, "v" + ns.tag.lstrip("v"), ns.timeout, ns.interval)
             else:
-                code, out = ci_wait(repo, ns.commit, ns.timeout, ns.interval)
+                code, out = ci_wait(repo, sha, ns.timeout, ns.interval)
             print("\n".join(out), flush=True)
             return code, waits.RESULTS[code]
         return waits.record(repo, "component release wait", body)
