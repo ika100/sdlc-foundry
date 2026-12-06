@@ -1,7 +1,7 @@
 ---
 spec_id: 236-gates-answer-from-structured-data-and
 title: Gates answer from structured data and say UNKNOWN instead of guessing
-status: draft
+status: approved
 priority: P1
 shape: platform
 tracks: [1263]
@@ -56,3 +56,4 @@ None open.
 
 - 2026-12-06 created
 - 2026-12-06 priority P1 given by you
+- 2026-12-06 approved

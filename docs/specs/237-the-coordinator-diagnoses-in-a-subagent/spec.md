@@ -1,7 +1,7 @@
 ---
 spec_id: 237-the-coordinator-diagnoses-in-a-subagent
 title: The coordinator diagnoses in a subagent and releases a system in one call
-status: draft
+status: approved
 priority: P1
 shape: platform
 tracks: [1264]
@@ -84,3 +84,4 @@ None.
 
 - 2026-12-06 created
 - 2026-12-06 priority P1 given by you
+- 2026-12-06 approved

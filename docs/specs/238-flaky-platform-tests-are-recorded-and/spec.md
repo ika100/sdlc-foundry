@@ -1,7 +1,7 @@
 ---
 spec_id: 238-flaky-platform-tests-are-recorded-and
 title: Flaky platform tests are recorded and quarantined and shards balanced by duration
-status: draft
+status: approved
 priority: P2
 shape: platform
 tracks: [1265]
@@ -24,7 +24,7 @@ As a maintainer, I want the 4 test shards to take about the same time, so that n
 ## Acceptance criteria
 
 - **AC-238.1** Given a ci run of the platform repo in which between 1 and 5 tests of one shard fail (a timeout of spec 185 counts as a failure), when the shard's test run ends, then that shard reruns exactly those tests once at the same commit; a test that passes on the rerun is reported as `flaky` and does not fail the shard, a test that fails again is reported as `failed` and fails the shard; the shard's log ends with one line per rerun test, `<flaky|failed> <test id>`; with more than 5 failed tests, nothing is rerun and all of them fail the shard as today.
-- **AC-238.2** Given a test reported as `flaky` (AC-238.1), when the ci run ends, then it is filed in the platform repo with the rules of spec 088 for deduplication, reopening and the daily cap (AC-088.7, AC-088.8, AC-088.14): a new issue titled `[auto] flaky test: <test id>` (at most 100 characters, the test id shortened from the left), with the line `Signature: flaky:<16 lowercase hex characters>` computed from the test id alone, the labels `triage`, `bug`, `auto-filed` and `flaky`, and a body naming the test id, the shard, the commit, the ci run link and the last 40 lines of its first failure; or one comment on the oldest open issue with that signature stating the occurrence number, the date, the commit and the run link.
+- **AC-238.2** Given a test reported as `flaky` (AC-238.1) in a ci run on main or on a pull request from a branch of the platform repo, when the ci run ends, then the `ci` workflow (the only workflow with permission to write issues) files it in the platform repo with the rules of spec 088 for deduplication, reopening and the daily cap (AC-088.7, AC-088.8, AC-088.14): a new issue titled `[auto] flaky test: <test id>` (at most 100 characters, the test id shortened from the left), with the line `Signature: flaky:<16 lowercase hex characters>` computed from the test id alone, the labels `triage`, `bug`, `auto-filed` and `flaky`, and a body naming the test id, the shard, the commit, the ci run link and the last 40 lines of its first failure; or one comment on the oldest open issue with that signature stating the occurrence number, the date, the commit and the run link.
 - **AC-238.3** Given that filing fails (no permission to write issues, as on a pull request from a fork, no network, or the API refuses), when a `flaky` test is filed, then the result of the shard and of `ci-success` is the same as with filing, and the run's log says `not filed: <reason>` for that test.
 - **AC-238.4** Given an open issue labelled `flaky` with a `Signature: flaky:` line, when a ci run starts, then the matching test runs in none of the 4 shards but in a separate `quarantined tests` job, whose result never fails `ci-success`, and whose log lists each quarantined test with its issue number and `passed` or `failed`; when that issue is closed, the next ci run runs the test in a shard again; when the open issues cannot be read, every test runs in a shard and the run's log says `quarantine list unavailable: all tests blocking`.
 - **AC-238.5** Given a ci run that runs the cplat tests, when its coverage check runs, then every collected test ran in exactly one of the 4 shards or in the `quarantined tests` job, the union of these equals the full suite, and a run in which a test ran nowhere or twice fails. (replaces AC-112.10)
@@ -58,7 +58,7 @@ As a maintainer, I want the 4 test shards to take about the same time, so that n
 
 ## Open questions
 
-- May the platform repo's `ci` workflow get permission to create and comment on issues in ika100/sdlc-foundry, so that it can file flaky tests from runs on main and on pull requests from branches of the repo (pull requests from forks keep a read-only token and file nothing, AC-238.3)? (suggested: yes, `issues: write` for the `ci` workflow only; affects AC-238.2, AC-238.3)
+- ~~May the platform repo's `ci` workflow get permission to create and comment on issues in ika100/sdlc-foundry, so that it can file flaky tests from runs on main and on pull requests from branches of the repo (pull requests from forks keep a read-only token and file nothing, AC-238.3)? (suggested: yes, `issues: write` for the `ci` workflow only; affects AC-238.2, AC-238.3)~~ Answered 2026-12-06: yes, `issues: write` for the `ci` workflow only; forks file nothing (AC-238.2, AC-238.3).
 
 <!-- Priority levels (spec 196) for the product-manager's PRIORITY line: P0 an outage, data loss, a security problem, or something that blocks all other work; P1 a normal bug or feature; the fallback when nothing signals urgency; P2 cosmetic, a convenience, or something with an easy workaround. A reason is "P<n>: <phrase>", one of: P0: outage, data loss, security problem, blocks all other work; P1: normal bug or feature; P2: cosmetic, convenience, easy workaround. -->
 
@@ -66,3 +66,5 @@ As a maintainer, I want the 4 test shards to take about the same time, so that n
 
 - 2026-12-06 created
 - 2026-12-06 priority P2 given by you
+- 2026-12-06 amended: issue permission answered (only the `ci` workflow gets `issues: write`, forks file nothing), folded into AC-238.2
+- 2026-12-06 approved

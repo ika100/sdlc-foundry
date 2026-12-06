@@ -1,7 +1,7 @@
 ---
 spec_id: 235-platform-tokens-warn-before-they-expire
 title: Platform tokens warn before they expire and name themselves on a 401
-status: draft
+status: approved
 priority: P1
 shape: platform
 tracks: [1262]
@@ -51,7 +51,7 @@ read from outside its repo, so the warning has to come from the repo that holds 
 - **AC-235.5** Given an open token issue, when the check finds the token accepted and either without expiry or expiring
   more than 14 days ahead, then the issue gets one comment `Renewed: <SECRET> is valid until <YYYY-MM-DD>` (or `has no
   expiry`) and is closed.
-- **AC-235.6** Given any token issue, when it is read, then its body names the secret, the holding repo as `owner/name`,
+- **AC-235.6** Given any token issue, filed in a private or a public repo alike, when it is read, then its body names the secret, the holding repo as `owner/name`,
   the state (expiry date and days left, or the HTTP status and when it was seen), the permissions the token needs (the same
   text as doctor's fix for that secret) and the exact command `gh secret set <SECRET> -R <owner/name>`; no token value and
   no part of one appears in the issue, its comments or the check's log.
@@ -114,9 +114,9 @@ read from outside its repo, so the warning has to come from the repo that holds 
 
 ## Open questions
 
-- May a token issue be filed in a public repo, where anyone can see that a named secret expires on a date or was rejected?
-  (suggested: yes, the issue holds the secret's name, the date and the fix, never a value; affects AC-235.2, AC-235.3,
-  AC-235.6)
+- ~~May a token issue be filed in a public repo, where anyone can see that a named secret expires on a date or was
+  rejected?~~ Answered 2026-12-06: yes, also in a public repo; the issue holds the secret's name, the date and the fix,
+  never a value; see AC-235.6.
 
 <!-- Priority levels (spec 196) for the product-manager's PRIORITY line: P0 an outage, data loss, a security problem, or something that blocks all other work; P1 a normal bug or feature; the fallback when nothing signals urgency; P2 cosmetic, a convenience, or something with an easy workaround. A reason is "P<n>: <phrase>", one of: P0: outage, data loss, security problem, blocks all other work; P1: normal bug or feature; P2: cosmetic, convenience, easy workaround. -->
 
@@ -124,3 +124,5 @@ read from outside its repo, so the warning has to come from the repo that holds 
 
 - 2026-12-06 created
 - 2026-12-06 priority P1 given by you
+- 2026-12-06 amended: open question answered (token issues are filed in public repos too, holding name, date and fix, never a value; AC-235.6)
+- 2026-12-06 approved
