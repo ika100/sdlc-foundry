@@ -493,6 +493,11 @@ def cluster_store(c: dict, name: str) -> dict | None:
     return store or {"name": DEFAULT_STORE, "provider": None, "external": False}
 
 
+def is_default_store(store: dict) -> bool:
+    """The store a cluster gets when none is declared: every release's renderer writes it for a missing store."""
+    return store == {"name": DEFAULT_STORE, "provider": None, "external": False}
+
+
 def run_kept(cluster: dict, spec: dict) -> dict[str, str]:
     """The tree of a cluster pinned to an earlier release, rendered by the renderer kept for it."""
     x = cluster["release"]
@@ -671,7 +676,8 @@ def render_files(c: dict, ans: dict, eff: dict | None = None, extras: dict | Non
         store = cluster_store(c, cl["name"])
         has_store = store is not None and not store["external"]
         spec = {"version": 1, "tree": cl["tree"], "repo_url": repo_url, "server": cl["server"], "operators": cl["operators"],
-                "store": {"name": store["name"], "provider": store["provider"]} if has_store else None, "systems": cl["systems"],
+                "store": {"name": store["name"], "provider": store["provider"]} if has_store and not is_default_store(store) else None,
+                "systems": cl["systems"],
                 "store_rendered": has_store}
         if cl["release"] == eff["release"]:
             tree = render_cluster(spec)
@@ -691,6 +697,8 @@ def fit_store(files: dict[str, str], tree: str, rendered: bool, store: dict | No
         return files
     out = dict(files)
     kfile = f"{tree}/kustomization.yaml"
+    if kfile not in out:
+        return files
     kust = yaml.safe_load(out[kfile])
     res = list(kust.get("resources") or [])
     if rendered:
