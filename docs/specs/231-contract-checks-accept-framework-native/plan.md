@@ -43,6 +43,7 @@ tasks:
     covers: [AC-231.8]
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 # Plan — 231 Contract checks accept framework-native 422 shape
