@@ -1,7 +1,7 @@
 ---
 spec_id: 234-unattended-runs-settle-guard-tests-and
 title: Unattended runs settle guard tests and missing dependencies and record why they stop
-status: approved
+status: building
 priority: P1
 shape: platform
 tracks: [1261]
@@ -79,3 +79,4 @@ None.
 - 2026-12-06 created
 - 2026-12-06 priority P1 given by you
 - 2026-12-06 approved
+- 2026-12-06 building
