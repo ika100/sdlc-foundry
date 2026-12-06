@@ -30,6 +30,7 @@ tasks:
     covers: [AC-234.6, AC-234.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t5
     title: Runs report fills old headless escalations, cleans top reasons, prints the classified spend share
     files: [scripts/cplat/runs_report.py]
