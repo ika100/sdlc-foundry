@@ -1,7 +1,5 @@
 # Build: the pull request and the final report
 
-Read from `/component:build` Phase 7 and `/component:ship` Phase `pr`.
-
 ## PR body
 
 Write it with the Write tool to `.pr-body.md` in the repo root (never into `.git/`, because cplat itself moves it there). `{{CLOSES}}` stands where the issue lines go; `cplat pr open` fills them from the spec's `tracks:` and the branch's commits.
@@ -16,10 +14,6 @@ Write it with the Write tool to `.pr-body.md` in the repo root (never into `.git
 | Criterion | Verdict | Test |
 |---|---|---|
 <one row per criterion, copied from verification.md>
-
-## Type of change
-
-- [x] feat — new user-visible feature
 
 ## Related issues
 

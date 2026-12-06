@@ -10,7 +10,7 @@ rules:
     class: practice
   - id: R4
     text: "every judged line must be `missing behaviour`"
-    source: spec 205
+    source: spec 205, spec 234
     class: practice
   - id: R5
     text: "never edit, skip or weaken an acceptance test to make a build pass, because the tests are the spec in executable form and the user decides about the spec"
