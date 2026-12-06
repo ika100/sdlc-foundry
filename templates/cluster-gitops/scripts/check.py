@@ -102,8 +102,8 @@ def older(theirs: str | None, mine: str | None) -> bool:
 
 
 def check_system(name: str, repo: str, root: Path, cluster_ops: list[str], release: str | None,
-                 eff: dict | None = None) -> tuple[list[str], list[str], set[str]]:
-    """(WARNING and ERROR lines in order, the ERROR lines among them, the operators needed).
+                 eff: dict | None = None) -> tuple[list[str], list[str], set[str], list[str]]:
+    """(WARNING and ERROR lines in order, the ERROR lines among them, the operators needed, the clusters whose external store it reads).
 
     With `eff` (render.effective() of a repo that lists clusters) the operator need of an environment is checked against the cluster
     that runs it, and a system with `environments` gets the assignment checks of design section 4, step 2."""
@@ -117,7 +117,9 @@ def check_system(name: str, repo: str, root: Path, cluster_ops: list[str], relea
             if sysentry["name"] == name and sysentry["environments"] is not None:
                 assigned = (assigned or {}) | {e: cl["name"] for e in sysentry["environments"]}
     on_cluster = {e: (assigned or {}).get(e) or clusters[0]["name"] for e in sr.ENVS} if clusters else {}
-    ops_of = {cl["name"]: cl["operators"] for cl in clusters}
+    ops_of = {cl["name"]: cl["operators"] + list(cl["external"]) for cl in clusters}
+    all_clusters = eff["clusters"] if eff else []
+    store_users: set[str] = set()     # clusters with an external store that an environment of this system reads
 
     def err(text: str) -> None:
         lines.append(f"ERROR: {text}")
@@ -144,6 +146,10 @@ def check_system(name: str, repo: str, root: Path, cluster_ops: list[str], relea
                     err(f"{s} ({env}): would install operators itself: set environments.{env}.operators: owner in {repo}")
                 for op in sorted(per_env[env]):
                     wanted.add(op)
+                    where = on_cluster[env] if clusters else (all_clusters[0]["name"] if all_clusters else None)
+                    store = next((cl["store"] for cl in all_clusters if cl["name"] == where), None)
+                    if op == "external-secrets" and store and store.get("external"):
+                        store_users.add(where)
                     if clusters:
                         c = on_cluster[env]
                         if op not in ops_of[c]:
@@ -158,7 +164,7 @@ def check_system(name: str, repo: str, root: Path, cluster_ops: list[str], relea
                         f"this cluster repo on {release or 'unknown'}")
     elif theirs != release:
         lines.insert(0, f"WARNING: {name} is on platform {theirs}, this cluster repo on {release or 'unknown'}")
-    return lines, errors, wanted
+    return lines, errors, wanted, [cl["name"] for cl in all_clusters if cl["name"] in store_users]
 
 
 def assignment_errors(system: dict, assigned: dict[str, str], listed: list[str], name: str, repo: str, root: Path,
@@ -188,6 +194,45 @@ def assignment_errors(system: dict, assigned: dict[str, str], listed: list[str],
             err(f"{s}: {repo} has no bootstrap/environments/{s}-{env}.yaml on main; run devbox run render in {repo} and merge it")
 
 
+def load_table(release: str) -> dict | None:
+    """OPERATORS of a kept release's renderer, None when it cannot be read."""
+    import importlib.util
+    path = ROOT / ".platform" / "releases" / release / "system_render.py"
+    try:
+        spec = importlib.util.spec_from_file_location(f"cluster_check_kept_{release.replace('.', '_')}", path)
+        mod = importlib.util.module_from_spec(spec)
+        keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+        try:
+            spec.loader.exec_module(mod)
+        finally:
+            sys.dont_write_bytecode = keep
+        table = mod.OPERATORS
+        return table if isinstance(table, dict) else None
+    except Exception:  # noqa: BLE001  (any broken or missing kept file means "unreadable")
+        return None
+
+
+def version_lines(eff: dict) -> list[str]:
+    """Each external operator's stated version against the pin of its cluster's release (design, Output lines)."""
+    out: list[str] = []
+    for cl in eff["clusters"]:
+        if not cl["external"]:
+            continue
+        table = sr.OPERATORS if cl["release"] == eff["release"] else load_table(str(cl["release"]))
+        if table is None:
+            out.append(f"ERROR: cluster {cl['name']}: the versions table of platform {cl['release']} is unreadable "
+                       f"(.platform/releases/{cl['release']}/system_render.py)")
+            continue
+        for op, stated in cl["external"].items():
+            pin = str((table.get(op) or {}).get("chart_version", "")).removeprefix("v") or "none"
+            if stated == pin:
+                continue
+            text = f"cluster {cl['name']}: operator {op} runs {stated} outside this repo, the platform pins {pin}"
+            same_minor = pin != "none" and stated.split(".")[:2] == pin.split(".")[:2]
+            out.append(f"{'WARNING' if same_minor else 'ERROR'}: {text}")
+    return out
+
+
 def urls(name: str, root: Path) -> list[str]:
     hosts: list[str] = []
     for f in sorted((root / "applications").glob("*/overlays/*/*/httproute.yaml")):
@@ -213,7 +258,7 @@ def main() -> int:
         return 1
     problems = 0
     if not flags:
-        for line in [f"EXCEPTION: {x}" for cl in eff["clusters"] for x in cl["exceptions"]] + render.behind_lines(eff):
+        for line in [f"EXCEPTION: {x}" for x in eff["external_lines"]] + [f"EXCEPTION: {x}" for cl in eff["clusters"] for x in cl["exceptions"]] + render.behind_lines(eff):
             print(line)
         extras = render.read_extras(c, eff)
         for problem in extras["problems"]:
@@ -222,6 +267,9 @@ def main() -> int:
         if not problems:
             for line in render.extras_lines(eff["clusters"], extras):
                 print(line)
+        for line in version_lines(eff):
+            print(line)
+            problems += line.startswith("ERROR:")
     if not c["systems"]:
         if problems:
             print(f"FAILED: {problems} problem(s)")
@@ -248,10 +296,14 @@ def main() -> int:
                       f"(CI: the SYSTEMS_TOKEN secret; locally: gh auth login)")
                 problems += 1
                 continue
-            lines, errors, wanted = check_system(name, repo, dest, c["operators"], release, eff)
+            lines, errors, wanted, stores = check_system(name, repo, dest, c["operators"] + list(c["external"]), release, eff)
             print("\n".join(lines)) if lines else None
             problems += len(errors)
-            oks.append(f"OK: {name} {repo} needs: {', '.join(sorted(wanted)) or 'none'}")
+            suffix = ""
+            if stores:
+                names = {cl["name"]: cl["store"]["name"] for cl in eff["clusters"] if cl["store"]}
+                suffix = "; reads secrets from " + ", ".join(f"{names[n]} on {n} (outside this repo)" for n in stores)
+            oks.append(f"OK: {name} {repo} needs: {', '.join(sorted(wanted)) or 'none'}{suffix}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if flags:

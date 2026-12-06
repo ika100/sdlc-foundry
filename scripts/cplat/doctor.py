@@ -454,7 +454,7 @@ def check_cluster(repo: Path, contexts: dict[str, str] | None = None) -> list[di
     import yaml
     try:
         data = yaml.safe_load((repo / "cluster.yaml").read_text()) or {}
-        operators = [str(o) for o in (data.get("operators") or [])]
+        operators = [o for o in (data.get("operators") or []) if isinstance(o, str)]   # an external mapping gets no row (spec 233)
         systems = [str(s) for s in (data.get("systems") or {})]
         table = _operators()
         for o in operators:
