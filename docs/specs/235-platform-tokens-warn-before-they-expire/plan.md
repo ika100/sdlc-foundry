@@ -17,6 +17,7 @@ tasks:
     covers: [AC-235.1]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: "Template steps name a rejected secret on a 401"
     files: [templates/service-python/.github/workflows/ci.yml, templates/service-go/.github/workflows/ci.yml, templates/service-java/.github/workflows/ci.yml, templates/service-dotnet/.github/workflows/ci.yml, templates/service-typescript/.github/workflows/ci.yml, templates/web-nextjs/.github/workflows/ci.yml, templates/gitops-app/scripts/check-service-crds.py, templates/gitops-app/scripts/check-contract-pins.py, templates/cluster-gitops/scripts/check.py]
@@ -36,6 +37,7 @@ tasks:
     covers: [AC-235.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t6
     title: "cplat next: token items in the first group"
     files: [scripts/cplat/nextstate.py, scripts/cplat/nextscreen.py, scripts/cplat/nextquestions.py]
