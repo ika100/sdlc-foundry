@@ -24,6 +24,7 @@ tasks:
     covers: [AC-234.4, AC-234.5]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t4
     title: Headless records take the last escalated child's escalation, reasons without noise
     files: [scripts/cplat/escalation_noise.py, scripts/cplat/runs.py, scripts/cplat/headless.py, scripts/cplat/dispatch_units.py]
