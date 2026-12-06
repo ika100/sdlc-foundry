@@ -168,12 +168,27 @@ def test_add_a_system_that_would_install_operators_itself_stops_before_any_chang
     assert "cluster/add-self" not in branches(repo) and not any(c.startswith("pr create") for c in gh_calls(world))
 
 
-def test_add_a_system_that_needs_an_operator_the_cluster_lacks_stops(world, tmp_path, capsys):  # #263
+def test_add_dry_run_names_the_operators_it_will_also_add(world, tmp_path, capsys):  # #1180
+    system_repo(world["fixtures"], f"{ORG}/db-gitops", sys_doc("db", db_resource=True))
+    repo = committed(world, tmp_path, base())
+    before = (repo / "cluster.yaml").read_text()
+    rc, out, err = run("add", f"{ORG}/db-gitops", "--repo-dir", repo, "--dry-run", capsys=capsys)
+    assert rc == 0, out + err
+    assert "will also add operators: cloudnative-pg" in out
+    assert (repo / "cluster.yaml").read_text() == before and not any(c.startswith("pr create") for c in gh_calls(world))
+
+
+def test_add_a_system_that_needs_an_operator_the_cluster_lacks_adds_it_in_the_same_pr(world, tmp_path, capsys):  # #1180
     system_repo(world["fixtures"], f"{ORG}/db-gitops", sys_doc("db", db_resource=True))
     repo = committed(world, tmp_path, base())
     rc, out, err = run("add", f"{ORG}/db-gitops", "--repo-dir", repo, capsys=capsys)
-    assert rc == 1 and "needs cloudnative-pg, which cluster.yaml does not list in operators" in err, out + err
-    assert not any(c.startswith("pr create") for c in gh_calls(world))
+    assert rc == 0, out + err
+    assert "will also add" not in err and "operators cloudnative-pg" in out
+    git(repo, "checkout", "-q", "cluster/add-db")
+    import yaml
+    doc = yaml.safe_load((repo / "cluster.yaml").read_text())
+    assert "cloudnative-pg" in doc["operators"] and doc["systems"] == {"db": {"repo": f"{ORG}/db-gitops"}}
+    assert sum(c.startswith("pr create") for c in gh_calls(world)) == 1
 
 
 def test_add_dry_run_of_a_fitting_system_says_it_was_checked(world, tmp_path, capsys):  # #263
@@ -303,3 +318,25 @@ def test_ac_125_8_remove_from_a_cluster_without_systems_says_none(world, tmp_pat
     repo = committed(world, tmp_path, base())
     rc, out, err = run("remove", "todo", "--repo-dir", repo, capsys=capsys)
     assert rc == 1 and "unknown system 'todo' (registered: none)" in err
+
+
+@pytest.mark.parametrize("dry", [False, True], ids=["run", "dry-run"])
+def test_add_without_the_systems_token_secret_refuses_before_any_pr_and_prints_the_fix(world, tmp_path, monkeypatch, capsys, dry):  # #1181
+    repo = committed(world, tmp_path, base())
+    monkeypatch.setenv("GH_NO_SECRET", "1")
+    before = (repo / "cluster.yaml").read_text()
+    rc, out, err = run("add", TODO, "--repo-dir", repo, *(["--dry-run"] if dry else []), capsys=capsys)
+    assert rc == 1, out + err
+    assert "has no SYSTEMS_TOKEN secret" in err
+    assert "https://github.com/settings/personal-access-tokens/new?name=" in err and "contents=read" in err and f"target_name={ORG}" in err
+    assert "Only select repositories" in err and f"gh secret set SYSTEMS_TOKEN -R {ORG}/" in err
+    assert (repo / "cluster.yaml").read_text() == before and git(repo, "status", "--porcelain") == ""
+    assert not any(c.startswith("pr create") for c in gh_calls(world))
+
+
+def test_new_prints_the_prefilled_token_link(tmp_path, monkeypatch, capsys):  # #1181
+    stubs(tmp_path, monkeypatch)
+    (tmp_path / "out").mkdir()
+    rc, out, err = run("new", "demo", "--org", ORG, "--dir", tmp_path / "out", "--dry-run", capsys=capsys)
+    assert rc == 0, out + err
+    assert f"https://github.com/settings/personal-access-tokens/new?name=demo-SYSTEMS_TOKEN&target_name={ORG}&contents=read&expires_in=366" in out
