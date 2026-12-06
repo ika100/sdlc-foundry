@@ -51,6 +51,20 @@ def test_patch_fails_on_the_first_read_without_a_bump_or_an_escalation(make, cap
     assert rc == 1 and MESSAGE in out and "ESCALATE" not in out and "PATCHED" not in out
 
 
+@pytest.mark.parametrize("argv", [["findings"], ["patch"]])
+def test_the_cli_prints_the_update_fix_hint_on_stderr(make, capsys, argv):  # AC-229.6
+    import cplat
+
+    w = make()
+    w.adv["urllib3"] = [("GHSA-1", "1.26.18")]
+    w.report_override = foreign_report(w)
+    capsys.readouterr()
+    assert cplat.main(["deps", *argv, "--dir", str(w.repo)]) == 1
+    err = capsys.readouterr().err.splitlines()
+    assert f"ERROR: {MESSAGE}" in err
+    assert [line for line in err if line.startswith("  fix:") and "/platform:update" in line], err
+
+
 def test_patch_recheck_after_a_round_fails_and_reverts_the_round(make, capsys):  # AC-229.6
     w = make()
     w.adv["urllib3"] = [("GHSA-1", "1.26.18")]

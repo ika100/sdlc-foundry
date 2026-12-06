@@ -16,6 +16,7 @@ import pytest
 import yaml
 
 import core
+import update
 from waiting import with_prelude
 
 TEMPLATES = core.PLATFORM_ROOT / "templates"
@@ -162,7 +163,8 @@ def assert_failed(proc, log, out, expected):
     assert proc.returncode == 1, (proc.returncode, proc.stderr)
     assert last_line(proc) == expected, proc.stderr
     assert LINE.match(expected)
-    assert not any(c.startswith(("trivy", "pip-audit")) for c in calls(log)), calls(log)  # no scanner ran
+    scanner = re.compile(r"\b(trivy|pip-audit|uvx)\b|^unexpected uvx? ")
+    assert not [c for c in calls(log) if scanner.search(c)], calls(log)  # no scanner ran, no stray uv/uvx call
     assert not out.exists()  # and no report
 
 
@@ -245,3 +247,19 @@ def test_every_template_ships_the_recipes_that_read_the_lock(template):  # AC-22
     assert recipe(template, "deps-findings") == 'bash scripts/deps.sh findings "$@"'
     script = (TEMPLATES / template / "scripts" / "deps.sh").read_text()
     assert re.search(r"^\s*audit\)", script, re.M), f"{template}: deps.sh has no audit subcommand"
+
+
+OLD_AUDIT = (
+    'if [ -n "$NVD_API_KEY" ]; then mvn -B org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=7 -DnvdApiKey=$NVD_API_KEY; '
+    "else mvn -B -q dependency:resolve && trivy fs --offline-scan --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "
+    "--skip-dirs target --skip-dirs .devbox .; fi"
+)
+
+
+@pytest.mark.parametrize("template", JAVA)
+def test_update_merge_replaces_the_old_inline_audit_recipe(template):  # AC-229.7
+    new = {"shell": {"scripts": {"audit": recipe(template, "audit"), "deps-findings": recipe(template, "deps-findings")}}}
+    old = {"shell": {"scripts": {"audit": OLD_AUDIT, "deps-findings": 'bash scripts/deps.sh findings "$@"'}}}
+    merged, _, replaced = update.merge_devbox(json.loads(json.dumps(old)), new, old)  # old = the previous release's template
+    assert merged["shell"]["scripts"]["audit"] == recipe(template, "audit") == "bash scripts/deps.sh audit"
+    assert replaced == []  # a template change, not a hand edit
