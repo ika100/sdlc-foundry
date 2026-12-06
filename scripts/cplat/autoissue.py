@@ -28,10 +28,10 @@ import feedback
 import runs
 import triage
 
-KINDS = ("platform", "smoke", "alert")
+KINDS = ("platform", "smoke", "alert", "token")
 KIND_LABELS = {"platform": ["bug"], "smoke": ["smoke-failure"], "alert": ["alert"]}
 BASE_LABELS = ["triage", "auto-filed"]
-SIGNATURE_LINE = re.compile(r"^Signature: (platform|smoke|alert):[0-9a-f]{16}$", re.M)
+SIGNATURE_LINE = re.compile(r"^Signature: (platform|smoke|alert|token):[0-9a-f]{16}$", re.M)
 DEFAULT_BRANCHES = {"main", "master", "trunk", "develop"}
 SUBCOMMAND_GROUPS = {"system", "component", "api", "resource", "instance", "issue", "platform", "spec", "pr", "shape"}
 VERB_GROUPS = {("system", "ship"), ("component", "ship"), ("component", "build"), ("instance", "secret"),
@@ -45,6 +45,7 @@ EXTRA_LABELS = {
     "auto-filed": ("c5def5", "Filed automatically by the platform (spec 088)"),
     "smoke-failure": ("b60205", "A scheduled smoke test failed (spec 091)"),
     "alert": ("d93f0b", "A deployed service raised an alert (spec 092)"),
+    "platform-token": ("fbca04", "A platform token expires soon or was rejected (spec 235)"),
 }
 DEFAULT_REPO = "ika100/sdlc-foundry"
 _OFF_VALUES = {"off", "0", "false", "no"}
@@ -357,6 +358,10 @@ class GhTracker:
         code, out, err = self._gh(["issue", "comment", str(number), "-R", repo, "--body-file", "-"], input=body, timeout=timeout)
         _check(code, err)
         return self._last_line(out)
+
+    def edit(self, repo: str, number: int, title: str, body: str, timeout: float) -> None:
+        code, _, err = self._gh(["issue", "edit", str(number), "-R", repo, "--title", title, "--body-file", "-"], input=body, timeout=timeout)
+        _check(code, err)
 
     @staticmethod
     def _last_line(out: str) -> str:
