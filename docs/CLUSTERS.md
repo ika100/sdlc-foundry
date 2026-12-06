@@ -131,6 +131,8 @@ The order matters. A cluster that lists environments the system repo does not ye
 
 A system without `environments` stays on the first cluster as before.
 
+When environments of one system share a cluster, external [components](GLOSSARY.md#component) need their own namespace per environment and may need to skip the chart's CRDs: see [External components per environment](EXTERNAL-COMPONENTS.md).
+
 ### Promote an upgrade
 
 ![A platform update reaches the first cluster; a later cluster stays behind until /cluster:promote, gated on healthy operators and green smoke tests on the cluster before it](img/promotion-clusters.svg)

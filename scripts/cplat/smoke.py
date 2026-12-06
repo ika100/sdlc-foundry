@@ -291,7 +291,7 @@ def _criteria(repo: Path, spec: specmod.Spec | None, tests: list[tuple[str, str]
         return {}
     shape = spec.meta.get("shape") or specmod.repo_shape(repo)
     tag = specmod.smoke_tag(shape)
-    files = specmod.smoke_trace(repo, spec, specmod.smoke_globs(shape), tag) if tag else {}
+    files = specmod.smoke_trace(repo, spec, specmod.smoke_globs(shape, repo), tag) if tag else {}
     out: dict[str, str] = {}
     for ac in spec.smoke_acs():
         mine = set(files.get(ac, []))
@@ -531,6 +531,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("--timeout", type=float, default=LIMIT_S)
     p.add_argument("--no-retry", action="store_true")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--context", help="kube context of the environment's cluster (default: from the settings or the linked system)")
     ns = ap.parse_args(argv)
     ns.env = ns.env_pos or ns.env or "dev"
     repo = Path(ns.repo).resolve()
@@ -538,7 +539,7 @@ def main(argv: list[str]) -> int:
     acs = sp.smoke_acs() if sp else []
     url, why = ns.base_url, None
     import ship
-    env_context_for(repo, ship.gitops_apps(repo), ship.service_name(repo), ns.env, None)  # spec 201: stops before any call
+    env_context_for(repo, ship.gitops_apps(repo), ship.service_name(repo), ns.env, ns.context)  # spec 201: stops before any call
     if not url:
         apps = ship.gitops_apps(repo)
         url, why = dev_url(repo, apps, ship.service_name(repo), env=ns.env) if apps else (None, "the repo is not linked to a gitops-app")

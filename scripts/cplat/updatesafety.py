@@ -3,6 +3,8 @@
 - The template's `.gitignore` replaces the repo's; the repo's own entries are kept below it (like the permission entries of
   `.claude/settings.json`, spec 086). Every entry is kept, also one an older template had: dropping an ignore entry turns local
   data into tracked files.
+- #1188: the same for `.dockerignore` (its data and secret excludes keep them out of a local image), minus the entries the
+  template had at the repo's previous version: an old template exclude could hide a file the new Dockerfile copies.
 - The update commit never adds a file the repo ignored before the update: such files are unstaged and named.
 - The printed undo keeps files that were ignored before (a checkout of main would delete them once the branch tracked them).
 - A self-hosted `runs-on` the template's `ci.yml` drops is named, with how to keep it (the CI_RUNNER variable).
@@ -17,6 +19,7 @@ import yaml
 from core import run
 
 GITIGNORE = ".gitignore"
+DOCKERIGNORE = ".dockerignore"
 CI = ".github/workflows/ci.yml"
 KEPT_HEADER = "# Kept from this repo's .gitignore by the platform update (#1173)"
 TEMPLATE_RUNNER = "${{ vars.CI_RUNNER || 'ubuntu-latest' }}"
@@ -26,9 +29,14 @@ def _entries(text: str) -> list[str]:
     return [s for s in (ln.strip() for ln in text.splitlines()) if s and not s.startswith("#")]
 
 
-def merge_gitignore(project: str, template: str) -> tuple[str, list[str]]:
-    """-> (the template's text plus the repo's entries it lacks, those entries in the repo's order)."""
-    theirs = set(_entries(template))
+def _header(name: str) -> str:
+    return KEPT_HEADER if name == GITIGNORE else f"# Kept from this repo's {name} by the platform update (#1188)"
+
+
+def merge_gitignore(project: str, template: str, name: str = GITIGNORE, skip: frozenset[str] | set[str] = frozenset()
+                    ) -> tuple[str, list[str]]:
+    """-> (the template's text plus the repo's entries it lacks, those entries in the repo's order). `skip`: entries not kept."""
+    theirs = set(_entries(template)) | set(skip)
     kept: list[str] = []
     for entry in _entries(project):
         if entry not in theirs and entry not in kept:
@@ -36,18 +44,19 @@ def merge_gitignore(project: str, template: str) -> tuple[str, list[str]]:
     if not kept:
         return template, []
     body = template if not template or template.endswith("\n") else template + "\n"
-    return body + ("\n" if body else "") + KEPT_HEADER + "\n" + "\n".join(kept) + "\n", kept
+    return body + ("\n" if body else "") + _header(name) + "\n" + "\n".join(kept) + "\n", kept
 
 
-def merge_gitignore_file(repo: Path, before: str | None) -> list[str]:
-    """Merge the repo's previous .gitignore into the one the template wrote; -> the kept entries."""
-    path = repo / GITIGNORE
+def merge_gitignore_file(repo: Path, before: str | None, name: str = GITIGNORE, baseline: str | None = None) -> list[str]:
+    """Merge the repo's previous ignore file `name` into the one the template wrote; -> the kept entries. `baseline`: the file
+    the template rendered at the repo's previous version, whose entries are the template's, not the repo's."""
+    path = repo / name
     if before is None or not path.is_file():
         return []
     now = path.read_text()
-    if now == before:   # the template has no .gitignore: copier left the repo's alone
+    if now == before:   # the template has no such file: copier left the repo's alone
         return []
-    merged, kept = merge_gitignore(before, now)
+    merged, kept = merge_gitignore(before, now, name, set(_entries(baseline or "")))
     if merged != now:
         path.write_text(merged)
     return kept

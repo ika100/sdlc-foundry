@@ -170,6 +170,25 @@ If you also want skeleton updates (CI workflow, devbox recipes, Dockerfile, CLAU
 
 Later runs are the same: `/platform:update` (optionally `--ref <platform-tag>`).
 
+### Tests outside `tests/`
+
+cplat looks for tests where the repo's shape keeps them, for example `tests/**/*.py` for a Python service. `cplat spec trace`, the acceptance-test integrity check (`cplat spec test-diff`), `cplat component build tests` and the mutation check all search there. When your tests live elsewhere, for example in a uv workspace with `app/tests/` and `prototype/tests/`, list them in the committed `.platform-settings.yml`:
+
+<!-- sample: illustration -->
+```yaml
+test_globs: ["app/tests/**/*.py", "prototype/tests/**/*.py"]
+```
+
+The value is a non-empty list of glob patterns relative to the repo root. It replaces the shape's globs; anything else is refused with one line. `cplat shape` prints the globs in effect as `test_globs` and their origin as `test_globs_source`.
+
+The setting does not change what the `test` and `test-fast` recipes run: pytest takes its paths from your `pyproject.toml`. Set them there too:
+
+<!-- sample: illustration -->
+```toml
+[tool.pytest.ini_options]
+testpaths = ["app/tests", "prototype/tests"]
+```
+
 ---
 
 ## Migrating a website repo (Next.js)

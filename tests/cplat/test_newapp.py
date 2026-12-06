@@ -41,7 +41,7 @@ def resolve(tmp_path, *extra, **override):
     (lambda m: m.update(components=[]), "non-empty list"),
     (lambda m: m.update(visibility="secret"), "private or public"),
     (lambda m: m["components"].append({"name": "shop-api", "description": "d", "type": "service", "lang": "go"}), "used twice"),
-    (lambda m: m["components"].append({"name": "shop", "description": "d", "type": "service", "lang": "go"}), "the gitops repo name"),
+    (lambda m: m["components"].append({"name": "shop-gitops", "description": "d", "type": "service", "lang": "go"}), "the gitops repo name"),
     (lambda m: m["components"].append({"name": "x-gitops", "description": "d", "type": "gitops", "lang": "app"}), "not a valid component type"),
     (lambda m: m["components"].append({"name": "x-rust", "description": "d", "type": "service", "lang": "rust"}), "not a valid component type"),
     (lambda m: m["components"].append({"name": "x-java", "description": "d", "type": "service", "lang": "java", "data": {"nope": "1"}}), "no option 'nope'"),
@@ -54,6 +54,14 @@ def test_bad_manifests_fail_before_anything_happens(tmp_path, mutate, msg):
     with pytest.raises(core.PlatformError, match=msg):
         resolve(tmp_path, manifest=manifest)
     assert not (tmp_path / "out").exists()
+
+
+def test_component_named_like_the_system_is_allowed(tmp_path):
+    # the gitops repo is <system>-gitops, so a component called <system> (e.g. ai-ops next to ai-ops-gitops) does not collide
+    manifest = yaml.safe_load(yaml.safe_dump(MANIFEST))
+    manifest["components"].append({"name": "shop", "description": "d", "type": "service", "lang": "go"})
+    req = resolve(tmp_path, manifest=manifest)
+    assert [e["name"] for e in req["entries"]][:2] == ["shop-gitops", "shop-models"] and "shop" in [e["name"] for e in req["entries"]]
 
 
 def test_validation_errors_name_the_component_and_carry_a_hint(tmp_path):

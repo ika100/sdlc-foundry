@@ -155,6 +155,11 @@ def _cmd(v) -> str:
     return " && ".join(v) if isinstance(v, list) else str(v)
 
 
+INIT_HOOK = "shell init_hook"
+WHERE_INIT_HOOK = ("add the lines you still need back to shell.init_hook (git show HEAD~1:devbox.json); "
+                   "the template's hook syncs every workspace member when pyproject.toml has [tool.uv.workspace]")
+
+
 def merge_devbox(project: dict, template: dict, baseline: dict | None = None) -> tuple[dict, list[str], list[tuple[str, str]]]:
     """Spec 060: the template's devbox.json wins; recipes, packages and env vars only the project has are kept.
     Returns (merged, kept labels, replaced (label, project's old value)). With a baseline (the template at the repo's
@@ -194,6 +199,11 @@ def merge_devbox(project: dict, template: dict, baseline: dict | None = None) ->
                 kept.append(f"packages {name}")
             elif ver != tpkgs[name] and not (name in bd and bd[name] == ver):
                 replaced.append((f"packages {name}", str(ver)))
+
+    hook, thook = (project.get("shell") or {}).get("init_hook"), (template.get("shell") or {}).get("init_hook")
+    bhook = (base.get("shell") or {}).get("init_hook")
+    if hook and thook is not None and _cmd(hook) != _cmd(thook) and not (bhook is not None and _cmd(bhook) == _cmd(hook)):
+        replaced.append((INIT_HOOK, _cmd(hook)))   # #1188: named, never replaced silently
 
     tenv = template.get("env") or {}
     benv = base.get("env") or {}
@@ -1092,7 +1102,8 @@ WHERE_FILES = {
     settingsmerge.REL: "only your own permission entries (allow, ask, deny) are kept; other settings are the platform's",
     "CLAUDE.md": "project guidance belongs in .claude/project-notes.md (CLAUDE.md loads it; updates never change it)",
 }
-NOT_CUSTOMISATION = ("devbox.json", settingsmerge.REL, ".copier-answers.yml", ".platform-version", updatesafety.GITIGNORE)   # entries kept (#1173)
+NOT_CUSTOMISATION = ("devbox.json", settingsmerge.REL, ".copier-answers.yml", ".platform-version", updatesafety.GITIGNORE,
+                     updatesafety.DOCKERIGNORE)   # entries kept (#1173, #1188)
 
 
 def _where_file(path: str) -> str:
@@ -1102,7 +1113,8 @@ def _where_file(path: str) -> str:
 def _lost(repo: Path, modified: list[str], replaced: list[tuple[str, str]], dropped_gates: list[str], settings: dict,
           base_root: Path | None, current_extra: str, notes: list[str | None] = (), generated: frozenset[str] | set[str] = frozenset()) -> list[dict]:
     """Everything the repo had added that the update overwrote (spec 086): empty exactly when nothing was lost."""
-    lost: list[dict] = [{"kind": "recipe", "file": "devbox.json", "entry": k, "was": v, "where": WHERE_RECIPE} for k, v in replaced]
+    lost: list[dict] = [{"kind": "recipe", "file": "devbox.json", "entry": k, "was": v,
+                         "where": WHERE_INIT_HOOK if k == INIT_HOOK else WHERE_RECIPE} for k, v in replaced]
     lost += [{"kind": "gate", "file": "devbox.json", "entry": g, "was": None,
               "where": "add it to ci-extra: " + _ci_extra_line(current_extra, [g])} for g in dropped_gates]
     lost += [{"kind": "setting", "file": settingsmerge.REL, "entry": e["key"], "was": e["was"], "where": WHERE_FILES[settingsmerge.REL]}
@@ -1175,7 +1187,9 @@ def execute(req: dict) -> Report:
     ci_file = repo / ".github" / "workflows" / "ci.yml"
     had_pin_dev = (ci_file.is_file() and "\n  pin-dev:" in ci_file.read_text()) or (repo / ".github/workflows/pin-dev.yml").is_file()
     gitignore_file = repo / updatesafety.GITIGNORE
+    dockerignore_file = repo / updatesafety.DOCKERIGNORE
     keep = {"gitignore": gitignore_file.read_text() if gitignore_file.is_file() else None,   # #1173: what the update must not lose
+            "dockerignore": dockerignore_file.read_text() if dockerignore_file.is_file() else None,   # #1188
             "ci": ci_file.read_text() if ci_file.is_file() else None, "ignored": updatesafety.ignored_paths(repo)}
 
     cmd = [*core.find_copier(), "copy", str(PLATFORM_ROOT / "templates" / req["template"]), ".", "--data-file", ".copier-answers.yml",
@@ -1260,6 +1274,10 @@ def _finish(req: dict, r: Report, before: str, devbox_before: str | None, settin
     settings, settings_note = settingsmerge.merge_settings_file(repo, settings_before, base_settings)
     keep = keep or {}
     kept_ignores = updatesafety.merge_gitignore_file(repo, keep.get("gitignore"))
+    base_dockerignore = base_root / updatesafety.DOCKERIGNORE if base_root else None
+    kept_docker = updatesafety.merge_gitignore_file(
+        repo, keep.get("dockerignore"), updatesafety.DOCKERIGNORE,
+        base_dockerignore.read_text() if base_dockerignore and base_dockerignore.is_file() else None)
     ci_after = (repo / updatesafety.CI).read_text() if (repo / updatesafety.CI).is_file() else None
     runners = updatesafety.dropped_runs_on(keep.get("ci"), ci_after)
 
@@ -1285,6 +1303,8 @@ def _finish(req: dict, r: Report, before: str, devbox_before: str | None, settin
         r.did.append("kept in .claude/settings.json: " + "; ".join(f"{k['list']} {k['entry']}" for k in settings["kept"]))
     if kept_ignores:
         r.did.append("kept in .gitignore: " + ", ".join(kept_ignores))
+    if kept_docker:
+        r.did.append("kept in .dockerignore: " + ", ".join(kept_docker))
     if settings["removed_by_platform"]:
         r.did.append("removed by the platform from .claude/settings.json: " + "; ".join(f"{k['list']} {k['entry']}" for k in settings["removed_by_platform"]))
     if not changed:
@@ -1319,7 +1339,7 @@ def _finish(req: dict, r: Report, before: str, devbox_before: str | None, settin
               "devbox": {"kept": kept, "replaced": [{"entry": k, "was": v} for k, v in replaced],
                          "moved_to_ci_extra": moved, "dropped_gates": dropped_gates},
               "settings": settings, "lost": lost,
-              "gitignore": {"kept": kept_ignores, "left_out": left_out}, "dropped_runs_on": runners}
+              "gitignore": {"kept": kept_ignores, "left_out": left_out}, "dockerignore": {"kept": kept_docker}, "dropped_runs_on": runners}
     if dropped_gates:
         r.next_steps.append(f"dropped from ci (ci-extra exists and was left unchanged): {', '.join(dropped_gates)}; add them with "
                             + _ci_extra_line(current_extra, dropped_gates))
@@ -1327,7 +1347,8 @@ def _finish(req: dict, r: Report, before: str, devbox_before: str | None, settin
         r.next_steps.append(settings_note)
     if replaced:
         r.next_steps.append("replaced in devbox.json (the template's version wins): " +
-                            "; ".join(f"{k} (was {v!r})" for k, v in replaced) + " — re-add yours under a new recipe name if you need it")
+                            "; ".join(f"{k} (was {v!r})" for k, v in replaced) + " — re-add yours under a new recipe name if you need it"
+                            + ("; " + WHERE_INIT_HOOK if any(k == INIT_HOOK for k, _ in replaced) else ""))
     if devbox_note:
         r.next_steps.append(devbox_note)
     if not had_pin_dev:

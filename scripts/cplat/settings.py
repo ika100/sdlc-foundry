@@ -18,6 +18,10 @@ never credentials. `kube_contexts(repo)` returns {} when unset.
 
 `needs_info_close_days` (spec 177) is a whole number of days, at least 1 (default 14), read from the project file only: a
 needs-info issue silent that long is proposed for closing.
+
+`test_globs` (#1173) is a non-empty list of glob patterns, read from the project file only: where this repo's tests live, in
+place of the shape's `test_globs` from shapes.yml (for example `[app/tests/**/*.py]` in a uv workspace). `test_globs(repo)`
+returns None when unset; `spec.test_globs_source` resolves the effective globs.
 """
 from __future__ import annotations
 
@@ -230,3 +234,18 @@ def needs_info_close_days(repo: Path) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise PlatformError(f"{path}: needs_info_close_days must be a whole number of days, at least 1, got '{value}'")
     return value
+
+
+def test_globs(repo: Path) -> list[str] | None:
+    """`test_globs` (#1173) from the committed project file only: the repo's own test globs, or None when unset."""
+    path = repo / PROJECT_FILE
+    if not path.is_file():
+        return None
+    data = _yaml(path)
+    if not isinstance(data, dict) or "test_globs" not in data:
+        return None
+    value = data["test_globs"]
+    if not isinstance(value, list) or not value or not all(isinstance(g, str) and g.strip() for g in value):
+        raise PlatformError(f"{path}: test_globs must be a non-empty list of glob patterns, got '{value}'",
+                            hint="for example: test_globs: [\"app/tests/**/*.py\"]")
+    return [g.strip() for g in value]

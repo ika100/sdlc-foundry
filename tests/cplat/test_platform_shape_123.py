@@ -107,7 +107,7 @@ def test_ac_123_1_declared_platform_resolves_with_its_routing(tmp_path, capsys):
     rc, out, err = cp(capsys, "shape", "--repo", r)
     assert rc == 0, err
     doc = json.loads(out)
-    assert list(doc) == ["shape", "plugin", "deployable", "library", "agents"]
+    assert list(doc) == ["shape", "plugin", "deployable", "library", "agents", "test_globs", "test_globs_source"]
     assert (doc["shape"], doc["plugin"], doc["deployable"], doc["library"]) == ("platform", "svc", False, False)
     assert list(doc["agents"]) == ORDER
     assert doc["agents"] == {"coder": "svc:coder", "tester": "svc:tester", "product-manager": "svc:product-manager",
@@ -593,7 +593,7 @@ def test_ac_123_23_release_refuses_without_a_release_role(tmp_path, capsys):  # 
     rc, out, _ = cp(capsys, "shape", "--repo", mkrepo(tmp_path))
     assert rc == 0 and "release" not in json.loads(out)["agents"]
     md = text(CMDS / "release.md")
-    assert md and structure.points_to(f"{COMMANDS}/release.md", "cplat shape")
+    assert md and structure.points_to(f"{COMMANDS}/release.md", "cplat component release")
     assert any("Shape dispatch" in h for h in structure.headings(f"{COMMANDS}/release.md"))
     assert structure.points_to(f"{COMMANDS}/release.md", "/platform:release")
     assert "CONTRIBUTING.md" in md
