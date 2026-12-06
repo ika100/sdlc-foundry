@@ -141,12 +141,13 @@ def test_passes():  # AC-007.1, AC-007.2
 
 
 def test_a_test_that_traces_to_no_criterion_is_judged_as_before_ac_234_1(world, capsys):  # AC-234.1
-    first_build(world, "def test_free():\n    assert True\n\n\ndef test_other():  # AC-007.2\n    assert 1 == 2\n")
-    rc, rows, lines = red(capsys, "tests/test_g.py")
+    first_build(world, "def test_other():  # AC-007.2\n    assert 1 == 2\n")
+    world.put("tests/test_free.py", "def test_free():\n    assert True\n")           # a file that names no criterion
+    rc, rows, lines = red(capsys, "tests/test_g.py", "tests/test_free.py")
     assert rows["test_free"] == ("passes", "") and rows["test_other"][0] == "missing behaviour"
     assert rc == 1
     reason = on_escalation(lines) or "no escalation line"
-    assert "tests/test_g.py::test_free (passes)" in reason and "keeps existing behaviour" not in reason   # it traces to no criterion
+    assert "tests/test_free.py::test_free (passes)" in reason and "keeps existing behaviour" not in reason   # it traces to no criterion
 
 
 # ---------------- AC-234.1: an amended spec ----------------
