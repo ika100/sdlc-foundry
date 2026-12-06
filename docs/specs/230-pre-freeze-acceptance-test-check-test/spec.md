@@ -1,7 +1,7 @@
 ---
 spec_id: 230-pre-freeze-acceptance-test-check-test
 title: Pre-freeze acceptance-test check; test-diff approves added tests
-status: draft
+status: approved
 priority: P1
 shape: platform
 tracks: [1046]
@@ -69,3 +69,4 @@ None.
 
 - 2026-12-03 created
 - 2026-12-03 priority P1 proposed: P1: normal bug or feature
+- 2026-12-06 approved
