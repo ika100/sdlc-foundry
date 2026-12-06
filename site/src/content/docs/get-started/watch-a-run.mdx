@@ -8,7 +8,7 @@ import DemoWalkthrough from '../../../components/DemoWalkthrough.astro';
 
 This page is for anyone who wants to see the platform work before trying it. It shows one [system](/sdlc-foundry/reference/glossary/#system) recorded on a laptop, from a manifest to two [components](/sdlc-foundry/reference/glossary/#component) answering in a local [cluster](/sdlc-foundry/reference/glossary/#cluster).
 
-The run creates three repos, starts the cluster, builds both images and deploys a Python [API](/sdlc-foundry/reference/glossary/#api) and a Next.js web UI to dev. Every step is a shell command, and nothing reaches GitHub. Open a step to jump the recording there and see what ran and what it printed.
+The run creates three repos, starts the cluster, builds both images and deploys a Python [API](/sdlc-foundry/reference/glossary/#api) and a Next.js web UI to dev. Each step shows what you would say in Claude Code, and the command that really ran. Nothing reaches GitHub.
 
 <DemoWalkthrough />
 
@@ -22,6 +22,52 @@ The steps that need GitHub are manual and not recorded:
 - writing a [spec](/sdlc-foundry/reference/glossary/#spec) and shipping it with `/component:ship`, which merges on green CI.
 
 The local run does by hand what they would do: it writes the component entries into `system.yaml`, builds the images, pins their tags and applies the rendered manifests. The [Quickstart](/sdlc-foundry/get-started/) walks through the full path with GitHub.
+
+## The whole journey in sentences
+
+These are the sentences of an earlier run on GitHub (journey 16, 2026-11-14, platform 5.22.1), from an empty folder to a checked restore. You type the sentence in Claude Code, and Claude picks the command. The commands are written in their current form.
+
+### Part 1: from an empty folder to an endpoint in dev
+
+| Step | You say | Claude runs |
+|---|---|---|
+| 1 | "Create a system named taskboard with one Python service, taskboard-api, for a task API" | `/system:new taskboard.yaml --public` |
+| 2 | "Merge the PR once its CI is green, start a local cluster, and make the API reachable from my browser (merge that PR too)" | `devbox run cluster-up`, `/component:set taskboard-api --expose` |
+| 3 | "For taskboard-api: I want to create and list tasks, each with a title and an optional due date, kept in memory" | `/component:spec "create and list tasks"`, `/component:spec approve 001` |
+| 4 | "Build it and get it running in dev. I'm away: if a repo spec has questions, take the suggested answers." | `/component:ship 001` |
+
+1. Both repos build, test, scan and publish an image, and one PR adds the service to the system.
+2. Dev is synced, and `/docs` and `/health` answer 200 on a `localhost` host.
+3. The spec has 7 acceptance criteria and 9 assumptions, and you approve them together.
+4. Dev runs the task API, and the smoke tests are green.
+
+### Part 2: a database and a web UI
+
+| Step | You say | Claude runs |
+|---|---|---|
+| 5 | "Add a web UI to the system: a Next.js website taskboard-web, added to system.yaml and exposed (merge its PR once CI is green)" | `/component:new taskboard-web --system demo-org/taskboard-gitops`, `/component:add taskboard-web --expose` |
+| 6 | "Keep tasks in a Postgres database instead of memory, and let people see and create tasks in the web UI" | `/system:spec "..."`, `/system:spec approve 001` |
+| 7 | "Plan it across the repos, merge the plan once its CI is green, and ship it to dev. I'm away: take the suggested answers for repo-spec questions, and install operators the local cluster needs yourself." | `/system:plan 001`, `/system:ship 001` |
+
+5. The Next.js template page runs in dev next to the API.
+6. One spec covers all three repos, with 8 acceptance criteria and 10 assumptions.
+7. API and web build in parallel, and dev runs both against Postgres with green smoke tests.
+
+### Part 3: staging, a release, prod and a restore
+
+| Step | You say | Claude runs |
+|---|---|---|
+| 8 | "Give staging and prod local hosts I can open in the browser, turn on the Grafana observability stack for dev and staging, and promote both components to staging. Merge the PRs once their CI is green." | `/system:set --env staging --host ...`, `/system:set --env dev --observability lgtm`, `/instance:promote --all --to staging --smoke` |
+| 9 | "Release the API and the web UI from the builds staging tested" | `/component:release` in each repo |
+| 10 | "Before prod, back up the prod database daily to a bucket. Then open the prod PR for both components, but don't merge it." | `/resource:add backups --type bucket`, `/resource:backup postgres --env prod --to backups --schedule "0 3 * * *"`, `/instance:promote --all --to prod` |
+| 11 | "The prod check is clean. Merge the prod PR and verify prod, then create a task titled ‘Prod check’ through the prod API." | `/instance:verify prod` |
+| 12 | "Restore prod to a copy, prove the Prod check task is in it, then discard the copy. I confirm prod for the discard." | `/resource:restore postgres --env prod --to latest`, `/resource:query postgres --env prod --copy g1 "..."`, `/resource:restore postgres --env prod --discard --confirm prod` |
+
+8. Staging runs both components with its own Postgres, and Grafana answers on a local host.
+9. Both releases point at exactly the images staging tested.
+10. The backup is in place first, and the prod PR shows its evidence and waits for you.
+11. Prod runs both components at 0.1.0, and the task you created is the only one in prod.
+12. A copy of prod holds the task, and prod keeps serving throughout.
 
 ## What the run built
 

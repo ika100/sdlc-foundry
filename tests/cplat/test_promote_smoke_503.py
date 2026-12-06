@@ -53,6 +53,15 @@ def test_smoke_waits_for_staging_then_runs_and_records_each_staging_smoke(in_sta
     assert "READY:" in capsys.readouterr().out
 
 
+def test_the_context_given_to_promote_reaches_the_staging_smoke(in_staging, seams):
+    """#1178: `--context` applies to the smoke step too, not only to the wait (the smoke's cluster check used user settings)."""
+    calls, _ = seams
+    assert promote.main(["--all", "--to", "staging", "--smoke", "--context", "k3d-test-cluster-local",
+                         "--repo-dir", str(in_staging)]) == 0
+    assert calls["smoke"] == [["run", "staging", "--repo", str(calls["root"] / n), "--context", "k3d-test-cluster-local"]
+                              for n in ("todo-api", "todo-web")]
+
+
 def test_no_smoke_runs_when_staging_is_not_ready(in_staging, seams, capsys):
     calls, result = seams
     result["wait"] = (waits.TIMEOUT, ["TIMEOUT: 1 of 1 app(s) in staging not ready after 540s (wanted revision abc1234)"])

@@ -133,12 +133,17 @@ def escalated_lines(st: dict) -> list[str]:
     return lines
 
 
-def _handed_off(st: dict) -> str:
+def _handed_off(st: dict, answer: str | None = None, passed: bool = True) -> str:
+    """#1217: the state's last answer is the one an earlier run took; the answer of this call travels only in the process's
+    environment, so the hand-off names the answer it was given (or says it was not passed), never the state's."""
     h = st["headless"]
     c = st.get("context") or {}
-    return "\n".join([f"headless: pid {h['pid']}, log {h['log']}", shipcontext.line(c.get("name"), c.get("source")),
-                      ship.describe(st, next=False),
-                      "next: cplat component ship wait"])
+    lines = [f"headless: pid {h['pid']}, log {h['log']}", shipcontext.line(c.get("name"), c.get("source")),
+             ship.describe(st, next=False, answers=False)]
+    if answer is not None:
+        lines.append(f"  answer passed to the run: {answer}" if passed
+                     else f"  answer not passed: the run (pid {h['pid']}) is still running and asks nothing")
+    return "\n".join([*lines, "next: cplat component ship wait"])
 
 
 # ---------------- the --detach path of `ship start` ----------------
@@ -157,7 +162,7 @@ def detach(repo: Path, ns: argparse.Namespace) -> int:
     if st and st["spec"] == sp.id and st.get("headless") and alive(st["headless"].get("pid")):   # 2
         if not st.get("escalated"):
             write_by(repo, sp.id, stopgate.session_of_env())
-            print(_handed_off(st))
+            print(_handed_off(st, ns.answer, passed=False))
             return 0
         waited = 0
         while alive(st["headless"].get("pid")) and waited < ENDING_WAIT:
@@ -190,5 +195,5 @@ def detach(repo: Path, ns: argparse.Namespace) -> int:
     st["context"] = {"name": name, "source": source}
     ship.save_state(repo, st)
     write_by(repo, sp.id, stopgate.session_of_env())
-    print(_handed_off(st))
+    print(_handed_off(st, ns.answer))
     return 0

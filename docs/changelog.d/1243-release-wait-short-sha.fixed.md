@@ -1,0 +1,2 @@
+**`cplat component release wait --commit` and `release gates --commit` accept a short SHA (#1243).** GitHub matches a run's commit only on the full SHA, so a short one waited the full 120 s and answered NO RUN for a green run. The SHA is now resolved in the clone, else on GitHub, before the wait; an ambiguous, unknown or malformed one is refused at once with the fix (pass more characters or the full SHA).
+Caused by: #490

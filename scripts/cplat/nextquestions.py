@@ -229,11 +229,15 @@ def _stopped(ctx: _Ctx, item: dict, log: bool = False) -> dict:
                          [_option(ctx, "wait", "Wait for tomorrow", "Does nothing now; the work goes on when the budget is back."),
                           _later(ctx, [item])])
     refs = [r] if (r := _ref(item)) else []
-    opts = [_option(ctx, "try-again", "Try again", "", steps=[item["command"]], acts=acts)]
+    # #1236: a retry runs the item's own command; an item without one (a run with no spec id) offers none
+    opts = [_option(ctx, "try-again", "Try again", "", steps=[item["command"]], acts=acts)] if item.get("command") else []
     if acts:
         opts.append(_details(ctx, qid, refs))
     opts.append(_later(ctx, [item]))
-    return _question(qid, "Stopped", f"{item['what']} stopped: {item.get('reason') or 'it needs you'}. Try again?", opts)
+    ask = "Try again?" if item.get("command") else "What now?"
+    if kind == "deploy":
+        return _question(qid, "Dev", f"Dev does not run {item['what']}: {item.get('reason') or 'it was not deployed'}. {ask}", opts)
+    return _question(qid, "Stopped", f"{item['what']} stopped: {item.get('reason') or 'it needs you'}. {ask}", opts)
 
 
 def _answers(ctx: _Ctx, items: list[dict]) -> list[dict]:

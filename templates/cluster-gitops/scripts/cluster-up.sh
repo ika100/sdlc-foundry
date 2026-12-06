@@ -2,7 +2,7 @@
 # Local k3d cluster for this cluster repo: Argo CD and the Gateway API as a system's cluster-up, the credentials, then the
 # bootstrap (scripts/bootstrap.sh) against it. `devbox run cluster-down` removes it.
 #
-#   devbox run cluster-up [<cluster>]    the cluster defaults to the first one listed in cluster.yaml `clusters`
+#   devbox run cluster-up [<cluster>]    the cluster defaults to the first one listed in cluster.yaml `clusters`; an unknown name is refused
 #
 # Environment: LOCAL_CLUSTER (default <cluster>-<name>, <cluster>-local without `clusters`), LOCAL_HTTP_PORT, GH_TOKEN (default `gh auth token`),
 #              REPO_TOKEN and PULL_TOKEN (default GH_TOKEN)
@@ -10,6 +10,10 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+if [ "$#" -gt 1 ]; then
+  echo "ERROR: cluster-up takes at most one cluster name, got: $*" >&2
+  exit 2
+fi
 repo_cluster=$(bash scripts/uv-script.sh --quiet scripts/render.py --name)
 want="${1:-$(bash scripts/uv-script.sh --quiet scripts/render.py --clusters | sed -n 1p)}"
 want="${want:-$repo_cluster}"
@@ -42,7 +46,7 @@ done <<< "$envs"
 KUBE_CONTEXT="$ctx" REPO_TOKEN="$repo_token" bash scripts/bootstrap.sh "$want"
 
 port=$(docker port "k3d-${name}-serverlb" 80/tcp 2>/dev/null | head -1 | sed 's/.*://' || true)
-urls=$(bash scripts/uv-script.sh --quiet scripts/check.py --urls || true)
+urls=$(bash scripts/uv-script.sh --quiet scripts/check.py --urls "$want" || true)
 while read -r system host; do
   [ -n "$system" ] || continue
   echo "Exposed: http://${host}:${port}/   (${system}, once the workloads are running)"

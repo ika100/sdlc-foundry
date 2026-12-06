@@ -387,12 +387,15 @@ class Report:
     next_steps: list[str] = field(default_factory=list)
     undo: list[str] = field(default_factory=list)
     data: dict = field(default_factory=dict)
+    show_plan: bool = False     # a real run prints the plan a --dry-run would, so no separate preview is needed (journey 35)
 
     def text(self, dry_run: bool) -> str:
         lines = [f"## {self.title}" + ("  (dry run — nothing was changed)" if dry_run else "")]
         if dry_run:
             lines += ["", "What I will do:"] + [f"  {i}. {s}" for i, s in enumerate(self.will_do, 1)]
         else:
+            if plan := [s for s in self.will_do if self.show_plan and not s.startswith("[outward]") and s not in self.did]:
+                lines += ["", "Plan:"] + [f"  {i}. {s}" for i, s in enumerate(plan, 1)]
             lines += ["", "What happened:"] + [f"  ✓ {s}" for s in self.did]
         if self.next_steps:
             lines += ["", "Next:"] + [f"  - {s}" for s in self.next_steps]

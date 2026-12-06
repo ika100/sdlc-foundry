@@ -36,7 +36,7 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 | `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags (never run `detect-secrets scan` by hand) |
 | `ci` | `quality` + `test` + `security`: the gates CI runs, then `ci-extra` when your repo defines it; run it before every push |
 | `image-build` | `docker build` → `{{ project_name }}:scan` (multi-stage, distroless) |
-| `image-scan` | trivy against `{{ project_name }}:scan` |
+| `image-scan` | trivy against `{{ project_name }}:scan`; CI reads the accepted findings in `.trivyignore.yaml` (reason, expiry at most 30 days ahead) |
 
 **Rule for every agent (human, CI, and AI): never call `mvn`, `java`, `javac`, `detect-secrets`, or `trivy` directly. Always go through `devbox run <script>`. For one-off Maven goals use `devbox run -- mvn -B <goal>`; add a recipe if it is used repeatedly.**
 

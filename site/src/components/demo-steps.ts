@@ -1,12 +1,14 @@
 // The steps of the recorded local run (2026-11-29, sdlc-foundry 5.30.0 at commit 3d798a85, system owner demo-org, folder
 // ~/work) for DemoWalkthrough.astro. `at` is the chapter marker's time in site/public/demo/demo-run.cast.gz (waits cut to
 // at most 1.5 s); `time` is the step's real wall-clock time in the raw recording. Every command and result below is in
-// the recording; nothing reached GitHub.
+// the recording; nothing reached GitHub. `say` is the sentence you would type in Claude Code for the step (Claude then
+// picks the plugin command); the recording typed the shell commands in `command` instead, so `say` is empty where only
+// CI or Argo CD does the step in the GitHub flow.
 
 export interface Section { heading: string; text?: string; items?: string[]; code?: string }
 export interface Step {
   title: string; short: string;
-  /** what you would say in Claude Code; empty when the step was typed in the shell only */
+  /** what you would say in Claude Code; empty when CI or Argo CD does the step in the GitHub flow */
   say: string;
   /** the command that runs (the plugin command Claude picks for `say`, or the shell command) */
   run: string;
@@ -19,8 +21,9 @@ export interface Step {
 
 export const steps: Step[] = [
   {
-    title: 'Create the system', short: 'System', say: '',
-    run: 'cplat system new taskboard.yaml --no-github --org demo-org',
+    title: 'Create the system', short: 'System',
+    say: 'Create a system named taskboard with a Python API and a Next.js web UI from taskboard.yaml',
+    run: '/system:new taskboard.yaml (recorded: cplat system new taskboard.yaml --no-github --org demo-org)',
     command: 'cat taskboard.yaml · cplat system new taskboard.yaml --no-github --org demo-org', at: 0.011, time: '24 s',
     sections: [
       { heading: 'What runs', items: [
@@ -32,8 +35,9 @@ export const steps: Step[] = [
     links: [],
   },
   {
-    title: 'Describe the system', short: 'Describe', say: '',
-    run: 'cplat system set --env dev --observability lgtm · devbox run render',
+    title: 'Describe the system', short: 'Describe',
+    say: 'Turn on observability in dev and add the API and the web UI to the system',
+    run: '/system:set --env dev --observability lgtm · /component:add (recorded: cplat system set … · devbox run render)',
     command: 'cplat system set --env dev --observability lgtm · cat ../components.yaml >> applications/taskboard/system.yaml · devbox run render', at: 5.525, time: '13 s',
     sections: [
       { heading: 'What runs', items: [
@@ -46,8 +50,8 @@ export const steps: Step[] = [
     links: [],
   },
   {
-    title: 'Start the cluster', short: 'Cluster', say: '',
-    run: 'WITH_ARGO=0 devbox run cluster-up', command: 'WITH_ARGO=0 devbox run cluster-up', at: 18.281, time: '3 min',
+    title: 'Start the cluster', short: 'Cluster', say: 'Start a local cluster',
+    run: 'devbox run cluster-up (recorded: WITH_ARGO=0 devbox run cluster-up)', command: 'WITH_ARGO=0 devbox run cluster-up', at: 18.281, time: '3 min',
     sections: [
       { heading: 'What runs', text: 'A k3d cluster with the Gateway API, External Secrets and the Grafana stack (Grafana, Prometheus, Tempo, Loki). <code>WITH_ARGO=0</code> leaves out Argo CD: it reads the gitops repo from GitHub.' },
       { heading: 'Result', text: '<code>Cluster k3d-taskboard-local is ready (Gateway API only, no ArgoCD).</code>' },
@@ -59,6 +63,7 @@ export const steps: Step[] = [
     run: 'docker build · k3d image import · devbox run pin dev <component> <tag>',
     command: 'docker build -q -t ghcr.io/demo-org/taskboard-api:$tag ../taskboard-api · devbox run k3d image import … · devbox run pin dev taskboard-api $tag', at: 32.032, time: '34 s',
     sections: [
+      { heading: 'In the GitHub flow', text: 'CI does this step: it builds each image on a merge to <code>main</code> and publishes it to GHCR, and a pin PR sets the tag in dev. You say nothing.' },
       { heading: 'What runs', items: [
         'Each component image is built from its repo and tagged <code>sha-</code> plus the commit, as CI tags it.',
         '<code>k3d image import</code> loads it into the cluster, so no registry is needed.',
@@ -73,14 +78,15 @@ export const steps: Step[] = [
     run: 'kubectl apply -k applications/taskboard/…/dev/…',
     command: 'kubectl --context k3d-taskboard-local -n taskboard-dev apply -k applications/taskboard/overlays/dev/taskboard-api', at: 64.067, time: '15 s',
     sections: [
+      { heading: 'In the GitHub flow', text: 'Argo CD does this step: it syncs the gitops repo\'s <code>main</code> to dev after the pin PR merges. You say nothing.' },
       { heading: 'What runs', text: 'The rendered dev manifests are applied with <code>kubectl apply -k</code>: the collector first, then both components. Argo CD would sync the same files from <code>main</code>.' },
       { heading: 'Result', text: '<code>deployment "taskboard-api" successfully rolled out</code>, and the same for <code>taskboard-web</code>.' },
     ],
     links: [],
   },
   {
-    title: 'Check it', short: 'Check', say: '',
-    run: 'curl …/health · cplat system status', command: 'curl -s --retry 10 http://taskboard-api.taskboard-dev.localhost:8088/health · cplat system status --context k3d-taskboard-local', at: 79.523, time: '21 s',
+    title: 'Check it', short: 'Check', say: 'Show me the status of taskboard',
+    run: '/system:status (recorded: curl …/health · cplat system status)', command: 'curl -s --retry 10 http://taskboard-api.taskboard-dev.localhost:8088/health · cplat system status --context k3d-taskboard-local', at: 79.523, time: '21 s',
     sections: [
       { heading: 'What runs', text: 'Both health endpoints through the Gateway, then <code>cplat system status</code>.' },
       { heading: 'Result', items: [
@@ -98,7 +104,7 @@ export const parts: { from: number; title: string; text: string }[] = [];
 /** The run at a glance (from the recording). */
 export const glance: { value: string; label: string }[] = [
   { value: '≈ 5 min', label: 'from a manifest to two components answering in dev, waits included' },
-  { value: '6', label: 'steps, every one typed in the shell' },
+  { value: '6', label: 'steps, every one typed in the shell; 4 have a sentence you would say in Claude Code, 2 are done by CI and Argo CD' },
   { value: '2', label: 'components: a Python API and a Next.js web UI' },
   { value: '0', label: 'GitHub steps: the repos, images and cluster stay on the machine' },
 ];
