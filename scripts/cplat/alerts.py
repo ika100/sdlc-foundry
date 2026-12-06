@@ -15,6 +15,7 @@ from pathlib import Path
 import alertissues
 import alertsources
 import autoissue
+import tokens
 from alertissues import META_SERVICE, POLL_FAILING_NAME
 from alertsources import Alert, SourceError
 from autoissue import TrackerError
@@ -76,6 +77,7 @@ def poll(repo_dir: Path, *, gitops_repo: str, state_file: Path, dry_run: bool, a
     repo_dir = Path(repo_dir)
     lines: list[str] = []
     red = False
+    rejected = False
     apps_dir = repo_dir / "applications"
     dirs = sorted(d for d in apps_dir.glob("*") if any((d / f).exists() for f in ("system.yaml", "services.yaml", "app.yaml"))) if apps_dir.is_dir() else []
     if app:
@@ -139,6 +141,8 @@ def poll(repo_dir: Path, *, gitops_repo: str, state_file: Path, dry_run: bool, a
             lines.append(f"alert poll is failing for {failures} polls in a row")
         if src_errors or result.errors or result.rerouted:
             red = True
+        rejected = rejected or any(tokens.is_rejection(m) and not m.startswith(f"{gitops_repo}:")
+                                   for m in [*result.errors, *result.rerouted])
         new_apps[name] = {"failures": failures, "last_reason": reason, "at": _stamp()}
 
     if new_apps and state_loaded and not dry_run and write_state:
@@ -146,6 +150,8 @@ def poll(repo_dir: Path, *, gitops_repo: str, state_file: Path, dry_run: bool, a
         sf = Path(state_file)
         sf.parent.mkdir(parents=True, exist_ok=True)
         sf.write_text(json.dumps(merged, indent=2, sort_keys=True) + "\n")
+    if rejected and os.environ.get("ALERTS_TOKEN"):
+        lines.append("::error::" + tokens.rejected_line("ALERTS_TOKEN", gitops_repo))
     return (1 if red else 0), lines
 
 

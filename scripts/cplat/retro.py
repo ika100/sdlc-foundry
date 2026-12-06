@@ -25,6 +25,7 @@ import retro_report
 import retro_rules
 import retro_suite
 import runs
+import tokens
 import runs_report
 import runs_store
 import spec as specmod
@@ -266,7 +267,16 @@ def _post(ns: argparse.Namespace) -> int:
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(prog="cplat platform retro", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    try:
+        return _main(argv)
+    except PlatformError as e:
+        if tokens.is_rejection(str(e)) and os.environ.get("GITHUB_ACTIONS") == "true":
+            print("::error::" + tokens.rejected_line("RETRO_GH_TOKEN", os.environ.get("GITHUB_REPOSITORY", "")))
+        raise
+
+
+def _main(argv: list[str]) -> int:
+    ap =argparse.ArgumentParser(prog="cplat platform retro", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--week")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--out")
