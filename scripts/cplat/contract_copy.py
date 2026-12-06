@@ -66,14 +66,19 @@ def section(doc: dict) -> str:
         return ""
     errors = doc.get("errors") or {}
     body = errors.get("body") or {}
-    names = ", ".join(f"`{body.get(k, k)}`" for k in ("field", "rule", "message"))
+    names = ", ".join(f"`{body.get(k, k)}`" for k in ("field", "rule", "message") if k in body or k != "rule")
     shape = f"`{body['list']}[]` of objects" if body.get("list") else "one object"
     unlisted = (errors.get("unlisted") or {}).get("message", "")
+    coded = any("code" in r for r in doc["rules"])
+    head = "| Rule | Endpoint | Field | Kind | Value | Status |" + (" Code |" if coded else "") + " Role |"
     rows = "\n".join(f"| {r['id']} | {r['endpoint']} | {r['field']} | {r['kind']} | {_cell(r['value'])} | "
-                     f"{r.get('status', '')} | {r['role']} |" for r in doc["rules"])
+                     f"{r.get('status', '')} |" + (f" {r.get('code', '')} |" if coded else "") + f" {r['role']} |"
+                     for r in doc["rules"])
+    shown = ("the repo's own message at the field" if errors.get("shown") == "fixed"
+             else "the provider's message at the field")
     sha = doc["commit"][:SHA_LEN]
     return (f"### Contract rules\n\nCopy: `contract/{doc['plan_id']}.json`, from plan `{doc['plan_id']}` at "
             f"`{doc['gitops_app']}@{sha}`. The repo's contract check reads it.\n\n"
-            "| Rule | Endpoint | Field | Kind | Value | Status | Role |\n|---|---|---|---|---|---|---|\n"
-            f"{rows}\n\nErrors: status {errors.get('status', '')}; body {shape} with {names}; responses the contract "
-            f"does not list: show \"{unlisted}\".")
+            f"{head}\n{'|---' * (head.count('|') - 1)}|\n"
+            f"{rows}\n\nErrors: status {errors.get('status', '')}; body {shape} with {names}; the message shown: {shown}; "
+            f"responses the contract does not list: show \"{unlisted}\".")

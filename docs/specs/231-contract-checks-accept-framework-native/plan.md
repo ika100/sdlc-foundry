@@ -24,6 +24,7 @@ tasks:
     covers: [AC-231.6, AC-231.7]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t4
     title: "Provider engine: rule key optional, code before rule id"
     files: [templates/service-python/scripts/contract_pytest.py, templates/service-python/CLAUDE.md]
