@@ -97,6 +97,17 @@ if [ "${src_repo%.git}" = "https://github.com/${org}/${repo_cluster}" ]; then
   fi
 fi
 
+crds=$(bash scripts/uv-script.sh --quiet scripts/render.py --crds "$want")
+# Spec 233: an operator installed outside this repo is only checked (one kubectl get crd, no wait), before any change.
+while read -r op crd kind; do
+  [ "${kind:-}" = external ] || continue
+  if ! k get crd "$crd" >/dev/null 2>&1; then
+    echo "ERROR: operator ${op} is installed outside this repo, but its CRD ${crd} is missing in ${ctx}; install it there (or declare it rendered in cluster.yaml) and run bootstrap again. Nothing was changed." >&2
+    exit 1
+  fi
+  echo "Found the CRD ${crd} (operator ${op}, installed outside this repo)"
+done <<< "$crds"
+
 echo "Storing the repository credential template for https://github.com/${org}"
 k -n argocd create secret generic github-creds --from-literal=url="https://github.com/${org}" \
   --from-literal=username="${org}" --from-literal=password="$REPO_TOKEN" --dry-run=client -o yaml | k apply -f - >/dev/null
@@ -105,9 +116,9 @@ k -n argocd label secret github-creds argocd.argoproj.io/secret-type=repo-creds 
 echo "Applying the operators"
 k apply -n argocd -f "${tree}/operators-root.yaml"
 
-crds=$(bash scripts/uv-script.sh --quiet scripts/render.py --crds "$want")
-while read -r op crd; do
+while read -r op crd kind; do
   [ -n "$op" ] || continue
+  [ "${kind:-}" != external ] || continue
   echo "Waiting for the CRD ${crd} (operator ${op})"
   i=0
   until k get crd "$crd" >/dev/null 2>&1; do
