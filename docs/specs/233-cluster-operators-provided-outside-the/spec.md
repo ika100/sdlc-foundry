@@ -1,7 +1,7 @@
 ---
 spec_id: 233-cluster-operators-provided-outside-the
 title: Cluster operators provided outside the cluster repo
-status: building
+status: done
 priority: P1
 shape: platform
 ---
@@ -68,3 +68,4 @@ None open: every decision has a default under Assumptions.
 - 2026-12-06 priority P1 proposed: P1: normal bug or feature
 - 2026-12-06 approved
 - 2026-12-06 building
+- 2026-12-06 done
