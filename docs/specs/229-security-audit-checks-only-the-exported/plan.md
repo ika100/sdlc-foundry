@@ -10,18 +10,21 @@ tasks:
     covers: [AC-229.5, AC-229.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: "Java deps.sh audit and findings: pom.xml read check, resolve, trivy on a staging dir of tracked poms; audit recipe moves into deps.sh"
     files: [templates/service-java/scripts/deps.sh, templates/library-java/scripts/deps.sh, templates/service-java/devbox.json.jinja, templates/library-java/devbox.json.jinja, templates/service-java/CLAUDE.md.jinja, templates/library-java/CLAUDE.md.jinja]
     covers: [AC-229.4, AC-229.5, AC-229.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: ".NET deps.sh audit and findings: lock read check, dotnet restore --locked-mode, trivy on a staging dir of tracked lock files"
     files: [templates/service-dotnet/scripts/deps.sh, templates/library-dotnet/scripts/deps.sh]
     covers: [AC-229.4, AC-229.5, AC-229.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: "cplat deps: outside_lock check, OutsideLock error in findings and patch, changelog fragment"
     files: [scripts/cplat/deps_parse.py, scripts/cplat/deps.py, docs/changelog.d/229-security-audit-reads-only-the-lock.fixed.md]
