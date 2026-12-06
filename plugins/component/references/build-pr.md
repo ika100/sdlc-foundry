@@ -15,6 +15,10 @@ Write it with the Write tool to `.pr-body.md` in the repo root (never into `.git
 |---|---|---|
 <one row per criterion, copied from verification.md>
 
+## Type of change
+
+- [x] feat — new user-visible feature
+
 ## Related issues
 
 {{CLOSES}}
