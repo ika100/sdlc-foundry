@@ -37,7 +37,7 @@ Speed
 
 Sharding in CI
 
-- **AC-112.10** Given a ci run that needs the cplat tests, when it runs, then the suite is split into 4 parallel jobs. Every collected test runs in exactly one of them, and the union of the shards equals the full suite. This is checked in every ci run that runs the shards, and a run in which a test ran in no shard, or in two, fails.
+- ~~**AC-112.10**~~ superseded by AC-238.5 on 2026-12-06: Given a ci run that needs the cplat tests, when it runs, then the suite is split into 4 parallel jobs. Every collected test runs in exactly one of them, and the union of the shards equals the full suite. This is checked in every ci run that runs the shards, and a run in which a test ran in no shard, or in two, fails.
 - **AC-112.11** Given a new test file or test added without any other change, when ci runs, then it lands in a shard automatically. Nobody has to maintain a list of files per shard.
 - **AC-112.12** Given the 4 shards of one ci run, then the pytest step of the slowest shard takes at most 1.5 times as long as the average shard, and at most 75 seconds.
 - **AC-112.13** Given a failing test in one shard, when ci runs, then the other shards still run to the end (a failure does not cancel them). The failing job's name says which shard it is, and its log names the failing test.
@@ -72,3 +72,4 @@ Local use
 - 2026-10-26 approved
 - 2026-10-26 building
 - 2026-10-26 done
+- 2026-12-06 AC-112.10 superseded by AC-238.5 (spec 238): quarantined flaky tests run in their own non-blocking job

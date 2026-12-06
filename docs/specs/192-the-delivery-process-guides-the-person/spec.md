@@ -72,7 +72,7 @@ The numbers are invented. The build log and interruption screen belong to the pr
   item (else of running work) carries ● with `you are here` under a step the person decides or `running on its own`
   under one that runs without them; the console's How it works and tips show the same text for `Release` and for these
   plain terms.
-- **AC-192.3** Given several things waiting at once, when the screen is printed, then it shows the first group in this
+- ~~**AC-192.3**~~ superseded by AC-235.7 on 2026-12-06: Given several things waiting at once, when the screen is printed, then it shows the first group in this
   order: a stopped run, a stuck run or a reached daily budget; specs to answer or approve; new issues to triage; a release
   or promotion that is ready; within a group the oldest first; every other waiting item is one line `Also waiting:` with a
   count per kind; an item that was notified shows its age (`waiting 42 min`).
@@ -169,3 +169,4 @@ None.
 - 2026-11-12 approved
 - 2026-11-14 building
 - 2026-11-14 done
+- 2026-12-06 AC-192.3 superseded by AC-235.7 (spec 235): token problems join the first group of the next screen
