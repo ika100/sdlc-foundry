@@ -1,7 +1,7 @@
 ---
 spec_id: 231-contract-checks-accept-framework-native
 title: Contract checks accept framework-native 422 shape
-status: draft
+status: approved
 priority: P1
 shape: platform
 tracks: [1046]
@@ -57,3 +57,4 @@ None.
 
 - 2026-12-03 created
 - 2026-12-03 priority P1 proposed: P1: normal bug or feature
+- 2026-12-06 approved
