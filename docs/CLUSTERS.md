@@ -36,6 +36,30 @@ An operator exists once per cluster, so its version moves once: a system's `/pla
 
 See [UPGRADES.md](UPGRADES.md).
 
+## Operators and secret stores provided outside the repo
+
+Some clusters already run an operator or a secret store by other means. Declare it as `external` and the render writes nothing for it.
+
+- Shared list: `- cloudnative-pg: {external: "0.29.1"}`.
+- Per cluster, in the exception file `clusters/<name>/cluster.yaml`: `operators.cloudnative-pg: {external: "0.29.1"}`.
+- Secret store, shared or per cluster: `secretStore: {name: platform-secrets, external: true}`. Do not set `provider` with it. The store needs external-secrets rendered or external.
+
+Quote the version. The render records the state in `rendered/<name>/external.yaml`.
+
+`devbox run check` compares the stated version with the chart version the platform pins for that cluster's release. Equal is silent, a patch difference warns, a minor or major difference fails. The stated version is your word: nothing reads the running cluster.
+
+Bootstrap checks only that the CRD exists. Bootstrap, promotion and `/platform:update` never install, change or remove an external operator or store.
+
+### Switching an operator or store
+
+- A rendered operator becomes external: Argo CD deletes only `operator-<op>` (the render prints an `UNMANAGED:` line). For velero, remove its `resources-finalizer.argocd.argoproj.io` with `kubectl patch` first.
+- An external operator becomes rendered: remove the outside installation first (the render prints a `WARNING:` line).
+- A rendered store becomes external: Argo CD deletes the rendered store, so create the outside one first.
+
+### Why not hand a k3s HelmChart over
+
+Deleting a k3s `HelmChart` runs `helm uninstall`. That removes the chart's CRDs, and with them every object of those types: for cloudnative-pg every `Cluster` and its data volumes. Keep the operator external instead. The later handover is manual: use `scripts/operator-handover.sh` and the one-owner-per-operator procedure in the ADR. The decision is in [ADR-140](adr/140-cluster-operators-provided-outside-the-repo.md).
+
 ## Extras
 
 An extra is an Argo CD `Application` you write by hand and the cluster repo syncs to one cluster, for example the Actions Runner Controller or an LGTM stack you run yourself. The render never generates or changes one. The generated tree is `rendered/` and holds no hand-written file.
