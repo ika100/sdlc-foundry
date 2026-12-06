@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 import yaml
-from ruamel.yaml.comments import CommentedMap
+from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 import core
 import gitops
@@ -187,8 +187,9 @@ def _block(m: CommentedMap) -> CommentedMap:
     return m
 
 
-def _edit(repo: Path, change) -> str:
-    """Apply `change(systems)` to cluster.yaml with comments preserved; returns the original text."""
+def _edit(repo: Path, change, operators: list[str] = ()) -> str:
+    """Apply `change(systems)` to cluster.yaml with comments preserved; `operators` are appended to the operators list;
+    returns the original text."""
     path = repo / "cluster.yaml"
     original = path.read_text()
     y = gitops._yaml()
@@ -198,6 +199,13 @@ def _edit(repo: Path, change) -> str:
         systems = CommentedMap()
         data["systems"] = systems
     change(systems)
+    if operators:
+        listed = data.get("operators")
+        if not isinstance(listed, CommentedSeq):
+            listed = CommentedSeq(listed or [])
+            data["operators"] = listed
+        listed.extend(o for o in operators if o not in listed)
+        listed.fa.set_block_style()
     if systems:
         _block(systems)
     else:
@@ -226,9 +234,14 @@ def _pr(repo: Path, branch: str, title: str, body: str) -> str:
     return out[-1] if out else ""
 
 
-def _preflight(repo: Path, system: str, slug: str) -> None:
+_MISSING_OP = re.compile(r"^\S+ \(\w+\): needs (\S+), which cluster\.yaml does not list in operators$")
+
+
+def _preflight(repo: Path, system: str, slug: str) -> list[str]:
     """Run this cluster repo's own check (`scripts/check.py`, the CI job) with the system added, then put cluster.yaml back:
-    a system the check rejects is not registered, and no PR is opened for it (#263). Problems of other systems do not stop it."""
+    a system the check rejects is not registered, and no PR is opened for it (#263). Problems of other systems do not stop it.
+    Returns the operators to add to cluster.yaml: when operators missing from its list are the only failures, they are
+    not an error but part of the same PR (#1180)."""
     entry = lambda s: s.__setitem__(system, _block(CommentedMap([("repo", slug)])))   # noqa: E731
     original = _edit(repo, entry)
     try:
@@ -237,9 +250,13 @@ def _preflight(repo: Path, system: str, slug: str) -> None:
         (repo / "cluster.yaml").write_text(original)
     mine = re.compile(rf"^ERROR: {re.escape(system)}[ :(]")
     errs = [ln.removeprefix("ERROR: ") for ln in (res.stdout or "").splitlines() if mine.match(ln)]
+    missing = [m.group(1) for m in map(_MISSING_OP.match, errs) if m]
+    if errs and len(missing) == len(errs):
+        return list(dict.fromkeys(missing))
     if errs:
         raise PlatformError(f"{system} ({slug}) fails this cluster's check, nothing was changed:\n  " + "\n  ".join(errs),
                             hint=f"fix it in {slug} (or list the missing operators in cluster.yaml), then run cluster add again")
+    return []
 
 
 def cmd_add(ns: argparse.Namespace) -> Report:
@@ -266,18 +283,23 @@ def cmd_add(ns: argparse.Namespace) -> Report:
         raise PlatformError(f"{slug} is outside org '{org}'", hint=f"Argo CD reads only https://github.com/{org}")
     title = f"feat(cluster): install {system} from {slug}"
     r = Report(title=f"Register system {system} ({slug})")
-    _preflight(repo, system, slug)
-    steps = [f"checked {system} against this cluster (scripts/check.py): no problems",
-             f"add systems.{system}: {{repo: {slug}}} to cluster.yaml", "run uv run scripts/render.py (rendered/systems/" + system + ".yaml)",
+    ops = _preflight(repo, system, slug)
+    steps = [f"checked {system} against this cluster (scripts/check.py): "
+             + (f"will also add operators: {', '.join(ops)}" if ops else "no problems"),
+             f"add systems.{system}: {{repo: {slug}}} to cluster.yaml" + (f" and operators {', '.join(ops)}" if ops else ""), "run uv run scripts/render.py (rendered/systems/" + system + ".yaml)",
              f"[outward] branch cluster/add-{system}, commit '{title}' (signed off), push and open one PR"]
     r.next_steps = [f"merge it: Argo CD then syncs {slug}'s bootstrap/; the CI check names any operator the system still needs"]
     if ns.dry_run:
         r.will_do = steps
         return r
-    original = _edit(repo, lambda s: s.__setitem__(system, _block(CommentedMap([("repo", slug)]))))
+    original = _edit(repo, lambda s: s.__setitem__(system, _block(CommentedMap([("repo", slug)]))), ops)
     _render(repo, original)
-    url = _pr(repo, f"cluster/add-{system}", title, f"Registers system `{system}` ({slug}) in cluster.yaml and renders its Argo CD application.")
-    r.did = [steps[0], f"added systems.{system} to cluster.yaml and rendered rendered/", f"opened {url}"]
+    body = f"Registers system `{system}` ({slug}) in cluster.yaml and renders its Argo CD application."
+    if ops:
+        body += f"\n\nAlso adds the operators the system needs to `operators`: {', '.join(ops)}."
+    url = _pr(repo, f"cluster/add-{system}", title, body)
+    r.did = [steps[0], f"added systems.{system}" + (f" and operators {', '.join(ops)}" if ops else "") + " to cluster.yaml and rendered rendered/",
+             f"opened {url}"]
     r.data = {"system": system, "pr": url}
     return r
 
