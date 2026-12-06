@@ -34,7 +34,7 @@ Tasks on the `before tests:` line of `cplat component build schedule <id>` go fi
 **tester** (`agents.tester`): "**Acceptance mode.**" + `<project-map>` + the brief: `Criteria` (every active criterion in full, the non-goals), `Contract` (`design.md`'s contract, verbatim), `Commands` (`cplat quiet test-fast`). It writes criterion-tagged tests (a `(smoke)` one also a smoke test, base URL only), confirms they fail because the behaviour is missing, and commits only test files. Then:
 - `cplat spec trace <id>` must pass; else the missing ids go back to the tester once, so that every criterion has a red test.
 - `cplat quiet test-fast`: the new tests fail, nothing else newly fails.
-- After each tester round (test-review too), run what `cplat component build tests <id> --red` prints. A `(missing dependency: …)` line never goes to the tester, since a test cannot install a package, and uses no round: `cplat component build deps <id>`; exit 3 → a coder (no isolation), `cplat spec task-done <id> <task>`, commit, red check and `deps` again; exit 4 → escalate with its `ESCALATE` text, `--cause environment`. Each other `test error` or `passes` line goes back: "**Acceptance mode.** Change only these tests so that each fails because the behaviour is missing: <lines>"; `passes (guard: …)` lines stay like `passes (not judged …)`. A `regression` line at once (`regression of built criteria: <node id> (<exception line>); …`) or lines left after 2 rounds → escalate `--cause code` with the `on escalation:` text, since it names the fix. `none: …` → an erroring test goes back.
+- After each tester round (test-review too), run what `cplat component build tests <id> --red` prints. A `(missing dependency: …)` line never goes to the tester, since a test cannot install a package, and uses no round: `cplat component build deps <id>`; exit 3 → a coder (no isolation), `cplat spec task-done <id> <task>`, commit, red check and `deps` again; exit 4 → escalate with its `ESCALATE` text, `--cause environment`. Each other `test error` or `passes` line goes back: "**Acceptance mode.** Change only these tests so that each fails because the behaviour is missing: <lines>"; `passes (guard: …)` lines stay like `passes (not judged …)`. A `regression` line at once or lines left after 2 rounds → escalate `--cause code` with the `on escalation:` text, since it names the fix. `none: …` → an erroring test goes back.
 - Trace files `test-fast` does not run (`e2e/` specs): `cplat quiet e2e` once; one failing before asserting the missing behaviour goes back as a wrong failure.
 - One call: `cplat platform runs agent tester [--untraced <AC>]... [--wrong-failure <test>]...`.
 - `cplat spec trace <id> --json` → `TRACE` (criterion → test files).
@@ -90,7 +90,7 @@ Run the line `cplat component build tests <id> --load` prints (`cplat quiet test
 ## Phase 3 — QA: one CI gate, agents only where it is red
 
 1. Stage the tree, then `devbox run lint-fix` and `devbox run ci` as `cplat quiet lint-fix` and `cplat quiet ci`: the CI gates; `ci` records the security gate and stage.
-2. **Red** → `cplat validate final --check <name> failed` per failed check, then spawn only the agent that owns the red gate, with `<project-map>`, `<touched-files>` and the summary and log path `cplat quiet` printed, so that no green gate is touched:
+2. **Red** → `cplat validate final --check <name> failed` per failed check, then spawn only the agent that owns the red gate, with `<project-map>`, `<touched-files>` and the summary and log path `cplat quiet` printed (log if not enough), so that no green gate is touched:
    - lint or type → **quality** (`agents.quality`), lint/type fixes only;
    - tests → the **coder** of the task whose files are involved (acceptance tests stay fixed; `cplat platform runs agent fix-round ci --task <task>`);
    - security → `cplat deps patch` first, then read `${CLAUDE_PLUGIN_ROOT}/references/build-security-red.md` and follow it (exit 0 → step 3; exit 3 → escalate with its `ESCALATE` reason and `--cause <CAUSE>`, via `cplat component ship escalate` in a ship, else `cplat platform runs end --outcome escalated`; exit 4 → **security** agent). A red gate after a bump never goes to a coder, because a dependency is at fault.
@@ -116,7 +116,7 @@ Run the line `cplat component build tests <id> --load` prints (`cplat quiet test
 
 ## Phase 7 — Pull request
 
-`cplat platform runs phase build:pr`; follow `${CLAUDE_PLUGIN_ROOT}/references/build-pr.md`: `.pr-body.md`, `cplat pr open --spec <spec_id>` ("How this was built"), the Final Report. End with the hand-over: `cplat next --json`, follow its `how`, so that the person goes on by choosing.
+`cplat platform runs phase build:pr`; follow `${CLAUDE_PLUGIN_ROOT}/references/build-pr.md`: `.pr-body.md`, `cplat pr open --spec <spec_id>` ("How this was built"), Final Report. `cplat` puts a Summary first in the body, not the orchestrator. End with the hand-over: `cplat next --json`, follow its `how`, so that the person goes on by choosing.
 
 ## Rules
 
