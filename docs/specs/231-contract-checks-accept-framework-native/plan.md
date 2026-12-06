@@ -31,6 +31,7 @@ tasks:
     covers: [AC-231.2, AC-231.3, AC-231.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: "Consumer engine: code under the rule key, shown: fixed mode"
     files: [templates/web-nextjs/lib/contract/engine.ts, templates/web-nextjs/CLAUDE.md.jinja]
