@@ -127,6 +127,19 @@ class ApiError(Exception):
         self.reason = reason
 
 
+_rejected_named = False
+
+
+def _name_rejected_token() -> None:
+    """Spec 235: on a 401 inside Actions, name the secret once (the line is a literal: templates cannot import cplat)."""
+    global _rejected_named
+    if _rejected_named or os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    _rejected_named = True
+    emit("::error::SERVICE_REPOS_READ_TOKEN was rejected by GitHub (expired or invalid): renew it with gh secret set "
+         f"SERVICE_REPOS_READ_TOKEN -R {os.environ.get('GITHUB_REPOSITORY', '')}")
+
+
 def api_get(path: str) -> Any:
     """GET `path` from the API; one retry on 5xx and connection errors. Raises ApiError."""
     req = urllib.request.Request(API.rstrip("/") + path, headers={
@@ -140,6 +153,8 @@ def api_get(path: str) -> Any:
             if e.code >= 500 and attempt == 1:
                 time.sleep(0.5)
                 continue
+            if e.code == 401:
+                _name_rejected_token()
             raise ApiError(e.code, HTTP_REASONS.get(e.code, f"HTTP {e.code}")) from None
         except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError) as e:
             if attempt == 1 and not isinstance(e, ValueError):
