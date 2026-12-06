@@ -234,15 +234,32 @@ def test_dotnet_with_a_stale_lock_fails_naming_the_step(tmp_path, template, name
 
 # ---------------- AC-229.7: existing repos get the recipes through /platform:update ----------------
 
+# what the shipped deps.sh must contain once it reads only the lock (design.md Contract table)
+LOCK_MARKERS = {
+    "python": ["uv.lock: read failed (missing)", "uv export --locked"],
+    "java": ["pom.xml: read failed"],
+    "dotnet": ["packages.lock.json: read failed (none tracked by git)", "--locked-mode"],
+}
+
+
+def shipped_lock_read(template):
+    shape = template.split("-")[1]
+    script = (TEMPLATES / template / "scripts" / "deps.sh").read_text()
+    return [m for m in LOCK_MARKERS[shape] if m not in script]
+
+
 @pytest.mark.parametrize("template", ALL)
 def test_update_does_not_skip_deps_sh_or_the_recipes(template):  # AC-229.7
     skip = yaml.safe_load((TEMPLATES / template / "copier.yml").read_text()).get("_skip_if_exists", [])
     for target in ("scripts/deps.sh", "devbox.json"):
         assert not [p for p in skip if fnmatch.fnmatch(target, p)], f"{template}: {target} is skipped on update"
+    # what update delivers is the lock-reading deps.sh, not the old one
+    assert shipped_lock_read(template) == [], f"{template}: deps.sh lacks the lock-read failure lines"
 
 
 @pytest.mark.parametrize("template", ALL)
 def test_every_template_ships_the_recipes_that_read_the_lock(template):  # AC-229.7
+    assert shipped_lock_read(template) == [], f"{template}: deps.sh lacks the lock-read failure lines"
     assert recipe(template, "audit") == "bash scripts/deps.sh audit"
     assert recipe(template, "deps-findings") == 'bash scripts/deps.sh findings "$@"'
     script = (TEMPLATES / template / "scripts" / "deps.sh").read_text()
