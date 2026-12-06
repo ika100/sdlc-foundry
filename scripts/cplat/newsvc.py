@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import re
 import shlex
+import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -23,6 +25,17 @@ REPLACED = {
 # the pair a lone --type or --lang completes to
 TYPE_DEFAULT_LANG = {"service": "python", "website": "typescript", "library": "python"}
 LANG_DEFAULT_TYPE = {"python": "service", "java": "service", "go": "service", "typescript": "website", "csharp": "service"}
+# #1245: every step that talks to GitHub is bounded and says what it waits on; a hang ends with its cause and a resume path
+REPO_CREATE_TIMEOUT = 120   # seconds one `gh repo create` may take (two attempts)
+GH_STEP_TIMEOUT = 60        # seconds one other gh call may take (repo view, topic, protection, settings; two attempts)
+PUSHABLE_TIMEOUT = 30       # seconds one `git ls-remote origin` may take
+PUSHABLE_WAIT = 120         # seconds in all the new repo may take to answer git
+PUSH_TIMEOUT = 300          # seconds one `git push` may take
+PUSH_ATTEMPTS = 3
+# git and its credential helpers fail at once instead of waiting for an answer nobody gives (a terminal or GCM prompt)
+NO_PROMPT = {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
+NO_CREDENTIALS = re.compile(r"terminal prompts disabled|could not read (?:username|password)|authentication failed"
+                            r"|permission denied \(publickey\)|invalid username or password|host key verification failed", re.IGNORECASE)
 
 
 def valid_pairs() -> list[tuple[str, str]]:
@@ -215,7 +228,8 @@ def pin_settings_cmds(slug: str) -> list[list[str]]:
 def has_org_secret(slug: str, name: str = "GITOPS_TOKEN") -> bool:
     """True when the repo's organization gives it the Actions secret `name`, so no per-repo token is needed."""
     try:
-        p = run(["gh", "api", f"repos/{slug}/actions/organization-secrets", "--jq", "[.secrets[].name]"], check=False)
+        p = run(["gh", "api", f"repos/{slug}/actions/organization-secrets", "--jq", "[.secrets[].name]"], check=False,
+                timeout=GH_STEP_TIMEOUT)
         return p.returncode == 0 and name in (p.stdout or "")
     except PlatformError:
         return False
@@ -229,30 +243,117 @@ def token_step(app: str, services: list[str]) -> str:
             f"with repository access {app} only and Contents: Read and write, then paste it into: {sets}")
 
 
+def say(line: str) -> None:
+    """One progress line on stderr, so a coordinator that put the command in the background sees where it is (#1245)."""
+    print(f"component new: {line}", file=sys.stderr, flush=True)
+
+
+def _why(proc: subprocess.CompletedProcess) -> str:
+    lines = (proc.stderr or proc.stdout or "").strip().splitlines()
+    return f"exit {proc.returncode}: " + (" | ".join(lines[-3:]) if lines else "no output")
+
+
+def bounded(cmd: list[str], timeout: float, *, cwd: Path | None = None, env: dict | None = None) -> subprocess.CompletedProcess:
+    """One attempt of `cmd` that ends after `timeout` seconds; a timeout comes back as exit 124 with "no answer within N s"."""
+    try:
+        return run(cmd, cwd=cwd, check=False, timeout=timeout, env=env)
+    except PlatformError as err:
+        if "timed out" not in str(err):
+            raise
+        return subprocess.CompletedProcess(cmd, 124, "", f"no answer within {int(timeout)} s")
+
+
+def gh_step(cmd: list[str], what: str, timeout: float | None = None) -> subprocess.CompletedProcess:
+    """A gh call that is safe to repeat: bounded, and tried once more after a failure, each attempt announced."""
+    timeout = timeout or GH_STEP_TIMEOUT
+    say(f"{what} (up to {int(timeout)} s)")
+    res = bounded(cmd, timeout)
+    if res.returncode != 0:
+        say(f"{what} failed ({_why(res)}); trying once more")
+        res = bounded(cmd, timeout)
+    return res
+
+
+def resume_hint(target: Path) -> str:
+    return (f"the bootstrap commit is kept in {target}; once the cause is fixed, run the same `cplat component new` command again "
+            "with --publish-only: it creates (or reuses) the GitHub repo and pushes (system new: --resume)")
+
+
 def _clone_url(slug: str) -> str:
-    proto = run(["gh", "config", "get", "git_protocol"], check=False).stdout.strip()
+    proto = bounded(["gh", "config", "get", "git_protocol"], GH_STEP_TIMEOUT).stdout.strip()
     return f"git@github.com:{slug}.git" if proto == "ssh" else f"https://github.com/{slug}.git"
+
+
+def _repo_exists(slug: str) -> bool:
+    return bounded(["gh", "repo", "view", slug, "--json", "name"], GH_STEP_TIMEOUT).returncode == 0
+
+
+def _has_origin(target: Path) -> bool:
+    return run(["git", "remote", "get-url", "origin"], cwd=target, check=False).returncode == 0
 
 
 def create_remote(slug: str, visibility: str, description: str, target: Path) -> None:
     """Create the GitHub repo and push main (spec 148, #539). The push is its own step, retried by core.run; a create whose
-    answer was lost (the repo exists now) or done by an interrupted run goes on with the push."""
-    if run(["git", "remote", "get-url", "origin"], cwd=target, check=False).returncode == 0 and \
-            run(["gh", "repo", "view", slug, "--json", "name"], check=False).returncode != 0:
+    answer was lost (the repo exists now) or done by an interrupted run goes on with the push. Each attempt is bounded and
+    announced (#1245)."""
+    if _has_origin(target) and not _repo_exists(slug):
         run(["git", "remote", "remove", "origin"], cwd=target)   # left by a create that never reached GitHub
-    res = run(["gh", "repo", "create", slug, f"--{visibility}", "--description", description, "--source=.", "--remote=origin"],
-              cwd=target, check=False)
-    if res.returncode != 0:
-        if run(["gh", "repo", "view", slug, "--json", "name"], check=False).returncode != 0:
-            detail = " | ".join((res.stderr or res.stdout or "").strip().splitlines()[-3:])
-            raise PlatformError(f"`gh repo create {slug}` failed (exit {res.returncode}): {detail}")
-        if run(["git", "remote", "get-url", "origin"], cwd=target, check=False).returncode != 0:
-            run(["git", "remote", "add", "origin", _clone_url(slug)], cwd=target)
+    create = ["gh", "repo", "create", slug, f"--{visibility}", "--description", description, "--source=.", "--remote=origin"]
+    for attempt in (1, 2):
+        say(f"creating the {visibility} GitHub repo {slug} (gh repo create, attempt {attempt} of 2, up to {REPO_CREATE_TIMEOUT} s)")
+        res = bounded(create, REPO_CREATE_TIMEOUT, cwd=target)
+        if res.returncode == 0:
+            break
+        if _repo_exists(slug):         # created, the answer was lost or came too late
+            say(f"gh repo create did not finish cleanly ({_why(res)}), but {slug} exists on GitHub: going on")
+            break
+        if attempt == 2:
+            raise PlatformError(f"`gh repo create {slug}` failed twice: {_why(res)}", hint=resume_hint(target))
+        say(f"gh repo create failed ({_why(res)}); trying once more")
+    if not _has_origin(target):
+        run(["git", "remote", "add", "origin", _clone_url(slug)], cwd=target)
     push_main(target)
 
 
+def wait_pushable(target: Path) -> None:
+    """Until GitHub answers `git ls-remote origin` for the new repo, at most PUSHABLE_WAIT seconds, each wait announced."""
+    say(f"waiting until GitHub serves the new repo to git (git ls-remote origin, up to {PUSHABLE_WAIT} s)")
+    start, pause = core.now(), 5.0
+    while True:
+        res = bounded(["git", "ls-remote", "origin"], PUSHABLE_TIMEOUT, cwd=target, env=NO_PROMPT)
+        if res.returncode == 0:
+            return
+        why = _why(res)
+        if NO_CREDENTIALS.search(why):
+            raise PlatformError(f"git has no usable credentials for the new repo: {why}",
+                                hint="run `gh auth setup-git` (or fix your git credentials for github.com), then " + resume_hint(target))
+        waited = core.now() - start
+        if waited + pause > PUSHABLE_WAIT:
+            raise PlatformError(f"GitHub does not serve the new repo to git after {int(waited)} s: {why}", hint=resume_hint(target))
+        say(f"the new repo does not answer git yet ({why}); asking again in {int(pause)} s")
+        core.sleep(pause)
+        pause = min(pause * 2, 30.0)
+
+
 def push_main(target: Path) -> None:   # tests replace this
-    run(["git", "push", "-q", "-u", "origin", "main"], cwd=target)
+    """Push main to the new repo: wait until it answers, then up to PUSH_ATTEMPTS bounded pushes, each retry with its cause."""
+    wait_pushable(target)
+    pause = 15.0
+    for attempt in range(1, PUSH_ATTEMPTS + 1):
+        say(f"pushing main (git push, attempt {attempt} of {PUSH_ATTEMPTS}, up to {PUSH_TIMEOUT} s)")
+        res = bounded(["git", "push", "-q", "-u", "origin", "main"], PUSH_TIMEOUT, cwd=target, env=NO_PROMPT)
+        if res.returncode == 0:
+            return
+        why = _why(res)
+        if NO_CREDENTIALS.search(why):
+            raise PlatformError(f"git push has no usable credentials: {why}",
+                                hint="run `gh auth setup-git` (or fix your git credentials for github.com), then " + resume_hint(target))
+        if attempt == PUSH_ATTEMPTS:
+            hang = " A push without an answer usually waits for credentials (a keychain dialog, an ssh passphrase)." if res.returncode == 124 else ""
+            raise PlatformError(f"git push of main failed {PUSH_ATTEMPTS} times; last: {why}.{hang}", hint=resume_hint(target))
+        say(f"git push attempt {attempt} failed ({why}); pushing again in {int(pause)} s")
+        core.sleep(pause)
+        pause *= 2
 
 
 def execute(req: dict) -> Report:
@@ -270,6 +371,7 @@ def execute(req: dict) -> Report:
             cmd.append("--skip-tasks")
         for k, v in req["data"].items():
             cmd += ["--data", f"{k}={v}"]
+        say(f"rendering templates/{req['template']} into {target} (copier, then the template's own install steps)")
         run(cmd)
         r.did.append(f"rendered templates/{req['template']} → {target}")
 
@@ -295,17 +397,22 @@ def execute(req: dict) -> Report:
         run(["git", *ident, "commit", "-q", *(["--amend", "--reset-author"] if has_head else []), "-m", msg], cwd=target)
         run(["git", "branch", "-M", "main"], cwd=target, check=False)
         r.did.append("created the bootstrap commit on branch main")
+        say("created the bootstrap commit on branch main")
 
     cmds_if_manual = []
     slug = f"{req['org']}/{req['name']}"
     if req["want_github"] and req["github"]:
         create_remote(slug, req["visibility"], req["description"], target)
         r.did.append(f"created {req['visibility']} GitHub repo https://github.com/{slug} and pushed")
+        say(f"pushed main to https://github.com/{slug}")
         if req["entry"]["deployable"]:
-            run(["gh", "repo", "edit", slug, "--add-topic", "deployable-service"])
+            topic = gh_step(["gh", "repo", "edit", slug, "--add-topic", "deployable-service"], "adding the topic deployable-service")
+            if topic.returncode != 0:
+                raise PlatformError(f"`gh repo edit {slug} --add-topic deployable-service` failed: {_why(topic)}",
+                                    hint=f"the repo is created and pushed; add the topic by hand: gh repo edit {slug} --add-topic deployable-service")
             r.did.append("added topic deployable-service")
         protect = protection_cmd(slug, req["entry"].get("ci_checks") or [])
-        res = run(protect, check=False)
+        res = gh_step(protect, "protecting main")
         if res.returncode == 0:
             r.did.append("protected main: " + ", ".join(req["entry"].get("ci_checks") or []) + " must pass before merging")
         else:
@@ -315,10 +422,10 @@ def execute(req: dict) -> Report:
             r.next_steps.append("protect main by hand when your plan allows it: " + " ".join(shlex.quote(c) for c in protect))
         if req["shape"] == "gitops-app":
             auto, actions = pin_settings_cmds(slug)
-            if run(actions, check=False).returncode != 0:
+            if gh_step(actions, "letting Actions open pull requests").returncode != 0:
                 r.did.append("WARNING: could not let Actions open pull requests (needs admin rights on the repo); pin-dev cannot open pin PRs")
                 r.next_steps.append("let pin-dev open PRs (spec 062): " + " ".join(shlex.quote(x) for x in actions))
-            elif run(auto, check=False).returncode != 0:
+            elif gh_step(auto, "turning on auto-merge").returncode != 0:
                 r.did.append("pin PRs merge after green CI; auto-merge is not available on this plan, pin-dev merges itself (spec 065)")
             else:
                 r.did.append("allows pin PRs to merge themselves after CI (auto-merge on, Actions may open PRs)")

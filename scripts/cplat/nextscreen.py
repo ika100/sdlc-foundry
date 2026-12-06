@@ -34,12 +34,13 @@ _SOURCES = {
     "notifications": ("the notification settings", "a valid notify.yaml"),
 }
 _ALSO = {"escalation": ("stopped run", "stopped runs"), "stuck": ("stuck run", "stuck runs"),
+         "deploy": ("stopped deploy to dev", "stopped deploys to dev"),
          "budget": ("daily budget reached", "daily budget reached"),
          "answer": ("spec with questions", "specs with questions"), "approve": ("spec to approve", "specs to approve"),
          "triage": ("new issue", "new issues"), "release": ("release ready", "release ready"),
          "promote": ("release to promote", "releases to promote"), "review": ("fix to review", "fixes to review"),
          "build": ("build ready", "build ready"), "ship": ("spec to build", "specs to build")}
-_KIND_STAGE = {"answer": "Spec", "approve": "Spec", "triage": "Issue", "release": "Release", "promote": "Prod", "review": "Build",
+_KIND_STAGE = {"deploy": "Dev", "answer": "Spec", "approve": "Spec", "triage": "Issue", "release": "Release", "promote": "Prod", "review": "Build",
                "build": "Build", "ship": "Build"}
 _CHANNEL_WORDS = {"desktop": "on the desktop", "github": "on GitHub", "slack": "in Slack", "email": "by e-mail"}
 _KEEP = (*_CHANNEL_WORDS.values(), "look here again")     # phrases wrap() never breaks
@@ -250,6 +251,15 @@ def _release_lines(out: _Lines, item: dict, head_shown: bool = False) -> None:
         out.more(changes)
     elif kind == "promote":
         out.lines(bs.promote_lines(item, when))
+    elif (item.get("consequence") or {}).get("promotion"):         # #1167: the prod promotion PR waits for the person
+        cons = item["consequence"]
+        ci = {"passed": "CI green", "failed": "CI red", "pending": "CI running"}.get(str(cons.get("ci")), "CI unknown")
+        shown = str(item.get("what") or "the prod promotion")
+        out.add(f"{shown[:1].upper() + shown[1:]} waits for your review and merge ({ci}"
+                f"{', gate evidence in the PR' if cons.get('evidence') else ''}).{when}")
+        if obj.get("url"):
+            out.add(f"  {obj['url']}", 4)
+        out.add(f"  Next: review it, then merge it: {item.get('command')}", 4)
     else:
         out.add(f"A fix waits for your review (PR #{obj.get('pr')}).{when}")
 
@@ -279,6 +289,13 @@ def _tail_lines(out: _Lines, state: dict, also: dict[str, int], later: int, wait
             elif k == "release":
                 changes = sum(len((i.get("consequence") or {}).get("changes") or []) for i in state["items"] if i["kind"] == "release")
                 parts.append(f"Release: {_n(changes, 'change', 'changes')} ready")
+            elif k == "promote":
+                # #1236: a release is a tag; the staging promotion of a main build is no release
+                builds = min(n, sum(1 for i in state["items"] if i["kind"] == "promote" and (i.get("consequence") or {}).get("env") == "staging"))
+                if builds:
+                    parts.append(f"{builds} {'build' if builds == 1 else 'builds'} to promote to staging")
+                if n - builds > 0:
+                    parts.append(f"{n - builds} {_ALSO[k][0 if n - builds == 1 else 1]}")
             else:
                 parts.append(_ALSO[k][0 if n == 1 else 1] if k == "budget" else f"{n} {_ALSO[k][0 if n == 1 else 1]}")
         out.add("Also waiting: " + ", ".join(parts) + ".", 14)
@@ -389,6 +406,8 @@ def _your_part(state: dict, group: str | None, shown: list[dict]) -> str:
     if group == "issues":
         return "Your part: triage the new issues."
     if group == "release":
+        if first.get("kind") == "review" and (first.get("consequence") or {}).get("promotion"):
+            return "Your part: review the prod promotion PR and merge it."
         return {"promote": bs.your_part("promote"),
                 "review": "Your part: review the fix."}.get(first.get("kind"), "Your part: release, or wait for more changes.")
     if state.get("unavailable"):

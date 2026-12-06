@@ -29,3 +29,10 @@ The pin always lives in the overlay's `kustomization.yaml` `images`, so `pin.py`
 - The hand-written packages are not covered by the generator's guarantees: the Kyverno guard rails apply only in `<app>-<env>`, and nothing checks probes or resources. Review them like code.
 - A chart's `revision` (default `main`) moves independently of the image tag. Pin it to a tag where chart and image must match.
 - The ApplicationSet's app for an external service still creates the `<app>-<env>` namespace, even when the package deploys elsewhere.
+
+## Amendment (spec 228): namespace and CRDs per environment
+
+- `external.envNamespace: {<env>: <namespace>}` sets the namespace per environment; an environment missing from it uses `external.namespace`, then `<system>-<env>`. `cplat` and the renderers resolve it by one rule.
+- `external.helm.skipCrds` (`true`, or a map of environments to booleans) sets Argo CD's Helm option to skip the chart's `crds/` folder, so two releases of one chart on one cluster do not fight over the CRDs. Turning it on for an environment that installed the CRDs follows the ordered steps of the [guide](../EXTERNAL-COMPONENTS.md).
+- Two environments on one cluster that resolve to one namespace fail the render for a helm component (two Applications would own one release) and warn for a kustomize component.
+- Changing a running environment's namespace never prunes the old one: render prints an `UNMANAGED` line per environment and the old resources, a database and its volumes included, stay until a person deletes them.

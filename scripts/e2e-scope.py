@@ -21,8 +21,8 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-E2E_SCRIPTS = ("tests/e2e/run.sh", "tests/e2e/cluster.sh", "tests/e2e/clusters.sh")
-FILES = ("tests/e2e/run.sh", "tests/e2e/cluster.sh", "tests/e2e/clusters.sh", ".github/workflows/e2e.yml", "scripts/e2e-scope.py", "shapes.yml")
+E2E_SCRIPTS = ("tests/e2e/run.sh", "tests/e2e/cluster.sh", "tests/e2e/clusters.sh", "tests/e2e/external-namespace.sh")
+FILES = ("tests/e2e/run.sh", "tests/e2e/cluster.sh", "tests/e2e/clusters.sh", "tests/e2e/external-namespace.sh", ".github/workflows/e2e.yml", "scripts/e2e-scope.py", "shapes.yml")
 TEMPLATES = ("templates/gitops-app/", "templates/cluster-gitops/")
 CHANGELOG = "docs/CHANGELOG.md"
 CALL = re.compile(r"\$cplat\s+([a-z][\w-]*)(?:\s+([a-z][\w-]*))?")

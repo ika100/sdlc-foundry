@@ -10,7 +10,7 @@ $ARGUMENTS
 
 ## cplat
 
-One call per Bash invocation, output read whole (never piped into `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered). First `cplat shape`, then `cplat system ship start <spec> [--max N] [--context C] [--until repos]`; print both verbatim.
+One call per Bash invocation, output read whole (never piped into `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered). First `cplat system ship start <spec> [--max N] [--context C] [--until repos]`; print it verbatim.
 
 When `system ship start` refuses, show its hint and stop.
 
@@ -20,7 +20,7 @@ When `system ship start` refuses, show its hint and stop.
 
 - Ask the user only `do: ask`, because the spec's approval was the decision. Never merge by hand or promote beyond dev, because `cplat` merges on green checks. **Hard rule:** push only through `cplat`, never to a default branch or forced, because a shell push reaches GitHub before any check runs.
 - Never answer a repo spec's questions, because `repo start` writes the spec from the plan and none arise.
-- A subagent you start runs in the foreground. Never wait with a shell loop on a file, git HEAD or an image, because `cplat system ship next --wait` blocks until a repo finishes.
+- Never wait with a shell loop on a file, git HEAD or an image, because `cplat system ship next --wait` blocks until a repo finishes.
 
 ## Phase `plan`
 
@@ -36,7 +36,8 @@ After `phase publish`, `cplat system ship drive`: a detached driver runs them, s
   - `ENTRY:`: build it with `${CLAUDE_PLUGIN_ROOT}/references/ship-entry.md`, then `cplat system ship drive`.
   - `ENDED:`: `cplat system ship drive`.
   - `DONE:`: print the report. `ESCALATED:` or `STOPPED:`: print the result.
-- Never run the verbs of the driver (`cplat system ship next --json`, `repo start`, `repo resume`, `repo hold`, `land`, `phase complete`, `complete`, `finish`), because it applies those rules and a second actor would race it on the state.
+  - `HELD:`: print it and wait again, because the other repos go on; once the user answered or fixed it, run the `repo resume` it prints, since the driver leaves a held repo alone.
+- Never run the verbs of the driver (`cplat system ship next --json`, `repo start`, `repo hold`, `land`, `phase complete`, `complete`, `finish`; `repo resume` only for a `HELD:` repo), because it applies those rules and a second actor would race it on the state.
 
 ## Escalate
 

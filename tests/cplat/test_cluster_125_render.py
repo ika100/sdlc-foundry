@@ -66,7 +66,7 @@ def test_ac_125_3_each_listed_operator_is_one_pinned_application(repo):  # AC-12
     names = ["cloudnative-pg", "external-secrets", "kyverno"]
     out = render_ok(repo, base(operators=names))
     for n in names:
-        app = yaml.safe_load(out[f"cluster/operators/{n}.yaml"])
+        app = yaml.safe_load(out[f"rendered/operators/{n}.yaml"])
         assert app == mod.operator_application(n, SERVER)
         assert app["metadata"]["name"] == f"operator-{n}" and app["metadata"]["namespace"] == "argocd"
         assert app["spec"]["source"]["targetRevision"] == mod.OPERATORS[n]["chart_version"]
@@ -75,13 +75,13 @@ def test_ac_125_3_each_listed_operator_is_one_pinned_application(repo):  # AC-12
 
 def test_ac_125_3_an_unlisted_operator_gets_no_application(repo):  # AC-125.3
     out = render_ok(repo, base(operators=["cloudnative-pg"]))
-    assert sorted(k for k in out if k.startswith("cluster/operators/")) == ["cluster/operators/cloudnative-pg.yaml"]
+    assert sorted(k for k in out if k.startswith("rendered/operators/")) == ["rendered/operators/cloudnative-pg.yaml"]
 
 
 def test_ac_125_3_an_operator_application_follows_the_server(repo):  # AC-125.3
     out = render_ok(repo, base(server="https://10.0.0.1:6443", operators=["cloudnative-pg"]))
-    assert yaml.safe_load(out["cluster/operators/cloudnative-pg.yaml"])["spec"]["destination"]["server"] == "https://10.0.0.1:6443"
-    assert yaml.safe_load(out["cluster/operators-root.yaml"])["spec"]["destination"]["server"] == "https://10.0.0.1:6443"
+    assert yaml.safe_load(out["rendered/operators/cloudnative-pg.yaml"])["spec"]["destination"]["server"] == "https://10.0.0.1:6443"
+    assert yaml.safe_load(out["rendered/operators-root.yaml"])["spec"]["destination"]["server"] == "https://10.0.0.1:6443"
 
 
 def test_ac_125_3_an_unknown_operator_fails_listing_the_allowed_names(repo):  # AC-125.3
@@ -136,7 +136,7 @@ def test_ac_125_2_the_org_must_be_the_owner_of_the_repo(repo):  # AC-125.2
 
 def test_ac_125_2_the_server_defaults_to_the_in_cluster_api(repo):  # AC-125.2
     out = render_ok(repo, base(operators=["cloudnative-pg"], systems={"todo": {"repo": f"{ORG}/todo-gitops"}}))
-    for f in ("cluster/operators/cloudnative-pg.yaml", "cluster/systems/todo.yaml", "cluster/operators-root.yaml", "cluster/systems-root.yaml"):
+    for f in ("rendered/operators/cloudnative-pg.yaml", "rendered/systems/todo.yaml", "rendered/operators-root.yaml", "rendered/systems-root.yaml"):
         assert yaml.safe_load(out[f])["spec"]["destination"]["server"] == SERVER
 
 
@@ -154,11 +154,11 @@ def test_ac_125_2_render_reports_the_files_it_changed_and_check_reports_drift(re
     assert p.returncode == 0 and "file(s) changed)" in p.stdout and "rendered (0 file(s) changed)" not in p.stdout
     ok = render(repo, None, "--check")
     assert ok.returncode == 0 and ok.stdout.strip() == "OK: up to date"
-    (repo / "cluster" / "operators" / "cloudnative-pg.yaml").write_text("tampered: true\n")
+    (repo / "rendered" / "operators" / "cloudnative-pg.yaml").write_text("tampered: true\n")
     bad = render(repo, None, "--check")
     assert bad.returncode == 1
     assert "ERROR: rendered files are out of date — run `devbox run render`:" in bad.stderr + bad.stdout
-    assert "  cluster/operators/cloudnative-pg.yaml" in bad.stderr + bad.stdout
+    assert "  rendered/operators/cloudnative-pg.yaml" in bad.stderr + bad.stdout
 
 
 def test_ac_125_2_name_crds_and_systems_flags(repo):  # AC-125.2
@@ -173,7 +173,7 @@ def test_ac_125_2_name_crds_and_systems_flags(repo):  # AC-125.2
 
 def test_ac_125_4_external_secrets_renders_the_default_store_with_its_supporting_objects(repo):  # AC-125.4
     out = render_ok(repo, base(operators=["external-secrets"]))
-    ds = docs(out["cluster/operators/secret-store.yaml"])
+    ds = docs(out["rendered/operators/secret-store.yaml"])
     assert [d["kind"] for d in ds] == ["Namespace", "ServiceAccount", "Role", "RoleBinding", "ClusterSecretStore"]
     assert [d["metadata"]["name"] for d in ds] == ["secrets-store", "eso-store", "eso-store", "eso-store", "platform-secrets"]
     store = ds[-1]
@@ -190,14 +190,14 @@ def test_ac_125_4_external_secrets_renders_the_default_store_with_its_supporting
 def test_ac_125_4_a_named_store_with_a_custom_provider_renders_only_the_store(repo):  # AC-125.4
     prov = {"vault": {"server": "https://vault.example.com", "path": "secret", "version": "v2"}}
     out = render_ok(repo, base(operators=["external-secrets"], secretStore={"name": "vault-store", "provider": prov}))
-    ds = docs(out["cluster/operators/secret-store.yaml"])
+    ds = docs(out["rendered/operators/secret-store.yaml"])
     assert [d["kind"] for d in ds] == ["ClusterSecretStore"]
     assert ds[0]["metadata"]["name"] == "vault-store" and ds[0]["spec"]["provider"] == prov
 
 
 def test_ac_125_4_no_store_without_external_secrets(repo):  # AC-125.4
     out = render_ok(repo, base(operators=["cloudnative-pg"]))
-    assert "cluster/operators/secret-store.yaml" not in out
+    assert "rendered/operators/secret-store.yaml" not in out
 
 
 def test_ac_125_4_a_store_without_external_secrets_fails_naming_both_keys(repo):  # AC-125.4
@@ -219,8 +219,8 @@ def test_ac_125_4_a_bad_secret_store_fails_with_one_line(repo, store, message): 
 
 def test_ac_125_5_each_system_gets_one_application_syncing_bootstrap(repo):  # AC-125.5
     out = render_ok(repo, base(systems={"todo": {"repo": f"{ORG}/todo-gitops"}, "ai-ops": {"repo": f"{ORG}/ai-ops-gitops"}}))
-    assert sorted(k for k in out if k.startswith("cluster/systems/")) == ["cluster/systems/ai-ops.yaml", "cluster/systems/todo.yaml"]
-    assert yaml.safe_load(out["cluster/systems/todo.yaml"]) == {
+    assert sorted(k for k in out if k.startswith("rendered/systems/")) == ["rendered/systems/ai-ops.yaml", "rendered/systems/todo.yaml"]
+    assert yaml.safe_load(out["rendered/systems/todo.yaml"]) == {
         "apiVersion": "argoproj.io/v1alpha1", "kind": "Application",
         "metadata": {"name": "system-todo", "namespace": "argocd",
                      "labels": {"app.kubernetes.io/managed-by": "cluster-gitops", "app.kubernetes.io/component": "system"}},
@@ -253,28 +253,28 @@ def test_ac_125_5_a_bad_system_entry_fails_naming_it(repo, systems, message):  #
 
 def test_ac_125_5_systems_null_is_no_systems(repo):  # AC-125.5
     out = render_ok(repo, "cluster: home\nowner: acme\nsystems:\n")
-    assert "cluster/systems/.gitkeep" in out
+    assert "rendered/systems/.gitkeep" in out
 
 
 # ---------------- AC-125.6: the layout ----------------
 
 def test_ac_125_6_the_layout_of_operators_systems_and_their_roots(repo):  # AC-125.6
     out = render_ok(repo, base(operators=["cloudnative-pg", "external-secrets"], systems={"todo": {"repo": f"{ORG}/todo-gitops"}}))
-    assert sorted(out) == ["cluster/kustomization.yaml", "cluster/operators-root.yaml", "cluster/operators/cloudnative-pg.yaml",
-                           "cluster/operators/external-secrets.yaml", "cluster/operators/secret-store.yaml", "cluster/systems-root.yaml",
-                           "cluster/systems/todo.yaml"]
+    assert sorted(out) == ["rendered/kustomization.yaml", "rendered/operators-root.yaml", "rendered/operators/cloudnative-pg.yaml",
+                           "rendered/operators/external-secrets.yaml", "rendered/operators/secret-store.yaml", "rendered/systems-root.yaml",
+                           "rendered/systems/todo.yaml"]
     url = f"https://github.com/{ORG}/{NAME}"
-    assert yaml.safe_load(out["cluster/operators-root.yaml"]) == {
+    assert yaml.safe_load(out["rendered/operators-root.yaml"]) == {
         "apiVersion": "argoproj.io/v1alpha1", "kind": "Application", "metadata": {"name": "platform-operators", "namespace": "argocd"},
-        "spec": {"project": "default", "source": {"repoURL": url, "targetRevision": "main", "path": "cluster/operators"},
+        "spec": {"project": "default", "source": {"repoURL": url, "targetRevision": "main", "path": "rendered/operators"},
                  "destination": {"server": SERVER, "namespace": "argocd"},
                  "syncPolicy": {"automated": {"prune": True, "selfHeal": True},
                                 "retry": {"limit": 10, "backoff": {"duration": "30s", "factor": 2, "maxDuration": "5m"}}}}}
-    assert yaml.safe_load(out["cluster/systems-root.yaml"]) == {
+    assert yaml.safe_load(out["rendered/systems-root.yaml"]) == {
         "apiVersion": "argoproj.io/v1alpha1", "kind": "Application", "metadata": {"name": "platform-systems", "namespace": "argocd"},
-        "spec": {"project": "default", "source": {"repoURL": url, "targetRevision": "main", "path": "cluster/systems"},
+        "spec": {"project": "default", "source": {"repoURL": url, "targetRevision": "main", "path": "rendered/systems"},
                  "destination": {"server": SERVER, "namespace": "argocd"}, "syncPolicy": {"automated": {"prune": True, "selfHeal": True}}}}
-    assert yaml.safe_load(out["cluster/kustomization.yaml"]) == {
+    assert yaml.safe_load(out["rendered/kustomization.yaml"]) == {
         "apiVersion": "kustomize.config.k8s.io/v1beta1", "kind": "Kustomization",
         "resources": ["operators-root.yaml", "systems-root.yaml", "operators/cloudnative-pg.yaml", "operators/external-secrets.yaml",
                       "operators/secret-store.yaml", "systems/todo.yaml"]}
@@ -282,30 +282,30 @@ def test_ac_125_6_the_layout_of_operators_systems_and_their_roots(repo):  # AC-1
 
 def test_ac_125_6_a_cluster_without_systems_or_operators_still_renders_both_roots(repo):  # AC-125.6
     out = render_ok(repo, base())
-    assert sorted(out) == ["cluster/kustomization.yaml", "cluster/operators-root.yaml", "cluster/operators/.gitkeep",
-                           "cluster/systems-root.yaml", "cluster/systems/.gitkeep"]
-    assert out["cluster/operators/.gitkeep"] == "" and out["cluster/systems/.gitkeep"] == ""
+    assert sorted(out) == ["rendered/kustomization.yaml", "rendered/operators-root.yaml", "rendered/operators/.gitkeep",
+                           "rendered/systems-root.yaml", "rendered/systems/.gitkeep"]
+    assert out["rendered/operators/.gitkeep"] == "" and out["rendered/systems/.gitkeep"] == ""
 
 
 def test_ac_125_6_a_gitkeep_exists_only_in_an_empty_folder(repo):  # AC-125.6
     out = render_ok(repo, base(operators=["kyverno"]))
-    assert "cluster/operators/.gitkeep" not in out and "cluster/systems/.gitkeep" in out
+    assert "rendered/operators/.gitkeep" not in out and "rendered/systems/.gitkeep" in out
     out = render_ok(repo, base(systems={"todo": {"repo": f"{ORG}/t"}}))
-    assert "cluster/systems/.gitkeep" not in out and "cluster/operators/.gitkeep" in out
+    assert "rendered/systems/.gitkeep" not in out and "rendered/operators/.gitkeep" in out
 
 
 def test_ac_125_6_a_file_the_render_does_not_own_is_stale(repo):  # AC-125.6
     render_ok(repo, base(operators=["kyverno"]))
-    stray = repo / "cluster" / "operators" / "old.yaml"
+    stray = repo / "rendered" / "operators" / "old.yaml"
     stray.write_text("kind: ConfigMap\n")
     check = render(repo, None, "--check")
-    assert check.returncode == 1 and "cluster/operators/old.yaml (stale)" in check.stderr + check.stdout
+    assert check.returncode == 1 and "rendered/operators/old.yaml (stale)" in check.stderr + check.stdout
     assert render(repo).returncode == 0 and not stray.exists()
 
 
 def test_ac_125_6_the_operators_follow_the_order_of_cluster_yaml(repo):  # AC-125.6
     out = render_ok(repo, base(operators=["kyverno", "cloudnative-pg"]))
-    assert yaml.safe_load(out["cluster/kustomization.yaml"])["resources"][2:] == ["operators/kyverno.yaml", "operators/cloudnative-pg.yaml"]
+    assert yaml.safe_load(out["rendered/kustomization.yaml"])["resources"][2:] == ["operators/kyverno.yaml", "operators/cloudnative-pg.yaml"]
 
 
 # ---------------- AC-125.14: takeover keeps the names (renderer side) ----------------
@@ -318,6 +318,6 @@ def test_ac_125_14_the_roots_and_operator_applications_have_the_names_a_system_i
     system_root = yaml.safe_load((sysdir / "operators" / "root.yaml").read_text())
     system_app = yaml.safe_load((sysdir / "operators" / "apps" / "cloudnative-pg.yaml").read_text())
     out = render_ok(repo, base(operators=["cloudnative-pg"]))
-    cluster_root = yaml.safe_load(out["cluster/operators-root.yaml"])
+    cluster_root = yaml.safe_load(out["rendered/operators-root.yaml"])
     assert cluster_root["metadata"] == system_root["metadata"] == {"name": "platform-operators", "namespace": "argocd"}
-    assert yaml.safe_load(out["cluster/operators/cloudnative-pg.yaml"]) == system_app
+    assert yaml.safe_load(out["rendered/operators/cloudnative-pg.yaml"]) == system_app

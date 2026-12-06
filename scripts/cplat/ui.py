@@ -18,6 +18,7 @@ import webbrowser
 from pathlib import Path
 from typing import Any
 
+import detached
 import core
 import gitops
 import model
@@ -72,7 +73,7 @@ def confirm_stop(httpd: Any, ask: Any = input) -> None:
 
 def start_notifier(repo: Path) -> subprocess.Popen | None:
     try:
-        return subprocess.Popen([sys.executable, str(CPLAT), "ui", "notify", "--loop"], cwd=repo,  # noqa: S603
+        return subprocess.Popen([*detached.cplat_cmd(), "ui", "notify", "--loop"], cwd=repo,  # noqa: S603
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
     except OSError as e:
         print(f"notifier not started: {e}", file=sys.stderr)

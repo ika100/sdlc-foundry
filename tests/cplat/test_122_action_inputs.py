@@ -29,8 +29,13 @@ def test_values_that_do_not_fit_their_pattern_are_refused(kind, obj, args):
         actions.command_for(kind, obj, args)
 
 
+def prompt(argv):
+    """The slash command: the word after `headless` (the cplat prefix has two or three words, #1148)."""
+    return argv[argv.index("headless") + 1]
+
+
 def test_free_text_becomes_one_line_and_model_commands_pass():
     argv, _, _ = actions.command_for("amend", OBJ, {"text": "first line\nsecond   line"})
-    assert "first line second line" in argv[3]
+    assert "first line second line" in prompt(argv)
     argv, _, _ = actions.command_for("model", OBJ, {"command": "/component:add shop-api --provides shop-api-rest"})
-    assert argv[3] == "/component:add shop-api --provides shop-api-rest"
+    assert prompt(argv) == "/component:add shop-api --provides shop-api-rest"

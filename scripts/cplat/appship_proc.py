@@ -12,8 +12,9 @@ from __future__ import annotations
 import datetime as dt
 import os
 import subprocess
-import sys
 from pathlib import Path
+
+import detached
 
 CPLAT = Path(__file__).resolve().with_name("cplat.py")
 MAX_STARTS = 2          # AC-155.5: a session that ends before its ship once more is started again, a second end escalates
@@ -22,7 +23,7 @@ MAX_STARTS = 2          # AC-155.5: a session that ends before its ship once mor
 def command(spec_id: str) -> list[str]:
     """The repo's headless ship, with the plugin folders the system ship's own headless run was given (benchmarks)."""
     dirs = [d for d in os.environ.get("CPLAT_PLUGIN_DIRS", "").split(os.pathsep) if d]
-    return [sys.executable, str(CPLAT), "headless", *[a for d in dirs for a in ("--plugin-dir", d)], f"/component:ship {spec_id}"]
+    return [*detached.cplat_cmd(), "headless", *[a for d in dirs for a in ("--plugin-dir", d)], f"/component:ship {spec_id}"]
 
 
 def spawn(clone: Path, spec_id: str, gitops: Path, parent_run: str | None, starts: int = 1,
@@ -38,19 +39,21 @@ def spawn(clone: Path, spec_id: str, gitops: Path, parent_run: str | None, start
     if answer is not None:
         env["CPLAT_SHIP_ANSWER"] = answer
     with open(log, "ab") as out:
-        p = subprocess.Popen(command(spec_id), cwd=clone, env=env, stdin=subprocess.DEVNULL, stdout=out,
+        p = subprocess.Popen(detached.refuse_ephemeral(command(spec_id)), cwd=clone, env=env, stdin=subprocess.DEVNULL, stdout=out,
                              stderr=subprocess.STDOUT, start_new_session=True)
     return {"pid": p.pid, "log": str(log), "started": dt.datetime.now().isoformat(timespec="seconds"), "starts": starts}
 
 
 def alive(pid: int | None, marker: str = "headless") -> bool:
-    """True while the process runs (a finished child of this process is reaped, so it does not count as running)."""
+    """True while the process runs, or, once it has ended, while a process of the session it leads still runs `marker` (#1165):
+    `spawn` starts a new session, and on uv's temporary Python the pid it records is the `uv run` wrapper whose child is the
+    real process. A finished child of this process is reaped, so it does not count as running."""
     if not pid:
         return False
     try:
         done, _ = os.waitpid(pid, os.WNOHANG)
         if done == pid:
-            return False
+            return _session_alive(pid, marker)
     except ChildProcessError:
         pass
     except OSError:
@@ -58,8 +61,25 @@ def alive(pid: int | None, marker: str = "headless") -> bool:
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
-        return False
+        return _session_alive(pid, marker)
     except PermissionError:
         return True
     out = subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, text=True, check=False)
     return out.returncode != 0 or marker in out.stdout      # a reused pid runs something else
+
+
+def _session_alive(sid: int, marker: str) -> bool:
+    """True while a process of the process group `sid` (the leader `spawn` started, now ended) runs `marker`. A pid is not
+    given to a new process while a group of that id still has members, so a hit is a process of the spawned session."""
+    try:
+        os.killpg(sid, 0)
+    except PermissionError:
+        pass
+    except OSError:
+        return False
+    out = subprocess.run(["ps", "-ww", "-A", "-o", "pgid=,stat=,command="], capture_output=True, text=True, check=False)
+    for line in out.stdout.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and parts[0] == str(sid) and not parts[1].startswith("Z") and marker in parts[2]:
+            return True
+    return False

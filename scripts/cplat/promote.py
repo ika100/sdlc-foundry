@@ -42,10 +42,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--system", dest="app", help="the system (applications/<name>) when the repo holds several")
     p.add_argument("--repo-dir", default=".")
     p.add_argument("--pr", action="store_true")
+    p.add_argument("--refresh-evidence", metavar="PR", default=None,
+                   help="prod: read the run store again and replace the Evidence section of this open promotion PR (#1196)")
     p.add_argument("--smoke", action="store_true",
                    help="staging, after the merge: wait until staging runs the pins, then run and record each component's staging smoke")
     p.add_argument("--refresh", action="store_true", help="--smoke: ask Argo CD for a hard refresh (right after a merge you made)")
-    p.add_argument("--context", help="--smoke: kube context (default: the configured one, else the current one)")
+    p.add_argument("--context", help="--smoke: kube context (default: the configured one, else the system's cluster, else the current one)")
     p.add_argument("--timeout", type=float, default=None, help="--smoke: seconds to wait for staging")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--json", action="store_true")
@@ -119,6 +121,87 @@ def pick_tag(svc: dict, to_env: str, ns: argparse.Namespace) -> tuple[str, str]:
 
 
 SHA_TAG = re.compile(r"^sha-[0-9a-f]{40}$")
+
+
+EVIDENCE_HEADING = "\n\n## Evidence\n\n"
+PIN_LINE = re.compile(r"^- ([\w.-]+): `([^`]+)`$")
+
+
+def _unchecked(summaries: dict) -> bool:
+    return any((ev.warning or "").startswith(evidence.UNCHECKED) for ev in summaries.values())
+
+
+def refresh_command(pr: str) -> str:
+    m = re.search(r"/pull/(\d+)", pr)
+    return f"cplat instance promote --refresh-evidence {m.group(1) if m else pr}"
+
+
+def evidence_section(summaries: dict) -> str:
+    """The `## Evidence` section that ends a prod promotion PR's body; an unreadable store adds how to refresh it (#1196)."""
+    out = EVIDENCE_HEADING + "\n\n".join("\n".join(ev.lines()) for ev in summaries.values())
+    if _unchecked(summaries):
+        out += ("\n\nThe run store could not be read. Once it answers, `cplat instance promote --refresh-evidence <this PR>` "
+                "reads the records again and replaces this section.")
+    return out
+
+
+def _refresh_evidence(ns: argparse.Namespace) -> int:
+    """#1196: read the evidence of an open prod promotion PR again and replace its Evidence section. The pins come from the
+    PR body, staging's tags from this checkout; nothing else of the PR changes."""
+    pr = str(ns.refresh_evidence)
+    repo = Path(ns.repo_dir).resolve()
+    if ns.to not in (None, "prod"):
+        raise PlatformError("--refresh-evidence refreshes a prod promotion PR: leave --to out or pass --to prod")
+    raw = gh(["pr", "view", pr, "--json", "number,state,headRefName,body,url"])
+    try:
+        info = json.loads(raw or "{}")
+    except ValueError:
+        raise PlatformError(f"pull request {pr} is not readable") from None
+    branch, body = str(info.get("headRefName") or ""), str(info.get("body") or "").replace("\r\n", "\n")
+    if info.get("state") != "OPEN" or not branch.startswith("promote/") or not branch.endswith("-prod"):
+        raise PlatformError(f"pull request {pr} is not an open prod promotion (branch {branch or 'unknown'}, {info.get('state')})",
+                            hint="open one with `cplat instance promote <component…> --to prod --pr`")
+    head, _, _ = body.partition(EVIDENCE_HEADING)
+    pins = [m.groups() for ln in head.splitlines() if (m := PIN_LINE.match(ln.strip()))]
+    if not pins:
+        raise PlatformError(f"pull request {pr} names no pinned component (`- <component>: `<tag>`` lines)")
+    m = model.load_dir(gitops.find_app(repo, ns.app))
+    summaries: dict[str, evidence.Evidence] = {}
+    for n, tag in pins:
+        c = m.component(n)
+        if c is None:
+            raise PlatformError(f"{n} is not a component of {m.system}")
+        svc = {"name": c.name, "repo": c.repo, "image": c.image}
+        staging_tag = inst.tag if (inst := m.instance(n, "staging")) else None
+        summaries[n] = evidence.summary(svc, f"v{tag}", staging_tag, fresh=True)
+        if not ns.no_verify:
+            try:
+                rec = _check_digests(svc, staging_tag, tag)
+                if rec.get("result") == "match":
+                    summaries[n].shared_digest = rec["staging_digest"]
+            except PlatformError:
+                pass
+    new_body = head + evidence_section(summaries)
+    url = str(info.get("url") or pr)
+    r = Report(title=f"refresh the evidence of {url}")
+    r.data["evidence"] = {n: ev.data() for n, ev in summaries.items()}
+    if not ns.json:
+        print("\n\n".join("\n".join(ev.lines()) for ev in summaries.values()) + "\n")
+    if ns.dry_run:
+        r.will_do.append(f"[outward] replace the Evidence section of {url}")
+        r.emit(True, ns.json)
+        return 0
+    if new_body != body:
+        gh(["pr", "edit", pr, "--body", new_body])
+        r.did.append(f"replaced the Evidence section of {url}")
+    else:
+        r.did.append(f"the Evidence section of {url} is unchanged")
+    if _unchecked(summaries):
+        r.next_steps.append(f"the run store is still not readable: run `{refresh_command(url)}` again once it answers")
+    else:
+        r.next_steps.append("repeat the production gate with the refreshed evidence, then review and merge")
+    r.emit(False, ns.json)
+    return 0
 
 
 def _reason_ok(reason: str) -> bool:
@@ -258,7 +341,10 @@ def _smoke_staging(ns: argparse.Namespace, repo: Path, app_dir: Path, names: lis
             worst = max(worst, 3)
             continue
         print(f"staging smoke of {n} ({clone}):", flush=True)
-        worst = max(worst, smoke.main(["run", "staging", "--repo", str(clone)]))
+        smoke_argv = ["run", "staging", "--repo", str(clone)]
+        if ns.context:                       # #1178: the smoke's cluster check uses the same context as the wait
+            smoke_argv += ["--context", ns.context]
+        worst = max(worst, smoke.main(smoke_argv))
     return worst
 
 
@@ -266,6 +352,8 @@ def main(argv: list[str]) -> int:
     ns = build_parser().parse_args(argv)
     names = list(ns.items)
     ns.versions = None
+    if ns.refresh_evidence is not None:
+        return _refresh_evidence(ns)
     if ns.version and "=" in ns.version:
         ns.versions = parse_versions(ns.version)
         if not names and not ns.all:
@@ -292,6 +380,7 @@ def main(argv: list[str]) -> int:
                                  "component's newest release")
 
     repo = Path(ns.repo_dir).resolve()
+    gitops.say_sync(repo, pr=ns.pr and not ns.dry_run and not ns.smoke)
     app_dir = gitops.find_app(repo, ns.app)
     if ns.smoke:
         return _smoke_staging(ns, repo, app_dir, names)
@@ -307,6 +396,7 @@ def main(argv: list[str]) -> int:
         rr = Report(title=f"promote {shown}: {frm} → {to} ({app_dir.name})")
         rr.will_do += [f"REFUSED: {line}" for line in refused] + [f"fix: {envlimit.fix_text(limits)}"]
         rr.data["environment_limits"] = limit_data
+        rr.data["override"] = envlimit.OVERRIDE
         rr.emit(True, ns.json)
         return 1
     limit_lines = [envlimit.accepted_line(lim, reason) for lim in limits] if reason is not None else []
@@ -328,7 +418,7 @@ def main(argv: list[str]) -> int:
     if ns.versions is not None and (extra := sorted(set(ns.versions) - set(names))):
         raise PlatformError(f"--version names {', '.join(extra)}, which this promotion does not include",
                             hint="name each component once, with its version: --version api=v0.1.0,web=v0.1.0")
-    r = Report(title=f"promote {', '.join(names)}: {frm} → {to} ({app_dir.name})")
+    r = Report(title=f"promote {', '.join(names)}: {frm} → {to} ({app_dir.name})", show_plan=True)
     r.data["environment_limits"] = limit_data
     r.will_do += limit_lines
     plan: list[tuple[str, str]] = []
@@ -424,8 +514,12 @@ def main(argv: list[str]) -> int:
         if accepted:
             body += "\n\n" + accepted
         if summaries:
-            body += "\n\n## Evidence\n\n" + "\n\n".join("\n".join(ev.lines()) for ev in summaries.values())
-        r.did.append("opened " + gitops.open_pr(repo, f"promote/{gitops.slug('-'.join(n for n, _ in plan))}-{to}", title, body))
+            body += evidence_section(summaries)
+        url = gitops.open_pr(repo, f"promote/{gitops.slug('-'.join(n for n, _ in plan))}-{to}", title, body)
+        r.did.append("opened " + url)
+        if _unchecked(summaries):
+            r.next_steps.append(f"the run store could not be read for the evidence: once it answers, run `{refresh_command(url)}` "
+                                "(it re-reads the records and replaces the PR's Evidence section), then repeat the production gate")
         r.next_steps.append("review and merge; Argo rolls the environment after the merge")
     else:
         r.next_steps.append("review `git diff`, run `devbox run validate`, then commit (or re-run with --pr)")

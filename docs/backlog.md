@@ -15,6 +15,12 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | Spec | Priority | Status | Criteria | Tracks |
 |---|---|---|---|---|
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
+| [233-cluster-operators-provided-outside-the](specs/233-cluster-operators-provided-outside-the/spec.md) — Cluster operators provided outside the cluster repo | P1 | approved | 8 |  |
+| [234-unattended-runs-settle-guard-tests-and](specs/234-unattended-runs-settle-guard-tests-and/spec.md) — Unattended runs settle guard tests and missing dependencies and record why they stop | P1 | approved | 8 | #1261 |
+| [235-platform-tokens-warn-before-they-expire](specs/235-platform-tokens-warn-before-they-expire/spec.md) — Platform tokens warn before they expire and name themselves on a 401 | P1 | approved | 8 | #1262 |
+| [236-gates-answer-from-structured-data-and](specs/236-gates-answer-from-structured-data-and/spec.md) — Gates answer from structured data and say UNKNOWN instead of guessing | P1 | approved | 8 | #1263 |
+| [237-the-coordinator-diagnoses-in-a-subagent](specs/237-the-coordinator-diagnoses-in-a-subagent/spec.md) — The coordinator diagnoses in a subagent and releases a system in one call | P1 | approved | 8 | #1264 |
+| [238-flaky-platform-tests-are-recorded-and](specs/238-flaky-platform-tests-are-recorded-and/spec.md) — Flaky platform tests are recorded and quarantined and shards balanced by duration | P2 | approved | 8 | #1265 |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 9 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
 | [003-pull-template-updates-into-an-existing](specs/003-pull-template-updates-into-an-existing/spec.md) — Pull template updates into an existing repo safely | P0 | done | 5 |  |
@@ -108,7 +114,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [105-a-deploy-counts-only-after-its-checks](specs/105-a-deploy-counts-only-after-its-checks/spec.md) — A deploy counts only after its checks pass | P1 | done | 8 | #155 |
 | [106-prod-runs-the-exact-image-staging-tested](specs/106-prod-runs-the-exact-image-staging-tested/spec.md) — Prod runs the exact image staging tested | P1 | done | 12 | #157 |
 | [107-open-source-tools-are-adopted-on](specs/107-open-source-tools-are-adopted-on/spec.md) — Open-source tools are adopted on measured value | P1 | done | 11 | #164 |
-| [112-fast-cplat-test-job-shared-renders-and](specs/112-fast-cplat-test-job-shared-renders-and/spec.md) — Fast cplat test job: shared renders and sharding | P1 | done | 15 |  |
+| [112-fast-cplat-test-job-shared-renders-and](specs/112-fast-cplat-test-job-shared-renders-and/spec.md) — Fast cplat test job: shared renders and sharding | P1 | done | 14 |  |
 | [113-a-domain-model-core-in-cplat](specs/113-a-domain-model-core-in-cplat/spec.md) — A domain model core in cplat | P1 | done | 18 |  |
 | [114-the-platform-speaks-the-domain-model-5-0](specs/114-the-platform-speaks-the-domain-model-5-0/spec.md) — The platform speaks the domain model (5.0) | P1 | done | 67 |  |
 | [115-resources-are-named-typed-and-may-be](specs/115-resources-are-named-typed-and-may-be/spec.md) — Resources are named, typed and may be external | P1 | done | 18 |  |
@@ -176,7 +182,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [189-the-web-image-has-no-known-critical-cve](specs/189-the-web-image-has-no-known-critical-cve/spec.md) — The web image has no known critical CVE and the platform scans template images | P1 | done | 7 | #682 |
 | [190-promotion-respects-an-environment-limit](specs/190-promotion-respects-an-environment-limit/spec.md) — Promotion respects an environment limit in the spec | P1 | done | 7 | #688 |
 | [191-upgrades-are-tested-fast-across-skipped](specs/191-upgrades-are-tested-fast-across-skipped/spec.md) — Upgrades are tested fast, across skipped versions, and the database drill leaves the release gate | P1 | done | 8 | #400 |
-| [192-the-delivery-process-guides-the-person](specs/192-the-delivery-process-guides-the-person/spec.md) — The delivery process guides the person from triage to release | P1 | done | 10 |  |
+| [192-the-delivery-process-guides-the-person](specs/192-the-delivery-process-guides-the-person/spec.md) — The delivery process guides the person from triage to release | P1 | done | 9 |  |
 | [193-building-and-releasing-run-on-their-own](specs/193-building-and-releasing-run-on-their-own/spec.md) — Building and releasing run on their own and interrupt only to ask | P1 | done | 8 |  |
 | [194-a-system-ship-wait-returns-before-the](specs/194-a-system-ship-wait-returns-before-the/spec.md) — A system ship wait returns before the Bash limit | P1 | done | 4 |  |
 | [195-a-restored-copy-is-checked-without](specs/195-a-restored-copy-is-checked-without/spec.md) — A restored copy is checked without kubectl | P1 | done | 5 | #683 |
@@ -185,7 +191,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [198-a-platform-release-holds-main-through](specs/198-a-platform-release-holds-main-through/spec.md) — A platform release holds main through the merge lock | P1 | done | 9 |  |
 | [199-the-journey-15-seams](specs/199-the-journey-15-seams/spec.md) — The journey 15 seams | P1 | done | 5 |  |
 | [200-a-component-ship-runs-in-its-own-session](specs/200-a-component-ship-runs-in-its-own-session/spec.md) — A component ship runs in its own session | P1 | done | 7 |  |
-| [201-one-cluster-repo-places-environments-on](specs/201-one-cluster-repo-places-environments-on/spec.md) — One cluster repo places environments on several clusters | P1 | done | 12 |  |
+| [201-one-cluster-repo-places-environments-on](specs/201-one-cluster-repo-places-environments-on/spec.md) — One cluster repo places environments on several clusters | P1 | done | 10 |  |
 | [202-a-waiting-session-makes-no-model-calls](specs/202-a-waiting-session-makes-no-model-calls/spec.md) — A waiting session makes no model calls | P1 | done | 7 | #750 |
 | [203-the-journey-19-seams](specs/203-the-journey-19-seams/spec.md) — The journey 19 seams | P1 | done | 6 |  |
 | [204-service-java-on-spring-boot-4-cve-free](specs/204-service-java-on-spring-boot-4-cve-free/spec.md) — service-java on Spring Boot 4, CVE-free image | P1 | done | 7 | #709 |
@@ -208,6 +214,9 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [222-the-ux-step-is-measured-on-website-plans](specs/222-the-ux-step-is-measured-on-website-plans/spec.md) — The UX step is measured on website plans | P1 | done | 11 | #1059, #1060 |
 | [223-change-quality-fix-causes-and-attempts](specs/223-change-quality-fix-causes-and-attempts/spec.md) — Change quality: fix causes and attempts to done | P1 | done | 9 | #1099 |
 | [225-reader-docs-whose-samples-run-and-that](specs/225-reader-docs-whose-samples-run-and-that/spec.md) — Reader docs whose samples run and that read well | P1 | done | 12 |  |
+| [227-cluster-extras-hand-written-argo-cd](specs/227-cluster-extras-hand-written-argo-cd/spec.md) — Cluster extras (hand-written Argo CD applications) in a cluster repo | P1 | done | 9 |  |
+| [228-external-components-set-namespace-and](specs/228-external-components-set-namespace-and/spec.md) — External components set namespace and CRDs per environment | P1 | done | 9 |  |
+| [232-accepted-vulnerabilities-at-release](specs/232-accepted-vulnerabilities-at-release/spec.md) — Accepted vulnerabilities at release | P1 | done | 8 | #1224 |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |
 | [036-plans-are-approved-before-they-are-built](specs/036-plans-are-approved-before-they-are-built/spec.md) — Plans are approved before they are built | P2 | superseded | 4 |  |

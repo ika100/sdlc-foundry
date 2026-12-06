@@ -6,11 +6,11 @@ Seams: the spec 067 `repo` fixture (spec 007 approved, valid plan), `cplat.main`
 """
 import json
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
+import detached
 import runs
 import ship
 from ship200_support import BRANCH, SESSION_VARS, SPEC, WAIT_COMMAND, cli, detach, handoff_file, headless_line, interactive, procs  # noqa: F401
@@ -38,7 +38,8 @@ def test_detach_starts_the_headless_ship_as_its_own_process_ac_200_1(repo, procs
     assert rc == 0, out + err
     (spawned,) = p.spawned
     argv = spawned["argv"]
-    assert argv[0] == sys.executable and argv[2] == "headless" and argv[-1] == f"/component:ship {SPEC}"
+    prefix = detached.cplat_cmd()                       # #1148: a Python that outlives this process
+    assert argv[:len(prefix)] == prefix and argv[len(prefix)] == "headless" and argv[-1] == f"/component:ship {SPEC}"
     assert Path(spawned["cwd"]).resolve() == Path(repo).resolve()
     kw = spawned["kw"]
     assert kw["stdin"] == subprocess.DEVNULL and kw["start_new_session"] is True      # its own session: it outlives this one

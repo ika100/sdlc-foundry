@@ -61,6 +61,8 @@ class FakeGh:
             return "https://github.com/acme/shop-api/pull/7\n"
         if args[:2] == ["api", args[1]] and "/compare/" in args[1]:     # spec 167: the merge lock asks whether the branch is behind
             return "0\n"
+        if args[:2] == ["api", args[1]] and "/commits?" in args[1]:     # #1184: no squash of the PR on the base yet
+            return "[]"
         if args[:2] == ["pr", "view"] and "headRefOid" in args:
             return json.dumps({"headRefOid": SHA})
         if args[:2] == ["pr", "view"] and "baseRefName" in args:

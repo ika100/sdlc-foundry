@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Platform-owned (spec 095): helpers for scripts/deps.sh. Standard library only.
 
 Never edits uv.lock.
@@ -90,14 +89,16 @@ def constrain(pkg: str, ver: str) -> None:
     path = Path("pyproject.toml")
     text = path.read_text()
     entry = f"{normalize(pkg)}>={ver}"
-    header = re.search(r"^\[tool\.uv\][ \t]*(?:#.*)?$", text, re.M)
+    header = re.search(r"^\[tool\.uv\][ \t]*(?:#.*)?$", text, re.MULTILINE)
     if header is None:
         new = text.rstrip("\n") + f'\n\n[tool.uv]\nconstraint-dependencies = ["{entry}"]\n'
     else:
         body_start = header.end()
-        nxt = re.search(r"^\[", text[body_start:], re.M)
+        nxt = re.search(r"^\[", text[body_start:], re.MULTILINE)
         body_end = body_start + nxt.start() if nxt else len(text)
-        key = re.search(r"^constraint-dependencies[ \t]*=[ \t]*\[", text[body_start:body_end], re.M)
+        key = re.search(
+            r"^constraint-dependencies[ \t]*=[ \t]*\[", text[body_start:body_end], re.MULTILINE
+        )
         if key is None:
             new = text[:body_start] + f'\nconstraint-dependencies = ["{entry}"]' + text[body_start:]
         else:

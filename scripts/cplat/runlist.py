@@ -450,7 +450,8 @@ def shared_reads() -> Iterator[None]:
     with _store_lock:
         _sharing += 1
     try:
-        yield
+        with runs.share_status():
+            yield
     finally:
         with _store_lock:
             _sharing -= 1

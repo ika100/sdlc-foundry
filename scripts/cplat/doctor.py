@@ -269,7 +269,7 @@ def _effective_clusters(repo: Path) -> dict | None:
         eff = _load_module("cplat_doctor_cluster_render", repo / "scripts" / "render.py").effective()
     except Exception:  # noqa: BLE001  (an unreadable or invalid cluster.yaml: today's rows report it)
         return None
-    return eff if str(eff["clusters"][0]["tree"]).startswith("cluster/") else None
+    return eff if str(eff["clusters"][0]["tree"]).startswith(("rendered/", "cluster/")) else None
 
 
 CLUSTER_ITEM_FIX = "upgrade it outside the platform (a cluster prerequisite)"
@@ -347,6 +347,61 @@ def _cluster_system_rows(c: dict, ctx: str, bootstrap: str) -> list[dict]:
     return out
 
 
+def _extra_names(repo: Path, tree: str) -> list[str] | None:
+    """Names of the Application documents in `<tree>/extras/*.y*ml`; None when the tree has no `platform-extras` root (no extras rows)."""
+    import yaml
+    if not (repo / tree / "operators" / "platform-extras.yaml").is_file():
+        return None
+    names: list[str] = []
+    for f in sorted((repo / tree / "extras").glob("*.y*ml")):
+        try:
+            docs = list(yaml.safe_load_all(f.read_text()))
+        except (OSError, yaml.YAMLError):
+            continue
+        names += [str(d["metadata"]["name"]) for d in docs
+                  if isinstance(d, dict) and d.get("kind") == "Application" and isinstance(d.get("metadata"), dict) and d["metadata"].get("name")]
+    return sorted(set(names))
+
+
+def _extras_rows(repo: Path, cluster: str, tree: str, ctx: str) -> list[dict]:
+    """AC-227.7: each extra of a cluster with its sync and health, one warning per case (missing, state, second manager)."""
+    names = _extra_names(repo, tree)
+    if names is None:
+        return []
+    p = run(["kubectl", "--context", ctx, "-n", "argocd", "get", "applications", "-o", "json"], check=False, timeout=20)
+    try:
+        if p.returncode != 0:
+            raise ValueError("kubectl failed")
+        live = {str(i["metadata"]["name"]): i for i in json.loads(p.stdout)["items"]}
+    except (ValueError, KeyError, TypeError):
+        return [check(WARN, f"extras ({cluster})", f"cannot read the Argo CD applications in the context {ctx}",
+                      f"kubectl --context {ctx} -n argocd get applications")]
+    if not names:
+        return [check(OK, f"extras ({cluster})", "none")]
+    out = []
+    for n in names:
+        name = f"extra {n} ({cluster})"
+        if n not in live:
+            out.append(check(WARN, name, f"not in the cluster: no application {n} in the context {ctx}",
+                             f"kubectl --context {ctx} -n argocd get application platform-extras -o yaml"))
+            continue
+        status = live[n].get("status") or {}
+        sync = (status.get("sync") or {}).get("status")
+        health = (status.get("health") or {}).get("status")
+        others = sorted(o for o, item in live.items() if o not in ("platform-extras", n) and any(
+            r.get("group") == "argoproj.io" and r.get("kind") == "Application" and r.get("namespace") == "argocd" and r.get("name") == n
+            for r in ((item.get("status") or {}).get("resources") or [])))
+        if (sync, health) == ("Synced", "Healthy") and not others:
+            out.append(check(OK, name, "Synced, Healthy"))
+            continue
+        if (sync, health) != ("Synced", "Healthy"):
+            out.append(check(WARN, name, f"{sync or '?'}, {health or '?'}", f"kubectl --context {ctx} -n argocd get application {n} -o yaml"))
+        if others:
+            out.append(check(WARN, name, f"also managed by the Argo CD application {', '.join(others)}",
+                             f'take {n} out of the repo the other application syncs (docs/CLUSTERS.md, "Adopt a running application")'))
+    return out
+
+
 def check_clusters(repo: Path, eff: dict, contexts: dict[str, str] | None) -> list[dict]:
     """AC-201.10: per cluster its Kubernetes, Argo CD, gateway, operator and system rows, then one warning per differing item."""
     known: dict[str, str] = {}
@@ -379,6 +434,7 @@ def check_clusters(repo: Path, eff: dict, contexts: dict[str, str] | None) -> li
             out.append(check(WARN, f"operators ({name})", f"the versions of platform release {c['release']} are unreadable",
                              "devbox run render"))
         out += _cluster_system_rows(c, ctx, bootstrap)
+        out += _extras_rows(repo, name, str(c["tree"]), ctx)
     if len(facts) >= 2:
         for item in ("kubernetes", "argo cd", "gateway"):
             key = (lambda v: ".".join(v.split(".")[:2])) if item != "gateway" else (lambda v: v)
@@ -437,6 +493,7 @@ def check_cluster(repo: Path, contexts: dict[str, str] | None = None) -> list[di
             out.append(check(OK, name, f"system-{s}: Synced, Healthy"))
         else:
             out.append(check(WARN, name, f"system-{s}: {sync or '?'}, {health or '?'}", f"kubectl -n argocd get application system-{s} -o yaml"))
+    out += _extras_rows(repo, str(data.get("cluster") or repo.name), "rendered", ctx)
     return out
 
 

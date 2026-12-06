@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 import yaml
-from ruamel.yaml.comments import CommentedMap
+from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 import core
 import gitops
@@ -57,11 +57,21 @@ def build_parser() -> argparse.ArgumentParser:
 
 # ---------------- new ----------------
 
+def token_fix(org: str, name: str) -> list[str]:
+    """The exact fix for a missing SYSTEMS_TOKEN (#1181): a prefilled fine-grained token link, the repos to select, the `gh secret set`."""
+    link = (f"https://github.com/settings/personal-access-tokens/new?name={name}-SYSTEMS_TOKEN&target_name={org}"
+            "&contents=read&expires_in=366")
+    return [f"create a fine-grained token: {link}",
+            "under Repository access choose 'Only select repositories' and select every system gitops repo of the cluster (Contents: read)",
+            f"gh secret set SYSTEMS_TOKEN -R {org}/{name}"]
+
+
 def _new_steps(org: str, name: str, operators: bool = False) -> list[str]:
     return [
         f"cd {name}",
         *([] if operators else ["list the operators the cluster installs in cluster.yaml (operators: [...]) and run devbox run render"]),
-        f"let CI read the systems: gh secret set SYSTEMS_TOKEN -R {org}/{name} (a fine-grained token with Contents: read on the system repos)",
+        f"let CI read the systems: gh secret set SYSTEMS_TOKEN -R {org}/{name} (a fine-grained token with Contents: read on the system repos; "
+        f"create it at {token_fix(org, name)[0].split(': ', 1)[1]} and select the system repos)",
         "/cluster:add <owner>/<system-gitops-repo> for each system",
         "once per cluster: KUBE_CONTEXT=<ctx> REPO_TOKEN=<read-only token> devbox run bootstrap (local: devbox run cluster-up)",
     ]
@@ -187,8 +197,9 @@ def _block(m: CommentedMap) -> CommentedMap:
     return m
 
 
-def _edit(repo: Path, change) -> str:
-    """Apply `change(systems)` to cluster.yaml with comments preserved; returns the original text."""
+def _edit(repo: Path, change, operators: list[str] = ()) -> str:
+    """Apply `change(systems)` to cluster.yaml with comments preserved; `operators` are appended to the operators list;
+    returns the original text."""
     path = repo / "cluster.yaml"
     original = path.read_text()
     y = gitops._yaml()
@@ -198,6 +209,13 @@ def _edit(repo: Path, change) -> str:
         systems = CommentedMap()
         data["systems"] = systems
     change(systems)
+    if operators:
+        listed = data.get("operators")
+        if not isinstance(listed, CommentedSeq):
+            listed = CommentedSeq(listed or [])
+            data["operators"] = listed
+        listed.extend(o for o in operators if o not in listed)
+        listed.fa.set_block_style()
     if systems:
         _block(systems)
     else:
@@ -218,16 +236,22 @@ def _render(repo: Path, original: str) -> None:
 def _pr(repo: Path, branch: str, title: str, body: str) -> str:
     title = pr_rules.fit(title)
     run(["git", "checkout", "-q", "-b", branch], cwd=repo)
-    run(["git", "add", "cluster.yaml", "cluster"], cwd=repo)
+    tree = [p for p in ("rendered", "cluster") if (repo / p).exists() or run(["git", "ls-files", "--", p], cwd=repo).stdout.strip()]
+    run(["git", "add", "-A", "--", "cluster.yaml", *tree], cwd=repo)
     run(["git", *core.git_identity(repo), "commit", "-q", "-s", "-m", title], cwd=repo)
     run(["git", "push", "-q", "-u", "origin", branch], cwd=repo)
     out = run(["gh", "pr", "create", "--base", "main", "--title", title, "--body", body], cwd=repo).stdout.strip().splitlines()
     return out[-1] if out else ""
 
 
-def _preflight(repo: Path, system: str, slug: str) -> None:
+_MISSING_OP = re.compile(r"^\S+ \(\w+\): needs (\S+), which cluster\.yaml does not list in operators$")
+
+
+def _preflight(repo: Path, system: str, slug: str) -> list[str]:
     """Run this cluster repo's own check (`scripts/check.py`, the CI job) with the system added, then put cluster.yaml back:
-    a system the check rejects is not registered, and no PR is opened for it (#263). Problems of other systems do not stop it."""
+    a system the check rejects is not registered, and no PR is opened for it (#263). Problems of other systems do not stop it.
+    Returns the operators to add to cluster.yaml: when operators missing from its list are the only failures, they are
+    not an error but part of the same PR (#1180)."""
     entry = lambda s: s.__setitem__(system, _block(CommentedMap([("repo", slug)])))   # noqa: E731
     original = _edit(repo, entry)
     try:
@@ -236,9 +260,30 @@ def _preflight(repo: Path, system: str, slug: str) -> None:
         (repo / "cluster.yaml").write_text(original)
     mine = re.compile(rf"^ERROR: {re.escape(system)}[ :(]")
     errs = [ln.removeprefix("ERROR: ") for ln in (res.stdout or "").splitlines() if mine.match(ln)]
+    missing = [m.group(1) for m in map(_MISSING_OP.match, errs) if m]
+    if errs and len(missing) == len(errs):
+        return list(dict.fromkeys(missing))
     if errs:
         raise PlatformError(f"{system} ({slug}) fails this cluster's check, nothing was changed:\n  " + "\n  ".join(errs),
                             hint=f"fix it in {slug} (or list the missing operators in cluster.yaml), then run cluster add again")
+    return []
+
+
+def _require_token(repo: Path) -> None:
+    """CI's check job reads the systems with the repo secret SYSTEMS_TOKEN: without it the PR fails (#1181). Refuse before any PR.
+    When gh cannot list secrets (no access, offline) the answer is unknown and nothing is refused."""
+    try:
+        name = (yaml.safe_load((repo / "cluster.yaml").read_text()) or {}).get("cluster")
+    except (OSError, yaml.YAMLError, AttributeError):
+        return
+    org = _org_of(repo)
+    if not (org and isinstance(name, str) and name):
+        return
+    res = run(["gh", "secret", "list", "-R", f"{org}/{name}"], check=False)
+    if res.returncode != 0 or any(ln.split()[:1] == ["SYSTEMS_TOKEN"] for ln in (res.stdout or "").splitlines()):
+        return
+    raise PlatformError(f"{org}/{name} has no SYSTEMS_TOKEN secret, so CI's check of the registered systems would fail; nothing was changed",
+                        hint="; then ".join(token_fix(org, name)) + "; then run cluster add again")
 
 
 def cmd_add(ns: argparse.Namespace) -> Report:
@@ -263,20 +308,26 @@ def cmd_add(ns: argparse.Namespace) -> Report:
     org = _org_of(repo)
     if org and slug.split("/")[0] != org:
         raise PlatformError(f"{slug} is outside org '{org}'", hint=f"Argo CD reads only https://github.com/{org}")
+    _require_token(repo)
     title = f"feat(cluster): install {system} from {slug}"
     r = Report(title=f"Register system {system} ({slug})")
-    _preflight(repo, system, slug)
-    steps = [f"checked {system} against this cluster (scripts/check.py): no problems",
-             f"add systems.{system}: {{repo: {slug}}} to cluster.yaml", "run uv run scripts/render.py (cluster/systems/" + system + ".yaml)",
+    ops = _preflight(repo, system, slug)
+    steps = [f"checked {system} against this cluster (scripts/check.py): "
+             + (f"will also add operators: {', '.join(ops)}" if ops else "no problems"),
+             f"add systems.{system}: {{repo: {slug}}} to cluster.yaml" + (f" and operators {', '.join(ops)}" if ops else ""), "run uv run scripts/render.py (rendered/systems/" + system + ".yaml)",
              f"[outward] branch cluster/add-{system}, commit '{title}' (signed off), push and open one PR"]
     r.next_steps = [f"merge it: Argo CD then syncs {slug}'s bootstrap/; the CI check names any operator the system still needs"]
     if ns.dry_run:
         r.will_do = steps
         return r
-    original = _edit(repo, lambda s: s.__setitem__(system, _block(CommentedMap([("repo", slug)]))))
+    original = _edit(repo, lambda s: s.__setitem__(system, _block(CommentedMap([("repo", slug)]))), ops)
     _render(repo, original)
-    url = _pr(repo, f"cluster/add-{system}", title, f"Registers system `{system}` ({slug}) in cluster.yaml and renders its Argo CD application.")
-    r.did = [steps[0], f"added systems.{system} to cluster.yaml and rendered cluster/", f"opened {url}"]
+    body = f"Registers system `{system}` ({slug}) in cluster.yaml and renders its Argo CD application."
+    if ops:
+        body += f"\n\nAlso adds the operators the system needs to `operators`: {', '.join(ops)}."
+    url = _pr(repo, f"cluster/add-{system}", title, body)
+    r.did = [steps[0], f"added systems.{system}" + (f" and operators {', '.join(ops)}" if ops else "") + " to cluster.yaml and rendered rendered/",
+             f"opened {url}"]
     r.data = {"system": system, "pr": url}
     return r
 
@@ -294,13 +345,13 @@ def cmd_remove(ns: argparse.Namespace) -> Report:
     title = f"feat(cluster): remove {system}"
     r = Report(title=f"Remove system {system}")
     if ns.dry_run:
-        r.will_do = [f"remove systems.{system} from cluster.yaml", f"run uv run scripts/render.py (cluster/systems/{system}.yaml disappears)",
+        r.will_do = [f"remove systems.{system} from cluster.yaml", f"run uv run scripts/render.py (rendered/systems/{system}.yaml disappears)",
                      f"[outward] branch cluster/remove-{system}, commit '{title}' (signed off), push and open one PR", kept]
         return r
     original = _edit(repo, lambda s: s.pop(system))
     _render(repo, original)
     url = _pr(repo, f"cluster/remove-{system}", title, f"Removes system `{system}` and its Argo CD application.\n\n{kept}")
-    r.did = [f"removed systems.{system} from cluster.yaml and rendered cluster/", f"opened {url}", kept]
+    r.did = [f"removed systems.{system} from cluster.yaml and rendered rendered/", f"opened {url}", kept]
     r.data = {"system": system, "pr": url}
     return r
 

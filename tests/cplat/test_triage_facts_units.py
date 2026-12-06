@@ -32,7 +32,7 @@ def test_new_since_follows_the_newest_writer_comment():
 def test_status_and_handled_order():
     spec = SimpleNamespace(id="176-x", number="176", status="approved", meta={"tracks": [5]})
     issue = {"number": 5, "labels": [], "comments": [c("me", "OWNER", "2026-11-01T00:00:00Z", "Duplicate of #9")]}
-    prs = [{"number": 4, "title": "t #5", "body": "", "url": "u"}, {"number": 6, "title": "#50", "body": "", "url": "v"}]
+    prs = [{"number": 4, "title": "fix: t, closes #5", "body": "", "url": "u"}, {"number": 7, "title": "docs: journey", "body": "open: #5, #8", "url": "w"}, {"number": 6, "title": "#50", "body": "", "url": "v"}]
     st = tf.status(issue, [spec], {9}, prs)
     assert st["duplicate_of"] == 9 and [p["number"] for p in st["merged_prs"]] == [4]
     assert tf.handled(st)["line"] == "in spec 176 (approved)"

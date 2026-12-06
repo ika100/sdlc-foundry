@@ -71,7 +71,7 @@ def test_ac_125_1_the_detect_shape_script_finds_a_cluster_repo(repo):  # AC-125.
     det = lambda: subprocess.run(["bash", str(ROOT / "scripts" / "detect-shape.sh"), str(repo)], capture_output=True, text=True)   # noqa: E731
     assert det().stdout.strip() == "cluster-gitops"                 # through _src_path
     (repo / ".copier-answers.yml").unlink()
-    assert det().stdout.strip() == "cluster-gitops"                 # through the sniff (cluster.yaml + cluster/operators-root.yaml)
+    assert det().stdout.strip() == "cluster-gitops"                 # through the sniff (cluster.yaml + rendered/operators-root.yaml)
 
 
 def test_ac_125_1_component_commands_do_not_apply_to_a_cluster_repo(repo):  # AC-125.1
@@ -144,9 +144,9 @@ def test_ac_125_16_the_e2e_workflow_runs_the_cluster_script():  # AC-125.16
 def test_ac_125_17_a_copy_with_defaults_has_nothing_to_render(repo):  # AC-125.17
     p = render(repo, None, "--check")
     assert p.returncode == 0 and p.stdout.strip() == "OK: up to date", p.stdout + p.stderr
-    before = {f.relative_to(repo).as_posix(): f.read_bytes() for f in (repo / "cluster").rglob("*") if f.is_file()}
+    before = {f.relative_to(repo).as_posix(): f.read_bytes() for f in (repo / "rendered").rglob("*") if f.is_file()}
     assert render(repo).returncode == 0
-    assert {f.relative_to(repo).as_posix(): f.read_bytes() for f in (repo / "cluster").rglob("*") if f.is_file()} == before
+    assert {f.relative_to(repo).as_posix(): f.read_bytes() for f in (repo / "rendered").rglob("*") if f.is_file()} == before
 
 
 def test_ac_125_17_a_copy_with_defaults_passes_check_with_no_systems(repo):  # AC-125.17
@@ -165,7 +165,7 @@ def test_ac_125_17_the_system_renderer_link_is_a_regular_file_with_the_systems_c
 def test_ac_125_17_the_manifests_build_with_kustomize_and_pass_kubeconform(repo):  # AC-125.17
     if not shutil.which("kustomize") or not shutil.which("kubeconform"):
         pytest.skip("kustomize or kubeconform is not installed")
-    built = subprocess.run(["kustomize", "build", "cluster"], cwd=repo, capture_output=True, text=True)
+    built = subprocess.run(["kustomize", "build", "rendered"], cwd=repo, capture_output=True, text=True)
     assert built.returncode == 0, built.stderr
     conf = subprocess.run(["kubeconform", "-strict", "-ignore-missing-schemas", "-"], input=built.stdout, capture_output=True, text=True)
     assert conf.returncode == 0, conf.stdout + conf.stderr
@@ -239,12 +239,12 @@ def test_the_update_re_renders_a_cluster_repos_output_and_names_the_files(shared
     update = mod("update")
     repo = cluster_repo(shared_renders, tmp_path / "c")
     render_ok(repo, "cluster: home\nowner: acme\noperators: [kyverno]\nsystems: {}\n")
-    app = repo / "cluster" / "operators" / "kyverno.yaml"
+    app = repo / "rendered" / "operators" / "kyverno.yaml"
     fresh = app.read_text()
     app.write_text(fresh.replace("operator-kyverno", "operator-kyverno-stale"))   # what an older renderer wrote
     written: set[str] = set()
     assert update.rerender_cluster(repo, written) == 1
-    assert app.read_text() == fresh and written == {"cluster/operators/kyverno.yaml"}
+    assert app.read_text() == fresh and written == {"rendered/operators/kyverno.yaml"}
     assert update.rerender_cluster(repo, written := set()) == 0 and written == set()
 
 

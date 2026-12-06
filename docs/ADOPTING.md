@@ -170,6 +170,25 @@ If you also want skeleton updates (CI workflow, devbox recipes, Dockerfile, CLAU
 
 Later runs are the same: `/platform:update` (optionally `--ref <platform-tag>`).
 
+### Tests outside `tests/`
+
+cplat looks for tests where the repo's shape keeps them, for example `tests/**/*.py` for a Python service. `cplat spec trace`, the acceptance-test integrity check (`cplat spec test-diff`), `cplat component build tests` and the mutation check all search there. When your tests live elsewhere, for example in a uv workspace with `app/tests/` and `prototype/tests/`, list them in the committed `.platform-settings.yml`:
+
+<!-- sample: illustration -->
+```yaml
+test_globs: ["app/tests/**/*.py", "prototype/tests/**/*.py"]
+```
+
+The value is a non-empty list of glob patterns relative to the repo root. It replaces the shape's globs; anything else is refused with one line. `cplat shape` prints the globs in effect as `test_globs` and their origin as `test_globs_source`.
+
+The setting does not change what the `test` and `test-fast` recipes run: pytest takes its paths from your `pyproject.toml`. Set them there too:
+
+<!-- sample: illustration -->
+```toml
+[tool.pytest.ini_options]
+testpaths = ["app/tests", "prototype/tests"]
+```
+
 ---
 
 ## Migrating a website repo (Next.js)
@@ -287,7 +306,7 @@ As built in 4.7.0, in the platform's own names:
 
 [Specs](GLOSSARY.md#spec), plans and builds can run without anyone at the keyboard (`claude -p`, `/loop`, `/schedule`, CI). Five things differ from an interactive session:
 
-- **Background agents:** headless Claude Code stops background subagents after 600 s ("Background tasks still running after 600s; terminating"). `/system:ship` runs its repo agents in the foreground, so it is not affected. For your own long headless runs set `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`.
+- **Background agents:** headless Claude Code stops background subagents after 600 s ("Background tasks still running after 600s; terminating"). `/system:ship` ships each repo in its own session, so it is not affected. For your own long headless runs set `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`.
 - **Permissions:** nobody answers prompts, so run with `--permission-mode acceptEdits` plus the template allowlist, or `bypassPermissions` in a throwaway workspace.
 - **Workspace trust:** in a workspace that was never opened interactively, Claude Code ignores the project's `permissions.allow` list but still applies its `ask` list. Open the repo once interactively (accept the trust dialog) to use the template allowlist.
 - **Pull requests:** `gh pr create` is in the `ask` list on purpose. Unattended pipelines push the branch and end with the exact `gh pr create` command to run. `/component:ship` is the exception: `cplat component ship` pushes the spec's feature branch, opens the PR and merges it after green CI itself ([ADR-028](adr/028-unattended-delivery-without-branch-protection.md)).

@@ -8,8 +8,8 @@ It needs no branch protection or auto-merge, so it works for private repos on Gi
                                          (--unit: a unit session's start; first the shape, last the unit line and its briefing, spec 211)
                                          (--system-dir: /system:ship only, links the run to a system ship, spec 097)
   cplat component ship status [--json]             the state of the current run
-  cplat component ship unit [--json]               in a unit session ($CPLAT_UNIT): the shape, where the run stands, is the unit
-                                         at its checkpoint, and its briefing (specs 131, 211)
+  cplat component ship unit [--brief] [--json]     in a unit session ($CPLAT_UNIT): the shape, where the run stands, is the unit
+                                         at its checkpoint; --brief adds its briefing (specs 131, 211; --json always has it)
   cplat component ship phase <phase>               record progress (plan, build, pr, land, deploy, done)
   cplat component ship pr --title T --body-file F [--no-spec]   check the title and the spec rule, run `devbox run ci`, push and open (or reuse) its PR
   cplat component ship gitops prepare <task>       a checkout of a gitops task's repo on spec/<spec>-<task> (spec 076)
@@ -88,6 +88,12 @@ def sleep(seconds: float) -> None:   # tests replace this
 
 def now() -> float:                   # tests replace this
     return time.time()
+
+
+def wait_clock() -> float:
+    """`now()` without the time slept out GitHub rate limits: the clock of every CI grace period and timeout, so a wait for
+    the API's reset never uses them up (#1152)."""
+    return now() - core.rate_waited()
 
 
 def say(line: str) -> None:           # progress while waiting (tests replace this)
@@ -176,7 +182,7 @@ def next_step(st: dict) -> str:
     }[phase]
 
 
-def describe(st: dict, repo: Path | None = None, next: bool = True) -> str:  # noqa: A002  (the contract names the keyword)
+def describe(st: dict, repo: Path | None = None, next: bool = True, answers: bool = True) -> str:  # noqa: A002  (the contract names the keyword)
     lines = [f"ship {st['spec']}: phase {st['phase']}" + (f" — ESCALATED: {st['escalated']}" if st.get("escalated") else "")]
     lines.append(f"  session: {st['owner']}" if st.get("owner")
                  else f"  session: none (resume with /component:ship {st['spec']} to own the run)")
@@ -194,7 +200,7 @@ def describe(st: dict, repo: Path | None = None, next: bool = True) -> str:  # n
         lines.append(f"  CI fix rounds: {st['fix_rounds']}")
     if st.get("headless") and os.environ.get("CPLAT_HEADLESS") != "1":   # a session of the run itself never hands off (#757)
         lines.append(f"  run process: pid {st['headless'].get('pid')}, log {st['headless'].get('log')}")
-    if st.get("answers"):
+    if answers and st.get("answers"):
         lines.append(f"  answer from the {st['answers'][-1].get('from') or 'system ship'}: {st['answers'][-1]['text']}")
     if repo is not None:
         lines += resume_lines(repo, st)
@@ -230,6 +236,26 @@ def _record_shape(st: dict) -> None:
         runs.set_section(st.get("run_id"), "shape", st["shape"])
 
 
+def _resume_escalated(repo: Path, st: dict, parent: str | None) -> None:
+    """Spec 087: a resumed escalated run is a new run that `resumes` the escalated one; the escalation is cleared, so the
+    new run's end record (done, or a new escalation) is the run's state (#1236: also when a step command resumes it)."""
+    st["resumed_from"] = {"reason": st["escalated"], "cause": st.get("cause")}   # #856: re-check it, never repeat it
+    old = st.get("run_id")
+    st["run_id"] = runs.start("ship", repo=runs.repo_slug(repo), spec=st["spec"], resumes=old, parent=parent)
+    st["recorded"] = False
+    st.pop("escalated", None)
+    st.pop("cause", None)
+
+
+def _resume_step(repo: Path, st: dict, step: str) -> None:
+    """#1236: `ship land` or `ship deploy` run on an escalated run resume it (the escalation names them as the way on), so
+    a run that finishes this way ends `done` and is no longer listed as stopped."""
+    if st.get("escalated") and st.get("phase") != "done":
+        say(f"resuming the escalated run of {st['spec']} with `cplat component ship {step}`")
+        _resume_escalated(repo, st, (st.get("product") or {}).get("run_id"))
+        save_state(repo, st)
+
+
 def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, product: Path | None = None,
           budget_options: list[str] | dict | None = None, *, detach: bool = False) -> dict:
     import shapecmd
@@ -252,11 +278,7 @@ def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, pro
         say(f"resuming the escalated run of {sp.id} (phase {st['phase']}) from its archived state")
     if st and st["spec"] == sp.id:
         if st.get("escalated"):                # spec 087: a resumed escalated run is a new run
-            st["resumed_from"] = {"reason": st["escalated"], "cause": st.get("cause")}   # #856: re-check it, never repeat it
-            old = st.get("run_id")
-            st["run_id"] = runs.start("ship", repo=runs.repo_slug(repo), spec=st["spec"], resumes=old,
-                                      parent=link["run_id"] if link else None)
-            st["recorded"] = False
+            _resume_escalated(repo, st, link["run_id"] if link else None)
         if link:
             st["product"] = link
         if merge is not None and bool(st.get("merge", True)) != merge:   # #703: a hold needed a hand edit of the state
@@ -264,6 +286,10 @@ def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, pro
             say("this run now merges its PR after green CI" if merge else "this run now stops at a green PR (--no-merge): you merge")
         st.pop("escalated", None)              # a re-run after an escalation resumes where it stopped
         st.pop("cause", None)
+        if not detach and st.get("headless") and os.environ.get("CPLAT_HEADLESS") != "1":
+            import ship_handoff                # #1149: an in-session takeover ends the hand-off to a process that is gone
+            if not ship_handoff.alive(st["headless"].get("pid")):
+                st.pop("headless")
         st.pop("questions", None)
         if not detach and (answer := (os.environ.get("CPLAT_SHIP_ANSWER") or "").strip()):
             answers = st.setdefault("answers", [])
@@ -467,7 +493,10 @@ def escalate(repo: Path, reason: str, cause: str | None = None, *, command: str 
     cause, message = _coerce_cause(cause)
     if message:
         report.append(message)
-    if cause == "unknown":                     # AC-088.15: a missing or unknown cause is classified by the reason
+    if (denied := escalation_rules.denial(cause, reason)) is not None:   # #1209: the allowlist is the platform's
+        cause = denied.cause
+        report.append(escalation_rules.message(denied))
+    elif cause == "unknown":                     # AC-088.15: a missing or unknown cause is classified by the reason
         classified = escalation_rules.message(escalation_rules.resolve(None, reason))
         if classified:
             report.append(classified)
@@ -936,8 +965,8 @@ class CheckWatch:
             self.concluded_since = None
         elif absent:
             if self.concluded_since is None:
-                self.concluded_since = now()
-            if now() - self.concluded_since > NO_CHECKS_GRACE:
+                self.concluded_since = wait_clock()
+            if wait_clock() - self.concluded_since > NO_CHECKS_GRACE:
                 for n in [n for n in absent if not self.expected[n] and n not in buckets]:
                     say(f"  {n} did not run on {(self.head or '')[:7]}: not expected")
                     del self.expected[n]
@@ -1089,8 +1118,8 @@ class CheckWatch:
             self.no_pr_run_since = None
             return False
         if self.no_pr_run_since is None:
-            self.no_pr_run_since = now()
-        elif now() - self.no_pr_run_since > NO_CHECKS_GRACE:
+            self.no_pr_run_since = wait_clock()
+        elif wait_clock() - self.no_pr_run_since > NO_CHECKS_GRACE:
             if self.conflicting():       # #863: GitHub creates no pull_request run for a conflicting PR; the runner is fine
                 raise _conflicting(self)
             raise NoChecks(f"no pull_request workflow run was created on {(self.head or '')[:7]} of {self.pr} after "
@@ -1098,6 +1127,11 @@ class CheckWatch:
                            hint="is a runner online and is the workflow's trigger met? Merging without CI is never done "
                                 "automatically")
         return True
+
+    def awaiting_approval(self) -> int:
+        """#1238: how many runs of the head commit wait for approval (`action_required`: a fork PR's runs, or runs held by environment protection rules)."""
+        return len({r["databaseId"] for r in self.all_head_runs
+                    if r.get("databaseId") and "action_required" in (r.get("status"), r.get("conclusion"))})
 
     def _runs_pending(self) -> bool:
         """A workflow run of the head commit that has not completed: a queued run reports no checks at all, so the
@@ -1230,18 +1264,18 @@ class CheckWatch:
             if running or not all(c.get("state") in QUEUED for c in cs):
                 self.queued_since.pop(r, None)
                 continue
-            since = self.queued_since.setdefault(r, now())
-            if now() - since <= self.queue_timeout:
+            since = self.queued_since.setdefault(r, wait_clock())
+            if wait_clock() - since <= self.queue_timeout:
                 continue
             if self.healed.get(r, ("",))[0] == "queued":
                 labels = runner_labels(slug, rid) or "?"
-                raise PlatformError(f"jobs of run {rid} ({slug}) queued for {int(now() - since)}s again after a cancel "
+                raise PlatformError(f"jobs of run {rid} ({slug}) queued for {int(wait_clock() - since)}s again after a cancel "
                                     f"and rerun: the runner set {labels} picks up no jobs",
                                     hint="check the ARC listener and runner pods of that scale set; escalate")
             if not budget.allow_rerun(self.run_id):
                 self.refused, self.refused_checks = budget.REFUSED_RERUN, cs
                 continue
-            say(f"  rerun    run {rid}: only queued jobs for {int(now() - since)}s (cancel + rerun)")
+            say(f"  rerun    run {rid}: only queued jobs for {int(wait_clock() - since)}s (cancel + rerun)")
             cancel_and_rerun(self.repo, slug, rid)
             runs.rerun(self.run_id, ", ".join(sorted(c["name"] for c in cs)), "stuck")
             self.healed[r] = ("queued", now())
@@ -1267,6 +1301,10 @@ def cancel_and_rerun(repo: Path, slug: str, rid: str, wait: float = 120) -> None
 
 class NoChecks(PlatformError):
     """No check was reported within the grace period (spec 087: told apart by type, not by message)."""
+
+
+class AwaitingApproval(NoChecks):
+    """The head's runs wait for approval (`action_required`: a fork PR's runs, or environment protection rules), so no check is reported (#1238)."""
 
 
 class Conflicting(PlatformError):
@@ -1298,16 +1336,18 @@ def pr_workflows(repo: Path) -> bool:
 
 def wait_checks(watch: CheckWatch, timeout: float, interval: float) -> tuple[str, list[dict], list[dict]]:
     """Poll until every check concluded or one is red. A PR without any check, or one that conflicts with its base, is
-    never green."""
-    begin = now()
+    never green. Time slept out a GitHub rate limit counts towards neither the grace period nor the timeout, and a poll
+    during which such a wait happened is read again before anything is reported (#1152)."""
+    begin = wait_clock()
     seen = False
     blind = 0.0                           # #356: seconds gh could not be asked; they do not count towards NO_CHECKS_GRACE
     backoff = interval
     while True:
+        paused = core.rate_waited()
         try:
             status, cs, failed = watch.poll()
         except GhError as e:
-            if now() - begin > timeout:
+            if wait_clock() - begin > timeout:
                 raise
             say(f"  gh error {e}; retrying in {int(backoff)}s")
             sleep(backoff)
@@ -1315,13 +1355,21 @@ def wait_checks(watch: CheckWatch, timeout: float, interval: float) -> tuple[str
             backoff = min(backoff * 2, NO_CHECKS_GRACE)
             continue
         backoff = interval
+        if core.rate_waited() > paused:   # #1152: the answer straddles a rate-limit wait; read the checks again first
+            say(f"  waited {int(core.rate_waited() - paused)}s for GitHub's rate limit; reading the checks again")
+            continue
         seen = seen or bool(cs)
         if status == "green" and watch.conflicting():
             raise _conflicting(watch)
         if status != "pending":
             runs.ci_round(watch.run_id)
             return status, cs, failed
-        waited = now() - begin
+        waited = wait_clock() - begin
+        held = watch.awaiting_approval()
+        if not cs and held:                  # #1238: nothing runs until a maintainer approves them; say so at once
+            raise AwaitingApproval(f"{held} run(s) wait for approval: approve them in Actions",
+                                   hint=f"{watch.pr}: a fork PR's runs, or runs held by an environment's protection rules, "
+                                        "report no check until approved; run the command again after")
         if not cs and not seen and waited - blind > NO_CHECKS_GRACE:     # once checks were seen, an empty answer is a gh hiccup (#370)
             if watch.conflicting():
                 raise _conflicting(watch)
@@ -1447,6 +1495,7 @@ def land(repo: Path, timeout: float, interval: float, queue_timeout: float = QUE
     gitops PRs, then the PR (unless --no-merge). Returns (merged_or_green, report lines)."""
     import merge_lock
     st = require_state(repo)
+    _resume_step(repo, st, "land")
     pr = st.get("pr")
     if not pr:
         raise PlatformError("the run has no PR yet", hint="cplat component ship pr --title <title> --body-file .pr-body.md")
@@ -1883,9 +1932,11 @@ def dev_namespace(repo: Path, apps: list[str], svc: str) -> str:
         for slug in apps:
             for a in smoke._app_dirs(slug, repo)[0] or []:
                 doc = smoke._read(slug, f"applications/{a}/system.yaml", repo)
-                comps = model.build(doc, a).components if isinstance(doc, dict) else ()
-                if any(c.repo == me or c.name == svc for c in comps):
-                    return f"{a}-dev"
+                built = model.build(doc, a) if isinstance(doc, dict) else None
+                hit = next((c for c in built.components if c.repo == me or c.name == svc), None) if built else None
+                if built and hit:
+                    dev = next((i.namespace for i in built.instances if i.component == hit.name and i.environment == "dev"), None)
+                    return dev or f"{a}-dev"
     except Exception:  # noqa: BLE001
         pass
     return f"{svc}-dev"
@@ -1900,6 +1951,7 @@ def deploy(repo: Path, timeout: float, interval: float, context: str | None,
     st = require_state(repo)
     if st["phase"] == "done":
         return True, ["already done"]
+    _resume_step(repo, st, "deploy")
     if st.get("shape") == "platform" or (not st.get("shape") and shapecmd.resolve(repo) == "platform"):
         # spec 123: nothing to deploy; no kube context, pin PR, Argo, smoke or staging
         st["smoke"] = {"outcome": "not-run", "row": "not deployable", "reason": "not deployable (platform)"}
@@ -2346,18 +2398,18 @@ def _unit_tail(repo: Path, unit: str, command: str, data: dict | None) -> dict:
     return {"lines": lines, "commit": commit, "why": why, "next": nxt, "briefing": text, "reason": reason}
 
 
-def _print_unit(repo: Path, unit: str, head: list[str], tail: dict) -> None:
-    """Print the parts of a unit start in their order, then set the unit-start marker."""
+def _print_unit(repo: Path, unit: str, head: list[str], tail: dict, brief: bool = True) -> None:
+    """Print the parts of a unit start in their order (the briefing only with `brief`), then set the unit-start marker."""
     text, reason = tail["briefing"], tail["reason"]
     last = text.rstrip("\n") if text is not None else \
         f"briefing unavailable: {reason}; read the build instructions and the unit-mode reference in full"
-    print("\n".join([*head, *tail["lines"], "", last]))
+    print("\n".join([*head, *tail["lines"], *(["", last] if brief else [])]))
     runs.unit_started(repo, unit)
 
 
-def unit_command(repo: Path, as_json: bool) -> int:
+def unit_command(repo: Path, as_json: bool, brief: bool = False) -> int:
     """`ship unit`: the shape, where the run stands, whether the session's own unit ($CPLAT_UNIT) reached its checkpoint,
-    and its briefing (specs 131, 211). Read-only apart from the unit-start marker."""
+    and with `brief` its briefing (specs 131, 211; once per session, j35). Read-only apart from the unit-start marker."""
     import briefing
     import shapecmd
     unit = os.environ.get("CPLAT_UNIT")
@@ -2384,7 +2436,7 @@ def unit_command(repo: Path, as_json: bool) -> int:
     if data is not None:
         status = (describe(st, repo).splitlines() if st and st.get("spec") == data["spec"]
                   else [f"build {data['spec']}:", *units.describe_lines(repo)])
-    _print_unit(repo, unit, ["shape: " + json.dumps(shape), *status], tail)
+    _print_unit(repo, unit, ["shape: " + json.dumps(shape), *status], tail, brief)
     return 0
 
 
@@ -2535,6 +2587,8 @@ def main(argv: list[str]) -> int:
     sub.add_parser("gate")
     p = sub.add_parser("unit")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--brief", action="store_true", help="also print the unit's briefing (a build unit's first call; "
+                   "`ship start --unit` prints it in a ship)")
     ns = ap.parse_args(argv)
     repo = Path(ns.repo).resolve()
 
@@ -2564,7 +2618,7 @@ def main(argv: list[str]) -> int:
             return ship_handoff.detach(repo, ns)
         return start_plain(repo, ns)
     if ns.cmd == "unit":
-        return unit_command(repo, ns.json)
+        return unit_command(repo, ns.json, ns.brief)
     if ns.cmd == "wait":
         return _wait_command(Path(ns.wait_repo).resolve() if ns.wait_repo else repo, ns)
     if ns.cmd == "status":

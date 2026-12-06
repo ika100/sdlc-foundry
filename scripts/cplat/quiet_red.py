@@ -59,7 +59,7 @@ class _Code:
     def __init__(self, root: Path, shape: str | None, sys_path: list[str] | None = None):
         import spec
         self.root = root.resolve()
-        self.globs = spec.test_globs(shape)
+        self.globs = spec.repo_test_globs(self.root, shape)
         self.ignored = spec._ignored
         self.test_roots = {g.split("/", 1)[0] for g in self.globs if g.split("/", 1)[0] and not re.search(r"[*?\[]", g.split("/", 1)[0])}
         rels = [self.rel(p) for p in sys_path or []]      # in-repo directories of the test run's sys.path (#1062)

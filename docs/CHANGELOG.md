@@ -6,6 +6,181 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.35.1] - 2026-12-06
+
+### Fixed
+
+**`cplat system new` accepts a component named like its system, so `ai-ops` can sit beside the gitops repo `ai-ops-gitops` (#1162).** The manifest check refused any component whose name equalled the system name, although the tool creates only `<system>-gitops` and never a repo or directory named after the system. Only a component named `<system>-gitops` is now refused as the gitops repo name.
+Caused by: none
+
+**`cplat instance promote --smoke --context <ctx>` now uses that context for the staging smoke too, not only for the wait (#1178).** The wait read the given context, but the smoke step checked the cluster of the environment with the kube context from user settings, so a smoke failed on an unreachable cluster even though the wait had reached staging. The smoke run now receives the same `--context`.
+Caused by: none
+
+**`devbox run cluster-up <cluster>`, `cluster-down <cluster>` and `bootstrap <cluster>` now act on the named cluster, and cluster-down deletes only this repo's own k3d cluster (#1182).** The recipes in `devbox.json` did not pass their arguments on, so in a cluster repo with several clusters `cluster-up home` set up the first listed cluster and `cluster-down home` would have deleted it. The recipes of the cluster and system templates now pass `"$@"`. In a cluster repo with `clusters`, cluster-down requires the name and refuses one the repo does not list; in a system repo, cluster-up and cluster-down refuse a name other than the repo's own cluster, never call `k3d cluster delete` without a name, and print the cluster they delete. cluster-up lists only the hosts of the environments the named cluster runs, and `devbox run cluster-ui <args>` passes its arguments to k9s. **Action:** run `/platform:update` in cluster and system repos.
+Caused by: #774
+
+**`cplat next` counts Dev as done only when dev runs main's build, and a ship run finished with `cplat component ship deploy` is no longer listed as stopped (#1236).** After a merge whose main CI failed in pin-dev (an expired `GITOPS_TOKEN`, HTTP 401), `cplat next` marked Dev done and recommended the staging promotion of a build dev never ran. Now the staging step waits until dev runs the build (or its pin pull request merged): while main's CI or the pin pull request still runs nothing is offered, and a failed main CI job, a closed pin pull request or none after main's CI passed shows as a stop at Dev with the job's error and a rerun of the failed job. `cplat component ship land` and `deploy` on an escalated run now resume it as a new run, so a finished run ends `done` and `ship status` drops the old escalation. The headless session record of a ship run (spec null) is no longer a stopped run of its own that offered "Try again" as `/component:ship` without a spec id; a run without a spec id offers no retry, and a staging promotion of a main build is listed as "build to promote to staging", not as a release.
+Caused by: unknown
+
+**`cplat pr wait` names the runs that wait for approval (#1238).** A fork PR's workflow runs, and runs held by an environment's protection rules, stay `action_required` until a maintainer approves them, so no check is reported. `cplat pr wait` now says `N run(s) wait for approval: approve them in Actions` at once, instead of ending after the grace period with the misleading `no CI checks were reported`.
+Caused by: unknown
+
+**A plan task that only adds a devbox package runs before the acceptance tests (#1239).** A task adding `postgresql@16` to `devbox.json` and `devbox.lock` for the test fixtures was scheduled after the red tests, because only manifests and lock files of packages counted as dependency files, and red-tests stopped on a missing `pg_ctl`. `devbox.json` and `devbox.lock` now count, so such a task runs first and `cplat spec check` refuses it beside code; the list also gains `pnpm-workspace.yaml`, `npm-shrinkwrap.json`, `libs.versions.toml`, `global.json` and `dotnet-tools.json`.
+Caused by: #1221
+
+**A component calls another one in the cluster at `http://<component>`, and render-check and the plan check refuse another port (#1240).** A system plan set `TASK_API_URL=http://taskboard36-api:8080`, the container port, although every rendered Service listens on port 80, and the web timed out on every call to the API. `render.py` now refuses an `env` value that calls a component at a port other than its Service's and names the address to use, and the system plan check refuses such a URL in a draft plan, so the planner fixes it before the components are built.
+Caused by: none
+
+**A gitops command with `--pr` now cuts its branch from an up-to-date `origin/main`, whatever branch the clone is on (#1241).** Two `--pr` commands in a row (`cplat system set --env staging … --pr`, then `--env prod … --pr`) left the second PR on top of the first one's branch, so the prod PR also carried the staging change. Before a `--pr` run, `system set`, `component add/set/remove`, `resource add/remove/backup/restore/upgrade`, `instance promote` and `system autonomy` now switch a clean clone back to `main` (the earlier branch is kept) and fast-forward it; uncommitted changes, or commits on `main` that `origin/main` lacks, refuse the command with a clear message instead of riding along, and the PR step refuses a branch that would not start at `origin/main`.
+Caused by: #1232
+
+**`cplat component release wait --commit` reads only Trivy's finding rows, so a clean image scan is GREEN again (#1242).** Every line of `gh run view --log` carries the step name "Scan the image for fixable HIGH/CRITICAL vulnerabilities", and the step prints the repo's `.trivyignore.yaml`, whose template example named a real CVE, so every fresh repo's release was refused with that id. The wait now strips the job, step and time prefix and counts an id only in a row of Trivy's vulnerability table with severity HIGH or CRITICAL and a fixed version (also a row Trivy merged under the one above). The templates' `.trivyignore.yaml` example names the placeholder `CVE-0000-00000`; a repo made from v5.35.0 may change its comment the same way, but no longer has to.
+Caused by: #1227, #1231
+
+**`cplat component release wait --commit` and `release gates --commit` accept a short SHA (#1243).** GitHub matches a run's commit only on the full SHA, so a short one waited the full 120 s and answered NO RUN for a green run. The SHA is now resolved in the clone, else on GitHub, before the wait; an ambiguous, unknown or malformed one is refused at once with the fix (pass more characters or the full SHA).
+Caused by: #490
+
+**`devbox run audit` in a Python repo now audits every uv workspace member's dependencies and no longer crashes on devbox's pip-audit (#1244).** `scripts/deps.sh` exported `uv.lock` without `--all-packages`, so in a uv workspace only the root project's dependencies reached pip-audit (none when the root declares none), and it ran `uv run pip-audit`, which falls back to devbox's Nix pip-audit when the venv has none; that one has no pip, and its pip_api calls `python -m pip --version` at import even with `--disable-pip`. The export now uses `--all-packages --no-emit-workspace`, and pip-audit runs through `uvx` in its own environment, at the version `devbox.json` pins. Repos built from service-python or library-python get the fix with `/platform:update`.
+Caused by: #938
+
+**`cplat component new` now bounds every step that talks to GitHub and prints what it waits on (#1245).** In journey 36 the command sat silent for 25 minutes between `gh repo create` and the first push, and nothing showed where. Each step now prints one `component new:` progress line on stderr (render, bootstrap commit, repo create, wait for the new repo, push, topic, protection). `gh repo create` ends after 120 s and is tried once more (a repo that exists after all goes on with the push); the new repo is asked with `git ls-remote` until it answers, for up to 2 minutes; the push ends after 300 s and is tried up to three times, each retry with its cause; topic, protection and repo settings calls end after 60 s and are tried once more. git runs without terminal or credential-manager prompts, so missing credentials fail at once naming `gh auth setup-git`. A step that still fails ends with its cause and the resume path: the bootstrap commit stays, and the same command with `--publish-only` (system new: `--resume`) only creates or reuses the repo and pushes.
+Caused by: unknown
+
+## [5.35.0] - 2026-12-05
+
+### Added
+
+**A component can accept a reviewed image vulnerability at release, with a reason and an expiry ([spec 232](specs/232-accepted-vulnerabilities-at-release/spec.md), #1224).** A base-image finding without a patched base used to block the release with no way out: the tag's `release-image` job never read a `.trivyignore`, and `ci.yml` is platform-owned. Now a repo-owned `.trivyignore.yaml` (Trivy's YAML ignore format, never overwritten by `/platform:update`) lists each accepted CVE or GHSA id with a `statement` and an `expired_at` at most 30 days ahead. The image scans of main's build and of the tag's `release-image` job read it (that job now checks out the file), and `scripts/accepted-cves.sh` runs first in both and fails the build on an expired, unreasoned or too-long entry. `cplat component release wait --commit` lets accepted findings through, refuses the tag on an invalid entry and prints an `ACCEPTED:` line that `/component:release` copies into the CHANGELOG entry; the prod promotion evidence lists the accepted ids; `cplat component release accepted` checks the file locally. The image scans of the Java templates now read `.trivyignore.yaml` instead of the plain `.trivyignore`, which stays for `devbox run audit`. Update the plugins (`/plugin marketplace update`) and run `/platform:update` in component repos.
+
+### Changed
+
+**The gitops commands need no separate preview, `git pull` or `cplat shape` call around them (#1232).** Journey 35 spent 36 coordinator calls on round trips the commands asked for: a `--dry-run` before the same `--pr` run, `git checkout main && git pull` before and after a change, and `cplat shape` at the start of a flow. Now `component add`/`set`, `resource backup` and `instance promote` print the `Plan:` their dry run printed in the real run, and `resource restore` prints its plan as it runs, so `/system:set`, `/component:add`, `/component:set`, `/resource:backup`, `/instance:promote` to staging and `/resource:restore --to` run with `--pr` (or for real) at once; a prod promotion and a restore `--switch` or `--discard` keep their preview. `system set`, `component add`/`set`/`remove`, `instance promote`, `resource backup` and `resource restore` fast-forward the local `main` themselves (also from a merged branch whose remote branch is gone) and say so in one `local main:` line, never touching a local change; `cplat pr wait --merge` names the updated local `main`. `cplat component release target --json` carries the shape routing (`route`), `cplat spec check --expect-shape gitops-app` refuses another shape, and `/system:ship` starts with `cplat system ship start`, so `/component:release`, `/system:plan` and `/system:ship` make no `cplat shape` call. Update the plugins (`/plugin marketplace update`).
+
+**Unattended runs cost about 8 % less: headless sessions write the 5-minute prompt cache, a unit session gets its briefing once, and the test review runs on Sonnet (#1233).** Journey 35 paid the 1-hour cache-write price for every `cplat headless` session although none idled 5 minutes, printed the 10 k-character unit briefing again on each `cplat component ship unit`, and ran the closed test-review checklist on Opus. `cplat headless` now starts `claude -p` with `CLAUDE_CODE_PROMPT_CACHE_TTL=5m` unless you set the variable yourself (the coordinator session keeps its default). `cplat component ship unit` prints the shape and where the run stands; `--brief` adds the briefing, which a build unit asks for on its first call and a ship unit gets from `ship start --unit`. `/component:build` spawns the Test-review mode reviewer with `model: "sonnet"`; verification and the architect stay on Opus. Update the plugins (`/plugin marketplace update`).
+
+### Fixed
+
+**`/component:release` no longer tags a commit whose image the tag job's scan will reject, and no longer reports a release done before its image exists (#1177).** Main's ci run scans the image for fixable HIGH/CRITICAL vulnerabilities but only reports them (exit-code 0); the tag's `release-image` job runs the same scan with exit-code 1. `cplat component release wait --commit` gave `GREEN` without looking, so journey 35 pushed v0.1.0 of a website, its `release-image` job failed on two libssl CVEs, no `0.1.0` image existed, and the release still said "ready for prod promotion". Now `release wait --commit` reads the scan in the image jobs' logs of main's run and refuses the tag (`RED:`) naming the CVEs, with the next step (a patched base image, or wait for the upstream fix); a log it cannot read after one retry gives `GREEN` with a `WARNING:` line instead of blocking. After the push, the new `cplat component release wait --tag vX.Y.Z` waits for the tag's own ci run: `GREEN` once its `release-image` (or `publish`) job passed, `RED:` with the cause and the next step otherwise, and the release stops there instead of reporting it done. Update the plugins (`/plugin marketplace update`).
+Caused by: #490
+
+**`cplat next` reads its sources in about 3 s instead of 10 to 20 s, and a source that times out no longer adds a promote or ship item (#1225).** Each call read every record text of the whole run store for 31 days (one graphql query per 3 days), 6 to 12 s on a healthy network, so the run records and GitHub sources often missed their 20 s limit, the screen asked "Try again?", and the deploy step derived from the partial state showed a false "1 release to promote". The run store now keeps each day it read in the local state directory, keyed by the day's git tree id: one small query asks the tree ids and only changed days (mostly today) are fetched again. The store status is asked once per call instead of three times, and the gitops-app read of the deploy step runs beside the run queue's GitHub reads. When the repo, runs, GitHub or run queue source fails or times out, `cplat next` leaves out the deploy-step and ship items rather than guess them.
+Caused by: none
+
+## [5.34.4] - 2026-12-04
+
+### Fixed
+
+**A prod promotion PR no longer reuses a stale "no staging smoke record" (#1216).** The run-store read that a promotion preview keeps for its `--pr` run (#1196) was kept even when it found no smoke record, so a staging smoke recorded after the preview, or by `cplat instance verify staging` to fix the warning, stayed hidden for 30 minutes and the PR body got a false WARNING. Now only a read with a green dev and a green staging smoke is kept, and every new ship or verify record of the repo drops it; a retry after a network drop and the reuse of a green read work as before.
+Caused by: #1199
+
+**`cplat component ship start --detach --answer` prints the answer it was given (#1217).** The detaching call printed the last
+answer stored in the run state, which was the answer of the previous resume: the new answer travels only in the headless
+process's environment and is stored once that process starts. Now the hand-off prints `answer passed to the run: <answer>`, never
+an earlier answer, and says `answer not passed` when the run is still running and asks nothing.
+Caused by: #753
+
+**A new package is added by a dependency task that the build runs before the acceptance tests (#1218).** A plan could add a library the acceptance tests import (a database driver, testcontainers) inside a code task, so the red-tests step met `No module named …`, could not add the package itself and had to escalate. `cplat spec check` now refuses a plan that is not yet building when a task lists a manifest or lock file (`pyproject.toml`, `uv.lock`, `package.json`, `go.mod`, `pom.xml`, `*.csproj`, …) beside code or criteria: the package goes into its own task of only those files with `covers: []` and no `depends_on`. `cplat component build schedule` names such tasks on a `before tests:` line, and `/component:build` runs them at the start of Phase 1. Update the plugins (`/plugin marketplace update`).
+Caused by: none
+
+## [5.34.3] - 2026-12-03
+
+### Fixed
+
+**A command the unattended allowlist denies now escalates as `platform`, and coders undo a stray change with Edit (#1209).** In journey 33 a headless coder ran `git checkout tests/conftest.py` to undo an import that `lint-fix` had reordered outside its task; the allowlist denied it, the unit escalated, and the coordinator stated cause `environment`, so the platform's own defect was neither filed nor counted. An escalation whose reason names a denied command (Claude Code's `Permission to use … has been denied`, an allowlist that refused a command, a call blocked until someone approves it) is now recorded as `platform` by rule `permission-denied`, also when `environment` was stated, and filed. The coder brief of `/component:build` says to undo a change outside the task's files with Edit, never `git checkout` or `git restore`. The allowlists stay as they are: `git checkout -- *` or `git restore *` would also allow `git checkout -- .`, which discards a coder's uncommitted work. Update the plugins (`/plugin marketplace update`).
+Caused by: unknown
+
+**`cplat system ship wait` reports a held repo at once instead of after the other repos finish (#1210).** In journey 33 the api repo escalated and the driver held it for the person, but the wait kept answering `WAIT: driver still going` until the web repo had shipped, so the api sat idle for 19 minutes. The wait now ends with `HELD: <repo>: <reason> (cause <cause>)`, the repo table and the `cplat system ship repo resume <repo> --answer '…'` line as soon as a repo is held, while the other repos keep running; a later wait does not report the same hold again. `/system:ship` prints it, waits on, and resumes the held repo once the user has answered or fixed it. Update the plugins (`/plugin marketplace update`).
+Caused by: unknown
+
+## [5.34.2] - 2026-12-02
+
+### Fixed
+
+**`devbox run cluster-up` waits while images still pull, says how to go on when it stops, and no longer prints `compgen: command not found` (#1192, #1193).** The Postgres pre-pull check used `compgen`, which the bash devbox puts on PATH does not have: every run printed an error line and the pre-pull never saw a cluster repo's `rendered/<cluster>/operators/` layout. It now uses a plain glob test. The waits for Traefik's CRD job and for every operator and Argo CD rollout had fixed 240/300 s timeouts and stopped with only kubectl's `timed out waiting for the condition` when registries were slow. They now go on while their namespace makes progress (a pod still pulling or creating, or one more container ready) and fail after `CLUSTER_WAIT_TIMEOUT` seconds without progress (default 300) or `CLUSTER_WAIT_MAX` seconds in all (default 1200). On a timeout cluster-up names the pods that are not ready with their state and image, says to re-run `devbox run cluster-up` (it reuses the cluster), and prints the `kubectl get pods,events` command. **Action:** run `/platform:update` in gitops-app and cluster repos.
+Caused by: #1164
+
+**The reviewer's git calls are no longer denied in an unattended ship (#1194).** In journeys 31 and 32 the `svc:reviewer` of a headless `/component:ship` ran `git -C <repo> diff …` and compound calls with `;` and shell variables; none matches the repo's allowlist (`git diff *`, `cat *`), so each was denied and the review saw no per-file diff. The reviewer now runs one plain command per call from the repo, never `-C`, `;`, `&&` or variables, and a test checks that every git command its prompt shows matches the allowlist of every template. The allowlists stay as they are: a `git -C * diff *` rule would also allow writes such as `git -C . reset --hard diff`. Update the plugins (`/plugin marketplace update`).
+Caused by: unknown
+
+**`plan-check` runs the repo's detect-secrets on the plan, so planner prose no longer fails the plan PR in CI (#1195).** A plan line such as "`PGPASSWORD` from the Secret `<name>`" reads as a Secret Keyword to detect-secrets: `/system:plan` pushed it, and CI's `security (detect-secrets)` check failed the PR, which cost a fix commit and a CI round. Now `devbox run plan-check` (which the planner and `/system:plan` run before the push) runs the same hook, with the repo's baseline and filters, on each plan and its spec's files, and names each flagged line with the fix: reword it, or end a false positive with `<!-- pragma: allowlist secret -->`. The baseline is never rewritten by the check. Update the gitops-app with `/platform:update`.
+Caused by: unknown
+
+**A run-store timeout no longer leaves an unremovable WARNING in a prod promotion PR (#1196).** The prod evidence read the run store once: one timeout or dropped connection wrote "the staging smoke … could not be checked" into the PR body, and nothing could refresh it short of closing the PR. Now the read is tried again with the backoff of the other `gh` calls (10 s doubling to 60 s, up to 5 min), the `--pr` run reuses the records its `--dry-run` preview read in the last 30 minutes instead of reading them again, and `cplat instance promote --refresh-evidence <pr>` reads the records again and replaces the Evidence section of an open prod promotion PR. A PR whose evidence could not be read names that command. A red staging smoke still gives a WARNING.
+Caused by: unknown
+
+## [5.34.1] - 2026-12-01
+
+### Fixed
+
+**A platform update of a uv-workspace python repo keeps its environment, its `.dockerignore` entries and its lint green (#1188).** The update replaced devbox's `shell.init_hook` without a word, and the template's `uv sync --all-extras` removed the workspace members from `.venv` (the tests then failed to collect); the template's `.dockerignore` dropped the repo's own excludes such as `**/data`, `**/*.db` and `**/.env`; and the template's `scripts/deps_pyproject.py` and `scripts/contract_pytest.py` failed stricter ruff rules (FURB `re.M`, a shebang on a file that is not executable, import sorting that depends on the repo's isort settings). Now the template's hook adds `--all-packages` when `pyproject.toml` has `[tool.uv.workspace]`, a replaced hook is named in the update's notes with its old lines, the repo's own `.dockerignore` entries are kept below the template's (entries of the previous template are not), and the scripts pass those rules. Update the plugins (`/plugin marketplace update`), then run `/platform:update`.
+Caused by: none
+
+## [5.34.0] - 2026-12-01
+
+### Added
+
+**External components set their namespace and skip a chart's CRDs per environment (#228).** `external.envNamespace: {dev: ai-ops-dev, staging: ai-ops-staging}` names the namespace of each environment (missing environments use `external.namespace`, then `<system>-<env>`), and `external.helm.skipCrds` (`true` or `{staging: true}`) skips the chart's `crds/` folder, so dev and staging can share a cluster while prod keeps its namespace. Render fails when a helm component deploys into one namespace in two environments of one cluster and warns for a kustomize component. `cplat` reads each environment's namespace. A namespace change never prunes the old one: render prints an `UNMANAGED` line and the old resources stay until you delete them. See the [external-components guide](EXTERNAL-COMPONENTS.md). **Action:** a repo whose helm component runs in two environments of one cluster under one `external.namespace` now fails to render until you set `envNamespace` for one of them; other repos render unchanged.
+
+## [5.33.1] - 2026-11-30
+
+### Fixed
+
+**`cplat pr wait --merge` no longer merges a pull request twice when GitHub reports a merge as failed that landed (#1184).** After a failed `gh pr merge` the land read the pull request once, saw it still open (GitHub's API lags its base for a few seconds) and hinted "run the merge again", which wrote a second, empty squash commit. Now it reads the pull request and its base again for about 30 s, and a commit on the base whose subject ends in `(#N)` counts as the merge. While that stays unknown, the hint says to check the pull request and the base first. A `pr wait --merge` on a pull request whose squash commit is already on the base stops and says so, without merging or waiting for checks.
+Caused by: none
+
+## [5.33.0] - 2026-11-30
+
+### Added
+
+**A cluster repo keeps hand-written Argo CD applications per cluster, called extras, and its generated tree is now `rendered/` (spec 227, [ADR-139](adr/139-cluster-repo-extras-and-the-rendered-tree.md)).** Put `Application` files in `extras/` (or `clusters/<name>/extras/` with `clusters`); `devbox run render` checks them, copies them into the cluster's tree beside a sticky `platform-extras` root, and prints `EXTRAS:` and `UNMANAGED:` lines. Removing an extra deletes only its `Application`, promotion leaves extras alone, and `/platform:doctor` shows each extra's sync and health. The generated tree moves from `cluster/` to `rendered/`, and `/platform:update` makes the move. The cluster guide has the new "Extras" section, with how to adopt a running application in place. The `cluster` plugin is 1.7.0. **Action:** run `/platform:update` in each cluster repo, merge, then run `KUBE_CONTEXT=<ctx> REPO_TOKEN=<token> devbox run bootstrap <cluster>` once per bootstrapped cluster; until then its roots point at the removed `cluster/` path and Argo CD syncs nothing (it prunes nothing either).
+
+### Fixed
+
+**The system ship driver's planned end at the gitops entry is no longer read as a death (#1165).** Since 5.32.0 the driver starts through `bash uv-script.sh` on uv's temporary Python, so the pid the state recorded was the `uv run` wrapper's, while the driver wrote its own pid into its progress file. The progress file was ignored, and seconds after `/system:ship` started, the run escalated with "system ship driver ended twice ... cause environment". The driver now also writes its session id, which is the recorded pid because the spawn starts a new session, so its progress file is read whatever wrapper sits in between. A detached process whose wrapper has ended also counts as running while a process of its session still runs it. Update the plugins (`/plugin marketplace update`).
+Caused by: #1157
+
+**`cplat instance promote --smoke` and `cplat system wait` read the system's own cluster, not a current context another session switched (#1166).** Without `--context` or a configured context, the staging wait used the kube current context. If that context pointed at another system's cluster with an app of the same resource name (`addon-postgres-dev`), the check "is this the system's cluster" passed there, and the wait gave up after 9 minutes. The wait now takes the context the system ship run recorded, else the `k3d-<system>-local` cluster that `cluster-up` makes when the kubeconfig has it, before the current context. Only apps named after the system's components count in that check, so the wait stops at once, naming the context, on another system's cluster. Update the plugins (`/plugin marketplace update`).
+Caused by: #490
+
+**`cplat next` lists an open prod promotion pull request as yours, with its link and the merge command (#1167).** While the prod promotion PR waited for the person's review and merge, `cplat next` said "Nothing is waiting for you … You can walk away", because only a promotion that was not opened yet gave an item. An open pull request from a `promote/…-prod` branch of the gitops repo is now the person's item, in the gitops repo and in the component repos it pins: what it pins, its CI and gate evidence, its link and `gh pr merge`. The promote item it already carries is no longer offered a second time.
+Caused by: unknown
+
+**`/resource:restore` ends an Argo CD sync stuck in Running, then syncs, and names a wedged controller (#1168).** A sync in retry keeps only `status.operationState` at `Running` once Argo CD removes the application's `.operation`, so the discard neither ended it nor sent its own sync, waited 10 minutes and kept the copy; finishing it took a hand patch and a controller restart. A sync still running for an older revision (or a retry that never ran) is now ended the way `argocd app terminate-op` ends it, and the discard sends its own sync once it is closed out, again when the controller swallowed the first request. A controller that does not act is said within two minutes, with the next step (restart `argocd-application-controller` with `kubectl`, then run the discard again); no hint needs the argocd CLI any more.
+Caused by: #795, #1158
+
+**`/platform:update` keeps the repo's `.gitignore` entries, never commits what the repo ignored, and prints an undo that keeps local data (#1173).** The template's `.gitignore` replaced the repo's, so a `--migrate` of a 4.x repo dropped entries such as `app/data/` and committed thousands of local data files and SQLite databases; the printed undo (`git checkout main && git branch -D …`) then deleted those files from disk. Now the repo's own entries are kept below the template's (the report lists them under `kept in .gitignore`), the commit leaves out any file the old `.gitignore` ignored and names it, and the undo drops the commit with `git reset`, restores the changed files and removes only the template's new files, so ignored files stay. When the template's `ci.yml` drops a self-hosted `runs-on`, the `replaced .github/workflows/ci.yml` note names it and says how to keep it (`gh variable set CI_RUNNER --body <label>`).
+Caused by: unknown
+
+**A repo whose tests live outside the shape's test folder can name them in `test_globs` (#1173).** cplat took a shape's test globs only from `shapes.yml` (`tests/**/*.py` for a Python service), so in a repo with its tests in `app/tests/` `cplat spec trace` reported every criterion as untraced and stopped `/component:build` and `/component:ship`, and `cplat spec test-diff`, `cplat component build tests` and the mutation check ignored those tests, which turned the acceptance-test integrity check off. A non-empty list `test_globs: ["app/tests/**/*.py"]` in the committed `.platform-settings.yml` now replaces the shape's globs for trace, test-diff, build tests, mutation, validation and the spec checks; any other value is refused with one line, and `cplat shape` prints the globs in effect and where they come from. pytest still takes its paths from the repo's `pyproject.toml` (`testpaths`); see [Adopting, Tests outside `tests/`](ADOPTING.md#tests-outside-tests). Update the plugins (`/plugin marketplace update`).
+Caused by: none
+
+## [5.32.0] - 2026-11-30
+
+### Added
+
+**The gitops render writes the system model into the cluster for the ai-ops engine (spec 226).** For each environment that sets `engine`, `render.py` writes the ConfigMap `ai-ops/ai-ops-model` (key `model.json`, the `cplat model show --json` document) with its own ApplicationSet, one per cluster; pins re-render it and `--check` names the environment. **Action:** run `/platform:update` in gitops repos that declare `engine`.
+
+### Fixed
+
+The dispatcher loop no longer dies when it restarts itself on new platform code: the restart names bash by its absolute path, since `os.execv` does not search `PATH` (#1146).
+
+Caused by: #1124
+
+**Detached cplat processes outlive the launcher's Python, and a ship taken over in the session forgets its dead run process (#1148, #1149).** The headless component ship, the system ship driver, its repo sessions, detached waits and the console's actions ran on uv's temporary Python, which uv deletes when the launching `cplat` call ends, so they died at once and escalated with cause `environment`. Every cplat process cplat starts now gets its command from one helper that runs it through `scripts/uv-script.sh` when the interpreter is uv's temporary one, as the dispatcher has since #1124. After `/component:ship --here` took over an escalated hand-off, the ship state kept the dead process: the Stop hook named its pid and `ship wait` escalated the run again. The takeover now drops a run process that is no longer running, the Stop hook never names a pid that is not running, and `ship wait` in the session that owns the run says so (`OWNED:`) instead of repeating an old result.
+Caused by: #822, #753
+
+**Coordinators no longer ask for foreground subagents, which Claude Code starts in the background anyway (#1150).** `/component:build`, `/component:ship`, `/component:plan`, `/component:fix`, `/component:release` and `/system:ship` asked for `run_in_background: false`, but current Claude Code runs every subagent async and hands back by notification, so each agent cost the coordinator an extra turn and a remark on the mismatch. The prompts now say that subagents report by notification: start independent ones in one message, then wait, never polling or doing their work meanwhile. Update the plugins (`/plugin marketplace update`).
+Caused by: none
+
+**A person's own request to promote is the override of a spec's environment limit, and an access answer no longer sets one (#1151).** A Recommended "Yes, dev only" answer to an access question became `environments: [dev]`, which then refused the person's explicit "promote to staging" and "open the prod PR", and the prod question put "hold" first. The product-manager now sets `environments:` only from a question asked as `limits to <envs>`; the `cplat instance promote` refusal names the request first, with the flag to run (`--accept-environment-limit "Requested: <the person's words>."`, also `override` in the dry-run JSON), and `/instance:promote` takes the request as the person's yes, records it and notes the limit in one line. Update the plugins (`/plugin marketplace update`).
+Caused by: #790
+
+**`cplat pr wait` no longer reports "no CI checks" right after waiting out GitHub's rate limit (#1152).** The time cplat slept until the API's reset counted towards the 300 s no-checks grace and the wait's timeout, so the first empty answer after a 10-minute pause ended the wait although every check had passed, and a restore discard stopped before its merge. Time spent waiting for the rate limit now counts towards neither (nor towards the other grace periods of the wait), and the checks are read again after such a pause before anything is reported.
+Caused by: #436
+
+**`/resource:restore --discard` deletes the copy only after Argo CD has synced the discard, and says so when the copy comes back (#1153).** The discard deleted the restored cluster as soon as its pull request merged; Argo CD's selfHeal, still on the restore's revision, re-created it, and with `prune: false` nothing removed it, so the discard waited 30 minutes for volumes that never went. It now waits until the addon application's last sync is the discard's merge commit or a later one, and starts that sync itself (without prune) when Argo CD would not, since it never auto-syncs a change that only removes a resource. A copy that is re-created after its deletion now ends the discard at once with the reason, instead of a silent 30-minute wait.
+Caused by: #443
+
 ## [5.31.0] - 2026-11-29
 
 ### Added

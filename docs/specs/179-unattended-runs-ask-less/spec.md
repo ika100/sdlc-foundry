@@ -38,7 +38,7 @@ Type-only changes to frozen tests (#655).
 
 Acceptance tests checked before they freeze.
 
-- **AC-179.5** Given a build whose red-tests step has written the acceptance tests, when that step ends and before the tests freeze (AC-169.1), then a review compares each acceptance test with its criterion and the design's contract and reports each contradiction with the test, the criterion id and what contradicts (at least: fixture data that contradicts the test's own assertion, an asserted message or field the contract does not define, an expected text that the specified behaviour cannot produce); with no finding, the tests freeze at once with no further tester round.
+- ~~**AC-179.5**~~ superseded by AC-230.1 on 2026-12-03: Given a build whose red-tests step has written the acceptance tests, when that step ends and before the tests freeze (AC-169.1), then a review compares each acceptance test with its criterion and the design's contract and reports each contradiction with the test, the criterion id and what contradicts (at least: fixture data that contradicts the test's own assertion, an asserted message or field the contract does not define, an expected text that the specified behaviour cannot produce); with no finding, the tests freeze at once with no further tester round.
 - **AC-179.6** Given review findings from AC-179.5, when the build handles them, then the tester (acceptance mode) gets them once, changes only the tests named, and the tests freeze at the commit after that round (the `red-tests` unit is recorded done there, so `cplat spec test-diff` compares against it); the review does not run a second time, and every finding the tester did not resolve is listed in `verification.md` and the PR's "How this was built" block with its test and criterion id.
 
 Loose smoke tests (#616).
@@ -82,3 +82,4 @@ None.
 - 2026-11-10 approved
 - 2026-11-10 building
 - 2026-11-11 done
+- 2026-12-03 AC-179.5 superseded by AC-230.1 (the pre-freeze review also checks the whole design and the other tests, with finding kinds)

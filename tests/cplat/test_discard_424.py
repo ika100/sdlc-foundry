@@ -43,7 +43,8 @@ def test_without_leftovers_nothing_is_offered(monkeypatch):
 def test_finishing_a_leftover_deletes_it_and_waits_for_its_volumes(monkeypatch, capsys):
     calls = []
     monkeypatch.setattr(dbrestore, "_write", lambda args, ctx, msg, **kw: calls.append(args))
-    monkeypatch.setattr(dbrestore, "_wait_volumes_gone", lambda name, kns, ctx: calls.append(["volumes", name]))
+    monkeypatch.setattr(dbrestore, "_wait_volumes_gone", lambda name, kns, ctx, *a: calls.append(["volumes", name]))
+    monkeypatch.setattr(dbrestore, "_uid", lambda name, kns, ctx: None)
     ns = argparse.Namespace(env="prod", confirm="prod", dry_run=False)
     assert dbrestore._finish_leftover(ns, "shop-postgres-g1", "shop-prod", None, Report(title="t")) == 0
     assert calls == [["delete", dbrestore.CLUSTER_KIND, "shop-postgres-g1", "-n", "shop-prod", "--ignore-not-found"],

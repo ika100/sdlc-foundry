@@ -44,12 +44,12 @@ def run_update(repo):
 
 def test_ac_201_7_an_update_that_changes_the_pins_changes_only_the_first_cluster(shared_renders, tmp_path, monkeypatch):  # AC-201.7
     repo = old_world(shared_renders, tmp_path, monkeypatch)
-    home_before, local_before = snapshot(repo, "cluster/home"), snapshot(repo, "cluster/local")
+    home_before, local_before = snapshot(repo, "rendered/home"), snapshot(repo, "rendered/local")
     old_renderers = {n: (repo / "scripts" / n).read_bytes() for n in ("render.py", "system_render.py")}
-    assert OLD_PIN.split(": ")[1].strip('"') in (repo / "cluster/local/operators/cloudnative-pg.yaml").read_text()
+    assert OLD_PIN.split(": ")[1].strip('"') in (repo / "rendered/local/operators/cloudnative-pg.yaml").read_text()
     report = run_update(repo)
-    assert snapshot(repo, "cluster/home") == home_before, "the later cluster's tree is byte for byte as it was"
-    assert snapshot(repo, "cluster/local") != local_before and "0.29.1" in (repo / "cluster/local/operators/cloudnative-pg.yaml").read_text()
+    assert snapshot(repo, "rendered/home") == home_before, "the later cluster's tree is byte for byte as it was"
+    assert snapshot(repo, "rendered/local") != local_before and "0.29.1" in (repo / "rendered/local/operators/cloudnative-pg.yaml").read_text()
     assert yaml.safe_load((repo / "clusters/home/release.yaml").read_text()) == {"platform": OLD}
     assert not (repo / "clusters/local/release.yaml").exists()
     kept = repo / ".platform" / "releases" / OLD
@@ -83,7 +83,7 @@ def test_ac_201_7_a_repo_with_one_listed_cluster_is_updated_as_before(shared_ren
     repo = old_world(shared_renders, tmp_path, monkeypatch, clusters=(LOCAL,))
     run_update(repo)
     assert not (repo / "clusters" / LOCAL / "release.yaml").exists() and not (repo / ".platform").exists()
-    assert "0.29.1" in (repo / "cluster/local/operators/cloudnative-pg.yaml").read_text()
+    assert "0.29.1" in (repo / "rendered/local/operators/cloudnative-pg.yaml").read_text()
 
 
 def test_ac_201_7_without_a_stamp_the_update_stops_before_anything_changes(shared_renders, tmp_path, monkeypatch):  # AC-201.7

@@ -8,8 +8,9 @@ For every system in cluster.yaml it reads the system repo's `main` (GH_TOKEN, Co
 needs and fails, one line per gap, when cluster.yaml does not list them or when an environment would install operators itself.
 A different platform release only warns.
 
-Usage: check.py [--urls]
+Usage: check.py [--urls [<cluster>]]
   --urls   print `<system> <host>` for every hostname the systems expose (used by `cluster-up`); never fails on an unreadable repo.
+           With <cluster>, only the hostnames of the environments that cluster runs (#1182).
 """
 from __future__ import annotations
 
@@ -110,7 +111,7 @@ def check_system(name: str, repo: str, root: Path, cluster_ops: list[str], relea
     lines: list[str] = []
     errors: list[str] = []
     wanted: set[str] = set()
-    clusters = eff["clusters"] if eff and len(eff["clusters"]) > 0 and eff["clusters"][0]["tree"] != "cluster" else []
+    clusters = eff["clusters"] if eff and len(eff["clusters"]) > 0 and eff["clusters"][0]["tree"] != "rendered" else []
     assigned: dict[str, str] | None = None     # env -> cluster, None for form 125 (the first cluster runs all three)
     for cl in clusters:
         for sysentry in cl["systems"]:
@@ -131,6 +132,7 @@ def check_system(name: str, repo: str, root: Path, cluster_ops: list[str], relea
         for d in sorted(p for p in apps.iterdir() if (p / "system.yaml").is_file()):
             try:
                 loaded.append(sr.load_system(d))
+                lines.extend(f"WARNING: {name}: {w}" for w in loaded[-1].get("warnings", []))
             except sr.RenderError as e:
                 err(f"{name}: {repo} does not render with this cluster's platform release {release or 'unknown'}: {e}")
                 loaded = []
@@ -187,19 +189,33 @@ def assignment_errors(system: dict, assigned: dict[str, str], listed: list[str],
             err(f"{s}: {repo} has no bootstrap/environments/{s}-{env}.yaml on main; run devbox run render in {repo} and merge it")
 
 
-def urls(name: str, root: Path) -> list[str]:
+def urls(name: str, root: Path, envs: set[str] | None = None) -> list[str]:
     hosts: list[str] = []
     for f in sorted((root / "applications").glob("*/overlays/*/*/httproute.yaml")):
+        if envs is not None and f.parent.parent.name not in envs:
+            continue
         names = (read_yaml(f).get("spec") or {}).get("hostnames") or []
         hosts += [str(h) for h in names if str(h) not in hosts]
     return [f"{name} {h}" for h in hosts]
 
 
+def envs_on(eff: dict, cluster: str | None, system: str) -> set[str] | None:
+    """The environments of `system` that `cluster` runs; None (no filter) without a cluster name."""
+    if cluster is None:
+        return None
+    target = next((cl for cl in eff["clusters"] if cl["name"] == cluster), None)
+    found = next((s for s in (target or {}).get("systems", []) if s["name"] == system), None)
+    if found is None:
+        return set()
+    return set(sr.ENVS if found["environments"] is None else found["environments"])
+
+
 def main() -> int:
     flags = sys.argv[1:]
-    if flags not in ([], ["--urls"]):
-        print("usage: check.py [--urls]", file=sys.stderr)
+    if not (flags in ([], ["--urls"]) or (len(flags) == 2 and flags[0] == "--urls")):
+        print("usage: check.py [--urls [<cluster>]]", file=sys.stderr)
         return 2
+    only = flags[1] if len(flags) == 2 else None
     try:
         c = render.validate(render.load(), render.answers().get("github_org") or "")
     except render.ClusterError as err:
@@ -210,16 +226,26 @@ def main() -> int:
     except render.ClusterError as err:
         print(f"ERROR: {err.file}: {err}", file=sys.stderr)
         return 1
+    problems = 0
     if not flags:
         for line in [f"EXCEPTION: {x}" for cl in eff["clusters"] for x in cl["exceptions"]] + render.behind_lines(eff):
             print(line)
+        extras = render.read_extras(c, eff)
+        for problem in extras["problems"]:
+            print(f"ERROR: {problem}")
+        problems = len(extras["problems"])
+        if not problems:
+            for line in render.extras_lines(eff["clusters"], extras):
+                print(line)
     if not c["systems"]:
+        if problems:
+            print(f"FAILED: {problems} problem(s)")
+            return 1
         if not flags:
             print("OK: no systems registered")
         return 0
     release = release_of(ROOT)
     tmp = Path(tempfile.mkdtemp(prefix="cluster-check-"))
-    problems = 0
     oks: list[str] = []
     try:
         for i, (name, repo) in enumerate(c["systems"].items()):
@@ -229,7 +255,7 @@ def main() -> int:
                 if failure:
                     print(f"WARNING: {name}: cannot read {repo}", file=sys.stderr)
                 else:
-                    for line in urls(name, dest):
+                    for line in urls(name, dest, envs_on(eff, only, name)):
                         print(line)
                 continue
             if failure:

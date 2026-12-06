@@ -5,7 +5,7 @@
 #
 #   KUBE_CONTEXT=<ctx> REPO_TOKEN=<token> devbox run bootstrap [<cluster>]
 #
-# A repo with `clusters` in cluster.yaml needs the cluster's name: it bootstraps that cluster from its own tree (cluster/<name>/)
+# A repo with `clusters` in cluster.yaml needs the cluster's name: it bootstraps that cluster from its own tree (rendered/<name>/)
 # and refuses a context that already runs another cluster of this repo. Without `clusters` the name is optional.
 #
 # Environment:
@@ -83,9 +83,9 @@ src_path="${source#* }"
 if [ "${src_repo%.git}" = "https://github.com/${org}/${repo_cluster}" ]; then
   other=""
   case "$src_path" in
-    cluster/operators) [ "$want" = "$first" ] || other="$first" ;;
-    cluster/*/operators)
-      other="${src_path#cluster/}"
+    cluster/operators | rendered/operators) [ "$want" = "$first" ] || other="$first" ;;
+    cluster/*/operators | rendered/*/operators)
+      other="${src_path#*/}"
       other="${other%/operators}"
       [ "$other" != "$want" ] || other=""
       ;;

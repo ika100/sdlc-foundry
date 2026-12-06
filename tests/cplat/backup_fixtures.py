@@ -13,6 +13,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -205,6 +206,7 @@ class FakeKube:
         self.pg_latest = "2026-10-27T10:41:02Z"
         self.on_apply_k = None
         self.hooks: list = []                               # callables (args, stdin) -> (rc, out, err) | None
+        self.argo_wedged = False                            # #1168: Argo CD's application controller acts on nothing
 
     # ---- setup
     def put(self, kind, *objs_):
@@ -245,7 +247,39 @@ class FakeKube:
                 self._created(d)
         if verb == "apply" and "-k" in args and self.on_apply_k:
             self.on_apply_k(self, args)
+        if "patch" in args and any(a == "applications.argoproj.io" for a in args):   # a kind, not a URL
+            self._argo_patch(args)
         return 0, "", ""
+
+    def _argo_patch(self, args):
+        """Argo CD as far as a restore needs it: removing `/operation` ends a running sync (Terminated); setting
+        `operation.sync` runs that sync at once (Succeeded at its revision, #1153); `status.operationState.phase=Terminating`
+        ends a running sync as `argocd app terminate-op` does (Failed, #1168). With `argo_wedged` the controller acts on nothing."""
+        name = next((a for a in args[1:] if a.startswith("addon-")), None)
+        app = next((o for o in self.store.get("application", []) if o["metadata"]["name"] == name), None)
+        if app is None:
+            return
+        body = json.loads(args[args.index("-p") + 1])
+        st = app.setdefault("status", {})
+        if isinstance(body, list):        # a JSON patch: [{"op": "remove", "path": "/operation"}]
+            app.pop("operation", None)
+            op = st.get("operationState") or {}
+            if op.get("phase") == "Running":
+                op["phase"] = "Terminated"
+            return
+        if "operation" in body and body["operation"] is None:
+            app.pop("operation", None)
+        if ((body.get("status") or {}).get("operationState") or {}).get("phase") == "Terminating":   # #1168: terminate-op
+            op = st.setdefault("operationState", {})
+            op["phase"] = "Terminating"
+            if not self.argo_wedged:     # the controller closes the sync out
+                op.update(phase="Failed", message="Operation terminated")
+            return
+        rev = ((body.get("operation") or {}).get("sync") or {}).get("revision")
+        if rev and self.argo_wedged:     # a wedged controller never takes the request
+            app["operation"] = body["operation"]
+        elif rev:
+            st["operationState"] = {"phase": "Succeeded", "operation": body["operation"], "syncResult": {"revision": rev}}
 
     def _created(self, d):
         if not isinstance(d, dict) or "kind" not in d:
@@ -311,20 +345,28 @@ def kube(monkeypatch):
 
 
 class Clock:
-    def __init__(self):
+    """Only the thread that made the clock moves it: a leaked daemon thread of another test that sleeps (a console mirror, a
+    state reader) would otherwise advance it by an amount that depends on the runner's speed (#1237)."""
+
+    def __init__(self, real_sleep=time.sleep, real_time=time.time):
         self.now = 1_000_000.0
+        self.owner = threading.get_ident()
+        self.real_sleep, self.real_time = real_sleep, real_time
 
     def sleep(self, s):
-        self.now += s
+        if threading.get_ident() == self.owner:
+            self.now += s
+        else:
+            self.real_sleep(s)
 
     def time(self):
-        return self.now
+        return self.now if threading.get_ident() == self.owner else self.real_time()
 
 
 @pytest.fixture()
 def clock(monkeypatch):
     """Time does not pass by itself: sleeping advances it, so a 30 minute wait costs no real time."""
-    c = Clock()
+    c = Clock(time.sleep, time.time)
     monkeypatch.setattr(time, "sleep", c.sleep)
     monkeypatch.setattr(time, "monotonic", c.time)
     monkeypatch.setattr(time, "time", c.time)

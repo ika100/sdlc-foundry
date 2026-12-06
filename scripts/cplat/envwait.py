@@ -224,14 +224,16 @@ def _reader(repo: Path, rev: str):
 # ---------------- which apps ----------------
 
 def env_targets(repo: Path, system: str | None, rev: str, env: str, names: list[str]) -> tuple[str, list[Target], set[str]]:
-    """(system, the apps to wait for, every Argo CD app of the system in any environment) at revision `rev`."""
+    """(system, the apps to wait for, every Argo CD app of the system's components in any environment) at revision `rev`."""
     if not system:
         system = gitops.find_app(repo, None).name
     m = model.load_remote(system, _reader(repo, rev))
     envs = [e.name for e in m.environments]
     if env not in envs:
         raise PlatformError(f"no environment '{env}' in system {system}", hint="environments: " + ", ".join(envs))
-    every = {i.argo_application for i in m.instances} | {r.argo_application for r in m.resource_instances if r.argo_application}
+    # #1166: only apps named after the system's components; a resource's app (`addon-<name>-<env>`) carries no system name, so
+    # another system's cluster has one of the same name, and it would pass the "is this the system's cluster" check there
+    every = {i.argo_application for i in m.instances}
     insts = m.instances_in(env)
     if names:
         unknown = [n for n in names if not any(i.component == n for i in insts)]
@@ -277,15 +279,35 @@ def list_apps(ctx: str) -> dict[str, dict]:
         raise PlatformError(f"cannot read the Argo CD applications of context {ctx}: {e}") from None
 
 
+def system_context(repo: Path, system: str) -> tuple[str, str] | None:
+    """(context, source) of the system's own cluster when no setting names one (#1166): the context its system ship run recorded,
+    else the local cluster `cluster-up` makes (`k3d-<system>-local`) when the kubeconfig has it; None otherwise."""
+    import appship_state
+    try:
+        st = appship_state.load_state(repo)
+    except (OSError, PlatformError):
+        st = None
+    if st and isinstance(st.get("context"), str) and st["context"].strip():
+        return st["context"].strip(), "the system ship run's context"
+    p = kubectl(["config", "get-contexts", "-o", "name"])
+    local = f"k3d-{system}-local"
+    if p.returncode == 0 and local in {ln.strip() for ln in (p.stdout or "").splitlines()}:
+        return local, f"local cluster of {system}"
+    return None
+
+
 def resolve_context(repo: Path, explicit: str | None, known: set[str], what: str,
-                    own: tuple[str, str] | None = None) -> tuple[str, dict[str, dict]]:
+                    own: tuple[str, str] | None = None, system: str | None = None) -> tuple[str, dict[str, dict]]:
     """(context, its applications). Without --context the configured context, else `own` (the context, source of the
-    environment's cluster), else the current context, which must hold one of `known`."""
+    environment's cluster), else the system's own cluster (`system_context`), else the current context; any but --context
+    must hold one of `known`."""
     ctx, source = explicit, "--context"
     if not ctx:
         ctx, source = settings.kube_context(repo)
     if not ctx and own:
         ctx, source = own                         # #987: the environment's cluster, not whatever context is current
+    if not ctx and system and (mine := system_context(repo, system)):
+        ctx, source = mine                        # #1166: the system's cluster, not a current context another session switched
     if not ctx:
         p = kubectl(["config", "current-context"])
         ctx, source = (p.stdout.strip() if p.returncode == 0 else ""), "the current context"
@@ -765,7 +787,7 @@ def system_wait(repo: Path, ns: argparse.Namespace, command: str) -> tuple[int, 
     own = (mapped[0], f"kube_contexts of cluster {cluster}, {mapped[1]}") if mapped else None
     # #987: the root app counts as the system's: while it has a ComparisonError its apps are not generated, and the watch refreshes it
     ctx, items = resolve_context(repo, envcluster.env_context(repo, m, ns.env, ns.context), every | {f"{system}-root"},
-                                 f"system {system}", own)
+                                 f"system {system}", own, system)
     return watch(repo, targets, wanted, ctx, items, f"in {ns.env}", command, ns.refresh, ns.timeout, ns.interval, system)
 
 
@@ -808,7 +830,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--refresh", action="store_true", help="kept for scripts: every wait asks Argo CD for a hard refresh of each app behind the revision")
     ap.add_argument("--timeout", type=float, default=waits.DEFAULT_TIMEOUT)
     ap.add_argument("--interval", type=float, default=10.0, help=argparse.SUPPRESS)
-    ap.add_argument("--context", help="kube context (default: the configured one, else the current one)")
+    ap.add_argument("--context", help="kube context (default: the configured one, else the system's cluster, else the current one)")
     ap.add_argument("--repo-dir", default=".")
     ns = ap.parse_args(rest)
     repo = Path(ns.repo_dir).resolve()

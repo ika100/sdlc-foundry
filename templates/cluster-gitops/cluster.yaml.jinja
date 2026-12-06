@@ -1,4 +1,5 @@
-# cluster.yaml: the only file of this repo you edit by hand. `devbox run render` writes everything under cluster/ from it.
+# cluster.yaml: the only file of this repo you edit by hand. `devbox run render` writes everything under rendered/ from it.
+# Hand-written Argo CD applications (extras) go in extras/ (or clusters/<name>/extras/ with `clusters`), not here.
 # Keys not listed here are rejected by the render.
 
 # The cluster's name: a lowercase DNS label of at most 40 characters (required).
@@ -30,7 +31,7 @@ secretStore:
 
 # Optional: several clusters in this one repo, in upgrade order (the first one takes a new platform release first). Each listed
 # cluster needs a file clusters/<name>/cluster.yaml (hand-edited, empty when it has no exceptions) and gets its own tree
-# cluster/<name>/. Bootstrap one with `devbox run bootstrap <name>`; move a later cluster to this repo's release with /cluster:promote.
+# rendered/<name>/. Bootstrap one with `devbox run bootstrap <name>`; move a later cluster to this repo's release with /cluster:promote.
 # Without `clusters` this repo is the one cluster named above.
 # clusters: [local, {{ project_name }}]
 

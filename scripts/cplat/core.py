@@ -35,6 +35,12 @@ RATE_WAIT_HOOKS: list = []     # context managers entered around a rate-limit wa
 RATE_LIMIT_MAX_WAIT = 65 * 60   # seconds a single call may wait for GitHub's limits in total (spec 137)
 sleep = time.sleep              # tests replace these two
 now = time.time
+_RATE_WAITED = [0.0]            # seconds this process has slept out GitHub rate limits, in total (#1152)
+
+
+def rate_waited() -> float:
+    """Seconds this process has slept out GitHub's rate limits so far: a wait's own grace clock leaves them out (#1152)."""
+    return _RATE_WAITED[0]
 # A `git push` that GitHub refuses on its own side (#500): `fatal error in commit_refs_rules`, a 5xx, a dropped connection. The
 # push changed nothing, so cplat backs off and pushes again for up to PUSH_RETRY_MAX_WAIT before it fails.
 PUSH_TRANSIENT = re.compile(
@@ -269,6 +275,7 @@ def _run(cmd: list[str], cwd: Path | str | None, check: bool, capture: bool, env
         print(f"GitHub rate limit ({kind}): waiting until {until} UTC", file=sys.stderr, flush=True)
         slept = _rate_limit_sleep(wait, kind)
         waited += slept
+        _RATE_WAITED[0] += slept
         _journey_wait(slept, kind)
     if check and proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "").strip().splitlines()[-6:]
@@ -380,12 +387,15 @@ class Report:
     next_steps: list[str] = field(default_factory=list)
     undo: list[str] = field(default_factory=list)
     data: dict = field(default_factory=dict)
+    show_plan: bool = False     # a real run prints the plan a --dry-run would, so no separate preview is needed (journey 35)
 
     def text(self, dry_run: bool) -> str:
         lines = [f"## {self.title}" + ("  (dry run — nothing was changed)" if dry_run else "")]
         if dry_run:
             lines += ["", "What I will do:"] + [f"  {i}. {s}" for i, s in enumerate(self.will_do, 1)]
         else:
+            if plan := [s for s in self.will_do if self.show_plan and not s.startswith("[outward]") and s not in self.did]:
+                lines += ["", "Plan:"] + [f"  {i}. {s}" for i, s in enumerate(plan, 1)]
             lines += ["", "What happened:"] + [f"  ✓ {s}" for s in self.did]
         if self.next_steps:
             lines += ["", "Next:"] + [f"  - {s}" for s in self.next_steps]

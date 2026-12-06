@@ -50,10 +50,10 @@ def test_ac_125_9_bootstrap_applies_credential_operators_waits_for_crds_then_sys
     assert p.returncode == 0, p.stdout + p.stderr
     c = calls(s)
     cred = first(c, "github-creds")
-    ops = first(c, "cluster/operators-root.yaml")
+    ops = first(c, "rendered/operators-root.yaml")
     crd1 = first(c, "get crd clusters.postgresql.cnpg.io")
     crd2 = first(c, "get crd clustersecretstores.external-secrets.io")
-    systems = first(c, "cluster/systems-root.yaml")
+    systems = first(c, "rendered/systems-root.yaml")
     assert cred < ops < crd1 < crd2 < systems, c
 
 
@@ -97,7 +97,7 @@ def test_ac_125_9_without_argo_cd_it_stops_before_applying_anything(world):  # A
 
 def test_ac_125_9_stale_rendered_files_stop_the_bootstrap(world):  # AC-125.9
     repo, s = world
-    (repo / "cluster" / "operators" / "stray.yaml").write_text("kind: ConfigMap\n")
+    (repo / "rendered" / "operators" / "stray.yaml").write_text("kind: ConfigMap\n")
     p = boot(repo)
     assert p.returncode == 1 and not any("apply" in ln for ln in calls(s))
 
@@ -110,7 +110,7 @@ def test_ac_125_9_a_missing_crd_fails_after_the_wait_naming_the_crd_and_applicat
     assert f"  fix: inspect the Argo CD application operator-cloudnative-pg: kubectl --context {CTX} -n argocd get application operator-cloudnative-pg -o yaml" in p.stderr
     c = calls(s)
     assert sum("get crd clusters.postgresql.cnpg.io" in ln for ln in c) == 200
-    assert not any("cluster/systems-root.yaml" in ln for ln in c), "the systems are applied only after the operators' CRDs"
+    assert not any("rendered/systems-root.yaml" in ln for ln in c), "the systems are applied only after the operators' CRDs"
 
 
 def test_ac_125_9_running_it_again_applies_the_same_objects(world):  # AC-125.9
@@ -128,7 +128,7 @@ def test_ac_125_9_a_cluster_without_operators_still_applies_both_roots(shared_re
     soft(render_ok, repo, base())
     assert boot(repo).returncode == 0
     c = calls(s)
-    assert first(c, "cluster/operators-root.yaml") < first(c, "cluster/systems-root.yaml")
+    assert first(c, "rendered/operators-root.yaml") < first(c, "rendered/systems-root.yaml")
     assert not any("get crd" in ln for ln in c)
 
 
@@ -184,7 +184,7 @@ def test_ac_125_15_cluster_up_builds_the_local_cluster_bootstraps_and_prints_the
         assert f"alpha-{env}" in log
     assert "ghcr-pull" in log and "docker-registry" in log and "imagePullSecrets" in log
     kube = [ln for ln in log.splitlines() if ln.startswith("kubectl ")]
-    ops, systems = first(kube, "cluster/operators-root.yaml"), first(kube, "cluster/systems-root.yaml")
+    ops, systems = first(kube, "rendered/operators-root.yaml"), first(kube, "rendered/systems-root.yaml")
     assert ops < systems and "--context k3d-home-local" in kube[ops]      # the bootstrap of AC-125.9 against the new cluster
     assert "Exposed: http://api.alpha-dev.localhost:8098/   (alpha, once the workloads are running)" in out
     assert "kubectl --context k3d-home-local -n argocd get applications" in out

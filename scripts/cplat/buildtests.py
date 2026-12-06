@@ -12,12 +12,14 @@ build, AC-205.8), or `none: <reason>` where test-fast runs no pytest.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import re
 import shlex
 from pathlib import Path
 
 import core
+import settings
 import spec as specmod
 from core import PlatformError
 from validate import matches
@@ -91,10 +93,17 @@ def build_tests(root: Path, ref: str, task: str | None, load: bool, base: str | 
     if load and task:
         raise PlatformError("a task and --load cannot be used together", hint="use one or the other")
     repo_shape = specmod.repo_shape(root)
-    trace = specmod.trace(root, sp, specmod.test_globs(specmod.spec_shape(sp, repo_shape)))
+    trace = specmod.trace(root, sp, specmod.repo_test_globs(root, specmod.spec_shape(sp, repo_shape)))
     entry = TEST_FAST.get(repo_shape or "")
     doc: dict = {"spec": sp.id, "task": task, "load": load, "files": [], "args": [], "command": None, "reason": None}
     globs, kind = entry if entry else ([], "")
+    override = settings.test_globs(root)                 # #1173: the repo's own test globs, with the runner's file names
+    names = {g.rsplit("/", 1)[-1] for g in globs}
+
+    def runnable(f: str) -> bool:
+        if override:
+            return matches(f, override) and any(fnmatch.fnmatch(Path(f).name, n) for n in names)
+        return matches(f, globs)
 
     if red:
         import quiet_red
@@ -105,7 +114,7 @@ def build_tests(root: Path, ref: str, task: str | None, load: bool, base: str | 
         if not quiet_red.runs_pytest(root):
             doc["reason"] = "test-fast does not run pytest"
         else:
-            doc["files"] = sorted({f for fs in trace.values() for f in fs if matches(f, globs)})
+            doc["files"] = sorted({f for fs in trace.values() for f in fs if runnable(f)})
             if doc["files"]:
                 doc["args"] = list(doc["files"])
                 scoped = f"--spec {shlex.quote(sp.id)} " if doc["amended"] or doc["partial"] else ""
@@ -126,7 +135,7 @@ def build_tests(root: Path, ref: str, task: str | None, load: bool, base: str | 
             changed = {f for f in _git(root, "diff", "--name-only", f"{ref_base}..HEAD").splitlines()
                        if f and (root / f).is_file()}
             cands = {f for fs in trace.values() for f in fs} | changed
-            doc["files"] = sorted(f for f in cands if matches(f, globs))
+            doc["files"] = sorted(f for f in cands if runnable(f))
             if not doc["files"]:
                 doc["reason"] = "no test files to repeat"
             else:
@@ -146,7 +155,7 @@ def build_tests(root: Path, ref: str, task: str | None, load: bool, base: str | 
     if t.get("repo"):
         raise PlatformError(f"task {task} is a gitops task (repo: {t['repo']}); it has no test command")
     cands = {f for ac in t.get("covers") or [] for f in trace.get(ac, [])} | _task_paths(root, t.get("files") or [])
-    doc["files"] = sorted(f for f in cands if matches(f, globs))
+    doc["files"] = sorted(f for f in cands if runnable(f))
     doc["args"] = _args(root, kind, doc["files"]) if entry else []
     doc["command"] = "cplat quiet test-fast" + (" -- " + shlex.join(doc["args"]) if doc["args"] else "")
     return doc

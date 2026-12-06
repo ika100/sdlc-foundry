@@ -64,7 +64,7 @@ def load_manifest(path: Path) -> dict:
     comps = raw.get("components")
     if not isinstance(comps, list) or not comps:
         raise PlatformError("`components` must be a non-empty list")
-    seen = {app, f"{app}-gitops"}
+    seen = {f"{app}-gitops"}  # the gitops repo is the only repo named by the system; the system name itself is not a repo
     for i, c in enumerate(comps, 1):
         if not isinstance(c, dict):
             raise PlatformError(f"component {i} must be a mapping with name, description, type and lang")
@@ -78,7 +78,7 @@ def load_manifest(path: Path) -> dict:
                 raise PlatformError(f"component {i}: `{key}` is required")
         name = c["name"]
         if name in seen:
-            raise PlatformError(f"component {i}: name '{name}' is " + ("the gitops repo name" if name in (app, f"{app}-gitops") else "used twice"),
+            raise PlatformError(f"component {i}: name '{name}' is " + ("the gitops repo name" if name == f"{app}-gitops" else "used twice"),
                                 hint=f"the gitops repo is created as {app}-gitops; every component needs its own name")
         seen.add(name)
         if (c["type"], c["lang"]) not in newsvc.valid_pairs():

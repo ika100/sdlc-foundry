@@ -684,7 +684,7 @@ def broker_doc(name="alpha"):
 def test_a_cluster_repo_may_list_nack_and_renders_the_same_application_ac_119_22(shared_renders, tmp_path):  # AC-119.22
     crepo = cluster_repo(shared_renders, tmp_path)
     got = render_ok(crepo, base(operators=["nack"]))
-    assert yaml.safe_load(got["cluster/operators/nack.yaml"]) == expected_nack_application()
+    assert yaml.safe_load(got["rendered/operators/nack.yaml"]) == expected_nack_application()
 
 
 def test_the_cluster_check_asks_for_nack_and_external_secrets_for_a_broker_ac_119_22(world):  # AC-119.22

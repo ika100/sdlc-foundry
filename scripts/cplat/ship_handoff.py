@@ -17,10 +17,10 @@ import datetime as dt
 import json
 import os
 import subprocess
-import sys
 from pathlib import Path
 
 import appship_proc
+import detached
 import ship
 import shipcontext
 import stopgate
@@ -39,7 +39,7 @@ def command(spec_id: str, flags: list[str]) -> list[str]:
     """The headless ship, with the plugin folders this session was given (benchmarks)."""
     dirs = [d for d in os.environ.get("CPLAT_PLUGIN_DIRS", "").split(os.pathsep) if d]
     prompt = " ".join([f"/component:ship {spec_id}", *flags])
-    return [sys.executable, str(CPLAT), "headless", *[a for d in dirs for a in ("--plugin-dir", d)], prompt]
+    return [*detached.cplat_cmd(), "headless", *[a for d in dirs for a in ("--plugin-dir", d)], prompt]
 
 
 def spawn(repo: Path, spec_id: str, flags: list[str], parent_run: str | None, starts: int = 1,
@@ -56,8 +56,8 @@ def spawn(repo: Path, spec_id: str, flags: list[str], parent_run: str | None, st
     if context:
         env["CPLAT_KUBE_CONTEXT"] = context
     with open(log, "ab") as out:
-        p = subprocess.Popen(command(spec_id, flags), cwd=repo, env=env, stdin=subprocess.DEVNULL, stdout=out,
-                             stderr=subprocess.STDOUT, start_new_session=True)
+        p = subprocess.Popen(detached.refuse_ephemeral(command(spec_id, flags)), cwd=repo, env=env, stdin=subprocess.DEVNULL,
+                             stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
     return {"pid": p.pid, "log": str(log), "started": dt.datetime.now().isoformat(timespec="seconds"), "starts": starts,
             "run_id": parent_run, "flags": list(flags)}
 
@@ -103,16 +103,18 @@ def gate(repo: Path, st: dict, hook_input: dict) -> dict | None:
     progress = not prev or any(prev.get(k) != v for k, v in mark.items())
     waiting = waits.live(repo)
     h = st["headless"]
+    where = (f"pid {h.get('pid')}, log {h.get('log')}" if alive(h.get("pid"))   # #1149: never a pid that is not running
+             else f"its process has ended, log {h.get('log')}")
     if waiting:                                    # AC-202.1: the stop is let through; the file's counter stays untouched
         return stopgate.waiting_message(f"ship {st['spec']}", waiting, f"in phase {st['phase']}")
     n = 0 if progress else int(prev.get("no_progress", 0)) + 1
     data = {"spec": st["spec"], "by": data.get("by"), "gate": {**mark, "no_progress": n}}
     _file(repo).write_text(json.dumps(data, indent=2) + "\n")
     if n >= stopgate.NO_PROGRESS_LIMIT:
-        return {"systemMessage": f"ship {st['spec']} runs headless (pid {h.get('pid')}, log {h.get('log')}); "
+        return {"systemMessage": f"ship {st['spec']} runs headless ({where}); "
                                  "check it with cplat component ship wait"}
     return {"decision": "block", "reason": "\n".join([
-        f"The ship run of {st['spec']} runs in its own headless session (pid {h.get('pid')}, log {h.get('log')}), "
+        f"The ship run of {st['spec']} runs in its own headless session ({where}), "
         f"phase {st['phase']}.",
         "Next: cplat component ship wait, then act on its result (/component:ship, hand-off)."])}
 
@@ -131,12 +133,17 @@ def escalated_lines(st: dict) -> list[str]:
     return lines
 
 
-def _handed_off(st: dict) -> str:
+def _handed_off(st: dict, answer: str | None = None, passed: bool = True) -> str:
+    """#1217: the state's last answer is the one an earlier run took; the answer of this call travels only in the process's
+    environment, so the hand-off names the answer it was given (or says it was not passed), never the state's."""
     h = st["headless"]
     c = st.get("context") or {}
-    return "\n".join([f"headless: pid {h['pid']}, log {h['log']}", shipcontext.line(c.get("name"), c.get("source")),
-                      ship.describe(st, next=False),
-                      "next: cplat component ship wait"])
+    lines = [f"headless: pid {h['pid']}, log {h['log']}", shipcontext.line(c.get("name"), c.get("source")),
+             ship.describe(st, next=False, answers=False)]
+    if answer is not None:
+        lines.append(f"  answer passed to the run: {answer}" if passed
+                     else f"  answer not passed: the run (pid {h['pid']}) is still running and asks nothing")
+    return "\n".join([*lines, "next: cplat component ship wait"])
 
 
 # ---------------- the --detach path of `ship start` ----------------
@@ -155,7 +162,7 @@ def detach(repo: Path, ns: argparse.Namespace) -> int:
     if st and st["spec"] == sp.id and st.get("headless") and alive(st["headless"].get("pid")):   # 2
         if not st.get("escalated"):
             write_by(repo, sp.id, stopgate.session_of_env())
-            print(_handed_off(st))
+            print(_handed_off(st, ns.answer, passed=False))
             return 0
         waited = 0
         while alive(st["headless"].get("pid")) and waited < ENDING_WAIT:
@@ -188,5 +195,5 @@ def detach(repo: Path, ns: argparse.Namespace) -> int:
     st["context"] = {"name": name, "source": source}
     ship.save_state(repo, st)
     write_by(repo, sp.id, stopgate.session_of_env())
-    print(_handed_off(st))
+    print(_handed_off(st, ns.answer))
     return 0

@@ -5,9 +5,10 @@ of spec 097 (real git on a local bare origin, fake `gh`; Argo CD health is `ship
 `appship_proc.spawn` / `alive` (the conftest records them; `sessions` also takes the answer of a resume), the clock is `waits.now` /
 `waits.sleep` (`tick`: each sleep applies the next scripted change, here a repo session that ends or escalates) and the driver's
 own seams are `support216.Sim` (spawn, alive, run_step). A step the world cannot produce offline (a `TIMEOUT:`, a `land` that exits 2)
-is canned. The suite runs without network or cluster; the last test bounds it at 60 seconds.
+is canned. The suite runs without network or cluster; the last test bounds it at 60 seconds of CPU time (the process and the
+`git`/`gh` children it waited for), which a loaded machine or a parallel run does not inflate the way it inflates wall time.
 """
-import time
+import resource
 
 import pytest
 
@@ -215,17 +216,23 @@ def test_a_preflight_failed_repo_is_escalated_and_the_other_repo_goes_on_ac_216_
 DURATIONS: list[float] = []
 
 
+def _cpu_seconds() -> float:
+    """User and system CPU of this process and of the children it waited for (git, the fake gh)."""
+    own, kids = resource.getrusage(resource.RUSAGE_SELF), resource.getrusage(resource.RUSAGE_CHILDREN)
+    return own.ru_utime + own.ru_stime + kids.ru_utime + kids.ru_stime
+
+
 @pytest.fixture(autouse=True)
 def _time_each_scenario():
-    start = time.monotonic()
+    start = _cpu_seconds()
     yield
-    DURATIONS.append(time.monotonic() - start)
+    DURATIONS.append(_cpu_seconds() - start)
 
 
 def test_the_simulation_runs_offline_in_under_60_seconds_ac_216_11(dw, tick, monkeypatch):  # AC-216.11
-    # every scenario of this file that ran in this process (all of them without a parallel run) took under 60 s together
+    # every scenario of this file that ran in this process (all of them without a parallel run) used under 60 s of CPU together
     sim = Sim(dw, monkeypatch)
     assert two_dependent_repos(dw, sim, tick) == 0
-    assert sum(DURATIONS) < 60
+    assert sum(DURATIONS) < 60, f"{sum(DURATIONS):.1f} s of CPU"
     assert tick.slept > 0                                             # the waits ran on the scripted clock, not the real one
     assert all(c[0] in ("pr", "repo", "run", "api", "secret") for c in dw.calls())     # only the fake `gh` answered

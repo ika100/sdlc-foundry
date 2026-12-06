@@ -15,13 +15,14 @@ import shlex
 import shutil
 import signal
 import subprocess
-import sys
 import threading
 import time
 import uuid
 from pathlib import Path
 
 import yaml
+
+import detached
 
 CPLAT = Path(__file__).resolve().parents[1] / "cplat.py"
 TAIL_LINES = 20
@@ -268,7 +269,7 @@ def command_for(kind: str, obj: dict, args: dict, repo_dir: str | Path | None = 
     except KeyError as e:
         raise ValueError(f"the object lacks {e.args[0]}") from None
     flags = ["--repo", str(clone)] + (["--max-runs", "1"] if kind in SINGLE_SESSION else []) + extra
-    argv = [sys.executable, str(CPLAT), "headless", prompt, *flags]
+    argv = [*detached.cplat_cmd(), "headless", prompt, *flags]
     display = "cplat headless " + shlex.quote(prompt) + "".join(f" {shlex.quote(x)}" for x in extra)
     return argv, display, repo
 

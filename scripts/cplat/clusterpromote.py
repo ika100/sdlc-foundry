@@ -119,7 +119,8 @@ def _smoke_failures(prev: dict, dirs: dict[str, str]) -> list[str]:
 
 
 def _stage(repo: Path, cluster: str) -> None:
-    for path in (f"clusters/{cluster}", "cluster", ".platform"):
+    # the release file, the generated tree (and a tracked cluster/ of an earlier release, whose deletion the render stages), .platform/
+    for path in (f"clusters/{cluster}/release.yaml", "rendered", "cluster", ".platform"):
         if (repo / path).exists() or run(["git", "ls-files", "--", path], cwd=repo).stdout.strip():
             run(["git", "add", "-A", "--", path], cwd=repo)
 
@@ -175,7 +176,7 @@ def cmd_promote(ns: argparse.Namespace) -> int:
             f"gate on {pname}: Argo CD applications {ops} are Synced and Healthy",
             f"gate on {pname}: the smoke tests of {', '.join(s['name'] for s in prev['systems']) or 'no system'} in its environments pass",
             f"write clusters/{c}/release.yaml (platform: {target}; deleted when {target} is this repo's release), run uv run scripts/render.py "
-            f"(changes cluster/{c}/**) and delete each .platform/releases/<x>/ no cluster names any more",
+            f"(changes rendered/{c}/**) and delete each .platform/releases/<x>/ no cluster names any more",
             f"[outward] branch {branch}, commit '{title}' (signed off), push and open one PR",
         ]
         r.emit(True, ns.json)
@@ -208,7 +209,7 @@ def cmd_promote(ns: argparse.Namespace) -> int:
     run(["git", *core.git_identity(repo), "commit", "-q", "-s", "-m", title], cwd=repo)
     run(["git", "push", "-q", "-u", "origin", branch], cwd=repo)
     body = (f"Moves cluster `{c}` to platform {target}, what `{pname}` runs. The operators of `{pname}` were Synced and Healthy and the smoke "
-            f"tests of its environments passed.\n\nOnly `clusters/{c}/release.yaml`, `cluster/{c}/` and the kept renderers no cluster names "
+            f"tests of its environments passed.\n\nOnly `clusters/{c}/release.yaml`, `rendered/{c}/` and the kept renderers no cluster names "
             "any more change.")
     out = run(["gh", "pr", "create", "--base", "main", "--title", title, "--body", body], cwd=repo).stdout.strip().splitlines()
     url = out[-1] if out else ""

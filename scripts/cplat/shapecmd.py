@@ -70,5 +70,9 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="cplat shape", description=__doc__)
     ap.add_argument("--repo", default=".")
     ns = ap.parse_args(argv)
-    print(json.dumps(route(Path(ns.repo).resolve()), indent=2))
+    repo = Path(ns.repo).resolve()
+    out = route(repo)
+    import spec
+    out["test_globs"], out["test_globs_source"] = spec.test_globs_source(repo, out["shape"])   # #1173: what trace searches
+    print(json.dumps(out, indent=2))
     return 0

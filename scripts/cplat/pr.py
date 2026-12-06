@@ -84,12 +84,17 @@ def wait(repo: Path, pr: str, merge: bool, timeout: float, interval: float, queu
 
 def _wait(repo: Path, pr: str, merge: bool, timeout: float, interval: float, queue_timeout: float,
           run_id: str | None, mode: land_merge.Mode = land_merge.CATCH_UP) -> tuple[bool, list[str], dict]:
-    view = json.loads(ship.gh(["pr", "view", pr, "--json", "state,url"], cwd=repo) or "{}")
+    view = json.loads(ship.gh(["pr", "view", pr, "--json", "state,url,number,baseRefName,createdAt"], cwd=repo) or "{}")
     url = view.get("url") or pr
     if view.get("state") == "MERGED":
         return True, [f"{url} is already merged", *(land_merge.cleanup(repo, url, run) if merge else [])], {"result": "merged"}
     if view.get("state") == "CLOSED":
         raise Closed(f"{url} was closed without merging")
+    if merge and (sha := land_merge.landed(repo, url, view)):    # #1184: GitHub landed it while reporting a failure
+        base = view.get("baseRefName") or "main"
+        return True, [f"{url} already landed on {base} as {sha[:7]} although GitHub still shows it open: not merging it again",
+                      f"check the pull request on GitHub; it should turn merged (else close it, its change is on {base})"], \
+            {"result": "merged"}
     slug, who = merge_lock.slug_of(repo, url), merge_lock.who_of(url)
     whole = merge and "e2e" in dispatch_policy.serialize(repo)   # spec 167: with e2e the lock covers the whole land phase
     with land_merge.lock(repo, url, slug, who, timeout, min(interval, 5), mode) if whole else contextlib.nullcontext() as hold:

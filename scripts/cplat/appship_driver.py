@@ -3,7 +3,8 @@
 `cplat system ship drive` starts one detached driver per run (`drive --loop`, hidden) in the gitops repo. The driver applies the
 rules `/system:ship` prescribed for the phases `publish`, `repos` and `complete`, one `cplat system ship` subprocess per step, and
 starts no model. It ends on the gitops entry (the session builds it), a stop rule, an escalation or `finish`. Its state is the
-system ship state (key `driver`: {pid, log, started, run_id, starts}) and its progress file `<git dir>/cplat-app-ship-driver.json`
+system ship state (key `driver`: {pid, log, started, run_id, starts}; pid is the process `spawn` started, possibly a wrapper of the driver's
+Python, and the leader of its own session) and its progress file `<git dir>/cplat-app-ship-driver.json`
 (written only by the driver process, atomically; it outlives `finish`, which archives the state). `spawn`, `alive` and `run_step`
 are the seams tests replace.
 """
@@ -14,12 +15,12 @@ import json
 import os
 import re
 import subprocess
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 import appship_proc
 import appship_state as state
+import detached
 from core import PlatformError
 
 MAX_STARTS = 2                       # AC-216.6: a driver that ends early is started once more, a second early end escalates
@@ -51,10 +52,10 @@ def spawn(gitops: Path, run_id: str, starts: int) -> dict:
     log = headless.log_dir(Path(gitops)) / f"{dt.datetime.now():%Y-%m-%d_%H%M%S}-system-ship-driver.log"
     env = {k: v for k, v in os.environ.items() if k not in SCRUBBED}
     env[RUN_VAR] = run_id
-    cmd = [sys.executable, str(appship_proc.CPLAT), "system", "ship", "--repo", str(gitops), "drive", "--loop"]
+    cmd = [*detached.cplat_cmd(), "system", "ship", "--repo", str(gitops), "drive", "--loop"]
     with open(log, "ab") as out:
-        p = subprocess.Popen(cmd, cwd=gitops, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
-                             start_new_session=True)
+        p = subprocess.Popen(detached.refuse_ephemeral(cmd), cwd=gitops, env=env, stdin=subprocess.DEVNULL, stdout=out,
+                             stderr=subprocess.STDOUT, start_new_session=True)
     return {"pid": p.pid, "log": str(log), "started": now_iso(), "run_id": run_id, "starts": starts}
 
 
@@ -64,7 +65,7 @@ def alive(pid: int | None) -> bool:
 
 def run_step(gitops: Path, argv: list[str]) -> Step:
     """One `cplat system ship <argv>` as a subprocess, the output captured."""
-    res = subprocess.run([sys.executable, str(appship_proc.CPLAT), "system", "ship", "--repo", str(gitops), *argv],
+    res = subprocess.run([*detached.cplat_cmd(), "system", "ship", "--repo", str(gitops), *argv],
                          cwd=gitops, capture_output=True, text=True, check=False)
     return Step(res.returncode, res.stdout, res.stderr)
 
@@ -85,9 +86,26 @@ def progress(gitops: Path, st: dict | None = None) -> dict | None:
     if not isinstance(data, dict):
         return None
     st = st if st is not None else state.load_state(gitops)
-    if st and st.get("driver") and data.get("pid") != st["driver"].get("pid"):
+    if st and st.get("driver") and not written_by(data, st["driver"]):
         return None
     return data
+
+
+def written_by(data: dict, drv: dict) -> bool:
+    """True when the progress file `data` comes from the driver the state's `driver` entry started (#1165). `spawn` records
+    the pid it started, which is a wrapper (`bash uv-script.sh` exec'ing `uv run`, whose child is the driver's Python) on uv's
+    temporary Python; the driver writes its own pid and its session id. `spawn` starts a new session, so the session id of
+    every process in it, the driver's included, is the pid `spawn` recorded, whatever wrapper sits in between."""
+    pid = drv.get("pid")
+    return pid is not None and pid in (data.get("pid"), data.get("sid"))
+
+
+def _sid() -> int | None:
+    """This process's session id: the pid `spawn` recorded (it starts a new session), seen through any wrapper (#1165)."""
+    try:
+        return os.getsid(0)
+    except OSError:
+        return None
 
 
 def _write_progress(gitops: Path, data: dict) -> None:
@@ -173,7 +191,7 @@ class _Loop:
         drv = st.get("driver") or {}
         self.gitops = gitops
         self.log = drv.get("log")
-        self.data: dict = {"spec": st["spec"], "run_id": st.get("run_id"), "pid": os.getpid(), "log": self.log,
+        self.data: dict = {"spec": st["spec"], "run_id": st.get("run_id"), "pid": os.getpid(), "sid": _sid(), "log": self.log,
                            "started": now_iso(), "steps": [], "end": None}
         _write_progress(gitops, self.data)
 
