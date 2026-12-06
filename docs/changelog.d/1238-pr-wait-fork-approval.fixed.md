@@ -1,0 +1,2 @@
+**`cplat pr wait` names the runs that wait for approval (#1238).** A fork PR's workflow runs, and runs held by an environment's protection rules, stay `action_required` until a maintainer approves them, so no check is reported. `cplat pr wait` now says `N run(s) wait for approval: approve them in Actions` at once, instead of ending after the grace period with the misleading `no CI checks were reported`.
+Caused by: unknown
