@@ -13,6 +13,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -344,20 +345,28 @@ def kube(monkeypatch):
 
 
 class Clock:
-    def __init__(self):
+    """Only the thread that made the clock moves it: a leaked daemon thread of another test that sleeps (a console mirror, a
+    state reader) would otherwise advance it by an amount that depends on the runner's speed (#1237)."""
+
+    def __init__(self, real_sleep=time.sleep, real_time=time.time):
         self.now = 1_000_000.0
+        self.owner = threading.get_ident()
+        self.real_sleep, self.real_time = real_sleep, real_time
 
     def sleep(self, s):
-        self.now += s
+        if threading.get_ident() == self.owner:
+            self.now += s
+        else:
+            self.real_sleep(s)
 
     def time(self):
-        return self.now
+        return self.now if threading.get_ident() == self.owner else self.real_time()
 
 
 @pytest.fixture()
 def clock(monkeypatch):
     """Time does not pass by itself: sleeping advances it, so a 30 minute wait costs no real time."""
-    c = Clock()
+    c = Clock(time.sleep, time.time)
     monkeypatch.setattr(time, "sleep", c.sleep)
     monkeypatch.setattr(time, "monotonic", c.time)
     monkeypatch.setattr(time, "time", c.time)
