@@ -129,11 +129,11 @@ def test_ac_233_8_a_shipped_cluster_yaml_comment_names_the_external_form(shared_
 
 
 def test_ac_233_8_a_changelog_fragment_lists_the_change_as_added_and_not_breaking():  # AC-233.8
-    fragments = sorted((ROOT / "docs" / "changelog.d").glob("*.added.md"))
-    mine = [f for f in fragments if re.search(r"external", f.read_text(), re.I) and re.search(r"operator", f.read_text(), re.I)
-            and re.search(r"secret store|secretstore|outside", f.read_text(), re.I)]
+    from changelog_support import changelog_entry
+    mine = [e for e in changelog_entry(re.compile(r"external", re.I), fragment="*.added.md")
+            if re.search(r"operator", e, re.I) and re.search(r"secret store|secretstore|outside", e, re.I)]
     assert mine, "no .added.md fragment in docs/changelog.d describes operators provided outside the cluster repo"
-    assert all("BREAKING" not in f.read_text() for f in mine)
+    assert all("BREAKING" not in e for e in mine)
 
 
 def test_ac_233_8_the_cluster_plugin_is_versioned_in_its_manifest_and_the_marketplace():  # AC-233.8
