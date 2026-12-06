@@ -36,6 +36,7 @@ tasks:
     covers: [AC-231.4, AC-231.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t6
     title: "Planner and plan format docs, changelog fragment, system plugin version"
     files: [plugins/system/agents/planner.md, docs/rules/plugins/system/agents/planner.yml, docs/adr/011-multi-repo-plan-format.md, docs/changelog.d/231-contract-checks-accept-framework-native.fixed.md, plugins/system/.claude-plugin/plugin.json, .claude-plugin/marketplace.json]
