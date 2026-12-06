@@ -114,22 +114,32 @@ def validate(doc: dict, github_org: str) -> dict:
         fail(f"org: must be {github_org}, the owner of this repo "
              f"(Argo CD reads this repo and every system with one credential for https://github.com/{github_org})")
 
-    operators = doc.get("operators")
-    operators = [] if operators is None else operators
-    if not (isinstance(operators, list) and all(isinstance(o, str) for o in operators)):
+    raw_ops = doc.get("operators")
+    raw_ops = [] if raw_ops is None else raw_ops
+    if not (isinstance(raw_ops, list) and all(
+            isinstance(o, str) or (isinstance(o, dict) and len(o) == 1 and isinstance(next(iter(o)), str) and isinstance(next(iter(o.values())), dict))
+            for o in raw_ops)):
         fail("operators must be a list of operator names")
+    operators: list[str] = []
+    external: dict[str, str] = {}
     seen: set[str] = set()
-    for o in operators:
-        if o not in system_render.OPERATORS:
-            fail(f"operators: '{o}' is not an operator (allowed: {', '.join(sorted(system_render.OPERATORS))})")
-        if o in seen:
-            fail(f"operators: '{o}' is listed twice")
-        seen.add(o)
+    for o in raw_ops:
+        name = o if isinstance(o, str) else next(iter(o))
+        if name not in system_render.OPERATORS:
+            fail(f"operators: '{name}' is not an operator (allowed: {', '.join(sorted(system_render.OPERATORS))})")
+        version = None if isinstance(o, str) else parse_external(name, o[name])
+        if name in seen:
+            fail(f"operators: '{name}' is listed twice")
+        seen.add(name)
+        if version is None:
+            operators.append(name)
+        else:
+            external[name] = version
 
     store = None
     if doc.get("secretStore") is not None:
         store = parse_store(doc["secretStore"])
-        if "external-secrets" not in operators:
+        if "external-secrets" not in operators and "external-secrets" not in external:
             fail("secretStore needs external-secrets in operators")
 
     listed: list[str] | None = None
@@ -185,7 +195,7 @@ def validate(doc: dict, github_org: str) -> dict:
                 if target not in names:
                     fail(f"systems.{s}.environments.{e}: cluster '{target}' is not listed in clusters (listed: {shown})")
             assign[s] = dict(envs)
-    c = {"cluster": cluster, "owner": owner, "server": server, "org": org, "operators": operators, "store": store, "systems": systems,
+    c = {"cluster": cluster, "owner": owner, "server": server, "org": org, "operators": operators, "external": external, "store": store, "systems": systems,
          "clusters": listed, "assign": assign, "dirs": {}}
     if listed:
         release = release_of()
@@ -194,19 +204,36 @@ def validate(doc: dict, github_org: str) -> dict:
     return c
 
 
+def parse_external(op: str, inner: dict, file: str = "cluster.yaml") -> str:
+    """The version of an external operator entry `{external: "x.y.z"}` (spec 233); the first problem fails."""
+    for k in inner:
+        if k != "external":
+            fail(f"operators.{op}: unknown key '{k}' (allowed: external)", file)
+    if "external" not in inner:
+        fail(f'operators.{op}: external is required ({{external: "<x.y.z>"}})', file)
+    version = inner["external"]
+    if not (isinstance(version, str) and RELEASE.fullmatch(version)):
+        fail(f"operators.{op}.external: '{version}' must be a version x.y.z in quotes, e.g. \"1.2.3\"", file)
+    return version
+
+
 def parse_store(raw) -> dict:
     if not isinstance(raw, dict):
         fail("secretStore must be a mapping with name and provider")
     for k in raw:
-        if k not in ("name", "provider"):
-            fail(f"secretStore: unknown key '{k}' (allowed: name, provider)")
+        if k not in ("name", "provider", "external"):
+            fail(f"secretStore: unknown key '{k}' (allowed: name, provider, external)")
+    if "external" in raw and raw["external"] is not True:
+        fail("secretStore.external must be true or left out")
+    if "external" in raw and "provider" in raw:
+        fail("secretStore: an external store has no provider (it exists outside this repo); remove provider")
     name = raw.get("name", DEFAULT_STORE)
     if not (isinstance(name, str) and len(name) <= 253 and SUBDOMAIN.fullmatch(name)):
         fail(f"secretStore.name: '{name}' must be a lowercase DNS name")
     provider = raw.get("provider")
     if "provider" in raw and not (isinstance(provider, dict) and len(provider) == 1):
         fail("secretStore.provider must be a mapping with exactly one provider, e.g. {vault: {...}}")
-    return {"name": name, "provider": provider}
+    return {"name": name, "provider": provider, "external": "external" in raw}
 
 
 def parse_clusters(raw) -> list[str]:
@@ -240,14 +267,20 @@ def read_cluster_dir(c: dict, name: str, first: bool, repo_release: str | None) 
     exc: dict = {"operators": {}, "server": None, "store": None}
     ops = raw.get("operators")
     if ops is not None:
-        if not (isinstance(ops, dict) and all(isinstance(v, bool) for v in ops.values())):
+        if not (isinstance(ops, dict) and all(isinstance(v, (bool, dict)) for v in ops.values())):
             fail("operators must map operator names to true or false", file)
         for o, want in ops.items():
             if o not in system_render.OPERATORS:
                 fail(f"operators.{o}: '{o}' is not an operator (allowed: {', '.join(sorted(system_render.OPERATORS))})", file)
-            if want == (o in c["operators"]):
+            if isinstance(want, dict):
+                version = parse_external(o, want, file)
+                if c["external"].get(o) == version:
+                    fail(f"operators.{o}: external {version} is the shared value (cluster.yaml operators); remove it", file)
+                exc["operators"][o] = version
+                continue
+            if want == (o in c["operators"]) and (want or o not in c["external"]):
                 fail(f"operators.{o}: {'true' if want else 'false'} is the shared value (cluster.yaml operators); remove it", file)
-        exc["operators"] = dict(ops)
+            exc["operators"][o] = want
     if "server" in raw:
         server = raw["server"]
         if not (isinstance(server, str) and URL.fullmatch(server)):
@@ -258,7 +291,7 @@ def read_cluster_dir(c: dict, name: str, first: bool, repo_release: str | None) 
             exc["store"] = parse_store(raw["secretStore"])
         except ClusterError as err:
             fail(str(err), file)
-    ops_here = effective_operators(c, exc)
+    ops_here = effective_operators(c, exc) + list(effective_external(c, exc))
     if exc["store"] is not None and "external-secrets" not in ops_here:
         fail(f"secretStore needs external-secrets installed on cluster {name}", file)
 
@@ -279,8 +312,24 @@ def read_cluster_dir(c: dict, name: str, first: bool, repo_release: str | None) 
 
 
 def effective_operators(c: dict, exc: dict) -> list[str]:
-    ops = [o for o in c["operators"] if exc["operators"].get(o) is not False]
-    return ops + [o for o, want in exc["operators"].items() if want and o not in ops]
+    """The operators rendered on the cluster; an exception `false` or external drops a shared one."""
+    ops = [o for o in c["operators"] if o not in exc["operators"]]
+    return ops + [o for o, want in exc["operators"].items() if want is True]
+
+
+def effective_external(c: dict, exc: dict) -> dict[str, str]:
+    """The operators the cluster gets from outside the repo, with their stated versions (spec 233)."""
+    out: dict[str, str] = {}
+    for o, v in c["external"].items():
+        want = exc["operators"].get(o, v)
+        if isinstance(want, str):
+            out[o] = want
+    out.update({o: v for o, v in exc["operators"].items() if isinstance(v, str)})
+    return out
+
+
+def shared_text(c: dict, o: str, yes: str = "installed", no: str = "not installed") -> str:
+    return yes if o in c["operators"] else f"external {c['external'][o]}" if o in c["external"] else no
 
 
 def root_app(name: str, repo_url: str, path: str, server: str, retry: bool) -> dict:
@@ -346,6 +395,7 @@ def render_cluster(spec: dict) -> dict[str, str]:
     dump = system_render.dump
     tree, server, repo_url = spec["tree"], spec["server"], spec["repo_url"]
     operators, store = spec["operators"], spec.get("store")
+    store_rendered = spec.get("store_rendered", "external-secrets" in operators)
     files: dict[str, str] = {
         f"{tree}/operators-root.yaml": dump(root_app("platform-operators", repo_url, f"{tree}/operators", server, True)),
         f"{tree}/systems-root.yaml": dump(root_app("platform-systems", repo_url, f"{tree}/systems", server, False)),
@@ -355,7 +405,7 @@ def render_cluster(spec: dict) -> dict[str, str]:
     for op in operators:
         files[f"{tree}/operators/{op}.yaml"] = dump(system_render.operator_application(op, server))
         op_files.append(f"operators/{op}.yaml")
-    if "external-secrets" in operators:
+    if store_rendered:
         files[f"{tree}/operators/secret-store.yaml"] = "---\n".join(dump(d) for d in secret_store_docs(store))
         op_files.append("operators/secret-store.yaml")
     if not op_files:
@@ -374,6 +424,8 @@ def render_cluster(spec: dict) -> dict[str, str]:
 def store_text(store: dict | None) -> str:
     if store is None:
         return "none"
+    if store.get("external"):
+        return f"name {store['name']}, external"
     provider = next(iter(store["provider"])) if store["provider"] else "kubernetes (default)"
     return f"name {store['name']}, provider {provider}"
 
@@ -391,14 +443,17 @@ def effective(c: dict | None = None) -> dict:
         if listed:
             exc = c["dirs"][name]["exceptions"]
             operators = effective_operators(c, exc)
+            external = effective_external(c, exc)
             for o, want in exc["operators"].items():
-                exc_lines.append(f"cluster {name}: operator {o}: " + ("installed (shared: not installed)" if want else "not installed (shared: installed)"))
+                if isinstance(want, str):
+                    exc_lines.append(f"cluster {name}: operators.{o}: external {want} (shared: {shared_text(c, o, 'true', 'false')})")
+                else:
+                    exc_lines.append(f"cluster {name}: operator {o}: {'installed' if want else 'not installed'} (shared: {shared_text(c, o)})")
             if exc["server"] is not None:
                 exc_lines.append(f"cluster {name}: server: {exc['server']} (shared: {c['server']})")
             if exc["store"] is not None:
                 exc_lines.append(f"cluster {name}: secretStore: {store_text(exc['store'])} (shared: {store_text(c['store'])})")
             server = exc["server"] or c["server"]
-            store = cluster_store(c, name)
             pinned = c["dirs"][name]["release"]
             for s, repo in c["systems"].items():
                 assigned = c["assign"][s]
@@ -409,20 +464,33 @@ def effective(c: dict | None = None) -> dict:
                     systems.append({"name": s, "repo": repo, "environments": [e for e in ENVS if assigned.get(e) == name]})
             tree = f"rendered/{name}"
         else:
-            operators, server, store, pinned, tree = list(c["operators"]), c["server"], c["store"], None, "rendered"
+            operators, server, pinned, tree = list(c["operators"]), c["server"], None, "rendered"
+            external = dict(c["external"])
             systems = [{"name": s, "repo": repo, "environments": None} for s, repo in c["systems"].items()]
+        store = cluster_store(c, name)
+        shown = None
+        if store:
+            provider = None if store["external"] else next(iter(store["provider"])) if store["provider"] else "kubernetes"
+            shown = {"name": store["name"], "provider": provider, "external": store["external"]}
         out.append({"name": name, "first": i == 0, "release": pinned or release, "tree": tree, "server": server, "operators": operators,
-                    "store": {"name": store["name"], "provider": next(iter(store["provider"])) if store["provider"] else "kubernetes"}
-                    if store else None, "exceptions": exc_lines, "systems": systems})
-    return {"release": release, "clusters": out}
+                    "external": external, "store": shown, "exceptions": exc_lines, "systems": systems})
+    ext_lines = [f"operators.{o}: external {v} (cluster.yaml)" for o, v in c["external"].items()]
+    if c["store"] and c["store"]["external"]:
+        ext_lines.append(f"secretStore: {c['store']['name']}, external (cluster.yaml)")
+    return {"release": release, "external_lines": ext_lines, "clusters": out}
 
 
 def cluster_store(c: dict, name: str) -> dict | None:
-    """The secret store a cluster installs: its exception, else the shared one; only with external-secrets effective."""
-    if not c["clusters"]:
-        return c["store"]
-    exc = c["dirs"][name]["exceptions"]
-    return (exc["store"] or c["store"]) if "external-secrets" in effective_operators(c, exc) else None
+    """The secret store a cluster has: its exception, else the shared one, else the default; only with external-secrets (rendered or external)."""
+    if c["clusters"]:
+        exc = c["dirs"][name]["exceptions"]
+        here = effective_operators(c, exc) + list(effective_external(c, exc))
+        store = exc["store"] or c["store"]
+    else:
+        here, store = c["operators"] + list(c["external"]), c["store"]
+    if "external-secrets" not in here:
+        return None
+    return store or {"name": DEFAULT_STORE, "provider": None, "external": False}
 
 
 def run_kept(cluster: dict, spec: dict) -> dict[str, str]:
@@ -600,8 +668,11 @@ def render_files(c: dict, ans: dict, eff: dict | None = None, extras: dict | Non
     repo_url = f"https://github.com/{org}/{ans.get('project_name') or ROOT.name}"
     files: dict[str, str] = {}
     for cl in eff["clusters"]:
+        store = cluster_store(c, cl["name"])
+        has_store = store is not None and not store["external"]
         spec = {"version": 1, "tree": cl["tree"], "repo_url": repo_url, "server": cl["server"], "operators": cl["operators"],
-                "store": cluster_store(c, cl["name"]), "systems": cl["systems"]}
+                "store": {"name": store["name"], "provider": store["provider"]} if has_store else None, "systems": cl["systems"],
+                "store_rendered": has_store}
         if cl["release"] == eff["release"]:
             tree = render_cluster(spec)
         else:
@@ -726,6 +797,9 @@ def main() -> int:
         for op in target["operators"]:
             if system_render.OPERATORS[op]["crd"] is not None:
                 print(f"{op} {system_render.OPERATORS[op]['crd']}")
+        for op in target["external"]:
+            if system_render.OPERATORS[op]["crd"] is not None:
+                print(f"{op} {system_render.OPERATORS[op]['crd']} external")
     elif flag == "--systems":
         for s, repo in c["systems"].items():
             print(f"{s} {repo}")
@@ -766,7 +840,7 @@ def main() -> int:
         return 1
     else:
         old = on_disk(clusters[0]["name"])
-        lines = [f"EXCEPTION: {t}" for cl in clusters for t in cl["exceptions"]] + behind_lines(eff) + moved_lines(eff, old)
+        lines = [f"EXCEPTION: {t}" for t in eff["external_lines"]] + [f"EXCEPTION: {t}" for cl in clusters for t in cl["exceptions"]] + behind_lines(eff) + moved_lines(eff, old)
         lines += unmanaged_lines(clusters, files) + extras_lines(clusters, extras)
         for ln in lines:
             print(ln)
