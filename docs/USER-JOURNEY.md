@@ -96,6 +96,8 @@ Every generated repo enables the other plugins it needs in its own `.claude/sett
 
 ## Chapter 1 — Create the system's GitOps repo
 
+**Say:** "Create a system named taskboard with a Python API and a Next.js web UI from taskboard.yml"
+
 ```
 /system:new taskboard.yml
 ```
@@ -126,6 +128,8 @@ Open it: `cd taskboard-gitops && claude`. Its `CLAUDE.md` already explains the l
 
 ## Chapter 2 — Create the services
 
+**Say:** "Add a Python API taskboard-api and a Next.js website taskboard-web to the system"
+
 ```
 /component:new taskboard-api Task CRUD API --system <you>/taskboard-gitops
 /component:new taskboard-web Taskboard frontend --type website --system <you>/taskboard-gitops
@@ -153,6 +157,8 @@ devbox run quality && devbox run test      # sanity check — should be green ou
 You can start immediately after Chapter 1. The feature branch is cut from the bootstrap commit, so the first pipeline run on `main` does not need to finish before work begins. Its only job is to publish the first image, which you need again only when you deploy.
 
 In `taskboard-api`, inside Claude Code:
+
+**Say:** "I want a ping endpoint. Write the spec, plan it and build it"
 
 ```
 /component:spec "ping endpoint"     # docs/specs/001-ping-endpoint/spec.md; asks you its open questions, then whether to approve
@@ -188,6 +194,8 @@ Same commands in `taskboard-web`: the orchestrator detects the `website` type an
 
 Both services have merged to `main` and their images exist. In `taskboard-gitops`:
 
+**Say:** "Add taskboard-api and taskboard-web to the system"
+
 ```
 /component:add taskboard-api taskboard-web
 ```
@@ -204,6 +212,8 @@ New components start with a **dev instance only**.
 
 Wiring and exposure are decided here, in the system repo — not in the components:
 
+**Say:** "Add the API, add the web UI exposed with the API address, and set a feature flag on the web UI"
+
 ```
 /component:add taskboard-api
 /component:add taskboard-web --expose --env API_URL=http://taskboard-api
@@ -217,6 +227,8 @@ Edit `replicas`, `resources` or `secretRefs` of a component in `system.yaml` any
 ---
 
 ## Chapter 5 — Promote through the environments
+
+**Say:** "Promote the API and the web UI to staging"
 
 ```
 /instance:promote taskboard-api taskboard-web --to staging
@@ -235,6 +247,8 @@ For **prod** you pin a release. In each service repo run `/component:release`. I
 
 Then:
 
+**Say:** "Promote the API to prod, and the web UI to prod at version 1.2.0"
+
 ```
 /instance:promote taskboard-api --to prod            # newest release that has a published image
 /instance:promote taskboard-web --to prod --version v1.2.0     # or an explicit version
@@ -247,6 +261,8 @@ Prod pins the release image `1.2.0` (the `v1.2.0` git tag without the `v`, exact
 ## Chapter 6 — A feature that spans repos
 
 "Add billing" touches the API, the web app, maybe a shared models library. In `taskboard-gitops`:
+
+**Say:** "Add billing with Stripe checkout: write the spec for the whole system, plan it across the repos and ship it"
 
 ```
 /system:spec "add billing with Stripe checkout"   # system spec: criteria across the system; answer, approve
@@ -307,6 +323,21 @@ Everything here is a declaration in the GitOps repo; `render.py` turns it into m
 ---
 
 ## The whole journey in one screen
+
+**Say, step by step:**
+
+| You say | Claude runs |
+|---|---|
+| "Create a system named taskboard with a Python API and a Next.js web UI from taskboard.yml" | `/system:new taskboard.yml` |
+| "Add a Python API and a Next.js website to the system" (or let `/system:new` do it) | `/component:new` |
+| "I want a first feature in each service: spec, plan, build" | `/component:spec` → `/component:plan 001` → `/component:build 001` |
+| "Add both components to the system" | `/component:add taskboard-api taskboard-web` |
+| "Promote both to staging" | `/instance:promote taskboard-api taskboard-web --to staging` |
+| "Release the API and the web UI" | `/component:release` in each service |
+| "Promote both to prod" | `/instance:promote taskboard-api taskboard-web --to prod` |
+| "Add billing to the system" | `/system:spec "add billing"` → `/system:plan` → `/system:ship` |
+
+**As commands:**
 
 ```
 /system:new taskboard.yml     GitOps repo for Taskboard plus its components

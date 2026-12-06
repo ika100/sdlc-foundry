@@ -34,12 +34,13 @@ _SOURCES = {
     "notifications": ("the notification settings", "a valid notify.yaml"),
 }
 _ALSO = {"escalation": ("stopped run", "stopped runs"), "stuck": ("stuck run", "stuck runs"),
+         "deploy": ("stopped deploy to dev", "stopped deploys to dev"),
          "budget": ("daily budget reached", "daily budget reached"),
          "answer": ("spec with questions", "specs with questions"), "approve": ("spec to approve", "specs to approve"),
          "triage": ("new issue", "new issues"), "release": ("release ready", "release ready"),
          "promote": ("release to promote", "releases to promote"), "review": ("fix to review", "fixes to review"),
          "build": ("build ready", "build ready"), "ship": ("spec to build", "specs to build")}
-_KIND_STAGE = {"answer": "Spec", "approve": "Spec", "triage": "Issue", "release": "Release", "promote": "Prod", "review": "Build",
+_KIND_STAGE = {"deploy": "Dev", "answer": "Spec", "approve": "Spec", "triage": "Issue", "release": "Release", "promote": "Prod", "review": "Build",
                "build": "Build", "ship": "Build"}
 _CHANNEL_WORDS = {"desktop": "on the desktop", "github": "on GitHub", "slack": "in Slack", "email": "by e-mail"}
 _KEEP = (*_CHANNEL_WORDS.values(), "look here again")     # phrases wrap() never breaks
@@ -288,6 +289,13 @@ def _tail_lines(out: _Lines, state: dict, also: dict[str, int], later: int, wait
             elif k == "release":
                 changes = sum(len((i.get("consequence") or {}).get("changes") or []) for i in state["items"] if i["kind"] == "release")
                 parts.append(f"Release: {_n(changes, 'change', 'changes')} ready")
+            elif k == "promote":
+                # #1236: a release is a tag; the staging promotion of a main build is no release
+                builds = min(n, sum(1 for i in state["items"] if i["kind"] == "promote" and (i.get("consequence") or {}).get("env") == "staging"))
+                if builds:
+                    parts.append(f"{builds} {'build' if builds == 1 else 'builds'} to promote to staging")
+                if n - builds > 0:
+                    parts.append(f"{n - builds} {_ALSO[k][0 if n - builds == 1 else 1]}")
             else:
                 parts.append(_ALSO[k][0 if n == 1 else 1] if k == "budget" else f"{n} {_ALSO[k][0 if n == 1 else 1]}")
         out.add("Also waiting: " + ", ".join(parts) + ".", 14)

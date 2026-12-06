@@ -2,15 +2,22 @@
 
 One file per run, one commit per batch (Git Data API), a non-forced ref update that is retried when another machine
 moved the branch. Every subprocess call goes through `gh()`, so tests can fake GitHub.
+
+#1225: a store opened with a `cache_dir` keeps each day it read there, keyed by that day's git tree id. `read` first asks
+the tree ids of all days in one small query and fetches the texts only of the days whose tree changed (today, mostly):
+the whole store's records of a month took 6 to 12 s, the tree ids take well under one.
 """
 from __future__ import annotations
 
 import datetime
 import hashlib
 import json
+import os
 import subprocess
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Protocol
 
 MAX_ATTEMPTS = 3
@@ -81,9 +88,10 @@ def audit_path(event: dict) -> str:
 
 
 class GitHubStore:
-    def __init__(self, slug: str):
+    def __init__(self, slug: str, cache_dir: Path | None = None):
         self.slug = slug
         self.branch: str | None = None
+        self.cache_dir = cache_dir
 
     def _call(self, args: list[str], *, body: dict | None = None, deadline: float | None = None) -> tuple[int, str, str]:
         timeout = 10.0
@@ -178,20 +186,44 @@ class GitHubStore:
         raise StoreUnreachable(_last_line(err or out))
 
     def read(self, days: list[datetime.date], deadline: float | None = None, prefix: str = "runs") -> list[tuple[str, str]]:
+        """(path, text) of every file of `days`, in day order. With a `cache_dir` only the days whose tree id changed
+        since the cached read are fetched (#1225); a failing tree id query falls back to fetching every day."""
+        if self.cache_dir is None:
+            fetched = self._fetch(days, deadline, prefix)
+            return [f for d in days for f in fetched.get(d, (None, []))[1]]
+        try:
+            oids = self._tree_ids(days, deadline, prefix)
+        except StoreUnreachable:
+            oids = None
+        found: dict[datetime.date, list[tuple[str, str]]] = {}
+        missing = []
+        for d in days:
+            if oids is not None and oids.get(d) is None:
+                found[d] = []                                   # no such day directory: nothing to fetch
+                continue
+            cached = self._cached(prefix, d)
+            if oids is not None and cached is not None and cached[0] == oids[d]:
+                found[d] = cached[1]
+            else:
+                missing.append(d)
+        for d, (oid, files) in self._fetch(missing, deadline, prefix).items():
+            found[d] = files
+            if oid:
+                self._keep(prefix, d, oid, files)
+        return [f for d in days for f in found.get(d, [])]
+
+    def _fetch(self, days: list[datetime.date], deadline: float | None,
+               prefix: str) -> dict[datetime.date, tuple[str | None, list[tuple[str, str]]]]:
         chunks = [days[i:i + DAYS_PER_QUERY] for i in range(0, len(days), DAYS_PER_QUERY)]
         if len(chunks) <= 1:
-            return [f for c in chunks for f in self._read_days(c, deadline, prefix)]
-        with ThreadPoolExecutor(max_workers=min(PARALLEL_QUERIES, len(chunks))) as pool:
-            parts = list(pool.map(lambda c: self._read_days(c, deadline, prefix), chunks))
-        return [f for part in parts for f in part]
+            parts = [self._read_days(c, deadline, prefix) for c in chunks]
+        else:
+            with ThreadPoolExecutor(max_workers=min(PARALLEL_QUERIES, len(chunks))) as pool:
+                parts = list(pool.map(lambda c: self._read_days(c, deadline, prefix), chunks))
+        return {d: got for part in parts for d, got in part.items()}
 
-    def _read_days(self, chunk: list[datetime.date], deadline: float | None, prefix: str) -> list[tuple[str, str]]:
-        out: list[tuple[str, str]] = []
+    def _query(self, fields: str, deadline: float | None) -> dict:
         owner, _, name = self.slug.partition("/")
-        dirs = {f"d{n}": f"{prefix}/{d:%Y/%m/%d}" for n, d in enumerate(chunk)}
-        fields = " ".join(
-            f'{alias}: object(expression: "HEAD:{path}") {{ ... on Tree {{ entries {{ name object {{ ... on Blob {{ text }} }} }} }} }}'
-            for alias, path in dirs.items())
         query = f"query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ {fields} }} }}"
         args = ["api", "graphql", "-f", f"query={query}", "-f", f"owner={owner}", "-f", f"name={name}"]
         code, text, err = self._call(args, deadline=deadline)
@@ -200,15 +232,58 @@ class GitHubStore:
         if code != 0:
             raise StoreUnreachable(_last_line(err or text))
         try:
-            repo = json.loads(text)["data"]["repository"] or {}
+            return json.loads(text)["data"]["repository"] or {}
         except (ValueError, KeyError, TypeError):
             raise StoreUnreachable("unreadable answer from gh api graphql") from None
-        for alias, path in dirs.items():
-            for entry in (repo.get(alias) or {}).get("entries") or []:
+
+    def _tree_ids(self, days: list[datetime.date], deadline: float | None, prefix: str) -> dict[datetime.date, str | None]:
+        """The git tree id of each day directory (None: no such directory), in one query."""
+        if not days:
+            return {}
+        fields = " ".join(f'd{n}: object(expression: "HEAD:{prefix}/{d:%Y/%m/%d}") {{ ... on Tree {{ oid }} }}'
+                          for n, d in enumerate(days))
+        repo = self._query(fields, deadline)
+        return {d: (repo.get(f"d{n}") or {}).get("oid") for n, d in enumerate(days)}
+
+    def _read_days(self, chunk: list[datetime.date], deadline: float | None,
+                   prefix: str) -> dict[datetime.date, tuple[str | None, list[tuple[str, str]]]]:
+        """(tree id, files) of each day of `chunk`."""
+        dirs = {f"d{n}": (d, f"{prefix}/{d:%Y/%m/%d}") for n, d in enumerate(chunk)}
+        fields = " ".join(
+            f'{alias}: object(expression: "HEAD:{path}") {{ ... on Tree {{ oid entries {{ name object {{ ... on Blob {{ text }} }} }} }} }}'
+            for alias, (_, path) in dirs.items())
+        repo = self._query(fields, deadline)
+        out: dict[datetime.date, tuple[str | None, list[tuple[str, str]]]] = {}
+        for alias, (d, path) in dirs.items():
+            tree = repo.get(alias) or {}
+            files = []
+            for entry in tree.get("entries") or []:
                 blob = entry.get("object") or {}
                 if blob.get("text") is not None:
-                    out.append((f"{path}/{entry['name']}", blob["text"]))
+                    files.append((f"{path}/{entry['name']}", blob["text"]))
+            out[d] = (tree.get("oid"), files)
         return out
+
+    def _cache_file(self, prefix: str, day: datetime.date) -> Path:
+        assert self.cache_dir is not None
+        return self.cache_dir / self.slug.replace("/", "__") / f"{prefix}-{day:%Y-%m-%d}.json"
+
+    def _cached(self, prefix: str, day: datetime.date) -> tuple[str, list[tuple[str, str]]] | None:
+        try:
+            doc = json.loads(self._cache_file(prefix, day).read_text())
+            return str(doc["oid"]), [(str(p), str(t)) for p, t in doc["files"]]
+        except Exception:  # noqa: BLE001 - a missing or broken cache file is fetched again
+            return None
+
+    def _keep(self, prefix: str, day: datetime.date, oid: str, files: list[tuple[str, str]]) -> None:
+        path = self._cache_file(prefix, day)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}")
+            tmp.write_text(json.dumps({"oid": oid, "files": files}))
+            os.replace(tmp, path)
+        except OSError:
+            pass   # the cache only saves time; a read never fails for it
 
 
 class _ApiError(Exception):

@@ -368,6 +368,7 @@ def body_of(plan: Plan, users: list[str], nxt: str | None) -> str:
 def open_pr(repo: Path, branch: str, title: str, body: str) -> str:
     """Branch, commit (signed off), push and `gh pr create`; returns the URL."""
     title = pr_rules.fit(title)
+    gitops.require_at_origin_main(repo)
     core.run(["git", "checkout", "-q", "-b", branch], cwd=repo)
     core.run(["git", "add", "applications", "bootstrap"], cwd=repo, check=False)
     core.run(["git", *core.git_identity(repo), "commit", "-q", "-s", "-m", title], cwd=repo)
@@ -434,6 +435,7 @@ def main(argv: list[str]) -> int:
     if ns.wait and not ns.pr:
         raise PlatformError("--wait needs --pr")
     repo = Path(ns.repo_dir).resolve()
+    gitops.say_sync(repo, pr=ns.pr and not ns.dry_run)
     app_dir = gitops.find_app(repo, ns.app)
     m = model.load_dir(app_dir)
     resolve_contexts(ns, repo, m)

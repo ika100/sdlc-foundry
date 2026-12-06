@@ -69,7 +69,7 @@ def snapshot(repo):
 def test_ship_unit_prints_shape_then_the_run_then_the_unit_then_the_briefing_ac_211_1(repo, capsys, monkeypatch):  # AC-211.1
     prepared(repo)
     monkeypatch.setenv("CPLAT_UNIT", "task:t1")
-    rc, out, _ = run(repo, capsys, "unit")
+    rc, out, _ = run(repo, capsys, "unit", "--brief")
     lines = out.splitlines()
     assert rc == 0
     assert "shape" in shape_line(lines[0])
@@ -95,10 +95,10 @@ def test_ship_start_with_a_unit_prints_the_same_parts_in_the_same_order_ac_211_1
 def test_a_second_call_prints_the_same_and_changes_no_state_ac_211_1(repo, capsys, monkeypatch, store):  # AC-211.1
     prepared(repo)
     monkeypatch.setenv("CPLAT_UNIT", "task:t1")
-    _, first, _ = run(repo, capsys, "unit")
+    _, first, _ = run(repo, capsys, "unit", "--brief")
     assert first.startswith("shape: ") and "briefing for unit task:t1" in first
     before = snapshot(repo)
-    _, second, _ = run(repo, capsys, "unit")
+    _, second, _ = run(repo, capsys, "unit", "--brief")
     assert second == first and snapshot(repo) == before
     _, start_one, _ = run(repo, capsys, "start", "7", "--unit", "task:t1")
     before = snapshot(repo)
@@ -109,12 +109,23 @@ def test_a_second_call_prints_the_same_and_changes_no_state_ac_211_1(repo, capsy
 def test_a_unit_of_a_build_prints_its_run_as_a_build_and_its_briefing_ac_211_1(repo, capsys, monkeypatch):  # AC-211.1
     prepared(repo, command="build")
     monkeypatch.setenv("CPLAT_UNIT", "task:t1")
-    rc, out, _ = run(repo, capsys, "unit")
+    rc, out, _ = run(repo, capsys, "unit", "--brief")
     lines = out.splitlines()
     assert rc == 0 and "shape" in shape_line(lines[0])
     assert any(ln.startswith("build ") and ln.endswith(":") for ln in lines[1:])
     unit_at = line_index(lines, "unit task:t1: ")
     assert lines[unit_at + 3].startswith("briefing for unit task:t1 (build)")
+
+
+def test_ship_unit_without_brief_prints_the_state_but_not_the_briefing_again(repo, capsys, monkeypatch):  # j35: briefing once
+    prepared(repo)
+    monkeypatch.setenv("CPLAT_UNIT", "task:t1")
+    _, out, _ = run(repo, capsys, "unit")
+    _, brief, _ = run(repo, capsys, "unit", "--brief")
+    lines = out.splitlines()
+    assert "shape" in shape_line(lines[0]) and lines[-1].startswith("next unit: ")
+    assert brief.startswith(out.rstrip("\n")) and "briefing for unit task:t1" not in out
+    assert len(out) < len(brief) // 4
 
 
 def test_without_a_units_file_the_unit_line_says_so_and_there_is_no_next_unit_ac_211_1(repo, capsys, monkeypatch):  # AC-211.1
@@ -143,7 +154,7 @@ def test_an_unavailable_briefing_prints_the_reason_and_still_exits_zero_ac_211_6
     import briefing as module
     monkeypatch.setattr(module, "PLUGIN_ROOT", tmp_path / "no-plugin")
     monkeypatch.setenv("CPLAT_UNIT", "task:t1")
-    for argv in (("unit",), ("start", "7", "--unit", "task:t1")):
+    for argv in (("unit", "--brief"), ("start", "7", "--unit", "task:t1")):
         rc, out, _ = run(repo, capsys, *argv)
         lines = out.splitlines()
         assert rc == 0 and "shape" in shape_line(lines[0])

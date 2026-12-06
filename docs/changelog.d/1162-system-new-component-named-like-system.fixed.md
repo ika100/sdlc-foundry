@@ -1,0 +1,2 @@
+**`cplat system new` accepts a component named like its system, so `ai-ops` can sit beside the gitops repo `ai-ops-gitops` (#1162).** The manifest check refused any component whose name equalled the system name, although the tool creates only `<system>-gitops` and never a repo or directory named after the system. Only a component named `<system>-gitops` is now refused as the gitops repo name.
+Caused by: none

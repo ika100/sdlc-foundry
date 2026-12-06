@@ -2,31 +2,31 @@
 description: "Release: tags the commit staging runs (main's head without staging) after its gates, then the CHANGELOG and the next development version in a follow-up PR, and closes linked issues. Usage: /component:release"
 ---
 
-You are the **release orchestrator**: target, gates, tag, follow-up PR, issues, in sequence. Fail fast: a failed gate stops the release.
+You are the **release orchestrator**: target, gates, tag, follow-up PR, issues, in sequence; a failed gate stops it.
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 
-**What is tagged (spec 138):** the commit staging runs (CI re-tags its `sha-<40>` image `X.Y.Z` without a rebuild, spec 106); without staging (a library, or no gitops-app link) `main`'s head.
+**What is tagged (spec 138):** the commit staging runs (CI re-tags its `sha-<40>` image `X.Y.Z`, spec 106); without staging (a library, or no gitops-app link) `main`'s head.
 
 **Arguments:** $ARGUMENTS (none expected; ignore any).
 
 ## Phase 0 — Shape dispatch
 
-`cplat shape`: JSON with `shape`, `plugin`, `deployable`, `library`, `agents` (spawn each role with that type; skip a missing one). `unsupported` → stop and show it. If `agents` has no `release` role (shape `platform`), stop before anything changes and print:
+`cplat component release target --json` (it fetches `origin` itself): `route` has `shape`, `plugin`, `deployable`, `library`, `agents` (spawn each role with that type; skip a missing one). `unsupported` or `error` → stop and show it. If `agents` has no `release` role (shape `platform`), stop before anything changes and print:
 
 ```
 ## Release refused: the platform is not released with /component:release
 
-The platform is released through its own procedure: version bumps in .claude-plugin/marketplace.json and each changed plugin's .claude-plugin/plugin.json, the CHANGELOG section, a release PR and a tag. It is described in CONTRIBUTING.md, section Releases.
+The platform has its own release procedure: CONTRIBUTING.md, section Releases.
 
 Release the platform with /platform:release (or cplat platform release).
 ```
 
-Agents: tester `agents.tester`, release `agents.release` (ADR-012). Skip the image scan in Phase 4 when `deployable` is false.
+Agents: tester `agents.tester`, release `agents.release`. Skip the image scan in Phase 4 when `deployable` is false.
 
 ## Phase 1 — Release target
 
-`cplat component release target --json`: show its `lines` verbatim. Exit 1 (`REFUSED:`, names the next step): **stop**, run no gate, tag or PR. Otherwise read from the same result: `commit` (`TAG_COMMIT`), `source` (`staging` or `main`), `version` (`VERSION`), `previous` (`PREVIOUS`, empty for the first release), `version_file.file` and `.next` (`VERSION_FILE`, `NEXT_DEV`; both `none` when `version_file` is null). Use these values throughout; never compute a version or pick another commit, because the tag, the gates and the staged image must name one commit.
+Its `lines`: show them verbatim. Exit 1 (`REFUSED:`, names the next step): **stop**, run no gate, tag or PR. Otherwise read from the same result: `commit` (`TAG_COMMIT`), `source` (`staging` or `main`), `version` (`VERSION`), `previous` (`PREVIOUS`, empty for the first release), `version_file.file` and `.next` (`VERSION_FILE`, `NEXT_DEV`; both `none` when `version_file` is null). Use these values throughout; never compute a version or pick another commit, because the tag, the gates and the staged image must name one commit.
 
 `git status --porcelain` must be empty so that the gates check only what is released (else stop: "Working tree has uncommitted changes — commit or stash before releasing."). Then `git switch --detach <TAG_COMMIT>`.
 
@@ -56,7 +56,7 @@ The tag goes on `TAG_COMMIT`, before any release PR merges. The tag job re-tags 
 cplat component release wait --commit <TAG_COMMIT>
 ```
 
-`GREEN:` (exit 0) → tag. `RED:` or `NO RUN:` (exit 1; a Markdown change builds no image) → stop and report it; do not tag, since no image exists to re-tag. `TIMEOUT:` (exit 2) → run the same wait again, at most twice; after the third, stop and report an environment problem (cause `environment`); do not tag, since the run has not shown green. Never write a polling loop on `gh` or `cplat`, because `cplat component release wait` already waits and reruns. Then:
+`GREEN:` (exit 0) → tag. `RED:` or `NO RUN:` (exit 1; a failed run, scan findings, or a Markdown change) → stop and report it; do not tag, since no image would be published. `TIMEOUT:` (exit 2) → run the same wait again, at most twice; after the third, stop and report an environment problem (cause `environment`); do not tag, since the run has not shown green. Never write a polling loop on `gh` or `cplat`, because `cplat component release wait` already waits and reruns. Then:
 
 ```bash
 git tag -a vX.Y.Z <TAG_COMMIT> -m "Release vX.Y.Z"
@@ -64,11 +64,13 @@ git push origin vX.Y.Z
 git switch main && git merge --ff-only origin/main
 ```
 
+Then `cplat component release wait --tag vX.Y.Z` (read as above): on `RED:` or `NO RUN:` stop before Phase 6, report its lines, never report it done or ready for prod, because no X.Y.Z image exists.
+
 Print `## Phase 5 complete — tag vX.Y.Z pushed on <TAG_COMMIT>`.
 
 ## Phase 6 — Follow-up PR: CHANGELOG and next development version
 
-**release agent**: "Write the follow-up of the tagged release. VERSION=<VERSION>, PREVIOUS=<PREVIOUS>, TAG_COMMIT=<TAG_COMMIT>, VERSION_FILE=<VERSION_FILE>, NEXT_DEV=<NEXT_DEV>. Start from `origin/main`, add the CHANGELOG.md entry for VERSION (the commits `PREVIOUS..VERSION`), set NEXT_DEV in VERSION_FILE (skip when `none`), commit on `release/VERSION`, push it and open the PR. **Hard rule:** never tag, commit to main or force-push, because GitHub Free has no branch protection."
+**release agent**: "Write the follow-up of the tagged release. VERSION=<VERSION>, PREVIOUS=<PREVIOUS>, TAG_COMMIT=<TAG_COMMIT>, VERSION_FILE=<VERSION_FILE>, NEXT_DEV=<NEXT_DEV>. Start from `origin/main`, add the CHANGELOG.md entry for VERSION (the commits `PREVIOUS..VERSION`; `### Accepted vulnerabilities`: the wait's `ACCEPTED:` line, if any), set NEXT_DEV in VERSION_FILE (skip when `none`), commit on `release/VERSION`, push it and open the PR. **Hard rule:** never tag, commit to main or force-push, because GitHub Free has no branch protection."
 
 Then `cplat pr wait <PR URL> --merge` (never a polling loop, since the wait reruns a stuck check). The follow-up commit stays untagged (a later release ignores `chore(release): …`). If either fails, the release stays tagged: report it and the PR. Print `## Phase 6 complete — follow-up PR merged: <URL>`.
 
@@ -82,13 +84,13 @@ Then `cplat pr wait <PR URL> --merge` (never a polling loop, since the wait reru
 ## Release Pipeline Complete
 
 Release target: vX.Y.Z on <commit> · Quality, Test (X% coverage), Security gates: PASS (or `Gates: reused CI run <url>`)
-Tag: vX.Y.Z pushed to origin on <commit>
+Tag: vX.Y.Z on <commit>, its image job passed
 Follow-up PR: <URL>: CHANGELOG entry, <VERSION_FILE> → <NEXT_DEV> (or "CHANGELOG only"), merged
 Issues closed: #42, #7 (or "none")
 
-Tagged commit: <commit> — the commit staging runs (sha-<commit>): CI re-tags that image X.Y.Z without a rebuild, so prod gets the digest staging tested (spec 106).
-   (without staging: <commit> — main's head: <why from the target>, tagged after its ci run passed.)
-Version: the tagged commit's version file shows the previous development version; the release version is the tag vX.Y.Z. main now carries <NEXT_DEV> from the follow-up PR.
+Tagged commit: <commit> — the commit staging runs (sha-<commit>): CI re-tags that image X.Y.Z, so prod gets the digest staging tested (spec 106).
+   (without staging: <commit> — main's head: <why from the target>, tagged after its ci run.)
+Version: the tag vX.Y.Z (the tagged commit's file shows the previous development version); main carries <NEXT_DEV> from the follow-up PR.
 ```
 
 ## Rules

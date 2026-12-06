@@ -320,6 +320,7 @@ def hold_repo(gitops_dir: Path, repo_id: str) -> str:
 
     def change(s: dict) -> None:
         s["repos"][repo_id]["held"] = True
+        s["repos"][repo_id].pop("held_seen", None)       # #1210: a new hold is news for `system ship wait`
     st = state.update(gitops_dir, change)
     return f"{repo_id}: held for you ({st['repos'][repo_id].get('reason')}); the run escalates once nothing runs"
 

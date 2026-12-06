@@ -40,7 +40,7 @@ rules:
     class: practice
     source: spec 216
   - id: R18
-    text: "Never run the verbs of the driver (`cplat system ship next --json`, `repo start`, `repo resume`, `repo hold`, `land`, `phase complete`, `complete`, `finish`), because it applies those rules and a second actor would race it on the state."
+    text: "Never run the verbs of the driver (`cplat system ship next --json`, `repo start`, `repo hold`, `land`, `phase complete`, `complete`, `finish`; `repo resume` only for a `HELD:` repo), because it applies those rules and a second actor would race it on the state."
     class: practice
     source: spec 216
   - id: R19
