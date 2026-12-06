@@ -28,6 +28,7 @@ tasks:
     covers: [AC-233.2, AC-233.3, AC-233.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: Bootstrap checks each external operator's CRD once, before any change
     files:
