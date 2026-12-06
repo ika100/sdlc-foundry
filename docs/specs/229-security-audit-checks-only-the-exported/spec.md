@@ -1,7 +1,7 @@
 ---
 spec_id: 229-security-audit-checks-only-the-exported
 title: Security audit checks only the exported lock file
-status: approved
+status: building
 priority: P1
 shape: platform
 tracks: [1046]
@@ -60,3 +60,4 @@ None.
 - 2026-12-03 priority P1 proposed: P1: normal bug or feature
 - 2026-12-06 amended: Python export/isolation delivered by #1252
 - 2026-12-06 approved
+- 2026-12-06 building
