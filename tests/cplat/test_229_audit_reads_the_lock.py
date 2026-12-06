@@ -16,6 +16,7 @@ import pytest
 import yaml
 
 import core
+import deps
 import update
 from waiting import with_prelude
 
@@ -26,18 +27,29 @@ PYTHON = ["service-python", "library-python"]
 ALL = PYTHON + JAVA + DOTNET
 
 TRIVY = r"""#!/bin/sh
-# records the scan target and the files below it, and writes an empty report for --output
+# records the scan target and the files below it; reports a HIGH finding for every file below the target that holds the
+# vulnerable package (marker VULNERABLE-PACKAGE), so scanning an untracked virtualenv or node_modules is a visible finding
 log="$FAKE_LOG"
-out=""; last=""
+out=""; last=""; code=0
 while [ $# -gt 0 ]; do
   [ "$1" = --output ] && out="$2"
+  [ "$1" = --exit-code ] && code="$2"
   last="$1"; shift
 done
 echo "trivy" >> "$log"
 echo "pwd $(pwd -P)" >> "$log"
 echo "target $last" >> "$log"
 (cd "$last" && find . -type f | sed 's|^\./||' | sort | sed 's/^/file /') >> "$log"
-[ -n "$out" ] && echo '{"Results": []}' > "$out"
+results=""
+for f in $(cd "$last" && grep -rl VULNERABLE-PACKAGE . 2>/dev/null | sort); do
+  v='{"PkgName": "vuln:lib", "InstalledVersion": "1.0.0", "VulnerabilityID": "CVE-2099-0001", "Severity": "HIGH", "FixedVersion": "1.0.1"}'
+  results="${results:+$results, }{\"Target\": \"$f\", \"Vulnerabilities\": [$v]}"
+done
+[ -n "$out" ] && echo "{\"Results\": [$results]}" > "$out"
+if [ -n "$results" ]; then
+  [ -z "$out" ] && echo "FINDING CVE-2099-0001 vuln:lib 1.0.0"
+  exit "$code"
+fi
 exit 0
 """
 
@@ -78,6 +90,9 @@ def recipe(template, name):  # one line of devbox.json[.jinja]; the Jinja files 
     return json.loads(line)
 
 
+VULNERABLE = "VULNERABLE-PACKAGE\n"  # content of the untracked fixture files: the known-vulnerable package (A5)
+
+
 def build(tmp_path, template, tracked, untracked=(), git=True):
     """A work dir with the template's scripts, `tracked` files (git add) and `untracked` files; returns (work, bin, log)."""
     work = tmp_path / "repo"
@@ -86,7 +101,7 @@ def build(tmp_path, template, tracked, untracked=(), git=True):
         subprocess.run(["git", "init", "-q"], cwd=work, check=True)
     for rel in (*tracked, *untracked):
         (work / rel).parent.mkdir(parents=True, exist_ok=True)
-        (work / rel).write_text("x\n")
+        (work / rel).write_text(VULNERABLE if rel in untracked else "x\n")
     if git and tracked:
         subprocess.run(["git", "add", "-f", *tracked], cwd=work, check=True)
     bindir = tmp_path / "bin"
@@ -111,6 +126,21 @@ def last_line(proc):
     return proc.stderr.strip().splitlines()[-1] if proc.stderr.strip() else ""
 
 
+def findings_step(monkeypatch, work, bindir, log, template):
+    """`cplat deps findings` over the repo, its deps-findings recipe run through the fakes; returns the findings."""
+    log.unlink(missing_ok=True)
+    if (work / "pom.xml").is_file():
+        (work / "pom.xml").write_text("<project/>\n")  # a manifest the findings step can read
+    (work / "devbox.json").write_text(json.dumps({"shell": {"scripts": {"deps-findings": recipe(template, "deps-findings")}}}))
+
+    def devbox(repo, args, timeout=None):
+        return run(work, bindir, log, recipe(template, "deps-findings").replace('"$@"', args[-1]))
+
+    monkeypatch.setattr(deps, "devbox", devbox)
+    monkeypatch.setattr(deps, "shape_of", lambda repo: template)
+    return deps.findings(work)
+
+
 def files_scanned(log):
     return [c.split(" ", 1)[1] for c in calls(log) if c.startswith("file ")]
 
@@ -125,28 +155,32 @@ DOTNET_UNTRACKED = [".venv/lib/python3.12/site-packages/vuln/METADATA", "node_mo
 
 @pytest.mark.parametrize("name", ["audit", "deps-findings"])
 @pytest.mark.parametrize("template", JAVA)
-def test_java_scans_only_the_tracked_poms(tmp_path, template, name):  # AC-229.4
+def test_java_scans_only_the_tracked_poms(tmp_path, monkeypatch, template, name):  # AC-229.4
     work, bindir, log = build(tmp_path, template, JAVA_TRACKED, JAVA_UNTRACKED)
     out = tmp_path / "report.json"
     proc = run(work, bindir, log, recipe(template, name).replace('"$@"', str(out)))
     assert proc.returncode == 0, proc.stderr
+    assert "CVE-2099" not in proc.stdout + proc.stderr  # the vulnerable package of the untracked dir is no finding
     assert files_scanned(log) == ["module-a/pom.xml", "pom.xml"], calls(log)
     assert f"pwd {os.path.realpath(work)}" in calls(log)  # from the repo root, so .trivyignore keeps applying
     if name == "deps-findings":
         assert json.loads(out.read_text()) == {"Results": []}
+    assert findings_step(monkeypatch, work, bindir, log, template) == []  # `cplat deps findings` reports none
 
 
 @pytest.mark.parametrize("name", ["audit", "deps-findings"])
 @pytest.mark.parametrize("template", DOTNET)
-def test_dotnet_scans_only_the_tracked_lock_files(tmp_path, template, name):  # AC-229.4
+def test_dotnet_scans_only_the_tracked_lock_files(tmp_path, monkeypatch, template, name):  # AC-229.4
     work, bindir, log = build(tmp_path, template, DOTNET_TRACKED, DOTNET_UNTRACKED)
     out = tmp_path / "report.json"
     proc = run(work, bindir, log, recipe(template, name).replace('"$@"', str(out)))
     assert proc.returncode == 0, proc.stderr
+    assert "CVE-2099" not in proc.stdout + proc.stderr
     assert files_scanned(log) == ["src/App/packages.lock.json", "src/Lib/packages.lock.json"], calls(log)
     assert f"pwd {os.path.realpath(work)}" in calls(log)
     if name == "deps-findings":
         assert json.loads(out.read_text()) == {"Results": []}
+    assert findings_step(monkeypatch, work, bindir, log, template) == []  # `cplat deps findings` reports none
 
 
 @pytest.mark.parametrize("template", JAVA)
