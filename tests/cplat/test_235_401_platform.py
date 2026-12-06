@@ -73,6 +73,9 @@ def test_the_alert_poll_prints_no_line_for_another_error(w, monkeypatch):  # AC-
     w.tr.raises[API] = "GitHub refused: HTTP 403: Resource not accessible by personal access token"
     code, out = w.poll()
     assert code == 1 and "was rejected by GitHub" not in out
+    w.tr.raises[API] = "GitHub refused: HTTP 401: Bad credentials"      # positive control: the 401 does print the line
+    code, out = w.poll()
+    assert code == 1 and LINE_ALERTS in out
 
 
 def test_the_alert_poll_prints_no_line_when_the_token_is_not_set(w, monkeypatch):  # AC-235.8
@@ -82,6 +85,9 @@ def test_the_alert_poll_prints_no_line_when_the_token_is_not_set(w, monkeypatch)
     w.tr.raises[API] = "GitHub refused: HTTP 401: Bad credentials"
     code, out = w.poll()
     assert code == 1 and "was rejected by GitHub" not in out
+    monkeypatch.setenv("ALERTS_TOKEN", s.VALUES["ALERTS_TOKEN"])         # positive control: with the token set the line appears
+    code, out = w.poll()
+    assert code == 1 and LINE_ALERTS in out
 
 
 def test_a_healthy_poll_prints_no_line(w, monkeypatch):  # AC-235.8
@@ -91,6 +97,9 @@ def test_a_healthy_poll_prints_no_line(w, monkeypatch):  # AC-235.8
     in_actions(monkeypatch, GITOPS)
     code, out = w.poll()
     assert code == 0 and "was rejected by GitHub" not in out
+    w.tr.raises[API] = "GitHub refused: HTTP 401: Bad credentials"      # positive control: a 401 prints the line
+    code, out = w.poll()
+    assert code == 1 and LINE_ALERTS in out
 
 
 # ---------------- the retro ----------------
@@ -123,6 +132,11 @@ def test_the_retro_prints_no_line_outside_actions(monkeypatch, capsys):  # AC-23
         retro.main(["--week", "2026-W43"])
     out = capsys.readouterr()
     assert "was rejected by GitHub" not in out.out + out.err
+    in_actions(monkeypatch, RUNS)                                        # positive control: inside Actions the 401 prints the line
+    with pytest.raises(core.PlatformError):
+        retro.main(["--week", "2026-W43"])
+    out = capsys.readouterr()
+    assert (out.out + out.err).count(LINE_RETRO) == 1
 
 
 def test_the_retro_prints_no_line_for_another_failure(monkeypatch, capsys):  # AC-235.8
@@ -132,6 +146,11 @@ def test_the_retro_prints_no_line_for_another_failure(monkeypatch, capsys):  # A
         retro.main(["--week", "2026-W43"])
     out = capsys.readouterr()
     assert "was rejected by GitHub" not in out.out + out.err
+    retro = failing(monkeypatch, "gh: Bad credentials (HTTP 401)")       # positive control: a 401 in the same scenario prints the line
+    with pytest.raises(core.PlatformError):
+        retro.main(["--week", "2026-W43"])
+    out = capsys.readouterr()
+    assert (out.out + out.err).count(LINE_RETRO) == 1
 
 
 @pytest.mark.parametrize("text, expected", [

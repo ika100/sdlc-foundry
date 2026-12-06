@@ -94,6 +94,7 @@ def test_the_token_files_are_not_project_owned_so_platform_update_delivers_them(
     for rel in (".github/workflows/tokens.yml", "scripts/token-check.sh"):
         hit = [p for p in skip if p == rel or fnmatch.fnmatch(rel, p) or (p.endswith("/**") and rel.startswith(p[:-2]))]
         assert not hit, f"{template}: {rel} is in _skip_if_exists ({hit}), so /platform:update would not deliver it"
+        assert (TEMPLATES / template / rel).is_file(), f"missing template file delivered by update: {template}/{rel}"
 
 
 def _fake_uv(bin_dir: Path, log: Path):
@@ -187,6 +188,8 @@ def test_a_rejected_token_workflow_write_does_not_fail_init(mem, monkeypatch, ca
     monkeypatch.setattr(runs, "open_store", lambda slug: mem)
     assert runs.main(["init", "acme/runs"]) == 0
     assert TOKENS_WORKFLOW not in mem.files
+    assert ASSET.is_file(), "missing file: scripts/cplat/assets/workflows/cplat-tokens.yml"
+    assert "token check" in capsys.readouterr().out                      # the attempt was made and reported, not skipped silently
 
 
 # ---------------- AC-235.8: pin-dev in the component templates ----------------
@@ -233,12 +236,18 @@ def test_pin_dev_names_the_secret_on_a_401_and_keeps_the_exit_status(template, t
 def test_pin_dev_prints_no_line_for_another_failure_and_the_same_status(template, tmp_path):  # AC-235.8
     p, out = run_pin_dev(template, tmp_path, 4, "gh: Not Found (HTTP 404)")
     assert "was rejected by GitHub" not in out and "Not Found (HTTP 404)" in out and p.returncode == 4
+    (tmp_path / "again").mkdir()
+    p, out = run_pin_dev(template, tmp_path / "again", 4, "gh: Bad credentials (HTTP 401)")   # positive control: a 401 prints the line
+    assert out.count(LINE_GITOPS) == 1 and p.returncode == 4
 
 
 @pytest.mark.parametrize("template", COMPONENTS)
 def test_pin_dev_prints_no_line_when_it_works(template, tmp_path):  # AC-235.8
     p, out = run_pin_dev(template, tmp_path, 0, "")
     assert p.returncode == 0 and "was rejected by GitHub" not in out and "asked acme/shop-gitops to pin dev to shop-api:sha-" in out
+    (tmp_path / "again").mkdir()
+    p, out = run_pin_dev(template, tmp_path / "again", 4, "gh: Bad credentials (HTTP 401)")   # positive control: a 401 prints the line
+    assert out.count(LINE_GITOPS) == 1 and p.returncode == 4
 
 
 # ---------------- AC-235.8: the Service-ref check (check-service-crds.py) ----------------
@@ -280,6 +289,10 @@ def test_the_service_ref_check_prints_no_line_for_a_404_or_a_good_run(gitops):  
         fake.status["/repos/acme/shop-api"] = 404
         p, out = run_crds(gitops, fake.url)
     assert p.returncode != 0 and "was rejected by GitHub" not in out
+    with CrdsFake() as fake:                                             # positive control: a 401 prints the line
+        fake.status[""] = 401
+        p, out = run_crds(gitops, fake.url)
+    assert out.count(LINE_READ) == 1, out
 
 
 # ---------------- AC-235.8: the contract pins check (check-contract-pins.py) ----------------
@@ -317,6 +330,9 @@ def test_the_contract_pins_check_prints_no_line_for_a_404(pins_gitops):  # AC-23
     with PinsFake() as fake:
         p, out = run_pins(pins_gitops, fake)
     assert p.returncode == 1 and "was rejected by GitHub" not in out
+    with Pins401() as fake:                                              # positive control: a 401 prints the line
+        p, out = run_pins(pins_gitops, fake)
+    assert out.count(LINE_READ) == 1, out
 
 
 # ---------------- AC-235.8: the systems check of a cluster repo ----------------
@@ -364,3 +380,6 @@ def test_the_systems_check_prints_no_line_for_another_clone_failure(cluster):  #
     repo, s = cluster
     p, out = check_systems(repo)                                 # the stub gh finds no fixture: not found, not a 401
     assert p.returncode == 1 and "was rejected by GitHub" not in out
+    reject_clones(s["bin"], "gh: Bad credentials (HTTP 401)")    # positive control: a 401 prints the line once
+    p, out = check_systems(repo)
+    assert out.count(LINE_SYSTEMS) == 1, out
