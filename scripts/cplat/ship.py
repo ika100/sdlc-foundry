@@ -1128,6 +1128,11 @@ class CheckWatch:
                                 "automatically")
         return True
 
+    def awaiting_approval(self) -> int:
+        """#1238: how many runs of the head commit wait for approval (`action_required`: a fork PR's runs, or runs held by environment protection rules)."""
+        return len({r["databaseId"] for r in self.all_head_runs
+                    if r.get("databaseId") and "action_required" in (r.get("status"), r.get("conclusion"))})
+
     def _runs_pending(self) -> bool:
         """A workflow run of the head commit that has not completed: a queued run reports no checks at all, so the
         checks of the other workflows (CodeQL) alone would look green (#269)."""
@@ -1298,6 +1303,10 @@ class NoChecks(PlatformError):
     """No check was reported within the grace period (spec 087: told apart by type, not by message)."""
 
 
+class AwaitingApproval(NoChecks):
+    """The head's runs wait for approval (`action_required`: a fork PR's runs, or environment protection rules), so no check is reported (#1238)."""
+
+
 class Conflicting(PlatformError):
     """The PR conflicts with its base, so its CI never ran; the checks that did (CodeQL) prove nothing (#221)."""
 
@@ -1356,6 +1365,11 @@ def wait_checks(watch: CheckWatch, timeout: float, interval: float) -> tuple[str
             runs.ci_round(watch.run_id)
             return status, cs, failed
         waited = wait_clock() - begin
+        held = watch.awaiting_approval()
+        if not cs and held:                  # #1238: nothing runs until a maintainer approves them; say so at once
+            raise AwaitingApproval(f"{held} run(s) wait for approval: approve them in Actions",
+                                   hint=f"{watch.pr}: a fork PR's runs, or runs held by an environment's protection rules, "
+                                        "report no check until approved; run the command again after")
         if not cs and not seen and waited - blind > NO_CHECKS_GRACE:     # once checks were seen, an empty answer is a gh hiccup (#370)
             if watch.conflicting():
                 raise _conflicting(watch)

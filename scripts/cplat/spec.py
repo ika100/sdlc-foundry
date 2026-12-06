@@ -360,10 +360,13 @@ def plan_hash(spec: Spec, meta: dict) -> str:
     return m.group(1) if m else str(meta.get("spec_hash"))
 
 
-# #1218: the files that declare or lock third-party packages, by file name; `*.csproj` by suffix
+# #1218: the files that declare or lock third-party packages, by file name; `*.csproj` by suffix. #1239: also the files
+# that pin the dev environment's tools (devbox packages such as a database server the test fixtures start, the .NET SDK
+# and tools) and that pnpm install writes beside its lock file, since the acceptance tests need them as much as a library.
 DEPENDENCY_FILES = {"pyproject.toml", "uv.lock", "poetry.lock", "package.json", "package-lock.json", "pnpm-lock.yaml",
-                    "yarn.lock", "go.mod", "go.sum", "pom.xml", "build.gradle", "build.gradle.kts", "gradle.lockfile",
-                    "packages.lock.json", "Directory.Packages.props"}
+                    "pnpm-workspace.yaml", "npm-shrinkwrap.json", "yarn.lock", "go.mod", "go.sum", "pom.xml", "build.gradle",
+                    "build.gradle.kts", "gradle.lockfile", "libs.versions.toml", "packages.lock.json",
+                    "Directory.Packages.props", "global.json", "dotnet-tools.json", "devbox.json", "devbox.lock"}
 
 
 def dependency_file(path: str) -> bool:
