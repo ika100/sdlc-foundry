@@ -10,6 +10,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: "plan-check: optional body.rule, rule code, errors.shown, #985 respects fixed, slice carries the mode"
     files: [templates/gitops-app/scripts/plan.py, tests/cplat/test_110_plan_check.py]
