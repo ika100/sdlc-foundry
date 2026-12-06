@@ -157,6 +157,48 @@ def _maven_dependencies(text: str) -> set[str]:
     return out
 
 
+# ---------------- lock membership (spec 229) ----------------
+
+_MAVEN_COORDINATE = re.compile(r"^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+$")
+LOCK_CHECKED = ("service-python", "library-python", "service-java", "library-java", "service-dotnet", "library-dotnet")
+
+
+def _unreadable(lock: str) -> PlatformError:
+    return PlatformError(f"deps-findings failed: {lock} cannot be read",
+                         hint="run /platform:update: it brings the audit recipes that read only the lock file")
+
+
+def outside_lock(shape: str, repo: Path, findings: list[Finding]) -> list[str]:
+    """Sorted, de-duplicated packages of `findings` that the repo's lock does not hold; [] when findings is [] or the shape is not checked.
+
+    python: every [[package]] of uv.lock, PEP 503-normalised; dotnet: the dependencies.<tfm> keys of every packages.lock.json,
+    case-insensitive; java: a package that is not a Maven coordinate. A needed lock that is missing or unparsable is an error."""
+    repo = Path(repo)
+    if shape not in LOCK_CHECKED or not findings:
+        return []
+    names = {f.package for f in findings}
+    if shape in ("service-java", "library-java"):
+        return sorted(n for n in names if not _MAVEN_COORDINATE.match(n))
+    if shape in ("service-python", "library-python"):
+        try:
+            data = tomllib.loads((repo / "uv.lock").read_text())
+            held = {_norm(str(p["name"])) for p in data.get("package", [])}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            raise _unreadable("uv.lock") from None
+        return sorted(n for n in names if _norm(n) not in held)
+    locks = [f for f in dep_files(shape, repo) if f.endswith("packages.lock.json")]
+    if not locks:
+        raise _unreadable("packages.lock.json")
+    held = set()
+    for rel in locks:
+        try:
+            for tfm in json.loads((repo / rel).read_text()).get("dependencies", {}).values():
+                held |= {k.lower() for k in tfm}
+        except (OSError, ValueError, AttributeError, TypeError):
+            raise _unreadable(rel) from None
+    return sorted(n for n in names if n.lower() not in held)
+
+
 # ---------------- parsers ----------------
 
 def _unrecognised(label: str) -> PlatformError:

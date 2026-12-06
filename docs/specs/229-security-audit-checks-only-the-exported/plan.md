@@ -31,6 +31,7 @@ tasks:
     covers: [AC-229.6]
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 # Plan — 229 Security audit checks only the exported lock file
