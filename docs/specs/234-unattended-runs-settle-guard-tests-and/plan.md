@@ -10,6 +10,7 @@ tasks:
     covers: [AC-234.1, AC-234.2]
     parallel_safe: false
     depends_on: []
+    done: true
   - id: t2
     title: Red check names a missing package, fixture or executable
     files: [scripts/cplat/test_progress/cplat_red_check.py, scripts/cplat/quiet_red.py, scripts/cplat/red_scope.py]

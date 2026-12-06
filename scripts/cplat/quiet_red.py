@@ -238,7 +238,10 @@ def classify(records: list[dict], root: Path, shape: str | None, files: list[str
 
 def _summary(rows: list[tuple[str, str, str]], log: Path) -> str:
     import red_scope
-    counts = [(c, sum(1 for _, k, _ in rows if k == c)) for c in (MISSING, ERROR, PASSES)]
+    counts = [(MISSING, sum(1 for _, k, _ in rows if k == MISSING or k.startswith(f"{MISSING} (guard:"))),
+              (ERROR, sum(1 for _, k, _ in rows if k.startswith(ERROR))),
+              (PASSES, sum(1 for _, k, _ in rows if k == PASSES)),
+              ("passes (guard)", sum(1 for _, k, _ in rows if k.startswith("passes (guard:")))]
     counts.append(("passes (not judged)", sum(1 for _, k, _ in rows if k.startswith(red_scope.NOT_JUDGED))))
     counts.append((red_scope.REGRESSION, sum(1 for _, k, _ in rows if k == red_scope.REGRESSION)))
     counts.append(("skipped", sum(1 for _, k, _ in rows if k == SKIPPED)))
@@ -318,15 +321,25 @@ def run(cwd: Path, args: list[str], *, raw: bool, on: bool, spec_ref: str | None
     import spec
     files = _file_args(cwd, args)
     rows = classify(records, cwd, spec.repo_shape(cwd.resolve()), files)
+    import red_guard
+    sps = red_guard.specs(cwd.resolve(), spec_ref)
     if sc is not None:
         import red_scope
         print(red_scope.scope_line(sc))
         rows, rc = red_scope.apply(rows, sc, cwd.resolve(), files)
     else:
+        rows = red_guard.relabel(rows, sps, cwd.resolve(), files)
         judged = [r for r in rows if r[1] != SKIPPED]
-        rc = 0 if judged and all(r[1] == MISSING for r in judged) else 1
+        rc = 0 if judged and all(red_guard.counts(r[1]) for r in judged) else 1
     for node, cls, why in rows:
         print(f"{node}: {cls}" + (f" — {why}" if why else ""))
+    reason = None
+    if rc == 1 and not any(r[1] == "regression" for r in rows):
+        reason = red_guard.escalation_line(rows, sps, cwd.resolve(), files)
+    if reason and sc is not None:      # AC-205.8 pins the summary as the last line of an amended spec's run
+        print(reason)
     print(_summary(rows, log))
+    if reason and sc is None:
+        print(reason)
     _write_record(cwd, files, rc)
     return rc
