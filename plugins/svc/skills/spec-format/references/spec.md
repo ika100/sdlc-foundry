@@ -65,8 +65,9 @@ As a trader, I want an alert when a watched symbol crosses my threshold, so that
 - **Cover the unhappy paths:** invalid input, missing permission, a dependency down, limits reached.
 - **Behaviour, not implementation:** "the price is stored" is untestable from outside; say what a caller can observe.
 - **Environment-neutral:** no host ports, local hostnames or machine paths (`:8088`, `todo-web.todo-dev.localhost`, `/Users/...`). Say what is observable wherever the system runs.
-- **Smoke marker:** end a criterion line with `(smoke)` when its behaviour is observable through the service's public URL; after deploy `devbox run smoke` checks it in dev against `SMOKE_BASE_URL`. Use it for deployable shapes and for behaviour a test can check using the base URL alone, because the smoke run reaches nothing else.
+- **Smoke marker:** end a criterion line with `(smoke)` when its behaviour is observable through the service's public URL; after deploy `devbox run smoke` checks it in dev against `SMOKE_BASE_URL`, because the smoke run reaches nothing else. Use it for deployable shapes and for behaviour a test can check using the base URL alone.
 - **Small features have few criteria:** three to eight; over twelve means two specs.
+- **Guard marker:** a criterion that keeps existing behaviour must end with `(guard)` (also after `(smoke)`), since its tests pass at red time.
 
 ## Assumptions and open questions
 
