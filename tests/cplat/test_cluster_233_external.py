@@ -16,7 +16,7 @@ import pytest
 import yaml
 
 from cluster_fixtures import NAME, ORG, base, cluster_repo, docs, platform_module, render, render_ok, rendered, script, stubs, sys_doc, system_repo
-from support_201 import HOME, LOCAL, fails, multi, pin_release, run_render, setup, stdout_lines, tree
+from support_201 import HOME, LOCAL, fails, multi, pin_release, run_render, setup, split_doc, split_repo, stdout_lines, tree
 
 CPG, ES = "cloudnative-pg", "external-secrets"
 STORE = {"name": "platform-secrets", "external": True}
@@ -127,7 +127,8 @@ SHARED_FAILURES = [
     ("two-parts", [{CPG: ext("1.2")}], lambda: f"operators.{CPG}.external: '1.2' must be a version x.y.z in quotes, e.g. \"1.2.3\""),
     ("v-prefix", [{CPG: ext("v0.29.1")}], lambda: f"operators.{CPG}.external: 'v0.29.1' must be a version x.y.z in quotes, e.g. \"1.2.3\""),
     ("other-key", [{CPG: {"external": "0.29.1", "version": "1"}}], lambda: f"operators.{CPG}: unknown key 'version' (allowed: external)"),
-    ("no-external", [{CPG: {"version": "0.29.1"}}], lambda: f"operators.{CPG}: unknown key 'version' (allowed: external)"),
+    ("only-other-key", [{CPG: {"version": "0.29.1"}}], lambda: f"operators.{CPG}: unknown key 'version' (allowed: external)"),
+    ("empty-mapping", [{CPG: {}}], lambda: f'operators.{CPG}: external is required ({{external: "<x.y.z>"}})'),
     ("twice", [CPG, {CPG: ext("0.29.1")}], lambda: f"operators: '{CPG}' is listed twice"),
     ("twice-external", [{CPG: ext("0.29.1")}, {CPG: ext("0.29.1")}], lambda: f"operators: '{CPG}' is listed twice"),
 ]
@@ -184,6 +185,18 @@ def test_ac_233_2_a_system_needing_an_external_operator_is_accepted_and_an_equal
     assert p.returncode == 0, out
     assert "does not install" not in out and "does not list" not in out
     assert "WARNING" not in out and "ERROR" not in out and "outside this repo" not in out, out
+
+
+def test_ac_233_2_an_exception_external_operator_is_accepted_for_a_system_on_that_cluster(world):  # AC-233.2
+    repo, s = world
+    envs = {e: HOME for e in ("dev", "staging", "prod")}
+    split_repo(s["fixtures"], split_doc("alpha", envs, db_resource=True), ALPHA)
+    setup(repo, multi(operators=["kyverno", CPG], systems={"alpha": {"repo": ALPHA, "environments": envs}}),
+          {HOME: {"operators": {CPG: ext(pin(repo, CPG))}}})
+    assert script(repo, "render.py").returncode == 0
+    p, out = check(repo)
+    assert p.returncode == 0, out
+    assert "does not install" not in out and "does not list" not in out and "ERROR" not in out, out
 
 
 def test_ac_233_2_a_patch_difference_warns_and_exits_0(world):  # AC-233.2
@@ -314,6 +327,20 @@ def test_ac_233_3_check_names_the_external_store_the_systems_read_from(world):  
     assert "does not install" not in out and "does not list" not in out
 
 
+def test_ac_233_3_check_names_a_store_declared_in_the_exception_file(world):  # AC-233.3
+    repo, s = world
+    envs = {e: HOME for e in ("dev", "staging", "prod")}
+    split_repo(s["fixtures"], split_doc("alpha", envs, secrets=True), ALPHA)
+    setup(repo, multi(operators=[{ES: ext(pin(repo, ES))}], systems={"alpha": {"repo": ALPHA, "environments": envs}}),
+          {HOME: {"secretStore": STORE}})
+    assert script(repo, "render.py").returncode == 0
+    p, out = check(repo)
+    assert p.returncode == 0, out
+    oks = [ln for ln in stdout_lines(p) if ln.startswith("OK: alpha")]
+    assert len(oks) == 1 and f"reads secrets from platform-secrets on {HOME} (outside this repo)" in oks[0], out
+    assert "does not install" not in out and "does not list" not in out
+
+
 SHARED_STORE_FAILURES = [
     ("provider", [ES], {"name": "platform-secrets", "external": True, "provider": {"vault": {}}},
      "secretStore: an external store has no provider (it exists outside this repo); remove provider"),
@@ -401,9 +428,10 @@ def test_ac_233_4_the_rendered_operators_are_still_applied_and_waited_for_before
     assert p.returncode == 0, p.stdout + p.stderr
     log = kube(s)
     ops = first(log, "rendered/operators-root.yaml")
-    waited = first(log, "get crd namespacedvalidatingpolicies.policies.kyverno.io")
+    crd = platform_module("render_233_wait").OPERATORS["kyverno"]["crd"]
+    waited = first(log, f"get crd {crd}")
     assert ops < waited < first(log, "rendered/systems-root.yaml"), log
-    assert "Waiting for the CRD namespacedvalidatingpolicies.policies.kyverno.io (operator kyverno)" in p.stdout
+    assert f"Waiting for the CRD {crd}" in p.stdout
     assert "Waiting for the CRD clusters.postgresql.cnpg.io" not in p.stdout
 
 
@@ -526,7 +554,7 @@ def test_ac_233_7_nothing_declared_writes_no_external_record_and_reports_an_empt
     p = run_render(repo, multi(operators=["kyverno", CPG, ES]))
     assert p.returncode == 0, p.stdout + p.stderr
     assert not [k for k in rendered(repo) if k.endswith("external.yaml")]
-    assert not [ln for ln in stdout_lines(p) if "external" in ln or ln.startswith(("UNMANAGED", "WARNING"))], p.stdout
+    assert not [ln for ln in stdout_lines(p) if ln.startswith(("EXCEPTION", "UNMANAGED", "WARNING")) or re.search(r"\bexternal \d", ln)], p.stdout
     eff = json.loads(script(repo, "render.py", "--effective").stdout)
     assert eff.get("external_lines") == [] and all(c.get("external") == {} for c in eff["clusters"])
     assert all(c["store"].get("external") is False for c in eff["clusters"])
