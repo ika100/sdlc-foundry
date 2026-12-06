@@ -360,6 +360,48 @@ def plan_hash(spec: Spec, meta: dict) -> str:
     return m.group(1) if m else str(meta.get("spec_hash"))
 
 
+# #1218: the files that declare or lock third-party packages, by file name; `*.csproj` by suffix. #1239: also the files
+# that pin the dev environment's tools (devbox packages such as a database server the test fixtures start, the .NET SDK
+# and tools) and that pnpm install writes beside its lock file, since the acceptance tests need them as much as a library.
+DEPENDENCY_FILES = {"pyproject.toml", "uv.lock", "poetry.lock", "package.json", "package-lock.json", "pnpm-lock.yaml",
+                    "pnpm-workspace.yaml", "npm-shrinkwrap.json", "yarn.lock", "go.mod", "go.sum", "pom.xml", "build.gradle",
+                    "build.gradle.kts", "gradle.lockfile", "libs.versions.toml", "packages.lock.json",
+                    "Directory.Packages.props", "global.json", "dotnet-tools.json", "devbox.json", "devbox.lock"}
+
+
+def dependency_file(path: str) -> bool:
+    name = str(path).rsplit("/", 1)[-1]
+    return name in DEPENDENCY_FILES or name.endswith(".csproj") or (name.startswith("requirements") and name.endswith(".txt"))
+
+
+def before_tests(task: dict) -> bool:
+    """#1218: a dependency task (only dependency files, no criteria) runs before the acceptance tests that import its packages."""
+    files = task.get("files") or []
+    return (not task.get("repo") and not task.get("covers") and bool(files)
+            and all(dependency_file(f) for f in files))
+
+
+def _dependency_errors(spec: Spec, tasks: list[dict]) -> list[str]:
+    """#1218: a new package is added by a dependency task, never by a task that also writes code, because the acceptance
+    tests run before that code. Plans of a spec that is building or later are left alone, since their tests already ran."""
+    if RANK.get(spec.status, 9) >= RANK["building"]:
+        return []
+    errs = []
+    for t in tasks:
+        files = [str(f) for f in t.get("files") or []]
+        deps = [f for f in files if dependency_file(f)]
+        if t.get("repo") or t.get("done") or not deps or before_tests(t):
+            continue
+        errs.append(f"task {t.get('id', '<no id>')}: {', '.join(deps)} beside code or criteria: move the dependency change "
+                    "into its own task with only those files, `covers: []` and `depends_on: []`, which the build runs "
+                    "before the acceptance tests that import the packages (#1218)")
+    for t in tasks:
+        if before_tests(t) and t.get("depends_on"):
+            errs.append(f"task {t.get('id', '<no id>')}: a dependency task runs before the acceptance tests, so it "
+                        "cannot depend on another task (#1218)")
+    return errs
+
+
 def check_plan(spec: Spec, meta: dict, _body: str) -> list[str]:
     errs: list[str] = []
     for k in ("spec_id", "spec_hash", "tasks"):
@@ -406,6 +448,7 @@ def check_plan(spec: Spec, meta: dict, _body: str) -> list[str]:
         errs.append("human_steps must be a list of non-empty strings")
     for a in sorted(active - covered):
         errs.append(f"{a} is not covered by any task")
+    errs += _dependency_errors(spec, [t for t in tasks if isinstance(t, dict)])
     if errs:
         return errs
     try:
@@ -1593,6 +1636,7 @@ def main(argv: list[str]) -> int:
     p = sub.add_parser("check", help="validate specs and plans (all if none given)")
     p.add_argument("ids", nargs="*")
     p.add_argument("--require", choices=list(RANK))
+    p.add_argument("--expect-shape", metavar="SHAPE", help="refuse a repo of another shape (a command's first call)")
     p = sub.add_parser("adr-next", help="the next ADR number no pushed branch or open PR uses (#337)")
     p.add_argument("--offline", action="store_true", help="do not ask GitHub for open PRs")
     p = sub.add_parser("approve", help="check a draft and set it approved")
@@ -1687,6 +1731,9 @@ def main(argv: list[str]) -> int:
         else:
             specs, bad = scan(root)
         shape = repo_shape(root)
+        if ns.expect_shape and shape != ns.expect_shape:     # journey 35: the check is the first call, so no `cplat shape`
+            print(f"ERROR: this is a {shape or 'shape-less'} repo, not {ns.expect_shape}")
+            return 1
         results = {s.id: check(s, require=ns.require, shape=shape) for s in specs}
         results.update({b.id: [b.one_line()] for b in bad})
         import adr

@@ -65,6 +65,7 @@ The orchestrator adds `done: true` to each task as it merges; never write `done`
 - **`covers`**: every active criterion of the spec appears in at least one task; a task never covers a withdrawn or unknown id, because an uncovered criterion is never built. A criterion that needs several tasks is listed on each.
 - **`spec_hash`**: copy the value the orchestrator gives you, so that a plan built on changed criteria is detected and redone.
 - **`files`**: every file the task creates or modifies, in the shape's layout (`app/**/page.tsx` for web-nextjs, `src/main/java/...` for service-java, `internal/...` for service-go). Listing a file locks it for that task. Do **not** list the acceptance test files: they exist before the coders start and are not edited by them.
+- **New packages** come in a task of only manifests and lock files, `covers: []`, because the build runs it before the tests that import them.
 - **`parallel_safe`**: `true` so that tasks run at once without sharing files: `false` for a task whose files overlap another at its level and for cross-cutting refactors and renames. `cplat spec check` rejects two parallel-safe tasks of one level that share a file.
 - **`depends_on`**: list real dependencies (t2 imports what t1 creates) and no others, because cosmetic ordering serializes work that could run in parallel.
 - **Granularity**: a task a coder finishes in one focused pass; more than ~10 implementation bullets means split it.

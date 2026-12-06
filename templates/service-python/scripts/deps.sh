@@ -13,16 +13,25 @@ cmd="${1:-}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 helper="$here/deps_pyproject.py"
 
-# pip-audit on an export of uv.lock, so the result depends on the repo, not on the Python that runs it (#936)
+# The pip-audit version devbox.json pins (the pin scripts/bump_template_pins.py moves); empty: the latest
+pip_audit_version() {
+  sed -n 's/.*"pip-audit@\([0-9][0-9.]*\)".*/\1/p' "$here/../devbox.json" 2>/dev/null | head -n 1
+}
+
+# pip-audit on an export of uv.lock, so the result depends on the repo, not on the Python that runs it (#936).
+# Every workspace member's dependencies, never the members themselves (#1244: without --all-packages a workspace
+# exports only the root's). pip-audit runs from uvx in its own environment: devbox's Nix pip-audit has no pip, and
+# its pip_api calls `python -m pip` at import even with --disable-pip (#1244).
 locked_audit() {
-  local req rc=0
+  local req ver rc=0
   req="$(mktemp)"
-  if ! uv export --frozen --no-hashes --no-emit-project --all-extras > "$req"; then
+  if ! uv export --frozen --no-hashes --no-emit-workspace --all-packages --all-extras > "$req"; then
     rm -f "$req"
     echo "audit: uv export of uv.lock failed" >&2
     return 1
   fi
-  uv run pip-audit -r "$req" --no-deps --disable-pip "$@" || rc=$?
+  ver="$(pip_audit_version)"
+  uvx --from "pip-audit${ver:+==$ver}" pip-audit -r "$req" --no-deps --disable-pip "$@" || rc=$?
   rm -f "$req"
   return "$rc"
 }

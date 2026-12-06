@@ -385,6 +385,7 @@ def last_message(log: Path, start: int) -> str:
 
 
 BG_WAIT_CEILING = "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"   # `claude -p` stops background subagents 10 min after the last turn; 0 waits (#1040), the run timeout bounds it
+CACHE_TTL = "CLAUDE_CODE_PROMPT_CACHE_TTL"   # "5m" or "1h"; a subscription defaults to 1 h, but no headless session idles 5 min (j35), so 5 m writes cost less
 
 
 def run_once(cmd: list[str], repo: Path, log: Path, minutes: float, run_id: str | None = None, session_id: str | None = None,
@@ -397,7 +398,7 @@ def run_once(cmd: list[str], repo: Path, log: Path, minutes: float, run_id: str 
         fh.flush()
         try:
             p = subprocess.Popen(cmd, cwd=repo, stdout=fh, stderr=subprocess.STDOUT,
-                                 env=telemetry.merge_env({**os.environ, "CPLAT_HEADLESS": "1", BG_WAIT_CEILING: "0", **session_env, **({"CPLAT_RUN_PARENT": run_id} if run_id else {})}, otel))
+                                 env=telemetry.merge_env({CACHE_TTL: "5m", **os.environ, "CPLAT_HEADLESS": "1", BG_WAIT_CEILING: "0", **session_env, **({"CPLAT_RUN_PARENT": run_id} if run_id else {})}, otel))
         except FileNotFoundError:
             raise PlatformError(f"`{cmd[0]}` is not installed or not on PATH", hint="install Claude Code, or set CPLAT_CLAUDE") from None
         try:

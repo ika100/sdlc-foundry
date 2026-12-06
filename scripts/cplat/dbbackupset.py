@@ -59,6 +59,7 @@ def _same_cluster(env: str, eff: dict | None, resources) -> bool:
 
 def run(ns: argparse.Namespace) -> int:
     repo = Path(ns.repo_dir).resolve()
+    gitops.say_sync(repo, pr=ns.pr and not ns.dry_run)
     app_dir = gitops.find_app(repo, ns.app)
     y, data = gitops.load(app_dir)
     db, env = ns.name, ns.env
@@ -112,7 +113,7 @@ def run(ns: argparse.Namespace) -> int:
         base.update(given)
         eff = {k: str(base[k]) for k in ("to", "schedule", "retention") if k in base}
         kept = None
-    r = Report(title=f"resource backup: {db}/{env} ({app_dir.name})")
+    r = Report(title=f"resource backup: {db}/{env} ({app_dir.name})", show_plan=True)
     same = _same_cluster(env, eff, resources)
     if same:   # #886: say it where the person decides, not only in the doctor's later warning
         r.next_steps.append(f"note: {env} backups to {eff['to']} live in the same cluster as {env} (`cplat platform doctor` warns about it); "

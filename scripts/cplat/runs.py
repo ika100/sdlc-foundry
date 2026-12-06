@@ -44,6 +44,7 @@ import os
 import re
 import secrets
 import sys
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -111,7 +112,7 @@ def configured_repo() -> str | None:
 
 
 def open_store(slug: str) -> runs_store.Store:   # tests replace this
-    return runs_store.GitHubStore(slug)
+    return runs_store.GitHubStore(slug, cache_dir=state_dir() / "store-cache")   # #1225: unchanged days are not fetched again
 
 
 def repo_slug(repo_dir: Path) -> str | None:
@@ -789,6 +790,9 @@ def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, 
             dropped = _buffer_add(rec)
             _active_path(run_id).unlink(missing_ok=True)
             _incomplete_path(run_id).unlink(missing_ok=True)
+        if rec.get("kind") in ("ship", "verify"):   # #1216: a new smoke record makes a kept evidence read of the repo stale
+            with contextlib.suppress(Exception):
+                importlib.import_module("evidence").forget(rec.get("repo"))
     except Exception as e:  # noqa: BLE001
         return _emit(_warning(f"recording failed: {type(e).__name__}: {e}", buffered_count(), dropped))
     problem = None
@@ -986,8 +990,41 @@ class StoreStatus:
     pending: int
 
 
+_status_lock = threading.Lock()
+_status_shared: dict = {}     # while `share_status` is on: the one StoreStatus of this `cplat next` (#1225)
+
+
+@contextlib.contextmanager
+def share_status() -> Iterator[None]:
+    """Within the block `store_status` asks GitHub once and every later caller (any thread) gets that answer; the
+    outermost block forgets it (`runlist.shared_reads` opens one)."""
+    with _status_lock:
+        _status_shared["depth"] = _status_shared.get("depth", 0) + 1
+    try:
+        yield
+    finally:
+        with _status_lock:
+            _status_shared["depth"] -= 1
+            if not _status_shared["depth"]:
+                _status_shared.clear()
+
+
 def store_status(timeout: float = 10.0) -> StoreStatus:
-    """For doctor: one visibility call, never raises."""
+    """For doctor: one visibility call, never raises; inside `share_status` one call for all callers."""
+    with _status_lock:
+        if not _status_shared.get("depth"):
+            entry = None
+        else:
+            entry = _status_shared.setdefault("entry", {"lock": threading.Lock()})
+    if entry is None:
+        return _store_status(timeout)
+    with entry["lock"]:
+        if "status" not in entry:
+            entry["status"] = _store_status(timeout)
+        return entry["status"]
+
+
+def _store_status(timeout: float) -> StoreStatus:
     buffered, pending = buffered_count(), pending_count()
     slug = configured_repo()
     if slug is None:

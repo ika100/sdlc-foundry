@@ -11,9 +11,9 @@ rules:
     class: practice
     source: "spec 059"
   - id: R4
-    text: "`GREEN:` (exit 0) → tag. `RED:` or `NO RUN:` (exit 1; a Markdown change builds no image) → stop and report it; do not tag, since no image exists to re-tag. `TIMEOUT:` (exit 2) → run the same wait again, at most twice; after the third, stop and report an environment problem (cause `environment`); do not tag, since the run has not shown green."
+    text: "`GREEN:` (exit 0) → tag. `RED:` or `NO RUN:` (exit 1; a failed run, scan findings, or a Markdown change) → stop and report it; do not tag, since no image would be published. `TIMEOUT:` (exit 2) → run the same wait again, at most twice; after the third, stop and report an environment problem (cause `environment`); do not tag, since the run has not shown green."
     class: practice
-    source: "spec 143"
+    source: "spec 143, #1177"
   - id: R5
     text: "Never write a polling loop on `gh` or `cplat`, because `cplat component release wait` already waits and reruns."
     class: practice
@@ -44,6 +44,11 @@ rules:
     class: practice
     source: "spec 186"
     enforced_by: cplat component release gates
+  - id: R17
+    text: "Then `cplat component release wait --tag vX.Y.Z` (read as above): on `RED:` or `NO RUN:` stop before Phase 6, report its lines, never report it done or ready for prod, because no X.Y.Z image exists."
+    class: experience
+    source: "#1177"
+    enforced_by: cplat component release wait
   - id: R11
     text: "Do not fix anything."
     class: retired

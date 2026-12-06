@@ -1,7 +1,9 @@
 """Classify an escalation by its reason (spec 088, amendment #207; AC-088.15 to AC-088.17, AC-088.21).
 
 A pure module: the rule table, `classify`, `resolve` (writer side) and `effective` (reader side). `runs.finish`, `ship
-escalate` and the report and retro readers call the same functions, so they cannot disagree. No rule yields `platform`.
+escalate` and the report and retro readers call the same functions, so they cannot disagree. No rule of `RULES` yields
+`platform`; the one exception is `DENIAL` (#1209): a command the run's allowlist denied is the platform's own defect, so
+`resolve` records it as `platform` also when the session stated `environment`.
 """
 import re
 from dataclasses import dataclass
@@ -45,6 +47,17 @@ RULES: tuple = (
 
 assert all(r.cause != "platform" for r in RULES), "no classification rule may yield platform"
 
+# #1209: Claude Code's denial text, an allowlist that refused a command, or a call blocked until someone approves it (an
+# unattended session has nobody to approve). A push GitHub refuses (`Permission to owner/repo.git denied`) stays out: that
+# is a token, so `environment`.
+DENIAL = _rule("permission-denied", "platform",
+               r"\bpermission to use \w+ (has been |was )?denied\b"
+               r"|\ballow[ -]?list\b[^.;]{0,60}\b(den(y|ies|ied)|refus\w*|block\w*|not (allowed|matched))\b"
+               r"|\b(den(y|ies|ied)|refus\w*|block\w*)\b[^.;]{0,60}\ballow[ -]?list\b"
+               r"|\b(denied|blocked)\b[^.;]{0,60}\bneeds? (your |the user's |user )?(approval|permission)\b"
+               r"|\b(denied|blocked|refused)\b[^.;]{0,30}\b(headless|unattended)\b")
+DENIABLE = (None, "environment")      # a stated `code` or `decision` is the session's judgement and stays
+
 
 @dataclass(frozen=True)
 class Resolved:
@@ -60,8 +73,20 @@ def classify(reason) -> Rule | None:
     return next((r for r in RULES if r.matches(reason)), None)
 
 
+def denial(cause, reason) -> Resolved | None:
+    """#1209: `platform` by rule `permission-denied` for a missing, unknown or `environment` cause whose reason names a
+    denied command; None otherwise."""
+    stated = cause if isinstance(cause, str) and cause in ALLOWED else None
+    if stated in DENIABLE and isinstance(reason, str) and DENIAL.matches(reason):
+        return Resolved(DENIAL.cause, "rule", DENIAL.name)
+    return None
+
+
 def resolve(cause, reason) -> Resolved:
-    """Writer side: a stated allowed cause wins; otherwise the rules; otherwise unknown."""
+    """Writer side: a denied command is `platform` (`denial`); else a stated allowed cause wins; otherwise the rules;
+    otherwise unknown."""
+    if (denied := denial(cause, reason)) is not None:
+        return denied
     if isinstance(cause, str) and cause in ALLOWED:
         return Resolved(cause, "given", None)
     rule = classify(reason)

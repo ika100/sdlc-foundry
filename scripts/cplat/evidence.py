@@ -44,6 +44,8 @@ UNCHECKED = "unchecked: "   # prefix of a warning whose evidence could not be re
 # 10 s doubling to 60 s, for up to NETWORK_RETRY_MAX_WAIT in all) before the evidence says "could not be checked"
 TRANSIENT = re.compile(r"\btime(?:d)?[ -]?out\b|timed out", re.I)
 REUSE_FOR = 30 * 60   # #1196: seconds a store read of the preview (`--dry-run`) is reused by the `--pr` run that follows it
+# #1216: only a read with a green dev and a green staging smoke is kept, and a new ship or verify record of the repo drops it,
+# so a cached "no record" (or red) never hides a smoke recorded after it
 sleep = time.sleep    # tests replace these two
 now = time.time
 
@@ -68,6 +70,9 @@ class Evidence:
     warning: str | None = None
     staging_digest: str | None = None
     shared_digest: str | None = None     # spec 106: staging and prod run this one image
+    accepted: list[dict] = field(default_factory=list)   # spec 232: the reviewed vulnerabilities .trivyignore.yaml accepts
+    accepted_error: str | None = None
+    accepted_problems: list[str] = field(default_factory=list)   # entries the scans no longer accept (expired, no reason)
 
     def lines(self) -> list[str]:
         short = lambda s: (s or "unknown")[:7]   # noqa: E731
@@ -92,6 +97,10 @@ class Evidence:
                     out.append(f"- WARNING: digest differs from what staging runs ({self.staging_digest})")
         if self.shared_digest:
             out.append(f"- image digest: {self.shared_digest} (same in staging and prod)")
+        if self.accepted:
+            out.append("- accepted vulnerabilities (.trivyignore.yaml, reviewed, not blocking): " + "; ".join(
+                f"{a['id']} (until {a['expired_at']}: {a['statement']})" for a in self.accepted))
+        out += [f"- WARNING: accepted vulnerability no longer valid: {p}" for p in self.accepted_problems]
         if self.issues_error is not None:
             out.append(f"- open issues: unknown ({self.issues_error})")
         elif self.issues:
@@ -104,7 +113,8 @@ class Evidence:
         return {"service": self.service, "version": self.version, "commit": self.commit, "evidence_commit": self.evidence_commit,
                 "note": self.note, "staging_tag": self.staging_tag, "staging_commit": self.staging_commit, "dev": self.dev,
                 "staging": self.staging, "issues": self.issues, "issues_error": self.issues_error, "warning": self.warning,
-                "staging_digest": self.staging_digest, "shared_digest": self.shared_digest}
+                "staging_digest": self.staging_digest, "shared_digest": self.shared_digest, "accepted": self.accepted,
+                "accepted_error": self.accepted_error, "accepted_problems": self.accepted_problems}
 
 
 def _api(repo: str, ref: str) -> dict:
@@ -126,6 +136,29 @@ def _release_commit(repo: str, version: str) -> tuple[str | None, str | None, st
     if len(parents) == 2 and files and all(f in RELEASE_FILES for f in files):
         return sha, parents[0], "the release commit only changes " + ", ".join(sorted(files))
     return sha, sha, None
+
+
+def _accepted(repo: str, ref: str | None) -> tuple[list[dict], list[str], str | None]:
+    """Spec 232: the entries of the service repo's .trivyignore.yaml at `ref` that its image scans accept (a file without
+    entries, or none at all, gives []), or the reason the file could not be read. Never raises."""
+    import base64
+
+    import accepted
+    if not ref:
+        return [], [], None
+    try:
+        raw = gh(["api", f"repos/{repo}/contents/{accepted.FILE}?ref={ref}", "--jq", ".content"])
+    except PlatformError as e:
+        msg = str(e)
+        return [], [], None if re.search(r"HTTP 404|Not Found", msg) else (msg.strip().splitlines() or ["error"])[-1]
+    except Exception as e:  # noqa: BLE001  (the evidence never blocks a promotion)
+        return [], [], f"{type(e).__name__}: {e}"
+    try:
+        text = base64.b64decode("".join((raw or "").split())).decode()
+    except ValueError as e:
+        return [], [], f"unreadable {accepted.FILE}: {e}"
+    entries, problems = accepted.parse(text, today())
+    return [e.data() for e in entries], problems, None
 
 
 def _staging_commit(repo: str, tag: str | None) -> str | None:
@@ -211,7 +244,32 @@ def _cached(svc_repo: str, shas: set[str]) -> tuple[dict | None, dict | None] | 
     return None
 
 
+def _settled(entry: dict | None) -> bool:
+    return isinstance(entry, dict) and entry.get("outcome") in GREEN
+
+
+def forget(svc_repo: str | None) -> None:
+    """Drop every kept read of `svc_repo`'s records: a new ship or verify record may change them (#1216). Never raises."""
+    if not svc_repo:
+        return
+    try:
+        for f in (runs.state_dir() / "evidence").glob("*.json"):
+            try:
+                if json.loads(f.read_text()).get("repo") == svc_repo:
+                    f.unlink(missing_ok=True)
+            except (OSError, ValueError, AttributeError):
+                continue
+    except OSError:
+        pass
+
+
 def _remember(svc_repo: str, shas: set[str], dev: dict | None, stg: dict | None) -> None:
+    if not (_settled(dev) and _settled(stg)):     # #1216: a missing or red smoke may be followed by a green one: read again
+        try:
+            _cache_file(svc_repo, shas).unlink(missing_ok=True)
+        except OSError:
+            pass
+        return
     try:
         f = _cache_file(svc_repo, shas)
         f.parent.mkdir(parents=True, exist_ok=True)
@@ -226,7 +284,8 @@ def _records(svc_repo: str, shas: set[str], days: int, *, patience: float = 0.0,
     ship records and of `instance verify` records (#422). Records still in this machine's buffer count too (J21-1: a
     network drop left the staging smoke unuploaded, and the prod check missed it); `why` names an unreadable store.
     #1196: a transient failure is read again for up to `patience` seconds; with `reuse`, a successful read of the same
-    records in the last REUSE_FOR seconds (the preview's) is used instead of a new one, and a successful read is kept."""
+    records in the last REUSE_FOR seconds (the preview's) is used instead of a new one, and a successful read with green dev
+    and staging smokes is kept (#1216: a "no record" is never kept, and a new ship or verify record drops the kept read)."""
     store = runs.configured_repo()
     if not store:
         return None, None, "no run store configured: set CPLAT_RUNS_REPO"
@@ -298,6 +357,7 @@ def summary(svc: dict, version: str, staging_tag: str | None, *, days: int = 30,
             except Exception:  # noqa: BLE001  (an unreadable digest only leaves the flag out)
                 pass
         ev.issues, ev.issues_error = _issues(repo)
+        ev.accepted, ev.accepted_problems, ev.accepted_error = _accepted(repo, ev.evidence_commit or ev.commit)
         ev.warning = _warning(ev, why)
     except Exception as e:  # noqa: BLE001  (the summary never blocks a promotion)
         ev.warning = ev.warning or f"evidence could not be read: {e}"
