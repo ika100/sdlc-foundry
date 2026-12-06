@@ -380,7 +380,7 @@ def main(argv: list[str]) -> int:
                                  "component's newest release")
 
     repo = Path(ns.repo_dir).resolve()
-    gitops.say_sync(repo)
+    gitops.say_sync(repo, pr=ns.pr and not ns.dry_run and not ns.smoke)
     app_dir = gitops.find_app(repo, ns.app)
     if ns.smoke:
         return _smoke_staging(ns, repo, app_dir, names)

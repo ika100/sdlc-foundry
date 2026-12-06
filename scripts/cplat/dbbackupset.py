@@ -59,7 +59,7 @@ def _same_cluster(env: str, eff: dict | None, resources) -> bool:
 
 def run(ns: argparse.Namespace) -> int:
     repo = Path(ns.repo_dir).resolve()
-    gitops.say_sync(repo)
+    gitops.say_sync(repo, pr=ns.pr and not ns.dry_run)
     app_dir = gitops.find_app(repo, ns.app)
     y, data = gitops.load(app_dir)
     db, env = ns.name, ns.env
