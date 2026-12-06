@@ -6,6 +6,46 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.35.1] - 2026-12-06
+
+### Fixed
+
+**`cplat system new` accepts a component named like its system, so `ai-ops` can sit beside the gitops repo `ai-ops-gitops` (#1162).** The manifest check refused any component whose name equalled the system name, although the tool creates only `<system>-gitops` and never a repo or directory named after the system. Only a component named `<system>-gitops` is now refused as the gitops repo name.
+Caused by: none
+
+**`cplat instance promote --smoke --context <ctx>` now uses that context for the staging smoke too, not only for the wait (#1178).** The wait read the given context, but the smoke step checked the cluster of the environment with the kube context from user settings, so a smoke failed on an unreachable cluster even though the wait had reached staging. The smoke run now receives the same `--context`.
+Caused by: none
+
+**`devbox run cluster-up <cluster>`, `cluster-down <cluster>` and `bootstrap <cluster>` now act on the named cluster, and cluster-down deletes only this repo's own k3d cluster (#1182).** The recipes in `devbox.json` did not pass their arguments on, so in a cluster repo with several clusters `cluster-up home` set up the first listed cluster and `cluster-down home` would have deleted it. The recipes of the cluster and system templates now pass `"$@"`. In a cluster repo with `clusters`, cluster-down requires the name and refuses one the repo does not list; in a system repo, cluster-up and cluster-down refuse a name other than the repo's own cluster, never call `k3d cluster delete` without a name, and print the cluster they delete. cluster-up lists only the hosts of the environments the named cluster runs, and `devbox run cluster-ui <args>` passes its arguments to k9s. **Action:** run `/platform:update` in cluster and system repos.
+Caused by: #774
+
+**`cplat next` counts Dev as done only when dev runs main's build, and a ship run finished with `cplat component ship deploy` is no longer listed as stopped (#1236).** After a merge whose main CI failed in pin-dev (an expired `GITOPS_TOKEN`, HTTP 401), `cplat next` marked Dev done and recommended the staging promotion of a build dev never ran. Now the staging step waits until dev runs the build (or its pin pull request merged): while main's CI or the pin pull request still runs nothing is offered, and a failed main CI job, a closed pin pull request or none after main's CI passed shows as a stop at Dev with the job's error and a rerun of the failed job. `cplat component ship land` and `deploy` on an escalated run now resume it as a new run, so a finished run ends `done` and `ship status` drops the old escalation. The headless session record of a ship run (spec null) is no longer a stopped run of its own that offered "Try again" as `/component:ship` without a spec id; a run without a spec id offers no retry, and a staging promotion of a main build is listed as "build to promote to staging", not as a release.
+Caused by: unknown
+
+**`cplat pr wait` names the runs that wait for approval (#1238).** A fork PR's workflow runs, and runs held by an environment's protection rules, stay `action_required` until a maintainer approves them, so no check is reported. `cplat pr wait` now says `N run(s) wait for approval: approve them in Actions` at once, instead of ending after the grace period with the misleading `no CI checks were reported`.
+Caused by: unknown
+
+**A plan task that only adds a devbox package runs before the acceptance tests (#1239).** A task adding `postgresql@16` to `devbox.json` and `devbox.lock` for the test fixtures was scheduled after the red tests, because only manifests and lock files of packages counted as dependency files, and red-tests stopped on a missing `pg_ctl`. `devbox.json` and `devbox.lock` now count, so such a task runs first and `cplat spec check` refuses it beside code; the list also gains `pnpm-workspace.yaml`, `npm-shrinkwrap.json`, `libs.versions.toml`, `global.json` and `dotnet-tools.json`.
+Caused by: #1221
+
+**A component calls another one in the cluster at `http://<component>`, and render-check and the plan check refuse another port (#1240).** A system plan set `TASK_API_URL=http://taskboard36-api:8080`, the container port, although every rendered Service listens on port 80, and the web timed out on every call to the API. `render.py` now refuses an `env` value that calls a component at a port other than its Service's and names the address to use, and the system plan check refuses such a URL in a draft plan, so the planner fixes it before the components are built.
+Caused by: none
+
+**A gitops command with `--pr` now cuts its branch from an up-to-date `origin/main`, whatever branch the clone is on (#1241).** Two `--pr` commands in a row (`cplat system set --env staging … --pr`, then `--env prod … --pr`) left the second PR on top of the first one's branch, so the prod PR also carried the staging change. Before a `--pr` run, `system set`, `component add/set/remove`, `resource add/remove/backup/restore/upgrade`, `instance promote` and `system autonomy` now switch a clean clone back to `main` (the earlier branch is kept) and fast-forward it; uncommitted changes, or commits on `main` that `origin/main` lacks, refuse the command with a clear message instead of riding along, and the PR step refuses a branch that would not start at `origin/main`.
+Caused by: #1232
+
+**`cplat component release wait --commit` reads only Trivy's finding rows, so a clean image scan is GREEN again (#1242).** Every line of `gh run view --log` carries the step name "Scan the image for fixable HIGH/CRITICAL vulnerabilities", and the step prints the repo's `.trivyignore.yaml`, whose template example named a real CVE, so every fresh repo's release was refused with that id. The wait now strips the job, step and time prefix and counts an id only in a row of Trivy's vulnerability table with severity HIGH or CRITICAL and a fixed version (also a row Trivy merged under the one above). The templates' `.trivyignore.yaml` example names the placeholder `CVE-0000-00000`; a repo made from v5.35.0 may change its comment the same way, but no longer has to.
+Caused by: #1227, #1231
+
+**`cplat component release wait --commit` and `release gates --commit` accept a short SHA (#1243).** GitHub matches a run's commit only on the full SHA, so a short one waited the full 120 s and answered NO RUN for a green run. The SHA is now resolved in the clone, else on GitHub, before the wait; an ambiguous, unknown or malformed one is refused at once with the fix (pass more characters or the full SHA).
+Caused by: #490
+
+**`devbox run audit` in a Python repo now audits every uv workspace member's dependencies and no longer crashes on devbox's pip-audit (#1244).** `scripts/deps.sh` exported `uv.lock` without `--all-packages`, so in a uv workspace only the root project's dependencies reached pip-audit (none when the root declares none), and it ran `uv run pip-audit`, which falls back to devbox's Nix pip-audit when the venv has none; that one has no pip, and its pip_api calls `python -m pip --version` at import even with `--disable-pip`. The export now uses `--all-packages --no-emit-workspace`, and pip-audit runs through `uvx` in its own environment, at the version `devbox.json` pins. Repos built from service-python or library-python get the fix with `/platform:update`.
+Caused by: #938
+
+**`cplat component new` now bounds every step that talks to GitHub and prints what it waits on (#1245).** In journey 36 the command sat silent for 25 minutes between `gh repo create` and the first push, and nothing showed where. Each step now prints one `component new:` progress line on stderr (render, bootstrap commit, repo create, wait for the new repo, push, topic, protection). `gh repo create` ends after 120 s and is tried once more (a repo that exists after all goes on with the push); the new repo is asked with `git ls-remote` until it answers, for up to 2 minutes; the push ends after 300 s and is tried up to three times, each retry with its cause; topic, protection and repo settings calls end after 60 s and are tried once more. git runs without terminal or credential-manager prompts, so missing credentials fail at once naming `gh auth setup-git`. A step that still fails ends with its cause and the resume path: the bootstrap commit stays, and the same command with `--publish-only` (system new: `--resume`) only creates or reuses the repo and pushes.
+Caused by: unknown
+
 ## [5.35.0] - 2026-12-05
 
 ### Added

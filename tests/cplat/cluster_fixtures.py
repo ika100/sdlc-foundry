@@ -175,6 +175,10 @@ def notfound():
     sys.exit(1)
 if a[:2] == ["auth", "token"]:
     print("gh-token"); sys.exit(0)
+if a[:2] == ["secret", "list"]:
+    if not os.environ.get("GH_NO_SECRET"):
+        print("SYSTEMS_TOKEN\\tUpdated 2026-12-01")
+    sys.exit(0)
 if a[:2] == ["repo", "view"]:
     sys.exit(0 if os.environ.get("GH_EXISTING") == a[2] else 1)
 if a[:2] == ["repo", "create"]:
@@ -272,7 +276,7 @@ def stubs(tmp_path: Path, monkeypatch, fixtures: Path | None = None, *, extra: t
     monkeypatch.setenv("GH_LOG", str(gh_log))
     monkeypatch.setenv("KUBE_LOG", str(kube_log))
     monkeypatch.setenv("GH_TOKEN", "gh-token")
-    for k in ("GH_EXISTING", "KUBE_NO_ARGOCD", "KUBE_NO_CRD", "KUBE_CONTEXT", "REPO_TOKEN", "LOCAL_CLUSTER"):
+    for k in ("GH_EXISTING", "GH_NO_SECRET", "KUBE_NO_ARGOCD", "KUBE_NO_CRD", "KUBE_CONTEXT", "REPO_TOKEN", "LOCAL_CLUSTER"):
         monkeypatch.delenv(k, raising=False)
     for k, v in (("GIT_AUTHOR_NAME", "t"), ("GIT_AUTHOR_EMAIL", "t@t"), ("GIT_COMMITTER_NAME", "t"), ("GIT_COMMITTER_EMAIL", "t@t")):
         monkeypatch.setenv(k, v)
