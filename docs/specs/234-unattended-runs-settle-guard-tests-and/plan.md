@@ -17,6 +17,7 @@ tasks:
     covers: [AC-234.3]
     parallel_safe: false
     depends_on: []
+    done: true
   - id: t3
     title: cplat component build deps adds the one dependency task or escalates
     files: [scripts/cplat/builddeps.py, scripts/cplat/buildcmd.py, scripts/cplat/cplat.py]
