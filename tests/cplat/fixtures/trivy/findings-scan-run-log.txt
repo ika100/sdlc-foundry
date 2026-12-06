@@ -1,0 +1,146 @@
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	﻿2026-12-05T15:40:03.6275943Z ##[group]Run aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6276294Z with:
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6276671Z   image-ref: ghcr.io/acme/web@sha256:d35ec6bf9561fcfe9db1c87b3f792d1590f7b93bfaa9171c62e37135571aa177
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6277101Z   severity: CRITICAL,HIGH
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6277291Z   ignore-unfixed: true
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6277483Z   trivyignores: .trivyignore.yaml
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6277687Z   exit-code: 0
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6277856Z   scan-type: image
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6278026Z   scan-ref: .
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6278190Z   vuln-type: os,library
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6278409Z   format: table
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6278668Z   cache-dir: /home/runner/work/acme-web/acme-web/.cache/trivy
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6278974Z   list-all-pkgs: false
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6279152Z   version: v0.70.0
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6279310Z   cache: true
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6279474Z   skip-setup-trivy: false
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6281219Z   token-setup-trivy: ***
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6281435Z env:
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6281590Z   PUBLISH: true
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6281759Z   TRIVY_USERNAME: acme
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6283627Z   TRIVY_PASSWORD: ***
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6283821Z   TRIVY_PLATFORM: linux/amd64
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:03.6284007Z ##[endgroup]
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.0747004Z Using YAML ignorefile '.trivyignore.yaml':
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.0765132Z # Vulnerabilities this repo accepts after a review (platform spec 232). Both image scans of ci.yml read this file:
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.0765866Z # main's build and the release tag's release-image job. Each entry names one CVE or GHSA id, a statement (why the
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.0766558Z # finding does not affect this app) and an unquoted expired_at date at most 30 days ahead. On that date the scans stop
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.0767409Z # ignoring the finding and scripts/accepted-cves.sh fails the build, so it is fixed or reviewed again. The release names
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.0768153Z # the accepted ids (cplat component release wait, the CHANGELOG entry) and so does the prod promotion PR's evidence.
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.0768796Z # Check it with `bash scripts/accepted-cves.sh` or `cplat component release accepted`. Example:
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.0769179Z #
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.0769338Z # vulnerabilities:
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.0769570Z #   - id: CVE-2026-107494
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.0769907Z #     statement: libssl in the distroless base; the app does not use QUIC and no patched base image exists yet
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.0770266Z #     expired_at: 2027-01-03
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.0770460Z #
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.0770651Z # Repo-owned: /platform:update never overwrites it.
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.0770894Z vulnerabilities: []
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.0771345Z Running Trivy with options: trivy image ghcr.io/acme/web@sha256:d35ec6bf9561fcfe9db1c87b3f792d1590f7b93bfaa9171c62e37135571aa177
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.1229006Z 2026-12-05T15:40:11Z	INFO	[vuln] Vulnerability scanning is enabled
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.1230031Z 2026-12-05T15:40:11Z	INFO	[secret] Secret scanning is enabled
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.1230580Z 2026-12-05T15:40:11Z	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:11.1231443Z 2026-12-05T15:40:11Z	INFO	[secret] Please see https://trivy.dev/docs/v0.70/guide/scanner/secret#recommendation for faster secret detection
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9359110Z 2026-12-05T15:40:12Z	INFO	Detected OS	family="debian" version="13.8"
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9359856Z 2026-12-05T15:40:12Z	INFO	[debian] Detecting vulnerabilities...	os_version="13" pkg_num=14
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9372778Z 2026-12-05T15:40:12Z	INFO	Number of language-specific files	num=1
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9373444Z 2026-12-05T15:40:12Z	INFO	[node-pkg] Detecting vulnerabilities...
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9388552Z 2026-12-05T15:40:12Z	WARN	Using severities from other vendors for some vulnerabilities. Read https://trivy.dev/docs/v0.70/guide/scanner/vulnerability#severity-selection for details.
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9438686Z 
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9439207Z Report Summary
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9439369Z 
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9440050Z ┌──────────────────────────────────────────────────────────────────────────────────┬──────────┬─────────────────┬─────────┐
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9440673Z │                                      Target                                      │   Type   │ Vulnerabilities │ Secrets │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9441264Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9442155Z │ ghcr.io/acme/web@sha256:d35ec6bf9561fcfe9db1c87b3f792d1590f7- │  debian  │        2        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9442931Z │ b93bfaa9171c62e37135571aa177 (debian 13.8)                                       │          │                 │         │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9443824Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9444479Z │ app/node_modules/.pnpm/@img+colour@1.1.0/node_modules/@img/colour/package.json   │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9445054Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9445627Z │ app/node_modules/.pnpm/@img+sharp-libvips-linux-x64@1.3.5/node_modules/@img/sha- │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9446182Z │ rp-libvips-linux-x64/package.json                                                │          │                 │         │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9446702Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9447510Z │ app/node_modules/.pnpm/@img+sharp-linux-x64@0.35.6/node_modules/@img/sharp-linu- │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9448037Z │ x-x64/package.json                                                               │          │                 │         │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9448618Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9449144Z │ app/node_modules/.pnpm/@next+env@16.5.0/node_modules/@next/env/package.json      │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9449705Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9450277Z │ app/node_modules/.pnpm/@opentelemetry+api@1.10.0/node_modules/@opentelemetry/ap- │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9450779Z │ i/package.json                                                                   │          │                 │         │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9451065Z 
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9451181Z 📣 ^[[34mNotices:^[[0m
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9451446Z   - Version 0.77.0 of Trivy is now available, current version is 0.70.0
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9451668Z 
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9451844Z To suppress version checks, run Trivy scans with the --skip-version-check flag
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9452067Z 
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9452336Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9452874Z │ app/node_modules/.pnpm/@swc+helpers@0.5.24/node_modules/@swc/helpers/package.js- │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9453619Z │ on                                                                               │          │                 │         │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9454083Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9454715Z │ app/node_modules/.pnpm/client-only@0.0.1/node_modules/client-only/package.json   │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9455283Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9455831Z │ app/node_modules/.pnpm/detect-libc@2.1.2/node_modules/detect-libc/package.json   │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9456395Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9456925Z │ app/node_modules/.pnpm/next@16.5.0_@babel+core@7.29.17_supports-color@7.2.0__@o- │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9457521Z │ pentelemetry+api@1.10.0_@playwr_68b162c9a97cce76954477f83e864849/node_modules/n- │          │                 │         │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9458087Z │ ext/dist/compiled/@edge-runtime/cookies/package.json                             │          │                 │         │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9458770Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9459304Z │ app/node_modules/.pnpm/next@16.5.0_@babel+core@7.29.17_supports-color@7.2.0__@o- │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9459997Z │ pentelemetry+api@1.10.0_@playwr_68b162c9a97cce76954477f83e864849/node_modules/n- │          │                 │         │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9460586Z │ ext/dist/compiled/react-is/package.json                                          │          │                 │         │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9461120Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9461641Z │ app/node_modules/.pnpm/next@16.5.0_@babel+core@7.29.17_supports-color@7.2.0__@o- │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9462218Z │ pentelemetry+api@1.10.0_@playwr_68b162c9a97cce76954477f83e864849/node_modules/n- │          │                 │         │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9462794Z │ ext/dist/compiled/regenerator-runtime/package.json                               │          │                 │         │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9474093Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9474915Z │ app/node_modules/.pnpm/next@16.5.0_@babel+core@7.29.17_supports-color@7.2.0__@o- │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9475794Z │ pentelemetry+api@1.10.0_@playwr_68b162c9a97cce76954477f83e864849/node_modules/n- │          │                 │         │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9476551Z │ ext/package.json                                                                 │          │                 │         │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9477225Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9478190Z │ app/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/pac- │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9478817Z │ kage.json                                                                        │          │                 │         │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9479429Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9480144Z │ app/node_modules/.pnpm/react@19.3.1/node_modules/react/package.json              │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9480874Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9481542Z │ app/node_modules/.pnpm/semver@6.3.2/node_modules/semver/package.json             │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9482253Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9482940Z │ app/node_modules/.pnpm/semver@7.8.6/node_modules/semver/package.json             │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9483842Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9484730Z │ app/node_modules/.pnpm/sharp@0.35.6_@types+node@24.19.4/node_modules/sharp/pack- │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9485430Z │ age.json                                                                         │          │                 │         │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9486084Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9486872Z │ app/node_modules/.pnpm/styled-jsx@5.1.6_@babel+core@7.29.17_supports-color@7.2.- │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9487717Z │ 0__react@19.3.1/node_modules/styled-jsx/package.json                             │          │                 │         │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9488615Z ├──────────────────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9489285Z │ app/package.json                                                                 │ node-pkg │        0        │    -    │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9490006Z └──────────────────────────────────────────────────────────────────────────────────┴──────────┴─────────────────┴─────────┘
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9490447Z Legend:
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9490649Z - '-': Not scanned
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9490907Z - '0': Clean (no security findings detected)
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9491114Z 
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9491128Z 
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9491239Z For OSS Maintainers: VEX Notice
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9491525Z --------------------------------
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9492341Z If you're an OSS maintainer and Trivy has detected vulnerabilities in your project that you believe are not actually exploitable, consider issuing a VEX (Vulnerability Exploitability eXchange) statement.
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9493868Z VEX allows you to communicate the actual status of vulnerabilities in your project, improving security transparency and reducing false positives for your users.
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9495005Z Learn more and start using VEX: https://trivy.dev/docs/v0.70/guide/supply-chain/vex/repo#publishing-vex-documents
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9495384Z 
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9495568Z To disable this notice, set the TRIVY_DISABLE_VEX_NOTICE environment variable.
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9495830Z 
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9495833Z 
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9496337Z ghcr.io/acme/web@sha256:d35ec6bf9561fcfe9db1c87b3f792d1590f7b93bfaa9171c62e37135571aa177 (debian 13.8)
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9496857Z =========================================================================================================================
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9497138Z Total: 2 (HIGH: 2, CRITICAL: 0)
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9497269Z 
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9497641Z ┌────────────┬─────────────────┬──────────┬────────┬───────────────────┬──────────────────┬──────────────────────────────────────────────────────────────┐
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9498360Z │  Library   │  Vulnerability  │ Severity │ Status │ Installed Version │  Fixed Version   │                            Title                             │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9499059Z ├────────────┼─────────────────┼──────────┼────────┼───────────────────┼──────────────────┼──────────────────────────────────────────────────────────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9499790Z │ libssl3t64 │ CVE-2026-107494 │ HIGH     │ fixed  │ 3.5.9-1~deb13u1   │ 3.5.10-1~deb13u1 │ openssl: OpenSSL: Denial of Service via unbounded QUIC frame │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9500522Z │            │                 │          │        │                   │                  │ queueing                                                     │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9501205Z │            │                 │          │        │                   │                  │ https://avd.aquasec.com/nvd/cve-2026-107494                  │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9501996Z │            ├─────────────────┤          │        │                   │                  ├──────────────────────────────────────────────────────────────┤
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9502737Z │            │ CVE-2026-124709 │          │        │                   │                  │ openssl: openssl: Denial of Service via memory leak in QUIC  │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9503708Z │            │                 │          │        │                   │                  │ stream handling...                                           │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9504257Z │            │                 │          │        │                   │                  │ https://avd.aquasec.com/nvd/cve-2026-124709                  │
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9504847Z └────────────┴─────────────────┴──────────┴────────┴───────────────────┴──────────────────┴──────────────────────────────────────────────────────────────┘
+docker (amd64)	Scan the image for fixable HIGH/CRITICAL vulnerabilities	2026-12-05T15:40:12.9510180Z ##[end-action id=__aquasecurity_trivy-action.__run_4;outcome=success;conclusion=success;duration_ms=1889]
