@@ -568,6 +568,11 @@ def test_ac_233_7_a_one_cluster_repo_renders_the_tree_it_always_did(repo):  # AC
     ops = platform_module("render_233_same").OPERATORS
     assert render(repo, None, "--crds").stdout.splitlines() == [f"cloudnative-pg {ops['cloudnative-pg']['crd']}", f"external-secrets {ops['external-secrets']['crd']}"]
     assert [d["kind"] for d in docs(out["rendered/operators/secret-store.yaml"])].count("ClusterSecretStore") == 1
+    # an unrelated external operator leaves the files of the managed ones as they were
+    again = render_ok(repo, base(operators=[{CPG: ext("0.29.1")}, ES]))
+    assert "rendered/operators/cloudnative-pg.yaml" not in again
+    for k in ("rendered/operators/external-secrets.yaml", "rendered/operators/secret-store.yaml"):
+        assert again[k] == out[k]
 
 
 def test_ac_233_7_check_prints_the_ok_line_without_a_store_suffix(world):  # AC-233.7
@@ -578,6 +583,11 @@ def test_ac_233_7_check_prints_the_ok_line_without_a_store_suffix(world):  # AC-
     assert p.returncode == 0, out
     assert [ln for ln in stdout_lines(p) if ln.startswith("OK: alpha")] == [f"OK: alpha {ALPHA} needs: external-secrets"], out
     assert "outside this repo" not in out and not [ln for ln in out.splitlines() if "EXCEPTION" in ln or "WARNING" in ln]
+    # an unrelated external operator leaves the OK line as it was
+    render_ok(repo, base(operators=[ES, {CPG: ext(pin(repo, CPG))}], systems={"alpha": {"repo": ALPHA}}))
+    p, out = check(repo)
+    assert p.returncode == 0, out
+    assert [ln for ln in stdout_lines(p) if ln.startswith("OK: alpha")] == [f"OK: alpha {ALPHA} needs: external-secrets"], out
 
 
 def test_ac_233_7_bootstrap_without_externals_waits_for_every_crd_as_before(world):  # AC-233.7
@@ -588,3 +598,9 @@ def test_ac_233_7_bootstrap_without_externals_waits_for_every_crd_as_before(worl
     assert "outside this repo" not in p.stdout + p.stderr
     assert "Waiting for the CRD clusters.postgresql.cnpg.io (operator cloudnative-pg)" in p.stdout
     assert "Waiting for the CRD clustersecretstores.external-secrets.io (operator external-secrets)" in p.stdout
+    # an unrelated external operator leaves the waits for the managed ones as they were
+    render_ok(repo, base(operators=[{CPG: ext("0.29.1")}, ES]))
+    p = boot(repo)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "Waiting for the CRD clustersecretstores.external-secrets.io (operator external-secrets)" in p.stdout
+    assert "Waiting for the CRD clusters.postgresql.cnpg.io" not in p.stdout
