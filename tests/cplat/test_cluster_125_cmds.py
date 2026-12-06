@@ -303,3 +303,25 @@ def test_ac_125_8_remove_from_a_cluster_without_systems_says_none(world, tmp_pat
     repo = committed(world, tmp_path, base())
     rc, out, err = run("remove", "todo", "--repo-dir", repo, capsys=capsys)
     assert rc == 1 and "unknown system 'todo' (registered: none)" in err
+
+
+@pytest.mark.parametrize("dry", [False, True], ids=["run", "dry-run"])
+def test_add_without_the_systems_token_secret_refuses_before_any_pr_and_prints_the_fix(world, tmp_path, monkeypatch, capsys, dry):  # #1181
+    repo = committed(world, tmp_path, base())
+    monkeypatch.setenv("GH_NO_SECRET", "1")
+    before = (repo / "cluster.yaml").read_text()
+    rc, out, err = run("add", TODO, "--repo-dir", repo, *(["--dry-run"] if dry else []), capsys=capsys)
+    assert rc == 1, out + err
+    assert "has no SYSTEMS_TOKEN secret" in err
+    assert "https://github.com/settings/personal-access-tokens/new?name=" in err and "contents=read" in err and f"target_name={ORG}" in err
+    assert "Only select repositories" in err and f"gh secret set SYSTEMS_TOKEN -R {ORG}/" in err
+    assert (repo / "cluster.yaml").read_text() == before and git(repo, "status", "--porcelain") == ""
+    assert not any(c.startswith("pr create") for c in gh_calls(world))
+
+
+def test_new_prints_the_prefilled_token_link(tmp_path, monkeypatch, capsys):  # #1181
+    stubs(tmp_path, monkeypatch)
+    (tmp_path / "out").mkdir()
+    rc, out, err = run("new", "demo", "--org", ORG, "--dir", tmp_path / "out", "--dry-run", capsys=capsys)
+    assert rc == 0, out + err
+    assert f"https://github.com/settings/personal-access-tokens/new?name=demo-SYSTEMS_TOKEN&target_name={ORG}&contents=read&expires_in=366" in out

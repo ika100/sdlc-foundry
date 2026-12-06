@@ -57,11 +57,21 @@ def build_parser() -> argparse.ArgumentParser:
 
 # ---------------- new ----------------
 
+def token_fix(org: str, name: str) -> list[str]:
+    """The exact fix for a missing SYSTEMS_TOKEN (#1181): a prefilled fine-grained token link, the repos to select, the `gh secret set`."""
+    link = (f"https://github.com/settings/personal-access-tokens/new?name={name}-SYSTEMS_TOKEN&target_name={org}"
+            "&contents=read&expires_in=366")
+    return [f"create a fine-grained token: {link}",
+            "under Repository access choose 'Only select repositories' and select every system gitops repo of the cluster (Contents: read)",
+            f"gh secret set SYSTEMS_TOKEN -R {org}/{name}"]
+
+
 def _new_steps(org: str, name: str, operators: bool = False) -> list[str]:
     return [
         f"cd {name}",
         *([] if operators else ["list the operators the cluster installs in cluster.yaml (operators: [...]) and run devbox run render"]),
-        f"let CI read the systems: gh secret set SYSTEMS_TOKEN -R {org}/{name} (a fine-grained token with Contents: read on the system repos)",
+        f"let CI read the systems: gh secret set SYSTEMS_TOKEN -R {org}/{name} (a fine-grained token with Contents: read on the system repos; "
+        f"create it at {token_fix(org, name)[0].split(': ', 1)[1]} and select the system repos)",
         "/cluster:add <owner>/<system-gitops-repo> for each system",
         "once per cluster: KUBE_CONTEXT=<ctx> REPO_TOKEN=<read-only token> devbox run bootstrap (local: devbox run cluster-up)",
     ]
@@ -242,6 +252,23 @@ def _preflight(repo: Path, system: str, slug: str) -> None:
                             hint=f"fix it in {slug} (or list the missing operators in cluster.yaml), then run cluster add again")
 
 
+def _require_token(repo: Path) -> None:
+    """CI's check job reads the systems with the repo secret SYSTEMS_TOKEN: without it the PR fails (#1181). Refuse before any PR.
+    When gh cannot list secrets (no access, offline) the answer is unknown and nothing is refused."""
+    try:
+        name = (yaml.safe_load((repo / "cluster.yaml").read_text()) or {}).get("cluster")
+    except (OSError, yaml.YAMLError, AttributeError):
+        return
+    org = _org_of(repo)
+    if not (org and isinstance(name, str) and name):
+        return
+    res = run(["gh", "secret", "list", "-R", f"{org}/{name}"], check=False)
+    if res.returncode != 0 or any(ln.split()[:1] == ["SYSTEMS_TOKEN"] for ln in (res.stdout or "").splitlines()):
+        return
+    raise PlatformError(f"{org}/{name} has no SYSTEMS_TOKEN secret, so CI's check of the registered systems would fail; nothing was changed",
+                        hint="; then ".join(token_fix(org, name)) + "; then run cluster add again")
+
+
 def cmd_add(ns: argparse.Namespace) -> Report:
     repo = _repo(ns)
     gitops.require_clean(repo)
@@ -264,6 +291,7 @@ def cmd_add(ns: argparse.Namespace) -> Report:
     org = _org_of(repo)
     if org and slug.split("/")[0] != org:
         raise PlatformError(f"{slug} is outside org '{org}'", hint=f"Argo CD reads only https://github.com/{org}")
+    _require_token(repo)
     title = f"feat(cluster): install {system} from {slug}"
     r = Report(title=f"Register system {system} ({slug})")
     _preflight(repo, system, slug)
