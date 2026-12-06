@@ -38,6 +38,7 @@ tasks:
     covers: [AC-234.6, AC-234.7, AC-234.8]
     parallel_safe: true
     depends_on: [t4]
+    done: true
   - id: t6
     title: Build, tester and product-manager prompts, spec format reference, docs, versions and changelog
     files: [plugins/component/commands/build.md, plugins/svc/agents/tester.md, plugins/svc/agents/product-manager.md, plugins/svc/skills/spec-format/references/spec.md, docs/rules/plugins/component/commands/build.yml, docs/rules/plugins/svc/agents/tester.yml, docs/rules/plugins/svc/agents/product-manager.yml, docs/rules/plugins/svc/skills/spec-format/references/spec.yml, docs/rules/register.yml, docs/unattended-delivery.md, .claude-plugin/marketplace.json, plugins/component/.claude-plugin/plugin.json, plugins/svc/.claude-plugin/plugin.json, docs/changelog.d/1261-guard-tests-and-missing-dependencies.changed.md]
