@@ -1,0 +1,2 @@
+**The build benchmark no longer stops in red-tests on its own sample spec (#1313).** AC-900.2 of the benchmark spec stated new and unchanged behaviour in one criterion, so tests of the unchanged part passed before the feature existed and the red check refused them. The unchanged part is now the guard criterion AC-900.3 (ADR-141); the `build` task version goes to 7 and `ship` to 6, so their records say which spec they ran.
+Caused by: #1275
