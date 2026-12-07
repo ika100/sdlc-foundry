@@ -45,6 +45,7 @@ The platform's gates (the release target and wait, the prod promotion evidence, 
 - **A4** A failed read is not "no record": AC-093.12's warning for "no record" stays for a read that succeeded and found none, so this spec adds the UNKNOWN case beside it and replaces no criterion of spec 093 (other option: amend AC-093.12; affects AC-236.5).
 - **A5** The prod PR opens with an UNKNOWN line rather than waiting, so the person refreshes it with `--refresh-evidence` as today (other option: refuse to open the PR while evidence is unknown; affects AC-236.5).
 - **A6** Captured samples are tied to the template workflow by a content hash, so a template change forces a recapture (other option: a fixed age limit; affects AC-236.7).
+- Decided by the user (2026-12-07, stop of spec-236.1): Fix the helper regex in test_236_scan_result.py (require the lookahead at the start of the expression, e.g. \{\{(?!\s*(?:github|matrix|...)\b)) so matrix.arch stays intact? Only the helper changes, no assertion line. Answer: "Approved: fix the test helper's regex, not the assertions. In tests/cplat/test_236_scan_result.py scan_steps(), change the lookahead to skip whitespace first: r'\{\{\s*(?!\s*(?:github|matrix|steps|secrets|env|runner|inputs|needs|vars|format|always|contains|startsWith|fromJSON|hashFiles)).*?\}\}' so ${{ matrix.arch }} survives. The AC-236.2 assertions stay."
 
 ## Open questions
 
@@ -58,3 +59,4 @@ None open.
 - 2026-12-06 priority P1 given by you
 - 2026-12-06 approved
 - 2026-12-07 building
+- 2026-12-07 answer to the stop of spec-236.1 approved by the user: "Approved: fix the test helper's regex, not the assertions. In tests/cplat/test_236_scan_result.py scan_steps(), change the lookahead to skip whitespace first: r'\{\{\s*(?!\s*(?:github|matrix|steps|secrets|env|runner|inputs|needs|vars|format|always|contains|startsWith|fromJSON|hashFiles)).*?\}\}' so ${{ matrix.arch }} survives. The AC-236.2 assertions stay."
