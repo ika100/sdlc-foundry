@@ -754,12 +754,28 @@ def _note(unit: dict, reason: str) -> str:
     return f"{ESCALATION_MARK}\n{reason}\nLog: {_log_of(unit)}\nRemove the label {NEEDS_DECISION} to let cplat dispatch try again."
 
 
+_ASKS_A_PERSON = re.compile(
+    r"\b(?:the (?:coordinator|user|maintainer|owner|person) (?:must|needs? to|should|has to)"
+    r"|(?:a person|someone|you) (?:must|needs? to|should)"
+    r"|(?:please |must |needs? to |to be )(?:dismiss|approve|decide|renew|choose|confirm|answer)\w*"
+    r"|needs? (?:a|your|the user's) decision)", re.I)
+
+
+def _cause_for(reason: str, cause: str | None) -> str | None:
+    """A stop whose reason asks a person to choose or act is a `decision`, whatever vague cause the session gave."""
+    if cause in (None, "", "environment", "unknown") and _ASKS_A_PERSON.search(reason):
+        return "decision"
+    return cause
+
+
 def escalate(repo: Path, slug: str, unit: dict, reason: str, cause: str | None, *, run: str | None = None, event: str = "escalated",
              pr: str | None = None, status: str = "escalated") -> Step:
     """Release the claim, label the issue (a spec: each open tracked issue) `needs-decision` with the reason and the log path, finish the
     run record `escalated`, add the event and free the slot; the worktree stays. Without an open issue the item is held in the state."""
     repo = Path(repo)
     reason = reason.strip() or "the run escalated"
+    if status != "stuck":
+        cause = _cause_for(reason, cause)
     if stale := dispatch_platform.note(repo):
         reason = f"{reason}\n{stale}"
     open_issues = _open_issues(repo, _issues_of(unit))
