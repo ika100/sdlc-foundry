@@ -63,6 +63,26 @@ def test_own_dispatcher_claim_on_the_unit_branch_is_not_claimed_but_another_bran
     assert by["#1"].ready and by["#2"].reason == "claimed"
 
 
+def test_a_spec_new_claim_on_the_specs_own_branch_is_stale_without_a_pr_or_worktree_1269(world):
+    """#1269: `spec new --tracks` claims the issue for feature/<spec> as a session, then nobody builds there."""
+    world.policy(sources=["issues", "specs"], slots=3)
+    claim = "<!-- cplat-claim -->\nClaimed for branch `feature/007-price-alerts` (007-price-alerts)."
+    world.issue(42, labels=["triaged", "tracked", "in-progress"], comments=[claim])
+    world.spec(7, "price-alerts", tracks=(42,))
+    _, vs = _judge(world, sources=["issues", "specs"], slots=3)
+    assert [v.item for v in vs if v.ready] == ["spec-007"]
+
+
+def test_a_session_claim_on_the_specs_branch_with_an_open_pr_still_holds_1269(world):
+    world.policy(sources=["issues", "specs"], slots=3)
+    claim = "<!-- cplat-claim -->\nClaimed for branch `feature/007-price-alerts` (007-price-alerts)."
+    world.issue(42, labels=["triaged", "tracked", "in-progress"], comments=[claim])
+    world.spec(7, "price-alerts", tracks=(42,))
+    world.pr(5, "feature/007-price-alerts")
+    _, vs = _judge(world, sources=["issues", "specs"], slots=3)
+    assert not any(v.ready and v.item == "spec-007" for v in vs)
+
+
 def test_spec_without_issue_is_held_from_the_state_until_resume(world):
     world.spec(7, "price-alerts")
     dispatch_state.hold(SLUG, "spec-007", "needs-decision", "price-alerts.1")
