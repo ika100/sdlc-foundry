@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 546" width="760" height="546" role="img" aria-labelledby="t d" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
 <title id="t">Autonomy levels by SDLC phase: sdlc-foundry and BMad Method</title>
-<desc id="d">For each SDLC phase, the levels L1 to L5 at which sdlc-foundry and BMad Method components run. Requirements: foundry L2 and L3, BMad L2 and L3. Planning: foundry L3, borderline L4; BMad L3. Build: foundry L4; BMad L3 and L4. Review and QA: foundry L4; BMad L3, L4 when opted in. Merge: foundry L4; in BMad a person pushes, opens the PR and merges (L1). Release and deploy: foundry L1 and L4; not covered by BMad. Operations: foundry L1, L4 and L5; not covered by BMad. Choosing the next work: foundry L1 and L4, close to L5; BMad L1 and L4.</desc>
+<desc id="d">For each SDLC phase, the levels L1 to L5 at which sdlc-foundry and BMad Method components run. Requirements: foundry L2 and L3, BMad L2 and L3. Planning: foundry L3, borderline L4; BMad L3. Build: foundry L4; BMad L3 and L4. Review and QA: foundry L4; BMad L3, L4 when opted in. Merge: foundry L4; in BMad a person pushes and opens the PR (L1), and the beta BMad Loop merges locally without a PR (L4). Release and deploy: foundry L1 and L4; not covered by BMad. Operations: foundry L1, L4 and L5; not covered by BMad. Choosing the next work: foundry L1 and L4, close to L5; BMad L1 and L4.</desc>
 <style>
 .bg{fill:#ffffff}.tx{fill:#1f2328}.mu{fill:#656d76}.gr{stroke:#d0d7de}.band{fill:#f6f8fa}
 .bm{fill:#2f6fd6;stroke:#2f6fd6}.fo{fill:#c4661f;stroke:#c4661f}
@@ -64,8 +64,9 @@
 <text class="mu" x="232" y="290" font-size="11">foundry</text>
 <circle class="fo" cx="602" cy="286" r="5.5"/>
 <text class="mu" x="232" y="308" font-size="11">BMad</text>
+<line class="bml" x1="326" y1="304" x2="602" y2="304" stroke-width="2"/>
 <circle class="bm" cx="326" cy="304" r="5.5"/>
-<text class="mu" x="346" y="308" font-size="11" font-style="italic">a person pushes, opens the PR, merges</text>
+<circle class="bmb" cx="602" cy="304" r="5.5" stroke-width="2"/>
 <line class="gr" x1="16" y1="320" x2="744" y2="320" stroke-width="1"/>
 <text class="tx" x="16" y="351" font-size="13" font-weight="600">Release and deploy</text>
 <text class="mu" x="232" y="342" font-size="11">foundry</text>
@@ -97,6 +98,6 @@
 <line class="gr" x1="16" y1="476" x2="744" y2="476" stroke-width="1"/>
 <circle class="fo" cx="22" cy="500" r="5.5"/><text class="tx" x="34" y="504" font-size="12">sdlc-foundry</text>
 <circle class="bm" cx="142" cy="500" r="5.5"/><text class="tx" x="154" y="504" font-size="12">BMad Method</text>
-<circle class="fob" cx="262" cy="500" r="5.5" stroke-width="2"/><text class="tx" x="274" y="504" font-size="12">borderline, close, or opt-in</text>
+<circle class="fob" cx="262" cy="500" r="5.5" stroke-width="2"/><text class="tx" x="274" y="504" font-size="12">borderline, close, opt-in, or beta</text>
 <text class="mu" x="16" y="528" font-size="11">A line only joins the levels; it does not mean the levels between occur.</text>
 </svg>

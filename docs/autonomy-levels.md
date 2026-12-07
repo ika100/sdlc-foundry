@@ -13,31 +13,31 @@ The scale comes from K. J. Kevin Feng, David W. McDonald and Amy X. Zhang: [*Lev
 | | **L1** Operator | **L2** Collaborator | **L3** Consultant | **L4** Approver | **L5** Observer |
 |---|---|---|---|---|---|
 | **sdlc-foundry** | `/platform:next` · prod promotion · engine at `observe` / `advise` | `explore` | `spec` · `plan` (L3 → L4) | **`build` · `ship`** · `fix` · `release` · `fleet` · dispatcher · engine at `propose` | Auto-filed issues · engine at `act` (inside guardrails) |
-| **BMad Method** | the `bmad` agent's "what's next" · push, PR and merge | Analyst (Clarify) | PM and PRD · architecture · story breakdown · `bmad-build` full route · interactive code review | `bmad-build` one-shot route · `bmad-build-auto` · batch runs of ready stories | — |
+| **BMad Method** | the `bmad` agent's "what's next" · push and PR | Analyst (Clarify) | PM and PRD · architecture · story breakdown · `bmad-build` full route · interactive code review | `bmad-build` one-shot route · `bmad-build-auto` · batch runs of ready stories · BMad Loop (beta) | — |
 
 **Four takeaways:**
 
-1. **Both deliver code at L4, but stop in different places.** BMad commits locally and leaves push, PR and merge to a person. sdlc-foundry merges on green CI and waits for the dev deploy.
-2. **The person signs off in different places.** In BMad, a person decides at several checkpoints and always at the merge. In sdlc-foundry, a person decides at the **start** (approving the [spec](GLOSSARY.md#spec)) and before **prod**.
+1. **Both deliver code at L4, but stop in different places.** Core BMad commits locally and leaves push and PR to a person; its beta add-on BMad Loop can merge locally, without a PR. sdlc-foundry merges a PR on green CI and waits for the dev deploy.
+2. **The person signs off in different places.** In core BMad, a person decides at several checkpoints and opens the PR. In sdlc-foundry, a person decides at the **start** (approving the [spec](GLOSSARY.md#spec)) and before **prod**.
 3. **Only sdlc-foundry covers release, deploy and operations**, and only it has L5 parts: auto-filed issues and the operations engine at `act`. Both are narrow and declared, with logs and an off-switch.
 4. **Only sdlc-foundry declares its levels** in a policy per [environment](GLOSSARY.md#environment), with caps and a pause. In BMad, the level is a property of each skill and its options.
 
 ## By SDLC phase
 
-![Autonomy levels by SDLC phase for sdlc-foundry and the BMad Method: both start at L2 to L3; sdlc-foundry runs at L4 through the merge and up to L5 in operations, while in BMad a person merges and release and operations are not covered](img/autonomy-levels.svg)
+![Autonomy levels by SDLC phase for sdlc-foundry and the BMad Method: both start at L2 to L3; sdlc-foundry runs at L4 through the merge and up to L5 in operations, while core BMad stops before the push, its beta BMad Loop merges locally, and release and operations are not covered](img/autonomy-levels.svg)
 
 **How to read it:** each mark is a level at which at least one part of that phase runs. The line between marks doesn't mean the levels in between occur. A higher level isn't better: it says how little the person is involved, not how good the result is.
 
 | Phase | sdlc-foundry | BMad Method |
 |---|---|---|
-| Requirements | **L2** `explore` · **L3** `spec` | **L2** Analyst · **L3** PM writes the PRD; its validation gates the next phase |
+| Requirements | **L2** `explore` · **L3** `spec` | **L2** Analyst · **L3** PM writes the PRD; in an organization, its validation gates the next phase |
 | Planning | **L3** `plan`, borderline L4: the person may review it, but isn't asked | **L3** architecture review and story breakdown approval |
 | Build | **L4** `build`, `fix` | **L3** `bmad-build` full route (plan checkpoint) · **L4** one-shot route, `bmad-build-auto` |
 | Review and QA | **L4** verification and fix rounds inside `build` and `ship` | **L3** `bmad-code-review`, interactive by default · **L4** non-interactive, opt-in |
-| Merge | **L4** `ship` merges on green CI (`--no-merge` stops at the PR) | **L1** a person pushes, opens the PR and merges |
+| Merge | **L4** `ship` merges on green CI (`--no-merge` stops at the PR) | **L1** a person pushes and opens the PR · **L4** BMad Loop (beta) fast-forwards the target branch locally, without a PR |
 | Release and deploy | **L1** prod promotion · **L4** `/component:release`, `/system:release`, the dev deploy, staging if configured | Not covered |
 | Operations | **L1** engine at `observe` / `advise` · **L4** `propose` · **L5** `act`, auto-filed issues | Not covered |
-| Choosing the next work | **L1** `/platform:next` · **L4** dispatcher, close to L5 with `approve_specs: self` | **L1** the `bmad` agent advises · **L4** a batch run over stories a person marked ready |
+| Choosing the next work | **L1** `/platform:next` · **L4** dispatcher, close to L5 with `approve_specs: self` | **L1** the `bmad` agent advises · **L4** a batch run over the ready stories; BMad Loop (beta) works through a sprint |
 
 Not shown: the platform's own upkeep (`/platform:fleet`, `/platform:release`, `/issue:report`), all at L4.
 
@@ -80,7 +80,7 @@ The operations engine named below is a separate project, not part of this repo. 
 
 ### L4: the person approves
 
-- **`/component:build`**: after spec approval, red tests, coders, QA and verification run on their own. It escalates with a cause and a suggested answer, and stops at the PR.
+- **`/component:build`**: after spec approval, red tests, coders, QA and verification run on their own. It escalates with a cause, a decision with suggested answers, and stops at the PR.
 - **`/component:ship`, `/system:ship`**: after spec approval, plan, build, PR, **merge on green CI** and wait for dev. Approval is set in advance (spec approval, `--no-merge`). `/system:ship` answers a repo's `decision` escalations itself with the suggested answer.
 - **`/component:fix`**: a small change through coder, quality and tester, without a spec.
 - **`/component:release`, `/system:release`**: once started, they tag, merge the follow-up PR and close linked issues on their own. They stop only when a gate fails.
@@ -98,16 +98,18 @@ Both parts are narrow, with logs and an off-switch:
 
 ## BMad Method in detail
 
-The [BMad Method](https://docs.bmad-method.org/) is an open-source method of named agents and skills for planning and building with AI. This section reads its official documentation at v7.2.1 (December 2026). The person starts each step by skill name or a plain request; the docs say *"the activities are not a sequence"*.
+The [BMad Method](https://docs.bmad-method.org/) is an open-source method of named agents and skills for planning and building with AI. This section reads its official documentation at v7.2.1 (7 December 2026). The person starts each step by skill name or a plain request; the docs say *"the activities are not a sequence"* ([how BMad works](https://docs.bmad-method.org/start/how-bmad-works/)).
 
-- **L1:** the `bmad` agent answers "what's next" and the person picks. Push, PR and merge are the person's: *"push the branch, open your PR"* ([build a change](https://docs.bmad-method.org/build/build-a-change/)). Only a person, or a session they direct, marks a story done.
+- **L1:** the `bmad` agent answers "what's next" and the person picks. After a build, the person pushes: *"push the branch, open your PR"* ([build a change](https://docs.bmad-method.org/build/build-a-change/)). Only a person, or a session they direct, marks a story done.
 - **L2:** the Analyst runs brainstorming and research with the person (Clarify).
-- **L3:** the PM writes the PRD; its validation gates UX and architecture. The architecture review and the story breakdown approval are further checkpoints ([plan inside an organization](https://docs.bmad-method.org/plan/plan-inside-an-organization/)). `bmad-build` on the full route stops at a plan checkpoint, and `bmad-code-review` is interactive by default.
-- **L4:** `bmad-build` on the one-shot route has no plan gate. `bmad-build-auto` runs one story unattended and *"commits locally on success, never pushing to a remote automatically"*. The dev agent can run the ready stories as a batch, one worker per story ([autonomous loops](https://docs.bmad-method.org/build/autonomous-development-loops/)). Blocks such as an intent gap or a review loop that doesn't converge stop the run as `blocked`.
+- **L3:** the PM writes and validates the PRD. In an organization, PRD validation gates UX and architecture, the architecture review gates the epics, and the story breakdown approval gates the build ([plan inside an organization](https://docs.bmad-method.org/plan/plan-inside-an-organization/)). Small work needs no PRD. `bmad-build` on the full route stops at a plan checkpoint, and `bmad-code-review` is interactive by default.
+- **L4:** `bmad-build` picks the one-shot route for small changes, which has no plan gate. `bmad-build-auto` runs one story unattended and *"commits locally on success, never pushing to a remote automatically"*. The dev agent can run the ready stories as a batch, one worker per story ([autonomous loops](https://docs.bmad-method.org/build/autonomous-development-loops/)). An intent gap or a review loop that doesn't converge stops a run as `blocked`.
 
-Tests come with the feature (`bmad-build` writes unit tests alongside it) or after it (`bmad-qa-generate-e2e-tests`). Tests before code are an optional module. The docs found no release, deploy or operations phase, no spend limit and no declared off-switch. The plan files, review blocks and commits form the audit trail.
+**BMad Loop**, an add-on in early open beta ([bmad-loop](https://github.com/bmad-code-org/bmad-loop)), goes further. It works through a sprint, one fresh session per story, and squashes each story into one commit. With worktree isolation, it fast-forwards the target branch to the finished story, without a PR. Gates per epic or per approved story spec are optional; a critical escalation pauses the run, and token budgets can warn or enforce.
 
-**BMad's highest level is L4, and it ends before the merge.** sdlc-foundry continues past the merge to dev, staging and operations.
+Tests come with the feature (`bmad-build` writes unit tests alongside it) or after it (`bmad-qa-generate-e2e-tests`). Failing acceptance tests before the code come from an optional module, Test Architect Enterprise (TEA). No release, deploy or operations phase was found. The plan files, review blocks and commits form the audit trail.
+
+**BMad's highest level is L4.** Core BMad ends before the push; BMad Loop ends at a local merge. sdlc-foundry continues through a PR and CI to dev, staging and operations.
 
 ## Controls compared with the paper's must-haves
 
@@ -115,12 +117,12 @@ Tests come with the feature (`bmad-build` writes unit tests alongside it) or aft
 |---|---|---|
 | **L2:** take over and edit | ✓ explore and spec are dialogues | ✓ every planning step is a dialogue |
 | **L3:** pause, request changes, resume | ✓ spec amend and approve; unit sessions resume from checkpoints | ✓ checkpoints with approve and continue, approve and stop, or review the plan |
-| **L4:** approvals specified in advance | ✓ declared: spec approval, `--no-merge`, `gates.approve_specs` | ◐ per skill and route (`plan_checkpoint`, `done_checkpoint` in unattended runs); merge always human |
+| **L4:** approvals specified in advance | ✓ declared: spec approval, `--no-merge`, `gates.approve_specs` | ◐ per skill and route (`plan_checkpoint`, `done_checkpoint` in unattended runs); BMad Loop's gate mode |
 | **L4:** blockers escalated | ✓ cause plus suggested answer; inbox | ✓ `blocked` with a reason |
 | **L5:** activity logs | ✓ run store, engine audit log, daily digest | — (no L5 part); plan files and commits as a trail |
-| **L5:** off-switch | ✓ engine pause, `cplat dispatch pause`, `CPLAT_AUTO_ISSUES=off` | — |
+| **L5:** off-switch | ✓ engine pause, `cplat dispatch pause`, `CPLAT_AUTO_ISSUES=off` | — (BMad Loop pauses on a critical escalation) |
 | **Stated maximum level** (like the paper's *autonomy certificate*) | ◐ self-declared per environment and [component](GLOSSARY.md#component); raising needs a merged PR, lowering acts at once | ✗ |
-| **Budget** | ✓ dispatcher budgets in USD or plan usage; run and time limits for headless runs | ✗ not found |
+| **Budget** | ✓ dispatcher budgets in USD or plan usage; run and time limits for headless runs; engine caps per day | ◐ only in BMad Loop: token budgets that warn or enforce |
 
 ✓ present · ◐ partly · ✗ missing · — not applicable
 
@@ -141,7 +143,7 @@ Tests come with the feature (`bmad-build` writes unit tests alongside it) or aft
 - **Size stands in for risk.** File and line limits measure size, not danger, and a wrong criticality class opens the gate.
 - **Delivery switches are coarse.** Delivery uses `gates.approve_specs` and `--no-merge`; `gates.merge` allows only `green-ci` so far. The per-action policy of the engine doesn't reach delivery yet.
 
-**Compared with BMad:** BMad keeps a person in the loop at every phase boundary and at the merge, which caps its risk and its throughput. sdlc-foundry trades those checkpoints for code gates and declared policy. That pays off where specs are good and CI is strong, and it costs most where either is weak.
+**Compared with BMad:** core BMad keeps a person in the loop at the phase boundaries and at the push, which caps its risk and its throughput. BMad Loop removes those stops but merges locally without a PR, so no PR checks gate its merge. sdlc-foundry trades those checkpoints for code gates and declared policy. That pays off where specs are good and CI is strong, and it costs most where either is weak.
 
 ## Rules as a general autonomy control
 
@@ -149,7 +151,7 @@ For its operations engine, sdlc-foundry controls autonomy with declared rules in
 
 | Part | How it works |
 |---|---|
-| **Level per scope** | A level per environment (`observe` … `act`). A component can only *lower* it (`max`). Fixed limits: prod at most `act`, a spec always needs a person, the engine never promotes. |
+| **Level per scope** | A level per environment (`observe` … `act`). A component can only *lower* it (`max`). Fixed limits: prod at most `act`, the engine never merges a spec (only fixes), and it never promotes. |
 | **Guardrails** | Each fix is checked against its route, criticality, files and lines, a regression test, a second review, the daily budget and a time window. Inside all of them, the engine merges alone; outside any, a person decides. **A missing fact counts as outside.** |
 | **Loosen slowly, tighten at once** | `compare()` rates each field as tighter, looser or unchanged. Loosening takes effect only after a merged PR; tightening and pausing act at once. |
 | **Audit trail and undo** | Every action is logged with the level and policy commit that allowed it; one undo within `undoWindow`. |
