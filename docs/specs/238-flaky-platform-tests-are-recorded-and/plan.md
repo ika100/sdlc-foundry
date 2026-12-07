@@ -10,6 +10,7 @@ tasks:
     covers: [AC-238.1, AC-238.4, AC-238.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Shard coverage check includes the quarantined tests job
     files: [scripts/check-shards.py]
