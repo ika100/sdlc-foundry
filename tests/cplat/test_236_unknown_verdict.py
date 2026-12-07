@@ -133,6 +133,39 @@ def test_an_unreadable_staging_pin_is_unknown_not_a_refusal_ac_236_1(tmp_path, m
     assert rc == 3 and d["verdict"] == "unknown" and d["what"].startswith("the staging pin of ")
 
 
+def target_text(repo, capsys):
+    capsys.readouterr()
+    rc = cplat.main(["component", "release", "target", "--repo", str(repo)])
+    return rc, capsys.readouterr().out.splitlines()
+
+
+def test_release_target_text_says_unknown_with_its_recheck_when_the_fetch_fails_ac_236_1(tmp_path, monkeypatch, capsys):  # AC-236.1
+    import comprelease
+    repo = clone(tmp_path, str(tmp_path / "gone.git"))
+    monkeypatch.setattr(comprelease, "shape_of", lambda r: ("library-python", False))
+    rc, lines = target_text(repo, capsys)
+    assert rc == 3 and lines and lines[0].startswith("UNKNOWN: origin of ")
+    assert "Re-check: cplat component release target" in lines
+    assert not any(ln.startswith(("Release:", "REFUSED:")) for ln in lines)
+
+
+@pytest.mark.parametrize("error", ["gh: HTTP 502", "gh: HTTP 503: Service Unavailable", "gh: i/o timeout"])
+def test_release_target_text_says_unknown_when_the_staging_pin_read_fails_ac_236_1(tmp_path, monkeypatch, capsys, error):  # AC-236.1
+    import comprelease
+    import core
+    repo = clone(tmp_path)
+    (repo / ".platform-app.yml").write_text("apps:\n  - acme/shop-gitops\n")
+    monkeypatch.setattr(comprelease, "shape_of", lambda r: ("service-python", True))
+
+    def pin(repo, apps, service):
+        raise core.PlatformError(error)
+    monkeypatch.setattr(comprelease, "staging_pin", pin)
+    rc, lines = target_text(repo, capsys)
+    assert rc == 3 and lines and lines[0].startswith("UNKNOWN: the staging pin of ") and error.split("gh: ")[1].split(":")[0] in lines[0]
+    assert "Re-check: cplat component release target" in lines
+    assert not any(ln.startswith(("Release:", "REFUSED:")) for ln in lines)
+
+
 def test_ready_carries_a_verdict_ac_236_1(tmp_path, monkeypatch, capsys):  # AC-236.1
     import comprelease
     repo = clone(tmp_path)

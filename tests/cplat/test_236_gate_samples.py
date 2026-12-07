@@ -79,21 +79,54 @@ def test_the_scan_reader_reads_the_captured_trivy_reports_ac_236_7():  # AC-236.
     import gate_samples
     import scanresult
     for name in ("image-scan-amd64.json", "image-scan-release.json"):
-        found = scanresult.blocking(gate_samples.load_json(name), set())
+        rep = gate_samples.load_json(name)
+        assert isinstance(rep, dict) and "Results" in rep, f"{name} is a Trivy report with a Results key"
+        # the count by hand: HIGH/CRITICAL, with a fixed version, once per id
+        want = []
+        for res in rep["Results"] or []:
+            for v in res.get("Vulnerabilities") or []:
+                if v["Severity"] in {"HIGH", "CRITICAL"} and v.get("FixedVersion") and v["VulnerabilityID"] not in want:
+                    want.append(v["VulnerabilityID"])
+        found = scanresult.blocking(rep, set())
+        assert [f.id for f in found] == want, name
         assert all(f.severity in {"HIGH", "CRITICAL"} and f.fixed for f in found), name
+        if want:
+            assert [f.id for f in scanresult.blocking(rep, {want[0]})] == want[1:], name
 
 
 def test_the_run_readers_take_the_captured_run_and_job_lists_ac_236_7(tmp_path, monkeypatch, capsys):  # AC-236.7, AC-236.4
     import gate_samples
+    import scanresult
     w = ReleaseWorld(tmp_path, monkeypatch)
     w.runs = gate_samples.load_json("main-run-list.json")
-    view = gate_samples.load_json("main-run-view.json")
-    w.jobs = view["jobs"]
+    w.jobs = gate_samples.load_json("main-run-view.json")["jobs"]
     w.artifacts = gate_samples.load_json("main-run-artifacts.json")["artifacts"]
-    for a in w.artifacts:
-        w.reports[a["name"]] = gate_samples.load_json("image-scan-amd64.json")
+    scan = gate_samples.load_json("image-scan-amd64.json")
+    w.reports = {a["name"]: scan for a in w.artifacts}
+    assert w.runs and w.runs[0].get("status") == "completed", "main-run-list.json holds a finished run"
+    ids = [f.id for f in scanresult.blocking(scan, {"CVE-2026-107494"})]    # the world's .trivyignore.yaml accepts this id
+    ok = w.runs[0].get("conclusion") == "success" and all(j.get("conclusion") in {"success", "skipped"} for j in w.jobs) and not ids
     rc, out = w.wait(capsys, "--commit", w.sha, "--json")
-    assert json.loads(out)["verdict"] in {"green", "red"} and rc in (0, 1)
+    d = json.loads(out)
+    assert d["verdict"] == ("green" if ok else "red") and rc == (0 if ok else 1)
+    assert d["run"]["id"] == w.runs[0]["databaseId"] and d["findings"] == ids
+
+
+def test_the_tag_reader_takes_the_captured_tag_run_and_jobs_ac_236_7(tmp_path, monkeypatch, capsys):  # AC-236.7, AC-236.4
+    import gate_samples
+    w = ReleaseWorld(tmp_path, monkeypatch)
+    w.tag_runs = gate_samples.load_json("tag-run-list.json")
+    w.jobs = gate_samples.load_json("tag-run-view.json")["jobs"]
+    w.artifacts = [{"name": "image-scan-release", "expired": False}]
+    w.reports = {"image-scan-release": gate_samples.load_json("image-scan-release.json")}
+    run = max(w.tag_runs, key=lambda r: r.get("databaseId") or 0)
+    assert run.get("status") == "completed", "tag-run-list.json holds a finished run"
+    published = any(j.get("name", "").startswith("release-image") and j.get("conclusion") == "success" for j in w.jobs)
+    ok = run.get("conclusion") == "success" and published
+    rc, out = w.wait(capsys, "--tag", "v0.1.0", "--json")
+    d = json.loads(out)
+    assert d["verdict"] == ("green" if ok else "red") and rc == (0 if ok else 1)
+    assert d["run"]["id"] == run["databaseId"]
 
 
 def test_a_captured_job_that_was_still_running_gives_unknown_ac_236_7(tmp_path, monkeypatch, capsys):  # AC-236.7, AC-236.4

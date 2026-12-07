@@ -73,7 +73,8 @@ class ReleaseWorld:
         if key == "run download":
             name, out = args[args.index("-n") + 1], Path(args[args.index("-D") + 1])
             out.mkdir(parents=True, exist_ok=True)
-            (out / f"{name}.json").write_text(json.dumps(self.reports[name]))
+            body = self.reports[name]            # a str is written as it is (text that may not be JSON)
+            (out / f"{name}.json").write_text(body if isinstance(body, str) else json.dumps(body))
             return ""
         if key == "run view" and "--json" in args:
             return json.dumps({"url": "https://github.com/acme/web/actions/runs/42", "jobs": self.jobs})

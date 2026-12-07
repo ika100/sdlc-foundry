@@ -127,9 +127,36 @@ def test_a_failed_tag_run_names_the_blocking_ids_of_the_release_scan_ac_236_2(wo
     assert rc == 1 and "RED:" in out and any(ln.startswith("Cause:") and "CVE-2026-555" in ln for ln in out.splitlines())
 
 
+def test_a_failed_tag_run_without_a_readable_scan_result_says_so_in_its_cause_ac_236_2(world, capsys):  # AC-236.2, AC-236.3
+    world.tag_runs = [{"databaseId": 43, "status": "completed", "conclusion": "failure"}]
+    world.jobs = [{"databaseId": 9, "name": "release-image (ubuntu-latest)", "status": "completed", "conclusion": "failure"}]
+    world.artifacts = []
+    rc, out = world.wait(capsys, "--tag", "v0.1.0")
+    lines = out.splitlines()
+    assert rc == 1 and any(ln.startswith("RED:") for ln in lines)
+    assert any(ln.startswith("Cause: the scan result could not be read (") and ln.endswith(")") for ln in lines)
+
+
+def test_accepted_ids_come_from_the_trivyignore_at_the_given_commit_not_at_head_ac_236_2(world, capsys):  # AC-236.2
+    """c1 accepts the CVE; c2 (the clone's HEAD) removes the file. The same report is GREEN at c1 and RED at c2."""
+    from gates236_support import git
+    c1 = world.sha
+    git(world.repo, "rm", "-q", ".trivyignore.yaml")
+    git(world.repo, "commit", "-q", "-m", "drop the accepted entry")
+    c2 = git(world.repo, "rev-parse", "HEAD")
+    world.reports["image-scan-amd64"] = report(("CVE-2026-107494", "HIGH", "1"))
+    world.sha = c1
+    rc, out = world.wait(capsys, "--commit", c1, "--json")
+    assert rc == 0 and json.loads(out)["verdict"] == "green"
+    world.sha = c2
+    rc, out = world.wait(capsys, "--commit", c2, "--json")
+    d = json.loads(out)
+    assert rc == 1 and d["verdict"] == "red" and d["findings"] == ["CVE-2026-107494"]
+
+
 # ---------------- UNKNOWN on a missing result ----------------
 
-@pytest.mark.parametrize("kind", ["missing", "expired", "list failed", "download failed", "not json"])
+@pytest.mark.parametrize("kind", ["missing", "expired", "list failed", "download failed", "not json", "not a report"])
 def test_a_run_without_a_readable_scan_result_is_unknown_naming_run_and_result_ac_236_3(world, capsys, kind):  # AC-236.3, AC-236.7
     if kind == "missing":
         world.artifacts = []
@@ -139,8 +166,10 @@ def test_a_run_without_a_readable_scan_result_is_unknown_naming_run_and_result_a
         world.fail["api"] = "HTTP 502"
     elif kind == "download failed":
         world.fail["run download"] = "HTTP 410: expired"
+    elif kind == "not json":
+        world.reports["image-scan-amd64"] = '{"Results": [ this is not json'     # written as it is: unparseable text
     else:
-        world.reports["image-scan-amd64"] = "this is not a report"
+        world.reports["image-scan-amd64"] = {"unrelated": 1}                      # valid JSON, but no Trivy report
     rc, out = world.wait(capsys)
     lines = out.splitlines()
     assert rc == 3
