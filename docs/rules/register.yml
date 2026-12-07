@@ -3,8 +3,8 @@
 # `cplat platform rules check` validates all of it.
 schema: 1
 baseline:
-  commit: "c1bf83b6495db84527cf99a52c68f440a8914659"
-  prompt_bytes: 422060
+  commit: "4b939ae2ef7b19569fb5e3628e5a809ddfde730a"
+  prompt_bytes: 422125
   history:                       # newest last; written only by `cplat platform rules rebaseline`
     - date: "2026-11-12"
       old: 345859
@@ -81,6 +81,11 @@ baseline:
       new: 422060
       reason: "diagnose agent and /system:release (spec 237)"
       benchmark_runs: [20261207T082242Z-2f404bca, 20261207T083204Z-d61031fc]
+    - date: "2026-12-07"
+      old: 422060
+      new: 422125
+      reason: "main's prompt edits merged into spec 237 branch (65 bytes)"
+      benchmark_runs: [20261207T100730Z-7ef34856, 20261207T100928Z-78cda6bc]
 hard:
   acceptance-tests-fixed:
     enforced_by: cplat spec test-diff
