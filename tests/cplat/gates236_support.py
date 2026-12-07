@@ -64,8 +64,8 @@ class ReleaseWorld:
 
     def _gh(self, args, *, cwd=None, check=True):
         self.calls.append(list(args))
-        key = " ".join(args[:2])
-        ship.GH_ERRORS[key] = self.fail.get(key, "")
+        key = "api" if args[0] == "api" else " ".join(args[:2])
+        ship.GH_ERRORS[" ".join(args[:2])] = self.fail.get(key, "")
         if key in self.fail:
             return ""
         if key == "run list":
@@ -86,7 +86,7 @@ class ReleaseWorld:
             ref = args[1].rsplit("/", 1)[-1]
             if ref == self.sha or ref == self.sha[:7]:
                 return self.sha + "\n"
-            ship.GH_ERRORS[key] = f"gh: No commit found for SHA: {ref} (HTTP 422)"
+            ship.GH_ERRORS[" ".join(args[:2])] = f"gh: No commit found for SHA: {ref} (HTTP 422)"
             return ""
         return ""
 
