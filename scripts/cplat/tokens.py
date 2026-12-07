@@ -106,6 +106,14 @@ SECRETS: dict[str, Secret] = {
 }
 
 
+_CANON: dict[str, str] = {k: k for k in SECRETS}
+
+
+def canon(name: object) -> str:
+    """The allowlisted spelling of a secret NAME (never a value); a name outside the list reads as a generic token."""
+    return _CANON.get(str(name), "a platform token")
+
+
 def needs(secret: str, holder: str) -> str:
     return SECRETS[secret].needs.replace("{platform}", autoissue.default_repo()).replace("{holder}", holder)
 
@@ -115,7 +123,8 @@ def fix(secret: str, holder: str) -> str:
 
 
 def rejected_line(secret: str, holder: str) -> str:
-    return f"{secret} was rejected by GitHub (expired or invalid): renew it with gh secret set {secret} -R {holder}"
+    name = canon(secret)
+    return f"{name} was rejected by GitHub (expired or invalid): renew it with gh secret set {name} -R {holder}"
 
 
 def is_rejection(text: str) -> bool:
@@ -295,8 +304,9 @@ def check(secrets: list[str], repo_dir: Path, holder: str) -> tuple[int, list[st
     failed = False
     moment = now()
     tr = None
-    for secret in secrets:
-        value = os.environ.get(secret, "").strip()
+    for given in secrets:
+        secret = canon(given)
+        value = os.environ.get(given, "").strip()
         if not value:
             lines.append(f"::notice::{secret} is not set in {holder}; skipped (cplat platform doctor reports missing secrets)")
             continue
@@ -331,11 +341,11 @@ def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="cplat tokens", description="platform tokens warn before they expire (spec 235)")
     sub = p.add_subparsers(dest="cmd", required=True)
     q = sub.add_parser("check", help="probe the secrets this repo holds and file, update or close their issues")
-    q.add_argument("--secret", action="append", required=True, metavar="NAME")
+    q.add_argument("--secret", action="append", required=True, metavar="NAME", dest="names")
     q.add_argument("--repo-dir", default=".")
     q.add_argument("--repo", help="the holding repo OWNER/NAME (default: $GITHUB_REPOSITORY, then origin)")
     ns = p.parse_args(argv)
-    unknown = [s for s in ns.secret if s not in SECRETS]
+    unknown = [n for n in ns.names if n not in SECRETS]
     if unknown:
         print(f"unknown secret {unknown[0]}; allowed: {', '.join(SECRETS)}", file=sys.stderr)
         return 2
@@ -344,7 +354,7 @@ def main(argv: list[str]) -> int:
     if not holder:
         print("the holding repo is unknown: pass --repo OWNER/NAME", file=sys.stderr)
         return 2
-    code, lines = check(ns.secret, repo_dir, holder)
+    code, lines = check(ns.names, repo_dir, holder)
     for ln in lines:
         print(ln)
     return code
@@ -402,16 +412,16 @@ def open_issues(slug: str) -> list[TokenIssue]:
 
 def reason(i: TokenIssue) -> str:
     if i.state == "rejected":
-        return f"{i.secret} was rejected by GitHub (HTTP {i.status})"
-    return f"{i.secret} expires on {i.expires.isoformat() if i.expires else '?'}"
+        return f"{canon(i.secret)} was rejected by GitHub (HTTP {i.status})"
+    return f"{canon(i.secret)} expires on {i.expires.isoformat() if i.expires else '?'}"
 
 
 def waiting_items(slug: str, workflow: str) -> list[dict]:
     """`cplat next` items, one per open token issue of `slug`; raises TrackerError like `open_issues`."""
     return [{"id": f"token:{slug}:{i.secret}", "kind": "token", "stage": "Issue", "group": "stopped",
-             "object": {"type": "issue", "repo": slug, "issue": i.number, "url": i.url, "secret": i.secret, "state": i.state,
+             "object": {"type": "issue", "repo": slug, "issue": i.number, "url": i.url, "secret": canon(i.secret), "state": i.state,
                         "expires": i.expires.isoformat() if i.expires else None, "status": i.status, "workflow": workflow},
-             "since": i.created_at, "reason": reason(i), "command": f"gh secret set {i.secret} -R {slug}", "cwd_repo": slug,
+             "since": i.created_at, "reason": reason(i), "command": f"gh secret set {canon(i.secret)} -R {slug}", "cwd_repo": slug,
              "consequence": None, "way_back": None} for i in open_issues(slug)]
 
 

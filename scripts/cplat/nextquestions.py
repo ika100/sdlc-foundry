@@ -223,7 +223,8 @@ def _bq():
 def _token(ctx: _Ctx, item: dict) -> dict:
     import tokens
     obj = item.get("object") or {}
-    secret, holder = obj.get("secret"), obj.get("repo")
+    holder = obj.get("repo")
+    secret = tokens.canon(obj.get("secret"))
     text = (f"{item.get('reason')} in {holder}. Create a new token ({tokens.needs(secret, holder)}) and store it with "
             f"gh secret set {secret} -R {holder}. Check it again?")
     return _question(_qid(item), "Token", text, [

@@ -129,7 +129,8 @@ def what(item: dict, titles: dict[str, str] | None = None) -> str:
     if kind == "budget":
         return "the daily budget"
     if kind == "token":
-        return str(obj.get("secret") or "a platform token")
+        import tokens
+        return tokens.canon(obj.get("secret"))
     if kind == "build":
         return "the run queue"
     if kind == "release":
