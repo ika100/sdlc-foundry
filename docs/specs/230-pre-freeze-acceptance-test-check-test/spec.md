@@ -54,6 +54,7 @@ Added tests in a frozen file.
 - **A7** New non-autouse helpers and fixtures with new names are accepted together with added tests, because the frozen tests cannot reach them. An autouse fixture, a module-level marker, or a name the frozen version already refers to is refused, because each of these can change what an existing test does (other option: accept test functions only; affects AC-230.4, AC-230.5).
 - **A8** The seeded-fixture check of AC-230.2 is the behaviour test of the review (spec 180: behaviour, not prompt wording) (other option: a benchmark-only measurement; affects AC-230.2).
 - **A9** Priority P1: a person can answer each stop, so the platform stays usable (other option: P0; affects none).
+- Decided by the user (2026-12-07, stop of spec-230.1): Approve removing the 6 stray "# interface:" markers (test_230_test_review.py lines 36,38,46,53,62; test_230_seed_eval.py:84) and marking the literal at test_230_test_review.py:60 with a marker? Answer: "Approved test changes: fix the 7 '# interface' marker rules-check failures in test_230_test_review.py and test_230_seed_eval.py; update test_172_test_diff.py:114,122 and test_spec.py:730 to the AC-230.6 wording ('added test file: ...' for a new test file; a deleted file stays 'new or deleted file'); change test_230_added_tests.py:166 to follow design Contract 3. The code, the design and the spec's criteria stay as they are."
 
 ## Notes for the architect
 
@@ -71,3 +72,4 @@ None.
 - 2026-12-03 priority P1 proposed: P1: normal bug or feature
 - 2026-12-06 approved
 - 2026-12-06 building
+- 2026-12-07 answer to the stop of spec-230.1 approved by the user: "Approved test changes: fix the 7 '# interface' marker rules-check failures in test_230_test_review.py and test_230_seed_eval.py; update test_172_test_diff.py:114,122 and test_spec.py:730 to the AC-230.6 wording ('added test file: ...' for a new test file; a deleted file stays 'new or deleted file'); change test_230_added_tests.py:166 to follow design Contract 3. The code, the design and the spec's criteria stay as they are."
