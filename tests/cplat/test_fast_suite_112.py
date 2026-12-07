@@ -464,7 +464,7 @@ def test_reverse_order_and_single_file_runs_need_no_shared_state_ac_112_3(tmp_pa
 def test_check_shards_accepts_a_complete_run_ac_112_10(tmp_path):  # AC-112.10
     code, out = check(tmp_path, *good_reports())
     assert code == 0, out
-    assert out.strip() == "OK: 5 tests ran in exactly one of 4 shards or the quarantined tests job"   # spec 238 (AC-238.5) widened the line
+    assert out.strip() == "OK: 5 tests ran in exactly one of 4 shards"
 
 
 def test_check_shards_names_a_test_that_ran_nowhere_ac_112_10(tmp_path):  # AC-112.10
@@ -537,8 +537,8 @@ def test_ci_runs_the_cplat_tests_in_four_shards_ac_112_10():  # AC-112.10
     assert job["name"] == "cplat unit + integration tests (shard ${{ matrix.shard }}/4)"
     assert job["strategy"]["matrix"]["shard"] == [1, 2, 3, 4]
     text = steps_text(job)
-    assert "pytest tests/cplat -q -n auto --shard ${{ matrix.shard }}/4 --shard-plan shard-plan.json --shard-report shard-${{ matrix.shard }}.json" in text
-    assert job["needs"] == ["changes", "shard-plan"] and "needs.changes.outputs.code == 'true'" in job["if"]  # AC-112.9: starts at once; spec 238 adds the plan job
+    assert "pytest tests/cplat -q -n auto --shard ${{ matrix.shard }}/4 --shard-report shard-${{ matrix.shard }}.json" in text
+    assert job["needs"] == "changes" and job["if"] == "needs.changes.outputs.code == 'true'"  # AC-112.9: starts at once
 
 
 def test_ci_failure_in_one_shard_does_not_cancel_the_others_ac_112_13():  # AC-112.13
@@ -561,7 +561,7 @@ def test_ci_uploads_each_shard_report_even_when_the_shard_fails_ac_112_10():  # 
 def test_ci_checks_shard_coverage_in_every_run_ac_112_10():  # AC-112.10
     job = ci()["jobs"]["platform-tests-cover"]
     assert job["name"] == "cplat shards cover the suite"
-    assert job["needs"] == ["changes", "platform-tests", "quarantined-tests"]       # spec 238 (AC-238.5)
+    assert job["needs"] == ["changes", "platform-tests"]
     assert job["if"] == "always() && needs.changes.outputs.code == 'true'"
     down = next(s for s in job["steps"] if str(s.get("uses", "")).startswith("actions/download-artifact@"))
     assert down["with"]["pattern"] == "cplat-shard-*"
