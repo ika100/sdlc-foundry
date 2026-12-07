@@ -74,6 +74,7 @@ devbox run cluster-up                            # in taskboard-gitops, after me
 | [User journey](docs/USER-JOURNEY.md) | One system from an empty folder to prod, chapter by chapter |
 | [How it works](docs/HOW-IT-WORKS.md) | The flow in diagrams |
 | [Merging on its own](docs/auto-merge.md) | When a PR merges without a person's click, and the gates that make it safe |
+| [Autonomy levels](docs/autonomy-levels.md) | How much each part does without a person, rated and compared with the BMad Method |
 | [Commands](https://ika100.github.io/sdlc-foundry/reference/commands/) | Every slash command, generated from the plugins |
 | [Adopting](docs/ADOPTING.md) | Existing repos, migrating from 4.x, troubleshooting |
 | [The local console](docs/console.md) | `/platform:ui`: what waits for you, every change by stage, where each component runs |
