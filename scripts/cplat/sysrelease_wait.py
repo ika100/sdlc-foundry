@@ -7,6 +7,7 @@ Without a recorded driver it exits 1 at once, naming `cplat system release`.
 """
 from __future__ import annotations
 
+import datetime as dt
 from pathlib import Path
 
 import sysrelease
@@ -33,6 +34,24 @@ def _step_lines(comps: dict, seen: set[tuple]) -> list[str]:
 def _last_step(c: dict) -> str:
     steps = c.get("steps") or []
     return str(steps[-1].get("step")) if steps else "start"
+
+
+def _since_last_step(comps: dict) -> float | None:
+    """Seconds from the newest step `ended`/`at` stamp (wall-clock ISO) to now; None without a readable stamp."""
+    newest = None
+    for c in comps.values():
+        for s in c.get("steps") or []:
+            for key in ("ended", "at"):
+                try:
+                    t = dt.datetime.fromisoformat(str(s[key]))
+                except (KeyError, ValueError):
+                    continue
+                if t.tzinfo is None:
+                    t = t.astimezone()
+                newest = t if newest is None or t > newest else newest
+    if newest is None:
+        return None
+    return max(0.0, (dt.datetime.now(dt.timezone.utc) - newest).total_seconds())
 
 
 def _row(cells: list[str]) -> str:
@@ -121,6 +140,8 @@ def main_wait(gitops: Path, timeout: float, interval: float) -> int:
         print(f"WAIT: release driver still going, progress in the last {waits.duration(timeout)}; run the same wait again")
         return 0
     at = ", ".join(f"{n} at {_last_step(c)}" for n, c in comps.items() if c.get("state") == "running")
+    idle = _since_last_step(comps)
+    since = f"{int(idle // 60)} min" if idle is not None else waits.duration(waits.now() - last_change)
     print(f"TIMEOUT: system release {st.get('system')}: {at or 'no component started'}; "
-          f"no driver step for {waits.duration(waits.now() - last_change)}; log {log}")
+          f"no driver step for {since}; log {log}")
     return 2
