@@ -3,6 +3,7 @@
 Seams: the scripted clock of spec 143 (`waits.now` / `waits.sleep`; each sleep applies the next scripted change), `sysrelease.alive`, and
 the two files under the gitops repo's git dir (state and the driver's progress file), which a test writes itself in the design's format.
 """
+import datetime as dt
 import re
 
 import pytest
@@ -146,6 +147,23 @@ def test_no_step_during_the_call_ends_with_timeout_exit_2_naming_component_and_s
     assert line.startswith("TIMEOUT:") and "shop-api at wait-commit" in line and "shop-worker at gates" in line
     assert "/logs/driver.log" in line
     assert 60 <= tick.slept <= 70
+
+
+def test_timeout_reports_the_time_since_the_drivers_last_step_not_the_call_length_ac_237_6(w, tick, monkeypatch, capsys):  # AC-237.6
+    def aged(name, at, minutes):
+        stamp = (dt.datetime.now() - dt.timedelta(minutes=minutes)).isoformat(timespec="seconds")
+        c = running(name, at)
+        c["steps"][0].update(at=stamp, ended=stamp)
+        return c
+
+    # the driver's last step (of either component) ended 30 minutes ago; the other one's 45 minutes ago
+    setup(w, monkeypatch, {"shop-api": aged("shop-api", "wait-commit", 30), "shop-worker": aged("shop-worker", "gates", 45)})
+    rc, out = wait(capsys, w, "--timeout", "60")
+    assert rc == 2 and len(results(out)) == 1
+    line = results(out)[0]
+    assert line.startswith("TIMEOUT:") and "shop-api at wait-commit" in line
+    m = re.search(r"no driver step for (\d+) min", line)
+    assert m and 30 <= int(m.group(1)) <= 31, line          # 30 min since the last step, not the 60 s the call ran
 
 
 def test_the_default_timeout_is_540_seconds_ac_237_6(w, tick, monkeypatch, capsys):  # AC-237.6
