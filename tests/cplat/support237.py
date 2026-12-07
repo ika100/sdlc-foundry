@@ -4,6 +4,12 @@ The release modules (`sysrelease`, `sysrelease_driver`, `sysrelease_wait`) do no
 inside its body: a missing module fails that test with a message that names it. Nothing starts a process or reaches the network:
 `World` builds a gitops-app repo and component clones with real local git, and `Fake` replaces the driver's single seam
 `run_cmd(component, cwd, argv)`.
+
+Assumptions beyond the Contract that the coders must meet (the tests read them from here):
+- The driver entry point is `sysrelease_driver.loop(gitops) -> int` (the plan's t2 names it; the Contract only names `--loop`).
+- Every command of the driver, including the follow-up's git, gh and `cplat pr wait` commands, goes through `sysrelease_driver.run_cmd`,
+  looked up on the module at call time (`sysrelease_driver.run_cmd(...)`, never a reference bound at import), so that the tests' seam sees it.
+- `component` passed to `run_cmd` is the component's name (a dict with `name` or an object with `.name` is accepted too).
 """
 from __future__ import annotations
 

@@ -1,6 +1,7 @@
 """Spec 237 acceptance tests: `cplat system release` (AC-237.4), as design.md "`cplat system release`" describes it.
 
-Seams: the start's `spawn`, `alive`, `clone_of` and `target` (module `sysrelease`). The gitops repo and the clones are real local git
+Seams: `sysrelease.spawn` and `sysrelease.alive`, and the Contract's own lookups `promote.component_clone(gitops, repo)` (the clone) and
+`comprelease.target(clone)` (the target); the start must resolve both at call time, as `module.function(...)`. The gitops repo and the clones are real local git
 directories; no process starts and nothing reaches the network.
 """
 import json
@@ -8,7 +9,9 @@ import re
 
 import pytest
 
+import comprelease
 import cplat
+import promote
 from support237 import COMMIT, World, mod
 
 
@@ -24,8 +27,8 @@ class Seams:
         self.refuse = refuse or {}
         monkeypatch.setattr(self.s, "spawn", self.spawn)
         monkeypatch.setattr(self.s, "alive", lambda pid: self.live)
-        monkeypatch.setattr(self.s, "clone_of", lambda gitops, slug: w.clones[slug.split("/")[-1]])
-        monkeypatch.setattr(self.s, "target", self.target)
+        monkeypatch.setattr(promote, "component_clone", lambda gitops, slug: w.clones[slug.split("/")[-1]])
+        monkeypatch.setattr(comprelease, "target", self.target)
 
     def spawn(self, gitops):
         self.spawned.append(str(gitops))

@@ -12,7 +12,6 @@ import yaml
 
 import rulescheck
 from prompts186_support import ROOT, collapsed, entries, prompt, sourced
-from structure import points_to
 
 A1 = ["plugins/component/commands/release.md", "plugins/component/commands/ship.md", "plugins/system/commands/ship.md",
       "plugins/system/commands/release.md", "plugins/instance/commands/promote.md"]
@@ -54,8 +53,8 @@ def test_the_system_release_command_exists_and_runs_the_two_verbs_ac_237_4():  #
     path = "plugins/system/commands/release.md"
     assert (ROOT / path).is_file(), f"{path} is missing"
     body = collapsed(prompt(path))
-    assert "cplat system release" in body and "cplat system release wait" in body
-    assert points_to(path, "cplat system release wait") or "release wait" in body
+    assert re.search(r"cplat system release(?! wait)\b", body), "the start verb"
+    assert "cplat system release wait" in body, "the wait verb"
     assert re.search(r"^description:", prompt(path), re.M)
 
 
@@ -80,20 +79,23 @@ def test_the_agent_replies_with_a_verdict_a_fix_and_evidence_in_15_lines_ac_237_
     _, body = agent_parts()
     for word in ("verdict:", "fix:", "evidence", "real failure", "false alarm", "environment"):
         assert word in body, word
-    assert "15" in body
+    assert re.search(r"\b15\b[^\n]*\blines?\b|\blines?\b[^\n]*\b15\b", body, re.I), "the 15-line limit"
 
 
 def test_the_agent_is_told_never_to_rerun_or_file_or_push_ac_237_2():  # AC-237.2
-    _, body = agent_parts()
-    for word in ("commit", "push", "tag", "merge", "rerun", "issue"):
-        assert word in body.lower(), word
+    rules = " ".join(str(e["text"]) for e in entries(AGENT)).lower()
+    assert rules, f"{AGENT} has no register entries"
+    for word in ("edit", "commit", "push", "tag", "merge", "rerun", "issue"):
+        assert re.search(rf"\b{word}\b", rules), word
 
 
 def test_a_false_alarm_never_passes_a_refused_gate_in_any_prompt_ac_237_2():  # AC-237.2
     for path in A1:
-        body = collapsed(prompt(path))
-        assert "false alarm" in body, path
-        assert re.search(r"person|user", body), path
+        found = sourced(path, "#1264")
+        assert found, f"{path} has no new rule entry of source #1264"
+        assert any(re.search(r"\bfalse alarm\b", str(e["text"]), re.I)
+                   and re.search(r"\b(person|user)\b", str(e["text"]), re.I)
+                   and re.search(r"\b(gate|refused)\b", str(e["text"]), re.I) for e in found), path
 
 
 # ---------------- AC-237.3: register, rules check, size ----------------
