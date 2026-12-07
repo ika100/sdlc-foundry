@@ -17,7 +17,7 @@ The scale comes from K. J. Kevin Feng, David W. McDonald and Amy X. Zhang: [*Lev
 
 **Four takeaways:**
 
-1. **Both deliver code at L4, but stop in different places.** Core BMad commits locally and leaves push and PR to a person; its beta add-on BMad Loop can merge locally, without a PR. sdlc-foundry merges a PR on green CI and waits for the dev deploy.
+1. **Both deliver code at L4, but stop in different places.** Core BMad commits locally and leaves push and PR to a person. Its beta companion tool BMad Loop can merge locally, without a PR. sdlc-foundry merges a PR on green CI and waits for the dev deploy.
 2. **The person signs off in different places.** In core BMad, a person decides at several checkpoints and opens the PR. In sdlc-foundry, a person decides at the **start** (approving the [spec](GLOSSARY.md#spec)) and before **prod**.
 3. **Only sdlc-foundry covers release, deploy and operations**, and only it has L5 parts: auto-filed issues and the operations engine at `act`. Both are narrow and declared, with logs and an off-switch.
 4. **Only sdlc-foundry declares its levels** in a policy per [environment](GLOSSARY.md#environment), with caps and a pause. In BMad, the level is a property of each skill and its options.
@@ -105,7 +105,7 @@ The [BMad Method](https://docs.bmad-method.org/) is an open-source method of nam
 - **L3:** the PM writes and validates the PRD. In an organization, PRD validation gates UX and architecture, the architecture review gates the epics, and the story breakdown approval gates the build ([plan inside an organization](https://docs.bmad-method.org/plan/plan-inside-an-organization/)). Small work needs no PRD. `bmad-build` on the full route stops at a plan checkpoint, and `bmad-code-review` is interactive by default.
 - **L4:** `bmad-build` picks the one-shot route for small changes, which has no plan gate. `bmad-build-auto` runs one story unattended and *"commits locally on success, never pushing to a remote automatically"*. The dev agent can run the ready stories as a batch, one worker per story ([autonomous loops](https://docs.bmad-method.org/build/autonomous-development-loops/)). An intent gap or a review loop that doesn't converge stops a run as `blocked`.
 
-**BMad Loop**, an add-on in early open beta ([bmad-loop](https://github.com/bmad-code-org/bmad-loop)), goes further. It works through a sprint, one fresh session per story, and squashes each story into one commit. With worktree isolation, it fast-forwards the target branch to the finished story, without a PR. Gates per epic or per approved story spec are optional; a critical escalation pauses the run, and token budgets can warn or enforce.
+**BMad Loop**, an companion tool in early open beta ([bmad-loop](https://github.com/bmad-code-org/bmad-loop)), goes further. It works through a sprint, one fresh session per story, and squashes each story into one commit. With worktree isolation, it fast-forwards the target branch to the finished story, without a PR. Gates per epic or per approved story spec are optional; a critical escalation pauses the run, and token budgets can warn or enforce.
 
 Tests come with the feature (`bmad-build` writes unit tests alongside it) or after it (`bmad-qa-generate-e2e-tests`). Failing acceptance tests before the code come from an optional module, Test Architect Enterprise (TEA). No release, deploy or operations phase was found. The plan files, review blocks and commits form the audit trail.
 
