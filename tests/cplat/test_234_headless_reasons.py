@@ -100,6 +100,15 @@ def test_a_secret_in_a_reason_is_still_redacted_ac_234_7(store, clock):  # AC-23
     assert not r["escalation"]["reason"].endswith("finished")
 
 
+def test_a_secret_is_redacted_in_the_parents_active_record_ac_234_7(store, clock, monkeypatch):  # AC-234.7
+    parent = runs.start("headless", repo="acme/shop-api")
+    monkeypatch.setenv("CPLAT_RUN_PARENT", parent)
+    child = runs.start("ship", repo="acme/shop-api")
+    runs.finish(child, "escalated", escalation={"reason": f"push failed with {SECRET}", "cause": "environment"})
+    active = json.dumps(runs._read_active(parent))
+    assert "ghp_abc123" not in active and "<redacted>" in active
+
+
 def test_the_dispatcher_fix_unit_reason_has_no_noise_tail_ac_234_7(monkeypatch):  # AC-234.7
     ended = {"ended_at": "2026-12-06T10:00:00", "outcome": "done", "result": "finished", "message": "finished", "stop_reason": "done"}
     monkeypatch.setattr(du.ds, "read_result", lambda wt: ended)

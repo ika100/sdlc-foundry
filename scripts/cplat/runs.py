@@ -820,7 +820,7 @@ def _hand_to_parent(rec: dict, ended_at: str) -> None:
     if parent is None:
         return
     esc = rec["escalation"]
-    entry = {"run_id": rec["run_id"], "reason": esc["reason"], "cause": esc["cause"], "cause_source": esc["cause_source"],
+    entry = {"run_id": rec["run_id"], "reason": feedback.redact(esc["reason"]), "cause": esc["cause"], "cause_source": esc["cause_source"],
              "ended_at": ended_at}
     parent.setdefault("escalated_children", []).append(entry)
     _write_active(parent)
