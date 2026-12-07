@@ -103,6 +103,7 @@ read from outside its repo, so the warning has to come from the repo that holds 
 - **A10** The CI 401 message is added to the existing steps without changing whether they fail or warn (other option:
   every 401 on a platform token fails the step; affects AC-235.8).
 - Decided by the user (2026-12-07, stop of spec-235.1): Change test_235_templates.py:162 to compare against autoissue.default_repo() (as test_retro_setup does) instead of the literal acme/platform? Answer: "Approved: fix the acceptance test, not the code. In tests/cplat/test_235_templates.py::test_runs_init_adds_the_token_workflow_to_a_new_store add monkeypatch.setenv('CPLAT_FEEDBACK_REPO', 'acme/platform') before runs.main; keep the assertion. The code (autoissue.default_repo(), as the retro workflow does) stays."
+- Decided by the user (2026-12-07, stop of spec-235.2): May the token Fix: and Your part: lines in cplat next exceed 80 columns (exempt from wrapping, AC-235.7 pins them contiguous), or should the tests/design wording change to fit 80? Answer: "AC-192.9 stays (no screen line wider than 80). Approved test change: the AC-235.7 tests in tests/cplat/test_235_read_side.py join wrapped lines (collapse newline + indentation to one space) before matching the 'Fix: ... then: gh secret set ...' and 'Your part: renew the token ...' strings; the screen wraps those lines at 80 columns with the same words. No other assertion changes."
 
 ## Notes for the architect
 
@@ -129,3 +130,4 @@ read from outside its repo, so the warning has to come from the repo that holds 
 - 2026-12-06 approved
 - 2026-12-06 building
 - 2026-12-07 answer to the stop of spec-235.1 approved by the user: "Approved: fix the acceptance test, not the code. In tests/cplat/test_235_templates.py::test_runs_init_adds_the_token_workflow_to_a_new_store add monkeypatch.setenv('CPLAT_FEEDBACK_REPO', 'acme/platform') before runs.main; keep the assertion. The code (autoissue.default_repo(), as the retro workflow does) stays."
+- 2026-12-07 answer to the stop of spec-235.2 approved by the user: "AC-192.9 stays (no screen line wider than 80). Approved test change: the AC-235.7 tests in tests/cplat/test_235_read_side.py join wrapped lines (collapse newline + indentation to one space) before matching the 'Fix: ... then: gh secret set ...' and 'Your part: renew the token ...' strings; the screen wraps those lines at 80 columns with the same words. No other assertion changes."
