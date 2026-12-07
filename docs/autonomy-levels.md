@@ -55,7 +55,7 @@ The paper defines autonomy as *"the extent to which an AI agent is designed to o
 
 **Caveats:**
 
-- **Per part, not per product.** The paper recommends mixing levels where several agents work together, so both are classified part by part.
+- **Per part, not per method.** The paper recommends mixing levels where several agents work together, so both are classified part by part.
 - **Read, not measured.** The paper calls code inspection a *preliminary* step that misses the interaction with the user. Its fuller method measures how much involvement an agent asks for; see [How to measure instead of read](#how-to-measure-instead-of-read).
 - **Naming clash.** The engine level `observe` means the *engine* only watches: low autonomy. The paper's L5 "user as **observer**" means the *user* only watches: the highest autonomy. Engine levels are always in code font here; the paper's are L1–L5.
 
