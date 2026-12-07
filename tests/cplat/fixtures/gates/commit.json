@@ -1,0 +1,522 @@
+{
+ "sha": "ff17fefc9fa5d2485ab7420f8227360c62001857",
+ "node_id": "C_kwDOWKeXitoAKGZmMTdmZWZjOWZhNWQyNDg1YWI3NDIwZjgyMjczNjBjNjIwMDE4NTc",
+ "commit": {
+  "author": {
+   "name": "acme",
+   "email": "dev@example.invalid",
+   "date": "2026-12-07T17:24:29Z"
+  },
+  "committer": {
+   "name": "acme",
+   "email": "dev@example.invalid",
+   "date": "2026-12-07T17:24:39Z"
+  },
+  "message": "chore: bootstrap from service-python template",
+  "tree": {
+   "sha": "505f00d555d4982999a1fde7dc89aa9dbee8222e"
+  },
+  "comment_count": 0,
+  "verification": {
+   "verified": false,
+   "reason": "unsigned"
+  }
+ },
+ "html_url": "https://github.com/acme/svc/commit/ff17fefc9fa5d2485ab7420f8227360c62001857",
+ "author": {
+  "login": "acme",
+  "type": "User"
+ },
+ "committer": {
+  "login": "acme",
+  "type": "User"
+ },
+ "parents": [],
+ "stats": {
+  "total": 5408,
+  "additions": 5408,
+  "deletions": 0
+ },
+ "files": [
+  {
+   "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+   "filename": ".claude/project-notes.md",
+   "status": "added",
+   "additions": 0,
+   "deletions": 0,
+   "changes": 0,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/.claude%2Fproject-notes.md",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/.claude%2Fproject-notes.md"
+  },
+  {
+   "sha": "1c17f2cb3243ee71202e78769ae398d9f76281c6",
+   "filename": ".claude/settings.json",
+   "status": "added",
+   "additions": 214,
+   "deletions": 0,
+   "changes": 214,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/.claude%2Fsettings.json",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/.claude%2Fsettings.json"
+  },
+  {
+   "sha": "2a113d02fa083ce3ec45ced714519e83cfe221e7",
+   "filename": ".copier-answers.yml",
+   "status": "added",
+   "additions": 14,
+   "deletions": 0,
+   "changes": 14,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/.copier-answers.yml",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/.copier-answers.yml"
+  },
+  {
+   "sha": "04dca33c2447d239097585725c16dd0a7ba6f770",
+   "filename": ".dockerignore",
+   "status": "added",
+   "additions": 22,
+   "deletions": 0,
+   "changes": 22,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/.dockerignore",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/.dockerignore"
+  },
+  {
+   "sha": "4cf8a5f3f1a1ff8fa00df1bf6a027523b0669e22",
+   "filename": ".github/ISSUE_TEMPLATE/bug_report.yml",
+   "status": "added",
+   "additions": 26,
+   "deletions": 0,
+   "changes": 26,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/.github%2FISSUE_TEMPLATE%2Fbug_report.yml",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/.github%2FISSUE_TEMPLATE%2Fbug_report.yml"
+  },
+  {
+   "sha": "3ba13e0cec6cbbfd462e9ebf529dd2093148cd69",
+   "filename": ".github/ISSUE_TEMPLATE/config.yml",
+   "status": "added",
+   "additions": 1,
+   "deletions": 0,
+   "changes": 1,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/.github%2FISSUE_TEMPLATE%2Fconfig.yml",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/.github%2FISSUE_TEMPLATE%2Fconfig.yml"
+  },
+  {
+   "sha": "c98578cf5c5fe0547d724239759a714bd8814266",
+   "filename": ".github/ISSUE_TEMPLATE/feature_request.yml",
+   "status": "added",
+   "additions": 20,
+   "deletions": 0,
+   "changes": 20,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/.github%2FISSUE_TEMPLATE%2Ffeature_request.yml",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/.github%2FISSUE_TEMPLATE%2Ffeature_request.yml"
+  },
+  {
+   "sha": "8d73f71cca662a505d707ecaa04dd01b4aeaf46e",
+   "filename": ".github/dependabot.yml",
+   "status": "added",
+   "additions": 24,
+   "deletions": 0,
+   "changes": 24,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/.github%2Fdependabot.yml",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/.github%2Fdependabot.yml"
+  },
+  {
+   "sha": "d964b9343efcfdea33d0b03732e1f11f107378b2",
+   "filename": ".github/workflows/ci.yml",
+   "status": "added",
+   "additions": 399,
+   "deletions": 0,
+   "changes": 399,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/.github%2Fworkflows%2Fci.yml",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/.github%2Fworkflows%2Fci.yml"
+  },
+  {
+   "sha": "9ce073563589babb61c58084b0a69010aa753d47",
+   "filename": ".github/workflows/specs.yml",
+   "status": "added",
+   "additions": 22,
+   "deletions": 0,
+   "changes": 22,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/.github%2Fworkflows%2Fspecs.yml",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/.github%2Fworkflows%2Fspecs.yml"
+  },
+  {
+   "sha": "abd1b162684af1d4355e7581f49cc96dc9a27ac9",
+   "filename": ".gitignore",
+   "status": "added",
+   "additions": 23,
+   "deletions": 0,
+   "changes": 23,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/.gitignore",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/.gitignore"
+  },
+  {
+   "sha": "1f510fd97342c7a44f3140d1a7863c6ce6a39cfa",
+   "filename": ".pre-commit-config.yaml",
+   "status": "added",
+   "additions": 22,
+   "deletions": 0,
+   "changes": 22,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/.pre-commit-config.yaml",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/.pre-commit-config.yaml"
+  },
+  {
+   "sha": "ae85d52149e3e537ce0da02914c8342f3105733d",
+   "filename": ".secrets.baseline.json",
+   "status": "added",
+   "additions": 132,
+   "deletions": 0,
+   "changes": 132,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/.secrets.baseline.json",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/.secrets.baseline.json"
+  },
+  {
+   "sha": "c07d40d2a9d97af0b725ba1d687025d7c541772b",
+   "filename": ".trivyignore.yaml",
+   "status": "added",
+   "additions": 14,
+   "deletions": 0,
+   "changes": 14,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/.trivyignore.yaml",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/.trivyignore.yaml"
+  },
+  {
+   "sha": "d8f19f7ef0d95de4ccc9525e4f4baee5733c4b40",
+   "filename": "CLAUDE.md",
+   "status": "added",
+   "additions": 107,
+   "deletions": 0,
+   "changes": 107,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/CLAUDE.md",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/CLAUDE.md"
+  },
+  {
+   "sha": "3b9c19aeb10383e12f43cc730e9a151ad55171f0",
+   "filename": "Dockerfile",
+   "status": "added",
+   "additions": 46,
+   "deletions": 0,
+   "changes": 46,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/Dockerfile",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/Dockerfile"
+  },
+  {
+   "sha": "d1f7a66c93587e5ccbfb6e8effe19bdda17de031",
+   "filename": "README.md",
+   "status": "added",
+   "additions": 33,
+   "deletions": 0,
+   "changes": 33,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/README.md",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/README.md"
+  },
+  {
+   "sha": "9625dd6d064bb2634665a9b35e519611ffa7cef4",
+   "filename": "devbox.json",
+   "status": "added",
+   "additions": 38,
+   "deletions": 0,
+   "changes": 38,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/devbox.json",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/devbox.json"
+  },
+  {
+   "sha": "6ca76e366c29c870c12b006f9396ed49825748d9",
+   "filename": "devbox.lock",
+   "status": "added",
+   "additions": 452,
+   "deletions": 0,
+   "changes": 452,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/devbox.lock",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/devbox.lock"
+  },
+  {
+   "sha": "56e56282ce2abedfc088d40d9b6f9077a8cc0211",
+   "filename": "docs/adr/000-bootstrap.md",
+   "status": "added",
+   "additions": 32,
+   "deletions": 0,
+   "changes": 32,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/docs%2Fadr%2F000-bootstrap.md",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/docs%2Fadr%2F000-bootstrap.md"
+  },
+  {
+   "sha": "6f9e68d2800e33eef68f6636decbc43b71202001",
+   "filename": "docs/backlog.md",
+   "status": "added",
+   "additions": 12,
+   "deletions": 0,
+   "changes": 12,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/docs%2Fbacklog.md",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/docs%2Fbacklog.md"
+  },
+  {
+   "sha": "212b093c7008ef4b5365c3c5986bd9b4e5aa2adb",
+   "filename": "docs/env-vars.md",
+   "status": "added",
+   "additions": 20,
+   "deletions": 0,
+   "changes": 20,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/docs%2Fenv-vars.md",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/docs%2Fenv-vars.md"
+  },
+  {
+   "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+   "filename": "docs/plan/.gitkeep",
+   "status": "added",
+   "additions": 0,
+   "deletions": 0,
+   "changes": 0,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/docs%2Fplan%2F.gitkeep",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/docs%2Fplan%2F.gitkeep"
+  },
+  {
+   "sha": "fe7e243c919447151c83071dde018625fdcfe22c",
+   "filename": "docs/specs/README.md",
+   "status": "added",
+   "additions": 21,
+   "deletions": 0,
+   "changes": 21,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/docs%2Fspecs%2FREADME.md",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/docs%2Fspecs%2FREADME.md"
+  },
+  {
+   "sha": "b7fef28c9d705fe7bf0814a80285151b005f8397",
+   "filename": "pyproject.toml",
+   "status": "added",
+   "additions": 66,
+   "deletions": 0,
+   "changes": 66,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/pyproject.toml",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/pyproject.toml"
+  },
+  {
+   "sha": "b124f7ccac7a2ae6520107184a5c027b83c5068d",
+   "filename": "scripts/accepted-cves.sh",
+   "status": "added",
+   "additions": 65,
+   "deletions": 0,
+   "changes": 65,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Faccepted-cves.sh",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Faccepted-cves.sh"
+  },
+  {
+   "sha": "a6d7d9b8bafa73caff527b07b552fe5bbf180f9b",
+   "filename": "scripts/contract_pytest.py",
+   "status": "added",
+   "additions": 268,
+   "deletions": 0,
+   "changes": 268,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Fcontract_pytest.py",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Fcontract_pytest.py"
+  },
+  {
+   "sha": "7862e2937c746b13d39fd34e91146b24c926d4c7",
+   "filename": "scripts/deps.sh",
+   "status": "added",
+   "additions": 121,
+   "deletions": 0,
+   "changes": 121,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Fdeps.sh",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Fdeps.sh"
+  },
+  {
+   "sha": "af3c0de10cc24d42f4fce620a0c0518e3395da54",
+   "filename": "scripts/deps_pyproject.py",
+   "status": "added",
+   "additions": 146,
+   "deletions": 0,
+   "changes": 146,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Fdeps_pyproject.py",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Fdeps_pyproject.py"
+  },
+  {
+   "sha": "a3994905e1f39fe8bc565671b1430544658c18a2",
+   "filename": "scripts/gate.sh",
+   "status": "added",
+   "additions": 173,
+   "deletions": 0,
+   "changes": 173,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Fgate.sh",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Fgate.sh"
+  },
+  {
+   "sha": "3d4e208e71d9986544f65ff129ce4272ff90cb6a",
+   "filename": "scripts/pytest_limit/platform_test_limit.py",
+   "status": "added",
+   "additions": 74,
+   "deletions": 0,
+   "changes": 74,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Fpytest_limit%2Fplatform_test_limit.py",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Fpytest_limit%2Fplatform_test_limit.py"
+  },
+  {
+   "sha": "7116c65409b6b3fc4951540f69c57ce21919b641",
+   "filename": "scripts/smoke.sh",
+   "status": "added",
+   "additions": 30,
+   "deletions": 0,
+   "changes": 30,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Fsmoke.sh",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Fsmoke.sh"
+  },
+  {
+   "sha": "f739ea5e4322550c9c295ee7fc0b70fa4455fcf4",
+   "filename": "scripts/smoke_pytest.py",
+   "status": "added",
+   "additions": 102,
+   "deletions": 0,
+   "changes": 102,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Fsmoke_pytest.py",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Fsmoke_pytest.py"
+  },
+  {
+   "sha": "73f547137d584a6e7f87218c8b9e5f8ca59f8e1c",
+   "filename": "scripts/spec-check.sh",
+   "status": "added",
+   "additions": 32,
+   "deletions": 0,
+   "changes": 32,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Fspec-check.sh",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/scripts%2Fspec-check.sh"
+  },
+  {
+   "sha": "888d8402249da356e16ab8db137b1a0509cb50a0",
+   "filename": "src/gate_samples_scratch/__init__.py",
+   "status": "added",
+   "additions": 5,
+   "deletions": 0,
+   "changes": 5,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/src%2Fgate_samples_scratch%2F__init__.py",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/src%2Fgate_samples_scratch%2F__init__.py"
+  },
+  {
+   "sha": "8f72164161b3655855d195f9e917dbc028730b2c",
+   "filename": "src/gate_samples_scratch/logging_config.py",
+   "status": "added",
+   "additions": 36,
+   "deletions": 0,
+   "changes": 36,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/src%2Fgate_samples_scratch%2Flogging_config.py",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/src%2Fgate_samples_scratch%2Flogging_config.py"
+  },
+  {
+   "sha": "349ec3b498eb261015a438d55e7a5a9b6c8d63ef",
+   "filename": "src/gate_samples_scratch/main.py",
+   "status": "added",
+   "additions": 53,
+   "deletions": 0,
+   "changes": 53,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/src%2Fgate_samples_scratch%2Fmain.py",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/src%2Fgate_samples_scratch%2Fmain.py"
+  },
+  {
+   "sha": "7028e3ed999bb9173848d174e9c565ba84cc01f6",
+   "filename": "src/gate_samples_scratch/metrics.py",
+   "status": "added",
+   "additions": 61,
+   "deletions": 0,
+   "changes": 61,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/src%2Fgate_samples_scratch%2Fmetrics.py",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/src%2Fgate_samples_scratch%2Fmetrics.py"
+  },
+  {
+   "sha": "a1aa9b32be88bc1a84d9a1647cc5e61522b26665",
+   "filename": "src/gate_samples_scratch/tracing.py",
+   "status": "added",
+   "additions": 51,
+   "deletions": 0,
+   "changes": 51,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/src%2Fgate_samples_scratch%2Ftracing.py",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/src%2Fgate_samples_scratch%2Ftracing.py"
+  },
+  {
+   "sha": "90d0ad2598630c6d6f0f5eb17a4b8c04c3ad1651",
+   "filename": "tests/conftest.py",
+   "status": "added",
+   "additions": 14,
+   "deletions": 0,
+   "changes": 14,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/tests%2Fconftest.py",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/tests%2Fconftest.py"
+  },
+  {
+   "sha": "f4bdf150e446df51d3ce4fccdb595df5e77d3ca4",
+   "filename": "tests/test_contract.py",
+   "status": "added",
+   "additions": 15,
+   "deletions": 0,
+   "changes": 15,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/tests%2Ftest_contract.py",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/tests%2Ftest_contract.py"
+  },
+  {
+   "sha": "6bda6e3ffa92c59df46677de7f7514efee56b7a9",
+   "filename": "tests/test_health.py",
+   "status": "added",
+   "additions": 23,
+   "deletions": 0,
+   "changes": 23,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/tests%2Ftest_health.py",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/tests%2Ftest_health.py"
+  },
+  {
+   "sha": "6a6a3b53e30d867b6cbbf5361f8ae2b32e95ed78",
+   "filename": "tests/test_log_trace.py",
+   "status": "added",
+   "additions": 36,
+   "deletions": 0,
+   "changes": 36,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/tests%2Ftest_log_trace.py",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/tests%2Ftest_log_trace.py"
+  },
+  {
+   "sha": "358cbd813495ca2f5e42b327b22d69b0815abd8d",
+   "filename": "tests/test_metrics.py",
+   "status": "added",
+   "additions": 100,
+   "deletions": 0,
+   "changes": 100,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/tests%2Ftest_metrics.py",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/tests%2Ftest_metrics.py"
+  },
+  {
+   "sha": "ffad2dd97251c99862b58156c21cf8b12d4fa1f9",
+   "filename": "tests/test_smoke_health.py",
+   "status": "added",
+   "additions": 20,
+   "deletions": 0,
+   "changes": 20,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/tests%2Ftest_smoke_health.py",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/tests%2Ftest_smoke_health.py"
+  },
+  {
+   "sha": "187292bb2cf6bcd299032c8d525a9524abaa83f7",
+   "filename": "tests/test_smoke_metrics.py",
+   "status": "added",
+   "additions": 43,
+   "deletions": 0,
+   "changes": 43,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/tests%2Ftest_smoke_metrics.py",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/tests%2Ftest_smoke_metrics.py"
+  },
+  {
+   "sha": "3e99e70b13a1193c939133587f401a58d2e50da0",
+   "filename": "tests/test_tracing.py",
+   "status": "added",
+   "additions": 39,
+   "deletions": 0,
+   "changes": 39,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/tests%2Ftest_tracing.py",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/tests%2Ftest_tracing.py"
+  },
+  {
+   "sha": "23c77690daf750d3ba530545a553d578a5589c41",
+   "filename": "uv.lock",
+   "status": "added",
+   "additions": 2141,
+   "deletions": 0,
+   "changes": 2141,
+   "blob_url": "https://github.com/acme/svc/blob/ff17fefc9fa5d2485ab7420f8227360c62001857/uv.lock",
+   "raw_url": "https://github.com/acme/svc/raw/ff17fefc9fa5d2485ab7420f8227360c62001857/uv.lock"
+  }
+ ]
+}

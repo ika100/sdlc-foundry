@@ -1,0 +1,149 @@
+{
+ "total_count": 8,
+ "artifacts": [
+  {
+   "id": 16087510038,
+   "node_id": "MDg6QXJ0aWZhY3QxNjA4NzUxMDAzOA==",
+   "name": "image-scan-amd64",
+   "size_in_bytes": 43117,
+   "expired": false,
+   "digest": "sha256:bb02ced12984abfa37604c9413ea1abb6f6d62ecbb38cc36bcddf82826d8fad7",
+   "created_at": "2026-12-07T17:25:48Z",
+   "updated_at": "2026-12-07T17:25:48Z",
+   "expires_at": "2027-03-07T17:24:59Z",
+   "workflow_run": {
+    "id": 47878470341,
+    "repository_id": 1487378314,
+    "head_repository_id": 1487378314,
+    "head_branch": "main",
+    "head_sha": "ff17fefc9fa5d2485ab7420f8227360c62001857"
+   }
+  },
+  {
+   "id": 16086865496,
+   "node_id": "MDg6QXJ0aWZhY3QxNjA4Njg2NTQ5Ng==",
+   "name": "digests-arm64",
+   "size_in_bytes": 244,
+   "expired": false,
+   "digest": "sha256:3995da103e42e239b67f940b90c675f19a6dbcde49c9d15a484b933883c055f0",
+   "created_at": "2026-12-07T17:25:58Z",
+   "updated_at": "2026-12-07T17:25:58Z",
+   "expires_at": "2026-12-08T17:25:57Z",
+   "workflow_run": {
+    "id": 47878470341,
+    "repository_id": 1487378314,
+    "head_repository_id": 1487378314,
+    "head_branch": "main",
+    "head_sha": "ff17fefc9fa5d2485ab7420f8227360c62001857"
+   }
+  },
+  {
+   "id": 16086841442,
+   "node_id": "MDg6QXJ0aWZhY3QxNjA4Njg0MTQ0Mg==",
+   "name": "acme~svc~0ULZM8.dockerbuild",
+   "size_in_bytes": 65944,
+   "expired": false,
+   "digest": "sha256:2d7b7484474b63311b5022d6bedc0866ea925f4e63a7141484cd688196f6ac43",
+   "created_at": "2026-12-07T17:26:00Z",
+   "updated_at": "2026-12-07T17:26:00Z",
+   "expires_at": "2027-03-07T17:24:59Z",
+   "workflow_run": {
+    "id": 47878470341,
+    "repository_id": 1487378314,
+    "head_repository_id": 1487378314,
+    "head_branch": "main",
+    "head_sha": "ff17fefc9fa5d2485ab7420f8227360c62001857"
+   }
+  },
+  {
+   "id": 16086701830,
+   "node_id": "MDg6QXJ0aWZhY3QxNjA4NjcwMTgzMA==",
+   "name": "acme~svc~JE3D7Y.dockerbuild",
+   "size_in_bytes": 65941,
+   "expired": false,
+   "digest": "sha256:b8bc1a8960502d3e3f337ba98487733c587f964b9a48504d0c5f1af8be518d1f",
+   "created_at": "2026-12-07T17:26:03Z",
+   "updated_at": "2026-12-07T17:26:03Z",
+   "expires_at": "2027-03-07T17:24:59Z",
+   "workflow_run": {
+    "id": 47878470341,
+    "repository_id": 1487378314,
+    "head_repository_id": 1487378314,
+    "head_branch": "main",
+    "head_sha": "ff17fefc9fa5d2485ab7420f8227360c62001857"
+   }
+  },
+  {
+   "id": 16086056984,
+   "node_id": "MDg6QXJ0aWZhY3QxNjA4NjA1Njk4NA==",
+   "name": "sbom-amd64",
+   "size_in_bytes": 16066,
+   "expired": false,
+   "digest": "sha256:020c84f282621019a1dff0c5a743b7ba0dc4f29be4dcdc228c0370c591570980",
+   "created_at": "2026-12-07T17:25:52Z",
+   "updated_at": "2026-12-07T17:25:52Z",
+   "expires_at": "2027-03-07T17:24:59Z",
+   "workflow_run": {
+    "id": 47878470341,
+    "repository_id": 1487378314,
+    "head_repository_id": 1487378314,
+    "head_branch": "main",
+    "head_sha": "ff17fefc9fa5d2485ab7420f8227360c62001857"
+   }
+  },
+  {
+   "id": 16086022073,
+   "node_id": "MDg6QXJ0aWZhY3QxNjA4NjAyMjA3Mw==",
+   "name": "image-scan-arm64",
+   "size_in_bytes": 43097,
+   "expired": false,
+   "digest": "sha256:62bacd5c1f45fe49a62e8ae7b8610851a4be2058b2b5255e4515d64d0b626845",
+   "created_at": "2026-12-07T17:25:53Z",
+   "updated_at": "2026-12-07T17:25:53Z",
+   "expires_at": "2027-03-07T17:24:59Z",
+   "workflow_run": {
+    "id": 47878470341,
+    "repository_id": 1487378314,
+    "head_repository_id": 1487378314,
+    "head_branch": "main",
+    "head_sha": "ff17fefc9fa5d2485ab7420f8227360c62001857"
+   }
+  },
+  {
+   "id": 16085448357,
+   "node_id": "MDg6QXJ0aWZhY3QxNjA4NTQ0ODM1Nw==",
+   "name": "sbom-arm64",
+   "size_in_bytes": 16069,
+   "expired": false,
+   "digest": "sha256:f99e9bac23cf4fa161dea8e55b344328d71fcd10d645ff4c90e449d77adeb937",
+   "created_at": "2026-12-07T17:25:57Z",
+   "updated_at": "2026-12-07T17:25:57Z",
+   "expires_at": "2027-03-07T17:24:59Z",
+   "workflow_run": {
+    "id": 47878470341,
+    "repository_id": 1487378314,
+    "head_repository_id": 1487378314,
+    "head_branch": "main",
+    "head_sha": "ff17fefc9fa5d2485ab7420f8227360c62001857"
+   }
+  },
+  {
+   "id": 16085423372,
+   "node_id": "MDg6QXJ0aWZhY3QxNjA4NTQyMzM3Mg==",
+   "name": "digests-amd64",
+   "size_in_bytes": 244,
+   "expired": false,
+   "digest": "sha256:b65f815c615dc924db37200467a4cc3418a85d58a75ddb5e026ee9cc77ee8445",
+   "created_at": "2026-12-07T17:25:52Z",
+   "updated_at": "2026-12-07T17:25:52Z",
+   "expires_at": "2026-12-08T17:25:52Z",
+   "workflow_run": {
+    "id": 47878470341,
+    "repository_id": 1487378314,
+    "head_repository_id": 1487378314,
+    "head_branch": "main",
+    "head_sha": "ff17fefc9fa5d2485ab7420f8227360c62001857"
+   }
+  }
+ ]
+}
