@@ -17,18 +17,21 @@ tasks:
     covers: [AC-237.5, AC-237.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: "`cplat system release wait`: step lines and one result (DONE, STOPPED, WAIT, TIMEOUT) with the report table"
     files: [scripts/cplat/sysrelease_wait.py, scripts/cplat/waitdetach.py]
     covers: [AC-237.6]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: "Diagnosis agent, the rule in the five coordinator prompts, `/system:release`, register, ADR, docs, versions and the rebaseline"
     files: [plugins/shared/agents/diagnose.md, plugins/system/commands/release.md, plugins/component/commands/release.md, plugins/component/commands/ship.md, plugins/system/commands/ship.md, plugins/instance/commands/promote.md, docs/rules/plugins/shared/agents/diagnose.yml, docs/rules/plugins/system/commands/release.yml, docs/rules/plugins/component/commands/release.yml, docs/rules/plugins/component/commands/ship.yml, docs/rules/plugins/system/commands/ship.yml, docs/rules/plugins/instance/commands/promote.yml, docs/rules/register.yml, docs/adr/README.md, docs/AGENTS.md, docs/USER-JOURNEY.md, plugins/shared/README.md, plugins/system/README.md, plugins/shared/.claude-plugin/plugin.json, plugins/component/.claude-plugin/plugin.json, plugins/system/.claude-plugin/plugin.json, plugins/instance/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, docs/changelog.d/237-system-release-and-diagnosis.added.md]
     covers: [AC-237.1, AC-237.2, AC-237.3, AC-237.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
 ---
 
 # Plan — 237 The coordinator diagnoses in a subagent and releases a system in one call

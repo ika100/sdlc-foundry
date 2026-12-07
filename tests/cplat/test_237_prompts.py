@@ -54,7 +54,7 @@ def test_the_system_release_command_exists_and_runs_the_two_verbs_ac_237_4():  #
     assert (ROOT / path).is_file(), f"{path} is missing"
     body = collapsed(prompt(path))
     assert re.search(r"cplat system release(?! wait)\b", body), "the start verb"
-    assert "cplat system release wait" in body, "the wait verb"
+    assert "cplat system release wait" in body, "the wait verb"  # interface: the verb name the command relays is its contract (AC-237.6)
     assert re.search(r"^description:", prompt(path), re.M)
 
 
