@@ -45,6 +45,7 @@ tasks:
     covers: [AC-235.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
 human_steps:
   - "After the release: run `cplat platform runs init <run-store>` once so the run store gets .github/workflows/cplat-tokens.yml, and renew RETRO_GH_TOKEN there (it is expired, #1262)"
   - "Consumer repos get tokens.yml with /platform:update"
