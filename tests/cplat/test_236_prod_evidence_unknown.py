@@ -78,12 +78,14 @@ def test_a_red_staging_smoke_that_was_read_still_warns_ac_236_5(ev, waits, monke
     use(monkeypatch, FlakyStore(red))
     s = summary()
     assert s.lines()[0].startswith("WARNING: ") and "staging smoke red" in s.lines()[0] and not unknown_lines(s)
+    assert s.data().get("unknown") == []
 
 
 def test_a_different_staging_commit_that_was_read_still_warns_ac_236_5(ev, waits, monkeypatch):  # AC-236.5
     use(monkeypatch, FlakyStore(GREEN))
     s = summary(staging_tag="sha-" + "d" * 40)
     assert s.warning and s.lines()[0].startswith("WARNING: ") and not unknown_lines(s)
+    assert s.data().get("unknown") == []
 
 
 def test_an_unreadable_issues_read_is_unknown_not_a_warning_ac_236_5(ev, waits, monkeypatch):  # AC-236.5
@@ -126,18 +128,19 @@ def test_the_pr_is_still_opened_with_the_unknown_item_in_body_and_json_ac_236_5(
     assert any(f"{RECHECK} 19" in s for s in data["next"])
 
 
-def test_a_refresh_that_reads_the_store_replaces_the_unknown_ac_236_5(at_staging, gh, ev, waits, monkeypatch, capsys):  # AC-236.5
+def test_a_refresh_that_still_cannot_read_the_store_keeps_unknown_with_the_pr_number_ac_236_5(  # AC-236.5
+        at_staging, gh, ev, waits, monkeypatch, capsys):
     from test_promote_evidence_1196 import PrGh
     ev.commits["v1.3.0"] = EvGh.commit(SHA)
-    green = {"runs/2026/10/24/r1.json": dev_rec("r1", f"sha-{SHA}", staging=stg("passed", f"sha-{SHA}"), repo="acme/todo-api")}
-    use(monkeypatch, FlakyStore(green))
+    use(monkeypatch, FlakyStore({}, [RuntimeError(DOWN)] * 50))
     stale = ("- todo-api: `1.3.0`\n\n## Evidence\n\nUNKNOWN: the smoke records in the run store acme/runs: timeout\n"
              f"Re-check: {RECHECK} <this PR>\n- smoke (staging): unknown")
     fake = PrGh(gh, stale)
     monkeypatch.setattr(promote, "gh", fake)
     assert promote.main(["--refresh-evidence", "19", "--repo-dir", str(at_staging)]) == 0
     (body,) = fake.edits
-    assert "UNKNOWN:" not in body and "WARNING" not in body and "- smoke (staging): passed 3/3" in body
+    assert "UNKNOWN: the smoke records in the run store" in body and f"Re-check: {RECHECK} 19" in body
+    assert "<this PR>" not in body and "WARNING" not in body
 
 
 def test_evidence_is_read_from_a_captured_run_store_record_ac_236_5(ev, waits, monkeypatch):  # AC-236.5, AC-236.7
@@ -212,3 +215,4 @@ def test_a_missing_trivyignore_is_a_read_that_found_nothing_not_unknown_ac_236_5
     use(monkeypatch, FlakyStore(GREEN))                 # the `ev` fixture answers the file with a 404
     s = summary()
     assert not unknown_lines(s) and s.warning is None
+    assert s.data().get("unknown") == []

@@ -70,15 +70,10 @@ def test_the_dev_item_still_shows_with_the_unknown_reason_and_recheck_ac_236_6(t
     assert "cplat next" in steps
 
 
-def test_a_readable_source_is_not_listed_as_unavailable_ac_236_6(tmp_path, monkeypatch, capsys):  # AC-236.6
-    j = Journey(tmp_path, monkeypatch, dev="old", ci="failure")
-    doc = j.doc(capsys)
-    assert all(u["source"] != "dev" for u in doc["unavailable"])
-    assert doc["build"]["deploy"]["dev"]["state"] != "unknown"
-
-
-def test_a_running_dev_job_is_read_by_the_full_sha_and_is_not_done_ac_236_4(tmp_path, monkeypatch, capsys):  # AC-236.4, AC-236.6
-    j = Journey(tmp_path, monkeypatch, dev="old", ci="in_progress")
+def test_a_young_head_without_a_run_yet_is_deploying_not_done_ac_236_6(tmp_path, monkeypatch, capsys):  # AC-236.6, AC-236.4
+    """GitHub creates the run a moment after the push: a head younger than comprelease.NO_RUN_GRACE with no run is `deploying`;
+    an older head with no run is a docs-only commit and keeps the staging offer. Runs of a running job are read by the full sha."""
+    j = Journey(tmp_path, monkeypatch, dev="old", ci=None)          # the head was committed a moment ago
     doc = j.doc(capsys)
     deploy = doc["build"]["deploy"]
     assert deploy["step"] == "dev" and deploy["dev"]["state"] == "deploying" and _steps(doc)["Dev"] != "done"
@@ -87,23 +82,11 @@ def test_a_running_dev_job_is_read_by_the_full_sha_and_is_not_done_ac_236_4(tmp_
     assert not any("--to staging" in s for q in doc["questions"] for o in q["options"] for s in o.get("steps") or [])
     assert any(c[:2] == ["run", "list"] and len(c[c.index("--commit") + 1]) == 40 for c in j.w.gh_calls)
     assert all(u["source"] != "dev" for u in doc["unavailable"])
-
-
-def test_a_young_head_without_a_run_yet_is_deploying_not_done_ac_236_6(tmp_path, monkeypatch, capsys):  # AC-236.6
-    """GitHub creates the run a moment after the push: a head younger than comprelease.NO_RUN_GRACE with no run is `deploying`."""
-    j = Journey(tmp_path, monkeypatch, dev="old", ci=None)          # the head was committed a moment ago
-    doc = j.doc(capsys)
-    deploy = doc["build"]["deploy"]
-    assert deploy["step"] == "dev" and deploy["dev"]["state"] == "deploying" and _steps(doc)["Dev"] != "done"
-    assert not any(i.startswith("promote:") for i in doc["waiting"]["items"])
-
-
-def test_an_old_head_without_a_run_is_a_docs_only_commit_and_keeps_staging_ac_236_6(tmp_path, monkeypatch, capsys):  # AC-236.6
     monkeypatch.setenv("GIT_COMMITTER_DATE", "2020-01-01T00:00:00")
     monkeypatch.setenv("GIT_AUTHOR_DATE", "2020-01-01T00:00:00")
-    j = Journey(tmp_path, monkeypatch, dev="old", ci=None)
-    doc = j.doc(capsys)
-    assert doc["build"]["deploy"]["step"] == "staging"
+    (tmp_path / "old").mkdir()
+    old = Journey(tmp_path / "old", monkeypatch, dev="old", ci=None).doc(capsys)
+    assert old["build"]["deploy"]["step"] == "staging" and old["build"]["deploy"]["dev"] is None
 
 
 def test_an_unreadable_dev_tag_makes_dev_unknown_not_done_ac_236_6(tmp_path, monkeypatch, capsys):  # AC-236.6

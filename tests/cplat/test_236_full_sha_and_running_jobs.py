@@ -32,8 +32,9 @@ def test_resolve_commit_returns_the_full_sha_for_branch_and_tag_ac_236_4(world):
 
 
 def test_a_ref_nobody_knows_is_refused_at_once_ac_236_4(world, capsys):  # AC-236.4
-    rc, out = world.wait(capsys, "--commit", "no-such-ref")
-    assert rc == 1 and "UNKNOWN" not in out
+    rc, out = world.wait(capsys, "--commit", "no-such-ref", "--json")
+    d = json.loads(out)
+    assert rc == 1 and d["verdict"] == "no_commit" and "UNKNOWN" not in " ".join(d["lines"])
 
 
 def test_a_failed_commit_lookup_is_unknown_not_a_missing_commit_ac_236_4(world, capsys):  # AC-236.4

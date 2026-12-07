@@ -79,9 +79,9 @@ def test_a_tag_run_list_that_cannot_be_read_gives_unknown_ac_236_1(world, capsys
 
 def test_a_read_that_worked_and_found_no_run_is_still_no_run_ac_236_1(world, capsys):  # AC-236.1
     world.runs = []
-    rc, out = world.wait(capsys)
-    assert rc == 1 and "NO RUN:" in out and "UNKNOWN" not in out
-
+    rc, out = world.wait(capsys, "--commit", world.sha, "--json")
+    d = json.loads(out)
+    assert rc == 1 and d["verdict"] == "no_run" and any(ln.startswith("NO RUN:") for ln in d["lines"])
 
 def test_the_jobs_of_a_run_that_cannot_be_read_give_unknown_ac_236_1(world, capsys):  # AC-236.1
     world.fail["run view"] = "HTTP 502"
