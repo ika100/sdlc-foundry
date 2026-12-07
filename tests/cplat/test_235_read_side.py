@@ -192,12 +192,13 @@ def test_an_expiring_token_is_shown_in_the_first_group_with_its_fix(world, monke
     doc = world.doc(capsys)
     assert doc["waiting"]["group"] == "stopped" and doc["waiting"]["items"] == [f"token:{SLUG}:GITOPS_TOKEN"]
     screen = doc["screen"]
+    joined = re.sub(r"\s*\n\s*", " ", screen)  # the screen wraps at 80 columns (AC-192.9)
     assert re.search(r"1 platform tokens? must be renewed\.", screen)
     assert "! GITOPS_TOKEN expires on 2026-11-20 (6 days left)" in screen
-    assert f"Fix: {s.tokens().needs('GITOPS_TOKEN', SLUG)}, then: gh secret set GITOPS_TOKEN -R {SLUG}" in screen
+    assert f"Fix: {s.tokens().needs('GITOPS_TOKEN', SLUG)}, then: gh secret set GITOPS_TOKEN -R {SLUG}" in joined
     assert f"Issue: https://github.com/{SLUG}/issues/7" in screen
     assert "run stopped" not in screen and "runs stopped" not in screen
-    assert "Your part: renew the token (a new fine-grained token, then gh secret set), or put it off." in screen
+    assert "Your part: renew the token (a new fine-grained token, then gh secret set), or put it off." in joined
 
 
 def test_a_rejected_token_is_shown_with_its_status(world, monkeypatch, capsys):  # AC-235.7
