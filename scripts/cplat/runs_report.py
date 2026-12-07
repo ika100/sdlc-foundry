@@ -355,7 +355,6 @@ def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buf
         "buffered": buffered,
         "usage": runs_usage_report.aggregate_usage(kept),
         "pr_wait": aggregate_pr_wait(kept),
-        "pr_wait_outcome": aggregate_pr_wait_outcome(kept),
         "unclassified": aggregate_unclassified(kept),
     }
     out["unattended_ships"] = aggregate_unattended(kept)
@@ -365,6 +364,7 @@ def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buf
                                              tzinfo=datetime.timezone.utc)
     out["chains"] = runs_chains.aggregate_chains(kept, window_start=window_start)
     out["classified_spend_share"] = aggregate_classified_spend(kept)
+    out["pr_wait_outcome"] = aggregate_pr_wait_outcome(kept)   # AC-238.8 appends the key last
     validation = aggregate_validation(kept)
     if validation["rules"]:   # spec 103: only when a run recorded a validation section
         out["validation"] = validation
