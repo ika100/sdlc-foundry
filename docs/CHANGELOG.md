@@ -6,6 +6,36 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.36.0] - 2026-12-07
+
+### Added
+
+**A cluster repo can declare an operator or its secret store as provided outside the repo (#233).** List `- <op>: {external: "<x.y.z>"}` (or `operators.<op>: {external: ...}` in a cluster's exception file) and `secretStore: {name, external: true}`: render writes nothing for it, `check` compares the stated version with the pinned chart version, and bootstrap, promotion and `/platform:update` never install, change or remove it. See [Operators and secret stores provided outside the repo](CLUSTERS.md#operators-and-secret-stores-provided-outside-the-repo) and [ADR-140](adr/140-cluster-operators-provided-outside-the-repo.md). A repo that declares nothing external renders as before. Update the plugins (`/plugin marketplace update`).
+
+### Changed
+
+**`cplat cluster add` adds the operators a system needs in the same PR (#1180).** When the only failures of the cluster check were operators that `cluster.yaml` does not list, `cluster add` stopped, and the fix cost its own PR because the command refuses a dirty tree. Now the dry run says `will also add operators: <names>` and the PR adds them to `operators` in `cluster.yaml` together with the system. Any other failure still stops the command with nothing changed.
+
+### Fixed
+
+A unit's git step that fails on a stale `index.lock` no process holds (older than 30 s) now removes the lock, logs it and runs once more, instead of stalling until someone removes it by hand (#1155).
+Caused by: unknown
+
+**`cplat cluster add` refuses before opening a PR whose CI cannot pass, and `cluster new` prints the token link (#1181).** `cluster add` opened its PR without checking the `SYSTEMS_TOKEN` secret, so the PR's `check (registered systems)` job failed and the run stalled until a token was made by hand. Now `cluster add` (dry run and real run) lists the cluster repo's secrets and, when `SYSTEMS_TOKEN` is missing, stops with nothing changed and prints the fix: a prefilled fine-grained token link, the repositories to select and the `gh secret set` command. `cluster new` prints the same link in its next steps.
+Caused by: unknown
+
+**The scripted test clock no longer moves when another thread sleeps (#1237).** A daemon thread left running by an earlier test advanced the shared fake clock by a runner-speed-dependent amount, so the wedged-controller test of #1168 failed on main CI. Only the thread that made the clock moves it now; this changes tests only.
+Caused by: unknown
+
+**Issue triage no longer treats a PR that only mentions an issue as its fix (#1257).** `cplat issue triage batch` listed an open issue under "Already handled" as "fixed by #N" when any merged PR named it, so a journey record that listed open issues hid them from triage. Now only a merged PR that closes the issue counts: GitHub's closing-issues link or a closing keyword (`Fixes #N`) in its title or body.
+Caused by: none
+
+The release check no longer fails when a fixed entry's `Caused by:` line sits after a blank line, and pr-check refuses that blank line in a new fragment (#1277). Two such fragments made the 5.36.0 check report `Caused by: unknown repeats a paragraph`.
+Caused by: unknown
+
+The security audit reads only the exported lock file (spec 229). The Java and .NET audits scan only the git-tracked `pom.xml` and `packages.lock.json` files, so an untracked virtualenv or `node_modules` can no longer produce findings. Python, Java and .NET fail with one line when their lock is unreadable or out of date (`uv export --locked`, `dotnet restore --locked-mode`), and `cplat deps findings` and `cplat deps patch` reject a finding for a package outside the lock instead of bumping it. `/platform:update` brings the new recipes.
+Caused by: unknown
+
 ## [5.35.1] - 2026-12-06
 
 ### Fixed

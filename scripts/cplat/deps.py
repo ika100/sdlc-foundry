@@ -1,6 +1,7 @@
 """`cplat deps`: fixable dependency findings of a red security gate are patched by the run (spec 095, ADR-034).
 
-  cplat deps findings [--json] [--dir D]    the findings that turn the security gate red, one line per package
+  cplat deps findings [--json] [--dir D]    the findings that turn the security gate red, one line per package;
+                                            a package outside the lock file is an error (spec 229)
   cplat deps patch [--dir D]                bump every fixable package, re-run the gates, commit or revert (exit 0, 3 escalate, 4 not ours)
   cplat deps report [--body-file F] [--update-pr] [--dir D]    the PR-body section of the run's patched bumps
 
@@ -31,6 +32,11 @@ STATE_FILE = "cplat-deps.json"
 REPORT_FILE = "cplat-deps-report.json"
 SECTION = "## Dependency patches"
 HINT = "/platform:update adds the deps recipes"
+LOCK_HINT = "run /platform:update: it brings the audit recipes that read only the lock file"
+
+
+class OutsideLock(PlatformError):
+    """A finding names a package the repo's lock file does not hold: the audit read more than the lock (spec 229)."""
 
 
 # ---------------- seams (tests replace these) ----------------
@@ -117,7 +123,11 @@ def findings(repo: Path) -> list[Finding]:
         text = out.read_text()
     except OSError:
         raise PlatformError("deps-findings failed: the recipe wrote no report", hint=HINT) from None
-    return deps_parse.group(deps_parse.parse(TOOLS[shape], text, deps_parse.declared(shape, repo)))
+    parsed = deps_parse.parse(TOOLS[shape], text, deps_parse.declared(shape, repo))
+    outside = deps_parse.outside_lock(shape, repo, parsed)
+    if outside:
+        raise OutsideLock(f"deps-findings failed: {outside[0]} is not in the lock file; the audit read more than the lock", hint=LOCK_HINT)
+    return deps_parse.group(parsed)
 
 
 def _finding_line(f: Finding) -> str:
@@ -270,6 +280,8 @@ def _cmd_patch(ns: argparse.Namespace) -> int:
                 if red and red[0] == "security":
                     try:
                         new = findings(repo)
+                    except OutsideLock:
+                        raise
                     except PlatformError:
                         new = None
             except BaseException as e:

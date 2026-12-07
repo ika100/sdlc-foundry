@@ -15,10 +15,8 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | Spec | Priority | Status | Criteria | Tracks |
 |---|---|---|---|---|
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
-| [229-security-audit-checks-only-the-exported](specs/229-security-audit-checks-only-the-exported/spec.md) — Security audit checks only the exported lock file | P1 | approved | 4 | #1046 |
 | [230-pre-freeze-acceptance-test-check-test](specs/230-pre-freeze-acceptance-test-check-test/spec.md) — Pre-freeze acceptance-test check; test-diff approves added tests | P1 | approved | 6 | #1046 |
 | [231-contract-checks-accept-framework-native](specs/231-contract-checks-accept-framework-native/spec.md) — Contract checks accept framework-native 422 shape | P1 | approved | 8 | #1046 |
-| [233-cluster-operators-provided-outside-the](specs/233-cluster-operators-provided-outside-the/spec.md) — Cluster operators provided outside the cluster repo | P1 | approved | 8 |  |
 | [235-platform-tokens-warn-before-they-expire](specs/235-platform-tokens-warn-before-they-expire/spec.md) — Platform tokens warn before they expire and name themselves on a 401 | P1 | approved | 8 | #1262 |
 | [236-gates-answer-from-structured-data-and](specs/236-gates-answer-from-structured-data-and/spec.md) — Gates answer from structured data and say UNKNOWN instead of guessing | P1 | approved | 8 | #1263 |
 | [237-the-coordinator-diagnoses-in-a-subagent](specs/237-the-coordinator-diagnoses-in-a-subagent/spec.md) — The coordinator diagnoses in a subagent and releases a system in one call | P1 | approved | 8 | #1264 |
@@ -218,7 +216,9 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [225-reader-docs-whose-samples-run-and-that](specs/225-reader-docs-whose-samples-run-and-that/spec.md) — Reader docs whose samples run and that read well | P1 | done | 12 |  |
 | [227-cluster-extras-hand-written-argo-cd](specs/227-cluster-extras-hand-written-argo-cd/spec.md) — Cluster extras (hand-written Argo CD applications) in a cluster repo | P1 | done | 9 |  |
 | [228-external-components-set-namespace-and](specs/228-external-components-set-namespace-and/spec.md) — External components set namespace and CRDs per environment | P1 | done | 9 |  |
+| [229-security-audit-checks-only-the-exported](specs/229-security-audit-checks-only-the-exported/spec.md) — Security audit checks only the exported lock file | P1 | done | 4 | #1046 |
 | [232-accepted-vulnerabilities-at-release](specs/232-accepted-vulnerabilities-at-release/spec.md) — Accepted vulnerabilities at release | P1 | done | 8 | #1224 |
+| [233-cluster-operators-provided-outside-the](specs/233-cluster-operators-provided-outside-the/spec.md) — Cluster operators provided outside the cluster repo | P1 | done | 8 |  |
 | [234-unattended-runs-settle-guard-tests-and](specs/234-unattended-runs-settle-guard-tests-and/spec.md) — Unattended runs settle guard tests and missing dependencies and record why they stop | P1 | done | 8 | #1261 |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |

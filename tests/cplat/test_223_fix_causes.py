@@ -257,3 +257,9 @@ def test_the_released_entry_keeps_the_cause_line_ac_223_3():  # AC-223.3
     entry = found[0]
     assert entry.strip().splitlines()[-1] == "Caused by: #812"
     assert fixcause.parse_cause(entry).prs == (812,)
+
+
+def test_form_error_refuses_a_blank_line_before_the_cause_line():
+    import fixcause
+    err = fixcause.form_error(f"{FRAG}/1-a.fixed.md", FIXED + "\nCaused by: unknown\n")
+    assert err and "without a blank line" in err
