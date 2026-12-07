@@ -267,10 +267,12 @@ def apply(rows: list[tuple[str, str, str]], sc: Scope, root: Path,
           files: list[str] | None = None) -> tuple[list[tuple[str, str, str]], int]:
     """Relabel `quiet_red.classify`'s rows for the scope and compute the exit code (`files`: the run's test files)."""
     import quiet_red
+    import red_guard
     out: list[tuple[str, str, str]] = []
     judged_rows: list[str] = []
     ok = bool(rows)
     base: list[str | None] = []
+    guard_ids = red_guard.guards(red_guard.specs(root, sc.spec_id))
     for node, cls, why in rows:
         file, _, test = node.partition("::")
         path = _test_file(root, file, files or [])
@@ -280,10 +282,14 @@ def apply(rows: list[tuple[str, str, str]], sc: Scope, root: Path,
                 base.append(base_commit(root))
             ids = set() if base[0] and unchanged_since(root, path, test, base[0]) else test_criteria(path, test, sc.number, sc.active)
         if ids & sc.changed:
+            cls = red_guard.label(cls, ids, guard_ids)
             out.append((node, cls, why))
             if cls != quiet_red.SKIPPED:
                 judged_rows.append(cls)
-                ok = ok and cls == quiet_red.MISSING
+                ok = ok and red_guard.counts(cls)
+        elif red_guard.MISSING_DEPENDENCY in cls:      # the environment is at fault, not the built code
+            out.append((node, cls, why))
+            ok = False
         elif cls == quiet_red.PASSES:
             named = ", ".join(sort_ids(ids)) if ids else f"no criterion of {sc.number}"
             out.append((node, f"{NOT_JUDGED}: {named} unchanged)", ""))

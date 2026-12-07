@@ -51,6 +51,7 @@ import spec as specmod
 import triage_task
 from core import PlatformError
 
+from escalation_noise import clean
 from detached import CPLAT, UV_SCRIPT, cplat_cmd, ephemeral, refuse_ephemeral  # noqa: F401  (#1148: shared by every detach)
 
 MAX_STARTS = 2                      # a unit whose process ended unfinished is started once more; a second end is stuck
@@ -573,7 +574,7 @@ def _classify(repo: Path, unit: dict) -> Obs:
         if pr and pr["state"] == "OPEN":
             return Obs("done", pr=pr["url"])
         if ended:
-            return Obs("escalate", cause="decision", reason=f"the draft run ended without a pull request: {said or _one_line(text) or 'no message'}")
+            return Obs("escalate", cause="decision", reason=clean(f"the draft run ended without a pull request: {said or _one_line(text) or 'no message'}"))
         return Obs("restart")
     if unit["kind"] == "ship":
         st = _ship_state(wt) or {}
@@ -593,7 +594,7 @@ def _classify(repo: Path, unit: dict) -> Obs:
             return Obs("done", pr=pr["url"])
         if pr and pr["state"] == "OPEN":
             return Obs("paused") if ds.stop_path(wt).exists() else Obs("land", pr=pr["url"])
-        return Obs("escalate", cause="decision", reason=f"the fix run ended without a pull request: {said or _one_line(text) or 'no message'}")
+        return Obs("escalate", cause="decision", reason=clean(f"the fix run ended without a pull request: {said or _one_line(text) or 'no message'}"))
     return Obs("restart")
 
 

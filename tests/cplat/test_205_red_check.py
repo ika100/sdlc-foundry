@@ -220,11 +220,13 @@ def test_a_missing_third_party_package_is_a_test_error_naming_the_dev_dependency
     world.put("tests/test_red.py", "def test_a():\n    import testcontainers_956  # noqa: F401\n")
     world.put("tests/test_top.py", "import testcontainers_956.postgres\n\n\ndef test_b():\n    assert True\n")
     rc, judged, _ = red(capsys, "tests/test_red.py")
-    assert by_name(judged)["test_a"] == ("test error", "testcontainers_956 is not installed: add it to the dev dependencies")
+    assert by_name(judged)["test_a"] == ("test error (missing dependency: package testcontainers_956)",
+                                         "testcontainers_956 is not installed: add it to the dev dependencies")
     assert rc == 1
     rc, judged, _ = red(capsys, "tests/test_top.py")                          # at collection too
     assert by_name(judged, "tests/test_top.py")["test_b"] == (
-        "test error", "testcontainers_956 is not installed: add it to the dev dependencies")
+        "test error (missing dependency: package testcontainers_956)",
+        "testcontainers_956 is not installed: add it to the dev dependencies")
     assert rc == 1
 
 
@@ -232,7 +234,8 @@ def test_own_code_importing_a_missing_package_is_a_test_error_ac_205_5(world, ca
     world.put("pkg/store.py", "import testcontainers_956  # noqa: F401\n")
     world.put("tests/test_red.py", "def test_a():\n    import pkg.store  # noqa: F401\n")
     rc, judged, _ = red(capsys, "tests/test_red.py")
-    assert by_name(judged)["test_a"] == ("test error", "testcontainers_956 is not installed: add it to the dev dependencies")
+    assert by_name(judged)["test_a"] == ("test error (missing dependency: package testcontainers_956)",
+                                         "testcontainers_956 is not installed: add it to the dev dependencies")
     assert rc == 1
 
 
@@ -380,5 +383,6 @@ def test_a_third_party_name_stays_not_installed_with_a_plan_1062(world, capsys, 
     world.put("tests/test_red.py", "def test_a():\n    import testcontainers_1062  # noqa: F401\n")
     plan_files(monkeypatch, "scripts/cplat/e2e_gate_1062.py")
     rc, judged, _ = red(capsys, "tests/test_red.py")
-    assert by_name(judged)["test_a"] == ("test error", "testcontainers_1062 is not installed: add it to the dev dependencies")
+    assert by_name(judged)["test_a"] == ("test error (missing dependency: package testcontainers_1062)",
+                                         "testcontainers_1062 is not installed: add it to the dev dependencies")
     assert rc == 1
