@@ -17,6 +17,7 @@ tasks:
     covers: [AC-238.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Runs report pr-wait outcome share and p90
     files: [scripts/cplat/runs_report.py]
