@@ -38,6 +38,7 @@ tasks:
     covers: [AC-236.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: "scanresult.py: find, download and read the run's Trivy JSON; blocking findings; pre-change template"
     files: [scripts/cplat/scanresult.py]
