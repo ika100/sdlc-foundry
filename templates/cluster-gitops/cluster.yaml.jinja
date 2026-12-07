@@ -16,17 +16,21 @@ org: {{ github_org }}
 
 # Cluster-level operators to install, in this order. The allowed names are the operators of the platform's versions table
 # (cloudnative-pg, external-secrets, kyverno, seaweedfs). `devbox run check` tells you which ones the registered systems need.
+# An operator you run outside this repo is listed as `- <op>: {external: "<x.y.z>"}` (quote the version): render writes nothing for it.
 operators: [{{ operators | replace(',', ', ') }}]
 
 # Optional, only with external-secrets in operators: the ClusterSecretStore systems read their secrets from.
+# `secretStore: {name: platform-secrets, external: true}` says you provide it outside this repo (no `provider` with it).
 {% if secret_store -%}
 secretStore:
   name: {{ secret_store }}
 #   provider: {vault: {...}}          # one External Secrets provider block; default: the Kubernetes provider over the secrets-store namespace
+#   external: true                    # instead of provider: the store is provided outside this repo (render writes none)
 {%- else -%}
 #   secretStore:
 #     name: platform-secrets          # default platform-secrets
 #     provider: {vault: {...}}        # one External Secrets provider block; default: the Kubernetes provider over the secrets-store namespace
+#   secretStore: {name: platform-secrets, external: true}   # provided outside this repo: render writes no store
 {%- endif %}
 
 # Optional: several clusters in this one repo, in upgrade order (the first one takes a new platform release first). Each listed

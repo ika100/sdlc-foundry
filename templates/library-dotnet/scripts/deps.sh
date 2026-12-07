@@ -14,8 +14,31 @@ cmd="${1:-}"
 
 skip=(--skip-dirs .devbox --skip-dirs '**/bin' --skip-dirs '**/obj')
 
+stage=""
+
+# Spec 229: the scan reads a staging directory holding only the git-tracked lock files, never the working tree.
+lock_stage() { # $1 = recipe name; sets $stage, or fails with one line naming the lock file
+  local recipe="$1" f
+  stage="$(mktemp -d)"
+  trap 'rm -rf "$stage"' EXIT
+  while IFS= read -r -d '' f; do
+    case "$f" in bin/*|obj/*|*/bin/*|*/obj/*) continue ;; esac
+    mkdir -p "$stage/$(dirname "$f")"
+    cp "$f" "$stage/$f"
+  done < <(git ls-files -z -- ':(glob)**/packages.lock.json' 2>/dev/null)
+  if [ -z "$(find "$stage" -name packages.lock.json -print -quit)" ]; then
+    echo "$recipe: packages.lock.json: read failed (none tracked by git)" >&2
+    exit 1
+  fi
+  dotnet restore --locked-mode >&2 || {
+    echo "$recipe: packages.lock.json: dotnet restore --locked-mode failed (out of date with the project files)" >&2
+    exit 1
+  }
+}
+
 audit() {
-  trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "${skip[@]}" .
+  lock_stage audit
+  trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "${skip[@]}" "$stage"
 }
 
 findings() {
@@ -25,7 +48,8 @@ findings() {
     exit 2
   fi
   rm -f "$out"
-  trivy fs --scanners vuln --format json --output "$out" "${skip[@]}" . >&2
+  lock_stage deps-findings
+  trivy fs --scanners vuln --format json --output "$out" "${skip[@]}" "$stage" >&2
   [ -s "$out" ] || { echo "deps-findings: trivy wrote no report" >&2; exit 1; }
 }
 

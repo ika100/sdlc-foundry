@@ -20,7 +20,7 @@ None of the excluded work was added: no GitHub App, no automatic renewal, one re
 
 ## Deviations from the plan
 
-- `docs/adr/143-platform-tokens-checked-by-their-holder.md` and `docs/adr/README.md`: in no task's `files`, but the design names this ADR. Acceptable.
+- `docs/adr/145-platform-tokens-checked-by-their-holder.md` and `docs/adr/README.md`: in no task's `files`, but the design names this ADR. Acceptable.
 - `tests/cplat/test_retro_setup.py`: changed for the second put `runs init` now makes (AC-235.1 asks for it); the code it tests is unchanged. Acceptable.
 - Contract: the SERVICE_REPOS_READ_TOKEN and ALERTS_TOKEN doctor fixes still come from `doctor.SERVICE_REPOS_TOKEN_FIX`/`ALERTS_TOKEN_FIX` (`scripts/cplat/doctor.py:915,939`), not from `tokens.fix` as the design says. The wording is the same (`test_the_fix_text_keeps_todays_wording`). Acceptable, but the text now exists twice.
 - Cosmetic: `scripts/cplat/retro.py:279` reads `ap =argparse...` (missing space). Acceptable.

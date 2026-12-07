@@ -25,4 +25,5 @@ After phase `plan`, `/system:ship` runs `cplat system ship drive`, a detached dr
 | `/system:spec <desc>` · `approve <id>` · `--amend <id> <change>` | System spec in `docs/specs/<NNN>-<slug>/spec.md`; asks you its open questions and for approval |
 | `/system:spec [--all\|show <id>\|done <id> <repo>\|abandon <id>]` | System specs and plan progress |
 | `/system:plan <id>` | Planner, then `docs/plan/<spec_id>.md` validated by `plan-check` (every criterion assigned, topo order), then hand-off |
+| `/system:release` | Release every component of the system in parallel, each in its own clone, through `cplat system release` and `cplat system release wait`; one report (spec 237) |
 | `/system:ship <id> [--max N] [--context C]` | Unattended: spec and plan PR merged on green, then every repo through its own `/component:ship` in plan order, until `dev` runs every build with passing smoke |

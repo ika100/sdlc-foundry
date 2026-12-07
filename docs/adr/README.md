@@ -138,4 +138,9 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [137](137-themed-diagrams-inlined-at-build.md) | Diagrams are committed SVGs using theme variables, inlined into the page at build time; no view-time renderer |
 | [138](138-rendered-model-configmap.md) | render.py also writes the whole schema 2 model as ConfigMap ai-ops/ai-ops-model, built by a port held equal to cplat model show --json by test; it extends ADR-063 decision 2 |
 | [139](139-cluster-repo-extras-and-the-rendered-tree.md) | A cluster repo holds hand-written Argo CD applications per cluster (extras) beside its generated tree rendered/, synced by a platform-extras root; promotion leaves them alone |
-| [143](143-platform-tokens-checked-by-their-holder.md) | Platform tokens are checked daily by the repo that holds them, via cplat tokens check filing one platform-token issue per secret |
+| [140](140-cluster-operators-provided-outside-the-repo.md) | A cluster repo may declare an operator or its secret store as provided outside the repo; render writes nothing for it, check counts it present at its stated version, and no platform tool installs, changes or removes it |
+| [141](141-guard-criteria-pass-at-red-time.md) | A criterion ending with (guard) keeps existing behaviour: its tests must pass at red time |
+| [142](142-red-missing-dependency-gets-one-dependency-task.md) | A red test that errors on a missing package, fixture or executable gets one dependency task, then escalates as environment |
+| [143](143-audit-reads-only-the-lock.md) | A dependency audit reads only the git-tracked lock files; cplat rejects a finding outside them |
+| [144](144-the-coordinator-diagnoses-in-a-subagent.md) | A coordinator hands a failed cplat step to one read-only Sonnet diagnose agent and acts on its verdict |
+| [145](145-platform-tokens-checked-by-their-holder.md) | Platform tokens are checked daily by the repo that holds them, via cplat tokens check filing one platform-token issue per secret |

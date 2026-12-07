@@ -28,6 +28,8 @@ import shlex
 import shutil
 import signal
 import subprocess
+import sys
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -49,6 +51,7 @@ import spec as specmod
 import triage_task
 from core import PlatformError
 
+from escalation_noise import clean
 from detached import CPLAT, UV_SCRIPT, cplat_cmd, ephemeral, refuse_ephemeral  # noqa: F401  (#1148: shared by every detach)
 
 MAX_STARTS = 2                      # a unit whose process ended unfinished is started once more; a second end is stuck
@@ -105,8 +108,44 @@ def gh(args: list[str], *, cwd: Path | str) -> str | None:   # tests replace thi
     return p.stdout if p.returncode == 0 else None
 
 
+STALE_LOCK_SECONDS = 30.0   # #1155: a younger lock may belong to a git process that is about to finish
+_LOCK_PATH = re.compile(r"Unable to create '([^']*index\.lock)'")
+
+
+def _lock_held(lock: Path) -> bool:
+    """True while a process has the lock file open (`lsof`); without `lsof` the lock counts as held, so nothing live is touched."""
+    try:
+        p = subprocess.run(["lsof", "--", str(lock)], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return bool(p.stdout.strip())
+
+
+def _stale_lock(said: str) -> Path | None:
+    """The `index.lock` a failed git call names when it is older than STALE_LOCK_SECONDS and no process holds it."""
+    m = _LOCK_PATH.search(said)
+    if not m:
+        return None
+    lock = Path(m.group(1))
+    try:
+        age = time.time() - lock.stat().st_mtime
+    except OSError:
+        return None
+    return lock if age >= STALE_LOCK_SECONDS and not _lock_held(lock) else None
+
+
 def git(args: list[str], *, cwd: Path | str, check: bool = True) -> str:
-    return core.run(["git", *args], cwd=cwd, check=check).stdout.strip()
+    """Run git. A call that fails on a stale `index.lock` (#1155) removes that lock, says so and runs once more."""
+    p = core.run(["git", *args], cwd=cwd, check=False)
+    lock = _stale_lock(p.stderr or "") if p.returncode != 0 else None
+    if lock:
+        lock.unlink(missing_ok=True)
+        print(f"dispatch: removed the stale {lock} (no process holds it); running `git {' '.join(args)}` again", file=sys.stderr, flush=True)
+        p = core.run(["git", *args], cwd=cwd, check=False)
+    if p.returncode != 0 and check:
+        detail = " | ".join(x.strip() for x in ((p.stderr or ""), (p.stdout or "")) if x.strip())
+        raise PlatformError(f"`git {' '.join(args[:4])}` failed (exit {p.returncode}): {detail}")
+    return p.stdout.strip()
 
 
 def alive(pid: int | None) -> bool:
@@ -282,9 +321,33 @@ def _ref_exists(repo: Path, ref: str) -> bool:
     return core.run(["git", "rev-parse", "--verify", "-q", ref], cwd=repo, check=False).returncode == 0
 
 
+def _merged_branch(repo: Path, ref: str, branch: str) -> bool:
+    """#1292: `ref` (a branch tip) adds nothing to `origin/main`: it is contained in it, every commit is on it by content, or a merged
+    pull request had exactly this tip as its head (a squash merge leaves the branch and its commits behind). Such a branch is not work in
+    progress."""
+    if core.run(["git", "merge-base", "--is-ancestor", ref, "origin/main"], cwd=repo, check=False).returncode == 0:
+        return True
+    cherry = git(["cherry", "origin/main", ref], cwd=repo, check=False)
+    if not any(line.startswith("+") for line in cherry.splitlines()):
+        return True
+    pr = unit_pr(repo, branch)
+    return bool(pr and pr.get("state") == "MERGED" and pr.get("headRefOid") == git(["rev-parse", ref], cwd=repo, check=False))
+
+
+def _drop_merged_fix_branch(repo: Path, branch: str) -> None:
+    """A fix branch of an earlier, merged attempt (a reopened issue) is deleted, locally and on the remote, so the new unit starts at
+    `origin/main` and its PR holds only the new attempt."""
+    git(["fetch", "-q", "origin", "main", branch], cwd=repo, check=False)
+    if _ref_exists(repo, f"refs/heads/{branch}") and _merged_branch(repo, f"refs/heads/{branch}", branch):
+        git(["branch", "-D", branch], cwd=repo, check=False)
+    if _ref_exists(repo, f"refs/remotes/origin/{branch}") and _merged_branch(repo, f"refs/remotes/origin/{branch}", branch):
+        git(["push", "-q", "origin", "--delete", branch], cwd=repo, check=False)
+        git(["update-ref", "-d", f"refs/remotes/origin/{branch}"], cwd=repo, check=False)
+
+
 def _worktree(repo: Path, slug: str, cand, branch: str) -> tuple[Path, bool]:
     """The unit's worktree on its branch: an existing one is reused, a new one starts from the draft's PR branch, the remote branch
-    of the unit, else `origin/main`. Returns (path, created)."""
+    of the unit, else `origin/main`; a fix branch whose work is already merged is dropped first (#1292). Returns (path, created)."""
     path = ds.worktree_path(slug, cand.key)
     if path.is_dir() and _registered(repo, path):
         return path, False
@@ -292,6 +355,8 @@ def _worktree(repo: Path, slug: str, cand, branch: str) -> tuple[Path, bool]:
     if path.exists():
         shutil.rmtree(path, ignore_errors=True)
     path.parent.mkdir(parents=True, exist_ok=True)
+    if cand.kind == "fix":
+        _drop_merged_fix_branch(repo, branch)
     if _ref_exists(repo, f"refs/heads/{branch}"):
         git(["worktree", "add", str(path), branch], cwd=repo)
         return path, False
@@ -535,7 +600,7 @@ def _classify(repo: Path, unit: dict) -> Obs:
         if pr and pr["state"] == "OPEN":
             return Obs("done", pr=pr["url"])
         if ended:
-            return Obs("escalate", cause="decision", reason=f"the draft run ended without a pull request: {said or _one_line(text) or 'no message'}")
+            return Obs("escalate", cause="decision", reason=clean(f"the draft run ended without a pull request: {said or _one_line(text) or 'no message'}"))
         return Obs("restart")
     if unit["kind"] == "ship":
         st = _ship_state(wt) or {}
@@ -555,7 +620,7 @@ def _classify(repo: Path, unit: dict) -> Obs:
             return Obs("done", pr=pr["url"])
         if pr and pr["state"] == "OPEN":
             return Obs("paused") if ds.stop_path(wt).exists() else Obs("land", pr=pr["url"])
-        return Obs("escalate", cause="decision", reason=f"the fix run ended without a pull request: {said or _one_line(text) or 'no message'}")
+        return Obs("escalate", cause="decision", reason=clean(f"the fix run ended without a pull request: {said or _one_line(text) or 'no message'}"))
     return Obs("restart")
 
 
@@ -715,12 +780,28 @@ def _note(unit: dict, reason: str) -> str:
     return f"{ESCALATION_MARK}\n{reason}\nLog: {_log_of(unit)}\nRemove the label {NEEDS_DECISION} to let cplat dispatch try again."
 
 
+_ASKS_A_PERSON = re.compile(
+    r"\b(?:the (?:coordinator|user|maintainer|owner|person) (?:must|needs? to|should|has to)"
+    r"|(?:a person|someone|you) (?:must|needs? to|should)"
+    r"|(?:please |must |needs? to |to be )(?:dismiss|approve|decide|renew|choose|confirm|answer)\w*"
+    r"|needs? (?:a|your|the user's) decision)", re.I)
+
+
+def _cause_for(reason: str, cause: str | None) -> str | None:
+    """A stop whose reason asks a person to choose or act is a `decision`, whatever vague cause the session gave."""
+    if cause in (None, "", "environment", "unknown") and _ASKS_A_PERSON.search(reason):
+        return "decision"
+    return cause
+
+
 def escalate(repo: Path, slug: str, unit: dict, reason: str, cause: str | None, *, run: str | None = None, event: str = "escalated",
              pr: str | None = None, status: str = "escalated") -> Step:
     """Release the claim, label the issue (a spec: each open tracked issue) `needs-decision` with the reason and the log path, finish the
     run record `escalated`, add the event and free the slot; the worktree stays. Without an open issue the item is held in the state."""
     repo = Path(repo)
     reason = reason.strip() or "the run escalated"
+    if status != "stuck":
+        cause = _cause_for(reason, cause)
     if stale := dispatch_platform.note(repo):
         reason = f"{reason}\n{stale}"
     open_issues = _open_issues(repo, _issues_of(unit))

@@ -1,4 +1,4 @@
-# ADR-143: Platform tokens checked by their holder
+# ADR-145: Platform tokens checked by their holder
 
 **Status:** Proposed (2026-12-06)
 

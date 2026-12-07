@@ -65,6 +65,8 @@ def run(template, tmp_path, *args, work=None, fake_uv=True):
     for f in ("deps.sh", "deps_pyproject.py"):
         shutil.copy(TEMPLATES / template / "scripts" / f, work / "scripts" / f)
     shutil.copy(TEMPLATES / template / "devbox.json", work / "devbox.json")
+    if not (work / "uv.lock").exists():
+        (work / "uv.lock").write_text("version = 1\n")
     bindir = tmp_path / "bin"
     bindir.mkdir()
     fakes = {"uvx": UVX, **({"uv": UV} if fake_uv else {})}
@@ -96,7 +98,7 @@ def test_audit_checks_what_the_lock_pins(tmp_path, template):
     assert proc.returncode == 0, proc.stderr
     assert (
         calls[0].startswith("export ")
-        and "--frozen" in calls[0]
+        and "--locked" in calls[0]
         and "--all-extras" in calls[0]
     ), calls
     assert "--all-packages" in calls[0] and "--no-emit-workspace" in calls[0], calls

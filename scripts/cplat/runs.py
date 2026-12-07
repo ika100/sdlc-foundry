@@ -51,6 +51,7 @@ from pathlib import Path
 from typing import Callable, Iterator
 
 import core
+import escalation_noise
 import escalation_rules
 import feedback
 import runs_report
@@ -770,13 +771,17 @@ def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, 
             rec["ended_at"] = now
             rec["outcome"] = outcome if outcome in OUTCOMES else "failed"
             if escalation is not None:
-                reason = str(escalation.get("reason", ""))
+                last = escalation_noise.last_escalated(rec.get("escalated_children"))
+                reason = escalation_noise.clean(str(escalation.get("reason", "")), str((last or {}).get("reason") or "") or None)
                 res = escalation_rules.resolve(escalation.get("cause"), reason)
                 rec["escalation"] = {"reason": reason, "cause": res.cause, "cause_source": res.source}
                 if res.rule:
                     rec["escalation"]["rule"] = res.rule
                 if escalation.get("run"):    # a dispatcher unit names the escalated ship run it served (spec 167)
                     rec["escalation"]["run"] = str(escalation["run"])
+                if rec.get("parent"):        # AC-234.6: hand the escalation to the parent's active record
+                    _hand_to_parent(rec, now)
+            rec.pop("escalated_children", None)
             for k, v in (fields or {}).items():
                 if k not in RESERVED:
                     rec[k] = v
@@ -806,6 +811,19 @@ def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, 
         line = _warning(why or "recording failed: record not written", buffered_count(), dropped)
         return _emit(line) if dropped or _announce(problem) else line   # a skipped store is warned once per process
     return None
+
+
+def _hand_to_parent(rec: dict, ended_at: str) -> None:
+    """Append this run's escalation to `escalated_children` of its parent's active record (no-op when not active).
+    Called under the store lock."""
+    parent = _read_active(rec.get("parent"))
+    if parent is None:
+        return
+    esc = rec["escalation"]
+    entry = {"run_id": rec["run_id"], "reason": feedback.redact(esc["reason"]), "cause": esc["cause"], "cause_source": esc["cause_source"],
+             "ended_at": ended_at}
+    parent.setdefault("escalated_children", []).append(entry)
+    _write_active(parent)
 
 
 def _add_otel(run_id: str, usage: dict | None) -> None:

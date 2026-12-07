@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Platform-owned (spec 095): the recipes behind `devbox run deps-findings` and `devbox run deps-bump`.
-#   deps.sh findings <out-file>              write trivy's JSON report (HIGH, CRITICAL) to <out-file>
+#   deps.sh audit                            the audit recipe: NVD_API_KEY -> OWASP Dependency-Check, else trivy on the git-tracked pom.xml files
+#   deps.sh findings <out-file>             write trivy's JSON report (HIGH, CRITICAL) to <out-file>
 #   deps.sh bump <groupId>:<artifactId> <v>  pin the artifact to <v> in pom.xml
 # Maven has no lock file: pom.xml is the resolved record, and the only file that ever changes.
 # OWASP Dependency-Check names no fixed versions, so the findings always come from trivy (the audit recipe's own fallback).
@@ -12,6 +13,42 @@ cmd="${1:-}"
 [ "${1:-}" = "--" ] && shift
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+read_check() { # $1 = recipe: pom.xml exists and is tracked by git
+  if [ ! -f pom.xml ] || ! git ls-files --error-unmatch pom.xml >/dev/null 2>&1; then
+    echo "$1: pom.xml: read failed (missing or not tracked by git)" >&2
+    exit 1
+  fi
+}
+
+resolve() { # $1 = recipe
+  mvn -B -q dependency:resolve >&2 || { echo "$1: pom.xml: mvn dependency:resolve failed" >&2; exit 1; }
+}
+
+stage=""
+cleanup() { [ -z "$stage" ] || rm -rf "$stage"; }
+trap cleanup EXIT
+
+stage_tracked() { # copy the git-tracked files matching the pathspecs into a new staging dir ($stage), with their paths
+  stage="$(mktemp -d)"
+  local f
+  while IFS= read -r -d '' f; do
+    mkdir -p "$stage/$(dirname "$f")"
+    cp -- "$f" "$stage/$f"
+  done < <(git ls-files -z -- "$@")
+}
+
+audit() {
+  read_check audit
+  if [ -n "${NVD_API_KEY:-}" ]; then
+    mvn -B org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=7 "-DnvdApiKey=$NVD_API_KEY"
+    return
+  fi
+  echo 'NVD_API_KEY not set: auditing dependencies with trivy instead of OWASP Dependency-Check'
+  resolve audit
+  stage_tracked pom.xml ':(glob)**/pom.xml'
+  trivy fs --offline-scan --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$stage"
+}
+
 findings() {
   local out="${1:-}"
   if [ -z "$out" ]; then
@@ -19,8 +56,10 @@ findings() {
     exit 2
   fi
   rm -f "$out"
-  mvn -B -q dependency:resolve >&2 || { echo "deps-findings: mvn dependency:resolve failed" >&2; exit 1; }
-  trivy fs --offline-scan --scanners vuln --severity HIGH,CRITICAL --format json --output "$out" --skip-dirs target --skip-dirs .devbox . >&2 \
+  read_check deps-findings
+  resolve deps-findings
+  stage_tracked pom.xml ':(glob)**/pom.xml'
+  trivy fs --offline-scan --scanners vuln --severity HIGH,CRITICAL --format json --output "$out" "$stage" >&2 \
     || { echo "deps-findings: trivy failed" >&2; exit 1; }
   [ -s "$out" ] || { echo "deps-findings: trivy wrote no report" >&2; exit 1; }
 }
@@ -63,7 +102,8 @@ bump() {
 }
 
 case "$cmd" in
+  audit) audit ;;
   findings) findings "$@" ;;
   bump) bump "$@" ;;
-  *) echo "usage: deps.sh findings <out-file> | bump <package> <version>" >&2; exit 2 ;;
+  *) echo "usage: deps.sh audit | findings <out-file> | bump <package> <version>" >&2; exit 2 ;;
 esac

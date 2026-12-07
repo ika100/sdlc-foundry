@@ -1,2 +1,0 @@
-**Issue triage no longer treats a PR that only mentions an issue as its fix (#1257).** `cplat issue triage batch` listed an open issue under "Already handled" as "fixed by #N" when any merged PR named it, so a journey record that listed open issues hid them from triage. Now only a merged PR that closes the issue counts: GitHub's closing-issues link or a closing keyword (`Fixes #N`) in its title or body.
-Caused by: none

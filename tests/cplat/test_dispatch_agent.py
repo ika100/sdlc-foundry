@@ -44,6 +44,16 @@ def test_the_premise_is_cached_by_main_and_update_time(world):
     assert len(world.claude_calls()) == 2
 
 
+def test_a_reopened_issue_holds_without_a_call_even_with_a_fix_on_main(world):
+    sha = world.commit("price.txt", "rounded\n", "fix: round the price (#1)")
+    world.issue(1)
+    world.edit_gh(lambda d: d["issues"]["1"].__setitem__("events", [{"event": "closed"}, {"event": "reopened"}]))
+    world.answer("stale thing", verdict="resolved", evidence=sha, why="rounded")
+    out = da.premise(world.repo, _issue(1), _main(world))
+    assert out["verdict"] == "holds" and out["evidence"] is None and "reopened" in out["why"]
+    assert not world.claude_calls()
+
+
 def test_a_plan_with_a_batch_is_team_without_a_call(world):
     sid = world.spec(7, "price-alerts", plan="team")
     out = da.mode(world.repo, sid)
