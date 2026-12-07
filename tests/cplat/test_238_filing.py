@@ -83,7 +83,7 @@ def test_file_once_comments_on_the_oldest_open_issue_with_the_occurrence_ac_238_
     assert number == old.number
     lines = body.splitlines()
     assert lines[0] == f"**Occurrence 3** of `{sig(TEST_ID)}`"
-    assert "- date: 2026-10-24" in lines and f"- commit: {SHA}" in lines and f"- ci run: {RUN_URL}" in lines
+    assert any(re.fullmatch(r"- date: \d{4}-\d{2}-\d{2}", ln) for ln in lines) and f"- commit: {SHA}" in lines and f"- ci run: {RUN_URL}" in lines
     assert not any(ln.startswith(("- platform:", "- shape:", "- run:", "- reason:")) for ln in lines)
 
 

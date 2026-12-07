@@ -160,7 +160,7 @@ def test_a_test_without_a_recorded_duration_counts_with_the_median_ac_238_6():  
 
 def test_the_longest_shard_is_at_most_1_1_times_the_mean_ac_238_6():  # AC-238.6
     ids = [f"t::n{k:03d}" for k in range(80)]
-    durations = {i: 1.0 + (k * 7 % 7) * 0.25 + (k % 4) * 0.25 for k, i in enumerate(ids)}   # 1.0 .. 2.5 s each
+    durations = {i: 1.0 + (k * 7 % 5) * 0.25 + (k % 4) * 0.25 for k, i in enumerate(ids)}   # 1.0 .. 2.75 s each
     shards, estimates = citests().split(ids, durations, 4)
     assert sorted(i for s in shards for i in s) == ids
     assert max(estimates) <= citests().BALANCE * (sum(estimates) / 4)
@@ -339,7 +339,8 @@ FAILING = (
     "@pytest.fixture()\ndef broken():\n    raise RuntimeError('setup went wrong')\n\n"
     "def test_setup_error(broken):\n    assert True\n\n"
     "@pytest.fixture()\ndef bad_teardown():\n    yield\n    raise RuntimeError('teardown went wrong')\n\n"
-    "def test_teardown_error(bad_teardown):\n    assert True\n"
+    "def test_teardown_error(bad_teardown):\n    assert True\n\n"
+    "@pytest.mark.timeout(1)\ndef test_hangs():\n    while True:\n        pass\n"       # spec 185: a timeout is a failure
 )
 
 
@@ -352,7 +353,9 @@ def test_the_report_names_each_failed_test_with_the_last_40_lines_of_its_first_f
     r = run_pytest(tmp_path, "-q", "--shard", "1/1", "--shard-plan", str(plan), "--shard-report", str(report))
     assert r.returncode == 1, r.stdout + r.stderr
     failed = json.loads(report.read_text(encoding="utf-8"))["failed"]
-    assert sorted(failed) == ["test_fail.py::test_boom", "test_fail.py::test_setup_error", "test_fail.py::test_teardown_error"]
+    assert sorted(failed) == ["test_fail.py::test_boom", "test_fail.py::test_hangs", "test_fail.py::test_setup_error",
+                              "test_fail.py::test_teardown_error"]
+    assert "Timeout" in failed["test_fail.py::test_hangs"]
     boom = failed["test_fail.py::test_boom"].splitlines()
     assert len(boom) <= 40 and boom[-1].endswith("line 99")
     assert "setup went wrong" in failed["test_fail.py::test_setup_error"]
