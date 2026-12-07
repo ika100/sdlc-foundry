@@ -464,7 +464,7 @@ def test_reverse_order_and_single_file_runs_need_no_shared_state_ac_112_3(tmp_pa
 def test_check_shards_accepts_a_complete_run_ac_112_10(tmp_path):  # AC-112.10
     code, out = check(tmp_path, *good_reports())
     assert code == 0, out
-    assert out.strip() == "OK: 5 tests ran in exactly one of 4 shards"
+    assert out.strip() == "OK: 5 tests ran in exactly one of 4 shards or the quarantined tests job"
 
 
 def test_check_shards_names_a_test_that_ran_nowhere_ac_112_10(tmp_path):  # AC-112.10
