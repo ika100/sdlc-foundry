@@ -140,3 +140,4 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [139](139-cluster-repo-extras-and-the-rendered-tree.md) | A cluster repo holds hand-written Argo CD applications per cluster (extras) beside its generated tree rendered/, synced by a platform-extras root; promotion leaves them alone |
 | [140](140-cluster-operators-provided-outside-the-repo.md) | A cluster repo may declare an operator or its secret store as provided outside the repo; render writes nothing for it, check counts it present at its stated version, and no platform tool installs, changes or removes it |
 | [143](143-audit-reads-only-the-lock.md) | A dependency audit reads only the git-tracked lock files; cplat rejects a finding outside them |
+| [145](145-gates-decide-from-structured-data.md) | A gate decides only from structured sources and answers UNKNOWN with a reason and one re-check command, never RED, WARNING or ready, on missing or running data |

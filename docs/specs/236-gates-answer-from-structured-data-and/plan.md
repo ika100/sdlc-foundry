@@ -31,6 +31,7 @@ tasks:
     covers: [AC-236.8]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t9
     title: "Captured gate samples from a repo on the current templates, with the freshness check"
     files: [scripts/gate-samples.py, tests/cplat/gate_samples.py, tests/cplat/fixtures/gates/manifest.yml, tests/cplat/fixtures/gates/main-run-list.json, tests/cplat/fixtures/gates/main-run-view.json, tests/cplat/fixtures/gates/main-run-view-in-progress.json, tests/cplat/fixtures/gates/main-run-artifacts.json, tests/cplat/fixtures/gates/image-scan-amd64.json, tests/cplat/fixtures/gates/tag-run-list.json, tests/cplat/fixtures/gates/tag-run-view.json, tests/cplat/fixtures/gates/image-scan-release.json, tests/cplat/fixtures/gates/commit.json, tests/cplat/fixtures/gates/pin-pr-list.json, tests/cplat/fixtures/gates/runstore-ship-record.json, tests/cplat/fixtures/gates/runstore-verify-record.json]
