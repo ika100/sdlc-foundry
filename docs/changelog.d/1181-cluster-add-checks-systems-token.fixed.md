@@ -1,3 +1,2 @@
 **`cplat cluster add` refuses before opening a PR whose CI cannot pass, and `cluster new` prints the token link (#1181).** `cluster add` opened its PR without checking the `SYSTEMS_TOKEN` secret, so the PR's `check (registered systems)` job failed and the run stalled until a token was made by hand. Now `cluster add` (dry run and real run) lists the cluster repo's secrets and, when `SYSTEMS_TOKEN` is missing, stops with nothing changed and prints the fix: a prefilled fine-grained token link, the repositories to select and the `gh secret set` command. `cluster new` prints the same link in its next steps.
-
 Caused by: unknown

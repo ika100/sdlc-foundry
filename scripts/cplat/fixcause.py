@@ -52,9 +52,11 @@ def form_error(path: str, text: str) -> str | None:
     """The problem of a fragment's cause line; None for `added` and `changed` fragments and valid `fixed` ones."""
     if not path.endswith(".fixed.md"):
         return None
-    if parse_cause(text) is not None:
-        return None
-    return f"{path}: a fixed fragment ends in a cause line; expected {FORM}"
+    if parse_cause(text) is None:
+        return f"{path}: a fixed fragment ends in a cause line; expected {FORM}"
+    if re.search(r"\n[ \t]*\n[ \t]*Caused by: [^\n]*\s*$", text):
+        return f"{path}: write the cause line directly under the entry text, without a blank line"
+    return None
 
 
 def entries(fixed_section: str) -> list[str]:
