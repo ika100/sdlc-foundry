@@ -31,6 +31,7 @@ tasks:
     covers: [AC-235.1, AC-235.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: "Doctor shows open token issues first"
     files: [scripts/cplat/doctor.py]

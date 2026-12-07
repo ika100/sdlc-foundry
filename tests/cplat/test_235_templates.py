@@ -155,6 +155,7 @@ def test_the_run_store_asset_checks_the_retro_token_daily():  # AC-235.1
 
 def test_runs_init_adds_the_token_workflow_to_a_new_store(mem, monkeypatch, capsys):  # AC-235.1
     monkeypatch.setattr(runs, "open_store", lambda slug: mem)
+    monkeypatch.setenv("CPLAT_FEEDBACK_REPO", "acme/platform")
     assert runs.main(["init", "acme/runs"]) == 0
     out = capsys.readouterr().out
     assert TOKENS_WORKFLOW in mem.files and "token check: added .github/workflows/cplat-tokens.yml (daily 05:00 UTC)" in out
