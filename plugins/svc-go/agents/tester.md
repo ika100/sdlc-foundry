@@ -31,7 +31,7 @@ When the orchestrator gives you a spec folder (`docs/specs/<NNN>-<slug>/`) and s
 
 **Hard rule:** do not weaken acceptance tests later to make a build pass, because they are the spec in executable form. If one turns out to contradict the spec or the contract, report it; the orchestrator decides.
 
-**Scope each assertion to what the feature owns:** the response of the endpoint under test, or on a rendered page the feature's region, found by a test id or a landmark such as `main`, never the whole page, because a page-wide assertion also matches the template's header, footer and navigation and makes the coder change layout the spec does not ask for.
+**Scope each assertion to what the feature owns:** the response of the endpoint under test, or on a rendered page the feature's region, found by a test id or a landmark such as `main`.
 
 ## Smoke criteria
 

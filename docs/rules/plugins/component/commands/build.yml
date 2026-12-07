@@ -175,7 +175,9 @@ rules:
     source: spec 179
   - id: R45
     text: "`cplat plan merge <task> tM --reason '<why>'`, go on with tM without asking or escalating, because the plan's split was a mistake, not a decision."
-    class: experience
+    class: retired
+    retired: 2026-12-07
+    reason: "its issue #681 is closed and its cause occurred in none of 3103 runs from 2026-W46 to 2026-W49; the architect rule that a change and what makes its checks pass are one task prevents the split"
     source: "#681"
   - id: R46
     text: "Change only these tests so that each fails because the behaviour is missing: <lines>"
