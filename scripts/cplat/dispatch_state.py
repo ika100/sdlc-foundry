@@ -260,6 +260,16 @@ def resume_item(slug: str, key: str) -> None:
     update(slug, go)
 
 
+def drop_held(slug: str, items: set[str]) -> None:
+    """Take the items out of the last cycle's held list: `status` reads that list, and an answered item must not show as held until
+    the next cycle (#1283)."""
+    def go(st: dict) -> None:
+        cycle = st.get("last_cycle") or {}
+        if cycle.get("held"):
+            cycle["held"] = [h for h in cycle["held"] if h.get("item") not in items]
+    update(slug, go)
+
+
 def set_slots(slug: str, n: int) -> None:
     if not 1 <= n <= MAX_SLOTS:
         raise PlatformError(f"slots {n} is not allowed (allowed: 1..{MAX_SLOTS})")

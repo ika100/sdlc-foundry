@@ -73,6 +73,7 @@ def _answer_issue(repo: Path, slug: str, key: str, unit: dict, text: str) -> lis
         raise PlatformError(f"the comment on #{n} could not be written")
     _remove_label(repo, [n])
     ds.resume_item(slug, key)
+    ds.drop_held(slug, {f"#{n}", key})
     return [f"answered: #{n}"]
 
 
@@ -118,6 +119,7 @@ def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, st
         spec_pr._git_ok(worktree, "commit", "-s", "-m", msg, "--", f"docs/specs/{spec_id}")
         pr = spec_pr.publish(worktree, spec)
         ds.resume_item(slug, key)
+        ds.drop_held(slug, {key, *(f"#{i}" for i in du._issues_of(unit))})
         return [f"back to approval: spec {n} (PR #{pr['pr']})"]
     spec_pr._git_ok(worktree, "add", "--", f"docs/specs/{spec_id}")
     spec_pr._git_ok(worktree, "commit", "-s", "-m", msg, "--", f"docs/specs/{spec_id}")
@@ -126,6 +128,7 @@ def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, st
     if len(answers) >= (len(qs) if has_questions else 1):
         ds.resume_item(slug, key)
         _remove_label(repo, du._open_issues(repo, du._issues_of(unit)))
+        ds.drop_held(slug, {key, *(f"#{i}" for i in du._issues_of(unit))})
         phase = (state or {}).get("phase") or "the start"
         out.append(f"answered: spec {n}; it goes on from {phase}")
     else:
