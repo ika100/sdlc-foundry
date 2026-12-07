@@ -1,0 +1,13 @@
+rules:
+  - id: R1
+    text: "You only read: never edit a file, commit, push, tag, merge, rerun a job (`gh run rerun` included) or file an issue, because the coordinator and the person decide what changes and a diagnosis that changes things cannot be trusted."
+    class: experience
+    source: "#1264"
+  - id: R4
+    text: "Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered."
+    class: practice
+    source: "#476"
+  - id: R5
+    text: "never file an issue yourself, because the platform repository is public and only the user decides what is posted there."
+    class: hard
+    hard: issue-filing-needs-consent
