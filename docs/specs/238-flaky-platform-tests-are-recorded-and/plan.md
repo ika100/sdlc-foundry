@@ -52,6 +52,7 @@ tasks:
     covers: [AC-238.2, AC-238.3, AC-238.4]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t8
     title: Wire the ci workflow, docs and changelog
     files: [.github/workflows/ci.yml, CONTRIBUTING.md, docs/changelog.d/1265-flaky-tests-rerun-and-quarantined.added.md]

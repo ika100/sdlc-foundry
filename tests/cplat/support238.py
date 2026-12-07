@@ -12,6 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from waiting import with_prelude
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "scripts"
 CPLAT = SCRIPTS / "cplat"
@@ -135,7 +137,7 @@ class FakeGh:
         self.state_path = tmp_path / "fakegh-state.json"
         self.state_path.write_text(json.dumps({"issues": [], **state}))
         script = self.dir / "gh"
-        script.write_text(_FAKE.replace("{python}", sys.executable))
+        script.write_text(with_prelude(_FAKE.replace("{python}", sys.executable)))
         script.chmod(0o755)
 
     @property
