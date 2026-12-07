@@ -36,7 +36,3 @@ rules:
     retired: 2026-11-10
     reason: the sentence now says the style comes from pyproject.toml, which the linter enforces
     benchmark_runs: [20261110T000411Z-cc03e09e, 20261110T000533Z-a616f78e]
-  - id: R11
-    text: "restructure the flagged code once, or report why it is a false positive; never retry an equivalent change, because that ends in a no-progress escalation."
-    class: experience
-    source: "#1304"
