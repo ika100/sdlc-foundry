@@ -1,0 +1,2 @@
+**The build and ship benchmarks' sample spec marks its unchanged routes as a guard criterion.** AC-900.2 asked for the new `GET /todos/count` answer and for the unchanged `PATCH`/`DELETE /todos/count` 404s in one criterion. Tests of the unchanged part pass before the build, so the red check refused them and `cplat platform runs benchmark build` escalated in red-tests. The 404s are now AC-900.3 `(guard)`; the build benchmark is task version 7, the ship benchmark 6.
+Caused by: #1275

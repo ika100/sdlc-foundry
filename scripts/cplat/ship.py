@@ -2457,8 +2457,14 @@ def _wait_command(target: Path, ns: argparse.Namespace) -> int:
 
 
 def merge_flag(ns: argparse.Namespace) -> bool | None:
-    """False for --no-merge, True for --merge, None (keep the run's setting; a new run merges) for neither."""
-    return False if ns.no_merge else (True if getattr(ns, "merge", False) else None)
+    """False for --no-merge, True for --merge, None (keep the run's setting; a new run merges) for neither.
+    #1302: a unit session's prompt named --no-merge, but the session did not repeat it: $CPLAT_NO_MERGE (set by the
+    supervisor) stands for it, so the run stops at a green PR in every unit session."""
+    if ns.no_merge:
+        return False
+    if getattr(ns, "merge", False):
+        return True
+    return False if os.environ.get("CPLAT_NO_MERGE") == "1" else None
 
 
 def shape_line(repo: Path) -> str:
