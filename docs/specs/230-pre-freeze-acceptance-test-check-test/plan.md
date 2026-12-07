@@ -37,6 +37,7 @@ tasks:
     covers: [AC-230.1, AC-230.4]
     parallel_safe: true
     depends_on: []
+    done: true
 human_steps:
   - Trust the benchmark folder once (cd <state dir>/benchmark/test-review && claude, accept the dialog, /exit), then run `cplat platform runs benchmark test-review --plugins plugins` before the release; it proves AC-230.2 with the real reviewer
   - Only if `cplat platform rules check` reports prompt growth that t2 could not offset - run the eval-gate benchmarks and `cplat platform rules rebaseline --reason "<why>"`
