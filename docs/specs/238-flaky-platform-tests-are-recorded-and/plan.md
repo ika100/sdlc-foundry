@@ -38,12 +38,14 @@ tasks:
     covers: [AC-238.1, AC-238.6]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t6
     title: Shard plan from open flaky issues and the last green main durations
     files: [scripts/ci-shard-plan.py]
     covers: [AC-238.4, AC-238.6]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t7
     title: Flaky kind in autoissue, flaky filing with the GitHub cap, ci-flaky script
     files: [scripts/cplat/autoissue.py, scripts/cplat/flakyissue.py, scripts/ci-flaky.py]
