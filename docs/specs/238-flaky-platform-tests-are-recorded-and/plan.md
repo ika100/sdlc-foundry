@@ -24,12 +24,14 @@ tasks:
     covers: [AC-238.8]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: Retro section Flaky tests from public ci artifacts and flaky issues
     files: [scripts/cplat/retro_flaky.py, scripts/cplat/retro.py, scripts/cplat/retro_report.py]
     covers: [AC-238.7, AC-238.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: In-shard rerun of 1 to 5 failed tests with verdict lines
     files: [scripts/ci-rerun.py]
