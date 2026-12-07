@@ -15,4 +15,4 @@ Templates and scripts reference open-source software that is **downloaded when y
 
 ## Trademarks
 
-Claude and Claude Code are trademarks of Anthropic, PBC. Kubernetes, Docker, GitHub, Next.js, Spring, Argo, Grafana, Prometheus, OpenTelemetry, Kyverno and other product names are trademarks of their respective owners and are used only to describe compatibility. sdlc-foundry is an independent project and is **not affiliated with, sponsored by or endorsed by** Anthropic or any of these owners.
+Claude and Claude Code are trademarks of Anthropic, PBC. Kubernetes, Docker, GitHub, Next.js, Spring, Argo, Grafana, Prometheus, OpenTelemetry, Kyverno, BMad Method and other product names are trademarks of their respective owners and are used only to describe compatibility. sdlc-foundry is an independent project and is **not affiliated with, sponsored by or endorsed by** Anthropic or any of these owners.

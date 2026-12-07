@@ -10,6 +10,7 @@ This guide is for anyone who wants to know when sdlc-foundry merges a pull reque
 | The whole path from spec to prod | [2. The main flow](#2-the-main-flow) and [3. Each step](#3-each-step-explained) |
 | What happens in git, including the worktree per task | [The git lane](#the-git-lane) and [worktrees per task](#worktrees-per-task) |
 | Why the result can be trusted to match the spec | [4. How confidence is built](#4-how-confidence-is-built) |
+| How autonomous the platform is overall, phase by phase | [How autonomous sdlc-foundry is](autonomy-levels.md) |
 | How architecture and security rules are kept | [5. Architecture](#5-architecture-constraints) and [6. Security](#6-security-constraints) |
 
 ## In short
