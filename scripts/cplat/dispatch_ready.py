@@ -157,6 +157,13 @@ def _own_runs(units: list[dict], runs: list[dict]) -> set[str]:
     return own
 
 
+def _stale_own_claim(branch: str, snap: Snapshot) -> bool:
+    """A session's claim for this candidate's own branch where no open pull request and no worktree uses the branch."""
+    if any(pr.get("headRefName") == branch for pr in snap.prs):
+        return False
+    return not any(w.get("branch") == branch for w in snap.worktrees)
+
+
 def _claimed(c: Candidate, snap: Snapshot, units: list[dict], slug: str | None, history: list[dict] = ()) -> str | None:
     branch = _branch(c)
     for row in _issue_rows(c, snap):
@@ -166,6 +173,8 @@ def _claimed(c: Candidate, snap: Snapshot, units: list[dict], slug: str | None, 
             continue
         if who is None:
             return f"#{row['number']} is labelled {claim.LABEL} without a claim comment"
+        if not by_dispatch and who == branch and _stale_own_claim(branch, snap):
+            continue   # #1269: `spec new --tracks` claims the branch it never builds on; nobody works there
         if not (by_dispatch and who == branch):
             return f"#{row['number']} is claimed for {who}" + ("" if by_dispatch else " by a session")
     # #857: a worktree's unit file holds only its latest unit; an ended unit's run (and a child run it left open) is in history
