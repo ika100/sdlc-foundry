@@ -24,6 +24,7 @@ tasks:
     covers: [AC-236.1, AC-236.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t8
     title: "ADR (gates decide from structured sources), ADR index, changelog fragment, template docs"
     files: [docs/adr/README.md, docs/changelog.d/236-gates-answer-unknown.changed.md, docs/templates.md]
