@@ -33,9 +33,9 @@ def test_the_reviewer_names_every_kind_in_order_and_the_reply_format_ac_230_1():
     text = read("plugins/svc/agents/reviewer.md")
     mode = text[text.index("**Test-review mode.**"):]
     assert all(f"`{k}`" in mode for k in KINDS), "the reviewer does not name all five kinds"
-    at = [mode.index(f"`{k}`") for k in KINDS]  # interface: the kinds are exact strings the build passes to --finding
+    at = [mode.index(f"`{k}`") for k in KINDS]
     assert at == sorted(at), dict(zip(KINDS, at))
-    assert "TEST FINDINGS: " in mode and "TEST FINDINGS: none" in mode  # interface: the reply lines the build parses
+    assert "TEST FINDINGS: " in mode and "TEST FINDINGS: none" in mode
     assert "`+`" in mode or " + " in mode        # a test pair names both tests
 
 
@@ -43,23 +43,23 @@ def test_the_reviewer_reads_the_whole_design_and_the_other_tests_ac_230_1():  # 
     text = read("plugins/svc/agents/reviewer.md")
     mode = text[text.index("**Test-review mode.**"):]
     first = mode.split("\n\n")[0] if "Design" in mode.split("\n\n")[0] else mode
-    assert "Design" in first and "TRACE" in first and "Criteria" in first  # interface: the input names the build passes
+    assert "Design" in first and "TRACE" in first and "Criteria" in first
     assert re.search(r"design\.md|whole design|every section", mode, re.I)
     assert re.search(r"other (?:traced )?tests|each other|all (?:traced )?tests", mode, re.I)
 
 
 def test_build_phase_1_passes_the_whole_design_to_the_reviewer_ac_230_1():  # AC-230.1
     bullet = next(ln for ln in phase(1).splitlines() if "**Test-review mode.**" in ln)
-    assert "`Design`" in bullet and "`Contract`" not in bullet   # interface: the input name of the reviewer's mode
+    assert "`Design`" in bullet and "`Contract`" not in bullet
     assert re.search(r"whole|verbatim|every section", bullet, re.I)
     assert "none" in bullet                      # a spec without a design.md
 
 
 def test_build_phase_1_maps_findings_to_the_flag_and_skips_the_tester_on_none_ac_230_1():  # AC-230.1
     p1 = phase(1)
-    reviewed_bullet = next(ln for ln in p1.splitlines() if "cplat component build reviewed" in ln)
+    reviewed_bullet = next(ln for ln in p1.splitlines() if "cplat component build reviewed" in ln)  # interface: the command the build records the review with
     assert "--finding '<kind>'" in reviewed_bullet and "--findings" not in reviewed_bullet.replace("--finding '", "")
-    assert re.search(r"no finding|without finding|TEST FINDINGS: none", p1)   # interface: the reply the build reads
+    assert re.search(r"no finding|without finding|TEST FINDINGS: none", p1)
 
 
 def test_a_changelog_entry_names_the_change_ac_230_1():  # AC-230.1

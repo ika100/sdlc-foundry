@@ -81,7 +81,7 @@ def test_the_workflow_is_registered_for_a_local_fixture_ac_230_2():  # AC-230.2
     task = workflow()
     assert task["fixture"] == "seeds/test-review.json" and task["plugins"] == ["svc", "component"]
     assert task["max_runs"] == 1 and task["max_minutes"] == 15 and task["task_version"] == 1
-    assert "Test-review mode" in task["prompt"] and "test-review-reply.txt" in task["prompt"]  # interface: the reply file name
+    assert "Test-review mode" in task["prompt"] and "test-review-reply.txt" in task["prompt"]
     assert runs_bench.EXPECTED.get("test-review") == "findings"
 
 
