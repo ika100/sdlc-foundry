@@ -1,0 +1,2 @@
+**The retro reads busy days of the run store without timing out (#1285).** With an empty cache the retro fetched 28 days in chunks of three days, each one call with a 10 s timeout, and a chunk of busy days could time out twice and stop the whole report. A multi-day chunk that times out is now read one day per call with a 30 s timeout; only a store that is really unreachable stops the retro.
+Caused by: unknown
