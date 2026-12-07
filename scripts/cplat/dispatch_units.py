@@ -321,9 +321,33 @@ def _ref_exists(repo: Path, ref: str) -> bool:
     return core.run(["git", "rev-parse", "--verify", "-q", ref], cwd=repo, check=False).returncode == 0
 
 
+def _merged_branch(repo: Path, ref: str, branch: str) -> bool:
+    """#1292: `ref` (a branch tip) adds nothing to `origin/main`: it is contained in it, every commit is on it by content, or a merged
+    pull request had exactly this tip as its head (a squash merge leaves the branch and its commits behind). Such a branch is not work in
+    progress."""
+    if core.run(["git", "merge-base", "--is-ancestor", ref, "origin/main"], cwd=repo, check=False).returncode == 0:
+        return True
+    cherry = git(["cherry", "origin/main", ref], cwd=repo, check=False)
+    if not any(line.startswith("+") for line in cherry.splitlines()):
+        return True
+    pr = unit_pr(repo, branch)
+    return bool(pr and pr.get("state") == "MERGED" and pr.get("headRefOid") == git(["rev-parse", ref], cwd=repo, check=False))
+
+
+def _drop_merged_fix_branch(repo: Path, branch: str) -> None:
+    """A fix branch of an earlier, merged attempt (a reopened issue) is deleted, locally and on the remote, so the new unit starts at
+    `origin/main` and its PR holds only the new attempt."""
+    git(["fetch", "-q", "origin", "main", branch], cwd=repo, check=False)
+    if _ref_exists(repo, f"refs/heads/{branch}") and _merged_branch(repo, f"refs/heads/{branch}", branch):
+        git(["branch", "-D", branch], cwd=repo, check=False)
+    if _ref_exists(repo, f"refs/remotes/origin/{branch}") and _merged_branch(repo, f"refs/remotes/origin/{branch}", branch):
+        git(["push", "-q", "origin", "--delete", branch], cwd=repo, check=False)
+        git(["update-ref", "-d", f"refs/remotes/origin/{branch}"], cwd=repo, check=False)
+
+
 def _worktree(repo: Path, slug: str, cand, branch: str) -> tuple[Path, bool]:
     """The unit's worktree on its branch: an existing one is reused, a new one starts from the draft's PR branch, the remote branch
-    of the unit, else `origin/main`. Returns (path, created)."""
+    of the unit, else `origin/main`; a fix branch whose work is already merged is dropped first (#1292). Returns (path, created)."""
     path = ds.worktree_path(slug, cand.key)
     if path.is_dir() and _registered(repo, path):
         return path, False
@@ -331,6 +355,8 @@ def _worktree(repo: Path, slug: str, cand, branch: str) -> tuple[Path, bool]:
     if path.exists():
         shutil.rmtree(path, ignore_errors=True)
     path.parent.mkdir(parents=True, exist_ok=True)
+    if cand.kind == "fix":
+        _drop_merged_fix_branch(repo, branch)
     if _ref_exists(repo, f"refs/heads/{branch}"):
         git(["worktree", "add", str(path), branch], cwd=repo)
         return path, False
