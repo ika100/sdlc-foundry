@@ -10,18 +10,21 @@ tasks:
     covers: [AC-230.3, AC-230.1]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Reviewer test-review mode checks the whole design and the other tests; build Phase 1 passes the design and the kinds
     files: [plugins/svc/agents/reviewer.md, docs/rules/plugins/svc/agents/reviewer.yml, plugins/component/commands/build.md, docs/rules/plugins/component/commands/build.yml]
     covers: [AC-230.1, AC-230.3]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: test-diff accepts added tests in a frozen Python file and a new test file in the fallback selection
     files: [scripts/cplat/testdiff_added.py, scripts/cplat/spec.py]
     covers: [AC-230.4, AC-230.5, AC-230.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: Seeded test-review fixture, reply scorer and the test-review benchmark workflow
     files: [scripts/cplat/testreview_eval.py, scripts/cplat/benchmark/seeds/test-review.json, scripts/cplat/runs_bench.py, scripts/cplat/benchmark/tasks.json, scripts/cplat/benchmark/README.md, scripts/cplat/evalgate.py]
