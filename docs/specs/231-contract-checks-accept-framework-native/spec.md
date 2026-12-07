@@ -48,6 +48,7 @@ As a developer of a repo built under an existing contract, I want my contract un
 - **A4** With `shown: fixed`, any non-empty message at the field passes; the fixed texts are not written into the contract (other option: the contract lists each fixed text and the check compares it; affects AC-231.4).
 - **A5** The FastAPI codes in AC-231.3 are those of the Pydantic version the `service-python` template pins today (other option: a range of versions; affects AC-231.3).
 - **A6** AC-110.2, AC-110.5 and AC-110.7 are superseded by AC-231.1, AC-231.2 and AC-231.4; the rest of spec 110 stays active (other option: amend spec 110 in place; affects AC-231.1, AC-231.2, AC-231.4).
+- Decided by the user (2026-12-07, stop of spec-231.1): devbox run ci red on this host: template lint of service-python cannot spawn ruff (not in root devbox env; ruff is only an optional dev extra of the template). Spec 231 tests pass (96/96); full test-fast times out under load ~12. Needs ruff on PATH or CI on a runner, then rerun verification unit. Answer: "Verify in CI: local devbox run ci is red only because ruff (an optional dev extra of the service-python template) is not on this host's PATH. Do not block on local CI: open/update the PR and accept the runner's full CI result as the CI evidence, then rerun the verification unit. No devbox.json change in this spec."
 
 ## Open questions
 
@@ -59,3 +60,4 @@ None.
 - 2026-12-03 priority P1 proposed: P1: normal bug or feature
 - 2026-12-06 approved
 - 2026-12-06 building
+- 2026-12-07 answer to the stop of spec-231.1 approved by the user: "Verify in CI: local devbox run ci is red only because ruff (an optional dev extra of the service-python template) is not on this host's PATH. Do not block on local CI: open/update the PR and accept the runner's full CI result as the CI evidence, then rerun the verification unit. No devbox.json change in this spec."
