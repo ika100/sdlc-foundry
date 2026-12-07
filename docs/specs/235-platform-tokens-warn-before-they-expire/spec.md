@@ -102,6 +102,7 @@ read from outside its repo, so the warning has to come from the repo that holds 
   repo; affects AC-235.7).
 - **A10** The CI 401 message is added to the existing steps without changing whether they fail or warn (other option:
   every 401 on a platform token fails the step; affects AC-235.8).
+- Decided by the user (2026-12-07, stop of spec-235.1): Change test_235_templates.py:162 to compare against autoissue.default_repo() (as test_retro_setup does) instead of the literal acme/platform? Answer: "Approved: fix the acceptance test, not the code. In tests/cplat/test_235_templates.py::test_runs_init_adds_the_token_workflow_to_a_new_store add monkeypatch.setenv('CPLAT_FEEDBACK_REPO', 'acme/platform') before runs.main; keep the assertion. The code (autoissue.default_repo(), as the retro workflow does) stays."
 
 ## Notes for the architect
 
@@ -127,3 +128,4 @@ read from outside its repo, so the warning has to come from the repo that holds 
 - 2026-12-06 amended: open question answered (token issues are filed in public repos too, holding name, date and fix, never a value; AC-235.6)
 - 2026-12-06 approved
 - 2026-12-06 building
+- 2026-12-07 answer to the stop of spec-235.1 approved by the user: "Approved: fix the acceptance test, not the code. In tests/cplat/test_235_templates.py::test_runs_init_adds_the_token_workflow_to_a_new_store add monkeypatch.setenv('CPLAT_FEEDBACK_REPO', 'acme/platform') before runs.main; keep the assertion. The code (autoissue.default_repo(), as the retro workflow does) stays."
