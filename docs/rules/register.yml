@@ -3,8 +3,8 @@
 # `cplat platform rules check` validates all of it.
 schema: 1
 baseline:
-  commit: "4451f0f5ee39f20b192247e932347610d211741a"
-  prompt_bytes: 415271
+  commit: "c1bf83b6495db84527cf99a52c68f440a8914659"
+  prompt_bytes: 422060
   history:                       # newest last; written only by `cplat platform rules rebaseline`
     - date: "2026-11-12"
       old: 345859
@@ -76,6 +76,11 @@ baseline:
       new: 415271
       reason: "the svc-dotnet plugin's five agents for the service-dotnet shape (spec 218)"
       benchmark_runs: [20261123T101426Z-644188be, 20261123T101806Z-c78e833a]
+    - date: "2026-12-07"
+      old: 415271
+      new: 422060
+      reason: "diagnose agent and /system:release (spec 237)"
+      benchmark_runs: [20261207T082242Z-2f404bca, 20261207T083204Z-d61031fc]
 hard:
   acceptance-tests-fixed:
     enforced_by: cplat spec test-diff
