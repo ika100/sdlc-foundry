@@ -10,12 +10,14 @@ tasks:
     covers: [AC-236.2, AC-236.3, AC-236.8]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: "verdict.py: the shared UNKNOWN verdict, exit 3, and the failed-read exceptions"
     files: [scripts/cplat/verdict.py, scripts/cplat/waits.py]
     covers: [AC-236.1]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t7
     title: "Prompts: release and promote read UNKNOWN and Re-check; rule register; plugin versions"
     files: [plugins/component/commands/release.md, plugins/instance/commands/promote.md, docs/rules/plugins/component/commands/release.yml, docs/rules/plugins/instance/commands/promote.yml, plugins/component/.claude-plugin/plugin.json, plugins/instance/.claude-plugin/plugin.json, .claude-plugin/marketplace.json]
