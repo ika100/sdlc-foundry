@@ -15,11 +15,9 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | Spec | Priority | Status | Criteria | Tracks |
 |---|---|---|---|---|
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
-| [233-cluster-operators-provided-outside-the](specs/233-cluster-operators-provided-outside-the/spec.md) — Cluster operators provided outside the cluster repo | P1 | approved | 8 |  |
-| [234-unattended-runs-settle-guard-tests-and](specs/234-unattended-runs-settle-guard-tests-and/spec.md) — Unattended runs settle guard tests and missing dependencies and record why they stop | P1 | approved | 8 | #1261 |
-| [235-platform-tokens-warn-before-they-expire](specs/235-platform-tokens-warn-before-they-expire/spec.md) — Platform tokens warn before they expire and name themselves on a 401 | P1 | approved | 8 | #1262 |
+| [230-pre-freeze-acceptance-test-check-test](specs/230-pre-freeze-acceptance-test-check-test/spec.md) — Pre-freeze acceptance-test check; test-diff approves added tests | P1 | approved | 6 | #1046 |
+| [231-contract-checks-accept-framework-native](specs/231-contract-checks-accept-framework-native/spec.md) — Contract checks accept framework-native 422 shape | P1 | approved | 8 | #1046 |
 | [236-gates-answer-from-structured-data-and](specs/236-gates-answer-from-structured-data-and/spec.md) — Gates answer from structured data and say UNKNOWN instead of guessing | P1 | approved | 8 | #1263 |
-| [237-the-coordinator-diagnoses-in-a-subagent](specs/237-the-coordinator-diagnoses-in-a-subagent/spec.md) — The coordinator diagnoses in a subagent and releases a system in one call | P1 | approved | 8 | #1264 |
 | [238-flaky-platform-tests-are-recorded-and](specs/238-flaky-platform-tests-are-recorded-and/spec.md) — Flaky platform tests are recorded and quarantined and shards balanced by duration | P2 | approved | 8 | #1265 |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 9 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
@@ -169,7 +167,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [175-a-spec-number-means-the-spec-and-ship](specs/175-a-spec-number-means-the-spec-and-ship/spec.md) — A spec number means the spec and ship PRs close their issues | P1 | done | 5 | #638, #645 |
 | [176-triage-proposes-in-one-table-and-hands](specs/176-triage-proposes-in-one-table-and-hands/spec.md) — Triage proposes in one table and hands off to the dispatcher | P1 | done | 10 |  |
 | [178-one-way-to-land-and-tests-that-do-not](specs/178-one-way-to-land-and-tests-that-do-not/spec.md) — One way to land and tests that do not race | P1 | done | 8 | #648 |
-| [179-unattended-runs-ask-less](specs/179-unattended-runs-ask-less/spec.md) — Unattended runs ask less | P1 | done | 9 | #616, #653, #654, #655 |
+| [179-unattended-runs-ask-less](specs/179-unattended-runs-ask-less/spec.md) — Unattended runs ask less | P1 | done | 8 | #616, #653, #654, #655 |
 | [180-prompt-checks-test-behaviour-not](specs/180-prompt-checks-test-behaviour-not/spec.md) — Prompt checks test behaviour not sentences | P1 | done | 7 |  |
 | [181-journey-measurements-count-waiting](specs/181-journey-measurements-count-waiting/spec.md) — Journey measurements count waiting correctly | P1 | done | 7 |  |
 | [182-logs-reach-loki](specs/182-logs-reach-loki/spec.md) — Logs reach Loki | P1 | done | 6 | #657 |
@@ -216,7 +214,12 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [225-reader-docs-whose-samples-run-and-that](specs/225-reader-docs-whose-samples-run-and-that/spec.md) — Reader docs whose samples run and that read well | P1 | done | 12 |  |
 | [227-cluster-extras-hand-written-argo-cd](specs/227-cluster-extras-hand-written-argo-cd/spec.md) — Cluster extras (hand-written Argo CD applications) in a cluster repo | P1 | done | 9 |  |
 | [228-external-components-set-namespace-and](specs/228-external-components-set-namespace-and/spec.md) — External components set namespace and CRDs per environment | P1 | done | 9 |  |
+| [229-security-audit-checks-only-the-exported](specs/229-security-audit-checks-only-the-exported/spec.md) — Security audit checks only the exported lock file | P1 | done | 4 | #1046 |
 | [232-accepted-vulnerabilities-at-release](specs/232-accepted-vulnerabilities-at-release/spec.md) — Accepted vulnerabilities at release | P1 | done | 8 | #1224 |
+| [233-cluster-operators-provided-outside-the](specs/233-cluster-operators-provided-outside-the/spec.md) — Cluster operators provided outside the cluster repo | P1 | done | 8 |  |
+| [234-unattended-runs-settle-guard-tests-and](specs/234-unattended-runs-settle-guard-tests-and/spec.md) — Unattended runs settle guard tests and missing dependencies and record why they stop | P1 | done | 8 | #1261 |
+| [235-platform-tokens-warn-before-they-expire](specs/235-platform-tokens-warn-before-they-expire/spec.md) — Platform tokens warn before they expire and name themselves on a 401 | P1 | done | 8 | #1262 |
+| [237-the-coordinator-diagnoses-in-a-subagent](specs/237-the-coordinator-diagnoses-in-a-subagent/spec.md) — The coordinator diagnoses in a subagent and releases a system in one call | P1 | done | 8 | #1264 |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |
 | [036-plans-are-approved-before-they-are-built](specs/036-plans-are-approved-before-they-are-built/spec.md) — Plans are approved before they are built | P2 | superseded | 4 |  |
@@ -233,7 +236,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [094-a-merge-conflict-re-plans-instead-of](specs/094-a-merge-conflict-re-plans-instead-of/spec.md) — A merge conflict re-plans instead of escalating | P2 | done | 15 |  |
 | [108-agents-get-a-compact-failure-summary-not](specs/108-agents-get-a-compact-failure-summary-not/spec.md) — Agents get a compact failure summary, not the full log | P2 | done | 11 | #139 |
 | [109-every-requirement-traces-to-its-evidence](specs/109-every-requirement-traces-to-its-evidence/spec.md) — Every requirement traces to its evidence | P2 | done | 13 | #164 |
-| [110-a-product-s-repos-agree-on-the-contract](specs/110-a-product-s-repos-agree-on-the-contract/spec.md) — A product's repos agree on the contract between them | P2 | done | 11 | #143 |
+| [110-a-product-s-repos-agree-on-the-contract](specs/110-a-product-s-repos-agree-on-the-contract/spec.md) — A product's repos agree on the contract between them | P2 | done | 8 | #143 |
 | [122-a-local-console-shows-the-system-and-what](specs/122-a-local-console-shows-the-system-and-what/spec.md) — A local console shows the system, its process and what needs you | P2 | done | 52 |  |
 | [124-autonomy-is-declared-per-environment-and](specs/124-autonomy-is-declared-per-environment-and/spec.md) — Autonomy is declared per environment and supervised in the console | P2 | done | 22 |  |
 | [127-the-cache-url-names-its-user-and-ci-pins](specs/127-the-cache-url-names-its-user-and-ci-pins/spec.md) — the cache URL names its user and CI pins its test tools | P2 | done | 5 |  |

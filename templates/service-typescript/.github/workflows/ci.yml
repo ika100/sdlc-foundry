@@ -385,6 +385,14 @@ jobs:
           fi
           tag="sha-${GITHUB_SHA}"   # spec 078: the full sha is the pin format
           sed -n 's/^ *- *\([^ #]*\).*/\1/p' .platform-app.yml | while read -r app; do
-            gh api "repos/$app/dispatches" -f event_type=pin-dev -f "client_payload[service]=$SERVICE" -f "client_payload[tag]=$tag"
+            rc=0
+            out=$(gh api "repos/$app/dispatches" -f event_type=pin-dev -f "client_payload[service]=$SERVICE" -f "client_payload[tag]=$tag" 2>&1) || rc=$?
+            if [ "$rc" -ne 0 ]; then
+              echo "$out"
+              case "$out" in
+                *"HTTP 401"*) echo "::error::GITOPS_TOKEN was rejected by GitHub (expired or invalid): renew it with gh secret set GITOPS_TOKEN -R $GITHUB_REPOSITORY" ;;
+              esac
+              exit "$rc"
+            fi
             echo "asked $app to pin dev to $SERVICE:$tag"
           done

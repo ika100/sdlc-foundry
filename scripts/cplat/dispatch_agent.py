@@ -163,11 +163,36 @@ def _validated(repo: Path, evidence: object) -> str | None:
     return full if _git(repo, "merge-base", "--is-ancestor", full, "origin/main")[0] == 0 else None
 
 
+def was_reopened(repo: Path, slug: str, number: int) -> bool:
+    """True when the issue has a `reopened` event: its earlier fix did not hold, so no commit before the reopen is evidence (#1284).
+    A failed read is False."""
+    if "/" not in slug:
+        return False
+    p = run(["gh", "api", f"repos/{slug}/issues/{number}/events?per_page=100", "--paginate"], cwd=repo, check=False)
+    if p.returncode != 0:
+        return False
+    dec, text, i = json.JSONDecoder(), p.stdout.strip(), 0
+    try:
+        while i < len(text):
+            page, i = dec.raw_decode(text, i)
+            while i < len(text) and text[i].isspace():
+                i += 1
+            if isinstance(page, list) and any(isinstance(e, dict) and e.get("event") == "reopened" for e in page):
+                return True
+    except ValueError:
+        return False
+    return False
+
+
 def premise(repo: Path, issue: dict, main_sha: str) -> dict:
     """The premise of an issue about to take a slot: `holds`, or `resolved` with evidence that is a commit on `origin/main`
-    or a merged pull request (checked here; else the verdict counts as `holds`). A failed call is `holds`."""
+    or a merged pull request (checked here; else the verdict counts as `holds`). A failed call is `holds`.
+    A reopened issue is `holds` without a call (#1284)."""
     repo = Path(repo)
     slug, key = st.slug_of(repo), f"issue-{int(issue['number'])}"
+    if was_reopened(repo, slug, int(issue["number"])):
+        return {"verdict": "holds", "evidence": None, "why": "the issue was reopened: an earlier fix did not hold",
+                "tokens": 0, **NO_COST, "cached": False}
     updated = issue.get("updatedAt")
     if hit := _cached(slug, key, "premise", main_sha=main_sha, issue_updated=updated):
         return {"verdict": hit["verdict"], "evidence": hit.get("evidence"), "why": hit.get("why"), "tokens": 0, **NO_COST, "cached": True}

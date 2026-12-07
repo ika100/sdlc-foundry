@@ -185,3 +185,7 @@ rules:
     text: "Undo a change outside `files` with Edit, never `git checkout` or `git restore`, because unattended runs refuse them."
     class: experience
     source: "#1209"
+  - id: R48
+    text: "A `(missing dependency: …)` line never goes to the tester, since a test cannot install a package, and uses no round: `cplat component build deps <id>`; exit 3 → a coder (no isolation), `cplat spec task-done <id> <task>`, commit, red check and `deps` again; exit 4 → escalate with its `ESCALATE` text, `--cause environment`."
+    class: practice
+    source: spec 234

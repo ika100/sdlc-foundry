@@ -271,3 +271,59 @@ def test_a_diverged_or_dirty_unit_branch_is_left_alone(tmp_path):
     git(clone, "reset", "-q", "--hard", "HEAD~1")
     (clone / "a").write_text("dirty")
     assert du.sync_branch(unit) is None and (clone / "a").read_text() == "dirty"         # dirty
+
+
+def _repo_with_lock(tmp_path, age):
+    import subprocess
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    lock = tmp_path / ".git" / "index.lock"
+    lock.write_text("")
+    t = __import__("time").time() - age
+    os.utime(lock, (t, t))
+    return lock
+
+
+def test_git_removes_a_stale_index_lock_and_runs_again(tmp_path, monkeypatch):
+    lock = _repo_with_lock(tmp_path, 120)
+    monkeypatch.setattr(du, "_lock_held", lambda p: False)
+    du.git(["add", "-A"], cwd=tmp_path)
+    assert not lock.exists()
+
+
+def test_git_keeps_a_lock_a_process_holds(tmp_path, monkeypatch):
+    lock = _repo_with_lock(tmp_path, 120)
+    monkeypatch.setattr(du, "_lock_held", lambda p: True)
+    with pytest.raises(Exception, match="index.lock"):
+        du.git(["add", "-A"], cwd=tmp_path)
+    assert lock.exists()
+
+
+def test_git_keeps_a_young_lock(tmp_path, monkeypatch):
+    lock = _repo_with_lock(tmp_path, 1)
+    monkeypatch.setattr(du, "_lock_held", lambda p: False)
+    with pytest.raises(Exception, match="index.lock"):
+        du.git(["add", "-A"], cwd=tmp_path)
+    assert lock.exists()
+
+
+def test_a_reopened_issue_starts_its_fix_branch_at_main_not_at_the_merged_one(env):
+    """#1292: the earlier fix was squash-merged; the branch it left behind must not be the base of the new unit."""
+    repo = env.repo
+    git(repo, "checkout", "-q", "-b", "fix/issue-1")
+    (repo / "fix.txt").write_text("fix\n")
+    git(repo, "add", "fix.txt")
+    git(repo, "commit", "-q", "-m", "old fix")
+    old = git(repo, "rev-parse", "HEAD")
+    git(repo, "push", "-q", "origin", "fix/issue-1")
+    git(repo, "checkout", "-q", "-")
+    git(repo, "cherry-pick", old)                              # the squash merge: same change on main, other commit
+    (repo / "later.txt").write_text("later\n")
+    git(repo, "add", "later.txt")
+    git(repo, "commit", "-q", "-m", "later")
+    git(repo, "push", "-q", "origin", "HEAD")
+    git(repo, "branch", "-D", "fix/issue-1")
+    res = begin(env)
+    wt = res.unit["worktree"]
+    assert git(wt, "merge-base", "HEAD", "origin/main") == git(wt, "rev-parse", "origin/main")
+    assert git(wt, "rev-parse", "HEAD") == git(wt, "rev-parse", "origin/main")
+    assert git(repo, "ls-remote", "--heads", "origin", "fix/issue-1") == ""

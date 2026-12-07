@@ -36,6 +36,9 @@ COPIES: list[tuple[Path, Path]] = [
 ] + [
     (TEMPLATES / "service-java" / "scripts" / name, TEMPLATES / "library-java" / "scripts" / name)   # spec 217: one Maven deps recipe
     for name in ("deps.sh", "PomDeps.java")
+] + [
+    (APP / "token-check.sh", TEMPLATES / t / "scripts" / "token-check.sh")   # spec 235: one token check for every holder
+    for t in ("cluster-gitops", "service-python", "service-go", "service-java", "service-dotnet", "service-typescript", "web-nextjs")
 ]
 
 

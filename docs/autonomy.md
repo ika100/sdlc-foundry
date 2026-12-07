@@ -4,6 +4,8 @@ This page is for people who run a [system](GLOSSARY.md#system) and want an alway
 
 Every environment is at `observe` until you say otherwise, and a system that never mentions autonomy renders exactly as before. Everything on the platform still works from Claude Code alone; the console and an engine only add to it.
 
+How these engine levels fit a general scale of agent autonomy, next to the rest of the platform, is in [How autonomous sdlc-foundry is](autonomy-levels.md).
+
 The decision behind it is [ADR-063](adr/063-autonomy-in-system-yaml-and-the-engine-contract.md). The full contract for engine authors is in [design.md](specs/124-autonomy-is-declared-per-environment-and/design.md) and [contract.openapi.yaml](specs/124-autonomy-is-declared-per-environment-and/contract.openapi.yaml).
 
 ## The five levels

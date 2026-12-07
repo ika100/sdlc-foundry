@@ -130,14 +130,14 @@ def reply(issue: dict, now: datetime) -> dict | None:
 
 
 def status(issue: dict, specs: list, open_numbers: set[int] | frozenset[int], merged_prs: list[dict]) -> dict:
-    """Specs tracking the issue, its claim, merged pull requests and the open issue it duplicates."""
+    """Specs tracking the issue, its claim, merged pull requests that close it and the open issue it duplicates."""
     n = issue["number"]
-    mention = re.compile(rf"#{n}(?!\d)")
+    closing = re.compile(rf"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+(?:[\w.-]+/[\w.-]+)?#{n}(?!\d)", re.I)
     tracking = sorted((s for s in specs if n in [int(t) for t in s.meta.get("tracks") or []]), key=lambda s: s.id)
     branch = claim.holder(issue)
     prs = [{"number": p["number"], "url": p.get("url") or ""} for p in merged_prs
            if n in [r.get("number") for r in ((p.get("closingIssuesReferences") or {}).get("nodes") or [])]
-           or mention.search(p.get("title") or "") or mention.search(p.get("body") or "")]
+           or closing.search(p.get("title") or "") or closing.search(p.get("body") or "")]
     duplicate_of = None
     for c in sorted(issue.get("comments") or [], key=lambda c: _time(c.get("createdAt")), reverse=True):
         if is_writer(role(c.get("authorAssociation"))):

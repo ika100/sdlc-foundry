@@ -14,6 +14,8 @@ cplat instance promote <ARGS>
 
 Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered.
 
+On `RED:`, `NO RUN:`, `ESCALATED:` or output or an exit code this prompt does not describe (a traceback, an unknown exit code), start exactly one `shared:diagnose` agent with only the command line, its output as printed and the repo path, and open no log and run no command to investigate before it replies, so that this session's context stops growing with each investigation; act on its `verdict:` under these rules, and a `false alarm` never passes a gate, tag or merge that `cplat` refused, because only the person overrules a refused gate.
+
 1. **Preview** `--to prod` with `--dry-run` and show it verbatim, because the person decides on it: the evidence summary from the run store (smoke outcomes in dev and staging, open `smoke-failure` and `alert` issues), then per component the registry digests of staging and prod, `match` or `mismatch` (spec 106); a mismatch exits 1. Errors carry a `fix:` line.
 2. **Production gate.** If the target is `prod`, print `ABOUT TO PROMOTE TO PRODUCTION` with the components and tags and repeat any `WARNING:` line of the evidence summary. **Hard rule:** never run it without the user's explicit yes, because a prod promotion changes what the users run.
 3. **Run** with `--pr`.

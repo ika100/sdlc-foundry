@@ -115,3 +115,13 @@ def test_paths(home):
     assert ds.merge_lock_path(SLUG).as_posix().endswith("sdlc-foundry/locks/acme__shop-api.merge.lock")
     ds.write_json(ds.needs_path(SLUG), {"items": []})
     assert ds.needs_files() == [ds.needs_path(SLUG)]
+
+
+def test_an_answered_item_leaves_the_held_list_of_the_last_cycle(home):
+    """#1283: `status` reads the last cycle's held list; an answer takes the item out of it at once."""
+    ds.update(SLUG, lambda st: st.__setitem__("last_cycle", {"held": [
+        {"item": "#1261", "reason": "needs-decision"}, {"item": "spec-235", "reason": "needs-decision"},
+        {"item": "#9", "reason": "claimed"}]}))
+    ds.drop_held(SLUG, {"#1261", "spec-235"})
+    assert [h["item"] for h in ds.load(SLUG)["last_cycle"]["held"]] == ["#9"]
+    ds.drop_held("acme/other", {"#1"})   # no cycle yet: nothing to drop, no error

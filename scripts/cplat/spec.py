@@ -41,7 +41,8 @@ DEFAULT_TEST_GLOBS = ["tests/**/*"]
 FRONT = re.compile(r"\A---\n(.*?)\n---\n?(.*)\Z", re.S)
 SPEC_ID = re.compile(r"^(\d{3,})-[a-z0-9][a-z0-9-]*$")
 AC_LINE = re.compile(r"^\s*[-*]\s+(~~)?\*\*(AC-(\d{3,})\.(\d+))\*\*")
-SMOKE_MARK = re.compile(r"\(smoke\)\s*$")   # spec 091: a criterion line ending with (smoke) is checkable against a deployment
+SMOKE_MARK = re.compile(r"\(smoke\)(\s*\(guard\))?\s*$")   # spec 091: a criterion line ending with (smoke) is checkable against a deployment
+GUARD_MARK = re.compile(r"\(guard\)(\s*\(smoke\))?\s*$")   # spec 234: a criterion that keeps existing behaviour; its tests pass at red time
 SECTION = re.compile(r"^## +(.+?)\s*$", re.M)
 START, END = "<!-- spec-index:start -->", "<!-- spec-index:end -->"
 
@@ -132,6 +133,7 @@ class AC:
     withdrawn: bool
     smoke: bool = False
     superseded_by: str | None = None
+    guard: bool = False
 
 
 @dataclass
@@ -158,7 +160,7 @@ class Spec:
         text = sections(self.body).get("acceptance criteria", "")
         import spec_replace
         return [AC(m.group(2), m.group(3), bool(m.group(1)), bool(SMOKE_MARK.search(ln)),
-                   s.group(2) if (s := spec_replace.SUPERSEDED.match(ln)) else None)
+                   s.group(2) if (s := spec_replace.SUPERSEDED.match(ln)) else None, bool(GUARD_MARK.search(ln)))
                 for ln in text.splitlines() if (m := AC_LINE.match(ln))]
 
     def active_acs(self) -> list[str]:
@@ -167,6 +169,10 @@ class Spec:
     def smoke_acs(self) -> list[str]:
         """Active criteria marked `(smoke)` (spec 091), in order."""
         return [a.id for a in self.acs() if a.smoke and not a.withdrawn]
+
+    def guard_acs(self) -> list[str]:
+        """Active criteria marked `(guard)` (spec 234), in order."""
+        return [a.id for a in self.acs() if a.guard and not a.withdrawn]
 
     def assumptions(self, *, revised: bool = False) -> list[str]:
         """The bullets of `## Assumptions` (spec 149): decisions the product-manager took by default and the user approves with

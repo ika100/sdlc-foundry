@@ -1,0 +1,211 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 1274" width="1010" height="1274" role="img" aria-labelledby="t d" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title id="t">sdlc-foundry: from spec to merge and deploy, with the git flow</title>
+<desc id="d">Step 1: Write the spec by product-manager + you. Gate: every criterion gets an ID; open questions answered. If it fails: you answer the open questions. Git: draft spec PR: docs/specs/&lt;id&gt;/ only. Step 2: Approve the spec by you (or the dispatcher: self). Gate: spec check passes; no open question left. If it fails: held as needs-approval. Git: spec land: squash-merged into main. Step 3: Plan by architect. Gate: each criterion covered by a task; matches spec hash. If it fails: architect again (2 rounds), then stop. Git: feature/&lt;id&gt; again from main; plan. Step 4: Write failing tests by tester. Gate: a test per criterion, failing for missing behaviour. If it fails: tester again (1–2 rounds), then escalate. Git: red commit: test files only. Step 5: Review the tests (once) by reviewer. Gate: findings go back to the tester once. If it fails: not blocking: unresolved findings listed in the PR. Git: “reviewed” commit: tests freeze. Step 6: Implement by coders, parallel where safe. Gate: task tests pass; test-diff: frozen tests unchanged. If it fails: coder fixes; changed test: stop; conflict: re-plan once per task. Git: parallel tasks merged (--no-ff). Step 7: All green, three times by cplat. Gate: all tests pass; spec and changed tests pass 3 times. If it fails: flaky: tester; otherwise coder (2 rounds), then escalate. Git: fix commits, if needed. Step 8: Full local CI by cplat + agent per red gate. Gate: lint, types, tests and security scans green. If it fails: owning agent or deps patch (2 rounds each), then escalate. Git: fix or patch commits, if needed. Step 9: Verify against the spec by reviewer. Gate: every criterion met, with test and file:line. If it fails: coder (2 cycles), then escalate. Git: commit verification.md. Step 10: Open the PR by cplat. Gate: full CI passes again before the push. If it fails: nothing is pushed; coder fixes. Git: push (never forced); open the PR. Step 11: Land: merge on its own by GitHub CI + cplat. Gate: all checks green, none missing; lock; head unchanged. If it fails: fix rounds (≤ 3, prompt rule); conflict: escalate. Git: squash-merge into main. Step 12: Deploy to dev by pin-dev + Argo CD. Gate: pin PR green; smoke tests pass on dev. If it fails: escalate; foundry doesn't roll back. Git: main CI → gitops: pin-dev PR merges. Step 13: Staging, then prod by pin-staging · you. Gate: staging (if set) after a green dev smoke; prod: a person. If it fails: staging waits; prod waits for a person's review. Git: staging pin merges; prod: a person.</desc>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arr"/></marker></defs>
+<style>
+.bg{fill:#ffffff}.box{fill:#f6f8fa;stroke:#d0d7de}.boxhi{fill:#fff8c5;stroke:#9a6700}.boxnb{fill:#ffffff;stroke:#8c959f}
+.tx{fill:#1f2328}.mu{fill:#59636e}.fail{fill:#a40e26}.ln{stroke:#8c959f}.arr{fill:#8c959f}
+.person{fill:#8250df}.code{fill:#1a7f37}.model{fill:#0969da}.num{fill:#ffffff}.ph{fill:#59636e}.phl{stroke:#d0d7de}
+.gm{stroke:#1f2328;fill:none}.gmd{fill:#1f2328}.gf{stroke:#bc4c00;fill:none}.gfd{fill:#bc4c00}.go{stroke:#6e7781;fill:none}.god{fill:#6e7781}.ghol{fill:#ffffff;stroke:#6e7781}
+@media (prefers-color-scheme: dark){
+.bg{fill:#0d1117}.box{fill:#161b22;stroke:#30363d}.boxhi{fill:#2e2a12;stroke:#d29922}.boxnb{fill:#0d1117;stroke:#6e7681}
+.tx{fill:#e6edf3}.mu{fill:#9198a1}.fail{fill:#ff7b72}.ln{stroke:#6e7681}.arr{fill:#6e7681}
+.person{fill:#b083f0}.code{fill:#3fb950}.model{fill:#58a6ff}.num{fill:#0d1117}.ph{fill:#9198a1}.phl{stroke:#30363d}
+.gm{stroke:#e6edf3;fill:none}.gmd{fill:#e6edf3}.gf{stroke:#ffa657;fill:none}.gfd{fill:#ffa657}.go{stroke:#8b949e;fill:none}.god{fill:#8b949e}.ghol{fill:#0d1117;stroke:#8b949e}}
+</style>
+<rect class="bg" x="0" y="0" width="1010" height="1274" rx="8"/>
+<text class="tx" x="16" y="28" font-size="15" font-weight="600">/component:ship: from spec to merge and deploy</text>
+<text class="mu" x="16" y="47" font-size="11.5">Each step has a gate; the merge in step 11 needs no person once the spec is approved.</text>
+<text class="tx" x="648" y="47" text-anchor="middle" font-size="11" font-weight="600">main</text>
+<text class="tx" x="698" y="47" text-anchor="middle" font-size="11" font-weight="600">feature/&lt;id&gt;</text>
+<text class="mu" x="780" y="28" font-size="11.5" font-weight="600">Git</text>
+<line class="phl" x1="100" y1="74" x2="100" y2="294" stroke-width="3" stroke-linecap="round"/>
+<text class="ph" x="90" y="188.0" text-anchor="end" font-size="12" font-weight="600">Define</text>
+<line class="phl" x1="100" y1="346" x2="100" y2="818" stroke-width="3" stroke-linecap="round"/>
+<text class="ph" x="90" y="586.0" text-anchor="end" font-size="12" font-weight="600">Prove</text>
+<line class="phl" x1="100" y1="870" x2="100" y2="1006" stroke-width="3" stroke-linecap="round"/>
+<text class="ph" x="90" y="942.0" text-anchor="end" font-size="12" font-weight="600">Merge</text>
+<line class="phl" x1="100" y1="1058" x2="100" y2="1194" stroke-width="3" stroke-linecap="round"/>
+<text class="ph" x="90" y="1130.0" text-anchor="end" font-size="12" font-weight="600">Deploy</text>
+<rect class="box" x="120" y="70" width="488" height="60" rx="6" stroke-width="1"/>
+<rect class="person" x="120" y="70" width="6" height="60" rx="3"/>
+<circle class="person" cx="146" cy="100.0" r="11"/>
+<text class="num" x="146" y="104.0" text-anchor="middle" font-size="11.5" font-weight="700">1</text>
+<text class="tx" x="166" y="88" font-size="13" font-weight="600">Write the spec</text>
+<text class="mu" x="598" y="88" text-anchor="end" font-size="11">product-manager + you</text>
+<text class="mu" x="166" y="105" font-size="11.5">every criterion gets an ID; open questions answered</text>
+<text class="fail" x="166" y="121" font-size="11">✗ you answer the open questions</text>
+<text class="tx" x="780" y="104.0" font-size="11.5">draft spec PR: docs/specs/&lt;id&gt;/ only</text>
+<line class="ln" x1="364.0" y1="133" x2="364.0" y2="144" stroke-width="1.5"/>
+<path class="arr" d="M359.0,143 L369.0,143 L364.0,151 z"/>
+<rect class="box" x="120" y="154" width="488" height="60" rx="6" stroke-width="1"/>
+<rect class="person" x="120" y="154" width="6" height="60" rx="3"/>
+<circle class="person" cx="146" cy="184.0" r="11"/>
+<text class="num" x="146" y="188.0" text-anchor="middle" font-size="11.5" font-weight="700">2</text>
+<text class="tx" x="166" y="172" font-size="13" font-weight="600">Approve the spec</text>
+<text class="mu" x="598" y="172" text-anchor="end" font-size="11">you (or the dispatcher: self)</text>
+<text class="mu" x="166" y="189" font-size="11.5">spec check passes; no open question left</text>
+<text class="fail" x="166" y="205" font-size="11">✗ held as needs-approval</text>
+<text class="tx" x="780" y="188.0" font-size="11.5">spec land: squash-merged into main</text>
+<line class="ln" x1="364.0" y1="217" x2="364.0" y2="228" stroke-width="1.5"/>
+<path class="arr" d="M359.0,227 L369.0,227 L364.0,235 z"/>
+<rect class="box" x="120" y="238" width="488" height="60" rx="6" stroke-width="1"/>
+<rect class="code" x="120" y="238" width="6" height="60" rx="3"/>
+<circle class="code" cx="146" cy="268.0" r="11"/>
+<text class="num" x="146" y="272.0" text-anchor="middle" font-size="11.5" font-weight="700">3</text>
+<text class="tx" x="166" y="256" font-size="13" font-weight="600">Plan</text>
+<text class="mu" x="598" y="256" text-anchor="end" font-size="11">architect</text>
+<text class="mu" x="166" y="273" font-size="11.5">each criterion covered by a task; matches spec hash</text>
+<text class="fail" x="166" y="289" font-size="11">✗ architect again (2 rounds), then stop</text>
+<text class="tx" x="780" y="272.0" font-size="11.5">feature/&lt;id&gt; again from main; plan</text>
+<line class="ln" x1="364.0" y1="301" x2="364.0" y2="332" stroke-width="1.5"/>
+<path class="arr" d="M359.0,331 L369.0,331 L364.0,339 z"/>
+<rect class="box" x="120" y="342" width="488" height="60" rx="6" stroke-width="1"/>
+<rect class="code" x="120" y="342" width="6" height="60" rx="3"/>
+<circle class="code" cx="146" cy="372.0" r="11"/>
+<text class="num" x="146" y="376.0" text-anchor="middle" font-size="11.5" font-weight="700">4</text>
+<text class="tx" x="166" y="360" font-size="13" font-weight="600">Write failing tests</text>
+<text class="mu" x="598" y="360" text-anchor="end" font-size="11">tester</text>
+<text class="mu" x="166" y="377" font-size="11.5">a test per criterion, failing for missing behaviour</text>
+<text class="fail" x="166" y="393" font-size="11">✗ tester again (1–2 rounds), then escalate</text>
+<text class="tx" x="780" y="376.0" font-size="11.5">red commit: test files only</text>
+<line class="ln" x1="364.0" y1="405" x2="364.0" y2="416" stroke-width="1.5"/>
+<path class="arr" d="M359.0,415 L369.0,415 L364.0,423 z"/>
+<rect class="boxnb" x="120" y="426" width="488" height="60" rx="6" stroke-width="1" stroke-dasharray="4 3"/>
+<rect class="model" x="120" y="426" width="6" height="60" rx="3"/>
+<circle class="model" cx="146" cy="456.0" r="11"/>
+<text class="num" x="146" y="460.0" text-anchor="middle" font-size="11.5" font-weight="700">5</text>
+<text class="tx" x="166" y="444" font-size="13" font-weight="600">Review the tests (once)</text>
+<text class="mu" x="598" y="444" text-anchor="end" font-size="11">reviewer</text>
+<text class="mu" x="166" y="461" font-size="11.5">findings go back to the tester once</text>
+<text class="fail" x="166" y="477" font-size="11">✗ not blocking: unresolved findings listed in the PR</text>
+<text class="tx" x="780" y="460.0" font-size="11.5">“reviewed” commit: tests freeze</text>
+<line class="ln" x1="364.0" y1="489" x2="364.0" y2="500" stroke-width="1.5"/>
+<path class="arr" d="M359.0,499 L369.0,499 L364.0,507 z"/>
+<rect class="box" x="120" y="510" width="488" height="60" rx="6" stroke-width="1"/>
+<rect class="code" x="120" y="510" width="6" height="60" rx="3"/>
+<circle class="code" cx="146" cy="540.0" r="11"/>
+<text class="num" x="146" y="544.0" text-anchor="middle" font-size="11.5" font-weight="700">6</text>
+<text class="tx" x="166" y="528" font-size="13" font-weight="600">Implement</text>
+<text class="mu" x="598" y="528" text-anchor="end" font-size="11">coders, parallel where safe</text>
+<text class="mu" x="166" y="545" font-size="11.5">task tests pass; test-diff: frozen tests unchanged</text>
+<text class="fail" x="166" y="561" font-size="11">✗ coder fixes; changed test: stop; conflict: re-plan once per task</text>
+<text class="tx" x="780" y="544.0" font-size="11.5">parallel tasks merged (--no-ff)</text>
+<line class="ln" x1="364.0" y1="573" x2="364.0" y2="584" stroke-width="1.5"/>
+<path class="arr" d="M359.0,583 L369.0,583 L364.0,591 z"/>
+<rect class="box" x="120" y="594" width="488" height="60" rx="6" stroke-width="1"/>
+<rect class="code" x="120" y="594" width="6" height="60" rx="3"/>
+<circle class="code" cx="146" cy="624.0" r="11"/>
+<text class="num" x="146" y="628.0" text-anchor="middle" font-size="11.5" font-weight="700">7</text>
+<text class="tx" x="166" y="612" font-size="13" font-weight="600">All green, three times</text>
+<text class="mu" x="598" y="612" text-anchor="end" font-size="11">cplat</text>
+<text class="mu" x="166" y="629" font-size="11.5">all tests pass; spec and changed tests pass 3 times</text>
+<text class="fail" x="166" y="645" font-size="11">✗ flaky: tester; otherwise coder (2 rounds), then escalate</text>
+<text class="tx" x="780" y="628.0" font-size="11.5">fix commits, if needed</text>
+<line class="ln" x1="364.0" y1="657" x2="364.0" y2="668" stroke-width="1.5"/>
+<path class="arr" d="M359.0,667 L369.0,667 L364.0,675 z"/>
+<rect class="box" x="120" y="678" width="488" height="60" rx="6" stroke-width="1"/>
+<rect class="code" x="120" y="678" width="6" height="60" rx="3"/>
+<circle class="code" cx="146" cy="708.0" r="11"/>
+<text class="num" x="146" y="712.0" text-anchor="middle" font-size="11.5" font-weight="700">8</text>
+<text class="tx" x="166" y="696" font-size="13" font-weight="600">Full local CI</text>
+<text class="mu" x="598" y="696" text-anchor="end" font-size="11">cplat + agent per red gate</text>
+<text class="mu" x="166" y="713" font-size="11.5">lint, types, tests and security scans green</text>
+<text class="fail" x="166" y="729" font-size="11">✗ owning agent or deps patch (2 rounds each), then escalate</text>
+<text class="tx" x="780" y="712.0" font-size="11.5">fix or patch commits, if needed</text>
+<line class="ln" x1="364.0" y1="741" x2="364.0" y2="752" stroke-width="1.5"/>
+<path class="arr" d="M359.0,751 L369.0,751 L364.0,759 z"/>
+<rect class="box" x="120" y="762" width="488" height="60" rx="6" stroke-width="1"/>
+<rect class="model" x="120" y="762" width="6" height="60" rx="3"/>
+<circle class="model" cx="146" cy="792.0" r="11"/>
+<text class="num" x="146" y="796.0" text-anchor="middle" font-size="11.5" font-weight="700">9</text>
+<text class="tx" x="166" y="780" font-size="13" font-weight="600">Verify against the spec</text>
+<text class="mu" x="598" y="780" text-anchor="end" font-size="11">reviewer</text>
+<text class="mu" x="166" y="797" font-size="11.5">every criterion met, with test and file:line</text>
+<text class="fail" x="166" y="813" font-size="11">✗ coder (2 cycles), then escalate</text>
+<text class="tx" x="780" y="796.0" font-size="11.5">commit verification.md</text>
+<line class="ln" x1="364.0" y1="825" x2="364.0" y2="856" stroke-width="1.5"/>
+<path class="arr" d="M359.0,855 L369.0,855 L364.0,863 z"/>
+<rect class="box" x="120" y="866" width="488" height="60" rx="6" stroke-width="1"/>
+<rect class="code" x="120" y="866" width="6" height="60" rx="3"/>
+<circle class="code" cx="146" cy="896.0" r="11"/>
+<text class="num" x="146" y="900.0" text-anchor="middle" font-size="11.5" font-weight="700">10</text>
+<text class="tx" x="166" y="884" font-size="13" font-weight="600">Open the PR</text>
+<text class="mu" x="598" y="884" text-anchor="end" font-size="11">cplat</text>
+<text class="mu" x="166" y="901" font-size="11.5">full CI passes again before the push</text>
+<text class="fail" x="166" y="917" font-size="11">✗ nothing is pushed; coder fixes</text>
+<text class="tx" x="780" y="900.0" font-size="11.5">push (never forced); open the PR</text>
+<line class="ln" x1="364.0" y1="929" x2="364.0" y2="940" stroke-width="1.5"/>
+<path class="arr" d="M359.0,939 L369.0,939 L364.0,947 z"/>
+<rect class="boxhi" x="120" y="950" width="488" height="60" rx="6" stroke-width="2"/>
+<rect class="code" x="120" y="950" width="6" height="60" rx="3"/>
+<circle class="code" cx="146" cy="980.0" r="11"/>
+<text class="num" x="146" y="984.0" text-anchor="middle" font-size="11.5" font-weight="700">11</text>
+<text class="tx" x="166" y="968" font-size="13" font-weight="600">Land: merge on its own</text>
+<text class="mu" x="598" y="968" text-anchor="end" font-size="11">GitHub CI + cplat</text>
+<text class="mu" x="166" y="985" font-size="11.5">all checks green, none missing; lock; head unchanged</text>
+<text class="fail" x="166" y="1001" font-size="11">✗ fix rounds (≤ 3, prompt rule); conflict: escalate</text>
+<text class="tx" x="780" y="984.0" font-size="11.5">squash-merge into main</text>
+<line class="ln" x1="364.0" y1="1013" x2="364.0" y2="1044" stroke-width="1.5"/>
+<path class="arr" d="M359.0,1043 L369.0,1043 L364.0,1051 z"/>
+<rect class="box" x="120" y="1054" width="488" height="60" rx="6" stroke-width="1"/>
+<rect class="code" x="120" y="1054" width="6" height="60" rx="3"/>
+<circle class="code" cx="146" cy="1084.0" r="11"/>
+<text class="num" x="146" y="1088.0" text-anchor="middle" font-size="11.5" font-weight="700">12</text>
+<text class="tx" x="166" y="1072" font-size="13" font-weight="600">Deploy to dev</text>
+<text class="mu" x="598" y="1072" text-anchor="end" font-size="11">pin-dev + Argo CD</text>
+<text class="mu" x="166" y="1089" font-size="11.5">pin PR green; smoke tests pass on dev</text>
+<text class="fail" x="166" y="1105" font-size="11">✗ escalate; foundry doesn't roll back</text>
+<text class="tx" x="780" y="1088.0" font-size="11.5">main CI → gitops: pin-dev PR merges</text>
+<line class="ln" x1="364.0" y1="1117" x2="364.0" y2="1128" stroke-width="1.5"/>
+<path class="arr" d="M359.0,1127 L369.0,1127 L364.0,1135 z"/>
+<rect class="box" x="120" y="1138" width="488" height="60" rx="6" stroke-width="1"/>
+<rect class="person" x="120" y="1138" width="6" height="60" rx="3"/>
+<circle class="person" cx="146" cy="1168.0" r="11"/>
+<text class="num" x="146" y="1172.0" text-anchor="middle" font-size="11.5" font-weight="700">13</text>
+<text class="tx" x="166" y="1156" font-size="13" font-weight="600">Staging, then prod</text>
+<text class="mu" x="598" y="1156" text-anchor="end" font-size="11">pin-staging · you</text>
+<text class="mu" x="166" y="1173" font-size="11.5">staging (if set) after a green dev smoke; prod: a person</text>
+<text class="fail" x="166" y="1189" font-size="11">✗ staging waits; prod waits for a person's review</text>
+<text class="tx" x="780" y="1172.0" font-size="11.5">staging pin merges; prod: a person</text>
+<line class="gm" x1="648" y1="64" x2="648" y2="1084.0" stroke-width="2.5"/>
+<path class="gf" d="M648,78.0 C648,86.0 698,86.0 698,94.0" stroke-width="2.5"/>
+<line class="gf" x1="698" y1="94.0" x2="698" y2="158.0" stroke-width="2.5"/>
+<path class="gf" d="M698,158.0 C698,168.0 648,168.0 648,178.0" stroke-width="2.5"/>
+<circle class="gfd" cx="698" cy="100.0" r="5"/>
+<path class="gmd" d="M648,177.5 L654.5,184.0 L648,190.5 L641.5,184.0 z" stroke-width="1.8"/>
+<path class="gf" d="M648,246.0 C648,254.0 698,254.0 698,262.0" stroke-width="2.5"/>
+<line class="gf" x1="698" y1="262.0" x2="698" y2="954.0" stroke-width="2.5"/>
+<path class="gf" d="M698,954.0 C698,964.0 648,964.0 648,974.0" stroke-width="2.5"/>
+<circle class="gfd" cx="698" cy="268.0" r="5"/>
+<circle class="gfd" cx="698" cy="372.0" r="5"/>
+<circle class="gfd" cx="698" cy="456.0" r="5"/>
+<circle class="gfd" cx="698" cy="624.0" r="5"/>
+<circle class="gfd" cx="698" cy="708.0" r="5"/>
+<circle class="gfd" cx="698" cy="792.0" r="5"/>
+<circle class="gfd" cx="698" cy="896.0" r="5"/>
+<path class="go" d="M698,520.0 C698,527.0 748,527.0 748,534.0" stroke-width="2.5"/>
+<line class="go" x1="748" y1="534.0" x2="748" y2="546.0" stroke-width="2.5"/>
+<path class="go" d="M748,546.0 C748,553.0 698,553.0 698,560.0" stroke-width="2.5"/>
+<circle class="god" cx="748" cy="540.0" r="5"/>
+<path class="gfd" d="M698,554.5 L703.5,560.0 L698,565.5 L692.5,560.0 z" stroke-width="1.8"/>
+<path class="gmd" d="M648,973.5 L654.5,980.0 L648,986.5 L641.5,980.0 z" stroke-width="1.8"/>
+<line class="go" x1="648" y1="1084.0" x2="739" y2="1084.0" stroke-width="1.5" stroke-dasharray="3 3"/>
+<path class="god" d="M732,1080.0 L732,1088.0 L740,1084.0 z"/>
+<line class="go" x1="748" y1="1084.0" x2="748" y2="1176.0" stroke-width="2.5"/>
+<path class="god" d="M748,1077.5 L754.5,1084.0 L748,1090.5 L741.5,1084.0 z" stroke-width="1.8"/>
+<path class="god" d="M748,1154.5 L753.5,1160.0 L748,1165.5 L742.5,1160.0 z" stroke-width="1.8"/>
+<path class="ghol" d="M748,1170.5 L753.5,1176.0 L748,1181.5 L742.5,1176.0 z" stroke-width="1.8"/>
+<text class="mu" x="748" y="1070.0" text-anchor="middle" font-size="10">gitops</text>
+<text class="mu" x="16" y="1240" font-size="11.5">Gate decided by:</text>
+<circle class="person" cx="118" cy="1236" r="6"/><text class="tx" x="129" y="1240" font-size="11.5">a person</text>
+<circle class="code" cx="200.8" cy="1236" r="6"/><text class="tx" x="211.8" y="1240" font-size="11.5">code (cplat, CI)</text>
+<circle class="model" cx="336.4" cy="1236" r="6"/><text class="tx" x="347.4" y="1240" font-size="11.5">a model (reviewer)</text>
+<rect class="boxnb" x="485.2" y="1229" width="22" height="14" rx="3" stroke-dasharray="4 3"/><text class="tx" x="514.2" y="1240" font-size="11.5">not blocking</text>
+<rect class="boxhi" x="605.2" y="1229" width="22" height="14" rx="3" stroke-width="2"/><text class="tx" x="634.2" y="1240" font-size="11.5">the auto-merge</text>
+<text class="mu" x="16" y="1262" font-size="11.5">Git:</text>
+<circle class="gfd" cx="50" cy="1258" r="5"/><text class="tx" x="60" y="1262" font-size="11.5">commit</text>
+<path class="gmd" d="M120,1252.5 L125.5,1258 L120,1263.5 L114.5,1258 z" stroke-width="1.8"/><text class="tx" x="131" y="1262" font-size="11.5">merge</text>
+<path class="ghol" d="M186,1252.5 L191.5,1258 L186,1263.5 L180.5,1258 z" stroke-width="1.8"/><text class="tx" x="197" y="1262" font-size="11.5">merged by a person</text>
+<text class="mu" x="330" y="1262" font-size="11.5">Merges by cplat and the pin workflows are squash-merges; task branches merge with --no-ff.</text>
+</svg>

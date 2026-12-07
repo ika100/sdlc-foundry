@@ -10,12 +10,13 @@ and run it for real. Everything that can be code is code (and has tests in tests
   cplat system new <manifest.yml> [--resume] [--no-github] [--dry-run]   create a gitops-app repo + all component repos, one component PR
   cplat system status [--context KUBE_CONTEXT] [--json]   one table: components by environment, CI, Argo sync/health
   cplat system ship start|status|phase|publish|next|repo|entry|complete|escalate|finish|gate ...   /system:ship: a product spec → every repo → dev
+  cplat system release [wait] [--timeout T]   release every component with unreleased changes: one detached driver, then wait (spec 237)
   cplat system wait --env ENV [<component>…] [--revision SHA] [--refresh] [--timeout S] [--context C]   until Argo CD runs main's head (spec 143)
   cplat system autonomy show|set|pause|resume|undo|approve ...   /system:autonomy: autonomy per environment, pause, undo, approve
   cplat component new <name> <description…> [--type service|website|library] [--lang python|java|go|typescript|csharp] [--system OWNER/REPO] [--dry-run]
   cplat component add|set|remove <component…> [--type T] [--lang L] [--expose] [--env K=V] [--instance ENV --replicas N] [--from-k8s] [--pr]
   cplat component ship start|status|phase|pr|land|deploy|wait|escalate|finish|gate ...   /component:ship: spec → merged PR → dev
-  cplat component build schedule|merge|tests|state|replan-commit|replan-abort|resolved ...   /component:build Phase 2
+  cplat component build schedule|merge|tests|deps|state|replan-commit|replan-abort|resolved ...   /component:build Phase 2
   cplat component release target|wait|gates ...   /component:release: the commit to tag and the version; main's ci run on it (--tag: the tag's run); the gates
   cplat plan merge <tN> <tM> [--spec ID] [--reason R]   fold task tN into the later task tM that depends on it (spec 186)
   cplat cluster new <name> [--org O] [--public] | add <owner>/<repo> [--name S] | remove <system>   the cluster repo and the systems it installs
@@ -62,6 +63,7 @@ Plumbing keeps its name:
   cplat headless <prompt> [--max-runs N] [--max-minutes M] [--quiet HH:MM-HH:MM]   unattended claude -p runs that resume
   cplat deps findings|patch|report ...   patch fixable dependency findings of a red security gate
   cplat alerts poll [--dry-run] [--app APP]   firing alerts become issues
+  cplat tokens check --secret NAME [--secret NAME ...]   probe the platform tokens this repo holds; one issue per expiring or rejected one
   cplat budget show|gate|attempt|stage|resume ...   one budget per run tree, no-progress stops, verified stages for resume
   cplat adopt --type SHAPE [--data KEY=VALUE]   bring an existing repo onto the platform template
 """
@@ -85,7 +87,7 @@ if os.environ.get("SDLC_DEPS_TRACE"):   # spec 212: started from a recorded test
 # noun -> verb -> (module, argv prefix put before the remaining args)
 NOUNS: dict[str, dict[str, tuple[str, list[str]]]] = {
     "system": {"new": ("newapp", []), "status": ("status", []), "ship": ("appship", []),
-               "restore": ("envrestore", []),
+               "restore": ("envrestore", []), "release": ("sysrelease", []),
                "set": ("systemset", []), "autonomy": ("autonomycmd", []), "wait": ("envwait", ["system"])},
     "component": {"new": ("newsvc", []), "add": ("compose", ["add"]), "set": ("compose", ["set"]), "remove": ("compose", ["remove"]),
                   "ship": ("ship", []), "build": ("buildcmd", []), "release": ("comprelease", [])},
@@ -103,7 +105,7 @@ NOUNS: dict[str, dict[str, tuple[str, list[str]]]] = {
 
 PLUMBING = {
     "shape": "shapecmd", "feedback": "feedback", "model": "modelcmd", "spec": "spec", "pr": "pr", "quiet": "quiet", "validate": "validate",
-    "headless": "headless", "deps": "deps", "alerts": "alerts", "budget": "budget", "adopt": "adopt",
+    "headless": "headless", "deps": "deps", "alerts": "alerts", "tokens": "tokens", "budget": "budget", "adopt": "adopt",
     "needs": "needs", "ui": "ui", "dispatch": "dispatch", "adr": "adrcmd", "plan": "plancmd",
     "explore": "explore", "next": "nextcmd", "waits": "waitdetach",
 }

@@ -36,6 +36,7 @@ _SOURCES = {
 _ALSO = {"escalation": ("stopped run", "stopped runs"), "stuck": ("stuck run", "stuck runs"),
          "deploy": ("stopped deploy to dev", "stopped deploys to dev"),
          "budget": ("daily budget reached", "daily budget reached"),
+         "token": ("platform token to renew", "platform tokens to renew"),
          "answer": ("spec with questions", "specs with questions"), "approve": ("spec to approve", "specs to approve"),
          "triage": ("new issue", "new issues"), "release": ("release ready", "release ready"),
          "promote": ("release to promote", "releases to promote"), "review": ("fix to review", "fixes to review"),
@@ -187,8 +188,15 @@ def _group_lines(out: _Lines, group: str, shown: list[dict], judgement: dict | N
     bang = "[!]" if ascii else "!"
     build, given = (state or {}).get("build") or {}, bs.given_of(judgement)
     if group == "stopped":
-        out.add(f"{_n(len(shown), 'run', 'runs')} stopped and wait for you.")
+        tokens = [i for i in shown if i.get("kind") == "token"]
+        if len(tokens) < len(shown):
+            out.add(f"{_n(len(shown) - len(tokens), 'run', 'runs')} stopped and wait for you.")
+        if tokens:
+            out.add(f"{_n(len(tokens), 'platform token', 'platform tokens')} must be renewed.")
         for item in shown[:LIMIT]:
+            if item.get("kind") == "token":
+                _token_lines(out, item, bang, ascii)
+                continue
             if item.get("stop"):
                 out.lines(bs.stop_lines(item, build, given, bang))
                 continue
@@ -225,6 +233,15 @@ def _group_lines(out: _Lines, group: str, shown: list[dict], judgement: dict | N
         for item in shown[:LIMIT]:
             _release_lines(out, item, bool(_end_of_build(build, first)))
         out.more(shown)
+
+
+def _token_lines(out: _Lines, item: dict, bang: str, ascii: bool) -> None:
+    import tokens
+    obj, days = item.get("object") or {}, item.get("days_left")
+    meta = ([f"{_n(days, 'day', 'days')} left"] if isinstance(days, int) else []) + ([f"waiting {_age_of(item)}"] if _age_of(item) else [])
+    out.add(f"  {bang} {item.get('reason')}" + (f" ({', '.join(meta)})" if meta else ""), 6 if ascii else 4)
+    out.add(f"    Fix: {tokens.needs(obj.get('secret'), obj.get('repo'))}, then: {item.get('command')}", 6)
+    out.add(f"    Issue: {obj.get('url')}", 6)
 
 
 def _end_of_build(build: dict, first: dict) -> bool:
@@ -396,6 +413,8 @@ def _your_part(state: dict, group: str | None, shown: list[dict]) -> str:
             return "Your part: plan the spec (split it across the repos), or put it off."
         return "Your part: ship the spec (plan, build and land it), or put it off."
     if group == "stopped":
+        if shown and all(i.get("kind") == "token" for i in shown):
+            return "Your part: renew the token (a new fine-grained token, then gh secret set), or put it off."
         return "Your part: decide how the stopped run goes on."
     if group == "specs":
         asked = sum(len((i.get("draft") or {}).get("questions") or []) for i in shown if i.get("kind") == "answer")

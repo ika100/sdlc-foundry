@@ -14,6 +14,7 @@ import statistics
 from collections import Counter
 
 import core
+import escalation_noise
 import escalation_rules
 import feedback
 import runs_chains
@@ -200,9 +201,85 @@ def aggregate_lands(kept: list[dict]) -> dict:
             "e2e_kept": e2e_kept, "docs_waited_behind_catch_up_over_5_min": docs_slow, "code_catch_up_e2e_out_of_scope": code_out}
 
 
+def _has_escalation(record: dict) -> bool:
+    esc = record.get("escalation")
+    return isinstance(esc, dict) and isinstance(esc.get("reason"), str) and bool(esc["reason"].strip())
+
+
+def _last_children(kept: list[dict], records: list[dict]) -> dict[int, dict]:
+    """id(record) -> the escalation of its last escalated child among all parsed records (AC-234.6)."""
+    escalated = [c for c in records if _has_escalation(c)]
+    by_parent: dict[str, list[dict]] = {}
+    by_id: dict[str, dict] = {}
+    for c in escalated:
+        if isinstance(c.get("parent"), str):
+            by_parent.setdefault(c["parent"], []).append(c)
+        if isinstance(c.get("run_id"), str):
+            by_id[c["run_id"]] = c
+    out: dict[int, dict] = {}
+    for r in kept:
+        rid = r.get("run_id")
+        children = {id(c): c for c in by_parent.get(rid, [])} if isinstance(rid, str) else {}
+        for sid in _list(r.get("ships")):
+            if isinstance(sid, str) and sid in by_id:
+                children[id(by_id[sid])] = by_id[sid]
+        last = escalation_noise.last_escalated(list(children.values()))
+        if last is not None:
+            out[id(r)] = last["escalation"]
+    return out
+
+
+def fill_headless(kept: list[dict], records: list[dict]) -> list[dict]:
+    """Escalated headless records without an escalation get one in memory (copies; stored records stay unchanged)."""
+    last = _last_children(kept, records)
+    out = []
+    for r in kept:
+        if r.get("kind") == "headless" and r.get("outcome") == "escalated" and not _has_escalation(r):
+            child = last.get(id(r))
+            r = dict(r)
+            if child is not None:
+                r["escalation"] = {**child, "cause": escalation_rules.effective(child).cause}
+            else:
+                stop = r.get("stop_reason")
+                reason = escalation_noise.clean(stop) if isinstance(stop, str) and stop.strip() else escalation_noise.NO_MESSAGE
+                r["escalation"] = {"reason": reason, "cause": UNKNOWN}
+        out.append(r)
+    return out
+
+
+def _known_cost(r: dict) -> float | None:
+    totals = (r.get("usage") or {}).get("totals") if isinstance(r.get("usage"), dict) else None
+    cost = totals.get("cost_usd") if isinstance(totals, dict) else None
+    if not _num(cost) or totals.get("cost_complete") is False:
+        return None
+    return float(cost)
+
+
+def aggregate_classified_spend(filled: list[dict]) -> float | None:
+    """Share of the known cost of escalated headless records whose effective cause is not unknown (AC-234.8)."""
+    total = classified = 0.0
+    seen = False
+    for r in filled:
+        if r.get("kind") != "headless" or r.get("outcome") != "escalated":
+            continue
+        cost = _known_cost(r)
+        if cost is None:
+            continue
+        seen = True
+        total += cost
+        res = effective_escalation(r)
+        if res is not None and res.cause != UNKNOWN:
+            classified += cost
+    if not seen:
+        return None
+    return round(classified / total, 3) if total else 0.0
+
+
 def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buffered: int, since_days: int,
               repo: str | None, store: str, now: datetime.datetime) -> dict:
-    kept = select(records, since_days=since_days, repo=repo, now=now)
+    selected = select(records, since_days=since_days, repo=repo, now=now)
+    kept = fill_headless(selected, records)
+    last_child = _last_children(selected, records)
 
     follow = {(f.get("run_id"), f.get("signature")): f for f in sorted(followups, key=lambda f: str(f.get("at", "")))}
     kinds: dict[str, Counter] = {}
@@ -212,7 +289,7 @@ def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buf
     by_reason: Counter = Counter()
     by_check: Counter = Counter()
     filed: Counter = Counter({k: 0 for k in FILED_RESULTS})
-    for r in kept:
+    for r, orig in zip(kept, selected):
         kinds.setdefault(_text(r.get("kind")), Counter())[count_outcome(r)] += 1
         for p in _list(r.get("phases")):
             if not isinstance(p, dict):
@@ -223,7 +300,8 @@ def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buf
         esc = r.get("escalation")
         if isinstance(esc, dict):
             causes[effective_escalation(r).cause] += 1
-            reasons[_text(esc.get("reason"))] += 1
+            child = last_child.get(id(orig))
+            reasons[escalation_noise.clean(_text(esc.get("reason")), child.get("reason") if child else None)] += 1
         for rr in _list(r.get("reruns")):
             rr = rr if isinstance(rr, dict) else {}
             by_reason[_text(rr.get("reason"))] += 1
@@ -266,6 +344,7 @@ def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buf
     window_start = datetime.datetime.combine(now.date() - datetime.timedelta(days=since_days), datetime.time(),
                                              tzinfo=datetime.timezone.utc)
     out["chains"] = runs_chains.aggregate_chains(kept, window_start=window_start)
+    out["classified_spend_share"] = aggregate_classified_spend(kept)
     validation = aggregate_validation(kept)
     if validation["rules"]:   # spec 103: only when a run recorded a validation section
         out["validation"] = validation
@@ -449,6 +528,9 @@ def render_text(agg: dict) -> str:
     lines.append("Top escalation reasons:")
     lines += [f"  {e['count']}  {e['reason']}" for e in agg["escalations"]] or ["  none"]
     lines += _unclassified_lines(agg["unclassified"])
+    if "classified_spend_share" in agg:
+        share = agg["classified_spend_share"]
+        lines.append("classified escalated headless spend: " + ("none" if share is None else f"{100 * share:.1f} %"))
     lines.append(f"Reruns by reason: {_pairs(agg['reruns']['by_reason'])}")
     lines.append(f"Reruns by check: {_pairs(agg['reruns']['by_check'])}")
     lines.append("Filed issues: " + ", ".join(f"{k} {n}" for k, n in agg["filed"].items()))

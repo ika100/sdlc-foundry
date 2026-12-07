@@ -8,6 +8,7 @@ Common agents, the `cplat` launcher and the session hooks used by every shape's 
 |---|---|---|
 | `quality` | sonnet | `devbox run quality` for the repo's shape (ruff + mypy, ESLint + tsc, Spotless + Checkstyle, golangci-lint, kustomize/kubeconform, …). |
 | `security` | sonnet | `devbox run security` (pip-audit / pnpm audit / OWASP DC / govulncheck + detect-secrets) and trivy when a Dockerfile is present. It never bumps dependencies: `/component:build` and `/component:ship` patch fixable findings with `cplat deps patch` (spec 095). |
+| `diagnose` | sonnet | Read-only diagnosis of one failed `cplat` step (spec 237): `verdict:`, `fix:` and evidence in at most 15 lines; it never edits, pushes, reruns or files an issue. |
 
 ## Commands moved in 5.0
 
