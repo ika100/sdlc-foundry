@@ -16,6 +16,8 @@ unattended: /component:ship <NNN>
 you:        check staging  →  /instance:promote <component> --to prod   (evidence summary, reviewed PR)
 ```
 
+Every gate on this path, and why a merge without a person's click can be trusted, is in [When the platform merges on its own](auto-merge.md).
+
 The run stops on its own only when it is done or escalated. While it is unfinished, the shared plugin's Stop hook refuses to let the session end.
 
 It escalates (`cplat component ship escalate '<reason>'`) when a rule needs you:
