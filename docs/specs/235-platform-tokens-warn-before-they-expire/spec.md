@@ -1,7 +1,7 @@
 ---
 spec_id: 235-platform-tokens-warn-before-they-expire
 title: Platform tokens warn before they expire and name themselves on a 401
-status: building
+status: done
 priority: P1
 shape: platform
 tracks: [1262]
@@ -131,3 +131,4 @@ read from outside its repo, so the warning has to come from the repo that holds 
 - 2026-12-06 building
 - 2026-12-07 answer to the stop of spec-235.1 approved by the user: "Approved: fix the acceptance test, not the code. In tests/cplat/test_235_templates.py::test_runs_init_adds_the_token_workflow_to_a_new_store add monkeypatch.setenv('CPLAT_FEEDBACK_REPO', 'acme/platform') before runs.main; keep the assertion. The code (autoissue.default_repo(), as the retro workflow does) stays."
 - 2026-12-07 answer to the stop of spec-235.2 approved by the user: "AC-192.9 stays (no screen line wider than 80). Approved test change: the AC-235.7 tests in tests/cplat/test_235_read_side.py join wrapped lines (collapse newline + indentation to one space) before matching the 'Fix: ... then: gh secret set ...' and 'Your part: renew the token ...' strings; the screen wraps those lines at 80 columns with the same words. No other assertion changes."
+- 2026-12-07 done
