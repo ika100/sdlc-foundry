@@ -10,6 +10,7 @@ tasks:
     covers: [AC-237.4]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: "The release driver: the seven steps per component in its own clone, in parallel, and the follow-up PR"
     files: [scripts/cplat/sysrelease_driver.py, scripts/cplat/sysrelease_followup.py]
