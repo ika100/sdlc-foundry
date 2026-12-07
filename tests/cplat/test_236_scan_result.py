@@ -28,7 +28,7 @@ def scan_steps(template, job):
     text = (ROOT / "templates" / template / ".github" / "workflows" / "ci.yml").read_text()
     text = text.replace("{{ '{{' }}", "{{").replace("{{ '}}' }}", "}}")
     text = re.sub(r"\{%.*?%\}", "", text)
-    text = re.sub(r"\{\{\s*(?!github|matrix|steps|secrets|env|runner|inputs|needs|vars|format|always|contains|startsWith|fromJSON|hashFiles).*?\}\}", "x", text)
+    text = re.sub(r"\{\{\s*(?!\s*(?:github|matrix|steps|secrets|env|runner|inputs|needs|vars|format|always|contains|startsWith|fromJSON|hashFiles)).*?\}\}", "x", text)
     try:
         doc = yaml.safe_load(text)
     except yaml.YAMLError:
