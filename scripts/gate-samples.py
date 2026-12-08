@@ -94,7 +94,7 @@ class Scrub:
                 if k == "patch":                                            # file contents of a commit: no gate reads them
                     continue
                 y = self(x)
-                if isinstance(y, str) and ("api.github.com/" in y or "avatars.githubusercontent.com" in y):
+                if isinstance(y, str) and re.search(r"api\.github\.com/|avatars\.githubusercontent\.com", y):
                     continue                                                # API links are not read by any gate
                 out[self.text(k) if isinstance(k, str) else k] = y
             return out
@@ -108,7 +108,7 @@ class Scrub:
         found = [w for w in sorted(self.words) if w and w in text]
         found += [w for w in ("eike", "/Users/") if w.lower() in text.lower()]
         found += [m for m in EMAIL.findall(text) if m != "dev@example.invalid"]
-        if "github.com/" in text.replace(f"github.com/{SLUG}", ""):
+        if re.search(rf"github\.com/(?!{re.escape(SLUG)})", text):
             found.append("a github.com/ link other than github.com/acme/svc")
         return found
 
