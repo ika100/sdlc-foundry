@@ -1,2 +1,0 @@
-**The AC-208.3 background-removal test no longer races the disk (#1321).** `test_the_run_ends_with_renames_and_the_removal_goes_on_behind_it` assumed deleting 40,000 files outlasts the interpreter's exit, so on a fast runner it sometimes found the removal already finished and broke a land. The test now holds the detached remover (`CPLAT_RUNTEMP_HOLD`, a test-only gate in `tests/cplat/runtemp.py`) until the exit probe has run, so the "still being deleted" state is certain.
-Caused by: none

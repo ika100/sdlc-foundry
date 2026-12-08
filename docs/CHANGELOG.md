@@ -6,6 +6,71 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.37.0] - 2026-12-08
+
+### Added
+
+**Flaky platform tests are rerun, filed and quarantined, and the CI shards are balanced by duration (#1265).** A shard that fails 1 to 5 tests now reruns each of them once; a test that passes on its rerun no longer fails the run and is filed as an `[auto] flaky test` issue (label `flaky`, at most 10 new issues per 24 hours, none from fork pull requests). A test with an open `flaky` issue is quarantined: it runs in the always-green `quarantined tests` job and no longer blocks the 4 shards until the issue is closed. The shards are split by the durations of the last green main run instead of round-robin, the cover job counts the quarantined job as shard 0, and the retro and the runs report count flaky tests and the `cplat pr wait` outcomes.
+
+**A guide says when the platform merges on its own, and why that can be trusted (#1296).** [When the platform merges on its own](auto-merge.md) lists the paths that merge without a person's click and what never does, what "green" means for the land step, the thirteen steps of `/component:ship` with the git flow and the worktree per task as a diagram, how confidence is built, and the known architecture and security gaps.
+
+**A guide rates how autonomous the platform is, phase by phase (#1298).** [How autonomous sdlc-foundry is](autonomy-levels.md) places each command, the dispatcher and the operations engine on a published five-level autonomy scale, compares them with the BMad Method, checks the controls each level needs (approvals set in advance, logs, an off-switch, budgets) and names where autonomy outruns the controls.
+
+**A guide shows the documents behind a spec (#1325).** `docs/spec-documents.md` has a picture of every document that takes a feature from a request to a done spec, who writes each one, how criterion IDs tie spec, plan, tests and verdict together, and the `(smoke)` and `(guard)` markers.
+
+**Platform tokens warn before they expire (#1262).** An expired `GITOPS_TOKEN` stopped a ship for 141 minutes and an expired `RETRO_GH_TOKEN` cost the weekly retro, and nothing told anyone beforehand. The new `cplat tokens check` (spec 235) makes one authenticated request per platform token the repo holds; a token that GitHub rejects, or that expires within 14 days, gets one `platform-token` issue in that repo with the secret's name, the permissions it needs and the exact `gh secret set` command (never a value). The issue is updated in place and closed once the renewed token is accepted.
+
+`/system:release` and `cplat system release` release every component of a system in parallel, each in its own clone, from the gitops-app repo; `cplat system release wait` prints the steps and one result. A new read-only `shared:diagnose` agent (Sonnet) takes a failed `cplat` step from a coordinator and replies in at most 15 lines with a verdict, a fix and evidence, so that the coordinator's context stops growing with each investigation (spec 237, [ADR-144](adr/144-the-coordinator-diagnoses-in-a-subagent.md)). The measure: the first journey measured with `cplat platform runs journey measure` must show the coordinator sessions at 18.4 M tokens or less, otherwise the diagnosis rule is retired in the next release.
+
+### Changed
+
+**Unattended builds settle guard tests and missing dependencies, and headless runs record why they stop (#1261).** The red check used to send back tests of unchanged behaviour that pass, and a test that errored on a missing package, fixture or executable cost tester rounds and then escalated. A criterion ending with `(guard)` now expects its tests to pass at red time, and a failing escalation names the `(guard)` fix. A missing dependency gets one dependency-files-only task (`cplat component build deps`), then escalates with cause `environment`. An escalated `cplat headless` record takes the reason and cause of its last escalated child, escalation reasons lose trailing status words, and `cplat platform runs report` prints the classified share of escalated headless spend. Update the plugins (`/plugin marketplace update`).
+
+**Agent prompts take up the 2026-W49 retro (#1304, #1305).** The `svc` coder names the test that runs each cluster criterion in a cluster. The architect lists every file a task writes, unit tests and lock files included, by its real path. The svc-go tester's page-wide assertion warning (issue #478) is retired, since its cause no longer occurred in 3103 runs. Update the plugins (`/plugin marketplace update`).
+
+**Gates answer UNKNOWN with one re-check command instead of guessing (#1263).** `release target`, `release wait`, the prod evidence and `cplat next` took RED, WARNING or "done" from scraped job logs, failed reads and running jobs. They now decide only from structured data (Trivy JSON, run and job states, full SHAs). When a source cannot be read or a job still runs, they print `UNKNOWN:`, a reason and a `Re-check:` command and exit 3; `release wait --json` reports the same verdict. The image scan jobs now upload their result as `image-scan-*` artifacts. **Action:** `/platform:update` in each repo; a release of a repo not yet updated answers UNKNOWN on scan findings until then ([ADR-146](adr/146-gates-decide-from-structured-data.md)).
+
+### Fixed
+
+**The wedged-controller test bounds its own wait and no longer depends on runner speed.** `test_1168` compared the whole scripted clock with 5 minutes, so any other sleep of the discard on the test's thread (a retry on a loaded runner) failed it (#1237, red on #1279 and #1287 after #1271). The scripted clock now records who slept, and the test checks that the stuck-sync wait slept at most `TERMINATE_S + POLL_S` and the 10-minute sync wait never ran; a failure prints every scripted sleep.
+Caused by: #1271
+
+The dispatcher no longer holds a spec as `claimed` because `cplat spec new --tracks` claimed its issue for `feature/<spec>`: a session claim on the spec's own branch with no open pull request and no worktree is stale, so specs made at triage are built once approved (#1269).
+Caused by: unknown
+
+**A stop that asks a person to choose or act is recorded as cause `decision` (#1282).** The dispatcher took the cause the session gave, so a land that stopped on an open code-scanning alert ("the coordinator must dismiss it") could be filed as `environment`, which made environment faults look more common in `cplat dispatch status`, the run record and the retro. When the cause is `environment`, `unknown` or missing and the reason asks a person to dismiss, approve, decide, renew or choose, the escalation is now recorded as `decision`; a specific cause such as `code` is kept.
+Caused by: unknown
+
+**`cplat dispatch status` no longer lists an answered item as `needs-decision` (#1283).** The held list came from the last cycle, so a person who had just answered saw the item still held and answered again. `cplat dispatch answer` now takes the item and its tracked issues out of that list at once.
+Caused by: unknown
+
+The dispatcher's premise check no longer closes a reopened issue as stale against the fix that failed: an issue with a `reopened` event skips the check and gets a fix unit (#1284).
+Caused by: unknown
+
+**The retro reads busy days of the run store without timing out (#1285).** With an empty cache the retro fetched 28 days in chunks of three days, each one call with a 10 s timeout, and a chunk of busy days could time out twice and stop the whole report. A multi-day chunk that times out is now read one day per call with a 30 s timeout; only a store that is really unreachable stops the retro.
+Caused by: unknown
+
+**A new fix unit for a reopened issue starts at `origin/main`, not at the old fix branch (#1292).** A squash merge leaves `fix/issue-<n>` and its commits behind, and the dispatcher reused that branch for the next unit of a reopened issue, so its PR repeated the merged fix (or conflicted with main). Before a fix unit's worktree is made, the dispatcher now deletes the local and remote fix branch when it adds nothing to main (contained in it, every commit on it by content, or the head of a merged PR). A branch with unmerged commits is still reused.
+Caused by: unknown
+
+**A `--no-merge` ship keeps its setting in every unit session (#1302).** A unit session's `ship start --unit` did not repeat `--no-merge`, so a run whose state was created there merged-by-default and `ship land` escalated at a green PR. The supervisor now sets `CPLAT_NO_MERGE=1` for the unit sessions of a `--no-merge` run, and `ship start` reads it, so the run ends green and unmerged without an escalation.
+Caused by: unknown
+
+**A fix unit for a reopened issue now works from the reopen comments, and a changelog-only fix no longer closes it (#1311).** The task of a fix unit came from the issue's first `Triage:` comment only, so for a reopened issue the new failures were missing and the unit could add a changelog fragment and re-close it (#1237 via #1308). The task of a reopened issue now says the earlier fix is on main and did not hold, and carries the comments posted since the last close (fenced, as data). A fix unit whose pull request changes only `docs/changelog.d/` escalates instead of landing.
+Caused by: #1271
+
+**Land no longer waits silently on a run GitHub left queued with no jobs.** After an Actions outage, a workflow run of the PR head can stay `queued` with 0 jobs, and GitHub refuses to cancel, rerun or delete it. Land counted it as pending and waited until its own timeout without a word. Now, past the queue timeout, land names such a run once ("ignoring run N of workflow W: queued with no jobs since T") and merges when every required check passed; with a required check missing it stops with an error naming the run and the fix (push a new commit). The check wait of `land` and `cplat pr wait` also prints a line every 3 minutes naming the checks and runs it waits on, which the detached log of a headless session shows too.
+Caused by: #271
+
+**An unattended red-tests unit discards its tester's uncommitted test edits itself, and a command it could not get approved escalates as `platform` (#1316).** In journey 37 the tester left 4 uncommitted edits in `tests/`; the run's allowlist refuses `git restore`, so the unit escalated twice ("… (git restore) needs your approval", "… was not approved in this session") with cause `environment`, and a person ran the restore. `cplat component build tests <spec> --restore` now puts every tracked test file with uncommitted changes back to `HEAD` (staged and unstaged) and touches no other file, and `/component:build` points the acceptance phase to it. The allowlists stay without `git restore`, which would also discard a coder's work. A reason that names a command in parentheses or backticks and says it needs your approval or was not approved, or a call not approved in this session, is now recorded as `platform` by rule `permission-denied`, by `ship escalate`, the run record and the dispatcher. Update the plugins (`/plugin marketplace update`).
+Caused by: unknown
+
+**The AC-208.3 background-removal test no longer races the disk (#1321).** `test_the_run_ends_with_renames_and_the_removal_goes_on_behind_it` assumed deleting 40,000 files outlasts the interpreter's exit, so on a fast runner it sometimes found the removal already finished and broke a land. The test now holds the detached remover (`CPLAT_RUNTEMP_HOLD`, a test-only gate in `tests/cplat/runtemp.py`) until the exit probe has run, so the "still being deleted" state is certain.
+Caused by: none
+
+**The build and ship benchmarks' sample spec marks its unchanged routes as a guard criterion.** AC-900.2 asked for the new `GET /todos/count` answer and for the unchanged `PATCH`/`DELETE /todos/count` 404s in one criterion. Tests of the unchanged part pass before the build, so the red check refused them and `cplat platform runs benchmark build` escalated in red-tests. The 404s are now AC-900.3 `(guard)`; the build benchmark is task version 7, the ship benchmark 6.
+Caused by: #1275
+
 ## [5.36.0] - 2026-12-07
 
 ### Added
