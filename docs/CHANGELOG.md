@@ -6,6 +6,13 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.37.1] - 2026-12-08
+
+### Fixed
+
+**`cplat component build deps` settles a missing fixture that the dependency task fixed in `conftest.py` (#1334).** The dependency task settled only when nothing was missing and a dependency file had changed, so a missing pytest fixture, fixed in `conftest.py` or a test helper, always escalated with cause `environment`, and the escalation listed each fixture once per test, taken from the stale task title. Now the task settles once the fresh red run reports nothing missing, whatever files it changed, and is marked done in the plan so a ship does not run it again as a unit; a name still missing escalates as before, listed once and taken from the current red run. The task title also names each missing name once.
+Caused by: #1275
+
 ## [5.37.0] - 2026-12-08
 
 ### Added
