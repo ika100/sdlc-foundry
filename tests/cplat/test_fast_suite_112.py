@@ -537,8 +537,10 @@ def test_ci_runs_the_cplat_tests_in_four_shards_ac_112_10():  # AC-112.10
     assert job["name"] == "cplat unit + integration tests (shard ${{ matrix.shard }}/4)"
     assert job["strategy"]["matrix"]["shard"] == [1, 2, 3, 4]
     text = steps_text(job)
-    assert "pytest tests/cplat -q -n auto --shard ${{ matrix.shard }}/4 --shard-report shard-${{ matrix.shard }}.json" in text
-    assert job["needs"] == "changes" and job["if"] == "needs.changes.outputs.code == 'true'"  # AC-112.9: starts at once
+    assert "pytest tests/cplat -q -n auto --shard ${{ matrix.shard }}/4 --shard-plan shard-plan.json --shard-report shard-${{ matrix.shard }}.json" in text
+    # AC-112.9: starts at once (spec 238 adds only the quick shard-plan job before it)
+    assert job["needs"] == ["changes", "shard-plan"]
+    assert job["if"] == "${{ !cancelled() && needs.changes.outputs.code == 'true' }}"
 
 
 def test_ci_failure_in_one_shard_does_not_cancel_the_others_ac_112_13():  # AC-112.13
@@ -561,7 +563,7 @@ def test_ci_uploads_each_shard_report_even_when_the_shard_fails_ac_112_10():  # 
 def test_ci_checks_shard_coverage_in_every_run_ac_112_10():  # AC-112.10
     job = ci()["jobs"]["platform-tests-cover"]
     assert job["name"] == "cplat shards cover the suite"
-    assert job["needs"] == ["changes", "platform-tests"]
+    assert job["needs"] == ["changes", "platform-tests", "quarantined-tests"]   # spec 238 adds the quarantined tests job
     assert job["if"] == "always() && needs.changes.outputs.code == 'true'"
     down = next(s for s in job["steps"] if str(s.get("uses", "")).startswith("actions/download-artifact@"))
     assert down["with"]["pattern"] == "cplat-shard-*"

@@ -181,10 +181,30 @@ jobs:
           if [ -n "$GITHUB_BASE_REF" ]; then BASE="origin/$GITHUB_BASE_REF"; else BASE="HEAD~1"; fi
           uv run scripts/release-check.py fragments --base "$BASE"
 
+  shard-plan:
+    name: plan cplat shards
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Plan the shards from open flaky issues and the last green main durations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci-shard-plan.py --repo "$GITHUB_REPOSITORY" --out shard-plan.json
+      - name: Upload the shard plan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cplat-test-plan
+          path: shard-plan.json
+          retention-days: 1
+
   platform-tests:
     name: cplat unit + integration tests (shard ${{ matrix.shard }}/4)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+    needs: [changes, shard-plan]
+    if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false   # spec 112: a failing shard must not cancel the others; each log names its failing tests
@@ -203,8 +223,18 @@ jobs:
           echo "b38228f367fc0fdc2b08f4c83ea50ac5f16c60ff8d62d76a66157c33c47b70ae  /tmp/kyverno-cli.tgz" | sha256sum -c -
           mkdir -p "$HOME/.local/bin" && tar xzf /tmp/kyverno-cli.tgz -C "$HOME/.local/bin" kyverno
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: pytest
-        run: uv run --with-requirements requirements-test.txt pytest tests/cplat -q -n auto --shard ${{ matrix.shard }}/4 --shard-report shard-${{ matrix.shard }}.json
+      - name: Download the shard plan
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cplat-test-plan
+      - name: pytest, then rerun the failed tests once (spec 238)
+        run: |
+          set +e
+          uv run --with-requirements requirements-test.txt pytest tests/cplat -q -n auto --shard ${{ matrix.shard }}/4 --shard-plan shard-plan.json --shard-report shard-${{ matrix.shard }}.json
+          rc=$?
+          set -e
+          python3 scripts/ci-rerun.py --report shard-${{ matrix.shard }}.json --exit-code "$rc" -- uv run --with-requirements requirements-test.txt pytest
       - name: Upload the shard report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -214,11 +244,57 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 
+  quarantined-tests:
+    name: quarantined tests
+    needs: [changes, shard-plan]
+    if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        continue-on-error: true
+      - name: Install copier
+        continue-on-error: true
+        run: uv tool install copier
+      - name: Install the Kyverno CLI (pinned, checksum-verified)
+        continue-on-error: true
+        run: |
+          curl -fsSL --retry 5 --retry-delay 15 --retry-all-errors -o /tmp/kyverno-cli.tgz https://github.com/kyverno/kyverno/releases/download/v1.19.1/kyverno-cli_v1.19.1_linux_x86_64.tar.gz
+          echo "b38228f367fc0fdc2b08f4c83ea50ac5f16c60ff8d62d76a66157c33c47b70ae  /tmp/kyverno-cli.tgz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin" && tar xzf /tmp/kyverno-cli.tgz -C "$HOME/.local/bin" kyverno
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Download the shard plan
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cplat-test-plan
+      - name: Run the quarantined tests (never fails the job)
+        continue-on-error: true
+        run: uv run --with-requirements requirements-test.txt pytest tests/cplat -q -n auto --quarantined --shard-plan shard-plan.json --shard-report shard-q.json
+      - name: Log the quarantined tests and their results
+        continue-on-error: true
+        run: python3 scripts/ci-flaky.py quarantine-log shard-q.json
+      - name: Upload the quarantined tests report
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cplat-shard-q
+          path: shard-q.json
+          retention-days: 1
+          if-no-files-found: ignore
+
   platform-tests-cover:
     name: cplat shards cover the suite
-    needs: [changes, platform-tests]
+    needs: [changes, platform-tests, quarantined-tests]
     if: always() && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write   # spec 238: the only job that files flaky-test issues
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -228,6 +304,35 @@ jobs:
           path: shards
       - name: every collected test ran in exactly one shard
         run: python3 scripts/check-shards.py --timing-out suite-time.json shards/*.json
+      - name: File the tests that failed and passed on their rerun
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: python3 scripts/ci-flaky.py file shards/*.json
+      - name: Record the durations and the reruns
+        if: always()
+        continue-on-error: true
+        run: python3 scripts/ci-flaky.py record shards/*.json --durations-out durations.json --reruns-out reruns.json
+      - name: Keep the test durations of main
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cplat-test-durations
+          path: durations.json
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Keep the rerun record
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cplat-ci-reruns
+          path: reruns.json
+          retention-days: 35
+          if-no-files-found: ignore
       - name: Keep the suite time of main
         if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -76,16 +76,17 @@ def suite_lines(rel: str) -> list[str]:
 @pytest.mark.parametrize("rel", SUITE_FILES)
 def test_the_suite_command_installs_only_from_requirements_test_txt_ac_127_5(rel):  # AC-127.5
     lines = suite_lines(rel)
-    assert len(lines) == 1, (rel, lines)
-    line = lines[0]
-    assert f"uv run {NEW_TOOLS} pytest tests/cplat" in line, line
-    for p in PACKAGES:
-        assert not re.search(rf"--with[= ]\s*{re.escape(p)}(\s|$|[\"'])", line), (rel, p)
+    # ci.yml also runs the quarantined tests (spec 238); every other file runs the suite once
+    assert len(lines) == (2 if rel == ".github/workflows/ci.yml" else 1), (rel, lines)
+    for line in lines:
+        assert f"uv run {NEW_TOOLS} pytest tests/cplat" in line, line
+        for p in PACKAGES:
+            assert not re.search(rf"--with[= ]\s*{re.escape(p)}(\s|$|[\"'])", line), (rel, p)
 
 
 def test_the_ci_step_keeps_its_shard_flags_ac_127_5():  # AC-127.5
-    line = suite_lines(".github/workflows/ci.yml")[0]
-    assert "-n auto --shard ${{ matrix.shard }}/4 --shard-report shard-${{ matrix.shard }}.json" in line
+    line = next(ln for ln in suite_lines(".github/workflows/ci.yml") if "--shard ${{ matrix.shard }}" in ln)
+    assert "-n auto --shard ${{ matrix.shard }}/4 --shard-plan shard-plan.json --shard-report shard-${{ matrix.shard }}.json" in line
 
 
 # scratch checkout for check-pins.py ---------------------------------------

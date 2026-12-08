@@ -59,6 +59,7 @@ tasks:
     covers: [AC-238.1, AC-238.2, AC-238.3, AC-238.4, AC-238.5, AC-238.6]
     parallel_safe: false
     depends_on: [t2, t5, t6, t7]
+    done: true
 ---
 
 # Plan — 238 Flaky platform tests are recorded and quarantined and shards balanced by duration
