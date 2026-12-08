@@ -225,7 +225,34 @@ def _fix_task(repo: Path, slug: str, number: int | None) -> str | None:
         issue = json.loads(gh(["issue", "view", str(number), "--json", "number,title,body,comments"], cwd=repo) or "null")
     except ValueError:
         return None
-    return triage_task.task_for(issue, _can_write(slug, repo)) if isinstance(issue, dict) else None
+    if not isinstance(issue, dict):
+        return None
+    return triage_task.task_for(issue, _can_write(slug, repo), _reopened(repo, slug, number))
+
+
+def _reopened(repo: Path, slug: str, number: int | None) -> dict | None:
+    """`{closed_at, fix}` of the last close of an open issue that was closed before (it was reopened); None when it never was (#1311)."""
+    try:
+        events = json.loads(gh(["api", f"repos/{slug}/issues/{number}/events", "--paginate"], cwd=repo) or "[]")
+    except ValueError:
+        return None
+    closed = [e for e in events if isinstance(e, dict) and e.get("event") == "closed"] if isinstance(events, list) else []
+    if not closed:
+        return None
+    last = max(closed, key=lambda e: e.get("created_at") or "")
+    sha = str(last.get("commit_id") or "")[:10]
+    return {"closed_at": last.get("created_at") or "", "fix": f"commit {sha}" if sha else None}
+
+
+def _changelog_only(repo: Path, url: str) -> bool:
+    """True when the pull request changes nothing but `docs/changelog.d/` fragments: it fixes nothing (#1311)."""
+    try:
+        data = json.loads(gh(["pr", "view", url, "--json", "files"], cwd=repo) or "{}")
+    except ValueError:
+        return False
+    files = data.get("files") if isinstance(data, dict) else None
+    paths = [str(f.get("path") or "") for f in files or [] if isinstance(f, dict)]
+    return bool(paths) and all(p.startswith("docs/changelog.d/") for p in paths)
 
 
 def spawn(unit: dict, policy) -> int:   # tests replace this
@@ -618,6 +645,8 @@ def _classify(repo: Path, unit: dict) -> Obs:
         pr = unit_pr(repo, unit["branch"])
         if pr and pr["state"] == "MERGED":
             return Obs("done", pr=pr["url"])
+        if pr and pr["state"] == "OPEN" and _changelog_only(repo, pr["url"]):
+            return Obs("escalate", cause="decision", pr=pr["url"], reason="the fix run changed only a changelog fragment, so it fixed nothing")
         if pr and pr["state"] == "OPEN":
             return Obs("paused") if ds.stop_path(wt).exists() else Obs("land", pr=pr["url"])
         return Obs("escalate", cause="decision", reason=clean(f"the fix run ended without a pull request: {said or _one_line(text) or 'no message'}"))
