@@ -56,7 +56,7 @@ The tag goes on `TAG_COMMIT`, before any release PR merges. The tag job re-tags 
 cplat component release wait --commit <TAG_COMMIT>
 ```
 
-`GREEN:` (exit 0) → tag. `RED:` or `NO RUN:` (exit 1; a failed run, scan findings, or a Markdown change) → stop and report it; do not tag, since no image would be published. `UNKNOWN:` (exit 3) → run its `Re-check:` at most twice, then stop and report it (cause `environment`, or `/platform:update` if the reason names it); do not tag, since the source is unreadable; with `--tag` never report it done or ready for prod. Never write a polling loop on `gh` or `cplat`, because `cplat component release wait` already waits and reruns. Then:
+`GREEN:` (exit 0) → tag. `RED:` or `NO RUN:` (exit 1; a failed run, scan findings, or a Markdown change) → stop and report it; do not tag, since no image would be published. `UNKNOWN:` (exit 3) → run its `Re-check:` at most twice, then stop and report it (cause `environment`); do not tag, since the source is unreadable. Never write a polling loop on `gh` or `cplat`, because `cplat component release wait` already waits and reruns. Then:
 
 ```bash
 git tag -a vX.Y.Z <TAG_COMMIT> -m "Release vX.Y.Z"
