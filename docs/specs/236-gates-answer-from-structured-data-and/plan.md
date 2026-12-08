@@ -66,6 +66,7 @@ tasks:
     covers: [AC-236.1, AC-236.2, AC-236.3, AC-236.4, AC-236.7]
     parallel_safe: true
     depends_on: [t2, t3]
+    done: true
 ---
 
 # Plan — 236 Gates answer from structured data and say UNKNOWN instead of guessing
