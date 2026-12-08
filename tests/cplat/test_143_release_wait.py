@@ -39,6 +39,8 @@ def comp(tmp_path, monkeypatch):
             sha = args[1].rsplit("/", 1)[-1]
             ship.GH_ERRORS[" ".join(args[:2])] = "" if sha in commits else f"gh: No commit found for SHA: {sha} (HTTP 422)"
             return commits.get(sha, "")
+        if args[:2] == ["run", "view"] and "--json" in args:
+            return json.dumps({"url": "https://github.com/acme/todo-api/actions/runs/42", "jobs": []})
         if args[:2] == ["run", "view"]:
             return "##[error] test failed: expected 3, got 4\n"
         return ""
@@ -49,7 +51,9 @@ def comp(tmp_path, monkeypatch):
 def wait(capsys, repo, *args):
     capsys.readouterr()
     rc = cplat.main(["component", "release", "wait", "--commit", SHA, "--repo", str(repo), *args])
-    return rc, capsys.readouterr().out.splitlines()
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == f"Commit: {SHA}"                 # spec 236: the output names the full SHA the runs are read by
+    return rc, out[1:]
 
 
 def run(status, conclusion=""):
@@ -79,11 +83,12 @@ def test_no_ci_run_after_two_minutes_exits_1_and_says_do_not_tag_ac_143_11(comp,
     assert rc == 1 and out[0].startswith("NO RUN:") and 120 <= t["slept"] < 540
 
 
-def test_a_run_still_going_at_the_timeout_exits_2_ac_143_11(comp, capsys):  # AC-143.11
+def test_a_run_still_going_at_the_timeout_is_unknown_exit_3_ac_143_11(comp, capsys):  # AC-143.11, AC-236.4
     repo, answers, _, t = comp
     answers += [run("in_progress")]
     rc, out = wait(capsys, repo, "--timeout", "300")
-    assert rc == 2 and out[0].startswith("TIMEOUT:") and t["slept"] >= 300
+    assert rc == 3 and out[0].startswith("UNKNOWN: ") and "still in_progress after 300s" in out[0] and t["slept"] >= 300
+    assert out[1].startswith("Re-check: cplat component release wait --commit " + SHA)
 
 
 def test_a_commit_of_another_repo_says_so_at_once_ac_170_1(comp, capsys):  # AC-170.1

@@ -22,7 +22,7 @@ import evidence
 import ship
 from changelog_support import changelog_entry
 from structure import points_to
-from trivy_fixtures import trivy_log as real_trivy_log
+from trivy_fixtures import trivy_report as real_trivy_report
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES = ROOT / "templates"
@@ -190,8 +190,8 @@ def test_the_cplat_check_lists_and_refuses_ac_232_4(tmp_path, capsys):
 
 # ---------------- AC-232.5: release wait --commit ----------------
 
-def trivy_log(job, rows):
-    return real_trivy_log(job, [("libssl3", cve, "HIGH") for cve in rows])
+def trivy_report(rows):
+    return real_trivy_report([("libssl3", cve, "HIGH") for cve in rows])
 
 
 @pytest.fixture()
@@ -201,7 +201,7 @@ def world(tmp_path, monkeypatch):
     git = lambda *a: subprocess.run(["git", *a], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
     git("init", "-q", "-b", "main")
     git("remote", "add", "origin", "https://github.com/acme/web.git")
-    w = {"logs": {}}
+    w = {"report": real_trivy_report([])}
 
     def commit(text):
         if text is None:
@@ -222,10 +222,16 @@ def world(tmp_path, monkeypatch):
         ship.GH_ERRORS[" ".join(args[:2])] = ""
         if args[:2] == ["run", "list"]:
             return json.dumps([{"databaseId": 42, "status": "completed", "conclusion": "success"}])
-        if args[:2] == ["run", "view"] and "--job" in args:
-            return w["logs"].get(args[args.index("--job") + 1], f"x\tBuild\t{TS} ok\n")
+        if args[:2] == ["run", "download"]:
+            out = Path(args[args.index("-D") + 1])
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "image-scan-amd64.json").write_text(json.dumps(w["report"]))
+            return ""
         if args[:2] == ["run", "view"]:
-            return json.dumps({"jobs": [{"databaseId": 7, "name": "docker (amd64)", "conclusion": "success"}]})
+            return json.dumps({"url": "https://github.com/acme/web/actions/runs/42", "jobs": [
+                {"databaseId": 7, "name": "docker (amd64, ubuntu-latest)", "conclusion": "success"}]})
+        if args[:1] == ["api"] and "/artifacts" in args[1]:
+            return json.dumps({"artifacts": [{"name": "image-scan-amd64", "expired": False}]})
         return ""
     monkeypatch.setattr(ship, "gh", gh)
     return repo, w, commit
@@ -234,13 +240,15 @@ def world(tmp_path, monkeypatch):
 def wait(capsys, repo, sha):
     capsys.readouterr()
     rc = cplat.main(["component", "release", "wait", "--repo", str(repo), "--commit", sha])
-    return rc, capsys.readouterr().out.splitlines()
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == f"Commit: {sha}"
+    return rc, out[1:]
 
 
 def test_accepted_findings_do_not_block_and_are_named_ac_232_5(world, capsys):
     repo, w, commit = world
     sha = commit(GOOD)
-    w["logs"] = {"7": trivy_log("docker (amd64)", ["CVE-2026-107494"])}
+    w["report"] = trivy_report(["CVE-2026-107494"])
     rc, out = wait(capsys, repo, sha)
     assert rc == 0 and out[0].startswith("GREEN:")
     assert out[1].startswith("ACCEPTED: CVE-2026-107494 (until 2026-12-20: ") and "GHSA-abcd-efgh-ijkl" in out[1]
@@ -250,7 +258,7 @@ def test_accepted_findings_do_not_block_and_are_named_ac_232_5(world, capsys):
 def test_a_finding_that_is_not_accepted_still_refuses_the_tag_ac_232_5(world, capsys):
     repo, w, commit = world
     sha = commit(GOOD)
-    w["logs"] = {"7": trivy_log("docker (amd64)", ["CVE-2026-107494", "CVE-2026-124709"])}
+    w["report"] = trivy_report(["CVE-2026-107494", "CVE-2026-124709"])
     rc, out = wait(capsys, repo, sha)
     assert rc == 1 and out[0].startswith("RED:") and "CVE-2026-124709" in out[0] and "CVE-2026-107494" not in out[0]
     assert ".trivyignore.yaml" in out[-1] and "30 days" in out[-1]
@@ -269,7 +277,7 @@ def test_a_commit_without_the_file_is_unchanged_ac_232_5(world, capsys):
     repo, w, commit = world
     sha = commit(None)
     rc, out = wait(capsys, repo, sha)
-    assert rc == 0 and out == [f"GREEN: main's ci run on {sha[:7]} passed; its image can be tagged"]
+    assert rc == 0 and out == [f"GREEN: main's ci run 42 on {sha} passed; its image can be tagged"]
 
 
 # ---------------- AC-232.6: the release notes ----------------
