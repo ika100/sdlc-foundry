@@ -18,7 +18,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [230-pre-freeze-acceptance-test-check-test](specs/230-pre-freeze-acceptance-test-check-test/spec.md) — Pre-freeze acceptance-test check; test-diff approves added tests | P1 | approved | 6 | #1046 |
 | [231-contract-checks-accept-framework-native](specs/231-contract-checks-accept-framework-native/spec.md) — Contract checks accept framework-native 422 shape | P1 | approved | 8 | #1046 |
 | [239-unattended-runs-record-a-deferred](specs/239-unattended-runs-record-a-deferred/spec.md) — Unattended runs record a deferred approval when they fix a defective frozen acceptance test | P1 | approved | 10 | #1300 |
-| [240-the-pre-freeze-check-runs-the-repo-rules](specs/240-the-pre-freeze-check-runs-the-repo-rules/spec.md) — The pre-freeze check runs the repo rules check over new acceptance tests | P1 | draft | 8 | #1301 |
+| [240-the-pre-freeze-check-runs-the-repo-rules](specs/240-the-pre-freeze-check-runs-the-repo-rules/spec.md) — The pre-freeze check runs the repo rules check over new acceptance tests | P1 | approved | 8 | #1301 |
 | [241-unattended-runs-settle-a-code-scanning](specs/241-unattended-runs-settle-a-code-scanning/spec.md) — Unattended runs settle a code-scanning false positive by restructuring once or dismissing with a recorded reason | P1 | approved | 9 | #1303 |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 9 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
