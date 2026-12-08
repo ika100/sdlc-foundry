@@ -52,6 +52,7 @@ As a developer of a repo built under an existing contract, I want my contract un
 - Decided by the user (2026-12-08, stop of spec-231.2): Extend the expected top-level lists in test_185_timeout.py and test_test_tools_127.py with fastapi and httpx (fastapi>=0.115 as written)? Answer: "Approved by the user (2026-12-08): change test_185_timeout.py and test_test_tools_127.py so their top-level package lists include fastapi and httpx (needed by AC-231.3), then continue the build."
 - Decided by the user (2026-12-08, stop of spec-231.2): Keep spec 231 verification running afterwards? Answer: "Yes, keep verification running afterwards."
 - Decided by the user (2026-12-08, stop of spec-231.3): May the two package-list tests (AC-185.2, AC-127.4) be changed to include fastapi and httpx? Answer: "Done in the person's session: test_185_timeout.py and test_test_tools_127.py now list fastapi and httpx (approved by the user 2026-12-08, recorded with spec test-diff --approve, commit 8717d1d5). Rerun the verification unit; the earlier test-fast timeouts were machine load."
+- Decided by the user (2026-12-08, stop of spec-231.3): Alternatively keep requirements-test.in untouched and have the provider test skip/importorskip fastapi? Answer: "No: keep fastapi and httpx in requirements-test.in; the provider test must run in CI (the user already chose the changed lists)."
 
 ## Open questions
 
@@ -67,3 +68,4 @@ None.
 - 2026-12-08 answer to the stop of spec-231.2 approved by the user: "Approved by the user (2026-12-08): change test_185_timeout.py and test_test_tools_127.py so their top-level package lists include fastapi and httpx (needed by AC-231.3), then continue the build."
 - 2026-12-08 answer to the stop of spec-231.2 approved by the user: "Yes, keep verification running afterwards."
 - 2026-12-08 answer to the stop of spec-231.3 approved by the user: "Done in the person's session: test_185_timeout.py and test_test_tools_127.py now list fastapi and httpx (approved by the user 2026-12-08, recorded with spec test-diff --approve, commit 8717d1d5). Rerun the verification unit; the earlier test-fast timeouts were machine load."
+- 2026-12-08 answer to the stop of spec-231.3 approved by the user: "No: keep fastapi and httpx in requirements-test.in; the provider test must run in CI (the user already chose the changed lists)."
