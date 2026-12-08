@@ -104,8 +104,9 @@ def _read_text(slug: str, path: str, repo: Path) -> str | None:
     return _try(["api", f"repos/{slug}/contents/{path}", "-H", "Accept: application/vnd.github.raw"], repo) or None
 
 
-def resolve(service_slug: str, tag: str | None, repo: Path | None = None) -> str | None:
-    """The commit sha a staging tag names: sha-<40>, sha-<7> and X.Y.Z (through the release tag)."""
+def resolve(service_slug: str, tag: str | None, repo: Path | None = None, strict: bool = False) -> str | None:
+    """The commit sha a staging tag names: sha-<40>, sha-<7> and X.Y.Z (through the release tag). With `strict`, a failed API
+    read raises `verdict.Unreadable` (spec 236); a tag that names no commit is still None."""
     if not tag:
         return None
     if m := SHA40.match(tag):
@@ -116,7 +117,17 @@ def resolve(service_slug: str, tag: str | None, repo: Path | None = None) -> str
         ref = f"v{tag}"
     else:
         return None
-    out = _try(["api", f"repos/{service_slug}/commits/{ref}", "--jq", ".sha"], repo or Path.cwd()).strip()
+    args = ["api", f"repos/{service_slug}/commits/{ref}", "--jq", ".sha"]
+    if strict:
+        import verdict
+        try:
+            out = (gh(args, cwd=repo or Path.cwd(), check=True) or "").strip()
+        except PlatformError as e:
+            if verdict.NOT_FOUND.search(str(e)):
+                return None
+            raise verdict.Unreadable(f"the commit of {tag}", str(e)) from e
+    else:
+        out = _try(args, repo or Path.cwd()).strip()
     return out if re.fullmatch(r"[0-9a-f]{40}", out) else None
 
 
