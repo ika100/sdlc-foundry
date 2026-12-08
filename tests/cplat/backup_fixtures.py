@@ -352,9 +352,15 @@ class Clock:
         self.now = 1_000_000.0
         self.owner = threading.get_ident()
         self.real_sleep, self.real_time = real_sleep, real_time
+        self.slept: list[tuple[str, float]] = []      # (function that slept, seconds), for the scripted sleeps only (#1237)
+
+    def slept_in(self, function: str) -> float:
+        """The scripted seconds slept by `function`: a bound on one wait that does not depend on what else moved the clock."""
+        return sum(s for who, s in self.slept if who == function)
 
     def sleep(self, s):
         if threading.get_ident() == self.owner:
+            self.slept.append((sys._getframe(1).f_code.co_name, s))
             self.now += s
         else:
             self.real_sleep(s)
