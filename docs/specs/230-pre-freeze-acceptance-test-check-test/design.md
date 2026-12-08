@@ -164,7 +164,7 @@ names at least one id of `active` anywhere in the file. A deleted file stays `ne
               "consistent": ["<test name>", "<test name>"]}}
 ```
 
-`files` holds `.platform-settings.yml` (`shape: service-python`), `.claude/settings.json` (enables `svc` and
+`files` holds `.copier-answers.yml` (`_src_path` names `templates/service-python`, which gives the shape), `.claude/settings.json` (enables `svc` and
 `component`), `docs/specs/903-greet-cli/spec.md` (status `building`), its `design.md`, and `tests/test_greet.py`.
 `seeds` has exactly one entry per kind, in `KINDS` order; the `test pair` entry lists two tests, every other entry one.
 Every named test is defined in `test_file`; no test is in two entries.

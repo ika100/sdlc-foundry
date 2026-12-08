@@ -65,7 +65,7 @@ def test_every_named_test_is_defined_in_the_seeded_test_file_ac_230_2():  # AC-2
 
 def test_the_seed_holds_the_spec_the_design_and_the_settings_ac_230_2():  # AC-230.2
     files = seed()["files"]
-    assert "shape: service-python" in files[".platform-settings.yml"]
+    assert "templates/service-python" in files[".copier-answers.yml"] and ".platform-settings.yml" not in files   # a component repo's shape comes from its answers
     assert "svc" in files[".claude/settings.json"] and "component" in files[".claude/settings.json"]
     spec_text = files["docs/specs/903-greet-cli/spec.md"]
     assert "status: building" in spec_text
