@@ -96,6 +96,7 @@ Version: the tag vX.Y.Z (the tagged commit's file shows the previous development
 ## Rules
 
 - After the summary, end with the hand-over: run `cplat next --json` and follow its `how`, so that the person goes on by choosing, not by typing a command.
+- On `RED:`, `NO RUN:`, `ESCALATED:` or output or an exit code this prompt does not describe (a traceback, an unknown exit code), start exactly one `shared:diagnose` agent with only the command line, its output as printed and the repo path, and open no log and run no command to investigate before it replies, so that this session's context stops growing with each investigation; act on its `verdict:` under these rules, and a `false alarm` never passes a gate, tag or merge that `cplat` refused, because only the person overrules a refused gate.
 - **Fail fast**; after Phase 1 a stop runs `git switch main` first, so the checkout is left on `main`.
 - `git push origin v*` is pre-approved.
 - Never auto-fix quality, test or security failures (report and stop), so that the released code is what passed the gates; never force-merge (a failed merge goes to the user), because it needs the user's decision.

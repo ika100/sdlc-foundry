@@ -257,6 +257,11 @@ elif args[:1] == ["api"]:
     elif path == "user":
         emit({"login": "me"})
     else:
+        m = re.search(r"/issues/(\d+)/events", path)
+        if m:
+            emit(S["issues"].get(m.group(1), {}).get("events", []))
+            save()
+            sys.exit(0)
         m = re.search(r"/issues/(\d+)/comments$", path)
         emit(S["issues"][m.group(1)]["comments"] if m else {})
 elif args[:2] in (["run", "list"], ["secret", "list"]):

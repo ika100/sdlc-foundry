@@ -992,9 +992,9 @@ def check_run_store() -> dict:
 
 def check_retro_schedule() -> list[dict]:
     """The weekly retro schedule and its secrets in the run store repo (spec 090). Never fails."""
-    import autoissue
     import retro_setup
     import runs
+    import tokens
     name = "retro schedule"
     try:
         st = runs.store_status(timeout=10.0)
@@ -1017,12 +1017,55 @@ def check_retro_schedule() -> list[dict]:
     if any("Claude" in m for m in miss):
         fixes.append(f"claude setup-token, then gh secret set CLAUDE_CODE_OAUTH_TOKEN -R {slug}")
     if any(retro_setup.GH_SECRET in m for m in miss):
-        fixes.append(f"gh secret set RETRO_GH_TOKEN -R {slug}   (fine-grained: Issues read/write on "
-                     f"{autoissue.default_repo()}, Contents read/write on {slug})")
+        fixes.append(tokens.fix("RETRO_GH_TOKEN", slug))
     return [check(WARN, name, f"{slug}: " + "; ".join(miss), " ; ".join(fixes))]
 
 
+NO_EXPIRY_WARNING = "set; no expiry warning open"
+
+
+def check_token_issues(repo: Path) -> list[dict] | None:
+    """Spec 235: one row per open `platform-token` issue; None when the issue list could not be read."""
+    import autoissue
+    import tokens
+    try:
+        slug, _workflow = tokens.holder(repo)
+        if not slug:
+            return None
+        issues = tokens.open_issues(slug)
+    except (autoissue.TrackerError, OSError):
+        return None
+    today = tokens.now().date()
+    rows = []
+    for i in issues:
+        if i.secret not in tokens.SECRETS:
+            continue
+        name, fix = f"secret {i.secret}", tokens.fix(i.secret, slug)
+        if i.state == "rejected":
+            rows.append(check(FAIL, name, f"rejected by GitHub (HTTP {i.status}, seen {i.seen}); issue {i.url}", fix))
+        else:
+            when = f"expires on {i.expires.isoformat()} ({(i.expires - today).days} days left)" if i.expires else "expires soon"
+            rows.append(check(WARN, name, f"{when}; issue {i.url}", fix))
+    return rows
+
+
+def _with_token_issues(rows: list[dict], repo: Path) -> list[dict]:
+    import tokens
+    issues = check_token_issues(repo)
+    if issues is None:
+        return rows
+    named = {r["name"] for r in issues}
+    secrets = {f"secret {s}" for s in tokens.SECRETS}
+    rest = [dict(r, detail=NO_EXPIRY_WARNING) if r["status"] == OK and r["name"] in secrets else r
+            for r in rows if r["name"] not in named]
+    return [*issues, *rest]
+
+
 def run_checks(repo: Path, contexts: dict[str, str] | None = None) -> list[dict]:
+    return _with_token_issues(_all_checks(repo, contexts), repo)
+
+
+def _all_checks(repo: Path, contexts: dict[str, str] | None = None) -> list[dict]:
     import doctor_packages
     import gates
     import notify_config

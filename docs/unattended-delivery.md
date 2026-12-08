@@ -16,6 +16,8 @@ unattended: /component:ship <NNN>
 you:        check staging  →  /instance:promote <component> --to prod   (evidence summary, reviewed PR)
 ```
 
+Every gate on this path, and why a merge without a person's click can be trusted, is in [When the platform merges on its own](auto-merge.md).
+
 The run stops on its own only when it is done or escalated. While it is unfinished, the shared plugin's Stop hook refuses to let the session end.
 
 It escalates (`cplat component ship escalate '<reason>'`) when a rule needs you:
@@ -165,7 +167,7 @@ Every Monday the platform looks back at the last complete week and proposes what
   - the per-agent metrics.
 - **Proposals are checked:** each cites evidence refs of the report with their exact values. A proposal without a matching ref, with a bad format, or over the limit (5 specs, 3 prompt changes) is refused and counted. A finding an open spec or issue already covers is shown as `amends spec NNN` or `see #N`.
 - **Public and private:** the issue `Weekly retro <week>` in `ika100/sdlc-foundry` has counts and placeholders only. A leak check stops the post if a repo, spec or store name remains. The full report goes to `retros/<week>.md` and `.json` in the run store. An earlier week's open retro issue is commented on and closed.
-- **Setup:** `cplat platform runs init <owner/name>` adds `.github/workflows/cplat-retro.yml` to the store (it needs `gh auth refresh -h github.com -s workflow` once). Give the store repo a self-hosted runner (variable `CI_RUNNER`) and the secrets `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) and `RETRO_GH_TOKEN` (fine-grained: Issues read/write on the platform repo, Contents read/write on the store). `cplat platform doctor` warns about what is missing.
+- **Setup:** `cplat platform runs init <owner/name>` adds `.github/workflows/cplat-retro.yml` and the daily token check `.github/workflows/cplat-tokens.yml` (warns before `RETRO_GH_TOKEN` expires) to the store (it needs `gh auth refresh -h github.com -s workflow` once). Give the store repo a self-hosted runner (variable `CI_RUNNER`) and the secrets `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) and `RETRO_GH_TOKEN` (fine-grained: Issues read/write on the platform repo, Contents read/write on the store). `cplat platform doctor` warns about what is missing.
 - **By hand:** `cplat platform retro` prints the report and writes nothing; `cplat platform retro --week 2026-W42` picks another complete week.
 
 ## Auto-filed platform issues
@@ -192,6 +194,8 @@ The deploy step needs the system's kube context to check Argo, run smoke and rea
 After dev is healthy, `cplat component ship deploy` checks the spec in dev ([ADR-040](adr/040-smoke-tests-against-a-deployed-environment.md)).
 
 - **The marker:** end a criterion line with `(smoke)` when its behaviour is observable through the service's public URL. The tester writes a smoke-tagged test for it (`cplat spec trace` reports `smoke: no smoke-tagged test` until there is one).
+- **The guard marker:** `(guard)` (alone or beside `(smoke)`) marks a criterion that keeps existing behaviour: the build's red check expects its tests to pass (`passes (guard: <AC>)`) and sends back one that fails. An unmarked criterion whose test passes escalates with a reason that names this fix.
+- **A missing dependency in the red phase:** a red test that errors on a missing package, fixture or executable is not the tester's. `cplat component build deps` adds one dependency-files-only task and the red check runs again. If anything is still missing, the build escalates with cause `environment`.
 - **The recipe:** every deployable template has `devbox run smoke`. It runs only the smoke-tagged tests against `SMOKE_BASE_URL` (exit 2 without it) and prints `PASS|FAIL|SKIP  <path>::<name>` lines, then `smoke: <p> passed, <f> failed, <s> skipped` (or `0 smoke tests`). Web repos use standard Playwright tests in `e2e/` tagged `@smoke`.
 - **Retry and limit:** a red run is repeated once after 30 s; a pass on retry is reported as `passed on retry`. A run is killed after 600 s and counts as red.
 - **Red:** deploy escalates with cause `code` (`smoke red in dev: <n> failing (<spec>)`) and prints the failing tests and the last 60 output lines (secrets redacted). It files one `smoke-failure` issue in the service repo; one issue per failing set, a repeat adds a +1 comment. Dev is not rolled back. `/component:ship <spec>` resumes with smoke only.

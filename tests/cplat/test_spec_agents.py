@@ -313,7 +313,7 @@ def test_build_stops_on_an_acceptance_test_change():
     assert len(steps) >= 2
     for step in steps:
         assert re.search(r"exit 1 (means .*?: )?stop|exit 1 stops", step, re.S | re.I), step[:200]
-    assert "never decide yourself that it is a false alarm" in build
+    assert "never decide yourself that it is a false alarm" in build  # interface: build.md's hard rule on a changed test (AC-063.4) is the wording the user approved
 
 
 STALE_DEV = re.compile(r"dev\W{0,6}(tracks|runs|follows)\W{0,6}(each image's\s+)?`?latest|`dev`: `latest`|dev already runs latest|bump-dev\.yml", re.I)

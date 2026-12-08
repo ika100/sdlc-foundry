@@ -1,4 +1,4 @@
-# ADR-145: Gates decide from structured data
+# ADR-146: Gates decide from structured data
 
 **Status:** Proposed (2026-12-07)
 

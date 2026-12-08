@@ -1,7 +1,7 @@
 ---
 spec_id: 235-platform-tokens-warn-before-they-expire
 title: Platform tokens warn before they expire and name themselves on a 401
-status: approved
+status: done
 priority: P1
 shape: platform
 tracks: [1262]
@@ -102,6 +102,10 @@ read from outside its repo, so the warning has to come from the repo that holds 
   repo; affects AC-235.7).
 - **A10** The CI 401 message is added to the existing steps without changing whether they fail or warn (other option:
   every 401 on a platform token fails the step; affects AC-235.8).
+- Decided by the user (2026-12-07, stop of spec-235.1): Change test_235_templates.py:162 to compare against autoissue.default_repo() (as test_retro_setup does) instead of the literal acme/platform? Answer: "Approved: fix the acceptance test, not the code. In tests/cplat/test_235_templates.py::test_runs_init_adds_the_token_workflow_to_a_new_store add monkeypatch.setenv('CPLAT_FEEDBACK_REPO', 'acme/platform') before runs.main; keep the assertion. The code (autoissue.default_repo(), as the retro workflow does) stays."
+- Decided by the user (2026-12-07, stop of spec-235.2): May the token Fix: and Your part: lines in cplat next exceed 80 columns (exempt from wrapping, AC-235.7 pins them contiguous), or should the tests/design wording change to fit 80? Answer: "AC-192.9 stays (no screen line wider than 80). Approved test change: the AC-235.7 tests in tests/cplat/test_235_read_side.py join wrapped lines (collapse newline + indentation to one space) before matching the 'Fix: ... then: gh secret set ...' and 'Your part: renew the token ...' strings; the screen wraps those lines at 80 columns with the same words. No other assertion changes."
+- Decided by the user (2026-12-07, stop of spec-235.4): Dismiss alerts 46 and 47 as false positives in code scanning (names, not values), then land? Answer: "CodeQL alerts 46 and 47 are dismissed as false positives (they print secret names, never values), on the user's decision. Land again: merge main (ADR index and backlog conflicts are resolved by land), let CI and CodeQL rerun, merge."
+- Decided by the user (2026-12-07, stop of spec-235.4): Or allow a third round that prints from a constant table / moves the prints into check()? Answer: "No third round: the alerts are dismissed, keep the code as it is."
 
 ## Notes for the architect
 
@@ -126,3 +130,9 @@ read from outside its repo, so the warning has to come from the repo that holds 
 - 2026-12-06 priority P1 given by you
 - 2026-12-06 amended: open question answered (token issues are filed in public repos too, holding name, date and fix, never a value; AC-235.6)
 - 2026-12-06 approved
+- 2026-12-06 building
+- 2026-12-07 answer to the stop of spec-235.1 approved by the user: "Approved: fix the acceptance test, not the code. In tests/cplat/test_235_templates.py::test_runs_init_adds_the_token_workflow_to_a_new_store add monkeypatch.setenv('CPLAT_FEEDBACK_REPO', 'acme/platform') before runs.main; keep the assertion. The code (autoissue.default_repo(), as the retro workflow does) stays."
+- 2026-12-07 answer to the stop of spec-235.2 approved by the user: "AC-192.9 stays (no screen line wider than 80). Approved test change: the AC-235.7 tests in tests/cplat/test_235_read_side.py join wrapped lines (collapse newline + indentation to one space) before matching the 'Fix: ... then: gh secret set ...' and 'Your part: renew the token ...' strings; the screen wraps those lines at 80 columns with the same words. No other assertion changes."
+- 2026-12-07 done
+- 2026-12-07 answer to the stop of spec-235.4 approved by the user: "CodeQL alerts 46 and 47 are dismissed as false positives (they print secret names, never values), on the user's decision. Land again: merge main (ADR index and backlog conflicts are resolved by land), let CI and CodeQL rerun, merge."
+- 2026-12-07 answer to the stop of spec-235.4 approved by the user: "No third round: the alerts are dismissed, keep the code as it is."

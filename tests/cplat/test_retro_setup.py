@@ -108,7 +108,7 @@ def test_init_of_a_new_store_adds_the_schedule(mem, monkeypatch, capsys):
     monkeypatch.setattr(runs, "open_store", lambda slug: mem)
     assert runs.main(["init", "acme/runs"]) == 0
     lines = capsys.readouterr().out.splitlines()
-    assert mem.files[WORKFLOW] == retro_setup.workflow_text(core_platform_repo()) and len(mem.puts) == 1 and mem.messages == ["retro: weekly schedule (spec 090)"]
+    assert mem.files[WORKFLOW] == retro_setup.workflow_text(core_platform_repo()) and len(mem.puts) == 2 and mem.messages == ["retro: weekly schedule (spec 090)", "tokens: daily check (spec 235)"]
     assert "retro schedule: added .github/workflows/cplat-retro.yml (Mondays 06:00 UTC)" in lines
     assert any(ln.startswith("retro: set the secrets CLAUDE_CODE_OAUTH_TOKEN") and "RETRO_GH_TOKEN" in ln for ln in lines)
     assert lines[-1].startswith("export CPLAT_RUNS_REPO=acme/runs")
@@ -125,13 +125,14 @@ def test_init_of_an_existing_store_without_the_schedule_adds_only_it(mem, monkey
     monkeypatch.setattr(runs, "open_store", lambda slug: mem)
     assert runs.main(["init", "acme/runs"]) == 0
     out = capsys.readouterr().out
-    assert set(mem.files) == {"runs/2026/10/20/a.json", WORKFLOW} and list(mem.puts[0]) == [WORKFLOW]
+    assert set(mem.files) == {"runs/2026/10/20/a.json", WORKFLOW, retro_setup.TOKENS_PATH} and [list(p) for p in mem.puts] == [[WORKFLOW], [retro_setup.TOKENS_PATH]]
     assert not mem.created and "created" not in out and "retro schedule: added" in out
 
 
 def test_init_again_changes_nothing(mem, monkeypatch, capsys):
     """AC-090.14: with the workflow present, init writes nothing and does not touch the file, even when it was edited."""
     mem.files[WORKFLOW] = "name: edited by hand\n"
+    mem.files[retro_setup.TOKENS_PATH] = "name: tokens\n"
     monkeypatch.setattr(runs, "open_store", lambda slug: mem)
     assert runs.main(["init", "acme/runs"]) == 0
     out = capsys.readouterr().out

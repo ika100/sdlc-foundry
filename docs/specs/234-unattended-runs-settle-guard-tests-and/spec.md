@@ -1,7 +1,7 @@
 ---
 spec_id: 234-unattended-runs-settle-guard-tests-and
 title: Unattended runs settle guard tests and missing dependencies and record why they stop
-status: approved
+status: done
 priority: P1
 shape: platform
 tracks: [1261]
@@ -63,6 +63,8 @@ Why a headless run stopped.
 - **A8** The headless record takes the last escalated child's escalation, by end time, because that child ended the invocation (other option: the costliest child; affects AC-234.6).
 - **A9** The noise words and the JSON-fragment rule are a fixed list in the criterion, applied when a reason is recorded and again when the report counts it, so older records are cleaned too (other option: clean at record time only; affects AC-234.7).
 - **A10** The success measure uses the 14 days after the release, as the issue does, instead of AC-131.18's 7 days (other option: 7 days; affects AC-234.8).
+- Decided by the user (2026-12-07, stop of spec-234.1): PR #1275: CodeQL alert py/clear-text-storage-sensitive-data at scripts/cplat/runs.py:148 (_atomic_write) stays red after dropping the rule key from _hand_to_parent; needs a decision: dismiss the alert as false positive or restructure the parent-record write (AC-234.6)
+The platform checkout /Users/eike/Dev/sdlc-foundry-dispatch-main is at a58b6111, 4 commits behind origin/main: fixes merged since are not in this run. Answer: "Redact, then dismiss: in _hand_to_parent store feedback.redact(esc['reason']) (redact before the parent's active record is written, with a test for it). If CodeQL still flags py/clear-text-storage-sensitive-data at runs.py _atomic_write, the source is the test fixture SECRET (AC-234.7 redaction test): that alert gets dismissed as 'used in tests' by the coordinator; do not restructure the parent-record write."
 
 ## Notes for the architect
 
@@ -79,3 +81,6 @@ None.
 - 2026-12-06 created
 - 2026-12-06 priority P1 given by you
 - 2026-12-06 approved
+- 2026-12-06 building
+- 2026-12-06 done
+- 2026-12-07 answer to the stop of spec-234.1 approved by the user: "Redact, then dismiss: in _hand_to_parent store feedback.redact(esc['reason']) (redact before the parent's active record is written, with a test for it). If CodeQL still flags py/clear-text-storage-sensitive-data at runs.py _atomic_write, the source is the test fixture SECRET (AC-234.7 redaction test): that alert gets dismissed as 'used in tests' by the coordinator; do not restructure the parent-record write."
