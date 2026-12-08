@@ -1,2 +1,0 @@
-**The wedged-controller test bounds its own wait and no longer depends on runner speed.** `test_1168` compared the whole scripted clock with 5 minutes, so any other sleep of the discard on the test's thread (a retry on a loaded runner) failed it (#1237, red on #1279 and #1287 after #1271). The scripted clock now records who slept, and the test checks that the stuck-sync wait slept at most `TERMINATE_S + POLL_S` and the 10-minute sync wait never ran; a failure prints every scripted sleep.
-Caused by: #1271

@@ -1,2 +1,0 @@
-**A new fix unit for a reopened issue starts at `origin/main`, not at the old fix branch (#1292).** A squash merge leaves `fix/issue-<n>` and its commits behind, and the dispatcher reused that branch for the next unit of a reopened issue, so its PR repeated the merged fix (or conflicted with main). Before a fix unit's worktree is made, the dispatcher now deletes the local and remote fix branch when it adds nothing to main (contained in it, every commit on it by content, or the head of a merged PR). A branch with unmerged commits is still reused.
-Caused by: unknown
