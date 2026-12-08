@@ -52,6 +52,7 @@ tasks:
     covers: [AC-236.5, AC-236.7]
     parallel_safe: true
     depends_on: [t2, t9]
+    done: true
   - id: t6
     title: "cplat next: Dev unknown on an unreadable source, never done while a job runs"
     files: [scripts/cplat/nextbuild.py, scripts/cplat/staging.py, tests/cplat/test_next_dev_pin_1236.py]

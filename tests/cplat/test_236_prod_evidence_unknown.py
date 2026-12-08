@@ -152,6 +152,7 @@ def test_evidence_is_read_from_a_captured_run_store_record_ac_236_5(ev, waits, m
     commit = image[len("sha-"):]
     ev.commits["v1.4.0"] = EvGh.commit(commit)
     use(monkeypatch, FlakyStore({"runs/2026/10/24/r1.json": rec}))
+    monkeypatch.setattr(evidence.registry, "digest", lambda image, tag: rec["smoke"].get("digest") or "sha256:" + "1" * 64)
     s = evidence.summary({"name": "svc", "repo": "acme/svc", "image": "ghcr.io/acme/svc"}, "v1.4.0", image)
     assert s.dev["outcome"] == rec["smoke"]["outcome"], "the dev smoke result of the captured record was read"
     assert "no record" not in s.dev["text"] and not unknown_lines(s)
