@@ -1,0 +1,1 @@
+**A guide shows the documents behind a spec (#1325).** `docs/spec-documents.md` has a picture of every document that takes a feature from a request to a done spec, who writes each one, how criterion IDs tie spec, plan, tests and verdict together, and the `(smoke)` and `(guard)` markers.

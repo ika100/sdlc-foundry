@@ -95,7 +95,7 @@ The repo is created with that branch protection and no review requirement. Where
 
 ## 2. Build a feature — `/component:spec`, `/component:plan`, `/component:build`
 
-`cplat shape` detects the shape (from `.copier-answers.yml`) and prints which agent to use for each role. A feature is a folder `docs/specs/<NNN>-<slug>/` ([ADR-026](adr/026-feature-specs.md)):
+`cplat shape` detects the shape (from `.copier-answers.yml`) and prints which agent to use for each role. A feature is a folder `docs/specs/<NNN>-<slug>/` ([ADR-026](adr/026-feature-specs.md)); [the documents behind a spec](spec-documents.md) shows each file and who writes it:
 
 - `/component:spec` has the product-manager write `spec.md`: acceptance criteria `AC-<NNN>.<n>`, open questions that you answer, then your approval.
 - `/component:plan` has the architect write `design.md` and `plan.md`, with tasks that `cover` criteria.

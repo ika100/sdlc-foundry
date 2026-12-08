@@ -15,6 +15,7 @@ const PAGES = [
   { src: 'docs/USER-JOURNEY.md', slug: 'guides/user-journey', title: 'User journey: from empty folder to a running system', label: 'User journey', order: 1 },
   { src: 'docs/HOW-IT-WORKS.md', slug: 'guides/how-it-works', title: 'How it works', order: 2 },
   { src: 'docs/REVIEWING-A-SPEC.md', slug: 'guides/reviewing-a-spec', title: 'Reviewing a spec before you approve it', label: 'Reviewing a spec', order: 2 },
+  { src: 'docs/spec-documents.md', slug: 'guides/spec-documents', title: 'The documents behind a spec', label: 'Spec documents', order: 2 },
   { src: 'docs/console.md', slug: 'guides/console', title: 'The local console', order: 3 },
   { src: 'docs/autonomy.md', slug: 'guides/autonomy', title: 'Autonomy per environment', order: 4 },
   { src: 'docs/autonomy-levels.md', slug: 'guides/autonomy-levels', title: 'How autonomous sdlc-foundry is', label: 'Autonomy levels', order: 4 },
