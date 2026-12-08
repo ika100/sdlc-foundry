@@ -31,6 +31,7 @@ tasks:
     covers: [AC-230.2]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: ADRs, plugin versions and changelog fragment
     files: [docs/adr/, docs/adr/README.md, plugins/component/.claude-plugin/plugin.json, plugins/svc/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, docs/changelog.d/1046-test-review-kinds-added-tests.changed.md]

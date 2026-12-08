@@ -51,7 +51,7 @@ def test_the_seed_has_one_contradiction_per_kind_and_two_consistent_tests_ac_230
     assert [len(s["tests"]) for s in exp["seeds"]] == [1, 1, 1, 2, 1]
     assert len(exp["consistent"]) == 2
     named = [t for s in exp["seeds"] for t in s["tests"]] + exp["consistent"]
-    assert len(named) == len(set(named)) == 7
+    assert len(named) == len(set(named)) == 8
 
 
 def test_every_named_test_is_defined_in_the_seeded_test_file_ac_230_2():  # AC-230.2
