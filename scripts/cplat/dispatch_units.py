@@ -817,7 +817,11 @@ _ASKS_A_PERSON = re.compile(
 
 
 def _cause_for(reason: str, cause: str | None) -> str | None:
-    """A stop whose reason asks a person to choose or act is a `decision`, whatever vague cause the session gave."""
+    """A stop whose reason asks a person to choose or act is a `decision`, whatever vague cause the session gave; a command
+    the run's allowlist denied is `platform` first (#1209, #1316)."""
+    import escalation_rules
+    if (denied := escalation_rules.denial(cause or None, reason)) is not None:
+        return denied.cause
     if cause in (None, "", "environment", "unknown") and _ASKS_A_PERSON.search(reason):
         return "decision"
     return cause
