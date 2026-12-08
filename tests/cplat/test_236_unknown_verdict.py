@@ -51,7 +51,7 @@ def test_a_run_list_that_cannot_be_read_gives_unknown_exit_3_with_a_recheck_ac_2
     lines = out.splitlines()
     assert rc == 3
     assert any(ln.startswith("UNKNOWN: ") and "502" in ln for ln in lines)
-    assert any(ln.startswith("Re-check: ") and "cplat component release wait" in ln for ln in lines)
+    assert any(ln.startswith("Re-check: ") and "cplat component release wait" in ln for ln in lines)  # interface: the command line a caller runs to re-check
     assert not any(ln.startswith(("GREEN:", "RED:", "NO RUN:")) for ln in lines)
 
 
@@ -60,7 +60,7 @@ def test_the_unknown_json_carries_verdict_reason_and_recheck_ac_236_1(world, cap
     rc, out = world.wait(capsys, "--commit", world.sha, "--json")
     d = json.loads(out)
     assert rc == 3 and d["verdict"] == "unknown" and "timeout" in d["reason"]
-    assert d["recheck"].startswith("cplat component release wait") and d["what"]
+    assert d["recheck"].startswith("cplat component release wait") and d["what"]  # interface: the command line a caller runs to re-check
 
 
 def test_a_polling_wait_asks_source_tries_times_before_it_says_unknown_ac_236_1(world, capsys):  # AC-236.1
@@ -115,7 +115,7 @@ def test_release_target_says_unknown_when_the_fetch_fails_ac_236_1(tmp_path, mon
     monkeypatch.setattr(comprelease, "shape_of", lambda r: ("library-python", False))
     rc, d = target(repo, capsys)
     assert rc == 3 and d["verdict"] == "unknown" and d["ok"] is False
-    assert d["recheck"] == "cplat component release target" and d["reason"] and d["what"].startswith("origin of ")
+    assert d["recheck"] == "cplat component release target" and d["reason"] and d["what"].startswith("origin of ")  # interface: the command line a caller runs to re-check
     assert "commit" not in d and "version" not in d and d["lines"][0].startswith("UNKNOWN: ")
 
 

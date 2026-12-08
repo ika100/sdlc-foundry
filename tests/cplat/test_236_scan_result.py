@@ -175,7 +175,7 @@ def test_a_run_without_a_readable_scan_result_is_unknown_naming_run_and_result_a
     assert rc == 3
     assert any(ln.startswith("UNKNOWN: the image scan result image-scan-amd64 of run 42: ") for ln in lines)
     rechecks = [ln for ln in lines if ln.startswith("Re-check: ")]
-    assert len(rechecks) == 1 and "gh run rerun 42 --job 7 -R acme/web" in rechecks[0] and "cplat component release wait --commit" in rechecks[0]
+    assert len(rechecks) == 1 and "gh run rerun 42 --job 7 -R acme/web" in rechecks[0] and "cplat component release wait --commit" in rechecks[0]  # interface: the command line a caller runs to re-check
     assert not any(ln.startswith(("GREEN:", "RED:")) for ln in lines)
 
 

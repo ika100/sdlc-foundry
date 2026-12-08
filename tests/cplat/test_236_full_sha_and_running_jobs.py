@@ -53,7 +53,7 @@ def test_a_job_still_running_is_no_green_and_unknown_at_the_time_limit_ac_236_4(
     assert rc == 3 and d["verdict"] == "unknown"
     assert "docker (amd64, ubuntu-latest)" in d["reason"] and "in_progress" in d["reason"]
     assert "https://github.com/acme/web/actions/runs/42" in d["reason"]
-    assert d["recheck"].startswith("cplat component release wait --commit " + world.sha)
+    assert d["recheck"].startswith("cplat component release wait --commit " + world.sha)  # interface: the command line a caller runs to re-check
     assert not any(ln.startswith(("GREEN", "ready")) for ln in d["lines"])
 
 
