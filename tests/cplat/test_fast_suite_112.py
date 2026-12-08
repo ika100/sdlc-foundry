@@ -437,6 +437,7 @@ def test_the_real_suite_conftest_offers_the_shard_options_ac_112_15(tmp_path):  
     data = json.loads(out.read_text())
     assert data["shard"] == 1 and data["total"] == 3
     assert data["collected"] and data["collected"] == sorted(data["collected"])
+    assert data["root"] == "tests/cplat"  # AC-238.1: ids in the report are relative to pytest's root folder
 
 
 def test_no_skip_xfail_or_deselect_is_added_by_the_new_support_code_ac_112_1():  # AC-112.1
