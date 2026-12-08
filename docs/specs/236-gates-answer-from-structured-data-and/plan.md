@@ -58,6 +58,7 @@ tasks:
     covers: [AC-236.4, AC-236.6, AC-236.7]
     parallel_safe: true
     depends_on: [t2, t9]
+    done: true
   - id: t4
     title: "release target and wait: UNKNOWN on failed reads and running jobs, full SHA from any ref, scan from JSON, wait --json"
     files: [scripts/cplat/comprelease.py, tests/cplat/test_143_release_wait.py, tests/cplat/test_1177_release_scan.py, tests/cplat/test_1242_release_scan_rows.py, tests/cplat/test_232_accepted_cves.py, tests/cplat/test_release_target_138.py, tests/cplat/trivy_fixtures.py, tests/cplat/fixtures/trivy/clean-scan-run-log.txt, tests/cplat/fixtures/trivy/findings-scan-run-log.txt]
