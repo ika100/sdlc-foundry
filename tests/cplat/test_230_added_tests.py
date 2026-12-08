@@ -158,13 +158,14 @@ def test_a_name_used_as_a_fixture_string_is_refused_ac_230_5():  # AC-230.5
 
 def test_a_refused_file_keeps_its_old_reason_ac_230_5(built):  # AC-230.5
     root, t = built
+    old = t.read_text()   # the committed base (HEAD)
     t.write_text(t.read_text() + "\n\npytestmark = 1\n")
     before = spec.test_diff(root, "HEAD", [FILE])[FILE]
     # the added test names AC-007.1 like the base, so the criteria set stays the same
     t.write_text(t.read_text() + ADD.replace("AC-007.2", "AC-007.1"))
     after = spec.test_diff(root, "HEAD", [FILE])[FILE]
     assert before[0] is False and after[0] is False                    # the refusal stays a refusal
-    assert after == spec.test_diff(root, "HEAD", [FILE])[FILE] and "added tests only" not in after[1]   # Contract 3: the old refusal text
+    assert after == spec.formatting_only(old, t.read_text(), FILE) and "added tests only" not in after[1]   # Contract 3: the old refusal text
 
 
 def test_a_changed_test_beside_an_added_one_is_refused_by_the_command_ac_230_5(built, capsys):  # AC-230.5
