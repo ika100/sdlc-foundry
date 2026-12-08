@@ -17,7 +17,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
 | [230-pre-freeze-acceptance-test-check-test](specs/230-pre-freeze-acceptance-test-check-test/spec.md) — Pre-freeze acceptance-test check; test-diff approves added tests | P1 | approved | 6 | #1046 |
 | [231-contract-checks-accept-framework-native](specs/231-contract-checks-accept-framework-native/spec.md) — Contract checks accept framework-native 422 shape | P1 | approved | 8 | #1046 |
-| [236-gates-answer-from-structured-data-and](specs/236-gates-answer-from-structured-data-and/spec.md) — Gates answer from structured data and say UNKNOWN instead of guessing | P1 | approved | 8 | #1263 |
 | [239-unattended-runs-record-a-deferred](specs/239-unattended-runs-record-a-deferred/spec.md) — Unattended runs record a deferred approval when they fix a defective frozen acceptance test | P1 | approved | 10 | #1300 |
 | [240-the-pre-freeze-check-runs-the-repo-rules](specs/240-the-pre-freeze-check-runs-the-repo-rules/spec.md) — The pre-freeze check runs the repo rules check over new acceptance tests | P1 | draft | 8 | #1301 |
 | [241-unattended-runs-settle-a-code-scanning](specs/241-unattended-runs-settle-a-code-scanning/spec.md) — Unattended runs settle a code-scanning false positive by restructuring once or dismissing with a recorded reason | P1 | approved | 9 | #1303 |
@@ -222,6 +221,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [233-cluster-operators-provided-outside-the](specs/233-cluster-operators-provided-outside-the/spec.md) — Cluster operators provided outside the cluster repo | P1 | done | 8 |  |
 | [234-unattended-runs-settle-guard-tests-and](specs/234-unattended-runs-settle-guard-tests-and/spec.md) — Unattended runs settle guard tests and missing dependencies and record why they stop | P1 | done | 8 | #1261 |
 | [235-platform-tokens-warn-before-they-expire](specs/235-platform-tokens-warn-before-they-expire/spec.md) — Platform tokens warn before they expire and name themselves on a 401 | P1 | done | 8 | #1262 |
+| [236-gates-answer-from-structured-data-and](specs/236-gates-answer-from-structured-data-and/spec.md) — Gates answer from structured data and say UNKNOWN instead of guessing | P1 | done | 8 | #1263 |
 | [237-the-coordinator-diagnoses-in-a-subagent](specs/237-the-coordinator-diagnoses-in-a-subagent/spec.md) — The coordinator diagnoses in a subagent and releases a system in one call | P1 | done | 8 | #1264 |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |

@@ -43,6 +43,7 @@ import platrelease_changelog
 import runlist
 import runs
 import runs_report
+import verdict
 
 MIN_COMPARABLE = 3
 SECTIONS = ("Fixed", "Added", "Changed")
@@ -277,7 +278,7 @@ def _head(repo_dir: Path) -> str:
     return _git(repo_dir, "rev-parse", "origin/main") or _git(repo_dir, "rev-parse", "HEAD")
 
 
-def _deploy(repo_dir: Path, shape: str | None, items: list[dict], tags: list[tuple[str, object]]) -> dict | bool:
+def _deploy(repo_dir: Path, shape: str | None, items: list[dict], tags: list[tuple[str, object]], src=None) -> dict | bool:
     """The deploy document of a deployable component repo, `False` when the repo is not linked to a gitops-app component."""
     import ship
     import staging
@@ -294,7 +295,7 @@ def _deploy(repo_dir: Path, shape: str | None, items: list[dict], tags: list[tup
     first = inst is None    # `release target` refuses without staging (comprelease.no_staging); its first promotion is manual (#920)
     if first or (promotion == "manual" and (not head or staging.resolve(me, inst.tag, repo_dir) != head)):
         step, version = "staging", head[:7] or None
-    dev = _dev_check(repo_dir, me, app, model, name, ship.service_name(repo_dir), head) if step == "staging" else None
+    dev = _dev_check(repo_dir, me, app, model, name, ship.service_name(repo_dir), head, src) if step == "staging" else None
     if dev is not None:
         step = "dev"          # #1236: staging gets the build dev runs; one dev does not run yet is no staging offer
     if step is None and any(i.get("kind") == "release" for i in items):
@@ -346,23 +347,47 @@ def _failed_error(me: str, rid: str) -> tuple[str | None, str | None]:
     return name, (picked or (errors[-1] if errors else None))
 
 
-def _dev_check(repo_dir: Path, me: str, app: str, model, name: str, svc: str, head: str) -> dict | None:
+def _dev_check(repo_dir: Path, me: str, app: str, model, name: str, svc: str, head: str, src=None) -> dict | None:
     """#1236: whether dev runs `head`, the build a staging promotion would pin. None when it does or nothing tells (no dev
-    instance, a tag that names no commit, no main CI run for `head`: a docs-only commit); else `{state, reason, command, url}`
-    with state `deploying` (main's CI or the pin pull request still runs) or `stopped` (main's CI failed, the pin pull request
-    was closed, or none came after main's CI passed)."""
-    import staging
+    instance, a tag that names no commit, no main CI run for an older `head`: a docs-only commit); else `{state, reason,
+    command, url}` with state `deploying` (main's CI or the pin pull request still runs, or the run of a young head is not
+    there yet), `stopped` (main's CI failed, the pin pull request was closed, or none came after main's CI passed) or `unknown`
+    (spec 236: a source cannot be read; never done then, `cplat next` is the re-check, listed under `src` as `dev`)."""
     dev = model.instance(name, "dev")
     if dev is None or not head:
         return None
-    runs_now = staging.resolve(me, dev.tag, repo_dir)
+    try:
+        return _dev_state(repo_dir, me, app, svc, head, dev)
+    except (verdict.Unreadable, verdict.NotFound) as e:
+        if src is not None:
+            src.fail("dev", e, ["promote"])
+        return {"state": "unknown", "url": None, "command": "cplat next", "reason": str(e)}
+
+
+def _head_age(repo_dir: Path, head: str) -> float | None:
+    """Seconds since `head` was committed (None when git cannot tell)."""
+    try:
+        when = datetime.datetime.fromtimestamp(int(_git(repo_dir, "log", "-1", "--format=%ct", head)), datetime.timezone.utc)
+    except (ValueError, OSError, OverflowError):
+        return None
+    now = notify.now()
+    return ((now if now.tzinfo else now.astimezone()) - when).total_seconds()
+
+
+def _dev_state(repo_dir: Path, me: str, app: str, svc: str, head: str, dev) -> dict | None:
+    import staging
+    runs_now = staging.resolve(me, dev.tag, repo_dir, strict=True)
     if not runs_now or runs_now == head:
         return None
     short, was = head[:7], f"dev runs {runs_now[:7]}"
-    rows = _gh_json(["run", "list", "-R", me, "--commit", head, "--event", "push", "--json",
-                     "databaseId,status,conclusion,updatedAt,url,workflowName"]) or []
+    rows = verdict.gh_json(["run", "list", "-R", me, "--commit", head, "--event", "push", "--json",
+                            "databaseId,status,conclusion,updatedAt,url,workflowName"], cwd=repo_dir, what="main's CI runs")
     rows = [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
     if not rows:
+        age = _head_age(repo_dir, head)
+        if age is not None and age < comprelease.NO_RUN_GRACE:      # GitHub creates the run a moment after the push
+            return {"state": "deploying", "url": None, "command": None,
+                    "reason": f"main's CI for {short} has not started yet; {was}"}
         return None
     failed = next((r for r in rows if r.get("conclusion") in FAILED), None)
     if failed:
@@ -373,7 +398,8 @@ def _dev_check(repo_dir: Path, me: str, app: str, model, name: str, svc: str, he
                 "reason": f"main's CI for {short} failed{where}" + (f": {error}" if error else "") + f"; {was}"}
     if any(r.get("status") != "completed" for r in rows):
         return {"state": "deploying", "url": None, "command": None, "reason": f"main's CI for {short} still runs; {was}"}
-    prs = _gh_json(["pr", "list", "-R", app, "--state", "all", "--head", f"pin/dev-{svc}-{short}", "--json", "number,state,url"]) or []
+    prs = verdict.gh_json(["pr", "list", "-R", app, "--state", "all", "--head", f"pin/dev-{svc}-{short}", "--json",
+                           "number,state,url"], cwd=repo_dir, what="the pin pull requests")
     pr = prs[0] if isinstance(prs, list) and prs and isinstance(prs[0], dict) else None
     state = str((pr or {}).get("state") or "").upper()
     if state == "MERGED":
@@ -393,14 +419,16 @@ def _dev_check(repo_dir: Path, me: str, app: str, model, name: str, svc: str, he
 
 
 def dev_item(slug: str, deploy: dict, since: str) -> dict | None:
-    """#1236: the stop at Dev of a build dev does not run (`deploy.dev` stopped), None otherwise."""
+    """#1236: the stop at Dev of a build dev does not run (`deploy.dev` stopped), None otherwise. Spec 236: a Dev state that
+    cannot be read (`unknown`) is an item too, with `cplat next` as the re-check."""
     dev = deploy.get("dev") or {}
-    if deploy.get("step") != "dev" or dev.get("state") != "stopped":
+    if deploy.get("step") != "dev" or dev.get("state") not in ("stopped", "unknown"):
         return None
     name, short = deploy["component"], str(deploy.get("head") or "")[:7]
     return {"id": f"deploy:{name}:{short}", "kind": "deploy", "stage": "Dev",
             "object": needs._obj("component", slug, component=name, version=short, url=dev.get("url")), "since": since,
-            "reason": dev.get("reason") or "dev does not run it", "command": dev.get("command"), "cwd_repo": slug,
+            "reason": (f"unknown: {dev.get('reason')}" if dev.get("state") == "unknown" else dev.get("reason")) or "dev does not run it",
+            "command": dev.get("command"), "cwd_repo": slug,
             "consequence": {"env": "dev", "url": dev.get("url")}, "way_back": None}
 
 
@@ -495,7 +523,7 @@ def collect(repo_dir: Path | str, slug: str, shape: str | None, local: dict, ite
     # #1225: the gitops-app read of the deploy step runs beside the queue's GitHub reads, not after them
     deploying = ThreadPoolExecutor(max_workers=1) if deployable else None
     pending = deploying.submit(_try, src, "gitops-app", ["promote", "release"],
-                               lambda: _deploy(repo_dir, shape, items, tags), None) if deploying else None
+                               lambda: _deploy(repo_dir, shape, items, tags, src), None) if deploying else None
     policy = _try(src, "dispatcher", ["build"], lambda: dispatch_policy.load(repo_dir), None)
     history = [h for h in st.get("history") or [] if isinstance(h, dict)]
     queue = _try(src, "dispatcher", ["build"], lambda: _queue(repo_dir, policy, history), []) if policy else []

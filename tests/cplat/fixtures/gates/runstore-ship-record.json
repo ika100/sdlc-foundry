@@ -1,0 +1,379 @@
+{
+ "schema": 1,
+ "run_id": "20261204T133049Z-5dbb1de9",
+ "kind": "ship",
+ "repo": "acme/svc",
+ "spec": "001-create-and-list-tasks-in-memory",
+ "platform_version": "5.34.4",
+ "mode": "interactive",
+ "started_at": "2026-12-04T13:30:49Z",
+ "ended_at": "2026-12-04T13:45:07Z",
+ "phases": [
+  {
+   "name": "plan",
+   "started_at": "2026-12-04T13:30:49Z",
+   "ended_at": "2026-12-04T13:32:27Z"
+  },
+  {
+   "name": "build",
+   "started_at": "2026-12-04T13:32:27Z",
+   "ended_at": "2026-12-04T13:38:33Z"
+  },
+  {
+   "name": "build:tests",
+   "started_at": "2026-12-04T13:32:40Z",
+   "ended_at": "2026-12-04T13:32:45Z"
+  },
+  {
+   "name": "build:implement",
+   "started_at": "2026-12-04T13:32:45Z",
+   "ended_at": "2026-12-04T13:36:43Z"
+  },
+  {
+   "name": "build:qa",
+   "started_at": "2026-12-04T13:36:43Z",
+   "ended_at": "2026-12-04T13:36:54Z"
+  },
+  {
+   "name": "build:verify",
+   "started_at": "2026-12-04T13:36:54Z",
+   "ended_at": "2026-12-04T13:38:14Z"
+  },
+  {
+   "name": "build:image",
+   "started_at": "2026-12-04T13:38:14Z",
+   "ended_at": "2026-12-04T13:38:29Z"
+  },
+  {
+   "name": "build:close",
+   "started_at": "2026-12-04T13:38:29Z",
+   "ended_at": "2026-12-04T13:38:33Z"
+  },
+  {
+   "name": "pr",
+   "started_at": "2026-12-04T13:38:33Z",
+   "ended_at": "2026-12-04T13:39:15Z"
+  },
+  {
+   "name": "land",
+   "started_at": "2026-12-04T13:39:15Z",
+   "ended_at": "2026-12-04T13:41:14Z"
+  },
+  {
+   "name": "deploy",
+   "started_at": "2026-12-04T13:41:14Z",
+   "ended_at": "2026-12-04T13:45:07Z"
+  },
+  {
+   "name": "done",
+   "started_at": "2026-12-04T13:45:07Z",
+   "ended_at": "2026-12-04T13:45:07Z"
+  }
+ ],
+ "ci_rounds": 3,
+ "reruns": [],
+ "escalation": null,
+ "filed": [],
+ "outcome": "done",
+ "resumes": null,
+ "parent": null,
+ "shape": "service-python",
+ "ships": [
+  "20261204T133051Z-92d5cd47"
+ ],
+ "agents": [
+  {
+   "id": "svc:architect|service-python|opus",
+   "agent": "svc:architect",
+   "shape": "service-python",
+   "model": "opus",
+   "model_id": null,
+   "counts": {
+    "out_of_plan": 0,
+    "merge_conflicts": 0,
+    "conflicts_resolved": 0,
+    "replans": 0
+   },
+   "events": []
+  },
+  {
+   "id": "svc:tester|service-python|sonnet",
+   "agent": "svc:tester",
+   "shape": "service-python",
+   "model": "sonnet",
+   "model_id": null,
+   "counts": {
+    "tester_events": {
+     "untraced": 0,
+     "wrong failure": 0
+    }
+   },
+   "events": []
+  },
+  {
+   "id": "svc:reviewer|service-python|opus",
+   "agent": "svc:reviewer",
+   "shape": "service-python",
+   "model": "opus",
+   "model_id": null,
+   "counts": {},
+   "events": []
+  },
+  {
+   "id": "svc:coder|service-python|sonnet",
+   "agent": "svc:coder",
+   "shape": "service-python",
+   "model": "sonnet",
+   "model_id": null,
+   "counts": {
+    "fix_rounds": {
+     "lint/type": 0,
+     "test": 0,
+     "ci": 0,
+     "verification": 0
+    },
+    "red_ci": 0,
+    "findings": {
+     "first": {
+      "not met": 0,
+      "partial": 0,
+      "deviation": 0
+     },
+     "after fix": {
+      "not met": 0,
+      "partial": 0,
+      "deviation": 0
+     }
+    },
+    "refused_test_diffs": 0
+   },
+   "events": []
+  },
+  {
+   "id": "svc:deployment|service-python|sonnet",
+   "agent": "svc:deployment",
+   "shape": "service-python",
+   "model": "sonnet",
+   "model_id": null,
+   "counts": {},
+   "events": []
+  }
+ ],
+ "replans": [],
+ "agent_metrics": {
+  "schema": 1,
+  "complete": false,
+  "measured": [
+   "findings",
+   "fix_rounds",
+   "merge_conflicts",
+   "out_of_plan",
+   "red_ci",
+   "refused_test_diffs",
+   "replans",
+   "tester_events"
+  ],
+  "problems": [
+   "malformed: argument cmd: invalid choice: 'reviewer' (choose from spawned, merged, conflict, conflict-outcome, replan, fix-round, fi"
+  ]
+ },
+ "flaky_tests": [
+  {
+   "test": "tests/test_tasks.py::test_task_limit_of_1000",
+   "script": "test-fast"
+  }
+ ],
+ "validation": {
+  "base": "origin/main",
+  "checks": [
+   {
+    "name": "lint",
+    "decision": "run",
+    "rule": "mandatory:acceptance-test",
+    "reason": "always runs"
+   },
+   {
+    "name": "typecheck",
+    "decision": "run",
+    "rule": "mandatory:acceptance-test",
+    "reason": "always runs"
+   },
+   {
+    "name": "test",
+    "decision": "run",
+    "rule": "mandatory:acceptance-test",
+    "reason": "acceptance-test changed (tests/test_smoke_tasks.py)"
+   },
+   {
+    "name": "acceptance",
+    "decision": "run",
+    "rule": "mandatory:acceptance-test",
+    "reason": "acceptance-test changed (tests/test_smoke_tasks.py)"
+   },
+   {
+    "name": "security",
+    "decision": "run",
+    "rule": "mandatory:acceptance-test",
+    "reason": "acceptance-test changed (tests/test_smoke_tasks.py)"
+   },
+   {
+    "name": "image",
+    "decision": "run",
+    "rule": "mandatory:acceptance-test",
+    "reason": "always runs"
+   }
+  ],
+  "counts": {
+   "run": 6,
+   "reused": 0,
+   "skipped": 0
+  },
+  "misses": []
+ },
+ "gates": {
+  "acceptance": "passed",
+  "security": "passed"
+ },
+ "waiting_s": 540.1405651569366,
+ "waits": [
+  {
+   "wait": "component ship wait",
+   "result": "progress",
+   "seconds": 540
+  }
+ ],
+ "lands": [
+  {
+   "pr": 4,
+   "mode": "catch-up",
+   "scope": null,
+   "lock_wait_min": 0.0,
+   "lock_wait_catch_up_min": 0.0,
+   "catch_up_min": 0.0,
+   "catch_up_e2e": false,
+   "range_scope": null,
+   "fast_lane": false,
+   "e2e_kept": false
+  }
+ ],
+ "smoke": {
+  "env": "dev",
+  "outcome": "passed",
+  "base_url": "http://svc.acme-dev.localhost:8088",
+  "passed": 6,
+  "failed": 0,
+  "skipped": 0,
+  "total": 6,
+  "duration_s": 0.8,
+  "retried": false,
+  "flaky": [],
+  "reason": null,
+  "criteria": {
+   "AC-001.1": "passed",
+   "AC-001.2": "passed",
+   "AC-001.3": "passed"
+  },
+  "failing": [],
+  "filed": null,
+  "digest": "sha256:51e49780341fa4db7647ed87e414be2088744f5cc0ad78a9708bf09ff2f36372",
+  "class": null,
+  "attempts": 1,
+  "read_only": false,
+  "image": "sha-3532df372ea9ccbcfb3de61bf4b21d85805fe50d",
+  "at": "2026-12-04T13:45:07Z"
+ },
+ "promotion": {
+  "staging": {
+   "result": "skipped",
+   "reason": "svc is not in staging yet: the first promotion is manual: /instance:promote svc --to staging",
+   "app": null,
+   "tag": null,
+   "previous": null,
+   "pr": null
+  }
+ },
+ "budget": {
+  "limits": {
+   "minutes": 180,
+   "invocations": 60,
+   "reruns": 6,
+   "cost": 15
+  },
+  "used": {
+   "minutes": 14.3,
+   "invocations": 11,
+   "reruns": 0,
+   "cost": 1.795
+  },
+  "limit": null,
+  "phase": null,
+  "point": null,
+  "parts": {
+   "acme/svc:001-create-and-list-tasks-in-memory": {
+    "T": 1,
+    "C": 7
+   }
+  },
+  "grace": null
+ },
+ "usage": {
+  "sessions": [
+   "83be80e4-0842-41b4-8a94-ff71fe8a2085"
+  ],
+  "price_table": "2026-11-21",
+  "incomplete": null,
+  "totals": {
+   "calls": 3,
+   "failed_calls": 0,
+   "input": 6,
+   "output": 363,
+   "cache_read": 310556,
+   "cache_write": 1336,
+   "cost_usd": 0.0760752,
+   "cost_complete": true,
+   "models_without_price": []
+  },
+  "by_phase": {
+   "plan": {
+    "calls": 2,
+    "failed_calls": 0,
+    "input": 4,
+    "output": 227,
+    "cache_read": 206555,
+    "cache_write": 917,
+    "cost_usd": 0.050452
+   },
+   "land": {
+    "calls": 1,
+    "failed_calls": 0,
+    "input": 2,
+    "output": 136,
+    "cache_read": 104001,
+    "cache_write": 419,
+    "cost_usd": 0.0256232
+   }
+  },
+  "by_role": {
+   "main": {
+    "calls": 3,
+    "failed_calls": 0,
+    "input": 6,
+    "output": 363,
+    "cache_read": 310556,
+    "cache_write": 1336,
+    "cost_usd": 0.0760752
+   }
+  },
+  "by_model": {
+   "claude-opus-5-5": {
+    "calls": 3,
+    "failed_calls": 0,
+    "input": 6,
+    "output": 363,
+    "cache_read": 310556,
+    "cache_write": 1336,
+    "cost_usd": 0.0760752
+   }
+  }
+ }
+}

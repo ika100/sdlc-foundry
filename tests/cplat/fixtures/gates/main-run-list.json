@@ -1,0 +1,20 @@
+[
+ {
+  "attempt": 1,
+  "conclusion": "success",
+  "createdAt": "2026-12-07T17:24:59Z",
+  "databaseId": 47878470341,
+  "displayTitle": "chore: bootstrap from service-python template",
+  "event": "push",
+  "headBranch": "main",
+  "headSha": "ff17fefc9fa5d2485ab7420f8227360c62001857",
+  "name": "ci",
+  "number": 1,
+  "startedAt": "2026-12-07T17:24:59Z",
+  "status": "completed",
+  "updatedAt": "2026-12-07T17:27:56Z",
+  "url": "https://github.com/acme/svc/actions/runs/47878470341",
+  "workflowDatabaseId": 444473710,
+  "workflowName": "ci"
+ }
+]

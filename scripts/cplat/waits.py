@@ -1,6 +1,7 @@
 """What every cplat wait shares (spec 143): the clock, the exit codes, the time format and the run record.
 
-Exit codes: 0 the wanted state was reached, 1 red (or the awaited run escalated), 2 timeout ("run it again"). A wait inside an
+Exit codes: 0 the wanted state was reached, 1 red (or the awaited run escalated), 2 timeout ("run it again"), 3 unknown (a source could not be
+read after its retries, spec 236: "re-check"). A wait inside an
 unfinished run (the repo's ship run, a `runs begin` pointer, $CPLAT_RUN_PARENT, or the system ship run of a gitops-app repo)
 adds its seconds to that run's `waiting_s` and one entry to its `waits`; outside a run it records its own run of kind `wait`
 with a `wait` section {command, result, seconds} (AC-143.10).
@@ -18,8 +19,8 @@ from pathlib import Path
 import core
 import runs
 
-REACHED, RED, TIMEOUT = 0, 1, 2
-RESULTS = {REACHED: "reached", RED: "red", TIMEOUT: "timeout"}
+REACHED, RED, TIMEOUT, UNKNOWN = 0, 1, 2, 3
+RESULTS = {REACHED: "reached", RED: "red", TIMEOUT: "timeout", UNKNOWN: "unknown"}
 DEFAULT_TIMEOUT = 540.0
 WAITS_DIR = "cplat-waits"
 
