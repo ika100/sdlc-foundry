@@ -16,6 +16,12 @@ and its manifest entry stay (and `check` names it once the workflow changes). Th
 `--runs-repo` or `CPLAT_RUNS_REPO`.
 
 `check` exits 1 and names every sample whose workflow hash differs from the current template workflow.
+
+    uv run scripts/gate-samples.py restamp --since <git-ref> --reason "<why the change cannot affect the samples>" [--out DIR]
+
+`restamp` is for a workflow change that leaves the samples true (say, a step the gates never read). `--since` is a commit whose
+workflow the samples match; `restamp` refuses when the diff from it touches a scan, upload or artifact line, and otherwise sets
+every sample's hash to the current one and records `restamped_reason` next to it. Anything else needs a `capture`.
 """
 from __future__ import annotations
 
@@ -255,6 +261,32 @@ def check(args: argparse.Namespace) -> int:
     return 0
 
 
+SCAN_LINE = re.compile(r"trivy|image-scan|upload-artifact|artifact|sarif|\bscan", re.I)
+
+
+def restamp(args: argparse.Namespace) -> int:
+    path = Path(args.out) / "manifest.yml"
+    if not path.is_file():
+        print(f"no {path}: run capture", file=sys.stderr)
+        return 1
+    m = yaml.safe_load(path.read_text())
+    diff = subprocess.run(["git", "diff", "-U0", args.since, "--", m["template_workflow"]], cwd=ROOT, capture_output=True, text=True)
+    if diff.returncode != 0:
+        raise CaptureError(f"git diff {args.since}: {diff.stderr.strip()}")
+    touched = [ln for ln in diff.stdout.splitlines() if ln[:1] in "+-" and ln[:3] not in ("+++", "---") and SCAN_LINE.search(ln)]
+    if touched:
+        print("the change touches scan, upload or artifact lines, so the samples need a recapture:\n  " + "\n  ".join(touched),
+              file=sys.stderr)
+        return 1
+    digest = workflow_hash()
+    for s in m["samples"].values():
+        s["template_sha256"] = digest
+        s["restamped_reason"] = f"{dt.date.today().isoformat()} since {args.since}: {args.reason}"
+    path.write_text(yaml.safe_dump(m, sort_keys=False, width=200))
+    print(f"restamped {len(m['samples'])} samples to {digest[:12]}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -267,9 +299,13 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--runs-repo", help="the run store (default: CPLAT_RUNS_REPO)")
     k = sub.add_parser("check")
     k.add_argument("--out", default=str(DEFAULT_OUT))
+    r = sub.add_parser("restamp")
+    r.add_argument("--since", required=True)
+    r.add_argument("--reason", required=True)
+    r.add_argument("--out", default=str(DEFAULT_OUT))
     a = p.parse_args(argv)
     try:
-        return capture(a) if a.cmd == "capture" else check(a)
+        return {"capture": capture, "check": check, "restamp": restamp}[a.cmd](a)
     except CaptureError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
