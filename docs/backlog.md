@@ -19,7 +19,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [231-contract-checks-accept-framework-native](specs/231-contract-checks-accept-framework-native/spec.md) — Contract checks accept framework-native 422 shape | P1 | approved | 8 | #1046 |
 | [235-platform-tokens-warn-before-they-expire](specs/235-platform-tokens-warn-before-they-expire/spec.md) — Platform tokens warn before they expire and name themselves on a 401 | P1 | approved | 8 | #1262 |
 | [236-gates-answer-from-structured-data-and](specs/236-gates-answer-from-structured-data-and/spec.md) — Gates answer from structured data and say UNKNOWN instead of guessing | P1 | approved | 8 | #1263 |
-| [238-flaky-platform-tests-are-recorded-and](specs/238-flaky-platform-tests-are-recorded-and/spec.md) — Flaky platform tests are recorded and quarantined and shards balanced by duration | P2 | approved | 8 | #1265 |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 9 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
 | [003-pull-template-updates-into-an-existing](specs/003-pull-template-updates-into-an-existing/spec.md) — Pull template updates into an existing repo safely | P0 | done | 5 |  |
@@ -250,6 +249,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [177-triage-asks-reporters-plainly-and-closes](specs/177-triage-asks-reporters-plainly-and-closes/spec.md) — Triage asks reporters plainly and closes what needs no work | P2 | done | 4 |  |
 | [209-inline-scripts-add-no-uv-environment-per](specs/209-inline-scripts-add-no-uv-environment-per/spec.md) — Inline scripts add no uv environment per worktree | P2 | done | 7 |  |
 | [226-the-gitops-render-writes-the-system](specs/226-the-gitops-render-writes-the-system/spec.md) — The gitops render writes the system model into the cluster for the ai-ops engine | P2 | done | 8 | #240 |
+| [238-flaky-platform-tests-are-recorded-and](specs/238-flaky-platform-tests-are-recorded-and/spec.md) — Flaky platform tests are recorded and quarantined and shards balanced by duration | P2 | done | 8 | #1265 |
 <!-- spec-index:end -->
 
 ## Not built (specified in the PRD, absent from the code)

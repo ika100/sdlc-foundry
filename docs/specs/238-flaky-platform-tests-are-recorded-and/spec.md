@@ -1,7 +1,7 @@
 ---
 spec_id: 238-flaky-platform-tests-are-recorded-and
 title: Flaky platform tests are recorded and quarantined and shards balanced by duration
-status: approved
+status: done
 priority: P2
 shape: platform
 tracks: [1265]
@@ -76,3 +76,5 @@ As a maintainer, I want the 4 test shards to take about the same time, so that n
 - 2026-12-08 answer to the stop of spec-238.3 approved by the user: "Approved by the user (2026-12-08): change the three older tests that pin the superseded ci.yml (test_fast_suite_112.py AC-112.10 lines, test_test_tools_127.py AC-127.5 lines) to the new layout the 238 contract requires, then continue the build."
 - 2026-12-08 answer to the stop of spec-238.4 approved by the user: "Load is down (15, was 77-115). Rerun the verification unit as it is; no code change."
 - 2026-12-08 answer to the stop of spec-238.5 approved by the user: "Yes: keep commit 61ea6a7b. Asserting that the shard report root is tests/cplat in test_fast_suite_112.py is an approved frozen-test change for spec 238 (the user approved spec 238's changes to older tests on 2026-12-08). It makes the test stricter, as AC-238.1 needs."
+- 2026-12-08 building
+- 2026-12-08 done
