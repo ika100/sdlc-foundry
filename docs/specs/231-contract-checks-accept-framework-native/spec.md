@@ -50,6 +50,7 @@ As a developer of a repo built under an existing contract, I want my contract un
 - **A6** AC-110.2, AC-110.5 and AC-110.7 are superseded by AC-231.1, AC-231.2 and AC-231.4; the rest of spec 110 stays active (other option: amend spec 110 in place; affects AC-231.1, AC-231.2, AC-231.4).
 - Decided by the user (2026-12-07, stop of spec-231.1): devbox run ci red on this host: template lint of service-python cannot spawn ruff (not in root devbox env; ruff is only an optional dev extra of the template). Spec 231 tests pass (96/96); full test-fast times out under load ~12. Needs ruff on PATH or CI on a runner, then rerun verification unit. Answer: "Verify in CI: local devbox run ci is red only because ruff (an optional dev extra of the service-python template) is not on this host's PATH. Do not block on local CI: open/update the PR and accept the runner's full CI result as the CI evidence, then rerun the verification unit. No devbox.json change in this spec."
 - Decided by the user (2026-12-08, stop of spec-231.2): Extend the expected top-level lists in test_185_timeout.py and test_test_tools_127.py with fastapi and httpx (fastapi>=0.115 as written)? Answer: "Approved by the user (2026-12-08): change test_185_timeout.py and test_test_tools_127.py so their top-level package lists include fastapi and httpx (needed by AC-231.3), then continue the build."
+- Decided by the user (2026-12-08, stop of spec-231.2): Keep spec 231 verification running afterwards? Answer: "Yes, keep verification running afterwards."
 
 ## Open questions
 
@@ -63,3 +64,4 @@ None.
 - 2026-12-06 building
 - 2026-12-07 answer to the stop of spec-231.1 approved by the user: "Verify in CI: local devbox run ci is red only because ruff (an optional dev extra of the service-python template) is not on this host's PATH. Do not block on local CI: open/update the PR and accept the runner's full CI result as the CI evidence, then rerun the verification unit. No devbox.json change in this spec."
 - 2026-12-08 answer to the stop of spec-231.2 approved by the user: "Approved by the user (2026-12-08): change test_185_timeout.py and test_test_tools_127.py so their top-level package lists include fastapi and httpx (needed by AC-231.3), then continue the build."
+- 2026-12-08 answer to the stop of spec-231.2 approved by the user: "Yes, keep verification running afterwards."
