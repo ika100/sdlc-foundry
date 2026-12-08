@@ -50,6 +50,7 @@ As a maintainer, I want the 4 test shards to take about the same time, so that n
 - **A6** Durations come from the most recent green ci run on main, unknown tests count with the median, and the balance target is 1.1 times the mean estimated shard (other option: an average over the last 5 green runs on main; affects AC-238.6).
 - **A7** The outcome target is "lower than the 14-day baseline" for both the red-or-failed share (30.3 %) and the p90 wait (76.9 min), as the issue's "Done when" states (other option: fixed targets such as 20 % and 45 min; affects AC-238.8).
 - Decided by the user (2026-12-07, stop of spec-238.2): May the two key-order tests be updated: append "pr_wait_outcome" to the expected list in test_runs_report.py:143, and shift the slice to [-7:-5] in test_runs_report_unclassified.py:93, each with the comment 'AC-238.8 appends pr_wait_outcome'? Answer: "Approved and done by the user session: the two key-order tests append pr_wait_outcome (commit on the branch, test-diff approval recorded). Go on with t3."
+- Decided by the user (2026-12-08, stop of spec-238.3): Update these four superseded tests to the spec 238 contract (needs [changes, shard-plan], if with !cancelled(), --shard-plan flag, cover needs incl. quarantined-tests, 127 line count counts only the sharded line)? Answer: "Approved by the user (2026-12-08): change the three older tests that pin the superseded ci.yml (test_fast_suite_112.py AC-112.10 lines, test_test_tools_127.py AC-127.5 lines) to the new layout the 238 contract requires, then continue the build."
 
 ## Notes for the architect
 
@@ -70,3 +71,4 @@ As a maintainer, I want the 4 test shards to take about the same time, so that n
 - 2026-12-06 amended: issue permission answered (only the `ci` workflow gets `issues: write`, forks file nothing), folded into AC-238.2
 - 2026-12-06 approved
 - 2026-12-07 answer to the stop of spec-238.2 approved by the user: "Approved and done by the user session: the two key-order tests append pr_wait_outcome (commit on the branch, test-diff approval recorded). Go on with t3."
+- 2026-12-08 answer to the stop of spec-238.3 approved by the user: "Approved by the user (2026-12-08): change the three older tests that pin the superseded ci.yml (test_fast_suite_112.py AC-112.10 lines, test_test_tools_127.py AC-127.5 lines) to the new layout the 238 contract requires, then continue the build."
