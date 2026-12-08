@@ -92,7 +92,7 @@ def split(node_ids: list[str], durations: dict[str, float] | None, total: int) -
 1. Header, printed first: `shard I/4: <ran> of <collected> tests, estimated <x.y> s` (duration split), or `shard I/4: <ran> of <collected> tests` followed by `no recorded durations: round-robin split`. Then each other note, for example `quarantine list unavailable: all tests blocking`.
 2. RC 0 → exit 0. RC ≠ 1, an unreadable report, or an empty `failed` → exit RC (1 when RC is 0 but the report is unreadable) with no rerun.
 3. More than 5 entries in `failed` → print `no rerun: <n> tests failed (more than 5)`, exit 1.
-4. Otherwise run `<pytest argv…> -n 0 -p no:cacheprovider <id>` once per id, sorted. Exit 0 means `flaky`; anything else means `failed`.
+4. Otherwise run `<pytest argv…> -n 0 -p no:cacheprovider <id>` once per id, sorted. Test ids are relative to pytest's root folder (`tests/cplat`, set by its `pytest.ini`), so the shard report records that folder as `root` (relative to the folder pytest was started in, `""` for the same folder) and the rerun passes `<root>/<id>`; the working folder stays the repo root, where `requirements-test.txt` is read. Without `root` the id is passed as it is. Exit 0 means `flaky`; anything else means `failed`.
 5. Write `"rerun": [{"id": "…", "result": "flaky"|"failed", "tail": "<from failed>"}]` into the report. The **last lines** of the output are one per rerun test, sorted by id: `flaky <id>` or `failed <id>`. Exit 0 iff all are `flaky`, else 1.
 
 ### `scripts/check-shards.py`

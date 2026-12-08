@@ -51,6 +51,11 @@ def _write(path: str, data: dict) -> None:
         raise
 
 
+def _node(root: str, test_id: str) -> str:
+    """The id as seen from the working folder: pytest reports ids relative to its root folder (tests/cplat)."""
+    return f"{root}/{test_id}" if root else test_id
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--report", required=True)
@@ -70,9 +75,11 @@ def main() -> int:
     if len(failed) > citests.RERUN_LIMIT:
         print(f"no rerun: {len(failed)} tests failed (more than {citests.RERUN_LIMIT})")
         return 1
+    root = data.get("root")
+    root = root if isinstance(root, str) else ""
     results = []
     for test_id in sorted(failed):
-        proc = subprocess.run([*args.argv, "-n", "0", "-p", "no:cacheprovider", test_id], cwd=ROOT, check=False)
+        proc = subprocess.run([*args.argv, "-n", "0", "-p", "no:cacheprovider", _node(root, test_id)], cwd=ROOT, check=False)
         results.append({"id": test_id, "result": "flaky" if proc.returncode == 0 else "failed", "tail": failed[test_id]})
     data["rerun"] = results
     _write(args.report, data)

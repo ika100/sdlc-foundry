@@ -7,6 +7,7 @@ Spec 238: `--shard-plan PATH` drops the quarantined tests and splits the rest by
 quarantined tests (shard 0 of the report). Without `--shard-plan` the split is the round-robin above.
 """
 import json
+import os
 import re
 import sys
 import time
@@ -188,6 +189,8 @@ def pytest_sessionfinish(session, exitstatus):
             data["slowest"] = [{"id": k, "s": v} for v, k in slowest]
         quarantine = (st["plan"].quarantine if st["plan"] else None) or {}
         held = sorted(i for i in collected or [] if citests.signature(i) in quarantine)
+        root = os.path.relpath(config.rootpath, config.invocation_params.dir)
+        data["root"] = "" if root == "." else Path(root).as_posix()      # spec 238: test ids are relative to pytest's root folder
         data.update({"split": st["split"], "estimate_s": st["estimate"], "notes": st["notes"], "quarantined": held,
                      "quarantine_issues": {i: quarantine[citests.signature(i)] for i in held}, "failed": st["failed"],
                      "durations": {k: round(v, 3) for k, v in sorted(st["seconds"].items())}})
