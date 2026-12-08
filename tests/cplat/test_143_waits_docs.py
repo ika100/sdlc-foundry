@@ -61,7 +61,8 @@ def test_each_command_names_its_wait_and_what_to_do_on_a_timeout_ac_143_11(rel):
         assert name in text, f"{rel} names {name}"
     if any(w in ("cplat system wait", "cplat cluster wait") for w in WAITS[rel]):
         assert "--refresh" in text, f"{rel}: --refresh right after a merge it made"
-    assert "exit 2" in text and "at most twice" in text, f"{rel}: run the same wait again on exit 2, at most twice"
+    again = "exit 3" if rel == "component/commands/release.md" else "exit 2"  # spec 236: release wait answers UNKNOWN (exit 3), not TIMEOUT
+    assert again in text and "at most twice" in text, f"{rel}: run the same wait again on {again}, at most twice"
     assert re.search(r"cause `?environment`?", text), f"{rel}: then escalate with cause environment"
     assert "polling loop" in text, f"{rel}: never write a polling loop"
 

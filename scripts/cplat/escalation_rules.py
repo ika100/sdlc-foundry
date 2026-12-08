@@ -49,9 +49,13 @@ assert all(r.cause != "platform" for r in RULES), "no classification rule may yi
 
 # #1209: Claude Code's denial text, an allowlist that refused a command, or a call blocked until someone approves it (an
 # unattended session has nobody to approve). A push GitHub refuses (`Permission to owner/repo.git denied`) stays out: that
-# is a token, so `environment`.
+# is a token, so `environment`. #1316: a command named in parentheses or backticks that "needs your approval" or "was not
+# approved", or a call "not approved in this session", is the same denial in a session's own words.
 DENIAL = _rule("permission-denied", "platform",
-               r"\bpermission to use \w+ (has been |was )?denied\b"
+               r"[)`]\s*(needs?|needed|requires?|required)\s+(your |the user's |user )?(approval|permission)\b"
+               r"|[)`]\s*((was|were|is|are|has|have)\s+)?not\s+(been\s+)?approved\b"
+               r"|\bnot\s+(been\s+)?approved\s+in\s+(this|the)\s+(\w+\s+)?session\b"
+               r"|\bpermission to use \w+ (has been |was )?denied\b"
                r"|\ballow[ -]?list\b[^.;]{0,60}\b(den(y|ies|ied)|refus\w*|block\w*|not (allowed|matched))\b"
                r"|\b(den(y|ies|ied)|refus\w*|block\w*)\b[^.;]{0,60}\ballow[ -]?list\b"
                r"|\b(denied|blocked)\b[^.;]{0,60}\bneeds? (your |the user's |user )?(approval|permission)\b"

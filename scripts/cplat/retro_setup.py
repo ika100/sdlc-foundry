@@ -9,6 +9,8 @@ import runs_store
 
 WORKFLOW_PATH = ".github/workflows/cplat-retro.yml"
 ASSET = Path(__file__).parent / "assets" / "workflows" / "cplat-retro.yml"
+TOKENS_PATH = ".github/workflows/cplat-tokens.yml"
+TOKENS_ASSET = Path(__file__).parent / "assets" / "workflows" / "cplat-tokens.yml"
 CLAUDE_SECRETS = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")
 GH_SECRET = "RETRO_GH_TOKEN"
 
@@ -29,6 +31,15 @@ def install_schedule(store, slug: str) -> list[str]:
     except Exception as e:  # noqa: BLE001  (init must succeed without the workflow scope)
         lines.append(f"WARNING: retro schedule not added: {e or type(e).__name__}")
         lines.append(f"  fix: gh auth refresh -h github.com -s workflow, then cplat platform runs init {slug}")
+    try:
+        if store.read_file(TOKENS_PATH) is not None:
+            lines.append(f"token check: present ({TOKENS_PATH})")
+        else:
+            text = TOKENS_ASSET.read_text(encoding="utf-8").replace("__PLATFORM_REPO__", autoissue.default_repo())
+            store.put({TOKENS_PATH: text}, "tokens: daily check (spec 235)")
+            lines.append(f"token check: added {TOKENS_PATH} (daily 05:00 UTC)")
+    except Exception as e:  # noqa: BLE001  (init must succeed without the workflow scope)
+        lines.append(f"WARNING: token check not added: {e or type(e).__name__}")
     lines.append(f"retro: set the secrets CLAUDE_CODE_OAUTH_TOKEN (claude setup-token) and {GH_SECRET} in {slug}, and a "
                  "self-hosted runner (repo variable CI_RUNNER); cplat platform doctor checks them")
     return lines

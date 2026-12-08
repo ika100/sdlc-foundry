@@ -53,15 +53,16 @@ import runs
 import shapecmd
 import spec as specmod
 import stages
+import tokens
 from core import run
 
 SOURCE_SECONDS = 20
 TOTAL_SECONDS = 60
 PARTIAL_SOURCES = ("repo", "runs", "github", "dispatcher")   # #1225: without them the derived items are not shown
 GROUPS = ("stopped", "specs", "issues", "build", "ship", "release")
-GROUP_OF = {"escalation": "stopped", "stuck": "stopped", "budget": "stopped", "deploy": "stopped", "answer": "specs", "approve": "specs",
+GROUP_OF = {"escalation": "stopped", "stuck": "stopped", "budget": "stopped", "token": "stopped", "deploy": "stopped", "answer": "specs", "approve": "specs",
             "triage": "issues", "build": "build", "ship": "ship", "release": "release", "promote": "release", "review": "release"}
-KINDS = ("escalation", "stuck", "budget", "deploy", "answer", "approve", "triage", "build", "ship", "release", "promote", "review")
+KINDS = ("escalation", "stuck", "budget", "token", "deploy", "answer", "approve", "triage", "build", "ship", "release", "promote", "review")
 MIN_COMPARABLE = 3
 PROBLEM_LIMIT = 600
 ASSUMPTION_LIMIT = 120
@@ -127,6 +128,9 @@ def what(item: dict, titles: dict[str, str] | None = None) -> str:
         return re.sub(r"\s*\(not routed yet\)$", "", item.get("reason") or "") or f"issue #{obj.get('issue')}"
     if kind == "budget":
         return "the daily budget"
+    if kind == "token":
+        import tokens
+        return tokens.canon(obj.get("secret"))
     if kind == "build":
         return "the run queue"
     if kind == "release":
@@ -401,7 +405,17 @@ def _collect(repo_dir: Path) -> dict:
             errors.append(e)
         return doc, parked, errors
 
-    tasks = {"repo": _Task(repo_part), "runs": _Task(lambda: runlist.collect(30, repo=slug)["runs"]), "github": _Task(github_part),
+    def tokens_part() -> list[dict]:
+        holder, workflow = tokens.holder(repo_dir)
+        items = tokens.waiting_items(holder, workflow) if holder else []
+        today = tokens.now().date()
+        for item in items:
+            expires = item["object"].get("expires")
+            if item["object"].get("state") == "expiring" and expires:
+                item["days_left"] = (datetime.date.fromisoformat(expires) - today).days
+        return items
+
+    tasks = {"tokens": _Task(tokens_part), "repo": _Task(repo_part), "runs": _Task(lambda: runlist.collect(30, repo=slug)["runs"]), "github": _Task(github_part),
              "release": _Task(release_part), "dispatcher": _Task(dispatcher_part), "notifications": _Task(notify_config.load)}
 
     def wait(key: str, name: str, kinds: list[str], default):
@@ -410,6 +424,7 @@ def _collect(repo_dir: Path) -> dict:
     rows = wait("runs", "runs", ["escalation"], [])
     doc = wait("github", "github", ["approve", "answer", "triage"], {"system": slug.rsplit("/", 1)[-1], "items": [], "unavailable": []})
     released = wait("release", "github", ["release"], [])
+    token_items = wait("tokens", "github", ["token"], [])
     dispatch_doc, parked, errors = wait("dispatcher", "dispatcher", ["budget", "stuck"], (None, 0, []))
     for e in errors:
         src.fail("dispatcher", e, ["budget", "stuck"])
@@ -420,7 +435,7 @@ def _collect(repo_dir: Path) -> dict:
 
     titles = {sid: str(s.meta.get("title") or "") for sid, s in local.items() if s.meta.get("title")}
     estimates = _estimates(slug, rows, local)
-    items = [dict(i) for i in doc.get("items") or []] + list(released)
+    items = [dict(i) for i in doc.get("items") or []] + list(released) + list(token_items)
     channels = None
     if config is not None:
         try:

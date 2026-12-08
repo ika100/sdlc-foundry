@@ -128,7 +128,8 @@ PIN_LINE = re.compile(r"^- ([\w.-]+): `([^`]+)`$")
 
 
 def _unchecked(summaries: dict) -> bool:
-    return any((ev.warning or "").startswith(evidence.UNCHECKED) for ev in summaries.values())
+    """True when any summary has an UNKNOWN item (spec 236)."""
+    return any(ev.unknown for ev in summaries.values())
 
 
 def refresh_command(pr: str) -> str:
@@ -136,13 +137,10 @@ def refresh_command(pr: str) -> str:
     return f"cplat instance promote --refresh-evidence {m.group(1) if m else pr}"
 
 
-def evidence_section(summaries: dict) -> str:
-    """The `## Evidence` section that ends a prod promotion PR's body; an unreadable store adds how to refresh it (#1196)."""
-    out = EVIDENCE_HEADING + "\n\n".join("\n".join(ev.lines()) for ev in summaries.values())
-    if _unchecked(summaries):
-        out += ("\n\nThe run store could not be read. Once it answers, `cplat instance promote --refresh-evidence <this PR>` "
-                "reads the records again and replaces this section.")
-    return out
+def evidence_section(summaries: dict, pr: str | None = None) -> str:
+    """The `## Evidence` section that ends a prod promotion PR's body; a read that failed is an UNKNOWN item with its
+    Re-check line (#1196, spec 236), which names `<this PR>` until the PR exists."""
+    return EVIDENCE_HEADING + "\n\n".join("\n".join(ev.lines(pr)) for ev in summaries.values())
 
 
 def _refresh_evidence(ns: argparse.Namespace) -> int:
@@ -181,12 +179,12 @@ def _refresh_evidence(ns: argparse.Namespace) -> int:
                     summaries[n].shared_digest = rec["staging_digest"]
             except PlatformError:
                 pass
-    new_body = head + evidence_section(summaries)
     url = str(info.get("url") or pr)
+    new_body = head + evidence_section(summaries, url)
     r = Report(title=f"refresh the evidence of {url}")
     r.data["evidence"] = {n: ev.data() for n, ev in summaries.items()}
     if not ns.json:
-        print("\n\n".join("\n".join(ev.lines()) for ev in summaries.values()) + "\n")
+        print("\n\n".join("\n".join(ev.lines(url)) for ev in summaries.values()) + "\n")
     if ns.dry_run:
         r.will_do.append(f"[outward] replace the Evidence section of {url}")
         r.emit(True, ns.json)
@@ -197,7 +195,8 @@ def _refresh_evidence(ns: argparse.Namespace) -> int:
     else:
         r.did.append(f"the Evidence section of {url} is unchanged")
     if _unchecked(summaries):
-        r.next_steps.append(f"the run store is still not readable: run `{refresh_command(url)}` again once it answers")
+        left = "; ".join(u["what"] for ev in summaries.values() for u in ev.unknown)
+        r.next_steps.append(f"still unknown after the refresh ({left}): run `{refresh_command(url)}` again once it can be read")
     else:
         r.next_steps.append("repeat the production gate with the refreshed evidence, then review and merge")
     r.emit(False, ns.json)
@@ -518,8 +517,8 @@ def main(argv: list[str]) -> int:
         url = gitops.open_pr(repo, f"promote/{gitops.slug('-'.join(n for n, _ in plan))}-{to}", title, body)
         r.did.append("opened " + url)
         if _unchecked(summaries):
-            r.next_steps.append(f"the run store could not be read for the evidence: once it answers, run `{refresh_command(url)}` "
-                                "(it re-reads the records and replaces the PR's Evidence section), then repeat the production gate")
+            r.next_steps.append(f"the evidence has UNKNOWN items: once they can be read, run `{refresh_command(url)}` "
+                                "(it re-reads them and replaces the PR's Evidence section), then repeat the production gate")
         r.next_steps.append("review and merge; Argo rolls the environment after the merge")
     else:
         r.next_steps.append("review `git diff`, run `devbox run validate`, then commit (or re-run with --pr)")

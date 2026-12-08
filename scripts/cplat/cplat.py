@@ -63,6 +63,7 @@ Plumbing keeps its name:
   cplat headless <prompt> [--max-runs N] [--max-minutes M] [--quiet HH:MM-HH:MM]   unattended claude -p runs that resume
   cplat deps findings|patch|report ...   patch fixable dependency findings of a red security gate
   cplat alerts poll [--dry-run] [--app APP]   firing alerts become issues
+  cplat tokens check --secret NAME [--secret NAME ...]   probe the platform tokens this repo holds; one issue per expiring or rejected one
   cplat budget show|gate|attempt|stage|resume ...   one budget per run tree, no-progress stops, verified stages for resume
   cplat adopt --type SHAPE [--data KEY=VALUE]   bring an existing repo onto the platform template
 """
@@ -104,7 +105,7 @@ NOUNS: dict[str, dict[str, tuple[str, list[str]]]] = {
 
 PLUMBING = {
     "shape": "shapecmd", "feedback": "feedback", "model": "modelcmd", "spec": "spec", "pr": "pr", "quiet": "quiet", "validate": "validate",
-    "headless": "headless", "deps": "deps", "alerts": "alerts", "budget": "budget", "adopt": "adopt",
+    "headless": "headless", "deps": "deps", "alerts": "alerts", "tokens": "tokens", "budget": "budget", "adopt": "adopt",
     "needs": "needs", "ui": "ui", "dispatch": "dispatch", "adr": "adrcmd", "plan": "plancmd",
     "explore": "explore", "next": "nextcmd", "waits": "waitdetach",
 }

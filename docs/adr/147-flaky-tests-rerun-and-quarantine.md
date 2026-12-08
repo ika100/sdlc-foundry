@@ -1,4 +1,4 @@
-# ADR-145: Flaky tests rerun and quarantine
+# ADR-147: Flaky tests rerun and quarantine
 
 **Status:** Proposed (2026-12-07)
 

@@ -22,7 +22,8 @@ A small endpoint that returns the number saves that.
 ## Acceptance criteria
 
 - **AC-900.1** Given three todos, when a caller sends `GET /todos/count`, then the response is `200` with the JSON body `{"count": 3}` and `Content-Type: application/json`.
-- **AC-900.2** Given no todos, when a caller sends `GET /todos/count`, then the response is `200` with the JSON body `{"count": 0}`. The new route does not shadow the id routes: `PATCH /todos/count` with a valid body (`{"done": true}`) and `DELETE /todos/count` answer `404` with the existing `todo_not_found` error, exactly as for any unknown id. The existing endpoints do not change.
+- **AC-900.2** Given no todos, when a caller sends `GET /todos/count`, then the response is `200` with the JSON body `{"count": 0}`.
+- **AC-900.3** Given the count route, when a caller sends `PATCH /todos/count` with a valid body (`{"done": true}`) or `DELETE /todos/count`, then the answer is `404` with the existing `todo_not_found` error, exactly as for any unknown id, and the existing endpoints do not change. (guard)
 
 ## Non-goals
 
@@ -37,3 +38,4 @@ None.
 
 - 2026-10-25 created
 - 2026-10-25 approved
+- 2026-12-07 AC-900.2 split: the unchanged id routes are AC-900.3 (guard), since their tests pass before the build (spec 234); task versions build 7, ship 6

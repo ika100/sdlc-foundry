@@ -28,7 +28,7 @@ Departure: AC-238.8 does not block the result. Its outcome can only be measured 
 
 ## Deviations from the plan
 
-- `docs/adr/145-flaky-tests-rerun-and-quarantine.md` and `docs/adr/README.md` are in no task's `files`. Acceptable: design.md asks for this ADR.
+- `docs/adr/147-flaky-tests-rerun-and-quarantine.md` and `docs/adr/README.md` are in no task's `files`. Acceptable: design.md asks for this ADR.
 - Four existing tests changed outside every task's `files`: `test_runs_report.py`, `test_runs_report_unclassified.py`, `test_fast_suite_112.py` and `test_test_tools_127.py`. Acceptable: the user approved them at the stops of spec-238.2, 238.3 and 238.5. The 238.5 approval covers the `root` assertion of 61ea6a7b.
 - `tests/cplat/test_238_rerun_root.py` is new and in no task's `files`. Acceptable: it is the cycle-1 fix.
 - AC-238.8 has no plan task or `human_steps` entry for the 14-day measurement. Acceptable, provided a follow-up is recorded.

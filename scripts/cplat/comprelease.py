@@ -7,6 +7,9 @@ A release tag never rebuilds: CI gives the `sha-<40>` image of the tagged commit
 that digest is the one staging runs (spec 106). So the release tags the commit staging runs; a component without staging (a
 library, or a repo not linked to a gitops-app) tags `main`'s head. The CHANGELOG and the next development version follow in
 a PR after the tag (the release agent), never before it.
+
+`target` and `wait` decide only from structured data and answer UNKNOWN (exit 3) with the reason and the re-check command
+when a source cannot be read or a job still runs (spec 236, ADR gates-decide-from-structured-data).
 """
 from __future__ import annotations
 
@@ -14,11 +17,16 @@ import argparse
 import json
 import re
 import sys
+import urllib.parse
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import verdict
 from core import PlatformError, run
 
+TARGET_CMD = "cplat component release target"
 SHA_PIN = re.compile(r"^sha-([0-9a-f]{40})$")
 RELEASE_TAG = "v[0-9]*.[0-9]*.[0-9]*"
 FOLLOW_UP = re.compile(r"^chore\(release\)", re.I)
@@ -31,6 +39,17 @@ def _git(repo: Path, *args: str, check: bool = True) -> str:
     if check and r.returncode != 0:
         raise PlatformError(f"git {' '.join(args)} failed: {(r.stderr or r.stdout).strip()}")
     return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def _one_line(text: str) -> str:
+    """The last non-empty line of `text` (a reason fits one line), or "no answer"."""
+    found = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
+    return found[-1] if found else "no answer"
+
+
+def _slug(repo: Path) -> str:
+    import ship
+    return ship.service_slug(repo)
 
 
 def shape_of(repo: Path) -> tuple[str, bool]:
@@ -88,9 +107,14 @@ def next_dev(version: str, shape: str, repo: Path) -> dict | None:
 
 
 def target(repo: Path) -> dict:
-    """The release decision: {"ok": True, ...} or {"ok": False, "reason", "staging", "candidate", "next"}. Changes nothing
-    but the fetched refs."""
-    _git(repo, "fetch", "-q", "origin", "--tags", check=False)
+    """The release decision: {"ok": True, "verdict": "ready", ...}, {"ok": False, "verdict": "refused", "reason", "staging",
+    "candidate", "next"}, or {"ok": False, "verdict": "unknown", "what", "reason", "recheck"} when a source cannot be read
+    (spec 236). Changes nothing but the fetched refs."""
+    if run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).returncode == 0:
+        fetch = run(["git", "fetch", "-q", "origin", "--tags"], cwd=repo, check=False)
+        if fetch.returncode != 0:
+            return {"ok": False, **verdict.Unknown(f"origin of {_slug(repo)}", _one_line(fetch.stderr or fetch.stdout),
+                                                   TARGET_CMD).data()}
     head = _git(repo, "rev-parse", "--verify", "-q", "origin/main^{commit}", check=False)
     shape, deployable = shape_of(repo)
     service = _service(repo)
@@ -99,7 +123,8 @@ def target(repo: Path) -> dict:
         cand = head or "none"
         nxt = (f"promote {cand} to staging in the gitops-app (/instance:promote {service} --to staging --sha {cand}), "
                "verify it (/instance:verify staging), then run /component:release again.")
-        return {"ok": False, "reason": reason, "staging": staging, "candidate": head or None, "next": nxt}
+        return {"ok": False, "verdict": "refused", "reason": reason, "staging": staging, "candidate": head or None,
+                "next": nxt}
 
     if not head:
         return refuse("no origin/main: fetch the repo's main from GitHub first", None)
@@ -113,8 +138,9 @@ def target(repo: Path) -> dict:
     else:
         try:
             pin = staging_pin(repo, apps, service)
-        except Exception as e:  # noqa: BLE001  (an unreadable pin refuses; it never guesses a commit)
-            return refuse(f"cannot read the staging pin of {service}: {e}", None)
+        except Exception as e:  # noqa: BLE001  (an unreadable pin is UNKNOWN; it never guesses a commit)
+            return {"ok": False, **verdict.Unknown(f"the staging pin of {service} in {', '.join(apps)}", _one_line(str(e)),
+                                                   TARGET_CMD).data()}
         if not pin:
             return refuse(no_staging(service, apps), None)
         m = SHA_PIN.match(pin)
@@ -138,12 +164,14 @@ def target(repo: Path) -> dict:
     import releases
     version = "v" + releases.next_version(previous, new).lstrip("v") if previous else "v0.1.0"   # the templates declare 0.1.0
     after = [s for s in _git(repo, "log", "--no-merges", "--reverse", "--format=%s", f"{commit}..origin/main").splitlines() if s]
-    return {"ok": True, "commit": commit, "source": source, "why": why, "version": version, "previous": previous,
-            "subjects": new, "main": head, "after": after, "staging": pin, "shape": shape,
+    return {"ok": True, "verdict": "ready", "commit": commit, "source": source, "why": why, "version": version,
+            "previous": previous, "subjects": new, "main": head, "after": after, "staging": pin, "shape": shape,
             "version_file": next_dev(version, shape, repo)}
 
 
 def lines(d: dict) -> list[str]:
+    if d.get("verdict") == "unknown":
+        return verdict.Unknown(d["what"], d["reason"], d["recheck"]).lines()
     if not d["ok"]:
         return [f"REFUSED: {d['reason']}", f"Staging commit: {d['staging'] or 'none'}",
                 f"Candidate commit: {d['candidate'] or 'none'} (main's head)", f"Next: {d['next']}"]
@@ -178,47 +206,176 @@ def lines(d: dict) -> list[str]:
 NO_RUN_GRACE = 120.0
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 SHORT_SHA = re.compile(r"^[0-9a-f]{4,39}$")
+RED_CONCLUSIONS = {"failure", "cancelled", "timed_out", "startup_failure"}
+RUNNING = {"queued", "in_progress", "waiting", "pending", "requested"}
+RUN_FIELDS = "databaseId,status,conclusion,url"
+PUBLISH_JOB = re.compile(r"^docker \(publish\b")
+SCAN_NEXT = ("rebuild on a patched base image (bump the Dockerfile's base image, merge, let staging run the new build), or "
+             "wait for the upstream fix and rebuild, or, after a review shows the finding does not affect this app, accept it "
+             "in .trivyignore.yaml (id, statement, expired_at at most 30 days ahead; spec 232), merge and let staging run that "
+             "build; then run /component:release again")
 
 
-def resolve_commit(repo: Path, sha: str) -> str:
-    """The full 40-character SHA of `sha`: GitHub matches `gh run list --commit` only on the full SHA, so a short one found
-    no run (#1243). Resolved in the clone first, then by GitHub; an ambiguous or unknown prefix is refused at once."""
+@dataclass
+class Outcome:
+    """What a wait decided: its exit code, the verdict word, the lines, and the run and findings it is about."""
+    code: int
+    kind: str                                   # green | red | no_run | no_commit | unknown
+    lines: list[str]
+    run: dict | None = None
+    findings: list[str] = field(default_factory=list)
+    unknown: verdict.Unknown | None = None
+
+
+def _unknown(u: verdict.Unknown, run_info: dict | None = None) -> Outcome:
+    import waits
+    return Outcome(waits.UNKNOWN, "unknown", u.lines(), run_info, unknown=u)
+
+
+def _read(call: Callable[[], object], interval: float) -> object:
+    """`call()` tried `verdict.SOURCE_TRIES` times in a row, `interval` apart; the last `Unreadable` after that."""
+    import waits
+    last: verdict.Unreadable | None = None
+    for attempt in range(verdict.SOURCE_TRIES):
+        if attempt:
+            waits.sleep(interval)
+        try:
+            return call()
+        except verdict.Unreadable as e:
+            last = e
+    assert last is not None
+    raise last
+
+
+def resolve_commit(repo: Path, ref: str) -> str:
+    """The full 40-character SHA of `ref` (a full or short SHA, a branch or a tag): GitHub matches `gh run list --commit` only
+    on the full SHA, so a short one found no run (#1243). Resolved in the clone first (`<ref>^{commit}`, then `origin/<ref>`),
+    then by GitHub. `verdict.NotFound` for a ref nobody knows, `verdict.Unreadable` when GitHub could not be asked."""
     import ship
-    given = sha.strip().lower()
-    if FULL_SHA.match(given):
-        return given
-    if not SHORT_SHA.match(given):
-        raise PlatformError(f"--commit {sha!r} is not a commit SHA", "pass the full 40-character SHA (git rev-parse <ref>)")
-    r = run(["git", "rev-parse", "--verify", "--quiet", "--end-of-options", f"{given}^{{commit}}"], cwd=repo, check=False)
-    full = (r.stdout or "").strip()
-    if r.returncode == 0 and FULL_SHA.match(full):
-        return full
-    if len([ln for ln in _git(repo, "rev-parse", "--disambiguate=" + given, check=False).splitlines() if ln]) > 1:
+    given = ref.strip()
+    if FULL_SHA.match(given.lower()):
+        return given.lower()
+    if not given:
+        raise verdict.NotFound("no commit given")
+    for cand in (given, f"origin/{given}"):
+        r = run(["git", "rev-parse", "--verify", "--quiet", "--end-of-options", f"{cand}^{{commit}}"], cwd=repo, check=False)
+        full = (r.stdout or "").strip()
+        if r.returncode == 0 and FULL_SHA.match(full):
+            return full
+    if SHORT_SHA.match(given.lower()) and len([ln for ln in _git(repo, "rev-parse", "--disambiguate=" + given.lower(),
+                                                                 check=False).splitlines() if ln]) > 1:
         raise PlatformError(f"--commit {given} is ambiguous: several commits start with it",
                             "pass more characters or the full SHA (git rev-parse <ref>)")
     slug = ship.service_slug(repo)
-    found = (ship.gh(["api", f"repos/{slug}/commits/{given}", "--jq", ".sha"], cwd=repo, check=False) or "").strip()
-    if FULL_SHA.match(found) and found.startswith(given):
+    args = ["api", f"repos/{slug}/commits/{urllib.parse.quote(given, safe='')}", "--jq", ".sha"]
+    key = " ".join(args[:2])
+    ship.GH_ERRORS.pop(key, None)
+    found = (ship.gh(args, cwd=repo, check=False) or "").strip()
+    err = ship.GH_ERRORS.get(key, "")
+    if err and verdict.NOT_FOUND.search(err):
+        raise verdict.NotFound(f"{given} is not a commit known here or on {slug}")
+    if err:
+        raise verdict.Unreadable(f"the commit {given} in {slug}", err)
+    if FULL_SHA.match(found):
         return found
-    raise PlatformError(f"--commit {given} is not a commit known here or on {slug}",
-                        "fetch (git fetch origin) and pass the full SHA (git rev-parse <ref>), in the repo that has it")
-RED_CONCLUSIONS = {"failure", "cancelled", "timed_out", "startup_failure"}
+    raise verdict.NotFound(f"{given} is not a commit known here or on {slug}")
 
 
-def ci_wait(repo: Path, sha: str, timeout: float, interval: float = 10.0, grace: float = NO_RUN_GRACE) -> tuple[int, list[str]]:
-    """Wait for `main`'s `ci` push run on `sha`: GREEN 0, RED 1 (with the failed log), NO RUN 1 after `grace`, TIMEOUT 2."""
+def _run_info(r: dict, slug: str) -> dict:
+    rid = r.get("databaseId")
+    return {"id": rid, "url": r.get("url") or f"https://github.com/{slug}/actions/runs/{rid}"}
+
+
+def _running_job(jobs: list[dict]) -> dict | None:
+    return next((j for j in jobs if j.get("status") in RUNNING), None)
+
+
+def _jobs(repo: Path, slug: str, rid: str, interval: float) -> dict:
+    """`gh run view <rid> --json jobs,url` (`verdict.Unreadable` after its tries)."""
+    what = f"the jobs of ci run {rid}"
+    view = _read(lambda: verdict.gh_json(["run", "view", rid, "-R", slug, "--json", "jobs,url"], cwd=repo, what=what), interval)
+    if not isinstance(view, dict):
+        raise verdict.Unreadable(what, "the answer is not an object")
+    return view
+
+
+def _unfinished(repo: Path, slug: str, r: dict | None, timeout: float, what: str, recheck: str, sha: str) -> Outcome:
+    """UNKNOWN at the time limit: the run, or a job of it, is still going (never ready, never published)."""
+    if r is None:
+        return _unknown(verdict.Unknown(f"the ci run of {sha} in {slug}", f"no run listed yet after {int(timeout)}s", recheck))
+    info = _run_info(r, slug)
+    url = info["url"]
+    job = None
+    try:
+        view = verdict.gh_json(["run", "view", str(info["id"]), "-R", slug, "--json", "jobs,url"], cwd=repo,
+                               what=f"the jobs of ci run {info['id']}")
+        job = _running_job((view.get("jobs") or []) if isinstance(view, dict) else [])
+        url = (view.get("url") if isinstance(view, dict) else None) or url
+    except PlatformError:
+        job = None
+    info["url"] = url
+    reason = (f"job {job.get('name')} still {job.get('status')} after {int(timeout)}s ({url})" if job
+              else f"run still {r.get('status')} after {int(timeout)}s ({url})")
+    return _unknown(verdict.Unknown(what, reason, recheck), info)
+
+
+def _scan_unknown(repo: Path, slug: str, rid: str, sha: str, jobs: list[dict], e: verdict.Unreadable, recheck: str) -> Outcome:
+    """UNKNOWN for an image scan result that cannot be read: names the run and the result, re-runs the scan job."""
+    import scanresult
+    ran = [j for j in _scanned_jobs(jobs) if scanresult.expected_artifact(j.get("name") or "")
+           and j.get("conclusion") not in (None, "", "skipped")]
+    prefix = "the image scan result "
+    if e.what.startswith(prefix):
+        what, reason = e.what, e.reason
+        name = e.what[len(prefix):].split(" of run ", 1)[0]
+        job = next((j for j in ran if scanresult.expected_artifact(j["name"]) == name), None)
+    else:
+        job = ran[0] if ran else None
+        name = scanresult.expected_artifact(job["name"]) if job else None
+        what, reason = f"{prefix}{name or ''}{' ' if name else ''}of run {rid}", f"{e.what}: {e.reason}"
+    if scanresult.predates(repo, sha):
+        reason += (f"; the repo's ci.yml at {sha[:7]} predates the uploaded scan result: run /platform:update, merge, and let "
+                   "staging run that build")
+    rerun = f"gh run rerun {rid} --job {job['databaseId']} -R {slug}" if job and job.get("databaseId") else \
+        f"gh run rerun {rid} -R {slug}"
+    return _unknown(verdict.Unknown(what, reason, f"{rerun}, then {recheck}"), {"id": int(rid), "url": f"https://github.com/{slug}/actions/runs/{rid}"})
+
+
+def _scanned_jobs(jobs: list[dict]) -> list[dict]:
+    """The jobs that scan an image: the template's `docker (publish multi-arch manifest)` job scans nothing (it matches
+    `scanresult.expected_artifact` by its name only)."""
+    return [j for j in jobs if not PUBLISH_JOB.match(j.get("name") or "")]
+
+
+def _blocking(reports: dict[str, dict], accepted_ids: set[str]) -> list[str]:
+    import scanresult
+    ids: list[str] = []
+    for report in reports.values():
+        ids += [f.id for f in scanresult.blocking(report, accepted_ids) if f.id not in ids]
+    return ids
+
+
+def ci_wait(repo: Path, sha: str, timeout: float, interval: float = 10.0, grace: float = NO_RUN_GRACE) -> Outcome:
+    """Wait for `main`'s `ci` push run on `sha` (the full SHA): GREEN 0, RED 1 (with the failed log), NO RUN 1 after `grace`,
+    UNKNOWN 3 when a source cannot be read or a job still runs at `timeout`."""
     import ship
     import waits
     slug, s7 = ship.service_slug(repo), sha[:7]
+    recheck = f"cplat component release wait --commit {sha}"
     begin, last, known = waits.now(), None, False
     while True:
-        out = ship.gh(["run", "list", "-R", slug, "--workflow", "ci", "--branch", "main", "--commit", sha, "--event", "push",
-                       "--json", "databaseId,status,conclusion"], cwd=repo, check=False)
+        what = f"main's ci runs of {sha} in {slug}"
         try:
-            rs = json.loads(out or "[]")
-        except ValueError:
+            rs = _read(lambda: verdict.gh_json(["run", "list", "-R", slug, "--workflow", "ci", "--branch", "main", "--commit",
+                                                sha, "--event", "push", "--json", RUN_FIELDS], cwd=repo, what=what), interval)
+        except verdict.NotFound:
             rs = []
+        except verdict.Unreadable as e:
+            return _unknown(verdict.Unknown(e.what, e.reason, recheck))
+        if not isinstance(rs, list):
+            return _unknown(verdict.Unknown(what, "the answer is not a list", recheck))
         elapsed = waits.now() - begin
+        latest = max(rs, key=lambda r: r.get("databaseId") or 0) if rs else None
         if rs:
             seen = ", ".join(f"run {r.get('databaseId')}: {r.get('conclusion') or r.get('status')}" for r in rs)
             if seen != last:
@@ -227,142 +384,62 @@ def ci_wait(repo: Path, sha: str, timeout: float, interval: float = 10.0, grace:
             failed = [r for r in rs if r.get("conclusion") in RED_CONCLUSIONS]
             if failed:
                 rid = str(failed[0].get("databaseId"))
-                return waits.RED, [f"RED: main's ci run {rid} on {s7} {failed[0]['conclusion']}; do not tag",
-                                   *ship.run_logs(repo, [(slug, rid)])]
+                return Outcome(waits.RED, "red", [f"RED: main's ci run {rid} on {sha} {failed[0]['conclusion']}; do not tag",
+                                                  *ship.run_logs(repo, [(slug, rid)])], _run_info(failed[0], slug))
             if all(r.get("status") == "completed" for r in rs):
-                rid = str(max(rs, key=lambda r: r.get("databaseId") or 0).get("databaseId"))
-                return _scanned(repo, slug, rid, s7, sha)
+                done = _ci_done(repo, slug, sha, latest or {}, interval, recheck)
+                if done is not None:
+                    return done
         elif not known:                           # #614: a commit of another repo has no run here either
             args = ["api", f"repos/{slug}/commits/{sha}", "--jq", ".sha"]
             found = ship.gh(args, cwd=repo, check=False) or ""
             if not found.strip().startswith(s7) and re.search(r"No commit found|HTTP 404|HTTP 422",
                                                               ship.GH_ERRORS.get(" ".join(args[:2]), "")):
-                return waits.RED, [f"NO COMMIT: {s7} is not a commit of {slug}; run this in the repo that has it "
-                                   "(`--repo <clone>`); do not tag"]
+                return Outcome(waits.RED, "no_commit", [f"NO COMMIT: {s7} is not a commit of {slug}; run this in the repo that "
+                                                        "has it (`--repo <clone>`); do not tag"])
             known = found.strip().startswith(s7)       # a network error asks again on the next poll
         if not rs and elapsed >= grace:
-            return waits.RED, [f"NO RUN: no ci run on main for {s7} after {int(grace)}s (a commit that changes only Markdown "
-                               "builds no image); do not tag"]
+            return Outcome(waits.RED, "no_run", [f"NO RUN: no ci run on main for {s7} after {int(grace)}s (a commit that "
+                                                 "changes only Markdown builds no image); do not tag"])
         left = timeout - elapsed
         if left <= 0:
-            return waits.TIMEOUT, [f"TIMEOUT: main's ci run on {s7} is still running after {int(timeout)}s",
-                                   "run the same wait again"]
+            return _unfinished(repo, slug, latest, timeout, f"main's ci run {(latest or {}).get('databaseId')} on {sha}",
+                               recheck, sha)
         waits.sleep(min(interval, left))
 
 
-# ---------------- the image scan of a ci run (#1177) ----------------
-# main's docker jobs scan the image with exit-code 0 (they only report); the tag's release-image job runs the same scan with
-# exit-code 1. So a finding in main's run means the tag job will fail: `wait` refuses the tag instead of giving GREEN.
-
-SCAN_TOTAL = re.compile(r"^Total:\s*(\d+)\s*\(")
-VULN_ID = re.compile(r"CVE-\d{4}-\d{4,}|GHSA(?:-[0-9a-z]{4}){3}")
-SEVERE = re.compile(r"HIGH|CRITICAL")
-# `gh run view --log` starts every line with `<job>\t<step>\t<timestamp> ` (the first line of a step with a BOM); the step
-# is named "Scan the image for fixable HIGH/CRITICAL vulnerabilities" and prints .trivyignore.yaml, so only the text after
-# the prefix is read, and only Trivy's table rows count (#1242).
-LOG_PREFIX = re.compile(r"^[^\t]*\t[^\t]*\t\ufeff?\d{4}-\d\d-\d\dT[0-9:.]+Z ?")
-CELL_EDGE = re.compile(r"[│├┤┼]")
-IMAGE_JOB = re.compile(r"^(docker|release-image)\b")
-SCAN_READ_TRIES = 2
-SCAN_NEXT = ("rebuild on a patched base image (bump the Dockerfile's base image, merge, let staging run the new build), or "
-             "wait for the upstream fix and rebuild, or, after a review shows the finding does not affect this app, accept it "
-             "in .trivyignore.yaml (id, statement, expired_at at most 30 days ahead; spec 232), merge and let staging run that "
-             "build; then run /component:release again")
-
-
-def scan_findings(log: str) -> tuple[int, list[str]]:
-    """(findings, their ids in order) in the log of a job that ran the image scan: Trivy's table prints
-    `Total: N (HIGH: h, CRITICAL: c)` per target and one row per finding (only fixable ones: `ignore-unfixed`). An id counts
-    only in a vulnerability table row (columns from its `Vulnerability`/`Severity` header; Trivy leaves a merged severity or
-    fixed version blank on the next rows) with severity HIGH or CRITICAL and a fixed version; a commented or printed file
-    line never counts (#1242)."""
-    total, ids = 0, []
-    cols: tuple[int, int, int | None] | None = None
-    sev = fixed = ""
-    for raw in log.splitlines():
-        ln = LOG_PREFIX.sub("", raw, count=1).strip()
-        if m := SCAN_TOTAL.match(ln):
-            total += int(m.group(1))
-            continue
-        if not ln.startswith(("│", "├")):
-            if not ln.startswith("┌"):
-                cols = None                        # a table ended (└) or other output: no row continues
-            continue
-        cells = [c.strip() for c in CELL_EDGE.split(ln)[1:-1]]
-        if "Vulnerability" in cells and "Severity" in cells:
-            cols = (cells.index("Vulnerability"), cells.index("Severity"),
-                    cells.index("Fixed Version") if "Fixed Version" in cells else None)
-            sev = fixed = ""
-            continue
-        if cols is None or len(cells) <= max(c for c in cols if c is not None):
-            continue
-        vi, si, fi = cols
-        rule = lambda c: bool(c) and set(c) == {"─"}  # noqa: E731  (a separator cell: the merged value above ends)
-        sev = "" if rule(cells[si]) else (cells[si] or sev)
-        fixed = "n/a" if fi is None else "" if rule(cells[fi]) else (cells[fi] or fixed)
-        if VULN_ID.fullmatch(cells[vi]) and SEVERE.fullmatch(sev) and fixed and cells[vi] not in ids:
-            ids.append(cells[vi])
-    return total, ids
-
-
-def image_scan(repo: Path, slug: str, rid: str) -> tuple[int, list[str], str]:
-    """The image scan findings of ci run `rid`: (count, ids, "") or (0, [], why the logs could not be read). A run without an
-    image job has none. A failed read is tried again once, so a network blip does not decide."""
-    import ship
-    import waits
-    err = ""
-    for attempt in range(SCAN_READ_TRIES):
-        if attempt:
-            waits.sleep(5)
-        try:
-            view = _gh_json(repo, ["run", "view", rid, "-R", slug, "--json", "jobs"])
-            jobs = [j for j in view.get("jobs") or []                                    # type: ignore[union-attr]
-                    if IMAGE_JOB.match(j.get("name") or "") and j.get("conclusion") not in (None, "", "skipped")]
-            count, ids = 0, []
-            for j in jobs:
-                ship.GH_ERRORS.pop("run view", None)
-                log = ship.gh(["run", "view", "-R", slug, "--job", str(j["databaseId"]), "--log"], cwd=repo, check=False)
-                failed = ship.GH_ERRORS.get("run view", "")
-                if failed or not log:
-                    raise PlatformError(f"log of job {j.get('name')}: {(failed or 'empty').splitlines()[-1]}")
-                n, found = scan_findings(log)
-                count += n
-                ids += [i for i in found if i not in ids]
-            return count, ids, ""
-        except (PlatformError, AttributeError, KeyError, TypeError) as e:
-            err = str(e)
-    return 0, [], err
-
-
-def _named(count: int, ids: list[str]) -> str:
-    return ", ".join(ids) if ids else f"{count} finding{'s' if count != 1 else ''} (ids not readable from the log)"
-
-
-def _scanned(repo: Path, slug: str, rid: str, s7: str, sha: str = "") -> tuple[int, list[str]]:
-    """GREEN for main's passed run `rid`, unless its image scan reported fixable HIGH/CRITICAL findings (RED, no tag)."""
+def _ci_done(repo: Path, slug: str, sha: str, r: dict, interval: float, recheck: str) -> Outcome | None:
+    """The verdict for main's finished run `r`, or None while one of its jobs is still queued or running. GREEN unless its
+    `.trivyignore.yaml` is refused or its image scan result holds fixable HIGH/CRITICAL findings that are not accepted."""
     import accepted
+    import scanresult
     import waits
-    green = f"GREEN: main's ci run on {s7} passed; its image can be tagged"
-    entries, problems = accepted.parse(accepted.at_commit(repo, sha) if sha else None, accepted.today())
+    rid = str(r.get("databaseId"))
+    try:
+        view = _jobs(repo, slug, rid, interval)
+    except verdict.Unreadable as e:
+        return _unknown(verdict.Unknown(e.what, e.reason, recheck))
+    jobs = [j for j in view.get("jobs") or [] if isinstance(j, dict)]
+    if _running_job(jobs):
+        return None
+    info = _run_info({**r, "url": view.get("url") or r.get("url")}, slug)
+    entries, problems = accepted.parse(accepted.at_commit(repo, sha), accepted.today())
     if problems:                       # spec 232: the tag's release-image job checks the same file and would fail
-        return waits.RED, [f"RED: {accepted.FILE} on {s7} has entries the tag's release-image job refuses, so do not tag:",
-                           *[f"  {p}" for p in problems],
-                           f"Next: fix the finding or renew the review in {accepted.FILE} on main, let staging run that "
-                           "build, then run /component:release again. No tag is pushed."]
-    known = {e.id for e in entries}
+        return Outcome(waits.RED, "red", [f"RED: {accepted.FILE} on {sha[:7]} has entries the tag's release-image job refuses, "
+                                          "so do not tag:", *[f"  {p}" for p in problems],
+                                          f"Next: fix the finding or renew the review in {accepted.FILE} on main, let staging "
+                                          "run that build, then run /component:release again. No tag is pushed."], info)
     tail = [accepted.summary(entries)] if entries else []
-    count, ids, err = image_scan(repo, slug, rid)
-    if err:
-        return waits.REACHED, [green, *tail, f"WARNING: cannot read the image scan of ci run {rid} ({err}); the tag's own scan "
-                                             "decides, so wait for the tag's image job after the tag (cplat component release "
-                                             "wait --tag vX.Y.Z)"]
-    blocking = [i for i in ids if i not in known]
-    if blocking or (count and not ids):
-        return waits.RED, [f"RED: main's ci run {rid} on {s7} passed, but its image scan found fixable HIGH/CRITICAL "
-                           f"vulnerabilities: {_named(count, blocking)}; the tag's release-image job runs the same scan with "
-                           "exit-code 1 and would fail, so do not tag",
-                           f"Next: {SCAN_NEXT}. No tag is pushed."]
-    return waits.REACHED, [green, *tail]
+    try:
+        ids = _blocking(scanresult.read(repo, slug, rid, _scanned_jobs(jobs)), {e.id for e in entries})
+    except verdict.Unreadable as e:
+        return _scan_unknown(repo, slug, rid, sha, jobs, e, recheck)
+    if ids:
+        return Outcome(waits.RED, "red", [f"RED: main's ci run {rid} on {sha} passed, but its image scan found fixable "
+                                          f"HIGH/CRITICAL vulnerabilities: {', '.join(ids)}; the tag's release-image job runs "
+                                          "the same scan with exit-code 1 and would fail, so do not tag",
+                                          f"Next: {SCAN_NEXT}. No tag is pushed."], info, ids)
+    return Outcome(waits.REACHED, "green", [f"GREEN: main's ci run {rid} on {sha} passed; its image can be tagged", *tail], info)
 
 
 # ---------------- wait --tag: the tag's ci run, which gives the image its X.Y.Z tags (#1177) ----------------
@@ -370,56 +447,116 @@ def _scanned(repo: Path, slug: str, rid: str, s7: str, sha: str = "") -> tuple[i
 RELEASE_JOB = re.compile(r"^(release-image|publish)\b")
 
 
-def tag_wait(repo: Path, tag: str, timeout: float, interval: float = 10.0,
-             grace: float = NO_RUN_GRACE) -> tuple[int, list[str]]:
-    """Wait for the `ci` run of the pushed tag `tag`: GREEN 0 once it passed (its release-image or publish job made the
-    X.Y.Z artifact), RED 1 when it failed (with the cause and the next step) or never started, TIMEOUT 2."""
+def tag_wait(repo: Path, tag: str, sha: str, timeout: float, interval: float = 10.0,
+             grace: float = NO_RUN_GRACE) -> Outcome:
+    """Wait for the `ci` run of the pushed tag `tag` (on commit `sha`): GREEN 0 once it passed and its release-image or publish
+    job succeeded (the X.Y.Z artifact exists), RED 1 when it failed, never started or has no such job, UNKNOWN 3 when a
+    source cannot be read or a job still runs at `timeout`."""
     import ship
     import waits
     slug, ver = ship.service_slug(repo), tag.lstrip("v")
+    recheck = f"cplat component release wait --tag {tag}"
     begin, last = waits.now(), None
     while True:
-        out = ship.gh(["run", "list", "-R", slug, "--workflow", "ci", "--branch", tag, "--event", "push",
-                       "--json", "databaseId,status,conclusion"], cwd=repo, check=False)
+        what = f"{tag}'s ci runs of {sha} in {slug}"
         try:
-            rs = json.loads(out or "[]")
-        except ValueError:
+            rs = _read(lambda: verdict.gh_json(["run", "list", "-R", slug, "--workflow", "ci", "--branch", tag, "--commit", sha,
+                                                "--event", "push", "--json", RUN_FIELDS], cwd=repo, what=what), interval)
+        except verdict.NotFound:
             rs = []
+        except verdict.Unreadable as e:
+            return _unknown(verdict.Unknown(e.what, e.reason, recheck))
+        if not isinstance(rs, list):
+            return _unknown(verdict.Unknown(what, "the answer is not a list", recheck))
         elapsed = waits.now() - begin
-        if rs:
-            r = max(rs, key=lambda x: x.get("databaseId") or 0)
-            rid, state = str(r.get("databaseId")), r.get("conclusion") or r.get("status")
+        r = max(rs, key=lambda x: x.get("databaseId") or 0) if rs else None
+        if r is not None:
+            state = r.get("conclusion") or r.get("status")
             if state != last:
-                print(f"{waits.clock()} {tag}: run {rid}: {state}", file=sys.stderr, flush=True)
+                print(f"{waits.clock()} {tag}: run {r.get('databaseId')}: {state}", file=sys.stderr, flush=True)
                 last = state
             if r.get("status") == "completed":
-                try:
-                    view = _gh_json(repo, ["run", "view", rid, "-R", slug, "--json", "jobs"])
-                    jobs = [j for j in view.get("jobs") or [] if RELEASE_JOB.match(j.get("name") or "")]  # type: ignore[union-attr]
-                except (PlatformError, AttributeError):
-                    jobs = []
-                names = ", ".join(f"{j.get('name')}: {j.get('conclusion')}" for j in jobs) or "no release-image job read"
-                if r.get("conclusion") == "success":
-                    return waits.REACHED, [f"GREEN: {tag}'s ci run {rid} passed ({names}); the {ver} image (or package) is "
-                                           "published, so the release is ready for prod promotion"]
-                count, ids, _ = image_scan(repo, slug, rid)
-                outl = [f"RED: {tag}'s ci run {rid} {r.get('conclusion')} ({names}); no {ver} image exists, so the release "
-                        "is not done and not ready for prod"]
-                if count or ids:
-                    outl.append(f"Cause: the image scan found fixable HIGH/CRITICAL vulnerabilities: {_named(count, ids)}")
-                    nxt = f"Next: {SCAN_NEXT}, which releases the next version; the tag {tag} stays without an image"
-                else:
-                    nxt = (f"Next: read the log above; a transient failure: `gh run rerun {rid} --failed -R {slug}`, then this "
-                           f"wait again; otherwise fix it on main and run /component:release again (the tag {tag} stays "
-                           "without an image)")
-                return waits.RED, [*outl, *ship.run_logs(repo, [(slug, rid)]), nxt]
-        if not rs and elapsed >= grace:
-            return waits.RED, [f"NO RUN: no ci run for the tag {tag} after {int(grace)}s, so no {ver} image exists; check that "
-                               f"the tag reached GitHub (`git ls-remote --tags origin {tag}`) and its Actions run"]
+                done = _tag_done(repo, slug, tag, sha, r, interval, recheck)
+                if done is not None:
+                    return done
+        if r is None and elapsed >= grace:
+            return Outcome(waits.RED, "no_run", [f"NO RUN: no ci run for the tag {tag} after {int(grace)}s, so no {ver} image "
+                                                 f"exists; check that the tag reached GitHub (`git ls-remote --tags origin "
+                                                 f"{tag}`) and its Actions run"])
         left = timeout - elapsed
         if left <= 0:
-            return waits.TIMEOUT, [f"TIMEOUT: {tag}'s ci run is still running after {int(timeout)}s", "run the same wait again"]
+            return _unfinished(repo, slug, r, timeout, f"{tag}'s ci run {(r or {}).get('databaseId')}", recheck, sha)
         waits.sleep(min(interval, left))
+
+
+def _tag_done(repo: Path, slug: str, tag: str, sha: str, r: dict, interval: float, recheck: str) -> Outcome | None:
+    """The verdict for the tag's finished run `r`, or None while one of its jobs is still queued or running."""
+    import accepted
+    import scanresult
+    import ship
+    import waits
+    ver, rid = tag.lstrip("v"), str(r.get("databaseId"))
+    try:
+        view = _jobs(repo, slug, rid, interval)
+    except verdict.Unreadable as e:
+        return _unknown(verdict.Unknown(e.what, e.reason, recheck))
+    jobs = [j for j in view.get("jobs") or [] if isinstance(j, dict)]
+    if _running_job(jobs):
+        return None
+    info = _run_info({**r, "url": view.get("url") or r.get("url")}, slug)
+    release = [j for j in jobs if RELEASE_JOB.match(j.get("name") or "")]
+    names = ", ".join(f"{j.get('name')}: {j.get('conclusion')}" for j in release) or "no release-image or publish job"
+    if r.get("conclusion") == "success" and any(j.get("conclusion") == "success" for j in release):
+        return Outcome(waits.REACHED, "green", [f"GREEN: {tag}'s ci run {rid} passed ({names}); the {ver} image (or package) is "
+                                                "published, so the release is ready for prod promotion"], info)
+    if r.get("conclusion") == "success":
+        return Outcome(waits.RED, "red", [f"RED: {tag}'s ci run {rid} passed, but its release job did not succeed ({names}); no "
+                                          f"{ver} image exists, so the release is not done and not ready for prod",
+                                          f"Next: read the run {info['url']}; fix it on main and run /component:release again "
+                                          f"(the tag {tag} stays without an image)"], info)
+    outl = [f"RED: {tag}'s ci run {rid} {r.get('conclusion')} ({names}); no {ver} image exists, so the release is not done "
+            "and not ready for prod"]
+    ids: list[str] = []
+    try:
+        entries, _ = accepted.parse(accepted.at_commit(repo, sha), accepted.today())
+        ids = _blocking(scanresult.read(repo, slug, rid, _scanned_jobs(jobs)), {e.id for e in entries})
+        if ids:
+            outl.append(f"Cause: the image scan found fixable HIGH/CRITICAL vulnerabilities: {', '.join(ids)}")
+    except verdict.Unreadable as e:
+        outl.append(f"Cause: the scan result could not be read ({e.reason})")
+    if ids:
+        nxt = f"Next: {SCAN_NEXT}, which releases the next version; the tag {tag} stays without an image"
+    else:
+        nxt = (f"Next: read the log above; a transient failure: `gh run rerun {rid} --failed -R {slug}`, then this "
+               f"wait again; otherwise fix it on main and run /component:release again (the tag {tag} stays "
+               "without an image)")
+    return Outcome(waits.RED, "red", [*outl, *ship.run_logs(repo, [(slug, rid)]), nxt], info, ids)
+
+
+def wait(repo: Path, commit: str | None, tag: str | None, timeout: float, interval: float = 10.0) -> tuple[Outcome, str | None, str | None]:
+    """`release wait`: (outcome, the full SHA it read the runs by or None, the header line or None)."""
+    import waits
+    ref = commit if commit else str(tag)
+    recheck = f"cplat component release wait --commit {ref}" if commit else f"cplat component release wait --tag {ref}"
+    try:
+        sha = resolve_commit(repo, ref)
+    except verdict.NotFound as e:
+        return Outcome(waits.RED, "no_commit", [f"NO COMMIT: {e}; run this in the repo that has it (`--repo <clone>`) or "
+                                                "fetch (git fetch origin) and pass the full SHA (git rev-parse <ref>); "
+                                                "do not tag"]), None, None
+    except verdict.Unreadable as e:
+        return _unknown(verdict.Unknown(e.what, e.reason, recheck)), None, None
+    if commit:
+        return ci_wait(repo, sha, timeout, interval), sha, f"Commit: {sha}"
+    return tag_wait(repo, str(tag), sha, timeout, interval), sha, f"Tag: {tag}"
+
+
+def wait_data(o: Outcome, sha: str | None, tag: str | None) -> dict:
+    """The `--json` document of a wait."""
+    u = o.unknown
+    return {"verdict": o.kind, "commit": sha, "tag": tag, "run": o.run, "lines": o.lines,
+            "reason": u.reason if u else None, "recheck": u.recheck if u else None, "what": u.what if u else None,
+            "findings": o.findings}
 
 
 # ---------------- gates: reuse main's green ci run or run the gates locally (spec 186) ----------------
@@ -525,11 +662,12 @@ def main(argv: list[str]) -> int:
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("wait", help="wait for main's ci run on the commit to tag (spec 143), or for the pushed tag's run (--tag)")
     g = p.add_mutually_exclusive_group(required=True)
-    g.add_argument("--commit")
+    g.add_argument("--commit", help="the commit to tag: a full or short SHA, a branch or a tag (read by its full SHA)")
     g.add_argument("--tag", help="the pushed release tag vX.Y.Z: wait until its release-image (or publish) job passed")
     p.add_argument("--timeout", type=float, default=540.0)
     p.add_argument("--interval", type=float, default=10.0, help=argparse.SUPPRESS)
     p.add_argument("--repo", default=".")
+    p.add_argument("--json", action="store_true")
     p = sub.add_parser("gates", help="reuse main's green ci run on the commit as the release gates, or run them locally (spec 186)")
     p.add_argument("--commit", required=True)
     p.add_argument("--timeout", type=float, default=540.0)
@@ -585,20 +723,23 @@ def main(argv: list[str]) -> int:
     if ns.cmd == "wait":
         import waits
         repo = Path(ns.repo).resolve()
-        sha = resolve_commit(repo, ns.commit) if ns.commit else ""
+        tag = "v" + ns.tag.lstrip("v") if ns.tag else None
 
         def body() -> tuple[int, str]:
-            if ns.tag:
-                code, out = tag_wait(repo, "v" + ns.tag.lstrip("v"), ns.timeout, ns.interval)
+            o, sha, header = wait(repo, ns.commit, tag, ns.timeout, ns.interval)
+            if ns.json:
+                print(json.dumps(wait_data(o, sha, tag), indent=2), flush=True)
             else:
-                code, out = ci_wait(repo, sha, ns.timeout, ns.interval)
-            print("\n".join(out), flush=True)
-            return code, waits.RESULTS[code]
+                print("\n".join([*([header] if header else []), *o.lines]), flush=True)
+            return o.code, waits.RESULTS[o.code]
         return waits.record(repo, "component release wait", body)
     repo = Path(ns.repo).resolve()
     d = target(repo)
-    print(json.dumps({**d, "route": shape_route(repo), "lines": lines(d)}, indent=2) if ns.json else "\n".join(lines(d)))
-    return 0 if d["ok"] else 1
+    if ns.json:
+        print(json.dumps({**d, "route": shape_route(repo), "lines": lines(d)}, indent=2))
+    else:
+        print("\n".join(lines(d)))
+    return verdict.UNKNOWN_EXIT if d.get("verdict") == "unknown" else (0 if d["ok"] else 1)
 
 
 if __name__ == "__main__":

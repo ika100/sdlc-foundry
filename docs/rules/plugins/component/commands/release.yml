@@ -15,9 +15,9 @@ rules:
     class: practice
     source: "spec 059"
   - id: R4
-    text: "`GREEN:` (exit 0) → tag. `RED:` or `NO RUN:` (exit 1; a failed run, scan findings, or a Markdown change) → stop and report it; do not tag, since no image would be published. `TIMEOUT:` (exit 2) → run the same wait again, at most twice; after the third, stop and report an environment problem (cause `environment`); do not tag, since the run has not shown green."
+    text: "`GREEN:` (exit 0) → tag. `RED:` or `NO RUN:` (exit 1; a failed run, scan findings, or a Markdown change) → stop and report it; do not tag, since no image would be published. `UNKNOWN:` (exit 3) → run its `Re-check:` at most twice, then stop and report it (cause `environment`); do not tag, since the source is unreadable."
     class: practice
-    source: "spec 143, #1177"
+    source: "spec 143, #1177, spec 236"
   - id: R5
     text: "Never write a polling loop on `gh` or `cplat`, because `cplat component release wait` already waits and reruns."
     class: practice
