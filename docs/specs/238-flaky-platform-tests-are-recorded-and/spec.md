@@ -54,6 +54,7 @@ As a maintainer, I want the 4 test shards to take about the same time, so that n
 - Decided by the user (2026-12-08, stop of spec-238.4): verification unit blocked: cplat quiet test-fast timed out twice at 9 min on an overloaded machine (load 77 then 115, no test failed); rerun the verification unit when the load drops Answer: "Load is down (15, was 77-115). Rerun the verification unit as it is; no code change."
 - Decided by the user (2026-12-08, stop of spec-238.5): May the tightening of tests/cplat/test_fast_suite_112.py (one assertion data["root"] == "tests/cplat", comment names AC-238.1) stay as a changed test? Answer: "Yes: keep commit 61ea6a7b. Asserting that the shard report root is tests/cplat in test_fast_suite_112.py is an approved frozen-test change for spec 238 (the user approved spec 238's changes to older tests on 2026-12-08). It makes the test stricter, as AC-238.1 needs."
 - Decided by the user (2026-12-08, stop of spec-238.6): Rebase feature/238 onto main and resolve scripts/cplat/autoissue.py (CAP = 10 and flaky kind changes), then land again? Answer: "Resolved: origin/main is merged into the branch (commit 4365f285, pushed). The autoissue kinds keep both token and flaky; this spec's ADR is renumbered 145 to 147, because main took 145. Go on and land PR #1328."
+- Decided by the user (2026-12-08, stop of spec-238.7): Merge origin/main into feature/238 and resolve scripts/cplat/autoissue.py, then land again? Answer: "The conflict is already resolved: merge commit 4365f285 is on the branch, and GitHub reports PR #1328 MERGEABLE/CLEAN. The stop read GitHub's stale mergeable state right after that push. Land again."
 
 ## Notes for the architect
 
@@ -80,3 +81,4 @@ As a maintainer, I want the 4 test shards to take about the same time, so that n
 - 2026-12-08 building
 - 2026-12-08 done
 - 2026-12-08 answer to the stop of spec-238.6 approved by the user: "Resolved: origin/main is merged into the branch (commit 4365f285, pushed). The autoissue kinds keep both token and flaky; this spec's ADR is renumbered 145 to 147, because main took 145. Go on and land PR #1328."
+- 2026-12-08 answer to the stop of spec-238.7 approved by the user: "The conflict is already resolved: merge commit 4365f285 is on the branch, and GitHub reports PR #1328 MERGEABLE/CLEAN. The stop read GitHub's stale mergeable state right after that push. Land again."
