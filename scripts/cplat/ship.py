@@ -64,6 +64,7 @@ NO_CHECKS_GRACE = 300                 # seconds to wait for the first check to b
 QUEUE_TIMEOUT = 300                   # seconds a run may have only queued jobs before it is cancelled and rerun
 RERUN_GRACE = 120                     # seconds a check cancelled for a rerun is not counted as red
 CANCEL_GRACE = 90                     # #322: seconds a cancelled check waits for the run that superseded it to be listed
+WAIT_LINE_EVERY = 180                 # #1315: seconds between the check wait's lines naming what it waits on
 QUEUED = {"QUEUED", "PENDING", "WAITING", "REQUESTED"}   # `gh pr checks` states of a job no runner took yet
 # spec 079: log lines of a red job that mean the network or a registry failed, not the change; such a job is rerun once
 TRANSIENT = re.compile(r"Failed to read artifact descriptor|Could not resolve (dependencies|host)|Could not transfer artifact|"
@@ -887,6 +888,8 @@ class CheckWatch:
         self.skip: tuple[str, frozenset[str]] | None = None           # spec 220: (head sha, workflows ignored on that head)
         self.expected_workflow: dict[str, str] = {}                   # spec 220: expected check name -> its workflow
         self.all_head_runs: list[dict] = []                           # spec 220: this poll's head runs, skip not applied
+        self.ghost_since: dict[str, float] = {}                       # #1315: run id → when first seen queued
+        self.ghosts: set[str] = set()                                 # #1315: runs queued with no jobs, no longer waited for
 
     def expect_from_current(self) -> None:
         """Before the land changes the head: the checks the new head must show (required ones, and those that passed here)."""
@@ -1055,6 +1058,8 @@ class CheckWatch:
             self.stale_seen.clear()
             self.healed.clear()
             self.cancel_seen.clear()
+            self.ghost_since.clear()
+            self.ghosts.clear()
         if head:
             self.head = head
         if self.skip and self.head != self.skip[0]:
@@ -1101,7 +1106,7 @@ class CheckWatch:
         if not self.head:
             return []
         slug = self._slug()
-        out = gh(["run", "list", "--commit", self.head, "--json", "status,conclusion,databaseId,workflowDatabaseId,workflowName,event",
+        out = gh(["run", "list", "--commit", self.head, "--json", "status,conclusion,databaseId,workflowDatabaseId,workflowName,event,createdAt",
                   "-L", "50"]
                  + (["-R", slug] if slug else []), cwd=self.repo, check=False)
         try:
@@ -1135,8 +1140,53 @@ class CheckWatch:
 
     def _runs_pending(self) -> bool:
         """A workflow run of the head commit that has not completed: a queued run reports no checks at all, so the
-        checks of the other workflows (CodeQL) alone would look green (#269)."""
-        return any(r.get("status") != "completed" for r in self.head_runs)
+        checks of the other workflows (CodeQL) alone would look green (#269). A run left queued with no jobs is not (#1315)."""
+        return bool(self.open_runs())
+
+    def open_runs(self) -> list[dict]:
+        return [r for r in self.head_runs if r.get("status") != "completed" and str(r.get("databaseId")) not in self.ghosts]
+
+    def _jobs(self, rid: str) -> int | None:
+        base = f"repos/{self._slug()}" if self._slug() else "repos/{owner}/{repo}"
+        out = gh(["api", f"{base}/actions/runs/{rid}/jobs", "--jq", ".total_count"], cwd=self.repo, check=False).strip()
+        return int(out) if out.isdigit() else None
+
+    def _ghosts_only(self, cs: list[dict]) -> bool:
+        """#1315: every check concluded, and each unfinished run of the head has been `queued` with no job for longer than
+        the queue timeout (GitHub left it so in an outage; it cannot be cancelled or rerun). With every required check
+        passed such runs are named once and no longer waited for; with a required check missing it is an error."""
+        open_runs = self.open_runs()
+        for r in open_runs:
+            if r.get("status") == "queued" and r.get("databaseId"):
+                self.ghost_since.setdefault(str(r["databaseId"]), wait_clock())
+        if not open_runs or any(r.get("status") != "queued" or not r.get("databaseId")
+                                or wait_clock() - self.ghost_since[str(r["databaseId"])] <= self.queue_timeout
+                                for r in open_runs):
+            return False
+        if any(self._jobs(str(r["databaseId"])) != 0 for r in open_runs):
+            return False
+        named = [f"run {r['databaseId']} of workflow {r.get('workflowName') or '?'}: queued with no jobs since "
+                 f"{r.get('createdAt') or f'{int(self.queue_timeout)}s ago'} (GitHub left it queued)" for r in open_runs]
+        missing = self._unmet(cs) if self.expected else []
+        required = [n for n in missing if self.expected.get(n)]
+        if required:
+            raise PlatformError(f"{'; '.join(named)}; required check(s) {', '.join(required)} never reported on "
+                                f"{(self.head or '')[:7]} of {self.pr}",
+                                hint="GitHub neither cancels nor reruns such a run: push a new commit to the branch "
+                                     "(an empty one does), then run the command again")
+        if missing:
+            return False
+        for r, line in zip(open_runs, named):
+            say(f"  ignoring {line}")
+            self.ghosts.add(str(r["databaseId"]))
+        return True
+
+    def waiting_on(self, cs: list[dict]) -> str:
+        """#1315: what the wait waits on, for its periodic line."""
+        what = [f"{c['name']}{_running_for(c)}" for c in cs if c.get("bucket") == "pending"] + self.missing
+        what += [f"run {r.get('databaseId')} of workflow {r.get('workflowName') or '?'} ({r.get('status') or '?'})"
+                 for r in self.open_runs()]
+        return ", ".join(what) or "the first check to be reported"
 
     def _own_cancel(self, c: dict) -> bool:
         """A check of a run this watch just reran (stuck queue cancelled, or a transient failure) is not red yet. Nor is
@@ -1219,7 +1269,7 @@ class CheckWatch:
         own = [c for c in cs if self._own_cancel(c)]
         pending = [c for c in cs if c.get("bucket") == "pending" or c in own]
         if cs and not pending:
-            if self._runs_pending():
+            if self._runs_pending() and not self._ghosts_only(cs):
                 return "pending", cs, []
             if self._pr_run_missing():
                 self.missing = ["a pull_request workflow run (not created yet)"]
@@ -1338,7 +1388,7 @@ def wait_checks(watch: CheckWatch, timeout: float, interval: float) -> tuple[str
     """Poll until every check concluded or one is red. A PR without any check, or one that conflicts with its base, is
     never green. Time slept out a GitHub rate limit counts towards neither the grace period nor the timeout, and a poll
     during which such a wait happened is read again before anything is reported (#1152)."""
-    begin = wait_clock()
+    begin = said = wait_clock()
     seen = False
     blind = 0.0                           # #356: seconds gh could not be asked; they do not count towards NO_CHECKS_GRACE
     backoff = interval
@@ -1382,6 +1432,9 @@ def wait_checks(watch: CheckWatch, timeout: float, interval: float) -> tuple[str
             raise ChecksPending(f"checks on {watch.pr} still pending after {int(timeout)}s: {', '.join(shown)}",
                                 hint="a running check is not stuck, whatever its start time looks like (GitHub times are UTC): "
                                      "cplat itself reruns a run whose jobs only queue; run the command again later", checks=pending)
+        if wait_clock() - said >= WAIT_LINE_EVERY:      # #1315: silence is never read as a hang
+            said = wait_clock()
+            say(f"  waiting  {int(waited) // 60}m on {watch.waiting_on(cs)}")
         sleep(interval)
 
 

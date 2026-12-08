@@ -20,6 +20,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -226,6 +227,16 @@ def _detach(args: list[str], pass_fds: tuple[int, ...] = ()) -> bool:
         return False
 
 
+def _hold() -> None:
+    """Test hook: while CPLAT_RUNTEMP_HOLD names a file that does not exist yet, the remover waits for it (at most 60 s), so a test
+    can observe the moved-aside state without racing the deletion."""
+    gate = os.environ.get("CPLAT_RUNTEMP_HOLD")
+    deadline = time.monotonic() + 60
+    tick = threading.Event()   # never set: wait() is a timed block, not a fixed sleep
+    while gate and not os.path.exists(gate) and time.monotonic() < deadline:
+        tick.wait(0.02)
+
+
 def _main(argv: list[str]) -> None:
     """The detached remover: `--remove <path>` flows the path's uv cache back, then deletes it; `--empty <paths>` deletes."""
     try:
@@ -233,6 +244,7 @@ def _main(argv: list[str]) -> None:
             os.nice(10)
         except OSError:
             pass
+        _hold()
         if argv[:1] == ["--remove"] and len(argv) == 2:
             _flow_back(Path(argv[1]) / "uv-cache")
         if argv[:1] in (["--remove"], ["--empty"]):
