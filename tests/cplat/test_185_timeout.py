@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TESTS = ROOT / "tests" / "cplat"
 INI = TESTS / "pytest.ini"
 TOP = ["pytest", "pytest-timeout", "pytest-xdist", "pyyaml", "ruamel.yaml"]
+PROVIDER_TEST = ["fastapi>=0.115", "httpx"]   # spec 231: the AC-231.3 provider acceptance test
 
 
 def nested(cwd, *args):
@@ -102,7 +103,7 @@ def test_a_run_without_the_timeout_plugin_fails_at_once_ac_185_1(tmp_path):  # A
 
 def test_requirements_test_in_lists_exactly_the_five_top_level_packages_unpinned_ac_185_2():  # AC-185.2
     lines = [ln.strip() for ln in (ROOT / "requirements-test.in").read_text().splitlines() if ln.strip() and not ln.strip().startswith("#")]
-    assert lines == TOP, lines
+    assert lines == [*TOP, *PROVIDER_TEST], lines   # spec 231 (AC-231.3) adds the provider test's packages
 
 
 def test_requirements_test_txt_pins_pytest_timeout_and_every_requirement_exactly_ac_185_2():  # AC-185.2
