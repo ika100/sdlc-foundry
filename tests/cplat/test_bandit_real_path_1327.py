@@ -6,6 +6,7 @@ import subprocess
 import pytest
 
 import core
+from waiting import with_prelude
 
 TEMPLATES = core.PLATFORM_ROOT / "templates"
 PYTHON = ["service-python", "library-python"]
@@ -22,7 +23,7 @@ def run(template, repo, tmp_path, **env):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     uv = bin_dir / "uv"
-    uv.write_text(UV)
+    uv.write_text(with_prelude(UV))
     uv.chmod(0o755)
     log = tmp_path / "uv.log"
     e = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "UV_LOG": str(log), **env}
