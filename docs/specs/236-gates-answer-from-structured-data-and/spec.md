@@ -1,7 +1,7 @@
 ---
 spec_id: 236-gates-answer-from-structured-data-and
 title: Gates answer from structured data and say UNKNOWN instead of guessing
-status: building
+status: done
 priority: P1
 shape: platform
 tracks: [1263]
@@ -68,3 +68,4 @@ None open.
 - 2026-12-07 answer to the stop of spec-236.4 approved by the user: "t9 is done by the user session: scripts/gate-samples.py, tests/cplat/gate_samples.py and the 12 captured samples plus manifest.yml are committed (11ae226e) and t9 is marked done (4f745e69). gate-samples.py check exits 0; the AC-236.7 freshness/manifest/leak/load tests pass. The sample-fed tests that still fail wait on t3 (scanresult), t4 (release wait --json), t5 and t6: build those next. Do not recapture; the scratch repo is ika100/gate-samples-scratch if a recapture is ever needed (a session with gh)."
 - 2026-12-08 answer to the stop of spec-236.5 approved by the user: "Approved by the user (2026-12-08): change the frozen test. Mock registry.digest in test_evidence_is_read_from_a_captured_run_store_record_ac_236_5 so the digest read succeeds (the code follows design.md), then continue the build."
 - 2026-12-08 answer to the stop of spec-236.5 approved by the user: "No: keep design.md as written (a failed digest read is UNKNOWN); only the test changes, as in answer 1."
+- 2026-12-08 done
