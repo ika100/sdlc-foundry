@@ -45,6 +45,7 @@ tasks:
     covers: [AC-236.2, AC-236.3, AC-236.7]
     parallel_safe: true
     depends_on: [t2, t9]
+    done: true
   - id: t5
     title: "Prod evidence: UNKNOWN items with Re-check, WARNING only from data that was read"
     files: [scripts/cplat/evidence.py, scripts/cplat/promote.py, tests/cplat/test_promote_evidence_1196.py, tests/cplat/test_staging_093_evidence.py, tests/cplat/test_122_final_evidence.py]
