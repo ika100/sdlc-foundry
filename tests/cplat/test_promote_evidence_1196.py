@@ -60,13 +60,13 @@ def test_an_error_that_is_not_transient_is_not_read_again(ev, waits, monkeypatch
     store = use(monkeypatch, FlakyStore(GREEN, [RuntimeError("HTTP 404: Not Found")]))
     s = summary()
     assert store.reads == 1 and waits == []
-    assert s.warning.startswith(evidence.UNCHECKED)
+    assert s.unknown and s.warning is None
 
 
-def test_after_the_wait_the_evidence_still_says_could_not_be_checked(ev, waits, monkeypatch):
+def test_after_the_wait_the_evidence_still_says_unknown(ev, waits, monkeypatch):
     store = use(monkeypatch, FlakyStore(GREEN, [RuntimeError("timeout")] * 50))
     first = summary().lines()[0]
-    assert first.startswith("WARNING: the staging smoke of shop-api v1.4.0 could not be checked: run store acme/runs not readable: timeout")
+    assert first == "UNKNOWN: the smoke records in the run store acme/runs: timeout"
     assert sum(waits) <= 5 * 60 and store.reads == len(waits) + 1 and len(waits) > 2
 
 
@@ -102,8 +102,9 @@ def test_an_old_read_or_a_fresh_summary_reads_the_store_again(ev, waits, monkeyp
 
 def test_an_unreadable_preview_is_not_reused(ev, waits, monkeypatch):
     store = use(monkeypatch, FlakyStore(GREEN, [RuntimeError("HTTP 404")]))
-    assert summary().warning.startswith(evidence.UNCHECKED)
-    assert summary().warning is None and store.reads == 2
+    assert summary().unknown
+    second = summary()
+    assert second.warning is None and not second.unknown and store.reads == 2
 
 
 def evidence_svc():
@@ -112,14 +113,14 @@ def evidence_svc():
 
 # ---------------- the PR says how to refresh, and the refresh replaces the evidence ----------------
 
-def test_a_pr_with_unchecked_evidence_says_how_to_refresh_it(at_staging, ev, waits, monkeypatch, capsys):
+def test_a_pr_with_unknown_evidence_says_how_to_refresh_it(at_staging, ev, waits, monkeypatch, capsys):
     ev.commits["v1.3.0"] = EvGh.commit(SHA)
     use(monkeypatch, FlakyStore({}, [RuntimeError("HTTP 404")]))
     opened = []
     monkeypatch.setattr(gitops, "open_pr", lambda repo, branch, title, body: opened.append(body) or "https://github.com/acme/g/pull/19")
     assert promote.main(["todo-api", "--to", "prod", "--pr", "--json", "--repo-dir", str(at_staging)]) == 0
     (body,) = opened
-    assert "could not be checked" in body and "`cplat instance promote --refresh-evidence <this PR>`" in body
+    assert "UNKNOWN: the smoke records in the run store" in body and "Re-check: cplat instance promote --refresh-evidence <this PR>" in body
     data = json.loads(capsys.readouterr().out)
     assert any("cplat instance promote --refresh-evidence 19" in s for s in data["next"])
 
@@ -141,8 +142,9 @@ class PrGh:
 
 
 STALE = ("- todo-api: `1.3.0`\n\n**Production promotion — review carefully.**\n\n## Evidence\n\n"
-         "WARNING: the staging smoke of todo-api v1.3.0 could not be checked: run store acme/runs not readable: timeout\n"
-         "- smoke (staging): no record (run store acme/runs not readable: timeout)")
+         "UNKNOWN: the smoke records in the run store acme/runs: timeout\n"
+         "Re-check: cplat instance promote --refresh-evidence <this PR>\n"
+         "- smoke (staging): unknown (timeout)")
 
 
 def test_refresh_evidence_reads_the_store_again_and_replaces_only_the_evidence(at_staging, gh, ev, waits, monkeypatch, capsys):

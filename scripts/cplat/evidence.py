@@ -2,7 +2,8 @@
 
 It reads the run store (spec 085) for the smoke outcomes of the release's commit in dev and in staging, and the open
 `smoke-failure` and `alert` issues of the service repo. It never blocks and never raises: what it cannot read becomes
-`no record (<why>)` or `unknown (<why>)`, and a release without a green staging smoke gets a WARNING line first.
+`unknown (<why>)`; a read that failed becomes an `UNKNOWN:` line with one `Re-check:` line (spec 236, AC-236.5), and a
+WARNING line comes only from data that was read: a release without a green staging smoke gets one first.
 """
 from __future__ import annotations
 
@@ -39,9 +40,11 @@ def open_store(slug: str):   # tests replace this
     return runs.open_store(slug)
 
 
-UNCHECKED = "unchecked: "   # prefix of a warning whose evidence could not be read (J21-2)
+THIS_PR = "<this PR>"     # the PR number in a Re-check line written before the PR exists
+RECHECK = f"cplat instance promote --refresh-evidence {THIS_PR}"
+NOT_FOUND = re.compile(r"HTTP 404|HTTP 422|Not Found|No commit found")   # a read that worked and found nothing (spec 236)
 # #1196: a run-store read that failed on the network is tried again with the backoff of every other `gh` call (core.run:
-# 10 s doubling to 60 s, for up to NETWORK_RETRY_MAX_WAIT in all) before the evidence says "could not be checked"
+# 10 s doubling to 60 s, for up to NETWORK_RETRY_MAX_WAIT in all) before the evidence says `unknown`
 TRANSIENT = re.compile(r"\btime(?:d)?[ -]?out\b|timed out", re.I)
 REUSE_FOR = 30 * 60   # #1196: seconds a store read of the preview (`--dry-run`) is reused by the `--pr` run that follows it
 # #1216: only a read with a green dev and a green staging smoke is kept, and a new ship or verify record of the repo drops it,
@@ -52,6 +55,16 @@ now = time.time
 
 def today() -> date:         # tests replace this
     return dt.datetime.now(dt.timezone.utc).date()
+
+
+def _reason(error: object) -> str:
+    """One line for a failed read: the last line of its message, or the exception's name."""
+    text = str(error).strip()
+    return text.splitlines()[-1].strip() if text else type(error).__name__
+
+
+def _item(what: str, reason: str) -> dict:
+    return {"what": what, "reason": reason, "recheck": RECHECK}
 
 
 @dataclass
@@ -73,13 +86,17 @@ class Evidence:
     accepted: list[dict] = field(default_factory=list)   # spec 232: the reviewed vulnerabilities .trivyignore.yaml accepts
     accepted_error: str | None = None
     accepted_problems: list[str] = field(default_factory=list)   # entries the scans no longer accept (expired, no reason)
+    unknown: list[dict] = field(default_factory=list)    # spec 236: reads that failed, {"what", "reason", "recheck"}
 
-    def lines(self) -> list[str]:
+    def lines(self, pr: str | None = None) -> list[str]:
+        """The evidence block; the UNKNOWN items and their one Re-check line come first (`pr`: the PR number or URL once known)."""
         short = lambda s: (s or "unknown")[:7]   # noqa: E731
         out = []
-        if self.warning and self.warning.startswith(UNCHECKED):
-            out.append(f"WARNING: the staging smoke of {self.service} {self.version} could not be checked: {self.warning[len(UNCHECKED):]}")
-        elif self.warning:
+        if self.unknown:
+            number = (m.group(1) if (m := re.search(r"/pull/(\d+)", pr or "")) else pr) or THIS_PR
+            out += [f"UNKNOWN: {u['what']}: {u['reason']}" for u in self.unknown]
+            out.append("Re-check: " + self.unknown[0]["recheck"].replace(THIS_PR, str(number)))
+        if self.warning:
             out.append(f"WARNING: {self.version} of {self.service} has no green staging smoke: {self.warning}")
         out.append(f"evidence for {self.service} {self.version} (commit {short(self.commit)}):")
         if self.note:
@@ -114,7 +131,8 @@ class Evidence:
                 "note": self.note, "staging_tag": self.staging_tag, "staging_commit": self.staging_commit, "dev": self.dev,
                 "staging": self.staging, "issues": self.issues, "issues_error": self.issues_error, "warning": self.warning,
                 "staging_digest": self.staging_digest, "shared_digest": self.shared_digest, "accepted": self.accepted,
-                "accepted_error": self.accepted_error, "accepted_problems": self.accepted_problems}
+                "accepted_error": self.accepted_error, "accepted_problems": self.accepted_problems,
+                "unknown": self.unknown}
 
 
 def _api(repo: str, ref: str) -> dict:
@@ -124,11 +142,15 @@ def _api(repo: str, ref: str) -> dict:
     return data
 
 
-def _release_commit(repo: str, version: str) -> tuple[str | None, str | None, str | None]:
-    """(commit, evidence commit, note): a release-PR merge commit is looked up by its first parent."""
+def _release_commit(repo: str, version: str, unknown: list[dict] | None = None) -> tuple[str | None, str | None, str | None]:
+    """(commit, evidence commit, note): a release-PR merge commit is looked up by its first parent. A tag that is not there
+    gives (None, None, None); a read that failed also adds an item to `unknown` (spec 236)."""
+    ref = version if version.startswith("v") else f"v{version}"
     try:
-        c = _api(repo, version if version.startswith("v") else f"v{version}")
-    except (PlatformError, ValueError):
+        c = _api(repo, ref)
+    except (PlatformError, ValueError) as e:
+        if unknown is not None and not NOT_FOUND.search(str(e)):
+            unknown.append(_item(f"the release commit of {ref} in {repo}", _reason(e)))
         return None, None, None
     sha = c.get("sha")
     parents = [p.get("sha") for p in c.get("parents") or [] if isinstance(p, dict)]
@@ -149,8 +171,7 @@ def _accepted(repo: str, ref: str | None) -> tuple[list[dict], list[str], str | 
     try:
         raw = gh(["api", f"repos/{repo}/contents/{accepted.FILE}?ref={ref}", "--jq", ".content"])
     except PlatformError as e:
-        msg = str(e)
-        return [], [], None if re.search(r"HTTP 404|Not Found", msg) else (msg.strip().splitlines() or ["error"])[-1]
+        return [], [], None if NOT_FOUND.search(str(e)) else _reason(e)
     except Exception as e:  # noqa: BLE001  (the evidence never blocks a promotion)
         return [], [], f"{type(e).__name__}: {e}"
     try:
@@ -161,7 +182,7 @@ def _accepted(repo: str, ref: str | None) -> tuple[list[dict], list[str], str | 
     return [e.data() for e in entries], problems, None
 
 
-def _staging_commit(repo: str, tag: str | None) -> str | None:
+def _staging_commit(repo: str, tag: str | None, unknown: list[dict] | None = None) -> str | None:
     if not tag:
         return None
     if m := SHA40.match(tag):
@@ -174,7 +195,9 @@ def _staging_commit(repo: str, tag: str | None) -> str | None:
         return None
     try:
         return _api(repo, ref).get("sha")
-    except (PlatformError, ValueError):
+    except (PlatformError, ValueError) as e:
+        if unknown is not None and not NOT_FOUND.search(str(e)):
+            unknown.append(_item(f"the commit of staging's tag {tag} in {repo}", _reason(e)))
         return None
 
 
@@ -282,7 +305,7 @@ def _records(svc_repo: str, shas: set[str], days: int, *, patience: float = 0.0,
              reuse: bool = False) -> tuple[dict | None, dict | None, str | None]:
     """(newest dev entry, newest staging entry, why not) from the last 30 days of the run store: the smoke sections of
     ship records and of `instance verify` records (#422). Records still in this machine's buffer count too (J21-1: a
-    network drop left the staging smoke unuploaded, and the prod check missed it); `why` names an unreadable store.
+    network drop left the staging smoke unuploaded, and the prod check missed it); `why` is why the store could not be read or is not configured (an UNKNOWN item).
     #1196: a transient failure is read again for up to `patience` seconds; with `reuse`, a successful read of the same
     records in the last REUSE_FOR seconds (the preview's) is used instead of a new one, and a successful read with green dev
     and staging smokes is kept (#1216: a "no record" is never kept, and a new ship or verify record drops the kept read)."""
@@ -296,7 +319,7 @@ def _records(svc_repo: str, shas: set[str], days: int, *, patience: float = 0.0,
         days = [today() - dt.timedelta(days=n) for n in range(days)]
         files = _read_store(store, days, patience)
     except Exception as e:  # noqa: BLE001  (an unreadable store is "no record")
-        files, why = [], f"run store {store} not readable: {e}"
+        files, why = [], _reason(e)
     found = [(path, text) for path, text in files] + [(None, rec) for rec in runs._safe_buffer() if not rec.get("followup")]
     best: dict[str, dict] = {}
     for path, text in found:
@@ -342,31 +365,43 @@ def summary(svc: dict, version: str, staging_tag: str | None, *, days: int = 30,
     ev = Evidence(service=str(svc.get("name")), version=version, staging_tag=staging_tag)
     try:
         repo = str(svc.get("repo"))
-        ev.commit, ev.evidence_commit, ev.note = _release_commit(repo, version)
-        ev.staging_commit = _staging_commit(repo, staging_tag)
+        ev.commit, ev.evidence_commit, ev.note = _release_commit(repo, version, ev.unknown)
+        ev.staging_commit = _staging_commit(repo, staging_tag, ev.unknown)
         if ev.commit and ev.staging_commit == ev.commit:     # staging runs the tagged commit itself: that build is the evidence,
             ev.evidence_commit, ev.note = ev.commit, None    # even when it only changes the release files (journey 2026-11-05)
         shas = {s for e in (ev.evidence_commit,) if e for s in (f"sha-{e}", f"sha-{e[:7]}")}
         dev, stg, why = _records(repo, shas, days, patience=core.NETWORK_RETRY_MAX_WAIT, reuse=not fresh)
-        absent = f"no record ({why})" if why else "no record"
+        if why:
+            ev.unknown.append(_item(f"the smoke records in the run store {runs.configured_repo() or '(none)'}", why))
+        absent = f"unknown ({why})" if why else "no record"
         ev.dev = dev or {"outcome": None, "text": absent}
         ev.staging = stg or {"outcome": None, "text": absent}
         if ev.dev.get("digest") and staging_tag:
+            image = str(svc.get("image") or repo)
             try:
-                ev.staging_digest = registry.digest(registry.image_name(svc, repo), staging_tag)
-            except Exception:  # noqa: BLE001  (an unreadable digest only leaves the flag out)
-                pass
+                image = registry.image_name(svc, repo)
+                ev.staging_digest = registry.digest(image, staging_tag)
+            except Exception as e:  # noqa: BLE001  (an unreadable digest is unknown; a tag not published only leaves the flag out)
+                if "is not among the package versions" not in str(e):
+                    ev.unknown.append(_item(f"the staging image digest of {image}:{staging_tag}", _reason(e)))
         ev.issues, ev.issues_error = _issues(repo)
-        ev.accepted, ev.accepted_problems, ev.accepted_error = _accepted(repo, ev.evidence_commit or ev.commit)
-        ev.warning = _warning(ev, why)
+        if ev.issues_error is not None:
+            ev.unknown.append(_item(f"the open {' and '.join(LABELS)} issues of {repo}", ev.issues_error))
+        ref = ev.evidence_commit or ev.commit
+        ev.accepted, ev.accepted_problems, ev.accepted_error = _accepted(repo, ref)
+        if ev.accepted_error is not None:
+            ev.unknown.append(_item(f".trivyignore.yaml at {str(ref)[:7]} of {repo}", ev.accepted_error))
+        ev.warning = _warning(ev, store_read=why is None)
     except Exception as e:  # noqa: BLE001  (the summary never blocks a promotion)
-        ev.warning = ev.warning or f"evidence could not be read: {e}"
-        ev.dev = ev.dev or {"outcome": None, "text": "no record"}
-        ev.staging = ev.staging or {"outcome": None, "text": "no record"}
+        ev.unknown.append(_item(f"the evidence of {ev.service} {version}", _reason(e)))
+        ev.dev = ev.dev or {"outcome": None, "text": "unknown"}
+        ev.staging = ev.staging or {"outcome": None, "text": "unknown"}
     return ev
 
 
-def _warning(ev: Evidence, why: str | None) -> str | None:
+def _warning(ev: Evidence, *, store_read: bool) -> str | None:
+    """A WARNING reason from data that was read only: the commits differ (both read), the staging smoke is red, timed out or
+    not run, or the store was read, the evidence commit is known and it holds no staging smoke record."""
     e, s = ev.evidence_commit, ev.staging_commit
     if e and s and not (s == e or s[:7] == e[:7]):
         return f"staging runs {s[:7]}, not {e[:7]}"
@@ -377,6 +412,6 @@ def _warning(ev: Evidence, why: str | None) -> str | None:
         return "staging smoke red"
     if o == "not-run":
         return f"staging smoke not run: {ev.staging.get('reason')}"
-    if why and "not readable" in why:   # J21-2: a store that could not be read says nothing about the smoke
-        return UNCHECKED + why
-    return "no staging smoke record"
+    if store_read and e:     # a store that could not be read says nothing about the smoke (it is an unknown item)
+        return "no staging smoke record"
+    return None

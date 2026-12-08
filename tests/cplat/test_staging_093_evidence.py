@@ -67,6 +67,8 @@ class EvGh:
             base, head = path.split("/compare/")[1].split("...")
             tip = next((c for c in self.commits.values() if c["sha"] == head), self.commit(head))
             return self._out({"status": "ahead", "files": tip["files"], "commits": [{"sha": head}]}, args)
+        if "/contents/" in path:     # spec 236: no .trivyignore.yaml is a read that worked and found nothing
+            raise core.PlatformError("HTTP 404: Not Found")
         ref = path.split("/commits/")[1]
         by_sha = {c["sha"]: c for c in self.commits.values()}
         return self._out(self.commits.get(ref) or by_sha.get(ref) or self.commit(ref), args)
@@ -229,13 +231,13 @@ def test_passed_on_retry_in_staging_is_green_ac_093_12(ev):  # AC-093.12
     assert summary().warning is None
 
 
-def test_no_run_store_means_no_record_and_a_warning_ac_093_12(ev, monkeypatch):  # AC-093.12
+def test_no_run_store_means_unknown_and_no_warning_ac_093_12(ev, monkeypatch):  # AC-093.12, AC-236.5
     monkeypatch.delenv("CPLAT_RUNS_REPO")
     s = summary()
     lines = s.lines()
-    assert any(ln.startswith("- smoke (dev): no record (") for ln in lines)
-    assert any(ln.startswith("- smoke (staging): no record (") for ln in lines)
-    assert lines[0].startswith("WARNING: v1.4.0 of shop-api has no green staging smoke: ")
+    assert any(ln.startswith("- smoke (dev): unknown (") for ln in lines)
+    assert any(ln.startswith("- smoke (staging): unknown (") for ln in lines)
+    assert lines[0].startswith("UNKNOWN: the smoke records in the run store (none): ") and s.warning is None
 
 
 def test_an_unreachable_store_is_no_record_not_a_crash_ac_093_12(ev, monkeypatch):  # AC-093.12
@@ -245,7 +247,7 @@ def test_an_unreachable_store_is_no_record_not_a_crash_ac_093_12(ev, monkeypatch
         raise RuntimeError("store down")
     monkeypatch.setattr(mod, "open_store", boom)
     s = summary()
-    assert s.warning and any(ln.startswith("- smoke (staging): no record (") for ln in s.lines())
+    assert s.unknown and any(ln.startswith("- smoke (staging): unknown (") for ln in s.lines())
 
 
 def test_summary_never_raises_even_when_gh_fails_everywhere_ac_093_12(monkeypatch):  # AC-093.12
@@ -256,7 +258,7 @@ def test_summary_never_raises_even_when_gh_fails_everywhere_ac_093_12(monkeypatc
     monkeypatch.setattr(mod, "gh", boom)
     monkeypatch.setattr(mod, "open_store", lambda slug: (_ for _ in ()).throw(RuntimeError("down")))
     s = summary()
-    assert isinstance(s.lines(), list) and s.lines() and s.warning
+    assert isinstance(s.lines(), list) and s.lines() and s.unknown
 
 
 # ---------------- AC-093.11: the evidence commit of a release ----------------
@@ -362,8 +364,8 @@ def test_a_staging_smoke_still_in_the_local_buffer_counts_j21_1(ev, monkeypatch)
     assert any(line.startswith("- smoke (staging): passed 3/3") and "not uploaded yet" in line for line in ev_.lines())
 
 
-def test_an_unreadable_run_store_reads_as_unchecked_not_as_no_green_smoke_j21_2(ev, monkeypatch):
-    """J21-2: the store could not be read; the warning says the smoke could not be checked and why."""
+def test_an_unreadable_run_store_reads_as_unknown_not_as_no_green_smoke_j21_2(ev, monkeypatch):
+    """J21-2, spec 236: the store could not be read; an UNKNOWN line says why, and no WARNING says the smoke is missing."""
     import runs
     mod = evidence_mod()
 
@@ -373,5 +375,5 @@ def test_an_unreadable_run_store_reads_as_unchecked_not_as_no_green_smoke_j21_2(
     monkeypatch.setattr(mod, "open_store", lambda slug: Down())
     monkeypatch.setattr(runs, "_safe_buffer", lambda: [])
     first = summary().lines()[0]
-    assert first.startswith("WARNING: the staging smoke of shop-api v1.4.0 could not be checked: run store acme/runs not readable")
-    assert "network is down" in first and "no green staging smoke" not in first
+    assert first.startswith("UNKNOWN: the smoke records in the run store acme/runs: ")
+    assert "network is down" in first and not any(ln.startswith("WARNING:") for ln in summary().lines())
