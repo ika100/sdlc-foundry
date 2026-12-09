@@ -84,7 +84,7 @@ rules:
     field: title
     kind: max_length
     value: 200
-    code: string_too_long
+    code: string_too_long  # optional
     provider: todo-api
     consumers: [todo-web]
   - id: title-required
