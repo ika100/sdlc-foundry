@@ -57,6 +57,22 @@ def check_tools() -> list[dict]:
     return out
 
 
+MIN_GH_VERSION = "2.50.0"   # #1347: `gh pr checks --json`, which every CI wait reads
+
+
+def _gh_version_row() -> list[dict]:
+    """#1347: a warning when gh is older than MIN_GH_VERSION (an older gh refuses `gh pr checks --json`); none otherwise."""
+    try:
+        p = run(["gh", "--version"], check=False, timeout=10)
+    except core.PlatformError:
+        return []
+    m = re.search(r"gh version (\d+\.\d+\.\d+)", p.stdout or "") if p.returncode == 0 else None
+    if not m or core.vtuple(m.group(1)) >= core.vtuple(MIN_GH_VERSION):
+        return []
+    return [check(WARN, "gh version", f"{m.group(1)}, older than {MIN_GH_VERSION}: `gh pr checks --json` is refused, so no CI "
+                                      "wait can read the checks", "upgrade gh, or run cplat inside `devbox shell` (its gh is current)")]
+
+
 def check_gh() -> list[dict]:
     if not shutil.which("gh"):
         return []
@@ -64,7 +80,7 @@ def check_gh() -> list[dict]:
     text = (p.stdout or "") + (p.stderr or "")
     if p.returncode != 0:
         return [check(FAIL, "gh", "installed, not logged in", "gh auth login")]
-    out = [check(OK, "gh", "logged in")]
+    out = [check(OK, "gh", "logged in")] + _gh_version_row()
     scopes = text.split("Token scopes:")[-1].splitlines()[0] if "Token scopes:" in text else ""
     for needed, why in (("repo", "create repos / PRs"), ("workflow", "push CI workflows")):
         out.append(check(OK if needed in scopes else FAIL, f"gh scope {needed}", why, None if needed in scopes else f"gh auth refresh -s {needed}"))
