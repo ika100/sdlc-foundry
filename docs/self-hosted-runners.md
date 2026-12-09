@@ -16,6 +16,13 @@ gh variable set CI_DOCKER_MATRIX --body '[{"arch":"amd64","runner":"lan-myrepo"}
 
 Unset both to go back to GitHub-hosted runners.
 
+## Hosts with their own runners
+
+On a GitHub Enterprise host (an origin other than `github.com`) the organization often provides the runners and
+`ubuntu-latest` names none of them: a CI run then stays queued with no job started. Set `CI_RUNNER` to the label of the
+organization's runners and the jobs start. `cplat platform doctor` warns when the origin is not `github.com` and the
+repository has no `CI_RUNNER` variable.
+
 ## Why
 
 Self-hosted runners cost no Actions minutes and keep working when GitHub-hosted runners are blocked, for example by

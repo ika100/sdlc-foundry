@@ -64,6 +64,8 @@ Updates (`/platform:update`) overwrite the skeleton files below. Put your own wo
 | `CLAUDE.md` | `.claude/project-notes.md` |
 | other skeleton files (Dockerfile, lint config ...) | nowhere: propose the change to the platform (`/issue:report`) |
 
+CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` names a runner label. Set it when jobs stay queued without starting (a GitHub Enterprise host whose organization provides its own runners) or for self-hosted runners: `gh variable set CI_RUNNER --body <label>`; `cplat platform doctor` reminds you on such a host ([self-hosted runners](https://github.com/ika100/sdlc-foundry/blob/main/docs/self-hosted-runners.md)).
+
 ## Conventions
 
 - **Spring Boot 4.x idioms:** constructor injection, `@ConfigurationProperties` for structured config, `@RestController` + records for DTOs, `@ControllerAdvice` for error mapping; Jackson 3 (`tools.jackson`) is the JSON stack. Source under `src/main/java/{{ package_path }}/`.

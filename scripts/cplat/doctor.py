@@ -936,6 +936,49 @@ def check_service_repos_token(repo: Path) -> list[dict]:
     return [check(OK, name, "set: gitops CI can read the service repos named by Service-ref markers")]
 
 
+CI_RUNNER_FIX = "gh variable set CI_RUNNER --body <runner label> (the label of your organization's runners; docs/self-hosted-runners.md)"
+_ORIGIN = re.compile(r"^(?:[a-z+]+://)?(?:[^@/]+@)?([^/:]+)[:/]+([^/]+)/([^/]+?)(?:\.git)?/?$")
+
+
+def origin_of(repo: Path) -> tuple[str, str] | None:
+    """(host, owner/name) of the repo's `origin` remote, from git alone; None without one."""
+    out = run(["git", "-C", str(repo), "remote", "get-url", "origin"], check=False).stdout.strip()
+    m = _ORIGIN.match(out)
+    return (m.group(1).lower(), f"{m.group(2)}/{m.group(3)}") if m else None
+
+
+def _variable_names(host: str, slug: str) -> set[str] | None:
+    """The repo's and its organization's Actions variable names, None when gh cannot read them (one short call each)."""
+    import subprocess
+    names: set[str] | None = None
+    for path in (f"repos/{slug}/actions/variables", f"repos/{slug}/actions/organization-variables"):
+        try:
+            res = subprocess.run(["gh", "api", "--hostname", host, path, "--jq", "[.variables[].name]"], capture_output=True,
+                                 text=True, timeout=10, stdin=subprocess.DEVNULL)
+            found = {str(x) for x in json.loads(res.stdout)} if res.returncode == 0 else None
+        except (OSError, subprocess.TimeoutExpired, ValueError, TypeError):
+            found = None
+        if found is not None:
+            names = (names or set()) | found
+    return names
+
+
+def check_ci_runner(repo: Path) -> list[dict]:
+    """#1350: on a host other than github.com the organization's runners are often the only ones, and CI's fallback
+    `ubuntu-latest` leaves every run queued: warn while no `CI_RUNNER` variable names their label. Nothing on github.com."""
+    if not (repo / ".github" / "workflows").is_dir() or not (found := origin_of(repo)) or found[0] in ("github.com", "www.github.com"):
+        return []
+    host, slug = found
+    names = _variable_names(host, slug) if shutil.which("gh") else None
+    if names is None:
+        return [check(WARN, "variable CI_RUNNER", f"could not be read on {host}: CI runs on `ubuntu-latest`, which an enterprise "
+                      "host may not provide (runs stay queued)", CI_RUNNER_FIX)]
+    if "CI_RUNNER" not in names:
+        return [check(WARN, "variable CI_RUNNER", f"not set on {host}: CI runs on `ubuntu-latest`, which an enterprise host may "
+                      "not provide (runs stay queued with no job)", CI_RUNNER_FIX)]
+    return [check(OK, "variable CI_RUNNER", f"set on {host}")]
+
+
 ALERTS_TOKEN_FIX = ("create a fine-grained token with Issues: read and write on every component repo in system.yaml, then: "
                     "gh secret set ALERTS_TOKEN -R {slug}")
 
@@ -1071,7 +1114,7 @@ def _all_checks(repo: Path, contexts: dict[str, str] | None = None) -> list[dict
     import notify_config
     return [*check_tools(), *check_gh(), *check_docker(), *check_kube(), *check_kube_envs(repo), *check_plugins(), *check_platform_source(), *check_session(Path.cwd()), *check_migration(repo), *(check_repo(repo, contexts) if contexts else check_repo(repo)),
             *gates.check_gates(repo), *check_gitops_token(repo), *doctor_packages.check_packages_token(repo),
-            *check_service_repos_token(repo), *check_alerts_token(repo), check_run_store(), *check_retro_schedule(), *notify_config.doctor_checks()]
+            *check_service_repos_token(repo), *check_alerts_token(repo), *check_ci_runner(repo), check_run_store(), *check_retro_schedule(), *notify_config.doctor_checks()]
 
 
 def parse_contexts(values: list[str]) -> dict[str, str]:
