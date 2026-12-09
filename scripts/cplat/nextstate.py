@@ -54,6 +54,7 @@ import shapecmd
 import spec as specmod
 import stages
 import tokens
+import core
 from core import run
 
 SOURCE_SECONDS = 20
@@ -361,7 +362,7 @@ def collect(repo_dir: Path | str) -> dict:
     """The state of one repo (see the module docstring); read-only, exits through `unavailable` rather than raising.
     Group 1 (repo, runs, github, release, dispatcher, notification settings) is read at once, group 2 (notifier state
     files, then the in-memory steps) after it. The runs and github sources share one run store read."""
-    with runlist.shared_reads():
+    with runlist.shared_reads(), core.origin_gh_host(repo_dir):   # #1348: gh reaches the GitHub Enterprise host of origin
         return _collect(Path(repo_dir))
 
 

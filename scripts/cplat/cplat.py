@@ -17,6 +17,7 @@ and run it for real. Everything that can be code is code (and has tests in tests
   cplat component add|set|remove <component…> [--type T] [--lang L] [--expose] [--env K=V] [--instance ENV --replicas N] [--from-k8s] [--pr]
   cplat component ship start|status|phase|pr|land|deploy|wait|escalate|finish|gate ...   /component:ship: spec → merged PR → dev
   cplat component build schedule|merge|tests|deps|state|replan-commit|replan-abort|resolved ...   /component:build Phase 2
+  cplat component ready [--clean] [--repo DIR]   pre-flight: the shape's agents' plugins are installed here; --clean: a clean tree (a reformatted-only .claude/settings.json is restored)
   cplat component release target|wait|gates ...   /component:release: the commit to tag and the version; main's ci run on it (--tag: the tag's run); the gates
   cplat plan merge <tN> <tM> [--spec ID] [--reason R]   fold task tN into the later task tM that depends on it (spec 186)
   cplat cluster new <name> [--org O] [--public] | add <owner>/<repo> [--name S] | remove <system>   the cluster repo and the systems it installs
@@ -90,7 +91,8 @@ NOUNS: dict[str, dict[str, tuple[str, list[str]]]] = {
                "restore": ("envrestore", []), "release": ("sysrelease", []),
                "set": ("systemset", []), "autonomy": ("autonomycmd", []), "wait": ("envwait", ["system"])},
     "component": {"new": ("newsvc", []), "add": ("compose", ["add"]), "set": ("compose", ["set"]), "remove": ("compose", ["remove"]),
-                  "ship": ("ship", []), "build": ("buildcmd", []), "release": ("comprelease", [])},
+                  "ship": ("ship", []), "build": ("buildcmd", []), "release": ("comprelease", []),
+                  "ready": ("plugincheck", [])},
     "cluster": {"new": ("clusterrepo", ["new"]), "add": ("clusterrepo", ["add"]), "remove": ("clusterrepo", ["remove"]),
                 "promote": ("clusterpromote", ["promote"]), "wait": ("envwait", ["cluster"])},
     "api": {"list": ("apilist", [])},
