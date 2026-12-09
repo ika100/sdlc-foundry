@@ -1,7 +1,7 @@
 ---
 spec_id: 230-pre-freeze-acceptance-test-check-test
 title: Pre-freeze acceptance-test check; test-diff approves added tests
-status: building
+status: done
 priority: P1
 shape: platform
 tracks: [1046]
@@ -89,3 +89,4 @@ None.
 - 2026-12-08 answer to the stop of spec-230.4 approved by the user: "Yes: the folder ~/.local/state/sdlc-foundry/runs/benchmark/test-review is trusted now. Run the benchmark in this ship, after the seed fix of answer 1, not later before the release."
 - 2026-12-08 answer to the stop of spec-230.5 approved by the user: "I ran the benchmark from this worktree (run 2026-12-08 18:35): failed again, a second seed defect. cplat spec trace 903 --json errors: '.platform-settings.yml: shape service-python cannot be declared; a component repo's shape comes from its .copier-answers.yml'. Fix seeds/test-review.json: drop the shape line from .platform-settings.yml and add a .copier-answers.yml with _src_path: gh:ika100/sdlc-foundry/templates/service-python (as the build sample repo has). Add a test that builds the fixture from the seed and runs cplat spec trace 903 --json on it successfully. Do not run the benchmark yourself: the coordinating session runs it once the fix is pushed and records the run id."
 - 2026-12-08 answer to the stop of spec-230.5 approved by the user: "Done in the person's session: the seed takes its shape from .copier-answers.yml (ae4ae289; frozen test line 68 approved by the user and recorded), and the test-review benchmark ran on this worktree: run 20261208T181422Z-204bd38b, outcome done, all five seeded findings reported. The run id is recorded under AC-230.2 in verification.md (dd093c82). Rerun the verification unit and go on to the PR."
+- 2026-12-09 done
