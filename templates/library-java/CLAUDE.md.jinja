@@ -40,6 +40,12 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 
 ## Claude Code agents
 
+**Install the plugins once.** `.claude/settings.json` only enables them: a plugin installed at project scope for another directory does not count here, and without them `cplat` is not on the PATH and the slash commands are missing. Install them once at user scope (it leaves `.claude/settings.json` as it is; first `claude plugin marketplace add ika100/sdlc-foundry` when `claude plugin marketplace list` lacks it), then start a new Claude Code session; `cplat component ready` confirms them:
+
+```bash
+for p in component api instance issue platform svc-java svc shared; do claude plugin install "$p@sdlc-foundry"; done
+```
+
 Agents and slash commands come from the [`ika100/sdlc-foundry`](https://github.com/ika100/sdlc-foundry) marketplace, enabled in `.claude/settings.json`:
 
 - `svc-java@sdlc-foundry` — Java coder, tester, release agents (shared with the Spring Boot service shape)
@@ -95,9 +101,11 @@ CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` 
 
 ## Releasing the package
 
-`/component:release` tags `main`'s head `vX.Y.Z`. The tag's CI run repeats the gates, then its `publish` job runs `devbox run publish vX.Y.Z` ([ADR-125](https://github.com/ika100/sdlc-foundry/blob/main/docs/adr/125-library-releases-publish-to-github-on-the-tag.md)): it fails before building anything when the commit built is not the tagged one (or has changes), sets the tag's version for the build only, and deploys `{{ group_id }}:{{ project_name }}:X.Y.Z` (jar, sources jar, javadoc jar, POM) to GitHub Packages (`https://maven.pkg.github.com/{{ github_org | lower }}/{{ project_name }}`) with the job's `GITHUB_TOKEN` (`packages: write`). The tag is the version: `pom.xml` keeps `0.0.0-SNAPSHOT` and the release writes no version file. A rerun of the same tag deploys nothing, because the registry already has that version. `devbox run publish vX.Y.Z --dry-run` builds and checks locally without any registry call.
+`/component:release` tags `main`'s head `vX.Y.Z`. The tag's CI run repeats the gates, then its `publish` job runs `devbox run publish vX.Y.Z` ([ADR-125](https://github.com/ika100/sdlc-foundry/blob/main/docs/adr/125-library-releases-publish-to-github-on-the-tag.md)): it fails before building anything when the commit built is not the tagged one (or has changes), sets the tag's version for the build only, and deploys `{{ group_id }}:{{ project_name }}:X.Y.Z` (jar, sources jar, javadoc jar, POM) {% if maven_registry %}to GitHub Packages (`{{ maven_registry }}`, the Maven registry of the host the repo lives on) with the job's `GITHUB_TOKEN` (`packages: write`){% else %}as assets of the tag's GitHub release (`{{ github_host }}` has no GitHub Packages Maven registry) with the job's `GITHUB_TOKEN` (`contents: write`){% endif %}. The tag is the version: `pom.xml` keeps `0.0.0-SNAPSHOT` and the release writes no version file. A rerun of the same tag deploys nothing, because the registry already has that version. `devbox run publish vX.Y.Z --dry-run` builds and checks locally without any registry call.
 
-Another repo depends on a released version like this:
+The GitHub Packages publish needs github.com or GitHub Enterprise Server with the Maven registry. The registry follows the host (copier answers `github_host` and `maven_registry`): `maven.pkg.github.com` on github.com, `<host>/_registry/maven` on GitHub Enterprise Server (with subdomain isolation `maven.<host>`: set it with `/platform:update --data maven_registry=https://maven.<host>/<owner>/<repo>` and in `pom.xml`'s `distributionManagement`). GitHub Enterprise Cloud with data residency (`*.ghe.com`) has no Maven registry: there `devbox run publish` builds the same jars and attaches them and the POM to the tag's GitHub release (the job's `contents: write`), and consumers download them from the release. `scripts/publish.sh` refuses any other registry, and in CI a registry of another host than the repo's. When a deploy fails it prints the registry's HTTP status, a probe of the registry with its response and a hint: a 401 is a token the registry does not accept (expired, or of another host), a 403 a missing `packages: write`, a 400 or 404 on GitHub Enterprise Server a Maven registry that is off or at the other address.
+
+{% if not maven_registry %}On {{ github_host }} a consumer takes the jar from the release: `gh release download vX.Y.Z -R {{ github_org }}/{{ project_name }} -p '*.jar' -p '*.pom'`, then `devbox run -- mvn -B install:install-file -Dfile={{ project_name }}-X.Y.Z.jar -DpomFile={{ project_name }}-X.Y.Z.pom` (or uploads them to a Maven repository it already uses, and lists that below). {% endif %}Another repo depends on a released version like this:
 
 1. The repository in its `pom.xml`:
 
@@ -105,7 +113,7 @@ Another repo depends on a released version like this:
    <repositories>
      <repository>
        <id>github</id>
-       <url>https://maven.pkg.github.com/{{ github_org | lower }}/{{ project_name }}</url>
+       <url>{{ maven_registry or 'https://<your Maven repository>' }}</url>
      </repository>
    </repositories>
    ```

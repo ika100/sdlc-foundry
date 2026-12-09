@@ -7,7 +7,7 @@ Java library (JDK {{ java_version }}, Maven) generated from the `library-java` t
 ## Use
 
 ```xml
-<!-- the repository https://maven.pkg.github.com/{{ github_org | lower }}/{{ project_name }} (id github) and a read:packages token: see CLAUDE.md, Releasing the package -->
+<!-- the repository {{ maven_registry or '(none on ' ~ github_host ~ ': the jars are assets of the GitHub release)' }} (id github) and a read:packages token: see CLAUDE.md, Releasing the package -->
 <dependency>
   <groupId>{{ group_id }}</groupId>
   <artifactId>{{ project_name }}</artifactId>

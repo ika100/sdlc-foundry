@@ -1,6 +1,6 @@
 """cplat component build reviewed — the commit that freezes the acceptance tests after their one review (spec 179).
 
-  cplat.py build reviewed <spec> [--repo DIR] [--findings N] [--unresolved '<test> | <AC id> | <what>']...
+  cplat.py build reviewed <spec> [--repo DIR] [--findings N] [--finding '<kind>']... [--unresolved '<test> | <AC id> | <what>']...
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from core import PlatformError
 
 REVIEWED_MSG = "reviewed acceptance tests for"
 ACCEPTANCE_MSG = "acceptance tests for"
+KINDS = ("fixture", "contract", "design", "test pair", "criterion")
 
 
 def _git(repo: Path, *args: str) -> tuple[int, str]:
@@ -104,7 +105,19 @@ def _red_gate(repo: Path, sp) -> None:
             raise refusal
 
 
-def commit(repo: Path, spec_ref: str, findings: int, unresolved: list[str]) -> str:
+def findings_line(n: int, kinds: list[str] | None) -> str:
+    for k in kinds or []:
+        if k not in KINDS:
+            raise PlatformError(f"unknown finding kind '{k}'; allowed kinds: {', '.join(KINDS)}",
+                                hint="use one of the allowed kinds exactly")
+    if not kinds:
+        return f"findings: {n}"
+    counts = ", ".join(f"{k} {kinds.count(k)}" for k in KINDS if k in kinds)
+    return f"findings: {len(kinds)} ({counts})"
+
+
+def commit(repo: Path, spec_ref: str, findings: int, unresolved: list[str],
+           kinds: list[str] | None = None) -> str:
     sp = specmod.find(repo, spec_ref)
     _red_gate(repo, sp)
     code, out = _git(repo, "status", "--porcelain", "--untracked-files=no")
@@ -113,7 +126,7 @@ def commit(repo: Path, spec_ref: str, findings: int, unresolved: list[str]) -> s
     if not _acceptance(repo, sp):
         raise PlatformError(f"no commit '{ACCEPTANCE_MSG} {sp.id}' on this branch",
                             hint="run the red-tests step and commit the acceptance tests first")
-    lines = [f"findings: {findings}"] + [f"unresolved: {_parse(v, sp.active_acs())}" for v in unresolved]
+    lines = [findings_line(findings, kinds)] + [f"unresolved: {_parse(v, sp.active_acs())}" for v in unresolved]
     subject = f"test({sp.number}): {REVIEWED_MSG} {sp.id}"
     proc = core.run(["git", "-C", str(repo), *core.git_identity(repo), "commit", "-s", "--allow-empty",
                      "-m", subject, "-m", "\n".join(lines)], check=False)
@@ -126,14 +139,19 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="cplat component build reviewed", description=__doc__)
     ap.add_argument("spec")
     ap.add_argument("--repo", default=".")
-    ap.add_argument("--findings", type=int, default=0)
+    ap.add_argument("--findings", type=int, default=None)
+    ap.add_argument("--finding", action="append", default=[])
     ap.add_argument("--unresolved", action="append", default=[])
     ns = ap.parse_args(argv)
+    findings_line(len(ns.finding), ns.finding)
+    if ns.finding and ns.findings is not None and ns.findings != len(ns.finding):
+        raise PlatformError(f"--findings {ns.findings} does not match the {len(ns.finding)} --finding values")
+    n = len(ns.finding) if ns.finding else (ns.findings or 0)
     repo = Path(ns.repo).resolve()
     sp = specmod.find(repo, ns.spec)
     if (sha := reviewed_commit(repo, sp.id)):
         print(f"already reviewed at {sha[:7]}")
         return 0
-    sha = commit(repo, ns.spec, ns.findings, ns.unresolved)
-    print(f"REVIEWED {sha[:7]}: {ns.findings} findings, {len(ns.unresolved)} unresolved")
+    sha = commit(repo, ns.spec, n, ns.unresolved, ns.finding or None)
+    print(f"REVIEWED {sha[:7]}: {n} findings, {len(ns.unresolved)} unresolved")
     return 0

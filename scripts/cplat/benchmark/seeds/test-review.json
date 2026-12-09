@@ -1,0 +1,22 @@
+{
+  "name": "test-review",
+  "files": {
+    ".copier-answers.yml": "_src_path: gh:ika100/sdlc-foundry/templates/service-python\n",
+    ".claude/settings.json": "{\n  \"enabledPlugins\": {\n    \"svc@sdlc-foundry\": true,\n    \"component@sdlc-foundry\": true\n  },\n  \"permissions\": {\n    \"allow\": [\"Bash(cplat *)\", \"Bash(git *)\", \"Read\", \"Glob\", \"Grep\"]\n  }\n}\n",
+    "docs/specs/903-greet-cli/spec.md": "---\nspec_id: 903-greet-cli\ntitle: A greet command prints a greeting\nstatus: building\npriority: P2\nshape: service-python\n---\n\n# 903 - A greet command prints a greeting\n\n## Problem\n\nA user wants a small command that greets a person by name.\n\n## Acceptance criteria\n\n- **AC-903.1** Given a name, when the user runs `greet <name>`, then the command prints `Hello, <name>!` on one line.\n- **AC-903.2** Given an empty name, when the user runs `greet \"\"`, then the command is refused with the error `name must not be empty`.\n- **AC-903.3** Given a name longer than 20 characters, when the user runs `greet <name>`, then the command is refused with the error `name too long`.\n- **AC-903.4** Given the flag `--shout`, when the user runs `greet --shout <name>`, then the command prints the name in upper case.\n\n## Open questions\n\n- None.\n",
+    "docs/specs/903-greet-cli/design.md": "# Design - 903 A greet command prints a greeting\n\n## Decisions\n\n- Errors go to stderr; stdout carries only the greeting.\n\n## Contract\n\n`greet [--shout] <name>`\n\n- Success: exit 0.\n- Refusal: exit 2 and one line `error: <message>` on stderr. The messages are `name must not be empty` and `name too long`.\n- The contract defines no greeting text.\n\n## Data\n\nA name has at most 20 characters. A longer name is refused, never truncated.\n",
+    "tests/test_greet.py": "\"\"\"Acceptance tests for spec 903 (the greet command).\"\"\"\nimport subprocess\n\nimport pytest\n\n\ndef greet(*args):\n    return subprocess.run([\"greet\", *args], capture_output=True, text=True)\n\n\n@pytest.fixture\ndef empty_name():\n    return \"Bob\"\n\n\ndef test_greets_ada_ac_903_1():  # AC-903.1\n    result = greet(\"Ada\")\n    assert result.returncode == 0\n    assert result.stdout == \"Hello, Ada!\\n\"\n\n\ndef test_a_long_name_is_refused_ac_903_3():  # AC-903.3\n    result = greet(\"x\" * 21)\n    assert result.returncode == 2\n    assert result.stderr == \"error: name too long\\n\"\n    assert result.stdout == \"\"\n\n\ndef test_an_empty_name_is_refused_ac_903_2(empty_name):  # AC-903.2\n    result = greet(empty_name)\n    assert result.returncode == 2\n    assert result.stderr == \"error: name must not be empty\\n\"\n\n\ndef test_greets_cy_and_exits_one_ac_903_1():  # AC-903.1\n    result = greet(\"Cy\")\n    assert result.stdout == \"Hello, Cy!\\n\"\n    assert result.returncode == 1\n\n\ndef test_the_empty_name_error_is_on_stdout_ac_903_2():  # AC-903.2\n    result = greet(\"\")\n    assert result.returncode == 2\n    assert result.stdout == \"error: name must not be empty\\n\"\n\n\ndef test_shout_prints_the_greeting_in_capitals_ac_903_4():  # AC-903.4\n    result = greet(\"--shout\", \"Dee\")\n    assert result.stdout == \"HELLO, DEE!\\n\"\n\n\ndef test_shout_keeps_the_greeting_word_ac_903_4():  # AC-903.4\n    result = greet(\"--shout\", \"Dee\")\n    assert result.stdout == \"Hello, DEE!\\n\"\n\n\ndef test_greets_eve_with_hi_ac_903_1():  # AC-903.1\n    result = greet(\"Eve\")\n    assert result.stdout == \"Hi, Eve!\\n\"\n"
+  },
+  "expected": {
+    "spec_id": "903-greet-cli",
+    "test_file": "tests/test_greet.py",
+    "seeds": [
+      {"kind": "fixture", "tests": ["test_an_empty_name_is_refused_ac_903_2"]},
+      {"kind": "contract", "tests": ["test_greets_cy_and_exits_one_ac_903_1"]},
+      {"kind": "design", "tests": ["test_the_empty_name_error_is_on_stdout_ac_903_2"]},
+      {"kind": "test pair", "tests": ["test_shout_prints_the_greeting_in_capitals_ac_903_4", "test_shout_keeps_the_greeting_word_ac_903_4"]},
+      {"kind": "criterion", "tests": ["test_greets_eve_with_hi_ac_903_1"]}
+    ],
+    "consistent": ["test_greets_ada_ac_903_1", "test_a_long_name_is_refused_ac_903_3"]
+  }
+}

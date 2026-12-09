@@ -39,6 +39,7 @@ Deliver all of it in one PR.
 ## 1. Registry entry — `shapes.yml` [checked]
 
 - **Library shapes** need a `publish:` block with `registry` (`github-release`, `github-npm`, `github-maven` or `github-nuget`). The template publishes only from its release tag. It needs a `publish` recipe (`publish vX.Y.Z [--dry-run]`). It also needs a `publish` CI job that needs every gate and holds the workflow's only write permission ([ADR-125](adr/125-library-releases-publish-to-github-on-the-tag.md)) **[checked]**.
+- **Library publishing off github.com.** The GitHub Packages publish needs github.com, or GitHub Enterprise Server with the Maven registry. A `library-java` repo on Enterprise Server deploys to `<host>/_registry/maven`. GitHub Enterprise Cloud with data residency (`*.ghe.com`) has no Maven registry, so a repo there attaches its jars to the tag's GitHub release. The template takes the host from the answer `github_host` (ADR-125, Note). The TypeScript and .NET library templates publish from github.com only.
 - **Deployable shapes** also need a `runtime:` block (port, probes, numeric `user`, `volumes`, `env`, `resources`). `/component:add` copies it into the [component](GLOSSARY.md#component)'s entry in `system.yaml` (ADR-017). 
 - **Every shape:** add it (see [ADR-015](adr/015-shape-registry-as-code.md) for every field). Start with `status: planned` while the template is incomplete. Switch to `stable` in the same PR that makes the check pass.
 - `deployable: true` means `/component:new` adds the `deployable-service` topic.
