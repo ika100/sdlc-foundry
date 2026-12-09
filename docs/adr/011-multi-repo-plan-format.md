@@ -204,7 +204,7 @@ errors:
   shown: {todo-web: fixed}  # provider (default) | fixed
 ```
 
-`body.rule` is optional, and so is `code:` on a rule. The rule is found by the code the body carries, so a rule without `code:` is matched by field and kind only. The `code` of each kind in Pydantic:
+`body.rule` is optional, and so is `code:` on a rule. When `body.rule` is set, the provider check expects the rule id there; without `body.rule`, the rule is found by the code the body carries, and a rule without `code:` is matched by field and kind only. The `code` of each kind in Pydantic:
 
 | Kind | Code |
 |---|---|
