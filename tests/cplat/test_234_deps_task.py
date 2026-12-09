@@ -168,7 +168,8 @@ def test_a_missing_dependency_after_the_task_escalates_as_environment_ac_234_5(t
     assert len(added_tasks(root)) == 1                                          # the task runs at most once per build
 
 
-def test_a_coder_that_changed_no_dependency_file_escalates_even_when_nothing_is_missing_ac_234_5(tmp_path, capsys):  # AC-234.5
+def test_a_coder_that_changed_no_dependency_file_settles_when_nothing_is_missing_ac_234_5(tmp_path, capsys):  # AC-234.5
+    # #1334: a missing fixture is fixed in conftest.py, not a dependency file; the fresh red run decides, not the files
     root = repo_with_deps_files(tmp_path)
     write_record(root, [PKG_MISSING])
     assert deps(capsys, root)[0] == 3
@@ -176,10 +177,7 @@ def test_a_coder_that_changed_no_dependency_file_escalates_even_when_nothing_is_
     commit(root, "not a dependency file")
     write_record(root, [])
     rc, out, _ = deps(capsys, root)
-    assert rc == 4
-    assert out.splitlines()[0] == ("ESCALATE: missing dependency after one dependency task: package testcontainers_234; "
-                                   "tests: none recorded")
-    assert out.splitlines()[1] == "CAUSE: environment"
+    assert rc == 0 and out.startswith("settled:") and "ESCALATE" not in out
 
 
 def test_the_json_form_of_an_escalation_carries_reason_and_cause_ac_234_5(tmp_path, capsys):  # AC-234.5

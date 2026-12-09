@@ -21,17 +21,17 @@ import time
 import traceback
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Iterator, Protocol
+from typing import Callable, Iterator, Protocol
 
 import core
 import feedback
 import runs
 import triage
 
-KINDS = ("platform", "smoke", "alert", "token")
-KIND_LABELS = {"platform": ["bug"], "smoke": ["smoke-failure"], "alert": ["alert"]}
+KINDS = ("platform", "smoke", "alert", "token", "flaky")
+KIND_LABELS = {"platform": ["bug"], "smoke": ["smoke-failure"], "alert": ["alert"], "flaky": ["bug", "flaky"]}
 BASE_LABELS = ["triage", "auto-filed"]
-SIGNATURE_LINE = re.compile(r"^Signature: (platform|smoke|alert|token):[0-9a-f]{16}$", re.M)
+SIGNATURE_LINE = re.compile(r"^Signature: (platform|smoke|alert|token|flaky):[0-9a-f]{16}$", re.M)
 DEFAULT_BRANCHES = {"main", "master", "trunk", "develop"}
 SUBCOMMAND_GROUPS = {"system", "component", "api", "resource", "instance", "issue", "platform", "spec", "pr", "shape"}
 VERB_GROUPS = {("system", "ship"), ("component", "ship"), ("component", "build"), ("instance", "secret"),
@@ -46,6 +46,7 @@ EXTRA_LABELS = {
     "smoke-failure": ("b60205", "A scheduled smoke test failed (spec 091)"),
     "alert": ("d93f0b", "A deployed service raised an alert (spec 092)"),
     "platform-token": ("fbca04", "A platform token expires soon or was rejected (spec 235)"),
+    "flaky": ("fbca04", "A platform test failed and passed on its rerun (spec 238)"),
 }
 DEFAULT_REPO = "ika100/sdlc-foundry"
 _OFF_VALUES = {"off", "0", "false", "no"}
@@ -186,6 +187,8 @@ class Draft:
     environment: list[str] | None = None   # None -> feedback.diagnostics(Path.cwd()) at render
     sections: list[tuple[str, str]] = field(default_factory=list)
     labels: list[str] | None = None        # None -> BASE_LABELS + KIND_LABELS[kind]
+    title: str | None = None               # used verbatim when set
+    comment_lines: list[str] | None = None  # replaces the bullets under "**Occurrence n**" when set
 
     def to_payload(self) -> dict:
         data = asdict(self)
@@ -411,6 +414,8 @@ def _one_line(text: str) -> str:
 
 
 def _title(draft: Draft) -> str:
+    if draft.title is not None:
+        return draft.title
     title = "[auto] " + _one_line(scrub(draft.reason, draft.names))
     return title if len(title) <= 100 else title[:99] + "…"
 
@@ -442,6 +447,8 @@ def render(draft: Draft, *, closed: Issue | None = None) -> tuple[str, str]:
 
 def render_comment(draft: Draft, occurrence: int) -> str:
     n = draft.names
+    if draft.comment_lines is not None:
+        return "\n".join([f"**Occurrence {occurrence}** of `{draft.signature}`", "", *draft.comment_lines])
     return "\n".join([
         f"**Occurrence {occurrence}** of `{draft.signature}`", "",
         f"- date: {now().astimezone(datetime.timezone.utc):%Y-%m-%d}",
@@ -533,7 +540,8 @@ def _off_lines(draft: Draft, repo: str) -> list[str]:
     return lines
 
 
-def _file(draft: Draft, run_id: str | None, timeout: float, cap: int, window: float) -> tuple[Outcome, str]:
+def _file(draft: Draft, run_id: str | None, timeout: float, cap: int, window: float,
+          cap_count: Callable[[str, float], int] | None = None) -> tuple[Outcome, str]:
     """(outcome, pending reason). May raise; `file` turns that into pending."""
     repo = draft.repo or default_repo()
     sig = draft.signature
@@ -570,14 +578,20 @@ def _file(draft: Draft, run_id: str | None, timeout: float, cap: int, window: fl
             c = closed_issue
             return Outcome("suppressed", sig, c.url, c.number, [f"issue: not filed again: suppressed by #{c.number} (wontfix) {c.url}"]), ""
     title, body = render(draft, closed=closed_issue)
-    with _ledger_lock():
-        if _recent(repo, window) >= cap:
+    if cap_count is not None:                  # counted on GitHub: no local ledger
+        if cap_count(repo, window) >= cap:
             reason = f"cap of {cap} new issues per {_window_text(window)} reached"
-            span = "24-hour" if window == WINDOW_S else _window_text(window)
-            line = f"issue: not filed: {reason}; kept pending, retried once the {span} window allows it"
-            return Outcome("pending", sig, None, None, [line]), reason
+            return Outcome("pending", sig, None, None, [f"issue: not filed: {reason}"]), reason
         url = tr.create(repo, title, body, draft.label_list(), budget())
-        _ledger_add(repo, sig, url, window)
+    else:
+        with _ledger_lock():
+            if _recent(repo, window) >= cap:
+                reason = f"cap of {cap} new issues per {_window_text(window)} reached"
+                span = "24-hour" if window == WINDOW_S else _window_text(window)
+                line = f"issue: not filed: {reason}; kept pending, retried once the {span} window allows it"
+                return Outcome("pending", sig, None, None, [line]), reason
+            url = tr.create(repo, title, body, draft.label_list(), budget())
+            _ledger_add(repo, sig, url, window)
     m = re.search(r"/issues/(\d+)\s*$", url)
     return Outcome("new", sig, url, int(m.group(1)) if m else None, [f"issue: {url} new"]), ""
 
@@ -586,9 +600,10 @@ def _pending(sig: str, reason: str) -> Outcome:
     return Outcome("pending", sig, None, None, [f"issue: not filed: {reason}; kept pending, retried at the next run store flush"])
 
 
-def _file_with_reason(draft: Draft, run_id: str | None, timeout: float, cap: int, window: float) -> tuple[Outcome, str]:
+def _file_with_reason(draft: Draft, run_id: str | None, timeout: float, cap: int, window: float,
+                      cap_count: Callable[[str, float], int] | None = None) -> tuple[Outcome, str]:
     try:
-        return _file(draft, run_id, timeout, cap, window)
+        return _file(draft, run_id, timeout, cap, window, cap_count)
     except TrackerError as e:
         reason = str(e) or "tracker error"
     except Exception as e:  # noqa: BLE001  (filing never raises)
@@ -611,6 +626,16 @@ def file(draft: Draft, *, run_id: str | None = None, timeout: float = TIMEOUT_S,
         except Exception:  # noqa: BLE001
             pass
     return out
+
+
+def file_once(draft: Draft, *, cap_count: Callable[[str, float], int] | None = None, timeout: float = TIMEOUT_S,
+              cap: int = CAP, window: float = WINDOW_S) -> tuple[Outcome, str]:
+    """`file()` without a run-store record or idempotency check; returns (outcome, not-filed reason, "" when filed).
+    With `cap_count` the cap is counted by `cap_count(repo, window)` and the local ledger is not touched."""
+    out, reason = _file_with_reason(draft, None, timeout, cap, window, cap_count)
+    if out.result == "off":
+        reason = "automatic filing is off (CPLAT_AUTO_ISSUES=off)"
+    return out, reason
 
 
 def retry_filing(entry: dict, timeout: float) -> tuple[str, str]:

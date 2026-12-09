@@ -95,9 +95,14 @@ def build_report(week: str) -> dict:
         suite_time = retro_suite.section(week, retro_suite.fetch(repo, window_start))
     except Exception as e:  # noqa: BLE001  (spec 185: missing timing data never fails the retro)
         suite_time = retro_suite.unavailable(str(e) or type(e).__name__)
+    import retro_flaky     # looked up at call time: the module's `fetch` is the one seam to GitHub
+    try:
+        flaky = retro_flaky.section(week, retro_flaky.fetch(repo, first))
+    except Exception as e:  # noqa: BLE001  (spec 238: missing ci data never fails the retro)
+        flaky = retro_flaky.unavailable(str(e) or type(e).__name__)
     return retro_report.build(records, auto_issues=autos, open_issues=opens, specs=specs, week=week, store=slug,
                               generated_at=_now(), malformed=malformed, rules_to_retire=rules, explore=explore,
-                              suite_time=suite_time)
+                              suite_time=suite_time, flaky=flaky)
 
 
 # ---------------- report ----------------

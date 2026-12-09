@@ -115,6 +115,25 @@ def aggregate_pr_wait(kept: list[dict]) -> dict:
     return {"results": ordered, "red_checks": [{"check": c, "count": n} for c, n in top]}
 
 
+def aggregate_pr_wait_outcome(kept: list[dict]) -> dict:
+    """Share of pr waits that ended neither green nor merged, and the p90 of green or merged waits (spec 238, AC-238.8)."""
+    waits = settled = 0
+    minutes: list[float] = []
+    for r in kept:
+        result = pr_wait_result(r)
+        if result is None or result == "unrecorded":
+            continue
+        waits += 1
+        if result in ("green", "merged"):
+            settled += 1
+            start, end = _ts(r.get("started_at")), _ts(r.get("ended_at"))
+            if start is not None and end is not None:
+                minutes.append((end - start).total_seconds() / 60)
+    minutes.sort()
+    return {"waits": waits, "unsettled_share": (waits - settled) / waits if waits else None,
+            "success_p90_min": round(minutes[math.ceil(0.9 * len(minutes)) - 1], 1) if minutes else None}
+
+
 class Unclassified(dict):
     """The `unclassified` figures; `more` (reasons beyond the cap) is for the text only and not a JSON key."""
     more = 0
@@ -345,6 +364,7 @@ def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buf
                                              tzinfo=datetime.timezone.utc)
     out["chains"] = runs_chains.aggregate_chains(kept, window_start=window_start)
     out["classified_spend_share"] = aggregate_classified_spend(kept)
+    out["pr_wait_outcome"] = aggregate_pr_wait_outcome(kept)   # AC-238.8 appends the key last
     validation = aggregate_validation(kept)
     if validation["rules"]:   # spec 103: only when a run recorded a validation section
         out["validation"] = validation
@@ -520,6 +540,11 @@ def render_text(agg: dict) -> str:
     lines += [f"  {kind}: {_pairs(outcomes)}" for kind, outcomes in agg["runs"].items()] or ["  none"]
     pw = agg["pr_wait"]
     lines.append("pr-wait results: " + (", ".join(f"{k} {n}" for k, n in pw["results"].items()) if any(pw["results"].values()) else "none"))
+    po = agg["pr_wait_outcome"]
+    p90 = f"{po['success_p90_min']:.1f} min" if po["success_p90_min"] is not None else "none"
+    lines.append("pr-wait outcome: " + (
+        f"{po['unsettled_share'] * 100:.1f} % neither green nor merged (n={po['waits']}), p90 of green or merged waits {p90}"
+        if po["waits"] else "none"))
     lines.append("Red checks: " + (", ".join(f"{c['check']} {c['count']}" for c in pw["red_checks"]) or "none"))
     lines.append("Phases (median / p90):")
     lines += [f"  {n}: {_dur(p['median_s'])} / {_dur(p['p90_s'])} (n={p['count']})" for n, p in agg["phases"].items()] or ["  none"]

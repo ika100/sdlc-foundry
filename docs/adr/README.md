@@ -145,3 +145,4 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [144](144-the-coordinator-diagnoses-in-a-subagent.md) | A coordinator hands a failed cplat step to one read-only Sonnet diagnose agent and acts on its verdict |
 | [145](145-platform-tokens-checked-by-their-holder.md) | Platform tokens are checked daily by the repo that holds them, via cplat tokens check filing one platform-token issue per secret |
 | [146](146-gates-decide-from-structured-data.md) | A gate decides only from structured sources and answers UNKNOWN with a reason and one re-check command, never RED, WARNING or ready, on missing or running data |
+| [147](147-flaky-tests-rerun-and-quarantine.md) | The platform CI reruns up to 5 failed tests once in the shard, files a test that passes on the rerun as a flaky issue, and quarantines it while that issue is open |

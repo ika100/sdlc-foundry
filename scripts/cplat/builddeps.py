@@ -3,7 +3,8 @@
   cplat.py build deps <spec> [--json] [--repo DIR]     exit 0 none/settled, 2 no record, 3 task added, 4 escalate (CAUSE: environment)
 
 Reads the record the red check wrote (`<git dir>/cplat-red-check.json`, its `missing` list). A missing package, fixture or
-executable gets one task that touches only dependency files; a second miss after that task escalates, never a second task.
+executable gets one task; once a red run after it reports nothing missing the task settles (and is marked done), whatever
+files it changed (a fixture is fixed in conftest.py, #1334); a miss still reported after that task escalates, never a second task.
 """
 from __future__ import annotations
 
@@ -34,7 +35,8 @@ def _record(repo: Path) -> dict | None:
 
 
 def _names(missing: list[dict]) -> str:
-    return ", ".join(f"{m.get('kind')} {m.get('name')}" for m in missing)
+    """Each missing name once, in first-seen order (the record has one entry per test, #1334)."""
+    return ", ".join(dict.fromkeys(f"{m.get('kind')} {m.get('name')}" for m in missing))
 
 
 def _root_dependency_files(repo: Path) -> list[str]:
@@ -50,7 +52,7 @@ def _add(repo: Path, sp: specmod.Spec, tasks: list[dict], missing: list[dict]) -
     meta, body = sp.plan
     meta.setdefault("tasks", []).append(task)
     lines = [f"\n## {tid} — {TITLE}\n", "\nThe red check found these missing; add each to the dependency files only.\n\n"]
-    for kind, name in ((m.get("kind"), m.get("name")) for m in missing):
+    for kind, name in dict.fromkeys((m.get("kind"), m.get("name")) for m in missing):
         tests = sorted({str(m.get("node")) for m in missing if m.get("kind") == kind and m.get("name") == name})
         lines.append(f"- {kind} {name} (tests: {', '.join(tests)})\n")
     if not body.endswith("\n"):
@@ -63,8 +65,15 @@ def _add(repo: Path, sp: specmod.Spec, tasks: list[dict], missing: list[dict]) -
     return task
 
 
-def _task_commit(repo: Path, sp: specmod.Spec, tid: str) -> str:
-    return _git(repo, "log", "-1", "--format=%H", "--fixed-strings", "--grep", f"chore(plan): {sp.id} add dependency task {tid}")
+def _mark_done(repo: Path, sp: specmod.Spec, task: dict) -> None:
+    """Record the settled task as done, so a ship does not run it again as a unit (#1334)."""
+    if task.get("done") is True:
+        return
+    specmod.task_done(sp, str(task["id"]))
+    rel = str((sp.dir / "plan.md").resolve().relative_to(repo.resolve()))
+    core.run(["git", "-C", str(repo), "add", "--", rel])
+    core.run(["git", "-C", str(repo), *core.git_identity(repo), "commit", "--signoff", "-q", "-m",
+              f"chore(plan): {sp.id} dependency task {task['id']} settled", "--", rel], check=False)
 
 
 def run(repo: Path, ref: str, as_json: bool) -> int:
@@ -95,12 +104,11 @@ def run(repo: Path, ref: str, as_json: bool) -> int:
         return out("added", 3, text, task["id"], missing)
 
     tid = existing["id"]
-    sha = _task_commit(repo, sp, tid)
-    changed = _git(repo, "diff", "--name-only", f"{sha}..HEAD").splitlines() if sha else []
-    from_title = str(existing.get("title", "")).partition(": ")[2]
-    if not missing and any(specmod.dependency_file(f) for f in changed):
+    if not missing:      # whatever the task changed: a fixture is fixed in conftest.py, not a dependency file (#1334)
+        from_title = str(existing.get("title", "")).partition(": ")[2]
+        _mark_done(repo, sp, existing)
         return out("settled", 0, f"settled: the dependency task {tid} added {from_title}", tid)
-    names = _names(missing) or from_title
+    names = _names(missing)
     tests = ", ".join(dict.fromkeys(str(m.get("node")) for m in missing)) or "none recorded"
     reason = f"{ESCALATION}: {names}; tests: {tests}"
     return out("escalate", 4, f"ESCALATE: {reason}\nCAUSE: environment", tid, missing, reason, "environment")
