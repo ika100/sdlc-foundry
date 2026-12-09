@@ -42,6 +42,12 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 
 ## Claude Code agents
 
+**Install the plugins once.** `.claude/settings.json` only enables them: a plugin installed at project scope for another directory does not count here, and without them `cplat` is not on the PATH and the slash commands are missing. Install them once at user scope (it leaves `.claude/settings.json` as it is; first `claude plugin marketplace add ika100/sdlc-foundry` when `claude plugin marketplace list` lacks it), then start a new Claude Code session; `cplat component ready` confirms them:
+
+```bash
+for p in component api instance issue platform svc-java svc shared; do claude plugin install "$p@sdlc-foundry"; done
+```
+
 Agents and slash commands come from the [`ika100/sdlc-foundry`](https://github.com/ika100/sdlc-foundry) marketplace, enabled in `.claude/settings.json`; each command's description says what it does. Read the platform's `docs/AGENTS.md` for the full orchestration model.
 
 ### Spec first

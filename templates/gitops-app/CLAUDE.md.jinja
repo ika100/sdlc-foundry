@@ -82,6 +82,12 @@ A gitops PR opened by `/component:ship` carries one body line `Service-ref: <own
 
 ## Claude Code agents
 
+**Install the plugins once.** `.claude/settings.json` only enables them: a plugin installed at project scope for another directory does not count here, and without them `cplat` is not on the PATH and the slash commands are missing. Install them once at user scope (it leaves `.claude/settings.json` as it is; first `claude plugin marketplace add ika100/sdlc-foundry` when `claude plugin marketplace list` lacks it), then start a new Claude Code session; `cplat component ready` confirms them:
+
+```bash
+for p in system component api resource instance issue platform svc shared; do claude plugin install "$p@sdlc-foundry"; done
+```
+
 Plugins enabled in `.claude/settings.json`: `system` (system specs and planning), `component` (add, set, remove, build), `instance` (promote, secrets, verify), `resource`, `api`, `issue`, `platform` (update, doctor), `svc` (product-manager, architect agents) and `shared` (quality/security agents, the `cplat` launcher).
 
 | Task | Command |

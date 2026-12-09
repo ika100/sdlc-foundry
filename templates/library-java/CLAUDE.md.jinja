@@ -40,6 +40,12 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 
 ## Claude Code agents
 
+**Install the plugins once.** `.claude/settings.json` only enables them: a plugin installed at project scope for another directory does not count here, and without them `cplat` is not on the PATH and the slash commands are missing. Install them once at user scope (it leaves `.claude/settings.json` as it is; first `claude plugin marketplace add ika100/sdlc-foundry` when `claude plugin marketplace list` lacks it), then start a new Claude Code session; `cplat component ready` confirms them:
+
+```bash
+for p in component api instance issue platform svc-java svc shared; do claude plugin install "$p@sdlc-foundry"; done
+```
+
 Agents and slash commands come from the [`ika100/sdlc-foundry`](https://github.com/ika100/sdlc-foundry) marketplace, enabled in `.claude/settings.json`:
 
 - `svc-java@sdlc-foundry` — Java coder, tester, release agents (shared with the Spring Boot service shape)
@@ -95,7 +101,9 @@ CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` 
 
 ## Releasing the package
 
-`/component:release` tags `main`'s head `vX.Y.Z`. The tag's CI run repeats the gates, then its `publish` job runs `devbox run publish vX.Y.Z` ([ADR-125](https://github.com/ika100/sdlc-foundry/blob/main/docs/adr/125-library-releases-publish-to-github-on-the-tag.md)): it fails before building anything when the commit built is not the tagged one (or has changes), sets the tag's version for the build only, and deploys `{{ group_id }}:{{ project_name }}:X.Y.Z` (jar, sources jar, javadoc jar, POM) to GitHub Packages (`https://maven.pkg.github.com/{{ github_org | lower }}/{{ project_name }}`) with the job's `GITHUB_TOKEN` (`packages: write`). The tag is the version: `pom.xml` keeps `0.0.0-SNAPSHOT` and the release writes no version file. A rerun of the same tag deploys nothing, because the registry already has that version. `devbox run publish vX.Y.Z --dry-run` builds and checks locally without any registry call.
+`/component:release` tags `main`'s head `vX.Y.Z`. The tag's CI run repeats the gates, then its `publish` job runs `devbox run publish vX.Y.Z` ([ADR-125](https://github.com/ika100/sdlc-foundry/blob/main/docs/adr/125-library-releases-publish-to-github-on-the-tag.md)): it fails before building anything when the commit built is not the tagged one (or has changes), sets the tag's version for the build only, and deploys `{{ group_id }}:{{ project_name }}:X.Y.Z` (jar, sources jar, javadoc jar, POM) to GitHub Packages (`{{ maven_registry }}`, the Maven registry of the host the repo lives on) with the job's `GITHUB_TOKEN` (`packages: write`). The tag is the version: `pom.xml` keeps `0.0.0-SNAPSHOT` and the release writes no version file. A rerun of the same tag deploys nothing, because the registry already has that version. `devbox run publish vX.Y.Z --dry-run` builds and checks locally without any registry call.
+
+The registry follows the host (copier answers `github_host` and `maven_registry`): `maven.pkg.github.com` on github.com, `maven.<sub>.ghe.com` on GitHub Enterprise Cloud, `<host>/_registry/maven` on GitHub Enterprise Server (with subdomain isolation enabled, `maven.<host>`: set it with `/platform:update --data maven_registry=https://maven.<host>/<owner>/<repo>` and in `pom.xml`'s `distributionManagement`). `scripts/publish.sh` refuses any other registry. When the deploy fails it prints the registry's HTTP status and response and what that status usually means: a 401 is a token the registry does not know (a registry of another host), a 403 a missing `packages: write`, and a 400 or 404 on a GitHub Enterprise host is a token it does not accept (a GHE.com registry answers 400, not 401) or means that Maven packages are disabled or restricted for the organization there (ask its admins; `gh api meta --hostname <host>` lists the host's package domains).
 
 Another repo depends on a released version like this:
 
@@ -105,7 +113,7 @@ Another repo depends on a released version like this:
    <repositories>
      <repository>
        <id>github</id>
-       <url>https://maven.pkg.github.com/{{ github_org | lower }}/{{ project_name }}</url>
+       <url>{{ maven_registry }}</url>
      </repository>
    </repositories>
    ```

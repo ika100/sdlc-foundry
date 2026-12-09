@@ -56,6 +56,30 @@ github_org:
   help: "GitHub organization or user that will own the repo (and the GitHub Packages registry it publishes to)."
   default: "ika100"
 
+github_host:
+  type: str
+  help: "GitHub host the repo lives on: github.com, a GitHub Enterprise Cloud host (<sub>.ghe.com) or a GitHub Enterprise Server host (#1360)."
+  default: "github.com"
+  validator: >-
+    {%- if not (github_host | regex_search('^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$')) -%}
+    github_host must be a lowercase host name such as github.com or acme.ghe.com
+    {%- endif -%}
+
+maven_registry:
+  type: str
+  help: >-
+    The host's GitHub Packages Maven registry pom.xml deploys to (#1360). github.com: maven.pkg.github.com; GitHub Enterprise
+    Cloud: maven.<sub>.ghe.com; GitHub Enterprise Server: <host>/_registry/maven (with subdomain isolation enabled set
+    https://maven.<host>/<owner>/<repo> instead).
+  default: >-
+    {%- if github_host == 'github.com' -%}
+    https://maven.pkg.github.com/{{ github_org | lower }}/{{ project_name }}
+    {%- elif github_host.endswith('.ghe.com') -%}
+    https://maven.{{ github_host }}/{{ github_org | lower }}/{{ project_name }}
+    {%- else -%}
+    https://{{ github_host }}/_registry/maven/{{ github_org | lower }}/{{ project_name }}
+    {%- endif -%}
+
 group_id:
   type: str
   help: "Maven groupId / Java package prefix (lowercase, dot-separated)."

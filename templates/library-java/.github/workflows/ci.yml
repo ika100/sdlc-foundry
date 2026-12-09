@@ -89,7 +89,7 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read
-      packages: write   # deploy to maven.pkg.github.com; the only write permission in this workflow
+      packages: write   # deploy to the host's GitHub Packages Maven registry; the only write permission in this workflow
       id-token: write      # the OIDC token the build provenance is signed with (#966)
       attestations: write  # store the provenance attestation
     steps:
