@@ -16,6 +16,21 @@ if [ $# -eq 2 ]; then [ "$2" = "--dry-run" ] || usage; dry_run=1; fi
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.+][0-9A-Za-z.+-]+)?$ ]] || usage
 version="${tag#v}"
 
+# This template publishes to github.com's registry (nuget.pkg.github.com) only: a repo on another host (GitHub Enterprise Cloud or
+# Server) would build and then get a 401, so it stops here (#1360).
+host="${GITHUB_SERVER_URL:-}"
+if [ -z "$host" ]; then
+  host=$(git remote get-url origin 2>/dev/null || true)
+fi
+host="${host#*://}"; host="${host#*@}"; host="${host%%[:/]*}"
+host=$(printf '%s' "$host" | tr '[:upper:]' '[:lower:]')
+case "$host" in
+  github.com|"") ;;
+  *) echo "publish: the repo lives on $host, but this template publishes to github.com's GitHub Packages (nuget.pkg.github.com); nothing was published" >&2
+     echo "fix: publish from a github.com repo, or change scripts/publish.sh and the registry in the project to $host's own registry" >&2
+     exit 1 ;;
+esac
+
 projects=(src/*/*.csproj)
 if [ ${#projects[@]} -ne 1 ] || [ ! -f "${projects[0]}" ]; then
   echo "publish: expected exactly one project under src/, found: ${projects[*]}; nothing was published" >&2

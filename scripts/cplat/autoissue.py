@@ -11,6 +11,7 @@ Specs 091 and 092 reuse this module with the kinds `smoke` and `alert`.
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import datetime
 import fcntl
 import json
@@ -50,6 +51,7 @@ EXTRA_LABELS = {
 }
 DEFAULT_REPO = "ika100/sdlc-foundry"
 _OFF_VALUES = {"off", "0", "false", "no"}
+_HOST: contextvars.ContextVar[str | None] = contextvars.ContextVar("autoissue_host", default=None)   # GH_HOST of the target
 _CALL_S = 10.0
 
 
@@ -255,6 +257,8 @@ def gh(args: list[str], *, input: str | None = None, timeout: float = 10.0, toke
     kw: dict = {}
     if token:
         kw["env"] = {**{k: v for k, v in os.environ.items() if k != "GITHUB_TOKEN"}, "GH_TOKEN": token}
+    if _HOST.get():                  # the platform repository: on its host, not origin's GitHub Enterprise host (#1361)
+        kw["env"] = {**kw.get("env", os.environ), "GH_HOST": _HOST.get()}
     try:
         p = subprocess.run(["gh", *args], input=input, capture_output=True, text=True, timeout=timeout, check=False, **kw)
         return p.returncode, p.stdout, p.stderr
@@ -542,7 +546,17 @@ def _off_lines(draft: Draft, repo: str) -> list[str]:
 
 def _file(draft: Draft, run_id: str | None, timeout: float, cap: int, window: float,
           cap_count: Callable[[str, float], int] | None = None) -> tuple[Outcome, str]:
-    """(outcome, pending reason). May raise; `file` turns that into pending."""
+    """(outcome, pending reason). May raise; `file` turns that into pending. An issue for the platform repository is filed
+    on the platform's host (#1361); another target keeps gh's host."""
+    host = _HOST.set(core.PLATFORM_HOST if (draft.repo or default_repo()) == DEFAULT_REPO else None)
+    try:
+        return _file_on(draft, run_id, timeout, cap, window, cap_count)
+    finally:
+        _HOST.reset(host)
+
+
+def _file_on(draft: Draft, run_id: str | None, timeout: float, cap: int, window: float,
+             cap_count: Callable[[str, float], int] | None = None) -> tuple[Outcome, str]:
     repo = draft.repo or default_repo()
     sig = draft.signature
     if not enabled():

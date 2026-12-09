@@ -20,6 +20,7 @@ import ship
 import stopgate
 import spec as specmod
 import waits
+import core
 from core import PlatformError, run
 
 PHASES = ["plan", "publish", "repos", "complete", "done"]
@@ -32,8 +33,8 @@ PASSED = ("passed", "pinned", "done-before")   # pinned: in the joint dev PR (sp
 def slug(repo: Path) -> str | None:
     """owner/name from the configured origin URL (not `get-url`, which applies `insteadOf` rewrites)."""
     url = run(["git", "config", "--get", "remote.origin.url"], cwd=repo, check=False).stdout.strip()
-    m = re.search(r"github\.com[:/]+([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url)
-    return f"{m.group(1)}/{m.group(2)}" if m else runs.repo_slug(repo)
+    found = core.parse_remote(url)             # any GitHub host (#1358)
+    return found[1] if found else runs.repo_slug(repo)
 
 
 # ---------------- state file ----------------

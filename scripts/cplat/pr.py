@@ -29,11 +29,11 @@ import datetime as dt
 from core import PlatformError, run
 
 
-def url_of(pr: str, slug: str | None) -> str:
+def url_of(pr: str, slug: str | None, repo: Path | None = None) -> str:
     if pr.startswith("https://"):
         return pr
     if slug:
-        return f"https://github.com/{slug}/pull/{pr.lstrip('#')}"
+        return f"{core.web_url(slug, repo)}/pull/{pr.lstrip('#')}"    # the host of origin, else GH_HOST (#1358)
     return pr.lstrip("#")
 
 
@@ -78,7 +78,7 @@ def wait(repo: Path, pr: str, merge: bool, timeout: float, interval: float, queu
     if own:
         runs.finish(own, "done" if ok else "failed", fields={"pr_wait": section})
     if merge and ok:    # spec 158: merged now or found merged; a plain wait posts nothing
-        lines = [*lines, *milestones.pr_merged(repo, url_of(pr, slug))]
+        lines = [*lines, *milestones.pr_merged(repo, url_of(pr, slug, repo))]
     return ok, lines
 
 
@@ -183,7 +183,7 @@ def main(argv: list[str]) -> int:
         return _open(ns)
     command = f"cplat pr wait {ns.pr}{' --merge' if ns.merge else ''}"
     with waits.running(command, Path.cwd()):
-        ok, lines = wait(Path(ns.repo).resolve(), url_of(ns.pr, ns.slug), ns.merge, ns.timeout, ns.interval, ns.queue_timeout, ns.slug, mode=land_merge.CATCH_UP)
+        ok, lines = wait(Path(ns.repo).resolve(), url_of(ns.pr, ns.slug, Path(ns.repo).resolve()), ns.merge, ns.timeout, ns.interval, ns.queue_timeout, ns.slug, mode=land_merge.CATCH_UP)
     print("\n".join(lines))
     return 0 if ok else 1
 

@@ -231,8 +231,14 @@ def _group(title: str, count: int, width: int, add: str) -> str:
             f' <span class="count">{count}</span>{add}</th></tr>')
 
 
-def _repo_link(repo: str) -> str:
-    return f'<a href="https://github.com/{esc(repo)}" target="_blank" rel="noopener noreferrer">{esc(repo)}</a>' if repo else "\u2013"
+def _host(ctx: Any) -> str:
+    """The GitHub host of the system's repos: that of the console repo's origin (#1358)."""
+    import core  # noqa: PLC0415
+    return core.gh_host(getattr(ctx, "repo_dir", None))
+
+
+def _repo_link(repo: str, host: str | None = None) -> str:
+    return f'<a href="https://{esc(host or "github.com")}/{esc(repo)}" target="_blank" rel="noopener noreferrer">{esc(repo)}</a>' if repo else "\u2013"
 
 
 def _grid(ctx: Any, status: Mapping, model: Mapping) -> str:
@@ -258,7 +264,7 @@ def _grid(ctx: Any, status: Mapping, model: Mapping) -> str:
         cut_env = _cut_env(row, envs)
         tds = "".join(_cell(ctx, row, e, i, rules, down, repos.get(name) or name, pieces, cut_env) for i, e in enumerate(envs))
         rows.append(f'<tr class="node" data-component="{esc(name)}"><th scope="row">{_node("component", name, str(row.get("type") or c.get("type") or ""))}</th>{tds}</tr>')
-        facts = [("Repo", _repo_link(repos.get(name, ""))), ("Provides", _names(c.get("provides")) or "nothing"),
+        facts = [("Repo", _repo_link(repos.get(name, ""), _host(ctx))), ("Provides", _names(c.get("provides")) or "nothing"),
                  ("Consumes", _names(c.get("consumes")) or "nothing"), ("Uses", _names(c.get("uses")) or "nothing")]
         buttons = (_opener("api", "Change APIs", name, component=name)
                    + _opener("component", "Remove", name, action="remove", component=name))

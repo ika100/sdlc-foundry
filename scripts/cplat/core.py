@@ -293,6 +293,7 @@ def git_dir(repo: Path | str) -> Path | None:
 
 
 GITHUB_HOST = "github.com"
+PLATFORM_HOST = GITHUB_HOST   # the host of the platform's own repository (feedback, automatic issues), whatever origin's is (#1361)
 # a remote URL on any GitHub host (#1338, #1348): https://host/owner/name(.git), ssh://git@host[:port]/owner/name,
 # git@host:owner/name; a local path or file:// URL does not match
 _REMOTE_URL = re.compile(r"^(?:[a-z][a-z0-9+.-]*://)?(?:[^@/\s]+@)?([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::\d+)?[:/]+"
@@ -321,6 +322,33 @@ def origin_remote(repo: Path | str | None) -> tuple[str, str] | None:
     return parse_remote(url)
 
 
+_WEB_URL = re.compile(r"^https?://([^/\s@]+@)?([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::\d+)?/([\w.-]+)/([\w.-]+?)(?:\.git)?(?:[/?#]|$)", re.I)
+
+
+def parse_web_url(url: str | None) -> tuple[str, str] | None:
+    """(host, owner/name) of a web URL into a repository on any GitHub host, such as https://<host>/<owner>/<name>/pull/3
+    or .../issues/7 or .../actions/runs/9 (#1358), else None."""
+    m = _WEB_URL.match((url or "").strip())
+    return (m.group(2).lower(), f"{m.group(3)}/{m.group(4)}") if m else None
+
+
+def url_slug(url: str | None) -> str | None:
+    """owner/name of a web URL into a repository on any GitHub host (#1358), else None."""
+    found = parse_web_url(url)
+    return found[1] if found else None
+
+
+def gh_repo(slug: str, host: str | None) -> str:
+    """The `gh -R` value for `slug` on `host`: HOST/OWNER/NAME, so gh does not look it up on its default host (#1361);
+    the bare slug on github.com or without a host."""
+    return f"{host}/{slug}" if host and host != GITHUB_HOST else slug
+
+
+def user_gh_host() -> str | None:
+    """GH_HOST as the user set it; None when unset or set by `origin_gh_host` for the repo being read (#1361)."""
+    return None if _ORIGIN_GH_HOST else ((os.environ.get("GH_HOST") or "").strip().lower() or None)
+
+
 def gh_host(repo: Path | str | None = None) -> str:
     """The GitHub host: of `repo`'s origin, else GH_HOST, else github.com."""
     found = origin_remote(repo)
@@ -332,6 +360,9 @@ def web_url(slug: str, repo: Path | str | None = None, host: str | None = None) 
     return f"https://{host or gh_host(repo)}/{slug}"
 
 
+_ORIGIN_GH_HOST = False   # GH_HOST is the one `origin_gh_host` set, not the user's
+
+
 @contextlib.contextmanager
 def origin_gh_host(repo: Path | str | None):
     """GH_HOST set to the host of `repo`'s origin while inside, when that host is not github.com and GH_HOST is unset: then
@@ -340,11 +371,13 @@ def origin_gh_host(repo: Path | str | None):
     if not found or found[0] == GITHUB_HOST or os.environ.get("GH_HOST"):
         yield
         return
-    os.environ["GH_HOST"] = found[0]
+    global _ORIGIN_GH_HOST
+    os.environ["GH_HOST"], _ORIGIN_GH_HOST = found[0], True
     try:
         yield
     finally:
         os.environ.pop("GH_HOST", None)
+        _ORIGIN_GH_HOST = False
 
 
 def install_hint(tool: str) -> str | None:

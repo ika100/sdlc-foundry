@@ -799,6 +799,7 @@ def test_diff(root: Path, base: str, files: list[str], *, red: str | None = None
     import subprocess
     import testdiff_select
     frozen = None
+    explicit = bool(files)
     if not files:
         frozen = testdiff_select.frozen_files(root, red or base, base, judged_specs(root))
         if frozen is not None:
@@ -828,11 +829,15 @@ def test_diff(root: Path, base: str, files: list[str], *, red: str | None = None
                  and set(AC_ANY.findall((root / f).read_text(errors="ignore"))) & ids and not created_by_plan(f)]
     out = {}
     texts: dict[str, tuple[str, str]] = {}
+    import testdiff_added                                  # spec 230: added tests, a new test file in the fallback
+    active = {i for s in judged_specs(root) for i in s.active_acs()}
+    fallback = frozen is None and not explicit
     for f in files:
         old = subprocess.run(["git", "-C", str(root), "show", f"{base}:{f}"], capture_output=True, text=True)
         new = (root / f).read_text() if (root / f).is_file() else ""
         if old.returncode != 0 or not new:
-            out[f] = (False, "new or deleted file")
+            made = testdiff_added.judge_new(new, f, active) if fallback and new else None
+            out[f] = (True, made) if made else (False, "new or deleted file")
             continue
         lint = suppression_only(old.stdout, new, f)        # spec 160: before formatting, as a comment can be formatting
         if lint[0] or lint[1]:
@@ -841,7 +846,13 @@ def test_diff(root: Path, base: str, files: list[str], *, red: str | None = None
             import testdiff_neutral                        # spec 205: comments, docstrings, static imports change no assertion
             fmt = formatting_only(old.stdout, new, f)
             why = testdiff_neutral.judge(old.stdout, new, f)
-            out[f] = (True, why) if why else fmt
+            if why:
+                out[f] = (True, why)
+            elif fmt[0]:
+                out[f] = fmt
+            else:
+                added = testdiff_added.judge(old.stdout, new, f, active)
+                out[f] = (True, added) if added else fmt
         texts[f] = (old.stdout, new)
     approved = _approvals(root, base)
     for f, (ok, _) in out.items():
@@ -1899,6 +1910,13 @@ def main(argv: list[str]) -> int:
     if ns.cmd == "test-diff" and (base := frozen_base(root, ns.base)) != ns.base:
         print(f"base: {base[:7]}, where the red-tests unit ended (spec 169), not {ns.base[:7]}")
         ns.base = base
+    if ns.cmd == "test-diff" and (ns.approve is not None or ns.tighten is not None):
+        # spec 230: added tests need no record, so --approve/--tighten on such files records nothing and just reports them
+        named = list(ns.approve or ns.tighten or ns.files)
+        verdicts = test_diff(root, ns.base, named) if named else {}
+        if verdicts and all(ok and why.startswith("added test") for ok, why in verdicts.values()):
+            ns.approve = ns.tighten = None
+            ns.files = named
     if ns.cmd == "test-diff" and ns.approve is not None:
         if not ns.approve:
             print("ERROR: --approve needs the files the user approved", file=sys.stderr)

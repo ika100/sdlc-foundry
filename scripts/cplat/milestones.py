@@ -71,7 +71,8 @@ def _call(args: list[str], cwd: Path, issue_end: float | None = None) -> str:
     if min(step_left, issue_left) <= 0:
         raise _Skip(STEP_MSG if step_left <= 0 else f"timed out after {ISSUE_LIMIT_S:g}s")
     try:
-        rc, out, err = gh(args, cwd=cwd, timeout=min(step_left, issue_left))
+        with core.origin_gh_host(cwd):        # `gh api repos/<owner>/<name>` reaches origin's GitHub Enterprise host (#1358)
+            rc, out, err = gh(args, cwd=cwd, timeout=min(step_left, issue_left))
     finally:
         _spent += max(0.0, clock() - now)
     if rc != 0:
@@ -227,18 +228,22 @@ def summary_lines(body: str, title: str) -> tuple[str, str]:
 
 
 def pr_merged(repo: Path, pr: str) -> list[str]:
-    number = re.search(r"(\d+)\s*$", str(pr))
     try:
         info = json.loads(_call(["pr", "view", str(pr), "--json", "number,url,title,body"], repo))
-        slug = re.search(r"github\.com/([^/]+/[^/]+)/pull/", info["url"]).group(1)
-        issues = closing_issues(info.get("body", ""))
-        if not issues:
-            return []
+    except Exception as e:  # noqa: BLE001
+        # the PR could not be read, so its issues are unknown: the note names the PR, not as an issue number (#1358)
+        return [f"note: issue comment skipped: PR {str(pr).rsplit('/', 1)[-1].lstrip('#')} pr-merged: {_why(e)}"]
+    issues = closing_issues(info.get("body", ""))
+    if not issues:
+        return []
+    try:
+        slug = core.url_slug(info["url"])          # any GitHub host, a GitHub Enterprise one too (#1358)
+        if not slug:
+            raise _Skip(f"no repository in the PR URL {info['url']!r}")
         changed, why = summary_lines(info.get("body", ""), info.get("title", ""))
         body = "\n".join([f"Merged: {info['url']}", "", f"- **Changed:** {changed}", f"- **Why:** {why}", "",
                           "Ships with the next release; you will hear here when it does.", "",
                           _marker("pr-merged", str(info["number"]))])
         return post(repo, slug, issues, "pr-merged", str(info["number"]), body)[0]
     except Exception as e:  # noqa: BLE001
-        # the PR could not be read, so its issues are unknown: the note names the PR
-        return [f"note: issue comment skipped: #{number.group(1) if number else pr} pr-merged: {_why(e)}"]
+        return _tracked_notes(issues, "pr-merged", e)

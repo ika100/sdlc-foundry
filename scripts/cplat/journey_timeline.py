@@ -35,7 +35,7 @@ _WAIT_ROWS: list[tuple[str, str | None]] = [
      r"|\bgh\s+pr\s+checks\b.*--watch\b", None),
 ]
 _LAND = re.compile(r"\bcplat\s+(system|component)\s+ship\s+land\b")
-_MERGED = re.compile(r"\bmerged:?\s+(https://github\.com/[\w.-]+/[\w.-]+/pull/\d+)")
+_MERGED = re.compile(r"\bmerged:?\s+(https://[\w.-]+(?::\d+)?/[\w.-]+/[\w.-]+/pull/\d+)")   # any GitHub host (#1358)
 _RESUMES = re.compile(r"WAIT: (?!the checks)|resumes after the merge")   # stopped after a merge; the next call goes on
 _LOOP = re.compile(r"\bsleep \d|\buntil |\bwhile true")
 _LOOP_AROUND = re.compile(r"\bgh |\bcplat ")

@@ -49,6 +49,14 @@ Feature work is specified where the code lives: `/component:spec` in component r
 
 Guide: [docs/CLUSTERS.md](https://github.com/ika100/sdlc-foundry/blob/main/docs/CLUSTERS.md) in the platform repo.
 
+## Claude Code plugins
+
+**Install the plugins once.** `.claude/settings.json` only enables them: a plugin installed at project scope for another directory does not count here, and without them `cplat` is not on the PATH and the slash commands are missing. Install them once at user scope (it leaves `.claude/settings.json` as it is; first `claude plugin marketplace add ika100/sdlc-foundry` when `claude plugin marketplace list` lacks it), then start a new Claude Code session; `cplat component ready` confirms them:
+
+```bash
+for p in cluster platform issue shared; do claude plugin install "$p@sdlc-foundry"; done
+```
+
 ## Where your additions go
 
 Updates (`/platform:update`) overwrite the skeleton files below. Put your own work next to them, where an update keeps it:

@@ -40,8 +40,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def origin(repo: Path) -> tuple[str | None, str | None]:
     url = run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).stdout.strip()
-    m = re.search(r"github\.com[:/]([^/]+)/(.+?)(?:\.git)?$", url)
-    return (m.group(1), m.group(2)) if m else (None, None)
+    found = core.parse_remote(url)             # any GitHub host (#1358)
+    if not found:
+        return None, None
+    owner, name = found[1].split("/", 1)
+    return owner, name
 
 
 def readme_line(repo: Path) -> str | None:

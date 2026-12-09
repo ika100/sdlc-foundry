@@ -112,10 +112,10 @@ def argo_state(context: str | None) -> dict[str, str]:
 def pin_prs(repo: Path) -> dict[str, str]:
     """Spec 062: open pin/dev-<service>-<sha7> PRs in the gitops-app repo -> "#<n> sha-<sha7>" per service."""
     url = sh(["git", "-C", str(repo), "remote", "get-url", "origin"]) or ""
-    m = re.search(r"github\.com[:/](.+?)(?:\.git)?$", url)
-    if not m:
+    found = core.parse_remote(url)             # any GitHub host, -R names it (#1358)
+    if not found:
         return {}
-    out = sh(["gh", "pr", "list", "-R", m.group(1), "--state", "open", "--json", "number,headRefName", "--limit", "100"])
+    out = sh(["gh", "pr", "list", "-R", core.gh_repo(found[1], found[0]), "--state", "open", "--json", "number,headRefName", "--limit", "100"])
     found: dict[str, str] = {}
     for pr in json.loads(out) if out else []:
         m = re.match(r"pin/dev-(.+)-([0-9a-f]{7})$", pr.get("headRefName", ""))

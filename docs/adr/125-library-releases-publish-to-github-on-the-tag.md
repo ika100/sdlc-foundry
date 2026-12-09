@@ -49,3 +49,17 @@ GitHub Free gives every owner the GitHub Packages registries for npm, Maven and 
   same for every ecosystem, only the build, the version source and the upload differ.
 - PyPI, npmjs.org, Maven Central and nuget.org are not used; a public registry would be a new `registry` value.
 - Packages carry a build provenance attestation (`actions/attest-build-provenance` in the `publish` job, which also gets `id-token: write` and `attestations: write`; #966). They are not otherwise signed. A private repo needs GitHub Enterprise for attestations (ADR-019).
+
+## Note (GitHub Enterprise hosts, #1360)
+
+The GitHub Packages publish needs github.com, or GitHub Enterprise Server with the Maven registry: the `publish` job's
+`GITHUB_TOKEN` is valid only on the repo's own host (github.com's registry answers 401), and GitHub Enterprise Cloud with
+data residency (`*.ghe.com`) offers no Maven registry at all (its `maven.<sub>.ghe.com` answers 400 to everything). The
+`library-java` template asks `github_host` (`cplat component new` fills it from `GH_HOST`, `/platform:update` from origin's
+host) and derives `maven_registry`: `maven.pkg.github.com` on github.com, `<host>/_registry/maven` on GitHub Enterprise
+Server (`maven.<host>` with subdomain isolation, set by `--data maven_registry=…`), none on `*.ghe.com`. `pom.xml`'s
+`<url>` and `<scm>` name the host. On `*.ghe.com` `scripts/publish.sh` builds the same jars and attaches them and the POM
+to the tag's GitHub release, so the `publish` job also holds `contents: write`. Elsewhere it accepts only the host's
+registry, refuses in CI one of another host before building, and on a failed deploy prints the HTTP status, a probe of
+the registry with its response, and a hint. The npm and NuGet templates still publish to github.com's registries only;
+their `publish.sh` stops before building on another host.

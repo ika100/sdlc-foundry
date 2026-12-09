@@ -727,7 +727,7 @@ def test_test_diff_still_flags_a_new_test_file_no_task_lists(tmp_path, monkeypat
     _committed_repo(tmp_path)
     monkeypatch.setattr(spec, "test_globs", lambda shape: ["tests/*"])
     _add(tmp_path, "tests/test_y.py", "def test_y():  # AC-007.1\n    pass\n")
-    assert spec.test_diff(tmp_path, "HEAD", []) == {"tests/test_y.py": (False, "new or deleted file")}
+    assert spec.test_diff(tmp_path, "HEAD", []) == {"tests/test_y.py": (True, "added test file: test_y")}   # AC-230.6
 
 
 def test_test_diff_never_selects_docs_even_under_broad_globs(tmp_path, monkeypatch):

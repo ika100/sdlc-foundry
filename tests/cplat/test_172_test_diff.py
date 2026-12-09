@@ -111,7 +111,7 @@ def test_without_a_red_tests_commit_the_old_selection_and_one_note_apply_ac_172_
     out = spec.test_diff(root, base, [], notes=notes)
     assert notes == [fallback_line(base)]
     assert set(out) == {"tests/test_new.py", "tests/test_other.py"}      # changed test files naming a criterion, as before
-    assert out["tests/test_new.py"] == (False, "new or deleted file")
+    assert out["tests/test_new.py"] == (True, "added test file: test_new")      # AC-230.6
 
 
 def test_the_cli_prints_the_fallback_line_before_the_files_ac_172_2(tmp_path, monkeypatch, capsys):  # AC-172.2
@@ -119,8 +119,8 @@ def test_the_cli_prints_the_fallback_line_before_the_files_ac_172_2(tmp_path, mo
     later_tests(root)
     rc, out = run_main(root, monkeypatch, capsys, base)
     lines = out.splitlines()
-    assert rc == 1 and lines[0] == fallback_line(base)
-    assert out.count("fallback:") == 1 and any(ln.startswith("tests/test_new.py: changed") for ln in lines[1:])
+    assert rc == 0 and lines[0] == fallback_line(base)      # AC-230.6: every file passes now
+    assert out.count("fallback:") == 1 and any(ln.startswith("tests/test_new.py: added test file") for ln in lines[1:])
 
 
 def test_a_red_tests_commit_before_the_given_base_means_fallback_ac_172_2(tmp_path):  # AC-172.2

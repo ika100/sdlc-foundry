@@ -509,7 +509,7 @@ def start(repo: Path, slug: str, cand, mode: str, slot: int, policy, *, filler: 
     unit_id = ds.next_unit(slug, cand.key)
     run_id = runs.start("dispatch", repo=slug, spec=cand.spec_id)
     if kind == "fix":
-        runs.set_section(run_id, "issue", {"repo": slug, "number": cand.number, "url": f"https://github.com/{slug}/issues/{cand.number}"})
+        runs.set_section(run_id, "issue", {"repo": slug, "number": cand.number, "url": f"{core.web_url(slug, repo)}/issues/{cand.number}"})
     runs.set_section(run_id, "dispatch", {"unit": unit_id, "kind": kind, "mode": mode, "branch": branch})
     draft_pr = (cand.pr or {}).get("number") if cand.pr and cand.pr.get("head") != branch else None
     unit = {"unit": unit_id, "item": cand.item, "key": cand.key, "kind": kind, "mode": mode, "branch": branch, "worktree": str(path),

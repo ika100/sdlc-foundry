@@ -162,6 +162,8 @@ def resolve(argv: list[str]) -> dict:
         if options and key not in options:
             raise PlatformError(f"template {entry['template']} has no option '{key}'", hint="options: " + ", ".join(options))
         data[key] = value
+    if "github_host" in options and "github_host" not in data:   # #1360: the registry and URLs of the host the repo goes to
+        data["github_host"] = core.gh_host()
     if python:
         data["module_name"] = name.replace("-", "_")
         data["python_version"] = ns.python or "3.12"
