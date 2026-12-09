@@ -149,6 +149,36 @@ def legacy_plugins() -> dict[str, str]:
     return _plugins_of(LEGACY_MARKETPLACE)
 
 
+def check_repo_plugins(repo: Path) -> list[dict]:
+    """#1345: the plugins the repo enables in .claude/settings.json or its shape's agents come from, that Claude Code does
+    not load there (an install for a parent folder does not count); [] when no install record says."""
+    import plugincheck
+    if not (repo / ".git").exists():
+        return []
+    keys = sorted(set(plugincheck.enabled(repo / plugincheck.SETTINGS)) | set(plugincheck.repo_agent_plugins(repo)))
+    gone = plugincheck.missing(repo, keys) if keys else None
+    if not gone:
+        return []
+    return [check(WARN, "plugins for this repo", f"enabled in {plugincheck.SETTINGS} or needed by the shape's agents, but not "
+                  f"installed for {repo}: {', '.join(gone)} (their commands arrive as plain text, their agents are not found)",
+                  plugincheck.install_hint(gone, repo))]
+
+
+def plugin_rows(repo: Path) -> list[dict]:
+    """check_plugins and, #1339, the plugins this repo needs but lacks as a warning, left out of "plugins not installed"."""
+    rows, repo_rows = check_plugins(), check_repo_plugins(repo)
+    named = {k.split("@")[0] for r in repo_rows for k in (r["fix"] or "").split() if "@" in k}
+    out = []
+    for r in rows:
+        if r["name"] == "plugins not installed" and named:
+            rest = [n for n in r["detail"].split(" (")[0].split(", ") if n not in named]
+            if not rest:
+                continue
+            r = check(OK, r["name"], ", ".join(rest) + " (this repo needs none of them; install the ones other shapes need)")
+        out.append(r)
+    return out + repo_rows
+
+
 def check_plugins() -> list[dict]:
     market = json.loads((PLATFORM_ROOT / ".claude-plugin" / "marketplace.json").read_text())
     avail = {p["name"]: p["version"] for p in market["plugins"]}
@@ -176,7 +206,7 @@ def check_plugins() -> list[dict]:
             out.append(check(FAIL, "plugin shared", f"not installed, but {', '.join(live)} need it: their commands call cplat, which shared provides",
                              f"claude plugin install shared@{MARKETPLACE}"))
     missing = sorted(set(avail) - set(have))
-    if missing:
+    if missing:   # #1339: plugin_rows turns those this repo needs into a warning
         out.append(check(OK, "plugins not installed", ", ".join(missing) + " (install the ones your shapes need)"))
     return out
 
@@ -1069,7 +1099,7 @@ def _all_checks(repo: Path, contexts: dict[str, str] | None = None) -> list[dict
     import doctor_packages
     import gates
     import notify_config
-    return [*check_tools(), *check_gh(), *check_docker(), *check_kube(), *check_kube_envs(repo), *check_plugins(), *check_platform_source(), *check_session(Path.cwd()), *check_migration(repo), *(check_repo(repo, contexts) if contexts else check_repo(repo)),
+    return [*check_tools(), *check_gh(), *check_docker(), *check_kube(), *check_kube_envs(repo), *plugin_rows(repo), *check_platform_source(), *check_session(Path.cwd()), *check_migration(repo), *(check_repo(repo, contexts) if contexts else check_repo(repo)),
             *gates.check_gates(repo), *check_gitops_token(repo), *doctor_packages.check_packages_token(repo),
             *check_service_repos_token(repo), *check_alerts_token(repo), check_run_store(), *check_retro_schedule(), *notify_config.doctor_checks()]
 

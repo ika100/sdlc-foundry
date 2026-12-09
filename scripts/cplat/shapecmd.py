@@ -33,10 +33,8 @@ def resolve(repo: Path) -> str | None:
     return det.stdout.strip() or None
 
 
-def route(repo: Path) -> dict:
-    shape = resolve(repo)
-    if not shape:
-        raise PlatformError("cannot determine the repo's shape", hint="ask the user which shape this is, or add a .copier-answers.yml (docs/ADOPTING.md)")
+def agents_for(shape: str) -> dict[str, str]:
+    """`{role: plugin:agent}` the /component:* orchestrators start for a shape of the registry."""
     entry = core.registry.get(shape)
     plugin = entry["plugin"]
     declared = core.registry.is_declared(entry)
@@ -51,7 +49,16 @@ def route(repo: Path) -> dict:
         agents["migrations"] = "svc:migrations"
     if entry.get("ux_designer"):
         agents["ux-designer"] = f"{plugin}:ux-designer"   # spec 219: the UX step of /component:plan
-    out = {"shape": shape, "plugin": plugin, "deployable": entry["deployable"], "library": entry["library"], "agents": agents}
+    return agents
+
+
+def route(repo: Path) -> dict:
+    shape = resolve(repo)
+    if not shape:
+        raise PlatformError("cannot determine the repo's shape", hint="ask the user which shape this is, or add a .copier-answers.yml (docs/ADOPTING.md)")
+    entry = core.registry.get(shape)
+    agents = agents_for(shape)
+    out = {"shape": shape, "plugin": entry["plugin"], "deployable": entry["deployable"], "library": entry["library"], "agents": agents}
     if shape == "gitops-app":
         out["unsupported"] = "/component:* commands do not apply to a gitops-app repo; use /system:spec, /component:add or /instance:promote"
     if shape == "cluster-gitops":
