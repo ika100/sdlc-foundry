@@ -320,3 +320,10 @@ def no_real_preflight_waits(monkeypatch):
 def no_plugin_check(monkeypatch):
     """#1342: the plugin pre-flight never reads the developer's installed_plugins.json; tests of it turn it back on."""
     monkeypatch.setenv("CPLAT_PLUGIN_CHECK", "off")
+
+
+@pytest.fixture(autouse=True)
+def no_system_ship_preflight(monkeypatch):
+    """#1371: `cplat system ship start` never reads the developer's Claude Code trust record or calls gh for secrets; its own
+    tests turn it back on."""
+    monkeypatch.setenv("CPLAT_SYSTEM_PREFLIGHT", "0")

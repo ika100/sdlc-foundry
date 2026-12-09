@@ -2,9 +2,10 @@
 
 Run in the gitops-app repo (`--repo DIR`, default `.`). State: <git dir>/cplat-app-ship.json (never committed).
 
-  cplat system ship start <spec> [--max N] [--context C] [--budget KEY=VALUE] [--until repos]
+  cplat system ship start <spec> [--max N] [--context C] [--budget KEY=VALUE] [--until repos] [--no-preflight]
                                                            refuse or begin/resume; prints phase, repo table and the next step
-                                                           (--until repos: stop done after the repos, before land; no cluster)
+                                                           (--until repos: stop done after the repos, before land; no cluster;
+                                                           #1371: first every repo's secrets, clone trust and package token)
   cplat system ship status [--json]                        the state and what the scheduler does next
   cplat system ship phase <plan|publish|repos|complete|done>
   cplat system ship publish [--timeout S]                  spec and plan on main: PR merged on green checks (nothing to do when they are)
@@ -396,6 +397,7 @@ def main(argv: list[str]) -> int:
                    help="replace a limit of the product's budget (ship defaults times the plan's repos; spec 102)")
     p.add_argument("--until", choices=state.UNTIL, default=None,
                    help="stop the run done after every repo passed, before land: no cluster needed (benchmarks, spec 156)")
+    p.add_argument("--no-preflight", action="store_true", help="skip the per-repo setup check (secrets, trust, package token; #1371)")
     p = sub.add_parser("status")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("phase")
@@ -473,7 +475,7 @@ def main(argv: list[str]) -> int:
         say(lines)
         return code
     if ns.cmd == "start":
-        st = state.start(repo, ns.spec, ns.max, ns.context, ns.budget, ns.until)
+        st = state.start(repo, ns.spec, ns.max, ns.context, ns.budget, ns.until, preflight=not ns.no_preflight)
         show(st)
         if st.get("joint") is False:
             import appship_joint
