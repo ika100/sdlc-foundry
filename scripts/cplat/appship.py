@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -518,6 +519,11 @@ def main(argv: list[str]) -> int:
             return 0
         if ns.rcmd == "resume":
             proc = appship_sched.resume_repo(repo, ns.id, ns.answer)
+            import appship_driver
+            drv = state.require_state(repo).get("driver")
+            if drv and os.environ.get(appship_driver.SWITCH) != "0" and not appship_driver.alive(drv.get("pid")):
+                print(f"{ns.id}: resumed with your answer (pid {proc['pid']}, log {proc['log']})")
+                return appship_driver.drive(repo)       # #1372: the driver ended while every repo left was held
             print(f"{ns.id}: resumed with your answer (pid {proc['pid']}, log {proc['log']}); next: cplat system ship next --wait")
             return 0
         st = state.require_state(repo)

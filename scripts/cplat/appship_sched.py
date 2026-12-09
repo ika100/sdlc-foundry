@@ -35,10 +35,11 @@ def _state_of(st: dict, repo_id: str) -> str:
 def next_action(gitops_dir: Path, st: dict) -> dict:
     """The `next --json` object: what starts now, what runs, what waits, what escalated, and the action."""
     plan = state.plan_repos(gitops_dir, st["spec"])
-    stopped = bool(st.get("escalated")) or any(_state_of(st, r["id"]) == "escalated" for r in plan)
     running = [r["id"] for r in plan if _state_of(st, r["id"]) == "running"]
     escalated = [r["id"] for r in plan if _state_of(st, r["id"]) == "escalated"]
     held = [i for i in escalated if st["repos"][i].get("held")]
+    # #1372: a held repo stops only the repos that depend on it (they wait for it); the others go on, as `HELD:` says
+    stopped = bool(st.get("escalated")) or any(i not in held for i in escalated)
     room = int(st.get("max") or state.DEFAULT_MAX) - len(running)
     start: list[dict] = []
     blocked: list[dict] = []
@@ -307,7 +308,8 @@ def _escalated_repo(gitops_dir: Path, repo_id: str, what: str, check_run: bool =
     st = state.require_state(gitops_dir)
     if not any(r["id"] == repo_id for r in state.plan_repos(gitops_dir, st["spec"])):
         raise PlatformError(f"'{repo_id}' is not a repo of the plan of {st['spec']}")
-    if check_run and st.get("escalated"):
+    held_only = st.get("held_stop") and (st.get("repos") or {}).get(repo_id, {}).get("held")
+    if check_run and st.get("escalated") and not held_only:
         raise PlatformError(f"the run of {st['spec']} is escalated: resume it with /system:ship {st['spec']}")
     cur = _state_of(st, repo_id)
     if cur != "escalated":
@@ -328,8 +330,17 @@ def hold_repo(gitops_dir: Path, repo_id: str) -> str:
 def resume_repo(gitops_dir: Path, repo_id: str, answer: str) -> dict:
     """Spec 186 (AC-186.2): start the escalated repo's ship again in its own session with the user's answer."""
     _escalated_repo(gitops_dir, repo_id, "resume", check_run=True)
+    st = state.require_state(gitops_dir)
+    run_id = None
+    if st.get("escalated"):                  # #1372: the run stopped only because every repo left was held: it goes on
+        run_id = runs.start("product-ship", repo=state.slug(gitops_dir), spec=st["spec"], resumes=st.get("run_id"))
 
     def change(s: dict) -> None:
+        if s.get("escalated"):
+            s.update(escalated=None, cause=None, recorded=False, run_id=run_id or s.get("run_id"))
+            s.pop("held_stop", None)
+            if s.get("driver"):
+                s["driver"]["starts"] = 0       # the driver ended on the escalation, not early: `drive` starts it as a first
         e = s["repos"][repo_id]
         e.setdefault("answers", []).append({"at": dt.datetime.now().isoformat(timespec="seconds"), "text": answer,
                                             "cause": e.get("cause"), "reason": e.get("reason"), "questions": e.get("questions")})
