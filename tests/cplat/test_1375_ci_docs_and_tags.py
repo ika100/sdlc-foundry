@@ -16,6 +16,7 @@ import pytest
 
 import core  # noqa: F401  (puts scripts/ on sys.path)
 import shapes  # noqa: E402
+from waiting import with_prelude
 
 ROOT = Path(__file__).resolve().parents[2]
 SERVICES = ["service-python", "service-go", "service-java", "service-typescript", "service-dotnet", "web-nextjs"]
@@ -227,7 +228,7 @@ def run_main_ci(tmp_path: Path, template: str, runs: list[list[dict]], job_doc: 
         (fix / f"runs-{i}.json").write_text(json.dumps({"workflow_runs": rs}))
     (fix / "jobs.json").write_text(json.dumps(job_doc))
     for name, text in (("curl", FAKE_CURL), ("sleep", "#!/bin/sh\nexit 0\n")):
-        (bin_ / name).write_text(text)
+        (bin_ / name).write_text(with_prelude(text))
         (bin_ / name).chmod((bin_ / name).stat().st_mode | stat.S_IEXEC)
     step = jobs(template)["main-ci"]["steps"][0]
     assert step["env"]["GH_TOKEN"] == "${{ github.token }}"
