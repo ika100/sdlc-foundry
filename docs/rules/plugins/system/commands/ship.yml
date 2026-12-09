@@ -51,6 +51,10 @@ rules:
     text: "`driver: off`, or to answer the questions of an `ESCALATED:` (`cplat system ship start <spec>`, then `CPLAT_SYSTEM_DRIVER=0 cplat system ship drive`): read `${CLAUDE_PLUGIN_ROOT}/references/ship-loop.md` and follow it, because the driver never asks."
     class: practice
     source: spec 216
+  - id: R41
+    text: "always ask the person at once (AskUserQuestion: a question per `ask:`, Recommended first), run `resume:` with the reply, wait again, so that no repo idles held."
+    class: practice
+    source: "#1210"
   - id: R13
     text: "The shape must be `gitops-app`."
     class: retired

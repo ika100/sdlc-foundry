@@ -62,7 +62,7 @@ class Conflict(PlatformError):
 
 def slug_of(repo: Path, url: str) -> str:
     """owner/name of the pull request's repo: from its URL, else the repo's origin."""
-    m = re.match(r"https://github\.com/([^/]+/[^/]+)/pull/", url or "")
+    m = re.match(r"https://[^/\s]+/([^/]+/[^/]+)/pull/", url or "")
     return m.group(1) if m else dispatch_state.slug_of(repo)
 
 
@@ -127,7 +127,7 @@ def _drop_claim(slug: str) -> None:
 
 def _pr_url(slug: str, who: str) -> str:
     m = re.match(r"pr (\d+)", who)
-    return f"https://github.com/{slug}/pull/{m.group(1)}" if m else who
+    return f"{core.web_url(slug)}/pull/{m.group(1)}" if m else who
 
 
 def _acquire(lock, slug: str, timeout: float, interval: float, stats: LandStats,

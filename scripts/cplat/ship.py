@@ -257,10 +257,20 @@ def _resume_step(repo: Path, st: dict, step: str) -> None:
         save_state(repo, st)
 
 
+def _plugins_ready(repo: Path) -> None:
+    """#1342: refuse when a plugin the shape's agents come from is not installed for this repo (no record: no check)."""
+    import plugincheck
+    keys = plugincheck.repo_agent_plugins(repo)
+    if keys and (gone := plugincheck.missing(repo, keys)):
+        raise PlatformError(f"plugins missing: {', '.join(gone)} (this shape's agents come from them) are not installed for {repo}",
+                            hint=plugincheck.install_hint(gone, repo))
+
+
 def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, product: Path | None = None,
           budget_options: list[str] | dict | None = None, *, detach: bool = False) -> dict:
     import shapecmd
     shape = shapecmd.resolve(repo)             # spec 123: a declaration error stops here, before any state changes
+    _plugins_ready(repo)                       # #1342: a missing agent plugin stops here too, before any state changes
     options = budget.parse_options(budget_options)
     link = product_link(product) if product else None
     sp = specmod.find(repo, ref)
@@ -2114,8 +2124,8 @@ def deploy(repo: Path, timeout: float, interval: float, context: str | None,
 
 def service_slug(repo: Path) -> str:
     url = run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).stdout.strip()
-    m = re.search(r"github\.com[:/](.+?)(?:\.git)?$", url)
-    return m.group(1) if m else repo.name
+    found = core.parse_remote(url)    # any GitHub host (#1338)
+    return found[1] if found else repo.name
 
 
 def main_ci(repo: Path, sha: str) -> tuple[str, list[tuple[str, str]]]:
