@@ -33,6 +33,9 @@ def escalated_lines(st: dict) -> list[str]:
             lines.append(f"{rid}: question: {q['text']} ({suggested})")
     lines += appship_report.state_table(st)
     lines += [f"log: {(st.get('driver') or {}).get('log') or '-'}", f"resume it with /system:ship {spec}"]
+    if st.get("held_stop"):                  # #1372: or answer a held repo, which keeps the answer for its next session
+        lines += [f"or: cplat system ship repo resume {rid} --answer '<the answer or what changed>'"
+                  for rid, r in (st.get("repos") or {}).items() if r.get("state") == "escalated" and r.get("held")]
     return lines
 
 
@@ -42,9 +45,10 @@ def held_lines(st: dict, ids: list[str]) -> list[str]:
     the suggested answers as the driver words them, so that the coordinator asks at once and resumes without composing."""
     lines: list[str] = []
     resumes: list[str] = []
+    after = "nothing else can go on until you answer" if st.get("escalated") else "the other repos go on"
     for rid in ids:
         r = st["repos"][rid]
-        lines.append(f"HELD: {rid}: {r.get('reason') or '-'} (cause {r.get('cause') or 'unknown'}); the other repos go on")
+        lines.append(f"HELD: {rid}: {r.get('reason') or '-'} (cause {r.get('cause') or 'unknown'}); {after}")
         qs = appship_sched.questions_of(r.get("reason") or "", r.get("questions"))
         for q in qs:
             suggested = f"suggested: {q['suggested']}" if q.get("suggested") else "no suggestion"
@@ -61,7 +65,7 @@ def held_lines(st: dict, ids: list[str]) -> list[str]:
 def _new_holds(gitops: Path, st: dict | None) -> list[str]:
     """The repos held for the person that no wait reported yet; marks them reported (`held_seen`), so that the next
     wait goes on waiting for the others instead of returning the same hold again."""
-    if not st or st.get("escalated"):
+    if not st or (st.get("escalated") and not st.get("held_stop")):      # #1372: a run stopped on held repos still asks
         return []
     new = [i for i, r in (st.get("repos") or {}).items()
            if r.get("state") == "escalated" and r.get("held") and not r.get("held_seen")]
@@ -109,6 +113,8 @@ def _result(st: dict | None, prog: dict | None, gitops: Path) -> tuple[int, list
     if kind == "stopped":
         return 1, [f"STOPPED: {end.get('line')}"]
     assert st is not None
+    if st.get("held_stop") and (held := _new_holds(gitops, st)):     # #1372: `repo resume` takes the answer, the run goes on
+        return 1, held_lines(state.load_state(gitops) or st, held)
     if st.get("escalated"):
         return 1, escalated_lines(st)
     if kind == "entry":

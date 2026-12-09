@@ -62,13 +62,27 @@ def test_a_new_hold_of_the_same_repo_is_news_again(dw, tick, monkeypatch):
 
 
 def test_an_escalated_run_is_still_reported_as_escalated(dw, tick, monkeypatch):
-    """Once nothing runs, the driver escalates the run: the wait answers `ESCALATED:` as before, not `HELD:`."""
+    """A run escalated for another reason (here a stuck driver, `--cause environment`) answers `ESCALATED:`, not `HELD:`."""
+    sim = Sim(dw, monkeypatch)
+    put_driver(dw, sim, alive=False)
+    hold(dw)
+    app(dw, "escalate", "TIMEOUT: no driver step", "--cause", "environment")
+    r = app(dw, "wait")
+    assert r.rc == 1 and r.out.startswith("ESCALATED:") and "HELD:" not in r.out
+
+
+def test_a_run_stopped_on_an_unreported_hold_reports_the_hold(dw, tick, monkeypatch):
+    """#1372: the driver escalates the run right after `repo hold` when nothing else can go on; the wait still answers `HELD:`
+    with a `resume:` that works, and once the hold is reported, `ESCALATED:` names that resume as well."""
     sim = Sim(dw, monkeypatch)
     put_driver(dw, sim, alive=False)
     hold(dw)
     app(dw, "escalate", "git checkout denied in the worktree")
     r = app(dw, "wait")
-    assert r.rc == 1 and r.out.startswith("ESCALATED:") and "HELD:" not in r.out
+    assert r.rc == 1 and r.out.startswith("HELD: shop-api: ") and "nothing else can go on until you answer" in r.out
+    again = app(dw, "wait")
+    assert again.rc == 1 and again.out.startswith("ESCALATED:")
+    assert "or: cplat system ship repo resume shop-api --answer " in again.out
 
 
 def test_the_state_records_the_reported_hold(dw, tick, monkeypatch):
