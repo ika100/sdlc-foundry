@@ -316,6 +316,7 @@ def complete(repo: Path, timeout: float) -> tuple[bool, list[str]]:
     if appship_joint.needs_land(st):
         raise PlatformError(f"the dev PR {st['joint_pr']} has not landed yet", hint="cplat system ship land")
     _guard_clean(repo, [])
+    plan_stale = _plan_older_than_spec(repo, sid)   # before the done commit touches both
     branch = f"docs/done-{sid}"
     _switch(repo, branch)
     sp = specmod.find(repo, sid)
@@ -346,7 +347,16 @@ def complete(repo: Path, timeout: float) -> tuple[bool, list[str]]:
     state.set_phase(repo, "done")
     st = state.require_state(repo)
     runs.set_section(st.get("run_id"), "decisions", appship_report.decision_count(st))   # spec 141 (AC-141.3)
-    return True, appship_report.final_report(st, str(sp.meta.get("title") or sid), steps)
+    return True, appship_report.final_report(st, str(sp.meta.get("title") or sid), steps, plan_stale)
+
+
+def _plan_older_than_spec(repo: Path, sid: str) -> bool:
+    """#1370: the spec was committed after the plan (an amendment mid-run), so the plan's human steps may be out of date."""
+    def last(path: str) -> int:
+        out = run(["git", "log", "-1", "--format=%ct", "--", path], cwd=repo, check=False).stdout.strip()
+        return int(out) if out.isdigit() else 0
+    plan = last(f"docs/plan/{sid}.md")
+    return bool(plan) and last(f"docs/specs/{sid}/spec.md") > plan
 
 
 # ---------------- CLI ----------------

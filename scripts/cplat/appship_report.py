@@ -47,7 +47,8 @@ def decision_count(st: dict) -> int:
     return sum(len(r.get("decisions") or []) + len(r.get("answers") or []) for r in (st.get("repos") or {}).values())
 
 
-def final_report(st: dict, title: str, product_steps: list[str] | None = None) -> list[str]:
+def final_report(st: dict, title: str, product_steps: list[str] | None = None, plan_stale: bool = False) -> list[str]:
+    """`plan_stale`: the spec changed after the plan was last written, so the plan's human steps may be replaced (#1370)."""
     out = [f"## Shipped: {st['spec']} — {title}", "",
            "| Repo | Repo spec | PR | CI rounds | dev | Argo | Smoke (dev) |", "|---|---|---|---|---|---|---|"]
     steps: list[str] = []
@@ -70,7 +71,8 @@ def final_report(st: dict, title: str, product_steps: list[str] | None = None) -
     if st.get("joint") and staged:             # spec 144 (AC-144.7): staging in one PR for the spec
         out += ["", "| Repo | Promotion (staging) | Smoke (staging) |", "|---|---|---|"]
         out += [f"| {rid} | {repo['staging_row']} | {(repo.get('staging_smoke') or {}).get('row') or '-'} |" for rid, repo in staged]
-    steps += [s for s in product_steps or [] if s not in steps]
+    stale = " (from the plan, written before the spec's last change: check if still needed)" if plan_stale else ""
+    steps += [s + stale for s in product_steps or [] if s not in steps and s + stale not in steps]
     taken = [(rid, repo.get("spec"), d) for rid, repo in ordered(st) for d in repo.get("decisions") or []]
     given = [(rid, a) for rid, repo in ordered(st) for a in repo.get("answers") or []]
     if taken or given:                                # spec 141 (AC-141.3): what the run decided for the user, to correct later
@@ -78,7 +80,8 @@ def final_report(st: dict, title: str, product_steps: list[str] | None = None) -
                 *(f"- {rid} ({sid}): {d}" for rid, sid, d in taken),
                 *(f"- {rid}: answered \"{a.get('text')}\" ({a.get('cause')}: {a.get('reason')})" for rid, a in given)]
     if steps:
-        out += ["", "Human steps (the run cannot do these):", *(f"- [ ] {s}" for s in steps)]
+        out += ["", "Human steps (the run cannot do these and does not track them: check each is still needed):",
+                *(f"- [ ] {s}" for s in steps)]
     if st.get("staging_pr"):
         out += ["", "Next (staging promoted in " + st["staging_pr"] + "; the rest by hand):", *(promote or ["(nothing left)"]),
                 "", "This run promotes nothing beyond staging."]

@@ -39,7 +39,8 @@ GitHub Free gives every owner the GitHub Packages registries for npm, Maven and 
    (`<name> @ https://github.com/<owner>/<repo>/releases/download/vX.Y.Z/<file>.whl`), a private one from its git tag
    (`<name> @ git+https://github.com/<owner>/<repo>@vX.Y.Z`) with a token that can read the repo. The npm, Maven and NuGet
    registries need a token with `read:packages` even for public packages; a consuming repo's CI gets it as the secret
-   `PACKAGES_READ_TOKEN` (or `GITHUB_TOKEN` when the package grants the consuming repo access). The library repo's
+   `PACKAGES_READ_TOKEN` (or `GITHUB_TOKEN` when the package grants the consuming repo access: npm and NuGet only, never
+   Maven, see the note on Maven consumers). The library repo's
    `CLAUDE.md` says how. The `web-nextjs` and `service-typescript` templates pass `PACKAGES_READ_TOKEN` to CI's
    install steps and as a BuildKit secret to the image build, and `/platform:doctor` reports it missing (spec 104).
 
@@ -63,3 +64,14 @@ to the tag's GitHub release, so the `publish` job also holds `contents: write`. 
 registry, refuses in CI one of another host before building, and on a failed deploy prints the HTTP status, a probe of
 the registry with its response, and a hint. The npm and NuGet templates still publish to github.com's registries only;
 their `publish.sh` stops before building on another host.
+
+## Note (Maven consumers, #1370)
+
+Decision 5's `GITHUB_TOKEN` alternative holds for the npm and NuGet registries only, which support a package's
+"Manage Actions access". GitHub's Maven registry has only repository-scoped permissions: another repo's `GITHUB_TOKEN`
+can never read a private Maven package, so a Maven consumer always uses `PACKAGES_READ_TOKEN` (a classic token with
+`read:packages`). The `service-java` and `library-java` templates carry `.mvn/settings.xml` (server `github`, password
+`${env.PACKAGES_READ_TOKEN}`) and `.mvn/maven.config` (`--global-settings` and the path on separate lines: Maven reads
+one argument per line, and global settings keep a person's `~/.m2/settings.xml` and `publish.sh`'s `-s` in force); CI
+sets the variable from the secret in every Maven job, and `service-java` passes it to the image build as an optional
+BuildKit secret. Without the secret the builds resolve public dependencies as before.
