@@ -8,6 +8,7 @@ the deadline) or `TIMEOUT:` (nothing changed). The polls use
 from __future__ import annotations
 
 import datetime as dt
+import shlex
 from pathlib import Path
 
 import appship_driver
@@ -36,17 +37,25 @@ def escalated_lines(st: dict) -> list[str]:
 
 
 def held_lines(st: dict, ids: list[str]) -> list[str]:
-    """#1210: the `HELD:` block, one per repo the driver held for the person; the other repos keep running."""
+    """#1210: the `HELD:` block, one per repo the driver held for the person; the other repos keep running. Each
+    question carries an `ask:` line (suggested answer first) and each repo the exact `resume:` command, prefilled with
+    the suggested answers as the driver words them, so that the coordinator asks at once and resumes without composing."""
     lines: list[str] = []
+    resumes: list[str] = []
     for rid in ids:
         r = st["repos"][rid]
         lines.append(f"HELD: {rid}: {r.get('reason') or '-'} (cause {r.get('cause') or 'unknown'}); the other repos go on")
-        for q in appship_sched.questions_of(r.get("reason") or "", r.get("questions")):
+        qs = appship_sched.questions_of(r.get("reason") or "", r.get("questions"))
+        for q in qs:
             suggested = f"suggested: {q['suggested']}" if q.get("suggested") else "no suggestion"
             lines.append(f"{rid}: question: {q['text']} ({suggested})")
-    lines += appship_report.state_table(st)
-    lines += [f"after the fix or answer: cplat system ship repo resume {rid} --answer '<what changed>'" for rid in ids]
-    return lines
+            lines.append(f"ask: {rid}: {q['text']}" + (f" (Recommended: {q['suggested']})" if q.get("suggested") else ""))
+        if not qs:
+            lines.append(f"ask: {rid}: {r.get('reason') or '-'}: fixed, or what should change?")
+        answer = ("; ".join(f"{q['text']}: {q['suggested']}" for q in qs)
+                  if qs and all(q.get("suggested") for q in qs) else "<the answer or what changed>")
+        resumes.append(f"resume: cplat system ship repo resume {rid} --answer {shlex.quote(answer)}")
+    return lines + appship_report.state_table(st) + resumes
 
 
 def _new_holds(gitops: Path, st: dict | None) -> list[str]:
