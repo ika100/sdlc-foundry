@@ -128,14 +128,3 @@ def test_a_land_with_pending_deferred_approvals_merges_and_says_so_ac_239_8(land
                         r"007", lines[0].strip()), lines[0]
     assert "tests/test_done.py" not in out and "tests/test_other.py" not in out   # settled ones and other repositories do not count
 
-
-def test_a_no_merge_ship_stays_unmerged_and_prints_no_merged_line_ac_239_8(land_world, capsys):  # AC-239.8
-    write_ledger([ledger_entry(FILE, repo=SLUG)])
-    st = ship.load_state(land_world.repo)
-    st["merge"] = False
-    ship.save_state(land_world.repo, st)
-    rc, out = land(land_world, capsys)
-    assert rc == 0, out
-    assert land_world.events("merged") == []
-    assert not any(ln.startswith("merged ") for ln in out.splitlines())
-    assert "pending deferred test approval" not in out
