@@ -115,6 +115,8 @@ Updates (`/platform:update`) overwrite the skeleton files below. Put your own wo
 | `CLAUDE.md` | `.claude/project-notes.md` |
 | other skeleton files (Dockerfile, lint config ...) | nowhere: propose the change to the platform (`/issue:report`) |
 
+CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` names a runner label. Set it when jobs stay queued without starting (a GitHub Enterprise host whose organization provides its own runners) or for self-hosted runners: `gh variable set CI_RUNNER --body <label>`; `cplat platform doctor` reminds you on such a host ([self-hosted runners](https://github.com/ika100/sdlc-foundry/blob/main/docs/self-hosted-runners.md)).
+
 ## Conventions
 
 - Branches: `compose/<slug>`, `promote/<slug>`, `feature/<slug>`, `chore/<slug>`. Never commit to `main` directly.

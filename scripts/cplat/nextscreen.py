@@ -105,7 +105,7 @@ def _number(spec_id: str) -> str:
 
 # ---------------- part 1: the bar ----------------
 
-def _bar(state: dict, group: str | None, shown: list[dict], ascii: bool) -> tuple[list[str], dict]:
+def _bar(state: dict, group: str | None, shown: list[dict], ascii: bool, later=()) -> tuple[list[str], dict]:
     shape = state.get("shape")
     names = stages.bar(shape)
     here = running = None
@@ -120,6 +120,10 @@ def _bar(state: dict, group: str | None, shown: list[dict], ascii: bool) -> tupl
     else:
         found = [r.get("bar_step") for r in state.get("running") or [] if r.get("bar_step") in names]
         running = min(found, key=names.index) if found else None
+        put_off = [stages.bar_step(i.get("stage") or "Build", shape) for i in nextstate.deferred_stops(state, later)]
+        if not running and put_off:
+            here = min(put_off, key=lambda n: names.index(n) if n in names else len(names))  # #1350: the build is unfinished
+            here = here if here in names else None
     marked = here or running
     steps, segments, col = [], [], 1
     for i, name in enumerate(names):
@@ -297,7 +301,7 @@ def _short(text: str, limit: int = 100) -> str:
     return text if len(text) <= limit else text[:limit - 1] + "…"
 
 
-def _tail_lines(out: _Lines, state: dict, also: dict[str, int], later: int, waiting: bool) -> None:
+def _tail_lines(out: _Lines, state: dict, also: dict[str, int], later: int, waiting: bool, later_ids=()) -> None:
     if also:
         parts = []
         for k, n in also.items():
@@ -318,6 +322,8 @@ def _tail_lines(out: _Lines, state: dict, also: dict[str, int], later: int, wait
         out.add("Also waiting: " + ", ".join(parts) + ".", 14)
     if later:
         out.add(f"{later} put off for later.")
+    if nextstate.held(state, later_ids):
+        out.add("The release waits: a stopped run is put off, so its build is not finished.")
     running = state.get("running") or []
     if waiting and running:
         out.add(f"Also running: {_n(len(running), 'run', 'runs')}.")
@@ -452,7 +458,7 @@ def render(state: dict, *, ascii: bool = False, later=(), judgement: dict | None
            choose: str | None = None, actions: dict | None = None, judgement_error: bool = False) -> dict:
     """The three parts of the screen with the bar and waiting data for the JSON document (see the module docstring)."""
     group, shown, also, later_count = nextstate.groups(state, later)
-    bar_lines, bar = _bar(state, group, shown, ascii)
+    bar_lines, bar = _bar(state, group, shown, ascii, later)
     out = _Lines()
     if show or choose:
         waiting = [i for i in state["items"] if i["id"] not in set(later)]
@@ -478,7 +484,7 @@ def render(state: dict, *, ascii: bool = False, later=(), judgement: dict | None
         _unavailable_lines(out, state)
         if judgement_error:
             out.add("Could not read the judgement file.")
-        _tail_lines(out, state, also, later_count, group is not None)
+        _tail_lines(out, state, also, later_count, group is not None, later)
         if group is None and not state.get("unavailable") and not state.get("running") and not (last or progress):
             out.add("New issues will show up here.")
         part3 = _your_part(state, group, shown)

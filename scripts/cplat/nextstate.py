@@ -9,7 +9,8 @@ Public API:
   `gh` writing verb, no state file, no run record, no claim.
 - `groups(state, later) -> (group, shown, also, later_count)`: the group that is shown (`stopped`, `specs`, `issues`,
   `build`, `ship`, `release` or None), its items oldest first, the count per kind of every other waiting item not put off (in
-  group order), and how many items `later` puts off.
+  group order), and how many items `later` puts off. #1350: while a stopped run is put off (`deferred_stops`), its build
+  is unfinished: `held(state, later)` lists the release and promote items held back, which `groups` neither shows nor counts.
 - Spec 193: `state["build"]` is the `nextbuild.collect` document (queue, running build, flow, deploy step; None when none
   exists); the `build:<repo>` item (kind `build`) waits while a queue is ready and nothing builds; stopped items carry `stop`;
   release items of every component shape carry `consequence.sections`; a deployable repo lists only the item of its
@@ -63,6 +64,7 @@ PARTIAL_SOURCES = ("repo", "runs", "github", "dispatcher")   # #1225: without th
 GROUPS = ("stopped", "specs", "issues", "build", "ship", "release")
 GROUP_OF = {"escalation": "stopped", "stuck": "stopped", "budget": "stopped", "token": "stopped", "deploy": "stopped", "answer": "specs", "approve": "specs",
             "triage": "issues", "build": "build", "ship": "ship", "release": "release", "promote": "release", "review": "release"}
+HELD_KINDS = ("release", "promote")   # #1350: wait while a stopped run is put off
 KINDS = ("escalation", "stuck", "budget", "token", "deploy", "answer", "approve", "triage", "build", "ship", "release", "promote", "review")
 MIN_COMPARABLE = 3
 PROBLEM_LIMIT = 600
@@ -556,10 +558,26 @@ def _system_items(repo_dir: Path, slug: str, local: dict, taken: set, number, ti
 
 # ---------------- grouping ----------------
 
-def groups(state: dict, later=()) -> tuple[str | None, list[dict], dict[str, int], int]:
-    """(group shown, its items oldest first, count per kind of every other waiting item not put off, items put off)."""
+def deferred_stops(state: dict, later=()) -> list[dict]:
+    """#1350: the stopped runs (not a token renewal) put off with Later: the build they belong to is unfinished."""
     later = set(later)
-    waiting = [i for i in state["items"] if i["id"] not in later]
+    return [i for i in state["items"] if i["id"] in later and i["group"] == "stopped" and i["kind"] != "token"]
+
+
+def held(state: dict, later=()) -> list[dict]:
+    """#1350: the release and promote items held back while a stopped run is put off (a release would miss its work)."""
+    if not deferred_stops(state, later):
+        return []
+    later = set(later)
+    return [i for i in state["items"] if i["id"] not in later and i["kind"] in HELD_KINDS]
+
+
+def groups(state: dict, later=()) -> tuple[str | None, list[dict], dict[str, int], int]:
+    """(group shown, its items oldest first, count per kind of every other waiting item not put off, items put off).
+    The items `held` holds back are neither shown nor counted (#1350)."""
+    kept = {i["id"] for i in held(state, later)}
+    later = set(later)
+    waiting = [i for i in state["items"] if i["id"] not in later and i["id"] not in kept]
     group = next((g for g in GROUPS if any(i["group"] == g for i in waiting)), None)
     shown = sorted((i for i in waiting if i["group"] == group), key=lambda i: i.get("since") or "")
     other = [i for i in waiting if i["group"] != group]
