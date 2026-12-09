@@ -19,6 +19,8 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [239-unattended-runs-record-a-deferred](specs/239-unattended-runs-record-a-deferred/spec.md) — Unattended runs record a deferred approval when they fix a defective frozen acceptance test | P1 | approved | 10 | #1300 |
 | [240-the-pre-freeze-check-runs-the-repo-rules](specs/240-the-pre-freeze-check-runs-the-repo-rules/spec.md) — The pre-freeze check runs the repo rules check over new acceptance tests | P1 | approved | 8 | #1301 |
 | [241-unattended-runs-settle-a-code-scanning](specs/241-unattended-runs-settle-a-code-scanning/spec.md) — Unattended runs settle a code-scanning false positive by restructuring once or dismissing with a recorded reason | P1 | approved | 9 | #1303 |
+| [242-ci-and-the-dispatcher-authenticate-with](specs/242-ci-and-the-dispatcher-authenticate-with/spec.md) — CI and the dispatcher authenticate with a GitHub App instead of personal tokens | P1 | approved | 8 | #1366 |
+| [243-doctor-reports-secrets-that-are-set-but](specs/243-doctor-reports-secrets-that-are-set-but/spec.md) — Doctor reports secrets that are set but never reach CI | P1 | approved | 7 | #1367 |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 9 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
 | [003-pull-template-updates-into-an-existing](specs/003-pull-template-updates-into-an-existing/spec.md) — Pull template updates into an existing repo safely | P0 | done | 5 |  |
@@ -44,7 +46,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [045-multi-repo-builds-handle-the-gitops-app](specs/045-multi-repo-builds-handle-the-gitops-app/spec.md) — Multi-repo builds handle the gitops-app entry | P0 | done | 4 |  |
 | [065-merges-wait-for-green-ci-without-branch](specs/065-merges-wait-for-green-ci-without-branch/spec.md) — Merges wait for green CI without branch protection | P0 | done | 5 |  |
 | [067-ship-an-approved-spec-to-dev](specs/067-ship-an-approved-spec-to-dev/spec.md) — Ship an approved spec to dev unattended | P0 | done | 5 |  |
-| [077-ship-deploy-reports-what-really-runs](specs/077-ship-deploy-reports-what-really-runs/spec.md) — Ship deploy reports what really runs | P0 | done | 4 | #113, #114, #115 |
+| [077-ship-deploy-reports-what-really-runs](specs/077-ship-deploy-reports-what-really-runs/spec.md) — Ship deploy reports what really runs | P0 | done | 3 | #113, #114, #115 |
 | [087-every-run-is-recorded-in-a-private-run](specs/087-every-run-is-recorded-in-a-private-run/spec.md) — Every run is recorded in a private run store | P0 | done | 24 | #207 |
 | [091-ship-checks-the-spec-in-dev-with-smoke](specs/091-ship-checks-the-spec-in-dev-with-smoke/spec.md) — Ship checks the spec in dev with smoke tests | P0 | done | 14 |  |
 | [004-preflight-check-of-the-setup](specs/004-preflight-check-of-the-setup/spec.md) — Preflight check of the setup | P1 | done | 2 |  |
@@ -97,18 +99,18 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [088-platform-failures-become-deduplicated](specs/088-platform-failures-become-deduplicated/spec.md) — Platform failures become deduplicated issues | P1 | done | 21 | #207 |
 | [089-agent-quality-is-measured-per-agent-and](specs/089-agent-quality-is-measured-per-agent-and/spec.md) — Agent quality is measured per agent and shape | P1 | done | 14 |  |
 | [090-a-weekly-retro-proposes-the-next-specs](specs/090-a-weekly-retro-proposes-the-next-specs/spec.md) — A weekly retro proposes the next specs | P1 | done | 14 |  |
-| [092-firing-alerts-become-issues-in-the](specs/092-firing-alerts-become-issues-in-the/spec.md) — Firing alerts become issues in the owning repo | P1 | done | 22 |  |
+| [092-firing-alerts-become-issues-in-the](specs/092-firing-alerts-become-issues-in-the/spec.md) — Firing alerts become issues in the owning repo | P1 | done | 21 |  |
 | [093-green-dev-smoke-promotes-to-staging](specs/093-green-dev-smoke-promotes-to-staging/spec.md) — Green dev smoke promotes to staging | P1 | done | 15 |  |
 | [095-fixable-critical-cves-are-patched](specs/095-fixable-critical-cves-are-patched/spec.md) — Fixable dependency CVEs are patched without asking | P1 | done | 11 |  |
 | [096-platform-updates-roll-out-to-every-repo](specs/096-platform-updates-roll-out-to-every-repo/spec.md) — Platform updates roll out to every repo | P1 | done | 15 |  |
 | [097-ship-a-whole-product-across-repos](specs/097-ship-a-whole-product-across-repos/spec.md) — Ship a whole product across repos | P1 | done | 13 |  |
-| [098-gitops-ci-checks-components-against-the](specs/098-gitops-ci-checks-components-against-the/spec.md) — Gitops CI checks Components against the service branch CRDs | P1 | done | 17 | #110 |
+| [098-gitops-ci-checks-components-against-the](specs/098-gitops-ci-checks-components-against-the/spec.md) — Gitops CI checks Components against the service branch CRDs | P1 | done | 15 | #110 |
 | [099-token-usage-and-cost-are-measured-per](specs/099-token-usage-and-cost-are-measured-per/spec.md) — Token usage and cost are measured per run | P1 | done | 14 | #140 |
 | [100-leaner-runs-cheaper-coordinator-fewer](specs/100-leaner-runs-cheaper-coordinator-fewer/spec.md) — Leaner runs: cheaper coordinator, fewer turns, smaller context | P1 | done | 17 | #139 |
 | [101-run-usage-is-exported-live-to](specs/101-run-usage-is-exported-live-to/spec.md) — Run usage is exported live to OpenTelemetry | P1 | done | 11 |  |
 | [102-runs-stay-within-a-budget-and-stop](specs/102-runs-stay-within-a-budget-and-stop/spec.md) — Runs stay within a budget and stop repeating failures | P1 | done | 12 | #141, #144 |
 | [103-validation-runs-what-a-change-can-affect](specs/103-validation-runs-what-a-change-can-affect/spec.md) — Validation runs what a change can affect | P1 | done | 11 | #142 |
-| [104-generated-repos-build-and-observe](specs/104-generated-repos-build-and-observe/spec.md) — Generated repos build and observe reliably | P1 | done | 12 | #143, #965 |
+| [104-generated-repos-build-and-observe](specs/104-generated-repos-build-and-observe/spec.md) — Generated repos build and observe reliably | P1 | done | 11 | #143, #965 |
 | [105-a-deploy-counts-only-after-its-checks](specs/105-a-deploy-counts-only-after-its-checks/spec.md) — A deploy counts only after its checks pass | P1 | done | 8 | #155 |
 | [106-prod-runs-the-exact-image-staging-tested](specs/106-prod-runs-the-exact-image-staging-tested/spec.md) — Prod runs the exact image staging tested | P1 | done | 12 | #157 |
 | [107-open-source-tools-are-adopted-on](specs/107-open-source-tools-are-adopted-on/spec.md) — Open-source tools are adopted on measured value | P1 | done | 11 | #164 |

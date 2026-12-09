@@ -1,7 +1,7 @@
 ---
 spec_id: 242-ci-and-the-dispatcher-authenticate-with
 title: CI and the dispatcher authenticate with a GitHub App instead of personal tokens
-status: draft
+status: approved
 priority: P1
 shape: platform
 tracks: [1366]
@@ -134,3 +134,4 @@ never reach private repos, so the App's credentials must be repo secrets.
 - 2026-12-09 created
 - 2026-12-09 priority P1 given by you
 - 2026-12-09 open questions answered by the maintainer: all as suggested
+- 2026-12-09 approved
