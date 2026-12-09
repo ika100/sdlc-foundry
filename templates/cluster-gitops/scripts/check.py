@@ -14,6 +14,7 @@ Usage: check.py [--urls [<cluster>]]
 """
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -295,6 +296,7 @@ def main() -> int:
     release = release_of(ROOT)
     tmp = Path(tempfile.mkdtemp(prefix="cluster-check-"))
     oks: list[str] = []
+    rejected = False
     try:
         for i, (name, repo) in enumerate(c["systems"].items()):
             dest = tmp / str(i)
@@ -310,6 +312,10 @@ def main() -> int:
                 print(f"ERROR: {name}: cannot read {repo} (main): {failure}; the check needs a token with Contents: read on it "
                       f"(CI: the SYSTEMS_TOKEN secret; locally: gh auth login)")
                 problems += 1
+                if not rejected and os.environ.get("GITHUB_ACTIONS") == "true" and ("HTTP 401" in failure or "Bad credentials" in failure):
+                    rejected = True   # spec 235: name the secret once per run
+                    print("::error::SYSTEMS_TOKEN was rejected by GitHub (expired or invalid): renew it with gh secret set "
+                          f"SYSTEMS_TOKEN -R {os.environ.get('GITHUB_REPOSITORY', '')}")
                 continue
             lines, errors, wanted, stores = check_system(name, repo, dest, c["operators"] + list(c["external"]), release, eff)
             print("\n".join(lines)) if lines else None

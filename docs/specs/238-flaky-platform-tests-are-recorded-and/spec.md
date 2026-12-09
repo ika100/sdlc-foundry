@@ -1,7 +1,7 @@
 ---
 spec_id: 238-flaky-platform-tests-are-recorded-and
 title: Flaky platform tests are recorded and quarantined and shards balanced by duration
-status: approved
+status: done
 priority: P2
 shape: platform
 tracks: [1265]
@@ -49,6 +49,12 @@ As a maintainer, I want the 4 test shards to take about the same time, so that n
 - **A5** A test is quarantined exactly while an open `flaky` issue carries its signature; closing the issue releases it, and an unreadable issue list makes every test blocking (other option: a committed quarantine list changed by pull request; affects AC-238.4).
 - **A6** Durations come from the most recent green ci run on main, unknown tests count with the median, and the balance target is 1.1 times the mean estimated shard (other option: an average over the last 5 green runs on main; affects AC-238.6).
 - **A7** The outcome target is "lower than the 14-day baseline" for both the red-or-failed share (30.3 %) and the p90 wait (76.9 min), as the issue's "Done when" states (other option: fixed targets such as 20 % and 45 min; affects AC-238.8).
+- Decided by the user (2026-12-07, stop of spec-238.2): May the two key-order tests be updated: append "pr_wait_outcome" to the expected list in test_runs_report.py:143, and shift the slice to [-7:-5] in test_runs_report_unclassified.py:93, each with the comment 'AC-238.8 appends pr_wait_outcome'? Answer: "Approved and done by the user session: the two key-order tests append pr_wait_outcome (commit on the branch, test-diff approval recorded). Go on with t3."
+- Decided by the user (2026-12-08, stop of spec-238.3): Update these four superseded tests to the spec 238 contract (needs [changes, shard-plan], if with !cancelled(), --shard-plan flag, cover needs incl. quarantined-tests, 127 line count counts only the sharded line)? Answer: "Approved by the user (2026-12-08): change the three older tests that pin the superseded ci.yml (test_fast_suite_112.py AC-112.10 lines, test_test_tools_127.py AC-127.5 lines) to the new layout the 238 contract requires, then continue the build."
+- Decided by the user (2026-12-08, stop of spec-238.4): verification unit blocked: cplat quiet test-fast timed out twice at 9 min on an overloaded machine (load 77 then 115, no test failed); rerun the verification unit when the load drops Answer: "Load is down (15, was 77-115). Rerun the verification unit as it is; no code change."
+- Decided by the user (2026-12-08, stop of spec-238.5): May the tightening of tests/cplat/test_fast_suite_112.py (one assertion data["root"] == "tests/cplat", comment names AC-238.1) stay as a changed test? Answer: "Yes: keep commit 61ea6a7b. Asserting that the shard report root is tests/cplat in test_fast_suite_112.py is an approved frozen-test change for spec 238 (the user approved spec 238's changes to older tests on 2026-12-08). It makes the test stricter, as AC-238.1 needs."
+- Decided by the user (2026-12-08, stop of spec-238.6): Rebase feature/238 onto main and resolve scripts/cplat/autoissue.py (CAP = 10 and flaky kind changes), then land again? Answer: "Resolved: origin/main is merged into the branch (commit 4365f285, pushed). The autoissue kinds keep both token and flaky; this spec's ADR is renumbered 145 to 147, because main took 145. Go on and land PR #1328."
+- Decided by the user (2026-12-08, stop of spec-238.7): Merge origin/main into feature/238 and resolve scripts/cplat/autoissue.py, then land again? Answer: "The conflict is already resolved: merge commit 4365f285 is on the branch, and GitHub reports PR #1328 MERGEABLE/CLEAN. The stop read GitHub's stale mergeable state right after that push. Land again."
 
 ## Notes for the architect
 
@@ -68,3 +74,11 @@ As a maintainer, I want the 4 test shards to take about the same time, so that n
 - 2026-12-06 priority P2 given by you
 - 2026-12-06 amended: issue permission answered (only the `ci` workflow gets `issues: write`, forks file nothing), folded into AC-238.2
 - 2026-12-06 approved
+- 2026-12-07 answer to the stop of spec-238.2 approved by the user: "Approved and done by the user session: the two key-order tests append pr_wait_outcome (commit on the branch, test-diff approval recorded). Go on with t3."
+- 2026-12-08 answer to the stop of spec-238.3 approved by the user: "Approved by the user (2026-12-08): change the three older tests that pin the superseded ci.yml (test_fast_suite_112.py AC-112.10 lines, test_test_tools_127.py AC-127.5 lines) to the new layout the 238 contract requires, then continue the build."
+- 2026-12-08 answer to the stop of spec-238.4 approved by the user: "Load is down (15, was 77-115). Rerun the verification unit as it is; no code change."
+- 2026-12-08 answer to the stop of spec-238.5 approved by the user: "Yes: keep commit 61ea6a7b. Asserting that the shard report root is tests/cplat in test_fast_suite_112.py is an approved frozen-test change for spec 238 (the user approved spec 238's changes to older tests on 2026-12-08). It makes the test stricter, as AC-238.1 needs."
+- 2026-12-08 building
+- 2026-12-08 done
+- 2026-12-08 answer to the stop of spec-238.6 approved by the user: "Resolved: origin/main is merged into the branch (commit 4365f285, pushed). The autoissue kinds keep both token and flaky; this spec's ADR is renumbered 145 to 147, because main took 145. Go on and land PR #1328."
+- 2026-12-08 answer to the stop of spec-238.7 approved by the user: "The conflict is already resolved: merge commit 4365f285 is on the branch, and GitHub reports PR #1328 MERGEABLE/CLEAN. The stop read GitHub's stale mergeable state right after that push. Land again."

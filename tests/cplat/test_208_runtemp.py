@@ -694,6 +694,7 @@ def _probe():
     shape = {n: sorted(os.listdir(os.path.join(R, n))) for n in names if n.startswith("cplat-run-")}
     with open(os.environ["SCRATCH_ATEXIT"], "w") as f:
         f.write(json.dumps({"names": names, "shape": shape}))
+    open(os.environ["CPLAT_RUNTEMP_HOLD"], "w").close()   # the probe has run: let the held removal go on
 
 
 atexit.register(_probe)   # runs when the interpreter exits, after pytest's unconfigure
@@ -713,7 +714,8 @@ def test_many(tmp_path):
 def test_the_run_ends_with_renames_and_the_removal_goes_on_behind_it_ac_208_3(sb, tmp_path, fail):  # AC-208.3, AC-208.4 (A11)
     probe = tmp_path / "atexit.json"
     source = MANY_FILES.replace("{tail}", "    assert False\n" if fail else "")
-    p = sb.run(source, conftest=PROBE_CONFTEST, wait=False, SCRATCH_R=str(sb.R), SCRATCH_ATEXIT=str(probe))
+    p = sb.run(source, conftest=PROBE_CONFTEST, wait=False, SCRATCH_R=str(sb.R), SCRATCH_ATEXIT=str(probe),
+                CPLAT_RUNTEMP_HOLD=str(tmp_path / "probe-ran"))   # the removal waits for the probe: no race with the disk
     assert p.returncode == (1 if fail else 0), p.stdout + p.stderr
     got = json.loads(probe.read_text())
     removing = [n for n in got["names"] if n.startswith(".cplat-removing-")]

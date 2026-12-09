@@ -65,6 +65,7 @@ class _Code:
         rels = [self.rel(p) for p in sys_path or []]      # in-repo directories of the test run's sys.path (#1062)
         self.path_dirs = [r for r in rels if r is not None and not self.ignored(r) and "site-packages" not in r.parts]
         self.planned = self._planned_stems(spec)
+        self.fixtures: set[str] | None = None      # filled by `_defined_fixtures` on first use
 
     def _planned_stems(self, spec) -> set[str]:
         """Names of the files the plan of a spec in build lists in `files:` (`a/x.py` → `x`, `a/pkg/` → `pkg`)."""
@@ -163,7 +164,76 @@ def _import_class(rec: dict, code: _Code) -> tuple[str, str] | None:
     return ERROR, line
 
 
+_FIXTURE_DEF = re.compile(r"^[ \t]*@(?:pytest\.)?fixture\b([^\n]*)\n(?:[ \t]*(?:@[^\n]*)?\n)*?[ \t]*(?:async[ \t]+)?def[ \t]+(\w+)\s*\(", re.M)
+_FIXTURE_NAME = re.compile(r"""\bname\s*=\s*["'](\w+)["']""")
+_PROCESS_FILES = {("subprocess.py", ""), ("os.py", ""), ("base_subprocess.py", "asyncio")}
+MISSING_DEP_PREFIX = f"{ERROR} (missing dependency: "
+
+
+def _defined_fixtures(code: _Code) -> set[str]:
+    """Names a fixture-decorated function of a test file or conftest.py of the repo defines (a static scan)."""
+    if code.fixtures is not None:
+        return code.fixtures
+    names: set[str] = set()
+    for dirpath, dirs, files in os.walk(code.root):
+        rel_dir = Path(dirpath).relative_to(code.root)
+        dirs[:] = [d for d in dirs if not code.ignored(rel_dir / d)]
+        for f in files:
+            p = Path(dirpath) / f
+            if f.endswith(".py") and code.is_test(str(p)):
+                try:
+                    text = p.read_text(errors="ignore")
+                except OSError:
+                    continue
+                for m in _FIXTURE_DEF.finditer(text):
+                    renamed = _FIXTURE_NAME.search(m.group(1))
+                    names.add(renamed.group(1) if renamed else m.group(2))
+    code.fixtures = names
+    return names
+
+
+def _starts_process(rec: dict, code: _Code) -> bool:
+    for f in rec.get("frames") or []:
+        p = Path(f)
+        if (p.name, p.parent.name if p.name == "base_subprocess.py" else "") in _PROCESS_FILES and not code.is_repo_frame(f):
+            return True
+    return False
+
+
+def _missing_dependency(rec: dict, code: _Code) -> tuple[str, str] | None:
+    """(kind, name) when the record's error is a missing package, fixture or executable, whatever frame raised it."""
+    exc = set(rec.get("exc") or [])
+    mod = rec.get("module")
+    if exc & {"ImportError", "ModuleNotFoundError"} and mod and not code.test_module(mod, rec.get("module_file")):
+        top = mod.split(".", 1)[0]
+        if not code.own_package(top, rec.get("top_file")) and not rec.get("top_file"):
+            return "package", top
+    fixture = rec.get("fixture")
+    if fixture and rec.get("fixture_defined") is not True and fixture not in _defined_fixtures(code):
+        return "fixture", fixture
+    if "FileNotFoundError" in exc and rec.get("errno") == 2 and rec.get("filename") and _starts_process(rec, code):
+        return "executable", os.path.basename(str(rec["filename"]))
+    return None
+
+
+def missing_dependency(cls: str) -> tuple[str, str] | None:
+    """The (kind, name) a class `test error (missing dependency: <kind> <name>)` names, else None."""
+    m = re.fullmatch(re.escape(MISSING_DEP_PREFIX) + r"(package|fixture|executable) (.+)\)", cls)
+    return (m.group(1), m.group(2)) if m else None
+
+
+def _missing_row(rec: dict, code: _Code) -> tuple[str, str] | None:
+    found = _missing_dependency(rec, code)
+    if found is None:
+        return None
+    kind, name = found
+    why = f"{name} is not installed: add it to the dev dependencies" if kind == "package" else _line(rec.get("exc"), rec.get("message", ""))
+    return f"{MISSING_DEP_PREFIX}{kind} {name})", why
+
+
 def _judge_collect(rec: dict, code: _Code) -> tuple[str, str]:
+    if (found := _missing_row(rec, code)) is not None:
+        return found
     if "NotImplementedError" in (rec.get("exc") or []):
         return MISSING, _line(rec.get("exc"), rec.get("message", ""))
     return _import_class(rec, code) or (ERROR, _line(rec.get("exc"), rec.get("message", "")))
@@ -182,6 +252,9 @@ def _judge_test(recs: list[dict], code: _Code) -> tuple[str, str]:
         if sk.get("smoke") and not sk.get("xfail"):
             return SKIPPED, why
         return ERROR, why or "skipped"
+    for r in bad:                                                                       # 3b
+        if (found := _missing_row(r, code)) is not None:
+            return found
     for r in bad:                                                                       # 4
         if "NotImplementedError" in (r.get("exc") or []):
             return MISSING, _line(r.get("exc"), r.get("message", ""))
@@ -238,7 +311,10 @@ def classify(records: list[dict], root: Path, shape: str | None, files: list[str
 
 def _summary(rows: list[tuple[str, str, str]], log: Path) -> str:
     import red_scope
-    counts = [(c, sum(1 for _, k, _ in rows if k == c)) for c in (MISSING, ERROR, PASSES)]
+    counts = [(MISSING, sum(1 for _, k, _ in rows if k == MISSING or k.startswith(f"{MISSING} (guard:"))),
+              (ERROR, sum(1 for _, k, _ in rows if k.startswith(ERROR))),
+              (PASSES, sum(1 for _, k, _ in rows if k == PASSES)),
+              ("passes (guard)", sum(1 for _, k, _ in rows if k.startswith("passes (guard:")))]
     counts.append(("passes (not judged)", sum(1 for _, k, _ in rows if k.startswith(red_scope.NOT_JUDGED))))
     counts.append((red_scope.REGRESSION, sum(1 for _, k, _ in rows if k == red_scope.REGRESSION)))
     counts.append(("skipped", sum(1 for _, k, _ in rows if k == SKIPPED)))
@@ -257,7 +333,7 @@ def _file_args(cwd: Path, args: list[str]) -> list[str]:
     return files
 
 
-def _write_record(cwd: Path, files: list[str], code: int) -> None:
+def _write_record(cwd: Path, files: list[str], code: int, rows: list[tuple[str, str, str]] | None = None) -> None:
     gd = core.git_dir(cwd)
     if gd is None:
         return
@@ -268,7 +344,9 @@ def _write_record(cwd: Path, files: list[str], code: int) -> None:
         p = Path(f)
         if p.is_file():
             hashes[p.relative_to(root).as_posix()] = hashlib.sha256(p.read_bytes()).hexdigest()
-    rec = {"head": head, "exit": code, "files": hashes, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    missing = [{"node": n, "kind": d[0], "name": d[1]} for n, c, _ in rows if (d := missing_dependency(c)) is not None]
+    rec = {"head": head, "exit": code, "files": hashes, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+           "missing": missing}
     (gd if gd.is_absolute() else cwd / gd).joinpath(RECORD_FILE).write_text(json.dumps(rec, indent=2) + "\n")
 
 
@@ -318,15 +396,25 @@ def run(cwd: Path, args: list[str], *, raw: bool, on: bool, spec_ref: str | None
     import spec
     files = _file_args(cwd, args)
     rows = classify(records, cwd, spec.repo_shape(cwd.resolve()), files)
+    import red_guard
+    sps = red_guard.specs(cwd.resolve(), spec_ref)
     if sc is not None:
         import red_scope
         print(red_scope.scope_line(sc))
         rows, rc = red_scope.apply(rows, sc, cwd.resolve(), files)
     else:
+        rows = red_guard.relabel(rows, sps, cwd.resolve(), files)
         judged = [r for r in rows if r[1] != SKIPPED]
-        rc = 0 if judged and all(r[1] == MISSING for r in judged) else 1
+        rc = 0 if judged and all(red_guard.counts(r[1]) for r in judged) else 1
     for node, cls, why in rows:
         print(f"{node}: {cls}" + (f" — {why}" if why else ""))
+    reason = None
+    if rc == 1 and not any(r[1] == "regression" for r in rows):
+        reason = red_guard.escalation_line(rows, sps, cwd.resolve(), files)
+    if reason and sc is not None:      # AC-205.8 pins the summary as the last line of an amended spec's run
+        print(reason)
     print(_summary(rows, log))
-    _write_record(cwd, files, rc)
+    if reason and sc is None:
+        print(reason)
+    _write_record(cwd, files, rc, rows)
     return rc

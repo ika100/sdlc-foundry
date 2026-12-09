@@ -543,4 +543,4 @@ def test_media_rule_is_enforced_not_advisory_ac_225_12(tmp_path):  # AC-225.12
 
 def test_changelog_fragment_names_the_look_ac_225_12():  # AC-225.9 AC-225.10 AC-225.11 AC-225.12
     entries = changelog_entry(re.compile(r"diagram", re.I), fragment="225-*.changed.md")
-    assert entries and all(w in entries[0].lower() for w in ("steps", "contrast", "recording"))
+    assert any(all(w in e.lower() for w in ("steps", "contrast", "recording")) for e in entries)

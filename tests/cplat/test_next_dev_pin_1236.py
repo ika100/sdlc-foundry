@@ -79,6 +79,16 @@ class Journey:
             return real(args)
         import needs
         monkeypatch.setattr(needs, "gh", gh)
+        import ship as ship_mod
+        real_ship = ship_mod.gh
+
+        def ship_gh(args, *, cwd=None, check=True):
+            """Spec 236: the Dev reads go through verdict.gh_json (ship.gh); the run and pin lists answer from the same fake."""
+            a = list(args)
+            if a[:2] == ["run", "list"] or (a[:2] == ["pr", "list"] and "--head" in a and a[a.index("--head") + 1].startswith("pin/dev-")):
+                return gh(args)
+            return real_ship(args, cwd=cwd, check=check)
+        monkeypatch.setattr(ship_mod, "gh", ship_gh)
 
     def doc(self, capsys):
         return self.w.doc(capsys)
@@ -136,7 +146,10 @@ def test_a_merged_pin_pr_counts_as_dev_running_the_build(tmp_path, monkeypatch, 
 
 
 def test_a_head_without_a_main_ci_run_keeps_the_staging_offer(tmp_path, monkeypatch, capsys):
-    """A docs-only head starts no main CI (paths-ignore): nothing tells that dev lags, so the step stays as it was."""
+    """A docs-only head starts no main CI (paths-ignore): nothing tells that dev lags, so the step stays as it was. (A head
+    younger than comprelease.NO_RUN_GRACE may only wait for its run: spec 236, so this head is an old one.)"""
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2020-01-01T00:00:00")
+    monkeypatch.setenv("GIT_AUTHOR_DATE", "2020-01-01T00:00:00")
     j = Journey(tmp_path, monkeypatch, dev="old", ci=None)
     assert j.doc(capsys)["build"]["deploy"]["step"] == "staging"
 

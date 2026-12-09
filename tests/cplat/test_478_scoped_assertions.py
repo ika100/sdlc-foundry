@@ -8,7 +8,7 @@ import core
 PLUGINS = core.PLATFORM_ROOT / "plugins"
 
 
-@pytest.mark.parametrize("plugin", ["svc", "svc-go"])   # #1116 retired the rule in the svc-java and web testers (W47 retro: unused)
+@pytest.mark.parametrize("plugin", ["svc"])   # #1116 retired the rule in the svc-java and web testers (W47 retro: unused), #1305 in svc-go (W49 retro)
 def test_the_tester_scopes_acceptance_assertions_to_the_features_region(plugin):
     text = (PLUGINS / plugin / "agents/tester.md").read_text()
     accept = text[text.index("## Acceptance mode"):]

@@ -25,9 +25,30 @@ def load(path: str) -> dict:
         ok = isinstance(sl, list) and all(
             isinstance(t, dict) and isinstance(t.get("id"), str) and isinstance(t.get("s"), (int, float))
             and not isinstance(t["s"], bool) for t in sl)
+    if ok:
+        ok = _new_keys_ok(data)
     if not ok:
         raise SystemExit(_bad(path, "not a shard report"))
     return data
+
+
+def _num(v: object) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _new_keys_ok(data: dict) -> bool:
+    """Spec 238: the optional keys of the shard plugin's report, type-checked like `wall_s`."""
+    if data["shard"] < 0:
+        return False
+    checks = {
+        "quarantined": lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v),
+        "quarantine_issues": lambda v: isinstance(v, dict) and all(isinstance(k, str) and _num(n) for k, n in v.items()),
+        "failed": lambda v: isinstance(v, dict) and all(isinstance(k, str) and isinstance(t, str) for k, t in v.items()),
+        "estimate_s": lambda v: v is None or _num(v),
+        "notes": lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v),
+        "durations": lambda v: isinstance(v, dict) and all(isinstance(k, str) and _num(n) for k, n in v.items()),
+    }
+    return all(check(data[key]) for key, check in checks.items() if key in data)
 
 
 def _bad(path: str, why: str) -> int:
@@ -37,6 +58,7 @@ def _bad(path: str, why: str) -> int:
 
 
 def _timing(reports: list[dict], timing_out: str | None) -> None:
+    reports = [r for r in reports if r["shard"] != 0]   # the quarantined tests job has no part in the suite time
     missing = sorted(r["shard"] for r in reports if "wall_s" not in r or "slowest" not in r)
     if len(missing) == len(reports):
         return
@@ -83,6 +105,11 @@ def main(argv: list[str]) -> int:
             findings.append(f"missing report for shard {i}/{total}")
         elif n > 1:
             findings.append(f"duplicate report for shard {i}/{total}")
+    quarantines = {tuple(sorted(r.get("quarantined", []))) for r in reports}
+    if len(quarantines) > 1:
+        findings.append("shard reports disagree on the quarantined tests")
+    if any(quarantines) and 0 not in by_shard:
+        findings.append("missing report for the quarantined tests job")
     for r in reports:
         if r["collected"] is None:
             findings.append(f"shard {r['shard']}/{r['total']}: collection differed between workers")
@@ -109,7 +136,7 @@ def main(argv: list[str]) -> int:
         print(f"ERROR: {len(findings)} finding(s)")
         _timing(reports, timing_out)
         return 1
-    print(f"OK: {len(collected)} tests ran in exactly one of {total} shards")
+    print(f"OK: {len(collected)} tests ran in exactly one of {total} shards or the quarantined tests job")
     _timing(reports, timing_out)
     return 0
 

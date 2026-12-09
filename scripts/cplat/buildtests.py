@@ -3,11 +3,14 @@
   cplat.py build tests <spec> <task> [--json] [--repo DIR]
   cplat.py build tests <spec> --load [--base REF] [--json] [--repo DIR]
   cplat.py build tests <spec> --red [--json] [--repo DIR]
+  cplat.py build tests <spec> --restore [--json] [--repo DIR]
 
 Prints exactly one line: `cplat quiet test-fast -- <the task's test files>` in the shape's runner form, or for `--load`
 `cplat quiet test-fast --repeat 3 -- <files>`; a load run with nothing to repeat prints `none: <reason>`. `--red` prints
 `cplat quiet test-fast --red [--spec <spec>] -- <the trace's test files>` (spec 205; `--spec` for a spec amended after a
-build, AC-205.8), or `none: <reason>` where test-fast runs no pytest.
+build, AC-205.8), or `none: <reason>` where test-fast runs no pytest. `--restore` (#1316) puts every tracked test file
+(the repo's test globs) with uncommitted changes back to HEAD and prints `restored: <files>` or `none: <reason>`: a
+tester's edits are discarded in a run whose allowlist refuses `git restore`, and no other file is touched.
 """
 from __future__ import annotations
 
@@ -84,6 +87,20 @@ def _git(root: Path, *args: str) -> str:
     if p.returncode != 0:
         raise PlatformError(f"git {' '.join(args)} failed: {p.stderr.strip()}")
     return p.stdout
+
+
+def restore_tests(root: Path, ref: str) -> dict:
+    """#1316: discard the uncommitted changes of tracked test files (staged and unstaged); untracked files and every
+    file outside the repo's test globs stay as they are."""
+    sp = specmod.find(root, ref)
+    globs = specmod.repo_test_globs(root, specmod.spec_shape(sp, specmod.repo_shape(root)))
+    changed = _git(root, "diff", "--name-only", "--no-renames", "HEAD", "--").splitlines()
+    files = sorted(f for f in changed if f and matches(f, globs))
+    doc: dict = {"spec": sp.id, "restore": True, "files": files, "command": None,
+                 "reason": None if files else "no test file has uncommitted changes"}
+    if files:
+        _git(root, "restore", "--source=HEAD", "--staged", "--worktree", "--", *files)
+    return doc
 
 
 def build_tests(root: Path, ref: str, task: str | None, load: bool, base: str | None, red: bool = False) -> dict:
@@ -167,10 +184,19 @@ def main(argv: list[str]) -> int:
     ap.add_argument("task", nargs="?")
     ap.add_argument("--load", action="store_true")
     ap.add_argument("--red", action="store_true")
+    ap.add_argument("--restore", action="store_true")
     ap.add_argument("--base")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--repo", default=".")
     ns = ap.parse_args(argv)
-    doc = build_tests(Path(ns.repo).resolve(), ns.spec, ns.task, ns.load, ns.base, ns.red)
+    root = Path(ns.repo).resolve()
+    if ns.restore:
+        if ns.task or ns.load or ns.red:
+            raise PlatformError("--restore takes only the spec", hint="cplat component build tests <spec> --restore")
+        doc = restore_tests(root, ns.spec)
+        print(json.dumps(doc) if ns.json else ("restored: " + " ".join(doc["files"]) if doc["files"]
+                                               else f"none: {doc['reason']}"))
+        return 0
+    doc = build_tests(root, ns.spec, ns.task, ns.load, ns.base, ns.red)
     print(json.dumps(doc) if ns.json else (doc["command"] or f"none: {doc['reason']}"))
     return 0

@@ -220,6 +220,18 @@ def _bq():
     return nextbuildquestions
 
 
+def _token(ctx: _Ctx, item: dict) -> dict:
+    import tokens
+    obj = item.get("object") or {}
+    holder = obj.get("repo")
+    secret = tokens.canon(obj.get("secret"))
+    text = (f"{item.get('reason')} in {holder}. Create a new token ({tokens.needs(secret, holder)}) and store it with "
+            f"gh secret set {secret} -R {holder}. Check it again?")
+    return _question(_qid(item), "Token", text, [
+        _option(ctx, "check-again", "Check again", "", steps=[f"gh workflow run {obj.get('workflow')} -R {holder}"]),
+        _later(ctx, [item])])
+
+
 def _stopped(ctx: _Ctx, item: dict, log: bool = False) -> dict:
     if item.get("stop"):
         return _bq().stop(ctx, item, log)
@@ -228,6 +240,8 @@ def _stopped(ctx: _Ctx, item: dict, log: bool = False) -> dict:
         return _question(qid, "Budget", "The daily budget is reached. What now?",
                          [_option(ctx, "wait", "Wait for tomorrow", "Does nothing now; the work goes on when the budget is back."),
                           _later(ctx, [item])])
+    if kind == "token":
+        return _token(ctx, item)
     refs = [r] if (r := _ref(item)) else []
     # #1236: a retry runs the item's own command; an item without one (a run with no spec id) offers none
     opts = [_option(ctx, "try-again", "Try again", "", steps=[item["command"]], acts=acts)] if item.get("command") else []

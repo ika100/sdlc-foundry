@@ -1,7 +1,5 @@
 # Build: the user approves an acceptance-test change
 
-Read from `/component:build` when `cplat spec test-diff` exited 1 and the user, shown the file and the reason, approves the change.
-
 **Hard rule:** Only the user approves; never decide yourself that a change is fine, attended or not, because a changed test is a changed spec. Record the approval, then go on where the build stopped:
 
 ```bash

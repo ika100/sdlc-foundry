@@ -24,7 +24,7 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 | `quality` | `lint` then `typecheck` — the gate CI runs |
 | `audit` | `pip-audit` on `uv.lock` |
 | `secrets-scan` | `detect-secrets-hook` against `.secrets.baseline.json` |
-| `bandit` | `bandit -r src/ -q` |
+| `bandit` | `bandit -q` on `src/` and each workspace member's `src/`; fails when there is none |
 | `security` | `audit` + `secrets-scan` + `bandit` |
 | `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags (never run `detect-secrets scan` by hand) |
 | `ci` | `quality` + `test` + `security`: the gates CI runs, then `ci-extra` when your repo defines it; run it before every push |

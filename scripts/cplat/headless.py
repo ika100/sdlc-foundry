@@ -62,6 +62,7 @@ from pathlib import Path
 import budget
 import core
 import envprefix
+import escalation_noise
 import escalation_rules
 import preflight
 import run_slot
@@ -627,17 +628,23 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
         raise
     finally:
         reason, outcome = stop_of(state["result"], state["code"])
-        esc = None
+        esc = rec_esc = None
         if rid:
             esc = {"reason": state["result"], "cause": "decision"} if reason == "budget" else None
             if reason == "preflight" or state["result"].startswith("environment pause:"):
                 esc = {"reason": state["result"], "cause": "environment"}
             if reason == "escalated" and state["result"].startswith(("no progress", "looping:", "wait ")):   # AC-088.18, AC-126.7, AC-202.3
                 esc = {"reason": state["result"], "cause": state.get("cause") or "decision"}
+            if outcome == "escalated":      # AC-234.6: the last escalated child's reason and cause, else today's, else unknown
+                child = escalation_noise.last_escalated((runlog.active(rid) or {}).get("escalated_children"))
+                if child:
+                    esc = {"reason": child["reason"], "cause": child["cause"], "run": child["run_id"]}
+                elif esc is None:
+                    rec_esc = {"reason": state["result"], "cause": "unknown"}
             if os.environ.get("CPLAT_DISPATCH_RESULT"):
                 tokens = run_tokens(rid)        # before runlog.finish removes the active record
                 cost = run_cost(rid)
-            runlog.finish(rid, outcome, escalation=esc, fields={"command": prompt, "sessions": state["sessions"], "stop_reason": reason, **state_fields})
+            runlog.finish(rid, outcome, escalation=esc or rec_esc,fields={"command": prompt, "sessions": state["sessions"], "stop_reason": reason, **state_fields})
         if os.environ.get("CPLAT_DISPATCH_RESULT"):   # spec 167: tell the dispatcher how the run ended (also after an exception)
             cause = None
             if esc:

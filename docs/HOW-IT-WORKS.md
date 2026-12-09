@@ -95,7 +95,7 @@ The repo is created with that branch protection and no review requirement. Where
 
 ## 2. Build a feature — `/component:spec`, `/component:plan`, `/component:build`
 
-`cplat shape` detects the shape (from `.copier-answers.yml`) and prints which agent to use for each role. A feature is a folder `docs/specs/<NNN>-<slug>/` ([ADR-026](adr/026-feature-specs.md)):
+`cplat shape` detects the shape (from `.copier-answers.yml`) and prints which agent to use for each role. A feature is a folder `docs/specs/<NNN>-<slug>/` ([ADR-026](adr/026-feature-specs.md)); [the documents behind a spec](spec-documents.md) shows each file and who writes it:
 
 - `/component:spec` has the product-manager write `spec.md`: acceptance criteria `AC-<NNN>.<n>`, open questions that you answer, then your approval.
 - `/component:plan` has the architect write `design.md` and `plan.md`, with tasks that `cover` criteria.
@@ -210,6 +210,7 @@ Set `policy: audit` (or `enforce`) on an environment in `system.yaml`. The platf
 
 - Agents/commands: `claude plugin marketplace update sdlc-foundry && claude plugin update <name>@sdlc-foundry`, then **restart Claude Code** (a running session keeps the old prompts). `/platform:doctor` tells you when that is needed.
 - Skeleton (CI, Dockerfile, devbox recipes, CLAUDE.md): `/platform:update` re-applies the template on a review branch; project-owned files are never touched.
+- Platform tokens: every repo that holds a fine-grained platform token (`GITOPS_TOKEN`, `SERVICE_REPOS_READ_TOKEN`, `ALERTS_TOKEN`, `SYSTEMS_TOKEN`, `RETRO_GH_TOKEN`) runs `cplat tokens check` daily at 05:00 UTC. A token that GitHub rejects, or that expires within 14 days, gets one `platform-token` issue in that repo. The issue names the secret and the `gh secret set` command that renews it. The check closes the issue once the new token is accepted.
 - Overview: `/system:status --context <kube-context>`; setup check: `/platform:doctor`.
 
 ## What protects you (and where it is tested)

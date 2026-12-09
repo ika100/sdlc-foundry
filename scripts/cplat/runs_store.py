@@ -21,7 +21,8 @@ from pathlib import Path
 from typing import Protocol
 
 MAX_ATTEMPTS = 3
-DAYS_PER_QUERY = 3        # a query returns every record text of its days: keep it well inside one call's 10s
+DAY_TIMEOUT = 30.0          # one busy day alone, after its multi-day query timed out (#1285)
+DAYS_PER_QUERY = 3       # a query returns every record text of its days: keep it well inside one call's 10s
 PARALLEL_QUERIES = 6      # day chunks asked at once: 30 days in about one call's time, not 11 calls in a row (J20-1)
 
 
@@ -93,10 +94,10 @@ class GitHubStore:
         self.branch: str | None = None
         self.cache_dir = cache_dir
 
-    def _call(self, args: list[str], *, body: dict | None = None, deadline: float | None = None) -> tuple[int, str, str]:
-        timeout = 10.0
+    def _call(self, args: list[str], *, body: dict | None = None, deadline: float | None = None,
+              timeout: float = 10.0) -> tuple[int, str, str]:
         if deadline is not None:
-            timeout = min(10.0, deadline - monotonic())
+            timeout = min(timeout, deadline - monotonic())
             if timeout < 1.0:
                 return 124, "", "timeout"
         if body is not None:
@@ -222,13 +223,13 @@ class GitHubStore:
                 parts = list(pool.map(lambda c: self._read_days(c, deadline, prefix), chunks))
         return {d: got for part in parts for d, got in part.items()}
 
-    def _query(self, fields: str, deadline: float | None) -> dict:
+    def _query(self, fields: str, deadline: float | None, *, timeout: float = 10.0, retry: bool = True) -> dict:
         owner, _, name = self.slug.partition("/")
         query = f"query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ {fields} }} }}"
         args = ["api", "graphql", "-f", f"query={query}", "-f", f"owner={owner}", "-f", f"name={name}"]
-        code, text, err = self._call(args, deadline=deadline)
-        if code == 124:                                         # a slow answer is retried once, not the whole read
-            code, text, err = self._call(args, deadline=deadline)
+        code, text, err = self._call(args, deadline=deadline, timeout=timeout)
+        if code == 124 and retry:                               # a slow answer is retried once, not the whole read
+            code, text, err = self._call(args, deadline=deadline, timeout=timeout)
         if code != 0:
             raise StoreUnreachable(_last_line(err or text))
         try:
@@ -247,12 +248,27 @@ class GitHubStore:
 
     def _read_days(self, chunk: list[datetime.date], deadline: float | None,
                    prefix: str) -> dict[datetime.date, tuple[str | None, list[tuple[str, str]]]]:
-        """(tree id, files) of each day of `chunk`."""
+        """(tree id, files) of each day of `chunk`. A chunk of several busy days that times out is read one day per call
+        with a longer timeout (#1285), so only a store that is really unreachable fails."""
+        if len(chunk) > 1:
+            try:
+                return self._read_chunk(chunk, deadline, prefix, retry=False)
+            except StoreUnreachable as e:
+                if str(e) != "timeout":
+                    raise
+            out: dict[datetime.date, tuple[str | None, list[tuple[str, str]]]] = {}
+            for d in chunk:
+                out.update(self._read_chunk([d], deadline, prefix, timeout=DAY_TIMEOUT))
+            return out
+        return self._read_chunk(chunk, deadline, prefix)
+
+    def _read_chunk(self, chunk: list[datetime.date], deadline: float | None, prefix: str, *, timeout: float = 10.0,
+                    retry: bool = True) -> dict[datetime.date, tuple[str | None, list[tuple[str, str]]]]:
         dirs = {f"d{n}": (d, f"{prefix}/{d:%Y/%m/%d}") for n, d in enumerate(chunk)}
         fields = " ".join(
             f'{alias}: object(expression: "HEAD:{path}") {{ ... on Tree {{ oid entries {{ name object {{ ... on Blob {{ text }} }} }} }} }}'
             for alias, (_, path) in dirs.items())
-        repo = self._query(fields, deadline)
+        repo = self._query(fields, deadline, timeout=timeout, retry=retry)
         out: dict[datetime.date, tuple[str | None, list[tuple[str, str]]]] = {}
         for alias, (d, path) in dirs.items():
             tree = repo.get(alias) or {}

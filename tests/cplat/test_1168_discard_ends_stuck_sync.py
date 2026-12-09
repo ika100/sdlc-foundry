@@ -6,6 +6,7 @@ Seams: the discard world of #1153 (a committed gitops checkout, `FakeKube` behin
 the scripted clock, the merged pull request)."""
 import json
 
+import dbrestore
 from backup_fixtures import argo_app, clock, kube  # noqa: F401  (fixtures)
 from test_1153_discard_waits_for_argo import COPY, app_of, copy_deletes, discard_world, stale_app
 from test_186_restore_refresh import APP, patches
@@ -51,14 +52,16 @@ def test_a_retry_stuck_in_running_without_operation_is_ended_then_the_discard_sy
 def test_a_wedged_controller_is_named_with_the_restart_and_the_copy_is_kept(repo, kube, capsys, clock, monkeypatch):
     world(repo, kube, monkeypatch)
     kube.argo_wedged = True
-    began = clock.now
     rc, out = restore(repo, capsys, "--discard")
     assert rc == 1
     assert f"did not end the stuck sync of {APP}" in out and "not acting" in out
     assert "rollout restart statefulset argocd-application-controller" in out and "run the discard again" in out
     assert "argocd app" not in out                                                # works without the argocd CLI
     assert copy_deletes(kube) == [] and not [b for b in bodies(kube) if "operation" in b and b["operation"]]
-    assert clock.now - began < 5 * 60, "said within minutes, not after the 10-minute sync wait"
+    # #1237: the waits themselves are bounded, not the clock as a whole (other code of the discard that sleeps on the test's
+    # thread, such as a retry, moved the whole clock past 5 minutes on a slow runner and said nothing about this wait)
+    assert clock.slept_in("_end_stale_sync") <= dbrestore.TERMINATE_S + dbrestore.POLL_S, clock.slept
+    assert clock.slept_in("_wait_synced") == 0, "said within minutes, not after the 10-minute sync wait"
 
 
 def test_a_sync_request_the_controller_never_takes_names_the_restart(repo, kube, capsys, clock, monkeypatch):

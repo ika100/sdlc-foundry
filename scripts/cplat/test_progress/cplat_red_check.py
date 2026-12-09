@@ -54,7 +54,15 @@ def _module_file(name: str | None) -> str | None:
         return None
 
 
-def _describe(excinfo) -> dict:
+def _fixture_defined(session, name: str) -> bool | None:
+    """Whether the session's fixture manager knows a definition of `name` (None when it cannot be read)."""
+    try:
+        return bool(session._fixturemanager._arg2fixturedefs.get(name))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _describe(excinfo, session=None) -> dict:
     exc = excinfo.value
     if type(exc).__name__ == "CollectError" and exc.__cause__ is not None:   # pytest wraps an import error of a test module
         exc = exc.__cause__
@@ -72,6 +80,7 @@ def _describe(excinfo) -> dict:
             frames.append(os.path.realpath(str(entry.path)))
     except Exception:  # noqa: BLE001
         pass
+    fixture = getattr(exc, "argname", None) if type(exc).__name__ == "FixtureLookupError" else None
     return {
         "exc": [c.__name__ for c in type(exc).__mro__ if c is not object],
         "message": str(exc),
@@ -79,6 +88,10 @@ def _describe(excinfo) -> dict:
         "module_file": _module_file(module),
         "top_file": _module_file(module.split(".", 1)[0]) if module else None,
         "frames": frames,
+        "fixture": fixture if isinstance(fixture, str) else None,
+        "fixture_defined": _fixture_defined(session, fixture) if isinstance(fixture, str) else None,
+        "errno": exc.errno if isinstance(exc, OSError) else None,
+        "filename": str(exc.filename) if isinstance(exc, OSError) and exc.filename is not None else None,
     }
 
 
@@ -105,7 +118,7 @@ def pytest_runtest_makereport(item, call):
             "exc": None, "message": "", "module": None, "module_file": None, "frames": [],
         }
         if call.excinfo is not None:
-            record.update(_describe(call.excinfo))
+            record.update(_describe(call.excinfo, item.session))
         _append(record)
     except Exception:  # noqa: BLE001  (recording never changes the run)
         pass
@@ -116,7 +129,7 @@ def pytest_exception_interact(node, call, report) -> None:
         return
     try:
         rec = {"kind": "collect", "file": _file_of(node)}
-        rec.update(_describe(call.excinfo))
+        rec.update(_describe(call.excinfo, node.session))
         _append(rec)
     except Exception:  # noqa: BLE001
         pass

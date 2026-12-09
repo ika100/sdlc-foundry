@@ -26,7 +26,7 @@ Agents: tester `agents.tester`, release `agents.release`. Skip the image scan in
 
 ## Phase 1 — Release target
 
-Its `lines`: show them verbatim. Exit 1 (`REFUSED:`, names the next step): **stop**, run no gate, tag or PR. Otherwise read from the same result: `commit` (`TAG_COMMIT`), `source` (`staging` or `main`), `version` (`VERSION`), `previous` (`PREVIOUS`, empty for the first release), `version_file.file` and `.next` (`VERSION_FILE`, `NEXT_DEV`; both `none` when `version_file` is null). Use these values throughout; never compute a version or pick another commit, because the tag, the gates and the staged image must name one commit.
+Its `lines`: show them verbatim. Exit 1 (`REFUSED:`, names the next step) or exit 3 (`UNKNOWN:`): **stop**, run no gate, tag or PR. Otherwise read from the same result: `commit` (`TAG_COMMIT`), `source` (`staging` or `main`), `version` (`VERSION`), `previous` (`PREVIOUS`, empty for the first release), `version_file.file` and `.next` (`VERSION_FILE`, `NEXT_DEV`; both `none` when `version_file` is null). Use these values throughout; never compute a version or pick another commit, because the tag, the gates and the staged image must name one commit.
 
 `git status --porcelain` must be empty so that the gates check only what is released (else stop: "Working tree has uncommitted changes — commit or stash before releasing."). Then `git switch --detach <TAG_COMMIT>`.
 
@@ -56,7 +56,7 @@ The tag goes on `TAG_COMMIT`, before any release PR merges. The tag job re-tags 
 cplat component release wait --commit <TAG_COMMIT>
 ```
 
-`GREEN:` (exit 0) → tag. `RED:` or `NO RUN:` (exit 1; a failed run, scan findings, or a Markdown change) → stop and report it; do not tag, since no image would be published. `TIMEOUT:` (exit 2) → run the same wait again, at most twice; after the third, stop and report an environment problem (cause `environment`); do not tag, since the run has not shown green. Never write a polling loop on `gh` or `cplat`, because `cplat component release wait` already waits and reruns. Then:
+`GREEN:` (exit 0) → tag. `RED:` or `NO RUN:` (exit 1; a failed run, scan findings, or a Markdown change) → stop and report it; do not tag, since no image would be published. `UNKNOWN:` (exit 3) → run its `Re-check:` at most twice, then stop and report it (cause `environment`); do not tag, since the source is unreadable. Never write a polling loop on `gh` or `cplat`, because `cplat component release wait` already waits and reruns. Then:
 
 ```bash
 git tag -a vX.Y.Z <TAG_COMMIT> -m "Release vX.Y.Z"
@@ -96,6 +96,7 @@ Version: the tag vX.Y.Z (the tagged commit's file shows the previous development
 ## Rules
 
 - After the summary, end with the hand-over: run `cplat next --json` and follow its `how`, so that the person goes on by choosing, not by typing a command.
+- On `RED:`, `NO RUN:`, `ESCALATED:` or output or an exit code this prompt does not describe (a traceback, an unknown exit code), start exactly one `shared:diagnose` agent with only the command line, its output as printed and the repo path, and open no log and run no command to investigate before it replies, so that this session's context stops growing with each investigation; act on its `verdict:` under these rules, and a `false alarm` never passes a gate, tag or merge that `cplat` refused, because only the person overrules a refused gate.
 - **Fail fast**; after Phase 1 a stop runs `git switch main` first, so the checkout is left on `main`.
 - `git push origin v*` is pre-approved.
 - Never auto-fix quality, test or security failures (report and stop), so that the released code is what passed the gates; never force-merge (a failed merge goes to the user), because it needs the user's decision.
