@@ -95,7 +95,7 @@ def test_the_publish_job_runs_on_the_tag_after_every_gate_with_the_only_write_pe
     wf = shapes.workflow(LIB / ".github" / "workflows" / "ci.yml")
     job = wf["jobs"]["publish"]
     assert "refs/tags/v" in job["if"] and "push" in job["if"]
-    assert {"quality", "test", "security", "ci-extra"} <= set(job["needs"])
+    assert job["needs"] == "main-ci"   # #1375: main's green ci run of the tagged commit passed every gate
     assert job["permissions"]["contents"] == "write"
     assert job["permissions"]["id-token"] == job["permissions"]["attestations"] == "write"  # #966
     assert any(str(s.get("uses", "")).startswith("actions/attest-build-provenance@") for s in job["steps"])
@@ -109,7 +109,8 @@ def test_the_publish_job_runs_on_the_tag_after_every_gate_with_the_only_write_pe
 @pytest.mark.parametrize("change, missing", [
     (lambda t: t.replace("\n  publish:\n", "\n  publish-package:\n"), "ci.yml has no `publish` job"),
     (lambda t: t.replace("startsWith(github.ref, 'refs/tags/v')", "true"), "the `publish` job must run only on a pushed v* tag"),
-    (lambda t: t.replace("needs: [quality, test, security, ci-extra]", "needs: [quality, test]"), "the `publish` job must need quality, test, security and ci-extra"),
+    (lambda t: t.replace("    needs: main-ci   #", "    needs: [quality, test]   #"), "the `publish` job must need main-ci (main's green ci run of the tagged commit, #1375)"),
+    (lambda t: t.replace("head_sha=${GITHUB_SHA}", "head_sha=main"), "the `main-ci` job must read main's ci run of the tagged commit (#1375)"),
     (lambda t: t.replace('devbox run publish "$GITHUB_REF_NAME"', "echo publish"), "the `publish` job must run `devbox run publish` with the tag"),
     (lambda t: t.replace("permissions:\n  contents: read\n", "permissions:\n  contents: write\n", 1), "the workflow's default permissions must be `contents: read`"),
     (lambda t: t.replace("  quality:\n", "  quality:\n    permissions:\n      packages: write\n", 1), "only the `publish` job may get a write permission (quality has one)"),
