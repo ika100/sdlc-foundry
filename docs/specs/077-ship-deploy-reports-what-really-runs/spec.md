@@ -24,7 +24,7 @@ As the orchestrator of a ship run, I want deploy to succeed only when dev runs t
 - **AC-077.1** Given the gitops-app's pin-dev run for the merge commit, when it fails or its jobs stay queued, then `ship deploy` fails at once with its log tail, or reruns it once, like land does (spec 072). `pin-dev.yml` names its run `pin-dev <service> <tag>` so that it can be found.
 - **AC-077.2** Given the service's own CI run on main for the merge commit, when it fails, then deploy fails at once naming it; when it succeeded and no pin-dev run exists after the grace period, then deploy fails naming the `GITOPS_TOKEN` step.
 - **AC-077.3** Given Argo still reports the old image, when deploy checks `<service>-dev`, then it waits until `status.summary.images` contains the merged build's tag, and only then judges health; other apps wait until `status.sync.revision` is at or after the last merged gitops commit.
-- **AC-077.4** Given a repo whose `.platform-app.yml` links a gitops-app and no `GITOPS_TOKEN` secret, when `cplat ship start` or `cplat doctor` runs, then start refuses and doctor fails the check, both with the one-line fix; the template's pin-dev job warns (`::warning::`) instead of a notice.
+- ~~**AC-077.4**~~ superseded by AC-242.7 on 2026-12-09: Given a repo whose `.platform-app.yml` links a gitops-app and no `GITOPS_TOKEN` secret, when `cplat ship start` or `cplat doctor` runs, then start refuses and doctor fails the check, both with the one-line fix; the template's pin-dev job warns (`::warning::`) instead of a notice.
 
 ## Non-goals
 
@@ -40,3 +40,4 @@ None.
 - 2026-10-22 approved
 - 2026-10-22 building
 - 2026-10-22 done
+- 2026-12-09 AC-077.4 superseded by AC-242.7 (spec 242: CI and the dispatcher authenticate with a GitHub App)
