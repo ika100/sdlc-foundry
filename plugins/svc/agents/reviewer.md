@@ -28,11 +28,11 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 
 A criterion whose test asserts less than it states is `not met` with `TEST LOOSER` in its reason though the code is right.
 
-A test outside `TRACE` that can pass without the feature (a locator also matching elements the feature does not render) is a `SMOKE:` line, not a `NOT MET`.
+A test outside `TRACE` that can pass without the feature (a locator matching other elements too) is a `SMOKE:` line, not a `NOT MET`.
 
-**Test-review mode.** Inputs: active criteria, contract (or `none`), `TRACE`. Read the traced tests, write nothing, so that the freeze stays the build's. Check: a fixture that contradicts its test's assertion; an asserted message, field or status the contract does not define; an expected text the specified behaviour cannot produce. Reply:
+**Test-review mode.** Inputs: `Criteria`, `Design` (whole `design.md`, or `none`), `TRACE`. Read all traced tests, write nothing, so that the freeze stays the build's. Check each against its criterion, the design and the other tests: `fixture` contradicts its assertion; `contract` asserts what the contract does not define; `design` needs what a decision excludes; `test pair` expects another outcome for the same input; `criterion` expects text the behaviour cannot produce. Reply per finding, a pair as `<a> + <b>`:
 
-`TEST FINDINGS: <test file>::<test name> | <AC id> | <what contradicts>` | `none`
+`TEST FINDINGS: <file>::<test> | <AC> | <kind> | <what>` | `TEST FINDINGS: none`
 
 ## Reply to the orchestrator
 

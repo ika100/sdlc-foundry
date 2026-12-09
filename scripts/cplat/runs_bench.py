@@ -1,6 +1,7 @@
 """`cplat platform runs benchmark <quick-task|build|ship|fix-rounds|ux-plan> [--reset-first] [--plugins DIR]` (spec 099, ADR-035): one fixed task on a clean clone of the
 sample repo (one fixed, trusted folder per workflow), run through `cplat headless`, recorded as a run of kind `benchmark` with its usage, and the sample repo reset.
 `ux-plan` (spec 222) plans a website spec on system-ship's `bench-files-web` clone and pin (`--dir`), so the UX step is measured.
+`test-review` (spec 230) runs the reviewer on a seeded local fixture repo (no sample repo) and judges its reply with `testreview_eval`.
 
 The tasks and the pinned sample revision are in benchmark/tasks.json. Every git / gh call goes through `run`, which tests replace.
 """
@@ -91,7 +92,43 @@ def snapshot(repo: str, clone: Path) -> dict:
 
 
 EXPECTED = {"quick-task": "open", "build": "open", "ship": "merged", "fix-rounds": "open", "explore-stop": "unchanged",
-            "spec-environments": "spec", "ux-plan": "ux"}
+            "spec-environments": "spec", "ux-plan": "ux", "test-review": "findings"}
+FIXTURE_REPO = "local/test-review"
+REPLY_FILE = "test-review-reply.txt"
+
+
+def load_fixture(task: dict) -> dict:
+    """The seed of a `fixture` task (spec 230): `files` and `expected`. Raises PlatformError."""
+    try:
+        seed = json.loads((BENCH_DIR / task["fixture"]).read_text())
+        if not isinstance(seed, dict) or not isinstance(seed.get("files"), dict) or not isinstance(seed.get("expected"), dict):
+            raise ValueError("no files or expectations")
+    except (OSError, ValueError) as e:
+        raise PlatformError(f"benchmark fixture {task.get('fixture')} is not readable: {e}") from None
+    return seed
+
+
+def prepare_fixture(seed: dict, clone: Path) -> None:
+    """The fixture folder: git init once (its trust stays), no run state, every file but .git removed, the seed's files committed."""
+    clone.mkdir(parents=True, exist_ok=True)
+    if not (clone / ".git").exists():
+        _ok(["git", "init", "-q", "-b", "main"], clone)
+    clear_runs(clone)
+    for child in clone.iterdir():
+        if child.name == ".git":
+            continue
+        if child.is_dir() and not child.is_symlink():
+            shutil.rmtree(child)
+        else:
+            child.unlink()
+    for rel, content in seed["files"].items():
+        target = (clone / rel).resolve()
+        if clone.resolve() not in target.parents:
+            raise RuntimeError(f"fixture file {rel} is outside the folder")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content)
+    _ok(["git", "add", "-A"], clone)
+    _ok(["git", *GIT_IDENTITY, "commit", "--allow-empty", "-q", "-m", "bench: test-review fixture"], clone)
 
 
 def sample_of(tasks: dict, task: dict) -> tuple[str, str]:
@@ -189,6 +226,13 @@ def result(workflow: str, repo: str, keep: dict, clone: Path | None = None, task
     explore-stop with the clone and the repo as they were, spec-environments with a spec that limits no environment,
     ux-plan with a plan that designed the screens."""
     state = EXPECTED[workflow]
+    if state == "findings":
+        import testreview_eval
+        try:
+            text = (clone / REPLY_FILE).read_text()
+        except OSError:
+            return "no reply written"
+        return testreview_eval.judge(text, load_fixture(task or {})["expected"])
     if state == "ux":
         return ux_planned(task or {}, clone)
     if state == "unchanged":
@@ -493,7 +537,8 @@ def main(argv: list[str]) -> int:
         import runs_bench_system
         return runs_bench_system.main(argv[1:])
     ap = argparse.ArgumentParser(prog="cplat platform runs benchmark", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("workflow", choices=["quick-task", "build", "ship", "fix-rounds", "explore-stop", "spec-environments", "ux-plan"])
+    ap.add_argument("workflow", choices=["quick-task", "build", "ship", "fix-rounds", "explore-stop", "spec-environments", "ux-plan",
+                                         "test-review"])
     ap.add_argument("--reset-first", action="store_true", help="put the sample repo back to the pinned revision before starting")
     ap.add_argument("--model", help="coordinator model for the run (sonnet, opus, haiku); else the settings files, else sonnet")
     ap.add_argument("--plugins", metavar="DIR", help="run with the plugins in DIR (this worktree's plugins/) instead of the installed ones")
@@ -513,29 +558,41 @@ def main(argv: list[str]) -> int:
     seed = load_seed(ns.workflow) if ns.workflow == "fix-rounds" else None
     tasks = json.loads((BENCH_DIR / "tasks.json").read_text())
     task = tasks["workflows"][ns.workflow]
-    repo, rev = sample_of(tasks, task)
-    url = f"https://github.com/{repo}"
-    try:
-        main_now = _remote_main(url)
-    except RuntimeError as e:
-        raise PlatformError(f"sample repo {repo} cannot be reached: {e}") from None
-    if main_now != rev and not ns.reset_first:
-        raise PlatformError(f"sample repo {repo}: main is at {main_now[:7] or 'nothing'}, not the pinned {rev[:7]}",
-                            hint=f"cplat platform runs benchmark {ns.workflow} --reset-first")
+    fixture = load_fixture(task) if task.get("fixture") else None
+    if fixture and (ns.arm or ns.compare_validation):
+        raise PlatformError(f"benchmark {ns.workflow} runs on a local fixture", hint="drop --arm and --compare-validation")
+    if fixture:   # spec 230: a local repo built from the seed; no sample repo, nothing pushed or reset remotely
+        repo, rev, url, main_now = FIXTURE_REPO, "", "", ""
+    else:
+        repo, rev = sample_of(tasks, task)
+        url = f"https://github.com/{repo}"
+        try:
+            main_now = _remote_main(url)
+        except RuntimeError as e:
+            raise PlatformError(f"sample repo {repo} cannot be reached: {e}") from None
+        if main_now != rev and not ns.reset_first:
+            raise PlatformError(f"sample repo {repo}: main is at {main_now[:7] or 'nothing'}, not the pinned {rev[:7]}",
+                                hint=f"cplat platform runs benchmark {ns.workflow} --reset-first")
     clone = clone_of(ns.workflow, task, ns.dir)
     if task.get("sample_component") and not (clone / ".git").exists():
         raise PlatformError(f"the {ns.workflow} benchmark reuses system-ship's clone {clone}, which does not exist",
                             hint="set up the system-ship sample (scripts/cplat/benchmark/README.md) or pass --dir <its folder>")
     try:
-        _prepare(url, rev, task, clone, spec=arm is None)
-        if arm:
-            stage_arm(arm, clone)
+        if fixture:
+            prepare_fixture(fixture, clone)
+        else:
+            _prepare(url, rev, task, clone, spec=arm is None)
+            if arm:
+                stage_arm(arm, clone)
         if not trusted(clone):
             raise PlatformError(f"the benchmark folder {clone} is not trusted in Claude Code, so its permission rules would be ignored",
                                 hint=f"cd {clone} && claude   (accept the trust dialog, then /exit), and run the benchmark again")
-        if main_now != rev:
-            reset_sample(repo, rev, clone)
-        keep = snapshot(repo, clone)
+        if fixture:
+            keep = {"head": _head(clone)}
+        else:
+            if main_now != rev:
+                reset_sample(repo, rev, clone)
+            keep = snapshot(repo, clone)
     except RuntimeError as e:
         raise PlatformError(f"sample repo {repo} could not be prepared: {e}") from None
 
@@ -633,7 +690,8 @@ def main(argv: list[str]) -> int:
     finally:
         runs.phase(rid, "benchmark:reset")
         try:
-            reset_sample(repo, rev, clone, keep)
+            if not fixture:
+                reset_sample(repo, rev, clone, keep)
             reset = "done"
         except Exception as e:  # noqa: BLE001
             reset, note = "failed", f"{type(e).__name__}: {e}"[:200]
