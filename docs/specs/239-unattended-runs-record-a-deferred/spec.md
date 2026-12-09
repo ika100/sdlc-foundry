@@ -62,6 +62,8 @@ Recording a deferred approval.
 - **A8** Revert after the merge opens a new pull request rather than committing to the default branch, because agents and commands never push to it (ADR-028) (other option: only print the commands; affects AC-239.7).
 - **A9** No limit on the number of deferred approvals per run; the report's share (AC-239.9) shows whether one is needed (other option: at most 3 per run, then escalate; affects AC-239.1, AC-239.2, AC-239.9).
 - **A10** The share's denominator is deferred approvals plus escalations on a refused test diff in the same window (other option: all runs that changed a frozen test, including approvals in attended runs; affects AC-239.9).
+- Decided by the user (2026-12-09, stop of spec-239.1): verification unit of spec 239 cannot get a green test-fast: 3 runs (one alone) gave up after the 9 min cap (exit 124), different tests still running each time, machine load ~18; earlier log showed 11 F marks with no summary so real failures are not ruled out. Needs a quieter machine or a longer cap, then rerun the unit
+The platform checkout /Users/eike/Dev/sdlc-foundry-dispatch-main is at 9d12cc1f, 2 commits behind origin/main: fixes merged since are not in this run. Answer: "The machine is quiet now (load ~3); rerun the verification test-fast and go on. If tests really fail, fix them as usual."
 
 ## Notes for the architect
 
@@ -83,3 +85,4 @@ None.
 - 2026-12-07 A1 confirmed by the maintainer: a pending deferred approval does not block the merge
 - 2026-12-07 approved
 - 2026-12-09 building
+- 2026-12-09 answer to the stop of spec-239.1 approved by the user: "The machine is quiet now (load ~3); rerun the verification test-fast and go on. If tests really fail, fix them as usual."
