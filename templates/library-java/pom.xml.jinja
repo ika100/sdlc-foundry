@@ -18,7 +18,7 @@
     <connection>scm:git:https://{{ github_host }}/{{ github_org }}/{{ project_name }}.git</connection>
   </scm>
 
-  <!-- `devbox run publish vX.Y.Z` deploys here, to the GitHub Packages Maven registry of the host the repo lives on (#1360);
+{% if maven_registry %}  <!-- `devbox run publish vX.Y.Z` deploys here, to the GitHub Packages Maven registry of the host the repo lives on (#1360);
        the publish CI job's GITHUB_TOKEN authenticates as server `github`. -->
   <distributionManagement>
     <repository>
@@ -26,7 +26,9 @@
       <url>{{ maven_registry }}</url>
     </repository>
   </distributionManagement>
-
+{% else %}  <!-- No distributionManagement: {{ github_host }} has no GitHub Packages Maven registry (GitHub Enterprise Cloud with data
+       residency, #1360); `devbox run publish vX.Y.Z` attaches the jars and this POM to the tag's GitHub release. -->
+{% endif %}
   <!-- every version is a property: the platform's bump-template-pins workflow moves them (versions:update-properties) -->
   <properties>
     <maven.compiler.release>{{ java_version }}</maven.compiler.release>

@@ -52,11 +52,14 @@ GitHub Free gives every owner the GitHub Packages registries for npm, Maven and 
 
 ## Note (GitHub Enterprise hosts, #1360)
 
-The registry table names github.com. A repo on a GitHub Enterprise host publishes to that host's own GitHub Packages
-registry, because the `publish` job's `GITHUB_TOKEN` is valid only there (github.com's registry answers 401). The
+The GitHub Packages publish needs github.com, or GitHub Enterprise Server with the Maven registry: the `publish` job's
+`GITHUB_TOKEN` is valid only on the repo's own host (github.com's registry answers 401), and GitHub Enterprise Cloud with
+data residency (`*.ghe.com`) offers no Maven registry at all (its `maven.<sub>.ghe.com` answers 400 to everything). The
 `library-java` template asks `github_host` (`cplat component new` fills it from `GH_HOST`, `/platform:update` from origin's
-host) and derives `maven_registry` from it: `maven.pkg.github.com` on github.com, `maven.<sub>.ghe.com` on GitHub Enterprise
-Cloud and `<host>/_registry/maven` on GitHub Enterprise Server (`maven.<host>` with subdomain isolation, set by
-`--data maven_registry=…`); `pom.xml`'s `<url>` and `<scm>` name the host too. Its `scripts/publish.sh` accepts these
-registries, refuses in CI one of another host than the repo's, and on a failed deploy prints the HTTP status, a probe of
-the registry with its response and a hint per status. The npm and NuGet templates still name github.com's registries.
+host) and derives `maven_registry`: `maven.pkg.github.com` on github.com, `<host>/_registry/maven` on GitHub Enterprise
+Server (`maven.<host>` with subdomain isolation, set by `--data maven_registry=…`), none on `*.ghe.com`. `pom.xml`'s
+`<url>` and `<scm>` name the host. On `*.ghe.com` `scripts/publish.sh` builds the same jars and attaches them and the POM
+to the tag's GitHub release, so the `publish` job also holds `contents: write`. Elsewhere it accepts only the host's
+registry, refuses in CI one of another host before building, and on a failed deploy prints the HTTP status, a probe of
+the registry with its response, and a hint. The npm and NuGet templates still publish to github.com's registries only;
+their `publish.sh` stops before building on another host.

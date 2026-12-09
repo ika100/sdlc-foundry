@@ -69,13 +69,12 @@ maven_registry:
   type: str
   help: >-
     The host's GitHub Packages Maven registry pom.xml deploys to (#1360). github.com: maven.pkg.github.com; GitHub Enterprise
-    Cloud: maven.<sub>.ghe.com; GitHub Enterprise Server: <host>/_registry/maven (with subdomain isolation enabled set
-    https://maven.<host>/<owner>/<repo> instead).
+    Server: <host>/_registry/maven (with subdomain isolation set https://maven.<host>/<owner>/<repo> instead). Empty on
+    GitHub Enterprise Cloud with data residency (*.ghe.com), which has no Maven registry: the release takes the jars there.
   default: >-
     {%- if github_host == 'github.com' -%}
     https://maven.pkg.github.com/{{ github_org | lower }}/{{ project_name }}
     {%- elif github_host.endswith('.ghe.com') -%}
-    https://maven.{{ github_host }}/{{ github_org | lower }}/{{ project_name }}
     {%- else -%}
     https://{{ github_host }}/_registry/maven/{{ github_org | lower }}/{{ project_name }}
     {%- endif -%}
