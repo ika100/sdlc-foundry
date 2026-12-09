@@ -232,6 +232,7 @@ def start(repo: Path, ref: str, max_: int | None = None, context: str | None = N
             st["run_id"] = runs.start("product-ship", repo=origin, spec=sp.id, resumes=st.get("run_id"))
             st["recorded"] = False
         st["escalated"] = st["cause"] = None
+        st.pop("held_stop", None)
         stopgate.claim(st, stopgate.session_of_env())
         st["context"] = ctx
         st["until"] = until
@@ -296,6 +297,16 @@ def escalate(repo: Path, reason: str, cause: str | None = None, keep_cause: bool
                 why = f"{bad[0]}: {reason}"
         st["escalated"] = why
         st["cause"] = final
+        # #1372: the run stops only because every repo left is held for the person (the `escalate` action, no --cause):
+        # `repo resume` of a held repo takes the answer and the run goes on
+        repos = (st.get("repos") or {}).values()
+        esc = [r for r in repos if r.get("state") == "escalated"]
+        held = (cause is None and bool(esc) and all(r.get("held") for r in esc)
+                and not any(r.get("state") == "running" for r in repos))
+        if held:
+            st["held_stop"] = True
+        else:
+            st.pop("held_stop", None)
     st = update(repo, change)
     budget.snapshot(repo, st.get("phase") or "none", st.get("escalated") or reason, [])   # spec 102: local only
     return st
