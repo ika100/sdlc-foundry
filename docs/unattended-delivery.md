@@ -399,6 +399,7 @@ A run settles these itself instead of stopping for you:
 - **[Instance](GLOSSARY.md#instance) settings.** Settings from the system plan (the gitops entry operations replicas, CPU and memory, host and env, in order `before-merge`) are applied as planned.
 - **Removing tracked files.** `git rm` is on the allowlist; a forced removal is still refused, and a removed frozen test is still flagged by `cplat spec test-diff`.
 - **Type-only test changes.** A change to a test's types alone is recorded with `--tighten` and does not wait for you.
+- **A defective frozen test.** When every test, criterion id and assertion is kept (or an answer from the shipping session names the file), the run records it with `cplat spec test-diff --defer` as a deferred approval. The PR lists it under "Deferred test approvals" and does not wait for it; you settle it later with `cplat spec deferred confirm` or `revert`.
 - **One test review.** The acceptance tests are reviewed once, before they freeze ([ADR-101](adr/101-acceptance-tests-are-reviewed-once-before-they-freeze.md)).
 - **Smoke-test findings.** The tester fixes them in the build.
 

@@ -38,6 +38,7 @@ tasks:
     covers: [AC-239.1, AC-239.2, AC-239.3, AC-239.5]
     parallel_safe: false
     depends_on: [t2]
+    done: true
 ---
 
 # Plan — 239 Unattended runs record a deferred approval when they fix a defective frozen acceptance test

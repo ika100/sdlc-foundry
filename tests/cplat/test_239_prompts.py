@@ -61,7 +61,7 @@ def test_the_build_gives_the_reviewer_the_deferred_lines_and_restores_on_looser_
     text = read(BUILD)
     assert "--reviewer" in text and "restore" in text and "DEFERRED LOOSER" in text and "--finding" in text
     # the step after `restore`: commit it and escalate with cause decision, naming the file and the finding
-    step = steps_after(BUILD, "--finding", 4)
+    step = steps_after(BUILD, "--finding '", 4)
     assert "escalate" in step and "decision" in step and "file" in step and "finding" in step, step
 
 
