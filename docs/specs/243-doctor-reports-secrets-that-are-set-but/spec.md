@@ -55,8 +55,8 @@ As a platform user watching the console, I want the same delivered / not deliver
 
 ## Open questions
 
-- In a public repo the `tokens` run log is public: may it show which platform secret and variable names are delivered or not (names and yes/no only, never values)? (suggested: yes, names and verdicts only, as GitHub already lists secret names to collaborators; affects AC-243.1)
-- The fix for an undelivered organization secret tells the user to copy the token into each private repo as a repo or environment secret, so the same token is stored in more places. Is that acceptable as the first suggested fix? (suggested: yes, repo secret first, environment secret second, paid plan third; affects AC-243.2, AC-243.4)
+- ~~In a public repo the `tokens` run log is public: may it show which platform secret and variable names are delivered or not (names and yes/no only, never values)? (suggested: yes, names and verdicts only, as GitHub already lists secret names to collaborators; affects AC-243.1)~~ Answered by the maintainer on 2026-12-09: yes, as suggested.
+- ~~The fix for an undelivered organization secret tells the user to copy the token into each private repo as a repo or environment secret, so the same token is stored in more places. Is that acceptable as the first suggested fix? (suggested: yes, repo secret first, environment secret second, paid plan third; affects AC-243.2, AC-243.4)~~ Answered by the maintainer on 2026-12-09: yes, as suggested.
 
 <!-- Priority levels (spec 196) for the product-manager's PRIORITY line: P0 an outage, data loss, a security problem, or something that blocks all other work; P1 a normal bug or feature; the fallback when nothing signals urgency; P2 cosmetic, a convenience, or something with an easy workaround. A reason is "P<n>: <phrase>", one of: P0: outage, data loss, security problem, blocks all other work; P1: normal bug or feature; P2: cosmetic, convenience, easy workaround. -->
 
@@ -64,3 +64,4 @@ As a platform user watching the console, I want the same delivered / not deliver
 
 - 2026-12-09 created
 - 2026-12-09 priority P1 given by you
+- 2026-12-09 open questions answered by the maintainer: all as suggested

@@ -123,14 +123,9 @@ never reach private repos, so the App's credentials must be repo secrets.
 
 ## Open questions
 
-- The App's private key becomes a repo secret in every repo whose CI mints a token, so anyone with write access to one of
-  those repos could mint tokens for every selected repo of the owner. Accept that? (suggested: yes, for repos of one
-  owner; each step's token is still limited to its repos and permissions; affects AC-242.2, AC-242.3)
-- Which access does the App get? (suggested: a private App installable only on its owner, on selected repos, with
-  Contents, Pull requests and Issues read and write, Packages and Metadata read; affects AC-242.1, AC-242.3)
-- May dispatched runs act on GitHub as the App (pull requests, comments and merges show the App, not the person), with
-  the key stored on the dispatcher host in a file readable only by the person, outside every repo? (suggested: yes;
-  commits keep the person's git identity and sign-off; affects AC-242.6)
+- ~~The App's private key becomes a repo secret in every repo whose CI mints a token, so anyone with write access to one of those repos could mint tokens for every selected repo of the owner. Accept that? (suggested: yes, for repos of one owner; each step's token is still limited to its repos and permissions; affects AC-242.2, AC-242.3)~~ Answered by the maintainer on 2026-12-09: yes, as suggested.
+- ~~Which access does the App get? (suggested: a private App installable only on its owner, on selected repos, with Contents, Pull requests and Issues read and write, Packages and Metadata read; affects AC-242.1, AC-242.3)~~ Answered by the maintainer on 2026-12-09: yes, as suggested.
+- ~~May dispatched runs act on GitHub as the App (pull requests, comments and merges show the App, not the person), with the key stored on the dispatcher host in a file readable only by the person, outside every repo? (suggested: yes; commits keep the person's git identity and sign-off; affects AC-242.6)~~ Answered by the maintainer on 2026-12-09: yes, as suggested.
 
 <!-- Priority levels (spec 196) for the product-manager's PRIORITY line: P0 an outage, data loss, a security problem, or something that blocks all other work; P1 a normal bug or feature; the fallback when nothing signals urgency; P2 cosmetic, a convenience, or something with an easy workaround. A reason is "P<n>: <phrase>", one of: P0: outage, data loss, security problem, blocks all other work; P1: normal bug or feature; P2: cosmetic, convenience, easy workaround. -->
 
@@ -138,3 +133,4 @@ never reach private repos, so the App's credentials must be repo secrets.
 
 - 2026-12-09 created
 - 2026-12-09 priority P1 given by you
+- 2026-12-09 open questions answered by the maintainer: all as suggested
