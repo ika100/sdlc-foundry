@@ -11,6 +11,11 @@ import re
 import pytest
 
 import ship
+import spec
+from test_200_helper_fix import HELPER, HELPER_TEXT, fix_round  # noqa: F401  (fixture)
+from test_200_helper_fix import REASON as HELPER_REASON
+from test_200_helper_fix import commit as helper_commit
+from test_200_helper_fix import main as helper_main
 from support_239 import (ANSWER, CHANGED_VALUE, FILE, KEPT, KEPT_SWAPPED, KEPT_THEN_VALUE, OLD, OTHER, SLUG, SPEC, WHY,
                          diff_counts, git, world)  # noqa: F401  (fixture)
 from test_ship import repo  # noqa: F401  (fixture of the resume test)
@@ -206,6 +211,9 @@ REFUSALS = [
     ("ids", OLD.replace("# AC-007.2", "# AC-007.1"), "criterion ids changed: "),
     ("skip", OLD.replace("def test_hook():", "@pytest.mark.skip\ndef test_hook():"), "adds a skip"),
     ("xfail", OLD.replace("def test_hook():", "@pytest.mark.xfail\ndef test_hook():"), "adds a skip"),
+    ("skip-call", OLD.replace("    assert call_hook() == 1\n", "    pytest.skip('no hook here')\n    assert call_hook() == 1\n"), "adds a skip"),
+    ("xfail-call", OLD.replace("    assert call_hook() == 1\n", "    pytest.xfail('known')\n    assert call_hook() == 1\n"), "adds a skip"),
+    ("skipif-marker", OLD.replace("def test_hook():", "@pytest.mark.skipif(True, reason='x')\ndef test_hook():"), "adds a skip"),
     ("fewer", OLD.replace('    assert client.outbox == ["owner"]\n', ""), "fewer assertions (3 before, 2 now)"),
     ("changed", CHANGED_VALUE, NO_ANSWER),
     # several reasons at once: the first in the order of AC-239.3 names the refusal
@@ -363,6 +371,21 @@ def test_tighten_still_records_a_type_only_change_in_an_unattended_session_ac_23
     rc, out, err = world.test_diff("--tighten", FILE, "--task", "t2", "--reason", "the type check needs the annotation")
     assert rc == 0 and f"{FILE}: tightened by an agent, recorded" in out, out + err
     assert world.ledger() == []                                          # a tightening is no deferred approval
+
+
+@pytest.mark.parametrize("how", ["CPLAT_HEADLESS", "CPLAT_UNIT"])
+def test_the_helper_path_still_records_a_helper_fix_in_an_unattended_session_ac_239_10(fix_round, monkeypatch, capsys, tmp_path, how):  # AC-239.10
+    root, red = fix_round
+    monkeypatch.setenv("CPLAT_RUNS_DIR", str(tmp_path / "runs"))
+    monkeypatch.delenv("CPLAT_HEADLESS", raising=False)
+    monkeypatch.delenv("CPLAT_UNIT", raising=False)
+    monkeypatch.setenv(how, "1" if how == "CPLAT_HEADLESS" else "verification")
+    (root / HELPER).write_text(HELPER_TEXT.replace("10", "12"))
+    helper_commit(root, "fix(ci): the helper path")
+    rc, out = helper_main(root, monkeypatch, capsys, red, "--tighten", HELPER, "--task", "t2", "--reason", HELPER_REASON)
+    assert rc == 0 and f"{HELPER}: tightened by an agent, recorded" in out
+    assert spec.test_diff(root, red, [])[HELPER] == (True, f"tightened by an agent: {HELPER_REASON}")
+    assert not (tmp_path / "runs" / "deferred-tests.json").exists()      # a tightening is no deferred approval
 
 
 def test_the_attended_session_still_approves_with_approve_ac_239_10(world):  # AC-239.10
