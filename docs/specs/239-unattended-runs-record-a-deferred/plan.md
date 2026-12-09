@@ -17,6 +17,7 @@ tasks:
     covers: [AC-239.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: cplat spec deferred lists, confirms, reverts and restores
     files: [scripts/cplat/spec_deferred.py, scripts/cplat/spec.py, scripts/cplat/runs.py]
