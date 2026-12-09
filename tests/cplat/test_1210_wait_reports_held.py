@@ -4,6 +4,7 @@ Journey 33: the api repo escalated and was held at 08:26, but the wait kept answ
 shipped (08:45), so the api sat idle for 19 minutes.
 """
 import json
+import shlex
 
 import appship_sched
 from support216 import API_LIB, Sim, app, dw, sessions, tick  # noqa: F401  (fixtures)
@@ -33,7 +34,8 @@ def test_a_repo_held_during_the_wait_is_reported_at_once(dw, tick, monkeypatch):
     assert line.startswith("HELD: shop-api: git checkout denied in the worktree (cause platform)")
     assert not result_lines(r)                                       # no WAIT:, TIMEOUT: or ESCALATED: besides it
     assert any("shop-lib" in ln and "running" in ln for ln in out)  # the others go on
-    assert out[-1].startswith("after the fix or answer: ") and "repo resume shop-api --answer" in out[-1]
+    assert out[-1].startswith("resume: cplat system ship repo resume shop-api --answer ")
+    assert any(ln.startswith("ask: shop-api: ") for ln in out)      # no question: the reason is what to ask about
 
 
 def test_a_reported_hold_is_not_returned_again(dw, tick, monkeypatch):
@@ -75,3 +77,35 @@ def test_the_state_records_the_reported_hold(dw, tick, monkeypatch):
     hold(dw)
     app(dw, "wait", "--timeout", str(T))
     assert json.loads(dw.state_file.read_text())["repos"]["shop-api"]["held_seen"] is True
+
+
+def test_a_held_question_carries_its_suggestion_and_the_prefilled_resume(dw, tick, monkeypatch):
+    """Journey 39: the web repo sat held 28 min because the coordinator waited on; the block now says what to ask and
+    the exact resume command with the suggested answer, so it asks at once."""
+    sim = Sim(dw, monkeypatch)
+    put_driver(dw, sim)
+    run_others(dw)
+    dw.edit(lambda s: s["repos"]["shop-api"].update(
+        questions=[{"text": "Ship the new layout?", "suggested": "Approve and resume"}]))
+    hold(dw, reason="the layout needs your OK", cause="code")
+    r = app(dw, "wait", "--timeout", str(T))
+    out = r.out.splitlines()
+    assert r.rc == 1 and tick.slept == 0
+    asks = [ln for ln in out if ln.startswith("ask: ")]
+    assert len(asks) == 1 and "Ship the new layout?" in asks[0] and "Approve and resume" in asks[0]
+    resume = out[-1].removeprefix("resume: ")
+    argv = shlex.split(resume)
+    assert argv[:6] == ["cplat", "system", "ship", "repo", "resume", "shop-api"]
+    assert argv[6] == "--answer" and "Approve and resume" in argv[7]
+
+
+def test_a_question_without_suggestion_leaves_the_answer_to_fill(dw, tick, monkeypatch):
+    sim = Sim(dw, monkeypatch)
+    put_driver(dw, sim)
+    run_others(dw)
+    dw.edit(lambda s: s["repos"]["shop-api"].update(questions=[{"text": "Which port?", "suggested": None}]))
+    hold(dw, reason="needs a port", cause="decision")
+    out = app(dw, "wait", "--timeout", str(T)).out.splitlines()
+    (ask,) = [ln for ln in out if ln.startswith("ask: ")]
+    assert "Which port?" in ask and "Recommended" not in ask
+    assert out[-1].startswith("resume: ") and "<" in out[-1]
