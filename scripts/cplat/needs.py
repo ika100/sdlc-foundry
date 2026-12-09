@@ -31,6 +31,7 @@ import runs
 import spec as specmod
 import stages
 import status
+import core
 from core import PlatformError, run
 
 SCHEMA = 1
@@ -75,8 +76,8 @@ def find_system(repo_dir: Path, system: str | None) -> Path:
 
 
 def _slug_of(url: str | None) -> str | None:
-    m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$", (url or "").strip())
-    return m.group(1) if m else None
+    found = core.parse_remote(url)    # any GitHub host (#1348)
+    return found[1] if found else None
 
 
 def _repos(repo_dir: Path, m: model.Model) -> tuple[str | None, list[str]]:
@@ -702,7 +703,12 @@ def collect_repo(repo_dir: Path) -> dict:
 def collect(repo_dir: Path, system: str | None = None, since_days: int = 90) -> dict:
     """The needs document (schema 1); sources that fail are listed under `unavailable`. `issues` lists the untracked
     issues of the system's repos (open, and closed within `since_days`). Without a system but with a dispatcher policy
-    file the document is that of the repo (`collect_repo`)."""
+    file the document is that of the repo (`collect_repo`). gh reaches the host of origin, a GitHub Enterprise one too (#1348)."""
+    with core.origin_gh_host(repo_dir):
+        return _collect(repo_dir, system, since_days)
+
+
+def _collect(repo_dir: Path, system: str | None, since_days: int) -> dict:
     try:
         app_dir = find_system(repo_dir, system)
     except PlatformError as e:

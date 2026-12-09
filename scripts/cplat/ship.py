@@ -2114,8 +2114,8 @@ def deploy(repo: Path, timeout: float, interval: float, context: str | None,
 
 def service_slug(repo: Path) -> str:
     url = run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).stdout.strip()
-    m = re.search(r"github\.com[:/](.+?)(?:\.git)?$", url)
-    return m.group(1) if m else repo.name
+    found = core.parse_remote(url)    # any GitHub host (#1338)
+    return found[1] if found else repo.name
 
 
 def main_ci(repo: Path, sha: str) -> tuple[str, list[tuple[str, str]]]:

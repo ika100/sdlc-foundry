@@ -10,6 +10,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 import yaml
+import core
 import model
 
 TIMEOUT = 10
@@ -35,8 +36,8 @@ def which(tool: str) -> str | None:
 
 
 def _slug_of(url: str) -> str | None:
-    m = re.search(r"github\.com[:/](.+?)(?:\.git)?/?$", url.strip())
-    return m.group(1) if m else None
+    found = core.parse_remote(url)    # any GitHub host (#1348)
+    return found[1] if found else None
 
 
 def _origin_slug(repo: Path) -> str | None:

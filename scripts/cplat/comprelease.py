@@ -24,6 +24,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import verdict
+import core
 from core import PlatformError, run
 
 TARGET_CMD = "cplat component release target"
@@ -281,9 +282,9 @@ def resolve_commit(repo: Path, ref: str) -> str:
     raise verdict.NotFound(f"{given} is not a commit known here or on {slug}")
 
 
-def _run_info(r: dict, slug: str) -> dict:
+def _run_info(r: dict, slug: str, repo: Path | None = None) -> dict:
     rid = r.get("databaseId")
-    return {"id": rid, "url": r.get("url") or f"https://github.com/{slug}/actions/runs/{rid}"}
+    return {"id": rid, "url": r.get("url") or f"{core.web_url(slug, repo)}/actions/runs/{rid}"}   # the host of origin (#1338)
 
 
 def _running_job(jobs: list[dict]) -> dict | None:
@@ -303,7 +304,7 @@ def _unfinished(repo: Path, slug: str, r: dict | None, timeout: float, what: str
     """UNKNOWN at the time limit: the run, or a job of it, is still going (never ready, never published)."""
     if r is None:
         return _unknown(verdict.Unknown(f"the ci run of {sha} in {slug}", f"no run listed yet after {int(timeout)}s", recheck))
-    info = _run_info(r, slug)
+    info = _run_info(r, slug, repo)
     url = info["url"]
     job = None
     try:
@@ -338,7 +339,7 @@ def _scan_unknown(repo: Path, slug: str, rid: str, sha: str, jobs: list[dict], e
                    "staging run that build")
     rerun = f"gh run rerun {rid} --job {job['databaseId']} -R {slug}" if job and job.get("databaseId") else \
         f"gh run rerun {rid} -R {slug}"
-    return _unknown(verdict.Unknown(what, reason, f"{rerun}, then {recheck}"), {"id": int(rid), "url": f"https://github.com/{slug}/actions/runs/{rid}"})
+    return _unknown(verdict.Unknown(what, reason, f"{rerun}, then {recheck}"), {"id": int(rid), "url": f"{core.web_url(slug, repo)}/actions/runs/{rid}"})
 
 
 def _scanned_jobs(jobs: list[dict]) -> list[dict]:
@@ -385,7 +386,7 @@ def ci_wait(repo: Path, sha: str, timeout: float, interval: float = 10.0, grace:
             if failed:
                 rid = str(failed[0].get("databaseId"))
                 return Outcome(waits.RED, "red", [f"RED: main's ci run {rid} on {sha} {failed[0]['conclusion']}; do not tag",
-                                                  *ship.run_logs(repo, [(slug, rid)])], _run_info(failed[0], slug))
+                                                  *ship.run_logs(repo, [(slug, rid)])], _run_info(failed[0], slug, repo))
             if all(r.get("status") == "completed" for r in rs):
                 done = _ci_done(repo, slug, sha, latest or {}, interval, recheck)
                 if done is not None:
@@ -422,7 +423,7 @@ def _ci_done(repo: Path, slug: str, sha: str, r: dict, interval: float, recheck:
     jobs = [j for j in view.get("jobs") or [] if isinstance(j, dict)]
     if _running_job(jobs):
         return None
-    info = _run_info({**r, "url": view.get("url") or r.get("url")}, slug)
+    info = _run_info({**r, "url": view.get("url") or r.get("url")}, slug, repo)
     entries, problems = accepted.parse(accepted.at_commit(repo, sha), accepted.today())
     if problems:                       # spec 232: the tag's release-image job checks the same file and would fail
         return Outcome(waits.RED, "red", [f"RED: {accepted.FILE} on {sha[:7]} has entries the tag's release-image job refuses, "
@@ -503,7 +504,7 @@ def _tag_done(repo: Path, slug: str, tag: str, sha: str, r: dict, interval: floa
     jobs = [j for j in view.get("jobs") or [] if isinstance(j, dict)]
     if _running_job(jobs):
         return None
-    info = _run_info({**r, "url": view.get("url") or r.get("url")}, slug)
+    info = _run_info({**r, "url": view.get("url") or r.get("url")}, slug, repo)
     release = [j for j in jobs if RELEASE_JOB.match(j.get("name") or "")]
     names = ", ".join(f"{j.get('name')}: {j.get('conclusion')}" for j in release) or "no release-image or publish job"
     if r.get("conclusion") == "success" and any(j.get("conclusion") == "success" for j in release):

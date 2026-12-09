@@ -281,7 +281,8 @@ def resume_hint(target: Path) -> str:
 
 def _clone_url(slug: str) -> str:
     proto = bounded(["gh", "config", "get", "git_protocol"], GH_STEP_TIMEOUT).stdout.strip()
-    return f"git@github.com:{slug}.git" if proto == "ssh" else f"https://github.com/{slug}.git"
+    host = core.gh_host()     # GH_HOST names a GitHub Enterprise host (#1338)
+    return f"git@{host}:{slug}.git" if proto == "ssh" else f"https://{host}/{slug}.git"
 
 
 def _repo_exists(slug: str) -> bool:
@@ -403,8 +404,9 @@ def execute(req: dict) -> Report:
     slug = f"{req['org']}/{req['name']}"
     if req["want_github"] and req["github"]:
         create_remote(slug, req["visibility"], req["description"], target)
-        r.did.append(f"created {req['visibility']} GitHub repo https://github.com/{slug} and pushed")
-        say(f"pushed main to https://github.com/{slug}")
+        url = core.web_url(slug, target)     # the host origin names, not always github.com (#1338)
+        r.did.append(f"created {req['visibility']} GitHub repo {url} and pushed")
+        say(f"pushed main to {url}")
         if req["entry"]["deployable"]:
             topic = gh_step(["gh", "repo", "edit", slug, "--add-topic", "deployable-service"], "adding the topic deployable-service")
             if topic.returncode != 0:
