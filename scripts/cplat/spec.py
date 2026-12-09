@@ -1680,6 +1680,8 @@ def main(argv: list[str]) -> int:
     p.add_argument("--detail", action="store_true", help="with --json: criteria, questions, check, slices (spec 122)")
     import spec_ux
     spec_ux.add_parser(sub)
+    import spec_deferred
+    spec_deferred.add_parser(sub)
     p = sub.add_parser("publish", help="push the spec's branch and open or update its draft PR; ask the owner to review (spec 122)")
     p.add_argument("id")
     p.add_argument("--json", action="store_true")
@@ -1765,6 +1767,9 @@ def main(argv: list[str]) -> int:
             if w := size_warning(s):
                 print(f"WARNING: {s.id}: {w}")
         return _print_errors(results)
+    if ns.cmd == "deferred":
+        import spec_deferred
+        return spec_deferred.main(ns, root)
     if ns.cmd == "ux":
         import spec_ux
         return spec_ux.run(root, ns.id, ns.json)

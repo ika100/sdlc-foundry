@@ -24,6 +24,7 @@ tasks:
     covers: [AC-239.5, AC-239.6, AC-239.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: PR block Deferred test approvals and the land's pending line
     files: [scripts/cplat/deferred_pr.py, scripts/cplat/ship.py, scripts/cplat/pr_open.py]
