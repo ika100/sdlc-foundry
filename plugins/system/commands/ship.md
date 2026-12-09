@@ -19,6 +19,7 @@ When `system ship start` refuses, show its hint and stop.
 ## Rules
 
 - Ask the user only `do: ask`, because the spec's approval was the decision. Never merge by hand or promote beyond dev, because `cplat` merges on green checks. **Hard rule:** push only through `cplat`, never to a default branch or forced, because a shell push reaches GitHub before any check runs.
+- On `RED:`, `NO RUN:`, `ESCALATED:` or output or an exit code this prompt does not describe (a traceback, an unknown exit code), start exactly one `shared:diagnose` agent with only the command line, its output as printed and the repo path, and open no log and run no command to investigate before it replies, so that this session's context stops growing with each investigation; act on its `verdict:` under these rules, and a `false alarm` never passes a gate, tag or merge that `cplat` refused, because only the person overrules a refused gate.
 - Never answer a repo spec's questions, because `repo start` writes the spec from the plan and none arise.
 - Never wait with a shell loop on a file, git HEAD or an image, because `cplat system ship next --wait` blocks until a repo finishes.
 
@@ -36,7 +37,7 @@ After `phase publish`, `cplat system ship drive`: a detached driver runs them, s
   - `ENTRY:`: build it with `${CLAUDE_PLUGIN_ROOT}/references/ship-entry.md`, then `cplat system ship drive`.
   - `ENDED:`: `cplat system ship drive`.
   - `DONE:`: print the report. `ESCALATED:` or `STOPPED:`: print the result.
-  - `HELD:`: print it and wait again, because the other repos go on; once the user answered or fixed it, run the `repo resume` it prints, since the driver leaves a held repo alone.
+  - `HELD:`: always ask the person at once (AskUserQuestion: a question per `ask:`, Recommended first), run `resume:` with the reply, wait again, so that no repo idles held.
 - Never run the verbs of the driver (`cplat system ship next --json`, `repo start`, `repo hold`, `land`, `phase complete`, `complete`, `finish`; `repo resume` only for a `HELD:` repo), because it applies those rules and a second actor would race it on the state.
 
 ## Escalate

@@ -9,7 +9,8 @@ Public API:
   `gh` writing verb, no state file, no run record, no claim.
 - `groups(state, later) -> (group, shown, also, later_count)`: the group that is shown (`stopped`, `specs`, `issues`,
   `build`, `ship`, `release` or None), its items oldest first, the count per kind of every other waiting item not put off (in
-  group order), and how many items `later` puts off.
+  group order), and how many items `later` puts off. #1350: while a stopped run is put off (`deferred_stops`), its build
+  is unfinished: `held(state, later)` lists the release and promote items held back, which `groups` neither shows nor counts.
 - Spec 193: `state["build"]` is the `nextbuild.collect` document (queue, running build, flow, deploy step; None when none
   exists); the `build:<repo>` item (kind `build`) waits while a queue is ready and nothing builds; stopped items carry `stop`;
   release items of every component shape carry `consequence.sections`; a deployable repo lists only the item of its
@@ -53,15 +54,18 @@ import runs
 import shapecmd
 import spec as specmod
 import stages
+import tokens
+import core
 from core import run
 
 SOURCE_SECONDS = 20
 TOTAL_SECONDS = 60
 PARTIAL_SOURCES = ("repo", "runs", "github", "dispatcher")   # #1225: without them the derived items are not shown
 GROUPS = ("stopped", "specs", "issues", "build", "ship", "release")
-GROUP_OF = {"escalation": "stopped", "stuck": "stopped", "budget": "stopped", "deploy": "stopped", "answer": "specs", "approve": "specs",
+GROUP_OF = {"escalation": "stopped", "stuck": "stopped", "budget": "stopped", "token": "stopped", "deploy": "stopped", "answer": "specs", "approve": "specs",
             "triage": "issues", "build": "build", "ship": "ship", "release": "release", "promote": "release", "review": "release"}
-KINDS = ("escalation", "stuck", "budget", "deploy", "answer", "approve", "triage", "build", "ship", "release", "promote", "review")
+HELD_KINDS = ("release", "promote")   # #1350: wait while a stopped run is put off
+KINDS = ("escalation", "stuck", "budget", "token", "deploy", "answer", "approve", "triage", "build", "ship", "release", "promote", "review")
 MIN_COMPARABLE = 3
 PROBLEM_LIMIT = 600
 ASSUMPTION_LIMIT = 120
@@ -127,6 +131,9 @@ def what(item: dict, titles: dict[str, str] | None = None) -> str:
         return re.sub(r"\s*\(not routed yet\)$", "", item.get("reason") or "") or f"issue #{obj.get('issue')}"
     if kind == "budget":
         return "the daily budget"
+    if kind == "token":
+        import tokens
+        return tokens.canon(obj.get("secret"))
     if kind == "build":
         return "the run queue"
     if kind == "release":
@@ -357,7 +364,7 @@ def collect(repo_dir: Path | str) -> dict:
     """The state of one repo (see the module docstring); read-only, exits through `unavailable` rather than raising.
     Group 1 (repo, runs, github, release, dispatcher, notification settings) is read at once, group 2 (notifier state
     files, then the in-memory steps) after it. The runs and github sources share one run store read."""
-    with runlist.shared_reads():
+    with runlist.shared_reads(), core.origin_gh_host(repo_dir):   # #1348: gh reaches the GitHub Enterprise host of origin
         return _collect(Path(repo_dir))
 
 
@@ -401,7 +408,17 @@ def _collect(repo_dir: Path) -> dict:
             errors.append(e)
         return doc, parked, errors
 
-    tasks = {"repo": _Task(repo_part), "runs": _Task(lambda: runlist.collect(30, repo=slug)["runs"]), "github": _Task(github_part),
+    def tokens_part() -> list[dict]:
+        holder, workflow = tokens.holder(repo_dir)
+        items = tokens.waiting_items(holder, workflow) if holder else []
+        today = tokens.now().date()
+        for item in items:
+            expires = item["object"].get("expires")
+            if item["object"].get("state") == "expiring" and expires:
+                item["days_left"] = (datetime.date.fromisoformat(expires) - today).days
+        return items
+
+    tasks = {"tokens": _Task(tokens_part), "repo": _Task(repo_part), "runs": _Task(lambda: runlist.collect(30, repo=slug)["runs"]), "github": _Task(github_part),
              "release": _Task(release_part), "dispatcher": _Task(dispatcher_part), "notifications": _Task(notify_config.load)}
 
     def wait(key: str, name: str, kinds: list[str], default):
@@ -410,6 +427,7 @@ def _collect(repo_dir: Path) -> dict:
     rows = wait("runs", "runs", ["escalation"], [])
     doc = wait("github", "github", ["approve", "answer", "triage"], {"system": slug.rsplit("/", 1)[-1], "items": [], "unavailable": []})
     released = wait("release", "github", ["release"], [])
+    token_items = wait("tokens", "github", ["token"], [])
     dispatch_doc, parked, errors = wait("dispatcher", "dispatcher", ["budget", "stuck"], (None, 0, []))
     for e in errors:
         src.fail("dispatcher", e, ["budget", "stuck"])
@@ -420,7 +438,7 @@ def _collect(repo_dir: Path) -> dict:
 
     titles = {sid: str(s.meta.get("title") or "") for sid, s in local.items() if s.meta.get("title")}
     estimates = _estimates(slug, rows, local)
-    items = [dict(i) for i in doc.get("items") or []] + list(released)
+    items = [dict(i) for i in doc.get("items") or []] + list(released) + list(token_items)
     channels = None
     if config is not None:
         try:
@@ -540,10 +558,26 @@ def _system_items(repo_dir: Path, slug: str, local: dict, taken: set, number, ti
 
 # ---------------- grouping ----------------
 
-def groups(state: dict, later=()) -> tuple[str | None, list[dict], dict[str, int], int]:
-    """(group shown, its items oldest first, count per kind of every other waiting item not put off, items put off)."""
+def deferred_stops(state: dict, later=()) -> list[dict]:
+    """#1350: the stopped runs (not a token renewal) put off with Later: the build they belong to is unfinished."""
     later = set(later)
-    waiting = [i for i in state["items"] if i["id"] not in later]
+    return [i for i in state["items"] if i["id"] in later and i["group"] == "stopped" and i["kind"] != "token"]
+
+
+def held(state: dict, later=()) -> list[dict]:
+    """#1350: the release and promote items held back while a stopped run is put off (a release would miss its work)."""
+    if not deferred_stops(state, later):
+        return []
+    later = set(later)
+    return [i for i in state["items"] if i["id"] not in later and i["kind"] in HELD_KINDS]
+
+
+def groups(state: dict, later=()) -> tuple[str | None, list[dict], dict[str, int], int]:
+    """(group shown, its items oldest first, count per kind of every other waiting item not put off, items put off).
+    The items `held` holds back are neither shown nor counted (#1350)."""
+    kept = {i["id"] for i in held(state, later)}
+    later = set(later)
+    waiting = [i for i in state["items"] if i["id"] not in later and i["id"] not in kept]
     group = next((g for g in GROUPS if any(i["group"] == g for i in waiting)), None)
     shown = sorted((i for i in waiting if i["group"] == group), key=lambda i: i.get("since") or "")
     other = [i for i in waiting if i["group"] != group]

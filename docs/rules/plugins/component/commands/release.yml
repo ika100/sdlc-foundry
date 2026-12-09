@@ -1,4 +1,8 @@
 rules:
+  - id: R40
+    text: "On `RED:`, `NO RUN:`, `ESCALATED:` or output or an exit code this prompt does not describe (a traceback, an unknown exit code), start exactly one `shared:diagnose` agent with only the command line, its output as printed and the repo path, and open no log and run no command to investigate before it replies, so that this session's context stops growing with each investigation; act on its `verdict:` under these rules, and a `false alarm` never passes a gate, tag or merge that `cplat` refused, because only the person overrules a refused gate."
+    class: experience
+    source: "#1264"
   - id: R1
     text: "Use these values throughout; never compute a version or pick another commit, because the tag, the gates and the staged image must name one commit."
     class: practice
@@ -11,9 +15,9 @@ rules:
     class: practice
     source: "spec 059"
   - id: R4
-    text: "`GREEN:` (exit 0) → tag. `RED:` or `NO RUN:` (exit 1; a failed run, scan findings, or a Markdown change) → stop and report it; do not tag, since no image would be published. `TIMEOUT:` (exit 2) → run the same wait again, at most twice; after the third, stop and report an environment problem (cause `environment`); do not tag, since the run has not shown green."
+    text: "`GREEN:` (exit 0) → tag. `RED:` or `NO RUN:` (exit 1; a failed run, scan findings, or a Markdown change) → stop and report it; do not tag, since no image would be published. `UNKNOWN:` (exit 3) → run its `Re-check:` at most twice, then stop and report it (cause `environment`); do not tag, since the source is unreadable."
     class: practice
-    source: "spec 143, #1177"
+    source: "spec 143, #1177, spec 236"
   - id: R5
     text: "Never write a polling loop on `gh` or `cplat`, because `cplat component release wait` already waits and reruns."
     class: practice

@@ -149,6 +149,36 @@ def legacy_plugins() -> dict[str, str]:
     return _plugins_of(LEGACY_MARKETPLACE)
 
 
+def check_repo_plugins(repo: Path) -> list[dict]:
+    """#1345: the plugins the repo enables in .claude/settings.json or its shape's agents come from, that Claude Code does
+    not load there (an install for a parent folder does not count); [] when no install record says."""
+    import plugincheck
+    if not (repo / ".git").exists():
+        return []
+    keys = sorted(set(plugincheck.enabled(repo / plugincheck.SETTINGS)) | set(plugincheck.repo_agent_plugins(repo)))
+    gone = plugincheck.missing(repo, keys) if keys else None
+    if not gone:
+        return []
+    return [check(WARN, "plugins for this repo", f"enabled in {plugincheck.SETTINGS} or needed by the shape's agents, but not "
+                  f"installed for {repo}: {', '.join(gone)} (their commands arrive as plain text, their agents are not found)",
+                  plugincheck.install_hint(gone, repo))]
+
+
+def plugin_rows(repo: Path) -> list[dict]:
+    """check_plugins and, #1339, the plugins this repo needs but lacks as a warning, left out of "plugins not installed"."""
+    rows, repo_rows = check_plugins(), check_repo_plugins(repo)
+    named = {k.split("@")[0] for r in repo_rows for k in (r["fix"] or "").split() if "@" in k}
+    out = []
+    for r in rows:
+        if r["name"] == "plugins not installed" and named:
+            rest = [n for n in r["detail"].split(" (")[0].split(", ") if n not in named]
+            if not rest:
+                continue
+            r = check(OK, r["name"], ", ".join(rest) + " (this repo needs none of them; install the ones other shapes need)")
+        out.append(r)
+    return out + repo_rows
+
+
 def check_plugins() -> list[dict]:
     market = json.loads((PLATFORM_ROOT / ".claude-plugin" / "marketplace.json").read_text())
     avail = {p["name"]: p["version"] for p in market["plugins"]}
@@ -176,7 +206,7 @@ def check_plugins() -> list[dict]:
             out.append(check(FAIL, "plugin shared", f"not installed, but {', '.join(live)} need it: their commands call cplat, which shared provides",
                              f"claude plugin install shared@{MARKETPLACE}"))
     missing = sorted(set(avail) - set(have))
-    if missing:
+    if missing:   # #1339: plugin_rows turns those this repo needs into a warning
         out.append(check(OK, "plugins not installed", ", ".join(missing) + " (install the ones your shapes need)"))
     return out
 
@@ -936,6 +966,49 @@ def check_service_repos_token(repo: Path) -> list[dict]:
     return [check(OK, name, "set: gitops CI can read the service repos named by Service-ref markers")]
 
 
+CI_RUNNER_FIX = "gh variable set CI_RUNNER --body <runner label> (the label of your organization's runners; docs/self-hosted-runners.md)"
+_ORIGIN = re.compile(r"^(?:[a-z+]+://)?(?:[^@/]+@)?([^/:]+)[:/]+([^/]+)/([^/]+?)(?:\.git)?/?$")
+
+
+def origin_of(repo: Path) -> tuple[str, str] | None:
+    """(host, owner/name) of the repo's `origin` remote, from git alone; None without one."""
+    out = run(["git", "-C", str(repo), "remote", "get-url", "origin"], check=False).stdout.strip()
+    m = _ORIGIN.match(out)
+    return (m.group(1).lower(), f"{m.group(2)}/{m.group(3)}") if m else None
+
+
+def _variable_names(host: str, slug: str) -> set[str] | None:
+    """The repo's and its organization's Actions variable names, None when gh cannot read them (one short call each)."""
+    import subprocess
+    names: set[str] | None = None
+    for path in (f"repos/{slug}/actions/variables", f"repos/{slug}/actions/organization-variables"):
+        try:
+            res = subprocess.run(["gh", "api", "--hostname", host, path, "--jq", "[.variables[].name]"], capture_output=True,
+                                 text=True, timeout=10, stdin=subprocess.DEVNULL)
+            found = {str(x) for x in json.loads(res.stdout)} if res.returncode == 0 else None
+        except (OSError, subprocess.TimeoutExpired, ValueError, TypeError):
+            found = None
+        if found is not None:
+            names = (names or set()) | found
+    return names
+
+
+def check_ci_runner(repo: Path) -> list[dict]:
+    """#1350: on a host other than github.com the organization's runners are often the only ones, and CI's fallback
+    `ubuntu-latest` leaves every run queued: warn while no `CI_RUNNER` variable names their label. Nothing on github.com."""
+    if not (repo / ".github" / "workflows").is_dir() or not (found := origin_of(repo)) or found[0] in ("github.com", "www.github.com"):
+        return []
+    host, slug = found
+    names = _variable_names(host, slug) if shutil.which("gh") else None
+    if names is None:
+        return [check(WARN, "variable CI_RUNNER", f"could not be read on {host}: CI runs on `ubuntu-latest`, which an enterprise "
+                      "host may not provide (runs stay queued)", CI_RUNNER_FIX)]
+    if "CI_RUNNER" not in names:
+        return [check(WARN, "variable CI_RUNNER", f"not set on {host}: CI runs on `ubuntu-latest`, which an enterprise host may "
+                      "not provide (runs stay queued with no job)", CI_RUNNER_FIX)]
+    return [check(OK, "variable CI_RUNNER", f"set on {host}")]
+
+
 ALERTS_TOKEN_FIX = ("create a fine-grained token with Issues: read and write on every component repo in system.yaml, then: "
                     "gh secret set ALERTS_TOKEN -R {slug}")
 
@@ -992,9 +1065,9 @@ def check_run_store() -> dict:
 
 def check_retro_schedule() -> list[dict]:
     """The weekly retro schedule and its secrets in the run store repo (spec 090). Never fails."""
-    import autoissue
     import retro_setup
     import runs
+    import tokens
     name = "retro schedule"
     try:
         st = runs.store_status(timeout=10.0)
@@ -1017,18 +1090,61 @@ def check_retro_schedule() -> list[dict]:
     if any("Claude" in m for m in miss):
         fixes.append(f"claude setup-token, then gh secret set CLAUDE_CODE_OAUTH_TOKEN -R {slug}")
     if any(retro_setup.GH_SECRET in m for m in miss):
-        fixes.append(f"gh secret set RETRO_GH_TOKEN -R {slug}   (fine-grained: Issues read/write on "
-                     f"{autoissue.default_repo()}, Contents read/write on {slug})")
+        fixes.append(tokens.fix("RETRO_GH_TOKEN", slug))
     return [check(WARN, name, f"{slug}: " + "; ".join(miss), " ; ".join(fixes))]
 
 
+NO_EXPIRY_WARNING = "set; no expiry warning open"
+
+
+def check_token_issues(repo: Path) -> list[dict] | None:
+    """Spec 235: one row per open `platform-token` issue; None when the issue list could not be read."""
+    import autoissue
+    import tokens
+    try:
+        slug, _workflow = tokens.holder(repo)
+        if not slug:
+            return None
+        issues = tokens.open_issues(slug)
+    except (autoissue.TrackerError, OSError):
+        return None
+    today = tokens.now().date()
+    rows = []
+    for i in issues:
+        if i.secret not in tokens.SECRETS:
+            continue
+        name, fix = f"secret {i.secret}", tokens.fix(i.secret, slug)
+        if i.state == "rejected":
+            rows.append(check(FAIL, name, f"rejected by GitHub (HTTP {i.status}, seen {i.seen}); issue {i.url}", fix))
+        else:
+            when = f"expires on {i.expires.isoformat()} ({(i.expires - today).days} days left)" if i.expires else "expires soon"
+            rows.append(check(WARN, name, f"{when}; issue {i.url}", fix))
+    return rows
+
+
+def _with_token_issues(rows: list[dict], repo: Path) -> list[dict]:
+    import tokens
+    issues = check_token_issues(repo)
+    if issues is None:
+        return rows
+    named = {r["name"] for r in issues}
+    secrets = {f"secret {s}" for s in tokens.SECRETS}
+    rest = [dict(r, detail=NO_EXPIRY_WARNING) if r["status"] == OK and r["name"] in secrets else r
+            for r in rows if r["name"] not in named]
+    return [*issues, *rest]
+
+
 def run_checks(repo: Path, contexts: dict[str, str] | None = None) -> list[dict]:
+    return _with_token_issues(_all_checks(repo, contexts), repo)
+
+
+def _all_checks(repo: Path, contexts: dict[str, str] | None = None) -> list[dict]:
     import doctor_packages
     import gates
     import notify_config
-    return [*check_tools(), *check_gh(), *check_docker(), *check_kube(), *check_kube_envs(repo), *check_plugins(), *check_platform_source(), *check_session(Path.cwd()), *check_migration(repo), *(check_repo(repo, contexts) if contexts else check_repo(repo)),
+    return [*check_tools(), *check_gh(), *check_docker(), *check_kube(), *check_kube_envs(repo), *plugin_rows(repo), *check_platform_source(), *check_session(Path.cwd()), *check_migration(repo), *(check_repo(repo, contexts) if contexts else check_repo(repo)),
             *gates.check_gates(repo), *check_gitops_token(repo), *doctor_packages.check_packages_token(repo),
-            *check_service_repos_token(repo), *check_alerts_token(repo), check_run_store(), *check_retro_schedule(), *notify_config.doctor_checks()]
+            *check_service_repos_token(repo), *check_alerts_token(repo), *check_ci_runner(repo), check_run_store(), *check_retro_schedule(), *notify_config.doctor_checks()]
 
 
 def parse_contexts(values: list[str]) -> dict[str, str]:

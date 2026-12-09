@@ -66,8 +66,8 @@ def slug_dir(slug: str) -> str:
 def slug_of(repo: Path | str) -> str:
     """owner/name from the configured origin URL (a `insteadOf` rewrite does not apply), else the directory name."""
     url = core.run(["git", "config", "--get", "remote.origin.url"], cwd=repo, check=False).stdout.strip()
-    m = re.search(r"github\.com[:/]+([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url)
-    return f"{m.group(1)}/{m.group(2)}" if m else (Path(repo).resolve().name or "unknown")
+    found = core.parse_remote(url)    # any GitHub host, a GitHub Enterprise one too (#1348)
+    return found[1] if found else (Path(repo).resolve().name or "unknown")
 
 
 def base(slug: str) -> Path:
@@ -257,6 +257,16 @@ def resume_item(slug: str, key: str) -> None:
     def go(st: dict) -> None:
         st["steering"]["skipped"].pop(key, None)
         st["steering"]["holds"].pop(key, None)
+    update(slug, go)
+
+
+def drop_held(slug: str, items: set[str]) -> None:
+    """Take the items out of the last cycle's held list: `status` reads that list, and an answered item must not show as held until
+    the next cycle (#1283)."""
+    def go(st: dict) -> None:
+        cycle = st.get("last_cycle") or {}
+        if cycle.get("held"):
+            cycle["held"] = [h for h in cycle["held"] if h.get("item") not in items]
     update(slug, go)
 
 

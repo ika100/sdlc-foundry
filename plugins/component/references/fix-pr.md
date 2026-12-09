@@ -1,13 +1,11 @@
 # Quick-task: the pull request
 
-Read from `/component:fix` Phase 3, after the tester passes.
-
 Write the PR body with the Write tool to `.pr-body.md` in the repo root (never into `.git/`, because Claude Code refuses edits there; cplat moves the file out of the work tree before it commits). The lines under "Related issues / stories" stay `{{CLOSES}}`; the command fills them.
 
 ```markdown
 ## Summary
 
-<2–4 sentence description of the change: what it does, how it works, and why it was needed. For a new feature, describe what the feature is and how a user or operator would interact with it. For a fix, describe what was broken and how it was resolved.>
+<2–4 sentence description of the change: what it does, how it works, and why it was needed. A feature: what it is and how a user or operator uses it. A fix: what was broken and how it was resolved.>
 
 ## Type of change
 

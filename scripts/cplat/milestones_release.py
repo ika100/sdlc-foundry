@@ -8,6 +8,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import core
 import milestones as ms
 
 WHAT_MAX = 300
@@ -126,7 +127,7 @@ def _how(repo: Path, slug: str, version: str) -> str:
             return "run `/plugin marketplace update`, then `/platform:update`."
     except Exception:  # noqa: BLE001 - an unknown shape gets the release page
         pass
-    return f"https://github.com/{slug}/releases/tag/{version}"
+    return f"{core.web_url(slug, repo)}/releases/tag/{version}"    # the host of origin (#1338)
 
 
 def _merged(repo: Path, slug: str, default: str, tag: str, previous: str | None) -> list[dict]:

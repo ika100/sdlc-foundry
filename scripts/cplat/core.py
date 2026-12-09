@@ -292,6 +292,61 @@ def git_dir(repo: Path | str) -> Path | None:
     return (Path(out) if Path(out).is_absolute() else Path(repo) / out).resolve()
 
 
+GITHUB_HOST = "github.com"
+# a remote URL on any GitHub host (#1338, #1348): https://host/owner/name(.git), ssh://git@host[:port]/owner/name,
+# git@host:owner/name; a local path or file:// URL does not match
+_REMOTE_URL = re.compile(r"^(?:[a-z][a-z0-9+.-]*://)?(?:[^@/\s]+@)?([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::\d+)?[:/]+"
+                         r"([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", re.I)
+
+
+def parse_remote(url: str | None) -> tuple[str, str] | None:
+    """(host, owner/name) of a GitHub remote URL on any host (github.com or a GitHub Enterprise host), else None."""
+    url = (url or "").strip()
+    if "://" not in url and ":" not in url:      # a relative path such as a/b/c is no remote of a host
+        return None
+    m = _REMOTE_URL.match(url)
+    if not m or m.group(1).lower() == "file":
+        return None
+    return m.group(1).lower(), f"{m.group(2)}/{m.group(3)}"
+
+
+def origin_remote(repo: Path | str | None) -> tuple[str, str] | None:
+    """(host, owner/name) of the configured origin of `repo` (an `insteadOf` rewrite does not apply), else None."""
+    if repo is None:
+        return None
+    try:
+        url = run(["git", "config", "--get", "remote.origin.url"], cwd=repo, check=False).stdout
+    except (PlatformError, OSError):
+        return None
+    return parse_remote(url)
+
+
+def gh_host(repo: Path | str | None = None) -> str:
+    """The GitHub host: of `repo`'s origin, else GH_HOST, else github.com."""
+    found = origin_remote(repo)
+    return found[0] if found else (os.environ.get("GH_HOST") or GITHUB_HOST).strip().lower()
+
+
+def web_url(slug: str, repo: Path | str | None = None, host: str | None = None) -> str:
+    """https://<host>/<owner>/<name>, on the host `repo`'s origin (or `host`, GH_HOST, github.com) names (#1338)."""
+    return f"https://{host or gh_host(repo)}/{slug}"
+
+
+@contextlib.contextmanager
+def origin_gh_host(repo: Path | str | None):
+    """GH_HOST set to the host of `repo`'s origin while inside, when that host is not github.com and GH_HOST is unset: then
+    `gh api repos/<owner>/<name>` and `gh ... -R <owner>/<name>` reach the GitHub Enterprise host the repo lives on (#1348)."""
+    found = origin_remote(repo)
+    if not found or found[0] == GITHUB_HOST or os.environ.get("GH_HOST"):
+        yield
+        return
+    os.environ["GH_HOST"] = found[0]
+    try:
+        yield
+    finally:
+        os.environ.pop("GH_HOST", None)
+
+
 def install_hint(tool: str) -> str | None:
     return {
         "gh": "brew install gh && gh auth login",

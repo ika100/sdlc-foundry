@@ -18,7 +18,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 5. **No security vulnerabilities** — **Hard rule:** never commit or hardcode secret values, because a secret in git history stays exposed. Never use `shell=True` with user input and sanitize inputs at system boundaries, so that input cannot inject commands.
 6. **Cloud-native conventions** — read config from environment variables, expose `/health` and `/ready` endpoints on any HTTP service, emit structured JSON logs.
 7. **Acceptance tests are the spec** — tests that name a criterion (`AC-<NNN>.<n>`) were written from the approved spec before your code. Your task is done when the ones for its `covers` pass. **Hard rule:** Never edit, skip or weaken them (formatting through `devbox run lint-fix` is fine, and so is a linter false positive suppressed on its own line with the linter's comment naming the rule, never a file-wide or rule-less one (spec 160); the build checks both with `cplat spec test-diff`), because they are the spec in executable form and the user decides about the spec; if one contradicts the spec or the contract, stop and report it.
-8. **After implementing**, briefly state which files were changed and what is left for the tester to verify.
+8. **After implementing**, briefly state which files were changed and what is left for the tester to verify. Name the test that runs each cluster criterion in a cluster, or say none does.
 
 ## Commit message style
 

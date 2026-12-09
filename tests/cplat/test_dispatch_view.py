@@ -83,6 +83,47 @@ def test_a_ship_unit_shows_the_phase_of_its_ship_state(home, monkeypatch):
     assert row["phase"] == "build"
 
 
+def test_a_dead_escalated_ship_unit_leaves_the_slots_and_the_ship_busy_hold(home, monkeypatch):
+    _unit(home, "spec-007", kind="ship", mode="team")
+    monkeypatch.setattr(dispatch_units, "_ship_state", lambda wt: {"phase": "build", "escalated": "blocked on a decision", "cause": "decision"})
+    monkeypatch.setattr(dispatch_units, "alive", lambda pid: False)
+    doc = dv.status_doc(home, SLUG, _policy(home))
+    assert doc["slots"]["units"] == []
+    [e] = doc["escalated"]
+    assert (e["unit"], e["label"], e["reason"]) == ("spec-007.1", "escalated: decision", "blocked on a decision")
+    assert e["ended_at"][:10] == "2026-11-10"
+    assert dv.slots_doc(SLUG, _policy(home))["running"] == 0
+    import dispatch_ready
+    open_ = [u for u in ds.all_units(SLUG) if u["unit"] not in dispatch_units.dead_escalating(home, SLUG, ds.all_units(SLUG))]
+    assert dispatch_ready.ship_busy_unit(open_) is None
+
+
+def test_preview_does_not_hold_a_ship_behind_a_dead_escalated_ship_unit(home, monkeypatch):  # #1329
+    import types
+
+    import dispatch_backlog
+    import dispatch_cycle
+    import dispatch_gate
+    _unit(home, "spec-007", kind="ship", mode="team")
+    monkeypatch.setattr(dispatch_units, "_ship_state", lambda wt: {"phase": "build", "escalated": "blocked", "cause": "decision"})
+    monkeypatch.setattr(dispatch_units, "alive", lambda pid: pid != 4242)
+    cand = types.SimpleNamespace(kind="ship", key="spec-008", item="spec-008", title="t", spec_id="008", tracks=[])
+    seen = {}
+    monkeypatch.setattr(ds, "slug_of", lambda repo: SLUG)
+
+    def judge(repo, slug, policy, snap, state, units, gate):
+        seen["units"] = units
+        return [types.SimpleNamespace(cand=cand)], [], []
+    monkeypatch.setattr(dispatch_cycle, "_judge", judge)
+    monkeypatch.setattr(dispatch_backlog, "snapshot", lambda *a, **k: None)
+    monkeypatch.setattr(dispatch_gate, "gate", lambda *a, **k: None)
+    [row] = dispatch_cycle.preview(home, _policy(home))
+    assert seen["units"] == [] and row["kind"] == "ship" and row["after"] is None
+    monkeypatch.setattr(dispatch_units, "alive", lambda pid: True)
+    [row] = dispatch_cycle.preview(home, _policy(home))
+    assert row["after"] is not None, seen
+
+
 def test_starts_say_why_not_in_the_order_paused_budget_unknown(home):
     policy = _policy(home, budget={"tokens_per_day": 100})
     assert dv.starts_doc(SLUG, policy) == {"allowed": True, "why_not": None, "text": None}  # replaced by AC-210.2

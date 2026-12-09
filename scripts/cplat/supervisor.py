@@ -159,7 +159,8 @@ def drive(repo: Path, command: str, specs: list[str], prompt: str, make_cmd: Cal
             start = log.stat().st_size if log.exists() else 0
             began = h.clock()
             guard = h.make_guard(ns, repo, sid, command, unit)
-            code = _run_session(h, cmd, repo, log, left, rid, sid, {**extra_env, "CPLAT_UNIT": unit}, guard)
+            no_merge = {"CPLAT_NO_MERGE": "1"} if "--no-merge" in prompt.split() else {}   # #1302: every unit session keeps it
+            code = _run_session(h, cmd, repo, log, left, rid, sid, {**extra_env, "CPLAT_UNIT": unit, **no_merge}, guard)
             waited = bool(waitdetach.alive(repo))   # spec 202: it ended while its wait runs: no limit, no stall
             ended = h.clock()
             if code == h.LOOPED:

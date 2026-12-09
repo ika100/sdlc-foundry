@@ -100,8 +100,11 @@ def no_starts_line(why: str | None, unknown: list[str] | None = None) -> str | N
     return f"no starts: {why}"
 
 
-def _running(slug: str) -> list[dict]:
-    return [u for u in ds.all_units(slug) if u.get("status") not in dispatch_units.ENDED]
+def _running(slug: str, repo: Path | str | None = None) -> list[dict]:
+    """The units that hold a slot: not ended and not (#1329) dead with an escalation a loop cycle has not booked yet."""
+    open_ = [u for u in ds.all_units(slug) if u.get("status") not in dispatch_units.ENDED]
+    gone = dispatch_units.dead_escalating(repo, slug, open_)
+    return [u for u in open_ if u.get("unit") not in gone]
 
 
 def manual_rows(slug: str) -> list[dict]:
@@ -114,11 +117,11 @@ def _held_line(row: dict) -> str:
     return f"  held by {row['command']} (manual)  pid {row['pid']}  since {row['since']}  {row['checkout']}"
 
 
-def slots_doc(slug: str, policy, st: dict | None = None) -> dict:
+def slots_doc(slug: str, policy, st: dict | None = None, repo: Path | str | None = None) -> dict:
     st = st or ds.load(slug)
     total = int(st["steering"].get("slots") or policy.values["slots"])
     manual = manual_rows(slug)
-    units = _running(slug)
+    units = _running(slug, repo)
     used = dispatch_units.occupied(units, total) + len(manual)
     return {"total": total, "running": len(units) + len(manual), "free": max(total - used, 0), "manual": manual}
 
@@ -130,7 +133,7 @@ def plan_doc(repo: Path | str, slug: str, policy, candidates: list[dict], *, rea
     g = _gate(slug, policy, st, gate)
     return {"schema": SCHEMA, "repo": slug, "read_at": read_at or ds.stamp(), "policy": policy_doc(slug, policy),
             "tokens": tokens_doc(slug, policy, st), "starts": starts_doc(slug, policy, st, g), **budget_docs(g),
-            "slots": slots_doc(slug, policy, st), "candidates": candidates, "unavailable": unavailable or []}
+            "slots": slots_doc(slug, policy, st, repo), "candidates": candidates, "unavailable": unavailable or []}
 
 
 # ---------------- status ----------------
@@ -158,10 +161,20 @@ def _paused_at(unit: dict) -> dict:
     return {"phase": phase, "checkpoint": checkpoint}
 
 
-def _escalated_today(slug: str) -> list[dict]:
+def _escalated_today(slug: str, repo: Path | str | None = None) -> list[dict]:
     day = ds.today()
     out = []
-    for u in sorted(ds.all_units(slug), key=lambda u: str(u.get("ended_at") or "")):
+    all_units = ds.all_units(slug)
+    gone = dispatch_units.dead_escalating(repo, slug, [u for u in all_units if u.get("status") not in dispatch_units.ENDED])
+    shown = []      # #1329: a dead unit a loop cycle has not booked yet counts as escalated now
+    for u in all_units:
+        obs = gone.get(str(u.get("unit")))
+        if obs:
+            shown.append({**u, "status": "escalated", "reason": obs.reason, "cause": obs.cause,
+                          "ended_at": u.get("ended_at") or ds.stamp()})
+        else:
+            shown.append(u)
+    for u in sorted(shown, key=lambda u: str(u.get("ended_at") or "")):
         if u.get("status") not in ("escalated", "stuck") or str(u.get("ended_at") or "")[:10] != day:
             continue
         reason, cause = str(u.get("reason") or ""), u.get("cause")
@@ -175,7 +188,7 @@ def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | N
     st = ds.load(slug)
     g = _gate(slug, policy, st, gate)
     counted = st.get("counted") or {}
-    units = sorted(_running(slug), key=lambda u: (int(u.get("slot") or 0), str(u.get("unit"))))
+    units = sorted(_running(slug, repo), key=lambda u: (int(u.get("slot") or 0), str(u.get("unit"))))
     rows = [{"slot": u.get("slot"), "unit": u.get("unit"), "item": u.get("item"), "kind": u.get("kind"), "mode": u.get("mode"),
              "phase": _phase(u), "since": u.get("started_at"), "tokens": counted.get(u.get("unit")), "pid": u.get("pid"),
              "log": u.get("log"), "pr": u.get("pr"),
@@ -187,7 +200,7 @@ def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | N
             "slots": {"total": int(st["steering"].get("slots") or policy.values["slots"]), "units": rows,
                       "manual": manual_rows(slug)},
             "queue": [dict(q) for q in cycle.get("queue") or []], "held": [dict(h) for h in cycle.get("held") or []],
-            "escalated": _escalated_today(slug), "tokens": tokens_doc(slug, policy, st), "last_cycle": cycle.get("at"),
+            "escalated": _escalated_today(slug, repo), "tokens": tokens_doc(slug, policy, st), "last_cycle": cycle.get("at"),
             "release_hold": release_hold.view(slug), "platform": dispatch_platform.state(repo), **budget_docs(g)}
 
 

@@ -26,8 +26,11 @@ rules:
     hard: acceptance-tests-fixed
   - id: R10
     text: "never the whole page, because a page-wide assertion also matches the template's header, footer and navigation and makes the coder change layout the spec does not ask for"
-    class: experience
+    class: retired
+    retired: 2026-12-07
+    reason: "its issue #478 is closed and its cause occurred in none of 3103 runs from 2026-W46 to 2026-W49; the sentence before it already scopes each assertion to the feature region"
     source: "#478"
+    benchmark_runs: [20261207T181035Z-f97ad4ce, 20261207T181142Z-dbbd05dc, 20261207T194221Z-aa1cf00a, 20261207T194328Z-ae60178d]
   - id: R11
     text: "never changes or deletes data it did not create, so that it is repeatable against a shared environment"
     class: practice

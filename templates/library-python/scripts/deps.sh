@@ -113,9 +113,28 @@ bump() {
   fi
 }
 
+# bandit scans the package's real location: ./src and <member>/src of a uv workspace (#1327). No such directory, or
+# bandit missing from the dev dependencies, is a failure: a gate that scans nothing must not be green.
+run_bandit() {
+  local dirs=() d
+  for d in src */src; do
+    [ -d "$d" ] && dirs+=("$d")
+  done
+  if [ -z "${dirs[*]:-}" ]; then
+    echo "bandit: no src/ directory (looked for src and <member>/src); nothing would be scanned" >&2
+    return 1
+  fi
+  if ! uv run bandit --version >/dev/null 2>&1; then
+    echo "bandit: not installed in this repo's environment; add it to the dev dependencies: uv add --dev bandit" >&2
+    return 1
+  fi
+  uv run bandit -r "${dirs[@]}" -q
+}
+
 case "$cmd" in
   audit) locked_audit audit "$@" ;;
   findings) findings "$@" ;;
   bump) bump "$@" ;;
-  *) echo "usage: deps.sh audit | findings <out-file> | bump <package> <version>" >&2; exit 2 ;;
+  bandit) run_bandit ;;
+  *) echo "usage: deps.sh audit | findings <out-file> | bandit | bump <package> <version>" >&2; exit 2 ;;
 esac

@@ -20,3 +20,7 @@ rules:
     class: practice
     enforced_by: cplat spec check
     source: "#477"
+  - id: R6
+    text: "a criterion that keeps existing behaviour must end with `(guard)`"
+    class: practice
+    source: spec 234

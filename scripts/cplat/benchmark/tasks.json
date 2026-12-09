@@ -12,7 +12,7 @@
       "max_minutes": 30
     },
     "build": {
-      "task_version": 6,
+      "task_version": 7,
       "spec_file": "spec-900.md",
       "spec_id": "900-count-todos-with-get-todos-count",
       "max_runs": 8,
@@ -29,7 +29,7 @@
       ]
     },
     "ship": {
-      "task_version": 5,
+      "task_version": 6,
       "spec_file": "spec-900.md",
       "spec_id": "900-count-todos-with-get-todos-count",
       "prompt": "/component:ship 900",

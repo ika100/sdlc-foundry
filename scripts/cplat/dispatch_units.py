@@ -51,6 +51,7 @@ import spec as specmod
 import triage_task
 from core import PlatformError
 
+from escalation_noise import clean
 from detached import CPLAT, UV_SCRIPT, cplat_cmd, ephemeral, refuse_ephemeral  # noqa: F401  (#1148: shared by every detach)
 
 MAX_STARTS = 2                      # a unit whose process ended unfinished is started once more; a second end is stuck
@@ -224,7 +225,34 @@ def _fix_task(repo: Path, slug: str, number: int | None) -> str | None:
         issue = json.loads(gh(["issue", "view", str(number), "--json", "number,title,body,comments"], cwd=repo) or "null")
     except ValueError:
         return None
-    return triage_task.task_for(issue, _can_write(slug, repo)) if isinstance(issue, dict) else None
+    if not isinstance(issue, dict):
+        return None
+    return triage_task.task_for(issue, _can_write(slug, repo), _reopened(repo, slug, number))
+
+
+def _reopened(repo: Path, slug: str, number: int | None) -> dict | None:
+    """`{closed_at, fix}` of the last close of an open issue that was closed before (it was reopened); None when it never was (#1311)."""
+    try:
+        events = json.loads(gh(["api", f"repos/{slug}/issues/{number}/events", "--paginate"], cwd=repo) or "[]")
+    except ValueError:
+        return None
+    closed = [e for e in events if isinstance(e, dict) and e.get("event") == "closed"] if isinstance(events, list) else []
+    if not closed:
+        return None
+    last = max(closed, key=lambda e: e.get("created_at") or "")
+    sha = str(last.get("commit_id") or "")[:10]
+    return {"closed_at": last.get("created_at") or "", "fix": f"commit {sha}" if sha else None}
+
+
+def _changelog_only(repo: Path, url: str) -> bool:
+    """True when the pull request changes nothing but `docs/changelog.d/` fragments: it fixes nothing (#1311)."""
+    try:
+        data = json.loads(gh(["pr", "view", url, "--json", "files"], cwd=repo) or "{}")
+    except ValueError:
+        return False
+    files = data.get("files") if isinstance(data, dict) else None
+    paths = [str(f.get("path") or "") for f in files or [] if isinstance(f, dict)]
+    return bool(paths) and all(p.startswith("docs/changelog.d/") for p in paths)
 
 
 def spawn(unit: dict, policy) -> int:   # tests replace this
@@ -320,9 +348,33 @@ def _ref_exists(repo: Path, ref: str) -> bool:
     return core.run(["git", "rev-parse", "--verify", "-q", ref], cwd=repo, check=False).returncode == 0
 
 
+def _merged_branch(repo: Path, ref: str, branch: str) -> bool:
+    """#1292: `ref` (a branch tip) adds nothing to `origin/main`: it is contained in it, every commit is on it by content, or a merged
+    pull request had exactly this tip as its head (a squash merge leaves the branch and its commits behind). Such a branch is not work in
+    progress."""
+    if core.run(["git", "merge-base", "--is-ancestor", ref, "origin/main"], cwd=repo, check=False).returncode == 0:
+        return True
+    cherry = git(["cherry", "origin/main", ref], cwd=repo, check=False)
+    if not any(line.startswith("+") for line in cherry.splitlines()):
+        return True
+    pr = unit_pr(repo, branch)
+    return bool(pr and pr.get("state") == "MERGED" and pr.get("headRefOid") == git(["rev-parse", ref], cwd=repo, check=False))
+
+
+def _drop_merged_fix_branch(repo: Path, branch: str) -> None:
+    """A fix branch of an earlier, merged attempt (a reopened issue) is deleted, locally and on the remote, so the new unit starts at
+    `origin/main` and its PR holds only the new attempt."""
+    git(["fetch", "-q", "origin", "main", branch], cwd=repo, check=False)
+    if _ref_exists(repo, f"refs/heads/{branch}") and _merged_branch(repo, f"refs/heads/{branch}", branch):
+        git(["branch", "-D", branch], cwd=repo, check=False)
+    if _ref_exists(repo, f"refs/remotes/origin/{branch}") and _merged_branch(repo, f"refs/remotes/origin/{branch}", branch):
+        git(["push", "-q", "origin", "--delete", branch], cwd=repo, check=False)
+        git(["update-ref", "-d", f"refs/remotes/origin/{branch}"], cwd=repo, check=False)
+
+
 def _worktree(repo: Path, slug: str, cand, branch: str) -> tuple[Path, bool]:
     """The unit's worktree on its branch: an existing one is reused, a new one starts from the draft's PR branch, the remote branch
-    of the unit, else `origin/main`. Returns (path, created)."""
+    of the unit, else `origin/main`; a fix branch whose work is already merged is dropped first (#1292). Returns (path, created)."""
     path = ds.worktree_path(slug, cand.key)
     if path.is_dir() and _registered(repo, path):
         return path, False
@@ -330,6 +382,8 @@ def _worktree(repo: Path, slug: str, cand, branch: str) -> tuple[Path, bool]:
     if path.exists():
         shutil.rmtree(path, ignore_errors=True)
     path.parent.mkdir(parents=True, exist_ok=True)
+    if cand.kind == "fix":
+        _drop_merged_fix_branch(repo, branch)
     if _ref_exists(repo, f"refs/heads/{branch}"):
         git(["worktree", "add", str(path), branch], cwd=repo)
         return path, False
@@ -536,6 +590,22 @@ def observe(repo: Path, slug: str, unit: dict) -> Obs:
     return _classify(repo, unit)
 
 
+def dead_escalating(repo: Path | str | None, slug: str, units: list[dict]) -> dict[str, Obs]:
+    """#1329: the not-ended units whose process is gone and that `observe` says escalate, by unit name. Read-only: a loop cycle
+    still books the escalation; status and the ship-busy hold only stop showing the unit as running. A failing look keeps the unit."""
+    out: dict[str, Obs] = {}
+    for u in units:
+        if u.get("status") in ENDED or alive(u.get("pid")):
+            continue
+        try:
+            obs = observe(Path(repo or u.get("worktree") or "."), slug, u)
+        except Exception:  # noqa: BLE001  (status must not break on a unit it cannot judge)
+            continue
+        if obs.state == "escalate":
+            out[str(u.get("unit"))] = obs
+    return out
+
+
 def _observe_land(unit: dict) -> Obs:
     if alive(unit.get("land_pid")):
         return Obs("landing")
@@ -573,7 +643,7 @@ def _classify(repo: Path, unit: dict) -> Obs:
         if pr and pr["state"] == "OPEN":
             return Obs("done", pr=pr["url"])
         if ended:
-            return Obs("escalate", cause="decision", reason=f"the draft run ended without a pull request: {said or _one_line(text) or 'no message'}")
+            return Obs("escalate", cause="decision", reason=clean(f"the draft run ended without a pull request: {said or _one_line(text) or 'no message'}"))
         return Obs("restart")
     if unit["kind"] == "ship":
         st = _ship_state(wt) or {}
@@ -591,9 +661,11 @@ def _classify(repo: Path, unit: dict) -> Obs:
         pr = unit_pr(repo, unit["branch"])
         if pr and pr["state"] == "MERGED":
             return Obs("done", pr=pr["url"])
+        if pr and pr["state"] == "OPEN" and _changelog_only(repo, pr["url"]):
+            return Obs("escalate", cause="decision", pr=pr["url"], reason="the fix run changed only a changelog fragment, so it fixed nothing")
         if pr and pr["state"] == "OPEN":
             return Obs("paused") if ds.stop_path(wt).exists() else Obs("land", pr=pr["url"])
-        return Obs("escalate", cause="decision", reason=f"the fix run ended without a pull request: {said or _one_line(text) or 'no message'}")
+        return Obs("escalate", cause="decision", reason=clean(f"the fix run ended without a pull request: {said or _one_line(text) or 'no message'}"))
     return Obs("restart")
 
 
@@ -753,12 +825,32 @@ def _note(unit: dict, reason: str) -> str:
     return f"{ESCALATION_MARK}\n{reason}\nLog: {_log_of(unit)}\nRemove the label {NEEDS_DECISION} to let cplat dispatch try again."
 
 
+_ASKS_A_PERSON = re.compile(
+    r"\b(?:the (?:coordinator|user|maintainer|owner|person) (?:must|needs? to|should|has to)"
+    r"|(?:a person|someone|you) (?:must|needs? to|should)"
+    r"|(?:please |must |needs? to |to be )(?:dismiss|approve|decide|renew|choose|confirm|answer)\w*"
+    r"|needs? (?:a|your|the user's) decision)", re.I)
+
+
+def _cause_for(reason: str, cause: str | None) -> str | None:
+    """A stop whose reason asks a person to choose or act is a `decision`, whatever vague cause the session gave; a command
+    the run's allowlist denied is `platform` first (#1209, #1316)."""
+    import escalation_rules
+    if (denied := escalation_rules.denial(cause or None, reason)) is not None:
+        return denied.cause
+    if cause in (None, "", "environment", "unknown") and _ASKS_A_PERSON.search(reason):
+        return "decision"
+    return cause
+
+
 def escalate(repo: Path, slug: str, unit: dict, reason: str, cause: str | None, *, run: str | None = None, event: str = "escalated",
              pr: str | None = None, status: str = "escalated") -> Step:
     """Release the claim, label the issue (a spec: each open tracked issue) `needs-decision` with the reason and the log path, finish the
     run record `escalated`, add the event and free the slot; the worktree stays. Without an open issue the item is held in the state."""
     repo = Path(repo)
     reason = reason.strip() or "the run escalated"
+    if status != "stuck":
+        cause = _cause_for(reason, cause)
     if stale := dispatch_platform.note(repo):
         reason = f"{reason}\n{stale}"
     open_issues = _open_issues(repo, _issues_of(unit))

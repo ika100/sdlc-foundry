@@ -115,6 +115,9 @@ def dropped_majors(base: str) -> list[str]:
     return out
 
 
+CAUSE_ONLY = re.compile(r"^Caused by: \S.*$")
+
+
 def repeated_paragraphs(text: str) -> list[str]:
     """`[section]: paragraph…` for every paragraph a section of the changelog repeats (a duplicated entry, e.g. from a merge
     conflict, #336). Headings are not paragraphs."""
@@ -124,8 +127,8 @@ def repeated_paragraphs(text: str) -> list[str]:
         seen: set[str] = set()
         for para in re.split(r"\n[ \t]*\n", text[h.end(): nxt.start() if nxt else len(text)]):
             p = para.strip()
-            if not p or p.startswith("#"):
-                continue
+            if not p or p.startswith("#") or CAUSE_ONLY.match(p):
+                continue  # a cause line set off by a blank line belongs to the entry above, so it is no repeat
             if p in seen:
                 first = p.splitlines()[0]
                 out.append(f"[{h['name']}]: {first[:100]}{'…' if len(first) > 100 else ''}")

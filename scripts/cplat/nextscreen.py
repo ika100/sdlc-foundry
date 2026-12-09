@@ -36,6 +36,7 @@ _SOURCES = {
 _ALSO = {"escalation": ("stopped run", "stopped runs"), "stuck": ("stuck run", "stuck runs"),
          "deploy": ("stopped deploy to dev", "stopped deploys to dev"),
          "budget": ("daily budget reached", "daily budget reached"),
+         "token": ("platform token to renew", "platform tokens to renew"),
          "answer": ("spec with questions", "specs with questions"), "approve": ("spec to approve", "specs to approve"),
          "triage": ("new issue", "new issues"), "release": ("release ready", "release ready"),
          "promote": ("release to promote", "releases to promote"), "review": ("fix to review", "fixes to review"),
@@ -104,7 +105,7 @@ def _number(spec_id: str) -> str:
 
 # ---------------- part 1: the bar ----------------
 
-def _bar(state: dict, group: str | None, shown: list[dict], ascii: bool) -> tuple[list[str], dict]:
+def _bar(state: dict, group: str | None, shown: list[dict], ascii: bool, later=()) -> tuple[list[str], dict]:
     shape = state.get("shape")
     names = stages.bar(shape)
     here = running = None
@@ -119,6 +120,10 @@ def _bar(state: dict, group: str | None, shown: list[dict], ascii: bool) -> tupl
     else:
         found = [r.get("bar_step") for r in state.get("running") or [] if r.get("bar_step") in names]
         running = min(found, key=names.index) if found else None
+        put_off = [stages.bar_step(i.get("stage") or "Build", shape) for i in nextstate.deferred_stops(state, later)]
+        if not running and put_off:
+            here = min(put_off, key=lambda n: names.index(n) if n in names else len(names))  # #1350: the build is unfinished
+            here = here if here in names else None
     marked = here or running
     steps, segments, col = [], [], 1
     for i, name in enumerate(names):
@@ -187,8 +192,15 @@ def _group_lines(out: _Lines, group: str, shown: list[dict], judgement: dict | N
     bang = "[!]" if ascii else "!"
     build, given = (state or {}).get("build") or {}, bs.given_of(judgement)
     if group == "stopped":
-        out.add(f"{_n(len(shown), 'run', 'runs')} stopped and wait for you.")
+        tokens = [i for i in shown if i.get("kind") == "token"]
+        if len(tokens) < len(shown):
+            out.add(f"{_n(len(shown) - len(tokens), 'run', 'runs')} stopped and wait for you.")
+        if tokens:
+            out.add(f"{_n(len(tokens), 'platform token', 'platform tokens')} must be renewed.")
         for item in shown[:LIMIT]:
+            if item.get("kind") == "token":
+                _token_lines(out, item, bang, ascii)
+                continue
             if item.get("stop"):
                 out.lines(bs.stop_lines(item, build, given, bang))
                 continue
@@ -225,6 +237,15 @@ def _group_lines(out: _Lines, group: str, shown: list[dict], judgement: dict | N
         for item in shown[:LIMIT]:
             _release_lines(out, item, bool(_end_of_build(build, first)))
         out.more(shown)
+
+
+def _token_lines(out: _Lines, item: dict, bang: str, ascii: bool) -> None:
+    import tokens
+    obj, days = item.get("object") or {}, item.get("days_left")
+    meta = ([f"{_n(days, 'day', 'days')} left"] if isinstance(days, int) else []) + ([f"waiting {_age_of(item)}"] if _age_of(item) else [])
+    out.add(f"  {bang} {item.get('reason')}" + (f" ({', '.join(meta)})" if meta else ""), 6 if ascii else 4)
+    out.add(f"    Fix: {tokens.needs(obj.get('secret'), obj.get('repo'))}, then: {item.get('command')}", 6)
+    out.add(f"    Issue: {obj.get('url')}", 6)
 
 
 def _end_of_build(build: dict, first: dict) -> bool:
@@ -280,7 +301,7 @@ def _short(text: str, limit: int = 100) -> str:
     return text if len(text) <= limit else text[:limit - 1] + "…"
 
 
-def _tail_lines(out: _Lines, state: dict, also: dict[str, int], later: int, waiting: bool) -> None:
+def _tail_lines(out: _Lines, state: dict, also: dict[str, int], later: int, waiting: bool, later_ids=()) -> None:
     if also:
         parts = []
         for k, n in also.items():
@@ -301,6 +322,8 @@ def _tail_lines(out: _Lines, state: dict, also: dict[str, int], later: int, wait
         out.add("Also waiting: " + ", ".join(parts) + ".", 14)
     if later:
         out.add(f"{later} put off for later.")
+    if nextstate.held(state, later_ids):
+        out.add("The release waits: a stopped run is put off, so its build is not finished.")
     running = state.get("running") or []
     if waiting and running:
         out.add(f"Also running: {_n(len(running), 'run', 'runs')}.")
@@ -396,6 +419,8 @@ def _your_part(state: dict, group: str | None, shown: list[dict]) -> str:
             return "Your part: plan the spec (split it across the repos), or put it off."
         return "Your part: ship the spec (plan, build and land it), or put it off."
     if group == "stopped":
+        if shown and all(i.get("kind") == "token" for i in shown):
+            return "Your part: renew the token (a new fine-grained token, then gh secret set), or put it off."
         return "Your part: decide how the stopped run goes on."
     if group == "specs":
         asked = sum(len((i.get("draft") or {}).get("questions") or []) for i in shown if i.get("kind") == "answer")
@@ -433,7 +458,7 @@ def render(state: dict, *, ascii: bool = False, later=(), judgement: dict | None
            choose: str | None = None, actions: dict | None = None, judgement_error: bool = False) -> dict:
     """The three parts of the screen with the bar and waiting data for the JSON document (see the module docstring)."""
     group, shown, also, later_count = nextstate.groups(state, later)
-    bar_lines, bar = _bar(state, group, shown, ascii)
+    bar_lines, bar = _bar(state, group, shown, ascii, later)
     out = _Lines()
     if show or choose:
         waiting = [i for i in state["items"] if i["id"] not in set(later)]
@@ -459,7 +484,7 @@ def render(state: dict, *, ascii: bool = False, later=(), judgement: dict | None
         _unavailable_lines(out, state)
         if judgement_error:
             out.add("Could not read the judgement file.")
-        _tail_lines(out, state, also, later_count, group is not None)
+        _tail_lines(out, state, also, later_count, group is not None, later)
         if group is None and not state.get("unavailable") and not state.get("running") and not (last or progress):
             out.add("New issues will show up here.")
         part3 = _your_part(state, group, shown)

@@ -24,7 +24,7 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 | `quality` | `lint` then `typecheck` — the gate CI runs |
 | `audit` | `pip-audit` on `uv.lock` |
 | `secrets-scan` | `detect-secrets-hook` against `.secrets.baseline.json` |
-| `bandit` | `bandit -r src/ -q` |
+| `bandit` | `bandit -q` on `src/` and each workspace member's `src/`; fails when there is none |
 | `security` | `audit` + `secrets-scan` + `bandit` |
 | `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags (never run `detect-secrets scan` by hand) |
 | `ci` | `quality` + `test` + `security`: the gates CI runs, then `ci-extra` when your repo defines it; run it before every push |
@@ -66,6 +66,8 @@ Updates (`/platform:update`) overwrite the skeleton files below. Put your own wo
 | `.claude/settings.json` | your own permission entries (allow, ask, deny) in it; they are kept |
 | `CLAUDE.md` | `.claude/project-notes.md` |
 | other skeleton files (Dockerfile, lint config ...) | nowhere: propose the change to the platform (`/issue:report`) |
+
+CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` names a runner label. Set it when jobs stay queued without starting (a GitHub Enterprise host whose organization provides its own runners) or for self-hosted runners: `gh variable set CI_RUNNER --body <label>`; `cplat platform doctor` reminds you on such a host ([self-hosted runners](https://github.com/ika100/sdlc-foundry/blob/main/docs/self-hosted-runners.md)).
 
 ## Conventions
 

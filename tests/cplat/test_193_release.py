@@ -149,13 +149,15 @@ def deployable(tmp_path, monkeypatch, promotion, staging_runs_head, commits_afte
             return promotion
 
         def instance(self, name, env):
+            if env == "dev":
+                return None     # no dev instance: the Dev step (#1236, spec 236) reads no GitHub here
             return Inst("staging-tag" if env == "staging" else prod_tag)
 
     class Comp:
         name = "shop-api"
 
     monkeypatch.setattr(staging, "_find", lambda repo, apps, svc: ("o/gitops", "applications/shop", Comp(), Model(), "o/n"), raising=False)
-    monkeypatch.setattr(staging, "resolve", lambda slug, tag, repo=None: {"staging-tag": head if staging_runs_head else "0" * 40}.get(tag, "1" * 40), raising=False)
+    monkeypatch.setattr(staging, "resolve", lambda slug, tag, repo=None, strict=False: {"staging-tag": head if staging_runs_head else "0" * 40}.get(tag, "1" * 40), raising=False)
     return w
 
 

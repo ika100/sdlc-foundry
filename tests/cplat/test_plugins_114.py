@@ -21,7 +21,7 @@ from system_fixtures import ALLOWED_TOP, ROOT
 PLUGINS = ROOT / "plugins"
 NOUNS = ["system", "component", "api", "resource", "instance", "issue", "platform"]
 WORKING = {
-    "system": ["new", "status", "spec", "plan", "ship", "set", "restore", "autonomy", "explore"],  # spec 117: system restore; spec 124: system autonomy
+    "system": ["new", "status", "spec", "plan", "ship", "set", "restore", "autonomy", "explore", "release"],  # spec 117: system restore; spec 124: system autonomy; spec 237: system release
     "component": ["new", "add", "set", "remove", "spec", "plan", "build", "verify", "check", "ship", "fix", "release", "explore"],
     "api": ["list"], "resource": ["add", "remove", "backup", "restore", "upgrade", "query"],  # spec 117: resource backup, restore; spec 121: resource upgrade
     "instance": ["promote", "secret", "verify"], "issue": ["triage", "report"],
@@ -80,7 +80,7 @@ def test_exactly_the_33_working_commands_exist_ac_114_59():  # AC-114.59  (spec 
             if "moved-to" not in fm:
                 found.setdefault(plugin, []).append(f.stem)
     assert {k: sorted(v) for k, v in found.items()} == {k: sorted(v) for k, v in WORKING.items()}
-    assert sum(len(v) for v in found.values()) == 46   # spec 201: plus /cluster:promote; spec 192: plus /platform:next; spec 195: plus /resource:query; spec 188: plus /component:explore and /system:explore; spec 129: plus /platform:release; spec 121: plus /resource:upgrade; 32 (5.0 plus /platform:ui and /system:set), plus /cluster:new|add|remove (spec 125), plus /resource:backup|restore and /system:restore (spec 117), plus /system:autonomy (spec 124)
+    assert sum(len(v) for v in found.values()) == 47   # spec 237: plus /system:release; spec 201: plus /cluster:promote; spec 192: plus /platform:next; spec 195: plus /resource:query; spec 188: plus /component:explore and /system:explore; spec 129: plus /platform:release; spec 121: plus /resource:upgrade; 32 (5.0 plus /platform:ui and /system:set), plus /cluster:new|add|remove (spec 125), plus /resource:backup|restore and /system:restore (spec 117), plus /system:autonomy (spec 124)
     assert not (PLUGINS / "api" / "commands" / "check.md").exists()
 
 
@@ -225,7 +225,7 @@ def test_dropped_or_merged_commands_name_their_replacement_ac_114_65(old, expect
 def test_shared_holds_the_launcher_hooks_and_two_agents_only_ac_114_66():  # AC-114.66
     shared = PLUGINS / "shared"
     assert (shared / "bin" / "cplat").is_file() and (shared / "hooks" / "hooks.json").is_file()
-    assert sorted(p.name for p in (shared / "agents").glob("*.md")) == ["quality.md", "security.md"]
+    assert sorted(p.name for p in (shared / "agents").glob("*.md")) == ["diagnose.md", "quality.md", "security.md"]   # spec 237: plus diagnose
     assert all("moved-to" in front(f)[0] for f in (shared / "commands").glob("*.md"))
 
 

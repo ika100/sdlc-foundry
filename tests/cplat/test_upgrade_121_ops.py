@@ -974,3 +974,11 @@ def test_the_changelog_lists_the_upgrade_entry_above_scaling_with_every_changed_
     assert re.search(r"(?i)spec 121", section).start() < re.search(r"(?i)spec 120", section).start(), "the 121 entry sits above the 120 entry"
     for line in ("- `argo-cd` v3.4.12 (new)", "- `k3s` v1.32.5-k3s1 (new)"):
         assert line in section.splitlines(), line
+
+
+def test_a_cause_line_set_off_by_a_blank_line_is_no_repeated_paragraph(tmp_path):
+    """Two fixed entries each followed by `Caused by: unknown` in its own paragraph broke the 5.36.0 release check."""
+    body = "### Fixed\n\nFix one (#1).\n\nCaused by: unknown\n\nFix two (#2).\n\nCaused by: unknown"
+    root = release_world(tmp_path, "pass", changelog_with(body))
+    rc, out = rows_check(root)
+    assert rc == 0, out

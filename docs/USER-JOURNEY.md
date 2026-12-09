@@ -333,7 +333,7 @@ Everything here is a declaration in the GitOps repo; `render.py` turns it into m
 | "I want a first feature in each service: spec, plan, build" | `/component:spec` → `/component:plan 001` → `/component:build 001` |
 | "Add both components to the system" | `/component:add taskboard-api taskboard-web` |
 | "Promote both to staging" | `/instance:promote taskboard-api taskboard-web --to staging` |
-| "Release the API and the web UI" | `/component:release` in each service |
+| "Release the API and the web UI" | `/system:release` in the gitops repo (releases every component in parallel) |
 | "Promote both to prod" | `/instance:promote taskboard-api taskboard-web --to prod` |
 | "Add billing to the system" | `/system:spec "add billing"` → `/system:plan` → `/system:ship` |
 
@@ -347,7 +347,7 @@ Everything here is a declaration in the GitOps repo; `render.py` turns it into m
 (in each service)   /component:spec "first feature" → answer, approve → /component:plan 001 → /component:build 001  → PR → merge → image pushed
 (in taskboard-gitops)      /component:add taskboard-api taskboard-web
                     /instance:promote taskboard-api taskboard-web --to staging
-(in each service)   /component:release                              → vX.Y.Z → semver image
+(in taskboard-gitops)      /system:release                       → vX.Y.Z in each service → semver image
 (in taskboard-gitops)      /instance:promote taskboard-api taskboard-web --to prod
 (any time)          /system:spec "add billing" → /system:plan → /system:ship   (system spec → per-repo specs → PRs)
                     /component:check     /platform:update     /component:fix "…"

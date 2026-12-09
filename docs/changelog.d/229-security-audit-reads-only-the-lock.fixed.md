@@ -1,2 +1,0 @@
-The security audit reads only the exported lock file (spec 229). The Java and .NET audits scan only the git-tracked `pom.xml` and `packages.lock.json` files, so an untracked virtualenv or `node_modules` can no longer produce findings. Python, Java and .NET fail with one line when their lock is unreadable or out of date (`uv export --locked`, `dotnet restore --locked-mode`), and `cplat deps findings` and `cplat deps patch` reject a finding for a package outside the lock instead of bumping it. `/platform:update` brings the new recipes.
-Caused by: unknown

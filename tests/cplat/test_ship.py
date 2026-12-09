@@ -311,3 +311,13 @@ def test_an_unattended_session_cannot_finish_a_run_before_it_is_done_827(repo, m
     assert "phase pr, not done" in capsys.readouterr().err and ship.load_state(repo)["phase"] == "pr"
     monkeypatch.delenv(env)
     assert ship.main(["--repo", str(repo), "finish"]) == 0 and ship.load_state(repo) is None      # a person may still end it
+
+
+def test_merge_flag_reads_the_no_merge_a_unit_session_inherits(monkeypatch):
+    """#1302: the supervisor sets CPLAT_NO_MERGE for a --no-merge ship's unit sessions; an explicit flag still wins."""
+    import argparse
+    ns = argparse.Namespace(no_merge=False, merge=False)
+    assert ship.merge_flag(ns) is None
+    monkeypatch.setenv("CPLAT_NO_MERGE", "1")
+    assert ship.merge_flag(ns) is False
+    assert ship.merge_flag(argparse.Namespace(no_merge=False, merge=True)) is True

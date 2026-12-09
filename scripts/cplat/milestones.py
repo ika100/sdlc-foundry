@@ -10,6 +10,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import core
 import spec as spec_mod
 
 ISSUE_LIMIT_S = 20.0  # read + post (+ close) of one issue (AC-158.7)
@@ -167,8 +168,8 @@ def _repo(root: Path) -> tuple[str, str]:
     return info["nameWithOwner"], (info.get("defaultBranchRef") or {}).get("name") or "main"
 
 
-def _spec_link(spec: spec_mod.Spec, slug: str, ref: str) -> str:
-    return f"[{spec.id}](https://github.com/{slug}/blob/{ref}/docs/specs/{spec.id}/spec.md)"
+def _spec_link(spec: spec_mod.Spec, slug: str, ref: str, root: Path | None = None) -> str:
+    return f"[{spec.id}]({core.web_url(slug, root)}/blob/{ref}/docs/specs/{spec.id}/spec.md)"   # the host of origin (#1338)
 
 
 def _tracked_notes(issues: list[int], milestone: str, e: Exception) -> list[str]:
@@ -186,7 +187,7 @@ def spec_written(root: Path, spec: spec_mod.Spec, branch: str, pr_url: str) -> l
         if len(questions) > QUESTIONS_MAX:
             asked.append(f"- … and {len(questions) - QUESTIONS_MAX} more")
         body = "\n".join([
-            f"Spec {spec.number} for this issue is written: {_spec_link(spec, slug, branch)}, spec PR {pr_url}.", "",
+            f"Spec {spec.number} for this issue is written: {_spec_link(spec, slug, branch, root)}, spec PR {pr_url}.", "",
             _planned(spec), "", *(asked if questions else ["No open questions."]), "", _marker("spec-written", spec.id)])
         return post(root, slug, issues, "spec-written", spec.id, body)[0]
     except Exception as e:  # noqa: BLE001
@@ -205,7 +206,7 @@ def spec_approved(root: Path, spec: spec_mod.Spec) -> list[str]:
     try:
         slug, default = _repo(root)
         body = "\n".join([
-            f"Spec {spec.number} approved on {_approved_on(spec)}: {_spec_link(spec, slug, default)}.", "", _planned(spec), "",
+            f"Spec {spec.number} approved on {_approved_on(spec)}: {_spec_link(spec, slug, default, root)}.", "", _planned(spec), "",
             "Next: the build; you will hear here when its PR merges.", "", _marker("spec-approved", spec.id)])
         return post(root, slug, issues, "spec-approved", spec.id, body)[0]
     except Exception as e:  # noqa: BLE001

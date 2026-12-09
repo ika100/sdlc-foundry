@@ -257,6 +257,25 @@ def test_a_timed_out_query_is_retried_once(hub, monkeypatch):
         runs_store.GitHubStore("acme/runs").read([dt.date(2026, 10, 23)])
 
 
+def test_a_timed_out_multi_day_batch_is_read_one_day_per_call(hub, monkeypatch):
+    """#1285: busy days that do not fit one 10 s call are fetched one day per call with a longer timeout."""
+    hub.dirs["runs/2026/10/22"] = {"a.json": "A\n"}
+    hub.dirs["runs/2026/10/23"] = {"b.json": "B\n"}
+    real = hub.graphql
+    seen = []
+
+    def slow(args):
+        n = next(a for a in args if "object(expression" in a).count("object(expression")
+        seen.append(n)
+        return (124, "", "timeout") if n > 1 else real(args)
+    monkeypatch.setattr(hub, "graphql", slow)
+    timeouts = []
+    monkeypatch.setattr(runs_store, "gh", lambda args, *, input=None, timeout=10.0: (timeouts.append(timeout), hub(args))[1])
+    got = runs_store.GitHubStore("acme/runs").read([dt.date(2026, 10, 22), dt.date(2026, 10, 23)])
+    assert got == [("runs/2026/10/22/a.json", "A\n"), ("runs/2026/10/23/b.json", "B\n")]
+    assert seen == [2, 1, 1] and timeouts == [10.0, 30.0, 30.0]
+
+
 def test_gh_never_raises(monkeypatch):
     """AC-087.7: a missing gh or a timeout is an exit code, so recording can never crash a run."""
     def missing(*a, **k):
