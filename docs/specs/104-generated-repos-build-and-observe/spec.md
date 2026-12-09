@@ -35,7 +35,7 @@ As a platform maintainer, I want the platform's own tests to generate a repo and
 - **AC-104.9** Given a `service-python` repo generated with observability off, when it is built and run, then it starts and answers `/health` with no metrics code or dependency present.
 - **AC-104.10** Given the platform's own test suite, when it runs, then it generates a `service-python` repo and a `web-nextjs` repo, builds nothing it cannot build in CI, and fails if the strict install of AC-104.1 and AC-104.2 is missing or the recording of AC-104.4 to AC-104.6 does not happen. It adds no more than 2 minutes to the existing CI run.
 - **AC-104.11** Given a newly generated `web-nextjs` or `service-typescript` repo that depends on a private package of its owner on GitHub Packages, when its image is built with `PACKAGES_READ_TOKEN` passed as a build secret (CI passes it when the repository secret is set), then the install reads the package, and the token appears in no image layer, build argument or image history. Without the secret, a repo with only public dependencies builds unchanged, and a repo with a private dependency fails at the install with the registry's authentication error.
-- **AC-104.12** Given a repo whose `.npmrc` points its owner's scope at `npm.pkg.github.com` (or whose Python dependencies read release-asset wheels of a private repo), when `/platform:doctor` runs and the repository has no `PACKAGES_READ_TOKEN` secret, then it reports the missing secret with the command that sets it; a repo without private dependencies gets no such line.
+- ~~**AC-104.12**~~ superseded by AC-242.7 on 2026-12-09: Given a repo whose `.npmrc` points its owner's scope at `npm.pkg.github.com` (or whose Python dependencies read release-asset wheels of a private repo), when `/platform:doctor` runs and the repository has no `PACKAGES_READ_TOKEN` secret, then it reports the missing secret with the command that sets it; a repo without private dependencies gets no such line.
 
 ## Non-goals
 
@@ -69,3 +69,4 @@ As a platform maintainer, I want the platform's own tests to generate a repo and
 - 2026-11-27 approved; the old plan is plan.v1.md
 - 2026-11-27 building
 - 2026-11-28 done
+- 2026-12-09 AC-104.12 superseded by AC-242.7 (spec 242: CI and the dispatcher authenticate with a GitHub App)

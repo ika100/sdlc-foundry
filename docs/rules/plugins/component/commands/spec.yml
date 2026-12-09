@@ -4,8 +4,9 @@ rules:
     class: practice
     source: "#476"
   - id: R2
-    text: "`git status --porcelain` must be empty so that the commit holds only the spec; otherwise stop: commit or stash first."
+    text: "`cplat component ready --clean` must pass so that the commit holds only the spec and its agents exist; else stop."
     class: practice
+    source: "#1341, #1342"
   - id: R3
     text: "A `cplat shape` error that names `.platform-settings.yml` (an invalid shape declaration) → stop and show it; never ask for the shape, since that file declares it."
     class: practice

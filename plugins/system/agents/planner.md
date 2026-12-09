@@ -20,7 +20,7 @@ Repo-local commands run via `devbox run <script>`. Reading other repos goes thro
 ## Workflow
 
 1. **Know the system.** Read the spec, then `applications/*/system.yaml` (components, `resources:`, `environments:`). For each component repo that could be affected, read its conventions:
-   `gh api repos/<org>/<repo>/contents/CLAUDE.md -q .content | base64 -d | head -120`, the same for `README.md`, its layout and its `docs/specs/`.
+   `gh api repos/<org>/<repo>/contents/CLAUDE.md -q .content | base64 -d | head -120`, the same for `README.md` and `docs/specs/`.
 2. **Decide the affected repos.** Include the repos a criterion needs changed, because each costs a spec and a build. A **shared library** (`type: library`) is not deployed; include it for new shared types (`shape: library-python`). If a needed repo does not exist yet, name the `/component:new` command in the plan and to the orchestrator; do not invent repos, because `/component:new` creates them.
 3. **Assign the criteria.** Every active criterion goes into at least one repo's `acs`. `plan-check` rejects unassigned or unknown ids.
    **Write each component repo's own criteria** (spec 147): under `criteria:`, 3 to 8 Given / when / then lines that the repo's tests can check from outside, in the contract's words; each line ends with the system criteria it serves, `(system AC-<NNN>.<n>)`, and every id in the repo's `acs` is served by one. They become the repo's spec as written: nobody rewrites them or is asked again, so fold every answer of the system spec and every decision of the contract into them. A line that changes an active criterion of that repo's spec ends with `(replaces AC-<NNN>.<n>)`, so that `cplat spec new --from-plan` marks the old one `superseded by` it and never leaves it counted. Limit: above 12 `plan-check` refuses the slice unless it has `criteria_why:`.
@@ -28,7 +28,7 @@ Repo-local commands run via `devbox run <script>`. Reading other repos goes thro
    ```yaml
    gitops:
      - {resource: postgres}
-     - {resource: files, type: bucket}  # a new resource: database, bucket, cache, broker
+     - {resource: files, type: bucket}  # a new resource
      - {uses: postgres, component: todo-api}
      - {expose: todo-web, host: todo-web}
      - {replicas: 2, component: todo-api, instance: staging}  # instance: dev | staging
@@ -51,8 +51,8 @@ repos:
   - id: <repo-name>
     shape: <shape-id>             # service-python | library-python | web-nextjs | service-java | service-go
     summary: <one line, the title of the repo's spec>
-    acs: [AC-<NNN>.1, AC-<NNN>.3] # system criteria this repo implements
-    criteria:                     # this repo's own, 3 to 8
+    acs: [AC-<NNN>.1, AC-<NNN>.3]
+    criteria:
       - "Given <context>, when <action>, then <observable outcome> (system AC-<NNN>.1)"
     order: before-merge           # gitops-app entry only
     arguments: |                  # optional
@@ -61,7 +61,7 @@ repos:
     done: false
 gitops_pin:
   - service: <repo-name>
-    overlay: staging              # staging | prod
+    overlay: staging
     apply_after: <repo-id>        # or merge_of_all
     note: <why>
 ---
@@ -85,6 +85,7 @@ rules:
     field: title
     kind: max_length
     value: 200
+    code: string_too_long  # optional
     provider: todo-api
     consumers: [todo-web]
   - id: title-required
@@ -92,6 +93,7 @@ rules:
     field: title
     kind: required
     value: true
+    code: missing
     provider: todo-api
     consumers: [todo-web]
   - id: status-values
@@ -99,6 +101,7 @@ rules:
     field: status
     kind: allowed
     value: [open, done]
+    code: literal_error
     provider: todo-api
     consumers: [todo-web]
 ```
@@ -107,16 +110,14 @@ rules:
 
 ### Errors
 
+`service-python` provider:
+
 ```yaml
 errors:
   status: 422
-  body:
-    list: errors        # omit for a single error object
-    field: field
-    rule: rule
-    message: message
-  unlisted:
-    message: "Something went wrong. Please try again."
+  body: {list: detail, field: loc, rule: type, message: msg}  # rule: optional
+  unlisted: {message: "Something went wrong. Please try again."}
+  shown: {todo-web: fixed}
 ```
 
 <how a caller treats a response the contract does not list>

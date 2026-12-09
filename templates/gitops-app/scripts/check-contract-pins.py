@@ -40,7 +40,7 @@ API = os.environ.get("GITHUB_API_URL") or "https://api.github.com"
 BASE_REF = os.environ.get("BASE_REF") or "origin/main"
 SHA_TAG = re.compile(r"sha-([0-9a-f]{40}|[0-9a-f]{7})")
 VERSION_TAG = re.compile(r"\d+\.\d+\.\d+")
-RULE_ATTRS = ("endpoint", "field", "kind", "value", "step", "status", "provider", "consumers")
+RULE_ATTRS = ("endpoint", "field", "kind", "value", "step", "status", "code", "provider", "consumers")
 ERROR_ATTRS = (("status",), ("body", "field"), ("body", "rule"), ("body", "message"), ("body", "list"),
                ("unlisted", "message"))
 NONE = object()
@@ -210,8 +210,11 @@ def read_copy(slug: str, ref: str, plan_id: str) -> dict | None:
 
 # --- comparison ---
 
-def show(v: Any) -> str:
-    return "(none)" if v is NONE else json.dumps(v)
+def show(v: Any, plain: bool = False) -> str:
+    """`plain`: a string without quotes (a code names itself, like the status)."""
+    if v is NONE:
+        return "(none)"
+    return v if plain and isinstance(v, str) else json.dumps(v)
 
 
 def attr(rule: dict, name: str) -> Any:
@@ -229,7 +232,7 @@ def nested(d: Any, keys: tuple[str, ...]) -> Any:
     return d
 
 
-def differences(rules: list[dict], block: dict | None, doc: dict) -> list[tuple[str, str, str]]:
+def differences(rules: list[dict], block: dict | None, doc: dict, repo_id: str) -> list[tuple[str, str, str]]:
     """(rule id, plan text, pinned text) per difference; the text is `<attr>=<value>`, `(none)` or `(missing)`."""
     out = []
     pinned = {r.get("id"): r for r in doc.get("rules") or [] if isinstance(r, dict)}
@@ -240,7 +243,8 @@ def differences(rules: list[dict], block: dict | None, doc: dict) -> list[tuple[
             continue
         for a in RULE_ATTRS:
             if attr(r, a) != attr(c, a):
-                out.append((r["id"], f"{a}={show(attr(r, a))}", f"{a}={show(attr(c, a))}"))
+                plain = a == "code"
+                out.append((r["id"], f"{a}={show(attr(r, a), plain)}", f"{a}={show(attr(c, a), plain)}"))
     for rid, c in pinned.items():
         out.append((str(rid), "(none)", f"rule={json.dumps(c, sort_keys=True)}"))
     mine, theirs = block if isinstance(block, dict) else {}, doc.get("errors")
@@ -249,6 +253,10 @@ def differences(rules: list[dict], block: dict | None, doc: dict) -> list[tuple[
         a, b = nested(mine, keys), nested(theirs, keys)
         if a != b:
             out.append(("errors", f"{name}={show(a)}", f"{name}={show(b)}"))
+    want = plan.shown_mode(block if isinstance(block, dict) else None, repo_id)
+    have = (theirs.get("shown", "provider") if isinstance(theirs, dict) else "provider")
+    if want != have:  # a missing mode is the default `provider`, so a copy written before spec 231 still matches (AC-231.7)
+        out.append(("errors", f"errors.shown={want}", f"errors.shown={have}"))
     return out
 
 
@@ -290,7 +298,7 @@ def check(system: str, component: str, tag: str, plans: list) -> None:
             emit(f"ERROR: {component}: plan {plan_id} assigns it rule(s) {ids}, but {repo}@{label} has no "
                  f"contract/{plan_id}.json: run /component:spec --from-plan docs/plan/{plan_id}.md {rid} in {repo}")
             continue
-        diffs = differences(rules, block, doc)
+        diffs = differences(rules, block, doc, rid)
         for rule_id, here, there in diffs:
             pinned = f"pinned {repo}@{label} {there}"
             emit(f"ERROR: {component}: plan {plan_id} rule {rule_id}: plan {here}, {pinned}")

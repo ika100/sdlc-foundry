@@ -36,12 +36,14 @@ interface Rule {
   step?: number;
   status?: number;
   role?: string;
+  code?: string | number;
 }
 
 interface Errors {
   status?: number;
   body?: { list?: string; field?: string; rule?: string; message?: string };
   unlisted?: { message?: string };
+  shown?: "provider" | "fixed";
 }
 
 interface Doc {
@@ -192,17 +194,18 @@ function responseCase(planId: string, rule: Rule, errors: Errors): ContractCase 
   return {
     name: `${planId}:${rule.id}:response`,
     async run(adapter) {
-      const item = {
-        [keys.field ?? "field"]: rule.field,
-        [keys.rule ?? "rule"]: rule.id,
-        [keys.message ?? "message"]: message,
-      };
+      const item: Record<string, unknown> = { [keys.field ?? "field"]: rule.field };
+      if (keys.rule) item[keys.rule] = rule.code ?? rule.id;
+      item[keys.message ?? "message"] = message;
       const body = keys.list ? { [keys.list]: [item] } : item;
       const shownNow = await adapter.showResponse(rule.endpoint, { status, body });
-      if (shownNow.fields?.[rule.field] === message) return null;
+      const at = shownNow.fields?.[rule.field];
+      const fixed = errors.shown === "fixed";
+      if (fixed ? typeof at === "string" && at.trim() !== "" : at === message) return null;
+      const expected = fixed ? "a non-empty message (shown: fixed)" : `message ${JSON.stringify(message)}`;
       return (
-        `contract ${planId} rule ${rule.id} field ${rule.field}: response ${status}: expected message ` +
-        `${JSON.stringify(message)} at ${rule.field}, got ${JSON.stringify(shownNow)}`
+        `contract ${planId} rule ${rule.id} field ${rule.field}: response ${status}: expected ` +
+        `${expected} at ${rule.field}, got ${JSON.stringify(shownNow)}`
       );
     },
   };

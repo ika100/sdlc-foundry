@@ -120,9 +120,9 @@ def repo_slug(repo_dir: Path) -> str | None:
     """owner/name of origin, else the directory name. Never raises."""
     try:
         url = core.run(["git", "remote", "get-url", "origin"], cwd=repo_dir, check=False).stdout.strip()
-        m = re.search(r"github\.com[:/]+([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url)
-        if m:
-            return f"{m.group(1)}/{m.group(2)}"
+        found = core.parse_remote(url)    # any GitHub host (#1348)
+        if found:
+            return found[1]
         return Path(repo_dir).resolve().name or None
     except Exception:  # noqa: BLE001
         return None

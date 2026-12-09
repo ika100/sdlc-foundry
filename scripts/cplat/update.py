@@ -65,6 +65,7 @@ def resolve(argv: list[str]) -> dict:
             raise PlatformError(f"--data expects KEY=VALUE, got '{kv}'")
     shape = detect_shape(repo)
     entry = next(s for s in core.registry.load() if s["id"] == shape)
+    ns.data += host_answer(repo, entry["template"], ns.data)
     stamp = core.read_stamp(repo)
     unmigrated = _major(stamp.get("platform")) < 5 or (shape == "gitops-app" and bool(_old_files(repo)))
     if unmigrated and not ns.migrate:
@@ -73,6 +74,18 @@ def resolve(argv: list[str]) -> dict:
     return {"unmigrated": unmigrated,"repo": repo, "shape": shape, "template": entry["template"], "data": ns.data, "old": stamp.get("platform"),
             "new": core.platform_version(), "ref": ns.ref or stamp.get("ref") or "main", "skip_tasks": ns.skip_tasks, "migrate": ns.migrate,
             "dry_run": ns.dry_run, "json": ns.json}
+
+
+def host_answer(repo: Path, template: str, data: list[str]) -> list[str]:
+    """#1360: `github_host=<origin's host>` for a template that asks it, when the answers lack it and the host is not github.com."""
+    try:
+        questions = yaml.safe_load((PLATFORM_ROOT / "templates" / template / "copier.yml").read_text()) or {}
+    except (OSError, yaml.YAMLError):
+        return []
+    if "github_host" not in questions or "github_host" in gitops.answers(repo) or any(kv.startswith("github_host=") for kv in data):
+        return []
+    host = core.gh_host(repo)
+    return [] if host == core.GITHUB_HOST else [f"github_host={host}"]
 
 
 def _major(version: str | None) -> int:
@@ -414,8 +427,8 @@ def pin_dev_steps(repo: Path, shape: str) -> list[str]:
     """Spec 062: what an existing repo needs once the update brings dev-follows-main."""
     import newsvc
     url = run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).stdout.strip()
-    m = re.search(r"github\.com[:/](.+?)(?:\.git)?$", url)
-    slug = m.group(1) if m else f"<org>/{repo.name}"
+    m = core.parse_remote(url)                 # any GitHub host (#1358)
+    slug = m[1] if m else f"<org>/{repo.name}"
     if shape == "gitops-app" and (repo / ".github/workflows/pin-dev.yml").is_file():
         return ["let pin PRs merge themselves (spec 062): " + " && ".join(" ".join(c) for c in newsvc.pin_settings_cmds(slug))]
     app_file = repo / ".platform-app.yml"
@@ -438,8 +451,8 @@ def _owner(repo: Path) -> str | None:
     if org:
         return str(org)
     url = run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).stdout.strip()
-    m = re.search(r"github\.com[:/]([^/]+)/", url)
-    return m.group(1) if m else None
+    found = core.parse_remote(url)             # any GitHub host (#1358)
+    return found[1].split("/", 1)[0] if found else None
 
 
 def _tree(root: Path) -> dict[str, bytes]:

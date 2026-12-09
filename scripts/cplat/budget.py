@@ -203,9 +203,9 @@ def repo_key(repo: Path) -> str:
     """The GitHub slug of origin, else the absolute path of the repo."""
     try:
         url = run(["git", "config", "--get", "remote.origin.url"], cwd=repo, check=False).stdout.strip()
-        m = re.search(r"github\.com[:/]+([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url)
-        if m:
-            return f"{m.group(1)}/{m.group(2)}"
+        found = core.parse_remote(url)         # any GitHub host (#1358)
+        if found:
+            return found[1]
     except Exception:  # noqa: BLE001
         pass
     return str(Path(repo).resolve())

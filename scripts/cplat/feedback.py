@@ -21,6 +21,7 @@ import core
 from core import PlatformError, run
 
 REPO = os.environ.get("CPLAT_FEEDBACK_REPO", "ika100/sdlc-foundry")
+HOST = core.PLATFORM_HOST   # the platform repository's host, never origin's GitHub Enterprise host (#1361)
 MAX_DETAIL_LINES = 80
 MAX_DETAIL_CHARS = 6000
 
@@ -90,20 +91,28 @@ def build_body(kind: str, what: str, command: str | None, details: str, repo: Pa
 
 
 def browser_url(title: str, body: str, labels: list[str]) -> str:
-    return f"https://github.com/{REPO}/issues/new?title={quote(title)}&labels={quote(','.join(labels))}&body={quote(body[:5500])}"
+    return f"https://{HOST}/{REPO}/issues/new?title={quote(title)}&labels={quote(','.join(labels))}&body={quote(body[:5500])}"
+
+
+class NoLogin(PlatformError):
+    """gh has no login for the platform repository's host."""
 
 
 def create_issue(title: str, body: str, labels: list[str]) -> str:
-    """`gh issue create` (tests replace this). Retries without labels if the repo lacks them."""
+    """`gh issue create` on the platform repository's host (tests replace this). Retries without labels if the repo lacks
+    them. Raises NoLogin when gh is not logged in to that host (#1361)."""
+    env = {"GH_HOST": HOST}                     # GH_HOST and HOST/OWNER/NAME: neither origin's host nor gh's default decides
+    if run(["gh", "auth", "status", "--hostname", HOST], check=False, env=env).returncode != 0:
+        raise NoLogin(f"gh is not logged in to {HOST}, where {REPO} lives", hint=f"gh auth login -h {HOST}")
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:
         f.write(body)
         path = f.name
     try:
-        base = ["gh", "issue", "create", "-R", REPO, "--title", title, "--body-file", path]
+        base = ["gh", "issue", "create", "-R", f"{HOST}/{REPO}", "--title", title, "--body-file", path]
         label_args = [a for label in labels for a in ("--label", label)]
-        proc = run([*base, *label_args], check=False)
+        proc = run([*base, *label_args], check=False, env=env)
         if proc.returncode != 0 and label_args:
-            proc = run(base, check=False)
+            proc = run(base, check=False, env=env)
         if proc.returncode != 0:
             raise PlatformError("gh could not create the issue: " + " | ".join((proc.stderr or proc.stdout).strip().splitlines()[-3:]))
         return proc.stdout.strip().splitlines()[-1]
@@ -138,5 +147,12 @@ def main(argv: list[str]) -> int:
     if not core.has_gh():
         print("`gh` is missing or not logged in. Open this link to file the issue in your browser:\n" + browser_url(title, body, labels))
         return 0
-    print("Filed: " + create_issue(title, body, labels))
+    try:
+        print("Filed: " + create_issue(title, body, labels))
+    except NoLogin as e:
+        print(f"{e}. Log in with `{e.hint}` and run the same command again, or open this link to file the issue in your "
+              "browser:\n" + browser_url(title, body, labels))
+    except PlatformError as e:
+        print(f"ERROR: {e}\nOpen this link to file the issue in your browser instead:\n" + browser_url(title, body, labels))
+        return 1
     return 0

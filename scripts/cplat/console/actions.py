@@ -28,7 +28,7 @@ CPLAT = Path(__file__).resolve().parents[1] / "cplat.py"
 TAIL_LINES = 20
 KILL_AFTER = 10.0
 _KUBE = "kube" + "ctl"
-_PR_RE = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+")
+_PR_RE = re.compile(r"https://[\w.-]+(?::\d+)?/[\w.-]+/[\w.-]+/pull/\d+")   # any GitHub host (#1358)
 _RUN_RE = re.compile(r"\b\d{8}T\d{6}Z-[0-9a-f]{8}\b")
 _PRIVATE = ("_argv", "_key", "_pid", "_retried")
 SINGLE_SESSION = {"approve", "request-changes", "answer", "promote", "amend", "fix", "make-spec", "dismiss", "cut-release",
@@ -80,12 +80,10 @@ def workspace() -> Path:
 
 
 def _normalise_remote(value: str) -> str:
-    value = value.strip().lower()
-    if value.startswith("git@github.com:"):
-        value = "https://github.com/" + value.removeprefix("git@github.com:")
-    elif value.startswith("ssh://git@github.com/"):
-        value = "https://github.com/" + value.removeprefix("ssh://git@github.com/")
-    return value.removesuffix(".git").rstrip("/")
+    """owner/name of a remote URL on any GitHub host (#1358), lowercased; else the trimmed value."""
+    import core  # noqa: PLC0415
+    found = core.parse_remote(value)
+    return found[1].lower() if found else value.strip().lower().removesuffix(".git").rstrip("/")
 
 
 def _has_expected_origin(repo: str, path: Path) -> bool:
@@ -97,7 +95,7 @@ def _has_expected_origin(repo: str, path: Path) -> bool:
         )
     except (OSError, subprocess.TimeoutExpired):
         return False
-    expected = _normalise_remote("https://github.com/" + repo)
+    expected = repo.strip().lower()
     return result.returncode == 0 and _normalise_remote(result.stdout) == expected
 
 

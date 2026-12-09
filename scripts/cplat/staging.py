@@ -59,7 +59,8 @@ def record_url(run_id: str | None) -> str | None:
     store = runs.configured_repo()
     if not store or not run_id:
         return None
-    return f"https://github.com/{store}/blob/HEAD/runs/{datetime.now(timezone.utc):%Y/%m/%d}/{run_id}.json"
+    import runs_store  # noqa: PLC0415
+    return f"{runs_store.web_url(store)}/blob/HEAD/runs/{datetime.now(timezone.utc):%Y/%m/%d}/{run_id}.json"
 
 
 # ---------------- reading the gitops-app ----------------

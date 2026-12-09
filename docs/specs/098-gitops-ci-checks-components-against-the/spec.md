@@ -31,13 +31,13 @@ As a founder, I want `cplat doctor` to tell me when the gitops-app cannot read i
 - **AC-098.7** Given a service ref that ships no CRD in its chart, when gitops CI validates the PR, then the check log says that `<owner>/<repo>@<ref>` defines no CRDs and the validation result is the same as for a PR without a marker.
 - **AC-098.8** Given a marker naming a repo that the gitops-app does not list among its services, when gitops CI validates the PR, then the check fails naming that repo, and nothing is fetched from it.
 - **AC-098.9** Given a PR body with a malformed marker or more than one marker line, when gitops CI validates it, then the check fails with the expected form `Service-ref: <owner>/<repo>@<branch>` as the hint, and nothing is fetched.
-- **AC-098.10** Given a marker and no `SERVICE_REPOS_READ_TOKEN` secret in the gitops-app repo, when gitops CI validates the PR, then the check fails with a hint naming `SERVICE_REPOS_READ_TOKEN` and `cplat doctor`; it never skips the CRD validation silently.
+- ~~**AC-098.10**~~ superseded by AC-242.3 on 2026-12-09: Given a marker and no `SERVICE_REPOS_READ_TOKEN` secret in the gitops-app repo, when gitops CI validates the PR, then the check fails with a hint naming `SERVICE_REPOS_READ_TOKEN` and `cplat doctor`; it never skips the CRD validation silently.
 - **AC-098.11** Given a marker and a token that cannot read the named service repo (no access, repo not found, network failure), when gitops CI validates the PR, then the check fails naming the repo and the reason, never skipping the CRD validation silently.
 - **AC-098.12** Given a CRD from the service ref that cannot be turned into a schema (invalid YAML, no OpenAPI schema), when gitops CI validates the PR, then the check fails naming the CRD file and the `<owner>/<repo>@<ref>`.
 - **AC-098.13** Given any check run of gitops CI, when its log and summary are shown, then the token's value never appears in them, and the token is used only to read the service repo.
 - **AC-098.14** Given a gitops PR or push without a marker (a hand-written PR, a pin PR, a push to the default branch), when gitops CI runs, then it validates exactly as before this spec and does not need the token secret.
 - **AC-098.15** Given a gitops PR whose marker is added, changed or removed by editing the PR body, when the edit is saved, then gitops CI runs again and validates against the new marker (or as in AC-098.14 when it was removed).
-- **AC-098.16** Given a gitops-app repo without the `SERVICE_REPOS_READ_TOKEN` secret, when `cplat doctor` runs there, then it reports a warning (not a failure) naming `SERVICE_REPOS_READ_TOKEN` and how to add it; with the secret present the check is OK; in a repo of any other shape, the check is not shown.
+- ~~**AC-098.16**~~ superseded by AC-242.7 on 2026-12-09: Given a gitops-app repo without the `SERVICE_REPOS_READ_TOKEN` secret, when `cplat doctor` runs there, then it reports a warning (not a failure) naming `SERVICE_REPOS_READ_TOKEN` and how to add it; with the secret present the check is OK; in a repo of any other shape, the check is not shown.
 - **AC-098.17** Given an existing gitops-app updated with `/shared:update-service` to the platform version that ships this spec, when its next PR without a marker runs CI, then the result is the same as before the update.
 
 ## Non-goals
@@ -65,3 +65,5 @@ As a founder, I want `cplat doctor` to tell me when the gitops-app cannot read i
 - 2026-10-23 approved
 - 2026-10-23 building
 - 2026-10-24 done
+- 2026-12-09 AC-098.10 superseded by AC-242.3 (spec 242: CI and the dispatcher authenticate with a GitHub App)
+- 2026-12-09 AC-098.16 superseded by AC-242.7 (spec 242: CI and the dispatcher authenticate with a GitHub App)

@@ -10,6 +10,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import core
 import spec as spec_mod
 
 ISSUE_LIMIT_S = 20.0  # read + post (+ close) of one issue (AC-158.7)
@@ -70,7 +71,8 @@ def _call(args: list[str], cwd: Path, issue_end: float | None = None) -> str:
     if min(step_left, issue_left) <= 0:
         raise _Skip(STEP_MSG if step_left <= 0 else f"timed out after {ISSUE_LIMIT_S:g}s")
     try:
-        rc, out, err = gh(args, cwd=cwd, timeout=min(step_left, issue_left))
+        with core.origin_gh_host(cwd):        # `gh api repos/<owner>/<name>` reaches origin's GitHub Enterprise host (#1358)
+            rc, out, err = gh(args, cwd=cwd, timeout=min(step_left, issue_left))
     finally:
         _spent += max(0.0, clock() - now)
     if rc != 0:
@@ -167,8 +169,8 @@ def _repo(root: Path) -> tuple[str, str]:
     return info["nameWithOwner"], (info.get("defaultBranchRef") or {}).get("name") or "main"
 
 
-def _spec_link(spec: spec_mod.Spec, slug: str, ref: str) -> str:
-    return f"[{spec.id}](https://github.com/{slug}/blob/{ref}/docs/specs/{spec.id}/spec.md)"
+def _spec_link(spec: spec_mod.Spec, slug: str, ref: str, root: Path | None = None) -> str:
+    return f"[{spec.id}]({core.web_url(slug, root)}/blob/{ref}/docs/specs/{spec.id}/spec.md)"   # the host of origin (#1338)
 
 
 def _tracked_notes(issues: list[int], milestone: str, e: Exception) -> list[str]:
@@ -186,7 +188,7 @@ def spec_written(root: Path, spec: spec_mod.Spec, branch: str, pr_url: str) -> l
         if len(questions) > QUESTIONS_MAX:
             asked.append(f"- … and {len(questions) - QUESTIONS_MAX} more")
         body = "\n".join([
-            f"Spec {spec.number} for this issue is written: {_spec_link(spec, slug, branch)}, spec PR {pr_url}.", "",
+            f"Spec {spec.number} for this issue is written: {_spec_link(spec, slug, branch, root)}, spec PR {pr_url}.", "",
             _planned(spec), "", *(asked if questions else ["No open questions."]), "", _marker("spec-written", spec.id)])
         return post(root, slug, issues, "spec-written", spec.id, body)[0]
     except Exception as e:  # noqa: BLE001
@@ -205,7 +207,7 @@ def spec_approved(root: Path, spec: spec_mod.Spec) -> list[str]:
     try:
         slug, default = _repo(root)
         body = "\n".join([
-            f"Spec {spec.number} approved on {_approved_on(spec)}: {_spec_link(spec, slug, default)}.", "", _planned(spec), "",
+            f"Spec {spec.number} approved on {_approved_on(spec)}: {_spec_link(spec, slug, default, root)}.", "", _planned(spec), "",
             "Next: the build; you will hear here when its PR merges.", "", _marker("spec-approved", spec.id)])
         return post(root, slug, issues, "spec-approved", spec.id, body)[0]
     except Exception as e:  # noqa: BLE001
@@ -226,18 +228,22 @@ def summary_lines(body: str, title: str) -> tuple[str, str]:
 
 
 def pr_merged(repo: Path, pr: str) -> list[str]:
-    number = re.search(r"(\d+)\s*$", str(pr))
     try:
         info = json.loads(_call(["pr", "view", str(pr), "--json", "number,url,title,body"], repo))
-        slug = re.search(r"github\.com/([^/]+/[^/]+)/pull/", info["url"]).group(1)
-        issues = closing_issues(info.get("body", ""))
-        if not issues:
-            return []
+    except Exception as e:  # noqa: BLE001
+        # the PR could not be read, so its issues are unknown: the note names the PR, not as an issue number (#1358)
+        return [f"note: issue comment skipped: PR {str(pr).rsplit('/', 1)[-1].lstrip('#')} pr-merged: {_why(e)}"]
+    issues = closing_issues(info.get("body", ""))
+    if not issues:
+        return []
+    try:
+        slug = core.url_slug(info["url"])          # any GitHub host, a GitHub Enterprise one too (#1358)
+        if not slug:
+            raise _Skip(f"no repository in the PR URL {info['url']!r}")
         changed, why = summary_lines(info.get("body", ""), info.get("title", ""))
         body = "\n".join([f"Merged: {info['url']}", "", f"- **Changed:** {changed}", f"- **Why:** {why}", "",
                           "Ships with the next release; you will hear here when it does.", "",
                           _marker("pr-merged", str(info["number"]))])
         return post(repo, slug, issues, "pr-merged", str(info["number"]), body)[0]
     except Exception as e:  # noqa: BLE001
-        # the PR could not be read, so its issues are unknown: the note names the PR
-        return [f"note: issue comment skipped: #{number.group(1) if number else pr} pr-merged: {_why(e)}"]
+        return _tracked_notes(issues, "pr-merged", e)

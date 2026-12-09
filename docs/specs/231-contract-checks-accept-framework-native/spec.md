@@ -1,7 +1,7 @@
 ---
 spec_id: 231-contract-checks-accept-framework-native
 title: Contract checks accept framework-native 422 shape
-status: approved
+status: done
 priority: P1
 shape: platform
 tracks: [1046]
@@ -48,6 +48,14 @@ As a developer of a repo built under an existing contract, I want my contract un
 - **A4** With `shown: fixed`, any non-empty message at the field passes; the fixed texts are not written into the contract (other option: the contract lists each fixed text and the check compares it; affects AC-231.4).
 - **A5** The FastAPI codes in AC-231.3 are those of the Pydantic version the `service-python` template pins today (other option: a range of versions; affects AC-231.3).
 - **A6** AC-110.2, AC-110.5 and AC-110.7 are superseded by AC-231.1, AC-231.2 and AC-231.4; the rest of spec 110 stays active (other option: amend spec 110 in place; affects AC-231.1, AC-231.2, AC-231.4).
+- Decided by the user (2026-12-07, stop of spec-231.1): devbox run ci red on this host: template lint of service-python cannot spawn ruff (not in root devbox env; ruff is only an optional dev extra of the template). Spec 231 tests pass (96/96); full test-fast times out under load ~12. Needs ruff on PATH or CI on a runner, then rerun verification unit. Answer: "Verify in CI: local devbox run ci is red only because ruff (an optional dev extra of the service-python template) is not on this host's PATH. Do not block on local CI: open/update the PR and accept the runner's full CI result as the CI evidence, then rerun the verification unit. No devbox.json change in this spec."
+- Decided by the user (2026-12-08, stop of spec-231.2): Extend the expected top-level lists in test_185_timeout.py and test_test_tools_127.py with fastapi and httpx (fastapi>=0.115 as written)? Answer: "Approved by the user (2026-12-08): change test_185_timeout.py and test_test_tools_127.py so their top-level package lists include fastapi and httpx (needed by AC-231.3), then continue the build."
+- Decided by the user (2026-12-08, stop of spec-231.2): Keep spec 231 verification running afterwards? Answer: "Yes, keep verification running afterwards."
+- Decided by the user (2026-12-08, stop of spec-231.3): May the two package-list tests (AC-185.2, AC-127.4) be changed to include fastapi and httpx? Answer: "Done in the person's session: test_185_timeout.py and test_test_tools_127.py now list fastapi and httpx (approved by the user 2026-12-08, recorded with spec test-diff --approve, commit 8717d1d5). Rerun the verification unit; the earlier test-fast timeouts were machine load."
+- Decided by the user (2026-12-08, stop of spec-231.3): Alternatively keep requirements-test.in untouched and have the provider test skip/importorskip fastapi? Answer: "No: keep fastapi and httpx in requirements-test.in; the provider test must run in CI (the user already chose the changed lists)."
+- Decided by the user (2026-12-08, stop of spec-231.3): May the two package-list tests (AC-185.2, AC-127.4) be changed to include fastapi and httpx? Answer: "Yes: update test_185_timeout.py::test_requirements_test_in_lists_exactly_the_five_top_level_packages and test_test_tools_127.py::test_requirements_test_in_lists_the_four_top_level_packages to the new list with fastapi and httpx. This follows from the approved decision to add both packages (the user approved it on 2026-12-08)."
+- Decided by the user (2026-12-09, stop of spec-231.4): PR #1359 is red only because plugins/system/agents/planner.md lacks the '# optional' mark on the 'code: string_too_long' line (test_231_prompts.py:67). The fix is in the working tree but cannot be committed: a stale empty index.lock (from 17:12) at /Users/eike/Dev/sdlc-foundry/.git/worktrees/sdlc-foundry-spec-231/index.lock blocks git, and removing it was refused. Remove the lock, then commit and run 'cplat component ship pr' and 'cplat component ship land'.
+The platform checkout /Users/eike/Dev/sdlc-foundry-dispatch-main is at 796eebc7, 2 commits behind origin/main: fixes merged since are not in this run. Answer: "Removed the stale empty index.lock (no git process held it). Commit the planner.md '# optional' mark, then run 'cplat component ship pr' and 'cplat component ship land'."
 
 ## Open questions
 
@@ -58,3 +66,12 @@ None.
 - 2026-12-03 created
 - 2026-12-03 priority P1 proposed: P1: normal bug or feature
 - 2026-12-06 approved
+- 2026-12-06 building
+- 2026-12-07 answer to the stop of spec-231.1 approved by the user: "Verify in CI: local devbox run ci is red only because ruff (an optional dev extra of the service-python template) is not on this host's PATH. Do not block on local CI: open/update the PR and accept the runner's full CI result as the CI evidence, then rerun the verification unit. No devbox.json change in this spec."
+- 2026-12-08 answer to the stop of spec-231.2 approved by the user: "Approved by the user (2026-12-08): change test_185_timeout.py and test_test_tools_127.py so their top-level package lists include fastapi and httpx (needed by AC-231.3), then continue the build."
+- 2026-12-08 answer to the stop of spec-231.2 approved by the user: "Yes, keep verification running afterwards."
+- 2026-12-08 answer to the stop of spec-231.3 approved by the user: "Done in the person's session: test_185_timeout.py and test_test_tools_127.py now list fastapi and httpx (approved by the user 2026-12-08, recorded with spec test-diff --approve, commit 8717d1d5). Rerun the verification unit; the earlier test-fast timeouts were machine load."
+- 2026-12-08 answer to the stop of spec-231.3 approved by the user: "No: keep fastapi and httpx in requirements-test.in; the provider test must run in CI (the user already chose the changed lists)."
+- 2026-12-08 answer to the stop of spec-231.3 approved by the user: "Yes: update test_185_timeout.py::test_requirements_test_in_lists_exactly_the_five_top_level_packages and test_test_tools_127.py::test_requirements_test_in_lists_the_four_top_level_packages to the new list with fastapi and httpx. This follows from the approved decision to add both packages (the user approved it on 2026-12-08)."
+- 2026-12-09 done
+- 2026-12-09 answer to the stop of spec-231.4 approved by the user: "Removed the stale empty index.lock (no git process held it). Commit the planner.md '# optional' mark, then run 'cplat component ship pr' and 'cplat component ship land'."

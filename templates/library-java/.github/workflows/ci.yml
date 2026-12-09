@@ -88,8 +88,8 @@ jobs:
     needs: [quality, test, security, ci-extra]
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     permissions:
-      contents: read
-      packages: write   # deploy to maven.pkg.github.com; the only write permission in this workflow
+      contents: write   # GitHub Enterprise Cloud with data residency (*.ghe.com) has no Maven registry: the jars go to the release (#1360)
+      packages: write   # deploy to the host's GitHub Packages Maven registry; with contents, the only write permissions here
       id-token: write      # the OIDC token the build provenance is signed with (#966)
       attestations: write  # store the provenance attestation
     steps:

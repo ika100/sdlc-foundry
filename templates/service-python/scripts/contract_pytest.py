@@ -3,7 +3,9 @@
 Loaded with `-p scripts.contract_pytest`. Every rule of `contract/<plan_id>.json` with
 `role: provider` becomes cases: the boundary values of the rule are sent to the app in-process
 and the answer is compared with the contract. The copy is written by
-`/component:spec --from-plan`; never edit it by hand. Override the default fixtures
+`/component:spec --from-plan`; never edit it by hand. The rule key of an error (`errors.body.rule`)
+is optional (spec 231): when stated, it must hold the rule's `code`, else its id; when absent, only
+status, field and a message are compared. Override the default fixtures
 `contract_send` and `contract_base` in `tests/conftest.py`.
 """
 
@@ -190,9 +192,10 @@ def _is_rejection(case: Case, status: int, body: Any) -> bool:
         if not isinstance(item, dict):
             continue
         message = item.get(fields.get("message"))
+        rule_key = fields.get("rule")
         if (
             _names(item.get(fields.get("field")), rule["field"])
-            and item.get(fields.get("rule")) == rule["id"]
+            and (not rule_key or item.get(rule_key) == rule.get("code", rule["id"]))
             and isinstance(message, str)
             and message
         ):
@@ -222,9 +225,12 @@ def check_case(case: Case, send: Send, base: Base) -> None:
     else:
         ok = _is_rejection(case, status, answer)
         fields = case.errors.get("body") or {}
+        rule_part = (
+            f" {fields['rule']}={rule.get('code', rule['id'])}" if fields.get("rule") else ""
+        )
         expected = (
             f"rejected {rule.get('status', case.errors.get('status'))} with "
-            f"{fields.get('field')}={rule['field']} {fields.get('rule')}={rule['id']} and a message"
+            f"{fields.get('field')}={rule['field']}{rule_part} and a message"
         )
     if not ok:
         text = answer if isinstance(answer, str) else json.dumps(answer, default=str)

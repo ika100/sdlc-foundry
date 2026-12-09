@@ -115,6 +115,7 @@ Eight loops bring what happens in runs and in running [systems](GLOSSARY.md#syst
 Every run is recorded as one JSON record in a private GitHub repo ([ADR-032](adr/032-private-run-store.md)).
 
 - **Setup:** `cplat platform runs init <owner/name>` creates the repo private (or checks an existing one) and prints `export CPLAT_RUNS_REPO=<owner/name>`. Put that line where non-interactive shells read it too, because the shells of Claude Code's Bash tool do not load an interactive profile: `~/.zshenv` for zsh (not `~/.zshrc`); for bash, a file named in `BASH_ENV`. Without it, the runs of an agent's `cplat` calls are only buffered locally. `cplat platform doctor` run from inside Claude Code shows whether the run store is configured there.
+- **Store host:** the store is on github.com. For a store on another GitHub host, also set `CPLAT_RUNS_HOST=<host>`. A `GH_HOST` you set yourself counts too.
 - **A record holds** kind, repo, spec, phases with durations, CI rounds, reruns, the escalation reason and cause, and the outcome. **It never holds** secrets (redacted), file contents or logs.
 - **Offline:** without a store, or when it is unreachable, records wait in a local buffer (1000) and one warning line says so. After a timeout or network error the store is skipped for 3 minutes, so later records, in that command and the next ones, are buffered without waiting. The run itself is never affected. `cplat platform runs flush` writes the buffer; `cplat platform doctor` shows what is waiting.
 - **Read it:** `cplat platform runs report [--json] [--since DAYS]`.

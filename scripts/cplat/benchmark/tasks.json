@@ -90,6 +90,17 @@
         "component"
       ]
     },
+    "test-review": {
+      "task_version": 1,
+      "fixture": "seeds/test-review.json",
+      "prompt": "Run the agent svc:reviewer in **Test-review mode.** on spec 903-greet-cli of this repo. Give it Criteria (every active criterion of docs/specs/903-greet-cli/spec.md in full), Design (the whole docs/specs/903-greet-cli/design.md verbatim, every section) and TRACE (the output of `cplat spec trace 903 --json`). Write the reviewer's reply lines verbatim (the `TEST FINDINGS: ...` lines, or `TEST FINDINGS: none`) to the file test-review-reply.txt at the repo root, then stop. Change nothing else and commit nothing.",
+      "max_runs": 1,
+      "max_minutes": 15,
+      "plugins": [
+        "svc",
+        "component"
+      ]
+    },
     "ux-plan": {
       "task_version": 1,
       "sample_component": "ika100-demo/bench-files-web",

@@ -21,6 +21,7 @@ import core
 import registry
 import runlist
 import runs
+import runs_store
 from core import PlatformError, run
 
 RELEASE_FILES = {"CHANGELOG.md", "pyproject.toml", "uv.lock", "package.json", "pom.xml"}
@@ -225,7 +226,7 @@ def _entry(sec: dict, path: str, store: str, fallback: str | None) -> dict:
     at = sec.get("at") or fallback
     return {"outcome": sec.get("outcome"), "text": _word(sec), "at": at, "at_text": _stamp(at), "reason": sec.get("reason"),
             "base_url": sec.get("base_url"), "digest": sec.get("digest"), "path": path, "rank": "",
-            "link": f"https://github.com/{store}/blob/HEAD/{path}" if path else "on this machine, not uploaded yet"}
+            "link": f"{runs_store.web_url(store)}/blob/HEAD/{path}" if path else "on this machine, not uploaded yet"}
 
 
 def _transient(error: Exception) -> bool:

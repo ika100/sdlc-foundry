@@ -41,6 +41,12 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 
 ## Claude Code agents
 
+**Install the plugins once.** `.claude/settings.json` only enables them: a plugin installed at project scope for another directory does not count here, and without them `cplat` is not on the PATH and the slash commands are missing. Install them once at user scope (it leaves `.claude/settings.json` as it is; first `claude plugin marketplace add ika100/sdlc-foundry` when `claude plugin marketplace list` lacks it), then start a new Claude Code session; `cplat component ready` confirms them:
+
+```bash
+for p in component api instance issue platform svc shared; do claude plugin install "$p@sdlc-foundry"; done
+```
+
 Agents and slash commands come from the [`ika100/sdlc-foundry`](https://github.com/ika100/sdlc-foundry) marketplace, enabled in `.claude/settings.json`; each command's description says what it does. Read the platform's `docs/AGENTS.md` for the full orchestration model.
 
 ### Spec first
@@ -67,6 +73,8 @@ Updates (`/platform:update`) overwrite the skeleton files below. Put your own wo
 | `CLAUDE.md` | `.claude/project-notes.md` |
 | other skeleton files (Dockerfile, lint config ...) | nowhere: propose the change to the platform (`/issue:report`) |
 
+CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` names a runner label. Set it when jobs stay queued without starting (a GitHub Enterprise host whose organization provides its own runners) or for self-hosted runners: `gh variable set CI_RUNNER --body <label>`; `cplat platform doctor` reminds you on such a host ([self-hosted runners](https://github.com/ika100/sdlc-foundry/blob/main/docs/self-hosted-runners.md)).
+
 ## Conventions
 
 - **Config:** read exclusively from environment variables
@@ -86,7 +94,7 @@ Updates (`/platform:update`) overwrite the skeleton files below. Put your own wo
 
 ## Contract check
 
-When this service provides the shared input rules of a feature, `contract/<plan_id>.json` holds the copy of them (written by `/component:spec --from-plan <plan> <repo-id>`; never edit it by hand, rerun the command after a contract change). `devbox run test` and `test-fast` send the boundary values of every rule with `role: provider` to the app in-process (`tests/test_contract.py`, engine `scripts/contract_pytest.py`) and fail naming the rule, field, expected and actual result until the code follows the contract. Without a copy there are no cases.
+When this service provides the shared input rules of a feature, `contract/<plan_id>.json` holds the copy of them (written by `/component:spec --from-plan <plan> <repo-id>`; never edit it by hand, rerun the command after a contract change). `devbox run test` and `test-fast` send the boundary values of every rule with `role: provider` to the app in-process (`tests/test_contract.py`, engine `scripts/contract_pytest.py`) and fail naming the rule, field, expected and actual result until the code follows the contract. The default FastAPI 422 passes when the plan states the native errors block (`body: {list: detail, field: loc, rule: type, message: msg}`) with a `code:` per rule. Without a copy there are no cases.
 
 The defaults call `TestClient(app)` with an empty base body. Override the fixtures `contract_send` (`(endpoint, body) -> (status, json or text)`, needed for paths with `{param}` or auth) and `contract_base` (`endpoint -> a valid body`) in `tests/conftest.py`.
 

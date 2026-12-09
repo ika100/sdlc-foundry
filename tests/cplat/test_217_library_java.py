@@ -394,7 +394,7 @@ def test_ci_has_the_library_job_set_and_the_publish_job_ac_217_8(default):  # AC
     pub = jobs["publish"]
     assert pub["if"] == "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"
     assert pub["needs"] == ["quality", "test", "security", "ci-extra"]
-    assert pub["permissions"] == {"contents": "read", "packages": "write", "id-token": "write", "attestations": "write"}  # #966
+    assert pub["permissions"] == {"contents": "write", "packages": "write", "id-token": "write", "attestations": "write"}  # #966, #1360
     assert any(str(s.get("uses", "")).startswith("actions/attest-build-provenance@") for s in pub["steps"])
     assert [n for n, j in jobs.items() if "write" in (j.get("permissions") or {}).values()] == ["publish"]
     step = next(s for s in pub["steps"] if "devbox run publish" in str(s.get("run", "")))
@@ -479,3 +479,14 @@ def test_the_platform_ci_smoke_tests_the_template_ac_217_10():  # AC-217.10
                                  "CLAUDE.md", "plugins/svc-java/README.md"])
 def test_the_docs_name_the_shape_ac_217_11(rel):  # AC-217.11
     assert SHAPE in (ROOT / rel).read_text(), rel
+
+
+def test_the_javadoc_jar_does_not_take_devbox_s_1980_epoch_1346(default):  # #1346
+    # The archiver refuses 1980-01-01T00:00:00Z (devbox's SOURCE_DATE_EPOCH): the POM fixes the timestamp for new repos,
+    # devbox.json (a skeleton file /platform:update renews) overrides the variable for repos whose pom.xml is their own.
+    stamp = text(pom(default), "m:properties/m:project.build.outputTimestamp")
+    seen = (default / "pom.xml").read_text().split("<properties>")[1][:600] + (default / ".copier-answers.yml").read_text()
+    assert stamp and stamp >= "1980-01-01T00:00:02Z", seen
+    env = json.loads((default / "devbox.json").read_text())["env"]
+    assert int(env["SOURCE_DATE_EPOCH"]) >= 315532802
+    assert "devbox.json" not in yaml.safe_load((TEMPLATE / "copier.yml").read_text())["_skip_if_exists"]

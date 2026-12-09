@@ -207,7 +207,7 @@ def test_an_entry_point_with_a_dead_gh_returns_lines_and_never_raises_ac_158_7(t
     gh.pr(9, body="Closes #7\n")
     gh.offline = True
     out = m.pr_merged(tmp_path, "9")
-    assert isinstance(out, list) and out and all(ln.startswith("note: issue comment skipped: #") for ln in out)
+    assert isinstance(out, list) and out and all(ln.startswith("note: issue comment skipped: ") for ln in out)
     [line] = m.spec_approved(tmp_path, make_spec(tmp_path, status="approved"))
     assert line.startswith("note: issue comment skipped: #42 spec-approved: ")
 

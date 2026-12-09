@@ -23,6 +23,7 @@ from pathlib import Path
 import yaml
 
 import dispatch_state
+import core
 from core import run
 
 SCRIPT = "scripts/e2e-scope.py"
@@ -87,8 +88,8 @@ def _git(repo: Path, *args: str) -> tuple[bool, str]:
 
 
 def _parse(url: str) -> tuple[str, int] | None:
-    m = re.search(r"github\.com/([\w.-]+/[\w.-]+?)/pull/(\d+)", url)
-    return (m.group(1), int(m.group(2))) if m else None
+    m, slug = re.search(r"/pull/(\d+)", url), core.url_slug(url)   # any GitHub host (#1358)
+    return (slug, int(m.group(1))) if m and slug else None
 
 
 def _scope_in_worktree(repo: Path, to: str, frm: str, head: str) -> Scope:
