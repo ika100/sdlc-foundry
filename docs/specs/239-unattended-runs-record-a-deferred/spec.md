@@ -1,7 +1,7 @@
 ---
 spec_id: 239-unattended-runs-record-a-deferred
 title: Unattended runs record a deferred approval when they fix a defective frozen acceptance test
-status: approved
+status: building
 priority: P1
 shape: platform
 tracks: [1300]
@@ -82,3 +82,4 @@ None.
 - 2026-12-07 priority P1 given by you
 - 2026-12-07 A1 confirmed by the maintainer: a pending deferred approval does not block the merge
 - 2026-12-07 approved
+- 2026-12-09 building
