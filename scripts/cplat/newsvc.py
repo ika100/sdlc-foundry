@@ -174,8 +174,28 @@ def resolve(argv: list[str]) -> dict:
     }
 
 
+def plugin_status(req: dict) -> tuple[list[str], list[str] | None]:
+    """#1339: the plugins a repo of this shape needs and those not installed (None: no install record to read)."""
+    import plugincheck
+    keys = plugincheck.shape_plugins(req["shape"])
+    return keys, plugincheck.missing(req["target"], keys)
+
+
+def plugins_line(keys: list[str], gone: list[str] | None) -> str:
+    import plugincheck
+    names = ", ".join(k.split("@")[0] + (" (NOT INSTALLED)" if gone and k in gone else "") for k in keys)
+    if gone is None:
+        return f"plugins this shape needs: {names} (no install record found: not checked)"
+    if gone:
+        return f"plugins this shape needs: {names}; install the missing ones: {plugincheck.install_hint(gone)}"
+    return f"plugins this shape needs: {names} (all installed)"
+
+
 def plan(req: dict) -> Report:
     r = Report(title=f"New {req['shape']} repo: {req['name']}")
+    keys, gone = plugin_status(req)
+    r.will_do.append(("WARNING: " if gone else "check ") + plugins_line(keys, gone))
+    req["_missing_plugins"] = gone or []
     r.will_do.append(f"render templates/{req['template']} into {req['target']} (answers: " +
                      ", ".join(f"{k}={v}" for k, v in req["data"].items() if k in ("github_org", "module_name", "python_version", *req["set_keys"])) + ")")
     r.will_do.append("run the template's bootstrap tasks (git init, devbox install, lockfiles) and create the first commit")
@@ -198,14 +218,18 @@ def plan(req: dict) -> Report:
 
 
 def _next_steps(req: dict) -> list[str]:
+    import plugincheck
     n, shape = req["name"], req["shape"]
     desc = (req.get("description") or "<your first feature>").replace('"', "'")
+    first = [f"install the plugins this shape needs: {plugincheck.install_hint(gone)}"] if (gone := req.get("_missing_plugins")) else []
+    first.append(f"open Claude Code in {req.get('target', n)} (a new session: its .claude/settings.json loads this shape's agents) "
+                 "and continue there, not in this session")   # #1340
     if shape == "gitops-app":
-        return [f"cd {n} && devbox shell", "devbox run quality", "/component:add <component>  (after the components exist)",
+        return [*first, f"cd {n} && devbox shell", "devbox run quality", "/component:add <component>  (after the components exist)",
                 '/component:spec "<feature>" in the component repo for a feature of one component; /system:spec "<feature>" here for one '
                 'that spans repos or needs a resource (then /system:plan <NNN> and /system:ship <NNN>)   # spec first (spec 140)',
                 "devbox run cluster-up   # local k3d + ArgoCD (needs Docker)"]
-    return [f"cd {n} && devbox shell", "devbox run quality && devbox run test",
+    return [*first, f"cd {n} && devbox shell", "devbox run quality && devbox run test",
             f'/component:spec "{desc}"   # spec first: docs/specs/<NNN>-<slug>/spec.md, it asks you its open questions; approve it',
             "/component:plan <NNN>   # the architect plans the approved spec (design.md, plan.md); review it",
             "/component:build <NNN> # failing acceptance tests first, then the code, verified against the spec; the bootstrap CI runs in parallel, do not wait for it"]
@@ -281,7 +305,8 @@ def resume_hint(target: Path) -> str:
 
 def _clone_url(slug: str) -> str:
     proto = bounded(["gh", "config", "get", "git_protocol"], GH_STEP_TIMEOUT).stdout.strip()
-    return f"git@github.com:{slug}.git" if proto == "ssh" else f"https://github.com/{slug}.git"
+    host = core.gh_host()     # GH_HOST names a GitHub Enterprise host (#1338)
+    return f"git@{host}:{slug}.git" if proto == "ssh" else f"https://{host}/{slug}.git"
 
 
 def _repo_exists(slug: str) -> bool:
@@ -358,6 +383,8 @@ def push_main(target: Path) -> None:   # tests replace this
 
 def execute(req: dict) -> Report:
     r = plan(req)
+    if req["_missing_plugins"]:   # #1339: said before any outward step; the repo itself does not need them
+        say(r.will_do[0])
     target: Path = req["target"]
     if req.get("publish_only"):   # spec 148 (#540): rendered and committed by an interrupted run; only GitHub is left
         r.did.append(f"kept the bootstrap commit in {target} (it never reached GitHub)")
@@ -403,8 +430,9 @@ def execute(req: dict) -> Report:
     slug = f"{req['org']}/{req['name']}"
     if req["want_github"] and req["github"]:
         create_remote(slug, req["visibility"], req["description"], target)
-        r.did.append(f"created {req['visibility']} GitHub repo https://github.com/{slug} and pushed")
-        say(f"pushed main to https://github.com/{slug}")
+        url = core.web_url(slug, target)     # the host origin names, not always github.com (#1338)
+        r.did.append(f"created {req['visibility']} GitHub repo {url} and pushed")
+        say(f"pushed main to {url}")
         if req["entry"]["deployable"]:
             topic = gh_step(["gh", "repo", "edit", slug, "--add-topic", "deployable-service"], "adding the topic deployable-service")
             if topic.returncode != 0:

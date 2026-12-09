@@ -66,8 +66,8 @@ def slug_dir(slug: str) -> str:
 def slug_of(repo: Path | str) -> str:
     """owner/name from the configured origin URL (a `insteadOf` rewrite does not apply), else the directory name."""
     url = core.run(["git", "config", "--get", "remote.origin.url"], cwd=repo, check=False).stdout.strip()
-    m = re.search(r"github\.com[:/]+([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url)
-    return f"{m.group(1)}/{m.group(2)}" if m else (Path(repo).resolve().name or "unknown")
+    found = core.parse_remote(url)    # any GitHub host, a GitHub Enterprise one too (#1348)
+    return found[1] if found else (Path(repo).resolve().name or "unknown")
 
 
 def base(slug: str) -> Path:

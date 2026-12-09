@@ -74,13 +74,29 @@ TRANSIENT = re.compile(r"Failed to read artifact descriptor|Could not resolve (d
 
 
 GH_ERRORS: dict[str, str] = {}       # #356: stderr of the last failed `gh <cmd>` call made with check=False
+GH_CODES: dict[str, int] = {}        # #1347: its exit code
+GH_FAIL_LIMIT = 900                  # #1347: seconds of gh failures (not rate limits) in a row after which a check wait gives up
+# #1347: gh printed its usage: it refused the call itself (an unknown flag or JSON field, a wrong argument count)
+GH_USAGE = re.compile(r"^(?:Usage:|USAGE$|Flags:$|FLAGS$)|^unknown (?:flag|shorthand flag|command)\b|"
+                      r"^accepts (?:at most |between )?\d+|^requires (?:at least |exactly )?\d+ arg|^Unknown JSON field", re.M)
 
 
 def gh(args: list[str], *, cwd: Path, check: bool = True) -> str:
     """`gh` wrapper (tests replace this)."""
     proc = run(["gh", *args], cwd=cwd, check=check)
     GH_ERRORS[" ".join(args[:2])] = (proc.stderr or "").strip() if proc.returncode not in (0, 8) else ""
+    GH_CODES[" ".join(args[:2])] = proc.returncode
     return proc.stdout
+
+
+def gh_usage(err: str) -> bool:
+    """#1347: the stderr is gh's refusal of the invocation (with its usage text), not an API failure: asking again never helps."""
+    return bool(GH_USAGE.search(err or ""))
+
+
+def first_line(err: str) -> str:
+    """The first meaningful stderr line (#1347: the last one of a usage text is a flag's help)."""
+    return next((ln.strip() for ln in (err or "").splitlines() if ln.strip()), "no message")
 
 
 def sleep(seconds: float) -> None:   # tests replace this
@@ -257,10 +273,55 @@ def _resume_step(repo: Path, st: dict, step: str) -> None:
         save_state(repo, st)
 
 
+def foreign_pr(repo: Path, st: dict) -> tuple[str, str] | None:
+    """#1349: (the PR's owner/name, origin's) when the run's recorded PR belongs to another repository than origin (origin
+    was repointed); None when it matches or either cannot be told. A fork's PR lives in the parent repository but its head
+    branch is origin's, so only a PR whose head repository is not origin either counts (one `gh pr view`)."""
+    m = re.match(r"https://github\.com/([^/]+/[^/]+)/pull/\d+", str(st.get("pr") or ""))
+    origin = runs.repo_slug(repo)
+    if not m or not origin or "/" not in origin or m.group(1).lower() == origin.lower():
+        return None
+    try:
+        info = json.loads(gh(["pr", "view", st["pr"], "--json", "headRepository,headRepositoryOwner"], cwd=repo, check=False) or "{}")
+        head = f"{info['headRepositoryOwner']['login']}/{info['headRepository']['name']}"
+    except (ValueError, KeyError, TypeError, PlatformError):
+        return None                            # gh cannot tell: keep the PR
+    return None if head.lower() == origin.lower() else (m.group(1), origin)
+
+
+def drop_foreign_pr(repo: Path, st: dict) -> bool:
+    """#1349: a recorded PR of another repository than origin is dropped and the run goes back to phase pr, so no land
+    waits on or merges it; one that already merged there is refused with the reset. True when `st` changed (not saved)."""
+    hit = foreign_pr(repo, st)
+    if not hit or st.get("phase") == "done":
+        return False
+    old, origin = hit
+    if st.get("merge_sha"):
+        raise PlatformError(f"the ship run of {st['spec']} merged {st['pr']} in {old}, but origin is now {origin}",
+                            hint=f"end that run: `cplat component ship finish`, then `cplat component ship start {st['spec']}`")
+    say(f"the recorded PR {st['pr']} belongs to {old}, not to origin ({origin}): dropped; "
+        f"`cplat component ship pr` opens the PR on {origin}")
+    st.pop("pr", None)
+    st.pop("decisions_posted", None)
+    if st.get("phase") in ("land", "deploy"):
+        st["phase"] = "pr"
+    return True
+
+
+def _plugins_ready(repo: Path) -> None:
+    """#1342: refuse when a plugin the shape's agents come from is not installed for this repo (no record: no check)."""
+    import plugincheck
+    keys = plugincheck.repo_agent_plugins(repo)
+    if keys and (gone := plugincheck.missing(repo, keys)):
+        raise PlatformError(f"plugins missing: {', '.join(gone)} (this shape's agents come from them) are not installed for {repo}",
+                            hint=plugincheck.install_hint(gone, repo))
+
+
 def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, product: Path | None = None,
           budget_options: list[str] | dict | None = None, *, detach: bool = False) -> dict:
     import shapecmd
     shape = shapecmd.resolve(repo)             # spec 123: a declaration error stops here, before any state changes
+    _plugins_ready(repo)                       # #1342: a missing agent plugin stops here too, before any state changes
     options = budget.parse_options(budget_options)
     link = product_link(product) if product else None
     sp = specmod.find(repo, ref)
@@ -287,6 +348,7 @@ def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, pro
             say("this run now merges its PR after green CI" if merge else "this run now stops at a green PR (--no-merge): you merge")
         st.pop("escalated", None)              # a re-run after an escalation resumes where it stopped
         st.pop("cause", None)
+        drop_foreign_pr(repo, st)              # #1349: origin was repointed since the PR was opened
         if not detach and st.get("headless") and os.environ.get("CPLAT_HEADLESS") != "1":
             import ship_handoff                # #1149: an in-session takeover ends the hand-off to a process that is gone
             if not ship_handoff.alive(st["headless"].get("pid")):
@@ -547,12 +609,19 @@ def revive_escalated(repo: Path, spec_id: str) -> dict | None:
 
 
 def verification_stale(repo: Path, spec_id: str) -> int:
-    """#856: how many commits HEAD is ahead of the last commit of the spec's verification.md (0: current, or none)."""
+    """#856: how many commits since the commit verification.md reviewed (its `**Commit:**`, else its own last commit) change
+    anything else than verification.md (0: current, or none). #1349: the commit that only adds the report is not one."""
     rel = f"docs/specs/{spec_id}/verification.md"
     last = run(["git", "log", "-1", "--format=%H", "--", rel], cwd=repo, check=False).stdout.strip()
     if not last:
         return 0
-    count = run(["git", "rev-list", "--count", f"{last}..HEAD"], cwd=repo, check=False).stdout.strip()
+    text = run(["git", "show", f"HEAD:{rel}"], cwd=repo, check=False).stdout
+    m = re.search(r"\*\*Commit:\*\*\s*`?([0-9a-f]{7,40})\b", text)
+    ref = last
+    if m and run(["git", "merge-base", "--is-ancestor", m.group(1), "HEAD"], cwd=repo, check=False).returncode == 0:
+        ref = m.group(1)
+    count = run(["git", "rev-list", "--count", f"{ref}..HEAD", "--", ".", f":(exclude){rel}"],
+                cwd=repo, check=False).stdout.strip()
     return int(count) if count.isdigit() else 0
 
 
@@ -826,17 +895,33 @@ class GhError(PlatformError):
     """`gh` itself failed (rate limit, 5xx, auth), so it said nothing about the checks (#356)."""
 
 
+class GhRefused(PlatformError):
+    """#1347: gh refused the invocation and printed its usage (a flag or JSON field this gh does not know): never retried."""
+
+
+CHECK_FIELDS = "name,state,bucket,link,startedAt,workflow"
+
+
 def checks(repo: Path, pr: str) -> list[dict]:
-    """The PR's checks; [] when it has none. A `gh` failure is a GhError, never "no checks" (#356)."""
+    """The PR's checks; [] when it has none. A `gh` failure is a GhError, never "no checks" (#356); a call gh refuses
+    is a GhRefused (#1347)."""
     GH_ERRORS.pop("pr checks", None)
-    out = gh(["pr", "checks", pr, "--json", "name,state,bucket,link,startedAt,workflow"], cwd=repo, check=False)
+    GH_CODES.pop("pr checks", None)
+    args = ["pr", "checks", pr, "--json", CHECK_FIELDS]
+    out = gh(args, cwd=repo, check=False)
     with contextlib.suppress(ValueError):
         if out.strip():
             return json.loads(out)
     err = GH_ERRORS.get("pr checks", "")
     if err and "no checks reported" not in err:
-        raise GhError(f"`gh pr checks` failed: {err.splitlines()[-1]}",
-                      hint="a GitHub API error (rate limit, outage or auth), not a statement about CI; run the command again")
+        code = GH_CODES.get("pr checks")
+        said = f"`gh {' '.join(args)}` failed" + (f" (exit {code})" if code else "") + f": {first_line(err)}"
+        if gh_usage(err):
+            raise GhRefused(said + "; gh refused the call itself, so it is not retried",
+                            hint="this gh does not know a flag or field cplat uses (`gh pr checks --json` needs gh 2.50 or "
+                                 "newer): check `gh --version`, upgrade gh or run cplat inside `devbox shell`, then run the "
+                                 "command again")
+        raise GhError(said, hint="a GitHub API error (rate limit, outage or auth), not a statement about CI; run the command again")
     return []
 
 
@@ -1392,19 +1477,25 @@ def wait_checks(watch: CheckWatch, timeout: float, interval: float) -> tuple[str
     seen = False
     blind = 0.0                           # #356: seconds gh could not be asked; they do not count towards NO_CHECKS_GRACE
     backoff = interval
+    failing_since: float | None = None    # #1347: gh failures in a row end the wait after GH_FAIL_LIMIT
     while True:
         paused = core.rate_waited()
         try:
             status, cs, failed = watch.poll()
         except GhError as e:
+            failing_since = wait_clock() if failing_since is None else failing_since
             if wait_clock() - begin > timeout:
                 raise
+            if wait_clock() - failing_since > GH_FAIL_LIMIT and "rate limit" not in str(e).lower():   # a rate limit ends (#356)
+                raise GhError(f"gh failed for {int(wait_clock() - failing_since)}s in a row while reading the checks of "
+                              f"{watch.pr}: {e}", hint=f"run `gh pr checks {watch.pr}` by hand; escalate when it keeps "
+                                                     "failing (GitHub outage, auth)") from e
             say(f"  gh error {e}; retrying in {int(backoff)}s")
             sleep(backoff)
             blind += backoff
             backoff = min(backoff * 2, NO_CHECKS_GRACE)
             continue
-        backoff = interval
+        backoff, failing_since = interval, None
         if core.rate_waited() > paused:   # #1152: the answer straddles a rate-limit wait; read the checks again first
             say(f"  waited {int(core.rate_waited() - paused)}s for GitHub's rate limit; reading the checks again")
             continue
@@ -1549,6 +1640,8 @@ def land(repo: Path, timeout: float, interval: float, queue_timeout: float = QUE
     import merge_lock
     st = require_state(repo)
     _resume_step(repo, st, "land")
+    if drop_foreign_pr(repo, st):              # #1349: never wait on or merge a PR of the repository origin no longer is
+        save_state(repo, st)
     pr = st.get("pr")
     if not pr:
         raise PlatformError("the run has no PR yet", hint="cplat component ship pr --title <title> --body-file .pr-body.md")
@@ -2114,8 +2207,8 @@ def deploy(repo: Path, timeout: float, interval: float, context: str | None,
 
 def service_slug(repo: Path) -> str:
     url = run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).stdout.strip()
-    m = re.search(r"github\.com[:/](.+?)(?:\.git)?$", url)
-    return m.group(1) if m else repo.name
+    found = core.parse_remote(url)    # any GitHub host (#1338)
+    return found[1] if found else repo.name
 
 
 def main_ci(repo: Path, sha: str) -> tuple[str, list[tuple[str, str]]]:
@@ -2688,6 +2781,8 @@ def main(argv: list[str]) -> int:
                   else "\n".join([f"build {data['spec']}:", *units.describe_lines(repo)]))
             return 0
         st = require_state(repo)
+        if drop_foreign_pr(repo, st):          # #1349
+            save_state(repo, st)
         if ns.json:
             extra = {"units": rs} if (rs := units.rows(repo)) else {}
             if st["phase"] == "done":
@@ -2704,7 +2799,9 @@ def main(argv: list[str]) -> int:
         print(describe(set_phase(repo, ns.phase), repo))
         return 0
     if ns.cmd == "pr":
-        st = open_pr(repo, ns.title, core.stage_pr_body(repo, ns.body_file), ns.no_spec)
+        import waits
+        with waits.running("cplat component ship pr", repo):    # #1347: its local CI runs for minutes; the Stop hook sees it
+            st = open_pr(repo, ns.title, core.stage_pr_body(repo, ns.body_file), ns.no_spec)
         print(f"PR: {st['pr']}\n{describe(st)}")
         return 0
     if ns.cmd == "gitops" and ns.gcmd == "prepare":
@@ -2717,12 +2814,14 @@ def main(argv: list[str]) -> int:
         return 0
     if ns.cmd == "land":
         import waits
-        with waits.running("cplat component ship land", Path.cwd()):    # spec 171: the Stop hook sees the wait
+        with waits.running("cplat component ship land", repo):    # spec 171: the Stop hook sees the wait
             ok, lines = land(repo, ns.timeout, ns.interval, ns.queue_timeout)
         print("\n".join(lines))
         return 0 if ok else 1
     if ns.cmd == "deploy":
-        ok, lines = deploy(repo, ns.timeout, ns.interval, ns.context, ns.queue_timeout, ns.base_url)
+        import waits
+        with waits.running("cplat component ship deploy", repo):   # #1347: it waits for dev; the Stop hook sees it
+            ok, lines = deploy(repo, ns.timeout, ns.interval, ns.context, ns.queue_timeout, ns.base_url)
         print("\n".join(lines))
         return 0 if ok else 1
     if ns.cmd == "escalate":

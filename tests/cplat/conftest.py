@@ -314,3 +314,9 @@ def no_real_preflight_waits(monkeypatch):
     (`preflight.GH_LOGIN_WAITS`); no test sleeps for it. Spec 207's own tests record the waits themselves."""
     import preflight
     monkeypatch.setattr(preflight, "sleep", lambda seconds: None)
+
+
+@pytest.fixture(autouse=True)
+def no_plugin_check(monkeypatch):
+    """#1342: the plugin pre-flight never reads the developer's installed_plugins.json; tests of it turn it back on."""
+    monkeypatch.setenv("CPLAT_PLUGIN_CHECK", "off")
