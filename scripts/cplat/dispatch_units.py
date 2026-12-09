@@ -590,6 +590,22 @@ def observe(repo: Path, slug: str, unit: dict) -> Obs:
     return _classify(repo, unit)
 
 
+def dead_escalating(repo: Path | str | None, slug: str, units: list[dict]) -> dict[str, Obs]:
+    """#1329: the not-ended units whose process is gone and that `observe` says escalate, by unit name. Read-only: a loop cycle
+    still books the escalation; status and the ship-busy hold only stop showing the unit as running. A failing look keeps the unit."""
+    out: dict[str, Obs] = {}
+    for u in units:
+        if u.get("status") in ENDED or alive(u.get("pid")):
+            continue
+        try:
+            obs = observe(Path(repo or u.get("worktree") or "."), slug, u)
+        except Exception:  # noqa: BLE001  (status must not break on a unit it cannot judge)
+            continue
+        if obs.state == "escalate":
+            out[str(u.get("unit"))] = obs
+    return out
+
+
 def _observe_land(unit: dict) -> Obs:
     if alive(unit.get("land_pid")):
         return Obs("landing")

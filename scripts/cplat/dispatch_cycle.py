@@ -430,6 +430,8 @@ def preview(repo: Path | str, policy) -> list[dict]:
     repo = Path(repo)
     slug = ds.slug_of(repo)
     units = ds.all_units(slug)
+    gone = du.dead_escalating(repo, slug, units)     # #1329: a dead escalating unit holds nothing
+    units = [u for u in units if u.get("unit") not in gone]
     snap = dispatch_backlog.snapshot(repo, slug, max_age=300, fetch=False)
     state = ds.load(slug)
     gate = dispatch_gate.gate(slug, policy, state, dispatch_budget.usage_today(slug))   # today's usage, booking nothing
