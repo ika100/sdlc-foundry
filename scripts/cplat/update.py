@@ -1362,6 +1362,9 @@ def _finish(req: dict, r: Report, before: str, devbox_before: str | None, settin
         r.next_steps.append("new template answers took their defaults: " + ", ".join(new_keys))
     if notes:
         r.next_steps.append("platform changes since your version are in docs/CHANGELOG.md of sdlc-foundry (see changelog in --json output)")
+    poms = [repo / "pyproject.toml", *repo.glob("*/pyproject.toml")]
+    if (repo / "pyproject.toml").is_file() and not any("bandit" in q.read_text() for q in poms if q.is_file()):
+        r.next_steps.append("bandit is not in your dev dependencies (pyproject.toml is repo-owned, #1327): uv add --dev bandit")
     r.next_steps.append("run the repo's checks: devbox run quality && devbox run test-fast, then push the branch and open a PR")
     r.undo.append(updatesafety.safe_undo(repo, cur, branch, cur in ("main", "master")))   # keeps untracked files (#1173)
     return r
