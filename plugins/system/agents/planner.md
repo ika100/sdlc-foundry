@@ -51,7 +51,8 @@ repos:
   - id: <repo-name>
     shape: <shape-id>             # service-python | library-python | web-nextjs | service-java | service-go
     summary: <one line, the title of the repo's spec>
-    acs: [AC-<NNN>.1, AC-<NNN>.3]    criteria:                     # this repo's own, 3 to 8
+    acs: [AC-<NNN>.1, AC-<NNN>.3]
+    criteria:
       - "Given <context>, when <action>, then <observable outcome> (system AC-<NNN>.1)"
     order: before-merge           # gitops-app entry only
     arguments: |                  # optional
@@ -116,7 +117,7 @@ errors:
   status: 422
   body: {list: detail, field: loc, rule: type, message: msg}  # rule: optional
   unlisted: {message: "Something went wrong. Please try again."}
-  shown: {todo-web: fixed}  # provider (default) | fixed
+  shown: {todo-web: fixed}
 ```
 
 <how a caller treats a response the contract does not list>
