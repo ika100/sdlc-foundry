@@ -1,7 +1,7 @@
 ---
 spec_id: 231-contract-checks-accept-framework-native
 title: Contract checks accept framework-native 422 shape
-status: building
+status: done
 priority: P1
 shape: platform
 tracks: [1046]
@@ -71,3 +71,4 @@ None.
 - 2026-12-08 answer to the stop of spec-231.3 approved by the user: "Done in the person's session: test_185_timeout.py and test_test_tools_127.py now list fastapi and httpx (approved by the user 2026-12-08, recorded with spec test-diff --approve, commit 8717d1d5). Rerun the verification unit; the earlier test-fast timeouts were machine load."
 - 2026-12-08 answer to the stop of spec-231.3 approved by the user: "No: keep fastapi and httpx in requirements-test.in; the provider test must run in CI (the user already chose the changed lists)."
 - 2026-12-08 answer to the stop of spec-231.3 approved by the user: "Yes: update test_185_timeout.py::test_requirements_test_in_lists_exactly_the_five_top_level_packages and test_test_tools_127.py::test_requirements_test_in_lists_the_four_top_level_packages to the new list with fastapi and httpx. This follows from the approved decision to add both packages (the user approved it on 2026-12-08)."
+- 2026-12-09 done
