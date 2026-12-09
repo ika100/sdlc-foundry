@@ -240,7 +240,8 @@ def _record_shape(st: dict) -> None:
 def _resume_escalated(repo: Path, st: dict, parent: str | None) -> None:
     """Spec 087: a resumed escalated run is a new run that `resumes` the escalated one; the escalation is cleared, so the
     new run's end record (done, or a new escalation) is the run's state (#1236: also when a step command resumes it)."""
-    st["resumed_from"] = {"reason": st["escalated"], "cause": st.get("cause")}   # #856: re-check it, never repeat it
+    st["resumed_from"] = {"reason": st["escalated"], "cause": st.get("cause"),   # #856: re-check it, never repeat it
+                          "questions": list(st.get("questions") or [])}          # spec 239: the answer rule reads them
     old = st.get("run_id")
     st["run_id"] = runs.start("ship", repo=runs.repo_slug(repo), spec=st["spec"], resumes=old, parent=parent)
     st["recorded"] = False
@@ -299,6 +300,8 @@ def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, pro
                 answers.append({"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "text": answer,
                                 "from": source})
                 say(f"answer from the {source}: {answer}")
+            if isinstance(st.get("resumed_from"), dict):
+                st["resumed_from"]["answer"] = answer   # spec 239: the answer rule of `test-diff --defer`
         stopgate.claim(st, None if detach else stopgate.session_of_env())
         if shape:
             st["shape"] = shape

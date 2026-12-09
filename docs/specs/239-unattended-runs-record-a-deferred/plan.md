@@ -10,6 +10,7 @@ tasks:
     covers: [AC-239.1, AC-239.2, AC-239.3, AC-239.4, AC-239.10]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: Runs report counts deferred test approvals and their share
     files: [scripts/cplat/runs_report.py, tests/cplat/test_runs_report.py, tests/cplat/test_runs_report_unclassified.py]

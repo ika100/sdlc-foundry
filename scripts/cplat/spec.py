@@ -847,7 +847,8 @@ def test_diff(root: Path, base: str, files: list[str], *, red: str | None = None
     for f, (ok, _) in out.items():
         rec = approved.get(f)
         if not ok and rec and rec.get("sha256") == _content_hash(root / f):
-            who = "tightened by an agent" if rec.get("kind") == "tightened" else "approved by the user"
+            who = {"tightened": "tightened by an agent",
+                   "deferred": f"deferred approval (rule: {rec.get('rule')})"}.get(rec.get("kind"), "approved by the user")
             out[f] = (True, f"{who}{': ' + rec['reason'] if rec.get('reason') else ''}")
     for f, (ok, why) in out.items():          # spec 171 (AC-171.7): a refused file that defines no test is a helper
         if not ok and f in texts and not _test_names(texts[f][0]) and not _test_names(texts[f][1]):
@@ -945,6 +946,11 @@ def approve_test_change(root: Path, base: str, files: list[str], reason: str | N
         digest = out[f] = _content_hash(root / f) or ""
         mine[f] = {"sha256": digest, "reason": reason or "", "kind": kind,
                    "at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
+        try:  # spec 239: the accepted content as a git blob, so a later `--defer` compares against it though it is uncommitted
+            import testdiff_defer
+            mine[f]["blob"] = testdiff_defer.store_blob(root, (root / f).read_bytes())
+        except Exception:  # noqa: BLE001
+            pass
     path.write_text(json.dumps(data, indent=2) + "\n")
     return out
 
@@ -1696,7 +1702,11 @@ def main(argv: list[str]) -> int:
     p.add_argument("--tighten", nargs="*", metavar="FILE",
                    help="record that an agent tightened FILE to its criterion (spec 165): refused when a test, an assertion "
                         "or a criterion id is gone, or a skip was added")
-    p.add_argument("--reason", help="with --approve: why the user approved the change; with --tighten: the reviewer's finding, or why a test helper changed")
+    p.add_argument("--defer", nargs="*", metavar="FILE",
+                   help="unattended only (spec 239): record FILE's fix as a deferred approval when every test, criterion id "
+                        "and assertion is kept (or an answer named the file); the user confirms or reverts it later")
+    p.add_argument("--reason", help="with --approve: why the user approved the change; with --tighten: the reviewer's finding, "
+                   "or why a test helper changed; with --defer: the defect in the test")
     p = sub.add_parser("ci", help="check every spec and trace built ones; GitHub annotations (warnings unless --strict)")
     p.add_argument("--strict", action="store_true")
     p = sub.add_parser("migrate", help="convert STORY-NNN stories in docs/backlog.md into spec folders")
@@ -1899,15 +1909,33 @@ def main(argv: list[str]) -> int:
     if ns.cmd == "test-diff" and (base := frozen_base(root, ns.base)) != ns.base:
         print(f"base: {base[:7]}, where the red-tests unit ended (spec 169), not {ns.base[:7]}")
         ns.base = base
+    if ns.cmd == "test-diff" and ns.defer is not None:   # spec 239
+        import testdiff_defer
+        if not ns.defer or not ns.reason:
+            print("ERROR: --defer needs the files and --reason (the defect)", file=sys.stderr)
+            return 2
+        if not testdiff_defer.unattended():
+            print("ERROR: the user is present: approve with --approve", file=sys.stderr)
+            return 1
+        try:
+            results = testdiff_defer.defer(root, ns.base, ns.defer, ns.task, ns.reason)
+        except (OSError, core.PlatformError) as e:
+            print(f"ERROR: {e}", file=sys.stderr)
+            return 1
+        for _, _, text in results:
+            print(text)
+        return 0 if all(ok for _, ok, _ in results) else 1
     if ns.cmd == "test-diff" and ns.approve is not None:
         if not ns.approve:
             print("ERROR: --approve needs the files the user approved", file=sys.stderr)
             return 2
-        if os.environ.get("CPLAT_HEADLESS") == "1" or os.environ.get("CPLAT_UNIT"):
+        import testdiff_defer
+        if testdiff_defer.unattended():
             # #983: no user reads an unattended session, so an approval there is relayed, never the user's own
             print("ERROR: an unattended session cannot approve a test change: only the user approves it\n"
-                  "  fix: escalate with cause decision and no suggested answer; the session the user talks to records their "
-                  "approval in the clone", file=sys.stderr)
+                  "  fix: an unattended run records a frozen-test fix with --defer (cplat spec test-diff --defer <file> "
+                  "--task <task> --reason '<the defect>'); a refused --defer escalates with cause decision and the "
+                  "suggested answer it prints", file=sys.stderr)
             return 1
         for f, digest in approve_test_change(root, ns.base, ns.approve, ns.reason).items():
             print(f"{f}: approved by the user at sha256 {digest[:12]}")
