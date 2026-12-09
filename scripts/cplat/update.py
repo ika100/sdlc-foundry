@@ -1113,7 +1113,7 @@ WHERE_RECIPE = "re-add it under a new recipe name; gates belong in the ci-extra 
 WHERE_FILES = {
     ".github/workflows/ci.yml": "gates belong in the ci-extra recipe, extra jobs in a workflow file of your own in .github/workflows/",
     settingsmerge.REL: "only your own permission entries (allow, ask, deny) are kept; other settings are the platform's",
-    "CLAUDE.md": "project guidance belongs in .claude/project-notes.md (CLAUDE.md loads it; updates never change it)",
+    "CLAUDE.md": "project guidance belongs in docs/project-notes.md (CLAUDE.md loads it; updates never change it)",
 }
 NOT_CUSTOMISATION = ("devbox.json", settingsmerge.REL, ".copier-answers.yml", ".platform-version", updatesafety.GITIGNORE,
                      updatesafety.DOCKERIGNORE)   # entries kept (#1173, #1188)

@@ -340,3 +340,14 @@ def test_the_convention_is_recorded_in_an_adr_and_the_registry_docs_ac_213_8(): 
     assert adr.name in (ROOT / "docs" / "adr" / "README.md").read_text()
     assert "publish:" in (ROOT / "docs" / "adr" / "015-shape-registry-as-code.md").read_text()
     assert "`publish`" in section((ROOT / "docs" / "templates.md").read_text(), "## 1. Registry entry")
+
+
+@pytest.mark.parametrize("shape", ["library-python", "library-java", "library-typescript", "library-dotnet"])
+def test_the_attestation_is_skipped_with_a_notice_on_user_owned_private_repos(shape):  # #1365
+    """GitHub refuses attestations for user-owned private repos: the attest step and a notice step take opposite branches."""
+    steps = shapes.workflow(ROOT / "templates" / shape / ".github" / "workflows" / "ci.yml")["jobs"]["publish"]["steps"]
+    attest = next(s for s in steps if str(s.get("uses", "")).startswith("actions/attest-build-provenance@"))
+    notice = next(s for s in steps if "::notice" in str(s.get("run", "")))
+    for cond in (attest["if"], notice["if"]):
+        assert "github.event.repository.private" in cond and "github.event.repository.owner.type" in cond
+    assert attest["if"] != notice["if"] and steps.index(notice) < steps.index(attest)

@@ -296,6 +296,8 @@ def _check_ci_extra(sid: str, tdir: Path, devbox: Path | None, claude: Path | No
         ct = claude.read_text()
         if "## Where your additions go" not in ct or not re.search(r"^@\.claude/project-notes\.md$", ct, re.M):
             errs.append(f"{sid}: CLAUDE.md must import @.claude/project-notes.md and have a '## Where your additions go' section (spec 086)")
+        if not re.search(r"^@docs/project-notes\.md$", ct, re.M):   # #1373: the notes agents can write (.claude/ is protected)
+            errs.append(f"{sid}: CLAUDE.md must import @docs/project-notes.md, the notes file agents can write (#1373)")
     return errs
 
 

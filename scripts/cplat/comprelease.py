@@ -446,6 +446,8 @@ def _ci_done(repo: Path, slug: str, sha: str, r: dict, interval: float, recheck:
 # ---------------- wait --tag: the tag's ci run, which gives the image its X.Y.Z tags (#1177) ----------------
 
 RELEASE_JOB = re.compile(r"^(release-image|publish)\b")
+# #1365: GitHub refuses artifact attestations for user-owned private repositories; a rerun fails the same way
+NO_ATTEST = re.compile(r"attestation: Feature not available\b", re.I)
 
 
 def tag_wait(repo: Path, tag: str, sha: str, timeout: float, interval: float = 10.0,
@@ -525,13 +527,20 @@ def _tag_done(repo: Path, slug: str, tag: str, sha: str, r: dict, interval: floa
             outl.append(f"Cause: the image scan found fixable HIGH/CRITICAL vulnerabilities: {', '.join(ids)}")
     except verdict.Unreadable as e:
         outl.append(f"Cause: the scan result could not be read ({e.reason})")
+    logs = ship.run_logs(repo, [(slug, rid)])
     if ids:
         nxt = f"Next: {SCAN_NEXT}, which releases the next version; the tag {tag} stays without an image"
+    elif any(NO_ATTEST.search(ln) for ln in logs):
+        outl.append("Cause: GitHub refuses the build provenance attestation (feature not available for this repository); "
+                    "not transient: a rerun fails the same way")
+        nxt = ("Next: the package may be published already (see the publish step above); run /platform:update, whose "
+               "publish job skips the attestation on user-owned private repositories (#1365), merge it and run "
+               "/component:release again")
     else:
         nxt = (f"Next: read the log above; a transient failure: `gh run rerun {rid} --failed -R {slug}`, then this "
                f"wait again; otherwise fix it on main and run /component:release again (the tag {tag} stays "
                "without an image)")
-    return Outcome(waits.RED, "red", [*outl, *ship.run_logs(repo, [(slug, rid)]), nxt], info, ids)
+    return Outcome(waits.RED, "red", [*outl, *logs, nxt], info, ids)
 
 
 def wait(repo: Path, commit: str | None, tag: str | None, timeout: float, interval: float = 10.0) -> tuple[Outcome, str | None, str | None]:

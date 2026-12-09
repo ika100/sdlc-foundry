@@ -22,7 +22,9 @@ Updates are about to be rolled out to every repo unattended (spec 096), and that
      Entries the platform removed since the repo's version are removed;
    - extra CI jobs: workflow files of the repo's own in `.github/workflows/`;
    - project guidance: `.claude/project-notes.md`. It is created empty, imported by the template's `CLAUDE.md` and
-     project-owned (`_skip_if_exists`).
+     project-owned (`_skip_if_exists`). Amended (#1373): Claude Code protects files under `.claude/`, so no unattended
+     agent can write it; agents record guidance and skeleton deviations in `docs/project-notes.md`, which `CLAUDE.md`
+     imports too, and `cplat spec check` refuses a plan task that names a file under `.claude/`.
    No template defines a companion's content. `shapes.py check` enforces the hooks (the `ci` step, the `ci-extra` job, the
    notes file and its import).
 2. **An update compares against a baseline.** It renders the template as it was at the repo's previous platform

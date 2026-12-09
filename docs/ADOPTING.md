@@ -164,7 +164,7 @@ If you also want skeleton updates (CI workflow, devbox recipes, Dockerfile, CLAU
    - your own recipes in `devbox.json`;
    - your own permission entries in `.claude/settings.json`;
    - extra CI jobs in a workflow file of your own;
-   - project guidance in `.claude/project-notes.md`.
+   - project guidance and deliberate skeleton deviations in `docs/project-notes.md` (agents can write it; Claude Code protects `.claude/`, so `.claude/project-notes.md` is for notes a person writes).
 
    The update moves gates you had in `ci` into `ci-extra`, keeps your permission entries, and prints a `replaced …` line for every customisation it overwrote, with the place it belongs now. Commit, push, PR.
 

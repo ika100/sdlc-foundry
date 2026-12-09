@@ -200,7 +200,7 @@ def test_replaced_settings_and_skeleton_files_say_where_the_addition_belongs(pai
     f = {e["file"]: e["where"] for e in lost(out, kind="file")}
     assert set(f) == {".github/workflows/ci.yml", "CLAUDE.md", ".golangci.yml"}
     assert "ci-extra" in f[".github/workflows/ci.yml"] and "workflow file of your own" in f[".github/workflows/ci.yml"]
-    assert ".claude/project-notes.md" in f["CLAUDE.md"]
+    assert "docs/project-notes.md" in f["CLAUDE.md"]   # #1373: the notes file agents can write
     assert "git checkout HEAD~1 -- .golangci.yml" in f[".golangci.yml"] and "/issue:report" in f[".golangci.yml"]
     assert any(s.startswith("replaced .github/workflows/ci.yml: the template's version wins;") for s in out["next"])
     assert not any("review MODIFIED" in s for s in out["next"])

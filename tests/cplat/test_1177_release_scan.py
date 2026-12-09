@@ -136,6 +136,26 @@ def test_the_tags_run_failing_otherwise_names_the_rerun(world, capsys):
     assert any("exit code 1" in ln for ln in out) and "gh run rerun 5 --failed" in out[-1]
 
 
+def test_a_refused_attestation_is_not_named_transient(world, capsys, monkeypatch):
+    """#1365: GitHub refuses provenance attestations on user-owned private repos; a rerun fails the same way."""
+    repo, w, _ = world
+    w["runs"] = [{"databaseId": 6, "status": "completed", "conclusion": "failure"}]
+    w["jobs"] = [{"databaseId": 12, "name": "publish (the jar to GitHub Packages)", "conclusion": "failure"}]
+    w["reports"] = {}
+    inner = ship.gh
+
+    def gh(args, *, cwd, check=True):
+        if args[:2] == ["run", "view"] and "--log-failed" in args:
+            return ("publish\tAttest the build provenance\t##[error]Error: Failed to persist attestation: Feature not "
+                    "available for user-owned private repositories.\n")
+        return inner(args, cwd=cwd, check=check)
+    monkeypatch.setattr(ship, "gh", gh)
+    rc, out = wait(capsys, repo, "--tag", "v0.1.0")
+    assert rc == 1 and out[0].startswith("RED:")
+    assert any(ln.startswith("Cause:") and "not transient" in ln for ln in out)
+    assert "gh run rerun" not in out[-1] and "/platform:update" in out[-1]
+
+
 def test_no_run_for_the_tag_is_red_after_the_grace(world, capsys):
     repo, w, t = world
     w["runs"] = []

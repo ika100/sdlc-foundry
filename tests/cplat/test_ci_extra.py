@@ -206,7 +206,7 @@ def test_the_real_templates_meet_the_ci_extra_contract():  # AC-086.5
 
 # ---------------- notes file and CLAUDE.md: AC-086.15, .16 ----------------
 
-SECTION_NAMES = ("ci-extra", "devbox.json", ".claude/settings.json", ".github/workflows/", ".claude/project-notes.md")
+SECTION_NAMES = ("ci-extra", "devbox.json", ".claude/settings.json", ".github/workflows/", "docs/project-notes.md")   # #1373
 
 
 @pytest.mark.parametrize("shape", IDS)
@@ -225,7 +225,8 @@ def test_template_loads_an_empty_repo_owned_notes_file(shape):  # AC-086.16
     assert ".claude/project-notes.md" in yaml.safe_load((t / "copier.yml").read_text())["_skip_if_exists"]
     text = claude_md(shape)
     assert re.search(r"^@\.claude/project-notes\.md$", text, re.M)
-    assert text.rstrip().splitlines()[-1] == "@.claude/project-notes.md" and "## Project notes" in text
+    assert text.rstrip().splitlines()[-2:] == ["@.claude/project-notes.md", "@docs/project-notes.md"]   # #1373
+    assert "## Project notes" in text
 
 
 @pytest.mark.parametrize("shape", IDS)

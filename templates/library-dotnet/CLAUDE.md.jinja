@@ -85,7 +85,7 @@ Updates (`/platform:update`) overwrite the skeleton files below. Put your own wo
 | the template's recipes in `devbox.json` (including `ci`) | gates: the `ci-extra` recipe (`devbox run ci` and the `ci-extra` CI check run it); other tools: recipes of your own in `devbox.json` (kept) |
 | `.github/workflows/ci.yml` | a workflow file of your own in `.github/workflows/` |
 | `.claude/settings.json` | your own permission entries (allow, ask, deny) in it; they are kept |
-| `CLAUDE.md` | `.claude/project-notes.md` |
+| `CLAUDE.md` | `docs/project-notes.md` (guidance, deliberate deviations from the skeleton) |
 | other skeleton files (`Directory.Build.props`, `scripts/`, lint and test config ...) | nowhere: propose the change to the platform (`/issue:report`) |
 
 CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` names a runner label. Set it when jobs stay queued without starting (a GitHub Enterprise host whose organization provides its own runners) or for self-hosted runners: `gh variable set CI_RUNNER --body <label>`; `cplat platform doctor` reminds you on such a host ([self-hosted runners](https://github.com/ika100/sdlc-foundry/blob/main/docs/self-hosted-runners.md)).
@@ -126,6 +126,7 @@ Another repo uses a released version like this:
 
 ## Project notes
 
-Project-specific guidance for Claude Code goes in `.claude/project-notes.md`, which is loaded below and never changed by updates.
+Project-specific guidance for Claude Code, and every deliberate deviation from the skeleton, goes in `docs/project-notes.md` (create it when needed). Plans and agents write that file, never `.claude/project-notes.md`: Claude Code protects files under `.claude/`, so an unattended run cannot write them. Both files are loaded below; updates change neither.
 
 @.claude/project-notes.md
+@docs/project-notes.md

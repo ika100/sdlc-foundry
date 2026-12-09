@@ -408,6 +408,21 @@ def _dependency_errors(spec: Spec, tasks: list[dict]) -> list[str]:
     return errs
 
 
+def _protected_errors(spec: Spec, tasks: list[dict]) -> list[str]:
+    """#1373: Claude Code protects files under `.claude/` (sensitive files), so no unattended agent can write them and a
+    task naming one holds every ship for a person. Plans of a spec that is building or later are left alone."""
+    if RANK.get(spec.status, 9) >= RANK["building"]:
+        return []
+    errs = []
+    for t in tasks:
+        hit = [str(f) for f in t.get("files") or [] if str(f).removeprefix("./").startswith(".claude/")]
+        if hit and not t.get("repo") and not t.get("done"):
+            errs.append(f"task {t.get('id', '<no id>')}: {', '.join(hit)} is under .claude/, which Claude Code protects, so "
+                        "an unattended coder cannot write it: record project notes and skeleton deviations in "
+                        "docs/project-notes.md (CLAUDE.md loads it); any other .claude/ change is a human_steps entry (#1373)")
+    return errs
+
+
 def check_plan(spec: Spec, meta: dict, _body: str) -> list[str]:
     errs: list[str] = []
     for k in ("spec_id", "spec_hash", "tasks"):
@@ -455,6 +470,7 @@ def check_plan(spec: Spec, meta: dict, _body: str) -> list[str]:
     for a in sorted(active - covered):
         errs.append(f"{a} is not covered by any task")
     errs += _dependency_errors(spec, [t for t in tasks if isinstance(t, dict)])
+    errs += _protected_errors(spec, [t for t in tasks if isinstance(t, dict)])
     if errs:
         return errs
     try:
