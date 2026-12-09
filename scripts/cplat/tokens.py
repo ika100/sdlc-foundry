@@ -295,8 +295,8 @@ def _origin_slug(repo_dir: Path) -> str | None:
         url = core.run(["git", "remote", "get-url", "origin"], cwd=repo_dir, check=False).stdout.strip()
     except Exception:  # noqa: BLE001
         return None
-    m = re.search(r"github\.com[:/]+([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url)
-    return f"{m.group(1)}/{m.group(2)}" if m else None
+    found = core.parse_remote(url)             # any GitHub host (#1358)
+    return found[1] if found else None
 
 
 def check(secrets: list[str], repo_dir: Path, holder: str) -> tuple[int, list[str]]:

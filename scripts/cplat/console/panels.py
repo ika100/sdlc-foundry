@@ -184,8 +184,14 @@ def _slice_line(repo: str, spec_id: str, status: str, run: dict | None) -> str:
             f'{esc(_budget_line(run))}</li>')
 
 
-def _evidence(repo: str, spec: dict, run: dict | None) -> str:
-    base = f"https://github.com/{repo}"
+def _host(ctx: Any) -> str:
+    """The GitHub host of the system's repos: that of the console repo's origin (#1358)."""
+    import core  # noqa: PLC0415
+    return core.gh_host(getattr(ctx, "repo_dir", None))
+
+
+def _evidence(repo: str, spec: dict, run: dict | None, host: str = "github.com") -> str:
+    base = f"https://{host}/{repo}"
     sid = spec.get("id")
     tracks = spec.get("tracks") or []
     pr = (run or {}).get("pr") or {}
@@ -242,7 +248,7 @@ def panel_spec(ctx: Any, ident: str) -> str:
                          f'({esc(spec.get("priority_reason"))}){esc(note)}</p>')
     body = (_strip(current, bool(run and run.get("stopped"))) + f"<p>{esc(spec.get('title'))}{'' if current else ' - Done'}</p>"
             + priority_html + _section("Slices", f'<ul class="slices">{lines}</ul>') + _section("Criteria", f"<ul>{criteria}</ul>")
-            + _section("Evidence", _evidence(repo, spec, run)) + contract_html + activity_html)
+            + _section("Evidence", _evidence(repo, spec, run, _host(ctx))) + contract_html + activity_html)
     return _aside(f"Spec {ident}", body, ctx, _read_at(ctx, f"specs:{repo}"))
 
 
@@ -347,7 +353,7 @@ def _record_url(run: dict) -> str | None:
         return None
     try:
         import runs_store   # noqa: PLC0415 - the layout of the record in the store belongs to the store
-        return f"https://github.com/{slug}/blob/main/{runs_store.record_path(run)}"
+        return f"{runs_store.web_url(slug)}/blob/main/{runs_store.record_path(run)}"
     except (ImportError, KeyError, ValueError):
         return None
 
@@ -427,7 +433,7 @@ def panel_issue(ctx: Any, ident: str) -> str:
     dismiss = (f'<form><textarea name="reason" aria-label="Reason" placeholder="Why is this not worth fixing?" required></textarea>'
                + _action("dismiss", "Dismiss", "d", obj, f"/issue:triage {n} dismiss as wontfix: <reason>",
                          confirm="Dismiss this issue as wontfix?", repo_dir=ctx.repo_dir) + "</form>")
-    facts = [("Issue", _link(f"#{n}", f"https://github.com/{repo}/issues/{n}") if repo else esc(f"#{n}"))]
+    facts = [("Issue", _link(f"#{n}", f"https://{_host(ctx)}/{repo}/issues/{n}") if repo else esc(f"#{n}"))]
     facts += [("Title", esc(title))] if title else []
     facts += [("Stage", stage_badge(stage)), ("Why it is here", esc(why))]
     detail = obj.get("detail") if isinstance(obj.get("detail"), dict) else {}

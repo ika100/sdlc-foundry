@@ -66,7 +66,7 @@ def _record_link(run: dict[str, Any]) -> str | None:
         return None
     try:
         import runs_store  # noqa: PLC0415
-        return f"https://github.com/{slug}/blob/main/{runs_store.record_path(run)}"
+        return f"{runs_store.web_url(slug)}/blob/main/{runs_store.record_path(run)}"
     except (ImportError, KeyError, ValueError):
         return None
 

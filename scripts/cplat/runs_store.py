@@ -18,6 +18,8 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import core
 from typing import Protocol
 
 MAX_ATTEMPTS = 3
@@ -42,10 +44,23 @@ def monotonic() -> float:   # the one clock of the 20 s budget (runs reads it to
     return time.monotonic()
 
 
+def store_host() -> str:
+    """The run store's GitHub host: CPLAT_RUNS_HOST, else the GH_HOST the user set, else github.com; never the GitHub
+    Enterprise host of the repo `cplat next` reads (`core.origin_gh_host`), where the store does not live (#1361)."""
+    return (os.environ.get("CPLAT_RUNS_HOST") or "").strip().lower() or core.user_gh_host() or core.GITHUB_HOST
+
+
+def web_url(slug: str) -> str:
+    """https://<store host>/<owner>/<name> of the run store."""
+    return f"https://{store_host()}/{slug}"
+
+
 def gh(args: list[str], *, input: str | None = None, timeout: float = 10.0) -> tuple[int, str, str]:
-    """`gh <args>` -> (exit code, stdout, stderr). Never raises: a timeout is (124, "", "timeout"), a missing gh 127."""
+    """`gh <args>` on the store's host -> (exit code, stdout, stderr). Never raises: a timeout is (124, "", "timeout"), a
+    missing gh 127."""
     try:
-        proc = subprocess.run(["gh", *args], input=input, text=True, capture_output=True, timeout=max(timeout, 0.1))
+        proc = subprocess.run(["gh", *args], input=input, text=True, capture_output=True, timeout=max(timeout, 0.1),
+                              env={**os.environ, "GH_HOST": store_host()})
     except subprocess.TimeoutExpired:
         return 124, "", "timeout"
     except FileNotFoundError:

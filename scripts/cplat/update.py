@@ -414,8 +414,8 @@ def pin_dev_steps(repo: Path, shape: str) -> list[str]:
     """Spec 062: what an existing repo needs once the update brings dev-follows-main."""
     import newsvc
     url = run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).stdout.strip()
-    m = re.search(r"github\.com[:/](.+?)(?:\.git)?$", url)
-    slug = m.group(1) if m else f"<org>/{repo.name}"
+    m = core.parse_remote(url)                 # any GitHub host (#1358)
+    slug = m[1] if m else f"<org>/{repo.name}"
     if shape == "gitops-app" and (repo / ".github/workflows/pin-dev.yml").is_file():
         return ["let pin PRs merge themselves (spec 062): " + " && ".join(" ".join(c) for c in newsvc.pin_settings_cmds(slug))]
     app_file = repo / ".platform-app.yml"
@@ -438,8 +438,8 @@ def _owner(repo: Path) -> str | None:
     if org:
         return str(org)
     url = run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).stdout.strip()
-    m = re.search(r"github\.com[:/]([^/]+)/", url)
-    return m.group(1) if m else None
+    found = core.parse_remote(url)             # any GitHub host (#1358)
+    return found[1].split("/", 1)[0] if found else None
 
 
 def _tree(root: Path) -> dict[str, bytes]:

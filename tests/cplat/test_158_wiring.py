@@ -235,7 +235,7 @@ def test_a_component_ship_land_keeps_its_result_when_gh_fails_ac_158_7(tmp_path,
     saved = ship_world(monkeypatch, merged, {"pr": URL, "phase": "land"}, tmp_path)
     ok, lines = merged._merged(tmp_path, {"pr": URL, "phase": "land"}, "b" * 40, ["merged"])
     assert ok is True and lines[0] == "merged" and saved[-1]["merge_sha"] == "b" * 40
-    assert all(ln == "merged" or ln.startswith("note: issue comment skipped: #") for ln in lines)
+    assert all(ln == "merged" or ln.startswith("note: issue comment skipped: ") for ln in lines)
 
 
 def gitops_world(monkeypatch, merged, tmp_path):

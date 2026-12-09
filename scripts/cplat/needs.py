@@ -601,7 +601,7 @@ def _releases(components: dict[str, str], since_days: int) -> list[dict]:
             at = r.get("publishedAt") or ""
             if r.get("tagName") and at and at >= cutoff:
                 out.append({"repo": repo, "component": name, "tag": r["tagName"], "published_at": at,
-                            "url": f"https://github.com/{repo}/releases/tag/{r['tagName']}"})
+                            "url": f"{core.web_url(repo)}/releases/tag/{r['tagName']}"})
     return sorted(out, key=lambda r: r["published_at"], reverse=True)
 
 

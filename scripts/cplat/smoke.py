@@ -357,8 +357,8 @@ def run_smoke(repo: Path, base_url: str, *, env: str = "dev", spec: specmod.Spec
 
 def _slug(repo: Path) -> str:
     url = run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).stdout.strip()
-    m = re.search(r"github\.com[:/](.+?)(?:\.git)?$", url)
-    return m.group(1) if m else repo.name
+    found = core.parse_remote(url)             # any GitHub host (#1358)
+    return found[1] if found else repo.name
 
 
 def _read(slug: str, path: str, repo: Path) -> dict | None:

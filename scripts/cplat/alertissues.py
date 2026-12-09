@@ -190,7 +190,8 @@ def _occurrence(comments: list[str]) -> int:
 
 
 def _url(repo: str, number: int) -> str:
-    return f"https://github.com/{repo}/issues/{number}"
+    import core
+    return f"{core.web_url(repo)}/issues/{number}"   # GH_HOST, else github.com (#1358)
 
 
 def _issue_title(issue: Issue) -> str:

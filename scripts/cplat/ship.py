@@ -277,16 +277,16 @@ def foreign_pr(repo: Path, st: dict) -> tuple[str, str] | None:
     """#1349: (the PR's owner/name, origin's) when the run's recorded PR belongs to another repository than origin (origin
     was repointed); None when it matches or either cannot be told. A fork's PR lives in the parent repository but its head
     branch is origin's, so only a PR whose head repository is not origin either counts (one `gh pr view`)."""
-    m = re.match(r"https://github\.com/([^/]+/[^/]+)/pull/\d+", str(st.get("pr") or ""))
+    pr_slug = core.url_slug(str(st.get("pr") or "")) if "/pull/" in str(st.get("pr") or "") else None   # any host (#1358)
     origin = runs.repo_slug(repo)
-    if not m or not origin or "/" not in origin or m.group(1).lower() == origin.lower():
+    if not pr_slug or not origin or "/" not in origin or pr_slug.lower() == origin.lower():
         return None
     try:
         info = json.loads(gh(["pr", "view", st["pr"], "--json", "headRepository,headRepositoryOwner"], cwd=repo, check=False) or "{}")
         head = f"{info['headRepositoryOwner']['login']}/{info['headRepository']['name']}"
     except (ValueError, KeyError, TypeError, PlatformError):
         return None                            # gh cannot tell: keep the PR
-    return None if head.lower() == origin.lower() else (m.group(1), origin)
+    return None if head.lower() == origin.lower() else (pr_slug, origin)
 
 
 def drop_foreign_pr(repo: Path, st: dict) -> bool:
@@ -927,8 +927,10 @@ def checks(repo: Path, pr: str) -> list[dict]:
 
 def run_of(check: dict) -> tuple[str, str] | None:
     """(owner/repo, run id) of a GitHub Actions check, from its link."""
-    m = re.search(r"github\.com/([^/]+/[^/]+)/actions/runs/(\d+)", check.get("link") or "")
-    return (m.group(1), m.group(2)) if m else None
+    link = check.get("link") or ""
+    m = re.search(r"/actions/runs/(\d+)", link)
+    slug = core.url_slug(link)                 # any GitHub host (#1358)
+    return (slug, m.group(1)) if m and slug else None
 
 
 def failure_logs(repo: Path, failed: list[dict], limit: int = 60) -> list[str]:
@@ -1183,8 +1185,7 @@ class CheckWatch:
         return [c for c in cs if not any(c is s for s in skipped)]
 
     def _slug(self) -> str | None:
-        m = re.match(r"https://github\.com/([^/]+/[^/]+)/pull/", self.pr)
-        return m.group(1) if m else None
+        return core.url_slug(self.pr) if "/pull/" in self.pr else None   # any GitHub host (#1358)
 
     def _list_head_runs(self) -> list[dict]:
         """The workflow runs of the head commit, queued ones included (one `gh run list` per poll)."""
@@ -1970,8 +1971,8 @@ def gitops_apps(repo: Path) -> list[str]:
 
 def service_name(repo: Path) -> str:
     url = run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).stdout.strip()
-    m = re.search(r"github\.com[:/][^/]+/(.+?)(?:\.git)?$", url)
-    return m.group(1) if m else repo.name
+    found = core.parse_remote(url)             # any GitHub host (#1358)
+    return found[1].split("/", 1)[1] if found else repo.name
 
 
 def _smoke_spec(repo: Path, st: dict) -> specmod.Spec | None:
