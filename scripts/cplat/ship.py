@@ -735,6 +735,7 @@ def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False) -> d
     original_body = body
     body = _summary(repo, st, title, body, body_file)
     body = _built_block(repo, st, body, body_file)
+    body = _deferred_block(repo, st, body, body_file)
     run_ci(repo, {"PR_TITLE": title, "PR_BODY": body, "PR_LABELS": ",".join(labels)})
     run(["git", "push", "-q", "-u", "origin", branch], cwd=repo)
     if open_pr_:
@@ -785,6 +786,21 @@ def _built_block(repo: Path, st: dict, body: str, body_file: Path) -> str:
             return new
     except Exception as e:  # noqa: BLE001
         say(f"note: the 'How this was built' block was not written: {e}")
+    return body
+
+
+def _deferred_block(repo: Path, st: dict, body: str, body_file: Path) -> str:
+    """Spec 239: the PR lists the run's deferred test approvals; a failure is a note, never a failure."""
+    try:
+        import deferred_pr
+        section = deferred_pr.section(repo, st["spec"])
+        if section:
+            new = deferred_pr.apply(body, section)
+            if new != body:
+                body_file.write_text(new)
+            return new
+    except Exception as e:  # noqa: BLE001
+        say(f"note: the 'Deferred test approvals' block was not written: {e}")
     return body
 
 
@@ -1718,7 +1734,17 @@ def _merged(repo: Path, st: dict, sha: str, lines: list[str], cleanup_of: str | 
         import land_merge
         lines = [*lines, *land_merge.cleanup(repo, cleanup_of, run)]
     import milestones
-    return True, [*lines, *milestones.pr_merged(repo, st["pr"])]
+    lines = [*lines, *milestones.pr_merged(repo, st["pr"])]
+    try:   # spec 239: pending deferred test approvals never block the merge, the land says they are waiting
+        import merge_lock
+        import testdiff_defer
+        n = testdiff_defer.pending_count(merge_lock.slug_of(repo, st.get("pr") or ""), st["spec"])   # the PR's own repository
+        if n:
+            lines.append(f"merged with {n} pending deferred test approval(s): confirm or revert with cplat spec deferred "
+                         f"{st['spec'].split('-', 1)[0]}")
+    except Exception as e:  # noqa: BLE001
+        lines.append(f"note: pending deferred test approvals not counted: {e}")
+    return True, lines
 
 
 # ---------------- gitops tasks (spec 076) ----------------

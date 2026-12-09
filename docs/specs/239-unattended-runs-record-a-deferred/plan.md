@@ -31,6 +31,7 @@ tasks:
     covers: [AC-239.4, AC-239.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: Build, ship and reviewer prompts, register, docs, versions and changelog
     files: [plugins/component/references/build-test-approval.md, plugins/component/references/build-tighten.md, plugins/component/commands/build.md, plugins/component/commands/ship.md, plugins/svc/agents/reviewer.md, docs/rules/plugins/component/references/build-test-approval.yml, docs/rules/plugins/component/references/build-tighten.yml, docs/rules/plugins/component/commands/build.yml, docs/rules/plugins/component/commands/ship.yml, docs/rules/plugins/svc/agents/reviewer.yml, docs/rules/register.yml, docs/unattended-delivery.md, .claude-plugin/marketplace.json, plugins/component/.claude-plugin/plugin.json, plugins/svc/.claude-plugin/plugin.json, docs/changelog.d/1300-deferred-test-approvals.added.md]
