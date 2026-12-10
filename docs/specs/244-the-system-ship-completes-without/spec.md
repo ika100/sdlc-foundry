@@ -58,7 +58,7 @@ The criteria below describe option A, the suggested answer to the open question.
 
 ## Open questions
 
-- How should the system ship stop waiting on the completion PR? (suggested: A. Affects AC-244.1 to AC-244.5.)
+- ~~How should the system ship stop waiting on the completion PR?~~ Answered by the user on 2026-12-10: option A, as recommended (AC-244.1 to AC-244.5 are written for it). The options were:
   - **A, open it during the dev wait.** `land` opens the completion PR as soon as the dev PR has merged, so its CI runs during the Argo CD sync and the smokes. `complete` merges it once the smokes are green, or closes it if dev goes red. Every check still runs, and the spec on `main` reads `done` only after dev ran the change. Expected saving: about 1.5 min per run (the whole CI wait, since Argo CD and the smokes took about 1.8 min in journey 40). Cost: `complete` is split in two, and the run gains a close path for a red dev land.
   - **B, don't wait for docs-only gitops PRs.** When the completion PR changes only `docs/specs/**`, `docs/plan/**` and `docs/backlog.md`, `complete` merges it without waiting for its checks, and relies on docs-only CI in the style of #1375. Expected saving: the same 1.5 min, and every other docs-only gitops PR (the system spec and plan PRs) could get the same rule. Cost: gitops-app has no docs-only CI today (ADR-151 changed only the component templates). As stated, B merges with no check at all: spec-check, detect-secrets and pr-title would run only after the merge, on `main`. The safe variant B2 first brings ADR-151's docs-only path to gitops-app and still waits, which only shortens the wait to the time a docs-only run takes (about a minute, with devbox start-up).
   - **C, fold the completion change into the dev PR.** The dev PR also sets the spec to `done` and marks the plan, so there is no completion PR. Expected saving: the whole PR plus the check re-query, about 2 min. Cost: `main` reads `done` before Argo CD and the smokes have proved anything. A red dev land then needs a revert PR, and the refresh of the dev PR (`refresh`) has to carry the docs change.
@@ -70,3 +70,4 @@ The criteria below describe option A, the suggested answer to the open question.
 
 - 2026-12-10 created
 - 2026-12-10 priority P1 given by you
+- 2026-12-10 decided by the user: option A, the completion PR opens during the dev wait; the open question is closed
