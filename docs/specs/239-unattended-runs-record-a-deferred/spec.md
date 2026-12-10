@@ -1,7 +1,7 @@
 ---
 spec_id: 239-unattended-runs-record-a-deferred
 title: Unattended runs record a deferred approval when they fix a defective frozen acceptance test
-status: building
+status: done
 priority: P1
 shape: platform
 tracks: [1300]
@@ -86,3 +86,4 @@ None.
 - 2026-12-07 approved
 - 2026-12-09 building
 - 2026-12-09 answer to the stop of spec-239.1 approved by the user: "The machine is quiet now (load ~3); rerun the verification test-fast and go on. If tests really fail, fix them as usual."
+- 2026-12-10 done
