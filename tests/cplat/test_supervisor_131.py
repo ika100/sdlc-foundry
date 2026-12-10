@@ -68,6 +68,14 @@ def test_a_unit_that_is_already_complete_is_skipped(planned):  # AC-131.1
     assert planned.units_run() == SEVEN[1:]
 
 
+def test_a_task_an_earlier_unit_already_built_gets_no_session(w, capsys):  # P6 (j40): red-tests built t1
+    w.behave({}, red_builds=["t1"])
+    assert w.run() == 0
+    assert w.units_run() == [u for u in SEVEN if u != "task:t1"]
+    assert "unit task:t1 already done at " in capsys.readouterr().out
+    assert any("unit task:t1 session 0: checkpoint " in ln and "already done, no session" in ln for ln in w.summary())
+
+
 @pytest.mark.usefixtures("silent_sessions_are_not_pauses")
 def test_a_session_that_ends_without_checkpoint_is_named_so_in_the_summary(w):  # AC-131.1
     w.behave({"task:t2": ["die", "ok"]})

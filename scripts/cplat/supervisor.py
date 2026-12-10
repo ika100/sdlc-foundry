@@ -109,6 +109,10 @@ def drive(repo: Path, command: str, specs: list[str], prompt: str, make_cmd: Cal
             unit = units.next_open(data)
             if unit is None:
                 break
+            if commit := units.done_without_session(repo, kind, spec, unit):
+                print(f"unit {unit} already done at {str(commit)[:7]}: no session", flush=True)
+                _summary(h, log, repo, spec, unit, 0, f"checkpoint {str(commit)[:7]} (already done, no session)")
+                continue
             wait = h.seconds_left_in_window(window, h.clock())
             if wait:
                 if no_wait:
