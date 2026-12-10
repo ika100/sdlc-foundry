@@ -34,6 +34,8 @@ jobs:
         with:
           enable-cache: true
       - run: devbox run quality
+        env:
+          PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}   # private GitHub Packages (.mvn/settings.xml); empty when unset
 
   test:
     name: test (mvn verify + JaCoCo)
@@ -45,6 +47,8 @@ jobs:
         with:
           enable-cache: true
       - run: devbox run test
+        env:
+          PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}   # private GitHub Packages (.mvn/settings.xml); empty when unset
 
   security:
     name: security (OWASP dependency-check + detect-secrets)
@@ -58,6 +62,7 @@ jobs:
       - run: devbox run security
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}   # private GitHub Packages (.mvn/settings.xml); empty when unset
 
   ci-extra:
     name: ci-extra
@@ -79,6 +84,8 @@ jobs:
           enable-cache: true
       - run: devbox run ci-extra
         if: steps.recipe.outputs.defined == 'true'
+        env:
+          PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}   # private GitHub Packages (.mvn/settings.xml); empty when unset
 
   publish:
     name: publish (the jar to GitHub Packages)

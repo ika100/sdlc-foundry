@@ -1,16 +1,24 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.10
 
 # The jar is architecture-independent: build on the native platform, run on the target one (no QEMU for Maven).
 FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-{{ java_version }} AS builder
 WORKDIR /build
 
-# Resolve dependencies first for layer caching.
+# Resolve dependencies first for layer caching. .mvn/ points Maven at the settings that read private GitHub Packages.
+# The Maven repository is a BuildKit cache mount, so a changed pom.xml downloads only what is new (#1374). The token
+# is an optional build secret, present only while a RUN runs and never in a layer: without it the build resolves public
+# dependencies only (#1370, ADR-125).
 COPY pom.xml ./
+COPY .mvn ./.mvn
 COPY config ./config
-RUN mvn -B -q dependency:go-offline
+RUN --mount=type=cache,target=/root/.m2/repository \
+    --mount=type=secret,id=PACKAGES_READ_TOKEN,env=PACKAGES_READ_TOKEN,required=false \
+    mvn -B -q dependency:go-offline
 
 COPY src ./src
-RUN mvn -B -q -DskipTests package
+RUN --mount=type=cache,target=/root/.m2/repository \
+    --mount=type=secret,id=PACKAGES_READ_TOKEN,env=PACKAGES_READ_TOKEN,required=false \
+    mvn -B -q -DskipTests package
 {%- if needs_observability %}
 
 # OpenTelemetry Java agent (zero-code tracing). Pinned; disabled at runtime unless OTEL_SDK_DISABLED=false.
