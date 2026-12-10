@@ -28,7 +28,7 @@ def number(spec_id: str) -> str:
 
 
 def section(repo: Path, spec_id: str) -> str | None:
-    items = testdiff_defer.entries(runs.repo_slug(repo), spec_id)
+    items = testdiff_defer.entries(testdiff_defer.repo_slug(repo), spec_id)
     if not items:
         return None
     nnn = number(spec_id)
