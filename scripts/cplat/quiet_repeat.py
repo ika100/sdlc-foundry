@@ -39,7 +39,7 @@ def run(cwd: Path, n: int, args: list[str], *, raw: bool, on: bool) -> int:
         for p, (_, progress), lg in zip(procs, adds, logs):
             code = quiet_limit.wait_until(p, deadline, watch=quiet_limit.watched(cwd, progress))
             if isinstance(code, quiet_limit.Hung):   # one hung test stops every run: they run the same tests
-                offset = quiet_limit.dump_stacks(p, lg)
+                offset = quiet_limit.dump_stacks(p, lg, progress)
                 for q in procs:
                     if q.poll() is None:
                         quiet_limit.stop(q)

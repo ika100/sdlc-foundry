@@ -124,13 +124,8 @@ def wait_until(proc: subprocess.Popen, deadline: float, watch: Path | None = Non
 
 def _limits(progress: Path) -> dict[str, float]:
     """{test id: its backstop in seconds (0: none)} from the limits file the plugin writes."""
-    try:
-        text = limits_path(progress).read_text(errors="replace")
-    except OSError:
-        return {}
     got: dict[str, float] = {}
-    for ln in text.splitlines():
-        kind, _, rest = ln.partition(" ")
+    for kind, rest in _limit_records(progress):
         secs, _, node = rest.partition(" ")
         if kind == "limit" and node:
             try:
@@ -138,6 +133,19 @@ def _limits(progress: Path) -> dict[str, float]:
             except ValueError:
                 continue
     return got
+
+
+def _limit_records(progress: Path) -> list[tuple[str, str]]:
+    try:
+        text = limits_path(progress).read_text(errors="replace")
+    except OSError:
+        return []
+    return [(kind, rest) for kind, _, rest in (ln.partition(" ") for ln in text.splitlines())]
+
+
+def stack_pids(progress: Path) -> list[int]:
+    """The test processes (`pid <pid>` records) the plugin wrote: each prints its stacks on SIGUSR2."""
+    return [int(rest) for kind, rest in _limit_records(progress) if kind == "pid" and rest.strip().isdigit()]
 
 
 def _hung(progress: Path, seen: dict[str, float], now: float) -> Hung | None:
@@ -158,23 +166,9 @@ def _hung(progress: Path, seen: dict[str, float], now: float) -> Hung | None:
     return None
 
 
-def _group_pythons(pgid: int) -> list[int]:
-    """Python processes of the process group (the test processes), from `ps`."""
-    try:
-        out = subprocess.run(["ps", "-A", "-o", "pid=,pgid=,command="], capture_output=True, text=True, timeout=10).stdout
-    except (OSError, subprocess.SubprocessError):
-        return []
-    pids = []
-    for ln in out.splitlines():
-        parts = ln.split(None, 2)
-        if len(parts) == 3 and parts[1] == str(pgid) and re.search(r"python|pytest", parts[2]) and int(parts[0]) != os.getpid():
-            pids.append(int(parts[0]))
-    return pids
-
-
-def dump_stacks(proc: subprocess.Popen, log: Path) -> int:
-    """Make every test process of the run print its stacks into `log` (the plugin registers SIGUSR2), then give them a moment.
-    Returns the log's size before, where the stacks start."""
+def dump_stacks(proc: subprocess.Popen, log: Path, progress: Path) -> int:
+    """Make every test process of the run print its stacks into `log` (the plugin registers SIGUSR2 and records its pid),
+    then give them a moment. Returns the log's size before, where the stacks start."""
     try:
         offset = log.stat().st_size
     except OSError:
@@ -182,7 +176,7 @@ def dump_stacks(proc: subprocess.Popen, log: Path) -> int:
     sig = getattr(signal, "SIGUSR2", None)
     if sig is None:
         return offset
-    for pid in _group_pythons(proc.pid):
+    for pid in stack_pids(progress):
         try:
             os.kill(pid, sig)
         except (ProcessLookupError, PermissionError):

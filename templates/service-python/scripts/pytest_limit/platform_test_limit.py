@@ -98,19 +98,24 @@ def _write(text: str) -> None:
         pass
 
 
-def _record_limit(nodeid: str, seconds: float) -> None:
-    """`limit <seconds> <test id>` for a test with its own limit (0: none), for `cplat quiet`."""
+def _record(line: str) -> None:
+    """Append a line to the file named by PLATFORM_TEST_LIMITS_FILE, which `cplat quiet` reads."""
     path = os.environ.get(LIMITS_ENV)
     if not path:
         return
     try:
         fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
         try:
-            os.write(fd, f"limit {seconds:g} {nodeid}\n".encode(errors="replace"))
+            os.write(fd, f"{line}\n".encode(errors="replace"))
         finally:
             os.close(fd)
     except OSError:
         pass
+
+
+def _record_limit(nodeid: str, seconds: float) -> None:
+    """`limit <seconds> <test id>` for a test with its own limit (0: none)."""
+    _record(f"limit {seconds:g} {nodeid}")
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -125,9 +130,10 @@ def pytest_configure(config: pytest.Config) -> None:
     sig = getattr(signal, STACKS_SIGNAL, None)
     main = threading.current_thread() is threading.main_thread()
     if sig is not None and _stderr_fd is not None and main:
-        if signal.getsignal(sig) in (signal.SIG_DFL, None):
+        if signal.getsignal(sig) in (signal.SIG_DFL, signal.SIG_IGN, None):
             faulthandler.register(sig, file=_stderr_fd, all_threads=True)
             _stacks_registered = True
+            _record(f"pid {os.getpid()}")  # `cplat quiet` sends the signal to these processes
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:

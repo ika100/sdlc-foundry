@@ -165,7 +165,7 @@ def _main(argv: list[str], ran: list[bool] | None = None) -> int:
             try:
                 code = quiet_limit.wait_until(proc, deadline, watch=quiet_limit.watched(cwd, progress))
                 if isinstance(code, quiet_limit.Hung):
-                    offset = quiet_limit.dump_stacks(proc, log)
+                    offset = quiet_limit.dump_stacks(proc, log, progress)
             finally:
                 if proc.poll() is None:
                     quiet_limit.stop(proc)

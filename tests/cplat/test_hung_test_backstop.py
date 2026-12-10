@@ -9,6 +9,7 @@ place in the stacks. A fake `devbox` runs a real nested pytest with the progress
 """
 import json
 import os
+import signal
 import stat
 import subprocess
 import sys
@@ -128,7 +129,9 @@ def test_a_test_with_its_own_limit_gets_the_backstop_after_it_and_records_it(tmp
     p, _ = nested(tmp_path, {"test_marked.py": marked}, "-q", env_extra={"PLATFORM_TEST_LIMITS_FILE": str(limits)})
     assert p.returncode == 0 and "2 passed" in p.stdout, p.stdout + p.stderr
     assert limits.is_file(), p.stderr
-    assert limits.read_text().splitlines() == [f"limit {10 + GRACE} test_marked.py::test_slow_but_allowed",
+    records = limits.read_text().splitlines()
+    assert records[0] == f"pid {records[0].split()[-1]}" and records[0].split()[-1].isdigit(), records   # the test process
+    assert records[1:] == [f"limit {10 + GRACE} test_marked.py::test_slow_but_allowed",
                                                "limit 0 test_marked.py::test_no_limit"]
 
 
@@ -197,7 +200,11 @@ def test_quiet_stops_a_hung_test_names_it_and_where_it_hangs(repo, capsys, monke
     monkeypatch.setattr(quiet_limit, "HUNG_SECONDS", 2)
     (work / "test_h.py").write_text(HANGS_FOR_GOOD)
     start = time.monotonic()
-    assert quiet.main(["test-fast"]) == 124
+    ignored = signal.signal(signal.SIGUSR2, signal.SIG_IGN)   # inherited as ignored, as from some CI runners: still dumps
+    try:
+        assert quiet.main(["test-fast"]) == 124
+    finally:
+        signal.signal(signal.SIGUSR2, ignored)
     took = time.monotonic() - start
     out = capsys.readouterr().out.splitlines()
     assert took < 30, f"quiet took {took:.0f} s"
