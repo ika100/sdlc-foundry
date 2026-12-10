@@ -223,12 +223,12 @@ def scan_verification(root: Path, path: Path) -> int:
     rel = str(path.relative_to(root))
     if subprocess.run(["git", "ls-files", "--error-unmatch", rel], cwd=root, capture_output=True).returncode != 0:
         subprocess.run(["git", "add", "-N", rel], cwd=root, capture_output=True)
-    res = validate.scan_recipe(root)
+    res = validate.secrets_scan(root)
     if res is None or res[0] == 0:
         return 0
     rc, out, log = res
     print("\n".join([f"FAILED (exit {rc}): secrets-scan before {rel} is committed (log: {log})",
-                     f"  fix: {validate.BASELINE_HINT}; then commit", *out.splitlines()[-validate.TAIL:]]))
+                     f"  fix: {validate.SECRETS_FIX}; then commit", *out.splitlines()[-validate.TAIL:]]))
     return 1
 
 

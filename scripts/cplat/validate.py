@@ -10,7 +10,7 @@ Public API:
   cplat validate plan [--base REF] [--full] [--risk low|medium|high] [--json]
   cplat validate run  [--base REF] [--full] [--risk ...]            exit 0 green, 1 red
   cplat validate final --check NAME passed|failed                   exit 0
-  scan_recipe(root) -> (rc, text, log) | None   the repo's `secrets-scan` recipe, quietly (also used by `cplat spec mutate --write`)
+  secrets_scan(root) -> (rc, text, log) | None   the repo's `secrets-scan` recipe, quietly (also used by `cplat spec mutate --write`)
 
 Rules, the first match decides (deterministic, no model): full, mandatory:<category>, docs-only, mapped, no rule. An
 agent's risk level can only add checks. Evidence of passed checks lives in `<git common dir>/cplat-evidence/<check>.json`
@@ -445,15 +445,15 @@ def _run_check(root: Path, entry: dict) -> tuple[int, str, Path]:
     return rc, log.read_text(errors="replace"), log
 
 
-def scan_recipe(root: Path) -> tuple[int, str, Path] | None:
+def secrets_scan(root: Path) -> tuple[int, str, Path] | None:
     """The repo's `secrets-scan` recipe (the detect-secrets part of `security`, as CI runs it), quietly; None without one."""
     if "secrets-scan" not in devbox_scripts(root):
         return None
     return _run_check(root, {"name": "secrets-scan", "script": "secrets-scan", "targets": None})
 
 
-BASELINE_HINT = ("write the value without credentials (e.g. postgresql://localhost/db), or for a false positive run "
-                 "`devbox run secrets-baseline` (it stages the baseline) and mark the entry \"is_secret\": false")
+SECRETS_FIX = ("write the value without credentials (e.g. postgresql://localhost/db), or for a false positive run "
+               "`devbox run secrets-baseline` (it stages the baseline) and mark the entry \"is_secret\": false")
 
 
 def scan_after_red(root: Path, p: dict, red: str) -> None:
@@ -461,7 +461,7 @@ def scan_after_red(root: Path, p: dict, red: str) -> None:
     sec = next((c for c in p["checks"] if c["name"] == "security"), None)
     if not sec or sec["decision"] != "not started":
         return
-    res = scan_recipe(root)
+    res = secrets_scan(root)
     if res is None:
         return
     rc, text, log = res
@@ -470,7 +470,7 @@ def scan_after_red(root: Path, p: dict, red: str) -> None:
         print(f"ok: secrets-scan (runs although {red} was red; the rest of security did not start, log: {log})")
     else:
         print("\n".join([f"FAILED (exit {rc}): secrets-scan (runs although {red} was red, so a hit is found in the task "
-                         f"that wrote it; log: {log})", f"  fix: {BASELINE_HINT}", *text.splitlines()[-TAIL:]]))
+                         f"that wrote it; log: {log})", f"  fix: {SECRETS_FIX}", *text.splitlines()[-TAIL:]]))
 
 
 def execute(root: Path, p: dict) -> int:
