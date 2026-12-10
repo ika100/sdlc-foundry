@@ -2766,10 +2766,19 @@ def main(argv: list[str]) -> int:
         if ns.unit and ns.detach:
             print("ERROR: --unit cannot be combined with --detach", file=sys.stderr)
             return 2
-        if ns.detach:
-            import ship_handoff
-            return ship_handoff.detach(repo, ns)
-        return start_plain(repo, ns)
+        import appship_proc
+        try:
+            if ns.detach:
+                import ship_handoff
+                code = ship_handoff.detach(repo, ns)
+            else:
+                code = start_plain(repo, ns)
+        except PlatformError as e:
+            if os.environ.get("CPLAT_SYSTEM_DIR"):      # #1371: the system ship escalates with this reason
+                appship_proc.record_refusal(repo, str(e), e.hint)
+            raise
+        appship_proc.clear_refusal(repo)
+        return code
     if ns.cmd == "unit":
         return unit_command(repo, ns.json, ns.brief)
     if ns.cmd == "wait":
