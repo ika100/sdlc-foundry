@@ -91,7 +91,9 @@ def test_no_template_defines_ci_extra(shape):  # AC-086.4
 def test_workflow_has_a_ci_extra_check(shape, tmp_path):  # AC-086.3
     jobs = workflow(shape)["jobs"]
     job = jobs.get("ci-extra")
-    assert job is not None and job["name"] == "ci-extra" and "needs" not in job and "if" not in job
+    assert job is not None and job["name"] == "ci-extra"
+    # it waits for no other gate: at most for the changes job, which skips it on a docs-only pull request (#1375)
+    assert job.get("needs") in (None, "changes") and job.get("if") in (None, "needs.changes.outputs.code != 'false' && !cancelled()")
     runs = [s for s in job["steps"] if str(s.get("run", "")).strip() == "devbox run ci-extra"]
     assert runs and "steps.recipe.outputs.defined == 'true'" in runs[0]["if"]
     entry = next(s for s in SHAPES if s["id"] == shape)

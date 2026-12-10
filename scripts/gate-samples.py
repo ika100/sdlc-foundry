@@ -261,7 +261,8 @@ def check(args: argparse.Namespace) -> int:
     return 0
 
 
-SCAN_LINE = re.compile(r"trivy|image-scan|upload-artifact|artifact|sarif|\bscan", re.I)
+# `secrets-scan` is the detect-secrets recipe of the security job, which no sample holds (#1375)
+SCAN_LINE = re.compile(r"trivy|image-scan|upload-artifact|artifact|sarif|\b(?<!secrets-)scan", re.I)
 
 
 def restamp(args: argparse.Namespace) -> int:

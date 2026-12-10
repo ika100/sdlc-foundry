@@ -1,4 +1,4 @@
-# ADR-151: Deferred test approval is a recorded exception
+# ADR-152: Deferred test approval is a recorded exception
 
 **Status:** Proposed (2026-12-09)
 

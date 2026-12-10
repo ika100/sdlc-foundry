@@ -24,8 +24,40 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: changes (code or docs only)
+    # #1375: a pull request that changes only docs/** and CHANGELOG.md runs pr-title, spec-check and detect-secrets; the
+    # code jobs report skipped, which satisfies a required check (a workflow skipped by paths-ignore leaves it pending).
+    # main runs every job; a release tag runs none of them (main-ci checks main's run on the tagged commit instead).
+    # When this job fails, its output is empty and every code job runs: no change skips a gate by accident.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # the diff against the base branch
+      - name: Does the change touch more than docs/** and CHANGELOG.md?
+        id: diff
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            code=false
+            echo "a release tag: main's ci run on ${GITHUB_SHA} ran the gates (main-ci checks it)"
+          elif [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            code=true
+          else
+            files=$(git diff --name-only "origin/${GITHUB_BASE_REF}...HEAD")
+            echo "changed files:"; awk '{print "  " $0}' <<< "$files"
+            # any file outside docs/ and CHANGELOG.md (and an empty diff) is a code change: every job runs
+            code=$(grep -Evq '^(docs/|CHANGELOG\.md$)' <<< "$files" && echo true || echo false)
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   quality:
     name: quality (eslint + tsc)
+    needs: changes
+    if: needs.changes.outputs.code != 'false' && !cancelled()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,6 +70,8 @@ jobs:
 
   test:
     name: test (vitest + coverage)
+    needs: changes
+    if: needs.changes.outputs.code != 'false' && !cancelled()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,6 +84,8 @@ jobs:
 
   security:
     name: security (pnpm audit + detect-secrets)
+    needs: changes
+    if: github.ref_type != 'tag' && !cancelled()   # a docs-only change runs detect-secrets alone
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,10 +94,17 @@ jobs:
         with:
           enable-cache: true
       - run: devbox run install
+        if: needs.changes.outputs.code != 'false'
       - run: devbox run security
+        if: needs.changes.outputs.code != 'false'
+      - name: detect-secrets only (the change touches only docs/** and CHANGELOG.md)
+        if: needs.changes.outputs.code == 'false'
+        run: devbox run secrets-scan
 
   ci-extra:
     name: ci-extra
+    needs: changes
+    if: needs.changes.outputs.code != 'false' && !cancelled()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -83,12 +126,60 @@ jobs:
       - run: devbox run ci-extra
         if: steps.recipe.outputs.defined == 'true'
 
+  main-ci:
+    name: main-ci (main's ci run on the tagged commit passed)
+    # #1375: a release tag runs no gate again. It publishes only a commit whose ci run on main concluded success with
+    # quality, test and security passed (what cplat component release wait --commit checked before the tag); a tag on any
+    # other commit fails here, and nothing is published.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      actions: read   # main's ci runs and their jobs
+    steps:
+      - name: Check main's ci run on the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions"
+          get() { curl -fsSL --retry 3 -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "$1"; }
+          for try in $(seq 1 90); do   # up to 45 minutes while main's run is still going
+            run=$(get "${api}/workflows/ci.yml/runs?branch=main&event=push&head_sha=${GITHUB_SHA}&per_page=50" \
+              | jq -c --arg sha "$GITHUB_SHA" '[.workflow_runs[] | select(.head_sha == $sha and .head_branch == "main" and .event == "push")] | max_by(.id) // empty')
+            if [ -z "$run" ]; then
+              if [ "$try" -ge 6 ]; then
+                echo "::error::no ci run on main for ${GITHUB_SHA}: a release tags only a commit main's ci run built and passed; merge it to main, wait for that run, then tag it. Nothing is published."
+                exit 1
+              fi
+              echo "no ci run on main for ${GITHUB_SHA} yet"; sleep 30; continue
+            fi
+            id=$(jq -r .id <<< "$run"); status=$(jq -r .status <<< "$run")
+            conclusion=$(jq -r '.conclusion // ""' <<< "$run"); url=$(jq -r .html_url <<< "$run")
+            if [ "$status" != completed ]; then echo "main's ci run ${url} is ${status}"; sleep 30; continue; fi
+            if [ "$conclusion" != success ]; then
+              echo "::error::main's ci run ${url} on ${GITHUB_SHA} concluded ${conclusion}: fix it on main and release again. Nothing is published."
+              exit 1
+            fi
+            jobs=$(get "${api}/runs/${id}/jobs?per_page=100")
+            for gate in quality test security; do
+              got=$(jq -r --arg g "$gate" '[.jobs[] | select(.name == $g or (.name | startswith($g + " ")))] | if length == 0 then "no such job" elif all(.conclusion == "success") then "success" else (map(.name + ": " + (.conclusion // "none")) | join(", ")) end' <<< "$jobs")
+              if [ "$got" != success ]; then
+                echo "::error::main's ci run ${url} on ${GITHUB_SHA}: gate ${gate}: ${got}. Nothing is published."
+                exit 1
+              fi
+            done
+            echo "OK: main's ci run ${url} passed quality, test and security on ${GITHUB_SHA}"
+            exit 0
+          done
+          echo "::error::main's ci run on ${GITHUB_SHA} has not finished after 45 minutes: rerun this job once it passed"
+          exit 1
+
   publish:
     name: publish (the npm package to GitHub Packages)
-    # Spec 215 / ADR-125: only a v* tag publishes, after every gate of the same run passed; scripts/publish.sh fails before
+    # Spec 215 / ADR-125: only a v* tag publishes, after main's green ci run of the commit (main-ci); scripts/publish.sh fails before
     # any upload when the commit built is not the tagged one, and stamps the tag's version into the packed package.
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [quality, test, security, ci-extra]
+    needs: main-ci   # #1375: main's ci run on the tagged commit passed every gate
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read

@@ -385,7 +385,7 @@ def _workflow(repo: Path) -> dict:
 def test_ci_has_the_library_job_set_and_the_publish_job_ac_217_8(default):  # AC-217.8
     wf = _workflow(default)
     jobs = wf["jobs"]
-    assert set(jobs) == {"quality", "test", "security", "ci-extra", "publish", "pr-title"}
+    assert set(jobs) == {"changes", "quality", "test", "security", "ci-extra", "main-ci", "publish", "pr-title"}  # #1375
     assert wf["permissions"] == {"contents": "read"}
     names = {j.get("name") for j in jobs.values()}
     assert [c for c in entry()["ci_checks"] if c not in names] == []
@@ -393,7 +393,7 @@ def test_ci_has_the_library_job_set_and_the_publish_job_ac_217_8(default):  # AC
     assert uses and all(re.search(r"@[0-9a-f]{40}$", u.split(" ")[0]) for u in uses), uses
     pub = jobs["publish"]
     assert pub["if"] == "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"
-    assert pub["needs"] == ["quality", "test", "security", "ci-extra"]
+    assert pub["needs"] == "main-ci"   # #1375: main's green ci run of the tagged commit stands in for the gates
     assert pub["permissions"] == {"contents": "write", "packages": "write", "id-token": "write", "attestations": "write"}  # #966, #1360
     assert any(str(s.get("uses", "")).startswith("actions/attest-build-provenance@") for s in pub["steps"])
     assert [n for n, j in jobs.items() if "write" in (j.get("permissions") or {}).values()] == ["publish"]

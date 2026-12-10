@@ -31,7 +31,8 @@ STATUSES = {"stable", "planned", "deprecated"}
 PRD = ROOT / "docs" / "requirements" / "platform-vision.md"
 # Spec 213 / ADR-125: where a library shape's release tag publishes, and the write permission its `publish` job needs.
 REGISTRIES = {"github-release": "contents", "github-maven": "packages", "github-npm": "packages", "github-nuget": "packages"}
-PUBLISH_NEEDS = ("quality", "test", "security", "ci-extra")
+# #1375: the tag publishes once main-ci found main's green ci run of the tagged commit; the tag run repeats no gate.
+PUBLISH_NEEDS = ("main-ci",)
 
 
 DECLARED_IN = ".platform-settings.yml"
@@ -175,8 +176,8 @@ def workflow(path: Path) -> dict:
 
 
 def publish_errors(sid: str, tdir: Path, registry: str | None) -> list[str]:
-    """Spec 213 / ADR-125: the template publishes only from a tag, after every gate, through `devbox run publish`, and its
-    `publish` job is the only one with a write permission."""
+    """Spec 213 / ADR-125: the template publishes only from a tag, after main's green ci run of it (main-ci, #1375),
+    through `devbox run publish`, and its `publish` job is the only one with a write permission."""
     errs: list[str] = []
     devbox = _template_file(tdir, "devbox.json")
     if devbox is None or not re.search(r'"publish"\s*:', devbox.read_text()):
@@ -196,7 +197,11 @@ def publish_errors(sid: str, tdir: Path, registry: str | None) -> list[str]:
             errs.append("the `publish` job must run only on a pushed v* tag")
         needs = job.get("needs") or []
         if not set(PUBLISH_NEEDS) <= set([needs] if isinstance(needs, str) else needs):
-            errs.append("the `publish` job must need quality, test, security and ci-extra")
+            errs.append("the `publish` job must need main-ci (main's green ci run of the tagged commit, #1375)")
+        gate = jobs.get("main-ci")
+        runs = " ".join(str(st.get("run", "")) for st in (gate.get("steps") or [])) if isinstance(gate, dict) else ""
+        if "workflows/ci.yml/runs?branch=main" not in runs or "head_sha=${GITHUB_SHA}" not in runs:
+            errs.append("the `main-ci` job must read main's ci run of the tagged commit (#1375)")
         if not any(re.search(r"devbox run publish \"?\$\{?GITHUB_REF_NAME", str(st.get("run", ""))) for st in job.get("steps") or []):
             errs.append("the `publish` job must run `devbox run publish` with the tag")
         scope = REGISTRIES.get(registry or "")

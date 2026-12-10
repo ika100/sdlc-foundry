@@ -10,6 +10,7 @@ seams tests replace.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -18,6 +19,7 @@ import detached
 
 CPLAT = Path(__file__).resolve().with_name("cplat.py")
 MAX_STARTS = 2          # AC-155.5: a session that ends before its ship once more is started again, a second end escalates
+REFUSED = "cplat-ship-refused.json"     # #1371: why `cplat component ship start` refused in a system ship's repo session
 
 
 def command(spec_id: str) -> list[str]:
@@ -83,3 +85,44 @@ def _session_alive(sid: int, marker: str) -> bool:
         if len(parts) == 3 and parts[0] == str(sid) and not parts[1].startswith("Z") and marker in parts[2]:
             return True
     return False
+
+
+# ---------------- #1371: a refused `component ship start` ----------------
+
+def _refused_file(clone: Path) -> Path | None:
+    import core
+    gd = core.git_dir(clone)
+    return gd / REFUSED if gd else None
+
+
+def record_refusal(clone: Path, message: str, hint: str | None) -> None:
+    """In a system ship's repo session (CPLAT_SYSTEM_DIR set), keep why `component ship start` refused, so that the system
+    ship escalates with that reason instead of "the session ended". Never raises."""
+    try:
+        if f := _refused_file(clone):
+            f.write_text(json.dumps({"at": dt.datetime.now().isoformat(timespec="seconds"), "error": message, "hint": hint}) + "\n")
+    except OSError:
+        pass
+
+
+def clear_refusal(clone: Path) -> None:
+    try:
+        if f := _refused_file(clone):
+            f.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def refusal(clone: Path, since: str | None) -> str | None:
+    """The refusal recorded in the clone at or after `since` (the session's start), as one reason line; None without one."""
+    try:
+        f = _refused_file(clone)
+        data = json.loads(f.read_text()) if f else None
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or not data.get("error"):
+        return None
+    if since and str(data.get("at") or "") < since:
+        return None
+    hint = f"; fix: {data['hint']}" if data.get("hint") else ""
+    return f"`cplat component ship start` refused: {data['error']}{hint}"

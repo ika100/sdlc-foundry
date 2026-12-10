@@ -2,74 +2,86 @@ template_workflow: templates/service-python/.github/workflows/ci.yml
 samples:
   commit.json:
     platform_version: 5.35.1
-    template_sha256: a46b5e22610c7917c9bd88e3b5c46454c70d54f42626b1bdc0c57130ab939557
+    template_sha256: eae3760d1a0ab228bce7a11ae74a17608073411aee1e355d4a9958f11562766e
     captured_at: '2026-12-07'
     source: gh api repos/acme/svc/commits/ff17fefc9fa5d2485ab7420f8227360c62001857 (user objects, signature payload, file patches and API links dropped)
-    restamped_reason: '2026-12-08 since 3b1c93cd^1: main''s #1294 changed only the pin-dev step''s error handling; no scan, upload or artifact line'
+    restamped_reason: '2026-12-10 since origin/main: #1375 adds the changes and main-ci jobs, job-level needs/if and a docs-only secrets-scan step; no image scan, upload or artifact step changes, main''s
+      run keeps every gate job, and the tag reader keys on the run conclusion and the release-image job, which a tag run still has'
   image-scan-amd64.json:
     platform_version: 5.35.1
-    template_sha256: a46b5e22610c7917c9bd88e3b5c46454c70d54f42626b1bdc0c57130ab939557
+    template_sha256: eae3760d1a0ab228bce7a11ae74a17608073411aee1e355d4a9958f11562766e
     captured_at: '2026-12-07'
     source: gh run download 47878470341 -R acme/svc -n image-scan-amd64 (the Trivy JSON inside)
-    restamped_reason: '2026-12-08 since 3b1c93cd^1: main''s #1294 changed only the pin-dev step''s error handling; no scan, upload or artifact line'
+    restamped_reason: '2026-12-10 since origin/main: #1375 adds the changes and main-ci jobs, job-level needs/if and a docs-only secrets-scan step; no image scan, upload or artifact step changes, main''s
+      run keeps every gate job, and the tag reader keys on the run conclusion and the release-image job, which a tag run still has'
   image-scan-release.json:
     platform_version: 5.35.1
-    template_sha256: a46b5e22610c7917c9bd88e3b5c46454c70d54f42626b1bdc0c57130ab939557
+    template_sha256: eae3760d1a0ab228bce7a11ae74a17608073411aee1e355d4a9958f11562766e
     captured_at: '2026-12-07'
     source: gh run download 47879100956 -R acme/svc -n image-scan-release (the Trivy JSON inside)
-    restamped_reason: '2026-12-08 since 3b1c93cd^1: main''s #1294 changed only the pin-dev step''s error handling; no scan, upload or artifact line'
+    restamped_reason: '2026-12-10 since origin/main: #1375 adds the changes and main-ci jobs, job-level needs/if and a docs-only secrets-scan step; no image scan, upload or artifact step changes, main''s
+      run keeps every gate job, and the tag reader keys on the run conclusion and the release-image job, which a tag run still has'
   main-run-artifacts.json:
     platform_version: 5.35.1
-    template_sha256: a46b5e22610c7917c9bd88e3b5c46454c70d54f42626b1bdc0c57130ab939557
+    template_sha256: eae3760d1a0ab228bce7a11ae74a17608073411aee1e355d4a9958f11562766e
     captured_at: '2026-12-07'
     source: gh api repos/acme/svc/actions/runs/47878470341/artifacts (API links dropped)
-    restamped_reason: '2026-12-08 since 3b1c93cd^1: main''s #1294 changed only the pin-dev step''s error handling; no scan, upload or artifact line'
+    restamped_reason: '2026-12-10 since origin/main: #1375 adds the changes and main-ci jobs, job-level needs/if and a docs-only secrets-scan step; no image scan, upload or artifact step changes, main''s
+      run keeps every gate job, and the tag reader keys on the run conclusion and the release-image job, which a tag run still has'
   main-run-list.json:
     platform_version: 5.35.1
-    template_sha256: a46b5e22610c7917c9bd88e3b5c46454c70d54f42626b1bdc0c57130ab939557
+    template_sha256: eae3760d1a0ab228bce7a11ae74a17608073411aee1e355d4a9958f11562766e
     captured_at: '2026-12-07'
     source: gh run list -R acme/svc --workflow ci --branch main --commit ff17fefc9fa5d2485ab7420f8227360c62001857 --event push --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName
-    restamped_reason: '2026-12-08 since 3b1c93cd^1: main''s #1294 changed only the pin-dev step''s error handling; no scan, upload or artifact line'
+    restamped_reason: '2026-12-10 since origin/main: #1375 adds the changes and main-ci jobs, job-level needs/if and a docs-only secrets-scan step; no image scan, upload or artifact step changes, main''s
+      run keeps every gate job, and the tag reader keys on the run conclusion and the release-image job, which a tag run still has'
   main-run-view-in-progress.json:
     platform_version: 5.35.1
-    template_sha256: a46b5e22610c7917c9bd88e3b5c46454c70d54f42626b1bdc0c57130ab939557
+    template_sha256: eae3760d1a0ab228bce7a11ae74a17608073411aee1e355d4a9958f11562766e
     captured_at: '2026-12-07'
     source: gh run view 47878470341 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
       (saved live while the run was in_progress)
-    restamped_reason: '2026-12-08 since 3b1c93cd^1: main''s #1294 changed only the pin-dev step''s error handling; no scan, upload or artifact line'
+    restamped_reason: '2026-12-10 since origin/main: #1375 adds the changes and main-ci jobs, job-level needs/if and a docs-only secrets-scan step; no image scan, upload or artifact step changes, main''s
+      run keeps every gate job, and the tag reader keys on the run conclusion and the release-image job, which a tag run still has'
   main-run-view.json:
     platform_version: 5.35.1
-    template_sha256: a46b5e22610c7917c9bd88e3b5c46454c70d54f42626b1bdc0c57130ab939557
+    template_sha256: eae3760d1a0ab228bce7a11ae74a17608073411aee1e355d4a9958f11562766e
     captured_at: '2026-12-07'
     source: gh run view 47878470341 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
-    restamped_reason: '2026-12-08 since 3b1c93cd^1: main''s #1294 changed only the pin-dev step''s error handling; no scan, upload or artifact line'
+    restamped_reason: '2026-12-10 since origin/main: #1375 adds the changes and main-ci jobs, job-level needs/if and a docs-only secrets-scan step; no image scan, upload or artifact step changes, main''s
+      run keeps every gate job, and the tag reader keys on the run conclusion and the release-image job, which a tag run still has'
   pin-pr-list.json:
     platform_version: 5.35.1
-    template_sha256: a46b5e22610c7917c9bd88e3b5c46454c70d54f42626b1bdc0c57130ab939557
+    template_sha256: eae3760d1a0ab228bce7a11ae74a17608073411aee1e355d4a9958f11562766e
     captured_at: '2026-12-07'
     source: gh pr list -R acme/svc --state all --head pin/dev-svc-ff17fef --json number,state,url (the system has no gitops-app repo, so the component repo was asked; no pin PR exists)
-    restamped_reason: '2026-12-08 since 3b1c93cd^1: main''s #1294 changed only the pin-dev step''s error handling; no scan, upload or artifact line'
+    restamped_reason: '2026-12-10 since origin/main: #1375 adds the changes and main-ci jobs, job-level needs/if and a docs-only secrets-scan step; no image scan, upload or artifact step changes, main''s
+      run keeps every gate job, and the tag reader keys on the run conclusion and the release-image job, which a tag run still has'
   runstore-ship-record.json:
     platform_version: 5.35.1
-    template_sha256: a46b5e22610c7917c9bd88e3b5c46454c70d54f42626b1bdc0c57130ab939557
+    template_sha256: eae3760d1a0ab228bce7a11ae74a17608073411aee1e355d4a9958f11562766e
     captured_at: '2026-12-07'
     source: 'run store (CPLAT_RUNS_REPO): newest ship record with a smoke section, runs/2026/12/04/20261204T133049Z-5dbb1de9.json; its repo rewritten to acme/svc'
-    restamped_reason: '2026-12-08 since 3b1c93cd^1: main''s #1294 changed only the pin-dev step''s error handling; no scan, upload or artifact line'
+    restamped_reason: '2026-12-10 since origin/main: #1375 adds the changes and main-ci jobs, job-level needs/if and a docs-only secrets-scan step; no image scan, upload or artifact step changes, main''s
+      run keeps every gate job, and the tag reader keys on the run conclusion and the release-image job, which a tag run still has'
   runstore-verify-record.json:
     platform_version: 5.35.1
-    template_sha256: a46b5e22610c7917c9bd88e3b5c46454c70d54f42626b1bdc0c57130ab939557
+    template_sha256: eae3760d1a0ab228bce7a11ae74a17608073411aee1e355d4a9958f11562766e
     captured_at: '2026-12-07'
     source: 'run store (CPLAT_RUNS_REPO): newest verify record with a dev or staging smoke of a sha- image, runs/2026/12/05/20261205T171022Z-adcfaa69.json; its repo rewritten to acme/svc'
-    restamped_reason: '2026-12-08 since 3b1c93cd^1: main''s #1294 changed only the pin-dev step''s error handling; no scan, upload or artifact line'
+    restamped_reason: '2026-12-10 since origin/main: #1375 adds the changes and main-ci jobs, job-level needs/if and a docs-only secrets-scan step; no image scan, upload or artifact step changes, main''s
+      run keeps every gate job, and the tag reader keys on the run conclusion and the release-image job, which a tag run still has'
   tag-run-list.json:
     platform_version: 5.35.1
-    template_sha256: a46b5e22610c7917c9bd88e3b5c46454c70d54f42626b1bdc0c57130ab939557
+    template_sha256: eae3760d1a0ab228bce7a11ae74a17608073411aee1e355d4a9958f11562766e
     captured_at: '2026-12-07'
     source: gh run list -R acme/svc --workflow ci --branch v0.1.0 --event push --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName
-    restamped_reason: '2026-12-08 since 3b1c93cd^1: main''s #1294 changed only the pin-dev step''s error handling; no scan, upload or artifact line'
+    restamped_reason: '2026-12-10 since origin/main: #1375 adds the changes and main-ci jobs, job-level needs/if and a docs-only secrets-scan step; no image scan, upload or artifact step changes, main''s
+      run keeps every gate job, and the tag reader keys on the run conclusion and the release-image job, which a tag run still has'
   tag-run-view.json:
     platform_version: 5.35.1
-    template_sha256: a46b5e22610c7917c9bd88e3b5c46454c70d54f42626b1bdc0c57130ab939557
+    template_sha256: eae3760d1a0ab228bce7a11ae74a17608073411aee1e355d4a9958f11562766e
     captured_at: '2026-12-07'
     source: gh run view 47879100956 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
-    restamped_reason: '2026-12-08 since 3b1c93cd^1: main''s #1294 changed only the pin-dev step''s error handling; no scan, upload or artifact line'
+    restamped_reason: '2026-12-10 since origin/main: #1375 adds the changes and main-ci jobs, job-level needs/if and a docs-only secrets-scan step; no image scan, upload or artifact step changes, main''s
+      run keeps every gate job, and the tag reader keys on the run conclusion and the release-image job, which a tag run still has'
