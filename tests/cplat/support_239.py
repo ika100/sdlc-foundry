@@ -16,6 +16,7 @@ import runs
 import runs_built
 import spec
 from test_spec import make
+from waiting import with_prelude
 
 SPEC = "007-price-alerts"
 BRANCH = "feature/007-price-alerts"
@@ -117,7 +118,7 @@ class World:
         git(self.root, "push", "-q", "-u", "origin", BRANCH)
         stub = self.dir / "bin" / "gh"
         stub.parent.mkdir()
-        stub.write_text(GH_STUB.format(py=sys.executable))
+        stub.write_text(with_prelude(GH_STUB.format(py=sys.executable)))
         stub.chmod(0o755)
         monkeypatch.setenv("PATH", f"{stub.parent}{os.pathsep}{os.environ['PATH']}")
         self.set_pr("OPEN")

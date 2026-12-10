@@ -1832,7 +1832,8 @@ def _merged(repo: Path, st: dict, sha: str, lines: list[str], cleanup_of: str | 
     try:   # spec 239: pending deferred test approvals never block the merge, the land says they are waiting
         import merge_lock
         import testdiff_defer
-        n = testdiff_defer.pending_count(merge_lock.slug_of(repo, st.get("pr") or ""), st["spec"])   # the PR's own repository
+        n = (testdiff_defer.pending_count(merge_lock.slug_of(repo, st.get("pr") or ""), st["spec"])   # the PR's own repository
+             if st.get("spec") else 0)
         if n:
             lines.append(f"merged with {n} pending deferred test approval(s): confirm or revert with cplat spec deferred "
                          f"{st['spec'].split('-', 1)[0]}")
