@@ -51,7 +51,7 @@ This spec adds a **cluster repo**: a gitops repo per cluster, made from a new te
 
 ### Local and end-to-end
 
-- **AC-125.15** Given a cluster repo, when `devbox run cluster-up` runs, then it creates (or reuses) the local k3d cluster `<cluster>-local` with Argo CD and the Gateway API exactly as a system's `cluster-up` does, gives Argo CD the user's `gh` token for `org` and the cluster a GHCR pull secret, runs the bootstrap of AC-125.9 against it and prints each registered system's exposed URLs; `devbox run cluster-down` removes it.
+- ~~**AC-125.15**~~ superseded by AC-249.7 on 2026-12-11: Given a cluster repo, when `devbox run cluster-up` runs, then it creates (or reuses) the local k3d cluster `<cluster>-local` with Argo CD and the Gateway API exactly as a system's `cluster-up` does, gives Argo CD the user's `gh` token for `org` and the cluster a GHCR pull secret, runs the bootstrap of AC-125.9 against it and prints each registered system's exposed URLs; `devbox run cluster-down` removes it.
 - **AC-125.16** Given the platform's end-to-end test, when it runs, then it renders a cluster repo listing `cloudnative-pg` and `external-secrets` with two systems that each have an in-cluster database, applies the operators once and both systems' rendered manifests to one k3d cluster, and both databases become ready with exactly one CloudNativePG operator Deployment in the cluster.
 
 ### Delivery
@@ -86,3 +86,4 @@ This spec adds a **cluster repo**: a gitops repo per cluster, made from a new te
 - 2026-10-27 done
 - 2026-11-15 AC-125.2, AC-125.5 and AC-125.9 superseded by AC-201.1, AC-201.3 and AC-201.6 (spec 201: one cluster repo places environments on several clusters)
 - 2026-12-10 AC-125.11 superseded by AC-247.2 (spec 247): the check names `/platform:update --migrate` for a registered system that still installs operators or is below 6.0
+- 2026-12-11 AC-125.15 superseded by AC-249.7 (spec 249): cluster-up no longer makes the GHCR pull secret by hand; the declared pull secret comes from the secret store
