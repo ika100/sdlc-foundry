@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 700" width="840" height="700" role="img">
+  <title>Target repo model. A cluster repo lists system repos and a system repo lists component repos. Argo CD in the cluster reads the operators, the LGTM stack and one app per system from the cluster repo, and the apps, manifests and pins of a system from its system repo. This spec adds the highlighted part: the cluster repo installs the LGTM stack that a system's environment sends its telemetry to, and its check fails when a listed system asks for LGTM that cluster.yaml lacks.</title>
+  <style>svg{--bg:#ffffff;--surface:#ffffff;--fg:#1d2330;--muted:#5b6475;--line:#d5d9e2;--accent:#3d4fc4;--accent-soft:#eceefc;--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--fg)}@media (prefers-color-scheme: dark){svg{--bg:#1a1e28;--surface:#1a1e28;--fg:#e4e7ee;--muted:#9aa2b3;--line:#2f3545;--accent:#9aa6ff;--accent-soft:#232945}}text{font-family:var(--sans);font-size:11.5px;fill:var(--fg)}.bg{fill:var(--bg)}.h{font-size:13px;font-weight:600}.name{font-family:var(--mono);font-size:14px;font-weight:600}.name.s{font-size:13px}.mono{font-family:var(--mono);font-size:11px}.soft{fill:var(--muted)}.lbl{font-size:11px;fill:var(--muted)}.acc{fill:var(--accent);font-weight:600}.zone{font-size:11px;letter-spacing:.07em;font-weight:600}.box{fill:var(--surface);stroke:var(--fg);stroke-width:1.2}.box.new{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6}.chip{fill:var(--bg);stroke:var(--line);stroke-width:1}.domain{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:6 5}.cluster{fill:none;stroke:var(--muted);stroke-width:1.2}.edge{stroke:var(--fg);stroke-width:1.3;fill:none}.read{stroke:var(--fg);stroke-width:2.4;fill:none}.new-edge{stroke:var(--accent);stroke-width:2;fill:none}.head{fill:var(--fg)}.head-acc{fill:var(--accent)}.swatch{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4}</style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
+    <marker id="ah-read" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
+    <marker id="ah-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="head-acc" d="M0 0 L10 5 L0 10 z"/></marker>
+  </defs>
+  <rect class="bg" width="840" height="700"/>
+
+  <text class="h" x="12" y="20">Target repo model</text>
+  <text class="lbl" x="136" y="20">the cluster repo holds what a cluster shares; this spec adds the highlighted LGTM part</text>
+
+  <g transform="translate(0,34)">
+    <!-- domain frame and column heads -->
+    <text class="zone" x="12" y="18">DOMAIN · GitHub org team-todo</text>
+    <text class="lbl" x="250" y="18">groups systems by owner, has no repo of its own</text>
+    <rect class="domain" x="10" y="28" width="820" height="372" rx="10"/>
+
+    <text class="zone" x="30" y="56">CLUSTER REPO</text>
+    <text class="lbl" x="30" y="72">one per cluster</text>
+    <text class="zone" x="310" y="56">SYSTEM REPO</text>
+    <text class="lbl" x="310" y="72">one per system</text>
+    <text class="zone" x="600" y="56">COMPONENT REPO</text>
+    <text class="lbl" x="600" y="72">one per component</text>
+
+    <!-- row 1: a system with only a library -->
+    <text class="lbl" x="30" y="114">A library of no product still gets</text>
+    <text class="lbl" x="30" y="130">a system. No cluster lists it:</text>
+    <text class="lbl" x="30" y="146">it has nothing to deploy.</text>
+
+    <rect class="box" x="310" y="92" width="220" height="74" rx="6"/>
+    <text class="name" x="324" y="115">libs</text>
+    <text class="mono" x="324" y="135">system.yaml</text>
+    <text x="324" y="152">specs, plans</text>
+
+    <rect class="box" x="600" y="107" width="210" height="44" rx="6"/>
+    <text class="name s" x="614" y="126">retry-lib</text>
+    <text class="soft" x="614" y="142">library</text>
+
+    <line class="edge" x1="530" y1="129" x2="598" y2="129" marker-end="url(#ah)"/>
+    <text class="lbl" x="564" y="122" text-anchor="middle">lists</text>
+
+    <!-- row 2: the todo system -->
+    <rect class="box" x="30" y="225" width="220" height="110" rx="6"/>
+    <text class="name" x="44" y="248">home</text>
+    <text class="mono" x="44" y="270">cluster.yaml</text>
+    <text x="44" y="289">one Argo CD app per system</text>
+    <text x="44" y="306">operators, secret store</text>
+    <text class="acc" x="44" y="323">LGTM stack</text>
+
+    <rect class="box" x="310" y="225" width="220" height="110" rx="6"/>
+    <text class="name" x="324" y="248">todo</text>
+    <text class="mono" x="324" y="270">system.yaml</text>
+    <text class="mono acc" x="324" y="289">dev: observability ui: lgtm</text>
+    <text x="324" y="306">specs, plans</text>
+    <text x="324" y="323">Argo CD apps, manifests, pins</text>
+
+    <rect class="box" x="600" y="205" width="210" height="44" rx="6"/>
+    <text class="name s" x="614" y="224">todo-api</text>
+    <text class="soft" x="614" y="240">service</text>
+    <rect class="box" x="600" y="258" width="210" height="44" rx="6"/>
+    <text class="name s" x="614" y="277">todo-web</text>
+    <text class="soft" x="614" y="293">website</text>
+    <rect class="box" x="600" y="311" width="210" height="44" rx="6"/>
+    <text class="name s" x="614" y="330">todo-lib</text>
+    <text class="soft" x="614" y="346">library</text>
+
+    <line class="edge" x1="250" y1="280" x2="308" y2="280" marker-end="url(#ah)"/>
+    <text class="lbl" x="279" y="273" text-anchor="middle">lists</text>
+
+    <line class="edge" x1="530" y1="262" x2="598" y2="228" marker-end="url(#ah)"/>
+    <line class="edge" x1="530" y1="280" x2="598" y2="280" marker-end="url(#ah)"/>
+    <line class="edge" x1="530" y1="298" x2="598" y2="332" marker-end="url(#ah)"/>
+    <text class="lbl" x="560" y="273" text-anchor="middle">lists</text>
+
+    <!-- the check this spec adds -->
+    <text class="lbl acc" x="152" y="362">check fails when a listed system asks</text>
+    <text class="lbl acc" x="152" y="378">for LGTM and cluster.yaml lacks it</text>
+
+    <!-- cluster band -->
+    <rect class="cluster" x="10" y="452" width="820" height="174" rx="10"/>
+    <text class="zone" x="600" y="476">CLUSTER · home</text>
+    <text class="lbl" x="716" y="476">where systems run</text>
+
+    <rect class="box" x="30" y="490" width="220" height="70" rx="6"/>
+    <text x="44" y="512" style="font-size:14px;font-weight:600">Argo CD</text>
+    <text x="44" y="531">operators, secret store</text>
+    <text class="soft" x="44" y="548">set up once per cluster</text>
+
+    <rect class="box new" x="30" y="570" width="220" height="44" rx="6"/>
+    <text x="44" y="588" style="font-size:13px;font-weight:600">LGTM</text>
+    <text x="44" y="604">telemetry backend and UI</text>
+
+    <rect class="box" x="310" y="490" width="500" height="124" rx="6"/>
+    <text class="lbl" x="324" y="511">namespaces of the todo system</text>
+    <rect class="chip" x="322" y="530" width="148" height="34" rx="4"/>
+    <text class="mono" x="334" y="551">todo-dev</text>
+    <rect class="chip" x="486" y="530" width="148" height="34" rx="4"/>
+    <text class="mono" x="498" y="551">todo-staging</text>
+    <rect class="chip" x="650" y="530" width="148" height="34" rx="4"/>
+    <text class="mono" x="662" y="551">todo-prod</text>
+
+    <line class="edge" x1="250" y1="525" x2="308" y2="525" marker-end="url(#ah)"/>
+    <text class="lbl" x="279" y="518" text-anchor="middle">deploys</text>
+
+    <line class="new-edge" x1="310" y1="592" x2="253" y2="592" marker-end="url(#ah-acc)"/>
+    <text class="lbl acc" x="322" y="596">telemetry of todo-dev</text>
+
+    <!-- what Argo CD reads -->
+    <line class="read" x1="140" y1="335" x2="140" y2="487" marker-end="url(#ah-read)"/>
+    <text class="lbl" x="152" y="421">Argo CD reads</text>
+    <text x="152" y="437">operators, <tspan class="acc">LGTM</tspan>, one app per system</text>
+
+    <line class="read" x1="420" y1="335" x2="420" y2="487" marker-end="url(#ah-read)"/>
+    <text class="lbl" x="432" y="421">Argo CD reads</text>
+    <text x="432" y="437">apps, manifests, pins of todo</text>
+
+    <!-- legend -->
+    <line class="edge" x1="12" y1="648" x2="38" y2="648"/>
+    <text class="lbl" x="46" y="652">lists</text>
+    <line class="read" x1="96" y1="648" x2="122" y2="648"/>
+    <text class="lbl" x="130" y="652">read by Argo CD</text>
+    <rect class="swatch" x="244" y="641" width="26" height="14" rx="3"/>
+    <text class="lbl" x="278" y="652">added by this spec</text>
+    <text class="lbl" x="400" y="652">libs, retry-lib and team-todo are example names</text>
+  </g>
+</svg>
