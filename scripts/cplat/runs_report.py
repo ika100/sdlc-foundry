@@ -164,6 +164,28 @@ def aggregate_unclassified(kept: list[dict]) -> dict:
     return out
 
 
+def aggregate_deferred(kept: list[dict], followups: list[dict]) -> dict:
+    """Deferred test approvals and their share of frozen-test changes (spec 239, AC-239.9)."""
+    newest = {(f.get("run_id"), f.get("signature")): f.get("status")
+              for f in sorted(followups, key=lambda f: str(f.get("at", ""))) if f.get("followup") == "deferred-test-approval"}
+    rules: Counter = Counter()
+    status: Counter = Counter()
+    refused = 0
+    for r in kept:
+        for it in _list(r.get("deferred_test_approvals")):
+            if not isinstance(it, dict):
+                continue
+            rules[_text(it.get("rule"))] += 1
+            status[_text(newest.get((r.get("run_id"), f"deferred:{it.get('file')}")) or it.get("status"))] += 1
+        res = effective_escalation(r)
+        if res is not None and res.cause == "decision" and _list(r.get("deferred_test_refusals")):
+            refused += 1
+    total = sum(rules.values())
+    return {"total": total, "assertions_kept": rules["assertions kept"], "answer": rules["answer"], "confirmed": status["confirmed"],
+            "reverted": status["reverted"], "pending": status["pending"], "refused_escalations": refused,
+            "deferred_share": round(total / (total + refused), 3) if total + refused else None}
+
+
 def select(records: list[dict], *, since_days: int, repo: str | None, now: datetime.datetime) -> list[dict]:
     """Window, repo filter and run_id dedupe, shared by both reports."""
     cutoff = now - datetime.timedelta(days=since_days)
@@ -300,7 +322,8 @@ def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buf
     kept = fill_headless(selected, records)
     last_child = _last_children(selected, records)
 
-    follow = {(f.get("run_id"), f.get("signature")): f for f in sorted(followups, key=lambda f: str(f.get("at", "")))}
+    follow = {(f.get("run_id"), f.get("signature")): f for f in sorted(followups, key=lambda f: str(f.get("at", "")))
+              if f.get("followup") != "deferred-test-approval"}
     kinds: dict[str, Counter] = {}
     durations: dict[str, list[float]] = {}
     causes: Counter = Counter()
@@ -365,6 +388,7 @@ def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buf
     out["chains"] = runs_chains.aggregate_chains(kept, window_start=window_start)
     out["classified_spend_share"] = aggregate_classified_spend(kept)
     out["pr_wait_outcome"] = aggregate_pr_wait_outcome(kept)   # AC-238.8 appends the key last
+    out["deferred_test_approvals"] = aggregate_deferred(kept, followups)
     validation = aggregate_validation(kept)
     if validation["rules"]:   # spec 103: only when a run recorded a validation section
         out["validation"] = validation
@@ -562,6 +586,11 @@ def render_text(agg: dict) -> str:
     lines += runs_usage_report.render_usage_lines(agg["usage"])
     if "unattended_ships" in agg:
         lines += _unattended_lines(agg["unattended_ships"])
+    if "deferred_test_approvals" in agg:
+        d = agg["deferred_test_approvals"]
+        lines.append(f"deferred test approvals: {d['total']} (assertions kept {d['assertions_kept']}, answer {d['answer']}; "
+                     f"confirmed {d['confirmed']}, reverted {d['reverted']}, pending {d['pending']})")
+        lines.append("deferred share of frozen-test changes: " + ("none" if d["deferred_share"] is None else f"{100 * d['deferred_share']:.1f} %"))
     validation = agg.get("validation") or {}
     if validation.get("rules"):
         lines.append("Validation checks per rule: " + "; ".join(

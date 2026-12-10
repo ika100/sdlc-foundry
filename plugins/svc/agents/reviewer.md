@@ -15,7 +15,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 
 - `SPEC_DIR` (`spec.md`, plan, design, `ux.md`), `BASE_REF`, `<touched-files>`.
 - `cplat spec trace <id>` (`TRACE`), test run summary.
-- `SUPPRESSIONS`, `TIGHTENED`, `TEST REVIEW` (or `none`), used in step 6.
+- `SUPPRESSIONS`, `TIGHTENED`, `DEFERRED` (`<file> — <rule> — <reason>` lines), `TEST REVIEW` (or `none`), used in step 6.
 
 ## Workflow
 
@@ -24,9 +24,11 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 3. For each active criterion: check the tests that name it **assert the outcome it states** (numbers, errors); find code. Verdict `met`, `partial` or `not met`, with test and `file:line`.
 4. Non-goals: flag code the spec excludes and template-owned layout changes (header, footer, navigation) the spec does not ask for, usually a page-wide assertion: not acceptable.
 5. Plan: files outside every task's `files`, tasks without `done`, contract differences, a screen or state of `ux.md` the build lacks. Mark deviations acceptable or not.
-6. Write `SPEC_DIR/verification.md`. With `SUPPRESSIONS` not `none`, add `## Suppressions in acceptance tests`: a row per suppression (file, line, rule), false positive or not. With `TIGHTENED` not `none`, add `## Tightened acceptance tests`: a row per file, reason, whether it asserts the criterion as written. With `TEST REVIEW` lines, add `## Unresolved test-review findings`: `| Test | Criterion | Finding |`, a row per line. `**Result:** pass` needs every active criterion `met`.
+6. Write `SPEC_DIR/verification.md`. With `SUPPRESSIONS` not `none`, add `## Suppressions in acceptance tests`: a row per suppression (file, line, rule), false positive or not. With `TIGHTENED` not `none`, add `## Tightened acceptance tests`: a row per file, reason, whether it asserts the criterion as written. With `DEFERRED` not `none`, add `## Deferred test approvals`: a row per file (file, rule, reason, looser or not). With `TEST REVIEW` lines, add `## Unresolved test-review findings`: `| Test | Criterion | Finding |`, a row per line. `**Result:** pass` needs every active criterion `met`.
 
 A criterion whose test asserts less than it states is `not met` with `TEST LOOSER` in its reason though the code is right.
+
+A deferred change that makes a test of its criterion check less (looser comparison, assertion that cannot fail, fixture data that no longer reaches the asserted behaviour) is `not met` with `DEFERRED LOOSER`.
 
 A test outside `TRACE` that can pass without the feature (a locator matching other elements too) is a `SMOKE:` line, not a `NOT MET`.
 
@@ -38,7 +40,7 @@ A test outside `TRACE` that can pass without the feature (a locator matching oth
 
 ```
 RESULT: pass | fail
-NOT MET: <AC id — [TEST LOOSER] one-line reason, per line> | none
+NOT MET: <AC id — [TEST LOOSER | DEFERRED LOOSER] one-line reason, per line> | none
 DEVIATIONS: <short list> | none
 SMOKE: <test file> — <finding, one line> (per line) | none
 REPORT: <SPEC_DIR>/verification.md

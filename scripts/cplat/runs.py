@@ -730,6 +730,15 @@ def followup(run_id: str, kind: str, data: dict) -> str | None:
     return _buffer_followups([{"schema": SCHEMA, "followup": kind, "signature": kind, "run_id": run_id, "at": _iso(utcnow()), **data}])
 
 
+def deferred_followup(run_id: str | None, file: str, status: str, reason: str, ref: str) -> str | None:
+    """Buffer the follow-up line of a deferred test approval's status change (spec 239); the report folds it in. A deferral
+    made outside a run has no run_id and no line. Never raises."""
+    if not run_id:
+        return None
+    return _buffer_followups([{"schema": SCHEMA, "followup": "deferred-test-approval", "signature": f"deferred:{file}",
+                               "run_id": run_id, "at": _iso(utcnow()), "file": file, "status": status, "reason": reason, "ref": ref}])
+
+
 PERSON_MAX_MINUTES = 10.0
 
 

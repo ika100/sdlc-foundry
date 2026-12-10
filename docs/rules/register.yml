@@ -3,8 +3,8 @@
 # `cplat platform rules check` validates all of it.
 schema: 1
 baseline:
-  commit: "cc146c969ee01b1c85c36786f5c677b7abb79bdd"
-  prompt_bytes: 422269
+  commit: "9c4856aee0dacae93a79320525f404baea341523"
+  prompt_bytes: 423609
   history:                       # newest last; written only by `cplat platform rules rebaseline`
     - date: "2026-11-12"
       old: 345859
@@ -91,10 +91,15 @@ baseline:
       new: 422269
       reason: "merge of main (#1275, #1320, #1352, #1355) into spec 230: build and quick-task benchmarks on the merged prompts; spec 230's reviewer brief was benchmarked in run 20261208T181422Z-204bd38b (AC-230.2)"
       benchmark_runs: [20261209T161625Z-d67116c8, 20261209T155957Z-da3fc2b8]
+    - date: "2026-12-09"
+      old: 422269
+      new: 423609
+      reason: "spec 239 deferred test approvals merged with main (spec 230, #1352, #1355): build and quick-task benchmarks on the merged prompts"
+      benchmark_runs: [20261209T232438Z-0f6f0d73, 20261209T230725Z-0368ef3f]
 hard:
   acceptance-tests-fixed:
     enforced_by: cplat spec test-diff
-    source: spec 048, spec 165
+    source: spec 048, spec 165, spec 239
   conflicts-not-resolved-by-hand:
     enforced_by: cplat component build merge
     source: ADR-023
