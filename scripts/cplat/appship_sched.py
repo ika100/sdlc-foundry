@@ -272,6 +272,9 @@ def check_session(gitops_dir: Path, repo_id: str, sh: dict | None) -> str | None
     if proc and appship_proc.alive(proc.get("pid")):
         return None
     starts = int(proc.get("starts") or 0)
+    if proc and (refused := appship_proc.refusal(Path(e["clone"]), proc.get("started"))):   # #1371: a restart refuses again
+        escalate_repo(gitops_dir, repo_id, f"{refused} (see {proc.get('log')})", "environment")
+        return f"{repo_id}: escalated ({refused})"
     if starts < appship_proc.MAX_STARTS:
         new = launch(gitops_dir, repo_id, starts + 1)
         return (f"{repo_id}: ship session started again (pid {new['pid']}, log {new['log']})" if proc

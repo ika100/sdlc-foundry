@@ -3,15 +3,17 @@
 FROM --platform=$BUILDPLATFORM golang:{{ go_version }} AS builder
 WORKDIR /src
 
+# The module and build caches are BuildKit cache mounts: a changed go.mod downloads only what is new (#1374).
 COPY go.mod go.sum* ./
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
 
 COPY . .
 # VERSION is the git tag (v1.2.3) in CI, "dev" locally; injected via ldflags (ADR-012).
 ARG VERSION=dev
 ARG TARGETOS
 ARG TARGETARCH
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
     -ldflags "-s -w -X main.Version=${VERSION}" \
     -o /out/{{ project_name }} ./cmd/{{ project_name }}
 

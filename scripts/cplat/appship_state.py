@@ -173,7 +173,8 @@ def services(repo: Path) -> list[str]:
 
 def resolve_context(repo: Path, context: str | None) -> str:
     refusal = PlatformError("no kube context for the product's cluster",
-                            hint="pass --context <name> or select it: kubectl config use-context <name>")
+                            hint="pass --context <name> or select it: kubectl config use-context <name>; "
+                                 "no cluster yet: devbox run cluster-up starts the local one")
     ctx = context
     if not ctx:
         cur = run(["kubectl", "config", "current-context"], check=False)
@@ -204,7 +205,7 @@ UNTIL = ("repos",)
 
 
 def start(repo: Path, ref: str, max_: int | None = None, context: str | None = None,
-          budget_options: list[str] | dict | None = None, until: str | None = None) -> dict:
+          budget_options: list[str] | dict | None = None, until: str | None = None, preflight: bool = True) -> dict:
     import shapecmd
     options = budget.parse_options(budget_options)
     try:
@@ -226,6 +227,11 @@ def start(repo: Path, ref: str, max_: int | None = None, context: str | None = N
     if st and st["spec"] != sp.id and st["phase"] != "done" and not st.get("escalated"):
         raise PlatformError(f"another product ship run is in progress: {st['spec']} (phase {st['phase']})",
                             hint="finish it with `cplat system ship finish`")
+    if preflight and plan_path(repo, sp.id).is_file():      # #1371: every repo's setup at once, before any repo starts
+        import appship_preflight
+        if appship_preflight.enabled() and (found := appship_preflight.problems(repo, sp.id)):
+            raise PlatformError(f"preflight: {len(found)} problem(s) before any repo starts:\n" + "\n".join(f"  {ln}" for ln in found),
+                                hint=f"fix them, then run the start again (skip the check: --no-preflight or {appship_preflight.SWITCH}=0)")
     origin = slug(repo)
     if st and st["spec"] == sp.id:
         if st.get("escalated"):                # spec 087: a resumed escalated run is a new run

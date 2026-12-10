@@ -2,9 +2,10 @@
 
 Run in the gitops-app repo (`--repo DIR`, default `.`). State: <git dir>/cplat-app-ship.json (never committed).
 
-  cplat system ship start <spec> [--max N] [--context C] [--budget KEY=VALUE] [--until repos]
+  cplat system ship start <spec> [--max N] [--context C] [--budget KEY=VALUE] [--until repos] [--no-preflight]
                                                            refuse or begin/resume; prints phase, repo table and the next step
-                                                           (--until repos: stop done after the repos, before land; no cluster)
+                                                           (--until repos: stop done after the repos, before land; no cluster;
+                                                           #1371: first every repo's secrets, clone trust and package token)
   cplat system ship status [--json]                        the state and what the scheduler does next
   cplat system ship phase <plan|publish|repos|complete|done>
   cplat system ship publish [--timeout S]                  spec and plan on main: PR merged on green checks (nothing to do when they are)
@@ -317,6 +318,7 @@ def complete(repo: Path, timeout: float) -> tuple[bool, list[str]]:
     if appship_joint.needs_land(st):
         raise PlatformError(f"the dev PR {st['joint_pr']} has not landed yet", hint="cplat system ship land")
     _guard_clean(repo, [])
+    plan_stale = _plan_older_than_spec(repo, sid)   # before the done commit touches both
     branch = f"docs/done-{sid}"
     _switch(repo, branch)
     sp = specmod.find(repo, sid)
@@ -347,7 +349,16 @@ def complete(repo: Path, timeout: float) -> tuple[bool, list[str]]:
     state.set_phase(repo, "done")
     st = state.require_state(repo)
     runs.set_section(st.get("run_id"), "decisions", appship_report.decision_count(st))   # spec 141 (AC-141.3)
-    return True, appship_report.final_report(st, str(sp.meta.get("title") or sid), steps)
+    return True, appship_report.final_report(st, str(sp.meta.get("title") or sid), steps, plan_stale)
+
+
+def _plan_older_than_spec(repo: Path, sid: str) -> bool:
+    """#1370: the spec was committed after the plan (an amendment mid-run), so the plan's human steps may be out of date."""
+    def last(path: str) -> int:
+        out = run(["git", "log", "-1", "--format=%ct", "--", path], cwd=repo, check=False).stdout.strip()
+        return int(out) if out.isdigit() else 0
+    plan = last(f"docs/plan/{sid}.md")
+    return bool(plan) and last(f"docs/specs/{sid}/spec.md") > plan
 
 
 # ---------------- CLI ----------------
@@ -397,6 +408,7 @@ def main(argv: list[str]) -> int:
                    help="replace a limit of the product's budget (ship defaults times the plan's repos; spec 102)")
     p.add_argument("--until", choices=state.UNTIL, default=None,
                    help="stop the run done after every repo passed, before land: no cluster needed (benchmarks, spec 156)")
+    p.add_argument("--no-preflight", action="store_true", help="skip the per-repo setup check (secrets, trust, package token; #1371)")
     p = sub.add_parser("status")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("phase")
@@ -474,7 +486,7 @@ def main(argv: list[str]) -> int:
         say(lines)
         return code
     if ns.cmd == "start":
-        st = state.start(repo, ns.spec, ns.max, ns.context, ns.budget, ns.until)
+        st = state.start(repo, ns.spec, ns.max, ns.context, ns.budget, ns.until, preflight=not ns.no_preflight)
         show(st)
         if st.get("joint") is False:
             import appship_joint

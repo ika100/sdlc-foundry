@@ -66,6 +66,8 @@ jobs:
         with:
           enable-cache: true
       - run: devbox run quality
+        env:
+          PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}   # private GitHub Packages (.mvn/settings.xml); empty when unset
 
   test:
     name: test (mvn verify + JaCoCo)
@@ -79,6 +81,8 @@ jobs:
         with:
           enable-cache: true
       - run: devbox run test
+        env:
+          PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}   # private GitHub Packages (.mvn/settings.xml); empty when unset
 
   security:
     name: security (OWASP dependency-check + detect-secrets)
@@ -95,6 +99,7 @@ jobs:
         if: needs.changes.outputs.code != 'false'
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}   # private GitHub Packages (.mvn/settings.xml); empty when unset
       - name: detect-secrets only (the change touches only docs/** and CHANGELOG.md)
         if: needs.changes.outputs.code == 'false'
         run: devbox run secrets-scan
@@ -121,6 +126,8 @@ jobs:
           enable-cache: true
       - run: devbox run ci-extra
         if: steps.recipe.outputs.defined == 'true'
+        env:
+          PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}   # private GitHub Packages (.mvn/settings.xml); empty when unset
 
   main-ci:
     name: main-ci (main's ci run on the tagged commit passed)
