@@ -1,7 +1,7 @@
 ---
 spec_id: 248-every-component-belongs-to-one-system
 title: Every component belongs to one system, one system per repo
-status: draft
+status: approved
 priority: P1
 shape: platform
 explored: true
@@ -113,3 +113,4 @@ The picture shows the target repo model. The highlighted parts are what this spe
 
 - 2026-12-10 created
 - 2026-12-10 priority P1 proposed: P1: normal bug or feature
+- 2026-12-10 approved
