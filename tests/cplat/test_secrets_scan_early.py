@@ -120,16 +120,16 @@ def test_secrets_baseline_stages_the_baseline_and_prints_what_it_added(shape, tm
     fake = bin_ / "detect-secrets"
     fake.write_text(FAKE_SCAN)
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
-    repo = tmp_path / "r"
-    repo.mkdir()
+    work = tmp_path / "r"
+    work.mkdir()
     git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
-    subprocess.run([*git, "init", "-q"], cwd=repo, check=True)
-    (repo / ".secrets.baseline.json").write_text('{"filters_used": [{"path": "is_line_allowlisted"}], "results": {}}\n')
-    subprocess.run([*git, "add", "-A"], cwd=repo, check=True)
-    subprocess.run([*git, "commit", "-qm", "i"], cwd=repo, check=True)
+    subprocess.run([*git, "init", "-q"], cwd=work, check=True)
+    (work / ".secrets.baseline.json").write_text('{"filters_used": [{"path": "is_line_allowlisted"}], "results": {}}\n')
+    subprocess.run([*git, "add", "-A"], cwd=work, check=True)
+    subprocess.run([*git, "commit", "-qm", "i"], cwd=work, check=True)
     envv = {**os.environ, "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}"}
-    p = subprocess.run(["sh", "-c", cmd], cwd=repo, env=envv, capture_output=True, text=True)
+    p = subprocess.run(["sh", "-c", cmd], cwd=work, env=envv, capture_output=True, text=True)
     assert p.returncode == 0, p.stderr
     assert "tests/test_db.py:3 (Basic Auth Credentials)" in p.stdout
-    staged = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=repo, capture_output=True, text=True).stdout
+    staged = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=work, capture_output=True, text=True).stdout
     assert ".secrets.baseline.json" in staged.split()
