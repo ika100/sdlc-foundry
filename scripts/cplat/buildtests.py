@@ -8,7 +8,9 @@
 Prints exactly one line: `cplat quiet test-fast -- <the task's test files>` in the shape's runner form, or for `--load`
 `cplat quiet test-fast --repeat 3 -- <files>`; a load run with nothing to repeat prints `none: <reason>`. `--red` prints
 `cplat quiet test-fast --red [--spec <spec>] -- <the trace's test files>` (spec 205; `--spec` for a spec amended after a
-build, AC-205.8), or `none: <reason>` where test-fast runs no pytest. `--restore` (#1316) puts every tracked test file
+build, AC-205.8), or `none: <reason>` where test-fast runs no pytest; before it, in every shape, one
+`<file>: test error — import '<spec>' resolves to <path>, …` line per relative import of an acceptance test or its local
+helper that can never resolve (#1383, `red_imports`). `--restore` (#1316) puts every tracked test file
 (the repo's test globs) with uncommitted changes back to HEAD and prints `restored: <files>` or `none: <reason>`: a
 tester's edits are discarded in a run whose allowlist refuses `git restore`, and no other file is touched.
 """
@@ -124,8 +126,10 @@ def build_tests(root: Path, ref: str, task: str | None, load: bool, base: str | 
 
     if red:
         import quiet_red
+        import red_imports
         import red_scope
         doc["red"] = True
+        doc["imports"] = [b.line() for b in red_imports.for_spec(root, sp)]     # #1383: in every shape
         doc["amended"] = red_scope.amended(sp)
         doc["partial"] = red_scope.partly_delivered(sp)
         if not quiet_red.runs_pytest(root):
@@ -198,5 +202,8 @@ def main(argv: list[str]) -> int:
                                                else f"none: {doc['reason']}"))
         return 0
     doc = build_tests(root, ns.spec, ns.task, ns.load, ns.base, ns.red)
+    if not ns.json:
+        for line in doc.get("imports") or []:      # #1383: wrong failures the test run cannot show (a helper hides them)
+            print(line)
     print(json.dumps(doc) if ns.json else (doc["command"] or f"none: {doc['reason']}"))
     return 0

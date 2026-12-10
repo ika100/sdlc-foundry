@@ -84,10 +84,15 @@ def _parse(value: str, active: list[str]) -> str:
 
 
 def _red_gate(repo: Path, sp) -> None:
-    """Spec 205: in a pytest repo the tests freeze only after a red check that exited 0 on their current content."""
+    """Spec 205: in a pytest repo the tests freeze only after a red check that exited 0 on their current content. #1383: in
+    every shape they never freeze with a relative import that cannot resolve."""
     import buildtests
     import quiet_red
     doc = buildtests.build_tests(repo, sp.id, None, False, None, red=True)
+    if doc.get("imports"):                         # #1383: in every shape, also where test-fast runs no pytest
+        raise PlatformError("an acceptance test imports a path that can never resolve, so it can never pass:\n  "
+                            + "\n  ".join(doc["imports"]),
+                            hint="send these `test error` lines back to the tester (Acceptance mode), then record the review again")
     if not doc["command"]:
         return
     refusal = PlatformError("the red check has not passed on the current acceptance tests",

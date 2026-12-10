@@ -2870,6 +2870,12 @@ def main(argv: list[str]) -> int:
                   "comes back after the resume", file=sys.stderr)
             print("  fix: suggest the decision itself (suggested: <what to do>); file an issue as a separate step", file=sys.stderr)
             return 2
+        import escalate_testdiff                # #1383: a test change test-diff accepts needs no stop
+        if (ns.cause or "") not in escalate_testdiff.SKIP_CAUSES and \
+                (refusal := escalate_testdiff.judge(repo, " ".join([*ns.reason, *(ns.question or [])]))):
+            print("ERROR: " + refusal[0], file=sys.stderr)
+            print("\n".join(refusal[1:]), file=sys.stderr)
+            return 1
         evidence = ""
         if ns.evidence_file:
             try:
