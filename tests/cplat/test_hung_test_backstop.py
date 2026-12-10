@@ -66,14 +66,18 @@ def nested(tmp_path, files, *args, limit=LIMIT, grace=GRACE, env_extra=None, tim
         (tmp_path / name).write_text(text)
     (tmp_path / "pytest.ini").write_text("[pytest]\nmarkers =\n    timeout: a per-test limit of some other tool\n")
     (tmp_path / "short_limit.py").write_text(
-        f"import platform_test_limit\nplatform_test_limit.LIMIT_S = {limit}\nplatform_test_limit.GRACE_S = {grace}\n")
+        f"import platform_test_limit\nplatform_test_limit.LIMIT_S = {limit}\nplatform_test_limit.GRACE_S = {grace}\n"
+        "import sys\nsys.stderr.write(f'shim: {platform_test_limit.__file__}\\n')\n")
     env = {k: v for k, v in os.environ.items()
            if k not in ("PYTEST_ADDOPTS", "PYTEST_CURRENT_TEST", "PYTEST_XDIST_WORKER", "PYTEST_TIMEOUT")}
     env["PYTHONPATH"] = os.pathsep.join([str(PLUGIN.parent), str(tmp_path)])
     env.update(env_extra or {})
     start = time.monotonic()
-    p = subprocess.run([sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-p", "short_limit", "-p", "platform_test_limit",
-                        *args], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=timeout)
+    try:
+        p = subprocess.run([sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-p", "short_limit", "-p", "platform_test_limit",
+                            *args], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        raise AssertionError(f"the nested run did not end in {timeout} s; out: {e.stdout!r} err: {e.stderr!r}") from None
     return p, time.monotonic() - start
 
 
@@ -123,6 +127,7 @@ def test_a_test_with_its_own_limit_gets_the_backstop_after_it_and_records_it(tmp
     limits = tmp_path / "run.limits"
     p, _ = nested(tmp_path, {"test_marked.py": marked}, "-q", env_extra={"PLATFORM_TEST_LIMITS_FILE": str(limits)})
     assert p.returncode == 0 and "2 passed" in p.stdout, p.stdout + p.stderr
+    assert limits.is_file(), p.stderr
     assert limits.read_text().splitlines() == [f"limit {10 + GRACE} test_marked.py::test_slow_but_allowed",
                                                "limit 0 test_marked.py::test_no_limit"]
 
