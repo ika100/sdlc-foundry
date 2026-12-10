@@ -9,10 +9,6 @@ import re
 import pytest
 
 import cplat
-import sysrelease  # noqa: F401  (loaded with the file: cplat imports these lazily, and a later import may read another
-import sysrelease_driver  # noqa: F401  checkout's files on a shared CI runner, #1384)
-import sysrelease_followup  # noqa: F401
-import sysrelease_wait  # noqa: F401
 from support237 import COMMIT, World, mod, now, step, wait_clock
 
 RESULTS = ("DONE:", "STOPPED:", "WAIT:", "TIMEOUT:")

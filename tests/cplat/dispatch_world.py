@@ -447,12 +447,16 @@ class World:
         self.now = when
 
     def _patch_clock(self):
+        """The fake clock, and (#1395) no platform checkout of the launcher: after `restart` a fresh `dispatch_platform` has
+        the real LAUNCHER again (the conftest patched the old module), and a unit start would move the checkout the suite
+        runs from to origin/main when it is detached and behind (CI's pull-request merge commit)."""
         for name in ("dispatch_state", "notify"):
             try:
                 mod = importlib.import_module(name)
             except ImportError:
                 continue
             self.mp.setattr(mod, "now", lambda: self.now, raising=False)
+        self.mp.setattr(importlib.import_module("dispatch_platform"), "LAUNCHER", None)
 
     def restart(self):
         """A killed dispatcher keeps nothing in memory: every `dispatch*` module is imported afresh by the next command.

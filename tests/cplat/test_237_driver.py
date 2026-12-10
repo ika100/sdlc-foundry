@@ -6,11 +6,6 @@ checks that no command ran outside its own component's clone. The whole file run
 """
 import pytest
 
-import sysrelease  # noqa: F401  (loaded with the file: cplat imports these lazily, and a later import may read another
-import sysrelease_driver  # noqa: F401  checkout's files on a shared CI runner, #1384)
-import sysrelease_followup  # noqa: F401
-import sysrelease_wait  # noqa: F401
-
 from support237 import COMMIT, Fake, World, kind, mod, norm
 
 BEFORE_TAG = ["target", "gates", "wait-commit"]
