@@ -118,7 +118,7 @@ def test_secrets_baseline_stages_the_baseline_and_prints_what_it_added(shape, tm
     bin_ = tmp_path / "bin"
     bin_.mkdir()
     fake = bin_ / "detect-secrets"
-    fake.write_text(FAKE_SCAN)
+    fake.write_text(with_prelude(FAKE_SCAN))
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     work = tmp_path / "r"
     work.mkdir()
