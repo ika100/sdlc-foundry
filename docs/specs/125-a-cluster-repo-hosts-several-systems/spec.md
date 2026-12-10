@@ -41,7 +41,7 @@ This spec adds a **cluster repo**: a gitops repo per cluster, made from a new te
 ### Checks
 
 - **AC-125.10** Given `devbox run check` (also a CI job of the cluster repo, reading the systems with a read-only token), when it runs, then for every registered system it reads `system.yaml` from the system repo's `main`, works out the operators the system needs (an in-cluster resource instance of a type in the platform's `OPERATOR_OF_TYPE`; `external-secrets` when any component declares `secrets`, `secretRefs` or the system has an external resource; `kyverno` when an environment has `policy`), and fails with one line per gap naming the system, the environment and the missing operator.
-- **AC-125.11** Given a registered system with an environment that does not set `operators: owner`, when the check runs, then it fails naming the system, the environment and the edit (`environments.<env>.operators: owner` in `<repo>`), because the system would install operators itself; a system repo that cannot be read fails naming the repo and the token it needs.
+- ~~**AC-125.11**~~ superseded by AC-247.2 on 2026-12-10: Given a registered system with an environment that does not set `operators: owner`, when the check runs, then it fails naming the system, the environment and the edit (`environments.<env>.operators: owner` in `<repo>`), because the system would install operators itself; a system repo that cannot be read fails naming the repo and the token it needs.
 - **AC-125.12** Given a registered system whose `.copier-answers.yml` records a platform release other than the cluster repo's, when the check runs, then it prints a warning naming the system and both releases but does not fail; given all systems pass, it prints one line per system with its name, repo and needed operators, and exits 0.
 - **AC-125.13** Given `/platform:doctor` in a cluster repo with a kube context, when it runs, then for each listed operator it shows the installed and the expected (table) version and warns when one is missing or differs, and it shows each registered system's application with its sync and health state.
 
@@ -85,3 +85,4 @@ This spec adds a **cluster repo**: a gitops repo per cluster, made from a new te
 - 2026-10-27 building
 - 2026-10-27 done
 - 2026-11-15 AC-125.2, AC-125.5 and AC-125.9 superseded by AC-201.1, AC-201.3 and AC-201.6 (spec 201: one cluster repo places environments on several clusters)
+- 2026-12-10 AC-125.11 superseded by AC-247.2 (spec 247): the check names `/platform:update --migrate` for a registered system that still installs operators or is below 6.0

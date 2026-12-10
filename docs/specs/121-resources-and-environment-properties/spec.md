@@ -58,7 +58,7 @@ This spec is an additive 5.x extension of spec 114, which stays as approved. It 
 
 ### Environment properties and operators
 
-- **AC-121.17** Given an environment that is not opted out (AC-121.18), when the system is rendered, then operators are installed only for what the system uses on that environment's cluster:
+- ~~**AC-121.17**~~ superseded by AC-247.1 on 2026-12-10: Given an environment that is not opted out (AC-121.18), when the system is rendered, then operators are installed only for what the system uses on that environment's cluster:
   - CloudNativePG for an in-cluster database;
   - SeaweedFS for an in-cluster bucket;
   - NATS and NACK for an in-cluster broker;
@@ -67,7 +67,7 @@ This spec is an additive 5.x extension of spec 114, which stays as approved. It 
   - plus the operators of the environment's other properties (External Secrets, Kyverno, LGTM).
 
   Each one is a platform-rendered Argo CD application per cluster, pinned to the release's table version. Upgrading the platform release moves those pins, and an operator that nothing on the cluster needs any more is not rendered.
-- **AC-121.18** Given `environments.<env>.operators: owner`, when the system is rendered, then no operator application is rendered for that environment. `/platform:doctor` still checks that environment's cluster as in AC-121.19. Any other value of `operators` fails the render naming `owner` as the only value.
+- ~~**AC-121.18**~~ superseded by AC-247.1 on 2026-12-10: Given `environments.<env>.operators: owner`, when the system is rendered, then no operator application is rendered for that environment. `/platform:doctor` still checks that environment's cluster as in AC-121.19. Any other value of `operators` fails the render naming `owner` as the only value.
 - **AC-121.19** Given `/platform:doctor` with access to an environment's cluster, when it runs, then it lists each operator that environment needs (AC-121.17) with the expected (table) version, the installed version and its CRD versions. It marks each one `ok`, `missing`, `older` or `newer`, and exits non-zero when any is `missing`, or `older` by a major version.
 - **AC-121.20** Given environments on separate clusters, when an operator's pin changes, then it moves on dev's cluster first. Staging's and prod's clusters follow by the rule of AC-121.7 and AC-121.8, each after the earlier cluster's operator is healthy and the smoke tests of every component instance there are green.
 - **AC-121.21** Given environments that share one cluster (as on the local cluster), when an operator's pin changes, then the operator is upgraded once, at the step of the earliest environment on that cluster. The smoke tests of every environment on that cluster are then run, and `/platform:doctor` notes that the environments share the operator.
@@ -125,3 +125,4 @@ This spec is an additive 5.x extension of spec 114, which stays as approved. It 
 - 2026-10-28 building
 - 2026-10-28 done
 - 2026-11-12 AC-121.24 superseded by AC-191.6 (spec 191): the release gate's upgrade e2e keeps the platform update part; the Postgres major drill moves to its own nightly job (AC-191.7)
+- 2026-12-10 AC-121.17 and AC-121.18 superseded by AC-247.1 (spec 247): from 6.0 a system repo renders no operators and has no `operators: owner` opt-out; the cluster repo installs them

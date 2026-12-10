@@ -33,7 +33,7 @@ platform could have acted itself:
 - **AC-142.1** Given a request to make a component reachable (`/component:set <c> --expose`, or the user asks for it in
   words), when the PR is opened and its CI is green, then it is merged without a further question, as the PRs of
   `/component:add` are; `--no-merge` keeps the old behaviour.
-- **AC-142.2** Given a local cluster made with `devbox run cluster-up` (context `k3d-<system>-local`) and a merged gitops
+- ~~**AC-142.2**~~ superseded by AC-247.4 on 2026-12-10: Given a local cluster made with `devbox run cluster-up` (context `k3d-<system>-local`) and a merged gitops
   change that adds an operator under `operators/apps/`, when `/system:ship` (or the command that merged it) continues, then
   it pulls `main` and applies the operators itself (the `bootstrap` recipe), without asking the user; for any other
   context it stops and asks as today.
@@ -64,3 +64,4 @@ platform could have acted itself:
 - 2026-11-05 approved
 - 2026-11-14 building: built in #466
 - 2026-11-14 done: unverified: built in #466 (checked 2026-11-14); no verification.md
+- 2026-12-10 AC-142.2 superseded by AC-247.4 (spec 247): from 6.0 a system renders no operators, so ship never applies them; the cluster repo installs them
