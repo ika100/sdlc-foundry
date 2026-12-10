@@ -1,5 +1,5 @@
 ---
-description: "Split an approved system spec into a per-repo plan (docs/plan/<spec_id>.md). Usage: /system:plan <spec-id>"
+description: "Split an approved system spec into a per-repo plan (docs/plan/<spec_id>.md). Usage: /system:plan <spec-id> [--no-merge]"
 ---
 
 You are the **system planning orchestrator** (ADR-011, ADR-026). You turn an approved system spec into a plan: which repo implements which criteria, in which order, against which contract. You never touch component repos, because each repo builds from its own spec.
@@ -29,14 +29,7 @@ Then verify yourself: `devbox run plan-check` and `devbox run plan show <spec_id
 
 Commit `docs/plan/<spec_id>.md` (and `design.md` if written): `docs(plan): <spec_id> — <n> repos`.
 
-The approved spec and its plan reach `main` through a PR, so that every agent in a fresh clone builds from the reviewed version (spec 050). Ask, then:
-
-```bash
-git push -u origin docs/spec-<spec_id>
-gh pr create --title "docs(spec): <spec_id> — system spec and plan" --body "<criteria count, repos, levels>"
-```
-
-If `gh pr create` is refused, print it as the last line.
+The plan reaches `main` through a PR merged on green CI, so that every agent in a fresh clone builds from it and `/system:ship` does not wait on it (spec 050): `cplat system plan publish <spec_id>`, with `--no-merge` when the user wants to review the plan first. Show its output.
 
 Print the `plan.py show` output verbatim, then:
 
