@@ -61,7 +61,9 @@ def test_every_maven_job_gets_the_secret_on_its_step_only(kind, request):
     for job in MAVEN_JOBS:
         body = ci["jobs"][job]
         assert "PACKAGES_READ_TOKEN" not in str(body.get("env", "")), job
-        runs = [s for s in body["steps"] if str(s.get("run", "")).startswith("devbox run ")]
+        # #1375: a docs-only pull request's `devbox run secrets-scan` runs no Maven and gets no token
+        runs = [s for s in body["steps"] if str(s.get("run", "")).startswith("devbox run ")
+                and s.get("if") != "needs.changes.outputs.code == 'false'"]
         assert runs, job
         for s in runs:
             assert s.get("env", {}).get("PACKAGES_READ_TOKEN") == TOKEN, (job, s["run"])

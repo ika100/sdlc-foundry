@@ -303,6 +303,10 @@ The command `/component:release` runs `cplat component release gates --commit <s
 
 Then the command prints `gates: reused CI run <url> on <short sha>` and runs no gate locally. Otherwise it prints `gates: run locally (<reason>)` and the gates run as before. A run still in progress is waited for. For this, [component](GLOSSARY.md#component) CI in the service and web templates builds the image next to the gates and tags it only after every gate passed. Repos get that through `/platform:update`.
 
+The tag's own CI run doesn't run the gates again. Its `main-ci` job checks that main's ci run on the tagged commit passed (`quality`, `test` and `security` included). Only then does the release job run: `release-image` re-tags the tested image, and a library's `publish` uploads the package. A tag on a commit that main never built and passed publishes nothing.
+
+A pull request that changes only `docs/**` and `CHANGELOG.md`, such as a spec, plan or a library's CHANGELOG follow-up, runs only `pr-title`, `spec-check` and the secrets scan. Its other code jobs report skipped, which counts as passed for required checks and for `cplat pr wait` ([ADR-151](adr/151-docs-only-prs-and-tags-run-no-code-gates.md)).
+
 ## Budgets and repeated failures
 
 Every unattended run tree shares one budget ([ADR-043](adr/043-one-budget-per-run-tree.md)): wall-clock minutes, agent invocations (sessions and subagents), CI reruns and estimated cost. The outermost run owns it (`cplat headless`, `/system:ship`, or a ship or build started by hand); every ship, build and CI wait below it counts against the same budget.

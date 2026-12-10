@@ -101,7 +101,7 @@ CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` 
 
 ## Releasing the package
 
-The release tag is the version (platform ADR-125): `{{ namespace }}.csproj` keeps the development version `0.0.0-dev`, and `/component:release` tags the tested commit `vX.Y.Z` and writes the CHANGELOG. The tag starts the `publish` job in CI after every gate of that run passed: it runs `devbox run publish vX.Y.Z`, which packs the commit as `{{ namespace }}` version `X.Y.Z` and pushes it to GitHub Packages at `https://nuget.pkg.github.com/{{ github_org | lower }}/index.json` with the job's `GITHUB_TOKEN` (`packages: write`). It refuses a tag on another commit or a work tree with changes, and a rerun of a published version changes nothing. `devbox run publish vX.Y.Z --dry-run` checks and packs without pushing.
+The release tag is the version (platform ADR-125): `{{ namespace }}.csproj` keeps the development version `0.0.0-dev`, and `/component:release` tags the tested commit `vX.Y.Z` and writes the CHANGELOG. The tag starts the `publish` job in CI once main's ci run on that commit passed every gate (`main-ci`): it runs `devbox run publish vX.Y.Z`, which packs the commit as `{{ namespace }}` version `X.Y.Z` and pushes it to GitHub Packages at `https://nuget.pkg.github.com/{{ github_org | lower }}/index.json` with the job's `GITHUB_TOKEN` (`packages: write`). It refuses a tag on another commit or a work tree with changes, and a rerun of a published version changes nothing. `devbox run publish vX.Y.Z --dry-run` checks and packs without pushing.
 
 Another repo uses a released version like this:
 

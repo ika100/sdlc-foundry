@@ -51,7 +51,7 @@ A feature starts with a spec, not code ([ADR-026](https://github.com/ika100/sdlc
 
 ## Releasing the package
 
-`/component:release` tags `main`'s head `vX.Y.Z`. The tag's CI run repeats the gates, then its `publish` job runs `devbox run publish vX.Y.Z` ([ADR-125](https://github.com/ika100/sdlc-foundry/blob/main/docs/adr/125-library-releases-publish-to-github-on-the-tag.md)): it builds `dist/{{ project_name | replace('-', '_') }}-X.Y.Z-py3-none-any.whl` and `dist/{{ project_name | replace('-', '_') }}-X.Y.Z.tar.gz`, fails before uploading anything when their version is not the tag's (the version comes from the tag), and attaches both to the GitHub release `vX.Y.Z`, which it creates when missing. A rerun replaces the files. `devbox run publish vX.Y.Z --dry-run` builds and checks locally without touching GitHub.
+`/component:release` tags `main`'s head `vX.Y.Z`. The tag's CI run checks that main's ci run on that commit passed every gate (`main-ci`), then its `publish` job runs `devbox run publish vX.Y.Z` ([ADR-125](https://github.com/ika100/sdlc-foundry/blob/main/docs/adr/125-library-releases-publish-to-github-on-the-tag.md)): it builds `dist/{{ project_name | replace('-', '_') }}-X.Y.Z-py3-none-any.whl` and `dist/{{ project_name | replace('-', '_') }}-X.Y.Z.tar.gz`, fails before uploading anything when their version is not the tag's (the version comes from the tag), and attaches both to the GitHub release `vX.Y.Z`, which it creates when missing. A rerun replaces the files. `devbox run publish vX.Y.Z --dry-run` builds and checks locally without touching GitHub.
 
 Another repo installs a released version by adding one of these to `dependencies` in its `pyproject.toml` (then its own `devbox run` recipes sync it):
 

@@ -27,6 +27,8 @@ GitHub Free gives every owner the GitHub Packages registries for npm, Maven and 
    and one step `devbox run publish "$GITHUB_REF_NAME"` with `GITHUB_TOKEN` (as `GH_TOKEN`, and `NODE_AUTH_TOKEN` for npm).
    The workflow's default permission stays `contents: read`; `publish` is the only job with a write permission (table
    above). `main` builds publish nothing. `/component:release` is unchanged: it tags, the tag's run publishes.
+   *Amended by [ADR-151](151-docs-only-prs-and-tags-run-no-code-gates.md) (#1375): `publish` needs `main-ci`, which checks
+   that main's ci run on the tagged commit passed every gate, instead of running the gates again on the tag.*
 3. **One recipe, three callers.** `devbox run publish vX.Y.Z [--dry-run]` (a template script, `scripts/publish.sh`) builds
    the package, checks the version, and uploads; `--dry-run` stops after the check and prints what it would upload. CI, a
    person and the platform's template smoke test run the same code.
