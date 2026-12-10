@@ -10,11 +10,16 @@ Public API:
   cplat validate plan [--base REF] [--full] [--risk low|medium|high] [--json]
   cplat validate run  [--base REF] [--full] [--risk ...]            exit 0 green, 1 red
   cplat validate final --check NAME passed|failed                   exit 0
+  secrets_scan(root) -> (rc, text, log) | None   the repo's `secrets-scan` recipe, quietly (also used by `cplat spec mutate --write`)
 
 Rules, the first match decides (deterministic, no model): full, mandatory:<category>, docs-only, mapped, no rule. An
 agent's risk level can only add checks. Evidence of passed checks lives in `<git common dir>/cplat-evidence/<check>.json`
 (`{inputs, result, run_id, at}`), never pushed; equal inputs and `passed` make a check `reused`. The final gate
 (`devbox run ci`) is not planned here and always runs whole. Recording never raises into a caller.
+
+A red check stops the run, but the repo's `secrets-scan` (part of `security`) still runs when `security` was planned: a
+task whose acceptance tests are red until a later task lands then still finds a detect-secrets hit in the files it wrote,
+instead of at the final gate.
 """
 from __future__ import annotations
 
@@ -135,12 +140,17 @@ def _read_text(root: Path, rel: str) -> str:
 
 # ---------------- the checks of the repo ----------------
 
-def discover(root: Path) -> list[dict]:
-    """The checks of `devbox run ci` by name, each with the devbox script that runs it."""
+def devbox_scripts(root: Path) -> dict:
     try:
         scripts = json.loads((root / "devbox.json").read_text()).get("shell", {}).get("scripts", {}) or {}
-    except (OSError, ValueError):
+    except (OSError, ValueError, AttributeError):
         scripts = {}
+    return scripts if isinstance(scripts, dict) else {}
+
+
+def discover(root: Path) -> list[dict]:
+    """The checks of `devbox run ci` by name, each with the devbox script that runs it."""
+    scripts = devbox_scripts(root)
     test = "test-fast" if "test-fast" in scripts else ("test" if "test" in scripts else None)
     found = {"lint": "lint" if "lint" in scripts else None, "typecheck": "typecheck" if "typecheck" in scripts else None,
              "test": test, "acceptance": test, "security": "security" if "security" in scripts else None,
@@ -435,6 +445,34 @@ def _run_check(root: Path, entry: dict) -> tuple[int, str, Path]:
     return rc, log.read_text(errors="replace"), log
 
 
+def secrets_scan(root: Path) -> tuple[int, str, Path] | None:
+    """The repo's `secrets-scan` recipe (the detect-secrets part of `security`, as CI runs it), quietly; None without one."""
+    if "secrets-scan" not in devbox_scripts(root):
+        return None
+    return _run_check(root, {"name": "secrets-scan", "script": "secrets-scan", "targets": None})
+
+
+SECRETS_FIX = ("write the value without credentials (e.g. postgresql://localhost/db), or for a false positive run "
+               "`devbox run secrets-baseline` (it stages the baseline) and mark the entry \"is_secret\": false")
+
+
+def scan_after_red(root: Path, p: dict, red: str) -> None:
+    """A red `red` check stopped the run: still run the secrets scan when `security` was planned and is now not started."""
+    sec = next((c for c in p["checks"] if c["name"] == "security"), None)
+    if not sec or sec["decision"] != "not started":
+        return
+    res = secrets_scan(root)
+    if res is None:
+        return
+    rc, text, log = res
+    sec["reason"] += f"; its secrets-scan ran anyway: {'passed' if rc == 0 else 'failed'}"
+    if rc == 0:
+        print(f"ok: secrets-scan (runs although {red} was red; the rest of security did not start, log: {log})")
+    else:
+        print("\n".join([f"FAILED (exit {rc}): secrets-scan (runs although {red} was red, so a hit is found in the task "
+                         f"that wrote it; log: {log})", f"  fix: {SECRETS_FIX}", *text.splitlines()[-TAIL:]]))
+
+
 def execute(root: Path, p: dict) -> int:
     rid = runs.current(root)
     results: dict[str, str] = {}
@@ -474,6 +512,7 @@ def execute(root: Path, p: dict) -> int:
             for later in p["checks"][p["checks"].index(e) + 1:]:   # never started: not a `run`
                 if later["decision"] == "run":
                     later["decision"], later["reason"] = "not started", f"an earlier check ({n}) was red"
+            scan_after_red(root, p, n)
             break
     record_section(root, p)
     print("checks: " + ", ".join(f"{d} {k}" for d, k in counts(p["checks"]).items()))

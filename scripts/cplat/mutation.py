@@ -9,6 +9,10 @@ number changed, a returned value replaced by None). For each mutant the tests th
 `--write` puts them under `## Mutation check (report only)` in the spec's verification.md. The exit code is 0 whatever
 the score; only a broken setup (unknown spec, tests red before any mutation) exits 1. Files are always restored.
 
+`--write` is the last step before verification.md is committed, so it then runs the repo's `secrets-scan` recipe with
+verification.md included (`git add -N` when it is new): a credential-looking URL the reviewer wrote is found here, not at
+the pre-push `ci`. A hit prints `FAILED: secrets-scan` with the fix and exits 1; the mutation score never does.
+
 The whole check keeps to a wall-clock budget (default 90 s, `--budget`, #868): the baseline run and every mutant run count, a
 run never outlasts what is left, and when the budget runs out the check stops and reports a partial score over the mutants it
 tested ("5 of 20 mutants tested in 90 s (time budget)"). Mutants run one after another, not in parallel copies of the tree: a
@@ -211,12 +215,32 @@ def add_parser(sub) -> None:
     p.add_argument("--json", action="store_true")
 
 
+def scan_verification(root: Path, path: Path) -> int:
+    """The repo's secrets scan over its tracked files plus `path` (made known to git with `git add -N` when new); 0 green."""
+    import validate
+    if "secrets-scan" not in validate.devbox_scripts(root):
+        return 0
+    rel = str(path.relative_to(root))
+    if subprocess.run(["git", "ls-files", "--error-unmatch", rel], cwd=root, capture_output=True).returncode != 0:
+        subprocess.run(["git", "add", "-N", rel], cwd=root, capture_output=True)
+    res = validate.secrets_scan(root)
+    if res is None or res[0] == 0:
+        return 0
+    rc, out, log = res
+    print("\n".join([f"FAILED (exit {rc}): secrets-scan before {rel} is committed (log: {log})",
+                     f"  fix: {validate.SECRETS_FIX}; then commit", *out.splitlines()[-validate.TAIL:]]))
+    return 1
+
+
 def main(ns: argparse.Namespace, root: Path) -> int:
     result = mutate(root, ns.id, ns.base, ns.max, ns.budget)
     text = render(result)
+    rc = 0
     if ns.write:
-        write(root, ns.id, text)
+        path = write(root, ns.id, text)
         import runs
         runs.mark(root, "build:image")
     print(json.dumps(result, indent=2) if ns.json else text, end="" if not ns.json else "\n")
-    return 0
+    if ns.write:
+        rc = scan_verification(root, path)
+    return rc

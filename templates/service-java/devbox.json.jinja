@@ -24,7 +24,7 @@
       "quality":      "devbox run lint && devbox run typecheck",
       "audit":        "bash scripts/deps.sh audit",
       "secrets-scan": "bash scripts/gate.sh files secrets-scan . && git ls-files -z | xargs -0 detect-secrets-hook --baseline .secrets.baseline.json --exclude-files 'copier-answers|contract/.*[.]json' --disable-filter detect_secrets.filters.gibberish.should_exclude_secret",
-      "secrets-baseline": "grep -qs is_line_allowlisted .secrets.baseline.json || detect-secrets scan --disable-filter detect_secrets.filters.gibberish.should_exclude_secret > .secrets.baseline.json; detect-secrets scan --baseline .secrets.baseline.json --disable-filter detect_secrets.filters.gibberish.should_exclude_secret",
+      "secrets-baseline": "grep -qs is_line_allowlisted .secrets.baseline.json || detect-secrets scan --disable-filter detect_secrets.filters.gibberish.should_exclude_secret > .secrets.baseline.json; detect-secrets scan --baseline .secrets.baseline.json --disable-filter detect_secrets.filters.gibberish.should_exclude_secret && git add .secrets.baseline.json && echo 'secrets-baseline: staged .secrets.baseline.json, new or moved entries against HEAD:' && git diff --cached -U4 HEAD -- .secrets.baseline.json | awk -F'\"' '/^[+ ] *\"type\":/{t=$4} /^[+ ] *\"filename\": .*,$/{f=$4} /^[+] *\"line_number\":/{n++;sub(/.*: */,\"\");print \"  \" f \":\" $0 \" (\" t \")\"} END{if(!n)print \"  none\"}'",
       "security":     "devbox run audit && devbox run secrets-scan",
       "deps-findings": "bash scripts/deps.sh findings \"$@\"",
       "deps-bump":    "bash scripts/deps.sh bump \"$@\"",

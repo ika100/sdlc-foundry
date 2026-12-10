@@ -26,7 +26,7 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 | `secrets-scan` | `detect-secrets-hook` against `.secrets.baseline.json` |
 | `bandit` | `bandit -q` on `src/` and each workspace member's `src/`; fails when there is none |
 | `security` | `audit` + `secrets-scan` + `bandit` |
-| `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags (never run `detect-secrets scan` by hand) |
+| `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags, stage it (`git add`) and print the new or moved entries to audit (never run `detect-secrets scan` by hand) |
 | `ci` | `quality` + `test` + `security`: the gates CI runs, then `ci-extra` when your repo defines it; run it before every push |
 | `image-build` | Build local container image `{{ project_name }}:scan` |
 | `image-scan` | `trivy image --severity CRITICAL,HIGH` against `{{ project_name }}:scan`; CI reads the accepted findings in `.trivyignore.yaml` (reason, expiry at most 30 days ahead) |

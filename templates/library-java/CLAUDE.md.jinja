@@ -32,7 +32,7 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 | `audit` | With `NVD_API_KEY` set: OWASP Dependency-Check (fails at CVSS ≥ 7). Without it: `trivy fs` for HIGH/CRITICAL on the git-tracked `pom.xml` files only (accepted risks go in `.trivyignore`, each with a reason) |
 | `secrets-scan` | detect-secrets against `.secrets.baseline.json` |
 | `security` | `audit` + `secrets-scan` |
-| `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags (never run `detect-secrets scan` by hand) |
+| `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags, stage it (`git add`) and print the new or moved entries to audit (never run `detect-secrets scan` by hand) |
 | `publish` | `publish vX.Y.Z [--dry-run]`: build with the tag's version and deploy (see Releasing the package) |
 | `ci` | `quality` + `test` + `security`: the gates CI runs, then `ci-extra` when your repo defines it; run it before every push |
 

@@ -33,7 +33,7 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 | `audit` | trivy against the locked NuGet packages (fails on HIGH or CRITICAL) |
 | `secrets-scan` | detect-secrets against `.secrets.baseline.json` |
 | `security` | `audit` + `secrets-scan` |
-| `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags (never run `detect-secrets scan` by hand) |
+| `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags, stage it (`git add`) and print the new or moved entries to audit (never run `detect-secrets scan` by hand) |
 | `ci` | `install` + `quality` + `test` + `security`: the gates CI runs, then `ci-extra` when your repo defines it; run it before every push |
 | `publish` | `publish vX.Y.Z [--dry-run]`: pack the tagged commit as version `X.Y.Z` and push it to GitHub Packages (CI's `publish` job runs it on the tag) |
 

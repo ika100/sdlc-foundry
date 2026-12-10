@@ -29,7 +29,7 @@ Canonical `devbox run` scripts:
 | `secrets-scan` | detect-secrets |
 | `bandit` | bandit |
 | `security` | audit + secrets-scan + bandit |
-| `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags (never run `detect-secrets scan` by hand) |
+| `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags, stage it (`git add`) and print the new or moved entries to audit (never run `detect-secrets scan` by hand) |
 | `ci` | `quality` + `test` + `security`: the gates CI runs, then `ci-extra` when your repo defines it; run it before every push |
 | `publish` | `publish vX.Y.Z [--dry-run]`: build the wheel and source archive, check their version is the tag's, attach them to the GitHub release (CI runs it on the tag) |
 
