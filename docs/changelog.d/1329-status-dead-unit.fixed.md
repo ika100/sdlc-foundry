@@ -1,2 +1,0 @@
-**`cplat dispatch status` no longer shows an escalated unit as building after its process exited (#1329).** A unit whose process was gone and whose ship state said escalated stayed in its slot, and held the ship-busy hold in `plan`, until a loop cycle observed it, which never happens while the loop is paused or not running. Status and `plan` now treat such a unit as ended: it leaves the slot rows, is listed under "escalated today" and no longer blocks the next ship. Nothing is written; the loop still books the escalation.
-Caused by: unknown
