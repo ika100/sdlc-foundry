@@ -8,8 +8,11 @@ Without a recorded driver it exits 1 at once, naming `cplat system release`.
 from __future__ import annotations
 
 import datetime as dt
+import json
+import re
 from pathlib import Path
 
+import core
 import sysrelease
 import waits
 
@@ -54,6 +57,31 @@ def _since_last_step(comps: dict) -> float | None:
     return max(0.0, (dt.datetime.now(dt.timezone.utc) - newest).total_seconds())
 
 
+def _pr_state(url: str) -> str | None:
+    """The state of a follow-up PR the driver recorded no state for: one `gh pr view` (#1384); None when it cannot be read."""
+    try:
+        proc = core.run(["gh", "pr", "view", url, "--json", "state,mergedAt"], check=False, timeout=30)
+        data = json.loads(proc.stdout or "") if proc.returncode == 0 else None
+    except (core.PlatformError, ValueError):
+        return None
+    if not isinstance(data, dict) or not data.get("state"):
+        return None
+    return "merged" if data.get("mergedAt") or data["state"] == "MERGED" else str(data["state"]).lower()
+
+
+def _follow_up(res: dict) -> str:
+    """The Follow-up PR cell: `#6 merged`, or `#6 open: <why> <url>`, from the driver's record (#1384)."""
+    url = res.get("follow_up")
+    if not url:
+        return "-"
+    m = re.search(r"/pull/(\d+)", str(url))
+    pr = f"#{m.group(1)}" if m else str(url)
+    state = res.get("follow_up_state") or _pr_state(str(url))
+    if state == "merged":
+        return f"{pr} merged"
+    return (f"{pr} {state or 'state unknown'}" + (f" {url}" if m else "")).replace("|", "/")
+
+
 def _row(cells: list[str]) -> str:
     return "| " + " | ".join(cells) + " |"
 
@@ -73,7 +101,7 @@ def _table(st: dict, comps: dict, dead: bool) -> tuple[list[str], list[tuple[str
             stopped.append((n, str(stop.get("step")), str(stop.get("reason")), list(stop.get("lines") or [])))
         version = res.get("version") or f"stopped at {stop.get('step')}"
         commit = waits.short(res["commit"]) if res.get("commit") else "-"
-        rows.append(_row([n, version, commit, res.get("tag_job") or "-", res.get("follow_up") or "-",
+        rows.append(_row([n, version, commit, res.get("tag_job") or "-", _follow_up(res),
                           ", ".join(res.get("issues") or []) or "-"]))
     for s in st.get("skipped") or []:
         rows.append(_row([s["name"], "skipped", "-", "-", "-", str(s.get("reason"))]))

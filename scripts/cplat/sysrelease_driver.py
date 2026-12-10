@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import threading
 from dataclasses import dataclass
@@ -62,6 +63,13 @@ def _json(text: str) -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def tag_job(green: str) -> str | None:
+    """The id of the release job a `GREEN:` line of the tag wait names in its parentheses (`... (release-image (re-tag ...): success)`
+    -> `release-image`); None without one. The job's display name has parentheses of its own, so the id is cut before them (#1384)."""
+    m = re.search(r"\(\s*([A-Za-z0-9_.-]+)", green)
+    return m.group(1) if m else None
+
+
 class Stop(Exception):
     def __init__(self, step: str, reason: str, lines: list[str]):
         super().__init__(reason)
@@ -79,7 +87,7 @@ class Driver:
         for e in state["components"]:
             self.prog["components"][e["name"]] = {"state": "running", "clone": e["clone"], "steps": [],
                                                   "result": {"version": e["version"], "commit": e["commit"], "tag_job": None,
-                                                             "follow_up": None, "issues": []},
+                                                             "follow_up": None, "follow_up_state": None, "issues": []},
                                                   "stopped": None}
 
     def write(self) -> None:
@@ -179,8 +187,8 @@ class Release:
         res, st = self.call("wait-tag", ["cplat", "component", "release", "wait", "--tag", v, "--repo", clone], retry=True)
         self.check_wait("wait-tag", res, st)
         green = next((ln for ln in _lines(res.out) if ln.startswith("GREEN:")), "")
-        if "(" in green and ")" in green.split("(", 1)[1]:
-            self.drv.update(lambda: self.rec["result"].update(tag_job=green.split("(", 1)[1].split(")", 1)[0]))
+        if job := tag_job(green):
+            self.drv.update(lambda: self.rec["result"].update(tag_job=job))
 
         self.follow_up()
 
@@ -208,8 +216,9 @@ class Release:
 
         url, err = sysrelease_followup.write(run, self.e, self.accepted)
         self.end(step)
-        if url:
-            self.drv.update(lambda: self.rec["result"].update(follow_up=url))
+        if url:   # `write` returns no error only after `cplat pr wait --merge` merged the PR (#1384)
+            state = f"open: {err}" if err else "merged"
+            self.drv.update(lambda: self.rec["result"].update(follow_up=url, follow_up_state=state))
         if err:
             raise self.stop("follow-up", f"follow-up PR {url or 'not opened'}: {err}", step)
 
