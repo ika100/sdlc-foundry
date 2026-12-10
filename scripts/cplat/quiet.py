@@ -126,6 +126,9 @@ def main(argv: list[str]) -> int:
     args = argv[1:] if argv and argv[0] == "--raw" else argv
     if args == ["ci"] and ran and rc != 124:
         _record_ci(Path.cwd(), rc)
+        if rc == 0:
+            import ci_reuse
+            ci_reuse.record_green(Path.cwd())   # `cplat component ship pr` reuses it when only docs change after it
     return rc
 
 

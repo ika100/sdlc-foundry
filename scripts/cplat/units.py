@@ -432,6 +432,24 @@ def next_open(data: dict) -> str | None:
     return next((u["id"] for u in data["units"] if u["status"] == "open"), None)
 
 
+def done_without_session(repo: Path, command: str, spec_id: str, unit: str) -> str | None:
+    """P6 (j40): a task unit whose tasks the committed plan already has `done: true` for (an earlier unit built them, e.g.
+    red-tests built the dependencies) is checkpointed without a session. Returns the checkpoint commit, or None."""
+    if not tasks_of(unit):
+        return None
+    commit = detect(repo, command, spec_id, unit)
+    if not commit:
+        return None
+
+    def mutate(data: dict) -> None:
+        u = _unit(data, unit)
+        if u is not None:
+            _checkpoint(u, commit)
+
+    _update(repo, mutate)
+    return commit
+
+
 # ---------------- sessions ----------------
 
 def start_session(repo: Path, unit: str, session_id: str | None = None) -> None:
