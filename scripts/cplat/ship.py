@@ -672,9 +672,15 @@ def run_ci(repo: Path, env: dict[str, str] | None = None) -> None:
     f = repo / "devbox.json"
     if not f.is_file() or '"ci"' not in f.read_text():
         return
+    import ci_reuse
+    if line := ci_reuse.reusable(repo):    # P5: verification's green run stands when only docs changed since
+        say(line)
+        return
     say("running `devbox run ci` before pushing …")
     res = run(["devbox", "run", "ci"], cwd=repo, check=False, timeout=3600, env=env, repo_command=True)
-    if res.returncode != 0:
+    if res.returncode == 0:
+        ci_reuse.record_green(repo)
+    else:
         try:
             import validate
             validate.record_final_gate(repo)   # spec 103: a check the loop skipped or reused that is red now is a miss

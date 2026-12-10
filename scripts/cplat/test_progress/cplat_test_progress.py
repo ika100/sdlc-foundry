@@ -45,3 +45,9 @@ def pytest_runtest_logstart(nodeid, location) -> None:
 
 def pytest_runtest_logfinish(nodeid, location) -> None:
     _append("end", nodeid)
+
+
+def pytest_runtest_logreport(report) -> None:
+    """pytest-xdist reports a test whose worker died (when `???`) without a logfinish: the test ended too."""
+    if getattr(report, "when", None) == "???":
+        _append("end", report.nodeid)

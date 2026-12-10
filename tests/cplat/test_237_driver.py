@@ -6,6 +6,11 @@ checks that no command ran outside its own component's clone. The whole file run
 """
 import pytest
 
+import sysrelease  # noqa: F401  (loaded with the file: cplat imports these lazily, and a later import may read another
+import sysrelease_driver  # noqa: F401  checkout's files on a shared CI runner, #1384)
+import sysrelease_followup  # noqa: F401
+import sysrelease_wait  # noqa: F401
+
 from support237 import COMMIT, Fake, World, kind, mod, norm
 
 BEFORE_TAG = ["target", "gates", "wait-commit"]
@@ -121,8 +126,9 @@ def test_two_components_are_released_each_in_its_own_clone_ac_237_7(w, monkeypat
         c = p["components"][n]
         assert c["state"] == "released" and c["stopped"] is None
         assert c["result"]["version"] == "v0.4.0" and c["result"]["commit"] == COMMIT[n]
-        assert c["result"]["tag_job"] == "release-image: success"
+        assert c["result"]["tag_job"] == "release-image"          # the job id, not a name cut inside its parentheses (#1384)
         assert c["result"]["follow_up"] == f"https://github.com/acme/{n}/pull/9"
+        assert c["result"]["follow_up_state"] == "merged"         # the driver merged it itself (#1384)
         assert [s["step"] for s in c["steps"]][:4] == ["target", "gates", "wait-commit", "tag"]
 
 
@@ -196,3 +202,21 @@ def test_each_command_is_logged_in_the_progress_file_with_its_cwd_and_code_ac_23
     assert rec["clone"] == str(w.clones["shop-api"])
     assert all(s["cwd"].startswith(rec["clone"]) and s["code"] == 0 and s["ended"] for s in rec["steps"])
     assert norm(rec["steps"][0]["cmds"][0])[:4] == ("cplat", "component", "release", "target")
+
+
+def test_a_follow_up_pr_whose_merge_fails_is_recorded_open_with_the_reason_issue_1384(w, monkeypatch):  # issue #1384
+    d, f = start(w, monkeypatch, names=("shop-api",))
+    f.answer("shop-api", "followup-merge", (1, "RED: ci failed on https://github.com/acme/shop-api/pull/9\n"))
+    d.loop(w.gitops)
+    res = w.progress()["components"]["shop-api"]["result"]
+    assert res["follow_up"] == "https://github.com/acme/shop-api/pull/9"
+    assert res["follow_up_state"].startswith("open: ") and "RED: ci failed" in res["follow_up_state"]
+
+
+@pytest.mark.parametrize("line, job", [
+    ("GREEN: v1's ci run 3 passed (release-image (re-tag the image main already built and tested): success); the 1 image", "release-image"),
+    ("GREEN: v1's ci run 3 passed (publish: success); the 1 package", "publish"),
+    ("GREEN: v1 passed", None),
+])
+def test_the_tag_image_job_is_the_job_id_issue_1384(line, job):  # issue #1384
+    assert mod("sysrelease_driver").tag_job(line) == job

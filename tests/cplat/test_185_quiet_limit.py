@@ -99,10 +99,10 @@ def world(tmp_path, monkeypatch):
     # limit to start the fake, and quiet would then give up before the fake wrote its progress and pid files (#711).
     wait_until = quiet_limit.wait_until
 
-    def wait_until_hung(proc, deadline):
+    def wait_until_hung(proc, deadline, **kw):
         t0 = time.monotonic()
         wait_for(lambda: proc.poll() is not None or len(list(d.glob("ready-*"))) > ready_before)
-        return wait_until(proc, deadline + time.monotonic() - t0)
+        return wait_until(proc, deadline + time.monotonic() - t0, **kw)
 
     ready_before = 0
 

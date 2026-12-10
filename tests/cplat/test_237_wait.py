@@ -9,6 +9,10 @@ import re
 import pytest
 
 import cplat
+import sysrelease  # noqa: F401  (loaded with the file: cplat imports these lazily, and a later import may read another
+import sysrelease_driver  # noqa: F401  checkout's files on a shared CI runner, #1384)
+import sysrelease_followup  # noqa: F401
+import sysrelease_wait  # noqa: F401
 from support237 import COMMIT, World, mod, now, step, wait_clock
 
 RESULTS = ("DONE:", "STOPPED:", "WAIT:", "TIMEOUT:")
@@ -26,15 +30,15 @@ def tick(monkeypatch):
 
 def released(name, **over):
     r = {"state": "released", "clone": f"/clones/{name}", "steps": [step("target"), step("tag")], "stopped": None,
-         "result": {"version": "v0.4.0", "commit": COMMIT[name], "tag_job": "release-image: success",
-                    "follow_up": f"https://github.com/acme/{name}/pull/9", "issues": ["#42", "#7"]}}
+         "result": {"version": "v0.4.0", "commit": COMMIT[name], "tag_job": "release-image",
+                    "follow_up": f"https://github.com/acme/{name}/pull/9", "follow_up_state": "merged", "issues": ["#42", "#7"]}}
     r.update(over)
     return r
 
 
 def stopped_after_tag(name):
     return {"state": "stopped", "clone": f"/clones/{name}", "steps": [step("tag"), step("follow-up", code=1)],
-            "result": {"version": "v0.4.0", "commit": COMMIT[name], "tag_job": "release-image: success", "follow_up": None, "issues": []},
+            "result": {"version": "v0.4.0", "commit": COMMIT[name], "tag_job": "release-image", "follow_up": None, "issues": []},
             "stopped": {"step": "follow-up", "reason": "follow-up PR not opened: git push failed", "lines": ["ERROR: push rejected"]}}
 
 
@@ -87,7 +91,7 @@ def test_done_prints_one_result_and_the_report_table_ac_237_6(w, tick, monkeypat
     assert len(results(out)) == 1 and results(out)[0].startswith("DONE:")
     rows = {ln.split("|")[1].strip(): [c.strip() for c in ln.split("|")[2:-1]] for ln in out if ln.startswith("| ") and "---" not in ln}
     assert rows["Component"] == ["Version", "Tagged commit", "Tag image job", "Follow-up PR", "Issues closed"]
-    assert rows["shop-api"] == ["v0.4.0", COMMIT["shop-api"][:7], "release-image: success", "https://github.com/acme/shop-api/pull/9", "#42, #7"]
+    assert rows["shop-api"] == ["v0.4.0", COMMIT["shop-api"][:7], "release-image", "#9 merged", "#42, #7"]
     assert rows["shop-worker"][0] == "v0.4.0"
     assert rows["shop-web"][0] == "skipped" and "nothing new since v0.2.0" in rows["shop-web"][-1]
     assert tick.slept == 0                                  # an end that is already there is no wait
@@ -112,7 +116,7 @@ def test_a_component_stopped_after_the_tag_shows_what_it_reached_ac_237_6(w, tic
     setup(w, monkeypatch, {"shop-api": stopped_after_tag("shop-api")}, end={"kind": "done", "at": now()})
     rc, out = wait(capsys, w)
     row = next(ln for ln in out if ln.startswith("| shop-api |"))
-    assert rc == 1 and "v0.4.0" in row and COMMIT["shop-api"][:7] in row and "release-image: success" in row
+    assert rc == 1 and "v0.4.0" in row and COMMIT["shop-api"][:7] in row and "release-image" in row
     assert "shop-api stopped at follow-up: follow-up PR not opened: git push failed" in "\n".join(out)
 
 
@@ -171,3 +175,43 @@ def test_the_default_timeout_is_540_seconds_ac_237_6(w, tick, monkeypatch, capsy
     rc, out = wait(capsys, w)
     assert rc == 2 and results(out)[0].startswith("TIMEOUT:")
     assert 540 <= tick.slept <= 550
+
+
+def _row_of(out, name):
+    return [c.strip() for c in next(ln for ln in out if ln.startswith(f"| {name} |")).split("|")[1:-1]]
+
+
+def test_a_follow_up_pr_left_open_shows_open_with_the_reason_and_its_url_issue_1384(w, tick, monkeypatch, capsys):  # issue #1384
+    r = released("shop-api")
+    r["result"]["follow_up_state"] = "open: RED: ci failed on the PR"
+    setup(w, monkeypatch, {"shop-api": r}, end={"kind": "done", "at": now()})
+    real = mod("core").run
+
+    def no_gh(cmd, **kw):
+        assert cmd[0] != "gh", "a recorded state needs no gh call"
+        return real(cmd, **kw)
+    monkeypatch.setattr("core.run", no_gh)
+    rc, out = wait(capsys, w)
+    assert _row_of(out, "shop-api")[4] == "#9 open: RED: ci failed on the PR https://github.com/acme/shop-api/pull/9"
+
+
+@pytest.mark.parametrize("answer, cell", [
+    ((0, '{"state": "MERGED", "mergedAt": "2026-12-10T06:39:13Z"}'), "#9 merged"),
+    ((0, '{"state": "OPEN", "mergedAt": null}'), "#9 open https://github.com/acme/shop-api/pull/9"),
+    ((1, ""), "#9 state unknown https://github.com/acme/shop-api/pull/9"),
+])
+def test_an_unrecorded_follow_up_state_is_read_with_one_gh_call_issue_1384(w, tick, monkeypatch, capsys, answer, cell):  # issue #1384
+    r = released("shop-api")
+    del r["result"]["follow_up_state"]                      # a progress file written before the driver recorded the state
+    setup(w, monkeypatch, {"shop-api": r}, end={"kind": "done", "at": now()})
+    calls, real = [], mod("core").run
+
+    def fake_run(cmd, **kw):
+        if cmd[0] != "gh":
+            return real(cmd, **kw)
+        calls.append(cmd)
+        return __import__("subprocess").CompletedProcess(cmd, answer[0], answer[1], "")
+    monkeypatch.setattr("core.run", fake_run)
+    rc, out = wait(capsys, w)
+    assert _row_of(out, "shop-api")[4] == cell
+    assert calls == [["gh", "pr", "view", "https://github.com/acme/shop-api/pull/9", "--json", "state,mergedAt"]]

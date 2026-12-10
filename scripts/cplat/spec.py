@@ -1701,6 +1701,10 @@ def main(argv: list[str]) -> int:
     p.add_argument("--json", action="store_true")
     p.add_argument("--chain", action="store_true", help="the chain from issue to environment per criterion; report only, exit 0")
     sub.add_parser("index", help="regenerate the spec table in docs/backlog.md")
+    p = sub.add_parser("related", help="the specs whose title or criteria share the most words with a topic, newest first")
+    p.add_argument("topic", nargs="+")
+    p.add_argument("--limit", type=int, default=5)
+    p.add_argument("--json", action="store_true")
     p = sub.add_parser("list")
     p.add_argument("--all", action="store_true", help="include done and superseded")
     p.add_argument("--json", action="store_true")
@@ -1833,6 +1837,11 @@ def main(argv: list[str]) -> int:
             print(envlimit.summary_line(envs))
         if aside:
             print(f"plan.md was written for the earlier criteria and is now {aside}; re-plan with `/component:plan {spec.number}`")
+        return 0
+    if ns.cmd == "related":   # a bounded list instead of `list --all`, whose size grows with every spec
+        import explore
+        rows = explore.find_specs(root, explore.words(" ".join(ns.topic)), set())[:max(ns.limit, 0)]
+        print(json.dumps(rows, indent=2) if ns.json else "\n".join(f"{r['id']}  {r['status']}  {r['title']}" for r in rows))
         return 0
     if ns.cmd == "show":
         spec = find(root, ns.id)
