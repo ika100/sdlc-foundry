@@ -1,7 +1,7 @@
 ---
 spec_id: 246-the-cluster-repo-installs-lgtm-and
 title: The cluster repo installs LGTM and checks who needs it
-status: draft
+status: approved
 priority: P1
 shape: platform
 tracks: [265]
@@ -78,3 +78,4 @@ This spec covers the part of #265 about the missing backend: the cluster repo ca
 - 2026-12-10 created
 - 2026-12-10 priority P1 proposed: P1: normal bug or feature
 - 2026-12-10 amended: open question on the Grafana route answered (same route as a system repo); AC-246.1 and AC-246.7 clarified
+- 2026-12-10 approved
