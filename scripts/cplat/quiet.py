@@ -159,13 +159,19 @@ def _main(argv: list[str], ran: list[bool] | None = None) -> int:
         import quiet_limit
         add, progress = quiet_limit.progress_env(log)
         deadline = time.monotonic() + quiet_limit.GIVE_UP_SECONDS
+        offset = 0
         with log.open("wb") as fh:
             proc = quiet_limit.start(quiet_limit.with_env(cmd, add), cwd=cwd, out=fh, env=repo_env(add))
             try:
-                code = quiet_limit.wait_until(proc, deadline)
+                code = quiet_limit.wait_until(proc, deadline, watch=quiet_limit.watched(cwd, progress))
+                if isinstance(code, quiet_limit.Hung):
+                    offset = quiet_limit.dump_stacks(proc, log)
             finally:
                 if proc.poll() is None:
                     quiet_limit.stop(proc)
+        if isinstance(code, quiet_limit.Hung):
+            print("\n".join(quiet_limit.hung_lines(log, code, offset)))
+            return 124
         if code is None:
             print("\n".join(quiet_limit.gave_up_lines(script, log, progress)))
             return 124
@@ -181,13 +187,16 @@ def _main(argv: list[str], ran: list[bool] | None = None) -> int:
             print(nonempty[-1])
     else:
         title = f"FAILED (exit {rc}): devbox run {script} (log: {log})"
+        hung = quiet_limit.hung_in_log("\n".join(lines)) if script == "test-fast" else []
         if on:
             s = failsum.summarize("\n".join(lines), title=title, check=script, command=" ".join(cmd),
                                   exit_code=rc, log=log, root=cwd)
-            if script == "test-fast" and _flaky(cwd, s):
+            if script == "test-fast" and not hung and _flaky(cwd, s):   # a hung test is not run again alone
                 return 0
             print(s.render())
             failsum.write_sidecar(log, s)
         else:
             print(failsum.raw(title, "\n".join(lines), reason, TAIL))
+        for ln in hung:
+            print(ln)
     return rc
