@@ -163,6 +163,8 @@ elif unit == "red-tests":
     t = repo / "tests"
     t.mkdir(exist_ok=True)
     (t / "test_alerts.py").write_text("# " + " ".join(cfg["acs"]) + "\n")
+    for task in cfg.get("red_builds") or []:    # P6: red-tests built a task too (e.g. the dependencies) and marked it done
+        spec.task_done(spec.find(repo, "7"), task)
     commit_all("test(007): acceptance tests for " + cfg["acs"][0])
     commit_all("test(007): reviewed acceptance tests for " + %(spec_id)r)
 elif unit.startswith("batch:"):              # spec 159: one session runs the batch's tasks ("first-only": just the first)
