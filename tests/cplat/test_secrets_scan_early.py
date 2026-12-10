@@ -58,6 +58,21 @@ def test_no_scan_without_the_recipe_or_when_security_itself_ran(env, capsys):
     assert not any("secrets-scan" in c for c in calls(env))
 
 
+def test_only_the_type_and_location_lines_of_the_scan_reach_the_terminal(env, capsys):
+    """A recipe (changed by the repo, say) that prints a value line: only `Secret Type:` / `Location:` and the count are shown."""
+    with_secrets_scan(env)
+    fake = env.tmp / "bin" / "devbox"
+    fake.write_text(with_prelude(f'#!/bin/sh\necho "$@" >> "{env.log}"\ncase "$*" in\n'
+                                 '  *"run test-fast"*) exit 1 ;;\n'
+                                 '  *"run secrets-scan"*) echo "password=hunter2"; echo "Secret Type: Secret Keyword";'
+                                 ' echo "Location:    tests/test_db.py:3"; exit 1 ;;\nesac\nexit 0\n'))
+    assert vrun() == 1
+    out = capsys.readouterr().out
+    assert "hunter2" not in out
+    assert "1 hit(s):" in out and "Secret Type: Secret Keyword" in out and "Location:    tests/test_db.py:3" in out
+    assert "log:" in out and "devbox run secrets-baseline" in out
+
+
 # ---------------- verification.md ----------------
 
 @pytest.fixture()
@@ -68,7 +83,9 @@ def scanned(repo, tmp_path, monkeypatch):  # noqa: F811
     bin_.mkdir()
     fake = bin_ / "devbox"
     fake.write_text(with_prelude('#!/bin/sh\n[ "$2" = secrets-scan ] || exit 0\n'
-                                 'git ls-files -z | xargs -0 grep -l "pass@localhost" && exit 1\nexit 0\n'))
+                                 'if git ls-files -z | xargs -0 grep -q "pass@localhost"; then\n'
+                                 '  echo "password=hunter2"\n  printf "Secret Type: \\033[1mBasic Auth Credentials\\033[0m\\n"\n'
+                                 '  echo "Location:    docs/specs/x/verification.md:5"\n  exit 1\nfi\nexit 0\n'))
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("PATH", f"{bin_}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setattr(mutation, "run_tests", passing_when((30, True)))
@@ -81,6 +98,9 @@ def test_mutate_write_scans_a_new_verification_md_before_its_commit(scanned, cap
     out = capsys.readouterr().out
     assert "FAILED (exit 1): secrets-scan before docs/specs/" in out and "verification.md" in out
     assert mutation.HEADING in scanned.vfile.read_text()          # the report is still written
+    assert "1 hit(s):" in out and "Secret Type: Basic Auth Credentials" in out
+    assert "Location:    docs/specs/x/verification.md:5" in out
+    assert "hunter2" not in out                                     # no other line of the scan output reaches the terminal
 
 
 def test_mutate_write_exits_0_when_verification_md_is_clean(scanned, capsys):

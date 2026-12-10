@@ -228,7 +228,7 @@ def scan_verification(root: Path, path: Path) -> int:
         return 0
     rc, out, log = res
     print("\n".join([f"FAILED (exit {rc}): secrets-scan before {rel} is committed (log: {log})",
-                     f"  fix: {validate.SECRETS_FIX}; then commit", *out.splitlines()[-validate.TAIL:]]))
+                     f"  fix: {validate.SECRETS_FIX}; then commit", *validate.scan_hits(out)]))
     return 1
 
 

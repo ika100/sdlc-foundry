@@ -456,6 +456,19 @@ SECRETS_FIX = ("write the value without credentials (e.g. postgresql://localhost
                "`devbox run secrets-baseline` (it stages the baseline) and mark the entry \"is_secret\": false")
 
 
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def scan_hits(text: str) -> list[str]:
+    """Only the `Secret Type:` / `Location:` lines of the scan output, with a hit count; never another line of it, since a
+    changed recipe could print anything (detect-secrets itself prints no secret value)."""
+    lines = [ln.strip() for ln in _ANSI.sub("", text).splitlines() if ln.strip().startswith(("Secret Type:", "Location:"))]
+    n = sum(1 for ln in lines if ln.startswith("Location:"))
+    if not lines:
+        return ["  no `Secret Type:` / `Location:` line in the output: read the log"]
+    return [f"  {n} hit(s):", *(f"    {ln}" for ln in lines)]
+
+
 def scan_after_red(root: Path, p: dict, red: str) -> None:
     """A red `red` check stopped the run: still run the secrets scan when `security` was planned and is now not started."""
     sec = next((c for c in p["checks"] if c["name"] == "security"), None)
@@ -470,7 +483,7 @@ def scan_after_red(root: Path, p: dict, red: str) -> None:
         print(f"ok: secrets-scan (runs although {red} was red; the rest of security did not start, log: {log})")
     else:
         print("\n".join([f"FAILED (exit {rc}): secrets-scan (runs although {red} was red, so a hit is found in the task "
-                         f"that wrote it; log: {log})", f"  fix: {SECRETS_FIX}", *text.splitlines()[-TAIL:]]))
+                         f"that wrote it; log: {log})", f"  fix: {SECRETS_FIX}", *scan_hits(text)]))
 
 
 def execute(root: Path, p: dict) -> int:
