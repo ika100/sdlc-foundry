@@ -1,7 +1,7 @@
 ---
 spec_id: 247-every-system-that-deploys-is-listed-by-a
 title: Every system that deploys is listed by a cluster repo
-status: draft
+status: approved
 priority: P1
 shape: platform
 explored: true
@@ -103,3 +103,4 @@ The picture shows the target repo model. The highlighted part is what this spec 
 - 2026-12-10 created
 - 2026-12-10 priority P1 proposed: P1: normal bug or feature
 - 2026-12-10 amended: three open questions answered (spec holds over ADR-058/ADR-060, tokens only printed, takeover check without override) and folded into AC-247.2, AC-247.5, AC-247.8, AC-247.9, AC-247.11; AC-246.6 no longer replaced (stays active for 5.x, named in the notes)
+- 2026-12-10 approved
