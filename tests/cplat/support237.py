@@ -195,7 +195,8 @@ class Fake:
         if k == "wait-commit":
             return f"GREEN: ci passed on {COMMIT[name][:7]}\n"
         if k == "wait-tag":
-            return "GREEN: tag v0.4.0 built (release-image: success)\n"
+            return ("GREEN: v0.4.0's ci run 7 passed (release-image (re-tag the image main already built and tested): success); the 0.4.0 "
+                    "image (or package) is published, so the release is ready for prod promotion\n")
         if k == "issues":
             return json.dumps({"closed": ["#42"], "issues": ["#42"]})
         if n[:3] == ("gh", "pr", "create"):

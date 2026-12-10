@@ -672,9 +672,15 @@ def run_ci(repo: Path, env: dict[str, str] | None = None) -> None:
     f = repo / "devbox.json"
     if not f.is_file() or '"ci"' not in f.read_text():
         return
+    import ci_reuse
+    if line := ci_reuse.reusable(repo):    # P5: verification's green run stands when only docs changed since
+        say(line)
+        return
     say("running `devbox run ci` before pushing …")
     res = run(["devbox", "run", "ci"], cwd=repo, check=False, timeout=3600, env=env, repo_command=True)
-    if res.returncode != 0:
+    if res.returncode == 0:
+        ci_reuse.record_green(repo)
+    else:
         try:
             import validate
             validate.record_final_gate(repo)   # spec 103: a check the loop skipped or reused that is red now is a miss
@@ -2870,6 +2876,12 @@ def main(argv: list[str]) -> int:
                   "comes back after the resume", file=sys.stderr)
             print("  fix: suggest the decision itself (suggested: <what to do>); file an issue as a separate step", file=sys.stderr)
             return 2
+        import escalate_testdiff                # #1383: a test change test-diff accepts needs no stop
+        if (ns.cause or "") not in escalate_testdiff.SKIP_CAUSES and \
+                (refusal := escalate_testdiff.judge(repo, " ".join([*ns.reason, *(ns.question or [])]))):
+            print("ERROR: " + refusal[0], file=sys.stderr)
+            print("\n".join(refusal[1:]), file=sys.stderr)
+            return 1
         evidence = ""
         if ns.evidence_file:
             try:

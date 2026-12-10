@@ -381,11 +381,17 @@ def run(cwd: Path, args: list[str], *, raw: bool, on: bool, spec_ref: str | None
     deadline = time.monotonic() + quiet_limit.GIVE_UP_SECONDS
     with log.open("wb") as fh:
         proc = quiet_limit.start(quiet_limit.with_env(cmd, add), cwd=cwd, out=fh, env=core.repo_env(add))
+        offset = 0
         try:
-            code = quiet_limit.wait_until(proc, deadline)
+            code = quiet_limit.wait_until(proc, deadline, watch=quiet_limit.watched(cwd, progress))
+            if isinstance(code, quiet_limit.Hung):
+                offset = quiet_limit.dump_stacks(proc, log, progress)
         finally:
             if proc.poll() is None:
                 quiet_limit.stop(proc)
+    if isinstance(code, quiet_limit.Hung):
+        print("\n".join(quiet_limit.hung_lines(log, code, offset)))
+        return 124
     if code is None:
         print("\n".join(quiet_limit.gave_up_lines("test-fast", log, progress)))
         return 124

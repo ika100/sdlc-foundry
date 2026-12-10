@@ -33,14 +33,14 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 
 1. A title (≤ 60 chars) and any `#N` issues in the request: `cplat spec new "<title>" [--tracks N …] [--no-shape]`, plus `--explored` when the request ends in a `DECIDED:` block (from `/component:explore`) and `--priority P<n>` when the request names `P0`, `P1` or `P2` literally (not "urgent"), because only the user's own level counts (prints the spec path, claims each tracked issue). An issue another branch claimed stops it: tell the user who has it; `--take-over` takes it from them, so use it after the user says yes.
 2. `git checkout -b feature/<spec_id>`.
-3. **product-manager** (`agents.product-manager`; `svc:product-manager` without a shape): `MODE: new`, `SPEC_DIR: docs/specs/<spec_id>/`, the request verbatim, the `<project-map>`, `cplat spec list --all`. With a `DECIDED:` block also `cplat explore context "<title>" --json`: pass the block verbatim and that output's `specs` and `adrs`, so that a decision contradicting an active criterion or accepted ADR becomes an open question.
+3. **product-manager** (`agents.product-manager`; `svc:product-manager` without a shape): `MODE: new`, `SPEC_DIR: docs/specs/<spec_id>/`, the request verbatim, the `<project-map>`, `cplat spec related "<title>"`. With a `DECIDED:` block instead `cplat explore context "<title>" --json`: pass the block verbatim and that output's `specs` and `adrs`, so a decision contradicting an active criterion or accepted ADR becomes an open question.
 4. Without `--priority`: `cplat spec priority <spec_id> <P> --propose "<reason>"` from its `PRIORITY:` line. `cplat spec check <spec_id>`; errors go back to the product-manager once; still failing → stop and show them.
 5. Questions loop (Q).
 6. Commit `docs(spec): <spec_id> — <title>`, then `cplat spec publish <spec_id>` (opens or updates the draft PR). Then F.
 
 ## C. --amend <id> <change>
 
-1. `cplat spec list --all --json` for the spec and its status. Switch to `feature/<spec_id>` (create it from `main` if the spec is merged).
+1. `cplat spec show <spec_id>` for its status. Switch to `feature/<spec_id>` (create it from `main` if the spec is merged).
 2. Not `draft` → `cplat spec set-status <id> draft --reason "amend: <one line>"`; tell the user it needs a new approval (and a new plan if it has one and criteria change).
 3. First `cplat spec review <id> --comments --json`. A console review comment ("Request changes") in the request → write it to a temp file and post it: `cplat spec review <id> --request-changes --body-file <file>`. **product-manager**: `MODE: amend`, `SPEC_DIR`, the change verbatim, the review comments, any answers the user gave.
 4. `cplat spec check <id>`, Q, commit `docs(spec): amend <spec_id> — <one line>`, `cplat spec publish <spec_id>`, F.

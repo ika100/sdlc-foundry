@@ -26,4 +26,8 @@ Each is skipped where the repo sets its own limit.
 
 - No build file changes, so `/platform:update` carries the limits without touching project-owned files.
 - A Java test that ignores interrupts still waits for `cplat quiet`'s 9 minutes.
+- A pytest test that outlives its SIGALRM limit (a teardown that swallows it and waits again, a test that ignores SIGALRM, a
+  block in C code) is stopped by the plugin's backstop 30 s after its limit: the process prints `hung: <test id>` and every
+  stack, and exits (under pytest-xdist the worker is replaced). `cplat quiet test-fast` stops the run when one test has not
+  ended 60 s after its limit, prints the stacks and names the test with its place in them (journey 40).
 - Extends [ADR-108](108-test-time-is-bounded.md).
