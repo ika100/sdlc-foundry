@@ -40,7 +40,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 
 ## C. --amend <id> <change>
 
-1. `cplat spec show <id>` for the spec and its status. Switch to `feature/<spec_id>` (create it from `main` if the spec is merged).
+1. `cplat spec show <spec_id>` for its status. Switch to `feature/<spec_id>` (create it from `main` if the spec is merged).
 2. Not `draft` → `cplat spec set-status <id> draft --reason "amend: <one line>"`; tell the user it needs a new approval (and a new plan if it has one and criteria change).
 3. First `cplat spec review <id> --comments --json`. A console review comment ("Request changes") in the request → write it to a temp file and post it: `cplat spec review <id> --request-changes --body-file <file>`. **product-manager**: `MODE: amend`, `SPEC_DIR`, the change verbatim, the review comments, any answers the user gave.
 4. `cplat spec check <id>`, Q, commit `docs(spec): amend <spec_id> — <one line>`, `cplat spec publish <spec_id>`, F.
