@@ -19,6 +19,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [241-unattended-runs-settle-a-code-scanning](specs/241-unattended-runs-settle-a-code-scanning/spec.md) — Unattended runs settle a code-scanning false positive by restructuring once or dismissing with a recorded reason | P1 | approved | 9 | #1303 |
 | [242-ci-and-the-dispatcher-authenticate-with](specs/242-ci-and-the-dispatcher-authenticate-with/spec.md) — CI and the dispatcher authenticate with a GitHub App instead of personal tokens | P1 | approved | 8 | #1366 |
 | [243-doctor-reports-secrets-that-are-set-but](specs/243-doctor-reports-secrets-that-are-set-but/spec.md) — Doctor reports secrets that are set but never reach CI | P1 | approved | 7 | #1367 |
+| [244-the-system-ship-completes-without](specs/244-the-system-ship-completes-without/spec.md) — The system ship completes without waiting on a docs-only PR | P1 | draft | 7 |  |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 9 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
 | [003-pull-template-updates-into-an-existing](specs/003-pull-template-updates-into-an-existing/spec.md) — Pull template updates into an existing repo safely | P0 | done | 5 |  |
