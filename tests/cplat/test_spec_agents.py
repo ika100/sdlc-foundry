@@ -275,7 +275,8 @@ def test_coders_may_format_acceptance_tests(plugin):
 def test_app_plan_pushes_the_spec_branch_and_opens_the_pr():
     """AC-050.1"""
     text = (APP / "commands" / "plan.md").read_text()
-    assert "docs/spec-<spec_id>" in text and "gh pr create" in text
+    # cplat system plan publish pushes docs/spec-<id>, opens the PR and merges it on green (journey 40)
+    assert "docs/spec-<spec_id>" in text and structure.points_to("plugins/system/commands/plan.md", "cplat system plan")
 
 
 def test_app_ship_checks_the_plan_is_on_main():

@@ -10,6 +10,7 @@ and run it for real. Everything that can be code is code (and has tests in tests
   cplat system new <manifest.yml> [--resume] [--no-github] [--dry-run]   create a gitops-app repo + all component repos, one component PR
   cplat system status [--context KUBE_CONTEXT] [--json]   one table: components by environment, CI, Argo sync/health
   cplat system ship start|status|phase|publish|next|repo|entry|complete|escalate|finish|gate ...   /system:ship: a product spec → every repo → dev
+  cplat system plan publish <spec> [--no-merge]   /system:plan: push, open the plan PR, merge it on green CI
   cplat system release [wait] [--timeout T]   release every component with unreleased changes: one detached driver, then wait (spec 237)
   cplat system wait --env ENV [<component>…] [--revision SHA] [--refresh] [--timeout S] [--context C]   until Argo CD runs main's head (spec 143)
   cplat system autonomy show|set|pause|resume|undo|approve ...   /system:autonomy: autonomy per environment, pause, undo, approve
@@ -87,7 +88,7 @@ if os.environ.get("SDLC_DEPS_TRACE"):   # spec 212: started from a recorded test
 
 # noun -> verb -> (module, argv prefix put before the remaining args)
 NOUNS: dict[str, dict[str, tuple[str, list[str]]]] = {
-    "system": {"new": ("newapp", []), "status": ("status", []), "ship": ("appship", []),
+    "system": {"new": ("newapp", []), "status": ("status", []), "ship": ("appship", []), "plan": ("sysplan", []),
                "restore": ("envrestore", []), "release": ("sysrelease", []),
                "set": ("systemset", []), "autonomy": ("autonomycmd", []), "wait": ("envwait", ["system"])},
     "component": {"new": ("newsvc", []), "add": ("compose", ["add"]), "set": ("compose", ["set"]), "remove": ("compose", ["remove"]),
