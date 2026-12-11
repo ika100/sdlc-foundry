@@ -6,6 +6,69 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.39.0] - 2026-12-11
+
+### Added
+
+**The pre-freeze check runs the repo's test-file rules over the acceptance tests a build changed (#1301).** Stray `# interface:` marks, short reasons and changelog globs in new acceptance tests used to freeze and break meta-tests only after merge (2026-W49 retro, #1280). In the platform repo, `cplat component build tests <id> --red` now prints one `rules: <rule> <file>:<line>: <fix>` line per finding of the four test-file rules (`sentence-pin`, `short-interface`, `stray-interface`, `changelog-glob`) plus an `on escalation:` line, and `cplat component build reviewed` refuses while one remains. Findings go back to the tester in the red check's 2 rounds and escalate with cause `code` after that. `cplat platform runs agent tester --rules-finding '<rule> <file>:<line>'` records each one, and `runs report --agents` counts it. Other shapes are unchanged. See [ADR-154](adr/154-repo-rules-judge-acceptance-tests-before-freeze.md). Update the plugins (`/plugin marketplace update`).
+
+**Unattended runs settle a code-scanning false positive by restructuring once or dismissing it with a recorded reason (#241).** A red code-scanning check used to stop the run with no alert details, because the session could not read the alerts. Now the failure summary lists each open alert (`alert #<n> <rule> <severity> <path>:<line>`), each alert gets one restructure round, and then `cplat` dismisses what is left only for test files and for four clear-text rules in production code below critical severity (at most 5 per run, all or nothing); anything else escalates with the alert details. Every dismissal is written to the PR body and the run record and can be undone with `cplat component ship reopen-alert <owner>/<repo> <number> --run <run id>`. The run's sessions can no longer call `gh api *code-scanning*`. Update the plugins (`/plugin marketplace update`); the `gh` login of an unattended run needs permission to read and dismiss code-scanning alerts (see the unattended delivery guide).
+
+**`cplat platform doctor` reports secrets and variables that are set but never reach CI ([spec 243](specs/243-doctor-reports-secrets-that-are-set-but/spec.md)).** GitHub Free accepts an organization secret shared with a private repo and then delivers an empty value to its workflows, so a name could be `set` in the doctor and still fail a later run. The daily `tokens` run now prints `<NAME>: delivered` or `<NAME>: not delivered` for each secret and variable the repo needs (booleans only, never values). The doctor reads the newest run's log: a run at most 7 days old gives an OK row (delivered) or a FAIL row (set but not delivered). An organization secret on a private repo of a free organization fails without a run. Without a fresh result the row warns `delivery not checked since <date|never>` and names `gh workflow run tokens -R <owner/repo>`; the doctor starts no run. **Action:** run `/platform:update` to get the extended `tokens` workflow, and replace `cplat-tokens.yml` in the run store with the new asset.
+
+**A hand-written `docs/roadmap.md` groups a repo's goals into Now, Next, Later and Done, and the specs under them follow it (#245).** `cplat roadmap` shows each goal with its specs and how far they are, `cplat spec new --roadmap <item>` and the `roadmap:` front-matter field tie a spec to a goal, `cplat spec check` validates both, the dispatcher puts Now and then Next specs after `label:p0` and `label:bug` items (the `roadmap` rule in `priority`), and `cplat next` lists the next system spec of a Now goal first. Without a roadmap file nothing changes. See [planning with a roadmap](planning-with-a-roadmap.md). Update the plugins (`/plugin marketplace update`).
+
+### Changed
+
+**A detect-secrets hit is found in the step that wrote it, not at the pre-push `ci` (#1386).** In journeys 38–40 a fake database URL in a test (`postgresql://user:pass@localhost/…`) or in `verification.md` turned red only at the final gate, and each build then lost one to five minutes on extra `validate run`s and red pre-push `ci` runs while the baseline was refreshed. Now `cplat validate run` still runs the repo's `secrets-scan` when an earlier check is red (a task whose acceptance tests stay red until a later task lands gets its secrets scanned too; the run stays red), `cplat spec mutate --write`, the step between the reviewer and the commit of `verification.md`, runs `secrets-scan` with the new `verification.md` included and exits 1 on a hit (both print only the `Secret Type:` / `Location:` lines of the scan and the hit count, never another line of its output), and the template recipe `devbox run secrets-baseline` stages `.secrets.baseline.json` (`git add`) and prints the new or moved entries (`file:line (type)`) to audit. No gate is weaker: the same scan with the same flags runs earlier. **Action:** `/platform:update` brings the new `secrets-baseline` recipe.
+
+**Unit ships wait less: a green local `ci` is reused when only docs changed, and an already-built task gets no session (#1387).** `cplat component ship pr` used to run `devbox run ci` again after verification, even when only `verification.md` and the spec status had changed since verification's green run. A green `cplat quiet ci` and a green pre-push `ci` now record a hash of every non-doc file, and `ship pr` skips the rerun while that hash matches, printing `ci reused: …, only docs changed since`. A doc is `docs/**`, a root `*.md` or `CHANGELOG.md`; any other change runs `ci`, and so does the platform repo. GitHub CI still runs everything. The headless supervisor now checkpoints a task unit without starting a session when the committed plan already marks its tasks `done: true`, for example when red-tests built the dependencies (a no-op session of about 35 s in journey 40).
+
+**`/component:spec` hands the product-manager a short list of related specs, and an amend reads only the spec it changes (#1388).** Before, the product-manager got `cplat spec list --all`, which takes 25 KB in a repo with 240 specs, and step 1 of an amend ran `cplat spec list --all --json` (118 KB, about 30 k tokens) to find the status of one spec. Both grow with every spec. Now the new command `cplat spec related "<topic>" [--limit N] [--json]` lists the 5 specs whose title or criteria share the most words with the topic, newest first, and the amend runs `cplat spec show <spec_id>`. Update the plugins (`/plugin marketplace update`).
+
+**`/system:plan` merges its plan PR once CI is green, so the next `/system:ship` starts without waiting on it (#1397).** The command used to push `docs/spec-<id>` and open the plan PR but leave it open; `cplat system ship publish` then waited on its checks and merged it at the start of the ship (about 1.75 minutes in journey 40). The hand-off is now one command, `cplat system plan publish <spec>`: it pushes the branch, opens (or reuses) the plan PR, merges it on green CI with `cplat pr wait --merge` and switches to an up-to-date `main`. Pass `--no-merge` to `/system:plan` to leave the PR open for a person's review; `/system:ship` still merges it once it is green. Update the plugins (`/plugin marketplace update`).
+
+**`cplat quiet` takes a longer give-up cap from `CPLAT_QUIET_GIVE_UP_SECONDS` (#1406).** A full `test-fast` run of a large repo did not fit the fixed 9 minutes when another build ran on the same machine, so verification units of the platform's own specs stopped again and again (specs 239 and 240). The variable raises the cap for the session that sets it (never below 9 minutes, at most one hour); without it nothing changes, and a hung test is still stopped after its own limit.
+
+**The system ship opens its `docs(spec): <id> done` PR while dev syncs and smokes, so the run ends within seconds of dev running the change (#1407).** Before, `cplat system ship complete` opened the completion PR only after dev had landed and then waited for its checks, about 1.5 minutes per run in journey 40. Now `cplat system ship land` opens the PR right after the dev PR merged, prints `completion PR <url> opened; its checks run during the dev wait`, and `complete` only merges it. A red dev land closes the PR unmerged with a comment and the `ESCALATED:` block names it; the spec stays as it was, and a resumed run opens a new PR.
+
+### Fixed
+
+**A frozen test helper with an import path that can never resolve is a test error, and a test change `cplat spec test-diff` accepts no longer stops a build unit (#1383).** In journey 40 the red-tests helper `tests/support/tasks.ts` ran `import(path)` for `load("../app/page")`, which resolves against the helper's own folder (`tests/app/page`), so the frozen tests could never pass, and the build unit then escalated with cause `decision` for a helper-only fix that test-diff accepts without approval (one extra session, about 10 minutes). Now `cplat component build tests <spec> --red` prints a `<file>: test error — import '…' resolves to …` line, in every shape, for each relative import of an acceptance test or a local helper it imports (also a helper function's `import(<parameter>)` called with a relative literal) whose target does not exist, is not listed in a plan task's `files:`, and lies under a test root, outside the repository, or has a "did you mean" match elsewhere; `cplat component build reviewed` refuses to freeze the tests while such a line exists. A missing module the feature will create stays a valid red. `cplat component ship escalate` judges the test change an escalation is about (uncommitted test files and the helpers it names) and refuses it with "test-diff accepts this change: commit it and go on" when every file is no frozen acceptance test, is accepted by test-diff, or is a helper or type-only change that `--tighten` records.
+Caused by: none
+
+**`cplat system release wait` says whether each follow-up PR is merged, and shows the tag image job by its id (#1384).** The result
+table showed only the follow-up PR's URL, although the release driver had already merged it, so the coordinator told the person the
+PRs were still open; the "Tag image job" cell cut the job's name inside its own parentheses. The driver now records the follow-up PR's
+state, the table shows `#6 merged` or `#6 open: <why> <url>` (one `gh pr view` only when no state is recorded), and the job cell shows
+the job id, for example `release-image`.
+Caused by: #1281
+
+**A hung Python test now stops the run about 30 s after its per-test limit and is named (#1391).** The `platform_test_limit`
+plugin's SIGALRM limit did not bound a test whose teardown swallowed the limit's exception and blocked again (journey 40: a
+test hung 5.5 minutes past the 120 s limit, and `cplat quiet test-fast` waited out its 9 minutes). The plugin now has a hard
+backstop per test: 30 s after the limit (the test's own `timeout` when it sets one) the process prints
+`hung: <test id>` and every stack and exits; under pytest-xdist the worker is replaced and the run goes on. `cplat quiet
+test-fast` also stops a run in which one test has not ended 60 s after its limit, prints the stacks into the log and names the
+test as `hung: <test id> … at <file>:<line> in <function>`; a hung test is not run again alone as a possible flake. Python
+repos get the plugin with `/platform:update`; Go (`-timeout` panics) and .NET (`--blame-hang-timeout`) already stop hard, a
+Java test that ignores interrupts still waits for quiet's 9 minutes.
+Caused by: none
+
+**A platform test no longer moves the CI checkout to main mid-shard, and a guard fails any test that does (#1395).** The
+dispatcher tests that restart the dispatcher (every `dispatch*` module imported afresh) lost the test patch that hides the
+launcher's platform checkout, so a unit start ran `git checkout --detach origin/main` in the checkout the suite ran from whenever
+it was detached and behind origin/main, as a pull request's merge commit on CI is: the rest of the shard ran main's code (PRs
+#1391, #1392). The test world now patches the fresh module too, and `tests/cplat` records the checkout's HEAD at session start
+and fails the test after which it differs (on CI also the `git status` tree; `CPLAT_CHECKOUT_GUARD=off|head|full`).
+Caused by: #1142
+
+**A deferred test approval finds its answer when the stop named the test file without its folder (#1410).** An unattended run that stopped with "test_x.py:298 cannot pass" and was resumed with an answer could still not record the change: `cplat spec test-diff --defer` looked for the file's full path in the stop's reason and questions, so the answer did not count and the run stopped again (spec 241's build). The file's name alone now counts as naming it; an answer to a stop about another file still does not apply.
+Caused by: #1381
+
+- A platform test (AC-237.8) found spec 237's released changelog entry by one command name alone, so the 5.39.0 release failed once another entry named that command; it now matches the entry by three phrases.
+Caused by: #1392
+
 ## [5.38.0] - 2026-12-10
 
 ### Added
