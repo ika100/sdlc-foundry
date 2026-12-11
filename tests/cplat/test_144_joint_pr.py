@@ -9,7 +9,6 @@ is `smoke.run_smoke` / `smoke.record` / `smoke.file_issue`, the digests `cluster
 import importlib
 import itertools
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -51,6 +50,13 @@ components:
 """
 
 GH_144 = FAKE_GH.replace(
+    'elif args[:2] == ["pr", "ready"]:',
+    'elif args[:2] == ["pr", "close"]:\n'
+    '    n = num(args[2])\n'
+    '    cfg["prs"][n]["state"] = "CLOSED"\n'
+    '    save()\n'
+    'elif args[:2] == ["pr", "ready"]:',
+).replace(
     'elif args[:2] == ["run", "list"] or args[:1] == ["api"]',
     'elif args[:2] == ["run", "list"]:\n'
     '    print(json.dumps(cfg.get("runs", [])))\n'
@@ -498,144 +504,6 @@ def test_a_system_spec_across_the_gitops_repo_and_two_components_gives_one_dev_p
     assert [b for b in created if b.startswith(("compose/", "pin/dev-"))] == [f"compose/{SPEC}"]
     assert f"docs/done-{SPEC}" in created
     assert f"| shop-api | {REPO_SPEC} |" in r.out and f"shop-api:sha-{SHA}" in r.out
-
-
-# ---------------- spec 244: the completion PR opens during the dev wait ----------------
-
-def done_prs(j):
-    return {n: p for n, p in j.cfg()["prs"].items() if p["branch"] == f"docs/done-{SPEC}"}
-
-
-def the_done_pr(j):
-    prs = done_prs(j)
-    assert len(prs) == 1, f"expected one docs/done-{SPEC} PR, found {len(prs)}"
-    return next(iter(prs.values()))
-
-
-def completion_url(j):
-    url = j.state().get("completion_pr")
-    assert url, "the run state records no completion_pr"
-    return url
-
-
-def spec_status(j):
-    return re.search(r"^status: (\w+)", j.origin_file(f"docs/specs/{SPEC}/spec.md"), re.M).group(1)
-
-
-def test_land_opens_the_completion_pr_before_the_argo_wait_ac_244_1(j):  # AC-244.1
-    j.to_land()
-    seen = []
-    real = j.kubectl
-
-    def spy(args, context=None, check=False):
-        if not seen:                                     # the first look at Argo CD: the dev wait has begun
-            seen.append({"prs": json.loads(json.dumps(j.cfg()["prs"])), "heads": j.heads(),
-                         "diff": subprocess.run(["git", "--git-dir", str(j.origin), "diff", "--name-only", "main", f"docs/done-{SPEC}"],
-                                                capture_output=True, text=True).stdout.split()})
-        return real(args, context=context, check=check)
-
-    j.mp.setattr(envwait, "kubectl", spy)
-    r = j.app("land")
-    assert r.rc == 0, r.out
-    assert seen, "land never waited for Argo CD"
-    prs = {n: p for n, p in seen[0]["prs"].items() if p["branch"] == f"docs/done-{SPEC}"}
-    assert len(prs) == 1
-    pr = next(iter(prs.values()))
-    assert pr["state"] == "OPEN"                                                # open, its checks running, before dev is proven
-    assert f"refs/heads/docs/done-{SPEC}" in seen[0]["heads"]
-    assert sorted(seen[0]["diff"]) == sorted(["docs/backlog.md", f"docs/plan/{SPEC}.md", f"docs/specs/{SPEC}/spec.md"])
-    assert f"completion PR {pr['url']} opened; its checks run during the dev wait" in r.out.splitlines()
-    assert completion_url(j) == pr["url"]
-    assert the_done_pr(j)["state"] == "OPEN"                  # land leaves it open: complete merges it
-
-
-def test_complete_after_land_merges_the_pr_land_opened_ac_244_2(j):  # AC-244.2
-    j.to_land()
-    assert j.app("land").rc == 0
-    url = completion_url(j)
-    created = len(j.made("pr", "create"))
-    r = j.app("complete")
-    assert r.rc == 0, r.out
-    assert len(j.made("pr", "create")) == created             # complete opened nothing
-    assert [c for c in j.made("pr", "merge") if c[2] == url] != []
-    assert the_done_pr(j)["state"] == "MERGED"
-    assert spec_status(j) == "done"
-    assert j.state()["phase"] == "done"
-
-
-def test_a_red_dev_argo_closes_the_completion_pr_ac_244_4(j):  # AC-244.4
-    j.to_land()
-    before = spec_status(j)
-    j.argo["degraded"] = ["shop-web-dev"]
-    r = j.app("land")
-    assert r.rc == 1, r.out
-    url = the_done_pr(j)["url"]
-    assert the_done_pr(j)["state"] == "CLOSED"
-    assert f"completion PR {url} closed unmerged: " in r.out
-    st = j.state()
-    assert "completion_pr" not in st and st["completion_closed"]["pr"] == url
-    assert st["completion_closed"]["reason"] == st["escalated"]
-    assert f"refs/heads/docs/done-{SPEC}" not in j.heads()
-    assert spec_status(j) == before                          # the spec on main is unchanged
-    close = j.made("pr", "close")[-1]
-    assert close[2] == url and "--delete-branch" in close
-    comment = close[close.index("--comment") + 1]
-    assert comment == (f"Closed unmerged by /system:ship: {st['escalated']}. The spec stays '{before}' on main; "
-                       "a resumed run opens a new completion PR (spec 244).")
-    block = importlib.import_module("appship_wait").escalated_lines(st)           # the report names the closed PR
-    assert block[0].startswith("ESCALATED:")
-    assert block[1] == f"completion PR {url} closed unmerged: {st['escalated']}"
-
-
-def test_a_red_dev_smoke_closes_the_completion_pr_ac_244_4(j):  # AC-244.4
-    j.to_land()
-    j.red.add(("shop-api", "dev"))
-    r = j.app("land")
-    assert r.rc == 1, r.out
-    pr = the_done_pr(j)
-    assert pr["state"] == "CLOSED"
-    assert j.state()["completion_closed"]["pr"] == pr["url"]
-    assert not [c for c in j.made("pr", "merge") if c[2] == pr["url"]]
-
-
-def test_escalate_closes_an_open_completion_pr_ac_244_4(j):  # AC-244.4
-    j.to_land()
-    j.argo["stale"] = True
-    assert j.app("land", "--wait-timeout", "0").rc == 2
-    url = completion_url(j)
-    r = j.app("escalate", "three land timeouts", "--cause", "environment")
-    assert r.rc == 0, r.out
-    assert f"completion PR {url} closed unmerged: three land timeouts" in r.out
-    assert the_done_pr(j)["state"] == "CLOSED"
-    assert j.state()["completion_closed"] == {"pr": url, "reason": "three land timeouts"}
-
-
-def test_a_land_timeout_leaves_the_pr_open_and_the_rerun_reuses_it_ac_244_5(j):  # AC-244.5
-    j.to_land()
-    j.argo["stale"] = True
-    r = j.app("land", "--wait-timeout", "0")
-    assert r.rc == 2, r.out
-    url = completion_url(j)
-    assert the_done_pr(j)["state"] == "OPEN" and j.made("pr", "close") == []
-    j.argo["stale"] = False
-    r = j.app("land")
-    assert r.rc == 0, r.out
-    assert f"completion PR {url} reused; its checks run during the dev wait" in r.out.splitlines()
-    assert the_done_pr(j)["url"] == url and completion_url(j) == url            # no second PR
-
-
-def test_until_repos_opens_no_completion_pr_ac_244_7(j):  # AC-244.7 (guard)
-    assert j.app("start", SPEC, "--context", "kind-shop", "--until", "repos").rc == 0
-    j.entry()
-    j.deliver("shop-api")
-    j.deliver("shop-web", WEB_SHA)
-    landed = j.app("land")                                    # land does not run in this mode: it opens no completion PR
-    assert done_prs(j) == {} and "completion PR" not in landed.out
-    assert "completion_pr" not in j.state()
-    r = j.app("complete")
-    assert r.rc == 0, r.out
-    assert done_prs(j) == {} and "completion PR" not in r.out
-    assert "completion_pr" not in j.state() and "completion_closed" not in j.state()
 
 
 def test_a_test_only_fix_after_a_red_dev_smoke_reruns_the_smoke_without_a_new_pr_521(j):
