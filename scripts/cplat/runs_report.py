@@ -649,6 +649,8 @@ def _labels(ev: dict) -> list[str]:
     if k == "refused-test-diff":
         return [f"refused-test-diff {ev.get('file')}"]
     if k == "tester":
+        if ev.get("reason") == "rules finding":
+            return [f"rules finding {ev.get('rule')}"]
         return [f"{ev.get('reason')} {ev.get('criterion') if ev.get('reason') == 'untraced' else ev.get('test')}"]
     return []
 

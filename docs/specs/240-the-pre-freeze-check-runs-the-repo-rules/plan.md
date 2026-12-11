@@ -17,6 +17,7 @@ tasks:
     covers: [AC-240.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Build Phase 1 sends rules lines with the red lines and records them
     files: [plugins/component/commands/build.md, docs/rules/plugins/component/commands/build.yml]
