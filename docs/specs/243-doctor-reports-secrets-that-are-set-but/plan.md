@@ -10,6 +10,7 @@ tasks:
     covers: [AC-243.1, AC-243.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: "CI side: delivery lines in cplat tokens check"
     files: [scripts/cplat/delivery.py, scripts/cplat/tokens.py, tests/cplat/test_delivery_report.py]
