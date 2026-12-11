@@ -17,6 +17,7 @@ tasks:
     covers: [AC-244.1, AC-244.4, AC-244.5, AC-244.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
 ---
 
 # Plan — 244 The system ship completes without waiting on a docs-only PR

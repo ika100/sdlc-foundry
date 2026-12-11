@@ -25,6 +25,9 @@ def escalated_lines(st: dict) -> list[str]:
     """The `ESCALATED:` block (design.md, `system ship wait`)."""
     spec = st["spec"]
     lines = [f"ESCALATED: product ship {spec}: {st.get('escalated')} (cause {st.get('cause') or 'unknown'})"]
+    if st.get("completion_closed"):
+        cc = st["completion_closed"]
+        lines.append(f"completion PR {cc['pr']} closed unmerged: {cc['reason']}")
     for rid, r in (st.get("repos") or {}).items():
         if r.get("state") != "escalated":
             continue
