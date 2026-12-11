@@ -610,10 +610,13 @@ def _observe_land(unit: dict) -> Obs:
     if alive(unit.get("land_pid")):
         return Obs("landing")
     landed, summary = unit.get("landed"), _one_line(unit.get("landed_summary")) or None
+    cause = unit.get("landed_cause") or "code"
+    if landed == "red" and cause != "code":
+        summary = " ".join(str(unit.get("landed_summary") or "").split()) or summary      # a code-scanning reason is kept whole
     if landed == "merged":
         return Obs("done", pr=unit.get("pr"))
     if landed == "red":
-        return Obs("escalate", reason=summary or "the checks of the pull request are red", cause="code", pr=unit.get("pr"), event="red")
+        return Obs("escalate", reason=summary or "the checks of the pull request are red", cause=cause, pr=unit.get("pr"), event="red")
     if landed in ("closed", "merge-failed"):
         return Obs("escalate", reason=summary or f"the pull request could not be merged ({landed})", cause="decision", pr=unit.get("pr"),
                    event="red")
@@ -697,7 +700,7 @@ def advance(repo: Path, slug: str, unit: dict, policy) -> Step:
 
 def _start_land(repo: Path, unit: dict, pr: str | None) -> list[str]:
     n = int(unit.get("land_starts") or 0) + 1
-    update_unit(unit["worktree"], lambda u: u.update(status="landing", pr=pr, landed=None, landed_summary=None, land_starts=n))
+    update_unit(unit["worktree"], lambda u: u.update(status="landing", pr=pr, landed=None, landed_cause=None, landed_summary=None, land_starts=n))
     sync_branch(unit)
     try:
         pid = spawn_land(repo, {**unit, "pr": pr})
@@ -721,6 +724,28 @@ def red_reason(lines: list[str]) -> str | None:
     return _one_line(f"check {name} is red: {first}" if first else f"check {name} is red")
 
 
+def codescan_verdict(wt: Path | str, pr: str) -> tuple[str, str, str] | None:
+    """AC-241.2/7: (cause, reason, evidence) when a red land has a red code-scanning check with open alerts (`decision`) or whose alerts
+    GitHub refuses to show (`environment`); None otherwise. Nothing is dismissed."""
+    import codescan
+    import codescan_decide
+    wt = Path(wt)
+    number = str(pr).rstrip("/").rsplit("/", 1)[-1]
+    red = [c for c in ship.checks(wt, number) if c.get("bucket") in ship.FAILED]
+    try:
+        for c in red:
+            tool = codescan.tool_of(wt, c)
+            if not tool:
+                continue
+            slug = core.url_slug(c.get("link")) or merge_lock.slug_of(wt, str(pr))
+            alerts = codescan.open_alerts(wt, slug, int(number), tool)
+            if alerts:
+                return "decision", codescan_decide.decision_reason(alerts, False), codescan_decide.evidence(alerts)
+    except codescan.Denied as e:
+        return "environment", codescan.denied_reason(e), ""
+    return None
+
+
 def land(repo: Path, slug: str, unit_id: str) -> int:
     """`cplat dispatch land <unit>`: wait for the checks of the unit's pull request and merge it (under the merge lock). The unit file
     gets `landed` (`merged`, `red`, `closed`, `merge-failed`) and the summary. Exit 0 when merged."""
@@ -742,6 +767,12 @@ def land(repo: Path, slug: str, unit_id: str) -> int:
     full = "\n".join(lines)[-2000:]
     summary = (red_reason(lines) if landed == "red" else None) or full
     print(full, flush=True)
+    if landed == "red":
+        verdict = codescan_verdict(wt, str(unit["pr"]))
+        if verdict:
+            cause, reason, evidence = verdict
+            update_unit(wt, lambda u: u.update(landed="red", landed_cause=cause, landed_summary=reason, landed_evidence=evidence))
+            return 1
     update_unit(wt, lambda u: u.update(landed=landed, landed_summary=summary))
     return 0 if landed == "merged" else 1
 
