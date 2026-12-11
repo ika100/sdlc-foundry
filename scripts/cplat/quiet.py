@@ -161,7 +161,7 @@ def _main(argv: list[str], ran: list[bool] | None = None) -> int:
     if script == "test-fast":
         import quiet_limit
         add, progress = quiet_limit.progress_env(log)
-        deadline = time.monotonic() + quiet_limit.GIVE_UP_SECONDS
+        deadline = time.monotonic() + quiet_limit.give_up_seconds()
         offset = 0
         with log.open("wb") as fh:
             proc = quiet_limit.start(quiet_limit.with_env(cmd, add), cwd=cwd, out=fh, env=repo_env(add))

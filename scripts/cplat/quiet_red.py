@@ -378,7 +378,7 @@ def run(cwd: Path, args: list[str], *, raw: bool, on: bool, spec_ref: str | None
     add["PYTEST_ADDOPTS"] = f"{add['PYTEST_ADDOPTS']} -p cplat_red_check"
     add["CPLAT_RED_FILE"] = str(red_file)
     add["CPLAT_RED_ROOT"] = str(cwd.resolve())
-    deadline = time.monotonic() + quiet_limit.GIVE_UP_SECONDS
+    deadline = time.monotonic() + quiet_limit.give_up_seconds()
     with log.open("wb") as fh:
         proc = quiet_limit.start(quiet_limit.with_env(cmd, add), cwd=cwd, out=fh, env=core.repo_env(add))
         offset = 0
