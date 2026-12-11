@@ -1,7 +1,7 @@
 ---
 spec_id: 244-the-system-ship-completes-without
 title: The system ship completes without waiting on a docs-only PR
-status: approved
+status: building
 priority: P1
 shape: platform
 ---
@@ -72,3 +72,4 @@ The criteria below describe option A, the suggested answer to the open question.
 - 2026-12-10 priority P1 given by you
 - 2026-12-10 decided by the user: option A, the completion PR opens during the dev wait; the open question is closed
 - 2026-12-10 approved
+- 2026-12-11 building
