@@ -10,12 +10,14 @@ tasks:
     covers: [AC-241.1]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: codescan reads, orders, dismisses and reopens code-scanning alerts
     files: [scripts/cplat/codescan.py]
     covers: [AC-241.1, AC-241.2, AC-241.5, AC-241.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: The run's refused rules refuse gh api code-scanning calls
     files: [scripts/cplat/denyrules.py, tests/cplat/test_184_allowlist.py]
