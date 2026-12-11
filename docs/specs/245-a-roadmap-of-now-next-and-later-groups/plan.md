@@ -17,18 +17,21 @@ tasks:
     covers: [AC-245.1, AC-245.2, AC-245.9]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: Dispatcher orders Now and Next specs after p0 and bug items
     files: [scripts/cplat/dispatch_policy.py, scripts/cplat/dispatch_backlog.py, scripts/cplat/dispatch_ready.py, scripts/cplat/dispatch_cycle.py, scripts/cplat/dispatch_view.py]
     covers: [AC-245.7, AC-245.9]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: cplat next tags and lists the next system spec of a Now item first
     files: [scripts/cplat/nextstate.py, scripts/cplat/nextscreen.py, scripts/cplat/nextcmd.py]
     covers: [AC-245.6, AC-245.9]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: Roadmap guide, dispatcher docs, spec-format field, versions and changelog
     files: [docs/planning-with-a-roadmap.md, docs/dispatch.md, site/scripts/sync-docs.mjs, plugins/svc/skills/spec-format/references/spec.md, plugins/svc/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, docs/changelog.d/245-roadmap.added.md]
