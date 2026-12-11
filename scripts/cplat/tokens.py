@@ -337,6 +337,24 @@ def check(secrets: list[str], repo_dir: Path, holder: str) -> tuple[int, list[st
     return (1 if failed else 0), lines
 
 
+def _host(repo_dir: Path) -> str:
+    from urllib.parse import urlparse
+    server = os.environ.get("GITHUB_SERVER_URL", "").strip()
+    if server:
+        return (urlparse(server).hostname or "github.com").lower()
+    import doctor
+    found = doctor.origin_of(repo_dir)
+    return found[0] if found else "github.com"
+
+
+def _delivery_lines(scope: str, repo_dir: Path, holder: str) -> list[str]:
+    """The spec 243 delivery lines; none without a `DELIVERED_*` variable (a laptop run, an old workflow)."""
+    import delivery
+    if not any(k.startswith(delivery.PREFIX) for k in os.environ):
+        return []
+    return delivery.report(scope, repo_dir, _host(repo_dir), holder, os.environ)
+
+
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="cplat tokens", description="platform tokens warn before they expire (spec 235)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -344,6 +362,8 @@ def main(argv: list[str]) -> int:
     q.add_argument("--secret", action="append", required=True, metavar="NAME", dest="names")
     q.add_argument("--repo-dir", default=".")
     q.add_argument("--repo", help="the holding repo OWNER/NAME (default: $GITHUB_REPOSITORY, then origin)")
+    q.add_argument("--delivery", choices=("repo", "run-store"), default="repo",
+                   help="which needed names to report as delivered or not (spec 243)")
     ns = p.parse_args(argv)
     unknown = [n for n in ns.names if n not in SECRETS]
     if unknown:
@@ -355,6 +375,8 @@ def main(argv: list[str]) -> int:
         print("the holding repo is unknown: pass --repo OWNER/NAME", file=sys.stderr)
         return 2
     code, lines = check(ns.names, repo_dir, holder)
+    for ln in _delivery_lines(ns.delivery, repo_dir, holder):
+        print(ln)
     for ln in lines:
         print(ln)
     return code

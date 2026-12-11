@@ -17,6 +17,7 @@ tasks:
     covers: [AC-243.1]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: "Workflows pass DELIVERED_* booleans (8 templates, run store asset)"
     files: [templates/service-python/.github/workflows/tokens.yml, templates/service-go/.github/workflows/tokens.yml, templates/service-java/.github/workflows/tokens.yml, templates/service-dotnet/.github/workflows/tokens.yml, templates/service-typescript/.github/workflows/tokens.yml, templates/web-nextjs/.github/workflows/tokens.yml, templates/gitops-app/.github/workflows/tokens.yml, templates/cluster-gitops/.github/workflows/tokens.yml, scripts/cplat/assets/workflows/cplat-tokens.yml]
