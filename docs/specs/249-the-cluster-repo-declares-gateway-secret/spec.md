@@ -1,7 +1,7 @@
 ---
 spec_id: 249-the-cluster-repo-declares-gateway-secret
 title: The cluster repo declares gateway, secret store, pull secret
-status: draft
+status: approved
 priority: P1
 shape: platform
 explored: true
@@ -99,3 +99,4 @@ The picture shows the target repo model. The highlighted parts are what this spe
 - 2026-12-11 created
 - 2026-12-11 priority P1 proposed: P1: normal bug or feature
 - 2026-12-11 amended: open question answered (pull credential grants only `read:packages`, the person stores it, the platform never reads, prints or stores it except the local cluster-up); folded into AC-249.5, AC-249.7, AC-249.9
+- 2026-12-11 approved
