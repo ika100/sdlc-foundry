@@ -21,7 +21,8 @@ REFUSED_BEFORE = [
     "Bash(git push * *:refs/heads/main)", "Bash(gh pr merge*)",
     "Bash(gh api */pulls/*/merge*)", "Bash(gh api */merges*)", "Bash(gh api *mutation*merge*)", "Bash(cplat pr wait *--merge*)",
     "Bash(git rm -f*)", "Bash(git rm --force*)", "Bash(git rm -rf*)", "Bash(git rm -fr*)", "Bash(git rm * -f*)",
-    "Bash(git rm * --force*)", "Bash(git rm * -rf*)", "Bash(git rm * -fr*)"]
+    "Bash(git rm * --force*)", "Bash(git rm * -rf*)", "Bash(git rm * -fr*)",
+    "Bash(gh api *code-scanning*)"]   # AC-241.9 adds the code-scanning rule
 
 
 def allowed(rules, cmd):
