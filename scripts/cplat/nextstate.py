@@ -489,24 +489,27 @@ def _with_build(items: list[dict], build: dict | None, slug: str, titles: dict[s
     return items
 
 
+def _spec_no(text: object) -> int | None:
+    m = re.match(r"(?:spec-)?0*(\d+)", str(text or ""))
+    return int(m.group(1)) if m else None
+
+
 def _ship_items(repo_dir: Path, slug: str, shape: str | None, local: dict, items: list[dict], running: list[dict],
                 build: dict | None, titles: dict[str, str]) -> list[dict]:
     """A `ship` item per approved spec of a component repo that nothing builds yet (#891): not running, not in the run queue,
     not stopped. Its step is Build, its command `/component:ship <n>` (it plans, builds and lands the spec). A gitops repo
-    gets the items of its system specs instead (`_system_items`, #921)."""
+    gets the items of its system specs instead (`system_items`, #921)."""
     if not shape or shape == "cluster-gitops" or shape == "platform":
         return []
 
-    def number(text: object) -> int | None:
-        m = re.match(r"(?:spec-)?0*(\d+)", str(text or ""))
-        return int(m.group(1)) if m else None
+    number = _spec_no
     taken = {number(r.get("spec")) for r in running}
     taken |= {number((i.get("object") or {}).get("spec")) for i in items}
     b = build or {}
     taken |= {number(e.get("key")) for e in [*(b.get("queue") or []), *(b.get("running") or [])]
               if str(e.get("key") or "").startswith("spec-")}
     if shape == "gitops-app":
-        return _system_items(repo_dir, slug, local, taken, number, titles)
+        return system_items(repo_dir, slug, local, taken, titles)
     out = []
     for sid in sorted(local):
         s = local[sid]
@@ -529,11 +532,13 @@ def _ship_item(repo_dir: Path, slug: str, sid: str, titles: dict[str, str], reas
     return {**item, "what": _title_of(sid, titles)}
 
 
-def _system_items(repo_dir: Path, slug: str, local: dict, taken: set, number, titles: dict[str, str]) -> list[dict]:
+def system_items(repo_dir: Path, slug: str, local: dict, taken: frozenset | set = frozenset(),
+                 titles: dict[str, str] | None = None) -> list[dict]:
     """#921: the `ship` item of an approved system spec in a gitops repo. Without `docs/plan/<id>.md` it recommends
     `/system:plan <n>`; with the plan and no system ship run `/system:ship <n>`, also to resume a stopped (escalated) run.
     A running system ship (its local state file) or a done spec gives none. Local reads only."""
     import appship_state
+    number, titles = _spec_no, titles or {}
     try:
         st = appship_state.load_state(repo_dir) or {}
     except Exception:  # noqa: BLE001 - an unreadable state file is no run
