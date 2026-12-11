@@ -59,7 +59,7 @@ def world(tmp_path, shape="platform", added=None):
     """A repo on `main` with a prompt, spec 007 `building`, a plan and one old test file with a sentence pin; then a feature
     branch with the commit of `added` test files."""
     root = tmp_path / "plat"
-    root.mkdir()
+    root.mkdir(parents=True)
     g("init", "-q", "-b", "main", cwd=root)
     if shape == "platform":
         (root / ".platform-settings.yml").write_text("shape: platform\n")

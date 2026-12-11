@@ -33,12 +33,13 @@ def _problems(func: ast.AST, source: str) -> list[int]:
     return [] if reads or uses_helper else lines[:1]
 
 
-def scan(root: Path) -> list[tuple[str, int, str]]:
-    """(file, line, message) per test function that lists docs/changelog.d and never reads docs/CHANGELOG.md."""
+def scan(root: Path, files: list[str] | None = None) -> list[tuple[str, int, str]]:
+    """(file, line, message) per test function that lists docs/changelog.d and never reads docs/CHANGELOG.md.
+    With `files` (repo-relative, spec 240) only those test files."""
+    import promptpins
     root = Path(root)
-    tests = root / "tests"
     found = []
-    for path in sorted(tests.rglob("*.py")) if tests.is_dir() else []:
+    for path in promptpins.test_files(root, files):
         try:
             source = path.read_text(encoding="utf-8")
             tree = ast.parse(source)

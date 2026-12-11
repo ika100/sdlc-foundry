@@ -10,6 +10,7 @@ tasks:
     covers: [AC-240.1, AC-240.2, AC-240.3, AC-240.4, AC-240.5, AC-240.7, AC-240.8]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Tester events with reason rules finding (--rules-finding) and their report label
     files: [scripts/cplat/runs_agents.py, scripts/cplat/runs_report.py]
