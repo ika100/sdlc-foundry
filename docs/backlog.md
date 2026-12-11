@@ -17,7 +17,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
 | [241-unattended-runs-settle-a-code-scanning](specs/241-unattended-runs-settle-a-code-scanning/spec.md) — Unattended runs settle a code-scanning false positive by restructuring once or dismissing with a recorded reason | P1 | approved | 9 | #1303 |
 | [242-ci-and-the-dispatcher-authenticate-with](specs/242-ci-and-the-dispatcher-authenticate-with/spec.md) — CI and the dispatcher authenticate with a GitHub App instead of personal tokens | P1 | approved | 8 | #1366 |
-| [243-doctor-reports-secrets-that-are-set-but](specs/243-doctor-reports-secrets-that-are-set-but/spec.md) — Doctor reports secrets that are set but never reach CI | P1 | building | 7 | #1367 |
 | [246-the-cluster-repo-installs-lgtm-and](specs/246-the-cluster-repo-installs-lgtm-and/spec.md) — The cluster repo installs LGTM and checks who needs it | P1 | approved | 7 | #265 |
 | [247-every-system-that-deploys-is-listed-by-a](specs/247-every-system-that-deploys-is-listed-by-a/spec.md) — Every system that deploys is listed by a cluster repo | P1 | approved | 11 |  |
 | [248-every-component-belongs-to-one-system](specs/248-every-component-belongs-to-one-system/spec.md) — Every component belongs to one system, one system per repo | P1 | approved | 10 |  |
@@ -228,6 +227,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [237-the-coordinator-diagnoses-in-a-subagent](specs/237-the-coordinator-diagnoses-in-a-subagent/spec.md) — The coordinator diagnoses in a subagent and releases a system in one call | P1 | done | 8 | #1264 |
 | [239-unattended-runs-record-a-deferred](specs/239-unattended-runs-record-a-deferred/spec.md) — Unattended runs record a deferred approval when they fix a defective frozen acceptance test | P1 | done | 10 | #1300 |
 | [240-the-pre-freeze-check-runs-the-repo-rules](specs/240-the-pre-freeze-check-runs-the-repo-rules/spec.md) — The pre-freeze check runs the repo rules check over new acceptance tests | P1 | done | 8 | #1301 |
+| [243-doctor-reports-secrets-that-are-set-but](specs/243-doctor-reports-secrets-that-are-set-but/spec.md) — Doctor reports secrets that are set but never reach CI | P1 | done | 7 | #1367 |
 | [244-the-system-ship-completes-without](specs/244-the-system-ship-completes-without/spec.md) — The system ship completes without waiting on a docs-only PR | P1 | done | 7 |  |
 | [245-a-roadmap-of-now-next-and-later-groups](specs/245-a-roadmap-of-now-next-and-later-groups/spec.md) — A roadmap of Now, Next and Later groups specs under goals and orders the work | P1 | done | 9 |  |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
