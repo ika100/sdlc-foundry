@@ -739,6 +739,14 @@ def deferred_followup(run_id: str | None, file: str, status: str, reason: str, r
                                "run_id": run_id, "at": _iso(utcnow()), "file": file, "status": status, "reason": reason, "ref": ref}])
 
 
+def code_scanning_followup(run_id: str | None, slug: str, number: int, at: str) -> str | None:
+    """Buffer the follow-up line of an alert reopened after its run finished (spec 241); the report folds it in. Never raises."""
+    if not run_id:
+        return None
+    return _buffer_followups([{"schema": SCHEMA, "followup": "code-scanning-reopened", "signature": f"code-scanning-reopened:{slug}#{number}",
+                               "run_id": run_id, "at": at, "repo": slug, "number": number}])
+
+
 PERSON_MAX_MINUTES = 10.0
 
 
