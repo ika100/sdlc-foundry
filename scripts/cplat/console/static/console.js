@@ -531,16 +531,25 @@
       if (text) { text.textContent = state.actions.running + " running, " + state.actions.failed + " failed"; }
     }
     var banner = $("#banner");
+    // The setup banner: an entry is either a missing prerequisite ({piece, fix}) or a secret-delivery gap
+    // ({piece, detail, fix}, the doctor's own text, AC-243.6). Everything the doctor reports is built from
+    // text nodes, never markup, because the detail and the fix carry names and commands from the repo.
+    // The heading changes only when every entry is a delivery gap; a mixed banner keeps the old heading.
+    // An entry with a detail reads "<piece>: <detail>. fix: <fix>"; one without keeps "<piece> is missing. <fix>",
+    // so the prerequisite wording of spec 122 stays exactly as it was for the gh, claude and kube entries.
     if (banner && state.banner) {
       banner.hidden = state.banner.length === 0;
       banner.textContent = "";
       if (state.banner.length) {
-        banner.appendChild(el("p", {}, "Some actions are off until this is fixed (/platform:doctor checks it):"));
+        var onlyDelivery = state.banner.every(function (b) { return b.detail; });
+        banner.appendChild(el("p", {}, onlyDelivery
+          ? "CI does not receive every secret it needs (/platform:doctor checks it):"
+          : "Some actions are off until this is fixed (/platform:doctor checks it):"));
         var list = el("ul");
         state.banner.forEach(function (b) {
           var li = el("li");
           li.appendChild(el("strong", {}, b.piece));
-          li.appendChild(document.createTextNode(" is missing. " + b.fix));
+          li.appendChild(document.createTextNode(b.detail ? ": " + b.detail + ". fix: " + b.fix : " is missing. " + b.fix));
           list.appendChild(li);
         });
         banner.appendChild(list);

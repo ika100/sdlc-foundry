@@ -964,10 +964,10 @@ SERVICE_REPOS_TOKEN_FIX = ("create a fine-grained token with Contents: read on e
 
 def check_service_repos_token(repo: Path) -> list[dict]:
     """Spec 098: a gitops-app needs SERVICE_REPOS_READ_TOKEN to check PRs that carry a Service-ref marker. Warns only."""
+    import secret_needs
     import ship
     name = "secret SERVICE_REPOS_READ_TOKEN"
-    shape = run(["bash", str(PLATFORM_ROOT / "scripts" / "detect-shape.sh"), str(repo)], check=False).stdout.strip()
-    if shape != "gitops-app":
+    if not secret_needs.is_needed("SERVICE_REPOS_READ_TOKEN", repo, "github.com"):
         return []
     try:
         names = ship.secret_names(repo)
@@ -1012,7 +1012,8 @@ def _variable_names(host: str, slug: str) -> set[str] | None:
 def check_ci_runner(repo: Path) -> list[dict]:
     """#1350: on a host other than github.com the organization's runners are often the only ones, and CI's fallback
     `ubuntu-latest` leaves every run queued: warn while no `CI_RUNNER` variable names their label. Nothing on github.com."""
-    if not (repo / ".github" / "workflows").is_dir() or not (found := origin_of(repo)) or found[0] in ("github.com", "www.github.com"):
+    import secret_needs
+    if not (found := origin_of(repo)) or not secret_needs.is_needed("CI_RUNNER", repo, found[0], found[1]):
         return []
     host, slug = found
     names = _variable_names(host, slug) if shutil.which("gh") else None
@@ -1031,15 +1032,10 @@ ALERTS_TOKEN_FIX = ("create a fine-grained token with Issues: read and write on 
 
 def check_alerts_token(repo: Path) -> list[dict]:
     """Spec 092: the alert poll files issues in the service repos with ALERTS_TOKEN; without it they land in the gitops repo."""
+    import secret_needs
     import ship
     name = "secret ALERTS_TOKEN"
-    shape = run(["bash", str(PLATFORM_ROOT / "scripts" / "detect-shape.sh"), str(repo)], check=False).stdout.strip()
-    if shape != "gitops-app":
-        return []
-    models = _models(repo)
-    polled = any(e.observability is not None and e.observability.alerts is not False for m in models for e in m.environments)
-    has_repo = any(c.repo for m in models for c in m.components)
-    if not (polled and has_repo):
+    if not secret_needs.is_needed("ALERTS_TOKEN", repo, "github.com"):
         return []
     try:
         names = ship.secret_names(repo)
@@ -1145,13 +1141,14 @@ def _with_token_issues(rows: list[dict], repo: Path) -> list[dict]:
         return rows
     named = {r["name"] for r in issues}
     secrets = {f"secret {s}" for s in tokens.SECRETS}
-    rest = [dict(r, detail=NO_EXPIRY_WARNING) if r["status"] == OK and r["name"] in secrets else r
+    rest = [dict(r, detail=NO_EXPIRY_WARNING) if r["status"] == OK and r["name"] in secrets and "delivery" not in r else r
             for r in rows if r["name"] not in named]
     return [*issues, *rest]
 
 
 def run_checks(repo: Path, contexts: dict[str, str] | None = None) -> list[dict]:
-    return _with_token_issues(_all_checks(repo, contexts), repo)
+    import doctor_delivery
+    return _with_token_issues(doctor_delivery.apply(_all_checks(repo, contexts), repo), repo)
 
 
 def _all_checks(repo: Path, contexts: dict[str, str] | None = None) -> list[dict]:

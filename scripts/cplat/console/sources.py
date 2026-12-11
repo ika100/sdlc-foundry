@@ -159,16 +159,20 @@ PREREQUISITES = ("claude", "gh")   # exact names; `kube:<env>` is matched by its
 
 
 def banner(doctor: Source | None) -> list[dict]:
-    """The prerequisites the doctor reports as missing, each with its fix (AC-122.41)."""
+    """The prerequisites the doctor reports as missing, each with its fix (AC-122.41), then the FAIL and WARN
+    secret-delivery rows with the doctor's own detail and fix (AC-243.6)."""
     rows = doctor.data if doctor and isinstance(doctor.data, list) else []
     out = []
+    delivery = []
     for row in rows:
         if not isinstance(row, Mapping) or row.get("status") == "ok" or not row.get("fix"):
             continue
         name = str(row.get("name", ""))
         if name in PREREQUISITES or name.startswith("kube:"):
             out.append({"piece": name, "fix": row["fix"]})
-    return out
+        elif row.get("delivery"):
+            delivery.append({"piece": name, "detail": str(row.get("detail", "")), "fix": row["fix"]})
+    return out + delivery
 
 
 def state(sources: Mapping[str, Source], actions: Mapping[str, int], now: datetime | None = None) -> dict:

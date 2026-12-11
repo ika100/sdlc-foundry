@@ -12,6 +12,10 @@ concurrency:
 jobs:
   tokens:
     runs-on: ${{ vars.CI_RUNNER || 'self-hosted' }}
+    env:
+      DELIVERED_RETRO_GH_TOKEN: ${{ secrets.RETRO_GH_TOKEN != '' }}
+      DELIVERED_CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+      DELIVERED_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -21,4 +25,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RETRO_GH_TOKEN: ${{ secrets.RETRO_GH_TOKEN }}
           CPLAT_FEEDBACK_REPO: __PLATFORM_REPO__
-        run: devbox run -c platform -- uv run "$GITHUB_WORKSPACE/platform/scripts/cplat/cplat.py" tokens check --secret RETRO_GH_TOKEN
+        run: devbox run -c platform -- uv run "$GITHUB_WORKSPACE/platform/scripts/cplat/cplat.py" tokens check --secret RETRO_GH_TOKEN --delivery run-store
