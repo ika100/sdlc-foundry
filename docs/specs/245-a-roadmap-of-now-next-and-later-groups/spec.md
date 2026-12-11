@@ -1,7 +1,7 @@
 ---
 spec_id: 245-a-roadmap-of-now-next-and-later-groups
 title: A roadmap of Now, Next and Later groups specs under goals and orders the work
-status: building
+status: done
 priority: P1
 shape: platform
 ---
@@ -129,3 +129,4 @@ Unchanged without a roadmap.
 - 2026-12-10 decided by the user: bug issues go before roadmap specs ("bugs first, then improvements"); the order is pins, `label:p0`, `label:bug`, specs of Now items, specs of Next items, everything else; AC-245.7, A10 and A11 rewritten
 - 2026-12-10 approved
 - 2026-12-11 building
+- 2026-12-11 done
