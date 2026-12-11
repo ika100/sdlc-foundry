@@ -23,6 +23,7 @@ from pathlib import Path
 
 import core
 import dispatch_state
+import roadmap
 import spec as specmod
 import yaml
 from core import PlatformError
@@ -51,6 +52,7 @@ class Snapshot:
     runs: list[dict] = field(default_factory=list)     # active run records of the repo: {run_id, kind, spec, issue, repo, parent}
     unavailable: dict[str, str] = field(default_factory=dict)
     worktrees: list[dict] = field(default_factory=list)   # {path, branch}; read fresh on every call, not stored
+    roadmap: str | None = None                            # text of origin/main:docs/roadmap.md, None without one (spec 245)
 
     def to_dict(self) -> dict:
         doc = asdict(self)
@@ -59,7 +61,7 @@ class Snapshot:
 
     @classmethod
     def from_dict(cls, doc: dict) -> Snapshot:
-        keys = ("read_at", "main_sha", "issues", "prs", "specs", "drafts", "runs", "unavailable")
+        keys = ("read_at", "main_sha", "issues", "prs", "specs", "drafts", "runs", "unavailable", "roadmap")
         return cls(**{k: doc[k] for k in keys if k in doc})
 
     def age(self) -> float:
@@ -85,6 +87,7 @@ class Candidate:
     number: int | None = None      # issue number
     spec_id: str | None = None     # spec id
     pr: dict | None = None         # the draft PR of a draft spec
+    roadmap: dict | None = None    # {"section": "now"|"next", "item": id} of a spec that names a Now or Next item (spec 245)
 
 
 # ---------------- reading ----------------
@@ -156,7 +159,8 @@ def _spec_record(sid: str, text: str, plan: str | None) -> dict | None:
         return None
     return {"id": sid, "key": key, "title": str(meta.get("title") or sid), "status": str(meta.get("status") or ""),
             "priority": str(meta.get("priority") or ""), "shape": meta.get("shape"), "tracks": tracks,
-            "created": _created(m.group(2)), "text": text, "plan": plan}
+            "created": _created(m.group(2)), "text": text, "plan": plan,
+            "roadmap": meta["roadmap"] if isinstance(meta.get("roadmap"), str) else None}
 
 
 def as_spec(rec: dict) -> specmod.Spec:
@@ -281,6 +285,15 @@ def worktrees(repo: Path | str) -> list[dict]:
     return out
 
 
+def _read_roadmap(repo: Path) -> str | None:
+    """The text of `origin/main:docs/roadmap.md`; None when the file is not there."""
+    try:
+        _git(repo, ["cat-file", "-e", f"origin/main:{roadmap.FILE}"])
+    except PlatformError:
+        return None
+    return _git(repo, ["show", f"origin/main:{roadmap.FILE}"])
+
+
 # ---------------- the snapshot ----------------
 
 def snapshot(repo: Path | str, slug: str, *, max_age: int = MAX_AGE, fetch: bool = True) -> Snapshot:
@@ -315,6 +328,7 @@ def snapshot(repo: Path | str, slug: str, *, max_age: int = MAX_AGE, fetch: bool
     snap.specs = read("specs", lambda: _read_specs(repo), old.specs)
     snap.drafts = read("drafts", lambda: _read_drafts(repo, slug, snap.prs, {s["id"] for s in snap.specs}), old.drafts)
     snap.runs = read("runs", lambda: _read_runs(slug), old.runs)
+    snap.roadmap = read("roadmap", lambda: _read_roadmap(repo), old.roadmap)
     snap.unavailable = unavailable
     if fetch:
         dispatch_state.update(slug, lambda st: st.__setitem__("snapshot", snap.to_dict()))
@@ -331,10 +345,18 @@ def _issue_candidate(row: dict) -> Candidate:
 
 
 def _spec_candidate(rec: dict) -> Candidate:
-    meta = {k: rec.get(k) for k in ("id", "key", "title", "status", "priority", "shape", "tracks", "created", "plan", "pr")}
+    meta = {k: rec.get(k) for k in ("id", "key", "title", "status", "priority", "shape", "tracks", "created", "plan", "pr", "roadmap")}
     return Candidate(key=rec["key"], item=dispatch_state.item_of(rec["key"]), kind="ship", title=rec["title"], labels=[],
                      created=rec.get("created") or "", text=rec["text"], spec={**meta, "text": rec["text"]},
                      tracks=list(rec.get("tracks") or []), status=rec["status"], spec_id=rec["id"], pr=rec.get("pr"))
+
+
+def _roadmap_items(text: str | None) -> dict[str, str]:
+    """{item id: `now`|`next`} of the roadmap text; Later and Done items are left out."""
+    if text is None:
+        return {}
+    doc = roadmap.parse(text)
+    return {i.id: name.lower() for name in ("Now", "Next") for i in doc.sections[name]}
 
 
 def candidates(snap: Snapshot, policy) -> list[Candidate]:
@@ -348,6 +370,7 @@ def candidates(snap: Snapshot, policy) -> list[Candidate]:
     values = policy.values
     sources, ready = values["sources"], values["ready"]
     out: list[Candidate] = []
+    items = _roadmap_items(snap.roadmap)
     if "issues" in sources:
         skip = {*HELD_LABELS, *ready["exclude_labels"]}
         for row in sorted(snap.issues, key=lambda r: int(r["number"])):
@@ -363,6 +386,8 @@ def candidates(snap: Snapshot, policy) -> list[Candidate]:
                 continue
             seen.add(rec["key"])
             cand = _spec_candidate(rec)
+            if (section := items.get(str(rec.get("roadmap") or ""))):
+                cand.roadmap = {"section": section, "item": rec["roadmap"]}
             if cand.status == "draft" and cand.pr is None:
                 cand.pr = next(({"number": p.get("number"), "url": p.get("url"), "head": p.get("headRefName")} for p in snap.prs
                                 if (m := SPEC_MARK.search(p.get("body") or "")) and m.group(1) == rec["id"]), None)
