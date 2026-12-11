@@ -1,7 +1,7 @@
 ---
 spec_id: 240-the-pre-freeze-check-runs-the-repo-rules
 title: The pre-freeze check runs the repo rules check over new acceptance tests
-status: approved
+status: done
 priority: P1
 shape: platform
 tracks: [1301]
@@ -80,3 +80,5 @@ None.
 - 2026-12-07 created
 - 2026-12-07 priority P1 given by you
 - 2026-12-08 approved
+- 2026-12-11 building
+- 2026-12-11 done

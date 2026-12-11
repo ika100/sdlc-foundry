@@ -10,7 +10,9 @@ Prints exactly one line: `cplat quiet test-fast -- <the task's test files>` in t
 `cplat quiet test-fast --red [--spec <spec>] -- <the trace's test files>` (spec 205; `--spec` for a spec amended after a
 build, AC-205.8), or `none: <reason>` where test-fast runs no pytest; before it, in every shape, one
 `<file>: test error — import '<spec>' resolves to <path>, …` line per relative import of an acceptance test or its local
-helper that can never resolve (#1383, `red_imports`). `--restore` (#1316) puts every tracked test file
+helper that can never resolve (#1383, `red_imports`), then in the platform shape one `rules: <rule> <file>:<line>: <fix>`
+line per finding of the four test-file rules over the test files the build changed, and their `on escalation:` line
+(spec 240, `red_rules`); the command line stays last. `--restore` (#1316) puts every tracked test file
 (the repo's test globs) with uncommitted changes back to HEAD and prints `restored: <files>` or `none: <reason>`: a
 tester's edits are discarded in a run whose allowlist refuses `git restore`, and no other file is touched.
 """
@@ -130,6 +132,10 @@ def build_tests(root: Path, ref: str, task: str | None, load: bool, base: str | 
         import red_scope
         doc["red"] = True
         doc["imports"] = [b.line() for b in red_imports.for_spec(root, sp)]     # #1383: in every shape
+        import red_rules
+        found = red_rules.findings(root)                                          # spec 240: platform shape only
+        doc["rules"] = [f.text() for f in found]
+        doc["rules_escalation"] = red_rules.escalation_line(found)
         doc["amended"] = red_scope.amended(sp)
         doc["partial"] = red_scope.partly_delivered(sp)
         if not quiet_red.runs_pytest(root):
@@ -205,5 +211,9 @@ def main(argv: list[str]) -> int:
     if not ns.json:
         for line in doc.get("imports") or []:      # #1383: wrong failures the test run cannot show (a helper hides them)
             print(line)
+        for line in doc.get("rules") or []:        # spec 240: findings of the repo's test-file rules (platform shape)
+            print(line)
+        if doc.get("rules_escalation"):
+            print(doc["rules_escalation"])
     print(json.dumps(doc) if ns.json else (doc["command"] or f"none: {doc['reason']}"))
     return 0

@@ -116,6 +116,8 @@ def _natural(kind: str, ev: dict):
     if kind == "finding":
         return (ev.get("cycle"), ev.get("severity"), ev.get("criterion") or ev.get("task"))
     if kind == "tester":
+        if ev.get("reason") == "rules finding":
+            return (ev.get("reason"), ev.get("rule"), ev.get("file"), ev.get("line"))
         return (ev.get("reason"), ev.get("criterion") or ev.get("test"))
     if kind == "refused-test-diff":
         return (ev.get("file"), ev.get("task"))
@@ -172,6 +174,8 @@ def _counts(entry: dict, measured: set[str]) -> dict:
             out[metric] = n("refused-test-diff")
         elif metric == "tester_events":
             out[metric] = {r: n("tester", reason=r) for r in TESTER_REASONS}
+            if n("tester", reason="rules finding"):      # spec 240: only when there is one (frozen count maps)
+                out[metric]["rules finding"] = n("tester", reason="rules finding")
     return out
 
 
@@ -525,15 +529,35 @@ def findings(run_id: str | None, repo: Path, cycle: int, *, deviations: Sequence
     _guard(run_id, go)
 
 
-def tester(run_id: str | None, repo: Path, *, untraced: Sequence[str] = (), wrong_failures: Sequence[str] = ()) -> None:
+def _rules_finding(value: str) -> dict:
+    """`<rule> <file>:<line>` -> the event fields of a rules finding (spec 240)."""
+    rule, _, where = str(value).strip().partition(" ")
+    file, _, line = where.strip().rpartition(":")
+    import red_rules  # inside the function: no import cycle
+
+    if rule not in red_rules.RULES or not file or not line.isdigit():
+        raise _Malformed(f"rules finding {value!r}")
+    return {"reason": "rules finding", "rule": rule, "file": file, "line": int(line), "criterion": None, "test": None}
+
+
+def tester(run_id: str | None, repo: Path, *, untraced: Sequence[str] = (), wrong_failures: Sequence[str] = (),
+           rules_findings: Sequence[str] = ()) -> None:
     if not _live(run_id):
         return
 
     def go() -> None:
         ident = identity(repo, "tester")
+        good = []
+        for value in rules_findings:
+            try:
+                good.append(_rules_finding(value))
+            except _Malformed as e:
+                _problem(run_id, f"malformed: {e}")
 
         def fn(rec: dict) -> None:
             t = _entry(rec, ident)
+            for fields in good:
+                _event(rec, t, "tester", fields)
             for ac in untraced:
                 _event(rec, t, "tester", {"reason": "untraced", "criterion": str(ac), "test": None})
             for name in wrong_failures:
@@ -648,6 +672,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = add("tester")
     s.add_argument("--untraced", action="append", default=[])
     s.add_argument("--wrong-failure", action="append", default=[])
+    s.add_argument("--rules-finding", action="append", default=[])
     s = add("smoke")
     s.add_argument("file")
     s.add_argument("--finding", required=True)
@@ -689,7 +714,7 @@ def _dispatch(ns: argparse.Namespace, rid: str | None) -> None:
             return
         findings(rid, repo, cycle, deviations=ns.deviation, spec=ns.spec)
     elif c == "tester":
-        tester(rid, repo, untraced=ns.untraced, wrong_failures=ns.wrong_failure)
+        tester(rid, repo, untraced=ns.untraced, wrong_failures=ns.wrong_failure, rules_findings=ns.rules_finding)
     elif c == "smoke":
         smoke(rid, repo, ns.file, ns.finding)
     elif c == "execution":

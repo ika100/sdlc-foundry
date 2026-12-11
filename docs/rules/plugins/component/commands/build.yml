@@ -178,7 +178,7 @@ rules:
     class: experience
     source: "#681"
   - id: R46
-    text: "Change only these tests so that each fails because the behaviour is missing: <lines>"
+    text: "Change only these tests: each must fail because the behaviour is missing, a `rules:` line fixed as it says: <lines>"
     class: practice
     source: spec 205
   - id: R47

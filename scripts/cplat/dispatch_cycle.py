@@ -367,9 +367,10 @@ def run_cycle(repo: Path | str, policy, *, max_age: int = 0, announce: bool | No
         out.lines.append(f"no starts: {sched.why_text}")
     if sched.closed:
         ds.update(slug, lambda st: st.__setitem__("snapshot", {}))      # the closed issue must not come back from the cache
-    out.queue = [{"item": e.v.item, "kind": e.v.cand.kind, "mode": e.mode} for e in sched.entries
+    out.queue = [{"item": e.v.item, "kind": e.v.cand.kind, "mode": e.mode, **_roadmap_tag(e.v.cand)} for e in sched.entries
                  if e.v.ready and not e.started and not e.closed]
-    out.held = [{"item": e.v.item, "reason": e.v.reason, "detail": e.v.detail} for e in sched.entries if not e.v.ready]
+    out.held = [{"item": e.v.item, "reason": e.v.reason, "detail": e.v.detail, **_roadmap_tag(e.v.cand)} for e in sched.entries
+                if not e.v.ready]
     final = ds.all_units(slug)
     _record(slug, snap, final, policy, out)
     needs = dispatch_gate.gate(slug, policy, ds.load(slug), _usage_now(slug, usage)).needs
@@ -415,7 +416,12 @@ def _candidate_doc(e: Entry) -> dict:
     v = e.v
     return {"item": v.item, "key": v.key, "kind": v.cand.kind, "title": v.cand.title, "verdict": v.verdict, "reason": v.reason,
             "detail": v.detail, "mode": e.mode, "slot": e.slot, "premise": e.premise, "approve": v.approve,
-            "filler": e.filler}
+            "filler": e.filler, **_roadmap_tag(v.cand)}
+
+
+def _roadmap_tag(cand) -> dict:
+    """`{"roadmap": "now (<item-id>)"}` for a spec of a Now or Next item, else nothing (spec 245)."""
+    return {"roadmap": f"{cand.roadmap['section']} ({cand.roadmap['item']})"} if cand.roadmap else {}
 
 
 def _ref(key: str) -> str:
@@ -465,7 +471,8 @@ def evaluate(repo: Path | str, policy, *, max_age: int = 0) -> dict:
     sched = _schedule(repo, slug, policy, snap, state, units, ordered, held, usage, act=False, gate=gate, filler=filler)
     unavailable = {**snap.unavailable, **sched.unavailable}
     return dispatch_view.plan_doc(repo, slug, policy, [_candidate_doc(e) for e in sched.entries], read_at=snap.read_at,
-                                  unavailable=[{"source": k, "error": v} for k, v in unavailable.items()], gate=sched.gate)
+                                  unavailable=[{"source": k, "error": v} for k, v in unavailable.items()], gate=sched.gate,
+                                  roadmap_text=snap.roadmap)
 
 
 __all__ = ["CycleResult", "Entry", "Schedule", "effective_slots", "evaluate", "free_numbers", "preview", "run_cycle"]

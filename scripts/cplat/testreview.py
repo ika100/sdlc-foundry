@@ -93,6 +93,10 @@ def _red_gate(repo: Path, sp) -> None:
         raise PlatformError("an acceptance test imports a path that can never resolve, so it can never pass:\n  "
                             + "\n  ".join(doc["imports"]),
                             hint="send these `test error` lines back to the tester (Acceptance mode), then record the review again")
+    if doc.get("rules"):                           # spec 240: a finding of the repo's test-file rules blocks the freeze
+        raise PlatformError("the acceptance tests have rules findings, so they cannot freeze:\n  "
+                            + "\n  ".join(doc["rules"]),
+                            hint="send these rules: lines back to the tester (Acceptance mode), then record the review again")
     if not doc["command"]:
         return
     refusal = PlatformError("the red check has not passed on the current acceptance tests",

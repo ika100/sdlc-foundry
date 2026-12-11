@@ -133,7 +133,7 @@ ALL_TESTS = sorted(p for p in FILES if p.startswith("tests/cplat/test_"))
 
 
 def clean_env(**extra: str) -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("SDLC_DEPS", "SCRATCH_", "PYTEST_ADDOPTS", "PYTEST_XDIST"))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SDLC_DEPS", "SCRATCH_", "PYTEST_ADDOPTS", "PYTEST_XDIST", "TEST_FAST_WORKERS"))}
     env.update(extra)
     return env
 

@@ -12,8 +12,9 @@ shape: service-python              # the repo's shape (omitted in a repo without
 tracks: [42]                       # optional: GitHub issues this spec answers
 parent: acme/shop-gitops:012-checkout   # optional: the system spec this component's spec is a slice of
 environments: [dev]                # optional: promotion refuses other environments
-explored: true                     # optional: set by `cplat spec new --explored`, never by hand, because it records a real exploration
-ux: needed                         # optional, website specs: needed | none; without it, criteria naming a visible element mean needed (spec 219)
+explored: true                     # optional: set by `cplat spec new --explored`, never by hand
+ux: needed                         # optional, website specs: needed | none; without it, criteria naming a visible element mean needed
+roadmap: offline-mode              # optional: an item of the repo's docs/roadmap.md
 ---
 
 # 007 — Price alerts

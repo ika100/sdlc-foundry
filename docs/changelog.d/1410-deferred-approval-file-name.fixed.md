@@ -1,0 +1,2 @@
+**A deferred test approval finds its answer when the stop named the test file without its folder (#1410).** An unattended run that stopped with "test_x.py:298 cannot pass" and was resumed with an answer could still not record the change: `cplat spec test-diff --defer` looked for the file's full path in the stop's reason and questions, so the answer did not count and the run stopped again (spec 241's build). The file's name alone now counts as naming it; an answer to a stop about another file still does not apply.
+Caused by: #1381

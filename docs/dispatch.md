@@ -54,7 +54,7 @@ adopts the units that still run. Keep it alive with a terminal multiplexer, laun
 | `sources` | non-empty subset of `issues`, `specs` | `[issues]` |
 | `ready.labels` | labels an issue needs besides `triaged` | `[]` |
 | `ready.exclude_labels` | labels that hold an issue besides `needs-decision` and `wontfix` | `[]` |
-| `priority` | rules `label:<name>`, `spec-order`, `oldest` | `[label:p0, label:bug, label:p1, spec-order, oldest]` (a spec at `P0` matches `label:p0` and so sorts first) |
+| `priority` | rules `label:<name>`, `roadmap`, `spec-order`, `oldest` | `[label:p0, label:bug, label:p1, spec-order, oldest]` (a spec at `P0` matches `label:p0` and so sorts first); with a `docs/roadmap.md` on `main`: `[label:p0, label:bug, roadmap, label:p1, spec-order, oldest]` |
 | `gates.approve_specs` | `human`, `self` | `human` |
 | `gates.merge` | `green-ci` | `green-ci` |
 | `serialize` | subset of `merge`, `e2e`; must contain `merge` | `[merge]` |
@@ -109,7 +109,9 @@ with status `approved` or `building`, or a draft. A spec and the issues it track
 | `stale` | `plan` only: the premise check found the issue already resolved on `main` |
 
 **Order.** Items you pinned with `prioritize` come first; then the `priority` rules, each breaking ties of the rules before it. A spec
-matches `label:pN` through its `priority: PN` and through the labels of an open issue it tracks.
+matches `label:pN` through its `priority: PN` and through the labels of an open issue it tracks. The `roadmap` rule puts specs of Now goals before
+those of Next goals before the rest and tags them `roadmap: now (<item>)`. A policy with its own `priority` list that omits it gets a `note:` line
+in `plan` ([planning with a roadmap](planning-with-a-roadmap.md)).
 
 **Premise check.** Before an issue takes a slot, one short read-only model call checks that it is still true on `main`. If it finds the
 fix already merged (the evidence must be a commit on `main` or a merged PR, checked in code), `start` comments with the evidence, labels the

@@ -186,7 +186,7 @@ def test_the_platform_test_fast_runs_only_the_given_tests_ac_172_3(tmp_path, arg
     uv.write_text(with_prelude('#!/bin/sh\nprintf \'%s\\n\' "$@" > "$UV_OUT"\n'))
     uv.chmod(uv.stat().st_mode | stat.S_IEXEC)
     out = tmp_path / "uv-args.txt"
-    env = {**os.environ, "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}", "UV_OUT": str(out)}
+    env = {**{k: v for k, v in os.environ.items() if k != "TEST_FAST_WORKERS"}, "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}", "UV_OUT": str(out)}
     subprocess.run(["bash", "scripts/test-fast.sh", *args], cwd=ROOT, env=env, capture_output=True, check=False)
     assert out.exists(), "scripts/test-fast.sh did not run uv"
     got = out.read_text().splitlines()

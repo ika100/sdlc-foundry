@@ -25,6 +25,7 @@ and run it for real. Everything that can be code is code (and has tests in tests
   cplat cluster promote <cluster> [--context C] [--component-dir NAME=DIR]... [--dry-run] [--json]   one PR: the cluster runs what the one before it runs (spec 201)
   cplat cluster wait [<cluster>] [--refresh] [--timeout S] [--context C]   until the cluster's root applications run main's head (spec 143)
   cplat next [--json] [--ascii] [--later ITEM]... | next answer --shown-at ISO --option ID [--item REF]...   where you are in the delivery process and what waits for you (spec 192)
+  cplat roadmap [--json] [--repo-dir DIR]   the repo's goals (docs/roadmap.md) and how far their specs are
   cplat api list [--system NAME] [--repo-dir DIR] [--json]   the system's APIs with type, provider and consumers
   cplat resource add|remove postgres [--version N]   the system's database resource (system.yaml)
   cplat resource upgrade <resource> --to MAJOR --env ENV [--context C] [--wait] [--json]   one environment's major upgrade, as a PR
@@ -110,7 +111,7 @@ PLUMBING = {
     "shape": "shapecmd", "feedback": "feedback", "model": "modelcmd", "spec": "spec", "pr": "pr", "quiet": "quiet", "validate": "validate",
     "headless": "headless", "deps": "deps", "alerts": "alerts", "tokens": "tokens", "budget": "budget", "adopt": "adopt",
     "needs": "needs", "ui": "ui", "dispatch": "dispatch", "adr": "adrcmd", "plan": "plancmd",
-    "explore": "explore", "next": "nextcmd", "waits": "waitdetach",
+    "explore": "explore", "next": "nextcmd", "waits": "waitdetach", "roadmap": "roadmap",
 }
 
 # 4.x top-level name -> its 5.0 form (exit 2, the module is not imported)
