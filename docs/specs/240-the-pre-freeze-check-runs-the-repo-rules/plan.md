@@ -30,6 +30,7 @@ tasks:
     covers: [AC-240.1]
     parallel_safe: true
     depends_on: []
+    done: true
 human_steps:
   - Only if `cplat platform rules check` reports prompt growth that t3 could not offset - run the eval-gate benchmarks and `cplat platform rules rebaseline --reason "<why>"`
 ---
