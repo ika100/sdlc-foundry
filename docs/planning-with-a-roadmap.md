@@ -23,7 +23,7 @@ An indented line below a goal either continues the goal or, when it starts with 
 
 ## Where a roadmap lives
 
-The gitops repo of a [system](GLOSSARY.md#system) has one by default: it holds the goals of the whole product. Any other repo with goals of its own can have one too, such as a library or the platform repo. A [component](GLOSSARY.md#component) of one system has none, because the roadmap of the system covers its work.
+The gitops repo of a [system](GLOSSARY.md#system) has one by default: it holds the goals of the whole system. Any other repo with goals of its own can have one too, such as a library or the platform repo. A [component](GLOSSARY.md#component) of one system has none, because the roadmap of the system covers its work.
 
 No template creates the file. Start it when you have goals to order.
 
@@ -58,7 +58,7 @@ If your policy file has its own `priority` list, it uses the roadmap only where 
 
 ## Slicing a goal
 
-A goal is usually larger than one spec. Slice it into specs that each ship alone and leave the product working. Put the visible entry point last: the menu entry, the route or the command that lets a user reach the new behaviour. Until that last spec ships, the earlier ones are in the release but nobody sees them. A release can then leave at any time, and no flag is needed to hide half-done work.
+A goal is usually larger than one spec. Slice it into specs that each ship alone and leave the system working. Put the visible entry point last: the menu entry, the route or the command that lets a user reach the new behaviour. Until that last spec ships, the earlier ones are in the release but nobody sees them. A release can then leave at any time, and no flag is needed to hide half-done work.
 
 ## Background
 
