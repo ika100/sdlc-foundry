@@ -18,6 +18,13 @@ jobs:
   check:
     name: token check
     runs-on: ${{ '{{' }} vars.CI_RUNNER || 'ubuntu-latest' {{ '}}' }}
+    env:
+      DELIVERED_GITOPS_TOKEN: ${{ '{{' }} secrets.GITOPS_TOKEN != '' {{ '}}' }}
+      DELIVERED_PACKAGES_READ_TOKEN: ${{ '{{' }} secrets.PACKAGES_READ_TOKEN != '' {{ '}}' }}
+      DELIVERED_SERVICE_REPOS_READ_TOKEN: ${{ '{{' }} secrets.SERVICE_REPOS_READ_TOKEN != '' {{ '}}' }}
+      DELIVERED_ALERTS_TOKEN: ${{ '{{' }} secrets.ALERTS_TOKEN != '' {{ '}}' }}
+      DELIVERED_SYSTEMS_TOKEN: ${{ '{{' }} secrets.SYSTEMS_TOKEN != '' {{ '}}' }}
+      DELIVERED_CI_RUNNER: ${{ '{{' }} vars.CI_RUNNER != '' {{ '}}' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
