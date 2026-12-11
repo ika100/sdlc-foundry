@@ -1,7 +1,7 @@
 ---
 spec_id: 244-the-system-ship-completes-without
 shape: platform
-spec_hash: 81f88deace84
+spec_hash: d01db0971187
 summary: The system ship opens its completion PR during land's dev wait and complete merges it on green without a second check wait; a red land closes it, a resume reuses or rebuilds it
 tasks:
   - id: t1

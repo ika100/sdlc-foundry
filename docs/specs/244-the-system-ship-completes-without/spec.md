@@ -29,8 +29,8 @@ The criteria below describe option A, the suggested answer to the open question.
 - **AC-244.3** Given the completion PR's checks are still running when the dev smokes pass, when `complete` runs, then it waits only for the remaining checks, through the same check watch as today, and then merges.
 - **AC-244.4** Given Argo CD in dev went red, a dev smoke failed, or the run escalated after the completion PR opened, when `land` ends, then the completion PR is closed unmerged with a comment naming the reason and its branch is deleted. The spec's status on `main` is unchanged, and the run's report names the closed PR.
 - **AC-244.5** Given `land` returned 2 (Argo CD timeout) or 3 (budget, #924) after the completion PR opened, when `land` or `complete` runs again, then the run reuses that open PR and does not open a second one. If the PR is behind `main` and conflicts, it is rebuilt from the current `main` and its checks run again.
-- **AC-244.6** Given the completion PR's checks end red, when `complete` runs, then the run escalates as today, with the reason `completion PR <url> red` and the failed checks (guard).
-- **AC-244.7** Given a run started with `--until repos` (spec 156), or a run without a dev PR (its gitops-app predates spec 144), when it ends, then it opens no completion PR during `land` and behaves as before this spec (guard).
+- **AC-244.6** Given the completion PR's checks end red, when `complete` runs, then the run escalates as today, with the reason `completion PR <url> red` and the failed checks (guard)
+- **AC-244.7** Given a run started with `--until repos` (spec 156), or a run without a dev PR (its gitops-app predates spec 144), when it ends, then it opens no completion PR during `land` and behaves as before this spec (guard)
 
 ## Non-goals
 
