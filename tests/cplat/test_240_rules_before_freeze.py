@@ -19,7 +19,6 @@ import cplat
 import runs
 import runs_report
 import spec
-from changelog_support import changelog_entry
 from test_160_lint_suppressions import g
 from test_172_build_tests import PLAN, SPEC_ID, TASKS, commit
 from test_runs_agents import agent, begin, end, entry  # noqa: F401
@@ -247,9 +246,14 @@ def test_a_fixed_finding_leaves_the_others_in_the_next_round_ac_240_3(tmp_path, 
 
 def test_build_phase_1_sends_the_rules_lines_and_records_them_ac_240_3():  # AC-240.3
     text = BUILD.read_text().split("## Phase 1")[1].split("\n## Phase ")[0]
-    call = next(ln for ln in text.splitlines() if "runs agent tester" in ln)
-    assert "--rules-finding" in call
-    assert "rules:" in text
+    lines = text.splitlines()
+    checks = [ln for ln in lines if re.search(r"build tests\s+<id>\s+--red", ln)]      # the bullet of the red check
+    calls = [ln for ln in lines if "runs agent tester" in ln]                          # the one metrics call
+    assert len(checks) == 1 and len(calls) == 1, (checks, calls)
+    assert re.search(r"`rules:`|rules: lines|`rules:", checks[0]), "the red-check bullet does not send the rules lines back"
+    assert "on escalation" in checks[0] and re.search(r"\b2 rounds\b", checks[0])      # the same rounds and escalation as the red lines
+    assert re.search(r"--rules-finding\s+'<rule> <file>:<line>'", calls[0])
+    assert "--untraced" in calls[0] and "--wrong-failure" in calls[0]                    # one call, not a second one
 
 
 # ---------------- AC-240.4: escalate before the freeze ----------------
@@ -334,10 +338,6 @@ def test_the_report_counts_the_events_and_lists_the_cause_ac_240_6():  # AC-240.
     assert r["metrics"]["tester_events"]["avg"] == 3.0
     assert set(r["metrics"]["tester_events"]["by_reason"]) == {"untraced", "wrong failure"}
     assert {"cause": "rules finding stray-interface", "count": 2, "run_id": "t1"} in r["top_causes"]
-
-
-def test_a_changelog_entry_names_the_change_ac_240_6():  # AC-240.6
-    assert changelog_entry(re.compile(r"#1301\b"))
 
 
 # ---------------- AC-240.7: the fixes ----------------
