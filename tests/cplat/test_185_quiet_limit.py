@@ -282,3 +282,16 @@ def test_a_run_that_blocks_after_its_last_test_says_no_test_runs_797(tmp_path):
     progress.write_text("start t/a.py::one\nend t/a.py::one\n")
     assert quiet_limit.gave_up_lines("test-fast", tmp_path / "log", progress)[1:] == [
         "still running: no test (every test ended; the run blocks after the last one)"]
+
+
+def test_the_cap_can_only_be_raised_from_the_environment(monkeypatch):
+    import quiet_limit
+    assert quiet_limit.give_up_seconds() == 540 and quiet_limit.give_up_label() == "9 min"
+    monkeypatch.setenv("CPLAT_QUIET_GIVE_UP_SECONDS", "1500")
+    assert quiet_limit.give_up_seconds() == 1500 and quiet_limit.give_up_label() == "25 min"
+    monkeypatch.setenv("CPLAT_QUIET_GIVE_UP_SECONDS", "60")       # never shorter than the built-in cap
+    assert quiet_limit.give_up_seconds() == 540
+    monkeypatch.setenv("CPLAT_QUIET_GIVE_UP_SECONDS", "99999")    # at most one hour
+    assert quiet_limit.give_up_seconds() == 3600
+    monkeypatch.setenv("CPLAT_QUIET_GIVE_UP_SECONDS", "soon")
+    assert quiet_limit.give_up_seconds() == 540
