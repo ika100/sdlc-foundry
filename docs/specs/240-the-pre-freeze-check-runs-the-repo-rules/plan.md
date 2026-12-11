@@ -24,6 +24,7 @@ tasks:
     covers: [AC-240.3, AC-240.4, AC-240.6]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
   - id: t4
     title: ADR, component plugin version and changelog fragment
     files: [docs/adr/, docs/adr/README.md, plugins/component/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, docs/changelog.d/1301-pre-freeze-rules-check.added.md]
