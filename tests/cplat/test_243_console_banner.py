@@ -63,4 +63,12 @@ def test_a_mixed_banner_keeps_the_old_heading_and_the_missing_wording_for_prereq
 
 def test_the_live_banner_script_renders_detail_entries_too():  # AC-243.6
     text = JS.read_text(encoding="utf-8")
-    assert "CI does not receive every secret it needs" in text and ".detail" in text
+    start = text.index("function applyState") if "function applyState" in text else 0
+    body = text[start:]
+    assert "CI does not receive every secret it needs" in body
+    assert "createTextNode" in body and ".detail" in body
+    assert '": "' in body                                         # piece, then ": ", then the detail
+    assert ". fix: " in body                                    # `<piece>: <detail>. fix: <fix>`
+    banner = body[body.index("var banner"):][:2500]
+    assert ".innerHTML" not in banner and "insertAdjacentHTML" not in banner   # text nodes only
+    assert "b.piece" in banner and "b.fix" in banner

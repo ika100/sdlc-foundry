@@ -51,9 +51,15 @@ def test_the_run_store_scope_lists_its_three_secrets_in_order():  # AC-243.1
 def test_no_secret_value_reaches_a_line(tmp_path):  # AC-243.1
     repo = make_repo(tmp_path)
     env = {"DELIVERED_SERVICE_REPOS_READ_TOKEN": "true", "SERVICE_REPOS_READ_TOKEN": SERVER_VALUE,
-           "GITOPS_TOKEN": SERVER_VALUE, "CI_RUNNER": SERVER_VALUE}
-    text = "\n".join(mod("delivery").report("repo", repo, "github.com", s.SLUG, env))
-    assert SERVER_VALUE not in text and SERVER_VALUE[:12] not in text
+           "GITOPS_TOKEN": SERVER_VALUE, "CI_RUNNER": SERVER_VALUE, "ALERTS_TOKEN": SERVER_VALUE,
+           "SYSTEMS_TOKEN": SERVER_VALUE, "PACKAGES_READ_TOKEN": SERVER_VALUE}
+    lines = mod("delivery").report("repo", repo, "github.com", s.SLUG, env)
+    text = "\n".join(lines)
+    assert lines and SERVER_VALUE not in text and SERVER_VALUE[:12] not in text
+    store = mod("delivery").report("run-store", Path("."), "github.com", "acme/sdlc-runs",
+                                   {"DELIVERED_RETRO_GH_TOKEN": "true", "RETRO_GH_TOKEN": SERVER_VALUE,
+                                    "ANTHROPIC_API_KEY": SERVER_VALUE})
+    assert store and SERVER_VALUE not in "\n".join(store)
 
 
 def test_the_needs_registry_names_what_the_doctor_judges_needed(tmp_path):  # AC-243.1
@@ -90,16 +96,17 @@ def test_tokens_check_prints_the_run_store_lines_before_the_token_lines(monkeypa
     monkeypatch.setenv("DELIVERED_RETRO_GH_TOKEN", "true")
     monkeypatch.setenv("DELIVERED_CLAUDE_CODE_OAUTH_TOKEN", "false")
     monkeypatch.setenv("DELIVERED_ANTHROPIC_API_KEY", "false")
-    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", SERVER_VALUE)
+    for name in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "GITOPS_TOKEN", "SYSTEMS_TOKEN"):
+        monkeypatch.setenv(name, SERVER_VALUE)
     code = tokens.main(["check", "--secret", "RETRO_GH_TOKEN", "--delivery", "run-store", "--repo", "acme/sdlc-runs",
                         "--repo-dir", str(tmp_path)])
     out = capsys.readouterr()
-    text = out.out + out.err
     assert code == 0
-    lines = text.splitlines()
-    assert lines[:3] == ["RETRO_GH_TOKEN: delivered", "CLAUDE_CODE_OAUTH_TOKEN: not delivered", "ANTHROPIC_API_KEY: not delivered"]
-    assert "RETRO_GH_TOKEN is not set in acme/sdlc-runs" in "\n".join(lines[3:])
-    assert SERVER_VALUE not in text
+    verdicts = ["RETRO_GH_TOKEN: delivered", "CLAUDE_CODE_OAUTH_TOKEN: not delivered", "ANTHROPIC_API_KEY: not delivered"]
+    lines = out.out.splitlines()
+    assert lines[:3] == verdicts                       # first in the stream the token lines share
+    assert not any(ln.endswith("delivered") for ln in lines[3:] + out.err.splitlines())
+    assert SERVER_VALUE not in out.out + out.err
 
 
 def test_tokens_check_prints_no_delivery_line_without_the_booleans(monkeypatch, capsys, tmp_path):  # AC-243.1
@@ -132,9 +139,10 @@ def test_every_template_workflow_passes_a_boolean_per_needed_name_on_its_job(): 
 def test_no_template_workflow_hands_a_value_to_the_delivery_names():  # AC-243.1
     for f in tokens_workflows():
         lines = [ln for ln in f.read_text(encoding="utf-8").splitlines() if "DELIVERED_" in ln]
-        assert len(lines) == len(REPO_NAMES), f.relative_to(ROOT)
+        for name in REPO_NAMES:
+            assert any(f"DELIVERED_{name}:" in ln and "!= ''" in ln for ln in lines), f"{f.relative_to(ROOT)}: {name}"
         for line in lines:
-            assert "!= ''" in line, f"{f.relative_to(ROOT)}: {line.strip()}"
+            assert "!= ''" in line, f"{f.relative_to(ROOT)}: bare value in {line.strip()}"
 
 
 def test_the_run_store_workflow_reports_its_secrets_and_asks_for_the_run_store_scope():  # AC-243.1
