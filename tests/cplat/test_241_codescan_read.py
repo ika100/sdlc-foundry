@@ -298,7 +298,8 @@ def test_the_run_allowlist_does_not_allow_the_code_scanning_api_ac_241_9():  # A
 def test_the_dry_run_prints_the_refused_code_scanning_pattern_ac_241_9(tmp_path, monkeypatch, capsys):  # AC-241.9
     w = World(tmp_path, monkeypatch, plan=False)
     assert w.run("--dry-run") == 0
-    assert "refused: Bash(gh api *code-scanning*)" in capsys.readouterr().out
+    line = next(l for l in capsys.readouterr().out.splitlines() if l.startswith("refused:"))
+    assert "Bash(gh api *code-scanning*)" in line
 
 
 # ---------------- changelog ----------------

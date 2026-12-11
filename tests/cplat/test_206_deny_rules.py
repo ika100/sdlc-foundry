@@ -20,7 +20,8 @@ OLD = ["Bash(git push --force*)", "Bash(git push -f*)", "Bash(git push * --force
        "Bash(gh pr merge*)", "Bash(gh api *merge*)",
        "Bash(cplat pr wait *--merge*)",
        "Bash(git rm -f*)", "Bash(git rm --force*)", "Bash(git rm -rf*)", "Bash(git rm -fr*)",
-       "Bash(git rm * -f*)", "Bash(git rm * --force*)", "Bash(git rm * -rf*)", "Bash(git rm * -fr*)"]
+       "Bash(git rm * -f*)", "Bash(git rm * --force*)", "Bash(git rm * -rf*)", "Bash(git rm * -fr*)",
+       "Bash(gh api *code-scanning*)"]
 
 
 def old(d="main"):
@@ -52,7 +53,9 @@ def must_refuse(d, b):
             f"git push --force origin {B}", f"git push -f origin {B}", f"git push origin {B} --force-with-lease",
             f"git push origin +{B}", "gh pr merge 7 --squash", "gh api repos/acme/x/pulls/7/merge -X PUT",
             """gh api graphql -f query='mutation{mergePullRequest(input:{pullRequestId:"x"}){clientMutationId}}'""",
-            "cplat pr wait 7 --merge", "git rm -f x", "git rm -rf src"]
+            "cplat pr wait 7 --merge", "git rm -f x", "git rm -rf src",
+            "gh api repos/acme/x/code-scanning/alerts?pr=7&state=open",
+            "gh api -X PATCH repos/acme/x/code-scanning/alerts/3 -f state=dismissed"]
 
 
 # ---------------- the samples ----------------
