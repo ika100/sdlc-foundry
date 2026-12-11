@@ -38,6 +38,7 @@ tasks:
     covers: [AC-241.3, AC-241.4, AC-241.5, AC-241.7, AC-241.8]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t5
     title: Ship-land handling of code-scanning alerts, PR block, run record and reopen
     files: [scripts/cplat/codescan_land.py, scripts/cplat/codescan_pr.py, scripts/cplat/runs.py]
