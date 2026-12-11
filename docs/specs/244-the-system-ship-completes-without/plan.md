@@ -10,6 +10,7 @@ tasks:
     covers: [AC-244.2, AC-244.3, AC-244.5, AC-244.6, AC-244.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: land opens the completion PR during the dev wait and closes it on a red end
     files: [scripts/cplat/appship_joint.py, scripts/cplat/appship_wait.py, tests/cplat/test_144_joint_pr.py, docs/changelog.d/244-completion-pr-during-dev-wait.changed.md]
