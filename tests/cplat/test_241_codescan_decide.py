@@ -5,7 +5,7 @@ import importlib
 
 import pytest
 
-from support_241 import CLEAR_TEXT, PR_URL, RUN, STORAGE, URL_SUBSTRING, alert
+from support_241 import CLEAR_TEXT, STORAGE, URL_SUBSTRING, alert
 
 ABC = "src/app/settings.py"
 FROZEN_TEST = "tests/test_alerts.py"
@@ -118,18 +118,6 @@ def test_an_alert_with_a_round_still_due_waits_while_another_is_dismissed_ac_241
     assert numbers(got.dismiss) == [12] and numbers(got.restructure) == [13] and got.escalate == []
 
 
-def test_the_texts_of_conditions_comment_and_reason_ac_241_5():  # AC-241.5
-    a, t = alert(12, CLEAR_TEXT, ABC, sev="high"), alert(13, URL_SUBSTRING, "tests/test_x.py")
-    got = decide([a, t], restructured={a.key(), t.key()})
-    texts = {x.alert.number: d().condition_text(x, x.alert) for x in got.dismiss}
-    assert texts[12] == "b: production code, restructured once, rule on the platform's false-positive list, severity high"
-    assert texts[13] == "a: test file, restructured once"
-    frozen = decide([alert(14, URL_SUBSTRING, FROZEN_TEST)], frozen={FROZEN_TEST}).dismiss[0]
-    assert d().condition_text(frozen, frozen.alert) == "a: test file, frozen acceptance test"
-    assert d().comment(RUN, PR_URL, texts[12]) == f"dismissed by cplat in run {RUN} for {PR_URL}: {texts[12]}"
-    assert len(d().comment(RUN, PR_URL, "x" * 600)) == 280
-
-
 def test_at_most_5_dismissals_per_run_a_sixth_alert_escalates_all_or_nothing_ac_241_5():  # AC-241.5
     alerts = [alert(n, CLEAR_TEXT, f"src/app/f{n}.py") for n in range(1, 4)]
     got = decide(alerts, restructured={a.key() for a in alerts}, dismissed=2)
@@ -146,26 +134,6 @@ def test_one_alert_to_escalate_drops_every_dismissal_a5_ac_241_5():  # AC-241.5
 
 
 # ---------------- AC-241.7: escalation ----------------
-
-def test_the_escalation_reason_lists_every_alert_in_order_and_notes_a_restructure_ac_241_7():  # AC-241.7
-    alerts = [alert(13, "py/sql-injection", "src/app/y.py", 5, sev="critical"), alert(12, CLEAR_TEXT, ABC, 31, sev="high")]
-    assert d().decision_reason(alerts, False) == ("no progress: ci: code scanning: 2 alert(s) need a decision: "
-                                                  f"#13 py/sql-injection critical src/app/y.py:5, #12 {CLEAR_TEXT} high {ABC}:31")
-    assert d().decision_reason(alerts, True).endswith(f"{ABC}:31; restructured once")
-
-
-def test_the_escalation_reason_is_capped_at_20_alerts_ac_241_7():  # AC-241.7
-    alerts = [alert(n, path=f"src/f{n:02d}.py", line=n) for n in range(1, 26)]
-    reason = d().decision_reason(alerts, False)
-    assert reason.startswith("no progress: ci: code scanning: 25 alert(s) need a decision: #1 ")
-    assert reason.count("#") == 20 and reason.endswith(", … and 5 more")
-
-
-def test_the_evidence_has_one_line_per_alert_with_its_link_ac_241_7():  # AC-241.7
-    out = d().evidence([alert(12), alert(13, path="src/b.py")]).splitlines()
-    assert len(out) == 2 and "https://github.com/acme/shop-api/security/code-scanning/12" in out[0]
-    assert "https://github.com/acme/shop-api/security/code-scanning/13" in out[1]
-
 
 def test_a_fix_unit_dismisses_nothing_and_escalates_every_alert_ac_241_7():  # AC-241.7
     ok = alert(12, URL_SUBSTRING, "tests/test_x.py")

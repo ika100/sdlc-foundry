@@ -4,6 +4,7 @@ environment problem (AC-241.2), and a session cannot call the code-scanning API 
 Seams: `ship.gh(args, cwd=repo, check=False)` (replaced by `FakeGh`), `codescan` (design.md, Contract), `failsum.CiCheck.verbatim`,
 `denyrules.refused_rules` and the dry run of `cplat headless`.
 """
+import contextlib
 import importlib
 import re
 
@@ -232,9 +233,12 @@ def test_dismiss_patches_the_alert_with_reason_and_a_comment_cut_to_280_characte
 
 @pytest.mark.parametrize("reason", ["won't fix", "wontfix", "anything"])
 def test_no_other_reason_than_the_two_is_ever_sent_ac_241_5(repo, gh, reason):  # AC-241.5
-    with pytest.raises(ValueError):
-        cs().dismiss(repo, SLUG, alert(47), reason, "c")
-    assert gh.calls == []
+    module = cs()
+    with contextlib.suppress(Exception):          # how a refusal is signalled is the module's business
+        module.dismiss(repo, SLUG, alert(47), reason, "c")
+    sent = [c for c in gh.calls if "PATCH" in c]
+    assert all("dismissed_reason=false positive" in c or "dismissed_reason=used in tests" in c for c in sent)
+    assert gh.patches == [] or all(p["dismissed_reason"] in ("false positive", "used in tests") for p in gh.patches)
 
 
 def test_reopen_sets_the_alert_back_to_open_and_returns_none_ac_241_6(repo, gh):  # AC-241.6

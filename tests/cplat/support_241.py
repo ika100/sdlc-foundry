@@ -62,6 +62,8 @@ class FakeGh:
         self.deny: dict[str, str] = {}
         self.patches: list[dict] = []
         self.pr_edits: list[list[str]] = []
+        self.pr_bodies: list[str] = []                 # the text of the file each `gh pr edit --body-file` was given, read at the call
+        self.deny_numbers: dict[int, str] = {}         # a dismissal of this alert number is refused with this stderr
 
     def __call__(self, args, *, cwd, check=True):
         self.calls.append(list(args))
@@ -79,10 +81,19 @@ class FakeGh:
             if verb in self.deny:
                 ship.GH_ERRORS[key] = self.deny[verb]
                 return ""
-            self.patches.append({"number": int(path.rsplit("/", 1)[1]), **fields})
+            number = int(path.rsplit("/", 1)[1])
+            if verb == "dismiss" and number in self.deny_numbers:
+                ship.GH_ERRORS[key] = self.deny_numbers[number]
+                return ""
+            self.patches.append({"number": number, **fields})
+            if verb == "dismiss":
+                self.alerts = [a for a in self.alerts if a["number"] != number]
             return "{}"
         if args[:2] == ["pr", "edit"]:
             self.pr_edits.append(list(args))
+            if "--body-file" in args:
+                from pathlib import Path
+                self.pr_bodies.append((Path(cwd) / args[args.index("--body-file") + 1]).read_text())
             return ""
         return ""
 
