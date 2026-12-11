@@ -215,7 +215,7 @@ def test_an_eligible_alert_is_dismissed_while_another_waits_for_its_round_ac_241
     done, _due = given(w, alert(47, CLEAR_TEXT, "src/app/settings.py"), alert(49, "py/path-injection", "src/app/z.py"))
     w.prime(restructured=[done.key()])
     ok, lines, st = w.land()
-    assert [p[2].rsplit("/", 1)[1] for p in w.patches()] == ["47"]
+    assert [p[1].rsplit("/", 1)[1] for p in w.patches()] == ["47"]
     assert not ok and any(ln.startswith("restructure: alert #49 ") for ln in lines) and not st.get("escalated")
     assert st["fix_rounds"] == 1
 

@@ -59,6 +59,7 @@ tasks:
     covers: [AC-241.1, AC-241.2, AC-241.3, AC-241.4, AC-241.5, AC-241.6, AC-241.7, AC-241.8]
     parallel_safe: true
     depends_on: [t1, t2, t5]
+    done: true
 human_steps:
   - "Check once on a test repo whether dismissing every alert of a PR turns its code-scanning check green without a new analysis; the land handles both outcomes (it pushes an empty commit when the check stays red), the answer only tells whether that fallback is ever used"
   - "Make sure the gh login that runs unattended ships can read and dismiss code-scanning alerts: a classic or OAuth token with `repo` (it includes `security_events`), or a fine-grained token with Code scanning alerts: read and write"
