@@ -62,7 +62,12 @@ def test_the_guide_covers_the_field_the_view_and_the_order_ac_245_8():  # AC-245
 
 def test_the_guide_teaches_slicing_with_the_entry_point_last_ac_245_8():  # AC-245.8
     text = guide_text().lower()
+    text = " ".join(text.split())
     assert "slice" in text and "entry point" in text
+    assert "ship alone" in text, "each spec of a slice ships alone"
+    assert "entry point last" in text, "the visible entry point is the last spec"
+    assert "leave at any time" in text, "a release can leave at any time"
+    assert "no flag" in text, "no flag is needed to hide half-done work"
 
 
 def test_the_spec_format_reference_lists_roadmap_among_the_optional_fields_ac_245_8():  # AC-245.8
