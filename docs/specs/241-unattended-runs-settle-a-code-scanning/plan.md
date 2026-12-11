@@ -24,6 +24,7 @@ tasks:
     covers: [AC-241.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t8
     title: Ship prompt branch, hard-rule register, guide, versions and changelog
     files: [plugins/component/references/ship-land-red.md, docs/rules/plugins/component/references/ship-land-red.yml, docs/rules/register.yml, docs/unattended-delivery.md, .claude-plugin/marketplace.json, plugins/component/.claude-plugin/plugin.json, docs/changelog.d/241-code-scanning-false-positives.added.md]
