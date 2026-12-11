@@ -45,12 +45,14 @@ tasks:
     covers: [AC-241.2, AC-241.3, AC-241.4, AC-241.5, AC-241.6, AC-241.7, AC-241.8]
     parallel_safe: true
     depends_on: [t2, t3]
+    done: true
   - id: t7
     title: A red dispatcher fix-unit land with code-scanning alerts escalates
     files: [scripts/cplat/dispatch_units.py]
     covers: [AC-241.2, AC-241.7]
     parallel_safe: true
     depends_on: [t2, t3]
+    done: true
   - id: t6
     title: Wire the alert summary, the land handling, the PR block and reopen-alert into ship
     files: [scripts/cplat/ship.py]
