@@ -3,8 +3,8 @@
 # `cplat platform rules check` validates all of it.
 schema: 1
 baseline:
-  commit: "9c4856aee0dacae93a79320525f404baea341523"
-  prompt_bytes: 423609
+  commit: "50ac54e1a127d7d792a8e548648492b020c61fbb"
+  prompt_bytes: 423695
   history:                       # newest last; written only by `cplat platform rules rebaseline`
     - date: "2026-11-12"
       old: 345859
@@ -96,6 +96,11 @@ baseline:
       new: 423609
       reason: "spec 239 deferred test approvals merged with main (spec 230, #1352, #1355): build and quick-task benchmarks on the merged prompts"
       benchmark_runs: [20261209T232438Z-0f6f0d73, 20261209T230725Z-0368ef3f]
+    - date: "2026-12-11"
+      old: 423609
+      new: 423695
+      reason: "spec 241 (code-scanning land rule in ship-land-red.md) merged with main (specs 240, 244, 245): build and quick-task benchmarks on the merged prompts"
+      benchmark_runs: [20261211T135309Z-c36ca8e7, 20261211T133838Z-77380194]
 hard:
   acceptance-tests-fixed:
     enforced_by: cplat spec test-diff
