@@ -134,6 +134,9 @@ class CiCheck:
     log: Path | None
     text: str | None
     no_log: str | None = None   # why an Actions check has no log lines (#399)
+    verbatim: tuple[str, ...] | None = None   # fixed lines: no parser runs, rendered whole
+    fmt: str | None = None                    # the format shown for a verbatim check
+    keys: tuple[str, ...] = ()                # its normalized signature lines
 
 
 @dataclass(frozen=True)
@@ -147,6 +150,8 @@ class Check:
     reported: int | None
     tail: tuple[str, ...]
     read: int = 0
+    keep: bool = False      # render the whole tail at every schedule step
+    keys: tuple[str, ...] = ()
 
 
 # ---------------- text preparation ----------------
@@ -232,6 +237,9 @@ def _runner_step(step: str | None) -> bool:
 
 def ci_check(c: CiCheck, ctx: Context, parsers) -> Check:
     log = str(c.log) if c.log is not None else f"none ({c.no_log or f'not a GitHub Actions run: {c.link}'})"
+    if c.verbatim is not None:
+        return Check(c.name, c.name, "?", log, (c.fmt,) if c.fmt else (), (), None, tuple(c.verbatim), 0,
+                     keep=True, keys=tuple(c.keys))
     lines, step, code, post = [], None, "?", False
     for ln in clean_lines(c.text or ""):
         m = _CI_PREFIX.match(ln)
@@ -277,6 +285,8 @@ class Summary:
         for c in self.checks:
             if c.entries:
                 out.extend(f"{c.name}|{e.kind}|{e.message}" for e in c.entries)
+            elif c.keys:
+                out.extend(f"{c.name}|{c.formats[0] if c.formats else FORMAT_UNKNOWN}|{k}" for k in c.keys)
             else:
                 out.append(f"{c.name}|{FORMAT_UNKNOWN}|{normalise(chr(10).join(c.tail))}")
         return "\n".join(out)
@@ -288,7 +298,7 @@ class Summary:
                     f"| exit: {c.exit} | log: {c.log}")
             if not c.entries:
                 out.append(head)
-                out.extend(c.tail[-tl:] if c.tail else ["(no output)"])
+                out.extend((c.tail if c.keep else c.tail[-tl:]) if c.tail else ["(no output)"])
                 continue
             out.append(f"{head} | entries: {len(c.entries)}")
             for e in c.entries[:sh]:
