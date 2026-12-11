@@ -19,6 +19,7 @@ from pathlib import Path
 import yaml
 
 import priority
+import roadmap
 from core import PlatformError
 
 FILE = ".platform/dispatch.yml"
@@ -36,7 +37,9 @@ SOURCES = ("issues", "specs")
 SERIALIZE = ("merge", "e2e")
 APPROVE = ("human", "self")
 MERGE = ("green-ci",)
-FIXED_PRIORITY = ("spec-order", "oldest")
+FIXED_PRIORITY = ("roadmap", "spec-order", "oldest")
+ROADMAP_PRIORITY = ["label:p0", "label:bug", "roadmap", "label:p1", "spec-order", "oldest"]   # the default list of a repo with a roadmap (spec 245)
+ROADMAP_NOTE = "docs/roadmap.md is not used: priority has no roadmap rule"
 
 DEFAULTS: dict = {
     "slots": 1,
@@ -172,7 +175,7 @@ def _strings(key: str, value) -> list[str]:
 
 
 def _priority(value) -> list[str]:
-    allowed = "label:<name>, spec-order, oldest"
+    allowed = "label:<name>, roadmap, spec-order, oldest"
     if not isinstance(value, list) or not value:
         raise _bad("priority", [] if value == [] else value, f"a non-empty list of: {allowed}")
     for rule in value:
@@ -262,6 +265,14 @@ def _given(data: dict | None, dotted: str) -> bool:
     return True
 
 
+def _has_roadmap(repo: Path | str) -> bool:
+    """True when the default branch has `docs/roadmap.md`; a git failure counts as no roadmap."""
+    try:
+        return roadmap.default_text(repo) is not None
+    except Exception:  # noqa: BLE001  (`serialize` must never raise)
+        return False
+
+
 def load(repo: Path | str, *, require_file: bool = False, require_budget: bool = False) -> Policy:
     path = Path(repo) / FILE
     data = None
@@ -277,6 +288,8 @@ def load(repo: Path | str, *, require_file: bool = False, require_budget: bool =
     values = _validate(data)
     given = data if isinstance(data, dict) else {}
     defaulted = [k for k in DEFAULTED_KEYS if not _given(given, k)]
+    if "priority" in defaulted and _has_roadmap(repo):
+        values["priority"] = list(ROADMAP_PRIORITY)
     if values["budget"]["mode"] == "plan":
         b = given.get("budget")
         given_plan = b.get("plan") if isinstance(b, dict) else None

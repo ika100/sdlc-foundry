@@ -379,6 +379,11 @@ def _sort(items: list, rules: list[str]) -> list:
         name = rule[len("label:"):].lower()
         has = [x for x in items if name in {n.lower() for n in _labels_of(x)}]
         return _sort(has, rest) + _sort([x for x in items if x not in has], rest)
+    if rule == "roadmap":
+        groups: dict[str, list] = {"now": [], "next": [], "": []}
+        for x in items:
+            groups[(_cand(x).roadmap or {}).get("section", "")].append(x)
+        return _sort(groups["now"], rest) + _sort(groups["next"], rest) + _sort(groups[""], rest)
     if rule == "oldest":
         out: list = []
         for t in sorted({_created(_cand(x)) for x in items}):
