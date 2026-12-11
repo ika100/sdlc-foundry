@@ -24,12 +24,14 @@ tasks:
     covers: [AC-243.1]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t4
     title: "Doctor delivery rows: doctor_delivery.py and run_checks"
     files: [scripts/cplat/doctor_delivery.py, scripts/cplat/doctor.py, tests/cplat/test_doctor_delivery.py, docs/HOW-IT-WORKS.md, docs/changelog.d/243-secret-delivery.added.md]
     covers: [AC-243.2, AC-243.3, AC-243.4, AC-243.5, AC-243.7]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
   - id: t5
     title: "Console banner shows delivery rows"
     files: [scripts/cplat/console/sources.py, scripts/cplat/console/layout.py, scripts/cplat/console/static/console.js]

@@ -183,9 +183,9 @@ def test_a_repo_without_the_delivery_workflow_is_told_to_update(tmp_path, monkey
 
 def test_the_run_store_fix_replaces_the_asset_when_its_workflow_has_no_delivery_line(tmp_path, monkeypatch):  # AC-243.5
     repo = make_repo(tmp_path, shape="none")
-    monkeypatch.setenv("CPLAT_RUNS_REPO", "acme/sdlc-runs")
     w = Seams(monkeypatch, run=None, store="name: tokens\njobs: {}\n",
               listed={"secret": {"RETRO_GH_TOKEN": {"repo"}}})
+    monkeypatch.setenv("CPLAT_RUNS_REPO", "acme/sdlc-runs")  # after Seams, which clears it
     row = row_of(w.apply(repo, []), "secret RETRO_GH_TOKEN")
     assert row["status"] == "warn" and row["detail"] == "set; delivery not checked since never"
     assert "scripts/cplat/assets/workflows/cplat-tokens.yml" in row["fix"] and "acme/sdlc-runs" in row["fix"]
