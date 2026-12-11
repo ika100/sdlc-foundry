@@ -458,6 +458,7 @@ def _collect(repo_dir: Path) -> dict:
     items = _with_build(items, build, slug, titles, partial)
     if not partial:
         items += _ship_items(repo_dir, slug, shape, local, items, running, build, titles)
+        _tag_roadmap(repo_dir, shape, items, local)
     items.sort(key=lambda i: i.get("since") or "")
     return {"repo": slug, "shape": shape, "system": doc.get("system"), "items": items, "running": running, "slots": slots,
             "parked": parked, "channels": channels, "estimates": estimates, "abandoned": flags["abandoned"], "build": build,
@@ -487,6 +488,25 @@ def _with_build(items: list[dict], build: dict | None, slug: str, titles: dict[s
                 "cwd_repo": slug, "consequence": None, "way_back": None, "group": "build"}
         items.append({**item, "what": what(item, titles)})
     return items
+
+
+def _tag_roadmap(repo_dir: Path, shape: str | None, items: list[dict], local: dict) -> None:
+    """Spec 245: in a gitops repo with a roadmap, the `ship` item of the spec `cplat roadmap` names under `next:` carries
+    `roadmap: <item-id>, now`. A broken roadmap leaves the items untagged."""
+    if shape != "gitops-app":
+        return
+    try:
+        import roadmap
+        doc = roadmap.load(repo_dir)
+        if doc is None:
+            return
+        pick = roadmap.pick_next([i for i in items if i["kind"] == "ship"], doc, local)
+        if pick:
+            for i in items:
+                if i["id"] == pick["id"]:
+                    i["roadmap"] = f"{pick['item']}, now"
+    except Exception:  # noqa: BLE001 - a broken roadmap never breaks `cplat next`
+        return
 
 
 def _spec_no(text: object) -> int | None:
@@ -578,13 +598,13 @@ def held(state: dict, later=()) -> list[dict]:
 
 
 def groups(state: dict, later=()) -> tuple[str | None, list[dict], dict[str, int], int]:
-    """(group shown, its items oldest first, count per kind of every other waiting item not put off, items put off).
+    """(group shown, its items oldest first (an item tagged `roadmap`, spec 245, first), count per kind of every other waiting item not put off, items put off).
     The items `held` holds back are neither shown nor counted (#1350)."""
     kept = {i["id"] for i in held(state, later)}
     later = set(later)
     waiting = [i for i in state["items"] if i["id"] not in later and i["id"] not in kept]
     group = next((g for g in GROUPS if any(i["group"] == g for i in waiting)), None)
-    shown = sorted((i for i in waiting if i["group"] == group), key=lambda i: i.get("since") or "")
+    shown = sorted((i for i in waiting if i["group"] == group), key=lambda i: (0 if i.get("roadmap") else 1, i.get("since") or ""))
     other = [i for i in waiting if i["group"] != group]
     also = {k: n for k in KINDS if (n := sum(1 for i in other if i["kind"] == k))}
     return group, shown, also, sum(1 for i in state["items"] if i["id"] in later)
