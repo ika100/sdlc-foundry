@@ -250,9 +250,10 @@ def test_next_picks_by_priority_then_number_and_only_from_now_ac_245_6(system, c
 
 def test_a_spec_that_a_system_ship_runs_is_not_named_next_ac_245_6(system, capsys):  # AC-245.6
     import appship_state
-    system.spec("001-sync", "Sync", "building", "offline-mode")
+    system.spec("001-sync", "Sync", "approved", "offline-mode")
     system.plan("001-sync", [("api", "building")])
     system.commit("c")
+    assert text_lines(capsys, system)[-1] == "next: 001-sync (offline-mode): /system:ship 1"      # without a run it is next
     appship_state.state_path(system.path).write_text(json.dumps({"spec": "001-sync", "phase": "repos", "escalated": None, "repos": {}}))
     assert not any(ln.startswith("next:") for ln in text_lines(capsys, system))
 

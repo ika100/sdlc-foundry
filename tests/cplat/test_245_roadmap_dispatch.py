@@ -136,7 +136,7 @@ def test_each_candidate_of_a_now_or_next_item_carries_the_tag_ac_245_7(world):  
 
 
 def test_status_tags_the_queued_spec_of_a_next_item_ac_245_7(world):  # AC-245.7
-    world.policy(sources=["specs"], slots=2)
+    world.policy(sources=["specs"], slots=1)
     world.behave(mode="wait")
     roadmap(world)
     spec_on(world, 10, "build-now")
