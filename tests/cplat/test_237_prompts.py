@@ -137,7 +137,7 @@ def test_the_changelog_fragment_names_the_command_the_agent_and_the_measure_ac_2
     folder = ROOT / "docs" / "changelog.d"
     found = [f.read_text() for f in folder.glob("237-*.added.md")]
     if not found:        # released: a paragraph of docs/CHANGELOG.md
-        found = [e for e in (ROOT / "docs" / "CHANGELOG.md").read_text().split("\n\n") if "cplat system release" in e and "diagnose" in e]
+        found = [e for e in (ROOT / "docs" / "CHANGELOG.md").read_text().split("\n\n") if "cplat system release" in e and "/system:release" in e and "diagnose" in e]
     assert len(found) == 1
     body = collapsed(found[0])
     assert "/system:release" in body and "cplat system release" in body and "diagnose" in body and "measure" in body.lower()
