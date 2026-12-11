@@ -39,9 +39,9 @@ never reach private repos, so the App's credentials must be repo secrets.
 - **AC-242.1** Given an owner (user account or organization) without the platform's GitHub App, when the person runs
   `cplat platform app setup` in that owner's gitops-app or cluster repo, then after one browser confirmation to create
   the App and one to install it, the owner has one private App named `<owner>-cplat` with exactly the permissions
-  Contents read and write, Pull requests read and write, Issues read and write, Packages read and Metadata read,
-  installed on selected repos only, and the command prints the App's name and the selected repos; a second run for the
-  same owner creates no second App and asks for no browser confirmation unless the selection must grow.
+  Contents read and write, Pull requests read and write, Issues read and write and Metadata read, installed on selected
+  repos only, and the command prints the App's name and the selected repos; a second run for the same owner creates no
+  second App and asks for no browser confirmation unless the selection must grow.
 - **AC-242.2** Given the App installed, when `cplat platform app setup` runs in a gitops-app repo (or a cluster repo),
   then the installation selects that repo and every repo named in its `system.yaml` files (or `cluster.yaml`), adding
   missing ones and removing none, and each selected repo whose CI mints a token holds the repo variable
@@ -51,10 +51,12 @@ never reach private repos, so the App's credentials must be repo secrets.
 - **AC-242.3** Given a repo holding `PLATFORM_APP_ID` and `PLATFORM_APP_PRIVATE_KEY`, when a workflow step runs that used
   a replaced token (pin-dev: the gitops-app, Contents and Pull requests write; the Service-ref check: the component repos
   of `system.yaml`, Contents read; the alert poll: the same repos, Issues write; the systems check: the system repos of
-  `cluster.yaml`, Contents read; the private package install and image build: the owner's package and wheel repos,
-  Packages and Contents read), then the step uses an installation token minted in that run for only those repos and
+  `cluster.yaml`, Contents read; the install and image build that read private wheels from release assets: the owner's
+  wheel repos, Contents read), then the step uses an installation token minted in that run for only those repos and
   permissions, it expires within 60 minutes, the step's outcome equals the outcome with a valid personal token, the old
-  token secret is not used even when still set, and no token or key value appears in the log (replaces AC-098.10).
+  token secret is not used even when still set, and no token or key value appears in the log; a read from a GitHub
+  Packages registry (npm, Maven, NuGet) in an install or image build keeps using `PACKAGES_READ_TOKEN` exactly as
+  before, because those registries accept no installation token (replaces AC-098.10).
 - **AC-242.4** Given a repo holding the App credentials, when minting the token fails (App uninstalled, repo not
   selected, key rejected, permission missing), then the step fails with one error line `GitHub App cannot mint a token
   for <owner/name>: <reason>; run cplat platform doctor in <owner/name>` and makes no request with another credential.
@@ -74,7 +76,10 @@ never reach private repos, so the App's credentials must be repo secrets.
   secret delete <SECRET> -R <owner/name>`; in a repo without App credentials, missing replaced secrets are reported as
   before under the same conditions (fail for `GITOPS_TOKEN`, with ship start refusing, and for `PACKAGES_READ_TOKEN`;
   warn for `SERVICE_REPOS_READ_TOKEN` and `ALERTS_TOKEN`), each with its `gh secret set` fix and a second line naming
-  `cplat platform app setup` (replaces AC-077.4, AC-092.25, AC-098.16, AC-104.12).
+  `cplat platform app setup`; `PACKAGES_READ_TOKEN` counts as a replaced secret only in a repo whose private
+  dependencies are release-asset wheels alone: in a repo that reads a GitHub Packages registry (npm, Maven, NuGet),
+  with or without App credentials, doctor reports `PACKAGES_READ_TOKEN` as before (missing: the failure with its `gh
+  secret set` fix alone; set: OK, without the warning) (replaces AC-077.4, AC-092.25, AC-098.16, AC-104.12).
 - **AC-242.8** Given a holder repo with the App credentials, when its daily token check runs, then it mints a token and
   makes one request against a repo each replaced secret had to reach; a failure keeps exactly one open issue `[auto]
   GitHub App cannot reach <owner/name> (<reason>)` with label `platform-token` and a `Signature: token:<hash>` line,
@@ -106,13 +111,17 @@ never reach private repos, so the App's credentials must be repo secrets.
   broken App is seen at once instead of hidden (other option: fall back to the old secret; affects AC-242.3, AC-242.4).
 - **A7** A replaced token secret still set is a doctor warning, and the daily token check keeps checking it until it is
   deleted, which leaves AC-235.1 unchanged (other option: skip it in the token check; affects AC-242.7, AC-242.8).
-- **A8** Private package reads (GitHub Packages and release-asset wheels) move to the App (other option: keep
-  `PACKAGES_READ_TOKEN`; affects AC-242.3, AC-242.7).
+- ~~**A8** Private package reads (GitHub Packages and release-asset wheels) move to the App (other option: keep `PACKAGES_READ_TOKEN`; affects AC-242.3, AC-242.7).~~
+  Revised 2026-12-11: wheels from private release assets move to the App (Contents read); npm, Maven and NuGet registry
+  reads keep `PACKAGES_READ_TOKEN` (a classic token with `read:packages`), because GitHub Packages registries do not
+  accept a GitHub App installation token; AC-242.1, AC-242.3, AC-242.7.
 
 ## Notes for the architect
 
-- Verify early that the GitHub Packages npm registry accepts an App installation token; older GitHub docs say it takes
-  only a classic token. If it refuses, stop and amend A8 and AC-242.3 instead of working around it.
+- The GitHub Packages registries (npm, Maven, NuGet) do not accept an App installation token, only a classic token with
+  `read:packages`; planning stopped on this and the spec was amended on 2026-12-11 (A8, AC-242.3). Do not work around
+  it: registry reads stay on `PACKAGES_READ_TOKEN`, and only release-asset wheels are read with the App (Contents
+  read).
 - On the free plan org secrets are accepted but not delivered to private repos (ADR-150); repo and environment secrets
   are.
 - AC-242.3 and AC-242.7 replace AC-098.10, AC-077.4, AC-092.25, AC-098.16 and AC-104.12: in the same change mark each
@@ -124,7 +133,7 @@ never reach private repos, so the App's credentials must be repo secrets.
 ## Open questions
 
 - ~~The App's private key becomes a repo secret in every repo whose CI mints a token, so anyone with write access to one of those repos could mint tokens for every selected repo of the owner. Accept that? (suggested: yes, for repos of one owner; each step's token is still limited to its repos and permissions; affects AC-242.2, AC-242.3)~~ Answered by the maintainer on 2026-12-09: yes, as suggested.
-- ~~Which access does the App get? (suggested: a private App installable only on its owner, on selected repos, with Contents, Pull requests and Issues read and write, Packages and Metadata read; affects AC-242.1, AC-242.3)~~ Answered by the maintainer on 2026-12-09: yes, as suggested.
+- ~~Which access does the App get? (suggested: a private App installable only on its owner, on selected repos, with Contents, Pull requests and Issues read and write, Packages and Metadata read; affects AC-242.1, AC-242.3)~~ Answered by the maintainer on 2026-12-09: yes, as suggested. Revised 2026-12-11: without Packages read, because GitHub Packages registries do not accept a GitHub App token (AC-242.1).
 - ~~May dispatched runs act on GitHub as the App (pull requests, comments and merges show the App, not the person), with the key stored on the dispatcher host in a file readable only by the person, outside every repo? (suggested: yes; commits keep the person's git identity and sign-off; affects AC-242.6)~~ Answered by the maintainer on 2026-12-09: yes, as suggested.
 
 <!-- Priority levels (spec 196) for the product-manager's PRIORITY line: P0 an outage, data loss, a security problem, or something that blocks all other work; P1 a normal bug or feature; the fallback when nothing signals urgency; P2 cosmetic, a convenience, or something with an easy workaround. A reason is "P<n>: <phrase>", one of: P0: outage, data loss, security problem, blocks all other work; P1: normal bug or feature; P2: cosmetic, convenience, easy workaround. -->
@@ -135,3 +144,6 @@ never reach private repos, so the App's credentials must be repo secrets.
 - 2026-12-09 priority P1 given by you
 - 2026-12-09 open questions answered by the maintainer: all as suggested
 - 2026-12-09 approved
+- 2026-12-11 draft: amend: GitHub Packages registries do not accept a GitHub App token; registry reads keep PACKAGES_READ_TOKEN
+- 2026-12-11 amended after the plan stop: GitHub Packages registries do not accept a GitHub App token; A8, AC-242.1, AC-242.3 and AC-242.7 changed; approved by the user
+- 2026-12-11 approved
