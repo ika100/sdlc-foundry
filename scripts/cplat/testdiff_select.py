@@ -10,6 +10,38 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
 
 
+def is_test_path(f: str, globs: list[str], roots: set[str]) -> bool:
+    import quiet_red
+    return any(quiet_red._glob_match(Path(f), g) for g in globs) or f.split("/", 1)[0] in roots
+
+
+def frozen_for(root: Path, base: str) -> set[str]:
+    """The frozen acceptance test files at `base` (test-diff's own selection, with its fallback)."""
+    import spec
+    globs = spec.repo_test_globs(root, spec.repo_shape(root))
+    roots = {g.split("/", 1)[0] for g in globs if "/" in g and not re.search(r"[*?\[]", g.split("/", 1)[0])}
+    building = spec.judged_specs(root)
+    frozen = frozen_files(root, base, base, building)
+    if frozen is None:                     # fallback (as test_diff): the test files at base that name a judged criterion
+        ids = {a.id for s in building for a in s.acs()}
+        listed = _git(root, "ls-tree", "-r", "--name-only", base).stdout.split()
+        frozen = {f for f in listed if is_test_path(f, globs, roots)
+                  and set(spec.AC_ANY.findall(_git(root, "show", f"{base}:{f}").stdout)) & ids}
+    return frozen
+
+
+def frozen_set(root: Path) -> set[str]:
+    """The frozen acceptance test files of the judged specs; the empty set on any error."""
+    try:
+        import spec
+        import testdiff_base
+        root = Path(root).resolve()
+        base, _ = testdiff_base.resolve(root)
+        return set(frozen_for(root, spec.frozen_base(root, base)))
+    except Exception:  # noqa: BLE001  (never blocks a land; no alert then counts as frozen)
+        return set()
+
+
 def red_commits(root: Path, spec) -> list[str]:
     """Non-merge commits reachable from HEAD, oldest first, whose subject has `acceptance tests for` and names the spec."""
     number = re.escape(spec.number)

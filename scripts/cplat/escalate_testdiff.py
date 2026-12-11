@@ -30,8 +30,8 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
 
 
 def _is_test_path(f: str, globs: list[str], roots: set[str]) -> bool:
-    import quiet_red
-    return any(quiet_red._glob_match(Path(f), g) for g in globs) or f.split("/", 1)[0] in roots
+    import testdiff_select
+    return testdiff_select.is_test_path(f, globs, roots)
 
 
 def judge(root: Path, text: str) -> list[str] | None:
@@ -55,13 +55,7 @@ def _judge(root: Path, text: str) -> list[str] | None:
     base = spec.frozen_base(root, base)
     globs = spec.repo_test_globs(root, spec.repo_shape(root))
     roots = {g.split("/", 1)[0] for g in globs if "/" in g and not re.search(r"[*?\[]", g.split("/", 1)[0])}
-    building = spec.judged_specs(root)
-    frozen = testdiff_select.frozen_files(root, base, base, building)
-    if frozen is None:                     # fallback (as test_diff): the test files at base that name a judged criterion
-        ids = {a.id for s in building for a in s.acs()}
-        listed = _git(root, "ls-tree", "-r", "--name-only", base).stdout.split()
-        frozen = {f for f in listed if _is_test_path(f, globs, roots)
-                  and set(spec.AC_ANY.findall(_git(root, "show", f"{base}:{f}").stdout)) & ids}
+    frozen = testdiff_select.frozen_for(root, base)
     dirty = {f for f in _git(root, "diff", "--name-only", "HEAD").stdout.split() if _is_test_path(f, globs, roots)}
     dirty |= {f for f in _git(root, "ls-files", "--others", "--exclude-standard").stdout.split() if _is_test_path(f, globs, roots)}
     named = set()
