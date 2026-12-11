@@ -26,6 +26,7 @@ import dispatch_policy
 import dispatch_state as ds
 import dispatch_units
 import release_hold
+import roadmap
 import run_slot
 import units as unitsmod
 
@@ -127,13 +128,18 @@ def slots_doc(slug: str, policy, st: dict | None = None, repo: Path | str | None
 
 
 def plan_doc(repo: Path | str, slug: str, policy, candidates: list[dict], *, read_at: str | None = None,
-             unavailable: list[dict] | None = None, gate: dispatch_gate.Gate | None = None) -> dict:
+             unavailable: list[dict] | None = None, gate: dispatch_gate.Gate | None = None,
+             roadmap_text: str | None = None) -> dict:
     """The whole `plan --json` document from the candidate rows of the evaluation (design.md)."""
     st = ds.load(slug)
     g = _gate(slug, policy, st, gate)
-    return {"schema": SCHEMA, "repo": slug, "read_at": read_at or ds.stamp(), "policy": policy_doc(slug, policy),
-            "tokens": tokens_doc(slug, policy, st), "starts": starts_doc(slug, policy, st, g), **budget_docs(g),
-            "slots": slots_doc(slug, policy, st, repo), "candidates": candidates, "unavailable": unavailable or []}
+    doc = {"schema": SCHEMA, "repo": slug, "read_at": read_at or ds.stamp(), "policy": policy_doc(slug, policy),
+           "tokens": tokens_doc(slug, policy, st), "starts": starts_doc(slug, policy, st, g), **budget_docs(g),
+           "slots": slots_doc(slug, policy, st, repo), "candidates": candidates, "unavailable": unavailable or []}
+    if roadmap_text is not None:
+        used = "roadmap" in policy.values["priority"]
+        doc["roadmap"] = {"file": roadmap.FILE, "used": used, "note": None if used else dispatch_policy.ROADMAP_NOTE}
+    return doc
 
 
 # ---------------- status ----------------
@@ -275,6 +281,11 @@ def _held_text(h: dict) -> str:
     return f"{h.get('reason')}" + (f" ({h['detail']})" if h.get("detail") else "")
 
 
+def _tag(row: dict) -> str:
+    """`  roadmap: now (<item-id>)` for a row of a spec of a Now or Next item, else nothing (spec 245)."""
+    return f"  roadmap: {row['roadmap']}" if row.get("roadmap") else ""
+
+
 def _slots_line(slots: dict) -> str:
     """`slots: 2 of 3 building, 3 landing` when a unit lands (#1033), else `slots: 2 of 3 in use`."""
     landing = sum(1 for u in slots["units"] if u["phase"] in ("landing", "land"))
@@ -300,9 +311,9 @@ def render_status(doc: dict) -> str:
                      f"  tokens {_n(u['tokens'])}  pid {u['pid']}  log: {u['log']}{pr}")
     lines += [_held_line(m) for m in doc["slots"]["manual"]]
     lines.append(f"queue ({len(doc['queue'])}):")
-    lines += [f"  {q.get('item')}  {q.get('kind')}  {q.get('mode')}" for q in doc["queue"]]
+    lines += [f"  {q.get('item')}  {q.get('kind')}  {q.get('mode')}{_tag(q)}" for q in doc["queue"]]
     lines.append(f"held ({len(doc['held'])}):")
-    lines += [f"  {h.get('item')}  {_held_text(h)}" for h in doc["held"]]
+    lines += [f"  {h.get('item')}  {_held_text(h)}{_tag(h)}" for h in doc["held"]]
     escalated = doc.get("escalated") or []
     lines.append(f"escalated today ({len(escalated)}):")
     lines += [f"  {e['unit']}  {e['item']}  {e['label']}  {_one_line(e['reason'])}" for e in escalated]
@@ -363,6 +374,8 @@ def render_plan(doc: dict) -> str:
             lines.append(f"  {key}: unset" + (" (deprecated)" if deprecated else ""))
             continue
         lines.append(f"  {key}: {_value(value)}" + (" (default)" if key in pol["defaulted"] else ""))
+    if (doc.get("roadmap") or {}).get("note"):
+        lines.append(f"note: {doc['roadmap']['note']}")
     t = doc["tokens"]
     lines += _budget_lines(doc)
     if (doc.get("plan") or {}).get("filler"):
@@ -385,7 +398,7 @@ def render_plan(doc: dict) -> str:
         else:
             verdict = f"held: {c.get('reason')}" + (f" ({c['detail']})" if c.get("detail") else "")
         slot = f"slot {c['slot']}" + (" (filler)" if c.get("filler") else "") if c.get("slot") else ("queued" if c["verdict"] == "ready" else "-")
-        lines.append(f"{c['item']}  {c['kind']}  {verdict}  {c.get('mode') or '-'}  {slot}  premise {c.get('premise') or '-'}  {c['title']}")
+        lines.append(f"{c['item']}  {c['kind']}  {verdict}  {c.get('mode') or '-'}  {slot}  premise {c.get('premise') or '-'}  {c['title']}{_tag(c)}")
     for u in doc.get("unavailable") or []:
         lines.append(f"unavailable: {u['source']}: {u['error']}")
     return "\n".join(lines)

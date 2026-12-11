@@ -17,25 +17,25 @@ One `cplat` call per Bash invocation, output read whole (no `grep`, `head` or `t
 ## Phase 0 — Pre-flight
 
 0. `cplat platform runs begin build --spec <id>`. A stop that needs the user runs `cplat platform runs end --outcome escalated --reason '<why>'` first (`failed` on failure); the end `--outcome done`. After every subagent: `cplat platform runs agent spawned <role> [--model-id <id>]`.
-1. `git status --porcelain`: dirty on a spec whose status is not `building` → stop: clean the tree first. Dirty on a `building` spec → read `${CLAUDE_PLUGIN_ROOT}/references/build-resume.md` and follow it (`git restore --staged`; `wip(<task-id>): interrupted`).
+1. `git status --porcelain`: dirty on a spec whose status is not `building` → stop: clean the tree. Dirty on `building` → read `${CLAUDE_PLUGIN_ROOT}/references/build-resume.md` and follow it (`git restore --staged`; `wip(<task-id>): interrupted`).
 2. `cplat spec check <id> --require approved` must pass and `docs/specs/<spec_id>/plan.md` exist; otherwise stop with the fix.
-3. Switch to `feature/<spec_id>` (create it from `main` if missing) = `$FEATURE_BRANCH`. `BASE_REF=$(git merge-base main HEAD)`.
-4. `<project-map>` = `ls -d */` without `.devbox`, `.venv`, `.git`, `node_modules`, heading every subagent prompt.
+3. Switch to `feature/<spec_id>` (from `main` if missing) = `$FEATURE_BRANCH`. `BASE_REF=$(git merge-base main HEAD)`.
+4. `<project-map>` = `ls -d */` without `.devbox`, `.venv`, `.git`, `node_modules`, atop every subagent prompt.
 5. `approved` → `cplat spec set-status <id> building`, commit `docs(spec): start building <spec_id>`.
 
 ## Phase 1 — Acceptance tests (red)
 
 `cplat platform runs phase build:tests` (a unit's start sets it); skip if `reviewed acceptance tests for` is committed, since the tests are frozen; only `cplat spec trace <id>` passing → start at the review.
 
-Tasks on the `before tests:` line of `cplat component build schedule <id>` go first (a coder each, `cplat spec task-done <id> <task-id>`, commit), because the tests import their packages.
+Tasks on the `before tests:` line of `cplat component build schedule <id>` first (a coder each, `cplat spec task-done <id> <task-id>`, commit), since the tests import their packages.
 
 **tester** (`agents.tester`): "**Acceptance mode.**" + `<project-map>` + the brief: `Criteria` (every active criterion in full, the non-goals), `Contract` (`design.md`'s contract, verbatim), `Commands` (`cplat quiet test-fast`). It writes criterion-tagged tests (a `(smoke)` one also a smoke test, base URL only), confirms they fail because the behaviour is missing, and commits only test files. Then:
 - `cplat spec trace <id>` must pass; else the missing ids go back to the tester once, so that every criterion has a red test.
 - `cplat quiet test-fast`: the new tests fail, nothing else newly fails.
-- After each tester round (test-review too), run what `cplat component build tests <id> --red` prints. A `(missing dependency: …)` line never goes to the tester, since a test cannot install a package, and uses no round: `cplat component build deps <id>`; exit 3 → a coder (no isolation), `cplat spec task-done <id> <task>`, commit, red check and `deps` again; exit 4 → escalate with its `ESCALATE` text, `--cause environment`. Each other `test error`, `passes` or `must pass` line goes back: "**Acceptance mode.** Change only these tests so that each fails because the behaviour is missing: <lines>"; `passes (guard: …)` lines stay like `passes (not judged …)`. A `regression` line at once (`regression of built criteria: …`) or lines left after 2 rounds (the `on escalation:` text) → escalate `--cause code`. `none: …` → an erroring test goes back.
+- After each tester round (test-review too), run what `cplat component build tests <id> --red` prints. A `(missing dependency: …)` line never goes to the tester, since a test cannot install a package, and uses no round: `cplat component build deps <id>`; exit 3 → a coder (no isolation), `cplat spec task-done <id> <task>`, commit, red check and `deps` again; exit 4 → escalate with its `ESCALATE` text, `--cause environment`. Each other `test error`, `passes`, `must pass` or `rules:` line goes back: "**Acceptance mode.** Change only these tests: each must fail because the behaviour is missing, a `rules:` line fixed as it says: <lines>"; `passes (guard: …)` lines stay like `passes (not judged …)`. A `regression` line at once (`regression of built criteria: …`) or lines left after 2 rounds (the `on escalation:` text) → escalate `--cause code`. `none: …` → an erroring test goes back.
 - Discard a tester's uncommitted edits: `cplat component build tests <id> --restore` (runs refuse `git restore`).
 - Trace files `test-fast` does not run (`e2e/` specs): `cplat quiet e2e` once; one failing before asserting the missing behaviour goes back as a wrong failure.
-- One call: `cplat platform runs agent tester [--untraced <AC>]... [--wrong-failure <test>]...`.
+- One call: `cplat platform runs agent tester [--untraced <AC>]... [--wrong-failure <test>]... [--rules-finding '<rule> <file>:<line>']...`.
 - `cplat spec trace <id> --json` → `TRACE`.
 - **reviewer** in `**Test-review mode.**` (`Criteria`, `Design`: whole `design.md` verbatim or `none`, `TRACE`; `model: "sonnet"`) reports `TEST FINDINGS:`; no finding → no tester round; else it gets them once: "**Acceptance mode.** Resolve only these test-review findings, changing only the tests named, so that nothing else moves: <findings>. Commit as `test(<number>): resolve test-review findings for <id>`. Reply `UNRESOLVED: <finding> — <why>` per line, or `UNRESOLVED: none`." A failing `cplat spec trace <id>` after it → `git revert --no-edit HEAD`, all unresolved, since a broken trace leaves a criterion untested. No second review.
 - `cplat quiet lint-fix`; commit `test(<slug>): lint-fix acceptance tests for <id>`; `cplat component build reviewed <id> [--finding '<kind>']... [--unresolved '<test> | <AC> | <kind>: <what>']...`.

@@ -103,7 +103,8 @@ def answer_for(root: Path, f: str) -> str | None:
         return None
     texts = [str(prev.get("reason") or "")]
     texts += [str(q.get("text") or "") if isinstance(q, dict) else str(q) for q in prev.get("questions") or []]
-    return answer if any(f in t for t in texts) else None
+    names = (f, Path(f).name)   # a reason often names the file without its folder (`test_x.py:298`)
+    return answer if any(n in t for t in texts for n in names) else None
 
 
 def _git_bytes(root: Path, *args: str, data: bytes | None = None) -> subprocess.CompletedProcess:

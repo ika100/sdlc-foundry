@@ -57,15 +57,23 @@ def _markers(source: str) -> list[tuple[int, str]]:
     return found
 
 
-def scan(root: Path) -> PinScan:
+def test_files(root: Path, files: list[str] | None = None) -> list[Path]:
+    """Every tests/**/*.py, or with `files` (repo-relative) only the existing ones of them under tests/ (spec 240)."""
+    tests = root / "tests"
+    if files is None:
+        return sorted(tests.rglob("*.py")) if tests.is_dir() else []
+    return sorted(root / f for f in set(files) if f.startswith("tests/") and f.endswith(".py") and (root / f).is_file())
+
+
+def scan(root: Path, files: list[str] | None = None) -> PinScan:
+    """Pins and marks of every test file, or only of `files` (spec 240: the pre-freeze check)."""
     root = Path(root)
     texts = [_collapse((root / f).read_text(encoding="utf-8", errors="replace"))
              for f in promptrules.prompt_files(root)]
     corpus = "\x00".join(texts)
     vocab = set(corpus.replace("\x00", " ").split())
     result = PinScan()
-    tests = root / "tests"
-    for path in sorted(tests.rglob("*.py")) if tests.is_dir() else []:
+    for path in test_files(root, files):
         try:
             source = path.read_text(encoding="utf-8")
             tree = ast.parse(source)

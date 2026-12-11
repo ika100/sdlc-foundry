@@ -214,7 +214,8 @@ def _group_lines(out: _Lines, group: str, shown: list[dict], judgement: dict | N
     elif group == "ship":
         out.add(f"{_n(len(shown), 'approved spec waits', 'approved specs wait')} to be built.")
         for item in shown[:LIMIT]:
-            out.add(f"  {item.get('what')}: {item.get('reason')}", 4)
+            tag = f" (roadmap:\xa0{item['roadmap'].replace(' ', chr(0xa0))})" if item.get("roadmap") else ""   # wrap() keeps it whole
+            out.add(f"  {item.get('what')}: {item.get('reason')}{tag}", 4)
         out.more(shown)
     elif group == "specs":
         questions = sum(1 for i in shown if i.get("kind") == "answer")

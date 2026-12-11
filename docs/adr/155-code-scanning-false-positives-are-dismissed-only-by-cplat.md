@@ -1,4 +1,4 @@
-# ADR-153: Code scanning false positives are dismissed only by cplat
+# ADR-155: Code scanning false positives are dismissed only by cplat
 
 **Status:** Proposed (2026-12-11)
 
