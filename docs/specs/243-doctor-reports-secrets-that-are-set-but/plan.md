@@ -38,6 +38,7 @@ tasks:
     covers: [AC-243.6]
     parallel_safe: true
     depends_on: [t4]
+    done: true
 human_steps:
   - "Consumer repos get the extended tokens.yml with /platform:update; until then doctor shows the WARN row with that fix"
   - "Replace .github/workflows/cplat-tokens.yml in the run store with the new asset (cplat runs init leaves an existing file alone), then run `gh workflow run tokens -R <run-store>` once"

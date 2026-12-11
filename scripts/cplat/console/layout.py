@@ -5,7 +5,7 @@
 `place` is `inbox`, `board` or `system`. `body` and `panel` are HTML strings (a panel is the `<aside data-panel>` fragment).
 `state` is the JSON of `GET /api/state` plus the per-start `token`:
 
-  {"token", "read_at", "stale", "badge", "actions": {"running", "failed"}, "banner": [{"piece", "fix"}], "now"?}
+  {"token", "read_at", "stale", "badge", "actions": {"running", "failed"}, "banner": [{"piece", "fix", "detail"?}], "now"?}
 
 Missing keys fall back to empty values, so a page still renders when a source is down."""
 from __future__ import annotations
@@ -71,9 +71,18 @@ def _fix(fix: object) -> str:
 def _banner(items: list) -> str:
     if not items:
         return '<div id="banner" class="banner" role="status" hidden></div>'
-    rows = "".join(f'<li><strong>{esc(i.get("piece"))}</strong> is missing. {_fix(i.get("fix"))}</li>' for i in items)
-    return (f'<div id="banner" class="banner" role="status"><p>Some actions are off until this is fixed '
-            f'(<code>/platform:doctor</code> checks it){glossary.tip("missing_piece")}:</p><ul>{rows}</ul></div>')
+    def row(i: dict) -> str:
+        piece = f'<strong>{esc(i.get("piece"))}</strong>'
+        if i.get("detail"):
+            return f'<li>{piece}: {esc(i["detail"])}. fix: {_fix(i.get("fix"))}</li>'
+        return f'<li>{piece} is missing. {_fix(i.get("fix"))}</li>'
+    rows = "".join(row(i) for i in items)
+    if all(i.get("detail") for i in items):
+        head = "CI does not receive every secret it needs (<code>/platform:doctor</code> checks it):"
+    else:
+        head = (f'Some actions are off until this is fixed (<code>/platform:doctor</code> checks it)'
+                f'{glossary.tip("missing_piece")}:')
+    return f'<div id="banner" class="banner" role="status"><p>{head}</p><ul>{rows}</ul></div>'
 
 
 def page(title: str, place: str, body: str, *, panel: str | None = None, state: Mapping[str, object] | None = None) -> str:
