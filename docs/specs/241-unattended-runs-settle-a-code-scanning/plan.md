@@ -31,6 +31,7 @@ tasks:
     covers: [AC-241.3, AC-241.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: The pure code-scanning decision and the shared frozen-test set
     files: [scripts/cplat/codescan_decide.py, scripts/cplat/testdiff_select.py, scripts/cplat/escalate_testdiff.py]

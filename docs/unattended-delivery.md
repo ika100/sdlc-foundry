@@ -41,6 +41,12 @@ A `cplat` wait that the owner started in the run's checkout blocks the stop with
 
 When the security gate is red because of dependencies with a released fix, the run bumps them itself (`cplat deps patch`), re-runs the gates and commits the bump, or reverts it exactly. The PR body lists each bump under "Dependency patches" (a major bump is marked) and the run record has a `patches` section. At most 2 rounds; a finding without a fix, or a bump that breaks a gate, escalates.
 
+### Code-scanning alerts
+
+When a code-scanning check is red, the failure summary lists its open alerts as `alert #<n> <rule> <severity> <path>:<line>: <message>` lines (worst first, at most 20), and `cplat component ship land` settles them itself; the session never calls the code-scanning API. Each alert gets one restructure round: the coder receives the `restructure:` lines and changes the code so the flagged pattern no longer applies, without a suppression comment or a change to the scanning configuration. An alert that is still open afterwards is dismissed by `cplat` only in two cases: it is in a test file (reason `used in tests`), or it is in production code, below critical severity, and its rule is one of the four clear-text rules on the platform's list (`py/clear-text-logging-sensitive-data`, `py/clear-text-storage-sensitive-data`, `js/clear-text-logging`, `js/clear-text-storage-of-sensitive-data`; reason `false positive`). Alerts in a frozen acceptance test file are dismissed at once. At most 5 alerts are dismissed per run, and dismissing is all or nothing: if any alert of the check needs a decision, nothing is dismissed and the run stops with the alert details.
+
+Each dismissal is written to the PR body under "Code-scanning alerts dismissed by the run" and to the run record, with a command that undoes it: `cplat component ship reopen-alert <owner>/<repo> <number> --run <run id>`. It works after the merge too. Everything else (a critical alert, another rule, an alert in production code that the list does not name) stops the run. The `gh` login of the run needs to read and dismiss alerts: a classic or OAuth token with `repo`, or a fine-grained token with Code scanning alerts: read and write; without it the run stops and says so.
+
 ## Run it without a terminal session
 
 <!-- sample: manual: starts Claude Code sessions on a real repository and needs a Claude account -->

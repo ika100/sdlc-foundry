@@ -7,3 +7,7 @@ rules:
     text: "a `test helper` or `type-only` line → the last paragraph of `build-tighten.md`, never a question, since the check refuses a dropped assertion"
     class: practice
     source: spec 200
+  - id: R3
+    text: "never read, dismiss or reopen a code-scanning alert yourself, because only cplat applies the conditions the user approved"
+    class: hard
+    hard: code-scanning-dismissed-only-by-cplat

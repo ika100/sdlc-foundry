@@ -133,3 +133,6 @@ hard:
     source: spec 138
   prod-needs-explicit-confirm:
     enforced_by: cplat resource restore
+  code-scanning-dismissed-only-by-cplat:
+    enforced_by: cplat headless
+    source: spec 241
