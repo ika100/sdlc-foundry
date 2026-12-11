@@ -10,6 +10,7 @@ tasks:
     covers: [AC-245.1, AC-245.3, AC-245.4, AC-245.5, AC-245.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: spec check and spec new --roadmap
     files: [scripts/cplat/spec.py]
