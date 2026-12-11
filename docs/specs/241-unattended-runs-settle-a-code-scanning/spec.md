@@ -1,7 +1,7 @@
 ---
 spec_id: 241-unattended-runs-settle-a-code-scanning
 title: Unattended runs settle a code-scanning false positive by restructuring once or dismissing with a recorded reason
-status: building
+status: done
 priority: P1
 shape: platform
 tracks: [1303]
@@ -90,3 +90,4 @@ Escalation and limits.
 - 2026-12-07 open questions answered by the maintainer: cplat may dismiss under AC-241.5; the A3 list stands
 - 2026-12-07 approved
 - 2026-12-11 building
+- 2026-12-11 done
