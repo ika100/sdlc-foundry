@@ -73,6 +73,7 @@ def test_the_spec_format_reference_lists_roadmap_among_the_optional_fields_ac_24
 
 
 def test_no_template_creates_the_roadmap_file_ac_245_8():  # AC-245.8
+    assert GUIDE.is_file(), "the guide exists, and it is the only roadmap page: no template seeds docs/roadmap.md"
     assert [p for p in (ROOT / "templates").rglob("*") if p.name.startswith("roadmap")] == []
     for shape in (ROOT / "templates").iterdir():
         text = " ".join(p.read_text() for p in shape.glob("copier.yml"))

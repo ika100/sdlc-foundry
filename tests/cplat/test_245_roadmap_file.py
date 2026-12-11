@@ -288,6 +288,9 @@ def test_a_component_spec_from_a_plan_gets_no_roadmap_field_and_passes_ac_245_2(
     plan = sysrepo / "docs" / "plan" / "001-offline.md"
     plan.write_text("---\nplan_id: 001-offline\nspec: 001-offline\ngitops_app: acme/sys\nstatus: draft\nrepos:\n"
                     "  - {id: api, shape: service-python, acs: [AC-001.1]}\n---\n\n# Plan\n")
+    with pytest.raises(SystemExit) as refused:         # the flag exists and is refused together with --from-plan
+        spec.main(["--repo", str(repo), "new", "--roadmap", "offline-mode", "--from-plan", str(plan), "api"])
+    assert refused.value.code == 2 and "unrecognized arguments" not in capsys.readouterr().err
     capsys.readouterr()
     try:
         rc = spec.main(["--repo", str(repo), "new", "--from-plan", str(plan), "api"])
