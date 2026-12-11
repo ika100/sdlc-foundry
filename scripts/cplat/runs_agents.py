@@ -32,7 +32,6 @@ ROLE_METRICS = {"architect": ("out_of_plan", "merge_conflicts", "replans"),
 FIX_CAUSES = ("lint/type", "test", "ci", "verification")
 SEVERITIES = ("not met", "partial", "deviation")
 TESTER_REASONS = ("untraced", "wrong failure")
-RULE_NAMES = ("stray-interface", "sentence-pin", "pr-body-pin", "changelog-glob")
 CONFLICT_OUTCOMES = ("re-planned", "resolved", "escalated")
 PASSES = ("first", "after fix")
 
@@ -534,7 +533,9 @@ def _rules_finding(value: str) -> dict:
     """`<rule> <file>:<line>` -> the event fields of a rules finding (spec 240)."""
     rule, _, where = str(value).strip().partition(" ")
     file, _, line = where.strip().rpartition(":")
-    if rule not in RULE_NAMES or not file or not line.isdigit():
+    import red_rules  # inside the function: no import cycle
+
+    if rule not in red_rules.RULES or not file or not line.isdigit():
         raise _Malformed(f"rules finding {value!r}")
     return {"reason": "rules finding", "rule": rule, "file": file, "line": int(line), "criterion": None, "test": None}
 
