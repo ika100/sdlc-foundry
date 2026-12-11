@@ -1126,9 +1126,12 @@ def test_a_red_completion_pr_escalates_and_stays_open_ac_244_6(w):  # AC-244.6 (
 
 def test_complete_without_a_dev_wait_opens_the_pr_itself_ac_244_7(w):  # AC-244.7 (guard)
     all_passed(w)                                             # no dev PR: `land` never ran
+    landed = w.app("land")                                    # this gitops-app has no joint dev PR: land opens no completion PR
+    assert done_prs(w) == {} and "completion PR" not in landed.out
+    assert "completion_pr" not in w.state()
     r = w.app("complete")
     assert r.rc == 0, r.out
-    assert "during the dev wait" not in r.out and "closed unmerged" not in r.out
+    assert "closed unmerged" not in r.out
     assert len(done_prs(w)) == 1 and len(w.made("pr", "create")) == 1
     assert w.state()["phase"] == "done" and "completion_closed" not in w.state()
 

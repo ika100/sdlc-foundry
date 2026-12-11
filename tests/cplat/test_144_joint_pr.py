@@ -629,6 +629,9 @@ def test_until_repos_opens_no_completion_pr_ac_244_7(j):  # AC-244.7 (guard)
     j.entry()
     j.deliver("shop-api")
     j.deliver("shop-web", WEB_SHA)
+    landed = j.app("land")                                    # land does not run in this mode: it opens no completion PR
+    assert done_prs(j) == {} and "completion PR" not in landed.out
+    assert "completion_pr" not in j.state()
     r = j.app("complete")
     assert r.rc == 0, r.out
     assert done_prs(j) == {} and "completion PR" not in r.out
