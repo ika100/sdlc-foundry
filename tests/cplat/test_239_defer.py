@@ -126,6 +126,14 @@ def test_an_answer_may_add_assertions_ac_239_2(world):  # AC-239.2
     assert rc == 0 and out.splitlines() == [ANSWER_LINE], out + err
 
 
+def test_an_answer_counts_when_the_stop_named_the_file_without_its_folder_ac_239_2(world):  # AC-239.2
+    world.unattended()
+    world.ship_state(file=FILE.rsplit("/", 1)[-1] + ":12")
+    world.write(CHANGED_VALUE)
+    rc, out, err = world.defer(FILE)
+    assert rc == 0 and out.splitlines() == [ANSWER_LINE], out + err
+
+
 def test_no_recorded_answer_means_the_first_rule_alone_decides_ac_239_2(world):  # AC-239.2
     world.unattended()
     world.write(CHANGED_VALUE)

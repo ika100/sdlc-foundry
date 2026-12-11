@@ -343,6 +343,9 @@ def check(spec: Spec, *, require: str | None = None, shape: str | None = None) -
                     + (f" — approve it with `/component:spec approve {spec.number}`" if require == "approved" else ""))
     if spec.status == "superseded":
         return errs
+    import roadmap
+    if spec.dir.is_absolute():   # spec 245: a relative folder (the dispatcher's snapshot rebuild) has no repo root to read
+        errs += [f"spec.md: {e}" for e in roadmap.field_errors(meta, spec.dir.parents[2])]
     import spec_replace
     if spec_replace.markers(spec):   # spec 183: scan the repo only when a criterion says it replaces another
         by_number = {s.number: s for s in all_specs(spec.dir.parents[2])}
@@ -1035,7 +1038,7 @@ def skeleton(number: str, title: str) -> str:
 
 
 def new(root: Path, title: str, *, shape: str | None, priority: str, tracks: list[int], parent: str | None,
-        explored: bool = False, priority_line: str | None = None) -> Spec:
+        explored: bool = False, priority_line: str | None = None, roadmap: str | None = None) -> Spec:
     import specnumbers
     num, warning = specnumbers.next_number(root)
     if warning:
@@ -1054,6 +1057,8 @@ def new(root: Path, title: str, *, shape: str | None, priority: str, tracks: lis
         meta["explored"] = True
     if parent:
         meta["parent"] = parent
+    if roadmap:
+        meta["roadmap"] = roadmap
     body = skeleton(number, title)
     save(sdir / "spec.md", meta, add_changelog(body, priority_line) if priority_line else body)
     spec = read(sdir)
@@ -1668,6 +1673,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("--parent")
     p.add_argument("--no-shape", action="store_true", help="do not record the repo's shape")
     p.add_argument("--explored", action="store_true", help="the spec comes from an explore handoff (spec 188)")
+    p.add_argument("--roadmap", metavar="ITEM_ID", help="the item of docs/roadmap.md the spec belongs to (spec 245)")
     import spec_priority
     spec_priority.add_parser(sub)
     p = sub.add_parser("discard", help="remove a never-committed draft spec and release its claims (spec 188)")
@@ -1747,6 +1753,8 @@ def main(argv: list[str]) -> int:
     ns = ap.parse_args(argv)
     if ns.cmd == "new" and ns.explored and ns.from_plan:
         ap.error("--explored cannot be combined with --from-plan")
+    if ns.cmd == "new" and ns.roadmap and ns.from_plan:
+        ap.error("--roadmap cannot be combined with --from-plan")
     root = Path(ns.repo).resolve()
 
     if ns.cmd == "new":
@@ -1760,11 +1768,16 @@ def main(argv: list[str]) -> int:
         elif not ns.title:
             raise PlatformError("a title or --from-plan PLAN REPO_ID is required")
         else:
+            if ns.roadmap is not None:
+                import roadmap
+                if problems := roadmap.field_errors({"roadmap": ns.roadmap}, root):
+                    print(f"ERROR: {problems[0]}")   # nothing is created yet
+                    return 1
             import spec_priority
             tracks = list(dict.fromkeys(ns.tracks or []))
             level, line = spec_priority.resolve(root, ns.priority, tracks, spec_priority.headless())
             spec = new(root, " ".join(ns.title), shape=shape, priority=level, tracks=tracks, parent=ns.parent,
-                       explored=ns.explored, priority_line=line)
+                       explored=ns.explored, priority_line=line, roadmap=ns.roadmap)
         print(spec.dir.relative_to(root) / "spec.md")
         for note in notes:
             print(note)
@@ -1794,6 +1807,9 @@ def main(argv: list[str]) -> int:
             results["docs/specs"] = spec_clash
         if spec_warning:
             print(spec_warning)
+        import roadmap
+        if road_errs := roadmap.file_errors(root):    # spec 245: the roadmap file's own errors
+            results[roadmap.FILE] = road_errs
         for s in specs:                          # spec 147 (AC-147.6): a warning, never an error
             if w := size_warning(s):
                 print(f"WARNING: {s.id}: {w}")

@@ -17,17 +17,17 @@ One `cplat` call per Bash invocation, output read whole (no `grep`, `head` or `t
 ## Phase 0 — Pre-flight
 
 0. `cplat platform runs begin build --spec <id>`. A stop that needs the user runs `cplat platform runs end --outcome escalated --reason '<why>'` first (`failed` on failure); the end `--outcome done`. After every subagent: `cplat platform runs agent spawned <role> [--model-id <id>]`.
-1. `git status --porcelain`: dirty on a spec whose status is not `building` → stop: clean the tree first. Dirty on a `building` spec → read `${CLAUDE_PLUGIN_ROOT}/references/build-resume.md` and follow it (`git restore --staged`; `wip(<task-id>): interrupted`).
+1. `git status --porcelain`: dirty on a spec whose status is not `building` → stop: clean the tree. Dirty on `building` → read `${CLAUDE_PLUGIN_ROOT}/references/build-resume.md` and follow it (`git restore --staged`; `wip(<task-id>): interrupted`).
 2. `cplat spec check <id> --require approved` must pass and `docs/specs/<spec_id>/plan.md` exist; otherwise stop with the fix.
-3. Switch to `feature/<spec_id>` (create it from `main` if missing) = `$FEATURE_BRANCH`. `BASE_REF=$(git merge-base main HEAD)`.
-4. `<project-map>` = `ls -d */` without `.devbox`, `.venv`, `.git`, `node_modules`, heading every subagent prompt.
+3. Switch to `feature/<spec_id>` (from `main` if missing) = `$FEATURE_BRANCH`. `BASE_REF=$(git merge-base main HEAD)`.
+4. `<project-map>` = `ls -d */` without `.devbox`, `.venv`, `.git`, `node_modules`, atop every subagent prompt.
 5. `approved` → `cplat spec set-status <id> building`, commit `docs(spec): start building <spec_id>`.
 
 ## Phase 1 — Acceptance tests (red)
 
 `cplat platform runs phase build:tests` (a unit's start sets it); skip if `reviewed acceptance tests for` is committed, since the tests are frozen; only `cplat spec trace <id>` passing → start at the review.
 
-Tasks on the `before tests:` line of `cplat component build schedule <id>` go first (a coder each, `cplat spec task-done <id> <task-id>`, commit), because the tests import their packages.
+Tasks on the `before tests:` line of `cplat component build schedule <id>` first (a coder each, `cplat spec task-done <id> <task-id>`, commit), since the tests import their packages.
 
 **tester** (`agents.tester`): "**Acceptance mode.**" + `<project-map>` + the brief: `Criteria` (every active criterion in full, the non-goals), `Contract` (`design.md`'s contract, verbatim), `Commands` (`cplat quiet test-fast`). It writes criterion-tagged tests (a `(smoke)` one also a smoke test, base URL only), confirms they fail because the behaviour is missing, and commits only test files. Then:
 - `cplat spec trace <id>` must pass; else the missing ids go back to the tester once, so that every criterion has a red test.

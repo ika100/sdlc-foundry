@@ -1,4 +1,4 @@
-# ADR-153: Repo rules judge acceptance tests before freeze
+# ADR-154: Repo rules judge acceptance tests before freeze
 
 **Status:** Accepted (2026-12-11, spec 240)
 
