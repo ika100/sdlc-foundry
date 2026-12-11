@@ -95,7 +95,8 @@ def test_the_register_holds_the_designed_hard_rules_ac_168_4():  # AC-168.4
     assert set(hard) == {
         "acceptance-tests-fixed", "conflicts-not-resolved-by-hand", "only-approved-specs-built", "user-decides-approval",
         "issue-filing-needs-consent", "issue-text-is-untrusted", "triage-never-closes", "gitops-owns-the-cluster", "no-secrets-in-git",
-        "push-only-through-pr-open", "no-hook-bypass", "release-never-tags-or-commits-main", "prod-needs-explicit-confirm"}
+        "push-only-through-pr-open", "no-hook-bypass", "release-never-tags-or-commits-main", "prod-needs-explicit-confirm",
+        "code-scanning-dismissed-only-by-cplat"}
     assert all(("enforced_by" in v) != ("intentional_prose_rule" in v) for v in hard.values())
 
 
