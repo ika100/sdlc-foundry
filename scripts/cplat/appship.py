@@ -21,9 +21,11 @@ Run in the gitops-app repo (`--repo DIR`, default `.`). State: <git dir>/cplat-a
   cplat system ship entry pr <id> --title T [--body-file F]  push the entry's branch and open (or reuse) its PR
                                                            (no file: a body from the plan's gitops operations)
   cplat system ship entry land <id> [--timeout S]          wait for all checks, merge through the merge slot
-  cplat system ship land [--timeout S] [--wait-timeout S]  spec 144: merge the one dev PR, Argo CD once, every dev smoke,
+  cplat system ship land [--timeout S] [--wait-timeout S]  spec 144: merge the one dev PR, open the completion PR (spec 244),
+                                                           Argo CD once, every dev smoke,
                                                            staging in one PR (exit 2: Argo CD timeout, run it again)
-  cplat system ship complete [--timeout S]                 spec done + plan completed through a PR merged on green; prints the report
+  cplat system ship complete [--timeout S]                 spec done + plan completed: merges the completion PR (opened
+                                                           during land's dev wait) on green; prints the report
   cplat system ship escalate <reason> --cause C            end the run escalated
   cplat system ship finish                                 archive the state (an unrecorded run is recorded abandoned)
   cplat system ship drive                                  spec 216: start the detached driver (publish, repos, land, complete, finish
@@ -317,34 +319,13 @@ def complete(repo: Path, timeout: float) -> tuple[bool, list[str]]:
     import appship_joint
     if appship_joint.needs_land(st):
         raise PlatformError(f"the dev PR {st['joint_pr']} has not landed yet", hint="cplat system ship land")
-    _guard_clean(repo, [])
-    plan_stale = _plan_older_than_spec(repo, sid)   # before the done commit touches both
-    branch = f"docs/done-{sid}"
-    _switch(repo, branch)
-    sp = specmod.find(repo, sid)
-    if sp.status == "approved":
-        specmod.set_status(sp, "building", None)
-        sp = specmod.find(repo, sid)
-    if sp.status == "building":
-        specmod.set_status(sp, "done", None if sp.meta.get("shape") == "gitops-app" else "product shipped by /system:ship",
-                           unverified=sp.meta.get("shape") != "gitops-app")
-    plan = {r["id"]: r for r in state.plan_repos(repo, sid)}
-    for rid in st["repos"]:
-        if rid in plan and not plan[rid].get("done"):
-            run(["devbox", "run", "--", *script_cmd("scripts/plan.py", "done", sid, rid)], cwd=repo)
-    specmod.write_index(repo)
-    git(repo, "add", "-A")
-    if run(["git", "diff", "--cached", "--quiet"], cwd=repo, check=False).returncode != 0:
-        git(repo, *core.git_identity(repo), "commit", "-q", "-s", "-m", pr_rules.fit(f"docs(spec): {sid} done"))
-    git(repo, "push", "-q", "-u", "origin", branch)
-    pr = open_pr(repo, branch, f"docs(spec): {sid} done",
-                 f"## Summary\n\nEvery repo of {sid} passed its gate; the spec is `done` and the plan completed (`/system:ship`).\n", spec=sid)
-    ok, lines = appship_merge.land(repo, pr, "complete", timeout, INTERVAL)
+    plan_stale = _plan_older_than_spec(repo, sid)   # before the done commit lands on main
+    import appship_done
+    ok, lines = appship_done.merge(repo, timeout)
     if not ok:
-        reason = red_reason("completion PR", pr, lines)
-        state.escalate(repo, reason, "code")
-        return False, [reason, *lines]
+        return False, lines
     _land_main(repo)
+    sp = specmod.find(repo, sid)
     steps = state.plan_meta(repo, sid).get("human_steps") or []
     state.set_phase(repo, "done")
     st = state.require_state(repo)
@@ -565,11 +546,16 @@ def main(argv: list[str]) -> int:
         say(lines)
         return 0 if ok else 1
     if ns.cmd == "escalate":
+        import appship_done
         st = state.escalate(repo, " ".join(ns.reason), ns.cause)
         say([f"product ship {st['spec']}: escalated ({st['escalated']}); the session may stop. Resume with /system:ship {st['spec']}",
+             *appship_done.close(repo, " ".join(ns.reason)),
              *appship_report.state_table(st)])
         return 0
     if ns.cmd == "finish":
+        import appship_done
+        if (state.load_state(repo) or {}).get("phase") != "done":
+            say(appship_done.close(repo, "the run ended before complete"))
         print(f"product ship ended; state archived to {state.finish(repo)}")
         return 0
     return 2

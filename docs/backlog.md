@@ -19,13 +19,15 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [241-unattended-runs-settle-a-code-scanning](specs/241-unattended-runs-settle-a-code-scanning/spec.md) — Unattended runs settle a code-scanning false positive by restructuring once or dismissing with a recorded reason | P1 | approved | 9 | #1303 |
 | [242-ci-and-the-dispatcher-authenticate-with](specs/242-ci-and-the-dispatcher-authenticate-with/spec.md) — CI and the dispatcher authenticate with a GitHub App instead of personal tokens | P1 | approved | 8 | #1366 |
 | [243-doctor-reports-secrets-that-are-set-but](specs/243-doctor-reports-secrets-that-are-set-but/spec.md) — Doctor reports secrets that are set but never reach CI | P1 | approved | 7 | #1367 |
-| [244-the-system-ship-completes-without](specs/244-the-system-ship-completes-without/spec.md) — The system ship completes without waiting on a docs-only PR | P1 | approved | 7 |  |
 | [245-a-roadmap-of-now-next-and-later-groups](specs/245-a-roadmap-of-now-next-and-later-groups/spec.md) — A roadmap of Now, Next and Later groups specs under goals and orders the work | P1 | approved | 9 |  |
-| [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 9 |  |
+| [246-the-cluster-repo-installs-lgtm-and](specs/246-the-cluster-repo-installs-lgtm-and/spec.md) — The cluster repo installs LGTM and checks who needs it | P1 | approved | 7 | #265 |
+| [247-every-system-that-deploys-is-listed-by-a](specs/247-every-system-that-deploys-is-listed-by-a/spec.md) — Every system that deploys is listed by a cluster repo | P1 | approved | 11 |  |
+| [248-every-component-belongs-to-one-system](specs/248-every-component-belongs-to-one-system/spec.md) — Every component belongs to one system, one system per repo | P1 | approved | 10 |  |
+| [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 7 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
 | [003-pull-template-updates-into-an-existing](specs/003-pull-template-updates-into-an-existing/spec.md) — Pull template updates into an existing repo safely | P0 | done | 5 |  |
 | [006-six-supported-shapes-registered-as-code](specs/006-six-supported-shapes-registered-as-code/spec.md) — Six supported shapes, registered as code | P0 | done | 3 |  |
-| [008-commands-detect-the-repo-s-shape](specs/008-commands-detect-the-repo-s-shape/spec.md) — Commands detect the repo's shape | P0 | done | 4 |  |
+| [008-commands-detect-the-repo-s-shape](specs/008-commands-detect-the-repo-s-shape/spec.md) — Commands detect the repo's shape | P0 | done | 3 |  |
 | [009-python-service-and-library-templates](specs/009-python-service-and-library-templates/spec.md) — Python service and library templates | P0 | done | 2 |  |
 | [010-web-next-js-template](specs/010-web-next-js-template/spec.md) — Web (Next.js) template | P0 | done | 5 |  |
 | [013-plan-a-feature-without-writing-code](specs/013-plan-a-feature-without-writing-code/spec.md) — Plan a feature without writing code | P0 | done | 3 |  |
@@ -116,16 +118,16 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [107-open-source-tools-are-adopted-on](specs/107-open-source-tools-are-adopted-on/spec.md) — Open-source tools are adopted on measured value | P1 | done | 11 | #164 |
 | [112-fast-cplat-test-job-shared-renders-and](specs/112-fast-cplat-test-job-shared-renders-and/spec.md) — Fast cplat test job: shared renders and sharding | P1 | done | 14 |  |
 | [113-a-domain-model-core-in-cplat](specs/113-a-domain-model-core-in-cplat/spec.md) — A domain model core in cplat | P1 | done | 18 |  |
-| [114-the-platform-speaks-the-domain-model-5-0](specs/114-the-platform-speaks-the-domain-model-5-0/spec.md) — The platform speaks the domain model (5.0) | P1 | done | 67 |  |
+| [114-the-platform-speaks-the-domain-model-5-0](specs/114-the-platform-speaks-the-domain-model-5-0/spec.md) — The platform speaks the domain model (5.0) | P1 | done | 66 |  |
 | [115-resources-are-named-typed-and-may-be](specs/115-resources-are-named-typed-and-may-be/spec.md) — Resources are named, typed and may be external | P1 | done | 18 |  |
 | [116-an-object-storage-resource-for-files-and](specs/116-an-object-storage-resource-for-files-and/spec.md) — An object storage resource for files and backups | P1 | done | 16 |  |
 | [117-databases-and-environments-are-backed-up](specs/117-databases-and-environments-are-backed-up/spec.md) — Databases and environments are backed up and restorable | P1 | done | 32 |  |
 | [118-a-cache-resource-compatible-with-redis](specs/118-a-cache-resource-compatible-with-redis/spec.md) — A cache resource compatible with Redis | P1 | done | 19 |  |
 | [119-a-message-broker-resource-behind-events](specs/119-a-message-broker-resource-behind-events/spec.md) — A message broker resource behind events APIs | P1 | done | 24 |  |
 | [120-instances-scale-on-load-and-queue-depth](specs/120-instances-scale-on-load-and-queue-depth/spec.md) — Instances scale on load and queue depth | P1 | done | 28 |  |
-| [121-resources-and-environment-properties](specs/121-resources-and-environment-properties/spec.md) — Resources and environment properties upgrade safely | P1 | done | 26 |  |
+| [121-resources-and-environment-properties](specs/121-resources-and-environment-properties/spec.md) — Resources and environment properties upgrade safely | P1 | done | 24 |  |
 | [123-the-platform-repo-declares-its-own-shape](specs/123-the-platform-repo-declares-its-own-shape/spec.md) — The platform repo declares its own shape | P1 | done | 24 |  |
-| [125-a-cluster-repo-hosts-several-systems](specs/125-a-cluster-repo-hosts-several-systems/spec.md) — A cluster repo hosts several systems on shared operators | P1 | done | 15 |  |
+| [125-a-cluster-repo-hosts-several-systems](specs/125-a-cluster-repo-hosts-several-systems/spec.md) — A cluster repo hosts several systems on shared operators | P1 | done | 14 |  |
 | [126-unattended-runs-stop-wasting-turns-and](specs/126-unattended-runs-stop-wasting-turns-and/spec.md) — Unattended runs stop wasting turns and CI rounds | P1 | done | 15 | #784 |
 | [128-generated-passwords-match-the-running](specs/128-generated-passwords-match-the-running/spec.md) — Generated passwords match the running server | P1 | done | 14 | #316 |
 | [129-a-platform-release-command](specs/129-a-platform-release-command/spec.md) — A platform release command | P1 | done | 21 | #296 |
@@ -138,7 +140,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [139-a-backup-bucket-without-a-using-component](specs/139-a-backup-bucket-without-a-using-component/spec.md) — A backup bucket without a using component | P1 | done | 5 | #418 |
 | [140-one-repo-feature-takes-the-component-route](specs/140-one-repo-feature-takes-the-component-route/spec.md) — A one-repo feature takes the component route | P1 | done | 4 |  |
 | [141-an-approved-plan-asks-no-new-questions](specs/141-an-approved-plan-asks-no-new-questions/spec.md) — An approved system plan asks no new questions | P1 | done | 5 |  |
-| [142-no-avoidable-stops-in-the-journey](specs/142-no-avoidable-stops-in-the-journey/spec.md) — No avoidable stops in the journey | P1 | done | 5 |  |
+| [142-no-avoidable-stops-in-the-journey](specs/142-no-avoidable-stops-in-the-journey/spec.md) — No avoidable stops in the journey | P1 | done | 4 |  |
 | [143-the-coordinator-waits-with-cplat](specs/143-the-coordinator-waits-with-cplat/spec.md) — The coordinator waits with cplat, not hand-written loops | P1 | done | 10 | #475 |
 | [144-one-gitops-pr-per-environment-for-a](specs/144-one-gitops-pr-per-environment-for-a/spec.md) — One gitops PR per environment for a system ship | P1 | done | 8 |  |
 | [145-smoke-tests-that-write-run-only-in-dev](specs/145-smoke-tests-that-write-run-only-in-dev/spec.md) — Smoke tests that write run only in dev | P1 | done | 7 | #474 |
@@ -226,6 +228,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [236-gates-answer-from-structured-data-and](specs/236-gates-answer-from-structured-data-and/spec.md) — Gates answer from structured data and say UNKNOWN instead of guessing | P1 | done | 8 | #1263 |
 | [237-the-coordinator-diagnoses-in-a-subagent](specs/237-the-coordinator-diagnoses-in-a-subagent/spec.md) — The coordinator diagnoses in a subagent and releases a system in one call | P1 | done | 8 | #1264 |
 | [239-unattended-runs-record-a-deferred](specs/239-unattended-runs-record-a-deferred/spec.md) — Unattended runs record a deferred approval when they fix a defective frozen acceptance test | P1 | done | 10 | #1300 |
+| [244-the-system-ship-completes-without](specs/244-the-system-ship-completes-without/spec.md) — The system ship completes without waiting on a docs-only PR | P1 | done | 7 |  |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |
 | [036-plans-are-approved-before-they-are-built](specs/036-plans-are-approved-before-they-are-built/spec.md) — Plans are approved before they are built | P2 | superseded | 4 |  |
