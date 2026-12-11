@@ -323,6 +323,12 @@ def no_plugin_check(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_longer_give_up_cap(monkeypatch):
+    """A longer `cplat quiet` cap of the developer's shell never reaches a test: tests lower the cap through the module."""
+    monkeypatch.delenv("CPLAT_QUIET_GIVE_UP_SECONDS", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def no_system_ship_preflight(monkeypatch):
     """#1371: `cplat system ship start` never reads the developer's Claude Code trust record or calls gh for secrets; its own
     tests turn it back on."""

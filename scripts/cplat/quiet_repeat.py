@@ -31,7 +31,7 @@ def run(cwd: Path, n: int, args: list[str], *, raw: bool, on: bool) -> int:
     adds = [quiet_limit.progress_env(lg) for lg in logs]
     procs: list[subprocess.Popen] = []
     try:
-        deadline = time.monotonic() + quiet_limit.GIVE_UP_SECONDS
+        deadline = time.monotonic() + quiet_limit.give_up_seconds()
         for i, fh in enumerate(fhs, 1):
             add = {**adds[i - 1][0], "CPLAT_REPEAT_RUN": str(i)}
             procs.append(quiet_limit.start(quiet_limit.with_env(cmd, add), cwd=cwd, out=fh, env=repo_env(add)))

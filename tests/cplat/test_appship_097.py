@@ -146,7 +146,14 @@ elif args[:2] == ["pr", "merge"]:
     ref = subprocess.run(["git", "--git-dir", cfg["origin"], "rev-parse", "refs/heads/" + cfg["prs"][n]["branch"]],
                          capture_output=True, text=True)
     if ref.returncode == 0:
-        subprocess.run(["git", "--git-dir", cfg["origin"], "update-ref", "refs/heads/main", ref.stdout.strip()], check=True)
+        # like GitHub's merge: a branch cut before another PR merged keeps that PR's commits
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            c = ["git", "-c", "user.name=fake", "-c", "user.email=fake@example.com", "-C", tmp]
+            subprocess.run(["git", "clone", "-q", "--branch", "main", cfg["origin"], tmp], check=True)
+            subprocess.run(c + ["fetch", "-q", "origin", cfg["prs"][n]["branch"]], check=True)
+            subprocess.run(c + ["merge", "-q", "--no-edit", "FETCH_HEAD"], check=True)
+            subprocess.run(c + ["push", "-q", "origin", "main"], check=True)
 elif args[:2] == ["pr", "ready"]:
     pass
 elif args[:2] == ["repo", "clone"]:

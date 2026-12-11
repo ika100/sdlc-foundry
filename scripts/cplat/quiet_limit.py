@@ -16,6 +16,8 @@ from pathlib import Path
 
 GIVE_UP_SECONDS = 540             # seam: tests lower it
 GIVE_UP_LABEL = "9 min"
+GIVE_UP_ENV = "CPLAT_QUIET_GIVE_UP_SECONDS"   # a longer cap (at most GIVE_UP_MAX_SECONDS) for a machine that runs several builds
+GIVE_UP_MAX_SECONDS = 3600
 MAX_LISTED = 20
 STOP_GRACE_SECONDS = 5
 PROGRESS_ENV = "PYTEST_PROGRESS_FILE"
@@ -31,6 +33,20 @@ LIMITS_ENV = "PLATFORM_TEST_LIMITS_FILE"
 LIMIT_PLUGIN = Path("scripts") / "pytest_limit" / "platform_test_limit.py"
 STACK_LINE = re.compile(r'^\s*File "(?P<file>[^"]+)", line (?P<line>\d+) in (?P<func>\S+)')
 HUNG_LINE = re.compile(r"^hung: (?P<node>.+?) \(no end after (?P<secs>[\d.]+) s")
+
+
+def give_up_seconds() -> float:
+    """The cap of one run: GIVE_UP_SECONDS, or the longer one `$CPLAT_QUIET_GIVE_UP_SECONDS` names (never shorter, at most 1 h)."""
+    try:
+        asked = float(os.environ.get(GIVE_UP_ENV) or 0)
+    except ValueError:
+        asked = 0.0
+    return max(float(GIVE_UP_SECONDS), min(asked, float(GIVE_UP_MAX_SECONDS)))
+
+
+def give_up_label() -> str:
+    secs = give_up_seconds()
+    return GIVE_UP_LABEL if secs == GIVE_UP_SECONDS else f"{round(secs / 60)} min"
 
 
 @dataclass
@@ -257,7 +273,7 @@ def still_running(progress: Path) -> list[str] | None:
 
 
 def gave_up_lines(script: str, log: Path, progress: Path) -> list[str]:
-    lines = [f"FAILED (gave up after {GIVE_UP_LABEL}): devbox run {script} (log: {log})"]
+    lines = [f"FAILED (gave up after {give_up_label()}): devbox run {script} (log: {log})"]
     busy = overloaded()
     if busy is not None:
         lines.append(f"environment: machine overloaded (load {busy:.0f}); the run was slow, not failing")

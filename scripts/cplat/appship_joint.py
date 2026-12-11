@@ -426,6 +426,22 @@ def _land_pr(gitops: Path, pr: str, who: str, what: str, timeout: float, interva
 
 def land(gitops: Path, timeout: float, wait_timeout: float, interval: float = 20, wait_interval: float = 10,
          budget: float | None = None) -> tuple[int, list[str]]:
+    """`_land`, and on every red end the completion PR opened during the dev wait is closed unmerged (spec 244)."""
+    import appship_done
+    code, lines = _land(gitops, timeout, wait_timeout, interval, wait_interval, budget)
+    if code == waits.RED:
+        lines = [*lines, *appship_done.close(gitops, state.require_state(gitops).get("escalated") or "the run escalated")]
+    return code, lines
+
+
+def _open_early(gitops: Path, st: dict) -> list[str]:
+    """AC-244.7: a `--until repos` run lands nothing more, so `complete` alone opens its PR."""
+    import appship_done
+    return [] if st.get("until") == "repos" else appship_done.open_early(gitops)
+
+
+def _land(gitops: Path, timeout: float, wait_timeout: float, interval: float = 20, wait_interval: float = 10,
+          budget: float | None = None) -> tuple[int, list[str]]:
     """Decision 8: `cplat system ship land`. Exit 0 landed, 1 escalated, 2 Argo CD timeout (run it again), 3 (#924) the call's
     `budget` seconds ran out while a step still runs (run it again; it resumes)."""
     import appship
@@ -461,6 +477,8 @@ def land(gitops: Path, timeout: float, wait_timeout: float, interval: float = 20
         if not ok:
             return waits.RED, more
         lines += [f"dev PR merged: {pr}", *more]
+        lines += _open_early(gitops, st)
+        st = state.require_state(gitops)
         ops, steps = appship.install_operators(gitops, st.get("context"))
         lines += ops
         sha = git(gitops, "rev-parse", "HEAD")
@@ -478,6 +496,9 @@ def land(gitops: Path, timeout: float, wait_timeout: float, interval: float = 20
     else:
         b = _Budget(budget)
         appship._land_main(gitops)
+        if not st.get("dev_landed"):
+            lines += _open_early(gitops, st)
+            st = state.require_state(gitops)
     pinned = [(r["id"], st["repos"][r["id"]]) for r in plan if (st["repos"].get(r["id"]) or {}).get("pinned")]
     comps = [e["component"] for _, e in pinned]
     if not st.get("dev_landed"):
