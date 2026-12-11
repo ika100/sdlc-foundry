@@ -134,7 +134,11 @@ elif args[:2] == ["pr", "view"]:
     print(json.dumps(pr_json(n)))
 elif args[:2] == ["pr", "checks"]:
     n = num(args[2])
-    if n in cfg.get("red", []) or cfg.get("red_all"):
+    if cfg.get("pending", {}).get(n, 0) > 0:
+        cfg["pending"][n] -= 1
+        save()
+        print(json.dumps([{"name": "validate", "state": "IN_PROGRESS", "bucket": "pending", "link": "https://github.com/acme/shop-gitops/actions/runs/9/job/2"}]))
+    elif n in cfg.get("red", []) or cfg.get("red_all"):
         print(json.dumps([{"name": "lint", "state": "FAILURE", "bucket": "fail", "link": "https://github.com/acme/shop-gitops/actions/runs/9/job/1"},
                           {"name": "validate", "state": "SUCCESS", "bucket": "pass", "link": "https://github.com/acme/shop-gitops/actions/runs/9/job/2"}]))
     else:
@@ -147,6 +151,14 @@ elif args[:2] == ["pr", "merge"]:
                          capture_output=True, text=True)
     if ref.returncode == 0:
         subprocess.run(["git", "--git-dir", cfg["origin"], "update-ref", "refs/heads/main", ref.stdout.strip()], check=True)
+elif args[:2] == ["pr", "close"]:
+    n = num(args[2])
+    cfg["prs"][n]["state"] = "CLOSED"
+    save()
+    if "--delete-branch" in args:
+        subprocess.run(["git", "--git-dir", cfg["origin"], "update-ref", "-d", "refs/heads/" + cfg["prs"][n]["branch"]])
+elif args[:2] == ["pr", "comment"]:
+    pass
 elif args[:2] == ["pr", "ready"]:
     pass
 elif args[:2] == ["repo", "clone"]:
@@ -989,6 +1001,136 @@ def test_complete_with_a_red_pr_escalates_and_merges_nothing(w):  # AC-097.20
     st = w.state()
     assert st["phase"] != "done" and st["escalated"] and st["cause"] == "code"
     assert "status: done" not in w.origin_file(f"docs/specs/{SPEC}/spec.md")
+
+
+# ---------------- spec 244: the completion PR is opened early and complete merges it ----------------
+
+def done_prs(w):
+    return {n: p for n, p in w.cfg()["prs"].items() if p["branch"] == f"docs/done-{SPEC}"}
+
+
+def test_complete_merges_an_earlier_opened_completion_pr_without_a_check_wait_ac_244_2(w, monkeypatch):  # AC-244.2
+    all_passed(w)
+    appship_done = importlib.import_module("appship_done")
+    url, _ = appship_done.ensure(w.gitops)
+    assert w.state()["completion_pr"] == url
+    sleeps = []
+    monkeypatch.setattr(ship, "sleep", sleeps.append)
+    r = w.app("complete")
+    assert r.rc == 0, r.out
+    assert sleeps == []                                       # every check had finished: no wait before the merge
+    prs = done_prs(w)
+    assert len(prs) == 1 and next(iter(prs.values()))["url"] == url and next(iter(prs.values()))["state"] == "MERGED"
+    assert len(w.made("pr", "create")) == 1                   # complete reused the PR
+    merge = w.made("pr", "merge")
+    assert len(merge) == 1 and merge[0][2] == url and "--admin" not in merge[0]
+    assert "status: done" in w.origin_file(f"docs/specs/{SPEC}/spec.md")
+    assert "status: completed" in w.origin_file(f"docs/plan/{SPEC}.md")
+    assert w.state()["phase"] == "done"
+
+
+def test_complete_waits_only_for_the_checks_still_running_ac_244_3(w, monkeypatch):  # AC-244.3
+    all_passed(w)
+    appship_done = importlib.import_module("appship_done")
+    url, _ = appship_done.ensure(w.gitops)
+    n = url.rsplit("/", 1)[-1]
+    w.cfg(pending={n: 2})
+    sleeps = []
+    monkeypatch.setattr(ship, "sleep", sleeps.append)
+    r = w.app("complete")
+    assert r.rc == 0, r.out
+    assert sleeps                                             # it waited for the remaining checks ...
+    assert len(w.made("pr", "checks")) >= 3                   # ... through the check watch ...
+    assert len(w.made("pr", "create")) == 1                   # ... on the PR opened earlier
+    merge = w.made("pr", "merge")
+    assert len(merge) == 1 and merge[0][2] == url
+    assert w.cfg()["prs"][n]["state"] == "MERGED"
+    assert w.state()["phase"] == "done"
+
+
+def test_ensure_reuses_an_open_completion_pr_ac_244_5(w):  # AC-244.5
+    w.started()
+    appship_done = importlib.import_module("appship_done")
+    url, _ = appship_done.ensure(w.gitops)
+    again, _ = appship_done.ensure(w.gitops)
+    assert again == url
+    assert len(done_prs(w)) == 1 and len(w.made("pr", "create")) == 1
+    assert w.state()["completion_pr"] == url
+
+
+def test_ensure_rebuilds_a_conflicting_completion_pr_on_the_same_pr_ac_244_5(w):  # AC-244.5
+    w.started()
+    appship_done = importlib.import_module("appship_done")
+    url, _ = appship_done.ensure(w.gitops)
+    n = url.rsplit("/", 1)[-1]
+    (w.gitops / "NOTES.md").write_text("a person's change on main\n")
+    git(w.gitops, "add", "-A")
+    git(w.gitops, "commit", "-qm", "docs: notes")
+    git(w.gitops, "push", "-q", "origin", "main")
+    git(w.gitops, "fetch", "-q", "origin")
+    cfg = w.cfg()
+    cfg["prs"][n]["mergeable"] = "CONFLICTING"
+    w.cfg(prs=cfg["prs"])
+    again, lines = appship_done.ensure(w.gitops)
+    assert again == url                                       # the same PR, no second one
+    assert len(done_prs(w)) == 1 and len(w.made("pr", "create")) == 1
+    assert any(ln.startswith(f"completion PR {url} rebuilt on main ") and ln.endswith("it conflicted with main; its checks run again")
+               for ln in lines)
+    main = git(w.gitops, "--git-dir", str(w.origin), "rev-parse", "main")
+    assert git(w.gitops, "--git-dir", str(w.origin), "rev-parse", f"docs/done-{SPEC}~1") == main     # cut from the current main
+    assert "status: done" in git(w.gitops, "--git-dir", str(w.origin), "show", f"docs/done-{SPEC}:docs/specs/{SPEC}/spec.md")
+
+
+def test_ensure_opens_a_new_pr_when_the_old_one_was_closed_ac_244_5(w):  # AC-244.5
+    w.started()
+    appship_done = importlib.import_module("appship_done")
+    url, _ = appship_done.ensure(w.gitops)
+    cfg = w.cfg()
+    cfg["prs"][url.rsplit("/", 1)[-1]]["state"] = "CLOSED"
+    w.cfg(prs=cfg["prs"])
+    git(w.gitops, "push", "-q", "origin", "--delete", f"docs/done-{SPEC}")
+    new, _ = appship_done.ensure(w.gitops)
+    assert new != url                                         # a closed PR is not reopened
+    assert w.state()["completion_pr"] == new
+    assert w.cfg()["prs"][new.rsplit("/", 1)[-1]]["state"] == "OPEN"
+
+
+def test_close_closes_the_pr_unmerged_with_a_comment_and_records_it_ac_244_4(w):  # AC-244.4
+    w.started()
+    appship_done = importlib.import_module("appship_done")
+    url, _ = appship_done.ensure(w.gitops)
+    lines = appship_done.close(w.gitops, "dev smoke red")
+    assert f"completion PR {url} closed unmerged: dev smoke red" in lines
+    assert w.cfg()["prs"][url.rsplit("/", 1)[-1]]["state"] == "CLOSED"
+    close = w.made("pr", "close")[0]
+    assert close[2] == url and "--delete-branch" in close
+    comment = close[close.index("--comment") + 1]
+    assert comment.startswith("Closed unmerged by /system:ship: dev smoke red. The spec stays '")
+    assert comment.endswith("' on main; a resumed run opens a new completion PR (spec 244).")
+    assert f"refs/heads/docs/done-{SPEC}" not in git(w.gitops, "ls-remote", "--heads", "origin")
+    st = w.state()
+    assert "completion_pr" not in st and st["completion_closed"] == {"pr": url, "reason": "dev smoke red"}
+    assert appship_done.close(w.gitops, "again") == []        # nothing open: a no-op
+
+
+def test_a_red_completion_pr_escalates_and_stays_open_ac_244_6(w):  # AC-244.6 (guard)
+    all_passed(w)
+    w.cfg(red_all=True)
+    r = w.app("complete")
+    assert r.rc == 1
+    st = w.state()
+    pr = next(iter(done_prs(w).values()))
+    assert f"completion PR {pr['url']}" in st["escalated"] and "red" in st["escalated"] and "lint" in st["escalated"]
+    assert pr["state"] == "OPEN" and w.made("pr", "merge") == [] and w.made("pr", "close") == []
+
+
+def test_complete_without_a_dev_wait_opens_the_pr_itself_ac_244_7(w):  # AC-244.7 (guard)
+    all_passed(w)                                             # no dev PR: `land` never ran
+    r = w.app("complete")
+    assert r.rc == 0, r.out
+    assert "during the dev wait" not in r.out and "closed unmerged" not in r.out
+    assert len(done_prs(w)) == 1 and len(w.made("pr", "create")) == 1
+    assert w.state()["phase"] == "done" and "completion_closed" not in w.state()
 
 
 def test_done_before_repos_show_dashes_and_done_before_this_run(w):  # AC-097.20
