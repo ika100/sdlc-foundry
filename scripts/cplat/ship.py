@@ -16,6 +16,7 @@ It needs no branch protection or auto-merge, so it works for private repos on Gi
   cplat component ship gitops pr <task> --title T --body-file F   push it and open (or reuse) its draft PR
   cplat component ship land [--timeout S]          wait for the PR's checks (the first red one ends the wait, stuck runs are rerun
                                          once); all green → merge the before-merge gitops PRs, then the PR
+  cplat component ship reopen-alert <owner>/<repo> <n> --run <run id>   reopen a code-scanning alert the run dismissed (spec 241)
   cplat component ship deploy [--timeout S] [--context C]   wait until dev runs the merged build (pin PR merged, Argo healthy),
                                          then merge the after-release gitops PRs and wait for every app they name
   cplat component ship escalate <reason>           a rule needs the user: stop here, the Stop hook lets the session end
@@ -40,6 +41,8 @@ from pathlib import Path
 import autoissue
 import budget
 import cluster
+import codescan
+import codescan_land
 import core
 import escalation_rules
 import failsum
@@ -811,6 +814,7 @@ def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False) -> d
     body = _summary(repo, st, title, body, body_file)
     body = _built_block(repo, st, body, body_file)
     body = _deferred_block(repo, st, body, body_file)
+    body = _codescan_block(st, body, body_file)
     run_ci(repo, {"PR_TITLE": title, "PR_BODY": body, "PR_LABELS": ",".join(labels)})
     run(["git", "push", "-q", "-u", "origin", branch], cwd=repo)
     if open_pr_:
@@ -876,6 +880,21 @@ def _deferred_block(repo: Path, st: dict, body: str, body_file: Path) -> str:
             return new
     except Exception as e:  # noqa: BLE001
         say(f"note: the 'Deferred test approvals' block was not written: {e}")
+    return body
+
+
+def _codescan_block(st: dict, body: str, body_file: Path) -> str:
+    """Spec 241: the PR lists the code-scanning alerts the run dismissed; a failure is a note, never a failure."""
+    try:
+        import codescan_pr
+        section = codescan_pr.section((st.get("code_scanning") or {}).get("dismissed") or [])
+        if section:
+            new = codescan_pr.apply(body, section)
+            if new != body:
+                body_file.write_text(new)
+            return new
+    except Exception as e:  # noqa: BLE001
+        say(f"note: the 'Code-scanning alerts dismissed' block was not written: {e}")
     return body
 
 
@@ -1571,12 +1590,43 @@ def _conflicting(watch: CheckWatch) -> Conflicting:
                        hint="merge the base branch into the PR branch and push, then wait again")
 
 
-def _ci_checks(repo: Path, failed: list[dict]) -> list[failsum.CiCheck]:
+NO_ALERT = "code scanning: check red, but no open alert on the PR"
+
+
+def _pr_number(pr: str | None) -> int:
+    m = re.search(r"(\d+)(?:[/?#].*)?$", str(pr or ""))
+    return int(m.group(1)) if m else 0
+
+
+def _codescan_check(repo: Path, c: dict, tool: str, pr: str | None, log_it: bool = True) -> failsum.CiCheck:
+    """Spec 241: a red code-scanning check as alert lines; the alerts (or the `Denied`) stay in `c["_code_scanning"]`."""
+    slug = core.url_slug(c.get("link") or "") or core.url_slug(str(pr or "")) or ""
+    try:
+        found = codescan.open_alerts(repo, slug, _pr_number(pr), tool)
+        c["_code_scanning"] = found
+        text = codescan.lines(found) or [NO_ALERT]
+        keys = tuple(a.key() for a in found)
+    except codescan.Denied as e:
+        c["_code_scanning"] = e
+        text, keys = [codescan.denied_reason(e)], ()
+    body = "\n".join(text) + "\n"
+    log = None
+    if log_it:
+        log = quiet._log_path(repo, "ci-" + (re.sub(r"[^A-Za-z0-9._-]+", "-", c["name"]).strip("-") or "check"))
+        log.write_text(body)
+    return failsum.CiCheck(c["name"], c.get("link") or "", log, body, verbatim=tuple(text), fmt="code-scanning", keys=keys)
+
+
+def _ci_checks(repo: Path, failed: list[dict], pr: str | None = None) -> list[failsum.CiCheck]:
     """Spec 108: one `gh run view --log-failed` per run; each failed check's own lines are saved under the quiet log directory."""
     fetched: dict[tuple[str, str], str] = {}
     errors: dict[tuple[str, str], str] = {}
     out: list[failsum.CiCheck] = []
     for c in failed:
+        tool = codescan.tool_of(repo, c)
+        if tool:
+            out.append(_codescan_check(repo, c, tool, pr))
+            continue
         r = run_of(c)
         link = c.get("link") or ""
         if not r:
@@ -1632,8 +1682,12 @@ def red_summary(repo: Path, pr: str, cs: list[dict], failed: list[dict]) -> tupl
     title = f"RED: {len(failed)} of {len(cs)} check(s) failed on {pr}: " + ", ".join(c["name"] for c in failed)
     on, reason = failsum.enabled(repo)
     if not on:
-        return [title, f"summaries: off ({reason})", *failure_logs(repo, failed), *rerun_lines(failed)], None
-    summary = failsum.summarize_ci(title, _ci_checks(repo, failed), root=repo)
+        scan: list[str] = []
+        for c in failed:
+            if tool := codescan.tool_of(repo, c):
+                scan += _codescan_check(repo, c, tool, pr, log_it=False).verbatim or ()
+        return [title, *scan, f"summaries: off ({reason})", *failure_logs(repo, failed), *rerun_lines(failed)], None
+    summary = failsum.summarize_ci(title, _ci_checks(repo, failed, pr), root=repo)
     for c in summary.checks:
         if c.log and not c.log.startswith("none"):
             failsum.write_sidecar(Path(c.log), failsum.Summary(title, [c]))
@@ -1671,6 +1725,7 @@ def land(repo: Path, timeout: float, interval: float, queue_timeout: float = QUE
     pr = st.get("pr")
     if not pr:
         raise PlatformError("the run has no PR yet", hint="cplat component ship pr --title <title> --body-file .pr-body.md")
+    st.setdefault("code_scanning", {})["rewaits"] = 0     # spec 241: at most 2 re-waits per land
     state = json.loads(gh(["pr", "view", pr, "--json", "state,mergeCommit"], cwd=repo) or "{}")
     if state.get("state") == "MERGED":
         return _merged(repo, st, (state.get("mergeCommit") or {}).get("oid", ""), ["already merged"], cleanup_of=pr)
@@ -1745,44 +1800,88 @@ def _land(repo: Path, st: dict, pr: str, timeout: float, interval: float, queue_
     watch = CheckWatch(repo, pr, queue_timeout, st.get("run_id"))
     push_ahead(repo, st, pr, watch)
     rounds = land_merge.Rounds()                 # one budget of regeneration rounds for the whole land
-    status, cs, failed, regenerated = land_merge.wait_green(repo, pr, watch, timeout, interval, rounds, run,
-                                                                  mode=land_merge.CATCH_UP)
-    try:  # agent metrics (spec 089): never changes the result
-        import runs_agents
-        runs_agents.red_ci(st.get("run_id"), repo, [c["name"] for c in failed] if status == "red" else [])
-    except Exception:  # noqa: BLE001
-        pass
-    if status == "red":
-        try:
-            import validate
-            validate.record_ci_red(repo, [c["name"] for c in failed])   # spec 103: misses of the change-aware loop
+    carried: list[str] = []                      # spec 241: what the handler said in passes that waited again
+    while True:
+        status, cs, failed, regenerated = land_merge.wait_green(repo, pr, watch, timeout, interval, rounds, run,
+                                                                      mode=land_merge.CATCH_UP)
+        try:  # agent metrics (spec 089): never changes the result
+            import runs_agents
+            runs_agents.red_ci(st.get("run_id"), repo, [c["name"] for c in failed] if status == "red" else [])
         except Exception:  # noqa: BLE001
             pass
-        st["fix_rounds"] = st.get("fix_rounds", 0) + 1
-        save_state(repo, st)
-        lines, summary = red_summary(repo, pr, cs, failed)
-        if watch.refused:
-            return False, refused(repo, st, watch.refused, lines)
-        text = "\n".join(lines)
-        why = budget.attempt(repo, "ci", text, len(failed), [c["name"] for c in failed],
-                             normalized=summary.normalized() if summary else None)   # spec 102: no progress
-        if why:
-            escalate(repo, why, "code", evidence=text, stage="ci", summary=text if summary else None)
-            lines.append(why)
-        return False, lines
-    lines = [*regenerated, f"GREEN: all {len(cs)} check(s) passed on {pr}"]
-    if not st.get("merge", True):
-        st["phase"] = "done"
-        st["deploy_lines"] = []
-        save_state(repo, st)
-        return True, lines + ["not merged (--no-merge): merge the PR (and its gitops PRs) yourself, then run `/component:ship` "
-                              "again to wait for dev"]
-    slug, who, whole = lock
-    with contextlib.nullcontext(hold) if whole else land_merge.lock(repo, pr, slug, who, timeout, min(interval, 5)) as hold:
-        try:
-            return _merge_locked(repo, st, pr, watch, lines, timeout, interval, queue_timeout, rounds, hold)
-        finally:
-            land_merge.record_land(repo, pr, watch, hold, land_merge.CATCH_UP)
+        if status == "red":
+            try:
+                import validate
+                validate.record_ci_red(repo, [c["name"] for c in failed])   # spec 103: misses of the change-aware loop
+            except Exception:  # noqa: BLE001
+                pass
+            lines, summary = red_summary(repo, pr, cs, failed)
+            if watch.refused:
+                st["fix_rounds"] = st.get("fix_rounds", 0) + 1
+                save_state(repo, st)
+                return False, refused(repo, st, watch.refused, lines)
+            outcome = codescan_land.handle(repo, st, pr, failed)   # spec 241: code-scanning alerts
+            if outcome.kind == codescan_land.STOP:
+                return False, lines + carried + outcome.lines
+            if outcome.kind == codescan_land.REWAIT:
+                carried += outcome.lines
+                _rewait(repo, st, pr, watch, interval, outcome.exclude)
+                watch = CheckWatch(repo, pr, queue_timeout, st.get("run_id"))
+                continue
+            st["fix_rounds"] = st.get("fix_rounds", 0) + 1
+            save_state(repo, st)
+            lines += carried + outcome.lines
+            text ="\n".join(lines)
+            if summary and outcome.exclude:
+                summary = failsum.Summary(summary.title, [c for c in summary.checks if c.name not in outcome.exclude])
+            why = budget.attempt(repo, "ci", text, len(failed), [c["name"] for c in failed],
+                                 normalized=summary.normalized() if summary else None)   # spec 102: no progress
+            if why:
+                escalate(repo, why, "code", evidence=text, stage="ci", summary=text if summary else None)
+                lines.append(why)
+            return False, lines
+        lines = [*regenerated, f"GREEN: all {len(cs)} check(s) passed on {pr}"]
+        if not st.get("merge", True):
+            st["phase"] = "done"
+            st["deploy_lines"] = []
+            save_state(repo, st)
+            return True, lines + ["not merged (--no-merge): merge the PR (and its gitops PRs) yourself, then run `/component:ship` "
+                                  "again to wait for dev"]
+        slug, who, whole = lock
+        with contextlib.nullcontext(hold) if whole else land_merge.lock(repo, pr, slug, who, timeout, min(interval, 5)) as hold:
+            try:
+                result = _merge_locked(repo, st, pr, watch, lines, timeout, interval, queue_timeout, rounds, hold)
+            finally:
+                land_merge.record_land(repo, pr, watch, hold, land_merge.CATCH_UP)
+        if not isinstance(result, Again):
+            return result[0], [*carried, *result[1]]
+        carried += result[1]
+        watch = CheckWatch(repo, pr, queue_timeout, st.get("run_id"))
+
+
+SETTLE = 300                 # seconds the dismissed code-scanning check gets to turn green before a new analysis is started
+
+
+class Again(tuple):
+    """Sentinel of `_merge_locked` (spec 241): wait for the checks once more; item 1 holds the lines to carry."""
+
+
+def _rewait(repo: Path, st: dict, pr: str, watch: CheckWatch, interval: float, names: list[str]) -> None:
+    """Spec 241: after alerts were dismissed, poll their check for `SETTLE` s; still red, start a new analysis with an empty
+    signed commit pushed through `push_ahead`. The caller waits for the checks again; no fix round, no attempt."""
+    begin = wait_clock()
+    while True:
+        red_ = [c for c in checks(repo, pr) if c["name"] in names and c.get("bucket") in FAILED]
+        if not red_:
+            return
+        left = SETTLE - (wait_clock() - begin)
+        if left <= 0:
+            break
+        time.sleep(max(0.0, min(interval, left)))
+    numbers = ", ".join(f"#{e['number']}" for e in (st.get("code_scanning") or {}).get("dismissed", []))
+    run(["git", "commit", "-s", "--allow-empty", "-m", f"ci: run code scanning again after dismissing alerts {numbers}".rstrip()],
+        cwd=repo)
+    push_ahead(repo, st, pr, watch)
 
 
 def _merge_locked(repo: Path, st: dict, pr: str, watch: CheckWatch, lines: list[str], timeout: float, interval: float,
@@ -1815,9 +1914,16 @@ def _merge_locked(repo: Path, st: dict, pr: str, watch: CheckWatch, lines: list[
         run(["git", "pull", "-q", "--ff-only", "origin", st.get("branch") or "HEAD"], cwd=repo, check=False)   # the local branch follows
     if not settled.cs and not settled.failed:      # the before-merge gitops PRs stopped it: no check of this PR was red
         return False, lines
+    shown = red(repo, pr, settled.cs, settled.failed)
+    outcome = codescan_land.handle(repo, st, pr, settled.failed)   # spec 241
+    if outcome.kind == codescan_land.STOP:
+        return False, lines + shown + outcome.lines
+    if outcome.kind == codescan_land.REWAIT:
+        _rewait(repo, st, pr, watch, interval, outcome.exclude)
+        return Again((False, outcome.lines))
     st["fix_rounds"] = st.get("fix_rounds", 0) + 1
     save_state(repo, st)
-    return False, lines + red(repo, pr, settled.cs, settled.failed)
+    return False, lines + shown + outcome.lines
 
 
 def _merged(repo: Path, st: dict, sha: str, lines: list[str], cleanup_of: str | None = None) -> tuple[bool, list[str]]:
@@ -2754,6 +2860,10 @@ def main(argv: list[str]) -> int:
     p.add_argument("--timeout", type=float, default=3600)
     p.add_argument("--interval", type=float, default=20)
     p.add_argument("--queue-timeout", type=float, default=QUEUE_TIMEOUT, help="cancel and rerun a run whose jobs stay queued this long")
+    p = sub.add_parser("reopen-alert", help="reopen a code-scanning alert the run dismissed (spec 241)")
+    p.add_argument("slug")
+    p.add_argument("number", type=int)
+    p.add_argument("--run", required=True)
     p = sub.add_parser("deploy")
     p.add_argument("--timeout", type=float, default=1800)
     p.add_argument("--interval", type=float, default=20)
@@ -2858,6 +2968,8 @@ def main(argv: list[str]) -> int:
         info = gitops_pr(repo, ns.task, ns.title, core.stage_pr_body(repo, ns.body_file))
         print(f"gitops PR ({info['order']}): {info['pr']}")
         return 0
+    if ns.cmd == "reopen-alert":
+        return codescan_land.reopen_command(ns.slug, ns.number, ns.run, repo)
     if ns.cmd == "land":
         import waits
         with waits.running("cplat component ship land", repo):    # spec 171: the Stop hook sees the wait
