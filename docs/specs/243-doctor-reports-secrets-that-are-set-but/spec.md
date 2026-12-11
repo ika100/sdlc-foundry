@@ -1,7 +1,7 @@
 ---
 spec_id: 243-doctor-reports-secrets-that-are-set-but
 title: Doctor reports secrets that are set but never reach CI
-status: approved
+status: building
 priority: P1
 shape: platform
 tracks: [1367]
@@ -66,3 +66,4 @@ As a platform user watching the console, I want the same delivered / not deliver
 - 2026-12-09 priority P1 given by you
 - 2026-12-09 open questions answered by the maintainer: all as suggested
 - 2026-12-09 approved
+- 2026-12-11 building
