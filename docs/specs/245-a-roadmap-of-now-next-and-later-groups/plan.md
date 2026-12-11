@@ -38,6 +38,7 @@ tasks:
     covers: [AC-245.8]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
 ---
 
 # Plan — 245 A roadmap of Now, Next and Later groups specs under goals and orders the work
