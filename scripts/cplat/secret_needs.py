@@ -15,7 +15,9 @@ import settings
 REPO_NEEDS = ("GITOPS_TOKEN", "PACKAGES_READ_TOKEN", "SERVICE_REPOS_READ_TOKEN", "ALERTS_TOKEN", "SYSTEMS_TOKEN", "CI_RUNNER")
 # the run store's secrets; the two Claude ones are alternatives, but the workflow reports all three
 RUN_STORE_NEEDS = (retro_setup.GH_SECRET, *retro_setup.CLAUDE_SECRETS)
-_VARIABLES = ("CI_RUNNER",)
+# spec 242: the GitHub App's two names, needed (and reported) only where the App has a purpose for the repo
+APP_NEEDS = ("PLATFORM_APP_ID", "PLATFORM_APP_PRIVATE_KEY")
+_VARIABLES = ("CI_RUNNER", "PLATFORM_APP_ID")
 _GITHUB_COM = ("github.com", "www.github.com")
 
 
@@ -66,9 +68,14 @@ def is_needed(name: str, repo: Path, host: str, slug: str | None = None) -> bool
     return False
 
 
-def needed(repo: Path, host: str, slug: str | None = None) -> list[Need]:
-    """The needs of `repo`, in REPO_NEEDS order."""
-    return [Need(n, kind(n)) for n in REPO_NEEDS if is_needed(n, repo, host, slug)]
+def needed(repo: Path, host: str, slug: str | None = None, app: bool = False) -> list[Need]:
+    """The needs of `repo`, in REPO_NEEDS order; with `app`, the App's names follow when the App has a purpose for `repo`."""
+    out = [Need(n, kind(n)) for n in REPO_NEEDS if is_needed(n, repo, host, slug)]
+    if app:
+        import ghapp
+        if ghapp.purposes_for(repo):
+            out += [Need(n, kind(n)) for n in APP_NEEDS]
+    return out
 
 
 def run_store_needs() -> list[Need]:

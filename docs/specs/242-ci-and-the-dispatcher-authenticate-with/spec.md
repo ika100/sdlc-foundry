@@ -1,7 +1,7 @@
 ---
 spec_id: 242-ci-and-the-dispatcher-authenticate-with
 title: CI and the dispatcher authenticate with a GitHub App instead of personal tokens
-status: approved
+status: done
 priority: P1
 shape: platform
 tracks: [1366]
@@ -60,9 +60,7 @@ never reach private repos, so the App's credentials must be repo secrets.
 - **AC-242.4** Given a repo holding the App credentials, when minting the token fails (App uninstalled, repo not
   selected, key rejected, permission missing), then the step fails with one error line `GitHub App cannot mint a token
   for <owner/name>: <reason>; run cplat platform doctor in <owner/name>` and makes no request with another credential.
-- **AC-242.5** Given a repo that holds a replaced token secret and no App credentials, when its workflows run after
-  `/platform:update` brings this change, then each step uses that token exactly as before, with the same outcome, notices
-  and 401 line (guard).
+- **AC-242.5** Given a repo that holds a replaced token secret and no App credentials, when its workflows run after `/platform:update` brings this change, then each step uses that token exactly as before, with the same outcome, notices and 401 line (guard)
 - **AC-242.6** Given an owner whose App was set up and a dispatcher host where `cplat platform app setup` stored the
   owner's key, when the dispatcher starts a unit, then the unit's GitHub calls and pushes authenticate with an
   installation token limited to the unit's repo and the gitops-app linked in its `.platform-app.yml`, renewed at least 10
@@ -147,3 +145,5 @@ never reach private repos, so the App's credentials must be repo secrets.
 - 2026-12-11 draft: amend: GitHub Packages registries do not accept a GitHub App token; registry reads keep PACKAGES_READ_TOKEN
 - 2026-12-11 amended after the plan stop: GitHub Packages registries do not accept a GitHub App token; A8, AC-242.1, AC-242.3 and AC-242.7 changed; approved by the user
 - 2026-12-11 approved
+- 2026-12-12 building
+- 2026-12-12 done

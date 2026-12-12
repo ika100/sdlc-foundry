@@ -212,7 +212,7 @@ def _holders(repo: Path) -> list[_Holder]:
         host, slug = found
         has_file = (repo / ".github" / "workflows" / "tokens.yml").is_file()
         if has_file or secret_needs.tokens_workflow_shipped(secret_needs.shape(repo)):
-            needs = secret_needs.needed(repo, host, slug)
+            needs = secret_needs.needed(repo, host, slug, app=True)
             if needs:
                 out.append(_Holder(host, slug, "tokens.yml", needs, _repo_run_fix(repo, slug)))
     store = runs.configured_repo()
