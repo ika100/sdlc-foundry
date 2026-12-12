@@ -155,9 +155,22 @@ def live(repo: Path, session: str | None = None) -> list[str]:
     return [c for _, _, c in sorted(found)]
 
 
-def _add_wait(rec: dict, name: str, result: str, seconds: float) -> None:
+_NOTED: list[dict[str, int | None]] = []      # the apps noted by each running `record`, innermost last
+
+
+def note_apps(apps: dict[str, int | None]) -> None:
+    """Per-app seconds until healthy (None: not healthy) for the innermost running `record`; merged, later values win; a no-op
+    outside a `record`."""
+    if _NOTED:
+        _NOTED[-1].update(apps)
+
+
+def _add_wait(rec: dict, name: str, result: str, seconds: float, apps: dict[str, int | None] | None = None) -> None:
     rec["waiting_s"] = float(rec.get("waiting_s") or 0) + seconds
-    rec.setdefault("waits", []).append({"wait": name, "result": result, "seconds": round(seconds)})
+    entry: dict = {"wait": name, "result": result, "seconds": round(seconds)}
+    if apps:
+        entry["apps"] = dict(apps)
+    rec.setdefault("waits", []).append(entry)
 
 
 def record(repo: Path, name: str, body: Callable[[], tuple[int, str]], about: Path | None = None) -> int:
@@ -167,14 +180,20 @@ def record(repo: Path, name: str, body: Callable[[], tuple[int, str]], about: Pa
     own = None if rid else runs.start("wait", repo=runs.repo_slug(about or repo))
     begin = now()
     result, code = "error", RED
+    noted: dict[str, int | None] = {}
+    _NOTED.append(noted)
     try:
         with running(f"cplat {name}", Path.cwd()):
             code, result = body()
         return code
     finally:
+        _NOTED.pop()
         secs = max(0.0, now() - begin)
         if rid:
-            runs.mutate(rid, lambda rec: _add_wait(rec, name, result, secs))
+            runs.mutate(rid, lambda rec: _add_wait(rec, name, result, secs, noted))
         elif own:
+            wait: dict = {"command": name, "result": result, "seconds": round(secs)}
+            if noted:
+                wait["apps"] = dict(noted)
             runs.finish(own, "done" if result in ("reached", "progress") else "failed",
-                        fields={"wait": {"command": name, "result": result, "seconds": round(secs)}, "waiting_s": secs})
+                        fields={"wait": wait, "waiting_s": secs})
