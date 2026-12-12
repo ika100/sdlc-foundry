@@ -39,9 +39,18 @@ jobs:
         if: runner.environment == 'github-hosted'   # self-hosted runner images ship devbox (docs/self-hosted-runners.md)
         with:
           enable-cache: true
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        if: vars.PLATFORM_APP_ID != ''
+      - name: GitHub App token (systems, spec 242)
+        id: app
+        if: vars.PLATFORM_APP_ID != ''
+        env:
+          PLATFORM_APP_ID: ${{ vars.PLATFORM_APP_ID }}
+          PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+        run: bash scripts/app-token.sh systems
       - run: devbox run check
         env:
-          GH_TOKEN: ${{ secrets.SYSTEMS_TOKEN }}   # Contents: read on every registered system repo
+          GH_TOKEN: ${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.SYSTEMS_TOKEN }}   # Contents: read on every registered system repo
 
   security:
     name: security (detect-secrets)

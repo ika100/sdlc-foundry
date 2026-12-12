@@ -287,6 +287,139 @@ def reconcile(tr, holder: str, secret: str, target: str, v: Verdict, seen: datet
     return [f"issue: {keep.url} updated"]
 
 
+# ---------------- the GitHub App (spec 242) ----------------
+
+_APP_FAILURES = ("repo not selected", "App uninstalled", "key rejected", "permission missing", "key missing")
+
+
+def _app_title(target: str, reason: str) -> str:
+    return f"{_TITLE_PREFIX}GitHub App cannot reach {target} ({reason})"
+
+
+def _setup_slug(repo_dir: Path, holder: str) -> str:
+    import ship
+    try:
+        apps = ship.gitops_apps(repo_dir)
+    except Exception:  # noqa: BLE001  (no readable registry: the holder itself is the setup repo)
+        apps = []
+    return (_slug(apps[0]) if apps else None) or holder
+
+
+def render_app_body(holder: str, target: str, purpose: str, reason: str, setup: str) -> str:
+    import ghapp
+    sig = autoissue.raw_signature("token", holder, "github-app:" + target)
+    owner = holder.split("/", 1)[0]
+    return "\n".join([
+        "The GitHub App of this repo cannot mint a token for a repo it needs.", "",
+        f"- app: {ghapp.app_name(owner)}", f"- repo: {holder}", "- state: app", f"- target: {target}",
+        f"- purpose: {purpose} (replaces {ghapp.PURPOSES[purpose].replaces})", f"- reason: {reason}", "",
+        "## Fix it", "",
+        f"1. See the cause: `cplat platform doctor` in {holder}",
+        f"2. Fix it: `cplat platform app setup` in {setup}",
+        f"3. Check it now: `gh workflow run tokens.yml -R {holder}` (the check closes this issue once the App reaches {target}).", "",
+        "_Filed by the daily token check (spec 242). It names no token or key value._", "",
+        f"Signature: {sig}"])
+
+
+def _app_reason(body: str) -> str:
+    return next((m.group(1).strip() for ln in body.splitlines() if (m := re.match(r"^- reason: (\S.*)$", ln))), "")
+
+
+def reconcile_app(tr, holder: str, target: str, purpose: str, reason: str | None, setup: str) -> list[str]:
+    """The issue lines of one App target; `reason` None closes the issue. Raises TrackerError when a write fails."""
+    sig = autoissue.raw_signature("token", holder, "github-app:" + target)
+    existing = _with_signature(tr.open_issues(holder, [LABEL], TIMEOUT_S), sig)
+    if reason is None:
+        lines = []
+        for issue in existing:
+            tr.comment(holder, issue.number, f"Reached: the GitHub App mints a token for {target} again.", TIMEOUT_S)
+            tr.close(holder, issue.number, TIMEOUT_S)
+            lines.append(f"GitHub App {target}: reached again; closed {issue.url}")
+        return lines
+    title, body = _app_title(target, reason), render_app_body(holder, target, purpose, reason, setup)
+    if not existing:
+        return [f"issue: {tr.create(holder, title, body, [LABEL], TIMEOUT_S)} new"]
+    keep, *dups = existing
+    for dup in dups:
+        tr.comment(holder, dup.number, f"Duplicate of #{keep.number}.", TIMEOUT_S)
+        tr.close(holder, dup.number, TIMEOUT_S)
+    if keep.title == title and keep.body == body:
+        return [f"issue: {keep.url} unchanged"]
+    changed = _app_reason(keep.body) != reason
+    tr.edit(holder, keep.number, title, body, TIMEOUT_S)
+    if changed:
+        tr.comment(holder, keep.number, f"State changed: {title.removeprefix(_TITLE_PREFIX)}", TIMEOUT_S)
+    return [f"issue: {keep.url} updated"]
+
+
+def check_app(repo_dir: Path, holder: str, tr=None) -> tuple[int, list[str]]:
+    """One mint and one probe per purpose of the repo; the App's issue per target follows the answer."""
+    import ghapp
+    lines: list[str] = []
+    failed = False
+    app_id, pem = os.environ.get("PLATFORM_APP_ID", "").strip(), os.environ.get("PLATFORM_APP_PRIVATE_KEY", "")
+    setup = _setup_slug(repo_dir, holder)
+    for purpose in ghapp.purposes_for(repo_dir):
+        repos = ghapp.repos_for(purpose, repo_dir)
+        target = repos[0]
+        reason: str | None = None
+        try:
+            token = ghapp.mint(app_id, pem, repos, ghapp.PURPOSES[purpose].permissions, holder=holder)
+        except ghapp.AppError as e:
+            if e.reason not in _APP_FAILURES:
+                lines.append(f"::warning::GitHub App: {e.reason} for {target}; no issue changed")
+                continue
+            reason = e.reason
+        else:
+            p = probe(token.value, target, timeout=10.0)
+            if p.status in (401, 403) and not p.rate_limited:
+                reason = "permission missing"
+            elif p.status is None or not 200 <= p.status < 300:
+                what = "rate limit" if p.rate_limited else f"GitHub answered HTTP {p.status}" if p.status is not None else "network error"
+                lines.append(f"::warning::GitHub App: {what} for {target}; no issue changed")
+                continue
+        if reason is None:
+            lines.append(f"GitHub App: reaches {target} ({purpose})")
+        else:
+            failed = True
+            lines.append(f"::error::GitHub App cannot reach {target} ({reason})")
+        try:
+            tr = tr or tracker()
+            lines += reconcile_app(tr, holder, target, purpose, reason, setup)
+        except TrackerError as e:
+            failed = True
+            lines.append(f"::error::GitHub App {target}: the issue could not be written: {e}")
+    return (1 if failed else 0), lines
+
+
+@dataclass(frozen=True)
+class AppIssue:
+    number: int
+    url: str
+    holder: str
+    target: str
+    purpose: str
+    reason: str
+
+
+def open_app_issues(slug: str) -> list[AppIssue]:
+    """The open `platform-token` issues of `slug` that are App issues; TrackerError when the list cannot be read."""
+    code, out, err = autoissue.gh(["issue", "list", "-R", slug, "--label", LABEL, "--state", "open", "--limit", "100",
+                                   "--json", "number,title,url,body,createdAt"], timeout=20.0)
+    autoissue._check(code, err)
+    found = []
+    for item in autoissue._items(out):
+        f: dict[str, str] = {}
+        for ln in str(item.get("body") or "").splitlines():
+            m = re.match(r"^- (repo|state|target|purpose|reason): (\S.*)$", ln)
+            if m:
+                f[m.group(1)] = m.group(2).strip()
+        if f.get("state") == "app" and "target" in f:
+            found.append(AppIssue(int(item.get("number") or 0), str(item.get("url") or ""), f.get("repo", ""), f["target"],
+                                  f.get("purpose", "").split(" (", 1)[0], f.get("reason", "")))
+    return found
+
+
 # ---------------- cplat tokens check ----------------
 
 def _origin_slug(repo_dir: Path) -> str | None:
@@ -334,6 +467,10 @@ def check(secrets: list[str], repo_dir: Path, holder: str) -> tuple[int, list[st
         except TrackerError as e:
             failed = True
             lines.append(f"::error::{secret}: the token issue could not be written: {e}")
+    if os.environ.get("PLATFORM_APP_ID", "").strip() and os.environ.get("PLATFORM_APP_PRIVATE_KEY", "").strip():
+        code, more = check_app(repo_dir, holder, tr)
+        failed = failed or code == 1
+        lines += more
     return (1 if failed else 0), lines
 
 

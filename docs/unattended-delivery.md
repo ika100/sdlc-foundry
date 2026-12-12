@@ -107,6 +107,30 @@ Outside a Claude session `cplat` is not on the PATH: use the plugin's launcher (
 | Actions may open PRs in the gitops-app | pin-dev opens the pin PR | `gh api repos/<org>/<gitops>/actions/permissions/workflow` |
 | Optional: a kube context | `cplat component ship deploy --context <ctx>` also waits for Argo `Synced/Healthy` | `kubectl --context <ctx> -n argocd get applications` |
 
+## One GitHub App instead of personal tokens
+
+CI and the dispatcher authenticate with a GitHub App you own, not with personal tokens. One command creates it: `cplat platform app setup`, run in the [system](GLOSSARY.md#system)'s gitops-app (or the [cluster](GLOSSARY.md#cluster) repo). It opens the App creation in your browser; confirm it, and install it with **Only select repositories**. The App has Contents, Pull requests and Issues on write and Metadata on read, and no Workflows permission.
+
+It replaces these secrets:
+
+| Secret | Used for |
+|---|---|
+| `GITOPS_TOKEN` | the service's CI asking the gitops-app for the dev pin |
+| `SERVICE_REPOS_READ_TOKEN` | the gitops CI reading the service repos' CRDs |
+| `ALERTS_TOKEN` | filing alert issues in the component repos |
+| `SYSTEMS_TOKEN` | the cluster repo's CI reading the system repos |
+| `PACKAGES_READ_TOKEN` | private release-asset wheels only |
+
+GitHub Packages registries (npm, Maven, NuGet) keep `PACKAGES_READ_TOKEN`: an installation token cannot read them.
+
+**Switch a repo over:**
+
+1. Set the variable and the secret: `gh variable set PLATFORM_APP_ID -R <owner/name>` and `gh secret set PLATFORM_APP_PRIVATE_KEY -R <owner/name> < key.pem`.
+2. In a consumer repo run `/platform:update` to get the steps that mint the token. Until then its workflows keep using the token secrets.
+3. Run `cplat platform doctor`. When `github app` is OK it warns about each secret the App replaces. Delete them with `gh secret delete <SECRET> -R <owner/name>`.
+
+Without the App, the token path above still works. How dispatched runs use the App is in [dispatch.md](dispatch.md#github-app-for-units).
+
 ## Feedback loops
 
 Eight loops bring what happens in runs and in running [systems](GLOSSARY.md#system) back as data or as deduplicated issues. They file and propose; you route issues in `/issue:triage` and approve specs.

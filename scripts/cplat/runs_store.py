@@ -60,7 +60,7 @@ def gh(args: list[str], *, input: str | None = None, timeout: float = 10.0) -> t
     missing gh 127."""
     try:
         proc = subprocess.run(["gh", *args], input=input, text=True, capture_output=True, timeout=max(timeout, 0.1),
-                              env={**os.environ, "GH_HOST": store_host()})
+                              env={**os.environ, "GH_HOST": store_host(), "CPLAT_GH_LOGIN": "1"})
     except subprocess.TimeoutExpired:
         return 124, "", "timeout"
     except FileNotFoundError:

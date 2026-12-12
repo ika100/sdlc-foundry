@@ -1,6 +1,6 @@
 """`cplat spec mutate <id>`: how many small faults in the changed code the spec's acceptance tests catch (spec 152).
 
-  cplat spec mutate <id> [--base REF] [--max N] [--budget SECONDS] [--write] [--json]
+  cplat spec mutate <id> [--base REF] [--max N] [--budget SECONDS] [--write | --start | --copy] [--json]
 
 Report only, Python repos (service-python, library-python): every changed line of `src/**/*.py` since REF (default
 origin/main) is a site for one mutation at a time (a comparison or boolean operator flipped, `not` dropped, a True/False or
@@ -12,6 +12,11 @@ the score; only a broken setup (unknown spec, tests red before any mutation) exi
 `--write` is the last step before verification.md is committed, so it then runs the repo's `secrets-scan` recipe with
 verification.md included (`git add -N` when it is new): a credential-looking URL the reviewer wrote is found here, not at
 the pre-push `ci`. A hit prints `FAILED: secrets-scan` with the fix and exits 1; the mutation score never does.
+
+`--start` (#1429) runs the check beside the reviewer: it starts a detached `--copy` run and returns at once. `--copy`
+mutates a temporary git worktree of HEAD instead of the working tree, so a reviewer reading the files never sees a mutant, and
+saves its result in the git dir. `--write` then waits for that run (at most `budget` + `TIMEOUT` + `SETUP` s) and uses its
+result when it was made for the same HEAD and base; otherwise (none, failed, or a fix round committed since) it runs in place.
 
 The whole check keeps to a wall-clock budget (default 90 s, `--budget`, #868): the baseline run and every mutant run count, a
 run never outlasts what is left, and when the budget runs out the check stops and reports a partial score over the mutants it
@@ -25,8 +30,11 @@ import argparse
 import ast
 import copy
 import json
+import os
 import re
+import shutil
 import subprocess
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,6 +47,8 @@ MAX_MUTANTS = 20
 TIMEOUT = 120
 BUDGET = 90                          # seconds of wall clock for the whole check (#868)
 MIN_RUN = 5                          # do not start a run with less time than this left
+SETUP = 120                          # seconds a `--copy` run may spend on its worktree and environment before the budget
+WAIT_POLL = 2
 HEADING = "## Mutation check (report only)"
 _SWAP = {ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.Lt: ast.GtE, ast.GtE: ast.Lt, ast.Gt: ast.LtE, ast.LtE: ast.Gt,
          ast.Is: ast.IsNot, ast.IsNot: ast.Is, ast.In: ast.NotIn, ast.NotIn: ast.In}
@@ -204,6 +214,96 @@ def write(root: Path, spec_id: str, text: str) -> Path:
     return path
 
 
+# ---------------- beside the reviewer: --start, --copy, and --write collecting the result ----------------
+
+def _git(root: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def _saved(root: Path, spec_id: str) -> Path:
+    """The result file of a `--copy` run in the repo's git dir (never committed); its `.pid` sibling while it runs."""
+    return Path(_git(root, "rev-parse", "--absolute-git-dir")) / f"cplat-mutate-{spec_id}.json"
+
+
+def prepare(tree: Path) -> None:                 # tests replace this
+    """Make the copy's environment (the devbox init hook: `uv sync`) before the budget starts, so it buys no mutant time."""
+    subprocess.run(["devbox", "run", "--", "true"], cwd=tree, capture_output=True, text=True, timeout=SETUP, check=False,
+                   env=repo_env())
+
+
+def mutate_copy(root: Path, spec_id: str, base: str = "origin/main", limit: int = MAX_MUTANTS, budget: float = BUDGET) -> dict:
+    """`mutate` in a temporary git worktree of HEAD (removed afterwards); the result is saved for `--write`. A failure saves
+    nothing, so `--write` runs the check in place."""
+    sid = specmod.find(root, spec_id).id
+    saved, head = _saved(root, sid), _git(root, "rev-parse", "HEAD")
+    tmp = Path(tempfile.mkdtemp(prefix="cplat-mutate-"))
+    tree = tmp / "tree"
+    try:
+        _git(root, "worktree", "add", "--detach", str(tree), head)
+        prepare(tree)
+        result = mutate(tree, sid, base, limit, budget)
+        saved.write_text(json.dumps({"head": head, "base": base, "result": result}))
+        return result
+    finally:
+        subprocess.run(["git", "worktree", "remove", "--force", str(tree)], cwd=root, capture_output=True, check=False)
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def start(root: Path, spec_id: str, base: str, limit: int, budget: float) -> int:
+    """Start a detached `--copy` run and return its pid; an older result of the spec is removed first."""
+    from detached import cplat_cmd, refuse_ephemeral
+    sid = specmod.find(root, spec_id).id
+    saved = _saved(root, sid)
+    saved.unlink(missing_ok=True)
+    cmd = [*cplat_cmd(), "spec", "--repo", str(root), "mutate", sid, "--copy", "--base", base, "--max", str(limit),
+           "--budget", str(budget)]
+    with open(saved.with_suffix(".log"), "ab") as out:
+        p = spawn(refuse_ephemeral(cmd), cwd=root, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                             start_new_session=True)
+    saved.with_suffix(".pid").write_text(str(p.pid))
+    return p.pid
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    try:                                         # a finished child of this process is a zombie until reaped
+        return os.waitpid(pid, os.WNOHANG) == (0, 0)
+    except ChildProcessError:
+        return True
+
+
+def collect(root: Path, spec_id: str, base: str, budget: float) -> dict | None:
+    """The result of the `--start` run for this HEAD and base, after waiting for it to end; None when there is none."""
+    sid = specmod.find(root, spec_id).id
+    saved = _saved(root, sid)
+    pid_file = saved.with_suffix(".pid")
+    if pid_file.is_file():
+        try:
+            pid = int(pid_file.read_text().strip())
+        except ValueError:
+            pid = 0
+        until = clock() + budget + TIMEOUT + SETUP
+        while pid and _alive(pid) and clock() < until:
+            sleep(WAIT_POLL)
+        pid_file.unlink(missing_ok=True)
+    try:
+        doc = json.loads(saved.read_text())
+    except (OSError, ValueError):
+        return None
+    if doc.get("head") != _git(root, "rev-parse", "HEAD") or doc.get("base") != base:
+        return None
+    return doc.get("result")
+
+
+sleep = time.sleep                       # tests replace this
+spawn = subprocess.Popen                 # tests replace this
+
+
 def add_parser(sub) -> None:
     p = sub.add_parser("mutate", help="report how many faults in the changed code the acceptance tests catch (spec 152)")
     p.add_argument("id")
@@ -211,7 +311,10 @@ def add_parser(sub) -> None:
     p.add_argument("--max", type=int, default=MAX_MUTANTS)
     p.add_argument("--budget", type=float, default=BUDGET, metavar="SECONDS",
                    help=f"wall-clock budget for the whole check; stops early with a partial score (default {BUDGET})")
-    p.add_argument("--write", action="store_true", help="put the result into the spec's verification.md")
+    p.add_argument("--write", action="store_true",
+                   help="put the result into the spec's verification.md (the result of a `--start` run for this HEAD, else a new run)")
+    p.add_argument("--start", action="store_true", help="run the check detached in a copy of HEAD and return at once")
+    p.add_argument("--copy", action="store_true", help="run the check in a temporary worktree of HEAD and save the result")
     p.add_argument("--json", action="store_true")
 
 
@@ -233,7 +336,15 @@ def scan_verification(root: Path, path: Path) -> int:
 
 
 def main(ns: argparse.Namespace, root: Path) -> int:
-    result = mutate(root, ns.id, ns.base, ns.max, ns.budget)
+    if getattr(ns, "start", False):
+        pid = start(root, ns.id, ns.base, ns.max, ns.budget)
+        print(f"mutation check started in a copy of HEAD (pid {pid}); `cplat spec mutate {ns.id} --write` collects it")
+        return 0
+    if getattr(ns, "copy", False):
+        result = mutate_copy(root, ns.id, ns.base, ns.max, ns.budget)
+        print(json.dumps(result, indent=2) if ns.json else render(result), end="" if not ns.json else "\n")
+        return 0
+    result = (collect(root, ns.id, ns.base, ns.budget) if ns.write else None) or mutate(root, ns.id, ns.base, ns.max, ns.budget)
     text = render(result)
     rc = 0
     if ns.write:
