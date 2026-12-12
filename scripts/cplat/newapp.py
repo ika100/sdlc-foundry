@@ -243,7 +243,7 @@ def execute(req: dict) -> Report:
         else:
             url = re.search(r"https://\S+/pull/\d+", buf.getvalue())
             r.did.append("composed " + ", ".join(names) + (f"; opened {url.group(0)}" if url else ""))
-            r.next_steps.append(f"review and merge the pull request in {req['org']}/{req['app']}; then `cd {req['app']} && devbox run cluster-up`")
+            r.next_steps.append(cluster_step(req["app"], f"review and merge the pull request in {req['org']}/{req['app']}"))
         need = [f"{req['org']}/{n}" for n in names if not newsvc.has_org_secret(f"{req['org']}/{n}")]   # an org secret covers a repo
         if need:
             r.next_steps.append(newsvc.token_step(f"{req['org']}/{req['app']}", need))
@@ -254,6 +254,14 @@ def execute(req: dict) -> Report:
     r.next_steps.append("env wiring and exposure per component: /component:set (see its --env and --expose)")
     r.data = {"app": req["app"], "repos": created, "composed": names if req["github"] else []}
     return r
+
+
+def cluster_step(app: str, meanwhile: str) -> str:
+    """The local cluster takes minutes to start (193 s in journey 41) and needs no merged PR: start it at once in the background,
+    do the PR work meanwhile, and wait for it only when something needs the cluster."""
+    return (f"start the local cluster now as a background command: `cd {app} && devbox run cluster-up` (a few minutes, needs "
+            f"Docker); meanwhile {meanwhile} and expose components; wait for cluster-up to finish before anything needs the "
+            "cluster (/system:ship, system wait, smokes)")
 
 
 def main(argv: list[str]) -> int:
