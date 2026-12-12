@@ -26,7 +26,7 @@ def test_rule_r3_names_cplat_pr_wait_as_an_action_the_coordinator_never_takes_ac
     r3 = rules()["R3"]
     found = commands(r3["text"])
     assert "cplat component release" in found
-    assert "cplat pr wait" in found                        # interface: the command a follow-up PR's background waiter runs
+    assert "cplat pr wait" in found
     assert r3["class"] == "experience"
 
 
@@ -37,8 +37,8 @@ def test_the_prompt_quotes_the_register_text_of_r3_ac_252_7():  # AC-252.7
 
 def test_the_prompt_still_prints_the_done_result_and_hands_over_with_cplat_next_ac_252_7():  # AC-252.7
     text = PROMPT.read_text()
-    assert re.search(r"`DONE:`.*print the result", text)           # interface: the result words of `cplat system release wait`
-    assert "`cplat next --json`" in text                            # interface: the hand-over command
+    assert re.search(r"`DONE:`.*print the result", text)
+    assert "`cplat next --json`" in text
     assert re.search(r"hand-over", text)
     # the hand-over is the last rule of the prompt: nothing waits for the follow-up PRs before it
     rules_part = text.split("## Rules", 1)[1]
