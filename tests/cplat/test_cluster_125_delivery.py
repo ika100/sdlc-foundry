@@ -187,7 +187,7 @@ def test_ac_125_17_the_devbox_recipes_and_ci_of_the_template(repo):  # AC-125.17
     for n in ("quality (render-check + kustomize build + kubeconform)", "check (registered systems)", "security (detect-secrets)", "ci-extra"):
         assert n in names, n
     check_job = next(j for j in wf["jobs"].values() if j.get("name") == "check (registered systems)")
-    assert "${{ secrets.SYSTEMS_TOKEN }}" in json.dumps(check_job)
+    assert "secrets.SYSTEMS_TOKEN" in json.dumps(check_job)  # the App token comes first (spec 242), the secret is the fallback
 
 
 def test_ac_125_17_the_validate_recipe_gives_kubeconform_a_yaml_file(repo):  # AC-125.17
