@@ -10,6 +10,7 @@ tasks:
     covers: [AC-242.3, AC-242.4]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: "cplat platform app setup: manifest flow, install, selection, repo credentials"
     files: [scripts/cplat/ghapp_setup.py, tests/cplat/test_ghapp_setup.py]
@@ -70,6 +71,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
 human_steps:
   - "Per owner, after the release: run `cplat platform app setup` in the system's gitops-app (or cluster repo); confirm the App creation and the installation in the browser (choose 'Only select repositories')"
   - "Consumer repos get the mint steps with /platform:update; until then they keep using their token secrets unchanged"
