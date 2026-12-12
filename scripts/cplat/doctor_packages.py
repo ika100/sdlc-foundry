@@ -12,6 +12,10 @@ NAME = "secret PACKAGES_READ_TOKEN"
 _WHEEL_URL = re.compile(r"(git\+)?https://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?(?(1)(?=[@#\"'\s]|$)|/releases/download/)")
 
 
+# a GitHub Packages registry named as a host (scheme-relative `//npm.pkg.github.com/` in .npmrc, or https://...)
+_GH_REGISTRY = re.compile(r"(?:^|[/\s\"'=@])(?:maven|npm|nuget)\.pkg\.github\.com(?=[/:\s\"'<]|$)", re.MULTILINE)
+
+
 def wheel_sources(text: str) -> list[tuple[str, str]]:
     """(owner, repo) of every private-library source in a pyproject text, in order, with repeats."""
     return [(m.group(2), m.group(3)) for m in _WHEEL_URL.finditer(text)]
@@ -86,12 +90,11 @@ def wheels_only(repo: Path, owner: str) -> bool:
         return False
     if _npm_scope(repo, owner):
         return False
-    hosts = [h for h in appship_preflight.REGISTRY_HOSTS if h.endswith("pkg.github.com")]
     for name in appship_preflight.BUILD_FILES:
         try:
             text = (repo / name).read_text()
         except OSError:
             continue
-        if any(h in text for h in hosts):
+        if _GH_REGISTRY.search(text):
             return False
     return True
