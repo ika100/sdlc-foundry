@@ -469,9 +469,18 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        if: vars.PLATFORM_APP_ID != '' && hashFiles('.platform-app.yml') != ''
+      - name: GitHub App token (pin-dev, spec 242)
+        id: app
+        if: vars.PLATFORM_APP_ID != '' && hashFiles('.platform-app.yml') != ''
+        env:
+          PLATFORM_APP_ID: ${{ vars.PLATFORM_APP_ID }}
+          PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+        run: bash scripts/app-token.sh pin-dev
       - name: Dispatch pin-dev to the gitops-app
         env:
-          GH_TOKEN: ${{ secrets.GITOPS_TOKEN }}
+          GH_TOKEN: ${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.GITOPS_TOKEN }}
           SERVICE: ${{ github.event.repository.name }}
         run: |
           if [ ! -f .platform-app.yml ]; then
