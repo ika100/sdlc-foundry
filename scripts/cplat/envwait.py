@@ -1,8 +1,11 @@
 """`system wait` and `cluster wait` (spec 143): block until Argo CD runs what `main` of the gitops repo says.
 
-  cplat system wait --env <env> [<component>…] [--revision SHA] [--refresh] [--timeout S] [--context C] [--repo-dir DIR]
+  cplat system wait --env <env> [--env <env>…] [<component>…] [--revision SHA] [--refresh] [--timeout S] [--context C] [--repo-dir DIR]
   cplat cluster wait [<cluster>] [--refresh] [--timeout S] [--context C] [--repo-dir DIR]
 
+With several `--env` (spec 251) one call waits for the apps of all of them against one deadline (no components then): progress lines
+start with the environment, an environment without an app is reported and not waited for, and the one READY, RED or TIMEOUT names
+the environment of the apps concerned.
 An app is in its wanted state when Argo CD synced it to the wanted revision (default: the head of `main` on GitHub when the
 wait starts, read with one `git fetch`; a later commit that contains it also counts), it is Synced and Healthy, and a
 component's app runs the image tag that revision pins for it (the image rule of `cplat component ship deploy`, spec 077).
@@ -228,12 +231,21 @@ def env_targets(repo: Path, system: str | None, rev: str, env: str, names: list[
     if not system:
         system = gitops.find_app(repo, None).name
     m = model.load_remote(system, _reader(repo, rev))
+    # #1166: only apps named after the system's components; a resource's app (`addon-<name>-<env>`) carries no system name, so
+    # another system's cluster has one of the same name, and it would pass the "is this the system's cluster" check there
+    return system, targets_of(m, system, env, names), {i.argo_application for i in m.instances}
+
+
+def runs_apps(m: model.Model, env: str) -> bool:
+    """Whether `env` runs an app a wait holds for (spec 251): the one definition `system set`'s wait hint uses."""
+    return any(not t.shared for t in targets_of(m, m.system, env, []))
+
+
+def targets_of(m: model.Model, system: str, env: str, names: list[str]) -> list[Target]:
+    """The apps to wait for in `env` of the loaded model `m`; the non-shared ones carry `env`."""
     envs = [e.name for e in m.environments]
     if env not in envs:
         raise PlatformError(f"no environment '{env}' in system {system}", hint="environments: " + ", ".join(envs))
-    # #1166: only apps named after the system's components; a resource's app (`addon-<name>-<env>`) carries no system name, so
-    # another system's cluster has one of the same name, and it would pass the "is this the system's cluster" check there
-    every = {i.argo_application for i in m.instances}
     insts = m.instances_in(env)
     if names:
         unknown = [n for n in names if not any(i.component == n for i in insts)]
@@ -244,7 +256,7 @@ def env_targets(repo: Path, system: str | None, rev: str, env: str, names: list[
     repos = {c.name: c.repo or "" for c in m.components}
     out = [Target(i.argo_application, i.tag, True, i.component, env, repos.get(i.component, "")) for i in insts]
     if names:
-        return system, out, every
+        return out
     ris = [r for r in m.resource_instances if r.environment == env]
     for r in ris:
         if not r.argo_application:
@@ -255,10 +267,10 @@ def env_targets(repo: Path, system: str | None, rev: str, env: str, names: list[
                           bucket_app=bucket.argo_application or "" if bucket else ""))
     e = m.environment(env)
     if e and e.observability and e.observability.argo_application and insts:
-        out.append(Target(e.observability.argo_application))
+        out.append(Target(e.observability.argo_application, env=env))
     if e and e.observability and e.observability.ui == "lgtm":
         out.append(Target(LGTM_APP, shared=True))
-    return system, out, every
+    return out
 
 
 # ---------------- the cluster ----------------
@@ -720,8 +732,16 @@ def _addon_pods(states: list, items: dict[str, dict], pods: PodWatch) -> list:
     return out
 
 
+def _where(t: Target, multi: dict | None) -> str:
+    """`<app> ` for one environment, `<env>: <app> ` when the wait spans several (spec 251)."""
+    return f"{t.env}: {t.app} " if multi is not None and t.env else f"{t.app} "
+
+
 def watch(repo: Path, targets: list[Target], wanted: str, ctx: str, items: dict[str, dict], label: str, command: str,
-          refresh: bool, timeout: float, interval: float, system: str | None = None) -> tuple[int, list[str]]:
+          refresh: bool, timeout: float, interval: float, system: str | None = None, *,
+          multi: dict | None = None) -> tuple[int, list[str]]:
+    """Wait for `targets`. `multi` (spec 251, several environments) is a dict the caller reads the outcome from: progress lines
+    and RED carry the app's environment, and READY or TIMEOUT is left to the caller (`held`, `warn`, `behind` as (target, why))."""
     at, pins = Ancestry(repo, wanted), Pins(repo, wanted, system)
     reads = PollReads(lambda args: kubectl(args, ctx))       # #925: each poll lists a namespace's pods once
     pods = PodWatch(reads, waits.now)
@@ -739,17 +759,20 @@ def watch(repo: Path, targets: list[Target], wanted: str, ctx: str, items: dict[
         states = _addon_pods(states, items, pods)
         for t, _, line, _ in states:
             if line and last.get(t.app) != line:
-                ship.say(line)
+                ship.say(f"{t.env}: {line}" if multi is not None and not t.shared else line)
                 last[t.app] = line
         red = next(((t, why) for t, kind, _, why in states if kind == "red"), None) or _stuck_pod(states, items, at, pins, pods, ci)
         if red:
             rev = ((items.get(red[0].app) or {}).get("sync") or {}).get("revision")
-            return waits.RED, [f"RED: {red[0].app} at {waits.short(rev)}: {red[1]}"]
+            return waits.RED, [f"RED: {_where(red[0], multi)}at {waits.short(rev)}: {red[1]}"]
         behind = [(t, why) for t, kind, _, why in states if kind in ("behind", "retrying")]
         if not behind:
             held = [t for t in targets if not t.shared]
             warn = [f"WARNING: {t.app} (shared by the cluster) is not ready: {why}" for t, kind, _, why in states
                     if t.shared and (kind == "warn" or why)]
+            if multi is not None:
+                multi.update(held=len(held), warn=warn, behind=[])
+                return waits.REACHED, []
             return waits.REACHED, [f"READY: {len(held)} app(s) {label} run {w7}", *warn]
         if refreshes == 0 or (refreshes == 1 and waits.now() - begin >= AUTO_REFRESH_AFTER):
             refreshes += 1
@@ -765,7 +788,10 @@ def watch(repo: Path, targets: list[Target], wanted: str, ctx: str, items: dict[
             flaky = next(((t, why) for t, kind, _, why in states if kind == "retrying"), None)
             if flaky:
                 rev = ((items.get(flaky[0].app) or {}).get("sync") or {}).get("revision")
-                return waits.RED, [f"RED: {flaky[0].app} at {waits.short(rev)}: {flaky[1]} (still failing after {int(timeout)}s)"]
+                return waits.RED, [f"RED: {_where(flaky[0], multi)}at {waits.short(rev)}: {flaky[1]} (still failing after {int(timeout)}s)"]
+            if multi is not None:
+                multi.update(held=len([t for t in targets if not t.shared]), warn=[], behind=behind)
+                return waits.TIMEOUT, []
             lines = [f"TIMEOUT: {len(behind)} of {len(targets)} app(s) {label} not ready after {int(timeout)}s (wanted revision {w7})"]
             lines += [f"  {t.app}: {why}" for t, why in behind]
             if not refresh and any(why.startswith("waiting for revision") for _, why in behind):
@@ -789,6 +815,59 @@ def system_wait(repo: Path, ns: argparse.Namespace, command: str) -> tuple[int, 
     ctx, items = resolve_context(repo, envcluster.env_context(repo, m, ns.env, ns.context), every | {f"{system}-root"},
                                  f"system {system}", own, system)
     return watch(repo, targets, wanted, ctx, items, f"in {ns.env}", command, ns.refresh, ns.timeout, ns.interval, system)
+
+
+def systems_wait(repo: Path, ns: argparse.Namespace, command: str) -> tuple[int, list[str]]:
+    """Spec 251: the apps of several environments in one call, against one deadline; one READY, RED or TIMEOUT."""
+    envs: list[str] = list(ns.env)
+    for e in envs:
+        if envs.count(e) > 1:
+            raise PlatformError(f"--env {e} given twice", hint="name each environment once")
+    if ns.components:
+        raise PlatformError("name components with one --env", hint="run one wait per environment for single components")
+    wanted = wanted_revision(repo, ns.revision)
+    system = ns.system or gitops.find_app(repo, None).name
+    rm = model.load_remote(system, _reader(repo, wanted))
+    every = {i.argo_application for i in rm.instances}
+    quiet: list[str] = []
+    per_env: dict[str, list[Target]] = {}
+    seen: set[str] = set()
+    for e in envs:
+        found = targets_of(rm, system, e, [])
+        if not any(not t.shared for t in found):
+            quiet.append(f"{e}: no app runs here")
+            continue
+        per_env[e] = [t for t in found if t.app not in seen]
+        seen.update(t.app for t in found)
+    waited = list(per_env)
+    begin = waits.now()
+    lm = model.load_dir(gitops.find_app(repo, ns.system))
+    groups: dict[str, tuple[dict[str, dict], list[Target]]] = {}
+    for e in waited:
+        cluster = envcluster.cluster_of(lm, e)
+        mapped = settings.kube_contexts_with_source(repo).get(cluster) if cluster else None
+        own = (mapped[0], f"kube_contexts of cluster {cluster}, {mapped[1]}") if mapped else None
+        ctx, items = resolve_context(repo, envcluster.env_context(repo, lm, e, ns.context), every | {f"{system}-root"},
+                                     f"system {system}", own, system)
+        groups.setdefault(ctx, (items, []))[1].extend(per_env[e])
+    held, warn, behind, code, w7 = 0, [], [], waits.REACHED, waits.short(wanted)
+    for ctx, (items, targets) in groups.items():
+        out: dict = {}
+        left = ns.timeout - (waits.now() - begin) if code == waits.REACHED else 0.0
+        got, lines = watch(repo, targets, wanted, ctx, items, "", command, ns.refresh, max(left, 0.0), ns.interval, system, multi=out)
+        if got == waits.RED:
+            return got, [*quiet, *lines]
+        held, warn, behind = held + out["held"], warn + out["warn"], behind + out["behind"]
+        if got == waits.TIMEOUT:
+            code = got
+    if code == waits.REACHED:
+        return code, [*quiet, f"READY: {held} app(s) in {', '.join(waited or envs)} run {w7}", *warn]
+    late = [e for e in waited if any(t.env == e for t, _ in behind)]
+    lines = [f"TIMEOUT: {len(behind)} of {held} app(s) in {', '.join(late)} not ready after {int(ns.timeout)}s (wanted revision {w7})"]
+    lines += [f"  {t.env}: {t.app}: {why}" for e in late for t, why in behind if t.env == e]
+    if not ns.refresh and any(why.startswith("waiting for revision") for _, why in behind):
+        lines += ["Argo CD has not picked up the revision yet; run it again with a hard refresh:", f"{command} --refresh"]
+    return code, [*quiet, *lines]
 
 
 def _named_cluster(repo: Path, name: str | None) -> str | None:
@@ -822,7 +901,7 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog=f"cplat {kind} wait", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     if kind == "system":
         ap.add_argument("components", nargs="*", help="limit the wait to these components' apps")
-        ap.add_argument("--env", required=True)
+        ap.add_argument("--env", required=True, action="append", help="the environment; repeat it to wait for several in one call")
         ap.add_argument("--revision", help="wait for this commit of the gitops repo (default: the head of main on GitHub)")
         ap.add_argument("--system", help="the system, when the repo holds several")
     if kind == "cluster":
@@ -835,9 +914,12 @@ def main(argv: list[str]) -> int:
     ns = ap.parse_args(rest)
     repo = Path(ns.repo_dir).resolve()
     command = shlex.join(["cplat", kind, "wait", *rest])
+    several = kind == "system" and len(ns.env) > 1
+    if kind == "system" and not several:
+        ns.env = ns.env[0]
 
     def body() -> tuple[int, str]:
-        code, lines = (system_wait if kind == "system" else cluster_wait)(repo, ns, command)
+        code, lines = (systems_wait if several else system_wait if kind == "system" else cluster_wait)(repo, ns, command)
         print("\n".join(lines), flush=True)
         return code, waits.RESULTS[code]
     return waits.record(repo, f"{kind} wait", body)
