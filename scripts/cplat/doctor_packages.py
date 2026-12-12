@@ -68,3 +68,22 @@ def check_packages_token(repo: Path) -> list[dict]:
     if "PACKAGES_READ_TOKEN" in names:
         return [check(OK, NAME, f"set: CI and the image build can read {joined}")]
     return [check(FAIL, NAME, f"not set: CI and the image build cannot install {joined}", fix)]
+
+
+def wheels_only(repo: Path, owner: str) -> bool:
+    """Spec 242: the repo reads private release-asset wheels of `owner` and no GitHub Packages registry (no network)."""
+    import appship_preflight
+    pyproject = repo / "pyproject.toml"
+    if not pyproject.is_file() or not any(m.group(1).lower() == owner.lower() for m in _WHEEL_URL.finditer(pyproject.read_text())):
+        return False
+    if _npm_scope(repo, owner):
+        return False
+    hosts = [h for h in appship_preflight.REGISTRY_HOSTS if h.endswith("pkg.github.com")]
+    for name in appship_preflight.BUILD_FILES:
+        try:
+            text = (repo / name).read_text()
+        except OSError:
+            continue
+        if any(h in text for h in hosts):
+            return False
+    return True

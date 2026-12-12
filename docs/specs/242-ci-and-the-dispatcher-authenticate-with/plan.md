@@ -38,6 +38,7 @@ tasks:
     covers: [AC-242.7]
     parallel_safe: true
     depends_on: [t1, t4]
+    done: true
   - id: t6
     title: "Component templates A (service-python, service-go, service-dotnet): pin-dev mint, app-token.sh, tokens.yml App env"
     files: [templates/service-python/.github/workflows/ci.yml, templates/service-python/.github/workflows/tokens.yml, templates/service-python/scripts/app-token.sh, templates/service-go/.github/workflows/ci.yml, templates/service-go/.github/workflows/tokens.yml, templates/service-go/scripts/app-token.sh, templates/service-dotnet/.github/workflows/ci.yml, templates/service-dotnet/.github/workflows/tokens.yml, templates/service-dotnet/scripts/app-token.sh]

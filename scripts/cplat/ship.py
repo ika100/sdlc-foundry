@@ -379,7 +379,10 @@ def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, pro
     if sp.status in {"draft", "superseded"}:
         raise PlatformError(f"{sp.id} is '{sp.status}'; only an approved spec is shipped",
                             hint=f"answer its questions and approve it: `/component:spec approve {sp.number}`")
-    if shape != "platform" and missing_gitops_token(repo):
+    refusal = _app_refusal(repo) if shape != "platform" else None
+    if refusal:
+        raise PlatformError(refusal[0], hint=refusal[1])
+    if shape != "platform" and not _app_mode(repo) and missing_gitops_token(repo):
         raise PlatformError("this repo is linked to a gitops-app, but the secret GITOPS_TOKEN is not set: dev would never "
                             "be pinned (spec 077)", hint=GITOPS_TOKEN_FIX.format(slug=service_slug(repo)))
     merged = merged_run(repo, sp.id) if sp.status == "done" else None
@@ -479,6 +482,20 @@ def secret_names(repo: Path) -> set[str] | None:
     except Exception:  # noqa: BLE001  (a personal repo, or no access to the list: its own secrets only)
         pass
     return names
+
+
+def _app_mode(repo: Path) -> bool:
+    import doctor_app
+    return bool(gitops_apps(repo)) and doctor_app.app_mode(repo)
+
+
+def _app_refusal(repo: Path) -> tuple[str, str] | None:
+    """Spec 242: in App mode `ship start` refuses only on a failing `github app` row: (message, hint)."""
+    if not _app_mode(repo):
+        return None
+    import doctor_app
+    bad = [r for r in doctor_app.check_app(repo) if r["status"] == "fail"]
+    return (f"GitHub App: {bad[0]['detail']}", bad[0]["fix"] or "") if bad else None
 
 
 def missing_gitops_token(repo: Path) -> bool:
