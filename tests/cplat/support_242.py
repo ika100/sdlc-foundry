@@ -168,6 +168,8 @@ class FakeGH:
         self.calls.append(Call(method, path, bearer, body))
         if path == "/app":
             return (200, {"id": int(APP_ID), "slug": SLUG}) if self.key_ok else (401, {"message": "Bad credentials"})
+        if not self.key_ok and bearer.count(".") == 2:      # a rejected key learns nothing: every JWT call is refused
+            return 401, {"message": "Bad credentials"}
         if m := re.fullmatch(r"/repos/([^/]+)/([^/]+)/installation", path):
             slug = f"{m.group(1)}/{m.group(2)}"
             if self.installed and slug in self.selected:

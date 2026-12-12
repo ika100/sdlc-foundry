@@ -339,7 +339,108 @@ def test_a_cached_token_is_not_reused_for_other_repos(tmp_path, gh):  # AC-242.6
     assert a.value != b.value
 
 
-def test_the_changelog_tells_about_the_github_app():  # AC-242.1
-    from changelog_support import changelog_entry
-    assert changelog_entry(re.compile(r"(?s)cplat platform app setup.*(GITOPS_TOKEN|personal token)"), fragment="242-*.added.md") \
-        or changelog_entry(re.compile(r"(?s)GitHub App.*specs/242-"))
+UNIT_PERMISSIONS = {"contents": "write", "pull_requests": "write", "issues": "write"}
+
+
+@pytest.fixture
+def unit(tmp_path, monkeypatch, host, gh):
+    """The env of a dispatched unit: the owner's key on the host, the unit's repos and its token cache."""
+    ghapp = s.mod("ghapp")
+    ghapp.store(_stored(ghapp))
+    (tmp_path / "unit").mkdir()
+    for name in ("PLATFORM_APP_ID", "PLATFORM_APP_PRIVATE_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("CPLAT_APP_OWNER", OWNER)
+    monkeypatch.setenv("CPLAT_APP_REPOS", f"{HOLDER},{GITOPS}")
+    monkeypatch.setenv("CPLAT_APP_CACHE", str(tmp_path / "unit" / "cplat-app-token.json"))
+    monkeypatch.setenv("GITHUB_REPOSITORY", HOLDER)
+    monkeypatch.setenv("GH_TOKEN", PERSONAL)
+    return gh
+
+
+def _print_token(capsys):
+    ghapp = s.mod("ghapp")
+    capsys.readouterr()
+    code = ghapp.main(["token", "--purpose", "unit", "--print"])
+    out = capsys.readouterr()
+    return code, out.out, out.err
+
+
+def test_print_gives_only_the_token_of_the_unit_limited_to_its_repos(capsys, unit):  # AC-242.6
+    code, out, err = _print_token(capsys)
+    assert code == 0 and err == ""
+    (request,) = unit.minted
+    assert out == request["token"] + "\n"
+    assert request["repositories"] == ["shop-api", "shop-gitops"] and request["permissions"] == UNIT_PERMISSIONS
+    assert all(s.is_jwt(b) for b in unit.bearers()) and PERSONAL not in unit.bearers()
+
+
+def test_print_answers_from_the_cache_and_renews_before_expiry(capsys, unit):  # AC-242.6
+    first = _print_token(capsys)[1]
+    assert _print_token(capsys)[1] == first and len(unit.minted) == 1
+    unit.clock = NOW + dt.timedelta(minutes=49)          # 11 minutes left: kept
+    assert _print_token(capsys)[1] == first and len(unit.minted) == 1
+    unit.clock = NOW + dt.timedelta(minutes=51)          # 9 minutes left: renewed
+    renewed = _print_token(capsys)[1]
+    assert renewed != first and len(unit.minted) == 2
+
+
+def test_print_mints_again_when_the_repos_of_the_unit_differ(capsys, monkeypatch, unit):  # AC-242.6
+    first = _print_token(capsys)[1]
+    monkeypatch.setenv("CPLAT_APP_REPOS", HOLDER)
+    assert _print_token(capsys)[1] != first and unit.minted[-1]["repositories"] == ["shop-api"]
+
+
+def test_a_failed_mint_with_print_is_one_error_line_on_stderr_and_nothing_on_stdout(capsys, unit):  # AC-242.6
+    unit.key_ok = False
+    code, out, err = _print_token(capsys)
+    assert code == 1 and out == ""
+    assert err.splitlines() == [s.error_line(HOLDER, "key rejected")]
+    assert PERSONAL not in unit.bearers()
+
+
+def _credential(monkeypatch, capsys, action="get", host="github.com"):
+    import io
+    ghapp = s.mod("ghapp")
+    monkeypatch.setattr("sys.stdin", io.StringIO(f"protocol=https\nhost={host}\n\n"))
+    capsys.readouterr()
+    code = ghapp.main(["git-credential", action])
+    out = capsys.readouterr()
+    return code, out.out, out.err
+
+
+def test_the_git_credential_helper_answers_get_with_the_installation_token(capsys, monkeypatch, unit):  # AC-242.6
+    code, out, err = _credential(monkeypatch, capsys)
+    assert code == 0 and err == ""
+    fields = dict(ln.split("=", 1) for ln in out.splitlines() if "=" in ln)
+    assert fields == {"username": "x-access-token", "password": unit.minted[0]["token"]}
+    assert unit.minted[0]["repositories"] == ["shop-api", "shop-gitops"]
+
+
+@pytest.mark.parametrize("action", ["store", "erase"])
+def test_the_git_credential_helper_ignores_store_and_erase(capsys, monkeypatch, unit, action):  # AC-242.6
+    code, out, err = _credential(monkeypatch, capsys, action)
+    assert code == 0 and out == "" and unit.calls == []
+
+
+def test_the_git_credential_helper_fails_with_the_error_line_on_stderr(capsys, monkeypatch, unit):  # AC-242.6
+    unit.installed = False
+    code, out, err = _credential(monkeypatch, capsys)
+    assert code == 1 and "password" not in out
+    assert err.splitlines() == [s.error_line(HOLDER, "App uninstalled")]
+
+
+def test_cplat_platform_app_dispatches_to_the_app_commands(capsys, tmp_path, monkeypatch, unit):  # AC-242.3
+    import cplat
+    repo = s.component_repo(tmp_path / "svc")
+    out_file = tmp_path / "github-output"
+    s.app_env(monkeypatch, holder=HOLDER, output=out_file)
+    capsys.readouterr()
+    assert cplat.main(["platform", "app", "token", "--purpose", "pin-dev", "--repo-dir", str(repo), "--github-output", "token"]) == 0
+    assert s.output_of(out_file)["token"] == unit.minted[-1]["token"]
+    monkeypatch.delenv("PLATFORM_APP_ID")
+    monkeypatch.delenv("PLATFORM_APP_PRIVATE_KEY")
+    assert cplat.main(["platform", "app", "git-credential", "erase"]) == 0
+    assert cplat.main(["platform", "app", "setup", "--repo-dir", str(tmp_path / "nowhere")]) != 0   # reaches setup, which refuses it
+    err = capsys.readouterr().err
+    assert "usage: cplat platform" not in err

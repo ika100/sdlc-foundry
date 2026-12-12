@@ -185,18 +185,122 @@ def test_delivery_and_issue_rows_of_a_replaced_secret_go_too(d):  # AC-242.7
     assert by_name(out, "secret GITOPS_TOKEN") == []
 
 
-@pytest.mark.parametrize("registry", ["npm", "maven"])
-def test_a_repo_that_reads_a_registry_keeps_its_packages_token_row_with_the_app(d, registry):  # AC-242.7
+def registry_repo(d, registry):
     s.wheels_repo(d.repo, "acme/lib-a")
     if registry == "npm":
         (d.repo / ".npmrc").write_text("@acme:registry=https://npm.pkg.github.com/\n")
-    else:
+    elif registry == "maven":
         (d.repo / "pom.xml").write_text("<project><url>https://maven.pkg.github.com/acme/x</url></project>\n")
-    full(d)
+    else:
+        (d.repo / "nuget.config").write_text('<configuration><add key="gh" value="https://nuget.pkg.github.com/acme/index.json"/></configuration>\n')
+
+
+@pytest.mark.parametrize("with_app", [True, False], ids=["with-app", "without-app"])
+@pytest.mark.parametrize("registry", ["npm", "maven", "nuget"])
+def test_a_repo_that_reads_a_registry_keeps_its_packages_token_row(d, registry, with_app):  # AC-242.7
+    registry_repo(d, registry)
+    if with_app:
+        full(d)
     missing, ok = row("secret PACKAGES_READ_TOKEN"), row("secret PACKAGES_READ_TOKEN", "ok", "set")
-    assert d.apply([dict(missing)]) == [missing]
+    assert d.apply([dict(missing)]) == [missing]          # the failure with its `gh secret set` fix alone: no second line
     d.set("PACKAGES_READ_TOKEN")
-    assert d.apply([dict(ok)]) == [ok]
+    assert d.apply([dict(ok)]) == [ok]                    # OK, without the warning
+
+
+# ---------------- AC-242.7: through doctor.run_checks ----------------
+
+def run_checks(d, monkeypatch, *, gitops=(), service=(), alerts=(), packages=()):
+    """`doctor.run_checks` with the checks that need the machine stubbed (as test_104_private_packages does); the old secret rows
+    are the ones given."""
+    import doctor
+    import doctor_packages
+    import gates
+    import notify_config
+    for name in ("check_tools", "check_gh", "check_docker", "check_kube", "check_kube_envs", "plugin_rows", "check_platform_source",
+                 "check_session", "check_migration", "check_repo", "check_retro_schedule", "check_ci_runner"):
+        monkeypatch.setattr(doctor, name, lambda *a, **k: [])
+    monkeypatch.setattr(doctor, "check_run_store", lambda: doctor.check(doctor.OK, "run store", "stub"))
+    monkeypatch.setattr(doctor, "check_gitops_token", lambda repo: list(gitops))
+    monkeypatch.setattr(doctor, "check_service_repos_token", lambda repo: list(service))
+    monkeypatch.setattr(doctor, "check_alerts_token", lambda repo: list(alerts))
+    monkeypatch.setattr(doctor_packages, "check_packages_token", lambda repo: list(packages))
+    monkeypatch.setattr(gates, "check_gates", lambda repo: [])
+    monkeypatch.setattr(notify_config, "doctor_checks", lambda: [])
+    return doctor.run_checks(d.repo)
+
+
+def test_run_checks_shows_one_github_app_row_and_no_missing_replaced_secret(d, monkeypatch):  # AC-242.7
+    full(d)
+    out = run_checks(d, monkeypatch, gitops=[row("secret GITOPS_TOKEN")], service=[row("secret SERVICE_REPOS_READ_TOKEN", "warn")],
+                     alerts=[row("secret ALERTS_TOKEN", "warn")])
+    (app,) = by_name(out, "github app")
+    assert app["status"] == "ok" and app["detail"] == f"acme-cplat is installed and selects {HOLDER}"
+    assert [r["name"] for r in out if r["name"].startswith("secret ")] == []
+
+
+def test_run_checks_warns_to_delete_a_replaced_secret_that_is_still_set(d, monkeypatch):  # AC-242.7
+    full(d)
+    d.set("GITOPS_TOKEN")
+    out = run_checks(d, monkeypatch, gitops=[row("secret GITOPS_TOKEN", "ok", "set")])
+    assert by_name(out, "secret GITOPS_TOKEN")[0]["detail"] == f"GITOPS_TOKEN is replaced by the GitHub App: gh secret delete GITOPS_TOKEN -R {HOLDER}"
+
+
+def test_run_checks_fails_on_the_github_app_row_when_the_repo_is_not_selected(d, monkeypatch):  # AC-242.7
+    full(d)
+    d.fake.selected.discard(HOLDER)
+    out = run_checks(d, monkeypatch, gitops=[row("secret GITOPS_TOKEN")])
+    (app,) = by_name(out, "github app")
+    assert app["status"] == "fail" and app["fix"] == FIX and by_name(out, "secret GITOPS_TOKEN") == []
+
+
+def test_run_checks_without_the_app_reports_the_missing_secrets_with_the_second_line(d, monkeypatch):  # AC-242.7
+    out = run_checks(d, monkeypatch, gitops=[row("secret GITOPS_TOKEN")], service=[row("secret SERVICE_REPOS_READ_TOKEN", "warn")],
+                     alerts=[row("secret ALERTS_TOKEN", "warn")])
+    assert by_name(out, "github app") == []
+    for name, status in (("GITOPS_TOKEN", "fail"), ("SERVICE_REPOS_READ_TOKEN", "warn"), ("ALERTS_TOKEN", "warn")):
+        (r,) = by_name(out, f"secret {name}")
+        assert r["status"] == status and r["fix"] == "gh secret set X -R acme/shop-api" and r["alt"] == ALT
+
+
+@pytest.mark.parametrize("with_app", [True, False], ids=["with-app", "without-app"])
+def test_run_checks_keeps_the_packages_token_row_of_a_registry_repo(d, monkeypatch, with_app):  # AC-242.7
+    registry_repo(d, "nuget")
+    if with_app:
+        full(d)
+    missing = row("secret PACKAGES_READ_TOKEN")
+    out = run_checks(d, monkeypatch, packages=[dict(missing)])
+    assert by_name(out, "secret PACKAGES_READ_TOKEN") == [missing]
+
+
+# ---------------- AC-242.7: the order of the failures ----------------
+
+def test_a_repo_that_is_not_selected_is_named_before_a_missing_permission(d):  # AC-242.7
+    full(d)
+    d.fake.selected.discard(HOLDER)
+    d.fake.permission_ok = False
+    assert d.app_row()["detail"] == f"{HOLDER} is not selected by acme-cplat"
+
+
+def test_a_rejected_key_is_named_before_a_missing_permission(d):  # AC-242.7
+    full(d)
+    d.fake.key_ok = False
+    d.fake.permission_ok = False
+    assert d.app_row()["detail"] == "acme-cplat rejected the key"
+
+
+def test_the_issues_of_the_daily_check_are_read_in_the_same_order(d):  # AC-242.7
+    tokens = s.mod("tokens")
+    d.creds(*CREDS)
+
+    def issue(n, reason):
+        return tokens.AppIssue(number=n, url=f"u{n}", holder=HOLDER, target=GITOPS, purpose="pin-dev", reason=reason)
+
+    d.issues = [issue(1, "permission missing"), issue(2, "key rejected"), issue(3, "repo not selected")]
+    assert d.app_row()["detail"] == f"{HOLDER} is not selected by acme-cplat"
+    d.issues = [issue(1, "permission missing"), issue(2, "key rejected")]
+    assert d.app_row()["detail"] == "acme-cplat rejected the key"
+    d.issues = [issue(1, "permission missing")]
+    assert d.app_row()["detail"].startswith("acme-cplat lacks a permission: ")
 
 
 def test_a_wheels_only_repo_treats_the_packages_token_as_replaced(d):  # AC-242.7

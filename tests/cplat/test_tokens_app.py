@@ -186,9 +186,9 @@ def test_the_app_issues_of_a_repo_can_be_read(w, monkeypatch):  # AC-242.8
     assert tokens.parse_issue(issue.number, issue.url, issue.title, issue.body, issue.created_at) is None
 
 
-# ---------------- AC-242.8: the delivery of the App's names (spec 243) ----------------
+# ---------------- the delivery of the App's names (design: "Spec 243 needs") ----------------
 
-def test_the_app_credentials_are_needs_of_the_delivery_check(tmp_path):  # AC-242.8
+def test_the_app_credentials_are_needs_of_the_delivery_check(tmp_path):  # design: Spec 243 needs
     needs = s.mod("secret_needs")
     assert needs.APP_NEEDS == ("PLATFORM_APP_ID", "PLATFORM_APP_PRIVATE_KEY")
     assert needs.kind("PLATFORM_APP_ID") == "variable" and needs.kind("PLATFORM_APP_PRIVATE_KEY") == "secret"

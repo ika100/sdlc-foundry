@@ -40,8 +40,7 @@ class World:
         self.app_exists_without_key = False
         self.person_selects: set[str] = set()
         self.files = {"acme/shop-api": {".platform-app.yml": f"apps:\n  - {GITOPS}\n", "pyproject.toml": self._wheel_toml()},
-                      "acme/shop-web": {}, LIB: {}, "acme/alpha-gitops": {"applications/a/applicationset.yaml": "x"},
-                      "acme/beta-gitops": {"applications/b/applicationset.yaml": "x"}}
+                      "acme/shop-web": {}, LIB: {}, "acme/alpha-gitops": {}, "acme/beta-gitops": {}}
         self.known = {GITOPS, "acme/unrelated", *self.files}
         self.kind = kind
         mp = monkeypatch
@@ -364,9 +363,23 @@ def test_a_cluster_repo_selects_itself_and_every_system_repo(tmp_path, monkeypat
     code, out, err = w.setup()
     assert code == 0, out + err
     assert w.wanted <= w.fake.selected
-    for repo in ("acme/alpha-gitops", "acme/beta-gitops"):
-        assert w.line_of(out, repo).startswith(f"{repo}: selected")
     assert w.line_of(out, "acme/ops-cluster") == "acme/ops-cluster: selected, credentials set"
+    credentialed = {a[a.index("-R") + 1] for a, _ in w.credential_calls()}
+    assert "acme/ops-cluster" in credentialed and credentialed <= w.wanted
+    for repo in ("acme/alpha-gitops", "acme/beta-gitops"):
+        # a system repo that mints would hold the credentials (design: read through the contents API); here none holds the marker
+        expected = f"{repo}: selected, credentials set" if repo in credentialed else f"{repo}: selected"
+        assert w.line_of(out, repo) == expected
+
+
+def test_a_system_repo_that_names_its_gitops_app_gets_the_credentials(tmp_path, monkeypatch, capsys):  # AC-242.2
+    w = World(tmp_path, monkeypatch, capsys, cluster=True)
+    w.files["acme/alpha-gitops"] = {".platform-app.yml": f"apps:\n  - {GITOPS}\n"}
+    _installed(w)
+    code, out, err = w.setup()
+    assert code == 0, out + err
+    assert w.line_of(out, "acme/alpha-gitops") == "acme/alpha-gitops: selected, credentials set"
+    assert {a[a.index("-R") + 1] for a, _ in w.credential_calls()} >= {"acme/ops-cluster", "acme/alpha-gitops"}
 
 
 # ---------------- AC-242.2: the credentials and the report ----------------

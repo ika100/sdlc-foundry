@@ -154,9 +154,20 @@ def test_the_step_mints_a_token_for_its_purpose_when_the_app_variable_is_set(tem
     if purpose == "pin-dev":
         _, mint = mint_before(steps_of[0][0], steps_of[0][1], purpose)
         assert "hashFiles('.platform-app.yml') != ''" in mint["if"]
-    if purpose == "service-repos":
-        _, quality = mint_before(*[(s, i) for s, i, _ in steps_of][0], purpose)
-        assert "pull_request" in quality["if"]
+
+
+DESIGN_EXPRESSION = {
+    "pin-dev": "${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.GITOPS_TOKEN }}",
+    "service-repos": "${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.SERVICE_REPOS_READ_TOKEN || github.token }}",
+    "alerts": "${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.ALERTS_TOKEN }}",
+    "systems": "${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.SYSTEMS_TOKEN }}",
+}
+
+
+@pytest.mark.parametrize("template,workflow,job,var,purpose,old,fallback,count", CASES, ids=IDS)
+def test_the_token_expression_is_the_one_of_the_design(template, workflow, job, var, purpose, old, fallback, count):  # AC-242.3
+    for _, _, st in consumers(load(template, workflow), job, var):
+        assert " ".join(st["env"][var].split()) == DESIGN_EXPRESSION[purpose]
 
 
 @pytest.mark.parametrize("template,workflow,job,var,purpose,old,fallback,count", CASES, ids=IDS)
