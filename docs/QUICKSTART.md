@@ -101,7 +101,7 @@ Open Claude Code in the new `taskboard-gitops` folder.
    devbox run cluster-up
    ```
 
-   It creates a k3d cluster with Argo CD and the Gateway API, and prints its URLs. The first run takes about two minutes.
+   It creates a k3d cluster with Argo CD and the Gateway API, and prints its URLs. The first run takes about two minutes. It needs no merged pull request, so you can start it right away in a second terminal (Claude runs it in the background) and merge meanwhile.
 3. Make the API reachable from your browser:
 
    ```text
