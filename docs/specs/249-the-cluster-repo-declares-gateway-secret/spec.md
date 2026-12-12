@@ -80,6 +80,7 @@ The picture shows the target repo model. The highlighted parts are what this spe
 - **A11** `cluster.yaml` declares the gateway, the secret store and an optional pull credential. The domain and TLS issuer, Argo CD upgrades and the storage class are not part of this change, and #268 stays open for them (affects AC-249.1) (decided in explore).
 - **A12** Runners and cluster-wide services such as ai-ops stay hand-written extras; the platform only deploys them (affects AC-249.9) (decided in explore).
 - **A13** This ships with 6.0, together with spec 247 (affects AC-249.9) (decided in explore).
+- Decided by the user (2026-12-12, stop of spec-249.1): Correct the two acceptance tests to expect api only where it runs (dev), or change tiny() to run api in all environments? Answer: "Fix the test setup, not the renderer: change the tiny() fixture used by tests/cplat/test_249_namespace_label.py so component api also runs in staging and prod, and keep every assertion of lines 59 and 76 unchanged. Record it as a deferred test approval (cplat spec test-diff --defer tests/cplat/test_249_namespace_label.py --task t2 --reason ...) so the user can confirm or revert it later with 'cplat spec deferred 249'; list it in the PR. Then mark t2 done and continue the build."
 
 ## Notes for the architect
 
@@ -101,3 +102,4 @@ The picture shows the target repo model. The highlighted parts are what this spe
 - 2026-12-11 amended: open question answered (pull credential grants only `read:packages`, the person stores it, the platform never reads, prints or stores it except the local cluster-up); folded into AC-249.5, AC-249.7, AC-249.9
 - 2026-12-11 approved
 - 2026-12-12 building
+- 2026-12-12 answer to the stop of spec-249.1 approved by the user: "Fix the test setup, not the renderer: change the tiny() fixture used by tests/cplat/test_249_namespace_label.py so component api also runs in staging and prod, and keep every assertion of lines 59 and 76 unchanged. Record it as a deferred test approval (cplat spec test-diff --defer tests/cplat/test_249_namespace_label.py --task t2 --reason ...) so the user can confirm or revert it later with 'cplat spec deferred 249'; list it in the PR. Then mark t2 done and continue the build."
