@@ -1,7 +1,7 @@
 ---
 spec_id: 242-ci-and-the-dispatcher-authenticate-with
 shape: platform
-spec_hash: ad9a4816bf5f
+spec_hash: c2c08dcfb6b6
 summary: "One GitHub App per owner (cplat platform app setup) mints short-lived tokens for the CI steps, the daily token check and dispatched units in place of GITOPS_TOKEN, SERVICE_REPOS_READ_TOKEN, ALERTS_TOKEN, SYSTEMS_TOKEN and wheel reads; doctor shows one github app check"
 tasks:
   - id: t1
