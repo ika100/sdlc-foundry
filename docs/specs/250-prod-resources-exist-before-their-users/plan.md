@@ -31,6 +31,7 @@ tasks:
     covers: [AC-250.1, AC-250.4, AC-250.5]
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 # Plan — 250 Prod resources exist before their users arrive
