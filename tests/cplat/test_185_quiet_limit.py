@@ -295,3 +295,12 @@ def test_the_cap_can_only_be_raised_from_the_environment(monkeypatch):
     assert quiet_limit.give_up_seconds() == 3600
     monkeypatch.setenv("CPLAT_QUIET_GIVE_UP_SECONDS", "soon")
     assert quiet_limit.give_up_seconds() == 540
+
+
+def test_a_detached_test_fast_run_has_the_longest_cap(monkeypatch):
+    """#1414: `cplat quiet test-fast` detaches under `cplat headless`, and the detached child is capped at one hour."""
+    import waitdetach
+    assert waitdetach._matches(["quiet", "test-fast"]) is not None
+    assert quiet_limit.give_up_seconds() == quiet_limit.GIVE_UP_SECONDS
+    monkeypatch.setenv("CPLAT_WAIT_CHILD", "abc")
+    assert quiet_limit.give_up_seconds() == quiet_limit.GIVE_UP_MAX_SECONDS

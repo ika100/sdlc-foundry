@@ -36,7 +36,10 @@ HUNG_LINE = re.compile(r"^hung: (?P<node>.+?) \(no end after (?P<secs>[\d.]+) s"
 
 
 def give_up_seconds() -> float:
-    """The cap of one run: GIVE_UP_SECONDS, or the longer one `$CPLAT_QUIET_GIVE_UP_SECONDS` names (never shorter, at most 1 h)."""
+    """The cap of one run: GIVE_UP_SECONDS, or the longer one `$CPLAT_QUIET_GIVE_UP_SECONDS` names (never shorter, at most 1 h).
+    A run detached under `cplat headless` (#1414) is not held by one foreground command, so its cap is the longest one."""
+    if os.environ.get("CPLAT_WAIT_CHILD"):
+        return float(GIVE_UP_MAX_SECONDS)
     try:
         asked = float(os.environ.get(GIVE_UP_ENV) or 0)
     except ValueError:
