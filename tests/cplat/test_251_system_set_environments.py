@@ -330,7 +330,7 @@ def test_the_command_makes_one_set_call_with_a_group_per_environment_and_one_wai
     text = (ROOT / "plugins" / "system" / "commands" / "set.md").read_text()
     set_lines = [ln for ln in text.splitlines() if "cplat system set" in ln]
     wait_lines = [ln for ln in text.splitlines() if "cplat system wait" in ln]
-    # interface: the lines the coordinator copies, each shows the repeated `--env` group form
+    # the lines the coordinator copies each show the repeated `--env` group form
     assert any(ln.count("--env") >= 2 for ln in set_lines), set_lines
     assert len(wait_lines) == 1 and wait_lines[0].count("--env") >= 2, wait_lines
 
