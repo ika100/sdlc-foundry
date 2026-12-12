@@ -3,7 +3,7 @@
 One thread per component of the state. Each runs target, gates, wait-commit, tag, wait-tag, follow-up and issues as `cplat`, `git` and
 `gh` subprocesses whose cwd is that component's clone (or a worktree under it), and stops at the first step that does not go on. A stop
 of one component never stops another. The progress file `<git dir>/cplat-system-release-driver.json` is written only here, atomically,
-under one lock. `run_cmd(component, cwd, argv)` is the single seam; it is looked up on the module at call time.
+under one lock. The follow-up step opens the PR and starts its detached merge waiter, without waiting for its checks. `run_cmd(component, cwd, argv)` is the single seam; it is looked up on the module at call time.
 """
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ import appship_driver
 import detached
 import sysrelease
 import sysrelease_followup
+import sysrelease_waiter
 
 RETRIES = 3          # calls of a step that answers exit 2 (a timeout)
 MAX_LINES = 200
@@ -87,7 +88,8 @@ class Driver:
         for e in state["components"]:
             self.prog["components"][e["name"]] = {"state": "running", "clone": e["clone"], "steps": [],
                                                   "result": {"version": e["version"], "commit": e["commit"], "tag_job": None,
-                                                             "follow_up": None, "follow_up_state": None, "issues": []},
+                                                             "follow_up": None, "follow_up_pid": None,
+                                                             "follow_up_log": None, "issues": []},
                                                   "stopped": None}
 
     def write(self) -> None:
@@ -215,12 +217,20 @@ class Release:
             return self.run(step, argv, cwd)
 
         url, err = sysrelease_followup.write(run, self.e, self.accepted)
-        self.end(step)
-        if url:   # `write` returns no error only after `cplat pr wait --merge` merged the PR (#1384)
-            state = f"open: {err}" if err else "merged"
-            self.drv.update(lambda: self.rec["result"].update(follow_up=url, follow_up_state=state))
-        if err:
+        if err or not url:
+            self.end(step)
             raise self.stop("follow-up", f"follow-up PR {url or 'not opened'}: {err}", step)
+        wt = sysrelease_followup.worktree(self.e)
+        try:
+            rec = sysrelease_waiter.start(self.drv.gitops, self.e, url, wt)
+        except OSError as e:
+            run(["git", "worktree", "remove", "--force", str(wt)], self.clone)
+            self.end(step)
+            raise self.stop("follow-up", f"follow-up PR {url}: cannot start its merge waiter: {e}", step) from e
+        waiter = ["cplat", "pr", "wait", url, "--merge", "-R", self.e["repo"]]
+        self.drv.update(lambda: step["cmds"].append(waiter))
+        self.end(step)
+        self.drv.update(lambda: self.rec["result"].update(follow_up=url, follow_up_pid=rec["pid"], follow_up_log=rec["log"]))
 
 
 def release_one(drv: Driver, entry: dict) -> None:
