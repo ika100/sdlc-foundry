@@ -1,0 +1,2 @@
+**A stale empty git `index.lock` no longer stops a build (#1425).** An empty `index.lock` left in a task worktree by a killed git stopped `cplat component build merge` with "Unable to create '…/index.lock': File exists" until a person deleted it; only the dispatcher's own git calls cleared such a lock (#1155). Every git call cplat runs now removes a lock that is empty, older than 60 s and open in no process (`lsof`; without `lsof`, while no git process runs), logs one line and runs the call once more; a non-empty, fresh or held lock stays.
+Caused by: none

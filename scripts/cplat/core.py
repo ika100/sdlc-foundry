@@ -15,6 +15,7 @@ from pathlib import Path
 
 PLATFORM_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PLATFORM_ROOT / "scripts"))
+import gitlock  # noqa: E402
 import shapes as registry  # noqa: E402  (scripts/shapes.py: the shape registry loader and validators)
 
 # The platform's own checkout is always the template source: commands run the script from a clone at the wanted ref.
@@ -228,6 +229,7 @@ def _run(cmd: list[str], cwd: Path | str | None, check: bool, capture: bool, env
     waited, backoff = 0.0, 60.0
     pushed, push_backoff = 0.0, 15.0
     offline, net_backoff, net_said, net_paused = 0.0, 10.0, None, False
+    unlocked = False
     while True:
         try:
             proc = subprocess.run(cmd, cwd=cwd, env=full_env, text=True, capture_output=capture, timeout=timeout)
@@ -236,6 +238,11 @@ def _run(cmd: list[str], cwd: Path | str | None, check: bool, capture: bool, env
         except subprocess.TimeoutExpired:
             raise PlatformError(f"`{' '.join(cmd[:3])}` timed out after {timeout}s") from None
         said = f"{proc.stderr or ''}\n{proc.stdout or ''}"
+        lock = gitlock.stale_lock(said, cwd) if proc.returncode != 0 and cmd and cmd[0] == "git" and not unlocked else None
+        if lock:                                 # a killed git's empty index.lock: remove it and run once more (#1155)
+            gitlock.remove(lock, cmd)
+            unlocked = True
+            continue
         transient = PUSH_TRANSIENT.search(said) if proc.returncode != 0 and _is_push(cmd) else None
         if transient and pushed + push_backoff <= PUSH_RETRY_MAX_WAIT:
             print(f"git push refused by the remote ({transient.group(0)}): pushing again in {int(push_backoff)} s",
