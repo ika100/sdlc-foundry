@@ -93,9 +93,11 @@ def test_the_bucket_has_no_instance_where_it_is_neither_used_nor_a_target_ac_139
         assert files_of(g, env) == [] and "backups" not in addon_names(g, env), env
 
 
-def test_a_database_backup_where_no_component_runs_creates_no_bucket_ac_139_1(tmp_path):  # AC-139.1 (non-goal: no instance without a component)
+def test_a_database_backup_where_no_component_runs_renders_database_and_bucket_ac_139_1(tmp_path):  # AC-139.1, replaced by spec 250
+    # spec 250 replaces spec 139's non-goal: a database with a backup exists in its environment without a running consumer
     g = ok(tmp_path, no_user(dbb={"prod": DEV}, envs=("dev", "staging")))
-    assert files_of(g, "prod") == [] and files_of(g, "prod", "orders-db") == []
+    assert files_of(g, "prod") != [] and files_of(g, "prod", "orders-db") != []
+    assert "backups" in addon_names(g, "prod") and "orders-db" in addon_names(g, "prod")
 
 
 def test_an_external_backup_only_bucket_gets_its_external_secret_in_the_addon_directory_ac_139_1(tmp_path):  # AC-139.1, AC-139.4

@@ -741,19 +741,27 @@ def build(doc: dict | None, system: str, *, pins: Pins | None = None, shapes: li
     def used(name: str, env: str) -> bool:
         return any(name in c.uses and env in c.environments for _, c in components)
 
+    def has_instance(r: Resource, env: str) -> bool:
+        """A database instance exists when used, or (spec 250) when it is in-cluster and has a backup."""
+        if r.type != "database":
+            return False
+        idoc = _map(_map(res_docs.get(r.name, {}).get("instances")).get(env))
+        ext = idoc["external"] is True if "external" in idoc else r.external
+        return used(r.name, env) or (not ext and bool(_backup(idoc.get("backup"))))
+
     # spec 139: a bucket that is a backup target in an environment has its instance there without a using component, as in render:
-    # the `to` of the environment's backup and of the backup of each database instance that exists there
+    # the `to` of the environment's backup and of the backup of each database instance that exists there (spec 250: used or not)
     targets: dict[str, set[str]] = {}
     for env in ENVIRONMENTS:
         tos = [by_env[env].backup if env in by_env else None]
         tos += [_backup(_map(_map(res_docs.get(r.name, {}).get("instances")).get(env)).get("backup"))
-                for r in resources if r.type == "database" and used(r.name, env)]
+                for r in resources if has_instance(r, env)]
         targets[env] = {b["to"] for b in tos if b}
     ris = []
     for r in resources:
         conf = res_docs.get(r.name, {})
         for env in ENVIRONMENTS:
-            if used(r.name, env) or (r.type == "bucket" and r.name in targets[env]):
+            if used(r.name, env) or has_instance(r, env) or (r.type == "bucket" and r.name in targets[env]):
                 idoc = _map(_map(conf.get("instances")).get(env))
                 ext = idoc["external"] is True if "external" in idoc else r.external
                 # an external backup target without a running, non-external user: render puts its ExternalSecret in its addon
