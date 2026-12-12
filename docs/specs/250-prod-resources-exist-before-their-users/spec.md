@@ -1,7 +1,7 @@
 ---
 spec_id: 250-prod-resources-exist-before-their-users
 title: Prod resources exist before their users arrive
-status: approved
+status: building
 priority: P1
 shape: platform
 ---
@@ -59,3 +59,4 @@ None. Decided by the user on 2026-12-12: A, a database with a backup: `resource 
 - 2026-12-12 created
 - 2026-12-12 priority P1 given by you
 - 2026-12-12 approved
+- 2026-12-12 building
