@@ -110,8 +110,8 @@ def test_the_build_runs_it_after_the_reviewer_and_never_stops_on_it_ac_152_3(): 
     from pathlib import Path
     build = (Path(__file__).resolve().parents[2] / "plugins/component/commands/build.md").read_text()
     verify = build[build.index("## Phase 4"):build.index("## Phase 5")]
-    assert verify.index("reviewer") < verify.index("cplat spec mutate <id> --write") < verify.index("Commit `docs/specs")
-    assert "cplat spec mutate" in verify
+    assert verify.index("cplat spec mutate <id> --start") < verify.index("**reviewer**")
+    assert verify.index("**reviewer**") < verify.index("cplat spec mutate <id> --write") < verify.index("Commit `docs/specs")
 
 
 # ---------------- #868: time budget ----------------
@@ -170,3 +170,82 @@ def test_within_the_budget_the_report_has_no_budget_note_868(repo, monkeypatch):
     r = mutation.mutate(repo, "007", base="main")
     assert r["tested"] == r["mutants"] == 3 and not r["budget_hit"]
     assert "time budget" not in mutation.render(r)
+
+
+# ---------------- j41: the check runs in a copy of HEAD beside the reviewer ----------------
+
+def test_copy_mutates_a_worktree_of_head_never_the_working_tree_j41(repo, monkeypatch):
+    seen = []
+
+    def run(root, files, timeout=None):
+        seen.append(root)
+        assert (repo / "src/app/rules.py").read_text() == CHANGED      # what the reviewer reads stays unmutated
+        return passing_when((18, True), (17, False))(root, files)
+    monkeypatch.setattr(mutation, "run_tests", run)
+    monkeypatch.setattr(mutation, "prepare", lambda tree: None)
+    r = mutation.mutate_copy(repo, "007", base="main")
+    assert r["killed"] == 3 and seen and all(root != repo for root in seen)
+    assert not seen[0].exists()                                          # the copy is removed
+    assert len(git(repo, "worktree", "list").splitlines()) == 1             # and unregistered
+
+
+def test_write_collects_the_copy_result_for_the_same_head_j41(repo, monkeypatch):
+    monkeypatch.setattr(mutation, "prepare", lambda tree: None)
+    monkeypatch.setattr(mutation, "run_tests", passing_when((30, True)))
+    mutation.mutate_copy(repo, "007", base="main")
+
+    def no_run(root, files, timeout=None):
+        raise AssertionError("--write ran the check again")
+    monkeypatch.setattr(mutation, "run_tests", no_run)
+    vdir = spec.find(repo, "007").dir
+    (vdir / "verification.md").write_text("# Verification\n")
+    assert spec.main(["--repo", str(repo), "mutate", "007", "--base", "main", "--write"]) == 0
+    assert "src/app/rules.py:2 18 → 19" in (vdir / "verification.md").read_text()
+
+
+def test_a_commit_after_the_copy_run_makes_write_run_again_in_place_j41(repo, monkeypatch):
+    monkeypatch.setattr(mutation, "prepare", lambda tree: None)
+    monkeypatch.setattr(mutation, "run_tests", passing_when((30, True)))
+    mutation.mutate_copy(repo, "007", base="main")
+    (repo / "README.md").write_text("fix round\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "fix round")
+    roots = []
+    monkeypatch.setattr(mutation, "run_tests", lambda root, files, timeout=None: roots.append(root) or True)
+    assert mutation.collect(repo, "007", "main", 90) is None
+    assert spec.main(["--repo", str(repo), "mutate", "007", "--base", "main", "--write"]) == 0
+    assert roots and all(root == repo for root in roots)
+
+
+def test_write_waits_for_the_started_run_to_end_j41(repo, monkeypatch):
+    import json
+    import subprocess as sp
+    child = sp.Popen(["sleep", "30"])
+    saved = mutation._saved(repo, spec.find(repo, "007").id)
+    saved.with_suffix(".pid").write_text(str(child.pid))
+    waits = []
+
+    def sleep(seconds):                    # the run ends while --write waits: it then writes its result
+        waits.append(seconds)
+        saved.write_text(json.dumps({"head": git(repo, "rev-parse", "HEAD"), "base": "main",
+                                     "result": {"spec": "x", "status": "skipped", "reason": "done in the copy"}}))
+        child.terminate()
+        child.wait()
+    monkeypatch.setattr(mutation, "sleep", sleep)
+    assert mutation.collect(repo, "007", "main", 90)["reason"] == "done in the copy"
+    assert waits and not saved.with_suffix(".pid").exists()
+
+
+def test_start_detaches_a_copy_run_and_returns_at_once_j41(repo, monkeypatch, capsys):
+    started = []
+
+    class Popen:
+        def __init__(self, cmd, **kw):
+            started.append((cmd, kw))
+            self.pid = 4242
+    monkeypatch.setattr(mutation, "spawn", Popen)
+    assert spec.main(["--repo", str(repo), "mutate", "007", "--base", "main", "--start"]) == 0
+    cmd, kw = started[0]
+    assert cmd[cmd.index("mutate") + 2] == "--copy" and kw["start_new_session"] is True
+    assert mutation._saved(repo, spec.find(repo, "007").id).with_suffix(".pid").read_text() == "4242"
+    assert "--write" in capsys.readouterr().out
