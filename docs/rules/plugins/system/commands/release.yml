@@ -4,7 +4,7 @@ rules:
     class: practice
     source: "#476"
   - id: R3
-    text: "Never run `cplat component release …` yourself, because the driver runs those steps in each clone and a second actor would race it."
+    text: "Never run `cplat component release …`, or `cplat pr wait` for a follow-up PR, yourself, because the driver and its waiters do them and a second actor would race them."
     class: experience
     source: "#1264"
   - id: R4
