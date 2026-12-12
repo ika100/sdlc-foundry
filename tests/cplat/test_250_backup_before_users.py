@@ -45,6 +45,8 @@ def test_a_database_backup_where_no_component_runs_renders_the_database_ac_250_1
     assert set(DB_FILES) <= set(got), sorted(got)
     assert got == under(used, "prod", "orders-db")                      # exactly what a running consumer gets, byte for byte
     assert "orders-db" in addon_names(g, "prod")
+    ops = {k: v for k, v in g.items() if k.startswith("operators/")}
+    assert ops == {k: v for k, v in used.items() if k.startswith("operators/")}, sorted(ops)   # CloudNativePG too
 
 
 def test_a_database_backup_where_no_component_runs_renders_its_bucket_and_chain_ac_250_1(tmp_path):  # AC-250.1
@@ -62,8 +64,8 @@ def test_the_apps_credentials_are_wired_to_no_component_overlay_ac_250_1(tmp_pat
     g = ok(tmp_path / "a", no_consumer(dbb={"prod": DEV}))
     assert under(g, "prod", "orders-db"), "the database is rendered, so that its credentials could be wired"
     assert not [k for k in g if k.startswith(f"{APP}/overlays/prod/")], "no component runs in prod: no overlay, no Application"
-    wired = [k for k, v in g.items() if "/overlays/" in k and "shop-orders-db-app" in v]
-    assert wired == [], wired                                             # dev and staging overlays belong to `api`, which uses it
+    wired = [k for k, v in g.items() if "/overlays/prod/" in k and "shop-orders-db-app" in v]
+    assert wired == [], wired
     for env in ("dev", "staging"):
         assert f"{APP}/overlays/{env}/api/deployment.yaml" in g
 
