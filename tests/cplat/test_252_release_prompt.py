@@ -32,14 +32,19 @@ def test_rule_r3_names_cplat_pr_wait_as_an_action_the_coordinator_never_takes_ac
 
 def test_the_prompt_quotes_the_register_text_of_r3_ac_252_7():  # AC-252.7
     text = " ".join(PROMPT.read_text().split())
-    assert " ".join(rules()["R3"]["text"].split()) in text
+    r3 = " ".join(rules()["R3"]["text"].split())
+    assert r3 in text
+    # the quoted rule is the one that names the waiter command: nothing waits for a follow-up PR
+    assert "cplat pr wait" in r3
 
 
-def test_the_prompt_still_prints_the_done_result_and_hands_over_with_cplat_next_ac_252_7():  # AC-252.7
+def test_the_prompt_hands_over_on_done_without_waiting_for_follow_up_prs_ac_252_7():  # AC-252.7
     text = PROMPT.read_text()
     assert re.search(r"`DONE:`.*print the result", text)
     assert "`cplat next --json`" in text
     assert re.search(r"hand-over", text)
-    # the hand-over is the last rule of the prompt: nothing waits for the follow-up PRs before it
+    # a DONE with follow-up PRs still merging is handed over at once: the prompt says so
+    assert re.search(r"follow-up", text)
+    assert re.search(r"merging", text)
     rules_part = text.split("## Rules", 1)[1]
     assert rules_part.index("shared:diagnose") < rules_part.index("cplat next --json")
