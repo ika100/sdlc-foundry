@@ -10,6 +10,7 @@ tasks:
     covers: [AC-251.5, AC-251.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: "system set: one --env group per environment, one render, one PR"
     files: [scripts/cplat/systemset.py, tests/cplat/test_systemset_groups.py]
@@ -22,6 +23,7 @@ tasks:
     covers: [AC-251.7]
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 # Plan — 251 system set changes several environments in one PR
