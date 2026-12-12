@@ -17,6 +17,7 @@ tasks:
     covers: [AC-251.1, AC-251.2, AC-251.3, AC-251.4, AC-251.5]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: "/system:set: one call with a group per environment, one wait"
     files: [plugins/system/commands/set.md, docs/rules/plugins/system/commands/set.yml, plugins/system/README.md, plugins/system/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, docs/changelog.d/251-system-set-several-environments.added.md]
