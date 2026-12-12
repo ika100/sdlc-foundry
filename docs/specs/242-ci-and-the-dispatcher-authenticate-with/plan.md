@@ -59,6 +59,7 @@ tasks:
     covers: [AC-242.3, AC-242.4, AC-242.5]
     parallel_safe: false
     depends_on: [t6]
+    done: true
   - id: t9
     title: "gitops-app template: Service-ref check, contract pins, alert poll and token check through the App"
     files: [templates/gitops-app/.github/workflows/ci.yml, templates/gitops-app/.github/workflows/alerts.yml, templates/gitops-app/.github/workflows/tokens.yml, templates/gitops-app/scripts/app-token.sh]

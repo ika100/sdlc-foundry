@@ -62,6 +62,15 @@ jobs:
     runs-on: ${{ '{{' }} vars.CI_RUNNER || 'ubuntu-latest' {{ '}}' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        if: vars.PLATFORM_APP_ID != ''
+      - name: GitHub App token (wheels, spec 242)
+        id: app
+        if: vars.PLATFORM_APP_ID != ''
+        env:
+          PLATFORM_APP_ID: ${{ '{{' }} vars.PLATFORM_APP_ID {{ '}}' }}
+          PLATFORM_APP_PRIVATE_KEY: ${{ '{{' }} secrets.PLATFORM_APP_PRIVATE_KEY {{ '}}' }}
+        run: bash scripts/app-token.sh wheels --netrc
       - uses: jetify-com/devbox-install-action@8c6a66ed6273138b1915457069de78cb52fe3bd7 # v0.15.0
         if: runner.environment == 'github-hosted'   # self-hosted runner images ship devbox (docs/self-hosted-runners.md)
         with:
@@ -75,6 +84,15 @@ jobs:
     runs-on: ${{ '{{' }} vars.CI_RUNNER || 'ubuntu-latest' {{ '}}' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        if: vars.PLATFORM_APP_ID != ''
+      - name: GitHub App token (wheels, spec 242)
+        id: app
+        if: vars.PLATFORM_APP_ID != ''
+        env:
+          PLATFORM_APP_ID: ${{ '{{' }} vars.PLATFORM_APP_ID {{ '}}' }}
+          PLATFORM_APP_PRIVATE_KEY: ${{ '{{' }} secrets.PLATFORM_APP_PRIVATE_KEY {{ '}}' }}
+        run: bash scripts/app-token.sh wheels --netrc
       - uses: jetify-com/devbox-install-action@8c6a66ed6273138b1915457069de78cb52fe3bd7 # v0.15.0
         if: runner.environment == 'github-hosted'   # self-hosted runner images ship devbox (docs/self-hosted-runners.md)
         with:
@@ -178,6 +196,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        if: vars.PLATFORM_APP_ID != ''
+      - name: GitHub App token (wheels, spec 242)
+        id: app
+        if: vars.PLATFORM_APP_ID != ''
+        env:
+          PLATFORM_APP_ID: ${{ '{{' }} vars.PLATFORM_APP_ID {{ '}}' }}
+          PLATFORM_APP_PRIVATE_KEY: ${{ '{{' }} secrets.PLATFORM_APP_PRIVATE_KEY {{ '}}' }}
+        run: bash scripts/app-token.sh wheels --netrc
+
       - name: Check the accepted vulnerabilities (.trivyignore.yaml)
         # spec 232: an entry without a reason, expired, or more than 30 days ahead fails the build
         run: bash scripts/accepted-cves.sh
@@ -201,6 +229,7 @@ jobs:
           context: .
           platforms: linux/${{ '{{' }} matrix.arch {{ '}}' }}
           outputs: type=image,name=ghcr.io/${{ '{{' }} github.repository {{ '}}' }},push-by-digest=true,name-canonical=true,push=${{ '{{' }} env.PUBLISH {{ '}}' }}
+          secret-files: ${{ '{{' }} steps.app.outputs.netrc && format('netrc={0}', steps.app.outputs.netrc) || '' {{ '}}' }}
           # the GitHub Actions cache only on GitHub-hosted runners: on self-hosted ones exporting every layer over the
           # site's uplink costs more than it saves (docs/self-hosted-runners.md)
           cache-from: ${{ '{{' }} runner.environment == 'github-hosted' && format('type=gha,scope={0}', matrix.arch) || '' {{ '}}' }}
@@ -218,6 +247,7 @@ jobs:
           context: .
           platforms: linux/${{ '{{' }} matrix.arch {{ '}}' }}
           outputs: type=image,name=ghcr.io/${{ '{{' }} github.repository {{ '}}' }},push-by-digest=true,name-canonical=true,push=${{ '{{' }} env.PUBLISH {{ '}}' }}
+          secret-files: ${{ '{{' }} steps.app.outputs.netrc && format('netrc={0}', steps.app.outputs.netrc) || '' {{ '}}' }}
           # the GitHub Actions cache only on GitHub-hosted runners: on self-hosted ones exporting every layer over the
           # site's uplink costs more than it saves (docs/self-hosted-runners.md)
           cache-from: ${{ '{{' }} runner.environment == 'github-hosted' && format('type=gha,scope={0}', matrix.arch) || '' {{ '}}' }}
