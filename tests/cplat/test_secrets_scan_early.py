@@ -3,6 +3,9 @@
 `secrets-baseline` recipe stages the baseline and prints what it added. Fake `devbox` / `detect-secrets` on PATH; no network."""
 import json
 import os
+import re
+import shlex
+import shutil
 import stat
 import subprocess
 from types import SimpleNamespace
@@ -15,7 +18,7 @@ from test_152_mutation import passing_when
 from test_152_mutation import repo  # noqa: F401  (fixture)
 from test_ci_gates import recipe
 from test_runs import clock, mem, store, stored  # noqa: F401  (fixtures)
-from test_spec_driven import IDS
+from test_spec_driven import IDS, ROOT
 from test_validate import DEVBOX, calls, env, section, vrun, write  # noqa: F401  (env is a fixture)
 from waiting import with_prelude
 
@@ -153,3 +156,90 @@ def test_secrets_baseline_stages_the_baseline_and_prints_what_it_added(shape, tm
     assert "tests/test_db.py:3 (Basic Auth Credentials)" in p.stdout
     staged = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=work, capture_output=True, text=True).stdout
     assert ".secrets.baseline.json" in staged.split()
+
+
+# ---------------- journey 41: one exclude set, placeholder passwords, audit marks kept ----------------
+
+SECRET_TEMPLATES = sorted(p for p in (ROOT / "templates").glob("*/devbox.json*") if '"secrets-baseline"' in p.read_text())
+PLACEHOLDER_LINES = ['DB = "postgresql://postgres:postgres@localhost:5432/app"\n', 'URL = "postgresql://app:unused@db/app"\n',
+                     'password = "test"\n', 'PGPASSWORD = "password"\n', 'secret = "changeme"\n']
+REAL_LINE = 'DB = "postgresql://app:Xk9vQ2mLp7Rt@db.example.com/app"\n'
+
+
+def _recipe(path, name):
+    m = re.search(rf'^\s*"{re.escape(name)}":\s*"(.*)",?$', path.read_text(), re.M)
+    assert m, f"{path}: no {name} recipe"
+    return json.loads(f'"{m.group(1)}"')
+
+
+def _filters(cmd):
+    """(exclude-files, exclude-secrets) of every detect-secrets call in a recipe."""
+    lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    words, out, call = list(lex), [], None
+    for w in [*words, ";"]:
+        if w in ("detect-secrets", "detect-secrets-hook"):
+            call = []
+        elif call is not None and set(w) <= set("&|;>"):
+            opt = {x: call[i + 1] for i, x in enumerate(call[:-1]) if x in ("--exclude-files", "--exclude-secrets")}
+            out.append((opt.get("--exclude-files"), opt.get("--exclude-secrets")))
+            call = None
+        elif call is not None:
+            call.append(w)
+    return out
+
+
+@pytest.mark.parametrize("path", SECRET_TEMPLATES, ids=lambda p: p.parent.name)
+def test_baseline_refresh_and_scan_use_one_exclude_set(path):
+    """A refresh that scans files the scan skips (contract hashes) adds entries on every run: churn, not findings."""
+    calls_ = _filters(_recipe(path, "secrets-scan")) + _filters(_recipe(path, "secrets-baseline"))
+    assert len(calls_) == 3 and len(set(calls_)) == 1, calls_
+    files, secrets = calls_[0]
+    assert files and "contract/" in files and secrets
+    shipped = json.loads((path.parent / ".secrets.baseline.json").read_text())["filters_used"]
+    patterns = {f["path"].rsplit(".", 1)[1]: f["pattern"] for f in shipped if "pattern" in f}
+    assert patterns["should_exclude_file"] == [files] and patterns["should_exclude_secret"] == [secrets]
+
+
+@pytest.mark.parametrize("path", SECRET_TEMPLATES, ids=lambda p: p.parent.name)
+def test_only_well_known_placeholder_passwords_are_excluded(path):
+    """detect-secrets drops a secret when the --exclude-secrets regex searches true on it."""
+    rx = re.compile(_filters(_recipe(path, "secrets-scan"))[0][1])
+    assert all(rx.search(p) for p in ("postgres", "unused", "test", "password", "changeme"))
+    assert not any(rx.search(s) for s in ("Xk9vQ2mLp7Rt", "postgres123", "testing-key", "my-password", "s3cr3t"))
+
+
+@pytest.mark.skipif(shutil.which("detect-secrets") is None, reason="detect-secrets not installed")
+def test_service_python_recipes_skip_placeholders_and_keep_audit_marks(tmp_path):
+    path = ROOT / "templates" / "service-python" / "devbox.json"
+    work = tmp_path / "r"
+    (work / "tests").mkdir(parents=True)
+    (work / "scripts").mkdir()
+    (work / "contract").mkdir()
+    (work / "scripts" / "gate.sh").write_text("exit 0\n")
+    (work / "tests" / "conf.py").write_text("".join(PLACEHOLDER_LINES) + REAL_LINE)
+    (work / "contract" / "openapi.json").write_text('{"sha": "0123456789abcdef0123456789abcdef0123456789abcdef"}\n')
+    shutil.copy(path.parent / ".secrets.baseline.json", work)
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+
+    def sh(name):
+        return subprocess.run(["sh", "-c", _recipe(path, name)], cwd=work, capture_output=True, text=True)
+
+    def commit():
+        subprocess.run([*git, "add", "-A"], cwd=work, check=True)
+        subprocess.run([*git, "commit", "-qm", "c"], cwd=work, check=True)
+
+    subprocess.run([*git, "init", "-q"], cwd=work, check=True)
+    commit()
+    first = sh("secrets-baseline")
+    assert first.returncode == 0, first.stderr
+    assert first.stdout.splitlines()[1:] == ["  tests/conf.py:6 (Basic Auth Credentials)"]   # the real one only
+    base = work / ".secrets.baseline.json"
+    data = json.loads(base.read_text())
+    data["results"]["tests/conf.py"][0]["is_secret"] = False                                 # audited
+    base.write_text(json.dumps(data, indent=2) + "\n")
+    commit()
+    again = sh("secrets-baseline")
+    assert again.stdout.splitlines()[1:] == ["  none"]
+    assert json.loads(base.read_text())["results"]["tests/conf.py"][0]["is_secret"] is False
+    assert sh("secrets-scan").returncode == 0

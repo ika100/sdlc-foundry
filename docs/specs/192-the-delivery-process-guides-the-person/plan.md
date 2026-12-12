@@ -1,7 +1,7 @@
 ---
 spec_id: 192-the-delivery-process-guides-the-person
 shape: platform
-spec_hash: 6105b952f74e
+spec_hash: 0c8ead4347c8
 summary: cplat next and /platform:next print one screen (process bar, what is happening, your part) with choices, record the person's answers as run-store follow-ups, and every triage, approval, build, ship and release ends with that hand-over
 tasks:
   - id: t1
