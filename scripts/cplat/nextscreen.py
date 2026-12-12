@@ -436,14 +436,14 @@ def _your_part(state: dict, group: str | None, shown: list[dict]) -> str:
             return "Your part: review the prod promotion PR and merge it."
         return {"promote": bs.your_part("promote"),
                 "review": "Your part: review the fix."}.get(first.get("kind"), "Your part: release, or wait for more changes.")
-    if state.get("unavailable"):
-        return "Your part: check what is missing, then try again."
-    if _last(state):
+    if _last(state) and not state.get("unavailable"):
         return bs.your_part("last")
     if _progress(state):
         return bs.your_part("progress", _channels_text(state.get("channels")))
     if state.get("running"):
         return "Your part: nothing. You can walk away; " + _channels_text(state.get("channels")) + "."
+    if state.get("unavailable"):      # j41: no "try again" round; the note above names what could not be read
+        return "Your part: nothing in what could be read; look here again later."
     return "Your part: nothing. You can walk away."
 
 
@@ -474,11 +474,12 @@ def render(state: dict, *, ascii: bool = False, later=(), judgement: dict | None
             out.lines(bs.last_lines(state["build"]))
         elif progress:
             out.lines(bs.progress_lines(state["build"], bs.given_of(judgement)))
-        elif not state.get("unavailable") and not state.get("running"):
+        elif not state.get("running"):
             done = state.get("build") or {}
             if done.get("ended") and not (done.get("flow") or {}).get("released"):
                 out.lines(bs.end_lines(done))             # the build ended and nothing is ready to release
-            out.add("Nothing is waiting for you.")
+            # a source that could not be read may hold waiting items: never "nothing is waiting" then (AC-192.4)
+            out.add("Nothing waits in what could be read." if state.get("unavailable") else "Nothing is waiting for you.")
             out.add(f"{_n(state.get('parked') or 0, 'parked item', 'parked items')}.")
         if group is None and state.get("running") and not (last or progress):
             _running_lines(out, state)

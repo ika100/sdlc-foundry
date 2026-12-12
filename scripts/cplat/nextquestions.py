@@ -13,8 +13,9 @@ Public API:
 
 An option is `{id, label, recommended, description, steps, then, actions, cannot_undo, undo, record}`: `steps` (commands
 to run) or `then` (argv of the next `cplat next` call) or neither (the option does nothing). The first option is the
-recommended one. Question ids: `approve`, `triage`, `approve-one`, `unavailable`, the item id of a stopped run, a
-release, a promotion, a review or an approved spec to ship (#891), and `<item id>#<n>` for the n-th open question of a draft. Nothing here does any I/O.
+recommended one. Question ids: `approve`, `triage`, `approve-one`, the item id of a stopped run, a
+release, a promotion, a review or an approved spec to ship (#891), and `<item id>#<n>` for the n-th open question of a draft. A
+source that could not be read adds no question (the screen names it). Nothing here does any I/O.
 
 Spec 193 adds the questions `build`, `build-setup`, `watch` (progress) and `raise-budget` (`show="raise-budget:<N>"`), the
 stop questions of `nextbuildquestions` (`show="log:<key>"` keeps the one of that stop without "Show the log"), the
@@ -24,7 +25,6 @@ from __future__ import annotations
 
 import re
 
-import nextscreen
 import nextstate
 
 PER_PAGE = 4
@@ -383,20 +383,13 @@ def _ship(ctx: _Ctx, item: dict) -> dict:
     return _question(qid, "Ship", text, opts)
 
 
-def _unavailable(ctx: _Ctx, state: dict) -> dict:
-    names = ", ".join(nextscreen._SOURCES.get(u["source"], (u["source"],))[0] for u in state["unavailable"])
-    return _question("unavailable", "Source", f"Could not read {names}. Try again?", [
-        _option(ctx, "try-again", "Try again", "Reads the sources again.", then=ctx.call()),
-        _option(ctx, "not-now", "Not now", "Does nothing; the screen shows what is missing.")])
-
-
 def _all(state: dict, ctx: _Ctx, group: str | None, shown: list[dict], log: bool = False) -> list[dict]:
     qs: list[dict] = []
     if group == "stopped":
         qs += [_stopped(ctx, i, log) for i in shown]
     elif group == "build":
         qs += [_bq().build(ctx, i, state.get("build") or {}) for i in shown if i["kind"] == "build"]
-    elif group is None and not state.get("unavailable") and (state.get("build") or {}).get("running"):
+    elif group is None and (state.get("build") or {}).get("running"):
         qs.append(_bq().watch(ctx, state["build"]))
     elif group == "ship":
         qs += [_ship(ctx, i) for i in shown]
@@ -409,8 +402,8 @@ def _all(state: dict, ctx: _Ctx, group: str | None, shown: list[dict], log: bool
         qs.append(_triage(ctx, shown))
     elif group == "release":
         qs += [_release(ctx, i) for i in shown]
-    if state.get("unavailable"):
-        qs.append(_unavailable(ctx, state))
+    # A source that failed or timed out is a note on the screen, never a question of its own: a "Try again" round cost
+    # minutes when GitHub was slow, while the questions of what could be read stay as they are (j41).
     return qs
 
 
