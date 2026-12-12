@@ -35,6 +35,7 @@ WAIT_COMMANDS: tuple[tuple[str, ...], ...] = (
     ("component", "ship", "wait"), ("system", "wait"), ("cluster", "wait"),
     ("dispatch", "wait"), ("component", "release", "wait"), ("component", "release", "gates"), ("system", "ship", "land"),
     ("system", "ship", "wait"), ("system", "release", "wait"),
+    ("quiet", "test-fast"),   # #1414: the platform's full run outlasts one foreground command; a hung test still stops it
 )
 _NEXT = ("system", "ship", "next")
 

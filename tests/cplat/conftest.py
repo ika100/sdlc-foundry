@@ -326,6 +326,7 @@ def no_plugin_check(monkeypatch):
 def no_longer_give_up_cap(monkeypatch):
     """A longer `cplat quiet` cap of the developer's shell never reaches a test: tests lower the cap through the module."""
     monkeypatch.delenv("CPLAT_QUIET_GIVE_UP_SECONDS", raising=False)
+    monkeypatch.delenv("CPLAT_WAIT_CHILD", raising=False)   # a test run detached by `cplat headless` (#1414) has it set
 
 
 @pytest.fixture(autouse=True)
