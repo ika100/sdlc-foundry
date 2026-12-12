@@ -45,8 +45,19 @@ FIX_RENDER_APP = "run `devbox run render` and check that applications/<system>/s
 FIX_RENDER_CLUSTER = "run `devbox run render` and check cluster.yaml"
 FIX_SECRETS = "commit at least one file that the scan does not exclude (`git add`)"
 
-SECRET_FLAGS = ("--baseline .secrets.baseline.json --exclude-files 'copier-answers|contract/.*[.]json' "   # #389: the answers file, #958: the platform plan contracts
-                "--disable-filter detect_secrets.filters.gibberish.should_exclude_secret")
+SECRET_LOCK = {"service-python": "|\\.lock$", "library-python": "|\\.lock$", "service-go": "|go\\.sum$", "web-nextjs": "|pnpm-lock\\.yaml$",
+               "service-typescript": "|pnpm-lock\\.yaml$", "library-typescript": "|pnpm-lock\\.yaml$",
+               "service-dotnet": "|packages\\.lock\\.json$", "library-dotnet": "|packages\\.lock\\.json$"}
+
+
+def secret_flags(template: str) -> str:
+    """The scanner flags of a template's secrets-scan: #389 the answers file, #958 the platform plan contracts, the lock file the
+    baseline refresh skips too, and the well-known placeholder passwords (journey 41)."""
+    return (f"--baseline .secrets.baseline.json --exclude-files 'copier-answers|contract/.*[.]json{SECRET_LOCK.get(template, '')}' "
+            "--exclude-secrets '^(postgres|password|test|unused|changeme)$' "
+            "--disable-filter detect_secrets.filters.gibberish.should_exclude_secret")
+
+
 # the pathspec of each template's secrets-scan and a file that pathspec excludes
 SECRET_PATHSPEC = {"service-python": "':!*.lock'", "library-python": "':!*.lock'", "service-go": "':!go.sum'",
                    "web-nextjs": "':!pnpm-lock.yaml'", "service-typescript": "':!pnpm-lock.yaml'", "library-typescript": "':!pnpm-lock.yaml'",
