@@ -1,7 +1,7 @@
 ---
 spec_id: 250-prod-resources-exist-before-their-users
 shape: platform
-spec_hash: a3c5c362afec
+spec_hash: 83cd77d6a81e
 summary: "An in-cluster database with a backup in an environment gets its instance, backup bucket and backup chain there without a running consumer (render.py backup_databases, the model the same), resource backup --off refuses on such an instance, and system wait names each app's seconds until healthy on a TIMES line and in the run record"
 tasks:
   - id: t1
