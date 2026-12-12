@@ -1,0 +1,2 @@
+**`/system:set` changes several environments in one PR, and `cplat system wait` takes `--env` more than once (spec 251).** `cplat system set` takes one `--env` group per environment, so one call makes one PR and prints one wait for the environments that run an app; `cplat system wait` takes `--env` more than once under one deadline, and `/system:set` makes one set call and one wait.
+Caused by: unknown
