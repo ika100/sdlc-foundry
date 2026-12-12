@@ -83,7 +83,7 @@ The operations engine named below is a separate project, not part of this repo. 
 - **`/component:build`**: after spec approval, red tests, coders, QA and verification run on their own. It escalates with a cause, a decision with suggested answers, and stops at the PR.
 - **`/component:ship`, `/system:ship`**: after spec approval, plan, build, PR, **merge on green CI** and wait for dev. Approval is set in advance (spec approval, `--no-merge`). `/system:ship` answers a repo's `decision` escalations itself with the suggested answer.
 - **`/component:fix`**: a small change through coder, quality and tester, without a spec.
-- **`/component:release`, `/system:release`**: once started, they tag, merge the follow-up PR and close linked issues on their own. They stop only when a gate fails.
+- **`/component:release`, `/system:release`**: once started, they tag, merge the follow-up PR and close linked issues on their own. `/system:release` tags and closes linked issues. Its follow-up PRs merge in the background (`cplat next` names one that does not). They stop only when a gate fails.
 - **`/platform:release`, `/issue:report`**: ask before the consequential step (merge and tag; sending the issue).
 - **`/platform:fleet`**: after a dry-run preview and the person's go-ahead, it opens one update PR per repo and merges the routine ones on green CI.
 - **The dispatcher** (`cplat dispatch`, [the dispatcher](dispatch.md)) picks work, starts runs and merges within a committed policy. People triage issues, approve specs and answer decisions in an inbox. A triaged fix needs no further approval, so the triage is the approval in advance. With `gates.approve_specs: self`, triage is the only human step left, which comes close to L5.

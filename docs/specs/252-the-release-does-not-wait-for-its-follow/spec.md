@@ -1,7 +1,7 @@
 ---
 spec_id: 252-the-release-does-not-wait-for-its-follow
 title: The release does not wait for its follow-up PRs
-status: approved
+status: done
 priority: P1
 shape: platform
 ---
@@ -30,7 +30,7 @@ The criteria describe option A, the recommended answer to the open question.
 - **AC-252.2** Given every component reached its follow-up and issues steps, when `cplat system release wait` reports, then it ends `DONE:` without waiting for the follow-up PRs, and the head line says how many follow-up PRs are still merging (`DONE: system taskboard released 2 component(s), skipped 0; 2 follow-up PR(s) merge in the background`). In a recorded journey without network retries, `release wait` ends within 30 s of the last `wait-tag` step (journey 41: 2.3 min).
 - **AC-252.3** Given the result table, when it is printed, then the Follow-up PR cell reads `#6 merged` only when GitHub reports the PR merged at that moment, `#6 merging (log <path>)` while its waiter runs, and `#6 not merged: <the waiter's last result line> <url>` when the waiter ended without a merge. A merged state is never shown from the driver's record alone (keeps #1384's honest cell).
 - **AC-252.4** Given a follow-up waiter ended without a merge (a red check, a conflict it could not settle, or a waiter that died), when `cplat next` runs in the gitops-app repo or in that component's repo, then it shows one stopped item `release follow-up <url> not merged: <reason>` whose choice runs `cplat pr wait <url> --merge -R <repo>` again; a merged follow-up shows nothing.
-- **AC-252.5** Given a component whose previous follow-up PR is still open, when `cplat system release` starts a new release, then that component is skipped with the reason `follow-up PR <url> of <version> is not merged yet`, so two CHANGELOG PRs never race. (guard)
+- **AC-252.5** Given a component whose previous follow-up PR is still open, when `cplat system release` starts a new release, then that component is skipped with the reason `follow-up PR <url> of <version> is not merged yet`, so two CHANGELOG PRs never race.
 - **AC-252.6** Given a follow-up PR that could not be opened (push or `gh pr create` failed), when the driver ends, then the component is stopped at `follow-up` as today, and `release wait` ends `STOPPED:` naming it. (guard)
 - **AC-252.7** Given `/system:release`, when `release wait` ends `DONE:` with follow-up PRs still merging, then the coordinator prints the result and hands over with `cplat next` without waiting for them.
 
@@ -57,3 +57,5 @@ None. Decided by the user on 2026-12-12: A, a detached `cplat pr wait --merge` p
 - 2026-12-12 created
 - 2026-12-12 priority P1 given by you
 - 2026-12-12 approved
+- 2026-12-12 building
+- 2026-12-12 done
