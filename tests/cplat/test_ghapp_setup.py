@@ -10,12 +10,15 @@ import re
 import shutil
 import subprocess
 import time
+import urllib.error
 import urllib.request
 import zlib
 
 import pytest
 
 import support_242 as s
+
+REAL_WAIT = s.mod("ghapp_setup").wait_code
 from support_242 import APP_ID, FakeGH, GITOPS, INSTALLATION_ID, OWNER, SLUG
 
 SERVICES = ("acme/shop-api", "acme/shop-web")
@@ -225,6 +228,33 @@ def test_the_manifest_asks_for_a_private_app_with_exactly_the_four_permissions(w
     assert manifest["default_permissions"] == {"contents": "write", "pull_requests": "write", "issues": "write", "metadata": "read"}
     assert re.fullmatch(r"http://(127\.0\.0\.1|localhost):\d+/callback", manifest["redirect_url"])
     assert action.startswith("https://github.com/organizations/acme/settings/apps/new")
+
+
+def test_the_callback_takes_the_code_only_with_this_runs_state(w):
+    """Review of #1423: a callback without the run's state (another local process) is refused and the run keeps waiting."""
+    setup = s.mod("ghapp_setup")
+    w.mp.setattr(setup, "wait_code", REAL_WAIT)
+    refused: list[int] = []
+
+    def browser(url):
+        w._open_browser(url)
+        if not url.startswith("http://127.0.0.1"):
+            return
+        _, action = w.manifest()
+        state = re.search(r"[?&]state=([^&]+)", action)[1]
+        for query in ("code=forged", "state=&code=forged", "state=wrong&code=forged", f"state={state}x&code=forged"):
+            try:
+                urllib.request.urlopen(f"{url}callback?{query}", timeout=5)
+            except urllib.error.HTTPError as e:
+                refused.append(e.code)
+        assert urllib.request.urlopen(f"{url}callback?state={state}&code=manifest-code-1", timeout=5).status == 200
+
+    w.mp.setattr(setup, "open_browser", browser)
+    code, out, err = w.setup()
+    assert code == 0, out + err
+    assert refused == [400, 400, 400, 400]
+    assert w.fake.converted == ["manifest-code-1"]
+    assert err.count("refused a callback") == 4
 
 
 def test_a_user_account_creates_the_app_in_its_own_settings(tmp_path, monkeypatch, capsys):  # AC-242.1

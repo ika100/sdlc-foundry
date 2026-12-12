@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hmac
 import html
 import http.server
 import json
@@ -73,13 +74,20 @@ def _page(manifest: dict, action: str) -> str:
             "<script>document.getElementById('f').submit()</script></body></html>")
 
 
-def _handler(page: str) -> type[http.server.BaseHTTPRequestHandler]:
+def _handler(page: str, state: str = "") -> type[http.server.BaseHTTPRequestHandler]:
+    """The local server: `/` serves the manifest page, `/callback` takes the manifest code. A callback whose `state` is not this
+    run's is refused (HTTP 400) and the run keeps waiting, so another local process cannot hand in its own manifest code."""
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802
             url = urlparse(self.path)
             if url.path == "/callback":
                 query = parse_qs(url.query)
-                CODES.put(((query.get("state") or [""])[0], (query.get("code") or [""])[0]))
+                got = (query.get("state") or [""])[0]
+                if not state or not hmac.compare_digest(got.encode(), state.encode()):
+                    print("app: refused a callback without this run's state; still waiting for GitHub's", file=sys.stderr, flush=True)
+                    self.send_error(400, "This callback does not carry the state of this setup run; it was ignored.")
+                    return
+                CODES.put((got, (query.get("code") or [""])[0]))
                 body = "<html><body>The GitHub App is created. You can close this tab.</body></html>"
             elif url.path == "/":
                 body = page
@@ -133,7 +141,7 @@ def _create_app(ctx: Ctx) -> ghapp.StoredApp:
                 "redirect_url": f"http://127.0.0.1:{port}/callback", "default_permissions": ghapp.APP_PERMISSIONS}
     base = ("https://github.com/settings/apps/new" if ctx.kind == "User"
             else f"https://github.com/organizations/{ctx.owner}/settings/apps/new")
-    server.RequestHandlerClass = _handler(_page(manifest, f"{base}?state={state}"))
+    server.RequestHandlerClass = _handler(_page(manifest, f"{base}?state={state}"), state)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         open_browser(f"http://127.0.0.1:{port}/")

@@ -1,0 +1,2 @@
+**`cplat platform app setup` takes the manifest code only with its own `state` (#1423).** The local `/callback` server on `127.0.0.1` accepted any request during the 10-minute wait, so another local process could hand in its own manifest code. The callback now compares the run's `state` (constant time); a missing or wrong one gets HTTP 400, a stderr line, and the run keeps waiting for GitHub's.
+Caused by: #1423
