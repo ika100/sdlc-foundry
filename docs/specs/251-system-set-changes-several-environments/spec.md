@@ -1,7 +1,7 @@
 ---
 spec_id: 251-system-set-changes-several-environments
 title: system set changes several environments in one PR
-status: approved
+status: done
 priority: P1
 shape: platform
 ---
@@ -53,3 +53,5 @@ None. Decided by the user on 2026-12-12: A, repeated `--env` groups in one call.
 - 2026-12-12 created
 - 2026-12-12 priority P1 given by you
 - 2026-12-12 approved
+- 2026-12-12 building
+- 2026-12-12 done
