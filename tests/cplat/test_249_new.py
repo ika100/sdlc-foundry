@@ -5,7 +5,8 @@ import pytest
 import yaml
 
 import cplat
-from cluster_fixtures import ORG, stubs
+import newsvc
+from cluster_fixtures import ORG, git, stubs
 
 ESO = ["--operators", "external-secrets"]
 
@@ -19,21 +20,38 @@ def run(*argv, capsys):
     return rc, cap.out, cap.err
 
 
+COPIER_CALLS: list[list[str]] = []
+
+
 def new(tmp_path, monkeypatch, capsys, *args):
     s = stubs(tmp_path, monkeypatch)
     (tmp_path / "out").mkdir(exist_ok=True)
+    COPIER_CALLS.clear()
+    real = newsvc.run
+
+    def spy(cmd, *a, **k):
+        if "copy" in cmd:
+            COPIER_CALLS.append(list(cmd))
+        return real(cmd, *a, **k)
+    monkeypatch.setattr(newsvc, "run", spy)
     rc, out, err = run("new", "demo", "--org", ORG, "--dir", tmp_path / "out", "--skip-tasks", *args, capsys=capsys)
     return s, rc, out, err
 
 
 def cluster_yaml(tmp_path) -> dict:
-    return yaml.safe_load((tmp_path / "out" / "demo" / "cluster.yaml").read_text())
+    """cluster.yaml as the repo's first commit holds it."""
+    repo = tmp_path / "out" / "demo"
+    first = git(repo, "rev-list", "--max-parents=0", "HEAD").split()[0]
+    return yaml.safe_load(git(repo, "show", f"{first}:cluster.yaml"))
 
 
 def test_ac_249_2_the_flags_land_in_the_first_commits_cluster_yaml_and_nothing_is_asked(tmp_path, monkeypatch, capsys):  # AC-249.2
     _, rc, out, err = new(tmp_path, monkeypatch, capsys, *ESO, "--gateway", "infra/edge-gw", "--secret-store", "vault-store",
                           "--pull-secret", "ghcr-read", "--pull-registry", "registry.example.com")
     assert rc == 0, out + err
+    assert len(COPIER_CALLS) == 1 and "--defaults" in COPIER_CALLS[0], "copier runs without questions"
+    answers = [a for a in COPIER_CALLS[0] if "=" in a]
+    assert any(a.endswith("gateway=infra/edge-gw") for a in answers) and any(a.endswith("pull_secret=ghcr-read") for a in answers)
     doc = cluster_yaml(tmp_path)
     assert doc.get("gateway") == {"name": "edge-gw", "namespace": "infra"}
     assert doc.get("secretStore") == {"name": "vault-store"}

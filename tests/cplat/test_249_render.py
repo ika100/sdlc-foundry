@@ -213,10 +213,19 @@ def test_ac_249_5_the_reconciler_runs_on_the_platforms_pinned_image(repo):  # AC
     assert docs["CronJob"]["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]["image"] == image
 
 
-def test_ac_249_5_no_credential_value_is_rendered(repo):  # AC-249.5
-    render_clusters(repo, multi(operators=OPS, pullSecret=PULL))
-    text = (repo / "rendered" / LOCAL / "operators" / "pull-secret.yaml").read_text()
-    assert "ghp_" not in text and "gh-token" not in text
+def test_ac_249_5_no_credential_value_is_rendered_printed_or_read(repo, monkeypatch):  # AC-249.5
+    dummy = "ghp_dummyTokenValue0123456789"
+    monkeypatch.setenv("PULL_TOKEN", dummy)
+    monkeypatch.setenv("GH_TOKEN", dummy)
+    p = run_render(repo, multi(operators=OPS, pullSecret=PULL))
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert (repo / "rendered" / LOCAL / "operators" / "pull-secret.yaml").is_file()
+    second = render(repo, None)
+    checked = script(repo, "render.py", "--check")
+    checked_systems = script(repo, "check.py")
+    for out in (p, second, checked, checked_systems):
+        assert dummy not in out.stdout + out.stderr
+    assert not [k for k, v in rendered(repo).items() if dummy in v]
 
 
 def test_ac_249_5_removing_the_pull_secret_removes_the_file_and_restores_the_placeholder(repo):  # AC-249.5
@@ -264,6 +273,21 @@ def test_ac_249_8_without_the_keys_no_pull_secret_file_and_no_external_record_ap
         assert "operators/pull-secret.yaml" not in files and "external.yaml" not in files
     p = render(repo, None)
     assert stdout_lines(p)[-1] == "rendered (0 file(s) changed)" and not [ln for ln in stdout_lines(p) if ln.startswith("EXCEPTION")]
+
+
+def test_ac_249_8_the_tree_of_a_repo_without_the_keys_is_the_one_recorded_by_the_125_layout(repo):  # AC-249.8
+    out = render_ok(repo, base(operators=OPS, systems={"todo": {"repo": "acme/todo-gitops"}}))
+    assert sorted(out) == ["rendered/kustomization.yaml", "rendered/operators-root.yaml", "rendered/operators/cloudnative-pg.yaml",
+                           "rendered/operators/external-secrets.yaml", "rendered/operators/secret-store.yaml", "rendered/systems-root.yaml",
+                           "rendered/systems/todo.yaml"]
+    assert yaml.safe_load(out["rendered/kustomization.yaml"])["resources"] == [
+        "operators-root.yaml", "systems-root.yaml", "operators/cloudnative-pg.yaml", "operators/external-secrets.yaml",
+        "operators/secret-store.yaml", "systems/todo.yaml"]
+    for op in ("cloudnative-pg", "external-secrets"):
+        doc = yaml.safe_load(out[f"rendered/operators/{op}.yaml"])
+        assert doc["kind"] == "Application" and doc["metadata"]["name"] == f"operator-{op}"
+    again = render_ok(repo, base(operators=OPS, systems={"todo": {"repo": "acme/todo-gitops"}}))
+    assert again == out, "a second render is byte-identical"
 
 
 def test_ac_249_8_a_repo_without_clusters_and_without_the_keys_keeps_its_placeholder(repo):  # AC-249.8

@@ -83,6 +83,21 @@ def test_ac_249_3_an_environment_without_an_exposed_component_is_not_compared(wo
     assert "todo (staging)" not in out, "staging exposes nothing, so its gateway is never compared"
 
 
+def test_ac_249_3_an_exposed_external_component_does_not_trigger_the_gateway_comparison(world):  # AC-249.3
+    from support_228 import kust_comp
+    repo, s = world
+    doc = exposed_doc()
+    doc["components"]["api"].pop("expose")
+    doc["components"]["ai-ops"] = kust_comp(namespace="ai-ops") | {"expose": True}
+    split_repo(s["fixtures"], doc)
+    register(repo, todo(), multi(operators=OPS, systems=todo(), gateway=GW))
+    p, out = check(repo)
+    assert not [e for e in errors(out) if "gateway" in e], out
+    doc["components"]["api"]["expose"] = True      # the same system with an exposed own component is compared
+    split_repo(s["fixtures"], doc)
+    assert [e for e in errors(check(repo)[1]) if "gateway" in e], "a non-external exposed component is compared"
+
+
 def test_ac_249_3_a_repo_with_one_cluster_compares_every_exposed_environment_with_it(world):  # AC-249.3
     repo, s = world
     system_repo(s["fixtures"], ALPHA, exposed_doc("alpha", cluster_keys=None))

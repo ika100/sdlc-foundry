@@ -295,6 +295,15 @@ def test_ac_249_5_an_api_error_in_one_namespace_is_one_line_and_the_run_goes_on(
     assert lines == ["ERROR: a-ns: 500 Internal Server Error", "ATTACHED: b-ns"]
 
 
+def test_ac_249_5_secrets_are_requested_as_metadata_only():  # AC-249.5
+    script = pull_secret_module().SCRIPT
+    assert "application/json;as=PartialObjectMetadataList;g=meta.k8s.io;v=v1" in script, "the Accept header of a metadata-only read"
+    api = Api([namespace("todo-dev")], secrets={"todo-dev": {"labels": MARKER}})
+    drive(api)
+    secret_paths = [p for p in api.paths if "/secrets" in p]
+    assert secret_paths and all(p.rstrip("/").endswith(("/secrets/ghcr-pull", "/secrets")) for p in secret_paths)
+
+
 def test_ac_249_5_the_script_prints_and_patches_no_secret_data():  # AC-249.5
     api = Api([namespace("todo-staging"), namespace("todo-dev")],
               secrets={"todo-staging": {"labels": {}}, "todo-dev": {"labels": MARKER}}, pods={"todo-dev": [waiting("api-1")]})

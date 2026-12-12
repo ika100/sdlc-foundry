@@ -4,7 +4,9 @@ token written only into the default local secret store, and one line when no pul
 Contract: design.md section 5. k3d, docker, helm, curl, gh and kubectl are PATH stubs that log their arguments, so the test reads the
 calls and never needs a cluster."""
 import re
+import sys
 
+from waiting import with_prelude
 import pytest
 
 from cluster_fixtures import ORG, base, cluster_repo, render_ok, script, soft, stubs, sys_doc, system_repo
@@ -15,11 +17,28 @@ ENV = {"LOCAL_HTTP_PORT": "8098", "STUB_PORT": "8098", "PULL_TOKEN": TOKEN}
 ALPHA = f"{ORG}/alpha-gitops"
 
 
+RECORD = '''#!{py}
+import os, sys
+for a in sys.argv[1:]:
+    if a.startswith("--from-file=token="):
+        with open(os.environ["TOKEN_LOG"], "a") as f:
+            f.write(open(a.split("=", 2)[2]).read() + "\\n")
+os.execv("{base}", ["{base}", *sys.argv[1:]])
+'''
+
+
 @pytest.fixture()
 def world(shared_renders, tmp_path, monkeypatch):
     repo = cluster_repo(shared_renders, tmp_path)
     s = stubs(tmp_path, monkeypatch, extra=("k3d", "docker", "helm", "curl"))
     system_repo(s["fixtures"], ALPHA, sys_doc("alpha"))
+    kubectl = s["bin"] / "kubectl"      # records what the --from-file=token= argument holds, then behaves as the stub
+    base = s["bin"] / "kubectl-base"
+    base.write_text(kubectl.read_text())
+    base.chmod(0o755)
+    kubectl.write_text(with_prelude(RECORD.replace("{py}", sys.executable).replace("{base}", str(base))))
+    s["tokens"] = tmp_path / "tokens.log"
+    monkeypatch.setenv("TOKEN_LOG", str(s["tokens"]))
     return repo, s
 
 
@@ -69,6 +88,7 @@ def test_ac_249_7_the_token_is_never_printed_nor_passed_as_an_argument(world):  
     assert TOKEN not in out, "never printed"
     assert TOKEN not in s["kube_log"].read_text(), "kubectl gets it through a process substitution, not an argument"
     assert "--from-literal=token" not in s["kube_log"].read_text()
+    assert (s["tokens"].read_text() if s["tokens"].exists() else "").split() == [TOKEN], "the --from-file=token= file holds PULL_TOKEN"
 
 
 def test_ac_249_7_the_local_store_is_written_before_the_bootstrap(world):  # AC-249.7
