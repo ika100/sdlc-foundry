@@ -551,7 +551,9 @@ def test_ac_098_10_the_step_gets_the_body_and_the_token_through_env():
     step = next(s for s in quality_steps() if s.get("run") == "devbox run service-crds")
     assert step["env"]["PR_BODY"] == "${{ github.event.pull_request.body }}"
     # the workflow's own token reads public component repos when the secret is not set (journey 5)
-    assert step["env"]["SERVICE_REPOS_READ_TOKEN"] == "${{ secrets.SERVICE_REPOS_READ_TOKEN || github.token }}"
+    # spec 242: the App token first, then the secret, then the workflow token
+    assert step["env"]["SERVICE_REPOS_READ_TOKEN"] == (
+        "${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.SERVICE_REPOS_READ_TOKEN || github.token }}")
     assert set(step["env"]) == {"PR_BODY", "SERVICE_REPOS_READ_TOKEN"}
     assert "github.event.pull_request.body" not in step["run"]
 

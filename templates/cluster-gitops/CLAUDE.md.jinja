@@ -41,7 +41,7 @@ Everything marked GENERATED is derived from `cluster.yaml` by `devbox run render
 
 ## Secrets
 
-CI's `check` job reads the system repos with the repository secret `SYSTEMS_TOKEN` (fine-grained token, Contents: read on every registered system repo): `gh secret set SYSTEMS_TOKEN -R {{ github_org }}/{{ project_name }}`. Never put secret values in this repo.
+CI's `check` job reads the system repos with a GitHub App: run `cplat platform app setup`, then set the variable `PLATFORM_APP_ID` and the secret `PLATFORM_APP_PRIVATE_KEY` in this repo. Alternative: the repository secret `SYSTEMS_TOKEN` (fine-grained token, Contents: read on every registered system repo): `gh secret set SYSTEMS_TOKEN -R {{ github_org }}/{{ project_name }}`. Never put secret values in this repo.
 
 ## Specs
 

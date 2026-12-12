@@ -46,8 +46,7 @@ def test_the_workflow_runs_every_15_minutes_and_can_be_started_by_hand():
 def test_the_poll_runs_the_devbox_recipe_with_the_tokens_it_needs():
     """AC-092.1: the poll step runs `devbox run alert-poll` with the workflow token, ALERTS_TOKEN and the dry-run switch."""
     wf = workflow()
-    (poll,) = [s for s in wf["jobs"]["poll"]["steps"] if s.get("run")]
-    assert poll["run"].strip() == "devbox run alert-poll"
+    (poll,) = [s for s in wf["jobs"]["poll"]["steps"] if s.get("run", "").strip() == "devbox run alert-poll"]
     assert {"GH_TOKEN", "ALERTS_TOKEN", "ALERTS_QUERY_AUTHORIZATION", "ALERTS_PROMETHEUS_URL", "ALERTS_DRY_RUN"} <= set(poll["env"])
     assert wf["permissions"]["issues"] == "write" and wf["permissions"]["actions"] == "read"
 

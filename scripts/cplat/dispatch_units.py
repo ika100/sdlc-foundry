@@ -264,7 +264,14 @@ def spawn(unit: dict, policy) -> int:   # tests replace this
     if unit.get("run_id"):
         env["CPLAT_RUN_PARENT"] = unit["run_id"]       # readiness counts the unit's own runs by the parent chain
     cmd = task_cmd(unit, unit.get("repo") or wt) if unit["kind"] == "task" else headless_cmd(unit, policy)
-    return _detach(cmd, wt, env, Path(unit["log"]))
+    return _detach(cmd, wt, _app_env(Path(wt), unit, env), Path(unit["log"]))
+
+
+def _app_env(repo: Path, unit: dict, env: dict[str, str]) -> dict[str, str]:
+    """Spec 242: the unit's env with the GitHub App's token plumbing when its owner's key is stored on this host."""
+    import dispatch_app
+    found = core.origin_remote(repo)
+    return dispatch_app.unit_env(repo, found[1], unit, env) if found else env
 
 
 def spawn_land(repo: Path, unit: dict) -> int:   # tests replace this
@@ -272,6 +279,7 @@ def spawn_land(repo: Path, unit: dict) -> int:   # tests replace this
     env = {**os.environ}
     if unit.get("run_id"):
         env["CPLAT_RUN_PARENT"] = unit["run_id"]
+    env = _app_env(repo, unit, env)
     cmd = [*cplat_cmd(), "dispatch", "land", unit["unit"], "--repo", str(repo)]
     return _detach(cmd, repo, env, Path(unit["log"]))
 

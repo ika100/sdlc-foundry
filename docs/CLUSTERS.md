@@ -14,7 +14,7 @@ See [the domain model](DOMAIN-MODEL.md) and [ADR-060](adr/060-a-cluster-repo-own
    - Add `metrics-server` only on a cluster that serves no CPU and memory metrics, where `cpu` or `memory` scaling needs it (the system's `resource_metrics: install`).
    - Add `secretStore` only if you do not want the default `platform-secrets` store.
    - Run `devbox run render` and commit the result under `rendered/`.
-3. Let CI read the systems: `gh secret set SYSTEMS_TOKEN -R <org>/<name>`, a fine-grained token with Contents: read on the system repos.
+3. Let CI read the systems: run `cplat platform app setup` ([guide](unattended-delivery.md#one-github-app-instead-of-personal-tokens)), then set the variable `PLATFORM_APP_ID` and the secret `PLATFORM_APP_PRIVATE_KEY` in the repo. Alternative: `gh secret set SYSTEMS_TOKEN -R <org>/<name>`, a fine-grained token with Contents: read on the system repos.
 4. Bootstrap once per cluster: `KUBE_CONTEXT=<ctx> REPO_TOKEN=<read-only token> devbox run bootstrap`. Locally, run `devbox run cluster-up`; it prints the `kubectl` and `k9s` commands to look at Argo CD.
 
 ## Install a system

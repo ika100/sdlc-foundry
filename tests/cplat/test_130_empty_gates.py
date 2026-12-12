@@ -18,9 +18,9 @@ import yaml
 
 import core
 import release_support
-from gates130_support import (COVERED, EXCLUDED_FILE, FIX_TESTS, GATE_SOURCE, GITOPS_TEMPLATES, ROOT, SECRET_FLAGS,
-                              SECRET_PATHSPEC, TEMPLATES, TEST_TEMPLATES, clean_env, make_stubs, nothing_lines, recipe_of,
-                              recipes, render_line, rendered_repo, run_sh, secrets_line, no_tests_line, validate_line)
+from gates130_support import (COVERED, EXCLUDED_FILE, FIX_TESTS, GATE_SOURCE, GITOPS_TEMPLATES, ROOT, SECRET_PATHSPEC,
+                              TEMPLATES, TEST_TEMPLATES, clean_env, make_stubs, nothing_lines, recipe_of,
+                              recipes, render_line, rendered_repo, run_sh, secret_flags, secrets_line, no_tests_line, validate_line)
 
 ALL_TEMPLATES = list(COVERED)
 PYTHON = ["service-python", "library-python"]
@@ -356,13 +356,14 @@ def test_secrets_scan_with_files_runs_the_scanner_and_passes_ac_130_10(world, te
 @pytest.mark.parametrize("template", ALL_TEMPLATES)
 def test_the_secrets_scan_recipe_keeps_the_scanner_flags_literally_ac_130_10(template):  # AC-130.10
     text = _template_recipe(template, "secrets-scan")
+    flags = secret_flags(template)
     assert text.startswith("bash scripts/gate.sh files secrets-scan "), text
-    assert f"| xargs -0 detect-secrets-hook {SECRET_FLAGS}" in text
+    assert f"| xargs -0 detect-secrets-hook {flags}" in text
     spec = SECRET_PATHSPEC.get(template)
     if spec:
-        assert text == (f"bash scripts/gate.sh files secrets-scan {spec} && git ls-files -z {spec} | xargs -0 detect-secrets-hook {SECRET_FLAGS}")
+        assert text == (f"bash scripts/gate.sh files secrets-scan {spec} && git ls-files -z {spec} | xargs -0 detect-secrets-hook {flags}")
     else:
-        assert re.fullmatch(rf"bash scripts/gate\.sh files secrets-scan \. && git ls-files -z( \.)? \| xargs -0 detect-secrets-hook {re.escape(SECRET_FLAGS)}",
+        assert re.fullmatch(rf"bash scripts/gate\.sh files secrets-scan \. && git ls-files -z( \.)? \| xargs -0 detect-secrets-hook {re.escape(flags)}",
                             text), text
 
 

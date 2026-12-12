@@ -134,7 +134,7 @@ def test_next_json_returns_within_the_deadline_and_lists_the_silent_source_ac_20
     assert named and named[0]["error"] == f"no answer within {SOURCE} s"
     assert kinds <= set(named[0]["kinds"])
     assert "Nothing is waiting" not in doc["screen"]
-    assert doc["questions"][-1]["options"][0]["label"] == "Try again"
+    assert all(q["id"] != "unavailable" for q in doc["questions"])             # j41: a note, never a question
     assert exits == [0]                                                         # the abandoned call may not hold the process
 
 
@@ -273,3 +273,33 @@ def test_a_program_that_reads_its_input_does_not_hold_next_ac_203_6(tmp_path):  
         os.close(master)
     assert proc.returncode == 0, err
     assert json.loads(out)["schema"] == 1
+
+
+# ---------------- j41: a GitHub source that fails or is slow is a note, never a "Try again" question ----------------
+
+def _options(doc):
+    return [o for q in doc["questions"] for o in q["options"]]
+
+
+def test_a_slow_github_shows_the_local_state_with_a_note_and_no_try_again_j41(world, capsys, monkeypatch, gate, short, exits):
+    world.running("189-x", "build")
+    hang_github(monkeypatch, gate, world)
+    rc, out, elapsed = timed(world, capsys, "--json")
+    doc = json.loads(out)
+    assert rc == 0 and elapsed < LIMIT and exits == [0]
+    assert [r["what"] for r in doc["running"]] == ["spec 189"]                  # the local run records are shown
+    flat = " ".join(doc["screen"].split())
+    assert "Could not read GitHub within" in flat and "try again" not in flat.lower()
+    assert not any(o["id"] == "try-again" for o in _options(doc))
+
+
+def test_a_failing_github_keeps_the_questions_of_the_local_state_j41(world, capsys):
+    world.stuck(500)                                                            # a stop read from the local run queue files
+    world.gh_fail = "gh: HTTP 502: Bad Gateway"
+    rc, out = world.next(capsys, "--json")
+    doc = json.loads(out)
+    assert rc == 0 and [u["source"] for u in doc["unavailable"]] == ["github"]
+    assert doc["questions"] and doc["questions"][0]["id"] == "stuck:o/n:500"
+    assert not any(o["id"] == "try-again" and "sources" in o["description"] for o in _options(doc))
+    assert all(q["id"] != "unavailable" for q in doc["questions"])
+    assert "Could not read GitHub" in " ".join(doc["screen"].split())

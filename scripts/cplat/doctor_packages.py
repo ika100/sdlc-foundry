@@ -6,7 +6,19 @@ import shutil
 from pathlib import Path
 
 NAME = "secret PACKAGES_READ_TOKEN"
-_WHEEL_URL = re.compile(r"https://github\.com/([\w.-]+)/([\w.-]+)/releases/download/")
+# A private library is read as a release asset or, the form its template documents for private repos, as `git+https://...@<tag>`;
+# both give owner/repo. Only the git form works with a token: github.com refuses tokens on private releases/download URLs
+# (spec 242's check, 2026-12-12), while git over https takes one from ~/.netrc.
+_WHEEL_URL = re.compile(r"(git\+)?https://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?(?(1)(?=[@#\"'\s]|$)|/releases/download/)")
+
+
+# a GitHub Packages registry named as a host (scheme-relative `//npm.pkg.github.com/` in .npmrc, or https://...)
+_GH_REGISTRY = re.compile(r"(?:^|[/\s\"'=@])(?:maven|npm|nuget)\.pkg\.github\.com(?=[/:\s\"'<]|$)", re.MULTILINE)
+
+
+def wheel_sources(text: str) -> list[tuple[str, str]]:
+    """(owner, repo) of every private-library source in a pyproject text, in order, with repeats."""
+    return [(m.group(2), m.group(3)) for m in _WHEEL_URL.finditer(text)]
 
 
 def _npm_scope(repo: Path, owner: str) -> bool:
@@ -27,8 +39,8 @@ def _private_wheel_repos(repo: Path) -> list[str]:
     if not pyproject.is_file():
         return []
     seen: list[str] = []
-    for m in _WHEEL_URL.finditer(pyproject.read_text()):
-        slug = f"{m.group(1)}/{m.group(2)}"
+    for o, r in wheel_sources(pyproject.read_text()):
+        slug = f"{o}/{r}"
         if slug not in seen:
             seen.append(slug)
     # a repo this login cannot read is private to it: anything but a plain `false` counts as private
@@ -68,3 +80,21 @@ def check_packages_token(repo: Path) -> list[dict]:
     if "PACKAGES_READ_TOKEN" in names:
         return [check(OK, NAME, f"set: CI and the image build can read {joined}")]
     return [check(FAIL, NAME, f"not set: CI and the image build cannot install {joined}", fix)]
+
+
+def wheels_only(repo: Path, owner: str) -> bool:
+    """Spec 242: the repo reads private release-asset wheels of `owner` and no GitHub Packages registry (no network)."""
+    import appship_preflight
+    pyproject = repo / "pyproject.toml"
+    if not pyproject.is_file() or not any(o.lower() == owner.lower() for o, _ in wheel_sources(pyproject.read_text())):
+        return False
+    if _npm_scope(repo, owner):
+        return False
+    for name in appship_preflight.BUILD_FILES:
+        try:
+            text = (repo / name).read_text()
+        except OSError:
+            continue
+        if _GH_REGISTRY.search(text):
+            return False
+    return True

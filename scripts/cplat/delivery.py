@@ -18,7 +18,8 @@ def report(scope: str, repo_dir: Path, host: str, slug: str, env: Mapping[str, s
     """The delivery lines of `scope` (`repo` | `run-store`); none when the environment holds no `DELIVERED_*` variable."""
     if not any(k.startswith(PREFIX) for k in env):
         return []
-    needs = secret_needs.run_store_needs() if scope == "run-store" else secret_needs.needed(repo_dir, host, slug)
+    app = any(str(env.get(PREFIX + n, "")).strip().lower() == "true" for n in secret_needs.APP_NEEDS)
+    needs = secret_needs.run_store_needs() if scope == "run-store" else secret_needs.needed(repo_dir, host, slug, app=app)
     lines: list[str] = []
     for need in needs:
         key = PREFIX + need.name
@@ -33,7 +34,7 @@ def report(scope: str, repo_dir: Path, host: str, slug: str, env: Mapping[str, s
 
 def parse_log(text: str) -> dict[str, str]:
     """NAME -> `delivered` | `not delivered` from a run log (job, step and timestamp prefixes allowed); the last line wins."""
-    known = set(secret_needs.REPO_NEEDS) | set(secret_needs.RUN_STORE_NEEDS)
+    known = set(secret_needs.REPO_NEEDS) | set(secret_needs.RUN_STORE_NEEDS) | set(secret_needs.APP_NEEDS)
     found: dict[str, str] = {}
     for ln in text.splitlines():
         m = _LINE.search(ln)
