@@ -6,6 +6,45 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.40.0] - 2026-12-12
+
+### Added
+
+**CI and the dispatcher authenticate with a GitHub App instead of personal tokens (#242).** `cplat platform app setup` creates the App once; it replaces `GITOPS_TOKEN`, `SERVICE_REPOS_READ_TOKEN`, `ALERTS_TOKEN`, `SYSTEMS_TOKEN` and, for private release-asset wheels, `PACKAGES_READ_TOKEN`. GitHub Packages registries (npm, Maven, NuGet) keep `PACKAGES_READ_TOKEN`. Dispatched runs get a short-lived token limited to their repo and gitops-app; a unit push that changes `.github/workflows` is refused. **Action:** run `cplat platform app setup`, set the variable `PLATFORM_APP_ID` and the secret `PLATFORM_APP_PRIVATE_KEY` in each repo, run `/platform:update` in consumer repos, then delete the old secrets that `cplat platform doctor` warns about with `gh secret delete`. The token path keeps working until then.
+
+**`/system:set` changes several environments in one PR, and `cplat system wait` takes `--env` more than once (spec 251).** `cplat system set` takes one `--env` group per environment, so one call makes one PR and prints one wait for the environments that run an app; `cplat system wait` takes `--env` more than once under one deadline, and `/system:set` makes one set call and one wait.
+Caused by: unknown
+
+### Changed
+
+**`cplat next` no longer asks "Try again?" when GitHub fails or is slow (#1428).** A GitHub source that failed or missed its 20 s limit added a "Could not read GitHub. Try again?" question, and `Your part` said to check what is missing; in journey 41 two such rounds after the release cost 2.6 minutes. The screen now shows what the local state and the other sources gave, with one line naming what could not be read, keeps the questions of what was read (a running build's watch question too), never says "Nothing is waiting", and exits 0; the next call reads GitHub again. The sources were already read in parallel and the 60 s total limit stays.
+
+**The build's mutation check runs while the reviewer reviews, not after it (#1429).** In journey 41 phase 4 ran the reviewer (1.6 min) and then `cplat spec mutate` (1.5 min) one after the other. `/component:build` now starts `cplat spec mutate <id> --start` before it spawns the reviewer: a detached run mutates a temporary git worktree of HEAD, so the files the reviewer reads are never mutated, and saves its result in the git dir. `cplat spec mutate <id> --write` after the review waits for that run and writes its result into verification.md (then the secrets scan, as before); when there is none, or a fix round committed since, it runs in place as before. The check stays report only with the same budget. Update the plugins (`/plugin marketplace update`).
+
+**A database backup now brings its database up in that environment before any component runs there (spec 250).** Until now a `backup` on an in-cluster database rendered nothing in an environment where no component used the database, so prod got its database and backup chain only with the promotion. The backup PR now renders the database instance, its backup bucket and the backup chain in that environment, byte for byte what a running consumer gets, so the promotion waits only for components. `cplat resource backup <db> --env <env> --off` is refused on an instance that exists only because of its backup, because the stateful addons are never pruned and the database would keep running unmanaged. `cplat system wait` and `cplat cluster wait` print a `TIMES:` line after the verdict with the seconds each app took to become healthy, and the run record's wait entry keeps them as `apps`. No migration: an existing system with a backup on a database no component uses in that environment gets the database on its next render. See the [backup guide](BACKUP-AND-RESTORE.md).
+
+**`cplat system release wait` ends once tags, images and issues are done, and each follow-up PR merges in the background (#252).** Journey 41 spent 2.3 of 3.9 minutes of a release waiting for the follow-up PRs. The result table now shows `merging (log …)` or `not merged: …` per component, `cplat next` shows a red follow-up with a retry, and a new release skips a component whose follow-up is still open. `/system:release` prints the result and hands over with `cplat next --json` without waiting for or rerunning a follow-up PR itself. Update the plugins (`/plugin marketplace update`).
+
+### Fixed
+
+Under `cplat headless`, `cplat quiet test-fast` now runs detached like the other long waits, and the detached run is capped at one hour instead of 9 minutes, so a platform spec whose change selects the whole suite verifies unattended (#1414).
+Caused by: unknown
+
+**`cplat platform app setup` takes the manifest code only with its own `state` (#1423).** The local `/callback` server on `127.0.0.1` accepted any request during the 10-minute wait, so another local process could hand in its own manifest code. The callback now compares the run's `state` (constant time); a missing or wrong one gets HTTP 400, a stderr line, and the run keeps waiting for GitHub's.
+Caused by: #1423
+
+**A stale empty git `index.lock` no longer stops a build (#1425).** An empty `index.lock` left in a task worktree by a killed git stopped `cplat component build merge` with "Unable to create '…/index.lock': File exists" until a person deleted it; only the dispatcher's own git calls cleared such a lock (#1155). Every git call cplat runs now removes a lock that is empty, older than 60 s and open in no process (`lsof`; without `lsof`, while no git process runs), logs one line and runs the call once more; a non-empty, fresh or held lock stays.
+Caused by: none
+
+**`secrets-baseline` and `secrets-scan` skip the same files, and well-known placeholder passwords no longer count as secrets (#1427).** The baseline refresh scanned the contract files and the answers file that the scan skips, so their hashes came back as new entries on every refresh, and test or local database URLs such as `postgresql://postgres:postgres@localhost/app` failed the scan until the baseline was edited by hand: in journey 41 that cost five extra `validate run`s. Both recipes in every template now pass one `--exclude-files` set and `--exclude-secrets '^(postgres|password|test|unused|changeme)$'`, which drops only a secret that is exactly one of those words, and a refresh keeps the `is_secret` audit marks. **Action:** run `/platform:update` to get the new recipes; the repo's own `.secrets.baseline.json` stays and picks up the filters on its next refresh.
+Caused by: unknown
+
+**`cplat system new` and the gitops repo's CLAUDE.md say to start the local cluster in the background right away (#1431).** The next step read "merge the pull request; then `devbox run cluster-up`", so in journey 41 the coordinator ran the 193-second start in the foreground while the compose and expose PRs could have been merged. The next step now says to start `cluster-up` as a background command at once, merge and expose meanwhile, and wait for it before anything needs the cluster (`/system:ship`, `cplat system wait`, smokes); the gitops template's CLAUDE.md and the quickstart say the same.
+Caused by: none
+
+**`/component:spec` and `/system:spec` cut the spec branch from a freshly fetched `origin/main` (#1433).** The commands ran `git checkout -b` on the local main, which in journey 41 did not yet have a pin PR merged on GitHub 30 seconds earlier, so `cplat spec land` found the spec PR behind main, updated it and waited for its checks a second time. `cplat spec new --branch <prefix>` (also with `--from-plan`) now fetches origin and creates `<prefix><spec_id>` from `origin/<default>` (from HEAD when there is no origin or the fetch fails, and says so); the spec commands use it instead of `git checkout -b`. Update the plugins (`/plugin marketplace update`).
+Caused by: none
+
 ## [5.39.0] - 2026-12-11
 
 ### Added
