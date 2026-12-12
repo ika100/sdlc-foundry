@@ -28,7 +28,16 @@ LONG = ["--env", "staging", "--host", HOST, "--observability", "lgtm", "--env", 
 @pytest.fixture()
 def gitops_app(tmp_path, monkeypatch):
     """gitops5 with its component kept: dev runs an app (api), staging and prod run none."""
-    doc = tiny()
+    return _gitops_app(tmp_path, monkeypatch, tiny())
+
+
+@pytest.fixture()
+def gitops_two_apps(tmp_path, monkeypatch):
+    """Like gitops_app, but api runs in dev and in staging; prod runs none."""
+    return _gitops_app(tmp_path, monkeypatch, tiny(instances={"dev": {}, "staging": {}}))
+
+
+def _gitops_app(tmp_path, monkeypatch, doc):
     d = write_system(tmp_path, "# the shop system (keep this comment)\n" + yaml.safe_dump(doc, sort_keys=False))
     (tmp_path / "scripts").mkdir()
     shutil.copy(RENDER5, tmp_path / "scripts" / "render.py")
@@ -208,6 +217,22 @@ def test_no_app_anywhere_means_no_wait_command_ac_251_5(gitops_app, capsys):  # 
     rc, out, _ = sset(gitops_app, "--env", "staging", "--host", HOST, "--env", "prod", "--host", HOST, "--json", capsys=capsys)
     data = json.loads(out)
     assert rc == 0 and "wait" in data and data["wait"] is None and data.get("no_wait") == ["staging", "prod"]
+
+
+def test_two_app_environments_share_one_wait_command_ac_251_5(gitops_two_apps, capsys):  # AC-251.5
+    m = model.load_dir(gitops_two_apps / APP)
+    assert envwait.runs_apps(m, "staging") is True and envwait.runs_apps(m, "prod") is False
+    rc, out, _ = sset(gitops_two_apps, *LONG, capsys=capsys)
+    assert rc == 0
+    assert "cplat system wait --env staging --env dev --refresh" in out
+    assert out.count("cplat system wait") == 1
+    assert "prod runs no app: it needs no wait" in out and "staging runs no app" not in out
+
+
+def test_json_joins_two_app_environments_in_one_wait_command_ac_251_5(gitops_two_apps, capsys):  # AC-251.5
+    rc, out, _ = sset(gitops_two_apps, *LONG, "--json", capsys=capsys)
+    data = json.loads(out)
+    assert rc == 0 and data.get("wait") == "cplat system wait --env staging --env dev --refresh" and data.get("no_wait") == ["prod"]
 
 
 # ---------------- AC-251.6 ----------------
