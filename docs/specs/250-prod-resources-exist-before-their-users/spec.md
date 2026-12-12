@@ -1,7 +1,7 @@
 ---
 spec_id: 250-prod-resources-exist-before-their-users
 title: Prod resources exist before their users arrive
-status: draft
+status: approved
 priority: P1
 shape: platform
 ---
@@ -50,11 +50,7 @@ The criteria describe option A, the recommended answer to the open question. Opt
 
 ## Open questions
 
-- **Which resources should exist before their users arrive?**
-  - **A, a database with a backup.** Render rule AC-250.1: `resource backup --env prod` (sentence 10) creates the prod database and its backup chain; the promotion finds them healthy. Touches `render.py` (`addons_in`, `backup_buckets`, `resource_instances`), `dbbackupset.py` (the `--off` guard) and the wait's per-app times. Saving: about 3 min in prod. Ship untouched.
-  - **B, A plus an early provision PR in the system ship.** At `cplat system ship start`, when the plan's gitops entry adds a resource (`{resource: X}`) or operators, cplat opens and merges a separate gitops PR with only those operations, rendered without a consumer (needs a marker such as `provision: ahead`, since a `resource add` alone renders nothing and adding the `uses` changes the running dev deployment of the old build), and runs `install_operators` then. The dev database comes up during the build. Extra saving: 1–2 min in dev. Cost: two dev PRs per system spec, which amends spec 144 and ADR-083; a failed build leaves a database without a consumer in dev; touches `appship_joint.py`, `appship.py`, `plugins/system/references/ship-entry.md` and the planner.
-  - **C, B only** (the ship part, no render rule for backups): the dev saving without the prod one.
-  - **Recommendation: A.** It carries the larger and better-evidenced saving (4.7 min against 64 s), keeps spec 144's one dev PR, and its per-app times (AC-250.5) measure whether B's 1–2 min in dev are real before the ship is changed.
+None. Decided by the user on 2026-12-12: A, a database with a backup: `resource backup --env <env>` creates the database and its backup chain in that environment (render rule AC-250.1); the system ship is unchanged. B and C are not built.
 
 <!-- Priority levels (spec 196) for the product-manager's PRIORITY line: P0 an outage, data loss, a security problem, or something that blocks all other work; P1 a normal bug or feature; the fallback when nothing signals urgency; P2 cosmetic, a convenience, or something with an easy workaround. A reason is "P<n>: <phrase>", one of: P0: outage, data loss, security problem, blocks all other work; P1: normal bug or feature; P2: cosmetic, convenience, easy workaround. -->
 
@@ -62,3 +58,4 @@ The criteria describe option A, the recommended answer to the open question. Opt
 
 - 2026-12-12 created
 - 2026-12-12 priority P1 given by you
+- 2026-12-12 approved

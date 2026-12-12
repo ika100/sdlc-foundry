@@ -1,7 +1,7 @@
 ---
 spec_id: 251-system-set-changes-several-environments
 title: system set changes several environments in one PR
-status: draft
+status: approved
 priority: P1
 shape: platform
 ---
@@ -44,11 +44,7 @@ As the coordinator, I want one wait that covers every changed environment and sk
 
 ## Open questions
 
-- **Which form names several environments?**
-  - **A, repeated groups** (`--env staging --host H --observability lgtm --env prod --host H`): any mix of keys per environment in one call; journey 41's sentence 8 is one call. Argument parsing splits the argument list at each `--env`.
-  - **B, a comma list** (`--env staging,prod --host '{component}.{system}-{env}.localhost'`): shorter when every environment gets the same keys, but sentence 8 still needs two calls (hosts for staging and prod, observability for dev and staging), so two PRs.
-  - **C, both**: a group's `--env` may be a comma list.
-  - **Recommendation: A.** It covers every mix in one PR with one syntax to learn; C can follow if the comma form is asked for.
+None. Decided by the user on 2026-12-12: A, repeated `--env` groups in one call. The comma list (B) and both (C) are not built.
 
 <!-- Priority levels (spec 196) for the product-manager's PRIORITY line: P0 an outage, data loss, a security problem, or something that blocks all other work; P1 a normal bug or feature; the fallback when nothing signals urgency; P2 cosmetic, a convenience, or something with an easy workaround. A reason is "P<n>: <phrase>", one of: P0: outage, data loss, security problem, blocks all other work; P1: normal bug or feature; P2: cosmetic, convenience, easy workaround. -->
 
@@ -56,3 +52,4 @@ As the coordinator, I want one wait that covers every changed environment and sk
 
 - 2026-12-12 created
 - 2026-12-12 priority P1 given by you
+- 2026-12-12 approved

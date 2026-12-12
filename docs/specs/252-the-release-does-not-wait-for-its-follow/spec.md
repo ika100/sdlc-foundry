@@ -1,7 +1,7 @@
 ---
 spec_id: 252-the-release-does-not-wait-for-its-follow
 title: The release does not wait for its follow-up PRs
-status: draft
+status: approved
 priority: P1
 shape: platform
 ---
@@ -48,11 +48,7 @@ The criteria describe option A, the recommended answer to the open question.
 
 ## Open questions
 
-- **How should the follow-up PRs merge without holding the release?**
-  - **A, a detached waiter per follow-up PR.** The driver starts `cplat pr wait --merge` detached for each PR and ends as before; `release wait` and `cplat next` read the PR's state from GitHub and the waiter's log (AC-252.1 to AC-252.4). Reuses the existing merge-on-green code, with its reruns of transient checks, unchanged. Saving: about 2 min per release.
-  - **B, the driver keeps running.** `release wait` returns `DONE:` once each component passed its issues step, while the same driver process goes on merging the follow-ups and records the outcome in its progress file. One process instead of one per PR, but `release wait`'s rule that a live driver means "not done" changes, and a driver killed in that window loses the record.
-  - **C, keep the wait and only show it** (status quo plus a progress line): no saving.
-  - **Recommendation: A.** It works on GitHub Free, keeps the driver's meaning (ended = done), and every state the cell shows is read from GitHub, so `#6 merged` stays true when printed.
+None. Decided by the user on 2026-12-12: A, a detached `cplat pr wait --merge` per follow-up PR; the driver ends as before. B and C are not built.
 
 <!-- Priority levels (spec 196) for the product-manager's PRIORITY line: P0 an outage, data loss, a security problem, or something that blocks all other work; P1 a normal bug or feature; the fallback when nothing signals urgency; P2 cosmetic, a convenience, or something with an easy workaround. A reason is "P<n>: <phrase>", one of: P0: outage, data loss, security problem, blocks all other work; P1: normal bug or feature; P2: cosmetic, convenience, easy workaround. -->
 
@@ -60,3 +56,4 @@ The criteria describe option A, the recommended answer to the open question.
 
 - 2026-12-12 created
 - 2026-12-12 priority P1 given by you
+- 2026-12-12 approved
