@@ -10,6 +10,7 @@ tasks:
     covers: [AC-249.5, AC-249.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: system render labels its environment namespaces (managedNamespaceMetadata) and gives kustomize externals their namespace as destination
     files: [templates/gitops-app/scripts/render.py, templates/cluster-gitops/scripts/system_render.py, tests/cplat/zz_gen228.json, scripts/upgrade-render-check.py, tests/cplat/test_namespace_label_render.py]
