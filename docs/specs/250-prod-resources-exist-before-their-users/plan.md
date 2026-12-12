@@ -10,18 +10,21 @@ tasks:
     covers: [AC-250.1, AC-250.2, AC-250.3, AC-250.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: resource backup --off refuses on a database instance that exists only because of its backup
     files: [scripts/cplat/dbbackupset.py]
     covers: [AC-250.4]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: system wait — per-app seconds until healthy on a TIMES line and in the run record
     files: [scripts/cplat/envwait.py, scripts/cplat/waits.py]
     covers: [AC-250.5, AC-250.2]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: BACKUP-AND-RESTORE.md and the changelog fragment
     files: [docs/BACKUP-AND-RESTORE.md, docs/changelog.d/250-prod-resources-before-users.changed.md]
