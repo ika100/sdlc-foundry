@@ -5,6 +5,8 @@ Run in the gitops-app repo (`--repo DIR`, default `.`). It prints one line per c
 prints `driver:` and `next:`. The state `<git dir>/cplat-system-release.json` is written by this start call only; the progress file
 `<git dir>/cplat-system-release-driver.json` only by the driver. Neither is committed. `spawn` and `alive` are the seams tests replace,
 and the lookups of the clone (`promote.component_clone`) and the target (`comprelease.target`) are resolved at call time.
+A component whose previous follow-up PR is still open (`sysrelease_waiter.open_follow_up`) is skipped with `follow-up PR <url> of
+<version> is not merged yet` (spec 252).
 
   cplat system release [--system NAME]            start the driver (or print the live one again)
   cplat system release wait [--timeout T]         a line per driver step, then one result (DONE, STOPPED, WAIT, TIMEOUT)
@@ -145,6 +147,10 @@ def _plan(gitops: Path, comp: object) -> tuple[str, dict | None]:
     found = ship.service_slug(clone)
     if found != repo:
         return f"skip {name}: {clone} is {found}, not {repo}", None
+    import sysrelease_waiter
+    open_pr = sysrelease_waiter.open_follow_up(repo)
+    if open_pr:
+        return f"skip {name}: follow-up PR {open_pr.get('url')} of {open_pr.get('version')} is not merged yet", None
     t = target(clone)
     if not t.get("ok"):
         reason = str(t.get("reason") or "refused")

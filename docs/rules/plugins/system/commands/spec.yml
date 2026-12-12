@@ -35,6 +35,6 @@ rules:
     reason: the hard push rule now forbids any push outside cplat spec publish and land
     benchmark_runs: [20261110T000411Z-cc03e09e, 20261110T000533Z-a616f78e]
   - id: R9
-    text: "`cplat spec new \"<short title>\"` (plus `--explored` when the description ends in a `DECIDED:` block from `/system:explore`, and `--priority P<n>` when it names `P0`, `P1` or `P2` literally, not \"urgent\", because only the user's own level counts), then `git checkout -b docs/spec-<spec_id>`."
+    text: "`cplat spec new \"<short title>\" --branch docs/spec-` (plus `--explored` when the description ends in a `DECIDED:` block from `/system:explore`, and `--priority P<n>` when it names `P0`, `P1` or `P2` literally, not \"urgent\", because only the user's own level counts)."
     class: practice
     source: spec 196

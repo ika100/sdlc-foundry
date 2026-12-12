@@ -54,8 +54,9 @@ def test_the_tag_is_made_on_the_target_commit_and_pushed_before_the_follow_up_me
     tag = [a for a in cmds if a[:3] == ("git", "tag", "-a")]
     assert len(tag) == 1 and tag[0][3:5] == ("v0.4.0", COMMIT["shop-api"])
     assert ("git", "push", "origin", "v0.4.0") in cmds
-    merge = [i for i, a in enumerate(cmds) if kind(a) == "followup-merge"]
-    assert merge and cmds.index(("git", "push", "origin", "v0.4.0")) < merge[0]
+    push = cmds.index(("git", "push", "origin", "v0.4.0"))
+    assert f.spawned and f.names("shop-api").index("tag-push") == push and not any(kind(a) == "followup-merge" for a in cmds)
+    assert [i for i, a in enumerate(cmds) if a[:3] == ("gh", "pr", "create")][0] > push     # the waiter starts after the PR is opened
     green = [i for i, a in enumerate(cmds) if kind(a) == "wait-commit"]
     assert green and green[0] < cmds.index(("git", "push", "origin", "v0.4.0"))
 
@@ -77,9 +78,12 @@ def test_the_follow_up_pr_carries_the_changelog_entry_and_is_merged_after_green_
     d.loop(w.gitops)
     cmds = [a for _, _, a in f.calls]
     assert any(a[:3] == ("gh", "pr", "create") for a in cmds)
-    assert any(a[:2] == ("cplat", "pr") and "wait" in a and "--merge" in a and "acme/shop-api" in a for a in cmds)
+    assert len(f.spawned) == 1
+    argv = f.spawned[0][0]
+    assert argv[:3] == ["cplat", "pr", "wait"] and "--merge" in argv and "acme/shop-api" in argv
     assert any(a[:2] == ("git", "commit") for a in cmds)
-    assert any(a[:3] == ("git", "worktree", "remove") for a in cmds)
+    last_create = max(i for i, a in enumerate(cmds) if a[:3] == ("gh", "pr", "create"))
+    assert not any(a[:3] == ("git", "worktree", "remove") for a in cmds[last_create:])    # the waiter runs in the worktree
 
 
 def test_a_first_release_leaves_out_previous_in_the_issues_step_ac_237_5(w, monkeypatch):  # AC-237.5
@@ -123,7 +127,7 @@ def test_two_components_are_released_each_in_its_own_clone_ac_237_7(w, monkeypat
         assert c["result"]["version"] == "v0.4.0" and c["result"]["commit"] == COMMIT[n]
         assert c["result"]["tag_job"] == "release-image"          # the job id, not a name cut inside its parentheses (#1384)
         assert c["result"]["follow_up"] == f"https://github.com/acme/{n}/pull/9"
-        assert c["result"]["follow_up_state"] == "merged"         # the driver merged it itself (#1384)
+        assert c["result"]["follow_up_pid"] == 7001 and c["result"]["follow_up_log"].endswith(".log")     # the waiter merges it (252)
         assert [s["step"] for s in c["steps"]][:4] == ["target", "gates", "wait-commit", "tag"]
 
 
@@ -199,13 +203,16 @@ def test_each_command_is_logged_in_the_progress_file_with_its_cwd_and_code_ac_23
     assert norm(rec["steps"][0]["cmds"][0])[:4] == ("cplat", "component", "release", "target")
 
 
-def test_a_follow_up_pr_whose_merge_fails_is_recorded_open_with_the_reason_issue_1384(w, monkeypatch):  # issue #1384
+def test_a_waiter_that_cannot_start_stops_the_component_at_the_follow_up_issue_1384(w, monkeypatch):  # issue #1384
     d, f = start(w, monkeypatch, names=("shop-api",))
-    f.answer("shop-api", "followup-merge", (1, "RED: ci failed on https://github.com/acme/shop-api/pull/9\n"))
+
+    def refuse(argv, cwd, log):
+        raise OSError("no launcher")
+    monkeypatch.setattr(mod("sysrelease_waiter"), "spawn", refuse)
     d.loop(w.gitops)
-    res = w.progress()["components"]["shop-api"]["result"]
-    assert res["follow_up"] == "https://github.com/acme/shop-api/pull/9"
-    assert res["follow_up_state"].startswith("open: ") and "RED: ci failed" in res["follow_up_state"]
+    rec = w.progress()["components"]["shop-api"]
+    assert rec["stopped"]["step"] == "follow-up" and "cannot start its merge waiter: no launcher" in rec["stopped"]["reason"]
+    assert rec["result"]["follow_up"] is None and "issues" not in f.names("shop-api")
 
 
 @pytest.mark.parametrize("line, job", [

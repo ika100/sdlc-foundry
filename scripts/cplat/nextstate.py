@@ -21,6 +21,8 @@ Public API:
   or `/system:ship <n>` (planned, no system ship run, or a stopped one to resume).
 - #1225: when the repo, runs, github or dispatcher source failed or timed out, no deploy-step item (promote, release step)
   and no `ship` item is derived from the partial state.
+- Spec 252: a `follow-up` item (group `stopped`) per release follow-up PR whose background waiter ended without a merge
+  (`sysrelease_waiter.next_items`); its command runs `cplat pr wait <url> --merge` again. Putting it off holds nothing back.
 - `plain(text)`: the plain words of the screen (no dispatcher, slot, unit, claim, escalation or held).
 - `what(item)`, `size_of(criteria)`, `assumption_of(text)`: item descriptions the screen and the questions share.
 
@@ -62,10 +64,10 @@ SOURCE_SECONDS = 20
 TOTAL_SECONDS = 60
 PARTIAL_SOURCES = ("repo", "runs", "github", "dispatcher")   # #1225: without them the derived items are not shown
 GROUPS = ("stopped", "specs", "issues", "build", "ship", "release")
-GROUP_OF = {"escalation": "stopped", "stuck": "stopped", "budget": "stopped", "token": "stopped", "deploy": "stopped", "answer": "specs", "approve": "specs",
+GROUP_OF = {"escalation": "stopped", "stuck": "stopped", "budget": "stopped", "token": "stopped", "deploy": "stopped", "follow-up": "stopped", "answer": "specs", "approve": "specs",
             "triage": "issues", "build": "build", "ship": "ship", "release": "release", "promote": "release", "review": "release"}
 HELD_KINDS = ("release", "promote")   # #1350: wait while a stopped run is put off
-KINDS = ("escalation", "stuck", "budget", "token", "deploy", "answer", "approve", "triage", "build", "ship", "release", "promote", "review")
+KINDS = ("escalation", "stuck", "budget", "token", "deploy", "follow-up", "answer", "approve", "triage", "build", "ship", "release", "promote", "review")
 MIN_COMPARABLE = 3
 PROBLEM_LIMIT = 600
 ASSUMPTION_LIMIT = 120
@@ -134,6 +136,8 @@ def what(item: dict, titles: dict[str, str] | None = None) -> str:
     if kind == "token":
         import tokens
         return tokens.canon(obj.get("secret"))
+    if kind == "follow-up":
+        return item.get("what") or "a release follow-up"
     if kind == "build":
         return "the run queue"
     if kind == "release":
@@ -418,7 +422,11 @@ def _collect(repo_dir: Path) -> dict:
                 item["days_left"] = (datetime.date.fromisoformat(expires) - today).days
         return items
 
-    tasks = {"tokens": _Task(tokens_part), "repo": _Task(repo_part), "runs": _Task(lambda: runlist.collect(30, repo=slug)["runs"]), "github": _Task(github_part),
+    def follow_up_part() -> list[dict]:
+        import sysrelease_waiter
+        return sysrelease_waiter.next_items(slug)
+
+    tasks = {"tokens": _Task(tokens_part), "follow-up": _Task(follow_up_part),"repo": _Task(repo_part), "runs": _Task(lambda: runlist.collect(30, repo=slug)["runs"]), "github": _Task(github_part),
              "release": _Task(release_part), "dispatcher": _Task(dispatcher_part), "notifications": _Task(notify_config.load)}
 
     def wait(key: str, name: str, kinds: list[str], default):
@@ -428,6 +436,7 @@ def _collect(repo_dir: Path) -> dict:
     doc = wait("github", "github", ["approve", "answer", "triage"], {"system": slug.rsplit("/", 1)[-1], "items": [], "unavailable": []})
     released = wait("release", "github", ["release"], [])
     token_items = wait("tokens", "github", ["token"], [])
+    follow_up_items = wait("follow-up", "github", ["follow-up"], [])
     dispatch_doc, parked, errors = wait("dispatcher", "dispatcher", ["budget", "stuck"], (None, 0, []))
     for e in errors:
         src.fail("dispatcher", e, ["budget", "stuck"])
@@ -438,7 +447,7 @@ def _collect(repo_dir: Path) -> dict:
 
     titles = {sid: str(s.meta.get("title") or "") for sid, s in local.items() if s.meta.get("title")}
     estimates = _estimates(slug, rows, local)
-    items = [dict(i) for i in doc.get("items") or []] + list(released) + list(token_items)
+    items = [dict(i) for i in doc.get("items") or []] + list(released) + list(token_items) + list(follow_up_items)
     channels = None
     if config is not None:
         try:
@@ -584,9 +593,10 @@ def system_items(repo_dir: Path, slug: str, local: dict, taken: frozenset | set 
 # ---------------- grouping ----------------
 
 def deferred_stops(state: dict, later=()) -> list[dict]:
-    """#1350: the stopped runs (not a token renewal) put off with Later: the build they belong to is unfinished."""
+    """#1350: the stopped runs (not a token renewal) put off with Later: the build they belong to is unfinished.
+    A token renewal and a release follow-up that did not merge (spec 252) hold nothing back."""
     later = set(later)
-    return [i for i in state["items"] if i["id"] in later and i["group"] == "stopped" and i["kind"] != "token"]
+    return [i for i in state["items"] if i["id"] in later and i["group"] == "stopped" and i["kind"] not in ("token", "follow-up")]
 
 
 def held(state: dict, later=()) -> list[dict]:

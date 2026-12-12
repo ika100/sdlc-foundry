@@ -1037,8 +1037,32 @@ def skeleton(number: str, title: str) -> str:
 """
 
 
+def branch_from_origin(root: Path, name: str) -> str:
+    """Create and switch to `name` from a freshly fetched origin/<default>: a spec branch cut from a stale local main made
+    `spec land` update it and wait for CI twice (journey 41). Without an origin, or when the fetch fails, from HEAD."""
+    def git(*args: str):
+        return core.run(["git", *args], cwd=root, check=False)
+    if git("rev-parse", "--verify", "--quiet", f"refs/heads/{name}").returncode == 0:
+        raise PlatformError(f"branch {name} already exists", hint=f"`git switch {name}`, or delete it and rerun")
+    default = git("symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD").stdout.strip().removeprefix("origin/") or "main"
+    base, how = "HEAD", "HEAD (no origin)"
+    if git("remote", "get-url", "origin").returncode == 0:
+        fetched = git("fetch", "-q", "origin", default).returncode == 0
+        if fetched and git("rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{default}").returncode == 0:
+            base, how = f"origin/{default}", f"origin/{default}, fetched now"
+        else:
+            how = f"HEAD (fetching origin/{default} failed)"
+    p = git("switch", "--no-track", "-c", name, base)
+    if p.returncode != 0:
+        raise PlatformError(f"cannot create {name} from {base}: {(p.stderr or p.stdout).strip()}",
+                            hint="commit or remove the local changes, then rerun")
+    return f"branch: created {name} from {how}"
+
+
 def new(root: Path, title: str, *, shape: str | None, priority: str, tracks: list[int], parent: str | None,
-        explored: bool = False, priority_line: str | None = None, roadmap: str | None = None) -> Spec:
+        explored: bool = False, priority_line: str | None = None, roadmap: str | None = None,
+        branch: str | None = None, notes: list[str] | None = None) -> Spec:
+    """`branch`: a prefix; the spec's own branch <prefix><spec_id> is created from origin/<default> before anything is written."""
     import specnumbers
     num, warning = specnumbers.next_number(root)
     if warning:
@@ -1047,6 +1071,10 @@ def new(root: Path, title: str, *, shape: str | None, priority: str, tracks: lis
     sdir = specs_dir(root) / f"{number}-{slugify(title)}"
     if sdir.exists():
         raise PlatformError(f"{sdir} already exists")
+    if branch:
+        line = branch_from_origin(root, f"{branch}{sdir.name}")
+        if notes is not None:
+            notes.append(line)
     sdir.mkdir(parents=True)
     meta = {"spec_id": sdir.name, "title": title, "status": "draft", "priority": priority}
     if shape:
@@ -1177,9 +1205,10 @@ def slice_from_plan(plan_path: Path, repo_id: str) -> dict:
             "criteria": [str(c).strip() for c in repo.get("criteria") or [] if str(c).strip()]}
 
 
-def new_from_plan(root: Path, plan_path: Path, repo_id: str, *, shape: str | None, notes: list[str] | None = None) -> Spec:
+def new_from_plan(root: Path, plan_path: Path, repo_id: str, *, shape: str | None, notes: list[str] | None = None,
+                  branch: str | None = None) -> Spec:
     sl = slice_from_plan(plan_path, repo_id)
-    spec = new(root, sl["title"], shape=shape, priority=sl["priority"], tracks=[], parent=sl["parent"])
+    spec = new(root, sl["title"], shape=shape, priority=sl["priority"], tracks=[], parent=sl["parent"], branch=branch, notes=notes)
     body = spec.body.replace("## Stories", f"## System context\n\n{sl['context']}\n\n## Stories", 1)
     if sl["problem"]:
         body = re.sub(r"(## Problem\n\n)<!--.*?-->", lambda m: m.group(1) + sl["problem"], body, count=1, flags=re.S)
@@ -1674,6 +1703,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("--no-shape", action="store_true", help="do not record the repo's shape")
     p.add_argument("--explored", action="store_true", help="the spec comes from an explore handoff (spec 188)")
     p.add_argument("--roadmap", metavar="ITEM_ID", help="the item of docs/roadmap.md the spec belongs to (spec 245)")
+    p.add_argument("--branch", metavar="PREFIX", help="create and switch to <PREFIX><spec_id> from a freshly fetched origin/main")
     import spec_priority
     spec_priority.add_parser(sub)
     p = sub.add_parser("discard", help="remove a never-committed draft spec and release its claims (spec 188)")
@@ -1764,7 +1794,8 @@ def main(argv: list[str]) -> int:
         ns.tracks = issues
         notes: list[str] = []
         if ns.from_plan:
-            spec = new_from_plan(root, Path(ns.from_plan[0]).expanduser(), ns.from_plan[1], shape=shape, notes=notes)
+            spec = new_from_plan(root, Path(ns.from_plan[0]).expanduser(), ns.from_plan[1], shape=shape, notes=notes,
+                                 branch=ns.branch)
         elif not ns.title:
             raise PlatformError("a title or --from-plan PLAN REPO_ID is required")
         else:
@@ -1777,7 +1808,7 @@ def main(argv: list[str]) -> int:
             tracks = list(dict.fromkeys(ns.tracks or []))
             level, line = spec_priority.resolve(root, ns.priority, tracks, spec_priority.headless())
             spec = new(root, " ".join(ns.title), shape=shape, priority=level, tracks=tracks, parent=ns.parent,
-                       explored=ns.explored, priority_line=line, roadmap=ns.roadmap)
+                       explored=ns.explored, priority_line=line, roadmap=ns.roadmap, branch=ns.branch, notes=notes)
         print(spec.dir.relative_to(root) / "spec.md")
         for note in notes:
             print(note)

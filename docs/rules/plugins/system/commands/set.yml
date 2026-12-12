@@ -21,3 +21,7 @@ rules:
     class: hard
     hard: issue-filing-needs-consent
     source: "ADR-033, ADR-122"
+  - id: R7
+    text: "Make one call with one `--env` group per environment, never one call per environment, because that gives one PR and one rollout to wait for instead of one per environment."
+    class: practice
+    source: "spec 251"
