@@ -1,7 +1,7 @@
 ---
 spec_id: 252-the-release-does-not-wait-for-its-follow
 title: The release does not wait for its follow-up PRs
-status: building
+status: done
 priority: P1
 shape: platform
 ---
@@ -58,3 +58,4 @@ None. Decided by the user on 2026-12-12: A, a detached `cplat pr wait --merge` p
 - 2026-12-12 priority P1 given by you
 - 2026-12-12 approved
 - 2026-12-12 building
+- 2026-12-12 done

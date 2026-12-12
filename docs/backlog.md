@@ -21,7 +21,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [249-the-cluster-repo-declares-gateway-secret](specs/249-the-cluster-repo-declares-gateway-secret/spec.md) — The cluster repo declares gateway, secret store, pull secret | P1 | approved | 9 |  |
 | [250-prod-resources-exist-before-their-users](specs/250-prod-resources-exist-before-their-users/spec.md) — Prod resources exist before their users arrive | P1 | approved | 6 |  |
 | [251-system-set-changes-several-environments](specs/251-system-set-changes-several-environments/spec.md) — system set changes several environments in one PR | P1 | approved | 7 |  |
-| [252-the-release-does-not-wait-for-its-follow](specs/252-the-release-does-not-wait-for-its-follow/spec.md) — The release does not wait for its follow-up PRs | P1 | approved | 7 |  |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 7 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
 | [003-pull-template-updates-into-an-existing](specs/003-pull-template-updates-into-an-existing/spec.md) — Pull template updates into an existing repo safely | P0 | done | 5 |  |
@@ -233,6 +232,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [243-doctor-reports-secrets-that-are-set-but](specs/243-doctor-reports-secrets-that-are-set-but/spec.md) — Doctor reports secrets that are set but never reach CI | P1 | done | 7 | #1367 |
 | [244-the-system-ship-completes-without](specs/244-the-system-ship-completes-without/spec.md) — The system ship completes without waiting on a docs-only PR | P1 | done | 7 |  |
 | [245-a-roadmap-of-now-next-and-later-groups](specs/245-a-roadmap-of-now-next-and-later-groups/spec.md) — A roadmap of Now, Next and Later groups specs under goals and orders the work | P1 | done | 9 |  |
+| [252-the-release-does-not-wait-for-its-follow](specs/252-the-release-does-not-wait-for-its-follow/spec.md) — The release does not wait for its follow-up PRs | P1 | done | 7 |  |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |
 | [036-plans-are-approved-before-they-are-built](specs/036-plans-are-approved-before-they-are-built/spec.md) — Plans are approved before they are built | P2 | superseded | 4 |  |
