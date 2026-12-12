@@ -288,7 +288,7 @@ def _wheel_repos(repo_dir: Path) -> list[str]:
         text = (repo_dir / "pyproject.toml").read_text()
     except OSError:
         return []
-    slugs = [f"{m.group(1)}/{m.group(2)}" for m in doctor_packages._WHEEL_URL.finditer(text)]
+    slugs = [f"{o}/{r}" for o, r in doctor_packages.wheel_sources(text)]
     return _unique([s for s in slugs if owner and s.split("/", 1)[0].lower() == owner])
 
 

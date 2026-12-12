@@ -234,7 +234,7 @@ def _pyproject(repo: str) -> str:
 
 def _wheels(text: str, owner: str) -> list[str]:
     import doctor_packages
-    found = [f"{m.group(1)}/{m.group(2)}" for m in doctor_packages._WHEEL_URL.finditer(text)]
+    found = [f"{o}/{r}" for o, r in doctor_packages.wheel_sources(text)]
     return [r for r in found if r.split("/", 1)[0].lower() == owner.lower()]
 
 
