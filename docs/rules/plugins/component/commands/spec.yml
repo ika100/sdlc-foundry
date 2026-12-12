@@ -44,6 +44,6 @@ rules:
     enforced_by: cplat spec check
     benchmark_runs: [20261110T000411Z-cc03e09e, 20261110T000533Z-a616f78e]
   - id: R11
-    text: "A title (≤ 60 chars) and any `#N` issues in the request: `cplat spec new \"<title>\" [--tracks N …] [--no-shape]`, plus `--explored` when the request ends in a `DECIDED:` block (from `/component:explore`) and `--priority P<n>` when the request names `P0`, `P1` or `P2` literally (not \"urgent\"), because only the user's own level counts (prints the spec path, claims each tracked issue)."
+    text: "A title (≤ 60 chars) and any `#N` issues in the request: `cplat spec new \"<title>\" --branch feature/ [--tracks N …] [--no-shape]`, plus `--explored` when the request ends in a `DECIDED:` block (from `/component:explore`) and `--priority P<n>` when the request names `P0`, `P1` or `P2` literally (not \"urgent\"), because only the user's own level counts (prints the spec path, claims each tracked issue)."
     class: practice
     source: "spec 196"
