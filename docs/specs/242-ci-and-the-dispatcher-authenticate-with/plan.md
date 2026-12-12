@@ -71,6 +71,7 @@ tasks:
     covers: [AC-242.3, AC-242.4, AC-242.5, AC-242.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t11
     title: "Guides, template docs and changelog fragment"
     files: [docs/unattended-delivery.md, docs/CLUSTERS.md, docs/dispatch.md, templates/gitops-app/CLAUDE.md.jinja, templates/gitops-app/README.md.jinja, templates/cluster-gitops/CLAUDE.md.jinja, templates/cluster-gitops/README.md.jinja, docs/changelog.d/242-github-app-replaces-platform-tokens.added.md]
