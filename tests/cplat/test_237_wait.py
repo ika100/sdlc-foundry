@@ -19,6 +19,12 @@ def w(tmp_path):
     return World(tmp_path)
 
 
+@pytest.fixture(autouse=True)
+def merged_follow_ups(monkeypatch):
+    """GitHub reports every follow-up PR merged unless a test replaces `pr_state` (spec 252: the cell reads GitHub, never a record)."""
+    monkeypatch.setattr(mod("sysrelease_waiter"), "pr_state", lambda url: "merged")
+
+
 @pytest.fixture()
 def tick(monkeypatch):
     return wait_clock(monkeypatch)
@@ -27,7 +33,7 @@ def tick(monkeypatch):
 def released(name, **over):
     r = {"state": "released", "clone": f"/clones/{name}", "steps": [step("target"), step("tag")], "stopped": None,
          "result": {"version": "v0.4.0", "commit": COMMIT[name], "tag_job": "release-image",
-                    "follow_up": f"https://github.com/acme/{name}/pull/9", "follow_up_state": "merged", "issues": ["#42", "#7"]}}
+                    "follow_up": f"https://github.com/acme/{name}/pull/9", "issues": ["#42", "#7"]}}
     r.update(over)
     return r
 
@@ -177,37 +183,31 @@ def _row_of(out, name):
     return [c.strip() for c in next(ln for ln in out if ln.startswith(f"| {name} |")).split("|")[1:-1]]
 
 
-def test_a_follow_up_pr_left_open_shows_open_with_the_reason_and_its_url_issue_1384(w, tick, monkeypatch, capsys):  # issue #1384
+def test_a_follow_up_pr_left_open_shows_not_merged_with_the_reason_and_its_url_issue_1384(w, tick, monkeypatch, capsys, tmp_path):  # issue #1384
     r = released("shop-api")
-    r["result"]["follow_up_state"] = "open: RED: ci failed on the PR"
+    log = tmp_path / "waiter.log"
+    log.write_text("waiting\nRED: ci failed on the PR\n")
+    r["result"]["follow_up_log"] = str(log)
     setup(w, monkeypatch, {"shop-api": r}, end={"kind": "done", "at": now()})
-    real = mod("core").run
-
-    def no_gh(cmd, **kw):
-        assert cmd[0] != "gh", "a recorded state needs no gh call"
-        return real(cmd, **kw)
-    monkeypatch.setattr("core.run", no_gh)
+    waiter = mod("sysrelease_waiter")
+    monkeypatch.setattr(waiter, "pr_state", lambda url: "open")
+    monkeypatch.setattr(waiter, "alive", lambda pid: False)
     rc, out = wait(capsys, w)
-    assert _row_of(out, "shop-api")[4] == "#9 open: RED: ci failed on the PR https://github.com/acme/shop-api/pull/9"
+    assert _row_of(out, "shop-api")[4] == "#9 not merged: RED: ci failed on the PR https://github.com/acme/shop-api/pull/9"
 
 
 @pytest.mark.parametrize("answer, cell", [
-    ((0, '{"state": "MERGED", "mergedAt": "2026-12-10T06:39:13Z"}'), "#9 merged"),
-    ((0, '{"state": "OPEN", "mergedAt": null}'), "#9 open https://github.com/acme/shop-api/pull/9"),
-    ((1, ""), "#9 state unknown https://github.com/acme/shop-api/pull/9"),
+    ("merged", "#9 merged"),
+    ("open", "#9 not merged: the merge waiter ended without a result https://github.com/acme/shop-api/pull/9"),
+    (None, "#9 state unknown https://github.com/acme/shop-api/pull/9"),
 ])
-def test_an_unrecorded_follow_up_state_is_read_with_one_gh_call_issue_1384(w, tick, monkeypatch, capsys, answer, cell):  # issue #1384
+def test_the_follow_up_state_is_read_with_one_gh_call_issue_1384(w, tick, monkeypatch, capsys, answer, cell):  # issue #1384
     r = released("shop-api")
-    del r["result"]["follow_up_state"]                      # a progress file written before the driver recorded the state
     setup(w, monkeypatch, {"shop-api": r}, end={"kind": "done", "at": now()})
-    calls, real = [], mod("core").run
-
-    def fake_run(cmd, **kw):
-        if cmd[0] != "gh":
-            return real(cmd, **kw)
-        calls.append(cmd)
-        return __import__("subprocess").CompletedProcess(cmd, answer[0], answer[1], "")
-    monkeypatch.setattr("core.run", fake_run)
+    calls = []
+    waiter = mod("sysrelease_waiter")
+    monkeypatch.setattr(waiter, "pr_state", lambda url: calls.append(url) or answer)
+    monkeypatch.setattr(waiter, "alive", lambda pid: False)
     rc, out = wait(capsys, w)
     assert _row_of(out, "shop-api")[4] == cell
-    assert calls == [["gh", "pr", "view", "https://github.com/acme/shop-api/pull/9", "--json", "state,mergedAt"]]
+    assert calls == ["https://github.com/acme/shop-api/pull/9"]

@@ -2,18 +2,18 @@
 
 Reads the state and the driver's progress file under the gitops repo's git dir (`sysrelease.load_state`, `sysrelease.progress`) and polls
 every `interval` seconds against a fixed deadline, so a call ends by `timeout` + the interval. Results, first match of each poll:
-`DONE:` (exit 0), `STOPPED:` (1, also a driver that died without an end), `WAIT:` (0, a step moved during the call), `TIMEOUT:` (2).
+`DONE:` (exit 0; it does not wait for follow-up PRs, its head line ends `; <m> follow-up PR(s) merge in the background` while m waiters
+run, spec 252), `STOPPED:` (1, also a driver that died without an end), `WAIT:` (0, a step moved during the call), `TIMEOUT:` (2).
 Without a recorded driver it exits 1 at once, naming `cplat system release`.
 """
 from __future__ import annotations
 
 import datetime as dt
-import json
 import re
 from pathlib import Path
 
-import core
 import sysrelease
+import sysrelease_waiter
 import waits
 
 NO_DRIVER = "no release driver recorded here; start one with cplat system release"
@@ -57,39 +57,38 @@ def _since_last_step(comps: dict) -> float | None:
     return max(0.0, (dt.datetime.now(dt.timezone.utc) - newest).total_seconds())
 
 
-def _pr_state(url: str) -> str | None:
-    """The state of a follow-up PR the driver recorded no state for: one `gh pr view` (#1384); None when it cannot be read."""
-    try:
-        proc = core.run(["gh", "pr", "view", url, "--json", "state,mergedAt"], check=False, timeout=30)
-        data = json.loads(proc.stdout or "") if proc.returncode == 0 else None
-    except (core.PlatformError, ValueError):
-        return None
-    if not isinstance(data, dict) or not data.get("state"):
-        return None
-    return "merged" if data.get("mergedAt") or data["state"] == "MERGED" else str(data["state"]).lower()
+def _follow_up(res: dict) -> tuple[str, str | None]:
+    """The Follow-up PR cell and the waiter state it shows (None without a follow-up PR), from `sysrelease_waiter.status`.
 
-
-def _follow_up(res: dict) -> str:
-    """The Follow-up PR cell: `#6 merged`, or `#6 open: <why> <url>`, from the driver's record (#1384)."""
+    `#6 merged` only when GitHub says merged now, `#6 merging (log <path>)`, `#6 not merged: <reason> <url>`, `#6 state unknown <url>`.
+    """
     url = res.get("follow_up")
     if not url:
-        return "-"
+        return "-", None
+    st = sysrelease_waiter.status(str(url), res.get("follow_up_pid"), res.get("follow_up_log"))
     m = re.search(r"/pull/(\d+)", str(url))
     pr = f"#{m.group(1)}" if m else str(url)
-    state = res.get("follow_up_state") or _pr_state(str(url))
-    if state == "merged":
-        return f"{pr} merged"
-    return (f"{pr} {state or 'state unknown'}" + (f" {url}" if m else "")).replace("|", "/")
+    link = f" {url}" if m else ""
+    if st["state"] == "merged":
+        cell = f"{pr} merged"
+    elif st["state"] == "merging":
+        cell = f"{pr} merging (log {res.get('follow_up_log')})"
+    elif st["state"] == "not-merged":
+        cell = f"{pr} not merged: {st['reason']}{link}"
+    else:
+        cell = f"{pr} state unknown{link}"
+    return cell.replace("|", "/"), st["state"]
 
 
 def _row(cells: list[str]) -> str:
     return "| " + " | ".join(cells) + " |"
 
 
-def _table(st: dict, comps: dict, dead: bool) -> tuple[list[str], list[tuple[str, str, str, list[str]]]]:
-    """The report table and the stopped components as (name, step, reason, lines)."""
+def _table(st: dict, comps: dict, dead: bool) -> tuple[list[str], list[tuple[str, str, str, list[str]]], int]:
+    """The report table, the stopped components as (name, step, reason, lines) and the number of `merging` follow-up cells."""
     rows = [_row(HEAD), _row(["---"] * len(HEAD))]
     stopped: list[tuple[str, str, str, list[str]]] = []
+    merging = 0
     for e in st.get("components") or []:
         n = e["name"]
         c = comps.get(n) or {}
@@ -101,19 +100,23 @@ def _table(st: dict, comps: dict, dead: bool) -> tuple[list[str], list[tuple[str
             stopped.append((n, str(stop.get("step")), str(stop.get("reason")), list(stop.get("lines") or [])))
         version = res.get("version") or f"stopped at {stop.get('step')}"
         commit = waits.short(res["commit"]) if res.get("commit") else "-"
-        rows.append(_row([n, version, commit, res.get("tag_job") or "-", _follow_up(res),
+        cell, state = _follow_up(res)
+        merging += state == "merging"
+        rows.append(_row([n, version, commit, res.get("tag_job") or "-", cell,
                           ", ".join(res.get("issues") or []) or "-"]))
     for s in st.get("skipped") or []:
         rows.append(_row([s["name"], "skipped", "-", "-", "-", str(s.get("reason"))]))
-    return rows, stopped
+    return rows, stopped, merging
 
 
 def _report(st: dict, comps: dict, dead: bool, log: str) -> tuple[int, list[str]]:
-    rows, stopped = _table(st, comps, dead)
+    rows, stopped, merging = _table(st, comps, dead)
     total = len(st.get("components") or [])
     system = st.get("system")
     if not stopped:
         head = f"DONE: system {system} released {total} component(s), skipped {len(st.get('skipped') or [])}"
+        if merging:
+            head += f"; {merging} follow-up PR(s) merge in the background"
         return 0, [head, *rows, f"log: {log}"]
     out = [f"STOPPED: system {system}: {len(stopped)} of {total} component(s) stopped", *rows]
     for n, step, reason, lines in stopped:
