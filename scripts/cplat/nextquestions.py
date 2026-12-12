@@ -96,6 +96,8 @@ def actions(item: dict) -> list[dict]:
             return [{"what": "label removed", "target": f"{repo}#{number} needs-decision",
                      "undo": f"gh issue edit {number} -R {repo} --add-label needs-decision"}]
         return []
+    if kind == "follow-up":
+        return [{"what": "merge", "target": f"follow-up PR {obj.get('url')}", "undo": None}]
     if kind == "triage":
         number = obj.get("issue")
         return [{"what": "labels and a comment", "target": f"{repo}#{number}",
@@ -243,6 +245,10 @@ def _stopped(ctx: _Ctx, item: dict, log: bool = False) -> dict:
     if kind == "token":
         return _token(ctx, item)
     refs = [r] if (r := _ref(item)) else []
+    if kind == "follow-up":      # spec 252: the background waiter ended without a merge; try again runs the same waiter
+        return _question(qid, "Follow-up", f"{item['what']} {item['reason']}. Try again?", [
+            _option(ctx, "try-again", "Try again", "", steps=[item["command"]], acts=acts),
+            _details(ctx, qid, refs), _later(ctx, [item])])
     # #1236: a retry runs the item's own command; an item without one (a run with no spec id) offers none
     opts = [_option(ctx, "try-again", "Try again", "", steps=[item["command"]], acts=acts)] if item.get("command") else []
     if acts:

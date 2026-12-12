@@ -159,8 +159,24 @@ class Fake:
         self.override: dict[tuple[str, str], list] = {}
         self.lock = threading.Lock()
         self.d = d
+        self.spawned: list[tuple[list[str], Path, Path]] = []
+        self.waiter_alive = False
+        self.waiter_state: str | None = "open"
         monkeypatch.setattr(d, "run_cmd", self.run_cmd)
         monkeypatch.setattr("time.sleep", lambda s: None)
+        # the merge waiter (spec 252): nothing starts a process or calls `gh`; a seam a test already replaced stays as it is
+        monkeypatch.setenv("XDG_STATE_HOME", str(world.root / "state"))
+        monkeypatch.setenv("XDG_CACHE_HOME", str(world.root / "cache"))
+        sw = importlib.import_module("sysrelease_waiter")
+        for seam, fake in (("spawn", self.spawn_waiter), ("alive", lambda pid: self.waiter_alive),
+                           ("pr_state", lambda url: self.waiter_state)):
+            if getattr(getattr(sw, seam), "__module__", "") == "sysrelease_waiter":
+                monkeypatch.setattr(sw, seam, fake)
+
+    def spawn_waiter(self, argv, cwd, log) -> int:
+        with self.lock:
+            self.spawned.append((list(argv), Path(cwd), Path(log)))
+        return 7001
 
     def answer(self, name: str, step_kind: str, *results):
         """The next calls of `step_kind` of this component answer with `results` ((code, out, err) tuples); then the default."""

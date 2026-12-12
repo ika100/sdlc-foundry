@@ -35,13 +35,14 @@ _SOURCES = {
 }
 _ALSO = {"escalation": ("stopped run", "stopped runs"), "stuck": ("stuck run", "stuck runs"),
          "deploy": ("stopped deploy to dev", "stopped deploys to dev"),
+         "follow-up": ("release follow-up not merged", "release follow-ups not merged"),
          "budget": ("daily budget reached", "daily budget reached"),
          "token": ("platform token to renew", "platform tokens to renew"),
          "answer": ("spec with questions", "specs with questions"), "approve": ("spec to approve", "specs to approve"),
          "triage": ("new issue", "new issues"), "release": ("release ready", "release ready"),
          "promote": ("release to promote", "releases to promote"), "review": ("fix to review", "fixes to review"),
          "build": ("build ready", "build ready"), "ship": ("spec to build", "specs to build")}
-_KIND_STAGE = {"deploy": "Dev", "answer": "Spec", "approve": "Spec", "triage": "Issue", "release": "Release", "promote": "Prod", "review": "Build",
+_KIND_STAGE = {"deploy": "Dev", "follow-up": "Release","answer": "Spec", "approve": "Spec", "triage": "Issue", "release": "Release", "promote": "Prod", "review": "Build",
                "build": "Build", "ship": "Build"}
 _CHANNEL_WORDS = {"desktop": "on the desktop", "github": "on GitHub", "slack": "in Slack", "email": "by e-mail"}
 _KEEP = (*_CHANNEL_WORDS.values(), "look here again")     # phrases wrap() never breaks
@@ -193,10 +194,13 @@ def _group_lines(out: _Lines, group: str, shown: list[dict], judgement: dict | N
     build, given = (state or {}).get("build") or {}, bs.given_of(judgement)
     if group == "stopped":
         tokens = [i for i in shown if i.get("kind") == "token"]
-        if len(tokens) < len(shown):
-            out.add(f"{_n(len(shown) - len(tokens), 'run', 'runs')} stopped and wait for you.")
+        follow_ups = [i for i in shown if i.get("kind") == "follow-up"]     # spec 252: not a stopped run
+        if len(tokens) + len(follow_ups) < len(shown):
+            out.add(f"{_n(len(shown) - len(tokens) - len(follow_ups), 'run', 'runs')} stopped and wait for you.")
         if tokens:
             out.add(f"{_n(len(tokens), 'platform token', 'platform tokens')} must be renewed.")
+        if follow_ups:
+            out.add(f"{len(follow_ups)} {_ALSO['follow-up'][0 if len(follow_ups) == 1 else 1]}.")
         for item in shown[:LIMIT]:
             if item.get("kind") == "token":
                 _token_lines(out, item, bang, ascii)

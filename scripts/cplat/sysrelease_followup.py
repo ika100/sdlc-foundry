@@ -1,8 +1,9 @@
 """The follow-up of one released component (spec 237, design.md "Follow-up"): the CHANGELOG entry and the next development version in a
-temporary worktree of the clone, one commit, one PR, merged once its CI is green. Every command goes through the `run(argv, cwd)` the
+temporary worktree of the clone, one commit, one PR. The PR is merged by the driver's waiter (`sysrelease_waiter`), not here. Every command goes through the `run(argv, cwd)` the
 driver hands in (it records the command and resolves the `cplat` prefix), so nothing here touches the clone's own checkout.
 
-`write(run, entry, accepted) -> (url | None, error | None)`; the worktree is removed in a `finally`.
+`write(run, entry, accepted) -> (url | None, error | None)`; the worktree stays once the PR is opened (the waiter runs in it) and is removed
+in a `finally` only when `write` returns an error. Leftover worktrees of earlier releases are removed before a new one is made.
 """
 from __future__ import annotations
 
@@ -66,11 +67,17 @@ def set_next_version(worktree: Path, version_file: dict | None) -> list[list[str
     return []
 
 
+def worktree(entry: dict) -> Path:
+    """The worktree `write` uses: `<git dir>/cplat-system-release/<version>`."""
+    clone = Path(entry["clone"])
+    return (core.git_dir(clone) or clone / ".git") / WORKTREES / entry["version"]
+
+
 def write(run: Callable, entry: dict, accepted: str | None = None, today: dt.date | None = None) -> tuple[str | None, str | None]:
     """Steps 1-7 of the follow-up. `run(argv, cwd)` returns an object with `code`, `out`, `err`. Returns (PR url, error line)."""
     clone, version, commit = Path(entry["clone"]), entry["version"], entry["commit"]
     gd = core.git_dir(clone) or clone / ".git"
-    wt = gd / WORKTREES / version
+    wt = worktree(entry)
     branch = f"release/{version}"
     url: str | None = None
 
@@ -80,6 +87,11 @@ def write(run: Callable, entry: dict, accepted: str | None = None, today: dt.dat
 
     def do() -> str | None:
         nonlocal url
+        root = gd / WORKTREES
+        for old in sorted(root.iterdir()) if root.is_dir() else []:
+            if old.is_dir():
+                run(["git", "worktree", "remove", "--force", str(old)], clone)
+        run(["git", "worktree", "prune"], clone)
         for argv in (["git", "fetch", "-q", "origin"],
                      ["git", "worktree", "add", "-B", branch, str(wt), "origin/main"]):
             if err := go(argv, clone):
@@ -103,10 +115,12 @@ def write(run: Callable, entry: dict, accepted: str | None = None, today: dt.dat
         url = found[-1] if found else None
         if not url:
             return "gh pr create printed no URL"
-        return go(["cplat", "pr", "wait", url, "--merge", "-R", entry["repo"]], wt)
+        return None
 
+    err: str | None = "interrupted"
     try:
         err = do()
     finally:
-        run(["git", "worktree", "remove", "--force", str(wt)], clone)
+        if err or not url:
+            run(["git", "worktree", "remove", "--force", str(wt)], clone)
     return url, err
