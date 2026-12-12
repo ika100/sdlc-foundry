@@ -10,6 +10,7 @@ tasks:
     covers: [AC-252.1, AC-252.3, AC-252.4, AC-252.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: The driver starts the waiter and goes on to issues
     files: [scripts/cplat/sysrelease_driver.py, scripts/cplat/sysrelease_followup.py, tests/cplat/test_237_driver.py, tests/cplat/support237.py]
@@ -34,6 +35,7 @@ tasks:
     covers: [AC-252.7]
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 # Plan — 252 The release does not wait for its follow-up PRs
