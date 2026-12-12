@@ -273,37 +273,18 @@ def test_a_diverged_or_dirty_unit_branch_is_left_alone(tmp_path):
     assert du.sync_branch(unit) is None and (clone / "a").read_text() == "dirty"         # dirty
 
 
-def _repo_with_lock(tmp_path, age):
+def test_git_removes_a_stale_index_lock_and_runs_again(tmp_path, monkeypatch):
+    """#1155: the dispatcher's git goes through core.run, which clears a stale empty lock (more cases in test_gitlock.py)."""
     import subprocess
+    import gitlock
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     lock = tmp_path / ".git" / "index.lock"
     lock.write_text("")
-    t = __import__("time").time() - age
+    t = __import__("time").time() - 120
     os.utime(lock, (t, t))
-    return lock
-
-
-def test_git_removes_a_stale_index_lock_and_runs_again(tmp_path, monkeypatch):
-    lock = _repo_with_lock(tmp_path, 120)
-    monkeypatch.setattr(du, "_lock_held", lambda p: False)
+    monkeypatch.setattr(gitlock, "lock_held", lambda p: False)
     du.git(["add", "-A"], cwd=tmp_path)
     assert not lock.exists()
-
-
-def test_git_keeps_a_lock_a_process_holds(tmp_path, monkeypatch):
-    lock = _repo_with_lock(tmp_path, 120)
-    monkeypatch.setattr(du, "_lock_held", lambda p: True)
-    with pytest.raises(Exception, match="index.lock"):
-        du.git(["add", "-A"], cwd=tmp_path)
-    assert lock.exists()
-
-
-def test_git_keeps_a_young_lock(tmp_path, monkeypatch):
-    lock = _repo_with_lock(tmp_path, 1)
-    monkeypatch.setattr(du, "_lock_held", lambda p: False)
-    with pytest.raises(Exception, match="index.lock"):
-        du.git(["add", "-A"], cwd=tmp_path)
-    assert lock.exists()
 
 
 def test_a_reopened_issue_starts_its_fix_branch_at_main_not_at_the_merged_one(env):

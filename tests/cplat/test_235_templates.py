@@ -71,7 +71,7 @@ def test_the_template_passes_exactly_the_secrets_it_holds(template):  # AC-235.1
     assert env["GH_TOKEN"] == "${{ github.token }}"
     for name in secrets:
         assert env[name] == f"${{{{ secrets.{name} }}}}"
-    other = {k for k in env if k not in ("GH_TOKEN", *secrets)}
+    other = {k for k in env if k not in ("GH_TOKEN", "PLATFORM_APP_ID", "PLATFORM_APP_PRIVATE_KEY", *secrets)}  # App env: spec 242
     assert not other, f"unexpected env: {other}"
     assert step["run"].split() == ["bash", "scripts/token-check.sh", *secrets]
     uses = [st["uses"] for st in job["steps"] if "uses" in st]

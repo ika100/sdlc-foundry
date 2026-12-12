@@ -1147,16 +1147,18 @@ def _with_token_issues(rows: list[dict], repo: Path) -> list[dict]:
 
 
 def run_checks(repo: Path, contexts: dict[str, str] | None = None) -> list[dict]:
+    import doctor_app
     import doctor_delivery
-    return _with_token_issues(doctor_delivery.apply(_all_checks(repo, contexts), repo), repo)
+    return doctor_app.apply(_with_token_issues(doctor_delivery.apply(_all_checks(repo, contexts), repo), repo), repo)
 
 
 def _all_checks(repo: Path, contexts: dict[str, str] | None = None) -> list[dict]:
+    import doctor_app
     import doctor_packages
     import gates
     import notify_config
     return [*check_tools(), *check_gh(), *check_docker(), *check_kube(), *check_kube_envs(repo), *plugin_rows(repo), *check_platform_source(), *check_session(Path.cwd()), *check_migration(repo), *(check_repo(repo, contexts) if contexts else check_repo(repo)),
-            *gates.check_gates(repo), *check_gitops_token(repo), *doctor_packages.check_packages_token(repo),
+            *gates.check_gates(repo), *doctor_app.check_app(repo), *check_gitops_token(repo), *doctor_packages.check_packages_token(repo),
             *check_service_repos_token(repo), *check_alerts_token(repo), *check_ci_runner(repo), check_run_store(), *check_retro_schedule(), *notify_config.doctor_checks()]
 
 
@@ -1190,6 +1192,8 @@ def main(argv: list[str]) -> int:
             print(f"  {ICON[c['status']]} {c['name']}: {c['detail']}")
             if c["fix"] and c["status"] != OK:
                 print(f"      fix: {c['fix']}")
+                if c.get("alt"):
+                    print(f"      or: {c['alt']}")
         bad = sum(c["status"] == FAIL for c in results)
         warn = sum(c["status"] == WARN for c in results)
         print(f"\n{'All good.' if not bad and not warn else f'{bad} problem(s), {warn} warning(s).'}")

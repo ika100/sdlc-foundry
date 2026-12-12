@@ -230,7 +230,7 @@ def _next_steps(req: dict) -> list[str]:
         return [*first, f"cd {n} && devbox shell", "devbox run quality", "/component:add <component>  (after the components exist)",
                 '/component:spec "<feature>" in the component repo for a feature of one component; /system:spec "<feature>" here for one '
                 'that spans repos or needs a resource (then /system:plan <NNN> and /system:ship <NNN>)   # spec first (spec 140)',
-                "devbox run cluster-up   # local k3d + ArgoCD (needs Docker)"]
+                "devbox run cluster-up   # local k3d + ArgoCD (needs Docker); start it in the background, wait for it before anything needs the cluster"]
     return [*first, f"cd {n} && devbox shell", "devbox run quality && devbox run test",
             f'/component:spec "{desc}"   # spec first: docs/specs/<NNN>-<slug>/spec.md, it asks you its open questions; approve it',
             "/component:plan <NNN>   # the architect plans the approved spec (design.md, plan.md); review it",

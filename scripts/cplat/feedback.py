@@ -101,7 +101,7 @@ class NoLogin(PlatformError):
 def create_issue(title: str, body: str, labels: list[str]) -> str:
     """`gh issue create` on the platform repository's host (tests replace this). Retries without labels if the repo lacks
     them. Raises NoLogin when gh is not logged in to that host (#1361)."""
-    env = {"GH_HOST": HOST}                     # GH_HOST and HOST/OWNER/NAME: neither origin's host nor gh's default decides
+    env = {"GH_HOST": HOST, "CPLAT_GH_LOGIN": "1"}                   # GH_HOST and HOST/OWNER/NAME: neither origin's host nor gh's default decides
     if run(["gh", "auth", "status", "--hostname", HOST], check=False, env=env).returncode != 0:
         raise NoLogin(f"gh is not logged in to {HOST}, where {REPO} lives", hint=f"gh auth login -h {HOST}")
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:

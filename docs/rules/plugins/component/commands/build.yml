@@ -174,7 +174,7 @@ rules:
     class: practice
     source: spec 179
   - id: R45
-    text: "`cplat plan merge <task> tM --reason '<why>'`, go on with tM without asking or escalating, because the plan's split was a mistake, not a decision."
+    text: "`cplat plan merge <task> tM --reason '<why>'`, go on with tM unasked, because the plan's split was a mistake, not a decision."
     class: experience
     source: "#681"
   - id: R46

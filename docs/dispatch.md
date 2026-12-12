@@ -237,6 +237,12 @@ In this order:
 `cplat dispatch budget --today N` raises the limit for today only (N above the current limit). It is local state, no file changes, and it ends at
 midnight. `cplat dispatch budget --reset-today` takes it back; `cplat dispatch budget` prints the limit of the day ([ADR-119](adr/README.md)).
 
+## GitHub App for units
+
+The dispatcher uses the owner's GitHub App ([guide](unattended-delivery.md#one-github-app-instead-of-personal-tokens)), not a personal token. Its private key is stored on the dispatcher host, outside every repo. Run `cplat platform app setup` once on the host, or `cplat platform app setup --key <pem>` to store a key you already have.
+
+Each unit gets a `gh` shim and a git credential helper. Both mint a short-lived token that is limited to the unit's repo and its gitops-app. A unit never sees the key. A push from a unit that changes `.github/workflows` is refused, because the App has no Workflows permission: change workflows yourself.
+
 ## Verbs
 
 All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox` take `--json`.
