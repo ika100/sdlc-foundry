@@ -131,7 +131,7 @@ def test_a_missing_tag_under_a_generic_last_event_still_fails_fast_without_a_run
     CI(w, [(0, None)])
     rc, out, _, _ = w.wait("--env", "dev", "--timeout", "900")
     assert rc == 1 and 60 < w.t["slept"] <= 80
-    (red,) = block(out, "RED:")
+    (red, times) = block(out, "RED:")                              # spec 250: the TIMES line follows
     assert "the image tag does not exist in the registry" in red and "last event: Error: ImagePullBackOff" in red
 
 

@@ -114,7 +114,7 @@ def test_a_missing_image_is_red_after_60_seconds(w, reason, message, events):
     Pods(w, [db_pod(reason, message=message)], events)
     rc, out, _, _ = w.wait("--env", "dev", "--timeout", "600")
     assert rc == 1 and 60 < w.t["slept"] <= 80
-    (red,) = block(out, "RED:")
+    (red, times) = block(out, "RED:")                              # spec 250: the TIMES line follows
     assert red.startswith("RED: addon-postgres-dev") and f"{reason} for " in red and PG in red
     assert "the image tag does not exist in the registry" in red
 

@@ -69,7 +69,7 @@ def test_a_stuck_pod_of_the_new_version_ends_the_wait_red_after_60_seconds(w, re
     fake = stuck(w, reason)
     rc, out, _, _ = w.wait("--env", "dev", "--timeout", "600")
     assert rc == 1 and 60 < w.t["slept"] <= 80                     # not the 600 s timeout
-    (red,) = block(out, "RED:")
+    (red, times) = block(out, "RED:")                              # spec 250: the TIMES line follows
     assert f"pod {NS}/todo-api-7d9-abc: {reason}" in red and w.image in red and "old-pod" not in red
     assert f"last event: {PULL_EVENT}" in red
     assert all(c[0] == "k3d-shop" for c in fake.asked)              # the wait's context
