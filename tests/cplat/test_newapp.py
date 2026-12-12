@@ -230,3 +230,12 @@ def test_a_new_product_names_one_token_step_for_all_services(tmp_path, monkeypat
     out = capsys.readouterr().out
     step = next(ln for ln in out.splitlines() if "GITOPS_TOKEN" in ln)
     assert "acme/shop-gitops" in step and "for r in shop-api shop-go shop-web" in step and "gh secret set GITOPS_TOKEN -R acme/$r" in step
+
+
+def test_the_next_steps_start_the_local_cluster_in_the_background_before_the_merge(tmp_path, monkeypatch, capsys):
+    """Journey 41: cluster-up in the foreground held the coordinator for 193 s while the compose PR could have been merged."""
+    Fakes(monkeypatch)
+    assert newapp.main(run_args(tmp_path)) == 0
+    step = next(ln for ln in capsys.readouterr().out.splitlines() if "cluster-up" in ln)
+    assert "background" in step and "cd shop-gitops && devbox run cluster-up" in step
+    assert step.index("cluster-up") < step.index("merge the pull request in acme/shop-gitops") < step.index("wait for cluster-up")
