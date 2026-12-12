@@ -292,8 +292,10 @@ def test_the_timeout_shares_one_deadline_across_environments_ac_251_6(mw):  # AC
     mw.argo.polls = [{}]
     rc, out, _, _ = mw.wait("--env", "dev", "--env", "staging", "--timeout", "60")
     assert rc == 2 and 60 <= mw.t["slept"] < 70
-    res = "\n".join(block(out, "TIMEOUT:"))
-    assert "dev" in res and "staging" in res
+    res = block(out, "TIMEOUT:")
+    assert re.match(r"TIMEOUT: \d+ of \d+ app\(s\) in dev, staging not ready after \d+s", res[0]), res[0]
+    assert any(ln.startswith("  dev: todo-api-dev: ") for ln in res)
+    assert any(ln.startswith("  staging: todo-api-staging: ") for ln in res)
 
 
 def test_a_red_app_ends_the_wait_naming_its_environment_ac_251_6(mw):  # AC-251.6
@@ -333,10 +335,14 @@ def test_the_command_makes_one_set_call_with_a_group_per_environment_and_one_wai
     # the lines the coordinator copies each show the repeated `--env` group form
     assert any(ln.count("--env") >= 2 for ln in set_lines), set_lines
     assert len(wait_lines) == 1 and wait_lines[0].count("--env") >= 2, wait_lines
+    assert not [ln for ln in set_lines if ln.count("--env") == 1], "one group per environment: no call with a single --env"
+    lines = text.splitlines()
+    merge_at = next((i for i, ln in enumerate(lines) if "merge" in ln.lower()), None)
+    assert merge_at is not None and merge_at <= lines.index(wait_lines[0]), "the wait comes after the merge"
 
 
 # ---------------- changelog ----------------
 
-def test_the_changelog_names_the_several_environment_set_and_wait_ac_251_4():  # AC-251.4
+def test_the_changelog_names_the_several_environment_set_and_wait():
     hits = changelog_entry(re.compile(r"(?is)^(?=.*system set)(?=.*several environments)(?=.*system wait)"))
     assert hits
