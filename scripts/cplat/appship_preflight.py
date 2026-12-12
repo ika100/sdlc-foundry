@@ -112,6 +112,11 @@ def problems(gitops: Path, spec_id: str) -> list[str]:
             names = secret_names(slug, gitops)
             if names is None:
                 continue
+            if "PLATFORM_APP_PRIVATE_KEY" in names:      # spec 242: the App replaces GITOPS_TOKEN and wheel reads
+                import doctor_packages
+                clone = appship_sched.clone_path(gitops, r["id"])
+                skip = {"GITOPS_TOKEN"} | ({"PACKAGES_READ_TOKEN"} if doctor_packages.wheels_only(clone, owner) else set())
+                want = [n for n in want if n not in skip]
             for name in (n for n in want if n not in names):
                 fix = (ship.GITOPS_TOKEN_FIX.format(slug=slug) if name == "GITOPS_TOKEN" else
                        f"create a token that can read the packages (classic: read:packages), then: gh secret set {name} -R {slug}")
