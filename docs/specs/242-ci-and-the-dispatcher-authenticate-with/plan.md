@@ -17,18 +17,21 @@ tasks:
     covers: [AC-242.1, AC-242.2]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: "Dispatcher units authenticate through the App (gh shim, git credential helper)"
     files: [scripts/cplat/dispatch_app.py, scripts/cplat/dispatch_units.py, scripts/cplat/runs_store.py, scripts/cplat/feedback.py, scripts/cplat/core.py, tests/cplat/test_dispatch_app.py]
     covers: [AC-242.6]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: "Daily token check in App mode, App issues, APP_NEEDS for spec 243 delivery"
     files: [scripts/cplat/tokens.py, scripts/cplat/secret_needs.py, scripts/cplat/delivery.py, scripts/cplat/doctor_delivery.py, tests/cplat/test_tokens_app.py]
     covers: [AC-242.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: "Doctor github app row, replaced secrets, ship start and system preflight"
     files: [scripts/cplat/doctor_app.py, scripts/cplat/doctor.py, scripts/cplat/doctor_packages.py, scripts/cplat/ship.py, scripts/cplat/appship_preflight.py, tests/cplat/test_doctor_app.py]

@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 import support_242 as s
+from waiting import with_prelude
 from support_242 import APP_ID, GITOPS, OTHER_GITOPS, OWNER, SLUG
 
 UNIT_SLUG = "acme/shop-api"
@@ -43,7 +44,7 @@ def _store():
 
 def _script(path: Path, body: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("#!/bin/sh\n" + body)
+    path.write_text(with_prelude("#!/bin/sh\n" + body))
     path.chmod(0o755)
     return path
 
