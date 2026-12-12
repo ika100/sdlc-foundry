@@ -44,12 +44,14 @@ tasks:
     covers: [AC-242.3, AC-242.4, AC-242.5, AC-242.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t7
     title: "Component templates B (service-java, service-typescript, web-nextjs): pin-dev mint, app-token.sh, tokens.yml App env"
     files: [templates/service-java/.github/workflows/ci.yml, templates/service-java/.github/workflows/tokens.yml, templates/service-java/scripts/app-token.sh, templates/service-typescript/.github/workflows/ci.yml, templates/service-typescript/.github/workflows/tokens.yml, templates/service-typescript/scripts/app-token.sh, templates/web-nextjs/.github/workflows/ci.yml, templates/web-nextjs/.github/workflows/tokens.yml, templates/web-nextjs/scripts/app-token.sh]
     covers: [AC-242.3, AC-242.4, AC-242.5, AC-242.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t8
     title: "Private release-asset wheels through the App (service-python, library-python)"
     files: [templates/service-python/.github/workflows/ci.yml, templates/service-python/Dockerfile, templates/library-python/.github/workflows/ci.yml, templates/library-python/scripts/app-token.sh]
@@ -62,6 +64,7 @@ tasks:
     covers: [AC-242.3, AC-242.4, AC-242.5, AC-242.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t10
     title: "cluster-gitops template: systems check and token check through the App"
     files: [templates/cluster-gitops/.github/workflows/ci.yml, templates/cluster-gitops/.github/workflows/tokens.yml, templates/cluster-gitops/scripts/app-token.sh]
