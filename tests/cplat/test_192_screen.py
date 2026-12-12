@@ -275,7 +275,7 @@ def test_unreadable_source_is_named_and_never_nothing(world, capsys):  # AC-192.
     assert "GitHub" in doc["screen"] and "Could not read" in doc["screen"]
     assert "may be missing" in doc["screen"] and "login" in doc["screen"]
     assert doc["unavailable"][0]["source"] == "github"
-    assert doc["questions"][-1]["options"][0]["label"] == "Try again"
+    assert all(o["id"] != "try-again" for q in doc["questions"] for o in q["options"])   # j41: a note, never a question
     assert world.next(capsys)[0] == 0
 
 

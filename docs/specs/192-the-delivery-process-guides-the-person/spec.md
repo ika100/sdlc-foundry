@@ -80,7 +80,8 @@ The numbers are invented. The build log and interruption screen belong to the pr
   you.", the number of parked items, and that new issues will show up here; given runs going and nothing waiting, it
   lists each run with its step and says `Your part: nothing` and through which channels of the notification settings a
   question would reach the person, or that notifications are off and to look here again; given a source that cannot be
-  read, it names the source and what may be missing, never says "Nothing is waiting", and offers "Try again".
+  read, it names the source and what may be missing, never says "Nothing is waiting", and keeps the questions of what
+  it could read (since 5.40.0 no "Try again" question: the next call reads again).
 - **AC-192.5** Given drafts that wait for approval, when the spec step is shown, then each spec has its title, the issues
   it tracks, `You get:` (one line of the session's judgement), `I assumed:` with one assumption and the count of all
   unstruck ones, and `Size:` (small for 1–4 active criteria, medium 5–8, large 9+) with a time only when at least 3
