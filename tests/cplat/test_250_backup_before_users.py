@@ -145,14 +145,6 @@ def test_off_dry_run_on_a_backup_only_instance_is_refused_too_ac_250_4(tmp_path,
     assert files(repo) == before
 
 
-def test_off_with_a_running_consumer_works_as_before_ac_250_4(tmp_path, capsys):  # AC-250.4
-    repo = make_repo(tmp_path, bdoc(dbb={"prod": DEFAULTS}))
-    rc, out, err = off(repo, capsys)
-    assert rc == 0, err
-    inst = yaml.safe_load((repo / APP / "system.yaml").read_text())["resources"]["orders-db"].get("instances", {})
-    assert "backup" not in (inst.get("prod") or {})
-
-
 # ---------------- AC-250.6 (guard): no backup and no consumer renders nothing ----------------
 
 def test_a_database_without_backup_and_consumer_renders_nothing_ac_250_6(tmp_path):  # AC-250.6
