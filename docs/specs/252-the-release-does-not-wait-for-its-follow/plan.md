@@ -1,7 +1,7 @@
 ---
 spec_id: 252-the-release-does-not-wait-for-its-follow
 shape: platform
-spec_hash: 4a61f0a610c9
+spec_hash: 6bd11d1880f1
 summary: The system release starts a detached cplat pr wait --merge per follow-up PR and ends without it; the table, the DONE line, cplat next and the next release read the waiter's state from GitHub
 tasks:
   - id: t1
@@ -17,18 +17,21 @@ tasks:
     covers: [AC-252.1, AC-252.2, AC-252.6]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: release wait cell and DONE line from the waiter; the start skips an open follow-up
     files: [scripts/cplat/sysrelease_wait.py, scripts/cplat/sysrelease.py, tests/cplat/test_237_wait.py]
     covers: [AC-252.2, AC-252.3, AC-252.5, AC-252.6]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: cplat next shows a follow-up that did not merge
     files: [scripts/cplat/nextstate.py, scripts/cplat/nextquestions.py, scripts/cplat/nextscreen.py]
     covers: [AC-252.4]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: /system:release rule, docs, changelog fragment and plugin version
     files: [plugins/system/commands/release.md, docs/rules/plugins/system/commands/release.yml, docs/autonomy-levels.md, docs/changelog.d/252-release-does-not-wait-for-follow-up-prs.changed.md, plugins/system/.claude-plugin/plugin.json, .claude-plugin/marketplace.json]
