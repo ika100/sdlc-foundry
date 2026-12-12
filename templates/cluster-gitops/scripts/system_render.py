@@ -2048,20 +2048,27 @@ def uses_in(services: list[dict], env: str, name: str) -> bool:
     return any(env in envs_of(s) and name in (s.get("uses") or []) for s in services)
 
 
+def backup_databases(cfg: dict, env: str) -> set[str]:
+    """The in-cluster databases whose instance in `env` has a `backup` (spec 250): each has its instance in `env` without a running consumer."""
+    return {r for r, rc in cfg["resources"].items()
+            if rc["type"] == "database" and not rc["envs"][env]["external"] and rc["envs"][env].get("backup")}
+
+
 def backup_buckets(services: list[dict], cfg: dict, env: str) -> set[str]:
     """The buckets that are a backup target in `env` (spec 139): the `to` of the environment's backup, and of the backup of each database
-    instance that exists in `env` (a running component uses the database). Such a bucket has its instance in `env` without a using
-    component; its credentials go only to the backup machinery."""
+    instance in `env` (spec 250: it exists there because it has a backup, whether or not a component uses it). Such a bucket has its
+    instance in `env` without a using component; its credentials go only to the backup machinery."""
     out = {cfg["backup"][env]["to"]} if env in (cfg.get("backup") or {}) else set()
     for r, rc in cfg["resources"].items():
         backup = rc["envs"][env].get("backup") if rc["type"] == "database" else None
-        if backup and uses_in(services, env, r):
+        if backup:
             out.add(backup["to"])
     return out
 
 
 def addons_in(services: list[dict], env: str, cfg: dict) -> list[str]:
     names = {a for s in services if env in envs_of(s) for a in s.get("uses") or [] if not cfg["resources"][a]["envs"][env]["external"]}
+    names |= backup_databases(cfg, env)              # spec 250: a database with a backup exists without a running consumer
     for b in backup_buckets(services, cfg, env):     # spec 139: a backup target without a using component
         if not cfg["resources"][b]["envs"][env]["external"] or not secret_owners(services, env, b):
             names.add(b)                             # an external one holds only its ExternalSecret there
@@ -2071,11 +2078,12 @@ def addons_in(services: list[dict], env: str, cfg: dict) -> list[str]:
 
 
 def resource_instances(system: dict) -> list[tuple[str, str, str, bool]]:
-    """(name, env, type, external) for each resource instance (used, or a backup target: spec 139), in resource order then ENVS order."""
+    """(name, env, type, external) for each resource instance (used, a database with a backup: spec 250, or a backup target: spec 139),
+    in resource order then ENVS order."""
     services, cfg = system["services"], system["cfg"]
     targets = {e: backup_buckets(services, cfg, e) for e in ENVS}
     return [(r, e, rc["type"], rc["envs"][e]["external"]) for r, rc in cfg["resources"].items() for e in ENVS
-            if uses_in(services, e, r) or r in targets[e]]
+            if uses_in(services, e, r) or r in targets[e] or r in backup_databases(cfg, e)]
 
 
 def allowed_registries(services: list[dict], cfg: dict, env: str) -> list[str]:
@@ -4227,18 +4235,26 @@ def model_document(app_dir: Path, doc: dict, system: dict, out: dict[Path, str])
     def used(name: str, env: str) -> bool:
         return any(name in c["uses"] and env in c["environments"] for c in comps)
 
+    def has_instance(r: dict, env: str) -> bool:
+        """A database instance exists when used, or (spec 250) when it is in-cluster and has a backup."""
+        if r["type"] != "database":
+            return False
+        idoc = _m_map(_m_map(res_docs.get(r["name"], {}).get("instances")).get(env))
+        ext = idoc["external"] is True if "external" in idoc else r["external"]
+        return used(r["name"], env) or (not ext and bool(_m_backup(idoc.get("backup"))))
+
     # a bucket that is a backup target in an environment has its instance there without a using component
     targets: dict[str, set[str]] = {}
     for env in ENVS:
         tos = [by_env[env]["backup"]]
         tos += [_m_backup(_m_map(_m_map(res_docs.get(r["name"], {}).get("instances")).get(env)).get("backup"))
-                for r in resources if r["type"] == "database" and used(r["name"], env)]
+                for r in resources if has_instance(r, env)]
         targets[env] = {b["to"] for b in tos if b}
     ris = []
     for r in resources:
         conf = res_docs.get(r["name"], {})
         for env in ENVS:
-            if not (used(r["name"], env) or (r["type"] == "bucket" and r["name"] in targets[env])):
+            if not (used(r["name"], env) or has_instance(r, env) or (r["type"] == "bucket" and r["name"] in targets[env])):
                 continue
             idoc = _m_map(_m_map(conf.get("instances")).get(env))
             ext = idoc["external"] is True if "external" in idoc else r["external"]

@@ -70,7 +70,7 @@ def test_a_stuck_pod_of_a_helm_entrys_child_app_ends_the_wait_red(w):
     fake = chart_app(w, "ImagePullBackOff")
     rc, out, _, _ = w.wait("--env", "dev", "--timeout", "600")
     assert rc == 1 and 60 < w.t["slept"] <= 80                     # not the 600 s timeout
-    (red,) = block(out, "RED:")
+    (red, times) = block(out, "RED:")                              # spec 250: the TIMES line follows
     assert red.startswith("RED: todo-api-dev")
     assert f"pod {CHART_NS}/todo-api-5c8-xyz: ImagePullBackOff" in red and w.image in red
     assert "the image tag does not exist in the registry" in red

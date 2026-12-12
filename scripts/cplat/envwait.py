@@ -720,6 +720,14 @@ def _addon_pods(states: list, items: dict[str, dict], pods: PodWatch) -> list:
     return out
 
 
+def _times(held: list[str], since: dict[str, float | None]) -> tuple[str, dict[str, int | None]]:
+    """(the `TIMES:` line, app -> whole seconds until healthy or None) of the apps a wait waited for (AC-250.5)."""
+    secs = {a: None if since[a] is None else int(since[a]) for a in held}
+    ok = sorted((a for a in held if secs[a] is not None), key=lambda a: (secs[a], a))
+    parts = [f"{a} {secs[a]}s" for a in ok] + [f"{a} not healthy" for a in held if secs[a] is None]
+    return "TIMES: " + (", ".join(parts) if parts else "none"), secs
+
+
 def watch(repo: Path, targets: list[Target], wanted: str, ctx: str, items: dict[str, dict], label: str, command: str,
           refresh: bool, timeout: float, interval: float, system: str | None = None) -> tuple[int, list[str]]:
     at, pins = Ancestry(repo, wanted), Pins(repo, wanted, system)
@@ -732,6 +740,13 @@ def watch(repo: Path, targets: list[Target], wanted: str, ctx: str, items: dict[
     refreshes = 0                 # #867: one when the wait starts, one more after AUTO_REFRESH_AFTER (spec 148)
     root = f"{system}-root" if system else None
     last: dict[str, str] = {}
+    held = [t.app for t in targets if not t.shared]
+    since: dict[str, float | None] = {a: None for a in held}     # AC-250.5: seconds into the wait at which the app turned reached
+
+    def ended(code: int, lines: list[str]) -> tuple[int, list[str]]:
+        line, secs = _times(held, since)
+        waits.note_apps(secs)
+        return code, [lines[0], line, *lines[1:]]
     while True:
         archive.items = items
         reads.clear()
@@ -741,16 +756,18 @@ def watch(repo: Path, targets: list[Target], wanted: str, ctx: str, items: dict[
             if line and last.get(t.app) != line:
                 ship.say(line)
                 last[t.app] = line
+        for t, kind, _, _ in states:
+            if t.app in since:
+                since[t.app] = (since[t.app] if since[t.app] is not None else waits.now() - begin) if kind == "reached" else None
         red = next(((t, why) for t, kind, _, why in states if kind == "red"), None) or _stuck_pod(states, items, at, pins, pods, ci)
         if red:
             rev = ((items.get(red[0].app) or {}).get("sync") or {}).get("revision")
-            return waits.RED, [f"RED: {red[0].app} at {waits.short(rev)}: {red[1]}"]
+            return ended(waits.RED, [f"RED: {red[0].app} at {waits.short(rev)}: {red[1]}"])
         behind = [(t, why) for t, kind, _, why in states if kind in ("behind", "retrying")]
         if not behind:
-            held = [t for t in targets if not t.shared]
             warn = [f"WARNING: {t.app} (shared by the cluster) is not ready: {why}" for t, kind, _, why in states
                     if t.shared and (kind == "warn" or why)]
-            return waits.REACHED, [f"READY: {len(held)} app(s) {label} run {w7}", *warn]
+            return ended(waits.REACHED, [f"READY: {len(held)} app(s) {label} run {w7}", *warn])
         if refreshes == 0 or (refreshes == 1 and waits.now() - begin >= AUTO_REFRESH_AFTER):
             refreshes += 1
             stale = [t.app for t, why in behind if t.app in items and (why.startswith("waiting for revision") or _errored(items[t.app]))]
@@ -765,12 +782,12 @@ def watch(repo: Path, targets: list[Target], wanted: str, ctx: str, items: dict[
             flaky = next(((t, why) for t, kind, _, why in states if kind == "retrying"), None)
             if flaky:
                 rev = ((items.get(flaky[0].app) or {}).get("sync") or {}).get("revision")
-                return waits.RED, [f"RED: {flaky[0].app} at {waits.short(rev)}: {flaky[1]} (still failing after {int(timeout)}s)"]
+                return ended(waits.RED, [f"RED: {flaky[0].app} at {waits.short(rev)}: {flaky[1]} (still failing after {int(timeout)}s)"])
             lines = [f"TIMEOUT: {len(behind)} of {len(targets)} app(s) {label} not ready after {int(timeout)}s (wanted revision {w7})"]
             lines += [f"  {t.app}: {why}" for t, why in behind]
             if not refresh and any(why.startswith("waiting for revision") for _, why in behind):
                 lines += ["Argo CD has not picked up the revision yet; run it again with a hard refresh:", f"{command} --refresh"]
-            return waits.TIMEOUT, lines
+            return ended(waits.TIMEOUT, lines)
         waits.sleep(min(interval, left))
         try:
             items = list_apps(ctx)

@@ -235,7 +235,7 @@ def test_the_timeout_names_the_wanted_image_against_the_running_one_ac_143_4(w):
     w.argo.polls = [{"todo-api-dev": app(w.head, images=[old_image]), "addon-postgres-dev": app(w.head)}]
     rc, out, _, _ = w.wait("--env", "dev", "--timeout", "60")
     assert rc == 2
-    line = next(ln for ln in block(out, "TIMEOUT:") if "todo-api-dev" in ln)
+    line = next(ln for ln in block(out, "TIMEOUT:") if "todo-api-dev" in ln and not ln.startswith("TIMES:"))  # spec 250: TIMES line
     assert "sha-4f2a91c" in line and old_image in line
     assert not block(out, "TIMEOUT:")[-1].startswith("cplat ")     # not behind on the revision: no refresh hint
 
@@ -427,7 +427,7 @@ def test_the_timeout_names_the_failure_argo_retries_849(w):  # #849
     w.argo.polls = [{"todo-api-dev": app(w.head, sync="OutOfSync", images=[w.image], op=op), "addon-postgres-dev": app(w.head)}]
     rc, out, _, _ = w.wait("--env", "dev", "--timeout", "60")
     assert rc == 2
-    line = next(ln for ln in block(out, "TIMEOUT:") if "todo-api-dev" in ln)
+    line = next(ln for ln in block(out, "TIMEOUT:") if "todo-api-dev" in ln and not ln.startswith("TIMES:"))  # spec 250: TIMES line
     assert "ImagePullBackOff: network down" in line and "attempt 3" in line
 
 
