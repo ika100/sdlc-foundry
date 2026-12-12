@@ -1,7 +1,7 @@
 ---
 spec_id: 242-ci-and-the-dispatcher-authenticate-with
 title: CI and the dispatcher authenticate with a GitHub App instead of personal tokens
-status: approved
+status: building
 priority: P1
 shape: platform
 tracks: [1366]
@@ -147,3 +147,4 @@ never reach private repos, so the App's credentials must be repo secrets.
 - 2026-12-11 draft: amend: GitHub Packages registries do not accept a GitHub App token; registry reads keep PACKAGES_READ_TOKEN
 - 2026-12-11 amended after the plan stop: GitHub Packages registries do not accept a GitHub App token; A8, AC-242.1, AC-242.3 and AC-242.7 changed; approved by the user
 - 2026-12-11 approved
+- 2026-12-12 building
