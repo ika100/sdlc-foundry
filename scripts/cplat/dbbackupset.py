@@ -85,6 +85,11 @@ def run(ns: argparse.Namespace) -> int:
     buckets = [n for n, c in resources.items() if rtype(n, c) == "bucket"]
     if ns.off and not current:
         raise PlatformError(f"{key}: there is no backup to turn off", hint="nothing to do: /system:status shows the backups")
+    if ns.off and not any(db in c.uses and env in c.environments for c in model.load_dir(app_dir).components):
+        raise PlatformError(f"resources.{db}.instances.{env}: {db} in {env} exists only because of its backup "
+                            f"(no component that runs in {env} uses it); turning the backup off would leave an unmanaged "
+                            "database (stateful addons are never pruned)",
+                            hint=f"keep the backup, or first run a component that uses {db} in {env}")
     if not ns.off and not current and "to" not in given:
         raise PlatformError(f"{key}: --schedule and --retention need --to on an instance without backup",
                             hint=f"add --to <bucket> (buckets: {names(buckets)})")
