@@ -233,7 +233,8 @@ def test_restore_puts_back_the_last_accepted_content_and_marks_the_entry_reverte
     finding = "the outbox check can no longer fail"
     rc, out, err = world.deferred("restore", SPEC, FILE, "--finding", finding)
     assert rc == 0, err
-    assert out.strip() == f"{FILE}: restored to its last accepted content (DEFERRED LOOSER: {finding})"
+    assert out.splitlines() == [f"{FILE}: restored to its last accepted content (DEFERRED LOOSER: {finding})",
+                                "  whole file: the finding names no changed test or criterion"]
     assert (world.root / FILE).read_text() == OLD
     e = world.entry()
     assert e["status"] == "reverted" and e["settle_reason"] == finding
