@@ -6,6 +6,19 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.40.4] - 2026-12-14
+
+### Fixed
+
+**A restore to latest has the newest writes, or says it does not (#1460).** `cplat resource restore --to latest` reported success for a copy that had none of the writes of the last few minutes: they were still in a WAL segment the database had not archived yet (`archive_timeout` 5 minutes). Now a restore to latest, or to a time after the newest archived WAL, first switches the WAL segment on the running database's primary and waits up to 3 minutes until it is archived. After the restore it compares the copy's WAL position with that switch point: a copy that falls short fails with `restore incomplete`, naming both positions. When the source cannot be reached, a `WARNING` says the copy has only the WAL archived so far.
+Caused by: #249
+
+**`cplat spec deferred restore` takes back only the change the reviewer flagged (#1461).** A deferred approval of a frozen acceptance test file can hold two changes, for example an approved fix in one test and a looser bound in another. Restore wrote the whole last accepted file back, so the approved fix was lost too and the run escalated a second time. Now it puts back only the changes in the tests the finding names (by test name or by a criterion id of the test), keeps the others, records them again as a deferred approval and prints what it put back and what it kept. When the changes cannot be told apart (a change outside every test, one change across a flagged and an unflagged test, a file changed after the deferral, or a finding that names no changed test), the whole file goes back as before and the output says why.
+Caused by: #1381
+
+**A suggested escalation answer never loosens a bound an acceptance test takes from the spec or the system contract, and the Python tester polls another session's database activity outside its own transaction (#1462).** A unit escalated two questions and the system ship resumed with both suggested answers, one of which raised AC-002.3's 5.0 s limit to 6 s although the web UI needs the 503 within 5 s; the acceptance test itself polled `pg_stat_activity` inside the transaction holding the lock, where Postgres freezes that view, so it could never pass. Now `cplat component ship escalate` refuses a question whose suggested answer loosens such a bound (suggest fixing the code, or the test's mechanics with its assertions unchanged; name the loosening only as an alternative that changes the contract), the system ship treats such a suggestion as none (it asks the person or holds the repo and shows it as a contract change), and the svc tester polls from a connection outside any transaction. Update the plugins (`/plugin marketplace update`).
+Caused by: none
+
 ## [5.40.3] - 2026-12-13
 
 ### Fixed
