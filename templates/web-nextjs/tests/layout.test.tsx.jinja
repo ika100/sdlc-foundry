@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import ErrorPage from "@/app/error";
+import { HydrationMarker } from "@/app/_components/hydration-marker";
 import { SiteFooter } from "@/app/_components/site-footer";
 import { SiteHeader } from "@/app/_components/site-header";
 import RootLayout, { metadata } from "@/app/layout";
@@ -25,8 +26,22 @@ describe("RootLayout", () => {
     expect(html).toMatch(/<body><a class="skip-link" href="#main-content">Skip to content<\/a>/);
   });
 
+  it("leaves the hydration marker to the client, so only hydration sets it", () => {
+    expect(html).not.toContain("data-hydrated");
+  });
+
   it("titles pages with the project name", () => {
     expect(metadata.title).toMatchObject({ default: "{{ project_name }}" });
+  });
+});
+
+describe("HydrationMarker", () => {
+  it("marks <html> as hydrated once its effect runs", async () => {
+    delete document.documentElement.dataset.hydrated;
+    render(<HydrationMarker />);
+    // State set in an effect (focus, a marker, a message) can lag the render: assert it with waitFor or findBy*,
+    // never right after render, or the test races (#1445).
+    await waitFor(() => expect(document.documentElement).toHaveAttribute("data-hydrated", "true"));
   });
 });
 
