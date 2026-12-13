@@ -12,9 +12,11 @@ permissions:
   contents: read
 
 # A newer push to the same pull request cancels the older run (main and tags always run to completion).
+# A title edit or a label change (opening a PR with `no-spec` fires opened + labeled, #1455) runs in its own group per
+# head commit and cancels nothing: a cancelled run on the same commit would leave a red ci-success behind.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'edited' && '-edited' || '' }}   # a title edit never cancels a running build
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}${{ contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) && format('-meta-{0}', github.event.pull_request.head.sha) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
 
 jobs:
   # Decide which expensive jobs a change needs. Pushes to main run everything; pull requests run what they touch.
