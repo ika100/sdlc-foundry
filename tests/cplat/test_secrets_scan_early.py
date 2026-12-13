@@ -163,7 +163,9 @@ def test_secrets_baseline_stages_the_baseline_and_prints_what_it_added(shape, tm
 SECRET_TEMPLATES = sorted(p for p in (ROOT / "templates").glob("*/devbox.json*") if '"secrets-baseline"' in p.read_text())
 PLACEHOLDER_LINES = ['DB = "postgresql://postgres:postgres@localhost:5432/app"\n', 'URL = "postgresql://app:unused@db/app"\n',
                      'password = "test"\n', 'PGPASSWORD = "password"\n', 'secret = "changeme"\n',
-                     'DATABASE_URL: postgresql://user:pass@host:5432/postgres\n']   # journey 42: an architect's plan.md
+                     'DATABASE_URL: postgresql://user:pass@host:5432/postgres\n',   # journey 42: an architect's plan.md
+                     'URL = f"postgresql+psycopg://user:pw@127.0.0.1:{port}/db"\n',  # journey 43: a test writer's values
+                     'URL = "postgresql://u:p@h:5432/d"\n']
 REAL_LINE = 'DB = "postgresql://user:s3cr3tXy9@host/db"\n'
 
 
@@ -203,14 +205,14 @@ def test_baseline_refresh_and_scan_use_one_exclude_set(path):
 
 
 @pytest.mark.parametrize("path", SECRET_TEMPLATES, ids=lambda p: p.parent.name)
-def test_only_well_known_placeholder_passwords_are_excluded(path):
-    """detect-secrets drops a secret when the --exclude-secrets regex searches true on it."""
+def test_only_placeholder_and_very_short_passwords_are_excluded(path):
+    """detect-secrets drops a secret when the --exclude-secrets regex searches true on it; a real one is never 1-4 chars."""
     rx = re.compile(_filters(_recipe(path, "secrets-scan"))[0][1])
     placeholders = ("postgres", "unused", "test", "password", "changeme", "pass", "passwd", "pwd", "secret", "example",
-                    "dummy", "placeholder", "x", "xxxx")
+                    "dummy", "placeholder", "x", "xxxx", "p", "pw", "abc", "1234", "xxxxxxxx")
     assert all(rx.search(p) for p in placeholders)
     assert not any(rx.search(s) for s in ("Xk9vQ2mLp7Rt", "postgres123", "testing-key", "my-password", "s3cr3t",
-                                          "s3cr3tXy9", "pass123", "secret-key", "xyz", "examplepass"))
+                                          "s3cr3tXy9", "pass123", "secret-key", "abcde", "examplepass", ""))
 
 
 @pytest.mark.skipif(shutil.which("detect-secrets") is None, reason="detect-secrets not installed")
@@ -237,7 +239,8 @@ def test_service_python_recipes_skip_placeholders_and_keep_audit_marks(tmp_path)
     commit()
     first = sh("secrets-baseline")
     assert first.returncode == 0, first.stderr
-    assert first.stdout.splitlines()[1:] == ["  tests/conf.py:7 (Basic Auth Credentials)"]   # the real one only
+    real = f"  tests/conf.py:{len(PLACEHOLDER_LINES) + 1} (Basic Auth Credentials)"
+    assert first.stdout.splitlines()[1:] == [real]                                           # the real one only
     base = work / ".secrets.baseline.json"
     data = json.loads(base.read_text())
     data["results"]["tests/conf.py"][0]["is_secret"] = False                                 # audited
