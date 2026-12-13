@@ -6,6 +6,7 @@ request (or a new one after the merge), `restore` is the build's own undo of a l
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -217,7 +218,16 @@ def _restore(root: Path, spec_id: str, file: str, finding: str) -> int:
     blob = td._git_bytes(root, "cat-file", "blob", str(entry["before_blob"]))
     if blob.returncode != 0:
         return _err(f"the last accepted content of {file} is gone from this repository's objects")
-    (root / file).write_bytes(blob.stdout)
+    old = blob.stdout.decode("utf-8", "replace")
+    result, back, kept, why = None, [], [], "the file changed after the deferral"
+    try:
+        now = (root / file).read_bytes()
+    except OSError:
+        now, why = None, "the file is gone"
+    if now is not None and hashlib.sha256(now).hexdigest() == entry.get("sha256"):   # #1461: only the flagged changes
+        result, back, kept, why = td.split_revert(old, now.decode("utf-8", "replace"), finding, entry.get("answer") or None, file)
+    if not td.write_back(root, file, result.encode() if result is not None else blob.stdout):
+        return _err(f"could not write {file}")
     _put_back(root, entry)
     _settled(root, spec_id, file, status="reverted", settle_reason=finding)
 
@@ -227,7 +237,16 @@ def _restore(root: Path, spec_id: str, file: str, finding: str) -> int:
                 item["status"] = "reverted"
     runs.mutate(entry.get("run_id"), mark)
     _followup(entry, "reverted", finding, "")
-    print(f"{file}: restored to its last accepted content (DEFERRED LOOSER: {finding})")
+    if result is None:
+        print(f"{file}: restored to its last accepted content (DEFERRED LOOSER: {finding})")
+        if why:
+            print(f"  whole file: {why}")
+        return 0
+    td._record(root, entry["red"], file, old, result.encode(), why, str(entry.get("answer") or "") if why == "answer" else "",
+               entry.get("task"), str(entry.get("reason") or ""), spec_id)
+    print(f"{file}: put back only the flagged change (DEFERRED LOOSER: {finding})")
+    print(f"  put back: {'; '.join(back)}")
+    print(f"  kept: {'; '.join(kept)} (deferred approval recorded again, rule: {why})")
     return 0
 
 

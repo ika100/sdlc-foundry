@@ -225,7 +225,8 @@ def _upsert(entry: dict) -> None:
 
 # ---------------- recording ----------------
 
-def _record(root: Path, red: str, f: str, old: str, new_bytes: bytes, rule: str, answer: str, task: str | None, reason: str) -> None:
+def _record(root: Path, red: str, f: str, old: str, new_bytes: bytes, rule: str, answer: str, task: str | None, reason: str,
+            spec_id: str | None = None) -> None:
     import spec
     new = new_bytes.decode("utf-8", "replace")
     path = spec._approvals_path(root)
@@ -247,7 +248,7 @@ def _record(root: Path, red: str, f: str, old: str, new_bytes: bytes, rule: str,
     mine[f] = {"sha256": digest, "reason": reason, "kind": "deferred", "rule": rule, "at": at, "blob": kept}
     path.write_text(json.dumps(data, indent=2) + "\n")
     run_id = runs.current_run(root)
-    _upsert({"repo": repo_slug(root), "spec": _spec_id(root, f, new),
+    _upsert({"repo": repo_slug(root), "spec": spec_id or _spec_id(root, f, new),
              "branch": core.run(["git", "branch", "--show-current"], cwd=root, check=False).stdout.strip(),
              "run_id": run_id, "file": f, "task": task, "rule": rule, "reason": reason, "answer": answer, "diff": diff,
              "red": sha, "sha256": digest, "before_blob": before, "previous_approval": previous, "status": "pending", "at": at,
@@ -301,13 +302,87 @@ def defer(root: Path, red: str, files: list[str], task: str | None, reason: str)
 
 
 def _put_back(root: Path, f: str, old: str) -> bool:
-    """#1452: a refused file goes back to its last accepted content, in the work tree and (when tracked) the index, so an
-    unattended run never needs a raw `git checkout -- <file>` that its allowlist may refuse."""
+    """#1452: a refused file goes back to its last accepted content. The whole file, unlike `split_revert`: the judgement
+    and the escalation's question cover the whole change, and a kept part would have no approval."""
+    return write_back(root, f, old.encode())
+
+
+def write_back(root: Path, f: str, data: bytes) -> bool:
+    """Write `f` in the work tree and (when tracked) the index, so an unattended run never needs a raw `git checkout -- <file>`
+    that its allowlist may refuse."""
     try:
         (root / f).parent.mkdir(parents=True, exist_ok=True)
-        (root / f).write_bytes(old.encode())
+        (root / f).write_bytes(data)
     except OSError:
         return False
     if _git_bytes(root, "ls-files", "--error-unmatch", "--", f).returncode == 0:
         _git_bytes(root, "add", "--", f)
     return True
+
+
+# ---------------- putting back one flagged change (#1461) ----------------
+
+def _owners(lines: list[str]) -> list[tuple[str, set[str]] | None]:
+    """Per line: (test name, criterion ids of its test) or None outside every test. A test starts at its definition
+    line, or at the decorators right above it, and runs to the next test."""
+    import spec
+    text = "".join(lines)
+    starts: list[tuple[int, str]] = []
+    for rx in spec._TEST_DEFS:
+        for m in rx.finditer(text):
+            at = text.count("\n", 0, m.start())
+            while at > 0 and lines[at - 1].lstrip().startswith("@"):
+                at -= 1
+            starts.append((at, m.group(m.lastindex)))
+    starts.sort()
+    out: list[tuple[str, set[str]] | None] = [None] * len(lines)
+    for i, (at, name) in enumerate(starts):
+        end = starts[i + 1][0] if i + 1 < len(starts) else len(lines)
+        ids = set(spec.AC_ANY.findall("".join(lines[at:end])))
+        for n in range(at, end):
+            out[n] = (name, ids)
+    return out
+
+
+def _names(owner: tuple[str, set[str]], finding: str, ids: set[str]) -> bool:
+    import re
+    name, own = owner
+    return bool(own & ids) or re.search(rf"(?<!\w){re.escape(name)}(?!\w)", finding) is not None
+
+
+def split_revert(old: str, new: str, finding: str, answer: str | None, f: str) -> tuple[str | None, list[str], list[str], str]:
+    """Take back only the changes of `old` → `new` that `finding` names (a test name, or a criterion id of the test a change
+    is in). (result, put back, kept, why) — result None means the whole file goes back, for the reason `why`."""
+    import difflib
+    import spec
+    a, b = old.splitlines(keepends=True), new.splitlines(keepends=True)
+    own_a, own_b = _owners(a), _owners(b)
+    ids = set(spec.AC_ANY.findall(finding))
+    hunks = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag == "equal":
+            continue
+        owners = [own_a[n] for n in range(i1, i2)] + [own_b[n] for n in range(j1, j2)]
+        where = f"lines {j1 + 1}-{max(j2, j1 + 1)}"
+        if None in owners:
+            return None, [], [], f"a change outside every test ({where}) cannot be told apart"
+        named = {_names(o, finding, ids) for o in owners}
+        if len(named) > 1:
+            return None, [], [], f"a change ({where}) spans a flagged and an unflagged test"
+        label = ", ".join(sorted({o[0] for o in owners})) + f" ({where})"
+        hunks.append((i1, i2, j1, j2, named.pop(), label))
+    back = [h[5] for h in hunks if h[4]]
+    kept = [h[5] for h in hunks if not h[4]]
+    if not back:
+        return None, [], [], "the finding names no changed test or criterion"
+    if not kept:
+        return None, back, [], ""
+    out, at = [], 0
+    for i1, i2, j1, j2, revert, _ in hunks:
+        out += b[at:j1] + (a[i1:i2] if revert else b[j1:j2])
+        at = j2
+    result = "".join(out + b[at:])
+    ok, why = judge(old, result, f, answer)
+    if not ok:
+        return None, [], [], f"the kept changes alone would be refused ({why})"
+    return result, back, kept, why
