@@ -29,6 +29,10 @@ rules:
     text: "never a hand-written proxy, because one that only closes its listening socket still accepts connections on Linux"
     class: experience
     source: "#1453"
+  - id: R18
+    text: "Poll another session's activity from a connection outside any transaction, never inside one, because Postgres freezes `pg_stat_activity` there."
+    class: experience
+    source: "#1462"
   - id: R8
     text: "never changes or deletes data it did not create, so that it is repeatable"
     class: practice

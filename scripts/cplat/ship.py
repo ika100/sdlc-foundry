@@ -671,6 +671,23 @@ def side_action(question: str) -> bool:
     return bool(options) and bool(SIDE_ACTION.search(options[0]))
 
 
+_BOUND = r"(?:bound|limit|threshold|tolerance|timeout|deadline|budget|ceiling|margin|assert\w*)"
+LOOSEN = re.compile(r"\b(?:loosen|relax|rais|increas|widen|bump|extend|lengthen|lift|soften)\w*\b.{0,60}?\b" + _BOUND
+                    + r"|\b" + _BOUND + r"\b.{0,40}?\d[\d.]*\s*\w{0,3}\s*(?:→|->|to)\s*\d", re.I | re.S)
+KEEPS = re.compile(r"^\s*(?:no|keep|leave)\b|\b(?:unchanged|as (?:it is|written|specified))\b", re.I)   # #1462
+AGREES = re.compile(r"^\s*(?:yes|ok|agreed?|loosen|raise|increase|relax)\b|^\s*\d", re.I)
+TEST_REF = re.compile(r"\btest|\bAC-\d|\bassert|\bcriteri|\bacceptance|\bcontract|\bspec\b", re.I)
+
+
+def loosens_bound(text: str, suggested: str | None) -> bool:
+    """#1462: the suggested answer loosens a bound of an acceptance test (a timing limit 5.0 → 6.0 s), which the spec or the
+    system contract sets: a contract change for the person, never an answer taken for them. The suggestion names the
+    loosening, or the question names it and the suggestion agrees (`6 s`, `yes`); either names a test or criterion."""
+    if not suggested or KEEPS.search(suggested) or not TEST_REF.search(f"{text} {suggested}"):
+        return False
+    return bool(LOOSEN.search(suggested) or (LOOSEN.search(text) and AGREES.search(suggested)))
+
+
 def finish(repo: Path) -> Path:
     f = state_path(repo)
     st = require_state(repo)
@@ -3026,6 +3043,13 @@ def main(argv: list[str]) -> int:
             print(f"ERROR: the suggested answer of '{side}' is a side action, not an answer: it decides nothing, so the same stop "
                   "comes back after the resume", file=sys.stderr)
             print("  fix: suggest the decision itself (suggested: <what to do>); file an issue as a separate step", file=sys.stderr)
+            return 2
+        if loose := next((q for q in ns.question or []
+                          if loosens_bound((p := specmod._question(q))["text"], (p["options"] or [None])[0])), None):
+            print(f"ERROR: the suggested answer of '{loose}' loosens a bound the spec or the system contract sets: a contract "
+                  "change, never the suggested answer", file=sys.stderr)
+            print("  fix: suggest fixing the code, or the test's mechanics with its assertions unchanged; name the loosening "
+                  "only as an alternative marked 'changes the contract: spec amend'", file=sys.stderr)
             return 2
         import escalate_testdiff                # #1383: a test change test-diff accepts needs no stop
         if (ns.cause or "") not in escalate_testdiff.SKIP_CAUSES and \

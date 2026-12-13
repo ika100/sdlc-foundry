@@ -83,13 +83,26 @@ def next_action(gitops_dir: Path, st: dict) -> dict:
 
 
 def questions_of(reason: str, stored: list | None) -> list[dict]:
-    """Spec 186: the questions of an escalation: the stored ones, else the one a reason ending in `(suggested: ...)` asks."""
+    """Spec 186: the questions of an escalation: the stored ones, else the one a reason ending in `(suggested: ...)` asks.
+    #1462: a suggested answer that loosens a bound the spec or the contract sets is no suggestion (`contract_change` keeps
+    it), so that nothing resumes with it or recommends it: the person decides, through a spec amend."""
+    qs: list[dict] = []
     if isinstance(stored, list) and stored:
-        return stored
-    if re.search(r"\(suggested:[^)]*\)\s*$", reason or ""):
+        qs = stored
+    elif re.search(r"\(suggested:[^)]*\)\s*$", reason or ""):
         q = specmod._question(reason)
-        return [{"text": q["text"], "suggested": q["options"][0] if q["options"] else None}]
-    return []
+        qs = [{"text": q["text"], "suggested": q["options"][0] if q["options"] else None}]
+    return [{**q, "suggested": None, "contract_change": q["suggested"]}
+            if isinstance(q, dict) and ship.loosens_bound(q.get("text") or "", q.get("suggested")) else q for q in qs]
+
+
+def suggestion_note(q: dict) -> str:
+    """How a question's suggestion is shown; #1462: a loosened bound is named as a contract change, not suggested."""
+    if q.get("suggested"):
+        return f"suggested: {q['suggested']}"
+    if q.get("contract_change"):
+        return f"no suggestion; '{q['contract_change']}' changes the contract: spec amend"
+    return "no suggestion"
 
 
 def attended() -> bool:

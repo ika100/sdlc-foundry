@@ -352,7 +352,7 @@ def show_next(action: dict, as_json: bool) -> None:
     answer_lines = []
     if ans:
         answer_lines = [f"answer {ans['id']} (cause {ans['cause']}): {ans['reason']}"] + [
-            f"  question: {q['text']}" + (f" (suggested: {q['suggested']})" if q.get("suggested") else "")
+            f"  question: {q['text']}" + (f" ({appship_sched.suggestion_note(q)})" if q.get("suggested") or q.get("contract_change") else "")
             for q in ans["questions"]] + [f"  do: {ans['do']}"]
     say([f"action: {action['action']}"] + answer_lines + [f"start {s['id']} ({s['shape']}) in {s['clone']}" for s in action["start"]]
         + [f"running {i}" for i in action["running"]] + [f"blocked {b['id']} (waits for {', '.join(b['waits_for'])})"

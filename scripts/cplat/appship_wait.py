@@ -32,8 +32,7 @@ def escalated_lines(st: dict) -> list[str]:
         if r.get("state") != "escalated":
             continue
         for q in appship_sched.questions_of(r.get("reason") or "", r.get("questions")):
-            suggested = f"suggested: {q['suggested']}" if q.get("suggested") else "no suggestion"
-            lines.append(f"{rid}: question: {q['text']} ({suggested})")
+            lines.append(f"{rid}: question: {q['text']} ({appship_sched.suggestion_note(q)})")
     lines += appship_report.state_table(st)
     lines += [f"log: {(st.get('driver') or {}).get('log') or '-'}", f"resume it with /system:ship {spec}"]
     if st.get("held_stop"):                  # #1372: or answer a held repo, which keeps the answer for its next session
@@ -54,8 +53,7 @@ def held_lines(st: dict, ids: list[str]) -> list[str]:
         lines.append(f"HELD: {rid}: {r.get('reason') or '-'} (cause {r.get('cause') or 'unknown'}); {after}")
         qs = appship_sched.questions_of(r.get("reason") or "", r.get("questions"))
         for q in qs:
-            suggested = f"suggested: {q['suggested']}" if q.get("suggested") else "no suggestion"
-            lines.append(f"{rid}: question: {q['text']} ({suggested})")
+            lines.append(f"{rid}: question: {q['text']} ({appship_sched.suggestion_note(q)})")
             lines.append(f"ask: {rid}: {q['text']}" + (f" (Recommended: {q['suggested']})" if q.get("suggested") else ""))
         if not qs:
             lines.append(f"ask: {rid}: {r.get('reason') or '-'}: fixed, or what should change?")

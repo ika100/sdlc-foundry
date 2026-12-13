@@ -264,7 +264,7 @@ class _Loop:
         elif kind == "answer":
             ans = a["answer"]
             qs = ans.get("questions") or []
-            if ans.get("cause") == "decision" and qs and all(q.get("suggested") for q in qs):
+            if ans.get("do") == "resume":     # #1462: `next` settles it (appship_sched.settle), one rule for both
                 text = "; ".join(f"{q['text']}: {q['suggested']}" for q in qs)
                 r = self.step("repo", "resume", ans["id"], "--answer", text)
             else:
