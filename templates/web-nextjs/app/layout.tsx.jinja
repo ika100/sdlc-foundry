@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
+import { HydrationMarker } from "./_components/hydration-marker";
 import { SiteFooter } from "./_components/site-footer";
 import { SiteHeader, type NavItem } from "./_components/site-header";
 import "./globals.css";
@@ -40,6 +41,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {/* Each page renders its own <main id="main-content">: a page test then finds the landmark. */}
         <div className="container content">{children}</div>
         <SiteFooter name={NAME} />
+        {/* Sets data-hydrated on <html> once React runs: e2e/hydration.ts waits for it before any input. */}
+        <HydrationMarker />
       </body>
     </html>
   );
