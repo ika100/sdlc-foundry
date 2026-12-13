@@ -1,2 +1,0 @@
-Unattended runs no longer start with a Claude Code warning about the refused rule `Bash(git push * <default>:*<default>*)` (#1440). Its `:*` sat before the end of the rule, where Claude Code reads it as a plain wildcard and warns. The rule was redundant: `*:<default>`, `<default>:refs*` and `*:refs/heads/<default>` refuse the same pushes, and spec 206's must-refuse sample is still refused.
-Caused by: unknown

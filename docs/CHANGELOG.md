@@ -6,6 +6,16 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.40.1] - 2026-12-13
+
+### Fixed
+
+**A placeholder credential such as `postgresql://user:pass@host:5432/postgres` in a spec no longer fails the secrets scan (#1438).** The templates' `secrets-scan` and `secrets-baseline` recipes skipped only `postgres`, `password`, `test`, `unused` and `changeme`, so an architect's plan.md with `user:pass@` failed the scan; once baselined, every edit that moved the line made the detect-secrets hook rewrite the baseline again. The anchored `--exclude-secrets` list (and the shipped `.secrets.baseline.json` filters) now also holds `pass`, `passwd`, `pwd`, `secret`, `example`, `dummy`, `placeholder` and runs of `x`; a real value such as `pass123` is still reported, and `docs/specs/` stays scanned. The architect now writes example connection URLs without credentials. **Action:** run `/platform:update` in each repo to take the new recipes and baseline filters; update the plugins (`/plugin marketplace update`).
+Caused by: #1427
+
+Unattended runs no longer start with a Claude Code warning about the refused rule `Bash(git push * <default>:*<default>*)` (#1440). Its `:*` sat before the end of the rule, where Claude Code reads it as a plain wildcard and warns. The rule was redundant: `*:<default>`, `<default>:refs*` and `*:refs/heads/<default>` refuse the same pushes, and spec 206's must-refuse sample is still refused.
+Caused by: unknown
+
 ## [5.40.0] - 2026-12-12
 
 ### Added
