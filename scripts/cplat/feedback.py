@@ -58,10 +58,10 @@ def tool_versions() -> dict[str, str]:
     return found
 
 
-def plugin_versions() -> dict[str, str]:
+def plugin_versions(repo: Path | None = None) -> dict[str, str]:
     try:
         import doctor
-        return doctor.installed_plugins()
+        return doctor.installed_plugins(repo)
     except Exception:  # noqa: BLE001  (diagnostics must never fail the report)
         return {}
 
@@ -71,7 +71,7 @@ def diagnostics(repo: Path) -> list[str]:
     stamp = core.read_stamp(repo)
     if stamp:
         lines.append(f"- this repo: platform {stamp.get('platform', '?')}, shape {stamp.get('shape', '?')}, ref {stamp.get('ref', '?')}")
-    plugins = plugin_versions()
+    plugins = plugin_versions(repo)
     lines.append("- plugins: " + (", ".join(f"{n} {v}" for n, v in sorted(plugins.items())) or "none found"))
     lines.append("- tools: " + ", ".join(f"{k} {v}" for k, v in tool_versions().items()))
     return lines

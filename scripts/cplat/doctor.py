@@ -147,17 +147,29 @@ MIN_CLAUDE_VERSION = "2.1.311"   # the first Claude Code that installs a plugin'
 LEGACY_MARKETPLACE = "ika100-claude"   # the marketplace id before the v3.0.0 rename
 
 
-def _plugins_of(marketplace: str) -> dict[str, str]:
+def _entry(entries: list[dict], here: set[Path]) -> dict:
+    """#1444: the install that applies: the repo's own project entry, else a user-wide one, else the first (not another
+    project's older entry)."""
+    import plugincheck
+    mine = [e for e in entries if e.get("scope") in plugincheck.PROJECT_SCOPES and isinstance(e.get("projectPath"), str)
+            and Path(e["projectPath"]).resolve() in here]
+    wide = [e for e in entries if e.get("scope") not in plugincheck.PROJECT_SCOPES]
+    return (mine or wide or entries)[0]
+
+
+def _plugins_of(marketplace: str, repo: Path | None = None) -> dict[str, str]:
+    import plugincheck
     f = Path.home() / ".claude" / "plugins" / "installed_plugins.json"
     if not f.is_file():
         return {}
     data = json.loads(f.read_text())
     data = data.get("plugins", data)
-    return {k.split("@")[0]: v[0].get("version", "?") for k, v in data.items() if k.endswith(f"@{marketplace}") and v}
+    here = plugincheck.roots(repo) if repo else set()
+    return {k.split("@")[0]: _entry(v, here).get("version", "?") for k, v in data.items() if k.endswith(f"@{marketplace}") and v}
 
 
-def installed_plugins() -> dict[str, str]:
-    return _plugins_of(MARKETPLACE)
+def installed_plugins(repo: Path | None = None) -> dict[str, str]:
+    return _plugins_of(MARKETPLACE, repo)
 
 
 def legacy_plugins() -> dict[str, str]:
