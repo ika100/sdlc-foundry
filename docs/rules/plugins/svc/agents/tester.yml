@@ -25,6 +25,10 @@ rules:
     text: "never in a `psql … pg_sleep(…)` subprocess, because killing the client leaves the server session and its lock alive and blocks later tests"
     class: experience
     source: "#499"
+  - id: R17
+    text: "never a hand-written proxy, because one that only closes its listening socket still accepts connections on Linux"
+    class: experience
+    source: "#1453"
   - id: R8
     text: "never changes or deletes data it did not create, so that it is repeatable"
     class: practice

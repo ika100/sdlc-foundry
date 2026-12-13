@@ -24,8 +24,58 @@ def test_title_edits_trigger_the_title_check_without_cancelling_the_build(path):
     on = wf.get("on", wf.get(True))
     assert "edited" in on["pull_request"]["types"], "pr-title would never re-run after a title fix"
     group = wf["concurrency"]["group"]
-    assert "github.event.action == 'edited'" in group, "an edit would cancel the running build"
+    assert "github.event.action" in group and "edited" in group, "an edit would cancel the running build"
     assert "pr-title" in wf["jobs"]
+
+
+META = ("edited", "labeled", "unlabeled")
+
+
+def _concurrency(action: str) -> tuple[str, bool]:
+    """The platform CI's concurrency group and cancel-in-progress for one pull_request action, with the few GitHub
+    expression forms it uses evaluated (contains/fromJSON/format, && and ||)."""
+    import json
+    wf = render(ROOT / ".github/workflows/ci.yml")
+    ctx = {"github.event_name": "pull_request", "github.event.action": action,
+           "github.event.pull_request.number": "7", "github.event.pull_request.head.sha": "abc", "github.ref": "refs/pull/7/merge"}
+
+    def ev(expr: str):
+        expr = expr.strip()
+        for op in (" || ", " && "):
+            if op in expr:
+                left, right = expr.split(op, 1)
+                lv = ev(left)
+                return (lv or ev(right)) if op == " || " else (ev(right) if lv else lv)
+        if expr.startswith("!"):
+            return not ev(expr[1:])
+        if m := re.fullmatch(r"contains\(fromJSON\('(.*)'\), (\S+)\)", expr):
+            return ev(m[2]) in json.loads(m[1])
+        if m := re.fullmatch(r"format\('(.*)', (\S+)\)", expr):
+            return m[1].replace("{0}", ev(m[2]))
+        if m := re.fullmatch(r"(\S+) == '(.*)'", expr):
+            return ev(m[1]) == m[2]
+        if m := re.fullmatch(r"'(.*)'", expr):
+            return m[1]
+        return ctx[expr]
+
+    def sub(text):
+        return re.sub(r"\$\{\{(.*?)\}\}", lambda m: str(ev(m[1])), text)
+
+    cancel = sub(wf["concurrency"]["cancel-in-progress"])
+    return sub(wf["concurrency"]["group"]), cancel == "True"
+
+
+def test_a_label_or_title_change_never_cancels_the_build_of_its_commit():
+    """#1455: opening a PR with `no-spec` fires opened + labeled; the label run must not cancel the first run, yet
+    spec-required still re-runs on label changes and a newer push still cancels the older run."""
+    wf = render(ROOT / ".github/workflows/ci.yml")
+    assert set(META) <= set(wf.get("on", wf.get(True))["pull_request"]["types"])
+    push_group, push_cancels = _concurrency("synchronize")
+    assert push_cancels and _concurrency("opened")[0] == push_group == _concurrency("reopened")[0]
+    for action in META:
+        group, cancels = _concurrency(action)
+        assert group != push_group and "abc" in group, action
+        assert not cancels, f"a {action} run would cancel a run of the same commit"
 
 
 # ---------------- spec 055: one pin per action across the platform and the templates ----------------
