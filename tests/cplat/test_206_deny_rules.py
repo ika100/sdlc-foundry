@@ -148,7 +148,7 @@ def test_the_matcher_is_exported_with_the_old_name_unchanged_for_the_rules_ac_20
 
 def test_the_merge_rules_replace_the_loose_gh_api_rule_ac_206_6():  # AC-206.6
     rules = dr().refused_rules("main")
-    expected = old("main")
+    expected = [r for r in old("main") if r != "Bash(git push * main:*main*)"]   # #1440 dropped the redundant mid-`:*` rule
     i = expected.index("Bash(gh api *merge*)")
     assert rules == expected[:i] + ["Bash(gh api */pulls/*/merge*)", "Bash(gh api */merges*)", "Bash(gh api *mutation*merge*)"] + expected[i + 1:]
 
@@ -276,3 +276,9 @@ def test_the_deny_check_runs_before_the_other_preflight_checks_ac_206_4(w, store
     assert w.run() == 1
     _, line = deny_line(capsys)
     assert line.startswith("preflight failed: deny-rules: ")
+
+
+def test_no_rule_has_a_colon_star_before_its_end_which_claude_code_reads_as_a_plain_wildcard():  # #1440
+    """Claude Code warns on `:*` that is not at the end of a rule (it is not the prefix syntax there)."""
+    for rule in dr().refused_rules("main"):
+        assert ":*" not in rule[5:-1][:-2], rule
