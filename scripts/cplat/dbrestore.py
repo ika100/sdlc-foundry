@@ -12,6 +12,7 @@ import copy
 import datetime
 import json
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -31,6 +32,9 @@ RESYNC_S = 60.0          # #1168: a sync request the controller took no notice o
 PR_TIMEOUT_S = 30 * 60.0
 PLUGIN_TIMEOUT_S = 10 * 60.0
 FIRST_SETTLE_S = 180.0   # longer than backupstate.FIRST_GRACE: then a cluster without any Backup gets its first one
+ARCHIVE_WAIT_S = 3 * 60.0  # #1460: how long a restore waits for the WAL segment it switched to be archived
+SWITCH_SQL = "select pg_walfile_name(l) || ' ' || l from pg_switch_wal() l"
+LSN = re.compile(r"^[0-9A-Fa-f]{1,8}/[0-9A-Fa-f]{1,8}$")
 CLUSTER_KIND = "clusters.postgresql.cnpg.io"
 SECRET_KEYS = ("host", "uri", "jdbc-uri", "pgpass", "fqdn-uri", "fqdn-jdbc-uri")
 OFFSET_TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|z|[+-]\d\d:\d\d)$")
@@ -388,6 +392,55 @@ def _wait_ready(name: str, kns: str, ctx: str | None, db: str, env: str) -> None
     raise PlatformError(f"restore failed: {db}/{env}: {reason}", hint="the restored instance stays for inspection until --discard")
 
 
+def _lsn(text: str) -> int:
+    hi, lo = text.split("/")
+    return (int(hi, 16) << 32) + int(lo, 16)
+
+
+def _switch_wal(active: str, kns: str, ctx: str | None, archived: str | None) -> tuple[dict | None, str | None]:
+    """#1460: close the active cluster's current WAL segment and wait (ARCHIVE_WAIT_S) until it is archived, so a restore to
+    latest (or to a time after the newest archived WAL) has the newest writes and not only those of an archive_timeout ago.
+    Returns (switch point {"segment", "lsn"} or None, warning or None): the restore continues with what is archived."""
+    so_far = f"the copy gets only the WAL archived so far (up to {archived or 'none'})"
+    try:
+        obj = backupstate.get_json([CLUSTER_KIND, active, "-n", kns], ctx)
+    except backupstate.ReadError as e:
+        return None, f"cannot reach {active} to switch its WAL segment ({e}); {so_far}"
+    out = backupstate._primary_sql(obj, kns, SWITCH_SQL, ctx) or ""
+    parts = out.split()
+    if len(parts) != 2 or not backupstate.WAL_NAME.match(parts[0].upper()) or not LSN.match(parts[1]):
+        return None, f"could not switch the WAL segment on the primary of {active} ({out or 'psql did not run'}); {so_far}"
+    point = {"segment": parts[0].upper(), "lsn": parts[1].upper()}
+    deadline = time.monotonic() + ARCHIVE_WAIT_S
+    while True:
+        done, last = backupstate.end_wal_archived(obj, kns, point["segment"], ctx)
+        if done:
+            return point, None
+        if time.monotonic() >= deadline:
+            return point, (f"the WAL segment {point['segment']} with the newest writes of {active} is not archived after "
+                           f"{int(ARCHIVE_WAIT_S // 60)} minutes (newest archived: {last or 'none'}); {so_far}")
+        time.sleep(POLL_S)
+
+
+def _check_reached(name: str, kns: str, ctx: str | None, db: str, env: str, active: str, point: dict) -> str | None:
+    """#1460: after a restore to latest, the copy's WAL position must be at or past the switch point taken before it, else its
+    newest writes are missing: that is a failure that names the gap. A warning when the copy's position cannot be read."""
+    try:
+        obj = backupstate.get_json([CLUSTER_KIND, name, "-n", kns], ctx)
+    except backupstate.ReadError as e:
+        return f"could not check that {name} reached WAL position {point['lsn']}: {e}"
+    got = (backupstate._primary_sql(obj, kns, "select pg_current_wal_lsn()", ctx) or "").strip()
+    if not LSN.match(got):
+        return f"could not check that {name} reached WAL position {point['lsn']} (its position reads '{got or 'nothing'}')"
+    if _lsn(got) < _lsn(point["lsn"]):
+        raise PlatformError(f"restore incomplete: {db}/{env}: the copy {name} ends at WAL position {got.upper()}, short of "
+                            f"{point['lsn']} where {active} stood when the restore started (segment {point['segment']}): "
+                            "its newest writes are missing",
+                            hint=f"the copy stays for inspection; discard it (/resource:restore {db} --env {env} --discard), "
+                                 f"take a backup (/resource:backup {db} --env {env}), then restore again")
+    return None
+
+
 def _wait_archiving(name: str, kns: str, ctx: str | None) -> bool:
     """Wait until the cluster has loaded the backup plugin (ContinuousArchiving True); False after PLUGIN_TIMEOUT_S."""
     deadline = time.monotonic() + PLUGIN_TIMEOUT_S
@@ -482,6 +535,7 @@ def main(argv: list[str]) -> int:
     new = copy.deepcopy(base_state)
     r = Report(title=f"resource restore {db} --env {env} ({system})")
     lines: list[str] = []
+    warnings: list[str] = []
 
     if ns.to:
         when = ns.to if ns.to == "latest" or ns.to.endswith("Z") else backupstate.norm_time(ns.to)
@@ -492,7 +546,18 @@ def main(argv: list[str]) -> int:
         if row["backup"]["state"] == "unknown":
             raise PlatformError(f"cannot read the cluster: {row['backup']['error']}")
         pts = backupstate.restore_points(row)
+        point = None
+        at, newest = backupstate.parse_time(when), backupstate.parse_time(pts["latest"])
+        newer = when == "latest" or bool(at and (not newest or at > newest) and at <= backupstate.parse_time(_now()))
+        if newer and pts["earliest"] and not ns.dry_run:   # #1460: the newest writes still wait in the primary's pg_wal
+            point, warn = _switch_wal(roles["active"], kns, ctx, pts["latest"])
+            warnings += [warn] if warn else []
+            if point and when != "latest":
+                row = backupstate.database_state(system, db, env, ctx, backup=True, state=state)
+                pts = backupstate.restore_points(row) if row["backup"]["state"] != "unknown" else pts
         server = backupstate.source_server(row, state, when, system, db) if (when != "latest" or pts["earliest"]) else None
+        if server is None and newer and ns.dry_run and pts["earliest"]:
+            server = backupstate.current_archive(state, system, db)
         if server is None:   # spec 154 (#559): name the way out; right after go-live no backup has completed yet
             first = not pts["earliest"]
             raise PlatformError(f"{when} is outside the restore points of {db}/{env}: earliest {pts['earliest'] or 'none'}, latest {pts['latest'] or 'none'}"
@@ -504,6 +569,9 @@ def main(argv: list[str]) -> int:
         new["next"] = base_state["next"] + 1
         title = f"chore(restore): restore {db}/{env} to {when}"
         action = "restore"
+        if newer:
+            r.will_do.append(f"switch the WAL segment of {roles['active']} and wait up to {int(ARCHIVE_WAIT_S // 60)} minutes until it is "
+                             "archived, so the copy has the newest writes")
         r.will_do += [f"add the restored instance {name} (from {server}, to {when}) to restore-state.yaml and regenerate manifests (render.py)",
                       f"commit '{title}' and bring it to {kns} (Argo CD pull request if addon-{db}-{env} exists, else applied directly)",
                       f"wait up to 30 minutes for {name} to be ready"]
@@ -564,6 +632,8 @@ def main(argv: list[str]) -> int:
     gitops.require_clean(repo)
     if not ns.json:     # the plan a --dry-run prints, so a restore needs no separate preview (journey 35)
         print("\n".join([f"## {r.title}", *(f"will_do: {s}" for s in r.will_do)]), flush=True)
+    if ns.to and warnings:      # #1460: said before the restore starts, so a failure below does not hide it
+        print("\n".join(f"WARNING: {w}" for w in warnings), file=sys.stderr if ns.json else sys.stdout, flush=True)
 
     try:
         backupstate.write_restore_state(app_dir, env, db, new)
@@ -575,12 +645,14 @@ def main(argv: list[str]) -> int:
 
     if ns.to:
         _wait_ready(name, kns, ctx, db, env)
+        reached = _check_reached(name, kns, ctx, db, env, roles["active"], point) if point and when == "latest" else None
         lines = [f"restored {db}/{env} to {when} as {name}; components still use {roles['active']}",
                  f"check it: /resource:query {db} --env {env} --copy g{base_state['next']} \"SELECT …\"",
                  f"switch to it: /resource:restore {db} --env {env} --switch"]
         if old_major:
             lines.insert(1, f"the restored instance runs {db} {old_major[0]} (the data from before the upgrade to {old_major[1]})")
-        r.data = {"result": "restored", "cluster": name, "to": when}
+        lines += [f"WARNING: {w}" for w in [*warnings, reached] if w]
+        r.data = {"result": "restored", "cluster": name, "to": when, "warnings": [w for w in [*warnings, reached] if w]}
     elif ns.switch:
         if via_argo:
             _delete_scheduled_backup(f"{system}-{db}", kns, ctx)

@@ -65,7 +65,7 @@ A restore never touches the running database. It creates a new instance next to 
 /resource:restore orders-db --env staging --discard                   # remove the restored (or the previous) instance
 ```
 
-1. `--to` restores a point in time from the backups into a new instance `<system>-<db>-g<n>` and prints the check to run: `/resource:query <db> --env <env> --copy g<n> "<sql>"`. Components still use the active one.
+1. `--to` restores a point in time from the backups into a new instance `<system>-<db>-g<n>` and prints the check to run: `/resource:query <db> --env <env> --copy g<n> "<sql>"`. Components still use the active one. For `--to latest`, or a time after the newest archived WAL, it first closes the running database's current WAL segment and waits until it is archived, so the copy has the newest writes. A copy that ends short of that point fails the restore, with the gap named.
 2. `--switch` makes the restored instance the active one and restarts the pods of the components that use the database. The old one stays as `previous` until you discard it.
 3. `--discard` removes the restored or previous instance and its volumes. The backups in the bucket stay.
 

@@ -6,7 +6,7 @@ seam of `backupstate` (design: "Seam `kubectl(args, context) -> (rc, out, err)`"
 
 Assumptions about the seam (the design fixes the signature, not every query): reads are `kubectl get <kind> [name] [-n NS] [-l SEL]
 -o json`; objects are written with stdin or a file; `exec` returns the `last_archived_time` of `pg_stat_archiver` as an RFC 3339
-text; every other verb is recorded and succeeds."""
+text (and the WAL answers of `wal_switch`, `wal_archived`, `wal_position` for those queries); every other verb is recorded and succeeds."""
 import copy
 import json
 import os
@@ -204,6 +204,10 @@ class FakeKube:
         self.error: tuple[int, str] | None = None          # every call fails with this (the cluster is unreadable)
         self.wait_rc = 0
         self.pg_latest = "2026-10-27T10:41:02Z"
+        # #1460: what psql on a primary answers: pg_switch_wal() (segment, position), last_archived_wal, pg_current_wal_lsn()
+        self.wal_switch: tuple[str, str] | None = ("000000010000000000000009", "0/9000078")
+        self.wal_archived = "000000010000000000000009"
+        self.wal_position = "0/A0000A0"
         self.on_apply_k = None
         self.hooks: list = []                               # callables (args, stdin) -> (rc, out, err) | None
         self.argo_wedged = False                            # #1168: Argo CD's application controller acts on nothing
@@ -239,6 +243,13 @@ class FakeKube:
         if verb == "get" and len(args) > 1:
             return self._get(args)
         if verb == "exec":
+            sql = args[-1]
+            if "pg_switch_wal" in sql:
+                return (0, " ".join(self.wal_switch) + "\n", "") if self.wal_switch else (1, "", "psql: connection refused")
+            if "last_archived_wal" in sql:
+                return 0, self.wal_archived + "\n", ""
+            if "pg_current_wal_lsn" in sql:
+                return 0, self.wal_position + "\n", ""
             return 0, self.pg_latest + "\n", ""
         if verb == "wait":
             return self.wait_rc, "", "timed out waiting for the condition" if self.wait_rc else ""
