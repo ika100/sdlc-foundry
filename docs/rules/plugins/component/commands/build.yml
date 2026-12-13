@@ -166,9 +166,9 @@ rules:
     class: practice
     source: spec 179
   - id: R40
-    text: "A `SMOKE: <file> — <finding>` line is no `NOT MET`: the tester gets it in the same round without asking"
+    text: "Else the tester gets it in the same round without asking"
     class: practice
-    source: spec 179
+    source: "spec 179, #1452"
   - id: R44
     text: "`git rm` of tracked files is allowed (never `-f`), because the allowlist refuses it."
     class: practice

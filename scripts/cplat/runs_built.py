@@ -274,6 +274,8 @@ def collect(rec: dict, repo: Path) -> dict:
             handbacks.append(f"re-plan {ev.get('task')} → {agent}")
         elif kind == "task-merge":
             handbacks.append(f"merged task {ev.get('task')} into {ev.get('into')}: {ev.get('reason')}")
+        elif kind == "smoke" and ev.get("frozen"):   # #1452: not changed, a follow-up for the user
+            handbacks.append(f"follow-up: smoke finding on frozen acceptance test {ev.get('test')}, not changed: {ev.get('finding')}")
         elif kind == "smoke":
             handbacks.append(f"smoke test tightened {ev.get('test')}: {ev.get('finding')}")
     if spec_dir is not None:

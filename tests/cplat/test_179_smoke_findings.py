@@ -11,6 +11,7 @@ from test_runs_agents import agent, begin, end, events, started  # noqa: F401  (
 from test_runs_agents import repo  # noqa: F401  (fixture)
 from test_runs_built_133 import agent as built_agent, make_run, part, report  # noqa: F401  (helpers)
 from test_runs_built_133 import repo as built_repo  # noqa: F401  (fixture)
+from support_239 import world  # noqa: F401  (fixture)
 
 ROOT = Path(__file__).resolve().parents[2]
 SMOKE_FILE = "tests/smoke/test_home_smoke.py"
@@ -67,3 +68,34 @@ def test_the_build_hands_a_smoke_finding_to_the_tester_in_the_fix_round_without_
     assert re.search(r"never ask|not ask|without asking|no question", p4)
     assert "TEST LOOSER" in p4                                                     # a finding on a frozen test keeps its rule
     assert "AC-179.4" in p4 or "build-tighten.md" in p4
+
+
+# ---------------- #1452: a SMOKE finding on a frozen acceptance test is a follow-up, never an edit ----------------
+
+def test_a_smoke_finding_on_a_frozen_acceptance_test_says_leave_it_1452(world, capsys):
+    from support_239 import FILE, SPEC, git
+    import runs_agents
+    git(world.root, "commit", "-q", "--allow-empty", "-m", f"test(007): reviewed acceptance tests for {SPEC}")
+    capsys.readouterr()
+    assert runs_agents.main(["smoke", FILE, "--finding", "passes on an empty list", "--dir", str(world.root)]) == 0
+    assert capsys.readouterr().out.splitlines() == [f"{FILE}: frozen acceptance test — leave it unchanged; the finding is a "
+                                                    "follow-up in the PR"]
+    assert runs_agents.main(["smoke", SMOKE_FILE, "--finding", FINDING, "--dir", str(world.root)]) == 0
+    assert capsys.readouterr().out == ""                                          # a plain smoke test stays the tester's
+
+
+def test_the_frozen_finding_is_recorded_as_a_frozen_smoke_event_1452(repo, store, capsys, monkeypatch):
+    import testdiff_select
+    monkeypatch.setattr(testdiff_select, "frozen_set", lambda root: {SMOKE_FILE})
+    begin(repo)
+    assert agent(repo, "smoke", f"./{SMOKE_FILE}", "--finding", FINDING) == 0
+    rec = end(repo, store)
+    (ev,) = events(rec, "svc-go:tester", "smoke")
+    assert ev.get("frozen") is True
+
+
+def test_the_pr_block_lists_a_frozen_finding_as_a_follow_up_not_a_tightening_1452(built_repo, capsys):
+    run = make_run(agents=[built_agent("svc:tester", {"kind": "smoke", "test": SMOKE_FILE, "finding": FINDING, "frozen": True})])
+    block = part(report(run, built_repo, capsys)[1], "Hand-backs and fix rounds")
+    assert f"follow-up: smoke finding on frozen acceptance test {SMOKE_FILE}, not changed: {FINDING}" in block
+    assert "smoke test tightened" not in block

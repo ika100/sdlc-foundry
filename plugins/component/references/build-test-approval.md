@@ -10,5 +10,5 @@ It records each file's current content for the red commit and adds an `approved_
 
 **Unattended** (headless or unit session; `--approve` is refused): `cplat spec test-diff --defer <file>... --task <task> --reason '<the defect>'` (spec 239). Code judges the change, not you: every test, id and assertion kept (or an answer that names the file), so the PR lists it for the user to confirm or revert.
 - Exit 0 → go on; the PR lists it.
-- Exit 1 → revert the change, then `cplat component ship escalate '<its escalate: line>' --cause decision` with its `--question`, since a person decides.
+- Exit 1 → the file is back (no git); `cplat component ship escalate '<its escalate: line>' --cause decision` with its `--question`, since a person decides.
 - A run resumed with an answer that names the file → apply the answer's change, then `--defer` that file again (rule `answer`).

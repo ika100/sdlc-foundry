@@ -242,8 +242,8 @@ def test_a_change_no_rule_accepts_is_refused_with_the_first_reason_and_records_n
     assert rc == 1 and out.splitlines()[0].startswith(f"{FILE}: refused — {reason}"), out
     assert reason != "criterion ids changed: " or "AC-007.2" in out.splitlines()[0]
     assert world.ledger() == [] and world.approvals() == {}
-    rc, out, _ = world.test_diff()
-    assert rc == 1 and f"{FILE}: changed" in out                         # the build reverts the change and escalates as today
+    assert (world.root / FILE).read_text() == OLD                        # #1452: put back, no raw git command needed
+    assert world.test_diff()[0] == 0
 
 
 def test_a_refusal_prints_the_escalate_line_with_a_suggested_answer_stating_the_change_ac_239_3(world):  # AC-239.3
@@ -251,8 +251,8 @@ def test_a_refusal_prints_the_escalate_line_with_a_suggested_answer_stating_the_
     world.write(CHANGED_VALUE)
     rc, out, _ = world.defer(FILE, reason="the value it asserts can not be produced")
     assert rc == 1
-    first, second = out.splitlines()
-    assert first == f"{FILE}: refused — {NO_ANSWER}"
+    first, back, second = out.splitlines()
+    assert first == f"{FILE}: refused — {NO_ANSWER}" and back == f"{FILE}: put back to its last accepted content"
     assert second.startswith("  escalate: cplat component ship escalate ") and FILE in second
     assert "--cause decision" in second and "--question " in second
     assert "the value it asserts can not be produced" in second and "suggested:" in second
@@ -403,3 +403,31 @@ def test_the_attended_session_still_approves_with_approve_ac_239_10(world):  # A
     rc, out, _ = world.test_diff()
     assert rc == 0 and f"{FILE}: approved by the user: ok" in out.splitlines()
 
+
+
+# ---------------- #1452: a refused file is put back without a raw git command ----------------
+
+def test_a_refused_staged_change_is_put_back_in_the_work_tree_and_the_index_1452(world):
+    world.unattended()
+    world.write(CHANGED_VALUE)
+    git(world.root, "add", FILE)
+    rc, out, _ = world.defer(FILE)
+    assert rc == 1 and f"{FILE}: put back to its last accepted content" in out.splitlines()
+    assert (world.root / FILE).read_text() == OLD
+    assert git(world.root, "status", "--porcelain", "--", FILE) == ""
+
+
+def test_a_refused_change_goes_back_to_the_last_deferred_content_not_the_red_commit_1452(world):
+    world.unattended()
+    world.write(KEPT)
+    assert world.defer(FILE)[0] == 0
+    world.write(KEPT_THEN_VALUE)
+    assert world.defer(FILE)[0] == 1
+    assert (world.root / FILE).read_text() == KEPT
+
+
+def test_a_refused_new_file_is_left_in_place_1452(world):
+    world.unattended()
+    f = broken(world, "new")
+    rc, out, _ = world.defer(f)
+    assert rc == 1 and "put back" not in out and (world.root / f).is_file()

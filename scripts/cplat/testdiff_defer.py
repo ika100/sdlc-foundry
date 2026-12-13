@@ -2,7 +2,7 @@
 
 Code judges the change by two fixed rules (`assertions kept`, `answer`); an accepted file is recorded three times: the approvals
 file (`kind: deferred`), the machine-local ledger `<runs state dir>/deferred-tests.json` and the run record. A refused file
-records nothing but a metric item. `spec.py` only routes the flag; `spec_deferred` (confirm, revert, restore) uses the ledger API.
+records nothing but a metric item and is put back to its last accepted content (#1452). `spec.py` only routes the flag; `spec_deferred` (confirm, revert, restore) uses the ledger API.
 """
 from __future__ import annotations
 
@@ -295,5 +295,19 @@ def defer(root: Path, red: str, files: list[str], task: str | None, reason: str)
             continue
         _refused(root, f, task, what)
         summary = diff_summary(old, new) if old is not None and new is not None else "no comparable content"
-        out.append((f, False, f"{f}: refused — {what}\n{escalate_hint(f, what, reason, summary)}"))
+        back = f"\n{f}: put back to its last accepted content" if old is not None and _put_back(root, f, old) else ""
+        out.append((f, False, f"{f}: refused — {what}{back}\n{escalate_hint(f, what, reason, summary)}"))
     return out
+
+
+def _put_back(root: Path, f: str, old: str) -> bool:
+    """#1452: a refused file goes back to its last accepted content, in the work tree and (when tracked) the index, so an
+    unattended run never needs a raw `git checkout -- <file>` that its allowlist may refuse."""
+    try:
+        (root / f).parent.mkdir(parents=True, exist_ok=True)
+        (root / f).write_bytes(old.encode())
+    except OSError:
+        return False
+    if _git_bytes(root, "ls-files", "--error-unmatch", "--", f).returncode == 0:
+        _git_bytes(root, "add", "--", f)
+    return True

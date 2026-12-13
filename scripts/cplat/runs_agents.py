@@ -566,8 +566,19 @@ def tester(run_id: str | None, repo: Path, *, untraced: Sequence[str] = (), wron
     _guard(run_id, go)
 
 
+def _frozen(repo: Path, file: str) -> bool:
+    import testdiff_select
+    name = Path(file).as_posix().removeprefix("./")
+    return name in testdiff_select.frozen_set(repo)
+
+
 def smoke(run_id: str | None, repo: Path, file: str, finding: str) -> None:
-    """Spec 179: the build tightened a smoke test after a reviewer finding."""
+    """Spec 179: the build tightened a smoke test after a reviewer finding. #1452: a frozen acceptance test is never
+    tightened for a SMOKE finding: the event is marked `frozen`, the PR lists it as a follow-up, and the one stdout line
+    of any agent signal tells the build to leave the file (whether or not a run is live)."""
+    frozen = _frozen(repo, file)
+    if frozen:
+        print(f"{file}: frozen acceptance test — leave it unchanged; the finding is a follow-up in the PR")
     if not _live(run_id):
         return
 
@@ -576,7 +587,7 @@ def smoke(run_id: str | None, repo: Path, file: str, finding: str) -> None:
         ident = identity(repo, "tester")
 
         def fn(rec: dict) -> None:
-            _event(rec, _entry(rec, ident), "smoke", {"test": name, "finding": why})
+            _event(rec, _entry(rec, ident), "smoke", {"test": name, "finding": why, **({"frozen": True} if frozen else {})})
         _change(run_id, fn, "tester_events")
     _guard(run_id, go)
 
@@ -722,7 +733,8 @@ def _dispatch(ns: argparse.Namespace, rid: str | None) -> None:
 
 
 def main(argv: list[str]) -> int:
-    """Record one signal. Always returns 0, prints nothing on stdout; one WARNING line on stderr when it could not."""
+    """Record one signal. Always returns 0, prints nothing on stdout (but `smoke`'s frozen line, #1452); one WARNING line
+    on stderr when it could not."""
     _PROBLEMS.clear()
     rid = None
     try:
