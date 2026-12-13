@@ -33,3 +33,7 @@ rules:
     retired: 2026-11-10
     reason: step 1 already says to read the code before designing
     benchmark_runs: [20261110T000411Z-cc03e09e, 20261110T000533Z-a616f78e]
+  - id: R9
+    text: "Never write credentials into an example connection URL (`postgresql://host/<db>`), because the secrets scan flags `user:pass@`."
+    class: experience
+    source: "#1438"

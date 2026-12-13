@@ -54,7 +54,7 @@ def secret_flags(template: str) -> str:
     """The scanner flags of a template's secrets-scan: #389 the answers file, #958 the platform plan contracts, the lock file the
     baseline refresh skips too, and the well-known placeholder passwords (journey 41)."""
     return (f"--baseline .secrets.baseline.json --exclude-files 'copier-answers|contract/.*[.]json{SECRET_LOCK.get(template, '')}' "
-            "--exclude-secrets '^(postgres|password|test|unused|changeme)$' "
+            "--exclude-secrets '^(postgres|password|passwd|pass|pwd|secret|example|changeme|dummy|placeholder|test|unused|x+)$' "
             "--disable-filter detect_secrets.filters.gibberish.should_exclude_secret")
 
 

@@ -162,8 +162,9 @@ def test_secrets_baseline_stages_the_baseline_and_prints_what_it_added(shape, tm
 
 SECRET_TEMPLATES = sorted(p for p in (ROOT / "templates").glob("*/devbox.json*") if '"secrets-baseline"' in p.read_text())
 PLACEHOLDER_LINES = ['DB = "postgresql://postgres:postgres@localhost:5432/app"\n', 'URL = "postgresql://app:unused@db/app"\n',
-                     'password = "test"\n', 'PGPASSWORD = "password"\n', 'secret = "changeme"\n']
-REAL_LINE = 'DB = "postgresql://app:Xk9vQ2mLp7Rt@db.example.com/app"\n'
+                     'password = "test"\n', 'PGPASSWORD = "password"\n', 'secret = "changeme"\n',
+                     'DATABASE_URL: postgresql://user:pass@host:5432/postgres\n']   # journey 42: an architect's plan.md
+REAL_LINE = 'DB = "postgresql://user:s3cr3tXy9@host/db"\n'
 
 
 def _recipe(path, name):
@@ -205,8 +206,11 @@ def test_baseline_refresh_and_scan_use_one_exclude_set(path):
 def test_only_well_known_placeholder_passwords_are_excluded(path):
     """detect-secrets drops a secret when the --exclude-secrets regex searches true on it."""
     rx = re.compile(_filters(_recipe(path, "secrets-scan"))[0][1])
-    assert all(rx.search(p) for p in ("postgres", "unused", "test", "password", "changeme"))
-    assert not any(rx.search(s) for s in ("Xk9vQ2mLp7Rt", "postgres123", "testing-key", "my-password", "s3cr3t"))
+    placeholders = ("postgres", "unused", "test", "password", "changeme", "pass", "passwd", "pwd", "secret", "example",
+                    "dummy", "placeholder", "x", "xxxx")
+    assert all(rx.search(p) for p in placeholders)
+    assert not any(rx.search(s) for s in ("Xk9vQ2mLp7Rt", "postgres123", "testing-key", "my-password", "s3cr3t",
+                                          "s3cr3tXy9", "pass123", "secret-key", "xyz", "examplepass"))
 
 
 @pytest.mark.skipif(shutil.which("detect-secrets") is None, reason="detect-secrets not installed")
@@ -233,7 +237,7 @@ def test_service_python_recipes_skip_placeholders_and_keep_audit_marks(tmp_path)
     commit()
     first = sh("secrets-baseline")
     assert first.returncode == 0, first.stderr
-    assert first.stdout.splitlines()[1:] == ["  tests/conf.py:6 (Basic Auth Credentials)"]   # the real one only
+    assert first.stdout.splitlines()[1:] == ["  tests/conf.py:7 (Basic Auth Credentials)"]   # the real one only
     base = work / ".secrets.baseline.json"
     data = json.loads(base.read_text())
     data["results"]["tests/conf.py"][0]["is_secret"] = False                                 # audited
