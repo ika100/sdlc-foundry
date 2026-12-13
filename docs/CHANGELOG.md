@@ -6,6 +6,19 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.40.2] - 2026-12-13
+
+### Fixed
+
+**A ship's deploy takes main's newer green commit when the merged build's main CI is red and main was fixed forward (#1444).** When the merge commit's main CI failed (a flaky test) and a later commit on main that contains it passed, `cplat component ship deploy` (and the component ship inside a system ship) still checked only the merged build and refused, so a resume after the fix refused again until someone reran the old CI. Now the deploy takes the newest commit on main that descends from the merged build and has a green main CI, records it as the run's build, pins that image and says so in one line; it still refuses when main's head is red or no newer green commit exists. The environment section of an issue `cplat` files lists the plugin versions the repo runs (its own project install, else the user-wide one) instead of the first entry of `installed_plugins.json`, which could be another project's older install.
+Caused by: #128
+
+**New web-nextjs repos wait for hydration in e2e and smoke tests, and the web tester asserts effect-set state asynchronously (#1445).** Agent-written tests raced: a unit test checked focus right after render although a `useEffect` moves it (green on the PR, red on main CI), and a dev smoke test submitted a form before React hydrated, so the browser did a native submit and created nothing. The template's root layout now sets a `data-hydrated` marker on `<html>` in an effect, `e2e/hydration.ts` offers `gotoHydrated(page, path)` that waits for it, the example smoke and e2e tests use it, the example unit test asserts the marker with `waitFor`, and the repo's `CLAUDE.md` and the web tester (web plugin 0.9.2) name both rules. Existing repos keep their `app/`, `tests/` and `e2e/` files; copy `app/_components/hydration-marker.tsx` and `e2e/hydration.ts` from the template to adopt it. Update the plugins (`/plugin marketplace update`).
+Caused by: unknown
+
+Templates: the secrets scan also skips passwords of one to four characters (`user:pw@`, `u:p@`), which a test writer uses as throwaway values and a real secret never is; the placeholder words stay, and a longer value is still reported. Shipped baselines carry the same filter.
+Caused by: #1442
+
 ## [5.40.1] - 2026-12-13
 
 ### Fixed
