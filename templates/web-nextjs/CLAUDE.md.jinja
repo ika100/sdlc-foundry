@@ -80,6 +80,7 @@ CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` 
 - **Logging:** log through `@/lib/logger` (`logger.info(msg, fields)`): one JSON line each, carrying `trace_id` and `span_id` inside an active span.
 {%- endif %}
 - **Tests:** Vitest + Testing Library in `tests/` (`*.test.ts[x]`); Playwright specs in `e2e/` (smoke tests carry `@smoke` in their title, and `@writes` too when they write data; see Smoke tests).
+- **Timing:** assert state a component sets in an effect (focus, a message after submit) with `await screen.findBy…` or `await waitFor(…)`, never right after render or an event, because effects can run after the assertion and the test then fails only on a slower machine. In Playwright, open a page with `gotoHydrated(page, path)` from `e2e/hydration.ts` before any input: it waits for the `data-hydrated` marker the root layout sets, since an input before hydration does a native form submit that bypasses the client handler.
 - **Docs:** feature specs in `docs/specs/` (index in `docs/backlog.md`), ADRs in `docs/adr/`.
 
 ## Smoke tests

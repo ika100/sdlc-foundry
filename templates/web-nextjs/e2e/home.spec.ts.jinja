@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { gotoHydrated } from "./hydration";
+
 test("home page renders with its landmarks", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "{{ project_name }}" })).toBeVisible();
@@ -22,7 +24,7 @@ test("unknown routes show the friendly 404", async ({ page }) => {
 
 test("the layout works on a phone without horizontal scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 });
-  await page.goto("/");
+  await gotoHydrated(page, "/");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
