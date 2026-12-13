@@ -2305,6 +2305,11 @@ def deploy(repo: Path, timeout: float, interval: float, context: str | None,
     green_at: float | None = None          # when the service's main CI for the merge commit was seen green
     while pending:
         ci, ci_runs = main_ci(repo, sha)
+        if ci == "red" and not watches and (newer := newer_green(repo, st, sha)):
+            lines.append(f"main CI is red for {short}; deploying main's newer green commit {newer[:7]}, which contains it")
+            sha, short = newer, newer[:7]
+            branch = f"pin/dev-{svc}-{short}"
+            continue
         if ci == "red":
             runs.ci_round(st.get("run_id"))
             return False, lines + [f"the service's CI on main is red for {short}; nothing was pinned"] + run_logs(repo, ci_runs)
@@ -2386,6 +2391,23 @@ def main_ci(repo: Path, sha: str) -> tuple[str, list[tuple[str, str]]]:
     if failed:
         return "red", failed
     return ("green" if all(r.get("status") == "completed" for r in rs) else "pending"), []
+
+
+def newer_green(repo: Path, st: dict, sha: str, limit: int = 10) -> str | None:
+    """#1444: main's CI is red for the merged build `sha`. When main moved on with commits that contain it (a fix forward),
+    the newest of them whose main CI is green (it published the image) becomes the run's build: recorded and returned.
+    None while main's head is red, or no newer commit has a green CI yet: the deploy refuses as before."""
+    run(["git", "fetch", "-q", "origin", "main"], cwd=repo, check=False)
+    res = run(["git", "rev-list", "--ancestry-path", f"{sha}..origin/main"], cwd=repo, check=False)
+    for c in (res.stdout.split() if res.returncode == 0 else [])[:limit]:   # newest first
+        ci, _ = main_ci(repo, c)
+        if ci == "red":
+            return None
+        if ci == "green":
+            st["merge_sha"] = c
+            save_state(repo, st)
+            return c
+    return None
 
 
 def pin_run(repo: Path, app: str, svc: str, sha: str) -> str | None:

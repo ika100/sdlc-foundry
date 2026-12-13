@@ -109,6 +109,10 @@ def component_deploy(repo: Path, st: dict, svc: str, timeout: float, interval: f
     begin = ship.now()
     while True:
         ci, ci_runs = ship.main_ci(repo, sha)
+        if ci == "red" and (newer := ship.newer_green(repo, st, sha)):          # #1444: fixed forward on main
+            lines.append(f"main CI is red for {short}; deploying main's newer green commit {newer[:7]}, which contains it")
+            sha, short = newer, newer[:7]
+            continue
         if ci == "red":
             runs.ci_round(st.get("run_id"))
             return False, lines + [f"the service's CI on main is red for {short}; nothing was pinned"] + ship.run_logs(repo, ci_runs)

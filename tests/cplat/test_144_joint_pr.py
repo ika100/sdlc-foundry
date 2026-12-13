@@ -408,6 +408,28 @@ def test_a_joint_component_deploy_with_red_main_ci_fails_as_today_ac_144_3(j):  
     assert any("CI on main is red" in ln for ln in lines)
 
 
+def test_a_joint_component_deploy_takes_a_green_fix_forward_on_main_1444(j):
+    """#1444: main's CI is red for the merged build, a newer commit on main that contains it is green: that one is pinned."""
+    j.started()
+    clone = j.clone("shop-api")
+    (clone / ".platform-app.yml").write_text(f"apps:\n  - {SLUG}\n")
+    git(clone, "add", "-A")
+    git(clone, "commit", "-qm", "feat: the merged build")
+    merged = git(clone, "rev-parse", "HEAD")
+    git(clone, "commit", "-q", "--allow-empty", "-m", "fix: the flaky test")
+    fix = git(clone, "rev-parse", "HEAD")
+    git(clone, "update-ref", "refs/remotes/origin/main", fix)
+    j.joint_ship("shop-api", sha=merged, phase="deploy", smoke=None, joint=None)
+    j.mp.setattr(ship, "main_ci", lambda repo, sha: ("green", []) if sha == fix else ("red", [("acme/shop-api", "5")]))
+    j.mp.setattr(ship, "now", lambda c=itertools.count(0, 100): next(c))
+    ok, lines = ship.deploy(clone, 60, 0, None)
+    assert ok, lines
+    assert any(merged[:7] in ln and fix[:7] in ln for ln in lines)
+    sh = ship.load_state(clone)
+    assert sh["merge_sha"] == fix and sh["joint"]["tag"] == f"sha-{fix}"
+    assert f"refs/heads/ship/{SPEC}/shop-api-{fix[:7]}" in j.heads()
+
+
 def test_a_pinned_component_counts_as_delivered_for_the_scheduler_ac_144_3(j):  # AC-144.3
     j.started()
     j.entry()

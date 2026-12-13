@@ -1,4 +1,6 @@
 """`cplat feedback`: a redacted, diagnostic issue draft that is only sent on --submit."""
+import json
+
 import pytest
 
 import core
@@ -56,7 +58,7 @@ def test_useful_context_survives_redaction():
 
 
 def test_draft_contains_versions_command_and_trimmed_output(tmp_path, capsys, monkeypatch):
-    monkeypatch.setattr(feedback, "plugin_versions", lambda: {"shared": "0.7.0"})
+    monkeypatch.setattr(feedback, "plugin_versions", lambda repo=None: {"shared": "0.7.0"})
     log = tmp_path / "err.txt"
     log.write_text("\n".join(f"line {i}" for i in range(500)) + "\nTOKEN=abc123secret\n")
     rc = feedback.main(["--title", "render fails", "--what", "I ran compose and it crashed", "--command", "/gitops:compose add todo-api",
@@ -99,3 +101,20 @@ def test_an_unexpected_crash_points_to_the_report_command(monkeypatch, capsys):
     assert cplat.main(["system", "status"]) == 70
     err = capsys.readouterr().err
     assert "unexpected failure" in err and "/issue:report" in err
+
+
+def test_the_environment_lists_the_plugin_versions_the_repo_runs_1444(tmp_path, monkeypatch):
+    """#1444: another project's older project-scope install comes first in installed_plugins.json; the report names the
+    repo's own project install, else the user-wide one."""
+    home, repo, other = tmp_path / "home", tmp_path / "web", tmp_path / "old"
+    repo.mkdir()
+    (home / ".claude" / "plugins").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    (home / ".claude" / "plugins" / "installed_plugins.json").write_text(json.dumps({"version": 2, "plugins": {
+        "component@sdlc-foundry": [{"scope": "project", "projectPath": str(other), "version": "1.2.0"},
+                                   {"scope": "user", "version": "1.33.2"}],
+        "system@sdlc-foundry": [{"scope": "project", "projectPath": str(other), "version": "1.26.4"},
+                                {"scope": "user", "version": "1.27.0"},
+                                {"scope": "project", "projectPath": str(repo), "version": "1.28.0"}]}}))
+    line = next(ln for ln in feedback.diagnostics(repo) if ln.startswith("- plugins:"))
+    assert line == "- plugins: component 1.33.2, system 1.28.0"
