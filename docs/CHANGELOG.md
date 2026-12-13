@@ -6,6 +6,19 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.40.3] - 2026-12-13
+
+### Fixed
+
+**An unattended ship no longer asks the person when a reviewer `SMOKE` finding names a frozen acceptance test (#1452).** The build had the tester tighten the frozen test; `cplat spec test-diff --defer` refused the change, and the revert `git checkout -- <file>` was denied headless, so the run escalated. Now `cplat platform runs agent smoke` prints a `frozen acceptance test` line for such a file: the build leaves it, and the PR lists the finding as a follow-up. A refused `--defer` also puts the file back to its last accepted content itself (work tree and index), so no raw git command is needed. Update the plugins (`/plugin marketplace update`).
+Caused by: unknown
+
+**Python services ship a database-outage proxy for tests, so an outage test behaves the same on macOS and Linux CI (#1453).** Agents wrote their own TCP proxy for "answers 503 while the database is down" criteria; one that only closed its listening socket kept accepting a connection on Linux, so the tests passed locally and failed in CI. The service-python template now renders `scripts/outage_proxy.py` (platform-owned, refreshed by `/platform:update`): `OutageProxy.for_url(dsn)` forwards to the database, `cut()` resets live connections and refuses new ones, `restore()` serves again on the same port. The Python tester uses it instead of writing a proxy. Update the plugins (`/plugin marketplace update`) and run `/platform:update` in existing service-python repos.
+Caused by: none
+
+**A pull request opened with a label no longer cancels its own first CI run (#1455).** Opening a PR with `no-spec` (as `cplat pr open --no-spec` does) fires both `opened` and `labeled`, and both runs shared one concurrency group, so the second cancelled the first and its red `ci-success` blocked the merge until someone reran it. Label changes and title edits now run in their own group per head commit and cancel nothing; a newer push still cancels the older run.
+Caused by: #128
+
 ## [5.40.2] - 2026-12-13
 
 ### Fixed

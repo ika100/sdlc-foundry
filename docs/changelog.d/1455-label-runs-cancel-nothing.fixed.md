@@ -1,2 +1,0 @@
-**A pull request opened with a label no longer cancels its own first CI run (#1455).** Opening a PR with `no-spec` (as `cplat pr open --no-spec` does) fires both `opened` and `labeled`, and both runs shared one concurrency group, so the second cancelled the first and its red `ci-success` blocked the merge until someone reran it. Label changes and title edits now run in their own group per head commit and cancel nothing; a newer push still cancels the older run.
-Caused by: #128
