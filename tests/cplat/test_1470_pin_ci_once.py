@@ -86,7 +86,8 @@ def detection(name):
     """The lines of the pin step that read main's required checks and write the `required` output."""
     script = step(name, "pin", sid="pin")["run"]
     start = script.index("required=$(")
-    return "set -euo pipefail\n" + script[start:script.index("REQUIRED_EOF\"; } >> \"$GITHUB_OUTPUT\"") + len("REQUIRED_EOF\"; } >> \"$GITHUB_OUTPUT\"")]
+    end = script.index('>> "$GITHUB_OUTPUT"', start) + len('>> "$GITHUB_OUTPUT"')
+    return "set -euo pipefail\nbranch=pin/dev-shop-api-0123456 url=$PR old=sha-old\n" + script[start:end]
 
 
 def output(text, key):

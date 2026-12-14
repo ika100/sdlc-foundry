@@ -72,9 +72,8 @@ jobs:
                         gh api "repos/$GH_REPO/rules/branches/main" \
                           --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context' || true
                       } | sort -u)
-          { echo "required<<REQUIRED_EOF"; [ -z "$required" ] || echo "$required"; echo "REQUIRED_EOF"; } >> "$GITHUB_OUTPUT"
-          echo "branch=$branch" >> "$GITHUB_OUTPUT"
-          echo "pr=$url" >> "$GITHUB_OUTPUT"
+          { echo "required<<REQUIRED_EOF"; [ -z "$required" ] || echo "$required"; echo "REQUIRED_EOF"
+            echo "branch=$branch"; echo "pr=$url"; } >> "$GITHUB_OUTPUT"
 
       - name: Start the PR's required checks, once (#1470)
         if: steps.pin.outputs.required != ''
