@@ -29,7 +29,7 @@ def relative(files: dict[str, str], cluster: str) -> dict[str, str]:
 
 
 def allowed_operators() -> str:
-    return ", ".join(sorted(platform_module("render_201_names").OPERATORS))
+    return ", ".join(sorted([*platform_module("render_201_names").OPERATORS, "lgtm"]))
 
 
 # ---------------- AC-201.1: one tree per listed cluster ----------------

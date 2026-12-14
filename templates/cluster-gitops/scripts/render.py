@@ -8,6 +8,8 @@ cluster.yaml is the only hand-edited file of a cluster repo; this script derives
   rendered/operators-root.yaml       Argo CD application platform-operators (directory source rendered/operators)
   rendered/systems-root.yaml         Argo CD application platform-systems (directory source rendered/systems)
   rendered/operators/<op>.yaml       operator-<op>, the same document the system renderer writes (ADR-058)
+  rendered/operators/lgtm.yaml       operator-lgtm (with lgtm; spec 246), syncing rendered/operators/lgtm/
+  rendered/operators/lgtm/           its Deployment, Service, HTTPRoute and kustomization (not listed in the kustomization below)
   rendered/operators/secret-store.yaml   the ClusterSecretStore (with external-secrets)
   rendered/systems/<system>.yaml     system-<system>, syncing bootstrap/ of the system's repo
   rendered/kustomization.yaml        every manifest above (CI only: kustomize build rendered)
@@ -36,6 +38,7 @@ import system_render  # noqa: E402  (a copy of the gitops-app renderer: its vers
 KEYS = ["cluster", "owner", "server", "org", "operators", "secretStore", "clusters", "systems"]
 EXCEPTION_KEYS = ["operators", "secretStore", "server"]
 ENVS = ["dev", "staging", "prod"]
+OPERATOR_NAMES = sorted([*system_render.OPERATORS, "lgtm"])  # lgtm is rendered from manifests, not a chart (spec 246)
 RELEASE = re.compile(r"\d+\.\d+\.\d+")
 DEFAULT_SERVER = "https://kubernetes.default.svc"
 DEFAULT_STORE = "platform-secrets"
@@ -125,8 +128,8 @@ def validate(doc: dict, github_org: str) -> dict:
     seen: set[str] = set()
     for o in raw_ops:
         name = o if isinstance(o, str) else next(iter(o))
-        if name not in system_render.OPERATORS:
-            fail(f"operators: '{name}' is not an operator (allowed: {', '.join(sorted(system_render.OPERATORS))})")
+        if name not in OPERATOR_NAMES:
+            fail(f"operators: '{name}' is not an operator (allowed: {', '.join(OPERATOR_NAMES)})")
         version = None if isinstance(o, str) else parse_external(name, o[name])
         if name in seen:
             fail(f"operators: '{name}' is listed twice")
@@ -270,8 +273,8 @@ def read_cluster_dir(c: dict, name: str, first: bool, repo_release: str | None) 
         if not (isinstance(ops, dict) and all(isinstance(v, (bool, dict)) for v in ops.values())):
             fail("operators must map operator names to true or false", file)
         for o, want in ops.items():
-            if o not in system_render.OPERATORS:
-                fail(f"operators.{o}: '{o}' is not an operator (allowed: {', '.join(sorted(system_render.OPERATORS))})", file)
+            if o not in OPERATOR_NAMES:
+                fail(f"operators.{o}: '{o}' is not an operator (allowed: {', '.join(OPERATOR_NAMES)})", file)
             if isinstance(want, dict):
                 version = parse_external(o, want, file)
                 if c["external"].get(o) == version:
@@ -403,7 +406,12 @@ def render_cluster(spec: dict) -> dict[str, str]:
     resources = ["operators-root.yaml", "systems-root.yaml"]
     op_files = []
     for op in operators:
-        files[f"{tree}/operators/{op}.yaml"] = dump(system_render.operator_application(op, server))
+        if op == "lgtm":
+            files[f"{tree}/operators/lgtm.yaml"] = dump(system_render.lgtm_application(repo_url, server, f"{tree}/operators/lgtm"))
+            for name, doc in system_render.lgtm_manifests().items():
+                files[f"{tree}/operators/lgtm/{name}"] = dump(doc)
+        else:
+            files[f"{tree}/operators/{op}.yaml"] = dump(system_render.operator_application(op, server))
         op_files.append(f"operators/{op}.yaml")
     if store_rendered:
         files[f"{tree}/operators/secret-store.yaml"] = "---\n".join(dump(d) for d in secret_store_docs(store))
@@ -682,7 +690,14 @@ def render_files(c: dict, ans: dict, eff: dict | None = None, extras: dict | Non
         if cl["release"] == eff["release"]:
             tree = render_cluster(spec)
         else:
-            tree = fit_store(run_kept(cl, spec), cl["tree"], has_store, store)
+            try:
+                kept = run_kept(cl, spec)
+            except ClusterError as err:
+                if "lgtm" in cl["operators"] and "lgtm" in str(err):
+                    fail(f"cluster {cl['name']} (platform {cl['release']}) does not know the operator lgtm; promote it first "
+                         f"(/cluster:promote {cl['name']}) or leave lgtm out of its operators", err.file)
+                raise
+            tree = fit_store(kept, cl["tree"], has_store, store)
         record = external_record(cl, store)
         if record is not None:
             tree[f"{cl['tree']}/external.yaml"] = record
@@ -864,11 +879,13 @@ def main() -> int:
             print(f"ERROR: unknown cluster '{arg}' ({where})", file=sys.stderr)
             return 2
         for op in target["operators"]:
-            if system_render.OPERATORS[op]["crd"] is not None:
-                print(f"{op} {system_render.OPERATORS[op]['crd']}")
+            crd = system_render.OPERATORS.get(op, {}).get("crd")
+            if crd is not None:
+                print(f"{op} {crd}")
         for op in target["external"]:
-            if system_render.OPERATORS[op]["crd"] is not None:
-                print(f"{op} {system_render.OPERATORS[op]['crd']} external")
+            crd = system_render.OPERATORS.get(op, {}).get("crd")
+            if crd is not None:
+                print(f"{op} {crd} external")
     elif flag == "--systems":
         for s, repo in c["systems"].items():
             print(f"{s} {repo}")
