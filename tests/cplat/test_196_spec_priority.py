@@ -183,6 +183,27 @@ def test_a_proposal_reason_that_names_no_definition_is_refused_ac_196_10(repo, c
     assert text_of(repo, sid) == before
 
 
+@pytest.mark.parametrize("given,level,stored", [
+    ("normal bug or feature", "P1", "P1: normal bug or feature"),
+    ("normal feature", "P1", "P1: normal bug or feature"),
+    ("normal feature: durable storage and first web UI", "P1", "P1: normal bug or feature"),
+    ("data loss: rows vanish on restart", "P0", "P0: data loss"),
+    ("p2: easy workaround", "P2", "P2: easy workaround")])
+def test_the_bare_phrase_a_coordinator_passes_is_taken_as_the_proposal_1471(repo, capsys, given, level, stored):  # #1471
+    sid, _ = new(repo, capsys)
+    rc, out, err = run(repo, capsys, "priority", sid, level, "--propose", given)
+    assert rc == 0, err
+    assert priority_lines(repo, sid) == [f"priority {level} proposed: {stored}"] and front(repo, sid)["priority"] == level
+
+
+@pytest.mark.parametrize("given,level", [("data loss", "P1"), ("work", "P0"), ("feature creep: later", "P1")])
+def test_a_phrase_of_another_level_or_a_stray_word_is_still_refused_1471(repo, capsys, given, level):  # #1471
+    sid, _ = new(repo, capsys)
+    before = text_of(repo, sid)
+    rc, out, err = run(repo, capsys, "priority", sid, level, "--propose", given)
+    assert rc == 1 and "the reason must be" in err + out and text_of(repo, sid) == before
+
+
 def test_a_user_change_sets_the_priority_and_records_changed_by_you_ac_196_10(repo, capsys):  # AC-196.10
     sid, _ = new(repo, capsys)
     rc, out, err = run(repo, capsys, "priority", sid, "P0")

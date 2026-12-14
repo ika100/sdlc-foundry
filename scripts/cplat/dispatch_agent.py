@@ -237,8 +237,10 @@ def _resolve(repo: Path, spec: object) -> specmod.Spec | None:
 
 
 def _batches(sp: specmod.Spec) -> bool:
-    """True when the plan's units at `--parallel 3` hold a `batch:` unit."""
+    """True when the plan's units at `--parallel 3` hold a `batch:` unit; never for a plan that is one session (spec 253)."""
     tasks = units._plan_tasks(sp)
+    if units._whole_plan_one_session(tasks):
+        return False
     by_id = {str(t["id"]): t for t in tasks}
     try:
         levels = specmod.topo_levels([{**t, "id": str(t["id"])} for t in tasks])

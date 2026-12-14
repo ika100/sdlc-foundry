@@ -27,6 +27,25 @@ def proposal_reason_ok(level: str, reason: str) -> bool:
     return any(reason == f"{level}: {phrase}" for phrase in spec["phrases"])
 
 
+def proposal_reason(level: str, reason: str) -> str | None:
+    """#1471: the canonical `<level>: <phrase>` for a proposal, or None. Besides that form it takes the bare phrase and
+    what a coordinator passes from the product manager's line: a lead-in before `:` whose words all belong to one phrase
+    of the level and include its first word (`normal feature: first web UI` → `P1: normal bug or feature`); the detail after the `:` is dropped."""
+    spec = LEVELS.get(level)
+    if spec is None:
+        return None
+    text = " ".join(reason.split())
+    if text.upper().startswith(f"{level}:"):
+        text = text[len(level) + 1:].strip()
+    head = text.split(":", 1)[0].strip().lower()
+    words = set(head.split()) - {"or", "a", "an"}
+    for phrase in spec["phrases"]:
+        first, *_ = phrase.split()
+        if head == phrase or (first in words and words <= set(phrase.split()) - {"or"}):
+            return f"{level}: {phrase}"
+    return None
+
+
 def label_of(level: str) -> str:
     return level.lower()
 

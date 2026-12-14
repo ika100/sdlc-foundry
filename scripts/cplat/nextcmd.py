@@ -1,7 +1,7 @@
 """`cplat next` and `cplat next answer` (spec 192): the screen of where the person is in the delivery process and the
 questions that go with it.
 
-  cplat next [--json] [--ascii] [--repo-dir DIR] [--later ITEM]... [--judgement FILE]
+  cplat next [--json] [--ascii] [--repo-dir DIR] [--later ITEM]... [--judgement FILE] [--until dev]
              [--page N] [--choose approve] [--watch S --after SEQ]
              [--show assumptions | --show details:<QID> | --show log:<KEY> | --show raise-budget:<N>]
   cplat next answer --shown-at ISO --option ID [--item REF]...
@@ -79,6 +79,7 @@ def _next_parser() -> argparse.ArgumentParser:
     p.add_argument("--choose", choices=["approve"])
     p.add_argument("--watch", type=int, default=0)
     p.add_argument("--after", type=int, default=0)
+    p.add_argument("--until", choices=["dev"])
     return p
 
 
@@ -215,11 +216,25 @@ def _next(argv: list[str]) -> int:
             _watch(ns.repo_dir, ns.watch, ns.after)
         except Exception:  # noqa: BLE001 - a state that cannot be read ends the wait, the screen says the rest
             pass
-    state = nextstate.collect(ns.repo_dir)
+    state = _until(nextstate.collect(ns.repo_dir), ns.until)
     code = _print(ns, state)
     if state.get("abandoned"):
         hard_exit(code)
     return code
+
+
+def _until(state: dict, until: str | None) -> dict:
+    """#1471: `--until dev` (the hand-over of a ship, whose request went to dev): a step past dev (promote, release) is no
+    item and no question; it stays a `next:` line under the screen."""
+    if until != "dev":
+        return state
+    past = [i for i in state["items"] if i["kind"] in nextstate.HELD_KINDS or i.get("stage") in ("Staging", "Prod")]
+    return {**state, "items": [i for i in state["items"] if i not in past], "past_until": past}
+
+
+def _next_lines(state: dict) -> str:
+    return "".join(f"\nnext: {nextstate.plain(i.get('reason') or i.get('what') or i['id'])}"
+                   + (f" ({i['command']})" if i.get("command") else "") for i in state.get("past_until") or [])
 
 
 def _print(ns: argparse.Namespace, state: dict) -> int:
@@ -228,6 +243,8 @@ def _print(ns: argparse.Namespace, state: dict) -> int:
     judgement, unreadable = _judgement(ns.judgement)
     rendered = nextscreen.render(state, ascii=ns.ascii or ascii_mode(), later=ns.later, judgement=judgement, show=ns.show,
                                  choose=ns.choose, actions=nextquestions.action_map(state, ns.later), judgement_error=unreadable)
+    if lines := _next_lines(state):
+        rendered["screen"] += "\n" + lines
     if not ns.json:
         print(rendered["screen"])
         return 0

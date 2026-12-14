@@ -33,7 +33,7 @@ def test_a_briefing_starts_with_its_unit_and_holds_the_unit_mode_parts_ac_211_1(
     permissions = next(p for p in unit_text.split("\n\n") if p.startswith("**Permissions:**"))
     assert permissions.replace("${CLAUDE_PLUGIN_ROOT}", str(briefing.PLUGIN_ROOT)) in text
     assert "| Unit | What you do |" in text  # interface: the unit table header the briefing prints (design section 1)
-    row = next(ln for ln in lines_of(unit_text) if ln.startswith("| `task:<id>`"))
+    row = next(ln for ln in lines_of(unit_text) if ln.startswith("| `task:"))
     assert row.replace("${CLAUDE_PLUGIN_ROOT}", str(briefing.PLUGIN_ROOT)) in lines_of(text)
     for bullet in unit_rules_bullets():
         assert bullet.replace("${CLAUDE_PLUGIN_ROOT}", str(briefing.PLUGIN_ROOT)) in lines_of(text)
@@ -244,7 +244,7 @@ def test_an_unknown_unit_is_refused_naming_the_known_units_ac_211_6():  # AC-211
     with pytest.raises(briefing.UnknownUnit) as e:
         briefing.kind("bogus", "ship")
     assert str(e.value) == f"unknown unit 'bogus'; known units: {KNOWN}"
-    for bad in ("batch:", "task:", "task:t1,t2", "red", ""):
+    for bad in ("batch:", "task:", "task:t1,", "red", ""):   # spec 253: task:t1,t2 is a known unit
         with pytest.raises(briefing.UnknownUnit):
             briefing.kind(bad, "build")
 
