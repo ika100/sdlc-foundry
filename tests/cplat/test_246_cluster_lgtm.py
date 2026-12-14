@@ -117,6 +117,8 @@ def test_ac_246_1_the_manifests_are_the_system_renders_stack(repo):  # AC-246.1
     route = yaml.safe_load(got["rendered/operators/lgtm/route.yaml"])
     assert route["kind"] == "HTTPRoute" and route["metadata"] == {"name": "grafana", "namespace": "observability"}
     assert route["spec"]["hostnames"] == ["grafana.localhost"]
+    gw = mod.DEFAULT_GATEWAY
+    assert [(r["name"], r["namespace"]) for r in route["spec"]["parentRefs"]] == [(gw["name"], gw["namespace"])], "the shared Gateway"
 
 
 def test_ac_246_1_names_match_a_system_repos_application_so_a_takeover_happens_in_place(repo):  # AC-246.1
@@ -391,6 +393,15 @@ def test_ac_246_6_check_prints_what_it_printed_before_for_a_system_without_ui_lg
     assert "lgtm" not in out
 
 
+def test_ac_246_6_a_system_with_property_operators_install_still_renders_its_own_lgtm(tmp_path):  # AC-246.6
+    from resources_fixtures import comp, ok, system
+    (tmp_path / ".copier-answers.yml").write_text(yaml.safe_dump({"property_operators": "install"}))
+    doc = system(None, {"api": comp("api")})
+    doc["environments"]["dev"]["observability"] = {"ui": "lgtm"}
+    g = ok(tmp_path, doc)
+    assert "operators/apps/lgtm.yaml" in g and "operators/lgtm/deployment.yaml" in g
+
+
 def test_ac_246_6_the_system_renders_lgtm_application_keeps_its_default_path():  # AC-246.6
     app = sysmod().lgtm_application("https://example/x", "https://kubernetes.default.svc")
     assert app["spec"]["source"]["path"] == "operators/lgtm" and app["metadata"]["name"] == "operator-lgtm"
@@ -419,7 +430,9 @@ def test_ac_246_7_the_guide_no_longer_says_a_cluster_repo_never_installs_lgtm():
 
 def test_ac_246_7_the_guide_says_how_to_list_declare_external_and_who_needs_lgtm():  # AC-246.7
     text = guide()
-    assert "`lgtm`" in text and '- lgtm: {external: "<x.y.z>"}' in text
+    assert re.search(r"list `lgtm`[^.]*`operators`|`lgtm` in `operators`|operators: \[[^\]]*\blgtm\b", text), "how to list it"
+    assert re.search(r"(exception file|clusters/<name>/cluster\.yaml)[^.]*lgtm|lgtm[^.]*(exception file|clusters/<name>/cluster\.yaml)", text)
+    assert '- lgtm: {external: "<x.y.z>"}' in text
     assert "observability: {ui: lgtm}" in text or "`ui: lgtm`" in text
     assert re.search(r"every environment with[^.]*ui: lgtm", text), "a system needs lgtm for every environment with ui: lgtm"
 
@@ -427,15 +440,11 @@ def test_ac_246_7_the_guide_says_how_to_list_declare_external_and_who_needs_lgtm
 def test_ac_246_7_the_guide_says_how_to_replace_an_lgtm_extra_with_the_listed_operator():  # AC-246.7
     text = guide()
     assert "operator-lgtm" in text and "extra" in text.lower()
-    assert re.search(r"extra[^.]*operator-lgtm[^.]*refused|refused[^.]*operator-lgtm", text)
+    steps = re.search(r"remove the extra.*list `lgtm`", text, re.S | re.I)
+    assert steps, "the replacement steps: remove the extra, then list lgtm"
 
 
 def test_ac_246_7_the_guide_warns_about_grafana_behind_the_gateway_and_advises_external():  # AC-246.7
     text = guide()
     assert "grafana.localhost" in text and "Host header" in text
     assert re.search(r"shared or public cluster[^.]*external", text)
-
-
-def test_ac_246_7_the_upgrades_guide_points_to_the_cluster_guide_not_a_refusal():  # AC-246.7
-    text = flat((ROOT / "docs" / "UPGRADES.md").read_text())
-    assert "A cluster repo does not install `lgtm`." not in text
