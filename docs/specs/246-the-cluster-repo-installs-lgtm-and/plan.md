@@ -38,7 +38,7 @@ tasks:
       - tests/cplat/test_doctor_cluster_lgtm.py
     covers: [AC-246.1]
     parallel_safe: true
-    depends_on: []
+    depends_on: [t2]
   - id: t5
     title: Cluster guide, upgrades guide, cluster.yaml comment, changelog fragment and cluster plugin version
     files:
