@@ -31,6 +31,7 @@ tasks:
     covers: [AC-246.3, AC-246.4, AC-246.5, AC-246.6]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
   - id: t4
     title: Doctor rows and cluster new accept lgtm in a cluster repo
     files:
