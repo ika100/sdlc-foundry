@@ -167,7 +167,7 @@ def merges(calls):
 
 
 @pytest.mark.parametrize("name", NAMES)
-def test_with_required_checks_the_merge_waits_for_them_then_merges_once(name, fake):
+def test_with_required_checks_the_merge_waits_for_them_then_merges_once(name, fake):  # AC-065.3
     pending = "pending\tquality (render-check + kustomize build + kubeconform + labels)"
     green = "pass\tquality (render-check + kustomize build + kubeconform + labels)\nskipping\tsecurity (detect-secrets)\npass\tspecs"
     p, calls, _ = fake(merge_script(name), {"pr checks": [pending, green]}, REQUIRED=REQUIRED, PIN_RESULT="success",
@@ -190,7 +190,7 @@ def test_a_missing_required_check_is_waited_for_not_taken_as_green(name, fake):
 
 
 @pytest.mark.parametrize("name", NAMES)
-def test_a_failed_required_check_leaves_the_pr_open_with_a_comment(name, fake):
+def test_a_failed_required_check_leaves_the_pr_open_with_a_comment(name, fake):  # AC-065.2
     red = "fail\tquality (render-check + kustomize build + kubeconform + labels)\npass\tsecurity (detect-secrets)"
     p, calls, _ = fake(merge_script(name), {"pr checks": red}, REQUIRED=REQUIRED, PIN_RESULT="success", CI_RESULT="skipped")
     assert p.returncode == 1
@@ -209,7 +209,7 @@ def test_a_failed_pin_job_does_not_wait_for_checks_it_never_started(name, fake):
 
 @pytest.mark.parametrize("name", NAMES)
 @pytest.mark.parametrize("ci, code", [("success", 0), ("failure", 1), ("cancelled", 1)])
-def test_without_required_checks_the_workflows_own_ci_gates_the_merge(name, fake, ci, code):
+def test_without_required_checks_the_workflows_own_ci_gates_the_merge(name, fake, ci, code):  # AC-065.2
     p, calls, _ = fake(merge_script(name), {}, REQUIRED="", PIN_RESULT="success", CI_RESULT=ci)
     assert p.returncode == code, p.stderr
     assert merges(calls) == ([["pr", "merge", PR, "--squash", "--delete-branch"]] if code == 0 else [])
