@@ -12,6 +12,7 @@ tasks:
     covers: [AC-246.1, AC-246.4, AC-246.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Cluster render accepts lgtm, renders operator-lgtm and its manifests, skips it in --crds
     files:
