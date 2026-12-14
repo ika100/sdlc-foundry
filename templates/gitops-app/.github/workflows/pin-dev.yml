@@ -145,13 +145,13 @@ jobs:
         run: |
           set -euo pipefail
           red() {
-            gh pr comment "$PR" --body "CI on this pin ended red: $1 ($RUN_URL), so it was not merged and dev keeps the previous image. A newer build of the service supersedes this PR; or fix and merge it by hand."
-            echo "::error::$1: $PR stays open, dev keeps the previous image"
+            gh pr comment "$PR" --body "CI on this pin ended with **$1** ($RUN_URL), so it was not merged and dev keeps the previous image. A newer build of the service supersedes this PR; or fix and merge it by hand."
+            echo "::error::CI $1: $PR stays open, dev keeps the previous image"
             exit 1
           }
           if [ -n "$REQUIRED" ]; then
             # #1470: main requires checks of the PR itself, started once by the pin job: wait for every required one.
-            [ "$PIN_RESULT" = "success" ] || red "the pin job ended with $PIN_RESULT"
+            [ "$PIN_RESULT" = "success" ] || red "a pin job that ended $PIN_RESULT"
             checks_state() {   # pass | fail | pending over the required checks of the PR's head commit
               states=$(gh pr checks "$PR" --json name,bucket --jq '.[] | "\(.bucket)\t\(.name)"' || true)
               result=pass
@@ -173,14 +173,14 @@ jobs:
               sleep 10
             done
             case "$state" in
-              fail) red "a required check of this PR failed" ;;
+              fail) red "a failed required check" ;;
               pending)
                 gh pr merge "$PR" --auto --squash --delete-branch
                 echo "::notice::the required checks of $PR still run after 30 min: auto-merge is on"
                 exit 0 ;;
             esac
           elif [ "$CI_RESULT" != "success" ]; then
-            red "CI $CI_RESULT"
+            red "$CI_RESULT"
           fi
           if gh pr merge "$PR" --squash --delete-branch; then
             echo "merged $PR after green CI"
