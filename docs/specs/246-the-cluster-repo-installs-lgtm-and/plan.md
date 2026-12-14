@@ -23,6 +23,7 @@ tasks:
     covers: [AC-246.1, AC-246.2, AC-246.5, AC-246.6]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: Cluster check needs lgtm per environment with ui lgtm and compares an external lgtm's version
     files:
@@ -39,6 +40,7 @@ tasks:
     covers: [AC-246.1]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t5
     title: Cluster guide, upgrades guide, cluster.yaml comment, changelog fragment and cluster plugin version
     files:
@@ -53,6 +55,7 @@ tasks:
     covers: [AC-246.7]
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 # Plan — 246 The cluster repo installs LGTM and checks who needs it
