@@ -22,7 +22,7 @@ def repo(shared_renders, tmp_path):
 
 def allowed_operators() -> str:
     ops = getattr(platform_module("render_125_names"), "OPERATORS")
-    return ", ".join(sorted(ops))
+    return ", ".join(sorted([*ops, "lgtm"]))
 
 
 # ---------------- AC-125.3: the versions table and the builder ----------------

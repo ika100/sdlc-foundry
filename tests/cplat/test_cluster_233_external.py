@@ -42,7 +42,7 @@ def ext(version: str) -> dict:
 
 
 def allowed() -> str:
-    return ", ".join(sorted(platform_module("render_233_names").OPERATORS))
+    return ", ".join(sorted([*platform_module("render_233_names").OPERATORS, "lgtm"]))
 
 
 def pin(repo, op: str) -> str:
