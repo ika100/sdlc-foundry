@@ -78,7 +78,7 @@ def marker(g, ref):
 def run_pin(g, service="shop-api", tag=f"sha-{SHA}"):
     g["log"].write_text("")
     g["out"].write_text("")
-    env = {**os.environ, "PATH": f"{g['bin']}{os.pathsep}{os.environ['PATH']}", "GH_TOKEN": "t", "SERVICE": service,
+    env = {**os.environ, "PATH": f"{g['bin']}{os.pathsep}{os.environ['PATH']}", "GH_TOKEN": "t", "GH_REPO": "acme/shop-gitops", "SERVICE": service,
            "TAG": tag, "GH_LOG": str(g["log"]), "GITHUB_OUTPUT": str(g["out"])}
     p = subprocess.run(["bash", "-c", pin_script()], cwd=g["dir"], env=env, capture_output=True, text=True)
     calls = [json.loads(ln) for ln in g["log"].read_text().splitlines() if ln.strip()]
