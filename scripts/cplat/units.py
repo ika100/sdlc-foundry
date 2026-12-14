@@ -1,7 +1,8 @@
 """`units`: the units of an unattended run, when each one is done, and what the run state says about them (spec 131).
 
 A ship or build run is split into units: `plan`, `red-tests`, one `task:<id>` per plan task, or one `batch:<id>,<id>` per
-batch of `parallel_safe` tasks that may run at once (spec 159), `verification` and `land`.
+batch of `parallel_safe` tasks that may run at once (spec 159), `verification` and `land`. Spec 253: a plan of at most 2
+tasks, or a chain of tasks none of which is `parallel_safe`, is one `task:<id>,<id>` unit: one session builds them in order.
 Each unit is complete when its rule holds in the **committed** tree of the feature head (`git show B:<path>`), never in the
 working tree. The state lives in `<git dir>/cplat-units.json` (local, never committed): one entry per unit with its status,
 sessions, stalls and checkpoint commit. The supervisor in headless.py starts one session per open unit.
@@ -126,9 +127,15 @@ def _task_units(by_id: dict[str, dict], level: list[str], cap: int) -> list[str]
 
 
 def tasks_of(unit: str) -> list[str]:
-    """The plan tasks a `task:` or `batch:` unit covers; [] for any other unit."""
+    """The plan tasks a `task:` or `batch:` unit covers, in order; [] for any other unit."""
     kind, _, rest = unit.partition(":")
-    return [rest] if kind == "task" else [t for t in rest.split(",") if t] if kind == "batch" else []
+    return [t for t in rest.split(",") if t] if kind in ("task", "batch") else []
+
+
+def one_session(tasks: list[dict], levels: list[list[str]]) -> bool:
+    """Spec 253: the plan's tasks run as one sequential `task:` unit: at most 2 tasks, or every level holds one task
+    (a chain) and none is `parallel_safe`."""
+    return len(tasks) <= 2 or (all(len(level) == 1 for level in levels) and not any(t.get("parallel_safe") for t in tasks))
 
 
 def plan_key(sp: specmod.Spec | None) -> str | None:
@@ -153,10 +160,24 @@ def _ids_from(sp: specmod.Spec | None, keep: list[str] | tuple[str, ...] = ()) -
         except PlatformError:
             levels = [list(by_id)]
         plan_pos = {i: n for n, i in enumerate(by_id)}
-        cap = parallel()
-        for level in levels:
-            order += _task_units(by_id, sorted((i for i in level if i in by_id), key=lambda i: plan_pos[i]), cap)
+        ranked = [sorted((i for i in level if i in by_id), key=lambda i: plan_pos[i]) for level in levels]
+        if by_id and _whole_plan_one_session(tasks):
+            order = [f"task:{','.join(i for level in ranked for i in level)}"]
+        else:
+            cap = parallel()
+            for level in ranked:
+                order += _task_units(by_id, level, cap)
     return ["plan", "red-tests", *keep, *order, "verification", "land"]
+
+
+def _whole_plan_one_session(tasks: list[dict]) -> bool:
+    """`one_session` for the whole committed plan, so done tasks do not change the decision."""
+    rows = [{**t, "id": str(t["id"]), "depends_on": [str(d) for d in t.get("depends_on") or []]} for t in tasks]
+    try:
+        levels = specmod.topo_levels(rows)
+    except PlatformError:
+        return False
+    return one_session(rows, levels)
 
 
 def unit_ids(repo: Path, spec_id: str) -> list[str]:
@@ -333,6 +354,9 @@ def next_step(unit: str, spec_id: str) -> str:
         tasks = tasks_of(unit)
         return (f"implement tasks {', '.join(tasks)} of the plan at once, as build Phase 2's parallel batch (coders in worktrees, "
                 f"merged with `cplat component build merge`), mark each done (`cplat spec task done {spec_id} <task>`) and commit")
+    if unit.startswith("task:") and len(tasks := tasks_of(unit)) > 1:
+        return (f"implement tasks {', '.join(tasks)} of the plan one after another in this order, skipping a done one; "
+                f"after each, mark it done (`cplat spec task done {spec_id} <task>`) and commit")
     if unit.startswith("task:"):
         task = unit.split(":", 1)[1]
         return f"implement task {task} of the plan, mark it done (`cplat spec task done {spec_id} {task}`) and commit"
