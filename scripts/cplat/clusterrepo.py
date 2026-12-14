@@ -89,7 +89,7 @@ def _properties(ns: argparse.Namespace) -> list[str]:
             raise PlatformError(f"--server '{ns.server}' must be an http(s) URL")
         data.append(f"server={ns.server}")
     ops = [o.strip() for o in (ns.operators or "").split(",") if o.strip()]
-    known = sorted(versions.current()[1])
+    known = sorted([*versions.current()[1], "lgtm"])
     for o in ops:
         if o not in known:
             raise PlatformError(f"--operators: '{o}' is not an operator", hint=f"allowed: {', '.join(known)}")
