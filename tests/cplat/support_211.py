@@ -36,7 +36,7 @@ UNITS = [
     ("verification", "build", "verification"), ("verification", "ship", "verification"),
     ("land", "build", "land:build"), ("land", "ship", "land:ship"),
 ]
-KNOWN = "plan, red-tests, batch:<id>,<id>…, task:<id>, verification, land"
+KNOWN = "plan, red-tests, batch:<id>,<id>…, task:<id>[,<id>…], verification, land"
 FALLBACK_LINE = "Full build instructions, for a step this briefing lacks:"
 
 HEAD = re.compile(r"^(#{2,3}) +(.*)$")

@@ -570,18 +570,15 @@ def _ci_on(repo):
 
 
 def test_pin_prs_merge_after_green_ci_without_branch_protection(gitops_repo):
-    """AC-065.1: pin-dev runs the gitops CI on the pin branch and merges the PR itself only when that CI passed."""
+    """AC-065.1: pin-dev runs the gitops CI on the pin branch and merges the PR itself only when that CI passed
+    (behaviour of the merge step: test_1470_pin_ci_once.py)."""
     wf = _workflow(gitops_repo, "pin-dev.yml")
     jobs = wf["jobs"]
     assert jobs["ci"]["needs"] == "pin" and jobs["ci"]["with"]["ref"] == "${{ needs.pin.outputs.branch }}"
     assert jobs["merge"]["needs"] == ["pin", "ci"]
     merge = jobs["merge"]["steps"][0]
     assert merge["env"]["CI_RESULT"] == "${{ needs.ci.result }}"
-    script = merge["run"]
-    gate = script.index('if [ "$CI_RESULT" != "success" ]')
-    first_merge = script.index('gh pr merge "$PR" --squash --delete-branch')
-    assert gate < first_merge, "the merge must come after the CI result check"
-    assert "--admin" not in script and "push origin main" not in script
+    assert "--admin" not in merge["run"] and "push origin main" not in merge["run"]
     ci_call = _ci_on(gitops_repo)["workflow_call"]["inputs"]["ref"]
     assert ci_call["type"] == "string"
     ci = _workflow(gitops_repo, "ci.yml")
@@ -591,45 +588,30 @@ def test_pin_prs_merge_after_green_ci_without_branch_protection(gitops_repo):
     assert "inputs.ref" in ci["concurrency"]["group"]          # two pins never share (and cancel) one concurrency group
 
 
-def test_a_red_pin_stays_open_with_a_comment(gitops_repo):
-    """AC-065.2: a failed CI leaves the PR open, comments the run and fails the workflow; dev keeps the old image."""
-    script = _workflow(gitops_repo, "pin-dev.yml")["jobs"]["merge"]["steps"][0]["run"]
-    red = script[script.index('if [ "$CI_RESULT" != "success" ]'):script.index("fi\n")]
-    assert "gh pr comment" in red and "$RUN_URL" in red and "exit 1" in red and "gh pr merge" not in red
-
-
-def test_protected_repos_fall_back_to_auto_merge(gitops_repo):
-    """AC-065.3: where branch protection blocks the direct merge, CI runs on the PR and auto-merge waits for it."""
-    script = _workflow(gitops_repo, "pin-dev.yml")["jobs"]["merge"]["steps"][0]["run"]
-    tail = script[script.index('if gh pr merge "$PR" --squash --delete-branch; then'):]
-    assert 'gh workflow run ci.yml --ref "$BRANCH"' in tail and 'gh pr merge "$PR" --auto --squash --delete-branch' in tail
-
-
 @pytest.mark.parametrize("name", ["pin-dev.yml", "pin-staging.yml"])
 def test_public_repos_approve_only_their_own_held_pin_runs_368(gitops_repo, name):
-    """#368: on a public repo GitHub holds the bot-opened PR's runs; the fallback approves those runs and no others."""
+    """#368: on a public repo GitHub holds the bot-opened PR's runs; the pin job approves those runs and no others
+    (#1470: right after it opened the PR, when main requires the PR's checks)."""
     wf = _workflow(gitops_repo, name)
     assert wf["permissions"]["actions"] == "write"
-    script = wf["jobs"]["merge"]["steps"][0]["run"]
-    tail = script[script.index('gh pr merge "$PR" --auto'):]
-    assert '--jq .private)" = "false"' in tail                                  # only public repos
-    assert "event=pull_request&head_sha=$sha" in tail                            # the commit this workflow pushed
-    assert 'head_branch == \\"$BRANCH\\"' in tail and '.conclusion == "action_required"' in tail
-    assert 'actions/runs/$id/approve' in tail and "::warning::" in tail         # a refused approval is reported, not fatal
+    script = next(s for s in wf["jobs"]["pin"]["steps"] if "Start the PR's required checks" in s.get("name", ""))["run"]
+    public = script[script.index('--jq .private)" != "false" ]'):]
+    assert "event=pull_request&head_sha=$sha" in public                          # the commit this workflow pushed
+    assert 'head_branch == \\"$BRANCH\\"' in public and '.conclusion == "action_required"' in public
+    assert 'actions/runs/$id/approve' in public and "::warning::" in public     # a refused approval is reported, not fatal
 
 
 @pytest.mark.parametrize("name", ["pin-dev.yml", "pin-staging.yml"])
 def test_every_held_run_is_approved_and_a_ci_run_that_never_started_is_retried(gitops_repo, name):
     """Journey of 2026-11-05: GitHub held the pin PR's `specs` run first, the loop stopped there, and the PR's `ci` run failed
     at startup without a job, so the merge stayed blocked. Approval now goes on until the PR's ci run runs (has jobs);
-    otherwise the PR is closed and reopened once and auto-merge set again."""
-    script = _workflow(gitops_repo, name)["jobs"]["merge"]["steps"][0]["run"]
-    tail = script[script.index('gh pr merge "$PR" --auto'):]
-    assert "[ -n \"$ids\" ] && break" not in tail                               # no stop at the first held run
-    assert 'select(.name == "ci" and .conclusion != "action_required")' in tail and "/jobs\" --jq .total_count" in tail
-    reopen = tail[tail.index("if ! approve_held; then"):]
+    otherwise the PR is closed and reopened once."""
+    wf = _workflow(gitops_repo, name)
+    script = next(s for s in wf["jobs"]["pin"]["steps"] if "Start the PR's required checks" in s.get("name", ""))["run"]
+    assert 'select(.name == "ci" and .conclusion != "action_required")' in script and "/jobs\" --jq .total_count" in script
+    reopen = script[script.index("if ! approve_held; then"):]
     assert 'gh pr close "$PR" && gh pr reopen "$PR"' in reopen
-    assert reopen.index("gh pr reopen") < reopen.index('gh pr merge "$PR" --auto --squash --delete-branch')
+    assert reopen.index("gh pr reopen") < reopen.rindex("approve_held")
     assert "close and reopen $PR by hand" in reopen
 
 

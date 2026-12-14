@@ -30,7 +30,7 @@ def test_a_shape_error_is_one_line_with_its_hint(tmp_path, monkeypatch):
     assert ship.shape_line(tmp_path) == "shape: error: bad .platform-settings.yml (fix shape:)"
 
 
-@pytest.mark.parametrize("unit,key", [("plan", "plan"), ("task:t2", "task:<id>"), ("batch:t1,t3", "batch:<id>,<id>…"),
+@pytest.mark.parametrize("unit,key", [("plan", "plan"), ("task:t2", "task:<id>,<id>…"), ("batch:t1,t3", "batch:<id>,<id>…"),
                                       ("verification", "verification")])
 def test_unit_rules_are_the_unit_s_row_and_the_rules_for_every_unit(unit, key):
     text = ship.UNIT_RULES.read_text()

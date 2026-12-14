@@ -167,16 +167,12 @@ elif unit == "red-tests":
         spec.task_done(spec.find(repo, "7"), task)
     commit_all("test(007): acceptance tests for " + cfg["acs"][0])
     commit_all("test(007): reviewed acceptance tests for " + %(spec_id)r)
-elif unit.startswith("batch:"):              # spec 159: one session runs the batch's tasks ("first-only": just the first)
+elif unit.startswith(("batch:", "task:")):   # specs 159, 253: one session runs the unit's tasks ("first-only": just the first)
     ids = unit.split(":", 1)[1].split(",")
     for task in ids[:1] if how == "first-only" else ids:
         if not any(t["id"] == task and t.get("done") for t in spec.find(repo, "7").plan[0]["tasks"]):
             spec.task_done(spec.find(repo, "7"), task)
             (repo / (task + ".py")).write_text("x = 1\n")
-    commit_all("feat(007): " + unit)
-elif unit.startswith("task:"):
-    spec.task_done(spec.find(repo, "7"), unit.split(":", 1)[1])
-    (repo / (unit.split(":", 1)[1] + ".py")).write_text("x = 1\n")
     commit_all("feat(007): " + unit)
 elif unit == "verification":
     d = repo / "docs" / "specs" / %(spec_id)r

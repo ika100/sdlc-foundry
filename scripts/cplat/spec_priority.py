@@ -112,7 +112,7 @@ def _is_definition(level: str, reason: str) -> bool:
 
 def set_priority(sp, level: str, propose: str | None, as_json: bool) -> int:
     import spec
-    if propose is not None and not priority.proposal_reason_ok(level, propose):
+    if propose is not None and (propose := priority.proposal_reason(level, propose)) is None:
         raise PlatformError(f'the reason must be "{level}: <phrase>", one of: ' + ", ".join(priority.LEVELS[level]["phrases"]),
                             hint="pick the phrase of the level that names why")
     st = state(sp)

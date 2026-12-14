@@ -17,7 +17,7 @@ from core import PlatformError
 PLUGIN_ROOT = core.PLATFORM_ROOT / "plugins" / "component"
 BUILD_FILE = "commands/build.md"
 UNIT_FILE = "references/unit-mode.md"
-KNOWN_UNITS = ("plan", "red-tests", "batch:<id>,<id>…", "task:<id>", "verification", "land")
+KNOWN_UNITS = ("plan", "red-tests", "batch:<id>,<id>…", "task:<id>[,<id>…]", "verification", "land")
 GENERAL = ("cplat", "Rules")
 MAPPING = {
     "plan": (),
@@ -39,7 +39,7 @@ _UNIT_RULES = "Rules for every unit"
 _FALLBACK = "Full build instructions, for a step this briefing lacks:"
 _BUILD_REL = "plugins/component/commands/build.md"
 _PROBLEM_UNITS = (("plan", "ship"), ("plan", "build"), ("red-tests", "build"), ("batch:a,b", "build"), ("batch:a,b", "ship"),
-                  ("task:a", "build"), ("task:a", "ship"), ("verification", "build"), ("verification", "ship"),
+                  ("task:a", "build"), ("task:a", "ship"), ("task:a,b", "ship"), ("verification", "build"), ("verification", "ship"),
                   ("land", "build"), ("land", "ship"))
 
 
@@ -80,7 +80,7 @@ def kind(unit: str, command: str) -> str:
     ids = rest.split(",")
     if name == "batch" and all(ids):
         return "batch"
-    if name == "task" and rest and len(ids) == 1 and ids[0]:
+    if name == "task" and all(ids):   # spec 253: several ids are one sequential chain
         return "task"
     raise UnknownUnit(unit)
 

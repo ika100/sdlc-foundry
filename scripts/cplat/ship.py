@@ -1042,6 +1042,7 @@ class CheckWatch:
         self.run_workflow: dict[str, str | None] = {}                 # run id → its workflow (database id)
         self.head_runs: list[dict] = []                               # this poll's workflow runs of the head commit
         self.lone_cancelled: set[tuple[str, str]] = set()            # cancelled runs no other run of their workflow replaces
+        self.fill: dict[tuple[str, str], set[tuple[str, str]]] = {}  # #1469: meta run → older runs whose checks it skipped
         self.deferred: set[tuple[str, str]] = set()                  # #931: runs with a transient failure, rerun once complete
         self.waiting = False                                          # #931: this poll found such a failure
         self.refused: str | None = None                               # spec 102: the budget refused a rerun
@@ -1179,7 +1180,9 @@ class CheckWatch:
         older one was superseded (concurrency cancel-in-progress), and a cancelled one that another run of the workflow
         replaces says nothing about the PR, also when it is the newer one (#510: `opened` and `labeled` start two runs,
         concurrency may cancel either). The counted run may still be queued and report no checks yet, so the head commit's
-        run list counts too (#244, #282). A cancelled run nothing replaces is noted in `lone_cancelled` (rerun once)."""
+        run list counts too (#244, #282). A cancelled run nothing replaces is noted in `lone_cancelled` (rerun once).
+        A check the counted run skipped but an older, not cancelled run of the workflow ran counts from that run (#1469: a
+        title or label change runs only the checks that read them; the build's results stay in the run of the push)."""
         cancelled: dict[int, bool] = {}   # run id → cancelled (from the run list, else from its checks)
         runs_seen = [(str(r["workflowDatabaseId"]), int(r["databaseId"])) for r in self.head_runs
                      if r.get("databaseId") and r.get("workflowDatabaseId")]
@@ -1201,17 +1204,35 @@ class CheckWatch:
         for wf, rid in runs_seen:
             by_wf.setdefault(wf, set()).add(rid)
         counted = {wf: max([r for r in rids if not cancelled.get(r)] or rids) for wf, rids in by_wf.items()}
+        ran: dict[tuple[int, str], dict] = {}   # (run id, check name) → a check that run did not skip
+        for c in cs:
+            r = run_of(c)
+            if r and c.get("bucket") != "skipping":
+                ran[(int(r[1]), c["name"])] = c
         out = []
-        self.lone_cancelled = set()
+        self.lone_cancelled, self.fill = set(), {}
         for c in cs:
             r = run_of(c)
             wf = self.run_workflow.get(r[1]) if r else None
             if r and wf and int(r[1]) != counted[wf]:
                 continue
+            if r and wf and c.get("bucket") == "skipping":
+                older = sorted((o for o in by_wf[wf] if o < int(r[1]) and not cancelled.get(o) and (o, c["name"]) in ran),
+                               reverse=True)
+                if older:
+                    c = ran[(older[0], c["name"])]
+                    self.fill.setdefault(r, set()).add(run_of(c))
             if r and cancelled.get(int(r[1])):
                 self.lone_cancelled.add(r)
             out.append(c)
         return out
+
+    def _derived(self, c: dict, cs: list[dict]) -> bool:
+        """#1469: a failed check of a meta run while a run it took checks from is red or running: that run's own checks
+        tell the cause (and get the transient rerun); the meta run's ci-success only mirrors them."""
+        fillers = self.fill.get(run_of(c) or ("", ""))
+        return bool(fillers) and c.get("bucket") in FAILED and any(
+            run_of(x) in fillers and (x.get("bucket") == "pending" or x.get("bucket") in FAILED) for x in cs)
 
     def _current(self) -> list[dict]:
         """Only the checks of the PR's current head commit; a new head starts the watch over (a fresh push
@@ -1378,6 +1399,19 @@ class CheckWatch:
             if not r or r in self.healed:
                 final.append(c)
                 continue
+            if any(f in self.healed for f in self.fill.get(r, ())):
+                # #1469: the meta run judged a run before this watch reran it; that run is green now, so judge again
+                if not budget.allow_rerun(self.run_id):
+                    self.refused = budget.REFUSED_RERUN
+                    final.append(c)
+                    continue
+                say(f"  rerun    run {r[1]}: {c['name']} judged run(s) {', '.join(sorted(f[1] for f in self.fill[r]))} "
+                    "before their rerun")
+                gh(["run", "rerun", r[1], "-R", r[0], "--failed"], cwd=self.repo, check=False)
+                runs.rerun(self.run_id, ", ".join(sorted(x["name"] for x in failed if run_of(x) == r)), "transient")
+                self.healed[r] = ("transient", now())
+                rerun_now.add(r)
+                continue
             if r in self.lone_cancelled:
                 if not budget.allow_rerun(self.run_id):
                     self.refused = budget.REFUSED_RERUN
@@ -1419,7 +1453,7 @@ class CheckWatch:
     def poll(self) -> tuple[str, list[dict], list[dict]]:
         """("pending" | "green" | "red", checks, failed checks)."""
         cs = self._current()
-        own = [c for c in cs if self._own_cancel(c)]
+        own = [c for c in cs if self._own_cancel(c) or self._derived(c, cs)]
         for c in cs:
             b = c.get("bucket", "")
             if b != "pending" and c not in own and self.reported.get(c["name"]) != b:
@@ -1430,7 +1464,7 @@ class CheckWatch:
             return "red", cs, failed
         if self.waiting:                      # #931: a transient failure waits for its run to complete
             return "pending", cs, []
-        own = [c for c in cs if self._own_cancel(c)]
+        own = [c for c in cs if self._own_cancel(c) or self._derived(c, cs)]
         pending = [c for c in cs if c.get("bucket") == "pending" or c in own]
         if cs and not pending:
             if self._runs_pending() and not self._ghosts_only(cs):

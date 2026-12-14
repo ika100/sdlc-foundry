@@ -31,38 +31,77 @@ def test_title_edits_trigger_the_title_check_without_cancelling_the_build(path):
 META = ("edited", "labeled", "unlabeled")
 
 
-def _concurrency(action: str) -> tuple[str, bool]:
-    """The platform CI's concurrency group and cancel-in-progress for one pull_request action, with the few GitHub
-    expression forms it uses evaluated (contains/fromJSON/format, && and ||)."""
+def _ev(expr: str, ctx):
+    """The few GitHub expression forms the platform CI uses (contains/fromJSON/format, status functions, ==, !=, !, &&
+    and ||, without parentheses); `ctx` maps a context name (github.event.action, needs.changes.outputs.code) to its value."""
     import json
-    wf = render(ROOT / ".github/workflows/ci.yml")
-    ctx = {"github.event_name": "pull_request", "github.event.action": action,
-           "github.event.pull_request.number": "7", "github.event.pull_request.head.sha": "abc", "github.ref": "refs/pull/7/merge"}
+    expr = expr.strip()
+    if expr.startswith("${{") and expr.endswith("}}"):
+        expr = expr[3:-2].strip()
+    for op in (" || ", " && "):
+        if op in expr:
+            left, right = expr.split(op, 1)
+            lv = _ev(left, ctx)
+            return (lv or _ev(right, ctx)) if op == " || " else (_ev(right, ctx) if lv else lv)
+    if expr.startswith("!"):
+        return not _ev(expr[1:], ctx)
+    if expr in ("always()", "success()"):
+        return True
+    if expr in ("cancelled()", "failure()"):
+        return False
+    if m := re.fullmatch(r"contains\(fromJSON\('(.*)'\), (\S+)\)", expr):
+        return _ev(m[2], ctx) in json.loads(m[1])
+    if m := re.fullmatch(r"format\('(.*)', (\S+)\)", expr):
+        return m[1].replace("{0}", _ev(m[2], ctx))
+    if m := re.fullmatch(r"(\S+) (==|!=) '(.*)'", expr):
+        return (_ev(m[1], ctx) == m[3]) == (m[2] == "==")
+    if m := re.fullmatch(r"'(.*)'", expr):
+        return m[1]
+    return ctx(expr) if callable(ctx) else ctx[expr]
 
-    def ev(expr: str):
-        expr = expr.strip()
-        for op in (" || ", " && "):
-            if op in expr:
-                left, right = expr.split(op, 1)
-                lv = ev(left)
-                return (lv or ev(right)) if op == " || " else (ev(right) if lv else lv)
-        if expr.startswith("!"):
-            return not ev(expr[1:])
-        if m := re.fullmatch(r"contains\(fromJSON\('(.*)'\), (\S+)\)", expr):
-            return ev(m[2]) in json.loads(m[1])
-        if m := re.fullmatch(r"format\('(.*)', (\S+)\)", expr):
-            return m[1].replace("{0}", ev(m[2]))
-        if m := re.fullmatch(r"(\S+) == '(.*)'", expr):
-            return ev(m[1]) == m[2]
-        if m := re.fullmatch(r"'(.*)'", expr):
-            return m[1]
-        return ctx[expr]
+
+def _pr_ctx(action: str | None) -> dict:
+    if action is None:
+        return {"github.event_name": "push", "github.event.action": None, "github.event.pull_request.number": "",
+                "github.event.pull_request.head.sha": "", "github.ref": "refs/heads/main", "github.actor": "someone"}
+    return {"github.event_name": "pull_request", "github.event.action": action, "github.actor": "someone",
+            "github.event.pull_request.number": "7", "github.event.pull_request.head.sha": "abc", "github.ref": "refs/pull/7/merge"}
+
+
+def _concurrency(action: str) -> tuple[str, bool]:
+    """The platform CI's concurrency group and cancel-in-progress for one pull_request action."""
+    wf = render(ROOT / ".github/workflows/ci.yml")
+    ctx = _pr_ctx(action)
 
     def sub(text):
-        return re.sub(r"\$\{\{(.*?)\}\}", lambda m: str(ev(m[1])), text)
+        return re.sub(r"\$\{\{(.*?)\}\}", lambda m: str(_ev(m[1], ctx)), text)
 
     cancel = sub(wf["concurrency"]["cancel-in-progress"])
     return sub(wf["concurrency"]["group"]), cancel == "True"
+
+
+def _jobs_run(action: str | None) -> dict[str, bool]:
+    """Job → whether it runs in the platform CI for one pull_request action (None: a push to main), as GitHub decides
+    it: a job whose needs were skipped is skipped unless its `if` calls a status function; every `changes` output is
+    true when that job ran (a push, or a PR that touches everything)."""
+    jobs = render(ROOT / ".github/workflows/ci.yml")["jobs"]
+    base, ran = _pr_ctx(action), {}
+
+    def runs(name: str) -> bool:
+        if name not in ran:
+            needs = jobs[name].get("needs", [])
+            needs = [needs] if isinstance(needs, str) else needs
+            done = {n: runs(n) for n in needs}
+            cond = str(jobs[name].get("if", "")).strip()
+            status_fn = any(f in cond for f in ("always()", "cancelled()", "failure()", "success()"))
+
+            def ctx(key: str):
+                if m := re.fullmatch(r"needs\.(\S+?)\.outputs\.\S+", key):
+                    return "true" if done.get(m[1]) else ""
+                return base[key]
+            ran[name] = (status_fn or all(done.values())) and (not cond or bool(_ev(cond, ctx)))
+        return ran[name]
+    return {name: runs(name) for name in jobs}
 
 
 def test_a_label_or_title_change_never_cancels_the_build_of_its_commit():
@@ -76,6 +115,33 @@ def test_a_label_or_title_change_never_cancels_the_build_of_its_commit():
         group, cancels = _concurrency(action)
         assert group != push_group and "abc" in group, action
         assert not cancels, f"a {action} run would cancel a run of the same commit"
+
+
+LABEL_JOBS = {"spec-required", "pr-title", "ci-success"}
+
+
+@pytest.mark.parametrize("action", META)
+def test_a_label_or_title_change_runs_only_the_checks_that_read_them(action):
+    """#1469: the full run of the commit already built it; a meta run re-checks the title, body and labels only."""
+    assert {j for j, r in _jobs_run(action).items() if r} == LABEL_JOBS
+
+
+@pytest.mark.parametrize("action", ["opened", "synchronize", "reopened", None])
+def test_a_push_runs_the_build(action):
+    run = _jobs_run(action)
+    heavy = {"changes", "validate-shapes", "release-check", "platform-tests", "smoke-test-service-java", "site"}
+    assert heavy <= {j for j, r in run.items() if r}
+    assert run["dco"] == (action is not None) and run["ci-success"]
+
+
+@pytest.mark.parametrize("action", [*META, "opened", "synchronize", None])
+def test_only_a_meta_run_s_ci_success_waits_for_the_full_run(action):
+    """The meta ci-success reads the full run's jobs; a full run's ci-success judges its own needs only."""
+    steps = render(ROOT / ".github/workflows/ci.yml")["jobs"]["ci-success"]["steps"]
+    waits = [s for s in steps if "ci-meta-success.py" in str(s.get("run", ""))]
+    assert len(waits) == 1
+    assert bool(_ev(waits[0]["if"], _pr_ctx(action))) == (action in META)
+    assert "actions" in render(ROOT / ".github/workflows/ci.yml")["jobs"]["ci-success"]["permissions"]
 
 
 # ---------------- spec 055: one pin per action across the platform and the templates ----------------

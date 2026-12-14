@@ -14,6 +14,8 @@ permissions:
 # A newer push to the same pull request cancels the older run (main and tags always run to completion).
 # A title edit or a label change (opening a PR with `no-spec` fires opened + labeled, #1455) runs in its own group per
 # head commit and cancels nothing: a cancelled run on the same commit would leave a red ci-success behind.
+# Such a meta run re-checks only what reads the title, body or labels (spec-required, pr-title); every other job is
+# skipped, and its ci-success takes their results from the full run of the same commit (#1469).
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}${{ contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) && format('-meta-{0}', github.event.pull_request.head.sha) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && !contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
@@ -22,6 +24,7 @@ jobs:
   # Decide which expensive jobs a change needs. Pushes to main run everything; pull requests run what they touch.
   changes:
     name: detect what changed
+    if: ${{ !contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.diff.outputs.code }}
@@ -80,6 +83,7 @@ jobs:
 
   validate-manifests:
     name: validate marketplace.json + plugin.json
+    if: ${{ !contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -112,6 +116,7 @@ jobs:
 
   validate-shapes:
     name: shape registry + detection
+    if: ${{ !contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -170,6 +175,7 @@ jobs:
 
   release-check:
     name: release-check (versions table)
+    if: ${{ !contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -185,6 +191,7 @@ jobs:
 
   shard-plan:
     name: plan cplat shards
+    if: ${{ !contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1445,7 +1452,7 @@ jobs:
 
   dco:
     name: DCO sign-off
-    if: github.event_name == 'pull_request'
+    if: ${{ github.event_name == 'pull_request' && !contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1492,9 +1499,14 @@ jobs:
         run: python3 scripts/check-pr-title.py
 
   # The single status required by branch protection. Jobs skipped by `changes` count as passed; a failed or cancelled job fails it.
+  # In a meta run (edited/labeled/unlabeled) it also waits for the full run of the head commit and fails when one of
+  # that run's jobs failed, so it never turns green over a red or unfinished build (#1469).
   ci-success:
     name: ci-success
     if: always()
+    permissions:
+      contents: read
+      actions: read   # the full run of the head commit and its jobs
     needs: [changes, validate-manifests, validate-shapes, release-check, platform-tests, platform-tests-cover, smoke-test-templates, smoke-test-gitops-app, smoke-test-cluster-gitops, smoke-test-web-nextjs, smoke-test-service-go, smoke-test-service-typescript, smoke-test-library-typescript, smoke-test-service-dotnet, smoke-test-library-dotnet, smoke-test-service-java, smoke-test-library-java, smoke-test-service-java-update, site, dco, spec-required, pr-title]
     runs-on: ubuntu-latest
     steps:
@@ -1507,3 +1519,17 @@ jobs:
             echo "ERROR: a required job failed or was cancelled" >&2
             exit 1
           fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
+        with:
+          sparse-checkout: scripts/ci-meta-success.py
+          sparse-checkout-cone-mode: false
+      - name: the full run of this commit passed (a title or label change ran only the checks that read them)
+        if: ${{ contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
+        timeout-minutes: 150
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MARKER_JOB: detect what changed
+          OWN_JOBS: spec-required,pr-title,ci-success
+        run: python3 scripts/ci-meta-success.py

@@ -91,6 +91,28 @@ def test_a_later_call_that_knows_the_model_id_fills_in_the_same_entry(repo, stor
     assert c["model_id"] == "claude-sonnet-x"
 
 
+def test_a_role_in_place_of_the_subcommand_records_the_spawn(repo, store, capsys):
+    """#1471: `agent reviewer --model-id sonnet` (the role where the subcommand goes) records like `agent spawned reviewer`,
+    without the incomplete-metrics warning; `agent tester` stays the tester report."""
+    started(repo, store, capsys)
+    assert agent(repo, "reviewer", "--model-id", "sonnet") == 0
+    assert agent(repo, "coder") == 0
+    assert agent(repo, "tester") == 0
+    assert "WARNING" not in capsys.readouterr().err
+    rec = end(repo, store)
+    assert entry(rec, "svc:reviewer")["model_id"] == "sonnet"
+    entry(rec, CODER)
+    assert rec["agent_metrics"]["complete"] is True
+
+
+def test_an_unknown_word_in_place_of_the_subcommand_is_still_malformed(repo, store, capsys):
+    """#1471: only a role name becomes `spawned`; any other word stays a malformed call that marks the metrics incomplete."""
+    started(repo, store, capsys)
+    assert agent(repo, "fix-rond", "ci") == 0
+    assert "WARNING: agent metric not recorded" in capsys.readouterr().err
+    assert end(repo, store)["agent_metrics"]["complete"] is False
+
+
 def test_a_repo_without_a_shape_records_shape_none(tmp_path, store):
     """AC-089.1: `shape` is `none` for a repo without one; quality and security are routed as shared:."""
     r = tmp_path / "plain"

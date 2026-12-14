@@ -46,6 +46,6 @@ After `phase publish`, `cplat system ship drive`: a detached driver runs them, s
 
 An answer changes a repo's acceptance test: commit the test, then `cplat spec test-diff $RED --approve <file>... --reason '<the user's words>'` (`RED`: red tests).
 
-End `DONE:`, `ESCALATED:`, `STOPPED:`, a driver-off `complete` and escalation with the hand-over: `cplat next --json`, follow its `how`.
+End `DONE:`, `ESCALATED:`, `STOPPED:`, a driver-off `complete` and escalation with the hand-over: `cplat next --json --until dev`, follow its `how`.
 
 > If a platform template, script or command fails (not the user's code), stop, sum it up in two lines and offer `/issue:report`. **Hard rule:** never file an issue without the user's OK, because the platform repository is public; the platform posts only `platform` escalations and milestone comments itself (ADR-033, ADR-122).
