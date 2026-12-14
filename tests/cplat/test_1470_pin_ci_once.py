@@ -36,7 +36,7 @@ line = " ".join(a)
 for key, answer in sc.items():
     if key in line:
         if isinstance(answer, list):
-            n = os.environ["GH_LOG"] + "." + str(abs(hash(key)))
+            n = os.environ["GH_LOG"] + "." + str(list(sc).index(key))   # a stable name: hash() differs per process
             i = int(open(n).read()) if os.path.exists(n) else 0
             open(n, "w").write(str(i + 1))
             answer = answer[min(i, len(answer) - 1)]
