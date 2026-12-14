@@ -693,6 +693,19 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+# #1471: `agent reviewer --model-id sonnet` (a role where the subcommand goes, by analogy with `agent tester`) means
+# `agent spawned reviewer`; a role that is a subcommand itself (`tester`) keeps that subcommand.
+ROLES = ("architect", "coder", "reviewer", "quality", "security", "deployment", "observability", "migrations", "release",
+         "product-manager", "ux-designer", "planner", "diagnose")
+
+
+def _as_spawned(argv: list[str]) -> list[str]:
+    head = argv[0] if argv else ""
+    if head in ROLES or (":" in head and not head.startswith("-")):
+        return ["spawned", *argv]
+    return argv
+
+
 def _dir_of(argv: list[str]) -> Path:
     for i, a in enumerate(argv):
         if a == "--dir" and i + 1 < len(argv):
@@ -740,7 +753,7 @@ def main(argv: list[str]) -> int:
     try:
         try:
             rid = runs.current_run(_dir_of(argv))
-            ns = build_parser().parse_args(argv)
+            ns = build_parser().parse_args(_as_spawned(argv))
         except _Usage as e:
             _problem(rid, f"malformed: {str(e).strip()[:120] or 'usage'}")
         else:
