@@ -1,7 +1,7 @@
 ---
 spec_id: 246-the-cluster-repo-installs-lgtm-and
 title: The cluster repo installs LGTM and checks who needs it
-status: building
+status: done
 priority: P1
 shape: platform
 tracks: [265]
@@ -82,3 +82,4 @@ This spec covers the part of #265 about the missing backend: the cluster repo ca
 - 2026-12-10 approved
 - 2026-12-14 building
 - 2026-12-14 answer to the stop of spec-246.2 approved by the user: "Add t2 to t4's dependencies in plan.md (t4 depends on t2: its clusters-path doctor test needs the cluster render to accept lgtm). Keep t4's commit 8b098df2, build t2 next, then let t4's verification run against t2. Plan order only; no criterion changes."
+- 2026-12-14 done
