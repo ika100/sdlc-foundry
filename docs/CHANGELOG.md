@@ -6,6 +6,27 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.41.0] - 2026-12-14
+
+### Added
+
+**A cluster repo can install LGTM and checks which systems need it (#246).** `lgtm` is now an allowed name in `operators` of `cluster.yaml` and in the per-cluster exception file; render writes `operators/lgtm.yaml` and its manifests, or nothing when it is declared external. `devbox run check` fails when a registered system has an environment with `observability: {ui: lgtm}` on a cluster that neither lists nor declares `lgtm`. Anyone who reaches the cluster's Gateway with the Host header `grafana.localhost` reaches Grafana, so declare LGTM external on a shared or public cluster. **Action:** update the plugins (`/plugin marketplace update`); the `cluster` plugin is now 1.9.0. To replace an LGTM extra, see [the cluster guide](CLUSTERS.md#extras).
+
+### Changed
+
+**A plan whose tasks can only run in order is built in one session (spec 253).** An unattended ship or build started one headless session per plan task, each with its own cold start and briefing, even when the tasks had to run one after another: in journeys 45 and 46 the second of two dependent tasks took 2.7–3.0 minutes for 0.9 minutes of coder work. Now a plan of at most 2 tasks, or a chain of tasks none of which is `parallel_safe`, is one unit `task:<id>,<id>` whose session builds the tasks in order, marking each done in a commit, so a later session (also after an escalation) starts at the first open task. Plans with independent tasks keep their `task:` and `batch:` units ([spec](specs/253-one-session-per-task-chain/spec.md)). Update the plugins (`/plugin marketplace update`).
+
+### Fixed
+
+**A label or title change no longer runs the full platform CI a second time on the same commit (#1469).** Opening a PR with `no-spec` fires `opened` and `labeled`, and since #1456 both ran every job, so the cplat shards and template smokes (Java among them, with its Maven Central 429s) ran twice. An `edited`, `labeled` or `unlabeled` run now re-checks only spec-required and the PR title; its ci-success waits for the full run of the commit and fails when one of that run's jobs failed. `cplat pr wait` takes a check the newer run skipped from the older full run, reruns that run's transient failure, and then reruns the label run's ci-success that judged it.
+Caused by: #1456
+
+**A dev or staging pin PR runs CI once (#1470).** On a gitops repo whose `main` requires status checks (every public system), `pin-dev` and `pin-staging` ran CI three times per pin PR: their own CI run, then a refused merge, a dispatched CI run on the pin branch and the approved held PR runs. The pin job now reads `main`'s required checks (branch protection or a ruleset); when there are some, it skips its own CI, starts the PR's checks once right after opening the PR (approving the held runs on a public repo, dispatching `ci.yml` on a private one), waits for exactly those checks and merges; a failed check leaves the PR open with a comment as before. A repo without required checks still runs CI in the workflow and merges. **Action:** run `/platform:update` in each gitops repo.
+Caused by: #376
+
+**Three small retries at every journey's spec and ship steps are gone (#1471).** `cplat spec priority --propose` refused the reason the coordinator passes (`normal feature`, `normal feature: <detail>`) and wanted exactly `P1: normal bug or feature`; it now takes the bare phrase, or a lead-in whose words belong to one phrase of the level, and stores the canonical `<P>: <phrase>` (a phrase of another level is still refused). The hand-over at the end of `/component:ship` and `/system:ship` now runs `cplat next --json --until dev`: the request went to dev, so a staging or prod promotion or a release is no longer asked there and shows as a `next:` line under the screen (`/platform:next` still asks it). `cplat platform runs agent <role>` (a role where the subcommand goes, as in `agent reviewer --model-id sonnet`) records like `agent spawned <role>` instead of a malformed call that marked the run's agent metrics incomplete. Update the plugins (`/plugin marketplace update`).
+Caused by: none
+
 ## [5.40.4] - 2026-12-14
 
 ### Fixed
