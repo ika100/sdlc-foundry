@@ -19,8 +19,8 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [247-every-system-that-deploys-is-listed-by-a](specs/247-every-system-that-deploys-is-listed-by-a/spec.md) — Every system that deploys is listed by a cluster repo | P1 | approved | 11 |  |
 | [248-every-component-belongs-to-one-system](specs/248-every-component-belongs-to-one-system/spec.md) — Every component belongs to one system, one system per repo | P1 | approved | 10 |  |
 | [249-the-cluster-repo-declares-gateway-secret](specs/249-the-cluster-repo-declares-gateway-secret/spec.md) — The cluster repo declares gateway, secret store, pull secret | P1 | approved | 9 |  |
-| [254-approve-and-ship-overlaps-the-spec](specs/254-approve-and-ship-overlaps-the-spec/spec.md) — Approve and ship overlaps the spec landing | P1 | draft | 12 |  |
-| [255-main-reuses-the-pr-s-ci-when-the-trees](specs/255-main-reuses-the-pr-s-ci-when-the-trees/spec.md) — Main reuses the PR's CI when the trees match | P1 | draft | 11 |  |
+| [254-approve-and-ship-overlaps-the-spec](specs/254-approve-and-ship-overlaps-the-spec/spec.md) — Approve and ship overlaps the spec landing | P1 | approved | 12 |  |
+| [255-main-reuses-the-pr-s-ci-when-the-trees](specs/255-main-reuses-the-pr-s-ci-when-the-trees/spec.md) — Main reuses the PR's CI when the trees match | P1 | approved | 11 |  |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 7 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
 | [003-pull-template-updates-into-an-existing](specs/003-pull-template-updates-into-an-existing/spec.md) — Pull template updates into an existing repo safely | P0 | done | 5 |  |

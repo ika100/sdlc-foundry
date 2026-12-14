@@ -1,7 +1,7 @@
 ---
 spec_id: 254-approve-and-ship-overlaps-the-spec
 title: Approve and ship overlaps the spec landing
-status: draft
+status: approved
 priority: P1
 shape: platform
 ---
@@ -65,9 +65,7 @@ As the coordinator, I want the ship to stop with a clear reason when the spec PR
 
 ## Open questions
 
-- **Q1** Should "Approve and ship" be the recommended (first) option, or should "Approve only" stay first until a journey has shown the overlap works? Suggested: "Approve and ship" recommended.
-- **Q2** Join point (A1): before the first push (more overlap) or at the end of the plan unit (simpler)? Suggested: before the first push.
-- **Q3** Should the same change cover the platform repo's own spec PRs (shape `platform`, whose CI checks docs and takes longer), or only component repos at first? Suggested: both, since the code path is the same.
+None. Decided by the user on 2026-12-14, as suggested: Q1 "Approve and ship" is the recommended (first) option; Q2 the ship joins the spec PR before its first push; Q3 the change covers the platform repo's own spec PRs too.
 
 <!-- Priority levels (spec 196) for the product-manager's PRIORITY line: P0 an outage, data loss, a security problem, or something that blocks all other work; P1 a normal bug or feature; the fallback when nothing signals urgency; P2 cosmetic, a convenience, or something with an easy workaround. A reason is "P<n>: <phrase>", one of: P0: outage, data loss, security problem, blocks all other work; P1: normal bug or feature; P2: cosmetic, convenience, easy workaround. -->
 
@@ -75,3 +73,4 @@ As the coordinator, I want the ship to stop with a clear reason when the spec PR
 
 - 2026-12-14 created
 - 2026-12-14 priority P1 proposed: P1: normal bug or feature
+- 2026-12-14 approved

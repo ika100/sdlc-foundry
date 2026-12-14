@@ -1,7 +1,7 @@
 ---
 spec_id: 255-main-reuses-the-pr-s-ci-when-the-trees
 title: Main reuses the PR's CI when the trees match
-status: draft
+status: approved
 priority: P1
 shape: platform
 ---
@@ -62,9 +62,7 @@ As the release, I want the gates I read on main's run (`main-ci`, `cplat compone
 
 ## Open questions
 
-- **Q1** Security: is the run-record check enough for user-owned private repositories, where GitHub stores no attestations (AC-255.9), or should those repos always get a full main run? Suggested: reuse with the record; a full run would keep the 2 minutes in exactly the repos the journeys use.
-- **Q2** Money and storage: every PR run now pushes two untagged images to GHCR. Add a cleanup of untagged versions older than N days (a scheduled workflow), or leave GHCR's storage to grow? Suggested: a weekly cleanup of untagged versions older than 14 days that no tag references, in a follow-up spec.
-- **Q3** Runner cost: build arm64 on every PR run (A5), or only once the PR is green on amd64? Suggested: every run, since the runners are self-hosted and the builds run in parallel.
+None. Decided by the user on 2026-12-14, as suggested: Q1 private repos without attestations reuse the image with the run-record check; Q2 untagged PR images get a weekly cleanup (older than 14 days, unreferenced) in a follow-up spec; Q3 arm64 is built on every PR run.
 
 <!-- Priority levels (spec 196) for the product-manager's PRIORITY line: P0 an outage, data loss, a security problem, or something that blocks all other work; P1 a normal bug or feature; the fallback when nothing signals urgency; P2 cosmetic, a convenience, or something with an easy workaround. A reason is "P<n>: <phrase>", one of: P0: outage, data loss, security problem, blocks all other work; P1: normal bug or feature; P2: cosmetic, convenience, easy workaround. -->
 
@@ -72,3 +70,4 @@ As the release, I want the gates I read on main's run (`main-ci`, `cplat compone
 
 - 2026-12-14 created
 - 2026-12-14 priority P1 proposed: P1: normal bug or feature
+- 2026-12-14 approved
