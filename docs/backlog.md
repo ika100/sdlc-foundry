@@ -233,6 +233,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [250-prod-resources-exist-before-their-users](specs/250-prod-resources-exist-before-their-users/spec.md) — Prod resources exist before their users arrive | P1 | done | 6 |  |
 | [251-system-set-changes-several-environments](specs/251-system-set-changes-several-environments/spec.md) — system set changes several environments in one PR | P1 | done | 7 |  |
 | [252-the-release-does-not-wait-for-its-follow](specs/252-the-release-does-not-wait-for-its-follow/spec.md) — The release does not wait for its follow-up PRs | P1 | done | 7 |  |
+| [253-one-session-per-task-chain](specs/253-one-session-per-task-chain/spec.md) — One session per task chain | P1 | done | 5 |  |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |
 | [036-plans-are-approved-before-they-are-built](specs/036-plans-are-approved-before-they-are-built/spec.md) — Plans are approved before they are built | P2 | superseded | 4 |  |

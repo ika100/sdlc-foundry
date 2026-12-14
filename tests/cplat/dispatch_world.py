@@ -272,7 +272,7 @@ class World:
 
     def spec(self, number=7, slug="price-alerts", status="approved", plan="single", tracks=(), questions="None.", priority="P1",
              created="2026-10-01"):
-        """A spec on main (`docs/specs/<NNN>-<slug>`): plan `team` (two independent tasks: a `batch:` unit), `single` (one task) or None."""
+        """A spec on main (`docs/specs/<NNN>-<slug>`): plan `team` (three independent tasks: a `batch:` unit; spec 253 runs a plan of 2 tasks as one session), `single` (one task) or None."""
         sid = f"{number:03d}-{slug}"
         text = spec_text(2).replace("007-price-alerts", sid).replace("007", f"{number:03d}")
         text = text.replace("status: approved", f"status: {status}").replace("priority: P1", f"priority: {priority}")
@@ -284,7 +284,7 @@ class World:
         (d / "spec.md").write_text(text)
         if plan:
             import spec as specmod
-            ptext = plan_for(2 if plan == "team" else 1, 2, specmod.read(d).ac_hash()).replace("007-price-alerts", sid)
+            ptext = plan_for(3 if plan == "team" else 1, 2, specmod.read(d).ac_hash()).replace("007-price-alerts", sid)
             (d / "plan.md").write_text(ptext)
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-qm", f"spec {sid}")

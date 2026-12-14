@@ -283,6 +283,8 @@ The command `cplat headless` runs a ship or build as a series of short sessions,
 
 A batch holds up to `--parallel N` tasks (default 3) of one level that are `parallel_safe` with disjoint files. The session runs their coders at once and merges them in order, as build Phase 2 does. `--parallel 1` keeps one task per session.
 
+A plan of at most 2 tasks, or a chain of tasks (each depends on the one before) none of which is `parallel_safe`, is one unit `task:<id>,<id>`, whatever `--parallel` says. Its session builds the tasks in order and marks each done in a commit, so a later session of the unit starts at the first open task. This saves a session start and a briefing per task.
+
 A session gets `--unit <unit>`, follows only that unit (`plugins/component/references/unit-mode.md`) and stops at its checkpoint, a commit recorded in the run's units file. The next session starts the next unit, so one hard task no longer uses up the context, the stops and the budget of everything after it.
 
 Every unattended session starts lean. It has no MCP server and only the plugins the repo's shape and the command use. It has only the built-in tools such a session and its subagents call: `Bash`, `Read`, `Edit`, `Write`, `Agent`, `SendMessage`. The `plan` unit and a session that runs a whole command also keep `Glob`, `Grep`, `WebSearch` and `WebFetch` for the architect, which has no `Bash` to search with.
