@@ -29,7 +29,11 @@ To take a system away, run `/cluster:remove <system>`. Merging deletes nothing: 
 
 An operator exists once per cluster, so its version moves once: a system's `/platform:update` moves it with dev's step, and the other environments on that cluster are checked by the smoke tests. In a cluster repo the operator list in `cluster.yaml` owns that move. Keep the cluster repo and its systems on the same platform release.
 
-`lgtm` is not a cluster-repo operator: a cluster repo never installs `lgtm` as a platform operator (an LGTM you run yourself can be an [extra](#extras)). A system repo answers one of two values for `property_operators`:
+A cluster repo can install LGTM, the dev observability stack. List `lgtm` in `operators`, or in the exception file of one cluster (`clusters/<name>/cluster.yaml`). An LGTM you run yourself is declared external with `- lgtm: {external: "<x.y.z>"}` (quote the version; it is compared with the pinned image tag). A registered system needs LGTM on the cluster of every environment with `observability: {ui: lgtm}`, and `devbox run check` fails when that cluster neither lists nor declares it.
+
+Warning: anyone who reaches the cluster's Gateway with the Host header `grafana.localhost` reaches Grafana, which takes logins without real credentials. On a shared or public cluster, declare LGTM external instead of listing it.
+
+A system repo answers one of two values for `property_operators`:
 
 - `install` has the platform render External Secrets, Kyverno and LGTM under its own `operators/`. New systems do this.
 - `owner` (older repos) means the cluster's owner installs them, as an environment with `operators: owner` does.
@@ -92,6 +96,8 @@ Every problem is one `ERROR:` line naming the cluster, the file and the reason. 
 An extra may take charts and manifests from any source the cluster's Argo CD reaches without new credentials, for example a public Helm or OCI registry. It may use the project `default` or any project that exists. Whoever can merge to the cluster repo already controls the cluster. Give each extra a `syncPolicy.retry`, so that it recovers when a dependency starts later.
 
 A system with `property_operators: install` renders its own LGTM. An LGTM extra on the same cluster needs other names and other namespaces.
+
+To replace an LGTM extra with the listed operator, know that an extra named `operator-lgtm` is refused once `lgtm` is listed. An extra that uses the names `lgtm` or `grafana`, or the namespace `observability`, fights the listed stack. Remove the extra (its objects stay, and render prints an `UNMANAGED:` line), delete them by hand, then list `lgtm`, render and merge. To adopt the running stack instead, list `lgtm` with the same names.
 
 ### Adopt a running application
 

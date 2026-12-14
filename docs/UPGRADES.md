@@ -100,7 +100,7 @@ External Secrets, Kyverno and the LGTM dev stack depend on what an environment d
 - `install`: the platform renders them under `operators/`, only for what the system uses. New systems get this answer.
 - `owner`: the cluster's owner installs them. Every repo created before this release keeps `owner`, because its cluster has them installed by hand and a second install would collide.
 
-Change the answer in `.copier-answers.yml` and run `/platform:update` to move a repo to `install`. A cluster repo does not install `lgtm`.
+Change the answer in `.copier-answers.yml` and run `/platform:update` to move a repo to `install`. A cluster repo installs `lgtm` when you list it, see [CLUSTERS.md](CLUSTERS.md#upgrading-operators).
 
 ## For maintainers: the release gate
 

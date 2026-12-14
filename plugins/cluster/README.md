@@ -1,6 +1,6 @@
 # cluster plugin
 
-A **cluster repo** (shape `cluster-gitops`) owns what a cluster shares between systems: the operators it installs (Kyverno, External Secrets, ...), the secret store, and the list of systems that run on it (`cluster.yaml`). Argo CD syncs the rendered manifests; each listed system's own gitops repo then delivers that system. See [docs/CLUSTERS.md](../../docs/CLUSTERS.md).
+A **cluster repo** (shape `cluster-gitops`) owns what a cluster shares between systems: the operators it installs (Kyverno, External Secrets, LGTM, ...), the secret store, and the list of systems that run on it (`cluster.yaml`). Argo CD syncs the rendered manifests; each listed system's own gitops repo then delivers that system. See [docs/CLUSTERS.md](../../docs/CLUSTERS.md).
 
 ## Commands
 
