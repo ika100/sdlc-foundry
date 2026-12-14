@@ -58,6 +58,7 @@ This spec covers the part of #265 about the missing backend: the cluster repo ca
 - **A8** This ships in 5.x and is not breaking; existing cluster repos and systems keep working unchanged (affects AC-246.6) (decided in explore).
 - **A9** Non-goal: `/system:new` turning LGTM on for a new local cluster; it belongs to the later 6.0 spec in which `/system:new` creates the cluster repo (affects AC-246.2) (decided in explore).
 - **A10** Non-goal: issue #268 (runners, gateway and other shared infrastructure in `cluster.yaml`) stays a separate change (affects none) (decided in explore).
+- Decided by the user (2026-12-14, stop of spec-246.2): Add depends_on: [t2] to t4 in plan.md so t4 is rebuilt/marked done after t2? Answer: "Add t2 to t4's dependencies in plan.md (t4 depends on t2: its clusters-path doctor test needs the cluster render to accept lgtm). Keep t4's commit 8b098df2, build t2 next, then let t4's verification run against t2. Plan order only; no criterion changes."
 
 ## Notes for the architect
 
@@ -80,3 +81,4 @@ This spec covers the part of #265 about the missing backend: the cluster repo ca
 - 2026-12-10 amended: open question on the Grafana route answered (same route as a system repo); AC-246.1 and AC-246.7 clarified
 - 2026-12-10 approved
 - 2026-12-14 building
+- 2026-12-14 answer to the stop of spec-246.2 approved by the user: "Add t2 to t4's dependencies in plan.md (t4 depends on t2: its clusters-path doctor test needs the cluster render to accept lgtm). Keep t4's commit 8b098df2, build t2 next, then let t4's verification run against t2. Plan order only; no criterion changes."
