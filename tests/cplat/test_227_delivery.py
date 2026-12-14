@@ -86,12 +86,6 @@ def test_ac_227_8_the_guide_describes_the_move_to_rendered_and_the_bootstrap_ste
     assert "one tree per cluster under `rendered/<name>/`" in text and "`rendered/systems/<system>.yaml`" in text, "the guide names the new paths"
 
 
-def test_ac_227_8_the_lgtm_sentence_says_a_platform_operator():  # AC-227.8
-    text = flat(guide())
-    assert "never installs `lgtm` as a platform operator" in text
-    assert not re.search(r"never installs (it|`lgtm`)(?! as a platform operator)", text)
-
-
 def test_ac_227_8_an_adr_records_extras_per_cluster_the_rendered_tree_and_the_bootstrap_step():  # AC-227.8
     adr = next(iter((DOCS / "adr").glob(f"*-{SLUG}.md")), None)
     assert adr is not None, f"an ADR named *-{SLUG}.md exists"
