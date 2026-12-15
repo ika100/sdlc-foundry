@@ -39,16 +39,14 @@ def option_order(text: str, labels: list[str]) -> list[int]:
 # ---------------- AC-254.1, AC-254.10: the options of F ----------------
 
 def test_f_offers_the_four_options_in_order_ac_254_1():  # AC-254.1
-    # interface: the option labels are what the person reads and what the register and the journeys name
     f = finish()
-    order = option_order(f, ["Approve and ship (Recommended)", "Approve only", "Change an assumption", "I'll review the file first"])
-    assert order == sorted(order)
+    order = option_order(f, ["Approve and ship (Recommended)", "Approve only", "Change an assumption", "I'll review the file first"])    assert order == sorted(order)
 
 
 def test_approve_only_runs_todays_path_in_the_foreground_ac_254_1():  # AC-254.1  (guard)
     a = section(SPEC, "A. approve <id>")
-    assert "`cplat spec land <spec_id>`" in a                      # the foreground land stays in A
-    assert "cplat spec approve <id>" in a and "docs(spec): approve <spec_id>" in a
+    assert "`cplat spec land <spec_id>`" in a  # interface: the foreground land command stays in A
+    assert "cplat spec approve <id>" in a and "docs(spec): approve <spec_id>" in a  # interface: approve command and commit subject
     assert "F's hand-over" in a or "hand-over" in a
 
 
@@ -61,7 +59,8 @@ def test_the_options_are_offered_once_in_f_for_every_spec_ac_254_10():  # AC-254
 def test_a_spec_with_open_questions_is_published_as_today_ac_254_10():  # AC-254.10
     b = section(SPEC, "B. New spec")
     step5 = [ln for ln in b.splitlines() if ln.startswith("5.")][0]
-    assert "cplat spec publish <spec_id>" in step5 and "question" in step5[:step5.index("cplat spec publish")].lower()
+    assert "cplat spec publish <spec_id>" in step5 and "question"  # interface: the publish command named in step 5
+    assert "question" in step5[:step5.index("cplat spec publish")].lower()
 
 
 # ---------------- AC-254.9: no publish before the approval question ----------------
@@ -78,7 +77,7 @@ def test_b_commits_then_asks_f_before_it_publishes_ac_254_9():  # AC-254.9
 
 def test_f_publishes_only_for_change_and_review_ac_254_9():  # AC-254.9
     f = finish()
-    assert "cplat spec publish <spec_id>" in f
+    assert "cplat spec publish <spec_id>" in f  # interface: the publish command named in F
     first_publish = f.index("cplat spec publish")
     assert f.index("Approve and ship (Recommended)") < first_publish
     for_approve = f[f.index("Approve and ship"):first_publish]
@@ -87,7 +86,7 @@ def test_f_publishes_only_for_change_and_review_ac_254_9():  # AC-254.9
 
 def test_f_publishes_a_draft_that_was_never_published_before_change_or_review_ac_254_9():  # AC-254.9
     f = finish()
-    assert re.search(r"never published", f)                    # interface: the prompt names the case so that a later push is the update, not the first
+    assert re.search(r"never published", f)
 
 
 # ---------------- AC-254.3, AC-254.11, AC-254.12: Approve and ship goes straight to the ship ----------------
@@ -108,17 +107,14 @@ def test_approve_and_ship_asks_no_ship_question_and_runs_no_cplat_next_round_ac_
 
 
 def test_the_detach_command_is_the_same_with_the_overlap_off_ac_254_12():  # AC-254.12
-    # interface: the switch's name is the fallback the person is told to set
     f = finish()
-    assert "CPLAT_SPEC_LAND_OVERLAP=0" in f
-    near = f[f.index("CPLAT_SPEC_LAND_OVERLAP=0"):][:400]
+    assert "CPLAT_SPEC_LAND_OVERLAP=0" in f    near = f[f.index("CPLAT_SPEC_LAND_OVERLAP=0"):][:400]
     assert "ship" in near and "cplat next" not in near.split(".")[0]
 
 
 # ---------------- the ship's STOPPED: rule ----------------
 
 def test_the_change_has_a_changelog_entry_naming_approve_and_ship_ac_254_2():  # AC-254.2
-    # interface: a changelog entry is prose; the test finds it by the option's name and the switch
     found = changelog_entry("Approve and ship", fragment="*254*.md") or changelog_entry("CPLAT_SPEC_LAND_OVERLAP")
     assert found
 
@@ -131,7 +127,7 @@ def stopped_rule() -> str:
 
 def test_ship_md_prints_a_stopped_line_and_status_and_ends_with_the_escalate_hand_over_ac_254_7():  # AC-254.7
     rule = stopped_rule()
-    assert "`cplat component ship status`" in rule and "`cplat next --json --until dev`" in rule
+    assert "`cplat component ship status`" in rule and "`cplat next --json --until dev`" in rule  # interface: the two hand-over commands
 
 
 def test_a_stopped_line_starts_no_diagnose_agent_and_no_second_escalation_ac_254_7():  # AC-254.7
