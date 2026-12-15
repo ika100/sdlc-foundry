@@ -8,7 +8,8 @@
 Prints exactly one line: `cplat quiet test-fast -- <the task's test files>` in the shape's runner form, or for `--load`
 `cplat quiet test-fast --repeat 3 -- <files>`; a load run with nothing to repeat prints `none: <reason>`. `--red` prints
 `cplat quiet test-fast --red [--spec <spec>] -- <the trace's test files>` (spec 205; `--spec` for a spec amended after a
-build, AC-205.8), or `none: <reason>` where test-fast runs no pytest; before it, in every shape, one
+build, AC-205.8; pytest, or the vitest, go, maven or dotnet runner of `red_runner`, #1490), or `none: <reason>` where
+test-fast runs none of them; before it, in every shape, one
 `<file>: test error — import '<spec>' resolves to <path>, …` line per relative import of an acceptance test or its local
 helper that can never resolve (#1383, `red_imports`), then in the platform shape one `rules: <rule> <file>:<line>: <fix>`
 line per finding of the four test-file rules over the test files the build changed, and their `on escalation:` line
@@ -129,6 +130,7 @@ def build_tests(root: Path, ref: str, task: str | None, load: bool, base: str | 
     if red:
         import quiet_red
         import red_imports
+        import red_runner
         import red_scope
         doc["red"] = True
         doc["imports"] = [b.line() for b in red_imports.for_spec(root, sp)]     # #1383: in every shape
@@ -138,8 +140,9 @@ def build_tests(root: Path, ref: str, task: str | None, load: bool, base: str | 
         doc["rules_escalation"] = red_rules.escalation_line(found)
         doc["amended"] = red_scope.amended(sp)
         doc["partial"] = red_scope.partly_delivered(sp)
-        if not quiet_red.runs_pytest(root):
-            doc["reason"] = "test-fast does not run pytest"
+        if not quiet_red.runs_pytest(root) and red_runner.runner(root) is None:     # #1490: vitest, go, maven, dotnet too
+            doc["reason"] = ("test-fast runs no test runner the red check reads (pytest, or vitest, go, maven, dotnet "
+                             "through scripts/gate.sh)")
         else:
             doc["files"] = sorted({f for fs in trace.values() for f in fs if runnable(f)})
             if doc["files"]:

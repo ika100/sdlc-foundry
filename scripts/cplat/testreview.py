@@ -84,8 +84,9 @@ def _parse(value: str, active: list[str]) -> str:
 
 
 def _red_gate(repo: Path, sp) -> None:
-    """Spec 205: in a pytest repo the tests freeze only after a red check that exited 0 on their current content. #1383: in
-    every shape they never freeze with a relative import that cannot resolve."""
+    """Spec 205: where the red check runs (pytest; vitest, go, maven, dotnet, #1490) the tests freeze only after a red check
+    that exited 0 on their current content. #1383: in every shape they never freeze with a relative import that cannot
+    resolve."""
     import buildtests
     import quiet_red
     doc = buildtests.build_tests(repo, sp.id, None, False, None, red=True)
