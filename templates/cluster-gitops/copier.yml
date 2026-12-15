@@ -75,6 +75,21 @@ secret_store:
   help: "Name of the ClusterSecretStore systems read their secrets from (needs external-secrets in operators; empty: not set)."
   default: ""
 
+gateway:
+  type: str
+  help: "The Gateway the systems' routes attach to, as <namespace>/<name> (written to cluster.yaml)."
+  default: "kube-system/traefik-gateway"
+
+pull_secret:
+  type: str
+  help: "Secret store entry holding the registry username and token (needs external-secrets in operators; empty: no pull secret)."
+  default: ""
+
+pull_registry:
+  type: str
+  help: "Registry host the pull secret is for (only with pull_secret)."
+  default: "ghcr.io"
+
 platform_marketplace_ref:
   type: str
   help: "Git ref of ika100/sdlc-foundry to pin the plugin marketplace to."

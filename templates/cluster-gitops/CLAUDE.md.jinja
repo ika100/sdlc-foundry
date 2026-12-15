@@ -11,7 +11,7 @@ This is a `cluster-gitops` repo: it describes **one Kubernetes cluster** and the
 ## Layout
 
 ```
-cluster.yaml                       the only hand-edited file: cluster name, owner, operators, secret store, registered systems
+cluster.yaml                       the only hand-edited file: cluster name, owner, operators, secret store, gateway, pull secret, registered systems
 rendered/operators-root.yaml       GENERATED: Application platform-operators (reads rendered/operators)
 rendered/systems-root.yaml         GENERATED: Application platform-systems (reads rendered/systems)
 rendered/operators/<op>.yaml       GENERATED: one Application per operator listed in cluster.yaml (+ secret-store.yaml with external-secrets)
@@ -19,7 +19,7 @@ rendered/systems/<system>.yaml     GENERATED: one Application per registered sys
 rendered/kustomization.yaml        GENERATED: lists every manifest so CI can build and validate them
 rendered/extras/<file>             GENERATED: a copy of each extra, synced by the Application platform-extras
 extras/<file>.yaml                 hand-edited extras: Argo CD Application files for this cluster (the one hand-written place besides cluster.yaml)
-clusters/<name>/cluster.yaml       hand-edited, only with `clusters` in cluster.yaml: that cluster's exceptions (operators, secretStore, server); rendered/<name>/ replaces rendered/ then
+clusters/<name>/cluster.yaml       hand-edited, only with `clusters` in cluster.yaml: that cluster's exceptions (operators, secretStore, server, gateway, pullSecret); rendered/<name>/ replaces rendered/ then
 clusters/<name>/extras/<file>.yaml hand-edited extras of that cluster, with `clusters` (a top-level extras/ then fails the render)
 scripts/                           render.py, check.py, bootstrap.sh, cluster-up.sh (and the system renderer + local-cluster copies)
 ```

@@ -33,6 +33,17 @@ secretStore:
 #   secretStore: {name: platform-secrets, external: true}   # provided outside this repo: render writes no store
 {%- endif %}
 
+# The Gateway the systems' routes attach to (a cluster prerequisite; devbox run check compares every system with it).
+gateway: {name: {{ gateway.split('/')[1] }}, namespace: {{ gateway.split('/')[0] }}}
+
+# The credential every system namespace gets for pulling private images (needs external-secrets): the secret store entry
+# <key> holds username and token (a token with only read:packages). name defaults to ghcr-pull.
+{% if pull_secret -%}
+pullSecret: {key: {{ pull_secret }}, registry: {{ pull_registry }}}
+{%- else -%}
+# pullSecret: {key: ghcr-read, registry: ghcr.io}
+{%- endif %}
+
 # Optional: several clusters in this one repo, in upgrade order (the first one takes a new platform release first). Each listed
 # cluster needs a file clusters/<name>/cluster.yaml (hand-edited, empty when it has no exceptions) and gets its own tree
 # rendered/<name>/. Bootstrap one with `devbox run bootstrap <name>`; move a later cluster to this repo's release with /cluster:promote.
