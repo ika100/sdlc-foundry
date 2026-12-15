@@ -96,6 +96,7 @@ The picture shows the target repo model. The highlighted parts are what this spe
 - **A16** Non-goal: relations across systems are not part of 6.0; issue #1403 records the gap (affects none) (decided in explore).
 - **A17** Non-goal: renaming system repos, a deployment component, a cluster repo for two owners, issue #268 (affects AC-248.8) (decided in explore).
 - **A18** This is a breaking change for 6.0, and the layout works for one maintainer and for several teams (affects AC-248.10) (decided in explore).
+- Decided by the user (2026-12-15, stop of spec-248.1): build task t0 (git mv templates/gitops-app/devbox.json, edit root devbox.json) cannot run: Bash for git mv/mkdir/sed needs approval in this session and the coder subagent was denied Bash; red-tests unit not started Answer: "Do the move without git mv/mkdir/sed: Read templates/gitops-app/devbox.json, Write its content to the new path (Write creates the folders), then 'git rm templates/gitops-app/devbox.json' (allowed, no -f), and make the root devbox.json and smoke-gitops path edits with the Edit tool. Coders use Read/Write/Edit for file changes; only the allowlisted Bash commands (git add, git rm, git commit -s, devbox run, cplat) run in Bash. Then continue the build from task t0."
 
 ## Notes for the architect
 
@@ -115,3 +116,4 @@ The picture shows the target repo model. The highlighted parts are what this spe
 - 2026-12-10 priority P1 proposed: P1: normal bug or feature
 - 2026-12-10 approved
 - 2026-12-15 building
+- 2026-12-15 answer to the stop of spec-248.1 approved by the user: "Do the move without git mv/mkdir/sed: Read templates/gitops-app/devbox.json, Write its content to the new path (Write creates the folders), then 'git rm templates/gitops-app/devbox.json' (allowed, no -f), and make the root devbox.json and smoke-gitops path edits with the Edit tool. Coders use Read/Write/Edit for file changes; only the allowlisted Bash commands (git add, git rm, git commit -s, devbox run, cplat) run in Bash. Then continue the build from task t0."
