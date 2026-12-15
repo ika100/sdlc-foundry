@@ -33,7 +33,7 @@ _exclude:
 _tasks:
   - "git init -q -b main"
   - "devbox install"
-  - "{% if operators %}devbox run render{% else %}true{% endif %}"   # rendered/operators/ matches cluster.yaml from the first commit (#259)
+  - "devbox run render"   # rendered/ (operators, external.yaml) matches cluster.yaml from the first commit (#259, spec 249: gateway is always written)
   - "git add -A && git -c user.email=bootstrap@ika100 -c user.name=bootstrap commit -q -m 'chore: bootstrap from cluster-gitops template'"
   - "echo 'Bootstrap complete. Run: cd {{ project_name }} && devbox run quality'"
 

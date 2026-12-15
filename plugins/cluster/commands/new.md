@@ -1,5 +1,5 @@
 ---
-description: "Create a cluster repo that owns a cluster's shared operators and lists its systems. Usage: /cluster:new <name> [--org <owner>] [--public] [--no-github] [--server <url>] [--operators <a,b>] [--secret-store <name>] [--gateway <ns/name>] [--pull-secret <key>] [--pull-registry <host>]"
+description: "Create a cluster repo that owns a cluster's shared operators and lists its systems. Usage: /cluster:new <name> [--org <owner>] [--server <url>] [--operators <a,b>] [--secret-store <name>] [--gateway <ns/name>] [--pull-secret <key>] [--pull-registry <host>]"
 ---
 
 Create a cluster repo with the platform script (all logic and tests live in `scripts/cplat`). **Request:** $ARGUMENTS
