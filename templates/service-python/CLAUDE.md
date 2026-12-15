@@ -104,11 +104,13 @@ Whenever a `Dockerfile` exists, the CI workflow includes a `docker (build + push
 
 | Trigger | Tags pushed |
 |---|---|
-| PR | Build only — no push |
+| PR (same repository) | Both architectures pushed by digest, no tag; `image-record` is uploaded. Fork and Dependabot PRs build only |
 | Merge to `main` | `latest`, `sha-<40>`, `sha-<short>` |
 | Version tag `v1.2.3` | `1.2.3`, `1.2`, `1`, `latest`, `sha-<40>`, `sha-<short>` |
 
 Registry: `{{ docker_registry }}/{{ project_name }}`. Authentication via `GITHUB_TOKEN`.
+
+Main re-tags the PR's image when the trees match, and otherwise builds.
 
 ## Deployment
 
