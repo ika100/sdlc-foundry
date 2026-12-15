@@ -24,6 +24,7 @@ tasks:
     covers: [AC-249.1, AC-249.4, AC-249.5, AC-249.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: cluster check compares each system's gateway and secret store with its cluster's per environment
     files: [templates/cluster-gitops/scripts/check.py]
