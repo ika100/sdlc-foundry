@@ -11,14 +11,21 @@ on:
 permissions:
   contents: read
 
+# A meta run (edited/labeled/unlabeled) is named `meta (<action>): <title>`, so scripts/ci-meta-success.py tells it from
+# a full run even while it is queued and lists no jobs (#1482).
+run-name: >-
+  ${{ contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) && format('meta ({0}): {1}', github.event.action, github.event.pull_request.title) || github.event.pull_request.title || github.event.head_commit.message }}
+
 # A newer push to the same pull request cancels the older run (main and tags always run to completion).
 # A title edit or a label change (opening a PR with `no-spec` fires opened + labeled, #1455) runs in its own group per
-# head commit and cancels nothing: a cancelled run on the same commit would leave a red ci-success behind.
+# head commit, so it never cancels the full run of that commit; within that group a newer meta run cancels the older
+# one. The older one's ci-success (`if: always()`) still runs to its end, so the newer run waits for it: its script
+# skips runs named as meta runs, so the two never wait on each other (#1482).
 # Such a meta run re-checks only what reads the title, body or labels (spec-required, pr-title); every other job is
 # skipped, and its ci-success takes their results from the full run of the same commit (#1469).
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}${{ contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) && format('-meta-{0}', github.event.pull_request.head.sha) || '' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && !contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Decide which expensive jobs a change needs. Pushes to main run everything; pull requests run what they touch.
