@@ -23,6 +23,7 @@ SCRIPT = TEMPLATES / "service-python" / "scripts" / "image-reuse.sh"
 REPO = "acme/shop-api"
 SHA = "c" * 40
 HEAD = "d" * 40
+OLD_HEAD = "9" * 40
 TREE = "4f1c9a" + "0" * 34
 OTHER_TREE = "9e8d7c" + "1" * 34
 DIGESTS = {"amd64": "sha256:" + "a" * 64, "arm64": "sha256:" + "b" * 64}
@@ -88,7 +89,11 @@ if "/pulls/" in url:
 if "/actions/runs/" in url and "/jobs" in url:
     out(load("jobs"))
 if "/actions/workflows/" in url:
-    out(load("runs"))
+    query = dict(kv.split("=", 1) for kv in url.split("?", 1)[1].split("&")) if "?" in url else dict()
+    doc = json.loads(load("runs"))
+    doc["workflow_runs"] = [r for r in doc["workflow_runs"]
+                            if all(r.get(k) == query[k] for k in ("head_sha", "event") if k in query)]
+    out(json.dumps(doc))
 sys.stderr.write("gh: unexpected call " + " ".join(args) + "\\n")
 sys.exit(1)
 """
@@ -123,15 +128,22 @@ def pr(**kw) -> dict:
     return base
 
 
+def rn(rid: int, conclusion: str, pr: int = 12, head: str = HEAD, event: str = "pull_request") -> dict:
+    return {"id": rid, "conclusion": conclusion, "pull_requests": [{"number": pr}], "head_sha": head, "event": event}
+
+
 def world(tmp_path: Path, **over) -> Path:
     fix = tmp_path / "fix"
     bin_ = tmp_path / "bin"
     fix.mkdir()
     bin_.mkdir()
     ok = {"pulls": [pr()], "files": [{"filename": "src/app.py"}, {"filename": "README.md"}],
-          "runs": {"workflow_runs": [{"id": 100, "conclusion": "failure", "pull_requests": [{"number": 12}], "head_sha": HEAD},
-                                     {"id": 123, "conclusion": "success", "pull_requests": [{"number": 12}], "head_sha": HEAD},
-                                     {"id": 150, "conclusion": "success", "pull_requests": [{"number": 99}], "head_sha": HEAD}]},
+          # the ci runs of the repository: only 123 is the highest successful pull_request run of PR 12 on its last head
+          "runs": {"workflow_runs": [rn(100, "failure"), rn(119, "success"), rn(123, "success"),
+                                     rn(130, "success", event="push"),                  # a push run is not the PR's
+                                     rn(150, "success", pr=99),                         # another PR's run
+                                     rn(200, "success", head=OLD_HEAD)]},               # a success on an older head of PR 12
+
           "jobs": {"jobs": good_jobs()},
           "record": {"schema": 1, "repository": REPO, "pr": 12, "run_id": 123, "run_attempt": 1, "commit": HEAD, "tree": TREE,
                      "images": DIGESTS},
@@ -181,6 +193,33 @@ def test_the_trees_match_and_every_check_passes_so_main_reuses_ac_255_3(tmp_path
     assert json.loads(out["archs"]) == ["amd64", "arm64"]
     assert summary.splitlines()[0] == "reuse: PR #12 run 123 on tree 4f1c9a000000…"
     assert any("commits/" + SHA + "/pulls" in c for c in calls)
+    runs_call = next(c for c in calls if "/actions/workflows/ci.yml/runs" in c)           # the PR's last head, pull_request runs only
+    assert f"head_sha={HEAD}" in runs_call and "event=pull_request" in runs_call
+    assert any("/actions/runs/123/jobs" in c for c in calls) and not any("/actions/runs/200/" in c for c in calls)
+
+
+@pytest.mark.parametrize("over, first, later", [
+    # check 4 (workflow file) before check 8 (tree) and check 6 (a failed job)
+    ({"files": [{"filename": ".github/workflows/ci.yml"}, {"filename": "x"}], "commit": {"tree": {"sha": OTHER_TREE}},
+      "jobs": {"jobs": [job("quality (ruff + mypy)", "failure")]}}, "PR #12 changes .github/workflows/ci.yml", "built tree"),
+    # check 6 (a failed job) before check 8 (tree) and check 9 (a missing architecture)
+    ({"jobs": {"jobs": [job("quality (ruff + mypy)", "failure") if j["name"].startswith("quality") else j for j in good_jobs()]},
+      "commit": {"tree": {"sha": OTHER_TREE}},
+      "record": {"schema": 1, "repository": REPO, "pr": 12, "run_id": 123, "tree": TREE, "images": {"amd64": DIGESTS["amd64"]}}},
+     "PR run 123: quality (ruff + mypy) concluded failure", "built tree"),
+    # check 8 (tree) before check 9 (a missing architecture)
+    ({"commit": {"tree": {"sha": OTHER_TREE}},
+      "record": {"schema": 1, "repository": REPO, "pr": 12, "run_id": 123, "tree": TREE, "images": {"amd64": DIGESTS["amd64"]}}},
+     "built tree", "built no arm64 image"),
+    # check 2 (a fork) before check 4 (a workflow file)
+    ({"pulls": [pr(head={"sha": HEAD, "repo": {"full_name": "fork/shop-api"}})],
+      "files": [{"filename": ".github/workflows/ci.yml"}, {"filename": "x"}]}, "comes from a fork", "changes .github"),
+])
+def test_the_first_failed_check_in_the_contract_order_names_the_reason_ac_255_3(tmp_path, over, first, later):  # AC-255.3
+    r, out, summary, _ = decide(tmp_path, **over)
+    assert r.returncode == 0, r.stderr
+    assert out["reuse"] == "false"
+    assert first in summary.splitlines()[0] and later not in summary.splitlines()[0]
 
 
 @pytest.mark.parametrize("over, reason", [
@@ -196,10 +235,10 @@ def test_the_trees_match_and_every_check_passes_so_main_reuses_ac_255_3(tmp_path
     ({"files": [{"filename": "src/app.py"}, {"filename": ".trivyignore.yaml"}]}, "PR #12 changes .trivyignore.yaml"),
     ({"files": [{"filename": "src/app.py"}, {"filename": "ok.txt", "previous_filename": ".github/workflows/ci.yml"}]},
      "PR #12 changes .github/workflows/ci.yml"),
-    ({"runs": {"workflow_runs": [{"id": 100, "conclusion": "failure", "pull_requests": [{"number": 12}]}]}},
-     f"PR #12 has no successful ci run on its head {HEAD[:7]}"),
-    ({"runs": {"workflow_runs": [{"id": 150, "conclusion": "success", "pull_requests": [{"number": 99}]}]}},
-     f"PR #12 has no successful ci run on its head {HEAD[:7]}"),
+    ({"runs": {"workflow_runs": [rn(100, "failure")]}}, f"PR #12 has no successful ci run on its head {HEAD[:7]}"),
+    ({"runs": {"workflow_runs": [rn(150, "success", pr=99)]}}, f"PR #12 has no successful ci run on its head {HEAD[:7]}"),
+    ({"runs": {"workflow_runs": [rn(200, "success", head=OLD_HEAD)]}}, f"PR #12 has no successful ci run on its head {HEAD[:7]}"),
+    ({"runs": {"workflow_runs": [rn(130, "success", event="push")]}}, f"PR #12 has no successful ci run on its head {HEAD[:7]}"),
     ({"jobs": {"jobs": [j for j in good_jobs() if not j["name"].startswith("quality")]}}, "PR run 123: no quality job"),
     ({"jobs": {"jobs": [j for j in good_jobs() if j["name"] != "ci-extra"]}}, "PR run 123: no ci-extra job"),
     ({"jobs": {"jobs": [j for j in good_jobs() if not j["name"].startswith("docker (a")]}}, "PR run 123: no docker job"),

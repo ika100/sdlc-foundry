@@ -16,7 +16,7 @@ import yaml
 
 import core  # noqa: F401  (puts scripts/ on sys.path)
 import shapes  # noqa: E402
-from test_1375_ci_docs_and_tags import GREEN_JOBS, _run, run_main_ci  # noqa: E402
+from test_1375_ci_docs_and_tags import _run, run_main_ci  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES = ROOT / "templates"
@@ -40,6 +40,23 @@ DOCKER_NAME = ("${{ needs.reuse.outputs.reuse == 'true' && format('docker ({0}, 
 
 def wf_path(template: str) -> Path:
     return TEMPLATES / template / ".github" / "workflows" / "ci.yml"
+
+
+def base_text(rel: str) -> str:
+    """A file as it was before the build of this spec began (the parent of the commit that first added plan.md; a ref such as
+    `main` can lag behind the branch point), so what the spec changes is compared against what it was."""
+    import subprocess
+    first = subprocess.run(["git", "log", "--reverse", "--format=%H", "--", "docs/specs/255-main-reuses-the-pr-s-ci-when-the-trees/plan.md"],
+                           cwd=ROOT, capture_output=True, text=True).stdout.split()
+    if not first:
+        pytest.skip("no history to compare with")
+    show = subprocess.run(["git", "show", f"{first[0]}^:{rel}"], cwd=ROOT, capture_output=True, text=True)
+    assert show.returncode == 0, show.stderr
+    return show.stdout
+
+
+def base_workflow(rel: str) -> dict:
+    return yaml.safe_load(base_text(rel).replace("${{ '{{' }}", "${{").replace("{{ '}}' }}", "}}"))
 
 
 def wf(template: str) -> dict:
@@ -78,7 +95,10 @@ def cond(step: dict) -> str:
 
 def evaluate(expr: str, ctx: dict) -> object:
     """The `${{ }}` subset of the contract: ==, !=, &&, ||, parentheses, startsWith, fromJSON, string literals, context names."""
-    body = re.fullmatch(r"\$\{\{\s*(.*?)\s*\}\}", norm(expr)).group(1)
+    m = re.fullmatch(r"\$\{\{\s*(.*?)\s*\}\}", norm(expr))
+    if m is None:                                                       # a literal, as today's job names are
+        return expr
+    body = m.group(1)
     parts = re.split(r"('(?:[^']|'')*')", body)
     py = []
     for i, p in enumerate(parts):
@@ -86,17 +106,31 @@ def evaluate(expr: str, ctx: dict) -> object:
             py.append(repr(p[1:-1].replace("''", "'")))
             continue
         p = p.replace("&&", " and ").replace("||", " or ")
+        p = re.sub(r"!(?!=)", " not ", p)
+        p = re.sub(r"\btrue\b", "True", p)
+        p = re.sub(r"\bfalse\b", "False", p)
         p = re.sub(r"\bfromJSON\(", "_json(", p)
         p = re.sub(r"\bstartsWith\(", "_sw(", p)
-        p = re.sub(r"\b(?:github|vars)(?:\.\w+)+", lambda m: f"_ctx[{m.group(0)!r}]", p)
+        p = re.sub(r"\bformat\(", "_fmt(", p)
+        p = re.sub(r"\b(?:github|vars|env|needs|matrix)(?:\.[\w-]+)*(?:\.[\w-]+)", lambda m: f"_ctx[{m.group(0)!r}]", p)
         py.append(p)
     import json
-    return eval("".join(py), {"_ctx": ctx, "_json": json.loads, "_sw": str.startswith})  # noqa: S307  (test input, own files)
+
+    def fmt(s, *a):
+        for k, v in enumerate(a):
+            s = s.replace("{" + str(k) + "}", str(v))
+        return s
+    return eval("".join(py), {"_ctx": ctx, "_json": json.loads, "_sw": str.startswith, "_fmt": fmt})  # noqa: S307  (own files)
 
 
-def ctx(event: str, ref: str = "refs/heads/feature/x", head_repo: str = "o/r", actor: str = "alice", var: str = "") -> dict:
+def ctx(event: str, ref: str = "refs/heads/feature/x", head_repo: str = "o/r", actor: str = "alice", var: str = "",
+        private: bool = False, owner: str = "Organization", reuse: str = "", pr: str = "", run: str = "", arch: str = "amd64",
+        push_digest: str = "true") -> dict:
     return {"github.event_name": event, "github.ref": ref, "github.repository": "o/r", "github.actor": actor,
-            "github.event.pull_request.head.repo.full_name": head_repo, "vars.CI_DOCKER_MATRIX": var}
+            "github.event.pull_request.head.repo.full_name": head_repo, "vars.CI_DOCKER_MATRIX": var,
+            "github.event.repository.private": private, "github.event.repository.owner.type": owner,
+            "env.PUSH_DIGEST": push_digest, "env.REUSED": "false", "needs.reuse.outputs.reuse": reuse, "needs.reuse.outputs.pr": pr,
+            "needs.reuse.outputs.run": run, "matrix.arch": arch}
 
 
 # ---------------- AC-255.1 / AC-255.2: the PR pushes by digest, builds both architectures ----------------
@@ -251,6 +285,18 @@ def test_a_full_run_runs_every_job_as_today_ac_255_5(template):  # AC-255.5
 
 
 @pytest.mark.parametrize("template", IMAGE)
+def test_empty_reuse_outputs_give_todays_names_and_no_reuse_ac_255_5(template):  # AC-255.5
+    js, base = jobs(template), base_workflow(f"templates/{template}/.github/workflows/ci.yml")["jobs"]
+    for name in [*GATES, "docker"]:
+        for out in ("", None):                    # the job was skipped or failed: its outputs are empty
+            c = ctx("push", ref="refs/heads/main", reuse=out if out is not None else "")
+            assert evaluate(js[name]["name"], c) == evaluate(base[name]["name"], c), name      # today's literal name
+        env = (js[name].get("env") or {}).get("REUSED")
+        if env is not None:
+            assert evaluate(env, ctx("push", ref="refs/heads/main")) is False, name           # every step runs
+
+
+@pytest.mark.parametrize("template", IMAGE)
 def test_attestations_are_made_and_verified_where_github_stores_them_ac_255_9(template):  # AC-255.9
     js = jobs(template)
     decide = next(s for s in steps_of(js["reuse"]) if s.get("id") == "decide")
@@ -262,10 +308,23 @@ def test_attestations_are_made_and_verified_where_github_stores_them_ac_255_9(te
     a = att[0]
     assert a["uses"].startswith("actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8")
     assert a["with"]["push-to-registry"] is True and a["continue-on-error"] is True
-    assert a["with"]["subject-name"] == "ghcr.io/${{ github.repository }}" and "digest" in str(a["with"]["subject-digest"])
-    assert "github.event_name == 'pull_request'" in cond(a) and "env.PUSH_DIGEST == 'true'" in cond(a)
+    assert a["with"]["subject-name"] == "ghcr.io/${{ github.repository }}"
+    build = next(s for s in steps_of(docker) if s.get("name") == "Image digest")
+    assert build["id"] == "build" and a["with"]["subject-digest"] == "${{ steps.build.outputs.digest }}"    # the digest built
     notes = [s for s in steps_of(docker) if "no provenance attestation (user-owned private repository, #1365)" in str(s.get("run"))]
-    assert len(notes) == 1 and "github.event.repository.private" in cond(notes[0])
+    assert len(notes) == 1
+    note = notes[0]
+
+    def runs(step, **kw):
+        c = ctx("pull_request", **kw)
+        return bool(evaluate(f"${{{{ {cond(step)} }}}}", c))
+
+    for kw, attests in [({}, True), ({"private": True, "owner": "Organization"}, True), ({"private": True, "owner": "User"}, False),
+                        ({"private": False, "owner": "User"}, True)]:
+        assert runs(a, **kw) is attests, kw                                       # not in a user-owned private repository
+        assert runs(note, **kw) is (not attests), kw                              # there the notice runs instead
+    assert not runs(a, head_repo="fork/r", push_digest="false") and not runs(note, head_repo="fork/r", push_digest="false")
+    assert not bool(evaluate(f"${{{{ {cond(a)} }}}}", ctx("push", ref="refs/heads/main")))      # a PR step only
 
 
 # ---------------- AC-255.4 / AC-255.6: the reused jobs ----------------
@@ -321,6 +380,19 @@ def test_reused_docker_jobs_keep_their_architecture_in_the_name_ac_255_4(templat
     assert len(plain) == 2 and all("if" not in s for s in plain)                      # AC-232.2: the check has no `if`
     for action in ("docker/setup-buildx-action", "docker/build-push-action", "aquasecurity/trivy-action"):
         assert all("env.REUSED != 'true'" in cond(s) for s in uses(docker, action)), action
+    for s in uses(docker, "astral-sh/setup-uv"):                                      # every other step of a reused leg is skipped
+        assert "env.REUSED != 'true'" in cond(s)
+    for name in ("Pause before the retry", "Show the scan findings"):
+        step = next((s for s in steps if s.get("name") == name), None)
+        assert step is not None and "env.REUSED != 'true'" in cond(step), name
+    for s in steps:
+        if s.get("id") == "app":
+            assert "env.REUSED != 'true'" in cond(s)
+    # the digest export and its artifact run in both modes: docker-publish reads the digests-<arch> artifact either way
+    export = next(s for s in steps if s.get("name") == "Export digest")
+    assert "REUSED" not in cond(export) and "env.PUSH_DIGEST == 'true'" in cond(export)
+    digest_up = [s for s in uses(docker, "actions/upload-artifact") if str(s["with"]["name"]).startswith("digests-")]
+    assert len(digest_up) == 1 and "REUSED" not in cond(digest_up[0])
     sbom_ups = [s for s in uses(docker, "actions/upload-artifact") if str(s["with"]["name"]).startswith(("image-scan-", "sbom-"))]
     assert len(sbom_ups) == 2 and all("env.REUSED != 'true'" in cond(s) for s in sbom_ups)
     reused = next(s for s in steps if s.get("id") == "reused")
@@ -367,14 +439,42 @@ def test_publish_and_pin_dev_are_unchanged_ac_255_4(template):  # AC-255.4
 
 
 @pytest.mark.parametrize("template", IMAGE)
-def test_the_release_gates_read_a_reused_run_unchanged_ac_255_6(tmp_path, template):  # AC-255.6
-    names = {"quality": "quality (reused from PR #12 run 123)", "test": "test (reused from PR #12 run 123)",
-             "security": "security (reused from PR #12 run 123)", "ci_extra": "ci-extra (reused from PR #12 run 123)"}
-    doc = {"jobs": [{"name": n, "conclusion": "success"} for n in names.values()]}
-    assert "reused from PR" in jobs(template)["quality"]["name"]                   # the template produces these names
-    rc, out, _ = run_main_ci(tmp_path, template, [[_run(7)]], doc)
+def test_the_release_gates_read_a_reused_run_unchanged_ac_255_6(tmp_path, monkeypatch, template):  # AC-255.6
+    import subprocess
+
+    import comprelease
+    import ship
+    js = jobs(template)
+    names = []                                       # the job names a reused main run shows, as the template computes them
+    for gate in GATES:
+        names.append(evaluate(js[gate]["name"], ctx("push", ref="refs/heads/main", reuse="true", pr="12", run="123")))
+    for arch in ("amd64", "arm64"):
+        names.append(evaluate(js["docker"]["name"], ctx("push", ref="refs/heads/main", reuse="true", pr="12", run="123", arch=arch)))
+    assert all("reused from PR #12 run 123" in n for n in names), names
+    assert [n for n in names if n.startswith("docker")] == ["docker (amd64, reused from PR #12 run 123)",
+                                                            "docker (arm64, reused from PR #12 run 123)"]
+    doc = {"jobs": [{"name": n, "conclusion": "success"} for n in [*names, "docker (publish multi-arch manifest)"]]}
+    rc, out, _ = run_main_ci(tmp_path, template, [[_run(7)]], doc)                  # the tag job's check of main's run
     assert rc == 0, out
-    assert GREEN_JOBS                                                              # the full-run names pass the same check
+    # the release's gate reuse (comprelease.gates) on a commit with a Dockerfile: every gate and docker job is found by its name
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for args in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"]):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+    (repo / "Dockerfile").write_text("FROM scratch\n")
+    for args in (["add", "-A"], ["-c", "commit.gpgsign=false", "commit", "-qm", "x"]):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    view = {"databaseId": 7, "attempt": 1, "conclusion": "success", "updatedAt": now, "url": "https://github.example/o/r/actions/runs/7",
+            "jobs": doc["jobs"]}
+    listing = [{"databaseId": 7, "status": "completed", "conclusion": "success", "attempt": 1, "updatedAt": now, "url": view["url"]}]
+    monkeypatch.setattr(ship, "service_slug", lambda r: "o/r")
+    monkeypatch.setattr(comprelease, "_gh_json", lambda r, args: listing if args[:2] == ["run", "list"] else view)
+    code, decision = comprelease.gates(repo, sha, 5, 0)
+    assert code == 0 and decision["reuse"] is True, decision
+    assert all(n in decision["line"] for n in names if n.split(" ")[0] in (*comprelease.GATES, "docker"))
 
 
 # ---------------- AC-255.7: the critical path (the 60 s are measured in a journey) ----------------
@@ -398,7 +498,6 @@ def test_the_go_pr_build_passes_the_value_main_passes_ac_255_8():  # AC-255.8
     docker = jobs("service-go")["docker"]
     builds = uses(docker, "docker/build-push-action")
     assert len(builds) == 2 and all(b["with"]["build-args"] == "VERSION=main" for b in builds)
-    assert wf_path("service-go").read_text().count("# a PR builds what main would (spec 255): the image is reused on main") == 2
 
 
 @pytest.mark.parametrize("template", IMAGE)
@@ -442,8 +541,5 @@ def test_library_and_gitops_app_workflows_are_unchanged_ac_255_11(template):  # 
     path = wf_path(template)
     if not path.is_file():
         pytest.skip("no ci.yml")
-    text = path.read_text()
-    assert not {"reuse", "image-record", "image-scan"} & set(wf(template).get("jobs", {}))
-    for token in ("PUSH_DIGEST", "REUSED", "image-reuse.sh", "image-record"):
-        assert token not in text, token
+    assert path.read_text() == base_text(f"templates/{template}/.github/workflows/ci.yml")      # byte for byte what it was
     assert not (TEMPLATES / template / "scripts" / "image-reuse.sh").exists()
