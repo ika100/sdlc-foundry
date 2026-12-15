@@ -1,7 +1,7 @@
 ---
 spec_id: 255-main-reuses-the-pr-s-ci-when-the-trees
 title: Main reuses the PR's CI when the trees match
-status: approved
+status: building
 priority: P1
 shape: platform
 ---
@@ -71,3 +71,4 @@ None. Decided by the user on 2026-12-14, as suggested: Q1 private repos without 
 - 2026-12-14 created
 - 2026-12-14 priority P1 proposed: P1: normal bug or feature
 - 2026-12-14 approved
+- 2026-12-15 building
