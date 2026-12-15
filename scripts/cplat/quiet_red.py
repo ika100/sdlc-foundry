@@ -357,33 +357,16 @@ def _scope(cwd: Path, spec_ref: str):
     return red_scope.scope(cwd.resolve(), spec.find(cwd.resolve(), spec_ref))
 
 
-def run(cwd: Path, args: list[str], *, raw: bool, on: bool, spec_ref: str | None = None) -> int:
-    import quiet
+def execute(cwd: Path, cmd: list[str], add: dict[str, str], log: Path, progress: Path, watch: Path | None) -> int | None:
+    """Run `cmd` (a `devbox run` line) with `add` into `log`: its exit code, or None after printing why it was stopped
+    (hung or out of time; the caller returns 124)."""
     import quiet_limit
-    if not runs_pytest(cwd):
-        print(quiet.USAGE, file=sys.stderr)
-        return 2
-    sc = None
-    if spec_ref is not None:
-        try:
-            sc = _scope(cwd, spec_ref)
-        except core.PlatformError as e:
-            print(f"red check: {e}", file=sys.stderr)
-            return 2
-    cmd = ["devbox", "run", "test-fast", "--", *args]
-    log = quiet._log_path(cwd, "test-fast-red")
-    add, progress = quiet_limit.progress_env(log)
-    red_file = Path(f"{log}.red")
-    red_file.unlink(missing_ok=True)      # two runs within one second share a log name
-    add["PYTEST_ADDOPTS"] = f"{add['PYTEST_ADDOPTS']} -p cplat_red_check"
-    add["CPLAT_RED_FILE"] = str(red_file)
-    add["CPLAT_RED_ROOT"] = str(cwd.resolve())
     deadline = time.monotonic() + quiet_limit.give_up_seconds()
     with log.open("wb") as fh:
-        proc = quiet_limit.start(quiet_limit.with_env(cmd, add), cwd=cwd, out=fh, env=core.repo_env(add))
+        proc = quiet_limit.start(quiet_limit.with_env(cmd, add) if add else cmd, cwd=cwd, out=fh, env=core.repo_env(add))
         offset = 0
         try:
-            code = quiet_limit.wait_until(proc, deadline, watch=quiet_limit.watched(cwd, progress))
+            code = quiet_limit.wait_until(proc, deadline, watch=watch)
             if isinstance(code, quiet_limit.Hung):
                 offset = quiet_limit.dump_stacks(proc, log, progress)
         finally:
@@ -391,17 +374,15 @@ def run(cwd: Path, args: list[str], *, raw: bool, on: bool, spec_ref: str | None
                 quiet_limit.stop(proc)
     if isinstance(code, quiet_limit.Hung):
         print("\n".join(quiet_limit.hung_lines(log, code, offset)))
-        return 124
+        return None
     if code is None:
         print("\n".join(quiet_limit.gave_up_lines("test-fast", log, progress)))
-        return 124
-    started, records = _load(red_file)
-    if not started:
-        print(quiet.USAGE, file=sys.stderr)
-        return 2
-    import spec
-    files = _file_args(cwd, args)
-    rows = classify(records, cwd, spec.repo_shape(cwd.resolve()), files)
+        return None
+    return code
+
+
+def finish(cwd: Path, rows: list[tuple[str, str, str]], files: list[str], sc, spec_ref: str | None, log: Path) -> int:
+    """Judge `rows` (scope of an amended spec, guards), print them and the summary, write the record; the exit code."""
     import red_guard
     sps = red_guard.specs(cwd.resolve(), spec_ref)
     if sc is not None:
@@ -424,3 +405,40 @@ def run(cwd: Path, args: list[str], *, raw: bool, on: bool, spec_ref: str | None
         print(reason)
     _write_record(cwd, files, rc, rows)
     return rc
+
+
+def run(cwd: Path, args: list[str], *, raw: bool, on: bool, spec_ref: str | None = None) -> int:
+    import quiet
+    import quiet_limit
+    if not runs_pytest(cwd):
+        import red_runner
+        runner = red_runner.runner(cwd)
+        if runner is None:
+            print(quiet.USAGE, file=sys.stderr)
+            return 2
+        return red_runner.run(cwd, runner, args, spec_ref=spec_ref)
+    sc = None
+    if spec_ref is not None:
+        try:
+            sc = _scope(cwd, spec_ref)
+        except core.PlatformError as e:
+            print(f"red check: {e}", file=sys.stderr)
+            return 2
+    cmd = ["devbox", "run", "test-fast", "--", *args]
+    log = quiet._log_path(cwd, "test-fast-red")
+    add, progress = quiet_limit.progress_env(log)
+    red_file = Path(f"{log}.red")
+    red_file.unlink(missing_ok=True)      # two runs within one second share a log name
+    add["PYTEST_ADDOPTS"] = f"{add['PYTEST_ADDOPTS']} -p cplat_red_check"
+    add["CPLAT_RED_FILE"] = str(red_file)
+    add["CPLAT_RED_ROOT"] = str(cwd.resolve())
+    if execute(cwd, cmd, add, log, progress, quiet_limit.watched(cwd, progress)) is None:
+        return 124
+    started, records = _load(red_file)
+    if not started:
+        print(quiet.USAGE, file=sys.stderr)
+        return 2
+    import spec
+    files = _file_args(cwd, args)
+    rows = classify(records, cwd, spec.repo_shape(cwd.resolve()), files)
+    return finish(cwd, rows, files, sc, spec_ref, log)
