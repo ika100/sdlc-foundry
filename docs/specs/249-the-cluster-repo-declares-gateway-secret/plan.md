@@ -60,6 +60,7 @@ tasks:
     covers: [AC-249.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t10
     title: cluster guide (gateway, pullSecret, credential, check lines, hand-made pull secrets, extras) and the BREAKING fragment
     files: [docs/CLUSTERS.md, docs/changelog.d/249-cluster-gateway-pull-secret.breaking.md]
