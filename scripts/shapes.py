@@ -308,7 +308,7 @@ def _check_ci_extra(sid: str, tdir: Path, devbox: Path | None, claude: Path | No
         blocks = re.split(r"^  (?=[\w-]+:\s*$)", wf.read_text().split("\njobs:\n", 1)[-1], flags=re.M)
         def _is_extra(b: str) -> bool:
             m = re.search(r"^    name: (.*?)\s*$", b, re.M)
-            return bool(m and pr_job_name(m.group(1).replace("${{ '{{' }}", "${{").replace("{{ '}}' }}", "}}")) == "ci-extra")
+            return bool(m and pr_job_name(m.group(1).strip("\"'").replace("${{ '{{' }}", "${{").replace("{{ '}}' }}", "}}")) == "ci-extra")
 
         ok = any(_is_extra(b) and re.search(r"^\s+(?:- )?run: devbox run ci-extra\s*$", b, re.M) for b in blocks)
         if not ok:
