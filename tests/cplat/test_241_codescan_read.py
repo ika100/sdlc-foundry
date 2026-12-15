@@ -24,6 +24,7 @@ READ_REASON = (f"code scanning: the gh login cannot read alerts of {SLUG}: it ne
 @pytest.fixture()
 def repo(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr(ship, "sleep", lambda s: None)
     r = tmp_path / "shop-api"
     r.mkdir()
     return r
