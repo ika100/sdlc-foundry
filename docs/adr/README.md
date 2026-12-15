@@ -155,3 +155,4 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [154](154-repo-rules-judge-acceptance-tests-before-freeze.md) | In the platform repo, the four test-file rules of cplat platform rules check judge the acceptance tests a build changed before they freeze, and the reviewed commit refuses while one finding remains |
 | [155](155-code-scanning-false-positives-are-dismissed-only-by-cplat.md) | An unattended land may dismiss a code-scanning alert only through cplat, under the fixed conditions of spec 241, recorded in the PR body and the run record and reopenable |
 | [156](156-github-app-mints-platform-tokens.md) | A GitHub App per owner mints short-lived CI and dispatcher tokens through cplat; personal tokens remain only for GitHub Packages registries |
+| [157](157-spec-land-overlaps-the-ship.md) | A spec PR lands in the background in land mode REMOTE, which never touches the checkout; the ship joins it before its first push |
