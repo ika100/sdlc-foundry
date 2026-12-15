@@ -422,6 +422,41 @@ def test_another_comparison_error_is_still_red_at_once_506(w):  # #506
     assert rc == 1 and w.t["slept"] == 0 and "kustomize build failed" in block(out, "RED:")[0]
 
 
+# ---------------- #1489: a health script that meets a resource without a status waits for a bounded time ----------------
+
+CNPG = ("error setting app health: failed to get resource health for \"Cluster\" with name \"shop-postgres\" in namespace "
+        "\"shop-dev\": failed to get resource health for shop-dev/shop-postgres: <string>:68: attempt to index a non-table "
+        "object(nil) with key 'phaseReason'")
+
+
+def _cnpg_starting(w):
+    return {"todo-api-dev": app(w.head, images=[w.image]),
+            "addon-postgres-dev": app(w.head, sync="OutOfSync", health="Unknown",
+                                      conditions=[{"type": "ComparisonError", "message": CNPG}])}
+
+
+def test_a_health_script_error_on_a_new_cluster_waits_until_the_status_is_written_1489(w):  # #1489
+    w.argo.polls = [_cnpg_starting(w), _cnpg_starting(w), w.ready()]
+    rc, out, _, _ = w.wait("--env", "dev", "--timeout", "600")
+    assert rc == 0 and w.t["slept"] > 0 and not any(ln.startswith("RED:") for ln in out)
+    assert block(out, "READY:")
+
+
+def test_a_health_script_error_that_lasts_is_red_after_the_grace_not_the_whole_timeout_1489(w):  # #1489
+    import envwait
+    w.argo.polls = [_cnpg_starting(w)]
+    rc, out, _, _ = w.wait("--env", "dev", "--timeout", "3600", "--interval", "10")
+    assert rc == 1 and envwait.HEALTH_NIL_GRACE <= w.t["slept"] < 3600
+    red = block(out, "RED:")[0]
+    assert "addon-postgres-dev" in red and "phaseReason" in red and "still failing after" in red
+
+
+def test_a_health_script_error_still_there_at_a_short_timeout_is_red_1489(w):  # #1489
+    w.argo.polls = [_cnpg_starting(w)]
+    rc, out, _, _ = w.wait("--env", "dev", "--timeout", "60")
+    assert rc == 1 and w.t["slept"] >= 60 and "phaseReason" in block(out, "RED:")[0]
+
+
 def test_the_timeout_names_the_failure_argo_retries_849(w):  # #849
     op = {"phase": "Running", "message": "ImagePullBackOff: network down", "retryCount": 3, "syncResult": {"revision": w.head}}
     w.argo.polls = [{"todo-api-dev": app(w.head, sync="OutOfSync", images=[w.image], op=op), "addon-postgres-dev": app(w.head)}]
