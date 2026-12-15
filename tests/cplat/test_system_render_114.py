@@ -11,6 +11,7 @@ import sys
 
 import pytest
 import yaml
+from resources_fixtures import without_ns249
 from update import _without_credential_writers, _without_log_tailer
 
 from system_fixtures import (ALLOWED_TOP, FULL4_APP, FULL4_SERVICES, FULL5, NOT_MIGRATED, PAIRS, PINS, PIN5, PROBES, RENDER4, SHA, ROOT,
@@ -54,6 +55,7 @@ def same_as_4x(tmp_path, doc5, app4=None, services4=None, pins=None):
     a, b = generated(r4), generated(r5)
     # spec 115 (AC-115.6): the database image is pinned to a patch release; only imageName is normalised, to its major version
     a, b = ({k: PINNED_IMAGE.sub(lambda m: m.group(3) or m.group(1) + m.group(2), v) for k, v in t.items()} for t in (a, b))  # spec 121: the collector digest is stripped too
+    b = {k: without_ns249(v) for k, v in b.items()}   # spec 249: the namespace label and the per-element namespace are new in 6.0
     a, b = _without_credential_writers(a), _without_credential_writers(b)   # spec 128: generated secrets are written by a credentials Job
     whole = b
     a, b = _without_log_tailer(a), _without_log_tailer(b)   # spec 182: observability gains a log tailer
@@ -585,7 +587,8 @@ def test_cluster_names_and_labels_are_the_4x_ones_ac_114_21(tmp_path):  # AC-114
     sets = {d["metadata"]["name"]: d for d in docs(tmp_path / "v5" / f"{APP}/applicationset.yaml")}
     assert {"shop-dev", "shop-prod", "shop-staging"} <= set(sets)   # the addon/policy sets are checked by same_as_4x
     assert sets["shop-staging"]["spec"]["template"]["metadata"]["name"] == "{{name}}-staging"
-    assert sets["shop-staging"]["spec"]["template"]["spec"]["destination"]["namespace"] == "shop-staging"
+    assert sets["shop-staging"]["spec"]["template"]["spec"]["destination"]["namespace"] == "{{namespace}}"   # spec 249: taken from the element
+    assert {e["namespace"] for e in sets["shop-staging"]["spec"]["generators"][0]["list"]["elements"]} == {"shop-staging"}
     assert "shop-postgres-app" in g[f"{APP}/overlays/dev/shop-api/deployment.yaml"]
     assert "app.kubernetes.io/part-of: shop" in g[f"{APP}/overlays/dev/shop-api/deployment.yaml"]
     assert "addon-" in "".join(g.values())      # the Argo applications of the addons keep addon-<addon>-<env>
@@ -681,8 +684,9 @@ def test_the_renderer_and_the_model_agree_ac_114_70(tmp_path):  # AC-114.70
     for env in r.ENVS:
         names = [e["name"] for e in sets[env]["spec"]["generators"][0]["list"]["elements"]]
         first(f"argo applications in {env}", sorted(f"{n}-{env}" for n in names), sorted(i.argo_application for i in m.instances_in(env)))
-        ns = sets[env]["spec"]["template"]["spec"]["destination"]["namespace"]
-        first(f"namespace of {env}", ns, f"shop-{env}")
-        assert all(i.namespace == ns for i in m.instances_in(env)), f"namespaces of {env}"
+        # spec 249: the destination takes the namespace of each list element
+        first(f"destination of {env}", sets[env]["spec"]["template"]["spec"]["destination"]["namespace"], "{{namespace}}")
+        elements = sets[env]["spec"]["generators"][0]["list"]["elements"]
+        first(f"namespaces of {env}", {e["name"]: e["namespace"] for e in elements}, {i.component: i.namespace for i in m.instances_in(env)})
     pg = {p.relative_to(app_dir / "addons").parts[0] for p in (app_dir / "addons").glob("*/postgres")}
     first("resource instances", sorted(pg), sorted(ri.environment for ri in m.resource_instances_of("postgres")))

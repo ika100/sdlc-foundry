@@ -732,14 +732,14 @@ def test_the_environment_set_ignores_the_replica_count_of_scaled_deployments_ac_
 def test_an_environment_with_a_keda_instance_retries_ac_120_19(tmp_path):  # AC-120.19
     g = ok(tmp_path, queue_system(None, {"dev": {"scale": lag()}}))
     sync = template_spec(g, "dev")["syncPolicy"]
-    assert list(sync) == ["automated", "syncOptions", "retry"] and sync["retry"] == RETRY
+    assert [k for k in sync if k != "managedNamespaceMetadata"] == ["automated", "syncOptions", "retry"] and sync["retry"] == RETRY   # spec 249: the label is new
     assert sync["automated"] == {"prune": True, "selfHeal": True}
     assert "retry" not in template_spec(g, "staging")["syncPolicy"]
 
 
 def test_an_hpa_only_environment_does_not_retry_ac_120_19(tmp_path):  # AC-120.19
     sync = template_spec(ok(tmp_path, sdoc(cpu(5))), "dev")["syncPolicy"]
-    assert list(sync) == ["automated", "syncOptions"] and sync["syncOptions"][-1] == "RespectIgnoreDifferences=true"
+    assert [k for k in sync if k != "managedNamespaceMetadata"] == ["automated", "syncOptions"] and sync["syncOptions"][-1]   # spec 249: the label is new == "RespectIgnoreDifferences=true"
 
 
 def test_one_entry_per_scaled_deployment_in_components_order_ac_120_19(tmp_path):  # AC-120.19
