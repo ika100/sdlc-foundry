@@ -1,7 +1,7 @@
 ---
 spec_id: 249-the-cluster-repo-declares-gateway-secret
 title: The cluster repo declares gateway, secret store, pull secret
-status: building
+status: done
 priority: P1
 shape: platform
 explored: true
@@ -103,3 +103,4 @@ The picture shows the target repo model. The highlighted parts are what this spe
 - 2026-12-11 approved
 - 2026-12-12 building
 - 2026-12-12 answer to the stop of spec-249.1 approved by the user: "Fix the test setup, not the renderer: change the tiny() fixture used by tests/cplat/test_249_namespace_label.py so component api also runs in staging and prod, and keep every assertion of lines 59 and 76 unchanged. Record it as a deferred test approval (cplat spec test-diff --defer tests/cplat/test_249_namespace_label.py --task t2 --reason ...) so the user can confirm or revert it later with 'cplat spec deferred 249'; list it in the PR. Then mark t2 done and continue the build."
+- 2026-12-15 done
