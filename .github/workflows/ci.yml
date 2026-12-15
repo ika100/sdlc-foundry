@@ -19,7 +19,8 @@ run-name: >-
 # A newer push to the same pull request cancels the older run (main and tags always run to completion).
 # A title edit or a label change (opening a PR with `no-spec` fires opened + labeled, #1455) runs in its own group per
 # head commit, so it never cancels the full run of that commit; within that group a newer meta run cancels the older
-# one (#1482: a queued second meta run and the first one's ci-success waited on each other).
+# one. The older one's ci-success (`if: always()`) still runs to its end, so the newer run waits for it: its script
+# skips runs named as meta runs, so the two never wait on each other (#1482).
 # Such a meta run re-checks only what reads the title, body or labels (spec-required, pr-title); every other job is
 # skipped, and its ci-success takes their results from the full run of the same commit (#1469).
 concurrency:
