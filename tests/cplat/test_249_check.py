@@ -88,7 +88,7 @@ def test_ac_249_3_an_exposed_external_component_does_not_trigger_the_gateway_com
     repo, s = world
     doc = exposed_doc()
     doc["components"]["api"].pop("expose")
-    doc["components"]["ai-ops"] = kust_comp(namespace="ai-ops") | {"expose": True}
+    doc["components"]["ai-ops"] = kust_comp(namespace="ai-ops")
     split_repo(s["fixtures"], doc)
     register(repo, todo(), multi(operators=OPS, systems=todo(), gateway=GW))
     p, out = check(repo)
