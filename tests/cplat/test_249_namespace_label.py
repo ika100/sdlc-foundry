@@ -5,11 +5,19 @@ Contract: design.md decision 3. The renderer runs as a script in a hand-built ch
 import yaml
 
 from resources_fixtures import comp, db, system as resource_system
-from support_228 import ENVS, PER_ENV, application, helm_comp, kust_comp, ok, system
+from support_228 import ENVS, PER_ENV, application, helm_comp, kust_comp, ok
+from support_228 import system as system_228
 
 APP = "applications/shop"
 LABEL = {"labels": {"app.kubernetes.io/managed-by": "gitops-app"}}
 NOT_AN_ENVIRONMENT = ("-backup-", "-engine-")
+
+
+def system(comp, clusters=None) -> dict:
+    """support_228.system with the fixture's api running in every environment (user decision at the stop of 249, 2026-12-12)."""
+    doc = system_228(comp, clusters)
+    doc["components"]["api"]["instances"] = {env: {} for env in ENVS}
+    return doc
 
 
 def sets(root, env=None) -> dict[str, dict]:

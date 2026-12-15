@@ -17,6 +17,7 @@ tasks:
     covers: [AC-249.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: cluster render — gateway and pullSecret keys and exceptions, validation, effective data, EXCEPTION lines, external.yaml gateway, pull-secret files, --pull-secret
     files: [templates/cluster-gitops/scripts/render.py, tests/cplat/test_cluster_125_render.py, tests/cplat/test_227_problems.py, tests/cplat/test_227_layout.py, tests/cplat/test_201_render.py, tests/cplat/support_201.py]
