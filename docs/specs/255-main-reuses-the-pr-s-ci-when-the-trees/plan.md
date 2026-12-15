@@ -17,6 +17,7 @@ tasks:
     covers: [AC-255.1, AC-255.3, AC-255.5, AC-255.6, AC-255.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: service-python ci.yml reuses the PR image on main
     files: [templates/service-python/.github/workflows/ci.yml, templates/service-python/CLAUDE.md]
