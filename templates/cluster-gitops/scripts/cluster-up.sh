@@ -21,7 +21,6 @@ has_clusters=$(bash scripts/uv-script.sh --quiet scripts/render.py --clusters | 
 suffix=local
 [ -z "$has_clusters" ] || suffix="$want"
 name="${LOCAL_CLUSTER:-${repo_cluster}-${suffix}}"
-envs=$(bash scripts/uv-script.sh --quiet scripts/render.py --envs "$want")
 token="${GH_TOKEN:-}"
 [ -n "$token" ] || token=$(gh auth token)
 repo_token="${REPO_TOKEN:-$token}"
@@ -34,14 +33,18 @@ GH_TOKEN="$token" REPO_TOKEN="$repo_token" PULL_TOKEN="$pull_token" \
   WITH_SYSTEM=0 WITH_ESO=0 WITH_KYVERNO=0 WITH_LGTM=0 WITH_CNPG=0 WITH_SEAWEEDFS=0 LOCAL_CLUSTER="$name" \
   bash scripts/local-cluster.sh up
 
-while read -r system env; do
-  [ -n "$system" ] || continue
-  ns="${system}-${env}"
-  k create namespace "$ns" --dry-run=client -o yaml | k apply -f - >/dev/null
-  k -n "$ns" create secret docker-registry ghcr-pull --docker-server=ghcr.io --docker-username="${org}" \
-    --docker-password="$pull_token" --dry-run=client -o yaml | k apply -f - >/dev/null
-  k -n "$ns" patch serviceaccount default -p '{"imagePullSecrets":[{"name":"ghcr-pull"}]}' >/dev/null
-done <<< "$envs"
+key="" registry="" pname="" store=""
+read -r key registry pname store <<< "$(bash scripts/uv-script.sh --quiet scripts/render.py --pull-secret "$want")" || true
+if [ -z "$key" ]; then
+  echo "No pull secret: private images need pullSecret in cluster.yaml (pullSecret: {key: <store entry>}); see docs/CLUSTERS.md"
+elif [ "$store" = "kubernetes" ]; then
+  k create namespace secrets-store --dry-run=client -o yaml | k apply -f - >/dev/null
+  k -n secrets-store create secret generic "$key" --from-literal=username="$org" --from-file=token=<(printf %s "$pull_token") \
+    --dry-run=client -o yaml | k apply -f - >/dev/null
+  echo "Pull secret: wrote your token (PULL_TOKEN, default gh auth token) into the local secret store entry $key; Argo CD syncs $pname into every system namespace"
+else
+  echo "Pull secret: store a read:packages token in the secret store under $key (username, token); cluster-up writes only the default local store"
+fi
 
 KUBE_CONTEXT="$ctx" REPO_TOKEN="$repo_token" bash scripts/bootstrap.sh "$want"
 

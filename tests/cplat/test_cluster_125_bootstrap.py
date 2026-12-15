@@ -171,7 +171,7 @@ def test_ac_125_15_with_system_0_creates_the_cluster_and_argo_cd_but_no_system(t
 
 # ---------------- AC-125.15: cluster-up and cluster-down ----------------
 
-def test_ac_125_15_cluster_up_builds_the_local_cluster_bootstraps_and_prints_the_urls(world):  # AC-125.15
+def test_ac_249_7_cluster_up_builds_the_local_cluster_bootstraps_and_prints_the_urls(world):  # AC-249.7
     repo, s = world
     system_repo(s["fixtures"], f"{ORG}/alpha-gitops", sys_doc("alpha"), hostnames={"alpha": ["api.alpha-dev.localhost"]})
     p = script(repo, "cluster-up.sh", env={"LOCAL_HTTP_PORT": "8098", "STUB_PORT": "8098"})
@@ -180,9 +180,8 @@ def test_ac_125_15_cluster_up_builds_the_local_cluster_bootstraps_and_prints_the
     log = s["kube_log"].read_text()
     assert "k3d cluster create home-local" in log                       # <cluster>-local
     assert "github-creds" in log and "gh-token" in log                   # Argo CD gets the user's gh token for the org
-    for env in ("dev", "staging", "prod"):
-        assert f"alpha-{env}" in log
-    assert "ghcr-pull" in log and "docker-registry" in log and "imagePullSecrets" in log
+    assert not re.search(r"create (namespace|ns) alpha-(dev|staging|prod)", log)   # no namespace made by hand
+    assert "docker-registry" not in log and "imagePullSecrets" not in log
     kube = [ln for ln in log.splitlines() if ln.startswith("kubectl ")]
     ops, systems = first(kube, "rendered/operators-root.yaml"), first(kube, "rendered/systems-root.yaml")
     assert ops < systems and "--context k3d-home-local" in kube[ops]      # the bootstrap of AC-125.9 against the new cluster
