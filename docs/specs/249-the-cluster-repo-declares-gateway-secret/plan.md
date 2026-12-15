@@ -59,6 +59,7 @@ tasks:
     covers: [AC-249.5, AC-249.6]
     parallel_safe: true
     depends_on: [t1, t2, t3, t5]
+    done: true
   - id: t9
     title: changelog fragments of kind breaking, released as a BREAKING section
     files: [scripts/cplat/platrelease_changelog.py, scripts/cplat/house_rules.py, docs/changelog.d/README.md, CONTRIBUTING.md, CLAUDE.md, .github/PULL_REQUEST_TEMPLATE.md, tests/cplat/test_changelog_fragments_132.py, tests/cplat/test_150_pr_check.py]
