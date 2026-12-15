@@ -5,7 +5,8 @@ Public API:
   the notification channels, the notified age of each item and the size estimates. Each source is read in its own `try`;
   a failing one, or one without an answer within `SOURCE_SECONDS` (20 s; `TOTAL_SECONDS` = 60 s for all, spec 203; then
   `state["abandoned"]` is true and the caller ends the process with its `hard_exit`), is listed under
-  `state["unavailable"]` (`{source, error, kinds}`), never raised. Nothing here writes: no
+  `state["unavailable"]` (`{source, error, kinds}`), never raised. #1480: a github read that failed or timed out is
+  asked once more while the total deadline leaves time. Nothing here writes: no
   `gh` writing verb, no state file, no run record, no claim.
 - `groups(state, later) -> (group, shown, also, later_count)`: the group that is shown (`stopped`, `specs`, `issues`,
   `build`, `ship`, `release` or None), its items oldest first, the count per kind of every other waiting item not put off (in
@@ -334,6 +335,7 @@ class _Task:
     """One source read in a daemon thread, started at once; `wait` joins it within its own and the total deadline."""
 
     def __init__(self, fn):
+        self.fn = fn
         self.box: dict = {}
         self.started = time.monotonic()
 
@@ -345,9 +347,14 @@ class _Task:
         self.thread = threading.Thread(target=work, daemon=True)
         self.thread.start()
 
-    def wait(self, name: str, kinds: list[str], default, deadline: float, src: needs._Sources, flags: dict):
+    def wait(self, name: str, kinds: list[str], default, deadline: float, src: needs._Sources, flags: dict,
+             retry: bool = False):
         left = min(SOURCE_SECONDS - (time.monotonic() - self.started), deadline - time.monotonic())
         self.thread.join(max(0.0, left))
+        if retry and (self.thread.is_alive() or "error" in self.box) and deadline - time.monotonic() > 1:
+            # #1480: one flaky GitHub read is asked once more (within the total deadline) before its items are left out
+            flags["abandoned"] = flags["abandoned"] or self.thread.is_alive()   # the first call may still hold the process
+            return _Task(self.fn).wait(name, kinds, default, deadline, src, flags)
         if self.thread.is_alive():
             flags["abandoned"] = True
             src.fail(name, f"no answer within {SOURCE_SECONDS} s", kinds)
@@ -430,7 +437,7 @@ def _collect(repo_dir: Path) -> dict:
              "release": _Task(release_part), "dispatcher": _Task(dispatcher_part), "notifications": _Task(notify_config.load)}
 
     def wait(key: str, name: str, kinds: list[str], default):
-        return tasks[key].wait(name, kinds, default, deadline, src, flags)
+        return tasks[key].wait(name, kinds, default, deadline, src, flags, retry=name == "github")
     shape, local = wait("repo", "repo", [], (None, {}))
     rows = wait("runs", "runs", ["escalation"], [])
     doc = wait("github", "github", ["approve", "answer", "triage"], {"system": slug.rsplit("/", 1)[-1], "items": [], "unavailable": []})
