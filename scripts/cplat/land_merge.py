@@ -75,6 +75,21 @@ class BaseMoved(PlatformError):
         self.base, self.url = base, url
 
 
+class AlreadyMerged(Exception):
+    """#1488: GitHub merged the pull request during the land (auto-merge, a person): nothing is pushed to its branch."""
+
+    def __init__(self, url: str, sha: str):
+        super().__init__(f"{url} is already merged")
+        self.url, self.sha = url, sha
+
+
+def ensure_open(repo: Path, url: str) -> None:
+    """#1488: `AlreadyMerged` when GitHub shows the pull request merged; read before the land updates or merges its branch."""
+    view = _view(repo, url, "state,mergeCommit")
+    if view.get("state") == "MERGED":
+        raise AlreadyMerged(url, (view.get("mergeCommit") or {}).get("oid") or "")
+
+
 class MergeRefused(MergeFailed):
     """GitHub refused the merge `MAX_REFUSALS` times in one land (a pending required check or a moved head)."""
 
@@ -380,7 +395,9 @@ def _regenerate_file(repo: Path, url: str, path: str, g: Generated, run) -> str 
 
 def regenerate(repo: Path, url: str, watch: ship.CheckWatch, rounds: Rounds, run) -> list[str]:
     """Merge the base into the PR branch, regenerate the generated files that conflict, commit (signed off), push (never
-    forced) and wait for GitHub to show the new head. One line says what was done; `Unresolvable` stops the rest."""
+    forced) and wait for GitHub to show the new head. One line says what was done; `Unresolvable` stops the rest;
+    `AlreadyMerged` when the pull request is merged already (#1488)."""
+    ensure_open(repo, url)
     view = _view(repo, url, "headRefName,baseRefName")
     head, base = view.get("headRefName") or "", view.get("baseRefName") or "main"
     rounds.used += 1
@@ -531,56 +548,63 @@ def settle(repo: Path, url: str, watch: ship.CheckWatch, timeout: float, interva
     catch-up waits give the lock up under a claim, and the e2e run of a kept head is cancelled after the merge."""
     lines: list[str] = []
     updated = False
-    while True:
-        try:
-            caught = merge_lock.catch_up(repo, url, watch, timeout, interval, allow=mode.catch_up, hold=hold)
-        except merge_lock.Behind as e:
-            raise BaseMoved(url, e.base) from e
-        except Unresolvable:
-            raise
-        except merge_lock.Conflict:
-            if not mode.catch_up:
-                raise _base_moved(repo, url) from None
-            lines += regenerate(repo, url, watch, rounds, run)
-            updated = True
+    try:
+        while True:
+            ensure_open(repo, url)        # #1488: auto-merge may have merged it while its checks ran
+            try:
+                caught = merge_lock.catch_up(repo, url, watch, timeout, interval, allow=mode.catch_up, hold=hold)
+            except merge_lock.Behind as e:
+                raise BaseMoved(url, e.base) from e
+            except Unresolvable:
+                raise
+            except merge_lock.Conflict:
+                ensure_open(repo, url)    # a merged pull request cannot be updated either
+                if not mode.catch_up:
+                    raise _base_moved(repo, url) from None
+                lines += regenerate(repo, url, watch, rounds, run)
+                updated = True
+                status, cs, failed, more = wait_green(repo, url, watch, timeout, interval, rounds, run, mode=mode)
+                lines += more
+                if status == "red":
+                    return Settled("red", lines, cs, failed, updated=updated)
+                continue
+            lines += caught.lines
+            updated = updated or caught.updated
+            if caught.status == "red":
+                return Settled("red", lines, caught.cs, caught.failed, updated=updated)
+            if before_merge:
+                ok, more = before_merge()
+                lines += more
+                if not ok:
+                    return Settled("red", lines, updated=updated)
+            watch.expected = {}                      # the green before this merge attempt met them
+            kind, value = merge(repo, url, watch.head, run)
+            if kind == "merged":
+                cancelled = watch.cancel_runs(caught.kept) if caught.kept else []
+                return Settled("merged", lines + [f"merged {url} (squash)"] + cancelled + cleanup(repo, url, run), sha=value,
+                               updated=updated, kept=bool(caught.kept))
+            if kind in ("head-moved", "refused"):
+                rounds.refused += 1
+                rounds.reason = value if kind == "refused" else f"the head moved to {value[:7]}"
+                if rounds.refused >= MAX_REFUSALS:
+                    raise MergeRefused(rounds.reason)
+                if kind == "head-moved":      # the AC-171.4 line, now counted
+                    ship.say(f"  the head of {url} moved to {value[:7]} before the merge: waiting for its checks "
+                             f"(refusal {rounds.refused}/{MAX_REFUSALS})")
+                else:
+                    ship.say(f"  merge of {url} refused ({rounds.reason}): waiting for the checks of its head "
+                             f"(refusal {rounds.refused}/{MAX_REFUSALS})")
+                updated = updated or kind == "head-moved"
+            else:
+                if not mode.catch_up:
+                    raise _base_moved(repo, url)
+                lines += regenerate(repo, url, watch, rounds, run)
+                updated = True
             status, cs, failed, more = wait_green(repo, url, watch, timeout, interval, rounds, run, mode=mode)
             lines += more
             if status == "red":
                 return Settled("red", lines, cs, failed, updated=updated)
-            continue
-        lines += caught.lines
-        updated = updated or caught.updated
-        if caught.status == "red":
-            return Settled("red", lines, caught.cs, caught.failed, updated=updated)
-        if before_merge:
-            ok, more = before_merge()
-            lines += more
-            if not ok:
-                return Settled("red", lines, updated=updated)
-        watch.expected = {}                      # the green before this merge attempt met them
-        kind, value = merge(repo, url, watch.head, run)
-        if kind == "merged":
-            cancelled = watch.cancel_runs(caught.kept) if caught.kept else []
-            return Settled("merged", lines + [f"merged {url} (squash)"] + cancelled + cleanup(repo, url, run), sha=value,
-                           updated=updated, kept=bool(caught.kept))
-        if kind in ("head-moved", "refused"):
-            rounds.refused += 1
-            rounds.reason = value if kind == "refused" else f"the head moved to {value[:7]}"
-            if rounds.refused >= MAX_REFUSALS:
-                raise MergeRefused(rounds.reason)
-            if kind == "head-moved":      # the AC-171.4 line, now counted
-                ship.say(f"  the head of {url} moved to {value[:7]} before the merge: waiting for its checks "
-                         f"(refusal {rounds.refused}/{MAX_REFUSALS})")
-            else:
-                ship.say(f"  merge of {url} refused ({rounds.reason}): waiting for the checks of its head "
-                         f"(refusal {rounds.refused}/{MAX_REFUSALS})")
-            updated = updated or kind == "head-moved"
-        else:
-            if not mode.catch_up:
-                raise _base_moved(repo, url)
-            lines += regenerate(repo, url, watch, rounds, run)
-            updated = True
-        status, cs, failed, more = wait_green(repo, url, watch, timeout, interval, rounds, run, mode=mode)
-        lines += more
-        if status == "red":
-            return Settled("red", lines, cs, failed, updated=updated)
+    except AlreadyMerged as e:
+        return Settled("merged", lines + [f"{url} was merged on GitHub already"
+                                          + (f" as {e.sha[:7]}" if e.sha else "") + ": nothing pushed to its branch"]
+                       + cleanup(repo, url, run), sha=e.sha, updated=updated)
