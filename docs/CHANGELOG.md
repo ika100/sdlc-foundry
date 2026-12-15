@@ -6,6 +6,21 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.41.1] - 2026-12-15
+
+### Fixed
+
+**A docker job that fails only while writing the GitHub Actions cache no longer stops a merge (#1480).** The service and website templates' docker jobs export the build cache with `ignore-error=true`, so a failed cache write (`error writing layer blob: not_found`) leaves the built image green; run `/platform:update` to get it. `cplat pr wait` counts such a failure as transient and reruns the job once, also in repos not yet updated. `cplat next` asks a GitHub source that failed or did not answer within 20 s once more before it leaves its items out, so a red release follow-up PR is not missed on a flaky network.
+Caused by: unknown
+
+**Two quick PR edits no longer deadlock the platform CI (#1482).** Two `edited` (or label) events on the same head
+started two meta runs in one concurrency group: the second waited behind the first, and the first one's ci-success took
+that pending run with no jobs for the commit's full run and waited on it until its 150-minute timeout. A meta run is now
+named `meta (<action>): <title>` from the moment it is queued, and `scripts/ci-meta-success.py` never takes a run so
+named for the full run; a newer meta run also cancels the older one of its commit (its ci-success still finishes, and
+`cplat pr wait` counts the newest run that was not cancelled).
+Caused by: #1474
+
 ## [5.41.0] - 2026-12-14
 
 ### Added
