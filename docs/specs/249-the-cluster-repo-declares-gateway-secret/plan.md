@@ -45,6 +45,7 @@ tasks:
     covers: [AC-249.2]
     parallel_safe: true
     depends_on: [t3]
+    done: true
   - id: t7
     title: doctor lists the pull secret per cluster and each namespace with a hand-made one
     files: [scripts/cplat/doctor.py, tests/cplat/test_doctor_pull_secret.py]
