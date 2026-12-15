@@ -20,7 +20,7 @@ from codescan import Alert, Denied
 STOP, RED, REWAIT, NONE = "STOP", "RED", "REWAIT", "NONE"
 MAX_REWAITS = 2
 BRIEF = ("restructure brief: make one change per alert above so the flagged pattern no longer applies; "
-         "no suppression comment, no change to code-scanning configuration")
+         "no suppression comment, no change to code-scanning configuration; never dismiss an alert: commit, push and land again")
 
 
 @dataclass

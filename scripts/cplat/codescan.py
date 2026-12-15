@@ -6,6 +6,7 @@ there is a denial (AC-241.2), any other failure a `PlatformError`, never a denia
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 from dataclasses import dataclass
@@ -20,6 +21,9 @@ COMMENT_MAX = 280
 LINE_CAP = 20
 RANK = ("critical", "high", "medium", "low", "error", "warning", "note")
 TITLE_PREFIX = "Code scanning results / "
+ALERT_TRIES = 6        # #1493: GitHub lists a new analysis's alerts by PR some time after its check turned red
+ALERT_POLL = 30.0      # seconds between those reads
+BASE = "main"
 
 
 @dataclass(frozen=True)
@@ -33,12 +37,14 @@ class Alert:
     message: str
     tool: str
     classes: tuple[str, ...]
+    on_main: bool | None = None     # #1493: the same rule+path is open on main too (None: not known)
 
     def key(self) -> str:
         return f"{self.rule}|{self.path}"
 
     def line_text(self) -> str:
-        return f"alert #{self.number} {self.rule} {self.severity} {self.path}:{self.line}: {self.message}"
+        where = f" (open on {BASE} too)" if self.on_main else ""
+        return f"alert #{self.number} {self.rule} {self.severity} {self.path}:{self.line}: {self.message}{where}"
 
 
 class Denied(PlatformError):
@@ -117,6 +123,53 @@ def open_alerts(repo: Path, slug: str, pr: int, tool: str) -> list[Alert]:
     url = f"repos/{slug}/code-scanning/alerts?pr={pr}&state=open&tool_name={quote(tool)}&per_page=100"
     out = _checked(repo, ["api", url, "--paginate", "--jq", ".[]"], "read", slug)
     return [_alert(json.loads(ln)) for ln in out.splitlines() if ln.strip()]
+
+
+def open_keys_on(repo: Path, slug: str, branch: str, tool: str) -> set[str] | None:
+    """#1493: rule|path of the alerts open on `branch`; None when GitHub does not answer (the PR's alerts are still shown)."""
+    url = f"repos/{slug}/code-scanning/alerts?ref=refs/heads/{quote(branch)}&state=open&tool_name={quote(tool)}&per_page=100"
+    try:
+        out = _checked(repo, ["api", url, "--paginate", "--jq", ".[]"], "read", slug)
+        return {_alert(json.loads(ln)).key() for ln in out.splitlines() if ln.strip()}
+    except (PlatformError, ValueError, KeyError):
+        return None
+
+
+def red_check_alerts(repo: Path, slug: str, pr: int, tool: str) -> list[Alert]:
+    """#1493: the open alerts of the PR of a red code-scanning check. The PR query answers empty for a while after the check
+    turned red, so an empty answer is read again (`ALERT_TRIES` reads, `ALERT_POLL` apart); each alert found says whether
+    its rule+path is open on main too. A `Denied` read raises at once."""
+    import ship
+    found = open_alerts(repo, slug, pr, tool)
+    for _ in range(ALERT_TRIES - 1):
+        if found:
+            break
+        ship.sleep(ALERT_POLL)
+        found = open_alerts(repo, slug, pr, tool)
+    on_main = open_keys_on(repo, slug, BASE, tool) if found else None
+    return found if on_main is None else [dataclasses.replace(a, on_main=a.key() in on_main) for a in found]
+
+
+def annotations(repo: Path, check: dict) -> list[str]:
+    """#1493: the red check's own annotations (path:line, title, message) when the alerts API lists none; [] without them."""
+    link = check.get("link") or ""
+    m = re.search(r"/runs/(\d+)(?:$|[/?#])", link)
+    slug = core.url_slug(link)
+    if not (m and slug):
+        return []
+    out, _ = _call(repo, ["api", f"repos/{slug}/check-runs/{m.group(1)}/annotations", "--paginate", "--jq", ".[]"])
+    rows: list[str] = []
+    for ln in out.splitlines():
+        try:
+            d = json.loads(ln)
+        except ValueError:
+            continue
+        if not isinstance(d, dict) or not d.get("path"):
+            continue
+        text = (d.get("message") or "").strip()
+        rows.append(f"annotation {d['path']}:{d.get('start_line') or 0}: {d.get('title') or 'alert'}: "
+                    f"{text.splitlines()[0] if text else ''}".rstrip(": "))
+    return rows[:LINE_CAP] + ([f"… and {len(rows) - LINE_CAP} more"] if len(rows) > LINE_CAP else [])
 
 
 def dismiss(repo: Path, slug: str, a: Alert, reason: str, comment: str) -> None:
