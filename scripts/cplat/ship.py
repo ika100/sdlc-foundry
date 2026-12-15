@@ -1672,10 +1672,14 @@ def _codescan_check(repo: Path, c: dict, tool: str, pr: str | None, log_it: bool
     """Spec 241: a red code-scanning check as alert lines; the alerts (or the `Denied`) stay in `c["_code_scanning"]`."""
     slug = core.url_slug(c.get("link") or "") or core.url_slug(str(pr or "")) or ""
     try:
-        found = codescan.open_alerts(repo, slug, _pr_number(pr), tool)
+        found = codescan.red_check_alerts(repo, slug, _pr_number(pr), tool)
         c["_code_scanning"] = found
-        text = codescan.lines(found) or [NO_ALERT]
+        text = codescan.lines(found)
         keys = tuple(a.key() for a in found)
+        if not found:                     # #1493: the check's annotations still name the places to restructure
+            notes = codescan.annotations(repo, c)
+            text = [NO_ALERT, *notes, *([codescan_land.BRIEF] if notes else [])]
+            keys = tuple(f"annotation|{n.split(' ', 2)[1].rstrip(':').rsplit(':', 1)[0]}" for n in notes if n.startswith("annotation "))
     except codescan.Denied as e:
         c["_code_scanning"] = e
         text, keys = [codescan.denied_reason(e)], ()
