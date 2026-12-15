@@ -10,6 +10,7 @@ tasks:
     covers: [AC-255.10, AC-255.11]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: scripts/image-reuse.sh (record, decide) in the six image templates
     files: [templates/service-python/scripts/image-reuse.sh, templates/service-go/scripts/image-reuse.sh, templates/service-java/scripts/image-reuse.sh, templates/service-typescript/scripts/image-reuse.sh, templates/service-dotnet/scripts/image-reuse.sh, templates/web-nextjs/scripts/image-reuse.sh, scripts/sync-template-copies.py, tests/cplat/test_image_reuse_script.py]

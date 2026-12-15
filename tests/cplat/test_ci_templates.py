@@ -21,7 +21,7 @@ def test_trivy_resolves_the_digest_for_the_matrix_architecture(template):
     """Each per-arch job scans the digest it just pushed. Without TRIVY_PLATFORM Trivy looks for linux/amd64 and fails on the arm64 job
     ("no child with platform linux/amd64 in index"), so the multi-arch manifest would never be published."""
     steps = trivy_steps(template)
-    assert len(steps) == 2, f"{template}: expected the scan and the SBOM step"
+    assert len(steps) in (2, 4), f"{template}: expected the scan and the SBOM step (twice with the image-scan job, spec 255)"
     for step in steps:
         assert re.search(r"TRIVY_PLATFORM: linux/\$\{\{ ('\{\{' \}\} )?matrix\.arch", step), f"{template}: a Trivy step has no TRIVY_PLATFORM"
 

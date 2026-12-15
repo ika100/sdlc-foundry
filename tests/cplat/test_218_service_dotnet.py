@@ -233,7 +233,8 @@ def test_ci_has_the_service_job_set_and_the_registry_checks_ac_218_6(default):  
                         "docker-publish", "pin-dev") if j not in jobs] == []
     assert jobs["pin-dev"]["needs"] == "docker-publish"
     assert wf["permissions"] == {"contents": "read"}
-    names = {j.get("name") for j in jobs.values()}
+    import shapes
+    names = {shapes.pr_job_name(j.get("name")) for j in jobs.values()}
     assert [c for c in entry()["ci_checks"] if c not in names] == []
     uses = [st["uses"] for j in jobs.values() for st in j.get("steps", []) if "uses" in st]
     assert uses and all(re.search(r"@[0-9a-f]{40}$", u.split(" ")[0]) for u in uses), uses
