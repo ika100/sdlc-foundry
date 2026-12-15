@@ -198,8 +198,8 @@ def manifests(pull: dict, store: str, image: str) -> list[dict]:
                             "template": {"type": "kubernetes.io/dockerconfigjson", "metadata": {"labels": dict(MARKER)},
                                          "data": {".dockerconfigjson": '{"auths":{"%s":{"auth":"{{ printf "%%s:%%s" .username .token | b64enc }}"}}}'
                                                   % registry}}},
-                 "data": [{"secretKey": "username", "remoteRef": {"key": key, "property": "username"}},
-                          {"secretKey": "token", "remoteRef": {"key": key, "property": "token"}}]}}},
+                 "data": [{"secretKey": "username", "remoteRef": {"key": key, "property": "username"}},  # pragma: allowlist secret
+                          {"secretKey": "token", "remoteRef": {"key": key, "property": "token"}}]}}},  # pragma: allowlist secret
         {"apiVersion": "batch/v1", "kind": "CronJob", "metadata": meta(NAME, 3),
          "spec": {"schedule": "* * * * *", "concurrencyPolicy": "Forbid", "successfulJobsHistoryLimit": 1, "failedJobsHistoryLimit": 1,
                   "jobTemplate": {"spec": {"backoffLimit": 1, "template": copy.deepcopy(template)}}}},

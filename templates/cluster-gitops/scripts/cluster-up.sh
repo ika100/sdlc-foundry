@@ -28,13 +28,14 @@ pull_token="${PULL_TOKEN:-$token}"
 org=$(sed -n 's/^github_org:[[:space:]]*//p' .copier-answers.yml | head -1)
 ctx="k3d-$name"
 k() { kubectl --context "$ctx" "$@"; }
+pull=$(bash scripts/uv-script.sh --quiet scripts/render.py --pull-secret "$want")   # an unknown cluster name stops here, before k3d
 
 GH_TOKEN="$token" REPO_TOKEN="$repo_token" PULL_TOKEN="$pull_token" \
   WITH_SYSTEM=0 WITH_ESO=0 WITH_KYVERNO=0 WITH_LGTM=0 WITH_CNPG=0 WITH_SEAWEEDFS=0 LOCAL_CLUSTER="$name" \
   bash scripts/local-cluster.sh up
 
 key="" registry="" pname="" store=""
-read -r key registry pname store <<< "$(bash scripts/uv-script.sh --quiet scripts/render.py --pull-secret "$want")" || true
+read -r key registry pname store <<< "$pull" || true
 if [ -z "$key" ]; then
   echo "No pull secret: private images need pullSecret in cluster.yaml (pullSecret: {key: <store entry>}); see docs/CLUSTERS.md"
 elif [ "$store" = "kubernetes" ]; then
