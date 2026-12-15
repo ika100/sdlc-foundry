@@ -56,5 +56,43 @@ def test_secret_requests_name_the_secret_and_nothing_asks_for_data():  # AC-249.
     assert "data" not in json.dumps(api.patches)
 
 
+class Response:
+    def __init__(self, body):
+        self.body = json.dumps(body).encode()
+
+    def read(self):
+        return self.body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def test_the_real_client_asks_a_single_secret_for_single_metadata(monkeypatch):  # AC-249.5, AC-249.6
+    """Like the API server: a single-object GET that asks for a *List type, or a list that asks for a single type, is a 406."""
+    import urllib.request
+
+    seen = []
+
+    def urlopen(request, context=None, timeout=None):
+        path = request.full_url.split("?")[0]
+        accept = request.get_header("Accept")
+        seen.append((path, accept))
+        single = path.rsplit("/", 1)[-1] not in ("secrets", "pods", "namespaces", "serviceaccounts")
+        if "as=PartialObjectMetadata" in accept and accept.endswith("List;g=meta.k8s.io;v=v1") == single:
+            raise urllib.error.HTTPError(path, 406, "Not Acceptable", {}, None)
+        return Response({"metadata": {"labels": MARKER}} if single else {"items": []})
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    scope: dict = {}
+    exec(pull_secret_module().SCRIPT, scope)
+    api = scope["Api"]("https://k", "t", None)
+    assert api.get("/api/v1/namespaces/a/secrets/ghcr-pull")["metadata"]["labels"] == MARKER
+    assert api.list("/api/v1/namespaces/a/secrets") == {"items": []}
+    assert [a for p, a in seen if p.endswith("/ghcr-pull")] == ["application/json;as=PartialObjectMetadata;g=meta.k8s.io;v=v1"]
+
+
 def test_an_api_failure_is_one_error_line():  # AC-249.5
     assert run(Api([], fail_secret=True)) == ["ERROR: a: 403 Forbidden"]

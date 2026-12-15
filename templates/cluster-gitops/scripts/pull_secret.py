@@ -27,7 +27,8 @@ MARKER = {"app.kubernetes.io/managed-by": "cluster-gitops", "app.kubernetes.io/c
 CONFLICT_LABEL = "cluster-gitops/pull-secret"
 CONFLICT_ANNOTATION = "cluster-gitops/pull-secret-conflict"
 WAITING = ("ErrImagePull", "ImagePullBackOff")
-METADATA_ONLY = "application/json;as=PartialObjectMetadataList;g=meta.k8s.io;v=v1"
+METADATA_ONLY = "application/json;as=PartialObjectMetadata;g=meta.k8s.io;v=v1"
+METADATA_ONLY_LIST = "application/json;as=PartialObjectMetadataList;g=meta.k8s.io;v=v1"
 SA_DIR = "/var/run/secrets/kubernetes.io/serviceaccount"
 
 
@@ -43,15 +44,17 @@ class Api:
         with urllib.request.urlopen(request, context=self.context, timeout=30) as response:
             return json.loads(response.read() or b"{}")
 
-    def accept(self, path):
-        return METADATA_ONLY if "/secrets" in path else "application/json"
+    def accept(self, path, single):
+        if "/secrets" not in path:
+            return "application/json"
+        return METADATA_ONLY if single else METADATA_ONLY_LIST
 
     def list(self, path, selector=None):
-        return self.call("GET", path, selector=selector, accept=self.accept(path))
+        return self.call("GET", path, selector=selector, accept=self.accept(path, False))
 
     def get(self, path):
         try:
-            return self.call("GET", path, accept=self.accept(path))
+            return self.call("GET", path, accept=self.accept(path, True))
         except urllib.error.HTTPError as error:
             if error.code == 404:
                 return None
