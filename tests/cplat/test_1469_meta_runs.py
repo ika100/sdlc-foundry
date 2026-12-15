@@ -106,3 +106,12 @@ def test_the_script_skips_a_cancelled_full_run_and_finds_none_without_another():
     assert _verdict([cancelled], {8: _jobs()}) == "none"
     older = {"id": 7, "status": "completed", "conclusion": "success"}
     assert _verdict([cancelled, older], {8: _jobs(), 7: _jobs(dco="success")}) == "pass"
+
+
+def test_the_script_never_waits_on_a_queued_meta_run_of_its_commit():
+    """#1482: a second edit queued a meta run with no jobs; taken for the full run, the first meta run waited on it
+    while it waited for the first. Its name marks it, so the finished full run is judged instead."""
+    queued = {"id": 10, "status": "queued", "conclusion": None, "display_title": "meta (edited): fix: a title"}
+    full = {"id": 8, "status": "completed", "conclusion": "success", "display_title": "fix: a title"}
+    assert _verdict([queued, full], {10: [], 8: _jobs(dco="success")}) == "pass"
+    assert _verdict([queued], {10: []}) == "none"
