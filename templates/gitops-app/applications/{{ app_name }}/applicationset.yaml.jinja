@@ -18,13 +18,16 @@ spec:
         path: applications/{{ app_name }}/overlays/dev/{% raw %}{{name}}{% endraw %}
       destination:
         server: {{ cluster_server }}
-        namespace: {{ app_name }}-dev
+        namespace: '{% raw %}{{namespace}}{% endraw %}'
       syncPolicy:
         automated:
           prune: true
           selfHeal: true
         syncOptions:
         - CreateNamespace=true
+        managedNamespaceMetadata:
+          labels:
+            app.kubernetes.io/managed-by: gitops-app
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
@@ -46,13 +49,16 @@ spec:
         path: applications/{{ app_name }}/overlays/staging/{% raw %}{{name}}{% endraw %}
       destination:
         server: {{ cluster_server }}
-        namespace: {{ app_name }}-staging
+        namespace: '{% raw %}{{namespace}}{% endraw %}'
       syncPolicy:
         automated:
           prune: true
           selfHeal: true
         syncOptions:
         - CreateNamespace=true
+        managedNamespaceMetadata:
+          labels:
+            app.kubernetes.io/managed-by: gitops-app
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
@@ -74,10 +80,13 @@ spec:
         path: applications/{{ app_name }}/overlays/prod/{% raw %}{{name}}{% endraw %}
       destination:
         server: {{ cluster_server }}
-        namespace: {{ app_name }}-prod
+        namespace: '{% raw %}{{namespace}}{% endraw %}'
       syncPolicy:
         automated:
           prune: true
           selfHeal: true
         syncOptions:
         - CreateNamespace=true
+        managedNamespaceMetadata:
+          labels:
+            app.kubernetes.io/managed-by: gitops-app
