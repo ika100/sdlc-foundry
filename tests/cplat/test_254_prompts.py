@@ -40,7 +40,8 @@ def option_order(text: str, labels: list[str]) -> list[int]:
 
 def test_f_offers_the_four_options_in_order_ac_254_1():  # AC-254.1
     f = finish()
-    order = option_order(f, ["Approve and ship (Recommended)", "Approve only", "Change an assumption", "I'll review the file first"])    assert order == sorted(order)
+    order = option_order(f, ["Approve and ship (Recommended)", "Approve only", "Change an assumption", "I'll review the file first"])
+    assert order == sorted(order)
 
 
 def test_approve_only_runs_todays_path_in_the_foreground_ac_254_1():  # AC-254.1  (guard)
