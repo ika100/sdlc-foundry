@@ -1,0 +1,2 @@
+**An unattended unit can move files with `git mv` and create directories with `mkdir` (#1494).** The run allowlist of headless ship and build sessions had `git rm` and `git add` but neither `git mv` nor `mkdir`, so a plan task that moves a file stopped at "requires approval" and the unit escalated. The allowlist now has `git mv` and `mkdir`; `git mv -f`/`--force` and a `mkdir` of an absolute path, a home path, a path with `..` or a variable stay refused, so a unit moves and creates paths only inside its worktree.
+Caused by: unknown

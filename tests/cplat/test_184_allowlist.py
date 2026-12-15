@@ -23,6 +23,8 @@ REFUSED_BEFORE = [
     "Bash(gh api */pulls/*/merge*)", "Bash(gh api */merges*)", "Bash(gh api *mutation*merge*)", "Bash(cplat pr wait *--merge*)",
     "Bash(git rm -f*)", "Bash(git rm --force*)", "Bash(git rm -rf*)", "Bash(git rm -fr*)", "Bash(git rm * -f*)",
     "Bash(git rm * --force*)", "Bash(git rm * -rf*)", "Bash(git rm * -fr*)",
+    "Bash(git mv -f*)", "Bash(git mv --force*)", "Bash(git mv * -f*)", "Bash(git mv * --force*)",   # #1494 adds the git mv and
+    "Bash(mkdir /*)", "Bash(mkdir * /*)", "Bash(mkdir ~*)", "Bash(mkdir * ~*)", "Bash(mkdir *..*)", "Bash(mkdir *$*)",   # mkdir rules
     "Bash(gh api *code-scanning*)"]   # AC-241.9 adds the code-scanning rule
 
 
