@@ -109,7 +109,8 @@ def test_approve_and_ship_asks_no_ship_question_and_runs_no_cplat_next_round_ac_
 
 def test_the_detach_command_is_the_same_with_the_overlap_off_ac_254_12():  # AC-254.12
     f = finish()
-    assert "CPLAT_SPEC_LAND_OVERLAP=0" in f    near = f[f.index("CPLAT_SPEC_LAND_OVERLAP=0"):][:400]
+    assert "CPLAT_SPEC_LAND_OVERLAP=0" in f
+    near =f[f.index("CPLAT_SPEC_LAND_OVERLAP=0"):][:400]
     assert "ship" in near and "cplat next" not in near.split(".")[0]
 
 
