@@ -1,7 +1,7 @@
 """The changelog and version text of `cplat platform release` (spec 129): move [Unreleased], read a section body, find
 plugin/marketplace version mismatches. Pure text and file reading: no git, no gh, nothing here writes a file.
 
-Spec 132 (ADR-078, #321): an entry may be a fragment `docs/changelog.d/<id>-<slug>.<added|changed|fixed>.md`; the release assembles
+Spec 132 (ADR-078, #321): an entry may be a fragment `docs/changelog.d/<id>-<slug>.<breaking|added|changed|fixed>.md`; the release assembles
 the fragments with the [Unreleased] text (Added, Changed, Fixed; [Unreleased] entries first, then fragments by file name)."""
 from __future__ import annotations
 
@@ -16,9 +16,9 @@ ABSOLUTE = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|#|/)", re.I)
 UNRELEASED = re.compile(r"^## \[Unreleased\][^\n]*(?:\n|$)", re.M)
 CHANGELOG = "docs/CHANGELOG.md"
 FRAGMENTS = "docs/changelog.d"
-SECTIONS = ("Added", "Changed", "Fixed")
-FORM = "<id>-<slug>.<added|changed|fixed>.md"
-FRAGMENT_NAME = re.compile(r"^[0-9a-z][0-9a-z.-]*?\.(added|changed|fixed)\.md$")
+SECTIONS = ("BREAKING", "Added", "Changed", "Fixed")
+FORM = "<id>-<slug>.<breaking|added|changed|fixed>.md"
+FRAGMENT_NAME = re.compile(r"^[0-9a-z][0-9a-z.-]*?\.(breaking|added|changed|fixed)\.md$")
 SUBHEAD = re.compile(r"^### +(.+?)\s*$", re.M)
 UP_LINK = re.compile(r"(\]\()\.\./")
 
@@ -35,7 +35,7 @@ def parse_fragment(name: str, text: str) -> tuple[str, str]:
     body = text.strip()
     if not body:
         raise FragmentError(f"{FRAGMENTS}/{name}: the fragment is empty; expected {FORM} with the entry text")
-    return m[1].capitalize(), UP_LINK.sub(r"\1", body)
+    return ("BREAKING" if m[1] == "breaking" else m[1].capitalize()), UP_LINK.sub(r"\1", body)
 
 
 def read_fragments(repo: Path | str) -> list[tuple[str, str]]:
