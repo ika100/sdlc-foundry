@@ -52,6 +52,7 @@ tasks:
     covers: [AC-249.6]
     parallel_safe: true
     depends_on: [t3]
+    done: true
   - id: t8
     title: e2e — the pull secret reaches the system namespaces, leaves a hand-made one alone and goes away again (clusters.sh)
     files: [tests/e2e/clusters.sh]
@@ -71,6 +72,7 @@ tasks:
     covers: [AC-249.9]
     parallel_safe: true
     depends_on: [t9]
+    done: true
 ---
 
 # Plan — 249 The cluster repo declares gateway, secret store, pull secret
