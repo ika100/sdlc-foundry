@@ -31,12 +31,14 @@ tasks:
     covers: [AC-249.3, AC-249.4, AC-249.8]
     parallel_safe: true
     depends_on: [t3]
+    done: true
   - id: t5
     title: cluster-up makes no pull secret by hand and writes the token into the default local store
     files: [templates/cluster-gitops/scripts/cluster-up.sh, tests/cplat/test_cluster_125_bootstrap.py]
     covers: [AC-249.7]
     parallel_safe: true
     depends_on: [t3]
+    done: true
   - id: t6
     title: /cluster:new takes --gateway, --pull-secret and --pull-registry; template cluster.yaml and docs; cluster plugin 1.9.0
     files: [scripts/cplat/clusterrepo.py, templates/cluster-gitops/copier.yml, templates/cluster-gitops/cluster.yaml.jinja, templates/cluster-gitops/CLAUDE.md.jinja, templates/cluster-gitops/README.md.jinja, plugins/cluster/commands/new.md, plugins/cluster/README.md, plugins/cluster/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, docs/rules/plugins/cluster/commands/new.yml, docs/rules/register.yml]
