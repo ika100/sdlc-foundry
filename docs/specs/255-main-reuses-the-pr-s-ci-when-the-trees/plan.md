@@ -60,6 +60,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 # Plan — 255 Main reuses the PR's CI when the trees match
