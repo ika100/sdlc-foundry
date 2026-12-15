@@ -1,7 +1,7 @@
 ---
 spec_id: 254-approve-and-ship-overlaps-the-spec
 title: Approve and ship overlaps the spec landing
-status: approved
+status: building
 priority: P1
 shape: platform
 ---
@@ -74,3 +74,4 @@ None. Decided by the user on 2026-12-14, as suggested: Q1 "Approve and ship" is 
 - 2026-12-14 created
 - 2026-12-14 priority P1 proposed: P1: normal bug or feature
 - 2026-12-14 approved
+- 2026-12-15 building
