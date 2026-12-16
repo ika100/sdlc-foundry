@@ -71,7 +71,7 @@ def find_system(repo_dir: Path, system: str | None) -> Path:
     except PlatformError as e:
         if str(e).startswith("no applications/*/system.yaml"):
             raise PlatformError(f"no applications/<system>/system.yaml in {repo_dir}",
-                                hint="run this inside a gitops-app repo, or pass --repo-dir") from None
+                                hint="run this inside a system repo, or pass --repo-dir") from None
         raise
 
 
@@ -780,7 +780,7 @@ def render(doc: dict) -> str:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="cplat needs", description="List the open decision points of a system (spec 122).")
     p.add_argument("--json", action="store_true")
-    p.add_argument("--repo-dir", default=".", metavar="DIR", help="a gitops-app clone (default .)")
+    p.add_argument("--repo-dir", default=".", metavar="DIR", help="a system repo clone (default .)")
     p.add_argument("--system", metavar="NAME")
     p.add_argument("--since", type=int, default=90, metavar="DAYS", help="closed issues of the last DAYS days (default 90)")
     return p

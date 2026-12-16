@@ -52,7 +52,7 @@ def repo_spec(w, rid):
 
 
 DIAMOND = [
-    (GITOPS, "gitops-app", [], ["AC-012.1"], False),
+    (GITOPS, "system", [], ["AC-012.1"], False),
     ("shop-api", "service-python", [], ["AC-012.1"], False),
     ("shop-lib", "service-python", ["shop-api"], ["AC-012.3"], False),
     ("shop-web", "web-nextjs", ["shop-api"], ["AC-012.2"], False),

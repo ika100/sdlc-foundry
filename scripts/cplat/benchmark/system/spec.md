@@ -3,7 +3,7 @@ spec_id: 001-labels-on-file-records
 title: Labels on file records
 status: approved
 priority: P1
-shape: gitops-app
+shape: system
 ---
 
 # 001 — Labels on file records

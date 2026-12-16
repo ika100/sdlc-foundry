@@ -1,7 +1,7 @@
 """Spec 124 acceptance tests: `cplat system autonomy show|set|pause|resume` behind `/system:autonomy`
 (AC-124.5, AC-124.6, AC-124.7, AC-124.8, AC-124.13, AC-124.21).
 
-Contract: design.md "`cplat system autonomy …`". The world is a gitops-app checkout with the real renderer and three environments that
+Contract: design.md "`cplat system autonomy …`". The world is a system repo checkout with the real renderer and three environments that
 have engines; engines are the fake of autonomy_support (`engine._http`), the pull request goes through a recording `gitops.open_pr`,
 `gh` through the replaceable `autonomycmd.gh(args) -> str`, the run store through `runs.open_store` (see autonomy_support's header)."""
 import json

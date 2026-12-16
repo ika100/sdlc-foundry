@@ -92,9 +92,9 @@ shapes:
     status: stable
     adr: [2, 3, 4, 5]
 
-  - id: gitops-app
+  - id: system
     plugin: system
-    template: gitops-app
+    template: system
     deployable: false
     test_globs: ["tests/**/*"]   # where `cplat spec trace` looks for AC ids (ADR-026)
     ci_checks: ["quality (render-check + kustomize build + kubeconform + labels)", "security (detect-secrets)", "ci-extra"]   # required on main by new-service (spec 054)
@@ -104,9 +104,10 @@ shapes:
         environments: ["environments/**", "apps/**", "base/**"]
     library: false
     detection:
-      copier_src: templates/gitops-app
+      copier_src: templates/system
       sniff:
         - "applications/*/applicationset.yaml"
+    formerly: {ids: [gitops-app], copier_src: [templates/gitops-app]}   # spec 248: read as `system` when found in a repo
     default_stack:
       kind: kustomize+argocd
     status: stable

@@ -65,7 +65,7 @@ def state_with(items):
     for i in items:
         i["group"] = nextstate.GROUP_OF[i["kind"]]
         i["what"] = nextstate.what(i)
-    return {"repo": SLUG, "shape": "gitops-app", "system": "shop", "items": items, "running": [], "slots": None, "parked": 0,
+    return {"repo": SLUG, "shape": "system", "system": "shop", "items": items, "running": [], "slots": None, "parked": 0,
             "channels": None, "estimates": {}, "abandoned": False, "build": None, "unavailable": []}
 
 

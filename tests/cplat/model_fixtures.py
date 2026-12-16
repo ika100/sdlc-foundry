@@ -1,6 +1,6 @@
 """Shared helpers of the spec 113 acceptance tests (not a test module, never collected).
 
-Builds a gitops-app checkout by hand (no copier, no render): `applications/<app>/system.yaml` (5.0) and the image pins in
+Builds a system repo checkout by hand (no copier, no render): `applications/<app>/system.yaml` (5.0) and the image pins in
 `overlays/<env>/<service>/kustomization.yaml`. `model` / `modelcmd` do not exist before the feature, so they are imported inside
 the tests (through `model()`), never at module level: a missing module fails the test, it does not break collection."""
 import copy

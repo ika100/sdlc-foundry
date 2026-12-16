@@ -1,7 +1,7 @@
 """Spec 091 acceptance tests, `cplat ship deploy` with smoke in dev: AC-091.6 to AC-091.9, AC-091.11, AC-091.12, AC-091.14 and
 AC-091.15 as the user sees them (output lines, exit code, ship state, run record, filed issue).
 
-Seams: `ship.gh` / `ship.sleep` / `ship.now` and kubectl as in test_ship_checks, `smoke.gh` (gitops-app contents), `smoke.sleep`,
+Seams: `ship.gh` / `ship.sleep` / `ship.now` and kubectl as in test_ship_checks, `smoke.gh` (system repo contents), `smoke.sleep`,
 `smoke.reachable`, `smoke.run_recipe` and a fake `devbox` on PATH, and the autoissue fake tracker. `smoke` is only imported
 inside the tests: it does not exist yet. Contract: design.md "Deploy output"."""
 import dataclasses
@@ -290,7 +290,7 @@ def test_a_repo_not_linked_to_a_gitops_app_is_not_run_ac_091_11(world, capsys, g
     st.update(phase="deploy", merge_sha=SHA)
     ship.save_state(world.repo, st)
     assert world.deploy(context=None) == 0
-    assert_not_run(world, capsys, "the repo is not linked to a gitops-app")
+    assert_not_run(world, capsys, "the repo is not linked to a system repo")
 
 
 def test_not_run_never_counts_as_passed_in_the_row_ac_091_15(world, capsys):  # AC-091.15

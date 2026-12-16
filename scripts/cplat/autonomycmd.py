@@ -41,7 +41,7 @@ def gh(args: list[str]) -> str:
 
 def _common() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(add_help=False)
-    p.add_argument("--repo-dir", default=".", help="the gitops-app repo (default: current directory)")
+    p.add_argument("--repo-dir", default=".", help="the system repo (default: current directory)")
     p.add_argument("--system", help="system name when the repo has several")
     p.add_argument("--json", action="store_true")
     return p

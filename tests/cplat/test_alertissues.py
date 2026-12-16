@@ -110,7 +110,7 @@ def test_the_same_alert_in_two_environments_is_two_issues_with_env_labels(tr):
     ["service shop-batch has no repo in services.yaml"],
 ])
 def test_an_unmapped_alert_is_filed_in_the_gitops_repo_and_the_body_says_why(tr, notes):
-    """AC-092.8: no services.yaml entry, or an entry without repo: the issue goes to the gitops-app repo and names the unmapped values."""
+    """AC-092.8: no services.yaml entry, or an entry without repo: the issue goes to the system repo and names the unmapped values."""
     run(tr, [mkalert(repo=None, service="billing", unmapped=notes)], repos=[GITOPS])
     ((_, repo, title, body, labels),) = tr.created()
     assert repo == GITOPS and title.startswith("[auto] [alert] HighErrorRate: billing in prod")
@@ -124,7 +124,7 @@ def test_an_unmapped_alert_is_filed_in_the_gitops_repo_and_the_body_says_why(tr,
 
 @pytest.mark.parametrize("reason", ["GitHub refused: HTTP 403: Resource not accessible by personal access token", "GitHub refused: HTTP 404: Not Found"])
 def test_a_repo_the_credential_cannot_write_to_gets_the_issue_in_the_gitops_repo(tr, reason):
-    """AC-092.9: the issue is filed in the gitops-app repo instead, names the intended repo and the reason, and the run ends red."""
+    """AC-092.9: the issue is filed in the system repo instead, names the intended repo and the reason, and the run ends red."""
     tr.raises[API] = reason
     res = run(tr, [mkalert()])
     assert [c[1] for c in tr.created()] == [GITOPS]

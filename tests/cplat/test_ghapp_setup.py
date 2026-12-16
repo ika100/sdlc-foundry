@@ -354,7 +354,7 @@ def test_setup_runs_only_in_a_gitops_app_or_cluster_repo(tmp_path, monkeypatch, 
     capsys.readouterr()
     code = ghapp.main(["setup", "--repo-dir", str(plain)])
     err = capsys.readouterr().err
-    assert code == 2 and "cplat platform app setup runs in a gitops-app or cluster repo" in err
+    assert code == 2 and "cplat platform app setup runs in a system repo or cluster repo" in err
     assert w.browser == []
 
 

@@ -1,6 +1,6 @@
 """`cplat system release` — release every component of a system with unreleased changes in one call (spec 237, ADR-082).
 
-Run in the gitops-app repo (`--repo DIR`, default `.`). It prints one line per component of the system (`release <c>: <previous> ->
+Run in the system repo (`--repo DIR`, default `.`). It prints one line per component of the system (`release <c>: <previous> ->
 <version> on <commit>` or `skip <c>: <reason>`), then starts one detached driver (`release --loop`, hidden, `sysrelease_driver`) and
 prints `driver:` and `next:`. The state `<git dir>/cplat-system-release.json` is written by this start call only; the progress file
 `<git dir>/cplat-system-release-driver.json` only by the driver. Neither is committed. `spawn` and `alive` are the seams tests replace,
@@ -38,7 +38,7 @@ from core import PlatformError
 STATE_FILE = "cplat-system-release.json"
 PROGRESS_FILE = "cplat-system-release-driver.json"
 LOCK_FILE = "cplat-system-release.lock"
-NOT_GITOPS = "cplat system release runs in a gitops-app repo; release this component with /component:release"
+NOT_GITOPS = "cplat system release runs in a system repo; release this component with /component:release"
 NEXT_LINE = "next: cplat system release wait"
 NO_NEXT = ("nothing new since", "is already released as")
 
@@ -166,7 +166,7 @@ def _plan(gitops: Path, comp: object) -> tuple[str, dict | None]:
 def start(gitops: Path, system: str | None = None) -> tuple[int, list[str]]:
     """The start call: (exit code, output lines)."""
     gitops = Path(gitops)
-    if shapecmd.route(gitops)["shape"] != "gitops-app":
+    if shapecmd.route(gitops)["shape"] != "system":
         return 1, [NOT_GITOPS]
     with _locked(gitops):
         st = load_state(gitops)

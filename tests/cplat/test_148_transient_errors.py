@@ -189,7 +189,7 @@ def resolving(monkeypatch):
 
 def test_resume_publishes_a_local_repo_that_never_reached_github_ac_148_3(tmp_path, monkeypatch, resolving):  # AC-148.3
     out = tmp_path / "out"
-    _local_repo(out, "shop-gitops", "gitops-app")
+    _local_repo(out, "shop-gitops", "system")
     monkeypatch.setattr(newapp, "_published", lambda slug: False)
     req = newapp.resolve([_manifest(tmp_path), "--org", "acme", "--dir", str(out), "--resume"])
     gitops = req["entries"][0]
@@ -199,7 +199,7 @@ def test_resume_publishes_a_local_repo_that_never_reached_github_ac_148_3(tmp_pa
 
 def test_resume_skips_a_repo_that_is_on_github_with_a_commit_ac_148_3(tmp_path, monkeypatch, resolving):  # AC-148.3
     out = tmp_path / "out"
-    _local_repo(out, "shop-gitops", "gitops-app")
+    _local_repo(out, "shop-gitops", "system")
     monkeypatch.setattr(newapp, "_published", lambda slug: True)
     req = newapp.resolve([_manifest(tmp_path), "--org", "acme", "--dir", str(out), "--resume"])
     assert req["entries"][0]["req"] is None and not req["entries"][0]["publish"]

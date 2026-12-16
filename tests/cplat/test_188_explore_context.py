@@ -183,7 +183,7 @@ def test_a_gitops_app_repo_adds_components_resources_and_apis_ac_188_2(tmp_path,
     gitops(root)
     fake_gh(tmp_path, monkeypatch, issues=[])
     data = ok(capsys, root, "zebra")
-    assert data["shape"] == "gitops-app" and data["system"] == "shop"
+    assert data["shape"] == "system" and data["system"] == "shop"
     assert data["components"] == [{"name": "api", "type": "service", "lang": "python"},
                                   {"name": "web", "type": "website", "lang": "typescript"}]
     assert data["resources"] == [{"name": "db", "type": "database"}]

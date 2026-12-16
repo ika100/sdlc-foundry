@@ -1,6 +1,6 @@
 """Shared helpers of the spec 109 acceptance tests (not a test module, never collected).
 
-Builds a component repo with real git history and tags, an optional gitops-app checkout (system.yaml + overlay pins, through
+Builds a component repo with real git history and tags, an optional system repo checkout (system.yaml + overlay pins, through
 `model_fixtures.write_app`), and a fake of the `gh` seam of `spec_chain_remote` (design: "Remote module API"). The new modules
 (`spec_chain`, `spec_chain_remote`) are imported inside the tests, never at module level, so a missing module fails the test and
 collection still succeeds.
@@ -164,7 +164,7 @@ def build_world(tmp_path: Path, *, status="done", tracks=(164,), shape="service-
 
 def build_gitops(w: World, pins: dict, *, environments=ENVS, component="shop-api", repo=SLUG, name="shop-gitops",
                  origin=f"https://github.com/{APP_SLUG}.git") -> Path:
-    """A gitops-app checkout beside the component repo (the clone layout the platform uses): applications/shop/system.yaml and
+    """A system repo checkout beside the component repo (the clone layout the platform uses): applications/shop/system.yaml and
     overlays/<env>/<component>/kustomization.yaml pins. `pins` maps env -> tag."""
     gdir = w.parent / name
     gdir.mkdir(parents=True)
@@ -187,7 +187,7 @@ WRITE_FLAGS = {"-f", "-F", "--field", "--raw-field", "--input"}
 
 class FakeGh:
     """Replaces the `gh` and `which` seams of spec_chain_remote. Answers like gh does (state OPEN/CLOSED, contents API of a
-    gitops-app checkout) and records every call, so a test can prove which calls were made and that they were all reads."""
+    system repo checkout) and records every call, so a test can prove which calls were made and that they were all reads."""
 
     def __init__(self, *, installed=True, authed=True, reachable=True, probe_timeout=False, issues=None, prs=None, repos=None):
         self.installed, self.authed, self.reachable, self.probe_timeout = installed, authed, reachable, probe_timeout

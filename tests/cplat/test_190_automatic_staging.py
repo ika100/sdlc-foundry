@@ -1,7 +1,7 @@
 """Spec 190, AC-190.4: automatic staging (`promote: after-dev-smoke`, spec 093) skips on an environment limit in the system spec.
 
 Seams: the staging deploy world of test_staging_093_ship (component ship, `staging.decide` over `gh api`) and the joint system ship of
-test_144_joint_pr (local gitops clone). The limit is read from `docs/specs/<dir>/spec.md` of the gitops-app; nothing here imports
+test_144_joint_pr (local gitops clone). The limit is read from `docs/specs/<dir>/spec.md` of the system repo; nothing here imports
 `envlimit`, so only the missing behaviour fails these tests."""
 import re
 
@@ -57,7 +57,7 @@ def spec_text(**kw):
 
 
 class LimitApi(Api):
-    """The gitops-app's docs/specs for `staging.decide`: a listing of the spec folders and each spec.md (raw)."""
+    """The system repo's docs/specs for `staging.decide`: a listing of the spec folders and each spec.md (raw)."""
 
     def __init__(self, components, top, specs: dict):
         super().__init__(components, top)

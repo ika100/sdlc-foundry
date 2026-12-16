@@ -1115,7 +1115,7 @@ def test_nack_comes_next_to_the_other_operators_ac_119_22(tmp_path):  # AC-119.2
 
 def test_the_cluster_repo_copy_of_the_renderer_knows_nack_ac_119_22(tmp_path):  # AC-119.22
     from system_fixtures import ROOT
-    for path in ("templates/gitops-app/scripts/render.py", "templates/cluster-gitops/scripts/system_render.py"):
+    for path in ("templates/system/scripts/render.py", "templates/cluster-gitops/scripts/system_render.py"):
         text = (ROOT / path).read_text()
         assert '"nack"' in text and re.search(r"\bstreams\.jetstream\.nats\.io\b", text), path  # a CRD name, matched as a word
 

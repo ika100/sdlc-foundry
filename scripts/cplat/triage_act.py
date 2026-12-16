@@ -95,7 +95,7 @@ def _next(done: list[dict], entries: dict) -> list[dict]:
     for spec_id, nums in new.items():
         num = view._number(spec_id)
         out.append({"kind": f"approve spec {num} (you)", "who": "you", "numbers": sorted(nums), "command": f"/component:spec approve {num}"})
-    explorer = "/system:explore" if _shape() == "gitops-app" else "/component:explore"
+    explorer = "/system:explore" if _shape() == "system" else "/component:explore"
     for d, _ in rows:
         if d["class"] == "needs-exploring":
             out.append({"kind": f"explore #{d['number']} (you)", "who": "you", "numbers": [d["number"]],

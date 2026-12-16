@@ -128,7 +128,7 @@ def check_kube_envs(repo: Path) -> list[dict]:
         envs = [e.name for e in model.load_dir(gitops.find_app(repo, None)).environments]
         ctx = settings.kube_context(repo)[0] or run(["kubectl", "config", "current-context"], check=False).stdout.strip()
         known = _contexts() if ctx else set()
-    except Exception:  # noqa: BLE001  (not a gitops-app repo, or an unreadable settings file: nothing to report)
+    except Exception:  # noqa: BLE001  (not a system repo, or an unreadable settings file: nothing to report)
         return []
     out = []
     for env in envs:
@@ -619,7 +619,7 @@ def _models(repo: Path) -> list:
 
 
 def check_addons(repo: Path) -> list[dict]:
-    """A gitops-app repo that declares the lgtm dev stack needs its cluster-side parts in the cluster the user is pointed at.
+    """A system repo that declares the lgtm dev stack needs its cluster-side parts in the cluster the user is pointed at.
 
     The database operator is `check_operators`' row.
     """
@@ -638,7 +638,7 @@ def check_addons(repo: Path) -> list[dict]:
 def _operators() -> dict:
     """OPERATORS of the platform's render.py (the expected operator versions)."""
     import importlib.util
-    path = PLATFORM_ROOT / "templates" / "gitops-app" / "scripts" / "render.py"
+    path = PLATFORM_ROOT / "templates" / "system" / "scripts" / "render.py"
     spec = importlib.util.spec_from_file_location("cplat_doctor_render", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -681,7 +681,7 @@ def _property_operators_answer(repo: Path) -> str:
 def _lgtm_operator() -> dict:
     """LGTM is not a chart: its row is the pinned image of the `lgtm` Deployment (selector `app=lgtm`)."""
     import importlib.util
-    path = PLATFORM_ROOT / "templates" / "gitops-app" / "scripts" / "render.py"
+    path = PLATFORM_ROOT / "templates" / "system" / "scripts" / "render.py"
     spec = importlib.util.spec_from_file_location("cplat_doctor_render", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -699,7 +699,7 @@ def _lgtm_entry(image: str | None) -> dict | None:
 def _nats_expected() -> tuple[str, dict]:
     """NATS_CHART's chart version and NATS_IMAGES of the platform's render.py."""
     import importlib.util
-    path = PLATFORM_ROOT / "templates" / "gitops-app" / "scripts" / "render.py"
+    path = PLATFORM_ROOT / "templates" / "system" / "scripts" / "render.py"
     spec = importlib.util.spec_from_file_location("cplat_doctor_render", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -976,7 +976,7 @@ def check_policies(repo: Path) -> list[dict]:
 
 
 def check_gitops_token(repo: Path) -> list[dict]:
-    """Spec 077: a repo linked to a gitops-app needs GITOPS_TOKEN, or dev is never pinned."""
+    """Spec 077: a repo linked to a system repo needs GITOPS_TOKEN, or dev is never pinned."""
     import ship
     if not (repo / ".platform-app.yml").is_file() or not shutil.which("gh"):
         return []
@@ -991,7 +991,7 @@ SERVICE_REPOS_TOKEN_FIX = ("create a fine-grained token with Contents: read on e
 
 
 def check_service_repos_token(repo: Path) -> list[dict]:
-    """Spec 098: a gitops-app needs SERVICE_REPOS_READ_TOKEN to check PRs that carry a Service-ref marker. Warns only."""
+    """Spec 098: a system repo needs SERVICE_REPOS_READ_TOKEN to check PRs that carry a Service-ref marker. Warns only."""
     import secret_needs
     import ship
     name = "secret SERVICE_REPOS_READ_TOKEN"

@@ -101,6 +101,8 @@ def load(path: Path, root: Path | None = None) -> tuple[dict, str]:
         raise BrokenSpec(path.parent, rel, line, f"front matter is not valid YAML: {problem}", hint) from None
     if not isinstance(meta, dict):
         raise BrokenSpec(path.parent, rel, 1, "front matter is not a mapping of keys to values", FENCE_HINT)
+    if isinstance(meta.get("shape"), str):
+        meta["shape"] = core.registry.canonical(meta["shape"])   # spec 248: a spec of a system repo may still use the formerly named gitops-app
     return meta, m.group(2)
 
 
@@ -495,7 +497,7 @@ GITOPS_ORDERS = ("before-merge", "after-release")
 
 
 def _gitops_task_errors(spec: Spec, t: dict) -> list[str]:
-    """Spec 076: a task with `repo:` changes a linked gitops-app repo; ship opens and merges it around the deploy."""
+    """Spec 076: a task with `repo:` changes a linked system repo; ship opens and merges it around the deploy."""
     tid, errs = t.get("id", "<no id>"), []
     if t.get("order") not in GITOPS_ORDERS:
         errs.append(f"task {tid}: a gitops task needs order: {' | '.join(GITOPS_ORDERS)}")
@@ -507,7 +509,7 @@ def _gitops_task_errors(spec: Spec, t: dict) -> list[str]:
     link = spec.dir.parents[2] / ".platform-app.yml"
     linked = re.findall(r"^\s*-\s*([^\s#]+/[^\s#]+)", link.read_text(), re.M) if link.is_file() else []
     if t["repo"] not in linked:
-        errs.append(f"task {tid}: repo {t['repo']} is not a gitops-app of this repo (.platform-app.yml lists: "
+        errs.append(f"task {tid}: repo {t['repo']} is not a system repo of this repo (.platform-app.yml lists: "
                     f"{', '.join(linked) or 'none'})")
     return errs
 
@@ -1113,7 +1115,7 @@ def resource_env(app_root: Path, addon: str) -> list[str]:
     """Env variables a resource gives a component that uses it: the TYPES contract of render.py for the resource's type
     (spec 115, ADR-057); a 5.0 render.py still holds it in its ADDONS table under the resource's name (ADR-020)."""
     rtype = _resource_type(app_root, addon)
-    for render in (app_root / "scripts" / "render.py", core.PLATFORM_ROOT / "templates" / "gitops-app" / "scripts" / "render.py"):
+    for render in (app_root / "scripts" / "render.py", core.PLATFORM_ROOT / "templates" / "system" / "scripts" / "render.py"):
         if not render.is_file():
             continue
         text = render.read_text()
@@ -1133,7 +1135,7 @@ def provided_by_system(app_root: Path, repos: list[dict], repo_id: str) -> list[
     """
     lines = []
     for entry in repos:
-        if entry.get("shape") != "gitops-app":
+        if entry.get("shape") != "system":
             continue
         for op in entry.get("gitops") or []:
             if not isinstance(op, dict):
@@ -1158,11 +1160,11 @@ def provided_by_system(app_root: Path, repos: list[dict], repo_id: str) -> list[
 def slice_from_plan(plan_path: Path, repo_id: str) -> dict:
     """This repo's part of a system plan (ADR-026): title, priority, parent and the System context section.
 
-    The plan lives in the gitops-app repo (docs/plan/<spec_id>.md); its spec next to it in docs/specs/<spec_id>/.
+    The plan lives in the system repo (docs/plan/<spec_id>.md); its spec next to it in docs/specs/<spec_id>/.
     Plans written before ADR-026 have no `spec:`; their `arguments` prompt is then the whole context.
     """
     if not plan_path.is_file():
-        raise PlatformError(f"no such plan: {plan_path}", hint="pass the path to docs/plan/<id>.md in the gitops-app repo")
+        raise PlatformError(f"no such plan: {plan_path}", hint="pass the path to docs/plan/<id>.md in the system repo")
     meta, body = load(plan_path)
     repo = next((r for r in meta.get("repos") or [] if r.get("id") == repo_id), None)
     if repo is None:
@@ -1274,7 +1276,7 @@ def set_status(spec: Spec, status: str, reason: str | None, *, unverified: bool 
         allowed = ", ".join(sorted(TRANSITIONS.get(spec.status, set()))) or "none"
         raise PlatformError(f"{spec.id}: '{spec.status}' -> '{status}' is not allowed (allowed: {allowed})",
                             hint="draft -> approved goes through `cplat spec approve`")
-    if status == "done" and spec.meta.get("shape") != "gitops-app":   # spec 068: done means verified
+    if status == "done" and spec.meta.get("shape") != "system":   # spec 068: done means verified
         result = verification_result(spec)
         if result != "pass" and not unverified:
             why = "has no verification.md" if result is None else "verification.md does not say **Result:** pass"
@@ -1344,9 +1346,9 @@ def _set_done_in_text(text: str, task_id: str) -> str | None:
 # ---------------- list / index ----------------
 
 def next_step(spec: Spec) -> str:
-    """The command that moves this spec on. Product specs (gitops-app) use /system:*, with the plan in docs/plan/<id>.md."""
+    """The command that moves this spec on. Product specs (system repo) use /system:*, with the plan in docs/plan/<id>.md."""
     n = spec.number
-    product = spec.meta.get("shape") == "gitops-app"
+    product = spec.meta.get("shape") == "system"
     prefix = "/system" if product else "/component"
     planned = (spec.dir.parents[2] / "docs" / "plan" / f"{spec.id}.md").is_file() if product else bool(spec.plan)
     if spec.status == "draft":
@@ -1423,7 +1425,7 @@ def _criteria(root: Path, spec: Spec, shape: str | None) -> list[dict]:
 
 def _slices(root: Path, spec: Spec) -> list[dict]:
     plan = root / "docs" / "plan" / f"{spec.id}.md"
-    if spec.meta.get("shape") != "gitops-app" or not plan.is_file():
+    if spec.meta.get("shape") != "system" or not plan.is_file():
         return []
     meta, _ = load(plan)
     return [{"repo": str(r.get("repo") or r.get("id")), "spec": str(r.get("spec") or spec.id),
@@ -1452,7 +1454,7 @@ def detail(root: Path, spec: Spec, shape: str | None) -> dict:
     """`summary` plus what a spec panel shows (spec 122): criteria with tests and verdicts, questions, check, slices."""
     own = spec_shape(spec, shape)
     errors = check(spec, shape=shape)
-    return {**summary(root, spec), "level": "system" if spec.meta.get("shape") == "gitops-app" else "component",
+    return {**summary(root, spec), "level": "system" if spec.meta.get("shape") == "system" else "component",
             "parent": spec.meta.get("parent"), "criteria": _criteria(root, spec, own),
             "questions": [_question(q) for q in spec.open_questions()],
             "assumption_list": spec.assumptions(), "assumptions_revised": len(spec.assumptions(revised=True)),
@@ -1626,14 +1628,14 @@ def migrate(root: Path, shape: str | None, write: bool) -> list[str]:
 def ci_problems(root: Path) -> list[tuple[Spec, str]]:
     """Everything `check` reports, plus untraced criteria of specs that are being built or done.
 
-    Product specs (gitops-app) are not traced here: their criteria are implemented and tested in the component repos.
+    Product specs (system repo) are not traced here: their criteria are implemented and tested in the component repos.
     """
     shape = repo_shape(root)
     out: list[tuple[Spec, str]] = []
     for s in all_specs(root):
         out += [(s, e) for e in check(s, shape=shape)]
         own_shape = spec_shape(s, shape)
-        if s.status in {"building", "done"} and own_shape != "gitops-app":
+        if s.status in {"building", "done"} and own_shape != "system":
             out += [(s, f"{ac} is not named by any test") for ac, files in trace(root, s, repo_test_globs(root, own_shape)).items() if not files]
             out += [(s, f"{ac} smoke: no smoke-tagged test") for ac, files in _smoke_traced(root, s, own_shape).items() if not files]
     return out
@@ -1695,7 +1697,7 @@ def main(argv: list[str]) -> int:
     p = sub.add_parser("new", help="create docs/specs/<NNN>-<slug>/spec.md (draft)")
     p.add_argument("title", nargs="*")
     p.add_argument("--from-plan", nargs=2, metavar=("PLAN", "REPO_ID"),
-                   help="this repo's slice of a product plan (docs/plan/<id>.md in the gitops-app repo)")
+                   help="this repo's slice of a product plan (docs/plan/<id>.md in the system repo)")
     p.add_argument("--priority", type=str.upper, choices=sorted(PRIORITIES), help="the level; recorded as given by you (spec 196)")
     p.add_argument("--tracks", nargs="*", action="extend", default=None, help="issue numbers; words after them are the title")
     p.add_argument("--take-over", action="store_true", help="move a claim on a tracked issue to this spec (spec 082)")

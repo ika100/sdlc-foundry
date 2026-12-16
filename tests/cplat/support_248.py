@@ -1,12 +1,12 @@
 """Shared helpers of the spec 248 acceptance tests (not a test module, never collected).
 
 Contract: docs/specs/248-.../design.md ("Contract"). Every component belongs to one system, a repo holds one system, and the
-template and shape `gitops-app` are called `system`. Fixtures build system repos and component repos by hand (a `system.yaml`
+template and shape `system` are called `system`. Fixtures build system repos and component repos by hand (a `system.yaml`
 per system, a `.copier-answers.yml`, a git history), and fake GitHub at the seams the contract names: `systemrepo.gh` (a
 GitHub that serves system repos and their permissions), `systemrepo.clone`, `compose.gh`, `newsvc.run` and `gitops._create_pr`.
 The new modules (`systemrepo`, `splitsteps`) are imported inside the tests, never at module level, so a missing module fails
 the test and never breaks collection. The renderer is the template's, whichever folder it is in (`templates/system` after the
-rename, `templates/gitops-app` before), so a test reaches its behaviour and does not stop at a missing folder."""
+rename, `templates/system` before), so a test reaches its behaviour and does not stop at a missing folder."""
 import base64
 import contextlib
 import copy
@@ -26,7 +26,7 @@ SLUG = f"{ORG}/shop-gitops"
 SERVICE_SLUG = f"{ORG}/shop-api"
 SERVER = "https://github.com"
 SYSTEM_TEMPLATE = ROOT / "templates" / "system"
-OLD_TEMPLATE = ROOT / "templates" / "gitops-app"
+OLD_TEMPLATE = ROOT / "templates" / "system"
 RENDERERS = [SYSTEM_TEMPLATE / "scripts" / "render.py", OLD_TEMPLATE / "scripts" / "render.py"]
 GUIDE = "https://github.com/ika100/sdlc-foundry/blob/main/docs/CLUSTERS.md#splitting-a-repo-with-several-systems"
 NOTHING = "nothing to deploy"

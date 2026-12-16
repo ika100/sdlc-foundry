@@ -313,7 +313,7 @@ def system_clones(repo: Path, ids: list[str]) -> list[str]:
     import appship_sched as sched
     import appship_state as astate
     return [str(sched.clone_path(repo, r["id"]).absolute()) for sid in ids for r in astate.plan_repos(repo, sid)
-            if r.get("shape") != "gitops-app"]
+            if r.get("shape") != "system"]
 
 
 def allowlist_block(allow: list[str], deny: list[str], not_allowed: list[str] | tuple[str, ...] = ()) -> str:

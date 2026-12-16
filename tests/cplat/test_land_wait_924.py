@@ -65,7 +65,7 @@ def test_a_running_land_is_a_cplat_wait_the_stop_hook_sees(j):  # noqa: F811
         seen.extend(waits.live(repo))
         return 0, ["landed"]
     j.mp.setattr(appship_joint, "land", fake_land)
-    j.mp.chdir(j.gitops)                                            # the session runs land in the gitops-app checkout
+    j.mp.chdir(j.gitops)                                            # the session runs land in the system repo checkout
     assert j.app("land").rc == 0
     assert "cplat system ship land" in seen  # interface: the wait's command name the Stop hook reports
 

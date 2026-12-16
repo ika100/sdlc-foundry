@@ -5,7 +5,7 @@
 """Pin check (spec 121, AC-121.2, ADR-069): every image and chart the platform ships comes from the versions table.
 
 Four parts: (1) every row of `versions_table()` is exact (images `<repo>:<tag>@sha256:<64 hex>`, charts and manifests exact versions,
-no floating tag); (2) a coverage render (a temporary gitops-app with every resource type, backups, `ui: lgtm`, `policy: enforce`, a cpu
+no floating tag); (2) a coverage render (a temporary system repo with every resource type, backups, `ui: lgtm`, `policy: enforce`, a cpu
 and a queue `scale`, `resource_metrics: install`, `property_operators: install`) whose every image, `repository`+`tag` pair and Argo
 chart source must equal a row; (3) the cluster scripts of both templates: every image reference, chart `version:` and `*_VERSION` default; (4) the test tools: the cplat suite command of `.github/workflows/ci.yml`, `scripts/ci-local.sh` and
 `devbox.json` installs them only with `--with-requirements requirements-test.txt` (spec 127), whose every requirement is `==`.
@@ -26,8 +26,8 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parent.parent
-RENDER = "templates/gitops-app/scripts/render.py"
-SCRIPT_FILES = ["templates/gitops-app/scripts/local-cluster.sh", "templates/gitops-app/scripts/bootstrap.sh",
+RENDER = "templates/system/scripts/render.py"
+SCRIPT_FILES = ["templates/system/scripts/local-cluster.sh", "templates/system/scripts/bootstrap.sh",
                 "templates/cluster-gitops/scripts/local-cluster.sh", "templates/cluster-gitops/scripts/bootstrap.sh",
                 "templates/cluster-gitops/scripts/cluster-up.sh"]
 # the script variables whose default is a row of the table
@@ -162,7 +162,7 @@ COVERAGE = {
 
 
 def coverage_render(render: Path, rows: list[dict]) -> None:
-    """Part 2: render everything in a temporary gitops-app and hold every reference to the table."""
+    """Part 2: render everything in a temporary system repo and hold every reference to the table."""
     global checked
     images = {f"{r['ref']}@{r['digest']}" for r in rows if r["kind"] == "image"}
     charts = {r["ref"]: r["version"] for r in rows if r["kind"] == "chart"}

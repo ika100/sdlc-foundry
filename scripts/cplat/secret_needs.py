@@ -58,9 +58,9 @@ def is_needed(name: str, repo: Path, host: str, slug: str | None = None) -> bool
         owner = slug.split("/", 1)[0] if slug and "/" in slug else ""
         return bool(doctor_packages.private_package_sources(repo, owner))
     if name == "SERVICE_REPOS_READ_TOKEN":
-        return shape(repo) == "gitops-app"
+        return shape(repo) == "system"
     if name == "ALERTS_TOKEN":
-        return shape(repo) == "gitops-app" and _alerts_polled(repo)
+        return shape(repo) == "system" and _alerts_polled(repo)
     if name == "SYSTEMS_TOKEN":
         return shape(repo) == "cluster-gitops"
     if name == "CI_RUNNER":

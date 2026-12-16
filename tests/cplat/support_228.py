@@ -1,6 +1,6 @@
 """Shared helpers of the spec 228 acceptance tests (not a test module, never collected).
 
-Contract: docs/specs/228-external-components-set-namespace-and/design.md "Contract". The gitops-app renderer runs as a script in a
+Contract: docs/specs/228-external-components-set-namespace-and/design.md "Contract". The system repo renderer runs as a script in a
 hand-built checkout (system_fixtures.render); output is compared as parsed YAML, never as text. Everything the feature adds is
 reached inside the test body, so a missing key or line fails the test and never breaks collection."""
 import copy

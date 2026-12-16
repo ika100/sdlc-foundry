@@ -68,7 +68,7 @@ def chain(cmd: str) -> list[str]:
 
 
 def _real(name: str, scripts: dict[str, str], seen: tuple = ()) -> str:
-    """A recipe that is only `devbox run X` is the gate X (gitops-app: quality = validate). `ci-extra` stays itself."""
+    """A recipe that is only `devbox run X` is the gate X (system repo: quality = validate). `ci-extra` stays itself."""
     if name == CI_EXTRA:
         return name
     m = re.fullmatch(r"devbox run ([\w-]+)", scripts.get(name, "").strip())

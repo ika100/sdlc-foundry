@@ -1,7 +1,7 @@
 """Spec 114 acceptance tests: the commands that edit a system or create repos
 (AC-114.28, .29, .33, .34, .35, .36 and the command parts of AC-114.23 and AC-114.58).
 
-Contract: design.md "Command arguments that change". Everything runs through `cplat.main` on hand-built gitops-app checkouts (real
+Contract: design.md "Command arguments that change". Everything runs through `cplat.main` on hand-built system repo checkouts (real
 render.py of the template, `gh` and the registry faked, nothing reaches GitHub)."""
 import json
 import shutil
@@ -41,7 +41,7 @@ def render_check(repo):
     return subprocess.run([sys.executable, "scripts/render.py", "--check"], cwd=repo, capture_output=True, text=True)
 
 
-# ---------------- a gitops-app to compose into ----------------
+# ---------------- a system repo to compose into ----------------
 
 @pytest.fixture()
 def gitops5(tmp_path, monkeypatch):

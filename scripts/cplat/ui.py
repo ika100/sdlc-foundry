@@ -3,7 +3,7 @@
   cplat ui [--repo-dir DIR] [--port N] [--no-open] [--no-notify]
   cplat ui notify …                    the notifier (notify.py): `--loop` or `--once`
 
-Finds `applications/<system>/system.yaml` in the gitops-app clone, serves the console on 127.0.0.1 (a free port unless
+Finds `applications/<system>/system.yaml` in the system repo clone, serves the console on 127.0.0.1 (a free port unless
 `--port`), prints the URL and opens it. SIGINT, SIGTERM or `POST /api/shutdown` stop it; running actions are listed and a
 confirmation comes first (AC-122.46)."""
 from __future__ import annotations
@@ -27,7 +27,7 @@ CPLAT = Path(__file__).resolve().with_name("cplat.py")
 
 
 def find_system(repo: Path) -> str | None:
-    """The system name of the gitops-app clone, or None when it has no `applications/<system>/system.yaml`."""
+    """The system name of the system repo clone, or None when it has no `applications/<system>/system.yaml`."""
     try:
         return gitops.find_app(repo).name
     except (core.PlatformError, model.NotMigrated):
@@ -85,7 +85,7 @@ def main(argv: list[str]) -> int:
         import notify   # task 20; imported only when asked for
         return notify.main(argv[1:])
     ap = argparse.ArgumentParser(prog="cplat ui", description=__doc__.splitlines()[0])
-    ap.add_argument("--repo-dir", default=".", help="the gitops-app clone (default: the current directory)")
+    ap.add_argument("--repo-dir", default=".", help="the system repo clone (default: the current directory)")
     ap.add_argument("--port", type=int, default=0, help="port on 127.0.0.1 (default: a free one)")
     ap.add_argument("--no-open", action="store_true", help="do not open the browser")
     ap.add_argument("--no-notify", action="store_true", help="do not start the notifier")
@@ -94,7 +94,7 @@ def main(argv: list[str]) -> int:
     system = find_system(repo)
     if system is None:
         print(f"ERROR: no applications/<system>/system.yaml in {repo}", file=sys.stderr)
-        print("  fix: run it inside a gitops-app clone, or pass --repo-dir <clone>", file=sys.stderr)
+        print("  fix: run it inside a system repo clone, or pass --repo-dir <clone>", file=sys.stderr)
         return 1
 
     import runs

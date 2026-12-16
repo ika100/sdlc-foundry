@@ -357,9 +357,9 @@ def test_the_platform_tooling_knows_the_shape_ac_218_10():  # AC-218.10
     assert SHAPE in buildtests.TEST_FAST and SHAPE in newapp.SHAPE_ORDER and SHAPE in stages._SERVICE_SHAPES
     assert comprelease.next_dev("v1.2.3", SHAPE, Path("/nonexistent")) is None   # the image tag is the version
     for rel in ("scripts/template-image-scan.py", "scripts/bump_template_pins.py", "scripts/sync-template-copies.py",
-                "scripts/template-lint.py", "scripts/ci-local.sh", "templates/gitops-app/scripts/plan.py"):
+                "scripts/template-lint.py", "scripts/ci-local.sh", "templates/system/scripts/plan.py"):
         assert SHAPE in (ROOT / rel).read_text(), rel
-    assert '("service", "csharp")' in (ROOT / "templates" / "gitops-app" / "scripts" / "render.py").read_text()
+    assert '("service", "csharp")' in (ROOT / "templates" / "system" / "scripts" / "render.py").read_text()
 
 
 def test_deps_reads_the_central_versions_and_finds_the_lock_files_ac_218_10(tmp_path):  # AC-218.10

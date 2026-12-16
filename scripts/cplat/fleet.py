@@ -242,7 +242,7 @@ def main(argv: list[str]) -> int:
     except PlatformError:
         runs.finish(rid, "failed")
         raise
-    templates = {s["template"] for s in core.registry.load()}
+    templates = {src.removeprefix("templates/") for s in core.registry.load() for src in core.registry.copier_srcs(s)}   # spec 248: former sources too
     rows: list[dict] = []
     for slug in sorted(entries, key=str.lower):
         row = process(slug, entries[slug], bool(ns.only), target, ns.ref, ns.timeout, ns.dry_run, templates)

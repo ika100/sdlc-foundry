@@ -45,7 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--operators", action=_Key, metavar="WHO", help="owner (a cluster repo installs the operators) | install (the system does)")
     p.add_argument("--observability", action=_Key, metavar="VALUE", help="lgtm|none (sets observability.ui) | off (removes the observability block)")
     p.add_argument("--system", help="system name when the repo has several")
-    p.add_argument("--repo-dir", default=".", help="the gitops-app repo (default: current directory)")
+    p.add_argument("--repo-dir", default=".", help="the system repo (default: current directory)")
     p.add_argument("--pr", action="store_true", help="create branch, commit, push and open a pull request")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--json", action="store_true")

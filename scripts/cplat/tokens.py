@@ -50,7 +50,7 @@ def _gitops_app(repo_dir: Path, holder: str) -> tuple[str | None, str]:
     import ship
     apps = ship.gitops_apps(repo_dir)
     slug = _slug(apps[0]) if apps else None
-    return slug, "" if slug else ".platform-app.yml names no gitops-app"
+    return slug, "" if slug else ".platform-app.yml names no system repo"
 
 
 def _first_component_repo(repo_dir: Path, holder: str) -> tuple[str | None, str]:
@@ -95,7 +95,7 @@ class Secret:
 
 
 SECRETS: dict[str, Secret] = {
-    "GITOPS_TOKEN": Secret("create a fine-grained token with Contents read and write on the gitops-app repo", _gitops_app),
+    "GITOPS_TOKEN": Secret("create a fine-grained token with Contents read and write on the system repo", _gitops_app),
     "SERVICE_REPOS_READ_TOKEN": Secret("create a fine-grained token with Contents: read on every component repo in system.yaml",
                                        _first_component_repo),
     "ALERTS_TOKEN": Secret("create a fine-grained token with Issues: read and write on every component repo in system.yaml",

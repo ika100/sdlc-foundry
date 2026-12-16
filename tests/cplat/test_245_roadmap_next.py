@@ -9,7 +9,7 @@ import spec
 from support_192 import spec_text
 from support_193 import BuildWorld
 
-SHAPE = "gitops-app"
+SHAPE = "system"
 SYSTEM_ROADMAP = "## Now\n\n- **offline-mode**: edit offline\n\n## Later\n\n- **boards**: shared\n"
 
 

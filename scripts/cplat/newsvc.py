@@ -108,8 +108,10 @@ def resolve(argv: list[str]) -> dict:
     if ns.old_app:
         raise PlatformError("`--app` is `--system` in 5.0")
     shapes = {s["id"]: s for s in core.registry.load()}
-    if ns.type_ in shapes:
+    if ns.type_ and (ns.type_ in shapes or core.registry.canonical(ns.type_) != ns.type_):
         t, lang = model.type_lang(ns.type_)
+        if lang == "unknown":   # `system`, `cluster-gitops` and a former id (formerly gitops-app) have no type: not a shape to create here
+            raise PlatformError(f"unknown shape '{ns.type_}'", hint="valid shapes: " + ", ".join(sorted(shapes)))
         raise PlatformError(f"`--type {ns.type_}` is `--type {t} --lang {lang}` in 5.0")
     shape = ns.shape or shape_of_pair(ns.type_, ns.lang)
     if shape not in shapes:
@@ -209,7 +211,7 @@ def plan(req: dict) -> Report:
             r.will_do.append(f"[outward] create {req['visibility'].upper()} GitHub repo {req['org']}/{req['name']} and push")
             if req["entry"]["deployable"]:
                 r.will_do.append("[outward] add topic deployable-service (so it can be added to a system)")
-            if req["shape"] == "gitops-app":
+            if req["shape"] == "system":
                 r.will_do.append("[outward] let pin PRs merge themselves: auto-merge on, Actions may open PRs (spec 062)")
             r.will_do.append("[outward] protect main: require the CI checks " + ", ".join(req["entry"].get("ci_checks") or []) + " (no review requirement)")
         else:
@@ -226,7 +228,7 @@ def _next_steps(req: dict) -> list[str]:
     first = [f"install the plugins this shape needs: {plugincheck.install_hint(gone)}"] if (gone := req.get("_missing_plugins")) else []
     first.append(f"open Claude Code in {req.get('target', n)} (a new session: its .claude/settings.json loads this shape's agents) "
                  "and continue there, not in this session")   # #1340
-    if shape == "gitops-app":
+    if shape == "system":
         return [*first, f"cd {n} && devbox shell", "devbox run quality", "/component:add <component>  (after the components exist)",
                 '/component:spec "<feature>" in the component repo for a feature of one component; /system:spec "<feature>" here for one '
                 'that spans repos or needs a resource (then /system:plan <NNN> and /system:ship <NNN>)   # spec first (spec 140)',
@@ -245,7 +247,7 @@ def protection_cmd(slug: str, checks: list[str]) -> list[str]:
 
 
 def pin_settings_cmds(slug: str) -> list[list[str]]:
-    """Spec 062: the gitops-app's pin-dev workflow opens PRs with GITHUB_TOKEN and lets them merge themselves."""
+    """Spec 062: the system repo's pin-dev workflow opens PRs with GITHUB_TOKEN and lets them merge themselves."""
     return [["gh", "api", "-X", "PATCH", f"repos/{slug}", "-F", "allow_auto_merge=true"],
             ["gh", "api", "-X", "PUT", f"repos/{slug}/actions/permissions/workflow",
              "-f", "default_workflow_permissions=read", "-F", "can_approve_pull_request_reviews=true"]]
@@ -262,7 +264,7 @@ def has_org_secret(slug: str, name: str = "GITOPS_TOKEN") -> bool:
 
 
 def token_step(app: str, services: list[str]) -> str:
-    """Spec 062: the one manual step — a token the services' CI uses to ask the gitops-app to pin dev."""
+    """Spec 062: the one manual step — a token the services' CI uses to ask the system repo to pin dev."""
     sets = (f"gh secret set GITOPS_TOKEN -R {services[0]}" if len(services) == 1 else
             f"for r in {' '.join(s.split('/')[-1] for s in services)}; do gh secret set GITOPS_TOKEN -R {services[0].split('/')[0]}/$r; done")
     return (f"let dev follow main (spec 062): create a fine-grained token at https://github.com/settings/personal-access-tokens/new "
@@ -450,7 +452,7 @@ def execute(req: dict) -> Report:
             r.did.append(f"WARNING: could not protect main ({reason[0]}); private repos on free plans cannot use branch protection. "
                          "Merges still wait for green CI: pin-dev and /component:ship merge only after every check passed (spec 065, ADR-028)")
             r.next_steps.append("protect main by hand when your plan allows it: " + " ".join(shlex.quote(c) for c in protect))
-        if req["shape"] == "gitops-app":
+        if req["shape"] == "system":
             auto, actions = pin_settings_cmds(slug)
             if gh_step(actions, "letting Actions open pull requests").returncode != 0:
                 r.did.append("WARNING: could not let Actions open pull requests (needs admin rights on the repo); pin-dev cannot open pin PRs")
@@ -467,7 +469,7 @@ def execute(req: dict) -> Report:
         r.did.append("skipped GitHub (gh missing)")
         r.next_steps.append("install and log in to gh, then run: " + " && ".join(cmds_if_manual))
     r.undo.append(f"rm -rf {target}")
-    if req["app"] and req["entry"]["deployable"] and req["shape"] != "gitops-app" and not (req["github"] and has_org_secret(slug)):
+    if req["app"] and req["entry"]["deployable"] and req["shape"] != "system" and not (req["github"] and has_org_secret(slug)):
         r.next_steps.append(token_step(req["app"], [slug]))
     r.next_steps = _next_steps(req) + r.next_steps
     r.data = {"path": str(target), "shape": req["shape"], "repo": slug if req["github"] else None}

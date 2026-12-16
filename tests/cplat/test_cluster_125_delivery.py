@@ -135,7 +135,7 @@ def test_ac_125_16_the_e2e_workflow_runs_the_cluster_script():  # AC-125.16
     assert any("bash tests/e2e/cluster.sh" in (step.get("run") or "") for step in job["steps"])
     # spec 134: no PR paths filter; scripts/e2e-scope.py decides, and a cluster-gitops change runs the e2e
     rule = (ROOT / "scripts" / "e2e-scope.py").read_text()
-    assert 'TEMPLATES = ("templates/gitops-app/", "templates/cluster-gitops/")' in rule
+    assert 'TEMPLATES = ("templates/system/", "templates/cluster-gitops/")' in rule
     assert "e2e" in wf["jobs"], "the existing job stays"
 
 
@@ -157,9 +157,9 @@ def test_ac_125_17_a_copy_with_defaults_passes_check_with_no_systems(repo):  # A
 def test_ac_125_17_the_system_renderer_link_is_a_regular_file_with_the_systems_content(repo):  # AC-125.17
     link = repo / "scripts" / "system_render.py"
     assert link.is_file() and not link.is_symlink()
-    assert link.read_bytes() == (ROOT / "templates" / "gitops-app" / "scripts" / "render.py").read_bytes()
+    assert link.read_bytes() == (ROOT / "templates" / "system" / "scripts" / "render.py").read_bytes()
     for f in ("local-cluster.sh", "ports.sh"):
-        assert not (repo / "scripts" / f).is_symlink() and (repo / "scripts" / f).read_bytes() == (ROOT / "templates" / "gitops-app" / "scripts" / f).read_bytes()
+        assert not (repo / "scripts" / f).is_symlink() and (repo / "scripts" / f).read_bytes() == (ROOT / "templates" / "system" / "scripts" / f).read_bytes()
 
 
 def test_ac_125_17_the_manifests_build_with_kustomize_and_pass_kubeconform(repo):  # AC-125.17

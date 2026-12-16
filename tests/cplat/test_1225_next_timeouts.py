@@ -161,7 +161,7 @@ def hang_runs(monkeypatch, gate):
 
 
 def first_staging(tmp_path, monkeypatch):
-    """A service repo linked to a gitops-app without a staging instance: its deploy step is the first promotion to staging."""
+    """A service repo linked to a system repo without a staging instance: its deploy step is the first promotion to staging."""
     import staging as staging_mod
     w = BuildWorld(tmp_path, monkeypatch, shape="service-python")
     w.queue()

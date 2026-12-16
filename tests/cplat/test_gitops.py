@@ -1,4 +1,4 @@
-"""compose + promote against a real rendered gitops-app repo with `gh` faked."""
+"""compose + promote against a real rendered system repo with `gh` faked."""
 import base64
 import copy
 import json
@@ -33,13 +33,13 @@ SHA = "a" * 40
 
 @pytest.fixture()
 def gitops_repo(tmp_path, new_service):
-    return new_service(["todo-gitops", "d", "--shape", "gitops-app", "--no-github", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme"])
+    return new_service(["todo-gitops", "d", "--shape", "system", "--no-github", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme"])
 
 
 def composed_todo_api(tmp_path, new_service, shared_renders):
     """Spec 112: a gitops repo with `compose add todo-api` committed, rendered once per process and copied per test."""
     def build(workdir):
-        repo = new_service(["todo-gitops", "d", "--shape", "gitops-app", "--no-github", "--skip-tasks", "--dir", str(workdir), "--org", "acme"])
+        repo = new_service(["todo-gitops", "d", "--shape", "system", "--no-github", "--skip-tasks", "--dir", str(workdir), "--org", "acme"])
         with pytest.MonkeyPatch.context() as mp:
             fake = FakeGh()
             mp.setattr(compose, "gh", fake)

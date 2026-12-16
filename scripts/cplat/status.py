@@ -110,7 +110,7 @@ def argo_state(context: str | None) -> dict[str, str]:
 
 
 def pin_prs(repo: Path) -> dict[str, str]:
-    """Spec 062: open pin/dev-<service>-<sha7> PRs in the gitops-app repo -> "#<n> sha-<sha7>" per service."""
+    """Spec 062: open pin/dev-<service>-<sha7> PRs in the system repo -> "#<n> sha-<sha7>" per service."""
     url = sh(["git", "-C", str(repo), "remote", "get-url", "origin"]) or ""
     found = core.parse_remote(url)             # any GitHub host, -R names it (#1358)
     if not found:

@@ -110,7 +110,7 @@ def test_services_are_linked_to_the_app_and_the_library_is_not(tmp_path):
 def test_dry_run_creates_nothing_and_lists_every_repo(tmp_path, capsys):
     assert newapp.main([write(tmp_path), "--no-github", "--org", "acme", "--dir", str(tmp_path / "out"), "--dry-run"]) == 0
     out = capsys.readouterr().out
-    assert "dry run" in out and all(n in out for n in ("shop-gitops (gitops-app)", "shop-models (library-python)", "shop-web (web-nextjs)"))
+    assert "dry run" in out and all(n in out for n in ("shop-gitops (system)", "shop-models (library-python)", "shop-web (web-nextjs)"))
     assert "print its command if the pull request cannot be opened" in out
     assert not (tmp_path / "out").exists()
 
@@ -216,7 +216,7 @@ def test_real_local_render_of_a_small_app(tmp_path):
     f = tmp_path / "system.yml"
     f.write_text(yaml.safe_dump(manifest))
     assert newapp.main([str(f), "--no-github", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)]) == 0
-    for name, shape in (("mini-gitops", "gitops-app"), ("mini-lib", "library-python"), ("mini-api", "service-go")):
+    for name, shape in (("mini-gitops", "system"), ("mini-lib", "library-python"), ("mini-api", "service-go")):
         out = subprocess.run(["bash", str(core.PLATFORM_ROOT / "scripts/detect-shape.sh"), str(tmp_path / name)], text=True, capture_output=True).stdout.strip()
         assert out == shape
     assert "acme/mini" in (tmp_path / "mini-api" / ".platform-app.yml").read_text()

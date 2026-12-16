@@ -19,7 +19,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES = ROOT / "templates"
-GATE = TEMPLATES / "gitops-app" / "scripts" / "gate.sh"
+GATE = TEMPLATES / "system" / "scripts" / "gate.sh"
 PLUGIN_REL = Path("scripts") / "pytest_limit" / "platform_test_limit.py"
 PLUGIN = TEMPLATES / "service-python" / PLUGIN_REL
 MAVEN_120 = "-Djunit.jupiter.execution.timeout.default=120s"

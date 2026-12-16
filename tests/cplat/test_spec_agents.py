@@ -191,7 +191,7 @@ def test_criteria_stay_environment_neutral():
 
 
 def test_system_specs_carry_no_smoke_criteria():
-    """#498: a gitops-app repo has no smoke tests; `cplat spec check` rejects (smoke) there."""
+    """#498: a system repo has no smoke tests; `cplat spec check` rejects (smoke) there."""
     assert "`(smoke)`" in (PLUGINS / "svc" / "agents" / "product-manager.md").read_text()
     assert "`(smoke)`" in (PLUGINS / "system" / "commands" / "spec.md").read_text()
 

@@ -460,6 +460,8 @@ def read_stamp(repo: Path) -> dict[str, str]:
         if ":" in line and not line.startswith("#"):
             k, v = line.split(":", 1)
             data[k.strip()] = v.strip()
+    if "shape" in data:
+        data["shape"] = registry.canonical(data["shape"])   # spec 248: a stamp written before 6.0 names the shape formerly called gitops-app
     return data
 
 

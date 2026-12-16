@@ -229,7 +229,7 @@ def test_merge_settings_file_writes_the_merged_plugins_ac_114_45(tmp_path):  # A
 
 
 @pytest.mark.parametrize("template, expected", [
-    ("gitops-app/.claude/settings.json.jinja", [*NOUNS_SYSTEM, "svc", "shared"]),
+    ("system/.claude/settings.json.jinja", [*NOUNS_SYSTEM, "svc", "shared"]),
     ("service-python/.claude/settings.json", [*NOUNS_COMPONENT, "svc", "shared"]),
     ("library-python/.claude/settings.json", [*NOUNS_COMPONENT, "svc", "shared"]),
     ("service-java/.claude/settings.json.jinja", [*NOUNS_COMPONENT, "svc", "shared", "svc-java"]),
@@ -246,11 +246,11 @@ def test_the_templates_enable_the_5_0_noun_plugins_ac_114_45(template, expected)
 
 def test_render_v4_is_the_4_7_renderer_verbatim_ac_114_40(tmp_path):  # AC-114.40
     assert RENDER4.is_file(), "scripts/cplat/assets/render_v4.py is the frozen 4.7 renderer"
-    src = archive_4x(["templates/gitops-app/scripts/render.py"], tmp_path / "ref")
-    assert RENDER4.read_bytes() == (src / "templates/gitops-app/scripts/render.py").read_bytes()
+    src = archive_4x(["templates/system/scripts/render.py"], tmp_path / "ref")
+    assert RENDER4.read_bytes() == (src / "templates/system/scripts/render.py").read_bytes()
 
 
-# ---------------- platform update --migrate on a real 4.x gitops-app ----------------
+# ---------------- platform update --migrate on a real 4.x system repo ----------------
 
 @pytest.fixture(scope="module")
 def old_base(tmp_path_factory):
@@ -514,9 +514,9 @@ def fleet_of(tmp_path, base, monkeypatch, capsys, baseline=None):
 
 
 def test_the_fleet_migrates_a_gitops_app_and_merges_the_proved_pr_ac_114_68(old_base, tmp_path, monkeypatch, capsys, v5):  # AC-114.68
-    base = v4_baseline(tmp_path / "bl", "gitops-app", project_name="shop-gitops", app_name="shop", github_org="acme")
+    base = v4_baseline(tmp_path / "bl", "system", project_name="shop-gitops", app_name="shop", github_org="acme")
     w = fleet_of(tmp_path, old_base, monkeypatch, capsys, baseline=base)
-    w.add("acme/shop-gitops", "4.7.0", mutate=lambda d: stamp(d, "4.7.0", "gitops-app"))
+    w.add("acme/shop-gitops", "4.7.0", mutate=lambda d: stamp(d, "4.7.0", "system"))
     rc, doc, err = w.json()
     r = row(doc, "acme/shop-gitops")
     assert rc == 0 and r["outcome"] == "merged", (r, err)
@@ -542,7 +542,7 @@ def test_the_fleet_migrates_a_component_repo_and_merges_it_ac_114_49(old_compone
 
 def test_a_failed_migration_is_a_failed_row_without_a_pr_ac_114_49(old_base, tmp_path, monkeypatch, capsys, v5):  # AC-114.49
     def break_it(d):
-        stamp(d, "4.7.0", "gitops-app")
+        stamp(d, "4.7.0", "system")
         a = d / APP / "app.yaml"
         a.write_text(a.read_text() + "foo: 1\n")
     w = fleet_of(tmp_path, old_base, monkeypatch, capsys)
@@ -556,7 +556,7 @@ def test_a_failed_migration_is_a_failed_row_without_a_pr_ac_114_49(old_base, tmp
 
 def test_the_dry_run_announces_the_migration_instead_of_a_stuck_pr_ac_114_49(old_base, tmp_path, monkeypatch, capsys, v5):  # AC-114.49
     w = fleet_of(tmp_path, old_base, monkeypatch, capsys)
-    w.add("acme/shop-gitops", "4.7.0", mutate=lambda d: stamp(d, "4.7.0", "gitops-app"))
+    w.add("acme/shop-gitops", "4.7.0", mutate=lambda d: stamp(d, "4.7.0", "system"))
     rc, doc, _ = w.json("--dry-run")
     r = row(doc, "acme/shop-gitops")
     assert rc == 0 and r["outcome"] == "would update"

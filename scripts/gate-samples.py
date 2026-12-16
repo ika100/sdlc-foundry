@@ -197,7 +197,7 @@ def capture(args: argparse.Namespace) -> int:
     add("commit.json", gh_json(a), "gh " + " ".join(a) + " (user objects, signature payload, file patches and API links dropped)")
     name = repo.split("/", 1)[1]
     a = ["pr", "list", "-R", repo, "--state", "all", "--head", f"pin/dev-{name}-{sha[:7]}", "--json", "number,state,url"]
-    add("pin-pr-list.json", gh_json(a), "gh " + " ".join(a) + " (the system has no gitops-app repo, so the component repo"
+    add("pin-pr-list.json", gh_json(a), "gh " + " ".join(a) + " (the system has no system repo, so the component repo"
         " was asked; no pin PR exists)")
 
     runs_repo = args.runs_repo or os.environ.get("CPLAT_RUNS_REPO")

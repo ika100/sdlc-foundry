@@ -1,4 +1,4 @@
-"""Helpers for commands that edit a gitops-app repo: system.yaml (comment-preserving), render, branch/commit/PR."""
+"""Helpers for commands that edit a system repo: system.yaml (comment-preserving), render, branch/commit/PR."""
 from __future__ import annotations
 
 import re
@@ -32,7 +32,7 @@ def find_app(repo: Path, app: str | None = None) -> Path:
     if old and (not app or any(o.name == app for o in old) or not apps):
         raise model.NotMigrated()
     if not apps:
-        raise PlatformError("no applications/*/system.yaml here", hint="run this inside a gitops-app repo (/system:new <manifest>)")
+        raise PlatformError("no applications/*/system.yaml here", hint="run this inside a system repo (/system:new <manifest>)")
     if app:
         match = [a for a in apps if a.name == app]
         if not match:

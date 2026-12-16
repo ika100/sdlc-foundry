@@ -111,9 +111,9 @@ def test_shape_routing(repo, tmp_path, new_service):
     r = shapecmd.route(repo)
     assert r["shape"] == "service-go" and r["agents"]["coder"] == "svc-go:coder" and r["agents"]["architect"] == "svc:architect"
     assert r["agents"]["reviewer"] == "svc:reviewer"
-    new_service(["g-app", "d", "--shape", "gitops-app", "--no-github", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme"])
+    new_service(["g-app", "d", "--shape", "system", "--no-github", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme"])
     g = shapecmd.route(tmp_path / "g-app")
-    assert g["shape"] == "gitops-app" and "deployment" not in g["agents"] and "unsupported" in g
+    assert g["shape"] == "system" and "deployment" not in g["agents"] and "unsupported" in g
 
 
 def test_python_service_routes_to_svc_with_migrations(tmp_path, new_service):

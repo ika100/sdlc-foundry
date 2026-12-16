@@ -77,7 +77,7 @@ def test_system_yaml_alone_renders_the_4x_paths_ac_114_1(tmp_path):  # AC-114.1
 def test_a_new_gitops_app_has_system_yaml_and_no_old_files_ac_114_1(tmp_path):  # AC-114.1
     import core
     out = tmp_path / "shop-gitops"
-    subprocess.run([*core.find_copier(), "copy", str(ROOT / "templates" / "gitops-app"), str(out), "--defaults", "--trust", "--skip-tasks",
+    subprocess.run([*core.find_copier(), "copy", str(ROOT / "templates" / "system"), str(out), "--defaults", "--trust", "--skip-tasks",
                     "--data", "project_name=shop-gitops", "--data", "app_name=shop", "--data", "github_org=acme", "--data", "owner=acme"],
                    check=True, capture_output=True, text=True)
     d = out / APP

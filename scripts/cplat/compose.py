@@ -1,4 +1,4 @@
-"""`component add|set|remove`: edit the components of a gitops-app repo's system.yaml and render the manifests."""
+"""`component add|set|remove`: edit the components of a system repo's system.yaml and render the manifests."""
 from __future__ import annotations
 
 import argparse
@@ -40,7 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("action", choices=["add", "set", "remove"], help="set: change env, exposure, resource use or replicas of a component")
     p.add_argument("services", nargs="+", metavar="component", help="component repo names (org/name, or just name = <github_org>/name)")
     p.add_argument("--system", help="system name when the repo has several")
-    p.add_argument("--repo-dir", default=".", help="the gitops-app repo (default: current directory)")
+    p.add_argument("--repo-dir", default=".", help="the system repo (default: current directory)")
     p.add_argument("--env", action="append", default=[], metavar="KEY=VALUE", help="env var for the service (single service only)")
     p.add_argument("--expose", nargs="?", const=True, default=None, metavar="HOST", help="publish through the Gateway (optional host label)")
     p.add_argument("--generate", action="append", default=[], metavar="SECRET=KEY,KEY", help="Secret whose values ESO generates randomly once per environment (single service only)")
@@ -82,7 +82,7 @@ def shape_of(answers_text: str | None, type_: str | None, lang: str | None) -> s
     if answers_text:
         src = (yaml.safe_load(answers_text) or {}).get("_src_path", "")
         for e in entries:
-            if src.rstrip("/").endswith("templates/" + e["template"]):
+            if any(src.rstrip("/").endswith(s) for s in core.registry.copier_srcs(e)):
                 return e["id"]
     raise PlatformError("cannot tell the service's shape", hint="the component repo needs a .copier-answers.yml from the platform template, or pass --type <type> --lang <lang>")
 

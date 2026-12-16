@@ -101,7 +101,7 @@ def test_the_web_baseline_finds_a_planted_secret_quietly(tmp_path):
 @pytest.mark.skipif(not shutil.which("uvx"), reason="needs uvx")
 @pytest.mark.parametrize("template", BASELINE_TEMPLATES)
 def test_a_fresh_render_passes_its_own_secrets_scan(template, tmp_path):
-    """A new repo's first CI run passes `security`: the smoke tests never run the scan, and the gitops-app render failed it."""
+    """A new repo's first CI run passes `security`: the smoke tests never run the scan, and the system repo render failed it."""
     repo = _render(template, tmp_path / "todo", "todo")
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
@@ -159,7 +159,7 @@ def test_the_plan_contract_never_fails_the_scan_958(template, tmp_path):
 # ---------------- spec 064: self-hosted CI runners through repository variables ----------------
 
 ALL_TEMPLATES = ["service-python", "library-python", "service-java", "service-go", "web-nextjs", "service-typescript", "service-dotnet",
-                 "gitops-app"]
+                 "system"]
 RUNNER = re.compile(r"runs-on: \$\{\{ ('\{\{' \}\} )?vars\.CI_RUNNER \|\| 'ubuntu-latest' ")
 
 

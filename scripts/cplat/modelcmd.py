@@ -1,4 +1,4 @@
-"""`model show`: print the declared domain model of a gitops-app (spec 113, ADR-053). Reads files only, writes nothing."""
+"""`model show`: print the declared domain model of a system repo (spec 113, ADR-053). Reads files only, writes nothing."""
 from __future__ import annotations
 
 import argparse

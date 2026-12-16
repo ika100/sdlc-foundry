@@ -56,7 +56,7 @@ def test_an_owner_managed_environment_does_not_wait_for_a_webhook_it_does_not_kn
 
 def test_the_renderer_copies_stay_identical():
     from system_fixtures import ROOT
-    a = (ROOT / "templates/gitops-app/scripts/render.py").read_text()
+    a = (ROOT / "templates/system/scripts/render.py").read_text()
     assert a == (ROOT / "templates/cluster-gitops/scripts/system_render.py").read_text()
     assert "def wait_webhook(plan):" in a and "    wait_webhook(plan)\n" in a
 

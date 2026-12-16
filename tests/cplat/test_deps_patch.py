@@ -451,9 +451,9 @@ def test_a_new_run_key_starts_with_fresh_rounds(make, capsys):  # AC-095.14
 # ---------------- AC-095.16: not ours ----------------
 
 def test_gitops_app_never_bumps(make, capsys):  # AC-095.16
-    w = make(shape="gitops-app")
+    w = make(shape="system")
     rc, out = w.patch(capsys)
-    assert rc == 4 and "NOT A DEPENDENCY FINDING: gitops-app repos never bump dependencies (spec 095)" in out
+    assert rc == 4 and "NOT A DEPENDENCY FINDING: system repos never bump dependencies (spec 095)" in out
     assert w.calls == []
 
 

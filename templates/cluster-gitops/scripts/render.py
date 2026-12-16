@@ -33,7 +33,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import system_render  # noqa: E402  (a copy of the gitops-app renderer: its versions table and application builder)
+import system_render  # noqa: E402  (a copy of the system repo renderer: its versions table and application builder)
 
 KEYS = ["cluster", "owner", "server", "org", "operators", "secretStore", "clusters", "systems"]
 EXCEPTION_KEYS = ["operators", "secretStore", "server"]

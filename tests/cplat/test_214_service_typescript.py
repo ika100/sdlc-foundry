@@ -292,9 +292,9 @@ def test_the_platform_tooling_knows_the_shape_ac_214_10():  # AC-214.10
     assert SHAPE in buildtests.TEST_FAST and SHAPE in newapp.SHAPE_ORDER and SHAPE in stages._SERVICE_SHAPES
     assert comprelease.next_dev("v1.2.3", SHAPE, Path("/nonexistent")) == {"file": "package.json", "next": "1.2.4-dev.0"}
     for rel in ("scripts/template-image-scan.py", "scripts/bump_template_pins.py", "scripts/sync-template-copies.py",
-                "scripts/template-lint.py", "scripts/ci-local.sh", "templates/gitops-app/scripts/plan.py"):
+                "scripts/template-lint.py", "scripts/ci-local.sh", "templates/system/scripts/plan.py"):
         assert SHAPE in (ROOT / rel).read_text(), rel
-    assert '("service", "typescript")' in (ROOT / "templates" / "gitops-app" / "scripts" / "render.py").read_text()
+    assert '("service", "typescript")' in (ROOT / "templates" / "system" / "scripts" / "render.py").read_text()
 
 
 def test_the_platform_ci_smoke_tests_the_template_ac_214_10():  # AC-214.10

@@ -12,7 +12,7 @@ from backup_fixtures import make_repo
 from system_fixtures import ROOT
 from upgrade_fixtures import APP, commit_all, put_system, upgrade_doc
 
-T = ROOT / "templates" / "gitops-app"
+T = ROOT / "templates" / "system"
 
 STOCK = {"type": "service", "lang": "unknown", "repo": "acme/stock-manager", "image": "ghcr.io/acme/stock-manager",
          "external": {"kustomize": "external/stock-manager/{env}", "namespace": "stock-manager"}, "instances": {"dev": {}}}

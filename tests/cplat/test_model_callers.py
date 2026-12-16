@@ -310,10 +310,10 @@ def test_a_gitops_app_that_cannot_be_read_gives_the_same_reasons_ac_113_10(svc, 
         raise core.PlatformError("gh: HTTP 404")
     monkeypatch.setattr(smoke, "gh", broken)
     monkeypatch.setattr(smoke, "sleep", lambda s: None)
-    assert smoke.dev_url(svc, [GITOPS], "shop-api") == (None, f"shop-api has no dev URL (could not read the gitops-app {GITOPS}: gh: HTTP 404)")
+    assert smoke.dev_url(svc, [GITOPS], "shop-api") == (None, f"shop-api has no dev URL (could not read the system repo {GITOPS}: gh: HTTP 404)")
     other = {"other": {"type": "service", "lang": "python", "repo": "acme/other", "port": 8080}}
     monkeypatch.setattr(smoke, "gh", GitopsApi(other, SMOKE_APP))
-    assert smoke.dev_url(svc, [GITOPS], "shop-api") == (None, "shop-api has no dev URL (not in the linked gitops-app)")
+    assert smoke.dev_url(svc, [GITOPS], "shop-api") == (None, "shop-api has no dev URL (not in the linked system repo)")
 
 
 def test_a_failed_read_of_the_gitops_app_is_retried_once_369(svc, monkeypatch):  # #369
@@ -341,7 +341,7 @@ def test_a_gitops_app_that_stays_unreadable_names_the_error_369(svc, monkeypatch
     monkeypatch.setattr(smoke, "sleep", lambda s: None)
     url, why = smoke.dev_url(svc, [GITOPS], "shop-api")
     assert url is None and len(tries) == 2
-    assert why == (f"shop-api has no dev URL (could not read the gitops-app {GITOPS}: "
+    assert why == (f"shop-api has no dev URL (could not read the system repo {GITOPS}: "
                    "`gh api repos/acme/shop-gitops/contents/applications` failed (exit 4): HTTP 401: Bad credentials)")
 
 
@@ -621,7 +621,7 @@ ENTRY = {"name": "shop-api", "repo": "acme/shop-api"}
     ({**ENTRY, "expose": True}, {}, "internal"),                                   # no dev host
     ({**ENTRY, "expose": True, "environments": ["staging"]}, HOSTS, "internal"),   # not in dev
     ({**ENTRY}, HOSTS, "internal"),                                                # no expose
-    ({"name": "other", "repo": "acme/other", "expose": True}, HOSTS, "internal"),  # not in the gitops-app
+    ({"name": "other", "repo": "acme/other", "expose": True}, HOSTS, "internal"),  # not in the system repo
 ])
 def test_exposed_in_dev_comes_from_the_dev_instance_ac_113_18(monkeypatch, entry, app, expected):  # AC-113.18
     calls = spy(monkeypatch, "build")
@@ -636,6 +636,6 @@ def test_the_gate_class_follows_the_model_ac_113_18(monkeypatch):  # AC-113.18
 
 
 def test_entry_and_library_gate_classes_do_not_need_the_model_ac_113_18(monkeypatch):  # AC-113.18
-    assert gate(monkeypatch, [], {}, {"id": "shop-gitops", "shape": "gitops-app"}) == "entry"
+    assert gate(monkeypatch, [], {}, {"id": "shop-gitops", "shape": "system"}) == "entry"
     assert gate(monkeypatch, [], {}, {"id": "shop-lib", "shape": "library-python"}) == "library"
     assert model().ENVIRONMENTS

@@ -28,12 +28,12 @@ from waiting import with_prelude
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES = ROOT / "templates"
-GATE_SOURCE = TEMPLATES / "gitops-app" / "scripts" / "gate.sh"
+GATE_SOURCE = TEMPLATES / "system" / "scripts" / "gate.sh"
 
 # AC-130.14: the coverage table. template -> covered gates (recipes). Keep equal to the templates of shapes.yml.
 TEST_TEMPLATES = ["service-python", "library-python", "service-go", "service-java", "web-nextjs", "service-typescript",
                   "library-typescript", "service-dotnet", "library-dotnet", "library-java"]
-GITOPS_TEMPLATES = ["gitops-app", "cluster-gitops"]
+GITOPS_TEMPLATES = ["system", "cluster-gitops"]
 COVERED = {t: ["test", "test-fast", "secrets-scan"] for t in TEST_TEMPLATES}
 COVERED.update({t: ["test", "test-fast", "validate", "render-check", "secrets-scan"] for t in GITOPS_TEMPLATES})
 
@@ -81,11 +81,11 @@ def secrets_line() -> str:
 
 
 def validate_line(template: str, gate: str = "validate") -> str:
-    return line(gate, "0 resources", FIX_VALIDATE_APP if template == "gitops-app" else FIX_VALIDATE_CLUSTER)
+    return line(gate, "0 resources", FIX_VALIDATE_APP if template == "system" else FIX_VALIDATE_CLUSTER)
 
 
 def render_line(template: str, gate: str) -> str:
-    return line(gate, "0 files compared", FIX_RENDER_APP if template == "gitops-app" else FIX_RENDER_CLUSTER)
+    return line(gate, "0 files compared", FIX_RENDER_APP if template == "system" else FIX_RENDER_CLUSTER)
 
 
 # ---------------- stub tools ----------------
@@ -299,7 +299,7 @@ def copier_data(template: str) -> dict:
     data = {"project_name": "demo-app", "github_org": "acme", "description": "check"}
     if template in ("service-python", "library-python"):
         data["module_name"] = "demo_app"
-    if template == "gitops-app":
+    if template == "system":
         data["app_name"] = "demo"
     return data
 

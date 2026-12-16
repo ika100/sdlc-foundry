@@ -8,7 +8,7 @@ import doctor_packages
 import secret_needs as needs
 from model_fixtures import system_doc
 
-GITOPS_ANSWERS = "_src_path: gh:ika100/sdlc-foundry/templates/gitops-app\n"
+GITOPS_ANSWERS = "_src_path: gh:ika100/sdlc-foundry/templates/system\n"
 
 
 def git_repo(tmp_path, name="repo"):
@@ -91,7 +91,7 @@ def test_systems_token_is_needed_by_a_cluster_gitops_repo_only(tmp_path, monkeyp
     r = git_repo(tmp_path)
     monkeypatch.setattr(needs, "shape", lambda repo: "cluster-gitops")
     assert needs.is_needed("SYSTEMS_TOKEN", r, "github.com")
-    monkeypatch.setattr(needs, "shape", lambda repo: "gitops-app")
+    monkeypatch.setattr(needs, "shape", lambda repo: "system")
     assert not needs.is_needed("SYSTEMS_TOKEN", r, "github.com")
 
 
@@ -123,14 +123,14 @@ def test_an_unknown_name_is_not_needed(tmp_path):
 
 def test_shape_prefers_the_declared_shape_then_detect_shape(tmp_path):
     r = gitops_repo(tmp_path)
-    assert needs.shape(r) == "gitops-app"
+    assert needs.shape(r) == "system"
     (r / ".platform-settings.yml").write_text("shape: platform\n")
     assert needs.shape(r) == "platform"
     assert isinstance(needs.shape(git_repo(tmp_path, "plain")), str)
 
 
 def test_tokens_workflow_shipped_is_true_for_shapes_with_a_template_workflow():
-    assert needs.tokens_workflow_shipped("gitops-app") and needs.tokens_workflow_shipped("service-python")
+    assert needs.tokens_workflow_shipped("system") and needs.tokens_workflow_shipped("service-python")
     assert not needs.tokens_workflow_shipped("library-python")
     assert not needs.tokens_workflow_shipped("")
     assert not needs.tokens_workflow_shipped("no-such-shape")

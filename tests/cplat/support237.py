@@ -2,7 +2,7 @@
 
 The release modules (`sysrelease`, `sysrelease_driver`, `sysrelease_wait`) do not exist yet, so a test imports them through `mod(...)`
 inside its body: a missing module fails that test with a message that names it. Nothing starts a process or reaches the network:
-`World` builds a gitops-app repo and component clones with real local git, and `Fake` replaces the driver's single seam
+`World` builds a system repo and component clones with real local git, and `Fake` replaces the driver's single seam
 `run_cmd(component, cwd, argv)`.
 
 Assumptions beyond the Contract that the coders must meet (the tests read them from here):
@@ -56,9 +56,9 @@ def now() -> str:
 
 
 class World:
-    """A gitops-app repo with its system.yaml and one real git clone per component, next to each other."""
+    """A system repo with its system.yaml and one real git clone per component, next to each other."""
 
-    def __init__(self, root: Path, names=("shop-api", "shop-worker"), shape="gitops-app"):
+    def __init__(self, root: Path, names=("shop-api", "shop-worker"), shape="system"):
         self.root = root
         self.gitops = root / "shop-gitops"
         self.gitops.mkdir()

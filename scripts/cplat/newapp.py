@@ -1,8 +1,8 @@
-"""`system new`: create a whole system (gitops-app repo + component repos) from a manifest.
+"""`system new`: create a whole system (system repo + component repos) from a manifest.
 
 Everything per repo is delegated to `new-service` (same rendering, bootstrap commit, topics, plugin enablement); this
 module only adds the manifest, the creation order, an all-or-nothing pre-flight and the failure/resume handling.
-After the repos exist, one `compose add --pr` pins every deployable component in the gitops-app repo.
+After the repos exist, one `compose add --pr` pins every deployable component in the system repo.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from core import PlatformError, Report, run
 
 TOP_KEYS = {"system", "owner", "org", "visibility", "components"}
 COMPONENT_KEYS = {"name", "description", "type", "lang", "data"}
-# creation order after the gitops-app repo: libraries before the services that use them, web frontends last
+# creation order after the system repo: libraries before the services that use them, web frontends last
 SHAPE_ORDER = {"service-python": 1, "service-java": 2, "service-go": 3, "service-typescript": 3, "service-dotnet": 3, "web-nextjs": 4}
 
 
@@ -111,7 +111,9 @@ def _is_repo(target: Path, shape: str) -> bool:
     if not answers.is_file():
         return False
     src = (yaml.safe_load(answers.read_text()) or {}).get("_src_path", "")
-    return str(src).rstrip("/").endswith(f"templates/{shape}")
+    entry = core.registry.get(shape)
+    srcs = core.registry.copier_srcs(entry) if entry else [f"templates/{shape}"]
+    return any(str(src).rstrip("/").endswith(s) for s in srcs)
 
 
 def _remote_exists(slug: str) -> bool:
@@ -148,8 +150,8 @@ def resolve(argv: list[str]) -> dict:
     if ns.skip_tasks:
         base.append("--skip-tasks")
 
-    entries = [{"name": app, "shape": "gitops-app", "description": f"GitOps repo for the {system} system",
-                "args": ["--shape", "gitops-app", "--data", f"owner={manifest['owner'].strip()}",
+    entries = [{"name": app, "shape": "system", "description": f"GitOps repo for the {system} system",
+                "args": ["--shape", "system", "--data", f"owner={manifest['owner'].strip()}",
                          "--data", "property_operators=install"]}]
     for c in order(manifest["components"]):
         args = ["--type", c["type"], "--lang", c["lang"], "--system", f"{org}/{app}"]

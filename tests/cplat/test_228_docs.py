@@ -1,6 +1,6 @@
 """Spec 228 acceptance tests, the documents: the external-components guide with the ordered CRD steps (AC-228.7, guide structure only: the
 live-cluster half, that no CRD and no custom resource is deleted, is checked by hand on a cluster), the system.yaml reference, the
-gitops-app guide for agents, ADR-029 and the changelog fragment (AC-228.8), and what a namespace move leaves behind (AC-228.9).
+system repo guide for agents, ADR-029 and the changelog fragment (AC-228.8), and what a namespace move leaves behind (AC-228.9).
 
 The steps and command names are the interface a person follows, so the order is pinned by the command each step runs; the prose
 around them is not."""
@@ -11,8 +11,8 @@ from changelog_support import changelog_entry
 
 ROOT = Path(__file__).resolve().parents[2]
 GUIDE = ROOT / "docs" / "EXTERNAL-COMPONENTS.md"
-RENDER = ROOT / "templates" / "gitops-app" / "scripts" / "render.py"
-AGENT_GUIDE = ROOT / "templates" / "gitops-app" / "CLAUDE.md.jinja"
+RENDER = ROOT / "templates" / "system" / "scripts" / "render.py"
+AGENT_GUIDE = ROOT / "templates" / "system" / "CLAUDE.md.jinja"
 ADR = ROOT / "docs" / "adr" / "029-external-services.md"
 CLUSTERS = ROOT / "docs" / "CLUSTERS.md"
 

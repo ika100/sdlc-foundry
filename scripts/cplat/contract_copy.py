@@ -1,7 +1,7 @@
 """Spec 110 (AC-110.4, AC-110.10): the repo's copy `contract/<plan_id>.json` of the shared rules and the error contract.
 
-`cplat spec new --from-plan` asks `plan.py contract` (the gitops-app's own check) for the repo's slice, marks it with the
-gitops-app commit and writes it; a repo in no rule gets no copy and loses a stale one (design 3)."""
+`cplat spec new --from-plan` asks `plan.py contract` (the system repo's own check) for the repo's slice, marks it with the
+system repo commit and writes it; a repo in no rule gets no copy and loses a stale one (design 3)."""
 from __future__ import annotations
 
 import json
@@ -12,7 +12,7 @@ from pathlib import Path
 import core
 from core import PlatformError
 
-PLAN_PY = core.PLATFORM_ROOT / "templates" / "gitops-app" / "scripts" / "plan.py"
+PLAN_PY = core.PLATFORM_ROOT / "templates" / "system" / "scripts" / "plan.py"
 SHA_LEN = 7
 
 
@@ -26,7 +26,7 @@ def slice(plan_path: Path, repo_id: str) -> dict:  # noqa: A001 - the name of de
         first = first.removeprefix("ERROR: ")
         plan_id = plan_path.stem
         raise PlatformError(f"the contract of {plan_id} does not pass plan-check: {first}",
-                            hint=f"fix docs/plan/{plan_id}.md in the gitops-app repo (devbox run plan-check)")
+                            hint=f"fix docs/plan/{plan_id}.md in the system repo (devbox run plan-check)")
     return json.loads(proc.stdout)
 
 
@@ -36,7 +36,7 @@ def commit(plan_path: Path) -> str:
                           capture_output=True, text=True, check=False)
     sha = proc.stdout.strip()
     if proc.returncode != 0 or len(sha) != 40:
-        raise PlatformError(f"cannot read the gitops-app commit of {plan_path}: the plan must be in a git checkout")
+        raise PlatformError(f"cannot read the system repo commit of {plan_path}: the plan must be in a git checkout")
     return sha
 
 

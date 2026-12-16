@@ -1,5 +1,5 @@
 """`cplat system ship` merge slot (spec 097, ADR-042): the one place where a product run, and the repo ships it drives, merge
-into the gitops-app. One at a time, in plan order; a PR that no longer merges cleanly is never merged or rebased."""
+into the system repo. One at a time, in plan order; a PR that no longer merges cleanly is never merged or rebased."""
 from __future__ import annotations
 
 import contextlib
@@ -24,7 +24,7 @@ def sleep(seconds: float) -> None:   # tests replace this
 
 
 def lock_path(gitops_dir: Path) -> Path:
-    # common dir ON PURPOSE (ADR-051): the merge slot must serialise merges across every checkout of a gitops-app
+    # common dir ON PURPOSE (ADR-051): the merge slot must serialise merges across every checkout of a system repo
     return state.common_dir(gitops_dir) / LOCK_FILE
 
 
@@ -43,7 +43,7 @@ def plan_index(gitops_dir: Path, repo_id: str) -> int:
     st = state.load_state(gitops_dir) or {}
     for i, r in enumerate(state.plan_repos(gitops_dir, st.get("spec", ""))):
         if r["id"] == repo_id:
-            return 0 if r.get("shape") == "gitops-app" else i
+            return 0 if r.get("shape") == "system" else i
     return 0
 
 
@@ -119,7 +119,7 @@ def merge(gitops_dir: Path, pr: str, repo_id: str, *, cwd: Path) -> None:
 
 
 def land(gitops_dir: Path, pr: str, repo_id: str, timeout: float, interval: float) -> tuple[bool, list[str]]:
-    """Wait for every check of the gitops-app's own PR, then merge it through the slot. Red → (False, failed checks)."""
+    """Wait for every check of the system repo's own PR, then merge it through the slot. Red → (False, failed checks)."""
     view = json.loads(ship.gh(["pr", "view", pr, "--json", "state,isDraft"], cwd=gitops_dir) or "{}")
     if view.get("state") == "MERGED":
         return True, [f"{pr} is already merged", *milestones.pr_merged(gitops_dir, pr)]

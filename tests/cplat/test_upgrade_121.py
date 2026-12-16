@@ -24,7 +24,7 @@ from upgrade_fixtures import (CLUSTER_PINS, COLLECTOR, CREDENTIALS, DEPRECATED_M
                               ROW_ORDER, SEAWEED, SUPPORTED_MAJORS, UPGRADE_PATHS, VELERO_PLUGIN, VK, digest_of, doc_with_everything, render_module, row,
                               table_rows, unpin)
 
-T = ROOT / "templates" / "gitops-app" / "scripts" / "render.py"
+T = ROOT / "templates" / "system" / "scripts" / "render.py"
 IMAGE_REF = re.compile(r"^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$")
 FLOATING = {"latest", "stable", "edge", "main", "master", "nightly"}
 
@@ -667,7 +667,7 @@ def test_the_rendered_stack_routes_grafana_localhost_like_cluster_up(tmp_path):
         "hostnames": ["grafana.localhost"],
         "rules": [{"matches": [{"path": {"type": "PathPrefix", "value": "/"}}],
                    "backendRefs": [{"group": "", "kind": "Service", "name": "lgtm", "port": 3000, "weight": 1}]}]}
-    script = (ROOT / "templates/gitops-app/scripts/local-cluster.sh").read_text()
+    script = (ROOT / "templates/system/scripts/local-cluster.sh").read_text()
     assert script.count("metadata: {name: grafana, namespace: observability}") == 2       # cluster-up applies the very same object
     spec = yaml.safe_load("parentRefs: [{group: gateway.networking.k8s.io, kind: Gateway, name: traefik-gateway, namespace: kube-system}]\n"
                           "hostnames: [grafana.localhost]\n"

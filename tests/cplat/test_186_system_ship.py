@@ -21,7 +21,7 @@ from test_appship_097 import GITOPS, SPEC, World
 from test_ship import repo as ship_repo  # noqa: F401  (fixture)
 
 REASON = 'the plan splits "store" from "switch": which first? (needs your call)'
-PLAN = [(GITOPS, "gitops-app", [], ["AC-012.1"], False), ("shop-api", "service-python", [], ["AC-012.1"], False),
+PLAN = [(GITOPS, "system", [], ["AC-012.1"], False), ("shop-api", "service-python", [], ["AC-012.1"], False),
         ("shop-worker", "service-python", [], ["AC-012.3"], False), ("shop-web", "web-nextjs", ["shop-api"], ["AC-012.2"], False)]
 QUESTIONS = [{"text": "Which store holds the alerts?", "suggested": "redis"}, {"text": "How long do they live?", "suggested": None}]
 

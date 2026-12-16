@@ -148,9 +148,9 @@ class Remote:
                for p in data if isinstance(p, dict)]
         return sorted(prs, key=lambda p: p["merged_at"], reverse=True)
 
-    # ---- gitops-app pins ----
+    # ---- system repo pins ----
     def _remote_models(self, app: str) -> tuple[list[model.Model], str | None]:
-        """The models of every system of a gitops-app, read through gh at its default branch; (models, None) or ([], reason)."""
+        """The models of every system of a system repo, read through gh at its default branch; (models, None) or ([], reason)."""
         rc, out, err = self._call(["api", f"repos/{app}"])
         if rc != 0:
             return [], self._why(rc, err)
@@ -199,7 +199,7 @@ class Remote:
         return models, None
 
     def _local_checkout(self, app: str) -> Path | None:
-        """The sibling directory of the repo whose origin is the gitops-app (the clone layout); read as it is, never fetched."""
+        """The sibling directory of the repo whose origin is the system repo (the clone layout); read as it is, never fetched."""
         name = app.rsplit("/", 1)[-1]
         for cand in (self.repo.resolve().parent / name,):
             if cand.is_dir() and _origin_slug(cand) == app:
@@ -237,9 +237,9 @@ class Remote:
                 if d is not None:
                     source = f"{d} (local checkout)"
                 else:
-                    reasons.append(f"gitops-app {app} not reachable ({reason or self._down or 'no local checkout'})")
-                    if not any(u["what"] == f"gitops-app {app}" for u in self.unreached):
-                        self.unreached.append({"what": f"gitops-app {app}", "reason": reason or self._down or "no local checkout"})
+                    reasons.append(f"system repo {app} not reachable ({reason or self._down or 'no local checkout'})")
+                    if not any(u["what"] == f"system repo {app}" for u in self.unreached):
+                        self.unreached.append({"what": f"system repo {app}", "reason": reason or self._down or "no local checkout"})
                     continue
             if readable is None:
                 readable = Pins(source, None, None, {})
@@ -251,4 +251,4 @@ class Remote:
                 return Pins(source, m.system, comp.name, tags)
         if readable is not None:
             return readable
-        return reasons[0] if reasons else "no gitops-app linked"
+        return reasons[0] if reasons else "no system repo linked"

@@ -21,7 +21,7 @@ from waiting import with_prelude
 ROOT = core.PLATFORM_ROOT
 TEMPLATES = ROOT / "templates"
 COMPONENTS = ["service-python", "service-go", "service-java", "service-dotnet", "service-typescript", "web-nextjs"]
-HOLDERS = [*COMPONENTS, "gitops-app", "cluster-gitops"]
+HOLDERS = [*COMPONENTS, "system", "cluster-gitops"]
 MINTING = [*HOLDERS, "library-python"]
 MINT_IF = "vars.PLATFORM_APP_ID != ''"
 
@@ -50,8 +50,8 @@ def evaluate(expr: str, *, app_id: str, token: str, secrets: dict[str, str]):
 # (templates, workflow, job or None, env var, purpose, old secrets, what the old expression gives with no secret, consumers)
 TARGETS = [
     (COMPONENTS, "ci.yml", "pin-dev", "GH_TOKEN", "pin-dev", {"GITOPS_TOKEN"}, "", 1),
-    (["gitops-app"], "ci.yml", None, "SERVICE_REPOS_READ_TOKEN", "service-repos", {"SERVICE_REPOS_READ_TOKEN"}, "ghs_builtin", 2),
-    (["gitops-app"], "alerts.yml", None, "ALERTS_TOKEN", "alerts", {"ALERTS_TOKEN"}, "", 1),
+    (["system"], "ci.yml", None, "SERVICE_REPOS_READ_TOKEN", "service-repos", {"SERVICE_REPOS_READ_TOKEN"}, "ghs_builtin", 2),
+    (["system"], "alerts.yml", None, "ALERTS_TOKEN", "alerts", {"ALERTS_TOKEN"}, "", 1),
     (["cluster-gitops"], "ci.yml", "check", "GH_TOKEN", "systems", {"SYSTEMS_TOKEN"}, "", 1),
 ]
 CASES = [(t, *rest) for ts, *rest in TARGETS for t in ts]
@@ -81,7 +81,7 @@ def mint_before(steps, i, purpose):
 
 @pytest.mark.parametrize("template", MINTING)
 def test_every_minting_template_has_the_same_app_token_script(template):  # AC-242.3
-    source = TEMPLATES / "gitops-app" / "scripts" / "app-token.sh"
+    source = TEMPLATES / "system" / "scripts" / "app-token.sh"
     copy = TEMPLATES / template / "scripts" / "app-token.sh"
     assert source.is_file() and copy.is_file(), f"missing template file: {copy.relative_to(ROOT)}"
     assert copy.read_bytes() == source.read_bytes()
@@ -112,7 +112,7 @@ def _run_script(tmp_path, *, platform_has_app: bool, args=("pin-dev",), uv_exit=
     uv.chmod(uv.stat().st_mode | stat.S_IEXEC)
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "APP_TOKEN_PLATFORM": str(platform),
            "GITHUB_REPOSITORY": "acme/shop-api"}
-    p = subprocess.run(["bash", str(TEMPLATES / "gitops-app" / "scripts" / "app-token.sh"), *args], cwd=repo, env=env,
+    p = subprocess.run(["bash", str(TEMPLATES / "system" / "scripts" / "app-token.sh"), *args], cwd=repo, env=env,
                        capture_output=True, text=True, timeout=60)
     return p, [json.loads(ln) for ln in log.read_text().splitlines()], platform
 
@@ -199,7 +199,7 @@ def test_pin_dev_keeps_its_notice_warning_and_401_line(template):  # AC-242.5
 
 
 def test_the_alert_poll_keeps_the_builtin_token_for_gh():  # AC-242.5
-    (_, _, st), = consumers(load("gitops-app", "alerts.yml"), None, "ALERTS_TOKEN")
+    (_, _, st), = consumers(load("system", "alerts.yml"), None, "ALERTS_TOKEN")
     assert st["env"]["GH_TOKEN"] == "${{ github.token }}" and st["run"] == "devbox run alert-poll"
 
 
@@ -274,6 +274,6 @@ def test_the_token_check_reports_and_uses_the_app_credentials(template):  # AC-2
     assert step["env"].get("PLATFORM_APP_PRIVATE_KEY") == "${{ secrets.PLATFORM_APP_PRIVATE_KEY }}"
     assert step["env"]["GH_TOKEN"] == "${{ github.token }}"
     # the script of the check does not change: the App is handled by the platform's cplat
-    source = (TEMPLATES / "gitops-app" / "scripts" / "token-check.sh").read_text()
+    source = (TEMPLATES / "system" / "scripts" / "token-check.sh").read_text()
     assert 'exec uv run --quiet "$dir/scripts/cplat/cplat.py" tokens check --repo-dir . "${args[@]}"' in source
     assert "ghapp" not in source and "PLATFORM_APP" not in source

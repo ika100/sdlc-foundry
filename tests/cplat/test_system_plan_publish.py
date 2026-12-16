@@ -19,7 +19,7 @@ plan_id: 007-price-alerts
 spec: 007-price-alerts
 repos:
   - id: shop-gitops
-    shape: gitops-app
+    shape: system
   - id: alerts-svc
     shape: service-python
 ---
