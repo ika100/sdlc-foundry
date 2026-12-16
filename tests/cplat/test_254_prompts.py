@@ -28,11 +28,14 @@ def finish() -> str:
 def ship_path() -> str:
     """What the prompt says to do after `cplat spec land <id> --detach`: F's text from that command to the end of its paragraph or section."""
     f = finish()
-    i = f.index("--detach")
+    i = f.find("--detach")
+    assert i >= 0, "F does not name `cplat spec land <id> --detach`"
     return f[i:]
 
 
 def option_order(text: str, labels: list[str]) -> list[int]:
+    missing = [label for label in labels if label not in text]
+    assert not missing, f"F does not offer the options {missing}"
     return [text.index(label) for label in labels]
 
 
@@ -95,7 +98,7 @@ def test_f_publishes_a_draft_that_was_never_published_before_change_or_review_ac
 def test_approve_and_ship_lands_with_detach_then_follows_ship_md_at_once_ac_254_3():  # AC-254.3
     path = ship_path()
     assert "cplat spec land <id> --detach" in finish() or "cplat spec land <spec_id> --detach" in finish()
-    assert "commands/ship.md" in path
+    assert "commands/ship.md" in path, "the text after --detach does not send the reader to commands/ship.md"
     before_ship = path[:path.index("commands/ship.md")]
     assert "cplat next" not in before_ship and "AskUserQuestion" not in before_ship
 
