@@ -1,8 +1,8 @@
 ---
-description: "Add components to the system.yaml of a gitops-app. Usage: /component:add <component...> [--env K=V] [--expose [HOST]] [--uses postgres] [--replicas N] [--generate|--secret NAME=KEY,KEY] [--provides NAME[:TYPE]] [--consumes NAME] [--from-k8s]"
+description: "Add components to a system repo. Usage: /component:add <component...> [--system OWNER/REPO] [--env K=V] [--expose [HOST]] [--uses postgres] [--replicas N] [--generate|--secret NAME=KEY,KEY] [--provides NAME[:TYPE]] [--consumes NAME] [--from-k8s]"
 ---
 
-Run in the gitops-app repo. **Request:** $ARGUMENTS
+Run in the system repo, or from any directory with `--system OWNER/REPO` (a library is listed too). **Request:** $ARGUMENTS
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 

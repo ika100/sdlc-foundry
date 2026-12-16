@@ -1,6 +1,6 @@
 rules:
   - id: R1
-    text: "never create `k8s/` or Kubernetes manifests here and never `kubectl apply`, because the gitops-app repo owns the cluster state"
+    text: "never create `k8s/` or Kubernetes manifests here and never `kubectl apply`, because the system repo owns the cluster state"
     class: hard
     hard: gitops-owns-the-cluster
     source: ADR-017

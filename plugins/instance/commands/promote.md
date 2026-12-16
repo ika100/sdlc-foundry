@@ -2,7 +2,7 @@
 description: "Promote components dev→staging→prod by pinning a GHCR-verified image tag; one PR. Usage: /instance:promote <component...|--all> --to <env> [--version vX.Y.Z | <component>=vX.Y.Z,…]"
 ---
 
-Run in the gitops-app repo. **Request:** $ARGUMENTS
+Run in the system repo. **Request:** $ARGUMENTS
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 
@@ -30,6 +30,6 @@ On `RED:`, `NO RUN:`, `ESCALATED:` or output or an exit code this prompt does no
 
 The script enforces its rules: the source is the environment before `--to`; staging pins `sha-<40>` of a build of the component's main; prod pins the release image `X.Y.Z`; promotion moves forward and adds the `instances.<env>` entry in `system.yaml`; dev follows main through automatic pin PRs (spec 062), so there is no promotion into dev, with one exception: `--to dev --version <tag>` pins dev back to a version it ran before (spec 124). Staging also moves automatically after a green dev smoke in `/component:ship` through the self-merging `pin-staging` PR when `environments.staging.promote: after-dev-smoke` is set (spec 093, ADR-041); `promote: manual` there, or per component under `instances.staging.promote`, switches it off. Prod moves through this command; its PR waits for review. The script changes `applications/` alone. **Hard rule:** never `kubectl apply`, because the gitops repo and Argo CD own the cluster.
 
-From a component repo with `.platform-app.yml`, clone the listed gitops-app repo and run there.
+From a component repo with `.platform-app.yml`, clone the listed system repo and run there.
 
 > If a platform template, script or command misbehaves (not the user's code), stop, summarize it in two lines and offer `/issue:report`. **Hard rule:** never file an issue without the user's OK, because the platform repository is public; the platform posts only `platform` escalations and milestone comments itself.

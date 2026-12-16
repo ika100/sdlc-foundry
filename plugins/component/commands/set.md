@@ -1,8 +1,8 @@
 ---
-description: "Change a component of the system in a gitops-app repo (one PR). Usage: /component:set <component> [--env K=V] [--expose [HOST]] [--uses postgres] [--replicas N] [--resources K=V] [--provides NAME[:TYPE]] [--consumes NAME] [--instance <env> --replicas N]"
+description: "Change a component of the system in a system repo (one PR). Usage: /component:set <component> [--env K=V] [--expose [HOST]] [--uses postgres] [--replicas N] [--resources K=V] [--provides NAME[:TYPE]] [--consumes NAME] [--instance <env> --replicas N]"
 ---
 
-Run in the gitops-app repo. **Request:** $ARGUMENTS
+Run in the system repo. **Request:** $ARGUMENTS
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 

@@ -4,7 +4,7 @@ rules:
     class: practice
     source: "spec 188"
   - id: R2
-    text: "A `shape` other than `gitops-app` → point to `/component:explore <topic>` and stop, since this command is for the system repo. `components`, `resources` and `apis` show what the system declares, matched `specs`, `adrs` and `issues` what already exists, and the rest is read with `Read`, `Grep`, `Glob` and the read-only git commands."
+    text: "A `shape` other than `system` → point to `/component:explore <topic>` and stop, since this command is for the system repo. `components`, `resources` and `apis` show what the system declares, matched `specs`, `adrs` and `issues` what already exists, and the rest is read with `Read`, `Grep`, `Glob` and the read-only git commands."
     class: practice
     source: "spec 188"
   - id: R3

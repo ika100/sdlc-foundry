@@ -2,7 +2,7 @@
 description: "Show or change autonomy per environment, pause, undo, approve. Usage: /system:autonomy show | set <env> <level> [flags] | pause | resume | undo <event> | approve <repo>#<n>"
 ---
 
-Run the platform script inside the gitops-app repo. **Request:** $ARGUMENTS
+Run the platform script inside the system repo. **Request:** $ARGUMENTS
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 

@@ -1,8 +1,8 @@
 ---
-description: "Remove components from the system.yaml of a gitops-app repo; the rendered manifests go in one PR. Usage: /component:remove <component...>"
+description: "Remove components from the system.yaml of a system repo; the rendered manifests go in one PR. Usage: /component:remove <component...>"
 ---
 
-Run in the gitops-app repo. **Request:** $ARGUMENTS
+Run in the system repo. **Request:** $ARGUMENTS
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 

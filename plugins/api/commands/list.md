@@ -6,7 +6,7 @@ Show the APIs of the system. **Request:** $ARGUMENTS
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 
-Run from the gitops-app repo (or a component repo linked to it by `.platform-app.yml`; then clone the listed repo with `gh repo clone <org>/<repo>` and run there):
+Run from the system repo (or a component repo linked to it by `.platform-app.yml`; then clone the listed repo with `gh repo clone <org>/<repo>` and run there):
 
 ```bash
 cplat api list <ARGS>
