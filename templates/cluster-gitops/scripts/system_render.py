@@ -4913,6 +4913,10 @@ def versions_table() -> list[dict]:
     return rows
 
 
+SEVERAL_SYSTEMS = ("this repo holds {n} systems ({names}): from 6.0 a repo holds one system; split it as the cluster guide "
+                   "describes: https://github.com/ika100/sdlc-foundry/blob/main/docs/CLUSTERS.md#splitting-a-repo-with-several-systems")
+
+
 def nothing_compared() -> str:
     """The line of a --check that compared no rendered file (spec 130); the gate name comes from the recipe that runs the check."""
     gate = os.environ.get("GATE_NAME") or "render-check"
@@ -4946,6 +4950,9 @@ def main() -> int:
         else:
             print("ERROR: no applications/*/system.yaml found", file=sys.stderr)
         return 1
+    if len(apps) > 1:
+        print("ERROR: " + SEVERAL_SYSTEMS.format(n=len(apps), names=", ".join(a.name for a in apps)), file=sys.stderr)
+        return 1
     drift: list[str] = []
     retired: list[str] = []
     try:
@@ -4955,12 +4962,16 @@ def main() -> int:
         external_notes: list[str] = []
         warning_notes: list[str] = []
         move_notes: list[str] = []
+        idle_notes: list[str] = []
         for app_dir in apps:
             move_notes += namespace_moves(app_dir)
             warning_notes += [f"WARNING: {w}" for w in load_system(app_dir)["warnings"]]
             u, x = render_notes(app_dir)
             unbound_notes += u
             external_notes += x + archive_notes(app_dir)
+            loaded = load_system(app_dir)
+            if loaded["libraries"] and not loaded["services"]:     # spec 248: every component is a library
+                idle_notes.append(f"nothing to deploy: {loaded['system']} has only libraries; no cluster, instance or pin is needed")
     except RenderError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
@@ -4998,7 +5009,7 @@ def main() -> int:
             for d in sorted((p for p in op_dir.rglob("*") if p.is_dir()), reverse=True) + [op_dir]:
                 if not any(d.iterdir()):
                     d.rmdir()
-    for note in [*warning_notes, *unbound_notes, *external_notes, *move_notes, *retired]:
+    for note in [*idle_notes, *warning_notes, *unbound_notes, *external_notes, *move_notes, *retired]:
         print(note)
     if check and drift:
         print("ERROR: rendered files are out of date — run `devbox run render`:", file=sys.stderr)
