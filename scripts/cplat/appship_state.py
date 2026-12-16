@@ -14,6 +14,7 @@ from pathlib import Path
 import yaml
 
 import budget
+import gitops
 import model
 import runs
 import ship
@@ -162,14 +163,14 @@ def refresh_repos(repo: Path, st: dict) -> None:
 # ---------------- start ----------------
 
 def services(repo: Path) -> list[str]:
-    names: list[str] = []
-    for f in sorted((repo / "applications").glob("*/system.yaml")):
-        try:
-            doc = yaml.safe_load(f.read_text()) or {}
-        except (OSError, yaml.YAMLError):
-            continue
-        names += [c.name for c in model.build(doc, f.parent.name).components]
-    return names
+    if not any((repo / "applications").glob("*/system.yaml")):
+        return []
+    f = gitops.find_app(repo) / "system.yaml"
+    try:
+        doc = yaml.safe_load(f.read_text()) or {}
+    except (OSError, yaml.YAMLError):
+        return []
+    return [c.name for c in model.build(doc, f.parent.name).components]
 
 
 def resolve_context(repo: Path, context: str | None) -> str:

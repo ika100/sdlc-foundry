@@ -28,6 +28,7 @@ import smoke
 import spec as specmod
 import staging
 import waits
+from gitops import find_app
 from core import PlatformError, run
 from uvscript import script_cmd
 
@@ -154,15 +155,15 @@ def _locked(gitops: Path) -> Iterator[None]:
 
 def component_of(gitops: Path, repo_id: str) -> str:
     """The component name system.yaml gives the repo (its `repo:` is <org>/<repo id>), else the repo id."""
-    for f in sorted((gitops / "applications").glob("*/system.yaml")):
-        try:
-            m = model.load_dir(f.parent)
-        except Exception:  # noqa: BLE001
-            continue
-        c = next((c for c in m.components if str(c.repo or "").endswith("/" + repo_id)), None) or m.component(repo_id)
-        if c is not None:
-            return c.name
-    return repo_id
+    if not any((gitops / "applications").glob("*/system.yaml")):
+        return repo_id
+    app = find_app(gitops)      # refuses a repo of several systems (spec 248)
+    try:
+        m = model.load_dir(app)
+    except Exception:  # noqa: BLE001
+        return repo_id
+    c = next((c for c in m.components if str(c.repo or "").endswith("/" + repo_id)), None) or m.component(repo_id)
+    return c.name if c is not None else repo_id
 
 
 def _devbox(wt: Path, *args: str) -> None:

@@ -35,7 +35,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("topic", nargs="*", help="the topic words; #<n> adds that issue")
     c.add_argument("--json", action="store_true")
     c.add_argument("--repo", default=".", metavar="DIR")
-    c.add_argument("--system", help="the system of a system repo with several")
+    c.add_argument("--system", help="the system of the system repo")
     return p
 
 
@@ -107,10 +107,7 @@ def read_issues(tokens: list[str], topic: set[str]) -> tuple[list[dict], list[di
 
 
 def system_part(root: Path, system: str | None) -> dict:
-    apps = list((root / "applications").glob("*/system.yaml"))
-    if not system and len(apps) > 1:
-        raise PlatformError("several systems found", hint="pass --system NAME: " + ", ".join(sorted(p.parent.name for p in apps)))
-    m = model.load_dir(gitops.find_app(root, system))
+    m =model.load_dir(gitops.find_app(root, system))
     return {
         "system": m.system,
         "components": [{"name": c.name, "type": c.type, "lang": c.lang} for c in m.components],

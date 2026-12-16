@@ -243,6 +243,11 @@ class Model:
     warnings: Sequence[str] = ()
     paused: bool = False
 
+    @property
+    def deploys(self) -> bool:
+        """False for a system of only libraries: there is nothing to deploy (spec 248)."""
+        return any(c.type != "library" for c in self.components)
+
     # ---- lookups ----
 
     def environment(self, name: str) -> Environment | None:
