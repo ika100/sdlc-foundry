@@ -196,7 +196,7 @@ testpaths = ["app/tests", "prototype/tests"]
 1. Enable `component`, `instance`, `svc` and `shared` in `.claude/settings.json` (marketplace reference as in Step 1), plus the `web` plugin.
 2. Make the repo conform to the recipe contract: add a `devbox.json` with `install`, `dev`, `test`, `test-fast`, `lint`, `lint-fix`, `typecheck`, `quality`, `audit`, `security`, `image-build`, `image-scan`, `deploy-check` wrapping your `pnpm` scripts (`templates/web-nextjs/devbox.json.jinja` is the reference). Agents never call `pnpm`/`npx` directly.
 3. App Router only: if the app still uses `pages/`, migrate or keep it out of agent-driven work (ADR-004). Pin Node and the `packageManager` field (ADR-003/005).
-4. Tag the repo `deployable-service`. It needs **no** Kubernetes files: register it in the system's system repo with `/component:add <repo> --type website --lang typescript` (use `--from-k8s` if it still has a `k8s/base`).
+4. Tag the repo `deployable-service`. It needs **no** Kubernetes files: register it in the system's [system repo](GLOSSARY.md#system-repo) with `/component:add <repo> --type website --lang typescript` (use `--from-k8s` if it still has a `k8s/base`).
 5. Write `.copier-answers.yml` (Step 5 above, template `templates/web-nextjs`) so shape detection does not rely on sniffing (`next.config.*` / `"next"` in `package.json`).
 
 ## Migrating a system repo

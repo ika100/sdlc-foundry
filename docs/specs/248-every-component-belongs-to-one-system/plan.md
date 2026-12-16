@@ -539,6 +539,7 @@ tasks:
     covers: [AC-248.1, AC-248.9]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t9b
     title: User docs say system repo; the 6.0 domain model with the Domain; ADR-150 line; split guide section; BREAKING changelog fragment
     files:
@@ -567,6 +568,7 @@ tasks:
     covers: [AC-248.5, AC-248.6, AC-248.9, AC-248.10]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: Deploy, pin, release and deploy tokens decided by the shape; a library-only system needs no deploy secret
     files:
