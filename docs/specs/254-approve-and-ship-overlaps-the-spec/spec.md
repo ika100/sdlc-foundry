@@ -54,6 +54,7 @@ As the coordinator, I want the ship to stop with a clear reason when the spec PR
 - **A2** The ship keeps the branch name `feature/<id>` and reuses it after the spec PR merged and the land deleted the remote branch; if the remote branch still exists at the join, the ship waits up to 60 s for the land's cleanup, then stops (other option: the build uses a new branch `feature/<id>-build`; affects AC-254.5, AC-254.6).
 - **A3** The approval stays the person's own word: "Approve and ship" is one answer that carries both, and is offered only when no question is open (other option: keep two questions and only overlap the land; affects AC-254.1, AC-254.3).
 - **A4** The fallback is the environment variable of AC-254.12 plus the "Approve only" option; no setting in `.platform-settings.yml` (other option: a per-repo setting; affects AC-254.12).
+- Decided by the user (2026-12-16, stop of spec-254.1): Remove "(guard)" from AC-254.8 (all its behaviour is new: spec_land_bg/join stop) and keep only the already-true part of AC-254.10 as guard, or leave the marks and tag each new-behaviour test with an unmarked criterion as well? Answer: "Decided by the user on 2026-12-16: drop the (guard) marks on AC-254.8 and AC-254.10 in the spec (amend it in this PR); both describe new behaviour, so their tests are expected to fail at red time. Continue the red-tests unit and the build."
 
 ## Risks and fallback
 
@@ -75,3 +76,4 @@ None. Decided by the user on 2026-12-14, as suggested: Q1 "Approve and ship" is 
 - 2026-12-14 priority P1 proposed: P1: normal bug or feature
 - 2026-12-14 approved
 - 2026-12-15 building
+- 2026-12-16 answer to the stop of spec-254.1 approved by the user: "Decided by the user on 2026-12-16: drop the (guard) marks on AC-254.8 and AC-254.10 in the spec (amend it in this PR); both describe new behaviour, so their tests are expected to fail at red time. Continue the red-tests unit and the build."
