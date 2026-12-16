@@ -53,6 +53,7 @@ As the release, I want the gates I read on main's run (`main-ci`, `cplat compone
 - **A3** A PR that changes the workflow, the Dockerfile or the accepted vulnerabilities always gets a full main run, because those files decide what the PR run itself checked (other option: reuse those too, relying on review; affects AC-255.3).
 - **A4** Tree equality is the test, not commit equality: the squash commit is new, but its tree is the one the PR's run checked out when the PR was up to date (other option: compare the PR head's tree; wrong when the PR run built the merge ref; affects AC-255.3).
 - **A5** The PR builds both architectures in parallel; the PR's wall time grows by the push (seconds), its runner minutes by one arm64 build per PR run (other option: build arm64 only on the PR's last run before the merge; affects AC-255.1).
+- Decided by the user (2026-12-16, stop of spec-255.1): Apply to tests/cplat/test_255_reuse_workflows.py:293: substitute ${{ matrix.arch }} with amd64 in the base literal before evaluating (+2/-1 lines, no assertion dropped) Answer: "Approved by the user on 2026-12-16: fix the frozen test test_empty_reuse_outputs_give_todays_names_and_no_reuse_ac_255_5 so both job names are evaluated with the same matrix context (arch amd64 and arm64), keeping its intent (the name equals today's literal name). Then mark t3 done and continue."
 
 ## Security and supply chain
 
@@ -72,3 +73,4 @@ None. Decided by the user on 2026-12-14, as suggested: Q1 private repos without 
 - 2026-12-14 priority P1 proposed: P1: normal bug or feature
 - 2026-12-14 approved
 - 2026-12-15 building
+- 2026-12-16 answer to the stop of spec-255.1 approved by the user: "Approved by the user on 2026-12-16: fix the frozen test test_empty_reuse_outputs_give_todays_names_and_no_reuse_ac_255_5 so both job names are evaluated with the same matrix context (arch amd64 and arm64), keeping its intent (the name equals today's literal name). Then mark t3 done and continue."
