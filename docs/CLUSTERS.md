@@ -14,7 +14,7 @@ See [the domain model](DOMAIN-MODEL.md) and [ADR-060](adr/060-a-cluster-repo-own
    - Add `metrics-server` only on a cluster that serves no CPU and memory metrics, where `cpu` or `memory` scaling needs it (the system's `resource_metrics: install`).
    - Add `secretStore` only if you do not want the default `platform-secrets` store.
    - Run `devbox run render` and commit the result under `rendered/`.
-3. Let CI read the systems: run `cplat platform app setup` ([guide](unattended-delivery.md#one-github-app-instead-of-personal-tokens)), then set the variable `PLATFORM_APP_ID` and the secret `PLATFORM_APP_PRIVATE_KEY` in the repo. Alternative: `gh secret set SYSTEMS_TOKEN -R <org>/<name>`, a fine-grained token with Contents: read on the system repos.
+3. Let CI read the systems: run `cplat platform app setup` ([guide](unattended-delivery.md#one-github-app-instead-of-personal-tokens)), then set the variable `PLATFORM_APP_ID` and the secret `PLATFORM_APP_PRIVATE_KEY` in the repo. Alternative: `gh secret set SYSTEMS_TOKEN -R <org>/<name>`, a fine-grained token with Contents: read on the [system repos](GLOSSARY.md#system-repo).
 4. Bootstrap once per cluster: `KUBE_CONTEXT=<ctx> REPO_TOKEN=<read-only token> devbox run bootstrap`. Locally, run `devbox run cluster-up`; it prints the `kubectl` and `k9s` commands to look at Argo CD.
 
 ## Install a system
@@ -187,3 +187,17 @@ Moving the data between clusters is not covered.
 ### Compare the clusters
 
 `/platform:doctor` in the cluster repo reads each cluster through its context from `kube_contexts` (or `--context <name>=<ctx>`). It reports the Kubernetes, Argo CD and Gateway versions, the operators and the systems of every cluster, and warns with `clusters differ: ...` where the clusters do not match. These are cluster prerequisites; upgrade them outside the platform.
+
+## Splitting a repo with several systems
+
+From 6.0 a system repo holds one system ([ADR-157](adr/157-every-component-belongs-to-one-system.md)). A 5.x repo with several `applications/*/system.yaml` files is refused by `devbox run render`, `devbox run check`, every `/system:*`, `/component:*`, `/resource:*` and `/instance:*` command, and `/platform:update` (also `--migrate` and `--dry-run`). Nothing is changed, and `/platform:update` prints these steps with the names filled in, one block per system that moves out.
+
+The system that stays is the one whose name the repo carries (`<system>-gitops`), else the first by name. Each of the others moves to its own repo `<owner>/<system>-gitops`. Do these steps in order for each system that moves:
+
+1. Create `<owner>/<system>-gitops` and copy `applications/<system>/` into it.
+2. Run `devbox run render` there and compare its `applications/<system>/` tree with that system's tree in the old repo. The two must match.
+3. In the cluster repo, point the entry to the new repo with `/cluster:remove <system>` and then `/cluster:add <owner>/<system>-gitops`. The application names stay the same.
+4. Run `/component:add <component> --system <owner>/<system>-gitops` for each component of that system.
+5. Only after the cluster's `system-<system>` application is synced from the new repo, remove `applications/<system>/` from the old repo.
+
+Do not do step 5 earlier. While the old repo still serves the application, nothing changes. If you remove the directory before the cluster reads the new repo, Argo CD prunes that system's workloads.
