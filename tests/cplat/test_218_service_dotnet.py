@@ -95,7 +95,7 @@ def test_service_csharp_is_a_pair_and_a_lone_csharp_is_a_service_ac_218_1():  # 
 
 def test_component_new_renders_the_template_with_a_pascal_case_namespace_ac_218_2(tmp_path):  # AC-218.2
     rc = cplat.main(["component", "new", "order-api", "Order", "service", "--type", "service", "--lang", "csharp",
-                     "--no-github", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
+                     "--no-github", "--system", "acme/x-gitops", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
     assert rc == 0
     repo = tmp_path / "order-api"
     assert re.search(r"^_src_path: .*templates/service-dotnet$", (repo / ".copier-answers.yml").read_text(), re.M)

@@ -78,7 +78,7 @@ def test_library_typescript_is_a_pair_and_a_lone_typescript_stays_a_website_ac_2
 
 def test_component_new_renders_the_template_ac_215_2(tmp_path):  # AC-215.2
     rc = cplat.main(["component", "new", "shared-types", "Shared", "types", "--type", "library", "--lang", "typescript",
-                     "--no-github", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
+                     "--no-github", "--system", "acme/x-gitops", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
     assert rc == 0
     repo = tmp_path / "shared-types"
     assert re.search(r"^_src_path: .*templates/library-typescript$", (repo / ".copier-answers.yml").read_text(), re.M)

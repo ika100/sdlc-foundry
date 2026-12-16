@@ -233,7 +233,7 @@ def test_template_loads_an_empty_repo_owned_notes_file(shape):  # AC-086.16
 
 @pytest.mark.parametrize("shape", IDS)
 def test_a_new_repo_has_the_section_and_an_empty_notes_file(shape, tmp_path):  # AC-086.15 AC-086.16
-    newsvc.main([f"n-{shape}", "d", "--shape", shape, "--no-github", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme"])
+    newsvc.main([f"n-{shape}", "d", "--shape", shape, "--no-github", "--system", "acme/x-gitops", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme"])
     repo = tmp_path / f"n-{shape}"
     notes = repo / ".claude" / "project-notes.md"
     assert notes.is_file() and notes.stat().st_size == 0

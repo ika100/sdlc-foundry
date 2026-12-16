@@ -17,7 +17,7 @@ NS = {"m": "http://maven.apache.org/POM/4.0.0"}
 
 def _generate(tmp_path_factory, name, *data):
     base = tmp_path_factory.mktemp(name)
-    argv = [name, "desc", "--type", "service", "--lang", "java", "--no-github", "--skip-tasks", "--dir", str(base), "--org", "acme"]
+    argv = [name, "desc", "--type", "service", "--lang", "java", "--no-github", "--system", "acme/x-gitops", "--skip-tasks", "--dir", str(base), "--org", "acme"]
     for kv in data:
         argv += ["--data", kv]
     assert newsvc.main(argv) == 0

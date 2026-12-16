@@ -7,9 +7,12 @@ import pytest
 import core
 import newsvc
 
+# a component linked to a system repo; the tests that fake GitHub skip the check and the listing pull request of spec 248
+LINKED = ["--system", "acme/x-gitops", "--in-system-new"]
+
 
 def resolve(*argv, **kw):
-    return newsvc.resolve([*argv, "--no-github", "--org", "acme", *kw.get("extra", [])])
+    return newsvc.resolve([*argv, "--no-github", "--system", "acme/x-gitops", "--org", "acme", *kw.get("extra", [])])
 
 
 def test_defaults_to_service_python_with_python_answers():
@@ -54,10 +57,10 @@ def test_errors_carry_a_hint():
     assert e.value.hint
 
 
-def test_app_is_ignored_for_non_deployable_shapes():
-    r = resolve("g1", "d", "--shape", "system", "--system", "acme/g1")
-    assert r["app"] is None and r["ignored_app"]
-    assert resolve("s1", "d", "--system", "acme/g1")["app"] == "acme/g1"
+def test_app_is_not_linked_for_the_system_repo_itself():
+    assert resolve("g1", "d", "--shape", "system")["app"] is None
+    assert resolve("s1", "d")["app"] == "acme/x-gitops"
+    assert resolve("l1", "d", "--type", "library")["app"] == "acme/x-gitops"
 
 
 def test_system_owner_is_the_default_owner_of_a_new_component(monkeypatch):
@@ -66,7 +69,7 @@ def test_system_owner_is_the_default_owner_of_a_new_component(monkeypatch):
     r = newsvc.resolve(["web1", "d", "--system", "demo-org/shop-gitops"])
     assert r["org"] == "demo-org" and r["data"]["github_org"] == "demo-org"
     assert newsvc.resolve(["web2", "d", "--system", "demo-org/shop-gitops", "--org", "other"])["org"] == "other"
-    assert newsvc.resolve(["web3", "d"])["org"] == "me"
+    assert newsvc.resolve(["web3", "d", "--shape", "system"])["org"] == "me"
 
 
 def test_existing_nonempty_target_is_refused(tmp_path):
@@ -77,7 +80,7 @@ def test_existing_nonempty_target_is_refused(tmp_path):
 
 
 def test_dry_run_makes_no_changes(tmp_path, capsys):
-    assert newsvc.main(["dry-1", "d", "--type", "website", "--no-github", "--dry-run", "--dir", str(tmp_path)]) == 0
+    assert newsvc.main(["dry-1", "d", "--type", "website", "--no-github", "--system", "acme/x-gitops", "--dry-run", "--dir", str(tmp_path)]) == 0
     assert not (tmp_path / "dry-1").exists()
     assert "dry run" in capsys.readouterr().out
 
@@ -122,34 +125,34 @@ def test_public_flag_is_shown_in_the_preview_and_used_for_the_github_repo(tmp_pa
 
     monkeypatch.setattr(newsvc, "run", fake_run)
     monkeypatch.setattr(newsvc.core, "has_gh", lambda: True)
-    assert newsvc.main(["pubsvc", "d", "--public", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme", "--dry-run"]) == 0
+    assert newsvc.main(["pubsvc", "d", "--public", *LINKED, "--skip-tasks", "--dir", str(tmp_path), "--org", "acme", "--dry-run"]) == 0
     assert "create PUBLIC GitHub repo acme/pubsvc" in capsys.readouterr().out
-    assert newsvc.main(["pubsvc", "d", "--public", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme"]) == 0
+    assert newsvc.main(["pubsvc", "d", "--public", *LINKED, "--skip-tasks", "--dir", str(tmp_path), "--org", "acme"]) == 0
     create = next(c for c in calls if c[:3] == ["gh", "repo", "create"])
     assert "--public" in create and "--private" not in create
 
 
 def test_private_stays_the_default(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(newsvc.core, "has_gh", lambda: True)
-    assert newsvc.main(["privsvc", "d", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme", "--dry-run"]) == 0
+    assert newsvc.main(["privsvc", "d", *LINKED, "--skip-tasks", "--dir", str(tmp_path), "--org", "acme", "--dry-run"]) == 0
     assert "create PRIVATE GitHub repo" in capsys.readouterr().out
 
 
 def test_public_conflicts_are_rejected():
     with pytest.raises(core.PlatformError, match="conflicts"):
-        newsvc.resolve(["x-svc", "d", "--public", "--visibility", "private"])
+        newsvc.resolve(["x-svc", "d", "--public", "--visibility", "private", *LINKED])
     with pytest.raises(core.PlatformError, match="needs a GitHub repository"):
-        newsvc.resolve(["x-svc", "d", "--public", "--no-github"])
+        newsvc.resolve(["x-svc", "d", "--public", "--no-github", *LINKED])
 
 
 def test_data_sets_template_options_and_rejects_unknown_ones(tmp_path):
-    req = newsvc.resolve(["opt-svc", "d", "--type", "service", "--lang", "java", "--data", "needs_observability=false", "--dir", str(tmp_path)])
+    req = newsvc.resolve(["opt-svc", "d", "--type", "service", "--lang", "java", "--data", "needs_observability=false", *LINKED, "--dir", str(tmp_path)])
     assert req["data"]["needs_observability"] == "false" and "needs_observability" in req["set_keys"]
     with pytest.raises(core.PlatformError) as e:
-        newsvc.resolve(["opt-svc", "d", "--type", "service", "--lang", "java", "--data", "needs_everything=true"])
+        newsvc.resolve(["opt-svc", "d", "--type", "service", "--lang", "java", "--data", "needs_everything=true", *LINKED])
     assert "no option 'needs_everything'" in str(e.value) and "needs_observability" in (e.value.hint or "")
     with pytest.raises(core.PlatformError, match="KEY=VALUE"):
-        newsvc.resolve(["opt-svc", "d", "--data", "oops"])
+        newsvc.resolve(["opt-svc", "d", "--data", "oops", *LINKED])
 
 
 def test_next_steps_tell_the_agent_to_start_a_feature_without_waiting_for_ci():
@@ -181,9 +184,9 @@ def _gh_recorder(monkeypatch, fail_protection=False):
 def test_new_repo_requires_its_ci_checks_on_main(tmp_path, monkeypatch, capsys):
     """AC-054.1: status checks only, listed as an outward step."""
     calls = _gh_recorder(monkeypatch)
-    assert newsvc.main(["prot-svc", "d", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme", "--dry-run"]) == 0
+    assert newsvc.main(["prot-svc", "d", *LINKED, "--skip-tasks", "--dir", str(tmp_path), "--org", "acme", "--dry-run"]) == 0
     assert "[outward] protect main: require the CI checks" in capsys.readouterr().out
-    assert newsvc.main(["prot-svc", "d", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme"]) == 0
+    assert newsvc.main(["prot-svc", "d", *LINKED, "--skip-tasks", "--dir", str(tmp_path), "--org", "acme"]) == 0
     prot = next(c for c in calls if "repos/acme/prot-svc/branches/main/protection" in c)
     checks = {c.split("=", 1)[1] for c in prot if c.startswith("required_status_checks[contexts][]=")}
     entry = next(s for s in core.registry.load() if s["id"] == "service-python")
@@ -193,7 +196,7 @@ def test_new_repo_requires_its_ci_checks_on_main(tmp_path, monkeypatch, capsys):
 def test_protection_failure_warns_and_still_succeeds(tmp_path, monkeypatch, capsys):
     """AC-054.2"""
     _gh_recorder(monkeypatch, fail_protection=True)
-    assert newsvc.main(["prot-svc2", "d", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme"]) == 0
+    assert newsvc.main(["prot-svc2", "d", *LINKED, "--skip-tasks", "--dir", str(tmp_path), "--org", "acme"]) == 0
     out = capsys.readouterr().out
     assert "could not protect main" in out and "gh api -X PUT repos/acme/prot-svc2/branches/main/protection" in out
 
@@ -267,7 +270,7 @@ def test_free_plan_warning_says_merges_still_wait_for_ci(tmp_path, monkeypatch, 
         return real(cmd, **kw)
     monkeypatch.setattr(newsvc, "run", fake)
     monkeypatch.setattr(newsvc.core, "has_gh", lambda: True)
-    assert newsvc.main(["free-svc", "d", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme"]) == 0
+    assert newsvc.main(["free-svc", "d", *LINKED, "--skip-tasks", "--dir", str(tmp_path), "--org", "acme"]) == 0
     out = capsys.readouterr().out
     assert "could not protect main" in out and "merge only after every check passed" in out
 
@@ -277,5 +280,6 @@ def test_a_linked_service_names_the_one_token_step(tmp_path, capsys):
     assert newsvc.main(["pin-svc", "d", "--no-github", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme", "--system", "acme/shop"]) == 0
     out = capsys.readouterr().out
     assert "gh secret set GITOPS_TOKEN -R acme/pin-svc" in out and "acme/shop" in out and "Contents" in out
-    assert newsvc.main(["nopin-svc", "d", "--no-github", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme"]) == 0
+    assert newsvc.main(["nopin-svc", "d", "--type", "library", "--no-github", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme",
+                        "--system", "acme/shop"]) == 0
     assert "GITOPS_TOKEN" not in capsys.readouterr().out

@@ -154,7 +154,7 @@ def resolve(argv: list[str]) -> dict:
                 "args": ["--shape", "system", "--data", f"owner={manifest['owner'].strip()}",
                          "--data", "property_operators=install"]}]
     for c in order(manifest["components"]):
-        args = ["--type", c["type"], "--lang", c["lang"], "--system", f"{org}/{app}"]
+        args = ["--type", c["type"], "--lang", c["lang"], "--system", f"{org}/{app}", "--in-system-new"]
         for k, v in (c.get("data") or {}).items():
             args += ["--data", f"{k}={v}"]
         entries.append({"name": c["name"], "shape": shape_of(c), "description": c["description"].strip(), "args": args})
@@ -179,7 +179,8 @@ def resolve(argv: list[str]) -> dict:
                                 hint="choose another name, or clone it into the target directory and re-run with --resume" if ns.resume
                                 else "choose another name; to continue an interrupted run use --resume")
     deployable = [e["name"] for e in entries[1:] if shapes[e["shape"]]["deployable"]]
-    return {"ns": ns, "app": app, "org": org, "entries": entries, "deployable": deployable, "github": github, "dir": Path(ns.dir).resolve()}
+    return {"ns": ns, "app": app, "org": org, "entries": entries, "deployable": deployable, "github": github, "dir": Path(ns.dir).resolve(),
+            "components": [e["name"] for e in entries[1:]]}
 
 
 def plan(req: dict) -> Report:
@@ -191,9 +192,9 @@ def plan(req: dict) -> Report:
             r.will_do.append(f"{e['name']} ({e['shape']}): exists here but not on GitHub: create {e['slug']} and push (--resume)")
         else:
             r.will_do.append(f"{e['name']} ({e['shape']}): " + "; ".join(newsvc.plan(e["req"]).will_do))
-    if req["deployable"]:
+    if req["components"]:
         if req["github"]:
-            r.will_do.append(f"[outward] open one pull request in {req['org']}/{req['app']} adding to system.yaml: {', '.join(req['deployable'])}")
+            r.will_do.append(f"[outward] open one pull request in {req['org']}/{req['app']} adding to system.yaml: {', '.join(req['components'])}")
         else:
             r.will_do.append("gh is not available or --no-github: try the component add; print its command if the pull request cannot be opened")
     return r
@@ -230,7 +231,7 @@ def execute(req: dict) -> Report:
     r.undo = list(dict.fromkeys(undo))
 
     app_dir = req["dir"] / req["app"]
-    names = req["deployable"]
+    names = req["components"]       # every component is listed, libraries included (spec 248)
     compose_cmd = f"cd {req['app']} && /component:add {' '.join(names)} --pr"
     if names:
         buf = io.StringIO()
@@ -245,10 +246,13 @@ def execute(req: dict) -> Report:
         else:
             url = re.search(r"https://\S+/pull/\d+", buf.getvalue())
             r.did.append("composed " + ", ".join(names) + (f"; opened {url.group(0)}" if url else ""))
-            r.next_steps.append(cluster_step(req["app"], f"review and merge the pull request in {req['org']}/{req['app']}"))
-        need = [f"{req['org']}/{n}" for n in names if not newsvc.has_org_secret(f"{req['org']}/{n}")]   # an org secret covers a repo
+            if req["deployable"]:
+                r.next_steps.append(cluster_step(req["app"], f"review and merge the pull request in {req['org']}/{req['app']}"))
+        need = [f"{req['org']}/{n}" for n in req["deployable"] if not newsvc.has_org_secret(f"{req['org']}/{n}")]   # an org secret covers a repo
         if need:
             r.next_steps.append(newsvc.token_step(f"{req['org']}/{req['app']}", need))
+    if not req["deployable"]:
+        r.did.append("nothing to deploy: registered on no cluster")
     r.next_steps.append('spec first (spec 140): a feature of one component starts in its repo with /component:spec "<feature>" (answer, '
                         'approve), then /component:ship <NNN>; one that spans repos or needs a resource starts in '
                         f'{req["app"]} with /system:spec "<feature>", then /system:plan <NNN> and /system:ship <NNN>')

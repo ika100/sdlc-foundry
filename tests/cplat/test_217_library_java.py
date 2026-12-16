@@ -85,7 +85,7 @@ def test_library_java_is_a_pair_and_a_lone_java_stays_a_service_ac_217_1():  # A
 
 def test_component_new_renders_the_template_ac_217_2(tmp_path):  # AC-217.2
     rc = cplat.main(["component", "new", "shared-utils", "Shared", "utils", "--type", "library", "--lang", "java",
-                     "--no-github", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
+                     "--no-github", "--system", "acme/x-gitops", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
     assert rc == 0
     repo = tmp_path / "shared-utils"
     assert re.search(r"^_src_path: .*templates/library-java$", (repo / ".copier-answers.yml").read_text(), re.M)

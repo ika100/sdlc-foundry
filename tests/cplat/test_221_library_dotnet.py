@@ -82,7 +82,7 @@ def test_library_csharp_is_a_pair_and_a_lone_csharp_stays_a_service_ac_221_1(): 
 
 def test_component_new_renders_the_template_ac_221_2(tmp_path):  # AC-221.2
     rc = cplat.main(["component", "new", "shared-utils", "Shared", "utils", "--type", "library", "--lang", "csharp",
-                     "--no-github", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
+                     "--no-github", "--system", "acme/x-gitops", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
     assert rc == 0
     repo = tmp_path / "shared-utils"
     assert re.search(r"^_src_path: .*templates/library-dotnet$", (repo / ".copier-answers.yml").read_text(), re.M)
