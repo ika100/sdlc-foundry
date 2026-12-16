@@ -178,7 +178,6 @@ def test_a_component_of_system_new_runs_no_check_and_opens_no_pull_request(w):  
 
 def test_the_prompt_of_component_new_names_the_required_system_flag():  # AC-248.1
     text = (core.PLATFORM_ROOT / "plugins" / "component" / "commands" / "new.md").read_text()
-    # interface: the prompt documents the flag and the command that makes a system
     assert "--system" in text and "/system:new" in text
     assert "--system ignored" not in text
 

@@ -57,7 +57,6 @@ def test_the_user_docs_say_system_repo_not_gitops_app():  # AC-248.9
 
 
 def test_the_command_prompts_and_the_rules_that_guard_them_say_system_repo():  # AC-248.9
-    # interface: the search of the prompts for a name, not a pin of their wording
     paths = [*files("plugins"), *files(".claude-plugin"), *files("docs/rules")]
     found = offenders(paths)
     assert not found, f"{len(found)} line(s) still say gitops-app:\n" + "\n".join(found[:25])
@@ -158,7 +157,6 @@ def test_the_guide_gives_the_five_steps_the_keeper_rule_and_the_prune_warning():
 
 def test_the_prompt_of_component_add_takes_the_system_repo_from_any_directory():  # AC-248.7
     text = (ROOT / "plugins" / "component" / "commands" / "add.md").read_text()
-    # interface: the prompt documents the flag and its argument
     assert re.search(r"--system\s+(<owner>/<repo>|OWNER/REPO)", text, re.I)
     assert "any directory" in text.lower()
 
@@ -166,6 +164,5 @@ def test_the_prompt_of_component_add_takes_the_system_repo_from_any_directory():
 @pytest.mark.parametrize("prompt", ["component/commands/new.md", "system/commands/new.md"])
 def test_the_prompts_that_create_components_say_every_component_has_a_system(prompt):  # AC-248.1
     text = (ROOT / "plugins" / prompt).read_text()
-    # interface: the prompt documents the flag and the command that makes a system
     assert "/system:new" in text and ("--system" in text or "system.yaml" in text)
     assert "gitops-app" not in text.replace("deployable-service", "")
