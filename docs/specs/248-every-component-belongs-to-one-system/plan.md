@@ -13,6 +13,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t1
     title: Rename the template and shape gitops-app to system (folder, registry, detection, code, tests, CI)
     files:
