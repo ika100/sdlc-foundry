@@ -592,6 +592,7 @@ tasks:
     covers: [AC-248.3, AC-248.7]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t6
     title: component new needs --system and lists the component; component add --system OWNER/REPO from anywhere; system new lists every component
     files:
@@ -625,6 +626,7 @@ tasks:
     covers: [AC-248.1, AC-248.2, AC-248.7]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t7
     title: fleet update reports component repos that no system repo of the owner lists
     files:
