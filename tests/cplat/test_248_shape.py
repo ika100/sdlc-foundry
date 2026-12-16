@@ -5,6 +5,7 @@ Contract: docs/specs/248-.../design.md ("Registry", "Template path line"). The r
 repos; the update test renders the system template once per process (the ADR-052 shared renders) and runs the real update."""
 import copy
 import json
+import re
 import subprocess
 
 import pytest
@@ -111,6 +112,11 @@ def test_the_shape_of_a_system_repo_is_system_and_component_commands_do_not_appl
 
 # ---------------- input ----------------
 
+def listed_ids(error) -> set[str]:
+    """The words of the list of valid shapes a refusal carries in its hint (the message names the refused value)."""
+    return set(re.findall(r"[a-z][a-z0-9-]*", error.hint or ""))
+
+
 def test_gitops_app_given_as_input_is_an_unknown_shape_that_lists_the_valid_ones():  # AC-248.8
     base = ["x1", "d", "--no-github", "--org", "acme"]
     for argv in (["--shape", "gitops-app"], ["--type", "gitops-app"], ["--type", "system"]):
@@ -118,8 +124,21 @@ def test_gitops_app_given_as_input_is_an_unknown_shape_that_lists_the_valid_ones
             newsvc.resolve([*base, *argv])
         value = argv[1]
         assert f"unknown shape '{value}'" in str(e.value), str(e.value)
-        listed = (e.value.hint or "").split(":", 1)[1].replace(",", " ").split()
-        assert "system" in listed and "service-go" in listed and "gitops-app" not in listed
+        listed = listed_ids(e.value)
+        assert {"system", "service-go"} <= listed, listed
+        assert "gitops-app" not in listed, listed
+
+
+def test_adopt_refuses_gitops_app_as_an_unknown_shape_that_lists_the_valid_ones(tmp_path):  # AC-248.8
+    import adopt
+    repo = tmp_path / "bare"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+    with pytest.raises(core.PlatformError) as e:
+        adopt.resolve(["--type", "gitops-app", "--repo", str(repo), "--dry-run"])
+    assert "unknown shape 'gitops-app'" in str(e.value)
+    listed = listed_ids(e.value)
+    assert {"system", "service-go"} <= listed and "gitops-app" not in listed, listed
 
 
 # ---------------- the topic ----------------
@@ -133,6 +152,17 @@ def test_only_deployable_shapes_get_the_deployable_service_topic(tmp_path, monke
         rc, out, err = w.new("--dry-run", name=f"t-{type_}", type_=type_, lang=lang)
         assert rc == 0, err
         assert ("add topic deployable-service" in out) is topic, out
+
+
+def test_the_system_shape_gets_no_deployable_service_topic(monkeypatch):  # AC-248.8
+    monkeypatch.setattr(core, "has_gh", lambda: True)               # the plan of a repo that goes to GitHub
+    monkeypatch.setattr(core, "gh_login", lambda: "acme")
+    steps = {}
+    for shape in ("system", "library-python", "service-go"):
+        req = newsvc.resolve(["x1", "d", "--shape", shape, "--org", "acme", "--dry-run"])
+        steps[shape] = [ln for ln in newsvc.plan(req).will_do if "deployable-service" in ln]
+    assert steps["system"] == [] and steps["library-python"] == []
+    assert len(steps["service-go"]) == 1, steps                       # control: a deployable shape still gets it
 
 
 # ---------------- /platform:update ----------------
@@ -160,12 +190,13 @@ def old_system(tmp_path, shared_renders):
     return repo, base
 
 
-def test_update_rewrites_the_template_path_in_its_one_commit_and_names_it(tmp_path, shared_renders, monkeypatch, capsys):  # AC-248.8
+@pytest.mark.parametrize("flags", [(), ("--migrate",)], ids=["update", "update-migrate"])
+def test_update_rewrites_the_template_path_in_its_one_commit_and_names_it(tmp_path, shared_renders, monkeypatch, capsys, flags):  # AC-248.8
     repo, base = old_system(tmp_path, shared_renders)
     monkeypatch.setattr(update, "render_baseline", lambda *a, **k: base)
     before = int(git(repo, "rev-list", "--count", "HEAD").strip())
     capsys.readouterr()
-    assert update.main(["--repo", str(repo), "--skip-tasks", "--json"]) == 0
+    assert update.main(["--repo", str(repo), "--skip-tasks", "--json", *flags]) == 0
     did = json.loads(capsys.readouterr().out)["did"]
     assert did.count(LINE) == 1, did
     answers = (repo / ".copier-answers.yml").read_text()

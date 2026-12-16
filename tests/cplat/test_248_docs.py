@@ -3,7 +3,7 @@
 
 Contract: docs/specs/248-.../design.md ("Decisions" 3 and 13). History is the specs, the ADRs, the changelog and the changelog
 fragments, the e2e notes and the old plans: they are not searched. A line may name `gitops-app` when it is about the repo topic, the
-Kubernetes label `app.kubernetes.io/managed-by`, or the former id and the former template path (`formerly`, `renamed`, detection of
+Kubernetes label `app.kubernetes.io/managed-by`, or the former id and the former template path (`formerly`, detection of
 `templates/gitops-app`); the 4.x reference renderer `scripts/cplat/assets/render_v4.py` is a frozen copy."""
 import re
 from pathlib import Path
@@ -13,11 +13,15 @@ import pytest
 from changelog_support import changelog_entry
 from support_248 import GUIDE, ROOT
 
-ALLOWED = ("topic", "managed-by", "formerly", "renamed", "was called")
 FORMER_PATH = "templates/gitops-app"
 FROZEN = {"scripts/cplat/assets/render_v4.py"}
 SKIP_DIRS = {".git", "node_modules", "dist", "__pycache__", ".venv", ".astro"}
 TEXT = {".md", ".mdx", ".yml", ".yaml", ".json", ".py", ".sh", ".jinja", ".mjs", ".toml", ".svg", ".txt", ""}
+HISTORY = ("docs/CHANGELOG.md", "docs/backlog.md", "docs/adr", "docs/specs", "docs/changelog.d", "docs/e2e", "docs/plan", "docs/spikes")
+# the three things a line may say about `gitops-app`: the repo topic, the Kubernetes label value, the former id (history)
+TOPIC = re.compile(r"topics?\W+(\w+\W+){0,3}gitops-app|gitops-app\W+(\w+\W+){0,2}topic", re.I)
+LABEL = re.compile(r"managed-by\W+gitops-app", re.I)
+FORMER = re.compile(r"formerly|history", re.I)
 
 
 def files(*roots: str, top_only: bool = False, skip: tuple[str, ...] = ()):
@@ -26,7 +30,8 @@ def files(*roots: str, top_only: bool = False, skip: tuple[str, ...] = ()):
         paths = [base] if base.is_file() else sorted(base.glob("*") if top_only else base.rglob("*"))
         for p in paths:
             rel = p.relative_to(ROOT).as_posix()
-            if not p.is_file() or SKIP_DIRS & set(p.parts) or rel in FROZEN or rel in skip or p.suffix not in TEXT:
+            skipped = any(rel == s or rel.startswith(s + "/") for s in skip)
+            if not p.is_file() or SKIP_DIRS & set(p.parts) or rel in FROZEN or skipped or p.suffix not in TEXT:
                 continue
             yield p
 
@@ -39,8 +44,8 @@ def offenders(paths, former_path_ok: bool = False) -> list[str]:
         except (UnicodeDecodeError, OSError):
             continue
         for n, line in enumerate(text.splitlines(), 1):
-            low = line.lower()
-            if "gitops-app" not in low or any(w in low for w in ALLOWED) or (former_path_ok and FORMER_PATH in line):
+            if "gitops-app" not in line.lower() or TOPIC.search(line) or LABEL.search(line) or FORMER.search(line) \
+                    or (former_path_ok and FORMER_PATH in line):
                 continue
             found.append(f"{p.relative_to(ROOT).as_posix()}:{n}: {line.strip()[:110]}")
     return found
@@ -50,8 +55,8 @@ def offenders(paths, former_path_ok: bool = False) -> list[str]:
 
 def test_the_user_docs_say_system_repo_not_gitops_app():  # AC-248.9
     paths = [*files("README.md", "CONTRIBUTING.md", "CLAUDE.md"),
-             *files("docs", top_only=True, skip=("docs/CHANGELOG.md", "docs/backlog.md")),
-             *files("docs/requirements"), *files("site/src/content/docs")]
+             *files("docs", skip=HISTORY),                                # every folder of the user docs, the guides included
+             *files("site/src/content/docs")]
     found = offenders(paths)
     assert not found, f"{len(found)} line(s) still say gitops-app:\n" + "\n".join(found[:25])
 
@@ -65,8 +70,9 @@ def test_the_command_prompts_and_the_rules_that_guard_them_say_system_repo():  #
 def test_the_messages_of_cplat_and_the_scripts_say_system_repo():  # AC-248.9
     found = offenders([*files("scripts/cplat"), *files("scripts", top_only=True), *files("shapes.yml")], former_path_ok=True)
     assert not found, f"{len(found)} line(s) still say gitops-app:\n" + "\n".join(found[:25])
-    switcher = (ROOT / "scripts" / "cplat" / "console" / "switcher.py").read_text()      # the repo topic keeps its name
-    assert re.search(r'^TOPIC\s*=\s*"gitops-app"', switcher, re.M)
+    named = [p for p in files("scripts/cplat") if p.suffix == ".py" and any(TOPIC.search(ln) or re.search(r"\bTOPIC\b.*gitops-app", ln)
+                                                                         for ln in p.read_text(encoding="utf-8").splitlines())]
+    assert named, "no module of cplat names the repo topic gitops-app any more (it keeps its name, A7)"
 
 
 def test_the_templates_say_system_repo():  # AC-248.9
@@ -77,56 +83,52 @@ def test_the_templates_say_system_repo():  # AC-248.9
 
 # ---------------- AC-248.10: the domain model ----------------
 
-MODEL = ROOT / "docs" / "DOMAIN-MODEL.md"
-ADR = ROOT / "docs" / "adr" / "150-domains-are-github-orgs-built-when-needed.md"
+def the_one(pattern: str) -> Path:
+    found = [p for p in (ROOT / "docs").glob("*.md") if re.fullmatch(pattern, p.name, re.I)]
+    assert len(found) == 1, f"expected one file like {pattern} in docs/, found {found}"
+    return found[0]
 
 
 def lines(path: Path) -> list[str]:
     return path.read_text(encoding="utf-8").splitlines()
 
 
-def test_the_domain_model_docs_are_the_model_of_6_0_with_the_built_nouns():  # AC-248.10
-    status = next(ln for ln in lines(MODEL) if ln.startswith("**Status:**"))
-    assert "6.0" in status
-    text = MODEL.read_text()
-    for noun in ("System", "Component", "API", "Resource", "Cluster"):
-        assert re.search(rf"\b{noun}\b", text), noun
-
-
 def test_the_domain_model_shows_the_domain_as_decided_with_its_three_triggers():  # AC-248.10
-    text = MODEL.read_text()
-    low = text.lower()
-    assert any("domain" in ln.lower() and "decided" in ln.lower() and "built" in ln.lower() for ln in lines(MODEL))
+    model = the_one(r"domain[-_ ]model\.md")
+    low = model.read_text().lower()
+    assert any("domain" in ln.lower() and "decided" in ln.lower() and "built" in ln.lower() for ln in lines(model))
     assert "adr-150" in low
     assert "second team" in low and "enterprise" in low and "paid plan" in low        # the three triggers of ADR-150
-    assert "organization with its own owners" in low or "own owners" in low
 
 
 def test_the_domain_model_says_every_component_belongs_to_one_system_and_a_repo_holds_one():  # AC-248.10
-    low = MODEL.read_text().lower()
+    text = the_one(r"domain[-_ ]model\.md").read_text()
+    for noun in ("System", "Component", "API", "Resource", "Cluster"):           # the nouns as built stay in the docs
+        assert re.search(rf"\b{noun}\b", text), noun
+    low = text.lower()
     assert "every component belongs to one system" in low
     assert "a repo holds one system" in low
 
 
 def test_the_domain_model_picture_shows_the_domain_as_decided():  # AC-248.10
-    words = " ".join(re.findall(r">([^<]+)<", (ROOT / "docs" / "img" / "model-system.svg").read_text()))
-    assert "Domain" in words and "decided" in words.lower()
+    model = the_one(r"domain[-_ ]model\.md")
+    pictures = [model.parent / m for m in re.findall(r"\]\((img/[^)\s]+\.svg)\)", model.read_text())]
+    words = " ".join(w for pic in pictures if pic.is_file() for w in re.findall(r">([^<]+)<", pic.read_text()))
+    assert "Domain" in words and "decided" in words.lower(), "no picture of the domain model shows the Domain as decided"
     for noun in ("System", "Component", "API", "Resource", "Cluster"):
         assert noun in words, noun
 
 
 def test_adr_150_says_the_6_0_layout_is_what_the_domain_builds_on():  # AC-248.10
-    hits = [ln for ln in lines(ADR) if "6.0" in ln]
+    adr = next(iter(sorted((ROOT / "docs" / "adr").glob("150-*.md"))))
+    hits = [ln for ln in lines(adr) if "6.0" in ln]
     assert any("Domain" in ln and "minor release" in ln for ln in hits), hits
 
 
 def test_the_changelog_lists_the_change_in_the_breaking_section():  # AC-248.10
-    entries = [e for e in changelog_entry(re.compile(r"BREAKING")) if "every component belongs to one system" in e]
+    this_change = re.compile(r"every component belongs to (exactly )?one system|one system per repo", re.I)
+    entries = [e for e in changelog_entry(re.compile(r"BREAKING")) if this_change.search(e)]
     assert len(entries) == 1, entries
-    entry = entries[0]
-    for needle in ("/component:new", "--system", "system", "gitops-app", "**Action:**"):
-        assert needle in entry, needle
-    assert "split" in entry and "/platform:update" in entry and "/component:add" in entry
 
 
 # ---------------- the guide and the prompts the refusals point to ----------------

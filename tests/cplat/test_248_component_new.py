@@ -227,9 +227,13 @@ def test_a_system_of_libraries_lists_every_library_in_one_pull_request(tmp_path,
 
 
 def test_every_library_repo_of_a_system_names_its_system_repo(tmp_path, monkeypatch, capsys):  # AC-248.2
-    code, out, _, _ = system_new(tmp_path, monkeypatch, capsys, ["retry-lib"])
+    libs = ["retry-lib", "log-lib"]
+    code, out, _, composed = system_new(tmp_path, monkeypatch, capsys, libs)
     assert code == 0, out
-    assert ship.gitops_apps(tmp_path / "out" / "retry-lib") == [f"{ORG}/libs-gitops"]
+    for name in libs:                                              # every component repo is linked, and the one listing PR names it
+        assert ship.gitops_apps(tmp_path / "out" / name) == [f"{ORG}/libs-gitops"], name
+        assert (tmp_path / "out" / name / ".platform-app.yml").read_text() == f"gitops_apps:\n  - {ORG}/libs-gitops\n"
+        assert len(composed) == 1 and name in composed[0], composed
 
 
 def test_a_system_of_libraries_creates_no_cluster_repo_and_registers_nowhere(tmp_path, monkeypatch, capsys):  # AC-248.2

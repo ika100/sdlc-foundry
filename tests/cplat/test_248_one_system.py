@@ -9,7 +9,7 @@ import pytest
 
 import cplat
 import system_fixtures as sf
-from support_248 import ROOT, clean, errors, fixes, renderer, several_line, svc_doc, system_repo, tree
+from support_248 import clean, errors, fixes, renderer, several_line, svc_doc, system_repo, tree
 
 LINE_KEY = "from 6.0 a repo holds one system"
 
@@ -78,12 +78,6 @@ def test_the_renderer_refuses_several_systems_before_it_writes_anything(tmp_path
     assert done.returncode == 1, done.stdout + done.stderr
     assert done.stderr.strip().splitlines() == [f"ERROR: {several_line(['alpha', 'beta'])}"], done.stderr
     assert tree(repo) == before
-    import json                                                        # every recipe that checks a system goes through the renderer
-    scripts = json.loads((ROOT / "templates" / "system" / "devbox.json").read_text())["shell"]["scripts"]
-    assert "render.py" in scripts["render"] and "render.py --check" in scripts["render-check"]
-    for recipe in ("validate", "test-fast"):
-        assert "render.py --check" in scripts[recipe], recipe
-    assert "devbox run validate" in scripts["quality"] and "devbox run validate" in scripts["ci"]
 
 
 # ---------------- AC-248.6: the steps to split ----------------

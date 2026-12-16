@@ -133,15 +133,41 @@ def test_a_library_is_checked_like_every_component(tmp_path, monkeypatch):  # AC
     assert (r["status"], r["detail"], r["fix"]) == ("warn", f"retry-lib is not listed in {SLUG}", fix("retry-lib", SLUG))
 
 
-def test_the_doctor_exit_code_is_the_one_it_has_without_the_lines(tmp_path, monkeypatch, capsys):  # AC-248.7
+OTHER = f"{ORG}/other-gitops"
+
+
+def doctor_rc(repo, capsys):
+    capsys.readouterr()
+    return doctor.main(["--repo", str(repo)]), capsys.readouterr().out
+
+
+@pytest.mark.parametrize("failing", [False, True], ids=["nothing-else-wrong", "another-check-fails"])
+def test_the_doctor_exit_code_is_the_one_it_has_without_the_lines(tmp_path, monkeypatch, capsys, failing):  # AC-248.7
     quiet_machine(monkeypatch)
-    install_systemrepo(monkeypatch).add(SLUG, {"shop": svc_doc("shop", "other-api")})
-    for n, link in (("a", SLUG), ("b", None)):
-        repo = component_repo(tmp_path / n, link=link)
-        capsys.readouterr()
-        assert doctor.main(["--repo", str(repo)]) == 0
-        out = capsys.readouterr().out
-        assert "system listing" in out and "/component:add shop-api --system" in out
+    if failing:
+        monkeypatch.setattr(doctor, "check_gh", lambda *a, **k: [doctor.check(doctor.FAIL, "gh", "not logged in")])
+    gh = install_systemrepo(monkeypatch)
+    gh.add(SLUG, {"shop": svc_doc("shop", "shop-api")})
+    gh.add(OTHER, {"other": svc_doc("other", "elsewhere-api")})
+    without, listed_out = doctor_rc(component_repo(tmp_path / "listed"), capsys)       # the exit code without any listing line
+    assert without == (1 if failing else 0)
+    assert "system listing" in listed_out and "/component:add" not in listed_out
+    cases = {"unlisted": component_repo(tmp_path / "a", "stray", link=SLUG),
+             "no link": component_repo(tmp_path / "b", "stray", link=None),
+             "listed under another repo of the owner": component_repo(tmp_path / "c", "elsewhere-api", link=SLUG)}
+    for what, repo in cases.items():
+        rc, out = doctor_rc(repo, capsys)
+        assert "system listing" in out and f"/component:add {repo.name} --system" in out, (what, out)
+        assert rc == without, what
+
+
+def test_the_doctor_checks_the_linked_system_repo_only(tmp_path, monkeypatch):  # AC-248.7
+    quiet_machine(monkeypatch)
+    gh = install_systemrepo(monkeypatch)
+    gh.add(SLUG, {"shop": svc_doc("shop", "shop-api")})
+    gh.add(OTHER, {"other": svc_doc("other", "elsewhere-api")})
+    [r] = listing(component_repo(tmp_path, "elsewhere-api", link=SLUG))   # another repo of the owner lists it, the linked one does not
+    assert (r["status"], r["detail"], r["fix"]) == ("warn", f"elsewhere-api is not listed in {SLUG}", fix("elsewhere-api", SLUG))
 
 
 def test_the_doctor_of_a_system_repo_has_no_listing_row(tmp_path, monkeypatch):  # AC-248.7
@@ -210,6 +236,16 @@ def test_the_fleet_does_not_report_what_a_system_lists(world, monkeypatch):  # A
     owner_world(world, monkeypatch, docs)
     rc, doc, _ = world.json()
     assert rc == 0 and doc["unlisted"] == []
+
+
+def test_the_fleet_counts_a_component_listed_by_another_system_repo_of_the_owner(world, monkeypatch):  # AC-248.7
+    gh = owner_world(world, monkeypatch)
+    world.add(OTHER, TARGET, src=SYSTEM_SRC)
+    other = svc_doc("other", "stray")                                     # `stray` is linked to the shop repo, which does not list it
+    gh.add(OTHER, {"other": other})
+    rc, doc, _ = world.json()
+    assert rc == 0 and doc["exit"] == 0
+    assert [u["repo"] for u in doc["unlisted"]] == [f"{ORG}/orphan"]
 
 
 def test_the_fleet_does_not_guess_when_the_system_repo_cannot_be_read(world, monkeypatch):  # AC-248.7

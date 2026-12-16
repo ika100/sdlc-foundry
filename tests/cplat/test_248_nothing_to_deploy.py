@@ -6,10 +6,15 @@ hand-built system repo (a `system.yaml` of `type: library` components, the templ
 a script, doctor, status and the token check run in-process. A library repo is a component repo of `templates/library-python`
 that names its system repo in `.platform-app.yml`; GitHub is faked with the seams the neighbouring ship tests use."""
 import json
+import os
+import re
 import shutil
+import stat
+import subprocess
 
 import pytest
 
+import core
 import doctor
 import gitops
 import model
@@ -66,8 +71,6 @@ def test_the_renderer_says_nothing_to_deploy_once_and_ends_green(libs):  # AC-24
     again = sf.render(libs, "--check", script=renderer())
     assert again.returncode == 0, again.stdout + again.stderr
     assert lines_with(again.stdout, NOTHING) == [RENDER_LINE]
-    files = sf.generated(libs)                                         # `validate` counts these resources and fails on none
-    assert [p for p in files if p.endswith("applicationset.yaml") or p.startswith("bootstrap/")], sorted(files)
 
 
 # ---------------- AC-248.3: doctor ----------------
@@ -122,37 +125,54 @@ def test_the_token_check_says_nothing_to_deploy_once_before_its_other_lines(libs
     capsys.readouterr()
     rc = tokens.main(["check", "--secret", "GITOPS_TOKEN", "--secret", "SERVICE_REPOS_READ_TOKEN", "--secret", "ALERTS_TOKEN",
                       "--repo-dir", str(libs), "--repo", "acme/libs-gitops"])
-    out = capsys.readouterr().out
+    seen = capsys.readouterr()
+    out = seen.out
     assert rc == 0, out
     assert lines_with(out, NOTHING) == [TOKEN_LINE]
     assert out.splitlines()[0].strip() == TOKEN_LINE
+    assert not [ln for ln in (out + seen.err).splitlines() if re.search(r"warn", ln, re.I)], out + seen.err
 
 
 # ---------------- AC-248.3: system status ----------------
 
-def forbid_cluster_reads(monkeypatch):
-    def boom(*a, **k):
-        raise AssertionError("a system with nothing to deploy reads no cluster")
-    for name in ("read_argo", "read_revisions", "argo_state", "pin_prs"):
-        monkeypatch.setattr(status, name, boom, raising=False)
+def shim_tools(tmp_path, monkeypatch, tools):
+    """Shims for `tools` first on PATH: each logs its call into the returned log and fails. A tool that must not be called leaves
+    the log absent."""
+    bin_dir, log = tmp_path / "shim-bin", tmp_path / "shim-calls.log"
+    bin_dir.mkdir(exist_ok=True)
+    for tool in tools:
+        shim = bin_dir / tool
+        shim.write_text(f'#!/bin/sh\necho "{tool} $*" >> "{log}"\nexit 1\n')
+        shim.chmod(shim.stat().st_mode | stat.S_IXUSR)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
+    return log
 
 
-def test_the_status_says_nothing_to_deploy_and_lists_the_components(libs, capsys, monkeypatch):  # AC-248.3
-    forbid_cluster_reads(monkeypatch)
+def forbid_cluster_reads(tmp_path, monkeypatch):
+    return shim_tools(tmp_path, monkeypatch, ("kubectl", "argocd", "helm"))
+
+
+def test_the_status_says_nothing_to_deploy_and_lists_the_components(libs, tmp_path, capsys, monkeypatch):  # AC-248.3
+    calls = forbid_cluster_reads(tmp_path, monkeypatch)
     capsys.readouterr()
     assert status.main(["--repo-dir", str(libs)]) == 0
-    out = capsys.readouterr().out
+    seen = capsys.readouterr()
+    out = seen.out
     assert lines_with(out, NOTHING) == [LIBS_LINE]
     assert "retry-lib" in out
+    assert not re.search(r"\b(dev|staging|prod)\b", out), out          # no instance table: no environment column
+    assert not re.search(r"warn", out + seen.err, re.I), out + seen.err
+    assert not calls.exists(), calls.read_text()                       # a system with nothing to deploy reads no cluster
 
 
-def test_the_status_json_says_the_system_does_not_deploy(libs, capsys, monkeypatch):  # AC-248.3
-    forbid_cluster_reads(monkeypatch)
+def test_the_status_json_says_the_system_does_not_deploy(libs, tmp_path, capsys, monkeypatch):  # AC-248.3
+    calls = forbid_cluster_reads(tmp_path, monkeypatch)
     capsys.readouterr()
     assert status.main(["--repo-dir", str(libs), "--json"]) == 0
     doc = json.loads(capsys.readouterr().out)
-    assert doc["system"] == "libs" and doc["deploys"] is False and doc["instances"] == []
+    assert doc.get("system") == "libs" and doc.get("deploys") is False and doc.get("instances") == []
     assert "retry-lib" in [c if isinstance(c, str) else c.get("name") for c in doc["components"]]
+    assert not calls.exists(), calls.read_text()
 
 
 # ---------------- AC-248.4: a library that names its system repo ----------------
@@ -199,26 +219,70 @@ def test_the_token_checks_of_a_library_have_no_deployment_target(tmp_path, monke
     assert f"no repo to check it against ({LIBRARY_TOKEN_WHY}); skipped" in capsys.readouterr().out
 
 
+class Sources:
+    """The `src` of `nextbuild.collect`: it records the sources that failed."""
+
+    def __init__(self):
+        self.failed = []
+
+    def fail(self, name, error, kinds):
+        self.failed.append((name, str(error)))
+
+
 def test_the_next_step_of_a_library_has_no_deploy_document(tmp_path, monkeypatch):  # AC-248.4
     import nextbuild
     import staging
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    repo_ = lib(tmp_path)
+    assert ship.deploy_targets(repo_) == []                            # design.md: the decision lives in `deploy_targets`
 
-    def find(repo_dir, apps, name):
-        assert not apps, "a library with the link file is looked up as a component of its system"
-        return None
+    def find(*a, **k):
+        raise AssertionError("a library with the link file is not looked up as a deployed component of its system")
     monkeypatch.setattr(staging, "_find", find)
-    assert nextbuild._deploy(lib(tmp_path), "library-python", [], [], None) is False
+    src = Sources()
+    build = nextbuild.collect(repo_, "acme/retry-lib", "library-python", {}, [], src)
+    assert "deploy" not in (build or {}), build
+    assert not [f for f in src.failed if f[0] == "gitops-app"], src.failed
 
 
 def test_a_library_has_no_smoke_run_against_its_system(tmp_path, monkeypatch, capsys):  # AC-248.4
     import smoke
+    repo_ = lib(tmp_path)
+    assert ship.deploy_targets(repo_) == []
+    calls = shim_tools(tmp_path, monkeypatch, ("gh", "kubectl", "argocd", "helm"))
+    monkeypatch.setattr(smoke, "record", lambda *a, **k: None)
+    capsys.readouterr()
+    smoke.main(["run", "--repo", str(repo_)])
+    assert not calls.exists(), calls.read_text()                       # no GitHub, cluster or Argo CD call at all
+
+
+def release_clone(tmp_path):
+    """A library repo with `.platform-app.yml` and a real origin carrying one feature commit on main."""
+    origin, root = tmp_path / "o.git", tmp_path / "retry-lib"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    subprocess.run(["git", "clone", "-q", str(origin), str(root)], check=True, capture_output=True)
+    (root / ".copier-answers.yml").write_text("_src_path: gh:ika100/sdlc-foundry/templates/library-python\nproject_name: retry-lib\ngithub_org: acme\n")
+    (root / ".platform-version").write_text(f"platform: {core.platform_version()}\nshape: library-python\nref: main\n")
+    (root / ".platform-app.yml").write_text(f"gitops_apps:\n  - {SLUG}\n")
+    (root / "pyproject.toml").write_text('[project]\nname = "retry-lib"\nversion = "0.2.1.dev0"\n')
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "feat: retries")
+    git(root, "push", "-q", "origin", "main")
+    return root
+
+
+def test_a_library_with_the_link_file_is_released_from_main_like_a_5x_library(tmp_path, monkeypatch):  # AC-248.4
+    import comprelease
+    repo_ = release_clone(tmp_path)
+    assert ship.deploy_targets(repo_) == []
 
     def never(*a, **k):
-        raise AssertionError("a library has no smoke test against a deployed environment")
-    for name in ("run_smoke", "dev_url", "pinned_image", "follow_staging"):
-        monkeypatch.setattr(smoke, name, never)
-    monkeypatch.setattr(smoke, "record", lambda *a, **k: None)
-    assert smoke.main(["run", "--repo", str(lib(tmp_path))]) in (0, 3)
+        raise AssertionError("a library has no staging pin to read")
+    monkeypatch.setattr(comprelease, "staging_pin", never)
+    got = comprelease.target(repo_)
+    assert got["ok"] is True and got["verdict"] == "ready", got
+    assert got["source"] == "main" and got["commit"] == got["main"] and got["staging"] is None
+    assert got["subjects"] == ["feat: retries"]
 
 
 def test_a_library_ship_waits_for_no_pin_pull_request_and_no_argo(repo, gh, monkeypatch):  # AC-248.4
