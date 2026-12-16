@@ -296,7 +296,8 @@ def test_ac_123_10_the_registry_check_passes_with_platform_registered(capsys):  
     assert shapes.main(["check"]) == 0, capsys.readouterr().err
     capsys.readouterr()
     shapes.main(["ids"])
-    assert "platform" not in capsys.readouterr().out.split()
+    # Spec 248 (AC-248.8): the valid shapes are exactly the registry ids, a declared shape included.
+    assert "platform" in capsys.readouterr().out.split()
 
 
 def good_platform() -> dict:

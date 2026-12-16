@@ -409,6 +409,7 @@ tasks:
     covers: [AC-248.8, AC-248.9]
     parallel_safe: false
     depends_on: [t0]
+    done: true
   - id: t2
     title: One system per repo in find_app, Model.deploys, and the systemrepo reader
     files:
