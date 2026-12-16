@@ -2,7 +2,7 @@
 description: "Set or list values of remote (store-backed) secrets in the local cluster. Usage: /instance:secret set <component>/<env> <secret> <KEY> | list [--env dev]"
 ---
 
-Run in the gitops-app repo. **Request:** $ARGUMENTS
+Run in the system repo. **Request:** $ARGUMENTS
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 

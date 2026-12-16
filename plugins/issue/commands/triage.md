@@ -36,7 +36,7 @@ Run `confirm --proposals F --json`, show its lines and ask `OK, do it`, `Change 
 - **feature:** the **product-manager** agent (`svc:product-manager`, `MODE: fold`) picks an existing or a new spec. For a new one, on a single `docs/triage-<date>` branch from a clean tree, run `cplat spec new "<title>" --tracks N --priority <P>`, then the product-manager in `MODE: new`, `publish-specs <spec-id>...`, and set `spec` (and `new_spec: true`) in the row.
 - Run `act --proposals F --rows <n>,<n>` naming exactly the confirmed issues. It labels, posts the `Triage:` comment and leaves each fix to the dispatcher; start no fix in this session. It closes only the confirmed question, duplicate and wontfix rows, because a close hides the issue.
 - A `silent` row (no answer for `close_after_days`) has a final comment.
-- **needs-exploring:** show `/component:explore #<n>` (`/system:explore #<n>` in a gitops-app repo) next. Do not label it, because a label would hide it while it stays in the queue.
+- **needs-exploring:** show `/component:explore #<n>` (`/system:explore #<n>` in a system repo) next. Do not label it, because a label would hide it while it stays in the queue.
 
 ## 6. Hand over
 

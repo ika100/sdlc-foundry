@@ -14,7 +14,7 @@ cplat platform update <ARGS>
 
 With `--ref <tag>`, prefix every call with `CPLAT_REF=<tag>` so the templates come from that release.
 
-**`--migrate` (4.x → 5.0).** A repo stamped below 5.0 is refused without `--migrate`. With it, the update also converts the two model files of a gitops-app repo into one `system.yaml`, proves that the 5.0 render is byte-identical to 4.7 (any difference stops the migration and changes nothing), and switches the repo's plugins to the 5.0 nouns. Always preview a migration with `--dry-run --migrate`, because it prints the `system.yaml` it would write. Comments of the old files are not carried over; say so.
+**`--migrate` (4.x → 5.0).** A repo stamped below 5.0 is refused without `--migrate`. With it, the update also converts the two model files of a system repo into one `system.yaml`, proves that the 5.0 render is byte-identical to 4.7 (any difference stops the migration and changes nothing), and switches the repo's plugins to the 5.0 nouns. Always preview a migration with `--dry-run --migrate`, because it prints the `system.yaml` it would write. Comments of the old files are not carried over; say so.
 
 1. **Preview** with `--dry-run`; show it verbatim. Stop on errors (they carry a `fix:` line).
 2. **Run** without `--dry-run` (nothing is pushed).

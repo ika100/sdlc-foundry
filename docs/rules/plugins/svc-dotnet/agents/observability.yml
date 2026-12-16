@@ -12,7 +12,7 @@ rules:
   text: Never log secrets or full request bodies, because logs are widely readable.
   class: practice
 - id: R5
-  text: never create `k8s/` in this repo, because the gitops-app repo owns manifests.
+  text: never create `k8s/` in this repo, because the system repo owns manifests.
   class: hard
   hard: gitops-owns-the-cluster
   source: ADR-017

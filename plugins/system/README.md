@@ -1,6 +1,6 @@
 # system plugin
 
-Spec-driven features across a system's components, run in its **`gitops-app`** repo ([ADR-026](../../docs/adr/026-feature-specs.md)): `/system:new` creates the system; `/system:spec` writes the system spec (criteria `AC-<NNN>.<n>`, your answers, your approval); `/system:plan` assigns every criterion to a component repo, in dependency order, with the contract between them ([ADR-011](../../docs/adr/011-multi-repo-plan-format.md)); `/system:ship` ships every repo unattended through its own `/component:ship`, in plan order ([ADR-042](../../docs/adr/042-product-ship-coordinates-repo-ships.md)).
+Spec-driven features across a system's components, run in its **system** repo ([ADR-026](../../docs/adr/026-feature-specs.md)): `/system:new` creates the system; `/system:spec` writes the system spec (criteria `AC-<NNN>.<n>`, your answers, your approval); `/system:plan` assigns every criterion to a component repo, in dependency order, with the contract between them ([ADR-011](../../docs/adr/011-multi-repo-plan-format.md)); `/system:ship` ships every repo unattended through its own `/component:ship`, in plan order ([ADR-042](../../docs/adr/042-product-ship-coordinates-repo-ships.md)).
 
 After phase `plan`, `/system:ship` runs `cplat system ship drive`, a detached driver that starts no model, and waits with `cplat system ship wait` ([ADR-129](../../docs/adr/129-a-system-ships-mechanical-loop-runs-in-cplat.md)); `CPLAT_SYSTEM_DRIVER=0` brings back the loop in the session (`references/ship-loop.md`).
 
@@ -16,7 +16,7 @@ After phase `plan`, `/system:ship` runs `cplat system ship drive`, a detached dr
 
 | Command | Purpose |
 |---|---|
-| `/system:new <manifest>` | Create a system from a manifest: the gitops-app repo with its `system.yaml` plus every component repo |
+| `/system:new <manifest>` | Create a system from a manifest: the system repo with its `system.yaml` plus every component repo, a library too |
 | `/system:status [--context C]` | One row per component, one column per environment: pinned version, CI state, Argo sync/health (a scaled instance shows `replicas <n> (<min>–<max>)`, `?` when the cluster cannot be read), then a Backups section and a Resource versions section (pin, major and upgrade state per resource and environment) |
 | `/system:autonomy show \| set <env> <level> [flags] \| pause \| resume \| undo <event> \| approve <repo>#<n>` | Optional, off by default: show and change what an engine may do per environment (`cplat system autonomy`); lowering and pausing act at once, a higher level after the pull request merges. See [autonomy.md](../../docs/autonomy.md) |
 | `/system:set --env <name> …` | Change a system-wide setting of one or more environments, including `--observability lgtm|none|off` (`cplat system set`, one `--env` group per environment); one PR |
