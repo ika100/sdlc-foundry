@@ -6,6 +6,33 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.41.2] - 2026-12-16
+
+### Fixed
+
+**`cplat pr wait --merge` ends as merged when GitHub merged the pull request during the wait (#1488).** A pull request that
+GitHub's auto-merge (or a person) merged while its checks ran was behind `main` by its own squash commit, so the wait merged
+`main` into the merged branch, pushed it and failed with "GitHub does not show the pushed head … run the land again". The land now
+reads the pull request's state before it updates or merges the branch: a merged pull request ends the wait as merged (exit 0, with
+its merge commit), and nothing is pushed to its branch.
+Caused by: unknown
+
+**`cplat system wait` waits out Argo CD's health error on a new CloudNativePG `Cluster` that has no status yet (#1489).** Right
+after the first sync, Argo CD's health check for the `Cluster` failed with the `ComparisonError` "attempt to index a non-table
+object(nil) with key 'phaseReason'" until the operator wrote the status, and the wait ended `RED:` at once. A health-script error
+on a resource without a status now waits like `Progressing` and turns `RED:` only if it lasts five minutes (or until the timeout,
+when that comes first); every other `ComparisonError` without a network cause is still `RED:` at once.
+Caused by: unknown
+
+**The red check runs on the website and on every Go, Java, .NET and TypeScript repo, not only on pytest (#1490).** `cplat component build tests <spec> --red` printed `none: test-fast does not run pytest` there, so the new acceptance tests were never proven to fail before the code. It now prints `cplat quiet test-fast --red -- <files>` wherever test-fast hands vitest, go, maven or dotnet to `scripts/gate.sh`; the run selects the files the runner's way, reads its report (vitest JSON, go `-v` lines, surefire XML, dotnet console lines), classes each test (`missing behaviour`, `passes`, `test error`; a test that does not build because a module or symbol is missing is `missing behaviour`) and writes the same record, so the tests freeze only after a passing red check there too. No template change: existing repos get it without `/platform:update`.
+Caused by: unknown
+
+**`cplat component ship land` lists the open code-scanning alerts of a PR whose CodeQL check is red (#1493).** GitHub lists a new analysis's alerts by PR only some time after the check turns red, so land said "no open alert on the PR" and the ship escalated without naming the alerts. Land now reads the alerts by `pr=<n>` again for up to three minutes, marks each alert whose rule and path are open on main too, falls back to the check run's annotations (path, line, message) when GitHub still lists none, and tells the session to restructure the code, commit, push and land again, never to dismiss an alert. Unit sessions still cannot call the code-scanning API; cplat reads it for them.
+Caused by: unknown
+
+**An unattended unit can move files with `git mv` and create directories with `mkdir` (#1494).** The run allowlist of headless ship and build sessions had `git rm` and `git add` but neither `git mv` nor `mkdir`, so a plan task that moves a file stopped at "requires approval" and the unit escalated. The allowlist now has `git mv` and `mkdir`; `git mv -f`/`--force` and a `mkdir` of an absolute path, a home path, a path with `..` or a variable stay refused, so a unit moves and creates paths only inside its worktree.
+Caused by: unknown
+
 ## [5.41.1] - 2026-12-15
 
 ### Fixed
