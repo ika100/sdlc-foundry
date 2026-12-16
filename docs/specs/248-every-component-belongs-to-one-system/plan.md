@@ -424,6 +424,7 @@ tasks:
     covers: [AC-248.5]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: System renderer refuses several systems and says nothing to deploy for a library-only system
     files:
@@ -432,6 +433,7 @@ tasks:
     covers: [AC-248.3, AC-248.5]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t8
     title: platform update refuses a repo with several systems, prints the split steps, names the template path rewrite
     files:
@@ -441,6 +443,7 @@ tasks:
     covers: [AC-248.6, AC-248.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t9a
     title: Prompts, plugin manifests and rules say system repo; component new/add and system new prompts follow the new flags
     files:
