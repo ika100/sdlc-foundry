@@ -56,3 +56,8 @@ A system spec describes a change to a whole system. A plan splits it into one sp
 
 Home: site/src/content/docs/concepts/shapes.md
 A shape is a kind of repository. It decides the template and the agents that a component gets.
+
+## System repo
+
+Home: site/src/content/docs/concepts/shapes.md
+A system repo is the repository that holds one system: its `system.yaml` and the manifests that the renderer generates from it. Its shape is `system`, and a repo holds one system.

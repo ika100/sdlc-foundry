@@ -16,20 +16,20 @@ Two channels of distribution:
 
 1. **Claude Code marketplace** — plugins published from this repo: one per noun (`system`, `component`, `api`, `resource`, `cluster`, `instance`, `issue`, `platform`), the shape plugins (`svc`, `web`, `svc-java`, `svc-go`, `svc-ts`, `svc-dotnet`), the common plugin, and `starter`, which installs <!-- generated: starter -->`shared`, `system`, `component` and `platform`<!-- /generated: starter --> together. `app` and `gitops` hold only tombstones of the 4.x commands. Consumers reference the marketplace in their `.claude/settings.json`; updates flow via `/plugin marketplace update`.
 
-2. **Copier templates** — one template per shape (see `shapes.yml`) that ships the project skeleton: `devbox.json`, CI workflow, `CLAUDE.md`, Dockerfile, language manifests (no Kubernetes files: the gitops-app repo owns them, ADR-017). Updates flow via `/platform:update`, which re-applies the template with the repo's recorded answers on a review branch.
+2. **Copier templates** — one template per shape (see `shapes.yml`) that ships the project skeleton: `devbox.json`, CI workflow, `CLAUDE.md`, Dockerfile, language manifests (no Kubernetes files: the [system repo](GLOSSARY.md#system-repo) owns them, ADR-017). Updates flow via `/platform:update`, which re-applies the template with the repo's recorded answers on a review branch.
 
 These two channels run at different speeds — agents evolve frequently, project skeletons evolve rarely — and `/platform:update` keeps the skeleton current without touching project-owned files. Maintaining two artifacts is cheaper than maintaining one big one that conflates both.
 
 ## Shapes
 
-The platform is multi-shape: <!-- generated: shapes -->`service-python`, `library-python`, `web-nextjs`, `gitops-app`, `cluster-gitops`, `service-java`, `service-go`, `service-typescript`, `library-typescript`, `service-dotnet`, `library-dotnet` and `library-java`<!-- /generated: shapes -->. `shapes.yml` is the registry (id → plugin, template, deployable?, detection). Commands detect a repo's shape from `.copier-answers.yml` (fallback: file sniffing, `scripts/detect-shape.sh`) and route each role to `<plugin>:<role>`; the `/component:*` and `/system:*` orchestrators, product-manager and architect stay shape-agnostic. Adding a shape is a documented checklist (`docs/templates.md`) enforced by `scripts/shapes.py check` in CI. Decisions: ADR-008 (detection), ADR-013 (plugin enablement), ADR-015 (registry).
+The platform is multi-shape: <!-- generated: shapes -->`service-python`, `library-python`, `web-nextjs`, `system`, `cluster-gitops`, `service-java`, `service-go`, `service-typescript`, `library-typescript`, `service-dotnet`, `library-dotnet` and `library-java`<!-- /generated: shapes -->. `shapes.yml` is the registry (id → plugin, template, deployable?, detection). Commands detect a repo's shape from `.copier-answers.yml` (fallback: file sniffing, `scripts/detect-shape.sh`) and route each role to `<plugin>:<role>`; the `/component:*` and `/system:*` orchestrators, product-manager and architect stay shape-agnostic. Adding a shape is a documented checklist (`docs/templates.md`) enforced by `scripts/shapes.py check` in CI. Decisions: ADR-008 (detection), ADR-013 (plugin enablement), ADR-015 (registry).
 
-**GitOps owns the manifests (v2).** Services ship an image; the [system](GLOSSARY.md#system)'s `gitops-app` repo describes how each one runs in `system.yaml` and generates Deployment/Service/HTTPRoute with `render.py`. Argo reads only that repo, wiring between [components](GLOSSARY.md#component) is system configuration, and promotion pins an image tag (ADR-017).
+**GitOps owns the manifests (v2).** Services ship an image; the [system](GLOSSARY.md#system)'s system repo describes how each one runs in `system.yaml` and generates Deployment/Service/HTTPRoute with `render.py`. Argo reads only that repo, wiring between [components](GLOSSARY.md#component) is system configuration, and promotion pins an image tag (ADR-017).
 
 **Two kinds of GitOps repo.**
 
 - A [*cluster*](GLOSSARY.md#cluster) repo (`cluster-gitops`) owns what several systems on a cluster share ([CLUSTERS.md](CLUSTERS.md)).
-- A *`gitops-app`* repo (one per SaaS system) lists the system's components in `system.yaml`. It pins versions per [environment](GLOSSARY.md#environment): `dev` tracks main, and `/instance:promote` pins `staging` and `prod`. The ApplicationSets and overlays are generated from it (ADR-006/014).
+- A *system repo* (one per SaaS system) lists the system's components in `system.yaml`. It pins versions per [environment](GLOSSARY.md#environment): `dev` tracks main, and `/instance:promote` pins `staging` and `prod`. The ApplicationSets and overlays are generated from it (ADR-006/014).
 
 `/system:spec`, `/system:plan` and `/system:ship` take a feature across a system's repos. There is one [system spec](GLOSSARY.md#system-spec), its criteria are assigned per repo, and each repo is built from its own slice (ADR-011/023/026).
 
@@ -53,14 +53,14 @@ Single-plugin would force every consumer to load every agent. The split lets eac
 
 ## Why ArgoCD ApplicationSet
 
-The standard alternative — manually registering each new service in the GitOps repo by editing a list of Applications — is friction that scales linearly with services. In a `gitops-app` repo, `render.py` generates the `ApplicationSet`s and the root Application from `system.yaml`. The ApplicationSets are list generators with one element per component. So a new component is one `/component:add` pull request and nobody edits an Application by hand.
+The standard alternative — manually registering each new service in the GitOps repo by editing a list of Applications — is friction that scales linearly with services. In a system repo, `render.py` generates the `ApplicationSet`s and the root Application from `system.yaml`. The ApplicationSets are list generators with one element per component. So a new component is one `/component:add` pull request and nobody edits an Application by hand.
 
 The contract enforced by this convention:
 
 - Service repos opt in via the GitHub topic `deployable-service` (`/component:new` sets it; `/component:add` refuses a repo without it).
 - Every manifest is generated from the component's entry in `system.yaml`; the component repo ships only an image (ADR-017).
 
-Promotion to production (staging → prod) is the one explicit, human-approved step — `/instance:promote` pins an image tag in the target overlay, shows an evidence summary and opens a PR. Staging follows a green dev smoke by itself through the gitops-app's self-merging `pin-staging` PR ([ADR-041](adr/041-staging-follows-green-dev-smoke.md); `promotion: {staging: manual}` switches it off). Argo reconciles after merge.
+Promotion to production (staging → prod) is the one explicit, human-approved step — `/instance:promote` pins an image tag in the target overlay, shows an evidence summary and opens a PR. Staging follows a green dev smoke by itself through the system repo's self-merging `pin-staging` PR ([ADR-041](adr/041-staging-follows-green-dev-smoke.md); `promotion: {staging: manual}` switches it off). Argo reconciles after merge.
 
 ## What this is NOT
 

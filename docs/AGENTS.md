@@ -54,7 +54,7 @@ Each consumer repo ships a `.claude/settings.json` (templated by Copier) with a 
 
 Commands never contain logic that can be code: they call `cplat <noun> <verb>` and relay its output. `cplat` is the shared plugin's `bin/cplat` launcher, on the Bash PATH while the plugin is enabled. It runs `scripts/cplat` from the installed marketplace checkout, so commands use the platform version the plugins were installed from, offline; `$CPLAT_PLATFORM` (a local checkout) and `$CPLAT_REF` (a tag) override it, and only a missing checkout makes it fetch `main`. `/platform:doctor` reports the source.
 
-**A system ship changes each environment in one gitops PR** ([ADR-083](adr/083-a-system-ship-lands-each-environment-in-one-gitops-pr.md)). The gitops entry's `compose/<spec>` PR stays open; each component ship pushes a marker `ship/<spec>/<component>-<sha7>` when it merged (the gitops-app's `pin-dev` then opens no PR for that build) and ends its deploy once its image is built; the system ship pins every build on `compose/<spec>` and `cplat system ship land` merges that PR after the last component, waits for Argo CD once, runs every dev smoke and promotes staging (`promote: after-dev-smoke`) in one PR. A gitops-app whose `pin-dev.yml` predates 5.10 keeps one PR per component until `/platform:update`.
+**A system ship changes each environment in one gitops PR** ([ADR-083](adr/083-a-system-ship-lands-each-environment-in-one-gitops-pr.md)). The gitops entry's `compose/<spec>` PR stays open; each component ship pushes a marker `ship/<spec>/<component>-<sha7>` when it merged (the system repo's `pin-dev` then opens no PR for that build) and ends its deploy once its image is built; the system ship pins every build on `compose/<spec>` and `cplat system ship land` merges that PR after the last component, waits for Argo CD once, runs every dev smoke and promotes staging (`promote: after-dev-smoke`) in one PR. A system repo whose `pin-dev.yml` predates 5.10 keeps one PR per component until `/platform:update`.
 
 **A system ship's repos run in their own sessions** ([ADR-086](adr/086-a-system-ships-repos-run-in-their-own-sessions.md)). A subagent cannot start subagents, so a repo shipped by a subagent of the gitops session ran without unit mode, in one long context. `cplat system ship repo start` writes and approves the repo spec from the plan and starts `cplat headless "/component:ship <repo spec>"` in the clone as its own process, a child run of the system ship (one budget, tokens counted once); `cplat system ship next --wait` records each finished ship and starts a session that ended early once more before it escalates the repo.
 
@@ -64,7 +64,7 @@ Commands never contain logic that can be code: they call `cplat <noun> <verb>` a
 
 ## Shapes and agent dispatch
 
-Every `/component:*` command starts by detecting the repo's **shape** (`.copier-answers.yml`, falling back to file sniffing) and looks it up in `shapes.yml`. Coder, tester, deployment, observability and release agents are then spawned from the plugin that owns the shape (`web:coder`, `svc-java:tester`, `svc-go:release`, …; `svc:*` for Python); product-manager and architect (`svc`) and quality and security (`shared`) are shared by all shapes. `gitops-app` repos do not use `/component:spec`, `/component:plan` or `/component:build`; they use `/component:add|set|remove`, `/resource:add`, `/instance:promote` and `/system:spec|plan|ship` (`cplat shape` prints the routing). The multi-repo flow: `/system:spec` (system spec, approved) → `/system:plan` (criteria per repo, contract) → `/system:ship` writes each ready repo's spec from the plan and ships the repo in its own headless `/component:ship` session, independent repos at once → dev → `/instance:promote`.
+Every `/component:*` command starts by detecting the repo's **shape** (`.copier-answers.yml`, falling back to file sniffing) and looks it up in `shapes.yml`. Coder, tester, deployment, observability and release agents are then spawned from the plugin that owns the shape (`web:coder`, `svc-java:tester`, `svc-go:release`, …; `svc:*` for Python); product-manager and architect (`svc`) and quality and security (`shared`) are shared by all shapes. system repos do not use `/component:spec`, `/component:plan` or `/component:build`; they use `/component:add|set|remove`, `/resource:add`, `/instance:promote` and `/system:spec|plan|ship` (`cplat shape` prints the routing). The multi-repo flow: `/system:spec` (system spec, approved) → `/system:plan` (criteria per repo, contract) → `/system:ship` writes each ready repo's spec from the plan and ships the repo in its own headless `/component:ship` session, independent repos at once → dev → `/instance:promote`.
 
 ---
 
@@ -115,7 +115,7 @@ Both `/component:fix` and `/component:build` include:
 - **Phase 0** (pre-flight): if on `main`, create `feature/<slug>` branch before any work starts.
 - **Final PR phase**: after all quality/test/security gates pass, push the branch and open a PR. Both push and PR creation are in the `ask` permission list — user must confirm.
 
-`/component:ship` goes further without asking: `cplat component ship pr` pushes only the spec's feature branch and opens the PR, `cplat component ship land` merges it after every reported check passed (never with a pending, failed or missing check), and `cplat component ship deploy` waits for the gitops-app's pin PR. None of it needs branch protection or auto-merge, which private repos on GitHub Free lack ([ADR-028](adr/028-unattended-delivery-without-branch-protection.md)); the gitops-app's `pin-dev` workflow merges pin PRs the same way.
+`/component:ship` goes further without asking: `cplat component ship pr` pushes only the spec's feature branch and opens the PR, `cplat component ship land` merges it after every reported check passed (never with a pending, failed or missing check), and `cplat component ship deploy` waits for the system repo's pin PR. None of it needs branch protection or auto-merge, which private repos on GitHub Free lack ([ADR-028](adr/028-unattended-delivery-without-branch-protection.md)); the system repo's `pin-dev` workflow merges pin PRs the same way.
 
 ### Automatic issue linking and closing
 
@@ -132,7 +132,7 @@ The `/component:release` pipeline adds a second safety net: **Phase 7** scans al
 
 ## Overview
 
-Before the spec, a person can run `/component:explore <topic | #issue>` (`/system:explore` in a gitops-app repo): an optional, read-only conversation with no agent and no unattended caller. It ends in a DECIDED block that `/component:spec` takes as the starting point; nothing is written until the spec.
+Before the spec, a person can run `/component:explore <topic | #issue>` (`/system:explore` in a system repo): an optional, read-only conversation with no agent and no unattended caller. It ends in a DECIDED block that `/component:spec` takes as the starting point; nothing is written until the spec.
 
 ```
 /component:spec   ──►  product-manager  ──►  your answers to its open questions  ──►  your approval
@@ -187,7 +187,7 @@ Before the spec, a person can run `/component:explore <topic | #issue>` (`/syste
 | `migrations` | sonnet | Alembic migrations |
 | `observability` | sonnet | structlog + Prometheus + OTel scaffolding |
 | `release` | sonnet | Semver, CHANGELOG, release branch + PR |
-| `deployment` | sonnet | Dockerfile and GHCR CI (image only — manifests live in the gitops-app repo, ADR-017) |
+| `deployment` | sonnet | Dockerfile and GHCR CI (image only — manifests live in the system repo, ADR-017) |
 
 **UX design step.** Between approval and the architect, `/component:plan` asks `cplat spec ux <id>`: only in a repo whose shape declares `ux_designer` in `shapes.yml` (today `web-nextjs`), and only for a spec whose criteria or stories name something a user sees (or whose front matter says `ux: needed`), it runs `web:ux-designer` (opus) once. It writes `docs/specs/<id>/ux.md` (flows, screens, states, accessibility; `cplat spec check` validates it and its `spec_hash`), the architect plans from it, the coder brief carries its `UX` field and the reviewer lists a screen or state the build lacks as a deviation. Service and library repos never route the agent.
 
@@ -282,12 +282,12 @@ the same fix or ship run you would start by hand. Every merge cplat makes holds 
 |---|---|
 | `docs/specs/<NNN>-<slug>/` | Feature specs: `spec.md`, `design.md`, `plan.md`, `verification.md` ([ADR-026](adr/026-feature-specs.md)) |
 | `docs/backlog.md` | One-line index of the specs (generated table) plus your own notes |
-| `docs/plan/<slug>.md` (gitops-app repo) | Multi-repo plans (ADR-011) |
+| `docs/plan/<slug>.md` (system repo) | Multi-repo plans (ADR-011) |
 | `docs/adr/<nnn>-<title>.md` | Architecture decision records |
 | `docs/env-vars.md` | Required environment variables |
 | `docs/security/scan-<date>.md` | Security scan reports |
 | `docs/migrations/runbook.md` | Migration runbook |
-| `applications/<system>/system.yaml` (gitops-app repo) | The whole system: environments, components, APIs and resources;  the manifests under `overlays/` are generated from it |
+| `applications/<system>/system.yaml` (system repo) | The whole system: environments, components, APIs and resources;  the manifests under `overlays/` are generated from it |
 | `migrations/` | Alembic migration scripts |
 | `tests/` | pytest test suite |
 | `.github/workflows/` | CI/CD pipelines |
