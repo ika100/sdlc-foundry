@@ -1,0 +1,233 @@
+"""Spec 248 acceptance tests: a system with nothing to deploy is quiet (AC-248.3), and a library with `.platform-app.yml` behaves
+as a 5.x library without the file (AC-248.4).
+
+Contract: docs/specs/248-.../design.md ("Nothing to deploy", "Library with `.platform-app.yml`"). A system of only libraries is a
+hand-built system repo (a `system.yaml` of `type: library` components, the template's renderer, a git history); the renderer runs as
+a script, doctor, status and the token check run in-process. A library repo is a component repo of `templates/library-python`
+that names its system repo in `.platform-app.yml`; GitHub is faked with the seams the neighbouring ship tests use."""
+import json
+import shutil
+
+import pytest
+
+import doctor
+import gitops
+import model
+import secret_needs
+import ship
+import status
+import system_fixtures as sf
+import tokens
+from support_248 import NOTHING, SLUG, component_repo, git, libs_doc, renderer, svc_doc, system_repo
+from test_ship_checks import GITOPS, gh, repo, to_deploy  # noqa: F401  (fixtures gh and repo)
+
+LIBS_LINE = f"{NOTHING}: libs has only libraries"
+RENDER_LINE = f"{NOTHING}: libs has only libraries; no cluster, instance or pin is needed"
+TOKEN_LINE = f"{NOTHING}: libs needs no deploy token"
+LIBRARY_TOKEN_WHY = "the repo is a library: nothing to deploy"
+
+
+@pytest.fixture()
+def libs(tmp_path):
+    """A system repo whose one system holds only a library, the template's renderer inside, all committed."""
+    root = system_repo(tmp_path, {"libs": libs_doc()}, "libs-gitops")
+    (root / "scripts").mkdir()
+    shutil.copy(renderer(), root / "scripts" / "render.py")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "renderer")
+    return root
+
+
+def lines_with(text: str, what: str) -> list[str]:
+    return [ln.strip() for ln in text.splitlines() if what in ln]
+
+
+# ---------------- AC-248.3: the definition ----------------
+
+def test_a_system_of_only_libraries_deploys_nothing_and_one_with_a_service_does(tmp_path):  # AC-248.3
+    only = system_repo(tmp_path / "a", {"libs": libs_doc()})
+    mixed = system_repo(tmp_path / "b", {"shop": svc_doc()})
+    loaded = model.load_dir(gitops.find_app(only))
+    assert hasattr(loaded, "deploys"), "model.Model.deploys does not exist yet (design.md)"
+    assert loaded.deploys is False
+    assert model.load_dir(gitops.find_app(mixed)).deploys is True
+    doc = svc_doc()
+    doc["components"]["a-lib"] = {"type": "library", "lang": "python", "repo": "acme/a-lib"}
+    assert model.load_dir(gitops.find_app(system_repo(tmp_path / "c", {"shop": doc}))).deploys is True
+
+
+# ---------------- AC-248.3: the renderer, quality and the recipes built on it ----------------
+
+def test_the_renderer_says_nothing_to_deploy_once_and_ends_green(libs):  # AC-248.3
+    done = sf.render(libs, script=renderer())
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert lines_with(done.stdout, NOTHING) == [RENDER_LINE]
+    assert "ERROR" not in done.stderr and "WARN" not in done.stdout + done.stderr
+    again = sf.render(libs, "--check", script=renderer())
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert lines_with(again.stdout, NOTHING) == [RENDER_LINE]
+    files = sf.generated(libs)                                         # `validate` counts these resources and fails on none
+    assert [p for p in files if p.endswith("applicationset.yaml") or p.startswith("bootstrap/")], sorted(files)
+
+
+# ---------------- AC-248.3: doctor ----------------
+
+def kubectl_known(monkeypatch):
+    monkeypatch.setattr(doctor.shutil, "which", lambda t: f"/bin/{t}")
+    monkeypatch.setattr(doctor.settings, "kube_context", lambda r: ("k3d-libs", "user"))
+    monkeypatch.setattr(doctor, "_contexts", lambda: set())          # a cluster the doctor would warn about
+
+
+def test_the_doctor_has_one_deploy_row_and_no_cluster_rows(libs, tmp_path, monkeypatch):  # AC-248.3
+    kubectl_known(monkeypatch)
+    rows = doctor.check_kube_envs(libs)
+    assert [(r["status"], r["name"], r["detail"]) for r in rows] == [("ok", "deploy", LIBS_LINE)]
+    shop = doctor.check_kube_envs(system_repo(tmp_path, {"shop": svc_doc()}))      # a system with a service still has a row per environment
+    assert shop and all(r["name"].startswith("kube:") and r["status"] == "warn" for r in shop)
+
+
+def test_a_whole_doctor_run_has_no_warning_or_failure_for_the_idle_parts(libs, monkeypatch):  # AC-248.3
+    import doctor_app
+    import doctor_packages
+    import gates
+    import notify_config
+    kubectl_known(monkeypatch)
+    for name in ("check_tools", "check_gh", "check_docker", "check_kube", "plugin_rows", "check_platform_source", "check_session",
+                 "check_migration", "check_repo", "check_retro_schedule", "check_ci_runner"):
+        monkeypatch.setattr(doctor, name, lambda *a, **k: [])
+    monkeypatch.setattr(doctor, "check_run_store", lambda: doctor.check(doctor.OK, "run store", "stub"))
+    monkeypatch.setattr(doctor_app, "check_app", lambda repo: [])
+    monkeypatch.setattr(doctor_packages, "check_packages_token", lambda repo: [])
+    monkeypatch.setattr(gates, "check_gates", lambda repo: [])
+    monkeypatch.setattr(notify_config, "doctor_checks", lambda: [])
+    monkeypatch.setattr(ship, "secret_names", lambda repo: [])      # no secret is set anywhere
+    rows = doctor._all_checks(libs)
+    assert [r for r in rows if r["status"] in ("warn", "fail")] == []
+    assert not [r for r in rows if r["name"].startswith("kube:") or r["name"].startswith("secret ")]
+    assert [r["detail"] for r in rows if NOTHING in r["detail"]] == [LIBS_LINE]
+
+
+# ---------------- AC-248.3: the secrets a system repo needs ----------------
+
+def test_a_system_of_libraries_needs_no_deploy_secret(libs, tmp_path):  # AC-248.3
+    for name in ("GITOPS_TOKEN", "SERVICE_REPOS_READ_TOKEN", "ALERTS_TOKEN"):
+        assert secret_needs.is_needed(name, libs, "github.com") is False, name
+    shop = system_repo(tmp_path / "shop", {"shop": svc_doc()})
+    assert secret_needs.is_needed("SERVICE_REPOS_READ_TOKEN", shop, "github.com") is True
+
+
+def test_the_token_check_says_nothing_to_deploy_once_before_its_other_lines(libs, capsys, monkeypatch):  # AC-248.3
+    for name in ("GITOPS_TOKEN", "SERVICE_REPOS_READ_TOKEN", "ALERTS_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    capsys.readouterr()
+    rc = tokens.main(["check", "--secret", "GITOPS_TOKEN", "--secret", "SERVICE_REPOS_READ_TOKEN", "--secret", "ALERTS_TOKEN",
+                      "--repo-dir", str(libs), "--repo", "acme/libs-gitops"])
+    out = capsys.readouterr().out
+    assert rc == 0, out
+    assert lines_with(out, NOTHING) == [TOKEN_LINE]
+    assert out.splitlines()[0].strip() == TOKEN_LINE
+
+
+# ---------------- AC-248.3: system status ----------------
+
+def forbid_cluster_reads(monkeypatch):
+    def boom(*a, **k):
+        raise AssertionError("a system with nothing to deploy reads no cluster")
+    for name in ("read_argo", "read_revisions", "argo_state", "pin_prs"):
+        monkeypatch.setattr(status, name, boom, raising=False)
+
+
+def test_the_status_says_nothing_to_deploy_and_lists_the_components(libs, capsys, monkeypatch):  # AC-248.3
+    forbid_cluster_reads(monkeypatch)
+    capsys.readouterr()
+    assert status.main(["--repo-dir", str(libs)]) == 0
+    out = capsys.readouterr().out
+    assert lines_with(out, NOTHING) == [LIBS_LINE]
+    assert "retry-lib" in out
+
+
+def test_the_status_json_says_the_system_does_not_deploy(libs, capsys, monkeypatch):  # AC-248.3
+    forbid_cluster_reads(monkeypatch)
+    capsys.readouterr()
+    assert status.main(["--repo-dir", str(libs), "--json"]) == 0
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["system"] == "libs" and doc["deploys"] is False and doc["instances"] == []
+    assert "retry-lib" in [c if isinstance(c, str) else c.get("name") for c in doc["components"]]
+
+
+# ---------------- AC-248.4: a library that names its system repo ----------------
+
+def lib(tmp_path, link=SLUG):
+    return component_repo(tmp_path, "retry-lib", "library-python", link=link)
+
+
+def test_a_library_with_the_link_file_deploys_to_nothing(tmp_path):  # AC-248.4
+    assert ship.gitops_apps(lib(tmp_path)) == [SLUG]                  # the file is read as before ("which system?")
+    deploy_targets = getattr(ship, "deploy_targets", None)
+    assert deploy_targets, "ship.deploy_targets does not exist yet (design.md)"
+    assert deploy_targets(lib(tmp_path / "a")) == []
+    assert deploy_targets(component_repo(tmp_path / "b", "shop-api", "service-go")) == [SLUG]
+    assert deploy_targets(component_repo(tmp_path / "c", "retry-lib", "library-python", link=None)) == []
+    bare = tmp_path / "d"
+    bare.mkdir()
+    (bare / ".platform-app.yml").write_text(f"gitops_apps:\n  - {SLUG}\n")
+    assert deploy_targets(bare) == [SLUG]                              # a shape that cannot be resolved keeps its links
+
+
+def test_a_library_needs_no_gitops_token_and_is_not_refused_for_one(tmp_path, monkeypatch):  # AC-248.4
+    repo_ = lib(tmp_path)
+    monkeypatch.setattr(ship, "secret_names", lambda r: [])            # no secret is set, the organization has none either
+    assert ship.missing_gitops_token(repo_) is False
+    assert secret_needs.is_needed("GITOPS_TOKEN", repo_, "github.com") is False
+    assert [r for r in doctor.check_gitops_token(repo_) if r["status"] == "fail"] == []
+    service = component_repo(tmp_path / "svc", "shop-api", "service-go")
+    assert ship.missing_gitops_token(service) is True                  # control: a deployable component still needs it
+    assert secret_needs.is_needed("GITOPS_TOKEN", service, "github.com") is True
+
+
+def test_the_token_checks_of_a_library_have_no_deployment_target(tmp_path, monkeypatch, capsys):  # AC-248.4
+    repo_ = lib(tmp_path)
+    assert tokens.SECRETS["GITOPS_TOKEN"].target(repo_, "acme/retry-lib") == (None, LIBRARY_TOKEN_WHY)
+    assert tokens.SECRETS["GITOPS_TOKEN"].target(component_repo(tmp_path / "svc", "shop-api", "service-go"), "acme/shop-api") == (SLUG, "")
+    monkeypatch.setenv("GITOPS_TOKEN", "not-a-real-token")
+
+    def never(*a, **k):
+        raise AssertionError("the token of a library is probed against no deployment repo")
+    monkeypatch.setattr(tokens, "probe", never)
+    capsys.readouterr()
+    assert tokens.main(["check", "--secret", "GITOPS_TOKEN", "--repo-dir", str(repo_), "--repo", "acme/retry-lib"]) == 0
+    assert f"no repo to check it against ({LIBRARY_TOKEN_WHY}); skipped" in capsys.readouterr().out
+
+
+def test_the_next_step_of_a_library_has_no_deploy_document(tmp_path, monkeypatch):  # AC-248.4
+    import nextbuild
+    import staging
+
+    def find(repo_dir, apps, name):
+        assert not apps, "a library with the link file is looked up as a component of its system"
+        return None
+    monkeypatch.setattr(staging, "_find", find)
+    assert nextbuild._deploy(lib(tmp_path), "library-python", [], [], None) is False
+
+
+def test_a_library_has_no_smoke_run_against_its_system(tmp_path, monkeypatch, capsys):  # AC-248.4
+    import smoke
+
+    def never(*a, **k):
+        raise AssertionError("a library has no smoke test against a deployed environment")
+    for name in ("run_smoke", "dev_url", "pinned_image", "follow_staging"):
+        monkeypatch.setattr(smoke, name, never)
+    monkeypatch.setattr(smoke, "record", lambda *a, **k: None)
+    assert smoke.main(["run", "--repo", str(lib(tmp_path))]) in (0, 3)
+
+
+def test_a_library_ship_waits_for_no_pin_pull_request_and_no_argo(repo, gh, monkeypatch):  # AC-248.4
+    (repo / ".copier-answers.yml").write_text("_src_path: gh:ika100/sdlc-foundry/templates/library-python\nproject_name: shop-api\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "a library")
+    gh.secrets = []                                                    # no GITOPS_TOKEN: a library is not refused for it
+    to_deploy(repo)
+    ok, lines = ship.deploy(repo, timeout=1800, interval=20, context=None)
+    assert ok, lines
+    assert "not deployable (library): nothing to deploy" in lines
+    assert not [c for c in gh.calls if GITOPS in c and c[:2] in (["pr", "list"], ["pr", "create"], ["run", "list"])], gh.calls
