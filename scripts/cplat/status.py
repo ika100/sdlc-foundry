@@ -580,7 +580,17 @@ def main(argv: list[str]) -> int:
     ns = ap.parse_args(argv)
     repo = Path(ns.repo_dir).resolve()
     loaded = load(repo, ns.system)
-    contexts, unreachable = env_contexts(repo, loaded[1], ns.context)
+    if not loaded[1].deploys:   # spec 248 (AC-248.3): nothing to deploy, so no cluster is read
+        m = loaded[1]
+        names = [{"name": c.name, "type": c.type, "repo": c.repo} for c in m.components]
+        if ns.json:
+            print(json.dumps({"system": m.system, "deploys": False, "components": names, "instances": []}, indent=2))
+        else:
+            print(f"nothing to deploy: {m.system} has only libraries")
+            print("components:")
+            print("\n".join(f"  {c['name']} ({c['type']})" for c in names))
+        return 0
+    contexts,unreachable = env_contexts(repo, loaded[1], ns.context)
     contexts = contexts or ns.context
     d = collect_all(repo, ns.system, contexts, loaded, unreachable)
     backups = collect_backups(repo, ns.system, contexts, loaded, unreachable)
