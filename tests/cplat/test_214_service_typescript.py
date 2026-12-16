@@ -88,7 +88,7 @@ def test_service_typescript_is_a_pair_and_a_lone_typescript_stays_a_website_ac_2
 
 def test_component_new_renders_the_template_ac_214_2(tmp_path):  # AC-214.2
     rc = cplat.main(["component", "new", "orders", "Order", "service", "--type", "service", "--lang", "typescript",
-                     "--no-github", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
+                     "--no-github", "--system", "acme/x-gitops", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
     assert rc == 0
     answers = (tmp_path / "orders" / ".copier-answers.yml").read_text()
     assert re.search(r"^_src_path: .*templates/service-typescript$", answers, re.M)

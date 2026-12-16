@@ -298,7 +298,7 @@ def test_a_dry_run_refuses_the_same_way_ac_114_29(promote_repo, capsys):  # AC-1
 # ---------------- AC-114.33: component new ----------------
 
 def new_component(tmp_path, capsys, *args):
-    rc = cplat.main(["component", "new", "api", "A", "description", *args, "--no-github", "--org", "acme", "--dir", str(tmp_path), "--dry-run"])
+    rc = cplat.main(["component", "new", "api", "A", "description", *args, "--no-github", "--system", "acme/x-gitops", "--org", "acme", "--dir", str(tmp_path), "--dry-run"])
     cap = capsys.readouterr()
     return rc, cap.out, cap.err
 

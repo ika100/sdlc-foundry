@@ -209,10 +209,10 @@ def test_publish_only_keeps_the_bootstrap_commit_and_needs_one_ac_148_3(tmp_path
     target = tmp_path / "svc-a"
     target.mkdir()
     with pytest.raises(core.PlatformError, match="no bootstrap commit"):
-        newsvc.resolve(["svc-a", "d", "--dir", str(tmp_path), "--org", "acme", "--publish-only"])
+        newsvc.resolve(["svc-a", "d", "--dir", str(tmp_path), "--org", "acme", "--system", "acme/x-gitops", "--publish-only"])
     for args in (["init", "-q", "-b", "main"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "boot"]):
         subprocess.run(["git", *args], cwd=target, check=True)
-    req = newsvc.resolve(["svc-a", "d", "--dir", str(tmp_path), "--org", "acme", "--publish-only"])
+    req = newsvc.resolve(["svc-a", "d", "--dir", str(tmp_path), "--org", "acme", "--system", "acme/x-gitops", "--publish-only"])
     assert req["publish_only"] is True
 
 

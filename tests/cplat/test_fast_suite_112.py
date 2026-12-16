@@ -239,7 +239,7 @@ def test_service_key_ac_112_2():  # AC-112.2
 
 # ---------------------------------------------------------------- the new_service fixture (AC-112.2, .4, .8)
 
-ARGV = ["shared-probe-svc", "probe", "--no-github", "--skip-tasks"]
+ARGV = ["shared-probe-svc", "probe", "--no-github", "--system", "acme/x-gitops", "--skip-tasks"]
 
 
 def test_new_service_gives_private_copies_of_one_render_ac_112_2(new_service, shared_renders, tmp_path):  # AC-112.2
