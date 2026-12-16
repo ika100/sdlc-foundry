@@ -13,6 +13,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import subprocess
 from collections import Counter
 from pathlib import Path
@@ -101,10 +102,22 @@ def answer_for(root: Path, f: str) -> str | None:
     answer = prev.get("answer")
     if not isinstance(answer, str) or not answer.strip():
         return None
-    texts = [str(prev.get("reason") or "")]
+    if not _approves(answer):   # a rejecting answer that names the file is no approval of its change (#1408)
+        return None
+    texts = [str(prev.get("reason") or ""), answer]   # the answer often names the full path the reason left out (#1408)
     texts += [str(q.get("text") or "") if isinstance(q, dict) else str(q) for q in prev.get("questions") or []]
     names = (f, Path(f).name)   # a reason often names the file without its folder (`test_x.py:298`)
     return answer if any(n in t for t in texts for n in names) else None
+
+
+_NEGATED = re.compile(r"\b(no|not|never|don'?t|do\s+not|reject|rejected|refuse|refused|decline|declined|deny|denied|"
+                      r"without|wait|stop|hold)\b", re.IGNORECASE)
+_AFFIRMED = re.compile(r"\b(yes|y|approve|approved|apply|accept|accepted|ok|okay|proceed|go\s+ahead)\b", re.IGNORECASE)
+
+
+def _approves(answer: str) -> bool:
+    """True when the answer says yes to the change: an affirmative word and no negation anywhere in it."""
+    return bool(_AFFIRMED.search(answer)) and not _NEGATED.search(answer)
 
 
 def _git_bytes(root: Path, *args: str, data: bytes | None = None) -> subprocess.CompletedProcess:

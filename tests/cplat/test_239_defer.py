@@ -167,6 +167,28 @@ def test_the_file_may_be_named_in_the_question_instead_of_the_reason_ac_239_2(wo
     assert world.defer(FILE)[1].splitlines() == [ANSWER_LINE]
 
 
+def test_the_file_may_be_named_only_in_the_answer_ac_239_2(world):  # AC-239.2
+    """#1408: the reason and the question do not name the file; the answer does, so the answer alone must count."""
+    world.unattended()
+    world.ship_state(reason="a frozen acceptance test change was refused",
+                     question="Apply the proposed change? (suggested: yes)",
+                     answer=f"yes, apply the change to {FILE}")
+    world.write(CHANGED_VALUE)
+    rc, out, err = world.defer(FILE)
+    assert rc == 0 and out.splitlines() == [ANSWER_LINE], out + err
+
+
+def test_a_rejecting_answer_that_names_the_file_is_no_approval_ac_239_2(world):  # AC-239.2
+    """#1408: an answer that says no to the change, though it names the file, must not count as approval."""
+    world.unattended()
+    world.ship_state(reason="a frozen acceptance test change was refused",
+                     question=f"Apply the proposed change to {FILE}? (suggested: yes)",
+                     answer=f"no, do not apply the change to {FILE}")
+    world.write(CHANGED_VALUE)
+    rc, out, _ = world.defer(FILE)
+    assert rc == 1 and f"{FILE}: refused — {NO_ANSWER}" in out.splitlines()
+
+
 @pytest.mark.parametrize("text, reason", [
     (OLD.replace("    assert client.outbox == [\"owner\"]\n", ""), "fewer assertions (3 before, 2 now)"),
     (OLD.replace("def test_hook():", "def test_hooks():"), "test removed or renamed: test_hook"),
