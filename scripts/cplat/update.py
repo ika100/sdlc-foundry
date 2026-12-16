@@ -20,6 +20,7 @@ import gitops
 import migrate5
 import settingsmerge
 import shapecmd
+import splitsteps
 import updatesafety
 from core import PLATFORM_ROOT, PlatformError, Report, run
 from uvscript import script_cmd
@@ -64,6 +65,8 @@ def resolve(argv: list[str]) -> dict:
         if "=" not in kv:
             raise PlatformError(f"--data expects KEY=VALUE, got '{kv}'")
     shape = detect_shape(repo)
+    if shape == "system" and (err := splitsteps.refusal(repo)):
+        raise err
     entry = next(s for s in core.registry.load() if s["id"] == shape)
     ns.data += host_answer(repo, entry["template"], ns.data)
     stamp = core.read_stamp(repo)
@@ -1227,6 +1230,8 @@ def execute(req: dict) -> Report:
         answers = repo / ".copier-answers.yml"
         answers.write_text(re.sub(r"^_src_path:.*$", f"_src_path: gh:ika100/sdlc-foundry/templates/{req['template']}", answers.read_text(), flags=re.M))
         core.write_stamp(repo, req["shape"], req["ref"])
+        if re.search(r"^_src_path:.*templates/gitops-app\s*$", before, flags=re.M):
+            r.did.append("template path: templates/gitops-app → templates/system (the shape is called system from 6.0)")
         if migrating and (repo / "k8s").is_dir():
             shutil.rmtree(repo / "k8s")
             r.did.append("removed k8s/ (v1 manifests; import them with `cplat component add <component> --from-k8s` if you have not yet)")
