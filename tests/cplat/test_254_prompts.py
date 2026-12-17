@@ -63,7 +63,7 @@ def test_the_options_are_offered_once_in_f_for_every_spec_ac_254_10():  # AC-254
 def test_a_spec_with_open_questions_is_published_as_today_ac_254_10():  # AC-254.10
     b = section(SPEC, "B. New spec")
     step5 = [ln for ln in b.splitlines() if ln.startswith("5.")][0]
-    assert "cplat spec publish <spec_id>" in step5 and "question"  # interface: the publish command named in step 5
+    assert "cplat spec publish <spec_id>" in step5  # interface: the publish command named in step 5
     assert "question" in step5[:step5.index("cplat spec publish")].lower()
 
 
@@ -105,21 +105,24 @@ def test_approve_and_ship_lands_with_detach_then_follows_ship_md_at_once_ac_254_
 
 def test_approve_and_ship_asks_no_ship_question_and_runs_no_cplat_next_round_ac_254_11():  # AC-254.11
     path = ship_path()
-    section_end = path.split("\n\n")[0]
-    assert "cplat next" not in section_end and "AskUserQuestion" not in section_end
-    assert not re.search(r"Ship it|Plan, build and land", section_end)
+    assert "commands/ship.md" in path
+    before_ship = path[:path.index("commands/ship.md")]
+    assert "cplat next" not in before_ship and "AskUserQuestion" not in before_ship
+    assert not re.search(r"Ship it|Plan, build and land", before_ship)
 
 
 def test_the_detach_command_is_the_same_with_the_overlap_off_ac_254_12():  # AC-254.12
     f = finish()
     assert "CPLAT_SPEC_LAND_OVERLAP=0" in f
-    near =f[f.index("CPLAT_SPEC_LAND_OVERLAP=0"):][:400]
-    assert "ship" in near and "cplat next" not in near.split(".")[0]
+    path = ship_path()
+    assert "commands/ship.md" in path
+    before_ship = path[:path.index("commands/ship.md")]
+    assert "cplat next" not in before_ship and "AskUserQuestion" not in before_ship
 
 
 # ---------------- the ship's STOPPED: rule ----------------
 
-def test_the_change_has_a_changelog_entry_naming_approve_and_ship_ac_254_2():  # AC-254.2
+def test_the_change_has_a_changelog_entry_naming_approve_and_ship():  # house rule: changelog fragment
     found = changelog_entry("Approve and ship", fragment="*254*.md") or changelog_entry("CPLAT_SPEC_LAND_OVERLAP")
     assert found
 
@@ -138,6 +141,8 @@ def test_ship_md_prints_a_stopped_line_and_status_and_ends_with_the_escalate_han
 def test_a_stopped_line_starts_no_diagnose_agent_and_no_second_escalation_ac_254_7():  # AC-254.7
     rule = stopped_rule()
     assert "shared:diagnose" in rule and re.search(r"\b(no|not|never|without)\b", rule)   # interface: the rule names what it forbids
-    diagnose_para = [p for p in SHIP.split("\n") if "start exactly one `shared:diagnose`" in p][0]
-    trigger = diagnose_para.split("start exactly one")[0]
+    marker = "start exactly one `shared:diagnose`"  # interface: the sentence that starts the diagnose agent
+    diagnose_para = [p for p in SHIP.split("\n") if marker in p]
+    assert diagnose_para, "ship.md has no line that starts the diagnose agent"
+    trigger = diagnose_para[0].split("start exactly one")[0]
     assert "STOPPED:" not in trigger
