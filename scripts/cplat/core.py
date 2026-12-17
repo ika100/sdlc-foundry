@@ -331,7 +331,7 @@ def _run(cmd: list[str], cwd: Path | str | None, check: bool, capture: bool, env
         if dropped and offline + net_backoff <= limit:
             if net_said is None or offline - net_said >= NETWORK_SAY_EVERY:
                 net_said = offline
-                print(f"`{cmd[0]}` hit a network error ({network_label(dropped)}): trying again in {int(net_backoff)} s"
+                print(f"`{'gh' if Path(str(cmd[0])).name == 'gh' else 'git' if Path(str(cmd[0])).name == 'git' else 'the command'}` hit a network error ({network_label(dropped)}): trying again in {int(net_backoff)} s"
                       f" (waited {int(offline // 60)} of {int(limit // 60)} min)", file=sys.stderr, flush=True)
             if patience is not None and not net_paused:
                 net_paused = True

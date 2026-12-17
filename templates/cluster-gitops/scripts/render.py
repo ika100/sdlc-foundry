@@ -505,6 +505,9 @@ def cluster_gateway(c: dict, name: str) -> tuple[dict, bool]:
     return {k: c["gateway"][k] for k in ("name", "namespace")}, c["gateway"]["declared"]
 
 
+STORE_PROVIDERS = ("kubernetes", "vault", "aws", "awssm", "gcpsm", "azurekv", "akeyless", "doppler", "onepassword", "oracle", "ibm", "fake")
+
+
 def pull_view(pull: dict | None) -> dict | None:
     """The pull secret as `--effective` and `--pull-secret` show it: the store entry is named `entry`, so no output carries a field called key."""
     return None if pull is None else {"entry": pull["key"], "registry": pull["registry"], "name": pull["name"]}
@@ -1005,7 +1008,8 @@ def main() -> int:
             pull = target["pull"]
             if pull is not None:
                 store = target["store"]
-                kind = "external" if store["external"] else store["provider"]
+                # the provider is shown by its name from a fixed list (cluster-up.sh tells only "kubernetes" from the rest)
+                kind = "external" if store["external"] else next((p for p in STORE_PROVIDERS if p == store["provider"]), "other")
                 sys.stdout.write(f"{pull['entry']} {pull['registry']} {pull['name']} {kind}\n")   # data for cluster-up.sh, not a log line
             return 0
         for s in target["systems"]:
