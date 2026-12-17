@@ -539,9 +539,9 @@ def main(argv: list[str]) -> int:
     acs = sp.smoke_acs() if sp else []
     url, why = ns.base_url, None
     import ship
-    env_context_for(repo, ship.gitops_apps(repo), ship.service_name(repo), ns.env, ns.context)  # spec 201: stops before any call
+    env_context_for(repo, ship.deploy_targets(repo), ship.service_name(repo), ns.env, ns.context)  # spec 201: stops before any call
     if not url:
-        apps = ship.gitops_apps(repo)
+        apps = ship.deploy_targets(repo)
         url, why = dev_url(repo, apps, ship.service_name(repo), env=ns.env) if apps else (None, "the repo is not linked to a system repo")
     if url:
         res = run_smoke(repo, url, env=ns.env, spec=sp, timeout=ns.timeout, retry=not ns.no_retry, probe=liveness_probe(repo))
@@ -552,7 +552,7 @@ def main(argv: list[str]) -> int:
     # found no read-only test outside dev (#474), so the prod evidence says why staging checked nothing.
     if (res.outcome != "not-run" or res.base_url) and not ns.base_url:
         import ship
-        apps = ship.gitops_apps(repo)
+        apps = ship.deploy_targets(repo)
         try:
             image = pinned_image(repo, apps, ship.service_name(repo), ns.env) if apps else None
         except Exception:  # noqa: BLE001  (an unreadable pin only leaves the record without an image)

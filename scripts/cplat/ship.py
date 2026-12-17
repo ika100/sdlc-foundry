@@ -486,7 +486,7 @@ def secret_names(repo: Path) -> set[str] | None:
 
 def _app_mode(repo: Path) -> bool:
     import doctor_app
-    return bool(gitops_apps(repo)) and doctor_app.app_mode(repo)
+    return bool(deploy_targets(repo)) and doctor_app.app_mode(repo)
 
 
 def _app_refusal(repo: Path) -> tuple[str, str] | None:
@@ -501,7 +501,7 @@ def _app_refusal(repo: Path) -> tuple[str, str] | None:
 def missing_gitops_token(repo: Path) -> bool:
     """True only when the repo is linked, its secrets could be read, and neither the repo nor its organization has a
     GITOPS_TOKEN for it (unknown → False)."""
-    if not gitops_apps(repo):
+    if not deploy_targets(repo):
         return False
     names = secret_names(repo)
     return names is not None and "GITOPS_TOKEN" not in names
@@ -2179,6 +2179,20 @@ def gitops_apps(repo: Path) -> list[str]:
     return re.findall(r"^\s*-\s*([^\s#]+/[^\s#]+)", f.read_text(), re.M) if f.is_file() else []
 
 
+def deploy_targets(repo: Path) -> list[str]:
+    """Spec 248: the system repos a push of `repo` is deployed to. `.platform-app.yml` says which system the component belongs to;
+    the shape says whether it deploys: a non-deployable shape (a library) has no target. An unresolvable shape keeps its links."""
+    import shapecmd
+    try:
+        shape = shapecmd.resolve(repo)
+        entry = core.registry.get(shape) if shape else None
+    except Exception:  # noqa: BLE001  (an unreadable or unknown shape keeps the links)
+        entry = None
+    if entry is not None and not entry["deployable"]:
+        return []
+    return gitops_apps(repo)
+
+
 def service_name(repo: Path) -> str:
     url = run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).stdout.strip()
     found = core.parse_remote(url)             # any GitHub host (#1358)
@@ -2316,7 +2330,7 @@ def deploy(repo: Path, timeout: float, interval: float, context: str | None,
         return _done(repo, st, ["not deployable (platform): nothing to deploy", "Smoke (dev): not deployable",
                                 "Promotion (staging): not deployable"])
     context = context or (st.get("product") or {}).get("context")
-    context = smoke.env_context_for(repo, gitops_apps(repo), service_name(repo), "dev", context) or context  # spec 201
+    context = smoke.env_context_for(repo, deploy_targets(repo), service_name(repo), "dev", context) or context  # spec 201
     if not context and (recorded := (st.get("context") or {}).get("name")):
         context = recorded
         say(f"kube context: {context} (recorded at the hand-off)")
@@ -2329,7 +2343,7 @@ def deploy(repo: Path, timeout: float, interval: float, context: str | None,
         return True, ["already done"]
     if not shapecmd.route(repo)["deployable"]:
         return _smoke_not_run(repo, st, "not deployable (library)", ["not deployable (library): nothing to deploy"])
-    apps = gitops_apps(repo)
+    apps = deploy_targets(repo)
     if not apps:
         return _smoke_not_run(repo, st, "the repo is not linked to a system repo",
                               ["no .platform-app.yml: this repo is not linked to a system repo, so dev is not pinned "

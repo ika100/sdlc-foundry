@@ -381,7 +381,9 @@ class Chain:
                 return n
             if model.type_lang(self.repo_shape or self.own_shape)[0] == "library":
                 return _link(name, "n/a", "library: no environments", **d)
-            apps = ship.gitops_apps(self.root)
+            apps = ship.deploy_targets(self.root)
+            if not apps and ship.gitops_apps(self.root):
+                return _link(name, "n/a", "not deployable (library)", **d)
             if not apps:
                 return _link(name, "n/a", "not linked to a system repo (no .platform-app.yml)", **d)
             if (blocked := self._needs_pr(name, d)):

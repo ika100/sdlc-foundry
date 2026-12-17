@@ -68,7 +68,7 @@ def staging_pin(repo: Path, apps: list[str], service: str) -> str | None:
 
 def _apps(repo: Path) -> list[str]:
     import ship
-    return ship.gitops_apps(repo)
+    return ship.deploy_targets(repo)
 
 
 def _service(repo: Path) -> str:
