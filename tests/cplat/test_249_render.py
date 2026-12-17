@@ -76,14 +76,14 @@ def test_ac_249_1_effective_reports_the_gateway_and_the_pull_secret_of_each_clus
     eff = json.loads(script(repo, "render.py", "--effective").stdout)
     by = {c["name"]: c for c in eff["clusters"]}
     assert by[LOCAL].get("gateway") == GW and by[HOME].get("gateway") == DEFAULT_GW
-    assert by[LOCAL].get("pull_secret") == {"key": "k", "registry": "r.example.com", "name": "pull"} == by[HOME].get("pull_secret")
+    assert by[LOCAL].get("pull") == {"entry": "k", "registry": "r.example.com", "name": "pull"} == by[HOME].get("pull")
 
 
 def test_ac_249_1_without_the_keys_the_effective_gateway_is_the_default_and_there_is_no_pull_secret(repo):  # AC-249.1
     render_clusters(repo, multi(operators=OPS))
     eff = json.loads(script(repo, "render.py", "--effective").stdout)
     for c in eff["clusters"]:
-        assert c.get("gateway") == DEFAULT_GW and "pull_secret" in c and c["pull_secret"] is None
+        assert c.get("gateway") == DEFAULT_GW and "pull" in c and c["pull"] is None
 
 
 def test_ac_249_1_the_external_record_lists_the_gateway_between_operators_and_the_store(repo):  # AC-249.1

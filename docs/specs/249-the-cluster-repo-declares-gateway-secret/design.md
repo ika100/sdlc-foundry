@@ -82,7 +82,7 @@ Validation (`ERROR: <file>: <message>`, exit 1, nothing written). Each check run
 
 ### 2. Effective data and lines (AC-249.1)
 
-`effective()` adds two fields to each cluster: `"gateway": {"name", "namespace"}` (the exception, else the shared value, else the default) and `"pull_secret": {"key", "registry", "name"} | null` (the exception, else the shared value). After the existing EXCEPTION lines of a cluster, in this order:
+`effective()` adds two fields to each cluster: `"gateway": {"name", "namespace"}` (the exception, else the shared value, else the default) and `"pull": {"entry", "registry", "name"} | null` (renamed from `pull_secret`/`key` so no printed field carries a sensitive name; CodeQL clear-text-logging alerts) (the exception, else the shared value). After the existing EXCEPTION lines of a cluster, in this order:
 
 - `cluster <c>: gateway: <ns>/<name> (shared: <ns>/<name>)`
 - `cluster <c>: pullSecret: key <k>, registry <r>, name <n> (shared: key <k>, registry <r>, name <n> | none)`

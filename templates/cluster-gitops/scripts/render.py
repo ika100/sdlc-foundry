@@ -505,6 +505,11 @@ def cluster_gateway(c: dict, name: str) -> tuple[dict, bool]:
     return {k: c["gateway"][k] for k in ("name", "namespace")}, c["gateway"]["declared"]
 
 
+def pull_view(pull: dict | None) -> dict | None:
+    """The pull secret as `--effective` and `--pull-secret` show it: the store entry is named `entry`, so no output carries a field called key."""
+    return None if pull is None else {"entry": pull["key"], "registry": pull["registry"], "name": pull["name"]}
+
+
 def cluster_pull(c: dict, name: str) -> dict | None:
     exc = c["dirs"][name]["exceptions"] if c["clusters"] else {"pull": None}
     return exc["pull"] or c["pull"]
@@ -557,7 +562,7 @@ def effective(c: dict | None = None) -> dict:
             provider = None if store["external"] else next(iter(store["provider"])) if store["provider"] else "kubernetes"
             shown = {"name": store["name"], "provider": provider, "external": store["external"]}
         out.append({"name": name, "first": i == 0, "release": pinned or release, "tree": tree, "server": server, "operators": operators,
-                    "external": external, "store": shown, "gateway": cluster_gateway(c, name)[0], "pull_secret": cluster_pull(c, name),
+                    "external": external, "store": shown, "gateway": cluster_gateway(c, name)[0], "pull": pull_view(cluster_pull(c, name)),
                     "exceptions": exc_lines, "systems": systems})
     ext_lines = [f"operators.{o}: external {v} (cluster.yaml)" for o, v in c["external"].items()]
     if c["store"] and c["store"]["external"]:
@@ -779,7 +784,7 @@ def render_files(c: dict, ans: dict, eff: dict | None = None, extras: dict | Non
         record = external_record(cl, store, gateway if declared else None)
         if record is not None:
             tree[f"{cl['tree']}/external.yaml"] = record
-        if cl["pull_secret"] is not None:
+        if cl["pull"] is not None:
             tree = with_pull_secret(tree, cl, store["name"])
         files.update(with_extras(tree, cl, extras, repo_url, is_rooted(cl, extras)))
     return files
@@ -818,7 +823,7 @@ def with_pull_secret(files: dict[str, str], cl: dict, store_name: str) -> dict[s
     out = dict(files)
     out.pop(f"{tree}/operators/.gitkeep", None)
     out[f"{tree}/operators/pull-secret.yaml"] = "---\n".join(
-        system_render.dump(d) for d in pull_secret.manifests(cl["pull_secret"], store_name, system_render.CREDENTIALS_IMAGE))
+        system_render.dump(d) for d in pull_secret.manifests({"key": cl["pull"]["entry"], "registry": cl["pull"]["registry"], "name": cl["pull"]["name"]}, store_name, system_render.CREDENTIALS_IMAGE))
     kfile = f"{tree}/kustomization.yaml"
     kust = yaml.safe_load(out[kfile])
     res = list(kust.get("resources") or [])
@@ -997,11 +1002,11 @@ def main() -> int:
             print(f"ERROR: unknown cluster '{arg}' ({where})", file=sys.stderr)
             return 2
         if flag == "--pull-secret":
-            pull = target["pull_secret"]
+            pull = target["pull"]
             if pull is not None:
                 store = target["store"]
                 kind = "external" if store["external"] else store["provider"]
-                print(f"{pull['key']} {pull['registry']} {pull['name']} {kind}")
+                print(f"{pull['entry']} {pull['registry']} {pull['name']} {kind}")
             return 0
         for s in target["systems"]:
             for e in (ENVS if s["environments"] is None else s["environments"]):

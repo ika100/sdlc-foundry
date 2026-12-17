@@ -473,7 +473,7 @@ def _pull_secrets(repo: Path) -> dict[str, dict]:
     """Cluster name -> effective pull secret, read through the repo's render.py `effective()`; empty when unreadable."""
     try:
         eff = _load_module("cplat_doctor_pull_render", repo / "scripts" / "render.py").effective()
-        return {str(c["name"]): c["pull_secret"] for c in eff["clusters"] if c.get("pull_secret")}
+        return {str(c["name"]): c["pull"] for c in eff["clusters"] if c.get("pull")}
     except Exception:  # noqa: BLE001  (an unreadable or invalid cluster.yaml: today's rows report it)
         return {}
 
