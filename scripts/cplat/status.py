@@ -580,7 +580,7 @@ def main(argv: list[str]) -> int:
     ns = ap.parse_args(argv)
     repo = Path(ns.repo_dir).resolve()
     loaded = load(repo, ns.system)
-    if not loaded[1].deploys:   # spec 248 (AC-248.3): nothing to deploy, so no cluster is read
+    if loaded[1].components and not loaded[1].deploys:   # spec 248 (AC-248.3): nothing to deploy, so no cluster is read
         m = loaded[1]
         names = [{"name": c.name, "type": c.type, "repo": c.repo} for c in m.components]
         if ns.json:

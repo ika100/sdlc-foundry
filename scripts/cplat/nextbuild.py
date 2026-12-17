@@ -282,10 +282,8 @@ def _deploy(repo_dir: Path, shape: str | None, items: list[dict], tags: list[tup
     """The deploy document of a deployable component repo, `False` when the repo is not linked to a system repo component."""
     import ship
     import staging
-    targets = ship.deploy_targets(repo_dir)
-    if not targets:      # spec 248: a library names its system but deploys nowhere
-        return False
-    found = staging._find(repo_dir, targets, ship.service_name(repo_dir))
+    # `collect` calls this for a deployable shape only (spec 248: a library names its system but deploys nowhere)
+    found = staging._find(repo_dir, ship.gitops_apps(repo_dir), ship.service_name(repo_dir))
     if found is None:
         return False
     import comprelease

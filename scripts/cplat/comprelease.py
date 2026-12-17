@@ -68,7 +68,7 @@ def staging_pin(repo: Path, apps: list[str], service: str) -> str | None:
 
 def _apps(repo: Path) -> list[str]:
     import ship
-    return ship.deploy_targets(repo)
+    return ship.gitops_apps(repo)   # `target` decides deployable from the shape first
 
 
 def _service(repo: Path) -> str:

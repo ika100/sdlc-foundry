@@ -2179,16 +2179,16 @@ def gitops_apps(repo: Path) -> list[str]:
     return re.findall(r"^\s*-\s*([^\s#]+/[^\s#]+)", f.read_text(), re.M) if f.is_file() else []
 
 
-def deploy_targets(repo: Path) -> list[str]:
+def deploy_targets(repo: Path, shape: str | None = None) -> list[str]:
     """Spec 248: the system repos a push of `repo` is deployed to. `.platform-app.yml` says which system the component belongs to;
     the shape says whether it deploys: a non-deployable shape (a library) has no target. An unresolvable shape keeps its links."""
     import shapecmd
     try:
-        shape = shapecmd.resolve(repo)
+        shape = shape or shapecmd.resolve(repo)
         entry = core.registry.get(shape) if shape else None
     except Exception:  # noqa: BLE001  (an unreadable or unknown shape keeps the links)
         entry = None
-    if entry is not None and not entry["deployable"]:
+    if entry is not None and entry["library"]:
         return []
     return gitops_apps(repo)
 

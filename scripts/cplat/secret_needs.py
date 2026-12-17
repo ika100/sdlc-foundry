@@ -54,7 +54,7 @@ def idle_system(repo: Path) -> str | None:
         import gitops
         import model
         loaded = model.load_dir(gitops.find_app(repo))
-        return None if loaded.deploys else loaded.system
+        return None if loaded.deploys or not loaded.components else loaded.system
     except Exception:  # noqa: BLE001  (no readable system: it is not idle)
         return None
 

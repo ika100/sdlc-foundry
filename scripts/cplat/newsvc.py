@@ -102,6 +102,16 @@ def template_options(template_dir: Path) -> list[str]:
     return sorted(k for k in cfg if not str(k).startswith("_"))
 
 
+def require_system(shape: str, app: str | None) -> None:
+    """A component belongs to a system (spec 248); the system repo and the cluster repo belong to none."""
+    if shape in ("system", "cluster-gitops"):
+        return
+    if not app:
+        raise PlatformError("a component belongs to a system: pass --system <owner>/<repo> for an existing system, or create one with /system:new <manifest>")
+    if "/" not in app:
+        raise PlatformError("--system takes the system repo <owner>/<repo>, not a system name")
+
+
 def resolve(argv: list[str]) -> dict:
     """Parse and validate the request; no side effects. Raises PlatformError with a hint on bad input."""
     ns = build_parser().parse_intermixed_args(argv)
@@ -120,11 +130,8 @@ def resolve(argv: list[str]) -> dict:
     if shape not in shapes:
         raise PlatformError(f"unknown shape '{shape}'", hint="valid shapes: " + ", ".join(sorted(shapes)))
     entry = shapes[shape]
-    if shape != "system":   # the system repo itself belongs to no system (spec 248)
-        if not ns.app:
-            raise PlatformError("a component belongs to a system: pass --system <owner>/<repo> for an existing system, or create one with /system:new <manifest>")
-        if "/" not in ns.app:
-            raise PlatformError("--system takes the system repo <owner>/<repo>, not a system name")
+    if not ns.dry_run:   # a dry run plans what it can; `main` refuses a missing --system before it prints the plan
+        require_system(shape, ns.app)
     if entry["status"] == "planned":
         raise PlatformError(f"shape '{shape}' is registered but not available yet (status: planned)")
     template_dir = PLATFORM_ROOT / "templates" / entry["template"]
@@ -511,6 +518,7 @@ def execute(req: dict) -> Report:
 def main(argv: list[str]) -> int:
     req = resolve(argv)
     if req["dry_run"]:
+        require_system(req["shape"], req["app"])
         check_system(req)
         plan(req).emit(True, req["json"])
         return 0

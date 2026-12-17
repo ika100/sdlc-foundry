@@ -126,7 +126,7 @@ def check_kube_envs(repo: Path) -> list[dict]:
         loaded = model.load_dir(gitops.find_app(repo, None))
     except Exception:  # noqa: BLE001  (not a system repo: nothing to report)
         loaded = None
-    if loaded is not None and not loaded.deploys:   # spec 248 (AC-248.3): one row, no cluster rows
+    if loaded is not None and loaded.components and not loaded.deploys:   # spec 248 (AC-248.3): one row, no cluster rows
         return [check(OK, "deploy", f"nothing to deploy: {loaded.system} has only libraries")]
     if not shutil.which("kubectl"):
         return []
