@@ -164,6 +164,16 @@ def _import_class(rec: dict, code: _Code) -> tuple[str, str] | None:
     return ERROR, line
 
 
+def _new_keyword(rec: dict, code: _Code) -> tuple[str, str] | None:
+    """`f() got an unexpected keyword argument` where `f` is the repo's own non-test code: a keyword not implemented
+    yet, missing behaviour (#1515); the same error on a test helper stays a test error."""
+    if "TypeError" not in (rec.get("exc") or []) or "unexpected keyword argument" not in (rec.get("message") or ""):
+        return None
+    if any(code.is_repo_frame(f) and not code.is_test(f) for f in rec.get("callee_files") or []):
+        return MISSING, _line(rec.get("exc"), rec.get("message", ""))
+    return None
+
+
 _FIXTURE_DEF = re.compile(r"^[ \t]*@(?:pytest\.)?fixture\b([^\n]*)\n(?:[ \t]*(?:@[^\n]*)?\n)*?[ \t]*(?:async[ \t]+)?def[ \t]+(\w+)\s*\(", re.M)
 _FIXTURE_NAME = re.compile(r"""\bname\s*=\s*["'](\w+)["']""")
 _PROCESS_FILES = {("subprocess.py", ""), ("os.py", ""), ("base_subprocess.py", "asyncio")}
@@ -260,6 +270,9 @@ def _judge_test(recs: list[dict], code: _Code) -> tuple[str, str]:
             return MISSING, _line(r.get("exc"), r.get("message", ""))
     for r in bad:                                                                       # 5
         if (judged := _import_class(r, code)) is not None:
+            return judged
+    for r in bad:                                                                       # 5b
+        if (judged := _new_keyword(r, code)) is not None:
             return judged
     if first.get("when") != "call":                                                     # 6
         return ERROR, _line(first.get("exc"), first.get("message", ""))
