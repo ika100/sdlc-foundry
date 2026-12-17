@@ -55,3 +55,7 @@ rules:
     text: "a stop during a background `cplat` wait of yours is let through, so always stop there: its exit code and output (notification or start lines) decide the next step as the phase says."
     class: practice
     source: spec 202
+  - id: R15
+    text: "On `STOPPED:` from `cplat component ship pr|phase|land`, since `cplat` already escalated, print it and `cplat component ship status`, end with `cplat next --json --until dev`, start no `shared:diagnose` and never call `ship escalate`."
+    class: practice
+    source: "spec 254"

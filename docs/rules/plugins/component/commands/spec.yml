@@ -51,3 +51,15 @@ rules:
     text: "A feature the person did not name (one you only offered) → answer from the state and stop, because an offer is no request."
     class: experience
     source: "#1501"
+  - id: R13
+    text: "Change or Review → first publish a draft never published (`cplat spec publish <spec_id>`), so that it can be read on GitHub."
+    class: practice
+    source: "spec 254"
+  - id: R14
+    text: "No open questions → one AskUserQuestion, because one answer carries approval and ship: \"Approve and ship (Recommended)\" / \"Approve only\" / \"Change an assumption\" / \"I'll review the file first\"."
+    class: practice
+    source: "spec 254"
+  - id: R15
+    text: "Approve only → A, because that path stays as it was."
+    class: practice
+    source: "spec 254"

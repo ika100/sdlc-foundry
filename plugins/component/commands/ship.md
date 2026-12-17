@@ -18,6 +18,8 @@ One `cplat` call per Bash invocation, output read whole (no `grep`, `head` or `t
 - When `ship start` refuses, show its hint and stop; `--take-over` is the user's call, since it takes over another branch's claim.
 **The Stop hook holds the session until the run is finished**; a stop during a background `cplat` wait of yours is let through, so always stop there: its exit code and output (notification or start lines) decide the next step as the phase says. Two stops without a commit or phase change escalate, so commit each task. Subagents report by notification: start independent ones in one message, then wait; never poll or do their work yourself, because both cost turns.
 
+On `STOPPED:` from `cplat component ship pr|phase|land`, since `cplat` already escalated, print it and `cplat component ship status`, end with `cplat next --json --until dev`, start no `shared:diagnose` and never call `ship escalate`.
+
 On `RED:`, `NO RUN:`, `ESCALATED:` or output or an exit code this prompt does not describe (a traceback, an unknown exit code), start exactly one `shared:diagnose` agent with only the command line, its output as printed and the repo path, and open no log and run no command to investigate before it replies, so that this session's context stops growing with each investigation; act on its `verdict:` under these rules (its `fix:` line goes into the brief of the fix round), and a `false alarm` never passes a gate, tag or merge that `cplat` refused, because only the person overrules a refused gate.
 
 ## Unattended rules
