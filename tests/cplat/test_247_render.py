@@ -141,6 +141,8 @@ def test_ac_247_1_a_cluster_repo_with_an_unchanged_cluster_yaml_renders_the_same
     assert yaml.safe_load(out["rendered/operators/cloudnative-pg.yaml"]) == mod.operator_application("cloudnative-pg", cf.SERVER)
     again = cf.render(repo)
     assert again.returncode == 0 and rendered(repo) == out
+    # red until the system renderer has the one rule the cluster check shares with the system repo
+    assert "def operator_needs" in (ROOT / "templates" / "cluster-gitops" / "scripts" / "system_render.py").read_text()
 
 
 # ---------------- AC-247.2: the cluster repo's check ----------------
@@ -303,14 +305,10 @@ POINTER = ROOT / "templates" / "gitops-app" / "scripts" / "cluster-pointer.sh"
 
 
 @pytest.mark.parametrize("recipe", ["cluster-up", "cluster-down", "bootstrap"])
-def test_ac_247_3_the_recipe_runs_the_pointer_script(recipe):  # AC-247.3
-    scripts = json.loads((ROOT / "templates" / "gitops-app" / "devbox.json").read_text())["shell"]["scripts"]
-    assert scripts[recipe] == f"bash scripts/cluster-pointer.sh {recipe}"
-
-
-@pytest.mark.parametrize("recipe", ["cluster-up", "cluster-down", "bootstrap"])
 def test_ac_247_3_the_pointer_prints_one_line_exits_1_and_changes_nothing(tmp_path, recipe):  # AC-247.3
     assert POINTER.is_file(), "templates/gitops-app/scripts/cluster-pointer.sh is missing"
+    scripts = json.loads((ROOT / "templates" / "gitops-app" / "devbox.json").read_text())["shell"]["scripts"]
+    assert scripts[recipe] == f"bash scripts/cluster-pointer.sh {recipe}"
     work = tmp_path / "repo"
     (work / "scripts").mkdir(parents=True)
     (work / "scripts" / "cluster-pointer.sh").write_text(POINTER.read_text())
