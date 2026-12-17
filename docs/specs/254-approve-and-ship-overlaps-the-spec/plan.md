@@ -10,12 +10,14 @@ tasks:
     covers: [AC-254.4, AC-254.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: spec_land_bg module (record, spawn, status, stop, next items)
     files: [scripts/cplat/spec_land_bg.py, tests/cplat/test_spec_land_bg_unit.py]
     covers: [AC-254.2, AC-254.7, AC-254.8, AC-254.12]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: /component:spec and /component:ship prompts, register, changelog, plugin version
     files: [plugins/component/commands/spec.md, plugins/component/commands/ship.md, docs/rules/plugins/component/commands/spec.yml, docs/rules/plugins/component/commands/ship.yml, docs/rules/register.yml, tests/cplat/test_149_decide_by_default.py, docs/changelog.d/254-approve-and-ship-overlaps-the-spec-landing.changed.md, plugins/component/.claude-plugin/plugin.json, .claude-plugin/marketplace.json]
