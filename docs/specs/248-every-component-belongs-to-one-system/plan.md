@@ -584,6 +584,7 @@ tasks:
     covers: [AC-248.3, AC-248.4]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t5
     title: Doctor and system status say nothing to deploy once; doctor reports a component no system lists
     files:
