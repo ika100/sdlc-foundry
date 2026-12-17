@@ -1,7 +1,7 @@
 ---
 spec_id: 247-every-system-that-deploys-is-listed-by-a
 title: Every system that deploys is listed by a cluster repo
-status: approved
+status: building
 priority: P1
 shape: platform
 explored: true
@@ -108,3 +108,4 @@ The picture shows the target repo model. The highlighted part is what this spec 
 - 2026-12-10 approved
 - 2026-12-15 answer to the stop of spec-247.1 approved by the user: "Decided by the user on 2026-12-15: take the architect's design. Amend AC-247.9 in this PR: the byte-identical proof compares against the 5.x render with operators: owner in every environment; for a system that installed its own operators, the only files of applications/ that may change are the hook Jobs that waited for an operator in the same rollout (the bucket-credentials Job's SeaweedFS webhook step, #926, and the database's plugin-wait-job.yaml, #864), and the system repo PR body lists each removed file. Commit plan.md/design.md with that amendment and continue the ship."
 - 2026-12-17 answer to the stop of spec-247.2 approved by the user: "Already decided by the user on 2026-12-15 (recorded in spec.md): take the architect's design. The blocker is only that AC-247.9's own text was never edited. Edit AC-247.9 in spec.md now: replace 'changes nothing else' and the byte-identical sentence so that the proof compares against the 5.x render with operators: owner in every environment, and for a system that installed its own operators the only files of applications/ that may change are the operator-wait hook Jobs (the bucket-credentials Job's SeaweedFS webhook step, #926, and the database's plugin-wait-job.yaml, #864), each listed in the system repo PR body. Remove design_patch.tmp, commit spec.md + design.md + plan.md, run the plan check and continue. Do not escalate this point again."
+- 2026-12-17 building
