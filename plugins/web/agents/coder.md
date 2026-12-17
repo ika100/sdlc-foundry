@@ -31,7 +31,7 @@ When you commit your own work, use **Conventional Commits**: `<type>(<scope>): <
 
 - Build what the plan's task lists, nothing beside it: no extra `devbox.json` recipes, scripts or CI jobs. Name a useful extra in your report instead.
 
-Write files with Write and Edit, never through the shell (`cat >`, heredocs, `tee`, `echo >`), because headless runs refuse those commands.
+Write files with Write and Edit, never through the shell (`cat >`, heredocs, `tee`, `echo >`), because headless runs refuse them. A refused Bash call blocks that one command: use Read, Grep, Edit or a plain command, never stop or escalate, because other calls still run.
 
 **Shell rule:** run every tool through `devbox run <script>`, never `pnpm`, `npm`, `npx`, `node`, `next`, `eslint`, `tsc` or `vitest` directly, so that versions and flags match CI; add a missing recipe to `devbox.json` first. Run test, quality and lint recipes as `cplat quiet <script>`: it prints one line on success, or a failure summary plus the log path. Read the summary first and open the full log when the summary is not enough, never rerun with full output, because a rerun pays for the failure twice.
 
