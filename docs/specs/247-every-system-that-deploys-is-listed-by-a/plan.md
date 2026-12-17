@@ -1,7 +1,7 @@
 ---
 spec_id: 247-every-system-that-deploys-is-listed-by-a
 shape: platform
-spec_hash: d899098e8b21
+spec_hash: 16e47d9317f2
 summary: The cluster repo becomes the only owner of operators; /system:new creates or joins it, /platform:update --migrate moves 5.x systems
 tasks:
   - id: d1
@@ -10,6 +10,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t1
     title: 6.0 system render without operators, one operator_needs rule, and every reader of the shared renderer
     files:
