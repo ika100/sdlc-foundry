@@ -92,7 +92,8 @@ def ship_phase():
 
 with calls.open("a") as fh:
     fh.write(json.dumps({"argv": argv, "cwd": os.getcwd(), "unit": unit, "pid": os.getpid(), "n": n, "result_file": str(res),
-                         "ship_phase": ship_phase()}) + "\n")
+                         "ship_phase": ship_phase(), "ship_answer": os.environ.get("CPLAT_SHIP_ANSWER"),
+                         "ship_answer_from": os.environ.get("CPLAT_SHIP_ANSWER_FROM")}) + "\n")
 B = json.loads((W / "behave.json").read_text())
 cfg = dict(B.get("default", {}))
 u = B.get("units", {}).get(unit, {})
