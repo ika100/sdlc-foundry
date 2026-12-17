@@ -2,6 +2,7 @@
 
 Contract: design.md, "System commands and ship". The system repo is a hand-built, rendered 6.0 gitops checkout (no `operators` key, no
 `operators/`), the cluster repos are served by support_247's `gh` stub (a real bare origin per cluster repo)."""
+import json
 import re
 import shutil
 import subprocess
@@ -104,6 +105,31 @@ def test_ac_247_4_system_set_observability_lgtm_names_the_missing_operator(world
     rc, out = run("system", "set", "--env", "dev", "--observability", "lgtm", "--repo-dir", repo, capsys=capsys)
     assert rc == 0, out
     assert f"operator lgtm (dev): {slug} does not provide it; opened https://github.com/acme/home/pull/7" in lines(out), out
+
+
+def test_ac_247_4_component_set_names_the_missing_operator_and_opens_the_cluster_pr(world, repo, capsys):  # AC-247.4
+    slug, bare = world.cluster("home", systems=SHOP)
+    rc, out = run("component", "set", "api", "--generate", "api-auth=JWT_KEY", "--repo-dir", repo, capsys=capsys)
+    assert rc == 0, out
+    for env in ("dev", "staging", "prod"):
+        assert f"operator external-secrets ({env}): {slug} does not provide it; opened https://github.com/acme/home/pull/7" in lines(out), out
+    assert not (repo / "operators").exists()
+    listed = yaml.safe_load(git(bare, "show", "cluster/operators-shop:cluster.yaml"))
+    assert "external-secrets" in listed["operators"]
+
+
+def test_ac_247_4_an_open_pr_on_the_operator_branch_is_reused(world, repo, capsys, monkeypatch):  # AC-247.4
+    slug, bare = world.cluster("home", systems=SHOP)
+    work = repo.parent / "seed-clone"
+    subprocess.run(["git", "clone", "-q", str(bare), str(work)], check=True)
+    git(work, "checkout", "-q", "-b", "cluster/operators-shop")
+    git(work, "commit", "-q", "--allow-empty", "-m", "feat(cluster): add cloudnative-pg for shop")
+    git(work, "push", "-q", "origin", "cluster/operators-shop")
+    monkeypatch.setenv("GH_OPEN_PRS", json.dumps({"cluster/operators-shop": "https://github.com/acme/home/pull/5"}))
+    rc, out = add_database(repo, capsys)
+    assert rc == 0, out
+    assert "operator cloudnative-pg (dev): acme/home does not provide it; opened https://github.com/acme/home/pull/5" in lines(out), out
+    assert not any(c.startswith("pr create") for c in world.gh()), "the open PR is reused, no second one"
 
 
 def test_ac_247_4_system_set_operators_is_refused(world, repo, capsys):  # AC-247.4

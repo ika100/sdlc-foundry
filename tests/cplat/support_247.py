@@ -26,6 +26,16 @@ if a[:2] == ["repo", "list"]:
     else:
         print(json.dumps([{{"nameWithOwner": n}} for n in names]))
     sys.exit(0)
+if a[:2] == ["pr", "list"]:
+    log()
+    open_prs = json.loads(os.environ.get("GH_OPEN_PRS", "{{}}"))
+    head = a[a.index("--head") + 1] if "--head" in a else None
+    found = [(h, u) for h, u in open_prs.items() if head in (None, h)]
+    if "--jq" in a or "-q" in a:
+        print("\\n".join(u for _, u in found))
+    else:
+        print(json.dumps([{{"number": int(u.rsplit("/", 1)[1]), "url": u, "headRefName": h, "labels": []}} for h, u in found]))
+    sys.exit(0)
 if a[:2] == ["repo", "clone"] and a[2] in json.loads(os.environ.get("GH_CLONES", "{{}}")):
     log()
     sys.exit(subprocess.run(["git", "clone", "-q", json.loads(os.environ["GH_CLONES"])[a[2]], a[3]]).returncode)
@@ -49,6 +59,7 @@ class GhWorld:
         self.clones: dict[str, str] = {}
         monkeypatch.setenv("GH_CLUSTERS", "[]")
         monkeypatch.setenv("GH_CLONES", "{}")
+        monkeypatch.setenv("GH_OPEN_PRS", "{}")
 
     def cluster(self, name="home", systems=None, operators=(), platform="6.0.0"):
         slug = f"acme/{name}"

@@ -254,6 +254,41 @@ def test_ac_247_2_an_unreadable_system_repo_names_the_repo_and_the_systems_token
     assert line.endswith(f"; fix: gh secret set SYSTEMS_TOKEN -R {ORG}/home with a fine-grained token that has Contents: read on the system repos")
 
 
+def test_ac_247_2_an_unset_systems_token_fails_with_one_line_naming_the_step(world):  # AC-247.2
+    repo, s = world
+    system_repo(s["fixtures"], ALPHA, six(), release="6.0.0")      # readable through the stub: the failure comes from the missing token itself
+    register(repo, alpha=ALPHA)
+    p, out = check(repo, env={"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": f"{ORG}/home", "GH_TOKEN": "", "SYSTEMS_TOKEN": ""})
+    assert p.returncode == 1, out
+    mine = [ln for ln in lines(out) if ln.startswith("ERROR: alpha")]
+    assert len(mine) == 1 and ALPHA in mine[0], out
+    assert f"gh secret set SYSTEMS_TOKEN -R {ORG}/home with a fine-grained token that has Contents: read on the system repos" in mine[0]
+
+
+def test_ac_247_1_doctor_compares_exactly_the_operators_operator_needs_names(tmp_path, monkeypatch):  # AC-247.1
+    import shutil
+    from types import SimpleNamespace
+
+    import doctor
+    from resources_fixtures import system as sysdoc
+    from system_fixtures import RENDER5
+    doc = sysdoc({"db": db(), "files": {"type": "bucket"}}, {"api": comp("api", ["db", "files"])})
+    doc["environments"]["dev"]["policy"] = "audit"
+    app = write_system(tmp_path, doc)
+    (tmp_path / "scripts").mkdir()
+    shutil.copy(RENDER5, tmp_path / "scripts" / "render.py")
+    (tmp_path / ".copier-answers.yml").write_text("github_org: acme\napp_name: shop\nproject_name: shop-gitops\n")
+    mod = platform_module("render_247_doctor")
+    wanted = set().union(*mod.operator_needs(mod.load_system(app), False).values())
+    assert {"cloudnative-pg", "seaweedfs", "kyverno"} <= wanted
+    monkeypatch.setattr(doctor.shutil, "which", lambda t: f"/usr/bin/{t}")
+    monkeypatch.setattr(doctor, "run", lambda cmd, *a, **k: SimpleNamespace(stdout="", stderr="", returncode=0))   # nothing installed
+    rows = {c["name"] for c in doctor.check_operators(tmp_path)}
+    assert rows == {f"operator {op}" for op in wanted}, rows
+    missing = next(c for c in doctor.check_operators(tmp_path) if c["name"] == "operator kyverno")
+    assert "list kyverno in" in missing["fix"] and "cluster.yaml" in missing["fix"], missing
+
+
 def test_ac_247_2_the_old_would_install_operators_itself_line_is_gone(world):  # AC-247.2
     repo, s = world
     system_repo(s["fixtures"], ALPHA, sys_doc("alpha", owner_envs=("dev", "prod")), release="6.0.0")

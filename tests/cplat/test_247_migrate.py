@@ -14,7 +14,7 @@ import cplat
 import core
 from cluster_fixtures import ORG, base, platform_module
 from support_247 import GhWorld
-from support_247_migrate import (OLD, URL_CLUSTER, back_to_main, branches, cluster_dir, five_x_repo, install_stubs, owner_dev_doc, owner_render_of,
+from support_247_migrate import (differing_5x, OLD, URL_CLUSTER, back_to_main, branches, cluster_dir, five_x_repo, install_stubs, owner_dev_doc, owner_render_of,
                                  own_doc, snapshot, tree_of)
 from system_fixtures import git
 
@@ -206,6 +206,41 @@ def test_ac_247_8_the_unreadable_version_names_the_context_that_was_tried(kube, 
     assert snapshot(repo, cdir) == before
 
 
+def test_ac_247_8_an_owner_operator_is_declared_external_at_the_installed_chart_version(kube, shared_renders, tmp_path, capsys, monkeypatch):  # AC-247.8
+    repo = five_x_repo(tmp_path, owner_dev_doc())
+    cdir = cluster_dir(shared_renders, tmp_path)
+    monkeypatch.setenv("DEPLOY_CHART", f"cloudnative-pg-{pg_version()}")      # the helm.sh/chart label of the operator Deployment
+    rc, out = migrate(capsys, repo, "--context", "dev=k3d-home", cdir=cdir)
+    assert rc == 0, out
+    listed = yaml.safe_load(git(cdir, "show", "cluster/migrate-shop:cluster.yaml"))
+    external = [o["cloudnative-pg"] for o in listed["operators"] if isinstance(o, dict) and "cloudnative-pg" in o]
+    assert external == [{"external": pg_version()}], listed["operators"]
+    assert "cloudnative-pg" not in [o for o in listed["operators"] if isinstance(o, str)], "never taken over (ADR-140)"
+
+
+def test_ac_247_8_lgtm_is_listed_when_the_system_installed_it(kube, shared_renders, tmp_path, capsys):  # AC-247.8
+    repo = five_x_repo(tmp_path, own_doc(lgtm=True))
+    assert (repo / "operators" / "apps" / "lgtm.yaml").is_file(), "the 5.x system installed LGTM under operators/"
+    cdir = cluster_dir(shared_renders, tmp_path)
+    rc, out = migrate(capsys, repo, cdir=cdir)
+    assert rc == 0, out
+    listed = yaml.safe_load(git(cdir, "show", "cluster/migrate-shop:cluster.yaml"))
+    assert "lgtm" in listed["operators"] and "cloudnative-pg" in listed["operators"]
+
+
+def test_ac_247_8_a_created_cluster_repo_is_private_has_the_topic_and_the_token_step(kube, shared_renders, tmp_path, monkeypatch, capsys):  # AC-247.8
+    world = GhWorld(tmp_path, monkeypatch, shared_renders)
+    repo = five_x_repo(tmp_path)
+    rc, out = migrate(capsys, repo)
+    assert rc == 0, out
+    calls = world.gh()
+    create = [c for c in calls if c.startswith("repo create") and "acme/acme-cluster" in c]
+    assert len(create) == 1 and "--private" in create[0] and "--public" not in create[0], calls
+    assert any(c.startswith("repo edit") and "acme/acme-cluster" in c and "--add-topic cluster-gitops" in c for c in calls), calls
+    assert "gh secret set SYSTEMS_TOKEN -R acme/acme-cluster" in out and "Contents: read" in out
+    assert not any(c.startswith("secret set") or c.startswith("pr merge") for c in calls), calls
+
+
 # ---------------- AC-247.9: the second run ----------------
 
 def first_run_and_merge(capsys, repo, cdir):
@@ -276,9 +311,10 @@ def test_ac_247_9_after_the_takeover_both_prs_open_and_the_render_is_byte_identi
     answers = git(repo, "show", "chore/platform-migrate-6:.copier-answers.yml")
     assert "property_operators" not in answers and "resource_metrics" not in answers
     changed = git(repo, "diff", "--name-only", "main", "chore/platform-migrate-6").split()
+    # nothing else changes: the removals, the answers, the stamp, and the one file the (fake) template update brings, the 6.0 renderer
     for n in changed:
-        assert n.startswith(("operators/", "scripts/")) or n in (".copier-answers.yml", ".platform-version", "applications/shop/system.yaml", "devbox.json",
-                                                                  "CLAUDE.md", ".claude/settings.json"), f"{n} must not change in the migration"
+        assert n.startswith("operators/") or n in (".copier-answers.yml", ".platform-version", "applications/shop/system.yaml", "scripts/render.py"), \
+            f"{n} must not change in the migration"
     # the registration PR in the cluster repo
     reg = [b for b in branches(cdir) if b not in ("main", "cluster/migrate-shop")]
     assert reg, branches(cdir)
@@ -288,8 +324,10 @@ def test_ac_247_9_after_the_takeover_both_prs_open_and_the_render_is_byte_identi
 
 def test_ac_247_9_the_hook_jobs_that_waited_for_an_operator_may_differ_and_are_listed(kube, shared_renders, tmp_path, capsys, monkeypatch):  # AC-247.9
     repo = five_x_repo(tmp_path, own_doc(backup=True))
-    committed = {n for n in git(repo, "ls-files").splitlines() if n.endswith("plugin-wait-job.yaml")}
-    assert committed, "the 5.x system installed its operators: its database has a plugin wait Job"
+    plugin = {n for n in git(repo, "ls-files").splitlines() if n.endswith("plugin-wait-job.yaml")}
+    assert plugin, "the 5.x system installed its operators: its database has a plugin wait Job"
+    webhook = {n for n in git(repo, "ls-files", "applications/").splitlines() if "webhook" in (repo / n).read_text().lower()}
+    assert webhook, "the 5.x bucket-credentials Job waits for the SeaweedFS operator's webhook (#926)"
     cdir = cluster_dir(shared_renders, tmp_path)
     expected = owner_render_of(repo, tmp_path)
     first_run_and_merge(capsys, repo, cdir)
@@ -298,10 +336,12 @@ def test_ac_247_9_the_hook_jobs_that_waited_for_an_operator_may_differ_and_are_l
     rc, out = migrate(capsys, repo, "--context", "k3d-home", cdir=cdir)
     assert rc == 0, out
     assert tree_of(repo, "chore/platform-migrate-6", "applications/", "bootstrap/") == expected
-    now = set(git(repo, "ls-tree", "-r", "--name-only", "chore/platform-migrate-6").splitlines())
-    assert committed.isdisjoint(now), "the plugin wait Job is not rendered any more"
-    body = out + git(repo, "log", "-1", "--format=%B", "chore/platform-migrate-6")
-    for n in committed:
+    differing = {n for n in git(repo, "diff", "--name-only", "main", "chore/platform-migrate-6", "--", "applications/").split()
+                 if not n.endswith("/system.yaml")}
+    assert plugin <= differing and differing & webhook, differing
+    assert differing <= plugin | webhook, f"only the operator-wait hook Jobs may differ: {sorted(differing - plugin - webhook)}"
+    body = git(repo, "log", "-1", "--format=%B", "chore/platform-migrate-6")     # local mode: the PR body is the commit message of its branch
+    for n in sorted(differing):
         assert n in body, f"the system repo PR body lists {n}"
 
 
@@ -315,30 +355,35 @@ def test_ac_247_9_a_system_the_cluster_already_lists_needs_one_run_with_only_the
     assert branches(cdir) == ["main"], "no operator PR, no registration PR"
 
 
-def test_ac_247_9_no_flag_skips_the_takeover_check(kube, shared_renders, tmp_path, capsys):  # AC-247.9
+def test_ac_247_9_no_flag_skips_the_takeover_check(kube, shared_renders, tmp_path, capsys, monkeypatch):  # AC-247.9
     repo = five_x_repo(tmp_path)
     cdir = cluster_dir(shared_renders, tmp_path)
     first_run_and_merge(capsys, repo, cdir)
     git(cdir, "merge", "-q", "--no-edit", "cluster/migrate-shop")
-    for flag in ("--force", "--skip-takeover-check", "--no-verify"):
-        before = snapshot(repo, cdir)
-        rc, out = migrate(capsys, repo, flag, cdir=cdir)
-        assert rc != 0 and snapshot(repo, cdir) == before, flag
-    assert "chore/platform-migrate-6" not in branches(repo)
+    before = snapshot(repo, cdir)
+    rc, out = migrate(capsys, repo, cdir=cdir)      # no --context, no current kube context
+    assert rc == 1 and "no kube context reaches the cluster to prove the takeover (tried none)" in out, out
+    assert snapshot(repo, cdir) == before
+    monkeypatch.setenv("KUBE_DOWN", "1")             # a context that does not answer is no proof either
+    rc, out = migrate(capsys, repo, "--context", "k3d-home", cdir=cdir)
+    assert rc == 1 and "no kube context reaches the cluster to prove the takeover (tried k3d-home)" in out, out
+    assert snapshot(repo, cdir) == before and "chore/platform-migrate-6" not in branches(repo)
 
 
 def test_ac_247_9_a_render_that_differs_stops_the_migration_naming_the_files(kube, shared_renders, tmp_path, capsys, monkeypatch):  # AC-247.9
-    repo = five_x_repo(tmp_path)
-    f = next(p for p in (repo / "applications" / "shop").rglob("deployment.yaml"))
-    f.write_text(f.read_text() + "# hand edit\n")
-    git(repo, "commit", "-qam", "hand edit")
+    # the repo's own 5.x renderer labels differently from the 6.0 template's: its owner-mode render cannot equal the 6.0 render
+    repo = five_x_repo(tmp_path, patch=differing_5x)
     cdir = cluster_dir(shared_renders, tmp_path, systems={"shop": {"repo": "acme/shop-gitops"}}, operators=["cloudnative-pg"])
     takeover_done(monkeypatch)
     before = snapshot(repo, cdir)
     rc, out = migrate(capsys, repo, "--context", "k3d-home", cdir=cdir)
-    # a render check of the 5.x repo already refuses it, or the proof does: either way nothing changes
-    assert rc == 1 and snapshot(repo, cdir) == before, out
-    assert "chore/platform-migrate-6" not in branches(repo)
+    assert rc == 1, out
+    m = re.search(r"cannot migrate: the 6\.0 render differs from the 5\.x render: (\S.*)", out)
+    assert m, out
+    named = [f.strip() for f in m.group(1).split(",")]
+    assert named and all(f.startswith(("applications/", "bootstrap/")) for f in named), named
+    assert any(f.endswith("deployment.yaml") for f in named), named
+    assert snapshot(repo, cdir) == before and "chore/platform-migrate-6" not in branches(repo)
 
 
 def test_ac_247_9_json_output_has_the_steps_and_the_stop(kube, shared_renders, tmp_path, capsys):  # AC-247.9

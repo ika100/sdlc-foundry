@@ -82,8 +82,10 @@ def test_ac_247_5_a_cluster_option_names_the_new_repo(world, capsys):  # AC-247.
 
 
 def test_ac_247_5_the_default_name_is_lowercased_cut_to_40_and_has_no_trailing_hyphen(world, capsys):  # AC-247.5
-    org = "Acme-Platform-Engineering-Team-Org-x"
+    org = "Acme" + "x" * 35        # 39 characters: "<org>-cluster" is cut at 40, which leaves "<org>-" and the hyphen goes
+    assert len(f"{org}-cluster"[:40]) == 40 and f"{org}-cluster".lower()[:40].endswith("-")
     expected = f"{org}-cluster".lower()[:40].rstrip("-")
+    assert expected == org.lower()
     argv = world.args(MANIFEST, "--dry-run")
     argv[argv.index("--org") + 1] = org
     rc, out = run(argv, capsys)

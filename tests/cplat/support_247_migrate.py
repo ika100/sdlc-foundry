@@ -60,15 +60,22 @@ if a[:2] == ["config", "current-context"]:
 if ctx is None and not os.environ.get("KUBE_CURRENT"):
     sys.exit(1)
 doc = {{"spec": {{"source": {{"repoURL": os.environ.get("APP_REPO", "")}}}}, "status": {{"sync": {{"status": os.environ.get("APP_SYNC", "")}}}}}}
+out = None
+for i, x in enumerate(a):
+    if x in ("-o", "--output") and i + 1 < len(a):
+        out = a[i + 1]
+    elif x.startswith("-o") and len(x) > 2:
+        out = x[2:]
+    elif x.startswith("--output="):
+        out = x.split("=", 1)[1]
+if "get" in a and any(x.startswith("deploy") for x in a):
+    chart = os.environ.get("DEPLOY_CHART", "")
+    if not chart:
+        sys.exit(0)
+    item = {{"metadata": {{"labels": {{"helm.sh/chart": chart}}}}, "spec": {{"template": {{"spec": {{"containers": [{{"image": "x:1"}}]}}}}}}}}
+    print(chart if out and out.startswith("jsonpath") else json.dumps({{"items": [item]}}))
+    sys.exit(0)
 if "get" in a and any(x.startswith("application") for x in a):
-    out = None
-    for i, x in enumerate(a):
-        if x in ("-o", "--output") and i + 1 < len(a):
-            out = a[i + 1]
-        elif x.startswith("-o") and len(x) > 2:
-            out = x[2:]
-        elif x.startswith("--output="):
-            out = x.split("=", 1)[1]
     if out and out.startswith("jsonpath"):
         text = out.split("=", 1)[1].strip("'\\"")
         import re
@@ -90,7 +97,7 @@ def render5_source() -> str:
     if got.returncode != 0:
         if "def operator_files" in (T / "scripts" / "render.py").read_text():
             return (T / "scripts" / "render.py").read_text()      # the template is still the 5.x renderer
-        pytest.skip(f"commit {REV5} (the 5.x renderer) is not available in this checkout")
+        pytest.fail(f"commit {REV5} (the 5.x renderer) is not available in this checkout: fetch full history (git fetch --unshallow)")
     return got.stdout
 
 
@@ -106,7 +113,7 @@ def install_stubs(tmp_path, monkeypatch):
         p.chmod(p.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("KUBE_LOG", str(log))
-    for k in ("KUBE_DOWN", "KUBE_CURRENT", "APP_REPO", "APP_SYNC"):
+    for k in ("KUBE_DOWN", "KUBE_CURRENT", "APP_REPO", "APP_SYNC", "DEPLOY_CHART"):
         monkeypatch.delenv(k, raising=False)
     for k, v in (("GIT_AUTHOR_NAME", "t"), ("GIT_AUTHOR_EMAIL", "t@t"), ("GIT_COMMITTER_NAME", "t"), ("GIT_COMMITTER_EMAIL", "t@t")):
         monkeypatch.setenv(k, v)
@@ -114,12 +121,17 @@ def install_stubs(tmp_path, monkeypatch):
     return log
 
 
-def own_doc(backup=False) -> dict:
-    """shop: an in-cluster database (and, with `backup`, an in-cluster bucket the database is backed up to) in every environment."""
+def own_doc(backup=False, lgtm=False) -> dict:
+    """shop: an in-cluster database (and, with `backup`, an in-cluster bucket the database is backed up to) in every environment;
+    with `lgtm`, dev has `observability: {ui: lgtm}` (the 5.x system then installs LGTM under operators/)."""
     if backup:
         from backup_fixtures import bdoc
-        return bdoc(dbb={e: {"to": "backups"} for e in ENVS})
-    return system({"orders-db": db()}, {"api": comp("api", ["orders-db"])})
+        doc = bdoc(dbb={e: {"to": "backups"} for e in ENVS})
+    else:
+        doc = system({"orders-db": db()}, {"api": comp("api", ["orders-db"])})
+    if lgtm:
+        doc["environments"]["dev"]["observability"] = {"ui": "lgtm"}
+    return doc
 
 
 def owner_dev_doc() -> dict:
@@ -129,13 +141,20 @@ def owner_dev_doc() -> dict:
     return doc
 
 
-def five_x_repo(tmp_path, doc=None, answers="property_operators: install\nresource_metrics: provided\n", name="shop-gitops") -> Path:
-    """A committed 5.x gitops-app repo rendered by the 5.x renderer."""
+def differing_5x(text: str) -> str:
+    """The 5.x renderer with one label changed: its render can no longer equal the 6.0 template's (a real difference for the proof)."""
+    changed = text.replace('"app.kubernetes.io/managed-by": "gitops-app"', '"app.kubernetes.io/managed-by": "gitops-app-5x"')
+    assert changed != text
+    return changed
+
+
+def five_x_repo(tmp_path, doc=None, answers="property_operators: install\nresource_metrics: provided\n", name="shop-gitops", patch=None) -> Path:
+    """A committed 5.x gitops-app repo rendered by the 5.x renderer (`patch` changes the renderer's text first)."""
     repo = tmp_path / name
     repo.mkdir()
     write_system(repo, doc if doc is not None else own_doc())
     (repo / "scripts").mkdir()
-    (repo / "scripts" / "render.py").write_text(render5_source())
+    (repo / "scripts" / "render.py").write_text(patch(render5_source()) if patch else render5_source())
     (repo / ".copier-answers.yml").write_text("_src_path: gh:ika100/sdlc-foundry/templates/gitops-app\ngithub_org: acme\napp_name: shop\n"
                                               "project_name: shop-gitops\n" + answers)
     (repo / ".platform-version").write_text(f"platform: {OLD}\nshape: gitops-app\nref: main\n")
@@ -180,15 +199,15 @@ def owner_render_of(repo: Path, tmp_path: Path) -> dict[str, str]:
     for b in ("applications", "bootstrap"):
         for p in sorted((copy / b).rglob("*")):
             rel = p.relative_to(copy).as_posix()
-            if p.is_file() and p.name != "system.yaml" and "/external/" not in rel:
+            if p.is_file() and not rel.endswith("/system.yaml"):
                 out[rel] = p.read_text()
     return out
 
 
 def tree_of(repo: Path, branch: str, *prefixes: str) -> dict[str, str]:
-    """The files of `branch` under the prefixes (without system.yaml and external/), read from git."""
+    """The files of `branch` under the prefixes (everything but each system.yaml, which is the input), read from git."""
     names = git(repo, "ls-tree", "-r", "--name-only", branch).splitlines()
-    return {n: git(repo, "show", f"{branch}:{n}") for n in names if n.startswith(prefixes) and not n.endswith("/system.yaml") and "/external/" not in n}
+    return {n: git(repo, "show", f"{branch}:{n}") for n in names if n.startswith(prefixes) and not n.endswith("/system.yaml")}
 
 
 def branches(repo: Path) -> list[str]:
