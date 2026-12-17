@@ -12,7 +12,7 @@ rules:
     class: practice
     source: spec 149
   - id: R4
-    text: "never answer an open question for the user or approve without their word, because the approval is the one human decision a system ship runs on."
+    text: "never answer an open question for the user or approve without their word, because the approval is the one human decision a system ship runs on; taking suggested answers never approves a spec."
     class: hard
     hard: user-decides-approval
     source: ADR-084
@@ -38,3 +38,7 @@ rules:
     text: "`cplat spec new \"<short title>\" --branch docs/spec-` (plus `--explored` when the description ends in a `DECIDED:` block from `/system:explore`, and `--priority P<n>` when it names `P0`, `P1` or `P2` literally, not \"urgent\", because only the user's own level counts)."
     class: practice
     source: spec 196
+  - id: R10
+    text: "A feature the person did not name (one you only offered) → answer from the state and stop, because an offer is no request."
+    class: experience
+    source: "#1501"

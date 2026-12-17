@@ -19,7 +19,7 @@ rules:
     class: practice
     source: "ADR-026"
   - id: R6
-    text: "Never answer an open question on the user's behalf and never approve without the user's word, because approval exists only in the user's own words."
+    text: "Never answer an open question on the user's behalf and never approve without the user's word, because approval exists only in the user's own words; taking suggested answers never approves a spec."
     class: hard
     hard: user-decides-approval
   - id: R7
@@ -27,7 +27,7 @@ rules:
     class: hard
     hard: push-only-through-pr-open
   - id: R8
-    text: "never file an issue without the user's OK, because the platform repository is public; the platform posts only `platform` escalations and milestone comments itself (ADR-033, ADR-122)."
+    text: "never file an issue without the user's OK, because the platform repository is public; the platform posts only `platform` escalations and milestone comments itself."
     class: hard
     hard: issue-filing-needs-consent
   - id: R9
@@ -44,6 +44,10 @@ rules:
     enforced_by: cplat spec check
     benchmark_runs: [20261110T000411Z-cc03e09e, 20261110T000533Z-a616f78e]
   - id: R11
-    text: "A title (≤ 60 chars) and any `#N` issues in the request: `cplat spec new \"<title>\" --branch feature/ [--tracks N …] [--no-shape]`, plus `--explored` when the request ends in a `DECIDED:` block (from `/component:explore`) and `--priority P<n>` when the request names `P0`, `P1` or `P2` literally (not \"urgent\"), because only the user's own level counts (prints the spec path, claims each tracked issue)."
+    text: "A title (≤ 60 chars) and any `#N` issues in the request: `cplat spec new \"<title>\" --branch feature/ [--tracks N …] [--no-shape]`, plus `--explored` when the request ends in a `DECIDED:` block (from `/component:explore`) and `--priority P<n>` when the request names `P0`, `P1` or `P2` literally (not \"urgent\"), because only the user's own level counts."
     class: practice
     source: "spec 196"
+  - id: R12
+    text: "A feature the person did not name (one you only offered) → answer from the state and stop, because an offer is no request."
+    class: experience
+    source: "#1501"
