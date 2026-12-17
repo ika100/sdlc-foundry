@@ -98,6 +98,8 @@ def actions(item: dict) -> list[dict]:
         return []
     if kind == "follow-up":
         return [{"what": "merge", "target": f"follow-up PR {obj.get('url')}", "undo": None}]
+    if kind == "spec-land":
+        return [{"what": "merge", "target": f"spec PR {obj.get('url')}", "undo": None}]
     if kind == "triage":
         number = obj.get("issue")
         return [{"what": "labels and a comment", "target": f"{repo}#{number}",
@@ -248,6 +250,10 @@ def _stopped(ctx: _Ctx, item: dict, log: bool = False) -> dict:
     if kind == "follow-up":      # spec 252: the background waiter ended without a merge; try again runs the same waiter
         return _question(qid, "Follow-up", f"{item['what']} {item['reason']}. Try again?", [
             _option(ctx, "try-again", "Try again", "", steps=[item["command"]], acts=acts),
+            _details(ctx, qid, refs), _later(ctx, [item])])
+    if kind == "spec-land":      # spec 254: the background land did not merge; land again in the foreground, then resume the ship
+        return _question(qid, "Spec PR", f"{item['what']} {item['reason']}. Land it again and resume the ship?", [
+            _option(ctx, "land-again", "Land again and resume", "", steps=[item["command"], item["resume"]], acts=acts),
             _details(ctx, qid, refs), _later(ctx, [item])])
     # #1236: a retry runs the item's own command; an item without one (a run with no spec id) offers none
     opts = [_option(ctx, "try-again", "Try again", "", steps=[item["command"]], acts=acts)] if item.get("command") else []
