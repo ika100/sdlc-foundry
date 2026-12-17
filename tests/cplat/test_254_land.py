@@ -158,7 +158,7 @@ def test_a_foreground_land_beside_a_record_uses_remote_mode_ac_254_7(w, monkeypa
     assert not any(c[:2] == ["push", "--force"] or "--force" in c or "-f" in c for c in w.git_calls)
 
 
-def test_a_foreground_land_without_a_record_or_ship_run_is_the_catch_up_land_ac_254_13(w, monkeypatch):  # AC-254.13  (guard: Approve only)
+def test_a_foreground_land_without_a_record_or_ship_run_is_the_catch_up_land_ac_254_12(w, monkeypatch):  # AC-254.12
     Bg(monkeypatch)
     assert run(w, "land", SPEC_ID) == 0
     [(args, kw)] = w.waits
