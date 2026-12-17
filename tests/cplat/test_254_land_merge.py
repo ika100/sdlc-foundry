@@ -129,7 +129,7 @@ def test_merge_base_into_aborts_on_any_other_conflict_ac_254_6(world):  # AC-254
     assert git(world.repo, "rev-parse", "HEAD") == head and git(world.repo, "status", "--porcelain") == ""
 
 
-def test_regenerate_keeps_its_behaviour_on_top_of_merge_base_into_ac_254_6(world):  # AC-254.6  (guard)
+def test_regenerate_keeps_its_behaviour_on_top_of_merge_base_into_ac_254_14(world):  # AC-254.14  (guard)
     world.feature_adds_spec(199)
     world.other_adds_spec(108)
     watch = ship.CheckWatch(world.repo, PR_URL, 300)

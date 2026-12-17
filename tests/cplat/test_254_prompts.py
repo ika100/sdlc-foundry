@@ -47,7 +47,7 @@ def test_f_offers_the_four_options_in_order_ac_254_1():  # AC-254.1
     assert order == sorted(order)
 
 
-def test_approve_only_runs_todays_path_in_the_foreground_ac_254_1():  # AC-254.1  (guard)
+def test_approve_only_runs_todays_path_in_the_foreground_ac_254_13():  # AC-254.13  (guard)
     a = section(SPEC, "A. approve <id>")
     assert "`cplat spec land <spec_id>`" in a  # interface: the foreground land command stays in A
     assert "cplat spec approve <id>" in a and "docs(spec): approve <spec_id>" in a  # interface: approve command and commit subject

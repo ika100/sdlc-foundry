@@ -19,7 +19,7 @@ tasks:
   - id: t3
     title: /component:spec and /component:ship prompts, register, changelog, plugin version
     files: [plugins/component/commands/spec.md, plugins/component/commands/ship.md, docs/rules/plugins/component/commands/spec.yml, docs/rules/plugins/component/commands/ship.yml, docs/rules/register.yml, tests/cplat/test_149_decide_by_default.py, docs/changelog.d/254-approve-and-ship-overlaps-the-spec-landing.changed.md, plugins/component/.claude-plugin/plugin.json, .claude-plugin/marketplace.json]
-    covers: [AC-254.1, AC-254.3, AC-254.9, AC-254.10, AC-254.11, AC-254.12]
+    covers: [AC-254.1, AC-254.3, AC-254.9, AC-254.10, AC-254.11, AC-254.12, AC-254.13]
     parallel_safe: true
     depends_on: []
   - id: t4
@@ -31,7 +31,7 @@ tasks:
   - id: t5
     title: The ship's join (spec_land_join) in ship pr, the land push and set_phase
     files: [scripts/cplat/spec_land_join.py, scripts/cplat/ship.py, tests/cplat/test_spec_land_join_unit.py]
-    covers: [AC-254.5, AC-254.6, AC-254.7, AC-254.8]
+    covers: [AC-254.5, AC-254.6, AC-254.7, AC-254.8, AC-254.14]
     parallel_safe: true
     depends_on: [t1, t2]
   - id: t6
