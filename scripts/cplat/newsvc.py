@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import re
 import shlex
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import yaml
@@ -274,6 +276,53 @@ def say(line: str) -> None:
     print(f"component new: {line}", file=sys.stderr, flush=True)
 
 
+# #1507: every step of one execute() with its seconds, so a slow run names its slow step (journey 49: 3 min, no timings)
+STEPS: list[tuple[str, float]] = []
+TASK_LINE = re.compile(r"^\s*> Running task \d+ of \d+: (.+)$")   # copier announces each template task on its own line
+SLOWEST = 3
+
+
+def clock() -> float:   # tests replace it
+    return time.monotonic()
+
+
+@contextlib.contextmanager
+def timed(step: str):
+    start = clock()
+    try:
+        yield
+    finally:
+        STEPS.append((step, clock() - start))
+
+
+def timing_line(steps: list[tuple[str, float]], total: float | None = None) -> str:
+    """`took 104 s (slowest: devbox install 97 s, git push 4 s, protecting main 1 s)`; `total` defaults to the steps' sum."""
+    total = sum(s for _, s in steps) if total is None else total
+    top = sorted(steps, key=lambda x: -x[1])[:SLOWEST]
+    return f"took {total:.0f} s" + (" (slowest: " + ", ".join(f"{n} {s:.0f} s" for n, s in top) + ")" if top else "")
+
+
+def render(cmd: list[str]) -> None:
+    """Run copier and time its rendering and each template task apart (the install steps are where the network is)."""
+    start, label, out = clock(), "copier render", []
+    try:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    except FileNotFoundError:
+        raise PlatformError(f"`{cmd[0]}` is not installed or not on PATH", hint=core.install_hint(cmd[0])) from None
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        out.append(line)
+        if m := TASK_LINE.match(line.rstrip()):
+            now = clock()
+            STEPS.append((label, now - start))
+            label, start = m.group(1).strip()[:40], now
+    rc = proc.wait()
+    STEPS.append((label, clock() - start))
+    if rc != 0:
+        detail = "".join(out).strip().splitlines()[-6:]
+        raise PlatformError(f"`{' '.join(cmd[:4])}` failed (exit {rc}): " + " | ".join(detail))
+
+
 def _why(proc: subprocess.CompletedProcess) -> str:
     lines = (proc.stderr or proc.stdout or "").strip().splitlines()
     return f"exit {proc.returncode}: " + (" | ".join(lines[-3:]) if lines else "no output")
@@ -293,10 +342,11 @@ def gh_step(cmd: list[str], what: str, timeout: float | None = None) -> subproce
     """A gh call that is safe to repeat: bounded, and tried once more after a failure, each attempt announced."""
     timeout = timeout or GH_STEP_TIMEOUT
     say(f"{what} (up to {int(timeout)} s)")
-    res = bounded(cmd, timeout)
-    if res.returncode != 0:
-        say(f"{what} failed ({_why(res)}); trying once more")
+    with timed(what):
         res = bounded(cmd, timeout)
+        if res.returncode != 0:
+            say(f"{what} failed ({_why(res)}); trying once more")
+            res = bounded(cmd, timeout)
     return res
 
 
@@ -326,6 +376,15 @@ def create_remote(slug: str, visibility: str, description: str, target: Path) ->
     if _has_origin(target) and not _repo_exists(slug):
         run(["git", "remote", "remove", "origin"], cwd=target)   # left by a create that never reached GitHub
     create = ["gh", "repo", "create", slug, f"--{visibility}", "--description", description, "--source=.", "--remote=origin"]
+    with timed("gh repo create"):
+        _create(create, slug, visibility, target)
+    if not _has_origin(target):
+        run(["git", "remote", "add", "origin", _clone_url(slug)], cwd=target)
+    with timed("git push"):
+        push_main(target)
+
+
+def _create(create: list[str], slug: str, visibility: str, target: Path) -> None:
     for attempt in (1, 2):
         say(f"creating the {visibility} GitHub repo {slug} (gh repo create, attempt {attempt} of 2, up to {REPO_CREATE_TIMEOUT} s)")
         res = bounded(create, REPO_CREATE_TIMEOUT, cwd=target)
@@ -337,9 +396,6 @@ def create_remote(slug: str, visibility: str, description: str, target: Path) ->
         if attempt == 2:
             raise PlatformError(f"`gh repo create {slug}` failed twice: {_why(res)}", hint=resume_hint(target))
         say(f"gh repo create failed ({_why(res)}); trying once more")
-    if not _has_origin(target):
-        run(["git", "remote", "add", "origin", _clone_url(slug)], cwd=target)
-    push_main(target)
 
 
 def wait_pushable(target: Path) -> None:
@@ -384,6 +440,7 @@ def push_main(target: Path) -> None:   # tests replace this
 
 
 def execute(req: dict) -> Report:
+    STEPS.clear()
     r = plan(req)
     if req["_missing_plugins"]:   # #1339: said before any outward step; the repo itself does not need them
         say(r.will_do[0])
@@ -401,7 +458,7 @@ def execute(req: dict) -> Report:
         for k, v in req["data"].items():
             cmd += ["--data", f"{k}={v}"]
         say(f"rendering templates/{req['template']} into {target} (copier, then the template's own install steps)")
-        run(cmd)
+        render(cmd)
         r.did.append(f"rendered templates/{req['template']} → {target}")
 
         # copier records the (temporary) template path; point it at the stable source so shape detection and docs make sense
@@ -416,18 +473,29 @@ def execute(req: dict) -> Report:
             r.did.append(f".platform-app.yml → {req['app']}")
 
         # one commit owned by the user (copier's task commit uses a generic identity)
-        if not (target / ".git").exists():
-            run(["git", "init", "-q"], cwd=target)
-        run(["git", "add", "-A"], cwd=target)
-        ident = core.git_identity(target)
-        msg = (f"chore: bootstrap from {req['template']} template\n\nGenerated by /component:new.\n"
-               f"Template: ika100/sdlc-foundry/templates/{req['template']} (platform {core.platform_version()})\nDescription: {req['description']}")
-        has_head = run(["git", "rev-parse", "--verify", "-q", "HEAD"], cwd=target, check=False).returncode == 0
-        run(["git", *ident, "commit", "-q", *(["--amend", "--reset-author"] if has_head else []), "-m", msg], cwd=target)
-        run(["git", "branch", "-M", "main"], cwd=target, check=False)
+        with timed("bootstrap commit"):
+            _bootstrap_commit(req, target)
         r.did.append("created the bootstrap commit on branch main")
         say("created the bootstrap commit on branch main")
+    _publish(req, target, r)
+    r.did.append(timing_line(STEPS))
+    r.data["timings"] = [{"step": n, "seconds": round(s, 1)} for n, s in STEPS]
+    return r
 
+
+def _bootstrap_commit(req: dict, target: Path) -> None:
+    if not (target / ".git").exists():
+        run(["git", "init", "-q"], cwd=target)
+    run(["git", "add", "-A"], cwd=target)
+    ident = core.git_identity(target)
+    msg = (f"chore: bootstrap from {req['template']} template\n\nGenerated by /component:new.\n"
+           f"Template: ika100/sdlc-foundry/templates/{req['template']} (platform {core.platform_version()})\nDescription: {req['description']}")
+    has_head = run(["git", "rev-parse", "--verify", "-q", "HEAD"], cwd=target, check=False).returncode == 0
+    run(["git", *ident, "commit", "-q", *(["--amend", "--reset-author"] if has_head else []), "-m", msg], cwd=target)
+    run(["git", "branch", "-M", "main"], cwd=target, check=False)
+
+
+def _publish(req: dict, target: Path, r: Report) -> None:
     cmds_if_manual = []
     slug = f"{req['org']}/{req['name']}"
     if req["want_github"] and req["github"]:
@@ -471,7 +539,6 @@ def execute(req: dict) -> Report:
         r.next_steps.append(token_step(req["app"], [slug]))
     r.next_steps = _next_steps(req) + r.next_steps
     r.data = {"path": str(target), "shape": req["shape"], "repo": slug if req["github"] else None}
-    return r
 
 
 def main(argv: list[str]) -> int:

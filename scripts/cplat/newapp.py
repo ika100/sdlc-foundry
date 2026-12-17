@@ -213,6 +213,8 @@ def execute(req: dict) -> Report:
     r = plan(req)
     created: list[str] = []
     undo: list[str] = []
+    timings: list[dict] = []      # #1507: every repo's steps, and the compose step, with their seconds
+    began = newsvc.clock()
     for e in req["entries"]:
         if e["req"] is None:
             r.did.append(f"{e['name']}: already exists, skipped")
@@ -223,6 +225,7 @@ def execute(req: dict) -> Report:
         except Exception as err:  # noqa: BLE001  (any failure leaves partial state: report it and how to continue)
             raise _failure(req, created, e["name"], err, undo) from err
         created.append(e["name"])
+        timings += [{"repo": e["name"], **t} for t in sub.data.get("timings", [])]
         undo += sub.undo
         r.did.append(f"{e['name']} ({e['shape']}): " + "; ".join(sub.did))
     r.undo = list(dict.fromkeys(undo))
@@ -232,6 +235,7 @@ def execute(req: dict) -> Report:
     compose_cmd = f"cd {req['app']} && /component:add {' '.join(names)} --pr"
     if names:
         buf = io.StringIO()
+        start = newsvc.clock()
         try:
             with contextlib.redirect_stdout(buf):
                 compose.main(["add", *names, "--repo-dir", str(app_dir), "--pr"])
@@ -241,6 +245,7 @@ def execute(req: dict) -> Report:
                                     hint=f"run it again by hand: {compose_cmd}") from err
             r.next_steps.append(f"after the repos are on GitHub: {compose_cmd}")  # local-only repos have no remote to open the PR on
         else:
+            timings.append({"repo": req["app"], "step": "compose (component add + PR)", "seconds": round(newsvc.clock() - start, 1)})
             url = re.search(r"https://\S+/pull/\d+", buf.getvalue())
             r.did.append("composed " + ", ".join(names) + (f"; opened {url.group(0)}" if url else ""))
             r.next_steps.append(cluster_step(req["app"], f"review and merge the pull request in {req['org']}/{req['app']}"))
@@ -252,7 +257,10 @@ def execute(req: dict) -> Report:
                         f'{req["app"]} with /system:spec "<feature>", then /system:plan <NNN> and /system:ship <NNN>')
     r.next_steps.append("more components later: /component:new, then /component:add <name> in the gitops repo")
     r.next_steps.append("env wiring and exposure per component: /component:set (see its --env and --expose)")
-    r.data = {"app": req["app"], "repos": created, "composed": names if req["github"] else []}
+    if timings:
+        r.did.append("all: " + newsvc.timing_line([(f"{t['repo']} {t['step']}", t["seconds"]) for t in timings],
+                                                     newsvc.clock() - began))
+    r.data = {"app": req["app"], "repos": created, "composed": names if req["github"] else [], "timings": timings}
     return r
 
 
