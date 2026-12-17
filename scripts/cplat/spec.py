@@ -1754,7 +1754,11 @@ def main(argv: list[str]) -> int:
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("land", help="approved spec: approve the review, mark the draft PR ready and merge it (spec 122)")
     p.add_argument("id")
-    p = sub.add_parser("review", help="post a changes-requested review, or list the PR's review comments (spec 122)")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--detach", action="store_true",
+                      help="publish now, then wait for CI and merge in a detached process (spec 254)")
+    mode.add_argument("--background", action="store_true", help=argparse.SUPPRESS)
+    p = sub.add_parser("review",help="post a changes-requested review, or list the PR's review comments (spec 122)")
     p.add_argument("id")
     p.add_argument("--request-changes", action="store_true")
     p.add_argument("--body-file")
@@ -1879,6 +1883,8 @@ def main(argv: list[str]) -> int:
         if ns.json:
             print(json.dumps({"id": spec.id, "status": "approved", "plan_aside": aside, "environments": envs}, indent=2))
             return 0
+        import spec_land_bg
+        spec_land_bg.clear(root, spec.id)
         print(f"{spec.id}: approved")
         if envs is not None:
             print(envlimit.summary_line(envs))
@@ -1912,6 +1918,13 @@ def main(argv: list[str]) -> int:
             import runs
             runs.mark(root, "build:close")
         print(f"{spec.id}: {ns.status}")
+        if ns.status in ("draft", "superseded"):   # spec 254 (AC-254.8): a changed spec stops its background land
+            import spec_land_bg
+            before = spec_land_bg.load(root, spec.id)
+            live = bool(before and before.get("pid") and spec_land_bg.alive(before.get("pid")))
+            rec = spec_land_bg.stop(root, spec.id, spec_land_bg.CHANGED.format(id=spec.id))
+            if rec and live:
+                print(f"stopped the background land of spec PR {rec.get('url')}")
         return 0
     if ns.cmd == "task-done":
         spec = find(root, ns.id)
