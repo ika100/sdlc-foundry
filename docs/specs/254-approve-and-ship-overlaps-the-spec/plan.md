@@ -24,6 +24,7 @@ tasks:
     covers: [AC-254.1, AC-254.3, AC-254.9, AC-254.10, AC-254.11, AC-254.12, AC-254.13]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: cplat spec land --detach/--background, overlap-safe foreground land, set-status stop, approve clear
     files: [scripts/cplat/spec_pr.py, scripts/cplat/spec.py, tests/cplat/test_spec_pr.py]
