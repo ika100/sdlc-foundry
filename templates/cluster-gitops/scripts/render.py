@@ -1006,7 +1006,7 @@ def main() -> int:
             if pull is not None:
                 store = target["store"]
                 kind = "external" if store["external"] else store["provider"]
-                print(f"{pull['entry']} {pull['registry']} {pull['name']} {kind}")
+                sys.stdout.write(f"{pull['entry']} {pull['registry']} {pull['name']} {kind}\n")   # data for cluster-up.sh, not a log line
             return 0
         for s in target["systems"]:
             for e in (ENVS if s["environments"] is None else s["environments"]):
@@ -1018,7 +1018,7 @@ def main() -> int:
         for cl in clusters:
             print(f"{cl['name']} {cl['tree']}")
     elif flag == "--effective":
-        print(json.dumps(eff))
+        sys.stdout.write(json.dumps(eff) + "\n")   # data for cplat doctor and promote, not a log line
     elif flag == "--check":
         if len(files) == 0:
             gate = os.environ.get("GATE_NAME") or "render-check"
