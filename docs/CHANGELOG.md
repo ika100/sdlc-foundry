@@ -6,6 +6,17 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.42.0] - 2026-12-17
+
+### Added
+
+**`cplat system new` and `cplat component new` say how long each step took (#1507).** Journey 49's `system new` ran 3.0 min against 35 s the journey before, and nothing in its output showed which step was slow. Each repo's line now ends in `took 104 s (slowest: devbox install 97 s, git push 4 s, protecting main 1 s)`, with the copier render and each template task (such as `devbox install`) timed apart, `system new` adds one `all: took … s (slowest: …)` line over every repo and the compose step, and `--json` carries every step with its seconds under `timings`.
+
+### Fixed
+
+**The coordinator answers a sentence with no new target from the state, starts no step it only offered, and no order to take suggested answers approves a spec (#1501).** In journey 49, "build it and get it running in dev" came after spec 001 already ran in dev; the coordinator read it as the database it had only offered in its last report, wrote a system spec for it, asked "Dev data" and "Approve" in one question, took the suggested answers under the person's order for repo-spec questions, approved and landed the spec and started the planner. Now `/system:spec` and `/component:spec` stop on a feature the person did not name and answer from the state, ask the approval in a question of its own, and their approval rule says an order to take suggested answers never approves a spec; the gitops-app `CLAUDE.md` has a section "Do what the sentence names" with the same rules. Approval stays a prose rule: no tool can tell a suggested answer from the person's own words. Update the plugins (`/plugin marketplace update`) and run `/platform:update` in a gitops-app repo.
+Caused by: unknown
+
 ## [5.41.2] - 2026-12-16
 
 ### Fixed
