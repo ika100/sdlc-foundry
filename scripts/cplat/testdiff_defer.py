@@ -13,6 +13,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import subprocess
 from collections import Counter
 from pathlib import Path
@@ -61,7 +62,7 @@ def judge(old: str | None, new: str | None, f: str, answer: str | None) -> tuple
         return False, f"fewer assertions ({a} before, {b} now)"
     if answer is not None:
         return True, "answer"
-    return False, "assertion lines changed (no answer names this file)"
+    return False, NO_ANSWER
 
 
 def _segments(text: str) -> dict[str, str]:
@@ -93,18 +94,62 @@ def _state(root: Path) -> dict:
         return {}
 
 
-def answer_for(root: Path, f: str) -> str | None:
-    """The answer of the resumed run when the escalation it answered was a decision that named `f`."""
+_REJECTS = re.compile(
+    r"^\W*(?:no|nope|don'?t|do\s+not|never|reject\w*|refuse\w*|declin\w*|den(?:y|ied))\b"
+    r"|\b(?:don'?t|do\s+not|does\s+not|never|not|nor)\s+(?:\w+\s+){0,2}?(?:apply|approv\w*|accept\w*|defer\w*|ok\b|fine\b)"
+    r"|\b(?:reject\w*|declin\w*|denied|deny)\b", re.I)
+_AGREES = re.compile(r"\b(?:yes|yep|ok(?:ay)?|approv\w*|apply|applies|accept\w*|agree\w*|defer\w*|go\s+ahead|do\s+it|"
+                     r"proceed|continue|fix)\b", re.I)
+_CHANGELOG_ANSWER = re.compile(r'^-\s+\d{4}-\d{2}-\d{2}\s+answer to the stop of \S+ approved by the user: "(.*)"\s*$', re.M)
+
+
+def affirmative(answer: str) -> bool:
+    """#1408: an answer approves only when it agrees (`yes`, `approved`, `apply it`) and nowhere rejects (`no, do not apply …`)."""
+    return bool(_AGREES.search(answer)) and not _REJECTS.search(answer)
+
+
+def names_file(text: str, f: str) -> bool:
+    """`text` names `f` by its path, by its file name alone, or as `path:line` / `name:line`; never a longer name that only
+    contains it (`test_x.py` is not `test_x.pyc`, `tests/test_x.py` not `other_tests/test_x.py`)."""
+    path, base = re.escape(f.removeprefix("./")), re.escape(Path(f).name)
+    return re.search(rf"(?<![\w.-])(?:\./)?{path}(?![\w-])|(?<![\w./-]){base}(?![\w-])", text) is not None
+
+
+def _spec_answers(root: Path) -> list[str]:
+    """The answers the person gave with `cplat dispatch answer`, as the committed spec.md records them in its Changelog
+    (`- <date> answer to the stop of <unit> approved by the user: "<text>"`), newest first. #1408: a restarted unit has no
+    `resumed_from` and no CPLAT_SHIP_ANSWER, but the spec keeps the answer. Only the committed spec counts (HEAD), not an
+    edit of the work tree."""
+    sid = _state(root).get("spec")
+    if not sid:
+        return []
+    out = _git_bytes(root, "show", f"HEAD:docs/specs/{sid}/spec.md")
+    if out.returncode != 0:
+        return []
+    return [m.group(1) for m in _CHANGELOG_ANSWER.finditer(out.stdout.decode("utf-8", "replace"))][::-1]
+
+
+def answers_about(root: Path, f: str) -> list[str]:
+    """Every recorded answer that is about `f`, newest first: the resume's answer (`resumed_from.answer`, which
+    CPLAT_SHIP_ANSWER sets) when it names `f` itself, or when the escalation it answered was a decision whose reason or
+    questions named `f` (a bare `yes` to "Apply the change to <f>?"); then each answer in the spec's Changelog that names `f`."""
+    found: list[str] = []
     prev = _state(root).get("resumed_from")
-    if not isinstance(prev, dict) or prev.get("cause") != "decision":
-        return None
-    answer = prev.get("answer")
-    if not isinstance(answer, str) or not answer.strip():
-        return None
-    texts = [str(prev.get("reason") or "")]
-    texts += [str(q.get("text") or "") if isinstance(q, dict) else str(q) for q in prev.get("questions") or []]
-    names = (f, Path(f).name)   # a reason often names the file without its folder (`test_x.py:298`)
-    return answer if any(n in t for t in texts for n in names) else None
+    answer = prev.get("answer") if isinstance(prev, dict) else None
+    if isinstance(answer, str) and answer.strip():
+        texts = [str(prev.get("reason") or "")]
+        texts += [str(q.get("text") or "") if isinstance(q, dict) else str(q) for q in prev.get("questions") or []]
+        if names_file(answer, f) or (prev.get("cause") == "decision" and any(names_file(t, f) for t in texts)):
+            found.append(answer)
+    found += [a for a in _spec_answers(root) if a.strip() and names_file(a, f) and a not in found]
+    return found
+
+
+def answer_for(root: Path, f: str) -> str | None:
+    """The answer that approves a change of `f`: the newest answer about `f` (`answers_about`), when it is affirmative.
+    A newer answer that rejects the change (`no, do not apply …`) is never outweighed by an older approval."""
+    found = answers_about(root, f)
+    return found[0] if found and affirmative(found[0]) else None
 
 
 def _git_bytes(root: Path, *args: str, data: bytes | None = None) -> subprocess.CompletedProcess:
@@ -271,6 +316,8 @@ def _refused(root: Path, f: str, task: str | None, why: str) -> None:
 
 
 ANSWERABLE = "assertion lines changed"    # the one refusal an answer naming the file lets through (`judge`)
+NO_ANSWER = "assertion lines changed (no answer names this file)"
+REJECTED = "assertion lines changed (the newest answer naming this file does not approve it)"
 
 
 def escalate_hint(f: str, why: str, reason: str, summary: str) -> str:
@@ -299,6 +346,8 @@ def defer(root: Path, red: str, files: list[str], task: str | None, reason: str)
             continue
         answer = answer_for(root, f)
         ok, what = judge(old, new, f, answer)
+        if not ok and what == NO_ANSWER and answers_about(root, f):
+            what = REJECTED                     # #1408: an answer names the file but does not approve the change
         if ok:
             _record(root, red, f, old or "", raw or b"", what, (answer or "") if what == "answer" else "", task, reason)
             out.append((f, True, f"{f}: deferred approval recorded (rule: {what})"))
