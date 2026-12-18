@@ -45,6 +45,7 @@ tasks:
     covers: [AC-255.1, AC-255.2, AC-255.3, AC-255.4, AC-255.5, AC-255.6, AC-255.9, AC-255.10]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
   - id: t7
     title: service-dotnet ci.yml reuses the PR image on main
     files: [templates/service-dotnet/.github/workflows/ci.yml]
