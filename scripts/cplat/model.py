@@ -368,7 +368,7 @@ class Model:
                        "resources": [r.name for r in self.resources], "apis": [a.name for a in self.apis]},
             "environments": [{"name": e.name, "host": e.host, "url": e.url_template, "policy": e.policy,
                               "promotion": e.promotion, "observability": obs(e.observability),
-                              "operators": e.operators, "backup": e.backup, "autoscaling": e.autoscaling, "autonomy": copy.deepcopy(e.autonomy)} for e in self.environments],
+                              "operators": "owner", "backup": e.backup, "autoscaling": e.autoscaling, "autonomy": copy.deepcopy(e.autonomy)} for e in self.environments],
             "components": [{
                 "name": c.name, "type": c.type, "lang": c.lang, "shape": c.shape, "repo": c.repo, "image": c.image,
                 "external": {"kind": c.external.kind, "namespace": c.external.namespace} if c.external else None,

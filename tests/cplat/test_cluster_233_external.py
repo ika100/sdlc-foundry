@@ -33,7 +33,7 @@ def repo(shared_renders, tmp_path):
 def world(shared_renders, tmp_path, monkeypatch):
     r = cluster_repo(shared_renders, tmp_path)
     s = stubs(tmp_path, monkeypatch, extra=("k3d", "docker", "helm", "curl"))
-    (r / ".platform-version").write_text("platform: 5.1.0\n")
+    (r / ".platform-version").write_text("platform: 6.0.0\n")
     return r, s
 
 

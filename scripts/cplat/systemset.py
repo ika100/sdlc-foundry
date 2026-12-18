@@ -1,4 +1,4 @@
-"""`system set --env ENV`: change one environment's promote rule, policy, host, operators or observability UI in system.yaml and render the manifests."""
+"""`system set --env ENV`: change one environment's promote rule, policy, host or observability UI in system.yaml and render the manifests."""
 from __future__ import annotations
 
 import argparse
@@ -16,7 +16,6 @@ from core import PlatformError, Report
 POLICIES = ("audit", "enforce", "off")
 STAGING_PROMOTE = ("after-dev-smoke", "manual")
 OBSERVABILITY = ("lgtm", "none", "off")   # off removes the observability block
-OPERATORS = ("owner", "install")   # owner: the cluster repo installs them (the key is set); install: the system does (no key)
 PLACEHOLDERS = ("component", "system", "env")
 TREES = ("applications", "bootstrap")
 
@@ -42,7 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--promote", action=_Key, metavar="RULE", help="staging: after-dev-smoke|manual; prod: manual")
     p.add_argument("--policy", action=_Key, metavar="POLICY", help="audit|enforce|off")
     p.add_argument("--host", action=_Key, metavar="HOST", help="host template with {component}, {system}, {env}")
-    p.add_argument("--operators", action=_Key, metavar="WHO", help="owner (a cluster repo installs the operators) | install (the system does)")
+    p.add_argument("--operators", action=_Key, metavar="WHO", help="refused in 6.0: the cluster repo installs every operator")
     p.add_argument("--observability", action=_Key, metavar="VALUE", help="lgtm|none (sets observability.ui) | off (removes the observability block)")
     p.add_argument("--system", help="system name when the repo has several")
     p.add_argument("--repo-dir", default=".", help="the gitops-app repo (default: current directory)")
@@ -67,9 +66,9 @@ def check_policy(env: str, value: str) -> None:
         raise PlatformError(f"environments.{env}.policy: '{value}' is not a policy", hint="allowed: " + ", ".join(POLICIES))
 
 
-def check_operators(env: str, value: str) -> None:
-    if value not in OPERATORS:
-        raise PlatformError(f"environments.{env}.operators: '{value}' is not allowed", hint="allowed: " + ", ".join(OPERATORS))
+def refuse_operators(env: str) -> None:
+    raise PlatformError(f"environments.{env}.operators is gone in 6.0 (the cluster repo installs every operator)",
+                        hint="list the operators in the cluster repo's cluster.yaml")
 
 
 def check_observability(env: str, value: str, block) -> None:
@@ -170,7 +169,7 @@ def check_group(g: dict, envs: dict, seen: list[str], system: str, several: bool
     if "host" in keys:
         check_host(env, keys["host"])
     if "operators" in keys:
-        check_operators(env, keys["operators"])
+        refuse_operators(env)
     if "observability" in keys:
         check_observability(env, keys["observability"], (envs[env] or {}).get("observability"))
 
@@ -188,8 +187,7 @@ def plan_group(g: dict, envs: dict, system: str, several: bool) -> None:
     g["obs"] = given.get("observability")
     g["host"] = given.get("host") or (envs[env] or {}).get("host")
     g["grafana"] = {"grafana_url": model.grafana_url(g["host"], system) if g["obs"] == "lgtm" else None} if g["obs"] is not None else {}
-    g["lines"] = [f"remove environments.{env}.operators (the system installs its operators)" if (k, v) == ("operators", "install")
-                  else f"remove environments.{env}.observability" if (k, v) == ("observability", "off")
+    g["lines"] = [f"remove environments.{env}.observability" if (k, v) == ("observability", "off")
                   else f"set environments.{env}.observability.ui to {v}" if k == "observability"
                   else f"set environments.{env}.{k} to {v}" for k, v in wanted.items()]
 
@@ -200,9 +198,6 @@ def apply_group(envs: dict, g: dict) -> None:
     if conf is None:
         envs[env] = conf = {}
     for k, v in g["wanted"].items():
-        if (k, v) == ("operators", "install"):
-            conf.pop("operators", None)
-            continue
         if k == "observability":
             if v == "off":
                 conf.pop("observability", None)

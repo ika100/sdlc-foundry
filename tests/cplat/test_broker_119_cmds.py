@@ -108,7 +108,7 @@ def test_a_broker_added_by_the_command_renders_its_objects_once_an_api_is_bound_
     (repo / SYS).write_text(yaml.safe_dump(doc, sort_keys=False))
     done = subprocess.run([sys.executable, "scripts/render.py"], cwd=repo, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
-    assert (repo / bdir("dev") / "server.yaml").is_file() and (repo / "operators/apps/nack.yaml").is_file()
+    assert (repo / bdir("dev") / "server.yaml").is_file() and not (repo / "operators").exists()
 
 
 def test_add_an_external_broker_writes_the_small_typed_entry_ac_119_4(repo):  # AC-119.4
@@ -668,7 +668,7 @@ def test_the_cluster_scripts_parse_ac_119_22(name):  # AC-119.22
 def world(shared_renders, tmp_path, monkeypatch):
     crepo = cluster_repo(shared_renders, tmp_path)
     s = stubs(tmp_path, monkeypatch)
-    (crepo / ".platform-version").write_text("platform: 5.1.0\n")
+    (crepo / ".platform-version").write_text("platform: 6.0.0\n")
     return crepo, s
 
 

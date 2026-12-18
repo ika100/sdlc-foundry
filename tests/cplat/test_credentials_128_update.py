@@ -5,6 +5,7 @@ Contract: design.md "/platform:update change list", "Migration proof". The 5.4 s
 tag is not in the checkout); the 5.5 side is this checkout's renderer through a copier stub (the pattern of test_update_127.py)."""
 import json
 import os
+import shutil
 import stat
 from waiting import with_prelude
 import subprocess
@@ -68,6 +69,7 @@ def make_repo(tmp_path, monkeypatch, doc=None):
     (repo / "devbox.json").write_text(json.dumps({"shell": {"scripts": {"ci": "true"}}}))
     p = render(repo, script=old_renderer(tmp_path))
     assert p.returncode == 0, p.stdout + p.stderr
+    shutil.rmtree(repo / "operators", ignore_errors=True)     # spec 247: a 6.0 system holds no operators/ (the migration removes it)
     init_git(repo)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()

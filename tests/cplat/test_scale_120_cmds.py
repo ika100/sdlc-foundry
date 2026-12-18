@@ -688,32 +688,18 @@ def test_bootstrap_waits_for_the_keda_crd_and_skips_the_metrics_server_ac_120_27
     assert re.search(r"(?i)keda", text.split("set -euo", 1)[0]) and re.search(r"(?i)metrics-server", text.split("set -euo", 1)[0])
 
 
-# ---------------- AC-120.17 / .27: the copier answer ----------------
-
-QUESTION = ("Does the cluster already serve resource metrics (metrics.k8s.io)? provided: yes (k3s, k3d, GKE, AKS, EKS with its metrics-server add-on); "
-            "install: the platform installs metrics-server when an instance scales on cpu or memory.")
-
-
-def test_the_gitops_template_asks_resource_metrics_after_cluster_server_ac_120_27():  # AC-120.27
-    doc = yaml.safe_load((T / "copier.yml").read_text())
-    assert doc.get("resource_metrics") == {"type": "str", "help": QUESTION, "choices": ["provided", "install"], "default": "provided"}
-    assert list(doc["resource_metrics"]) == ["type", "help", "choices", "default"]
-    keys = list(doc)
-    assert keys.index("resource_metrics") == keys.index("cluster_server") + 1
-
-
 # ---------------- AC-120.25 / .27: cluster repos ----------------
 
 @pytest.fixture()
 def crepo(shared_renders, tmp_path, monkeypatch):
     repo = cluster_repo(shared_renders, tmp_path)
     s = stubs(tmp_path, monkeypatch)
-    (repo / ".platform-version").write_text("platform: 5.1.0\n")
+    (repo / ".platform-version").write_text("platform: 6.0.0\n")
     return repo, s
 
 
 def keda_doc(name="alpha", scale=None):
-    doc = sys_doc(name)
+    doc = sys_doc(name, owner_envs=())     # spec 247: a 6.0 system has no operators key
     doc["resources"] = {"sessions": {"type": "cache"}}
     doc["components"]["api"] = comp("api", ["sessions"], resources=RES, scale=scale or length())
     return doc
@@ -736,7 +722,7 @@ def test_the_crds_flag_skips_an_operator_without_a_crd_ac_120_25(shared_renders,
 
 def test_the_cluster_check_asks_for_keda_for_a_queue_triggered_system_ac_120_27(crepo):  # AC-120.27
     repo, s = crepo
-    system_repo(s["fixtures"], "acme/alpha-gitops", keda_doc())
+    system_repo(s["fixtures"], "acme/alpha-gitops", keda_doc(), release="6.0.0")
     write_cluster(repo, base(systems={"alpha": {"repo": "acme/alpha-gitops"}}))
     render_ok(repo, repo.joinpath("cluster.yaml").read_text())
     p = script(repo, "check.py")
@@ -749,7 +735,7 @@ def test_the_cluster_check_asks_for_keda_for_a_queue_triggered_system_ac_120_27(
 
 def test_the_cluster_check_is_quiet_when_keda_is_listed_ac_120_27(crepo):  # AC-120.27
     repo, s = crepo
-    system_repo(s["fixtures"], "acme/alpha-gitops", keda_doc())
+    system_repo(s["fixtures"], "acme/alpha-gitops", keda_doc(), release="6.0.0")
     write_cluster(repo, base(operators=["keda", "external-secrets"], systems={"alpha": {"repo": "acme/alpha-gitops"}}))
     render_ok(repo, repo.joinpath("cluster.yaml").read_text())
     p = script(repo, "check.py")
@@ -759,7 +745,7 @@ def test_the_cluster_check_is_quiet_when_keda_is_listed_ac_120_27(crepo):  # AC-
 def test_the_cluster_check_asks_for_no_keda_without_a_queue_trigger_and_never_for_metrics_server_ac_120_27(crepo):  # AC-120.27
     repo, s = crepo
     doc = keda_doc(scale={"max": 3, "on": {"cpu": 60}})
-    system_repo(s["fixtures"], "acme/alpha-gitops", doc)
+    system_repo(s["fixtures"], "acme/alpha-gitops", doc, release="6.0.0")
     write_cluster(repo, base(systems={"alpha": {"repo": "acme/alpha-gitops"}}))
     render_ok(repo, repo.joinpath("cluster.yaml").read_text())
     out = script(repo, "check.py")

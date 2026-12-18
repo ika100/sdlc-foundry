@@ -92,7 +92,7 @@ def test_a_bucket_added_by_the_command_renders_its_objects_once_used_ac_116_12(r
     (repo / SYS).write_text(yaml.safe_dump(doc, sort_keys=False))
     done = subprocess.run([sys.executable, "scripts/render.py"], cwd=repo, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
-    assert (repo / APP / "addons/dev/files/bucket.yaml").is_file() and (repo / "operators/apps/seaweedfs.yaml").is_file()
+    assert (repo / APP / "addons/dev/files/bucket.yaml").is_file() and not (repo / "operators").exists()
 
 
 def test_add_an_external_bucket_writes_the_small_typed_entry_ac_116_12(repo):  # AC-116.12

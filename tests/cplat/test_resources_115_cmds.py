@@ -216,7 +216,6 @@ def test_remove_pr_uses_the_resource_branch_ac_115_14(tmp_path, monkeypatch):  #
 def model_doc():
     doc = system({"orders-db": db(instances={"prod": {"external": True}}), "ext": db(external=True, remote={"path": "{env}/{resource}"}), "idle-db": db()},
                  {"api": comp("api", ["orders-db", "ext"]), "web": comp("web", ["orders-db"], envs=("dev",))})
-    doc["environments"]["dev"]["operators"] = "owner"
     return doc
 
 
@@ -246,11 +245,6 @@ def test_resource_instances_carry_type_external_secret_application_and_store_key
     assert (e.external, e.argo_application, e.secret, e.store_key) == (True, None, "shop-ext-app", "staging/ext")
 
 
-def test_the_environment_carries_operators_ac_115_15(mrepo):  # AC-115.15
-    m = mod("model").load_dir(mrepo / APP)
-    assert [e.operators for e in m.environments] == ["owner", None, None]
-
-
 def test_the_json_keeps_schema_2_and_adds_the_fields_ac_115_15(mrepo, capsys):  # AC-115.15
     rc = cplat.main(["model", "show", "--repo-dir", str(mrepo), "--json"])
     d = json.loads(capsys.readouterr().out)
@@ -263,7 +257,7 @@ def test_the_json_keeps_schema_2_and_adds_the_fields_ac_115_15(mrepo, capsys):  
                                          "secret": "shop-orders-db-app", "store_key": "shop-prod-orders-db", "sizing": {}, "backup": None,  # spec 117: backup field
                                          "version": None, "pinned": None}  # spec 121: an external instance has no version or pin
     assert ri[("orders-db", "dev")]["argo_application"] == "addon-orders-db-dev" and ri[("orders-db", "dev")]["external"] is False
-    assert {e["name"]: e.get("operators") for e in d["environments"]} == {"dev": "owner", "staging": None, "prod": None}
+    assert {e["name"]: e.get("operators") for e in d["environments"]} == {"dev": "owner", "staging": "owner", "prod": "owner"}   # spec 247: the cluster repo owns them all
 
 
 def test_the_text_lists_resources_and_instances_ac_115_15(mrepo, capsys):  # AC-115.15
@@ -275,7 +269,7 @@ def test_the_text_lists_resources_and_instances_ac_115_15(mrepo, capsys):  # AC-
     assert "    prod  type database  external true  argo -  secret shop-orders-db-app  store shop-prod-orders-db" in lines
     assert "    staging  type database  external true  argo -  secret shop-ext-app  store staging/ext" in lines
     env = {ln.split()[0]: ln for ln in lines if ln.startswith("  dev  host") or ln.startswith("  staging  host") or ln.startswith("  prod  host")}
-    assert env["dev"].endswith("  operators owner") and "operators" not in env["staging"] and "operators" not in env["prod"]
+    assert all("operators" not in line for line in env.values())
 
 
 def test_the_renderer_and_the_model_agree_on_resource_instances_ac_115_15(tmp_path):  # AC-115.15  (AC-114.70 check extended)

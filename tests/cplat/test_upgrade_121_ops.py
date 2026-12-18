@@ -959,9 +959,10 @@ def test_the_journey_clusters_site_and_adr_index_describe_upgrades_ac_121_18(): 
         assert re.search(rf"(?m)^\| \[{n}\]\({n}-{slug}\.md\) \|", index), n
 
 
-def test_the_renderer_docstring_documents_the_version_the_archives_and_the_answer_ac_121_17():  # AC-121.17
+def test_the_renderer_docstring_documents_the_version_and_the_archives_ac_121_17():  # AC-121.17 (spec 247: the property_operators answer is gone)
     doc = render_module("render_121_docstring").__doc__
-    assert re.search(r"instances\.<env>\.version|version:\s*17", doc) and re.search(r"property_operators", doc) and re.search(r"archives", doc)
+    assert re.search(r"instances\.<env>\.version|version:\s*17", doc) and re.search(r"archives", doc)
+    assert "property_operators" not in doc
 
 
 def test_the_changelog_lists_the_upgrade_entry_above_scaling_with_every_changed_row_ac_121_23():  # AC-121.23
