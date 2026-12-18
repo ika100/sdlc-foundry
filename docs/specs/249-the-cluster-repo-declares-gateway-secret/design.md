@@ -28,7 +28,7 @@
 |---|---|---|
 | `templates/cluster-gitops/scripts/pull_secret.py` | the pull-secret manifests and the reconciler script | new (t1) |
 | `templates/gitops-app/scripts/render.py` (+ the byte-identical copy `templates/cluster-gitops/scripts/system_render.py`) | namespace label through `managedNamespaceMetadata`; `{name, namespace}` elements | changed (t2) |
-| `templates/cluster-gitops/scripts/render.py` | `gateway`, `pullSecret` (shared and exception), validation, effective data, EXCEPTION lines, `external.yaml` gateway, pull-secret files, `--pull-secret` | changed (t3) |
+| `templates/cluster-gitops/scripts/render.py` | `gateway`, `pullSecret` (shared and exception), validation, effective data, EXCEPTION lines, `external.yaml` gateway, pull-secret files | changed (t3) |
 | `templates/cluster-gitops/scripts/check.py` | gateway and store comparison per environment | changed (t4) |
 | `templates/cluster-gitops/scripts/cluster-up.sh` | no hand-made pull secret; local store entry | changed (t5) |
 | `scripts/cplat/clusterrepo.py`, `templates/cluster-gitops/{copier.yml,cluster.yaml.jinja,CLAUDE.md.jinja,README.md.jinja}`, `plugins/cluster/**` | `--gateway`, `--pull-secret`, `--pull-registry` | changed (t6) |
@@ -89,7 +89,7 @@ Validation (`ERROR: <file>: <message>`, exit 1, nothing written). Each check run
 
 `<tree>/external.yaml` gains `gateway: <ns>/<name>` (after `operators`, before `secretStore`) when the cluster's gateway was declared, in `cluster.yaml` or in its exception file. `external_record` writes the file when any of the three keys is present. Its header comment is unchanged.
 
-New flag: `render.py --pull-secret <cluster>` prints one line, `<key> <registry> <name> <store>`, or nothing when the cluster has no pull secret. `<store>` is `kubernetes` (the default local store: no provider, not external), `external`, or the provider's key. Exit 0. An unknown cluster gives the `--envs` error and exit 2.
+No new flag: `cluster-up.sh` reads the pull secret from `render.py --effective` with `jq`: `.clusters[] | select(.name==$c) | .pull.entry`, `.pull.name` and `.store.provider` (`kubernetes` for the default local store, `null` for an external one, else the provider's key). A cluster name that is not listed fails with `unknown cluster` and exit 2. (A `--pull-secret <cluster>` flag was dropped: CodeQL flagged its output as clear-text logging.)
 
 ### 3. Rendered pull-secret files (AC-249.5, AC-249.6)
 
@@ -174,7 +174,7 @@ Each line counts as one problem. `<c>` is the assigned cluster, else the first l
 `devbox run cluster-up` keeps its steps from spec 201 §5, with these changes:
 
 - The namespace, `ghcr-pull` and ServiceAccount loop is removed.
-- After `local-cluster.sh up` and before the bootstrap, it reads `read -r key registry pname store <<< "$(render.py --pull-secret "$want")"`. Then:
+- After `local-cluster.sh up` and before the bootstrap, it reads the entry, Secret name and store provider from `render.py --effective` with `jq` (`.clusters[] | select(.name==$c) | .pull.entry`, `.pull.name` and `.store.provider`). Then:
   - No pull secret: it prints `No pull secret: private images need pullSecret in cluster.yaml (pullSecret: {key: <store entry>}); see docs/CLUSTERS.md`.
   - `store = kubernetes`: it runs `k create namespace secrets-store --dry-run=client -o yaml | k apply -f -`, then `k -n secrets-store create secret generic "$key" --from-literal=username="$org" --from-file=token=<(printf %s "$pull_token") --dry-run=client -o yaml | k apply -f - >/dev/null`, then prints `Pull secret: wrote your token (PULL_TOKEN, default gh auth token) into the local secret store entry $key; Argo CD syncs $pname into every system namespace`.
   - Any other store: it prints `Pull secret: store a read:packages token in the secret store under $key (username, token); cluster-up writes only the default local store`.

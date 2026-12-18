@@ -243,25 +243,25 @@ def test_ac_249_6_the_selector_leaves_every_namespace_marked_as_a_conflict_alone
     assert {"key": "cluster-gitops/pull-secret", "operator": "DoesNotExist"} in selector["matchExpressions"]
 
 
-def test_ac_249_5_the_pull_secret_flag_prints_key_registry_name_and_store(repo):  # AC-249.5
+def test_ac_249_5_cluster_up_gets_entry_secret_name_and_store_provider_from_effective(repo):  # AC-249.5
     run_render(repo, multi(operators=OPS, pullSecret={"key": "k", "registry": "r.example.com", "name": "pull"}), {HOME: {"secretStore": VAULT}})
-    local, home = (script(repo, "render.py", "--pull-secret", c) for c in (LOCAL, HOME))
-    assert local.returncode == 0 and local.stdout.strip() == "k r.example.com pull kubernetes", local.stderr
-    assert home.returncode == 0 and home.stdout.strip() == "k r.example.com pull vault", home.stderr
+    eff = {c["name"]: c for c in json.loads(script(repo, "render.py", "--effective").stdout)["clusters"]}
+    assert (eff[LOCAL]["pull"]["entry"], eff[LOCAL]["pull"]["name"], eff[LOCAL]["store"]["provider"]) == ("k", "pull", "kubernetes")
+    assert (eff[HOME]["pull"]["entry"], eff[HOME]["pull"]["name"], eff[HOME]["store"]["provider"]) == ("k", "pull", "vault")
+    up = (repo / "scripts" / "cluster-up.sh").read_text()
+    for field in (".pull.entry", ".pull.name", ".store.provider"):
+        assert field in up
+    assert "--effective" in up and "--pull-secret" not in up
+    assert script(repo, "render.py", "--pull-secret", LOCAL).returncode == 2   # the flag is gone
 
 
-def test_ac_249_5_the_pull_secret_flag_names_an_external_store(repo):  # AC-249.5
+def test_ac_249_5_an_external_store_has_no_provider_and_no_pull_secret_shows_as_null_in_effective(repo):  # AC-249.5
     render_clusters(repo, multi(operators=OPS, secretStore=EXTERNAL_STORE, pullSecret=PULL))
-    p = script(repo, "render.py", "--pull-secret", LOCAL)
-    assert p.returncode == 0 and p.stdout.strip() == "ghcr-read ghcr.io ghcr-pull external", p.stderr
-
-
-def test_ac_249_5_the_pull_secret_flag_prints_nothing_without_a_pull_secret_and_fails_for_an_unknown_cluster(repo):  # AC-249.5
+    local = next(c for c in json.loads(script(repo, "render.py", "--effective").stdout)["clusters"] if c["name"] == LOCAL)
+    assert local["store"]["provider"] is None and local["pull"]["entry"] == "ghcr-read"
     render_clusters(repo, multi(operators=OPS))
-    p = script(repo, "render.py", "--pull-secret", LOCAL)
-    assert p.returncode == 0 and p.stdout.strip() == ""
-    q = script(repo, "render.py", "--pull-secret", "nowhere")
-    assert q.returncode == 2 and "unknown cluster 'nowhere'" in q.stderr
+    local = next(c for c in json.loads(script(repo, "render.py", "--effective").stdout)["clusters"] if c["name"] == LOCAL)
+    assert local["pull"] is None
 
 
 # ---------------- AC-249.8: a repo that declares neither key renders as before (guard) ----------------

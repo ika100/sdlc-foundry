@@ -505,11 +505,8 @@ def cluster_gateway(c: dict, name: str) -> tuple[dict, bool]:
     return {k: c["gateway"][k] for k in ("name", "namespace")}, c["gateway"]["declared"]
 
 
-STORE_PROVIDERS = ("kubernetes", "vault", "aws", "awssm", "gcpsm", "azurekv", "akeyless", "doppler", "onepassword", "oracle", "ibm", "fake")
-
-
 def pull_view(pull: dict | None) -> dict | None:
-    """The pull secret as `--effective` and `--pull-secret` show it: the store entry is named `entry`, so no output carries a field called key."""
+    """The pull secret as `--effective` shows it: the store entry is named `entry`, so no output carries a field called key."""
     return None if pull is None else {"entry": pull["key"], "registry": pull["registry"], "name": pull["name"]}
 
 
@@ -945,13 +942,13 @@ def write(files: dict[str, str]) -> int:
 def main() -> int:
     flags = sys.argv[1:]
     usage = ("usage: render.py [--check | --crds [<cluster>] | --systems | --name | --envs <cluster> | --clusters | --trees | --effective"
-             " | --render-cluster | --pull-secret <cluster>]")
+             " | --render-cluster]")
     plain = ("--check", "--systems", "--name", "--clusters", "--trees", "--effective", "--render-cluster")
     flag = flags[0] if flags else ""
     arg = flags[1] if len(flags) == 2 else None
-    takes = ("--crds", "--envs", "--pull-secret")
+    takes = ("--crds", "--envs")
     if len(flags) > 2 or (flags and flag not in plain + takes) or (arg is not None and flag not in takes) \
-            or (flag in ("--envs", "--pull-secret") and arg is None):
+            or (flag == "--envs" and arg is None):
         print(usage, file=sys.stderr)
         return 2
     if flag == "--render-cluster":
@@ -998,20 +995,12 @@ def main() -> int:
     elif flag == "--systems":
         for s, repo in c["systems"].items():
             print(f"{s} {repo}")
-    elif flag in ("--envs", "--pull-secret"):
+    elif flag == "--envs":
         target = next((cl for cl in clusters if cl["name"] == arg), None)
         if target is None:
             where = f"clusters: {names}" if c["clusters"] else f"this repo has one cluster: {c['cluster']}"
             print(f"ERROR: unknown cluster '{arg}' ({where})", file=sys.stderr)
             return 2
-        if flag == "--pull-secret":
-            pull = target["pull"]
-            if pull is not None:
-                store = target["store"]
-                # the provider is shown by its name from a fixed list (cluster-up.sh tells only "kubernetes" from the rest)
-                kind = "external" if store["external"] else next((p for p in STORE_PROVIDERS if p == store["provider"]), "other")
-                sys.stdout.write(f"{pull['entry']} {pull['registry']} {pull['name']} {kind}\n")   # data for cluster-up.sh, not a log line
-            return 0
         for s in target["systems"]:
             for e in (ENVS if s["environments"] is None else s["environments"]):
                 print(f"{s['name']} {e}")
