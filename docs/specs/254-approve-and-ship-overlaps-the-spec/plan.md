@@ -1,7 +1,7 @@
 ---
 spec_id: 254-approve-and-ship-overlaps-the-spec
 shape: platform
-spec_hash: a012cb16f523
+spec_hash: bef771060a99
 summary: 'Approve and ship approves, publishes the spec PR and lands it in a detached process (mode REMOTE, no local steps) while the ship plans; the ship joins the land before its first push, merges origin/main, and stops with one cplat next item when the land fails or the spec changes'
 tasks:
   - id: t1
