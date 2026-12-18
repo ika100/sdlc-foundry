@@ -211,12 +211,17 @@ def _background(root: Path, spec: specmod.Spec) -> tuple[bool, list[str]]:
     return ok, [*lines, *(milestones.spec_approved(root, spec) if ok else [])]
 
 
+def _landable(root: Path, spec: specmod.Spec, detach: bool) -> bool:
+    """Approved, or building (the ship moved it on) with a land record or unfinished ship state: the recovery land."""
+    return spec.status == "approved" or (spec.status == "building" and not detach and _overlap(root, spec)[0])
+
+
 def land(root: Path, spec: specmod.Spec, *, detach: bool = False, background: bool = False) -> tuple[bool, list[str]]:
     """Approve the review, mark the PR ready and merge it once CI is green. The spec must be approved."""
     import spec_land_bg
     if background:
         return _background(root, spec)
-    if spec.status != "approved":
+    if not _landable(root, spec, detach):
         raise PlatformError(f"{spec.id} is {spec.status}, not approved: run `cplat spec approve {spec.id}` first")
     prefix: list[str] = []
     if detach and not spec_land_bg.overlap_on():
@@ -292,7 +297,7 @@ def main(ns, root: Path, spec: specmod.Spec) -> int:
         return 0
     if ns.cmd == "land":
         detach, background = getattr(ns, "detach", False), getattr(ns, "background", False)
-        if spec.status != "approved" and not background:   # the ship has moved a landing spec to building
+        if not background and not detach and not _landable(root, spec, detach):
             print(f"{spec.id} is {spec.status}, not approved: run `cplat spec approve {spec.id}` first", file=sys.stderr)
             return 1
         try:
