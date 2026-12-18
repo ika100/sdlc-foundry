@@ -1,7 +1,7 @@
 ---
 spec_id: 247-every-system-that-deploys-is-listed-by-a
 title: Every system that deploys is listed by a cluster repo
-status: approved
+status: building
 priority: P1
 shape: platform
 explored: true
@@ -121,3 +121,4 @@ The picture shows the target repo model. The highlighted part is what this spec 
 - 2026-12-18 approved
 - 2026-12-18 answer to the stop of spec-247.5 approved by the user: "Approved by the user on 2026-12-18 (spec approved in your worktree). Land the spec change, rebase onto origin/main (spec 246 is merged, #1477) and continue the build from t1."
 - 2026-12-18 answer to the stop of spec-247.6 approved by the user: "Rebased by the user's session on 2026-12-18 (the user approved the rebase): the branch is on origin/main (head 1d64a583, 0 behind, spec 246 included, all commits signed off) and force-pushed. Resume t1 on this base."
+- 2026-12-18 building
