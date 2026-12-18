@@ -6,6 +6,34 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.42.1] - 2026-12-18
+
+### Fixed
+
+**A person's answer given with `cplat dispatch answer` now lets the resumed unit defer the frozen test fix it approved (#1505).** The answer was written only into the spec's Assumptions and the unit file, while `cplat spec test-diff --defer` looks for it in the resumed ship run, so an approved fix was still refused with "no answer names this file". The dispatcher now starts the answered unit with the person's answer, the resumed ship records it, and the defer check accepts the file the stop named; a file the stop did not name is still refused, and a unit never inherits an answer from the dispatcher's own environment.
+Caused by: #1381
+
+**The red check of a later spec judges only its own tests, and a build can no longer change an approved spec's criteria (#1512).** On the first build of API spec 002 in journey 50, 16 unchanged, passing tests of the built spec 001 shared `tests/test_tasks.py` with 002's new tests; the red check judged them as wrong passes, the freeze gate refused, and the build "fixed" it by adding a `(guard)` criterion to the approved spec 002 and retagging spec 001's tests to it, which broke spec 001's trace. Now a first build judges each test by its own criteria: a test that names only another spec's criteria, or names none and is unchanged since the branch's fork point, prints `passes (not judged: no criterion of <spec>)` (a failing one is a `regression`). `cplat component build tests <id> --red` prints, `cplat component build reviewed` and `cplat component ship pr` refuse, when an approved spec's active criteria differ from the fork point without a new `approved` Changelog bullet (added, changed, removed, a `(guard)` mark), or when a changed test file leaves another spec's criterion named by no test.
+Caused by: #1275
+
+**A system ship no longer answers a stop that only the person can settle, never answers the same stop twice, and a repo no longer lands a branch that takes the last test from a criterion of a built spec (#1513).** The driver resumed a repo with the suggested answer to a frozen-test approval (`cplat spec test-diff --approve`) ten times in 17 minutes; every repo session refused it, and the repo then merged with an earlier spec untraced. A stop that names a person-only step (a test-diff approval, a spec approval or amendment, a refused `--defer` no answer can let through) is now held for the person, and the coordinator asks once. A stop that comes back after an answer is held too. A refused `--defer` suggests an answer only when one can let the file through. `cplat component ship land` escalates instead of merging when the branch leaves a criterion of a built spec without a test that `origin/main` still has.
+Caused by: #1009, #1381
+
+**The red check calls a missing repo module failed in a fixture, and a keyword the repo's code does not take yet, missing behaviour (#1515).** Spec 254's tests load their module with a helper that calls `pytest.fail("… does not exist yet")` on the `ModuleNotFoundError`, inside a fixture; `cplat quiet test-fast --red` recorded only the `Failed` and labelled every failure in pytest's setup phase `test error`. The injected plugin now records the import error a failure was raised from (unless `raise … from None` hides it), so a missing own module is missing behaviour in setup as in the test, and a missing third-party package stays a missing dependency. A `TypeError: f() got an unexpected keyword argument` where `f` is the repo's own non-test code is missing behaviour too; the same error on a test helper, a broken fixture and a typo in the test stay `test error`. The web (vitest) red check was not affected: it labels every failed test missing behaviour.
+Caused by: unknown
+
+**A detached `cplat` wait under `cplat headless` no longer dies with its caller at the Bash limit (#1516).** A unit's `cplat component ship land` ran the local CI (16 min) and re-read the CodeQL alerts; Claude Code moved the call to the background at 10 minutes and stopped it 10 minutes later, which killed the detached land too, so its result was lost. Now the caller leaves after 9 minutes with `TIMEOUT: … still runs detached … run the same command again` (exit 2); the detached wait runs on, the same command follows it or prints its result once it ended, and the next session is told its result as before.
+Caused by: #781
+
+**A coder treats a refused Bash command as that one command refused, not as a reason to stop (#1517).** A dispatcher unit runs `claude -p --permission-mode acceptEdits`, which refuses commands outside the run allowlist (heredocs, brace expansion, `git -C`, `sed` pipelines); in spec 248 one coder met a few refusals, reported "every Bash call denied" and stopped, while the next coders worked around the same refusals. The coder prompts of `svc`, `svc-go`, `svc-java`, `svc-ts`, `svc-dotnet` and `web` now say a refused Bash call blocks that one command: use Read, Grep, Edit or a plain command, never stop or escalate. Update the plugins (`/plugin marketplace update`).
+Caused by: unknown
+
+**An answer given with `cplat dispatch answer` no longer sends a spec approved on the unit branch back to draft (#1523).** The answer compared the spec's criteria with those on `origin/main`, so a spec amended and approved on its unit branch but not landed yet went back to approval on every answer, and the approval never stuck. The answer now compares with the spec as it was before the answer (the worktree's HEAD, or the file when it holds a `cplat spec approve` not committed yet), keeps the status when no criterion changed and commits the approval with the answer; an answer that changes a criterion still goes back to draft.
+Caused by: #823
+
+**`cplat` tries a `gh pr create` again when GitHub answers with a 5xx or the network drops (#1524).** In journey 50 GitHub refused every PR creation with HTTP 500 for about 7 minutes and the person had to reply three times. Now the create runs again for up to 10 minutes (one line per wait), and before each new try cplat looks up the open PR of the head branch and uses it, since a refused create may have made it. A 4xx stays final.
+Caused by: none
+
 ## [5.42.0] - 2026-12-17
 
 ### Added
