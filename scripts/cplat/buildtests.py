@@ -13,7 +13,8 @@ test-fast runs none of them; before it, in every shape, one
 `<file>: test error — import '<spec>' resolves to <path>, …` line per relative import of an acceptance test or its local
 helper that can never resolve (#1383, `red_imports`), then in the platform shape one `rules: <rule> <file>:<line>: <fix>`
 line per finding of the four test-file rules over the test files the build changed, and their `on escalation:` line
-(spec 240, `red_rules`); the command line stays last. `--restore` (#1316) puts every tracked test file
+(spec 240, `red_rules`), then one line per approved spec whose criteria the branch changed without a new approval and
+per test file that no longer names another spec's criterion (#1512, `spec_approved`); the command line stays last. `--restore` (#1316) puts every tracked test file
 (the repo's test globs) with uncommitted changes back to HEAD and prints `restored: <files>` or `none: <reason>`: a
 tester's edits are discarded in a run whose allowlist refuses `git restore`, and no other file is touched.
 """
@@ -138,6 +139,8 @@ def build_tests(root: Path, ref: str, task: str | None, load: bool, base: str | 
         found = red_rules.findings(root)                                          # spec 240: platform shape only
         doc["rules"] = [f.text() for f in found]
         doc["rules_escalation"] = red_rules.escalation_line(found)
+        import spec_approved                                                      # #1512: approved criteria stay as approved
+        doc["approved"] = spec_approved.findings(root, [sp, *specmod.judged_specs(root)])
         doc["amended"] = red_scope.amended(sp)
         doc["partial"] = red_scope.partly_delivered(sp)
         if not quiet_red.runs_pytest(root) and red_runner.runner(root) is None:     # #1490: vitest, go, maven, dotnet too
@@ -218,5 +221,7 @@ def main(argv: list[str]) -> int:
             print(line)
         if doc.get("rules_escalation"):
             print(doc["rules_escalation"])
+        for line in doc.get("approved") or []:     # #1512: a changed approved spec or another spec's retagged tests
+            print(line)
     print(json.dumps(doc) if ns.json else (doc["command"] or f"none: {doc['reason']}"))
     return 0

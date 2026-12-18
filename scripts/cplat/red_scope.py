@@ -311,3 +311,37 @@ def scope_line(sc: Scope) -> str:
         return (f"red check: judging the tests of {', '.join(sort_ids(sc.changed))} (new or changed since {sc.sha[:7]}); "
                 "every other test must pass")
     return f"red check: no criterion is new or changed since {sc.sha[:7]}; every test must pass"
+
+
+def first_build(rows: list[tuple[str, str, str]], sps: list, root: Path,
+                files: list[str] | None = None) -> list[tuple[str, str, str]]:
+    """#1512: the rows of a first build's red check, judged at test level. A test that traces to no criterion of the judged
+    specs `sps` (it names only another spec's criteria, or names none and the build left it as it was) is not judged, even
+    in a file it shares with them: a pass prints `passes (not judged: …)`, a failure is a `regression`."""
+    import quiet_red
+    import red_guard
+    if not sps:
+        return rows
+    out: list[tuple[str, str, str]] = []
+    base: list[str | None] = []
+    nums = ", ".join(sp.number for sp in sps)
+    for node, cls, why in rows:
+        file, _, test = node.partition("::")
+        path = _test_file(root, file, files or [])
+        owns = [own_criteria(path, test, sp.number, set(sp.active_acs())) for sp in sps] if test else [None]
+        if any(owns):
+            out.append((node, cls, why))
+            continue
+        if any(o is None for o in owns):          # names no criterion: judged by the file's, unless left as it was
+            if not base:
+                base.append(base_commit(root))
+            if not (base[0] and unchanged_since(root, path, test, base[0])):
+                out.append((node, cls, why))
+                continue
+        if cls == quiet_red.PASSES:
+            out.append((node, f"{NOT_JUDGED}: no criterion of {nums})", ""))
+        elif cls == quiet_red.SKIPPED or red_guard.MISSING_DEPENDENCY in cls:
+            out.append((node, cls, why))
+        else:
+            out.append((node, REGRESSION, why))
+    return out

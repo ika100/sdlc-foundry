@@ -98,6 +98,11 @@ def _red_gate(repo: Path, sp) -> None:
         raise PlatformError("the acceptance tests have rules findings, so they cannot freeze:\n  "
                             + "\n  ".join(doc["rules"]),
                             hint="send these rules: lines back to the tester (Acceptance mode), then record the review again")
+    if doc.get("approved"):                        # #1512: a build never changes an approved spec's criteria
+        raise PlatformError("the build changed approved criteria, so the acceptance tests cannot freeze:\n  "
+                            + "\n  ".join(doc["approved"]),
+                            hint="undo those edits as each line says; a criterion change needs `/component:spec --amend` "
+                                 "and the user's approval, never the build")
     if not doc["command"]:
         return
     refusal = PlatformError("the red check has not passed on the current acceptance tests",

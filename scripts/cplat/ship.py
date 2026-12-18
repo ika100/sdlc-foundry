@@ -839,6 +839,12 @@ def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False) -> d
     elif no_spec:
         say("note: --no-spec ignored, only the platform repo has the spec rule")
         no_spec = False
+    import spec_approved
+    changed = spec_approved.findings(repo, specmod.judged_specs(repo))     # #1512: never land changed approved criteria
+    if changed:
+        raise PlatformError("the branch changed approved criteria without a new approval:\n  " + "\n  ".join(changed),
+                            hint="undo those edits as each line says; a criterion change needs `/component:spec --amend` "
+                                 "and the user's approval")
     missing = [t["id"] for t in gitops_tasks(repo, st) if not st.get("gitops", {}).get(t["id"], {}).get("pr")]
     if missing:
         raise PlatformError(f"gitops task(s) without a PR: {', '.join(missing)}",

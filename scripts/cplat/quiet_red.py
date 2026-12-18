@@ -397,14 +397,14 @@ def execute(cwd: Path, cmd: list[str], add: dict[str, str], log: Path, progress:
 def finish(cwd: Path, rows: list[tuple[str, str, str]], files: list[str], sc, spec_ref: str | None, log: Path) -> int:
     """Judge `rows` (scope of an amended spec, guards), print them and the summary, write the record; the exit code."""
     import red_guard
+    import red_scope
     sps = red_guard.specs(cwd.resolve(), spec_ref)
     if sc is not None:
-        import red_scope
         print(red_scope.scope_line(sc))
         rows, rc = red_scope.apply(rows, sc, cwd.resolve(), files)
     else:
-        rows = red_guard.relabel(rows, sps, cwd.resolve(), files)
-        judged = [r for r in rows if r[1] != SKIPPED]
+        rows = red_scope.first_build(red_guard.relabel(rows, sps, cwd.resolve(), files), sps, cwd.resolve(), files)
+        judged = [r for r in rows if r[1] != SKIPPED and not r[1].startswith(red_scope.NOT_JUDGED)]   # #1512
         rc = 0 if judged and all(red_guard.counts(r[1]) for r in judged) else 1
     for node, cls, why in rows:
         print(f"{node}: {cls}" + (f" — {why}" if why else ""))
