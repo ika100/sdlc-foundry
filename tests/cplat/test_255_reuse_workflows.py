@@ -290,7 +290,8 @@ def test_empty_reuse_outputs_give_todays_names_and_no_reuse_ac_255_5(template): 
     for name in [*GATES, "docker"]:
         for out in ("", None):                    # the job was skipped or failed: its outputs are empty
             c = ctx("push", ref="refs/heads/main", reuse=out if out is not None else "")
-            assert evaluate(js[name]["name"], c) == evaluate(base[name]["name"], c), name      # today's literal name
+            today = base[name]["name"].replace("${{ matrix.arch }}", c["matrix.arch"])     # same matrix context for both names
+            assert evaluate(js[name]["name"], c) == evaluate(today, c), name      # today's literal name
         env = (js[name].get("env") or {}).get("REUSED")
         if env is not None:
             assert evaluate(env, ctx("push", ref="refs/heads/main")) is False, name           # every step runs
