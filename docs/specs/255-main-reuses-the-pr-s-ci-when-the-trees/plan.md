@@ -58,6 +58,7 @@ tasks:
     covers: [AC-255.1, AC-255.2, AC-255.3, AC-255.4, AC-255.5, AC-255.6, AC-255.9, AC-255.10]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
   - id: t9
     title: Template guide and changelog fragment
     files: [docs/templates.md, docs/changelog.d/255-main-reuses-the-pr-image.changed.md]
