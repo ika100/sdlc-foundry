@@ -1,0 +1,2 @@
+**`cplat` tries a `gh pr create` again when GitHub answers with a 5xx or the network drops (#1524).** In journey 50 GitHub refused every PR creation with HTTP 500 for about 7 minutes and the person had to reply three times. Now the create runs again for up to 10 minutes (one line per wait), and before each new try cplat looks up the open PR of the head branch and uses it, since a refused create may have made it. A 4xx stays final.
+Caused by: none
