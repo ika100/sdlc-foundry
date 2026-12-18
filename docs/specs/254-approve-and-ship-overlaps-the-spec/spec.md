@@ -1,7 +1,7 @@
 ---
 spec_id: 254-approve-and-ship-overlaps-the-spec
 title: Approve and ship overlaps the spec landing
-status: draft
+status: approved
 priority: P1
 shape: platform
 ---
@@ -59,6 +59,7 @@ As the coordinator, I want the ship to stop with a clear reason when the spec PR
 - Decided by the user (2026-12-16, stop of spec-254.1): Remove "(guard)" from AC-254.8 (all its behaviour is new: spec_land_bg/join stop) and keep only the already-true part of AC-254.10 as guard, or leave the marks and tag each new-behaviour test with an unmarked criterion as well? Answer: "Decided by the user on 2026-12-16: drop the (guard) marks on AC-254.8 and AC-254.10 in the spec (amend it in this PR); both describe new behaviour, so their tests are expected to fail at red time. Continue the red-tests unit and the build."
 - Decided by the user (2026-12-17, stop of spec-254.2): Accept these 21 module-missing errors and 2 partial-guard passes as legitimately red and finish the unit with cplat component build reviewed? Answer: "Decided by the user on 2026-12-17: split AC-254.1 and AC-254.6 each into one plain criterion and one separate criterion that ends in a plain (guard), with the same meaning; no partial '(guard for ...)' marks. The setup-phase 'does not exist yet' test errors are a platform red-check classification bug that will be fixed separately; once that fix is on main, re-run the red check."
 - Decided by the user (2026-12-18, stop of spec-254.3): Re-approve spec 254 after the AC-254.1/.6 split so the ship can set it done and open the PR? Answer: "Approved by the user on 2026-12-18 (cplat spec approve 254 has run in your worktree; spec.md is approved, plan.md moved to plan.v1.md, uncommitted). Commit that, re-plan only for the split criteria (keep the built tasks; the code and verification already pass), run verification again and set the spec done."
+- Decided by the user (2026-12-18, stop of spec-254.4): Run cplat spec approve 254 in this worktree now, then re-plan only the AC-254.1/.6 split and re-verify? Answer: "Approved by the user on 2026-12-18 (spec approved in your worktree). Commit it, re-plan only for the split criteria (keep the built tasks; code and verification already pass), verify again and set the spec done."
 
 ## Risks and fallback
 
@@ -86,3 +87,5 @@ None. Decided by the user on 2026-12-14, as suggested: Q1 "Approve and ship" is 
 - 2026-12-18 approved; the old plan is plan.v1.md
 - 2026-12-18 draft: the answer changes criteria
 - 2026-12-18 answer of the user changes criteria: "Approved by the user on 2026-12-18 (cplat spec approve 254 has run in your worktree; spec.md is approved, plan.md moved to plan.v1.md, uncommitted). Commit that, re-plan only for the split criteria (keep the built tasks; the code and verification already pass), run verification again and set the spec done."; back to approval
+- 2026-12-18 approved
+- 2026-12-18 answer to the stop of spec-254.4 approved by the user: "Approved by the user on 2026-12-18 (spec approved in your worktree). Commit it, re-plan only for the split criteria (keep the built tasks; code and verification already pass), verify again and set the spec done."
