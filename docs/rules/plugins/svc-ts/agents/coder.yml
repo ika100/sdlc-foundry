@@ -24,7 +24,7 @@ rules:
   hard: acceptance-tests-fixed
   source: spec 160
 - id: R8
-  text: Write files with Write and Edit, never through the shell (`cat >`, heredocs, `tee`, `echo >`), because headless runs refuse those commands.
+  text: Write files with Write and Edit, never through the shell (`cat >`, heredocs, `tee`, `echo >`), because headless runs refuse them.
   class: practice
 - id: R9
   text: '**Shell rule:** run every tool through `devbox run <script>`, never `pnpm`, `npm`, `npx`, `node`, `tsx`, `eslint`, `tsc`, `vitest` or `drizzle-kit` directly, so that versions and flags match CI; add a missing recipe to `devbox.json` first.'
@@ -44,3 +44,7 @@ rules:
   text: never file an issue without the user's OK, because the platform repository is public; a `platform` escalation is the one issue the platform files itself (ADR-033).
   class: hard
   hard: issue-filing-needs-consent
+- id: R14
+  text: "A refused Bash call blocks that one command: use Read, Grep, Edit or a plain command, never stop or escalate, because other calls still run."
+  class: experience
+  source: "#1517"

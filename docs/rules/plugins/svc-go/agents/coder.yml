@@ -24,7 +24,7 @@ rules:
     hard: acceptance-tests-fixed
     source: spec 160
   - id: R9
-    text: "Write files with Write and Edit, never through the shell (`cat >`, heredocs, `tee`, `echo >`), because headless runs refuse those commands."
+    text: "Write files with Write and Edit, never through the shell (`cat >`, heredocs, `tee`, `echo >`), because headless runs refuse them."
     class: practice
   - id: R10
     text: "run every tool through `devbox run <script>`, never `go`, `gofmt`, `goimports`, `golangci-lint` or `govulncheck` directly, so that versions and flags match CI"
@@ -44,3 +44,7 @@ rules:
     class: hard
     hard: issue-filing-needs-consent
     source: ADR-033
+  - id: R15
+    text: "A refused Bash call blocks that one command: use Read, Grep, Edit or a plain command, never stop or escalate, because other calls still run."
+    class: experience
+    source: "#1517"

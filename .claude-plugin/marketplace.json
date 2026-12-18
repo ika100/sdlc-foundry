@@ -10,7 +10,7 @@
     {
       "name": "svc",
       "source": "./plugins/svc",
-      "version": "4.19.3",
+      "version": "4.19.4",
       "description": "Spec-driven pipeline for every service shape: spec → plan → failing acceptance tests → parallel coders → quality ‖ tests ‖ security → verify against the spec → PR.",
       "category": "agents",
       "tags": [
@@ -23,7 +23,7 @@
     {
       "name": "web",
       "source": "./plugins/web",
-      "version": "0.9.2",
+      "version": "0.9.3",
       "description": "Agents for Next.js (App Router, pnpm, TypeScript) web repos: coder, tester, deployment, observability, release.",
       "category": "agents",
       "tags": [
@@ -49,7 +49,7 @@
     {
       "name": "svc-ts",
       "source": "./plugins/svc-ts",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Agents for TypeScript service and library repos (Fastify, pino, Vitest, pnpm, distroless Node; ESM npm packages on GitHub Packages): coder, tester, deployment, observability, release.",
       "category": "agents",
       "tags": [
@@ -62,7 +62,7 @@
     {
       "name": "svc-dotnet",
       "source": "./plugins/svc-dotnet",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "description": "Agents for .NET service repos (ASP.NET Core minimal APIs, xUnit, optional EF Core/PostgreSQL, chiseled .NET image): coder, tester, deployment, observability, release.",
       "category": "agents",
       "tags": [
@@ -75,7 +75,7 @@
     {
       "name": "svc-go",
       "source": "./plugins/svc-go",
-      "version": "0.8.1",
+      "version": "0.8.2",
       "description": "Agents for Go service repos (chi, slog, golangci-lint, distroless): coder, tester, deployment, observability, release.",
       "category": "agents",
       "tags": [
@@ -88,7 +88,7 @@
     {
       "name": "svc-java",
       "source": "./plugins/svc-java",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "description": "Agents for Java service and library repos (Spring Boot 4, Maven, JDK 21, distroless; plain jars on GitHub Packages): coder, tester, deployment, observability, release.",
       "category": "agents",
       "tags": [
