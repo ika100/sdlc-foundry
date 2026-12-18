@@ -4,9 +4,10 @@
 
 The unit of `key` must have ended `escalated`. The question is question `question` (1-based) of the unit's ship state (the live one
 or the newest archive in the worktree's git dir), else the unit's reason. A spec item gets the answer as an assumption the person
-decided in `## Assumptions` of its spec in the worktree: when the criteria hash equals that on `origin/main` the amendment is
-approved in the Changelog, committed and (once every question has an answer) the item goes on; else the spec goes back to draft with
-its pull request. An issue item gets the answer as a comment and loses `needs-decision`. `git` and `gh` are the seams of
+decided in `## Assumptions` of its spec in the worktree: when the answer leaves the criteria as they were before it (the worktree's
+HEAD, or the file on disk when it carries an approval not yet committed) the amendment is approved in the Changelog, committed with
+whatever the spec folder holds and (once every question has an answer) the item goes on, its status kept; else, or when the spec is a
+draft, the spec goes back to draft with its pull request. A spec approved on the unit branch but not yet on main stays approved. An issue item gets the answer as a comment and loses `needs-decision`. `git` and `gh` are the seams of
 `dispatch_units` and `spec_pr` (tests replace them).
 """
 from __future__ import annotations
@@ -61,6 +62,20 @@ def _hash_of(text: str) -> str | None:
     return specmod.Spec(Path("."), {}, m.group(2)).ac_hash() if m else None
 
 
+def _baseline(head: str | None, on_disk: str) -> str:
+    """The spec as it was before the answer, to tell whether the answer changes criteria: the worktree's HEAD, but the file on
+    disk when it holds an approval HEAD lacks (`cplat spec approve` not committed yet vouches for the criteria it approved)."""
+    if not head:
+        return on_disk
+    return on_disk if _status_of(on_disk) == "approved" != _status_of(head) else head
+
+
+def _status_of(text: str) -> str | None:
+    m = specmod.FRONT.match(text)
+    m2 = re.search(r"^status:\s*(\S+)", m.group(1), re.M) if m else None
+    return m2.group(1).strip("'\"") if m2 else None
+
+
 def _remove_label(repo: Path, numbers: list[int]) -> None:
     for n in numbers:
         du.gh(["issue", "edit", str(n), "--remove-label", du.NEEDS_DECISION], cwd=repo)
@@ -94,8 +109,8 @@ def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, st
         akey, asked = "reason", qs[0]
     if not path.is_file():
         raise PlatformError(f"{rel} is not in {worktree}")
-    before = du.git(["show", f"HEAD:{rel}"], cwd=worktree, check=False)
-    main = du.git(["show", f"origin/main:{rel}"], cwd=worktree, check=False) or before
+    on_disk = path.read_text()
+    before = _baseline(du.git(["show", f"HEAD:{rel}"], cwd=worktree, check=False), on_disk)
     unit_name = str(unit["unit"])
     bullet = f'- Decided by the user ({ds.today()}, stop of {unit_name}): {asked} Answer: "{text}"'
     meta, body = specmod.load(path)
@@ -103,12 +118,17 @@ def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, st
     answers = {**(unit.get("answers") or {}), akey: text}
     du.update_unit(worktree, lambda u: u.update(answers=answers))
     spec = specmod.read(path.parent)
-    unchanged = spec.ac_hash() == _hash_of(main)
+    changed = spec.ac_hash() != _hash_of(before)
+    unchanged = not changed and spec.status != "draft"
     if unchanged:
         specmod.save(path, spec.meta, specmod.add_changelog(spec.body, f'answer to the stop of {unit_name} approved by the user: "{text}"'))
         msg = f"docs(spec): answer to the stop of {spec_id}"
+    elif not changed:   # a draft (an amendment not approved yet): the answer is recorded, the approval stays the person's
+        specmod.save(path, spec.meta, specmod.add_changelog(spec.body, f'answer of the user recorded: "{text}"; waits for approval'))
+        msg = f"docs(spec): answer to the stop of {spec_id}, waits for approval"
     else:
-        specmod.set_status(spec, "draft", "the answer changes criteria")
+        if spec.status != "draft":
+            specmod.set_status(spec, "draft", "the answer changes criteria")
         spec = specmod.read(path.parent)
         specmod.save(path, spec.meta, specmod.add_changelog(spec.body, f'answer of the user changes criteria: "{text}"; back to approval'))
         msg = f"docs(spec): the answer to the stop of {spec_id} changes criteria"

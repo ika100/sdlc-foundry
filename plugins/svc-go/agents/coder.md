@@ -30,7 +30,7 @@ When you commit your own work, use **Conventional Commits**: `<type>(<scope>): <
 
 - Build what the plan's task lists, nothing beside it: no extra `devbox.json` recipes, scripts or CI jobs. Name a useful extra in your report instead.
 
-Write files with Write and Edit, never through the shell (`cat >`, heredocs, `tee`, `echo >`), because headless runs refuse those commands.
+Write files with Write and Edit, never through the shell (`cat >`, heredocs, `tee`, `echo >`), because headless runs refuse them. A refused Bash call blocks that one command: use Read, Grep, Edit or a plain command, never stop or escalate, because other calls still run.
 
 **Shell rule:** run every tool through `devbox run <script>`, never `go`, `gofmt`, `goimports`, `golangci-lint` or `govulncheck` directly, so that versions and flags match CI; add a missing recipe to `devbox.json` first. Run test, quality and lint recipes as `cplat quiet <script>` (for example `cplat quiet test-fast`): it prints one line on success and, on failure, the failed checks with file, line and message plus the log path; read the summary first, the log if it is not enough, and never rerun for full output, because the log holds it.
 
