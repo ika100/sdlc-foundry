@@ -86,6 +86,7 @@ The picture shows the target repo model. The highlighted part is what this spec 
 - Decided by the user (2026-12-17, stop of spec-247.3): Ship spec 246 before 247, or build 247 now and accept the check.py conflict and the missing lgtm support? Answer: "Spec 246 is built and merged (#1477, 4fc0e75c, status done); templates/cluster-gitops/scripts/check.py on main has the lgtm operator. Your worktree was based on an older main: rebase the 247 branch onto origin/main and continue the build."
 - Decided by the user (2026-12-18, stop of spec-247.4): Approve spec 247 again (/component:spec approve 247)? Answer: "Approved by the user on 2026-12-18 (cplat spec approve 247 has run in your worktree; spec.md approved, uncommitted). Commit it, land the spec change, rebase onto origin/main (spec 246 is merged, #1477) and continue the build from t1."
 - Decided by the user (2026-12-18, stop of spec-247.5): Approve spec 247 again now (the approval did not land in the worktree)? Answer: "Approved by the user on 2026-12-18 (spec approved in your worktree). Land the spec change, rebase onto origin/main (spec 246 is merged, #1477) and continue the build from t1."
+- Decided by the user (2026-12-18, stop of spec-247.6): Rebase feature/247-every-system-that-deploys-is-listed-by-a onto origin/main yourself (or allow git rebase for this run), then resume t1? Answer: "Rebased by the user's session on 2026-12-18 (the user approved the rebase): the branch is on origin/main (head 1d64a583, 0 behind, spec 246 included, all commits signed off) and force-pushed. Resume t1 on this base."
 
 ## Notes for the architect
 
@@ -119,3 +120,4 @@ The picture shows the target repo model. The highlighted part is what this spec 
 - 2026-12-18 answer of the user changes criteria: "Approved by the user on 2026-12-18 (cplat spec approve 247 has run in your worktree; spec.md approved, uncommitted). Commit it, land the spec change, rebase onto origin/main (spec 246 is merged, #1477) and continue the build from t1."; back to approval
 - 2026-12-18 approved
 - 2026-12-18 answer to the stop of spec-247.5 approved by the user: "Approved by the user on 2026-12-18 (spec approved in your worktree). Land the spec change, rebase onto origin/main (spec 246 is merged, #1477) and continue the build from t1."
+- 2026-12-18 answer to the stop of spec-247.6 approved by the user: "Rebased by the user's session on 2026-12-18 (the user approved the rebase): the branch is on origin/main (head 1d64a583, 0 behind, spec 246 included, all commits signed off) and force-pushed. Resume t1 on this base."
