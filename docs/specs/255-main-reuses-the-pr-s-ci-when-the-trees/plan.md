@@ -31,12 +31,14 @@ tasks:
     covers: [AC-255.1, AC-255.2, AC-255.3, AC-255.4, AC-255.5, AC-255.6, AC-255.8, AC-255.9, AC-255.10]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
   - id: t5
     title: service-java ci.yml reuses the PR image on main
     files: [templates/service-java/.github/workflows/ci.yml]
     covers: [AC-255.1, AC-255.2, AC-255.3, AC-255.4, AC-255.5, AC-255.6, AC-255.9, AC-255.10]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
   - id: t6
     title: service-typescript ci.yml reuses the PR image on main
     files: [templates/service-typescript/.github/workflows/ci.yml]
