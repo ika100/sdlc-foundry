@@ -270,12 +270,21 @@ def _refused(root: Path, f: str, task: str | None, why: str) -> None:
     runs.mutate(runs.current_run(root), add)
 
 
+ANSWERABLE = "assertion lines changed"    # the one refusal an answer naming the file lets through (`judge`)
+
+
 def escalate_hint(f: str, why: str, reason: str, summary: str) -> str:
+    """The escalate line of a refused file. #1513: only the refusal an answer can settle suggests an answer; any other one
+    (criterion ids changed, a test removed, a skip, fewer assertions, a new or deleted file) is the person's own approval,
+    so its question suggests nothing and a system ship never answers it."""
     def q(text: str) -> str:
         return text.replace("'", "’")
-    return (f"  escalate: cplat component ship escalate '{q(f)}: frozen acceptance test change refused ({q(why)})' --cause decision "
-            f"--question 'Apply the proposed change to {q(f)}: {q(reason)}; {q(summary)}? "
-            "(suggested: yes, apply it as a deferred approval)'")
+    head = f"  escalate: cplat component ship escalate '{q(f)}: frozen acceptance test change refused ({q(why)})' --cause decision "
+    if why.startswith(ANSWERABLE):
+        return (head + f"--question 'Apply the proposed change to {q(f)}: {q(reason)}; {q(summary)}? "
+                "(suggested: yes, apply it as a deferred approval)'")
+    return (head + f"--question 'Only the person can approve this change of {q(f)} ({q(reason)}; {q(summary)}): approve it with "
+            f"cplat spec test-diff --approve {q(f)} in your own session, or say how the run goes on without it?'")
 
 
 def defer(root: Path, red: str, files: list[str], task: str | None, reason: str) -> list[tuple[str, bool, str]]:
