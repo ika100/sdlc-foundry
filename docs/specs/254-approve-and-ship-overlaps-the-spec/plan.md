@@ -31,18 +31,21 @@ tasks:
     covers: [AC-254.2, AC-254.4, AC-254.7, AC-254.8, AC-254.12]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
   - id: t5
     title: The ship's join (spec_land_join) in ship pr, the land push and set_phase
     files: [scripts/cplat/spec_land_join.py, scripts/cplat/ship.py, tests/cplat/test_spec_land_join_unit.py]
     covers: [AC-254.5, AC-254.6, AC-254.7, AC-254.8, AC-254.14]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
   - id: t6
     title: cplat next shows one spec-land item for a spec PR that did not land
     files: [scripts/cplat/nextstate.py, scripts/cplat/nextquestions.py, scripts/cplat/nextscreen.py]
     covers: [AC-254.7]
     parallel_safe: true
     depends_on: [t2]
+    done: true
 ---
 
 # Plan — 254 Approve and ship overlaps the spec landing

@@ -97,6 +97,7 @@ def test_f_publishes_a_draft_that_was_never_published_before_change_or_review_ac
 
 def test_approve_and_ship_lands_with_detach_then_follows_ship_md_at_once_ac_254_3():  # AC-254.3
     path = ship_path()
+    # interface: the prompt quotes the cplat command line the coordinator runs
     assert "cplat spec land <id> --detach" in finish() or "cplat spec land <spec_id> --detach" in finish()
     assert "commands/ship.md" in path, "the text after --detach does not send the reader to commands/ship.md"
     before_ship = path[:path.index("commands/ship.md")]

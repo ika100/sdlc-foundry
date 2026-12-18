@@ -185,7 +185,7 @@ def publish(root: Path, spec: specmod.Spec, *, overlap: bool = False, rec: dict 
 
 
 def _overlap(root: Path, spec: specmod.Spec) -> tuple[bool, dict | None]:
-    """(overlap case, land record): a record of the spec exists, or the ship's unfinished state names it (spec 254)."""
+    """(overlap case, land record): a record of the spec exists, or the ship's state names it before its land phase (spec 254)."""
     import ship
     import spec_land_bg
     rec = spec_land_bg.load(root, spec.id)
@@ -193,7 +193,7 @@ def _overlap(root: Path, spec: specmod.Spec) -> tuple[bool, dict | None]:
         st = ship.load_state(root)
     except PlatformError:   # not a git checkout: no ship state
         st = None
-    return bool(rec or (st and st.get("spec") == spec.id and st.get("phase") != "done")), rec
+    return bool(rec or (st and st.get("spec") == spec.id and st.get("phase") in ("plan", "build", "pr"))), rec
 
 
 def _background(root: Path, spec: specmod.Spec) -> tuple[bool, list[str]]:
@@ -223,7 +223,7 @@ def land(root: Path, spec: specmod.Spec, *, detach: bool = False, background: bo
         prefix = [f"overlap off ({spec_land_bg.SWITCH}=0): landing in the foreground"]
         detach = False
     overlap, rec = (False, None) if detach else _overlap(root, spec)
-    info = publish(root, spec, overlap=overlap, rec=rec)
+    info = publish(root, spec, overlap=overlap, rec=rec) if overlap else publish(root, spec)
     number = str(info["pr"])
     me, owner = login(root), owner_of(root)
     if me and owner and me == owner:
@@ -291,20 +291,21 @@ def main(ns, root: Path, spec: specmod.Spec) -> int:
                 print(line)
         return 0
     if ns.cmd == "land":
-        if spec.status != "approved" and not ns.background:   # the ship has moved a landing spec to building
+        detach, background = getattr(ns, "detach", False), getattr(ns, "background", False)
+        if spec.status != "approved" and not background:   # the ship has moved a landing spec to building
             print(f"{spec.id} is {spec.status}, not approved: run `cplat spec approve {spec.id}` first", file=sys.stderr)
             return 1
         try:
-            res = land(root, spec, detach=ns.detach, background=ns.background)
+            res = land(root, spec, detach=detach, background=background)
         except PlatformError as e:
-            if not ns.detach:
+            if not detach:
                 raise
             print(f"ERROR: {e}", file=sys.stderr)   # spec 254: a refused --detach exits 1 and names the foreground fallback
             print(f"  fix: {e.hint}", file=sys.stderr)
             return 1
         ok, lines = res if isinstance(res, tuple) else (res == 0, [])
         for line in lines:
-            print(line, file=sys.stdout if ok or ns.background else sys.stderr)   # the background log keeps the result line
+            print(line, file=sys.stdout if ok or background else sys.stderr)   # the background log keeps the result line
         return 0 if ok else 1
     if ns.request_changes:
         if not ns.body_file:
