@@ -1805,6 +1805,11 @@ def land(repo: Path, timeout: float, interval: float, queue_timeout: float = QUE
         return _merged(repo, st, (state.get("mergeCommit") or {}).get("oid", ""), ["already merged"], cleanup_of=pr)
     if state.get("state") == "CLOSED":
         raise PlatformError(f"{pr} was closed without merging", hint="reopen it, or `cplat component ship escalate 'PR closed'`")
+    import land_trace
+    if found := land_trace.lost(repo):        # #1513: a built spec losing its last test is the person's call, never a merge
+        why = land_trace.reason(found)
+        escalate(repo, why, "decision", questions=[land_trace.question(found)])
+        return False, [f"NOT MERGED: {why}", f"escalated (cause decision): {land_trace.question(found)}"]
     import dispatch_policy                  # spec 167: every merge into main holds the repo merge lock
     slug, who = merge_lock.slug_of(repo, pr), merge_lock.who_of(pr)
     whole = bool(st.get("merge", True)) and "e2e" in dispatch_policy.serialize(repo)   # with e2e: the whole land phase
