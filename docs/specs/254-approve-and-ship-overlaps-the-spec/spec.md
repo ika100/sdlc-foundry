@@ -1,7 +1,7 @@
 ---
 spec_id: 254-approve-and-ship-overlaps-the-spec
 title: Approve and ship overlaps the spec landing
-status: building
+status: done
 priority: P1
 shape: platform
 ---
@@ -90,3 +90,4 @@ None. Decided by the user on 2026-12-14, as suggested: Q1 "Approve and ship" is 
 - 2026-12-18 approved
 - 2026-12-18 answer to the stop of spec-254.4 approved by the user: "Approved by the user on 2026-12-18 (spec approved in your worktree). Commit it, re-plan only for the split criteria (keep the built tasks; code and verification already pass), verify again and set the spec done."
 - 2026-12-18 building
+- 2026-12-18 done
