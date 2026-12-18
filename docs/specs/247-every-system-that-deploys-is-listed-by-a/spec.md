@@ -1,7 +1,7 @@
 ---
 spec_id: 247-every-system-that-deploys-is-listed-by-a
 title: Every system that deploys is listed by a cluster repo
-status: draft
+status: approved
 priority: P1
 shape: platform
 explored: true
@@ -85,6 +85,7 @@ The picture shows the target repo model. The highlighted part is what this spec 
 - Decided by the user (2026-12-17, stop of spec-247.2): One 6.0 render cannot match both kinds of 5.x system once the operators key is gone (own-operator systems have extra wait Jobs for in-cluster buckets and backed-up databases). May the design render every environment like a 5.x operators: owner one, compare against that render, and let the system PR remove and list the wait Jobs (plugin-wait-job.yaml, SeaweedFS webhook step)? Otherwise amend AC-247.9. Answer: "Already decided by the user on 2026-12-15 (recorded in spec.md): take the architect's design. The blocker is only that AC-247.9's own text was never edited. Edit AC-247.9 in spec.md now: replace 'changes nothing else' and the byte-identical sentence so that the proof compares against the 5.x render with operators: owner in every environment, and for a system that installed its own operators the only files of applications/ that may change are the operator-wait hook Jobs (the bucket-credentials Job's SeaweedFS webhook step, #926, and the database's plugin-wait-job.yaml, #864), each listed in the system repo PR body. Remove design_patch.tmp, commit spec.md + design.md + plan.md, run the plan check and continue. Do not escalate this point again."
 - Decided by the user (2026-12-17, stop of spec-247.3): Ship spec 246 before 247, or build 247 now and accept the check.py conflict and the missing lgtm support? Answer: "Spec 246 is built and merged (#1477, 4fc0e75c, status done); templates/cluster-gitops/scripts/check.py on main has the lgtm operator. Your worktree was based on an older main: rebase the 247 branch onto origin/main and continue the build."
 - Decided by the user (2026-12-18, stop of spec-247.4): Approve spec 247 again (/component:spec approve 247)? Answer: "Approved by the user on 2026-12-18 (cplat spec approve 247 has run in your worktree; spec.md approved, uncommitted). Commit it, land the spec change, rebase onto origin/main (spec 246 is merged, #1477) and continue the build from t1."
+- Decided by the user (2026-12-18, stop of spec-247.5): Approve spec 247 again now (the approval did not land in the worktree)? Answer: "Approved by the user on 2026-12-18 (spec approved in your worktree). Land the spec change, rebase onto origin/main (spec 246 is merged, #1477) and continue the build from t1."
 
 ## Notes for the architect
 
@@ -116,3 +117,5 @@ The picture shows the target repo model. The highlighted part is what this spec 
 - 2026-12-18 approved
 - 2026-12-18 draft: the answer changes criteria
 - 2026-12-18 answer of the user changes criteria: "Approved by the user on 2026-12-18 (cplat spec approve 247 has run in your worktree; spec.md approved, uncommitted). Commit it, land the spec change, rebase onto origin/main (spec 246 is merged, #1477) and continue the build from t1."; back to approval
+- 2026-12-18 approved
+- 2026-12-18 answer to the stop of spec-247.5 approved by the user: "Approved by the user on 2026-12-18 (spec approved in your worktree). Land the spec change, rebase onto origin/main (spec 246 is merged, #1477) and continue the build from t1."
