@@ -1,7 +1,7 @@
 ---
 spec_id: 257-alerts-notify-slack-teams-e-mail-or-a
 title: Alerts notify Slack, Teams, e-mail or a webhook
-status: draft
+status: approved
 priority: P1
 shape: platform
 ---
@@ -76,3 +76,4 @@ A firing alert becomes a GitHub issue in the owning repo, through a poll that ru
 - 2026-12-19 priority P1 proposed: P1: normal bug or feature
 - 2026-12-19 amended: open questions answered by the user (Actions secret `ALERTS_NOTIFY_*` only to the poll step; e-mail through the team's SMTP server); A6, A7, AC-257.1, AC-257.3
 - 2026-12-19 amended: proposed assumptions A1–A5 accepted by the user as written
+- 2026-12-19 approved

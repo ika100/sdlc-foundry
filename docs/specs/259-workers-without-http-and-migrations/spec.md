@@ -1,7 +1,7 @@
 ---
 spec_id: 259-workers-without-http-and-migrations
 title: Workers without HTTP and migrations before rollout
-status: draft
+status: approved
 priority: P1
 shape: platform
 ---
@@ -73,3 +73,4 @@ Two gaps meet when a service grows a queue and a database. First, a queue consum
 - 2026-12-19 priority P1 proposed: P1: normal bug or feature
 - 2026-12-19 amended: open questions answered by the user (one spec, two parts; no platform guard, the guide requires transactional or repeatable migrations); A6, A7, AC-259.10
 - 2026-12-19 amended: proposed assumptions A1–A5 accepted by the user as written
+- 2026-12-19 approved
