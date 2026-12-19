@@ -46,4 +46,14 @@ secretStore:
 #   todo:
 #     repo: {{ github_org }}/todo-gitops
 #     environments: {dev: local, staging: local, prod: {{ project_name }}}
+{% if systems -%}
+systems:
+{%- for item in systems.split(',') %}
+{%- if item.strip() %}
+  {{ item.split('=')[0].strip() }}:
+    repo: {{ item.split('=')[1].strip() }}
+{%- endif %}
+{%- endfor %}
+{%- else -%}
 systems: {}
+{%- endif %}

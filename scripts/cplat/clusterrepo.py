@@ -81,14 +81,13 @@ URL_RE = re.compile(r"https?://\S+")
 STORE_RE = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$")
 
 
-def _properties(ns: argparse.Namespace) -> list[str]:
+def _properties(server: str | None, ops: list[str], secret_store: str | None) -> list[str]:
     """`--data` answers for cluster.yaml's server, operators and secretStore, checked as the cluster render checks them (#259)."""
     data: list[str] = []
-    if ns.server:
-        if not URL_RE.fullmatch(ns.server):
-            raise PlatformError(f"--server '{ns.server}' must be an http(s) URL")
-        data.append(f"server={ns.server}")
-    ops = [o.strip() for o in (ns.operators or "").split(",") if o.strip()]
+    if server:
+        if not URL_RE.fullmatch(server):
+            raise PlatformError(f"--server '{server}' must be an http(s) URL")
+        data.append(f"server={server}")
     known = sorted([*versions.current()[1], "lgtm"])
     for o in ops:
         if o not in known:
@@ -97,40 +96,56 @@ def _properties(ns: argparse.Namespace) -> list[str]:
         raise PlatformError("--operators lists an operator twice")
     if ops:
         data.append(f"operators={','.join(ops)}")
-    if ns.secret_store:
-        if not (len(ns.secret_store) <= 253 and STORE_RE.match(ns.secret_store)):
-            raise PlatformError(f"--secret-store '{ns.secret_store}' must be a lowercase DNS name")
+    if secret_store:
+        if not (len(secret_store) <= 253 and STORE_RE.match(secret_store)):
+            raise PlatformError(f"--secret-store '{secret_store}' must be a lowercase DNS name")
         if "external-secrets" not in ops:
             raise PlatformError("--secret-store needs external-secrets in --operators")
-        data.append(f"secret_store={ns.secret_store}")
+        data.append(f"secret_store={secret_store}")
     return data
+
+
+def create(org: str, name: str, operators: list[str], systems: dict[str, str], private: bool = True, *, parent: str = ".", ref: str = "main",
+           no_github: bool = False, skip_tasks: bool = False, server: str | None = None, secret_store: str | None = None,
+           dry_run: bool = False) -> Report:
+    """Create the cluster repo `org/name` from templates/cluster-gitops, listing `operators` and `systems` (name -> `owner/repo`) in its
+    first commit. The report's next_steps hold only what the new-repo flow adds (the manual gh commands without GitHub)."""
+    if not NAME_RE.match(name):
+        raise PlatformError(f"invalid cluster name '{name}'", hint=NAME_HINT)
+    props = _properties(server, operators, secret_store)
+    if systems:
+        props.append("systems=" + ",".join(f"{n}={repo}" for n, repo in systems.items()))
+    if not no_github and core.has_gh() and run(["gh", "repo", "view", f"{org}/{name}"], check=False).returncode == 0:
+        raise PlatformError(f"GitHub repository {org}/{name} already exists", hint="choose another name")
+    argv = [name, "--description", f"Cluster repo for {name}", "--shape", "cluster-gitops", "--org", org, "--data", f"owner={org}",
+            "--dir", parent, "--ref", ref]
+    for d in props:
+        argv += ["--data", d]
+    for flag, on in (("--public", not private), ("--no-github", no_github), ("--skip-tasks", skip_tasks)):
+        if on:
+            argv.append(flag)
+    req = newsvc.resolve(argv)
+    if dry_run:
+        r = newsvc.plan(req)
+        extra: list[str] = []
+    else:
+        r = newsvc.execute(req)
+        extra = r.next_steps[len(newsvc._next_steps(req)):]
+    r.title = f"New cluster repo: {org}/{name}"
+    r.next_steps = extra
+    r.data["cluster"] = f"{org}/{name}"
+    return r
 
 
 def cmd_new(ns: argparse.Namespace) -> Report:
     name = ns.name
     if not NAME_RE.match(name):
         raise PlatformError(f"invalid cluster name '{name}'", hint=NAME_HINT)
-    props = _properties(ns)
+    ops = [o.strip() for o in (ns.operators or "").split(",") if o.strip()]
     org = ns.org or ("" if ns.no_github else core.gh_login()) or "ika100"
-    if not ns.no_github and core.has_gh() and run(["gh", "repo", "view", f"{org}/{name}"], check=False).returncode == 0:
-        raise PlatformError(f"GitHub repository {org}/{name} already exists", hint="choose another name")
-    argv = [name, "--description", f"Cluster repo for {name}", "--shape", "cluster-gitops", "--org", org, "--data", f"owner={org}",
-            "--dir", ns.dir, "--ref", ns.ref]
-    for d in props:
-        argv += ["--data", d]
-    for flag, on in (("--public", ns.public), ("--no-github", ns.no_github), ("--skip-tasks", ns.skip_tasks)):
-        if on:
-            argv.append(flag)
-    req = newsvc.resolve(argv)
-    title = f"New cluster repo: {org}/{name}"
-    if ns.dry_run:
-        r = newsvc.plan(req)
-        extra: list[str] = []
-    else:
-        r = newsvc.execute(req)
-        extra = r.next_steps[len(newsvc._next_steps(req)):]
-    r.title = title
-    r.next_steps = _new_steps(org, name, bool(ns.operators.strip())) + extra
+    r = create(org, name, ops, {}, not ns.public, parent=ns.dir, ref=ns.ref, no_github=ns.no_github, skip_tasks=ns.skip_tasks, server=ns.server,
+               secret_store=ns.secret_store, dry_run=ns.dry_run)
+    r.next_steps = _new_steps(org, name, bool(ops)) + r.next_steps
     return r
 
 
@@ -214,7 +229,8 @@ def _edit(repo: Path, change, operators: list[str] = ()) -> str:
         if not isinstance(listed, CommentedSeq):
             listed = CommentedSeq(listed or [])
             data["operators"] = listed
-        listed.extend(o for o in operators if o not in listed)
+        have = {k for e in listed for k in (e if isinstance(e, dict) else [e])}    # an `- op: {external: x}` entry names its operator too
+        listed.extend(o for o in dict.fromkeys(operators) if o not in have)
         listed.fa.set_block_style()
     if systems:
         _block(systems)
@@ -260,6 +276,7 @@ def _preflight(repo: Path, system: str, slug: str) -> list[str]:
         (repo / "cluster.yaml").write_text(original)
     mine = re.compile(rf"^ERROR: {re.escape(system)}[ :(]")
     errs = [ln.removeprefix("ERROR: ") for ln in (res.stdout or "").splitlines() if mine.match(ln)]
+    errs = [e for e in errs if ": cannot read " not in e]    # a repo this clone cannot read yet (just created, token not set) is not a failure of the system
     missing = [m.group(1) for m in map(_MISSING_OP.match, errs) if m]
     if errs and len(missing) == len(errs):
         return list(dict.fromkeys(missing))
@@ -284,6 +301,23 @@ def _require_token(repo: Path) -> None:
         return
     raise PlatformError(f"{org}/{name} has no SYSTEMS_TOKEN secret, so CI's check of the registered systems would fail; nothing was changed",
                         hint="; then ".join(token_fix(org, name)) + "; then run cluster add again")
+
+
+def register(cluster_dir: Path, slug: str, system: str, *, preflight: bool = True, require_token: bool = True,
+             operators: list[str] = ()) -> str:
+    """Register the system `system` (repo `slug`) in the cluster repo working copy `cluster_dir`: a branch, a render and one pull request.
+    `preflight` runs the cluster's own check first (its missing operators join the PR); `operators` are added to cluster.yaml as well;
+    `require_token` refuses without a SYSTEMS_TOKEN secret. Returns the pull request URL."""
+    repo = Path(cluster_dir)
+    if require_token:
+        _require_token(repo)
+    ops = list(dict.fromkeys([*(_preflight(repo, system, slug) if preflight else []), *operators]))
+    original = _edit(repo, lambda s: s.__setitem__(system, _block(CommentedMap([("repo", slug)]))), ops)
+    _render(repo, original)
+    body = f"Registers system `{system}` ({slug}) in cluster.yaml and renders its Argo CD application."
+    if ops:
+        body += f"\n\nAlso adds the operators the system needs to `operators`: {', '.join(ops)}."
+    return _pr(repo, f"cluster/add-{system}", f"feat(cluster): install {system} from {slug}", body)
 
 
 def cmd_add(ns: argparse.Namespace) -> Report:
@@ -320,12 +354,7 @@ def cmd_add(ns: argparse.Namespace) -> Report:
     if ns.dry_run:
         r.will_do = steps
         return r
-    original = _edit(repo, lambda s: s.__setitem__(system, _block(CommentedMap([("repo", slug)]))), ops)
-    _render(repo, original)
-    body = f"Registers system `{system}` ({slug}) in cluster.yaml and renders its Argo CD application."
-    if ops:
-        body += f"\n\nAlso adds the operators the system needs to `operators`: {', '.join(ops)}."
-    url = _pr(repo, f"cluster/add-{system}", title, body)
+    url = register(repo, slug, system, preflight=False, require_token=False, operators=ops)
     r.did = [steps[0], f"added systems.{system}" + (f" and operators {', '.join(ops)}" if ops else "") + " to cluster.yaml and rendered rendered/",
              f"opened {url}"]
     r.data = {"system": system, "pr": url}

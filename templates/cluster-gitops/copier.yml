@@ -33,7 +33,7 @@ _exclude:
 _tasks:
   - "git init -q -b main"
   - "devbox install"
-  - "{% if operators %}devbox run render{% else %}true{% endif %}"   # rendered/operators/ matches cluster.yaml from the first commit (#259)
+  - "{% if operators or systems %}devbox run render{% else %}true{% endif %}"   # rendered/ matches cluster.yaml from the first commit (#259)
   - "git add -A && git -c user.email=bootstrap@ika100 -c user.name=bootstrap commit -q -m 'chore: bootstrap from cluster-gitops template'"
   - "echo 'Bootstrap complete. Run: cd {{ project_name }} && devbox run quality'"
 
@@ -68,6 +68,11 @@ server:
 operators:
   type: str
   help: "Cluster-level operators to install, comma-separated (names of the platform's versions table; empty for none)."
+  default: ""
+
+systems:
+  type: str
+  help: "Systems this cluster repo lists from the first commit, comma-separated <name>=<owner>/<repo> (empty for none; /system:new sets it)."
   default: ""
 
 secret_store:
