@@ -15,6 +15,9 @@ from pathlib import Path
 
 import pytest
 
+import core  # noqa: F401  (puts scripts/ on sys.path)
+from waiting import with_prelude
+
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES = ROOT / "templates"
 IMAGE = ["service-python", "service-go", "service-java", "service-typescript", "service-dotnet", "web-nextjs"]
@@ -153,7 +156,7 @@ def world(tmp_path: Path, **over) -> Path:
         if doc is not None:
             (fix / f"{name}.json").write_text(doc if isinstance(doc, str) else json.dumps(doc))
     for name, text in (("gh", FAKE_GH), ("docker", FAKE_DOCKER)):
-        (bin_ / name).write_text(text)
+        (bin_ / name).write_text(with_prelude(text))
         (bin_ / name).chmod((bin_ / name).stat().st_mode | stat.S_IEXEC)
     return fix
 
