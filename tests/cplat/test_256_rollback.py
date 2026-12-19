@@ -76,6 +76,7 @@ class World:
         self.mp.setattr(rollback, "gh", self.gh)
         for k, v in (env or {}).items():
             self.mp.setenv(k, v)
+        self.capsys.readouterr()  # drop what the fixture's compose and promote printed, so `out` is the command's alone
         try:
             code = cplat.main(["instance", "rollback", *argv, "--repo-dir", str(self.repo)])
         except SystemExit as e:

@@ -24,6 +24,7 @@ tasks:
     covers: [AC-256.1, AC-256.2, AC-256.3, AC-256.4, AC-256.5, AC-256.6, AC-256.7]
     parallel_safe: true
     depends_on: [t1, t3]
+    done: true
   - id: t4
     title: /instance:rollback command, plugin bump, promote step 4
     files: [plugins/instance/commands/rollback.md, plugins/instance/commands/promote.md, plugins/instance/README.md, plugins/instance/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, docs/rules/plugins/instance/commands/rollback.yml, tests/cplat/test_plugins_114.py]
