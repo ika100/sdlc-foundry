@@ -27,7 +27,7 @@ import yaml
 
 REPO = Path(__file__).resolve().parent.parent
 RENDER = "templates/gitops-app/scripts/render.py"
-SCRIPT_FILES = ["templates/gitops-app/scripts/local-cluster.sh", "templates/gitops-app/scripts/bootstrap.sh",
+SCRIPT_FILES = ["templates/gitops-app/scripts/local-cluster.sh",
                 "templates/cluster-gitops/scripts/local-cluster.sh", "templates/cluster-gitops/scripts/bootstrap.sh",
                 "templates/cluster-gitops/scripts/cluster-up.sh"]
 # the script variables whose default is a row of the table
