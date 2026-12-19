@@ -7,7 +7,7 @@ description: "What personal data this documentation site processes, on what lega
 
 ## Verantwortlicher
 
-[[Vorname Nachname]], [[Anschrift wie im Impressum]], E-Mail: [[projekt-adresse@example.org]].
+Eike Hensler, [[Anschrift wie im Impressum]], E-Mail: [[projekt-adresse@example.org]].
 
 ## Hosting durch GitHub Pages
 
@@ -15,7 +15,7 @@ Diese Website wird bei GitHub Pages gehostet (GitHub, Inc., 88 Colin P. Kelly Jr
 
 ## Was diese Website nicht tut
 
-Diese Website setzt keine Cookies, verwendet keine Analyse- oder Tracking-Werkzeuge und lädt keine Schriften oder Skripte von fremden Servern. [[Vor Veröffentlichung prüfen: stimmt das für den aktuellen Stand der Seite?]]
+Diese Website setzt keine Cookies, verwendet keine Analyse- oder Tracking-Werkzeuge und lädt keine Schriften oder Skripte von fremden Servern. Nur wenn Sie das Farbschema (hell/dunkel) oder einen Reiter in einem Codebeispiel wählen, speichert Ihr Browser diese Wahl im lokalen Speicher (localStorage), damit sie beim nächsten Seitenaufruf erhalten bleibt. Diese Angabe verlässt Ihr Gerät nicht und wird nicht an uns oder Dritte übertragen; Sie können sie jederzeit in Ihrem Browser löschen (§ 25 Abs. 2 Nr. 2 TDDDG).
 
 ## Kontakt per E-Mail oder GitHub
 
@@ -23,12 +23,12 @@ Wenn Sie uns per E-Mail oder über GitHub (Issues, Diskussionen, private Meldung
 
 ## Ihre Rechte
 
-Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO) sowie das Recht, sich bei einer Datenschutz-Aufsichtsbehörde zu beschweren, etwa bei [[zuständige Landesdatenschutzbehörde]].
+Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO) sowie das Recht, sich bei einer Datenschutz-Aufsichtsbehörde zu beschweren, etwa bei dem Landesbeauftragten für den Datenschutz und die Informationsfreiheit Baden-Württemberg (Lautenschlagerstraße 20, 70173 Stuttgart).
 
-Stand: [[Datum]]
+Stand: 19. Dezember 2026
 
 ---
 
 ## Privacy (English)
 
-This site is hosted on GitHub Pages; GitHub processes technically necessary data such as your IP address to deliver the pages (Art. 6 (1) (f) GDPR). The site sets no cookies and uses no analytics or tracking. Controller: [[Full name]], [[address]], [[project address]]. You have the rights under Art. 15–21 GDPR and may complain to a supervisory authority.
+This site is hosted on GitHub Pages; GitHub processes technically necessary data such as your IP address to deliver the pages (Art. 6 (1) (f) GDPR). The site sets no cookies and uses no analytics or tracking; your browser only stores your light/dark and code-tab choice locally, and it is never sent anywhere. Controller: Eike Hensler, [[address]], [[project address]]. You have the rights under Art. 15–21 GDPR and may complain to a supervisory authority.

@@ -7,8 +7,7 @@ description: "Who is responsible for this site: name, address and contact as req
 
 ## Angaben gemäß § 5 DDG
 
-[[Vorname Nachname]]
-[[Firma oder Projektname, falls zutreffend]]
+Eike Hensler
 [[Straße Hausnummer]]
 [[PLZ Ort]]
 [[Land]]
@@ -16,15 +15,10 @@ description: "Who is responsible for this site: name, address and contact as req
 ## Kontakt
 
 E-Mail: [[projekt-adresse@example.org]]
-[[Optional: Telefon]]
-
-## Umsatzsteuer-ID
-
-[[Nur falls vorhanden: Umsatzsteuer-Identifikationsnummer gemäß § 27a UStG: DE...]]
 
 ## Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV
 
-[[Vorname Nachname]], Anschrift wie oben.
+Eike Hensler, Anschrift wie oben.
 
 ## Verbraucherstreitbeilegung
 
@@ -38,4 +32,4 @@ Diese Seiten verlinken auf Inhalte Dritter, etwa auf GitHub. Für deren Inhalte 
 
 ## Legal notice (English)
 
-Responsible for this site under § 5 DDG (German Digital Services Act): [[Full name]], [[postal address as above]]. Contact: [[project address]]. Responsible for the content under § 18 (2) MStV: [[Full name]], address as above.
+Responsible for this site under § 5 DDG (German Digital Services Act): Eike Hensler, [[postal address as above]]. Contact: [[project address]]. Responsible for the content under § 18 (2) MStV: Eike Hensler, address as above.
