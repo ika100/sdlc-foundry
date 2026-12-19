@@ -3,6 +3,8 @@ title: "Impressum / Legal notice"
 description: "Who is responsible for this site: name, address and contact as required by § 5 DDG and § 18 Abs. 1 MStV."
 ---
 
+Wer für diese Website verantwortlich ist und wie Sie uns erreichen. Who is responsible for this site and how to reach us.
+
 ## Angaben gemäß § 5 DDG
 
 Eike Hensler\

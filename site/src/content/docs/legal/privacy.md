@@ -3,6 +3,8 @@ title: "Datenschutz / Privacy"
 description: "What personal data this documentation site processes, on what legal basis, and your rights under the GDPR."
 ---
 
+Welche personenbezogenen Daten beim Besuch dieser Website verarbeitet werden und welche Rechte Sie haben. What personal data a visit to this site involves and what your rights are.
+
 ## Verantwortlicher
 
 Eike Hensler, Starenweg 13, 78224 Singen, Deutschland, E-Mail: [eike.hensler@gmail.com](mailto:eike.hensler@gmail.com).
