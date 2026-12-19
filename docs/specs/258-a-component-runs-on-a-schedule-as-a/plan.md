@@ -31,6 +31,7 @@ tasks:
     covers: [AC-258.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t5
     title: Smoke skip for components without a URL (ship, system ship, staging step, instance verify)
     files: [scripts/cplat/smoke.py, scripts/cplat/ship.py, scripts/cplat/appship_joint.py, scripts/cplat/staging_deploy.py, tests/cplat/test_smoke_skip_unit.py]
