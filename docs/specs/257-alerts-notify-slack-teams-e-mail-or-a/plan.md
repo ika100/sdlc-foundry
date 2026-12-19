@@ -10,6 +10,7 @@ tasks:
     covers: [AC-257.3, AC-257.4, AC-257.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Render validates observability.notify without changing manifests
     files: [templates/gitops-app/scripts/render.py, templates/cluster-gitops/scripts/system_render.py, templates/gitops-app/CLAUDE.md.jinja]
