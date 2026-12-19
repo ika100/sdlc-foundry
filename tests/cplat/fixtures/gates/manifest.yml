@@ -2,62 +2,62 @@ template_workflow: templates/service-python/.github/workflows/ci.yml
 samples:
   commit.json:
     platform_version: 5.41.1
-    template_sha256: c0c359151fc00c17242739d0a4daa1e2bec09f44c71fe85db61a481dc1ee1338
+    template_sha256: 3f741fd5b2b3b81cca1a5ba76f7b0d48e235d22aa03e79c0c5f5130c4b56e745
     captured_at: '2026-12-19'
-    source: gh api repos/acme/svc/commits/e45f755105afc216c7d990c31ff65876ee071484 (user objects, signature payload, file patches and API links dropped)
+    source: gh api repos/acme/svc/commits/60a6a0ea8b144a69cfeb64d897d2051220f4c68b (user objects, signature payload, file patches and API links dropped)
   image-scan-amd64.json:
     platform_version: 5.41.1
-    template_sha256: c0c359151fc00c17242739d0a4daa1e2bec09f44c71fe85db61a481dc1ee1338
+    template_sha256: 3f741fd5b2b3b81cca1a5ba76f7b0d48e235d22aa03e79c0c5f5130c4b56e745
     captured_at: '2026-12-19'
-    source: gh run download 50473343661 -R acme/svc -n image-scan-amd64 (the Trivy JSON inside)
+    source: gh run download 50516048077 -R acme/svc -n image-scan-amd64 (the Trivy JSON inside)
   image-scan-release.json:
     platform_version: 5.41.1
-    template_sha256: c0c359151fc00c17242739d0a4daa1e2bec09f44c71fe85db61a481dc1ee1338
+    template_sha256: 3f741fd5b2b3b81cca1a5ba76f7b0d48e235d22aa03e79c0c5f5130c4b56e745
     captured_at: '2026-12-19'
-    source: gh run download 50473680606 -R acme/svc -n image-scan-release (the Trivy JSON inside)
+    source: gh run download 50516363898 -R acme/svc -n image-scan-release (the Trivy JSON inside)
   main-run-artifacts.json:
     platform_version: 5.41.1
-    template_sha256: c0c359151fc00c17242739d0a4daa1e2bec09f44c71fe85db61a481dc1ee1338
+    template_sha256: 3f741fd5b2b3b81cca1a5ba76f7b0d48e235d22aa03e79c0c5f5130c4b56e745
     captured_at: '2026-12-19'
-    source: gh api repos/acme/svc/actions/runs/50473343661/artifacts (API links dropped)
+    source: gh api repos/acme/svc/actions/runs/50516048077/artifacts (API links dropped)
   main-run-list.json:
     platform_version: 5.41.1
-    template_sha256: c0c359151fc00c17242739d0a4daa1e2bec09f44c71fe85db61a481dc1ee1338
+    template_sha256: 3f741fd5b2b3b81cca1a5ba76f7b0d48e235d22aa03e79c0c5f5130c4b56e745
     captured_at: '2026-12-19'
-    source: gh run list -R acme/svc --workflow ci --branch main --commit e45f755105afc216c7d990c31ff65876ee071484 --event push --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName
+    source: gh run list -R acme/svc --workflow ci --branch main --commit 60a6a0ea8b144a69cfeb64d897d2051220f4c68b --event push --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName
   main-run-view-in-progress.json:
     platform_version: 5.41.1
-    template_sha256: c0c359151fc00c17242739d0a4daa1e2bec09f44c71fe85db61a481dc1ee1338
+    template_sha256: 3f741fd5b2b3b81cca1a5ba76f7b0d48e235d22aa03e79c0c5f5130c4b56e745
     captured_at: '2026-12-19'
-    source: gh run view 50473343661 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
+    source: gh run view 50516048077 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
       (saved live while the run was in_progress)
   main-run-view.json:
     platform_version: 5.41.1
-    template_sha256: c0c359151fc00c17242739d0a4daa1e2bec09f44c71fe85db61a481dc1ee1338
+    template_sha256: 3f741fd5b2b3b81cca1a5ba76f7b0d48e235d22aa03e79c0c5f5130c4b56e745
     captured_at: '2026-12-19'
-    source: gh run view 50473343661 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
+    source: gh run view 50516048077 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
   pin-pr-list.json:
     platform_version: 5.41.1
-    template_sha256: c0c359151fc00c17242739d0a4daa1e2bec09f44c71fe85db61a481dc1ee1338
+    template_sha256: 3f741fd5b2b3b81cca1a5ba76f7b0d48e235d22aa03e79c0c5f5130c4b56e745
     captured_at: '2026-12-19'
-    source: gh pr list -R acme/svc --state all --head pin/dev-svc-e45f755 --json number,state,url (the system has no gitops-app repo, so the component repo was asked; no pin PR exists)
+    source: gh pr list -R acme/svc --state all --head pin/dev-svc-60a6a0e --json number,state,url (the system has no gitops-app repo, so the component repo was asked; no pin PR exists)
   runstore-ship-record.json:
     platform_version: 5.41.1
-    template_sha256: c0c359151fc00c17242739d0a4daa1e2bec09f44c71fe85db61a481dc1ee1338
+    template_sha256: 3f741fd5b2b3b81cca1a5ba76f7b0d48e235d22aa03e79c0c5f5130c4b56e745
     captured_at: '2026-12-19'
     source: 'run store (CPLAT_RUNS_REPO): newest ship record with a smoke section, runs/2026/12/18/20261218T145331Z-5fe9efb0.json; its repo rewritten to acme/svc'
   runstore-verify-record.json:
     platform_version: 5.41.1
-    template_sha256: c0c359151fc00c17242739d0a4daa1e2bec09f44c71fe85db61a481dc1ee1338
+    template_sha256: 3f741fd5b2b3b81cca1a5ba76f7b0d48e235d22aa03e79c0c5f5130c4b56e745
     captured_at: '2026-12-19'
     source: 'run store (CPLAT_RUNS_REPO): newest verify record with a dev or staging smoke of a sha- image, runs/2026/12/18/20261218T155034Z-14f01d5a.json; its repo rewritten to acme/svc'
   tag-run-list.json:
     platform_version: 5.41.1
-    template_sha256: c0c359151fc00c17242739d0a4daa1e2bec09f44c71fe85db61a481dc1ee1338
+    template_sha256: 3f741fd5b2b3b81cca1a5ba76f7b0d48e235d22aa03e79c0c5f5130c4b56e745
     captured_at: '2026-12-19'
     source: gh run list -R acme/svc --workflow ci --branch v0.1.0 --event push --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName
   tag-run-view.json:
     platform_version: 5.41.1
-    template_sha256: c0c359151fc00c17242739d0a4daa1e2bec09f44c71fe85db61a481dc1ee1338
+    template_sha256: 3f741fd5b2b3b81cca1a5ba76f7b0d48e235d22aa03e79c0c5f5130c4b56e745
     captured_at: '2026-12-19'
-    source: gh run view 50473680606 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
+    source: gh run view 50516363898 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs

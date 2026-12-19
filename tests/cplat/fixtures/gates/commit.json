@@ -1,20 +1,20 @@
 {
- "sha": "e45f755105afc216c7d990c31ff65876ee071484",
- "node_id": "C_kwDOWZdGadoAKGU0NWY3NTUxMDVhZmMyMTZjN2Q5OTBjMzFmZjY1ODc2ZWUwNzE0ODQ",
+ "sha": "60a6a0ea8b144a69cfeb64d897d2051220f4c68b",
+ "node_id": "C_kwDOWZ2G_toAKDYwYTZhMGVhOGIxNDRhNjljZmViNjRkODk3ZDIwNTEyMjBmNGM2OGI",
  "commit": {
   "author": {
    "name": "dev",
    "email": "dev@example.invalid",
-   "date": "2026-12-19T09:53:49Z"
+   "date": "2026-12-19T17:08:24Z"
   },
   "committer": {
    "name": "dev",
    "email": "dev@example.invalid",
-   "date": "2026-12-19T09:53:49Z"
+   "date": "2026-12-19T17:12:23Z"
   },
   "message": "feat: name both probes in the service docstring",
   "tree": {
-   "sha": "00ef2cc2926a55ab54d20f1dd1c205c81fb367ad"
+   "sha": "b11874b1ab1c45893970ed230f68a3abf0764941"
   },
   "comment_count": 0,
   "verification": {
@@ -22,13 +22,13 @@
    "reason": "unsigned"
   }
  },
- "html_url": "https://github.com/acme/svc/commit/e45f755105afc216c7d990c31ff65876ee071484",
+ "html_url": "https://github.com/acme/svc/commit/60a6a0ea8b144a69cfeb64d897d2051220f4c68b",
  "author": null,
  "committer": null,
  "parents": [
   {
-   "sha": "8963fa749990f1d51921ca63cdd76f654d49e62f",
-   "html_url": "https://github.com/acme/svc/commit/8963fa749990f1d51921ca63cdd76f654d49e62f"
+   "sha": "f112410929ed5eb7a183b48b6f56faef62e96bf9",
+   "html_url": "https://github.com/acme/svc/commit/f112410929ed5eb7a183b48b6f56faef62e96bf9"
   }
  ],
  "stats": {
@@ -38,14 +38,14 @@
  },
  "files": [
   {
-   "sha": "3cd9ed2e58647b2b727de9bda479570b7b34b09b",
-   "filename": "src/svc/__init__.py",
+   "sha": "336100fb3eed03e812b96000e57f0373849d2560",
+   "filename": "src/svc/main.py",
    "status": "modified",
    "additions": 1,
    "deletions": 1,
    "changes": 2,
-   "blob_url": "https://github.com/acme/svc/blob/e45f755105afc216c7d990c31ff65876ee071484/src%2Fsvc%2F__init__.py",
-   "raw_url": "https://github.com/acme/svc/raw/e45f755105afc216c7d990c31ff65876ee071484/src%2Fsvc%2F__init__.py"
+   "blob_url": "https://github.com/acme/svc/blob/60a6a0ea8b144a69cfeb64d897d2051220f4c68b/src%2Fsvc%2Fmain.py",
+   "raw_url": "https://github.com/acme/svc/raw/60a6a0ea8b144a69cfeb64d897d2051220f4c68b/src%2Fsvc%2Fmain.py"
   }
  ]
 }

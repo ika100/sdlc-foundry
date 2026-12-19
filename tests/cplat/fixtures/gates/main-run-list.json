@@ -2,19 +2,19 @@
  {
   "attempt": 1,
   "conclusion": "success",
-  "createdAt": "2026-12-19T09:56:15Z",
-  "databaseId": 50473343661,
+  "createdAt": "2026-12-19T17:15:29Z",
+  "databaseId": 50516048077,
   "displayTitle": "feat: name both probes in the service docstring",
   "event": "push",
   "headBranch": "main",
-  "headSha": "e45f755105afc216c7d990c31ff65876ee071484",
+  "headSha": "60a6a0ea8b144a69cfeb64d897d2051220f4c68b",
   "name": "ci",
-  "number": 6,
-  "startedAt": "2026-12-19T09:56:15Z",
+  "number": 5,
+  "startedAt": "2026-12-19T17:15:29Z",
   "status": "completed",
-  "updatedAt": "2026-12-19T09:59:01Z",
-  "url": "https://github.com/acme/svc/actions/runs/50473343661",
-  "workflowDatabaseId": 460229973,
+  "updatedAt": "2026-12-19T17:18:08Z",
+  "url": "https://github.com/acme/svc/actions/runs/50516048077",
+  "workflowDatabaseId": 460582931,
   "workflowName": "ci"
  }
 ]
