@@ -67,6 +67,13 @@ tasks:
     parallel_safe: true
     depends_on: []
     done: true
+  - id: t10
+    title: Fixes from the real run - image-record runs on PRs, unattested reuse, skipped job names
+    files: [templates/service-python/.github/workflows/ci.yml, templates/service-go/.github/workflows/ci.yml, templates/service-java/.github/workflows/ci.yml, templates/service-typescript/.github/workflows/ci.yml, templates/service-dotnet/.github/workflows/ci.yml, templates/web-nextjs/.github/workflows/ci.yml, templates/service-python/scripts/image-reuse.sh, templates/service-go/scripts/image-reuse.sh, templates/service-java/scripts/image-reuse.sh, templates/service-typescript/scripts/image-reuse.sh, templates/service-dotnet/scripts/image-reuse.sh, templates/web-nextjs/scripts/image-reuse.sh, tests/cplat/test_image_reuse_script.py]
+    covers: [AC-255.1, AC-255.3, AC-255.5]
+    parallel_safe: false
+    depends_on: [t3, t4, t5, t6, t7, t8]
+    done: false
 ---
 
 # Plan — 255 Main reuses the PR's CI when the trees match
@@ -201,3 +208,18 @@ The contract (job names, guards, the script's inputs, outputs, reasons and recor
 - Fragment (`changed`): **Main reuses the image and gates of the merged PR's CI run when the trees match (spec 255).** Write what changed, the dev pin about two minutes sooner, and that it takes effect through `/platform:update`. Use relative links from `docs/changelog.d/`.
 
 **Done when:** `scripts/check-docs.py` (or `devbox run validate`), the Markdown link check and `scripts/release-check.py rows` pass.
+
+## t10 — Fixes from the real run (decided by the user 2026-12-19)
+
+**Files:** the six `ci.yml` and `scripts/image-reuse.sh` copies, tests/cplat/test_image_reuse_script.py
+**Covers:** AC-255.1, AC-255.3, AC-255.5
+**Goal:** Fix three defects a real run of the templates found.
+
+**Implementation notes:**
+- `image-record`: its `if:` has no status function, and `reuse` is skipped on PRs, so the implicit `success()` skips the job. Add `!cancelled() &&` so the record is written (keep `needs.docker.result == 'success'`).
+- Attestation unavailable (private org repo on the GitHub Free plan: the step fails): `decide` check 11 accepts reuse without attestation when the recorded digest equals the digest the PR run pushed and the trees match, and prints one line that the reuse is unattested (the summary line `no attestation: reuse rests on the run record` stays; add a `::notice::` line). Where attestation works (`ATTEST=true` and verify succeeds) it stays required: a failed verify there is still a full run.
+- Skipped jobs show their unevaluated name expression: `main-ci` and the gate readers (`cplat` code and `image-reuse.sh` jobs lookup) match by name prefix; check they still find the jobs and fix any that does not.
+- Keep the six `image-reuse.sh` copies byte-identical (`scripts/sync-template-copies.py`).
+- Gate samples for the reuse path need a real run: if they cannot be captured here, escalate with what is needed.
+
+**Done when:** `devbox run test-fast` and `python3 -I scripts/sync-template-copies.py --check` pass.
