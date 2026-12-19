@@ -72,7 +72,9 @@ QUEUED = {"QUEUED", "PENDING", "WAITING", "REQUESTED"}   # `gh pr checks` states
 # spec 079: log lines of a red job that mean the network or a registry failed, not the change; such a job is rerun once
 TRANSIENT = re.compile(r"Failed to read artifact descriptor|Could not resolve (dependencies|host)|Could not transfer artifact|"
                        r"\b50[234] (Bad Gateway|Service Unavailable|Gateway Time-?out)\b|HTTP (status )?50[234]\b|"
-                       r"invalid response status 429|failed to load cache key|connection reset|Connection reset by peer|TLS handshake timeout|i/o timeout|ETIMEDOUT|ECONNRESET",
+                       r"invalid response status 429|failed to load cache key|connection reset|Connection reset by peer|TLS handshake timeout|i/o timeout|ETIMEDOUT|ECONNRESET|"
+                       # #1480: the image built, only the export to the GitHub Actions cache failed
+                       r"error writing layer blob|#(?P<cachestep>\d+) exporting to GitHub Actions Cache\b(?:[^\n]*\n){1,20}?[^\n]*#(?P=cachestep) ERROR\b",
                        re.I)
 
 
@@ -837,6 +839,12 @@ def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False) -> d
     elif no_spec:
         say("note: --no-spec ignored, only the platform repo has the spec rule")
         no_spec = False
+    import spec_approved
+    changed = spec_approved.findings(repo, specmod.judged_specs(repo))     # #1512: never land changed approved criteria
+    if changed:
+        raise PlatformError("the branch changed approved criteria without a new approval:\n  " + "\n  ".join(changed),
+                            hint="undo those edits as each line says; a criterion change needs `/component:spec --amend` "
+                                 "and the user's approval")
     missing = [t["id"] for t in gitops_tasks(repo, st) if not st.get("gitops", {}).get(t["id"], {}).get("pr")]
     if missing:
         raise PlatformError(f"gitops task(s) without a PR: {', '.join(missing)}",
@@ -1670,10 +1678,14 @@ def _codescan_check(repo: Path, c: dict, tool: str, pr: str | None, log_it: bool
     """Spec 241: a red code-scanning check as alert lines; the alerts (or the `Denied`) stay in `c["_code_scanning"]`."""
     slug = core.url_slug(c.get("link") or "") or core.url_slug(str(pr or "")) or ""
     try:
-        found = codescan.open_alerts(repo, slug, _pr_number(pr), tool)
+        found = codescan.red_check_alerts(repo, slug, _pr_number(pr), tool)
         c["_code_scanning"] = found
-        text = codescan.lines(found) or [NO_ALERT]
+        text = codescan.lines(found)
         keys = tuple(a.key() for a in found)
+        if not found:                     # #1493: the check's annotations still name the places to restructure
+            notes = codescan.annotations(repo, c)
+            text = [NO_ALERT, *notes, *([codescan_land.BRIEF] if notes else [])]
+            keys = tuple(f"annotation|{n.split(' ', 2)[1].rstrip(':').rsplit(':', 1)[0]}" for n in notes if n.startswith("annotation "))
     except codescan.Denied as e:
         c["_code_scanning"] = e
         text, keys = [codescan.denied_reason(e)], ()
@@ -1799,6 +1811,11 @@ def land(repo: Path, timeout: float, interval: float, queue_timeout: float = QUE
         return _merged(repo, st, (state.get("mergeCommit") or {}).get("oid", ""), ["already merged"], cleanup_of=pr)
     if state.get("state") == "CLOSED":
         raise PlatformError(f"{pr} was closed without merging", hint="reopen it, or `cplat component ship escalate 'PR closed'`")
+    import land_trace
+    if found := land_trace.lost(repo):        # #1513: a built spec losing its last test is the person's call, never a merge
+        why = land_trace.reason(found)
+        escalate(repo, why, "decision", questions=[land_trace.question(found)])
+        return False, [f"NOT MERGED: {why}", f"escalated (cause decision): {land_trace.question(found)}"]
     import dispatch_policy                  # spec 167: every merge into main holds the repo merge lock
     slug, who = merge_lock.slug_of(repo, pr), merge_lock.who_of(pr)
     whole = bool(st.get("merge", True)) and "e2e" in dispatch_policy.serialize(repo)   # with e2e: the whole land phase

@@ -84,6 +84,8 @@ def needs(system: dict) -> dict[str, set[str]]:
             ops.add("kyverno")
         if (cfg.get("autoscaling") or {}).get(env) == "keda":
             ops.add("keda")
+        if sr.needs_lgtm(cfg, env):
+            ops.add("lgtm")
         out[env] = ops
     return out
 
@@ -196,8 +198,8 @@ def assignment_errors(system: dict, assigned: dict[str, str], listed: list[str],
             err(f"{s}: {repo} has no bootstrap/environments/{s}-{env}.yaml on main; run devbox run render in {repo} and merge it")
 
 
-def load_table(release: str) -> dict | None:
-    """OPERATORS of a kept release's renderer, None when it cannot be read."""
+def load_kept(release: str):
+    """The kept release's system_render module, None when it cannot be read."""
     import importlib.util
     path = ROOT / ".platform" / "releases" / release / "system_render.py"
     try:
@@ -208,10 +210,22 @@ def load_table(release: str) -> dict | None:
             spec.loader.exec_module(mod)
         finally:
             sys.dont_write_bytecode = keep
-        table = mod.OPERATORS
-        return table if isinstance(table, dict) else None
+        return mod
     except Exception:  # noqa: BLE001  (any broken or missing kept file means "unreadable")
         return None
+
+
+def load_table(release: str) -> dict | None:
+    """OPERATORS of a kept release's renderer, None when it cannot be read."""
+    mod = load_kept(release)
+    table = getattr(mod, "OPERATORS", None)
+    return table if isinstance(table, dict) else None
+
+
+def kept_lgtm_pin(release: str) -> str:
+    """Tag of LGTM_IMAGE in a kept release's renderer, `none` when it has none."""
+    image = getattr(load_kept(release), "LGTM_IMAGE", None)
+    return str(image).split("@")[0].rsplit(":", 1)[-1] if image else "none"
 
 
 def version_lines(eff: dict) -> list[str]:
@@ -226,7 +240,10 @@ def version_lines(eff: dict) -> list[str]:
                        f"(.platform/releases/{cl['release']}/system_render.py)")
             continue
         for op, stated in cl["external"].items():
-            pin = str((table.get(op) or {}).get("chart_version", "")).removeprefix("v") or "none"
+            if op == "lgtm":
+                pin = sr.lgtm_version() if cl["release"] == eff["release"] else kept_lgtm_pin(str(cl["release"]))
+            else:
+                pin = str((table.get(op) or {}).get("chart_version", "")).removeprefix("v") or "none"
             if stated == pin:
                 continue
             text = f"cluster {cl['name']}: operator {op} runs {stated} outside this repo, the platform pins {pin}"

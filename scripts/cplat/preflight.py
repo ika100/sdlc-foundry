@@ -45,6 +45,9 @@ GH_RUN_VIEW = ("Bash(gh run view * --log-failed)", "Bash(gh run view * --log-fai
                "Bash(gh run view * -R * --log-failed)")
 
 
+MOVE_RULES = ("Bash(git mv *)", "Bash(mkdir *)")   # #1494: a plan task moves files; the force and outside forms are refused
+
+
 def ci_log_dir(repo: Path) -> Path:
     """The folder `quiet._log_path` writes the saved CI logs of `repo` to (not created here)."""
     base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
@@ -64,7 +67,7 @@ def run_allowlist(command: str, branches: list[str], log_dirs: tuple[Path, ...] 
     rules: list[str] = []
     for b in branches:
         rules += [f"Bash(git switch {b})", f"Bash(git switch -c {b})"]
-    rules += ["Bash(git add *)", "Bash(git commit -s *)", "Bash(git rm *)"]
+    rules += ["Bash(git add *)", "Bash(git commit -s *)", "Bash(git rm *)", *MOVE_RULES]
     for b in branches:
         rules += [f"Bash(git push -u origin {b})", f"Bash(git push origin {b})"]
     rules.append("Bash(gh pr create *)")

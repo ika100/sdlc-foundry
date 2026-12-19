@@ -65,6 +65,8 @@ EXCERPT = 300
 FILLER = ("task", "draft")           # the unit kinds of the filler queue: no claim, no branch, never landed
 TASK_MINUTES = 240
 RETRO_KEY = re.compile(r"^retro-(\d+)-\d+$")
+ANSWER_ENV = ("CPLAT_SHIP_ANSWER", "CPLAT_SHIP_ANSWER_FROM")
+ANSWER_FROM = "person (cplat dispatch answer)"
 
 
 # ---------------- results ----------------
@@ -222,14 +224,27 @@ def _changelog_only(repo: Path, url: str) -> bool:
     return bool(paths) and all(p.startswith("docs/changelog.d/") for p in paths)
 
 
+def stop_answer(prev: dict | None) -> str | None:
+    """#1505: the person's answer (`cplat dispatch answer`) to the stop of the unit before this start, in question order."""
+    if not prev or prev.get("kind") != "ship" or prev.get("status") != "escalated":
+        return None
+    answers = prev.get("answers") if isinstance(prev.get("answers"), dict) else {}
+    keys = sorted(answers, key=lambda k: (not str(k).isdigit(), int(k) if str(k).isdigit() else 0, str(k)))
+    texts = [str(answers[k]).strip() for k in keys if str(answers[k]).strip()]
+    return "; ".join(texts) or None
+
+
 def spawn(unit: dict, policy) -> int:   # tests replace this
     """Start the unit's headless process detached, in its worktree, under the unit's run record. Returns its pid. Raises OSError."""
     wt = unit["worktree"]
     with contextlib.suppress(OSError):
         ds.result_path(wt).unlink()          # a result of an earlier start never speaks for this one
-    env = {**os.environ, "CPLAT_DISPATCH_UNIT": unit["unit"], "CPLAT_DISPATCH_RESULT": str(ds.result_path(wt))}
+    env = {k: v for k, v in os.environ.items() if k not in ANSWER_ENV}   # #1505: only the unit's own answer, never an inherited one
+    env.update({"CPLAT_DISPATCH_UNIT": unit["unit"], "CPLAT_DISPATCH_RESULT": str(ds.result_path(wt))})
     if unit.get("run_id"):
         env["CPLAT_RUN_PARENT"] = unit["run_id"]       # readiness counts the unit's own runs by the parent chain
+    if unit.get("answer"):                             # #1505: the resumed ship records it for `spec test-diff --defer`
+        env.update({"CPLAT_SHIP_ANSWER": str(unit["answer"]), "CPLAT_SHIP_ANSWER_FROM": ANSWER_FROM})
     cmd = task_cmd(unit, unit.get("repo") or wt) if unit["kind"] == "task" else headless_cmd(unit, policy)
     return _detach(cmd, wt, _app_env(Path(wt), unit, env), Path(unit["log"]))
 
@@ -481,6 +496,7 @@ def start(repo: Path, slug: str, cand, mode: str, slot: int, policy, *, filler: 
         if fresh:
             claim.release(repo, fresh, "not started: the worktree could not be made (cplat dispatch)")
         return Start(held="claimed", detail=str(e).splitlines()[0])
+    answer = None if created or kind != "ship" else stop_answer(ds.read_unit(path))
     unit_id = ds.next_unit(slug, cand.key)
     run_id = runs.start("dispatch", repo=slug, spec=cand.spec_id)
     if kind == "fix":
@@ -491,6 +507,8 @@ def start(repo: Path, slug: str, cand, mode: str, slot: int, policy, *, filler: 
             "slot": slot, "pid": None, "land_pid": None, "log": str(ds.log_path(slug, unit_id)), "starts": 1, "run_id": run_id,
             "status": "starting", "pr": None, "started_at": ds.stamp(), "ended_at": None, "reason": None, "tokens": None,
             "spec": cand.spec_id, "tracks": list(cand.tracks), "draft_pr": draft_pr}
+    if answer:
+        unit["answer"] = answer
     if kind in FILLER:
         unit.update(repo=str(repo), tracks=[])
     if kind == "task":

@@ -20,7 +20,7 @@ CLEAR_TEXT = "py/clear-text-logging-sensitive-data"
 STORAGE = "py/clear-text-storage-sensitive-data"
 URL_SUBSTRING = "py/incomplete-url-substring-sanitization"
 BRIEF = ("restructure brief: make one change per alert above so the flagged pattern no longer applies; no suppression comment, "
-         "no change to code-scanning configuration")
+         "no change to code-scanning configuration; never dismiss an alert: commit, push and land again")
 COND_B = "b: production code, restructured once, rule on the platform's false-positive list, severity {sev}"
 
 
@@ -64,6 +64,9 @@ class FakeGh:
         self.pr_edits: list[list[str]] = []
         self.pr_bodies: list[str] = []                 # the text of the file each `gh pr edit --body-file` was given, read at the call
         self.deny_numbers: dict[int, str] = {}         # a dismissal of this alert number is refused with this stderr
+        self.main_alerts: list[dict] = []              # #1493: the alerts open on main (`ref=refs/heads/main`)
+        self.empty_reads = 0                           # #1493: this many PR reads answer empty first (GitHub not caught up)
+        self.annotations: list[dict] = []              # #1493: the check run's annotations
 
     def __call__(self, args, *, cwd, check=True):
         self.calls.append(list(args))
@@ -74,7 +77,14 @@ class FakeGh:
             if "read" in self.deny:
                 ship.GH_ERRORS[key] = self.deny["read"]
                 return ""
+            if "ref=refs/heads/" in path:
+                return "".join(json.dumps(a) + "\n" for a in self.main_alerts)
+            if self.empty_reads > 0:
+                self.empty_reads -= 1
+                return ""
             return "".join(json.dumps(a) + "\n" for a in self.alerts)
+        if "/check-runs/" in path and path.endswith("/annotations"):
+            return "".join(json.dumps(a) + "\n" for a in self.annotations)
         if "/code-scanning/alerts/" in path and "PATCH" in args:
             fields = dict(a.split("=", 1) for a in args if re.match(r"^(state|dismissed_reason|dismissed_comment)=", a))
             verb = "reopen" if fields.get("state") == "open" else "dismiss"

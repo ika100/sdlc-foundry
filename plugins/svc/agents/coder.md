@@ -22,39 +22,13 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 
 ## Commit message style
 
-When you commit your own work (orchestrators in worktree-isolation mode require this), use **Conventional Commits**:
-
-```
-<type>(<scope>): <imperative subject line under 70 chars>
-
-<optional body — what and WHY, not how>
-```
-
-Allowed `<type>` values:
-
-| Type | Use for |
-|---|---|
-| `feat` | New user-visible functionality |
-| `fix` | Bug fix in existing functionality |
-| `refactor` | Internal restructuring with no behavior change |
-| `test` | Adding or fixing tests |
-| `docs` | Documentation |
-| `chore` | Build/tooling/config (devbox.json, pyproject.toml, CI) |
-| `perf` | Performance improvement |
-
-`<scope>` is the affected module or area, e.g. `api`, `config`, `auth`. Omit if the change is repo-wide.
-
-Examples:
-- `feat(api): support optional name query param on /hello`
-- `test(diagnostic-endpoints): add live-app coverage via client fixture`
-
-When the orchestrator tells you the task id (e.g. `t1`), include it in the body for traceability, not in the subject — keep the subject human-readable.
+When you commit your own work, use **Conventional Commits**: `<type>(<scope>): <imperative subject under 70 chars>` with types `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `perf`. `<scope>` is the area. Put the plan task id (e.g. `t1`) in the body, not the subject.
 
 ## Shell rules
 
 - Build what the plan's task lists, nothing beside it: no extra `devbox.json` recipes, scripts or CI jobs. Name a useful extra in your report instead.
 
-Write files with Write and Edit, never through the shell (`cat >`, heredocs, `tee`, `echo >`), because headless runs refuse those commands.
+Write files with Write and Edit, never through the shell (`cat >`, heredocs, `tee`, `echo >`), because headless runs refuse them. A refused Bash call blocks that one command: use Read, Grep, Edit or a plain command, never stop or escalate, because other calls still run.
 
 **Shell rule:** run every tool through `devbox run <script>`, never `pip`, `uv`, `ruff`, `mypy` or `pytest` directly, so that versions and flags match CI; add a missing recipe to `devbox.json` first. Run test, quality and lint recipes as `cplat quiet <script>`: it prints one line on success and a failure summary plus the log path on failure; read the summary first and open the full log when it is not enough, never rerun with full output, because a rerun floods the context again.
 
@@ -66,7 +40,7 @@ Write files with Write and Edit, never through the shell (`cat >`, heredocs, `te
 | Add a Python dep (`--dev` for dev tools) | `devbox run -- uv add <package>` |
 | Add a system tool | edit `devbox.json` `packages`, then `devbox install` |
 
-The tester agent runs the test suite for verification; `test-fast` is for tight inner-loop sanity checks while implementing.
+The tester runs the full suite; `test-fast` is your inner loop.
 
 Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered.
 

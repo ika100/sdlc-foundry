@@ -84,8 +84,9 @@ def _parse(value: str, active: list[str]) -> str:
 
 
 def _red_gate(repo: Path, sp) -> None:
-    """Spec 205: in a pytest repo the tests freeze only after a red check that exited 0 on their current content. #1383: in
-    every shape they never freeze with a relative import that cannot resolve."""
+    """Spec 205: where the red check runs (pytest; vitest, go, maven, dotnet, #1490) the tests freeze only after a red check
+    that exited 0 on their current content. #1383: in every shape they never freeze with a relative import that cannot
+    resolve."""
     import buildtests
     import quiet_red
     doc = buildtests.build_tests(repo, sp.id, None, False, None, red=True)
@@ -97,6 +98,11 @@ def _red_gate(repo: Path, sp) -> None:
         raise PlatformError("the acceptance tests have rules findings, so they cannot freeze:\n  "
                             + "\n  ".join(doc["rules"]),
                             hint="send these rules: lines back to the tester (Acceptance mode), then record the review again")
+    if doc.get("approved"):                        # #1512: a build never changes an approved spec's criteria
+        raise PlatformError("the build changed approved criteria, so the acceptance tests cannot freeze:\n  "
+                            + "\n  ".join(doc["approved"]),
+                            hint="undo those edits as each line says; a criterion change needs `/component:spec --amend` "
+                                 "and the user's approval, never the build")
     if not doc["command"]:
         return
     refusal = PlatformError("the red check has not passed on the current acceptance tests",

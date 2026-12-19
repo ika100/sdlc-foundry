@@ -362,9 +362,18 @@ def _cluster_facts(ctx: str) -> tuple[dict | None, str]:
 def _expected_operators(repo: Path, release: str, repo_release: str) -> dict:
     """The operator versions of a cluster's release: the platform's table, or the kept renderer's when the cluster is behind."""
     if release == repo_release:
-        return _operators()
+        return _with_lgtm(_operators(), _lgtm_operator())
     kept = repo / ".platform" / "releases" / release / "system_render.py"
-    return _load_module("cplat_doctor_kept_render", kept).OPERATORS
+    mod = _load_module("cplat_doctor_kept_render", kept)
+    return _with_lgtm(mod.OPERATORS, _lgtm_entry(getattr(mod, "LGTM_IMAGE", None)))
+
+
+def _with_lgtm(table: dict, lgtm: dict | None) -> dict:
+    """AC-246.1: a cluster repo may list `lgtm`, which is no chart of the versions table: add its row (none without an LGTM image)."""
+    out = dict(table)
+    if lgtm:
+        out["lgtm"] = lgtm
+    return out
 
 
 def _cluster_operator_rows(c: dict, table: dict, ctx: str, bootstrap: str) -> list[dict]:
@@ -514,7 +523,7 @@ def check_cluster(repo: Path, contexts: dict[str, str] | None = None) -> list[di
         data = yaml.safe_load((repo / "cluster.yaml").read_text()) or {}
         operators = [o for o in (data.get("operators") or []) if isinstance(o, str)]   # an external mapping gets no row (spec 233)
         systems = [str(s) for s in (data.get("systems") or {})]
-        table = _operators()
+        table = _with_lgtm(_operators(), _lgtm_operator())
         for o in operators:
             table[o]
     except (OSError, ValueError, AttributeError, KeyError, TypeError, yaml.YAMLError):
@@ -676,7 +685,14 @@ def _lgtm_operator() -> dict:
     spec = importlib.util.spec_from_file_location("cplat_doctor_render", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    tag = mod.LGTM_IMAGE.split("@")[0].rsplit(":", 1)[-1]
+    return _lgtm_entry(mod.LGTM_IMAGE)
+
+
+def _lgtm_entry(image: str | None) -> dict | None:
+    """The versions-table entry of LGTM's pinned image (its tag), or None without an image."""
+    if not image:
+        return None
+    tag = image.split("@")[0].rsplit(":", 1)[-1]
     return {"chart": "lgtm", "chart_version": tag, "operator_version": tag, "selector": "app=lgtm", "crds": {}}
 
 

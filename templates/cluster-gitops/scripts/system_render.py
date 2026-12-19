@@ -4668,20 +4668,30 @@ def property_operators(system: dict, owned: dict) -> set[str]:
             needed.add("external-secrets")
         if cfg["policy"][env] != "Off":
             needed.add("kyverno")
-        if (cfg["observability"].get(env) or {}).get("ui") == "lgtm":
+        if needs_lgtm(cfg, env):
             needed.add("lgtm")
     return needed
 
 
-def lgtm_application(repo: str, server: str) -> dict:
-    """The dev Grafana stack as an Argo CD application over plain manifests in operators/lgtm/ (not a chart; no finalizer)."""
+def needs_lgtm(cfg: dict, env: str) -> bool:
+    """True when environments.<env>.observability.ui is lgtm (cfg = load_system(...)["cfg"]); the one rule for "this environment needs LGTM"."""
+    return (cfg["observability"].get(env) or {}).get("ui") == "lgtm"
+
+
+def lgtm_version() -> str:
+    """The tag of the pinned LGTM image, e.g. 0.35.0."""
+    return LGTM_IMAGE.split("@")[0].rsplit(":", 1)[-1]
+
+
+def lgtm_application(repo: str, server: str, path: str = "operators/lgtm") -> dict:
+    """The dev Grafana stack as an Argo CD application over plain manifests in `path` (default operators/lgtm/; not a chart; no finalizer)."""
     return {
         "apiVersion": "argoproj.io/v1alpha1", "kind": "Application",
         "metadata": {"name": "operator-lgtm", "namespace": "argocd",
                      "labels": {"app.kubernetes.io/managed-by": "gitops-app", "app.kubernetes.io/component": "operator"},
                      # #508: like every operator application (#307), the diff compares what the server-side apply would write
                      "annotations": {"argocd.argoproj.io/compare-options": "ServerSideDiff=true"}},
-        "spec": {"project": "default", "source": {"repoURL": repo, "targetRevision": "main", "path": "operators/lgtm"},
+        "spec": {"project": "default", "source": {"repoURL": repo, "targetRevision": "main", "path": path},
                  "destination": {"server": server, "namespace": "observability"},
                  "syncPolicy": {"automated": {"prune": True, "selfHeal": True}, "syncOptions": ["CreateNamespace=true", "ServerSideApply=true"]}}}
 

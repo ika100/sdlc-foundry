@@ -5,7 +5,7 @@
 
 A title edit or a label change starts a `ci` run that re-checks only what reads the title, body or labels; every other
 job is skipped (the job named MARKER_JOB among them). This script waits for the newest full run of the same workflow on
-HEAD_SHA (one that ran MARKER_JOB and was not cancelled) to complete, then fails when one of its jobs failed, apart from
+HEAD_SHA (one not named as a meta run, that ran MARKER_JOB and was not cancelled) to complete, then fails when one of its jobs failed, apart from
 the jobs this run re-checks itself (OWN_JOBS: comma-separated name prefixes). It never reports success while that run
 is red or unfinished, and never fails only because this run skipped the heavy jobs.
 """
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -20,6 +21,7 @@ import time
 RED = {"failure", "cancelled", "timed_out", "startup_failure", "action_required"}
 POLL = 30            # seconds between two looks at the runs
 NO_RUN_GRACE = 600   # seconds to wait for the full run to be listed before failing
+META_TITLE = re.compile(r"meta \((edited|labeled|unlabeled)\): ")   # the run-name of a meta run in ci.yml (#1482)
 
 
 def api(path: str) -> list | dict:
@@ -46,10 +48,16 @@ def is_meta(run_jobs: list[dict], marker: str) -> bool:
     return any(j["name"] == marker and j.get("conclusion") == "skipped" for j in run_jobs)
 
 
+def named_meta(run: dict) -> bool:
+    """The run's name marks it as a meta run; known from the moment it is queued (#1482: a queued meta run of the
+    same commit is never the full run, and waiting on it waits on a run that waits for this one)."""
+    return bool(META_TITLE.match(run.get("display_title") or ""))
+
+
 def full_run(candidates: list[dict], jobs_of, marker: str) -> tuple[dict | None, list[dict]]:
     """The newest full run that was not cancelled, and its jobs; (None, []) when there is none."""
     for r in candidates:
-        if r.get("conclusion") == "cancelled":
+        if r.get("conclusion") == "cancelled" or named_meta(r):
             continue
         rj = jobs_of(r["id"])
         if not is_meta(rj, marker):

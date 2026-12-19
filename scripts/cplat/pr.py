@@ -153,6 +153,8 @@ def _watch(repo: Path, url: str, merge: bool, timeout: float, interval: float, q
                 return _red(repo, url, watch, settled.cs, settled.failed, run_id)
     except land_merge.Unresolvable as e:
         raise land_merge.Unresolvable(str(e), hint="a conflict with main is a human decision") from e
+    except land_merge.AlreadyMerged as e:    # #1488: merged on GitHub while its checks ran
+        return True, [f"{url} is already merged", *land_merge.cleanup(repo, url, run)], {"result": "merged"}
     return True, lines, {"result": "merged" if merge else "green"}
 
 

@@ -1,0 +1,35 @@
+# Verification — 246 The cluster repo installs LGTM and checks who needs it
+
+**Result:** pass
+**Commit:** 0acc3482 · **Base:** d53f7336 (246 work judged from 61e6b71f, the start of the build) · **Trace:** 7/7 criteria named by tests
+
+| Criterion | Verdict | Tests | Implementation | Notes |
+|---|---|---|---|---|
+| AC-246.1 | met | `tests/cplat/test_246_cluster_lgtm.py::test_ac_246_1_a_listed_lgtm_renders_one_application_in_the_operators_root`, `::test_ac_246_1_the_manifests_are_the_system_renders_stack`, `::test_ac_246_1_names_match_a_system_repos_application_so_a_takeover_happens_in_place`, `::test_ac_246_1_the_kustomization_names_the_application_not_the_subfolder`, `::test_ac_246_1_an_exception_lists_lgtm_for_one_cluster_only`, `::test_ac_246_1_an_exception_may_turn_a_shared_lgtm_off`, `::test_ac_246_1_without_lgtm_no_application_and_no_file`, `::test_ac_246_1_the_unknown_operator_error_lists_lgtm_among_the_allowed_names`, `::test_ac_246_1_an_unknown_exception_error_lists_lgtm_too`; `tests/cplat/test_doctor_cluster_lgtm.py` (doctor rows, `cluster new --operators lgtm`) | `templates/cluster-gitops/scripts/render.py:41` (`OPERATOR_NAMES`), `:131`, `:276`, `:409-415`; `templates/gitops-app/scripts/render.py` `lgtm_application(..., path)` (copied to `system_render.py`); `scripts/cplat/doctor.py:365-376`, `:526`, `:691-696`; `scripts/cplat/clusterrepo.py:92` | Tests assert exactly one `operator-lgtm` in `argocd`, no finalizer, path under the operators root, Deployment/Service `lgtm` in `observability` with the pinned image, OTLP HTTP 4318, HTTPRoute `grafana` for `grafana.localhost` on `DEFAULT_GATEWAY`, names equal to the system render's, no file without `lgtm`, and the allowed list incl. `lgtm` |
+| AC-246.2 | met | `test_246_cluster_lgtm.py::test_ac_246_2_crds_never_lists_lgtm`, `::test_ac_246_2_bootstrap_applies_the_roots_and_waits_for_no_lgtm_crd`, `::test_ac_246_2_bootstrap_with_only_lgtm_waits_for_no_crd_at_all`, `::test_ac_246_2_cluster_up_installs_no_lgtm_of_its_own_argo_cd_does_through_operator_lgtm` | `templates/cluster-gitops/scripts/render.py:881-888` (`--crds` skips CRD-less names); `render.py:403` (operators root, non-recursive directory source); `cluster-up.sh:34` (`WITH_LGTM=0`, unchanged) | Proven with the stubbed kubectl the bootstrap tests of spec 201 use: both roots applied, no LGTM CRD awaited, the one Deployment reaches the cluster only through `operator-lgtm`. No live-cluster run in this suite; the Argo CD sync itself is the platform's existing operator path |
+| AC-246.3 | met | `test_246_cluster_lgtm.py::test_ac_246_3_an_environment_with_ui_lgtm_on_a_cluster_without_it_fails`, `::test_ac_246_3_one_line_per_environment_that_asks_for_it`, `::test_ac_246_3_with_clusters_the_line_names_the_cluster` | `templates/cluster-gitops/scripts/check.py:87-88` (`needs()` adds `lgtm` via `sr.needs_lgtm`) and the existing per-cluster error formats | Exit 1 and the exact lines of both formats asserted |
+| AC-246.4 | met | `::test_ac_246_4_only_environments_with_ui_lgtm_need_it`, `::test_ac_246_4_an_environment_without_an_observability_block_needs_nothing`, `::test_ac_246_4_a_cluster_that_lists_lgtm_is_accepted_and_the_ok_line_names_it`, `::test_ac_246_4_each_environment_is_checked_against_the_cluster_that_runs_it` | `templates/gitops-app/scripts/render.py` `needs_lgtm` (one rule, used by `property_operators` and by `check.py:87`) | `ui: none`, `exportTo` and no block need nothing; per-cluster check with `lgtm` on dev/local and `exportTo` on prod/home passes; `OK: ... needs: lgtm` asserted |
+| AC-246.5 | met | `::test_ac_246_5_an_external_lgtm_renders_nothing`, `::test_ac_246_5_an_exception_declares_lgtm_external_on_that_cluster_only`, `::test_ac_246_5_check_counts_an_external_lgtm_as_provided`, `::test_ac_246_5_a_patch_difference_warns_and_exits_0`, `::test_ac_246_5_a_minor_or_major_difference_is_an_error_and_exits_1`, `::test_ac_246_5_bootstrap_changes_nothing_and_checks_no_crd_for_an_external_lgtm`, `::test_ac_246_5_crds_never_lists_an_external_lgtm` | `check.py:218-229` (`load_kept`, `kept_lgtm_pin`), `check.py:243-246` (pin = `sr.lgtm_version()`); `render.py:885-888` | Equal: no line; patch: `WARNING:` exit 0; minor/major: `ERROR:` exit 1; bootstrap issues no mutating kubectl call and no CRD lookup for `lgtm` |
+| AC-246.6 | met | `::test_ac_246_6_a_cluster_without_lgtm_renders_no_lgtm_file`, `::test_ac_246_6_check_prints_what_it_printed_before_for_a_system_without_ui_lgtm`, `::test_ac_246_6_a_system_with_property_operators_install_still_renders_its_own_lgtm`, `::test_ac_246_6_the_system_renders_lgtm_application_keeps_its_default_path`; existing `test_cluster_125_render.py`, `test_201_render.py`, `test_cluster_233_external.py` pass with only the allowed-names helper changed | `render.py:413-414` (non-`lgtm` path unchanged); system renderer change is a pure refactor (`needs_lgtm`, default `path`); `bootstrap.sh`, `cluster-up.sh` not in the diff | Guard holds: no `lgtm` text in a tree without it, check output unchanged, scripts unchanged |
+| AC-246.7 | met | `::test_ac_246_7_the_template_comment_lists_lgtm_among_the_allowed_names`, `::test_ac_246_7_the_guide_no_longer_says_a_cluster_repo_never_installs_lgtm`, `::test_ac_246_7_the_guide_says_how_to_list_declare_external_and_who_needs_lgtm`, `::test_ac_246_7_the_guide_says_how_to_replace_an_lgtm_extra_with_the_listed_operator`, `::test_ac_246_7_the_guide_warns_about_grafana_behind_the_gateway_and_advises_external` | `templates/cluster-gitops/cluster.yaml.jinja:18`; `docs/CLUSTERS.md:32-34`, `:100` | Old sentence gone; listing, external form, who needs it, extra replacement steps and the Grafana/Host-header warning present |
+
+## Non-goals
+
+No `/system:new` change, no `observability:` block in `cluster.yaml`, no storage/dashboards/HA for LGTM, no automatic move of an LGTM extra, no change to how a system repo installs LGTM (only a behaviour-preserving refactor), no change to the template's header, footer or navigation. ✔
+
+## Deviations from the plan
+
+- `tests/cplat/test_246_cluster_lgtm.py` is in no task's `files`: the acceptance test file written and frozen before the build; acceptable.
+- `tests/cplat/test_227_delivery.py` loses `test_ac_227_8_the_lgtm_sentence_says_a_platform_operator`: planned in t5; it pinned the sentence this spec removes (spec notes: not an active criterion); acceptable.
+- Design's kept-renderer error line (`render.py:693-699`) has no test of its own; it is not a criterion; acceptable.
+- All tasks `done: true`; t4 depends on t2 per the user's recorded answer. No `ux.md`.
+
+## Contract
+
+Matches `design.md`: allowed list `sorted([*OPERATORS, "lgtm"])`, tree paths `<tree>/operators/lgtm.yaml` and `<tree>/operators/lgtm/`, `--crds` skips `lgtm`, check lines and external version rule, doctor row and `cluster new --operators lgtm`. ✔
+
+Departure: `## Suppressions`, `## Tightened`, `## Deferred` and `## Unresolved test-review findings` sections omitted because all four inputs were `none`.
+
+## Mutation check (report only)
+
+Skipped: no mutation check for shape platform yet.

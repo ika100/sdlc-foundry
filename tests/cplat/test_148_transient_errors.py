@@ -70,7 +70,9 @@ def test_a_call_safe_to_repeat_runs_again_after_a_reset_or_5xx_ac_148_1(scripted
     assert core.run(cmd).returncode == 0 and len(scripted.calls) == 2
 
 
-@pytest.mark.parametrize("cmd", [["gh", "pr", "merge", "5"], ["gh", "pr", "create", "--title", "t"], ["gh", "issue", "comment", "3"],
+# `gh pr create` is no longer among them: it runs again after it looked up the PR a refused try may have made (journey 50,
+# tests/cplat/test_pr_create_retry.py)
+@pytest.mark.parametrize("cmd", [["gh", "pr", "merge", "5"], ["gh", "issue", "comment", "3"],
                                  ["gh", "api", "-X", "POST", "repos/acme/x/issues"], ["gh", "api", "repos/acme/x/issues", "-f", "t=x"]])
 @pytest.mark.parametrize("stderr", [RESET, HTTP_502])
 def test_a_write_that_may_have_reached_github_fails_at_once_ac_148_1(scripted, cmd, stderr):  # AC-148.1

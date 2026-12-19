@@ -6,6 +6,108 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.42.1] - 2026-12-18
+
+### Fixed
+
+**A person's answer given with `cplat dispatch answer` now lets the resumed unit defer the frozen test fix it approved (#1505).** The answer was written only into the spec's Assumptions and the unit file, while `cplat spec test-diff --defer` looks for it in the resumed ship run, so an approved fix was still refused with "no answer names this file". The dispatcher now starts the answered unit with the person's answer, the resumed ship records it, and the defer check accepts the file the stop named; a file the stop did not name is still refused, and a unit never inherits an answer from the dispatcher's own environment.
+Caused by: #1381
+
+**The red check of a later spec judges only its own tests, and a build can no longer change an approved spec's criteria (#1512).** On the first build of API spec 002 in journey 50, 16 unchanged, passing tests of the built spec 001 shared `tests/test_tasks.py` with 002's new tests; the red check judged them as wrong passes, the freeze gate refused, and the build "fixed" it by adding a `(guard)` criterion to the approved spec 002 and retagging spec 001's tests to it, which broke spec 001's trace. Now a first build judges each test by its own criteria: a test that names only another spec's criteria, or names none and is unchanged since the branch's fork point, prints `passes (not judged: no criterion of <spec>)` (a failing one is a `regression`). `cplat component build tests <id> --red` prints, `cplat component build reviewed` and `cplat component ship pr` refuse, when an approved spec's active criteria differ from the fork point without a new `approved` Changelog bullet (added, changed, removed, a `(guard)` mark), or when a changed test file leaves another spec's criterion named by no test.
+Caused by: #1275
+
+**A system ship no longer answers a stop that only the person can settle, never answers the same stop twice, and a repo no longer lands a branch that takes the last test from a criterion of a built spec (#1513).** The driver resumed a repo with the suggested answer to a frozen-test approval (`cplat spec test-diff --approve`) ten times in 17 minutes; every repo session refused it, and the repo then merged with an earlier spec untraced. A stop that names a person-only step (a test-diff approval, a spec approval or amendment, a refused `--defer` no answer can let through) is now held for the person, and the coordinator asks once. A stop that comes back after an answer is held too. A refused `--defer` suggests an answer only when one can let the file through. `cplat component ship land` escalates instead of merging when the branch leaves a criterion of a built spec without a test that `origin/main` still has.
+Caused by: #1009, #1381
+
+**The red check calls a missing repo module failed in a fixture, and a keyword the repo's code does not take yet, missing behaviour (#1515).** Spec 254's tests load their module with a helper that calls `pytest.fail("… does not exist yet")` on the `ModuleNotFoundError`, inside a fixture; `cplat quiet test-fast --red` recorded only the `Failed` and labelled every failure in pytest's setup phase `test error`. The injected plugin now records the import error a failure was raised from (unless `raise … from None` hides it), so a missing own module is missing behaviour in setup as in the test, and a missing third-party package stays a missing dependency. A `TypeError: f() got an unexpected keyword argument` where `f` is the repo's own non-test code is missing behaviour too; the same error on a test helper, a broken fixture and a typo in the test stay `test error`. The web (vitest) red check was not affected: it labels every failed test missing behaviour.
+Caused by: unknown
+
+**A detached `cplat` wait under `cplat headless` no longer dies with its caller at the Bash limit (#1516).** A unit's `cplat component ship land` ran the local CI (16 min) and re-read the CodeQL alerts; Claude Code moved the call to the background at 10 minutes and stopped it 10 minutes later, which killed the detached land too, so its result was lost. Now the caller leaves after 9 minutes with `TIMEOUT: … still runs detached … run the same command again` (exit 2); the detached wait runs on, the same command follows it or prints its result once it ended, and the next session is told its result as before.
+Caused by: #781
+
+**A coder treats a refused Bash command as that one command refused, not as a reason to stop (#1517).** A dispatcher unit runs `claude -p --permission-mode acceptEdits`, which refuses commands outside the run allowlist (heredocs, brace expansion, `git -C`, `sed` pipelines); in spec 248 one coder met a few refusals, reported "every Bash call denied" and stopped, while the next coders worked around the same refusals. The coder prompts of `svc`, `svc-go`, `svc-java`, `svc-ts`, `svc-dotnet` and `web` now say a refused Bash call blocks that one command: use Read, Grep, Edit or a plain command, never stop or escalate. Update the plugins (`/plugin marketplace update`).
+Caused by: unknown
+
+**An answer given with `cplat dispatch answer` no longer sends a spec approved on the unit branch back to draft (#1523).** The answer compared the spec's criteria with those on `origin/main`, so a spec amended and approved on its unit branch but not landed yet went back to approval on every answer, and the approval never stuck. The answer now compares with the spec as it was before the answer (the worktree's HEAD, or the file when it holds a `cplat spec approve` not committed yet), keeps the status when no criterion changed and commits the approval with the answer; an answer that changes a criterion still goes back to draft.
+Caused by: #823
+
+**`cplat` tries a `gh pr create` again when GitHub answers with a 5xx or the network drops (#1524).** In journey 50 GitHub refused every PR creation with HTTP 500 for about 7 minutes and the person had to reply three times. Now the create runs again for up to 10 minutes (one line per wait), and before each new try cplat looks up the open PR of the head branch and uses it, since a refused create may have made it. A 4xx stays final.
+Caused by: none
+
+## [5.42.0] - 2026-12-17
+
+### Added
+
+**`cplat system new` and `cplat component new` say how long each step took (#1507).** Journey 49's `system new` ran 3.0 min against 35 s the journey before, and nothing in its output showed which step was slow. Each repo's line now ends in `took 104 s (slowest: devbox install 97 s, git push 4 s, protecting main 1 s)`, with the copier render and each template task (such as `devbox install`) timed apart, `system new` adds one `all: took … s (slowest: …)` line over every repo and the compose step, and `--json` carries every step with its seconds under `timings`.
+
+### Fixed
+
+**The coordinator answers a sentence with no new target from the state, starts no step it only offered, and no order to take suggested answers approves a spec (#1501).** In journey 49, "build it and get it running in dev" came after spec 001 already ran in dev; the coordinator read it as the database it had only offered in its last report, wrote a system spec for it, asked "Dev data" and "Approve" in one question, took the suggested answers under the person's order for repo-spec questions, approved and landed the spec and started the planner. Now `/system:spec` and `/component:spec` stop on a feature the person did not name and answer from the state, ask the approval in a question of its own, and their approval rule says an order to take suggested answers never approves a spec; the gitops-app `CLAUDE.md` has a section "Do what the sentence names" with the same rules. Approval stays a prose rule: no tool can tell a suggested answer from the person's own words. Update the plugins (`/plugin marketplace update`) and run `/platform:update` in a gitops-app repo.
+Caused by: unknown
+
+## [5.41.2] - 2026-12-16
+
+### Fixed
+
+**`cplat pr wait --merge` ends as merged when GitHub merged the pull request during the wait (#1488).** A pull request that
+GitHub's auto-merge (or a person) merged while its checks ran was behind `main` by its own squash commit, so the wait merged
+`main` into the merged branch, pushed it and failed with "GitHub does not show the pushed head … run the land again". The land now
+reads the pull request's state before it updates or merges the branch: a merged pull request ends the wait as merged (exit 0, with
+its merge commit), and nothing is pushed to its branch.
+Caused by: unknown
+
+**`cplat system wait` waits out Argo CD's health error on a new CloudNativePG `Cluster` that has no status yet (#1489).** Right
+after the first sync, Argo CD's health check for the `Cluster` failed with the `ComparisonError` "attempt to index a non-table
+object(nil) with key 'phaseReason'" until the operator wrote the status, and the wait ended `RED:` at once. A health-script error
+on a resource without a status now waits like `Progressing` and turns `RED:` only if it lasts five minutes (or until the timeout,
+when that comes first); every other `ComparisonError` without a network cause is still `RED:` at once.
+Caused by: unknown
+
+**The red check runs on the website and on every Go, Java, .NET and TypeScript repo, not only on pytest (#1490).** `cplat component build tests <spec> --red` printed `none: test-fast does not run pytest` there, so the new acceptance tests were never proven to fail before the code. It now prints `cplat quiet test-fast --red -- <files>` wherever test-fast hands vitest, go, maven or dotnet to `scripts/gate.sh`; the run selects the files the runner's way, reads its report (vitest JSON, go `-v` lines, surefire XML, dotnet console lines), classes each test (`missing behaviour`, `passes`, `test error`; a test that does not build because a module or symbol is missing is `missing behaviour`) and writes the same record, so the tests freeze only after a passing red check there too. No template change: existing repos get it without `/platform:update`.
+Caused by: unknown
+
+**`cplat component ship land` lists the open code-scanning alerts of a PR whose CodeQL check is red (#1493).** GitHub lists a new analysis's alerts by PR only some time after the check turns red, so land said "no open alert on the PR" and the ship escalated without naming the alerts. Land now reads the alerts by `pr=<n>` again for up to three minutes, marks each alert whose rule and path are open on main too, falls back to the check run's annotations (path, line, message) when GitHub still lists none, and tells the session to restructure the code, commit, push and land again, never to dismiss an alert. Unit sessions still cannot call the code-scanning API; cplat reads it for them.
+Caused by: unknown
+
+**An unattended unit can move files with `git mv` and create directories with `mkdir` (#1494).** The run allowlist of headless ship and build sessions had `git rm` and `git add` but neither `git mv` nor `mkdir`, so a plan task that moves a file stopped at "requires approval" and the unit escalated. The allowlist now has `git mv` and `mkdir`; `git mv -f`/`--force` and a `mkdir` of an absolute path, a home path, a path with `..` or a variable stay refused, so a unit moves and creates paths only inside its worktree.
+Caused by: unknown
+
+## [5.41.1] - 2026-12-15
+
+### Fixed
+
+**A docker job that fails only while writing the GitHub Actions cache no longer stops a merge (#1480).** The service and website templates' docker jobs export the build cache with `ignore-error=true`, so a failed cache write (`error writing layer blob: not_found`) leaves the built image green; run `/platform:update` to get it. `cplat pr wait` counts such a failure as transient and reruns the job once, also in repos not yet updated. `cplat next` asks a GitHub source that failed or did not answer within 20 s once more before it leaves its items out, so a red release follow-up PR is not missed on a flaky network.
+Caused by: unknown
+
+**Two quick PR edits no longer deadlock the platform CI (#1482).** Two `edited` (or label) events on the same head
+started two meta runs in one concurrency group: the second waited behind the first, and the first one's ci-success took
+that pending run with no jobs for the commit's full run and waited on it until its 150-minute timeout. A meta run is now
+named `meta (<action>): <title>` from the moment it is queued, and `scripts/ci-meta-success.py` never takes a run so
+named for the full run; a newer meta run also cancels the older one of its commit (its ci-success still finishes, and
+`cplat pr wait` counts the newest run that was not cancelled).
+Caused by: #1474
+
+## [5.41.0] - 2026-12-14
+
+### Added
+
+**A cluster repo can install LGTM and checks which systems need it (#246).** `lgtm` is now an allowed name in `operators` of `cluster.yaml` and in the per-cluster exception file; render writes `operators/lgtm.yaml` and its manifests, or nothing when it is declared external. `devbox run check` fails when a registered system has an environment with `observability: {ui: lgtm}` on a cluster that neither lists nor declares `lgtm`. Anyone who reaches the cluster's Gateway with the Host header `grafana.localhost` reaches Grafana, so declare LGTM external on a shared or public cluster. **Action:** update the plugins (`/plugin marketplace update`); the `cluster` plugin is now 1.9.0. To replace an LGTM extra, see [the cluster guide](CLUSTERS.md#extras).
+
+### Changed
+
+**A plan whose tasks can only run in order is built in one session (spec 253).** An unattended ship or build started one headless session per plan task, each with its own cold start and briefing, even when the tasks had to run one after another: in journeys 45 and 46 the second of two dependent tasks took 2.7–3.0 minutes for 0.9 minutes of coder work. Now a plan of at most 2 tasks, or a chain of tasks none of which is `parallel_safe`, is one unit `task:<id>,<id>` whose session builds the tasks in order, marking each done in a commit, so a later session (also after an escalation) starts at the first open task. Plans with independent tasks keep their `task:` and `batch:` units ([spec](specs/253-one-session-per-task-chain/spec.md)). Update the plugins (`/plugin marketplace update`).
+
+### Fixed
+
+**A label or title change no longer runs the full platform CI a second time on the same commit (#1469).** Opening a PR with `no-spec` fires `opened` and `labeled`, and since #1456 both ran every job, so the cplat shards and template smokes (Java among them, with its Maven Central 429s) ran twice. An `edited`, `labeled` or `unlabeled` run now re-checks only spec-required and the PR title; its ci-success waits for the full run of the commit and fails when one of that run's jobs failed. `cplat pr wait` takes a check the newer run skipped from the older full run, reruns that run's transient failure, and then reruns the label run's ci-success that judged it.
+Caused by: #1456
+
+**A dev or staging pin PR runs CI once (#1470).** On a gitops repo whose `main` requires status checks (every public system), `pin-dev` and `pin-staging` ran CI three times per pin PR: their own CI run, then a refused merge, a dispatched CI run on the pin branch and the approved held PR runs. The pin job now reads `main`'s required checks (branch protection or a ruleset); when there are some, it skips its own CI, starts the PR's checks once right after opening the PR (approving the held runs on a public repo, dispatching `ci.yml` on a private one), waits for exactly those checks and merges; a failed check leaves the PR open with a comment as before. A repo without required checks still runs CI in the workflow and merges. **Action:** run `/platform:update` in each gitops repo.
+Caused by: #376
+
+**Three small retries at every journey's spec and ship steps are gone (#1471).** `cplat spec priority --propose` refused the reason the coordinator passes (`normal feature`, `normal feature: <detail>`) and wanted exactly `P1: normal bug or feature`; it now takes the bare phrase, or a lead-in whose words belong to one phrase of the level, and stores the canonical `<P>: <phrase>` (a phrase of another level is still refused). The hand-over at the end of `/component:ship` and `/system:ship` now runs `cplat next --json --until dev`: the request went to dev, so a staging or prod promotion or a release is no longer asked there and shows as a `next:` line under the screen (`/platform:next` still asks it). `cplat platform runs agent <role>` (a role where the subcommand goes, as in `agent reviewer --model-id sonnet`) records like `agent spawned <role>` instead of a malformed call that marked the run's agent metrics incomplete. Update the plugins (`/plugin marketplace update`).
+Caused by: none
+
 ## [5.40.4] - 2026-12-14
 
 ### Fixed

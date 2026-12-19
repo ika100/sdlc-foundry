@@ -15,7 +15,7 @@ server: {{ server }}
 org: {{ github_org }}
 
 # Cluster-level operators to install, in this order. The allowed names are the operators of the platform's versions table
-# (cloudnative-pg, external-secrets, kyverno, seaweedfs). `devbox run check` tells you which ones the registered systems need.
+# (cloudnative-pg, external-secrets, kyverno, seaweedfs) plus lgtm. `devbox run check` tells you which ones the registered systems need.
 # An operator you run outside this repo is listed as `- <op>: {external: "<x.y.z>"}` (quote the version): render writes nothing for it.
 operators: [{{ operators | replace(',', ', ') }}]
 

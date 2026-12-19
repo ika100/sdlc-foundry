@@ -67,7 +67,7 @@ def test_a_repo_whose_test_fast_is_no_pytest_prints_none_ac_205_6(tmp_path, caps
     (root / "devbox.json").write_text(json.dumps({"shell": {"scripts": {"test-fast": "go test ./..."}}}))
     rc, out, err = build_tests(capsys, root, "--red")
     assert rc == 0, err
-    assert out == "none: test-fast does not run pytest\n"
+    assert out.startswith("none: test-fast runs no test runner the red check reads")
 
 
 def test_a_spec_without_files_test_fast_runs_prints_none_ac_205_6(tmp_path, capsys):  # AC-205.6
