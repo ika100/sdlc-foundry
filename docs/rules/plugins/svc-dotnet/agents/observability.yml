@@ -17,7 +17,7 @@ rules:
   hard: gitops-owns-the-cluster
   source: ADR-017
 - id: R6
-  text: Do not provision Prometheus, Grafana or collectors, because the system owns monitoring infrastructure; write application code and PrometheusRule manifests.
+  text: Do not provision Prometheus, Grafana or collectors, because the system owns monitoring infrastructure.
   class: practice
 - id: R7
   text: never file an issue without the user's OK, because the platform repository is public; a `platform` escalation is the one issue the platform files itself (ADR-033).

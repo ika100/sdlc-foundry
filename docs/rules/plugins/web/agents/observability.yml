@@ -20,7 +20,7 @@ rules:
     reason: reading endpoints and thresholds from env already excludes hardcoding them
     benchmark_runs: [20261110T000411Z-cc03e09e, 20261110T000533Z-a616f78e]
   - id: R6
-    text: "Do not provision Prometheus, Grafana or collectors, because the system owns monitoring infrastructure; write application code and PrometheusRule manifests."
+    text: "Do not provision Prometheus, Grafana or collectors, because the system owns monitoring infrastructure."
     class: practice
   - id: R7
     text: "never file an issue without the user's OK, because the platform repository is public; a `platform` escalation is the one issue the platform files itself (ADR-033)"
