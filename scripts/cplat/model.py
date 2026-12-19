@@ -163,6 +163,7 @@ class Component:
     provides: tuple[str, ...] = ()
     consumes: tuple[str, ...] = ()
     libraries: tuple[str, ...] = ()
+    schedule: str | None = None  # spec 258: the cron schedule; None = a Deployment
 
 
 @dataclass(frozen=True)
@@ -196,6 +197,8 @@ class Instance:
     secrets: tuple[InstanceSecret, ...] = ()
     autonomy: dict = field(default_factory=dict, compare=False)  # spec 124: {"max", "effective"}
     scale: dict | None = None  # effective {"min", "max", "on"} (spec 120); replicas is None when set
+    schedule: str | None = None  # spec 258: effective cron schedule of a scheduled component
+    suspended: bool = False  # spec 258: the instance's `suspend` is true (scheduled components only)
     observed: dict = field(default_factory=dict, compare=False, repr=False)
     _pins: Pins | None = field(default=None, compare=False, repr=False)
     _tag: object = field(default=_UNSET, compare=False, repr=False)
@@ -262,6 +265,13 @@ class Model:
 
     def instances_in(self, env: str) -> list[Instance]:
         return [i for i in self.instances if i.environment == env]
+
+    def no_url_reason(self, component: str) -> str | None:
+        """Why a component has no URL to smoke-test by design (spec 258), else None. Spec 259 adds "worker"."""
+        c = self.component(component)
+        if c and c.schedule:
+            return "scheduled"
+        return None
 
     def resource_instances_of(self, resource: str) -> list[ResourceInstance]:
         return [r for r in self.resource_instances if r.resource == resource]
@@ -559,6 +569,7 @@ def _component(name: str, entry: dict, shapes: list[dict], resources: set[str], 
         environments=envs, promotion_staging=_str_or_none(staging.get("promote")) if staging.get("promote") else None,
         secrets=tuple(_secret_of(s) for s in _secret_entries(entry)), secret_refs=_names(entry.get("secretRefs")),
         provides=_names(entry.get("provides")), consumes=_names(entry.get("consumes")),
+        schedule=entry["schedule"] if isinstance(entry.get("schedule"), str) and entry["schedule"] else None,
     ), warns
 
 
@@ -725,13 +736,17 @@ def build(doc: dict | None, system: str, *, pins: Pins | None = None, shapes: li
             ext = c.external
             scale = _effective_scale(entry, idoc)
             overrides = {str(s["name"]): s for s in _secret_entries(idoc)}
+            sched = None
+            if c.schedule:
+                sched = idoc["schedule"] if isinstance(idoc.get("schedule"), str) and idoc["schedule"] else c.schedule
             instances.append(Instance(
                 component=c.name, environment=env, image=c.image, replicas=None if scale else _replicas(entry, idoc), scale=scale,
                 namespace=ext.namespace_in(env, system) if ext else f"{system}-{env}",
                 argo_application=f"{c.name}-{env}", exposed=bool(c.expose and e.host), _rule=(system, c, e),
                 staging_promotion=c.promotion_staging or by_env["staging"].promotion,
                 secrets=_instance_secrets(system, c, env, overrides), _pins=pins,
-                autonomy=_instance_autonomy(e.autonomy, idoc)))
+                autonomy=_instance_autonomy(e.autonomy, idoc),
+                schedule=sched, suspended=bool(c.schedule) and idoc.get("suspend") is True))
 
     for e in envs:
         if any(i.environment == e.name and i.scale and ("consumes" in i.scale["on"] or "cache" in i.scale["on"]) for i in instances):
