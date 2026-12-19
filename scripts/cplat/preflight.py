@@ -46,6 +46,13 @@ GH_RUN_VIEW = ("Bash(gh run view * --log-failed)", "Bash(gh run view * --log-fai
 
 
 MOVE_RULES = ("Bash(git mv *)", "Bash(mkdir *)")   # #1494: a plan task moves files; the force and outside forms are refused
+GIT_C_READS = ("status", "diff", "log", "show")      # #1531: subagents read the unit's worktree as `git -C <path> …`
+
+
+def worktree_read_rules(worktree: Path) -> list[str]:
+    """`git -C <worktree> status|diff|log|show` for this unit's own worktree, exactly that path (#1531); no write."""
+    w = Path(worktree).as_posix()
+    return [r for sub in GIT_C_READS for r in (f"Bash(git -C {w} {sub})", f"Bash(git -C {w} {sub} *)")]
 
 
 def ci_log_dir(repo: Path) -> Path:
@@ -63,7 +70,8 @@ def log_dir_rule(path: Path) -> str:
         return f"Read(/{path.as_posix()}/**)"
 
 
-def run_allowlist(command: str, branches: list[str], log_dirs: tuple[Path, ...] | list[Path] = ()) -> list[str]:
+def run_allowlist(command: str, branches: list[str], log_dirs: tuple[Path, ...] | list[Path] = (),
+                  worktree: Path | None = None) -> list[str]:
     rules: list[str] = []
     for b in branches:
         rules += [f"Bash(git switch {b})", f"Bash(git switch -c {b})"]
@@ -80,6 +88,8 @@ def run_allowlist(command: str, branches: list[str], log_dirs: tuple[Path, ...] 
     if command in LAND_COMMANDS and log_dirs:       # the tests read `before` (no log dirs) as the plain land list
         rules += [log_dir_rule(d) for d in log_dirs]
         rules += GH_RUN_VIEW
+    if worktree is not None:
+        rules += worktree_read_rules(worktree)
     return list(dict.fromkeys(rules))
 
 

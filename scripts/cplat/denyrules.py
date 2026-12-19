@@ -22,6 +22,7 @@ def refused_rules(default_branch: str) -> list[str]:
         "Bash(git mv -f*)", "Bash(git mv --force*)", "Bash(git mv * -f*)", "Bash(git mv * --force*)",   # #1494: no overwrite
         "Bash(mkdir /*)", "Bash(mkdir * /*)", "Bash(mkdir ~*)", "Bash(mkdir * ~*)", "Bash(mkdir *..*)",   # #1494: worktree only
         "Bash(mkdir *$*)",
+        "Bash(git -C * --output*)",   # #1531: the `git -C <worktree>` reads never write a file
         "Bash(gh api *code-scanning*)",   # spec 241: only cplat reads, dismisses and reopens code-scanning alerts
     ]
 
