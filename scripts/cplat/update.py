@@ -8,6 +8,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -30,12 +31,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ref", default=None, help="platform ref being applied (informational; the running checkout is the source)")
     p.add_argument("--data", action="append", default=[], metavar="KEY=VALUE", help="change a template answer (repeatable)")
     p.add_argument("--repo", default=".", help="repo to update (default: current directory)")
-    p.add_argument("--migrate", action="store_true", help="4.x → 5.0 (system.yaml, plugins; v1 `k8s/` removal included)")
+    p.add_argument("--migrate", action="store_true", help="4.x → 5.0 (system.yaml, plugins; v1 `k8s/` removal included); a 5.x system repo → 6.0 (its operators move to a cluster repo)")
     p.add_argument("--skip-tasks", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--json", action="store_true")
     p.add_argument("--verify", action="store_true", help="after the update is merged and synced: operators, moved dev pins, every environment's smoke tests (spec 121)")
-    p.add_argument("--context", action="append", metavar="[ENV=]CTX", help="with --verify: kube context (of one environment, or of all); repeatable")
+    p.add_argument("--context", action="append", metavar="[ENV=]CTX", help="with --verify or the 6.0 --migrate: kube context (of one environment, or of all); repeatable")
+    p.add_argument("--cluster", metavar="NAME", help="with the 6.0 --migrate: the cluster repo to use or create")
+    p.add_argument("--no-github", action="store_true", help="with the 6.0 --migrate: a local cluster repo (--cluster-dir), no GitHub")
+    p.add_argument("--cluster-dir", metavar="PATH", help="with the 6.0 --migrate: the cluster repo's working copy (pull requests become branches)")
     p.add_argument("--component-dir", action="append", metavar="C=DIR", help="with --verify: a checkout of a component for the smoke tests; repeatable")
     p.add_argument("--app", help="with --verify: the application (when the repo has several)")
     return p
@@ -48,7 +52,26 @@ def detect_shape(repo: Path) -> str:
     return out.stdout.strip()
 
 
-def resolve(argv: list[str]) -> dict:
+def needs_migration6(repo: Path) -> bool:
+    """Spec 247: a gitops-app repo that still installs operators itself (`operators/`, an `environments.<env>.operators` key, or the
+    `property_operators` or `resource_metrics` answer) moves to a cluster repo with `--migrate` before it takes 6.0."""
+    if (repo / "operators").exists():
+        return True
+    answers = gitops.answers(repo)
+    if isinstance(answers, dict) and ("property_operators" in answers or "resource_metrics" in answers):
+        return True
+    for f in sorted((repo / "applications").glob("*/system.yaml")):
+        try:
+            envs = (yaml.safe_load(f.read_text()) or {}).get("environments")
+        except (OSError, yaml.YAMLError, AttributeError):
+            continue
+        if isinstance(envs, dict) and any(isinstance(e, dict) and "operators" in e for e in envs.values()):
+            return True
+    return False
+
+
+def resolve(argv: list[str], allow6: bool = False) -> dict:
+    """`allow6`: the 6.0 migration resolves the repo itself (it removes the operator inputs first, then runs the regular update)."""
     ns = build_parser().parse_args(argv)
     repo = Path(ns.repo).resolve()
     if not (repo / ".git").exists():   # a file in a git worktree
@@ -71,8 +94,13 @@ def resolve(argv: list[str]) -> dict:
     if unmigrated and not ns.migrate:
         raise PlatformError(f"this repo is on platform {stamp.get('platform') or 'none'}: 5.0 changes its files and plugins",
                             hint="run cplat platform update --migrate (or /platform:update --migrate)")
-    return {"unmigrated": unmigrated,"repo": repo, "shape": shape, "template": entry["template"], "data": ns.data, "old": stamp.get("platform"),
-            "new": core.platform_version(), "ref": ns.ref or stamp.get("ref") or "main", "skip_tasks": ns.skip_tasks, "migrate": ns.migrate,
+    if shape == "gitops-app" and not unmigrated and not allow6 and needs_migration6(repo):
+        if ns.migrate:
+            return {"migrate6": True}
+        raise PlatformError(f"this repo is on platform {stamp.get('platform') or 'none'}: 6.0 moves the operators to a cluster repo",
+                            hint="/platform:update --migrate (preview with --dry-run)")
+    return {"unmigrated": unmigrated, "repo": repo, "shape": shape, "template": entry["template"], "data": ns.data, "old": stamp.get("platform"),
+            "new": core.platform_version(), "ref": ns.ref or stamp.get("ref") or "main", "skip_tasks": ns.skip_tasks, "migrate": ns.migrate and not allow6,
             "dry_run": ns.dry_run, "json": ns.json}
 
 
@@ -1388,6 +1416,9 @@ def main(argv: list[str]) -> int:
     if ns.verify:
         return verify_update(ns)
     req = resolve(argv)
+    if req.get("migrate6"):
+        import migrate6
+        return migrate6.main(argv)
     if req["dry_run"]:
         r = plan(req)
         if req["migrate"] and req["unmigrated"]:
@@ -1398,4 +1429,18 @@ def main(argv: list[str]) -> int:
     report.emit(False, req["json"])
     if report.data.get("versions") and not req["json"]:
         print("\n" + versions_block(report.data["versions"]))
+    if req["shape"] == "cluster-gitops":
+        add_cluster_topic(req["repo"])
     return 0
+
+
+def add_cluster_topic(repo: Path) -> None:
+    """Spec 247 (A1): cluster repos are found by the GitHub topic `cluster-gitops`; a cluster repo made earlier gets it with its next update.
+    A failure (no gh, no access) is a warning that names the command, never an error."""
+    found = core.origin_remote(repo)
+    if not found:
+        return
+    cmd = ["gh", "repo", "edit", found[1], "--add-topic", "cluster-gitops"]
+    if core.has_gh() and run(cmd, check=False).returncode == 0:
+        return
+    print(f"warning: could not add the topic cluster-gitops to {found[1]}, so the system commands cannot find it: run {' '.join(cmd)}", file=sys.stderr)

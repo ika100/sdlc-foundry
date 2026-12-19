@@ -39,7 +39,7 @@ class Ctx:
 
 @dataclass
 class Result:
-    outcome: str                # "up to date" | "merged" | "left open" | "failed"
+    outcome: str                # "up to date" | "merged" | "left open" | "failed" | "skipped"
     reason: str | None
     pr: str | None              # PR URL
     next: list[str]
@@ -208,7 +208,17 @@ def _manual_commits(ctx: Ctx, head: str) -> bool:
     return any(s and not s.startswith(UPDATE_SUBJECT) for s in subjects)
 
 
+def needs_migration(ctx: Ctx) -> bool:
+    """Spec 247: a gitops-app repo that installs operators itself takes 6.0 only through `/platform:update --migrate` (a person's two runs)."""
+    try:
+        return upd.detect_shape(ctx.clone) == "gitops-app" and upd.needs_migration6(ctx.clone)
+    except core.PlatformError:
+        return False
+
+
 def update(ctx: Ctx, old: str | None, target: str, ref: str | None) -> Result:  # noqa: A001  (the contract's name)
+    if needs_migration(ctx):     # never migrated by the fleet: no branch, no PR
+        return Result("skipped", f"run /platform:update --migrate in {ctx.slug} (6.0 moves its operators to a cluster repo)", None, [])
     existing = open_fleet_pr(ctx)
     head = existing["headRefName"] if existing else None
     if head and _manual_commits(ctx, head):
