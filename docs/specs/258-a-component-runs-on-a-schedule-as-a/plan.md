@@ -38,18 +38,21 @@ tasks:
     covers: [AC-258.5]
     parallel_safe: true
     depends_on: [t2, t3]
+    done: true
   - id: t6
     title: system status shows the last run, its result and suspended
     files: [scripts/cplat/status.py, tests/cplat/test_status_schedule_unit.py]
     covers: [AC-258.4]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t7
     title: component add --schedule/--command and set --schedule/--suspend/--resume
     files: [scripts/cplat/compose.py, tests/cplat/test_compose_schedule_unit.py]
     covers: [AC-258.6]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t8
     title: /component:add and /component:set flags, component plugin bump
     files: [plugins/component/commands/add.md, plugins/component/commands/set.md, plugins/component/README.md, plugins/component/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, docs/rules/plugins/component/commands/add.yml, docs/rules/plugins/component/commands/set.yml]
