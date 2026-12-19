@@ -23,8 +23,8 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [257-alerts-notify-slack-teams-e-mail-or-a](specs/257-alerts-notify-slack-teams-e-mail-or-a/spec.md) — Alerts notify Slack, Teams, e-mail or a webhook | P1 | approved | 9 |  |
 | [258-a-component-runs-on-a-schedule-as-a](specs/258-a-component-runs-on-a-schedule-as-a/spec.md) — A component runs on a schedule as a CronJob | P1 | approved | 9 |  |
 | [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | approved | 10 |  |
-| [260-client-facing-docs-site-structure](specs/260-client-facing-docs-site-structure/spec.md) — Client-facing docs site structure | P1 | draft | 15 |  |
-| [261-generated-repos-get-a-docs-step](specs/261-generated-repos-get-a-docs-step/spec.md) — Generated repos get a docs step | P1 | draft | 14 |  |
+| [260-client-facing-docs-site-structure](specs/260-client-facing-docs-site-structure/spec.md) — Client-facing docs site structure | P1 | approved | 15 |  |
+| [261-generated-repos-get-a-docs-step](specs/261-generated-repos-get-a-docs-step/spec.md) — Generated repos get a docs step | P1 | approved | 14 |  |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 7 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
 | [003-pull-template-updates-into-an-existing](specs/003-pull-template-updates-into-an-existing/spec.md) — Pull template updates into an existing repo safely | P0 | done | 5 |  |

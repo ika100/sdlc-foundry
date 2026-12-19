@@ -1,7 +1,7 @@
 ---
 spec_id: 260-client-facing-docs-site-structure
 title: Client-facing docs site structure
-status: draft
+status: approved
 priority: P1
 shape: platform
 ---
@@ -152,3 +152,4 @@ Proposed, awaiting the user.
 - 2026-12-19 created
 - 2026-12-19 priority P1 proposed: P1: normal bug or feature
 - 2026-12-19 amended: open questions answered by the user (Watch a real run may move in the sidebar; performance record links stay; single-maintainer, non-commercial stated)
+- 2026-12-19 approved

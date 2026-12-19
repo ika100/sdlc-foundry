@@ -1,7 +1,7 @@
 ---
 spec_id: 261-generated-repos-get-a-docs-step
 title: Generated repos get a docs step
-status: draft
+status: approved
 priority: P1
 shape: platform
 ---
@@ -146,3 +146,4 @@ Proposed, awaiting the user.
 - 2026-12-19 created
 - 2026-12-19 priority P1 proposed: P1: normal bug or feature
 - 2026-12-19 amended: open questions answered by the user (docs-writer on Sonnet; PM field plus detector; services and website first; generated README table)
+- 2026-12-19 approved
