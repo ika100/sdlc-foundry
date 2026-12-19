@@ -47,7 +47,7 @@ and run it for real. Everything that can be code is code (and has tests in tests
   cplat platform change-quality [--since vX.Y.Z] [--json]   fix causes, blast radius, change-failure rate (spec 223)
   cplat platform app token|git-credential|setup ...   the owner's GitHub App mints CI and dispatcher tokens (spec 242)
   cplat platform runs init|flush|report|begin|phase|end|agent|gate|usage|benchmark ...   private run records, agent metrics, usage and cost
-  cplat system set --env ENV [--promote RULE] [--policy POLICY] [--host HOST] [--observability lgtm|none|off]   one environment's promote rule, policy, host or observability
+  cplat system set --env ENV [--promote RULE] [--policy POLICY] [--host HOST] [--observability lgtm|none|off] [--notify TARGET|off]   one environment's promote rule, policy, host, observability or alert notify target
   cplat runs [--json] [--since DAYS] [--repo OWNER/NAME] [--spec ID]   the run list (active and recent runs)
   cplat needs [--json] [--repo-dir DIR] [--system NAME]   what waits for your decision
   cplat ui | cplat platform ui   the local console
@@ -68,6 +68,7 @@ Plumbing keeps its name:
   cplat headless <prompt> [--max-runs N] [--max-minutes M] [--quiet HH:MM-HH:MM]   unattended claude -p runs that resume
   cplat deps findings|patch|report ...   patch fixable dependency findings of a red security gate
   cplat alerts poll [--dry-run] [--app APP]   firing alerts become issues
+  cplat alerts notify-secrets   the notify secret names for the alerts workflow
   cplat tokens check --secret NAME [--secret NAME ...]   probe the platform tokens this repo holds; one issue per expiring or rejected one
   cplat budget show|gate|attempt|stage|resume ...   one budget per run tree, no-progress stops, verified stages for resume
   cplat adopt --type SHAPE [--data KEY=VALUE]   bring an existing repo onto the platform template
