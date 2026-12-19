@@ -95,6 +95,7 @@ tasks:
     covers: [AC-247.5, AC-247.6]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
   - id: t6
     title: System commands name a missing operator and open the cluster PR
     files:
