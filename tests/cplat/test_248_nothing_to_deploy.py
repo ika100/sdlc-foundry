@@ -95,11 +95,11 @@ def test_quality_of_a_system_of_only_libraries_ends_green(libs):  # AC-248.3
     bin_dir = libs.parent / "tool-bin"
     bin_dir.mkdir()
     stub = bin_dir / "kubeconform"
-    stub.write_text("#!/bin/sh\nfile=''\nfor a in \"$@\"; do file=\"$a\"; done\n"
+    stub.write_text(f"#!/bin/sh\n{fake_prelude('sh')}\nfile=''\nfor a in \"$@\"; do file=\"$a\"; done\n"
                     "n=$(grep -c '^kind:' \"$file\")\necho \"Summary: $n resources found in 1 file - Valid: $n, Invalid: 0, Errors: 0, Skipped: 0\"\n")
     stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
     policy = bin_dir / "kyverno"                                    # the policy gate needs the CLI present; a system of libraries has no workload to apply it to
-    policy.write_text("#!/bin/sh\necho 'kyverno must not be called: a system of libraries has no workload' >&2\nexit 1\n")
+    policy.write_text(f'#!/bin/sh\n{fake_prelude("sh")}\necho \'kyverno must not be called: a system of libraries has no workload\' >&2\nexit 1\n')
     policy.chmod(policy.stat().st_mode | stat.S_IXUSR)
     for name in ("quality", "test-fast", "validate"):
         done = subprocess.run(["bash", "-c", recipe(name)], cwd=libs, capture_output=True, text=True,
