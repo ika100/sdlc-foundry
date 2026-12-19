@@ -59,5 +59,6 @@ def stale_lock(said: str, cwd: Path | str | None = None) -> Path | None:
 def remove(lock: Path, cmd: list[str]) -> None:
     """Remove the stale lock and say so in one line."""
     lock.unlink(missing_ok=True)
-    print(f"removed the stale empty {lock} (no process holds it); running `{' '.join(str(c) for c in cmd[:4])}` again",
+    del cmd  # the command line may carry a token; the message names only the lock
+    print(f"removed the stale empty {lock} (no process holds it); running the git call again",
           file=sys.stderr, flush=True)

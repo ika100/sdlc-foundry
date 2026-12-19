@@ -189,7 +189,7 @@ def test_ac_227_3_a_cluster_yaml_problem_is_reported_alone_and_extras_are_not_re
     before = whole(repo)
     p = render(repo, None)
     assert p.returncode == 1 and lines(p.stderr) == [
-        "ERROR: cluster.yaml: unknown key 'bogus' (allowed: cluster, owner, server, org, operators, secretStore, clusters, systems)"]
+        "ERROR: cluster.yaml: unknown key 'bogus' (allowed: cluster, owner, server, org, operators, secretStore, gateway, pullSecret, clusters, systems)"]
     assert whole(repo) == before
 
 

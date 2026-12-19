@@ -52,7 +52,7 @@ def test_ac_125_1_a_new_cluster_repo_names_the_cluster_and_its_owner_and_lists_n
     doc = yaml.safe_load((repo / "cluster.yaml").read_text())
     assert doc["cluster"] == "home" and doc["owner"] == ORG and doc["org"] == ORG
     assert doc.get("operators") == [] and not doc.get("systems")
-    assert set(doc) <= {"cluster", "owner", "server", "org", "operators", "secretStore", "systems"}
+    assert set(doc) <= {"cluster", "owner", "server", "org", "operators", "secretStore", "gateway", "pullSecret", "systems"}
     text = (repo / "cluster.yaml").read_text()
     for key in ("cluster", "owner", "server", "org", "operators", "secretStore", "systems"):
         assert key in text, f"cluster.yaml documents {key}"
@@ -142,6 +142,7 @@ def test_ac_125_16_the_e2e_workflow_runs_the_cluster_script():  # AC-125.16
 # ---------------- AC-125.17: the copied template passes its own checks ----------------
 
 def test_ac_125_17_a_copy_with_defaults_has_nothing_to_render(repo):  # AC-125.17
+    assert render(repo).returncode == 0   # the fixture skips the template's tasks, whose `devbox run render` writes rendered/external.yaml (spec 249)
     p = render(repo, None, "--check")
     assert p.returncode == 0 and p.stdout.strip() == "OK: up to date", p.stdout + p.stderr
     before = {f.relative_to(repo).as_posix(): f.read_bytes() for f in (repo / "rendered").rglob("*") if f.is_file()}
