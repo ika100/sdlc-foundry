@@ -37,7 +37,7 @@ Two gaps meet when a service grows a queue and a database. First, a queue consum
 ### Compatibility and docs
 
 - **AC-259.9** Given a `system.yaml` without `port: none`, exec probes or `migrate`, when it takes this release and renders, then no rendered file changes. A component repo needs `/platform:update` only for the image change of AC-259.8, and only when it uses migrations. (guard)
-- **AC-259.10** Given the release that ships this, when it is published, then the domain model describes `port: none`, exec probes and `migrate`, the guide explains that migrations must be safe to run again and stay compatible with the version before (a rollback does not undo them), and a changelog fragment lists the change.
+- **AC-259.10** Given the release that ships this, when it is published, then the domain model describes `port: none`, exec probes and `migrate`, the guide explains that migrations must run in a transaction or be safe to run again, and stay compatible with the version before (a rollback does not undo them), and a changelog fragment lists the change.
 
 ## Non-goals
 
@@ -53,6 +53,8 @@ Two gaps meet when a service grows a queue and a database. First, a queue consum
 - **A3** `migrate` is a list of arguments, run before every rollout of the component; the command must be safe to run again (other option: run only when the pin changes; affects AC-259.5, AC-259.6) (proposed, awaiting the user).
 - **A4** A migration runs in every environment, prod included, as part of the rollout the reviewed promotion PR starts; the prod PR body names the command (other option: prod migrations need a separate confirmation; affects AC-259.6) (proposed, awaiting the user).
 - **A5** The migration Job has no retry and a 600-second limit (other option: configurable; affects AC-259.5) (proposed, awaiting the user).
+- **A6** One spec with two parts, workers (AC-259.1–4) and migrations (AC-259.5–8), each with its own criteria (affects all criteria) (decided by the user on 2026-12-19).
+- **A7** The platform does not guard against a half-applied migration; the guide requires migrations that run in a transaction or can be repeated (affects AC-259.6, AC-259.10) (decided by the user on 2026-12-19).
 
 ## Notes for the architect
 
@@ -62,10 +64,11 @@ Two gaps meet when a service grows a queue and a database. First, a queue consum
 
 ## Open questions
 
-- One spec or two? (suggested: one spec with the two parts, workers and migrations, each with its own criteria, built and released together because both change how a component's pod is rendered; affects all criteria)
-- Should a failed prod migration be allowed to leave the schema half-migrated, or must the command run in one transaction? (suggested: the platform does not decide; the guide requires migrations that run in a transaction or can be repeated, as Alembic does on PostgreSQL; affects AC-259.6, AC-259.10)
+- ~~One spec or two? (suggested: one spec with the two parts, workers and migrations, each with its own criteria, built and released together because both change how a component's pod is rendered; affects all criteria)~~ Answered 2026-12-19: one spec with two parts; A6.
+- ~~Should a failed prod migration be allowed to leave the schema half-migrated, or must the command run in one transaction? (suggested: the platform does not decide; the guide requires migrations that run in a transaction or can be repeated, as Alembic does on PostgreSQL; affects AC-259.6, AC-259.10)~~ Answered 2026-12-19: no platform guard; folded into AC-259.10 and A7.
 
 ## Changelog
 
 - 2026-12-19 created
 - 2026-12-19 priority P1 proposed: P1: normal bug or feature
+- 2026-12-19 amended: open questions answered by the user (one spec, two parts; no platform guard, the guide requires transactional or repeatable migrations); A6, A7, AC-259.10

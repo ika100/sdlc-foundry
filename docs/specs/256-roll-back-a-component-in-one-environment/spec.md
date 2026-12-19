@@ -27,7 +27,7 @@ When a new version misbehaves in staging or prod, the person has to find the PR 
 
 ### Gates
 
-- **AC-256.3** Given `--env prod`, when the command runs, then without `--confirm prod` it stops after the preview with exit 1 and the line `ABOUT TO ROLL BACK PRODUCTION: <c> <current> → <previous>; re-run with --confirm prod`. With it, it opens the PR and never merges it; the PR waits for review like a prod promotion. The release-to-staging digest comparison does not apply, because the target ran in prod before; the output and PR body say `digest check not applied: <previous> ran in prod from <date> to <date>`. `/instance:rollback` shows the preview, asks for the person's explicit yes before `--confirm prod`, and after the merge waits for the environment like `/instance:promote` does.
+- **AC-256.3** Given `--env prod`, when the command runs, then without `--confirm prod` it stops after the preview with exit 1 and the line `ABOUT TO ROLL BACK PRODUCTION: <c> <current> → <previous>; re-run with --confirm prod`. With it, it opens the PR and never merges it; the PR waits for review like a prod promotion. The release-to-staging digest comparison does not apply, because the target ran in prod before; the output and PR body say `digest check not applied: <previous> ran in prod from <date> to <date>`. `/instance:rollback` shows the preview, asks for the person's explicit yes before `--confirm prod`, and after the merge waits for the environment like `/instance:promote` does. An unattended run never rolls back prod, whatever the autonomy level; in dev and staging it may roll back only where the environment's autonomy level allows it to act.
 - **AC-256.4** Given any of these, when the command runs, then it exits 1 with one line naming the problem and changes nothing: `<c>` has no instance in `<e>`; `<e>` never ran another version of `<c>`; the image of the target version is no longer in the registry (naming the image and tag); an open promotion, pin or rollback PR for `<c>` in `<e>` exists (naming its URL); `--to` names a version `<e>` never ran.
 - **AC-256.5** Given `--env dev`, when the rollback PR is merged, then the output has said `dev follows main: the next merge to main pins dev again`, and the existing dev form `cplat instance promote <c> --to dev --version <tag>` keeps working as before. (guard)
 
@@ -54,6 +54,8 @@ When a new version misbehaves in staging or prod, the person has to find the PR 
 - **A3** The rollback writes the old pin value rather than running `git revert` on the old PR, so a promotion PR that pinned several components rolls back only the named one and later unrelated changes stay (other option: a literal revert; affects AC-256.2) (proposed, awaiting the user).
 - **A4** `--reason` is required for staging and prod and optional for dev (other option: always optional; affects AC-256.2) (proposed, awaiting the user).
 - **A5** The prod confirmation is the same as for promotion: preview, the person's explicit yes, review of the PR (other option: a rollback merges on green CI; affects AC-256.3) (proposed, awaiting the user).
+- **A6** A prod rollback always needs the person: an unattended run (autonomy level `act`) never rolls back prod; dev and staging follow the autonomy level (affects AC-256.3) (decided by the user on 2026-12-19).
+- **A7** After migrations, the rollback warns and never runs a downgrade; it does not refuse (affects AC-256.6) (decided by the user on 2026-12-19).
 
 ## Notes for the architect
 
@@ -64,10 +66,11 @@ When a new version misbehaves in staging or prod, the person has to find the PR 
 
 ## Open questions
 
-- May an unattended run (autonomy level `act`) roll back prod by itself? (suggested: no; prod rollback always needs the person's yes and a review, staging and dev follow the autonomy level; affects AC-256.3)
-- When the component ran migrations since the previous version, should the rollback refuse instead of warn? (suggested: warn and never downgrade, because a refusal blocks the fastest way out of an incident and most migrations are additive; affects AC-256.6)
+- ~~May an unattended run (autonomy level `act`) roll back prod by itself? (suggested: no; prod rollback always needs the person's yes and a review, staging and dev follow the autonomy level; affects AC-256.3)~~ Answered 2026-12-19: no; folded into AC-256.3 and A6.
+- ~~When the component ran migrations since the previous version, should the rollback refuse instead of warn? (suggested: warn and never downgrade, because a refusal blocks the fastest way out of an incident and most migrations are additive; affects AC-256.6)~~ Answered 2026-12-19: warn, never downgrade; A7.
 
 ## Changelog
 
 - 2026-12-19 created
 - 2026-12-19 priority P1 proposed: P1: normal bug or feature
+- 2026-12-19 amended: open questions answered by the user (prod rollback always needs the person; warn, never downgrade); A6, A7, AC-256.3

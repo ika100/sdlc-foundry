@@ -52,6 +52,7 @@ Nightly reports, clean-ups and syncs run on a schedule and then exit. The platfo
 - **A3** The schedule is UTC only, like database backups (other option: a `timeZone` key; affects AC-258.1) (proposed, awaiting the user).
 - **A4** `command` is a list of arguments, never a shell string (other option: a string run by a shell; affects AC-258.1) (proposed, awaiting the user).
 - **A5** A suspended CronJob keeps its finished runs (other option: delete them; affects AC-258.2) (proposed, awaiting the user).
+- **A6** No one-off run of a scheduled component in this spec; `cplat instance run-job` stays a non-goal for a later spec (affects AC-258.1) (decided by the user on 2026-12-19).
 
 ## Notes for the architect
 
@@ -62,9 +63,10 @@ Nightly reports, clean-ups and syncs run on a schedule and then exit. The platfo
 
 ## Open questions
 
-- Should this spec also run a scheduled component once by hand (`cplat instance run-job <component> --env <env>`)? (suggested: no, a later spec; it needs its own access rule for prod and is listed as a non-goal here; affects AC-258.1)
+- ~~Should this spec also run a scheduled component once by hand (`cplat instance run-job <component> --env <env>`)? (suggested: no, a later spec; it needs its own access rule for prod and is listed as a non-goal here; affects AC-258.1)~~ Answered 2026-12-19: no, a non-goal; A6.
 
 ## Changelog
 
 - 2026-12-19 created
 - 2026-12-19 priority P1 proposed: P1: normal bug or feature
+- 2026-12-19 amended: open question answered by the user (no one-off run, stays a non-goal); A6

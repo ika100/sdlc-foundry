@@ -22,12 +22,12 @@ A firing alert becomes a GitHub issue in the owning repo, through a poll that ru
 
 ### Declaring
 
-- **AC-257.1** Given `environments.<env>.observability.notify`, a list of at most three targets `{to, secret, severity, address}` where `to` is `slack`, `teams`, `email` or `webhook`, `secret` names a GitHub Actions secret of the system repo starting with `ALERTS_NOTIFY_`, `severity` is the lowest severity sent (`critical`, `warning` or `info`, default `warning`) and `address` is the recipient (only and required for `email`), when `devbox run render` runs, then it accepts it and the rendered manifests do not change. These fail with one line naming the key: an unknown `to` or key, a missing or wrongly named `secret`, any value containing `://` (`the address belongs in the secret <name>`), `address` missing for `email` or set for another target, more than three targets, or `notify` in an environment with `alerts: false`.
+- **AC-257.1** Given `environments.<env>.observability.notify`, a list of at most three targets `{to, secret, severity, address}` where `to` is `slack`, `teams`, `email` or `webhook`, `secret` names a GitHub Actions secret of the system repo starting with `ALERTS_NOTIFY_` (the only place the webhook address or mail credential is kept, and passed only to the alert poll), `severity` is the lowest severity sent (`critical`, `warning` or `info`, default `warning`) and `address` is the recipient (only and required for `email`), when `devbox run render` runs, then it accepts it and the rendered manifests do not change. These fail with one line naming the key: an unknown `to` or key, a missing or wrongly named `secret`, any value containing `://` (`the address belongs in the secret <name>`), `address` missing for `email` or set for another target, more than three targets, or `notify` in an environment with `alerts: false`.
 - **AC-257.2** Given `/system:set --env <env> --notify <to>=<SECRET>[,severity=<s>][,address=<a>]`, when it runs, then one PR adds that target, and the output prints `gh secret set <SECRET> -R <owner>/<repo>` as the next step without asking for or printing the value. `--notify off` removes every target of that environment.
 
 ### Sending
 
-- **AC-257.3** Given an environment with a `slack` target and an alert of at least its severity, when the poll files a new issue, reopens a closed one or comments "Fired again" after a resolve, then the same poll posts one message to the target: alert name, severity, system, environment, component, summary and the issue link. Slack gets an incoming-webhook message, Teams a workflow-webhook card, `webhook` a JSON POST with `event` (`firing` or `resolved`), `alert`, `severity`, `system`, `environment`, `component`, `summary`, `issue`, `signature` and `at`, and `email` one mail to `address` with the same fields.
+- **AC-257.3** Given an environment with a `slack` target and an alert of at least its severity, when the poll files a new issue, reopens a closed one or comments "Fired again" after a resolve, then the same poll posts one message to the target: alert name, severity, system, environment, component, summary and the issue link. Slack gets an incoming-webhook message, Teams a workflow-webhook card, `webhook` a JSON POST with `event` (`firing` or `resolved`), `alert`, `severity`, `system`, `environment`, `component`, `summary`, `issue`, `signature` and `at`, and `email` one mail to `address` with the same fields, sent through the team's own SMTP server whose `smtps://user:password@host:port` URL is the secret.
 - **AC-257.4** Given an alert that was sent as firing, when the poll resolves its issue, then it sends one `resolved` message to the same targets, naming the issue and how long it fired.
 - **AC-257.5** Given an alert that keeps firing across polls, when later polls see it, then no further message is sent until it resolves; one message per change between firing and resolved, keyed by the alert's signature. An alert below the target's severity, one suppressed by `wontfix`, and a poll in dry-run mode send nothing; the dry run prints `would notify <env> <to>: <alert> <event>` without the address. Alerts beyond the per-poll issue cap send one summary message per target.
 
@@ -55,6 +55,8 @@ A firing alert becomes a GitHub issue in the owning repo, through a poll that ru
 - **A3** One message per change between firing and resolved; "Fired again" within the poll's reopen window counts as a new firing (other option: also a reminder every N hours; affects AC-257.5) (proposed, awaiting the user).
 - **A4** Undelivered messages are retried for one hour, then dropped with a line (other option: retry until delivered; affects AC-257.6) (proposed, awaiting the user).
 - **A5** Teams is reached through a Teams workflow webhook, because Office 365 connector webhooks are being retired (other option: both; affects AC-257.3) (proposed, awaiting the user).
+- **A6** The webhook address or mail credential lives only in a GitHub Actions secret of the system repo, named in `notify.secret`, prefixed `ALERTS_NOTIFY_` and passed only to the poll step; never in `system.yaml` or the cluster (affects AC-257.1, AC-257.7) (decided by the user on 2026-12-19).
+- **A7** E-mail goes through the team's own SMTP server, its `smtps://` URL in the secret; no paid mail service (affects AC-257.3) (decided by the user on 2026-12-19).
 
 ## Notes for the architect
 
@@ -65,10 +67,11 @@ A firing alert becomes a GitHub issue in the owning repo, through a poll that ru
 
 ## Open questions
 
-- Where does the webhook address or mail credential live? (suggested: a GitHub Actions secret of the system repo, named in `notify.secret` and starting with `ALERTS_NOTIFY_`, passed only to the poll step; never in `system.yaml` or the cluster; affects AC-257.1, AC-257.7)
-- How is e-mail sent? (suggested: through an SMTP server the team already has, its `smtps://user:password@host:port` URL in the secret; no paid mail service; affects AC-257.3)
+- ~~Where does the webhook address or mail credential live? (suggested: a GitHub Actions secret of the system repo, named in `notify.secret` and starting with `ALERTS_NOTIFY_`, passed only to the poll step; never in `system.yaml` or the cluster; affects AC-257.1, AC-257.7)~~ Answered 2026-12-19: as suggested; folded into AC-257.1 and A6.
+- ~~How is e-mail sent? (suggested: through an SMTP server the team already has, its `smtps://user:password@host:port` URL in the secret; no paid mail service; affects AC-257.3)~~ Answered 2026-12-19: as suggested; folded into AC-257.3 and A7.
 
 ## Changelog
 
 - 2026-12-19 created
 - 2026-12-19 priority P1 proposed: P1: normal bug or feature
+- 2026-12-19 amended: open questions answered by the user (Actions secret `ALERTS_NOTIFY_*` only to the poll step; e-mail through the team's SMTP server); A6, A7, AC-257.1, AC-257.3
