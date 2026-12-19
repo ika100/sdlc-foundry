@@ -635,6 +635,7 @@ tasks:
     covers: [AC-248.7]
     parallel_safe: true
     depends_on: [t2]
+    done: true
 ---
 
 # Plan — 248 Every component belongs to one system, one system per repo

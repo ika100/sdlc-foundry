@@ -994,15 +994,12 @@ def test_the_notes_come_in_the_designed_order_unbound_then_external_then_retired
     assert render(tmp_path).returncode == 0
     alpha = bsys({"bus": broker(instances={"prod": {"external": True}})}, {"api": comp("api", provides=["orders"]), "web": comp("web")})
     alpha["system"] = "alpha"
-    zeta = bsys({"d": db()})
-    zeta["system"] = "zeta"
     write_system(tmp_path, alpha, "alpha")
-    write_system(tmp_path, zeta, "zeta")
     p = render(tmp_path)
     assert p.returncode == 0, p.stderr
     gone = "is no longer declared; it stays on the broker until you delete it"
-    want = ["note: applications/zeta: events API orders is carried by no broker yet: add one with /resource:add <name> --type broker",
-            "note: applications/alpha: broker bus is external in prod: create stream alpha-orders (subjects alpha.orders.>, file storage, max age 7d); "
+    # spec 248: one system per repo, so the unbound note (another system) no longer leads; the external note still precedes the retired ones
+    want = ["note: applications/alpha: broker bus is external in prod: create stream alpha-orders (subjects alpha.orders.>, file storage, max age 7d); "
             "the platform creates none on an external broker",
             f"note: applications/alpha/addons/dev/bus: durable consumer web of stream alpha-orders {gone}",
             f"note: applications/alpha/addons/prod/bus: durable consumer web of stream alpha-orders {gone}",
