@@ -27,13 +27,13 @@ def new(tmp_path, monkeypatch, capsys, *args):
     s = stubs(tmp_path, monkeypatch)
     (tmp_path / "out").mkdir(exist_ok=True)
     COPIER_CALLS.clear()
-    real = newsvc.run
+    real = newsvc.render  # copier runs through newsvc.render, which times its steps (#1507)
 
     def spy(cmd, *a, **k):
         if "copy" in cmd:
             COPIER_CALLS.append(list(cmd))
         return real(cmd, *a, **k)
-    monkeypatch.setattr(newsvc, "run", spy)
+    monkeypatch.setattr(newsvc, "render", spy)
     rc, out, err = run("new", "demo", "--org", ORG, "--dir", tmp_path / "out", "--skip-tasks", *args, capsys=capsys)
     return s, rc, out, err
 
