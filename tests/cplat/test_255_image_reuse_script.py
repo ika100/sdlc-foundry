@@ -131,8 +131,9 @@ def pr(**kw) -> dict:
     return base
 
 
-def rn(rid: int, conclusion: str, pr: int = 12, head: str = HEAD, event: str = "pull_request") -> dict:
-    return {"id": rid, "conclusion": conclusion, "pull_requests": [{"number": pr}], "head_sha": head, "event": event}
+def rn(rid: int, conclusion: str, pr: int | None = 12, head: str = HEAD, event: str = "pull_request") -> dict:
+    prs = [] if pr is None else [{"number": pr}]
+    return {"id": rid, "conclusion": conclusion, "pull_requests": prs, "head_sha": head, "event": event}
 
 
 def world(tmp_path: Path, **over) -> Path:
@@ -269,6 +270,19 @@ def test_the_first_failed_condition_makes_a_full_run_and_is_named_ac_255_3(tmp_p
     assert out["reuse"] == "false" and reason in out["reason"]
     assert summary.splitlines()[0].startswith("full run: ") and reason in summary.splitlines()[0]
     assert "pr" not in out and "digests" not in out                                    # nothing but the decision on a full run
+
+
+def test_a_merged_prs_run_with_empty_pull_requests_is_still_found_ac_255_12(tmp_path):  # AC-255.12
+    # GitHub empties pull_requests of a run once its PR is merged; the head sha and the event find the run
+    r, out, _summary, _calls = decide(tmp_path, runs={"workflow_runs": [rn(123, "success", pr=None)]})
+    assert r.returncode == 0, r.stderr
+    assert out["reuse"] == "true" and out["run"] == "123"
+
+
+def test_the_reason_of_a_full_run_is_in_the_job_log_ac_255_12(tmp_path):  # AC-255.12
+    r, out, _summary, _calls = decide(tmp_path, runs={"workflow_runs": [rn(100, "failure")]})
+    assert out["reuse"] == "false"
+    assert f"image-reuse: full run: {out['reason']}" in r.stdout
 
 
 def test_a_digest_that_does_not_resolve_in_ghcr_is_a_full_run_ac_255_3(tmp_path):  # AC-255.3

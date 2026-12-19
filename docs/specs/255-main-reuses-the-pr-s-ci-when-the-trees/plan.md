@@ -1,7 +1,7 @@
 ---
 spec_id: 255-main-reuses-the-pr-s-ci-when-the-trees
 shape: platform
-spec_hash: 86cf10db6429
+spec_hash: 7e2972fe16fd
 summary: Same-repo PRs push both architectures by digest with a record; main's ci re-tags them when the trees match, else runs in full
 tasks:
   - id: t1
@@ -70,10 +70,10 @@ tasks:
   - id: t10
     title: Fixes from the real run - image-record runs on PRs, unattested reuse, skipped job names
     files: [templates/service-python/.github/workflows/ci.yml, templates/service-go/.github/workflows/ci.yml, templates/service-java/.github/workflows/ci.yml, templates/service-typescript/.github/workflows/ci.yml, templates/service-dotnet/.github/workflows/ci.yml, templates/web-nextjs/.github/workflows/ci.yml, templates/service-python/scripts/image-reuse.sh, templates/service-go/scripts/image-reuse.sh, templates/service-java/scripts/image-reuse.sh, templates/service-typescript/scripts/image-reuse.sh, templates/service-dotnet/scripts/image-reuse.sh, templates/web-nextjs/scripts/image-reuse.sh, tests/cplat/test_image_reuse_script.py]
-    covers: [AC-255.1, AC-255.3, AC-255.5]
+    covers: [AC-255.1, AC-255.3, AC-255.5, AC-255.12]
     parallel_safe: false
     depends_on: [t3, t4, t5, t6, t7, t8]
-    done: false
+    done: true
 ---
 
 # Plan — 255 Main reuses the PR's CI when the trees match

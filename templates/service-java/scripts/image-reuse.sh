@@ -55,6 +55,7 @@ decide() {
     reason="$(printf '%s' "$1" | tr '\r\n' '  ')"
     printf 'reuse=false\nreason=%s\n' "$reason" >> "$out"
     printf 'full run: %s\n' "$reason" >> "$summary"
+    echo "image-reuse: full run: $reason"
     exit 0
   }
   lookup_fail() { full_run "lookup failed: $1 ($2)"; }
@@ -108,10 +109,11 @@ decide() {
   bad="$(printf '%s\n' "$RES" | grep -E -m1 -e '^\.github/workflows/' -e '(^|/)Dockerfile[^/]*$' -e '^\.trivyignore\.yaml$' || true)"
   [ -z "$bad" ] || full_run "PR #$n changes $bad"
 
-  # 5 the successful ci run on the PR's last head
+  # 5 the successful ci run on the PR's last head. GitHub empties pull_requests of a run once its PR is merged, so an
+  # empty list matches too (head_sha and event select the run; check 7 matches the run's record to the PR).
   run "list the ci runs of PR #$n" gh api "repos/$R/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$headsha&per_page=50"
   J="$RES"
-  jqr "read the ci runs of PR #$n" '[.workflow_runs[] | select(.conclusion == "success" and ([.pull_requests[]?.number] | index($n) != null))] | map(.id) | max // empty' --argjson n "$n"
+  jqr "read the ci runs of PR #$n" '[.workflow_runs[] | select(.conclusion == "success" and (([.pull_requests[]?.number] | length == 0) or ([.pull_requests[]?.number] | index($n) != null)))] | map(.id) | max // empty' --argjson n "$n"
   local id="$RES"
   [[ "$id" =~ ^[1-9][0-9]*$ ]] || full_run "PR #$n has no successful ci run on its head ${headsha:0:7}"
 
