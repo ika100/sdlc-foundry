@@ -1,6 +1,6 @@
 """Found in journey 1 (2026-11-05): `cplat component set --pr` stopped on a temporary GitHub error when it opened the PR.
-`gitops.open_pr` now tries `gh pr create` again after a transient error (5xx, timeout); any other error stops at once, and
-on a final failure the clone is restored as before (spec 142, AC-142.5)."""
+`gitops.open_pr` tries `gh pr create` again after a transient error (5xx, timeout; `core.run` does it since journey 50); any
+other error stops at once, and on a final failure the clone is restored as before (spec 142, AC-142.5)."""
 import os
 import subprocess
 
@@ -30,6 +30,7 @@ def clone(tmp_path, monkeypatch):
     bin_dir.mkdir()
     # GH_ANSWERS: one word per call, "ok" or an error text; the calls are counted in a file
     (bin_dir / "gh").write_text(with_prelude(f'''#!/bin/sh
+if [ "$1 $2" = "pr list" ]; then exit 0; fi
 n=$(cat {tmp_path}/n 2>/dev/null || echo 0); n=$((n+1)); echo $n > {tmp_path}/n
 a=$(echo "$GH_ANSWERS" | cut -d, -f$n)
 if [ "$a" = ok ]; then echo https://github.com/acme/shop-gitops/pull/9; exit 0; fi
@@ -51,7 +52,7 @@ def test_a_transient_error_is_tried_again(clone, monkeypatch):
     repo, tmp, slept = clone
     monkeypatch.setenv("GH_ANSWERS", "HTTP 502: Bad Gateway,ok")
     url = gitops.open_pr(repo, "promote/shop-staging", "chore(promote): shop dev→staging", "body")
-    assert url.endswith("/pull/9") and calls(tmp) == 2 and slept == [5]
+    assert url.endswith("/pull/9") and calls(tmp) == 2 and slept == [10]
     assert git(repo, "branch", "--show-current") == "promote/shop-staging"
 
 
@@ -64,10 +65,11 @@ def test_another_error_is_not_retried_and_the_clone_is_restored(clone, monkeypat
     assert git(repo, "branch", "--show-current") == "main" and git(repo, "status", "--porcelain") == ""
 
 
-def test_three_transient_errors_fail_and_restore_the_clone(clone, monkeypatch):
+def test_lasting_transient_errors_fail_and_restore_the_clone(clone, monkeypatch):
     repo, tmp, slept = clone
+    monkeypatch.setattr(core, "PR_CREATE_RETRY_MAX_WAIT", 25)
     monkeypatch.setenv("GH_ANSWERS", "HTTP 503,HTTP 502: Bad Gateway,something went wrong")
     with pytest.raises(core.PlatformError, match="was pushed to origin"):
         gitops.open_pr(repo, "promote/shop-staging", "chore(promote): shop dev→staging", "body")
-    assert calls(tmp) == 3 and slept == [5, 15]
+    assert calls(tmp) == 2 and slept == [10]
     assert git(repo, "branch", "--show-current") == "main" and git(repo, "status", "--porcelain") == ""

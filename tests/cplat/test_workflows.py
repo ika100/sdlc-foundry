@@ -51,8 +51,11 @@ def _ev(expr: str, ctx):
         return False
     if m := re.fullmatch(r"contains\(fromJSON\('(.*)'\), (\S+)\)", expr):
         return _ev(m[2], ctx) in json.loads(m[1])
-    if m := re.fullmatch(r"format\('(.*)', (\S+)\)", expr):
-        return m[1].replace("{0}", _ev(m[2], ctx))
+    if m := re.fullmatch(r"format\('(.*?)', (\S+(?:, \S+)*)\)", expr):
+        out = m[1]
+        for i, arg in enumerate(m[2].split(", ")):
+            out = out.replace(f"{{{i}}}", str(_ev(arg, ctx)))
+        return out
     if m := re.fullmatch(r"(\S+) (==|!=) '(.*)'", expr):
         return (_ev(m[1], ctx) == m[3]) == (m[2] == "==")
     if m := re.fullmatch(r"'(.*)'", expr):
@@ -63,9 +66,11 @@ def _ev(expr: str, ctx):
 def _pr_ctx(action: str | None) -> dict:
     if action is None:
         return {"github.event_name": "push", "github.event.action": None, "github.event.pull_request.number": "",
+                "github.event.pull_request.title": "", "github.event.head_commit.message": "fix(ci): a commit",
                 "github.event.pull_request.head.sha": "", "github.ref": "refs/heads/main", "github.actor": "someone"}
     return {"github.event_name": "pull_request", "github.event.action": action, "github.actor": "someone",
-            "github.event.pull_request.number": "7", "github.event.pull_request.head.sha": "abc", "github.ref": "refs/pull/7/merge"}
+            "github.event.pull_request.number": "7", "github.event.pull_request.head.sha": "abc", "github.ref": "refs/pull/7/merge",
+            "github.event.pull_request.title": "fix(ci): a title"}
 
 
 def _concurrency(action: str) -> tuple[str, bool]:
@@ -112,9 +117,32 @@ def test_a_label_or_title_change_never_cancels_the_build_of_its_commit():
     push_group, push_cancels = _concurrency("synchronize")
     assert push_cancels and _concurrency("opened")[0] == push_group == _concurrency("reopened")[0]
     for action in META:
-        group, cancels = _concurrency(action)
+        group, _ = _concurrency(action)
         assert group != push_group and "abc" in group, action
-        assert not cancels, f"a {action} run would cancel a run of the same commit"
+
+
+def test_a_newer_meta_run_supersedes_the_older_one_of_its_commit():
+    """#1482: two quick edits queued the second meta run behind the first, whose ci-success waited for it: a newer meta
+    run cancels the older one in the commit's meta group instead (pr wait counts the newest run that was not cancelled)."""
+    groups = {_concurrency(a)[0] for a in META}
+    assert len(groups) == 1
+    assert all(_concurrency(a)[1] for a in META)
+
+
+def _run_name(action: str | None) -> str:
+    wf = render(ROOT / ".github/workflows/ci.yml")
+    return str(_ev(wf["run-name"], _pr_ctx(action)))
+
+
+@pytest.mark.parametrize("action", [*META, "opened", "synchronize", "reopened", None])
+def test_the_meta_success_script_tells_a_meta_run_by_its_name(action):
+    """#1482: a queued run lists no jobs yet; its name, set when it is queued, says whether it is a meta run."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("cms", ROOT / "scripts/ci-meta-success.py")
+    cms = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cms)
+    name = _run_name(action)
+    assert name and cms.named_meta({"display_title": name}) == (action in META), name
 
 
 LABEL_JOBS = {"spec-required", "pr-title", "ci-success"}

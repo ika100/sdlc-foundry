@@ -214,3 +214,48 @@ def test_a_timed_out_run_read_gives_no_ship_item(tmp_path, monkeypatch, short, g
     state = short.collect(w.repo)
     assert any(u["source"] == "runs" for u in state["unavailable"])
     assert all(i["kind"] != "ship" for i in state["items"])
+
+
+# ---------------- #1480: a flaky github read is asked once more ----------------
+
+def follow_up_item():
+    return {"id": "follow-up:o/web:0.1.0", "kind": "follow-up", "stage": "Release", "group": "stopped",
+            "object": {"type": "pr", "repo": "o/web", "url": "https://github.com/o/web/pull/6"},
+            "what": "release follow-up https://github.com/o/web/pull/6", "reason": "not merged: RED: docker (amd64)",
+            "command": "cplat pr wait https://github.com/o/web/pull/6 --merge -R o/web", "cwd_repo": "o/web"}
+
+
+@pytest.mark.parametrize("first", ["hangs", "fails"])
+def test_a_github_read_that_does_not_answer_once_is_asked_again(tmp_path, monkeypatch, short, gate, first):
+    """#1480: the red release follow-up is shown when the first follow-up read hangs or fails and the second answers."""
+    import sysrelease_waiter
+    w = first_staging(tmp_path, monkeypatch)
+    calls = []
+
+    def flaky(slug):
+        calls.append(slug)
+        if len(calls) == 1:
+            if first == "fails":
+                raise OSError("dial tcp: i/o timeout")
+            gate.wait(60)
+        return [follow_up_item()]
+    monkeypatch.setattr(sysrelease_waiter, "next_items", flaky)
+    state = short.collect(w.repo)
+    assert len(calls) == 2
+    assert any(i["kind"] == "follow-up" for i in state["items"])
+    assert all("follow-up" not in u["kinds"] for u in state["unavailable"])
+
+
+def test_a_github_read_that_fails_twice_is_named_unavailable(tmp_path, monkeypatch, short):
+    """#1480: only one more try; a second failure lists the source as before."""
+    import sysrelease_waiter
+    w = first_staging(tmp_path, monkeypatch)
+    calls = []
+
+    def down(slug):
+        calls.append(slug)
+        raise OSError("dial tcp: i/o timeout")
+    monkeypatch.setattr(sysrelease_waiter, "next_items", down)
+    state = short.collect(w.repo)
+    assert len(calls) == 2
+    assert any("follow-up" in u["kinds"] for u in state["unavailable"])

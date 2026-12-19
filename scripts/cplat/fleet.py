@@ -32,7 +32,14 @@ SLUG_RE = re.compile(r"^[^/\s]+/[^/\s]+$")
 
 
 def gh(args: list[str], *, cwd: Path | None = None, input: str | None = None, timeout: float = 60.0) -> tuple[int, str, str]:
-    """subprocess `gh <args>` -> (exit code, stdout, stderr). Never raises. Tests replace this."""
+    """subprocess `gh <args>` -> (exit code, stdout, stderr). Never raises. Tests replace this. `gh pr create` goes through
+    `core.run`, which tries it again after a 5xx or a network error (journey 50)."""
+    if args[:2] == ["pr", "create"]:
+        try:
+            p = core.run(["gh", *args], cwd=cwd, check=False, timeout=timeout, input=input)
+        except core.PlatformError as e:
+            return 127, "", str(e)
+        return p.returncode, p.stdout, p.stderr
     try:
         p = subprocess.run(["gh", *args], cwd=cwd, input=input, text=True, capture_output=True, timeout=timeout)
     except FileNotFoundError:

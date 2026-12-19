@@ -190,7 +190,7 @@ Moving the data between clusters is not covered.
 
 ## Splitting a repo with several systems
 
-From 6.0 a system repo holds one system ([ADR-159](adr/159-every-component-belongs-to-one-system.md)). A 5.x repo with several `applications/*/system.yaml` files is refused by `devbox run render`, `devbox run check`, every `/system:*`, `/component:*`, `/resource:*` and `/instance:*` command, and `/platform:update` (also `--migrate` and `--dry-run`). Nothing is changed, and `/platform:update` prints these steps with the names filled in, one block per system that moves out.
+From 6.0 a system repo holds one system ([ADR-160](adr/160-every-component-belongs-to-one-system.md)). A 5.x repo with several `applications/*/system.yaml` files is refused by `devbox run render`, `devbox run check`, every `/system:*`, `/component:*`, `/resource:*` and `/instance:*` command, and `/platform:update` (also `--migrate` and `--dry-run`). Nothing is changed, and `/platform:update` prints these steps with the names filled in, one block per system that moves out.
 
 The system that stays is the one whose name the repo carries (`<system>-gitops`), else the first by name. Each of the others moves to its own repo `<owner>/<system>-gitops`. Do these steps in order for each system that moves:
 

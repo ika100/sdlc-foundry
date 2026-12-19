@@ -43,6 +43,7 @@ import waits
 from core import PlatformError
 
 DETACH_WAIT = 5.0          # seconds `start --detach` waits for the new loop to hold its lock
+RESTART_WAIT = 300.0       # the same after a requirements change: uv first builds the new environment (#1546)
 TICK = 5.0                # seconds between looks at the units
 CYCLE_EVERY = 60.0         # a cycle at least this often
 SNAPSHOT_AGE = 300         # the loop reads GitHub again when its snapshot is older than this
@@ -108,10 +109,22 @@ def _start(repo: Path, once: bool) -> int:
             for s, h in old.items():
                 signal.signal(s, h)
     if restart:        # the lock is released; the new process takes it again, all state is on disk (#1108)
-        _out("platform checkout moved: the loop restarts with the new code")
-        argv = [*du.cplat_cmd(), "dispatch", "start", "--repo", str(repo)]
-        execv(argv[0], argv)
+        return _restart(repo)
     return 0
+
+
+def _restart(repo: Path) -> int:
+    """Run the loop again with the new code without nesting a process (#1546): re-execute in place (same pid, the same one `uv run`
+    above it) while the requirements are unchanged; otherwise start a fresh loop detached (its own `uv run`) and end this one, so
+    the `uv run` that waits for this process ends with it."""
+    cmd = du.restart_cmd()
+    if cmd is not None:
+        _out("platform checkout moved: the loop restarts with the new code")
+        argv = [*cmd, "dispatch", "start", "--repo", str(repo)]
+        execv(argv[0], argv)
+        return 0                      # only a test's execv returns
+    _out("platform checkout moved and its requirements changed: the loop starts again detached, in a fresh environment")
+    return _detach(repo, RESTART_WAIT)
 
 
 def _moved(repo: Path, started_at: str | None, live: set[int]) -> bool:
@@ -162,7 +175,7 @@ def spawn_loop(repo: Path, log: Path) -> int:   # tests replace this
     return du._detach([*du.cplat_cmd(), "dispatch", "start", "--repo", str(repo)], repo, dict(os.environ), log)
 
 
-def _detach(repo: Path) -> int:
+def _detach(repo: Path, wait: float = DETACH_WAIT) -> int:
     dispatch_policy.load(repo, require_file=True, require_budget=True)
     slug = ds.slug_of(repo)
     if ds.loop_alive(slug):
@@ -170,10 +183,10 @@ def _detach(repo: Path) -> int:
         return 0
     log = ds.base(slug) / "logs" / "loop.log"
     pid = spawn_loop(repo, log)
-    end = clock() + DETACH_WAIT
+    end = clock() + wait
     while not ds.loop_alive(slug):
         if clock() >= end:
-            print(f"ERROR: the build loop did not start within {DETACH_WAIT:g} s; see {log}", file=sys.stderr, flush=True)
+            print(f"ERROR: the build loop did not start within {wait:g} s; see {log}", file=sys.stderr, flush=True)
             return 1
         sleep(0.1)
     _out(f"started: the build loop (pid {ds.loop_pid(slug) or pid}), log {log}")

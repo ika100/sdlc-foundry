@@ -109,6 +109,12 @@ Plugins enabled in `.claude/settings.json`: `system` (system specs and planning)
 
 A feature starts with a spec, not code ([ADR-026](https://github.com/ika100/sdlc-foundry/blob/main/docs/adr/026-feature-specs.md)): `/system:spec <description>` writes the system spec in `docs/specs/<NNN>-<slug>/spec.md` (it asks you its open questions and your approval); `/system:plan <NNN>` assigns every criterion to a component repo with the contract between them (`docs/plan/<spec_id>.md`, checked by `devbox run plan-check`); `/system:ship <NNN>` then takes every repo through its own slice of the spec (`/component:spec --from-plan` → `/component:plan` → `/component:build` → `/component:ship`) in plan order. Each repo's PR lists the criteria it meets. `devbox run spec-check` validates the specs here (also the warn-only `specs` CI workflow).
 
+### Do what the sentence names
+
+- **No new target, work done → answer from the state.** When the person's sentence names nothing new and the work it asks for is already done ("build it and get it running in dev" after the spec runs in dev), check with `/system:status` or `cplat spec show <id>` and answer ("spec 001 already runs in dev"), so that no work starts that nobody asked for.
+- **An offer is not a request.** A next step you only suggested or offered in an earlier report (a database, a new feature) starts only when the person names it, because the person decides what is built.
+- **Approval is the person's own word.** A system or component spec is approved only on the person's own word. An order such as "take the suggested answers for repo-spec questions" covers those questions and nothing else, and a suggested answer never approves a spec the person did not ask for. Ask the approval as a question of its own, never bundled with other questions. No tool can tell a suggested answer from the person's words, so this rests on you.
+
 ## Where your additions go
 
 Updates (`/platform:update`) overwrite the skeleton files below. Put your own work next to them, where an update keeps it:

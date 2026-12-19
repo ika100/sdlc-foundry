@@ -13,6 +13,7 @@ of times while `get pods` answers a scripted pod list.
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,13 @@ from waiting import with_prelude
 TEMPLATES = Path(__file__).resolve().parents[2] / "templates"
 PG = "ghcr.io/cloudnative-pg/postgresql:17.11-202610260819-standard-trixie@sha256:" + "e" * 64
 ARGO = "quay.io/argoproj/argocd:v3.4.12"
+# #1530: the tests that must wait past the idle window use one of IDLE seconds and pause POLL seconds between polls, so that
+# FAILS failed rollouts take FAILS * POLL > IDLE seconds by the pauses alone, however fast the runner is, while one poll
+# (pause plus a few fake processes) stays far below the window, however slow it is. A 1 s window failed on a loaded runner:
+# bash's SECONDS counts whole seconds, so a second boundary between two progress checks already counted as 1 s idle.
+IDLE, POLL, FAILS = 5, 0.25, 25
+assert FAILS * POLL > IDLE + 1
+PAST_IDLE = {"CLUSTER_WAIT_TIMEOUT": str(IDLE), "CLUSTER_WAIT_MAX": "60", "CLUSTER_WAIT_POLL": str(POLL)}
 
 FAKE_KUBECTL = """#!/bin/sh
 echo "$*" >> "$KLOG"
@@ -107,10 +115,12 @@ def test_the_script_uses_no_completion_builtins_1192(template):
 
 def test_a_rollout_that_is_still_pulling_keeps_waiting_past_the_idle_window_1193(tmp_path):
     pods = f"argocd-server-7d9 false ContainerCreating {ARGO}\n"
-    code, out, calls, _ = cluster_up(tmp_path, fails=25, pods=pods, env={"CLUSTER_WAIT_TIMEOUT": "1", "CLUSTER_WAIT_MAX": "60"})
+    began = time.monotonic()
+    code, out, calls, _ = cluster_up(tmp_path, fails=FAILS, pods=pods, env=PAST_IDLE)
     assert code == 0, out[-1500:]
+    assert time.monotonic() - began > IDLE                                  # the wait went on past the idle window
     tries = [c for c in calls if "rollout status deploy/argocd-server" in c]
-    assert len(tries) == 26 and all("--timeout=1s" in c for c in tries)
+    assert len(tries) == FAILS + 1 and all("--timeout=1s" in c for c in tries)
     assert "Cluster k3d-demo-local is ready" in out
 
 
@@ -134,9 +144,11 @@ def test_a_pull_that_never_ends_stops_at_the_cap_and_names_the_image_1193(tmp_pa
 
 def test_one_more_ready_container_counts_as_progress_1193(tmp_path):
     """Each poll finds one more ready container (GROW) and no pull: the wait goes on past the idle window."""
-    code, out, _, _ = cluster_up(tmp_path, fails=25, pods=f"argocd-server-7d9 false Running {ARGO}\n",
-                                 env={"CLUSTER_WAIT_TIMEOUT": "1", "CLUSTER_WAIT_MAX": "60", "GROW": "1"})
+    began = time.monotonic()
+    code, out, _, _ = cluster_up(tmp_path, fails=FAILS, pods=f"argocd-server-7d9 false Running {ARGO}\n",
+                                 env=PAST_IDLE | {"GROW": "1"})
     assert code == 0, out[-1500:]
+    assert time.monotonic() - began > IDLE                                  # the wait went on past the idle window
 
 
 def test_no_fixed_rollout_timeouts_are_left_1193():

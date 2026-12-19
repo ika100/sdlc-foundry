@@ -98,7 +98,7 @@ port:
 
 needs_observability:
   type: bool
-  help: "Include Micrometer Prometheus (/actuator/prometheus), the OpenTelemetry Java agent, and a default PrometheusRule?"
+  help: "Include Micrometer Prometheus (/actuator/prometheus) and the OpenTelemetry Java agent?"
   default: true
 
 needs_database:

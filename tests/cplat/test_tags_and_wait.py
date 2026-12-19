@@ -185,6 +185,27 @@ def test_a_registry_rate_limit_is_transient(fake, tmp_path):
     assert ok and sum(c[:2] == ["run", "rerun"] for c in fake.calls) == 1
 
 
+def test_a_github_actions_cache_write_failure_is_transient(fake, tmp_path):
+    """#1480: a docker job that fails only while exporting to the GitHub Actions cache is rerun once."""
+    gha = ["docker (amd64)\tBuild\t2026-12-15T02:41:00Z #25 exporting to GitHub Actions Cache",
+           "docker (amd64)\tBuild\t2026-12-15T02:41:00Z #25 preparing build cache for export",
+           "docker (amd64)\tBuild\t2026-12-15T02:41:01Z #25 ERROR: failed to export cache: blob upload failed"]
+    assert ship.TRANSIENT.search("\n".join(gha))
+    assert ship.TRANSIENT.search("ERROR: failed to build: failed to solve: error writing layer blob: not_found")
+    fake.checks = [[check("docker (amd64)", "fail")], [check("docker (amd64)", "fail")],
+                   [check("docker (amd64)", "pending")], [check("docker (amd64)", "pass")]]
+    fake.logs["42"] = ["#25 exporting to GitHub Actions Cache\n#25 ERROR: error writing layer blob: not_found"]
+    ok, _ = prmod.wait(tmp_path, "https://github.com/acme/other/pull/5", True, 600, 10, 300)
+    assert ok and sum(c[:2] == ["run", "rerun"] for c in fake.calls) == 1
+
+
+def test_a_build_step_failure_near_the_cache_export_is_not_transient():
+    """#1480: an ERROR of another build step is the change's fault, even when the cache export ran before it."""
+    log = ["#25 exporting to GitHub Actions Cache", "#25 DONE 2.1s",
+           "#12 [build 4/6] RUN npm run build", "#12 ERROR: process \"/bin/sh -c npm run build\" did not complete successfully"]
+    assert not ship.TRANSIENT.search("\n".join(log))
+
+
 def test_a_real_failure_is_not_rerun(fake, tmp_path):
     """AC-079.2: an assertion failure is the change's fault: red at once."""
     fake.checks = [[check("test", "fail")]]

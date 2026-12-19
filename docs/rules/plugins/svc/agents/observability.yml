@@ -8,7 +8,7 @@ rules:
     text: "**Do not** regenerate the templated files, because templated content is the source of truth and drift from it erodes consistency across services"
     class: practice
   - id: R3
-    text: "**Do not** provision Grafana, Prometheus server or Jaeger, because this agent only writes application code and `PrometheusRule` YAML"
+    text: "**Do not** provision Grafana, Prometheus server or Jaeger, because this agent only writes application code"
     class: practice
   - id: R4
     text: "Read env vars; never hardcode endpoints, ports or thresholds, so that each environment sets them without a code change"

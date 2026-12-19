@@ -204,6 +204,8 @@ def test_docker_cache_only_on_github_hosted_runners(template):
     assert len(lines) in (2, 4), lines   # 4: the retry of a failed push builds with the same cache (#866)
     for line in lines:
         assert "runner.environment == 'github-hosted' && format('type=gha," in line and "|| ''" in line, line
+    for line in (x for x in lines if "cache-to:" in x):
+        assert "ignore-error=true" in line, line   # #1480: a failed cache write must not fail the built image
 
 
 @pytest.mark.slow

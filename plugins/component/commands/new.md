@@ -14,7 +14,7 @@ cplat component new <ARGS>
 
 Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered.
 
-Without `--type` and `--lang` the component is a `service` in `python`; an invalid pair fails and lists the valid ones (show them). `--system OWNER/REPO` is required for every type, a library too: it names the system repo and creates the repo under OWNER (or `--org`). Without it the command fails naming `/system:new`. It opens one PR in the system repo and shows its URL; if the PR fails the repo is kept, and the `/component:add <name> --system OWNER/REPO` line it prints finishes the step. The 4.x flags (`--web`, `--gitops`, `--library`, `--type <shape id>`, `--app`) fail naming their replacement: show that line and use it.
+Without `--type` and `--lang` the component is a `service` in `python`; an invalid pair fails and lists the valid ones (show them). `--system OWNER/REPO` is required for every type, a library too: it names the system repo and creates the repo under OWNER (or `--org`). Without it, it fails naming `/system:new`. It opens one PR in the system repo and shows its URL; if that PR fails, the printed `/component:add` line finishes the step. The 4.x flags (`--web`, `--gitops`, `--library`, `--type <shape id>`, `--app`) fail naming their replacement: show that line and use it.
 
 With `--ref <tag>`, prefix every call with `CPLAT_REF=<tag>` so the templates come from that release.
 

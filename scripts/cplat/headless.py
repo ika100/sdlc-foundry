@@ -558,7 +558,7 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
         logs = [preflight.ci_log_dir(repo)]
         if command == "/system:ship":
             logs += [preflight.ci_log_dir(Path(c)) for c in system_clones(repo, ids)]
-        allow = preflight.run_allowlist(command, preflight.branches_of(command, ids), logs)
+        allow = preflight.run_allowlist(command, preflight.branches_of(command, ids), logs, worktree=repo)
         deny = preflight.refused_rules(preflight.default_branch(repo))
         if command in UNIT_COMMANDS and ids:
             extra, not_allowed = envprefix.commands(repo, ids)

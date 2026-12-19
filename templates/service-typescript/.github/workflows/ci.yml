@@ -219,7 +219,7 @@ jobs:
           # the GitHub Actions cache only on GitHub-hosted runners: on self-hosted ones exporting every layer over the
           # site's uplink costs more than it saves (docs/self-hosted-runners.md)
           cache-from: ${{ runner.environment == 'github-hosted' && format('type=gha,scope={0}', matrix.arch) || '' }}
-          cache-to: ${{ runner.environment == 'github-hosted' && format('type=gha,mode=max,scope={0}', matrix.arch) || '' }}
+          cache-to: ${{ runner.environment == 'github-hosted' && format('type=gha,mode=max,ignore-error=true,scope={0}', matrix.arch) || '' }}
 
       - name: Pause before the retry
         if: steps.build-try.outcome == 'failure'
@@ -239,7 +239,7 @@ jobs:
           # the GitHub Actions cache only on GitHub-hosted runners: on self-hosted ones exporting every layer over the
           # site's uplink costs more than it saves (docs/self-hosted-runners.md)
           cache-from: ${{ runner.environment == 'github-hosted' && format('type=gha,scope={0}', matrix.arch) || '' }}
-          cache-to: ${{ runner.environment == 'github-hosted' && format('type=gha,mode=max,scope={0}', matrix.arch) || '' }}
+          cache-to: ${{ runner.environment == 'github-hosted' && format('type=gha,mode=max,ignore-error=true,scope={0}', matrix.arch) || '' }}
 
       - name: Image digest
         id: build

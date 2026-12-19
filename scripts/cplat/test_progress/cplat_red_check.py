@@ -6,8 +6,10 @@ xdist workers read them there; the classifier ignores records of files it was no
 """
 from __future__ import annotations
 
+import inspect
 import json
 import os
+import re
 import sys
 
 import pytest
@@ -62,10 +64,68 @@ def _fixture_defined(session, name: str) -> bool | None:
         return None
 
 
+def _chained_import_error(exc):
+    """The ImportError naming a module that `exc` was raised from or while handling (`pytest.fail` in an `except
+    ModuleNotFoundError`, #1515), else None; `raise ... from None` hides it."""
+    seen = 0
+    while exc is not None and seen < 5:
+        nxt = exc.__cause__ if exc.__cause__ is not None else (None if exc.__suppress_context__ else exc.__context__)
+        if isinstance(nxt, ImportError) and getattr(nxt, "name", None):
+            return nxt
+        exc, seen = nxt, seen + 1
+    return None
+
+
+_KEYWORD = re.compile(r"^([\w.]+)\(\) got an unexpected keyword argument")
+
+
+def _callee_files(exc, excinfo) -> list[str]:
+    """For `f() got an unexpected keyword argument`: the files defining the callable `f` names, found among the values
+    the frame that made the call sees (#1515). The callee's frame never starts, so the traceback ends in the caller."""
+    m = _KEYWORD.match(str(exc)) if isinstance(exc, TypeError) else None
+    tb = excinfo.tb
+    if m is None or tb is None:
+        return []
+    while tb.tb_next is not None:
+        tb = tb.tb_next
+    frame, qual = tb.tb_frame, m.group(1)
+    parts = qual.split(".")
+    names = {**frame.f_globals, **frame.f_locals}
+    direct = names.get(parts[0])      # `cleanup(...)` or `Store(...)`: the name the frame binds is the callee
+    values = [direct] if isinstance(direct, type) or inspect.isroutine(direct) else list(names.values())
+    files: set[str] = set()
+    for value in values:
+        bases = [value] if isinstance(value, (type, type(sys))) else [value, type(value)]
+        for base in bases:
+            if isinstance(base, type(sys)):
+                chain = parts
+            elif getattr(base, "__qualname__", None) == parts[0]:
+                chain = parts[1:]
+            else:
+                continue
+            obj = base
+            for p in chain:
+                obj = inspect.getattr_static(obj, p, None)
+                if obj is None:
+                    break
+            if isinstance(obj, (staticmethod, classmethod)):
+                obj = obj.__func__
+            if obj is None or getattr(obj, "__qualname__", None) != qual:
+                continue
+            try:
+                files.add(os.path.realpath(inspect.getfile(inspect.unwrap(obj))))
+            except (TypeError, ValueError):
+                continue
+    return sorted(files)
+
+
 def _describe(excinfo, session=None) -> dict:
     exc = excinfo.value
     if type(exc).__name__ == "CollectError" and exc.__cause__ is not None:   # pytest wraps an import error of a test module
         exc = exc.__cause__
+        excinfo = pytest.ExceptionInfo.from_exception(exc)
+    if not isinstance(exc, ImportError) and (chained := _chained_import_error(exc)) is not None:
+        exc = chained
         excinfo = pytest.ExceptionInfo.from_exception(exc)
     module = None
     if isinstance(exc, ImportError):
@@ -88,6 +148,7 @@ def _describe(excinfo, session=None) -> dict:
         "module_file": _module_file(module),
         "top_file": _module_file(module.split(".", 1)[0]) if module else None,
         "frames": frames,
+        "callee_files": _callee_files(exc, excinfo),
         "fixture": fixture if isinstance(fixture, str) else None,
         "fixture_defined": _fixture_defined(session, fixture) if isinstance(fixture, str) else None,
         "errno": exc.errno if isinstance(exc, OSError) else None,

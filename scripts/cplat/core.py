@@ -65,6 +65,13 @@ NETWORK_RETRY_MAX_WAIT = 5 * 60   # seconds one call may wait in total for the n
 # two threads of one process (or a thread still waiting after its caller moved on) never see or restore each other's limit
 NETWORK_PATIENCE: contextvars.ContextVar[float | None] = contextvars.ContextVar("network_patience", default=None)
 NETWORK_SAY_EVERY = 60            # seconds between two "network error" lines during a long wait
+# `gh pr create` that GitHub refused on its own side (a 5xx, journey 50: every create answered HTTP 500 for 7 minutes) or that
+# lost the network: tried again for up to PR_CREATE_RETRY_MAX_WAIT. A 5xx may still have created the PR, so before each new try
+# the open PR of the head branch is looked up and used (`_pr_of_head`). A 4xx (the PR exists, no commits, a bad base) is final.
+PR_CREATE_TRANSIENT = re.compile(
+    r"HTTP 5\d\d|internal server error|bad gateway|service unavailable|gateway time-?out|something went wrong"
+    r"|connection reset|i/o timeout|unexpected EOF|operation timed out|context deadline exceeded", re.I)
+PR_CREATE_RETRY_MAX_WAIT = 10 * 60   # seconds one `gh pr create` may wait in total for GitHub to accept it
 _GIT_NETWORK = ("fetch", "pull", "ls-remote", "clone")   # push has its own rule (PUSH_TRANSIENT)
 _GH_SAFE = ("view", "list", "status", "checks", "diff", "ready", "edit", "download")
 _GH_FIELDS = ("-f", "-F", "--field", "--raw-field", "--input")
@@ -124,6 +131,44 @@ def network_retry(cmd: list[str], said: str) -> str | None:
     else:
         return None
     return hit.group(0) if hit else None
+
+
+def _is_pr_create(cmd: list[str]) -> bool:
+    return bool(cmd) and Path(str(cmd[0])).name == "gh" and _subcommand(cmd)[:2] == ["pr", "create"]
+
+
+def _opt(cmd: list[str], *names: str) -> str | None:
+    """The value of the first of `names` in `cmd` (`--head x` or `--head=x`), else None."""
+    words = [str(c) for c in cmd]
+    for k, w in enumerate(words):
+        for n in names:
+            if w == n and k + 1 < len(words):
+                return words[k + 1]
+            if w.startswith(n + "="):
+                return w[len(n) + 1:]
+    return None
+
+
+def _pr_of_head(cmd: list[str], cwd: Path | str | None, env: dict[str, str]) -> str | None:
+    """The URL of the open PR whose head is the branch `cmd` (a `gh pr create`) opens a PR for, else None: a create that
+    GitHub answered with a 5xx may have made it all the same. The branch is `--head`/`-H` (without an `owner:` prefix), else
+    the checked-out branch of `cwd`; `-R`/`--repo` is passed on. Never raises."""
+    try:
+        head = _opt(cmd, "--head", "-H")
+        if head is None:
+            head = subprocess.run(["git", "branch", "--show-current"], cwd=cwd, env=env, text=True, capture_output=True,
+                                  timeout=30).stdout.strip()
+        head = head.rsplit(":", 1)[-1]
+        if not head:
+            return None
+        repo = _opt(cmd, "-R", "--repo")
+        look = [str(cmd[0]), "pr", "list", "--head", head, "--state", "open", "--json", "url", "--jq", ".[0].url // empty",
+                *(["-R", repo] if repo else [])]
+        out = subprocess.run(look, cwd=cwd, env=env, text=True, capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    url = out.stdout.strip().splitlines()[-1:] if out.returncode == 0 else []
+    return url[0] if url and url[0].startswith("http") else None
 
 
 def _rate_limit_kind(text: str) -> str:
@@ -214,25 +259,29 @@ def repo_env(extra: dict[str, str] | None = None) -> dict[str, str]:
 
 def run(cmd: list[str], *, cwd: Path | str | None = None, check: bool = True, capture: bool = True,
         env: dict[str, str] | None = None, timeout: float | None = None,
-        repo_command: bool = False) -> subprocess.CompletedProcess[str]:
-    """Run a command; raise PlatformError with the command's stderr when it fails and `check` is set. A `gh` call that GitHub
+        repo_command: bool = False, input: str | None = None) -> subprocess.CompletedProcess[str]:
+    """Run a command (`input` is its stdin); raise PlatformError with the command's stderr when it fails and `check` is set. A `gh` call that GitHub
     refuses for its rate limit waits for the reset and runs again (spec 137, #409); a `git push` the remote refuses for a
     transient reason backs off and pushes again for up to PUSH_RETRY_MAX_WAIT (#500); a `gh` or networked git call that
-    failed on a dropped network runs again for up to NETWORK_RETRY_MAX_WAIT (spec 148)."""
+    failed on a dropped network runs again for up to NETWORK_RETRY_MAX_WAIT (spec 148); a `gh pr create` GitHub answered with a
+    5xx or that lost the network runs again for up to PR_CREATE_RETRY_MAX_WAIT, unless the PR of its head branch exists by
+    then (journey 50)."""
     with contextlib.ExitStack() as net_wait:    # holds the merge lock's let-go for the whole of one network wait (#1077)
-        return _run(cmd, cwd, check, capture, env, timeout, repo_command, net_wait)
+        return _run(cmd, cwd, check, capture, env, timeout, repo_command, net_wait, input)
 
 
 def _run(cmd: list[str], cwd: Path | str | None, check: bool, capture: bool, env: dict[str, str] | None,
-         timeout: float | None, repo_command: bool, net_wait: contextlib.ExitStack) -> subprocess.CompletedProcess[str]:
+         timeout: float | None, repo_command: bool, net_wait: contextlib.ExitStack,
+         input: str | None = None) -> subprocess.CompletedProcess[str]:
     full_env = {**(repo_env() if repo_command else os.environ), **(env or {})}
     waited, backoff = 0.0, 60.0
     pushed, push_backoff = 0.0, 15.0
     offline, net_backoff, net_said, net_paused = 0.0, 10.0, None, False
+    creating, create_backoff = 0.0, 10.0
     unlocked = False
     while True:
         try:
-            proc = subprocess.run(cmd, cwd=cwd, env=full_env, text=True, capture_output=capture, timeout=timeout)
+            proc = subprocess.run(cmd, cwd=cwd, env=full_env, text=True, capture_output=capture, timeout=timeout, input=input)
         except FileNotFoundError:
             raise PlatformError(f"`{cmd[0]}` is not installed or not on PATH", hint=install_hint(cmd[0])) from None
         except subprocess.TimeoutExpired:
@@ -251,7 +300,19 @@ def _run(cmd: list[str], cwd: Path | str | None, check: bool, capture: bool, env
             pushed += push_backoff
             push_backoff = min(push_backoff * 2, 120.0)
             continue
-        dropped = network_retry(cmd, said) if proc.returncode != 0 and not transient else None
+        refused = proc.returncode != 0 and _is_pr_create(cmd) and (PR_CREATE_TRANSIENT.search(said) or NETWORK_DOWN.search(said))
+        if refused and creating + create_backoff <= PR_CREATE_RETRY_MAX_WAIT:
+            print(f"`gh pr create` failed on GitHub's side or the network ({refused.group(0)}): trying again in "
+                  f"{int(create_backoff)} s (waited {int(creating // 60)} of {PR_CREATE_RETRY_MAX_WAIT // 60} min)",
+                  file=sys.stderr, flush=True)
+            sleep(create_backoff)
+            creating += create_backoff
+            create_backoff = min(create_backoff * 2, 60.0)
+            if url := _pr_of_head(cmd, cwd, full_env):      # the refused create made the PR after all: use it
+                print(f"`gh pr create`: the pull request exists already, using it: {url}", file=sys.stderr, flush=True)
+                return subprocess.CompletedProcess(cmd, 0, f"{url}\n", "")
+            continue
+        dropped = network_retry(cmd, said) if proc.returncode != 0 and not transient and not refused else None
         patience = NETWORK_PATIENCE.get()
         limit = NETWORK_RETRY_MAX_WAIT if patience is None else max(patience, NETWORK_RETRY_MAX_WAIT)
         if dropped and offline + net_backoff <= limit:
