@@ -44,7 +44,7 @@ Ranked by what each saves a small team: the work it takes off people, and the ri
 
 ## How we compared
 
-Compared on 2026-11-04 from each tool's own documentation (README, docs pages) and, where none covered a point, recent independent write-ups. A tool counts as "not doing" something when its documentation does not describe it; tell us in an [issue](https://github.com/ika100/sdlc-foundry/issues/new/choose) when that is out of date and we will correct the page.
+The other tools were compared on 2026-11-04 from their own documentation (README, docs pages) and, where none covered a point, recent independent write-ups. The sdlc-foundry column was checked again on 2026-12-19 against release 5.42.1: every claim in it still holds. A tool counts as "not doing" something when its documentation does not describe it; tell us in an [issue](https://github.com/ika100/sdlc-foundry/issues/new/choose) when that is out of date and we will correct the page.
 
 Sources:
 

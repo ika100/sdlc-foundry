@@ -9,7 +9,7 @@ This page is for founders, developers, platform engineers, security reviewers an
 
 ### Founder or lead of a small team
 
-- **Time to first deploy:** one slash command creates a repository that already builds, tests, scans and publishes a multi-arch image. The GitOps repository runs it locally in a few minutes. In the platform's own test, `devbox run cluster-up` took about 1m40s from no [cluster](/sdlc-foundry/reference/glossary/#cluster) to every ArgoCD application healthy.
+- **Time to first deploy:** one slash command creates a repository that already builds, tests, scans and publishes a multi-arch image. The GitOps repository runs it locally in a few minutes. In the platform's own measurement, `devbox run cluster-up` takes about 2.5 minutes from no [cluster](/sdlc-foundry/reference/glossary/#cluster) to every ArgoCD application healthy, Gateway provider included ([baselines](/sdlc-foundry/reference/baselines/)).
 - **You do not become a platform team.** Secrets, a database, telemetry and policy are declarations in one file, not projects.
 - **Reviewable change:** adding a service or promoting a version is a pull request with the generated diff, not a sequence of commands you hope you remembered.
 - **Leave any time:** the output is plain Kubernetes, Kustomize, ArgoCD, [Gateway API](https://gateway-api.sigs.k8s.io/) and OpenTelemetry; the platform is Apache-2.0.
@@ -56,7 +56,7 @@ This supports an audit; it is not a certification. You remain responsible for yo
 | Platform defects found in that run | 15 in the first unattended run, 0 in December 2026 | [Performance record](/sdlc-foundry/reference/performance/) |
 | Multi-arch Next.js image build | about 9 min to about 3 min | [Baselines](/sdlc-foundry/reference/baselines/) |
 | Multi-arch Java image build | about 3 min to about 2 min | [Baselines](/sdlc-foundry/reference/baselines/) |
-| Local cluster from nothing to all applications healthy | about 1m40s | Measured on the test application |
+| Local cluster from nothing to all applications healthy | about 2.5 min | [Baselines](/sdlc-foundry/reference/baselines/) |
 
 The first five rows come from the same recorded run on a demo [system](/sdlc-foundry/reference/glossary/#system), first in November 2026 and last in December 2026 on 5.42.1. The image build and cluster rows are older measurements on one test application. Your numbers will differ; the method is on each source page.
 
