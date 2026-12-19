@@ -640,7 +640,7 @@ tasks:
 
 # Plan — 248 Every component belongs to one system, one system per repo
 
-The contract is in [design.md](design.md). The repo model rule is recorded in [ADR-157](../../adr/157-every-component-belongs-to-one-system.md). Levels:
+The contract is in [design.md](design.md). The repo model rule is recorded in [ADR-159](../../adr/159-every-component-belongs-to-one-system.md). Levels:
 
 - **t0** goes first: it holds only the devbox manifests.
 - **t1** comes next: the atomic rename.
@@ -746,11 +746,11 @@ The contract is in [design.md](design.md). The repo model rule is recorded in [A
 - `docs/DOMAIN-MODEL.md`:
   - Status: 6.0.
   - System, Component, API, Resource and Cluster are built. The Domain is decided and built when one of ADR-150's three triggers holds: a second team or an organization with its own owners uses the platform, an adoption on GitHub Enterprise, or the maintainer's organizations move to a paid plan.
-  - State "every component belongs to one system (a library too, through `.platform-app.yml`)" and "a repo holds one system", and link ADR-157.
+  - State "every component belongs to one system (a library too, through `.platform-app.yml`)" and "a repo holds one system", and link ADR-159.
   - Nouns table "Today" row: "system repo".
   - Remove "a cluster without a cluster repo hosts just the one system" only where spec 247 has not already changed it. Keep 247's wording if present.
 - `docs/img/model-system.svg`: add a Domain band above the System, marked "decided, built when needed", in the repo's SVG style. System, Component, API, Resource and Cluster are shown as built.
-- `docs/adr/150-…md`: add one line under Consequences: the 6.0 layout (every component in one system, one system per repo, the cluster repo; ADR-157) is what the Domain builds on, and the Domain can arrive in a minor release.
+- `docs/adr/150-…md`: add one line under Consequences: the 6.0 layout (every component in one system, one system per repo, the cluster repo; ADR-159) is what the Domain builds on, and the Domain can arrive in a minor release.
 - `docs/CLUSTERS.md`: add the new section `## Splitting a repo with several systems`, whose anchor is `#splitting-a-repo-with-several-systems`. It holds the five steps of AC-248.6, the keeper rule and the prune warning.
 - `docs/GLOSSARY.md`: add "system repo", and say that the shape is `system`.
 - Wording in the other listed docs, `CLAUDE.md`, `CONTRIBUTING.md` and the site concept pages: "system repo", template `templates/system`.

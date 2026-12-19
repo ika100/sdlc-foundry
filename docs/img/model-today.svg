@@ -30,7 +30,7 @@
 
       <rect x="790" y="60" width="170" height="92" rx="8" class="node"/>
       <text x="802" y="84" class="name">Product</text>
-      <text x="802" y="104" class="src">gitops-app repo</text>
+      <text x="802" y="104" class="src">system repo</text>
       <text x="802" y="120" class="src">app.yaml</text>
       <text x="802" y="138" class="warn">a.k.a. app, application</text>
 
@@ -114,7 +114,7 @@
 
       <rect x="40" y="640" width="170" height="92" rx="8" class="node"/>
       <text x="52" y="664" class="name">Product spec</text>
-      <text x="52" y="684" class="src">gitops-app docs/specs/</text>
+      <text x="52" y="684" class="src">system repo docs/specs/</text>
       <text x="52" y="700" class="src">/app:spec</text>
 
       <rect x="290" y="640" width="170" height="92" rx="8" class="node"/>

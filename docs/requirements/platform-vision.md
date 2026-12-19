@@ -115,7 +115,7 @@ Each non-gitops shape needs language/framework-specific `coder`, `tester`, and (
 - AC: architect plan YAML metadata includes a `shape` field whose value must be a key in the §4 registry; orchestrator routes coder spawns to the correct plugin's coder agent based on `shape`.
 - AC: PM user stories may target multiple repos in one feature ("add billing" → web changes + service changes + gitops bump).
 
-**B5 (P1). Gitops-app composition agent.**
+**B5 (P1). System-repo composition agent.**
 - The `gitops` plugin gains a `compose` agent that edits `system.yaml` and ApplicationSet manifests to add/remove services from an application.
 - AC: can add a new service to an existing system repo with one slash command.
 - AC: validates that every referenced service repo has the `deployable-service` topic before adding it.

@@ -4,7 +4,7 @@ This page is for anyone who needs the platform's nouns: what a [system](GLOSSARY
 
 It is a model only: the platform does not use or need Backstage. Decisions and the migration path are in [ADR-053](adr/053-domain-model.md). A Domain above the System (a GitHub organization with teams as owners) is decided but not built until it is needed ([ADR-150](adr/150-domains-are-github-orgs-built-when-needed.md)).
 
-**Status:** 6.0. The model is current since 5.0, and 6.0 completes it. System, [Component](GLOSSARY.md#component), [API](GLOSSARY.md#api), [Resource](GLOSSARY.md#resource) and [Cluster](GLOSSARY.md#cluster) are built.
+**Status:** 6.0. The model is current since 5.0, and 6.0 completes it. System, [Component](GLOSSARY.md#component), [API](GLOSSARY.md#api), [Resource](GLOSSARY.md#resource) and [Cluster](GLOSSARY.md#cluster) are built. `system.yaml` and the noun-based commands described below are what the platform runs ([ADR-054](adr/054-five-zero-interface-and-proved-migration.md)); `cplat model show` prints a system in these nouns (JSON `schema: 2`). A repo from 4.x moves over with `cplat platform update --migrate` ([Migrating from 4.x to 5.0](ADOPTING.md#migrating-from-4x-to-50)).
 
 The Domain is decided, and it is built when one of [ADR-150](adr/150-domains-are-github-orgs-built-when-needed.md)'s three triggers holds:
 
@@ -12,7 +12,7 @@ The Domain is decided, and it is built when one of [ADR-150](adr/150-domains-are
 - an adoption on GitHub Enterprise;
 - the maintainer's organizations move to a paid plan.
 
-Every component belongs to one system, a library too, through `.platform-app.yml`. A repo holds one system ([ADR-157](adr/157-every-component-belongs-to-one-system.md)).
+Every component belongs to one system, a library too, through `.platform-app.yml`. A repo holds one system ([ADR-159](adr/159-every-component-belongs-to-one-system.md)).
 
 `system.yaml` and the noun-based commands described below are what the platform runs ([ADR-054](adr/054-five-zero-interface-and-proved-migration.md)); `cplat model show` prints a system in these nouns (JSON `schema: 2`). A repo from 4.x moves over with `cplat platform update --migrate` ([Migrating from 4.x to 5.0](ADOPTING.md#migrating-from-4x-to-50)). What the 4.7 names were and where each feature moved is part of the migration guide ([What moved where](ADOPTING.md#what-moved-where)).
 

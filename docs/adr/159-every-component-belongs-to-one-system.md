@@ -1,4 +1,4 @@
-# ADR-157: Every component belongs to one system
+# ADR-159: Every component belongs to one system
 
 **Status:** Proposed (2026-12-15)
 

@@ -103,7 +103,7 @@ Outside a Claude session `cplat` is not on the PATH: use the plugin's launcher (
 | CI on pull requests reports checks | `land` never merges without a check | a PR shows checks; self-hosted runners: `vars.CI_RUNNER` ([guide](self-hosted-runners.md)) |
 | `.platform-app.yml` and the `GITOPS_TOKEN` secret | the service's CI asks the system repo for the dev pin (ADR-027) | the `pin-dev` job on `main` does not print a notice |
 | The `SERVICE_REPOS_READ_TOKEN` secret in each system repo | `cplat component ship gitops pr` marks its PRs with `Service-ref: <owner>/<repo>@<branch>`; the gitops CI reads that branch's CRDs with this token (fine-grained, Contents: read on the service repos) and validates the Components against them. Without it a marked PR fails its check | `cplat platform doctor` in the system repo (a warning when missing) |
-| The component is in the system's `system.yaml` | pin-dev pins only composed components; for services the generator cannot express, use an `external` entry ([ADR-029](adr/029-external-services.md)) | `/system:status` in the gitops-app |
+| The component is in the system's `system.yaml` | pin-dev pins only composed components; for services the generator cannot express, use an `external` entry ([ADR-029](adr/029-external-services.md)) | `/system:status` in the system repo |
 | Actions may open PRs in the system repo | pin-dev opens the pin PR | `gh api repos/<org>/<gitops>/actions/permissions/workflow` |
 | Optional: a kube context | `cplat component ship deploy --context <ctx>` also waits for Argo `Synced/Healthy` | `kubectl --context <ctx> -n argocd get applications` |
 
