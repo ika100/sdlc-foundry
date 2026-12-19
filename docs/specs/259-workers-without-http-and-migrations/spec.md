@@ -48,11 +48,11 @@ Two gaps meet when a service grows a queue and a database. First, a queue consum
 
 ## Assumptions
 
-- **A1** A worker says `port: none`; a missing `port` stays an error, so a typo cannot silently drop a service's HTTP (other option: a `kind: worker` key, or `port` optional; affects AC-259.1, AC-259.3) (proposed, awaiting the user).
-- **A2** A worker without `probes` gets no probes; Kubernetes restarts it only when the process exits (other option: require an exec probe; affects AC-259.1, AC-259.2) (proposed, awaiting the user).
-- **A3** `migrate` is a list of arguments, run before every rollout of the component; the command must be safe to run again (other option: run only when the pin changes; affects AC-259.5, AC-259.6) (proposed, awaiting the user).
-- **A4** A migration runs in every environment, prod included, as part of the rollout the reviewed promotion PR starts; the prod PR body names the command (other option: prod migrations need a separate confirmation; affects AC-259.6) (proposed, awaiting the user).
-- **A5** The migration Job has no retry and a 600-second limit (other option: configurable; affects AC-259.5) (proposed, awaiting the user).
+- **A1** A worker says `port: none`; a missing `port` stays an error, so a typo cannot silently drop a service's HTTP (other option: a `kind: worker` key, or `port` optional; affects AC-259.1, AC-259.3) (decided by the user on 2026-12-19).
+- **A2** A worker without `probes` gets no probes; Kubernetes restarts it only when the process exits (other option: require an exec probe; affects AC-259.1, AC-259.2) (decided by the user on 2026-12-19).
+- **A3** `migrate` is a list of arguments, run before every rollout of the component; the command must be safe to run again (other option: run only when the pin changes; affects AC-259.5, AC-259.6) (decided by the user on 2026-12-19).
+- **A4** A migration runs in every environment, prod included, as part of the rollout the reviewed promotion PR starts; the prod PR body names the command (other option: prod migrations need a separate confirmation; affects AC-259.6) (decided by the user on 2026-12-19).
+- **A5** The migration Job has no retry and a 600-second limit (other option: configurable; affects AC-259.5) (decided by the user on 2026-12-19).
 - **A6** One spec with two parts, workers (AC-259.1–4) and migrations (AC-259.5–8), each with its own criteria (affects all criteria) (decided by the user on 2026-12-19).
 - **A7** The platform does not guard against a half-applied migration; the guide requires migrations that run in a transaction or can be repeated (affects AC-259.6, AC-259.10) (decided by the user on 2026-12-19).
 
@@ -72,3 +72,4 @@ Two gaps meet when a service grows a queue and a database. First, a queue consum
 - 2026-12-19 created
 - 2026-12-19 priority P1 proposed: P1: normal bug or feature
 - 2026-12-19 amended: open questions answered by the user (one spec, two parts; no platform guard, the guide requires transactional or repeatable migrations); A6, A7, AC-259.10
+- 2026-12-19 amended: proposed assumptions A1–A5 accepted by the user as written

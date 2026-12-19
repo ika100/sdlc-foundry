@@ -47,11 +47,11 @@ Nightly reports, clean-ups and syncs run on a schedule and then exit. The platfo
 
 ## Assumptions
 
-- **A1** `schedule` on a service component is what makes it a scheduled job; no new `type` (other option: `type: job`; affects AC-258.1, AC-258.3) (proposed, awaiting the user).
-- **A2** Runs never overlap (`Forbid`), keep three successful and three failed jobs, start up to 300 seconds late, retry once (other option: configurable per component; affects AC-258.1) (proposed, awaiting the user).
-- **A3** The schedule is UTC only, like database backups (other option: a `timeZone` key; affects AC-258.1) (proposed, awaiting the user).
-- **A4** `command` is a list of arguments, never a shell string (other option: a string run by a shell; affects AC-258.1) (proposed, awaiting the user).
-- **A5** A suspended CronJob keeps its finished runs (other option: delete them; affects AC-258.2) (proposed, awaiting the user).
+- **A1** `schedule` on a service component is what makes it a scheduled job; no new `type` (other option: `type: job`; affects AC-258.1, AC-258.3) (decided by the user on 2026-12-19).
+- **A2** Runs never overlap (`Forbid`), keep three successful and three failed jobs, start up to 300 seconds late, retry once (other option: configurable per component; affects AC-258.1) (decided by the user on 2026-12-19).
+- **A3** The schedule is UTC only, like database backups (other option: a `timeZone` key; affects AC-258.1) (decided by the user on 2026-12-19).
+- **A4** `command` is a list of arguments, never a shell string (other option: a string run by a shell; affects AC-258.1) (decided by the user on 2026-12-19).
+- **A5** A suspended CronJob keeps its finished runs (other option: delete them; affects AC-258.2) (decided by the user on 2026-12-19).
 - **A6** No one-off run of a scheduled component in this spec; `cplat instance run-job` stays a non-goal for a later spec (affects AC-258.1) (decided by the user on 2026-12-19).
 
 ## Notes for the architect
@@ -70,3 +70,4 @@ Nightly reports, clean-ups and syncs run on a schedule and then exit. The platfo
 - 2026-12-19 created
 - 2026-12-19 priority P1 proposed: P1: normal bug or feature
 - 2026-12-19 amended: open question answered by the user (no one-off run, stays a non-goal); A6
+- 2026-12-19 amended: proposed assumptions A1–A5 accepted by the user as written

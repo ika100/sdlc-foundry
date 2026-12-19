@@ -49,11 +49,11 @@ When a new version misbehaves in staging or prod, the person has to find the PR 
 
 ## Assumptions
 
-- **A1** "Previous" is the pin value before the change that set the current one, skipping versions a rollback moved away from; `--to` picks an older one from the environment's own history (other option: the newest release tag below the current one; affects AC-256.1) (proposed, awaiting the user).
-- **A2** Several components may be rolled back in one PR, all or nothing (other option: one component per call; affects AC-256.2) (proposed, awaiting the user).
-- **A3** The rollback writes the old pin value rather than running `git revert` on the old PR, so a promotion PR that pinned several components rolls back only the named one and later unrelated changes stay (other option: a literal revert; affects AC-256.2) (proposed, awaiting the user).
-- **A4** `--reason` is required for staging and prod and optional for dev (other option: always optional; affects AC-256.2) (proposed, awaiting the user).
-- **A5** The prod confirmation is the same as for promotion: preview, the person's explicit yes, review of the PR (other option: a rollback merges on green CI; affects AC-256.3) (proposed, awaiting the user).
+- **A1** "Previous" is the pin value before the change that set the current one, skipping versions a rollback moved away from; `--to` picks an older one from the environment's own history (other option: the newest release tag below the current one; affects AC-256.1) (decided by the user on 2026-12-19).
+- **A2** Several components may be rolled back in one PR, all or nothing (other option: one component per call; affects AC-256.2) (decided by the user on 2026-12-19).
+- **A3** The rollback writes the old pin value rather than running `git revert` on the old PR, so a promotion PR that pinned several components rolls back only the named one and later unrelated changes stay (other option: a literal revert; affects AC-256.2) (decided by the user on 2026-12-19).
+- **A4** `--reason` is required for staging and prod and optional for dev (other option: always optional; affects AC-256.2) (decided by the user on 2026-12-19).
+- **A5** The prod confirmation is the same as for promotion: preview, the person's explicit yes, review of the PR (other option: a rollback merges on green CI; affects AC-256.3) (decided by the user on 2026-12-19).
 - **A6** A prod rollback always needs the person: an unattended run (autonomy level `act`) never rolls back prod; dev and staging follow the autonomy level (affects AC-256.3) (decided by the user on 2026-12-19).
 - **A7** After migrations, the rollback warns and never runs a downgrade; it does not refuse (affects AC-256.6) (decided by the user on 2026-12-19).
 
@@ -74,3 +74,4 @@ When a new version misbehaves in staging or prod, the person has to find the PR 
 - 2026-12-19 created
 - 2026-12-19 priority P1 proposed: P1: normal bug or feature
 - 2026-12-19 amended: open questions answered by the user (prod rollback always needs the person; warn, never downgrade); A6, A7, AC-256.3
+- 2026-12-19 amended: proposed assumptions A1–A5 accepted by the user as written

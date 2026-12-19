@@ -50,11 +50,11 @@ A firing alert becomes a GitHub issue in the owning repo, through a poll that ru
 
 ## Assumptions
 
-- **A1** The key is `environments.<env>.observability.notify`, next to the existing alert settings (other option: a top-level `notify`; affects AC-257.1) (proposed, awaiting the user).
-- **A2** At most three targets per environment, default severity `warning` (other option: one target; affects AC-257.1, AC-257.5) (proposed, awaiting the user).
-- **A3** One message per change between firing and resolved; "Fired again" within the poll's reopen window counts as a new firing (other option: also a reminder every N hours; affects AC-257.5) (proposed, awaiting the user).
-- **A4** Undelivered messages are retried for one hour, then dropped with a line (other option: retry until delivered; affects AC-257.6) (proposed, awaiting the user).
-- **A5** Teams is reached through a Teams workflow webhook, because Office 365 connector webhooks are being retired (other option: both; affects AC-257.3) (proposed, awaiting the user).
+- **A1** The key is `environments.<env>.observability.notify`, next to the existing alert settings (other option: a top-level `notify`; affects AC-257.1) (decided by the user on 2026-12-19).
+- **A2** At most three targets per environment, default severity `warning` (other option: one target; affects AC-257.1, AC-257.5) (decided by the user on 2026-12-19).
+- **A3** One message per change between firing and resolved; "Fired again" within the poll's reopen window counts as a new firing (other option: also a reminder every N hours; affects AC-257.5) (decided by the user on 2026-12-19).
+- **A4** Undelivered messages are retried for one hour, then dropped with a line (other option: retry until delivered; affects AC-257.6) (decided by the user on 2026-12-19).
+- **A5** Teams is reached through a Teams workflow webhook, because Office 365 connector webhooks are being retired (other option: both; affects AC-257.3) (decided by the user on 2026-12-19).
 - **A6** The webhook address or mail credential lives only in a GitHub Actions secret of the system repo, named in `notify.secret`, prefixed `ALERTS_NOTIFY_` and passed only to the poll step; never in `system.yaml` or the cluster (affects AC-257.1, AC-257.7) (decided by the user on 2026-12-19).
 - **A7** E-mail goes through the team's own SMTP server, its `smtps://` URL in the secret; no paid mail service (affects AC-257.3) (decided by the user on 2026-12-19).
 
@@ -75,3 +75,4 @@ A firing alert becomes a GitHub issue in the owning repo, through a poll that ru
 - 2026-12-19 created
 - 2026-12-19 priority P1 proposed: P1: normal bug or feature
 - 2026-12-19 amended: open questions answered by the user (Actions secret `ALERTS_NOTIFY_*` only to the poll step; e-mail through the team's SMTP server); A6, A7, AC-257.1, AC-257.3
+- 2026-12-19 amended: proposed assumptions A1–A5 accepted by the user as written
