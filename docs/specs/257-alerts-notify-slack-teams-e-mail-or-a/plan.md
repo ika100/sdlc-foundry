@@ -49,6 +49,7 @@ tasks:
     covers: [AC-257.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t8
     title: Devbox script alert-notify-secrets for the gitops-app template
     files: [templates/gitops-app/devbox.json]

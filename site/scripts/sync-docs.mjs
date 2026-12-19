@@ -25,6 +25,7 @@ const PAGES = [
   { src: 'docs/unattended-delivery.md', slug: 'guides/unattended-delivery', title: 'Unattended delivery, run records and cost', label: 'Unattended delivery', order: 5 },
   { src: 'docs/ADOPTING.md', slug: 'guides/adopting', title: 'Adopting the platform and troubleshooting', label: 'Adopting and troubleshooting', order: 6 },
   { src: 'docs/UPGRADES.md', slug: 'guides/upgrades', title: 'Upgrades', order: 7 },
+  { src: 'docs/ALERTS.md', slug: 'guides/alerts', title: 'Alerts and notifications', label: 'Alerts', order: 8 },
   { src: 'docs/BACKUP-AND-RESTORE.md', slug: 'guides/backup-and-restore', title: 'Backup and restore', order: 8 },
   { src: 'docs/CLUSTERS.md', slug: 'guides/clusters', title: 'Clusters shared by several systems', label: 'Shared clusters', order: 9 },
   { src: 'docs/AGENTS.md', slug: 'guides/agents', title: 'The agent orchestration model', label: 'Agent orchestration', order: 10 },
