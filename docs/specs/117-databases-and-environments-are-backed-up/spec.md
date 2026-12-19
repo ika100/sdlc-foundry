@@ -106,3 +106,7 @@ This spec is an additive 5.x extension of lists that spec 114 closes. It adds th
 - 2026-10-27 building
 - 2026-10-27 done
 - 2026-12-19 AC-117.15 superseded by AC-248.5 for its several-systems part, decided by the user on 2026-12-18 (spec 248, stop of spec-248.4)
+- 2026-12-19 draft: amend: AC-117.15 several-systems part superseded by AC-248.5, approved by the user 2026-12-19
+- 2026-12-19 approved
+- 2026-12-19 building: restoring built status after approved amend
+- 2026-12-19 done: amend approved by the user 2026-12-19; built status restored
