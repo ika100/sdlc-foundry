@@ -36,6 +36,9 @@ if args[:1] == ["copy"] and len(args) > 2 and args[2] == ".":
     shutil.copy({new!r}, Path("scripts") / "render.py")      # the template brings the 6.0 renderer
 elif args[:1] == ["copy"] and len(args) > 2:
     Path(args[2]).mkdir(parents=True, exist_ok=True)
+    (Path(args[2]) / ".copier-answers.yml").write_text("_src_path: gh:ika100/sdlc-foundry/templates/cluster-gitops\\n")
+    (Path(args[2]) / "cluster.yaml").write_text("cluster: acme-cluster\\nowner: acme\\norg: acme\\noperators: []\\nsystems: {{}}\\n")      # the template's own cluster.yaml
+    shutil.copytree({scripts!r}, Path(args[2]) / "scripts", dirs_exist_ok=True)      # and its renderer
 """
 
 KUBECTL = """#!{python}
@@ -106,7 +109,8 @@ def install_stubs(tmp_path, monkeypatch):
     bin_dir.mkdir()
     log = tmp_path / "kubectl.log"
     log.touch()
-    for name, body in (("copier", COPIER.format(python=sys.executable, new=str(T / "scripts" / "render.py"))),
+    for name, body in (("copier", COPIER.format(python=sys.executable, new=str(T / "scripts" / "render.py"),
+                                                          scripts=str(T.parent / "cluster-gitops" / "scripts"))),
                        ("kubectl", KUBECTL.format(python=sys.executable))):
         p = bin_dir / name
         p.write_text(with_prelude(body))

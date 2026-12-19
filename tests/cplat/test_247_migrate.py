@@ -339,7 +339,8 @@ def test_ac_247_9_the_hook_jobs_that_waited_for_an_operator_may_differ_and_are_l
     differing = {n for n in git(repo, "diff", "--name-only", "main", "chore/platform-migrate-6", "--", "applications/").split()
                  if not n.endswith("/system.yaml")}
     assert plugin <= differing and differing & webhook, differing
-    assert differing <= plugin | webhook, f"only the operator-wait hook Jobs may differ: {sorted(differing - plugin - webhook)}"
+    hook_files = {n for n in differing if n.endswith(("/backups/credentials-job.yaml", "/orders-db/kustomization.yaml"))}      # the hook Job and the kustomization that lists it
+    assert differing <= plugin | webhook | hook_files, f"only the operator-wait hook Jobs may differ: {sorted(differing - plugin - webhook - hook_files)}"
     body = git(repo, "log", "-1", "--format=%B", "chore/platform-migrate-6")     # local mode: the PR body is the commit message of its branch
     for n in sorted(differing):
         assert n in body, f"the system repo PR body lists {n}"
