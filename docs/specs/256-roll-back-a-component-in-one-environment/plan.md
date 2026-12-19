@@ -17,6 +17,7 @@ tasks:
     covers: [AC-256.2, AC-256.3, AC-256.5, AC-256.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: cplat instance rollback command
     files: [scripts/cplat/rollback.py, scripts/cplat/cplat.py, tests/cplat/test_rollback_cmd.py]
