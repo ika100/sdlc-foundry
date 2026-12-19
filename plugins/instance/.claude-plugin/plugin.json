@@ -1,7 +1,7 @@
 {
   "name": "instance",
-  "version": "1.8.4",
-  "description": "The instance noun: /instance:promote, /instance:secret and /instance:verify act on where a component runs, per environment.",
+  "version": "1.9.0",
+  "description": "The instance noun: /instance:promote, /instance:rollback, /instance:secret and /instance:verify act on where a component runs, per environment.",
   "author": {
     "name": "Eike Hensler"
   },

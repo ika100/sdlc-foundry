@@ -31,6 +31,7 @@ tasks:
     covers: [AC-256.3, AC-256.7, AC-256.8]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t5
     title: Delivery guide, site page, AGENTS.md and changelog fragment
     files: [docs/HOW-IT-WORKS.md, site/src/content/docs/scenarios/promote-safely.md, docs/AGENTS.md, docs/changelog.d/256-roll-back-a-component.added.md]
