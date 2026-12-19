@@ -41,6 +41,30 @@ export default defineConfig({
       head: [
         { tag: 'meta', attrs: { name: 'theme-color', content: '#4f46e5' } },
         { tag: 'meta', attrs: { property: 'og:type', content: 'website' } },
+        // proves ownership of the site to Google Search Console (sitemap submission, indexing reports)
+        { tag: 'meta', attrs: { name: 'google-site-verification', content: 'xfKG4cPWIOR_O6czOJpAo9u-H4P9px8jXZFvmEoi_CQ' } },
+        // the social preview picture (rendered from src/assets/og-image.svg by scripts/og-image.mjs)
+        { tag: 'meta', attrs: { property: 'og:image', content: 'https://ika100.github.io/sdlc-foundry/og-image.png' } },
+        { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+        { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+        { tag: 'meta', attrs: { property: 'og:image:alt', content: 'sdlc-foundry: from a new repo to Kubernetes via GitOps, driven by Claude Code agents' } },
+        { tag: 'meta', attrs: { name: 'twitter:image', content: 'https://ika100.github.io/sdlc-foundry/og-image.png' } },
+        // structured data: search engines can show the project as software with its licence and source
+        {
+          tag: 'script',
+          attrs: { type: 'application/ld+json' },
+          content: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'SoftwareSourceCode',
+            name: 'sdlc-foundry',
+            description,
+            url: 'https://ika100.github.io/sdlc-foundry/',
+            codeRepository: 'https://github.com/ika100/sdlc-foundry',
+            license: 'https://www.apache.org/licenses/LICENSE-2.0',
+            programmingLanguage: ['Python', 'TypeScript'],
+            keywords: 'Claude Code, GitOps, Kubernetes, Argo CD, Copier, platform engineering, OpenTelemetry, Kyverno',
+          }),
+        },
         // a picture of the docs opens full size in a new tab (they fit the column instead of scrolling sideways)
         {
           tag: 'script',
@@ -120,6 +144,8 @@ export default defineConfig({
             { label: 'Security policy', slug: 'community/security' },
             { label: 'Getting help', slug: 'community/support' },
             { label: 'Third-party notices', slug: 'community/third-party-notices' },
+            { label: 'Impressum / Legal notice', slug: 'legal/imprint' },
+            { label: 'Datenschutz / Privacy', slug: 'legal/privacy' },
           ],
         },
         {
