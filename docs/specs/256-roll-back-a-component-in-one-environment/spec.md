@@ -1,7 +1,7 @@
 ---
 spec_id: 256-roll-back-a-component-in-one-environment
 title: Roll back a component in one environment
-status: approved
+status: building
 priority: P1
 shape: platform
 ---
@@ -76,3 +76,4 @@ When a new version misbehaves in staging or prod, the person has to find the PR 
 - 2026-12-19 amended: open questions answered by the user (prod rollback always needs the person; warn, never downgrade); A6, A7, AC-256.3
 - 2026-12-19 amended: proposed assumptions A1–A5 accepted by the user as written
 - 2026-12-19 approved
+- 2026-12-19 building
