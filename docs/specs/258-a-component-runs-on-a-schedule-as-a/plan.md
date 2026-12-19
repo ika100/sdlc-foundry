@@ -59,6 +59,7 @@ tasks:
     covers: [AC-258.6]
     parallel_safe: true
     depends_on: [t7]
+    done: true
   - id: t9
     title: End-to-end step for a scheduled component in dev
     files: [tests/e2e/run.sh]
