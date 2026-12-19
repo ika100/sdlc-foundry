@@ -299,7 +299,14 @@ def test_prod_json_carries_the_digest_check_and_the_confirmation_state(world):  
     assert code == 0, out + err
     doc = json.loads(out)
     assert doc["rollbacks"][0]["digest_check"].startswith("not applied: 1.1.0 ran in prod from ")
-    assert doc["confirm_needed"] in (True, False) and "pr" not in doc
+    assert doc["confirm_needed"] is True and "pr" not in doc, "a prod preview without --confirm prod needs the confirmation"
+
+
+def test_a_prod_dry_run_needs_no_reason(world):  # AC-256.2
+    code, out, err = world.rollback("todo-api", "--env", "prod", "--dry-run")
+    assert code == 0, out + err
+    assert "todo-api: prod 1.2.0 → 1.1.0 (rollback)" in out
+    world.untouched()
 
 
 def test_confirm_prod_belongs_to_env_prod(world):  # AC-256.3
@@ -341,6 +348,8 @@ def test_the_slash_command_gates_prod_on_the_persons_yes():  # AC-256.3
     assert "$ARGUMENTS" in prompt
     assert "cplat instance rollback" in prompt and "--confirm prod" in prompt
     assert "**Hard rule:**" in prompt
+    assert "cplat system wait" in prompt, "after the merge the command waits for the environment"
+    assert "WARNING:" in prompt and "ABOUT TO ROLL BACK PRODUCTION" in prompt, "the warning lines are repeated before the confirmation"
     register = ROOT / "docs/rules/plugins/instance/commands/rollback.yml"
     assert register.is_file(), "the prompt's rules are registered"
     entries = yaml.safe_load(register.read_text())
@@ -473,6 +482,8 @@ def test_the_delivery_guide_describes_the_rollback():  # AC-256.8
     assert "/instance:rollback" in guide
     assert "To roll back, revert it" not in guide
     assert "--confirm prod" in guide and "/resource:restore" in guide
+    assert "--to" in guide and "rolled back from" in guide, "the previous-version rule: the history, skipping rolled-back versions, --to"
+    assert "schema" in guide, "the database warning"
 
 
 def test_the_instance_plugin_ships_the_command():  # AC-256.8
