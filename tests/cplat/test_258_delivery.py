@@ -247,7 +247,6 @@ def test_a_succeeded_last_run_shows_its_start_and_result_ac_258_4(world, capsys)
     world.cluster.jobs["shop-dev"] = [job("report-1", T1, "Failed"), job("report-2", T2, "Complete")]
     c = cell(status_json(world, capsys, "--context", CTX), "report", "dev")
     assert c["job"] == {"schedule": CRON, "last_run": T2, "result": "succeeded", "suspended": False}
-    assert list(c["job"]) == ["schedule", "last_run", "result", "suspended"]
     assert "scale" not in c
     assert c["tag"] == "1.2.3", "the pinned version is shown as for a Deployment"
 

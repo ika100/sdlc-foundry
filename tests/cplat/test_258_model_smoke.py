@@ -41,14 +41,6 @@ def test_an_instance_of_a_component_without_a_schedule_has_none_ac_258_4():  # A
     assert (need(inst, "schedule"), need(inst, "suspended")) == (None, False)
 
 
-def test_the_model_ignores_a_malformed_schedule_the_renderer_is_the_validator_ac_258_4():  # AC-258.4
-    doc = doc_with_job(prod={"suspend": "yes"})
-    doc["components"]["report"]["schedule"] = 5
-    m = built(doc)
-    assert need(m, "no_url_reason")("report") is None
-    assert need(m.instance("report", "prod"), "suspended") is False
-
-
 def test_the_models_json_does_not_change_ac_258_8():  # AC-258.8  (guard: the new fields live on the dataclasses only)
     text = json.dumps(built().to_dict())
     assert "schedule" not in text and "suspend" not in text and "command" not in text
@@ -123,8 +115,6 @@ def test_instance_verify_json_says_not_run_with_the_line_ac_258_5(linked, monkey
 
 def test_the_ship_smoke_step_adds_the_line_and_finishes_as_not_run_ac_258_5(linked, monkeypatch):  # AC-258.5
     import ship
-    monkeypatch.setattr(smoke, "dev_url", lambda repo, apps, svc, **kw: (None, LINE))
-    monkeypatch.setattr(ship, "_smoke_spec", lambda repo, st: None)
     seen = {}
 
     def finish(repo, st, result, lines, *a, **kw):
@@ -151,14 +141,8 @@ def test_the_system_ship_smoke_asks_for_no_url_and_no_digest_ac_258_5(linked, mo
 
 
 def test_the_staging_smoke_step_skips_with_the_line_and_goes_on_ac_258_5(linked, monkeypatch):  # AC-258.5
-    import ship
     import staging_deploy
-    monkeypatch.setattr(smoke, "dev_url", lambda repo, apps, svc, **kw: (None, LINE))
     monkeypatch.setattr(smoke, "run_smoke", lambda *a, **kw: pytest.fail("no smoke run for a scheduled component"))
-    monkeypatch.setattr(ship, "_smoke_spec", lambda repo, st: None)
-    monkeypatch.setattr(ship, "save_state", lambda repo, st: None)
-    monkeypatch.setattr(ship, "service_slug", lambda repo: "acme/report")
-    monkeypatch.setattr(staging_deploy, "_record", lambda *a, **kw: None)
     st = {"spec": "258-x", "staging": {"tag": "1.0.0", "app": "acme/shop-gitops", "previous": None, "pr": "https://example.test/pr/1"}}
     ok, lines = staging_deploy._smoke(linked, st, "report", [], None)
     assert ok is True

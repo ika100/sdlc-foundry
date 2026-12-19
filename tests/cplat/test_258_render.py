@@ -5,6 +5,7 @@ Contract: design.md, sections "system.yaml keys", "Render errors", "Rendered fil
 The renderer runs as a script in a hand-built checkout (system_fixtures, resources_fixtures); nothing touches the network or a cluster.
 A test names its criterion in a `# AC-258.n` comment."""
 import copy
+import os
 import subprocess
 
 import pytest
@@ -90,6 +91,18 @@ def test_the_kustomization_pins_the_image_the_way_a_deployment_does_ac_258_1(tmp
     k = yaml.safe_load((tmp_path / odir("dev", "report") / "kustomization.yaml").read_text())
     assert k["resources"] == ["cronjob.yaml"]
     assert k["images"] == [{"name": "ghcr.io/acme/report", "newTag": "1.2.3"}]
+
+
+def test_a_new_pin_moves_the_cronjobs_image_tag_as_for_a_deployment_ac_258_4(tmp_path):  # AC-258.4
+    import model
+    write_system(tmp_path, sched(), pins={("dev", "report"): "1.0.0"})
+    assert render(tmp_path).returncode == 0
+    app_dir = tmp_path / APP
+    model.write_pin(app_dir, "dev", "report", "2.0.0")          # what pin-dev and /instance:promote write
+    assert render(tmp_path).returncode == 0, "a render after the pin keeps it"
+    assert model.read_pin(app_dir, "dev", "report") == "2.0.0"
+    k = yaml.safe_load((app_dir / "overlays/dev/report/kustomization.yaml").read_text())
+    assert k["images"] == [{"name": "ghcr.io/acme/report", "newTag": "2.0.0"}] and k["resources"] == ["cronjob.yaml"]
 
 
 def test_the_pod_gets_what_the_deployment_gets_without_ports_and_probes_ac_258_1(tmp_path):  # AC-258.1
@@ -269,8 +282,7 @@ def test_suspend_must_be_a_boolean_ac_258_3(tmp_path, bad):  # AC-258.3
 def test_a_scheduled_component_still_needs_an_image_ac_258_3(tmp_path):  # AC-258.3
     c = job()
     del c["image"]
-    err = fails(tmp_path, sched(comps={"report": c}), P + "components.report")
-    assert "image" in err and "port" not in err.replace("report", ""), "it asks for the image, not for a port or probes"
+    fails(tmp_path, sched(comps={"report": c}), P + "components.report: missing 'image'")
 
 
 def test_a_refused_schedule_leaves_an_existing_render_untouched_ac_258_3(tmp_path):  # AC-258.3
@@ -287,6 +299,8 @@ def _frozen_render(tmp_path, doc) -> dict[str, str]:
     """The renderer of the commit before spec 258 (8866281b) on the same system; skips when the history is not available."""
     got = subprocess.run(["git", "show", "8866281b:templates/gitops-app/scripts/render.py"], cwd=ROOT, capture_output=True, text=True)
     if got.returncode != 0:
+        if os.environ.get("CI"):
+            pytest.fail("commit 8866281b is not available in this CI checkout: fetch full history, the guard cannot pass without it")
         pytest.skip("commit 8866281b is not available in this checkout")
     script = tmp_path / "render_before_258.py"
     script.write_text(got.stdout)
