@@ -32,8 +32,9 @@ MATRIX = ("${{ fromJSON(vars.CI_DOCKER_MATRIX || (github.event_name == 'push' &&
           "github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]') && "
           "'[{\"arch\":\"amd64\",\"runner\":\"ubuntu-latest\"},{\"arch\":\"arm64\",\"runner\":\"ubuntu-24.04-arm\"}]' || "
           "'[{\"arch\":\"amd64\",\"runner\":\"ubuntu-latest\"}]') }}")
-IMAGE_RECORD_IF = ("github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && "
-                   "github.actor != 'dependabot[bot]' && needs.docker.result == 'success'")
+# !cancelled(): `reuse` is skipped on a PR, which would skip this job through its implicit success() (found by a real run)
+IMAGE_RECORD_IF = ("${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == "
+                   "github.repository && github.actor != 'dependabot[bot]' && needs.docker.result == 'success' }}")
 DOCKER_NAME = ("${{ needs.reuse.outputs.reuse == 'true' && format('docker ({0}, reused from PR #{1} run {2})', matrix.arch, "
                "needs.reuse.outputs.pr, needs.reuse.outputs.run) || format('docker ({0})', matrix.arch) }}")
 

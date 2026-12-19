@@ -504,7 +504,7 @@ jobs:
     name: image-record (digests, commit and tree for main's reuse)
     # Spec 255: what main needs to reuse this run's image: the digests, the commit and the tree this run tested.
     needs: docker
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && needs.docker.result == 'success'
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && needs.docker.result == 'success' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read

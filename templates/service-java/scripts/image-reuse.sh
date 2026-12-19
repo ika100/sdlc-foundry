@@ -118,7 +118,7 @@ decide() {
   # 6 every gate job of that run succeeded
   run "list the jobs of run $id" gh api "repos/$R/actions/runs/$id/jobs?per_page=100"
   J="$RES"
-  jqr "read the jobs of run $id" '[.jobs[] | .name as $nm | ((["quality", "test", "security", "ci-extra"] | map(select(. as $g | $nm == $g or ($nm | startswith($g + " "))))) | .[0]) as $g1 | (if $g1 != null then $g1 elif ($nm | startswith("docker (")) and (($nm | startswith("docker (publish")) | not) then "docker" else null end) as $g | select($g != null) | {gate: $g, name: $nm, url: .html_url, conclusion: (.conclusion // "none")}]' -c
+  jqr "read the jobs of run $id" '[.jobs[] | .name as $nm | ((["quality", "test", "security", "ci-extra"] | map(select(. as $g | $nm == $g or ($nm | startswith($g + " ")) or (($nm | startswith("$")) and ($nm | test("[^a-z-]" + $g + "[^a-z-]")))))) | .[0]) as $g1 | (if $g1 != null then $g1 elif ($nm | startswith("docker (")) and (($nm | startswith("docker (publish")) | not) then "docker" else null end) as $g | select($g != null) | {gate: $g, name: $nm, url: .html_url, conclusion: (.conclusion // "none")}]' -c
   local jobs="$RES" gate
   for gate in quality test security ci-extra docker; do
     J="$jobs"
@@ -171,12 +171,23 @@ decide() {
     docker buildx imagetools inspect "$IMG@$dig" > /dev/null 2>&1 || full_run "$IMG@$dig does not resolve in GHCR"
   done
 
-  # 11 the attestations (public repositories and paid plans only)
+  # 11 the attestations (public repositories and paid plans only). A digest with no attestation at all (the PR run's
+  # attest step is refused on a private repository of a plan without them) reuses on the run record, with a notice; a
+  # digest whose attestation exists but does not verify is a full run.
+  local unattested=false
   if [ "$ATT" = true ]; then
     for dig in "${digs[@]}"; do
-      gh attestation verify "oci://$IMG@$dig" --repo "$R" --signer-workflow "$R/.github/workflows/ci.yml" > /dev/null 2>&1 \
-        || full_run "attestation of $IMG@$dig not verified"
+      if ! gh attestation verify "oci://$IMG@$dig" --repo "$R" --signer-workflow "$R/.github/workflows/ci.yml" > /dev/null 2>"$errf"; then
+        if grep -q -i -E 'no attestations? found' "$errf"; then
+          unattested=true
+        else
+          full_run "attestation of $IMG@$dig not verified"
+        fi
+      fi
     done
+  fi
+  if [ "$unattested" = true ]; then
+    echo "::notice::reused unattested: the PR run's images have no attestation (private repository on a plan without them); reuse rests on the run record"
   fi
 
   # reuse
@@ -192,7 +203,7 @@ decide() {
   } >> "$out"
   {
     printf 'reuse: PR #%s run %s on tree %s…\n\n' "$n" "$id" "${rtree:0:12}"
-    if [ "$ATT" != true ]; then
+    if [ "$ATT" != true ] || [ "$unattested" = true ]; then
       printf 'no attestation: reuse rests on the run record\n\n'
     fi
     printf '| gate | PR run job | conclusion |\n| --- | --- | --- |\n'
