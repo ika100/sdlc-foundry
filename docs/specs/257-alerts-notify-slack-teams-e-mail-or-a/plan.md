@@ -52,6 +52,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 # Plan — 257 Alerts notify Slack, Teams, e-mail or a webhook
