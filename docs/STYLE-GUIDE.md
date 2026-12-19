@@ -13,7 +13,7 @@ A reader page is `README.md`, a guide in `docs/`, or a page of the site. Each on
 3. **Mean.** Keep the mean sentence length of a page to at most 20 words.
 4. **Paragraph.** Keep each paragraph to at most 100 words. Each list item counts as its own paragraph.
 5. **Replaced terms.** Never use a term from the table under Terms in prose. Use the term in its second column. Code, shape ids, command names and file names keep their old spelling.
-6. **Glossary.** Link the first use of each glossary term on a page to its entry in the glossary.
+6. **Glossary.** Link the first use of each term listed under Glossary terms below to its entry in the glossary.
 
 Code, tables and headings are not prose, so the rules skip them. Inline code counts as one word, and a link counts by its text.
 
@@ -39,6 +39,8 @@ Code, tables and headings are not prose, so the rules skip them. Inline code cou
 - Shape
 
 Run, Plan, Release, Issue and Owner are domain terms too. They are left out because they are everyday verbs, and a link on each use would be noise.
+
+The glossary also explains process terms, such as dispatcher, escalation or run record. They are not in this list, so their first use needs no link.
 
 ## Linking a term
 

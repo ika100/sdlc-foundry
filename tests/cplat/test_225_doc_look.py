@@ -436,19 +436,24 @@ CAST = '{"version": 2, "width": 80, "height": 24}\n[0.1, "o", "%s\\r\\n"]\n'
 
 
 OWNER = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())["owner"]
+OWNER_EMAIL = "maintainer@example.com"   # the real catalog names no e-mail; the fixture catalog below does
 
 
 @pytest.mark.parametrize("text,found", [
     ("/Users/x/work $ ls", "/Users/x"),
     ("/home/x/work $ ls", "/home/x"),
     (OWNER["name"], OWNER["name"]),
-    (OWNER["email"], OWNER["email"]),
+    (OWNER_EMAIL, OWNER_EMAIL),
     ("git push ika100/other", "ika100"),
 ], ids=["users", "home", "owner-name", "owner-email", "github-owner"])
 def test_media_rule_scans_recordings_for_private_names_ac_225_12(tmp_path, text, found):  # AC-225.12
     cast = "site/public/demo/leak.cast"
     entry = {**ENTRY, "path": cast, "kind": "recording"}
-    code, out = media(tmp_path, "![The status](img/shot.png)\n", [ENTRY, entry], casts={cast: CAST % text})
+    root = media_root(tmp_path, "![The status](img/shot.png)\n", [ENTRY, entry], casts={cast: CAST % text})
+    (root / ".claude-plugin").unlink()
+    (root / ".claude-plugin").mkdir()
+    (root / ".claude-plugin" / "marketplace.json").write_text(json.dumps({"owner": {"name": OWNER["name"], "email": OWNER_EMAIL}}))
+    code, out = check(root, "--strict", "docs/page.md")
     assert code == 1 and re.search(rf"^{re.escape(cast)}: recording shows .*{re.escape(found)}", out, re.M), out
     assert not re.search(rf"^{re.escape(cast)}: recording shows .*(0\.1|\\r\\n)", out, re.M), "names the match, not the cast line"
 

@@ -6,6 +6,22 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [5.42.2] - 2026-12-19
+
+### Fixed
+
+**`cplat spec test-diff --defer` accepts a frozen-test fix that the person's answer approves by naming the file (#1408).** The defer check looked for the file only in the escalation's reason and questions, and only after a stop of cause `decision`: an answer that named the file itself (`Defer-approve test_x.py …`) after a stop that did not, or after a stop of another cause, was refused with "no answer names this file", and a restarted unit, which has no resumed answer, never saw the approvals `cplat dispatch answer` records in the spec's Changelog. Now an answer that names the file by path, file name or `path:line` counts, the committed spec's `answer to the stop of … approved by the user` lines are read too, and the newest answer about the file decides: one that rejects the change (`no, do not apply …`) is no approval and the refusal says so. A bare `yes` still counts only for a `decision` stop whose reason or question named the file, and every other rule of the check is unchanged.
+Caused by: #1381
+
+**Unattended unit sessions let coder and diagnose subagents read the worktree with `git -C <worktree> status|diff|log|show`, and the agents go on after a refused read (#1531).** A unit session refused `git -C <worktree> status` and `sed -n …`, which nothing allowed; the subagent retried the same form, gave up with "Bash denied, changed nothing" and the unit escalated. Now the run allowlist grants `git -C` with the unit's own worktree path for `status`, `diff`, `log` and `show` (no other path, and `--output` stays refused), and the coder prompts of `svc`, `svc-go`, `svc-java`, `svc-ts`, `svc-dotnet` and `web` and the shared diagnose agent run commands from the worktree without `cd <dir> &&` or `git -C`, redo a refused read with the Read or Grep tool and go on, and escalate a refused write or test command. `sed` stays outside the allowlist, because its `-i` flag forms and `w`/`e` commands cannot be refused by a rule. Update the plugins (`/plugin marketplace update`).
+Caused by: #379
+
+**The dispatcher loop restarts with new platform code without leaving one more waiting `uv run` behind each time (#1546).** The self-restart when the platform checkout moved re-executed the loop as `uv-script.sh`, a new `uv run`, while the `uv run` that started the loop kept waiting for it: every restart nested one more waiting process (24 after a week, about 500 MB). Now the loop re-executes its own Python in place while the requirements of `cplat.py` (its `# /// script` block) are unchanged, so exactly one `uv run` stays above the live loop however often it restarts; when the requirements changed, the loop starts a fresh loop detached in a new environment (output in the dispatcher's `logs/loop.log`) and ends, so its old `uv run` ends with it. The lock is released before the new loop takes it, and SIGTERM/SIGINT still stop the loop without a restart. **Action:** a loop that already has such a chain keeps it until it is stopped once: pause, wait until no unit runs, send SIGTERM to the loop's pid (the first line of its `loop.lock`; the waiting parents end with it), then start it again and resume.
+Caused by: #1124
+
+**The plugin manifests no longer publish the maintainer's e-mail address, and the observability agents point to the alert rules the platform has (#1549).** Every `plugin.json` and the marketplace catalog now carry the author's and owner's name only. The observability agents of every service and web shape said that the platform generates no alert rules and proposed `PrometheusRule` YAML; they now point to the per-environment `observability.rules` in the system repo's `system.yaml`, with the built-in `ServiceDown` rule ([spec 092](specs/092-firing-alerts-become-issues-in-the/spec.md)). The Go and Java templates no longer promise "a default PrometheusRule" in the `needs_observability` question (what renders is unchanged), the Value page gives the measured `cluster-up` time from the baselines (about 2.5 minutes) and the Compare page says when its sdlc-foundry column was last checked. Update the plugins (`/plugin marketplace update`).
+Caused by: unknown
+
 ## [5.42.1] - 2026-12-18
 
 ### Fixed

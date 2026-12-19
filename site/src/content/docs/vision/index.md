@@ -29,13 +29,14 @@ You describe a [system](/sdlc-foundry/reference/glossary/#system) in a few sente
 
 | Status | Item |
 |---|---|
-| Done (v1) | Shape registry, Python, Java, Go and Next.js templates, per-shape agents, GitOps repo with ApplicationSets and promotion |
-| Done (v2) | GitOps repo owns all manifests, Gateway API exposure, tested `cplat` CLI, native multi-arch builds, end-to-end test in CI, `doctor` and `status` |
-| Done (v2.1 and later) | Backups and point-in-time restore, cache, broker and bucket resources, a cluster repository for shared operators, TypeScript, Java library and .NET shapes, platform releases and fleet updates, per-environment autonomy, External Secrets, supply-chain hardening, Postgres and OpenTelemetry resources, Kyverno guard rails, report-issue feedback loop, designed web starter UI, open source |
+| Done (v1, May 2026) | Shape registry, Python, Java, Go and Next.js templates, per-shape agents, GitOps repo with ApplicationSets and promotion |
+| Done (v2, October 2026) | GitOps repo owns all manifests, Gateway API exposure, tested `cplat` CLI, native multi-arch builds, end-to-end test in CI, `doctor` and `status` |
+| Done (v2.1 to 4.x, October 2026) | External Secrets, supply-chain hardening, Postgres and OpenTelemetry resources, Kyverno guard rails, report-issue feedback loop, designed web starter UI, open source, fleet updates, one spec shipped across several repositories |
+| Done (5.x, October to December 2026) | the domain model of systems and components with `/system:ship`, the local console, backups and point-in-time restore, cache, broker and bucket resources, a cluster repository for shared operators, per-environment autonomy with an always-on engine, platform releases, the dispatcher that starts runs from a policy file, TypeScript, Java library and .NET shapes, GitHub Enterprise hosts, a roadmap view per repository |
 | Next | OpenTelemetry SDK for Go services, more shapes through the documented extension contract |
 | Later, if asked | Pooling for the Postgres resource, per-framework alert rules, additional UI stacks for observability |
 
-The roadmap is a direction, not a promise; priorities follow what real users report through [issues](https://github.com/ika100/sdlc-foundry/issues).
+The table reflects release 5.42.1 of 2026-12-18. The roadmap is a direction, not a promise; priorities follow what real users report through [issues](https://github.com/ika100/sdlc-foundry/issues).
 
 ## Where this came from
 

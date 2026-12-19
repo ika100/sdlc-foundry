@@ -11,3 +11,7 @@ rules:
     text: "never file an issue yourself, because the platform repository is public and only the user decides what is posted there."
     class: hard
     hard: issue-filing-needs-consent
+  - id: R6
+    text: "Run commands in the worktree, never `cd <dir> &&` or `git -C`; redo a refused read with Read or Grep and go on, because other calls still run."
+    class: experience
+    source: "#1531"

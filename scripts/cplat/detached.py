@@ -4,9 +4,15 @@
 cplat.py`: `sys.executable` is then uv's temporary environment, which uv deletes when that `uv run` exits. A detached process
 started on it dies as soon as the launching call ends. `cplat_cmd()` names `uv-script.sh` instead in that case (the detached
 process makes its own environment, which lives as long as it does); `refuse_ephemeral` is the guard every detach runs.
+
+`restart_cmd()` is the dispatcher loop's self-restart (#1546): `os.execv` keeps the process id, so the `uv run` that started the
+loop keeps waiting for it. Re-executing this interpreter keeps one `uv run` above the loop however often it restarts; re-executing
+`uv-script.sh` would turn the loop into one more `uv run` under the waiting one. That is right only while uv's environment still has
+the requirements of the code on disk; when they changed, `restart_cmd()` returns None and the loop starts a fresh, detached one.
 """
 from __future__ import annotations
 
+import hashlib
 import shutil
 import sys
 from pathlib import Path
@@ -29,6 +35,36 @@ def cplat_cmd() -> list[str]:
     if ephemeral(sys.executable) and UV_SCRIPT.is_file():
         return [shutil.which("bash") or "/bin/bash", str(UV_SCRIPT), str(CPLAT)]
     return [sys.executable, str(CPLAT)]
+
+
+def requirements_key(script: Path = CPLAT) -> str:
+    """A hash of the inline `# /// script` block (dependencies, requires-python) uv built this environment from; "" without one."""
+    try:
+        lines = script.read_text().splitlines()
+    except OSError:
+        return ""
+    block: list[str] = []
+    inside = False
+    for line in lines:
+        if line == "# /// script":
+            inside = True
+        elif inside and line == "# ///":
+            return hashlib.sha256("\n".join(block).encode()).hexdigest()
+        elif inside:
+            block.append(line)
+    return ""
+
+
+STARTED_WITH = requirements_key()   # the requirements of the code this process started with, i.e. of its uv environment
+
+
+def restart_cmd() -> list[str] | None:
+    """The argv prefix that re-executes cplat.py in this process (#1546): this interpreter when it is a stable one, or uv's temporary
+    one while the code on disk still has the requirements it was built from. None when they changed: then only a fresh `uv run`
+    has the new code's requirements, and it must not run in this process (it would wait under the old `uv run`, one more each time)."""
+    if not ephemeral(sys.executable) or requirements_key() == STARTED_WITH:
+        return [sys.executable, str(CPLAT)]
+    return None
 
 
 def refuse_ephemeral(cmd: list[str]) -> list[str]:

@@ -23,6 +23,7 @@ OLD = ["Bash(git push --force*)", "Bash(git push -f*)", "Bash(git push * --force
        "Bash(git rm * -f*)", "Bash(git rm * --force*)", "Bash(git rm * -rf*)", "Bash(git rm * -fr*)",
        "Bash(git mv -f*)", "Bash(git mv --force*)", "Bash(git mv * -f*)", "Bash(git mv * --force*)",   # #1494
        "Bash(mkdir /*)", "Bash(mkdir * /*)", "Bash(mkdir ~*)", "Bash(mkdir * ~*)", "Bash(mkdir *..*)", "Bash(mkdir *$*)",
+       "Bash(git -C * --output*)",   # #1531
        "Bash(gh api *code-scanning*)"]
 
 

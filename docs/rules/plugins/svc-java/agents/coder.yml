@@ -24,7 +24,7 @@ rules:
     hard: acceptance-tests-fixed
     source: spec 160
   - id: R9
-    text: "Write files with Write and Edit, never through the shell"
+    text: "Write files with Write and Edit, never `cat >`, heredocs, `tee` or `echo >`, because headless runs refuse them."
     class: practice
   - id: R10
     text: "run every tool through `devbox run <script>`, never `mvn`, `java` or `javac` directly"
@@ -62,6 +62,6 @@ rules:
     reason: it repeats the last item, which hands the verification to the tester
     benchmark_runs: [20261110T000411Z-cc03e09e, 20261110T000533Z-a616f78e]
   - id: R17
-    text: "A refused Bash call blocks that one command: use Read, Grep, Edit or a plain command, never stop or escalate, because other calls still run."
+    text: "Run commands in the worktree, never `cd <dir> &&` or `git -C`; redo a refused read with Read or Grep and go on, because other calls still run; escalate a refused write or test."
     class: experience
-    source: "#1517"
+    source: "#1531"
