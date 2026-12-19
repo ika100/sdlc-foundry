@@ -143,15 +143,12 @@ Proposed, awaiting the user.
 
 ## Open questions
 
-- Moving Watch a real run within the sidebar is a navigation change, not a content change; is that allowed under its
-  freeze? (suggested: yes, its content stays byte-identical and only its sidebar place changes; affects AC-260.14)
-- The published performance record links to the demo organisation many times; does it stay as it is when it moves
-  under For maintainers? (suggested: yes, it is an existing record and out of scope; Proof itself names no demo
-  organisation; affects AC-260.6, AC-260.15)
-- Should Security and trust state that the project is a single-maintainer, non-commercial project, as the README does?
-  (suggested: yes, on Is it for you? under maturity, with a link from Security and trust; affects AC-260.7, AC-260.8)
+- ~~Moving Watch a real run within the sidebar is a navigation change, not a content change; is that allowed under its freeze? (suggested: yes, its content stays byte-identical and only its sidebar place changes; affects AC-260.14)~~ Answered 2026-12-19: yes, only its sidebar place changes, its content stays byte-identical.
+- ~~The published performance record links to the demo organisation many times; does it stay as it is when it moves under For maintainers? (suggested: yes, it is an existing record and out of scope; Proof itself names no demo organisation; affects AC-260.6, AC-260.15)~~ Answered 2026-12-19: yes, the record and its links stay as they are.
+- ~~Should Security and trust state that the project is a single-maintainer, non-commercial project, as the README does? (suggested: yes, on Is it for you? under maturity, with a link from Security and trust; affects AC-260.7, AC-260.8)~~ Answered 2026-12-19: yes, on Is it for you? under maturity, linked from Security and trust.
 
 ## Changelog
 
 - 2026-12-19 created
 - 2026-12-19 priority P1 proposed: P1: normal bug or feature
+- 2026-12-19 amended: open questions answered by the user (Watch a real run may move in the sidebar; performance record links stay; single-maintainer, non-commercial stated)
