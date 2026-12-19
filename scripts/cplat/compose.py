@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import base64
 import re
+import shlex
 from pathlib import Path
 
 import yaml
@@ -51,7 +52,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--consumes", action="append", default=[], metavar="NAME", help="API the component consumes; somebody must provide it (single component only)")
     p.add_argument("--replicas", type=int)
     p.add_argument("--resources", action="append", default=[], metavar="KEY=VALUE", help="with set: container requests/limits, KEY one of requests.cpu, requests.memory, limits.cpu, limits.memory (repeatable)")
-    p.add_argument("--instance", metavar="ENV", help="with set: change this instance only (with --replicas)")
+    p.add_argument("--instance", metavar="ENV", help="with set: change this instance only (with one of --replicas, --suspend, --resume)")
+    p.add_argument("--schedule", metavar="CRON", help="run the component on this cron schedule as a CronJob (add or set; no port, probes or expose)")
+    p.add_argument("--command", metavar="TEXT", help="with add --schedule: the container's arguments, split like a shell line")
+    p.add_argument("--suspend", action="store_true", help="with set --instance: stop the schedule in this environment")
+    p.add_argument("--resume", action="store_true", help="with set --instance: start the schedule again in this environment")
     p.add_argument("--port", type=int, help="override the port (default: the service's template answer, else the shape default)")
     p.add_argument("--from-k8s", action="store_true", help="seed port/probes/env/replicas/resources from the service's existing k8s/base/deployment.yaml (v1 → v2 migration)")
     p.add_argument("--type", help="component type when its repo has no .copier-answers.yml (service, website, library)")
@@ -159,6 +164,12 @@ def build_entry(name: str, slug: str, shape_entry: dict, port: int | None, regis
     entry["secretRefs"] = list(dict.fromkeys(ns.secret_ref))
     if ns.expose:
         entry["expose"] = {"host": name if ns.expose is True else ns.expose}
+    if ns.schedule:
+        for key in ("port", "probes", "metrics"):
+            del entry[key]
+        entry["schedule"] = ns.schedule
+        if ns.command:
+            entry["command"] = shlex.split(ns.command)
     return entry
 
 
@@ -226,8 +237,18 @@ def main(argv: list[str]) -> int:
     registry_ns = ans.get("docker_registry", f"ghcr.io/{org}")
     if ns.action == "set" and len(ns.services) != 1:
         raise PlatformError("component set changes exactly one component", hint="run it once per component")
-    if ns.action == "set" and not (ns.env or ns.expose or ns.uses or ns.replicas or ns.resources or ns.provides or ns.consumes):
-        raise PlatformError("nothing to change", hint="pass --env KEY=VALUE, --expose [HOST], --uses RESOURCE, --replicas N, --resources requests.cpu=100m, --provides NAME[:TYPE] or --consumes NAME")
+    if ns.action == "set" and not (ns.env or ns.expose or ns.uses or ns.replicas or ns.resources or ns.provides or ns.consumes or ns.schedule or ns.suspend or ns.resume):
+        raise PlatformError("nothing to change", hint="pass --env KEY=VALUE, --expose [HOST], --uses RESOURCE, --replicas N, --resources requests.cpu=100m, --provides NAME[:TYPE], --consumes NAME, --schedule CRON or --instance ENV --suspend|--resume")
+    if ns.command and not ns.schedule:
+        raise PlatformError("--command needs --schedule: it sets the arguments of a scheduled component", hint='component add <name> --schedule "0 3 * * *" --command "python -m report"')
+    if ns.schedule and ns.action == "add":
+        for flag, given in (("--expose", ns.expose), ("--port", ns.port), ("--replicas", ns.replicas), ("--provides", ns.provides)):
+            if given:
+                raise PlatformError(f"--schedule cannot be combined with {flag}: a scheduled component serves no HTTP", hint=f"drop {flag}, or add the component without --schedule")
+    if ns.command and ns.action != "add":
+        raise PlatformError("--command applies to component add only", hint="edit the command in system.yaml by hand")
+    if (ns.suspend or ns.resume) and not ns.instance:
+        raise PlatformError(f"--suspend and --resume change one instance: component set {ns.services[0]} --instance <env> --suspend")
     if (ns.provides or ns.consumes) and (len(ns.services) != 1 or ns.instance):
         raise PlatformError("--provides and --consumes apply to exactly one component and not to an --instance", hint="run it once per component")
     provides = parse_provides(ns.provides)
@@ -236,8 +257,8 @@ def main(argv: list[str]) -> int:
         raise PlatformError("--resources applies to component set only", hint="cplat component set <name> --resources requests.cpu=100m")
     if ns.instance and ns.action != "set":
         raise PlatformError("--instance applies to component set only")
-    if ns.instance and (ns.env or ns.expose or ns.uses or resources or not ns.replicas):
-        raise PlatformError("--instance changes replicas only", hint="component set <name> --instance ENV --replicas N")
+    if ns.instance and (ns.env or ns.expose or ns.uses or resources or ns.schedule or [bool(ns.replicas), ns.suspend, ns.resume].count(True) != 1):
+        raise PlatformError("--instance takes exactly one of --replicas, --suspend and --resume", hint="component set <name> --instance ENV --replicas N, or --suspend, or --resume")
     if (ns.env or ns.generate or ns.secret or ns.uses or ns.secret_ref) and len(ns.services) != 1:
         raise PlatformError("--env, --generate, --secret, --secret-ref and --uses apply to exactly one component")
     if not ns.dry_run:
@@ -258,7 +279,7 @@ def main(argv: list[str]) -> int:
         for arg in ns.services:
             name, slug = resolve_slug(arg, org)
             old = components.get(name)
-            half = old is not None and "port" not in old and "probes" not in old     # a half-written entry: complete it in place
+            half = old is not None and "port" not in old and "probes" not in old and "schedule" not in old     # a half-written entry: complete it in place
             if old is not None and not half:
                 raise PlatformError(f"{name} is already in system.yaml", hint="edit its entry by hand, or remove it first")
             answers_text = check_remote(slug)
@@ -271,7 +292,8 @@ def main(argv: list[str]) -> int:
                 entry["instances"] = {k: {} for k in keys}
             new.append((name, entry))
             names.append(name)
-            r.will_do.append(("complete " if half else "add ") + f"{name} ({entry['type']}/{entry['lang']}): port {entry['port']}, image {entry['image']}, instances {list(entry['instances'])}" + (", exposed" if "expose" in entry else "") + "".join(f", provides {pn} ({pk})" for pn, pk in provides) + "".join(f", consumes {cn}" for cn in ns.consumes))
+            what = f"schedule \"{entry['schedule']}\"" if "schedule" in entry else f"port {entry['port']}"
+            r.will_do.append(("complete " if half else "add ") + f"{name} ({entry['type']}/{entry['lang']}): {what}, image {entry['image']}, instances {list(entry['instances'])}" + (", exposed" if "expose" in entry else "") + "".join(f", provides {pn} ({pk})" for pn, pk in provides) + "".join(f", consumes {cn}" for cn in ns.consumes))
         if not ns.dry_run:
             for name, e in new:
                 components[name] = e
@@ -312,6 +334,10 @@ def main(argv: list[str]) -> int:
             changes.append("uses " + ", ".join(ns.uses))
         if ns.replicas:
             changes.append(f"replicas {ns.replicas}" + (f" in {ns.instance}" if ns.instance else ""))
+        if ns.schedule:
+            changes.append(f'schedule "{ns.schedule}"')
+        if ns.suspend or ns.resume:
+            changes.append(("suspend" if ns.suspend else "resume") + f" in {ns.instance}")
         changes += [f"resources {k}={v}" for k, v in resources]
         changes += [f"provides {pn} (api {pk})" for pn, pk in provides] + [f"consumes {cn}" for cn in ns.consumes]
         names.append(name)
@@ -346,6 +372,16 @@ def main(argv: list[str]) -> int:
                     res[a] = {}
                 res[a][b] = v
             apply_apis(data, entry, provides, ns.consumes)
+            if ns.schedule:
+                entry["schedule"] = ns.schedule
+            if ns.suspend or ns.resume:
+                inst = entry["instances"]
+                if inst[ns.instance] is None:
+                    inst[ns.instance] = {}
+                if ns.suspend:
+                    inst[ns.instance]["suspend"] = True
+                else:
+                    inst[ns.instance].pop("suspend", None)
             if ns.replicas and ns.instance:
                 inst = entry["instances"]
                 if inst[ns.instance] is None:
@@ -377,9 +413,11 @@ def main(argv: list[str]) -> int:
 
     try:
         gitops.render(repo)
-    except PlatformError:
-        if provides or ns.consumes:
+    except PlatformError as e:
+        if provides or ns.consumes or ns.schedule or ns.suspend or ns.resume:
             restore_tree(repo)
+        if re.search(r"unknown key '(schedule|command|suspend)'", str(e)):
+            raise PlatformError(str(e), hint="the repo's render.py predates scheduled components: run /platform:update first") from None
         raise
     changed = gitops.rendered_changes(repo)
     r.did.append(f"updated system.yaml and regenerated {len(changed)} file(s)")
