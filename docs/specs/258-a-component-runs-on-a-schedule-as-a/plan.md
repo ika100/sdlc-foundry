@@ -66,6 +66,7 @@ tasks:
     covers: [AC-258.7]
     parallel_safe: true
     depends_on: [t1, t3, t6]
+    done: true
 human_steps:
   - "Only if `cplat platform rules check` reports the prompts over `baseline.prompt_bytes` after t8: run the quick-task and build benchmarks, then `cplat platform rules rebaseline --reason \"/component:add and set gain the schedule flags\"` and commit docs/rules/register.yml"
   - "Create the ADR named in design.md (Decisions): `cplat adr add workload-kind-from-keys --decision \"A component's workload kind follows from its keys (schedule makes a CronJob), never from a type\"`, then fill in its MADR sections"
