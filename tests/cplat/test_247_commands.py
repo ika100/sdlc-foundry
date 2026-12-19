@@ -25,20 +25,40 @@ def world(shared_renders, tmp_path, monkeypatch):
     return GhWorld(tmp_path, monkeypatch, shared_renders)
 
 
-@pytest.fixture()
-def repo(tmp_path):
+def build_repo(tmp_path, doc, then=None):
+    """Render `doc`; `then`, when given, replaces system.yaml after the render (a document that only `resource add` makes valid)."""
     root = tmp_path / "shop-gitops"
     root.mkdir()
-    write_system(root, system(None, {"api": comp("api")}))
+    write_system(root, doc)
     (root / "scripts").mkdir()
     shutil.copy(RENDER5, root / "scripts" / "render.py")
     (root / ".copier-answers.yml").write_text("github_org: acme\napp_name: shop\nproject_name: shop-gitops\n")
     (root / ".platform-version").write_text("platform: 6.0.0\n")
     done = subprocess.run([sys.executable, "scripts/render.py"], cwd=root, capture_output=True, text=True)
     assert done.returncode == 0, done.stdout + done.stderr
+    if then is not None:
+        write_system(root, then)
     init_git(root)
     git(root, "remote", "add", "origin", f"https://github.com/{SLUG}.git")
     return root
+
+
+@pytest.fixture()
+def repo(tmp_path):
+    """The api component uses orders-db, which `resource add orders-db` then declares: only a used resource needs its operator."""
+    return build_repo(tmp_path, system(None, {"api": comp("api")}), then=system(None, {"api": comp("api", ["orders-db"])}))
+
+
+@pytest.fixture()
+def plain_repo(tmp_path):
+    """The api component uses nothing: the system's observability is the only thing that needs an operator."""
+    return build_repo(tmp_path, system(None, {"api": comp("api")}))
+
+
+@pytest.fixture()
+def repo_with_db(tmp_path):
+    """orders-db exists and no component uses it yet: `component set api --uses orders-db` makes the environments need cloudnative-pg."""
+    return build_repo(tmp_path, system({"orders-db": {"type": "database"}}, {"api": comp("api")}))
 
 
 def run(*argv, capsys):
@@ -68,7 +88,7 @@ def test_ac_247_4_no_cluster_repo_lists_the_system_the_command_names_the_registe
 
 
 def test_ac_247_4_exactly_one_cluster_repo_lists_the_system_a_pr_is_opened_there(world, repo, capsys):  # AC-247.4
-    slug, bare = world.cluster("home", systems=SHOP, operators=["external-secrets"])
+    slug, bare = world.cluster("home", systems=SHOP, operators=["external-secrets", "kyverno"])
     rc, out = add_database(repo, capsys)
     assert rc == 0, out
     for env in ("dev", "staging", "prod"):
@@ -82,7 +102,7 @@ def test_ac_247_4_exactly_one_cluster_repo_lists_the_system_a_pr_is_opened_there
 
 
 def test_ac_247_4_an_operator_the_cluster_provides_is_not_reported_and_opens_no_pr(world, repo, capsys):  # AC-247.4
-    world.cluster("home", systems=SHOP, operators=["cloudnative-pg"])
+    world.cluster("home", systems=SHOP, operators=["cloudnative-pg", "kyverno"])
     rc, out = add_database(repo, capsys)
     assert rc == 0, out
     assert "orders-db" in out and "(operators: " not in out
@@ -91,8 +111,8 @@ def test_ac_247_4_an_operator_the_cluster_provides_is_not_reported_and_opens_no_
 
 
 def test_ac_247_4_two_cluster_repos_list_the_system_none_gets_a_pr(world, repo, capsys):  # AC-247.4
-    world.cluster("a", systems=SHOP)
-    world.cluster("b", systems=SHOP)
+    world.cluster("a", systems=SHOP, operators=["kyverno"])
+    world.cluster("b", systems=SHOP, operators=["kyverno"])
     rc, out = add_database(repo, capsys)
     assert rc == 0, out
     for env in ("dev", "staging", "prod"):
@@ -100,27 +120,29 @@ def test_ac_247_4_two_cluster_repos_list_the_system_none_gets_a_pr(world, repo, 
     assert not any(c.startswith("pr create") for c in world.gh())
 
 
-def test_ac_247_4_system_set_observability_lgtm_names_the_missing_operator(world, repo, capsys):  # AC-247.4
-    slug, bare = world.cluster("home", systems=SHOP)
+def test_ac_247_4_system_set_observability_lgtm_names_the_missing_operator(world, plain_repo, capsys):  # AC-247.4
+    repo = plain_repo
+    slug, bare = world.cluster("home", systems=SHOP, operators=["kyverno"])
     rc, out = run("system", "set", "--env", "dev", "--observability", "lgtm", "--repo-dir", repo, capsys=capsys)
     assert rc == 0, out
     assert f"operator lgtm (dev): {slug} does not provide it; opened https://github.com/acme/home/pull/7" in lines(out), out
 
 
-def test_ac_247_4_component_set_names_the_missing_operator_and_opens_the_cluster_pr(world, repo, capsys):  # AC-247.4
-    slug, bare = world.cluster("home", systems=SHOP)
-    rc, out = run("component", "set", "api", "--generate", "api-auth=JWT_KEY", "--repo-dir", repo, capsys=capsys)
+def test_ac_247_4_component_set_names_the_missing_operator_and_opens_the_cluster_pr(world, repo_with_db, capsys):  # AC-247.4
+    repo = repo_with_db
+    slug, bare = world.cluster("home", systems=SHOP, operators=["kyverno"])
+    rc, out = run("component", "set", "api", "--uses", "orders-db", "--repo-dir", repo, capsys=capsys)
     assert rc == 0, out
     for env in ("dev", "staging", "prod"):
-        assert f"operator external-secrets ({env}): {slug} does not provide it; opened https://github.com/acme/home/pull/7" in lines(out), out
+        assert f"operator cloudnative-pg ({env}): {slug} does not provide it; opened https://github.com/acme/home/pull/7" in lines(out), out
     assert not (repo / "operators").exists()
     listed = yaml.safe_load(git(bare, "show", "cluster/operators-shop:cluster.yaml"))
-    assert "external-secrets" in listed["operators"]
+    assert "cloudnative-pg" in listed["operators"]
 
 
 def test_ac_247_4_an_open_pr_on_the_operator_branch_is_reused(world, repo, capsys, monkeypatch):  # AC-247.4
-    slug, bare = world.cluster("home", systems=SHOP)
-    work = repo.parent / "seed-clone"
+    slug, bare = world.cluster("home", systems=SHOP, operators=["kyverno"])
+    work =repo.parent / "seed-clone"
     subprocess.run(["git", "clone", "-q", str(bare), str(work)], check=True)
     git(work, "checkout", "-q", "-b", "cluster/operators-shop")
     git(work, "commit", "-q", "--allow-empty", "-m", "feat(cluster): add cloudnative-pg for shop")
