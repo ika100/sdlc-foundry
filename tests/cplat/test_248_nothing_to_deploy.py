@@ -74,6 +74,43 @@ def test_the_renderer_says_nothing_to_deploy_once_and_ends_green(libs):  # AC-24
     assert lines_with(again.stdout, NOTHING) == [RENDER_LINE]
 
 
+def recipe(name: str) -> str:
+    """The shell line of a recipe of the system template's devbox.json, `devbox run <other>` steps resolved."""
+    scripts = json.loads((sf.ROOT / "templates" / "system" / "devbox.json").read_text())["shell"]["scripts"]
+    line = scripts[name]
+    while line.startswith("devbox run "):
+        line = scripts[line.removeprefix("devbox run ").strip()]
+    return line
+
+
+def test_quality_of_a_system_of_only_libraries_ends_green(libs):  # AC-248.3
+    """`devbox run quality` (= validate: render --check, plan validate, label check, kustomize/kubeconform loops with the
+    "0 resources" gate, policies), run as the recipe's own shell line with the template's scripts, on a system of one library."""
+    shutil.copytree(sf.ROOT / "templates" / "system" / "scripts", libs / "scripts", dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    first = sf.render(libs, script=renderer())                     # a created system repo is rendered once, like `devbox run render`
+    assert first.returncode == 0, first.stdout + first.stderr
+    # kubeconform is a devbox package of the system repo, not of this checkout: a stand-in that only counts the documents a file
+    # holds and prints kubeconform's summary line, so the recipe's own resource count and its "0 resources" gate run for real.
+    bin_dir = libs.parent / "tool-bin"
+    bin_dir.mkdir()
+    stub = bin_dir / "kubeconform"
+    stub.write_text("#!/bin/sh\nfile=''\nfor a in \"$@\"; do file=\"$a\"; done\n"
+                    "n=$(grep -c '^kind:' \"$file\")\necho \"Summary: $n resources found in 1 file - Valid: $n, Invalid: 0, Errors: 0, Skipped: 0\"\n")
+    stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
+    policy = bin_dir / "kyverno"                                    # the policy gate needs the CLI present; a system of libraries has no workload to apply it to
+    policy.write_text("#!/bin/sh\necho 'kyverno must not be called: a system of libraries has no workload' >&2\nexit 1\n")
+    policy.chmod(policy.stat().st_mode | stat.S_IXUSR)
+    for name in ("quality", "test-fast", "validate"):
+        done = subprocess.run(["bash", "-c", recipe(name)], cwd=libs, capture_output=True, text=True,
+                              env={**os.environ, "GATE_NAME": name, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"})
+        out = done.stdout + done.stderr
+        assert done.returncode == 0, f"{name}: {out}"
+        assert "checked nothing" not in out, f"{name}: {out}"
+        assert "ERROR" not in out and "WARN" not in out, f"{name}: {out}"
+        assert NOTHING in out or name == "test-fast", f"{name}: {out}"
+
+
 # ---------------- AC-248.3: doctor ----------------
 
 def kubectl_known(monkeypatch):
