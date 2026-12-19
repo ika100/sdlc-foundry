@@ -1,6 +1,6 @@
 ---
 title: "Impressum / Legal notice"
-description: "Who is responsible for this site: name, address and contact as required by § 5 DDG and § 18 MStV."
+description: "Who is responsible for this site: name, address and contact as required by § 5 DDG and § 18 Abs. 1 MStV."
 ---
 
 <!-- PLACEHOLDERS: replace every double-bracket placeholder before this page is published. The site build refuses a page that still contains one. -->
@@ -14,11 +14,7 @@ Eike Hensler
 
 ## Kontakt
 
-E-Mail: [[projekt-adresse@example.org]]
-
-## Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV
-
-Eike Hensler, Anschrift wie oben.
+E-Mail: [eike.hensler@gmail.com](mailto:eike.hensler@gmail.com)
 
 ## Verbraucherstreitbeilegung
 
@@ -32,4 +28,4 @@ Diese Seiten verlinken auf Inhalte Dritter, etwa auf GitHub. Für deren Inhalte 
 
 ## Legal notice (English)
 
-Responsible for this site under § 5 DDG (German Digital Services Act): Eike Hensler, [[postal address as above]]. Contact: [[project address]]. Responsible for the content under § 18 (2) MStV: Eike Hensler, address as above.
+Responsible for this site under § 5 DDG (German Digital Services Act): Eike Hensler, [[postal address as above]]. Contact: [eike.hensler@gmail.com](mailto:eike.hensler@gmail.com).

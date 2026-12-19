@@ -7,7 +7,7 @@ description: "What personal data this documentation site processes, on what lega
 
 ## Verantwortlicher
 
-Eike Hensler, [[Anschrift wie im Impressum]], E-Mail: [[projekt-adresse@example.org]].
+Eike Hensler, [[Anschrift wie im Impressum]], E-Mail: [eike.hensler@gmail.com](mailto:eike.hensler@gmail.com).
 
 ## Hosting durch GitHub Pages
 
@@ -31,4 +31,4 @@ Stand: 19. Dezember 2026
 
 ## Privacy (English)
 
-This site is hosted on GitHub Pages; GitHub processes technically necessary data such as your IP address to deliver the pages (Art. 6 (1) (f) GDPR). The site sets no cookies and uses no analytics or tracking; your browser only stores your light/dark and code-tab choice locally, and it is never sent anywhere. Controller: Eike Hensler, [[address]], [[project address]]. You have the rights under Art. 15–21 GDPR and may complain to a supervisory authority.
+This site is hosted on GitHub Pages; GitHub processes technically necessary data such as your IP address to deliver the pages (Art. 6 (1) (f) GDPR). The site sets no cookies and uses no analytics or tracking; your browser only stores your light/dark and code-tab choice locally, and it is never sent anywhere. Controller: Eike Hensler, [[address]], [eike.hensler@gmail.com](mailto:eike.hensler@gmail.com). You have the rights under Art. 15–21 GDPR and may complain to a supervisory authority.
