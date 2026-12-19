@@ -20,7 +20,7 @@ import cplat
 import gitops
 import update
 import release_support
-from resources_fixtures import (APP, ENVS, KEYS, PIN_RE, comp, db, normalized, platform_render_module, system, tree, unpin)
+from resources_fixtures import (APP, KEYS, PIN_RE, comp, db, normalized, platform_render_module, system, tree, unpin)
 from system_fixtures import (FULL5, RENDER5, ROOT, build_old_gitops, files, generated, git, init_git, load, mod, write_system)
 
 SYS = f"{APP}/system.yaml"
@@ -316,12 +316,16 @@ def kube(monkeypatch, installed: str | None, kubectl: bool = True):
     return calls
 
 
-def op_repo(tmp_path, owner=()):
-    doc = system({"orders-db": db()}, {"api": comp("api", ["orders-db"])})
-    for e in owner:
-        doc["environments"][e]["operators"] = "owner"
-    write_system(tmp_path, doc)
-    return tmp_path
+def op_system(path, doc):
+    """A 6.0 system repo the doctor reads its operator needs from: the system plus the repo's own renderer (spec 247)."""
+    write_system(path, doc)
+    (path / "scripts").mkdir(exist_ok=True)
+    shutil.copy(RENDER5, path / "scripts" / "render.py")
+    return path
+
+
+def op_repo(tmp_path):
+    return op_system(tmp_path, system({"orders-db": db()}, {"api": comp("api", ["orders-db"])}))
 
 
 def expected():
@@ -335,7 +339,7 @@ def test_doctor_is_ok_when_the_platform_managed_operator_matches_ac_115_18(tmp_p
     calls = kube(monkeypatch, op["operator_version"])
     [row] = operator_rows(op_repo(tmp_path))
     assert row["status"] == "ok"
-    assert row["detail"] == f"installed {op['operator_version']}, expected {op['operator_version']} (Argo CD application operator-cloudnative-pg)"
+    assert row["detail"] == f"installed {op['operator_version']}, expected {op['operator_version']} (no cluster repo lists this system)"
     assert any("cloudnative-pg" in " ".join(c) and "deploy" in c for c in calls)
 
 
@@ -344,40 +348,34 @@ def test_doctor_warns_when_the_platform_managed_operator_is_missing_ac_115_18(tm
     kube(monkeypatch, None)
     [row] = operator_rows(op_repo(tmp_path))
     assert row["status"] == "warn"
-    assert row["detail"] == f"not installed in the current kube context, expected {op['operator_version']} (Argo CD application operator-cloudnative-pg)"
-    assert "apply operators/root.yaml once: KUBE_CONTEXT=" in row["fix"] and "devbox run bootstrap" in row["fix"]
+    assert row["detail"] == f"not installed in the current kube context, expected {op['operator_version']} (no cluster repo lists this system)"
+    assert "list cloudnative-pg in" in row["fix"] and "cluster.yaml" in row["fix"]
 
 
 def test_doctor_warns_when_the_platform_managed_operator_differs_ac_115_18(tmp_path, monkeypatch):  # AC-115.18
     op = expected()
     kube(monkeypatch, "0.0.1")
     [row] = operator_rows(op_repo(tmp_path))
-    assert row["status"] == "warn" and row["detail"] == f"installed 0.0.1, expected {op['operator_version']} (Argo CD application operator-cloudnative-pg)"
-    assert row["fix"] == "sync operator-cloudnative-pg in Argo CD"
+    assert row["status"] == "warn" and row["detail"] == f"installed 0.0.1, expected {op['operator_version']} (no cluster repo lists this system)"
+    assert row["fix"] == "sync operator-cloudnative-pg in the cluster repo's Argo CD"
 
 
-def test_doctor_compares_the_versions_of_an_owner_managed_environment_ac_115_18(tmp_path, monkeypatch):  # AC-115.18
+def test_doctor_names_the_cluster_repo_that_lists_the_system_ac_115_18(tmp_path, monkeypatch):  # AC-115.18 (spec 247)
+    import doctor
     op = expected()
-    repo = op_repo(tmp_path, owner=ENVS)
-    kube(monkeypatch, op["operator_version"])
-    [ok_row] = operator_rows(repo)
-    assert ok_row["status"] == "ok" and ok_row["detail"].startswith(f"installed {op['operator_version']}, expected {op['operator_version']} (operators: owner in dev")
+    monkeypatch.setattr(doctor, "_cluster_info", lambda r: (["acme/home"], False))
     kube(monkeypatch, None)
-    [missing] = operator_rows(repo)
-    assert missing["status"] == "warn" and missing["detail"].startswith(f"not installed in the current kube context, expected {op['operator_version']} (operators: owner in dev")
-    assert missing["fix"] == f"install the cloudnative-pg chart {op['chart_version']} (operator {op['operator_version']})"
-    kube(monkeypatch, "0.0.1")
-    [differs] = operator_rows(repo)
-    assert differs["status"] == "warn" and differs["detail"].startswith(f"installed 0.0.1, expected {op['operator_version']} (operators: owner in dev")
-    assert differs["fix"] == f"move the cloudnative-pg chart to {op['chart_version']} (operator {op['operator_version']})"
+    [missing] = operator_rows(op_repo(tmp_path))
+    assert missing["status"] == "warn" and missing["detail"].startswith(f"not installed in the current kube context, expected {op['operator_version']} (cluster repo acme/home)")
+    assert missing["fix"] == "list cloudnative-pg in acme/home's cluster.yaml (the system commands open that PR)"
 
 
 def test_doctor_has_no_operator_row_without_an_in_cluster_database_or_kubectl_ac_115_18(tmp_path, monkeypatch):  # AC-115.18
     kube(monkeypatch, None)
     assert len(operator_rows(op_repo(tmp_path / "with-db"))) == 1, "a row exists where a database runs in the cluster"
-    write_system(tmp_path / "ext", system({"e": db(external=True)}, {"api": comp("api", ["e"])}))
+    op_system(tmp_path / "ext", system({"e": db(external=True)}, {"api": comp("api", ["e"])}))
     assert operator_rows(tmp_path / "ext") == []
-    write_system(tmp_path / "none", system(None))
+    op_system(tmp_path / "none", system(None))
     assert operator_rows(tmp_path / "none") == []
     kube(monkeypatch, None, kubectl=False)
     assert operator_rows(op_repo(tmp_path / "db")) == []
@@ -386,7 +384,7 @@ def test_doctor_has_no_operator_row_without_an_in_cluster_database_or_kubectl_ac
 def test_doctor_no_longer_has_the_never_matching_postgres_row_ac_115_18(tmp_path, monkeypatch):  # AC-115.18
     import doctor
     kube(monkeypatch, None)
-    write_system(tmp_path, system({"postgres": db()}, {"api": comp("api", ["postgres"])}))
+    op_system(tmp_path, system({"postgres": db()}, {"api": comp("api", ["postgres"])}))
     assert not [c for c in doctor.check_addons(tmp_path) if c["name"] == "addon postgres"]
     assert len(operator_rows(tmp_path)) == 1
 

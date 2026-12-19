@@ -328,36 +328,41 @@ def kube(monkeypatch):
     monkeypatch.setattr(doctor, "run", lambda cmd, *a, **k: SimpleNamespace(stdout="", stderr="", returncode=0))
 
 
+def op_system(path, doc):
+    """A 6.0 system repo the doctor reads its operator needs from: the system plus the repo's own renderer (spec 247)."""
+    write_system(path, doc)
+    (path / "scripts").mkdir(exist_ok=True)
+    shutil.copy(RENDER5, path / "scripts" / "render.py")
+    return path
+
+
 def test_doctor_has_no_row_for_a_cache_in_any_cluster_ac_118_23(tmp_path, monkeypatch):  # AC-118.23
     kube(monkeypatch)
-    write_system(tmp_path / "in", system({"sessions": cache()}, {"api": comp("api", ["sessions"])}))
-    write_system(tmp_path / "ext", system({"sessions": cache(external=True)}, {"api": comp("api", ["sessions"])}))
-    doc = system({"sessions": cache()}, {"api": comp("api", ["sessions"])})
-    for e in ("dev", "staging", "prod"):
-        doc["environments"][e]["operators"] = "owner"
-    write_system(tmp_path / "owner", doc)
-    for d in ("in", "ext", "owner"):
+    op_system(tmp_path / "in", system({"sessions": cache()}, {"api": comp("api", ["sessions"])}))
+    op_system(tmp_path / "ext", system({"sessions": cache(external=True)}, {"api": comp("api", ["sessions"])}))
+    for d in ("in", "ext"):
         assert cache_rows(tmp_path / d) == [], d
 
 
-def test_doctor_lists_no_operator_for_a_cache_only_system_ac_118_23(tmp_path, monkeypatch):  # AC-118.23
+def test_doctor_lists_no_cache_operator_for_a_cache_only_system_ac_118_23(tmp_path, monkeypatch):  # AC-118.23
     import doctor
     kube(monkeypatch)
-    write_system(tmp_path, system({"sessions": cache()}, {"api": comp("api", ["sessions"])}))
-    assert [c["name"] for c in doctor.check_operators(tmp_path)] == []
+    op_system(tmp_path, system({"sessions": cache()}, {"api": comp("api", ["sessions"])}))
+    names = [c["name"] for c in doctor.check_operators(tmp_path)]
+    assert names == ["operator external-secrets", "operator kyverno"]   # the cache itself needs no operator; its secrets and the policy do
 
 
 def test_doctor_still_lists_the_database_operator_next_to_a_cache_ac_118_23(tmp_path, monkeypatch):  # AC-118.23
     import doctor
     kube(monkeypatch)
-    write_system(tmp_path, system({"sessions": cache(), "d": db()}, {"api": comp("api", ["sessions", "d"])}))
-    assert [c["name"] for c in doctor.check_operators(tmp_path)] == ["operator cloudnative-pg"]
+    op_system(tmp_path, system({"sessions": cache(), "d": db()}, {"api": comp("api", ["sessions", "d"])}))
+    assert [c["name"] for c in doctor.check_operators(tmp_path)][:1] == ["operator cloudnative-pg"]
 
 
 def test_cluster_up_and_bootstrap_have_no_cache_step_ac_118_23():  # AC-118.23
-    for script in ("local-cluster.sh", "bootstrap.sh"):
-        text = (ROOT / "templates" / "gitops-app" / "scripts" / script).read_text().lower()
-        assert "valkey" not in text and "redis" not in text, script
+    for script in (ROOT / "templates" / "gitops-app" / "scripts" / "local-cluster.sh", ROOT / "templates" / "cluster-gitops" / "scripts" / "bootstrap.sh"):
+        text = script.read_text().lower()
+        assert "valkey" not in text and "redis" not in text, script.name
 
 
 def test_the_adr_for_the_statefulset_decision_exists_ac_118_23():  # AC-118.23

@@ -313,12 +313,16 @@ def kube(monkeypatch, installed: str | None, kubectl: bool = True):
     return calls
 
 
-def op_repo(tmp_path, owner=()):
-    doc = system({"files": bucket()}, {"api": comp("api", ["files"])})
-    for e in owner:
-        doc["environments"][e]["operators"] = "owner"
-    write_system(tmp_path, doc)
-    return tmp_path
+def op_system(path, doc):
+    """A 6.0 system repo the doctor reads its operator needs from: the system plus the repo's own renderer (spec 247)."""
+    write_system(path, doc)
+    (path / "scripts").mkdir(exist_ok=True)
+    shutil.copy(RENDER5, path / "scripts" / "render.py")
+    return path
+
+
+def op_repo(tmp_path):
+    return op_system(tmp_path, system({"files": bucket()}, {"api": comp("api", ["files"])}))
 
 
 def expected():
@@ -332,7 +336,7 @@ def test_doctor_is_ok_when_the_platform_managed_store_operator_matches_ac_116_19
     calls = kube(monkeypatch, op["operator_version"])
     [row] = seaweed_rows(op_repo(tmp_path))
     assert row["status"] == "ok"
-    assert row["detail"] == f"installed {op['operator_version']}, expected {op['operator_version']} (Argo CD application operator-seaweedfs)"
+    assert row["detail"] == f"installed {op['operator_version']}, expected {op['operator_version']} (no cluster repo lists this system)"
     assert any("app.kubernetes.io/name=seaweedfs-operator" in " ".join(c) and "deploy" in c for c in calls)
 
 
@@ -341,40 +345,35 @@ def test_doctor_warns_when_the_platform_managed_store_operator_is_missing_ac_116
     kube(monkeypatch, None)
     [row] = seaweed_rows(op_repo(tmp_path))
     assert row["status"] == "warn"
-    assert row["detail"] == f"not installed in the current kube context, expected {op['operator_version']} (Argo CD application operator-seaweedfs)"
-    assert "apply operators/root.yaml once: KUBE_CONTEXT=" in row["fix"] and "devbox run bootstrap" in row["fix"]
+    assert row["detail"] == f"not installed in the current kube context, expected {op['operator_version']} (no cluster repo lists this system)"
+    assert "list seaweedfs in" in row["fix"] and "cluster.yaml" in row["fix"]
 
 
 def test_doctor_warns_naming_both_versions_when_the_store_operator_differs_ac_116_19(tmp_path, monkeypatch):  # AC-116.19
     op = expected()
     kube(monkeypatch, "0.0.1")
     [row] = seaweed_rows(op_repo(tmp_path))
-    assert row["status"] == "warn" and row["detail"] == f"installed 0.0.1, expected {op['operator_version']} (Argo CD application operator-seaweedfs)"
-    assert row["fix"] == "sync operator-seaweedfs in Argo CD"
+    assert row["status"] == "warn" and row["detail"] == f"installed 0.0.1, expected {op['operator_version']} (no cluster repo lists this system)"
+    assert row["fix"] == "sync operator-seaweedfs in the cluster repo's Argo CD"
 
 
-def test_doctor_compares_the_versions_of_an_owner_managed_environment_ac_116_19(tmp_path, monkeypatch):  # AC-116.19
+def test_doctor_names_the_cluster_repo_that_lists_the_system_ac_116_19(tmp_path, monkeypatch):  # AC-116.19 (spec 247)
+    import doctor
     op = expected()
-    repo = op_repo(tmp_path, owner=("dev", "staging", "prod"))
-    kube(monkeypatch, op["operator_version"])
-    [ok_row] = seaweed_rows(repo)
-    assert ok_row["status"] == "ok" and ok_row["detail"].startswith(f"installed {op['operator_version']}, expected {op['operator_version']} (operators: owner in dev")
+    repo = op_repo(tmp_path)
+    monkeypatch.setattr(doctor, "_cluster_info", lambda r: (["acme/home"], False))
     kube(monkeypatch, None)
     [missing] = seaweed_rows(repo)
-    assert missing["status"] == "warn" and missing["detail"].startswith(f"not installed in the current kube context, expected {op['operator_version']} (operators: owner in dev")
-    assert missing["fix"] == f"install the seaweedfs-operator chart {op['chart_version']} (operator {op['operator_version']})"
-    kube(monkeypatch, "1.0.41")
-    [differs] = seaweed_rows(repo)
-    assert differs["status"] == "warn" and differs["detail"].startswith(f"installed 1.0.41, expected {op['operator_version']} (operators: owner in dev")
-    assert differs["fix"] == f"move the seaweedfs-operator chart to {op['chart_version']} (operator {op['operator_version']})"
+    assert missing["status"] == "warn" and missing["detail"].startswith(f"not installed in the current kube context, expected {op['operator_version']} (cluster repo acme/home)")
+    assert missing["fix"] == "list seaweedfs in acme/home's cluster.yaml (the system commands open that PR)"
 
 
 def test_doctor_has_no_store_row_without_an_in_cluster_bucket_or_kubectl_ac_116_19(tmp_path, monkeypatch):  # AC-116.19
     kube(monkeypatch, None)
     assert len(seaweed_rows(op_repo(tmp_path / "with"))) == 1, "a row exists where a bucket runs in the cluster"
-    write_system(tmp_path / "ext", system({"e": bucket(external=True)}, {"api": comp("api", ["e"])}))
+    op_system(tmp_path / "ext", system({"e": bucket(external=True)}, {"api": comp("api", ["e"])}))
     assert seaweed_rows(tmp_path / "ext") == []
-    write_system(tmp_path / "db", system({"d": db()}, {"api": comp("api", ["d"])}))
+    op_system(tmp_path / "db", system({"d": db()}, {"api": comp("api", ["d"])}))
     assert seaweed_rows(tmp_path / "db") == []
     kube(monkeypatch, None, kubectl=False)
     assert seaweed_rows(op_repo(tmp_path / "nokubectl")) == []
@@ -383,9 +382,9 @@ def test_doctor_has_no_store_row_without_an_in_cluster_bucket_or_kubectl_ac_116_
 def test_doctor_lists_cloudnative_pg_before_seaweedfs_ac_116_19(tmp_path, monkeypatch):  # AC-116.19
     import doctor
     kube(monkeypatch, None)
-    write_system(tmp_path, system({"files": bucket(), "d": db()}, {"api": comp("api", ["files", "d"])}))
+    op_system(tmp_path, system({"files": bucket(), "d": db()}, {"api": comp("api", ["files", "d"])}))
     names = [c["name"] for c in doctor.check_operators(tmp_path)]
-    assert names == ["operator cloudnative-pg", "operator seaweedfs"]
+    assert names[:2] == ["operator cloudnative-pg", "operator seaweedfs"]
 
 
 # ---------------- AC-116.4: the --uses note and help ----------------
@@ -426,12 +425,7 @@ def test_the_uses_help_names_the_bucket_variables_ac_116_4():  # AC-116.4
 # ---------------- AC-116.19: the template's cluster scripts ----------------
 
 T = ROOT / "templates" / "gitops-app"
-
-
-def test_bootstrap_waits_for_the_seaweedfs_crd_ac_116_19():  # AC-116.19
-    text = (T / "scripts" / "bootstrap.sh").read_text()
-    assert "seaweedfs) crd=buckets.seaweed.seaweedfs.com ;;" in text
-    assert "cloudnative-pg) crd=clusters.postgresql.cnpg.io ;;" in text
+CT = ROOT / "templates" / "cluster-gitops"   # spec 247: the cluster repo owns bootstrap.sh; a 6.0 system repo has only a pointer
 
 
 def test_cluster_up_installs_or_waits_for_the_seaweedfs_operator_ac_116_19():  # AC-116.19
@@ -445,14 +439,14 @@ def test_cluster_up_installs_or_waits_for_the_seaweedfs_operator_ac_116_19():  #
 
 def test_the_gitops_claude_md_names_the_seaweedfs_operator_ac_116_19():  # AC-116.19
     text = (T / "CLAUDE.md.jinja").read_text()
-    assert "SeaweedFS" in text and "operators/" in text and "CloudNativePG" in text
+    assert "SeaweedFS" in text and "CloudNativePG" in text and "cluster repo that lists the system" in text   # spec 247: no operators/ row
 
 
-@pytest.mark.parametrize("script", ["bootstrap.sh", "local-cluster.sh"])
+@pytest.mark.parametrize("script", [CT / "scripts" / "bootstrap.sh", T / "scripts" / "local-cluster.sh"], ids=["bootstrap.sh", "local-cluster.sh"])
 def test_the_cluster_scripts_parse_ac_116_19(script):  # AC-116.19
     if not shutil.which("bash"):
         pytest.skip("no bash")
-    p = subprocess.run(["bash", "-n", str(T / "scripts" / script)], capture_output=True, text=True)
+    p = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
     assert p.returncode == 0, p.stderr
 
 

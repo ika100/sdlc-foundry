@@ -74,6 +74,7 @@ tasks:
     covers: [AC-247.1]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
   - id: t7
     title: /system:ship applies no operator and stops before deploying when the cluster lacks one
     files: [scripts/cplat/appship.py, scripts/cplat/appship_joint.py, tests/cplat/test_142_operators_local.py]
