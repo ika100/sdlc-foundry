@@ -41,6 +41,8 @@ export default defineConfig({
       head: [
         { tag: 'meta', attrs: { name: 'theme-color', content: '#4f46e5' } },
         { tag: 'meta', attrs: { property: 'og:type', content: 'website' } },
+        // proves ownership of the site to Google Search Console (sitemap submission, indexing reports)
+        { tag: 'meta', attrs: { name: 'google-site-verification', content: 'xfKG4cPWIOR_O6czOJpAo9u-H4P9px8jXZFvmEoi_CQ' } },
         // the social preview picture (rendered from src/assets/og-image.svg by scripts/og-image.mjs)
         { tag: 'meta', attrs: { property: 'og:image', content: 'https://ika100.github.io/sdlc-foundry/og-image.png' } },
         { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
