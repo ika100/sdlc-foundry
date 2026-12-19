@@ -25,8 +25,8 @@ None of the non-goals was implemented: no domain/TLS, Argo CD upgrade or storage
 - `templates/gitops-app/{{ app_name }}/applicationset.yaml.jinja` is in no task's `files`: the template follows the new `{name, namespace}` render. Acceptable.
 - Test fixtures and tests outside every task's `files` follow the new render (`resources_fixtures.py`, `gates130_support.py`, `test_226_render.py`, `test_system_render_114.py`, `test_broker_119.py`, `test_logs_render_182.py`, `test_scale_120.py`, `test_resources_115_cmds.py`, `test_migrate_114.py`, `test_cluster_125_delivery.py`, `test_201_bootstrap.py`). Acceptable: no assertion was dropped.
 - `plugins/cluster/commands/new.md`: the usage line drops `[--public] [--no-github]` to stay within the prompt size. Acceptable, the body still names `--public`.
-- ADR-156 (`docs/adr/156-pull-secrets-follow-a-namespace-label.md`) now has Context, Decision and Consequences and is indexed in `docs/adr/README.md:157`. `**Status:** Proposed (2026-12-12)` is acceptable: it matches the repo's convention for ADRs whose change is not merged yet (ADR-150, 151, 153).
-- design.md is stale in two places: line 7 still says "ADR: pending", and §3 (line 148) still names `as=PartialObjectMetadataList` as the single header. Acceptable (documentation only; the code and ADR-156 are right), but correct both lines before the PR.
+- ADR-158 (`docs/adr/158-pull-secrets-follow-a-namespace-label.md`) now has Context, Decision and Consequences and is indexed in `docs/adr/README.md:158`. `**Status:** Proposed (2026-12-12)` is acceptable: it matches the repo's convention for ADRs whose change is not merged yet (ADR-150, 151, 153).
+- design.md is stale in two places: line 7 still says "ADR: pending", and §3 (line 148) still names `as=PartialObjectMetadataList` as the single header. Acceptable (documentation only; the code and ADR-158 are right), but correct both lines before the PR.
 - t8's done-condition (`E2E CLUSTERS OK`) has no local run (no k3d). Code review shows `tests/e2e/clusters.sh` covers AC-249.5/.6. Acceptable as a PR follow-up: the CI e2e must be green before merge.
 
 ## Contract

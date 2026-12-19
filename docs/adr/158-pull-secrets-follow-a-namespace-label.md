@@ -1,4 +1,4 @@
-# ADR-156: Pull secrets follow a namespace label
+# ADR-158: Pull secrets follow a namespace label
 
 **Status:** Proposed (2026-12-12)
 
