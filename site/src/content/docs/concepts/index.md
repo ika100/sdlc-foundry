@@ -1,6 +1,6 @@
 ---
 title: "Concepts"
-description: "The few ideas that explain everything else."
+description: "The eight ideas behind sdlc-foundry: the domain model, shapes, GitOps, environments and promotion, resources, secrets, guard rails and agents."
 sidebar:
   order: 0
 ---

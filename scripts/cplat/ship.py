@@ -513,8 +513,10 @@ def set_phase(repo: Path, phase: str) -> dict:
     if phase not in PHASES:
         raise PlatformError(f"unknown phase '{phase}'", hint="one of " + ", ".join(PHASES))
     st = require_state(repo)
+    import spec_land_join
+    spec_land_join.guard(repo, st["spec"])           # spec 254: the spec changed while landing
     if st.get("phase") != phase:
-        st.pop("resumed_from", None)           # #856: the run moved on from where the escalation stopped it
+        st.pop("resumed_from", None)          # #856: the run moved on from where the escalation stopped it
     st["phase"] = phase
     save_state(repo, st)
     if phase == "build":
@@ -818,6 +820,9 @@ def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False) -> d
     cur = run(["git", "symbolic-ref", "--short", "HEAD"], cwd=repo).stdout.strip()
     if cur != branch:
         raise PlatformError(f"on '{cur}', expected the feature branch '{branch}'", hint=f"git switch {branch}")
+    import spec_land_join
+    for line in spec_land_join.join(repo, st["spec"]):       # spec 254: nothing is pushed before the spec PR landed
+        say(line)
     if not body_file.is_file():
         raise PlatformError(f"{body_file} does not exist", hint="write the PR body first (the /component:build Phase 7 template)")
     title = caller_title(title)
@@ -1856,6 +1861,9 @@ def push_ahead(repo: Path, st: dict, pr: str, watch: CheckWatch) -> str | None:
     cur = run(["git", "symbolic-ref", "--short", "-q", "HEAD"], cwd=repo, check=False).stdout.strip()
     reason = "" if cur == branch else f"the checkout is on {cur or 'no branch'}, not on {branch}"
     if not reason:
+        import spec_land_join
+        for line in spec_land_join.join(repo, st["spec"]):    # spec 254: nothing is pushed before the spec PR landed
+            say(line)
         run_ci(repo, {"PR_TITLE": title, "PR_BODY": meta.get("body") or "",
                       "PR_LABELS": ",".join(lb.get("name", "") for lb in meta.get("labels") or [] if isinstance(lb, dict))})
         try:
@@ -2927,7 +2935,15 @@ def start_plain(repo: Path, ns: argparse.Namespace) -> int:
     return 0
 
 
+def _stopped(repo: Path, e) -> int:
+    """Spec 254: the spec PR did not land or the spec changed: escalate, print the `STOPPED:` line, exit 1."""
+    escalate(repo, e.reason, "decision")
+    print(f"STOPPED: {e.reason}")
+    return 1
+
+
 def main(argv: list[str]) -> int:
+    import spec_land_join
     ap = argparse.ArgumentParser(prog="cplat component ship", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default=".")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -3059,12 +3075,18 @@ def main(argv: list[str]) -> int:
                 print("\n".join(ship_report.lines(ship_report.data(repo, st))))
         return 0
     if ns.cmd == "phase":
-        print(describe(set_phase(repo, ns.phase), repo))
+        try:
+            print(describe(set_phase(repo, ns.phase), repo))
+        except spec_land_join.Stopped as e:
+            return _stopped(repo, e)
         return 0
     if ns.cmd == "pr":
         import waits
-        with waits.running("cplat component ship pr", repo):    # #1347: its local CI runs for minutes; the Stop hook sees it
-            st = open_pr(repo, ns.title, core.stage_pr_body(repo, ns.body_file), ns.no_spec)
+        try:
+            with waits.running("cplat component ship pr", repo):    # #1347: its local CI runs for minutes; the Stop hook sees it
+                st = open_pr(repo, ns.title, core.stage_pr_body(repo, ns.body_file), ns.no_spec)
+        except spec_land_join.Stopped as e:
+            return _stopped(repo, e)
         print(f"PR: {st['pr']}\n{describe(st)}")
         return 0
     if ns.cmd == "gitops" and ns.gcmd == "prepare":
@@ -3079,8 +3101,11 @@ def main(argv: list[str]) -> int:
         return codescan_land.reopen_command(ns.slug, ns.number, ns.run, repo)
     if ns.cmd == "land":
         import waits
-        with waits.running("cplat component ship land", repo):    # spec 171: the Stop hook sees the wait
-            ok, lines = land(repo, ns.timeout, ns.interval, ns.queue_timeout)
+        try:
+            with waits.running("cplat component ship land", repo):    # spec 171: the Stop hook sees the wait
+                ok, lines = land(repo, ns.timeout, ns.interval, ns.queue_timeout)
+        except spec_land_join.Stopped as e:
+            return _stopped(repo, e)
         print("\n".join(lines))
         return 0 if ok else 1
     if ns.cmd == "deploy":

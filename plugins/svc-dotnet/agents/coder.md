@@ -32,7 +32,7 @@ When you commit your own work, use **Conventional Commits**: `<type>(<scope>): <
 
 - Build what the plan's task lists, nothing beside it: no extra `devbox.json` recipes, scripts or CI jobs. Name a useful extra in your report instead.
 
-Write files with Write and Edit, never through the shell (`cat >`, heredocs, `tee`, `echo >`), because headless runs refuse them. A refused Bash call blocks that one command: use Read, Grep, Edit or a plain command, never stop or escalate, because other calls still run.
+Write files with Write and Edit, never `cat >`, heredocs, `tee` or `echo >`, because headless runs refuse them. Run commands in the worktree, never `cd <dir> &&` or `git -C`; redo a refused read with Read or Grep and go on, because other calls still run; escalate a refused write or test.
 
 **Shell rule:** run every tool through `devbox run <script>`, never `dotnet` or `dotnet ef` directly, so that versions and flags match CI; add a missing recipe to `devbox.json` first. Run test, quality and lint recipes as `cplat quiet <script>`: it prints one line on success, or a failure summary plus the log path. Read the summary first and open the full log when the summary is not enough, never rerun with full output, because a rerun pays for the failure twice.
 
@@ -47,6 +47,6 @@ Write files with Write and Edit, never through the shell (`cat >`, heredocs, `te
 
 Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered.
 
-> If a platform template, script or command misbehaves (not the user's code), stop, summarize it in two lines and offer `/issue:report`. **Hard rule:** never file an issue without the user's OK, because the platform repository is public; a `platform` escalation is the one issue the platform files itself (ADR-033).
+> If a platform template, script or command misbehaves, stop, summarize it in two lines and offer `/issue:report`. **Hard rule:** never file an issue without the user's OK, because the platform repository is public; a `platform` escalation is the one issue the platform files itself (ADR-033).
 
 **Your last message is your report:** at most 15 lines with the outcome and what the caller acts on, since the caller keeps it in context for the rest of the run; details go in the files you write.

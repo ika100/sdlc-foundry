@@ -50,7 +50,7 @@ import triage_task
 from core import PlatformError
 
 from escalation_noise import clean
-from detached import CPLAT, UV_SCRIPT, cplat_cmd, ephemeral, refuse_ephemeral  # noqa: F401  (#1148: shared by every detach)
+from detached import CPLAT, UV_SCRIPT, cplat_cmd, ephemeral, refuse_ephemeral, restart_cmd  # noqa: F401  (#1148: shared by every detach)
 
 MAX_STARTS = 2                      # a unit whose process ended unfinished is started once more; a second end is stuck
 ENDED = ("done", "escalated", "stuck")

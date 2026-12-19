@@ -181,3 +181,71 @@ def test_the_review_request_is_the_github_notification_for_approve_and_answer_ac
     run(world, "publish", SPEC_ID)
     reviewer_calls = [c for c in world.gh_calls if "reviewer" in " ".join(c)]
     assert reviewer_calls and all("alice" in c or "acme/alice" in " ".join(c) for c in reviewer_calls)
+
+
+# ---------------- spec 254: the push guard and --detach (unit) ----------------
+
+def _overlap_world(tmp_path, monkeypatch, *, diff="", ancestor=0):
+    """A World whose git answers `diff --name-only` with `diff` and `merge-base --is-ancestor` with `ancestor`."""
+    monkeypatch.setattr(spec, "repo_shape", lambda root: None)
+    make(tmp_path, status="approved")
+    w = World(tmp_path, monkeypatch)
+
+    def git(args, *, cwd=None):
+        w.git_calls.append(list(args))
+        if "--is-ancestor" in args:
+            return ancestor, ""
+        if args[:2] == ["diff", "--name-only"]:
+            return 0, diff
+        return (0, "feature/" + SPEC_ID) if "rev-parse" in args and "--abbrev-ref" in args else (0, "")
+    import spec_pr
+    monkeypatch.setattr(spec_pr, "git", git)
+    return w
+
+
+def _pushes(w):
+    return [c for c in w.git_calls if c[0] == "push"]
+
+
+def test_overlap_push_skips_a_head_that_origin_already_has_ac_254_7(tmp_path, monkeypatch):  # AC-254.7
+    import spec_pr
+    w = _overlap_world(tmp_path, monkeypatch, ancestor=0)
+    spec_pr.publish(tmp_path, spec.find(tmp_path, SPEC_ID), overlap=True, rec={"head": "a" * 40})
+    assert _pushes(w) == []
+
+
+def test_overlap_push_sends_only_the_recorded_head_ac_254_7(tmp_path, monkeypatch):  # AC-254.7
+    import spec_pr
+    w = _overlap_world(tmp_path, monkeypatch, ancestor=1)
+    spec_pr.publish(tmp_path, spec.find(tmp_path, SPEC_ID), overlap=True, rec={"head": "a" * 40})
+    assert _pushes(w) == [["push", "origin", f"{'a' * 40}:refs/heads/feature/{SPEC_ID}"]]
+
+
+def test_overlap_push_without_a_record_refuses_plan_commits_ac_254_5(tmp_path, monkeypatch):  # AC-254.5
+    import spec_pr
+    from core import PlatformError
+    w = _overlap_world(tmp_path, monkeypatch, diff=f"docs/specs/{SPEC_ID}/spec.md\nscripts/x.py\n")
+    with pytest.raises(PlatformError, match="holds commits outside"):
+        spec_pr.publish(tmp_path, spec.find(tmp_path, SPEC_ID), overlap=True)
+    assert _pushes(w) == []
+
+
+def test_overlap_push_without_a_record_pushes_spec_only_commits_ac_254_5(tmp_path, monkeypatch):  # AC-254.5
+    import spec_pr
+    w = _overlap_world(tmp_path, monkeypatch, diff=f"docs/specs/{SPEC_ID}/spec.md\n")
+    spec_pr.publish(tmp_path, spec.find(tmp_path, SPEC_ID), overlap=True)
+    assert _pushes(w) == [["push", "-u", "origin", f"feature/{SPEC_ID}"]]
+
+
+def test_detach_records_the_land_and_waits_for_nothing_ac_254_2(tmp_path, monkeypatch):  # AC-254.2
+    import spec_land_bg
+    import spec_pr
+    w = _overlap_world(tmp_path, monkeypatch)
+    spawned = []
+    monkeypatch.setattr(spec_land_bg, "spawn", lambda argv, cwd, log: spawned.append(argv) or 4242)
+    monkeypatch.setattr(spec_land_bg.core, "run", lambda *a, **k: type("P", (), {"stdout": "b" * 40})())
+    monkeypatch.setattr(spec_land_bg, "record_path", lambda root, sid: tmp_path / f"{sid}.json")
+    ok, lines = spec_pr.land(tmp_path, spec.find(tmp_path, SPEC_ID), detach=True)
+    assert ok and w.waits == [] and spawned == [["cplat", "spec", "land", SPEC_ID, "--background"]]
+    assert "landing in the background (pid 4242" in lines[-1]
+    assert (tmp_path / f"{SPEC_ID}.json").is_file()

@@ -84,7 +84,7 @@ port:
 
 needs_observability:
   type: bool
-  help: "Include /metrics (Prometheus client_golang) with request counters/latency and a default PrometheusRule?"
+  help: "Include /metrics (Prometheus client_golang) with request counters/latency?"
   default: true
 
 docker_registry:

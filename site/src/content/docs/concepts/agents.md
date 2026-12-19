@@ -19,7 +19,7 @@ Runs are lean by default:
 - `cplat quiet <script>` prints one line for a passing check. A failing check gets a compact summary, not a raw log tail.
 - Agents get a brief with their criteria and task instead of rereading the whole [spec](/sdlc-foundry/reference/glossary/#spec).
 
-In the platform's benchmark a small change dropped from about $0.48 to $0.15. A full build dropped from $1.94 to $1.26 (estimated list prices). Run records feed a weekly retro (`cplat platform retro`) that proposes the next specs from evidence.
+The platform's recorded end-to-end run, from an empty folder to two [components](/sdlc-foundry/reference/glossary/#component) in prod, cost USD 12.93 in tokens in December 2026 (list prices, [performance record](/sdlc-foundry/reference/performance/)). An older benchmark from October 2026 measured a small change at about $0.15 and a full build at about $1.26. Run records feed a weekly retro (`cplat platform retro`) that proposes the next specs from evidence.
 
 Runs are also bounded:
 

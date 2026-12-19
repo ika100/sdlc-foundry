@@ -15,6 +15,7 @@ import envlimit
 import evidence
 import gitops
 import model
+import pinhistory
 import registry
 from core import PlatformError, Report, run
 
@@ -233,14 +234,7 @@ def _check_digests(svc: dict, staging_tag: str | None, release_tag: str) -> dict
 
 def _dev_pins_before(repo: Path, app_dir: Path, component: str) -> set[str]:
     """Every tag the dev overlay of `component` pinned, according to the git history of its kustomization.yaml."""
-    rel = (app_dir / model.pin_path("dev", component)).relative_to(repo)
-    revisions = run(["git", "log", "--format=%H", "--", str(rel)], cwd=repo).stdout.split()
-    tags: set[str] = set()
-    for rev in revisions:
-        shown = run(["git", "show", f"{rev}:{rel}"], cwd=repo, check=False)
-        if shown.returncode == 0 and (tag := model.pin_of(yaml.safe_load(shown.stdout))):
-            tags.add(tag)
-    return tags
+    return pinhistory.ran(pinhistory.changes(repo, app_dir, "dev", component))
 
 
 def _rollback_dev(ns: argparse.Namespace, repo: Path, app_dir: Path, names: list[str]) -> int:

@@ -34,6 +34,7 @@ and run it for real. Everything that can be code is code (and has tests in tests
   cplat resource query <db> --env ENV [--copy gN] "<sql>" [--json] [--app APP] [--repo-dir DIR] [--context C]   read one statement, read-only
   cplat system restore <env> [--backup NAME or latest] [--replace] [--confirm prod] [--context C] [--json]   restore an environment from its Velero backup
   cplat instance promote <component…|--all> --to <env> [--version V] [--sha S] [--pr]
+  cplat instance rollback <component…> --env <env> [--to V] [--reason "<text>"] [--confirm prod] [--dry-run]
   cplat instance secret set <component>/<env> <secret> <KEY> | list [--env dev]   remote secrets of the local cluster (values never go to git)
   cplat instance verify [ENV] [--base-url URL] [--spec SPEC] [--no-retry] [--json]   the repo's smoke tests against a deployment
   cplat issue triage list|show|setup-labels|apply ...   issue intake (labels and comments only after you confirm; closes only confirmed rows)
@@ -101,7 +102,7 @@ NOUNS: dict[str, dict[str, tuple[str, list[str]]]] = {
     "api": {"list": ("apilist", [])},
     "resource": {"add": ("addon", ["add"]), "remove": ("addon", ["remove"]),
                  "backup": ("dbbackup", []), "restore": ("dbrestore", []), "query": ("dbquery", []), "upgrade": ("upgrade", [])},
-    "instance": {"promote": ("promote", []), "secret": ("secret", []), "verify": ("smoke", ["run"])},
+    "instance": {"promote": ("promote", []), "rollback": ("rollback", []), "secret": ("secret", []), "verify": ("smoke", ["run"])},
     "issue": {"triage": ("triage", [])},
     "platform": {"doctor": ("doctor", []), "update": ("update", []), "versions": ("versions", []), "fleet": ("fleet", []), "runs": ("runs", []), "retro": ("retro", []),
                  "release": ("platrelease", []), "ui": ("ui", []), "pr-check": ("house_rules", []), "eval-gate": ("evalgate", []), "rules": ("rulescheck", []),

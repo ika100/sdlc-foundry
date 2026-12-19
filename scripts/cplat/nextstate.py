@@ -24,6 +24,9 @@ Public API:
   and no `ship` item is derived from the partial state.
 - Spec 252: a `follow-up` item (group `stopped`) per release follow-up PR whose background waiter ended without a merge
   (`sysrelease_waiter.next_items`); its command runs `cplat pr wait <url> --merge` again. Putting it off holds nothing back.
+- Spec 254: a `spec-land` item (group `stopped`) per spec PR whose background land did not merge
+  (`spec_land_bg.next_items`); its command runs `cplat spec land <id>`, then `/component:ship <n>` resumes. An `escalation`
+  item of the same spec is dropped (one stopped item per spec), so no `ship` item follows it either.
 - `plain(text)`: the plain words of the screen (no dispatcher, slot, unit, claim, escalation or held).
 - `what(item)`, `size_of(criteria)`, `assumption_of(text)`: item descriptions the screen and the questions share.
 
@@ -65,10 +68,10 @@ SOURCE_SECONDS = 20
 TOTAL_SECONDS = 60
 PARTIAL_SOURCES = ("repo", "runs", "github", "dispatcher")   # #1225: without them the derived items are not shown
 GROUPS = ("stopped", "specs", "issues", "build", "ship", "release")
-GROUP_OF = {"escalation": "stopped", "stuck": "stopped", "budget": "stopped", "token": "stopped", "deploy": "stopped", "follow-up": "stopped", "answer": "specs", "approve": "specs",
+GROUP_OF = {"escalation": "stopped", "stuck": "stopped", "budget": "stopped", "token": "stopped", "deploy": "stopped", "follow-up": "stopped", "spec-land": "stopped", "answer": "specs", "approve": "specs",
             "triage": "issues", "build": "build", "ship": "ship", "release": "release", "promote": "release", "review": "release"}
 HELD_KINDS = ("release", "promote")   # #1350: wait while a stopped run is put off
-KINDS = ("escalation", "stuck", "budget", "token", "deploy", "follow-up", "answer", "approve", "triage", "build", "ship", "release", "promote", "review")
+KINDS = ("escalation", "stuck", "budget", "token", "deploy", "follow-up", "spec-land", "answer", "approve", "triage", "build", "ship", "release", "promote", "review")
 MIN_COMPARABLE = 3
 PROBLEM_LIMIT = 600
 ASSUMPTION_LIMIT = 120
@@ -433,7 +436,11 @@ def _collect(repo_dir: Path) -> dict:
         import sysrelease_waiter
         return sysrelease_waiter.next_items(slug)
 
-    tasks = {"tokens": _Task(tokens_part), "follow-up": _Task(follow_up_part),"repo": _Task(repo_part), "runs": _Task(lambda: runlist.collect(30, repo=slug)["runs"]), "github": _Task(github_part),
+    def spec_land_part() -> list[dict]:
+        import spec_land_bg
+        return spec_land_bg.next_items(repo_dir, slug)
+
+    tasks = {"tokens": _Task(tokens_part), "follow-up": _Task(follow_up_part), "spec-land": _Task(spec_land_part),"repo": _Task(repo_part), "runs": _Task(lambda: runlist.collect(30, repo=slug)["runs"]), "github": _Task(github_part),
              "release": _Task(release_part), "dispatcher": _Task(dispatcher_part), "notifications": _Task(notify_config.load)}
 
     def wait(key: str, name: str, kinds: list[str], default):
@@ -444,6 +451,7 @@ def _collect(repo_dir: Path) -> dict:
     released = wait("release", "github", ["release"], [])
     token_items = wait("tokens", "github", ["token"], [])
     follow_up_items = wait("follow-up", "github", ["follow-up"], [])
+    spec_land_items = wait("spec-land", "github", ["spec-land"], [])
     dispatch_doc, parked, errors = wait("dispatcher", "dispatcher", ["budget", "stuck"], (None, 0, []))
     for e in errors:
         src.fail("dispatcher", e, ["budget", "stuck"])
@@ -454,7 +462,8 @@ def _collect(repo_dir: Path) -> dict:
 
     titles = {sid: str(s.meta.get("title") or "") for sid, s in local.items() if s.meta.get("title")}
     estimates = _estimates(slug, rows, local)
-    items = [dict(i) for i in doc.get("items") or []] + list(released) + list(token_items) + list(follow_up_items)
+    items = [dict(i) for i in doc.get("items") or []] + list(released) + list(token_items) + list(follow_up_items) + list(spec_land_items)
+    items = _one_stop_per_spec(items)
     channels = None
     if config is not None:
         try:
@@ -614,12 +623,18 @@ def held(state: dict, later=()) -> list[dict]:
     return [i for i in state["items"] if i["id"] not in later and i["kind"] in HELD_KINDS]
 
 
+def _one_stop_per_spec(items: list[dict]) -> list[dict]:
+    """Spec 254: an `escalation` item of a spec that has a `spec-land` item is dropped (the ship stopped on that spec PR)."""
+    landing = {(i.get("object") or {}).get("spec") for i in items if i.get("kind") == "spec-land"}
+    return [i for i in items if not (i.get("kind") == "escalation" and (i.get("object") or {}).get("spec") in landing)] if landing else items
+
+
 def groups(state: dict, later=()) -> tuple[str | None, list[dict], dict[str, int], int]:
     """(group shown, its items oldest first (an item tagged `roadmap`, spec 245, first), count per kind of every other waiting item not put off, items put off).
     The items `held` holds back are neither shown nor counted (#1350)."""
     kept = {i["id"] for i in held(state, later)}
     later = set(later)
-    waiting = [i for i in state["items"] if i["id"] not in later and i["id"] not in kept]
+    waiting = [i for i in _one_stop_per_spec(state["items"]) if i["id"] not in later and i["id"] not in kept]
     group = next((g for g in GROUPS if any(i["group"] == g for i in waiting)), None)
     shown = sorted((i for i in waiting if i["group"] == group), key=lambda i: (0 if i.get("roadmap") else 1, i.get("since") or ""))
     other = [i for i in waiting if i["group"] != group]

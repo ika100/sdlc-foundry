@@ -154,11 +154,18 @@ Each row is a part of the system, each column an environment, each cell an insta
 - `promote … --to staging` adds a `staging` instance to the component and pins `sha-<40>` of a build of the service's `main`.
 - `promote … --to prod` pins the release image `X.Y.Z` (the `vX.Y.Z` git tag without the `v`).
 - Before opening the PR the script checks that the tag exists in GHCR, so a promotion can never point at an image CI has not finished.
-- It opens one PR per invocation. To roll back, revert it.
+- It opens one PR per invocation. To roll back, use `/instance:rollback` (below).
 
 **Staging follows a green dev smoke** ([ADR-041](adr/041-staging-follows-green-dev-smoke.md)). It does when `promote: after-dev-smoke` is set on the `staging` environment in `system.yaml` (new gitops-apps have it). Then `cplat component ship deploy` dispatches the gitops-app's `pin-staging` workflow. That workflow opens a self-merging PR that runs CI and pins staging, then smokes staging. Switch it off with `promote: manual` on the `staging` environment in `system.yaml`, or per component on its `staging` instance.
 
 **Prod is never automatic.** `promote … --to prod` prints an evidence summary first, and its PR is reviewed.
+
+**Rolling back.** `/instance:rollback <component...> --env <env> --reason "<text>"` (`cplat instance rollback`) pins a component back to a version that environment ran before, in one PR.
+
+- **Which version.** The command reads the environment's pin history in git. It takes the version before the current one and skips every version a rollback moved away from, so two rollbacks in a row do not bounce between the same two versions. When every earlier version was rolled back from, it says so and lists the history. `--to <version>` picks one the environment ran before.
+- **Prod.** The command prints a preview, then asks for an explicit yes. Only `--confirm prod` opens the PR, and the PR is reviewed and never merged by the command. It runs no digest check, because the version already ran in prod. It refuses to run unattended.
+- **Databases.** A rollback moves the image and nothing else. The database is not downgraded, so the command warns when the component uses one and the schema may be newer than the old version expects. Use `/resource:restore` to bring data back.
+- **Dev.** `dev` follows `main`, so a rolled-back dev pin moves forward again at the next merge.
 
 ## 5. Run it and reach it
 
