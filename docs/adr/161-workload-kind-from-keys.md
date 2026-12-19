@@ -1,4 +1,4 @@
-# ADR-160: Workload kind from keys
+# ADR-161: Workload kind from keys
 
 **Status:** Proposed (2026-12-19)
 

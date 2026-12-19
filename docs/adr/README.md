@@ -157,4 +157,4 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [156](156-github-app-mints-platform-tokens.md) | A GitHub App per owner mints short-lived CI and dispatcher tokens through cplat; personal tokens remain only for GitHub Packages registries |
 | [157](157-spec-land-overlaps-the-ship.md) | A spec PR lands in the background in land mode REMOTE, which never touches the checkout; the ship joins it before its first push |
 | [159](159-rollback-pins-from-environment-history.md) | A rollback is a pin PR to a version the environment's own pin history shows, gated like a promotion, never a git revert |
-| [160](160-workload-kind-from-keys.md) | A component's workload kind follows from its keys (schedule makes a CronJob), never from a type |
+| [161](161-workload-kind-from-keys.md) | A component's workload kind follows from its keys (schedule makes a CronJob), never from a type |
