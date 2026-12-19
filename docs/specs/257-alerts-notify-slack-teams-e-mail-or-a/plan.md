@@ -17,6 +17,7 @@ tasks:
     covers: [AC-257.1, AC-257.8]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Notify config, secret names and secret slots in cplat
     files: [scripts/cplat/alertnotify.py, tests/cplat/test_alertnotify_unit.py]
