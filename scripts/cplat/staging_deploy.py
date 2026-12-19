@@ -224,10 +224,16 @@ def _smoke(repo: Path, st: dict, name: str, lines: list[str], not_run: str | Non
         result = smoke.not_run("staging", not_run, acs)
     else:
         url, _why = smoke.dev_url(repo, [app], name, env="staging")
-        result = (smoke.run_smoke(repo, url, env="staging", spec=sp, probe=smoke.liveness_probe(repo)) if url
-                  else smoke.not_run("staging", f"no staging URL for {name}", acs))
+        if not url and smoke.is_skip(_why):
+            result = smoke.skipped("staging", _why or "", acs)
+        else:
+            result = (smoke.run_smoke(repo, url, env="staging", spec=sp, probe=smoke.liveness_probe(repo)) if url
+                      else smoke.not_run("staging", f"no staging URL for {name}", acs))
     lines = [*lines, *result.lines()]
     promo = f"Promotion (staging): {tag} ({pr})"
+    if result.skip:       # spec 258: nothing to smoke; the caller saves the state when the run finishes
+        s.update(state="smoked", reason=None, row=promo, smoke={"outcome": "not-run", "row": result.row(), "url": None})
+        return True, [*lines, promo, f"Smoke (staging): {result.row()}"]
     filed = None
     issue = None
     if not (result.ok or result.outcome == "not-run"):
