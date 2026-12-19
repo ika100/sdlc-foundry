@@ -19,6 +19,10 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [248-every-component-belongs-to-one-system](specs/248-every-component-belongs-to-one-system/spec.md) — Every component belongs to one system, one system per repo | P1 | approved | 10 |  |
 | [249-the-cluster-repo-declares-gateway-secret](specs/249-the-cluster-repo-declares-gateway-secret/spec.md) — The cluster repo declares gateway, secret store, pull secret | P1 | approved | 9 |  |
 | [255-main-reuses-the-pr-s-ci-when-the-trees](specs/255-main-reuses-the-pr-s-ci-when-the-trees/spec.md) — Main reuses the PR's CI when the trees match | P1 | approved | 11 |  |
+| [256-roll-back-a-component-in-one-environment](specs/256-roll-back-a-component-in-one-environment/spec.md) — Roll back a component in one environment | P1 | draft | 8 |  |
+| [257-alerts-notify-slack-teams-e-mail-or-a](specs/257-alerts-notify-slack-teams-e-mail-or-a/spec.md) — Alerts notify Slack, Teams, e-mail or a webhook | P1 | draft | 9 |  |
+| [258-a-component-runs-on-a-schedule-as-a](specs/258-a-component-runs-on-a-schedule-as-a/spec.md) — A component runs on a schedule as a CronJob | P1 | draft | 9 |  |
+| [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | draft | 10 |  |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 7 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
 | [003-pull-template-updates-into-an-existing](specs/003-pull-template-updates-into-an-existing/spec.md) — Pull template updates into an existing repo safely | P0 | done | 5 |  |
