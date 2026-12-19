@@ -16,9 +16,9 @@
   "shell": {
     "scripts": {
       "render": "bash scripts/uv-script.sh scripts/render.py",
-      "bootstrap": "bash scripts/bootstrap.sh",
-      "cluster-up": "bash scripts/local-cluster.sh up \"$@\"",
-      "cluster-down": "bash scripts/local-cluster.sh down \"$@\"",
+      "bootstrap": "bash scripts/cluster-pointer.sh bootstrap",
+      "cluster-up": "bash scripts/cluster-pointer.sh cluster-up",
+      "cluster-down": "bash scripts/cluster-pointer.sh cluster-down",
       "cluster-ui": "bash scripts/local-cluster.sh ui \"$@\"",
       "render-check": "bash scripts/uv-script.sh scripts/render.py --check",
       "service-crds": "bash scripts/uv-script.sh scripts/check-service-crds.py",
