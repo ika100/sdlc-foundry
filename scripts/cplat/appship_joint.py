@@ -344,6 +344,8 @@ def _smoke(gitops: Path, st: dict, rid: str, e: dict, m: model.Model, env: str) 
         sp = None
     acs = sp.smoke_acs() if sp else []
     localport.use_repo(gitops)
+    if (skip := m.no_url_reason(comp)):
+        return smoke.skipped(env, smoke.skip_line(comp, skip), acs)
     url, why = m.url(comp, env)
     if not url:
         return smoke.not_run(env, f"{comp} has no {env} URL ({why})", acs)

@@ -109,6 +109,7 @@ class SmokeResult:
     digest: str | None = None            # spec 105: the image digest the cluster ran when the smoke started
     failure_class: str | None = None     # spec 105: "environment" | "application" for a red run
     attempts: int = 1
+    skip: bool = False                   # spec 258: the component has no URL (scheduled); nothing to smoke, not a failure
 
     @property
     def read_only(self) -> bool:
@@ -124,6 +125,8 @@ class SmokeResult:
             return f"{self.passed}/{self.passed + self.failed + self.skipped} passed"
         if self.outcome == "passed-on-retry":
             return "passed on retry"
+        if self.skip:
+            return "skipped (no URL)"
         if self.outcome == "not-run":
             return f"not run: {self.reason}"
         return f"red ({len(self.failing)} failing" + (f", issue {issue}" if issue else "") + ")"
@@ -132,6 +135,8 @@ class SmokeResult:
         return [ac for ac, v in self.criteria.items() if v == "unchecked"]
 
     def lines(self) -> list[str]:
+        if self.skip:
+            return [self.reason or ""]
         if self.outcome == "not-run":
             out = [f"smoke not run: {self.reason}"]
             out += [f"{KINDS[t['result']]}  {t['id']}" for t in self.tests]
@@ -275,6 +280,20 @@ def classify(base_url: str, attempt: Attempt) -> str:
 
 def not_run(env: str, reason: str, smoke_acs: list[str]) -> SmokeResult:
     return SmokeResult(env=env, outcome="not-run", base_url=None, reason=reason, criteria={ac: "unchecked" for ac in smoke_acs})
+
+
+def skip_line(component: str, reason: str) -> str:
+    return f"{component}: no URL ({reason}), smoke skipped"
+
+
+def is_skip(text: str | None) -> bool:
+    return bool(text) and re.fullmatch(r"\S+: no URL \([^()]+\), smoke skipped", text or "") is not None
+
+
+def skipped(env: str, line: str, smoke_acs: list[str]) -> SmokeResult:
+    """Spec 258: a component without a URL has no smoke to run: not-run with the skip line as the reason."""
+    return SmokeResult(env=env, outcome="not-run", base_url=None, reason=line, skip=True,
+                       criteria={ac: "unchecked" for ac in smoke_acs})
 
 
 def _failing(a: Attempt) -> list[str]:
@@ -459,6 +478,8 @@ def dev_url(repo: Path, apps: list[str], service: str, *, env: str = "dev") -> t
             c = m.find_component(me, service)
             if c is None:
                 continue
+            if (skip := m.no_url_reason(c.name)):
+                return None, skip_line(c.name, skip)
             url, why = m.url(c.name, env) if m.instance(c.name, env) else (None, f"not exposed in {env}")
             return (url, None) if url else (None, f"{service} has no {env} URL ({why})")
     if unread and len(unread) == len(apps):
@@ -543,6 +564,12 @@ def main(argv: list[str]) -> int:
     if not url:
         apps = ship.gitops_apps(repo)
         url, why = dev_url(repo, apps, ship.service_name(repo), env=ns.env) if apps else (None, "the repo is not linked to a gitops-app")
+    if not url and is_skip(why):
+        if ns.json:
+            print(json.dumps({"smoke": skipped(ns.env, why or "", acs).section(), "tests": [], "staging": []}, indent=2))
+        else:
+            print(why)
+        return 0
     if url:
         res = run_smoke(repo, url, env=ns.env, spec=sp, timeout=ns.timeout, retry=not ns.no_retry, probe=liveness_probe(repo))
     else:

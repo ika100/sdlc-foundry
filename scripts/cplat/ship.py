@@ -2234,8 +2234,8 @@ def _smoke_finish(repo: Path, st: dict, result: smoke.SmokeResult, lines: list[s
                   svc: str | None = None, context: str | None = None, interval: float = 20) -> tuple[bool, list[str]]:
     """Record the smoke result, then end the deploy: after green or not run staging is promoted when the gitops-app asks for it
     (spec 093) and the run is done; escalated (cause code) when red."""
-    lines = [*lines, *result.lines()]
-    if result.outcome == "not-run":
+    lines = [*lines, *([] if result.skip and result.lines()[0] in lines else result.lines())]
+    if result.outcome == "not-run" and not result.skip:
         lines.append("NOT VERIFIED: the deploy was not checked by smoke tests, so nothing is promoted to staging")
     if result.outcome == "not-run" or result.ok:
         _smoke_state(repo, st, result, result.row(), None)
@@ -2290,6 +2290,10 @@ def _smoke_not_run(repo: Path, st: dict, reason: str, lines: list[str], apps: li
 def _smoke_step(repo: Path, st: dict, apps: list[str], svc: str, lines: list[str], base_url: str | None,
                 context: str | None = None, interval: float = 20) -> tuple[bool, list[str]]:
     url, why = (base_url, None) if base_url else smoke.dev_url(repo, apps, svc)
+    if not url and smoke.is_skip(why):
+        sp = _smoke_spec(repo, st)
+        return _smoke_finish(repo, st, smoke.skipped("dev", why or "", sp.smoke_acs() if sp else []), [*lines, why or ""],
+                             apps, svc, context, interval)
     if not url:
         return _smoke_not_run(repo, st, why or "no dev URL", lines, apps, svc, context, interval)
     digest = cluster.running_digest(context, dev_namespace(repo, apps, svc), svc) if context else None
