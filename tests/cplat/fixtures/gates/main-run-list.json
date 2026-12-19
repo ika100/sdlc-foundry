@@ -2,19 +2,19 @@
  {
   "attempt": 1,
   "conclusion": "success",
-  "createdAt": "2026-12-07T17:24:59Z",
-  "databaseId": 47878470341,
-  "displayTitle": "chore: bootstrap from service-python template",
+  "createdAt": "2026-12-19T09:56:15Z",
+  "databaseId": 50473343661,
+  "displayTitle": "feat: name both probes in the service docstring",
   "event": "push",
   "headBranch": "main",
-  "headSha": "ff17fefc9fa5d2485ab7420f8227360c62001857",
+  "headSha": "e45f755105afc216c7d990c31ff65876ee071484",
   "name": "ci",
-  "number": 1,
-  "startedAt": "2026-12-07T17:24:59Z",
+  "number": 6,
+  "startedAt": "2026-12-19T09:56:15Z",
   "status": "completed",
-  "updatedAt": "2026-12-07T17:27:56Z",
-  "url": "https://github.com/acme/svc/actions/runs/47878470341",
-  "workflowDatabaseId": 444473710,
+  "updatedAt": "2026-12-19T09:59:01Z",
+  "url": "https://github.com/acme/svc/actions/runs/50473343661",
+  "workflowDatabaseId": 460229973,
   "workflowName": "ci"
  }
 ]

@@ -1,529 +1,240 @@
 {
  "attempt": 1,
  "conclusion": "",
- "createdAt": "2026-12-07T17:24:59Z",
- "databaseId": 47878470341,
- "displayTitle": "chore: bootstrap from service-python template",
+ "createdAt": "2026-12-19T09:56:15Z",
+ "databaseId": 50473343661,
+ "displayTitle": "feat: name both probes in the service docstring",
  "event": "push",
  "headBranch": "main",
- "headSha": "ff17fefc9fa5d2485ab7420f8227360c62001857",
+ "headSha": "e45f755105afc216c7d990c31ff65876ee071484",
  "jobs": [
   {
-   "completedAt": "2026-12-07T17:25:11Z",
+   "completedAt": "2026-12-19T09:56:28Z",
    "conclusion": "success",
-   "databaseId": 146836441358,
-   "name": "ci-extra",
-   "startedAt": "2026-12-07T17:25:03Z",
+   "databaseId": 155739181997,
+   "name": "changes (code or docs only)",
+   "startedAt": "2026-12-19T09:56:22Z",
    "status": "completed",
    "steps": [
     {
-     "completedAt": "2026-12-07T17:25:04Z",
+     "completedAt": "2026-12-19T09:56:24Z",
      "conclusion": "success",
      "name": "Set up job",
      "number": 1,
-     "startedAt": "2026-12-07T17:25:03Z",
+     "startedAt": "2026-12-19T09:56:23Z",
      "status": "completed"
     },
     {
-     "completedAt": "2026-12-07T17:25:05Z",
+     "completedAt": "2026-12-19T09:56:25Z",
      "conclusion": "success",
      "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
      "number": 2,
-     "startedAt": "2026-12-07T17:25:04Z",
+     "startedAt": "2026-12-19T09:56:24Z",
      "status": "completed"
     },
     {
-     "completedAt": "2026-12-07T17:25:05Z",
+     "completedAt": "2026-12-19T09:56:25Z",
      "conclusion": "success",
-     "name": "Is a ci-extra recipe defined?",
+     "name": "Does the change touch more than docs/** and CHANGELOG.md?",
      "number": 3,
-     "startedAt": "2026-12-07T17:25:05Z",
+     "startedAt": "2026-12-19T09:56:25Z",
      "status": "completed"
     },
     {
-     "completedAt": "2026-12-07T17:25:05Z",
-     "conclusion": "skipped",
-     "name": "Run jetify-com/devbox-install-action@8c6a66ed6273138b1915457069de78cb52fe3bd7",
+     "completedAt": "2026-12-19T09:56:26Z",
+     "conclusion": "success",
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "number": 6,
+     "startedAt": "2026-12-19T09:56:25Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:26Z",
+     "conclusion": "success",
+     "name": "Complete job",
+     "number": 7,
+     "startedAt": "2026-12-19T09:56:26Z",
+     "status": "completed"
+    }
+   ],
+   "url": "https://github.com/acme/svc/actions/runs/50473343661/job/155739181997"
+  },
+  {
+   "completedAt": "2026-12-19T09:56:31Z",
+   "conclusion": "success",
+   "databaseId": 155739182233,
+   "name": "reuse (the PR's tested image when the trees match)",
+   "startedAt": "2026-12-19T09:56:21Z",
+   "status": "completed",
+   "steps": [
+    {
+     "completedAt": "2026-12-19T09:56:24Z",
+     "conclusion": "success",
+     "name": "Set up job",
+     "number": 1,
+     "startedAt": "2026-12-19T09:56:22Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:25Z",
+     "conclusion": "success",
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "number": 2,
+     "startedAt": "2026-12-19T09:56:24Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:25Z",
+     "conclusion": "success",
+     "name": "Run docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550",
+     "number": 3,
+     "startedAt": "2026-12-19T09:56:25Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:28Z",
+     "conclusion": "success",
+     "name": "Decide whether main reuses the PR's image",
      "number": 4,
-     "startedAt": "2026-12-07T17:25:05Z",
+     "startedAt": "2026-12-19T09:56:25Z",
      "status": "completed"
     },
     {
-     "completedAt": "2026-12-07T17:25:05Z",
+     "completedAt": "2026-12-19T09:56:28Z",
      "conclusion": "skipped",
-     "name": "Run devbox run ci-extra",
+     "name": "A lookup that did not finish is a full run",
      "number": 5,
-     "startedAt": "2026-12-07T17:25:05Z",
+     "startedAt": "2026-12-19T09:56:28Z",
      "status": "completed"
     },
     {
-     "completedAt": "2026-12-07T17:25:05Z",
+     "completedAt": "2026-12-19T09:56:28Z",
+     "conclusion": "success",
+     "name": "Post Run docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550",
+     "number": 9,
+     "startedAt": "2026-12-19T09:56:28Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:28Z",
      "conclusion": "success",
      "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
      "number": 10,
-     "startedAt": "2026-12-07T17:25:05Z",
+     "startedAt": "2026-12-19T09:56:28Z",
      "status": "completed"
     },
     {
-     "completedAt": "2026-12-07T17:25:05Z",
+     "completedAt": "2026-12-19T09:56:28Z",
      "conclusion": "success",
      "name": "Complete job",
      "number": 11,
-     "startedAt": "2026-12-07T17:25:05Z",
+     "startedAt": "2026-12-19T09:56:28Z",
      "status": "completed"
     }
    ],
-   "url": "https://github.com/acme/svc/actions/runs/47878470341/job/146836441358"
+   "url": "https://github.com/acme/svc/actions/runs/50473343661/job/155739182233"
+  },
+  {
+   "completedAt": "2026-12-19T09:56:15Z",
+   "conclusion": "skipped",
+   "databaseId": 155739183101,
+   "name": "release-image (re-tag the image main already built and tested)",
+   "startedAt": "2026-12-19T09:56:16Z",
+   "status": "completed",
+   "steps": [],
+   "url": "https://github.com/acme/svc/actions/runs/50473343661/job/155739183101"
+  },
+  {
+   "completedAt": "2026-12-19T09:56:15Z",
+   "conclusion": "skipped",
+   "databaseId": 155739183248,
+   "name": "pr-title (conventional commits)",
+   "startedAt": "2026-12-19T09:56:16Z",
+   "status": "completed",
+   "steps": [],
+   "url": "https://github.com/acme/svc/actions/runs/50473343661/job/155739183248"
+  },
+  {
+   "completedAt": "2026-12-19T09:56:15Z",
+   "conclusion": "skipped",
+   "databaseId": 155739183339,
+   "name": "main-ci (main's ci run on the tagged commit passed)",
+   "startedAt": "2026-12-19T09:56:16Z",
+   "status": "completed",
+   "steps": [],
+   "url": "https://github.com/acme/svc/actions/runs/50473343661/job/155739183339"
+  },
+  {
+   "completedAt": "2026-12-19T09:56:15Z",
+   "conclusion": "skipped",
+   "databaseId": 155739183514,
+   "name": "branch-name (naming convention)",
+   "startedAt": "2026-12-19T09:56:16Z",
+   "status": "completed",
+   "steps": [],
+   "url": "https://github.com/acme/svc/actions/runs/50473343661/job/155739183514"
   },
   {
    "completedAt": "0001-01-01T00:00:00Z",
    "conclusion": "",
-   "databaseId": 146836441927,
-   "name": "security (pip-audit + detect-secrets + bandit)",
-   "startedAt": "2026-12-07T17:25:03Z",
-   "status": "in_progress",
-   "steps": [
-    {
-     "completedAt": "2026-12-07T17:25:04Z",
-     "conclusion": "success",
-     "name": "Set up job",
-     "number": 1,
-     "startedAt": "2026-12-07T17:25:03Z",
-     "status": "completed"
-    },
-    {
-     "completedAt": "2026-12-07T17:25:05Z",
-     "conclusion": "success",
-     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-     "number": 2,
-     "startedAt": "2026-12-07T17:25:04Z",
-     "status": "completed"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Run jetify-com/devbox-install-action@8c6a66ed6273138b1915457069de78cb52fe3bd7",
-     "number": 3,
-     "startedAt": "2026-12-07T17:25:05Z",
-     "status": "in_progress"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Run devbox run security",
-     "number": 4,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-     "number": 8,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    }
-   ],
-   "url": "https://github.com/acme/svc/actions/runs/47878470341/job/146836441927"
-  },
-  {
-   "completedAt": "0001-01-01T00:00:00Z",
-   "conclusion": "",
-   "databaseId": 146836441979,
-   "name": "docker (arm64)",
-   "startedAt": "2026-12-07T17:25:05Z",
-   "status": "in_progress",
-   "steps": [
-    {
-     "completedAt": "2026-12-07T17:25:09Z",
-     "conclusion": "success",
-     "name": "Set up job",
-     "number": 1,
-     "startedAt": "2026-12-07T17:25:06Z",
-     "status": "completed"
-    },
-    {
-     "completedAt": "2026-12-07T17:25:09Z",
-     "conclusion": "success",
-     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-     "number": 2,
-     "startedAt": "2026-12-07T17:25:09Z",
-     "status": "completed"
-    },
-    {
-     "completedAt": "2026-12-07T17:25:09Z",
-     "conclusion": "success",
-     "name": "Check the accepted vulnerabilities (.trivyignore.yaml)",
-     "number": 3,
-     "startedAt": "2026-12-07T17:25:09Z",
-     "status": "completed"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Run docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f",
-     "number": 4,
-     "startedAt": "2026-12-07T17:25:09Z",
-     "status": "in_progress"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Run docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550",
-     "number": 5,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Build (and push by digest when publishing)",
-     "number": 6,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Pause before the retry",
-     "number": 7,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Build again after a failed push",
-     "number": 8,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Image digest",
-     "number": 9,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Scan the image for fixable HIGH/CRITICAL vulnerabilities",
-     "number": 10,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Show the scan findings",
-     "number": 11,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
-     "number": 12,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Write the SBOM (CycloneDX)",
-     "number": 13,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
-     "number": 14,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Export digest",
-     "number": 15,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
-     "number": 16,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Post Run docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f",
-     "number": 31,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-     "number": 32,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    }
-   ],
-   "url": "https://github.com/acme/svc/actions/runs/47878470341/job/146836441979"
-  },
-  {
-   "completedAt": "0001-01-01T00:00:00Z",
-   "conclusion": "",
-   "databaseId": 146836441980,
-   "name": "quality (ruff + mypy)",
-   "startedAt": "2026-12-07T17:25:02Z",
-   "status": "in_progress",
-   "steps": [
-    {
-     "completedAt": "2026-12-07T17:25:04Z",
-     "conclusion": "success",
-     "name": "Set up job",
-     "number": 1,
-     "startedAt": "2026-12-07T17:25:03Z",
-     "status": "completed"
-    },
-    {
-     "completedAt": "2026-12-07T17:25:05Z",
-     "conclusion": "success",
-     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-     "number": 2,
-     "startedAt": "2026-12-07T17:25:04Z",
-     "status": "completed"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Run jetify-com/devbox-install-action@8c6a66ed6273138b1915457069de78cb52fe3bd7",
-     "number": 3,
-     "startedAt": "2026-12-07T17:25:05Z",
-     "status": "in_progress"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Run devbox run quality",
-     "number": 4,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-     "number": 8,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    }
-   ],
-   "url": "https://github.com/acme/svc/actions/runs/47878470341/job/146836441980"
-  },
-  {
-   "completedAt": "0001-01-01T00:00:00Z",
-   "conclusion": "",
-   "databaseId": 146836441997,
-   "name": "docker (amd64)",
-   "startedAt": "2026-12-07T17:25:02Z",
-   "status": "in_progress",
-   "steps": [
-    {
-     "completedAt": "2026-12-07T17:25:06Z",
-     "conclusion": "success",
-     "name": "Set up job",
-     "number": 1,
-     "startedAt": "2026-12-07T17:25:03Z",
-     "status": "completed"
-    },
-    {
-     "completedAt": "2026-12-07T17:25:07Z",
-     "conclusion": "success",
-     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-     "number": 2,
-     "startedAt": "2026-12-07T17:25:06Z",
-     "status": "completed"
-    },
-    {
-     "completedAt": "2026-12-07T17:25:07Z",
-     "conclusion": "success",
-     "name": "Check the accepted vulnerabilities (.trivyignore.yaml)",
-     "number": 3,
-     "startedAt": "2026-12-07T17:25:07Z",
-     "status": "completed"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Run docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f",
-     "number": 4,
-     "startedAt": "2026-12-07T17:25:07Z",
-     "status": "in_progress"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Run docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550",
-     "number": 5,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Build (and push by digest when publishing)",
-     "number": 6,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Pause before the retry",
-     "number": 7,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Build again after a failed push",
-     "number": 8,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Image digest",
-     "number": 9,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Scan the image for fixable HIGH/CRITICAL vulnerabilities",
-     "number": 10,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Show the scan findings",
-     "number": 11,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
-     "number": 12,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Write the SBOM (CycloneDX)",
-     "number": 13,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
-     "number": 14,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Export digest",
-     "number": 15,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
-     "number": 16,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Post Run docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f",
-     "number": 31,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    },
-    {
-     "completedAt": "0001-01-01T00:00:00Z",
-     "conclusion": "",
-     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-     "number": 32,
-     "startedAt": "0001-01-01T00:00:00Z",
-     "status": "pending"
-    }
-   ],
-   "url": "https://github.com/acme/svc/actions/runs/47878470341/job/146836441997"
-  },
-  {
-   "completedAt": "0001-01-01T00:00:00Z",
-   "conclusion": "",
-   "databaseId": 146836442113,
+   "databaseId": 155739249708,
    "name": "test (pytest + coverage)",
-   "startedAt": "2026-12-07T17:25:02Z",
+   "startedAt": "2026-12-19T09:56:38Z",
    "status": "in_progress",
    "steps": [
     {
-     "completedAt": "2026-12-07T17:25:04Z",
+     "completedAt": "2026-12-19T09:56:42Z",
      "conclusion": "success",
      "name": "Set up job",
      "number": 1,
-     "startedAt": "2026-12-07T17:25:03Z",
+     "startedAt": "2026-12-19T09:56:39Z",
      "status": "completed"
     },
     {
-     "completedAt": "2026-12-07T17:25:05Z",
+     "completedAt": "2026-12-19T09:56:42Z",
+     "conclusion": "skipped",
+     "name": "Reused from the PR run",
+     "number": 2,
+     "startedAt": "2026-12-19T09:56:42Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:43Z",
      "conclusion": "success",
      "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-     "number": 2,
-     "startedAt": "2026-12-07T17:25:04Z",
+     "number": 3,
+     "startedAt": "2026-12-19T09:56:42Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:43Z",
+     "conclusion": "skipped",
+     "name": "Run astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e",
+     "number": 4,
+     "startedAt": "2026-12-19T09:56:43Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:43Z",
+     "conclusion": "skipped",
+     "name": "GitHub App token (wheels, spec 242)",
+     "number": 5,
+     "startedAt": "2026-12-19T09:56:43Z",
      "status": "completed"
     },
     {
      "completedAt": "0001-01-01T00:00:00Z",
      "conclusion": "",
      "name": "Run jetify-com/devbox-install-action@8c6a66ed6273138b1915457069de78cb52fe3bd7",
-     "number": 3,
-     "startedAt": "2026-12-07T17:25:05Z",
+     "number": 6,
+     "startedAt": "2026-12-19T09:56:43Z",
      "status": "in_progress"
     },
     {
      "completedAt": "0001-01-01T00:00:00Z",
      "conclusion": "",
      "name": "Run devbox run test",
-     "number": 4,
+     "number": 7,
      "startedAt": "0001-01-01T00:00:00Z",
      "status": "pending"
     },
@@ -531,40 +242,669 @@
      "completedAt": "0001-01-01T00:00:00Z",
      "conclusion": "",
      "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-     "number": 8,
+     "number": 14,
      "startedAt": "0001-01-01T00:00:00Z",
      "status": "pending"
     }
    ],
-   "url": "https://github.com/acme/svc/actions/runs/47878470341/job/146836442113"
+   "url": "https://github.com/acme/svc/actions/runs/50473343661/job/155739249708"
   },
   {
-   "completedAt": "2026-12-07T17:25:00Z",
-   "conclusion": "skipped",
-   "databaseId": 146836445792,
-   "name": "branch-name (naming convention)",
-   "startedAt": "2026-12-07T17:25:00Z",
-   "status": "completed",
-   "steps": [],
-   "url": "https://github.com/acme/svc/actions/runs/47878470341/job/146836445792"
+   "completedAt": "0001-01-01T00:00:00Z",
+   "conclusion": "",
+   "databaseId": 155739249723,
+   "name": "quality (ruff + mypy)",
+   "startedAt": "2026-12-19T09:56:36Z",
+   "status": "in_progress",
+   "steps": [
+    {
+     "completedAt": "2026-12-19T09:56:39Z",
+     "conclusion": "success",
+     "name": "Set up job",
+     "number": 1,
+     "startedAt": "2026-12-19T09:56:37Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:39Z",
+     "conclusion": "skipped",
+     "name": "Reused from the PR run",
+     "number": 2,
+     "startedAt": "2026-12-19T09:56:39Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:39Z",
+     "conclusion": "success",
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "number": 3,
+     "startedAt": "2026-12-19T09:56:39Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:39Z",
+     "conclusion": "skipped",
+     "name": "Run astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e",
+     "number": 4,
+     "startedAt": "2026-12-19T09:56:39Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:39Z",
+     "conclusion": "skipped",
+     "name": "GitHub App token (wheels, spec 242)",
+     "number": 5,
+     "startedAt": "2026-12-19T09:56:39Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Run jetify-com/devbox-install-action@8c6a66ed6273138b1915457069de78cb52fe3bd7",
+     "number": 6,
+     "startedAt": "2026-12-19T09:56:39Z",
+     "status": "in_progress"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Run devbox run quality",
+     "number": 7,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "number": 14,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    }
+   ],
+   "url": "https://github.com/acme/svc/actions/runs/50473343661/job/155739249723"
   },
   {
-   "completedAt": "2026-12-07T17:25:00Z",
+   "completedAt": "0001-01-01T00:00:00Z",
+   "conclusion": "",
+   "databaseId": 155739249724,
+   "name": "docker (arm64)",
+   "startedAt": "2026-12-19T09:56:36Z",
+   "status": "in_progress",
+   "steps": [
+    {
+     "completedAt": "2026-12-19T09:56:41Z",
+     "conclusion": "success",
+     "name": "Set up job",
+     "number": 1,
+     "startedAt": "2026-12-19T09:56:36Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:42Z",
+     "conclusion": "success",
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "number": 2,
+     "startedAt": "2026-12-19T09:56:41Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:42Z",
+     "conclusion": "skipped",
+     "name": "Run astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e",
+     "number": 3,
+     "startedAt": "2026-12-19T09:56:42Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:42Z",
+     "conclusion": "skipped",
+     "name": "GitHub App token (wheels, spec 242)",
+     "number": 4,
+     "startedAt": "2026-12-19T09:56:42Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:42Z",
+     "conclusion": "success",
+     "name": "Check the accepted vulnerabilities (.trivyignore.yaml)",
+     "number": 5,
+     "startedAt": "2026-12-19T09:56:42Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:42Z",
+     "conclusion": "skipped",
+     "name": "The image digest the pull request built and tested (spec 255)",
+     "number": 6,
+     "startedAt": "2026-12-19T09:56:42Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:51Z",
+     "conclusion": "success",
+     "name": "Run docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f",
+     "number": 7,
+     "startedAt": "2026-12-19T09:56:42Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:52Z",
+     "conclusion": "success",
+     "name": "Run docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550",
+     "number": 8,
+     "startedAt": "2026-12-19T09:56:51Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Build (and push by digest when publishing)",
+     "number": 9,
+     "startedAt": "2026-12-19T09:56:52Z",
+     "status": "in_progress"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Pause before the retry",
+     "number": 10,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Build again after a failed push",
+     "number": 11,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Image digest",
+     "number": 12,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "No provenance attestation",
+     "number": 13,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Attest the image provenance",
+     "number": 14,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Scan the image for fixable HIGH/CRITICAL vulnerabilities",
+     "number": 15,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Show the scan findings",
+     "number": 16,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "number": 17,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Write the SBOM (CycloneDX)",
+     "number": 18,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "number": 19,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Export digest",
+     "number": 20,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "number": 21,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Post Build (and push by digest when publishing)",
+     "number": 39,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Post Run docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550",
+     "number": 40,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Post Run docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f",
+     "number": 41,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "number": 42,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    }
+   ],
+   "url": "https://github.com/acme/svc/actions/runs/50473343661/job/155739249724"
+  },
+  {
+   "completedAt": "0001-01-01T00:00:00Z",
+   "conclusion": "",
+   "databaseId": 155739249736,
+   "name": "security (pip-audit + detect-secrets + bandit)",
+   "startedAt": "2026-12-19T09:56:38Z",
+   "status": "in_progress",
+   "steps": [
+    {
+     "completedAt": "2026-12-19T09:56:41Z",
+     "conclusion": "success",
+     "name": "Set up job",
+     "number": 1,
+     "startedAt": "2026-12-19T09:56:39Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:41Z",
+     "conclusion": "skipped",
+     "name": "Reused from the PR run",
+     "number": 2,
+     "startedAt": "2026-12-19T09:56:41Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:42Z",
+     "conclusion": "success",
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "number": 3,
+     "startedAt": "2026-12-19T09:56:41Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Run jetify-com/devbox-install-action@8c6a66ed6273138b1915457069de78cb52fe3bd7",
+     "number": 4,
+     "startedAt": "2026-12-19T09:56:42Z",
+     "status": "in_progress"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Run devbox run security",
+     "number": 5,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "detect-secrets only (the change touches only docs/** and CHANGELOG.md)",
+     "number": 6,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "number": 12,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    }
+   ],
+   "url": "https://github.com/acme/svc/actions/runs/50473343661/job/155739249736"
+  },
+  {
+   "completedAt": "2026-12-19T09:57:00Z",
+   "conclusion": "success",
+   "databaseId": 155739249739,
+   "name": "ci-extra",
+   "startedAt": "2026-12-19T09:56:52Z",
+   "status": "completed",
+   "steps": [
+    {
+     "completedAt": "2026-12-19T09:56:55Z",
+     "conclusion": "success",
+     "name": "Set up job",
+     "number": 1,
+     "startedAt": "2026-12-19T09:56:53Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:55Z",
+     "conclusion": "skipped",
+     "name": "Reused from the PR run",
+     "number": 2,
+     "startedAt": "2026-12-19T09:56:55Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:56Z",
+     "conclusion": "success",
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "number": 3,
+     "startedAt": "2026-12-19T09:56:55Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:57Z",
+     "conclusion": "success",
+     "name": "Is a ci-extra recipe defined?",
+     "number": 4,
+     "startedAt": "2026-12-19T09:56:56Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:57Z",
+     "conclusion": "skipped",
+     "name": "Run jetify-com/devbox-install-action@8c6a66ed6273138b1915457069de78cb52fe3bd7",
+     "number": 5,
+     "startedAt": "2026-12-19T09:56:57Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:57Z",
+     "conclusion": "skipped",
+     "name": "Run devbox run ci-extra",
+     "number": 6,
+     "startedAt": "2026-12-19T09:56:57Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:57Z",
+     "conclusion": "success",
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "number": 12,
+     "startedAt": "2026-12-19T09:56:57Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:57Z",
+     "conclusion": "success",
+     "name": "Complete job",
+     "number": 13,
+     "startedAt": "2026-12-19T09:56:57Z",
+     "status": "completed"
+    }
+   ],
+   "url": "https://github.com/acme/svc/actions/runs/50473343661/job/155739249739"
+  },
+  {
+   "completedAt": "0001-01-01T00:00:00Z",
+   "conclusion": "",
+   "databaseId": 155739249780,
+   "name": "docker (amd64)",
+   "startedAt": "2026-12-19T09:56:38Z",
+   "status": "in_progress",
+   "steps": [
+    {
+     "completedAt": "2026-12-19T09:56:43Z",
+     "conclusion": "success",
+     "name": "Set up job",
+     "number": 1,
+     "startedAt": "2026-12-19T09:56:40Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:43Z",
+     "conclusion": "success",
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "number": 2,
+     "startedAt": "2026-12-19T09:56:43Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:43Z",
+     "conclusion": "skipped",
+     "name": "Run astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e",
+     "number": 3,
+     "startedAt": "2026-12-19T09:56:43Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:43Z",
+     "conclusion": "skipped",
+     "name": "GitHub App token (wheels, spec 242)",
+     "number": 4,
+     "startedAt": "2026-12-19T09:56:43Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:43Z",
+     "conclusion": "success",
+     "name": "Check the accepted vulnerabilities (.trivyignore.yaml)",
+     "number": 5,
+     "startedAt": "2026-12-19T09:56:43Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:43Z",
+     "conclusion": "skipped",
+     "name": "The image digest the pull request built and tested (spec 255)",
+     "number": 6,
+     "startedAt": "2026-12-19T09:56:43Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:52Z",
+     "conclusion": "success",
+     "name": "Run docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f",
+     "number": 7,
+     "startedAt": "2026-12-19T09:56:43Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "2026-12-19T09:56:53Z",
+     "conclusion": "success",
+     "name": "Run docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550",
+     "number": 8,
+     "startedAt": "2026-12-19T09:56:52Z",
+     "status": "completed"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Build (and push by digest when publishing)",
+     "number": 9,
+     "startedAt": "2026-12-19T09:56:53Z",
+     "status": "in_progress"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Pause before the retry",
+     "number": 10,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Build again after a failed push",
+     "number": 11,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Image digest",
+     "number": 12,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "No provenance attestation",
+     "number": 13,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Attest the image provenance",
+     "number": 14,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Scan the image for fixable HIGH/CRITICAL vulnerabilities",
+     "number": 15,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Show the scan findings",
+     "number": 16,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "number": 17,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Write the SBOM (CycloneDX)",
+     "number": 18,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "number": 19,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Export digest",
+     "number": 20,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "number": 21,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Post Build (and push by digest when publishing)",
+     "number": 39,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Post Run docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550",
+     "number": 40,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Post Run docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f",
+     "number": 41,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    },
+    {
+     "completedAt": "0001-01-01T00:00:00Z",
+     "conclusion": "",
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "number": 42,
+     "startedAt": "0001-01-01T00:00:00Z",
+     "status": "pending"
+    }
+   ],
+   "url": "https://github.com/acme/svc/actions/runs/50473343661/job/155739249780"
+  },
+  {
+   "completedAt": "2026-12-19T09:56:31Z",
    "conclusion": "skipped",
-   "databaseId": 146836446354,
-   "name": "pr-title (conventional commits)",
-   "startedAt": "2026-12-07T17:25:00Z",
+   "databaseId": 155739251131,
+   "name": "image-scan (${{ matrix.arch }}, reused image)",
+   "startedAt": "2026-12-19T09:56:31Z",
    "status": "completed",
    "steps": [],
-   "url": "https://github.com/acme/svc/actions/runs/47878470341/job/146836446354"
+   "url": "https://github.com/acme/svc/actions/runs/50473343661/job/155739251131"
   }
  ],
  "name": "ci",
- "number": 1,
- "startedAt": "2026-12-07T17:24:59Z",
+ "number": 6,
+ "startedAt": "2026-12-19T09:56:15Z",
  "status": "in_progress",
- "updatedAt": "2026-12-07T17:25:09Z",
- "url": "https://github.com/acme/svc/actions/runs/47878470341",
- "workflowDatabaseId": 444473710,
+ "updatedAt": "2026-12-19T09:56:53Z",
+ "url": "https://github.com/acme/svc/actions/runs/50473343661",
+ "workflowDatabaseId": 460229973,
  "workflowName": "ci"
 }
