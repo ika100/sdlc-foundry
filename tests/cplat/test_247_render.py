@@ -17,6 +17,7 @@ from cluster_fixtures import ORG, base, cluster_repo, platform_module, render_ok
 from resources_fixtures import comp, db, system, tree
 from scale_fixtures import cpu, lag, queue_system, sdoc
 from system_fixtures import ROOT, generated, render, render5, write_system
+from waiting import with_prelude
 
 REFUSE_KEY = "ERROR: applications/shop/system.yaml: environments.{env}.operators is gone in 6.0 (the cluster repo installs every operator): run /platform:update --migrate"
 REFUSE_PO = "ERROR: .copier-answers.yml: property_operators is gone in 6.0 (the cluster repo installs every operator): run /platform:update --migrate"
@@ -317,7 +318,7 @@ def test_ac_247_3_the_pointer_prints_one_line_exits_1_and_changes_nothing(tmp_pa
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for tool in ("kubectl", "k3d", "docker", "helm"):   # any call to one of these fails the test: the script touches no cluster
-        (bin_dir / tool).write_text(f"#!/bin/sh\necho called {tool} >> {tmp_path}/tools.log\nexit 0\n")
+        (bin_dir / tool).write_text(with_prelude(f"#!/bin/sh\necho called {tool} >> {tmp_path}/tools.log\nexit 0\n"))
         (bin_dir / tool).chmod(0o755)
     import os
     before = sorted(p.relative_to(work).as_posix() for p in work.rglob("*"))

@@ -69,6 +69,8 @@ def test_gitops_bootstrap_points_to_the_product_plan():
 
 def test_new_app_ends_with_the_product_plan(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(newapp.newsvc, "execute", lambda req: (req["target"].mkdir(parents=True), core.Report(title="x"))[1])
+    monkeypatch.setattr(newapp.clusterops, "needs", lambda app_dir: {})
+    monkeypatch.setattr(newapp.clusterrepo, "create", lambda *a, **k: core.Report(title="x"))
     manifest = tmp_path / "app.yml"
     manifest.write_text(yaml.safe_dump({"system": "shop", "owner": "acme", "components": [{"name": "shop-api", "description": "API", "type": "service", "lang": "python"}]}))
     assert newapp.main([str(manifest), "--no-github", "--org", "acme", "--dir", str(tmp_path / "out")]) == 0

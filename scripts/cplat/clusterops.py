@@ -19,10 +19,11 @@ import yaml
 
 import clusterrepo
 import core
+import model
 from core import PlatformError, run
 
 TOPIC = "cluster-gitops"
-ENVS = ("dev", "staging", "prod")
+ENVS = model.ENVIRONMENTS
 BRANCH_PREFIX = "cluster/operators-"
 
 

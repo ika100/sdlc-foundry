@@ -186,6 +186,7 @@ def resolving(monkeypatch):
     monkeypatch.setattr(newapp.newsvc, "plan", lambda req: core.Report(title="x"))
     monkeypatch.setattr(newapp.core, "has_gh", lambda: True)
     monkeypatch.setattr(newapp, "_remote_exists", lambda slug: slug.endswith("-gitops"))
+    monkeypatch.setattr(newapp.clusterops, "cluster_repos", lambda org: [])
     return seen
 
 

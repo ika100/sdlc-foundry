@@ -70,7 +70,7 @@ def test_the_exercised_set_follows_imports_inside_functions_ac_134_3():  # AC-13
 
 def test_modules_the_e2e_never_reaches_are_not_in_the_set_ac_134_3():  # AC-134.3
     got = scope().exercised(ROOT)
-    assert not {"retro", "retro_report", "platrelease", "platrelease_publish", "console", "fleet", "ui", "clusterrepo"} & got
+    assert not {"retro", "retro_report", "platrelease", "platrelease_publish", "console", "fleet", "ui"} & got   # clusterrepo: reached through clusterops since spec 247
 
 
 def test_the_set_is_computed_from_the_scripts_at_head_not_a_list_ac_134_3(tmp_path):  # AC-134.3
