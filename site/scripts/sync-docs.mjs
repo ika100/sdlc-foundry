@@ -60,9 +60,18 @@ const titles = new Map(PAGES.map((p) => [p.src, p.label ?? p.title]));
 const names = new Map(PAGES.map((p) => [path.basename(p.src, '.md').toLowerCase(), `${BASE}/${p.slug}/`]));
 const nameTitles = new Map(PAGES.map((p) => [path.basename(p.src, '.md').toLowerCase(), p.label ?? p.title]));
 
+// the search snippet: the first prose paragraph (headings, tables, lists, code, quotes, comments and bold lead-in lines
+// such as the ADR status are skipped), cut at a word boundary to at most 160 characters
 function description(markdown) {
-  const para = markdown.replace(/^#.*\n+/, '').split(/\n\s*\n/).find((p) => p.trim() && !/^(\||```|>|-|\*|\d+\.|\*\*Status)/.test(p.trim()));
-  return para ? para.replace(/\s+/g, ' ').replace(/[`*_[\]]|\([^)]*\)/g, '').trim().slice(0, 160) : undefined;
+  const blocks = markdown.replace(/^#.*\n+/, '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  // a page that is only lists (some ADRs) falls back to its first list item
+  const item = (blocks.find((p) => /^(-|\d+\.)\s/.test(p)) ?? '').split('\n')[0].replace(/^(-|\d+\.)\s+/, '');
+  const para = blocks.find((p) => !/^(#|\||```|>|-\s|\*|\d+\.\s|<!--)/.test(p)) ?? (item || undefined);
+  if (!para) return undefined;
+  const text = para.replace(/\s+/g, ' ').replace(/\s*\([^)]*\)/g, '').replace(/[`*_[\]]/g, '').trim();
+  if (text.length <= 160) return text;
+  const cut = text.slice(0, 159);
+  return cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:.]$/, '') + '…';
 }
 
 // images of the docs (docs/img/) are served by the site as /img/<name>

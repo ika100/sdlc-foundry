@@ -105,6 +105,9 @@ for (const file of pages) {
   const blocks = (html.match(/<pre\b[^>]*\bdata-language=/g) ?? []).length;
   const copies = (html.match(/<div\b[^>]*\bclass="[^"]*\bcopy\b[^"]*"/g) ?? []).length;
   if (blocks > copies) problems.push(`${rel(file)}: code block without a copy button`);
+  // the search snippet: a page's description is prose, never Markdown that sync-docs took from a heading or table
+  const desc = html.match(/<meta name="description" content="([^"]*)"/)?.[1];
+  if (desc !== undefined && /^\s*(#|\||```|<!--)/.test(desc)) problems.push(`${rel(file)}: description is Markdown, not prose: ${desc.slice(0, 40)}`);
 }
 for (const file of walk(dist, (n) => n.endsWith('.css'))) cssRequests(file, readFileSync(file, 'utf8'));
 for (const file of walk(dist, (n) => n.endsWith('.js') || n.endsWith('.mjs'))) checkJs(file, readFileSync(file, 'utf8'));
