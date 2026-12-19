@@ -10,6 +10,7 @@ tasks:
     covers: [AC-256.1, AC-256.5, AC-256.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Rollback gates and output lines (rollback_gates.py)
     files: [scripts/cplat/rollback_gates.py, tests/cplat/test_rollback_gates.py]
@@ -103,7 +104,7 @@ Levels: t1 and t3 run at the same time, then t2, then t4, then t5. The binding i
 
 **Implementation notes:**
 - Description: `Roll one or more components of one environment back to the version it ran before; one PR, prod needs an explicit yes. Usage: /instance:rollback <component...> --env <env> [--to <version>] --reason "<text>"` (≤260 chars, `$ARGUMENTS` in the body).
-- Body steps as in design.md (`/instance:rollback`). For the wait and the `RED:` handling, refer to [promote.md](promote.md) step 5 instead of repeating it, so the prompt bytes stay small. Every rule sentence carries a reason. The prod sentence is `**Hard rule:**` and is registered with `hard: prod-needs-explicit-confirm` (an existing key, so `register.yml` does not change).
+- Body steps as in design.md (`/instance:rollback`). For the wait and the `RED:` handling, refer to `promote.md` step 5 instead of repeating it, so the prompt bytes stay small. Every rule sentence carries a reason. The prod sentence is `**Hard rule:**` and is registered with `hard: prod-needs-explicit-confirm` (an existing key, so `register.yml` does not change).
 - In `promote.md` step 4, replace "Rollback = revert the merged PR." with a pointer to `/instance:rollback`. Shorten elsewhere in promote.md where possible, to offset the new file against the baseline.
 - `docs/rules/plugins/instance/commands/rollback.yml`: one entry per rule sentence (`R1…`), with the classes and sources.
 - Bump the `instance` plugin from 1.8.4 to 1.9.0 in `plugin.json` and `marketplace.json`. Add `/instance:rollback` to both descriptions and to the README table.
