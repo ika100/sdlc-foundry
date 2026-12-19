@@ -10,18 +10,21 @@ tasks:
     covers: [AC-258.1, AC-258.2, AC-258.3, AC-258.8, AC-258.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Model knows a component's schedule and an instance's suspend
     files: [scripts/cplat/model.py, tests/cplat/test_model_schedule_unit.py]
     covers: [AC-258.4, AC-258.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Waits follow the pin in a CronJob and ignore its run health
     files: [scripts/cplat/envwait.py, scripts/cplat/ship.py, tests/cplat/test_waits_cronjob_unit.py]
     covers: [AC-258.4]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: Domain model guide, site concept page, gitops-app CLAUDE.md and changelog fragment
     files: [docs/DOMAIN-MODEL.md, site/src/content/docs/concepts/domain-model.md, templates/gitops-app/CLAUDE.md.jinja, docs/changelog.d/258-scheduled-components.added.md]
