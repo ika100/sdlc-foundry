@@ -120,6 +120,8 @@ export default defineConfig({
             { label: 'Security policy', slug: 'community/security' },
             { label: 'Getting help', slug: 'community/support' },
             { label: 'Third-party notices', slug: 'community/third-party-notices' },
+            { label: 'Impressum / Legal notice', slug: 'legal/imprint' },
+            { label: 'Datenschutz / Privacy', slug: 'legal/privacy' },
           ],
         },
         {

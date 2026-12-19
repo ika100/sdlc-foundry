@@ -123,6 +123,13 @@ for (const src of walk(srcDocs, (n) => /\.mdx?$/.test(n))) {
   }
 }
 
+// The legal pages (imprint, privacy) ship with [[...]] placeholders for the maintainer's details: refuse to publish
+// a page that still holds one, so a half-filled imprint never goes live.
+for (const page of walk(path.join(srcDocs, 'legal'), (n) => n.endsWith('.md'))) {
+  const left = readFileSync(page, 'utf8').match(/\[\[[^\]]+\]\]/g) ?? [];
+  if (left.length) problems.push(`${path.relative(srcDocs, page)}: ${left.length} placeholder(s) left, e.g. ${left[0]}`);
+}
+
 if (problems.length) {
   for (const p of problems) console.log(p);
   console.log(`FAIL: ${problems.length} problem(s)`);
