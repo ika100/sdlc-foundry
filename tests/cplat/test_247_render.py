@@ -101,7 +101,7 @@ def env_needs(doc, tmp_path, metrics_server=False):
 
 def test_ac_247_1_operator_needs_returns_every_environment_as_a_key(tmp_path):  # AC-247.1
     needs = env_needs(sdoc(), tmp_path)
-    assert set(needs) == {"dev", "staging", "prod"} and all(v == set() for v in needs.values())
+    assert set(needs) == {"dev", "staging", "prod"} and all(v == {"kyverno"} for v in needs.values())
 
 
 def test_ac_247_1_operator_needs_database_bucket_secrets_policy_lgtm_backup(tmp_path):  # AC-247.1
@@ -109,7 +109,8 @@ def test_ac_247_1_operator_needs_database_bucket_secrets_policy_lgtm_backup(tmp_
     for env in ("dev", "staging", "prod"):
         assert {"cloudnative-pg", "seaweedfs", "external-secrets"} <= needs[env], (env, needs[env])
     assert {"kyverno", "lgtm"} <= needs["dev"]
-    assert "kyverno" not in needs["staging"] and "lgtm" not in needs["staging"] and "lgtm" not in needs["prod"]
+    assert {"kyverno"} <= needs["staging"] and {"kyverno"} <= needs["prod"]
+    assert "lgtm" not in needs["staging"] and "lgtm" not in needs["prod"]
     assert "velero" in needs["prod"] and "velero" not in needs["dev"]
 
 

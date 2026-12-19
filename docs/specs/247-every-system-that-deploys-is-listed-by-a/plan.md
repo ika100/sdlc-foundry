@@ -40,6 +40,7 @@ tasks:
     covers: [AC-247.1, AC-247.2, AC-247.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: clusterops module (discovery by topic, provided and missing operators, cluster PR, local mode), cluster topic, kube context record
     files: [scripts/cplat/clusterops.py, scripts/cplat/settings.py, scripts/cplat/newsvc.py, tests/cplat/test_clusterops.py]
