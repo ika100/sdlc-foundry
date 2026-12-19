@@ -1,7 +1,7 @@
 ---
 spec_id: 248-every-component-belongs-to-one-system
 title: Every component belongs to one system, one system per repo
-status: building
+status: done
 priority: P1
 shape: platform
 explored: true
@@ -129,3 +129,4 @@ The picture shows the target repo model. The highlighted parts are what this spe
 - 2026-12-18 answer to the stop of spec-248.4 approved by the user: "Yes, approved by the user on 2026-12-18: change tests/cplat/test_248_nothing_to_deploy.py:144-146 so shim_tools writes the executable with fake_prelude() (one-line change, no assertion dropped), as AC-178.5 requires."
 - 2026-12-18 answer to the stop of spec-248.4 approved by the user: "Yes: fold both into the docs task (the guide's status line names `cplat model show` again for test_model_release ac_113_17, and the 248 docs say system repo instead of gitops-app)."
 - 2026-12-19 answer to the stop of spec-248.5 approved by the user: "Fixed by the platform on 2026-12-19 (#1531, PR #1542, the dispatcher now runs it): unit sessions may read their worktree with git -C <worktree> status/diff/log/show, and subagents redo a refused read (e.g. sed -n) with the Read or Grep tool and go on; Bash was never switched off. Resume task t7 and the user's approved fixes of the 5 older tests (spec.md Changelog, 2026-12-18) as one fix task, then verification. Run commands from the worktree, without cd <dir> && or git -C on another path."
+- 2026-12-19 done
