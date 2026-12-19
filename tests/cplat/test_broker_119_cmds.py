@@ -28,8 +28,7 @@ T = ROOT / "templates" / "gitops-app"
 BKEYS = "url, user, password"
 BIND = ("bind events APIs to it: an events API uses the system's only broker, or set apis.<api>.broker: <name>; its provider and consumers then get "
         "NATS_URL, NATS_USER, NATS_PASSWORD and EVENTS_<API>_* (no uses: needed)")
-NACK_STEP = ("the platform installs the NACK controller through operators/ (a cluster without the Argo CD application platform-operators needs operators/root.yaml applied once, by a person: KUBE_CONTEXT=<ctx> devbox run bootstrap; after that new operators arrive through git, and /system:ship applies it itself on the local cluster); "
-             "environments with operators: owner need it installed by their owner")
+NACK_STEP = "the platform installs the NACK controller through operators/"
 CREATE_STEP = "create on the external broker the streams and durable consumers that devbox run render prints (the platform creates none there)"
 
 
@@ -126,8 +125,7 @@ def test_add_an_external_broker_with_a_path_ac_119_4(repo):  # AC-119.4
 def test_add_prints_the_next_steps_of_an_in_cluster_broker_ac_119_4(repo, capsys):  # AC-119.4
     rc, out, err = run("resource", "add", "bus", "--type", "broker", "--repo-dir", repo, capsys=capsys)
     assert rc == 0, err
-    assert BIND in out and NACK_STEP in out
-    assert out.index(BIND) < out.index(NACK_STEP)
+    assert BIND in out and NACK_STEP not in out and "through operators/" not in out
     assert "let components use it" not in out and "CloudNativePG" not in out and "SeaweedFS" not in out
 
 

@@ -8,6 +8,7 @@ from pathlib import Path
 from ruamel.yaml.comments import CommentedMap
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
+import addon
 import gitops
 import localport
 import model
@@ -288,6 +289,7 @@ def main(argv: list[str]) -> int:
     changed = gitops.rendered_changes(repo)
     r.did.extend(line for g in groups for line in g["lines"])
     r.did.append(f"updated system.yaml and regenerated {len(changed)} file(s)")
+    operator_lines = addon.report_operators(repo, r, ns.json)
     url = None
     if ns.pr:
         if several:
@@ -312,4 +314,5 @@ def main(argv: list[str]) -> int:
     r.undo.append("discard the working-tree changes under applications and bootstrap")
     r.data = {"changed": changed, "pr": url, **extra}
     emit(r, False)
+    addon.print_operators(operator_lines)
     return 0
