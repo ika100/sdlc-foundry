@@ -243,6 +243,10 @@ def entry_land(repo: Path, repo_id: str, timeout: float) -> tuple[bool, list[str
         raise PlatformError(f"{repo_id} has no PR", hint=f"cplat system ship entry pr {repo_id} --title T --body-file F")
     if st.get("joint"):
         return _entry_green(repo, st, repo_id, pr, timeout)
+    stop = operator_gate(repo, Path(cur.get("clone") or ""))
+    if stop:
+        appship_sched.escalate_repo(repo, repo_id, stop, "environment")
+        return False, [stop]
     ok, lines = appship_merge.land(repo, pr, repo_id, timeout, INTERVAL)
     if not ok:
         appship_sched.escalate_repo(repo, repo_id, red_reason("gitops entry PR", pr, lines), "code")
@@ -250,11 +254,10 @@ def entry_land(repo: Path, repo_id: str, timeout: float) -> tuple[bool, list[str
     wt = Path(cur.get("clone") or "")
     if wt.is_dir():
         run(["git", "worktree", "remove", "--force", str(wt)], cwd=repo, check=False)
-    more, steps = install_operators(repo, st.get("context"))
-    lines += more
+    _land_main(repo)
 
     def change(s: dict) -> None:
-        s["repos"][repo_id].update(state="passed", gate="entry", fix_rounds=0, human_steps=steps)
+        s["repos"][repo_id].update(state="passed", gate="entry", fix_rounds=0)
     state.update(repo, change)
     return True, lines
 
@@ -278,30 +281,34 @@ def _entry_green(repo: Path, st: dict, repo_id: str, pr: str, timeout: float) ->
                   "(`cplat system ship land`, spec 144)"]
 
 
-LOCAL_CONTEXT = re.compile(r"k3d-[a-z0-9-]+-local")   # the cluster `devbox run cluster-up` makes
-
-
-def install_operators(repo: Path, context: str | None) -> tuple[list[str], list[str]]:
-    """Spec 142 (AC-142.2): after the gitops entry merged a change under operators/, apply the operators. A cluster that
-    already runs the Argo CD application platform-operators gets them from git (#522). Otherwise, on the local cluster of
-    `devbox run cluster-up` the run applies operators/root.yaml itself (`devbox run bootstrap`); on any other cluster it
-    is a human step. Returns (lines, human steps). `main` is pulled first, so bootstrap never applies a stale checkout."""
-    _land_main(repo)
-    changed = git(repo, "diff", "--name-only", "HEAD~1", "HEAD", check=False).splitlines()
-    if not any(f.startswith("operators/") for f in changed) or not (repo / "operators" / "root.yaml").is_file():
-        return [], []
-    cmd = f"KUBE_CONTEXT={context or '<context>'} devbox run bootstrap"
-    if context and run(["kubectl", "--context", context, "-n", "argocd", "get", "application", "platform-operators",
-                        "-o", "name"], check=False, timeout=60).returncode == 0:
-        # #522: operators/root.yaml is applied, so Argo CD syncs the new files under operators/apps from git
-        return [f"operators changed: the Argo CD application platform-operators on {context} syncs them from git"], []
-    if not (context and LOCAL_CONTEXT.fullmatch(context)):
-        return [f"operators changed: apply them once on the cluster: {cmd}"], [f"apply the new operators: {cmd} (in {repo.name})"]
-    res = run(["devbox", "run", "bootstrap"], cwd=repo, check=False, env={"KUBE_CONTEXT": context}, timeout=1800)
-    if res.returncode == 0:
-        return [f"operators changed: applied them on the local cluster {context} ({cmd})"], []
-    tail = (res.stderr or res.stdout or "").strip().splitlines()[-1:] or ["no output"]
-    return [f"operators changed, but applying them on {context} failed: {tail[0]}"], [f"apply the new operators: {cmd} (in {repo.name})"]
+def operator_gate(repo: Path, tree: Path | None = None) -> str | None:
+    """Spec 247 (AC-247.4, replaces AC-142.2): /system:ship applies no operator. Before the gitops PR is merged, compare what the system
+    needs in dev with what the cluster repo that lists it provides. Returns the line the run stops with, or None when nothing is missing
+    or nothing can be known (no GitHub, no cluster repo lists the system). `tree` is the checkout that holds the PR's render."""
+    import clusterops
+    tree = tree if tree is not None and tree.is_dir() else repo
+    gaps: dict[str, list[str]] = {}
+    try:
+        slug = clusterops.repo_slug(repo)
+        clusters = clusterops.listing(slug.split("/", 1)[0], slug) if core.has_gh() else []
+        if not clusters:
+            return None
+        have: set[str] = set()
+        for c in clusters:
+            with clusterops.Target(c).work() as cdir:
+                have |= clusterops.provided(cdir, slug).get("dev", set())
+        for system in clusterops.systems_of(tree):
+            gap = clusterops.needs(tree, system, "metrics-server" in have).get("dev", set()) - have
+            if gap:
+                gaps[system] = sorted(gap)
+    except PlatformError:
+        return None
+    if not gaps:
+        return None
+    ops = sorted({o for g in gaps.values() for o in g})
+    pr = next((u for name in gaps if (u := clusterops.Target(clusters[0]).open_url(clusterops.operator_branch(name)))), None)
+    return (f"stopped before deploying: {clusters[0]} does not provide {', '.join(ops)} for dev; "
+            + (f"merge {pr}" if pr else "run the system command again to open the cluster PR"))
 
 
 # ---------------- complete ----------------
