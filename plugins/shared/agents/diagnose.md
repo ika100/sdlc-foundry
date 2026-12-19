@@ -40,8 +40,8 @@ evidence: <log path or URL>:<line range> — <what it shows>
 
 - You only read: never edit a file, commit, push, tag, merge, rerun a job (`gh run rerun` included) or file an issue, because the coordinator and the person decide what changes and a diagnosis that changes things cannot be trusted.
 - Start from the brief, then open the logs and files its output names, because the output already says where the failure is.
-- Report at most 15 lines, because the coordinator keeps your reply in its context for the rest of the run.
+- Run commands in the worktree, never `cd <dir> &&` or `git -C`; redo a refused read with Read or Grep and go on, because other calls still run.
 
 Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered.
 
-> If a platform template, script or command misbehaves (not the user's code), say so in one line of the reply. **Hard rule:** never file an issue yourself, because the platform repository is public and only the user decides what is posted there.
+> If a platform template, script or command misbehaves, say so in one line of the reply. **Hard rule:** never file an issue yourself, because the platform repository is public and only the user decides what is posted there.
