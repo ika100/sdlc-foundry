@@ -24,6 +24,7 @@ tasks:
     covers: [AC-257.1, AC-257.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: system set --notify adds or removes targets in one PR
     files: [scripts/cplat/systemset.py, scripts/cplat/cplat.py, plugins/system/commands/set.md, docs/rules/plugins/system/commands/set.yml, docs/rules/register.yml, plugins/system/README.md, plugins/system/.claude-plugin/plugin.json, .claude-plugin/marketplace.json]
