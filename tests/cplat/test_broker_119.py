@@ -419,14 +419,10 @@ def test_no_note_when_the_api_is_bound_and_none_for_other_api_types_ac_119_6(tmp
 
 
 def test_notes_follow_the_system_order_ac_119_6(tmp_path):  # AC-119.6
-    for name in ("beta", "alpha"):
-        doc = bsys({"d": db()})
-        doc["system"] = name
-        write_system(tmp_path, doc, name)
-    p = render(tmp_path)
+    comps = {"api": comp("api", provides=["orders", "billing"]), "web": comp("web", consumes=["orders", "billing"])}   # spec 248: one system per repo
+    p = render5(tmp_path, bsys({"d": db()}, comps, events("orders", "billing")))
     assert p.returncode == 0, p.stderr
-    assert lines(p)[:2] == [f"note: applications/{n}: events API orders is carried by no broker yet: add one with /resource:add <name> --type broker"
-                            for n in ("alpha", "beta")]
+    assert lines(p)[:2] == [NOTE.format(a=a) for a in ("orders", "billing")]
 
 
 # ---------------- AC-119.7: implicit use ----------------

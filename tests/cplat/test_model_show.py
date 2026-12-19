@@ -178,17 +178,6 @@ def test_outside_a_gitops_app_it_fails_like_status_ac_113_16(tmp_path, capsys): 
     assert (rc, out, err) == (1, "", want.err)
 
 
-def test_several_applications_need_app_and_app_picks_one_ac_113_16(tmp_path, capsys):  # AC-113.16
-    small(tmp_path)
-    write_app(tmp_path, [{"name": "blog", "repo": "acme/blog", "image": "i", "shape": "service-python"}], None, name="blog")
-    rc, out, err = show(tmp_path, capsys=capsys)
-    assert rc == 1 and out == "" and "shop" in err and "blog" in err
-    rc, out, _ = show(tmp_path, "--app", "blog", capsys=capsys)
-    assert rc == 0 and out.startswith("System: blog\n") and "shop-api" not in out
-    rc, out, _ = show(tmp_path, "--app", "shop", "--json", capsys=capsys)
-    assert rc == 0 and json.loads(out)["system"]["name"] == "shop"
-
-
 def test_an_unknown_app_fails_like_status_ac_113_16(tmp_path, capsys):  # AC-113.16
     small(tmp_path)
     cplat.main(["system", "status", "--repo-dir", str(tmp_path), "--system", "nope"])

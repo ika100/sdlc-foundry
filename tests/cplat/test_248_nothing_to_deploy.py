@@ -25,6 +25,7 @@ import system_fixtures as sf
 import tokens
 from support_248 import NOTHING, SLUG, component_repo, git, libs_doc, renderer, svc_doc, system_repo
 from test_ship_checks import GITOPS, gh, repo, to_deploy  # noqa: F401  (fixtures gh and repo)
+from waiting import fake_prelude
 
 LIBS_LINE = f"{NOTHING}: libs has only libraries"
 RENDER_LINE = f"{NOTHING}: libs has only libraries; no cluster, instance or pin is needed"
@@ -142,7 +143,7 @@ def shim_tools(tmp_path, monkeypatch, tools):
     bin_dir.mkdir(exist_ok=True)
     for tool in tools:
         shim = bin_dir / tool
-        shim.write_text(f'#!/bin/sh\necho "{tool} $*" >> "{log}"\nexit 1\n')
+        shim.write_text(f'#!/bin/sh\n{fake_prelude("sh")}\necho "{tool} $*" >> "{log}"\nexit 1\n')
         shim.chmod(shim.stat().st_mode | stat.S_IXUSR)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
     return log

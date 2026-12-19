@@ -727,16 +727,6 @@ def test_both_kinds_install_all_three_once_ac_117_26(tmp_path):  # AC-117.26
         "operators/apps/cert-manager.yaml", "operators/apps/plugin-barman-cloud.yaml", "operators/apps/velero.yaml"]
 
 
-def test_two_systems_in_one_cluster_share_one_velero_ac_117_15(tmp_path):  # AC-117.15
-    write_system(tmp_path, bdoc(envb={"dev": DEV}))
-    other = bdoc(envb={"staging": DEV})
-    other["system"] = "blog"
-    write_system(tmp_path, other, name="blog")
-    assert render(tmp_path).returncode == 0
-    assert (tmp_path / "applications/shop/backup/dev").is_dir() and (tmp_path / "applications/blog/backup/staging").is_dir()
-    assert sorted(p.name for p in (tmp_path / "operators/apps").glob("velero*")) == ["velero.yaml"]
-
-
 def test_nothing_that_needs_an_operator_installs_none_ac_117_26(tmp_path):  # AC-117.26
     for label, doc in (("none", bdoc()), ("db-only-elsewhere", bdoc(db_kw={"instances": {"prod": {"external": True}}}))):
         g = ok(tmp_path / label, doc)

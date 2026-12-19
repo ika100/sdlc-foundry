@@ -707,15 +707,6 @@ def test_lgtm_needs_a_ui_and_a_running_instance_and_is_listed_after_the_chart_op
     assert [k for k in g if k.startswith("operators/lgtm/")]
 
 
-def test_one_operator_application_serves_all_environments_and_systems_ac_121_17(tmp_path):  # AC-121.17
-    for name in ("alpha", "beta"):
-        write_system(tmp_path, {**kdoc(9), "system": name}, name)
-    (tmp_path / ".copier-answers.yml").write_text(yaml.safe_dump({"property_operators": "install"}))
-    assert render(tmp_path).returncode == 0
-    names = [k for k in tree(tmp_path) if k.startswith("operators/apps/")]
-    assert names.count("operators/apps/external-secrets.yaml") == 1
-
-
 def test_an_operator_nothing_needs_any_more_is_removed_ac_121_17(tmp_path):  # AC-121.17
     with_answers(tmp_path, kdoc(9), property_operators="install")
     assert (tmp_path / "operators/apps/external-secrets.yaml").is_file()
