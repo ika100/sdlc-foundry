@@ -38,6 +38,7 @@ tasks:
     covers: [AC-256.8]
     parallel_safe: true
     depends_on: [t4]
+    done: true
 human_steps:
   - "Only if `cplat platform rules check` reports the prompts over `baseline.prompt_bytes` after t4: run the quick-task and build benchmarks, then `cplat platform rules rebaseline --reason \"/instance:rollback adds one command prompt\"` and commit docs/rules/register.yml"
 ---

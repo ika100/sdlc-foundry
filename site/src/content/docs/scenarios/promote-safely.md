@@ -47,7 +47,7 @@ The usual way out is to widen the spec with `/system:spec --amend` after the wor
 ## What you get
 
 - A pull request per move with the exact tag in the diff; ArgoCD rolls the environment after you merge.
-- Rollback is reverting the merged pull request.
+- Rollback is `/instance:rollback shop-api --env prod --reason "<text>"`: it pins the version the environment ran before, in one pull request, and prod needs an explicit yes.
 - `/system:status` prints one table: pinned tag per environment, CI state of each component repository, ArgoCD sync and health.
 
 ## Why it is safe

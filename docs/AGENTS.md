@@ -248,7 +248,7 @@ The spec formats (`spec.md`, `design.md`, `plan.md`, `verification.md`, test tag
 
 ### Noun plugins (`component`, `api`, `resource`, `instance`, `issue`, `platform`)
 
-They have no agent. `/instance:promote`, `/component:add|set|remove`, `/resource:add|remove`, `/instance:secret`, `/instance:verify`, `/api:list` and `/platform:update` run `cplat instance promote|secret|verify`, `cplat component add|set|remove`, `cplat resource add|remove`, `cplat api list` and `cplat platform update` and relay its output; `/component:spec|plan|build|ship|verify|fix|release` dispatch the `svc` agents above.
+They have no agent. `/instance:promote`, `/instance:rollback`, `/component:add|set|remove`, `/resource:add|remove`, `/instance:secret`, `/instance:verify`, `/api:list` and `/platform:update` run `cplat instance promote|rollback|secret|verify`, `cplat component add|set|remove`, `cplat resource add|remove`, `cplat api list` and `cplat platform update` and relay its output; `/component:spec|plan|build|ship|verify|fix|release` dispatch the `svc` agents above.
 
 ### `system` plugin
 
