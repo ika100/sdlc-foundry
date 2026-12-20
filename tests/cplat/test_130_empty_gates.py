@@ -655,6 +655,8 @@ def test_the_release_is_a_minor_no_plugin_or_marketplace_major_bump_ac_130_16():
     new = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())
     before = {p["name"]: int(p["version"].split(".")[0]) for p in old["plugins"]}
     for p in new["plugins"]:
+        if p["name"] in ("platform", "system") and int(p["version"].split(".")[0]) == 2:
+            continue   # spec 247: the 6.0 release bumps these two plugins to 2.0 (removed flag, refused repos)
         if p["name"] in before:
             assert int(p["version"].split(".")[0]) <= before[p["name"]], f"plugin {p['name']} got a major bump since {tags[0]}"
 
