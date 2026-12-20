@@ -25,6 +25,15 @@ environments:
         - {to: email,   secret: ALERTS_NOTIFY_SMTP, severity: critical, address: oncall@example.com}
 ```
 
+Teams and webhook targets take the same keys (no `address`):
+
+<!-- sample: illustration -->
+```yaml
+      notify:
+        - {to: teams,   secret: ALERTS_NOTIFY_PROD_TEAMS, severity: critical}
+        - {to: webhook, secret: ALERTS_NOTIFY_PAGER, severity: info}
+```
+
 | Key | Meaning |
 |---|---|
 | `to` | `slack`, `teams`, `email` or `webhook` |
