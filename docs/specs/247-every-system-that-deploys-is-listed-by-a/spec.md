@@ -1,7 +1,7 @@
 ---
 spec_id: 247-every-system-that-deploys-is-listed-by-a
 title: Every system that deploys is listed by a cluster repo
-status: building
+status: done
 priority: P1
 shape: platform
 explored: true
@@ -140,3 +140,4 @@ The picture shows the target repo model. The highlighted part is what this spec 
 - 2026-12-19 answer to the stop of spec-247.9 approved by the user: "yes, approved by the user on 2026-12-19: tests/cplat/test_247_migrate.py test_ac_247_8 install_stubs may write a minimal .copier-answers.yml, keeping every assertion"
 - 2026-12-19 answer to the stop of spec-247.10 approved by the user: "Approved by the person (2026-12-19): widen the test_ac_247_8 stubs: the copier stub writes cluster.yaml (cluster, owner, org, operators, systems) and copies templates/cluster-gitops/scripts; the gh stub gives the created repo a bare-repo origin so git push works. Fixture only; do not weaken the assertions."
 - 2026-12-20 answer to the stop of spec-247.11 approved by the user: "yes, use 162: approved by the person 2026-12-20. Change the acceptance test (test_247_delivery.py:21), spec, design and plan from ADR 153 to 162; keep the ADR content checks; record the test change with the person's approval."
+- 2026-12-20 done
