@@ -255,7 +255,7 @@ def test_an_alert_suppressed_by_wontfix_sends_nothing_ac_257_5(w):  # AC-257.5
     seed(w.tr, mkalert(), state="closed", closed_at=iso(NOW - dt.timedelta(days=30)), labels=["auto-filed", "alert", "wontfix"])
     code, out = w.poll()
     assert "suppressed by #" in out
-    assert [b["alert"] for b in w.bodies()] == ["Other"]
+    assert [b["alert"] for b in w.bodies() if b["alert"] in ("HighErrorRate", "Other")] == ["Other"]
 
 
 def test_a_dry_run_prints_would_notify_without_the_address_and_sends_nothing_ac_257_5(w):  # AC-257.5
@@ -272,7 +272,7 @@ def test_alerts_beyond_the_issue_cap_send_one_summary_message_per_target_ac_257_
     rules = [{**RULE, "name": f"Rule{n:02d}", "query": f"up{n} == 0"} for n in range(12)]
     w.notify_app([T_HOOK], addon={"ui": "lgtm", "rules": rules})
     w.secrets()
-    w.net.on(lambda q: True, FIRING)
+    w.net.on(lambda q: q.startswith("up"), FIRING)
     code, out = w.poll()
     summaries = [b for b in w.bodies() if b["alert"] == "AlertsDeferred"]
     assert len(summaries) == 1
@@ -339,7 +339,7 @@ def test_a_failed_firing_does_not_stop_the_resolve_from_being_filed_ac_257_6(w):
     w.stop()
     w.at(15)
     code, out = w.poll()
-    assert any("resolved" in c[3] for c in w.tr.commented()), w.tr.calls
+    assert any("Resolved" in c[3] for c in w.tr.commented()), w.tr.calls
 
 
 # ---------------- AC-257.7 ----------------

@@ -1,5 +1,5 @@
 ---
-description: "Change environments in one PR: /system:set --env <env> <keys> [--env <env> <keys>]... (keys: promote, policy, host, operators, observability, notify)"
+description: "Change environments in one PR. Usage: /system:set --env <env> <keys> [--env <env> <keys>]... (keys: --promote, --policy, --host, --operators, --observability lgtm|none|off, --notify)"
 ---
 
 Run the platform script in the gitops-app repo. **Request:** $ARGUMENTS
