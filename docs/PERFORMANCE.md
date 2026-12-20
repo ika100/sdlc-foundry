@@ -266,6 +266,35 @@ Summed over every API message of the recorded session, main thread and subagents
 | 50 | 32.4 M (sessions that typed the sentences 8.6 and their subagents 0.8, repo sessions 16.5 and their subagents 6.5) | 29.9 M | 2.12 M, of them 0.23 M 1-hour writes (journey 49: 0.17 M) | 373 k | 155 k / 218 k / 0.2 k | 858 |
 | 51 | 22.8 M (sessions that typed the sentences 6.0 and their subagents 0.6, repo sessions 11.3 and their subagents 4.8) | 20.9 M | 1.63 M, of them 0.15 M 1-hour writes (journey 50: 0.23 M) | 265 k | 127 k / 138 k / 0 k | 637 |
 
+**Cost** at API list prices (USD, from `scripts/cplat/prices.json`; recorded from journey 28 on, taken from each journey's totals below):
+
+| # | Cost (USD) |
+|---|---|
+| 28 | 19.02 |
+| 29 | 19.31 |
+| 30 | 19.69 |
+| 31 | 16.14 |
+| 32 | 16.98 |
+| 33 | 18.44 |
+| 34 | 19.48 |
+| 35 | 18.75 |
+| 36 | 19.99 |
+| 37 | 17.96 |
+| 38 | 13.51 |
+| 39 | 16.22 |
+| 40 | 15.61 |
+| 41 | 15.50 |
+| 42 | 14.70 |
+| 43 | 17.11 |
+| 44 | 13.71 |
+| 45 | 15.68 |
+| 46 | 13.62 |
+| 47 | 15.07 |
+| 48 | 13.84 |
+| 49 | 16.44 |
+| 50 | 17.18 |
+| 51 | 12.93 |
+
 From journey 22 on, the tokens come from the corrected `journey measure` of 5.26.0 ([#865](https://github.com/ika100/sdlc-foundry/issues/865), [#873](https://github.com/ika100/sdlc-foundry/pull/873)), which counts every session and subagent once, the repo sessions of component and system ships included; the rows before journey 22 were counted with the earlier measure (journey 21 partly by hand) and are not directly comparable. The earlier measure gave journey 22 19.5 M instead of 42.6 M.
 
 About 97 % of the tokens are cache reads: the context the agents read again on every turn. The number of turns, not the size of the answers, drives the usage (journeys 22 and 23: 95 %).
@@ -1545,4 +1574,4 @@ Do this for every full journey, and add its rows here in the same PR that update
    ```
 
    `journey measure` prints the wall-clock split (a person / waiting / agents), the tokens, the questions asked and the GitHub numbers used in the tables above, and per actor (coordinator, its subagents, repo sessions, their subagents) the sessions, calls, the median context of a session's first call (what each later call reads again) and the estimated cost from `scripts/cplat/prices.json` (one-hour cache writes at twice the input price); with `--steps` (one line `<ISO time UTC>\t<label>` per step start, written by the driver) also a per-step table: the split, tokens, calls and merged PRs per step, with agents as coordinator plus children (the system ship's repo sessions and their subagents), waits by kind (CI, deploy, promotion, restore, cluster, smoke), `unattributed` for waiting no evidence explains, and `no-tr` for minutes with no readable transcript. The waits by kind in the tables above come from it; `--journey` also writes the split to the journey record, and `scripts/journey/measure.py` still works (it forwards). A journey with a fresh session per part names each session, comma-separated. Take the per-part times from `cplat platform runs journey show`, count criteria in the demo repos' specs, and file every defect as an issue.
-4. **Publish:** check the new screenshots (no secrets, no empty panels; captions in Watch a real run still true), cut the cast with `scripts/journey/cut_cast.py <cast> <markers> <inputs> <out> <host> 0.016 2.5 2.0` (waits capped, host name blanked; check the output for tokens), update Watch a real run, and add a row to each table here plus a paragraph under [What changed between the journeys](#what-changed-between-the-journeys) with the PRs and issues of the versions in between. When the journey is shown on Watch a real run, update the four numbers under "Measured, not promised" on the docs homepage (`site/src/content/docs/index.mdx`) from its rows, and keep the comparison with journey 3.
+4. **Publish:** check the new screenshots (no secrets, no empty panels; captions in Watch a real run still true), cut the cast with `scripts/journey/cut_cast.py <cast> <markers> <inputs> <out> <host> 0.016 2.5 2.0` (waits capped, host name blanked; check the output for tokens), update Watch a real run, and add a row to each table here (the cost table too) plus a paragraph under [What changed between the journeys](#what-changed-between-the-journeys) with the PRs and issues of the versions in between. The landing page and Proof: measured runs read their numbers from these tables when the site is built, so nothing else needs updating.
