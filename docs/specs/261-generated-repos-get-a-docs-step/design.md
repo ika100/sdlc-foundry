@@ -55,7 +55,8 @@
   journey record gets the verdict `remove` and the command opens one issue in the platform repo through
   `feedback.create_issue`, and only when no open issue with the same title exists.
 - **ADR.** The pattern outlives this feature: platform-owned blocks inside a project-owned README, and a shape that opts
-  in to a conditional step through the registry while cplat decides per spec. Task t6 creates the ADR with
+  in to a conditional step through the registry while cplat decides per spec. See
+  [ADR-163](../../adr/163-readme-docs-blocks-written-by-a-conditional-step.md); task t6 created it with
   `cplat adr add readme-docs-blocks-written-by-a-conditional-step --decision "Generated repos' README holds delimited
   blocks that only cplat (system table) or the docs-writer step (features, usage) rewrite; a shape opts in with
   docs_writer and cplat spec docs decides per spec"`, then fills in its MADR sections.

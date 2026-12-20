@@ -9,6 +9,7 @@ The shape-agnostic product-manager, architect and reviewer agents, the Python ag
 | `product-manager` | opus | Feature specs: stories, acceptance criteria `AC-<NNN>.<n>`, non-goals, open questions; folds triaged issues into specs |
 | `architect` | opus | `design.md` + `plan.md` (tasks with `covers`), ADRs |
 | `reviewer` | opus | Verifies a build against its spec, writes `verification.md` |
+| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification, only for specs that change what a consumer sees (spec 261; `cplat spec docs` decides) |
 | `coder` | sonnet | Python implementation following the architect's plan |
 | `tester` | sonnet | Acceptance tests from the spec first; pytest suite, coverage gate (>=80%), bandit |
 | `migrations` | sonnet | Alembic migrations and seed scripts |

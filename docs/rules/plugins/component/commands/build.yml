@@ -189,3 +189,7 @@ rules:
     text: "A `(missing dependency: …)` line never goes to the tester, since a test cannot install a package, and uses no round: `cplat component build deps <id>`; exit 3 → a coder (no isolation), `cplat spec task-done <id> <task>`, commit, red check and `deps` again; exit 4 → escalate with its `ESCALATE` text, `--cause environment`."
     class: practice
     source: spec 234
+  - id: R49
+    text: "With `agents.docs-writer`: read `${CLAUDE_PLUGIN_ROOT}/references/build-docs.md` and follow it, so that only specs that need docs pay for it."
+    class: practice
+    source: spec 261

@@ -6,6 +6,7 @@ Agents for **Go service repos** — the `service-go` shape. Used by the `/svc:*`
 
 | Agent | Model | Purpose |
 |---|---|---|
+| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification, only for specs that change what a consumer sees (spec 261; `cplat spec docs` decides) |
 | `coder` | sonnet | Idiomatic Go (chi, slog) following the architect's plan |
 | `tester` | sonnet | stdlib `testing` + `httptest`, race detector, coverage |
 | `deployment` | sonnet | distroless/static Dockerfile with ldflags version, GHCR CI (image only) |

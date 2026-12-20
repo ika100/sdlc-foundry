@@ -182,12 +182,15 @@ Before the spec, a person can run `/component:explore <topic | #issue>` (`/syste
 | `product-manager` | opus | Specs (`docs/specs/<id>/spec.md`): stories, acceptance criteria `AC-<NNN>.<n>`, non-goals, open questions for the user; folds triaged issues into specs |
 | `architect` | opus | `design.md` (decisions, contract), `plan.md` (tasks with `files`, `covers`, `parallel_safe`, `depends_on`), ADRs |
 | `reviewer` | opus | Checks a build against its spec (criteria, non-goals, plan, contract); writes `verification.md`; read-only on code |
+| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification, for specs `cplat spec docs` marks `needed`; one per docs-writer shape plugin |
 | `coder` | sonnet | Python implementation; done when the acceptance tests of its task pass |
 | `tester` | sonnet | Acceptance tests from the spec before the code; pytest, coverage, bandit |
 | `migrations` | sonnet | Alembic migrations |
 | `observability` | sonnet | structlog + Prometheus + OTel scaffolding |
 | `release` | sonnet | Semver, CHANGELOG, release branch + PR |
 | `deployment` | sonnet | Dockerfile and GHCR CI (image only — manifests live in the system repo, ADR-017) |
+
+**Docs step.** After verification, `/component:build` reads `references/build-docs.md` in a repo whose shape declares `docs_writer` in `shapes.yml`. `cplat spec docs <id>` answers `needed` or `none` (the spec's `docs:` field, else its criteria); on `needed`, `cplat component build docs <id> --start` exports the OpenAPI document, the `docs-writer` (sonnet) writes only the README `docs:features` and `docs:usage` blocks and `docs/api.md`, `--check` refuses any other change (one retry, then `--restore`), and the reviewer in docs mode records `## Docs` in `verification.md` (ADR-163).
 
 **UX design step.** Between approval and the architect, `/component:plan` asks `cplat spec ux <id>`: only in a repo whose shape declares `ux_designer` in `shapes.yml` (today `web-nextjs`), and only for a spec whose criteria or stories name something a user sees (or whose front matter says `ux: needed`), it runs `web:ux-designer` (opus) once. It writes `docs/specs/<id>/ux.md` (flows, screens, states, accessibility; `cplat spec check` validates it and its `spec_hash`), the architect plans from it, the coder brief carries its `UX` field and the reviewer lists a screen or state the build lacks as a deviation. Service and library repos never route the agent.
 
