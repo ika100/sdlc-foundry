@@ -236,7 +236,7 @@ def test_app_build_waits_without_a_shell_loop():
 
 def test_unattended_runs_are_documented():
     """AC-046.2"""
-    doc = (ROOT / "docs" / "ADOPTING.md").read_text()
+    doc = (ROOT / "docs" / "troubleshooting.md").read_text()
     section = doc.split("## Unattended runs", 1)[1].split("\n## ", 1)[0]
     assert "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS" in section and "--permission-mode" in section and "trust" in section
 

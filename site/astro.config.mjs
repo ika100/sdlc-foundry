@@ -163,7 +163,11 @@ export default defineConfig({
             },
             {
               label: 'Adopt',
-              items: [{ label: 'Adopting and troubleshooting', slug: 'guides/adopting' }],
+              items: [
+                { label: 'Adopting an existing repo', slug: 'guides/adopting' },
+                { label: 'Migrating from 4.x', slug: 'guides/migrate-from-4x' },
+                { label: 'Troubleshooting', slug: 'guides/troubleshooting' },
+              ],
             },
             {
               label: 'Tools',

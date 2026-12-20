@@ -76,7 +76,7 @@ The coordinator session runs on Sonnet unless you choose otherwise ([ADR-036](ad
 
 The option `--plugin-dir PATH` (repeatable) loads a plugin from a folder. The command `cplat platform runs benchmark <workflow> --plugins <worktree>/plugins` measures a change with the worktree's plugins before it is released. The record names the plugins (`dir`, `commit`, `dirty`) and the coordinator model.
 
-Open the repo interactively once before the first headless run: Claude Code ignores a project's allowlist in a workspace it has not trusted yet ([ADOPTING.md → Unattended runs](ADOPTING.md#unattended-runs)).
+Open the repo interactively once before the first headless run: Claude Code ignores a project's allowlist in a workspace it has not trusted yet ([Troubleshooting → Unattended runs](troubleshooting.md#unattended-runs)).
 
 ### On a schedule (macOS launchd)
 
