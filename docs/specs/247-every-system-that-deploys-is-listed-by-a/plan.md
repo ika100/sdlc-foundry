@@ -143,6 +143,7 @@ tasks:
     covers: [AC-247.10]
     parallel_safe: true
     depends_on: [t9]
+    done: true
   - id: t12
     title: Release material - ADR, changelog, guides, quickstart, prompts, plugin versions
     files:
