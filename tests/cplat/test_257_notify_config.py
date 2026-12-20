@@ -101,6 +101,8 @@ def with_origin(gitops5):
     if "origin" not in git(gitops5, "remote").split():
         git(gitops5, "remote", "add", "origin", "https://github.com/acme/shop-gitops.git")
     assert run("system", "set", "--env", "prod", "--observability", "lgtm", "--repo-dir", gitops5) == 0
+    git(gitops5, "add", "-A")
+    git(gitops5, "commit", "-m", "fixture")
     return gitops5
 
 

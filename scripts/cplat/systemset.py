@@ -336,7 +336,7 @@ def main(argv: list[str]) -> int:
         r.data = {"changed": [], "pr": None, **extra, **({"wait": None, "no_wait": []} if several else {})}
         emit(r, ns.dry_run)
         return 0
-    if not ns.dry_run:
+    if ns.pr and not ns.dry_run:    # a local edit may follow another; only a PR must carry nothing else
         gitops.require_clean(repo)
 
     r = Report(title=title)
