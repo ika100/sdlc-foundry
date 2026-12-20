@@ -42,7 +42,7 @@ record() {
   mv image-record.json.tmp image-record.json
 }
 
-decide() {
+decide_body() {
   local out="${GITHUB_OUTPUT:-/dev/null}" summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
   local R="${GITHUB_REPOSITORY:-}" S="${GITHUB_SHA:-}" IMG="${IMAGE:-}" MAT="${MATRIX:-}" ATT="${ATTEST:-false}"
   local tmp errf reason='' RES='' J=''
@@ -214,6 +214,38 @@ decide() {
   jqr "read the jobs of run $id" '.[] | "| " + .gate + " | [" + .name + "](" + .url + ") | " + .conclusion + " |"'
   printf '%s\n' "$RES" >> "$summary"
   exit 0
+}
+
+# kill_tree <pid>: ends a process and everything it started
+kill_tree() {
+  local child
+  for child in $(pgrep -P "$1" 2> /dev/null || true); do kill_tree "$child"; done
+  kill "$1" 2> /dev/null || true
+}
+
+# decide: runs the decision under an overall deadline (IMAGE_REUSE_DEADLINE_SECONDS, default 30; spec 255, AC-255.3).
+# Over it the lookup is cut off and the answer is a full run, never a failed run.
+decide() {
+  local deadline="${IMAGE_REUSE_DEADLINE_SECONDS:-30}" ticks pid=0 status=0 waited=0
+  [[ "$deadline" =~ ^[1-9][0-9]*$ ]] || deadline=30
+  ticks=$((deadline * 5))
+  decide_body &
+  pid=$!
+  while kill -0 "$pid" 2> /dev/null; do
+    if [ "$waited" -ge "$ticks" ]; then
+      kill_tree "$pid"
+      wait "$pid" 2> /dev/null || true
+      local reason="the reuse decision took over ${deadline} s"
+      printf 'reuse=false\nreason=%s\n' "$reason" >> "${GITHUB_OUTPUT:-/dev/null}"
+      printf 'full run: %s\n' "$reason" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+      echo "image-reuse: full run: $reason"
+      exit 0
+    fi
+    sleep 0.2
+    waited=$((waited + 1))
+  done
+  wait "$pid" || status=$?
+  exit "$status"
 }
 
 case "${1:-}" in
