@@ -215,6 +215,10 @@ diagnose() {
     kk "$c" -n argocd get applications -o jsonpath='{range .items[*]}{.metadata.name}{": "}{.status.conditions[*].message}{" | "}{.status.operationState.message}{"\n"}{end}' 2>&1 || true
     echo "--- [$c] pods"
     kk "$c" get pods -A 2>&1 || true
+    echo "--- [$c] namespaces and labels"
+    kk "$c" get namespaces --show-labels 2>&1 || true
+    echo "--- [$c] pull-secret job logs"
+    kk "$c" -n platform-pull-secret logs -l job-name --tail=20 --prefix 2>&1 || true
     echo "--- [$c] argocd-repo-server log (tail)"
     kk "$c" -n argocd logs deploy/argocd-repo-server --tail=60 2>&1 || true
     echo "--- [$c] coredns-custom"
@@ -280,6 +284,8 @@ wire() {
   if [ "$c" = one ]; then
     # a hand-made pull secret of the same name in todo-staging, before the platform could make one (AC-249.6)
     kk one create namespace todo-staging --dry-run=client -o yaml | kk one apply -f - >/dev/null
+    # Argo CD's managedNamespaceMetadata may not label a namespace it did not create: give the hand-made one the label the pull-secret job selects
+    kk one label namespace todo-staging app.kubernetes.io/managed-by=gitops-app --overwrite >/dev/null
     kk one -n todo-staging create secret docker-registry ghcr-pull --docker-server=ghcr.io --docker-username=hand --docker-password=hand-made \
       --dry-run=client -o yaml | kk one apply -f - >/dev/null
     kk one -n todo-staging get secret ghcr-pull -o jsonpath='{.metadata.resourceVersion}' > "$work/handmade.rv"
