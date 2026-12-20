@@ -29,6 +29,7 @@ _skip_if_exists:
 _exclude:
   - "copier.yml"
   - ".git"
+  - "__pycache__"   # a test or a local run of scripts/*.py leaves one; it must not be scanned or copied
 
 _tasks:
   - "git init -q -b main"
