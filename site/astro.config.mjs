@@ -113,13 +113,13 @@ export default defineConfig({
           ],
         },
         { label: 'Get started', items: [{ label: 'Quickstart', slug: 'get-started' }, { label: 'Run it on your laptop', slug: 'get-started/local-cluster' }, { label: 'Watch a real run', slug: 'get-started/watch-a-run' }] },
+        { label: 'Concepts', items: [{ autogenerate: { directory: 'concepts' } }] },
         {
           // in the order of the table on the scenarios page, so prev and next follow it
           label: 'Scenarios',
           items: [
             { label: 'All scenarios', slug: 'scenarios' },
-            { label: 'Ship a system from zero', slug: 'scenarios/ship-a-system' },
-            { label: 'Ship a system from zero: the full walkthrough', slug: 'guides/user-journey' },
+            { label: 'Ship a system from zero', slug: 'guides/user-journey' },
             { label: 'Build a feature', slug: 'scenarios/build-a-feature' },
             { label: 'Promote to production safely', slug: 'scenarios/promote-safely' },
             { label: 'Add databases, caches, brokers and buckets', slug: 'scenarios/addons-secrets-observability' },
@@ -131,7 +131,6 @@ export default defineConfig({
             { label: 'Extend the platform', slug: 'scenarios/extend-the-platform' },
           ],
         },
-        { label: 'Concepts', items: [{ autogenerate: { directory: 'concepts' } }] },
         {
           // listed by hand so the pages for maintainers sit in their own group; their URLs stay under guides/
           label: 'Guides',
@@ -187,7 +186,7 @@ export default defineConfig({
             { label: 'The cplat CLI', slug: 'reference/cplat' },
             { label: 'system.yaml', slug: 'reference/configuration' },
             { label: 'Shapes', slug: 'reference/shapes' },
-            { label: 'Domain model in depth', slug: 'guides/domain-model' },
+            { label: 'Domain model in depth', slug: 'reference/domain-model' },
             { label: 'Run records and budgets', slug: 'reference/run-records' },
             { label: 'Glossary', slug: 'reference/glossary' },
             { label: 'Changelog', slug: 'reference/changelog' },

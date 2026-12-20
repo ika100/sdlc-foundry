@@ -7,7 +7,7 @@ description: "Ten concrete situations, the commands you run and what you get, fr
 
 | Scenario | Situation |
 |---|---|
-| [Ship a system from zero](/sdlc-foundry/scenarios/ship-a-system/) | You have an idea and no repositories |
+| [Ship a system from zero](/sdlc-foundry/guides/user-journey/) | You have an idea and no repositories |
 | [Build a feature with the agent pipeline](/sdlc-foundry/scenarios/build-a-feature/) | A service exists; you need a new capability |
 | [Promote to production safely](/sdlc-foundry/scenarios/promote-safely/) | Dev works; staging and production must follow, reviewably |
 | [Add databases, caches, brokers and buckets](/sdlc-foundry/scenarios/addons-secrets-observability/) | The service needs data stores, events, credentials and telemetry |

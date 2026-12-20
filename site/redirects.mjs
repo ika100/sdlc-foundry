@@ -2,4 +2,6 @@
 // check-dist.mjs keeps the old URL in dist/.
 export const redirects = {
   'guides/autonomy-levels': 'compare',
+  'scenarios/ship-a-system': 'guides/user-journey',
+  'guides/domain-model': 'reference/domain-model',
 };

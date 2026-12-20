@@ -180,6 +180,13 @@ def dist(tmp_path, body="", extra=None):
             '<link rel="alternate" href="https://example.com/feed.xml"><link rel="sitemap" href="/sitemap-index.xml">'
             f'<link rel="stylesheet" href="/sdlc-foundry/_astro/a.css"></head><body>{CODE}{body}</body></html>')
     (d / "index.html").write_text(page)
+    # check-dist also wants every URL the site served before spec 260 (AC-260.3); these tests are about other rules
+    recorded = SITE / "tests" / "urls-before.txt"
+    for url in recorded.read_text().split() if recorded.is_file() else []:
+        target = d / url.removeprefix("/sdlc-foundry/").strip("/") / "index.html"
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(page.replace(body, "") if body else page)
     for name, text in (extra or {}).items():
         (d / name).parent.mkdir(parents=True, exist_ok=True)
         (d / name).write_text(text)

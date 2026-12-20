@@ -73,6 +73,7 @@ tasks:
     covers: [AC-260.3, AC-260.11, AC-260.13, AC-260.15]
     parallel_safe: false
     depends_on: [t1, t5]
+    done: true
   - id: t10
     title: "Page-length rule (2,500 words, landing 600), remaining long pages brought under it, changelog fragment"
     files: [scripts/docprose.py, docs/STYLE-GUIDE.md, tests/cplat/test_docprose_length_unit.py, docs/CLUSTERS.md, docs/several-clusters.md, docs/dispatch.md, docs/dispatch-policy.md, docs/console.md, docs/DOMAIN-MODEL.md, docs/USER-JOURNEY.md, docs/auto-merge.md, docs/HOW-IT-WORKS.md, docs/QUICKSTART.md, site/src/content/docs/compare.md, site/src/content/docs/value.md, site/scripts/sync-docs.mjs, site/astro.config.mjs, docs/changelog.d/260-client-facing-docs-site-structure.changed.md]

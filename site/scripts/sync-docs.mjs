@@ -33,7 +33,7 @@ const PAGES = [
   { src: 'docs/CLUSTERS.md', slug: 'guides/clusters', title: 'Clusters shared by several systems', label: 'Shared clusters', order: 9 },
   { src: 'docs/AGENTS.md', slug: 'guides/agents', title: 'The agent orchestration model', label: 'Agent orchestration', order: 10 },
   { src: 'docs/ARCHITECTURE.md', slug: 'guides/architecture', title: 'Architecture', order: 11 },
-  { src: 'docs/DOMAIN-MODEL.md', slug: 'guides/domain-model', title: 'Domain model', label: 'Domain model in depth', order: 12 },
+  { src: 'docs/DOMAIN-MODEL.md', slug: 'reference/domain-model', title: 'Domain model', label: 'Domain model in depth', order: 12 },
   { src: 'docs/templates.md', slug: 'guides/add-a-shape', title: 'Adding a new shape', order: 13 },
   { src: 'docs/BASELINES.md', slug: 'reference/baselines', title: 'Measured baselines', order: 20 },
   { src: 'docs/PERFORMANCE.md', slug: 'reference/performance', title: 'Performance measurements', order: 19 },
