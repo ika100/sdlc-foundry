@@ -8,7 +8,8 @@ sample marker, and the rule `code-refs` (spec 225, scripts/docrefs.py): cplat su
 `<plugin>:<agent>` names exist, and the `<!-- generated: shapes|starter -->` lists are current (`--write-generated`
 rewrites them), and the rules `prose` and `glossary` (spec 225, scripts/docprose.py): readability limits, replaced terms
 and the first-use link to docs/GLOSSARY.md, and the rule `media` (spec 225, scripts/docmedia.py): alt text on every image and
-docs/media.yml for screenshots and recordings. Without page paths it also runs the rule `nav` (spec 260, scripts/docnav.py):
+docs/media.yml for screenshots and recordings. The landing page and Proof also get the rule `figures` (spec 260,
+scripts/docfigures.py): no run figure typed by hand. Without page paths it also runs the rule `nav` (spec 260, scripts/docnav.py):
 every page of the site is in exactly one top-level sidebar group of site/astro.config.mjs, and the rule `identity`
 (scripts/docidentity.py): no reader page names the maintainer's account, organisation or home path more often than
 scripts/docs-identity-baseline.json records. `--generated` checks the generated site/src/content/docs/reference pages with the
@@ -38,6 +39,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "cplat"))
 import plugin_set  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "scripts"))
+import docfigures  # noqa: E402
 import docidentity  # noqa: E402
 import docmedia  # noqa: E402
 import docnav  # noqa: E402
@@ -60,6 +62,8 @@ OWN_RECIPES = {"ci-extra"}
 PLAIN = ["README.md", "docs", "site/src/content/docs/get-started", "site/src/content/docs/concepts",
          "site/src/content/docs/scenarios", "site/src/content/docs/reference", "site/src/content/docs/proof.mdx",
          "site/src/content/docs/fit.md", "site/src/content/docs/trust.md"]
+# pages whose run figures come from the generated data (rule `figures`, spec 260)
+FIGURE_PAGES = {"site/src/content/docs/index.mdx", "site/src/content/docs/proof.mdx"}
 # measurement records name the spec each number came from
 RECORDS = {"docs/PERFORMANCE.md", "docs/BASELINES.md"}
 
@@ -127,6 +131,8 @@ def check_page_rules(f: Path, cmds, plugins, known_recipes) -> list[tuple[str, s
     if "<!-- historical -->" in f.read_text():
         return []
     out = [("base", p) for p in check_base(f, cmds, plugins, known_recipes)]
+    if (rel := f.relative_to(ROOT).as_posix()) in FIGURE_PAGES:
+        out += [("figures", p) for p in docfigures.check_figures(f, rel)]
     if f.resolve() in READERS:
         seen = {t for _, t in out}
         out += [("samples", p) for p in docsamples.check_samples(f, f.relative_to(ROOT).as_posix()) if p not in seen]

@@ -106,17 +106,12 @@ def test_local_cluster_page_uses_starlight_components_ac_225_9():  # AC-225.9
     assert 'label="macOS"' in text and 'label="Linux"' in text
 
 
-def test_landing_has_one_action_and_four_cards_ac_225_9():  # AC-225.9
+def test_landing_has_three_actions_and_no_cards_ac_260_4():  # AC-260.4 supersedes AC-225.9's one action and four cards
     index = DOCS / "index.mdx"
     actions = front_matter(index)["hero"]["actions"]
-    assert [a["link"] for a in actions] == ["/sdlc-foundry/get-started/"]
-    body = read(index).split("---", 2)[2]
-    grid = re.search(r"<CardGrid>([\s\S]*?)</CardGrid>", body)  # the first grid; later grids stay
-    assert grid, "no CardGrid"
-    assert len(re.findall(r"<LinkCard\b", grid.group(1))) == 4
-    assert set(re.findall(r'<LinkCard[^>]*?href="([^"]+)"', grid.group(1), re.S)) == {
-        "/sdlc-foundry/get-started/", "/sdlc-foundry/concepts/", "/sdlc-foundry/scenarios/",
-        "/sdlc-foundry/guides/how-it-works/"}
+    assert [a["link"] for a in actions] == [
+        "/sdlc-foundry/get-started/", "/sdlc-foundry/proof/", "/sdlc-foundry/fit/"]  # AC-161.9: Quickstart first
+    assert "<LinkCard" not in read(index).split("---", 2)[2]
 
 
 # ---------------- AC-225.10: diagrams and no third-party request ----------------

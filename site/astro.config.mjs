@@ -107,6 +107,7 @@ export default defineConfig({
             { label: 'What you get', slug: 'value' },
             { label: 'Is it for you?', slug: 'fit' },
             { label: 'Security and trust', slug: 'trust' },
+            { label: 'Proof: measured runs', slug: 'proof' },
             { label: 'Compared with others', slug: 'compare' },
             { label: 'Vision and roadmap', slug: 'vision' },
           ],
