@@ -31,6 +31,7 @@ tasks:
     covers: [AC-257.2]
     parallel_safe: true
     depends_on: [t3]
+    done: true
   - id: t5
     title: The poll turns issue actions into messages, retries and keeps notify state
     files: [scripts/cplat/alertdeliver.py, scripts/cplat/alertissues.py, scripts/cplat/alerts.py, tests/cplat/test_alertdeliver_unit.py]
