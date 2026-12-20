@@ -105,6 +105,8 @@ export default defineConfig({
           items: [
             { label: 'The problem', slug: 'problem' },
             { label: 'What you get', slug: 'value' },
+            { label: 'Is it for you?', slug: 'fit' },
+            { label: 'Security and trust', slug: 'trust' },
             { label: 'Compared with others', slug: 'compare' },
             { label: 'Vision and roadmap', slug: 'vision' },
           ],
