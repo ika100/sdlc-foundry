@@ -38,6 +38,7 @@ tasks:
     covers: [AC-257.3, AC-257.4, AC-257.5, AC-257.6, AC-257.7, AC-257.8]
     parallel_safe: true
     depends_on: [t1, t3]
+    done: true
   - id: t6
     title: Alerts workflow passes only the named notify secrets to the poll
     files: [templates/gitops-app/.github/workflows/alerts.yml, templates/gitops-app/scripts/alert-poll.sh]
