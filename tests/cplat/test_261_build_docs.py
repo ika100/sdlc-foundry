@@ -15,6 +15,7 @@ import pytest
 
 import cplat
 import runs
+from test_runs import clock, mem, store  # noqa: F401  (fixtures)
 
 SPEC = "007-todos"
 BASE_README = """# todo-api
@@ -115,7 +116,8 @@ def make_repo(tmp_path: Path, monkeypatch, *, template="service-python", readme=
     git(root, "config", "user.email", "test@example.com")
     git(root, "config", "commit.gpgsign", "false")
     (root / ".copier-answers.yml").write_text(f"_src_path: gh:ika100/sdlc-foundry/templates/{template}\n")
-    (root / "README.md").write_text(readme)
+    if readme is not None:
+        (root / "README.md").write_text(readme)
     d = root / "docs" / "specs" / SPEC
     d.mkdir(parents=True)
     (d / "spec.md").write_text(SPEC_MD.format(field=field))
@@ -180,8 +182,16 @@ def write_api(root: Path, *ids: str, link: bool = True) -> None:
         "# API\n\n" + ("[OpenAPI document](openapi.json)\n\n" if link else "") + f"## GET /todos/count\n\nAnswers 200.{refs}\n")
 
 
-def errors(doc: dict) -> dict[str, str]:
-    return {e["file"]: e["why"] for e in doc["errors"]}
+def errors(doc: dict) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for e in doc["errors"]:
+        out.setdefault(e["file"], []).append(e["why"])
+    return out
+
+
+def has(doc: dict, file: str, tail: str) -> bool:
+    """Some error of `file` ends with `tail` (a file may have several errors)."""
+    return any(why.endswith(tail) for why in errors(doc).get(file, []))
 
 
 @pytest.fixture()
@@ -203,11 +213,14 @@ def test_start_refuses_when_the_answer_is_none_and_changes_nothing(tmp_path, mon
     assert "build:docs" not in marks and not log.exists()
 
 
-def test_start_opens_the_build_docs_phase_between_verify_and_image(tmp_path, monkeypatch, capsys, marks):  # AC-261.6
+def test_start_opens_the_build_docs_phase_between_verify_and_image(tmp_path, monkeypatch, capsys, store, clock):  # AC-261.6
     fake_devbox(tmp_path, monkeypatch)
     root = make_repo(tmp_path, monkeypatch)
+    rid = runs.start("build", repo="acme/todo-api", spec=SPEC)
+    monkeypatch.setattr(runs, "current_run", lambda repo: rid)
     start(root, capsys)
-    assert marks == ["build:docs"]
+    record = runs.active(rid)
+    assert record is not None and "build:docs" in [p["name"] for p in record["phases"]]
     order = runs.BUILD_MARKERS
     assert order.index("build:verify") + 1 == order.index("build:docs") == order.index("build:image") - 1
 
@@ -308,7 +321,7 @@ def test_the_agent_may_not_write_the_export(tmp_path, monkeypatch, capsys):  # A
     (root / "docs" / "openapi.json").write_text('{"openapi": "3.0.0"}\n')
     rc, doc = check(root, capsys)
     assert rc == 1 and doc["ok"] is False
-    assert errors(doc)["docs/openapi.json"].endswith("written by cplat, not the agent")
+    assert has(doc, "docs/openapi.json", "written by cplat, not the agent")
 
 
 def test_api_md_must_link_to_the_export(tmp_path, monkeypatch, capsys):  # AC-261.8
@@ -318,7 +331,7 @@ def test_api_md_must_link_to_the_export(tmp_path, monkeypatch, capsys):  # AC-26
     write_blocks(root, "AC-007.1", "AC-007.2")
     write_api(root, "AC-007.1", "AC-007.2", link=False)
     rc, doc = check(root, capsys)
-    assert rc == 1 and errors(doc)["docs/api.md"].endswith("must link to openapi.json")
+    assert rc == 1 and has(doc, "docs/api.md", "must link to openapi.json")
 
 
 # ---------------- AC-261.7: only the blocks and docs/api.md may change ----------------
@@ -361,7 +374,7 @@ def test_any_other_file_fails_naming_it(tmp_path, monkeypatch, capsys, path, con
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(content)
     rc, doc = check(root, capsys)
-    assert rc == 1 and errors(doc)[path].endswith("the docs step may change only README.md blocks and docs/api.md")
+    assert rc == 1 and has(doc, path, "the docs step may change only README.md blocks and docs/api.md")
 
 
 def test_a_new_block_goes_at_the_end_of_the_readme(tmp_path, monkeypatch, capsys):  # AC-261.7
@@ -378,9 +391,11 @@ def test_a_new_block_in_the_middle_is_refused(tmp_path, monkeypatch, capsys):  #
     fake_devbox(tmp_path, monkeypatch)
     root = make_repo(tmp_path, monkeypatch, readme=PLAIN_README)
     start(root, capsys)
-    (root / "README.md").write_text(PLAIN_README.replace("## Development", features("AC-007.1") + "\n\n## Development"))
+    # the block sits before the last outside line; with the block removed the outside text is byte-equal to PLAIN_README
+    (root / "README.md").write_text(PLAIN_README.replace("\n\n## Development", "\n" + features("AC-007.1") + "\n## Development"))
     rc, doc = check(root, capsys)
-    assert rc == 1 and errors(doc)["README.md"].endswith("a new block must be added at the end")
+    assert rc == 1 and has(doc, "README.md", "a new block must be added at the end")
+    assert not has(doc, "README.md", "text outside the docs blocks changed")
 
 
 def test_an_unbalanced_marker_is_refused(tmp_path, monkeypatch, capsys):  # AC-261.7
@@ -389,7 +404,7 @@ def test_an_unbalanced_marker_is_refused(tmp_path, monkeypatch, capsys):  # AC-2
     start(root, capsys)
     (root / "README.md").write_text(BASE_README.replace("<!-- /docs:usage -->", ""))
     rc, doc = check(root, capsys)
-    assert rc == 1 and "unbalanced marker" in errors(doc)["README.md"]
+    assert rc == 1 and any("unbalanced marker" in why for why in errors(doc)["README.md"])
 
 
 def test_an_unknown_block_is_refused(tmp_path, monkeypatch, capsys):  # AC-261.7
@@ -398,7 +413,19 @@ def test_an_unknown_block_is_refused(tmp_path, monkeypatch, capsys):  # AC-261.7
     start(root, capsys)
     (root / "README.md").write_text(PLAIN_README + "\n<!-- docs:extra -->\nmore\n<!-- /docs:extra -->\n")
     rc, doc = check(root, capsys)
-    assert rc == 1 and errors(doc)["README.md"].endswith("unknown block extra")
+    assert rc == 1 and has(doc, "README.md", "unknown block extra")
+
+
+def test_a_missing_readme_may_be_created_holding_only_blocks(tmp_path, monkeypatch, capsys):  # AC-261.7
+    fake_devbox(tmp_path, monkeypatch)
+    root = make_repo(tmp_path, monkeypatch, readme=None)
+    assert not (root / "README.md").exists()
+    start(root, capsys)
+    (root / "README.md").write_text(features("AC-007.1", "AC-007.2") + "\n\n" + usage("AC-007.1") + "\n")
+    write_api(root, "AC-007.1", "AC-007.2")
+    rc, doc = check(root, capsys)
+    assert rc == 0 and doc["ok"] is True and "README.md" in doc["files"] and doc["errors"] == []
+    assert "docs:features" in git(root, "show", "HEAD:README.md")
 
 
 def test_check_without_start_says_so(tmp_path, monkeypatch, capsys):  # AC-261.7

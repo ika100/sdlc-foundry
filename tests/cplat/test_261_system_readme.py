@@ -56,8 +56,8 @@ def test_a_component_add_writes_the_block_into_a_new_readme(gitops5):  # AC-261.
     text = readme(gitops5)
     assert text.strip().startswith(OPEN) and text.strip().endswith(CLOSE)
     comps = rows(text, "Components")
-    assert [r[0] for r in comps] == ["api", "todo-api"]
-    assert comps[1][1] == "service" and "todo-api" in comps[1][2] and comps[1][3] == "dev"
+    assert [r[0] for r in comps] == ["todo-api"]
+    assert comps[0][1] == "service" and "todo-api" in comps[0][2] and comps[0][3] == "dev"
     assert "## Environments\n\ndev, staging, prod" in text
 
 
@@ -90,7 +90,8 @@ def test_a_remove_drops_the_component_from_the_block(gitops5):  # AC-261.10
     assert run("component", "add", "todo-api", "--repo-dir", gitops5) == 0
     commit(gitops5)
     assert run("component", "remove", "todo-api", "--repo-dir", gitops5) == 0
-    assert [r[0] for r in rows(block(gitops5), "Components")] == ["api"]
+    text = block(gitops5)                                   # the Contract states no empty-table form: assert only the removal
+    assert "todo-api" not in text and text.startswith(OPEN)
 
 
 def test_a_promote_adds_the_environment_to_the_components_row(gitops5):  # AC-261.10
@@ -124,8 +125,8 @@ def test_components_are_listed_sorted_by_name(gitops5):  # AC-261.10
     commit(gitops5)
     assert run("component", "add", "todo-api", "--repo-dir", gitops5) == 0
     comps = rows(block(gitops5), "Components")
-    assert [r[0] for r in comps] == ["api", "todo-api", "todo-web"]
-    assert comps[2][1] == "website"
+    assert [r[0] for r in comps] == ["todo-api", "todo-web"]
+    assert comps[1][1] == "website"
 
 
 def test_discarding_a_failed_command_restores_the_readme(gitops5):  # AC-261.10
@@ -175,7 +176,9 @@ def test_the_readme_stays_project_owned_in_every_template(template):  # AC-261.1
 @pytest.mark.parametrize("template,name", [(t, "CLAUDE.md" if t == "service-python" else "CLAUDE.md.jinja") for t in SERVICES])
 def test_the_claude_md_tells_where_the_docs_step_writes_and_how_to_opt_out(template, name):  # AC-261.14
     text = (ROOT / "templates" / template / name).read_text()
-    assert "docs:" in text and "docs/api.md" in text and ".platform-settings.yml" in text
+    assert "docs:" in text and ".platform-settings.yml" in text
+    if template != "web-nextjs":                              # only services have docs/api.md
+        assert "docs/api.md" in text
 
 
 def test_the_system_template_readme_has_an_empty_overview_block():  # AC-261.10
