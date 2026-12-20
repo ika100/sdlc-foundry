@@ -157,7 +157,8 @@ def test_an_open_issue_with_the_same_title_is_not_filed_twice(journey_world, cap
 
 def test_the_journey_record_gets_the_step_as_a_follow_up(journey_world, capsys, issues, store, clock):  # AC-261.13
     measure(journey_world, capsys, "--docs-correct", "no")
-    lines = [ln for ln in buffered_lines() if ln.get("followup") == "docs_step" and ln["run_id"] == "jr1"]
+    lines = [json.loads(text) for name, text in store.files.items() if ".docs_step." in name]   # the store is attached: the flush wrote it
+    lines = [ln for ln in lines + buffered_lines() if ln.get("followup") == "docs_step" and ln["run_id"] == "jr1"]
     assert len(lines) == 1 and '"remove"' in json.dumps(lines[0])
 
 

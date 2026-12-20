@@ -57,6 +57,7 @@ tasks:
     covers: [AC-261.12, AC-261.13]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t8
     title: "Run the benchmarks and raise the prompt baseline"
     files: [docs/rules/register.yml]
