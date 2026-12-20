@@ -300,7 +300,7 @@ components:
     scale: {min: 1, max: 4, "on": {cache: sessions, list: jobs, length: 10}}   # one replica per 10 entries of the cache list jobs
 ```
 
-- Resource triggers. `cpu` and `memory` render a plain HorizontalPodAutoscaler; the instance needs the matching resource request. They need a metrics source: a cluster that serves no resource metrics lists `metrics-server` in the cluster repo's `cluster.yaml`, and `/platform:doctor` checks it.
+- Resource triggers. `cpu` and `memory` render a plain HorizontalPodAutoscaler; the instance needs the matching resource request. They need a metrics source: a cluster that serves no resource metrics lists `metrics-server` in the cluster repo's `cluster.yaml`, and `/platform:doctor` checks it. The 5.x answer `resource_metrics` is gone in 6.0.
 - Queue triggers. `consumes` and `cache` render a KEDA `ScaledObject`, and a `TriggerAuthentication` for a cache.
   - `consumes`: the lag is the pending plus the unacknowledged messages of the consumer, read from the broker's monitoring endpoint, which needs no credentials.
   - `cache`: the length of a list, read with the cache's own credentials.

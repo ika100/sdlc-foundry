@@ -91,7 +91,7 @@ Plan for one environment per step. The platform waits up to 15 minutes for the r
 
 Every environment of a gitops repo deploys to one cluster, the shared cluster of the system, so an operator exists once there. It moves with dev's step and is checked against the smoke tests of every environment on that cluster. Separate clusters, one per environment, are not supported yet: a system has one cluster and the operator moves once.
 
-From 6.0 the cluster repo installs every operator and a system repo renders none ([ADR-162](adr/162-cluster-repo-owns-operators.md)); `cplat platform update --verify` and doctor still check what each environment needs. See [CLUSTERS.md](CLUSTERS.md).
+From 6.0 the cluster repo installs every operator and a system repo renders none ([ADR-162](adr/162-cluster-repo-owns-operators.md)); the 5.x answers `operators: owner` and `property_operators` are gone; `cplat platform update --verify` and doctor still check what each environment needs. See [CLUSTERS.md](CLUSTERS.md).
 
 ## Moving a 5.x system to 6.0
 
