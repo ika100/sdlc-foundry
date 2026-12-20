@@ -10,6 +10,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t1
     title: "cplat spec docs: the docs field, the detector, the settings opt-out and the check warning"
     files: [scripts/cplat/spec_docs.py, scripts/cplat/spec.py, scripts/cplat/settings.py]
