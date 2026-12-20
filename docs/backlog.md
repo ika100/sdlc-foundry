@@ -16,7 +16,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 |---|---|---|---|---|
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
 | [247-every-system-that-deploys-is-listed-by-a](specs/247-every-system-that-deploys-is-listed-by-a/spec.md) — Every system that deploys is listed by a cluster repo | P1 | approved | 11 |  |
-| [249-the-cluster-repo-declares-gateway-secret](specs/249-the-cluster-repo-declares-gateway-secret/spec.md) — The cluster repo declares gateway, secret store, pull secret | P1 | approved | 9 |  |
 | [255-main-reuses-the-pr-s-ci-when-the-trees](specs/255-main-reuses-the-pr-s-ci-when-the-trees/spec.md) — Main reuses the PR's CI when the trees match | P1 | approved | 11 |  |
 | [257-alerts-notify-slack-teams-e-mail-or-a](specs/257-alerts-notify-slack-teams-e-mail-or-a/spec.md) — Alerts notify Slack, Teams, e-mail or a webhook | P1 | approved | 9 |  |
 | [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | approved | 10 |  |
@@ -235,6 +234,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [245-a-roadmap-of-now-next-and-later-groups](specs/245-a-roadmap-of-now-next-and-later-groups/spec.md) — A roadmap of Now, Next and Later groups specs under goals and orders the work | P1 | done | 9 |  |
 | [246-the-cluster-repo-installs-lgtm-and](specs/246-the-cluster-repo-installs-lgtm-and/spec.md) — The cluster repo installs LGTM and checks who needs it | P1 | done | 7 | #265 |
 | [248-every-component-belongs-to-one-system](specs/248-every-component-belongs-to-one-system/spec.md) — Every component belongs to one system, one system per repo | P1 | done | 10 |  |
+| [249-the-cluster-repo-declares-gateway-secret](specs/249-the-cluster-repo-declares-gateway-secret/spec.md) — The cluster repo declares gateway, secret store, pull secret | P1 | done | 9 |  |
 | [250-prod-resources-exist-before-their-users](specs/250-prod-resources-exist-before-their-users/spec.md) — Prod resources exist before their users arrive | P1 | done | 6 |  |
 | [251-system-set-changes-several-environments](specs/251-system-set-changes-several-environments/spec.md) — system set changes several environments in one PR | P1 | done | 7 |  |
 | [252-the-release-does-not-wait-for-its-follow](specs/252-the-release-does-not-wait-for-its-follow/spec.md) — The release does not wait for its follow-up PRs | P1 | done | 7 |  |

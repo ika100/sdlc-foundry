@@ -310,6 +310,8 @@ def render_template(template: str, dest: Path) -> Path:
     for k, v in copier_data(template).items():
         cmd += ["--data", f"{k}={v}"]
     subprocess.run(cmd, check=True, capture_output=True, text=True)
+    if template == "cluster-gitops":   # the copier task `devbox run render` is skipped above; the template always declares the gateway (spec 249)
+        subprocess.run([sys.executable, "scripts/render.py"], cwd=dest, check=True, capture_output=True, text=True)
     return dest
 
 

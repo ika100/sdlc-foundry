@@ -42,6 +42,10 @@ def build_parser() -> argparse.ArgumentParser:
     n.add_argument("--server", help="the API server Argo CD deploys to (default: the cluster Argo CD runs in)")
     n.add_argument("--operators", default="", metavar="A,B", help="cluster-level operators, comma-separated (cluster.yaml operators)")
     n.add_argument("--secret-store", metavar="NAME", help="the ClusterSecretStore systems read secrets from (needs external-secrets)")
+    n.add_argument("--gateway", default="kube-system/traefik-gateway", metavar="NS/NAME",
+                   help="the Gateway the systems' routes attach to (default: kube-system/traefik-gateway)")
+    n.add_argument("--pull-secret", metavar="KEY", help="the secret store entry holding the registry username and token (needs external-secrets)")
+    n.add_argument("--pull-registry", metavar="HOST", help="the registry the pull secret is for (default: ghcr.io; needs --pull-secret)")
     _common(n)
     a = sub.add_parser("add", help="register a system's gitops repo")
     a.add_argument("repo", metavar="OWNER/REPO")
@@ -78,6 +82,7 @@ def _new_steps(org: str, name: str, operators: bool = False) -> list[str]:
 
 
 URL_RE = re.compile(r"https?://\S+")
+LABEL_RE = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
 STORE_RE = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$")
 
 
@@ -103,6 +108,23 @@ def _properties(ns: argparse.Namespace) -> list[str]:
         if "external-secrets" not in ops:
             raise PlatformError("--secret-store needs external-secrets in --operators")
         data.append(f"secret_store={ns.secret_store}")
+    gw_ns, _, gw_name = ns.gateway.partition("/")
+    if not (LABEL_RE.match(gw_ns) and len(gw_ns) <= 63 and len(gw_name) <= 253 and STORE_RE.match(gw_name)):
+        raise PlatformError(f"--gateway '{ns.gateway}' must be <namespace>/<name> with lowercase DNS names")
+    if ns.pull_secret is not None:
+        if "external-secrets" not in ops:
+            raise PlatformError("--pull-secret needs external-secrets in --operators")
+        if not ns.pull_secret.strip():
+            raise PlatformError(f"--pull-secret '{ns.pull_secret}' must be a non-empty store entry name")
+    if ns.pull_registry is not None:
+        host, colon, port = ns.pull_registry.partition(":")
+        if not (len(host) <= 253 and STORE_RE.match(host) and (not colon or port.isdigit())):
+            raise PlatformError(f"--pull-registry '{ns.pull_registry}' must be a registry host, e.g. ghcr.io")
+        if ns.pull_secret is None:
+            raise PlatformError("--pull-registry needs --pull-secret")
+    data.append(f"gateway={ns.gateway}")
+    if ns.pull_secret is not None:
+        data += [f"pull_secret={ns.pull_secret.strip()}", f"pull_registry={ns.pull_registry or 'ghcr.io'}"]
     return data
 
 

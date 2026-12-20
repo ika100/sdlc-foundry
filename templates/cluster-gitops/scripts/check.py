@@ -160,6 +160,10 @@ def check_system(name: str, repo: str, root: Path, cluster_ops: list[str], relea
                             err(f"{s} ({env}): needs {op}, which cluster {c} does not install")
                     elif op not in cluster_ops:
                         err(f"{s} ({env}): needs {op}, which cluster.yaml does not list in operators")
+                target = next((cl for cl in all_clusters if cl["name"] == (on_cluster[env] if clusters else all_clusters[0]["name"])), None) \
+                    if all_clusters else None
+                if target is not None:
+                    compare_cluster(system, env, target, per_env[env], repo, err)
             if assigned is not None and s == name:
                 assignment_errors(system, assigned, [cl["name"] for cl in clusters], name, repo, root, release, err)
     theirs = release_of(root)
@@ -169,6 +173,24 @@ def check_system(name: str, repo: str, root: Path, cluster_ops: list[str], relea
     elif theirs != release:
         lines.insert(0, f"WARNING: {name} is on platform {theirs}, this cluster repo on {release or 'unknown'}")
     return lines, errors, wanted, [cl["name"] for cl in all_clusters if cl["name"] in store_users]
+
+
+def compare_cluster(system: dict, env: str, cl: dict, ops: set[str], repo: str, err) -> None:
+    """Design section 4 (spec 249): the gateway and the secret store of an environment against those of the cluster that runs it."""
+    s, cfg = system["system"], system["cfg"]
+    exposed = any(not svc.get("external") and env in sr.envs_of(svc) and sr.httproute(s, svc, env, cfg) for svc in system["services"])
+    gw = cfg.get("gateway") or sr.DEFAULT_GATEWAY
+    want = cl.get("gateway")
+    if exposed and want:
+        theirs = (gw.get("namespace", "kube-system"), gw["name"])
+        if theirs != (want["namespace"], want["name"]):
+            err(f"{s} ({env}): gateway {theirs[0]}/{theirs[1]}, cluster {cl['name']} declares {want['namespace']}/{want['name']}; "
+                f"set gateway: {{name: {want['name']}, namespace: {want['namespace']}}} in {repo}")
+    store = cfg.get("secretStore") or sr.DEFAULT_STORE
+    if "external-secrets" in ops and store.get("kind", "ClusterSecretStore") == "ClusterSecretStore" and cl.get("store") \
+            and store["name"] != cl["store"]["name"]:
+        err(f"{s} ({env}): secretStore {store['name']}, cluster {cl['name']} declares {cl['store']['name']}; "
+            f"set secretStore: {{name: {cl['store']['name']}, kind: ClusterSecretStore}} in {repo}")
 
 
 def assignment_errors(system: dict, assigned: dict[str, str], listed: list[str], name: str, repo: str, root: Path,

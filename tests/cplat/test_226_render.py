@@ -102,18 +102,39 @@ def base_render(tmp_path, doc):
     return generated(root)
 
 
+def without_namespace_labels(tree):
+    """Spec 249 (expected 6.0 difference): the ApplicationSets now carry `managedNamespaceMetadata` and per-element namespaces.
+    Take exactly those fields out, so that everything else is still compared byte for byte."""
+    out = {}
+    for key, text in tree.items():
+        if key.rsplit("/", 1)[-1].startswith("applicationset"):
+            docs = [d for d in yaml.safe_load_all(text) if d]
+            for d in docs:
+                spec = d.get("spec", {})
+                tpl = spec.get("template", {}).get("spec", {})
+                tpl.get("syncPolicy", {}).pop("managedNamespaceMetadata", None)
+                if tpl.get("destination", {}).get("namespace") == "{{namespace}}":
+                    tpl["destination"]["namespace"] = d["metadata"]["name"]    # `<app>-<env>`, as before
+                for gen in spec.get("generators", []):
+                    for el in gen.get("list", {}).get("elements", []):
+                        el.pop("namespace", None)
+            text = yaml.safe_dump_all(docs)
+        out[key] = text
+    return out
+
+
 @pytest.mark.parametrize("doc", [tiny(), tiny_auto(dev={"level": "act"})], ids=["no-autonomy", "autonomy-without-engine"])
 def test_a_system_without_engine_renders_as_before_ac_226_3(tmp_path, doc):  # AC-226.3
-    before = base_render(tmp_path, doc)
+    before = without_namespace_labels(base_render(tmp_path, doc))
     ok(tmp_path / "now", doc)
     assert not any("/engine/" in k for k in before)
-    assert generated(tmp_path / "now") == before, "byte for byte as the renderer before this spec wrote it"
+    assert without_namespace_labels(generated(tmp_path / "now")) == before, "byte for byte as the renderer before this spec wrote it"
     # the same system with `engine` set differs from that render only by the engine/ files and the engine ApplicationSet
     with_engine = copy.deepcopy(doc)
     with_engine["environments"]["dev"].setdefault("autonomy", {})["engine"] = DEV_URL
     ok(tmp_path / "engine", with_engine)
     assert cm_path(tmp_path / "engine", "dev").is_file(), "an engine render carries the ai-ops-model ConfigMap"
-    after = generated(tmp_path / "engine")
+    after = without_namespace_labels(generated(tmp_path / "engine"))
     added = {k for k in after if k not in before}
     assert {f"{APP}/engine/dev/configmap.yaml", f"{APP}/engine/dev/kustomization.yaml"} <= added
     assert all(k.startswith(f"{APP}/engine/") or k == f"{APP}/autonomy.json" for k in added), added
