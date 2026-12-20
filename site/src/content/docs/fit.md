@@ -16,7 +16,7 @@ This page helps you decide whether sdlc-foundry suits your team before you spend
 ## Who it does not fit
 
 - Teams that host their code outside GitHub and do not plan to move. Other Git hosts need work.
-- Teams that need a certified or vendor-supported product with a service-level agreement.
+- Teams that need a certified or vendor-supported tool with a service-level agreement.
 - Teams that want a hosted platform to log in to. There is nothing to sign up for: it is a repository, a command-line tool and plugins that you run yourself.
 - Teams that want to run deploys by hand, outside GitOps, and keep it that way.
 
