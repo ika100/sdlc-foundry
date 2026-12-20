@@ -5,14 +5,18 @@ feature, so everything runs through `cplat.main(["platform", "update", ...])` in
 a pull request a branch of the cluster repo's directory, so the state machine runs without GitHub; the GitHub-side choices of the cluster repo
 (none, one, several) run on support_247's `gh` stub. Refusals must change nothing: the work trees, branches and HEAD are compared."""
 import json
+import os
 import re
+import shutil
+import subprocess
+import sys
 
 import pytest
 import yaml
 
 import cplat
 import core
-from cluster_fixtures import ORG, base, platform_module
+from cluster_fixtures import ORG, base, platform_module, stubs
 from support_247 import GhWorld
 from support_247_migrate import (differing_5x, OLD, URL_CLUSTER, back_to_main, branches, cluster_dir, five_x_repo, install_stubs, owner_dev_doc, owner_render_of,
                                  own_doc, snapshot, tree_of)
@@ -320,6 +324,26 @@ def test_ac_247_9_after_the_takeover_both_prs_open_and_the_render_is_byte_identi
     assert reg, branches(cdir)
     listed = yaml.safe_load(git(cdir, "show", f"{reg[0]}:cluster.yaml"))
     assert listed["systems"]["shop"] == {"repo": "acme/shop-gitops"}
+
+
+def test_ac_247_9_the_registration_prs_check_passes_once_the_system_repo_pr_is_merged(kube, shared_renders, tmp_path, capsys, monkeypatch):  # AC-247.9
+    repo = five_x_repo(tmp_path)
+    cdir = cluster_dir(shared_renders, tmp_path)
+    first_run_and_merge(capsys, repo, cdir)
+    git(cdir, "merge", "-q", "--no-edit", "cluster/migrate-shop")
+    takeover_done(monkeypatch)
+    rc, out = migrate(capsys, repo, "--context", "k3d-home", cdir=cdir)
+    assert rc == 0, out
+    reg = next(b for b in branches(cdir) if b not in ("main", "cluster/migrate-shop"))
+    git(repo, "checkout", "-q", "chore/platform-migrate-6")          # the system repo PR, merged: main serves its tree
+    git(cdir, "checkout", "-q", reg)                                  # the registration PR, whose check is run
+    s = stubs(tmp_path, monkeypatch)
+    shutil.copytree(repo, s["fixtures"] / "acme__shop-gitops", ignore=shutil.ignore_patterns(".git"), dirs_exist_ok=True)
+    (s["fixtures"] / "acme__shop-gitops" / ".platform-version").write_text("platform: 6.0.0\n")      # as the release serves it: this checkout is still a 5.x version
+    env = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "acme/home", "GH_TOKEN": "gh-token", "SYSTEMS_TOKEN": "systems-token"}
+    p = subprocess.run([sys.executable, "scripts/check.py"], cwd=cdir, capture_output=True, text=True, env={**os.environ, **env})
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "ERROR" not in p.stdout + p.stderr
 
 
 def test_ac_247_9_the_hook_jobs_that_waited_for_an_operator_may_differ_and_are_listed(kube, shared_renders, tmp_path, capsys, monkeypatch):  # AC-247.9

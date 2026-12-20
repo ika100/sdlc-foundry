@@ -4,12 +4,17 @@ Contract: design.md, "`cplat system new`". Everything runs through `newapp.main`
 wrapper that answers `gh repo list <org> --topic cluster-gitops --json nameWithOwner` from GH_CLUSTERS and clones a cluster repo from a bare
 fixture (GH_CLONES), so that the registration PR is a real branch in a local bare repo. The wiring of the components (`compose`) is replaced by a
 fake that writes an in-cluster database into the new system's `system.yaml`: the operators the cluster repo must list follow from it."""
+import os
 import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 import yaml
 
+import clusterops
 import core
 import newapp
 from support_247 import GhWorld
@@ -103,9 +108,26 @@ def test_ac_247_5_the_cluster_repo_is_created_private_with_the_topic_and_lists_t
     cdir = world.out / "acme-cluster"
     doc = yaml.safe_load((cdir / "cluster.yaml").read_text())
     assert doc["systems"] == {"shop": {"repo": "acme/shop-gitops"}}
-    assert "lgtm" in doc["operators"] and "cloudnative-pg" in doc["operators"], doc
+    # every operator the system needs in any environment (its own render's operator_needs: kyverno only where a policy is on; the starter's is off) plus lgtm
+    needed = set().union(*clusterops.needs(world.out / "shop-gitops", "shop").values())
+    assert {"cloudnative-pg", "lgtm"} <= needed, needed
+    assert needed | {"lgtm"} <= set(doc["operators"]), (needed, doc["operators"])
     assert git(cdir, "rev-list", "--count", "HEAD").strip() == "1", "the system is listed in the first commit"
     assert "shop-gitops" in git(cdir, "show", "HEAD:cluster.yaml")
+
+
+def test_ac_247_5_the_cluster_repos_check_passes_once_the_system_pr_is_merged_and_the_secret_is_set(world, capsys):  # AC-247.5
+    rc, out = run(world.args(MANIFEST), capsys)
+    assert rc == 0, out
+    cdir = world.out / "acme-cluster"
+    # "merged": the system repo as its main serves it (the stub gh reads the fixture of the repo)
+    fx = world.s["fixtures"] / "acme__shop-gitops"
+    shutil.copytree(world.out / "shop-gitops", fx, ignore=shutil.ignore_patterns(".git"), dirs_exist_ok=True)
+    (fx / ".platform-version").write_text("platform: 6.0.0\n")      # as the release serves it: this checkout is still a 5.x version
+    env = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "acme/acme-cluster", "GH_TOKEN": "gh-token", "SYSTEMS_TOKEN": "systems-token"}
+    p = subprocess.run([sys.executable, "scripts/check.py"], cwd=cdir, capture_output=True, text=True, env={**os.environ, **env})
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "ERROR" not in p.stdout + p.stderr
 
 
 def test_ac_247_5_the_dev_environment_gets_lgtm_staging_and_prod_do_not(world, capsys):  # AC-247.5
