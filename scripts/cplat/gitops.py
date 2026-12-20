@@ -1,4 +1,4 @@
-"""Helpers for commands that edit a gitops-app repo: system.yaml (comment-preserving), render, branch/commit/PR."""
+"""Helpers for commands that edit a system repo: system.yaml (comment-preserving), render, branch/commit/PR."""
 from __future__ import annotations
 
 import re
@@ -25,21 +25,25 @@ def _yaml() -> YAML:
     return y
 
 
+SEVERAL_SYSTEMS = ("this repo holds {n} systems ({names}): from 6.0 a repo holds one system; split it as the cluster guide "
+                   "describes: https://github.com/ika100/sdlc-foundry/blob/main/docs/CLUSTERS.md#splitting-a-repo-with-several-systems")
+
+
 def find_app(repo: Path, app: str | None = None) -> Path:
     base = repo / "applications"
     apps = sorted(p.parent for p in base.glob("*/system.yaml"))
     old = sorted({p.parent for f in ("app.yaml", "services.yaml") for p in base.glob(f"*/{f}")})
     if old and (not app or any(o.name == app for o in old) or not apps):
         raise model.NotMigrated()
+    if len(apps) > 1:
+        raise PlatformError(SEVERAL_SYSTEMS.format(n=len(apps), names=", ".join(a.name for a in apps)))
     if not apps:
-        raise PlatformError("no applications/*/system.yaml here", hint="run this inside a gitops-app repo (/system:new <manifest>)")
+        raise PlatformError("no applications/*/system.yaml here", hint="run this inside a system repo (/system:new <manifest>)")
     if app:
         match = [a for a in apps if a.name == app]
         if not match:
             raise PlatformError(f"no application '{app}'", hint="available: " + ", ".join(a.name for a in apps))
         return match[0]
-    if len(apps) > 1:
-        raise PlatformError("several applications found", hint="pass --app <name>: " + ", ".join(a.name for a in apps))
     return apps[0]
 
 

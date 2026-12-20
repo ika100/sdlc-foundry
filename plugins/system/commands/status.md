@@ -2,7 +2,7 @@
 description: "One-table overview of a system: per component and environment the pinned version, CI state and Argo health. Usage: /system:status [--context <kube-context>]"
 ---
 
-Show the system status. One Bash call from the gitops-app repo root.
+Show the system status. One Bash call from the system repo root.
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 

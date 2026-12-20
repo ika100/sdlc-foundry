@@ -1,6 +1,6 @@
 """Spec 110 acceptance tests, AC-110.4 and AC-110.10 on the cplat side: `cplat spec new --from-plan <plan> <repo-id>` writes the
 repo's copy `contract/<plan_id>.json` and lists the rules in `### Contract rules` of the System context (design 3); running it
-again after the plan changed overwrites the copy. The gitops-app checkout is a git repo, as the copy carries its commit."""
+again after the plan changed overwrites the copy. The system repo checkout is a git repo, as the copy carries its commit."""
 import json
 
 import pytest
@@ -118,7 +118,7 @@ def test_a_plan_outside_a_git_checkout_cannot_give_a_copy_ac_110_4(tmp_path, mon
         monkeypatch.delenv(var, raising=False)
     root = world(tmp_path)                                 # no git init
     web = component(tmp_path, "todo-web")
-    with pytest.raises(core.PlatformError, match="cannot read the gitops-app commit of .*: the plan must be in a git checkout"):
+    with pytest.raises(core.PlatformError, match="cannot read the system repo commit of .*: the plan must be in a git checkout"):
         spec.new_from_plan(web, plan_file(root), "todo-web", shape=None)
 
 

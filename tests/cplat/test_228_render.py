@@ -1,4 +1,4 @@
-"""Spec 228 acceptance tests, the gitops-app renderer: the namespace of an external component per environment (AC-228.1), the Helm
+"""Spec 228 acceptance tests, the system repo renderer: the namespace of an external component per environment (AC-228.1), the Helm
 CRD option (AC-228.2), the one-line errors (AC-228.3), shared namespaces on one cluster (AC-228.4), a repo without the new keys
 (AC-228.6) and namespace moves that keep the old resources (AC-228.9).
 

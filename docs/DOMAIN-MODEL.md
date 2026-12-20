@@ -4,7 +4,17 @@ This page is for anyone who needs the platform's nouns: what a [system](GLOSSARY
 
 It is a model only: the platform does not use or need Backstage. Decisions and the migration path are in [ADR-053](adr/053-domain-model.md). A Domain above the System (a GitHub organization with teams as owners) is decided but not built until it is needed ([ADR-150](adr/150-domains-are-github-orgs-built-when-needed.md)).
 
-**Status:** the model is current since 5.0 and holds for every 5.x release. `system.yaml` and the noun-based commands described below are what the platform runs ([ADR-054](adr/054-five-zero-interface-and-proved-migration.md)); `cplat model show` prints a system in these nouns (JSON `schema: 2`). A repo from 4.x moves over with `cplat platform update --migrate` ([Migrating from 4.x to 5.0](ADOPTING.md#migrating-from-4x-to-50)). What the 4.7 names were and where each feature moved is part of the migration guide ([What moved where](ADOPTING.md#what-moved-where)).
+**Status:** 6.0. The model is current since 5.0, and 6.0 completes it. System, [Component](GLOSSARY.md#component), [API](GLOSSARY.md#api), [Resource](GLOSSARY.md#resource) and [Cluster](GLOSSARY.md#cluster) are built. `system.yaml` and the noun-based commands described below are what the platform runs ([ADR-054](adr/054-five-zero-interface-and-proved-migration.md)); `cplat model show` prints a system in these nouns (JSON `schema: 2`). A repo from 4.x moves over with `cplat platform update --migrate` ([Migrating from 4.x to 5.0](ADOPTING.md#migrating-from-4x-to-50)).
+
+The Domain is decided, and it is built when one of [ADR-150](adr/150-domains-are-github-orgs-built-when-needed.md)'s three triggers holds:
+
+- a second team or an organization with its own owners uses the platform;
+- an adoption on GitHub Enterprise;
+- the maintainer's organizations move to a paid plan.
+
+Every component belongs to one system, a library too, through `.platform-app.yml`. A repo holds one system ([ADR-160](adr/160-every-component-belongs-to-one-system.md)).
+
+`system.yaml` and the noun-based commands described below are what the platform runs ([ADR-054](adr/054-five-zero-interface-and-proved-migration.md)); `cplat model show` prints a system in these nouns (JSON `schema: 2`). A repo from 4.x moves over with `cplat platform update --migrate` ([Migrating from 4.x to 5.0](ADOPTING.md#migrating-from-4x-to-50)). What the 4.7 names were and where each feature moved is part of the migration guide ([What moved where](ADOPTING.md#what-moved-where)).
 
 ## Three questions
 
@@ -58,7 +68,7 @@ The run's `deploy` phase takes a version from "dev pinned" to "dev verified". Th
 
 | Noun | What it means | Example | Today |
 |---|---|---|---|
-| System | A product: everything below, delivered together | todo | product, app, gitops-app repo |
+| System | A product: everything below, delivered together | todo | product, app, system repo |
 | Component | Something you build, in its own repo: a service, a website or a library | todo-api | service, shape |
 | API | What a component offers others, and who uses it | todo-api REST | plan `## Contract` (prose) |
 | Resource | Something you use but don't build; named and typed, run by the platform or external | users-db (database) | addon |
@@ -87,7 +97,7 @@ A Cluster is the place systems run. Its own repo (`cluster.yaml`, [shape](GLOSSA
 
 Its relations to the rest of the model:
 
-- **A Cluster hosts Systems.** `cluster.yaml` lists each system by its gitops repo, and the cluster repo renders one Argo application `system-<name>` per system (`/cluster:add`, `/cluster:remove`). A System is hosted by one Cluster repo; a cluster without a cluster repo hosts just the one system that installs its own operators.
+- **A Cluster hosts Systems.** `cluster.yaml` lists each system by its gitops repo, and the cluster repo renders one Argo application `system-<name>` per system (`/cluster:add`, `/cluster:remove`). A System is hosted by one Cluster repo.
 - **An Environment runs on the Cluster its System assigns it to.** A cluster repo may manage several clusters ([ADR-114](adr/114-one-cluster-repo-places-environments-on-several-clusters.md)). The assignment is `systems.<s>.environments` in the cluster repo and `environments.<env>.cluster` in `system.yaml`; without it, all environments run on the first cluster, each in its namespace `<system>-<env>`. A later cluster takes a platform release through `/cluster:promote` ([CLUSTERS.md](CLUSTERS.md#several-clusters)). One environment never spreads over two clusters.
 - **A Resource instance is managed by the Cluster's operators.** An in-cluster database instance is run by CloudNativePG, a bucket instance by the SeaweedFS operator, and an external resource's Secret is filled by External Secrets through the cluster's secret store. The cluster repo's check fails when a hosted system needs an operator that `cluster.yaml` does not list.
 - **A System hands its operators to the Cluster** by setting `operators: owner` in every environment; it then no longer renders `operators/`. Kyverno policies stay with each System; only the engine is the Cluster's.

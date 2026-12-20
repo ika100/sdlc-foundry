@@ -26,7 +26,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
    - Domain counters/histograms with `prom-client` (register them once at module scope; guard against dev hot-reload re-registration like `app/api/metrics/route.ts` does). Keep the metric registry shared with the `/api/metrics` route.
    - Server-side structured logs: one JSON object per line via `console.log(JSON.stringify({...}))` or a small logger in `lib/`; include a request id and route. Never log secrets or full request bodies, because logs are widely readable.
    - Add browser telemetry (Web Vitals via `useReportWebVitals` posting to a route handler) when the user asks; prefer server-side signals.
-   - Alert rules go in the system repo's `system.yaml` per environment (`observability.rules`; `ServiceDown` is built in), so that the alert poll evaluates them. **Hard rule:** never create `k8s/` in this repo, because the gitops-app repo owns manifests.
+   - Alert rules go in the system repo's `system.yaml` per environment (`observability.rules`; `ServiceDown` is built in), so that the alert poll evaluates them. **Hard rule:** never create `k8s/` in this repo, because the system repo owns manifests.
 4. **Update `docs/env-vars.md`** for any new observability variable; read endpoints and thresholds from env.
 
 ## Rules

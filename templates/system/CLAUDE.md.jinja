@@ -6,7 +6,7 @@ Guidance for Claude Code (claude.ai/code) in this repository.
 
 **{{ project_name }}** — {{ description }}
 
-This is a `gitops-app` repo: the GitOps source of truth for the **{{ app_name }}** system. **It owns every Kubernetes manifest.** Component repos only build and publish a container image; this repo declares which components make up the system, how each one runs (port, probes, env wiring, replicas, resources, exposure) and which image version each environment (`dev`, `staging`, `prod`) uses. ArgoCD reconciles it. There is no application code here.
+This is a `system` repo: the GitOps source of truth for the **{{ app_name }}** system. **It owns every Kubernetes manifest.** Component repos only build and publish a container image; this repo declares which components make up the system, how each one runs (port, probes, env wiring, replicas, resources, exposure) and which image version each environment (`dev`, `staging`, `prod`) uses. ArgoCD reconciles it. There is no application code here.
 
 ## Layout
 

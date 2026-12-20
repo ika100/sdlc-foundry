@@ -22,7 +22,7 @@ from waiting import with_prelude
 ROOT = core.PLATFORM_ROOT
 TEMPLATES = ROOT / "templates"
 SECRETS_OF = {
-    "gitops-app": ["SERVICE_REPOS_READ_TOKEN", "ALERTS_TOKEN"],
+    "system": ["SERVICE_REPOS_READ_TOKEN", "ALERTS_TOKEN"],
     "cluster-gitops": ["SYSTEMS_TOKEN"],
     **{t: ["GITOPS_TOKEN"] for t in ("service-python", "service-go", "service-java", "service-dotnet", "service-typescript", "web-nextjs")},
 }
@@ -80,7 +80,7 @@ def test_the_template_passes_exactly_the_secrets_it_holds(template):  # AC-235.1
 
 @pytest.mark.parametrize("template", sorted(SECRETS_OF))
 def test_every_holder_has_the_same_token_check_script(template):  # AC-235.1
-    source = TEMPLATES / "gitops-app" / "scripts" / "token-check.sh"
+    source = TEMPLATES / "system" / "scripts" / "token-check.sh"
     copy = TEMPLATES / template / "scripts" / "token-check.sh"
     assert source.is_file() and copy.is_file(), f"missing template file: {copy.relative_to(ROOT)}"
     assert copy.read_text() == source.read_text()
@@ -114,7 +114,7 @@ def _script(tmp_path, monkeypatch, *, platform_has_tokens: bool, args=("GITOPS_T
     log.touch()
     _fake_uv(bin_dir, log)
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "TOKENS_PLATFORM": str(platform)}
-    p = subprocess.run(["bash", str(TEMPLATES / "gitops-app" / "scripts" / "token-check.sh"), *args], cwd=repo, env=env,
+    p = subprocess.run(["bash", str(TEMPLATES / "system" / "scripts" / "token-check.sh"), *args], cwd=repo, env=env,
                        capture_output=True, text=True, timeout=60)
     return p, [json.loads(ln) for ln in log.read_text().splitlines()], platform
 

@@ -182,7 +182,7 @@ def test_without_observability_nothing_about_log_collection_is_rendered_ac_182_4
 
 
 def test_the_render_with_observability_off_is_byte_identical_to_the_render_before_this_change_ac_182_4(tmp_path):  # AC-182.4
-    probe = subprocess.run(["git", "show", f"{BASELINE_COMMIT}:templates/gitops-app/scripts/render.py"], cwd=ROOT, capture_output=True)
+    probe = subprocess.run(["git", "show", f"{BASELINE_COMMIT}:templates/system/scripts/render.py"], cwd=ROOT, capture_output=True)
     if probe.returncode != 0:
         pytest.skip("the baseline commit is not in this clone")
     old = tmp_path / "old-render.py"

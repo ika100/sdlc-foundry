@@ -6,7 +6,7 @@ You are the **release orchestrator**: target, gates, tag, follow-up PR, issues, 
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 
-**What is tagged (spec 138):** the commit staging runs (CI re-tags its `sha-<40>` image `X.Y.Z`, spec 106); without staging (a library, or no gitops-app link) `main`'s head.
+**What is tagged (spec 138):** the commit staging runs (CI re-tags its `sha-<40>` image `X.Y.Z`, spec 106); without staging (a library, or no system repo link) `main`'s head.
 
 **Arguments:** $ARGUMENTS (none expected; ignore any).
 

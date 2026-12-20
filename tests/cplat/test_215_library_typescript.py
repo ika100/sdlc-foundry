@@ -78,7 +78,7 @@ def test_library_typescript_is_a_pair_and_a_lone_typescript_stays_a_website_ac_2
 
 def test_component_new_renders_the_template_ac_215_2(tmp_path):  # AC-215.2
     rc = cplat.main(["component", "new", "shared-types", "Shared", "types", "--type", "library", "--lang", "typescript",
-                     "--no-github", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
+                     "--no-github", "--system", "acme/x-gitops", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
     assert rc == 0
     repo = tmp_path / "shared-types"
     assert re.search(r"^_src_path: .*templates/library-typescript$", (repo / ".copier-answers.yml").read_text(), re.M)
@@ -125,7 +125,7 @@ def test_the_render_has_the_canonical_recipes_and_no_image_ac_215_3(default):  #
     assert r["publish"] == 'bash scripts/publish.sh "$@"'
     assert not (default / "Dockerfile").exists() and not (default / ".dockerignore").exists()
     assert "thresholds: { lines: 80, functions: 80, statements: 80 }" in (default / "vitest.config.mts").read_text()
-    assert (default / "scripts" / "gate.sh").read_bytes() == (ROOT / "templates" / "gitops-app" / "scripts" / "gate.sh").read_bytes()
+    assert (default / "scripts" / "gate.sh").read_bytes() == (ROOT / "templates" / "system" / "scripts" / "gate.sh").read_bytes()
 
 
 # ---------------- AC-215.4: the package ----------------
@@ -354,9 +354,9 @@ def test_the_platform_tooling_knows_the_shape_ac_215_10():  # AC-215.10
     assert SHAPE in buildtests.TEST_FAST
     assert comprelease.next_dev("v1.2.3", SHAPE, Path("/nonexistent")) is None   # the version comes from the tag
     for rel in ("scripts/bump_template_pins.py", "scripts/sync-template-copies.py", "scripts/template-lint.py",
-                "scripts/ci-local.sh", "templates/gitops-app/scripts/plan.py", ".github/dependabot.yml"):
+                "scripts/ci-local.sh", "templates/system/scripts/plan.py", ".github/dependabot.yml"):
         assert SHAPE in (ROOT / rel).read_text(), rel
-    for rel in ("templates/gitops-app/scripts/render.py", "templates/cluster-gitops/scripts/system_render.py"):
+    for rel in ("templates/system/scripts/render.py", "templates/cluster-gitops/scripts/system_render.py"):
         assert '("library", "typescript")' in (ROOT / rel).read_text(), rel
 
 

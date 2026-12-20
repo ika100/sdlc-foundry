@@ -1,4 +1,4 @@
-"""scripts/sync-template-copies.py keeps templates/cluster-gitops copies equal to gitops-app (spec 125)."""
+"""scripts/sync-template-copies.py keeps templates/cluster-gitops copies equal to system repo (spec 125)."""
 from __future__ import annotations
 
 import shutil
@@ -25,7 +25,7 @@ def _sandbox(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
     (root / "scripts").mkdir(parents=True)
     shutil.copy2(SCRIPT, root / "scripts" / SCRIPT.name)
-    src = root / "templates" / "gitops-app" / "scripts"
+    src = root / "templates" / "system" / "scripts"
     dst = root / "templates" / "cluster-gitops" / "scripts"
     src.mkdir(parents=True)
     dst.mkdir(parents=True)
@@ -63,7 +63,7 @@ def test_check_fails_when_a_copy_is_missing(tmp_path: Path) -> None:
 
 def test_rewrite_restores_byte_equality(tmp_path: Path) -> None:
     root = _sandbox(tmp_path)
-    src = root / "templates" / "gitops-app" / "scripts"
+    src = root / "templates" / "system" / "scripts"
     dst = root / "templates" / "cluster-gitops" / "scripts"
     (dst / "local-cluster.sh").write_bytes(b"# drifted\n")
     (dst / "ports.sh").unlink()
@@ -85,7 +85,7 @@ def test_rewrite_keeps_executable_bit_of_existing_copy(tmp_path: Path) -> None:
 
 def test_check_names_a_drifted_gate_copy_and_rewrite_restores_it(tmp_path: Path) -> None:
     root = _sandbox(tmp_path)
-    (root / "templates" / "gitops-app" / "scripts" / "gate.sh").write_bytes(b"# gate\n")
+    (root / "templates" / "system" / "scripts" / "gate.sh").write_bytes(b"# gate\n")
     copy = root / "templates" / "service-go" / "scripts" / "gate.sh"
     copy.parent.mkdir(parents=True)
     copy.write_bytes(b"# drifted\n")

@@ -299,7 +299,7 @@ def _lost_collector(tmp_path, before, after):  # spec 182: the update overwrote 
     path = "applications/shop/addons/dev/observability/collector.yaml"
     repo = tmp_path / "gitops"
     (repo / "scripts").mkdir(parents=True)
-    (repo / "scripts" / "render.py").write_text((update.PLATFORM_ROOT / "templates" / "gitops-app" / "scripts" / "render.py").read_text())
+    (repo / "scripts" / "render.py").write_text((update.PLATFORM_ROOT / "templates" / "system" / "scripts" / "render.py").read_text())
     (repo / path).parent.mkdir(parents=True)
     git(repo.parent, "init", "-q", str(repo))
     (repo / path).write_text(before)

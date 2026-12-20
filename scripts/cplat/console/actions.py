@@ -105,7 +105,7 @@ def _valid_clone(repo: str, path: Path) -> bool:
 
 
 def system_clone_of(repo: str, repo_dir: str | Path | None = None) -> Path:
-    """Resolve a gitops-app clone by origin; system roots do not have component allowlists."""
+    """Resolve a system repo clone by origin; system roots do not have component allowlists."""
     name = repo.split("/")[-1]
     explicit = configured_workspace()
     candidates = ([explicit / name] if explicit is not None else [])

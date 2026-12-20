@@ -24,7 +24,7 @@ from resources_fixtures import APP, comp, db, platform_render_module, system
 from system_fixtures import RENDER5, ROOT, files, git, init_git, mod, write_system
 
 SYS = f"{APP}/system.yaml"
-T = ROOT / "templates" / "gitops-app"
+T = ROOT / "templates" / "system"
 BKEYS = "url, user, password"
 BIND = ("bind events APIs to it: an events API uses the system's only broker, or set apis.<api>.broker: <name>; its provider and consumers then get "
         "NATS_URL, NATS_USER, NATS_PASSWORD and EVENTS_<API>_* (no uses: needed)")

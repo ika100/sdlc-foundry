@@ -141,8 +141,8 @@ def test_doctor_warns_about_enabled_plugins_not_installed_here(config, repo):  #
 
 def test_component_new_lists_the_shape_plugins_and_marks_the_missing(config, tmp_path):  # #1339
     config("svc@sdlc-foundry")
-    req = newsvc.resolve(["my-lib", "a lib", "--type", "library", "--lang", "java", "--no-github", "--org", "acme",
-                          "--dir", str(tmp_path)])
+    req = newsvc.resolve(["my-lib", "a lib", "--type", "library", "--lang", "java", "--no-github", "--system", "acme/x-gitops",
+                          "--org", "acme", "--dir", str(tmp_path)])
     first = newsvc.plan(req).will_do[0]
     assert first.startswith("WARNING: plugins this shape needs:")
     assert "svc-java (NOT INSTALLED)" in first and "claude plugin install svc-java@sdlc-foundry" in first
@@ -150,8 +150,8 @@ def test_component_new_lists_the_shape_plugins_and_marks_the_missing(config, tmp
 
 
 def test_component_new_next_starts_with_a_new_session_in_the_repo(tmp_path):  # #1340
-    req = newsvc.resolve(["my-lib", "a lib", "--type", "library", "--lang", "java", "--no-github", "--org", "acme",
-                          "--dir", str(tmp_path)])
+    req = newsvc.resolve(["my-lib", "a lib", "--type", "library", "--lang", "java", "--no-github", "--system", "acme/x-gitops",
+                          "--org", "acme", "--dir", str(tmp_path)])
     newsvc.plan(req)
     steps = newsvc._next_steps(req)
     assert steps[0].startswith(f"open Claude Code in {req['target']}")

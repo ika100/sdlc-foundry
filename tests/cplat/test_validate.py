@@ -207,7 +207,7 @@ MANDATORY = [
     ("service-python", ".secrets.baseline.json"), ("service-python", "src/pkg/auth.py"),
     ("service-python", "docs/specs/900-x/spec.md"), ("service-python", "tests/test_acc.py"),
     ("service-python", "migrations/0001_init.sql"), ("service-python", "src/pkg/openapi.yaml"), ("service-python", "src/pkg/api/items.py"),
-    ("gitops-app", "environments/prod/values.yaml"),
+    ("system", "environments/prod/values.yaml"),
     ("web-nextjs", "next.config.js"), ("web-nextjs", "app/items/page.tsx"),
 ]
 
@@ -232,7 +232,7 @@ def test_shapes_declare_the_validation_selector_and_mandatory_globs():
     assert shapes["service-python"]["validation"]["selector"] == "pytest"
     assert shapes["library-python"]["validation"]["selector"] == "pytest"
     assert shapes["web-nextjs"]["validation"]["selector"] == "vitest"
-    for sid in ("service-python", "gitops-app", "web-nextjs"):
+    for sid in ("service-python", "system", "web-nextjs"):
         mandatory = shapes[sid]["validation"]["mandatory"]
         assert mandatory and all(globs for globs in mandatory.values())
 

@@ -17,7 +17,7 @@ ACS = ("AC-901.1", "AC-901.2", "AC-901.3")
 
 
 def gh_with(monkeypatch, w, *, prs="m", issues=None, gitops=None, **kw):
-    """A usable gh: the PR is the 'm' commit (or the given entries), the issue 164 closed, the gitops-app served."""
+    """A usable gh: the PR is the 'm' commit (or the given entries), the issue 164 closed, the system repo served."""
     entries = [pr_entry(301, w.shas["m"])] if prs == "m" else (prs or [])
     repos = {APP_SLUG: gitops} if gitops else {}
     return FakeGh(issues=issues if issues is not None else {164: "CLOSED"}, prs={BRANCH: entries}, repos=repos, **kw).install(monkeypatch)
@@ -166,7 +166,7 @@ def test_a_repo_not_linked_to_a_gitops_app_has_no_environments_ac_109_8(tmp_path
     w = build_world(tmp_path, linked=False)
     gh_with(monkeypatch, w)
     _, doc = chain(capsys, w.root)
-    assert all(rendered(_env(doc, e)) == "n/a: not linked to a gitops-app (no .platform-app.yml)" for e in ENVS)
+    assert all(rendered(_env(doc, e)) == "n/a: not linked to a system repo (no .platform-app.yml)" for e in ENVS)
 
 
 def test_a_service_the_gitops_app_does_not_list_is_missing_ac_109_8(tmp_path, capsys, monkeypatch):  # AC-109.8
@@ -201,7 +201,7 @@ def test_a_gitops_app_nobody_can_reach_is_a_reason_not_pins_ac_109_8(tmp_path, m
     FakeGh(installed=False).install(monkeypatch)
     r = rm.Remote(w.root)
     got = r.pins([APP_SLUG], "shop-api")
-    assert isinstance(got, str) and got.startswith(f"gitops-app {APP_SLUG} not reachable")
+    assert isinstance(got, str) and got.startswith(f"system repo {APP_SLUG} not reachable")
     assert any(APP_SLUG in u["what"] for u in r.unreached)
 
 
@@ -247,15 +247,15 @@ def test_the_note_is_the_last_line_and_names_what_could_not_be_reached_ac_109_9(
 
 def test_a_gitops_app_that_cannot_be_reached_makes_only_the_environments_unknown_ac_109_9(tmp_path, capsys, monkeypatch):  # AC-109.9
     w = build_world(tmp_path)
-    gh_with(monkeypatch, w)           # gh works, but serves no repository content for the gitops-app, and there is no checkout
+    gh_with(monkeypatch, w)           # gh works, but serves no repository content for the system repo, and there is no checkout
     rc, doc = chain(capsys, w.root)
     assert rc == 0
     ls = links(doc, "AC-901.1")
     assert ls["pr"]["state"] == "ok" and ls["release"]["state"] == "ok"
     for e in ENVS:
-        assert ls[f"env {e}"]["state"] == "unknown" and f"gitops-app {APP_SLUG} not reachable" in ls[f"env {e}"]["text"]
+        assert ls[f"env {e}"]["state"] == "unknown" and f"system repo {APP_SLUG} not reachable" in ls[f"env {e}"]["text"]
     assert APP_SLUG in doc["note"]
-    assert {u["what"] for u in doc["unreached"]} >= {f"gitops-app {APP_SLUG}"} or any(APP_SLUG in u["what"] for u in doc["unreached"])
+    assert {u["what"] for u in doc["unreached"]} >= {f"system repo {APP_SLUG}"} or any(APP_SLUG in u["what"] for u in doc["unreached"])
 
 
 def test_with_everything_reachable_there_is_no_note_ac_109_9(tmp_path, capsys, monkeypatch):  # AC-109.9

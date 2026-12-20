@@ -98,7 +98,7 @@ def _slice(n, why=None):
 
 
 def test_a_slice_above_twelve_criteria_is_refused_unless_it_says_why_ac_154_4():  # AC-154.4
-    plan = load(ROOT / "templates" / "gitops-app" / "scripts" / "plan.py", "plan_154")
+    plan = load(ROOT / "templates" / "system" / "scripts" / "plan.py", "plan_154")
     assert plan.check_criteria([_slice(12)]) == []
     [err] = plan.check_criteria([_slice(14)])
     assert "14 criteria, more than 12" in err and "criteria_why" in err

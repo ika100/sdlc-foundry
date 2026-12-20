@@ -14,7 +14,7 @@ on:
       - 'scripts/cplat/upgradeverify.py'
       - 'scripts/cplat/dbbackup.py'
       - 'scripts/cplat/backupstate.py'
-      - 'templates/gitops-app/scripts/render.py'
+      - 'templates/system/scripts/render.py'
       - 'tests/e2e/upgrade-drill.sh'
       - '.github/workflows/e2e-upgrade-drill.yml'
   pull_request:
@@ -23,7 +23,7 @@ on:
       - 'scripts/cplat/upgradeverify.py'
       - 'scripts/cplat/dbbackup.py'
       - 'scripts/cplat/backupstate.py'
-      - 'templates/gitops-app/scripts/render.py'
+      - 'templates/system/scripts/render.py'
       - 'tests/e2e/upgrade-drill.sh'
       - '.github/workflows/e2e-upgrade-drill.yml'
 

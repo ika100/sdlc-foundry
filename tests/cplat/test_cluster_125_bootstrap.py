@@ -13,7 +13,7 @@ import pytest
 from cluster_fixtures import ORG, ROOT, base, cluster_repo, render_ok, script, soft, stubs, sys_doc, system_repo
 
 CTX = "my-ctx"
-GITOPS_SCRIPTS = ROOT / "templates" / "gitops-app" / "scripts"
+GITOPS_SCRIPTS = ROOT / "templates" / "system" / "scripts"
 
 
 @pytest.fixture()

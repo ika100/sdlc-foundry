@@ -1316,7 +1316,7 @@ Where the time went:
 
 
 **Journey 49 → journey 50 — 5.42.0**, a minor release with two changes:
-- **#1501, a sentence with no new target ([#1508](https://github.com/ika100/sdlc-foundry/pull/1508)):** in journey 49, sentence 4 ("build it and get it running in dev") came after spec 001 already ran in dev, and the coordinator wrote, approved and landed a system spec for a database it had only offered. Now `/system:spec` and `/component:spec` stop on a feature the person did not name and answer from the state. They ask the approval in a question of its own, and an order to take suggested answers never approves a spec. The gitops-app `CLAUDE.md` has a section "Do what the sentence names" with the same rules.
+- **#1501, a sentence with no new target ([#1508](https://github.com/ika100/sdlc-foundry/pull/1508)):** in journey 49, sentence 4 ("build it and get it running in dev") came after spec 001 already ran in dev, and the coordinator wrote, approved and landed a system spec for a database it had only offered. Now `/system:spec` and `/component:spec` stop on a feature the person did not name and answer from the state. They ask the approval in a question of its own, and an order to take suggested answers never approves a spec. The system repo's `CLAUDE.md` has a section "Do what the sentence names" with the same rules.
 - **#1507, where `system new` spends its time ([#1509](https://github.com/ika100/sdlc-foundry/pull/1509)):** `cplat system new` and `cplat component new` end each repo's line with `took N s (slowest: …)`, add one line over all repos and the compose step, and list every step's seconds under `timings` in `--json`.
 
 Journey 49 was recorded in [#1502](https://github.com/ika100/sdlc-foundry/pull/1502).

@@ -2,7 +2,7 @@
 
 `resource add <name> --type database|bucket|cache|broker [--version N] [--replicas N] [--external [--path P]]` writes `resources.<name>`; components then opt in
 with `component set --uses <name>` (or `uses: [<name>]`). The name rule, types and database majors mirror
-templates/gitops-app/scripts/render.py (the source; BROKER_VERSIONS too). Observability is not a resource: it is set per environment under
+templates/system/scripts/render.py (the source; BROKER_VERSIONS too). Observability is not a resource: it is set per environment under
 `environments.<env>.observability`.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ BROKER_VERSIONS = ("2.14", "2.15")
 STORAGE_SIZE = re.compile(r"^[0-9]+(\.[0-9]+)?(Ki|Mi|Gi|Ti|Pi|Ei)?$")
 BUCKET_KEYS = "endpoint, bucket, region, forcePathStyle, accessKeyId, secretAccessKey"
 TYPES_LINE = "(database, bucket, cache or broker)"
-# External secret keys per type; mirrors TYPES[...]["keys"] in templates/gitops-app/scripts/render.py (the source).
+# External secret keys per type; mirrors TYPES[...]["keys"] in templates/system/scripts/render.py (the source).
 TYPE_KEYS = {
     "database": "uri, host, port, dbname, user, password",
     "bucket": BUCKET_KEYS,

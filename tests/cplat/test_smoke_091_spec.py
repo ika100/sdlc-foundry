@@ -94,7 +94,7 @@ def test_each_deployable_shape_has_a_smoke_tag_ac_091_1(shape, tag_example, othe
 
 
 def test_libraries_have_no_smoke_tag_ac_091_1():  # AC-091.1
-    assert spec.smoke_tag("library-python") is None and spec.smoke_tag("gitops-app") is None
+    assert spec.smoke_tag("library-python") is None and spec.smoke_tag("system") is None
 
 
 def test_shapes_yml_declares_the_tag_per_deployable_shape_ac_091_1():  # AC-091.1

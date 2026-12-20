@@ -27,7 +27,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import render  # noqa: E402  (the cluster renderer: cluster.yaml validation)
-import system_render as sr  # noqa: E402  (a copy of the gitops-app renderer: system.yaml loading and the operator tables)
+import system_render as sr  # noqa: E402  (a copy of the system repo renderer: system.yaml loading and the operator tables)
 
 
 def read_yaml(path: Path) -> dict:

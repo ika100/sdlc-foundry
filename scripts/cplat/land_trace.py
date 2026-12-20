@@ -35,7 +35,7 @@ def lost(repo: Path, base: str = "origin/main") -> list[str]:
     named: dict[tuple[str, ...], set[str]] = {}
     for s in specmod.all_specs(repo):
         own = specmod.spec_shape(s, shape)
-        if s.status not in BUILT or own == "gitops-app":
+        if s.status not in BUILT or own == "system":
             continue
         globs = specmod.repo_test_globs(repo, own)
         missing = [ac for ac, files in specmod.trace(repo, s, globs).items() if not files]

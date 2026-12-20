@@ -1,4 +1,4 @@
-"""Spec 144 acceptance tests: the gitops-app's pin-dev.yml skips a build a system ship pins in its joint dev PR.
+"""Spec 144 acceptance tests: the system repo's pin-dev.yml skips a build a system ship pins in its joint dev PR.
 
 Seam: the `run` script of pin-dev.yml's pin step, run with bash in a gitops clone whose origin is a local bare repo, with fake
 `uv` (pin.py changes the overlay, render.py --check passes) and `gh` (logs every call, `pr create` prints a URL) on PATH.
@@ -17,7 +17,7 @@ import yaml
 import core
 from waiting import with_prelude
 
-WORKFLOW = core.PLATFORM_ROOT / "templates" / "gitops-app" / ".github" / "workflows" / "pin-dev.yml"
+WORKFLOW = core.PLATFORM_ROOT / "templates" / "system" / ".github" / "workflows" / "pin-dev.yml"
 SHA = "0123456789abcdef0123456789abcdef01234567"
 OTHER = "fedcba9876543210fedcba9876543210fedcba98"
 

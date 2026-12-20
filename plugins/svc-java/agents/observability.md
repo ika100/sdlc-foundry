@@ -25,7 +25,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 3. **Add service-specific instrumentation** — the real work:
    - Custom meters through `MeterRegistry` (`Counter`, `Timer`, `Gauge`), named `snake_case_with_unit` per Micrometer conventions; keep tag cardinality bounded (never user ids or raw paths), so that the series count stays small; prefer `@Observed` for metrics and traces from one point.
    - Structured logs: add the JSON layout via Spring Boot's structured logging (`logging.structured.format.console: ecs` or `logstash`) when the platform log pipeline wants JSON; include the trace id (MDC is populated by the OTel agent / Micrometer Tracing).
-   - Alert rules go in the system repo's `system.yaml` per environment (`observability.rules`; `ServiceDown` is built in), so that the alert poll evaluates them. **Hard rule:** never create `k8s/` in this repo, because the `gitops-app` repo owns the cluster.
+   - Alert rules go in the system repo's `system.yaml` per environment (`observability.rules`; `ServiceDown` is built in), so that the alert poll evaluates them. **Hard rule:** never create `k8s/` in this repo, because the system repo owns the cluster.
    - Tracing configuration lives in env vars — never hardcode endpoints, so that one image runs in every environment.
 4. **Update `docs/env-vars.md`** for any new observability variable.
 

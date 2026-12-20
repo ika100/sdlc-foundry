@@ -101,21 +101,21 @@ Outside a Claude session `cplat` is not on the PATH: use the plugin's launcher (
 |---|---|---|
 | The repo is a platform repo (`.copier-answers.yml`) | shape routing, recipes, allowlist | `/platform:doctor`; existing repos: `cplat adopt --type <shape>` |
 | CI on pull requests reports checks | `land` never merges without a check | a PR shows checks; self-hosted runners: `vars.CI_RUNNER` ([guide](self-hosted-runners.md)) |
-| `.platform-app.yml` and the `GITOPS_TOKEN` secret | the service's CI asks the gitops-app for the dev pin (ADR-027) | the `pin-dev` job on `main` does not print a notice |
-| The `SERVICE_REPOS_READ_TOKEN` secret in each gitops-app | `cplat component ship gitops pr` marks its PRs with `Service-ref: <owner>/<repo>@<branch>`; the gitops CI reads that branch's CRDs with this token (fine-grained, Contents: read on the service repos) and validates the Components against them. Without it a marked PR fails its check | `cplat platform doctor` in the gitops-app (a warning when missing) |
-| The component is in the system's `system.yaml` | pin-dev pins only composed components; for services the generator cannot express, use an `external` entry ([ADR-029](adr/029-external-services.md)) | `/system:status` in the gitops-app |
-| Actions may open PRs in the gitops-app | pin-dev opens the pin PR | `gh api repos/<org>/<gitops>/actions/permissions/workflow` |
+| `.platform-app.yml` and the `GITOPS_TOKEN` secret | the service's CI asks the system repo for the dev pin (ADR-027) | the `pin-dev` job on `main` does not print a notice |
+| The `SERVICE_REPOS_READ_TOKEN` secret in each system repo | `cplat component ship gitops pr` marks its PRs with `Service-ref: <owner>/<repo>@<branch>`; the gitops CI reads that branch's CRDs with this token (fine-grained, Contents: read on the service repos) and validates the Components against them. Without it a marked PR fails its check | `cplat platform doctor` in the system repo (a warning when missing) |
+| The component is in the system's `system.yaml` | pin-dev pins only composed components; for services the generator cannot express, use an `external` entry ([ADR-029](adr/029-external-services.md)) | `/system:status` in the system repo |
+| Actions may open PRs in the system repo | pin-dev opens the pin PR | `gh api repos/<org>/<gitops>/actions/permissions/workflow` |
 | Optional: a kube context | `cplat component ship deploy --context <ctx>` also waits for Argo `Synced/Healthy` | `kubectl --context <ctx> -n argocd get applications` |
 
 ## One GitHub App instead of personal tokens
 
-CI and the dispatcher authenticate with a GitHub App you own, not with personal tokens. One command creates it: `cplat platform app setup`, run in the [system](GLOSSARY.md#system)'s gitops-app (or the [cluster](GLOSSARY.md#cluster) repo). It opens the App creation in your browser; confirm it, and install it with **Only select repositories**. The App has Contents, Pull requests and Issues on write and Metadata on read, and no Workflows permission.
+CI and the dispatcher authenticate with a GitHub App you own, not with personal tokens. One command creates it: `cplat platform app setup`, run in the [system](GLOSSARY.md#system)'s [system repo](GLOSSARY.md#system-repo) (or the [cluster](GLOSSARY.md#cluster) repo). It opens the App creation in your browser; confirm it, and install it with **Only select repositories**. The App has Contents, Pull requests and Issues on write and Metadata on read, and no Workflows permission.
 
 It replaces these secrets:
 
 | Secret | Used for |
 |---|---|
-| `GITOPS_TOKEN` | the service's CI asking the gitops-app for the dev pin |
+| `GITOPS_TOKEN` | the service's CI asking the system repo for the dev pin |
 | `SERVICE_REPOS_READ_TOKEN` | the gitops CI reading the service repos' CRDs |
 | `ALERTS_TOKEN` | filing alert issues in the component repos |
 | `SYSTEMS_TOKEN` | the cluster repo's CI reading the system repos |
@@ -142,7 +142,7 @@ Eight loops bring what happens in runs and in running [systems](GLOSSARY.md#syst
 | [Weekly retro](#weekly-retro) | the last complete week against the one before | a `Weekly retro` issue with evidence-checked spec proposals | store workflow, runner and two secrets |
 | [Platform failures](#auto-filed-platform-issues) | escalations with cause `platform`, `cplat` crashes | one issue per signature in `ika100/sdlc-foundry` | `cplat issue triage setup-labels` |
 | [Smoke in dev](#smoke-in-dev) | `(smoke)` criteria against the deployed service | the run record; a `smoke-failure` issue in the service repo | `expose:` and `hosts.dev` in `system.yaml` |
-| [Firing alerts](adr/038-alert-poll-on-the-gitops-runner.md) | alert rules of the `observability` setting and `ServiceDown` | an issue with an `env:` label in the owning repo | `ALERTS_TOKEN` in the gitops-app, self-hosted runner |
+| [Firing alerts](adr/038-alert-poll-on-the-gitops-runner.md) | alert rules of the `observability` setting and `ServiceDown` | an issue with an `env:` label in the owning repo | `ALERTS_TOKEN` in the system repo, self-hosted runner |
 | Report an issue (`/issue:report`) | anything a person or agent hits, secrets removed | an issue, filed after your OK | `gh` logged in |
 | Triage (`/issue:triage`) | new issues from all of the above | a spec, quick-task, fix-bug or reply | none |
 
@@ -236,10 +236,10 @@ After dev is healthy, `cplat component ship deploy` checks the spec in dev ([ADR
 - **The recipe:** every deployable template has `devbox run smoke`. It runs only the smoke-tagged tests against `SMOKE_BASE_URL` (exit 2 without it) and prints `PASS|FAIL|SKIP  <path>::<name>` lines, then `smoke: <p> passed, <f> failed, <s> skipped` (or `0 smoke tests`). Web repos use standard Playwright tests in `e2e/` tagged `@smoke`.
 - **Retry and limit:** a red run is repeated once after 30 s; a pass on retry is reported as `passed on retry`. A run is killed after 600 s and counts as red.
 - **Red:** deploy escalates with cause `code` (`smoke red in dev: <n> failing (<spec>)`) and prints the failing tests and the last 60 output lines (secrets redacted). It files one `smoke-failure` issue in the service repo; one issue per failing set, a repeat adds a +1 comment. Dev is not rolled back. `/component:ship <spec>` resumes with smoke only.
-- **Not run:** no `--context`, a service not exposed in dev, an unreachable URL, a repo without the recipe or without a gitops-app link. Deploy finishes `done`, never reports "passed", and lists the unchecked `(smoke)` criteria.
+- **Not run:** no `--context`, a service not exposed in dev, an unreachable URL, a repo without the recipe or without a system repo link. Deploy finishes `done`, never reports "passed", and lists the unchecked `(smoke)` criteria.
 - **The record:** the run record has a `smoke` section (outcome, counts, duration, retry, per-criterion result, failing tests, filed issue).
 - **By hand:** `cplat instance verify [dev] [--base-url URL] [--spec SPEC] [--json]` in a service repo (exit 0 passed, 1 red, 3 not run); it files no issue.
-- **The dev URL** comes from the linked gitops-app: the service must have `expose:` and a `hosts.dev` template in `system.yaml`. An optional `urls.dev` in `system.yaml` overrides it (`{host}` is the host from `hosts`). For `*.localhost` hosts the port is `LOCAL_HTTP_PORT` when it is a number, else the port the k3d [cluster](GLOSSARY.md#cluster)'s Gateway listens on (cluster `LOCAL_CLUSTER`, a configured `k3d-<name>` context, else `<system>-local`), else 8088.
+- **The dev URL** comes from the linked system repo: the service must have `expose:` and a `hosts.dev` template in `system.yaml`. An optional `urls.dev` in `system.yaml` overrides it (`{host}` is the host from `hosts`). For `*.localhost` hosts the port is `LOCAL_HTTP_PORT` when it is a number, else the port the k3d [cluster](GLOSSARY.md#cluster)'s Gateway listens on (cluster `LOCAL_CLUSTER`, a configured `k3d-<name>` context, else `<system>-local`), else 8088.
 
 ## Deploy gate
 
@@ -375,7 +375,7 @@ When a limit is used up and every task is done, only verification is left. It th
 Inside a build or ship, fix rounds run only what the change can affect ([ADR-044](adr/044-change-aware-validation-in-the-inner-loop.md)): `cplat validate run` plans every check of `devbox run ci` as `run`, `reused` or `skipped` and names the rule that decided it. The rules are:
 
 - A change to dependencies, the Dockerfile, CI, secrets or auth, a spec or an acceptance test runs the full suite and the security scan.
-- So does a change that is specific to the shape: the [API](GLOSSARY.md#api) contract or migrations of a service, a gitops-app's manifests, a web repo's routes or build config.
+- So does a change that is specific to the shape: the [API](GLOSSARY.md#api) contract or migrations of a service, a system repo's manifests, a web repo's routes or build config.
 - A change that touches only documentation runs lint and the secret scan.
 - A mapped change runs the tests of its criteria and its component's unit tests.
 - Anything the rules cannot place runs everything.
@@ -389,7 +389,7 @@ The final gate is never selective. Before a PR is marked ready or landed, `devbo
 - `--full` (also as an argument of `/component:build` and `/component:ship`), `validation: full` in `.platform-settings.yml` or `CPLAT_VALIDATION=full` turn selection off.
 - Every spec file under `docs/specs/` counts as a spec change, never as documentation.
 - Checks that never started because an earlier one was red are reported as `not started`.
-- Java, Go and gitops-app repos have no test selector yet and always run everything.
+- Java, Go and system repos have no test selector yet and always run everything.
 
 ## Failure summaries
 
@@ -404,7 +404,7 @@ To get the earlier output back, run `cplat quiet --raw <script>` or set `failure
 `cplat headless` and `cplat platform runs benchmark` can turn on Claude Code's own OpenTelemetry export for the sessions they start, so tokens and estimated cost show up live, per run, model and day. The run store stays the system of record: phases, roles and the figures in `cplat platform runs report` always come from the transcripts.
 
 - **Explicit endpoint:** `export CPLAT_OTLP_ENDPOINT=http://localhost:4318`, or `telemetry: {endpoint: …}` in `.platform-settings.yml` or `~/.config/sdlc-foundry/settings.yml`. It must be local (`localhost`, `127.x`, `::1`, `*.localhost`, a cluster `*.svc` name). A remote backend needs `telemetry: {allow_remote: true}` (or `CPLAT_OTLP_ALLOW_REMOTE=1`); without it the endpoint is refused with one line.
-- **The observability setting:** when the system's gitops-app has `observability: {ui: lgtm}` and a kube context is set (`telemetry: {context: k3d-<app>-local}` or `CPLAT_KUBE_CONTEXT`), cplat port-forwards to the local Grafana stack for the session. The context is never guessed. Grafana gets a **Claude Code usage** dashboard: tokens and cost per run, per model, per day, and the coordinator's share.
+- **The observability setting:** when the system repo has `observability: {ui: lgtm}` and a kube context is set (`telemetry: {context: k3d-<app>-local}` or `CPLAT_KUBE_CONTEXT`), cplat port-forwards to the local Grafana stack for the session. The context is never guessed. Grafana gets a **Claude Code usage** dashboard: tokens and cost per run, per model, per day, and the coordinator's share.
 - Nothing configured means telemetry stays off, with no output and no delay. An unreachable backend shows one warning and never changes the run's result.
 - cplat forces every content switch off (`OTEL_LOG_USER_PROMPTS`, `OTEL_LOG_TOOL_DETAILS`, `OTEL_LOG_TOOL_CONTENT`, `OTEL_LOG_ASSISTANT_RESPONSES`, `OTEL_LOG_RAW_API_BODIES`), even if your shell sets them. Only metrics are exported (no events, logs or traces): counts, model, cost, the attributes `cplat.run_id`, `cplat.kind`, `cplat.repo` and `cplat.platform_version`, and the attributes Claude Code always attaches without a switch (`user.id`, `user.email`, `organization.id`, `terminal.type`). Every attribute that has a switch (session id, account UUID, version, entrypoint, repository) is turned off, and your own `OTEL_*` variables (endpoints, headers, exporters) do not reach the session. Because the always-attached identity leaves the machine, the endpoint must be local unless `allow_remote` is set.
 - After a run with telemetry, the record gets `usage.otel`: the OTel totals queried by run id and their difference from the transcript totals per token type. Use it to check the transcript counting.

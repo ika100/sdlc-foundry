@@ -33,7 +33,7 @@ def _systems(repo: Path) -> list[str]:
     import ship
     import smoke
     names: list[str] = []
-    for slug in ship.gitops_apps(repo):
+    for slug in ship.deploy_targets(repo):
         try:
             dirs = smoke._app_dirs(slug, repo)[0] or []
         except Exception:  # noqa: BLE001  (a failed read is no source)

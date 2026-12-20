@@ -2,7 +2,7 @@
 description: "Run one read-only SQL statement on a database: its active instance or a restored copy. Usage: /resource:query <db> --env <env> [--copy g<N>] \"<sql>\" [--json]"
 ---
 
-Run in the gitops-app repo. **Request:** $ARGUMENTS
+Run in the system repo. **Request:** $ARGUMENTS
 
 ```bash
 cplat resource query <ARGS>

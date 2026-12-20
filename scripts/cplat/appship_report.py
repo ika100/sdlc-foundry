@@ -5,7 +5,7 @@ PASSED = ("passed", "pinned", "done-before")
 
 
 def is_entry(repo: dict) -> bool:
-    return repo.get("shape") == "gitops-app" or repo.get("gate") == "entry"
+    return repo.get("shape") == "system" or repo.get("gate") == "entry"
 
 
 def ordered(st: dict) -> list[tuple[str, dict]]:

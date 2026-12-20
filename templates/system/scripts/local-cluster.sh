@@ -620,7 +620,7 @@ YAML
       : # Argo CD installs Velero from operators/root.yaml (applied below, before bootstrap/)
     elif [ "$with_velero" = 1 ]; then
       echo "Installing Velero ($velero_version)"
-      # valuesContent must match the velero values of OPERATORS in templates/gitops-app/scripts/render.py (the versions table)
+      # valuesContent must match the velero values of OPERATORS in templates/system/scripts/render.py (the versions table)
       k apply -f - >/dev/null <<YAML
 apiVersion: helm.cattle.io/v1
 kind: HelmChart

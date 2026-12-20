@@ -1,6 +1,6 @@
 """`cplat component ship deploy` promotes a build to staging after its green dev smoke (spec 093, ADR-041).
 
-`promote` asks `staging.decide`, dispatches the gitops-app's `pin-staging` workflow, waits for its self-merging PR and for Argo
+`promote` asks `staging.decide`, dispatches the system repo's `pin-staging` workflow, waits for its self-merging PR and for Argo
 CD to run the build (at most `STAGING_WINDOW_S` from the green dev smoke), runs the staging smoke and records the outcome.
 `resume` continues after an escalation. Both return `(ok, lines)`; `ship` imports this module and this module imports `ship`
 lazily, so there is no import cycle. Staging is never rolled back: a red staging smoke escalates with cause `code`.
@@ -118,7 +118,7 @@ def promote(repo: Path, st: dict, apps: list[str], svc: str, dev: smoke.SmokeRes
         return True, skip(repo, st, d.reason or "unknown", [])
     lines: list[str] = []
     if len(apps) > 1:
-        lines.append(f"staging: promoting in {d.app} only, the first linked gitops-app that lists {svc}")
+        lines.append(f"staging: promoting in {d.app} only, the first linked system repo that lists {svc}")
     tag, app = d.tag, d.app
     if not dev.digest:                   # spec 105: pin only the build that was smoked, and that needs its digest
         return True, skip(repo, st, "the dev smoke recorded no image digest", [])
@@ -173,7 +173,7 @@ def _after_dispatch(repo: Path, st: dict, svc: str, context: str | None, interva
             last += f", pin run {outcome}"
             if outcome == "red":
                 v = _run_view(repo, app, watch.rid)
-                return _pin_failed(repo, st, lines, f"staging pin failed for {name}: gitops-app CI {v.get('conclusion') or 'failure'} "
+                return _pin_failed(repo, st, lines, f"staging pin failed for {name}: system repo CI {v.get('conclusion') or 'failure'} "
                                                     f"({v.get('url') or watch.rid}); staging keeps {previous}",
                                    logs=ship.run_logs(repo, [(app, watch.rid)]))
             if outcome == "green" and not pr:
@@ -278,7 +278,7 @@ def resume(repo: Path, st: dict, apps: list[str], svc: str, context: str | None,
             return _argo_and_smoke(repo, st, svc, context, interval, window, now(),
                                    [f"resuming: staging pin {pr['url']} was merged"])
         if state == "OPEN":
-            reason = f"{s.get('reason')}; fix the gitops-app CI and merge {pr['url']}, or close it"
+            reason = f"{s.get('reason')}; fix the system repo CI and merge {pr['url']}, or close it"
             return _escalate(repo, st, reason, "environment", [])
         url = (pr or {}).get("url") or s.get("pr") or staging.pr_branch(svc, tag)
         row = f"Promotion (staging): {url} closed without merging; staging keeps {previous}"

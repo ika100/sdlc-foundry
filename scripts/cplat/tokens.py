@@ -48,9 +48,11 @@ def _slug(text: str) -> str | None:
 
 def _gitops_app(repo_dir: Path, holder: str) -> tuple[str | None, str]:
     import ship
-    apps = ship.gitops_apps(repo_dir)
+    apps = ship.deploy_targets(repo_dir)
     slug = _slug(apps[0]) if apps else None
-    return slug, "" if slug else ".platform-app.yml names no gitops-app"
+    if not slug and ship.gitops_apps(repo_dir):
+        return None, "the repo is a library: nothing to deploy"      # spec 248
+    return slug, "" if slug else ".platform-app.yml names no system repo"
 
 
 def _first_component_repo(repo_dir: Path, holder: str) -> tuple[str | None, str]:
@@ -95,7 +97,7 @@ class Secret:
 
 
 SECRETS: dict[str, Secret] = {
-    "GITOPS_TOKEN": Secret("create a fine-grained token with Contents read and write on the gitops-app repo", _gitops_app),
+    "GITOPS_TOKEN": Secret("create a fine-grained token with Contents read and write on the system repo", _gitops_app),
     "SERVICE_REPOS_READ_TOKEN": Secret("create a fine-grained token with Contents: read on every component repo in system.yaml",
                                        _first_component_repo),
     "ALERTS_TOKEN": Secret("create a fine-grained token with Issues: read and write on every component repo in system.yaml",
@@ -512,6 +514,10 @@ def main(argv: list[str]) -> int:
         print("the holding repo is unknown: pass --repo OWNER/NAME", file=sys.stderr)
         return 2
     code, lines = check(ns.names, repo_dir, holder)
+    import secret_needs
+    idle = secret_needs.idle_system(repo_dir)
+    if idle:                                  # spec 248: said once, before the other lines
+        print(f"nothing to deploy: {idle} needs no deploy token")
     for ln in _delivery_lines(ns.delivery, repo_dir, holder):
         print(ln)
     for ln in lines:

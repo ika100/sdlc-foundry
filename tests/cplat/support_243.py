@@ -10,7 +10,7 @@ SLUG = "acme/shop-gitops"
 NOW = dt.datetime(2026, 12, 11, 12, 0, 0, tzinfo=dt.timezone.utc)
 FRESH = "2026-12-10T05:00:12Z"       # 1 day old
 OLD = "2026-11-20T05:00:12Z"         # 21 days old
-SECRET = "SERVICE_REPOS_READ_TOKEN"  # needed by every gitops-app
+SECRET = "SERVICE_REPOS_READ_TOKEN"  # needed by every system repo
 SECRET_ROW = f"secret {SECRET}"
 SERVER_VALUE = "github_pat_11ZZZZZZZ0QzDeliveryValue1234567890xyz"  # pragma: allowlist secret
 DELIVERED_ENV = "      DELIVERED_SERVICE_REPOS_READ_TOKEN: ${{ secrets.SERVICE_REPOS_READ_TOKEN != '' }}\n"
@@ -20,14 +20,14 @@ def mod(name):
     return importlib.import_module(name)
 
 
-def make_repo(tmp_path, *, host="github.com", shape="gitops-app", workflow="delivered", slug=SLUG):
-    """A git repo with an origin on `host`. shape gitops-app (needs SERVICE_REPOS_READ_TOKEN) or "none" (needs nothing).
+def make_repo(tmp_path, *, host="github.com", shape="system", workflow="delivered", slug=SLUG):
+    """A git repo with an origin on `host`. shape system (needs SERVICE_REPOS_READ_TOKEN) or "none" (needs nothing).
     workflow: "delivered" (tokens.yml with a DELIVERED_ line), "old" (tokens.yml without one), "missing"."""
     r = tmp_path / "repo"
     (r / ".github" / "workflows").mkdir(parents=True)
     subprocess.run(["git", "init", "-q", "-b", "main", str(r)], check=True)
     subprocess.run(["git", "remote", "add", "origin", f"https://{host}/{slug}.git"], cwd=r, check=True)
-    if shape == "gitops-app":
+    if shape == "system":
         (r / "applications" / "shop").mkdir(parents=True)
         (r / "applications" / "shop" / "applicationset.yaml").write_text("kind: ApplicationSet\n")
     if workflow != "missing":

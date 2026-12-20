@@ -1089,11 +1089,11 @@ app, work = Path(sys.argv[1]), Path(sys.argv[2])
 bad = []
 # the expected NATS image is the versions table's (tag and digest), read from render.py without importing it (spec 121)
 nats_expected = None
-for node in ast.parse((Path(os.environ["E2E_ROOT"]) / "templates/gitops-app/scripts/render.py").read_text()).body:
+for node in ast.parse((Path(os.environ["E2E_ROOT"]) / "templates/system/scripts/render.py").read_text()).body:
     if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "NATS_IMAGES" for t in node.targets):
         nats_expected = ast.literal_eval(node.value)["2.15"]
 if not nats_expected:
-    bad.append("NATS_IMAGES['2.15'] not found in templates/gitops-app/scripts/render.py")
+    bad.append("NATS_IMAGES['2.15'] not found in templates/system/scripts/render.py")
 src = yaml.safe_load((app / "addons/dev/bus/server.yaml").read_text())["spec"]["source"]
 image = src["helm"]["valuesObject"]["container"]["image"]
 if src["chart"] != "nats" or src["targetRevision"] != "2.15.1":

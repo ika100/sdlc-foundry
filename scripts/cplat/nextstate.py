@@ -75,7 +75,7 @@ KINDS = ("escalation", "stuck", "budget", "token", "deploy", "follow-up", "spec-
 MIN_COMPARABLE = 3
 PROBLEM_LIMIT = 600
 ASSUMPTION_LIMIT = 120
-NOT_RELEASED_HERE = ("gitops-app", "cluster-gitops")   # every other shape is a component with a release step (spec 193, A9)
+NOT_RELEASED_HERE = ("system", "cluster-gitops")   # every other shape is a component with a release step (spec 193, A9)
 CHANNELS = ("desktop", "github", "slack", "email")
 SPEC_DOCS = "docs/specs/"
 _STEP = {"plan": "planning", "build": "building", "red-tests": "testing", "tests": "testing", "review": "review",
@@ -518,7 +518,7 @@ def _with_build(items: list[dict], build: dict | None, slug: str, titles: dict[s
 def _tag_roadmap(repo_dir: Path, shape: str | None, items: list[dict], local: dict) -> None:
     """Spec 245: in a gitops repo with a roadmap, the `ship` item of the spec `cplat roadmap` names under `next:` carries
     `roadmap: <item-id>, now`. A broken roadmap leaves the items untagged."""
-    if shape != "gitops-app":
+    if shape != "system":
         return
     try:
         import roadmap
@@ -553,7 +553,7 @@ def _ship_items(repo_dir: Path, slug: str, shape: str | None, local: dict, items
     b = build or {}
     taken |= {number(e.get("key")) for e in [*(b.get("queue") or []), *(b.get("running") or [])]
               if str(e.get("key") or "").startswith("spec-")}
-    if shape == "gitops-app":
+    if shape == "system":
         return system_items(repo_dir, slug, local, taken, titles)
     out = []
     for sid in sorted(local):

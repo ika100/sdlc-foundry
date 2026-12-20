@@ -26,7 +26,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
    - Domain metrics with `promauto`; keep label cardinality bounded (never label by user id, raw path or error text, because every distinct value creates a new time series).
    - Structured log attributes useful for this service via `logger.With(...)`; log errors once, at the boundary, with the request id.
    - Tracing on request: OpenTelemetry SDK with an OTLP exporter configured from the standard `OTEL_EXPORTER_OTLP_ENDPOINT` env var, no-op when unset; wrap the router with the `otelhttp` middleware. Add dependencies with `devbox run -- go get`, then `go mod tidy`.
-   - Alert rules go in the system repo's `system.yaml` per environment (`observability.rules`; `ServiceDown` is built in), so that the alert poll evaluates them. **Hard rule:** never create `k8s/` in this repo, because the gitops-app repo owns cluster state.
+   - Alert rules go in the system repo's `system.yaml` per environment (`observability.rules`; `ServiceDown` is built in), so that the alert poll evaluates them. **Hard rule:** never create `k8s/` in this repo, because the system repo owns cluster state.
 4. **Update `docs/env-vars.md`** for any new observability variable; read endpoints/thresholds from env, never hardcode, so that they change without a rebuild.
 
 - Do not provision Prometheus, Grafana or collectors, because the cluster owns monitoring infrastructure.

@@ -38,7 +38,8 @@ STATUSES = {"draft", "in_progress", "completed", "abandoned"}
 ACTIVE = {"draft", "in_progress"}
 # Mirrors shapes.yml of the platform repo (ADR-015). Extend via PLAN_SHAPES=a,b when a new shape lands
 # before this template is updated.
-SHAPES = {"service-python", "library-python", "web-nextjs", "gitops-app", "service-java", "service-go", "service-typescript", "library-typescript", "service-dotnet", "library-dotnet", "library-java"}
+SHAPES = {"service-python", "library-python", "web-nextjs", "system", "service-java", "service-go", "service-typescript", "library-typescript", "service-dotnet", "library-dotnet", "library-java"}
+FORMER_SHAPES = {"gitops-app": "system"}   # shapes.yml `formerly.ids`: read as the current id
 ENVS = {"dev", "staging", "prod"}
 FRONT = re.compile(r"\A---\n(.*?)\n---\n?(.*)\Z", re.S)
 AC_LINE = re.compile(r"^\s*[-*]\s+(~~)?\*\*(AC-\d{3,}\.\d+)\*\*")
@@ -77,6 +78,9 @@ def load(path: Path) -> tuple[dict, str]:
     meta = yaml.safe_load(m.group(1))
     if not isinstance(meta, dict):
         raise ValueError("front-matter is not a mapping")
+    for r in meta.get("repos") or []:   # spec 248: a plan written before 6.0 names the shape formerly called gitops-app
+        if isinstance(r, dict) and r.get("shape") in FORMER_SHAPES:
+            r["shape"] = FORMER_SHAPES[r["shape"]]
     return meta, m.group(2)
 
 
@@ -137,9 +141,9 @@ def known_resources() -> set[str]:
 
 
 def check_gitops(rid: str, ops, components: set[str]) -> list[str]:
-    """Spec 045: the gitops-app entry lists operations /app:build runs with cplat resource / cplat component set."""
+    """Spec 045: the system repo entry lists operations /app:build runs with cplat resource / cplat component set."""
     if not isinstance(ops, list) or not ops:
-        return [f"repo {rid}: a gitops-app entry needs a `gitops:` list of operations (resource, uses, expose, env, replicas, resources)"]
+        return [f"repo {rid}: a system repo entry needs a `gitops:` list of operations (resource, uses, expose, env, replicas, resources)"]
     errs, resources = [], known_resources()
     for op in ops:
         kind = next((k for k in (op or {}) if k in GITOPS_OPS), None) if isinstance(op, dict) else None
@@ -204,14 +208,14 @@ def _resources_ok(res) -> bool:
 
 
 def check_settings(repos: list[dict], active: dict[str, str]) -> list[str]:
-    """Spec 179 (AC-179.2): a criterion that names an instance setting needs a gitops-app entry listing it in acs."""
-    covered = {a for r in repos if r.get("shape") == "gitops-app" for a in r.get("acs") or []}
+    """Spec 179 (AC-179.2): a criterion that names an instance setting needs a system repo entry listing it in acs."""
+    covered = {a for r in repos if r.get("shape") == "system" for a in r.get("acs") or []}
     errs = []
     for cid, text in active.items():
         keys = list(dict.fromkeys(k.lower() for k in SETTING_KEY.findall(text)))
         if keys and cid not in covered:
             names = ", ".join(f"`{k}`" for k in keys)
-            errs.append(f"{cid} names the instance setting {names} but no gitops-app entry lists it in acs: add the operation "
+            errs.append(f"{cid} names the instance setting {names} but no system repo entry lists it in acs: add the operation "
                         f"to the gitops entry and {cid} to its acs (spec 179)")
     return errs
 
@@ -581,7 +585,7 @@ def check_criteria(repos: list[dict]) -> list[str]:
     errs: list[str] = []
     for r in repos:
         rid = r.get("id", "<no id>")
-        if r.get("shape") == "gitops-app":
+        if r.get("shape") == "system":
             continue
         lines = r.get("criteria") or []
         if not isinstance(lines, list) or not lines:
@@ -643,7 +647,7 @@ def check_all(path: Path) -> tuple[list[str], list[str]]:
                 errs.append(f"repo {rid}: depends_on unknown repo '{d}'")
         if not isinstance(r.get("done"), bool):
             errs.append(f"repo {rid}: done must be true/false")
-        if r.get("shape") == "gitops-app":
+        if r.get("shape") == "system":
             if "order" in r and r["order"] != "before-merge":
                 errs.append(f"repo {rid}: order must be before-merge (/system:ship applies the gitops entry before the "
                             "components merge)")

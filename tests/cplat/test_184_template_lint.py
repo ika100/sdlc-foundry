@@ -170,7 +170,7 @@ def test_pnpm_is_not_installed_again_when_node_modules_exists_ac_184_5(bin_dir, 
     assert [c["args"] for c in calls(bin_dir)] == [["-y", "pnpm@11.22.0", "lint"]]
 
 
-@pytest.mark.parametrize("template", ["gitops-app", "cluster-gitops"])
+@pytest.mark.parametrize("template", ["system", "cluster-gitops"])
 def test_the_gitops_templates_are_rendered_without_a_lint_ac_184_5(template, bin_dir, rendered):  # AC-184.5
     res = lint(template, rendered, bin_dir)
     assert res.returncode == 0
@@ -197,7 +197,7 @@ def project(tmp_path):
     """A small repository with three templates, on a branch off `main` (the script is copied in by `changed`)."""
     repo = tmp_path / "project"
     (repo / "scripts").mkdir(parents=True)
-    for t in ("service-python", "gitops-app", "web-nextjs"):
+    for t in ("service-python", "system", "web-nextjs"):
         (repo / "templates" / t).mkdir(parents=True)
         (repo / "templates" / t / "copier.yml").write_text("a: 1\n")
     (repo / "README.md").write_text("project\n")
@@ -260,13 +260,13 @@ def test_a_lint_violation_in_a_changed_template_fails_with_file_line_and_rule_ac
 
 def test_uncommitted_and_untracked_template_files_count_as_changed_ac_184_5(project, bin_dir):  # AC-184.5
     fake_tool(bin_dir, "copier", COPIER)
-    (project / "templates" / "gitops-app" / "copier.yml").write_text("a: 2\n")                    # tracked, not committed
+    (project / "templates" / "system" / "copier.yml").write_text("a: 2\n")                    # tracked, not committed
     (project / "templates" / "web-nextjs" / "new.txt").write_text("new\n")                         # untracked
     fake_tool(bin_dir, "npx", "print('ok')")
     res = changed(project, bin_dir, "--base", "main")
     assert res.returncode == 0, res.stdout + res.stderr
     out = lines(res)
-    assert "template lint: gitops-app: rendered (its smoke job runs no lint)" in out
+    assert "template lint: system: rendered (its smoke job runs no lint)" in out
     assert "template lint: web-nextjs passed" in out
     assert [c["args"][1] for c in calls(bin_dir) if c["tool"] == "copier"] == sorted(c["args"][1] for c in calls(bin_dir) if c["tool"] == "copier")
     assert len([c for c in calls(bin_dir) if c["tool"] == "copier"]) == 2
@@ -274,11 +274,11 @@ def test_uncommitted_and_untracked_template_files_count_as_changed_ac_184_5(proj
 
 def test_the_base_defaults_to_main_without_an_origin_ac_184_5(project, bin_dir):  # AC-184.5
     fake_tool(bin_dir, "copier", COPIER)
-    (project / "templates" / "gitops-app" / "copier.yml").write_text("a: 2\n")
+    (project / "templates" / "system" / "copier.yml").write_text("a: 2\n")
     sh(project, "commit", "-qam", "change the gitops template")
     res = changed(project, bin_dir)
     assert res.returncode == 0, res.stdout + res.stderr
-    assert "template lint: gitops-app: rendered (its smoke job runs no lint)" in lines(res)
+    assert "template lint: system: rendered (its smoke job runs no lint)" in lines(res)
 
 
 # ---------------- local CI and the CI smoke jobs ----------------

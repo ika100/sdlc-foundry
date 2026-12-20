@@ -93,7 +93,7 @@ The rules are the code in `scripts/cplat/autonomy.py` (`outside()`); an engine i
 
 ## Show, change, pause and resume
 
-Run these in the system's gitops-app clone, or use the System > Autonomy tab of the [console](console.md#autonomy-the-system-tab-for-what-runs-on-its-own).
+Run these in the [system repo](GLOSSARY.md#system-repo)'s clone, or use the System > Autonomy tab of the [console](console.md#autonomy-the-system-tab-for-what-runs-on-its-own).
 
 <!-- sample: manual: slash commands run in Claude Code against a system repo -->
 ```bash
@@ -142,7 +142,7 @@ An engine that runs in the [cluster](GLOSSARY.md#cluster) reads the system model
 
 ## One-time setup
 
-1. Run `/platform:update` in each gitops-app repo that will declare autonomy, so its `scripts/render.py` knows the keys and writes `applications/<system>/autonomy.json`.
+1. Run `/platform:update` in each system repo that will declare autonomy, so its `scripts/render.py` knows the keys and writes `applications/<system>/autonomy.json`.
 2. Create an engine token per engine (above).
 3. Give the engine's GitHub identity write access to the private run store repo (`CPLAT_RUNS_REPO`), plus issues and pull requests in the system's repos.
 4. Install and run the engine itself. It is a separate project (ai-ops, per its own ADR-004) and not part of this repository.

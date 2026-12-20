@@ -1,9 +1,9 @@
 """One gitops PR per environment for a system ship (spec 144, ADR-083).
 
-In joint mode (a gitops-app whose pin-dev.yml knows the marker) the gitops entry's `compose/<spec>` branch stays open; each
+In joint mode (a system repo whose pin-dev.yml knows the marker) the gitops entry's `compose/<spec>` branch stays open; each
 component ship pushes a marker `ship/<spec>/<component>-<sha7>` when its PR merged (pin-dev then skips that build) and ends its
 deploy once main's CI built the image; the system ship pins each build on `compose/<spec>` (`pin`) and `land` merges that one
-PR, waits for Argo CD once, runs every dev smoke and promotes staging in one PR. A gitops-app rendered before keeps one PR per
+PR, waits for Argo CD once, runs every dev smoke and promotes staging in one PR. A system repo rendered before keeps one PR per
 component (`supported` is false). `ship`, `appship`, `appship_sched` and `appship_merge` are imported lazily (no cycle).
 """
 from __future__ import annotations
@@ -28,12 +28,13 @@ import smoke
 import spec as specmod
 import staging
 import waits
+from gitops import find_app
 from core import PlatformError, run
 from uvscript import script_cmd
 
 MARKER_TEXT = "refs/heads/ship/"
 WORKFLOW = ".github/workflows/pin-dev.yml"
-LEGACY_LINE = ("one dev PR per component: this gitops-app's pin-dev.yml predates spec 144; run /platform:update to get one "
+LEGACY_LINE = ("one dev PR per component: this system repo's pin-dev.yml predates spec 144; run /platform:update to get one "
                "dev PR per system spec")
 LOCK = "cplat-app-ship.compose.lock"
 SHA40 = re.compile(r"[0-9a-f]{40}")
@@ -51,7 +52,7 @@ def say(line: str) -> None:
 # ---------------- mode and markers ----------------
 
 def supported(gitops: Path) -> bool:
-    """Whether the gitops-app's pin-dev.yml on main skips a build that has a marker (decision 1)."""
+    """Whether the system repo's pin-dev.yml on main skips a build that has a marker (decision 1)."""
     run(["git", "fetch", "-q", "origin", "main"], cwd=gitops, check=False)
     out = run(["git", "show", f"origin/main:{WORKFLOW}"], cwd=gitops, check=False)
     return out.returncode == 0 and MARKER_TEXT in out.stdout
@@ -72,14 +73,14 @@ def markers(gitops: Path, spec_id: str) -> list[str]:
 
 
 def push_marker(gitops: Path, spec_id: str, component: str, sha: str) -> str:
-    """Push the marker at the head of the gitops-app's main. Never raises: a failure is a line (decision 2)."""
+    """Push the marker at the head of the system repo's main. Never raises: a failure is a line (decision 2)."""
     ref = marker(spec_id, component, sha)
     try:
         run(["git", "fetch", "-q", "origin", "main"], cwd=gitops, check=False)
         head = git(gitops, "rev-parse", "origin/main")
         res = run(["git", "push", "-q", "origin", f"{head}:refs/heads/{ref}"], cwd=gitops, check=False)
         if res.returncode == 0:
-            return f"marker {ref} pushed to the gitops-app: its pin-dev skips this build (spec 144)"
+            return f"marker {ref} pushed to the system repo: its pin-dev skips this build (spec 144)"
         why = (res.stderr or res.stdout or "").strip().splitlines()[-1:] or ["unknown error"]
     except PlatformError as e:
         why = [str(e)]
@@ -154,22 +155,22 @@ def _locked(gitops: Path) -> Iterator[None]:
 
 def component_of(gitops: Path, repo_id: str) -> str:
     """The component name system.yaml gives the repo (its `repo:` is <org>/<repo id>), else the repo id."""
-    for f in sorted((gitops / "applications").glob("*/system.yaml")):
-        try:
-            m = model.load_dir(f.parent)
-        except Exception:  # noqa: BLE001
-            continue
-        c = next((c for c in m.components if str(c.repo or "").endswith("/" + repo_id)), None) or m.component(repo_id)
-        if c is not None:
-            return c.name
-    return repo_id
+    if not any((gitops / "applications").glob("*/system.yaml")):
+        return repo_id
+    app = find_app(gitops)      # refuses a repo of several systems (spec 248)
+    try:
+        m = model.load_dir(app)
+    except Exception:  # noqa: BLE001
+        return repo_id
+    c = next((c for c in m.components if str(c.repo or "").endswith("/" + repo_id)), None) or m.component(repo_id)
+    return c.name if c is not None else repo_id
 
 
 def _devbox(wt: Path, *args: str) -> None:
     res = run(["devbox", "run", "--", *script_cmd(*args)], cwd=wt, check=False)
     if res.returncode != 0:
         tail = (res.stderr or res.stdout or "").strip().splitlines()[-1:] or ["no output"]
-        raise PlatformError(f"{' '.join(args)} failed in {wt}: {tail[0]}", hint="fix the gitops-app checkout, then run the command again")
+        raise PlatformError(f"{' '.join(args)} failed in {wt}: {tail[0]}", hint="fix the system repo checkout, then run the command again")
 
 
 def _reset_after_merge(gitops: Path, st: dict, wt: Path) -> None:
@@ -455,7 +456,7 @@ def _land(gitops: Path, timeout: float, wait_timeout: float, interval: float = 2
     st = state.require_state(gitops)
     spec_id = st["spec"]
     if not st.get("joint"):
-        raise PlatformError("this run pins dev in one PR per component (its gitops-app predates spec 144): nothing to land",
+        raise PlatformError("this run pins dev in one PR per component (its system repo predates spec 144): nothing to land",
                             hint="cplat system ship next --json")
     if st.get("escalated"):
         raise PlatformError(f"the run is escalated: {st['escalated']}", hint=f"resume it with /system:ship {spec_id}")
@@ -495,7 +496,7 @@ def _land(gitops: Path, timeout: float, wait_timeout: float, interval: float = 2
 
         def merged(s: dict) -> None:
             s["dev_merged"] = sha
-            entry = next((i for i, r in s["repos"].items() if r.get("shape") == "gitops-app"), None)
+            entry = next((i for i, r in s["repos"].items() if r.get("shape") == "system"), None)
             if steps and entry:
                 s["repos"][entry]["human_steps"] = [*(s["repos"][entry].get("human_steps") or []), *steps]
         st = state.update(gitops, merged)

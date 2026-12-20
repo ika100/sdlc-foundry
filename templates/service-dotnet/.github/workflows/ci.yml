@@ -464,8 +464,8 @@ jobs:
             $(printf 'ghcr.io/${{ github.repository }}@sha256:%s ' *)
 
   pin-dev:
-    name: pin-dev (ask the gitops-app to pin dev to this build)
-    # Spec 062 / ADR-027: the gitops-app's pin-dev workflow opens a PR pinning dev to sha-<40> and merges it after CI.
+    name: pin-dev (ask the system repo to pin dev to this build)
+    # Spec 062 / ADR-027: the system repo's pin-dev workflow opens a PR pinning dev to sha-<40> and merges it after CI.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: docker-publish
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -482,17 +482,17 @@ jobs:
           PLATFORM_APP_ID: ${{ vars.PLATFORM_APP_ID }}
           PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
         run: bash scripts/app-token.sh pin-dev
-      - name: Dispatch pin-dev to the gitops-app
+      - name: Dispatch pin-dev to the system repo
         env:
           GH_TOKEN: ${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.GITOPS_TOKEN }}
           SERVICE: ${{ github.event.repository.name }}
         run: |
           if [ ! -f .platform-app.yml ]; then
-            echo "::notice::no .platform-app.yml: dev is not pinned automatically (link the repo to its gitops-app with /shared:new-service --app, spec 062)"
+            echo "::notice::no .platform-app.yml: dev is not pinned automatically (link the repo to its system repo with /shared:new-service --app, spec 062)"
             exit 0
           fi
           if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::GITOPS_TOKEN is not set, so dev is not pinned automatically. Create a fine-grained token with Contents read and write on the gitops-app repo, then: gh secret set GITOPS_TOKEN -R $GITHUB_REPOSITORY (spec 062)"
+            echo "::warning::GITOPS_TOKEN is not set, so dev is not pinned automatically. Create a fine-grained token with Contents read and write on the system repo, then: gh secret set GITOPS_TOKEN -R $GITHUB_REPOSITORY (spec 062)"
             exit 0
           fi
           tag="sha-${GITHUB_SHA}"   # spec 078: the full sha is the pin format

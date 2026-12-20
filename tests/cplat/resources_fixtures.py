@@ -136,7 +136,7 @@ def kustomization(g, env, name) -> dict:
 def platform_render_module(name: str = "render_115"):
     """The template's render.py as a module (for its constants)."""
     import importlib.util
-    spec = importlib.util.spec_from_file_location(name, ROOT / "templates" / "gitops-app" / "scripts" / "render.py")
+    spec = importlib.util.spec_from_file_location(name, ROOT / "templates" / "system" / "scripts" / "render.py")
     r = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(r)
     return r
@@ -144,7 +144,7 @@ def platform_render_module(name: str = "render_115"):
 
 def render_50(tmp_path: Path, doc) -> dict[str, str]:
     """Render with the 5.0 renderer (git tag v5.0.0 of this checkout); skips when the tag is not available."""
-    got = subprocess.run(["git", "show", "v5.0.0:templates/gitops-app/scripts/render.py"], cwd=ROOT, capture_output=True, text=True)
+    got = subprocess.run(["git", "show", "v5.0.0:templates/system/scripts/render.py"], cwd=ROOT, capture_output=True, text=True)
     if got.returncode != 0:
         pytest.skip("tag v5.0.0 is not available in this checkout")
     script = tmp_path / "render_v50.py"

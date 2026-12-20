@@ -425,7 +425,7 @@ def test_the_uses_help_names_the_bucket_variables_ac_116_4():  # AC-116.4
 
 # ---------------- AC-116.19: the template's cluster scripts ----------------
 
-T = ROOT / "templates" / "gitops-app"
+T = ROOT / "templates" / "system"
 
 
 def test_bootstrap_waits_for_the_seaweedfs_crd_ac_116_19():  # AC-116.19

@@ -245,7 +245,7 @@ def cmd_from_tag(which: str) -> int:
 
 RENDER_PATHS = ("scripts/cplat/update.py", "scripts/cplat/versions.py", "scripts/upgrade-render-check.py", "tests/e2e/lib/upgrade-system.sh",
                 "scripts/release-check.py", ".github/workflows/e2e-upgrade.yml")
-RENDER_PREFIXES = ("templates/gitops-app/",)
+RENDER_PREFIXES = ("templates/system/",)
 DRILL_PATHS = ("scripts/cplat/upgrade.py", "scripts/cplat/upgradeverify.py", "scripts/cplat/dbbackup.py", "scripts/cplat/backupstate.py",
                "tests/e2e/upgrade-drill.sh")
 DATABASE_ROWS = ("operator cloudnative-pg", "operator plugin-barman-cloud")

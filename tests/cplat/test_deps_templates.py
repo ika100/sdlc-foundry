@@ -53,7 +53,7 @@ def test_the_python_templates_ship_the_same_scripts_and_no_jinja_syntax():  # AC
         assert not any(tok in text for tok in ("{{", "{%", "{#")), f"{name} would be rendered by copier"
 
 
-@pytest.mark.parametrize("template", ["gitops-app"])
+@pytest.mark.parametrize("template", ["system"])
 def test_gitops_app_has_neither_recipe(template):  # AC-095.16
     text = devbox_file(template).read_text()
     assert "deps-findings" not in text and "deps-bump" not in text
@@ -299,10 +299,10 @@ def test_shape_check_rejects_a_template_without_the_script(contract_root):  # AC
 
 @pytest.mark.parametrize("recipe", ["deps-findings", "deps-bump"])
 def test_shape_check_rejects_a_gitops_app_that_defines_a_deps_recipe(contract_root, recipe):  # AC-095.16
-    shapes, entry, tdir = contract_root("gitops-app")
+    shapes, entry, tdir = contract_root("system")
     f = tdir / "devbox.json"
     errs = new_errors(shapes, entry, lambda: f.write_text(f.read_text().replace('"scripts": {', f'"scripts": {{\n      "{recipe}": "echo x",', 1)))
-    assert any(f"gitops-app: devbox.json must not define '{recipe}'" in e for e in errs), errs
+    assert any(f"system: devbox.json must not define '{recipe}'" in e for e in errs), errs
 
 
 # ---------------- prose: build, ship, security ----------------

@@ -1,9 +1,9 @@
-# Copier template: gitops-app
+# Copier template: system repo
 # A product-scoped GitOps repo: one system = a set of components + their per-environment pins
 # (Kustomize + ArgoCD ApplicationSet, env-only overlays dev/staging/prod — ADR-006, ADR-014).
 #
 # Usage:
-#   copier copy <platform-checkout>/templates/gitops-app ./<project> --data project_name=<name>
+#   copier copy <platform-checkout>/templates/system ./<project> --data project_name=<name>
 
 _min_copier_version: "9.0.0"
 
@@ -33,7 +33,7 @@ _exclude:
 _tasks:
   - "git init -q -b main"
   - "devbox install"
-  - "git add -A && git -c user.email=bootstrap@ika100 -c user.name=bootstrap commit -q -m 'chore: bootstrap from gitops-app template'"
+  - "git add -A && git -c user.email=bootstrap@ika100 -c user.name=bootstrap commit -q -m 'chore: bootstrap from system repo template'"
   - "echo 'Bootstrap complete. Run: cd {{ project_name }} && devbox run quality'"
 
 project_name:

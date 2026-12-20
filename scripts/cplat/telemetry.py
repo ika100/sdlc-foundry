@@ -1,7 +1,7 @@
 """Live OpenTelemetry export of a Claude Code session's usage (spec 101, design.md).
 
 `session_env(repo, run_id, kind)` decides the environment of one `claude -p` session: explicit endpoint
-(CPLAT_OTLP_ENDPOINT, then `telemetry.endpoint` in the settings files), else the gitops-app's lgtm addon through a
+(CPLAT_OTLP_ENDPOINT, then `telemetry.endpoint` in the settings files), else the system repo's lgtm addon through a
 `kubectl port-forward` on a configured context (`telemetry.context` or CPLAT_KUBE_CONTEXT). Nothing found: nothing changes.
 Only local endpoints export unless `telemetry.allow_remote` / CPLAT_OTLP_ALLOW_REMOTE=1. Content logging is forced off.
 `session(...)` wraps it for a caller: starts and stops the forward, prints at most one warning, never raises.
@@ -152,7 +152,7 @@ def _has_lgtm(doc: dict | None) -> bool:
 
 
 def has_addon(repo: Path) -> bool:
-    """The repo is a gitops-app with an environment whose `observability.ui` is lgtm, or `.platform-app.yml` names one that has (read through gh)."""
+    """The repo is a system repo with an environment whose `observability.ui` is lgtm, or `.platform-app.yml` names one that has (read through gh)."""
     apps = repo / "applications"
     if apps.is_dir():
         for f in sorted(apps.glob("*/system.yaml")):

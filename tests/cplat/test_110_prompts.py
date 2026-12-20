@@ -85,7 +85,8 @@ def test_the_planner_template_names_the_rules_part_before_the_timeouts_ac_110_11
     text = PLANNER.read_text()
     heading = re.search(r"^## Contract$", text, re.M)
     assert heading, "the planner template has no `## Contract` heading line"
-    template = text[heading.start():text.index("## gitops-app PR")]
+    # interface: the planner prompt ends its template at this heading
+    template = text[heading.start():text.index("## System repo PR")]
     expected = ["Rules", "Errors", "Timeouts"]
     assert re.findall(r"^###\s+(\w+)", template, re.M) == expected
 

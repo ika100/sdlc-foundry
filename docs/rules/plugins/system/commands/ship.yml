@@ -56,9 +56,9 @@ rules:
     class: practice
     source: "#1210"
   - id: R13
-    text: "The shape must be `gitops-app`."
+    text: "The shape must be `system`."
     class: retired
     retired: 2026-11-10
-    reason: system ship start refuses a repo whose shape is not gitops-app
+    reason: system ship start refuses a repo whose shape is not system
     enforced_by: cplat system ship
     benchmark_runs: [20261110T000411Z-cc03e09e, 20261110T000533Z-a616f78e]

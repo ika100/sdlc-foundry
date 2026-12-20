@@ -146,7 +146,7 @@ class World:
 
 
 def make_world(tmp_path: Path, monkeypatch, doc: dict) -> World:
-    """A committed gitops-app checkout (main) with a bare `origin` and `gh` replaced by a script that records its arguments."""
+    """A committed system repo checkout (main) with a bare `origin` and `gh` replaced by a script that records its arguments."""
     repo = tmp_path / "gitops"
     repo.mkdir()
     make_repo(repo, doc)

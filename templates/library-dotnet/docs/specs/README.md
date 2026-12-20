@@ -4,7 +4,7 @@ Every feature of this repo is described, planned, built and verified from one fo
 
 | File | Holds | Written by |
 |---|---|---|
-| `spec.md` | **What**: problem, stories, acceptance criteria `AC-<NNN>.<n>` (Given / when / then), non-goals, open questions, changelog | `/component:spec` (a system spec in a gitops-app repo: `/system:spec`) |
+| `spec.md` | **What**: problem, stories, acceptance criteria `AC-<NNN>.<n>` (Given / when / then), non-goals, open questions, changelog | `/component:spec` (a system spec in a system repo: `/system:spec`) |
 | `design.md` | **How**, when needed: decisions and the contract (API, events, errors) | `/component:plan` |
 | `plan.md` | **Tasks**: files, dependencies, and the criteria each task covers | `/component:plan` (system plans: `docs/plan/<id>.md`, `/system:plan`) |
 | `verification.md` | **Evidence**: each criterion met or not, with its test and code | `/component:build`, `/component:verify` |

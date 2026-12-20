@@ -239,7 +239,7 @@ def product_link(product: Path) -> dict:
     import appship_state
     pst = appship_state.load_state(product)
     if not pst:
-        raise PlatformError(f"no product ship run in {product}", hint="start it in the gitops-app repo: /system:ship <spec>")
+        raise PlatformError(f"no product ship run in {product}", hint="start it in the system repo: /system:ship <spec>")
     link = {"dir": str(product), "run_id": pst.get("run_id"), "context": pst.get("context")}
     if pst.get("joint"):                       # spec 144: the system ship lands dev in one PR
         link.update(joint=True, spec=pst.get("spec"))
@@ -385,7 +385,7 @@ def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, pro
     if refusal:
         raise PlatformError(refusal[0], hint=refusal[1])
     if shape != "platform" and not _app_mode(repo) and missing_gitops_token(repo):
-        raise PlatformError("this repo is linked to a gitops-app, but the secret GITOPS_TOKEN is not set: dev would never "
+        raise PlatformError("this repo is linked to a system repo, but the secret GITOPS_TOKEN is not set: dev would never "
                             "be pinned (spec 077)", hint=GITOPS_TOKEN_FIX.format(slug=service_slug(repo)))
     merged = merged_run(repo, sp.id) if sp.status == "done" else None
     if merged:
@@ -466,7 +466,7 @@ def on_branch(repo: Path, branch: str) -> str:
     return f"branch: {how} {branch}"
 
 
-GITOPS_TOKEN_FIX = ("create a fine-grained token with Contents read and write on the gitops-app repo, then: "
+GITOPS_TOKEN_FIX = ("create a fine-grained token with Contents read and write on the system repo, then: "
                     "gh secret set GITOPS_TOKEN -R {slug}")
 
 
@@ -488,7 +488,7 @@ def secret_names(repo: Path) -> set[str] | None:
 
 def _app_mode(repo: Path) -> bool:
     import doctor_app
-    return bool(gitops_apps(repo)) and doctor_app.app_mode(repo)
+    return bool(deploy_targets(repo)) and doctor_app.app_mode(repo)
 
 
 def _app_refusal(repo: Path) -> tuple[str, str] | None:
@@ -503,7 +503,7 @@ def _app_refusal(repo: Path) -> tuple[str, str] | None:
 def missing_gitops_token(repo: Path) -> bool:
     """True only when the repo is linked, its secrets could be read, and neither the repo nor its organization has a
     GITOPS_TOKEN for it (unknown → False)."""
-    if not gitops_apps(repo):
+    if not deploy_targets(repo):
         return False
     names = secret_names(repo)
     return names is not None and "GITOPS_TOKEN" not in names
@@ -2204,6 +2204,20 @@ def gitops_apps(repo: Path) -> list[str]:
     return re.findall(r"^\s*-\s*([^\s#]+/[^\s#]+)", f.read_text(), re.M) if f.is_file() else []
 
 
+def deploy_targets(repo: Path, shape: str | None = None) -> list[str]:
+    """Spec 248: the system repos a push of `repo` is deployed to. `.platform-app.yml` says which system the component belongs to;
+    the shape says whether it deploys: a non-deployable shape (a library) has no target. An unresolvable shape keeps its links."""
+    import shapecmd
+    try:
+        shape = shape or shapecmd.resolve(repo)
+        entry = core.registry.get(shape) if shape else None
+    except Exception:  # noqa: BLE001  (an unreadable or unknown shape keeps the links)
+        entry = None
+    if entry is not None and entry["library"]:
+        return []
+    return gitops_apps(repo)
+
+
 def service_name(repo: Path) -> str:
     url = run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).stdout.strip()
     found = core.parse_remote(url)             # any GitHub host (#1358)
@@ -2232,7 +2246,7 @@ def _smoke_state(repo: Path, st: dict, result: smoke.SmokeResult, row: str, file
 
 def _smoke_finish(repo: Path, st: dict, result: smoke.SmokeResult, lines: list[str], apps: list[str] | None = None,
                   svc: str | None = None, context: str | None = None, interval: float = 20) -> tuple[bool, list[str]]:
-    """Record the smoke result, then end the deploy: after green or not run staging is promoted when the gitops-app asks for it
+    """Record the smoke result, then end the deploy: after green or not run staging is promoted when the system repo asks for it
     (spec 093) and the run is done; escalated (cause code) when red."""
     lines = [*lines, *([] if result.skip and result.lines()[0] in lines else result.lines())]
     if result.outcome == "not-run" and not result.skip:
@@ -2312,7 +2326,7 @@ def _smoke_step(repo: Path, st: dict, apps: list[str], svc: str, lines: list[str
 
 
 def dev_namespace(repo: Path, apps: list[str], svc: str) -> str:
-    """The namespace dev runs in: `<gitops-app dir>-dev` of the app that lists the service (fallback `<service>-dev`)."""
+    """The namespace dev runs in: `<system repo dir>-dev` of the app that lists the service (fallback `<service>-dev`)."""
     try:
         me = service_slug(repo)
         for slug in apps:
@@ -2330,7 +2344,7 @@ def dev_namespace(repo: Path, apps: list[str], svc: str) -> str:
 
 def deploy(repo: Path, timeout: float, interval: float, context: str | None,
            queue_timeout: float = QUEUE_TIMEOUT, base_url: str | None = None) -> tuple[bool, list[str]]:
-    """Wait for each gitops-app's pin PR for the merge commit (spec 062) to merge, watching the service's main CI and
+    """Wait for each system repo's pin PR for the merge commit (spec 062) to merge, watching the service's main CI and
     the pin-dev run so a red or missing one fails at once (spec 077); then for Argo to run that build; then merge the
     after-release gitops PRs and wait for every app they name (spec 076)."""
     import shapecmd
@@ -2345,7 +2359,7 @@ def deploy(repo: Path, timeout: float, interval: float, context: str | None,
         return _done(repo, st, ["not deployable (platform): nothing to deploy", "Smoke (dev): not deployable",
                                 "Promotion (staging): not deployable"])
     context = context or (st.get("product") or {}).get("context")
-    context = smoke.env_context_for(repo, gitops_apps(repo), service_name(repo), "dev", context) or context  # spec 201
+    context = smoke.env_context_for(repo, deploy_targets(repo), service_name(repo), "dev", context) or context  # spec 201
     if not context and (recorded := (st.get("context") or {}).get("name")):
         context = recorded
         say(f"kube context: {context} (recorded at the hand-off)")
@@ -2358,10 +2372,10 @@ def deploy(repo: Path, timeout: float, interval: float, context: str | None,
         return True, ["already done"]
     if not shapecmd.route(repo)["deployable"]:
         return _smoke_not_run(repo, st, "not deployable (library)", ["not deployable (library): nothing to deploy"])
-    apps = gitops_apps(repo)
+    apps = deploy_targets(repo)
     if not apps:
-        return _smoke_not_run(repo, st, "the repo is not linked to a gitops-app",
-                              ["no .platform-app.yml: this repo is not linked to a gitops-app, so dev is not pinned "
+        return _smoke_not_run(repo, st, "the repo is not linked to a system repo",
+                              ["no .platform-app.yml: this repo is not linked to a system repo, so dev is not pinned "
                                "automatically; compose it with /component:add and link it (spec 062)"])
     if (st.get("product") or {}).get("joint"):  # spec 144: the system ship pins, lands and smokes dev
         import appship_joint
@@ -2424,7 +2438,7 @@ def deploy(repo: Path, timeout: float, interval: float, context: str | None,
         if now() - begin > timeout:
             raise PlatformError(f"no merged pin PR {branch} after {int(timeout)}s in: {', '.join(pending)}",
                                 hint="check the service's CI on main (docker-publish, pin-dev: is GITOPS_TOKEN set?) "
-                                     "and the gitops-app's pin-dev workflow")
+                                     "and the system repo's pin-dev workflow")
         sleep(interval)
     images = {f"sha-{sha}", f"sha-{short}"}
     if context:
@@ -2491,7 +2505,7 @@ def newer_green(repo: Path, st: dict, sha: str, limit: int = 10) -> str | None:
 
 
 def pin_run(repo: Path, app: str, svc: str, sha: str) -> str | None:
-    """The gitops-app's pin-dev run for this build, found by its run name (`pin-dev <service> <tag>`, spec 077)."""
+    """The system repo's pin-dev run for this build, found by its run name (`pin-dev <service> <tag>`, spec 077)."""
     out = gh(["run", "list", "-R", app, "--workflow", "pin-dev", "--limit", "30", "--json", "databaseId,displayTitle"],
              cwd=repo, check=False)
     try:
@@ -2569,7 +2583,7 @@ def _healthy(context: str, want: dict[str, dict], timeout: float, interval: floa
         health = argo_health(context, app, timeout, interval, **need)
         lines.append(f"Argo CD {app}: {health}")
         if health != "Synced/Healthy":
-            raise PlatformError(f"{app} is {health}", hint=f"/system:status --context {context} in the gitops-app repo; escalate")
+            raise PlatformError(f"{app} is {health}", hint=f"/system:status --context {context} in the system repo; escalate")
     return lines
 
 
@@ -2980,7 +2994,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("--answer", default=None, help="with --detach: the answer the headless session gets to the escalated question")
     p.add_argument("--context", default=None, help="with --detach: the kube context the headless run's deploy uses (spec 203)")
     p.add_argument("--system-dir", default=os.environ.get("CPLAT_SYSTEM_DIR") or None,
-                   help="the gitops-app clone of the system ship this run belongs to (/system:ship only, spec 097; "
+                   help="the system repo clone of the system ship this run belongs to (/system:ship only, spec 097; "
                         "default $CPLAT_SYSTEM_DIR, which the system ship sets for the repo's session, spec 155)")
     p.add_argument("--budget", action="append", default=[], metavar="KEY=VALUE",
                    help="replace a limit of the run's budget: minutes, invocations, reruns, cost (a number or off; spec 102)")
@@ -3012,7 +3026,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("--interval", type=float, default=20)
     p.add_argument("--queue-timeout", type=float, default=QUEUE_TIMEOUT)
     p.add_argument("--context", help="kube context: also wait for Argo CD to report <service>-dev Synced/Healthy")
-    p.add_argument("--base-url", default=None, help="run the smoke tests against this URL instead of the gitops-app's dev URL")
+    p.add_argument("--base-url", default=None, help="run the smoke tests against this URL instead of the system repo's dev URL")
     p = sub.add_parser("wait", help="block until the ship run of a clone reaches a phase or ends (spec 143)")
     p.add_argument("--repo", dest="wait_repo", default=None, help="the clone whose ship run to wait for (default: this one)")
     p.add_argument("--phase", choices=PHASES, default=None, help="this phase or a later one (default: done)")

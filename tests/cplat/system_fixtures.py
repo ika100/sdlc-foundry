@@ -1,6 +1,6 @@
 """Shared helpers of the spec 114 acceptance tests (not a test module, never collected).
 
-Contract: docs/specs/114-.../design.md. Builds 5.0 gitops-app checkouts by hand: `applications/<system>/system.yaml` plus the
+Contract: docs/specs/114-.../design.md. Builds 5.0 system repo checkouts by hand: `applications/<system>/system.yaml` plus the
 image pins; and the same system in its 4.7 files (app.yaml + services.yaml) for the byte-identity comparisons. The 5.0 modules
 (`apilist`, `migrate5`, ...) do not exist before the feature, so tests import them inside the test (`mod("migrate5")`): a
 missing module fails the test and never breaks collection.
@@ -17,9 +17,9 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-RENDER5 = ROOT / "templates" / "gitops-app" / "scripts" / "render.py"
+RENDER5 = ROOT / "templates" / "system" / "scripts" / "render.py"
 RENDER4 = ROOT / "scripts" / "cplat" / "assets" / "render_v4.py"
-PIN5 = ROOT / "templates" / "gitops-app" / "scripts" / "pin.py"
+PIN5 = ROOT / "templates" / "system" / "scripts" / "pin.py"
 NOT_MIGRATED = "not migrated to 5.0: run `cplat platform update --migrate`"
 SHA = "0123456789abcdef0123456789abcdef01234567"
 ALLOWED_TOP = "system, owner, environments, components, apis, resources, gateway, secretStore, registries, autonomy"  # spec 124
@@ -257,15 +257,15 @@ def stamp(repo: Path, platform: str, shape: str) -> None:
 
 
 def build_old_gitops(root: Path, comments: bool = True) -> Path:
-    """A real 4.x gitops-app repo: the pre-5.0 template rendered with copier, FULL4 as its app.yaml + services.yaml, rendered by
+    """A real 4.x system repo: the pre-5.0 template rendered with copier, FULL4 as its app.yaml + services.yaml, rendered by
     its own 4.7 render.py, stamped 4.7.0, one plugin entry of its own, committed."""
     import json
-    src = archive_4x(["templates/gitops-app"], root / "tpl")
-    repo = copier_render(src / "templates" / "gitops-app", root / "shop-gitops", project_name="shop-gitops", app_name="shop", github_org="acme")
+    src = archive_4x(["templates/system"], root / "tpl")
+    repo = copier_render(src / "templates" / "system", root / "shop-gitops", project_name="shop-gitops", app_name="shop", github_org="acme")
     write_old(repo, pins=PINS, comments=comments)
     done = subprocess.run([sys.executable, "scripts/render.py"], cwd=repo, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
-    stamp(repo, "4.7.0", "gitops-app")
+    stamp(repo, "4.7.0", "system")
     settings = repo / ".claude" / "settings.json"
     d = json.loads(settings.read_text())
     d["enabledPlugins"][OTHER_PLUGIN] = True

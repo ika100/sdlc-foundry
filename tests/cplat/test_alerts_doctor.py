@@ -1,4 +1,4 @@
-"""Spec 092: `cplat platform doctor` warns when a gitops-app with observability in an environment and service repos has no ALERTS_TOKEN secret (AC-092.25).
+"""Spec 092: `cplat platform doctor` warns when a system repo with observability in an environment and service repos has no ALERTS_TOKEN secret (AC-092.25).
 `ship.gh` is replaced; no GitHub call is made."""
 import json
 import subprocess
@@ -11,7 +11,7 @@ import ship
 from model_fixtures import system_doc
 
 SLUG = "acme/shop-gitops"
-GITOPS_SHAPE = "_src_path: gh:ika100/sdlc-foundry/templates/gitops-app\n"
+GITOPS_SHAPE = "_src_path: gh:ika100/sdlc-foundry/templates/system\n"
 
 
 def make_repo(tmp_path, *, addon="default", services=None, shape=GITOPS_SHAPE):
@@ -43,7 +43,7 @@ def secrets(monkeypatch, names):
 
 
 def test_a_missing_alerts_token_is_a_warning_with_the_fix(tmp_path, monkeypatch):
-    """AC-092.25: WARN naming the secret, saying issues land in the gitops-app repo, and giving the command that sets it."""
+    """AC-092.25: WARN naming the secret, saying issues land in the system repo, and giving the command that sets it."""
     r = make_repo(tmp_path)
     secrets(monkeypatch, ["GITOPS_TOKEN"])
     (c,) = doctor.check_alerts_token(r)

@@ -32,7 +32,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 3. **Add service-specific instrumentation.**
    - Domain counters / histograms beyond the generic `REQUEST_*` (e.g. `payments_processed_total`).
    - Structured-log fields useful for this service.
-   - Alert rules go in the system repo's `system.yaml` per environment (`observability.rules`; `ServiceDown` is built in), so that the alert poll evaluates them. **Hard rule:** never create `k8s/` or manifests in this repo, because the gitops-app repo owns the cluster state (ADR-017).
+   - Alert rules go in the system repo's `system.yaml` per environment (`observability.rules`; `ServiceDown` is built in), so that the alert poll evaluates them. **Hard rule:** never create `k8s/` or manifests in this repo, because the system repo owns the cluster state (ADR-017).
    - If the service is async / has background workers, instrument those paths.
 
 4. **Update `docs/env-vars.md`** if you introduce new observability env vars.

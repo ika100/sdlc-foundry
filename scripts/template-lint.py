@@ -128,7 +128,7 @@ def steps(template: str, rendered: Path) -> list[Step] | None:
         return found + [Step(["npx", "-y", PNPM, "lint"], parse_eslint)]
     if template in ("service-dotnet", "library-dotnet"):
         return [Step(["dotnet", "format", "--verify-no-changes", "--severity", "warn"], parse_dotnet_format)]
-    if template in ("gitops-app", "cluster-gitops"):
+    if template in ("system", "cluster-gitops"):
         return None
     raise SystemExit(f"template lint: unknown template {template}")
 
@@ -206,7 +206,7 @@ def render_data(template: str) -> list[str]:
         data["description"] = "Smoke test"
     elif template in ("web-nextjs", "service-typescript", "library-typescript", "service-dotnet", "library-dotnet"):
         data["description"] = "Smoke test"
-    elif template == "gitops-app":
+    elif template == "system":
         data.update(app_name="lint", description="Smoke test")
     elif template == "cluster-gitops":
         data["description"] = "Smoke test"

@@ -31,7 +31,7 @@ from pathlib import Path
 
 root = Path(sys.argv[1])
 found = {}
-for rel in ("templates/gitops-app/scripts/render.py", "scripts/cplat/addon.py"):
+for rel in ("templates/system/scripts/render.py", "scripts/cplat/addon.py"):
     path = root / rel
     if not path.is_file():
         continue

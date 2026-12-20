@@ -14,8 +14,8 @@
    "release": false,
    "files": [
     "docs/CHANGELOG.md",
-    "templates/gitops-app/.github/workflows/pin-dev.yml",
-    "templates/gitops-app/.github/workflows/pin-staging.yml",
+    "templates/system/.github/workflows/pin-dev.yml",
+    "templates/system/.github/workflows/pin-staging.yml",
     "tests/cplat/test_gitops.py"
    ]
   },
@@ -143,9 +143,9 @@
     ".github/workflows/e2e.yml",
     ".github/workflows/pages.yml",
     ".github/workflows/release-guard.yml",
-    "templates/gitops-app/.github/workflows/pin-dev.yml",
-    "templates/gitops-app/.github/workflows/pin-staging.yml",
-    "templates/gitops-app/.github/workflows/specs.yml",
+    "templates/system/.github/workflows/pin-dev.yml",
+    "templates/system/.github/workflows/pin-staging.yml",
+    "templates/system/.github/workflows/specs.yml",
     "templates/library-python/.github/workflows/specs.yml",
     "templates/service-go/.github/workflows/specs.yml",
     "templates/service-java/.github/workflows/specs.yml",
@@ -171,7 +171,7 @@
     "docs/adr/072-a-generated-credential-is-written-once-by-a-create-only-job.md",
     "docs/console.md",
     "docs/unattended-delivery.md",
-    "templates/gitops-app/CLAUDE.md.jinja"
+    "templates/system/CLAUDE.md.jinja"
    ]
   },
   {
@@ -194,8 +194,8 @@
    "files": [
     "docs/CHANGELOG.md",
     "templates/cluster-gitops/scripts/system_render.py",
-    "templates/gitops-app/scripts/render.py",
-    "templates/gitops-app/scripts/upgrade-check.py",
+    "templates/system/scripts/render.py",
+    "templates/system/scripts/upgrade-check.py",
     "tests/cplat/test_broker_119.py",
     "tests/cplat/test_cache_118.py",
     "tests/cplat/test_credentials_scan.py",
@@ -240,9 +240,9 @@
     "templates/cluster-gitops/scripts/gate.sh",
     "templates/cluster-gitops/scripts/render.py",
     "templates/cluster-gitops/scripts/system_render.py",
-    "templates/gitops-app/devbox.json",
-    "templates/gitops-app/scripts/gate.sh",
-    "templates/gitops-app/scripts/render.py",
+    "templates/system/devbox.json",
+    "templates/system/scripts/gate.sh",
+    "templates/system/scripts/render.py",
     "templates/library-python/devbox.json",
     "templates/library-python/scripts/gate.sh",
     "templates/service-go/devbox.json.jinja",
@@ -336,7 +336,7 @@
     "scripts/check-pins.py",
     "scripts/cplat/update.py",
     "templates/cluster-gitops/scripts/system_render.py",
-    "templates/gitops-app/scripts/render.py",
+    "templates/system/scripts/render.py",
     "tests/cplat/broker_fixtures.py",
     "tests/cplat/cache_fixtures.py",
     "tests/cplat/credentials_fixtures.py",
@@ -438,7 +438,7 @@
    "files": [
     "docs/CHANGELOG.md",
     "templates/cluster-gitops/scripts/system_render.py",
-    "templates/gitops-app/scripts/render.py",
+    "templates/system/scripts/render.py",
     "tests/cplat/broker_fixtures.py",
     "tests/cplat/cache_fixtures.py",
     "tests/cplat/scale_fixtures.py",

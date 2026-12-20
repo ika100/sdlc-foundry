@@ -1,6 +1,6 @@
 """Spec 209 acceptance tests: inline scripts run through uv-script.sh, so a new worktree adds no uv script environment.
 
-Seams (design.md): `scripts/uv-script.sh` (source `templates/gitops-app/scripts/`, synced copies in `templates/cluster-gitops/scripts/`
+Seams (design.md): `scripts/uv-script.sh` (source `templates/system/scripts/`, synced copies in `templates/cluster-gitops/scripts/`
 and `scripts/`), `uvscript.script_cmd()`, the recipes in the three devbox.json files, the launcher `plugins/shared/bin/cplat`.
 Script environments are the entries of `$UV_CACHE_DIR/environments-v2/`. Every run uses a tmp `UV_CACHE_DIR`, real `git worktree add`
 and a hand-made local wheel as the script's dependency, so nothing touches the developer's cache or the network.
@@ -19,7 +19,7 @@ import core
 import update
 
 ROOT = core.PLATFORM_ROOT
-APP = ROOT / "templates" / "gitops-app"
+APP = ROOT / "templates" / "system"
 CLUSTER = ROOT / "templates" / "cluster-gitops"
 HELPER_COPIES = [APP / "scripts" / "uv-script.sh", CLUSTER / "scripts" / "uv-script.sh", ROOT / "scripts" / "uv-script.sh"]
 LAUNCHER = ROOT / "plugins" / "shared" / "bin" / "cplat"
@@ -267,7 +267,7 @@ APP_RECIPES = ["render", "render-check", "service-crds", "plan-check", "pin", "u
 CLUSTER_RECIPES = ["render", "render-check", "check", "test-fast"]
 
 
-# ---------------- AC-209.2: the gitops-app and cluster-gitops recipes ----------------
+# ---------------- AC-209.2: the system repo and cluster-gitops recipes ----------------
 
 def test_gitops_app_recipes_in_new_worktrees_add_no_script_environment_ac_209_2(world):  # AC-209.2
     assert_recipes_add_nothing_in_worktrees(world, APP / "devbox.json", APP_RECIPES, APP)
@@ -277,7 +277,7 @@ def test_cluster_gitops_recipes_in_new_worktrees_add_no_script_environment_ac_20
     assert_recipes_add_nothing_in_worktrees(world, CLUSTER / "devbox.json", CLUSTER_RECIPES, CLUSTER)
 
 
-@pytest.mark.parametrize("template", [APP, CLUSTER], ids=["gitops-app", "cluster-gitops"])
+@pytest.mark.parametrize("template", [APP, CLUSTER], ids=["system", "cluster-gitops"])
 def test_no_template_recipe_or_script_starts_an_inline_script_with_uv_run_ac_209_2(template):  # AC-209.2
     leaks = {k: bare_uv_runs(v) for k, v in recipes(template / "devbox.json").items() if bare_uv_runs(v)}
     for sh in (template / "scripts").glob("*.sh"):
@@ -329,7 +329,7 @@ def previous_release_devbox(template: Path) -> dict:
     return old
 
 
-@pytest.mark.parametrize("template", [APP, CLUSTER], ids=["gitops-app", "cluster-gitops"])
+@pytest.mark.parametrize("template", [APP, CLUSTER], ids=["system", "cluster-gitops"])
 def test_update_from_the_previous_release_replaces_no_recipe_and_brings_the_helper_ac_209_4(template):  # AC-209.4
     new = json.loads((template / "devbox.json").read_text())
     old = previous_release_devbox(template)

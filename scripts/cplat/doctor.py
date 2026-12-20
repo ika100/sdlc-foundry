@@ -120,15 +120,21 @@ def check_kube_envs(repo: Path) -> list[dict]:
     """One `kube:<env>` row per environment of the system in `repo`: the context `status` would use (spec 122, AC-122.41).
 
     That is CPLAT_KUBE_CONTEXT or `kube_context:` of the settings files, else the current context; ok when kubectl knows it."""
-    if not shutil.which("kubectl"):
-        return []
     try:
         import gitops
         import model
-        envs = [e.name for e in model.load_dir(gitops.find_app(repo, None)).environments]
+        loaded = model.load_dir(gitops.find_app(repo, None))
+    except Exception:  # noqa: BLE001  (not a system repo: nothing to report)
+        loaded = None
+    if loaded is not None and loaded.components and not loaded.deploys:   # spec 248 (AC-248.3): one row, no cluster rows
+        return [check(OK, "deploy", f"nothing to deploy: {loaded.system} has only libraries")]
+    if not shutil.which("kubectl"):
+        return []
+    try:
+        envs = [e.name for e in loaded.environments]
         ctx = settings.kube_context(repo)[0] or run(["kubectl", "config", "current-context"], check=False).stdout.strip()
         known = _contexts() if ctx else set()
-    except Exception:  # noqa: BLE001  (not a gitops-app repo, or an unreadable settings file: nothing to report)
+    except Exception:  # noqa: BLE001  (not a system repo, or an unreadable settings file: nothing to report)
         return []
     out = []
     for env in envs:
@@ -660,7 +666,7 @@ def _models(repo: Path) -> list:
 
 
 def check_addons(repo: Path) -> list[dict]:
-    """A gitops-app repo that declares the lgtm dev stack needs its cluster-side parts in the cluster the user is pointed at.
+    """A system repo that declares the lgtm dev stack needs its cluster-side parts in the cluster the user is pointed at.
 
     The database operator is `check_operators`' row.
     """
@@ -679,7 +685,7 @@ def check_addons(repo: Path) -> list[dict]:
 def _operators() -> dict:
     """OPERATORS of the platform's render.py (the expected operator versions)."""
     import importlib.util
-    path = PLATFORM_ROOT / "templates" / "gitops-app" / "scripts" / "render.py"
+    path = PLATFORM_ROOT / "templates" / "system" / "scripts" / "render.py"
     spec = importlib.util.spec_from_file_location("cplat_doctor_render", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -722,7 +728,7 @@ def _property_operators_answer(repo: Path) -> str:
 def _lgtm_operator() -> dict:
     """LGTM is not a chart: its row is the pinned image of the `lgtm` Deployment (selector `app=lgtm`)."""
     import importlib.util
-    path = PLATFORM_ROOT / "templates" / "gitops-app" / "scripts" / "render.py"
+    path = PLATFORM_ROOT / "templates" / "system" / "scripts" / "render.py"
     spec = importlib.util.spec_from_file_location("cplat_doctor_render", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -740,7 +746,7 @@ def _lgtm_entry(image: str | None) -> dict | None:
 def _nats_expected() -> tuple[str, dict]:
     """NATS_CHART's chart version and NATS_IMAGES of the platform's render.py."""
     import importlib.util
-    path = PLATFORM_ROOT / "templates" / "gitops-app" / "scripts" / "render.py"
+    path = PLATFORM_ROOT / "templates" / "system" / "scripts" / "render.py"
     spec = importlib.util.spec_from_file_location("cplat_doctor_render", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -1017,14 +1023,49 @@ def check_policies(repo: Path) -> list[dict]:
 
 
 def check_gitops_token(repo: Path) -> list[dict]:
-    """Spec 077: a repo linked to a gitops-app needs GITOPS_TOKEN, or dev is never pinned."""
+    """Spec 077: a repo linked to a system repo needs GITOPS_TOKEN, or dev is never pinned."""
     import ship
     if not (repo / ".platform-app.yml").is_file() or not shutil.which("gh"):
         return []
+    try:
+        if not shapecmd.route(repo)["deployable"]:   # spec 248 (AC-248.4): a library deploys nowhere, needs no token
+            return []
+    except Exception:  # noqa: BLE001  (an unresolvable shape keeps its links)
+        pass
     if ship.missing_gitops_token(repo):
         return [check(FAIL, "secret GITOPS_TOKEN", "not set: merges build images but dev is never pinned",
                       ship.GITOPS_TOKEN_FIX.format(slug=ship.service_slug(repo)))]
     return [check(OK, "secret GITOPS_TOKEN", "set (or not readable with this token)")]
+
+
+def check_system_listing(repo: Path) -> list[dict]:
+    """Spec 248 (AC-248.7): a component repo is listed in the system repo its `.platform-app.yml` names. Warns only."""
+    import ship
+    import systemrepo
+    name = "system listing"
+    try:
+        shape = shapecmd.resolve(repo)
+    except Exception:  # noqa: BLE001
+        return []
+    if not shape or shape in ("system", "cluster-gitops", "platform") or not shutil.which("gh"):
+        return []
+    found = origin_of(repo)
+    if not found:
+        return []
+    owner, comp = found[1].split("/", 1)
+    links = ship.gitops_apps(repo)
+    if not links:
+        return [check(WARN, name, f"{comp} belongs to no system (no .platform-app.yml)", f"/component:add {comp} --system {owner}/<system repo>")]
+    out = []
+    for slug in links:
+        try:
+            listed = systemrepo.lists(systemrepo.read(slug), found[1])
+        except core.PlatformError as e:
+            out.append(check(OK, name, f"not checked: {e}"))
+            continue
+        out.append(check(OK, name, f"listed in {slug}") if listed else
+                   check(WARN, name, f"{comp} is not listed in {slug}", f"/component:add {comp} --system {slug}"))
+    return out
 
 
 SERVICE_REPOS_TOKEN_FIX = ("create a fine-grained token with Contents: read on every component repo in system.yaml, then: "
@@ -1032,7 +1073,7 @@ SERVICE_REPOS_TOKEN_FIX = ("create a fine-grained token with Contents: read on e
 
 
 def check_service_repos_token(repo: Path) -> list[dict]:
-    """Spec 098: a gitops-app needs SERVICE_REPOS_READ_TOKEN to check PRs that carry a Service-ref marker. Warns only."""
+    """Spec 098: a system repo needs SERVICE_REPOS_READ_TOKEN to check PRs that carry a Service-ref marker. Warns only."""
     import secret_needs
     import ship
     name = "secret SERVICE_REPOS_READ_TOKEN"
@@ -1227,7 +1268,7 @@ def _all_checks(repo: Path, contexts: dict[str, str] | None = None) -> list[dict
     import gates
     import notify_config
     return [*check_tools(), *check_gh(), *check_docker(), *check_kube(), *check_kube_envs(repo), *plugin_rows(repo), *check_platform_source(), *check_session(Path.cwd()), *check_migration(repo), *(check_repo(repo, contexts) if contexts else check_repo(repo)),
-            *gates.check_gates(repo), *doctor_app.check_app(repo), *check_gitops_token(repo), *doctor_packages.check_packages_token(repo),
+            *gates.check_gates(repo), *doctor_app.check_app(repo), *check_gitops_token(repo), *check_system_listing(repo), *doctor_packages.check_packages_token(repo),
             *check_service_repos_token(repo), *check_alerts_token(repo), *check_ci_runner(repo), check_run_store(), *check_retro_schedule(), *notify_config.doctor_checks()]
 
 

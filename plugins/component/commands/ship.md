@@ -13,7 +13,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 One `cplat` call per Bash invocation, output read whole (no `grep`, `head` or `tail`). First `cplat component ship start <spec> --detach [--no-merge] [--full] [--take-over]` (a unit: `cplat component ship start <spec> --unit <unit>`; `--here`: neither flag); print it verbatim: its `shape:` line names the shape and agents (a unit: its rules), so no `cplat shape` call or unit-mode.md is needed.
 
 - A `headless: pid` line → read `${CLAUDE_PLUGIN_ROOT}/references/ship-handoff.md` and follow it; only Finish and Escalate here apply, because the headless session does every phase.
-- `unsupported` or no shape → stop (gitops-app repos use `/system:ship`).
+- `unsupported` or no shape → stop (system repos use `/system:ship`).
 - A shape error that names `.platform-settings.yml` → stop and show it; never ask for the shape. Since the user fixes it, a guess hides it.
 - When `ship start` refuses, show its hint and stop; `--take-over` is the user's call, since it takes over another branch's claim.
 **The Stop hook holds the session until the run is finished**; a stop during a background `cplat` wait of yours is let through, so always stop there: its exit code and output (notification or start lines) decide the next step as the phase says. Two stops without a commit or phase change escalate, so commit each task. Subagents report by notification: start independent ones in one message, then wait; never poll or do their work yourself, because both cost turns.

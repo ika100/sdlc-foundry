@@ -16,7 +16,7 @@ import ship
 from test_155_repo_sessions import running, started_api, w  # noqa: F401  (fixture)
 from test_appship_097 import GITOPS
 
-PLAN = [(GITOPS, "gitops-app", [], ["AC-012.1"], False),
+PLAN = [(GITOPS, "system", [], ["AC-012.1"], False),
         ("shop-api", "service-java", ["shop-lib"], ["AC-012.1"], False),
         ("shop-lib", "library-java", [], ["AC-012.3"], False)]
 
@@ -87,7 +87,7 @@ def test_the_preflight_can_be_skipped(w, setup, monkeypatch, how):
 
 
 def test_a_clone_naming_a_github_packages_registry_consumes_private_packages(w, setup):
-    w.set_plan([(GITOPS, "gitops-app", [], ["AC-012.1"], False), ("shop-api", "service-python", [], ["AC-012.1"], False)])
+    w.set_plan([(GITOPS, "system", [], ["AC-012.1"], False), ("shop-api", "service-python", [], ["AC-012.1"], False)])
     clone = w.gitops.parent / "shop-api"
     clone.mkdir(exist_ok=True)
     (clone / ".npmrc").write_text("@acme:registry=https://npm.pkg.github.com\n")
@@ -108,7 +108,7 @@ def test_a_refused_component_ship_start_escalates_with_its_reason_at_once(w, mon
     import appship_sched
     started_api(w)
     clone = w.clone("shop-api")
-    appship_proc.record_refusal(clone, "this repo is linked to a gitops-app, but the secret GITOPS_TOKEN is not set",
+    appship_proc.record_refusal(clone, "this repo is linked to a system repo, but the secret GITOPS_TOKEN is not set",
                                 "gh secret set GITOPS_TOKEN -R acme/shop-api")
     monkeypatch.setattr(appship_proc, "alive", lambda pid: False)
     line = appship_sched.check_session(w.gitops, "shop-api", None)

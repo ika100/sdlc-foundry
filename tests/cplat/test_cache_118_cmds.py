@@ -356,7 +356,7 @@ def test_doctor_still_lists_the_database_operator_next_to_a_cache_ac_118_23(tmp_
 
 def test_cluster_up_and_bootstrap_have_no_cache_step_ac_118_23():  # AC-118.23
     for script in ("local-cluster.sh", "bootstrap.sh"):
-        text = (ROOT / "templates" / "gitops-app" / "scripts" / script).read_text().lower()
+        text = (ROOT / "templates" / "system" / "scripts" / script).read_text().lower()
         assert "valkey" not in text and "redis" not in text, script
 
 

@@ -1,7 +1,7 @@
 """Spec 122 acceptance tests: `/component:add|set --provides NAME[:TYPE] --consumes NAME` (AC-122.50).
 
 Contract: design.md "cplat component add|set ... --provides --consumes". Same world as the spec 114 command tests: a hand-built
-gitops-app checkout with the real renderer, `gh` faked."""
+system repo checkout with the real renderer, `gh` faked."""
 import json
 import re
 

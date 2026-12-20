@@ -267,6 +267,9 @@ def new_service(shared_renders):
     from shared_render import service_key
 
     def make(argv: list[str]) -> Path:
+        is_system = "--shape" in argv and argv[argv.index("--shape") + 1:][:1] == ["system"]
+        if "--system" not in argv and not is_system:
+            argv = [*argv, "--system", "acme/shop-gitops"]   # spec 248: every component but a system repo names its system
         key, name, rest = service_key(argv)
         dest_root = Path(argv[argv.index("--dir") + 1])
 

@@ -51,7 +51,7 @@ flowchart LR
   P[("sdlc-foundry repo<br/>templates · shapes.yml · scripts")]
   subgraph GH["GitHub"]
     SR["service repos<br/>(code + Dockerfile + CI)"]
-    GR["gitops-app repo<br/>(system.yaml → manifests)"]
+    GR["system repo<br/>(system.yaml → manifests)"]
     REG[("GHCR images")]
   end
   K["Kubernetes + ArgoCD + Gateway"]
@@ -84,7 +84,7 @@ sequenceDiagram
   S-->>U: what happened / next / how to undo
 ```
 
-The [shape](GLOSSARY.md#shape) (`service-python`, `web-nextjs`, `gitops-app`, …) is looked up in `shapes.yml`. It decides:
+The [shape](GLOSSARY.md#shape) (`service-python`, `web-nextjs`, `system`, …) is looked up in `shapes.yml`. It decides:
 
 - the template;
 - the plugin whose agents work on the repo;
@@ -112,7 +112,7 @@ Acceptance tests may be reformatted by `lint-fix` but never weakened. The build 
 
 CI re-runs the same `devbox run` recipes. On merge to `main`, it builds the image natively for amd64 and arm64 and publishes `latest` and `sha-<7>`.
 
-`cplat spec trace <id> --chain [--json]` shows, per criterion, the whole chain from the tracked issue to the running environment. The links are spec, criterion, tests, reviewer verdict, merged PR, release and the tag pinned in dev, staging and prod. The tags are read from the linked gitops-app, never from the [cluster](GLOSSARY.md#cluster).
+`cplat spec trace <id> --chain [--json]` shows, per criterion, the whole chain from the tracked issue to the running environment. The links are spec, criterion, tests, reviewer verdict, merged PR, release and the tag pinned in dev, staging and prod. The tags are read from the linked [system repo](GLOSSARY.md#system-repo), never from the [cluster](GLOSSARY.md#cluster).
 
 Each link is one of:
 
@@ -126,7 +126,7 @@ The command only reads and always exits 0, so it is a report, not a gate. Offlin
 
 ## 3. Declare how it runs — `/component:add`
 
-Services ship only an image. The **gitops-app repo owns every Kubernetes manifest** (ADR-017):
+Services ship only an image. The **system repo owns every Kubernetes manifest** (ADR-017):
 
 ```mermaid
 flowchart TD
@@ -139,7 +139,7 @@ flowchart TD
 
 Defaults come from `shapes.yml → runtime` and are written *into* the entry, so what you review in the PR is exactly what runs. Wiring between services (`env: {API_URL: http://api}`), the postgres [resource](GLOSSARY.md#resource) (`uses: [postgres]`), exposure, replicas and resources are system configuration and live here; `/component:set <component>` changes them on a component that is already added. New services start in `dev` only.
 
-A feature built across the system with `/system:ship` carries this wiring as data. The system plan's gitops-app entry lists `gitops:` operations (adding the postgres resource, `uses`, `expose`, `env` on a component). `/system:ship` runs them with `cplat resource add` and `cplat component set` in this repo. Its PR is marked **merge first**, because the services rely on it.
+A feature built across the system with `/system:ship` carries this wiring as data. The system plan's system repo entry lists `gitops:` operations (adding the postgres resource, `uses`, `expose`, `env` on a component). `/system:ship` runs them with `cplat resource add` and `cplat component set` in this repo. Its PR is marked **merge first**, because the services rely on it.
 
 ## 4. Promote — `/instance:promote`
 
@@ -147,7 +147,7 @@ A feature built across the system with `/system:ship` carries this wiring as dat
 
 Each row is a part of the system, each column an environment, each cell an instance. In the example, dev and staging run on one cluster and prod on another ([several clusters](CLUSTERS.md#several-clusters)). Promotion works the same either way, because prod pins the release image only when its digest matches the image staging tested.
 
-**Dev.** `dev` follows `main`. After each merge the service's CI asks the gitops-app to pin `dev` to the new `sha-<40>` (the full commit sha, ADR-030). The gitops-app's `pin-dev` workflow opens that pin PR and merges it once CI passes ([ADR-027](adr/027-dev-follows-main-through-pin-prs.md)). The one manual step per service is the `GITOPS_TOKEN` secret that `/component:new` names. Without it `dev` stays on its last pin.
+**Dev.** `dev` follows `main`. After each merge the service's CI asks the system repo to pin `dev` to the new `sha-<40>` (the full commit sha, ADR-030). The system repo's `pin-dev` workflow opens that pin PR and merges it once CI passes ([ADR-027](adr/027-dev-follows-main-through-pin-prs.md)). The one manual step per service is the `GITOPS_TOKEN` secret that `/component:new` names. Without it `dev` stays on its last pin.
 
 **Staging and prod.**
 
@@ -156,7 +156,7 @@ Each row is a part of the system, each column an environment, each cell an insta
 - Before opening the PR the script checks that the tag exists in GHCR, so a promotion can never point at an image CI has not finished.
 - It opens one PR per invocation. To roll back, use `/instance:rollback` (below).
 
-**Staging follows a green dev smoke** ([ADR-041](adr/041-staging-follows-green-dev-smoke.md)). It does when `promote: after-dev-smoke` is set on the `staging` environment in `system.yaml` (new gitops-apps have it). Then `cplat component ship deploy` dispatches the gitops-app's `pin-staging` workflow. That workflow opens a self-merging PR that runs CI and pins staging, then smokes staging. Switch it off with `promote: manual` on the `staging` environment in `system.yaml`, or per component on its `staging` instance.
+**Staging follows a green dev smoke** ([ADR-041](adr/041-staging-follows-green-dev-smoke.md)). It does when `promote: after-dev-smoke` is set on the `staging` environment in `system.yaml` (new system repos have it). Then `cplat component ship deploy` dispatches the system repo's `pin-staging` workflow. That workflow opens a self-merging PR that runs CI and pins staging, then smokes staging. Switch it off with `promote: manual` on the `staging` environment in `system.yaml`, or per component on its `staging` instance.
 
 **Prod is never automatic.** `promote … --to prod` prints an evidence summary first, and its PR is reviewed.
 

@@ -2,7 +2,7 @@
 every 30 seconds (AC-186.8).
 
 Seams: the four image templates' `ci.yml` parsed as YAML (the Jinja escapes of GitHub's `${{ }}` are unescaped first, which is all
-copier does to this file), and the real `local-cluster.sh` of the gitops-app and cluster-gitops templates run against fake `k3d`,
+copier does to this file), and the real `local-cluster.sh` of the system repo and cluster-gitops templates run against fake `k3d`,
 `gh` and a `kubectl` that keeps the `argocd-cm` value in a file, as the cluster would.
 """
 import os
@@ -123,7 +123,7 @@ def local_cluster(tmp_path, template, cm=None):
     return run.stdout + run.stderr, klog.read_text().splitlines()
 
 
-@pytest.mark.parametrize("template", ["gitops-app", "cluster-gitops"])
+@pytest.mark.parametrize("template", ["system", "cluster-gitops"])
 def test_a_fresh_install_sets_the_reconciliation_timeout_and_restarts_the_controller_ac_186_8(tmp_path, template):  # AC-186.8
     out, calls = local_cluster(tmp_path, template)
     patches = [c for c in calls if "patch configmap argocd-cm" in c]
@@ -134,7 +134,7 @@ def test_a_fresh_install_sets_the_reconciliation_timeout_and_restarts_the_contro
     assert not [c for c in calls if "jitter" in c]
 
 
-@pytest.mark.parametrize("template", ["gitops-app", "cluster-gitops"])
+@pytest.mark.parametrize("template", ["system", "cluster-gitops"])
 def test_a_rerun_over_an_install_that_has_it_changes_nothing_ac_186_8(tmp_path, template):  # AC-186.8
     out, calls = local_cluster(tmp_path, template, cm="30s")
     assert [c for c in calls if "get configmap argocd-cm" in c], out[-1500:]           # it looked
@@ -142,13 +142,13 @@ def test_a_rerun_over_an_install_that_has_it_changes_nothing_ac_186_8(tmp_path, 
     assert "Argo CD polls git every 30s" in out
 
 
-@pytest.mark.parametrize("template", ["gitops-app", "cluster-gitops"])
+@pytest.mark.parametrize("template", ["system", "cluster-gitops"])
 def test_a_rerun_over_another_value_sets_it_again_ac_186_8(tmp_path, template):  # AC-186.8
     out, calls = local_cluster(tmp_path, template, cm="180s")
     assert len([c for c in calls if "patch configmap argocd-cm" in c]) == 1, out[-1500:]
 
 
 def test_both_templates_ship_the_same_script_ac_186_8():  # AC-186.8
-    a = (TEMPLATES / "gitops-app" / "scripts" / SCRIPT).read_bytes()
+    a = (TEMPLATES / "system" / "scripts" / SCRIPT).read_bytes()
     b = (TEMPLATES / "cluster-gitops" / "scripts" / SCRIPT).read_bytes()
     assert a == b and b"timeout.reconciliation" in a

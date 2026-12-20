@@ -241,7 +241,7 @@ midnight. `cplat dispatch budget --reset-today` takes it back; `cplat dispatch b
 
 The dispatcher uses the owner's GitHub App ([guide](unattended-delivery.md#one-github-app-instead-of-personal-tokens)), not a personal token. Its private key is stored on the dispatcher host, outside every repo. Run `cplat platform app setup` once on the host, or `cplat platform app setup --key <pem>` to store a key you already have.
 
-Each unit gets a `gh` shim and a git credential helper. Both mint a short-lived token that is limited to the unit's repo and its gitops-app. A unit never sees the key. A push from a unit that changes `.github/workflows` is refused, because the App has no Workflows permission: change workflows yourself.
+Each unit gets a `gh` shim and a git credential helper. Both mint a short-lived token that is limited to the unit's repo and its [system repo](GLOSSARY.md#system-repo). A unit never sees the key. A push from a unit that changes `.github/workflows` is refused, because the App has no Workflows permission: change workflows yourself.
 
 ## Verbs
 

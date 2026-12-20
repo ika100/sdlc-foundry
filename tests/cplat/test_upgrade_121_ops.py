@@ -29,7 +29,7 @@ from resources_fixtures import comp, db, system
 from system_fixtures import ROOT, git, write_system
 from upgrade_fixtures import CLUSTER_PINS, CTX, LGTM, NATS, VELERO_PLUGIN, doc_with_everything, render_module
 
-T = ROOT / "templates" / "gitops-app"
+T = ROOT / "templates" / "system"
 CLUSTER_T = ROOT / "templates" / "cluster-gitops"
 
 
@@ -74,7 +74,7 @@ def doctor_world(tmp_path, monkeypatch, doc, **answers):
     from resources_fixtures import render5
     from system_fixtures import init_git
     render5(tmp_path, doc)        # not asserted: a renderer that rejects the system fails the tests that read the rows
-    (tmp_path / ".copier-answers.yml").write_text(yaml.safe_dump({"_src_path": "gh:ika100/sdlc-foundry/templates/gitops-app", "github_org": "acme", **answers}))
+    (tmp_path / ".copier-answers.yml").write_text(yaml.safe_dump({"_src_path": "gh:ika100/sdlc-foundry/templates/system", "github_org": "acme", **answers}))
     init_git(tmp_path)
     cl = Cluster()
     real_run = doctor.run
@@ -400,7 +400,7 @@ def mini_platform(tmp_path) -> Path:
     root = tmp_path / "platform"
     ignore = shutil.ignore_patterns("__pycache__", "node_modules")
     shutil.copytree(ROOT / "scripts", root / "scripts", ignore=ignore)
-    shutil.copytree(T, root / "templates" / "gitops-app", ignore=ignore, symlinks=True)
+    shutil.copytree(T, root / "templates" / "system", ignore=ignore, symlinks=True)
     shutil.copytree(CLUSTER_T, root / "templates" / "cluster-gitops", ignore=ignore, symlinks=True)
     (root / "docs").mkdir()
     shutil.copy(ROOT / "shapes.yml", root / "shapes.yml")
@@ -413,7 +413,7 @@ def mini_platform(tmp_path) -> Path:
 
 
 def patch_render(root: Path, code: str) -> None:
-    p = root / "templates" / "gitops-app" / "scripts" / "render.py"
+    p = root / "templates" / "system" / "scripts" / "render.py"
     p.write_text(p.read_text() + "\n" + code + "\n")
 
 
@@ -437,33 +437,33 @@ def test_the_pin_check_passes_on_the_platform_tree_ac_121_2():  # AC-121.2
 
 def test_a_floating_image_tag_in_the_cluster_script_fails_naming_file_line_and_reference_ac_121_2(tmp_path):  # AC-121.2
     root = mini_platform(tmp_path)
-    edit_file(root, "templates/gitops-app/scripts/local-cluster.sh", "K3S_IMAGE:-rancher/k3s:v1.32.5-k3s1@sha256:", "K3S_IMAGE:-rancher/k3s:latest@sha256:")
+    edit_file(root, "templates/system/scripts/local-cluster.sh", "K3S_IMAGE:-rancher/k3s:v1.32.5-k3s1@sha256:", "K3S_IMAGE:-rancher/k3s:latest@sha256:")
     rc, out = run_script(root, "check-pins.py")
     assert rc == 1
-    assert re.search(r"(?m)^ERROR: templates/gitops-app/scripts/local-cluster\.sh:\d+: \S*rancher/k3s:latest\S*: floating tag 'latest'$", out), out
+    assert re.search(r"(?m)^ERROR: templates/system/scripts/local-cluster\.sh:\d+: \S*rancher/k3s:latest\S*: floating tag 'latest'$", out), out
     assert re.search(r"(?m)^FAILED: \d+ reference\(s\)$", out)
 
 
 def test_argo_cd_on_stable_fails_as_floating_ac_121_2(tmp_path):  # AC-121.2
     root = mini_platform(tmp_path)
-    edit_file(root, "templates/gitops-app/scripts/local-cluster.sh", "ARGOCD_VERSION:-v3.4.12}", "ARGOCD_VERSION:-stable}")
+    edit_file(root, "templates/system/scripts/local-cluster.sh", "ARGOCD_VERSION:-v3.4.12}", "ARGOCD_VERSION:-stable}")
     rc, out = run_script(root, "check-pins.py")
-    assert rc == 1 and re.search(r"(?m)^ERROR: templates/gitops-app/scripts/local-cluster\.sh:\d+: .*stable.*: floating tag 'stable'$", out), out
+    assert rc == 1 and re.search(r"(?m)^ERROR: templates/system/scripts/local-cluster\.sh:\d+: .*stable.*: floating tag 'stable'$", out), out
 
 
 def test_a_script_default_that_differs_from_its_row_fails_naming_the_row_ac_121_2(tmp_path):  # AC-121.2
     root = mini_platform(tmp_path)
-    edit_file(root, "templates/gitops-app/scripts/local-cluster.sh", "GATEWAY_API_VERSION:-v1.2.1}", "GATEWAY_API_VERSION:-v1.1.0}")
+    edit_file(root, "templates/system/scripts/local-cluster.sh", "GATEWAY_API_VERSION:-v1.2.1}", "GATEWAY_API_VERSION:-v1.1.0}")
     rc, out = run_script(root, "check-pins.py")
-    assert rc == 1 and re.search(r"(?m)^ERROR: templates/gitops-app/scripts/local-cluster\.sh:\d+: .*v1\.1\.0.*: differs from the versions table \(gateway-api: v1\.2\.1\)$", out), out
+    assert rc == 1 and re.search(r"(?m)^ERROR: templates/system/scripts/local-cluster\.sh:\d+: .*v1\.1\.0.*: differs from the versions table \(gateway-api: v1\.2\.1\)$", out), out
 
 
 def test_an_image_in_a_script_that_is_not_in_the_table_fails_ac_121_2(tmp_path):  # AC-121.2
     root = mini_platform(tmp_path)
-    p = root / "templates" / "gitops-app" / "scripts" / "bootstrap.sh"
+    p = root / "templates" / "system" / "scripts" / "bootstrap.sh"
     p.write_text(p.read_text() + "\nkubectl run probe --image=example/probe:1.0.0@sha256:" + "a" * 64 + "\n")
     rc, out = run_script(root, "check-pins.py")
-    assert rc == 1 and re.search(r"(?m)^ERROR: templates/gitops-app/scripts/bootstrap\.sh:\d+: example/probe:1\.0\.0\S*: not in the versions table$", out), out
+    assert rc == 1 and re.search(r"(?m)^ERROR: templates/system/scripts/bootstrap\.sh:\d+: example/probe:1\.0\.0\S*: not in the versions table$", out), out
 
 
 @pytest.mark.parametrize("patch, pattern", [
@@ -730,7 +730,7 @@ def triggers(wf: dict) -> dict:
     return wf.get("on") or wf.get(True)      # YAML 1.1 reads the key `on` as True
 
 
-E2E_PATHS = {"templates/gitops-app/**", "scripts/upgrade-render-check.py", "templates/gitops-app/scripts/render.py", "templates/gitops-app/scripts/local-cluster.sh", "scripts/cplat/upgrade*.py", "scripts/cplat/update.py",
+E2E_PATHS = {"templates/system/**", "scripts/upgrade-render-check.py", "templates/system/scripts/render.py", "templates/system/scripts/local-cluster.sh", "scripts/cplat/upgrade*.py", "scripts/cplat/update.py",
              "scripts/cplat/versions.py", "scripts/release-check.py", "tests/e2e/upgrade.sh", "tests/e2e/lib/**", ".github/workflows/e2e-upgrade.yml", "docs/CHANGELOG.md"}
 
 

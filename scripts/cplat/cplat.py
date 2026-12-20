@@ -7,7 +7,7 @@
 The slash commands (plugins/*/commands/*.md) are thin: they run this script with --dry-run, show the plan to the user,
 and run it for real. Everything that can be code is code (and has tests in tests/cplat).
 
-  cplat system new <manifest.yml> [--resume] [--no-github] [--dry-run]   create a gitops-app repo + all component repos, one component PR
+  cplat system new <manifest.yml> [--resume] [--no-github] [--dry-run]   create a system repo + all component repos, one component PR
   cplat system status [--context KUBE_CONTEXT] [--json]   one table: components by environment, CI, Argo sync/health
   cplat system ship start|status|phase|publish|next|repo|entry|complete|escalate|finish|gate ...   /system:ship: a product spec → every repo → dev
   cplat system plan publish <spec> [--no-merge]   /system:plan: push, open the plan PR, merge it on green CI
@@ -56,7 +56,7 @@ and run it for real. Everything that can be code is code (and has tests in tests
 Plumbing keeps its name:
   cplat shape [--repo DIR]             shape + agent routing for the orchestrators; `shape check` is the platform's shape contract
   cplat feedback --title T [--what …] [--details-file F] [--submit]   draft (and file) a platform issue, secrets removed
-  cplat model show [--json] [--app APP] [--repo-dir DIR]   the declared domain model of a gitops-app
+  cplat model show [--json] [--app APP] [--repo-dir DIR]   the declared domain model of a system repo
   cplat spec new|check|approve|set-status|task-done|hash|trace|index|list|migrate ...   feature specs in docs/specs/ (ADR-026)
   cplat adr add <slug> --decision "<one line>" [--offline]   the next ADR from the template and its index row
   cplat explore context "<topic>" [--json]   read-only context for /component:explore and /system:explore

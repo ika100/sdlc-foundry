@@ -1,7 +1,7 @@
 """`alertissues`: firing alerts become GitHub issues, and stop being issues when they stop firing (spec 092, ADR 038).
 
 `reconcile()` takes the alerts of one application's poll and does every GitHub action: file in the owning repo (fallback:
-the gitops-app repo), comment `Fired again`, reopen within 7 days, honour `wontfix`, cap new issues per poll with a summary
+the system repo), comment `Fired again`, reopen within 7 days, honour `wontfix`, cap new issues per poll with a summary
 issue, and resolve (and close while untriaged) what no longer fires. It reuses 088's signature, redaction and tracker, but
 not `autoissue.file()`: it never touches the cap ledger or the run store. It never raises and never prints.
 """

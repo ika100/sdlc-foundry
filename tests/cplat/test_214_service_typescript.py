@@ -88,7 +88,7 @@ def test_service_typescript_is_a_pair_and_a_lone_typescript_stays_a_website_ac_2
 
 def test_component_new_renders_the_template_ac_214_2(tmp_path):  # AC-214.2
     rc = cplat.main(["component", "new", "orders", "Order", "service", "--type", "service", "--lang", "typescript",
-                     "--no-github", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
+                     "--no-github", "--system", "acme/x-gitops", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
     assert rc == 0
     answers = (tmp_path / "orders" / ".copier-answers.yml").read_text()
     assert re.search(r"^_src_path: .*templates/service-typescript$", answers, re.M)
@@ -292,9 +292,9 @@ def test_the_platform_tooling_knows_the_shape_ac_214_10():  # AC-214.10
     assert SHAPE in buildtests.TEST_FAST and SHAPE in newapp.SHAPE_ORDER and SHAPE in stages._SERVICE_SHAPES
     assert comprelease.next_dev("v1.2.3", SHAPE, Path("/nonexistent")) == {"file": "package.json", "next": "1.2.4-dev.0"}
     for rel in ("scripts/template-image-scan.py", "scripts/bump_template_pins.py", "scripts/sync-template-copies.py",
-                "scripts/template-lint.py", "scripts/ci-local.sh", "templates/gitops-app/scripts/plan.py"):
+                "scripts/template-lint.py", "scripts/ci-local.sh", "templates/system/scripts/plan.py"):
         assert SHAPE in (ROOT / rel).read_text(), rel
-    assert '("service", "typescript")' in (ROOT / "templates" / "gitops-app" / "scripts" / "render.py").read_text()
+    assert '("service", "typescript")' in (ROOT / "templates" / "system" / "scripts" / "render.py").read_text()
 
 
 def test_the_platform_ci_smoke_tests_the_template_ac_214_10():  # AC-214.10

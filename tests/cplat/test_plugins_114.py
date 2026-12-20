@@ -270,7 +270,7 @@ def test_the_release_is_5_0_0_or_later_ac_114_50():  # AC-114.50
 
 def test_the_gitops_app_shape_belongs_to_the_system_plugin_ac_114_50():  # AC-114.50
     shapes = yaml.safe_load((ROOT / "shapes.yml").read_text())["shapes"]
-    assert next(s for s in shapes if s["id"] == "gitops-app")["plugin"] == "system"
+    assert next(s for s in shapes if s["id"] == "system")["plugin"] == "system"
 
 
 # ---------------- AC-114.51: the CHANGELOG ----------------
@@ -434,7 +434,7 @@ def test_adopting_has_the_migration_section_ac_114_54():  # AC-114.54
 def test_every_template_names_the_5_0_spec_command_ac_114_55(template):  # AC-114.55
     f = next(p for p in (ROOT / "templates" / template).glob("CLAUDE.md*"))
     text = f.read_text()
-    want = "/system:spec" if template == "gitops-app" else "/component:spec"
+    want = "/system:spec" if template == "system" else "/component:spec"
     assert want in text and "/svc:spec" not in text and "/app:spec" not in text
 
 

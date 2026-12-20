@@ -1,4 +1,4 @@
-"""#1192 and #1193: `devbox run cluster-up` (scripts/local-cluster.sh, gitops-app and cluster-gitops).
+"""#1192 and #1193: `devbox run cluster-up` (scripts/local-cluster.sh, system repo and cluster-gitops).
 
 #1192: devbox's bash has no `compgen`, so the Postgres pre-pull never saw a cluster repo's rendered/<cluster>/operators/ layout and
 printed "compgen: command not found" on every run. A bash with the builtin disabled (BASH_ENV) stands in for devbox's bash.
@@ -55,12 +55,12 @@ exit 0
 """
 
 
-def cluster_up(tmp_path, template="gitops-app", fails=0, pods="", env=None, files=None):
+def cluster_up(tmp_path, template="system", fails=0, pods="", env=None, files=None):
     """Run `local-cluster.sh up` on a reused cluster; returns (returncode, output, kubectl calls, docker calls)."""
     skeleton = tmp_path / "gitops"
     (skeleton / "applications" / "demo").mkdir(parents=True)
     (skeleton / "scripts").mkdir()
-    renderer = "render.py" if template == "gitops-app" else "system_render.py"
+    renderer = "render.py" if template == "system" else "system_render.py"
     for f in ("local-cluster.sh", "ports.sh", renderer):
         shutil.copy(TEMPLATES / template / "scripts" / f, skeleton / "scripts" / f)
     (skeleton / ".copier-answers.yml").write_text("github_org: acme\n")
@@ -93,7 +93,7 @@ def cluster_up(tmp_path, template="gitops-app", fails=0, pods="", env=None, file
 
 # ---------------- #1192: no compgen ----------------
 
-@pytest.mark.parametrize("template", ["gitops-app", "cluster-gitops"])
+@pytest.mark.parametrize("template", ["system", "cluster-gitops"])
 def test_a_rendered_cluster_operator_is_seen_by_a_bash_without_compgen_1192(tmp_path, template):
     no_compgen = tmp_path / "no-compgen.sh"
     no_compgen.write_text("enable -n compgen 2>/dev/null || true\n")       # what devbox's minimal bash is like
@@ -105,7 +105,7 @@ def test_a_rendered_cluster_operator_is_seen_by_a_bash_without_compgen_1192(tmp_
     assert "Pre-pulling the Postgres image in the background" in out
 
 
-@pytest.mark.parametrize("template", ["gitops-app", "cluster-gitops"])
+@pytest.mark.parametrize("template", ["system", "cluster-gitops"])
 def test_the_script_uses_no_completion_builtins_1192(template):
     text = (TEMPLATES / template / "scripts" / "local-cluster.sh").read_text()
     assert "compgen" not in text and "complete -" not in text
@@ -152,6 +152,6 @@ def test_one_more_ready_container_counts_as_progress_1193(tmp_path):
 
 
 def test_no_fixed_rollout_timeouts_are_left_1193():
-    text = (TEMPLATES / "gitops-app" / "scripts" / "local-cluster.sh").read_text()
+    text = (TEMPLATES / "system" / "scripts" / "local-cluster.sh").read_text()
     assert "--timeout=300s" not in text and "--timeout=240s" not in text
     assert text.count("wait_ready ") >= 20

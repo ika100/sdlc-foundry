@@ -20,7 +20,7 @@ flowchart TB
   CC["You: Claude Code + devbox"]
   subgraph REPOS["Your repos on GitHub"]
     direction LR
-    GIT["taskboard-gitops<br/><i>gitops-app</i>: which services,<br/>which version runs where"]
+    GIT["taskboard-gitops<br/><i>system repo</i>: which services,<br/>which version runs where"]
     subgraph SVC["Service repos"]
       direction LR
       API["taskboard-api<br/><i>service-python</i>"]
@@ -55,7 +55,7 @@ The shapes of this platform release:
 | `service-python` | python / fastapi | yes | stable |
 | `library-python` | python | no | stable |
 | `web-nextjs` | typescript / nextjs-app-router | yes | stable |
-| `gitops-app` | gitops | no | stable |
+| `system` | gitops | no | stable |
 | `cluster-gitops` | gitops | no | stable |
 | `service-java` | java / spring-boot-3 | yes | stable |
 | `service-go` | go | yes | stable |
@@ -102,11 +102,11 @@ Every generated repo enables the other plugins it needs in its own `.claude/sett
 /system:new taskboard.yml
 ```
 
-`taskboard.yml` is a small manifest: `system: taskboard`, `owner: <you>`, and `components:` with `name`, `description`, `type`, `lang`. The command creates the gitops-app repo and every component repo (chapter 2) in one go. Chapters 1 to 3 show what each step does.
+`taskboard.yml` is a small manifest: `system: taskboard`, `owner: <you>`, and `components:` with `name`, `description`, `type`, `lang`. The command creates the [system repo](GLOSSARY.md#system-repo) and every component repo (chapter 2) in one go. Chapters 1 to 3 show what each step does.
 
 What happens (no questions asked beyond the name and a description):
 
-1. The `gitops-app` template is rendered, committed, and pushed to a new **private** repo `<you>/taskboard-gitops`.
+1. The `system` template is rendered, committed, and pushed to a new **private** repo `<you>/taskboard-gitops`.
 2. You get `applications/taskboard/`. It holds:
    - a `system.yaml`, the one file you edit: environments with hosts and policy, components, APIs, resources;
    - generated ApplicationSets (dev/staging/prod);
@@ -236,7 +236,7 @@ Edit `replicas`, `resources` or `secretRefs` of a component in `system.yaml` any
 
 One PR adds a **staging** instance to both components and pins each to the `sha-<40>` image built from its `main`. The script checks that the image exists in GHCR first, so a promotion can never point at a build that CI has not finished. Merge, and Argo creates and rolls staging.
 
-After the first promotion, staging follows dev by itself. When a build passes its smoke tests in dev, `/component:ship` has the gitops-app's `pin-staging` workflow open a PR. That PR merges itself once CI passes ([ADR-041](adr/041-staging-follows-green-dev-smoke.md)), and then staging is smoked. Turn it off with `promote: manual` on the `staging` environment in `system.yaml`, or on one component's `staging` instance.
+After the first promotion, staging follows dev by itself. When a build passes its smoke tests in dev, `/component:ship` has the system repo's `pin-staging` workflow open a PR. That PR merges itself once CI passes ([ADR-041](adr/041-staging-follows-green-dev-smoke.md)), and then staging is smoked. Turn it off with `promote: manual` on the `staging` environment in `system.yaml`, or on one component's `staging` instance.
 
 For **prod** you pin a release. In each service repo run `/component:release`. It takes the commit staging runs through these steps:
 

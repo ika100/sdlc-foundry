@@ -26,7 +26,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 3. **Add app-specific instrumentation**:
    - Domain counters and histograms with prometheus-net (`Metrics.CreateCounter`, `Metrics.CreateHistogram`), labelled with bounded values only (a route pattern, never a raw URL or an id), because every label value is a new time series.
    - Spans around important work with an `ActivitySource` (`source.StartActivity("...")`) registered with `AddSource` in `Telemetry.cs`; log through an `ILogger` inside them so that the lines carry the trace ids. Never log secrets or full request bodies, because logs are widely readable.
-   - Alert rules go in the system repo's `system.yaml` per environment (`observability.rules`; `ServiceDown` is built in), so that the alert poll evaluates them. **Hard rule:** never create `k8s/` in this repo, because the gitops-app repo owns manifests.
+   - Alert rules go in the system repo's `system.yaml` per environment (`observability.rules`; `ServiceDown` is built in), so that the alert poll evaluates them. **Hard rule:** never create `k8s/` in this repo, because the system repo owns manifests.
 4. **Update `docs/env-vars.md`** for any new observability variable; read endpoints and thresholds from env.
 
 ## Rules

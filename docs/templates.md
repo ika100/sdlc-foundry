@@ -10,7 +10,7 @@ A **[shape](GLOSSARY.md#shape)** is a kind of repo the platform can bootstrap an
 | `service-python` | python / fastapi | yes | stable |
 | `library-python` | python | no | stable |
 | `web-nextjs` | typescript / nextjs-app-router | yes | stable |
-| `gitops-app` | gitops | no | stable |
+| `system` | gitops | no | stable |
 | `cluster-gitops` | gitops | no | stable |
 | `service-java` | java / spring-boot-3 | yes | stable |
 | `service-go` | go | yes | stable |
@@ -29,7 +29,7 @@ The plugin of a shape is its `plugin:` in `shapes.yml`:
 - `svc-go` for `service-go`;
 - `svc` for the Python shapes;
 - `web` for `web-nextjs`;
-- `system` for `gitops-app`;
+- `system` for `system`;
 - `cluster` for `cluster-gitops`.
 
 This guide is the contract from [platform-vision §4.1](requirements/platform-vision.md) made concrete. `service-go` and `service-java` are the worked examples, so copy their layout. `web-nextjs` shows a non-Python JS stack. The command `uv run scripts/shapes.py check` (run in CI) enforces everything marked **[checked]** below.
@@ -59,10 +59,10 @@ Required files [checked unless noted]:
 | `CLAUDE.md[.jinja]` | Shape-specific: recipe table, the "never call X directly" rule, a `### Spec first` section ([ADR-024](adr/024-spec-driven-bootstrap.md)), conventions, branch workflow **[checked]** |
 | `devbox.json[.jinja]` `ci`, `.github/workflows/ci.yml`, `.claude/project-notes.md`, `CLAUDE.md[.jinja]` | Repo-owned companions ([ADR-031](adr/031-repo-owned-companions-for-skeleton-files.md)): the `ci` recipe ends with the `ci-extra` step and no template defines a `ci-extra` recipe; `ci.yml` has a `ci-extra` job running `devbox run ci-extra`; an empty `.claude/project-notes.md` is in `_skip_if_exists`; `CLAUDE.md` has a `## Where your additions go` section and ends with the `@.claude/project-notes.md` and `@docs/project-notes.md` imports (agents write the second: Claude Code protects `.claude/`) **[checked]** |
 | `.github/ISSUE_TEMPLATE/{bug_report,feature_request,config}.yml` | Issue forms that apply the `triage` label and require the fields `/issue:triage` needs ([ADR-025](adr/025-issue-triage.md)); in `_skip_if_exists` **[checked]** |
-| `docs/backlog.md`, `docs/plan/` | Seed for spec-driven development ([ADR-024](adr/024-spec-driven-bootstrap.md)): the backlog skeleton (all shapes except gitops-app) and the plan directory; both in `_skip_if_exists` **[checked]** |
+| `docs/backlog.md`, `docs/plan/` | Seed for spec-driven development ([ADR-024](adr/024-spec-driven-bootstrap.md)): the backlog skeleton (all shapes except system repo) and the plan directory; both in `_skip_if_exists` **[checked]** |
 | `.claude/settings.json[.jinja]` | Enables the shape's plugin **and `shared`** and, for shapes driven by `/svc:*`, **`svc`** ([ADR-013 amendment](adr/013-plugin-auto-enable.md)); pins the marketplace ref |
 | `.github/workflows/ci.yml` | `quality`, `test`, `security`, `pr-title`, `branch-name`, and `docker` for deployable shapes; the image scans upload their Trivy JSON as `image-scan-<arch>` (main) and `image-scan-release` (tag) artifacts, which the release gates read. A `changes` job decides per run ([ADR-151](adr/151-docs-only-prs-and-tags-run-no-code-gates.md)): a pull request that changes only `docs/**` and `CHANGELOG.md` runs `pr-title`, `spec-check` and `security` with `devbox run secrets-scan` alone, and the other code jobs report skipped, which satisfies a required check; `main` runs every job. A `v*` tag runs no gate again: its `main-ci` job checks that main's ci run on the tagged commit concluded success with `quality`, `test` and `security` passed, and only then `release-image` (or `publish`) runs |
-| `Dockerfile` | Deployable shapes: multi-stage, non-root with a **numeric** `USER`, runs with a read-only root filesystem. **No `k8s/` directory** — the gitops-app repo generates manifests (ADR-017); `shapes.py check` fails if one appears |
+| `Dockerfile` | Deployable shapes: multi-stage, non-root with a **numeric** `USER`, runs with a read-only root filesystem. **No `k8s/` directory** — the system repo generates manifests (ADR-017); `shapes.py check` fails if one appears |
 | `docs/adr/000-bootstrap.md`, `docs/env-vars.md`, `README.md` | Project-owned after generation |
 
 **Always re-templated vs project-owned.** Skeleton files (CI, devbox, Dockerfile, CLAUDE.md, lint config) are overwritten by `/platform:update`. Application files (`src/`, `app/`, `cmd/`, `internal/`, `tests/`, language manifests such as `go.mod`/`pom.xml`/`package.json` once created, `docs/adr/**`) go in `_skip_if_exists`.
@@ -71,7 +71,7 @@ Required files [checked unless noted]:
 
 | Shape | Template | Plugin | What the repo holds |
 |---|---|---|---|
-| `gitops-app` | `templates/gitops-app` | `gitops` | One system: `system.yaml`, rendered manifests, the system's own operators when it owns them |
+| `system` | `templates/system` | `gitops` | One system: `system.yaml`, rendered manifests, the system's own operators when it owns them |
 | `cluster-gitops` | `templates/cluster-gitops` | `cluster` | One cluster: `cluster.yaml`, the shared operators and secret store, and the list of systems that run there ([ADR-060](adr/060-a-cluster-repo-owns-shared-services.md), [guide](CLUSTERS.md)). Not deployable, no library |
 
 ### Pitfalls found while building the Go, Java and web shapes

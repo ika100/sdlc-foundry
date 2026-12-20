@@ -20,6 +20,7 @@ import gitops
 import migrate5
 import settingsmerge
 import shapecmd
+import splitsteps
 import updatesafety
 from core import PLATFORM_ROOT, PlatformError, Report, run
 from uvscript import script_cmd
@@ -64,10 +65,12 @@ def resolve(argv: list[str]) -> dict:
         if "=" not in kv:
             raise PlatformError(f"--data expects KEY=VALUE, got '{kv}'")
     shape = detect_shape(repo)
+    if shape == "system" and (err := splitsteps.refusal(repo)):
+        raise err
     entry = next(s for s in core.registry.load() if s["id"] == shape)
     ns.data += host_answer(repo, entry["template"], ns.data)
     stamp = core.read_stamp(repo)
-    unmigrated = _major(stamp.get("platform")) < 5 or (shape == "gitops-app" and bool(_old_files(repo)))
+    unmigrated = _major(stamp.get("platform")) < 5 or (shape == "system" and bool(_old_files(repo)))
     if unmigrated and not ns.migrate:
         raise PlatformError(f"this repo is on platform {stamp.get('platform') or 'none'}: 5.0 changes its files and plugins",
                             hint="run cplat platform update --migrate (or /platform:update --migrate)")
@@ -96,7 +99,7 @@ def _major(version: str | None) -> int:
 
 
 def _old_files(repo: Path) -> list[str]:
-    """The 4.x inputs (applications/*/app.yaml, services.yaml) a gitops-app repo still has, as repo-relative paths."""
+    """The 4.x inputs (applications/*/app.yaml, services.yaml) a system repo still has, as repo-relative paths."""
     base = repo / "applications"
     return sorted(p.relative_to(repo).as_posix() for f in ("app.yaml", "services.yaml") for p in base.glob(f"*/{f}"))
 
@@ -429,7 +432,7 @@ def pin_dev_steps(repo: Path, shape: str) -> list[str]:
     url = run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).stdout.strip()
     m = core.parse_remote(url)                 # any GitHub host (#1358)
     slug = m[1] if m else f"<org>/{repo.name}"
-    if shape == "gitops-app" and (repo / ".github/workflows/pin-dev.yml").is_file():
+    if shape == "system" and (repo / ".github/workflows/pin-dev.yml").is_file():
         return ["let pin PRs merge themselves (spec 062): " + " && ".join(" ".join(c) for c in newsvc.pin_settings_cmds(slug))]
     app_file = repo / ".platform-app.yml"
     ci_file = repo / ".github" / "workflows" / "ci.yml"
@@ -681,7 +684,7 @@ def rollback(repo: Path, cur: str, branch: str, created: bool, ignored: set[str]
         run(["git", "branch", "-D", branch], cwd=repo, check=False)
 
 
-# ---------------- versions: the change list of a gitops-app update (spec 121, AC-121.11, AC-121.20, AC-121.23) ----------------
+# ---------------- versions: the change list of a system repo update (spec 121, AC-121.11, AC-121.20, AC-121.23) ----------------
 
 def _targets(mod, app_dir: Path, system: str, r: str, typ: str, env: str):
     """The rendered file of an instance: (path, type)."""
@@ -1075,7 +1078,7 @@ def _list(names: list[str]) -> str:
 
 def plan_migration(req: dict, r: Report) -> None:
     """--dry-run --migrate: the converted system.yaml, the files to delete and the plugin switch; nothing is written."""
-    for s in convert_systems(req["repo"]) if req["shape"] == "gitops-app" else []:
+    for s in convert_systems(req["repo"]) if req["shape"] == "system" else []:
         r.will_do.append(f"would write {s['dir'].as_posix()}/system.yaml:\n" + "\n".join("    " + ln if ln else ln for ln in s["text"].splitlines()))
         r.will_do.append("would delete " + ", ".join(s["deleted"]))
     mine = _load_json(req["repo"] / settingsmerge.REL) or {}
@@ -1101,7 +1104,7 @@ def plan(req: dict) -> Report:
     r.will_do.append("OVERWRITE skeleton files (CI, Dockerfile, CLAUDE.md, …); project-owned files (README, app code, tests, ADRs) are never touched, and new starter files in those paths are not added")
     r.will_do.append("MERGE devbox.json: the template's recipes and packages, plus the ones only this repo has")
     if req["migrate"] and req["unmigrated"]:
-        r.will_do.append("DELETE k8s/ (v1 → v2 migration: manifests are generated in the system's gitops-app repo; recoverable from git history)")
+        r.will_do.append("DELETE k8s/ (v1 → v2 migration: manifests are generated in the system's system repo; recoverable from git history)")
     if req["shape"] == "cluster-gitops":
         r.will_do.append("re-render rendered/ with the updated scripts/render.py (its output; the template update leaves it alone)")
     if later_clusters(req):
@@ -1198,7 +1201,7 @@ def execute(req: dict) -> Report:
     systems: list[dict] = []
     reference: dict[str, bytes] = {}
     tmp = tempfile.TemporaryDirectory()
-    if migrating and req["shape"] == "gitops-app":   # before anything changes: problems stop here, the 4.7 render is the reference
+    if migrating and req["shape"] == "system":   # before anything changes: problems stop here, the 4.7 render is the reference
         systems = convert_systems(repo)
         if systems:
             reference = reference_render(repo, Path(tmp.name))
@@ -1209,7 +1212,7 @@ def execute(req: dict) -> Report:
     cur = run(["git", "symbolic-ref", "--short", "HEAD"], cwd=repo).stdout.strip()
     branch = branch_name(repo)
     created = cur in ("main", "master")
-    rendering = req["shape"] == "gitops-app" and not migrating
+    rendering = req["shape"] == "system" and not migrating
     rendering_cluster = req["shape"] == "cluster-gitops"
     ignored = _ignored(repo) if migrating or rendering or rendering_cluster else set()
     if created:
@@ -1249,11 +1252,13 @@ def execute(req: dict) -> Report:
         answers = repo / ".copier-answers.yml"
         answers.write_text(re.sub(r"^_src_path:.*$", f"_src_path: gh:ika100/sdlc-foundry/templates/{req['template']}", answers.read_text(), flags=re.M))
         core.write_stamp(repo, req["shape"], req["ref"])
+        if re.search(r"^_src_path:.*templates/gitops-app\s*$", before, flags=re.M):
+            r.did.append("template path: templates/gitops-app → templates/system (the shape is called system from 6.0)")
         if migrating and (repo / "k8s").is_dir():
             shutil.rmtree(repo / "k8s")
             r.did.append("removed k8s/ (v1 manifests; import them with `cplat component add <component> --from-k8s` if you have not yet)")
         if migrating:
-            mig = {"ran": True, "kind": "system" if req["shape"] == "gitops-app" else "component", "byte_identical": None, "compared": 0,
+            mig = {"ran": True, "kind": "system" if req["shape"] == "system" else "component", "byte_identical": None, "compared": 0,
                    "system_yaml": None, "deleted": [], "plugins": {"added": [], "removed": []}, "comments_dropped": False}
             if systems:
                 apply_systems(repo, systems, reference)

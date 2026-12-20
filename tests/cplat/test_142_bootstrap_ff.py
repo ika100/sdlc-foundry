@@ -25,8 +25,8 @@ def behind(tmp_path):
         for k, v in (("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false")):
             git(d, "config", k, v)
     (repo / "scripts").mkdir()
-    shutil.copy(ROOT / "templates/gitops-app/scripts/bootstrap.sh", repo / "scripts/bootstrap.sh")
-    shutil.copy(ROOT / "templates/gitops-app/scripts/operator-handover.sh", repo / "scripts/operator-handover.sh")
+    shutil.copy(ROOT / "templates/system/scripts/bootstrap.sh", repo / "scripts/bootstrap.sh")
+    shutil.copy(ROOT / "templates/system/scripts/operator-handover.sh", repo / "scripts/operator-handover.sh")
     (repo / "bootstrap").mkdir()
     (repo / "bootstrap/root.yaml").write_text("kind: Application\n")
     git(repo, "add", "-A"); git(repo, "commit", "-qm", "init"); git(repo, "push", "-q", "origin", "main")
@@ -58,5 +58,5 @@ def test_a_checkout_that_cannot_fast_forward_stops_before_applying(behind):
 
 
 def test_both_bootstrap_scripts_carry_the_check():
-    for f in ("templates/gitops-app/scripts/bootstrap.sh", "templates/cluster-gitops/scripts/bootstrap.sh"):
+    for f in ("templates/system/scripts/bootstrap.sh", "templates/cluster-gitops/scripts/bootstrap.sh"):
         assert "Spec 142 (AC-142.3)" in (ROOT / f).read_text(), f

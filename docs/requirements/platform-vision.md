@@ -40,7 +40,7 @@ The platform supports the following shapes. New shapes are added per §4.1.
 | `service-python` | `svc` | `service-python` | Python 3.12, uv, FastAPI | stable |
 | `library-python` | `svc` (subset) | `library-python` | Python 3.12, uv | stable |
 | `web-nextjs` | `web` | `web-nextjs` | Node LTS, pnpm, Next.js App Router | stable |
-| `gitops-app` | `system` | `gitops-app` | Kustomize + ArgoCD ApplicationSet, env-only overlays | stable |
+| `system` | `system` | `system` | Kustomize + ArgoCD ApplicationSet, env-only overlays | stable |
 | `cluster-gitops` | `cluster` | `cluster-gitops` | Argo CD app-of-apps for one cluster's shared services and systems | stable |
 | `service-java` | `svc-java` | `service-java` | JDK 21 LTS, Maven, Spring Boot 3.x | stable (extensibility case study) |
 | `service-go` | `svc-go` | `service-go` | Go 1.22+, stdlib `net/http` + `chi` router | stable (extensibility case study) |
@@ -50,7 +50,7 @@ The platform supports the following shapes. New shapes are added per §4.1.
 | `library-dotnet` | `svc-dotnet` | `library-dotnet` | .NET 10 LTS, NuGet package on GitHub Packages (ADR-125, ADR-127) | stable |
 | `library-java` | `svc-java` | `library-java` | JDK 21 LTS, Maven, a plain jar on GitHub Packages (ADR-125) | stable |
 
-`gitops-app` is distinct from the single platform-wide GitOps repo we already have. The platform-wide repo discovers all `deployable-service` repos via topic. A `gitops-app` repo is system-scoped — it pins which services, which versions, which environments make up one SaaS system. A user with N SaaS systems has N `gitops-app` repos.
+`system` is distinct from the single platform-wide GitOps repo we already have. The platform-wide repo discovers all `deployable-service` repos via topic. A `system` repo is system-scoped — it pins which services, which versions, which environments make up one SaaS system. A user with N SaaS systems has N `system` repos.
 
 `service-java` and `service-go` are in this PRD primarily to validate that §4.1's add-a-shape contract works in practice. Per-shape stack details (Maven vs Gradle, chi vs gin, etc.) are deferred to per-shape ADRs at implementation time.
 
@@ -66,7 +66,7 @@ The Java and Go shapes are the reference implementations of this contract. After
 
 ## 5. Personas
 
-- **Solo founder / small team lead** (primary): builds and ships SaaS products on this platform. Owns one or more `gitops-app` repos plus the underlying services and libraries.
+- **Solo founder / small team lead** (primary): builds and ships SaaS products on this platform. Owns one or more `system` repos plus the underlying services and libraries.
 - **Contributor / future hire**: works on one service at a time. Needs `/component:build` and friends to work without platform knowledge.
 - **Claude agent**: not a human, but a real consumer. Each agent reads `CLAUDE.md` and the marketplace plugins to do its job. PRD acceptance criteria explicitly include "an agent can do X without human handholding."
 
@@ -78,14 +78,14 @@ Stories are grouped by epic. Each has acceptance criteria a tester can verify. P
 
 **A1 (P0). Universal bootstrap command.**
 - As a developer, I can run `/component:new <name> --type <shape>` and get a working repo for any shape in the §4 registry.
-- AC: the command resolves the shape, invokes Copier against `templates/<shape>/`, creates the GitHub repo with the correct topic (`deployable-service` for everything except `library-python` and `gitops-app`), and pushes the first commit.
-- AC: existing shape-specific flags continue to work as aliases (`--library` → `library-python`, `--web` → `web-nextjs`, `--gitops` → `gitops-app`).
+- AC: the command resolves the shape, invokes Copier against `templates/<shape>/`, creates the GitHub repo with the correct topic (`deployable-service` for everything except `library-python` and `system`), and pushes the first commit.
+- AC: existing shape-specific flags continue to work as aliases (`--library` → `library-python`, `--web` → `web-nextjs`, `--gitops` → `system`).
 - AC (regression): `/component:new <name>` with no flag still produces a `service-python` repo.
 
 **A2 (P0). Bootstrap acceptance per shape.**
 The bootstrap command produces a working repo for every shape. Per-shape acceptance:
 - `web-nextjs`: `devbox run dev` starts Next.js; `devbox run test`, `devbox run quality`, `devbox run image-build` all succeed; repo tagged `deployable-service`.
-- `gitops-app`: `applications/<name>/applicationset.yaml` + `applications/<name>/overlays/{dev,staging,prod}/` + `system.yaml` exist; repo *not* tagged `deployable-service`; Argo reconciles with no manual edits.
+- `system`: `applications/<name>/applicationset.yaml` + `applications/<name>/overlays/{dev,staging,prod}/` + `system.yaml` exist; repo *not* tagged `deployable-service`; Argo reconciles with no manual edits.
 - `service-java` (P1): `devbox run dev` starts a Spring Boot app on the configured port; `devbox run test`, `devbox run quality` (Spotless + Checkstyle or equivalent), and `devbox run image-build` all succeed; repo tagged `deployable-service`.
 - `service-go` (P1): `devbox run dev` runs `go run ./cmd/<name>`; `devbox run test`, `devbox run quality` (`golangci-lint`, which includes `go vet` + `staticcheck`), and `devbox run image-build` all succeed; repo tagged `deployable-service`.
 
@@ -115,25 +115,25 @@ Each non-gitops shape needs language/framework-specific `coder`, `tester`, and (
 - AC: architect plan YAML metadata includes a `shape` field whose value must be a key in the §4 registry; orchestrator routes coder spawns to the correct plugin's coder agent based on `shape`.
 - AC: PM user stories may target multiple repos in one feature ("add billing" → web changes + service changes + gitops bump).
 
-**B5 (P1). Gitops-app composition agent.**
+**B5 (P1). System-repo composition agent.**
 - The `gitops` plugin gains a `compose` agent that edits `system.yaml` and ApplicationSet manifests to add/remove services from an application.
-- AC: can add a new service to an existing gitops-app with one slash command.
+- AC: can add a new service to an existing system repo with one slash command.
 - AC: validates that every referenced service repo has the `deployable-service` topic before adding it.
 
 **B6 (P1). Cross-repo promote agent (extension of existing `promote`).**
-- `/instance:promote` works against a `gitops-app` repo, promoting a service's image tag `dev → staging → prod` within the *application's* gitops repo.
-- AC: `/instance:promote <component> --to <to>` opens a PR against the gitops-app repo pinning the new tag.
-- AC: works when invoked from inside the gitops-app repo OR from a service repo (auto-resolves the target gitops-app via a config file).
+- `/instance:promote` works against a `system` repo, promoting a service's image tag `dev → staging → prod` within the *application's* gitops repo.
+- AC: `/instance:promote <component> --to <to>` opens a PR against the system repo pinning the new tag.
+- AC: works when invoked from inside the system repo OR from a service repo (auto-resolves the target system repo via a config file).
 
 ### Epic C — Slash commands span the full app lifecycle
 
 **C1 (P0). `/component:build` is shape-aware.**
 - Running `/component:build <description>` in any registered shape's repo invokes the correct shape's coder/tester/deployment chain.
-- AC: detection follows [ADR-008](../adr/008-shape-detection.md); orchestrator dispatches to the right plugin's agents; `gitops-app` repos route to `compose` + `promote` instead.
+- AC: detection follows [ADR-008](../adr/008-shape-detection.md); orchestrator dispatches to the right plugin's agents; `system` repos route to `compose` + `promote` instead.
 
 **C2 (P1). `/system:plan` (new) spans multiple repos.**
-- Running `/system:plan <description>` from a `gitops-app` repo can fan work out to multiple component services + the web frontend, then bump versions in the gitops-app overlays.
-- AC: the command takes a feature description, plans which repos are touched, dispatches `/component:build` (or shape equivalent) into each affected repo's worktree, opens PRs in each, then opens a final PR in the gitops-app repo pinning the new tags after merges.
+- Running `/system:plan <description>` from a `system` repo can fan work out to multiple component services + the web frontend, then bump versions in the system repo overlays.
+- AC: the command takes a feature description, plans which repos are touched, dispatches `/component:build` (or shape equivalent) into each affected repo's worktree, opens PRs in each, then opens a final PR in the system repo pinning the new tags after merges.
 - AC: failure in one repo's PR pauses the chain and surfaces the error; partial state is recoverable.
 
 **C3 (P1). `/component:release` works for web repos.**
@@ -146,7 +146,7 @@ Each non-gitops shape needs language/framework-specific `coder`, `tester`, and (
 ### Epic D — Templates and updates
 
 **D1 (P0/P1). Each registered shape has a Copier template.**
-- AC (P0): `templates/web-nextjs/` and `templates/gitops-app/` exist with `copier.yml` and the same conflict-resolution semantics as `service-python`.
+- AC (P0): `templates/web-nextjs/` and `templates/system/` exist with `copier.yml` and the same conflict-resolution semantics as `service-python`.
 - AC (P1): `templates/service-java/` and `templates/service-go/` exist with parity to the other templates (canonical `devbox.json` recipes, CI workflow, Dockerfile, k8s manifests, CLAUDE.md, marketplace plugins enabled).
 
 **D2 (P0). `copier update` works on existing repos of any shape.**
@@ -161,7 +161,7 @@ Each non-gitops shape needs language/framework-specific `coder`, `tester`, and (
 **E1 (P0). `/component:check` works on every shape.**
 - AC: Python repo — ruff + mypy + pip-audit + detect-secrets + bandit + trivy.
 - AC: `web-nextjs` repo — ESLint + `tsc --noEmit` + `pnpm audit` + detect-secrets + trivy.
-- AC: `gitops-app` repo — `kustomize build` validation + `kubeconform` + detect-secrets + opa/conftest if policies are present.
+- AC: `system` repo — `kustomize build` validation + `kubeconform` + detect-secrets + opa/conftest if policies are present.
 - AC (P1): `service-java` repo — Spotless/Checkstyle + Maven build + OWASP Dependency-Check + detect-secrets + trivy.
 - AC (P1): `service-go` repo — `gofmt` + `go vet` + `staticcheck` + `govulncheck` + detect-secrets + trivy.
 
@@ -175,7 +175,7 @@ Each non-gitops shape needs language/framework-specific `coder`, `tester`, and (
 ### Epic F — Documentation and onboarding
 
 **F1 (P0). `ADOPTING.md` covers every shape.**
-- AC: existing doc adds sections for "Migrating a web repo" and "Migrating a gitops-app repo."
+- AC: existing doc adds sections for "Migrating a web repo" and "Migrating a system repo."
 
 **F2 (P0). `AGENTS.md` lists the new agents.**
 - AC: each new agent (web coder, web tester, web deployment, web observability, gitops compose) appears in the table with model selection rationale.
@@ -191,7 +191,7 @@ A new user can, from scratch, in under one working day:
 2. `/component:new my-saas-api` — creates a backend service.
 3. `/component:new my-saas-web --web` — creates the frontend.
 4. In each service repo: `/component:build "ping endpoint"` / `/component:build "landing page"` — feature lands with tests, CI passes, image pushed.
-5. From the gitops-app repo: `/component:add add my-saas-api && /component:add add my-saas-web` — application now declares both services.
+5. From the system repo: `/component:add add my-saas-api && /component:add add my-saas-web` — application now declares both services.
 6. `/instance:promote my-saas-api dev staging && /instance:promote my-saas-web dev staging` — staging pinned to the new images, Argo reconciles, app is live.
 
 No hand-edited YAML, no copy-pasted boilerplate, no out-of-band `npm`/`pip`/`docker` commands.
@@ -217,7 +217,7 @@ No hand-edited YAML, no copy-pasted boilerplate, no out-of-band `npm`/`pip`/`doc
 | TypeScript ecosystem churn (Next.js major versions, app router changes) | High — template rots faster than Python | Pin Next.js major in template, `copier update` flow handles bumps, write a TS upgrade ADR per major |
 | Cross-repo orchestration complexity (`/system:plan`) | High — partial failure modes are nasty | Start with `/system:plan` as a *plan-only* command (Epic C2 in P1, not P0); execution lands later once we trust the planning |
 | Architect plan format changing to support `shape` field | Medium — breaks existing plans | Make `shape` optional with `service-python` as the default; old plans still work |
-| Two `gitops` notions (platform-wide vs per-app) confuse users | Medium | Rename: platform-wide repo stays "platform gitops"; per-app repos are "application repos" / `gitops-app` shape. Update docs accordingly |
+| Two `gitops` notions (platform-wide vs per-app) confuse users | Medium | Rename: platform-wide repo stays "platform gitops"; per-app repos are "application repos" / `system` shape. Update docs accordingly |
 | Web tester agent flakiness (Playwright in CI) | Medium | Default to Vitest only; Playwright is opt-in per repo via a Copier prompt |
 
 ## 11. Resolved decisions
@@ -228,9 +228,9 @@ Resolved on 2026-05-22. Each becomes an ADR under `docs/adr/` before implementat
 2. **Web package manager — pnpm.** Strict lockfile, content-addressed store (fast CI), workspace-ready. Rationale: the serious-TS default for 2026; npm is slower with worse hoisting; bun is still ecosystem-young. → ADR-003.
 3. **Next.js router — App Router only.** Template scaffolds App Router; Pages Router is not supported. Rationale: new Vercel docs assume it; supporting both doubles the surface agents must reason over. → ADR-004.
 4. **Node version policy — pin current LTS in template, bump via `copier update`.** Template pins one Node major (current LTS at template release); platform PRs bump it; consumers pull via `copier update`. Rationale: reproducibility parity with how we handle Python. → ADR-005.
-5. **`gitops-app` overlay structure — env-only (`dev/staging/prod`).** No region nesting in v1. Rationale: matches every upstream Argo example; multi-region is a real but separate problem to design later, and pre-building it bloats single-region products. → ADR-006.
-6. **Cross-repo orchestration — plan-only in v1, execution in v2.** `/system:plan` v1 produces a multi-repo plan ("repo A needs X, repo B needs Y, gitops-app pins both after merge"); user runs `/component:build` per repo. Execution promotes to v2 once the planner is trusted. Rationale: partial-failure recovery across multiple PRs is the hard problem; plan-only delivers ~80% of the leverage with ~10% of the risk. → ADR-007.
-7. **Shape detection — `.copier-answers.yml` with sniffing fallback.** Primary: parse `_src_path` from `.copier-answers.yml` (e.g. `gh:ika100/claude-platform/templates/web-nextjs`). Fallback for pre-Copier repos: sniff (`next.config.*` → web; `pyproject.toml` + `Dockerfile` → service-python; `applications/*/applicationset.yaml` → gitops-app; `pyproject.toml` without `Dockerfile` → library-python). Rationale: uses existing artifacts, no extra config file to maintain. → ADR-008.
+5. **`system` overlay structure — env-only (`dev/staging/prod`).** No region nesting in v1. Rationale: matches every upstream Argo example; multi-region is a real but separate problem to design later, and pre-building it bloats single-region products. → ADR-006.
+6. **Cross-repo orchestration — plan-only in v1, execution in v2.** `/system:plan` v1 produces a multi-repo plan ("repo A needs X, repo B needs Y, system repo pins both after merge"); user runs `/component:build` per repo. Execution promotes to v2 once the planner is trusted. Rationale: partial-failure recovery across multiple PRs is the hard problem; plan-only delivers ~80% of the leverage with ~10% of the risk. → ADR-007.
+7. **Shape detection — `.copier-answers.yml` with sniffing fallback.** Primary: parse `_src_path` from `.copier-answers.yml` (e.g. `gh:ika100/claude-platform/templates/web-nextjs`). Fallback for pre-Copier repos: sniff (`next.config.*` → web; `pyproject.toml` + `Dockerfile` → service-python; `applications/*/applicationset.yaml` → system repo; `pyproject.toml` without `Dockerfile` → library-python). Rationale: uses existing artifacts, no extra config file to maintain. → ADR-008.
 
 ## 12. References
 

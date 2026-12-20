@@ -71,7 +71,10 @@ def test_component_new_reports_each_step_with_its_seconds(tmp_path, monkeypatch,
     monkeypatch.setattr(newsvc, "run", fake_run)
     monkeypatch.setattr(newsvc, "push_main", slow_push)
     monkeypatch.setattr(newsvc.core, "has_gh", lambda: True)
-    assert newsvc.main(["timed-svc", "d", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme", "--json"]) == 0
+    monkeypatch.setattr(newsvc.systemrepo, "check", lambda slug: None)          # spec 248: every component names its system repo
+    monkeypatch.setattr(newsvc.compose, "add_remote", lambda *a, **kw: "https://github.com/acme/shop/pull/1")
+    monkeypatch.setattr(newsvc, "has_org_secret", lambda slug: True)
+    assert newsvc.main(["timed-svc", "d", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme", "--system", "acme/shop", "--json"]) == 0
     out = __import__("json").loads(capsys.readouterr().out)
     steps = {t["step"]: t["seconds"] for t in out["timings"]}
     assert {"copier render", "bootstrap commit", "gh repo create", "git push", "protecting main"} <= set(steps)
@@ -85,10 +88,10 @@ def test_system_new_adds_one_line_over_every_repo_and_the_compose_step(tmp_path,
                                         "components": [{"name": "shop-api", "description": "API", "type": "service", "lang": "python"}]}))
 
     def execute(req):
-        fake_clock[0] += 100.0 if req["shape"] == "gitops-app" else 40.0
+        fake_clock[0] += 100.0 if req["shape"] == "system" else 40.0
         r = core.Report(title="x")
         r.did.append(f"created {req['name']}")
-        r.data = {"timings": [{"step": "devbox install", "seconds": 97.0 if req["shape"] == "gitops-app" else 35.0}]}
+        r.data = {"timings": [{"step": "devbox install", "seconds": 97.0 if req["shape"] == "system" else 35.0}]}
         return r
 
     def compose_main(argv):

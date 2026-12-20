@@ -1,8 +1,10 @@
-"""`component add|set|remove`: edit the components of a gitops-app repo's system.yaml and render the manifests."""
+"""`component add|set|remove`: edit the components of a system repo's system.yaml and render the manifests."""
 from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
+import io
 import re
 import shlex
 from pathlib import Path
@@ -12,6 +14,7 @@ import yaml
 import core
 import gitops
 import model
+import systemrepo
 from core import PlatformError, Report, run
 
 
@@ -40,8 +43,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="cplat component", description=__doc__)
     p.add_argument("action", choices=["add", "set", "remove"], help="set: change env, exposure, resource use or replicas of a component")
     p.add_argument("services", nargs="+", metavar="component", help="component repo names (org/name, or just name = <github_org>/name)")
-    p.add_argument("--system", help="system name when the repo has several")
-    p.add_argument("--repo-dir", default=".", help="the gitops-app repo (default: current directory)")
+    p.add_argument("--system", metavar="OWNER/REPO", help="the system repo to list the component in, from any directory (opens the pull request)")
+    p.add_argument("--repo-dir", default=".", help="the system repo (default: current directory)")
     p.add_argument("--env", action="append", default=[], metavar="KEY=VALUE", help="env var for the service (single service only)")
     p.add_argument("--expose", nargs="?", const=True, default=None, metavar="HOST", help="publish through the Gateway (optional host label)")
     p.add_argument("--generate", action="append", default=[], metavar="SECRET=KEY,KEY", help="Secret whose values ESO generates randomly once per environment (single service only)")
@@ -70,7 +73,7 @@ def build_parser() -> argparse.ArgumentParser:
 def repo_file(slug: str, path: str) -> str | None:
     try:
         raw = gh(["api", f"repos/{slug}/contents/{path}", "-q", ".content"])
-    except PlatformError:
+    except (PlatformError, OSError):
         return None
     return base64.b64decode(raw).decode() if raw.strip() else None
 
@@ -87,7 +90,7 @@ def shape_of(answers_text: str | None, type_: str | None, lang: str | None) -> s
     if answers_text:
         src = (yaml.safe_load(answers_text) or {}).get("_src_path", "")
         for e in entries:
-            if src.rstrip("/").endswith("templates/" + e["template"]):
+            if any(src.rstrip("/").endswith(s) for s in core.registry.copier_srcs(e)):
                 return e["id"]
     raise PlatformError("cannot tell the service's shape", hint="the component repo needs a .copier-answers.yml from the platform template, or pass --type <type> --lang <lang>")
 
@@ -215,21 +218,61 @@ def resolve_slug(arg: str, org: str) -> tuple[str, str]:
     return slug.split("/", 1)[1], slug
 
 
-def check_remote(slug: str) -> str | None:
-    """Verify repo + topic via gh; returns the service's answers file text."""
+def check_remote(slug: str, type_: str | None = None, lang: str | None = None) -> str | None:
+    """Verify repo + topic via gh (a library needs no topic); returns the service's answers file text."""
     try:
         info = yaml.safe_load(gh(["repo", "view", slug, "--json", "repositoryTopics"]) or "{}")  # JSON is valid YAML
     except PlatformError:
         raise PlatformError(f"repository {slug} not found or not readable", hint=f"check the name; create it with /component:new {slug.split('/')[1]} …") from None
     topics = [t["name"] for t in (info.get("repositoryTopics") or [])]
-    if "deployable-service" not in topics:
+    answers = repo_file(slug, ".copier-answers.yml")
+    try:
+        library = not {e["id"]: e for e in core.registry.load()}[shape_of(answers, type_, lang)]["deployable"]
+    except (PlatformError, KeyError):
+        library = False
+    if "deployable-service" not in topics and not library:
         raise PlatformError(f"{slug} does not have the topic deployable-service", hint=f"gh repo edit {slug} --add-topic deployable-service")
-    return repo_file(slug, ".copier-answers.yml")
+    return answers
+
+
+NO_SLASH = "--system takes the system repo <owner>/<repo>, not a system name"
+
+
+def _origin_is(repo: Path, slug: str) -> bool:
+    """Whether `repo` is a clone whose origin is the GitHub repo `slug`."""
+    if not repo.is_dir():
+        return False
+    url = run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).stdout.strip().removesuffix(".git").lower()
+    return url.endswith(("/" + slug.lower(), ":" + slug.lower()))
+
+
+def add_remote(system_slug: str, names: list[str], flags: list[str] | None = None) -> str:
+    """Open the pull request in `system_slug` that lists the components `names`, from any directory; returns its URL.
+    `flags` (`--type T --lang L`) say what the new repos are, so no answers file has to be read from GitHub first."""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        main(["add", *names, "--system", system_slug, *(flags or [])])
+    found = re.search(r"https?://\S+/pull/\d+", out.getvalue())
+    if not found:
+        raise PlatformError("no pull request URL was reported")
+    return found.group(0)
 
 
 def main(argv: list[str]) -> int:
     ns = build_parser().parse_args(argv)
-    repo = Path(ns.repo_dir).resolve()
+    if ns.system is None:
+        return _run(ns, Path(ns.repo_dir).resolve())
+    if "/" not in ns.system:
+        raise PlatformError(NO_SLASH)
+    slug, ns.system, ns.pr = ns.system, None, True
+    here = Path(ns.repo_dir).resolve()
+    if _origin_is(here, slug):
+        return _run(ns, here)
+    with systemrepo.clone(slug) as clone:
+        return _run(ns, clone)
+
+
+def _run(ns: argparse.Namespace, repo: Path) -> int:
     gitops.say_sync(repo, pr=ns.pr and not ns.dry_run)
     app_dir = gitops.find_app(repo, ns.system)
     ans = gitops.answers(repo)
@@ -279,11 +322,17 @@ def main(argv: list[str]) -> int:
         for arg in ns.services:
             name, slug = resolve_slug(arg, org)
             old = components.get(name)
-            half = old is not None and "port" not in old and "probes" not in old and "schedule" not in old     # a half-written entry: complete it in place
+            half = old is not None and old.get("type") != "library" and "port" not in old and "probes" not in old and "schedule" not in old     # a half-written entry: complete it in place
             if old is not None and not half:
                 raise PlatformError(f"{name} is already in system.yaml", hint="edit its entry by hand, or remove it first")
-            answers_text = check_remote(slug)
+            answers_text = check_remote(slug, ns.type, ns.lang)
             shape = shape_of(answers_text, ns.type, ns.lang)
+            if not shapes[shape]["deployable"]:     # a library is listed with its type, language and repo (spec 248)
+                ctype, clang = model.type_lang(shape)
+                new.append((name, {"type": ctype, "lang": clang, "repo": slug}))
+                names.append(name)
+                r.will_do.append(f"add {name} ({ctype}/{clang}): a library, listed with its repo {slug}")
+                continue
             port = (yaml.safe_load(answers_text) or {}).get("port") if answers_text else None
             seed = seed_from_k8s(slug) if ns.from_k8s else {}
             entry = build_entry(name, slug, shapes[shape], port, registry_ns, ns, seed)

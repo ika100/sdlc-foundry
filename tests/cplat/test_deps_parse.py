@@ -43,7 +43,7 @@ def test_shape_tables_cover_every_non_gitops_shape():  # AC-095.16
     assert dp.TOOLS == {"service-python": "pip-audit", "library-python": "pip-audit", "web-nextjs": "pnpm-audit", "service-typescript": "pnpm-audit",
                         "library-typescript": "pnpm-audit", "service-go": "govulncheck", "service-java": "trivy",
                         "service-dotnet": "trivy", "library-dotnet": "trivy", "library-java": "trivy"}
-    assert "gitops-app" not in dp.TOOLS and "gitops-app" not in dp.DEP_FILES
+    assert "system" not in dp.TOOLS and "system" not in dp.DEP_FILES
     assert dp.DEP_FILES["service-python"] == ("pyproject.toml", "uv.lock")
     assert dp.DEP_FILES["service-java"] == ("pom.xml",)
 

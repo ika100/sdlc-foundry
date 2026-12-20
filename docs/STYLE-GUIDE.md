@@ -36,6 +36,7 @@ Code, tables and headings are not prose, so the rules skip them. Inline code cou
 - Instance
 - Spec
 - System spec
+- System repo
 - Shape
 
 Run, Plan, Release, Issue and Owner are domain terms too. They are left out because they are everyday verbs, and a link on each use would be noise.

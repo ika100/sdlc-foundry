@@ -18,7 +18,7 @@ rules:
     hard: triage-never-closes
     source: ADR-025
   - id: R5
-    text: "Never mark a system criterion `(smoke)`, because a gitops-app repo has no smoke tests"
+    text: "Never mark a system criterion `(smoke)`, because a system repo has no smoke tests"
     class: practice
     enforced_by: cplat spec check
   - id: R6

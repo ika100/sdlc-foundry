@@ -49,7 +49,7 @@ def test_approval_stays_a_hard_prose_rule_no_tool_claims_to_enforce(rel):
 
 
 def test_the_gitops_claude_md_has_a_scope_section_under_the_agents_section():
-    rel = "templates/gitops-app/CLAUDE.md.jinja"
+    rel = "templates/system/CLAUDE.md.jinja"
     found = headings(rel)
     scope = [h for h in found if "sentence" in h.lower()]
     assert len(scope) == 1

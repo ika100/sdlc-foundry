@@ -511,7 +511,7 @@ def test_check_mode_covers_the_operators_and_stale_ones_go_ac_115_18(tmp_path): 
 
 
 def test_the_template_applies_the_operators_before_the_systems_ac_115_18():  # AC-115.18
-    t = ROOT / "templates" / "gitops-app"
+    t = ROOT / "templates" / "system"
     boot = t / "scripts" / "bootstrap.sh"
     assert boot.is_file(), "scripts/bootstrap.sh is new"
     text = boot.read_text()

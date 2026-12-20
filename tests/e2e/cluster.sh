@@ -43,7 +43,7 @@ copy() { # template destination args...
 
 step "Render two systems with a service and an in-cluster database, the operators owned by the cluster"
 for s in alpha beta; do
-  copy gitops-app "$work/$s-gitops" --data project_name=$s-gitops --data github_org=e2e
+  copy system "$work/$s-gitops" --data project_name=$s-gitops --data github_org=e2e
   printf '%s\n' \
     "system: $s" \
     "owner: e2e" \

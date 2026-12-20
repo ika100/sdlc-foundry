@@ -26,7 +26,7 @@
       "e2e-external-namespace": "bash tests/e2e/external-namespace.sh",
       "shapes-check":  "bash scripts/uv-script.sh scripts/shapes.py check",
       "test-detect":   "bash scripts/test-detect-shape.sh",
-      "smoke-gitops":  "rm -rf /tmp/test-gitops && uv tool run --from copier copier copy ./templates/gitops-app /tmp/test-gitops --defaults --trust --skip-tasks --data project_name=test-gitops --data app_name=test --data description=test && cd /tmp/test-gitops && bash scripts/uv-script.sh scripts/render.py --check",
+      "smoke-gitops":  "rm -rf /tmp/test-gitops && uv tool run --from copier copier copy ./templates/system /tmp/test-gitops --defaults --trust --skip-tasks --data project_name=test-gitops --data app_name=test --data description=test && cd /tmp/test-gitops && bash scripts/uv-script.sh scripts/render.py --check",
       "smoke-web":     "rm -rf /tmp/test-web && uv tool run --from copier copier copy ./templates/web-nextjs /tmp/test-web --defaults --trust --skip-tasks --data project_name=test-web --data description=test && cd /tmp/test-web && npx -y pnpm@11.22.0 install && npx -y pnpm@11.22.0 lint && npx -y pnpm@11.22.0 typecheck && npx -y pnpm@11.22.0 test && npx -y pnpm@11.22.0 build",
       "test-plan":     "bash scripts/test-plan.sh",
       "smoke-go":      "rm -rf /tmp/test-go && uv tool run --from copier copier copy ./templates/service-go /tmp/test-go --defaults --trust --skip-tasks --data project_name=test-go && cd /private/tmp/test-go && git init -q && devbox run quality && devbox run test",

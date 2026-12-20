@@ -46,9 +46,9 @@ write('shapes.md', 'Shapes', 'The repository shapes the platform can create and 
   `A **shape** is a kind of repository. It decides which template creates it and which agents work on it. This table is generated from \`shapes.yml\`, the single source of truth.\n\n| Shape | Plugin | Template | Deployable | Default stack | Port; readiness probe; metrics path | Status |\n|---|---|---|---|---|---|---|\n${shapeRows.join('\n')}\n\nTo add a shape, follow [Adding a new shape](/sdlc-foundry/guides/add-a-shape/).\n`, 2);
 
 // ---- configuration ----
-const render = read('templates/gitops-app/scripts/render.py');
+const render = read('templates/system/scripts/render.py');
 const doc = render.match(/"""([\s\S]*?)"""/)[1].split('\n').slice(1).join('\n').replace(/^Usage:[\s\S]*$/m, '').trim();
-const cluster = read('templates/gitops-app/scripts/local-cluster.sh').split('\n').slice(1).filter((l) => l.startsWith('#')).map((l) => l.replace(/^# ?/, '')).join('\n').split('set -euo')[0].trim();
+const cluster = read('templates/system/scripts/local-cluster.sh').split('\n').slice(1).filter((l) => l.startsWith('#')).map((l) => l.replace(/^# ?/, '')).join('\n').split('set -euo')[0].trim();
 write('configuration.md', '`system.yaml` reference', 'system.yaml and the cluster-up environment variables, generated from the renderer and the cluster script.',
   `The GitOps repository is configured by one file per system: \`applications/<system>/system.yaml\` (its environments, components, APIs and resources). Everything below is extracted from the source of \`render.py\` and \`local-cluster.sh\`, so it is always current.\n\n## system.yaml (render.py)\n\n\`\`\`text\n${doc}\n\`\`\`\n\n## devbox run cluster-up (local-cluster.sh)\n\n\`\`\`text\n${cluster}\n\`\`\`\n`, 3);
 

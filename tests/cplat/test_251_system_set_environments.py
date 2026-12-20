@@ -1,7 +1,7 @@
 """Spec 251 acceptance tests: `cplat system set` with several `--env` groups, `envwait.targets_of`/`runs_apps`, and
 `cplat system wait --env A --env B` (design.md "Contract").
 
-`system set` runs through `cplat.main` on the spec 114 gitops-app checkout (real renderer, `gitops.open_pr` recorded); `system wait`
+`system set` runs through `cplat.main` on the spec 114 system repo checkout (real renderer, `gitops.open_pr` recorded); `system wait`
 runs on the spec 143 world (real git on a local bare origin, scripted Argo CD, fake clock)."""
 import json
 import re

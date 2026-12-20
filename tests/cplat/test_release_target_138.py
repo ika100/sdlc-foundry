@@ -148,7 +148,7 @@ def test_a_service_not_linked_to_a_gitops_app_releases_mains_head_ac_138_2(comp)
     state["pin"] = None
     code, out = run_target(repo)
     assert code == 0 and f"Tag: {shas['after']}" in out
-    assert "main's head" in out and "gitops-app" in out
+    assert "main's head" in out and "system" in out
 
 
 def test_the_command_waits_for_mains_ci_run_on_the_tagged_commit_ac_138_2():  # AC-138.2

@@ -3,7 +3,7 @@ digest match before a staging pin (AC-105.2) and in the prod evidence (AC-105.3)
 class and the environment escalation (AC-105.5), `NOT VERIFIED` (AC-105.6) and replays (AC-105.7).
 
 Seams (design.md "Contract"): `cluster.running_digest`, `registry.digest` / `registry.gh`, `smoke.classify` / `smoke.status`,
-plus the ones of test_staging_093_ship (fake gitops-app, fake devbox, kubectl via `ship.run`, autoissue fake tracker).
+plus the ones of test_staging_093_ship (fake system repo, fake devbox, kubectl via `ship.run`, autoissue fake tracker).
 `cluster`, `registry` and the new `smoke` symbols are only imported inside the tests: they do not exist yet."""
 import importlib
 import json
@@ -448,5 +448,5 @@ def test_the_digest_lookup_uses_the_container_name_render_writes():
     """The journey of 2026-11-05: render names the container `app`, the lookup searched for the service name, so every
     deploy reported "image digest unknown" and smoke never ran. Keep both names tied."""
     from pathlib import Path
-    render = (Path(__file__).resolve().parents[2] / "templates" / "gitops-app" / "scripts" / "render.py").read_text()
+    render = (Path(__file__).resolve().parents[2] / "templates" / "system" / "scripts" / "render.py").read_text()
     assert f'"name": "{mod("cluster").APP_CONTAINER}",' in render

@@ -75,8 +75,8 @@ jobs:
           {
             echo "code=$code"
             echo "python=$(t '^templates/(service-python|library-python)/')"
-            echo "gitops=$(t '^templates/gitops-app/|^scripts/test-plan\.sh$')"
-            echo "cluster=$(t '^templates/cluster-gitops/|^templates/gitops-app/scripts/(render\.py|local-cluster\.sh|ports\.sh)$')"
+            echo "gitops=$(t '^templates/system/|^scripts/test-plan\.sh$')"
+            echo "cluster=$(t '^templates/cluster-gitops/|^templates/system/scripts/(render\.py|local-cluster\.sh|ports\.sh)$')"
             echo "web=$(t '^templates/web-nextjs/')"
             echo "go=$(t '^templates/service-go/')"
             echo "ts=$(t '^templates/service-typescript/')"
@@ -85,7 +85,7 @@ jobs:
             echo "dotnetlib=$(t '^templates/(library|service)-dotnet/')"   # library-dotnet syncs deps.sh and .editorconfig from the service
             echo "java=$(t '^templates/service-java/')"
             echo "javalib=$(t '^templates/library-java/|^templates/service-java/scripts/(deps\.sh|PomDeps\.java)$')"
-            echo "site=$(has '^(site/|docs/|plugins/|shapes\.yml$|scripts/cplat/|templates/gitops-app/scripts/(render\.py|local-cluster\.sh)$|[A-Z_]+\.md$|\.github/workflows/(ci|pages)\.yml$)')"
+            echo "site=$(has '^(site/|docs/|plugins/|shapes\.yml$|scripts/cplat/|templates/system/scripts/(render\.py|local-cluster\.sh)$|[A-Z_]+\.md$|\.github/workflows/(ci|pages)\.yml$)')"
           } | tee -a "$GITHUB_OUTPUT"
 
   validate-manifests:
@@ -130,7 +130,7 @@ jobs:
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
       - name: shapes.yml is valid and consistent with templates, plugins and the PRD table
         run: uv run scripts/shapes.py check
-      - name: the cluster template's copies equal their gitops-app sources
+      - name: the cluster template's copies equal their system repo sources
         run: uv run scripts/sync-template-copies.py --check
       - name: shape detection fixtures
         run: bash scripts/test-detect-shape.sh
@@ -155,14 +155,14 @@ jobs:
       - name: workflows (platform + every generated repo) pass actionlint
         run: |
           uv tool install copier
-          for t in service-python library-python service-java library-java service-go service-typescript library-typescript service-dotnet library-dotnet web-nextjs gitops-app cluster-gitops; do
+          for t in service-python library-python service-java library-java service-go service-typescript library-typescript service-dotnet library-dotnet web-nextjs system cluster-gitops; do
             copier copy ./templates/$t /tmp/lint-$t --defaults --trust --skip-tasks --data project_name=lint-test
           done
           uv tool run --from actionlint-py actionlint .github/workflows/*.yml scripts/cplat/assets/workflows/*.yml /tmp/lint-*/.github/workflows/*.yml
       - name: generated Kubernetes manifests are valid (labels, kustomize build, kubeconform)
         run: |
           uv tool install copier
-          copier copy ./templates/gitops-app /tmp/v2 --defaults --trust --skip-tasks --data project_name=fx-gitops --data app_name=fx
+          copier copy ./templates/system /tmp/v2 --defaults --trust --skip-tasks --data project_name=fx-gitops --data app_name=fx
           cp tests/fixtures/gitops/system.yaml /tmp/v2/applications/fx/system.yaml
           (cd /tmp/v2 && uv run scripts/render.py)
           # what `/instance:promote` does: staging/prod run pinned tags, never :latest (the guard rails below require it)
@@ -487,7 +487,7 @@ jobs:
           grep -qx "smoke: 2 passed, 0 failed, 0 skipped" /tmp/smoke.out
 
   smoke-test-gitops-app:
-    name: smoke-test gitops-app template
+    name: smoke-test system repo template
     needs: changes
     if: needs.changes.outputs.gitops == 'true'
     runs-on: ubuntu-latest
@@ -498,7 +498,7 @@ jobs:
         run: uv tool install copier
       - name: Generate test project
         run: |
-          copier copy ./templates/gitops-app /tmp/test-gitops --defaults --trust --skip-tasks \
+          copier copy ./templates/system /tmp/test-gitops --defaults --trust --skip-tasks \
             --data project_name=test-gitops --data app_name=test --data description="Smoke test"
       - name: Confirm key files exist
         run: |
@@ -510,8 +510,8 @@ jobs:
           test -d /tmp/test-gitops/applications/test/overlays/staging
           test -d /tmp/test-gitops/applications/test/overlays/prod
           test -f /tmp/test-gitops/bootstrap/test-root.yaml
-      - name: Shape is detected as gitops-app
-        run: test "$(bash scripts/detect-shape.sh /tmp/test-gitops)" = "gitops-app"
+      - name: Shape is detected as system repo
+        run: test "$(bash scripts/detect-shape.sh /tmp/test-gitops)" = "system"
       - name: Rendered files are in sync and a v2 fixture renders manifests only for its environments
         run: |
           cd /tmp/test-gitops

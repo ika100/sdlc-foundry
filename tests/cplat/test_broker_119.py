@@ -419,14 +419,10 @@ def test_no_note_when_the_api_is_bound_and_none_for_other_api_types_ac_119_6(tmp
 
 
 def test_notes_follow_the_system_order_ac_119_6(tmp_path):  # AC-119.6
-    for name in ("beta", "alpha"):
-        doc = bsys({"d": db()})
-        doc["system"] = name
-        write_system(tmp_path, doc, name)
-    p = render(tmp_path)
+    comps = {"api": comp("api", provides=["orders", "billing"]), "web": comp("web", consumes=["orders", "billing"])}   # spec 248: one system per repo
+    p = render5(tmp_path, bsys({"d": db()}, comps, events("orders", "billing")))
     assert p.returncode == 0, p.stderr
-    assert lines(p)[:2] == [f"note: applications/{n}: events API orders is carried by no broker yet: add one with /resource:add <name> --type broker"
-                            for n in ("alpha", "beta")]
+    assert lines(p)[:2] == [NOTE.format(a=a) for a in ("orders", "billing")]
 
 
 # ---------------- AC-119.7: implicit use ----------------
@@ -998,15 +994,12 @@ def test_the_notes_come_in_the_designed_order_unbound_then_external_then_retired
     assert render(tmp_path).returncode == 0
     alpha = bsys({"bus": broker(instances={"prod": {"external": True}})}, {"api": comp("api", provides=["orders"]), "web": comp("web")})
     alpha["system"] = "alpha"
-    zeta = bsys({"d": db()})
-    zeta["system"] = "zeta"
     write_system(tmp_path, alpha, "alpha")
-    write_system(tmp_path, zeta, "zeta")
     p = render(tmp_path)
     assert p.returncode == 0, p.stderr
     gone = "is no longer declared; it stays on the broker until you delete it"
-    want = ["note: applications/zeta: events API orders is carried by no broker yet: add one with /resource:add <name> --type broker",
-            "note: applications/alpha: broker bus is external in prod: create stream alpha-orders (subjects alpha.orders.>, file storage, max age 7d); "
+    # spec 248: one system per repo, so the unbound note (another system) no longer leads; the external note still precedes the retired ones
+    want = ["note: applications/alpha: broker bus is external in prod: create stream alpha-orders (subjects alpha.orders.>, file storage, max age 7d); "
             "the platform creates none on an external broker",
             f"note: applications/alpha/addons/dev/bus: durable consumer web of stream alpha-orders {gone}",
             f"note: applications/alpha/addons/prod/bus: durable consumer web of stream alpha-orders {gone}",
@@ -1115,7 +1108,7 @@ def test_nack_comes_next_to_the_other_operators_ac_119_22(tmp_path):  # AC-119.2
 
 def test_the_cluster_repo_copy_of_the_renderer_knows_nack_ac_119_22(tmp_path):  # AC-119.22
     from system_fixtures import ROOT
-    for path in ("templates/gitops-app/scripts/render.py", "templates/cluster-gitops/scripts/system_render.py"):
+    for path in ("templates/system/scripts/render.py", "templates/cluster-gitops/scripts/system_render.py"):
         text = (ROOT / path).read_text()
         assert '"nack"' in text and re.search(r"\bstreams\.jetstream\.nats\.io\b", text), path  # a CRD name, matched as a word
 

@@ -475,6 +475,6 @@ def main(argv: list[str]) -> int:
     tok.add_argument("--print", action="store_true")
     cred = sub.add_parser("git-credential", help="the git credential helper of a dispatched unit")
     cred.add_argument("action", choices=["get", "store", "erase"])
-    sub.add_parser("setup", help="create and install the App (gitops-app or cluster repo)")
+    sub.add_parser("setup", help="create and install the App (system repo or cluster repo)")
     args = parser.parse_args(argv)
     return _token(args) if args.cmd == "token" else _git_credential(args)

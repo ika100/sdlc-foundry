@@ -427,7 +427,7 @@
    "completedAt": "2026-12-07T17:29:18Z",
    "conclusion": "skipped",
    "databaseId": 146839539676,
-   "name": "pin-dev (ask the gitops-app to pin dev to this build)",
+   "name": "pin-dev (ask the system repo to pin dev to this build)",
    "startedAt": "2026-12-07T17:29:18Z",
    "status": "completed",
    "steps": [],

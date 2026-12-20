@@ -8,7 +8,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 
 `cplat` is on the Bash PATH. Run `cplat platform ui $ARGUMENTS` in the background (Bash `run_in_background`), because it serves until stopped.
 
-Read its first output lines and tell the user the URL (`http://127.0.0.1:<port>/`). Run it from a `gitops-app` clone; without `applications/<system>/system.yaml` it says so and exits. The console reads the system and starts `cplat headless` runs, each after the user confirms; stop it with the user menu or by stopping the background task. More: `docs/console.md`.
+Read its first output lines and tell the user the URL (`http://127.0.0.1:<port>/`). Run it from a system repo clone; without `applications/<system>/system.yaml` it says so and exits. The console reads the system and starts `cplat headless` runs, each after the user confirms; stop it with the user menu or by stopping the background task. More: `docs/console.md`.
 
 Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered.
 

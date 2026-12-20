@@ -1,4 +1,4 @@
-"""Spec 092: the gitops-app template carries the alert poll: a 15-minute workflow on the self-hosted runner only, a hand-started dry
+"""Spec 092: the system repo template carries the alert poll: a 15-minute workflow on the self-hosted runner only, a hand-started dry
 run, the state artifact, `scripts/alert-poll.sh` and the lgtm Prometheus port. Static checks of the template, a generated repo,
 and the script run against a fake platform and a fake `uv`."""
 import fnmatch
@@ -15,7 +15,7 @@ import yaml
 from test_gitops import gh, gitops_repo  # noqa: F401  (fixtures)
 from waiting import with_prelude
 
-TEMPLATE = Path(__file__).resolve().parents[2] / "templates" / "gitops-app"
+TEMPLATE = Path(__file__).resolve().parents[2] / "templates" / "system"
 WORKFLOW = TEMPLATE / ".github" / "workflows" / "alerts.yml"
 SCRIPT = TEMPLATE / "scripts" / "alert-poll.sh"
 SKIP_NOTE = "alert poll skipped: needs the self-hosted runner (set the CI_RUNNER variable)"
@@ -68,7 +68,7 @@ def test_the_workflow_actions_are_pinned_by_sha():
 
 
 def test_a_generated_gitops_repo_has_the_poll(gitops_repo, gh):  # noqa: F811
-    """AC-092.1: a freshly generated gitops-app repo has the workflow, the script, the recipe and the ignore rule."""
+    """AC-092.1: a freshly generated system repo has the workflow, the script, the recipe and the ignore rule."""
     assert (gitops_repo / ".github/workflows/alerts.yml").read_text() == WORKFLOW.read_text()
     assert (gitops_repo / "scripts/alert-poll.sh").is_file()
     assert json.loads((gitops_repo / "devbox.json").read_text())["shell"]["scripts"]["alert-poll"] == "bash scripts/alert-poll.sh"

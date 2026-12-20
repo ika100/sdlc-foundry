@@ -1,5 +1,5 @@
-"""Spec 098: templates/gitops-app/scripts/check-service-crds.py validates Components against the CRDs of the service
-ref named by a `Service-ref:` PR body marker (AC-098.3-AC-098.13); the gitops-app CI step and recipes (AC-098.10,
+"""Spec 098: templates/system/scripts/check-service-crds.py validates Components against the CRDs of the service
+ref named by a `Service-ref:` PR body marker (AC-098.3-AC-098.13); the system repo CI step and recipes (AC-098.10,
 AC-098.13-AC-098.15, AC-098.17). Fully offline: the GitHub API is a fake HTTP server on 127.0.0.1."""
 import base64
 import http.server
@@ -17,7 +17,7 @@ import pytest
 import yaml
 from waiting import with_prelude
 
-TEMPLATE = Path(__file__).resolve().parents[2] / "templates" / "gitops-app"
+TEMPLATE = Path(__file__).resolve().parents[2] / "templates" / "system"
 SCRIPT = TEMPLATE / "scripts" / "check-service-crds.py"
 TOKEN = "ghp_SecretTokenValue0123456789abcdef"  # pragma: allowlist secret
 SHA = "abcdef1234567890abcdef1234567890abcdef12"

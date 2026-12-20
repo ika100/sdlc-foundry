@@ -74,7 +74,7 @@ pin() { sed -n 's/^[[:space:]]*targetRevision:[[:space:]]*["'"'"']\{0,1\}\([^"'"
 
 step "Render the system todo-gitops: api in dev, staging and prod; dev and staging on cluster one, prod on cluster two"
 todo="$work/todo-gitops"
-copy gitops-app "$todo" --data project_name=todo-gitops --data github_org=e2e
+copy system "$todo" --data project_name=todo-gitops --data github_org=e2e
 printf '%s\n' \
   "system: todo" \
   "owner: e2e" \

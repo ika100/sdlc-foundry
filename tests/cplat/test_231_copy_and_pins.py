@@ -1,5 +1,5 @@
 """Spec 231 acceptance tests, AC-231.6 (the copy written by `cplat spec new --from-plan` carries the codes and the repo's `shown`
-mode; the gitops-app pin check fails a pinned copy whose code or mode differs from the plan) and the pin side of AC-231.7 (a copy
+mode; the system repo pin check fails a pinned copy whose code or mode differs from the plan) and the pin side of AC-231.7 (a copy
 written before this spec still matches a plan that states neither)."""
 import json
 

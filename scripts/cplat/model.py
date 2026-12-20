@@ -1,4 +1,4 @@
-"""`model`: the domain model of a gitops-app System (spec 113, ADR-053; loaded from `system.yaml` since 5.0, spec 114).
+"""`model`: the domain model of a system repo System (spec 113, ADR-053; loaded from `system.yaml` since 5.0, spec 114).
 
 One place owns the nouns (System, Environment, Component, Instance, Resource, Resource instance, API) and every rule about "a component
 in an environment". It reads only declared state (`system.yaml`, the overlay pins and the shape registry) and makes no
@@ -245,6 +245,11 @@ class Model:
     apis: Sequence[Api] = ()
     warnings: Sequence[str] = ()
     paused: bool = False
+
+    @property
+    def deploys(self) -> bool:
+        """False for a system of only libraries: there is nothing to deploy (spec 248)."""
+        return any(c.type != "library" for c in self.components)
 
     # ---- lookups ----
 
