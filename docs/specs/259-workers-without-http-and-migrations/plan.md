@@ -17,6 +17,7 @@ tasks:
     covers: [AC-259.4]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t11
     title: Python template gives a migrations-only repo a PostgreSQL driver (dependency change)
     files: [templates/service-python/pyproject.toml]
