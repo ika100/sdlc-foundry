@@ -71,6 +71,8 @@ CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` 
 
 ## Conventions
 
+- **User docs:** the build's docs step rewrites only the text between `<!-- docs:* -->` markers in `README.md`; put your own text outside the markers. `docs: none` in `.platform-settings.yml` turns the step off.
+
 - **App Router only.** Routes live in `app/`; Pages Router is not supported (ADR-004). Server Components by default; add `"use client"` only where needed.
 - **TypeScript strict.** No `any` without a justifying comment; `devbox run typecheck` must be clean.
 - **Config:** read exclusively from environment variables (see `docs/env-vars.md`). Never expose secrets through `NEXT_PUBLIC_*`.

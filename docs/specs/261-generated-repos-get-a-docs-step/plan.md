@@ -37,6 +37,7 @@ tasks:
     covers: [AC-261.8, AC-261.10, AC-261.14]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t5
     title: "System README block rewritten on every render"
     files: [scripts/cplat/system_readme.py, scripts/cplat/gitops.py, scripts/cplat/model.py]
