@@ -16,6 +16,7 @@ import smoke
 import status
 from support258 import need
 from system_fixtures import mod, tiny, write_system
+from test_commands_114 import APP, commit, promote_repo, run, sysdoc  # noqa: F401  (promote_repo is a fixture)
 
 CTX = "ctx-good"
 LINE = "worker: no URL (worker), smoke skipped"
@@ -108,6 +109,26 @@ def test_the_ship_smoke_step_adds_the_line_and_finishes_as_not_run_ac_259_4(link
     assert LINE in seen["lines"]
 
 
+# ---------------- AC-259.6: the prod promotion PR names the migration (A4) ----------------
+
+def test_the_prod_promotion_pr_names_each_migrating_component_and_its_command_ac_259_6(promote_repo, monkeypatch):  # AC-259.6
+    import gitops
+    doc = sysdoc(promote_repo)
+    doc["components"]["api"]["uses"] = ["orders-db"]
+    doc["components"]["api"]["migrate"] = list(MIGRATE)
+    doc["resources"] = {"orders-db": {"type": "database"}}
+    doc["components"]["web"]["instances"] = {"dev": {}, "staging": {}}
+    (promote_repo / APP / "system.yaml").write_text(yaml.safe_dump(doc, sort_keys=False))
+    commit(promote_repo)
+    seen = []
+    monkeypatch.setattr(gitops, "open_pr", lambda repo, branch, title, body: seen.append(body) or "https://github.com/acme/shop-gitops/pull/4")
+    rc = run("instance", "promote", "api", "web", "--to", "prod", "--version", "api=v1.3.0,web=v1.3.0", "--no-verify", "--pr", "--repo-dir", promote_repo)
+    assert rc == 0
+    [body] = seen
+    lines = [ln for ln in body.splitlines() if ln.endswith("(migration)")]
+    assert lines == ["- api runs `alembic upgrade head` before its new version starts (migration)"], "one line, for the component with migrate"
+
+
 # ---------------- AC-259.6: the waits end red on a failed migration ----------------
 
 def migration_status(phase="Running", hook="Failed", rev="abc1234", op_rev="abc1234", message="BackoffLimitExceeded", name="orders-migrate", kind="Job") -> dict:
@@ -184,28 +205,45 @@ def test_ship_deploy_returns_the_migration_line_without_waiting_for_the_image_ac
 
 # ---------------- /system:status ----------------
 
-def job_json(state) -> str | None:
-    if state == "none":
-        return None
+NOT_FOUND = 'Error from server (NotFound): jobs.batch "orders-migrate" not found'
+
+
+def job_json(state) -> str:
     conds = {"failed": [{"type": "Failed", "status": "True"}], "succeeded": [{"type": "Complete", "status": "True"}], "running": []}[state]
     return json.dumps({"metadata": {"name": "orders-migrate"}, "status": {"conditions": conds}})
 
 
 class Cluster:
-    """`status.sh`: every Argo CD application Synced/Healthy; `get job orders-migrate` answers what the test sets."""
+    """The process runner of `status` (`status.run`, what `status.sh` wraps): every Argo CD application Synced/Healthy, and
+    `kubectl get job orders-migrate` answers what the test sets. Like the real runner it reports a failed command as a nonzero
+    return code with its stderr, so `sh` (stdout, or None on failure) cannot tell a missing Job from a cluster it cannot read:
+    a missing Job is told by the NotFound line of kubectl's stderr (nonzero), or, when the command asks `--ignore-not-found`, by
+    an empty stdout with return code 0. Any other failure (unknown context, forbidden, unparsable answer) is `unknown`.
+
+    `job` is one of failed | succeeded | running | none (NotFound) | forbidden | garbage (not JSON)."""
 
     def __init__(self, apps, job="failed", good=(CTX,)):
         self.apps, self.job, self.good, self.calls = apps, job, set(good), []
 
-    def __call__(self, cmd):
+    def __call__(self, cmd, **kw):
         self.calls.append(list(cmd))
-        if cmd[0] != "kubectl" or cmd[cmd.index("--context") + 1] not in self.good:
-            return None
-        if "job" in cmd and "get" in cmd:
-            return job_json(self.job) if isinstance(self.job, str) and self.job != "garbage" else "not json"
+
+        def done(rc, out="", err=""):
+            return subprocess.CompletedProcess(cmd, rc, out, err)
+
+        if cmd[0] != "kubectl" or "--context" not in cmd:
+            return done(1, err="not available")
+        if cmd[cmd.index("--context") + 1] not in self.good:
+            return done(1, err=f'error: context "{cmd[cmd.index("--context") + 1]}" does not exist')
+        if "get" in cmd and "job" in cmd:
+            if self.job == "none":
+                return done(0) if "--ignore-not-found" in cmd else done(1, err=NOT_FOUND)
+            if self.job == "forbidden":
+                return done(1, err='Error from server (Forbidden): jobs.batch "orders-migrate" is forbidden')
+            return done(0, "not json" if self.job == "garbage" else job_json(self.job))
         if "applications" in cmd:
-            return json.dumps({"items": [{"metadata": {"name": a}, "status": {"sync": {"status": "Synced"}, "health": {"status": "Healthy"}}} for a in self.apps]})
-        return None
+            return done(0, json.dumps({"items": [{"metadata": {"name": a}, "status": {"sync": {"status": "Synced"}, "health": {"status": "Healthy"}}} for a in self.apps]}))
+        return done(1, err="not available")
 
     def job_calls(self):
         return [c for c in self.calls if "job" in c and "get" in c]
@@ -215,7 +253,7 @@ class Cluster:
 def world(tmp_path, monkeypatch):
     write_system(tmp_path, doc_with(), pins={("dev", "orders"): "1.2.3", ("dev", "api"): "1.2.3", ("dev", "worker"): "1.2.3"})
     cluster = Cluster([i.argo_application for i in built().instances])
-    monkeypatch.setattr(status, "sh", cluster)
+    monkeypatch.setattr(status, "run", cluster)
     return type("World", (), {"repo": tmp_path, "cluster": cluster})
 
 
@@ -228,7 +266,7 @@ def cell(doc, component, env="dev") -> dict:
     return next(r for r in doc["rows"] if r["component"] == component)["cells"][env]
 
 
-@pytest.mark.parametrize("state", ["failed", "succeeded", "running", "none"])
+@pytest.mark.parametrize("state", ["failed", "succeeded", "running"])
 def test_the_cell_shows_the_state_of_the_migration_job_ac_259_6(world, capsys, state):  # AC-259.6
     world.cluster.job = state
     c = cell(status_json(world, capsys, "--context", CTX), "orders")
@@ -237,13 +275,28 @@ def test_the_cell_shows_the_state_of_the_migration_job_ac_259_6(world, capsys, s
 
 def test_the_job_is_read_by_name_in_the_instances_namespace_ac_259_6(world, capsys):  # AC-259.6
     status_json(world, capsys, "--context", CTX)
-    assert ["kubectl", "--context", CTX, "-n", NS, "get", "job", "orders-migrate", "-o", "json"] in world.cluster.job_calls()
+    calls = world.cluster.job_calls()
+    assert calls, "the Job is read"
+    for c in calls:
+        assert c[c.index("--context") + 1] == CTX and c[c.index("-n") + 1] == NS
+        assert c[c.index("get"):c.index("get") + 3] == ["get", "job", "orders-migrate"]
+        assert c[c.index("-o") + 1] == "json"
 
 
-def test_an_unreadable_cluster_or_answer_is_unknown_and_never_raises_ac_259_6(world, capsys):  # AC-259.6
-    assert cell(status_json(world, capsys, "--context", "ctx-bad"), "orders").get("migration") == {"job": "orders-migrate", "state": "unknown"}
-    world.cluster.job = "garbage"
-    assert cell(status_json(world, capsys, "--context", CTX), "orders").get("migration") == {"job": "orders-migrate", "state": "unknown"}
+@pytest.mark.parametrize("job, context", [("failed", "ctx-bad"), ("garbage", CTX), ("forbidden", CTX)], ids=["unknown-context", "unparsable", "forbidden"])
+def test_an_unreadable_cluster_or_answer_is_unknown_and_never_raises_ac_259_6(world, capsys, job, context):  # AC-259.6
+    world.cluster.job = job
+    assert cell(status_json(world, capsys, "--context", context), "orders").get("migration") == {"job": "orders-migrate", "state": "unknown"}
+
+
+def test_without_a_context_the_state_is_unknown_and_no_job_is_read_ac_259_6(world, capsys):  # AC-259.6
+    assert cell(status_json(world, capsys), "orders").get("migration") == {"job": "orders-migrate", "state": "unknown"}
+    assert world.cluster.job_calls() == []
+
+
+def test_a_missing_job_is_none_not_unknown_ac_259_6(world, capsys):  # AC-259.6  (NotFound is an answer, an unreadable cluster is not)
+    world.cluster.job = "none"
+    assert cell(status_json(world, capsys, "--context", CTX), "orders").get("migration") == {"job": "orders-migrate", "state": "none"}
 
 
 def test_a_component_without_migrate_has_no_cell_and_no_call_ac_259_6(world, capsys):  # AC-259.6

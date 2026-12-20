@@ -5,7 +5,6 @@ Contract: design.md, sections "system.yaml keys", "Render errors", "Rendered fil
 migrating instance". The renderer runs as a script in a hand-built checkout; nothing touches the network or a cluster.
 A test names its criterion in a `# AC-259.n` comment."""
 import copy
-import os
 import subprocess
 
 import pytest
@@ -109,6 +108,13 @@ def test_a_worker_is_the_deployment_of_a_component_with_a_port_minus_http_ac_259
     assert container(ok(tmp_path / "wk", system({"worker": worker(**shared)}))) == want
 
 
+def test_a_worker_may_provide_an_events_api_ac_259_1(tmp_path):  # AC-259.1  (the one API a worker may provide, AC-259.3)
+    doc = system({"worker": worker(provides=["jobs"]), "api": comp("api", consumes=["jobs"], resources=RES)}, resources={"bus": broker()}, apis=events("jobs"))
+    g = ok(tmp_path, doc)
+    assert "deployment.yaml" in names(g, "dev", "worker") and "service.yaml" not in names(g, "dev", "worker")
+    assert "EVENTS_JOBS_" in " ".join(e["name"] for e in container(g, name="api")["env"])
+
+
 # ---------------- AC-259.2: exec probes ----------------
 
 def test_exec_probes_run_the_command_with_the_http_periods_ac_259_2(tmp_path):  # AC-259.2
@@ -150,6 +156,14 @@ def test_exec_probes_with_a_port_are_refused_ac_259_3(tmp_path):  # AC-259.3
 def test_exec_probes_must_be_a_list_of_strings_ac_259_3(tmp_path, bad):  # AC-259.3
     refused(tmp_path, system({"worker": worker(probes={"exec": bad})}),
             "components.worker.probes.exec must be a non-empty list of strings (arguments, never one shell string)")
+
+
+def test_port_none_with_another_probes_key_is_refused_ac_259_3(tmp_path):  # AC-259.3
+    refused(tmp_path, system({"worker": worker(probes={"exec": EXEC, "startup": "/s"})}), "components.worker.probes: unknown key 'startup' (allowed with port none: exec)")
+
+
+def test_port_none_with_only_an_unknown_probes_key_is_refused_ac_259_3(tmp_path):  # AC-259.3
+    refused(tmp_path, system({"worker": worker(probes={"tcp": 5432})}), "components.worker.probes: unknown key 'tcp' (allowed with port none: exec)")
 
 
 def test_port_none_on_a_website_is_refused_ac_259_3(tmp_path):  # AC-259.3
@@ -271,6 +285,13 @@ def test_migrate_with_only_a_cache_in_uses_is_refused_ac_259_7(tmp_path):  # AC-
             "components.orders: migrate needs a database resource in uses (the migration runs against DATABASE_URL)")
 
 
+def test_migrate_on_a_library_keeps_the_unknown_key_line_and_a_service_allows_it_ac_259_7(tmp_path):  # AC-259.7
+    lib = {"type": "library", "lang": "python", "repo": "acme/lib", "migrate": list(MIGRATE)}
+    fails(tmp_path, system({"lib": lib}), P + "components.lib: unknown key 'migrate' (allowed: ")
+    err = fails(tmp_path, system({"api": comp("api", resources=RES, bogus=1)}), P + "components.api: unknown key 'bogus' (allowed: ")
+    assert "migrate" in err, "a service component's allowed keys list migrate"
+
+
 def test_migrate_on_a_scheduled_component_is_refused_ac_259_7(tmp_path):  # AC-259.7
     c = {"type": "service", "lang": "python", "repo": "acme/report", "image": "ghcr.io/acme/report", "schedule": "0 3 * * *", "user": 65532,
          "resources": copy.deepcopy(RES), "uses": ["orders-db"], "migrate": list(MIGRATE), "instances": {"dev": {}}}
@@ -281,14 +302,15 @@ def test_migrate_on_a_scheduled_component_is_refused_ac_259_7(tmp_path):  # AC-2
 # ---------------- AC-259.9 (guard): systems without the new keys render as before ----------------
 
 BEFORE = "158fbdc1"       # the commit before spec 259 touched the renderer (spec 258's CronJob)
+RENDERERS = ["templates/gitops-app/scripts/render.py", "templates/cluster-gitops/scripts/system_render.py"]   # the template and its copy
 
 
-def _frozen_render(tmp_path, doc) -> dict[str, str]:
-    got = subprocess.run(["git", "show", f"{BEFORE}:templates/gitops-app/scripts/render.py"], cwd=ROOT, capture_output=True, text=True)
+def _frozen_render(tmp_path, doc, path) -> dict[str, str]:
+    """The renderer of the commit before spec 259. A checkout without that commit (a shallow clone) fails the guard, never skips it:
+    a skipped guard would say nothing about AC-259.9 (CI fetches the full history, `fetch-depth: 0`)."""
+    got = subprocess.run(["git", "show", f"{BEFORE}:{path}"], cwd=ROOT, capture_output=True, text=True)
     if got.returncode != 0:
-        if os.environ.get("CI"):
-            pytest.fail(f"commit {BEFORE} is not available in this CI checkout: fetch full history, the guard cannot pass without it")
-        pytest.skip(f"commit {BEFORE} is not available in this checkout")
+        pytest.fail(f"commit {BEFORE} is not available in this checkout ({got.stderr.strip()}): fetch the full history, the guard cannot pass without it")
     script = tmp_path / "render_before_259.py"
     script.write_text(got.stdout)
     root = tmp_path / "before"
@@ -299,14 +321,15 @@ def _frozen_render(tmp_path, doc) -> dict[str, str]:
     return generated(root)
 
 
+@pytest.mark.parametrize("path", RENDERERS, ids=["render.py", "system_render.py"])
 @pytest.mark.parametrize("make", [full5, rich5], ids=["full", "rich"])
-def test_a_system_without_the_new_keys_renders_the_same_files_ac_259_9(tmp_path, make):  # AC-259.9  (guard)
+def test_a_system_without_the_new_keys_renders_the_same_files_ac_259_9(tmp_path, make, path):  # AC-259.9  (guard)
     doc = make()
-    before = _frozen_render(tmp_path, doc)
+    before = _frozen_render(tmp_path, doc, path)
     root = tmp_path / "after"
     root.mkdir()
     write_system(root, doc, pins=PINS)
-    p = render(root)
+    p = render(root, script=ROOT / path)
     assert p.returncode == 0, p.stderr
     after = generated(root)
     assert sorted(after) == sorted(before)

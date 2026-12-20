@@ -21,21 +21,19 @@ def text(path: str) -> str:
 
 def test_the_domain_model_describes_port_none_exec_probes_and_migrate_ac_259_10():  # AC-259.10
     doc = text("docs/DOMAIN-MODEL.md")
-    assert "`migrate`" in doc and "exec" in doc
-    assert re.search(r"port:\s*none|`none`", doc), "port none is described"
+    rows = {ln.split("|")[1].strip(): ln for ln in doc.splitlines() if ln.startswith("| ") and ln.count("|") >= 3}
+    service = rows["service or website component"]
+    assert "`migrate`" in service and "`exec`" in service and "`none`" in service, "the key table lists migrate, probes.exec and port none"
     fences = re.findall(r"```yaml\n(.*?)```", doc, re.S)
     assert any("port: none" in f and "migrate:" in f and "exec:" in f for f in fences), "a YAML example uses port none, exec probes and migrate"
 
 
-def test_the_guide_explains_transactions_repeatability_and_compatibility_ac_259_10():  # AC-259.10
-    guides = [p for p in (ROOT / "docs").rglob("*.md")
-              if not {"specs", "adr", "changelog.d"} & set(p.relative_to(ROOT / "docs").parts) and p.name != "CHANGELOG.md"]
-    hits = []
-    for p in guides:
-        body = p.read_text(encoding="utf-8").lower()
-        if "migrate" in body and "transaction" in body and re.search(r"run again|repeat|rerun|re-run", body) and re.search(r"roll ?back", body) and "compatible" in body:
-            hits.append(p)
-    assert hits, "a guide covers migrate: a transaction, safe to run again, compatible with the version before (a rollback does not undo them)"
+def test_the_domain_model_explains_transactions_repeatability_and_compatibility_ac_259_10():  # AC-259.10
+    doc = text("docs/DOMAIN-MODEL.md").lower()
+    assert "transaction" in doc, "a migration runs in a transaction"
+    assert re.search(r"safe to run again|run again|repeat", doc), "or is safe to run again"
+    assert "compatible with the version before" in doc or "compatible with the previous version" in doc, "and stays compatible with the version before"
+    assert re.search(r"roll(ing)? ?back[^.\n]*(not|never|does not)[^.\n]*undo|does not undo", doc), "a rollback does not undo a migration"
 
 
 def test_a_changelog_fragment_lists_the_change_ac_259_10():  # AC-259.10
@@ -60,12 +58,14 @@ def test_the_script_waits_for_the_migration_job_to_complete_ac_259_6(script):  #
     assert re.search(r"(?is)-migrate.{0,400}\bComplete\b|\bComplete\b.{0,400}-migrate", script), "the Job <component>-migrate reaches Complete"
 
 
-def test_the_script_checks_the_job_ran_before_the_new_pods_ac_259_6(script):  # AC-259.6
-    assert re.search(r"(?is)-migrate.{0,1500}(creationTimestamp|startTime|completionTime|\.startedAt)|(creationTimestamp|startTime|completionTime).{0,1500}-migrate", script)
+def test_the_script_compares_the_jobs_completion_with_the_new_replicasets_creation_ac_259_6(script):  # AC-259.6
+    assert "completionTime" in script, "the Job's completionTime is read"
+    assert re.search(r"(?i)replicaset|\brs\b", script) and "creationTimestamp" in script, "the new ReplicaSet's creationTimestamp is read"
+    assert re.search(r"(?s)completionTime.{0,800}(\[\[[^\n]*[<>][^\n]*\]\]|-lt\b|-le\b|-gt\b|-ge\b|sort -[cC])", script), "the two timestamps are compared"
 
 
 def test_the_script_runs_a_failing_migration_and_keeps_the_old_version_ac_259_6(script):  # AC-259.6
-    assert re.search(r"(?i)migration failed", script), "cplat system status shows `migration failed`"
     assert re.search(r"system status[^\n]*--json|--json[^\n]*system status", script)
-    assert re.search(r"(?is)(exit 1|false)[^\n]*\]?.{0,2000}(migration failed)|(migration failed).{0,2000}(readyReplicas|ready replicas|old version|rollout status)", script), \
-        "the old version still has ready replicas after the failed migration"
+    assert re.search(r"""migration\W{0,3}\]?\W{0,3}state\W{0,6}(==|=|-eq)?\W{0,3}["']?failed|migration[^\n]*state[^\n]*failed""", script), \
+        "cplat system status --json shows migration.state == failed"
+    assert "readyReplicas" in script, "the pods of the old version still count as ready after the failed migration"
