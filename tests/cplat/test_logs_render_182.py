@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from resources_fixtures import APP, ok, system, tree
+from resources_fixtures import APP, ok, system, tree, without_ns249
 from system_fixtures import RENDER5, ROOT, render, write_system
 
 OBS = f"{APP}/addons/dev/observability"
@@ -196,7 +196,7 @@ def test_the_render_with_observability_off_is_byte_identical_to_the_render_befor
         write_system(root, copy.deepcopy(doc))
         p = render(root, script=Path(script))
         assert p.returncode == 0, p.stderr
-        outs.append(tree(root))
+        outs.append({k: without_ns249(v) for k, v in tree(root).items()})   # spec 249: the namespace label is new in 6.0
     assert outs[0] == outs[1]
     assert outs[0], "the render wrote files"
 

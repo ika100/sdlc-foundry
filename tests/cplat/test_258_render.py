@@ -312,16 +312,51 @@ def _frozen_render(tmp_path, doc) -> dict[str, str]:
     return generated(root)
 
 
+SPEC_249_LABEL = ("app.kubernetes.io/managed-by", "gitops-app")
+
+
+def _without_249(text: str) -> str:
+    """Spec 249's two render changes taken out (approved by the person 2026-12-20): the namespace label in
+    `syncPolicy.managedNamespaceMetadata` and the `{name, namespace}` list elements with `destination.namespace: '{{namespace}}'`.
+    A text that is not YAML is kept as it is; nothing else is left out."""
+    try:
+        docs = list(yaml.safe_load_all(text))
+    except yaml.YAMLError:
+        return text
+    for d in docs:
+        if not isinstance(d, dict) or d.get("kind") not in ("Application", "ApplicationSet"):
+            continue
+        spec = d.get("spec") or {}
+        app = (spec.get("template") or {}).get("spec") or {} if d["kind"] == "ApplicationSet" else spec
+        sync = app.get("syncPolicy") or {}
+        labels = (sync.get("managedNamespaceMetadata") or {}).get("labels") or {}
+        if labels.get(SPEC_249_LABEL[0]) == SPEC_249_LABEL[1]:
+            del labels[SPEC_249_LABEL[0]]
+            if not labels:
+                sync["managedNamespaceMetadata"].pop("labels")
+            if not sync["managedNamespaceMetadata"]:
+                del sync["managedNamespaceMetadata"]
+        dest = app.get("destination") or {}
+        if d["kind"] == "ApplicationSet" and dest.get("namespace") == "{{namespace}}":
+            elements = [e for g in spec.get("generators") or [] for e in (g.get("list") or {}).get("elements") or []]
+            spaces = {e.get("namespace") for e in elements}
+            if len(spaces) == 1 and None not in spaces:
+                dest["namespace"] = spaces.pop()
+                for e in elements:
+                    del e["namespace"]
+    return yaml.safe_dump_all(docs, sort_keys=False)
+
+
 @pytest.mark.parametrize("make", [full5, rich5], ids=["full", "rich"])
 def test_a_system_without_the_new_keys_renders_the_same_files_ac_258_8(tmp_path, make):  # AC-258.8  (guard)
     doc = make()
-    before = _frozen_render(tmp_path, doc)
+    before = {k: _without_249(v) for k, v in _frozen_render(tmp_path, doc).items()}
     root = tmp_path / "after"
     root.mkdir()
     write_system(root, doc, pins=PINS)
     p = render(root)
     assert p.returncode == 0, p.stderr
-    after = generated(root)
+    after = {k: _without_249(v) for k, v in generated(root).items()}
     assert sorted(after) == sorted(before)
     changed = [k for k in before if before[k] != after[k]]
     assert not changed, changed

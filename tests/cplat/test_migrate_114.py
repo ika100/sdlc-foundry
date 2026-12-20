@@ -21,6 +21,7 @@ import cplat
 import gitops
 import update
 from fleet_world import World, row
+from resources_fixtures import without_ns249
 from system_fixtures import (FULL4_APP, FULL4_SERVICES, FULL5, NOT_MIGRATED, OTHER_PLUGIN, RENDER4, ROOT, V4_REF, archive_4x, build_old_component,
                              build_old_gitops, copier_render, files, generated, git, load, mod, stamp)
 
@@ -299,6 +300,7 @@ def test_the_rendered_tree_is_byte_identical_to_what_4_7_rendered_ac_114_40(migr
     pin = re.compile(r"(imageName: ghcr\.io/cloudnative-pg/postgresql:)(\d+)\S*|(otel/opentelemetry-collector-contrib:[^\s@\"]+)@sha256:[0-9a-f]{64}")  # spec 121: the collector digest is stripped too
     after = {k: pin.sub(lambda m: m.group(3) or m.group(1) + m.group(2), v) for k, v in generated(migrated.repo).items()}  # spec 121: the collector digest is stripped too
     before = {k: pin.sub(lambda m: m.group(3) or m.group(1) + m.group(2), v) for k, v in migrated.before.items()}  # spec 121: the collector digest is stripped too
+    after = {k: without_ns249(v) for k, v in after.items()}   # spec 249: the namespace label and the per-element namespace are new in 6.0
     after, before = update._without_credential_writers(after), update._without_credential_writers(before)   # spec 128: generated secrets are written by a credentials Job
     files = len(after)
     after, before = update._without_log_tailer(after), update._without_log_tailer(before)   # spec 182: observability gains a log tailer

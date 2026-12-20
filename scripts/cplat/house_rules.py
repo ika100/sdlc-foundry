@@ -125,7 +125,7 @@ def check(repo: Path, *, title: str, body: str, labels: list[str], base: str, fi
     code = [f for f in files if f.startswith(pr_rules.CODE)]
     if "fragment" in rules and kind in KINDS_WITH_ENTRY and code and not new_fragments and "docs/CHANGELOG.md" not in files:
         problems.append(f"changelog fragment: a `{kind}` PR that changes {len(code)} platform file(s) adds none; write "
-                        f"{fragments.FRAGMENTS}/<id>-<slug>.<added|changed|fixed>.md (<id>: the issue, or the spec number)")
+                        f"{fragments.FRAGMENTS}/<id>-<slug>.<breaking|added|changed|fixed>.md (<id>: the issue, or the spec number)")
     for line in fragments.plugin_mismatches(repo) if "validate" in rules else []:
         problems.append(f"validate: plugin version mismatch {line}; bump both plugin.json and .claude-plugin/marketplace.json")
     for manifest in [repo / ".claude-plugin/marketplace.json", *sorted((repo / "plugins").glob("*/.claude-plugin/plugin.json")),

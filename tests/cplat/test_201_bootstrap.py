@@ -214,7 +214,7 @@ def test_ac_201_6_cluster_up_creates_only_the_namespaces_of_the_environments_of_
     clustered(repo)
     assert up(repo, LOCAL).returncode == 0
     text = log.read_text()
-    assert "namespace todo-dev" in text and "namespace todo-staging" in text and "namespace todo-prod" not in text
+    assert "namespace todo-" not in text, "spec 249: Argo CD creates the namespaces; cluster-up makes none by hand"
 
 
 def test_ac_201_6_cluster_up_for_a_named_cluster_builds_that_cluster(world):  # AC-201.6
@@ -224,7 +224,7 @@ def test_ac_201_6_cluster_up_for_a_named_cluster_builds_that_cluster(world):  # 
     assert p.returncode == 0, p.stdout + p.stderr
     text = log.read_text()
     assert "k3d cluster create home-home" in text, "LOCAL_CLUSTER defaults to <cluster>-<name>"
-    assert "namespace todo-prod" in text and "namespace todo-dev" not in text
+    assert "namespace todo-" not in text, "spec 249: no namespace is created by hand"
     c = kube_calls(log)
     assert any("rendered/home/operators-root.yaml" in ln for ln in c) and not any("rendered/local/" in ln for ln in c)
     assert "Record the context for cplat: kube_contexts: {home: k3d-home-home}" in p.stdout + p.stderr

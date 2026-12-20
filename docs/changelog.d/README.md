@@ -5,11 +5,11 @@ never conflict in the changelog ([ADR-078](../adr/078-platform-changelog-entries
 
 ## Name
 
-`<id>-<slug>.<added|changed|fixed>.md`
+`<id>-<slug>.<breaking|added|changed|fixed>.md`
 
 - `<id>`: the issue number (`321`), or the spec number when there is no issue.
 - `<slug>`: a few lowercase words with hyphens.
-- The last part before `.md` is the changelog section: `added`, `changed` or `fixed`.
+- The last part before `.md` is the changelog section: `breaking`, `added`, `changed` or `fixed`; `breaking` is released as a `### BREAKING` section before Added, and needs no `Caused by:` line.
 
 Example: `321-changelog-fragments.added.md`. Any other file here (except this README) and an empty fragment fail
 `scripts/release-check.py rows` in CI and stop `cplat platform release`.

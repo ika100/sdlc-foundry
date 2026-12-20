@@ -2069,7 +2069,8 @@ def external_files(app: str, svc: dict, env: str, tag: str, server: str, app_dir
                        "helm": helm_source},
             "destination": {"server": server, "namespace": new},
             "syncPolicy": {"automated": {"prune": True, "selfHeal": True},
-                           "syncOptions": ["CreateNamespace=true", "ServerSideApply=true"]},
+                           "syncOptions": ["CreateNamespace=true", "ServerSideApply=true"],
+                           "managedNamespaceMetadata": NS_METADATA},
         },
     }
     kust["resources"] = ["application.yaml"]
@@ -2474,6 +2475,7 @@ BARMAN_PLUGIN = "barman-cloud.cloudnative-pg.io"
 ARCHIVE_TIMEOUT = "5min"     # backed-up databases: the longest time a committed change waits to reach the archive (#417)
 VELERO_EXCLUDED = ["clusters.postgresql.cnpg.io", "backups.postgresql.cnpg.io", "scheduledbackups.postgresql.cnpg.io", "objectstores.barmancloud.cnpg.io"]
 PRESERVED_FIELDS = {"annotations": ["argocd.argoproj.io/skip-reconcile"]}
+NS_METADATA = {"labels": {"app.kubernetes.io/managed-by": "gitops-app"}}     # spec 249: the cluster's pull secret selects this label
 SERVER_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$")
 RETRY = {"limit": 10, "backoff": {"duration": "30s", "factor": 2, "maxDuration": "10m"}}
 
@@ -4445,7 +4447,8 @@ def render_app(app_dir: Path, ans: dict) -> dict[Path, str]:
     docs = []
     for env in ENVS:
         scaled = scaled_instances(services, env)
-        comp_sync: dict = {"automated": {"prune": True, "selfHeal": True}, "syncOptions": ["CreateNamespace=true"]}
+        comp_sync: dict = {"automated": {"prune": True, "selfHeal": True}, "syncOptions": ["CreateNamespace=true"],
+                           "managedNamespaceMetadata": NS_METADATA}
         if scaled:
             comp_sync["syncOptions"].append("RespectIgnoreDifferences=true")
             if cfg["autoscaling"][env] == "keda":
@@ -4456,13 +4459,16 @@ def render_app(app_dir: Path, ans: dict) -> dict[Path, str]:
             "apiVersion": "argoproj.io/v1alpha1", "kind": "ApplicationSet",
             "metadata": {"name": f"{app}-{env}", "namespace": "argocd"},
             "spec": {
-                "generators": [{"list": {"elements": [{"name": s["name"]} for s in services if env in envs_of(s)]}}],
+                "generators": [{"list": {"elements": [
+                    {"name": s["name"], "namespace": external_namespace(app, s, env) if "kustomize" in (s.get("external") or {})
+                     and external_namespace_set(s, env) else f"{app}-{env}"}
+                    for s in services if env in envs_of(s)]}}],
                 "template": {
                     "metadata": {"name": "{{name}}-" + env},
                     "spec": {
                         "project": "default",
                         "source": {"repoURL": gitops_repo, "targetRevision": "main", "path": f"applications/{app}/overlays/{env}/" + "{{name}}"},
-                        "destination": {"server": server, "namespace": f"{app}-{env}"},
+                        "destination": {"server": server, "namespace": "{{namespace}}"},
                         "syncPolicy": comp_sync,
                         **({"ignoreDifferences": [{"group": "apps", "kind": "Deployment", "name": n, "jsonPointers": ["/spec/replicas"]}
                                                   for n in scaled]} if scaled else {}),
@@ -4480,7 +4486,8 @@ def render_app(app_dir: Path, ans: dict) -> dict[Path, str]:
             group = [n for n in names if (n == "observability") is prune]
             if not group:
                 continue
-            sync = {"automated": {"prune": prune, "selfHeal": True}, "syncOptions": ["CreateNamespace=true"]}
+            sync = {"automated": {"prune": prune, "selfHeal": True}, "syncOptions": ["CreateNamespace=true"],
+                    "managedNamespaceMetadata": NS_METADATA}
             if any(cfg["resources"].get(n, {}).get("envs", {}).get(env, {}).get("backup") for n in group):
                 sync["retry"] = RETRY       # an ObjectStore may sync before its CRD exists
             elif any(cfg["resources"].get(n, {}).get("type") in ("bucket", "cache", "broker") for n in group):
@@ -4517,7 +4524,8 @@ def render_app(app_dir: Path, ans: dict) -> dict[Path, str]:
                         "project": "default",
                         "source": {"repoURL": gitops_repo, "targetRevision": "main", "path": f"applications/{app}/policies/{env}"},
                         "destination": {"server": server, "namespace": f"{app}-{env}"},
-                        "syncPolicy": {"automated": {"prune": True, "selfHeal": True}, "syncOptions": ["CreateNamespace=true"]},
+                        "syncPolicy": {"automated": {"prune": True, "selfHeal": True}, "syncOptions": ["CreateNamespace=true"],
+                                       "managedNamespaceMetadata": NS_METADATA},
                     },
                 },
             },

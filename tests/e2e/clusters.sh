@@ -5,6 +5,9 @@
 #   server on the k3d Docker networks, point github.com at it in each cluster's CoreDNS → build and bootstrap each cluster with the repo's
 #   own cluster-up (two k3d clusters, each with its own Argo CD) → cluster one runs api-dev and api-staging only, cluster two api-prod
 #   only, all Synced, both run the same CloudNativePG operator image, dev runs a sha- tag and prod the pinned 1.0.0.
+#   Spec 249 (AC-249.5, AC-249.6): cluster one also runs external-secrets and declares pullSecret; its system namespaces get the label and
+#   the synced pull Secret, the default ServiceAccount lists it, a hand-made Secret of the same name stays untouched (conflict label),
+#   cluster two has no pull-secret machinery, and dropping pullSecret removes the Secret again without restarting the api pod.
 #
 # The test has its own kubeconfig file and unique cluster names; it never touches the current kube context or another cluster.
 # Needs: docker (running), k3d, kubectl, git, uv, copier (or uv). Env: E2E_KEEP=1 keeps the clusters and the git server,
@@ -51,7 +54,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-for t in docker k3d kubectl git uv; do command -v $t >/dev/null || fail "$t is required"; done
+for t in docker k3d kubectl git uv jq base64; do command -v $t >/dev/null || fail "$t is required"; done
 docker info >/dev/null 2>&1 || fail "docker is not running"
 for c in one two; do
   ! k3d cluster list "$(of lc $c)" >/dev/null 2>&1 || fail "the k3d cluster $(of lc $c) exists already"
@@ -106,7 +109,9 @@ step "Render the cluster repo e2e-clusters: clusters one and two, cloudnative-pg
 cr="$work/e2e-clusters"
 copy cluster-gitops "$cr" --data project_name=e2e-clusters --data github_org=e2e
 mkdir -p "$cr/clusters/one" "$cr/clusters/two"
-: > "$cr/clusters/one/cluster.yaml"
+printf '%s\n' \
+  "operators: {external-secrets: {external: \"2.12.0\"}}" \
+  "pullSecret: {key: e2e-pull, registry: ghcr.io}" > "$cr/clusters/one/cluster.yaml"
 : > "$cr/clusters/two/cluster.yaml"
 printf '%s\n' \
   "cluster: e2e-clusters" \
@@ -125,6 +130,8 @@ for c in one two; do
     [ -f "$cr/rendered/$c/$f" ] || fail "the cluster render did not write rendered/$c/$f"
   done
 done
+[ -f "$cr/rendered/one/operators/pull-secret.yaml" ] || fail "the cluster render did not write rendered/one/operators/pull-secret.yaml"
+[ ! -e "$cr/rendered/two/operators/pull-secret.yaml" ] || fail "cluster two (no pullSecret) got rendered/two/operators/pull-secret.yaml"
 grep -q 'name: operator-cloudnative-pg' "$cr/rendered/one/operators/cloudnative-pg.yaml" || fail "no Application operator-cloudnative-pg on cluster one"
 grep -q 'name: operator-cloudnative-pg' "$cr/rendered/two/operators/cloudnative-pg.yaml" || fail "no Application operator-cloudnative-pg on cluster two"
 cnpg_one=$(pin "$cr/rendered/one/operators/cloudnative-pg.yaml")
@@ -208,6 +215,10 @@ diagnose() {
     kk "$c" -n argocd get applications -o jsonpath='{range .items[*]}{.metadata.name}{": "}{.status.conditions[*].message}{" | "}{.status.operationState.message}{"\n"}{end}' 2>&1 || true
     echo "--- [$c] pods"
     kk "$c" get pods -A 2>&1 || true
+    echo "--- [$c] namespaces and labels"
+    kk "$c" get namespaces --show-labels 2>&1 || true
+    echo "--- [$c] pull-secret job logs"
+    kk "$c" -n platform-pull-secret logs -l job-name --tail=20 --prefix 2>&1 || true
     echo "--- [$c] argocd-repo-server log (tail)"
     kk "$c" -n argocd logs deploy/argocd-repo-server --tail=60 2>&1 || true
     echo "--- [$c] coredns-custom"
@@ -232,6 +243,17 @@ wire() {
   ip=$(docker inspect -f "{{(index .NetworkSettings.Networks \"$net\").IPAddress}}" "$git_name")
   [ -n "$ip" ] || { echo "E2E FAIL: the git server has no address on $net" >&2; exit 1; }
   for _ in $(seq 1 120); do kk "$c" -n kube-system get deploy coredns >/dev/null 2>&1 && break; sleep 5; done
+  if [ "$c" = one ]; then
+    # Cluster one declares external-secrets as {external: "2.12.0"} (spec 249): the operator runs outside the cluster repo, so Argo CD
+    # does not pull the chart (github.com points at the local git server here). Install it from the host, before bootstrap checks its CRD.
+    command -v helm >/dev/null 2>&1 || { echo "E2E FAIL: helm is not installed (the e2e installs external-secrets on cluster one from the host)" >&2; exit 1; }
+    helm --kubeconfig "$(of kc "$c")" --kube-context "k3d-$(of lc "$c")" install external-secrets external-secrets --repo https://charts.external-secrets.io --version 2.12.0 \
+      --namespace external-secrets --create-namespace --set installCRDs=true >/dev/null \
+      || { echo "E2E FAIL: helm could not install external-secrets 2.12.0 on cluster one" >&2; exit 1; }
+    for _ in $(seq 1 60); do kk "$c" get crd clustersecretstores.external-secrets.io >/dev/null 2>&1 && break; sleep 2; done
+    kk "$c" get crd clustersecretstores.external-secrets.io >/dev/null 2>&1 || { echo "E2E FAIL: the external-secrets CRDs did not appear on cluster one" >&2; exit 1; }
+    echo "ok   $(of lc $c): external-secrets 2.12.0 installed from the host"
+  fi
   printf '%s\n' \
     "apiVersion: v1" \
     "kind: ConfigMap" \
@@ -259,12 +281,21 @@ wire() {
     --from-literal=url=https://cloudnative-pg.github.io/charts --from-literal=insecure=true --dry-run=client -o yaml \
     | kk "$c" apply -f - >/dev/null
   kk "$c" -n argocd label secret repo-cloudnative-pg-charts argocd.argoproj.io/secret-type=repository --overwrite >/dev/null
+  if [ "$c" = one ]; then
+    # a hand-made pull secret of the same name in todo-staging, before the platform could make one (AC-249.6)
+    kk one create namespace todo-staging --dry-run=client -o yaml | kk one apply -f - >/dev/null
+    # Argo CD's managedNamespaceMetadata may not label a namespace it did not create: give the hand-made one the label the pull-secret job selects
+    kk one label namespace todo-staging app.kubernetes.io/managed-by=gitops-app --overwrite >/dev/null
+    kk one -n todo-staging create secret docker-registry ghcr-pull --docker-server=ghcr.io --docker-username=hand --docker-password=hand-made \
+      --dry-run=client -o yaml | kk one apply -f - >/dev/null
+    kk one -n todo-staging get secret ghcr-pull -o jsonpath='{.metadata.resourceVersion}' > "$work/handmade.rv"
+  fi
   echo "ok   $(of lc $c): github.com resolves to the git server ($ip), the credential is insecure"
 }
 
 step "Build and bootstrap both clusters with cluster-up (two k3d clusters, each with its own Argo CD)"
 for c in one two; do
-  (cd "$cr" && KUBECONFIG="$(of kc $c)" LOCAL_CLUSTER="$(of lc $c)" LOCAL_HTTP_PORT="$(of port $c)" bash scripts/cluster-up.sh "$c" >"$work/cluster-up-$c.log" 2>&1) &
+  (cd "$cr" && KUBECONFIG="$(of kc $c)" LOCAL_CLUSTER="$(of lc $c)" LOCAL_HTTP_PORT="$(of port $c)" PULL_TOKEN=e2e-dummy-token bash scripts/cluster-up.sh "$c" >"$work/cluster-up-$c.log" 2>&1) &
   pids+=($!)
   (KUBECONFIG="$(of kc $c)" wire "$c") &
   pids+=($!)
@@ -313,3 +344,50 @@ case "${dev_image##*:}" in sha-*) ;; *) fail "api in todo-dev runs '$dev_image',
 [ "${dev_image##*:}" = "$sha" ] || fail "api in todo-dev runs '$dev_image', expected the pinned tag $sha"
 [ "${prod_image##*:}" = "$semver" ] || fail "api in todo-prod runs '$prod_image', expected the tag $semver"
 echo "ok   todo-dev (cluster one) runs $dev_image, todo-prod (cluster two) runs $prod_image"
+
+step "Cluster one: the pull secret reaches the system namespaces and leaves the hand-made one alone (within 10 minutes)"
+pull=ghcr-pull
+ns_label() { [ "$(kk one get namespace "$1" -o jsonpath='{.metadata.labels.app\.kubernetes\.io/managed-by}' 2>/dev/null || true)" = gitops-app ]; }
+# the Secret's type, marker labels and auths.ghcr.io key; the decoded data goes to /dev/null, never to the log
+pull_ok() {
+  local j
+  j=$(kk one -n todo-dev get secret "$pull" -o json 2>/dev/null) || return 1
+  [ "$(jq -r '.type' <<< "$j")" = kubernetes.io/dockerconfigjson ] || return 1
+  [ "$(jq -r '.metadata.labels["app.kubernetes.io/managed-by"]' <<< "$j")" = cluster-gitops ] || return 1
+  [ "$(jq -r '.metadata.labels["app.kubernetes.io/component"]' <<< "$j")" = pull-secret ] || return 1
+  jq -r '.data[".dockerconfigjson"]' <<< "$j" | base64 -d | jq -e '.auths["ghcr.io"].auth' >/dev/null
+}
+sa_attached() { kk one -n todo-dev get serviceaccount default -o jsonpath='{.imagePullSecrets[*].name}' 2>/dev/null | tr ' ' '\n' | grep -qx "$pull"; }
+conflict_marked() { [ "$(kk one get namespace todo-staging -o jsonpath='{.metadata.labels.cluster-gitops/pull-secret}' 2>/dev/null || true)" = conflict ]; }
+pull_pod_uid() { kk one -n todo-dev get pods -o json 2>/dev/null | jq -r --arg n "$pull" '.items[] | select(any(.spec.imagePullSecrets[]?; .name == $n)) | .metadata.uid' | head -1; }
+has_pull_pod() { [ -n "$(pull_pod_uid)" ]; }
+wait_for "todo-dev on cluster one has no label app.kubernetes.io/managed-by=gitops-app" ns_label todo-dev
+wait_for "todo-dev on cluster one has no Secret $pull of type dockerconfigjson with the marker labels and an auths key ghcr.io" pull_ok
+wait_for "the default ServiceAccount in todo-dev does not list $pull in imagePullSecrets" sa_attached
+wait_for "todo-staging on cluster one has no conflict label cluster-gitops/pull-secret=conflict" conflict_marked
+[ "$(kk one -n todo-staging get secret "$pull" -o jsonpath='{.metadata.resourceVersion}')" = "$(cat "$work/handmade.rv")" ] \
+  || fail "the hand-made Secret in todo-staging was changed (its resourceVersion moved)"
+[ -z "$(kk one -n todo-staging get secret "$pull" -o jsonpath='{.metadata.labels.app\.kubernetes\.io/managed-by}')" ] \
+  || fail "the hand-made Secret in todo-staging carries a platform marker label"
+! kk two get namespace platform-pull-secret >/dev/null 2>&1 || fail "cluster two has a namespace platform-pull-secret"
+echo "ok   todo-dev: label, Secret $pull (auths ghcr.io), default ServiceAccount attached; todo-staging: hand-made Secret untouched, conflict label set; cluster two: no pull secret"
+
+step "Drop pullSecret: the Secret goes away within 5 minutes, the hand-made one stays, the api pod keeps its UID"
+wait_for "no pod in todo-dev runs with $pull in its imagePullSecrets" has_pull_pod
+uid_before=$(pull_pod_uid)
+printf '%s\n' "operators: {external-secrets: {external: \"2.12.0\"}}" >"$cr/clusters/one/cluster.yaml"
+(cd "$cr" && uv run scripts/render.py >/dev/null)
+[ ! -e "$cr/rendered/one/operators/pull-secret.yaml" ] || fail "rendering without pullSecret left rendered/one/operators/pull-secret.yaml"
+(cd "$cr" && git add -A && gitc commit -q -m "e2e drop pullSecret" && git push -q origin main)
+docker cp "$work/git/e2e/e2e-clusters/." "$git_name:/srv/git/e2e/e2e-clusters/"
+for a in $(kk one -n argocd get applications -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}'); do
+  kk one -n argocd annotate application "$a" argocd.argoproj.io/refresh=hard --overwrite >/dev/null 2>&1 || true
+done
+pull_gone() { ! kk one -n todo-dev get secret "$pull" >/dev/null 2>&1; }
+for _ in $(seq 1 60); do pull_gone && break; sleep 5; done
+pull_gone || { diagnose; fail "the Secret $pull is still in todo-dev 5 minutes after pullSecret was dropped"; }
+[ "$(kk one -n todo-staging get secret "$pull" -o jsonpath='{.metadata.resourceVersion}')" = "$(cat "$work/handmade.rv")" ] \
+  || fail "the hand-made Secret in todo-staging changed when pullSecret was dropped"
+kk one -n todo-dev get pods -o json | jq -e --arg u "$uid_before" 'any(.items[]; .metadata.uid == $u)' >/dev/null \
+  || fail "the pod in todo-dev was restarted (its UID $uid_before is gone) when pullSecret was dropped"
+echo "ok   $pull is gone from todo-dev, the hand-made Secret in todo-staging is unchanged, the pod keeps running"

@@ -17,7 +17,7 @@ from broker_fixtures import (ALLOWED_INST, ALLOWED_TOP, BKEYS, BVARS, CHART, CRE
                              ext_comp, lib_comp, shape, tree_digest, upper, wide)
 from cache_fixtures import cache
 from resources_fixtures import (APP, ENVS, addon_names, comp, db, env_list, fails, ok, platform_render_module, render, render5, render_50,
-                                secret_vars, sets, system, tree, unpin, var_order, y)  # spec 121: unpin
+                                secret_vars, sets, system, tree, unpin, var_order, without_ns249, y)  # spec 121: unpin
 from system_fixtures import full5, rich5, write_system
 
 USERS = [("api", ["orders"], []), ("web", [], ["orders"])]
@@ -1187,7 +1187,7 @@ def _events_library() -> dict:
 def test_a_system_with_events_apis_and_no_broker_equals_the_5_0_render_ac_119_24(tmp_path, label):  # AC-119.24
     doc = _events_only() if label == "events-only" else _events_library()
     now = ok(tmp_path / "now", doc)
-    assert now == render_50(tmp_path, doc)
+    assert {k: without_ns249(v) for k, v in now.items()} == render_50(tmp_path, doc)   # spec 249: the namespace label is new
     assert not [k for k in now if "/addons/" in k] and not [k for k in now if k.startswith("operators/")]
 
 
