@@ -123,6 +123,7 @@ tasks:
     covers: [AC-247.7, AC-247.8, AC-247.9, AC-247.11]
     parallel_safe: true
     depends_on: [t1, t2, t8]
+    done: true
   - id: t11a
     title: Existing end-to-end scripts run on 6.0 inputs
     files:

@@ -5,7 +5,9 @@ GH_CLUSTERS, and `gh repo clone <cluster repo>` is a real `git clone` of a local
 platform is a real branch there. Every other call goes to the cluster_fixtures stub (fixture repos, `pr create`, ...). Everything the
 feature adds is reached inside the test body."""
 import json
+import os
 import stat
+import subprocess
 import sys
 
 from cluster_fixtures import base, cluster_repo, git_repo, render_ok, stubs, write_cluster
@@ -60,6 +62,13 @@ class GhWorld:
         monkeypatch.setenv("GH_CLUSTERS", "[]")
         monkeypatch.setenv("GH_CLONES", "{}")
         monkeypatch.setenv("GH_OPEN_PRS", "{}")
+        # a repo the platform creates (`gh repo create`) gets a bare origin, so that `git push` of its PR branch works
+        created = tmp_path / "b-created"
+        subprocess.run(["git", "init", "-q", "--bare", str(created)], check=True)
+        count = int(os.environ.get("GIT_CONFIG_COUNT") or 0)
+        monkeypatch.setenv(f"GIT_CONFIG_KEY_{count}", f"url.{created}.insteadOf")
+        monkeypatch.setenv(f"GIT_CONFIG_VALUE_{count}", "https://github.com/acme/acme-cluster.git")
+        monkeypatch.setenv("GIT_CONFIG_COUNT", str(count + 1))
 
     def cluster(self, name="home", systems=None, operators=(), platform="6.0.0"):
         slug = f"acme/{name}"
