@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 import autoissue
-from alerts_fakes import APP, GITOPS, NOW, iso, mkalert, seed
+from alerts_fakes import APP, GITOPS, NOW, iso, mkalert, resolved_comment, seed
 from test_alerts_poll import API, FIRING, Q, RULE, TITLE, World
 
 SLACK_URL = "https://hooks.example.test/services/T0/B0/fake-slack"
@@ -169,6 +169,19 @@ def test_a_reopened_or_fired_again_alert_posts_a_new_firing_ac_257_3(w):  # AC-2
     assert code == 0 and [b["event"] for b in w.bodies()] == ["firing", "resolved", "firing"]
 
 
+def test_a_reopened_issue_posts_a_new_firing_ac_257_3(w):  # AC-257.3
+    w.notify_app([T_HOOK])
+    w.secrets()
+    alert = mkalert()
+    two_days_ago = NOW - dt.timedelta(days=2)
+    seed(w.tr, alert, state="closed", closed_at=iso(two_days_ago), comments=[resolved_comment(alert, two_days_ago, closed=True)])
+    w.fire()
+    code, out = w.poll()
+    assert code == 0 and "reopened " in out and [c for c in w.tr.calls if c[0] == "reopen"]
+    hooks = [b for b in w.bodies(HOOK_URL) if b["alert"] == "HighErrorRate"]
+    assert [b["event"] for b in hooks] == ["firing"] and hooks[0]["issue"] == f"https://github.com/{API}/issues/1"
+
+
 def test_a_target_of_another_environment_gets_nothing_ac_257_3(w):  # AC-257.3
     d = w.notify_app([T_HOOK], env="dev")
     doc = yaml.safe_load((d / "system.yaml").read_text())
@@ -280,6 +293,19 @@ def test_alerts_beyond_the_issue_cap_send_one_summary_message_per_target_ac_257_
     assert summary["event"] == "firing" and summary["component"] == "alert-poll" and summary["environment"] == "prod"
     assert summary["summary"].startswith("2 new alerts wait for the next poll: ")
     assert len(w.bodies()) == 11 and sum(b["alert"].startswith("Rule") for b in w.bodies()) == 10
+
+
+def test_the_issue_cap_sends_exactly_one_summary_to_each_of_two_targets_ac_257_5(w):  # AC-257.5
+    rules = [{**RULE, "name": f"Rule{n:02d}", "query": f"up{n} == 0"} for n in range(12)]
+    w.notify_app([T_HOOK, T_SLACK], addon={"ui": "lgtm", "rules": rules})
+    w.secrets()
+    w.net.on(lambda q: q.startswith("up"), FIRING)
+    assert w.poll()[0] == 0
+    hook = [b for b in w.bodies(HOOK_URL) if b["alert"] == "AlertsDeferred"]
+    slack = [b for b in w.bodies(SLACK_URL) if "AlertsDeferred" in b["text"]]
+    assert len(hook) == 1 and len(slack) == 1
+    assert hook[0]["summary"].startswith("2 new alerts wait for the next poll: ")
+    assert len(w.bodies(HOOK_URL)) == 11 and len(w.bodies(SLACK_URL)) == 11
 
 
 # ---------------- AC-257.6 ----------------

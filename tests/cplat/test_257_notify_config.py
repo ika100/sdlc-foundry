@@ -248,6 +248,13 @@ def test_the_guide_describes_notify_ac_257_9():  # AC-257.9
     assert re.search(r"(?i)duplicate|one message per change", guide)
 
 
+def test_the_guide_has_a_target_example_for_every_kind_ac_257_9():  # AC-257.9
+    guide = (ROOT / "docs" / "ALERTS.md").read_text()
+    code = "\n".join(re.findall(r"```[a-z]*\n(.*?)```", guide, re.S))
+    for kind in ("slack", "teams", "email", "webhook"):
+        assert re.search(rf"to:\s*{kind}\b[^\n]*secret:\s*ALERTS_NOTIFY_[A-Z0-9_]+", code), f"no notify example `to: {kind}` with its ALERTS_NOTIFY_ secret in a code block"
+
+
 def test_the_domain_model_key_table_lists_notify_ac_257_9():  # AC-257.9
     rows = [ln for ln in (ROOT / "docs" / "DOMAIN-MODEL.md").read_text().splitlines() if ln.startswith("|") and "notify" in ln]
     assert any("observability" in r for r in rows)
