@@ -10,6 +10,7 @@ tasks:
     covers: [AC-259.1, AC-259.2, AC-259.3, AC-259.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Model knows workers and migrate; smoke skips a worker
     files: [scripts/cplat/model.py, tests/cplat/test_model_worker_migrate_unit.py]

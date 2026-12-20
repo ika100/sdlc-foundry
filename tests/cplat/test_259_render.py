@@ -84,7 +84,8 @@ def test_a_worker_keeps_replicas_resources_secrets_and_uses_ac_259_1(tmp_path): 
     c = d["spec"]["template"]["spec"]["containers"][0]
     assert c["resources"] == RES
     env = [e["name"] for e in c["env"]]
-    assert "DATABASE_URL" in env and "PAY_KEY" in env
+    assert "DATABASE_URL" in env
+    assert {"secretRef": {"name": "worker-pay"}} in c["envFrom"]
 
 
 def test_a_worker_scales_to_zero_on_queue_lag_as_any_component_ac_259_1(tmp_path):  # AC-259.1
@@ -224,7 +225,8 @@ def test_the_migrate_job_pod_is_the_deployments_pod_without_http_ac_259_5(tmp_pa
     assert pod["containers"][0] == want
     assert pod["securityContext"] == d["securityContext"] and pod["volumes"] == d["volumes"]
     env = [e["name"] for e in pod["containers"][0]["env"]]
-    assert "DATABASE_URL" in env and "PAY_KEY" in env and "OTEL_SERVICE_NAME" in env
+    assert "DATABASE_URL" in env and "OTEL_SERVICE_NAME" in env
+    assert {"secretRef": {"name": "orders-pay"}} in pod["containers"][0]["envFrom"]
     assert pod["containers"][0]["envFrom"] == d["containers"][0]["envFrom"]
 
 
