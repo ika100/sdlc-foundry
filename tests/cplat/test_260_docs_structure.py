@@ -9,6 +9,7 @@ that test only.
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
@@ -28,7 +29,9 @@ DOCS = SITE / "src" / "content" / "docs"
 CONFIG = SITE / "astro.config.mjs"
 SPEC_DIR = ROOT / "docs" / "specs" / "260-client-facing-docs-site-structure"
 WATCH = "site/src/content/docs/get-started/watch-a-run.mdx"
-SPEC_START_COMMIT = "cd6e476d"  # `docs(spec): start building 260`: the page was unchanged there
+SPEC_START_COMMIT = "cd6e476d"  # `docs(spec): start building 260`: the pages were unchanged there
+# sha256 of watch-a-run.mdx at the merge base, before this change (AC-225.12 freeze, AC-260.14)
+WATCH_SHA256 = "db449b9bb717f01d0c03f8a06c77d4bb6de49b851335b62c758295cec9adda06"
 GENERATED_PREFIXES = ("guides/", "reference/", "community/")
 CLI_NOUNS = "platform|spec|component|system|resource|instance|api|issue|feedback|pr|adr|quiet|dispatch"
 
@@ -365,7 +368,7 @@ def fig(tmp_path, text, rel="site/src/content/docs/index.mdx"):
 
 @pytest.mark.parametrize("line,match", [
     ("A run takes 84 min from start to prod.", "84 min"),
-    ("It costs USD 12.93 per run.", "USD 12.93"),
+    ("It costs USD 12.93 per run.", "USD 1"),  # the design pattern `\bUSD\s*\d` matches the prefix only
     ("Tokens fell by -75 % since journey three.", "-75 %"),
     ("The platform has 11,000 tests.", "11,000 tests"),
     ("A run took 4 minutes of a person.", "4 minutes"),
@@ -375,7 +378,7 @@ def test_figures_rule_fails_a_hand_typed_run_figure_ac_260_5(tmp_path, line, mat
     problems = fig(tmp_path, f"---\ntitle: T\n---\n\nIntro.\n\n{line}\n")
     assert len(problems) == 1, problems
     assert problems[0].startswith("site/src/content/docs/index.mdx:7: run figure '")
-    assert match.lower() in problems[0].lower() and "typed by hand" in problems[0]
+    assert f"run figure '{match.lower()}" in problems[0].lower() and "typed by hand" in problems[0]
 
 
 def test_figures_rule_accepts_generated_figures_versions_and_code_ac_260_5(tmp_path):  # AC-260.5
@@ -483,10 +486,66 @@ def test_measured_parser_edge_cases_ac_260_5(tmp_path):  # AC-260.5
 def test_measure_components_and_the_data_file_are_wired_ac_260_5():  # AC-260.5
     for name in ("Measure", "JourneyTable"):
         assert (SITE / "src" / "components" / f"{name}.astro").is_file(), f"{name}.astro does not exist yet"
-    assert "throw" in read(SITE / "src" / "components" / "Measure.astro")
     assert "src/data/" in read(SITE / ".gitignore")
     assert "generate-measured.mjs" in read(SITE / "package.json")
     assert (SITE / "scripts" / "generate-measured.mjs").is_file()
+
+
+@pytest.fixture(scope="module")
+def measured_json(tmp_path_factory):
+    """Run the real `generate-measured.mjs` in a scratch site over the real record, with a `uv` stub for the count."""
+    if not (SITE / "scripts" / "generate-measured.mjs").is_file():
+        return None  # the tests below fail with a clear message: a fixture error would hide the missing behaviour
+    tmp = tmp_path_factory.mktemp("measured")
+    (tmp / "site" / "scripts").mkdir(parents=True)
+    for f in (SITE / "scripts").glob("*.mjs"):
+        (tmp / "site" / "scripts" / f.name).write_text(f.read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp / "site" / "package.json").write_text(read(SITE / "package.json"))
+    if (SITE / "node_modules").exists():
+        (tmp / "site" / "node_modules").symlink_to(SITE / "node_modules")
+    for name in ("docs", "tests", "requirements-test.txt"):
+        if (ROOT / name).exists():
+            (tmp / name).symlink_to(ROOT / name)
+    (tmp / "bin").mkdir()
+    (tmp / "bin" / "uv").write_text("#!/bin/sh\necho '11873 tests collected in 1.20s'\n")
+    (tmp / "bin" / "uv").chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp / 'bin'}:" + os.environ["PATH"]}
+    env.pop("CI", None)
+    p = subprocess.run(["node", "scripts/generate-measured.mjs"], cwd=tmp / "site", capture_output=True, text=True,
+                       env=env, timeout=120)
+    if p.returncode != 0:
+        return p.stderr
+    return json.loads((tmp / "site" / "src" / "data" / "measured.json").read_text(encoding="utf-8"))
+
+
+def generated_measured(value):
+    assert value is not None, "site/scripts/generate-measured.mjs does not exist yet"
+    assert isinstance(value, dict), f"generate-measured.mjs failed: {value}"
+    return value
+
+
+def test_measured_data_latest_and_journeys_ac_260_5(measured_json):  # AC-260.5
+    measured_json = generated_measured(measured_json)
+    numbers = [j["journey"] for j in measured_json["journeys"]]
+    assert measured_json["latest"]["journey"] == max(numbers) >= 51
+    latest = measured_json["latest"]
+    same = next(j for j in measured_json["journeys"] if j["journey"] == latest["journey"])
+    assert {k: latest[k] for k in same} == same
+    assert latest["parts"] and len(latest["parts"]) == 3
+    assert isinstance(latest["date"], str) and isinstance(latest["platform"], str)
+
+
+def test_measured_data_first_unattended_and_change_ac_260_5(measured_json):  # AC-260.5
+    measured_json = generated_measured(measured_json)
+    first = measured_json["firstUnattended"]
+    assert first["journey"] == 3 and first["minutes"] == 256 and first["tokensM"] == 90.5 and first["defects"] == 15
+    latest = measured_json["latest"]
+    assert measured_json["change"]["minutesPercent"] == round((latest["minutes"] - 256) / 256 * 100)
+    assert measured_json["change"]["tokensPercent"] == round((latest["tokensM"] - 90.5) / 90.5 * 100)
+
+
+def test_measured_data_test_count_ac_260_5(measured_json):  # AC-260.5
+    assert generated_measured(measured_json)["tests"] == {"count": 11873, "atLeast": 11000}
 
 
 # ---------------- AC-260.6: Proof: measured runs ----------------
@@ -518,7 +577,9 @@ def test_fit_page_has_the_five_sections_ac_260_7():  # AC-260.7
     for heading in ("Who it fits", "Who it does not fit", "What you need", "Honest limits", "Maturity"):
         assert heading in parts and parts[heading].strip(), heading
     maturity = parts["Maturity"].lower()
-    assert "single maintainer" in maturity and "non-commercial" in maturity and "best-effort" in maturity
+    assert re.search(r"single[ -]maintainer", maturity) and "non-commercial" in maturity and "best-effort" in maturity
+    for heading in ("Who it fits", "Who it does not fit"):
+        assert re.search(r"^\s*[-*]\s+\S", parts[heading], re.M), f"'{heading}' holds no list items"
 
 
 def test_value_page_lost_its_limits_and_links_to_fit_ac_260_7():  # AC-260.7
@@ -537,8 +598,13 @@ def test_trust_page_sections_and_never_list_ac_260_8():  # AC-260.8
     parts = sections(text)
     assert list(parts)[:3] == ["What needs your approval", "What the platform never does",
                                "Guard rails a reviewer asks about"]
-    never = parts["What the platform never does"].lower()
-    assert "outside gitops" in never and "secret" in never and "git" in never and "telemetry" in never
+    approval = parts["What needs your approval"]
+    assert re.search(r"^\s*(?:[-*]|\d+\.)\s+\S", approval, re.M) or re.search(r"\]\(/sdlc-foundry/", approval)
+    items = [i.lower() for i in re.findall(r"^\s*[-*]\s+(.*(?:\n(?!\s*[-*]\s).+)*)", parts["What the platform never does"], re.M)]
+    assert len(items) >= 3
+    assert any("outside gitops" in i for i in items), "no item: applies to a cluster outside GitOps"
+    assert any(re.search(r"secret", i) and re.search(r"\bgit\b", i) for i in items), "no item: stores a secret in git"
+    assert any("telemetry" in i for i in items), "no item: sends telemetry"
     assert "opentelemetry" in text.lower() and "endpoint you configure" in text.lower()
     assert "/sdlc-foundry/fit/#maturity" in text and "/sdlc-foundry/community/security/" in text
 
@@ -577,8 +643,12 @@ def test_delivery_flow_svg_follows_the_diagram_rules_ac_260_9():  # AC-260.9
     assert svg.count("<style") == 1 and "dg-" in svg
     rest = re.sub(r"var\(--sl-color-[\w-]+,\s*#[0-9a-fA-F]{3,8}\)", "", svg)
     assert svg != rest
-    assert not re.search(r"#[0-9a-fA-F]{3,8}\b", re.sub(r"<style.*?</style>", lambda m: re.sub(
-        r"var\(--sl-color-[\w-]+,\s*#[0-9a-fA-F]{3,8}\)", "", m.group(0)), rest, flags=re.S))
+    # colours only in colour contexts (fill, stroke, color, stop-color, background), never a bare hex; ids are no colours
+    plain = re.sub(r"url\(#[^)]*\)", "", rest)
+    for m in re.finditer(r"""(?:fill|stroke|(?<![\w-])color|stop-color|background(?:-color)?)\s*[:=]\s*["']?([^;"'}]+)""",
+                         plain):
+        assert not re.search(r"#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(", m.group(1)), m.group(0)
+    assert re.search(r"!\[[^\]]+\]\(/sdlc-foundry/img/diagrams/delivery-flow\.svg\)", read(FLOW))
     tag = re.search(r"<svg\b[^>]*>", svg).group(0)
     assert "viewBox" in tag and not re.search(r"\s(width|height)=", tag)
     assert not re.search(r"<script|@import|https?://(?!www\.w3\.org/)", svg)
@@ -615,11 +685,76 @@ def test_plain_text_removes_spec_numbers_ac_260_10(text):  # AC-260.10
     assert len(out.strip()) > 3
 
 
-def test_generator_writes_a_heading_per_key_and_command_ac_260_10():  # AC-260.10
-    source = read(SITE / "scripts" / "generate-reference.mjs")
-    for key_list in ("TOP_KEYS", "SERVICE_KEYS", "SCALE_KEYS", "BACKUP_KEYS", "SCHEDULE_KEYS"):
-        assert key_list in source, f"the configuration page does not read {key_list} from render.py"
-    assert "plainText" in source
+def py_list(name):
+    """The strings of a `NAME = [...]` key list of the renderer."""
+    m = re.search(rf"^{name} = \[(.*?)\]\s*(?:#.*)?$", read(ROOT / "templates" / "system" / "scripts" / "render.py"),
+                  re.M)
+    assert m, name
+    return re.findall(r'"([^"]+)"', m.group(1))
+
+
+@pytest.fixture(scope="module")
+def generated_reference(tmp_path_factory):
+    """Run the real generator in a scratch copy of the site, with a `uv` stub (the help output is not under test).
+
+    The generator imports the site's `yaml` package. Without `npm ci` in `site/`, a small stand-in that parses with
+    PyYAML is used, so the test needs no site install."""
+    tmp = tmp_path_factory.mktemp("reference")
+    (tmp / "site" / "scripts").mkdir(parents=True)
+    for f in (SITE / "scripts").glob("*.mjs"):
+        (tmp / "site" / "scripts" / f.name).write_text(f.read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp / "site" / "package.json").write_text(read(SITE / "package.json"))
+    if (SITE / "node_modules" / "yaml").is_dir():
+        (tmp / "site" / "node_modules").symlink_to(SITE / "node_modules")
+    else:
+        shim = tmp / "site" / "node_modules" / "yaml"
+        shim.mkdir(parents=True)
+        (shim / "package.json").write_text('{"name": "yaml", "type": "module", "main": "index.js"}')
+        (shim / "index.js").write_text(
+            "import { spawnSync } from 'node:child_process';\n"
+            "const parse = (text) => JSON.parse(spawnSync(process.env.PYYAML_PYTHON, ['-c',"
+            " 'import sys, json, yaml; print(json.dumps(yaml.safe_load(sys.stdin.read()), default=str))'],"
+            " { input: text, encoding: 'utf8' }).stdout);\n"
+            "export default { parse };\nexport { parse };\n")
+    for name in ("plugins", "templates", "shapes.yml", "scripts", "docs", ".claude-plugin"):
+        if (ROOT / name).exists():
+            (tmp / name).symlink_to(ROOT / name)
+    bin_dir = tmp / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "uv").write_text("#!/bin/sh\necho 'usage: stub'\n")
+    (bin_dir / "uv").chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}:" + os.environ["PATH"], "PYYAML_PYTHON": sys.executable}
+    p = subprocess.run(["node", "scripts/generate-reference.mjs"], cwd=tmp / "site", capture_output=True, text=True,
+                       env=env, timeout=120)
+    assert p.returncode == 0, p.stderr
+    return tmp / "site" / "src" / "content" / "docs" / "reference"
+
+
+def headings(text, level):
+    return [h.strip().strip("`") for h in re.findall(rf"^{'#' * level} (.+)$", text, re.M)]
+
+
+def test_generated_configuration_page_has_a_heading_per_key_ac_260_10(generated_reference):  # AC-260.10
+    text = (generated_reference / "configuration.md").read_text(encoding="utf-8")
+    top = headings(text, 2)
+    for key in py_list("TOP_KEYS"):
+        assert key in top, f"no '## {key}' heading"
+    nested = headings(text, 3)
+    for path in ("environments.<env>.host", "environments.<env>.backup", "components.<component>.port",
+                 "components.<component>.replicas"):
+        assert path in nested, f"no '### {path}' heading"
+    assert not re.search(r"\bspecs? \d{2,3}\b|\bAC-\d+\.\d+", text)
+
+
+def test_generated_cplat_page_has_a_heading_per_command_ac_260_10(generated_reference):  # AC-260.10
+    text = (generated_reference / "cplat.md").read_text(encoding="utf-8")
+    shown = headings(text, 2)
+    usage = re.search(r'"""([\s\S]*?)"""', read(ROOT / "scripts" / "cplat" / "cplat.py")).group(1)
+    firsts = set(re.findall(r"^ {2}cplat ([a-z-]+)", usage, re.M))
+    assert firsts
+    for first in firsts:
+        assert any(h == f"cplat {first}" or h.startswith(f"cplat {first} ") for h in shown), f"no heading for cplat {first}"
+    assert not re.search(r"\bspecs? \d{2,3}\b|\bAC-\d+\.\d+", text)
 
 
 def reference_check(tmp_path, args):
@@ -644,8 +779,7 @@ def test_check_docs_plain_scope_lists_reference_and_new_pages_ac_260_10():  # AC
     plain = text.split("PLAIN = [")[1].split("]")[0]
     for entry in ("site/src/content/docs/reference", "site/src/content/docs/proof.mdx",
                   "site/src/content/docs/fit.md", "site/src/content/docs/trust.md"):
-        assert f'"{entry}"' in plain, entry
-    assert "--generated" in text
+        assert re.search(rf"""["']{re.escape(entry)}["']""", plain), entry
     assert "check-docs.py --generated" in read(ROOT / ".github" / "workflows" / "ci.yml")
 
 
@@ -729,9 +863,22 @@ def test_length_rule_ignores_code_and_tables_ac_260_12(tmp_path):  # AC-260.12
     page.write_text(prose_page(20, fence="\n\n```text\n" + "word " * 3000 + "\n```\n"))
     probe = docprose.check_prose(page, "docs/page.md", root)
     assert not [t for _, t in probe if "words of prose" in t]
+    table = "\n\n| Name | Meaning |\n|---|---|\n" + "| alpha beta gamma delta | epsilon zeta eta theta |\n" * 400
+    page.write_text(prose_page(20, fence=table))
+    assert not [t for _, t in docprose.check_prose(page, "docs/page.md", root) if "words of prose" in t]
     # the rule exists: the same page with the words as prose fails
     page.write_text(prose_page(60))
     assert [t for _, t in docprose.check_prose(page, "docs/page.md", root) if "words of prose" in t]
+
+
+def test_check_docs_reports_a_long_page_with_its_count_ac_260_12(tmp_path):  # AC-260.12
+    root = mini_root(tmp_path)
+    (root / "docs" / "STYLE-GUIDE.md").write_text(STYLE)
+    (root / "docs" / "GLOSSARY.md").write_text(GLOSSARY)
+    write_page(root, prose_page(60))
+    code, out = check(root, "--strict", "docs/page.md")
+    assert code != 0
+    assert re.search(r"docs/page\.md:1: page has \d{4} words of prose \(at most 2500\)", out), out
 
 
 def test_no_reader_page_is_over_the_limit_ac_260_12():  # AC-260.12
@@ -773,23 +920,8 @@ def test_changelog_entry_for_the_docs_structure_ac_260_13():  # AC-260.13
 # ---------------- AC-260.14: Watch a real run stays byte-identical ----------------
 
 def test_watch_a_real_run_is_byte_identical_ac_260_14():  # AC-260.14
-    def git(*args):
-        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True)
-
-    base = None
-    for ref in ("origin/main", "main"):
-        p = git("merge-base", "HEAD", ref)
-        if p.returncode == 0:
-            base = p.stdout.decode().strip()
-            break
-    before = git("show", f"{SPEC_START_COMMIT}:{WATCH}")
-    if base:
-        merged = git("show", f"{base}:{WATCH}")
-        if merged.returncode == 0:
-            before = merged
-    assert before.returncode == 0, "no commit to compare Watch a real run with"
     now = (ROOT / WATCH).read_bytes()
-    assert hashlib.sha256(now).hexdigest() == hashlib.sha256(before.stdout).hexdigest()
+    assert hashlib.sha256(now).hexdigest() == WATCH_SHA256
     # only its sidebar place may change: it stays in exactly one group, which the nav rule checks
     assert [p for p in script("docnav").check_nav(ROOT) if "get-started/watch-a-run" in p] == []
 
@@ -857,10 +989,32 @@ def test_new_pages_pass_every_style_rule_ac_260_15():  # AC-260.15
     assert p.returncode == 0, p.stdout + p.stderr
 
 
+CHANGED_PAGES = [
+    "site/src/content/docs/value.md", "site/src/content/docs/compare.md", "docs/auto-merge.md", "docs/ADOPTING.md",
+    "docs/unattended-delivery.md", "site/src/content/docs/concepts/shapes.md",
+]
+
+
+def bare_commands(text):
+    """`cplat <noun> ...` written in prose outside code spans, fences, links and comments."""
+    prose = re.sub(r"```.*?```|~~~.*?~~~", " ", text, flags=re.S)
+    prose = re.sub(r"`[^`\n]+`", " ", prose)
+    prose = re.sub(r"\[[^\]]*\]\([^)]*\)|<!--.*?-->", " ", prose, flags=re.S)
+    return re.findall(rf"\bcplat (?:{CLI_NOUNS})\b[\w -]*", prose)
+
+
 @pytest.mark.parametrize("rel", NEW_PAGES)
 def test_new_pages_name_commands_as_code_ac_260_15(rel):  # AC-260.15
-    text = read(ROOT / rel)
-    prose = re.sub(r"```.*?```", " ", text, flags=re.S)
-    prose = re.sub(r"`[^`\n]+`", " ", prose)
-    prose = re.sub(r"\[[^\]]*\]\([^)]*\)|<!--.*?-->", lambda m: re.sub(r"cplat", "", m.group(0)), prose, flags=re.S)
-    assert not re.findall(rf"\bcplat (?:{CLI_NOUNS})\b", prose), f"{rel}: a cplat command in prose is not code"
+    assert not bare_commands(read(ROOT / rel)), f"{rel}: a cplat command in prose is not code"
+
+
+def test_changed_pages_add_no_command_outside_code_ac_260_15():  # AC-260.15
+    missing = [p for p in NEW_PAGES if not (ROOT / p).is_file()]
+    assert not missing, f"pages do not exist yet: {missing}"
+    for rel in CHANGED_PAGES:
+        if not (ROOT / rel).is_file():
+            continue
+        before = subprocess.run(["git", "show", f"{SPEC_START_COMMIT}:{rel}"], cwd=ROOT, capture_output=True, text=True)
+        old = bare_commands(before.stdout) if before.returncode == 0 else []
+        new = [c for c in bare_commands(read(ROOT / rel)) if c not in old]
+        assert not new, f"{rel}: new command(s) in prose, not code: {new}"
