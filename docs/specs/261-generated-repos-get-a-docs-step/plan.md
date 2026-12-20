@@ -17,6 +17,7 @@ tasks:
     covers: [AC-261.1, AC-261.2, AC-261.3, AC-261.4, AC-261.14]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: "Registry flag, its check and routing, and the six docs-writer agents"
     files: [shapes.yml, scripts/shapes.py, scripts/cplat/shapecmd.py, scripts/cplat/stages.py, plugins/svc/agents/docs-writer.md, plugins/svc-java/agents/docs-writer.md, plugins/svc-go/agents/docs-writer.md, plugins/svc-ts/agents/docs-writer.md, plugins/svc-dotnet/agents/docs-writer.md, plugins/web/agents/docs-writer.md, docs/rules/plugins/svc/agents/docs-writer.yml, docs/rules/plugins/svc-java/agents/docs-writer.yml, docs/rules/plugins/svc-go/agents/docs-writer.yml, docs/rules/plugins/svc-ts/agents/docs-writer.yml, docs/rules/plugins/svc-dotnet/agents/docs-writer.yml, docs/rules/plugins/web/agents/docs-writer.yml]
