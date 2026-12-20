@@ -6,7 +6,7 @@ Guidance for Claude Code (claude.ai/code) in this repository.
 
 **{{ project_name }}** — {{ description }}
 
-This is a `cluster-gitops` repo: it describes **one Kubernetes cluster** and the systems that run on it. `cluster.yaml` registers the cluster-level operators and the systems (each one is the gitops repo of a system). Argo CD reads this repo and every registered system repo; the cluster repo owns no application manifests of its own. There is no application code here.
+This is a `cluster-gitops` repo: it describes **one Kubernetes cluster** and the systems that run on it. `cluster.yaml` registers the cluster-level operators and the systems (each one is the gitops repo of a system). Argo CD reads this repo and every registered system repo; the cluster repo owns no application manifests of its own. It is the only owner of the cluster's operators: a system repo installs none. There is no application code here.
 
 ## Layout
 

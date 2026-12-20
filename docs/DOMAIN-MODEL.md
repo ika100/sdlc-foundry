@@ -62,7 +62,7 @@ The run's `deploy` phase takes a version from "dev pinned" to "dev verified". Th
 | Component | Something you build, in its own repo: a service, a website or a library | todo-api | service, shape |
 | API | What a component offers others, and who uses it | todo-api REST | plan `## Contract` (prose) |
 | Resource | Something you use but don't build; named and typed, run by the platform or external | users-db (database) | addon |
-| Cluster | The place systems run, with its shared operators, External Secrets with the secret store, the Kyverno engine and the list of its systems | home | cluster repo, `operators/` |
+| Cluster | The place systems run, with its shared operators, External Secrets with the secret store, the Kyverno engine and the list of its systems | home | cluster repo |
 | Owner | Who is responsible for the system and its parts | team-todo | not modelled |
 | Environment | A stage the system passes through, with its own rules for getting in | staging | env key in several files |
 | Instance | One component running in one environment, at one version | todo-api in staging | pin, overlay, Argo app |
@@ -87,10 +87,10 @@ A Cluster is the place systems run. Its own repo (`cluster.yaml`, [shape](GLOSSA
 
 Its relations to the rest of the model:
 
-- **A Cluster hosts Systems.** `cluster.yaml` lists each system by its gitops repo, and the cluster repo renders one Argo application `system-<name>` per system (`/cluster:add`, `/cluster:remove`). A System is hosted by one Cluster repo; a cluster without a cluster repo hosts just the one system that installs its own operators.
+- **A Cluster hosts Systems.** `cluster.yaml` lists each system by its gitops repo, and the cluster repo renders one Argo application `system-<name>` per system (`/cluster:add`, `/cluster:remove`). A System is hosted by one Cluster repo; every system that deploys is listed by one ([ADR-162](adr/162-cluster-repo-owns-operators.md)).
 - **An Environment runs on the Cluster its System assigns it to.** A cluster repo may manage several clusters ([ADR-114](adr/114-one-cluster-repo-places-environments-on-several-clusters.md)). The assignment is `systems.<s>.environments` in the cluster repo and `environments.<env>.cluster` in `system.yaml`; without it, all environments run on the first cluster, each in its namespace `<system>-<env>`. A later cluster takes a platform release through `/cluster:promote` ([CLUSTERS.md](CLUSTERS.md#several-clusters)). One environment never spreads over two clusters.
 - **A Resource instance is managed by the Cluster's operators.** An in-cluster database instance is run by CloudNativePG, a bucket instance by the SeaweedFS operator, and an external resource's Secret is filled by External Secrets through the cluster's secret store. The cluster repo's check fails when a hosted system needs an operator that `cluster.yaml` does not list.
-- **A System hands its operators to the Cluster** by setting `operators: owner` in every environment; it then no longer renders `operators/`. Kyverno policies stay with each System; only the engine is the Cluster's.
+- **A System never installs operators; the Cluster does.** From 6.0 a system repo renders no `operators/`. Kyverno policies stay with each System; only the engine is the Cluster's.
 - **Components and their Instances do not know the Cluster.** Names in the cluster stay the same, so a system renders the same manifests whether it shares a cluster or has its own.
 
 ## One file per system
@@ -179,7 +179,7 @@ Valid `type`/`lang` pairs: `service/python`, `service/java`, `service/go`, `webs
 - `resources.<name>` declares any number of named, typed resources. `type` is required in `system.yaml`, `postgres` included (`/resource:add postgres` fills in `type: database` when `--type` is left out). The types are `database`, `bucket`, `cache` and `broker` (all rendered). A resource is rendered in every environment where a running component uses it. Database instances take `replicas` (default 1), `storage` (default `1Gi`) and `version` (default 17; the supported majors are 15, 16, 17 and 18), with per-environment overrides under `instances.<env>`. The Argo application is `addon-<name>-<env>` and the Secret is `<system>-<name>-app`.
 - `type: bucket` is an S3-compatible object store for files and backups.
   - Keys and defaults: `storage` (default `10Gi`) and `versioning` (default `false`). `true` keeps earlier versions of an overwritten object, and `false` renders the S3 state `Suspended`. Set them at the resource level or per instance under `instances.<env>`.
-  - For an in-cluster bucket the name `<system>-<name>` is the bucket name and may be at most 45 characters. Each bucket instance runs its own SeaweedFS, managed by the SeaweedFS operator that the platform installs from `operators/`.
+  - For an in-cluster bucket the name `<system>-<name>` is the bucket name and may be at most 45 characters. Each bucket instance runs its own SeaweedFS, managed by the SeaweedFS operator that the cluster repo installs.
   - The component gets eight variables from the Secret `<system>-<name>-app` (keys `endpoint`, `bucket`, `region`, `forcePathStyle`, `accessKeyId`, `secretAccessKey`): `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_FORCE_PATH_STYLE` (`true` in-cluster), `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` and `AWS_ENDPOINT_URL_S3`. With two or more buckets the prefix rule applies, for example `UPLOADS_S3_BUCKET`, and no bare `S3_*` or `AWS_*` variable is set.
   - An `external: true` bucket renders no store. Its secret store entry (default path `{system}-{env}-{resource}`) has the same keys as the Secret: `endpoint`, `bucket`, `region`, `forcePathStyle`, `accessKeyId` and `secretAccessKey`. `storage` and `versioning` are refused there. An external bucket is sized and configured at its provider.
   - Removing a bucket resource keeps the in-cluster bucket and its data until a human deletes them.
@@ -191,7 +191,7 @@ Valid `type`/`lang` pairs: `service/python`, `service/java`, `service/go`, `webs
     - `persistence`: default `false`.
     - `storage`: default `1Gi`, only with `persistence: true`.
   - The server gets `maxmemory` of 80 % of `memory`, which leaves room for its own overhead. With `persistence: true` the data is written to an append-only file on a volume of `storage` size. With `false` there is no volume.
-  - Each in-cluster instance is one StatefulSet that the renderer writes itself, with a ClusterIP Service on port 6379 and no route. It needs no operator, so `operators: owner` changes nothing for it and `/platform:doctor` has no row for it.
+  - Each in-cluster instance is one StatefulSet that the renderer writes itself, with a ClusterIP Service on port 6379 and no route. It needs no operator, so `/platform:doctor` has no row for it.
   - The component gets four variables from the Secret `<system>-<name>-app`: `REDIS_URL`, `REDIS_HOST`, `REDIS_PORT` and `REDIS_PASSWORD`. Its keys `url`, `host`, `port` and `password` are the contract that other features, such as the autoscaler, rely on.
   - All of them use database `0`, which every component that uses the cache shares. They use one password that the platform's credentials Job creates once in the cluster (an existing Secret is kept; deleting it makes a new password on the next sync). With two or more caches the prefix rule applies, for example `SESSIONS_REDIS_URL`.
   - An `external: true` cache renders no server. Its secret store entry (default path `{system}-{env}-{resource}`) carries the keys `url`, `host`, `port` and `password`. `memory`, `maxmemoryPolicy`, `persistence` and `storage` are refused there, since an external cache is sized and configured at its provider.
@@ -207,7 +207,7 @@ Valid `type`/`lang` pairs: `service/python`, `service/java`, `service/go`, `webs
     - `storage`: default `1Gi`, JetStream file storage per replica.
     - `resources`: requests 100m CPU and 256Mi memory, memory limit 512Mi.
   - Each in-cluster instance is the official `nats` Helm chart, installed as an Argo CD application that the broker's `addon-<name>-<env>` directory renders.
-  - NACK, the NATS JetStream controller, is a platform operator. It creates the streams and consumers that git declares. So `operators/apps/nack.yaml` appears when an environment runs an in-cluster broker. `operators: owner` leaves it to the cluster owner. `/platform:doctor` has a row `operator nack` and one `broker <name> (<env>)` row per in-cluster broker.
+  - NACK, the NATS JetStream controller, is a platform operator. It creates the streams and consumers that git declares. So the cluster repo lists `nack` when a system runs an in-cluster broker. `/platform:doctor` has a row `operator nack` and one `broker <name> (<env>)` row per in-cluster broker.
   - Binding. A broker carries an events API when the API names it with `apis.<api>.broker: <name>`, or, without that key, when the system has exactly one broker. With two or more brokers an events API must choose one. `broker` on an API that is not an events API, or naming something that is not a broker, fails the render.
   - Unbound APIs. An events API in a system with no broker stays unbound: the render prints a note that names the API and `/resource:add <name> --type broker` and gives the components nothing. An API name must be a lowercase DNS label to be bound, because it names the stream.
   - Implicit use. The provider and the consumers of a bound events API use its broker without listing it in `uses`; listing it changes nothing. Listing a broker that carries none of the component's events APIs fails the render, and a component's `env` may not set a variable the broker gives it.
@@ -248,7 +248,7 @@ asyncio.run(main())
   - `remote` says where in the store: `path` and `refreshInterval`. The default path is `{system}-{env}-{resource}`, and `remote` needs `external: true`.
   - `instances.<env>` may override `external` and `remote`, for example an in-cluster database in dev and an external one in prod.
 - Prefix rule: a component that uses exactly one resource of a type gets the bare variables (`DATABASE_URL`, `PGHOST`, ...). With two or more resources of that type, every variable is prefixed with the upper-cased resource name, `-` becoming `_`: `uses: [orders-db, users-db]` yields `ORDERS_DB_DATABASE_URL`, `USERS_DB_PGHOST` and so on, and no bare `DATABASE_URL`. The variables are the same in every environment, in-cluster or external.
-- `operators: owner` on an environment (the only value) says the cluster owner installs the operators there. Otherwise the platform installs them from the repo's `operators/` folder (`operators/root.yaml`, applied once per cluster with `devbox run bootstrap`; `cluster-up` does it locally).
+- There is no operator key: from 6.0 the cluster repo installs every operator (`devbox run bootstrap` there once per cluster; `cluster-up` does it locally), and a system repo has no `operators/` folder.
 - `autonomy` is optional and off by default: every environment is at `observe`. It says what an engine may do on its own in an Environment: `level` (`observe`, `advise`, `propose`, `act`, `improve`; prod at most `act`), `engine`, `autoMerge`, `riskGate`, `budget`, `window` and `undoWindow`. On an Instance, `autonomy: {max: <level>}` can only lower it; the top-level `autonomy: {paused: true}` pauses every environment. A system that declares any of it also gets `applications/<system>/autonomy.json`, which an engine reads. `/system:autonomy` shows and changes it; every key and default is in [autonomy.md](autonomy.md).
 - Every name in `uses` is a resource or a library of the system; an API has exactly one provider.
 
@@ -300,11 +300,11 @@ components:
     scale: {min: 1, max: 4, "on": {cache: sessions, list: jobs, length: 10}}   # one replica per 10 entries of the cache list jobs
 ```
 
-- Resource triggers. `cpu` and `memory` render a plain HorizontalPodAutoscaler; the instance needs the matching resource request. They need a metrics source: the gitops repo declares it in `.copier-answers.yml` with `resource_metrics: provided | install` (default `provided`, the cluster already serves resource metrics; `install` adds the pinned metrics-server as an operator, `/platform:doctor` checks it).
+- Resource triggers. `cpu` and `memory` render a plain HorizontalPodAutoscaler; the instance needs the matching resource request. They need a metrics source: a cluster that serves no resource metrics lists `metrics-server` in the cluster repo's `cluster.yaml`, and `/platform:doctor` checks it.
 - Queue triggers. `consumes` and `cache` render a KEDA `ScaledObject`, and a `TriggerAuthentication` for a cache.
   - `consumes`: the lag is the pending plus the unacknowledged messages of the consumer, read from the broker's monitoring endpoint, which needs no credentials.
   - `cache`: the length of a list, read with the cache's own credentials.
-  - KEDA is a platform operator, pinned and installed per cluster like NACK. `operators/apps/keda.yaml` appears when an instance has a queue trigger. `operators: owner` leaves it to the cluster owner, and `/platform:doctor` has a row `operator keda`.
+  - KEDA is a platform operator, pinned and installed per cluster like NACK. The cluster repo lists `keda` when an instance has a queue trigger, and `/platform:doctor` has a row `operator keda`.
   - An external broker has no monitoring endpoint in its contract, so a `consumes` trigger on one is refused.
 - Scale to zero. `min: 0` is allowed for queue triggers only, since a CPU trigger has nothing to measure at zero replicas. It is refused for a component that is exposed or provides a request API (openapi, grpc or graphql), because a request would find no pod. Zero replicas are woken within a minute of the first message.
 - Timings. The queue is polled every 15 seconds. Scaling up follows the load at once. Scaling down waits. A queue-scaled instance goes to zero 300 to 330 seconds after the queue empties. It goes to its minimum up to about 360 seconds after, which is about 6 minutes: the cool-down of 5 minutes starts when the queue is empty.

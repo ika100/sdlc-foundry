@@ -1,6 +1,6 @@
 # ADR-060: A cluster repo owns what a cluster shares and lists the systems it runs
 
-**Status:** Accepted (2026-10-27); decision 1 and the consequence "one system runs all its environments on its cluster" replaced by [ADR-114](114-one-cluster-repo-places-environments-on-several-clusters.md)
+**Status:** Accepted (2026-10-27); decision 1 and the consequence "one system runs all its environments on its cluster" replaced by [ADR-114](114-one-cluster-repo-places-environments-on-several-clusters.md); for 6.0 the consequence "a system that does not use a cluster repo keeps ADR-058 unchanged" is superseded by [ADR-162](162-cluster-repo-owns-operators.md)
 **Builds on:** [ADR-017](017-gitops-owns-manifests.md) (the gitops repo owns every manifest), [ADR-018](018-secrets-with-external-secrets-operator.md), [ADR-022](022-kyverno-policies.md), [ADR-058](058-pinned-versions-and-platform-installed-operators.md) (amends its consequence for shared clusters), spec 125
 
 ## Context

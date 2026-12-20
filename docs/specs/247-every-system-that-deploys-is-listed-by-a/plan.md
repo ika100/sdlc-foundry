@@ -147,7 +147,7 @@ tasks:
   - id: t12
     title: Release material - ADR, changelog, guides, quickstart, prompts, plugin versions
     files:
-      - docs/adr/153-cluster-repo-owns-operators.md
+      - docs/adr/162-cluster-repo-owns-operators.md
       - docs/adr/README.md
       - docs/adr/058-pinned-versions-and-platform-installed-operators.md
       - docs/adr/060-a-cluster-repo-owns-shared-services.md
@@ -179,6 +179,7 @@ tasks:
     covers: [AC-247.11]
     parallel_safe: true
     depends_on: [t8, t9]
+    done: true
 human_steps:
   - Build this spec only after spec 246 (the cluster repo installs LGTM) is merged; both edit templates/cluster-gitops/scripts/check.py and 247 lists lgtm as a cluster operator
   - Delete the stray file docs/specs/247-every-system-that-deploys-is-listed-by-a/design_patch.tmp (left by the architect, who had no shell)
@@ -353,7 +354,7 @@ The levels are d1, t1, t2 → t3, t5, t7, t8 → t6, t9, t11a → t11b, t12. Rea
 **Goal:** The 6.0 documents of AC-247.11.
 
 **Implementation notes:**
-- `cplat adr add cluster-repo-owns-operators --decision "From 6.0 the cluster repo is the single owner of a cluster's operators; a system repo installs none"`, then fill in its MADR sections. If cplat assigns a number other than 153, rename the path in this plan's `files` (re-plan). Status lines in ADR-058 and ADR-060 say what the new ADR supersedes for 6.0. Update `docs/adr/README.md`.
+- `cplat adr add cluster-repo-owns-operators --decision "From 6.0 the cluster repo is the single owner of a cluster's operators; a system repo installs none"`, then fill in its MADR sections. If cplat assigns a number other than 162, rename the path in this plan's `files` (re-plan). Status lines in ADR-058 and ADR-060 say what the new ADR supersedes for 6.0. Update `docs/adr/README.md`.
 - Changelog fragment `247-cluster-repo-owns-operators.changed.md`, starting `**BREAKING: the cluster repo is the only owner of operators.**`, with the `**Action:**` `/platform:update --migrate` steps.
 - `docs/CLUSTERS.md`: replace "Moving an existing cluster" with the `--migrate` steps. `docs/QUICKSTART.md` step 3 runs `cd <org>-cluster && devbox run cluster-up`. Remove `property_operators`, `resource_metrics` and `operators: owner` from the guides and site pages, except where a page describes history.
 - Amend the last sentence of AC-246.6 (spec notes).

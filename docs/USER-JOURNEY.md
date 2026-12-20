@@ -303,7 +303,7 @@ Everything here is a declaration in the GitOps repo; `render.py` turns it into m
 | Traces and metrics | `/system:set --env <env> --observability lgtm` (sets `observability: {ui: lgtm}` on the environment in `system.yaml`) | An OpenTelemetry collector in that environment, `OTEL_*` in every component, a local Grafana at `http://grafana.localhost:8088 (or the port cluster-up prints)` |
 | Policy | set `policy: audit` or `policy: enforce` on an environment in `system.yaml` | Kyverno policies for that environment (audit reports, enforce blocks) and an offline check in `devbox run validate` |
 
-`devbox run cluster-up` applies `operators/root.yaml`, so the platform installs the operators these declarations need; on a real cluster apply it once with `devbox run bootstrap`, or set `operators: owner` on an environment whose cluster owner installs them. Back up a database or an environment with `backup` in `system.yaml` and restore with `/resource:restore` and `/system:restore`: [BACKUP-AND-RESTORE.md](BACKUP-AND-RESTORE.md). Limits: the database resource has no pooling, observability ships no alert rules. Concept pages on the documentation site: [resources](https://ika100.github.io/sdlc-foundry/concepts/addons/), [secrets](https://ika100.github.io/sdlc-foundry/concepts/secrets/), [guard rails](https://ika100.github.io/sdlc-foundry/concepts/guard-rails/).
+The cluster repo installs the operators these declarations need: run `devbox run cluster-up` in the cluster repo for a local cluster, and on a real cluster `devbox run bootstrap` there once ([CLUSTERS.md](CLUSTERS.md)). Back up a database or an environment with `backup` in `system.yaml` and restore with `/resource:restore` and `/system:restore`: [BACKUP-AND-RESTORE.md](BACKUP-AND-RESTORE.md). Limits: the database resource has no pooling, observability ships no alert rules. Concept pages on the documentation site: [resources](https://ika100.github.io/sdlc-foundry/concepts/addons/), [secrets](https://ika100.github.io/sdlc-foundry/concepts/secrets/), [guard rails](https://ika100.github.io/sdlc-foundry/concepts/guard-rails/).
 
 ---
 
@@ -359,7 +359,7 @@ Everything here is a declaration in the GitOps repo; `render.py` turns it into m
 - Cross-repo work is specified and planned in one place and built per repo. `/system:plan` produces a validated plan. `/component:spec --from-plan` (by you, or by `/system:ship`) turns each repo's part into its own spec. Nothing merges without you.
 - The cluster itself, ArgoCD installation and its repo/registry credentials are outside the platform; the only manual cluster step is `devbox run bootstrap` once (Chapter 1).
 - Skeleton updates overwrite customised skeleton files by design; the review branch is where you keep or restore your changes.
-- Operators (External Secrets, CloudNativePG, SeaweedFS, Kyverno) are installed by the platform from the `operators/` folder of the gitops repo, unless the environment says `operators: owner`. The database resource has no backups, point-in-time recovery or pooling.
+- Operators (External Secrets, CloudNativePG, SeaweedFS, Kyverno) are installed by the cluster repo that lists the system, never by the system's own repo. The database resource has no backups, point-in-time recovery or pooling.
 
 ## Where to read more
 

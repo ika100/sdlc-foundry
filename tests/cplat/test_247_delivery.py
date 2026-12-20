@@ -18,7 +18,7 @@ from support_247_migrate import OLD, five_x_repo, install_stubs, snapshot
 from system_fixtures import ROOT, git
 
 E2E = ROOT / "tests" / "e2e" / "migrate.sh"
-ADR = ROOT / "docs" / "adr" / "153-cluster-repo-owns-operators.md"
+ADR = ROOT / "docs" / "adr" / "162-cluster-repo-owns-operators.md"
 
 
 # ---------------- AC-247.10: the end-to-end test of the migration ----------------
@@ -58,13 +58,13 @@ def test_ac_247_11_the_changelog_entry_is_marked_breaking():  # AC-247.11
 
 
 def test_ac_247_11_a_new_adr_records_the_single_owner_and_what_it_supersedes():  # AC-247.11
-    assert ADR.is_file(), "docs/adr/153-cluster-repo-owns-operators.md is missing"
+    assert ADR.is_file(), "docs/adr/162-cluster-repo-owns-operators.md is missing"
     text = ADR.read_text()
     assert "cluster repo is the single owner of a cluster's operators" in text
     assert "ADR-058" in text and "ADR-060" in text and re.search(r"decisions? 2, 3 and 5", text)
     assert "a system that does not use a cluster repo keeps ADR-058 unchanged" in text
     index = (ROOT / "docs" / "adr" / "README.md").read_text()
-    assert "153-cluster-repo-owns-operators.md" in index
+    assert "162-cluster-repo-owns-operators.md" in index
 
 
 def test_ac_247_11_the_cluster_guide_no_longer_holds_the_hand_written_move_steps():  # AC-247.11
