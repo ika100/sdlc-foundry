@@ -1,7 +1,7 @@
 ---
 spec_id: 258-a-component-runs-on-a-schedule-as-a
 title: A component runs on a schedule as a CronJob
-status: approved
+status: done
 priority: P1
 shape: platform
 ---
@@ -72,3 +72,5 @@ Nightly reports, clean-ups and syncs run on a schedule and then exit. The platfo
 - 2026-12-19 amended: open question answered by the user (no one-off run, stays a non-goal); A6
 - 2026-12-19 amended: proposed assumptions A1–A5 accepted by the user as written
 - 2026-12-19 approved
+- 2026-12-19 building
+- 2026-12-20 done

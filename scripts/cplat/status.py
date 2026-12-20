@@ -237,6 +237,28 @@ def _replicas_of(namespace: str, component: str, context: str | None) -> int | N
         return None
 
 
+def _job_of(namespace: str, component: str, context: str | None) -> dict:
+    """Spec 258: the newest finished Job of a scheduled component (by startTime) -> {"last_run", "result"}; never raises."""
+    unknown = {"last_run": None, "result": "unknown"}
+    if not context:
+        return unknown
+    out = sh(["kubectl", "--context", context, "-n", namespace, "get", "jobs", "-l", f"app.kubernetes.io/name={component}", "-o", "json"])
+    if out is None:
+        return unknown
+    try:
+        items = json.loads(out).get("items", [])
+        best: tuple[str, str] | None = None
+        for item in items:
+            st = item.get("status") or {}
+            start = st.get("startTime")
+            done = next((c["type"] for c in st.get("conditions") or [] if c.get("type") in ("Complete", "Failed") and c.get("status") == "True"), None)
+            if start and done and (best is None or start > best[0]):
+                best = (start, "succeeded" if done == "Complete" else "failed")
+    except (ValueError, AttributeError, TypeError, KeyError):
+        return unknown
+    return {"last_run": best[0], "result": best[1]} if best else {"last_run": None, "result": "never ran"}
+
+
 def _table_pins(repo: Path) -> object | None:
     """The repo's own scripts/render.py (its versions table); None when it is absent or cannot be loaded."""
     import importlib.util
@@ -342,7 +364,9 @@ def collect_all(repo: Path, app: str | None, contexts: list[str] | str | None,
                           "version": tag, "state": cell_state(env not in unreadable, env in alerts, smoke, seen),
                           "digest": (smoke or {}).get("digest") or (pin if pin.startswith("sha256:") else None),
                           "release": pin if re.fullmatch(r"v?\d+\.\d+\.\d+", pin) else None}
-            if inst.scale:
+            if inst.schedule:
+                cells[env]["job"] = {"schedule": inst.schedule, **_job_of(inst.namespace, c.name, by_env.get(env)), "suspended": inst.suspended}
+            elif inst.scale:
                 cells[env]["scale"] = {"replicas": _replicas_of(inst.namespace, c.name, by_env.get(env)),
                                        "min": inst.scale["min"], "max": inst.scale["max"]}
             if env == "staging":
@@ -506,6 +530,10 @@ def _cell(c: dict | None) -> str:
         return f"argo {c['argo']}"
     out = f"{c['state'] + ' ' if c.get('state') else ''}{c['tag']} ci {c['ci']} argo {c['argo']}"
     out += f"  pin PR {c['pin_pr']}" if c.get("pin_pr") else ""
+    if c.get("job"):
+        j = c["job"]
+        out += {"unknown": "  last run unknown", "never ran": "  never ran"}.get(j["result"], f"  last run {j['last_run']} {j['result']}")
+        out += "  suspended" if j.get("suspended") else ""
     if c.get("scale"):
         sc = c["scale"]
         out += f"  replicas {'?' if sc['replicas'] is None else sc['replicas']} ({sc['min']}\u2013{sc['max']})"

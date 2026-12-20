@@ -1,5 +1,5 @@
 ---
-description: "Add components to the system.yaml of a gitops-app. Usage: /component:add <component...> [--env K=V] [--expose [HOST]] [--uses postgres] [--replicas N] [--generate|--secret NAME=KEY,KEY] [--provides NAME[:TYPE]] [--consumes NAME] [--from-k8s]"
+description: "Add components to system.yaml. Usage: /component:add <component...> [--env K=V] [--expose [HOST]] [--uses postgres] [--replicas N] [--generate|--secret NAME=KEY,KEY] [--provides NAME[:TYPE]] [--consumes NAME] [--from-k8s] [--schedule CRON [--command ARG…]]"
 ---
 
 Run in the gitops-app repo. **Request:** $ARGUMENTS
@@ -20,6 +20,8 @@ Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its
 4. **Report** the script's output, for an exposure the URL once the wait is `READY:`. Remind the user: wire the new entry if the component needs it (`/component:set <component> --env … --expose …`), and that new components start in `dev` (`instances: {dev: {}}`) — `/instance:promote` moves them on.
 
 `add` writes `components.<name>` with `type`, `lang` and the `dev` instance; `--type`/`--lang` are needed when the component's repo has no `.copier-answers.yml`. It refuses a component that is already there (use `/component:set`).
+
+`--schedule "<cron>"` writes a scheduled component: no port, probes or exposure, the cron in UTC, and `/system:status` shows its runs; skip the exposure merge step for it.
 
 A component that still has `k8s/base` (platform v1): add `--from-k8s` to seed port, probes, env, replicas and resources from it; afterwards `/platform:update --migrate` removes its `k8s/` directory.
 

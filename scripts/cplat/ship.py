@@ -2234,8 +2234,8 @@ def _smoke_finish(repo: Path, st: dict, result: smoke.SmokeResult, lines: list[s
                   svc: str | None = None, context: str | None = None, interval: float = 20) -> tuple[bool, list[str]]:
     """Record the smoke result, then end the deploy: after green or not run staging is promoted when the gitops-app asks for it
     (spec 093) and the run is done; escalated (cause code) when red."""
-    lines = [*lines, *result.lines()]
-    if result.outcome == "not-run":
+    lines = [*lines, *([] if result.skip and result.lines()[0] in lines else result.lines())]
+    if result.outcome == "not-run" and not result.skip:
         lines.append("NOT VERIFIED: the deploy was not checked by smoke tests, so nothing is promoted to staging")
     if result.outcome == "not-run" or result.ok:
         _smoke_state(repo, st, result, result.row(), None)
@@ -2290,6 +2290,10 @@ def _smoke_not_run(repo: Path, st: dict, reason: str, lines: list[str], apps: li
 def _smoke_step(repo: Path, st: dict, apps: list[str], svc: str, lines: list[str], base_url: str | None,
                 context: str | None = None, interval: float = 20) -> tuple[bool, list[str]]:
     url, why = (base_url, None) if base_url else smoke.dev_url(repo, apps, svc)
+    if not url and smoke.is_skip(why):
+        sp = _smoke_spec(repo, st)
+        return _smoke_finish(repo, st, smoke.skipped("dev", why or "", sp.smoke_acs() if sp else []), [*lines, why or ""],
+                             apps, svc, context, interval)
     if not url:
         return _smoke_not_run(repo, st, why or "no dev URL", lines, apps, svc, context, interval)
     digest = cluster.running_digest(context, dev_namespace(repo, apps, svc), svc) if context else None
@@ -2594,6 +2598,9 @@ def argo_health(context: str, app: str, timeout: float, interval: float, images:
         if p.returncode == 0:
             s = json.loads(p.stdout).get("status", {})
             have = s.get("summary", {}).get("images") or (workload_images(context, s) if images else [])
+            if images:
+                have = [*have, *cronjob_images(context, s)]     # spec 258: the pin in a CronJob's pod template
+            health = envwait.effective_health(s)
             rev = s.get("sync", {}).get("revision", "")
             if images and not any(img.rsplit(":", 1)[-1] in images for img in have):
                 state = f"waiting for {sorted(images)[0][:11]}… (runs {', '.join(have) or 'nothing'})"
@@ -2606,8 +2613,8 @@ def argo_health(context: str, app: str, timeout: float, interval: float, images:
                     return f"{errors[0]['type']}: {errors[0].get('message', '')}".strip()
                 if op.get("phase") in {"Failed", "Error"}:
                     return f"sync {op['phase']}: {op.get('message', '')}".strip()
-                state = f"{s.get('sync', {}).get('status', '?')}/{s.get('health', {}).get('status', '?')}"
-                if state == "Synced/Healthy" or s.get("health", {}).get("status") == "Degraded":
+                state = f"{s.get('sync', {}).get('status', '?')}/{health}"
+                if state == "Synced/Healthy" or health == "Degraded":
                     return state
             stuck = pods(s, lambda img: img.rsplit("@", 1)[0].rsplit(":", 1)[-1] in images) if images else None
             if stuck:
@@ -2643,6 +2650,19 @@ def workload_images(context: str, status: dict, depth: int = 1) -> list[str]:
         else:
             continue
         out += [i for i in found if i not in out]
+    return out
+
+
+def cronjob_images(context: str, status: dict) -> list[str]:
+    """Spec 258: the container images in the pod template of each CronJob an Argo CD app manages (none: no kubectl call)."""
+    out: list[str] = []
+    for res in status.get("resources") or []:
+        if res.get("kind") != "CronJob" or res.get("group") != "batch" or not res.get("name"):
+            continue
+        ns = res.get("namespace")
+        p = run(["kubectl", "--context", context, *(["-n", ns] if ns else []), "get", "cronjob", res["name"], "-o",
+                 "jsonpath={.spec.jobTemplate.spec.template.spec.containers[*].image}"], check=False)
+        out += [i for i in (p.stdout.split() if p.returncode == 0 else []) if i not in out]
     return out
 
 
