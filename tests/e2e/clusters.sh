@@ -239,6 +239,17 @@ wire() {
   ip=$(docker inspect -f "{{(index .NetworkSettings.Networks \"$net\").IPAddress}}" "$git_name")
   [ -n "$ip" ] || { echo "E2E FAIL: the git server has no address on $net" >&2; exit 1; }
   for _ in $(seq 1 120); do kk "$c" -n kube-system get deploy coredns >/dev/null 2>&1 && break; sleep 5; done
+  if [ "$c" = one ]; then
+    # Cluster one declares external-secrets as {external: "2.12.0"} (spec 249): the operator runs outside the cluster repo, so Argo CD
+    # does not pull the chart (github.com points at the local git server here). Install it from the host, before bootstrap checks its CRD.
+    command -v helm >/dev/null 2>&1 || { echo "E2E FAIL: helm is not installed (the e2e installs external-secrets on cluster one from the host)" >&2; exit 1; }
+    helm --kubeconfig "$(of kc "$c")" --kube-context "k3d-$(of lc "$c")" install external-secrets external-secrets --repo https://charts.external-secrets.io --version 2.12.0 \
+      --namespace external-secrets --create-namespace --set installCRDs=true >/dev/null \
+      || { echo "E2E FAIL: helm could not install external-secrets 2.12.0 on cluster one" >&2; exit 1; }
+    for _ in $(seq 1 60); do kk "$c" get crd clustersecretstores.external-secrets.io >/dev/null 2>&1 && break; sleep 2; done
+    kk "$c" get crd clustersecretstores.external-secrets.io >/dev/null 2>&1 || { echo "E2E FAIL: the external-secrets CRDs did not appear on cluster one" >&2; exit 1; }
+    echo "ok   $(of lc $c): external-secrets 2.12.0 installed from the host"
+  fi
   printf '%s\n' \
     "apiVersion: v1" \
     "kind: ConfigMap" \
