@@ -2109,6 +2109,7 @@ read -r -d '' decl_job_py <<'PY' || true
 shapes = {s["id"]: s for s in core.registry.load()}
 ns = compose.build_parser().parse_args(["add", "e2e-job"])   # real parser defaults
 entry = compose.build_entry("e2e-job", "e2e/e2e-worker", shapes["service-python"], None, registry, ns, {})
+entry["image"] = f"{registry}/e2e-worker"                    # the image the core part builds and pushes
 for k in ("port", "probes", "metrics", "expose"):
     entry.pop(k, None)                                       # a scheduled component has no HTTP
 entry.update(schedule="*/1 * * * *")                         # every minute, UTC
