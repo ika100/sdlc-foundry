@@ -56,6 +56,7 @@ Two gaps meet when a service grows a queue and a database. First, a queue consum
 - **A6** One spec with two parts, workers (AC-259.1–4) and migrations (AC-259.5–8), each with its own criteria (affects all criteria) (decided by the user on 2026-12-19).
 - **A7** The platform does not guard against a half-applied migration; the guide requires migrations that run in a transaction or can be repeated (affects AC-259.6, AC-259.10) (decided by the user on 2026-12-19).
 - Decided by the user (2026-12-20, stop of spec-259.1): Fix the acceptance tests to assert the secret via envFrom secretRef (name worker-pay / orders-pay) instead of PAY_KEY in env, lines 87 and 227? Answer: "yes: approved by the person 2026-12-20; assert the secret via envFrom secretRef at lines 87 and 227; record the test change with the person's approval"
+- Decided by the user (2026-12-20, stop of spec-259.1): Or change the renderer to also emit remote secret keys as env secretKeyRef entries? Answer: "no: keep the renderer as is"
 
 ## Notes for the architect
 
@@ -77,3 +78,4 @@ Two gaps meet when a service grows a queue and a database. First, a queue consum
 - 2026-12-19 approved
 - 2026-12-20 building
 - 2026-12-20 answer to the stop of spec-259.1 approved by the user: "yes: approved by the person 2026-12-20; assert the secret via envFrom secretRef at lines 87 and 227; record the test change with the person's approval"
+- 2026-12-20 answer to the stop of spec-259.1 approved by the user: "no: keep the renderer as is"
