@@ -44,6 +44,7 @@ tasks:
     covers: [AC-257.7, AC-257.8]
     parallel_safe: true
     depends_on: [t8]
+    done: true
   - id: t7
     title: Alerts guide, domain model keys and changelog fragment
     files: [docs/ALERTS.md, docs/DOMAIN-MODEL.md, site/scripts/sync-docs.mjs, docs/self-hosted-runners.md, docs/changelog.d/257-alerts-notify.added.md]
