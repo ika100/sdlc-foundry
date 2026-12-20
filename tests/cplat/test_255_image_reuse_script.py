@@ -381,6 +381,16 @@ def test_a_decision_past_its_deadline_is_a_full_run_returned_in_time_ac_255_3(tm
     assert elapsed < 15, f"decide returned after {elapsed:.1f} s, long after its 2 s deadline"
 
 
+def test_the_default_deadline_is_30_s_for_a_lookup_that_takes_longer_ac_255_3(tmp_path):  # AC-255.3
+    # no IMAGE_REUSE_DEADLINE_SECONDS: a first job `reuse` decides in under 30 s, so a 45 s lookup must be cut at 30 s
+    r, out, summary, elapsed = slow_decide(tmp_path, delay=45, deadline=None)
+    assert r.returncode == 0, r.stderr
+    assert out["reuse"] == "false"
+    assert out["reason"] == "the reuse decision took over 30 s"
+    assert summary.splitlines()[0].startswith("full run: the reuse decision took over 30 s")
+    assert elapsed < 40, f"decide returned after {elapsed:.1f} s, past the 30 s default deadline"
+
+
 @pytest.mark.parametrize("deadline", [None, "0", "-5", "abc", "2.5", ""])
 def test_the_deadline_defaults_to_30_s_and_a_bad_value_falls_back_to_it_ac_255_3(tmp_path, deadline):  # AC-255.3
     # a 4 s lookup is within 30 s: had the bad value meant "no time" (0, empty) or a short limit, decide would have given up
