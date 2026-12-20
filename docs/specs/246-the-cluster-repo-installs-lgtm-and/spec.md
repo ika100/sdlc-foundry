@@ -85,3 +85,4 @@ This spec covers the part of #265 about the missing backend: the cluster repo ca
 - 2026-12-14 answer to the stop of spec-246.2 approved by the user: "Add t2 to t4's dependencies in plan.md (t4 depends on t2: its clusters-path doctor test needs the cluster render to accept lgtm). Keep t4's commit 8b098df2, build t2 next, then let t4's verification run against t2. Plan order only; no criterion changes."
 - 2026-12-14 done
 - 2026-12-14 answer to the stop of spec-246.3 approved by the user: "Environment only: the e2e run 49361082221 had no runner because other PRs' CI held the runners. I reran it. Call cplat component ship land again and merge on green."
+- 2026-12-20 approved: amendment of AC-246.6 by the person (cplat dispatch answer, 2026-12-20): the guard no longer promises that a system with `property_operators: install` renders its own LGTM, since spec 247 removes `property_operators` in 6.0
