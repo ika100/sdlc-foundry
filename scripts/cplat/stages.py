@@ -66,7 +66,8 @@ _EXPLAIN: dict[str, dict] = {
     },
     "Build": {
         "what": "Acceptance tests are written first and fail, coders make them pass, then the quality, security and review gates run against the spec.",
-        "agents": ["svc:tester", "coder (svc, web, svc-java or svc-go, by shape)", "shared:quality", "shared:security", "svc:reviewer"],
+        "agents": ["svc:tester", "coder (svc, web, svc-java or svc-go, by shape)", "shared:quality", "shared:security", "svc:reviewer",
+                   "docs-writer (service and website specs a consumer or user sees)"],
         "commands": ["/component:build", "/component:ship"],
         "decision": "Answer an escalation when the run stops, for example a gate that stays red or an exhausted budget.",
     },

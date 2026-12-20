@@ -24,6 +24,7 @@ tasks:
     covers: [AC-261.4, AC-261.5, AC-261.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: "cplat component build docs --start/--check/--restore and the build:docs marker"
     files: [scripts/cplat/builddocs.py, scripts/cplat/buildcmd.py, scripts/cplat/runs.py]
