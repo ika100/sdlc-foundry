@@ -110,7 +110,7 @@ cr="$work/e2e-clusters"
 copy cluster-gitops "$cr" --data project_name=e2e-clusters --data github_org=e2e
 mkdir -p "$cr/clusters/one" "$cr/clusters/two"
 printf '%s\n' \
-  "operators: {external-secrets: true}" \
+  "operators: {external-secrets: {external: \"2.12.0\"}}" \
   "pullSecret: {key: e2e-pull, registry: ghcr.io}" > "$cr/clusters/one/cluster.yaml"
 : > "$cr/clusters/two/cluster.yaml"
 printf '%s\n' \
@@ -358,7 +358,7 @@ echo "ok   todo-dev: label, Secret $pull (auths ghcr.io), default ServiceAccount
 step "Drop pullSecret: the Secret goes away within 5 minutes, the hand-made one stays, the api pod keeps its UID"
 wait_for "no pod in todo-dev runs with $pull in its imagePullSecrets" has_pull_pod
 uid_before=$(pull_pod_uid)
-printf '%s\n' "operators: {external-secrets: true}" > "$cr/clusters/one/cluster.yaml"
+printf '%s\n' "operators: {external-secrets: {external: \"2.12.0\"}}" >"$cr/clusters/one/cluster.yaml"
 (cd "$cr" && uv run scripts/render.py >/dev/null)
 [ ! -e "$cr/rendered/one/operators/pull-secret.yaml" ] || fail "rendering without pullSecret left rendered/one/operators/pull-secret.yaml"
 (cd "$cr" && git add -A && gitc commit -q -m "e2e drop pullSecret" && git push -q origin main)
