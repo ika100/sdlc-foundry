@@ -526,7 +526,7 @@ def main(argv: list[str]) -> int:
         return 2
     cmd, shapes = argv[0], load_all()
     if cmd == "ids":
-        print("\n".join(s["id"] for s in load()))
+        print("\n".join(s["id"] for s in shapes))
         return 0
     if cmd == "get":
         sid, field = argv[1], argv[2]

@@ -23,6 +23,8 @@ print("service-python library-python web-nextjs system service-java library-java
 PY
 )
 for s in $(echo "$shapes"); do
+  # a declared shape (platform, spec 248) has no template and no copier answers
+  [ "$(bash "$here/uv-script.sh" "$here/shapes.py" get "$s" template 2>/dev/null || echo None)" = "None" ] && continue
   d=$(mk "answers-$s"); printf '_src_path: /tmp/tmp.abc/templates/%s\n_commit: v1\n' "$s" > "$d/.copier-answers.yml"
   expect "copier local path $s" "$s" "$d"
   d=$(mk "answers-gh-$s"); printf '_src_path: gh:ika100/sdlc-foundry/templates/%s\n' "$s" > "$d/.copier-answers.yml"
