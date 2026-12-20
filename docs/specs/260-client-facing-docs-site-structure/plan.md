@@ -24,12 +24,14 @@ tasks:
     covers: [AC-260.5, AC-260.6]
     parallel_safe: true
     depends_on: [t0]
+    done: true
   - id: t3
     title: "Reference generator: one heading per system.yaml key and per cplat command, spec numbers stripped, checked in CI"
     files: [site/scripts/generate-reference.mjs, site/scripts/lib.mjs, site/tests/lib.test.mjs, .github/workflows/ci.yml]
     covers: [AC-260.10]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: "Is it for you? and Security and trust; the value page loses its limits section"
     files: [site/src/content/docs/fit.md, site/src/content/docs/trust.md, site/src/content/docs/value.md, site/src/content/docs/compare.md, site/src/content/docs/scenarios/harden-for-audit.md, site/src/content/docs/vision/index.md, site/astro.config.mjs]
