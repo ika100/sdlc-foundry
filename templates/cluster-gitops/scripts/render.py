@@ -35,16 +35,20 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import system_render  # noqa: E402  (a copy of the system repo renderer: its versions table and application builder)
 
-KEYS = ["cluster", "owner", "server", "org", "operators", "secretStore", "clusters", "systems"]
-EXCEPTION_KEYS = ["operators", "secretStore", "server"]
+KEYS = ["cluster", "owner", "server", "org", "operators", "secretStore", "gateway", "pullSecret", "clusters", "systems"]
+EXCEPTION_KEYS = ["operators", "secretStore", "server", "gateway", "pullSecret"]
 ENVS = ["dev", "staging", "prod"]
 OPERATOR_NAMES = sorted([*system_render.OPERATORS, "lgtm"])  # lgtm is rendered from manifests, not a chart (spec 246)
 RELEASE = re.compile(r"\d+\.\d+\.\d+")
 DEFAULT_SERVER = "https://kubernetes.default.svc"
 DEFAULT_STORE = "platform-secrets"
+DEFAULT_GATEWAY = {"name": "traefik-gateway", "namespace": "kube-system"}
+DEFAULT_PULL = {"registry": "ghcr.io", "name": "ghcr-pull"}
+ES_HINT = 'list it in operators (or as {external: "<x.y.z>"})'
 LABEL = re.compile(r"[a-z0-9]([-a-z0-9]*[a-z0-9])?")
 SUBDOMAIN = re.compile(r"[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*")
 OWNER = re.compile(r"[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?")
+REGISTRY = re.compile(r"[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*(:[0-9]{1,5})?")
 REPO = re.compile(r"([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)/([A-Za-z0-9._-]+)")
 URL = re.compile(r"https?://\S+")
 SYNC_ANNOTATIONS = {"argocd.argoproj.io/sync-wave": "1", "argocd.argoproj.io/sync-options": "SkipDryRunOnMissingResource=true"}
@@ -144,6 +148,12 @@ def validate(doc: dict, github_org: str) -> dict:
         store = parse_store(doc["secretStore"])
         if "external-secrets" not in operators and "external-secrets" not in external:
             fail("secretStore needs external-secrets in operators")
+    gateway = {**DEFAULT_GATEWAY, "declared": False}
+    if doc.get("gateway") is not None:
+        gateway = {**parse_gateway(doc["gateway"]), "declared": True}
+    pull = parse_pull(doc["pullSecret"]) if doc.get("pullSecret") is not None else None
+    if pull is not None and "external-secrets" not in operators and "external-secrets" not in external:
+        fail(f"pullSecret needs external-secrets on cluster {cluster}: {ES_HINT}")
 
     listed: list[str] | None = None
     if "clusters" in doc:
@@ -198,7 +208,7 @@ def validate(doc: dict, github_org: str) -> dict:
                 if target not in names:
                     fail(f"systems.{s}.environments.{e}: cluster '{target}' is not listed in clusters (listed: {shown})")
             assign[s] = dict(envs)
-    c = {"cluster": cluster, "owner": owner, "server": server, "org": org, "operators": operators, "external": external, "store": store, "systems": systems,
+    c = {"cluster": cluster, "owner": owner, "server": server, "org": org, "operators": operators, "external": external, "store": store, "gateway": gateway, "pull": pull, "systems": systems,
          "clusters": listed, "assign": assign, "dirs": {}}
     if listed:
         release = release_of()
@@ -239,6 +249,41 @@ def parse_store(raw) -> dict:
     return {"name": name, "provider": provider, "external": "external" in raw}
 
 
+def parse_gateway(raw, file: str = "cluster.yaml") -> dict:
+    if not isinstance(raw, dict):
+        fail("gateway must be a mapping {name, namespace}", file)
+    for k in raw:
+        if k not in ("name", "namespace"):
+            fail(f"gateway: unknown key '{k}' (allowed: name, namespace)", file)
+    name = raw.get("name", DEFAULT_GATEWAY["name"])
+    if not (isinstance(name, str) and len(name) <= 253 and SUBDOMAIN.fullmatch(name)):
+        fail(f"gateway.name: '{name}' must be a lowercase DNS name", file)
+    namespace = raw.get("namespace", DEFAULT_GATEWAY["namespace"])
+    if not (isinstance(namespace, str) and len(namespace) <= 63 and LABEL.fullmatch(namespace)):
+        fail(f"gateway.namespace: '{namespace}' must be a lowercase DNS label of at most 63 characters", file)
+    return {"name": name, "namespace": namespace}
+
+
+def parse_pull(raw, file: str = "cluster.yaml") -> dict:
+    if not isinstance(raw, dict):
+        fail("pullSecret must be a mapping {key, registry, name}", file)
+    for k in raw:
+        if k not in ("key", "registry", "name"):
+            fail(f"pullSecret: unknown key '{k}' (allowed: key, registry, name)", file)
+    if "key" not in raw:
+        fail("pullSecret.key is required: the secret store entry that holds username and token", file)
+    key = raw["key"]
+    if not (isinstance(key, str) and key.strip()):
+        fail("pullSecret.key must be a non-empty string", file)
+    registry = raw.get("registry", DEFAULT_PULL["registry"])
+    if not (isinstance(registry, str) and REGISTRY.fullmatch(registry)):
+        fail(f"pullSecret.registry: '{registry}' must be a registry host, e.g. ghcr.io", file)
+    name = raw.get("name", DEFAULT_PULL["name"])
+    if not (isinstance(name, str) and len(name) <= 253 and SUBDOMAIN.fullmatch(name)):
+        fail(f"pullSecret.name: '{name}' must be a lowercase DNS name", file)
+    return {"key": key, "registry": registry, "name": name}
+
+
 def parse_clusters(raw) -> list[str]:
     if not (isinstance(raw, list) and all(isinstance(n, str) for n in raw)):
         fail("clusters must be a list of cluster names")
@@ -267,7 +312,7 @@ def read_cluster_dir(c: dict, name: str, first: bool, repo_release: str | None) 
     for k in raw:
         if k not in EXCEPTION_KEYS:
             fail(f"'{k}' is not a shared setting a cluster can override (allowed: {', '.join(EXCEPTION_KEYS)})", file)
-    exc: dict = {"operators": {}, "server": None, "store": None}
+    exc: dict = {"operators": {}, "server": None, "store": None, "gateway": None, "pull": None}
     ops = raw.get("operators")
     if ops is not None:
         if not (isinstance(ops, dict) and all(isinstance(v, (bool, dict)) for v in ops.values())):
@@ -294,9 +339,15 @@ def read_cluster_dir(c: dict, name: str, first: bool, repo_release: str | None) 
             exc["store"] = parse_store(raw["secretStore"])
         except ClusterError as err:
             fail(str(err), file)
+    if raw.get("gateway") is not None:
+        exc["gateway"] = parse_gateway(raw["gateway"], file)
+    if raw.get("pullSecret") is not None:
+        exc["pull"] = parse_pull(raw["pullSecret"], file)
     ops_here = effective_operators(c, exc) + list(effective_external(c, exc))
     if exc["store"] is not None and "external-secrets" not in ops_here:
         fail(f"secretStore needs external-secrets installed on cluster {name}", file)
+    if (exc["pull"] or c["pull"]) is not None and "external-secrets" not in ops_here:
+        fail(f"pullSecret needs external-secrets installed on cluster {name}: {ES_HINT}", file)
 
     rel_file = f"clusters/{name}/release.yaml"
     release = None
@@ -438,6 +489,32 @@ def store_text(store: dict | None) -> str:
     return f"name {store['name']}, provider {provider}"
 
 
+def gateway_text(gw: dict) -> str:
+    return f"{gw['namespace']}/{gw['name']}"
+
+
+def pull_text(pull: dict | None) -> str:
+    return "none" if pull is None else f"key {pull['key']}, registry {pull['registry']}, name {pull['name']}"
+
+
+def cluster_gateway(c: dict, name: str) -> tuple[dict, bool]:
+    """The gateway of a cluster (the exception, else the shared one, else the default) and whether it was declared."""
+    exc = c["dirs"][name]["exceptions"] if c["clusters"] else {"gateway": None}
+    if exc["gateway"] is not None:
+        return exc["gateway"], True
+    return {k: c["gateway"][k] for k in ("name", "namespace")}, c["gateway"]["declared"]
+
+
+def pull_view(pull: dict | None) -> dict | None:
+    """The pull secret as `--effective` shows it: the store entry is named `entry`, so no output carries a field called key."""
+    return None if pull is None else {"entry": pull["key"], "registry": pull["registry"], "name": pull["name"]}
+
+
+def cluster_pull(c: dict, name: str) -> dict | None:
+    exc = c["dirs"][name]["exceptions"] if c["clusters"] else {"pull": None}
+    return exc["pull"] or c["pull"]
+
+
 def effective(c: dict | None = None) -> dict:
     """The clusters with their effective settings (`--effective`); raises ClusterError when cluster.yaml is wrong."""
     if c is None:
@@ -461,6 +538,10 @@ def effective(c: dict | None = None) -> dict:
                 exc_lines.append(f"cluster {name}: server: {exc['server']} (shared: {c['server']})")
             if exc["store"] is not None:
                 exc_lines.append(f"cluster {name}: secretStore: {store_text(exc['store'])} (shared: {store_text(c['store'])})")
+            if exc["gateway"] is not None:
+                exc_lines.append(f"cluster {name}: gateway: {gateway_text(exc['gateway'])} (shared: {gateway_text(c['gateway'])})")
+            if exc["pull"] is not None:
+                exc_lines.append(f"cluster {name}: pullSecret: {pull_text(exc['pull'])} (shared: {pull_text(c['pull'])})")
             server = exc["server"] or c["server"]
             pinned = c["dirs"][name]["release"]
             for s, repo in c["systems"].items():
@@ -481,7 +562,8 @@ def effective(c: dict | None = None) -> dict:
             provider = None if store["external"] else next(iter(store["provider"])) if store["provider"] else "kubernetes"
             shown = {"name": store["name"], "provider": provider, "external": store["external"]}
         out.append({"name": name, "first": i == 0, "release": pinned or release, "tree": tree, "server": server, "operators": operators,
-                    "external": external, "store": shown, "exceptions": exc_lines, "systems": systems})
+                    "external": external, "store": shown, "gateway": cluster_gateway(c, name)[0], "pull": pull_view(cluster_pull(c, name)),
+                    "exceptions": exc_lines, "systems": systems})
     ext_lines = [f"operators.{o}: external {v} (cluster.yaml)" for o, v in c["external"].items()]
     if c["store"] and c["store"]["external"]:
         ext_lines.append(f"secretStore: {c['store']['name']}, external (cluster.yaml)")
@@ -698,9 +780,12 @@ def render_files(c: dict, ans: dict, eff: dict | None = None, extras: dict | Non
                          f"(/cluster:promote {cl['name']}) or leave lgtm out of its operators", err.file)
                 raise
             tree = fit_store(kept, cl["tree"], has_store, store)
-        record = external_record(cl, store)
+        gateway, declared = cluster_gateway(c, cl["name"])
+        record = external_record(cl, store, gateway if declared else None)
         if record is not None:
             tree[f"{cl['tree']}/external.yaml"] = record
+        if cl["pull"] is not None:
+            tree = with_pull_secret(tree, cl, store["name"])
         files.update(with_extras(tree, cl, extras, repo_url, is_rooted(cl, extras)))
     return files
 
@@ -731,11 +816,31 @@ def fit_store(files: dict[str, str], tree: str, rendered: bool, store: dict | No
     return out
 
 
-def external_record(cl: dict, store: dict | None) -> str | None:
+def with_pull_secret(files: dict[str, str], cl: dict, store_name: str) -> dict[str, str]:
+    """`files` (one cluster's tree) plus `<tree>/operators/pull-secret.yaml`, listed after the last operators/ entry (spec 249)."""
+    import pull_secret  # noqa: PLC0415  (inside only: a kept renderer copied without this module still runs --render-cluster)
+    tree = cl["tree"]
+    out = dict(files)
+    out.pop(f"{tree}/operators/.gitkeep", None)
+    out[f"{tree}/operators/pull-secret.yaml"] = "---\n".join(
+        system_render.dump(d) for d in pull_secret.manifests({"key": cl["pull"]["entry"], "registry": cl["pull"]["registry"], "name": cl["pull"]["name"]}, store_name, system_render.CREDENTIALS_IMAGE))
+    kfile = f"{tree}/kustomization.yaml"
+    kust = yaml.safe_load(out[kfile])
+    res = list(kust.get("resources") or [])
+    at = max((i + 1 for i, r in enumerate(res) if r.startswith("operators/")), default=2)
+    res.insert(at, "operators/pull-secret.yaml")
+    kust["resources"] = res
+    out[kfile] = system_render.dump(kust)
+    return out
+
+
+def external_record(cl: dict, store: dict | None, gateway: dict | None = None) -> str | None:
     """`<tree>/external.yaml` text: what the cluster gets from outside this repo; None when nothing is external."""
     doc: dict = {}
     if cl["external"]:
         doc["operators"] = dict(cl["external"])
+    if gateway is not None:
+        doc["gateway"] = gateway_text(gateway)
     if store and store["external"]:
         doc["secretStore"] = store["name"]
     if not doc:
@@ -841,7 +946,8 @@ def main() -> int:
     plain = ("--check", "--systems", "--name", "--clusters", "--trees", "--effective", "--render-cluster")
     flag = flags[0] if flags else ""
     arg = flags[1] if len(flags) == 2 else None
-    if len(flags) > 2 or (flags and flag not in plain + ("--crds", "--envs")) or (arg is not None and flag not in ("--crds", "--envs")) \
+    takes = ("--crds", "--envs")
+    if len(flags) > 2 or (flags and flag not in plain + takes) or (arg is not None and flag not in takes) \
             or (flag == "--envs" and arg is None):
         print(usage, file=sys.stderr)
         return 2
@@ -905,7 +1011,7 @@ def main() -> int:
         for cl in clusters:
             print(f"{cl['name']} {cl['tree']}")
     elif flag == "--effective":
-        print(json.dumps(eff))
+        sys.stdout.write(json.dumps(eff) + "\n")   # data for cplat doctor and promote, not a log line
     elif flag == "--check":
         if len(files) == 0:
             gate = os.environ.get("GATE_NAME") or "render-check"

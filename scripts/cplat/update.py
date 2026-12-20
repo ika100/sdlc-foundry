@@ -500,6 +500,27 @@ def _normalised(tree: dict[str, bytes], pins: list[bytes] = ()) -> dict[str, byt
     return out
 
 
+_NS_LABEL = b"        managedNamespaceMetadata:\n          labels:\n            app.kubernetes.io/managed-by: gitops-app\n"
+_ELEMENT_NS = re.compile(rb"^(      - name: [^\n]+)\n        namespace: [^\n]+\n", re.M)
+_SET_NAME = re.compile(rb"^  name: (\S+)\n", re.M)
+
+
+def _without_namespace_label(tree: dict[str, bytes]) -> dict[str, bytes]:
+    """The migration proof ignores what spec 249 adds to the ApplicationSets: the namespace label (`managedNamespaceMetadata`), the
+    `namespace` of each list element and the `{{namespace}}` destination, which is the `<system>-<env>` of the set's name again."""
+    out = {}
+    for p, b in tree.items():
+        if p.rsplit("/", 1)[-1].startswith("applicationset") and b"kind: ApplicationSet" in b:
+            docs = []
+            for doc in b.split(b"---\n"):
+                doc = _ELEMENT_NS.sub(rb"\1\n", doc.replace(_NS_LABEL, b""))
+                m = _SET_NAME.search(doc)
+                docs.append(doc.replace(b"namespace: '{{namespace}}'", b"namespace: " + m.group(1)) if m else doc)
+            b = b"---\n".join(docs)
+        out[p] = b
+    return out
+
+
 def _generator_backed(text: bytes | str) -> bool:
     """True for an ExternalSecret whose `spec.dataFrom` has a `generatorRef`."""
     try:
@@ -638,7 +659,7 @@ def apply_systems(repo: Path, systems: list[dict], reference: dict[str, bytes]) 
     gitops.render(repo)
     pins = _digested_refs(repo)
     reference = _without_log_tailer(_without_credential_writers(_normalised(reference)))
-    after = _without_log_tailer(_without_credential_writers(_normalised(_tree(repo), pins)))
+    after = _without_log_tailer(_without_credential_writers(_normalised(_without_namespace_label(_tree(repo)), pins)))
     diff =[f"{p} (changed)" for p in sorted(reference) if p in after and after[p] != reference[p]]
     diff += [f"{p} (missing)" for p in sorted(reference) if p not in after]
     diff += [f"{p} (extra)" for p in sorted(after) if p not in reference]
@@ -1154,9 +1175,10 @@ def _lost(repo: Path, modified: list[str], replaced: list[tuple[str, str]], drop
             was = run(["git", "show", f"HEAD:{path}"], cwd=repo, check=False)
             try:
                 pins = _digested_refs(repo)
-                if was.returncode == 0 and _normalised({path: was.stdout.encode()}) == _normalised({path: (repo / path).read_bytes()}, pins):
+                now = _without_namespace_label({path: (repo / path).read_bytes()})   # spec 249: the namespace label of the ApplicationSets is new
+                if was.returncode == 0 and _normalised({path: was.stdout.encode()}) == _normalised(now, pins):
                     continue
-                if was.returncode == 0 and _without_log_tailer(_normalised({path: was.stdout.encode()}, pins), True) == _without_log_tailer(_normalised({path: (repo / path).read_bytes()}, pins), True):
+                if was.returncode == 0 and _without_log_tailer(_normalised({path: was.stdout.encode()}, pins), True) == _without_log_tailer(_normalised(now, pins), True):
                     continue   # spec 182: only the log tailer (observability files, its image among the allowed registries) was added
                 if path.endswith("/kustomization.yaml") and was.returncode == 0:   # spec 128: it lists the credentials files instead of the generators
                     folder = path.rpartition("/")[0]

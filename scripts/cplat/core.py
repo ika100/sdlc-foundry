@@ -119,6 +119,19 @@ def _gh_safe(words: list[str]) -> bool:
     return words[0] in ("auth", "search") or (len(words) > 1 and words[1] in _GH_SAFE)
 
 
+NETWORK_WORDS = ("dial tcp", "network is down", "network is unreachable", "no such host", "could not resolve host",
+                 "temporary failure in name resolution", "connection refused", "tls handshake timeout", "no route to host",
+                 "failed to connect", "error connecting to api.github.com", "check your internet connection",
+                 "connection reset", "i/o timeout", "unexpected eof", "operation timed out", "context deadline exceeded",
+                 "bad gateway", "service unavailable", "something went wrong", "remote end hung up unexpectedly", "early eof")
+
+
+def network_label(hit: str) -> str:
+    """The words of a network error as a notice shows them: one of the known phrases, never the text the command printed."""
+    low = hit.lower()
+    return next((w for w in NETWORK_WORDS if w == low), "HTTP 5xx" if low.startswith("http 5") else "gateway time-out" if low.startswith("gateway") else "network error")
+
+
 def network_retry(cmd: list[str], said: str) -> str | None:
     """The network error that makes a failed `cmd` worth running again (spec 148), or None."""
     if not cmd:
@@ -318,7 +331,7 @@ def _run(cmd: list[str], cwd: Path | str | None, check: bool, capture: bool, env
         if dropped and offline + net_backoff <= limit:
             if net_said is None or offline - net_said >= NETWORK_SAY_EVERY:
                 net_said = offline
-                print(f"`{' '.join(str(c) for c in cmd[:3])}` hit a network error ({dropped}): trying again in {int(net_backoff)} s"
+                print(f"`{'gh' if Path(str(cmd[0])).name == 'gh' else 'git' if Path(str(cmd[0])).name == 'git' else 'the command'}` hit a network error ({network_label(dropped)}): trying again in {int(net_backoff)} s"
                       f" (waited {int(offline // 60)} of {int(limit // 60)} min)", file=sys.stderr, flush=True)
             if patience is not None and not net_paused:
                 net_paused = True

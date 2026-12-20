@@ -475,6 +475,42 @@ def _extras_rows(repo: Path, cluster: str, tree: str, ctx: str) -> list[dict]:
     return out
 
 
+def _pull_secrets(repo: Path) -> dict[str, dict]:
+    """Cluster name -> effective pull secret, read through the repo's render.py `effective()`; empty when unreadable."""
+    try:
+        eff = _load_module("cplat_doctor_pull_render", repo / "scripts" / "render.py").effective()
+        return {str(c["name"]): c["pull"] for c in eff["clusters"] if c.get("pull")}
+    except Exception:  # noqa: BLE001  (an unreadable or invalid cluster.yaml: today's rows report it)
+        return {}
+
+
+def _pull_secret_rows(cluster_name: str, pull: dict, ctx: str, suffix: str) -> list[dict]:
+    """AC-249.6: one warning per labelled namespace whose pull secret was made by hand, else one OK row. Metadata only, never Secret data."""
+    name = str(pull["name"])
+    ns_out = run(["kubectl", "--context", ctx, "get", "namespaces", "-l", "app.kubernetes.io/managed-by=gitops-app",
+                  "-ojsonpath={.items[*].metadata.name}"], check=False, timeout=20)
+    sec_out = run(["kubectl", "--context", ctx, "get", "secrets", "-A", "--field-selector", f"metadata.name={name}",
+                   r'-ojsonpath={range .items[*]}{.metadata.namespace}{" "}{.metadata.labels.app\.kubernetes\.io/managed-by}{"\n"}{end}'],
+                  check=False, timeout=20)
+    if ns_out.returncode != 0 or sec_out.returncode != 0:
+        return [check(WARN, f"pull secret{suffix}", f"cannot read namespaces or secrets in the context {ctx}",
+                      f"kubectl --context {ctx} get secrets -A --field-selector metadata.name={name}")]
+    spaces = sorted((ns_out.stdout or "").split())
+    owner: dict[str, str] = {}
+    for line in (sec_out.stdout or "").splitlines():
+        ns, _, managed = line.strip().partition(" ")
+        if ns:
+            owner[ns] = managed.strip()
+    out = [check(WARN, f"pull secret {ns}{suffix}", f"Secret {name} in {ns} was made by hand, not by the platform; the platform leaves it alone",
+                 f"kubectl --context {ctx} -n {ns} delete secret {name} "
+                 "(the platform's Secret replaces it within two minutes; running pods keep running)")
+           for ns in spaces if ns in owner and owner[ns] != "cluster-gitops"]
+    if out:
+        return out
+    have = sum(1 for ns in spaces if owner.get(ns) == "cluster-gitops")
+    return [check(OK, f"pull secret{suffix}", f"{name} for {pull['registry']} in {have} of {len(spaces)} system namespace(s)")]
+
+
 def check_clusters(repo: Path, eff: dict, contexts: dict[str, str] | None) -> list[dict]:
     """AC-201.10: per cluster its Kubernetes, Argo CD, gateway, operator and system rows, then one warning per differing item."""
     known: dict[str, str] = {}
@@ -484,6 +520,7 @@ def check_clusters(repo: Path, eff: dict, contexts: dict[str, str] | None) -> li
         pass
     out: list[dict] = []
     facts: dict[str, dict] = {}
+    pulls = _pull_secrets(repo)
     for c in eff["clusters"]:
         name = c["name"]
         ctx = (contexts or {}).get(name) or known.get(name)
@@ -508,6 +545,8 @@ def check_clusters(repo: Path, eff: dict, contexts: dict[str, str] | None) -> li
                              "devbox run render"))
         out += _cluster_system_rows(c, ctx, bootstrap)
         out += _extras_rows(repo, name, str(c["tree"]), ctx)
+        if name in pulls:
+            out += _pull_secret_rows(name, pulls[name], ctx, f" ({name})")
     if len(facts) >= 2:
         for item in ("kubernetes", "argo cd", "gateway"):
             key = (lambda v: ".".join(v.split(".")[:2])) if item != "gateway" else (lambda v: v)
@@ -567,6 +606,8 @@ def check_cluster(repo: Path, contexts: dict[str, str] | None = None) -> list[di
         else:
             out.append(check(WARN, name, f"system-{s}: {sync or '?'}, {health or '?'}", f"kubectl -n argocd get application system-{s} -o yaml"))
     out += _extras_rows(repo, str(data.get("cluster") or repo.name), "rendered", ctx)
+    for pull in _pull_secrets(repo).values():
+        out += _pull_secret_rows(str(data.get("cluster") or repo.name), pull, ctx, "")
     return out
 
 

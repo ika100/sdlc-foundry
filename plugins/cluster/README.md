@@ -6,7 +6,7 @@ A **cluster repo** (shape `cluster-gitops`) owns what a cluster shares between s
 
 | Command | Purpose |
 |---|---|
-| `/cluster:new <name> [--org <owner>] [--public]` | Create the cluster repo from the `cluster-gitops` template, with no systems yet |
+| `/cluster:new <name> [--org <owner>] [--public] [--gateway <ns/name>] [--secret-store <name>] [--pull-secret <key>] [--pull-registry <host>]` | Create the cluster repo from the `cluster-gitops` template, with no systems yet; the flags set `gateway`, `secretStore` and `pullSecret` in `cluster.yaml` |
 | `/cluster:add <owner>/<repo> [--name <system>]` | Register a system's gitops repo in `cluster.yaml`, render, and open one PR |
 | `/cluster:remove <system>` | Remove the entry and its rendered application in one PR; nothing is deleted in the cluster |
 
