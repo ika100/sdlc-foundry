@@ -456,7 +456,7 @@ def e2e() -> str:
 
 def test_the_e2e_script_writes_and_reads_an_object_through_the_component_variables_ac_116_14():  # AC-116.14 (needs a cluster)
     text = e2e()
-    for needle in ("resource add files --type bucket", "WITH_SEAWEEDFS", "operators/apps/seaweedfs.yaml", "S3_FORCE_PATH_STYLE",
+    for needle in ("resource add files --type bucket", "WITH_SEAWEEDFS", "seaweedfs-operator", "S3_FORCE_PATH_STYLE",
                    "endpoint unreachable", "access denied", "content differs"):
         assert needle in text, f"tests/e2e/run.sh lacks {needle!r}"
 

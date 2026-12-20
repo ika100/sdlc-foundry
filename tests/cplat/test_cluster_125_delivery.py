@@ -120,7 +120,7 @@ def test_ac_125_16_the_e2e_script_has_the_steps_and_assertions_of_the_design(): 
     t = read(path)
     assert subprocess.run(["bash", "-n", str(path)]).returncode == 0
     for needle in ("alpha-gitops", "beta-gitops", "e2e-cluster", "github_org=e2e", "cloudnative-pg", "external-secrets", "type: database",
-                   "operators: owner", "LOCAL_CLUSTER=e2e-cluster-local", "E2E_CLUSTER_PORT:-8098", "WITH_ARGO=0", "WITH_CNPG=1", "CNPG_VERSION=",
+                   "LOCAL_CLUSTER=e2e-cluster-local", "E2E_CLUSTER_PORT:-8098", "WITH_ARGO=0", "WITH_CNPG=1", "CNPG_VERSION=",
                    "WITH_ESO=1", "ESO_VERSION=", "WITH_KYVERNO=0", "WITH_LGTM=0", "WITH_SEAWEEDFS=0", "scripts/local-cluster.sh", "addons/dev/db",
                    "Cluster in healthy state", "400", "app.kubernetes.io/name=cloudnative-pg", "wc -l", "E2E_KEEP", "E2E CLUSTER OK",
                    "targetRevision"):

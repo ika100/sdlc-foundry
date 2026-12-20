@@ -136,6 +136,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: [t1, t3]
+    done: true
   - id: t11b
     title: End-to-end test of the migration on a local cluster with data
     files: [tests/e2e/migrate.sh, .github/workflows/e2e.yml]

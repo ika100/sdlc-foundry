@@ -51,8 +51,8 @@ PY
 uv run scripts/render.py) || fail "render.py failed with backup on all three instances"
 commit "postgres: backup to the bucket backups in dev, staging and prod"
 
-# the backup operators (plugin, cert-manager, SeaweedFS) are new in operators/apps: the same script installs them; the ones from step 3 do not move again
-(cd "$gitops_repo" && LOCAL_CLUSTER=$cluster LOCAL_HTTP_PORT=$port WITH_ARGO=0 REGISTRY_PORT=$regport bash scripts/local-cluster.sh up 2>&1 | tee "$work/up-backups.out" | tee /dev/stderr >/dev/null) \
+# the backup operators (plugin, cert-manager, SeaweedFS) are named by their flags (a 6.0 system repo has no operators/ to detect them from): the same script installs them; the ones from step 3 do not move again
+(cd "$gitops_repo" && LOCAL_CLUSTER=$cluster LOCAL_HTTP_PORT=$port WITH_ARGO=0 WITH_CNPG=1 WITH_SEAWEEDFS=1 WITH_BARMAN_CLOUD=1 WITH_VELERO=1 REGISTRY_PORT=$regport bash scripts/local-cluster.sh up 2>&1 | tee "$work/up-backups.out" | tee /dev/stderr >/dev/null) \
   || fail "local-cluster.sh up (for the backup operators) failed"
 chart_versions > "$work/charts-after-backups.txt"
 while read -r name version; do

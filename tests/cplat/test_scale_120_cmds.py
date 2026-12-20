@@ -741,7 +741,7 @@ def test_the_e2e_script_declares_the_scaled_consumer_with_scale_to_zero_ac_120_2
 
 
 def test_the_e2e_script_proves_the_pins_the_rendered_files_and_the_model_ac_120_25():  # AC-120.25 (needs a cluster)
-    need(e2e(), "operators/apps/keda.yaml", "2.19.0", "keda-operator", "scaledobject.yaml", "operators/apps/metrics-server.yaml", "autoscaling")
+    need(e2e(), "keda_pin=2.19.0", "2.19.0", "keda-operator", "scaledobject.yaml", "metrics-server", "autoscaling")
     assert re.search(r"\bhelmcharts\.helm\.cattle\.io\b", e2e()) and re.search(r"\btriggerauthentications\.keda\.sh\b", e2e())
     assert re.search(r"\bscaledobjects\.keda\.sh\b", e2e())
 
@@ -803,7 +803,7 @@ def test_the_e2e_script_switches_back_to_replicas_and_samples_the_count_ac_120_2
 
 
 def test_the_e2e_script_cleans_up_the_scaling_objects_before_the_remaining_steps_ac_120_27():  # AC-120.27 (needs a cluster)
-    need(e2e(), "operators/apps/keda.yaml", "resource remove bus", "streams.jetstream.nats.io")
+    need(e2e(), "keda", "resource remove bus", "streams.jetstream.nats.io")
     assert re.search(r"(?i)clean-?up", e2e())
 
 

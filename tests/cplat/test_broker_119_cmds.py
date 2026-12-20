@@ -771,7 +771,7 @@ def test_the_e2e_script_reads_the_pending_counts_ac_119_16():  # AC-119.16 (need
 
 
 def test_the_e2e_script_proves_the_pins_and_the_declared_objects_ac_119_20():  # AC-119.20 (needs a cluster)
-    need(e2e(), "operators/apps/nack.yaml", "0.35.0", "0.24.0", "2.15.1", "2.15.2-alpine")
+    need(e2e(), "nack_pin=0.35.0", "0.35.0", "0.24.0", "2.15.1", "2.15.2-alpine")
 
 
 def test_the_e2e_script_applies_the_declared_objects_with_full_kind_names_ac_119_21():  # AC-119.21 (needs a cluster)

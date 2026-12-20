@@ -870,9 +870,9 @@ def test_the_e2e_script_header_names_the_criteria_and_the_budget_ac_121_24():  #
         assert needle in head, needle
 
 
-def test_the_existing_e2e_declares_the_owner_answer_and_reads_the_nats_image_from_the_table_ac_121_17():  # AC-121.17
+def test_the_existing_e2e_reads_the_nats_image_from_the_table():  # the owner answer (AC-121.17) is replaced by spec 247
     t = (ROOT / "tests" / "e2e" / "run.sh").read_text()
-    assert re.search(r"property_operators", t) and re.search(r"\bowner\b", t)
+    assert not re.search(r"property_operators", t), "6.0: the answer is refused"
     assert re.search(r"NATS_IMAGES", t), "the NATS image assertion reads the table"
 
 

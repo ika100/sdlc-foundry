@@ -454,7 +454,7 @@ def test_the_e2e_script_proves_the_secret_contract_and_that_the_password_survive
 
 
 def test_the_e2e_script_proves_no_operator_is_added_for_a_cache_ac_118_23():  # AC-118.23 (needs a cluster)
-    need(e2e(), "operators/apps")
+    need(e2e(), "operators")
     assert re.search(r"(?is)no operator|operators/apps.{0,400}(unchanged|cache)", e2e())
 
 
