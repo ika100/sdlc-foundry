@@ -18,7 +18,6 @@ const PAGES = [
   { src: 'docs/spec-documents.md', slug: 'guides/spec-documents', title: 'The documents behind a spec', label: 'Spec documents', order: 2 },
   { src: 'docs/console.md', slug: 'guides/console', title: 'The local console', order: 3 },
   { src: 'docs/autonomy.md', slug: 'guides/autonomy', title: 'Autonomy per environment', order: 4 },
-  { src: 'docs/autonomy-levels.md', slug: 'guides/autonomy-levels', title: 'How autonomous sdlc-foundry is', label: 'Autonomy levels', order: 4 },
   { src: 'docs/dispatch.md', slug: 'guides/dispatch', title: 'The dispatcher', order: 6 },
   { src: 'docs/planning-with-a-roadmap.md', slug: 'guides/roadmap', title: 'Planning with a roadmap', order: 6 },
   { src: 'docs/auto-merge.md', slug: 'guides/auto-merge', title: 'When the platform merges on its own', label: 'Merging on its own', order: 5 },

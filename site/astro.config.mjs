@@ -148,7 +148,6 @@ export default defineConfig({
               label: 'Run',
               items: [
                 { label: 'Autonomy per environment', slug: 'guides/autonomy' },
-                { label: 'Autonomy levels', slug: 'guides/autonomy-levels' },
                 { label: 'Upgrades', slug: 'guides/upgrades' },
                 { label: 'Backup and restore', slug: 'guides/backup-and-restore' },
                 { label: 'Shared clusters', slug: 'guides/clusters' },
