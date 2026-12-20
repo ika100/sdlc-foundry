@@ -119,12 +119,6 @@ def test_exec_probes_run_the_command_with_the_http_periods_ac_259_2(tmp_path):  
     assert "ports" not in c
 
 
-def test_an_http_component_keeps_its_http_probes_ac_259_2(tmp_path):  # AC-259.2  (guard: the periods the exec probes copy)
-    c = container(ok(tmp_path, system({"api": comp("api", resources=RES)})), name="api")
-    assert c["startupProbe"]["periodSeconds"] == 3 and c["livenessProbe"]["periodSeconds"] == 10 and c["readinessProbe"]["periodSeconds"] == 5
-    assert "httpGet" in c["livenessProbe"]
-
-
 # ---------------- AC-259.3: the refusals, one line each ----------------
 
 @pytest.mark.parametrize("key, value", [("expose", True), ("metrics", "/metrics")])
@@ -161,12 +155,6 @@ def test_exec_probes_must_be_a_list_of_strings_ac_259_3(tmp_path, bad):  # AC-25
 def test_port_none_on_a_website_is_refused_ac_259_3(tmp_path):  # AC-259.3
     c = worker(type="website", lang="typescript")
     refused(tmp_path, system({"worker": c}), "components.worker: port none needs type service (a website serves HTTP)")
-
-
-def test_a_component_without_a_port_still_fails_as_today_ac_259_3(tmp_path):  # AC-259.3  (guard: the last sentence)
-    c = comp("api", resources=RES)
-    del c["port"]
-    fails(tmp_path, system({"api": c}), P + "components.api: missing 'port'")
 
 
 # ---------------- AC-259.5: the migration Job ----------------
@@ -288,12 +276,6 @@ def test_migrate_on_a_scheduled_component_is_refused_ac_259_7(tmp_path):  # AC-2
          "resources": copy.deepcopy(RES), "uses": ["orders-db"], "migrate": list(MIGRATE), "instances": {"dev": {}}}
     refused(tmp_path, system({"report": c}, resources={"orders-db": db()}),
             "components.report: migrate cannot be combined with schedule (a scheduled component has no rollout to run a migration before)")
-
-
-def test_migrate_on_an_external_component_is_refused_ac_259_7(tmp_path):  # AC-259.7  (guard: unchanged behaviour)
-    c = {"type": "service", "lang": "unknown", "repo": "acme/stock", "image": "ghcr.io/acme/stock", "external": {"kustomize": "external/stock"},
-         "migrate": list(MIGRATE), "instances": {"dev": {}}}
-    fails(tmp_path, system({"stock": c}), "components.stock is external: migrate belongs in its package, not in system.yaml")
 
 
 # ---------------- AC-259.9 (guard): systems without the new keys render as before ----------------

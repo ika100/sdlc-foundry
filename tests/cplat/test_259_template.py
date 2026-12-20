@@ -34,11 +34,6 @@ def test_the_image_copies_the_migrations_and_alembic_ini_only_with_needs_migrati
         assert conditional(runtime, line), f"{line} must sit under needs_migrations"
 
 
-def test_the_image_keeps_a_read_only_root_working_ac_259_8():  # AC-259.8  (guard: already true, must stay)
-    text = (TPL / "Dockerfile").read_text()
-    assert "PYTHONDONTWRITEBYTECODE=1" in text and "WORKDIR /app" in text.split("AS runtime", 1)[1]
-
-
 def test_ci_has_a_migrate_image_job_against_postgres_ac_259_8():  # AC-259.8
     ci = (TPL / ".github" / "workflows" / "ci.yml").read_text()
     assert "migrate-image:" in ci

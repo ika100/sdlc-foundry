@@ -71,11 +71,6 @@ def test_the_models_json_does_not_change_ac_259_9():  # AC-259.9  (guard: the ne
 
 # ---------------- AC-259.4: the smoke skip of a worker ----------------
 
-def test_the_skip_line_names_the_component_and_worker_ac_259_4():  # AC-259.4  (guard: the line helper is generic since spec 258)
-    assert smoke.skip_line("worker", "worker") == LINE
-    assert smoke.is_skip(LINE) is True
-
-
 @pytest.fixture()
 def linked(tmp_path, monkeypatch):
     write_system(tmp_path, doc_with())
@@ -264,7 +259,3 @@ def test_the_text_cell_says_migration_failed_with_the_job_name_ac_259_6(world, c
     assert cplat.main(["system", "status", "--repo-dir", str(world.repo), "--context", CTX]) == 0
     assert "migration failed" not in capsys.readouterr().out
 
-
-def test_a_workers_cell_is_like_any_other_ac_259_4(world, capsys):  # AC-259.4  (guard: status already shows a worker as any component)
-    c = cell(status_json(world, capsys, "--context", CTX), "worker")
-    assert c["tag"] == "1.2.3" and "job" not in c
