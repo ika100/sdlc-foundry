@@ -29,6 +29,9 @@ dependencies = [
 {%- endif %}
 {%- if needs_migrations %}
     "alembic>=1.13",
+{%- if needs_database == "none" %}
+    "psycopg2-binary>=2.9",
+{%- endif %}
 {%- endif %}
 ]
 

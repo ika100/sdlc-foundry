@@ -22,6 +22,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Python template ships the migrations in the image and checks them in CI
     files: [templates/service-python/Dockerfile, templates/service-python/.github/workflows/ci.yml, templates/service-python/CLAUDE.md, tests/cplat/test_service_python_migrations_unit.py]
