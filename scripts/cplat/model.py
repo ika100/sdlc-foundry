@@ -164,6 +164,8 @@ class Component:
     consumes: tuple[str, ...] = ()
     libraries: tuple[str, ...] = ()
     schedule: str | None = None  # spec 258: the cron schedule; None = a Deployment
+    worker: bool = False  # spec 259: `port: none`, no HTTP listener
+    migrate: tuple[str, ...] = ()  # spec 259: the migration command (argv); () = none
 
 
 @dataclass(frozen=True)
@@ -271,6 +273,8 @@ class Model:
         c = self.component(component)
         if c and c.schedule:
             return "scheduled"
+        if c and c.worker:
+            return "worker"
         return None
 
     def resource_instances_of(self, resource: str) -> list[ResourceInstance]:
@@ -570,7 +574,20 @@ def _component(name: str, entry: dict, shapes: list[dict], resources: set[str], 
         secrets=tuple(_secret_of(s) for s in _secret_entries(entry)), secret_refs=_names(entry.get("secretRefs")),
         provides=_names(entry.get("provides")), consumes=_names(entry.get("consumes")),
         schedule=entry["schedule"] if isinstance(entry.get("schedule"), str) and entry["schedule"] else None,
+        worker=entry.get("port") == "none", migrate=_migrate(entry.get("migrate")),
     ), warns
+
+
+def _migrate(value: object) -> tuple[str, ...]:
+    """The `migrate` argv of a component: a non-empty list of strings, else () (lenient; the renderer validates, spec 259)."""
+    if isinstance(value, list) and value and all(isinstance(a, str) for a in value):
+        return tuple(value)
+    return ()
+
+
+def migrate_job_name(component: str) -> str:
+    """The name of a component's migration Job (same body as the renderer's, spec 259)."""
+    return f"{component[:55].rstrip('-')}-migrate"
 
 
 def _sizing(conf: dict, env: str) -> dict:
