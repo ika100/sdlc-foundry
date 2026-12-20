@@ -1,7 +1,7 @@
 ---
 spec_id: 257-alerts-notify-slack-teams-e-mail-or-a
 title: Alerts notify Slack, Teams, e-mail or a webhook
-status: building
+status: done
 priority: P1
 shape: platform
 ---
@@ -88,3 +88,4 @@ A firing alert becomes a GitHub issue in the owning repo, through a poll that ru
 - 2026-12-20 answer to the stop of spec-257.2 approved by the user: "yes: approved by the person 2026-12-20; filter alert names to the rules under test"
 - 2026-12-20 answer to the stop of spec-257.2 approved by the user: "yes: approved by the person 2026-12-20; use a query matching only the Rule* alerts so the counts hold as written"
 - 2026-12-20 answer to the stop of spec-257.2 approved by the user: "yes: approved by the person 2026-12-20; assert "Resolved" in c[3]"
+- 2026-12-20 done
