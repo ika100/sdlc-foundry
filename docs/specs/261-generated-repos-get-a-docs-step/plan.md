@@ -44,6 +44,7 @@ tasks:
     covers: [AC-261.10]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t6
     title: "Build step reference, reviewer docs mode, PM docs field, register entries, docs, ADR and versions"
     files: [plugins/component/commands/build.md, plugins/component/references/build-docs.md, docs/rules/plugins/component/commands/build.yml, docs/rules/plugins/component/references/build-docs.yml, plugins/svc/agents/reviewer.md, docs/rules/plugins/svc/agents/reviewer.yml, plugins/svc/agents/product-manager.md, docs/rules/plugins/svc/agents/product-manager.yml, plugins/svc/skills/spec-format/references/spec.md, plugins/svc/skills/spec-format/references/verification.md, plugins/component/README.md, plugins/svc/README.md, plugins/svc-java/README.md, plugins/svc-go/README.md, plugins/svc-ts/README.md, plugins/svc-dotnet/README.md, plugins/web/README.md, plugins/component/.claude-plugin/plugin.json, plugins/svc/.claude-plugin/plugin.json, plugins/svc-java/.claude-plugin/plugin.json, plugins/svc-go/.claude-plugin/plugin.json, plugins/svc-ts/.claude-plugin/plugin.json, plugins/svc-dotnet/.claude-plugin/plugin.json, plugins/web/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, docs/AGENTS.md, docs/adr/, docs/changelog.d/261-generated-repos-get-a-docs-step.added.md]
