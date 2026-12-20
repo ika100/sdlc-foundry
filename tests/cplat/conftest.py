@@ -18,6 +18,11 @@ def _git_auto_maintenance_off() -> None:
 
 _git_auto_maintenance_off()
 
+# No bytecode under templates/: tests that import or run templates/*/scripts/*.py in place would create and
+# remove __pycache__ while copier scans the tree in another xdist worker (FileNotFoundError in scantree).
+sys.dont_write_bytecode = True
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+
 import sleepguard
 
 sleepguard.install()  # spec 185: before any cplat module binds time.sleep
