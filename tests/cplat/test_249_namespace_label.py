@@ -92,6 +92,6 @@ def test_ac_249_5_a_helm_external_application_labels_its_namespace(tmp_path):  #
 
 def test_ac_249_5_the_cluster_repos_copy_of_the_renderer_is_the_same_file():  # AC-249.5
     from system_fixtures import ROOT
-    app = (ROOT / "templates" / "gitops-app" / "scripts" / "render.py").read_bytes()
+    app = (ROOT / "templates" / "system" / "scripts" / "render.py").read_bytes()
     assert (ROOT / "templates" / "cluster-gitops" / "scripts" / "system_render.py").read_bytes() == app
     assert b"managedNamespaceMetadata" in app
