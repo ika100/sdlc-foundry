@@ -158,3 +158,4 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [157](157-spec-land-overlaps-the-ship.md) | A spec PR lands in the background in land mode REMOTE, which never touches the checkout; the ship joins it before its first push |
 | [159](159-rollback-pins-from-environment-history.md) | A rollback is a pin PR to a version the environment's own pin history shows, gated like a promotion, never a git revert |
 | [161](161-workload-kind-from-keys.md) | A component's workload kind follows from its keys (schedule makes a CronJob), never from a type |
+| [162](162-migrations-as-sync-hook.md) | A component's database migration runs as an Argo CD Sync hook Job (wave 1) in its own application, before its Deployment (wave 2); a failed migration fails the sync and keeps the old version |
