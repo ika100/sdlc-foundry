@@ -16,6 +16,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: "Measured data from docs/PERFORMANCE.md: parser, generator, Measure and JourneyTable components, cost table"
     files: [site/scripts/measured.mjs, site/scripts/generate-measured.mjs, site/tests/measured.test.mjs, site/.gitignore, site/src/components/Measure.astro, site/src/components/JourneyTable.astro, docs/PERFORMANCE.md]
