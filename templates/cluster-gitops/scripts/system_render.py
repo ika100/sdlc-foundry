@@ -101,6 +101,10 @@ system.yaml (every value explicit and reviewable; the model is described in docs
       #   schedule: "0 3 * * *"                                            # needs image; runs with concurrencyPolicy Forbid
       #   command: [python, -m, report, --all]                             # optional list of arguments; replaces the image's entrypoint
       #   instances: {dev: {}, staging: {schedule: "0 * * * *"}, prod: {suspend: true}}   # removing suspend resumes the job
+      # worker (spec 259): `port: none` renders a Deployment without PORT, ports, Service or HTTPRoute (no expose, metrics, openapi/grpc/
+      # graphql provides or liveness/readiness paths). probes is optional; exec probes run a command (arguments, never a shell string).
+      #   port: none
+      #   probes: {exec: [python, -m, worker.alive]}                       # startup, liveness and readiness run this command
     todo-lib: {type: library, lang: python, repo: org/todo-lib}    # a library has no instances and renders nothing
   apis:
     todo-api-rest: {type: openapi}   # openapi | grpc | graphql | events; changes no manifest
@@ -1154,6 +1158,32 @@ def validate_instances(c: str, spec: dict, external: bool, comp_scale: dict | No
     return out
 
 
+def check_exec_probe(c: str, command) -> None:
+    if not isinstance(command, list) or not command or not all(isinstance(a, str) for a in command):
+        fail(f"components.{c}.probes.exec must be a non-empty list of strings (arguments, never one shell string)")
+
+
+def check_worker(c: str, t: str, spec: dict) -> None:
+    """A worker (spec 259, `port: none`): a Deployment without HTTP. Refusals one line each, in the order of design.md."""
+    if t != "service":
+        fail(f"components.{c}: port none needs type service (a website serves HTTP)")
+    why = "(a worker serves no HTTP: no expose, metrics or HTTP probes)"
+    for k in ("expose", "metrics"):
+        if k in spec:
+            fail(f"components.{c}: {k} cannot be combined with port none {why}")
+    probes = spec.get("probes")
+    if "probes" in spec and not isinstance(probes, dict):
+        fail(f"components.{c}.probes must be a mapping (allowed with port none: exec)")
+    for k in ("liveness", "readiness"):
+        if k in (probes or {}):
+            fail(f"components.{c}: probes.{k} cannot be combined with port none {why}")
+    for k in probes or {}:
+        if k != "exec":
+            fail(f"components.{c}.probes: unknown key '{k}' (allowed with port none: exec)")
+    if probes:
+        check_exec_probe(c, probes["exec"])
+
+
 def validate_component(app_dir: Path, c: str, spec) -> dict:
     """One component as the 4.x service shape plus `environments` (where it runs) and `_eff` (per-environment settings).
     A library comes back with type `library` and none of that."""
@@ -1216,11 +1246,19 @@ def validate_component(app_dir: Path, c: str, spec) -> dict:
                     fail(f"components.{c}.command must be a non-empty list of strings (arguments, never one shell string)")
         elif "command" in spec:
             fail(f"components.{c}: command needs schedule (only a scheduled component replaces the image's entrypoint)")
-        for k in (("image",) if "schedule" in spec else ("image", "port", "probes")):
+        worker = "schedule" not in spec and spec.get("port") == "none"
+        for k in (("image",) if "schedule" in spec else ("image", "port") if worker else ("image", "port", "probes")):
             if k not in spec:
                 fail(f"components.{c}: missing '{k}'")
-        if "schedule" not in spec and (not isinstance(spec["probes"], dict) or set(spec["probes"]) != {"liveness", "readiness"}):
-            fail(f"components.{c}: probes needs liveness and readiness")
+        if worker:
+            check_worker(c, t, spec)
+        elif "schedule" not in spec:
+            probes = spec["probes"]
+            if isinstance(probes, dict) and "exec" in probes:
+                check_exec_probe(c, probes["exec"])
+                fail(f"components.{c}: probes.exec needs port none (a component with a port uses HTTP probes: liveness and readiness)")
+            if not isinstance(probes, dict) or set(probes) != {"liveness", "readiness"}:
+                fail(f"components.{c}: probes needs liveness and readiness")
         validate_secrets(f"components.{c}", spec.get("secrets") or [])
         validate_env_vars(f"components.{c}", spec.get("env"))
     svc = {**base, "image": image, "uses": str_list(f"components.{c}", "uses", spec.get("uses"))}
@@ -1259,6 +1297,11 @@ def validate_apis(doc: dict, comps: list[dict]) -> None:
             for a in c[key]:
                 if a not in apis:
                     fail(f"components.{c['name']}: {key} '{a}', which apis: does not declare")
+    for c in comps:
+        if c.get("port") == "none":
+            for a in c["provides"]:
+                if apis[a]["type"] in REQUEST_API_TYPES:
+                    fail(f"components.{c['name']}: provides '{a}' ({apis[a]['type']}) cannot be combined with port none (a worker serves no HTTP; it may provide events APIs)")
     for a in apis:
         providers = [c["name"] for c in comps if a in c["provides"]]
         if len(providers) != 1:
@@ -2282,8 +2325,9 @@ def obs_env(app: str, svc: dict, env: str) -> dict[str, str]:
             "OTEL_SDK_DISABLED": "false"}
 
 
-def workload_pod(app: str, svc: dict, env: str, obs: bool, resources: dict | None, events: dict | None, http: bool) -> dict:
-    """The pod spec of a Deployment (`http`) or of a CronJob (spec 258): the same container, with PORT, ports and probes only when `http`."""
+def workload_pod(app: str, svc: dict, env: str, obs: bool, resources: dict | None, events: dict | None, http: bool, probes: bool = True) -> dict:
+    """The pod spec of a Deployment or of a CronJob (spec 258): the same container, with PORT and ports only when `http`.
+    Probes (when `probes`): HTTP ones when `http`, else the exec probes of a worker (spec 259) when it has them."""
     env_vars = {**({"PORT": str(svc["port"])} if http else {}), **(obs_env(app, svc, env) if obs else {}), **events_env(app, svc, events or {}),
                 **{k: str(v) for k, v in (svc.get("env") or {}).items()}}
     container: dict = {"name": "app", "image": svc["image"]}
@@ -2297,11 +2341,16 @@ def workload_pod(app: str, svc: dict, env: str, obs: bool, resources: dict | Non
         container["envFrom"] = [{"secretRef": {"name": n}} for n in secret_names]
     if svc.get("resources"):
         container["resources"] = svc["resources"]
-    if http:
-        probe = lambda path: {"httpGet": {"path": path, "port": "http"}}  # noqa: E731
-        container["startupProbe"] = {**probe(svc["probes"]["liveness"]), "periodSeconds": 3, "failureThreshold": 40}  # up to 2 min (JVM)
-        container["livenessProbe"] = {**probe(svc["probes"]["liveness"]), "periodSeconds": 10}
-        container["readinessProbe"] = {**probe(svc["probes"]["readiness"]), "periodSeconds": 5}
+    if probes and (http or (svc.get("probes") or {}).get("exec")):
+        # a fresh dict per probe: a shared one would be dumped as a YAML anchor
+        if http:
+            probe = lambda key: {"httpGet": {"path": svc["probes"][key], "port": "http"}}  # noqa: E731
+            live, ready = (lambda: probe("liveness")), (lambda: probe("readiness"))
+        else:
+            live = ready = lambda: {"exec": {"command": list(svc["probes"]["exec"])}}
+        container["startupProbe"] = {**live(), "periodSeconds": 3, "failureThreshold": 40}  # up to 2 min (JVM)
+        container["livenessProbe"] = {**live(), "periodSeconds": 10}
+        container["readinessProbe"] = {**ready(), "periodSeconds": 5}
     sc: dict = {"runAsNonRoot": True, "allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}}
     if svc.get("user"):
         sc["runAsUser"] = int(svc["user"])
@@ -2317,7 +2366,7 @@ def workload_pod(app: str, svc: dict, env: str, obs: bool, resources: dict | Non
 def deployment(app: str, svc: dict, env: str, obs: bool = False, resources: dict | None = None, events: dict | None = None) -> dict:
     labels = labels_for(app, svc)
     selector = {"app": svc["name"]}
-    pod = workload_pod(app, svc, env, obs, resources, events, True)
+    pod = workload_pod(app, svc, env, obs, resources, events, svc.get("port") != "none")
     return {
         "apiVersion": "apps/v1", "kind": "Deployment",
         "metadata": {"name": svc["name"], "labels": labels},
@@ -2329,7 +2378,7 @@ def deployment(app: str, svc: dict, env: str, obs: bool = False, resources: dict
 def cronjob(app: str, svc: dict, env: str, obs: bool = False, resources: dict | None = None, events: dict | None = None) -> dict:
     """The CronJob of a scheduled instance (spec 258): UTC, no overlap, suspend always written so that removing it resumes the job."""
     labels = labels_for(app, svc)
-    pod = {**workload_pod(app, svc, env, obs, resources, events, False), "restartPolicy": "Never"}
+    pod = {**workload_pod(app, svc, env, obs, resources, events, False, False), "restartPolicy": "Never"}
     return {
         "apiVersion": "batch/v1", "kind": "CronJob",
         "metadata": {"name": svc["name"], "labels": labels},
@@ -4619,10 +4668,12 @@ def render_app(app_dir: Path, ans: dict) -> dict[Path, str]:
             if s.get("schedule"):
                 files = {"cronjob.yaml": cronjob(app, s, env, env in cfg["observability"], cfg["resources"], cfg["events"])}
             else:
-                files = {"deployment.yaml": deployment(app, s, env, env in cfg["observability"], cfg["resources"], cfg["events"]), "service.yaml": service(app, s)}
-                route = httproute(app, s, env, cfg)
-                if route:
-                    files["httproute.yaml"] = route
+                files = {"deployment.yaml": deployment(app, s, env, env in cfg["observability"], cfg["resources"], cfg["events"])}
+                if s.get("port") != "none":    # a worker (spec 259) serves no HTTP: no Service, no HTTPRoute
+                    files["service.yaml"] = service(app, s)
+                    route = httproute(app, s, env, cfg)
+                    if route:
+                        files["httproute.yaml"] = route
                 files.update(autoscaler_files(app, s, env, cfg))
             files.update(secret_manifests(app, s, env, cfg))
             files.update(ext_secrets.get(s["name"], {}))
