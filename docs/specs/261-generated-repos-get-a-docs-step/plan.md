@@ -31,6 +31,7 @@ tasks:
     covers: [AC-261.6, AC-261.7, AC-261.8, AC-261.9, AC-261.14]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: "Templates: empty docs blocks, the system block, the openapi-export row in service-python's CLAUDE.md"
     files: [templates/service-python/CLAUDE.md, templates/service-python/README.md, templates/service-go/README.md.jinja, templates/service-go/CLAUDE.md.jinja, templates/service-java/README.md.jinja, templates/service-java/CLAUDE.md.jinja, templates/service-typescript/README.md.jinja, templates/service-typescript/CLAUDE.md.jinja, templates/service-dotnet/README.md.jinja, templates/service-dotnet/CLAUDE.md.jinja, templates/web-nextjs/README.md.jinja, templates/web-nextjs/CLAUDE.md.jinja, templates/system/README.md.jinja]
