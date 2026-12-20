@@ -97,6 +97,7 @@ The picture shows the target repo model. The highlighted part is what this spec 
 - Decided by the user (2026-12-19, stop of spec-247.10): May install_stubs/GhWorld in tests/cplat/support_247_migrate.py and support_247.py be extended so a created cluster repo gets a cluster.yaml, the template's scripts/ and a bare origin, keeping every assertion of test_ac_247_8? Answer: "Approved by the person (2026-12-19): widen the test_ac_247_8 stubs: the copier stub writes cluster.yaml (cluster, owner, org, operators, systems) and copies templates/cluster-gitops/scripts; the gh stub gives the created repo a bare-repo origin so git push works. Fixture only; do not weaken the assertions."
 - Decided by the user (2026-12-20, stop of spec-247.11): Change the acceptance test, spec, design and plan from ADR 153 to 162 (a changed test is a changed spec)? Answer: "yes, use 162: approved by the person 2026-12-20. Change the acceptance test (test_247_delivery.py:21), spec, design and plan from ADR 153 to 162; keep the ADR content checks; record the test change with the person's approval."
 - Decided by the user (2026-12-20, stop of spec-247.12): Approve amending AC-246.6 (last sentence: the "still renders its own LGTM" clause replaced by "From 6.0, spec 247 removes property_operators") via /component:spec --amend 246? Answer: "yes: approved by the person 2026-12-20; amend AC-246.6 as written and record it as the person's amendment"
+- Decided by the user (2026-12-20, stop of spec-247.12): If not, revert 246 spec.md to 0a7fecf, restore the 246 plan.md hash from 17a5a512 and drop the t12 amend step from the 247 plan? Answer: "not applicable: the amendment is approved"
 
 ## Notes for the architect
 
@@ -143,3 +144,4 @@ The picture shows the target repo model. The highlighted part is what this spec 
 - 2026-12-20 answer to the stop of spec-247.11 approved by the user: "yes, use 162: approved by the person 2026-12-20. Change the acceptance test (test_247_delivery.py:21), spec, design and plan from ADR 153 to 162; keep the ADR content checks; record the test change with the person's approval."
 - 2026-12-20 done
 - 2026-12-20 answer to the stop of spec-247.12 approved by the user: "yes: approved by the person 2026-12-20; amend AC-246.6 as written and record it as the person's amendment"
+- 2026-12-20 answer to the stop of spec-247.12 approved by the user: "not applicable: the amendment is approved"
