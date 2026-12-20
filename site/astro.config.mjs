@@ -157,6 +157,7 @@ export default defineConfig({
               label: 'Automate',
               items: [
                 { label: 'Unattended delivery', slug: 'guides/unattended-delivery' },
+                { label: 'How a run lands', slug: 'guides/run-gates' },
                 { label: 'Merging on its own', slug: 'guides/auto-merge' },
                 { label: 'The dispatcher', slug: 'guides/dispatch' },
               ],
@@ -171,7 +172,10 @@ export default defineConfig({
             },
             {
               label: 'Tools',
-              items: [{ label: 'The local console', slug: 'guides/console' }],
+              items: [
+                { label: 'The local console', slug: 'guides/console' },
+                { label: 'Live usage in Grafana', slug: 'guides/live-usage' },
+              ],
             },
           ],
         },
@@ -183,6 +187,7 @@ export default defineConfig({
             { label: 'system.yaml', slug: 'reference/configuration' },
             { label: 'Shapes', slug: 'reference/shapes' },
             { label: 'Domain model in depth', slug: 'guides/domain-model' },
+            { label: 'Run records and budgets', slug: 'reference/run-records' },
             { label: 'Glossary', slug: 'reference/glossary' },
             { label: 'Changelog', slug: 'reference/changelog' },
           ],

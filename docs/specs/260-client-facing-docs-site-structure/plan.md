@@ -59,6 +59,7 @@ tasks:
     covers: [AC-260.1, AC-260.11, AC-260.12, AC-260.15]
     parallel_safe: false
     depends_on: [t1]
+    done: true
   - id: t4
     title: "Landing page of at most 600 words with three calls to action, Proof: measured runs, and the figures rule"
     files: [site/src/content/docs/index.mdx, site/src/content/docs/proof.mdx, site/src/content/docs/value.md, site/astro.config.mjs, scripts/docfigures.py, scripts/check-docs.py, tests/cplat/test_docfigures_unit.py, tests/cplat/test_225_doc_look.py]
