@@ -479,6 +479,54 @@ def test_the_release_gates_read_a_reused_run_unchanged_ac_255_6(tmp_path, monkey
     assert all(n in decision["line"] for n in names if n.split(" ")[0] in (*comprelease.GATES, "docker"))
 
 
+def _reused_world(tmp_path, monkeypatch):
+    import json as _json
+
+    import ship
+    from gates236_support import ReleaseWorld, report
+    w = ReleaseWorld(tmp_path, monkeypatch)
+
+    def done(name, i):
+        return {"databaseId": i, "name": name, "status": "completed", "conclusion": "success"}
+
+    w.jobs = [done(f"{g} (reused from PR #12 run 123)", i) for i, g in enumerate(GATES, 1)]
+    w.jobs += [done("docker (amd64, reused from PR #12 run 123)", 11), done("docker (arm64, reused from PR #12 run 123)", 12),
+               done("image-scan (amd64, reused image)", 13), done("image-scan (arm64, reused image)", 14),
+               done("docker (publish multi-arch manifest)", 15)]
+    w.artifacts = [{"name": "image-scan-amd64", "expired": False}, {"name": "image-scan-arm64", "expired": False}]
+    w.reports = {"image-scan-amd64": report(), "image-scan-arm64": report()}
+    polls = {"n": 0}
+    inner = w._gh
+
+    def gh(args, *, cwd=None, check=True):                         # the run poll: still running on the first read
+        if args[:2] == ["run", "list"]:
+            polls["n"] += 1
+            if polls["n"] == 1:
+                ship.GH_ERRORS["run list"] = ""
+                return _json.dumps([{"databaseId": 42, "status": "in_progress", "conclusion": None}])
+        return inner(args, cwd=cwd, check=check)
+
+    monkeypatch.setattr(ship, "gh", gh)
+    return w, polls
+
+
+def test_wait_commit_accepts_a_reused_run_through_its_scan_artifacts_ac_255_6(tmp_path, monkeypatch, capsys):  # AC-255.6
+    w, polls = _reused_world(tmp_path, monkeypatch)
+    rc, out = w.wait(capsys)
+    assert polls["n"] >= 2                                                         # it polled until the run completed
+    assert rc == 0 and out.splitlines()[1].startswith("GREEN:"), out
+    downloads = sorted(c[c.index("-n") + 1] for c in w.calls if c[:2] == ["run", "download"])
+    assert downloads == ["image-scan-amd64", "image-scan-arm64"]                  # the scan results of the reused docker legs
+
+
+def test_wait_commit_refuses_a_reused_run_whose_scan_artifact_has_a_blocking_finding_ac_255_6(tmp_path, monkeypatch, capsys):  # AC-255.6
+    from gates236_support import report
+    w, _ = _reused_world(tmp_path, monkeypatch)
+    w.reports["image-scan-arm64"] = report(("CVE-2026-424242", "CRITICAL", "9"))
+    rc, out = w.wait(capsys)
+    assert rc == 1 and any(ln.startswith("RED:") and "CVE-2026-424242" in ln for ln in out.splitlines()), out
+
+
 # ---------------- AC-255.7: the critical path (the 60 s are measured in a journey) ----------------
 
 @pytest.mark.parametrize("template", IMAGE)

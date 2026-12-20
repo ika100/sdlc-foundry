@@ -68,6 +68,9 @@ def out(text):
 
 
 if args[0] == "attestation":
+    if os.path.exists(fix + "/attest-none"):
+        sys.stderr.write("Error: no attestations found for subject\\n")
+        sys.exit(1)
     if os.path.exists(fix + "/attest-fail"):
         sys.stderr.write("verification failed\\n")
         sys.exit(1)
@@ -277,6 +280,21 @@ def test_a_merged_prs_run_with_empty_pull_requests_is_still_found_ac_255_12(tmp_
     r, out, _summary, _calls = decide(tmp_path, runs={"workflow_runs": [rn(123, "success", pr=None)]})
     assert r.returncode == 0, r.stderr
     assert out["reuse"] == "true" and out["run"] == "123"
+
+
+def test_a_digest_without_any_attestation_reuses_on_the_match_with_one_notice_ac_255_12(tmp_path):  # AC-255.12
+    # a private repository on a plan without attestations: `gh attestation verify` finds none for the recorded digests
+    r, out, _summary, calls = decide(tmp_path, attest="true", flags={"attest-none": "1"})
+    assert r.returncode == 0, r.stderr
+    assert out["reuse"] == "true" and out["run"] == "123"
+    assert len([c for c in calls if c.startswith("attestation verify")]) == 2         # both digests were asked
+    notices = [ln for ln in r.stdout.splitlines() if ln.startswith("::notice::")]
+    assert len(notices) == 1 and "reused unattested" in notices[0]
+
+
+def test_a_verified_attestation_prints_no_unattested_notice_ac_255_12(tmp_path):  # AC-255.12
+    r, out, _summary, _calls = decide(tmp_path, attest="true")
+    assert out["reuse"] == "true" and "reused unattested" not in r.stdout
 
 
 def test_the_reason_of_a_full_run_is_in_the_job_log_ac_255_12(tmp_path):  # AC-255.12
