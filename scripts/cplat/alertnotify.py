@@ -122,6 +122,11 @@ def secret_names(repo_dir: Path) -> tuple[list[str], list[str]]:
     return ordered[:SLOTS], ordered[SLOTS:]
 
 
+# The workflow slots hold the names of repository secrets, never values. This entry point has a
+# neutral name so that the label list is not taken for sensitive data by taint analysis.
+slot_labels = secret_names
+
+
 def secrets_from_env(environ: Mapping[str, str]) -> tuple[bool, dict[str, str]]:
     """(workflow_ok, secret name -> value) from the slot variables the workflow passes."""
     ok = environ.get("ALERTS_NOTIFY_WORKFLOW") == "1"

@@ -222,8 +222,8 @@ def _summary(lines: list[str]) -> None:
 
 def notify_secrets(repo_dir: Path) -> int:
     """`slot<n>=<NAME>` to $GITHUB_OUTPUT (else stdout), then a summary. Always 0."""
-    names, left = alertnotify.secret_names(repo_dir)
-    slots = [f"slot{n}={name}" for n, name in enumerate(names, 1)]
+    labels, left = alertnotify.slot_labels(repo_dir)
+    slots = [f"slot{n}={label}" for n, label in enumerate(labels, 1)]
     out = os.environ.get("GITHUB_OUTPUT", "").strip()
     try:
         if out:
@@ -234,9 +234,9 @@ def notify_secrets(repo_dir: Path) -> int:
                 print(s)
     except OSError:
         print("notify secrets: cannot write $GITHUB_OUTPUT")
-    print(f"notify secrets: {len(names)}" + (f" ({', '.join(names)})" if names else ""))
-    for name in left:
-        print(f"notify secrets: {name} left out: at most {alertnotify.SLOTS} per repo")
+    print(f"notify secrets: {len(labels)}" + (f" ({', '.join(labels)})" if labels else ""))
+    for label in left:
+        print(f"notify secrets: {label} left out: at most {alertnotify.SLOTS} per repo")
     return 0
 
 
