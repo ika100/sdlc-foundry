@@ -1,7 +1,7 @@
 ---
 spec_id: 255-main-reuses-the-pr-s-ci-when-the-trees
 title: Main reuses the PR's CI when the trees match
-status: building
+status: done
 priority: P1
 shape: platform
 ---
@@ -95,3 +95,4 @@ None. Decided by the user on 2026-12-14, as suggested: Q1 private repos without 
 - 2026-12-20 answer to the stop of spec-255.8 approved by the user: "The person approved the test change (2026-12-20); approval recorded with cplat spec test-diff --approve for tests/cplat/test_255_image_reuse_script.py at the HEAD content (sha256 efc41a86). The stale staged revert is discarded again; worktree clean at 69fd5673. Continue verification; if a guard restages the old file again, stop and say which command did it."
 - 2026-12-20 answer to the stop of spec-255.9 approved by the user: "yes: approved by the person 2026-12-20; amend AC-255.7 so it is checked after release by the next journey's record (a miss of 60 s is a defect); verify the build without it"
 - 2026-12-20 answer to the stop of spec-255.9 approved by the user: "yes, one more tester round for that AC-255.3 test"
+- 2026-12-20 done
