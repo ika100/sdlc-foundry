@@ -1,8 +1,8 @@
 ---
-description: "Add components to a system repo. Usage: /component:add <component...> [--system OWNER/REPO] [--env K=V] [--expose [HOST]] [--uses postgres] [--replicas N] [--generate|--secret NAME=KEY,KEY] [--provides NAME[:TYPE]] [--consumes NAME] [--from-k8s]"
+description: "Add components. Usage: /component:add <component...> [--system OWNER/REPO] [--env K=V] [--expose [HOST]] [--uses postgres] [--replicas N] [--generate|--secret N=K,K] [--provides NAME[:TYPE]] [--consumes NAME] [--from-k8s] [--schedule CRON [--command ARG…]]"
 ---
 
-Run in the system repo, or from any directory with `--system OWNER/REPO` (a library is listed too). **Request:** $ARGUMENTS
+Run in the system repo, or from any directory with `--system OWNER/REPO` (a library too). **Request:** $ARGUMENTS
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 
@@ -20,6 +20,8 @@ Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its
 4. **Report** the script's output, for an exposure the URL once the wait is `READY:`. Remind the user: wire the new entry if the component needs it (`/component:set <component> --env … --expose …`), and that new components start in `dev` (`instances: {dev: {}}`) — `/instance:promote` moves them on.
 
 `add` writes `components.<name>` with `type`, `lang` and the `dev` instance; `--type`/`--lang` are needed when the component's repo has no `.copier-answers.yml`. It refuses a component that is already there (use `/component:set`).
+
+`--schedule "<cron>"` writes a scheduled component: no port, probes or exposure, the cron in UTC; `/system:status` shows its runs.
 
 A component that still has `k8s/base` (platform v1): add `--from-k8s` to seed port, probes, env, replicas and resources from it; afterwards `/platform:update --migrate` removes its `k8s/` directory.
 

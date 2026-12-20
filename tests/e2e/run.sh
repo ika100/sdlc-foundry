@@ -2073,6 +2073,161 @@ left=$(kc get statefulsets.apps,persistentvolumeclaims,secrets,externalsecrets.e
 echo "ok   bus is removed from system.yaml (nack.yaml and addons/dev/bus are gone) and deleted from the cluster; the broker steps took $((SECONDS - broker_t0)) s (budget 300 s)"
 fi  # end part
 
+if in_part "a scheduled component (spec 258)" core; then
+# ---- A scheduled component (spec 258): e2e-job runs every minute as a CronJob in dev, then is suspended, then is removed ----
+# Applied without Argo CD, the way its sync would: the dev policy, then the overlay with `kubectl apply -k` (the enforced Kyverno policy admits
+# the CronJob or the step fails). It reuses the image e2e-worker that the run already pushed. Time budget: 360 s in the log.
+jstep_name=""
+job_t0=$SECONDS
+jstep() { jstep_name="$*"; step "$*"; }
+jfail() { fail "[$jstep_name] $*"; }
+japp="$gitops_repo/applications/e2e"
+jov="$japp/overlays/dev/e2e-job"
+jjobs() { kc get jobs.batch -l app=e2e-job -o name 2>/dev/null | wc -l | tr -d ' '; }   # the Jobs of e2e-job
+jdiag() { kc get cronjobs.batch,jobs.batch,pods 2>&1 | tail -20 || true; kc get events --sort-by=.lastTimestamp 2>&1 | tail -15 || true; }
+jclean_tree() { [ -z "$(git -C "$gitops_repo" status --porcelain)" ] || commit "$1"; }   # cplat refuses a dirty tree
+# edits of system.yaml: python statements over data (the document) and comps (its components); saved, then rendered
+read -r -d '' jedit_pre <<'PY' || true
+import sys
+sys.path.insert(0, f"{sys.argv[1]}/scripts/cplat")
+import compose, core, gitops
+from pathlib import Path
+registry = sys.argv[2]
+app_dir = gitops.find_app(Path("."))
+y, data = gitops.load(app_dir)
+comps = gitops.components_of(data)
+PY
+jedit() {
+  (cd "$gitops_repo" && uv run -q --with pyyaml --with ruamel.yaml python -c "$jedit_pre
+$1
+gitops.save(app_dir, y, data)" "$root" "$registry:$regport" && uv run scripts/render.py 2>&1 | tee /dev/stderr) || jfail "could not change system.yaml or render it"
+}
+
+jstep "Scheduled component: declare e2e-job (schedule */1 * * * *, command exits 0), render, check the CronJob and the files (AC-258.7)"
+jclean_tree "before the scheduled component steps"
+read -r -d '' decl_job_py <<'PY' || true
+shapes = {s["id"]: s for s in core.registry.load()}
+ns = compose.build_parser().parse_args(["add", "e2e-job"])   # real parser defaults
+entry = compose.build_entry("e2e-job", "e2e/e2e-worker", shapes["service-python"], None, registry, ns, {})
+entry["image"] = f"{registry}/e2e-worker"                    # the image the core part builds and pushes
+for k in ("port", "probes", "metrics", "expose"):
+    entry.pop(k, None)                                       # a scheduled component has no HTTP
+entry.update(schedule="*/1 * * * *")                         # every minute, UTC
+entry["command"] = ["python", "-c", "import sys; sys.exit(0)"]
+entry["user"] = 1000
+entry["volumes"] = {"tmp": "/tmp"}
+entry["env"] = {"PYTHONDONTWRITEBYTECODE": "1"}
+entry["resources"] = {"requests": {"cpu": "50m", "memory": "64Mi"}, "limits": {"memory": "128Mi"}}
+comps["e2e-job"] = entry
+PY
+jedit "$decl_job_py"
+commit "scheduled: e2e-job"
+[ -f "$jov/cronjob.yaml" ] || jfail "render did not write overlays/dev/e2e-job/cronjob.yaml"
+for f in deployment.yaml service.yaml httproute.yaml; do
+  [ ! -e "$jov/$f" ] || jfail "overlays/dev/e2e-job/$f exists, but a scheduled component has no HTTP workload"
+done
+read -r -d '' job_decl_py <<'PY' || true
+import sys
+from pathlib import Path
+import yaml
+app = Path(sys.argv[1])
+bad = []
+cj = yaml.safe_load((app / "overlays/dev/e2e-job/cronjob.yaml").read_text())
+spec = cj["spec"]
+pod = spec["jobTemplate"]["spec"]["template"]["spec"]
+ctr = pod["containers"][0]
+sec = ctr.get("securityContext") or {}
+want = {
+    "kind": (cj["kind"], "CronJob"), "schedule": (spec.get("schedule"), "*/1 * * * *"), "timeZone": (spec.get("timeZone"), "Etc/UTC"),
+    "concurrencyPolicy": (spec.get("concurrencyPolicy"), "Forbid"), "suspend": (spec.get("suspend"), False),
+    "startingDeadlineSeconds": (spec.get("startingDeadlineSeconds"), 300), "backoffLimit": (spec["jobTemplate"]["spec"].get("backoffLimit"), 1),
+    "restartPolicy": (pod.get("restartPolicy"), "Never"), "command": (ctr.get("command"), ["python", "-c", "import sys; sys.exit(0)"]),
+    "readOnlyRootFilesystem": (sec.get("readOnlyRootFilesystem"), True), "runAsUser": (sec.get("runAsUser"), 1000),
+}
+for k, (have, exp) in want.items():
+    if have != exp:
+        bad.append(f"cronjob.yaml: {k} is {have!r}, expected {exp!r}")
+for k in ("ports", "livenessProbe", "readinessProbe"):
+    if k in ctr:
+        bad.append(f"cronjob.yaml: the container has {k}, a scheduled component has no HTTP")
+if any(e["name"] == "PORT" for e in ctr.get("env", [])):
+    bad.append("cronjob.yaml: the container has PORT")
+pol = (app / "policies/dev/policy.yaml").read_text()
+if "cronjobs" not in pol:
+    bad.append("policies/dev/policy.yaml does not match cronjobs")
+print("\n".join(bad), file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
+(cd "$gitops_repo" && uv run -q --with pyyaml python -c "$job_decl_py" "$japp") || jfail "the rendered scheduled component is not as designed (see above)"
+echo "ok   e2e-job renders cronjob.yaml (CronJob, */1 * * * *, Etc/UTC, Forbid, suspend false, backoffLimit 1, restartPolicy Never, read-only root, user 1000), no deployment.yaml, service.yaml or httproute.yaml; the dev policy matches cronjobs"
+
+jstep "Scheduled component: apply the policy and the overlay, a Job of e2e-job reaches Complete within 180 s (AC-258.7)"
+kubectl --context k3d-$cluster apply -n $ns -k "$japp/policies/dev" >/dev/null || jfail "could not apply the dev policy"
+for _ in $(seq 1 40); do
+  [ "$(kn $ns get namespacedvalidatingpolicy platform-guardrails -o jsonpath='{.status.conditionStatus.ready}' 2>/dev/null)" = true ] && break; sleep 3
+done
+kubectl --context k3d-$cluster apply -n $ns -k "$jov" || { jdiag; jfail "the enforced policy or the API refused the CronJob (kubectl apply -k failed)"; }
+job_done=""
+for _ in $(seq 1 36); do   # up to 180 s
+  job_done=$(kc get jobs.batch -l app=e2e-job -o jsonpath='{range .items[*]}{.status.conditions[?(@.type=="Complete")].status}{"\n"}{end}' 2>/dev/null | grep -c True || true)
+  [ "${job_done:-0}" -gt 0 ] && break; sleep 5
+done
+[ "${job_done:-0}" -gt 0 ] || { jdiag; jfail "no Job of e2e-job reached Complete within 180 s"; }
+echo "ok   a Job of e2e-job is Complete [$((SECONDS - job_t0)) s]"
+
+jstep "Scheduled component: system status --json shows result succeeded, a last_run and suspended false (AC-258.7)"
+jargs=(--repo-dir "$gitops_repo" --context "k3d-$cluster")
+PYTHONIOENCODING=utf-8 $cplat system status --json "${jargs[@]}" > "$work/status-job.json" 2> "$work/status-job.err" || { tail -5 "$work/status-job.err" || true; jfail "system status --json failed"; }
+python3 - "$work/status-job.json" false <<'PY' || jfail "system status does not show the run as designed (see above)"
+import json, sys
+rows = {r["component"]: r for r in json.load(open(sys.argv[1]))["rows"]}
+job = ((rows.get("e2e-job") or {}).get("cells") or {}).get("dev", {}).get("job") or {}
+susp = sys.argv[2] == "true"
+bad = []
+if susp is False and job.get("result") != "succeeded":
+    bad.append(f"job.result is {job.get('result')!r}, expected 'succeeded'")
+if not job.get("last_run"):
+    bad.append(f"job.last_run is {job.get('last_run')!r}, expected a time")
+if job.get("suspended") is not susp:
+    bad.append(f"job.suspended is {job.get('suspended')!r}, expected {susp}")
+print("\n".join(bad), file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
+echo "ok   system status: e2e-job job.result succeeded, last_run set, suspended false"
+
+jstep "Scheduled component: suspend: true starts no new run in 90 s, .spec.suspend is true, status shows suspended (AC-258.7)"
+jedit 'comps["e2e-job"].setdefault("instances", {}).setdefault("dev", {})["suspend"] = True'
+commit "scheduled: e2e-job suspended"
+kubectl --context k3d-$cluster apply -n $ns -k "$jov" >/dev/null || { jdiag; jfail "could not apply the suspended CronJob"; }
+[ "$(kc get cronjobs.batch e2e-job -o jsonpath='{.spec.suspend}')" = true ] || jfail ".spec.suspend of the CronJob e2e-job is not true after the apply"
+jobs_before=$(jjobs)
+sleep 90
+jobs_after=$(jjobs)
+[ "$jobs_after" -le "$jobs_before" ] || { jdiag; jfail "a new Job started while suspended: $jobs_before Jobs before, $jobs_after after 90 s"; }
+[ "$(kc get cronjobs.batch e2e-job -o jsonpath='{.spec.suspend}')" = true ] || jfail ".spec.suspend of the CronJob e2e-job is not true"
+PYTHONIOENCODING=utf-8 $cplat system status --json "${jargs[@]}" > "$work/status-job.json" 2> "$work/status-job.err" || { tail -5 "$work/status-job.err" || true; jfail "system status --json failed"; }
+python3 - "$work/status-job.json" true <<'PY' || jfail "system status does not show the suspension (see above)"
+import json, sys
+rows = {r["component"]: r for r in json.load(open(sys.argv[1]))["rows"]}
+job = ((rows.get("e2e-job") or {}).get("cells") or {}).get("dev", {}).get("job") or {}
+if job.get("suspended") is not True:
+    print(f"job.suspended is {job.get('suspended')!r}, expected True", file=sys.stderr)
+    sys.exit(1)
+PY
+echo "ok   suspended: no new Job in 90 s ($jobs_before Jobs before, $jobs_after after), .spec.suspend true, status suspended true"
+
+jstep "Scheduled component: remove e2e-job, render, delete the CronJob and its Jobs (what Argo CD's prune does), re-apply the policy"
+jedit 'comps.pop("e2e-job", None)'
+commit "scheduled: remove e2e-job"
+kc delete cronjobs.batch e2e-job --ignore-not-found --timeout=60s >/dev/null || jfail "could not delete the CronJob e2e-job"
+kc delete jobs.batch -l app=e2e-job --ignore-not-found --timeout=60s >/dev/null || jfail "could not delete the Jobs of e2e-job"
+kubectl --context k3d-$cluster apply -n $ns -k "$japp/policies/dev" >/dev/null || jfail "could not re-apply the dev policy"
+[ ! -e "$jov" ] || jfail "overlays/dev/e2e-job is still rendered after e2e-job was removed"
+left=$(kc get cronjobs.batch,jobs.batch,pods -o name 2>/dev/null | grep -E 'e2e-job' || true)
+[ -z "$left" ] || jfail "objects of e2e-job are still in $ns: $left"
+echo "ok   e2e-job is removed from system.yaml and the cluster; the scheduled component steps took $((SECONDS - job_t0)) s (budget 360 s)"
+fi  # end part
+
 if in_part "the ship steps (verify dev, promote to staging, the staging bucket)" core; then
 # ---- Ship a spec: dev is verified, the build is promoted to staging, applied and verified, the run ends ----
 sns=e2e-staging

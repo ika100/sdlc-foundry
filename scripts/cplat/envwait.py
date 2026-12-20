@@ -142,6 +142,24 @@ def resolves(image: str) -> str | None:  # tests replace this
     return None
 
 
+HEALTH_ORDER = ("Degraded", "Missing", "Progressing", "Unknown", "Healthy")
+
+
+def _is_cronjob(res: dict) -> bool:
+    return res.get("kind") == "CronJob" and res.get("group") == "batch"
+
+
+def effective_health(status: dict) -> str:
+    """Spec 258: the app's health, except that a CronJob's own health (`Suspended`, or `Degraded` after a failed run) is ignored:
+    the worst health of the app's other resources (a resource without health counts as Healthy). Without a CronJob: the app's own."""
+    res = status.get("resources") or []
+    if not any(_is_cronjob(r) for r in res):
+        return (status.get("health") or {}).get("status") or "?"
+    seen = [(r.get("health") or {}).get("status") or "Healthy" for r in res if not _is_cronjob(r)]
+    unknown = HEALTH_ORDER.index("Unknown")
+    return min(seen, key=lambda h: HEALTH_ORDER.index(h) if h in HEALTH_ORDER else unknown) if seen else "Healthy"
+
+
 def kubectl(args: list[str], context: str | None = None, check: bool = False) -> subprocess.CompletedProcess:  # tests replace this
     cmd = ["kubectl", *(["--context", context] if context else []), *args]
     try:
@@ -395,12 +413,13 @@ def judge(t: Target, st: dict | None, wanted: str, at, ctx: str, pins=None, arch
         return ("reached", "", "") if t.shared else ("behind", f"{t.app}: missing", "missing")
     sync = (st.get("sync") or {}).get("status") or "?"
     health = st.get("health") or {}
-    hstatus = health.get("status") or "?"
+    hstatus = effective_health(st)
     rev = (st.get("sync") or {}).get("revision") or ""
     tag = pins(t, rev) if pins else t.tag
     images: list[str] = []
     if t.component:
         images = list((st.get("summary") or {}).get("images") or []) or (ship.workload_images(ctx, st) if tag else [])
+        images += [i for i in ship.cronjob_images(ctx, st) if i not in images]    # spec 258: the pin in a CronJob's pod template
     line = f"{t.app}: {sync}/{hstatus} at {waits.short(rev)}" + (f", runs {_shown(images, tag)}" if t.component else "")
     if t.shared:                         # #937: another repo may own it, so no revision; never red, never behind (see _addon_pods)
         return "reached", line, "" if hstatus == "Healthy" else f"{sync}/{hstatus}"
