@@ -10,6 +10,7 @@ tasks:
     covers: [AC-260.1, AC-260.2, AC-260.3, AC-260.10, AC-260.14, AC-260.15]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t0
     title: "Site package script: sync also generates the measured data"
     files: [site/package.json]
