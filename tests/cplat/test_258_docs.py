@@ -10,7 +10,7 @@ from pathlib import Path
 from changelog_support import changelog_entry
 
 ROOT = Path(__file__).resolve().parents[2]
-RENDERER = "templates/gitops-app/scripts/render.py"
+RENDERER = "templates/system/scripts/render.py"
 
 
 def text(path: str) -> str:
