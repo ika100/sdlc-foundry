@@ -346,6 +346,55 @@ def test_a_missing_tool_is_a_full_run_too_ac_255_3(tmp_path):  # AC-255.3
     assert r.returncode == 0 and "reuse=false" in out.read_text() and summary.read_text().startswith("full run: ")
 
 
+def slow_decide(tmp_path: Path, delay: int, deadline: str | None):
+    """Run decide with a gh whose first call takes `delay` s; returns (result, outputs, summary, elapsed seconds)."""
+    import time
+
+    fix = world(tmp_path)
+    real = tmp_path / "bin" / "gh"
+    real.rename(tmp_path / "bin" / "gh-real")
+    real.write_text(f'#!/bin/sh\nif [ ! -f "$FIX/slept" ]; then touch "$FIX/slept"; sleep {delay}; fi\nexec "$(dirname "$0")/gh-real" "$@"\n')
+    real.chmod(real.stat().st_mode | stat.S_IEXEC)
+    out, summary = tmp_path / "output", tmp_path / "summary"
+    out.write_text("")
+    summary.write_text("")
+    env = {**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "FIX": str(fix), "GH_TOKEN": "t",
+           "GITHUB_REPOSITORY": REPO, "GITHUB_SHA": SHA, "GITHUB_SERVER_URL": "https://github.example",
+           "IMAGE": f"ghcr.io/{REPO}", "MATRIX": MATRIX, "ATTEST": "true", "GITHUB_OUTPUT": str(out), "GITHUB_STEP_SUMMARY": str(summary)}
+    env.pop("IMAGE_REUSE_DEADLINE_SECONDS", None)
+    if deadline is not None:
+        env["IMAGE_REUSE_DEADLINE_SECONDS"] = deadline
+    start = time.monotonic()
+    r = subprocess.run(["bash", str(SCRIPT), "decide"], env=env, capture_output=True, text=True, timeout=90)
+    elapsed = time.monotonic() - start
+    outputs = Outputs(line.split("=", 1) for line in out.read_text().splitlines() if "=" in line)
+    return r, outputs, summary.read_text(), elapsed
+
+
+def test_a_decision_past_its_deadline_is_a_full_run_returned_in_time_ac_255_3(tmp_path):  # AC-255.3
+    r, out, summary, elapsed = slow_decide(tmp_path, delay=20, deadline="2")
+    assert r.returncode == 0, r.stderr
+    assert out["reuse"] == "false"
+    assert out["reason"] == "the reuse decision took over 2 s"
+    assert summary.splitlines()[0].startswith("full run: the reuse decision took over 2 s")
+    assert "image-reuse: full run: the reuse decision took over 2 s" in r.stdout
+    assert elapsed < 15, f"decide returned after {elapsed:.1f} s, long after its 2 s deadline"
+
+
+@pytest.mark.parametrize("deadline", [None, "0", "-5", "abc", "2.5", ""])
+def test_the_deadline_defaults_to_30_s_and_a_bad_value_falls_back_to_it_ac_255_3(tmp_path, deadline):  # AC-255.3
+    # a 4 s lookup is within 30 s: had the bad value meant "no time" (0, empty) or a short limit, decide would have given up
+    r, out, _summary, elapsed = slow_decide(tmp_path, delay=4, deadline=deadline)
+    assert r.returncode == 0, r.stderr
+    assert out["reuse"] == "true", out
+    assert elapsed >= 4
+
+
+def test_a_decision_within_the_deadline_is_not_cut_short_ac_255_3(tmp_path):  # AC-255.3
+    r, out, _summary, _elapsed = slow_decide(tmp_path, delay=1, deadline="20")
+    assert r.returncode == 0 and out["reuse"] == "true"
+
+
 # ---------------- AC-255.6: the evidence of each reused gate ----------------
 
 def test_the_summary_links_the_pr_run_job_behind_each_gate_ac_255_6(tmp_path):  # AC-255.6
