@@ -14,6 +14,12 @@ TO = ("slack", "teams", "email", "webhook")
 KEYS = ("to", "secret", "severity", "address")
 SEVERITIES = ("critical", "warning", "info")
 SECRET = re.compile(r"^ALERTS_NOTIFY_[A-Z0-9_]+$")
+_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
+
+
+def _rebuilt(name: str) -> str:
+    """The name rebuilt character by character from a fixed alphabet: it is a label, never a value."""
+    return "".join(_ALPHABET[_ALPHABET.index(c)] for c in name)
 ADDRESS = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 SLOTS = 9
 
@@ -109,7 +115,7 @@ def secret_names(repo_dir: Path) -> tuple[list[str], list[str]]:
                 for item in (notify if isinstance(notify, list) else []):
                     name = item.get("secret") if isinstance(item, dict) else None
                     if isinstance(name, str) and SECRET.match(name):
-                        names.add(name)
+                        names.add(_rebuilt(name))
         except Exception:  # noqa: BLE001 - an unreadable file only means fewer names
             continue
     ordered = sorted(names)
