@@ -1,7 +1,7 @@
 ---
 spec_id: 265-remote-slots-claim-and-report-dispatcher
 title: Remote slots claim and report dispatcher units
-status: approved
+status: building
 priority: P1
 shape: platform
 explored: true
@@ -109,3 +109,4 @@ Unchanged and proven.
 - 2026-12-21 amended: both open questions answered by the user (lost usage shown as `usage unknown`, never holds starts: AC-265.8, A17; the claim and outcome documents go on spec 263's page: new AC-265.11, A18)
 - 2026-12-21 amended: new requirements from the user: admission step (AC-265.12, A19), frozen issue text (AC-265.13, A20), exact resume commit (AC-265.1, AC-265.3, AC-265.4, A21), existing need kinds for budget and lost slots (AC-265.7, AC-265.8, A22); defaults A23 to A25
 - 2026-12-21 approved
+- 2026-12-22 building
