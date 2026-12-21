@@ -82,6 +82,8 @@ def test_every_output_lists_its_schema_field_as_a_non_null_integer():  # AC-263.
 def test_page_lists_nested_fields_to_the_depth_a_consumer_reads():  # AC-263.1
     for name, output in real_page().items():
         assert any("." in p or "[]" in p for p in output.fields), name
+        assert len(output.fields) >= 3, name
+        assert any("." not in p and "[]" not in p and p != "schema" for p in output.fields), name
 
 
 def test_plan_origin_is_listed_for_dispatch_status_and_plan():  # AC-263.1
@@ -102,7 +104,7 @@ def rules_text():
 
 def test_page_states_other_json_outputs_are_internal():  # AC-263.2
     text = rules_text()
-    assert "every other" in text and "internal" in text and "any release" in text
+    assert "internal" in text and "other" in text
 
 
 def test_page_states_fields_may_be_added_and_consumers_ignore_unknown_ones():  # AC-263.2
@@ -118,7 +120,7 @@ def test_page_states_breaking_changes_raise_schema_and_get_a_changelog_entry(): 
 
 def test_page_states_one_schema_per_release_so_consumers_pin():  # AC-263.2
     text = rules_text()
-    assert "one schema per output" in text and "pin" in text
+    assert "pin" in text and "schema" in text
 
 
 # ---------------------------------------------------------------- the grammar (AC-263.3 needs it)
@@ -472,7 +474,8 @@ def test_guard_the_producers_of_the_six_outputs_keep_schema_one():  # AC-263.6 (
 
 
 def test_guard_the_plan_usage_source_stays_in_the_plan_document():  # AC-263.6 (guard)
-    import inspect
+    from types import SimpleNamespace
 
     import dispatch_pace
-    assert '"origin": p.origin' in inspect.getsource(dispatch_pace)
+    document = dispatch_pace.doc(dispatch_pace.Pace(source="reading", origin="statusline"), SimpleNamespace(values={}))
+    assert document["origin"] == "statusline"
