@@ -300,7 +300,7 @@ def _escalations(rows: list[dict], texts: dict | None = None) -> list[dict]:
                            **({"issue": issue["number"]} if issue else {}),
                            **({"shape": r["shape"]} if r.get("shape") else {})),
             "since": r.get("ended_at") or r.get("started_at") or "", "reason": reason,
-            "cause": (r.get("escalation") or {}).get("cause"),
+            **({"cause": cause} if (cause := (r.get("escalation") or {}).get("cause")) is not None else {}),
             "command": command, "cwd_repo": (issue.get("repo") if issue else None) or r.get("repo"),
             "consequence": {"branch": f"feature/{spec_id}" if spec_id else None, "pr": pr.get("number"), "deployed": False},
             "way_back": {"text": f"Stopping keeps the branch and{ref}; nothing was deployed."}})

@@ -274,7 +274,7 @@ Each unit gets a `gh` shim and a git credential helper. Both mint a short-lived 
 
 ## Verbs
 
-All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox` take `--json`.
+All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox` take `--json`. The `--json` output of `plan`, `status` and `report` is public: [Public JSON outputs](JSON-OUTPUTS.md) lists its fields and the rules for changing them, and the `inbox` output stays internal.
 
 | Verb | What it does |
 |---|---|

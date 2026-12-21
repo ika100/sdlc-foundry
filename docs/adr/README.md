@@ -161,3 +161,4 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [160](160-every-component-belongs-to-one-system.md) | Every component belongs to exactly one system, recorded in .platform-app.yml; a system repo holds one system; the system repo's template and shape are called system |
 | [161](161-workload-kind-from-keys.md) | A component's workload kind follows from its keys (schedule makes a CronJob), never from a type |
 | [163](163-headless-sessions-stream-json.md) | Headless claude sessions run with --output-format stream-json --verbose; cplat renders the result event back to today's text log and reads rate-limit events on the side |
+| [165](165-public-json-outputs.md) | Six cplat --json outputs are public; docs/JSON-OUTPUTS.md is their schema, checked against the outputs and against the latest release's page |

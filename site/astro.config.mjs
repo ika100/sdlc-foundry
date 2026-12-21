@@ -134,6 +134,7 @@ export default defineConfig({
             { label: 'Shapes', slug: 'reference/shapes' },
             { label: 'Configuration', slug: 'reference/configuration' },
             { label: 'The cplat CLI', slug: 'reference/cplat' },
+            { label: 'Public JSON outputs', slug: 'reference/json-outputs' },
             { label: 'Glossary', slug: 'reference/glossary' },
             { label: 'Changelog', slug: 'reference/changelog' },
           ],
