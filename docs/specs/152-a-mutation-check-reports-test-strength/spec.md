@@ -38,4 +38,4 @@ As someone reading a build's verification, I want to see how many small faults i
 - 2026-11-07 created from the strategy after journey 5 (item B3, "mutation check on the acceptance tests"); approved with the recommended answers, as the user asked for this round.
 - 2026-11-07 building
 - 2026-11-07 done
-- 2026-12-21 AC-152.3 superseded by AC-267.3 (platform shape checked, survivors get one tighten round)
+- 2026-12-21 AC-152.3 superseded by AC-267.3 (the build's report also covers shape platform, which is no longer skipped)
