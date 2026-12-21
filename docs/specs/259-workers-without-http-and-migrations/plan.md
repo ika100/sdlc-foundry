@@ -45,6 +45,7 @@ tasks:
     covers: [AC-259.5, AC-259.7, AC-259.9]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t6
     title: Ship and promotion waits end red on a failed migration; prod PR names the command
     files: [scripts/cplat/envwait.py, scripts/cplat/ship.py, scripts/cplat/promote.py, tests/cplat/test_waits_migration_unit.py]
