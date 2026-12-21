@@ -17,6 +17,7 @@ tasks:
     covers: [AC-262.1, AC-262.3]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: "Pace names the reading's origin and lets one unit run until the first reading"
     files: [scripts/cplat/dispatch_pace.py, scripts/cplat/dispatch_gate.py, scripts/cplat/dispatch_cycle.py, scripts/cplat/dispatch_view.py, tests/cplat/test_210_pace.py, tests/cplat/test_210_pace_module.py]
@@ -37,12 +38,14 @@ tasks:
     covers: [AC-262.6]
     parallel_safe: true
     depends_on: [t4]
+    done: true
   - id: t6
     title: "Unattended operation guide and changelog fragment"
     files: [docs/dispatch.md, docs/changelog.d/262-the-dispatcher-runs-unattended-on-a.added.md]
     covers: [AC-262.6, AC-262.7]
     parallel_safe: true
     depends_on: [t4]
+    done: true
 human_steps:
   - "AC-262.7: on the release candidate, ship one real unit with cplat dispatch start from a Linux container without a terminal, on a subscription, with CLAUDE_CODE_OAUTH_TOKEN and GH_TOKEN only from the environment (cplat platform doctor --unattended green first); add the row to docs/PERFORMANCE.md: date, Claude Code version, headless reading recorded (yes/no, from cplat dispatch plan --json plan.origin), pull request, duration, outcome"
 ---
