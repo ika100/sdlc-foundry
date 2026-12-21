@@ -985,16 +985,32 @@ def close_stale(repo: Path, slug: str, number: int, evidence: str, why: str) -> 
 
 
 def cleanup(repo: Path, slug: str, read_at: str) -> list[str]:
-    """Remove the worktree (and the local branch) of each done unit that ended before the snapshot read at `read_at`: from then on the
-    snapshot shows the merge. Its tokens are booked first. A filler `task` keeps its worktree: its output files are its result."""
+    """Remove the worktree (and the local branch) of each ended unit whose work is on `main` (#1584): a done unit that ended before the
+    snapshot read at `read_at` (from then on the snapshot shows the merge), and an escalated or stuck unit whose branch is merged. Its
+    tokens are booked first. The worktree is removed without `--force`: one with uncommitted changes stays and is named in the report.
+    A filler `task` keeps its worktree: its output files are its result."""
     repo = Path(repo)
-    gone = [u for u in ds.all_units(slug)
-            if u.get("status") == "done" and u.get("kind") != "task" and str(u.get("ended_at") or "9") <= read_at]
+    gone = []
+    for u in ds.all_units(slug):
+        if u.get("kind") == "task" or not u.get("worktree"):
+            continue
+        if u.get("status") == "done":
+            if str(u.get("ended_at") or "9") <= read_at:
+                gone.append(u)
+        elif u.get("status") in ("escalated", "stuck") and u.get("branch") and not alive(u.get("pid")):
+            pr = unit_pr(repo, u["branch"])
+            ref = f"refs/heads/{u['branch']}"
+            if pr and pr.get("state") == "MERGED" and _ref_exists(repo, ref) and git(["rev-parse", ref], cwd=repo, check=False) == pr.get("headRefOid"):
+                gone.append(u)
     if not gone:
         return []
     _book(slug)
+    out = []
     for u in gone:
-        git(["worktree", "remove", "--force", str(u["worktree"])], cwd=repo, check=False)
+        res = core.run(["git", "worktree", "remove", str(u["worktree"])], cwd=repo, check=False)
+        if res.returncode != 0 and Path(u["worktree"]).exists():
+            out.append(f"kept {u['unit']}: its worktree {u['worktree']} has uncommitted changes")
+            continue
         if u.get("branch"):
             git(["branch", "-D", u["branch"]], cwd=repo, check=False)
-    return []
+    return out
