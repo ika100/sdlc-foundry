@@ -1,7 +1,7 @@
 ---
 spec_id: 267-a-build-acts-on-mutation-survivors
 title: The mutation check runs on platform code too
-status: building
+status: done
 priority: P1
 shape: platform
 ---
@@ -63,3 +63,4 @@ As the person deciding whether builds should act on survivors, I want each platf
 - 2026-12-21 amended (user: measurement first): retitled; AC-267.4 to AC-267.7 withdrawn, AC-267.3 reduced to report only; A1–A3, A5–A8 struck; A9 added; tighten round made a non-goal
 - 2026-12-21 approved
 - 2026-12-21 building
+- 2026-12-21 done
