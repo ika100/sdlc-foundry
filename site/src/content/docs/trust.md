@@ -9,7 +9,8 @@ This page is for a reviewer who decides whether to let this platform near a real
 
 - **A [spec](/sdlc-foundry/reference/glossary/#spec).** Nothing is built until a person approves it. See [Reviewing a spec](/sdlc-foundry/guides/reviewing-a-spec/).
 - **A change to an [environment](/sdlc-foundry/reference/glossary/#environment).** Promotion and composition arrive as pull requests with the generated diff. How much a person must approve per environment is set in [Autonomy per environment](/sdlc-foundry/guides/autonomy/).
-- **Anything that leaves your machine.** The commands show a draft and ask first, for example before an issue is filed.- **A merge, where you have not allowed it.** Merging on its own is opt-in and is explained in [Merging on its own](/sdlc-foundry/guides/auto-merge/).
+- **Anything that leaves your machine.** The commands show a draft and ask first, for example before an issue is filed.
+- **A merge, where you have not allowed it.** Merging on its own is opt-in and is explained in [Merging on its own](/sdlc-foundry/guides/auto-merge/).
 
 ## What the platform never does
 
