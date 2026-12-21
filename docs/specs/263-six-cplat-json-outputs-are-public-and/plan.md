@@ -24,6 +24,7 @@ tasks:
     covers: [AC-263.1, AC-263.2, AC-263.3, AC-263.4, AC-263.6]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
   - id: t4
     title: House rule json-schema in pr-check and cplat pr open
     files: [scripts/cplat/house_rules.py]
