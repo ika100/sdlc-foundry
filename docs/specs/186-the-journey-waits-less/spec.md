@@ -86,3 +86,4 @@ The release reuses the tagged commit's green CI.
 - 2026-11-12 done
 - 2026-11-23 amended: an attended system ship asks a held repo's question at once while the other repos keep running, and resumes the repo on the answer; unattended runs keep A3 (AC-186.12, A3; user decision on #986)
 - 2026-12-15 AC-186.6 superseded by AC-255.1 (spec 255: same-repository PRs push the image by digest for main's reuse)
+- 2026-12-21 approved: the strike of AC-186.6 as superseded by AC-255.1, approved by the person on 2026-12-21 (stop of spec-255.10)

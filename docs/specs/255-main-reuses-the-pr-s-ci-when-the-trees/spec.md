@@ -100,3 +100,4 @@ None. Decided by the user on 2026-12-14, as suggested: Q1 private repos without 
 - 2026-12-20 done
 - 2026-12-21 answer to the stop of spec-255.10 approved by the user: "yes: approved by the person 2026-12-21 (AC-255.7 amended, AC-255.12 added, as decided 2026-12-19/20); record them through the amend flow"
 - 2026-12-21 answer to the stop of spec-255.10 approved by the user: "yes: approved by the person 2026-12-21; strike AC-186.6 as superseded by AC-255.1"
+- 2026-12-21 approved: AC-255.7 amended and AC-255.12 added, as decided by the person on 2026-12-19/20 and approved on 2026-12-21 (stop of spec-255.10)
