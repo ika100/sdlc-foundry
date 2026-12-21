@@ -133,6 +133,7 @@ Proposed, awaiting the user.
   merged on green CI (other option: one PR; affects all criteria).
 - **A6** The full performance record stays published under For maintainers; Proof links to it (other option: unpublish
   the record; affects AC-260.6).
+- Decided by the user (2026-12-21, stop of spec-260.1): How should DOMAIN-MODEL.md meet the page-length rule: split resource-type and scaling sections into a new page and repoint the pinned tests, exempt DOMAIN-MODEL.md in docprose.py, or cut unpinned prose? Answer: "approved by the person 2026-12-21: split. Move the resource-type and scaling sections of docs/DOMAIN-MODEL.md to a new reference page (e.g. docs/RESOURCES.md, linked from DOMAIN-MODEL and the site sidebar) and repoint the pinned tests (test_cache_118_cmds, test_broker_119_cmds, test_bucket_116_cmds, test_scale_120_cmds, test_upgrade_121_ops, test_backup_117_cmds) to the new page: location only, the checked content stays. Record those test changes with the person's approval. CLUSTERS.md via the planned split."
 
 ## Notes for the architect
 
@@ -154,3 +155,4 @@ Proposed, awaiting the user.
 - 2026-12-19 amended: open questions answered by the user (Watch a real run may move in the sidebar; performance record links stay; single-maintainer, non-commercial stated)
 - 2026-12-19 approved
 - 2026-12-20 building
+- 2026-12-21 answer to the stop of spec-260.1 approved by the user: "approved by the person 2026-12-21: split. Move the resource-type and scaling sections of docs/DOMAIN-MODEL.md to a new reference page (e.g. docs/RESOURCES.md, linked from DOMAIN-MODEL and the site sidebar) and repoint the pinned tests (test_cache_118_cmds, test_broker_119_cmds, test_bucket_116_cmds, test_scale_120_cmds, test_upgrade_121_ops, test_backup_117_cmds) to the new page: location only, the checked content stays. Record those test changes with the person's approval. CLUSTERS.md via the planned split."
