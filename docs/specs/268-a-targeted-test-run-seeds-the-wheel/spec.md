@@ -1,7 +1,7 @@
 ---
 spec_id: 268-a-targeted-test-run-seeds-the-wheel
 title: A targeted test run seeds the wheel cache only when needed
-status: draft
+status: approved
 priority: P1
 shape: platform
 ---
@@ -62,3 +62,4 @@ none
 
 - 2026-12-21 created
 - 2026-12-21 priority P1 proposed: P1: normal bug or feature
+- 2026-12-21 approved
