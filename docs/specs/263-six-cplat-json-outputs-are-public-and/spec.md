@@ -1,7 +1,7 @@
 ---
 spec_id: 263-six-cplat-json-outputs-are-public-and
 title: Six cplat JSON outputs are public and stable
-status: draft
+status: approved
 priority: P1
 shape: platform
 explored: true
@@ -69,3 +69,4 @@ Words used below. The **six outputs** are `cplat next --json`, `cplat needs --js
 - 2026-12-21 created
 - 2026-12-21 priority P1 proposed: P1: normal bug or feature
 - 2026-12-21 amended: open question answered by the user (the run report is `cplat runs --json`; `cplat platform runs report --json` stays internal)
+- 2026-12-21 approved
