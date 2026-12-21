@@ -10,6 +10,7 @@ tasks:
     covers: [AC-263.3, AC-263.4, AC-263.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Fixture documents of the six outputs
     files: [tests/cplat/support_json_outputs.py]
