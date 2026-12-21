@@ -117,6 +117,7 @@ Proposed, awaiting the user.
 - **A7** The step runs after verification so that it documents what was built, and the reviewer checks it in a second
   short pass (other option: before verification; affects AC-261.6, AC-261.9).
 - Decided by the user (2026-12-21, stop of spec-261.1): Apply the proposed change to tests/cplat/test_261_registry_prompts.py line 125: the key "cplat component build docs" cannot resolve (promptrefs keys are noun and verb) and the literal is a sentence pin; new line: assert structure.points_to(BUILD_DOCS, "cplat component build") and "cplat component build docs <id> --start" in text(BUILD_DOCS)  # interface: the command line the step runs Answer: "yes: approved by the person 2026-12-21; apply the proposed line 125 change as a deferred approval"
+- Decided by the user (2026-12-21, stop of spec-261.2): t8 blocked: build benchmark ran the installed component 1.36.0 (no docs step), so no docs_step in the record; fix is in scripts/cplat/runs_bench.py (outside t8 files), then rerun the benchmark, rebaseline and mark t8 done Answer: "You may fix scripts/cplat/runs_bench.py (outside t8's files) so the build benchmark runs the branch's component plugin instead of the installed 1.36.0. Then rerun the benchmark, rebaseline and mark t8 done."
 
 ## Notes for the architect
 
@@ -150,3 +151,4 @@ Proposed, awaiting the user.
 - 2026-12-19 approved
 - 2026-12-20 building
 - 2026-12-21 answer to the stop of spec-261.1 approved by the user: "yes: approved by the person 2026-12-21; apply the proposed line 125 change as a deferred approval"
+- 2026-12-21 answer to the stop of spec-261.2 approved by the user: "You may fix scripts/cplat/runs_bench.py (outside t8's files) so the build benchmark runs the branch's component plugin instead of the installed 1.36.0. Then rerun the benchmark, rebaseline and mark t8 done."
