@@ -10,6 +10,7 @@ tasks:
     covers: [AC-268.1, AC-268.2, AC-268.3, AC-268.4, AC-268.5, AC-268.6, AC-268.7]
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 # Plan — 268 A targeted test run seeds the wheel cache only when needed
