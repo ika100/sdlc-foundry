@@ -44,6 +44,10 @@ With `--dry-run` the preview lists one `REFUSED:` line per limiting spec and the
 
 The usual way out is to widen the spec with `/system:spec --amend` after the work that lifts the limit has shipped. To promote anyway, a person passes `--accept-environment-limit "<reason>"` (a sentence of 3 or more words); the output and the pull request record `environment limit accepted: <spec> (<environments>): <reason>`. Only a person decides this: an unattended run stops and asks instead.
 
+## Migrations in a promotion
+
+A component with `migrate` runs its migration command before the new version starts, in every environment, production included. The production pull request names the command. A failed migration fails the sync and the old version keeps running; the ship wait ends red and `/system:status` shows `migration failed`. Because a rollback does not undo a migration, a migration must run in a transaction or be safe to run again, and must stay compatible with the version before. See the [domain model guide](/sdlc-foundry/guides/domain-model/) for the rules.
+
 ## What you get
 
 - A pull request per move with the exact tag in the diff; ArgoCD rolls the environment after you merge.

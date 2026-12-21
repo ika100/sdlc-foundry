@@ -150,7 +150,7 @@ resources:
 |---|---|
 | top level | `system`, `owner` (required, non-empty), `environments`, `components`, `apis`, `resources`, `gateway`, `secretStore`, `registries`, `autonomy` (only `paused`) |
 | `environments.<env>` | `host`, `url`, `policy`, `promote`, `observability`, `operators`, `backup`, `autonomy`, `cluster` |
-| service or website component | `type`, `lang`, `repo`, `image`, `port`, `probes`, `user`, `volumes`, `env`, `secretRefs`, `secrets`, `replicas`, `resources`, `expose`, `metrics`, `provides`, `consumes`, `uses`, `instances`, `scale`, `schedule`, `command` |
+| service or website component | `type`, `lang`, `repo`, `image`, `port` (a number or `none`), `probes` (`liveness` and `readiness`, or `exec`), `migrate`, `user`, `volumes`, `env`, `secretRefs`, `secrets`, `replicas`, `resources`, `expose`, `metrics`, `provides`, `consumes`, `uses`, `instances`, `scale`, `schedule`, `command` |
 | external component | `type`, `lang`, `repo`, `image`, `external`, `provides`, `consumes`, `instances` (an instance sets only `promote` and `autonomy`) |
 | library component | `type`, `lang`, `repo`, `provides`, `consumes` |
 | `components.<c>.instances.<env>` | `replicas`, `resources`, `env`, `promote`, `secrets`, `autonomy` (only `max`), `scale`, `schedule`, `suspend` |
@@ -340,6 +340,42 @@ components:
 - A scheduled component has no URL, so smoke prints `<component>: no URL (scheduled), smoke skipped`. The skip counts as not run and is never evidence, but nothing failed, so `cplat instance verify` exits 0.
 - A deploy is judged by the pin in the CronJob's pod template, not by the last run: a failing or suspended job does not keep the application red.
 - A one-off run of a scheduled component is not offered.
+
+### Workers without HTTP
+
+A service component with `port: none` is a worker: it consumes a queue, polls or runs a loop, and serves no HTTP. It stays a Deployment (one workload kind, as before) and only leaves out what HTTP needs: the `PORT` variable, the container port, the HTTP probes, the Service and the route. Everything else is as for any component. That is the pinned image, `env`, secrets, `resources`, `volumes`, the variables of the resources it `uses`, the events APIs it `consumes`, `replicas` and `scale`. `port` stays required, so a forgotten port is still an error.
+
+<!-- sample: illustration -->
+```yaml
+components:
+  order-worker:
+    repo: org/order-worker
+    image: ghcr.io/org/order-worker
+    port: none                                   # a worker: no HTTP
+    probes: {exec: [python, -m, worker.alive]}   # optional: a command that exits 0 while the worker is healthy
+    migrate: [alembic, upgrade, head]            # optional: runs before each rollout (see below)
+    uses: [orders-db]
+    consumes: [order-events]
+```
+
+- `probes.exec` is a list of arguments, never a shell string. It becomes the liveness, readiness and startup probe of the container. Without `probes`, a worker has no probes and Kubernetes restarts it only when the process exits.
+- Render refuses `port: none` together with a `website` type, `expose`, `metrics`, `probes.liveness` or `probes.readiness`. It also refuses a provided `openapi`, `grpc` or `graphql` API; a worker may provide an events API. `probes.exec` needs `port: none`: with a port, use `liveness` and `readiness`. Each refusal is one line naming the component and the key.
+- A worker has no URL, so smoke prints `<component>: no URL (worker), smoke skipped`. The skip counts as not run and is never evidence, but nothing failed, so `cplat instance verify` exits 0.
+- `/system:status` shows a worker like any other component, with its replicas.
+
+### Migrations before rollout
+
+A service component with `migrate: [<arg>, ...]` runs that command to completion before each new version starts, usually the database migration. It renders one Job per instance, `<component>-migrate`, as an Argo CD Sync hook in wave 1; the component's Deployment moves to wave 2. Argo CD applies the wave 0 objects (secrets, Service, route, autoscaler), runs the Job and waits for it, and only then applies the Deployment.
+
+- The Job runs the component's image with its `env`, secrets and the variables of the resources it `uses`, such as `DATABASE_URL`. It has no ports or probes. `migrate` is a list of arguments that replaces the image's entrypoint, never a shell string. It does not retry (`backoffLimit: 0`) and is stopped after 600 seconds.
+- A failed migration fails the sync before the Deployment is touched, so the old version keeps running. The failed Job and its pod stay until the next sync, so `kubectl logs job/<component>-migrate -n <namespace>` shows why. A ship or promotion wait ends red at the first failed migration and prints that command, and `/system:status` shows `migration failed (<component>-migrate)`.
+- It runs on every sync of the component in every environment, production included. The pull request that promotes to production names the command (`<component> runs <command> before its new version starts (migration)`).
+- `migrate` needs a database resource in `uses`; render refuses it without one, on a `schedule`, an external or a library component, and with a value that is not a non-empty list of strings.
+- Three rules for the migrations themselves, because the platform does not guard against a half-applied one:
+  - A migration runs in a transaction or is safe to run again. The Job runs again on the next sync, and Argo CD may repeat it.
+  - A migration stays compatible with the version before, because the old version keeps running while it runs and after a failure.
+  - A rollback does not undo a migration. `/instance:rollback` pins the previous image and never downgrades the schema, so the previous version must work with the newer schema.
+- The Python template, with `needs_migrations`, puts `migrations/` and `alembic.ini` in the image. Its CI runs `alembic upgrade head` against PostgreSQL on every build. `/component:add` writes `migrate: [alembic, upgrade, head]` when the component uses a database. `/component:set --migrate "<arg> …"` sets the command for any component and `--migrate off` removes it.
 
 ### Upgrading a resource
 

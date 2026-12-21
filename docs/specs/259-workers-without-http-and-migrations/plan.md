@@ -38,6 +38,7 @@ tasks:
     covers: [AC-259.10]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t5
     title: Render the migration Job (migrate validation, migrate_job, Deployment wave 2)
     files: [templates/gitops-app/scripts/render.py, templates/cluster-gitops/scripts/system_render.py, tests/cplat/test_render_migrate_unit.py]

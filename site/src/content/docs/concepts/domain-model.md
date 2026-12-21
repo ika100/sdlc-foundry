@@ -82,6 +82,14 @@ resources:
 
 A component with `schedule: "0 3 * * *"` (five cron fields, UTC) renders a CronJob instead of a Deployment, from the same pod definition, with an optional `command` list. An instance can set its own `schedule` or `suspend: true`; removing `suspend` resumes the job. `/system:status` shows the last run, its result and whether the job is suspended. Smoke skips a scheduled component because it has no URL. See the [domain model guide](/sdlc-foundry/guides/domain-model/) for the rules.
 
+## Workers without HTTP
+
+A component with `port: none` is a worker: a Deployment without `PORT`, ports, HTTP probes, Service or route. It can declare `probes: {exec: [<arg>, ...]}`; without probes it is restarted only when the process exits. Smoke skips a worker because it has no URL. See the [domain model guide](/sdlc-foundry/guides/domain-model/) for the refused combinations.
+
+## Migrations before rollout
+
+A component with `migrate: [alembic, upgrade, head]` (a list of arguments, and a database in `uses`) renders a Job that Argo CD runs before the new Deployment starts, on every sync and in every environment. A failed migration fails the sync and the old version keeps running. A migration must run in a transaction or be safe to run again, and must stay compatible with the version before, because a rollback does not undo it. See the [domain model guide](/sdlc-foundry/guides/domain-model/) for the rules.
+
 ## Upgrading a resource
 
 A database, cache or broker has a `version`. An instance can carry its own under `instances.<env>.version`. `/resource:upgrade <name> --to <major> [--env <env>]` moves one environment per pull request, dev first and prod by hand, and each step is verified before the next follows. See the [upgrade guide](/sdlc-foundry/guides/upgrades/) (UPGRADES.md).
