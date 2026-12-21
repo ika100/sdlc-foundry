@@ -92,7 +92,7 @@ def test_a_recorded_event_is_a_reading_the_next_plan_uses_ac_262_1(world):  # AC
 def test_an_event_with_one_window_leaves_the_other_windows_last_reading_ac_262_1(world):  # AC-262.1
     import usage_headless
     at = world.now - 10 * M
-    put_readings(world, five=window(reading(at, 10, world.now + 2 * 3600)), seven=window(reading(at, 30, world.now + 3 * 86400)))
+    put_readings(world, five=window(reading(at, 10, world.now + dt.timedelta(hours=2))), seven=window(reading(at, 30, world.now + dt.timedelta(days=3))))
     before = _readings(world)["seven_day"]
     assert usage_headless.record_event(event(five=(0.5, NOW + H5)), NOW) is True
     after = _readings(world)
