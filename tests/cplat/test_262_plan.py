@@ -134,6 +134,7 @@ def test_with_no_reading_one_unit_is_ready_and_the_others_wait_for_the_first_rea
         out = world.run(cmd).out
         assert out.count(f"held: {FIRST_HELD}") == 2, out
     assert FIRST_TEXT in world.run("plan").out.splitlines()
+    assert FIRST_TEXT in world.run("status").out.splitlines()
     assert world.run("status", "--json").json()["plan"]["first_reading"] is True
 
 
