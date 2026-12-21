@@ -1,7 +1,7 @@
 ---
 spec_id: 260-client-facing-docs-site-structure
 title: Client-facing docs site structure
-status: building
+status: done
 priority: P1
 shape: platform
 ---
@@ -160,3 +160,4 @@ Proposed, awaiting the user.
 - 2026-12-21 answer to the stop of spec-260.1 approved by the user: "approved by the person 2026-12-21: split. Move the resource-type and scaling sections of docs/DOMAIN-MODEL.md to a new reference page (e.g. docs/RESOURCES.md, linked from DOMAIN-MODEL and the site sidebar) and repoint the pinned tests (test_cache_118_cmds, test_broker_119_cmds, test_bucket_116_cmds, test_scale_120_cmds, test_upgrade_121_ops, test_backup_117_cmds) to the new page: location only, the checked content stays. Record those test changes with the person's approval. CLUSTERS.md via the planned split."
 - 2026-12-21 answer to the stop of spec-260.2 approved by the user: "In tests/cplat/test_260_docs_structure.py you may change the test harness only: add the two fake_prelude stubs and give the dist fixture guides/user-journey. Do not change any assertion line. If an assertion itself is wrong, stop again and name the line and why."
 - 2026-12-21 answer to the stop of spec-260.3 approved by the user: "Yes, approve and apply the change to tests/cplat/test_260_docs_structure.py: import with_prelude from waiting and wrap the two uv stubs with it, and in test_check_dist_fails_a_recorded_url_that_is_missing_ac_260_3 delete guides/user-journey/index.html from the dist fixture before calling check_dist. No assert statement changes. Approved by the user on 2026-12-21; record it as a deferred approval."
+- 2026-12-21 done

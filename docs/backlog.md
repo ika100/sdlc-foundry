@@ -19,7 +19,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [255-main-reuses-the-pr-s-ci-when-the-trees](specs/255-main-reuses-the-pr-s-ci-when-the-trees/spec.md) — Main reuses the PR's CI when the trees match | P1 | approved | 11 |  |
 | [257-alerts-notify-slack-teams-e-mail-or-a](specs/257-alerts-notify-slack-teams-e-mail-or-a/spec.md) — Alerts notify Slack, Teams, e-mail or a webhook | P1 | approved | 9 |  |
 | [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | approved | 10 |  |
-| [260-client-facing-docs-site-structure](specs/260-client-facing-docs-site-structure/spec.md) — Client-facing docs site structure | P1 | approved | 15 |  |
 | [261-generated-repos-get-a-docs-step](specs/261-generated-repos-get-a-docs-step/spec.md) — Generated repos get a docs step | P1 | approved | 14 |  |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 7 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
@@ -242,6 +241,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [254-approve-and-ship-overlaps-the-spec](specs/254-approve-and-ship-overlaps-the-spec/spec.md) — Approve and ship overlaps the spec landing | P1 | done | 14 |  |
 | [256-roll-back-a-component-in-one-environment](specs/256-roll-back-a-component-in-one-environment/spec.md) — Roll back a component in one environment | P1 | done | 8 |  |
 | [258-a-component-runs-on-a-schedule-as-a](specs/258-a-component-runs-on-a-schedule-as-a/spec.md) — A component runs on a schedule as a CronJob | P1 | done | 9 |  |
+| [260-client-facing-docs-site-structure](specs/260-client-facing-docs-site-structure/spec.md) — Client-facing docs site structure | P1 | done | 15 |  |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |
 | [036-plans-are-approved-before-they-are-built](specs/036-plans-are-approved-before-they-are-built/spec.md) — Plans are approved before they are built | P2 | superseded | 4 |  |
