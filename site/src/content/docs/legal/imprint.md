@@ -22,7 +22,7 @@ Wir sind nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor e
 
 ## Haftung für Links
 
-Diese Seiten verlinken auf Inhalte Dritter, etwa auf GitHub. Für deren Inhalte sind allein deren Betreiber verantwortlich. Wird uns eine Rechtsverletzung bekannt, entfernen wir den Link umgehend.
+Diese Seiten verlinken auf Inhalte Dritter, etwa auf GitHub und auf die Website von Castline. Für deren Inhalte sind allein deren Betreiber verantwortlich. Wird uns eine Rechtsverletzung bekannt, entfernen wir den Link umgehend.
 
 ---
 

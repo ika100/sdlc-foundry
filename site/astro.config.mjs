@@ -35,7 +35,8 @@ export default defineConfig({
       },
       // pages written for the site link to their source; pages copied from docs/ set editUrl: false
       editLink: { baseUrl: 'https://github.com/ika100/sdlc-foundry/edit/main/site/' },
-      components: { Footer: './src/components/Footer.astro' },
+      // the header links the sibling site (Castline, which runs sdlc-foundry on a server) at top level
+      components: { Footer: './src/components/Footer.astro', SocialIcons: './src/components/SocialIcons.astro' },
       lastUpdated: false,
       pagination: true,
       head: [
