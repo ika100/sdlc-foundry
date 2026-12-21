@@ -31,6 +31,7 @@ tasks:
     covers: [AC-263.5]
     parallel_safe: true
     depends_on: [t1]
+    done: true
 ---
 
 ## t1 — json_outputs module (parse the page, check a document, compare pages, baseline, house-rule problems)
