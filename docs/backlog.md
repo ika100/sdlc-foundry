@@ -242,6 +242,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [254-approve-and-ship-overlaps-the-spec](specs/254-approve-and-ship-overlaps-the-spec/spec.md) — Approve and ship overlaps the spec landing | P1 | done | 14 |  |
 | [256-roll-back-a-component-in-one-environment](specs/256-roll-back-a-component-in-one-environment/spec.md) — Roll back a component in one environment | P1 | done | 8 |  |
 | [258-a-component-runs-on-a-schedule-as-a](specs/258-a-component-runs-on-a-schedule-as-a/spec.md) — A component runs on a schedule as a CronJob | P1 | done | 9 |  |
+| [262-the-dispatcher-runs-unattended-on-a](specs/262-the-dispatcher-runs-unattended-on-a/spec.md) — The dispatcher runs unattended without a session | P1 | done | 8 |  |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |
 | [036-plans-are-approved-before-they-are-built](specs/036-plans-are-approved-before-they-are-built/spec.md) — Plans are approved before they are built | P2 | superseded | 4 |  |
