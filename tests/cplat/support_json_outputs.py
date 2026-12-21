@@ -284,6 +284,9 @@ def _needs_docs(tmp_path: Path, mp) -> list[dict]:
         w.stuck()
         w.budget()
         escalate(w.slug, "005-cart")
+        bare = runs.start("ship", repo=w.slug, spec="006-bare")     # escalated, the run row has no escalation: no `cause`
+        runs.phase(bare, "build")
+        runs.finish(bare, "escalated")
         docs.append(needs.collect(w.repo, None, 90))
     return docs
 
