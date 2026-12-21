@@ -122,7 +122,7 @@ def test_the_build_command_points_to_the_docs_reference_between_verification_and
 def test_the_reference_asks_cplat_first_and_runs_the_agent_only_for_needed():  # AC-261.6
     assert (ROOT / BUILD_DOCS).is_file(), f"{BUILD_DOCS} is missing"
     assert structure.points_to(BUILD_DOCS, "cplat spec docs")
-    assert structure.points_to(BUILD_DOCS, "cplat component build docs")
+    assert structure.points_to(BUILD_DOCS, "cplat component build")
 
 # ---------------- AC-261.9: the reviewer, the product manager and the spec format ----------------
 

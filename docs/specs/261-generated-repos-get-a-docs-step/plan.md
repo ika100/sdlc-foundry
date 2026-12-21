@@ -52,6 +52,7 @@ tasks:
     covers: [AC-261.6, AC-261.9, AC-261.11]
     parallel_safe: true
     depends_on: [t1, t2, t3]
+    done: true
   - id: t7
     title: "docs_step in benchmark and journey records, and the kill check"
     files: [scripts/cplat/runs_bench.py, scripts/cplat/journey_measure.py]
