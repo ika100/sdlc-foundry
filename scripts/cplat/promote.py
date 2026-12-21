@@ -506,6 +506,8 @@ def main(argv: list[str]) -> int:
             body += "\n\n" + "\n".join(limit_lines)
         if accepted:
             body += "\n\n" + accepted
+        if to == "prod" and (migrating := [c for c in m.components if c.name in dict(plan) and c.migrate]):
+            body += "\n\n" + "\n".join(f"- {c.name} runs `{' '.join(c.migrate)}` before its new version starts (migration)" for c in migrating)
         if summaries:
             body += evidence_section(summaries)
         url = gitops.open_pr(repo, f"promote/{gitops.slug('-'.join(n for n, _ in plan))}-{to}", title, body)
