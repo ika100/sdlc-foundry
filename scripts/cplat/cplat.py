@@ -61,7 +61,7 @@ Plumbing keeps its name:
   cplat adr add <slug> --decision "<one line>" [--offline]   the next ADR from the template and its index row
   cplat explore context "<topic>" [--json]   read-only context for /component:explore and /system:explore
   cplat pr wait|open…   wait <number|url> [-R owner/repo] [--merge]: CI watch; open --title T: commit -s, push, PR in one step
-  cplat dispatch start|plan|status|wait|report|inbox|pause|resume|slots|prioritize|skip ...   run the backlog in slots (spec 167)
+  cplat dispatch start|plan|status|wait|report|inbox|pause|resume|slots|prioritize|skip|hold ...   run the backlog in slots (spec 167)
   cplat quiet [--raw] <script> | test-fast [--repeat N] -- <test args>  run it with output in a log: one line on success, the failure summary and log path on failure (--raw: the tail)
   cplat validate plan|run|final [--base REF] [--full] [--risk low|medium|high]   change-aware validation of the inner loop
   cplat waits handover [--repo-dir DIR]   the result of the waits a headless session left running (spec 202)

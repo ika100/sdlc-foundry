@@ -11,6 +11,7 @@
   cplat dispatch setup (--show [--json] | --tokens-per-day N)   the policy file from the 7-day hint, landed by a pull request
   cplat dispatch answer <item> --answer TEXT [--question K]   the answer to a stopped unit, written into its spec or issue
   cplat dispatch pause [--drain] | resume [<item>] | slots <N> | prioritize <item> | skip <item> --reason <text>
+  cplat dispatch hold <item> (--reason <text> | --clear)   a caller hold: notifies the owner, needs no policy file (spec 264)
 
   cplat dispatch sensor install | remove         record the plan's two usage windows from every interactive session (spec 210)
 
@@ -30,6 +31,7 @@ from pathlib import Path
 import dispatch_answer
 import dispatch_budget
 import dispatch_cycle
+import dispatch_hold
 import dispatch_items
 import dispatch_platform
 import dispatch_policy
@@ -48,7 +50,7 @@ RESTART_WAIT = 300.0       # the same after a requirements change: uv first buil
 TICK = 5.0                # seconds between looks at the units
 CYCLE_EVERY = 60.0         # a cycle at least this often
 SNAPSHOT_AGE = 300         # the loop reads GitHub again when its snapshot is older than this
-INBOX_KINDS = ("approve", "answer", "escalation", "triage", "budget", "stuck")
+INBOX_KINDS = ("approve", "answer", "escalation", "triage", "budget", "stuck", "hold")
 
 sleep = time.sleep         # seams for tests
 clock = time.monotonic
@@ -343,6 +345,7 @@ def _resume(repo: Path, item: str | None) -> int:
     slug = ds.slug_of(repo)
     if item:
         found = dispatch_items.resolve(repo, slug, item)
+        dispatch_hold.clear(repo, slug, found.key)
         ds.resume_item(slug, found.key)
         removed, kept = _lift_label(repo, slug, found.key)
         if kept:
@@ -423,6 +426,18 @@ def _skip(repo: Path, item: str, reason: str) -> int:
     return 0
 
 
+def _hold(repo: Path, item: str, reason: str | None, clear: bool) -> int:
+    """A caller hold (spec 264): reads no policy file, so it works in any platform repo."""
+    if clear:
+        key, _spec = dispatch_hold.validate(repo, item, None)
+        lines = dispatch_hold.clear(repo, ds.slug_of(repo), key)
+    else:
+        lines = dispatch_hold.raise_hold(repo, item, reason or "")
+    for line in lines:
+        _out(line)
+    return 0
+
+
 def _sensor(action: str) -> int:
     _out(dispatch_sensor.install() if action == "install" else dispatch_sensor.remove())
     return 0
@@ -478,6 +493,11 @@ def build_parser() -> argparse.ArgumentParser:
     s = verb("skip", "hold an item until `resume <item>`")
     s.add_argument("item")
     s.add_argument("--reason", required=True, metavar="TEXT")
+    h = verb("hold", "hold an item with a reason and notify the owner, or clear the hold")
+    h.add_argument("item")
+    hg = h.add_mutually_exclusive_group(required=True)
+    hg.add_argument("--reason", metavar="TEXT")
+    hg.add_argument("--clear", action="store_true")
     verb("sensor", "install or remove the usage status line sensor", json_flag=True).add_argument(
         "action", choices=("install", "remove"))
     lnd = sub.add_parser("land", help=argparse.SUPPRESS)       # hidden: spawned by the dispatcher
@@ -548,6 +568,8 @@ def _run(ns: argparse.Namespace) -> int:
         return _prioritize(repo, ns.item)
     if v == "skip":
         return _skip(repo, ns.item, ns.reason)
+    if v == "hold":
+        return _hold(repo, ns.item, ns.reason, ns.clear)
     if v == "task":
         return _task(repo, ns.unit)
     return _land(repo, ns.unit)
