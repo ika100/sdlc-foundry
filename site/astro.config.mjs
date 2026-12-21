@@ -161,7 +161,6 @@ export default defineConfig({
                 { label: 'How a run lands', slug: 'guides/run-gates' },
                 { label: 'Merging on its own', slug: 'guides/auto-merge' },
                 { label: 'The dispatcher', slug: 'guides/dispatch' },
-                { label: 'Dispatcher budget', slug: 'guides/dispatch-budget' },
               ],
             },
             {
