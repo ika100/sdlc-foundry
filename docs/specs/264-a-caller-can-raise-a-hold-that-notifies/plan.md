@@ -24,6 +24,7 @@ tasks:
     covers: [AC-264.1]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: Caller hold state, need items, notify_hold and digest Held
     files: [scripts/cplat/dispatch_state.py, scripts/cplat/dispatch_hold.py, scripts/cplat/dispatch_notify.py, tests/cplat/test_264_dispatch_hold_unit.py]
