@@ -10,6 +10,7 @@ tasks:
     covers: [AC-264.3, AC-264.4, AC-264.8]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Dispatcher verdict held by a caller hold (held reason hold)
     files: [scripts/cplat/dispatch_ready.py, scripts/cplat/dispatch_view.py, tests/cplat/test_264_ready_unit.py]
