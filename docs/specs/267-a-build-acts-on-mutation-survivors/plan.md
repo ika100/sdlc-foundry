@@ -10,6 +10,7 @@ tasks:
     covers: [AC-267.1, AC-267.2, AC-267.3]
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 ## t1 — Mutation check for shape platform, setup error in the section, bytecode guard
