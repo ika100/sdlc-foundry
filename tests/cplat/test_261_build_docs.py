@@ -15,6 +15,7 @@ import pytest
 
 import cplat
 import runs
+import waiting
 from test_runs import clock, mem, store  # noqa: F401  (fixtures)
 
 SPEC = "007-todos"
@@ -101,7 +102,8 @@ def fake_devbox(tmp_path: Path, monkeypatch, *, fail: bool = False) -> Path:
     log = tmp_path / "devbox.log"
     body = 'echo boom >&2; exit 1' if fail else f"mkdir -p docs; printf '%s' '{OPENAPI.strip()}' > docs/openapi.json; echo >> docs/openapi.json"
     script = bindir / "devbox"
-    script.write_text(f'#!/bin/sh\necho "$@" >> "{log}"\nif [ "$1 $2" = "run openapi-export" ]; then {body}; fi\nexit 0\n')
+    script.write_text(waiting.with_prelude(
+        f'#!/bin/sh\necho "$@" >> "{log}"\nif [ "$1 $2" = "run openapi-export" ]; then {body}; fi\nexit 0\n'))
     script.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bindir}:" + __import__("os").environ["PATH"])
     return log

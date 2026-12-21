@@ -203,6 +203,7 @@ The spec formats (`spec.md`, `design.md`, `plan.md`, `verification.md`, test tag
 | Agent | Model | Job |
 |---|---|---|
 | `ux-designer` | opus | `ux.md` (flows, screens, states, accessibility) before the architect, for specs that change what a user sees; a decision every later agent reads |
+| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification (the docs step, ADR-163) |
 | `coder` | sonnet | App Router + strict TypeScript; sonnet is enough for pattern-driven UI/route work |
 | `tester` | sonnet | Vitest + Testing Library, Playwright when enabled |
 | `deployment` | sonnet | Standalone-output Dockerfile and CI (image only) |
@@ -213,6 +214,7 @@ The spec formats (`spec.md`, `design.md`, `plan.md`, `verification.md`, test tag
 
 | Agent | Model | Job |
 |---|---|---|
+| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification (the docs step, ADR-163) |
 | `coder` | sonnet | Spring Boot 4 / Java 21 implementation (a library: plain Java) |
 | `tester` | sonnet | JUnit 5 + Spring Boot Test, JaCoCo gate |
 | `deployment` | sonnet | Distroless Java image, JVM-aware probes |
@@ -223,6 +225,7 @@ The spec formats (`spec.md`, `design.md`, `plan.md`, `verification.md`, test tag
 
 | Agent | Model | Job |
 |---|---|---|
+| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification (the docs step, ADR-163) |
 | `coder` | sonnet | Idiomatic Go (chi, slog) |
 | `tester` | sonnet | stdlib `testing` + httptest, race detector |
 | `deployment` | sonnet | distroless/static image, ldflags version |
@@ -233,6 +236,7 @@ The spec formats (`spec.md`, `design.md`, `plan.md`, `verification.md`, test tag
 
 | Agent | Model | Job |
 |---|---|---|
+| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification (the docs step, ADR-163) |
 | `coder` | sonnet | Fastify + strict TypeScript, JSON-schema routes, Drizzle migrations |
 | `tester` | sonnet | Vitest through `app.inject`, Testcontainers PostgreSQL, `@smoke` tests |
 | `deployment` | sonnet | distroless Node image (production dependencies only) |
@@ -243,6 +247,7 @@ The spec formats (`spec.md`, `design.md`, `plan.md`, `verification.md`, test tag
 
 | Agent | Model | Job |
 |---|---|---|
+| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification (the docs step, ADR-163) |
 | `coder` | sonnet | ASP.NET Core minimal APIs, C# with nullable on, `[LoggerMessage]` logging, EF Core migrations |
 | `tester` | sonnet | xUnit v3 through `WebApplicationFactory`, Testcontainers PostgreSQL, smoke tests of category `smoke` |
 | `deployment` | sonnet | chiseled ASP.NET Core image, numeric non-root user |
