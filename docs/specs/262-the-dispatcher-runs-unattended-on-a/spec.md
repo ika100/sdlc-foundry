@@ -1,7 +1,7 @@
 ---
 spec_id: 262-the-dispatcher-runs-unattended-on-a
 title: The dispatcher runs unattended without a session
-status: approved
+status: done
 priority: P1
 shape: platform
 explored: true
@@ -66,6 +66,8 @@ Starting without a reading.
 - **A6** The budget row requires `CLAUDE_CODE_OAUTH_TOKEN` for mode `plan`, because an API key has no plan limits to pace by (other option: only warn; affects AC-262.5).
 - **A7** The unattended check has only `ok` and `fail` rows, no `warn`, so the exit code alone tells a script whether the machine is ready (other option: `warn` rows that exit 0; affects AC-262.4).
 - **A8** The real container run is recorded once in the platform's performance record with date, Claude Code version, reading recorded, pull request, duration and outcome (other option: in this spec's verification notes; affects AC-262.7).
+- Decided by the user (2026-12-21, stop of spec-262.1): red-tests 262: after 2 tester rounds the red check still reports 4 wrong failures: the guard tests (AC-262.3) test_a_stream_without_a_usable_event_ends_as_without_the_spec_ac_262_3[malformed|no-event|out-of-range] and test_an_agent_call_without_a_result_line_falls_back_to_one_json_document_ac_262_3 fail instead of passing, because they assert stream-json behaviour (added in the review round). They need to become non-guard (tagged AC-262.1 too / fail as missing behaviour) or stop asserting the stream-json call. cplat component build reviewed refuses until the red check exits 0.
+The platform checkout /Users/eike/Dev/sdlc-foundry-dispatch-main is at d2260a16, 1 commits behind origin/main: fixes merged since are not in this run. Answer: "Split each of the 4 tests: the guard part (AC-262.3) asserts only what holds before this spec (the run ends and ships as before, no reading recorded, no error or warning shown) and must pass on main's code; the stream-json part (the headless call uses stream-json, falls back to one JSON document) moves into separate tests tagged AC-262.1 that fail as missing behaviour. No assertion is dropped, only moved. These are this build's own red tests, not yet frozen. Rerun the red check."
 
 ## Notes for the architect
 
@@ -88,3 +90,6 @@ Starting without a reading.
 - 2026-12-21 title changed by the user: an unattended check, not a server mode; no dependency on the system that operates sdlc-foundry (A9)
 - 2026-12-21 amended: open question answered by the user (one unit without a reading, on any machine); AC-262.8 supersedes the no-reading clause of AC-210.7
 - 2026-12-21 approved
+- 2026-12-21 building
+- 2026-12-21 answer to the stop of spec-262.1 approved by the user: "Split each of the 4 tests: the guard part (AC-262.3) asserts only what holds before this spec (the run ends and ships as before, no reading recorded, no error or warning shown) and must pass on main's code; the stream-json part (the headless call uses stream-json, falls back to one JSON document) moves into separate tests tagged AC-262.1 that fail as missing behaviour. No assertion is dropped, only moved. These are this build's own red tests, not yet frozen. Rerun the red check."
+- 2026-12-21 done
