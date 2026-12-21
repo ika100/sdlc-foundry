@@ -184,7 +184,10 @@ both keys, the first limit reached holds starts. Without `budget.usd_per_day`, `
 
 ### Mode plan
 
-On a subscription the limits are shares of your plan, not dollars. The dispatcher reads them from the [usage sensor](#plan-usage-sensor):
+On a subscription the limits are shares of your plan, not dollars. The dispatcher reads them from the [usage sensor](#plan-usage-sensor).
+A reading comes from the status line of an interactive session or from a headless run (a unit or a dispatcher model call). The newest
+wins. `plan` and `status` name which one is in use, as `reading 4 min old (headless run)` or `(status line)`. `plan --json` has it as
+`plan.origin`:
 
 - **Weekly target.** `budget.plan.weekly_target` (92 %) of the weekly limit is the target by its reset. The pace is the target times the
   elapsed share of the week. Ahead of the pace, or at the target, no unit starts. Up to 5 points behind the pace, at most 1 unit runs at a
@@ -192,8 +195,11 @@ On a subscription the limits are shares of your plan, not dollars. The dispatche
 - **Window stop.** At `budget.plan.window_stop` (80 %) of the 5-hour window no unit starts. Running units always finish.
 - **Stale reading.** A reading older than 30 minutes is estimated: the reading plus the tokens the dispatcher booked since then, divided by
   the tokens per percentage point of the readings of the last 7 days. A window whose reset has passed counts from 0 %. `plan` shows
-  `source: estimate`. Without a reading, or without a calibration for a stale one, no unit starts and `plan` shows
+  `source: estimate`. Without a calibration for a stale reading, no unit starts and `plan` shows
   `held: plan usage unknown (install the sensor and open an interactive session)`.
+- **First reading.** With no reading at all, one unit runs, so that its run can produce the first reading. `plan` shows
+  `plan usage unknown: 1 unit until the first reading`, and the other ready candidates show
+  `held: plan usage unknown (waiting for the first reading)`. No `budget` need is raised for it.
 - **Limit messages.** A unit may end with the usage-limit message (a session or weekly limit). That holds every start until the reset it names,
   or for 60 minutes without one, even when a later reading is lower. `plan` shows `source: limit`. Usage credits are never spent to go on.
 
@@ -216,9 +222,32 @@ cplat dispatch sensor remove
 unchanged. `remove` restores the earlier status line (and leaves a status line you changed since the install alone). Running `install`
 again only refreshes the copy.
 
-Readings are written only while an interactive session runs and shows its status line: a headless unit does not write one. A reading
+Readings are written while an interactive session runs and shows its status line. Every headless unit and dispatcher model call writes
+one too, from the rate-limit event of its output, so a dispatcher on a host without a terminal gets readings. A reading
 holds both windows with the time it was taken; input without a window leaves that window's last reading in place. Readings are kept for the
 machine, not for a repo, because one subscription serves all repos.
+
+## Run unattended
+
+The loop runs without a terminal and without a desktop session, for example in a Linux container. It takes its credentials only from the
+[environment](GLOSSARY.md#environment) variables:
+
+1. **Claude.** On a machine with a browser run `claude setup-token` once, then export `CLAUDE_CODE_OAUTH_TOKEN=<token>` where the
+   dispatcher runs. (`ANTHROPIC_API_KEY` works for mode `cost`; mode `plan` needs the token, because a pay-per-use key has no plan limits.)
+2. **GitHub.** Export `GH_TOKEN=<token with contents, pull requests and issues write>`, or use the [GitHub App](#github-app-for-units).
+3. **A channel that reaches you.** In `notify.yaml` set the events you want to `instant` or `digest` on `github`, `slack` or `email`;
+   a desktop channel reaches nobody on a server ([console](console.md)).
+4. **Check.** `cplat platform doctor --unattended` runs five rows and nothing else: the Claude credential, the GitHub credential,
+   the state directory, the notification channel and the budget mode. Each failing row is followed by one `fix:` line; the exit is 0
+   when all five are `ok`. No row shows a value.
+5. **Start.** `cplat dispatch start`.
+
+`start` does not prompt or wait for a login. When a credential is missing it prints `missing credential: <VARIABLE> (<why>)`, exits 1
+and runs no cycle. A stored login of Claude Code or `gh` on the machine counts as a credential, so a laptop is not stopped.
+
+A container works the same as any host: the doctor checks no machine or container property, because those belong to whatever runs
+it. With mode `plan`, the first headless unit records the first reading; until then one unit runs at a time
+([mode plan](#mode-plan)).
 
 ## Filler work
 

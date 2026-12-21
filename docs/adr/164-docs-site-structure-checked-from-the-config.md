@@ -1,4 +1,4 @@
-# ADR-163: Docs site structure checked from the config
+# ADR-164: Docs site structure checked from the config
 
 **Status:** Proposed (2026-12-20)
 

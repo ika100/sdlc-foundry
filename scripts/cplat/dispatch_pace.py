@@ -52,6 +52,8 @@ class Pace:
     max_running: int | None = None
     limit_until: str | None = None
     week_pace: float | None = None
+    origin: str | None = None
+    first_reading: bool = False
 
 
 def fmt_pct(x: float) -> str:
@@ -141,6 +143,17 @@ def _hold(policy: dp.Policy, now: float, five: Window, seven: Window, week_pace:
     return None
 
 
+def _origin(readings: dict) -> str | None:
+    """The origin of the newest `last` point of the two windows (spec 262)."""
+    lasts = []
+    for name in ("five_hour", "seven_day"):
+        raw = readings.get(name)
+        raw = raw if isinstance(raw, dict) else {}
+        if (pt := _point(raw.get("last"))) is not None:
+            lasts.append((pt["at"], raw["last"]))
+    return ur.origin_of(max(lasts, key=lambda x: x[0])[1]) if lasts else None
+
+
 def pace(policy: dp.Policy, now: dt.datetime, readings: dict | None = None, tape: Callable[[float, float], int] | None = None,
          limit: dict | None = None) -> Pace:
     readings = ur.readings() if readings is None else readings
@@ -151,6 +164,9 @@ def pace(policy: dp.Policy, now: dt.datetime, readings: dict | None = None, tape
     seven, seven_resets, seven_read = _window("seven_day", readings.get("seven_day"), at, tape)
     week_pace = _week_pace(policy, at, seven_resets)
     hold = _hold(policy, at, five, seven, week_pace, limit)
+    first = not (hold is not None and hold[0] == "usage limit") and (five_read is None or seven_read is None)
+    if first:
+        hold = None
     reads = [r for r in (five_read, seven_read) if r is not None]
     if hold is not None and hold[0] == "usage limit":
         source = "limit"
@@ -158,11 +174,14 @@ def pace(policy: dp.Policy, now: dt.datetime, readings: dict | None = None, tape
         source = "unknown"
     else:
         source = "estimate" if five.estimated or seven.estimated else "reading"
+    if first:
+        source = "unknown"
     near = week_pace is not None and seven.used is not None and week_pace - seven.used <= NEAR_PACE_POINTS
     return Pace(
         source=source, read_at=_iso(min(reads)) if reads else None, five_hour=five, seven_day=seven,
-        filler=hold is None and seven_resets is not None and seven_resets - at <= FILLER_SECONDS,
-        hold=hold, max_running=1 if hold is None and near else None,
+        filler=not first and hold is None and seven_resets is not None and seven_resets - at <= FILLER_SECONDS,
+        hold=hold, max_running=1 if first or (hold is None and near) else None,
+        origin=_origin(readings) if source in ("reading", "estimate") else None, first_reading=first,
         limit_until=_iso(float(limit["until"])) if limit is not None and float(limit["until"]) > at else None,
         week_pace=week_pace)
 
@@ -179,4 +198,5 @@ def doc(p: Pace, policy: dp.Policy) -> dict:
         "seven_day": {"used": used(p.seven_day), "resets_at": p.seven_day.resets_at,
                       "pace": None if p.week_pace is None else round(p.week_pace, 1),
                       "target": round(plan["weekly_target"] * 100, 9)},
-        "filler": p.filler, "hold": p.hold[1] if p.hold else None, "max_running": p.max_running, "limit_until": p.limit_until}
+        "filler": p.filler, "hold": p.hold[1] if p.hold else None, "max_running": p.max_running, "limit_until": p.limit_until,
+        "origin": p.origin, "first_reading": p.first_reading}

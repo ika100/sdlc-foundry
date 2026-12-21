@@ -39,6 +39,7 @@ import dispatch_state as ds
 import dispatch_units as du
 import dispatch_view
 import needs as needsmod
+import unattended
 import waits
 from core import PlatformError
 
@@ -506,6 +507,10 @@ def _run(ns: argparse.Namespace) -> int:
     if v == "sensor":
         return _sensor(ns.action)
     if v == "start":
+        missing = unattended.start_missing()
+        if missing:
+            raise PlatformError("missing credential: " + "; ".join(f"{n} ({why})" for n, why in missing),
+                                f"export {missing[0][0]}=<value> (cplat platform doctor --unattended shows every row)")
         if dispatch_platform.is_platform(dispatch_platform.LAUNCHER):
             os.environ.setdefault("CPLAT_PLATFORM", str(dispatch_platform.LAUNCHER))   # units run this platform, not the repo's checkout (#1135)
         if ns.detach:
