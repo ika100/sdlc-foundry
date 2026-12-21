@@ -1,7 +1,7 @@
 ---
 spec_id: 264-a-caller-can-raise-a-hold-that-notifies
 title: A caller can raise a hold that notifies the owner
-status: draft
+status: approved
 priority: P1
 shape: platform
 explored: true
@@ -73,3 +73,4 @@ Words used below. A **caller hold** is a hold raised with the new command, for e
 - 2026-12-21 created
 - 2026-12-21 priority P1 proposed: P1: normal bug or feature
 - 2026-12-21 amended: the user chose a new need kind `hold` instead of `stuck` (A3 revised, A12); AC-264.1, AC-264.3 and AC-264.8 reworded, "no new kind" removed from the non-goals
+- 2026-12-21 approved
