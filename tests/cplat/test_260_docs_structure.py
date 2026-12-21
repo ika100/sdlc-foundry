@@ -20,6 +20,7 @@ import yaml
 
 from changelog_support import changelog_entry
 from system_fixtures import ROOT
+from waiting import with_prelude
 from test_225_doc_look import check_dist, dist
 from test_225_doc_prose import GLOSSARY, STYLE
 from test_225_doc_samples import check, mini_root, write_page
@@ -307,7 +308,11 @@ def test_every_recorded_url_still_serves_or_redirects_ac_260_3():  # AC-260.3
 
 
 def test_check_dist_fails_a_recorded_url_that_is_missing_ac_260_3(tmp_path):  # AC-260.3
-    code, lines = check_dist(dist(tmp_path))
+    d = dist(tmp_path)  # the fixture creates every recorded URL; remove one the site must keep serving
+    gone = d / "guides" / "user-journey" / "index.html"
+    assert gone.is_file(), "the dist fixture holds every recorded URL"
+    gone.unlink()
+    code, lines = check_dist(d)
     text = "\n".join(lines)
     assert code != 0
     assert re.search(r"/sdlc-foundry/guides/user-journey/: recorded URL returns not found", text), text
@@ -507,7 +512,7 @@ def measured_json(tmp_path_factory):
         if (ROOT / name).exists():
             (tmp / name).symlink_to(ROOT / name)
     (tmp / "bin").mkdir()
-    (tmp / "bin" / "uv").write_text("#!/bin/sh\necho '11873 tests collected in 1.20s'\n")
+    (tmp / "bin" / "uv").write_text(with_prelude("#!/bin/sh\necho '11873 tests collected in 1.20s'\n"))
     (tmp / "bin" / "uv").chmod(0o755)
     env = {**os.environ, "PATH": f"{tmp / 'bin'}:" + os.environ["PATH"]}
     env.pop("CI", None)
@@ -721,7 +726,7 @@ def generated_reference(tmp_path_factory):
             (tmp / name).symlink_to(ROOT / name)
     bin_dir = tmp / "bin"
     bin_dir.mkdir()
-    (bin_dir / "uv").write_text("#!/bin/sh\necho 'usage: stub'\n")
+    (bin_dir / "uv").write_text(with_prelude("#!/bin/sh\necho 'usage: stub'\n"))
     (bin_dir / "uv").chmod(0o755)
     env = {**os.environ, "PATH": f"{bin_dir}:" + os.environ["PATH"], "PYYAML_PYTHON": sys.executable}
     p = subprocess.run(["node", "scripts/generate-reference.mjs"], cwd=tmp / "site", capture_output=True, text=True,
