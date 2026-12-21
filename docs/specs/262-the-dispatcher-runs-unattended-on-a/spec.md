@@ -1,7 +1,7 @@
 ---
 spec_id: 262-the-dispatcher-runs-unattended-on-a
 title: The dispatcher runs unattended without a session
-status: draft
+status: approved
 priority: P1
 shape: platform
 explored: true
@@ -87,3 +87,4 @@ Starting without a reading.
 - 2026-12-21 priority P1 proposed: P1: normal bug or feature
 - 2026-12-21 title changed by the user: an unattended check, not a server mode; no dependency on the system that operates sdlc-foundry (A9)
 - 2026-12-21 amended: open question answered by the user (one unit without a reading, on any machine); AC-262.8 supersedes the no-reading clause of AC-210.7
+- 2026-12-21 approved
