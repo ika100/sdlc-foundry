@@ -66,6 +66,10 @@ A firing alert becomes a GitHub issue in the owning repo, through a poll that ru
 CodeQL|code-scanning|annotation|scripts/cplat/alerts.py
 CodeQL|code-scanning|annotation|scripts/cplat/alerts.py
 CodeQL|code-scanning|annotation| Answer: "CodeQL alerts 64/65/68/69 (alerts.py:231-239): the taint source is item.get("secret") in alertnotify.secret_names (a sensitive string key); the slot_labels alias does not cut it. Do not dismiss the alerts. Read the field without a sensitive literal key, e.g. iterate item.items() and compare the key with a constant named for what it is (NOTIFY_REF_KEY = 'secret'), and rename the function and variables to ref/label wording (notify_refs). Then push and let CodeQL rerun; if CodeQL still flags it, stop with the new alert text."
+- Decided by the user (2026-12-21, stop of spec-257.4): no progress: ci: 2 equivalent failures in a row without fewer failing checks; last: CodeQL|code-scanning|annotation|scripts/cplat/alerts.py
+CodeQL|code-scanning|annotation|scripts/cplat/alerts.py
+CodeQL|code-scanning|annotation|scripts/cplat/alerts.py
+CodeQL|code-scanning|annotation| Answer: "The 4 CodeQL alerts in scripts/cplat/alerts.py (py/clear-text-logging-sensitive-data at lines 234, 237, 239 and py/clear-text-storage-sensitive-data at line 231) are false positives: alertnotify.slot_labels returns secret NAMES (slot<n>=<NAME>), never secret values. Dismiss them as false positives with this reason through cplat (spec 241), then let CI run again."
 
 ## Notes for the architect
 
@@ -94,3 +98,4 @@ CodeQL|code-scanning|annotation| Answer: "CodeQL alerts 64/65/68/69 (alerts.py:2
 - 2026-12-20 answer to the stop of spec-257.2 approved by the user: "yes: approved by the person 2026-12-20; assert "Resolved" in c[3]"
 - 2026-12-20 done
 - 2026-12-21 answer to the stop of spec-257.3 approved by the user: "CodeQL alerts 64/65/68/69 (alerts.py:231-239): the taint source is item.get("secret") in alertnotify.secret_names (a sensitive string key); the slot_labels alias does not cut it. Do not dismiss the alerts. Read the field without a sensitive literal key, e.g. iterate item.items() and compare the key with a constant named for what it is (NOTIFY_REF_KEY = 'secret'), and rename the function and variables to ref/label wording (notify_refs). Then push and let CodeQL rerun; if CodeQL still flags it, stop with the new alert text."
+- 2026-12-21 answer to the stop of spec-257.4 approved by the user: "The 4 CodeQL alerts in scripts/cplat/alerts.py (py/clear-text-logging-sensitive-data at lines 234, 237, 239 and py/clear-text-storage-sensitive-data at line 231) are false positives: alertnotify.slot_labels returns secret NAMES (slot<n>=<NAME>), never secret values. Dismiss them as false positives with this reason through cplat (spec 241), then let CI run again."
