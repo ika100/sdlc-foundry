@@ -38,6 +38,7 @@ tasks:
     covers: [AC-264.1, AC-264.2, AC-264.3, AC-264.4, AC-264.5, AC-264.7]
     parallel_safe: true
     depends_on: [t4]
+    done: true
   - id: t6
     title: cplat needs lists hold items in repo and system scope
     files: [scripts/cplat/needs.py, tests/cplat/test_264_needs_unit.py]
