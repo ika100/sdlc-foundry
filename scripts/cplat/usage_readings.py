@@ -6,8 +6,11 @@
   booked_between(t0, t1) -> int                 tokens booked with t0 <= at < t1
   record_limit(until, reset_known, message, at=None)   `limit.json`; replaced only by a later `until`
   limit() -> dict | None                        the content of `limit.json`
+  record_points(found, origin) -> bool          merge points of a headless run into `readings.json` (spec 262)
+  origin_of(point) -> str | None                "headless" | "statusline" | None
 
-The file functions come from `usage_sensor`, so there is one writer of the format. The tape keeps 8 days and is rewritten at most
+`readings.json` has two writers, both under `usage_sensor.lock()` and in the sensor's format: the status-line sensor
+(`usage_sensor.record`) and `record_points` (the rate-limit events of headless runs; points carry `"origin": "headless"`). The tape keeps 8 days and is rewritten at most
 once per local day. Times are Unix seconds.
 """
 from __future__ import annotations
@@ -111,6 +114,46 @@ def limit() -> dict | None:
     if doc is None or not isinstance(doc.get("until"), (int, float)):
         return None
     return doc
+
+
+def origin_of(point: dict | None) -> str | None:
+    """Who wrote a reading point: "headless" (a run's rate-limit event) or "statusline" (the sensor; no `origin` key)."""
+    if not isinstance(point, dict):
+        return None
+    origin = point.get("origin")
+    return origin if isinstance(origin, str) and origin else "statusline"
+
+
+def record_points(found: dict[str, dict], origin: str) -> bool:
+    """Merge points into `readings.json` under the usage lock; True when the file was written, False on any error (never raises).
+
+    Per window, `last` is replaced only by a point not older than it; the point joins `history` by the sensor's rule.
+    """
+    try:
+        path = us.usage_dir() / "readings.json"
+        with us.lock():
+            doc = _load(path) or {}
+            doc["schema"] = 1
+            for w in us.WINDOWS:
+                cur = doc.get(w) if isinstance(doc.get(w), dict) else {}
+                hist = [h for h in cur.get("history") or [] if isinstance(h, dict)]
+                last = cur.get("last") if isinstance(cur.get("last"), dict) else None
+                pt = found.get(w)
+                if pt is not None:
+                    pt = {**pt, "origin": origin}
+                    at = float(pt["at"])
+                    if last is None or at >= float(last.get("at") or 0):
+                        prev = hist[-1] if hist else None
+                        if (prev is None or prev.get("used") != pt["used"] or prev.get("resets_at") != pt["resets_at"]
+                                or at - float(prev.get("at") or 0) >= us.HISTORY_GAP):
+                            hist.append(pt)
+                        last = pt
+                        hist = [h for h in hist if at - float(h.get("at") or 0) <= us.HISTORY_KEEP]
+                doc[w] = {"last": last, "history": hist}
+            us.write_json_atomic(path, doc)
+        return True
+    except (OSError, ValueError, TypeError, KeyError):
+        return False
 
 
 def record_limit(until: float | None, reset_known: bool, message: str, at: float | None = None) -> None:
