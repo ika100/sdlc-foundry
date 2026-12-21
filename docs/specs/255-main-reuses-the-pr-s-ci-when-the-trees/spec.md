@@ -67,6 +67,7 @@ As the release, I want the gates I read on main's run (`main-ci`, `cplat compone
 - Decided by the user (2026-12-20, stop of spec-255.9): AC-255.3: one more tester round to add a test that runs decide with no IMAGE_REUSE_DEADLINE_SECONDS and a lookup slower than 30 s, asserting "took over 30 s" (beyond the 2-cycle limit)? Answer: "yes, one more tester round for that AC-255.3 test"
 - Decided by the user (2026-12-21, stop of spec-255.10): Approve the 255 criteria changes (AC-255.7, AC-255.12) through the amend flow so the gate passes? Answer: "yes: approved by the person 2026-12-21 (AC-255.7 amended, AC-255.12 added, as decided 2026-12-19/20); record them through the amend flow"
 - Decided by the user (2026-12-21, stop of spec-255.10): Approve striking AC-186.6 in spec 186 as superseded by AC-255.1 Answer: "yes: approved by the person 2026-12-21; strike AC-186.6 as superseded by AC-255.1"
+- Decided by the user (2026-12-21, stop of spec-255.11): Re-plan t1/t3-t8 (workflow and gate-sample tasks) on top of current main and re-capture the gate samples from a real run? Answer: "Rebase PR #1568 onto current main (no force push to main; resolve docs/templates.md, templates/service-python/.github/workflows/ci.yml and the gate fixtures main-run-view.json, manifest.yml, tag-run-view.json in favour of main plus this spec's change), then re-run the affected tasks and their tests."
 
 ## Security and supply chain
 
@@ -101,3 +102,4 @@ None. Decided by the user on 2026-12-14, as suggested: Q1 private repos without 
 - 2026-12-21 answer to the stop of spec-255.10 approved by the user: "yes: approved by the person 2026-12-21 (AC-255.7 amended, AC-255.12 added, as decided 2026-12-19/20); record them through the amend flow"
 - 2026-12-21 answer to the stop of spec-255.10 approved by the user: "yes: approved by the person 2026-12-21; strike AC-186.6 as superseded by AC-255.1"
 - 2026-12-21 approved: AC-255.7 amended and AC-255.12 added, as decided by the person on 2026-12-19/20 and approved on 2026-12-21 (stop of spec-255.10)
+- 2026-12-21 answer to the stop of spec-255.11 approved by the user: "Rebase PR #1568 onto current main (no force push to main; resolve docs/templates.md, templates/service-python/.github/workflows/ci.yml and the gate fixtures main-run-view.json, manifest.yml, tag-run-view.json in favour of main plus this spec's change), then re-run the affected tasks and their tests."
