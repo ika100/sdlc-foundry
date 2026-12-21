@@ -23,6 +23,7 @@ tasks:
     covers: [AC-262.2, AC-262.8]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: "cplat platform doctor --unattended with its five rows"
     files: [scripts/cplat/unattended.py, scripts/cplat/doctor.py, tests/cplat/test_unattended.py]
