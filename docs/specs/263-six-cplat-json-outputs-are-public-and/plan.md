@@ -17,6 +17,7 @@ tasks:
     covers: [AC-263.3, AC-263.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: The page, the check, and publishing the page
     files: [docs/JSON-OUTPUTS.md, tests/cplat/test_json_outputs_contract.py, site/scripts/sync-docs.mjs, site/astro.config.mjs, docs/dispatch.md, docs/changelog.d/263-public-json-outputs.added.md]
