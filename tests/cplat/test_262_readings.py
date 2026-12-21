@@ -208,6 +208,34 @@ def test_an_agent_call_records_the_reading_and_answers_from_the_result_event_ac_
     assert doc["five_hour"]["last"]["used"] == pytest.approx(60.0) and doc["five_hour"]["last"]["origin"] == HEADLESS
 
 
+def test_an_agent_call_without_a_result_line_falls_back_to_one_json_document_ac_262_3(world, tmp_path, monkeypatch):  # AC-262.3
+    import dispatch_agent
+    argv = tmp_path / "argv.txt"
+    exe = stream_claude(tmp_path / "claude-json", json.dumps(result_event("plain answer"), indent=2) + "\n", argv_log=argv)
+    monkeypatch.setenv("CPLAT_CLAUDE", str(exe))
+    assert dispatch_agent.ask("question", world.repo)[0] == "plain answer"
+    assert "stream-json" in argv.read_text() and "--verbose" in argv.read_text()          # asked for the stream, still read the document
+    assert not (usage_dir(world) / "readings.json").exists()
+
+
+@pytest.mark.parametrize("stream", [
+    pytest.param(lines({"type": "system"}, result_event("Shipped it.")), id="no-event"),
+    pytest.param(lines(event((9, NOW + H5), (-1, NOW + D7)), result_event("Shipped it.")), id="out-of-range"),
+    pytest.param(lines({"type": "rate_limit_event", "rate_limit_info": "x"}, "{broken", result_event("Shipped it.")), id="malformed"),
+])
+def test_a_stream_without_a_usable_event_ends_as_without_the_spec_ac_262_3(world, tmp_path, capsys, stream):  # AC-262.3
+    import headless
+    exe = stream_claude(tmp_path / "claude-stream", stream)
+    log = tmp_path / "run.log"
+    rc = headless.run_once([str(exe), "-p", "do it"], world.repo, log, 1)
+    assert rc == 0
+    text = log.read_text()
+    assert "Shipped it.\n" in text and '"type"' not in text and "rate_limit_event" not in text
+    assert not (usage_dir(world) / "readings.json").exists()
+    out = capsys.readouterr()
+    assert out.out == "" and out.err == ""
+
+
 # ---------------- AC-262.3: no event, or a broken one, changes nothing (guard) ----------------
 
 def test_a_run_whose_output_has_no_event_logs_it_unchanged_and_records_nothing_ac_262_3(world, tmp_path, capsys):  # AC-262.3

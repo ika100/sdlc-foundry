@@ -82,7 +82,9 @@ def test_the_json_is_five_objects_with_status_name_detail_and_fix_ac_262_4(ready
 
 
 def test_a_failing_row_has_one_fix_line_and_the_exit_is_not_0_ac_262_4(ready, capsys, monkeypatch):  # AC-262.4
+    ready.policy(slots=1, budget={"mode": "cost", "usd_per_day": 5})            # mode plan would fail the budget row too
     monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")                                 # empty counts as unset
     rc, out = run(ready, capsys)
     assert rc != 0
     text = out.out.splitlines()
@@ -247,3 +249,91 @@ def test_mode_plan_needs_the_oauth_token_and_mode_cost_does_not_ac_262_5(ready, 
     ready.policy(slots=1, budget={"mode": "cost", "usd_per_day": 5})
     rc, rows = rows_of(ready, capsys)
     assert rc == 0 and row(rows, "budget mode")["status"] == "ok" and "budget.mode: cost" in row(rows, "budget mode")["detail"]
+
+
+# ---------------- AC-262.5: the GitHub App candidates ----------------
+
+APP_PEM = "-----BEGIN PRIVATE KEY-----\nsecret-pem-body\n-----END PRIVATE KEY-----\n"
+
+
+def app_only(w, monkeypatch, app_status=200):
+    """No token: the machine has only a GitHub App. `GET /app` answers `app_status` for the app JWT."""
+    monkeypatch.delenv("GH_TOKEN")
+    calls = []
+
+    def api(method, path, *, bearer, body=None):
+        calls.append((method, path, bearer))
+        if path == "/app" and bearer == "app-jwt":
+            return (200, {"slug": "shop-app"}) if app_status == 200 else (401, {"message": "A JSON web token could not be decoded"})
+        return 401, {"message": "Bad credentials"}
+    monkeypatch.setattr(ghapp, "api", api)
+    monkeypatch.setattr(ghapp, "jwt", lambda app_id, pem, now: "app-jwt")
+    return calls
+
+
+def test_an_app_from_the_environment_that_authenticates_is_ok_ac_262_5(ready, capsys, monkeypatch):  # AC-262.5
+    calls = app_only(ready, monkeypatch)
+    monkeypatch.setenv("PLATFORM_APP_ID", "12345")
+    monkeypatch.setenv("PLATFORM_APP_PRIVATE_KEY", APP_PEM)
+    rc, out = run(ready, capsys, "--json")
+    rows = json.loads(out.out)
+    r = row(rows, "github credential")
+    assert r["status"] == "ok" and "shop-app" in r["detail"] and r["fix"] is None
+    assert ("GET", "/app", "app-jwt") in calls and "secret-pem-body" not in out.out + out.err
+    assert rc == 0 and all(x["status"] == "ok" for x in rows)                    # a machine whose only credential is an App is ready
+
+
+def test_an_app_from_the_environment_that_is_rejected_fails_ac_262_5(ready, capsys, monkeypatch):  # AC-262.5
+    app_only(ready, monkeypatch, app_status=401)
+    monkeypatch.setenv("PLATFORM_APP_ID", "12345")
+    monkeypatch.setenv("PLATFORM_APP_PRIVATE_KEY", APP_PEM)
+    rc, out = run(ready, capsys, "--json")
+    r = row(json.loads(out.out), "github credential")
+    assert rc != 0 and r["status"] == "fail" and r["fix"]
+    assert "secret-pem-body" not in out.out + out.err
+
+
+def test_the_stored_app_of_the_origin_owner_is_the_last_candidate_ac_262_5(ready, capsys, monkeypatch):  # AC-262.5
+    calls = app_only(ready, monkeypatch)
+    asked = []
+    stored = ghapp.StoredApp("acme", "777", "acme-app", 5, APP_PEM)
+    monkeypatch.setattr(ghapp, "stored", lambda owner: asked.append(owner) or (stored if owner == "acme" else None))
+    rc, out = run(ready, capsys, "--json")
+    rows = json.loads(out.out)
+    assert asked and asked[0] == "acme"                                          # the owner of the repo's origin
+    assert row(rows, "github credential")["status"] == "ok" and ("GET", "/app", "app-jwt") in calls
+    assert rc == 0 and "secret-pem-body" not in out.out + out.err
+
+
+def test_no_stored_app_and_no_token_fails_ac_262_5(ready, capsys, monkeypatch):  # AC-262.5
+    app_only(ready, monkeypatch)
+    monkeypatch.setattr(ghapp, "stored", lambda owner: None)
+    rc, rows = rows_of(ready, capsys)
+    assert rc != 0 and row(rows, "github credential")["status"] == "fail"
+
+
+# ---------------- AC-262.5: the email channel ----------------
+
+def email_only(w, **email):
+    doc = only_desktop()
+    for e in doc["events"].values():
+        e["email"] = "instant"
+    doc["email"] = email
+    write_notify(w, doc)
+
+
+def test_email_with_to_from_and_host_is_a_usable_channel_ac_262_5(ready, capsys):  # AC-262.5
+    email_only(ready, to="me@example.test", **{"from": "cplat@example.test"}, host="smtp.example.test")
+    rc, rows = rows_of(ready, capsys)
+    r = row(rows, "notification channel")
+    assert rc == 0 and r["status"] == "ok" and "email" in r["detail"]
+
+
+@pytest.mark.parametrize("left_out", ["to", "from", "host"])
+def test_email_missing_a_field_is_not_usable_ac_262_5(ready, capsys, left_out):  # AC-262.5
+    email = {"to": "me@example.test", "from": "cplat@example.test", "host": "smtp.example.test"}
+    del email[left_out]
+    email_only(ready, **email)
+    rc, rows = rows_of(ready, capsys)
+    r = row(rows, "notification channel")
+    assert rc != 0 and r["status"] == "fail" and r["fix"]

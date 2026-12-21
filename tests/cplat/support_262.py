@@ -45,7 +45,7 @@ def headless_point(at, used, resets) -> dict:
     return {**reading(at, used, resets), "origin": HEADLESS}
 
 
-def stream_claude(path: Path, prints: str, *, live_events: bool = False) -> Path:
+def stream_claude(path: Path, prints: str, *, live_events: bool = False, argv_log: Path | None = None) -> Path:
     """An executable `claude` that prints `prints` and exits 0. With `live_events` the `{NOW}` markers in a rate-limit event's
     `resetsAt` are replaced by the clock of the fake at run time plus 3 hours (five_hour) / 3 days (seven_day)."""
     body = json.dumps(prints)
@@ -53,6 +53,7 @@ def stream_claude(path: Path, prints: str, *, live_events: bool = False) -> Path
         f"#!{sys.executable}\nimport sys, time\nt = {body}\n"
         + ("t = t.replace('\"@@5H@@\"', str(time.time() + 3 * 3600)).replace('\"@@7D@@\"', str(time.time() + 3 * 86400))\n"
            if live_events else "")
+        + (f"open({str(argv_log)!r}, 'a').write(' '.join(sys.argv) + '\\n')\n" if argv_log else "")
         + "sys.stdout.write(t)\nsys.stdout.flush()\n"))
     path.chmod(path.stat().st_mode | stat.S_IEXEC)
     return path
