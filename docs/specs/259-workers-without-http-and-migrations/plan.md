@@ -51,12 +51,14 @@ tasks:
     covers: [AC-259.6]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t7
     title: system status shows migration failed with the Job's name
     files: [scripts/cplat/status.py, tests/cplat/test_status_migration_unit.py]
     covers: [AC-259.4, AC-259.6]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t8
     title: component add writes migrate; component set --migrate and --migrate off
     files: [scripts/cplat/compose.py, tests/cplat/test_compose_migrate_unit.py]
