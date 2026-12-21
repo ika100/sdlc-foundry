@@ -285,7 +285,7 @@ def _budget_lines(doc: dict) -> list[str]:
 
 def _held_text(h: dict) -> str:
     """`held: <detail>` for a budget hold, `held: filler only` for a filler-only candidate, else `<reason> (<detail>)`."""
-    if h.get("reason") == "budget":
+    if h.get("reason") in ("budget", "hold"):
         return f"held: {h.get('detail')}"
     if h.get("reason") == "filler only":
         return "held: filler only"
@@ -404,7 +404,7 @@ def render_plan(doc: dict) -> str:
             verdict = "ready"
         elif c.get("reason") == "skipped":
             verdict = f"held: skipped: {c['detail']}" if c.get("detail") else "held: skipped"
-        elif c.get("reason") in ("budget", "filler only"):
+        elif c.get("reason") in ("budget", "hold", "filler only"):
             verdict = _held_text(c)
         else:
             verdict = f"held: {c.get('reason')}" + (f" ({c['detail']})" if c.get("detail") else "")

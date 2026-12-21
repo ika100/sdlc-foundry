@@ -17,6 +17,7 @@ tasks:
     covers: [AC-264.2]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: cplat next shows hold items in the stopped group and adds waiting.entries
     files: [scripts/cplat/nextstate.py, scripts/cplat/nextscreen.py, scripts/cplat/nextquestions.py, scripts/cplat/nextcmd.py, tests/cplat/test_264_next_unit.py]
