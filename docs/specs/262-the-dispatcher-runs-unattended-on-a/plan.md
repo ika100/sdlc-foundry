@@ -10,6 +10,7 @@ tasks:
     covers: [AC-262.1, AC-262.3]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: "Headless sessions and agent calls read the stream-json output"
     files: [scripts/cplat/headless.py, scripts/cplat/headless_stream.py, scripts/cplat/dispatch_agent.py, tests/cplat/test_headless_stream.py]
