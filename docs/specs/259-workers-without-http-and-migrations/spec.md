@@ -57,6 +57,7 @@ Two gaps meet when a service grows a queue and a database. First, a queue consum
 - **A7** The platform does not guard against a half-applied migration; the guide requires migrations that run in a transaction or can be repeated (affects AC-259.6, AC-259.10) (decided by the user on 2026-12-19).
 - Decided by the user (2026-12-20, stop of spec-259.1): Fix the acceptance tests to assert the secret via envFrom secretRef (name worker-pay / orders-pay) instead of PAY_KEY in env, lines 87 and 227? Answer: "yes: approved by the person 2026-12-20; assert the secret via envFrom secretRef at lines 87 and 227; record the test change with the person's approval"
 - Decided by the user (2026-12-20, stop of spec-259.1): Or change the renderer to also emit remote secret keys as env secretKeyRef entries? Answer: "no: keep the renderer as is"
+- Decided by the user (2026-12-21, stop of spec-259.2): t3 blocked: needs a verified sha256 digest of an official postgres image for the migrate-image CI service; docker buildx imagetools inspect and registry access are denied in this session, and no pinned postgres digest exists in the repo. t1 and t2 are done and committed. Answer: "Digest resolved by the person's session (docker buildx imagetools inspect, 2026-12-21): postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 (the repo uses postgres:17 elsewhere; if you need the non-alpine tag, say so). Use it for the migrate-image service and continue t3."
 
 ## Notes for the architect
 
@@ -79,3 +80,4 @@ Two gaps meet when a service grows a queue and a database. First, a queue consum
 - 2026-12-20 building
 - 2026-12-20 answer to the stop of spec-259.1 approved by the user: "yes: approved by the person 2026-12-20; assert the secret via envFrom secretRef at lines 87 and 227; record the test change with the person's approval"
 - 2026-12-20 answer to the stop of spec-259.1 approved by the user: "no: keep the renderer as is"
+- 2026-12-21 answer to the stop of spec-259.2 approved by the user: "Digest resolved by the person's session (docker buildx imagetools inspect, 2026-12-21): postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 (the repo uses postgres:17 elsewhere; if you need the non-alpine tag, say so). Use it for the migrate-image service and continue t3."
