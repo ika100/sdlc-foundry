@@ -42,6 +42,7 @@ The screen of what waits for a person and what runs, with the questions to ask a
 | `waiting.items[]` | string | no | The id of one waiting item. |
 | `waiting.also` | object | no | The count of waiting items of every other kind, keyed by kind. |
 | `waiting.later` | integer | no | How many items were put off with `--later`. |
+| `waiting.roadmap` | object | absent | The roadmap entry of the shown items that have one, keyed by item id; the inner keys are not promised. |
 | `running` | array | no | The work that is running now. |
 | `running[].what` | string | yes | What runs. |
 | `running[].step` | string | yes | The step the work is in. |
@@ -94,8 +95,10 @@ What waits for a person across a [system](GLOSSARY.md#system) or a repository: i
 | `items[].object.version` | string | yes | The version, when the object is a release. |
 | `items[].object.pr` | integer | yes | The pull request number, when the object has one. |
 | `items[].object.url` | string | yes | The link to the object. |
+| `items[].object.shape` | string | absent | The shape of the object's repository, when it is known. |
 | `items[].object.detail` | object | absent | Facts of a triage issue; the keys differ by kind and are not promised. |
 | `items[].since` | string | no | Since when the item waits, as a UTC time stamp. |
+| `items[].cause` | string | absent | The cause class of the stop, on escalation items. |
 | `items[].cwd_repo` | string | yes | The repository to run the command in. |
 | `items[].reason` | string | no | Why the item waits, in one line. |
 | `items[].command` | string | yes | The command that settles the item, null when there is none. |

@@ -294,8 +294,12 @@ def _next_docs(tmp_path: Path, mp, run_next) -> list[dict]:
     import nextcmd
     from support_193 import BuildWorld, entry
     docs = []
-    for name, broken in (("next-ok", False), ("next-down", True)):
+    import nextstate
+    for name, broken in (("next-ok", False), ("next-down", True), ("next-roadmap", False)):
         with mp.context() as inner:
+            if name == "next-roadmap":      # spec 245 tags the waiting items of a system repo's roadmap; here every item is tagged
+                inner.setattr(nextstate, "_tag_roadmap",
+                              lambda _dir, _shape, items, _local: [i.update(roadmap="item-1, now") for i in items])
             (tmp_path / name).mkdir()
             w = BuildWorld(tmp_path / name, inner)
             w.add_draft("189-a-draft", "A draft", issue=77, pr=31)
