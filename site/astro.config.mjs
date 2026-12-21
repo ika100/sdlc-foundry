@@ -151,7 +151,7 @@ export default defineConfig({
                 { label: 'Upgrades', slug: 'guides/upgrades' },
                 { label: 'Backup and restore', slug: 'guides/backup-and-restore' },
                 { label: 'Shared clusters', slug: 'guides/clusters' },
-              ],
+                { autogenerate: { directory: 'guides/clusters' } },              ],
             },
             {
               label: 'Automate',
@@ -187,7 +187,7 @@ export default defineConfig({
             { label: 'system.yaml', slug: 'reference/configuration' },
             { label: 'Shapes', slug: 'reference/shapes' },
             { label: 'Domain model in depth', slug: 'reference/domain-model' },
-            { label: 'Run records and budgets', slug: 'reference/run-records' },
+            { autogenerate: { directory: 'reference/domain-model' } },            { label: 'Run records and budgets', slug: 'reference/run-records' },
             { label: 'Glossary', slug: 'reference/glossary' },
             { label: 'Changelog', slug: 'reference/changelog' },
           ],

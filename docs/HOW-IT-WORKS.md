@@ -145,7 +145,7 @@ A feature built across the system with `/system:ship` carries this wiring as dat
 
 ![A version moves right through the environments: into dev on every merge, into staging after a green dev smoke, into prod only through a reviewed promotion; the database has one instance per environment and is not promoted](img/promotion-environments.svg)
 
-Each row is a part of the system, each column an environment, each cell an instance. In the example, dev and staging run on one cluster and prod on another ([several clusters](CLUSTERS.md#several-clusters)). Promotion works the same either way, because prod pins the release image only when its digest matches the image staging tested.
+Each row is a part of the system, each column an environment, each cell an instance. In the example, dev and staging run on one cluster and prod on another ([several clusters](several-clusters.md)). Promotion works the same either way, because prod pins the release image only when its digest matches the image staging tested.
 
 **Dev.** `dev` follows `main`. After each merge the service's CI asks the system repo to pin `dev` to the new `sha-<40>` (the full commit sha, ADR-030). The system repo's `pin-dev` workflow opens that pin PR and merges it once CI passes ([ADR-027](adr/027-dev-follows-main-through-pin-prs.md)). The one manual step per service is the `GITOPS_TOKEN` secret that `/component:new` names. Without it `dev` stays on its last pin.
 

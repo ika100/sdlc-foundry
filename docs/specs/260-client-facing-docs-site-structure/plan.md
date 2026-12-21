@@ -80,6 +80,7 @@ tasks:
     covers: [AC-260.12, AC-260.15]
     parallel_safe: true
     depends_on: [t4, t6, t7, t8, t9]
+    done: true
 ---
 
 # Plan — 260 Client-facing docs site structure

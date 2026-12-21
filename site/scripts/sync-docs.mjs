@@ -31,6 +31,8 @@ const PAGES = [
   { src: 'docs/UPGRADES.md', slug: 'guides/upgrades', title: 'Upgrades', order: 7 },
   { src: 'docs/BACKUP-AND-RESTORE.md', slug: 'guides/backup-and-restore', title: 'Backup and restore', order: 8 },
   { src: 'docs/CLUSTERS.md', slug: 'guides/clusters', title: 'Clusters shared by several systems', label: 'Shared clusters', order: 9 },
+  { src: 'docs/several-clusters.md', slug: 'guides/clusters/several-clusters', title: 'Several clusters', label: 'Several clusters', order: 9 },
+  { src: 'docs/RESOURCES.md', slug: 'reference/domain-model/resources', title: 'Resources, scaling and upgrades', label: 'Resources, scaling and upgrades', order: 12 },
   { src: 'docs/AGENTS.md', slug: 'guides/agents', title: 'The agent orchestration model', label: 'Agent orchestration', order: 10 },
   { src: 'docs/ARCHITECTURE.md', slug: 'guides/architecture', title: 'Architecture', order: 11 },
   { src: 'docs/DOMAIN-MODEL.md', slug: 'reference/domain-model', title: 'Domain model', label: 'Domain model in depth', order: 12 },
