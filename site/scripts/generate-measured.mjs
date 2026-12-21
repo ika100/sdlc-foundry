@@ -14,6 +14,7 @@ function collectedCount() {
     cwd: ROOT,
     encoding: 'utf8',
     timeout: 600_000,
+    maxBuffer: 256 * 1024 * 1024, // `-q` lists every test id: over the 1 MB default the child is killed before the count line
   });
   const text = `${run.stdout ?? ''}\n${run.stderr ?? ''}`;
   const m = /(\d+) tests? collected/.exec(text);
