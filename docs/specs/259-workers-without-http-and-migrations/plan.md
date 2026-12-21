@@ -31,6 +31,7 @@ tasks:
     covers: [AC-259.8, AC-259.9]
     parallel_safe: true
     depends_on: [t11]
+    done: true
   - id: t4
     title: Domain model guide, site pages, gitops-app CLAUDE.md and changelog fragment
     files: [docs/DOMAIN-MODEL.md, site/src/content/docs/concepts/domain-model.md, site/src/content/docs/scenarios/promote-safely.md, templates/gitops-app/CLAUDE.md.jinja, docs/changelog.d/259-workers-and-migrations.added.md]
