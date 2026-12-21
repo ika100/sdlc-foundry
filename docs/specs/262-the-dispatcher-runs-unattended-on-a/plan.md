@@ -29,6 +29,7 @@ tasks:
     covers: [AC-262.4, AC-262.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t5
     title: "dispatch start refuses to run with a missing credential"
     files: [scripts/cplat/dispatch.py, tests/cplat/dispatch_world.py]
