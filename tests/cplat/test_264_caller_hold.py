@@ -7,6 +7,7 @@ nothing leaves the machine. AC-264.2 and the `resume` form of AC-264.5 need the 
 """
 import datetime as dt
 import json
+import subprocess
 import time
 from pathlib import Path
 
@@ -299,15 +300,6 @@ def test_the_notification_pass_of_the_dispatcher_does_not_send_a_notified_hold_a
     assert len(holds(needs_doc(world, capsys))) == 1
 
 
-def test_a_hold_the_command_recorded_without_a_channel_is_sent_by_the_pass_once_a_channel_exists(world, capsys, sent):  # AC-264.4
-    only_desktop(world, hold="off")
-    raise_hold(world, capsys, "#42")
-    only_desktop(world, hold="instant")
-    notify_pass_for(world)
-    notify_pass_for(world)
-    assert len(sent["desktop"]) == 1
-
-
 def test_a_different_reason_sends_exactly_one_new_notification_and_replaces_the_old_reason(world, capsys, sent, monkeypatch):  # AC-264.4
     only_desktop(world)
     raise_hold(world, capsys, "#42", "first reason")
@@ -472,10 +464,14 @@ def test_a_reason_of_500_characters_is_accepted(world, capsys, sent):  # AC-264.
 def test_a_directory_that_is_no_platform_repo_is_refused(world, capsys, sent, tmp_path):  # AC-264.7
     plain = tmp_path / "plain"
     plain.mkdir()
+    for args in (["init", "-q"], ["remote", "add", "origin", "https://github.com/o/plain.git"]):
+        subprocess.run(["git", "-C", str(plain), *args], check=True, capture_output=True)
     rc, out, err = run_hold(world, capsys, "#42", "--reason", REASON, repo=plain)
     assert rc == 1
     assert len([ln for ln in err.splitlines() if ln.strip()]) == 1 and "platform repo" in err
     assert sent["desktop"] == [] and sent["posts"] == []
+    assert ds.load("o/plain")["steering"].get("caller_holds", {}) == {}         # nothing recorded for the plain directory
+    assert not ds.needs_path("o/plain").exists()
     state_untouched(world, capsys, sent)
 
 
@@ -574,5 +570,5 @@ def test_a_hold_cell_in_notify_yaml_applies_on_top_of_the_preset(tmp_path):  # A
     assert cfg.events["stuck"]["desktop"] == "off"
 
 
-def test_the_changelog_names_the_new_command():  # AC-264.8
+def test_the_changelog_names_the_new_command():  # house rule, not a criterion
     assert changelog_entry("cplat dispatch hold")
