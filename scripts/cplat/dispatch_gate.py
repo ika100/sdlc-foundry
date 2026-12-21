@@ -29,7 +29,9 @@ NEED_DAILY_USD = "raise budget.usd_per_day in .platform/dispatch.yml (starts con
 NEED_MONTHLY_USD = "raise budget.usd_per_month in .platform/dispatch.yml (starts continue on the 1st)"
 NEED_PLAN_UNKNOWN = "cplat dispatch sensor install, then open an interactive Claude Code session"
 NEED_PLAN_UNKNOWN_REASON = "plan usage unknown: no current reading of the subscription's limits"
-HINT_PLAN = "hint: subscription usage readings found; budget.mode: plan paces by your plan's limits"
+FIRST_READING_TEXT = "plan usage unknown: 1 unit until the first reading"
+FIRST_READING_HELD = "plan usage unknown (waiting for the first reading)"
+HINT_PLAN ="hint: subscription usage readings found; budget.mode: plan paces by your plan's limits"
 HINT_COST = "hint: an API key and no subscription readings; budget.mode: cost caps spending in USD"
 WARN_TOKENS = "budget.tokens_per_day is deprecated: set budget.usd_per_day (cost today: {usd})"
 
@@ -45,6 +47,7 @@ class Gate:
     needs: list[dict] = field(default_factory=list)
     hints: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    first_reading: bool = False
 
 
 def usd(x: float) -> str:
@@ -141,6 +144,7 @@ def gate(slug: str, policy: dp.Policy, state: dict, usage: db.Usage, *, now: dt.
         out.why_not, out.text = hold
     elif pace is not None:
         out.max_running, out.filler = pace.max_running, pace.filler
+    out.first_reading = pace is not None and pace.first_reading
     if pace is not None:
         out.plan = dpace.doc(pace, policy)
     out.needs = _needs(slug, policy, usage, pace is not None and pace.hold is not None and pace.hold[0] == "plan usage unknown")
@@ -149,5 +153,5 @@ def gate(slug: str, policy: dp.Policy, state: dict, usage: db.Usage, *, now: dt.
     return out
 
 
-__all__ = ["DAILY", "DRAIN", "Gate", "HINT_COST", "HINT_PLAN", "MONTHLY", "NEED_DAILY_USD", "NEED_MONTHLY_USD", "NEED_PLAN_UNKNOWN",
+__all__ = ["DAILY", "DRAIN", "FIRST_READING_HELD", "FIRST_READING_TEXT", "Gate", "HINT_COST", "HINT_PLAN", "MONTHLY", "NEED_DAILY_USD", "NEED_MONTHLY_USD", "NEED_PLAN_UNKNOWN",
            "NEED_PLAN_UNKNOWN_REASON", "PAUSED", "UNKNOWN", "WARN_TOKENS", "cost_doc", "gate", "usd"]

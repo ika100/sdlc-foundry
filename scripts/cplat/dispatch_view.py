@@ -232,7 +232,9 @@ def _age(p: dict, now: dt.datetime) -> str:
         minutes = max(int((now - dt.datetime.fromisoformat(str(p["read_at"]))).total_seconds() // 60), 0)
     except (TypeError, ValueError):
         return "no reading"
-    return f"estimate from a reading {minutes} min old" if p["source"] == "estimate" else f"reading {minutes} min old"
+    text = f"estimate from a reading {minutes} min old" if p["source"] == "estimate" else f"reading {minutes} min old"
+    named = {"headless": "headless run", "statusline": "status line"}.get(p.get("origin"))
+    return f"{text} ({named})" if named else text
 
 
 def _window(name: str, w: dict, extra: list[str], now: dt.datetime) -> str:
@@ -245,6 +247,8 @@ def _window(name: str, w: dict, extra: list[str], now: dt.datetime) -> str:
 def plan_line(p: dict, now: dt.datetime | None = None) -> str:
     """`plan usage: 5h 83 % (stop 80 %, resets 15:45) · week 41 % (pace 46 %, target 92 %, resets Mon 00:00) · reading 4 min old`."""
     now = ds.now() if now is None else now
+    if p.get("first_reading"):
+        return dispatch_gate.FIRST_READING_TEXT
     if p["source"] == "unknown":
         return "plan usage: unknown (install the sensor and open an interactive session)"
     five, week, pct = p["five_hour"], p["seven_day"], dispatch_pace.fmt_pct
