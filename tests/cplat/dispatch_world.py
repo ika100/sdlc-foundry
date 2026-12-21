@@ -217,7 +217,8 @@ class World:
                      "XDG_CONFIG_HOME": str(tmp_path / "config"), "HOME": str(tmp_path / "home"), "FAKE_GH_STATE": str(self.gh_file),
                      "FAKE_DISPATCH_DIR": str(self.dir), "CPLAT_CLAUDE": str(self.bin / "claude"),
                      "CPLAT_DISPATCH_HEADLESS": str(self.bin / "fake-headless"), "GIT_CONFIG_GLOBAL": str(gitcfg),
-                     "GIT_CONFIG_NOSYSTEM": "1"}.items():
+                     "GIT_CONFIG_NOSYSTEM": "1",
+                     "CLAUDE_CODE_OAUTH_TOKEN": "fake-oauth-token", "GH_TOKEN": "fake-gh-token"}.items():   # spec 262: `dispatch start` needs both
             monkeypatch.setenv(k, v)
         (tmp_path / "home").mkdir()
         monkeypatch.setattr(claim, "gh", REAL_CLAIM_GH)

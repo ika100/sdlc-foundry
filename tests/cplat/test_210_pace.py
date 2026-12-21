@@ -182,20 +182,14 @@ def test_a_window_whose_reset_has_passed_counts_from_zero_ac_210_7(world):  # AC
     assert p["five_hour"]["used"] < 12                                          # not the old 12 %
 
 
-def test_no_reading_at_all_holds_starts_and_lists_one_need_per_day_ac_210_7(world):  # AC-210.7
+def test_no_reading_at_all_lets_one_unit_run_and_raises_no_need_ac_262_8(world):  # AC-262.8  (supersedes the no-reading clause of AC-210.7)
     _mode_plan(world)
     r = world.run("start", "--once")
-    assert r.rc == 0 and f"no starts: {UNKNOWN_TEXT}" in r.out, r
-    _nothing_started(world)
+    assert r.rc == 0 and f"no starts: {UNKNOWN_TEXT}" not in r.out, r
+    assert len(world.calls()) == 1
     p = world.plan()
-    assert p["plan"]["source"] == "unknown" and p["starts"]["text"] == UNKNOWN_TEXT
-    _held_budget(world, UNKNOWN_TEXT)
-    assert f"plan usage: unknown ({UNKNOWN_TEXT[len('plan usage unknown ('):]}" in world.run("plan").out
-    assert f"held: {UNKNOWN_TEXT}" in world.run("status").out
-    world.run("start", "--once")
-    [need] = [i for i in world.needs("--json").json()["items"] if i["kind"] == "budget"]
-    assert need["id"] == f"budget:acme/shop-api:{TODAY}" and need["reason"].startswith("plan usage unknown")
-    assert "cplat dispatch sensor install" in need["command"]
+    assert p["plan"]["source"] == "unknown" and p["starts"]["allowed"] is True and p["starts"]["text"] is None
+    assert not [i for i in world.needs("--json").json()["items"] if i["kind"] == "budget"]
 
 
 def test_a_stale_reading_without_a_calibration_holds_starts_ac_210_7(world):  # AC-210.7
