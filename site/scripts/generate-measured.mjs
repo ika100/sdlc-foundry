@@ -10,12 +10,14 @@ import { measuredData } from './measured.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 function collectedCount() {
-  const run = spawnSync('uv', ['run', '--with-requirements', 'requirements-test.txt', 'pytest', '--collect-only', '-q', 'tests'], {
+  const run = spawnSync('uv', ['run', '--with-requirements', 'requirements-test.txt', 'pytest', '--collect-only', '-q', 'tests/cplat'], {
     cwd: ROOT,
     encoding: 'utf8',
     timeout: 600_000,
   });
-  const m = /(\d+) tests? collected/.exec(`${run.stdout ?? ''}\n${run.stderr ?? ''}`);
+  const text = `${run.stdout ?? ''}\n${run.stderr ?? ''}`;
+  const m = /(\d+) tests? collected/.exec(text);
+  if (!m) console.error(`generate-measured: pytest exit ${run.status}; last output:\n${text.trim().split('\n').slice(-15).join('\n')}`);
   return m ? Number(m[1]) : null;
 }
 
