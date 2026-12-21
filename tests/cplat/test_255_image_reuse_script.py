@@ -353,7 +353,7 @@ def slow_decide(tmp_path: Path, delay: int, deadline: str | None):
     fix = world(tmp_path)
     real = tmp_path / "bin" / "gh"
     real.rename(tmp_path / "bin" / "gh-real")
-    real.write_text(f'#!/bin/sh\nif [ ! -f "$FIX/slept" ]; then touch "$FIX/slept"; sleep {delay}; fi\nexec "$(dirname "$0")/gh-real" "$@"\n')
+    real.write_text(with_prelude(f'#!/bin/sh\nif [ ! -f "$FIX/slept" ]; then touch "$FIX/slept"; sleep {delay}; fi\nexec "$(dirname "$0")/gh-real" "$@"\n'))
     real.chmod(real.stat().st_mode | stat.S_IEXEC)
     out, summary = tmp_path / "output", tmp_path / "summary"
     out.write_text("")
