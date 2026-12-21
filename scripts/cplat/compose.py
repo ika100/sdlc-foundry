@@ -20,6 +20,7 @@ def gh(args: list[str]) -> str:
     return run(["gh", *args]).stdout
 
 
+MIGRATE_PYTHON = ["alembic", "upgrade", "head"]
 RESOURCE_KEYS = ("requests.cpu", "requests.memory", "limits.cpu", "limits.memory")
 QUANTITY = re.compile(r"^\d+(\.\d+)?(m|k|M|G|T|Ki|Mi|Gi|Ti)?$")
 
@@ -55,6 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--instance", metavar="ENV", help="with set: change this instance only (with one of --replicas, --suspend, --resume)")
     p.add_argument("--schedule", metavar="CRON", help="run the component on this cron schedule as a CronJob (add or set; no port, probes or expose)")
     p.add_argument("--command", metavar="TEXT", help="with add --schedule: the container's arguments, split like a shell line")
+    p.add_argument("--migrate", metavar="TEXT", help="with set: the migration command run before each rollout, split like a shell line; off removes it")
     p.add_argument("--suspend", action="store_true", help="with set --instance: stop the schedule in this environment")
     p.add_argument("--resume", action="store_true", help="with set --instance: start the schedule again in this environment")
     p.add_argument("--port", type=int, help="override the port (default: the service's template answer, else the shape default)")
@@ -237,8 +239,8 @@ def main(argv: list[str]) -> int:
     registry_ns = ans.get("docker_registry", f"ghcr.io/{org}")
     if ns.action == "set" and len(ns.services) != 1:
         raise PlatformError("component set changes exactly one component", hint="run it once per component")
-    if ns.action == "set" and not (ns.env or ns.expose or ns.uses or ns.replicas or ns.resources or ns.provides or ns.consumes or ns.schedule or ns.suspend or ns.resume):
-        raise PlatformError("nothing to change", hint="pass --env KEY=VALUE, --expose [HOST], --uses RESOURCE, --replicas N, --resources requests.cpu=100m, --provides NAME[:TYPE], --consumes NAME, --schedule CRON or --instance ENV --suspend|--resume")
+    if ns.action == "set" and not (ns.env or ns.expose or ns.uses or ns.replicas or ns.resources or ns.provides or ns.consumes or ns.schedule or ns.suspend or ns.resume or ns.migrate is not None):
+        raise PlatformError("nothing to change", hint="pass --env KEY=VALUE, --expose [HOST], --uses RESOURCE, --replicas N, --resources requests.cpu=100m, --provides NAME[:TYPE], --consumes NAME, --schedule CRON, --migrate 'CMD' or off, or --instance ENV --suspend|--resume")
     if ns.command and not ns.schedule:
         raise PlatformError("--command needs --schedule: it sets the arguments of a scheduled component", hint='component add <name> --schedule "0 3 * * *" --command "python -m report"')
     if ns.schedule and ns.action == "add":
@@ -257,7 +259,11 @@ def main(argv: list[str]) -> int:
         raise PlatformError("--resources applies to component set only", hint="cplat component set <name> --resources requests.cpu=100m")
     if ns.instance and ns.action != "set":
         raise PlatformError("--instance applies to component set only")
-    if ns.instance and (ns.env or ns.expose or ns.uses or resources or ns.schedule or [bool(ns.replicas), ns.suspend, ns.resume].count(True) != 1):
+    if ns.migrate is not None and ns.action != "set":
+        raise PlatformError("--migrate applies to component set only", hint='cplat component set <name> --migrate "alembic upgrade head"')
+    if ns.migrate is not None and not ns.migrate.strip():
+        raise PlatformError("--migrate needs a command, or off", hint='--migrate "alembic upgrade head", or --migrate off')
+    if ns.instance and (ns.env or ns.expose or ns.uses or resources or ns.schedule or ns.migrate is not None or [bool(ns.replicas), ns.suspend, ns.resume].count(True) != 1):
         raise PlatformError("--instance takes exactly one of --replicas, --suspend and --resume", hint="component set <name> --instance ENV --replicas N, or --suspend, or --resume")
     if (ns.env or ns.generate or ns.secret or ns.uses or ns.secret_ref) and len(ns.services) != 1:
         raise PlatformError("--env, --generate, --secret, --secret-ref and --uses apply to exactly one component")
@@ -273,6 +279,8 @@ def main(argv: list[str]) -> int:
             raise PlatformError(f"--consumes {cname}: no component is the provider of this API", hint=f"declare it first with --provides {cname}[:TYPE] on the component that serves it")
     r = Report(title=f"component {ns.action}: {', '.join(ns.services)} ({app_dir.name})", show_plan=True)
     names: list[str] = []
+    wrote_migrate = ns.migrate is not None and not ns.dry_run
+    migrate_notes: list[str] = []
 
     if ns.action == "add":
         new = []
@@ -287,13 +295,20 @@ def main(argv: list[str]) -> int:
             port = (yaml.safe_load(answers_text) or {}).get("port") if answers_text else None
             seed = seed_from_k8s(slug) if ns.from_k8s else {}
             entry = build_entry(name, slug, shapes[shape], port, registry_ns, ns, seed)
+            if answers_text and (yaml.safe_load(answers_text) or {}).get("needs_migrations") and not ns.schedule:
+                declared = data.get("resources") or {}
+                if any(isinstance(declared.get(u), dict) and declared[u].get("type") == "database" for u in ns.uses):
+                    entry["migrate"] = list(MIGRATE_PYTHON)
+                    wrote_migrate = not ns.dry_run
+                else:
+                    migrate_notes.append(f'{name} has migrations: once it uses a database run component set {name} --uses <db> --migrate "{" ".join(MIGRATE_PYTHON)}"')
             if half:  # keep the environments that already run (their overlays and image pins) as instance keys
                 keys = list((old.get("instances") or {}).keys()) or [e for e in gitops.ENVS if (app_dir / "overlays" / e / name).is_dir()] or ["dev"]
                 entry["instances"] = {k: {} for k in keys}
             new.append((name, entry))
             names.append(name)
             what = f"schedule \"{entry['schedule']}\"" if "schedule" in entry else f"port {entry['port']}"
-            r.will_do.append(("complete " if half else "add ") + f"{name} ({entry['type']}/{entry['lang']}): {what}, image {entry['image']}, instances {list(entry['instances'])}" + (", exposed" if "expose" in entry else "") + "".join(f", provides {pn} ({pk})" for pn, pk in provides) + "".join(f", consumes {cn}" for cn in ns.consumes))
+            r.will_do.append(("complete " if half else "add ") + f"{name} ({entry['type']}/{entry['lang']}): {what}, image {entry['image']}, instances {list(entry['instances'])}" + (", exposed" if "expose" in entry else "") + (f', migrate "{" ".join(entry["migrate"])}"' if "migrate" in entry else "") + "".join(f", provides {pn} ({pk})" for pn, pk in provides) + "".join(f", consumes {cn}" for cn in ns.consumes))
         if not ns.dry_run:
             for name, e in new:
                 components[name] = e
@@ -338,6 +353,8 @@ def main(argv: list[str]) -> int:
             changes.append(f'schedule "{ns.schedule}"')
         if ns.suspend or ns.resume:
             changes.append(("suspend" if ns.suspend else "resume") + f" in {ns.instance}")
+        if ns.migrate is not None:
+            changes.append("migrate off" if ns.migrate.strip() == "off" else f'migrate "{" ".join(shlex.split(ns.migrate))}"')
         changes += [f"resources {k}={v}" for k, v in resources]
         changes += [f"provides {pn} (api {pk})" for pn, pk in provides] + [f"consumes {cn}" for cn in ns.consumes]
         names.append(name)
@@ -372,6 +389,11 @@ def main(argv: list[str]) -> int:
                     res[a] = {}
                 res[a][b] = v
             apply_apis(data, entry, provides, ns.consumes)
+            if ns.migrate is not None:
+                if ns.migrate.strip() == "off":
+                    entry.pop("migrate", None)
+                else:
+                    entry["migrate"] = shlex.split(ns.migrate)
             if ns.schedule:
                 entry["schedule"] = ns.schedule
             if ns.suspend or ns.resume:
@@ -414,8 +436,10 @@ def main(argv: list[str]) -> int:
     try:
         gitops.render(repo)
     except PlatformError as e:
-        if provides or ns.consumes or ns.schedule or ns.suspend or ns.resume:
+        if provides or ns.consumes or ns.schedule or ns.suspend or ns.resume or wrote_migrate:
             restore_tree(repo)
+        if "unknown key 'migrate'" in str(e):
+            raise PlatformError(str(e), hint="the repo's render.py predates migrations before rollout: run /platform:update first") from None
         if re.search(r"unknown key '(schedule|command|suspend)'", str(e)):
             raise PlatformError(str(e), hint="the repo's render.py predates scheduled components: run /platform:update first") from None
         raise
@@ -431,6 +455,7 @@ def main(argv: list[str]) -> int:
     if ns.action == "set":
         r.next_steps.extend(prefix_notes)
     if ns.action == "add":
+        r.next_steps.extend(migrate_notes)
         r.next_steps.append("adapt the entry if needed (env wiring such as API_URL, replicas, --expose); components start in dev only — `/instance:promote` adds staging/prod; `/resource:add <name> --type database` declares a database")
     r.undo.append("discard the working-tree changes under applications and bootstrap")
     r.data = {"components": names, "changed": changed}
