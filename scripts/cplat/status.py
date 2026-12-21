@@ -259,6 +259,25 @@ def _job_of(namespace: str, component: str, context: str | None) -> dict:
     return {"last_run": best[0], "result": best[1]} if best else {"last_run": None, "result": "never ran"}
 
 
+def _migration_of(namespace: str, job: str, context: str | None) -> dict:
+    """Spec 259: the state of a component's migration Job -> {"job", "state"}; never raises. `--ignore-not-found` makes a
+    missing Job an empty answer (none), which `sh` could not tell from an unreadable cluster otherwise."""
+    out = {"job": job, "state": "unknown"}
+    if not context:
+        return out
+    text = sh(["kubectl", "--context", context, "-n", namespace, "get", "job", job, "-o", "json", "--ignore-not-found"])
+    if text is None:
+        return out
+    if not text.strip():
+        return {**out, "state": "none"}
+    try:
+        conds = (json.loads(text).get("status") or {}).get("conditions") or []
+        true = {c.get("type") for c in conds if isinstance(c, dict) and c.get("status") == "True"}
+    except (ValueError, AttributeError, TypeError):
+        return out
+    return {**out, "state": "failed" if "Failed" in true else "succeeded" if "Complete" in true else "running"}
+
+
 def _table_pins(repo: Path) -> object | None:
     """The repo's own scripts/render.py (its versions table); None when it is absent or cannot be loaded."""
     import importlib.util
@@ -369,6 +388,8 @@ def collect_all(repo: Path, app: str | None, contexts: list[str] | str | None,
             elif inst.scale:
                 cells[env]["scale"] = {"replicas": _replicas_of(inst.namespace, c.name, by_env.get(env)),
                                        "min": inst.scale["min"], "max": inst.scale["max"]}
+            if c.migrate:
+                cells[env]["migration"] = _migration_of(inst.namespace, model.migrate_job_name(c.name), by_env.get(env))
             if env == "staging":
                 candidate = _release_candidate(c, cells[env], smoke)
         row = {"component": c.name, "type": c.type, "platform": plat, "cells": cells}
@@ -537,6 +558,8 @@ def _cell(c: dict | None) -> str:
     if c.get("scale"):
         sc = c["scale"]
         out += f"  replicas {'?' if sc['replicas'] is None else sc['replicas']} ({sc['min']}\u2013{sc['max']})"
+    if (c.get("migration") or {}).get("state") == "failed":
+        out += f"  migration failed ({c['migration']['job']})"
     return out
 
 
