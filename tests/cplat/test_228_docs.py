@@ -14,7 +14,7 @@ GUIDE = ROOT / "docs" / "EXTERNAL-COMPONENTS.md"
 RENDER = ROOT / "templates" / "system" / "scripts" / "render.py"
 AGENT_GUIDE = ROOT / "templates" / "system" / "CLAUDE.md.jinja"
 ADR = ROOT / "docs" / "adr" / "029-external-services.md"
-CLUSTERS = ROOT / "docs" / "CLUSTERS.md"
+CLUSTERS = ROOT / "docs" / "several-clusters.md"
 
 
 def text(path: Path) -> str:
