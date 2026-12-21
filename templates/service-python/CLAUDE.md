@@ -113,6 +113,10 @@ Registry: `{{ docker_registry }}/{{ project_name }}`. Authentication via `GITHUB
 ## Deployment
 
 This repo ships **only a container image**. Kubernetes manifests, environment wiring (e.g. `API_URL`), replicas, resources and exposure belong to the system's `gitops-app` repo (platform ADR-017): register the component with `/component:add {{ project_name }}` in the system's repo (needs the GitHub topic `deployable-service`, set by `/component:new`), then `/instance:promote {{ project_name }} --to <env>`. Change how the service runs by editing its entry under `components:` in that repo's `system.yaml`; change the port, probe paths or user in the Dockerfile/app and update the entry to match.
+{%- if needs_migrations %}
+
+The platform runs `alembic upgrade head` in the cluster before each rollout (`migrate` in the system's `system.yaml`). Migrations must run in a transaction or be safe to repeat, and must stay compatible with the previous version.
+{%- endif %}
 
 ## Project notes
 
