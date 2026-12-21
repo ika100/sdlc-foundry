@@ -10,11 +10,12 @@ import os
 import re
 import shutil
 import subprocess
+import sys
+import zipfile
 
 import pytest
 
 from runtemp_support import Sandbox, snapshot, state_of
-from waiting import wait_for
 
 needs_uv = pytest.mark.skipif(not shutil.which("uv"), reason="the test starts a real uv")
 
@@ -50,11 +51,16 @@ def record(kind, **kw):
 
 
 def run_uv(tmp_path, *args):
-    """uv by name through PATH, offline, on an inline script without dependencies."""
-    script = tmp_path / "s.py"
-    script.write_text(SCRIPT)
+    """uv by name through PATH, offline. With SCRATCH_WHEELS the inline script of SCRATCH_SCRIPT depends on a wheel from that
+    directory; else the script has no dependencies."""
+    wheels = os.environ.get("SCRATCH_WHEELS")
+    if wheels:
+        script, more = os.environ["SCRATCH_SCRIPT"], ["--no-index", "--find-links", wheels]
+    else:
+        script, more = str(tmp_path / "s.py"), []
+        (tmp_path / "s.py").write_text(SCRIPT)
     env = dict(os.environ, UV_OFFLINE="1", UV_PYTHON_DOWNLOADS="never")
-    return subprocess.run(["uv", "run", "--no-project", "--python", sys.executable, *args, str(script)], env=env,
+    return subprocess.run(["uv", "run", "--no-project", "--python", sys.executable, *more, *args, script], env=env,
                           capture_output=True, text=True, timeout=100)
 
 
@@ -93,24 +99,30 @@ def test_uv(tmp_path):
 
 CONCURRENT = HELPERS + '''
 
-def both_ready(name, other):
+def meet(mark, other):
+    """Both tests must be here at once: a test that waits in vain fails, so a lone worker cannot fall through."""
     barrier = os.environ["SCRATCH_BARRIER"]
-    write(os.path.join(barrier, name), "")
+    write(os.path.join(barrier, mark), "")
     deadline = time.time() + 30
-    while not os.path.exists(os.path.join(barrier, other)) and time.time() < deadline:
+    while not os.path.exists(os.path.join(barrier, other)):
+        assert time.time() < deadline, f"{other} never arrived: the two tests did not run on different workers at once"
         time.sleep(0.02)   # fake-delay: the scratch run's barrier poll, no waiting helper in a nested suite
 
 
-def test_uv_a(tmp_path):
-    both_ready("a", "b")
+def uv_together(name, other, tmp_path):
+    meet(name + ".ready", other + ".ready")
     p = run_uv(tmp_path)
-    record("uv", rc=p.returncode, out=p.stdout, err=p.stderr[-500:])
+    first = os.stat(MARK).st_mtime_ns if os.path.exists(MARK) else None   # the marker as this test's own uv left it
+    meet(name + ".done", other + ".done")   # both uv runs have ended
+    record("uv", rc=p.returncode, out=p.stdout, err=p.stderr[-500:], first_mtime=first)
+
+
+def test_uv_a(tmp_path):
+    uv_together("a", "b", tmp_path)
 
 
 def test_uv_b(tmp_path):
-    both_ready("b", "a")
-    p = run_uv(tmp_path)
-    record("uv", rc=p.returncode, out=p.stdout, err=p.stderr[-500:])
+    uv_together("b", "a", tmp_path)
 '''
 
 FLOW = HELPERS + '''
@@ -196,40 +208,101 @@ def test_a_run_without_uv_links_nothing_from_the_wheel_cache_ac_268_1(sb, extra)
 
 # ---------------- AC-268.2: a test that starts uv finds the warm cache, however the suite starts ----------------
 
+OTHER = HELPERS + """
+
+def test_o_1(tmp_path):
+    record("plain")
+
+
+def test_o_2(tmp_path):
+    record("plain")
+"""
+
+
+def warm_w(sb):
+    """Fill W with a real wheel: a tiny wheel built here, installed by a real offline uv into a throwaway cache, whose archive and
+    pointer are copied into W. The archive is then edited (VALUE = 'warm'), so only a run that really reads W's copy prints
+    `warm`; a run that unpacks the wheel itself prints `268`. Returns the environment the scratch tests need."""
+    base = sb.base / "warm"
+    wheels = base / "wheels"
+    wheels.mkdir(parents=True)
+    dist = "tinydep268-1.0.dist-info"
+    with zipfile.ZipFile(wheels / "tinydep268-1.0-py3-none-any.whl", "w") as z:
+        z.writestr("tinydep268.py", "VALUE = 268\n")
+        z.writestr(f"{dist}/METADATA", "Metadata-Version: 2.1\nName: tinydep268\nVersion: 1.0\n")
+        z.writestr(f"{dist}/WHEEL", "Wheel-Version: 1.0\nGenerator: x\nRoot-Is-Purelib: true\nTag: py3-none-any\n")
+        z.writestr(f"{dist}/RECORD", "")
+    script = base / "warm_script.py"
+    script.write_text('# /// script\n# requires-python = ">=3.8"\n# dependencies = ["tinydep268"]\n# ///\n'
+                      "import tinydep268\nprint(tinydep268.VALUE)\n")
+    cache = base / "cache"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("UV_")}
+    env.update(UV_CACHE_DIR=str(cache), UV_OFFLINE="1")
+    p = subprocess.run(["uv", "run", "--no-project", "--no-index", "--find-links", str(wheels), "--python", sys.executable,
+                        str(script)], env=env, capture_output=True, text=True, timeout=100)
+    assert p.returncode == 0 and p.stdout.strip() == "268", p.stdout + p.stderr
+    sb.W.mkdir(parents=True)
+    for bucket in cache.iterdir():
+        if bucket.name.startswith(("archive-v", "wheels-v")):
+            shutil.copytree(bucket, sb.W / bucket.name)
+    patched = list(sb.W.glob("archive-v*/*/tinydep268.py"))
+    assert len(patched) == 1, "uv unpacked the wheel into one archive"
+    patched[0].chmod(0o644)
+    patched[0].write_text("VALUE = 'warm'\n")
+    assert w_files(sb), "W holds the wheel's archive"
+    return {"SCRATCH_WHEELS": str(wheels), "SCRATCH_SCRIPT": str(script)}
+
+
+def run_suite(sb, suite, *args, **extra_env):
+    cmd = [sys.executable, "-m", "pytest", "-p", "runtemp", "-p", "no:cacheprovider", "-q", *args]
+    done = subprocess.run(cmd, cwd=suite, env=sb.env(**extra_env), capture_output=True, text=True, timeout=100)
+    sb.wait_removed()
+    return done
+
+
+# (arguments, whether the suite has two more files, non-uv tests that run before the uv test on its worker)
 SCENARIOS = [
-    pytest.param(["test_scratch.py::test_uv"], id="alone"),
-    pytest.param(["test_scratch.py"], id="file"),
-    pytest.param(["-k", "test_a_1 or test_a_2 or test_uv"], id="after-non-uv-tests"),
-    pytest.param([], id="full"),
+    pytest.param(["test_scratch.py::test_uv"], False, 0, id="alone"),
+    pytest.param(["test_scratch.py"], False, 2, id="file"),
+    pytest.param(["-k", "test_a_1 or test_a_2 or test_uv"], False, 2, id="after-non-uv-tests"),
+    pytest.param([], True, 2, id="full-suite-of-three-files"),
 ]
 
 
 @needs_uv
-@pytest.mark.parametrize("workers", [[], ["-n", "auto"]], ids=["serial", "auto"])
-@pytest.mark.parametrize("args", SCENARIOS)
-def test_a_nested_uv_run_offline_finds_the_warm_cache_ac_268_2(sb, args, workers):  # AC-268.2
-    put_w(sb, "aaa")
-    put_w(sb, "bbb")
-    p = sb.run(UV_TESTS, *workers, *args)
+@pytest.mark.parametrize("workers", [[], ["-n", "auto", "--dist", "loadfile"]], ids=["serial", "auto"])
+@pytest.mark.parametrize(("args", "more_files", "before"), SCENARIOS)
+def test_a_nested_uv_run_offline_finds_the_warm_cache_ac_268_2(sb, args, more_files, before, workers):  # AC-268.2
+    warm = warm_w(sb)   # loadfile: one worker runs the scratch file in order
+    warm_files = w_files(sb)
+    suite = sb.suite(UV_TESTS)
+    if more_files:   # a full suite of three files: non-uv tests in a file before and in one after the uv file
+        (suite / "test_a_other.py").write_text(OTHER)
+        (suite / "test_z_other.py").write_text(OTHER)
+    p = run_suite(sb, suite, *workers, *args, **warm)
     assert p.returncode == 0, p.stdout + p.stderr
+    records = sb.records()
     [r] = kind(sb, "uv")
-    assert r["rc"] == 0 and "hello-268" in r["out"], r
-    assert r["files"] == sorted(entry_files("aaa") + entry_files("bbb")), "the first uv start seeded W's entries into the run's cache"
+    assert r["rc"] == 0 and r["out"].strip() == "warm", "the script ran from the archive of W, offline: " + str(r)
+    assert r["files"] == warm_files, "the first uv start seeded W's entries into the run's cache"
     assert r["marker"] is True, "`.cplat-runtemp/seeded` exists once uv started"
+    earlier = [x for x in records[: records.index(r)] if x["kind"] == "plain" and x["worker"] == r["worker"]]
+    assert len(earlier) >= before, "non-uv tests ran before the uv test on its worker"
+    assert all(x["marker"] is False and x["files"] == [] for x in earlier), "and they seeded nothing"
 
 
 @needs_uv
-def test_two_workers_starting_uv_at_the_same_time_both_succeed_ac_268_2(sb, tmp_path):  # AC-268.2
-    barrier = tmp_path / "barrier"
-    barrier.mkdir()
-    put_w(sb, "aaa")
-    p = sb.run(CONCURRENT, "-n", "2", SCRATCH_BARRIER=str(barrier))
+def test_two_workers_starting_uv_at_the_same_time_both_succeed_ac_268_2(sb):  # AC-268.2
+    (sb.base / "barrier").mkdir()
+    warm = warm_w(sb)
+    warm_files = w_files(sb)
+    p = sb.run(CONCURRENT, "-n", "2", SCRATCH_BARRIER=str(sb.base / "barrier"), **warm)
     assert p.returncode == 0, p.stdout + p.stderr
     got = kind(sb, "uv")
-    assert len(got) == 2
+    assert len(got) == 2 and len({r["worker"] for r in got}) == 2, "one on each of two workers, both there at once (the barrier)"
     for r in got:
-        assert r["rc"] == 0 and "hello-268" in r["out"], r
-        assert r["files"] == sorted(entry_files("aaa")), "the one that waited on the lock found the finished seeding"
+        assert r["rc"] == 0 and r["out"].strip() == "warm", r
+        assert r["files"] == warm_files, "the one that waited on the lock found the finished seeding"
         assert r["marker"] is True
 
 
@@ -318,15 +391,15 @@ def test_a_run_without_uv_reads_and_links_none_of_a_large_wheel_cache_ac_268_5(s
 
 
 @needs_uv
-def test_seeding_happens_once_per_run_not_once_per_uv_start_ac_268_7(sb, tmp_path):  # AC-268.7 (A3)
+def test_seeding_happens_once_per_run_not_once_per_uv_start_ac_268_7(sb):  # AC-268.7 (A3)
     """The full-suite and CI timings are recorded in the pull request. What keeps the full suite from getting slower: the seeding
     happens once however many tests start uv, so the marker the first uv start made is untouched by the later ones."""
-    barrier = tmp_path / "barrier"
-    barrier.mkdir()
-    put_w(sb, "aaa")
-    p = sb.run(CONCURRENT, "-n", "2", SCRATCH_BARRIER=str(barrier))
+    (sb.base / "barrier").mkdir()
+    warm = warm_w(sb)
+    p = sb.run(CONCURRENT, "-n", "2", SCRATCH_BARRIER=str(sb.base / "barrier"), **warm)
     assert p.returncode == 0, p.stdout + p.stderr
     got = kind(sb, "uv")
-    assert len(got) == 2 and all(r["marker"] is True for r in got)
-    assert got[0]["marker_mtime"] == got[1]["marker_mtime"], "one seeding for both uv starts"
-    wait_for(lambda: not list(sb.R.glob(".cplat-removing-*")) if sb.R.exists() else True, 60, what="the removal")
+    assert len(got) == 2 and len({r["worker"] for r in got}) == 2
+    assert all(r["marker"] is True and r["first_mtime"] is not None for r in got)
+    # each first_mtime was taken right after its own uv, each marker_mtime after both had ended: one seeding means all four agree
+    assert {r["first_mtime"] for r in got} | {r["marker_mtime"] for r in got} == {got[0]["marker_mtime"]}
