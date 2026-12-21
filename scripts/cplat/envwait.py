@@ -404,6 +404,24 @@ def _retry_note(op: dict) -> str:
     return f" (last sync failed: {op.get('message') or 'no message'}; Argo CD retries" + (f", attempt {retries}" if retries else "") + ")"
 
 
+def migration_failure(status: dict) -> tuple[str, str, str] | None:
+    """(job, namespace, message) of a failed `-migrate` hook Job of the revision the app is at (spec 259), else None. A failure
+    of an older revision is ignored. Pure: it reads the app's status only."""
+    result = (status.get("operationState") or {}).get("syncResult") or {}
+    if not result.get("revision") or result.get("revision") != (status.get("sync") or {}).get("revision"):
+        return None
+    for res in result.get("resources") or []:
+        name = str(res.get("name") or "")
+        if res.get("kind") == "Job" and name.endswith("-migrate") and res.get("hookPhase") in ("Failed", "Error"):
+            return name, str(res.get("namespace") or ""), str(res.get("message") or "failed")
+    return None
+
+
+def migration_line(ctx: str, failure: tuple[str, str, str]) -> str:
+    job, namespace, message = failure
+    return f"migration {job} failed: {message}; read its log: kubectl --context {ctx} -n {namespace} logs job/{job}"
+
+
 def judge(t: Target, st: dict | None, wanted: str, at, ctx: str, pins=None, archive=None) -> tuple[str, str, str]:
     """(kind: reached | behind | retrying | starting | red, the progress line, what it waits for or why it is red). `retrying` is a
     ComparisonError with a network cause (#506): it waits like `behind` and turns RED at the timeout; `starting` is a health
@@ -425,6 +443,8 @@ def judge(t: Target, st: dict | None, wanted: str, at, ctx: str, pins=None, arch
         return "reached", line, "" if hstatus == "Healthy" else f"{sync}/{hstatus}"
     if not at(rev):
         return "behind", line, f"waiting for revision {waits.short(wanted)}, Argo CD is at {waits.short(rev)}"
+    if failure := migration_failure(st):    # spec 259: red at once, also while Argo CD retries
+        return "red", line, migration_line(ctx, failure)
     errors = [c for c in st.get("conditions") or [] if str(c.get("type", "")).endswith("Error")]
     if errors:
         why = f"{errors[0]['type']}: {errors[0].get('message', '')}".strip()

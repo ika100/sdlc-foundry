@@ -2597,6 +2597,8 @@ def argo_health(context: str, app: str, timeout: float, interval: float, images:
         p = run(["kubectl", "--context", context, "-n", "argocd", "get", "application", app, "-o", "json"], check=False)
         if p.returncode == 0:
             s = json.loads(p.stdout).get("status", {})
+            if failure := envwait.migration_failure(s):     # spec 259: a failed migration ends the wait at once
+                return envwait.migration_line(context, failure)
             have = s.get("summary", {}).get("images") or (workload_images(context, s) if images else [])
             if images:
                 have = [*have, *cronjob_images(context, s)]     # spec 258: the pin in a CronJob's pod template
