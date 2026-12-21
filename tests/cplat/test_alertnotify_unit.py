@@ -72,18 +72,18 @@ def test_load_targets_invalid(tmp_path):
         an.load_targets(d)
 
 
-def test_secret_names_split_and_filter(tmp_path):
+def test_notify_refs_split_and_filter(tmp_path):
     _app(tmp_path, "a", _yaml(*[f"ALERTS_NOTIFY_N{i}" for i in range(7)], "PLATFORM_APP_PRIVATE_KEY"))
     _app(tmp_path, "b", _yaml("ALERTS_NOTIFY_N0", "ALERTS_NOTIFY_Z1", "ALERTS_NOTIFY_Z2", "ALERTS_NOTIFY_Z3"))
     _app(tmp_path, "c", "{{ not yaml")
-    first, rest = an.secret_names(tmp_path)
+    first, rest = an.notify_refs(tmp_path)
     assert len(first) == 9 and first == sorted(first)
     assert rest == ["ALERTS_NOTIFY_Z3"]
     assert "PLATFORM_APP_PRIVATE_KEY" not in first + rest
 
 
-def test_secret_names_empty(tmp_path):
-    assert an.secret_names(tmp_path) == ([], [])
+def test_notify_refs_empty(tmp_path):
+    assert an.notify_refs(tmp_path) == ([], [])
 
 
 def test_secrets_from_env():

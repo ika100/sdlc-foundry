@@ -89,7 +89,7 @@ def _notify(name: str, app_dir: Path, result: alertissues.Result, state: dict | 
         lines.append(f"ERROR: notify: cannot read system.yaml: {type(e).__name__}")
         return True, False
     try:
-        left = frozenset(alertnotify.secret_names(repo_dir)[1]) if targets else frozenset()
+        left = frozenset(alertnotify.notify_refs(repo_dir)[1]) if targets else frozenset()
         out = alertdeliver.run(result.actions, app=name, targets=targets, state=prev if isinstance(prev, dict) else {},
                                secrets=alertnotify.secrets_from_env(os.environ), gitops_repo=gitops_repo, now=autoissue.now(),
                                dry_run=dry_run, left_out=left, announce_old_workflow=announce)
@@ -222,7 +222,7 @@ def _summary(lines: list[str]) -> None:
 
 def notify_secrets(repo_dir: Path) -> int:
     """`slot<n>=<NAME>` to $GITHUB_OUTPUT (else stdout), then a summary. Always 0."""
-    labels, left = alertnotify.slot_labels(repo_dir)
+    labels, left = alertnotify.notify_refs(repo_dir)
     slots = [f"slot{n}={label}" for n, label in enumerate(labels, 1)]
     out = os.environ.get("GITHUB_OUTPUT", "").strip()
     try:

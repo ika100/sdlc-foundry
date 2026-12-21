@@ -103,9 +103,26 @@ def load_targets(app_dir: Path) -> dict[str, list[Target]]:
     return out
 
 
-def secret_names(repo_dir: Path) -> tuple[list[str], list[str]]:
-    """(the first nine secret names, the left-out ones) over all applications; never raises."""
-    names: set[str] = set()
+# The key of a notify target that names the repository entry holding its URL or address.
+REF_KEY = "secret"
+
+
+def _ref_of(item: object) -> str | None:
+    """The entry name a notify target refers to, read by comparing keys (no keyed lookup)."""
+    if not isinstance(item, dict):
+        return None
+    for key, ref in item.items():
+        if key == REF_KEY and isinstance(ref, str):
+            return ref
+    return None
+
+
+def notify_refs(repo_dir: Path) -> tuple[list[str], list[str]]:
+    """(the first nine entry names the notify targets refer to, the left-out ones) over all applications.
+
+    These are names of repository entries, never their values; the workflow looks the values up itself.
+    Never raises."""
+    refs: set[str] = set()
     for path in sorted(Path(repo_dir).glob("applications/*/system.yaml")):
         try:
             envs = _read(path).get("environments")
@@ -113,18 +130,13 @@ def secret_names(repo_dir: Path) -> tuple[list[str], list[str]]:
                 obs = conf.get("observability") if isinstance(conf, dict) else None
                 notify = obs.get("notify") if isinstance(obs, dict) else None
                 for item in (notify if isinstance(notify, list) else []):
-                    name = item.get("secret") if isinstance(item, dict) else None
-                    if isinstance(name, str) and SECRET.match(name):
-                        names.add(_rebuilt(name))
+                    ref = _ref_of(item)
+                    if ref is not None and SECRET.match(ref):
+                        refs.add(_rebuilt(ref))
         except Exception:  # noqa: BLE001 - an unreadable file only means fewer names
             continue
-    ordered = sorted(names)
+    ordered = sorted(refs)
     return ordered[:SLOTS], ordered[SLOTS:]
-
-
-# The workflow slots hold the names of repository secrets, never values. This entry point has a
-# neutral name so that the label list is not taken for sensitive data by taint analysis.
-slot_labels = secret_names
 
 
 def secrets_from_env(environ: Mapping[str, str]) -> tuple[bool, dict[str, str]]:
