@@ -96,6 +96,10 @@ def actions(item: dict) -> list[dict]:
             return [{"what": "label removed", "target": f"{repo}#{number} needs-decision",
                      "undo": f"gh issue edit {number} -R {repo} --add-label needs-decision"}]
         return []
+    if kind == "hold":
+        key = (re.search(r"dispatch hold (\S+)", command) or [None, ""])[1]
+        return [{"what": "hold cleared", "target": item.get("what") or "",
+                 "undo": f'cplat dispatch hold {key} --reason "{item.get("reason") or ""}"'}]
     if kind == "follow-up":
         return [{"what": "merge", "target": f"follow-up PR {obj.get('url')}", "undo": None}]
     if kind == "spec-land":
@@ -247,6 +251,12 @@ def _stopped(ctx: _Ctx, item: dict, log: bool = False) -> dict:
     if kind == "token":
         return _token(ctx, item)
     refs = [r] if (r := _ref(item)) else []
+    if kind == "hold":           # spec 264: the caller's hold; clearing it lets the dispatcher pick the item up
+        text = f"{item['what']} is held: {item.get('reason') or ''}. Clear the hold?"
+        q = _question(qid, "Held", text, [
+            _option(ctx, "clear-hold", "Clear the hold", "", steps=[item["command"]], acts=acts), _later(ctx, [item])])
+        q["question"] = text        # the caller's reason as given, not through plain()
+        return q
     if kind == "follow-up":      # spec 252: the background waiter ended without a merge; try again runs the same waiter
         return _question(qid, "Follow-up", f"{item['what']} {item['reason']}. Try again?", [
             _option(ctx, "try-again", "Try again", "", steps=[item["command"]], acts=acts),

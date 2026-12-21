@@ -68,10 +68,10 @@ SOURCE_SECONDS = 20
 TOTAL_SECONDS = 60
 PARTIAL_SOURCES = ("repo", "runs", "github", "dispatcher")   # #1225: without them the derived items are not shown
 GROUPS = ("stopped", "specs", "issues", "build", "ship", "release")
-GROUP_OF = {"escalation": "stopped", "stuck": "stopped", "budget": "stopped", "token": "stopped", "deploy": "stopped", "follow-up": "stopped", "spec-land": "stopped", "answer": "specs", "approve": "specs",
+GROUP_OF = {"escalation": "stopped", "stuck": "stopped", "budget": "stopped", "token": "stopped", "deploy": "stopped", "follow-up": "stopped", "spec-land": "stopped", "hold": "stopped", "answer": "specs", "approve": "specs",
             "triage": "issues", "build": "build", "ship": "ship", "release": "release", "promote": "release", "review": "release"}
 HELD_KINDS = ("release", "promote")   # #1350: wait while a stopped run is put off
-KINDS = ("escalation", "stuck", "budget", "token", "deploy", "follow-up", "spec-land", "answer", "approve", "triage", "build", "ship", "release", "promote", "review")
+KINDS = ("escalation", "stuck", "budget", "token", "deploy", "follow-up", "spec-land", "hold", "answer", "approve", "triage", "build", "ship", "release", "promote", "review")
 MIN_COMPARABLE = 3
 PROBLEM_LIMIT = 600
 ASSUMPTION_LIMIT = 120
@@ -142,6 +142,10 @@ def what(item: dict, titles: dict[str, str] | None = None) -> str:
         return tokens.canon(obj.get("secret"))
     if kind == "follow-up":
         return item.get("what") or "a release follow-up"
+    if kind == "hold":
+        if obj.get("type") == "issue" or (obj.get("issue") and not obj.get("spec")):
+            return f"issue #{obj.get('issue')}"
+        return _title_of(obj.get("spec"), titles)
     if kind == "build":
         return "the run queue"
     if kind == "release":
