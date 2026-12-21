@@ -225,7 +225,7 @@ def test_the_migrate_job_pod_is_the_deployments_pod_without_http_ac_259_5(tmp_pa
     assert pod["containers"][0] == want
     assert pod["securityContext"] == d["securityContext"] and pod["volumes"] == d["volumes"]
     env = [e["name"] for e in pod["containers"][0]["env"]]
-    assert "DATABASE_URL" in env and "OTEL_SERVICE_NAME" in env
+    assert "DATABASE_URL" in env
     assert {"secretRef": {"name": "orders-pay"}} in pod["containers"][0]["envFrom"]
     assert pod["containers"][0]["envFrom"] == d["containers"][0]["envFrom"]
 

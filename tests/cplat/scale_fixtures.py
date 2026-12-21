@@ -15,7 +15,7 @@ WAVE = "argocd.argoproj.io/sync-wave"
 OPTS = "argocd.argoproj.io/sync-options"
 SKIP_DRY = "SkipDryRunOnMissingResource=true"
 SERVICE_KEYS = ("type, lang, repo, image, port, probes, user, volumes, env, secretRefs, secrets, replicas, resources, expose, metrics, provides, "
-                "consumes, uses, instances, scale")
+                "consumes, uses, instances, scale, migrate")
 INSTANCE_KEYS = "replicas, resources, env, promote, secrets, autonomy, scale"
 ENV_KEYS = "host, url, policy, promote, observability, operators, backup, autonomy, cluster"
 KEDA = {"repo_url": "https://kedacore.github.io/charts", "chart": "keda", "chart_version": "2.19.0", "operator_version": "2.19.0", "namespace": "keda",

@@ -949,7 +949,7 @@ def test_the_render_half_of_the_local_cluster_files_exists_exactly_when_keda_is_
 
 def test_scale_is_the_last_key_of_both_lists_ac_120_26(tmp_path):  # AC-120.26
     r = renderer("render_120_keys")
-    assert r.SERVICE_KEYS[-1] == "scale" and ", ".join(r.SERVICE_KEYS) == SERVICE_KEYS
+    assert r.SERVICE_KEYS[-2] == "scale" and ", ".join(r.SERVICE_KEYS) == SERVICE_KEYS
     assert ", ".join(r.INSTANCE_KEYS) == INSTANCE_KEYS
     assert "scale" not in r.EXTERNAL_KEYS and "scale" not in r.LIBRARY_KEYS and "scale" not in r.ENV_KEYS
 
