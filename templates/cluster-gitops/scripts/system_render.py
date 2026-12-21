@@ -101,6 +101,9 @@ system.yaml (every value explicit and reviewable; the model is described in docs
       #   schedule: "0 3 * * *"                                            # needs image; runs with concurrencyPolicy Forbid
       #   command: [python, -m, report, --all]                             # optional list of arguments; replaces the image's entrypoint
       #   instances: {dev: {}, staging: {schedule: "0 * * * *"}, prod: {suspend: true}}   # removing suspend resumes the job
+      # migrate (spec 259): a list of arguments run as a Job (Argo CD Sync hook, wave 1) before the Deployment rolls out (wave 2); needs a
+      # database in uses. A failed migration fails the sync and the old version keeps running. Not for scheduled or external components.
+      #   migrate: [alembic, upgrade, head]
       # worker (spec 259): `port: none` renders a Deployment without PORT, ports, Service or HTTPRoute (no expose, metrics, openapi/grpc/
       # graphql provides or liveness/readiness paths). probes is optional; exec probes run a command (arguments, never a shell string).
       #   port: none
@@ -194,7 +197,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ENVS = ["dev", "staging", "prod"]
 NOT_MIGRATED = "not migrated to 5.0: run `cplat platform update --migrate`"
 MANAGED_FILES = {"deployment.yaml", "cronjob.yaml", "service.yaml", "httproute.yaml", "kustomization.yaml", "password-generator.yaml", "application.yaml",
-                 "hpa.yaml", "scaledobject.yaml", "triggerauthentication.yaml"}
+                 "hpa.yaml", "scaledobject.yaml", "triggerauthentication.yaml", "migrate-job.yaml"}
 MANAGED_PREFIXES = ("externalsecret-", "credentials-")
 TOP_KEYS = ["system", "owner", "environments", "components", "apis", "resources", "gateway", "secretStore", "registries", "autonomy"]
 ENV_KEYS = ["host", "url", "policy", "promote", "observability", "operators", "backup", "autonomy", "cluster"]
@@ -208,7 +211,7 @@ COMMON_KEYS = ["type", "lang", "repo"]
 # it in the cluster at http://<component>, never at the container port. plan.py mirrors it for the plan check.
 SERVICE_PORT = 80
 SERVICE_KEYS = [*COMMON_KEYS, "image", "port", "probes", "user", "volumes", "env", "secretRefs", "secrets", "replicas", "resources",
-                "expose", "metrics", "provides", "consumes", "uses", "instances", "scale"]
+                "expose", "metrics", "provides", "consumes", "uses", "instances", "scale", "migrate"]
 SCHEDULE_KEYS = ["schedule", "command"]     # spec 258: allowed on a service too, but kept out of the list the unknown-key error prints (AC-258.8)
 # Keys an external component may carry: its package owns ports, probes, secrets and exposure (spec 069).
 EXTERNAL_KEYS = [*COMMON_KEYS, "image", "external", "provides", "consumes", "instances"]
@@ -1259,10 +1262,16 @@ def validate_component(app_dir: Path, c: str, spec) -> dict:
                 fail(f"components.{c}: probes.exec needs port none (a component with a port uses HTTP probes: liveness and readiness)")
             if not isinstance(probes, dict) or set(probes) != {"liveness", "readiness"}:
                 fail(f"components.{c}: probes needs liveness and readiness")
+        if "migrate" in spec:
+            migrate = spec["migrate"]
+            if not isinstance(migrate, list) or not migrate or not all(isinstance(a, str) for a in migrate):
+                fail(f"components.{c}.migrate must be a non-empty list of strings (arguments, never one shell string)")
+            if "schedule" in spec:
+                fail(f"components.{c}: migrate cannot be combined with schedule (a scheduled component has no rollout to run a migration before)")
         validate_secrets(f"components.{c}", spec.get("secrets") or [])
         validate_env_vars(f"components.{c}", spec.get("env"))
     svc = {**base, "image": image, "uses": str_list(f"components.{c}", "uses", spec.get("uses"))}
-    for k in ("port", "probes", "user", "volumes", "secretRefs", "expose", "metrics", "external", "schedule", "command"):
+    for k in ("port", "probes", "user", "volumes", "secretRefs", "expose", "metrics", "external", "schedule", "command", "migrate"):
         if k in spec:
             svc[k] = spec[k]
     comp_scale = None
@@ -1951,6 +1960,9 @@ def _load_system(app_dir: Path) -> dict:
     events = bind_events(doc, comps, resources)
     check_resource_clashes(d, resources, comps_doc, comps, events)
     validate_uses(comps, resources, events)
+    for mc in comps:
+        if mc.get("migrate") and not any(resources[u]["type"] == "database" for u in mc["uses"] if u in resources):
+            fail(f"components.{mc['name']}: migrate needs a database resource in uses (the migration runs against DATABASE_URL)")
     validate_scaling(comps, comps_doc, doc.get("apis") or {}, resources, events)
     backups = validate_backups(doc, env_conf, resources)
     registries = doc.get("registries") or []
@@ -2367,11 +2379,34 @@ def deployment(app: str, svc: dict, env: str, obs: bool = False, resources: dict
     labels = labels_for(app, svc)
     selector = {"app": svc["name"]}
     pod = workload_pod(app, svc, env, obs, resources, events, svc.get("port") != "none")
+    meta: dict = {"name": svc["name"], "labels": labels}
+    if svc.get("migrate"):    # spec 259: the Deployment waits for the migration Job (Sync hook, wave 1)
+        meta["annotations"] = {"argocd.argoproj.io/sync-wave": "2"}
     return {
         "apiVersion": "apps/v1", "kind": "Deployment",
-        "metadata": {"name": svc["name"], "labels": labels},
+        "metadata": meta,
         "spec": {"replicas": replicas_for(svc, env), "selector": {"matchLabels": selector},
                  "template": {"metadata": {"labels": labels}, "spec": pod}},
+    }
+
+
+def migrate_job_name(component: str) -> str:
+    return f"{component[:55].rstrip('-')}-migrate"
+
+
+def migrate_job(app: str, svc: dict, env: str, obs: bool = False, resources: dict | None = None, events: dict | None = None) -> dict:
+    """The migration Job of a component with `migrate` (spec 259): a Sync hook in wave 1, the Deployment (wave 2) waits for it.
+    The component's pod without HTTP; no ttl, so a failed Job stays readable until the next sync replaces it."""
+    name = migrate_job_name(svc["name"])
+    labels = lambda: {"app.kubernetes.io/name": name, "app.kubernetes.io/part-of": app,  # noqa: E731
+                      "app.kubernetes.io/managed-by": "gitops-app", "app.kubernetes.io/component": "migrate"}
+    pod = {**workload_pod(app, {**svc, "command": svc["migrate"]}, env, obs, resources, events, False, False), "restartPolicy": "Never"}
+    return {
+        "apiVersion": "batch/v1", "kind": "Job",
+        "metadata": {"name": name, "labels": labels(),
+                     "annotations": {"argocd.argoproj.io/hook": "Sync", "argocd.argoproj.io/sync-wave": "1",
+                                     "argocd.argoproj.io/hook-delete-policy": "BeforeHookCreation"}},
+        "spec": {"backoffLimit": 0, "activeDeadlineSeconds": 600, "template": {"metadata": {"labels": labels()}, "spec": pod}},
     }
 
 
@@ -4675,6 +4710,8 @@ def render_app(app_dir: Path, ans: dict) -> dict[Path, str]:
                     if route:
                         files["httproute.yaml"] = route
                 files.update(autoscaler_files(app, s, env, cfg))
+                if s.get("migrate"):
+                    files["migrate-job.yaml"] = migrate_job(app, s, env, env in cfg["observability"], cfg["resources"], cfg["events"])
             files.update(secret_manifests(app, s, env, cfg))
             files.update(ext_secrets.get(s["name"], {}))
             for fname, doc in files.items():
