@@ -66,6 +66,7 @@ tasks:
     covers: [AC-259.8]
     parallel_safe: true
     depends_on: [t5]
+    done: true
   - id: t9
     title: /component:add and /component:set document migrate, component plugin bump
     files: [plugins/component/commands/add.md, plugins/component/commands/set.md, plugins/component/README.md, plugins/component/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, docs/rules/plugins/component/commands/add.yml, docs/rules/plugins/component/commands/set.yml]
