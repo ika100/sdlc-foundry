@@ -65,6 +65,7 @@ As the release, I want the gates I read on main's run (`main-ci`, `cplat compone
 - Decided by the user (2026-12-20, stop of spec-255.8): no progress: unit verification after 2 sessions without a commit; last message: I'm still blocked, so this unit stays unfinished. The Stop hook only repeats that the unit isn't done. It doesn't approve the restore or the test change. - **Blocker:** a staged revert in `tests/cplat Answer: "The person approved the test change (2026-12-20); approval recorded with cplat spec test-diff --approve for tests/cplat/test_255_image_reuse_script.py at the HEAD content (sha256 efc41a86). The stale staged revert is discarded again; worktree clean at 69fd5673. Continue verification; if a guard restages the old file again, stop and say which command did it."
 - Decided by the user (2026-12-20, stop of spec-255.9): AC-255.7 can only be met by a recorded journey measurement after the ship: amend the criterion so the measurement is checked after release (journey record), and verify the build without it? Answer: "yes: approved by the person 2026-12-20; amend AC-255.7 so it is checked after release by the next journey's record (a miss of 60 s is a defect); verify the build without it"
 - Decided by the user (2026-12-20, stop of spec-255.9): AC-255.3: one more tester round to add a test that runs decide with no IMAGE_REUSE_DEADLINE_SECONDS and a lookup slower than 30 s, asserting "took over 30 s" (beyond the 2-cycle limit)? Answer: "yes, one more tester round for that AC-255.3 test"
+- Decided by the user (2026-12-21, stop of spec-255.10): Approve the 255 criteria changes (AC-255.7, AC-255.12) through the amend flow so the gate passes? Answer: "yes: approved by the person 2026-12-21 (AC-255.7 amended, AC-255.12 added, as decided 2026-12-19/20); record them through the amend flow"
 
 ## Security and supply chain
 
@@ -96,3 +97,4 @@ None. Decided by the user on 2026-12-14, as suggested: Q1 private repos without 
 - 2026-12-20 answer to the stop of spec-255.9 approved by the user: "yes: approved by the person 2026-12-20; amend AC-255.7 so it is checked after release by the next journey's record (a miss of 60 s is a defect); verify the build without it"
 - 2026-12-20 answer to the stop of spec-255.9 approved by the user: "yes, one more tester round for that AC-255.3 test"
 - 2026-12-20 done
+- 2026-12-21 answer to the stop of spec-255.10 approved by the user: "yes: approved by the person 2026-12-21 (AC-255.7 amended, AC-255.12 added, as decided 2026-12-19/20); record them through the amend flow"
