@@ -19,6 +19,7 @@ const PAGES = [
   { src: 'docs/console.md', slug: 'guides/console', title: 'The local console', order: 3 },
   { src: 'docs/autonomy.md', slug: 'guides/autonomy', title: 'Autonomy per environment', order: 4 },
   { src: 'docs/dispatch.md', slug: 'guides/dispatch', title: 'The dispatcher', order: 6 },
+  { src: 'docs/dispatch-budget.md', slug: 'guides/dispatch-budget', title: 'The dispatcher budget', label: 'Dispatcher budget', order: 6 },
   { src: 'docs/planning-with-a-roadmap.md', slug: 'guides/roadmap', title: 'Planning with a roadmap', order: 6 },
   { src: 'docs/auto-merge.md', slug: 'guides/auto-merge', title: 'When the platform merges on its own', label: 'Merging on its own', order: 5 },
   { src: 'docs/unattended-delivery.md', slug: 'guides/unattended-delivery', title: 'Unattended delivery', label: 'Unattended delivery', order: 5 },
