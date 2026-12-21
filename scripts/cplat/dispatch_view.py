@@ -200,12 +200,19 @@ def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | N
              "log": u.get("log"), "pr": u.get("pr"),
              **({"paused_at": _paused_at(u)} if _phase(u) == "paused" else {})} for u in units]
     cycle = st.get("last_cycle") or {}
+    held = [dict(h) for h in cycle.get("held") or []]
+    if g.first_reading:                  # spec 262: the waiting candidates show before any cycle, computed as `plan` does
+        import dispatch_cycle           # noqa: PLC0415  (dispatch_cycle imports this module)
+        planned = dispatch_cycle.evaluate(repo, policy, max_age=0)["candidates"]
+        known = {h.get("item") for h in held}
+        held += [{"item": c["item"], "reason": c["reason"], "detail": c["detail"]} for c in planned
+                 if c["verdict"] == "held" and c["reason"] == "budget" and c["item"] not in known]
     running = ds.loop_alive(slug)
     return {"schema": SCHEMA, "repo": slug, "loop": {"running": running, "pid": ds.loop_pid(slug) if running else None},
             "paused": st["steering"].get("paused"),
             "slots": {"total": int(st["steering"].get("slots") or policy.values["slots"]), "units": rows,
                       "manual": manual_rows(slug)},
-            "queue": [dict(q) for q in cycle.get("queue") or []], "held": [dict(h) for h in cycle.get("held") or []],
+            "queue": [dict(q) for q in cycle.get("queue") or []], "held": held,
             "escalated": _escalated_today(slug, repo), "tokens": tokens_doc(slug, policy, st), "last_cycle": cycle.get("at"),
             "release_hold": release_hold.view(slug), "platform": dispatch_platform.state(repo), **budget_docs(g)}
 

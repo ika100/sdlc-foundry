@@ -125,7 +125,7 @@ def test_the_plan_json_carries_the_plan_object_and_the_text_the_plan_line_ac_210
     assert set(p["seven_day"]) >= {"used", "resets_at", "pace", "target"} and p["seven_day"]["used"] == 41
     assert p["seven_day"]["pace"] == pytest.approx(46.0) and p["seven_day"]["target"] == pytest.approx(92.0)
     assert doc["cost"]["day"] == TODAY and doc["policy"]["values"]["budget"]["mode"] == "plan"
-    line = "plan usage: 5h 83 % (stop 80 %, resets 15:45) · week 41 % (pace 46 %, target 92 %, resets Sat 00:00) · reading 4 min old"
+    line = "plan usage: 5h 83 % (stop 80 %, resets 15:45) · week 41 % (pace 46 %, target 92 %, resets Sat 00:00) · reading 4 min old (status line)"
     assert line in world.run("plan").out.splitlines()
     assert line in world.run("status").out.splitlines()
     assert world.run("status", "--json").json()["plan"] == p
