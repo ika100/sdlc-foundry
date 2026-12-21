@@ -31,6 +31,7 @@ tasks:
     covers: [AC-264.3, AC-264.4, AC-264.5, AC-264.6, AC-264.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: The verb cplat dispatch hold and resume clearing a caller hold
     files: [scripts/cplat/dispatch.py, scripts/cplat/cplat.py, tests/cplat/test_264_hold_cli_unit.py]

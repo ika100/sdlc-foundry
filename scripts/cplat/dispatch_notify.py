@@ -21,8 +21,8 @@ import needs
 import notify
 import notify_config
 
-KINDS = ("approve", "answer", "escalation", "triage", "budget", "stuck")
-SYSTEM_KINDS = ("budget", "stuck")           # the kinds left to the dispatcher when the repo belongs to a system
+KINDS = ("approve", "answer", "escalation", "triage", "budget", "stuck", "hold")
+SYSTEM_KINDS = ("budget", "stuck", "hold")          # the kinds left to the dispatcher when the repo belongs to a system
 APP_FILE = ".platform-app.yml"
 NEEDS_DECISION = "needs-decision"
 
@@ -102,6 +102,16 @@ def notify_pass(repo: Path, slug: str, doc: dict | None = None) -> None:
     notify.process(cfg, {"needs": doc}, notify_path(slug), kinds=notify_kinds(repo), digest=functools.partial(digest, slug))
 
 
+def notify_hold(repo: Path, slug: str, key: str) -> dict:
+    """Notify the caller hold of `key` (spec 264) through the dispatcher's notify state, limited to that item. Returns the outcome
+    of the hold's id (see `notify.process`); empty when the item has no hold now (the pass then only resolves its old records)."""
+    import dispatch_hold
+    scope = f"hold:{slug}:{key}:"
+    doc = {"needs": {"items": dispatch_hold.items(slug)}}
+    out = notify.process(notify_config.load(), doc, notify_path(slug), kinds=("hold",), scope=scope)
+    return next(iter(out.values()), {})
+
+
 # ---------------- the digest ----------------
 
 def _after(when: str | None, last: dt.datetime | None) -> bool:
@@ -125,7 +135,11 @@ def _sections(st: dict, last: dt.datetime | None, seen: dict) -> tuple[dict[str,
                   if e.get("kind") == "stuck" and _after(e.get("at"), last)
                   and not any(h.get("unit") == e.get("unit") and h.get("outcome") in ("escalated", "stuck") for h in history)]
     cycle = st.get("last_cycle") or {}
-    held = [f"{h.get('item')}: {h.get('reason')}" + (f" ({h['detail']})" if h.get("detail") else "") for h in cycle.get("held") or []]
+    callers = (st.get("steering") or {}).get("caller_holds") or {}
+    shown = {name for key in callers for name in (key, ds.item_of(key))}
+    held = [f"{ds.item_of(key)}: {entry.get('reason')}" for key, entry in callers.items()]
+    held += [f"{h.get('item')}: {h.get('reason')}" + (f" ({h['detail']})" if h.get("detail") else "")
+             for h in cycle.get("held") or [] if h.get("item") not in shown and h.get("reason") != "hold"]
     queue = [f"{q.get('item')} ({q.get('kind')}, {q.get('mode')})" for q in cycle.get("queue") or []]
     booked = sum(max(0, total - int(seen.get(day) or 0)) for day, total in _totals(st.get("ledger") or {}).items())
     tokens = max(booked, sum(int(h.get("tokens") or 0) for h in history))      # the history covers units the ledger lost (pruned)
@@ -166,4 +180,4 @@ def digest(slug: str, cfg: notify_config.Config, state: dict, doc: dict, when: d
         state["ledger_seen"] = totals
 
 
-__all__ = ["KINDS", "digest", "digest_text", "inbox", "notify_kinds", "notify_pass", "stuck_need", "write_needs"]
+__all__ = ["KINDS", "digest", "digest_text", "inbox", "notify_hold", "notify_kinds", "notify_pass", "stuck_need", "write_needs"]
