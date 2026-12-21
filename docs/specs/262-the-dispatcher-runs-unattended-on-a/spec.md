@@ -1,7 +1,7 @@
 ---
 spec_id: 262-the-dispatcher-runs-unattended-on-a
 title: The dispatcher runs unattended without a session
-status: building
+status: done
 priority: P1
 shape: platform
 explored: true
@@ -92,3 +92,4 @@ The platform checkout /Users/eike/Dev/sdlc-foundry-dispatch-main is at d2260a16,
 - 2026-12-21 approved
 - 2026-12-21 building
 - 2026-12-21 answer to the stop of spec-262.1 approved by the user: "Split each of the 4 tests: the guard part (AC-262.3) asserts only what holds before this spec (the run ends and ships as before, no reading recorded, no error or warning shown) and must pass on main's code; the stream-json part (the headless call uses stream-json, falls back to one JSON document) moves into separate tests tagged AC-262.1 that fail as missing behaviour. No assertion is dropped, only moved. These are this build's own red tests, not yet frozen. Rerun the red check."
+- 2026-12-21 done
