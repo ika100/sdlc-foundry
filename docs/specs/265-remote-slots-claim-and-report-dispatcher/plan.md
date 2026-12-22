@@ -101,6 +101,7 @@ tasks:
     covers: [AC-265.9, AC-265.11]
     parallel_safe: true
     depends_on: [t1, t5, t10]
+    done: true
   - id: t14
     title: The cycle pass with a starter, claims in the slot count and the holds
     files: [scripts/cplat/dispatch_cycle.py, scripts/cplat/dispatch_ready.py, tests/cplat/test_dispatch_cycle_remote.py]
