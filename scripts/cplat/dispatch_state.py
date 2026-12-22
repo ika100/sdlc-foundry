@@ -262,8 +262,8 @@ def resume_item(slug: str, key: str) -> None:
 
 
 def utc_stamp() -> str:
-    """The real UTC clock as `YYYY-MM-DDTHH:MM:SSZ`: the start of a caller hold, part of its notification id."""
-    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    """The dispatcher clock (`now()`) in UTC as `YYYY-MM-DDTHH:MM:SSZ`: the start of a caller hold, part of its notification id."""
+    return now().astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def set_caller_hold(slug: str, key: str, reason: str, spec: str | None) -> tuple[dict, str]:

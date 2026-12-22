@@ -42,6 +42,12 @@ The screen of what waits for a person and what runs, with the questions to ask a
 | `waiting.items[]` | string | no | The id of one waiting item. |
 | `waiting.also` | object | no | The count of waiting items of every other kind, keyed by kind. |
 | `waiting.later` | integer | no | How many items were put off with `--later`. |
+| `waiting.entries` | array | no | The items of the shown group, in the order of `waiting.items`. |
+| `waiting.entries[].id` | string | no | The id of the item. |
+| `waiting.entries[].kind` | string | no | The kind of the item, as in `cplat needs --json`. |
+| `waiting.entries[].object` | object | no | What the item is about, as `items[].object` of `cplat needs --json`; not promised here. |
+| `waiting.entries[].reason` | string | no | Why the item waits, in one line. |
+| `waiting.entries[].command` | string | yes | The command that settles the item, null when there is none. |
 | `waiting.roadmap` | object | absent | The roadmap entry of the shown items that have one, keyed by item id; the inner keys are not promised. |
 | `running` | array | no | The work that is running now. |
 | `running[].what` | string | yes | What runs. |
@@ -83,7 +89,7 @@ What waits for a person across a [system](GLOSSARY.md#system) or a repository: i
 | `read_at` | string | no | When the document was built, as a UTC time stamp. |
 | `items` | array | no | The items that wait for a person, oldest first. |
 | `items[].id` | string | no | The id of the item, unique in the document. |
-| `items[].kind` | string | no | The kind: answer, approve, escalation, triage, promote, review, budget or stuck. |
+| `items[].kind` | string | no | The kind: answer, approve, escalation, triage, promote, review, budget, stuck or hold (a hold a caller raised with `cplat dispatch hold`). |
 | `items[].stage` | string | no | The stage of the flow the item belongs to. |
 | `items[].object` | object | no | What the item is about. |
 | `items[].object.type` | string | no | The type of the object: spec, run, issue, dispatch or another. |

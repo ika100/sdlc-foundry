@@ -97,6 +97,7 @@ with status `approved` or `building`, or a draft. A spec and the issues it track
 
 | Held reason | Meaning and what to do |
 |---|---|
+| `hold` | a caller or script ran `cplat dispatch hold`; shown as `held: <reason>`; `cplat dispatch hold <item> --clear` or `resume <item>` lifts it |
 | `skipped` | you ran `cplat dispatch skip`; `resume <item>` lifts it |
 | `needs-decision` | a run escalated; remove the label `needs-decision` from the issue (or `resume <item>` for a spec without issue) |
 | `stuck` | the last unit ended twice without finishing; read its log, then remove the label or `resume <item>` |
@@ -294,6 +295,7 @@ All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox
 | `cplat dispatch slots <N>` | override the slots (1 to 10); a lower number stops nothing, it only delays starts |
 | `cplat dispatch prioritize <item>` | pin an item first |
 | `cplat dispatch skip <item> --reason <text>` | hold an item |
+| `cplat dispatch hold <item> --reason <text> \| --clear` | hold an item on behalf of a caller, with a reason, or lift that hold; works without a policy file and without a running dispatcher, and notifies at once |
 
 An item is `#<N>` or `issue-<N>` (the issue), or `spec-<N>`, a zero-padded number (`054`) or the spec id (the spec). A bare number is the spec or the open issue with that number. It is refused (exit 2, nothing changes) when it is both or neither, or when it matches a spec and the open issues cannot be read. Write `spec-<N>` or `#<N>` then. Each verb prints what it acted on (`skipped: spec <id> (reason: ...)`, `prioritized: issue #<N>`). Steering takes effect within one cycle (60 seconds, sooner when a
 unit ends) and survives a restart of the loop.
@@ -305,6 +307,7 @@ new kinds: `budget` (the daily limit was reached) and `stuck` (a unit ended twic
 
 Each cycle the dispatcher sends notifications through the channels of `notify.yaml` ([console](console.md)). In a repo linked to a system the console notifies `approve`,
 `answer`, `escalation` and `triage`, and the dispatcher only `budget` and `stuck`. Elsewhere it sends all six. No event is notified twice.
+A caller hold (`cplat dispatch hold`) is the kind `hold`: it is notified in every repo, once per item and reason, and routed like `stuck` unless `notify.yaml` sets `events.hold`. `resume <item>` lifts it too.
 Starts and completions are not notified. The recommended preset sets `triage` and `budget` to desktop and `stuck` to GitHub and desktop.
 
 **Daily digest.** Once a day at `digest.at` of `notify.yaml` (default 09:00 local), outside quiet hours, a digest goes out. Every `slack` or `email` channel

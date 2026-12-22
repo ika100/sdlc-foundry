@@ -18,7 +18,7 @@ REASON = "worker lost twice"
 @pytest.fixture(autouse=True)
 def platform_repo(world):
     world.commit(".platform-settings.yml", "shape: platform\n", "settings")
-    world.policy(slots=2)
+    world.policy(slots=2, sources=["issues", "specs"])
     cfg = world.tmp / "config" / "sdlc-foundry" / "notify.yaml"
     cfg.parent.mkdir(parents=True, exist_ok=True)
     cfg.write_text(yaml.safe_dump({"events": {"hold": {"desktop": "instant", "github": "off", "slack": "off", "email": "off"}}}))

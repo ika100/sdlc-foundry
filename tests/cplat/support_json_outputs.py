@@ -283,6 +283,8 @@ def _needs_docs(tmp_path: Path, mp) -> list[dict]:
         w.add_issue(21, "alert fired")
         w.stuck()
         w.budget()
+        import dispatch_state
+        dispatch_state.set_caller_hold(w.slug, "issue-600", "waiting for the vendor", None)    # a caller hold: kind `hold`
         escalate(w.slug, "005-cart")
         bare = runs.start("ship", repo=w.slug, spec="006-bare")     # escalated, the run row has no escalation: no `cause`
         runs.phase(bare, "build")
