@@ -66,6 +66,7 @@ tasks:
     covers: [AC-265.1, AC-265.7, AC-265.8, AC-265.9]
     parallel_safe: true
     depends_on: [t7]
+    done: true
   - id: t10
     title: Remote slots in status, plan, report and wait
     files: [scripts/cplat/dispatch_view.py, tests/cplat/test_dispatch_view_remote.py]
