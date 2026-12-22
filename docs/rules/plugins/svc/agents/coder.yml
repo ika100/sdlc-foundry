@@ -40,3 +40,7 @@ rules:
     text: "Run commands in the worktree, never `cd <dir> &&` or `git -C`; redo a refused read with Read or Grep and go on, because other calls still run; escalate a refused write or test."
     class: experience
     source: "#1531"
+  - id: R11
+    text: "before the second fix round, read its code-scanning annotations and restructure the code until the pattern no longer applies; never repeat an equivalent fix or dismiss the alert, because the same fix leaves the same finding red; report it when still flagged."
+    class: experience
+    source: "#1600"

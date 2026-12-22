@@ -18,7 +18,7 @@ rules:
     hard: acceptance-tests-fixed
     source: spec 048, spec 165
   - id: R6
-    text: "never the whole page, because a page-wide assertion also matches the template's header, footer and navigation"
+    text: "never the whole page, because the template's header, footer and navigation also match"
     class: experience
     source: "#478"
   - id: R7
@@ -37,8 +37,12 @@ rules:
     text: "never changes or deletes data it did not create, so that it is repeatable"
     class: practice
   - id: R9
-    text: "For every `(smoke)` criterion also write a read-only check where the behaviour can be observed without writing"
+    text: "Also write a read-only check per `(smoke)` criterion where the behaviour is observable without writing"
     class: practice
+  - id: R19
+    text: "A passing test of unchanged behaviour traces to a guard criterion; a new test fails for missing behaviour, never for a missing helper or setup error, so that no coder chases it; list the tests expected to pass, and why, first."
+    class: experience
+    source: "#1600"
   - id: R10
     text: "Write files with Write and Edit, never through the shell (`cat >`, heredocs, `tee`, `echo >`), because headless runs refuse those commands."
     class: practice
