@@ -75,7 +75,8 @@ def test_in_mode_cost_a_missing_cost_is_priced_from_the_price_table_ac_265_7(wor
     before = world.plan()["cost"]["used_usd"]
     usage = {"tokens": tokens, "by_model": {model: tokens}, "model": model, "cost_usd": None, "complete": True}
     assert s.report(world, s.outcome(doc, "done", usage=usage)).rc == 0
-    assert world.plan()["cost"]["used_usd"] - before == pytest.approx(expected)
+    # cost_doc rounds to 2 decimals (test_210_gate): compare at that precision (person, 2026-12-22)
+    assert world.plan()["cost"]["used_usd"] - before == pytest.approx(round(expected, 2), abs=0.01)
 
 
 def test_incomplete_usage_is_booked_as_unknown_like_a_local_unit_ac_265_7(world):  # AC-265.7

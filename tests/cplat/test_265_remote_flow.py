@@ -33,7 +33,7 @@ def stopped_ship(world, slot="slot-a"):
 
 def test_an_answer_is_committed_with_sign_off_to_the_unit_branch_on_github_ac_265_5(world):  # AC-265.5
     doc, outcome = stopped_ship(world)
-    assert "answer" in s.inbox_kinds(world)
+    assert "escalation" in s.inbox_kinds(world)
     r = world.run("answer", doc["item"], "--answer", "EUR")
     assert r.rc == 0, r
     assert re.fullmatch(rf"Undo: git revert --no-edit [0-9a-f]{{40}} on {BRANCH}", r.lines[-1]), r
@@ -63,7 +63,7 @@ def test_a_stop_with_two_questions_waits_for_both_answers_ac_265_5(world):  # AC
     assert r.rc == 0 and s.report(world, s.load(out)).rc == 0, r
     first = world.run("answer", doc["item"], "--answer", "EUR", "--question", "1")
     assert first.rc == 0 and "answered 1 of 2" in first.out, first
-    assert world.cand(world.plan(), doc["item"])["verdict"] == "held" and "answer" in s.inbox_kinds(world)
+    assert world.cand(world.plan(), doc["item"])["verdict"] == "held" and "escalation" in s.inbox_kinds(world)
     second = world.run("answer", doc["item"], "--answer", "two days", "--question", "2")
     assert second.rc == 0, second
     head = s.origin_head(world, BRANCH)
