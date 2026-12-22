@@ -47,6 +47,11 @@ Remote claims.
 
 - **AC-270.10** Given `ship_slots: N` and a ship item that a remote slot has claimed (spec 265) under a live lease and not yet reported, when a cycle schedules, then that claim counts as one running ship unit against N, as a local ship unit does: the cycle starts at most N minus the running local and claimed ship units, `cplat dispatch status` counts the claim in `ship units: <k> of <N>`, and a ready spec whose plan files overlap the claimed item's plan files is held with `overlaps (<item>: <up to 3 paths>)` as in AC-270.4; once the claim is reported or its lease expires, it no longer counts and its overlap hold ends.
 
+Host load.
+
+- **AC-270.11** Given running units on one machine, when a cycle schedules, then it starts a new unit (ship or fix) only while the host's 5-minute load average is below `max_load` (default: the number of CPU cores) and free memory is above `min_free_memory` (default 4 GiB); otherwise it holds the next ready item with `host busy (load <l> of <max>, <m> GiB free)`, starts nothing, and never stops a running unit. `cplat dispatch status` shows the host line `host: load <l> of <max>, <m> GiB free`.
+- **AC-270.12** Given several units running test suites at once, when each starts its tests (`test-fast`, `quality`, `ci`), then the pytest workers of all units together stay within one host budget (default: the number of CPU cores): a run takes `max(1, budget / running test runs)` workers at its start, and a run that waits for its share waits no longer than 10 minutes before it starts with 1 worker. The same test run on an idle host and on a host with 4 units testing ends with the same result, and no unit stops as "hung" while its test log still grows.
+
 ## Non-goals
 
 - Ship units on more than one machine (spec 265 covers remote slots; a merge lock across machines stays out of scope).
@@ -66,6 +71,7 @@ Remote claims.
 - **A7** Spec 266 (land conflict goes back to the build) and issue #1605 (stale `index.lock` after a killed command) are done first, because parallel units make both cases more frequent (affects AC-270.5, AC-270.6).
 - **A8** Spec 265 is built before AC-270.10; a remote claim counts against `ship_slots` and for the overlap hold only while its lease is live, and an expired lease frees the ship slot at once, as it frees the slot in spec 265 (other option: count it until the dispatcher records the `unfinished` end; affects AC-270.10).
 - **A9** A remotely claimed item's plan files are those of the plan the dispatcher's machine can read for it: the approved plan, or the plan on the unit's branch as last pushed; a claimed item with no readable plan holds no spec for overlap, as A3 does for a local unit (other option: hold every overlapping-unknown spec while a claim without a plan runs; affects AC-270.10).
+- **A10** The load cap and the worker budget come from 2026-12-22: with 4 building and 4 landing units, about 33 pytest processes ran on 12 cores (load about 190), a 31 s test run took 29 minutes, two specs (264, 265) stopped as "hung" while their tests still ran, and memory ran out (#1622). Both limits are on by default, so `ship_slots` can go up safely (other option: rely on the person setting `slots` by hand; affects AC-270.11, AC-270.12) (decided by the person 2026-12-22).
 
 ## Notes for the architect
 
@@ -85,4 +91,7 @@ None.
 - 2026-12-22 approved
 - 2026-12-22 draft: amend: remote ship claims count against ship_slots and the overlap hold
 - 2026-12-22 amended: remote ship claims (spec 265) count against ship_slots and the overlap hold (new AC-270.10, A8, A9)
+- 2026-12-22 approved
+- 2026-12-22 draft: amend: host load cap and shared test-worker budget
+- 2026-12-22 amended: host load cap and shared test-worker budget (new AC-270.11, AC-270.12, A10), by the person's decision
 - 2026-12-22 approved

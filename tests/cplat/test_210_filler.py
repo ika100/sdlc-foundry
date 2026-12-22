@@ -370,3 +370,27 @@ def test_regular_work_is_not_marked_as_filler_in_the_window_ac_210_9(world):  # 
     assert doc["plan"]["filler"] is True and all(c["filler"] is False for c in doc["candidates"])
     r = world.run("start", "--once")
     assert len(world.calls()) == 3 and "(filler)" not in r.out
+
+
+def test_a_proposal_answered_by_a_done_spec_that_tracks_nothing_is_skipped_1602(world):
+    _policy(world)
+    _retro(world, items=(("Price alerts", "P1", "add price alerts"), ("Beta thing", "P2", "add the beta thing")))
+    world.spec(30, "price-alerts", status="done", plan=None)
+    world.behave(mode="wait")
+    _window(world)
+    assert "retro#90.1" not in world.order(world.plan())
+    assert world.run("start", "--once").rc == 0
+    [call] = world.calls()
+    assert _text_of(call) == "/component:spec add the beta thing #90"
+
+
+@pytest.mark.parametrize("said", ["Spec 241 is already `done`, so I made no changes", "Spec 239 has nothing left to write or approve",
+                                  "the feature merged in #1381", "the implementation landed in #1417"])
+def test_a_draft_run_that_finds_nothing_to_do_ends_as_done_1602(said):
+    import dispatch_units
+    assert dispatch_units.NOTHING_TO_DO.search(said)
+
+
+def test_a_draft_run_that_stops_for_a_real_question_still_escalates_1602():
+    import dispatch_units
+    assert not dispatch_units.NOTHING_TO_DO.search("I could not decide between the two scopes, please choose")
