@@ -94,6 +94,7 @@ tasks:
     covers: [AC-265.7, AC-265.8]
     parallel_safe: true
     depends_on: [t7, t8, t9]
+    done: true
   - id: t18
     title: The public page, its fixtures and the remote slot guide
     files: [docs/JSON-OUTPUTS.md, tests/cplat/support_json_outputs.py, tests/cplat/test_json_outputs_contract.py, docs/dispatch.md, docs/changelog.d/265-remote-slots.added.md]
