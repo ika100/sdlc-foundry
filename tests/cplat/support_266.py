@@ -64,6 +64,7 @@ def planned(world) -> None:
 def conflict_in_f(world) -> None:
     """t1 changed f.txt on the branch (`merge(t1)`), and main changed the same line: a conflict no resolution settles."""
     planned(world)
+    feature_commit(world, {"work.txt": "t2 work\n"}, "merge(t2): the work")
     feature_commit(world, {"f.txt": FEATURE_F}, "merge(t1): the f edit")
     world.other_commit({"f.txt": MAIN_F})
 

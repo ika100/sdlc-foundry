@@ -24,6 +24,7 @@ tasks:
     covers: [AC-266.1, AC-266.3, AC-266.5, AC-266.7]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t4
     title: Units reopen re-planned tasks and verification; the land unit may stop after going back to build
     files: [scripts/cplat/units.py, tests/cplat/test_units_land_replan.py]
