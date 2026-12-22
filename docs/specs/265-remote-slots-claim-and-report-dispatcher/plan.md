@@ -108,6 +108,7 @@ tasks:
     covers: [AC-265.1, AC-265.2, AC-265.9]
     parallel_safe: true
     depends_on: [t7, t8, t13]
+    done: true
   - id: t15
     title: The report command
     files: [scripts/cplat/dispatch_report_claim.py, tests/cplat/test_dispatch_report_claim.py]

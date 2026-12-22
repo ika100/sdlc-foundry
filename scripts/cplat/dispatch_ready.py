@@ -296,9 +296,10 @@ def _labels(c: Candidate, snap: Snapshot) -> list[str]:
 
 
 def judge(cands: list[Candidate], snap: Snapshot, state: dict, units: list[dict], policy, *, slug: str | None = None,
-          shape: str | None = None) -> list[Verdict]:
+          shape: str | None = None, remote: dict[str, str] | None = None) -> list[Verdict]:
     """The verdict of every candidate, in the order of `cands` (not yet in priority order). `slug` names the dispatcher's own
-    worktrees (a unit branch checked out there is no `claimed`); `shape` is the repo shape for the self-approval check."""
+    worktrees (a unit branch checked out there is no `claimed`); `shape` is the repo shape for the self-approval check; `remote`
+    maps the keys of live remote claims (spec 265) to their claim ids: such an item is held `claimed`, detail `remote: <claim_id>`."""
     steering = state.get("steering") or {}
     skipped = steering.get("skipped") or {}
     out: list[Verdict] = []
@@ -309,6 +310,9 @@ def judge(cands: list[Candidate], snap: Snapshot, state: dict, units: list[dict]
         v = Verdict(c, "ready", labels=_labels(c, snap))
         if c.key in skipped:
             out.append(_held(v, "skipped", str((skipped[c.key] or {}).get("reason") or "")))
+            continue
+        if c.key in (remote or {}):
+            out.append(_held(v, "claimed", f"remote: {(remote or {})[c.key]}"))
             continue
         if hold := _spec_hold(c, state, snap, units):
             out.append(_held(v, *hold))
