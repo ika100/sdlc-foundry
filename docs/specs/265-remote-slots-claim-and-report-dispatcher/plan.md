@@ -122,6 +122,7 @@ tasks:
     covers: [AC-265.1, AC-265.2, AC-265.4, AC-265.12, AC-265.13]
     parallel_safe: true
     depends_on: [t1, t6, t7, t14]
+    done: true
   - id: t17
     title: The verbs claim, build-claim, report-claim and land-claim
     files: [scripts/cplat/dispatch.py, tests/cplat/test_dispatch_cli_remote.py]
