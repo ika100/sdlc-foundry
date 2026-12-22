@@ -61,7 +61,7 @@ def test_rendered_python_templates_pass_ruff_and_mypy(template, tmp_path):
 def test_a_long_description_does_not_fail_ruff_in_the_package_docstring(template, tmp_path):
     """#1575: a 200-character description is wrapped, so the first quality run passes."""
     repo = _render(template, tmp_path / "todo-api", "todo-api", " ".join(["word"] * 40))
-    for cmd in (["uv", "run", "ruff", "check", "."], ["uv", "run", "ruff", "format", "--check", "."]):
+    for cmd in (["uv", "sync", "--all-extras", "-q"], ["uv", "run", "ruff", "check", "."], ["uv", "run", "ruff", "format", "--check", "."]):
         out = subprocess.run(cmd, cwd=repo, capture_output=True, text=True)
         assert out.returncode == 0, f"{' '.join(cmd)}:\n{out.stdout[-2000:]}{out.stderr[-1000:]}"
 
