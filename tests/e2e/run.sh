@@ -2228,6 +2228,259 @@ left=$(kc get cronjobs.batch,jobs.batch,pods -o name 2>/dev/null | grep -E 'e2e-
 echo "ok   e2e-job is removed from system.yaml and the cluster; the scheduled component steps took $((SECONDS - job_t0)) s (budget 360 s)"
 fi  # end part
 
+if in_part "a worker and a migration (spec 259)" core; then
+# ---- A worker and a migration (spec 259): e2e-idle has no port and no Service; e2e-mig migrates e2e-postgres before its pods start ----
+# Applied without Argo CD, the way its sync would: wave 0 (everything but the Job and the Deployment), wave 1 (the Job <c>-migrate, a Sync hook,
+# with BeforeHookCreation: the old Job is deleted first), and the Deployment (wave 2) only after the Job completed. A failed Job ends the
+# emulated sync before wave 2, as Argo CD's does. The image e2e-worker is the one the core part already pushed. Time budget: 420 s in the log.
+mstep_name=""
+mig_t0=$SECONDS
+mstep() { mstep_name="$*"; step "$*"; }
+mfail() { fail "[$mstep_name] $*"; }
+mapp="$gitops_repo/applications/e2e"
+mclean_tree() { [ -z "$(git -C "$gitops_repo" status --porcelain)" ] || commit "$1"; }   # cplat refuses a dirty tree
+mdiag() { kc get deployments.apps,replicasets.apps,jobs.batch,pods 2>&1 | tail -25 || true; kc get events --sort-by=.lastTimestamp 2>&1 | tail -15 || true; }
+read -r -d '' medit_pre <<'PY' || true
+import sys
+sys.path.insert(0, f"{sys.argv[1]}/scripts/cplat")
+import compose, core, gitops
+from pathlib import Path
+registry = sys.argv[2]
+app_dir = gitops.find_app(Path("."))
+y, data = gitops.load(app_dir)
+comps = gitops.components_of(data)
+PY
+medit() {
+  (cd "$gitops_repo" && uv run -q --with pyyaml --with ruamel.yaml python -c "$medit_pre
+$1
+gitops.save(app_dir, y, data)" "$root" "$registry:$regport" && uv run scripts/render.py 2>&1 | tee /dev/stderr) || mfail "could not change system.yaml or render it"
+}
+# the documents of one wave of an overlay (a kustomize build): job = wave 1, deploy = wave 2, rest = wave 0
+read -r -d '' mpick_py <<'PY' || true
+import sys
+import yaml
+mode = sys.argv[1]
+docs = [d for d in yaml.safe_load_all(sys.stdin) if d]
+def keep(d):
+    return d["kind"] == "Job" if mode == "job" else d["kind"] == "Deployment" if mode == "deploy" else d["kind"] not in ("Job", "Deployment")
+print(yaml.safe_dump_all([d for d in docs if keep(d)]), end="")
+PY
+mwave() { # overlay mode: applies one wave, nothing when it has no document
+  kubectl kustomize "$1" | (cd "$gitops_repo" && uv run -q --with pyyaml python -c "$mpick_py" "$2") > "$work/mwave-$2.yaml" || return 1
+  [ ! -s "$work/mwave-$2.yaml" ] || kc apply -f "$work/mwave-$2.yaml" >/dev/null
+}
+mwait_ready() { # deployment seconds: readyReplicas is 1
+  local i
+  for i in $(seq 1 $(($2 / 3))); do
+    [ "$(kc get deployments.apps "$1" -o jsonpath='{.status.readyReplicas}' 2>/dev/null || true)" = 1 ] && return 0; sleep 3
+  done
+  return 1
+}
+mjob_state() { # job: Complete | Failed | "" (neither yet)
+  local c
+  for c in Complete Failed; do
+    [ "$(kc get jobs.batch "$1" -o jsonpath="{.status.conditions[?(@.type==\"$c\")].status}" 2>/dev/null || true)" = True ] && { echo "$c"; return 0; }
+  done
+  echo ""
+}
+mwait_job() { # job seconds: prints the state it reached, empty after the timeout
+  local i s
+  for i in $(seq 1 $(($2 / 3))); do s=$(mjob_state "$1"); [ -z "$s" ] || { echo "$s"; return 0; }; sleep 3; done
+  echo ""
+}
+mstatus() { # writes system status --json to $work/status-mig.json
+  PYTHONIOENCODING=utf-8 $cplat system status --json --repo-dir "$gitops_repo" --context "k3d-$cluster" > "$work/status-mig.json" 2> "$work/status-mig.err" \
+    || { tail -5 "$work/status-mig.err" || true; mfail "system status --json failed"; }
+}
+
+mstep "Worker: declare e2e-idle (port none, exec probe, a command that keeps running), render, check the files (AC-259.1)"
+mclean_tree "before the worker and migration steps"
+read -r -d '' decl_worker_py <<'PY' || true
+shapes = {s["id"]: s for s in core.registry.load()}
+def worker(name):
+    ns = compose.build_parser().parse_args(["add", name])   # real parser defaults
+    entry = compose.build_entry(name, "e2e/e2e-worker", shapes["service-python"], None, registry, ns, {})
+    entry["image"] = f"{registry}/e2e-worker"               # the image the core part builds and pushes
+    for k in ("probes", "metrics", "expose"):
+        entry.pop(k, None)
+    entry["port"] = "none"                                  # a worker: no port, no Service, no HTTPRoute
+    entry["probes"] = {"exec": ["python", "-c", "import sys; sys.exit(0)"]}
+    entry["command"] = ["python", "-c", "import time; time.sleep(100000)"]
+    entry["user"] = 1000
+    entry["volumes"] = {"tmp": "/tmp"}
+    entry["env"] = {"PYTHONDONTWRITEBYTECODE": "1"}
+    entry["resources"] = {"requests": {"cpu": "50m", "memory": "64Mi"}, "limits": {"memory": "128Mi"}}
+    return entry
+comps["e2e-idle"] = worker("e2e-idle")
+PY
+medit "$decl_worker_py"
+commit "worker: e2e-idle"
+wov="$mapp/overlays/dev/e2e-idle"
+[ -f "$wov/deployment.yaml" ] || mfail "render did not write overlays/dev/e2e-idle/deployment.yaml"
+for f in service.yaml httproute.yaml; do
+  [ ! -e "$wov/$f" ] || mfail "overlays/dev/e2e-idle/$f exists, but a worker has no Service and no HTTPRoute"
+done
+read -r -d '' worker_decl_py <<'PY' || true
+import sys
+from pathlib import Path
+import yaml
+dep = yaml.safe_load((Path(sys.argv[1]) / "overlays/dev/e2e-idle/deployment.yaml").read_text())
+ctr = dep["spec"]["template"]["spec"]["containers"][0]
+bad = []
+for k in ("ports", "livenessProbe", "startupProbe"):
+    if k in ctr:
+        bad.append(f"deployment.yaml: the container has {k}, a worker has no port")
+if any(e["name"] == "PORT" for e in ctr.get("env", [])):
+    bad.append("deployment.yaml: the container has PORT")
+if "exec" not in (ctr.get("readinessProbe") or {}):
+    bad.append(f"deployment.yaml: readinessProbe is {ctr.get('readinessProbe')!r}, expected an exec probe")
+print("\n".join(bad), file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
+(cd "$gitops_repo" && uv run -q --with pyyaml python -c "$worker_decl_py" "$mapp") || mfail "the rendered worker is not as designed (see above)"
+echo "ok   e2e-idle renders a Deployment without PORT, ports and HTTP probes (exec probe), and no service.yaml and no httproute.yaml"
+
+mstep "Worker: apply the policy and the overlay, the pod becomes Ready within 150 s and no Service e2e-idle exists (AC-259.1)"
+kubectl --context k3d-$cluster apply -n $ns -k "$mapp/policies/dev" >/dev/null || mfail "could not apply the dev policy"
+for _ in $(seq 1 40); do
+  [ "$(kn $ns get namespacedvalidatingpolicy platform-guardrails -o jsonpath='{.status.conditionStatus.ready}' 2>/dev/null)" = true ] && break; sleep 3
+done
+kubectl --context k3d-$cluster apply -n $ns -k "$wov" || { mdiag; mfail "the enforced policy or the API refused the worker (kubectl apply -k failed)"; }
+mwait_ready e2e-idle 150 || { mdiag; mfail "the Deployment e2e-idle has no ready pod within 150 s"; }
+! kc get services e2e-idle >/dev/null 2>&1 || mfail "a Service e2e-idle exists, but a worker has none"
+echo "ok   the worker e2e-idle is Ready without a Service [$((SECONDS - mig_t0)) s]"
+
+mstep "Migration: declare e2e-mig (uses postgres, migrate exits 0), render, check migrate-job.yaml and the Deployment's wave (AC-259.5)"
+read -r -d '' decl_mig_py <<'PY' || true
+shapes = {s["id"]: s for s in core.registry.load()}
+ns = compose.build_parser().parse_args(["add", "e2e-mig"])   # real parser defaults
+ns.uses = ["postgres"]                                       # DATABASE_URL from the addon: a migration needs a database resource
+entry = compose.build_entry("e2e-mig", "e2e/e2e-worker", shapes["service-python"], None, registry, ns, {})
+entry["image"] = f"{registry}/e2e-worker"
+for k in ("probes", "metrics", "expose"):
+    entry.pop(k, None)
+entry["port"] = "none"
+entry["probes"] = {"exec": ["python", "-c", "import sys; sys.exit(0)"]}
+entry["command"] = ["python", "-c", "import time; time.sleep(100000)"]
+entry.update(migrate=["python", "-c", "import sys; sys.exit(0)"])   # a migration that succeeds
+entry["user"] = 1000
+entry["volumes"] = {"tmp": "/tmp"}
+entry["env"] = {"PYTHONDONTWRITEBYTECODE": "1", "MIG_VERSION": "1"}
+entry["resources"] = {"requests": {"cpu": "50m", "memory": "64Mi"}, "limits": {"memory": "128Mi"}}
+comps["e2e-mig"] = entry
+PY
+medit "$decl_mig_py"
+commit "migration: e2e-mig"
+mov="$mapp/overlays/dev/e2e-mig"
+[ -f "$mov/migrate-job.yaml" ] || mfail "render did not write overlays/dev/e2e-mig/migrate-job.yaml"
+read -r -d '' mig_decl_py <<'PY' || true
+import sys
+from pathlib import Path
+import yaml
+ov = Path(sys.argv[1]) / "overlays/dev/e2e-mig"
+job = yaml.safe_load((ov / "migrate-job.yaml").read_text())
+dep = yaml.safe_load((ov / "deployment.yaml").read_text())
+ann = job["metadata"].get("annotations") or {}
+pod = job["spec"]["template"]["spec"]
+bad = []
+want = {
+    "kind": (job["kind"], "Job"), "name": (job["metadata"]["name"], "e2e-mig-migrate"),
+    "hook": (ann.get("argocd.argoproj.io/hook"), "Sync"), "job wave": (ann.get("argocd.argoproj.io/sync-wave"), "1"),
+    "deployment wave": ((dep["metadata"].get("annotations") or {}).get("argocd.argoproj.io/sync-wave"), "2"),
+    "backoffLimit": (job["spec"].get("backoffLimit"), 0), "restartPolicy": (pod.get("restartPolicy"), "Never"),
+    "command": (pod["containers"][0].get("command"), ["python", "-c", "import sys; sys.exit(0)"]),
+}
+for k, (have, exp) in want.items():
+    if have != exp:
+        bad.append(f"{k} is {have!r}, expected {exp!r}")
+if "migrate-job.yaml" not in (ov / "kustomization.yaml").read_text():
+    bad.append("kustomization.yaml does not list migrate-job.yaml")
+print("\n".join(bad), file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
+(cd "$gitops_repo" && uv run -q --with pyyaml python -c "$mig_decl_py" "$mapp") || mfail "the rendered migration is not as designed (see above)"
+echo "ok   e2e-mig renders the Job e2e-mig-migrate (Sync hook, wave 1, backoffLimit 0) and its Deployment in wave 2"
+
+mstep "Migration: the Job e2e-mig-migrate completes before the new pods start (wave 0, wave 1, then wave 2) (AC-259.6)"
+mwave "$mov" rest || { mdiag; mfail "could not apply wave 0 of e2e-mig"; }
+mwave "$mov" job || { mdiag; mfail "could not apply the Job e2e-mig-migrate"; }
+mstate=$(mwait_job e2e-mig-migrate 180)
+[ "$mstate" = Complete ] || { mdiag; kc logs job/e2e-mig-migrate 2>&1 | tail -20 || true; mfail "the Job e2e-mig-migrate is not Complete within 180 s (state '$mstate')"; }
+mig_done=$(kc get jobs.batch e2e-mig-migrate -o jsonpath='{.status.completionTime}')
+[ "$(kc get deployments.apps e2e-mig -o name 2>/dev/null || true)" = "" ] || mfail "the Deployment e2e-mig exists before the migration completed"
+mwave "$mov" deploy || { mdiag; mfail "could not apply the Deployment e2e-mig"; }
+mwait_ready e2e-mig 150 || { mdiag; mfail "the Deployment e2e-mig has no ready pod within 150 s"; }
+mig_rs=$(kc get replicasets.apps -l app=e2e-mig -o jsonpath='{.items[0].metadata.creationTimestamp}')
+[ -n "$mig_done" ] && [ -n "$mig_rs" ] || mfail "no completionTime ('$mig_done') or ReplicaSet creationTimestamp ('$mig_rs')"
+# both are UTC times like 2026-12-22T10:00:00Z: the strings sort like the times
+[[ ! "$mig_rs" < "$mig_done" ]] || mfail "the migration Job completed at $mig_done, after the ReplicaSet was created at $mig_rs"
+echo "ok   e2e-mig-migrate completed at $mig_done, the ReplicaSet of the new pods was created at $mig_rs"
+mstatus
+python3 - "$work/status-mig.json" succeeded <<'PY' || mfail "system status does not show the migration as designed (see above)"
+import json, sys
+rows = {r["component"]: r for r in json.load(open(sys.argv[1]))["rows"]}
+mig = ((rows.get("e2e-mig") or {}).get("cells") or {}).get("dev", {}).get("migration") or {}
+bad = []
+if mig.get("job") != "e2e-mig-migrate":
+    bad.append(f"migration.job is {mig.get('job')!r}, expected 'e2e-mig-migrate'")
+if mig.get("state") != sys.argv[2]:
+    bad.append(f"migration.state is {mig.get('state')!r}, expected {sys.argv[2]!r}")
+print("\n".join(bad), file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
+echo "ok   system status --json: e2e-mig migration.state succeeded"
+
+mstep "Migration: a failing migration stops the sync, the old pods keep running and system status shows migration failed (AC-259.6)"
+old_rs=$(kc get replicasets.apps -l app=e2e-mig -o name)
+old_pod=$(kc get pods -l app=e2e-mig -o name)
+medit 'comps["e2e-mig"].update(migrate=["python", "-c", "import sys; sys.exit(1)"])
+comps["e2e-mig"]["env"]["MIG_VERSION"] = "2"'   # the new ReplicaSet would carry MIG_VERSION=2
+commit "migration: e2e-mig fails"
+mwave "$mov" rest || { mdiag; mfail "could not apply wave 0 of the failing e2e-mig"; }
+kc delete jobs.batch e2e-mig-migrate --ignore-not-found --timeout=60s >/dev/null || mfail "could not delete the old Job (BeforeHookCreation)"
+mwave "$mov" job || { mdiag; mfail "could not apply the failing Job e2e-mig-migrate"; }
+mstate=$(mwait_job e2e-mig-migrate 180)
+[ "$mstate" = Failed ] || { mdiag; mfail "the failing Job e2e-mig-migrate is not Failed within 180 s (state '$mstate')"; }
+# the sync fails here: Argo CD applies no wave 2, so the Deployment is not applied
+echo "ok   the Job e2e-mig-migrate Failed; the Deployment is not applied (the sync stops before wave 2)"
+ready=$(kc get deployments.apps e2e-mig -o jsonpath='{.status.readyReplicas}')
+[ "$ready" = 1 ] || { mdiag; mfail "the old pods of e2e-mig are not ready after the failed migration (readyReplicas '$ready')"; }
+[ "$(kc get replicasets.apps -l app=e2e-mig -o name)" = "$old_rs" ] || { mdiag; mfail "a new ReplicaSet of e2e-mig exists after the failed migration"; }
+[ "$(kc get pods -l app=e2e-mig -o name)" = "$old_pod" ] || { mdiag; mfail "the pods of e2e-mig changed after the failed migration"; }
+case "$(kc get deployments.apps e2e-mig -o jsonpath='{.spec.template.spec.containers[0].env[*].value}')" in
+  *2*) mfail "the Deployment e2e-mig already has the new template (MIG_VERSION 2)";;
+esac
+echo "ok   the old pod $old_pod keeps running, readyReplicas 1, no new ReplicaSet and no pod of the new template"
+mstatus
+python3 - "$work/status-mig.json" failed <<'PY' || mfail "system status does not show the failed migration (see above)"
+import json, sys
+rows = {r["component"]: r for r in json.load(open(sys.argv[1]))["rows"]}
+mig = ((rows.get("e2e-mig") or {}).get("cells") or {}).get("dev", {}).get("migration") or {}
+bad = []
+if mig.get("job") != "e2e-mig-migrate":
+    bad.append(f"migration.job is {mig.get('job')!r}, expected 'e2e-mig-migrate'")
+if mig.get("state") != sys.argv[2]:
+    bad.append(f"migration.state is {mig.get('state')!r}, expected {sys.argv[2]!r}")
+print("\n".join(bad), file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
+PYTHONIOENCODING=utf-8 $cplat system status "--repo-dir" "$gitops_repo" --context "k3d-$cluster" 2>/dev/null | grep -q "migration failed (e2e-mig-migrate)" \
+  || mfail "the text status does not say 'migration failed (e2e-mig-migrate)'"
+echo "ok   system status --json: e2e-mig migration.state failed, job e2e-mig-migrate; the text status says migration failed"
+
+mstep "Worker and migration: remove e2e-idle and e2e-mig, render, delete their objects (what Argo CD's prune does), re-apply the policy"
+medit 'comps.pop("e2e-idle", None)
+comps.pop("e2e-mig", None)'
+commit "worker and migration: remove e2e-idle and e2e-mig"
+kc delete deployments.apps e2e-idle e2e-mig --ignore-not-found --timeout=90s >/dev/null || mfail "could not delete the Deployments e2e-idle and e2e-mig"
+kc delete jobs.batch e2e-mig-migrate --ignore-not-found --timeout=60s >/dev/null || mfail "could not delete the Job e2e-mig-migrate"
+kubectl --context k3d-$cluster apply -n $ns -k "$mapp/policies/dev" >/dev/null || mfail "could not re-apply the dev policy"
+[ ! -e "$wov" ] && [ ! -e "$mov" ] || mfail "overlays/dev/e2e-idle or overlays/dev/e2e-mig is still rendered after the removal"
+left=$(kc get deployments.apps,replicasets.apps,jobs.batch,pods,services -o name 2>/dev/null | grep -E 'e2e-idle|e2e-mig' || true)
+[ -z "$left" ] || mfail "objects of e2e-idle or e2e-mig are still in $ns: $left"
+echo "ok   e2e-idle and e2e-mig are removed from system.yaml and the cluster; the worker and migration steps took $((SECONDS - mig_t0)) s (budget 420 s)"
+fi  # end part
+
 if in_part "the ship steps (verify dev, promote to staging, the staging bucket)" core; then
 # ---- Ship a spec: dev is verified, the build is promoted to staging, applied and verified, the run ends ----
 sns=e2e-staging

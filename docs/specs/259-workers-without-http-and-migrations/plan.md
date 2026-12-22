@@ -79,6 +79,7 @@ tasks:
     covers: [AC-259.1, AC-259.5, AC-259.6]
     parallel_safe: true
     depends_on: [t5, t6, t7]
+    done: true
 human_steps:
   - "Create the ADR named in design.md (Decisions): `cplat adr add migrations-as-sync-hook --decision \"A component's database migration runs as an Argo CD Sync hook Job (wave 1) in its own application, before its Deployment (wave 2); a failed migration fails the sync and keeps the old version\"`, then fill in its MADR sections"
   - "Only if `cplat platform rules check` reports the prompts over `baseline.prompt_bytes` after t9: run the quick-task and build benchmarks, then `cplat platform rules rebaseline --reason \"/component:add and set gain migrate\"` and commit docs/rules/register.yml"
