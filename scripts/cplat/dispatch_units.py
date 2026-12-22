@@ -40,6 +40,7 @@ import dispatch_notify
 import dispatch_platform
 import dispatch_policy
 import dispatch_state as ds
+import gitlock
 import land_merge
 import merge_lock
 import pr as prmod
@@ -108,8 +109,13 @@ def gh(args: list[str], *, cwd: Path | str) -> str | None:   # tests replace thi
     return p.stdout if p.returncode == 0 else None
 
 
+GIT_WRITES = frozenset({"commit", "add", "merge", "rebase", "reset", "checkout", "switch", "cherry-pick", "rm", "mv", "pull"})
+
+
 def git(args: list[str], *, cwd: Path | str, check: bool = True) -> str:
     """Run git (`core.run` removes a stale empty `index.lock` and runs once more, #1155)."""
+    if args and args[0] in GIT_WRITES:    # a lock a killed command left must not stop the write (#1605)
+        gitlock.clear(cwd, "before a git write")
     p = core.run(["git", *args], cwd=cwd, check=False)
     if p.returncode != 0 and check:
         detail = " | ".join(x.strip() for x in ((p.stderr or ""), (p.stdout or "")) if x.strip())
@@ -787,6 +793,7 @@ def run_task(repo: Path, slug: str, unit_id: str) -> int:
         with contextlib.suppress(OSError):
             os.killpg(proc.pid, signal.SIGKILL)
         proc.wait()
+        gitlock.clear(wt, "task command killed")
         code, outcome, result = 1, "escalated", f"timed out after {limit:g} min"
     ds.write_json(ds.result_path(wt), {"unit": unit_id, "ended_at": ds.stamp(), "outcome": outcome, "result": result,
                                        "stop_reason": "finished" if outcome == "done" else "escalated", "tokens": 0, "cost_usd": 0.0})

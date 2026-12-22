@@ -220,6 +220,8 @@ def describe(st: dict, repo: Path | None = None, next: bool = True, answers: boo
         lines.append(row)
     if st.get("fix_rounds"):
         lines.append(f"  CI fix rounds: {st['fix_rounds']}")
+    if (st.get("land_replan") or {}).get("state"):      # spec 266
+        lines.append(f"  land re-plan: {st['land_replan']['state']} ({', '.join(st['land_replan'].get('paths') or [])})")
     if st.get("headless") and os.environ.get("CPLAT_HEADLESS") != "1":   # a session of the run itself never hands off (#757)
         lines.append(f"  run process: pid {st['headless'].get('pid')}, log {st['headless'].get('log')}")
     if answers and st.get("answers"):
@@ -904,7 +906,7 @@ def _built_block(repo: Path, st: dict, body: str, body_file: Path) -> str:
     try:
         import runs_built
         rec = runs_built.find(runs.current_run(repo)) or {}
-        section = runs_built.pr_section(repo, st["spec"]) if rec.get("approved_test_diffs") else None   # only a recorded change of an approved test needs the PR to say so
+        section = runs_built.pr_section(repo, st["spec"]) if rec.get("approved_test_diffs") or rec.get("land_replans") else None   # a recorded test change or land re-plan needs the PR to say so
         if section:
             new = runs_built.apply(body, section)
             if new != body:
@@ -1844,8 +1846,33 @@ def land(repo: Path, timeout: float, interval: float, queue_timeout: float = QUE
         import land_merge
         with land_merge.lock(repo, pr, slug, who, timeout, min(interval, 5)) if whole else contextlib.nullcontext() as hold:
             return _land(repo, st, pr, timeout, interval, queue_timeout, (slug, who, whole), hold)
+    except land_merge.Unresolvable as e:    # spec 266: a conflict that names paths goes back to the build (before Conflict: its base)
+        if not e.paths:
+            raise PlatformError(str(e), hint=CONFLICT_HINT) from e
+        import land_replan
+        try:
+            line = land_replan.back_to_build(repo, load_state(repo) or st, pr, list(e.paths))
+        except land_replan.LandStop as stop:
+            raise LandStopped(stop.reason) from e
+        raise BackToBuild([line]) from e
     except merge_lock.Conflict as e:        # spec 171: only a conflict that is not a generated file's reaches here
         raise PlatformError(str(e), hint=CONFLICT_HINT) from e
+
+
+class BackToBuild(Exception):
+    """`ship land` sent the PR back to the build (spec 266): the lines to print, exit code 3."""
+
+    def __init__(self, lines: list[str]):
+        super().__init__("\n".join(lines))
+        self.lines = lines
+
+
+class LandStopped(Exception):
+    """`ship land` stopped after one land re-plan (spec 266); already escalated: `STOPPED: <reason>`, exit 1."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
 
 
 CONFLICT_HINT = "merge conflicts with main: rebase is a human decision; cplat component ship escalate 'merge failed'"
@@ -2008,8 +2035,8 @@ def _merge_locked(repo: Path, st: dict, pr: str, watch: CheckWatch, lines: list[
     try:
         settled = land_merge.settle(repo, pr, watch, timeout, interval, rounds, run, before_merge=before_merge,
                                    mode=land_merge.CATCH_UP, hold=hold)
-    except land_merge.Unresolvable as e:
-        raise PlatformError(str(e), hint=CONFLICT_HINT) from e
+    except land_merge.Unresolvable:      # spec 266: `land()` decides between back to build and the human stop
+        raise
     except land_merge.MergeRefused:
         raise
     except land_merge.MergeFailed as e:
@@ -3156,6 +3183,12 @@ def main(argv: list[str]) -> int:
                 ok, lines = land(repo, ns.timeout, ns.interval, ns.queue_timeout)
         except spec_land_join.Stopped as e:
             return _stopped(repo, e)
+        except BackToBuild as e:
+            print("\n".join(e.lines))
+            return 3
+        except LandStopped as e:
+            print(f"STOPPED: {e.reason}")
+            return 1
         print("\n".join(lines))
         return 0 if ok else 1
     if ns.cmd == "deploy":

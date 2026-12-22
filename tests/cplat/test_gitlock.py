@@ -97,3 +97,39 @@ def test_lsof_sees_an_open_lock(tmp_path):
     assert not gitlock.lock_held(lock)
     with open(lock):
         assert gitlock.lock_held(lock)
+
+
+def test_clear_removes_an_empty_lock_no_live_git_holds(tmp_path, monkeypatch, capsys):
+    """#1605: a command cplat killed leaves an empty lock; it goes at once, whatever its age."""
+    repo = _repo(tmp_path)
+    lock = _lock(repo / ".git", 1)
+    monkeypatch.setattr(gitlock, "git_active_in", lambda p: False)
+    monkeypatch.setattr(gitlock, "lock_held", lambda p: False)
+    assert gitlock.clear(repo, "command killed") is True
+    assert not lock.exists() and "removed the stale empty" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("content,active", [("", True), ("x", False)], ids=["live-git", "non-empty"])
+def test_clear_leaves_a_held_or_non_empty_lock_and_says_so(tmp_path, monkeypatch, capsys, content, active):
+    repo = _repo(tmp_path)
+    lock = _lock(repo / ".git", 600, content)
+    monkeypatch.setattr(gitlock, "git_active_in", lambda p: active)
+    monkeypatch.setattr(gitlock, "lock_held", lambda p: False)
+    assert gitlock.clear(repo, "before a git write") is False
+    assert lock.exists() and "left alone" in capsys.readouterr().err
+
+
+def test_clear_without_a_lock_or_repository_does_nothing(tmp_path):
+    assert gitlock.clear(tmp_path / "nowhere", "x") is False
+    assert gitlock.clear(_repo(tmp_path), "x") is False
+
+
+def test_stop_clears_the_lock_a_killed_command_left(tmp_path, monkeypatch):
+    import quiet_limit
+    repo = _repo(tmp_path)
+    lock = _lock(repo / ".git", 1)
+    monkeypatch.setattr(gitlock, "git_active_in", lambda p: False)
+    monkeypatch.setattr(gitlock, "lock_held", lambda p: False)
+    proc = quiet_limit.start(["sleep", "30"], cwd=repo, out=subprocess.DEVNULL, env=dict(os.environ))
+    quiet_limit.stop(proc)
+    assert not lock.exists()

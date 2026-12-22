@@ -13,7 +13,7 @@
 | `batch:<id>,<id>…` | Build Phase 2 for these tasks as one parallel batch: the worktree probe, one coder per task (one message, `isolation: "worktree"`), each merged with `cplat component build merge` in the listed order; a refused merge follows Phase 2's re-plan rule. Then `cplat spec task-done <spec> <id>` per merged task and Phase 2's commit. A failed probe → one task after another (`build-worktree-fallback.md`). |
 | `task:<id>,<id>…` | Build Phase 2 for each task in turn, sequential: no probe, no batch, a done one skipped. Per task `cplat spec task-done <spec> <id>` and Phase 2's commit. |
 | `verification` | Build Phases 2.5 to 6. In a ship, then `cplat component ship phase pr`. |
-| `land` | In a ship, the ship phases `pr`, `land` and `deploy`, without `cplat component ship finish`. In a build, the PR phase. |
+| `land` | In a ship, the ship phases `pr`, `land` and `deploy`, without `cplat component ship finish`; `back to build:` → land re-plan (`build-replan.md`), stop. In a build, the PR phase. |
 
 ## Rules for every unit
 
