@@ -199,19 +199,61 @@ def _pr_wait(cur: list[dict], prev: list[dict]) -> dict:
     return {"results": results, "red_checks": red}
 
 
+STOP_GAP_S = 300.0      # records of one stop are written seconds apart (#1598); a later one is a new stop
+_WRAPPER = re.compile(r"^needs you:\s*\S+ escalated in phase \S+?:\s*")
+
+
+def _stop_reason(r: dict) -> str:
+    """The reason of a stop without the `needs you: <spec> escalated in phase <p>:` wrapper a headless record adds."""
+    return _WRAPPER.sub("", _text(_escalation(r).get("reason"))).strip()
+
+
+def _stops(g: list[dict]) -> list[list[dict]]:
+    """Escalated records grouped into stops (#1598): the same repo, spec and reason written by different record kinds
+    (headless, ship, dispatch) within STOP_GAP_S of each other are one stop."""
+    esc = sorted((r for r in g if _escalation(r) is not None),
+                 key=lambda r: (str(r.get("ended_at") or ""), str(r.get("run_id") or "")))
+    open_: dict[tuple, list[list[dict]]] = {}
+    stops: list[list[dict]] = []
+    for r in esc:
+        key = (r.get("repo"), r.get("spec"), _stop_reason(r))
+        at = runs_report._ts(r.get("ended_at"))
+        for st in open_.get(key, []):
+            last = runs_report._ts(st[-1].get("ended_at"))
+            if (at is not None and last is not None and (at - last).total_seconds() <= STOP_GAP_S
+                    and all(m.get("kind") != r.get("kind") for m in st)):
+                st.append(r)
+                break
+        else:
+            st = [r]
+            stops.append(st)
+            open_.setdefault(key, []).append(st)
+    return stops
+
+
+def _stop_cause(st: list[dict]) -> str:
+    causes = [_cause(_escalation(r)) for r in st]
+    return next((c for c in causes if c != UNKNOWN), UNKNOWN)
+
+
+def _stop_seconds(st: list[dict]) -> float:
+    return max(_seconds(r) for r in st)     # one wait, not the sum of the records
+
+
 def _escalations(cur: list[dict], prev: list[dict]) -> dict:
     out: dict = {}
+    c_all, p_all = _stops(cur), _stops(prev)
     for cause in CAUSES:
-        def inc(g):
-            return [r for r in g if (e := _escalation(r)) is not None and _cause(e) == cause]
-        c, p = inc(cur), inc(prev)
-        groups: dict[str, list[dict]] = {}
-        for r in c:
-            groups.setdefault(_text(_escalation(r).get("reason")), []).append(r)
-        ranked = sorted(groups.items(), key=lambda kv: (-len(kv[1]), -sum(_seconds(r) for r in kv[1]), kv[0]))
-        reasons = [{"rank": i, "reason": reason, "runs": len(rs), "duration_s": float(sum(_seconds(r) for r in rs)),
-                    "run_ids": sorted({str(r.get("run_id")) for r in rs})[:MAX_RUN_IDS]}
-                   for i, (reason, rs) in enumerate(ranked, 1)]
+        c = [st for st in c_all if _stop_cause(st) == cause]
+        p = [st for st in p_all if _stop_cause(st) == cause]
+        groups: dict[str, list[list[dict]]] = {}
+        for st in c:
+            groups.setdefault(_stop_reason(st[0]), []).append(st)
+        ranked = sorted(groups.items(), key=lambda kv: (-len(kv[1]), -sum(_stop_seconds(s) for s in kv[1]), kv[0]))
+        reasons = [{"rank": i, "reason": reason, "stops": len(sts), "runs": sum(len(s) for s in sts),
+                    "duration_s": float(sum(_stop_seconds(s) for s in sts)),
+                    "run_ids": sorted({str(r.get("run_id")) for s in sts for r in s})[:MAX_RUN_IDS]}
+                   for i, (reason, sts) in enumerate(ranked, 1)]
         out[cause] = {"count": _fig(len(c), len(p)), "reasons": reasons}
     return out
 
@@ -361,7 +403,7 @@ def _index(rep: dict, side: str = "current") -> dict:
         put(f"escalations.{cause}", e["count"][side])
         if side == "current":
             for r in e["reasons"]:
-                put(f"escalations.{cause}.reason{r['rank']}", r["runs"])
+                put(f"escalations.{cause}.reason{r['rank']}", r["stops"])
     for k, f in (rep.get("unclassified") or {}).items():   # a report.json from before spec 088 (#207)
         if k in ("count", "share", "by_rule"):
             put(f"unclassified.{k}", f[side])
@@ -570,7 +612,7 @@ def _render(report: dict, proposals_md: str | None, public: bool) -> str:
             out.append(f"{cause}: {_cell(e['count'])}")
             for x in e["reasons"]:
                 label = f"reason {x['rank']}" if public else x["reason"]
-                out.append(f"  {x['rank']}. {label} — {x['runs']} run(s), {_d(x['duration_s'])} ({', '.join(x['run_ids'])})")
+                out.append(f"  {x['rank']}. {label} — {x['stops']} stop(s) in {x['runs']} run(s), {_d(x['duration_s'])} waiting ({', '.join(x['run_ids'])})")
 
     out.append("## Reruns")
     if "runs" in nd:
