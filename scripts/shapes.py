@@ -172,6 +172,7 @@ def _publish_field_errors(sid: str, s: dict) -> list[str]:
 def workflow(path: Path) -> dict:
     """A template workflow as YAML, with the Copier escapes of `${{ }}` undone (the file itself is a Jinja source)."""
     text = path.read_text().replace("${{ '{{' }}", "${{").replace("{{ '}}' }}", "}}")
+    text = re.sub(r"\{%-?\s*if needs_migrations\b.*?\{%-?\s*endif\s*%\}", "", text, flags=re.S)   # spec 259: the defaults render no migrate job
     return yaml.safe_load(text) or {}
 
 

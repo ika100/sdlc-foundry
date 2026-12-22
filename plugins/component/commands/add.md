@@ -21,8 +21,6 @@ Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its
 
 `add` writes `components.<name>` with `type`, `lang` and the `dev` instance; `--type`/`--lang` are needed when the component's repo has no `.copier-answers.yml`. It refuses a component that is already there (use `/component:set`).
 
-A Python component created with migrations gets `migrate: [alembic, upgrade, head]` when it uses a database (otherwise the output says how to add it with `/component:set --migrate`).
-
 `--schedule "<cron>"` writes a scheduled component: no port, probes or exposure, the cron in UTC, and `/system:status` shows its runs; skip the exposure merge step for it.
 
 A component that still has `k8s/base` (platform v1): add `--from-k8s` to seed port, probes, env, replicas and resources from it; afterwards `/platform:update --migrate` removes its `k8s/` directory.

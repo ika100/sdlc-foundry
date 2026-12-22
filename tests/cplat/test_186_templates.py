@@ -23,6 +23,7 @@ GATES = ["quality", "test", "security", "ci-extra"]
 
 def workflow(template: str) -> dict:
     text = (TEMPLATES / template / ".github" / "workflows" / "ci.yml").read_text()
+    text = re.sub(r"\{%-?\s*if needs_migrations\b.*?\{%-?\s*endif\s*%\}", "", text, flags=re.S)   # spec 259: the defaults render no migrate job
     return yaml.safe_load(text.replace("{{ '{{' }}", "{{").replace("{{ '}}' }}", "}}"))
 
 
