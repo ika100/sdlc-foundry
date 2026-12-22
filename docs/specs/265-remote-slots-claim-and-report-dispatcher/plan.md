@@ -24,6 +24,7 @@ tasks:
     covers: [AC-265.3, AC-265.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: The ship checkpoint file on the unit branch
     files: [scripts/cplat/dispatch_checkpoint.py, tests/cplat/test_dispatch_checkpoint.py]
