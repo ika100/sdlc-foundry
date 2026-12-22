@@ -73,6 +73,7 @@ tasks:
     covers: [AC-259.8]
     parallel_safe: true
     depends_on: [t8]
+    done: true
   - id: t10
     title: End-to-end steps for a worker and a migration (success and failure) in dev
     files: [tests/e2e/run.sh]
