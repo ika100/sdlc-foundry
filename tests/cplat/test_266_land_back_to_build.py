@@ -8,10 +8,10 @@ import json
 import pytest
 
 import ship
-from land171_world import BRANCH, PR_URL, git, make_world
-from support_266 import (SPEC_DIR, FEATURE_F, MAIN_F, architect, back_line, build, clean_checkout, conflict_in_f,
-                         conflict_in_unowned, feature_commit, go_back, has_markers, is_ancestor, land, planned, replanned,
-                         start_replan, state, task_ids, tasks)
+from land171_world import PR_URL, git, make_world
+from support_266 import (SPEC_DIR, FEATURE_F, MAIN_F, architect, back_line, build, changed_have_markers, clean_checkout,
+                         committed_tasks, commits_of, conflict_in_f, conflict_in_unowned, feature_commit, go_back, has_markers,
+                         is_ancestor, land, planned, replanned, ship_pr, start_replan, state, task_ids, tasks)
 from test_runs import clock, mem, store, stored  # noqa: F401  (fixtures)
 
 
@@ -73,6 +73,13 @@ def test_replan_land_reopens_the_tasks_of_the_conflicting_path_only(world, capsy
     assert git(world.repo, "rev-parse", "HEAD") == head                      # nothing is committed before the re-plan is accepted
     assert git(world.repo, "status", "--porcelain", "--untracked-files=no").split() == ["M", f"{SPEC_DIR}/plan.md"]
     assert land_replan(world)["count"] == 1 and land_replan(world)["tasks"] == ["t1"]
+    t2_commits = commits_of(world.repo, "t2")
+    assert t2_commits
+    architect(world)
+    rc, out, err = build(world, capsys, "replan-commit")
+    assert rc == 0, out + err
+    assert committed_tasks(world.repo)["t2"]["done"] is True and not committed_tasks(world.repo)["t1"].get("done")
+    assert commits_of(world.repo, "t2") == t2_commits                        # t2's work is kept, not rebuilt
 
 
 def test_the_architect_gets_the_land_conflict_as_a_pending_re_plan(world, capsys):  # AC-266.2
@@ -88,16 +95,23 @@ def test_the_architect_gets_the_land_conflict_as_a_pending_re_plan(world, capsys
 
 def test_a_path_no_task_lists_reopens_the_task_the_commit_subject_names(world, capsys):  # AC-266.2
     planned(world)
-    feature_commit(world, {"extra.txt": "base\n"}, "merge(t2): an extra file")
+    feature_commit(world, {"extra.txt": "base\n"}, "merge(t1): an extra file")             # the older commit names t1
     world.other_commit({"extra.txt": "main\n"})
-    feature_commit(world, {"extra.txt": "feature\n"}, "merge(t2): the extra file again")
+    feature_commit(world, {"extra.txt": "feature\n"}, "merge(t2): the extra file again")    # the newer one names t2: it wins
     out = start_replan(world, capsys)
     assert task_ids(out) == ["t2"]
     assert not tasks(world.repo)["t2"].get("done") and tasks(world.repo)["t1"]["done"] is True
 
 
+def rename_title(w) -> None:
+    p = w.repo / SPEC_DIR / "plan.md"
+    text = p.read_text()
+    assert "title: model" in text
+    p.write_text(text.replace("title: model", "title: renamed", 1))
+
+
 @pytest.mark.parametrize("edit,why", [
-    (lambda w: architect(w, "files: [f.txt], title: renamed"), "a field other than files, depends_on, parallel_safe"),
+    (rename_title, "a field other than files, depends_on, parallel_safe"),
     (lambda w: (w.repo / SPEC_DIR / "plan.md").write_text(
         (w.repo / SPEC_DIR / "plan.md").read_text().replace("files: [work.txt]", "files: [work.txt, z.txt]")), "a done task"),
 ])
@@ -138,12 +152,7 @@ def test_an_accepted_re_plan_merges_main_and_takes_mains_version_of_the_paths(wo
     log = git(world.repo, "log", "--format=%B", f"{pre}..HEAD")
     assert "Replan-Kind: land" in log and "Replan-Task: t1 with=main" in log and "Signed-off-by:" in log
     assert tasks(world.repo)["t1"]["files"] == ["f.txt", "notes.txt"] and not tasks(world.repo)["t1"].get("done")
-    assert not has_markers_in_tree(world)
-
-
-def has_markers_in_tree(world) -> bool:
-    import subprocess
-    return subprocess.run(["git", "grep", "-qE", r"^(<<<<<<<|=======|>>>>>>>)"], cwd=world.repo).returncode == 0
+    assert not changed_have_markers(world.repo, pre)
 
 
 def test_state_names_the_re_plan_as_a_land_re_plan(world, capsys):  # AC-266.3
@@ -156,21 +165,27 @@ def test_state_names_the_re_plan_as_a_land_re_plan(world, capsys):  # AC-266.3
     assert data["land"]["state"] == "planned"
 
 
-def test_the_rebuilt_pr_is_pushed_without_force_landed_and_merges_main(world, capsys):  # AC-266.3
+def test_the_rebuilt_pr_is_pushed_without_force_landed_and_merges_main(world, capsys, monkeypatch):  # AC-266.3
     conflict_in_f(world)
     main_before = world.main_tip()
     replanned(world, capsys)
     before_push = world.pr_head()
-    feature_commit(world, {"f.txt": "one\nmain line\nfeature rebuilt on main\nthree\n"}, "merge(t1): rebuilt on main")
+    feature_commit_local(world, {"f.txt": "one\nmain line\nfeature rebuilt on main\nthree\n"}, "merge(t1): rebuilt on main")
     import spec
     assert spec.main(["--repo", str(world.repo), "task-done", "007", "t1"]) == 0
     git(world.repo, "add", "-A")
     git(world.repo, "commit", "-qm", "chore(plan): t1 done")
-    git(world.repo, "push", "-q", "origin", BRANCH)                         # plain push: it is a fast-forward of the PR head
-    assert is_ancestor(world.bare, before_push, world.pr_head())
     st = ship.load_state(world.repo)
-    st["phase"] = "land"
+    st["phase"] = "pr"                                                      # the build is done: the product's own PR step pushes
     ship.save_state(world.repo, st)
+    rc, out, err, git_calls, gh_calls = ship_pr(world, capsys, monkeypatch)
+    assert rc == 0, out + err
+    pushes = [c for c in git_calls if c[:2] == ["git", "push"]]
+    assert pushes and not any(f in c for c in pushes for f in ("--force", "-f", "--force-with-lease", "--force-if-includes")), pushes
+    assert is_ancestor(world.bare, before_push, world.pr_head())            # a fast-forward of the PR head
+    assert not [c for c in gh_calls if c[:2] == ["pr", "create"]]           # the same PR, not a new one
+    st = ship.load_state(world.repo)
+    assert st["pr"] == PR_URL and st["phase"] == "land"
     rc, out, err = land(world, capsys)
     assert rc == 0, out + err
     [merged] = world.events("merged")
@@ -178,6 +193,29 @@ def test_the_rebuilt_pr_is_pushed_without_force_landed_and_merges_main(world, ca
     assert not has_markers(world, merged["head"])
     assert "feature rebuilt on main" in world.bare_git("show", f"{merged['head']}:f.txt")
     assert "back to build" not in out
+
+
+def feature_commit_local(world, files: dict[str, str], msg: str) -> None:
+    """A commit on the PR branch that is not pushed: the product's PR step pushes it."""
+    for name, text in files.items():
+        (world.repo / name).write_text(text)
+    git(world.repo, "add", "-A")
+    git(world.repo, "commit", "-qm", msg)
+
+
+def test_the_run_records_the_land_re_plan_and_the_pr_body_block_renders_it(world, store, capsys, monkeypatch):  # AC-266.3
+    import runs
+    import runs_built
+    conflict_in_f(world)
+    start_replan(world, capsys)
+    st = state(world)
+    rec = runs_built.find(st["run_id"])
+    [entry] = rec["land_replans"]
+    assert entry["pr"] == PR_URL and entry["paths"] == ["f.txt"] and entry["tasks"] == ["t1"]
+    monkeypatch.setattr(runs, "current_run", lambda r: st["run_id"])
+    body_file = world.tmp / "body.md"
+    body = ship._built_block(world.repo, st, "## Summary\n", body_file)
+    assert f"- land re-plan: {PR_URL} conflicts with main in f.txt; reopened t1" in body.splitlines()
 
 
 def test_the_pr_block_names_the_land_re_plan_with_paths_and_tasks(world, store):  # AC-266.3
@@ -217,6 +255,45 @@ def test_an_aborted_re_plan_leaves_the_branch_and_escalates_naming_the_paths(wor
     assert git(world.repo, "rev-parse", "HEAD") == head
     clean_checkout(world)
     assert tasks(world.repo)["t1"]["done"] is True                           # the plan is as it was before the re-plan
+
+
+def test_a_re_plan_whose_merge_leaves_conflict_markers_is_reset_and_escalates(world, capsys):  # AC-266.4
+    conflict_in_f(world)
+    world.other_commit({"notes.md": "<<<<<<< a line that only looks like a marker\n"})
+    start_replan(world, capsys)
+    head = git(world.repo, "rev-parse", "HEAD")
+    architect(world)
+    rc, out, err = build(world, capsys, "replan-commit")
+    assert rc == 4, out + err
+    stop = [ln for ln in out.splitlines() if ln.startswith("STOPPED: ")]
+    assert len(stop) == 1 and "f.txt" in stop[0], out
+    assert git(world.repo, "rev-parse", "HEAD") == head                     # reset to the head before the re-plan
+    clean_checkout(world)
+    assert committed_tasks(world.repo)["t1"]["done"] is True and tasks(world.repo)["t1"]["done"] is True
+    st = state(world)
+    assert st["phase"] == "land" and st["cause"] == "decision" and "f.txt" in st["escalated"]
+    assert land_replan(world)["state"] == "stopped"
+    rc, out, err = build(world, capsys, "state", "--json")
+    assert rc == 0, err
+    assert json.loads(out)["pending"] == []                                 # the pending conflict is cleared
+
+
+def test_a_re_plan_refused_twice_is_aborted_and_the_branch_stays_as_it_was(world, capsys):  # AC-266.4
+    conflict_in_f(world)
+    start_replan(world, capsys)
+    head = git(world.repo, "rev-parse", "HEAD")
+    for _ in range(2):
+        git(world.repo, "checkout", "-q", "--", SPEC_DIR)                   # t1 stays done: the check refuses
+        rc, out, err = build(world, capsys, "replan-commit")
+        assert rc == 1, out + err
+        assert git(world.repo, "rev-parse", "HEAD") == head
+    rc, out, err = build(world, capsys, "replan-abort", "--reason", "the re-plan was refused twice")
+    assert rc == 0, out + err
+    assert any(ln.startswith("STOPPED: ") and "f.txt" in ln for ln in out.splitlines()), out
+    st = state(world)
+    assert st["phase"] == "land" and st["cause"] == "decision" and "f.txt" in st["escalated"]
+    assert git(world.repo, "rev-parse", "HEAD") == head
+    clean_checkout(world)
 
 
 # ---------------- AC-266.5: one land re-plan per run ----------------

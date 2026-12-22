@@ -7,6 +7,7 @@ reached through `cplat.main` and the ship state file, so a missing behaviour fai
 """
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 
@@ -153,3 +154,63 @@ def has_markers(world, rev: str) -> bool:
 
 def task_ids(text: str) -> list[str]:
     return re.findall(r"^REOPENED (\S+):", text, re.M)
+
+
+def changed_have_markers(repo, pre: str) -> bool:
+    """A conflict marker line in a file that changed since `pre` (the files the re-plan commit and the merge of main touched)."""
+    names = git(repo, "diff", "--name-only", "--diff-filter=d", f"{pre}..HEAD").splitlines()
+    return any(re.search(MARKERS, (repo / n).read_text(errors="replace"), re.M) for n in names)
+
+
+def committed_tasks(repo, rev: str = "HEAD") -> dict[str, dict]:
+    """The tasks of the plan as committed at `rev`."""
+    text = git(repo, "show", f"{rev}:{SPEC_DIR}/plan.md")
+    return {t["id"]: t for t in yaml.safe_load(text.split("---\n", 2)[1])["tasks"]}
+
+
+def commits_of(repo, task: str, rev: str = "HEAD") -> list[str]:
+    """The commits of `rev`'s history whose subject is `merge(<task>): ...`."""
+    return git(repo, "log", "--format=%H", "--grep", f"^merge({task}):", rev).splitlines()
+
+
+def ship_pr(world, capsys, monkeypatch):
+    """`cplat component ship pr` for the land world: the PR is open (as GitHub has it), so the step must reuse it. Returns
+    (rc, out, err, git commands run, gh commands run)."""
+    body = world.tmp / "pr-body.md"
+    body.write_text("## Summary\n\nprice alerts\n")
+    real_gh, real_run = ship.gh, ship.run
+    gh_calls, git_calls = [], []
+
+    def gh(args, *, cwd, check=True):
+        gh_calls.append(list(args))
+        if args[:2] == ["pr", "list"]:
+            return json.dumps([{"number": 7, "url": PR_URL, "title": "feat(alerts): price alerts", "labels": [], "isDraft": False}])
+        return real_gh(args, cwd=cwd, check=check)
+
+    def run(cmd, *a, **kw):
+        if cmd[:1] == ["git"]:
+            git_calls.append(list(cmd))
+        return real_run(cmd, *a, **kw)
+    monkeypatch.setattr(ship, "gh", gh)
+    monkeypatch.setattr(ship, "run", run)
+    capsys.readouterr()
+    rc = cplat.main(["component", "ship", "--repo", str(world.repo), "pr", "--title", "feat(alerts): price alerts",
+                     "--body-file", str(body)])
+    cap = capsys.readouterr()
+    return rc, cap.out, cap.err, git_calls, gh_calls
+
+
+def stopped_spec(world, reason="escalated: which currency?", phase="build"):
+    """The dispatcher world of spec 167: spec 7 ended escalated with cause `decision`, its ship state in `phase`."""
+    world.policy(sources=["specs", "issues"], slots=1)
+    sid = world.spec(7, "price-alerts", tracks=(42,))
+    world.issue(42, title="alerts", labels=["triaged"])
+    world.behave("spec-007.1", mode="now", then="escalate", reason=reason, phase=phase, start2={"mode": "now", "then": "done"})
+    assert world.run("start", "--once").rc == 0
+    world.wait_ended("spec-007.1")
+    assert world.run("start", "--once").rc == 0
+    return sid
+
+
+def spec_in_worktree(world, sid):
+    return world.worktree("spec-007") / "docs" / "specs" / sid / "spec.md"
