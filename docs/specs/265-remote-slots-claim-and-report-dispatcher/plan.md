@@ -10,6 +10,7 @@ tasks:
     covers: [AC-265.1, AC-265.3, AC-265.8, AC-265.13]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Usage-limit end mode of headless runs
     files: [scripts/cplat/usagelimit.py, scripts/cplat/headless.py, tests/cplat/test_usagelimit_end.py]
