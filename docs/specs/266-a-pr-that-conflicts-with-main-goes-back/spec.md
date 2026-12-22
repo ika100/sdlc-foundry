@@ -1,7 +1,7 @@
 ---
 spec_id: 266-a-pr-that-conflicts-with-main-goes-back
 title: A PR that conflicts with main goes back to re-plan
-status: building
+status: done
 priority: P1
 shape: platform
 explored: true
@@ -79,3 +79,4 @@ None.
 - 2026-12-21 priority P1 proposed: P1: normal bug or feature
 - 2026-12-21 approved
 - 2026-12-22 building
+- 2026-12-22 done
