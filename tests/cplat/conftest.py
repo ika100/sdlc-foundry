@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))  # shapes.py and the other repository checks
 sys.path.insert(0, str(ROOT / "scripts" / "cplat"))
 
 
