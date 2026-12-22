@@ -48,6 +48,7 @@ tasks:
     covers: [AC-266.1, AC-266.7]
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 ## t1 — land_merge names the unsettled paths, takes main's version of listed paths, tries a merge

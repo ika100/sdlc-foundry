@@ -162,3 +162,4 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [161](161-workload-kind-from-keys.md) | A component's workload kind follows from its keys (schedule makes a CronJob), never from a type |
 | [163](163-headless-sessions-stream-json.md) | Headless claude sessions run with --output-format stream-json --verbose; cplat renders the result event back to today's text log and reads rate-limit events on the side |
 | [165](165-public-json-outputs.md) | Six cplat --json outputs are public; docs/JSON-OUTPUTS.md is their schema, checked against the outputs and against the latest release's page |
+| [166](166-land-conflict-goes-back-to-build.md) | A ship's land sends a conflict in a hand-written file back to the build for a re-plan of the tasks that touch it; no conflict is ever resolved by hand |
