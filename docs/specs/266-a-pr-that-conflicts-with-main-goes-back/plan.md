@@ -38,6 +38,7 @@ tasks:
     covers: [AC-266.6, AC-266.7]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t6
     title: Ship, build and unit prompts follow back to build and the land re-plan; plugin version
     files: [plugins/component/commands/ship.md, plugins/component/commands/build.md, plugins/component/references/build-replan.md, plugins/component/references/unit-mode.md, docs/rules/plugins/component/commands/ship.yml, docs/rules/plugins/component/commands/build.yml, docs/rules/plugins/component/references/build-replan.yml, docs/rules/plugins/component/references/unit-mode.yml, tests/cplat/test_build_replan_docs.py, plugins/component/.claude-plugin/plugin.json, .claude-plugin/marketplace.json]
