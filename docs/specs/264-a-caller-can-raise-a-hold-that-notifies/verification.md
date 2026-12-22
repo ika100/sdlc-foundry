@@ -21,7 +21,7 @@ No event stream, new channel, server, daemon, GitHub label or comment, unit stop
 ## Deviations from the plan
 
 - `tests/cplat/test_dispatch_notify.py` is in no task's `files`: its `SYSTEM_KINDS` expectation gains `hold`, as the design requires. Acceptable.
-- `docs/adr/166-caller-holds.md` and `docs/adr/README.md` are in no task's `files`: the design asks the orchestrator to create the ADR. Acceptable, but the ADR still has its template placeholders under Context and Consequences. Fill them before the PR.
+- `docs/adr/169-caller-holds.md` and `docs/adr/README.md` are in no task's `files`: the design asks the orchestrator to create the ADR. Acceptable, but the ADR still has its template placeholders under Context and Consequences. Fill them before the PR.
 - Stale wording, outside the criteria: the `docs/dispatch.md` notifications paragraph still says "Elsewhere it sends all six" (seven kinds now), and the `dispatch_notify.py` module docstring still lists six notified kinds. Acceptable, small follow-up.
 - All seven tasks are marked `done`. `ux.md` does not exist.
 

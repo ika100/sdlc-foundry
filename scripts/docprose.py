@@ -21,6 +21,10 @@ import docrefs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_SENTENCE, MAX_MEAN, MAX_PARAGRAPH, MAX_LEAD_SENTENCES, MAX_LEAD_WORDS = 35, 20, 100, 2, 50
+MAX_PAGE, MAX_LANDING = 2500, 600
+LANDING = "site/src/content/docs/index.mdx"
+RECORDS = {"docs/PERFORMANCE.md", "docs/BASELINES.md"}  # records are not reader pages for the length rule
+CARD_TEXT = re.compile(r"""\b(?:title|description)=(?:"([^"]*)"|'([^']*)')""")
 ABBREVIATIONS = {"e.g.", "i.e.", "etc.", "vs."}
 SITE_TARGET = "/sdlc-foundry/reference/glossary/"
 SITE_URL = "https://ika100.github.io/sdlc-foundry/reference/glossary/"
@@ -278,6 +282,18 @@ def segments(line: str) -> list[tuple[str, str | None]]:
     return out
 
 
+def landing_extra(text: str) -> int:
+    """Words of the landing page outside the paragraphs: hero title and tagline, and the title and description of cards."""
+    lines = text.splitlines()
+    data, skipped = front_matter(lines)
+    hero = data.get("hero") if isinstance(data.get("hero"), dict) else {}
+    words = sum(word_count(str(hero.get(k) or "")) for k in ("title", "tagline"))
+    for line in lines[skipped:]:
+        if line.lstrip().startswith("<"):
+            words += sum(word_count(a or b) for a, b in CARD_TEXT.findall(line))
+    return words
+
+
 def check_prose(page: Path, rel: str, root: Path = ROOT) -> list[tuple[str, str]]:
     """The problems of a reader page as (rule id, text)."""
     text = page.read_text()
@@ -321,6 +337,13 @@ def check_prose(page: Path, rel: str, root: Path = ROOT) -> list[tuple[str, str]
             if w > MAX_SENTENCE:
                 first = " ".join(shown(t) for t in sent.split()[:8])
                 add("prose", n, f'sentence of {w} words (at most {MAX_SENTENCE}): "{first}…"')
+    if rel not in RECORDS:
+        words = sum(word_count(counted(t)) for p in paras for _, t in p.lines)
+        limit = MAX_PAGE
+        if rel == LANDING:
+            limit, words = MAX_LANDING, words + landing_extra(text)
+        if words > limit:
+            add("prose", 1, f"page has {words} words of prose (at most {limit})")
     if total_sents and total_words / total_sents > MAX_MEAN:
         add("prose", 1, f"mean sentence length {total_words / total_sents:.1f} words (at most {MAX_MEAN})")
 

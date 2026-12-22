@@ -146,6 +146,8 @@ def plan_doc(repo: Path | str, slug: str, policy, candidates: list[dict], *, rea
 
 def _phase(unit: dict) -> str:
     status = str(unit.get("status") or "running")
+    if unit.get("land_wait") and status != "landing":
+        return "waits to land"      # #1622: a unit beyond the bound is not counted as landing
     if unit.get("kind") == "ship" and status not in ("paused", "landing"):
         phase = (dispatch_units._ship_state(unit.get("worktree") or "") or {}).get("phase")
         if phase and phase != "done":

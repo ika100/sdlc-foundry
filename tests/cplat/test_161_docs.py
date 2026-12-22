@@ -161,7 +161,7 @@ def test_outdated_material_leaves_the_site_and_is_marked_historical_ac_161_8(): 
         assert f"'{src}'" not in sync, src
         assert "<!-- historical -->" in (ROOT / src).read_text(), src
     assert "design-history" not in (ROOT / "site" / "astro.config.mjs").read_text()
-    domain, adopting = (ROOT / "docs" / "DOMAIN-MODEL.md").read_text(), (ROOT / "docs" / "ADOPTING.md").read_text()
+    domain, adopting = (ROOT / "docs" / "DOMAIN-MODEL.md").read_text(), (ROOT / "docs" / "migrating-from-4x.md").read_text()
     assert "4.7 features on the model" not in domain and "/shared:new-app" not in domain
     migration = adopting.split("## Migrating from 4.x to 5.0", 1)[1].split("\n## ", 1)[0]
     assert "### What moved where" in migration and "| | `/gitops:compose` |" in migration

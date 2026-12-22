@@ -10,7 +10,7 @@ This guide was written against **dot-agent-deck v0.48.1** (2026-10-25) and its d
 |---|---|
 | Which sessions are running, which is waiting for me, which is stuck? | dot-agent-deck (live status from Claude Code hooks) |
 | Type into a session, or stop one | dot-agent-deck (the agent's pane, `Ctrl+w` in command mode, `dot-agent-deck close`) |
-| Did the run finish, with which outcome, PR and gates? | The run store: `cplat platform runs report`, `cplat component ship status` ([run records](unattended-delivery.md#run-records)) |
+| Did the run finish, with which outcome, PR and gates? | The run store: `cplat platform runs report`, `cplat component ship status` ([run records](run-records.md#run-records)) |
 | What did it cost in tokens and dollars? | `cplat platform runs usage` and the run record's `usage` section, never the dashboard |
 | Is the change correct and safe? | Tests, the reviewer's `verification.md`, CI, `cplat pr wait`, and the ship gates |
 | Is the run within its limits? | The platform's own budgets, not the dashboard |

@@ -28,7 +28,6 @@ WEEK_SECONDS = 7 * 86400
 HISTORY_SECONDS = 7 * 86400
 SPAN = {"five_hour": 5 * 3600, "seven_day": WEEK_SECONDS}
 PAIR_RESET_TOLERANCE = 60
-NEAR_PACE_POINTS = 5.0
 UNKNOWN_TEXT = "plan usage unknown (install the sensor and open an interactive session)"
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
@@ -176,11 +175,10 @@ def pace(policy: dp.Policy, now: dt.datetime, readings: dict | None = None, tape
         source = "estimate" if five.estimated or seven.estimated else "reading"
     if first:
         source = "unknown"
-    near = week_pace is not None and seven.used is not None and week_pace - seven.used <= NEAR_PACE_POINTS
     return Pace(
         source=source, read_at=_iso(min(reads)) if reads else None, five_hour=five, seven_day=seven,
         filler=not first and hold is None and seven_resets is not None and seven_resets - at <= FILLER_SECONDS,
-        hold=hold, max_running=1 if first or (hold is None and near) else None,
+        hold=hold, max_running=1 if first else None,                # behind the pace: up to `slots` (#1609)
         origin=_origin(readings) if source in ("reading", "estimate") else None, first_reading=first,
         limit_until=_iso(float(limit["until"])) if limit is not None and float(limit["until"]) > at else None,
         week_pace=week_pace)

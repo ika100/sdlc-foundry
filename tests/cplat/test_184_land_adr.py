@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from land184_world import (adr_file, assert_landed_by_a_signed_merge_of_main, assert_stopped_clean, base_adrs, conflicts,
+from land184_world import (adr_file, assert_landed_by_a_signed_merge_of_main, assert_stops_or_goes_back, base_adrs, conflicts,
                            git, land, make_world, merged_head, on_branch, on_main, row, seed, show, with_rows)
 from test_runs import clock, mem, store, stored  # noqa: F401  (fixtures)
 
@@ -136,10 +136,8 @@ def test_a_row_both_sides_changed_differently_stops_the_land_ac_184_6(world, cap
     on_main(world, {"docs/adr/README.md": index.replace("Second decision", "Second decision, as main words it")})
     assert conflicts(world)
     tip, head = git(world.repo, "rev-parse", "HEAD"), world.pr_head()
-    rc, out, err = land(world, entry, capsys)
-    assert rc == 1
-    assert_stopped_clean(world, tip, head, err)
-    assert "docs/adr/README.md" in err
+    res = land(world, entry, capsys)
+    assert_stops_or_goes_back(world, entry, res, tip, head, "docs/adr/README.md", "docs/adr/README.md")
 
 
 @pytest.mark.parametrize("entry", ENTRIES)
@@ -149,10 +147,8 @@ def test_a_conflict_in_the_text_around_the_table_stops_the_land_ac_184_6(world, 
     on_main(world, {"docs/adr/README.md": index.replace("Intro text", "Intro text, main")})
     assert conflicts(world)
     tip, head = git(world.repo, "rev-parse", "HEAD"), world.pr_head()
-    rc, out, err = land(world, entry, capsys)
-    assert rc == 1
-    assert_stopped_clean(world, tip, head, err)
-    assert "docs/adr/README.md outside its table" in err
+    res = land(world, entry, capsys)
+    assert_stops_or_goes_back(world, entry, res, tip, head, "docs/adr/README.md outside its table", "docs/adr/README.md")
 
 
 @pytest.mark.parametrize("entry", ENTRIES)
@@ -161,10 +157,8 @@ def test_a_conflict_in_another_file_as_well_stops_the_land_ac_184_6(world, capsy
     main_adds(world, "004", "main-thing", {"f.txt": "one\nmain line\nthree\n"})
     assert conflicts(world)
     tip, head = git(world.repo, "rev-parse", "HEAD"), world.pr_head()
-    rc, out, err = land(world, entry, capsys)
-    assert rc == 1
-    assert_stopped_clean(world, tip, head, err)
-    assert "f.txt" in err
+    res = land(world, entry, capsys)
+    assert_stops_or_goes_back(world, entry, res, tip, head, "f.txt", "f.txt")
 
 
 @pytest.mark.parametrize("entry", ENTRIES)

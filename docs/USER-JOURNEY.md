@@ -8,65 +8,12 @@ Every command below exists, and the reference docs are linked at the end.
 
 ---
 
-## The mental model (2 minutes)
+## The mental model
 
-```mermaid
-flowchart TB
-  subgraph PLATFORM["ika100/sdlc-foundry — one marketplace repo"]
-    direction LR
-    PL["Plugins<br/>agents · commands · cplat"]
-    TP["Templates<br/>one per shape"]
-  end
-  CC["You: Claude Code + devbox"]
-  subgraph REPOS["Your repos on GitHub"]
-    direction LR
-    GIT["taskboard-gitops<br/><i>system repo</i>: which services,<br/>which version runs where"]
-    subgraph SVC["Service repos"]
-      direction LR
-      API["taskboard-api<br/><i>service-python</i>"]
-      WEB["taskboard-web<br/><i>web-nextjs</i>"]
-    end
-  end
-  IMG[("Images<br/>GHCR")]
-  K8S["Kubernetes<br/>dev · staging · prod"]
+Every repository has a [shape](GLOSSARY.md#shape) that decides its template and its agents; the [shapes](https://ika100.github.io/sdlc-foundry/concepts/shapes/) page lists them. The nouns behind the platform are [component](GLOSSARY.md#component), [resource](GLOSSARY.md#resource), [environment](GLOSSARY.md#environment) and [instance](GLOSSARY.md#instance), explained in the [domain model](https://ika100.github.io/sdlc-foundry/concepts/domain-model/). Two rules carry everything here:
 
-  PL -- "/plugin install" --> CC
-  TP -- "/component:new (once)<br/>/platform:update (later)" --> REPOS
-  CC -- "/component:spec → plan → build<br/>pull requests" --> SVC
-  CC -- "/system:spec → plan → ship<br/>/component:add · /instance:promote" --> GIT
-  SVC -- "CI on main" --> IMG
-  GIT -- "ArgoCD reconciles" --> K8S
-  IMG -. "pulled" .-> K8S
-```
-
-
-Four ideas carry everything:
-
-1. **[Shapes](GLOSSARY.md#shape).** Every repo has a *shape* (the table below lists them). The shape decides which template creates it and which agents work on it. You never pick agents; commands detect the shape.
-2. **`devbox run <recipe>` is the only way anything runs** (`test`, `quality`, `security`, `image-build`, …). Same recipes in every shape, so humans, CI and agents behave identically.
-3. **[Specs](GLOSSARY.md#spec) drive the work.** A feature starts as a spec in `docs/specs/` with numbered acceptance criteria you approve. The build writes failing tests from them first, then the code. It verifies every criterion before the pull request. Small changes and bug fixes skip the spec.
-4. **Two update channels.** Agents and commands update with `/plugin marketplace update`; the project skeleton (CI, Dockerfile, devbox, CLAUDE.md) updates with `/platform:update`. Your own code is never touched by either.
-
-The shapes of this platform release:
-
-<!-- generated: shapes -->
-| Shape | What it is | Deployable | Status |
-|---|---|---|---|
-| `service-python` | python / fastapi | yes | stable |
-| `library-python` | python | no | stable |
-| `web-nextjs` | typescript / nextjs-app-router | yes | stable |
-| `system` | gitops | no | stable |
-| `cluster-gitops` | gitops | no | stable |
-| `service-java` | java / spring-boot-3 | yes | stable |
-| `service-go` | go | yes | stable |
-| `service-typescript` | typescript / fastify | yes | stable |
-| `library-typescript` | typescript | no | stable |
-| `service-dotnet` | csharp / aspnetcore-minimal-api | yes | stable |
-| `library-dotnet` | csharp | no | stable |
-| `library-java` | java | no | stable |
-<!-- /generated: shapes -->
-
-The nouns behind all of this are [component](GLOSSARY.md#component), [resource](GLOSSARY.md#resource), [environment](GLOSSARY.md#environment), [instance](GLOSSARY.md#instance) and run, plus the system, API and spec above. They are in the [domain model](DOMAIN-MODEL.md). It is the model the platform speaks since 5.0; its last section maps the 4.x names onto it.
+1. **`devbox run <recipe>` is the only way anything runs**, so humans, CI and agents behave identically.
+2. **[Specs](GLOSSARY.md#spec) drive the work.** A feature starts as a spec with numbered acceptance criteria you approve. The build writes failing tests first, then the code. Small changes and bug fixes skip the spec.
 
 ---
 
@@ -353,13 +300,18 @@ Everything here is a declaration in the GitOps repo; `render.py` turns it into m
                     /component:check     /platform:update     /component:fix "…"
 ```
 
-## Honest limits to mention when presenting
+## What you get
 
-- The deterministic work is a tested script (`cplat`) with a preview. It covers `cplat system new|status`, `component new|add|set|remove`, `resource add|remove`, `instance promote|secret|verify` and `platform update|doctor`. The slash commands that call it, and the agent pipelines (`/component:*`), are Claude prompts. They follow the documented flow and ask before pushing or opening PRs, but their wording is not deterministic.
-- Cross-repo work is specified and planned in one place and built per repo. `/system:plan` produces a validated plan. `/component:spec --from-plan` (by you, or by `/system:ship`) turns each repo's part into its own spec. Nothing merges without you.
-- The cluster itself, ArgoCD installation and its repo/registry credentials are outside the platform; the only manual cluster step is `devbox run bootstrap` once (Chapter 1).
-- Skeleton updates overwrite customised skeleton files by design; the review branch is where you keep or restore your changes.
-- Operators (External Secrets, CloudNativePG, SeaweedFS, Kyverno) are installed by the platform from the `operators/` folder of the gitops repo, unless the environment says `operators: owner`. The database resource has no backups, point-in-time recovery or pooling.
+- Two repositories that build, test, scan and publish `linux/amd64` and `linux/arm64` images on every merge to `main`, with `main` protected by those checks.
+- Specs in `docs/specs/` that say what the system does, with every criterion traced to a test.
+- A GitOps repository with the generated Deployments, Services and routes for the `dev` environment, synced by ArgoCD.
+- `http://taskboard-web.taskboard-dev.localhost:8088/` once the pods are ready (`cluster-up` prints the port it chose if 8088 was taken).
+
+## Check it
+
+`/platform:doctor` reports missing tools or `gh` scopes with a fix for each. If a template, script or command misbehaves, `/issue:report` drafts an issue for you. See a recorded local run, from a manifest to two running components: [Watch a real run](https://ika100.github.io/sdlc-foundry/get-started/watch-a-run/).
+
+What the platform does not do is on [Is it for you?](https://ika100.github.io/sdlc-foundry/fit/#honest-limits).
 
 ## Where to read more
 

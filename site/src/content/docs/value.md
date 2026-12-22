@@ -42,32 +42,13 @@ This supports an audit; it is not a certification. You remain responsible for yo
 ### Finance and operations
 
 - **CI minutes:** pull requests run only what a change needs; documentation-only changes run the cheap validation jobs, superseded runs are cancelled and dependency updates arrive monthly in groups.
-- **Agent cost:** the platform's recorded end-to-end run, from an empty folder to two [components](/sdlc-foundry/reference/glossary/#component) in prod with backups, cost USD 12.93 in tokens at list prices (December 2026). Of the 39 agents, 34 run on Sonnet; the spec, design, review and planning agents run on Opus. Scripts replace long prompts, and headless runs start on a Sonnet coordinator. One budget per run (USD 15 per ship by default) caps the worst case.
+- **Agent cost:** the token cost of the platform's recorded end-to-end run, from an empty folder to two [components](/sdlc-foundry/reference/glossary/#component) in prod with backups, is on [Proof: measured runs](/sdlc-foundry/proof/). Of the 39 agents, 34 run on Sonnet; the spec, design, review and planning agents run on Opus. Scripts replace long prompts, and headless runs start on a Sonnet coordinator. One budget per run (USD 15 per ship by default) caps the worst case.
 - **No platform to license or host:** it is a repository, a CLI and plugins.
 
 ## Evidence
 
-| Claim | Number | Source |
-|---|---|---|
-| From an empty folder to an API, Postgres and a web UI in prod | 256 min in the first unattended run, 84 min in December 2026 | [Performance record](/sdlc-foundry/reference/performance/) |
-| Tokens for that run | 90.5 M to 22.8 M (−75 %) | [Performance record](/sdlc-foundry/reference/performance/) |
-| Token cost of that run | USD 12.93 at list prices | [Performance record](/sdlc-foundry/reference/performance/) |
-| A person's time in that run | about 4 min | [Performance record](/sdlc-foundry/reference/performance/) |
-| Platform defects found in that run | 15 in the first unattended run, 0 in December 2026 | [Performance record](/sdlc-foundry/reference/performance/) |
-| Multi-arch Next.js image build | about 9 min to about 3 min | [Baselines](/sdlc-foundry/reference/baselines/) |
-| Multi-arch Java image build | about 3 min to about 2 min | [Baselines](/sdlc-foundry/reference/baselines/) |
-| Local cluster from nothing to all applications healthy | about 2.5 min | [Baselines](/sdlc-foundry/reference/baselines/) |
+The time, tokens, cost, a person's minutes and platform defects of every recorded run are on [Proof: measured runs](/sdlc-foundry/proof/). Image build and cluster start times are on the [baselines page](/sdlc-foundry/reference/baselines/). Your numbers will differ; the method is on each page.
 
-The first five rows come from the same recorded run on a demo [system](/sdlc-foundry/reference/glossary/#system), first in November 2026 and last in December 2026 on 5.42.1. The image build and cluster rows are older measurements on one test application. Your numbers will differ; the method is on each source page.
-
-## Honest limits
-
-- **Claude Code and GitHub are assumed.** The commands are Claude Code plugins. The templates target GitHub Actions and a container registry you name (GHCR by default), on github.com or a GitHub Enterprise host. Other Git hosts need work.
-- **Slash commands are prompts around scripts.** The scripts are tested; the prompts that call them are not deterministic and always ask before outward actions.
-- **Cross-repository work is planned centrally, built per repository.** `/system:spec` and `/system:plan` produce a [system spec](/sdlc-foundry/reference/glossary/#system-spec) and a validated plan that assigns every criterion to a repository. Each repository builds its part from its own spec, and nothing merges without you.
-- **The cluster is yours.** The platform installs operators and ArgoCD on a local k3d cluster; real clusters are bootstrapped by a human once (`devbox run bootstrap`), and operators (External Secrets, CloudNativePG, Kyverno) must exist there if you use their features.
-- **Resources are deliberately small.** The Postgres resource has no connection pooling. Scheduled backups to a bucket resource and point-in-time restore are there (`/resource:backup`, `/resource:restore`). Alert rules are declared in `system.yaml`, with a built-in `ServiceDown` rule, and there are no ready-made rule packs per framework. Go services expose Prometheus metrics but no OpenTelemetry traces yet.
-- **Guard rails cover what the platform renders.** Policies check Deployments; pods created by operators are out of scope.
-- **Single maintainer.** It is an open-source project with best-effort support.
+What the platform does not do, and who it does not fit, is on [Is it for you?](/sdlc-foundry/fit/#honest-limits).
 
 Next: [usage scenarios](/sdlc-foundry/scenarios/) or [get started](/sdlc-foundry/get-started/).

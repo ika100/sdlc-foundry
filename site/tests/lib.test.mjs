@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { codeCommands, usageCell, convertWikiLinks, firstHeading, rewriteLinks, splitDescription, stripFirstHeading, withFrontMatter } from '../scripts/lib.mjs';
+import { keyPaths, plainText, pyList, codeCommands, usageCell, convertWikiLinks, firstHeading, rewriteLinks, splitDescription, stripFirstHeading, withFrontMatter } from '../scripts/lib.mjs';
 
 const BASE = '/sdlc-foundry';
 const ctx = (pages = {}, files = {}) => ({ pageFor: (p) => pages[p], exists: (p) => files[p] ?? null, base: BASE });
@@ -95,4 +95,55 @@ test('regions become Steps and Tabs with imports; comments and prose are escaped
   assert.match(out, /^import \{ Tabs, TabItem \} from '@astrojs\/starlight\/components';/);
   assert.equal((out.match(/<\/TabItem>/g) || []).length, 2);
   assert.ok(out.includes('{/* sample: s */}') && out.includes('A \\{x\\} &lt; b `{y}`') && out.includes('echo {a} <b>'));
+});
+
+const SPEC_NUMBER = /\bspecs? \d{2,3}\b|\bAC-\d+\.\d+/;
+
+test('plainText removes spec numbers with their separators, as render.py writes them', () => {
+  assert.equal(plainText('scale (spec 120): on the component'), 'scale: on the component');
+  assert.equal(plainText('(spec 121: the major of that environment)'), '(the major of that environment)');
+  assert.equal(plainText('# spec 119: an events API is carried by a broker'), '# an events API is carried by a broker');
+  assert.equal(plainText('types no release runs yet (none since spec 119)'), 'types no release runs yet (none)');
+  const out = plainText('specs 119 and 121 changed it; see AC-119.3');
+  assert.ok(!SPEC_NUMBER.test(out) && !out.includes('()') && out.includes('changed it'), out);
+});
+
+test('plainText removes a capitalised spec number at the start of a sentence', () => {
+  assert.equal(plainText('Spec 102 (ADR-043): one budget per run tree.'), 'ADR-043: one budget per run tree.');
+  assert.equal(plainText('Spec 180 adds: every link resolves.'), 'This adds: every link resolves.');
+});
+
+test('pyList reads a list, with spreads and a continuation line', () => {
+  const src = 'A = ["x", "y"]\nB = [*A, "z",\n     "w"]   # note\n';
+  assert.deepEqual(pyList(src, 'B'), ['x', 'y', 'z', 'w']);
+});
+
+test('keyPaths derives the path of each line from its indentation and attaches commented blocks', () => {
+  const lines = [
+    '  environments:                      # required',
+    '    dev:',
+    '      host: "{component}.localhost"   # placeholders {component}',
+    '      backup: {to: backups}   # optional (spec 117): to a bucket',
+    '    prod: {}',
+    '  # environments.<env>.autonomy (optional; prod at most act):',
+    '  #   level: act                       # observe (default) | act',
+    '  components:',
+    '    todo-api:',
+    '      port: 8080',
+    '      # scale (spec 120): on the component or an instance',
+    '      #   scale: {min: 2, max: 10, on: {cpu: 70}}   # HPA',
+    '      #   min and max are whole numbers',
+    '      # schedule (spec 258): a CronJob',
+    '      #   command: [python]',
+  ];
+  const at = (path) => keyPaths(lines).filter((e) => e.path === path);
+  assert.deepEqual(at('environments.<env>.host').map((e) => e.code), ['host: "{component}.localhost"']);
+  assert.equal(at('environments.<env>.backup')[0].comment, 'optional: to a bucket');
+  assert.equal(at('environments.<env>.autonomy.level')[0].comment, 'observe (default) | act');
+  assert.equal(at('environments.<env>.autonomy')[0].comment, 'Optional; prod at most act');
+  assert.equal(at('components.<component>.port')[0].code, 'port: 8080');
+  assert.equal(at('components.<component>.scale').find((e) => e.code).code,'scale: {min: 2, max: 10, on: {cpu: 70}}');
+  assert.ok(at('components.<component>.scale').some((e) => e.comment === 'min and max are whole numbers'));
+  assert.equal(at('components.<component>.command')[0].code, 'command: [python]');
+  assert.equal(at('environments.<env>').length, 0, 'a bare <env> line adds nothing');
 });

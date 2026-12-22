@@ -1,76 +1,76 @@
 {
  "schema": 1,
- "run_id": "20261204T133049Z-5dbb1de9",
+ "run_id": "20261218T145331Z-5fe9efb0",
  "kind": "ship",
  "repo": "acme/svc",
- "spec": "001-create-and-list-tasks-in-memory",
- "platform_version": "5.34.4",
+ "spec": "001-create-and-list-in-memory-tasks",
+ "platform_version": "5.42.1",
  "mode": "interactive",
- "started_at": "2026-12-04T13:30:49Z",
- "ended_at": "2026-12-04T13:45:07Z",
+ "started_at": "2026-12-18T14:53:31Z",
+ "ended_at": "2026-12-18T15:07:08Z",
  "phases": [
   {
    "name": "plan",
-   "started_at": "2026-12-04T13:30:49Z",
-   "ended_at": "2026-12-04T13:32:27Z"
+   "started_at": "2026-12-18T14:53:31Z",
+   "ended_at": "2026-12-18T14:55:03Z"
   },
   {
    "name": "build",
-   "started_at": "2026-12-04T13:32:27Z",
-   "ended_at": "2026-12-04T13:38:33Z"
+   "started_at": "2026-12-18T14:55:03Z",
+   "ended_at": "2026-12-18T15:00:50Z"
   },
   {
    "name": "build:tests",
-   "started_at": "2026-12-04T13:32:40Z",
-   "ended_at": "2026-12-04T13:32:45Z"
+   "started_at": "2026-12-18T14:55:19Z",
+   "ended_at": "2026-12-18T14:55:29Z"
   },
   {
    "name": "build:implement",
-   "started_at": "2026-12-04T13:32:45Z",
-   "ended_at": "2026-12-04T13:36:43Z"
+   "started_at": "2026-12-18T14:55:29Z",
+   "ended_at": "2026-12-18T14:59:35Z"
   },
   {
    "name": "build:qa",
-   "started_at": "2026-12-04T13:36:43Z",
-   "ended_at": "2026-12-04T13:36:54Z"
+   "started_at": "2026-12-18T14:59:35Z",
+   "ended_at": "2026-12-18T14:59:43Z"
   },
   {
    "name": "build:verify",
-   "started_at": "2026-12-04T13:36:54Z",
-   "ended_at": "2026-12-04T13:38:14Z"
+   "started_at": "2026-12-18T14:59:43Z",
+   "ended_at": "2026-12-18T15:00:37Z"
   },
   {
    "name": "build:image",
-   "started_at": "2026-12-04T13:38:14Z",
-   "ended_at": "2026-12-04T13:38:29Z"
+   "started_at": "2026-12-18T15:00:37Z",
+   "ended_at": "2026-12-18T15:00:49Z"
   },
   {
    "name": "build:close",
-   "started_at": "2026-12-04T13:38:29Z",
-   "ended_at": "2026-12-04T13:38:33Z"
+   "started_at": "2026-12-18T15:00:49Z",
+   "ended_at": "2026-12-18T15:00:50Z"
   },
   {
    "name": "pr",
-   "started_at": "2026-12-04T13:38:33Z",
-   "ended_at": "2026-12-04T13:39:15Z"
+   "started_at": "2026-12-18T15:00:50Z",
+   "ended_at": "2026-12-18T15:01:27Z"
   },
   {
    "name": "land",
-   "started_at": "2026-12-04T13:39:15Z",
-   "ended_at": "2026-12-04T13:41:14Z"
+   "started_at": "2026-12-18T15:01:27Z",
+   "ended_at": "2026-12-18T15:02:56Z"
   },
   {
    "name": "deploy",
-   "started_at": "2026-12-04T13:41:14Z",
-   "ended_at": "2026-12-04T13:45:07Z"
+   "started_at": "2026-12-18T15:02:56Z",
+   "ended_at": "2026-12-18T15:07:08Z"
   },
   {
    "name": "done",
-   "started_at": "2026-12-04T13:45:07Z",
-   "ended_at": "2026-12-04T13:45:07Z"
+   "started_at": "2026-12-18T15:07:08Z",
+   "ended_at": "2026-12-18T15:07:08Z"
   }
  ],
- "ci_rounds": 3,
+ "ci_rounds": 2,
  "reruns": [],
  "escalation": null,
  "filed": [],
@@ -79,7 +79,7 @@
  "parent": null,
  "shape": "service-python",
  "ships": [
-  "20261204T133051Z-92d5cd47"
+  "20261218T145333Z-c25a1bb0"
  ],
  "agents": [
   {
@@ -89,12 +89,25 @@
    "model": "opus",
    "model_id": null,
    "counts": {
-    "out_of_plan": 0,
+    "out_of_plan": 2,
     "merge_conflicts": 0,
     "conflicts_resolved": 0,
     "replans": 0
    },
-   "events": []
+   "events": [
+    {
+     "id": "out-of-plan:1",
+     "kind": "out-of-plan",
+     "task": "t1",
+     "path": "src/acme_api/main.py"
+    },
+    {
+     "id": "out-of-plan:2",
+     "kind": "out-of-plan",
+     "task": "t1",
+     "path": "src/acme_api/tasks/router.py"
+    }
+   ]
   },
   {
    "id": "svc:tester|service-python|sonnet",
@@ -103,10 +116,7 @@
    "model": "sonnet",
    "model_id": null,
    "counts": {
-    "tester_events": {
-     "untraced": 0,
-     "wrong failure": 0
-    }
+    "tester_events": null
    },
    "events": []
   },
@@ -115,7 +125,7 @@
    "agent": "svc:reviewer",
    "shape": "service-python",
    "model": "opus",
-   "model_id": null,
+   "model_id": "sonnet",
    "counts": {},
    "events": []
   },
@@ -148,21 +158,12 @@
     "refused_test_diffs": 0
    },
    "events": []
-  },
-  {
-   "id": "svc:deployment|service-python|sonnet",
-   "agent": "svc:deployment",
-   "shape": "service-python",
-   "model": "sonnet",
-   "model_id": null,
-   "counts": {},
-   "events": []
   }
  ],
  "replans": [],
  "agent_metrics": {
   "schema": 1,
-  "complete": false,
+  "complete": true,
   "measured": [
    "findings",
    "fix_rounds",
@@ -170,19 +171,10 @@
    "out_of_plan",
    "red_ci",
    "refused_test_diffs",
-   "replans",
-   "tester_events"
+   "replans"
   ],
-  "problems": [
-   "malformed: argument cmd: invalid choice: 'reviewer' (choose from spawned, merged, conflict, conflict-outcome, replan, fix-round, fi"
-  ]
+  "problems": []
  },
- "flaky_tests": [
-  {
-   "test": "tests/test_tasks.py::test_task_limit_of_1000",
-   "script": "test-fast"
-  }
- ],
  "validation": {
   "base": "origin/main",
   "checks": [
@@ -202,19 +194,19 @@
     "name": "test",
     "decision": "run",
     "rule": "mandatory:acceptance-test",
-    "reason": "acceptance-test changed (tests/test_smoke_tasks.py)"
+    "reason": "acceptance-test changed (tests/test_smoke_ac_001_1.py)"
    },
    {
     "name": "acceptance",
     "decision": "run",
     "rule": "mandatory:acceptance-test",
-    "reason": "acceptance-test changed (tests/test_smoke_tasks.py)"
+    "reason": "acceptance-test changed (tests/test_smoke_ac_001_1.py)"
    },
    {
     "name": "security",
     "decision": "run",
     "rule": "mandatory:acceptance-test",
-    "reason": "acceptance-test changed (tests/test_smoke_tasks.py)"
+    "reason": "acceptance-test changed (tests/test_smoke_ac_001_1.py)"
    },
    {
     "name": "image",
@@ -234,7 +226,7 @@
   "acceptance": "passed",
   "security": "passed"
  },
- "waiting_s": 540.1405651569366,
+ "waiting_s": 540.0760760307312,
  "waits": [
   {
    "wait": "component ship wait",
@@ -260,27 +252,26 @@
   "env": "dev",
   "outcome": "passed",
   "base_url": "http://svc.acme-dev.localhost:8088",
-  "passed": 6,
+  "passed": 5,
   "failed": 0,
   "skipped": 0,
-  "total": 6,
-  "duration_s": 0.8,
+  "total": 5,
+  "duration_s": 1.0,
   "retried": false,
   "flaky": [],
   "reason": null,
   "criteria": {
    "AC-001.1": "passed",
-   "AC-001.2": "passed",
    "AC-001.3": "passed"
   },
   "failing": [],
   "filed": null,
-  "digest": "sha256:51e49780341fa4db7647ed87e414be2088744f5cc0ad78a9708bf09ff2f36372",
+  "digest": "sha256:f363f801c849e2d3915b9a33a398c6d8e4f45dea1d2cc35f4014a7b3b272ec27",
   "class": null,
   "attempts": 1,
   "read_only": false,
-  "image": "sha-3532df372ea9ccbcfb3de61bf4b21d85805fe50d",
-  "at": "2026-12-04T13:45:07Z"
+  "image": "sha-b2d1be651b7ee36c2d12ee3cd32386d8265d32f9",
+  "at": "2026-12-18T15:07:07Z"
  },
  "promotion": {
   "staging": {
@@ -297,28 +288,28 @@
    "minutes": 180,
    "invocations": 60,
    "reruns": 6,
-   "cost": 15
+   "cost": 16
   },
   "used": {
-   "minutes": 14.3,
+   "minutes": 13.6,
    "invocations": 11,
    "reruns": 0,
-   "cost": 1.795
+   "cost": 1.7662
   },
   "limit": null,
   "phase": null,
   "point": null,
   "parts": {
-   "acme/svc:001-create-and-list-tasks-in-memory": {
-    "T": 1,
-    "C": 7
+   "acme/svc:001-create-and-list-in-memory-tasks": {
+    "T": 2,
+    "C": 6
    }
   },
   "grace": null
  },
  "usage": {
   "sessions": [
-   "83be80e4-0842-41b4-8a94-ff71fe8a2085"
+   "e1ade441-b9cb-4867-92b8-f5f6eac14606"
   ],
   "price_table": "2026-11-21",
   "incomplete": null,
@@ -326,10 +317,10 @@
    "calls": 3,
    "failed_calls": 0,
    "input": 6,
-   "output": 363,
-   "cache_read": 310556,
-   "cache_write": 1336,
-   "cost_usd": 0.0760752,
+   "output": 409,
+   "cache_read": 185987,
+   "cache_write": 1370,
+   "cost_usd": 0.0522514,
    "cost_complete": true,
    "models_without_price": []
   },
@@ -339,18 +330,18 @@
     "failed_calls": 0,
     "input": 4,
     "output": 227,
-    "cache_read": 206555,
+    "cache_read": 123509,
     "cache_write": 917,
-    "cost_usd": 0.050452
+    "cost_usd": 0.0338428
    },
    "land": {
     "calls": 1,
     "failed_calls": 0,
     "input": 2,
-    "output": 136,
-    "cache_read": 104001,
-    "cache_write": 419,
-    "cost_usd": 0.0256232
+    "output": 182,
+    "cache_read": 62478,
+    "cache_write": 453,
+    "cost_usd": 0.0184086
    }
   },
   "by_role": {
@@ -358,10 +349,10 @@
     "calls": 3,
     "failed_calls": 0,
     "input": 6,
-    "output": 363,
-    "cache_read": 310556,
-    "cache_write": 1336,
-    "cost_usd": 0.0760752
+    "output": 409,
+    "cache_read": 185987,
+    "cache_write": 1370,
+    "cost_usd": 0.0522514
    }
   },
   "by_model": {
@@ -369,10 +360,10 @@
     "calls": 3,
     "failed_calls": 0,
     "input": 6,
-    "output": 363,
-    "cache_read": 310556,
-    "cache_write": 1336,
-    "cost_usd": 0.0760752
+    "output": 409,
+    "cache_read": 185987,
+    "cache_write": 1370,
+    "cost_usd": 0.0522514
    }
   }
  }

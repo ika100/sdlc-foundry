@@ -1,4 +1,4 @@
-# ADR-166: Caller holds
+# ADR-169: Caller holds
 
 **Status:** Proposed (2026-12-21)
 

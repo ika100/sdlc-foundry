@@ -67,7 +67,7 @@ def test_a_five_hour_reading_of_79_percent_holds_nothing_ac_210_6(world):  # AC-
     assert len(world.calls()) == 2
 
 
-@pytest.mark.parametrize("used,started", [(30, 2), (43, 1)])
+@pytest.mark.parametrize("used,started", [(30, 2), (43, 2)])   # 43: behind the pace, no cap (#1609)
 def test_the_weekly_pace_bands_cap_the_running_units_ac_210_6(world, used, started):  # AC-210.6
     _mode_plan(world)
     fresh(world, five=10, week=used, week_elapsed=0.5)

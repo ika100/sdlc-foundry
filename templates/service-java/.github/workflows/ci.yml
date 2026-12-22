@@ -15,6 +15,7 @@ on:
 # JDK and Maven are provisioned by devbox (devbox.json pins jdk<major>).
 env:
   PUBLISH: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
+  PUSH_DIGEST: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
 
 # Least privilege by default; jobs that publish packages declare what they need.
 permissions:
@@ -56,65 +57,150 @@ jobs:
           fi
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
 
-  quality:
-    name: quality (spotless + checkstyle + compile)
-    needs: changes
-    if: needs.changes.outputs.code != 'false' && !cancelled()
+  reuse:
+    name: reuse (the PR's tested image when the trees match)
+    # Spec 255: main publishes the image the PR's run built and tested when main's tree equals the tree the PR tested and the
+    # PR touched no workflow, Dockerfile or .trivyignore.yaml. Any doubt (or a failed lookup) is a full run, as before.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      packages: read
+      attestations: read
+    outputs:
+      reuse: ${{ steps.decide.outputs.reuse }}
+      pr: ${{ steps.decide.outputs.pr }}
+      run: ${{ steps.decide.outputs.run }}
+      run_url: ${{ steps.decide.outputs.run_url }}
+      tree: ${{ steps.decide.outputs.tree }}
+      digests: ${{ steps.decide.outputs.digests }}
+      archs: ${{ steps.decide.outputs.archs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/image-reuse.sh
+          sparse-checkout-cone-mode: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        continue-on-error: true
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Decide whether main reuses the PR's image
+        id: decide
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/${{ github.repository }}
+          MATRIX: ${{ vars.CI_DOCKER_MATRIX || '[{"arch":"amd64","runner":"ubuntu-latest"},{"arch":"arm64","runner":"ubuntu-24.04-arm"}]' }}
+          ATTEST: ${{ github.event.repository.private == false || github.event.repository.owner.type == 'Organization' }}
+        run: bash scripts/image-reuse.sh decide
+      - name: A lookup that did not finish is a full run
+        if: steps.decide.outcome != 'success'
+        run: |
+          echo "full run: lookup did not finish (${{ steps.decide.outcome }})" >> "$GITHUB_STEP_SUMMARY"
+
+  quality:
+    name: "${{ needs.reuse.outputs.reuse == 'true' && format('quality (reused from PR #{0} run {1})', needs.reuse.outputs.pr, needs.reuse.outputs.run) || 'quality (spotless + checkstyle + compile)' }}"
+    needs: [changes, reuse]
+    if: needs.changes.outputs.code != 'false' && !cancelled()
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    env:
+      REUSED: ${{ needs.reuse.outputs.reuse == 'true' }}
+    steps:
+      - name: Reused from the PR run
+        if: env.REUSED == 'true'
+        env:
+          RUN_URL: '${{ needs.reuse.outputs.run_url }}'
+        run: |
+          echo "quality: reused from $RUN_URL (main's tree equals the tree it tested)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.REUSED != 'true'
       - uses: jetify-com/devbox-install-action@8c6a66ed6273138b1915457069de78cb52fe3bd7 # v0.15.0
-        if: runner.environment == 'github-hosted'   # self-hosted runner images ship devbox (docs/self-hosted-runners.md)
+        if: runner.environment == 'github-hosted' && env.REUSED != 'true'   # self-hosted runner images ship devbox (docs/self-hosted-runners.md)
         with:
           enable-cache: true
       - run: devbox run quality
+        if: env.REUSED != 'true'
         env:
           PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}   # private GitHub Packages (.mvn/settings.xml); empty when unset
 
   test:
-    name: test (mvn verify + JaCoCo)
-    needs: changes
+    name: "${{ needs.reuse.outputs.reuse == 'true' && format('test (reused from PR #{0} run {1})', needs.reuse.outputs.pr, needs.reuse.outputs.run) || 'test (mvn verify + JaCoCo)' }}"
+    needs: [changes, reuse]
     if: needs.changes.outputs.code != 'false' && !cancelled()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    env:
+      REUSED: ${{ needs.reuse.outputs.reuse == 'true' }}
     steps:
+      - name: Reused from the PR run
+        if: env.REUSED == 'true'
+        env:
+          RUN_URL: '${{ needs.reuse.outputs.run_url }}'
+        run: |
+          echo "test: reused from $RUN_URL (main's tree equals the tree it tested)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.REUSED != 'true'
       - uses: jetify-com/devbox-install-action@8c6a66ed6273138b1915457069de78cb52fe3bd7 # v0.15.0
-        if: runner.environment == 'github-hosted'   # self-hosted runner images ship devbox (docs/self-hosted-runners.md)
+        if: runner.environment == 'github-hosted' && env.REUSED != 'true'   # self-hosted runner images ship devbox (docs/self-hosted-runners.md)
         with:
           enable-cache: true
       - run: devbox run test
+        if: env.REUSED != 'true'
         env:
           PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}   # private GitHub Packages (.mvn/settings.xml); empty when unset
 
   security:
-    name: security (OWASP dependency-check + detect-secrets)
-    needs: changes
+    name: "${{ needs.reuse.outputs.reuse == 'true' && format('security (reused from PR #{0} run {1})', needs.reuse.outputs.pr, needs.reuse.outputs.run) || 'security (OWASP dependency-check + detect-secrets)' }}"
+    needs: [changes, reuse]
     if: github.ref_type != 'tag' && !cancelled()   # a docs-only change runs detect-secrets alone
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    env:
+      REUSED: ${{ needs.reuse.outputs.reuse == 'true' }}
     steps:
+      - name: Reused from the PR run
+        if: env.REUSED == 'true'
+        env:
+          RUN_URL: '${{ needs.reuse.outputs.run_url }}'
+        run: |
+          echo "security: reused from $RUN_URL (main's tree equals the tree it tested)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.REUSED != 'true'
       - uses: jetify-com/devbox-install-action@8c6a66ed6273138b1915457069de78cb52fe3bd7 # v0.15.0
-        if: runner.environment == 'github-hosted'   # self-hosted runner images ship devbox (docs/self-hosted-runners.md)
+        if: runner.environment == 'github-hosted' && env.REUSED != 'true'   # self-hosted runner images ship devbox (docs/self-hosted-runners.md)
         with:
           enable-cache: true
       - run: devbox run security
-        if: needs.changes.outputs.code != 'false'
+        if: env.REUSED != 'true' && needs.changes.outputs.code != 'false'
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
           PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}   # private GitHub Packages (.mvn/settings.xml); empty when unset
       - name: detect-secrets only (the change touches only docs/** and CHANGELOG.md)
-        if: needs.changes.outputs.code == 'false'
+        if: env.REUSED != 'true' && needs.changes.outputs.code == 'false'
         run: devbox run secrets-scan
 
   ci-extra:
-    name: ci-extra
-    needs: changes
+    name: "${{ needs.reuse.outputs.reuse == 'true' && format('ci-extra (reused from PR #{0} run {1})', needs.reuse.outputs.pr, needs.reuse.outputs.run) || 'ci-extra' }}"
+    needs: [changes, reuse]
     if: needs.changes.outputs.code != 'false' && !cancelled()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    env:
+      REUSED: ${{ needs.reuse.outputs.reuse == 'true' }}
     steps:
+      - name: Reused from the PR run
+        if: env.REUSED == 'true'
+        env:
+          RUN_URL: '${{ needs.reuse.outputs.run_url }}'
+        run: |
+          echo "ci-extra: reused from $RUN_URL (main's tree equals the tree it tested)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.REUSED != 'true'
       - name: Is a ci-extra recipe defined?
         id: recipe
+        if: env.REUSED != 'true'
         run: |
           if grep -qs '"ci-extra"[[:space:]]*:' devbox.json; then
             echo "defined=true" >> "$GITHUB_OUTPUT"
@@ -123,11 +209,11 @@ jobs:
             echo "::notice::no ci-extra recipe is defined in devbox.json: nothing to run (spec 086)"
           fi
       - uses: jetify-com/devbox-install-action@8c6a66ed6273138b1915457069de78cb52fe3bd7 # v0.15.0
-        if: runner.environment == 'github-hosted' && steps.recipe.outputs.defined == 'true'   # self-hosted runner images ship devbox (docs/self-hosted-runners.md)
+        if: runner.environment == 'github-hosted' && steps.recipe.outputs.defined == 'true' && env.REUSED != 'true'   # self-hosted runner images ship devbox (docs/self-hosted-runners.md)
         with:
           enable-cache: true
       - run: devbox run ci-extra
-        if: steps.recipe.outputs.defined == 'true'
+        if: env.REUSED != 'true' && steps.recipe.outputs.defined == 'true'
         env:
           PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}   # private GitHub Packages (.mvn/settings.xml); empty when unset
 
@@ -167,20 +253,25 @@ jobs:
           fi
 
   docker:
-    name: docker (${{ matrix.arch }})
+    name: "${{ needs.reuse.outputs.reuse == 'true' && format('docker ({0}, reused from PR #{1} run {2})', matrix.arch, needs.reuse.outputs.pr, needs.reuse.outputs.run) || format('docker ({0})', matrix.arch) }}"
     runs-on: ${{ matrix.runner }}
-    needs: changes
+    needs: [changes, reuse]
     if: github.ref_type != 'tag' && needs.changes.outputs.code != 'false' && !cancelled()   # spec 106: a release tag re-tags the tested sha image (release-image), it never rebuilds
+    env:
+      REUSED: ${{ needs.reuse.outputs.reuse == 'true' }}
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix:
         # Each architecture builds natively (no QEMU). Developers on Apple silicon run arm64 k3d/Docker nodes and cannot
-        # pull an amd64-only image ("no match for platform in manifest"), so main/tags publish both; PR builds are amd64 only.
+        # pull an amd64-only image ("no match for platform in manifest"), so main/tags and same-repository PRs build both
+        # (spec 255: main reuses the PR's image); fork and Dependabot PRs build amd64 only and push nothing.
         # vars.CI_DOCKER_MATRIX (JSON, e.g. '[{"arch":"amd64","runner":"lan-myrepo"}]') replaces the matrix on self-hosted runners
-        include: ${{ fromJSON(vars.CI_DOCKER_MATRIX || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && '[{"arch":"amd64","runner":"ubuntu-latest"},{"arch":"arm64","runner":"ubuntu-24.04-arm"}]' || '[{"arch":"amd64","runner":"ubuntu-latest"}]')) }}
+        include: ${{ fromJSON(vars.CI_DOCKER_MATRIX || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]') && '[{"arch":"amd64","runner":"ubuntu-latest"},{"arch":"arm64","runner":"ubuntu-24.04-arm"}]' || '[{"arch":"amd64","runner":"ubuntu-latest"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -188,10 +279,25 @@ jobs:
         # spec 232: an entry without a reason, expired, or more than 30 days ahead fails the build
         run: bash scripts/accepted-cves.sh
 
+      - name: The image digest the pull request built and tested (spec 255)
+        id: reused
+        if: env.REUSED == 'true'
+        env:
+          DIGESTS: ${{ needs.reuse.outputs.digests }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          digest=$(jq -r --arg a "$ARCH" '.[$a] // empty' <<< "$DIGESTS")
+          if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::the recorded $ARCH digest is not a sha256 digest: '$digest'"
+            exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+        if: env.REUSED != 'true'
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: env.PUBLISH == 'true'
+        if: env.PUSH_DIGEST == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -201,14 +307,15 @@ jobs:
       # (#866): a publishing build retries once, which is a cached build of a few seconds
       - name: Build (and push by digest when publishing)
         id: build-try
-        continue-on-error: ${{ env.PUBLISH == 'true' }}
+        if: env.REUSED != 'true'
+        continue-on-error: ${{ env.PUSH_DIGEST == 'true' }}
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         env:
           PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
         with:
           context: .
           platforms: linux/${{ matrix.arch }}
-          outputs: type=image,name=ghcr.io/${{ github.repository }},push-by-digest=true,name-canonical=true,push=${{ env.PUBLISH }}
+          outputs: type=image,name=ghcr.io/${{ github.repository }},push-by-digest=true,name-canonical=true,push=${{ env.PUSH_DIGEST }}
           # a build secret (never `secrets:`, which rejects an empty value): private packages resolve, no token in the image (#1370)
           secret-envs: PACKAGES_READ_TOKEN=PACKAGES_READ_TOKEN
           # the GitHub Actions cache only on GitHub-hosted runners: on self-hosted ones exporting every layer over the
@@ -217,19 +324,19 @@ jobs:
           cache-to: ${{ runner.environment == 'github-hosted' && format('type=gha,mode=max,ignore-error=true,scope={0}', matrix.arch) || '' }}
 
       - name: Pause before the retry
-        if: steps.build-try.outcome == 'failure'
+        if: env.REUSED != 'true' && steps.build-try.outcome == 'failure'
         run: sleep 20
 
       - name: Build again after a failed push
         id: build-retry
-        if: steps.build-try.outcome == 'failure'
+        if: env.REUSED != 'true' && steps.build-try.outcome == 'failure'
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         env:
           PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
         with:
           context: .
           platforms: linux/${{ matrix.arch }}
-          outputs: type=image,name=ghcr.io/${{ github.repository }},push-by-digest=true,name-canonical=true,push=${{ env.PUBLISH }}
+          outputs: type=image,name=ghcr.io/${{ github.repository }},push-by-digest=true,name-canonical=true,push=${{ env.PUSH_DIGEST }}
           # a build secret (never `secrets:`, which rejects an empty value): private packages resolve, no token in the image (#1370)
           secret-envs: PACKAGES_READ_TOKEN=PACKAGES_READ_TOKEN
           # the GitHub Actions cache only on GitHub-hosted runners: on self-hosted ones exporting every layer over the
@@ -239,10 +346,25 @@ jobs:
 
       - name: Image digest
         id: build
-        run: echo "digest=${{ steps.build-retry.outputs.digest || steps.build-try.outputs.digest }}" >> "$GITHUB_OUTPUT"
+        run: echo "digest=${{ steps.reused.outputs.digest || steps.build-retry.outputs.digest || steps.build-try.outputs.digest }}" >> "$GITHUB_OUTPUT"
+
+      # spec 255: the pull request's image is the one main publishes when the trees match, so it is attested here
+      - name: No provenance attestation
+        if: github.event_name == 'pull_request' && env.PUSH_DIGEST == 'true' && github.event.repository.private && github.event.repository.owner.type != 'Organization'
+        run: |
+          echo "::notice::no provenance attestation (user-owned private repository, #1365)"
+
+      - name: Attest the image provenance
+        if: github.event_name == 'pull_request' && env.PUSH_DIGEST == 'true' && !(github.event.repository.private && github.event.repository.owner.type != 'Organization')
+        continue-on-error: true   # GitHub refuses attestations for some private repositories: a refusal must not fail the pull request
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
 
       - name: Scan the image for fixable HIGH/CRITICAL vulnerabilities
-        if: env.PUBLISH == 'true'
+        if: env.PUSH_DIGEST == 'true' && env.REUSED != 'true'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         env:
           TRIVY_USERNAME: ${{ github.actor }}
@@ -260,18 +382,18 @@ jobs:
           exit-code: ${{ startsWith(github.ref, 'refs/tags/v') && '1' || '0' }}
 
       - name: Show the scan findings
-        if: always() && env.PUBLISH == 'true'
+        if: always() && env.PUSH_DIGEST == 'true' && env.REUSED != 'true'
         run: jq -r '.Results[]? | .Vulnerabilities[]? | "\(.Severity) \(.VulnerabilityID) \(.PkgName) \(.InstalledVersion) fixed in \(.FixedVersion)"' image-scan-${{ matrix.arch }}.json || true
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && env.PUBLISH == 'true'
+        if: always() && env.PUSH_DIGEST == 'true' && env.REUSED != 'true'
         with:
           name: image-scan-${{ matrix.arch }}
           path: image-scan-${{ matrix.arch }}.json
           if-no-files-found: ignore
 
       - name: Write the SBOM (CycloneDX)
-        if: env.PUBLISH == 'true'
+        if: env.PUSH_DIGEST == 'true' && env.REUSED != 'true'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         env:
           TRIVY_USERNAME: ${{ github.actor }}
@@ -284,26 +406,137 @@ jobs:
           output: sbom-${{ matrix.arch }}.cdx.json
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.PUBLISH == 'true'
+        if: env.PUSH_DIGEST == 'true' && env.REUSED != 'true'
         with:
           name: sbom-${{ matrix.arch }}
           path: sbom-${{ matrix.arch }}.cdx.json
           retention-days: 90
 
       - name: Export digest
-        if: env.PUBLISH == 'true'
+        if: env.PUSH_DIGEST == 'true'
         run: |
           mkdir -p /tmp/digests
           digest="${{ steps.build.outputs.digest }}"
           touch "/tmp/digests/${digest#sha256:}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.PUBLISH == 'true'
+        if: env.PUSH_DIGEST == 'true'
         with:
           name: digests-${{ matrix.arch }}
           path: /tmp/digests/*
           if-no-files-found: error
           retention-days: 1
+
+  image-scan:
+    name: image-scan (${{ matrix.arch }}, reused image)
+    # Spec 255: the scan of a reused image runs beside the publish, not in front of it; on main it only reports.
+    needs: reuse
+    if: needs.reuse.outputs.reuse == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(needs.reuse.outputs.archs || '["amd64"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .trivyignore.yaml
+            scripts/accepted-cves.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Check the accepted vulnerabilities (.trivyignore.yaml)
+        # spec 232: an entry without a reason, expired, or more than 30 days ahead fails the build
+        run: bash scripts/accepted-cves.sh
+
+      - name: The image digest the pull request built and tested
+        id: reused
+        env:
+          DIGESTS: ${{ needs.reuse.outputs.digests }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          digest=$(jq -r --arg a "$ARCH" '.[$a] // empty' <<< "$DIGESTS")
+          if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::the recorded $ARCH digest is not a sha256 digest: '$digest'"
+            exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Scan the image for fixable HIGH/CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          # the digest is one architecture's image: resolve it for this runner's platform, not the default (amd64)
+          TRIVY_PLATFORM: linux/${{ matrix.arch }}
+        with:
+          image-ref: ghcr.io/${{ github.repository }}@${{ steps.reused.outputs.digest }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: json
+          output: image-scan-${{ matrix.arch }}.json
+          trivyignores: .trivyignore.yaml   # the reviewed, accepted findings (spec 232)
+          exit-code: '0'   # main only reports findings
+
+      - name: Show the scan findings
+        if: always()
+        run: jq -r '.Results[]? | .Vulnerabilities[]? | "\(.Severity) \(.VulnerabilityID) \(.PkgName) \(.InstalledVersion) fixed in \(.FixedVersion)"' image-scan-${{ matrix.arch }}.json || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: image-scan-${{ matrix.arch }}
+          path: image-scan-${{ matrix.arch }}.json
+          if-no-files-found: ignore
+
+      - name: Write the SBOM (CycloneDX)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          TRIVY_PLATFORM: linux/${{ matrix.arch }}
+        with:
+          image-ref: ghcr.io/${{ github.repository }}@${{ steps.reused.outputs.digest }}
+          format: cyclonedx
+          output: sbom-${{ matrix.arch }}.cdx.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ matrix.arch }}
+          path: sbom-${{ matrix.arch }}.cdx.json
+          retention-days: 90
+
+  image-record:
+    name: image-record (digests, commit and tree for main's reuse)
+    # Spec 255: what main needs to reuse this run's image: the digests, the commit and the tree this run tested.
+    needs: docker
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && needs.docker.result == 'success' }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: /tmp/digests
+          pattern: digests-*
+
+      - name: Write the image record
+        env:
+          DIGESTS_DIR: /tmp/digests
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bash scripts/image-reuse.sh record
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-record
+          path: image-record.json
+          if-no-files-found: error
+          retention-days: 30
 
   main-ci:
     name: main-ci (main's ci run on the tagged commit passed)

@@ -460,16 +460,16 @@ def test_the_e2e_script_proves_no_cache_data_is_in_the_backup_ac_118_14():  # AC
 # ---------------- docs, changelog, plugin ----------------
 
 def test_the_domain_model_guide_documents_the_cache_type_ac_118_21():  # AC-118.21
-    text = (ROOT / "docs" / "DOMAIN-MODEL.md").read_text()
+    text = (ROOT / "docs" / "RESOURCES.md").read_text()
     for needle in ("Valkey", "BSD", "AGPL", "Redis protocol", "REDIS_URL", "REDIS_HOST", "REDIS_PORT", "REDIS_PASSWORD", "SESSIONS_REDIS_URL",
                    "<system>-<name>-app", "maxmemoryPolicy", "persistence", "256Mi", "allkeys-lru", "1Gi"):
-        assert needle in text, f"DOMAIN-MODEL.md lacks {needle!r}"
+        assert needle in text, f"RESOURCES.md lacks {needle!r}"
     assert re.search(r"not (called )?`redis`", text)
     assert "`cache` and `broker`, which are reserved" not in text
 
 
 def test_the_domain_model_guide_lists_the_four_secret_keys_and_the_external_store_keys_ac_118_21():  # AC-118.21
-    text = (ROOT / "docs" / "DOMAIN-MODEL.md").read_text()
+    text = (ROOT / "docs" / "RESOURCES.md").read_text()
     assert re.search(r"`url`,\s*`host`,\s*`port`(,| and)\s*`password`", text), "the four keys of the Secret are listed"
     assert re.search(r"(?i)database `0`|database 0", text)
     assert re.search(r"(?i)redis.{0,40}(8|AGPLv3|RSAL|SSPL)", text)
@@ -497,7 +497,7 @@ def test_the_backup_guide_says_cache_data_is_not_backed_up_with_or_without_persi
 
 
 def test_the_resource_docs_say_cache_data_is_not_backed_up_ac_118_14():  # AC-118.14
-    text = (ROOT / "docs" / "DOMAIN-MODEL.md").read_text()
+    text = (ROOT / "docs" / "RESOURCES.md").read_text()
     assert re.search(r"(?i)cache[^.\n]{0,200}not backed up|not backed up[^.\n]{0,200}cache", text)
 
 
