@@ -35,11 +35,11 @@ ROOT = TEMPLATES.parent
 CI = ROOT / ".github" / "workflows" / "ci.yml"
 
 
-def _render(template: str, dest: Path, name: str) -> Path:
+def _render(template: str, dest: Path, name: str, description: str = "check") -> Path:
     module = name.replace("-", "_")
     subprocess.run(["uv", "tool", "run", "--from", "copier", "copier", "copy", str(TEMPLATES / template), str(dest),
                     "--defaults", "--trust", "--skip-tasks", "--data", f"project_name={name}", "--data", f"module_name={module}",
-                    "--data", "description=check"], check=True, capture_output=True)
+                    "--data", f"description={description}"], check=True, capture_output=True)
     return dest
 
 
@@ -51,6 +51,17 @@ def test_rendered_python_templates_pass_ruff_and_mypy(template, tmp_path):
     repo = _render(template, tmp_path / "todo-api", "todo-api")
     for cmd in (["uv", "sync", "--all-extras", "-q"], ["uv", "run", "ruff", "check", "."], ["uv", "run", "ruff", "format", "--check", "."],
                 ["uv", "run", "mypy", "src"]):
+        out = subprocess.run(cmd, cwd=repo, capture_output=True, text=True)
+        assert out.returncode == 0, f"{' '.join(cmd)}:\n{out.stdout[-2000:]}{out.stderr[-1000:]}"
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(not shutil.which("uv"), reason="needs uv")
+@pytest.mark.parametrize("template", ["service-python", "library-python"])
+def test_a_long_description_does_not_fail_ruff_in_the_package_docstring(template, tmp_path):
+    """#1575: a 200-character description is wrapped, so the first quality run passes."""
+    repo = _render(template, tmp_path / "todo-api", "todo-api", " ".join(["word"] * 40))
+    for cmd in (["uv", "sync", "--all-extras", "-q"], ["uv", "run", "ruff", "check", "."], ["uv", "run", "ruff", "format", "--check", "."]):
         out = subprocess.run(cmd, cwd=repo, capture_output=True, text=True)
         assert out.returncode == 0, f"{' '.join(cmd)}:\n{out.stdout[-2000:]}{out.stderr[-1000:]}"
 
