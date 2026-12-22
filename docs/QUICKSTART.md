@@ -166,17 +166,7 @@ curl http://taskboard-api.taskboard-dev.localhost:8088/tasks
 
 ## What just happened
 
-```mermaid
-flowchart LR
-  YOU["You: one manifest,<br/>one sentence"] --> SYS["/system:new"]
-  SYS --> GIT["taskboard-gitops<br/>system.yaml"]
-  SYS --> API["taskboard-api<br/>Python service"]
-  YOU --> SHIP["/component:spec → /component:ship"]
-  SHIP -- "tested PR, merged on green CI" --> API
-  API -- "CI publishes the image" --> IMG[("GHCR")]
-  GIT -- "Argo CD syncs" --> K8S["local cluster<br/>taskboard-dev"]
-  IMG -.-> K8S
-```
+![Overview: one manifest to /system:new creates taskboard-gitops and taskboard-api, one sentence to /component:spec and /component:ship merges a tested PR on green CI, CI publishes the image to GHCR and Argo CD syncs the local cluster](img/quickstart-overview.svg)
 
 - **One file says what runs where.** `system.yaml` in the GitOps repository lists the [components](GLOSSARY.md#component), their [resources](GLOSSARY.md#resource) and [environments](GLOSSARY.md#environment); every Kubernetes manifest is rendered from it.
 - **Specs drive the code.** Your sentence became acceptance criteria, the criteria became tests, and the build was done when they passed.

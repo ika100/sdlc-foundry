@@ -41,7 +41,7 @@ Unattended operation.
 
 Starting without a reading.
 
-- **AC-262.8** Given mode `plan` and no reading at all from either origin, on any machine, when a cycle runs, then at most 1 unit runs at a time, no other limit of AC-210.6 to AC-210.8 being reached, and `plan` and `status` show `plan usage unknown: 1 unit until the first reading` for that unit and `held: plan usage unknown (waiting for the first reading)` for every other ready candidate. As soon as a first reading is recorded, the next cycle paces by it as in AC-210.6. Given a reading older than 30 minutes without a calibration, starts stay held as today. This supersedes only the no-reading clause of AC-210.7; its stale-reading clause stays in force.
+- ~~**AC-262.8**~~ superseded by AC-272.11 on 2026-12-22: Given mode `plan` and no reading at all from either origin, on any machine, when a cycle runs, then at most 1 unit runs at a time, no other limit of AC-210.6 to AC-210.8 being reached, and `plan` and `status` show `plan usage unknown: 1 unit until the first reading` for that unit and `held: plan usage unknown (waiting for the first reading)` for every other ready candidate. As soon as a first reading is recorded, the next cycle paces by it as in AC-210.6. Given a reading older than 30 minutes without a calibration, starts stay held as today. This supersedes only the no-reading clause of AC-210.7; its stale-reading clause stays in force.
 
 ## Non-goals
 
@@ -93,3 +93,4 @@ The platform checkout /Users/eike/Dev/sdlc-foundry-dispatch-main is at d2260a16,
 - 2026-12-21 building
 - 2026-12-21 answer to the stop of spec-262.1 approved by the user: "Split each of the 4 tests: the guard part (AC-262.3) asserts only what holds before this spec (the run ends and ships as before, no reading recorded, no error or warning shown) and must pass on main's code; the stream-json part (the headless call uses stream-json, falls back to one JSON document) moves into separate tests tagged AC-262.1 that fail as missing behaviour. No assertion is dropped, only moved. These are this build's own red tests, not yet frozen. Rerun the red check."
 - 2026-12-21 done
+- 2026-12-22 AC-262.8 superseded by AC-272.11 (spec 272): `status` shows the waiting candidates as `waits for: first reading` in its queue

@@ -162,3 +162,6 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [161](161-workload-kind-from-keys.md) | A component's workload kind follows from its keys (schedule makes a CronJob), never from a type |
 | [163](163-headless-sessions-stream-json.md) | Headless claude sessions run with --output-format stream-json --verbose; cplat renders the result event back to today's text log and reads rate-limit events on the side |
 | [164](164-docs-site-structure-checked-from-the-config.md) | The docs site's sidebar, redirects and run figures are checked in CI: every page in one sidebar group, every published URL kept or redirected, run figures generated from the performance record |
+| [165](165-public-json-outputs.md) | Six cplat --json outputs are public; docs/JSON-OUTPUTS.md is their schema, checked against the outputs and against the latest release's page |
+| [166](166-land-conflict-goes-back-to-build.md) | A ship's land sends a conflict in a hand-written file back to the build for a re-plan of the tasks that touch it; no conflict is ever resolved by hand |
+| [168](168-main-reuses-the-pr-image.md) | main publishes the image a same-repo PR run built and tested when the trees match and the PR touched no workflow, Dockerfile or .trivyignore.yaml |

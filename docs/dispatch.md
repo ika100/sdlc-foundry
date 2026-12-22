@@ -39,7 +39,7 @@ adopts the units that still run. Keep it alive with a terminal multiplexer, laun
 
 | Key | Values | Default |
 |---|---|---|
-| `slots` | integer 1 to 10: units building at once. A unit that only lands (status `landing`, or a ship in its land phase) holds no build slot, up to `slots` of them; `status` shows `slots: 2 of 3 building, 3 landing` | `1` |
+| `slots` | integer 1 to 10: units building at once. A unit that only lands (status `landing`, or a ship in its land phase) holds no build slot, at most `slots` of them land at once (#1622); a unit beyond that waits, shown as phase `waits to land`; `status` shows `slots: 2 of 3 building, 3 landing`. A unit's end stops the detached test runs it left behind | `1` |
 | `budget.mode` | `cost`, `plan` | `cost` |
 | `budget.usd_per_day` | number > 0: the daily limit in US dollars | none: in mode `cost`, `start` and `resume` refuse without it (or without the deprecated `budget.tokens_per_day`) |
 | `budget.usd_per_month` | number > 0: the limit since the 1st of the local month | none |
@@ -181,8 +181,7 @@ A reading comes from the status line of an interactive session or from a headles
 wins; `plan` and `status` name which one is in use (`plan.origin` in `--json`):
 
 - **Weekly target.** `budget.plan.weekly_target` (92 %) of the weekly limit is the target by its reset. The pace is the target times the
-  elapsed share of the week. Ahead of the pace, or at the target, no unit starts. Up to 5 points behind the pace, at most 1 unit runs at a
-  time; further behind, up to `slots`.
+  elapsed share of the week. Ahead of the pace, or at the target, no unit starts. Behind the pace, units start up to `slots`.
 - **Window stop.** At `budget.plan.window_stop` (80 %) of the 5-hour window no unit starts. Running units always finish.
 - **Stale reading.** A reading older than 30 minutes is estimated: the reading plus the tokens the dispatcher booked since then, divided by
   the tokens per percentage point of the readings of the last 7 days. A window whose reset has passed counts from 0 %. `plan` shows
@@ -256,7 +255,7 @@ Each unit gets a `gh` shim and a git credential helper that mint a short-lived t
 
 ## Verbs
 
-All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox` take `--json`.
+All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox` take `--json`. The `--json` output of `plan`, `status` and `report` is public: [Public JSON outputs](JSON-OUTPUTS.md) lists its fields and the rules for changing them, and the `inbox` output stays internal.
 
 | Verb | What it does |
 |---|---|

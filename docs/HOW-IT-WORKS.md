@@ -41,48 +41,13 @@ What happens in runs and in running systems comes back as data or as a deduplica
 
 ## The moving parts
 
-```mermaid
-flowchart LR
-  subgraph Claude["Claude Code (your machine)"]
-    C["slash commands<br/>/system /component /instance /resource /platform"]
-    A["agents<br/>coder, tester, …"]
-  end
-  S["scripts/cplat (tested Python)<br/>component new · platform update · component add · instance promote · system status · platform doctor"]
-  P[("sdlc-foundry repo<br/>templates · shapes.yml · scripts")]
-  subgraph GH["GitHub"]
-    SR["service repos<br/>(code + Dockerfile + CI)"]
-    GR["system repo<br/>(system.yaml → manifests)"]
-    REG[("GHCR images")]
-  end
-  K["Kubernetes + ArgoCD + Gateway"]
-  C --> S --> P
-  C --> A
-  S --> SR & GR
-  SR -- "CI builds, pushes" --> REG
-  GR -- "Argo reads only this repo" --> K
-  REG --> K
-```
+![Architecture: slash commands and agents in Claude Code run scripts/cplat, which reads the sdlc-foundry repo and writes service repos and the system repo on GitHub; CI pushes images to GHCR and Argo CD reads only the system repo](img/howitworks-architecture.svg)
 
 Commands are thin: they run `cplat` with `--dry-run`, show you the plan, run it, and relay the report. Anything that can be code is code (and has tests); agents do the creative work (design, implement, review).
 
 ## 1. Create a repo — `/component:new`
 
-```mermaid
-sequenceDiagram
-  participant U as You
-  participant C as /component:new
-  participant S as cplat
-  participant G as GitHub
-  U->>C: name + description (+ --type / --lang …)
-  C->>S: component new --dry-run
-  S-->>U: what I will do (outward steps marked)
-  C->>S: component new
-  S->>S: render templates/<shape> with copier, bootstrap commit
-  S->>S: stamp .platform-version, stable _src_path
-  S->>G: create PRIVATE repo, push, topic deployable-service
-  S->>G: protect main: the shape's CI checks must pass
-  S-->>U: what happened / next / how to undo
-```
+![Sequence of /component:new: you give a name and description, cplat shows a dry run, then renders the template, stamps the version, creates the private repo, protects main and reports what happened](img/howitworks-component-new.svg)
 
 The [shape](GLOSSARY.md#shape) (`service-python`, `web-nextjs`, `system`, …) is looked up in `shapes.yml`. It decides:
 
@@ -128,14 +93,7 @@ The command only reads and always exits 0, so it is a report, not a gate. Offlin
 
 Services ship only an image. The **system repo owns every Kubernetes manifest** (ADR-017):
 
-```mermaid
-flowchart TD
-  CMD["/component:add api web --expose<br/>/component:set web --env API_URL=…"] --> E["system.yaml entry per service<br/>port · probes · user · volumes · env · replicas · resources · expose · environments"]
-  E --> R["scripts/render.py"]
-  R --> M["overlays/&lt;env&gt;/&lt;service&gt;/<br/>deployment · service · httproute · kustomization (image tag)"]
-  R --> AS["applicationset.yaml + bootstrap root app"]
-  M --> V["devbox run validate<br/>(offline: labels, kustomize build, kubeconform)"]
-```
+![Render path: /component:add and /component:set write a system.yaml entry per service, scripts/render.py renders the overlays per environment and the ApplicationSet, and devbox run validate checks them offline](img/howitworks-render.svg)
 
 Defaults come from `shapes.yml → runtime` and are written *into* the entry, so what you review in the PR is exactly what runs. Wiring between services (`env: {API_URL: http://api}`), the postgres [resource](GLOSSARY.md#resource) (`uses: [postgres]`), exposure, replicas and resources are system configuration and live here; `/component:set <component>` changes them on a component that is already added. New services start in `dev` only.
 
@@ -169,15 +127,7 @@ Each row is a part of the system, each column an environment, each cell an insta
 
 ## 5. Run it and reach it
 
-```mermaid
-flowchart LR
-  B["Browser<br/>todo-web.todo-dev.localhost:8088"] --> LB["k3d load balancer :8088<br/>(or the next free port)"]
-  LB --> GW["Traefik Gateway (Gateway API)"]
-  GW -- "HTTPRoute (from system.yaml expose)" --> W["web Service :80"]
-  W --> WP["web pods"]
-  WP -- "API_URL=http://api (cluster DNS)" --> AP["api pods"]
-  AR["ArgoCD (root app → ApplicationSets)"] -. "syncs manifests from the gitops repo" .-> W & AP
-```
+![Request path: the browser reaches the k3d load balancer, the Traefik Gateway routes through an HTTPRoute to the web Service and web pods, which call the api pods; ArgoCD syncs the manifests from the gitops repo](img/howitworks-request-path.svg)
 
 `devbox run cluster-up` builds this locally. It uses port 8088, or the next free port when 8088 is taken, and prints the URL. It sets up:
 

@@ -6,13 +6,16 @@
   land_merge.cleanup(...)       the steps after a merge GitHub accepted; a failure is a WARNING line, never a failed land
   land_merge.regenerate(...)    a conflict in a generated file (docs/backlog.md) is merged, regenerated, committed, pushed
   land_merge.merge_base_into()  the merge part of that, reusable: the base merged into the checked-out branch, nothing pushed
+                                (`take_theirs=` paths take the base's version first, spec 266)
+  land_merge.unsettled_paths()  the paths a trial merge of the base leaves that no resolution settles (always aborted)
 
 Three modes (`Mode`): CATCH_UP follows the base, RELEASE never touches the branch, REMOTE (spec 254) follows the base on
 GitHub only and never touches the checkout: no regeneration, no local cleanup (a conflict stops it as `Unresolvable`).
 
 A merge GitHub accepted is a merge (AC-171.3); a head that was pushed after its checks is waited for (AC-171.4); a conflict
 that only touches a generated block has one right answer (AC-171.6). Everything else about a conflict stays a person's
-decision (`Unresolvable`). `run` is the caller's `run` (`ship.run` / `pr.run`), `gh` goes through `ship.gh`.
+decision (`Unresolvable`, which names the paths no resolution settles in `paths`). What such a conflict means is the re-plan's
+decision (spec 266), not this module's. `run` is the caller's `run` (`ship.run` / `pr.run`), `gh` goes through `ship.gh`.
 """
 from __future__ import annotations
 
@@ -50,7 +53,12 @@ PLACEHOLDER = "<!-- cplat: generated block (spec 171) -->"
 
 
 class Unresolvable(merge_lock.Conflict):
-    """A conflict with the base that stays a person's decision."""
+    """A conflict with the base that stays a person's decision. `paths`: the paths no resolution settles, () for a stop
+    that is not a path conflict."""
+
+    def __init__(self, message: str, hint: str | None = None, paths: tuple[str, ...] | list[str] = ()):
+        super().__init__(message, hint)
+        self.paths = tuple(paths)
 
 
 class MergeFailed(PlatformError):
@@ -410,17 +418,40 @@ def _contains(repo: Path, run, ref: str) -> bool:
     return _git(repo, run, "merge-base", "--is-ancestor", ref, "HEAD").returncode == 0
 
 
-def merge_base_into(repo: Path, base_ref: str, run, *, label: str, keep_ours: tuple[str, ...] = ()) -> list[str]:
+def merge_base_into(repo: Path, base_ref: str, run, *, label: str, keep_ours: tuple[str, ...] = (),
+                    take_theirs: tuple[str, ...] = ()) -> list[str]:
     """Merge `base_ref` into the checked-out branch (`--no-ff`, signed-off commit): generated files are regenerated, the files
-    `land_resolve` handles are resolved, every path under a `keep_ours` prefix keeps the branch's side. Any other conflict
+    `land_resolve` handles are resolved, every path under a `keep_ours` prefix keeps the branch's side, every `take_theirs`
+    path takes `base_ref`'s version (or is removed when `base_ref` has none). Any other conflict
     aborts the merge as `Unresolvable`; a `base_ref` the branch already contains is no merge. Returns the lines saying what
     was done."""
     if _contains(repo, run, base_ref):
         return [f"{label} already contains {base_ref}"]
-    return _merge_base(repo, base_ref, run, label=label, into=label, keep_ours=keep_ours)
+    return _merge_base(repo, base_ref, run, label=label, into=label, keep_ours=keep_ours, take_theirs=take_theirs)
 
 
-def _merge_base(repo: Path, base_ref: str, run, *, label: str, into: str, keep_ours: tuple[str, ...]) -> list[str]:
+def _unmerged(repo: Path, run) -> list[str]:
+    return [p for p in _git(repo, run, "diff", "--name-only", "--diff-filter=U").stdout.splitlines() if p]
+
+
+def unsettled_paths(repo: Path, base_ref: str, run) -> list[str]:
+    """The paths a trial merge of `base_ref` leaves unmerged that are not generated and that `land_resolve` does not handle.
+    The merge is always aborted: HEAD, the index and the tree are as before. [] when the branch contains `base_ref` or the
+    merge is clean."""
+    if _git(repo, run, "status", "--porcelain", "--untracked-files=no").stdout.strip():
+        raise PlatformError("this checkout has uncommitted changes to tracked files",
+                            hint="commit or discard them, then run it again")
+    if _contains(repo, run, base_ref):
+        return []
+    try:
+        _git(repo, run, "merge", "--no-ff", "--no-commit", base_ref)
+        return [p for p in _unmerged(repo, run) if p not in GENERATED and not land_resolve.handles(p)]
+    finally:
+        _git(repo, run, "merge", "--abort")
+
+
+def _merge_base(repo: Path, base_ref: str, run, *, label: str, into: str, keep_ours: tuple[str, ...],
+                take_theirs: tuple[str, ...] = ()) -> list[str]:
     """The merge of `merge_base_into` (`label` names the branch in a stop, `into` in the first line); `regenerate` calls it
     with the pull request's URL as label."""
     base = base_ref.removeprefix("origin/")
@@ -436,6 +467,13 @@ def _merge_base(repo: Path, base_ref: str, run, *, label: str, into: str, keep_o
             raise _human(label, base, f"git merge failed: {_last_line(res)}")
         if not merging:
             raise _human(label, base, f"{into} already contains {base}")
+        for p in take_theirs:
+            if _git(repo, run, "cat-file", "-e", f"{base_ref}:{p}").returncode == 0:
+                _git(repo, run, "checkout", base_ref, "--", p, check=True)     # also stages it
+            else:
+                _git(repo, run, "rm", "-q", "--ignore-unmatch", "--", p, check=True)
+        if take_theirs:
+            unmerged = _unmerged(repo, run)
         for prefix in keep_ours:
             _git(repo, run, "checkout", "HEAD", "--", prefix)
             _git(repo, run, "add", "--", prefix)
@@ -444,7 +482,7 @@ def _merge_base(repo: Path, base_ref: str, run, *, label: str, into: str, keep_o
         others = [p for p in unmerged if p not in GENERATED and not land_resolve.handles(p)]
         if others:
             raise Unresolvable(f"{label} conflicts with {base} in {', '.join(others)}: rebase is a human decision",
-                               hint="resolve the conflict on the branch, then run the land again")
+                               hint="resolve the conflict on the branch, then run the land again", paths=others)
         ctx = land_resolve.Context(
             base=mbase, ours=pre, theirs=base_ref,
             changed=[p for p in _git(repo, run, "diff", "--name-only", mbase, pre).stdout.splitlines() if p],
@@ -455,13 +493,13 @@ def _merge_base(repo: Path, base_ref: str, run, *, label: str, into: str, keep_o
                 why = _regenerate_file(repo, label, p, GENERATED[p], run)
                 if why:
                     raise Unresolvable(f"{label} conflicts with {base} in {why}: rebase is a human decision",
-                                       hint="resolve the conflict on the branch, then run the land again")
+                                       hint="resolve the conflict on the branch, then run the land again", paths=(p,))
             else:
                 try:
                     out = land_resolve.resolve(repo, p, ctx, run)
                 except land_resolve.Refused as e:
                     raise Unresolvable(f"{label} conflicts with {base} in {e}: rebase is a human decision",
-                                       hint="resolve the conflict on the branch, then run the land again") from e
+                                       hint="resolve the conflict on the branch, then run the land again", paths=(p,)) from e
                 for w in out.written:
                     _git(repo, run, "add", w, check=True)
                 extra += out.lines
@@ -471,16 +509,18 @@ def _merge_base(repo: Path, base_ref: str, run, *, label: str, into: str, keep_o
             checked = rulescheck.check(repo)
             if not checked.ok:
                 raise Unresolvable(f"{label} conflicts with {base} in the rule register: {checked.failures[0].message}: rebase is a human decision",
-                                   hint="resolve the conflict on the branch, then run the land again")
+                                   hint="resolve the conflict on the branch, then run the land again",
+                                   paths=[p for p in unmerged if p.startswith(land_resolve.RULES_DIR)])
         res = run(["git", *core.git_identity(repo), "commit", "-q", "-s", "--no-edit"], cwd=repo, check=False)
         if res.returncode != 0:
             raise PlatformError(f"committing the merge of {base} into {into} failed: {_last_line(res)}")
     except BaseException:
         _abort(repo, run)
         raise
+    took = [f"took {', '.join(take_theirs)} from {base}"] if take_theirs else []
     if paths:
-        return [f"regenerated {', '.join(paths)} after merging {base} into {into}"] + extra
-    return [f"merged {base} into {into} without a conflict"]
+        return took + [f"regenerated {', '.join(paths)} after merging {base} into {into}"] + extra
+    return took + [f"merged {base} into {into} without a conflict"]
 
 
 def regenerate(repo: Path, url: str, watch: ship.CheckWatch, rounds: Rounds, run) -> list[str]:

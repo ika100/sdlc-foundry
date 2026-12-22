@@ -6,6 +6,8 @@ The rules are CI's own (`scripts/check-pr-title.py`, `scripts/check-spec-require
 `quality` version loop, `scripts/check-links.py`, the fragment names of `scripts/release-check.py`); this module calls the
 same functions, so a check that passes here passes there. `--fix` shortens the title to 72 characters and prints it, and
 writes the benchmark run ids into newly retired register entries (spec 168).
+The `json-schema` rule (spec 263) fails a schema number that `docs/JSON-OUTPUTS.md` raises above the latest release's
+without an unreleased changelog fragment naming the output and its new number.
 Exit 0 all rules pass, 1 a rule fails (one `ERROR:` line each, with the fix).
 """
 from __future__ import annotations
@@ -18,6 +20,7 @@ import sys
 from pathlib import Path
 
 import fixcause
+import json_outputs
 import platrelease_changelog as fragments
 import pr_rules
 import promptrules
@@ -29,8 +32,8 @@ from core import PlatformError
 
 KINDS_WITH_ENTRY = ("feat", "fix", "perf")   # a change users can notice; docs/chore/ci/test/refactor need no fragment
 SIGNED = re.compile(r"^Signed-off-by: .+ <.+>$", re.M)
-RULES = ("pr-title", "spec-required", "fragment", "validate", "dco", "links", "rules", "rules-retired", "rules-baseline")
-PR_OPEN_RULES = ("fragment", "validate")   # `cplat pr open` checks title and spec itself and commits with a sign-off
+RULES = ("pr-title", "spec-required", "fragment", "validate", "dco", "links", "rules", "rules-retired", "rules-baseline", "json-schema")
+PR_OPEN_RULES = ("fragment", "validate", "json-schema")   # `cplat pr open` checks title and spec itself and commits with a sign-off
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -143,6 +146,8 @@ def check(repo: Path, *, title: str, body: str, labels: list[str], base: str, fi
         if links.returncode != 0:
             detail = [ln for ln in (links.stdout + links.stderr).splitlines() if ln.strip()][:5]
             problems.append("links: " + " | ".join(detail))
+    if "json-schema" in rules and (repo / json_outputs.PAGE).is_file():
+        problems.extend(json_outputs.schema_problems(repo))
     if (repo / promptrules.REGISTER).is_file():
         if "rules" in rules:
             problems.extend(rule_problems(repo))
@@ -194,6 +199,7 @@ def main(argv: list[str]) -> int:
         for p in problems:
             print(f"ERROR: {p}")
         if not problems:
+            extra = ", json-schema" if (repo / json_outputs.PAGE).is_file() else ""
             print("OK: the house rules pass (pr-title, spec-required, changelog fragment, validate, dco, links, rules, "
-                  "rules-retired, rules-baseline)")
+                  f"rules-retired, rules-baseline{extra})")
     return 1 if problems else 0

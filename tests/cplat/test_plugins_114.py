@@ -343,6 +343,9 @@ def hits(path: Path) -> list[str]:
         # the style guide's Terms table quotes the replaced words it bans (ADR-136)
         if skip or (rel in ("docs/DOMAIN-MODEL.md", "docs/STYLE-GUIDE.md") and line.startswith("|")):
             continue
+        # the public JSON page names the run report by the heading the spec (263) fixed; the page is the contract
+        if rel == "docs/JSON-OUTPUTS.md" and line == "## `cplat runs --json`":
+            continue
         for rx in (OLD_COMMAND, OLD_NOUN):
             m = rx.search(line)
             if m:
