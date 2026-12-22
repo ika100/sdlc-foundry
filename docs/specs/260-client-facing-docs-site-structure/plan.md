@@ -38,6 +38,7 @@ tasks:
     covers: [AC-260.1, AC-260.7, AC-260.8, AC-260.15]
     parallel_safe: false
     depends_on: [t1]
+    done: true
   - id: t6
     title: "The delivery flow concept page with its diagram; the merging guide links to it; autonomy levels folded into Compared with others"
     files: [site/src/content/docs/concepts/delivery-flow.md, docs/img/diagrams/delivery-flow.svg, docs/auto-merge.md, docs/autonomy-levels.md, docs/autonomy.md, site/src/content/docs/compare.md, site/scripts/sync-docs.mjs, site/astro.config.mjs, site/redirects.mjs, README.md]
