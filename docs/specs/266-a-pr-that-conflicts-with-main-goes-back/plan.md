@@ -29,6 +29,7 @@ tasks:
     covers: [AC-266.3, AC-266.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t5
     title: cplat dispatch answer sends a land-conflict stop back to the build
     files: [scripts/cplat/dispatch_answer.py, tests/cplat/test_dispatch_answer_land.py]
