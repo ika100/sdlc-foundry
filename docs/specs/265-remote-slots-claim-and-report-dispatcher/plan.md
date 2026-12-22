@@ -59,6 +59,7 @@ tasks:
     covers: [AC-265.7, AC-265.8, AC-265.9]
     parallel_safe: true
     depends_on: [t7]
+    done: true
   - id: t9
     title: Claims in the budget booking and the machine's slot pool
     files: [scripts/cplat/dispatch_budget.py, scripts/cplat/run_slot.py, tests/cplat/test_dispatch_budget_remote.py]
