@@ -10,6 +10,7 @@ tasks:
     covers: [AC-266.1, AC-266.3, AC-266.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: The land re-plan (land_replan.py) on the build's re-plan, and cplat component build replan-land
     files: [scripts/cplat/land_replan.py, scripts/cplat/replan.py, scripts/cplat/buildcmd.py, scripts/cplat/cplat.py, tests/cplat/test_land_replan_unit.py, tests/cplat/test_replan.py]
