@@ -38,6 +38,7 @@ tasks:
     covers: [AC-265.11]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t6
     title: The admission step
     files: [scripts/cplat/dispatch_admission.py, tests/cplat/test_dispatch_admission.py]
