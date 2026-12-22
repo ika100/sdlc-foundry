@@ -130,8 +130,13 @@ jobs:
       - name: Validate PR title
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           pattern='^(feat|fix|docs|style|refactor|perf|test|chore|ci|build|revert)(\(.+\))?!?: .{1,72}$'
+          # Grouped Dependabot titles run past 72 characters (#1576): keep the type, lift the length.
+          if [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
+            pattern='^(feat|fix|docs|style|refactor|perf|test|chore|ci|build|revert)(\(.+\))?!?: .+$'
+          fi
           if ! echo "$PR_TITLE" | grep -qE "$pattern"; then
             echo "ERROR: PR title does not follow Conventional Commits."
             echo "  Got:     $PR_TITLE"
