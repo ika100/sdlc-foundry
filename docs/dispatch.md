@@ -306,7 +306,7 @@ unit ends) and survives a restart of the loop.
 new kinds: `budget` (the daily limit was reached) and `stuck` (a unit ended twice without finishing).
 
 Each cycle the dispatcher sends notifications through the channels of `notify.yaml` ([console](console.md)). In a repo linked to a system the console notifies `approve`,
-`answer`, `escalation` and `triage`, and the dispatcher only `budget` and `stuck`. Elsewhere it sends all six. No event is notified twice.
+`answer`, `escalation` and `triage`, and the dispatcher only `budget` and `stuck`. Elsewhere it sends all seven. No event is notified twice.
 A caller hold (`cplat dispatch hold`) is the kind `hold`: it is notified in every repo, once per item and reason, and routed like `stuck` unless `notify.yaml` sets `events.hold`. `resume <item>` lifts it too.
 Starts and completions are not notified. The recommended preset sets `triage` and `budget` to desktop and `stuck` to GitHub and desktop.
 

@@ -4,7 +4,7 @@
 
 ## Context
 
-<!-- why a decision is needed: the forces and constraints -->
+A person or a tool sometimes needs the dispatcher to leave one item alone, and to be told that it was left. Only the dispatcher's own `stuck` state existed, so a hold set by a caller was invisible to `cplat needs` and never notified.
 
 ## Decision
 
@@ -12,4 +12,4 @@ Any caller holds a dispatcher item with cplat dispatch hold; the hold is steerin
 
 ## Consequences
 
-<!-- what becomes easier or harder, what a later change must keep -->
+A hold now reaches the person through the same channel as a stuck item, and `notify.yaml` can route it separately. The dispatcher notifies seven kinds instead of six, and a later change to the kinds must keep `hold` in the list. A hold is steering state, so removing it is the caller's action, never the dispatcher's.

@@ -3,7 +3,7 @@
 
   stuck_need(slug, unit, cause)        the `stuck` item of a unit that ended twice without finishing
   write_needs(slug, items, issues)     `needs.json`: today's `budget` item and the `stuck` items still open
-  inbox(repo) -> doc                   `cplat needs` in repo scope, only the six kinds the dispatcher cares about
+  inbox(repo) -> doc                   `cplat needs` in repo scope, only the seven kinds the dispatcher cares about
   notify_pass(repo, slug, doc)         instant notifications for those kinds (`notify.process`) and the daily digest
   digest(slug, cfg, state, doc, when)  Delivered, Escalated, Held, Queue and Tokens since the last digest
 
@@ -79,7 +79,7 @@ def write_needs(slug: str, items: list[dict], issues: list[dict] | None = None) 
 # ---------------- the inbox ----------------
 
 def inbox(repo: Path) -> dict:
-    """The needs document of the repo (`cplat needs` in repo scope) limited to the six kinds."""
+    """The needs document of the repo (`cplat needs` in repo scope) limited to the seven kinds."""
     doc = needs.collect_repo(Path(repo))
     doc["items"] = [i for i in doc.get("items") or [] if i.get("kind") in KINDS]
     return doc
