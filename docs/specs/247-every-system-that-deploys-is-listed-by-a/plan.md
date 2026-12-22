@@ -6,7 +6,7 @@ summary: The cluster repo becomes the only owner of operators; /system:new creat
 tasks:
   - id: d1
     title: Point the gitops-app cluster recipes at the cluster repo
-    files: [templates/gitops-app/devbox.json]
+    files: [templates/system/devbox.json]
     covers: []
     parallel_safe: true
     depends_on: []
@@ -14,11 +14,11 @@ tasks:
   - id: t1
     title: 6.0 system render without operators, one operator_needs rule, and every reader of the shared renderer
     files:
-      - templates/gitops-app/scripts/render.py
+      - templates/system/scripts/render.py
       - templates/cluster-gitops/scripts/system_render.py
       - templates/cluster-gitops/scripts/check.py
-      - templates/gitops-app/copier.yml
-      - "templates/gitops-app/applications/{{ app_name }}/system.yaml.jinja"
+      - templates/system/copier.yml
+      - "templates/system/applications/{{ app_name }}/system.yaml.jinja"
       - scripts/cplat/model.py
       - scripts/cplat/systemset.py
       - scripts/check-pins.py
@@ -51,9 +51,9 @@ tasks:
   - id: t3
     title: System repo cluster commands become pointers; bootstrap.sh goes
     files:
-      - templates/gitops-app/scripts/cluster-pointer.sh
-      - templates/gitops-app/scripts/bootstrap.sh
-      - templates/gitops-app/CLAUDE.md.jinja
+      - templates/system/scripts/cluster-pointer.sh
+      - templates/system/scripts/bootstrap.sh
+      - templates/system/CLAUDE.md.jinja
       - scripts/check-pins.py
       - tests/cplat/test_425_operator_handover.py
       - tests/cplat/test_142_bootstrap_ff.py
@@ -191,7 +191,7 @@ The levels are d1, t1, t2 → t3, t5, t7, t8 → t6, t9, t11a → t11b, t12. Rea
 
 ## d1 — Point the gitops-app cluster recipes at the cluster repo
 
-**Files:** templates/gitops-app/devbox.json
+**Files:** templates/system/devbox.json
 **Covers:** none (a dependency-file task: the build runs it before the acceptance tests)
 **Goal:** In 6.0 the system repo's `bootstrap`, `cluster-up` and `cluster-down` recipes run `bash scripts/cluster-pointer.sh <recipe>` (design, gitops-app template).
 
@@ -203,7 +203,7 @@ The levels are d1, t1, t2 → t3, t5, t7, t8 → t6, t9, t11a → t11b, t12. Rea
 
 ## t1 — 6.0 system render without operators, one operator_needs rule, and every reader of the shared renderer
 
-**Files:** templates/gitops-app/scripts/render.py, templates/cluster-gitops/scripts/system_render.py, templates/cluster-gitops/scripts/check.py, templates/gitops-app/copier.yml, templates/gitops-app/applications/{{ app_name }}/system.yaml.jinja, scripts/cplat/model.py, scripts/cplat/systemset.py, scripts/check-pins.py, and the legacy tests listed in the metadata
+**Files:** templates/system/scripts/render.py, templates/cluster-gitops/scripts/system_render.py, templates/cluster-gitops/scripts/check.py, templates/system/copier.yml, templates/system/applications/{{ app_name }}/system.yaml.jinja, scripts/cplat/model.py, scripts/cplat/systemset.py, scripts/check-pins.py, and the legacy tests listed in the metadata
 **Covers:** AC-247.1, AC-247.2, AC-247.5 (the `dev_observability` answer)
 **Goal:** The system render writes no `operators/` and refuses the old keys, answers and folder with the four lines of the contract. `operator_needs(system, metrics_server)` becomes the one rule. Every environment renders in owner mode. The cluster check reads the new rule and prints the AC-247.2 lines. This task is larger than one pass on purpose: `system_render.py` must stay byte-equal to `render.py` (`scripts/sync-template-copies.py --check`), so `check.py`, `check-pins.py` and the tests that read the renderer have to change with it.
 
@@ -239,7 +239,7 @@ The levels are d1, t1, t2 → t3, t5, t7, t8 → t6, t9, t11a → t11b, t12. Rea
 
 ## t3 — System repo cluster commands become pointers; bootstrap.sh goes
 
-**Files:** templates/gitops-app/scripts/cluster-pointer.sh, templates/gitops-app/scripts/bootstrap.sh (deleted), templates/gitops-app/CLAUDE.md.jinja, scripts/check-pins.py, tests/cplat/test_425_operator_handover.py, tests/cplat/test_142_bootstrap_ff.py
+**Files:** templates/system/scripts/cluster-pointer.sh, templates/system/scripts/bootstrap.sh (deleted), templates/system/CLAUDE.md.jinja, scripts/check-pins.py, tests/cplat/test_425_operator_handover.py, tests/cplat/test_142_bootstrap_ff.py
 **Covers:** AC-247.3
 **Goal:** `devbox run cluster-up|cluster-down|bootstrap` in a 6.0 system repo changes nothing and prints the one pointer line (design).
 
