@@ -46,8 +46,8 @@
 
   <line x1="780" y1="255" x2="858" y2="255" class="edge acc" marker-end="url(#sa)"/>
 
-  <text x="972" y="322" class="code acc">API_URL=http://api</text>
-  <text x="972" y="340" class="lbl m">cluster DNS</text>
+  <text x="952" y="322" class="code acc" text-anchor="end">API_URL=http://api</text>
+  <text x="952" y="340" class="lbl m" text-anchor="end">cluster DNS</text>
 
   <!-- api pods (stacked) -->
   <rect x="872" y="356" width="200" height="70" rx="8" class="node"/>
