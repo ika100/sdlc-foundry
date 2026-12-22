@@ -51,7 +51,10 @@ def base_text(rel: str) -> str:
                            cwd=ROOT, capture_output=True, text=True).stdout.split()
     if not first:
         pytest.skip("no history to compare with")
-    show = subprocess.run(["git", "show", f"{first[0]}^:{rel}"], cwd=ROOT, capture_output=True, text=True)
+    # main moves on (a dependabot pin in a library workflow): the newest main commit in this history is the baseline when known
+    mb = subprocess.run(["git", "merge-base", "HEAD", "origin/main"], cwd=ROOT, capture_output=True, text=True)
+    ref = mb.stdout.strip() if mb.returncode == 0 and mb.stdout.strip() else f"{first[0]}^"
+    show = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=ROOT, capture_output=True, text=True)
     assert show.returncode == 0, show.stderr
     return show.stdout
 
