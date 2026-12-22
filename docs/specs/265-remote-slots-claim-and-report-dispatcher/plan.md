@@ -45,6 +45,7 @@ tasks:
     covers: [AC-265.12]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t7
     title: The claim store of the dispatcher
     files: [scripts/cplat/dispatch_claims.py, tests/cplat/test_dispatch_claims.py]
