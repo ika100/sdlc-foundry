@@ -941,9 +941,9 @@ def test_the_domain_model_lists_the_instance_version_and_links_the_guide_ac_121_
     for prefix in ("| database `resources.<name>.instances.<env>`", "| cache `resources.<name>.instances.<env>`", "| broker `resources.<name>.instances.<env>`"):
         row = next(ln for ln in lines if ln.startswith(prefix))
         assert row.endswith("`version` |"), prefix
-    text = "\n".join(lines)
+    text = read("docs/RESOURCES.md")
     m = re.search(r"(?m)^(#{2,4}) Upgrading a resource\s*$", text)
-    assert m, "DOMAIN-MODEL.md has a section 'Upgrading a resource'"
+    assert m, "RESOURCES.md has a section 'Upgrading a resource'"
     assert re.search(r"UPGRADES\.md", text[m.end():]) and "/resource:upgrade" in text[m.end():]
 
 

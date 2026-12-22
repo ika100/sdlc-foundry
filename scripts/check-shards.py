@@ -45,6 +45,7 @@ def _new_keys_ok(data: dict) -> bool:
         "quarantine_issues": lambda v: isinstance(v, dict) and all(isinstance(k, str) and _num(n) for k, n in v.items()),
         "failed": lambda v: isinstance(v, dict) and all(isinstance(k, str) and isinstance(t, str) for k, t in v.items()),
         "estimate_s": lambda v: v is None or _num(v),
+        "measured_s": lambda v: v is None or _num(v),
         "notes": lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v),
         "durations": lambda v: isinstance(v, dict) and all(isinstance(k, str) and _num(n) for k, n in v.items()),
     }
@@ -70,11 +71,21 @@ def _timing(reports: list[dict], timing_out: str | None) -> None:
     slowest_shard = round(max(walls.values()), 1)
     tests = sorted((t for r in reports for t in r["slowest"]), key=lambda t: (-t["s"], t["id"]))[:15]
     print(f"suite time: {suite:.1f} s over {len(reports)} shards (slowest shard {slowest_shard:.1f} s)")
+    per_shard = {}
+    for r in sorted(reports, key=lambda r: r["shard"]):
+        est, meas = r.get("estimate_s"), r.get("measured_s")
+        per_shard[str(r["shard"])] = {"planned_s": est, "measured_s": meas, "wall_s": r["wall_s"]}
+        print(f"shard {r['shard']}: planned {'-' if est is None else f'{est:.1f} s'}, "
+              f"measured tests {'-' if meas is None else f'{meas:.1f} s'}, wall {r['wall_s']:.1f} s")
+    mean = sum(walls.values()) / len(walls)
+    spread = round(100 * max(walls.values()) / mean, 1) if mean > 0 else 100.0
+    print(f"balance: slowest shard {slowest_shard:.1f} s = {spread:.0f} % of the mean (limit 110 %)")
     print("slowest tests:")
     for t in tests:
         print(f"  {t['s']:.1f} s  {t['id']}")
     if timing_out:
-        doc = {"schema": 1, "suite_s": suite, "slowest_shard_s": slowest_shard,
+        doc = {"schema": 1, "suite_s": suite, "slowest_shard_s": slowest_shard, "per_shard": per_shard,
+               "balance_pct": spread,
                "shards": {str(k): v for k, v in sorted(walls.items())}, "slowest": tests,
                "sha": os.environ.get("GITHUB_SHA"), "run_id": os.environ.get("GITHUB_RUN_ID")}
         with open(timing_out, "w", encoding="utf-8") as fh:

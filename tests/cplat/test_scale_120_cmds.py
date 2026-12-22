@@ -862,9 +862,9 @@ def domain_model() -> str:
 
 
 def scaling_section() -> str:
-    text = domain_model()
+    text = (ROOT / "docs" / "RESOURCES.md").read_text()
     m = re.search(r"(?m)^(#{2,4}) Scaling an instance\s*$", text)
-    assert m, "DOMAIN-MODEL.md has no section 'Scaling an instance'"
+    assert m, "RESOURCES.md has no section 'Scaling an instance'"
     rest = text[m.end():]
     nxt = re.search(rf"(?m)^#{{2,{len(m.group(1))}}} ", rest)
     return rest[:nxt.start()] if nxt else rest

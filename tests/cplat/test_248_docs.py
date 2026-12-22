@@ -56,7 +56,9 @@ def offenders(paths, former_path_ok: bool = False) -> list[str]:
 def test_the_user_docs_say_system_repo_not_gitops_app():  # AC-248.9
     paths = [*files("README.md", "CONTRIBUTING.md", "CLAUDE.md"),
              *files("docs", skip=HISTORY),                                # every folder of the user docs, the guides included
-             *files("site/src/content/docs")]
+             # the ADR pages and the changelog are the generated copy of docs/adr and docs/CHANGELOG.md: history, exempt like the source
+             *files("site/src/content/docs", skip=("site/src/content/docs/reference/adr",
+                                                   "site/src/content/docs/reference/changelog.md"))]
     found = offenders(paths)
     assert not found, f"{len(found)} line(s) still say gitops-app:\n" + "\n".join(found[:25])
 

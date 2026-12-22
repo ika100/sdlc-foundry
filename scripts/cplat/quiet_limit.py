@@ -6,10 +6,12 @@ not end within HUNG_SECONDS (its own limit plus 60 s when it sets one) makes qui
 log, stop the run and name the test with its place in the stacks (`hung: <test id> … at <file>:<line> in <function>`)."""
 from __future__ import annotations
 
+import atexit
 import os
 import re
 import signal
 import subprocess
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,6 +22,10 @@ GIVE_UP_SECONDS = 540             # seam: tests lower it
 GIVE_UP_LABEL = "9 min"
 GIVE_UP_ENV = "CPLAT_QUIET_GIVE_UP_SECONDS"   # a longer cap (at most GIVE_UP_MAX_SECONDS) for a machine that runs several builds
 GIVE_UP_MAX_SECONDS = 3600
+DETACHED_CEILING_SECONDS = 3 * 3600   # seam: a detached run (CPLAT_WAIT_CHILD) is stopped at this age even when it progresses (#1633)
+STALL_SECONDS = 600               # seam: a detached run is stopped when no test ended for this long
+RUNS_DIR_ENV = "CPLAT_TEST_RUNS_DIR"
+MIN_WORKERS = 4
 MAX_LISTED = 20
 STOP_GRACE_SECONDS = 5
 PROGRESS_ENV = "PYTEST_PROGRESS_FILE"
@@ -39,9 +45,10 @@ HUNG_LINE = re.compile(r"^hung: (?P<node>.+?) \(no end after (?P<secs>[\d.]+) s"
 
 def give_up_seconds() -> float:
     """The cap of one run: GIVE_UP_SECONDS, or the longer one `$CPLAT_QUIET_GIVE_UP_SECONDS` names (never shorter, at most 1 h).
-    A run detached under `cplat headless` (#1414) is not held by one foreground command, so its cap is the longest one."""
+    A run detached under `cplat headless` (#1414) is not held by one foreground command: it is cut off when no test ends for
+    `stall_seconds()`, and only at the safety ceiling while it progresses (#1633)."""
     if os.environ.get("CPLAT_WAIT_CHILD"):
-        return float(GIVE_UP_MAX_SECONDS)
+        return float(DETACHED_CEILING_SECONDS)
     try:
         asked = float(os.environ.get(GIVE_UP_ENV) or 0)
     except ValueError:
@@ -52,6 +59,17 @@ def give_up_seconds() -> float:
 def give_up_label() -> str:
     secs = give_up_seconds()
     return GIVE_UP_LABEL if secs == GIVE_UP_SECONDS else f"{round(secs / 60)} min"
+
+
+def stall_seconds() -> float | None:
+    """How long a detached run may go without a test ending; None for a foreground run (its cap is the 9-minute one)."""
+    return float(STALL_SECONDS) if os.environ.get("CPLAT_WAIT_CHILD") else None
+
+
+@dataclass
+class Stalled:
+    """What `wait_until` returns for a run in which no test ended for `seconds`."""
+    seconds: float
 
 
 @dataclass
@@ -72,10 +90,67 @@ def load() -> float:   # seam: tests replace this
         return 0.0
 
 
+def runs_dir() -> Path:   # seam: tests point CPLAT_TEST_RUNS_DIR at a temp dir
+    asked = os.environ.get(RUNS_DIR_ENV)
+    if asked:
+        return Path(asked)
+    base = Path("/tmp") if Path("/tmp").is_dir() else Path(tempfile.gettempdir())
+    return base / f"cplat-test-fast-runs-{os.getuid() if hasattr(os, 'getuid') else 0}"
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def register_run() -> None:
+    """Record this process as a live test-fast run (a file named by its pid); removed by `unregister_run` or at exit."""
+    d = runs_dir()
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        (d / str(os.getpid())).write_text("")
+    except OSError:
+        return
+    atexit.register(unregister_run)
+
+
+def unregister_run() -> None:
+    try:
+        (runs_dir() / str(os.getpid())).unlink()
+    except OSError:
+        pass
+
+
+def active_runs() -> int:
+    """The test-fast runs alive now, this one included; entries of dead processes are removed."""
+    live = {os.getpid()}
+    try:
+        entries = list(runs_dir().iterdir())
+    except OSError:
+        return 1
+    for f in entries:
+        if not f.name.isdigit():
+            continue
+        if _alive(int(f.name)):
+            live.add(int(f.name))
+        else:
+            try:
+                f.unlink()
+            except OSError:
+                pass
+    return len(live)
+
+
 def workers() -> int:
-    """pytest-xdist workers sized by the machine (#1119): the CPUs the current load leaves free, at least 2, at most all CPUs."""
+    """pytest-xdist workers (#1633): the CPUs shared by the test-fast runs active now (this one included), at least
+    MIN_WORKERS and at most all CPUs. Not the load at one moment: a run started while others were busy kept 2 workers."""
     n = cpus()
-    return max(2, min(n, round(n - load())))
+    return min(n, max(MIN_WORKERS, n // active_runs()))
 
 
 def overloaded() -> float | None:
@@ -84,14 +159,19 @@ def overloaded() -> float | None:
     return v if v >= OVERLOAD_PER_CPU * cpus() else None
 
 
-def progress_env(log: Path) -> tuple[dict[str, str], Path]:
-    """Environment additions that load the progress plugin into a pytest run, and the progress file it writes."""
+def progress_env(log: Path, cwd: Path | None = None) -> tuple[dict[str, str], Path]:
+    """Environment additions that load the progress plugin into a pytest run, and the progress file it writes.
+    A repo that carries the per-test limit plugin with the backstop gets it loaded too, so a hung test is named (#1633)."""
     progress = Path(f"{log}.progress")
     old_path = os.environ.get("PYTHONPATH", "")
     old_opts = os.environ.get("PYTEST_ADDOPTS", "")
+    dirs, opts = [str(PLUGIN_DIR)], "-p cplat_test_progress"
+    if cwd is not None and watched(cwd, progress) is not None and "platform_test_limit" not in old_opts:
+        dirs.append(str((cwd / LIMIT_PLUGIN).parent))
+        opts += " -p platform_test_limit"
     return {
-        "PYTHONPATH": f"{PLUGIN_DIR}{os.pathsep}{old_path}" if old_path else str(PLUGIN_DIR),
-        "PYTEST_ADDOPTS": f"{old_opts} -p cplat_test_progress".strip(),
+        "PYTHONPATH": os.pathsep.join(dirs + ([old_path] if old_path else [])),
+        "PYTEST_ADDOPTS": f"{old_opts} {opts}".strip(),
         PROGRESS_ENV: str(progress),
         LIMITS_ENV: str(limits_path(progress)),
         WORKERS_ENV: str(workers()),
@@ -123,15 +203,25 @@ def start(cmd: list[str], *, cwd: Path, out, env: dict[str, str]) -> subprocess.
     return proc
 
 
-def wait_until(proc: subprocess.Popen, deadline: float, watch: Path | None = None) -> int | Hung | None:
-    """Exit code of `proc`, None when the monotonic `deadline` passes first, or a `Hung` when `watch` (a progress file) shows a
-    test that started and did not end within its time."""
-    if watch is None:
+def _ended(progress: Path) -> int:
+    try:
+        return sum(1 for ln in progress.read_text(errors="replace").splitlines() if ln.startswith("end "))
+    except OSError:
+        return 0
+
+
+def wait_until(proc: subprocess.Popen, deadline: float, watch: Path | None = None, *, stall: float | None = None,
+               progress: Path | None = None) -> int | Hung | Stalled | None:
+    """Exit code of `proc`, None when the monotonic `deadline` passes first, a `Hung` when `watch` (a progress file) shows a
+    test that started and did not end within its time, or a `Stalled` when `stall` seconds pass with no test ending in
+    `progress` (counted from the start of the wait)."""
+    if watch is None and stall is None:
         try:
             return proc.wait(timeout=max(deadline - time.monotonic(), 0))
         except subprocess.TimeoutExpired:
             return None
     seen: dict[str, float] = {}
+    ended, last_end, size = 0, time.monotonic(), -1
     while True:
         left = deadline - time.monotonic()
         if left <= 0:
@@ -140,9 +230,23 @@ def wait_until(proc: subprocess.Popen, deadline: float, watch: Path | None = Non
             return proc.wait(timeout=min(left, POLL_SECONDS))
         except subprocess.TimeoutExpired:
             pass
-        hung = _hung(watch, seen, time.monotonic())
-        if hung is not None:
-            return hung
+        now = time.monotonic()
+        if watch is not None:
+            hung = _hung(watch, seen, now)
+            if hung is not None:
+                return hung
+        if stall is not None and progress is not None:
+            try:
+                grown = progress.stat().st_size
+            except OSError:
+                grown = -1
+            if grown != size:
+                size = grown
+                count = _ended(progress)
+                if count != ended:
+                    ended, last_end = count, now
+            if now - last_end >= stall:
+                return Stalled(stall)
 
 
 def _limits(progress: Path) -> dict[str, float]:
@@ -282,8 +386,20 @@ def still_running(progress: Path) -> list[str] | None:
     return list(running)
 
 
-def gave_up_lines(script: str, log: Path, progress: Path) -> list[str]:
-    lines = [f"FAILED (gave up after {give_up_label()}): devbox run {script} (log: {log})"]
+def rate_line(progress: Path, workers_n: int, elapsed: float) -> str:
+    """How fast the run went, so slow is not read as hung: workers and tests ended per minute."""
+    done = _ended(progress)
+    return f"run: {workers_n} workers, {done} tests ended in {elapsed / 60:.0f} min ({done / max(elapsed / 60, 1e-9):.1f} tests/min)"
+
+
+def gave_up_lines(script: str, log: Path, progress: Path, *, workers_n: int | None = None, elapsed: float | None = None,
+                  stalled: Stalled | None = None) -> list[str]:
+    if stalled is None:
+        lines = [f"FAILED (gave up after {give_up_label()}): devbox run {script} (log: {log})"]
+    else:
+        lines = [f"FAILED (gave up: no test ended for {round(stalled.seconds / 60)} min): devbox run {script} (log: {log})"]
+    if workers_n is not None and elapsed is not None:
+        lines.append(rate_line(progress, workers_n, elapsed))
     busy = overloaded()
     if busy is not None:
         lines.append(f"environment: machine overloaded (load {busy:.0f}); the run was slow, not failing")

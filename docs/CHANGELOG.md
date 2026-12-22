@@ -379,7 +379,7 @@ Caused by: #1275
 
 **A guide says when the platform merges on its own, and why that can be trusted (#1296).** [When the platform merges on its own](auto-merge.md) lists the paths that merge without a person's click and what never does, what "green" means for the land step, the thirteen steps of `/component:ship` with the git flow and the worktree per task as a diagram, how confidence is built, and the known architecture and security gaps.
 
-**A guide rates how autonomous the platform is, phase by phase (#1298).** [How autonomous sdlc-foundry is](autonomy-levels.md) places each command, the dispatcher and the operations engine on a published five-level autonomy scale, compares them with the BMad Method, checks the controls each level needs (approvals set in advance, logs, an off-switch, budgets) and names where autonomy outruns the controls.
+**A guide rates how autonomous the platform is, phase by phase (#1298).** [How autonomous sdlc-foundry is](https://ika100.github.io/sdlc-foundry/compare/#autonomy-compared) places each command, the dispatcher and the operations engine on a published five-level autonomy scale, compares them with the BMad Method, checks the controls each level needs (approvals set in advance, logs, an off-switch, budgets) and names where autonomy outruns the controls.
 
 **A guide shows the documents behind a spec (#1325).** `docs/spec-documents.md` has a picture of every document that takes a feature from a request to a done spec, who writes each one, how criterion IDs tie spec, plan, tests and verdict together, and the `(smoke)` and `(guard)` markers.
 

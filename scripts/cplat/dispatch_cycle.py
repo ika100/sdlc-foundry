@@ -314,6 +314,15 @@ def _settle_units(repo: Path, slug: str, policy, lines: list[str], needs: list[d
     else:
         du.clear_flags([u for u in units if u.get("status") in ("starting", "running")])
     order = sorted(units, key=lambda u: 0 if u.get("status") == "paused" else 1)       # paused units come first after `resume`
+    total = effective_slots(state, policy)
+    landing = [sum(1 for u in units if u.get("status") not in du.ENDED and du.is_landing(u))]     # #1622: at most `slots` land at once
+
+    def land_room() -> bool:
+        if landing[0] >= total:
+            return False
+        landing[0] += 1
+        return True
+
     for u in order:
         try:
             if u.get("status") == "paused":
@@ -324,7 +333,7 @@ def _settle_units(repo: Path, slug: str, policy, lines: list[str], needs: list[d
             else:
                 if paused == "pause" and du.observe(repo, slug, u).state == "restart":
                     continue                                # nothing is started again while paused
-                step = du.advance(repo, slug, u, policy)
+                step = du.advance(repo, slug, u, policy, land_room=land_room)
                 now = ds.read_unit(u["worktree"]) or u
                 if paused is None and now.get("status") == "paused" and _key(now) not in skipped:
                     step.lines += du.resume_paused(repo, slug, now, policy).lines

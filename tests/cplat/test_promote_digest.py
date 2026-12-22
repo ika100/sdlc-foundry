@@ -421,7 +421,7 @@ def test_every_failing_service_is_named(two_at_staging, reg, capsys):
 
 # ---------------- AC-106.12 ----------------
 
-@pytest.mark.parametrize("doc", ["plugins/instance/commands/promote.md", "docs/unattended-delivery.md"])
+@pytest.mark.parametrize("doc", ["plugins/instance/commands/promote.md", "docs/run-gates.md"])
 def test_the_docs_state_the_digest_rule_the_dry_run_and_the_override(doc):
     """AC-106.12: digest rule, dry-run output and the override are described."""
     text = (ROOT / doc).read_text()

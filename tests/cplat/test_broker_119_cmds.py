@@ -799,7 +799,7 @@ def test_the_e2e_script_checks_the_retired_names_and_that_the_stream_stays_ac_11
 # ---------------- docs, changelog, plugins ----------------
 
 def domain_model() -> str:
-    return (ROOT / "docs" / "DOMAIN-MODEL.md").read_text()
+    return (ROOT / "docs" / "RESOURCES.md").read_text()
 
 
 def design_example() -> str:
@@ -812,7 +812,7 @@ def test_the_domain_model_documents_the_broker_and_its_environment_contract_ac_1
     text = domain_model()
     for needle in ("JetStream", "NATS_URL", "NATS_USER", "NATS_PASSWORD", "NATS_INBOX_PREFIX", "EVENTS_<API>_STREAM", "EVENTS_<API>_SUBJECT_PREFIX",
                    "EVENTS_<API>_CONSUMER", "<system>-<name>-<component>-app", "/jsz", "apis.<api>.broker"):
-        assert needle in text, f"DOMAIN-MODEL.md lacks {needle!r}"
+        assert needle in text, f"RESOURCES.md lacks {needle!r}"
     assert "`broker`, which is reserved" not in text and "spec 119 delivers it" not in text
     assert re.search(r"7 days", text) and re.search(r"30 s(econds)?", text)
 

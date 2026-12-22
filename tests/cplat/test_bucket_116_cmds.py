@@ -488,13 +488,13 @@ def test_the_e2e_script_applies_the_bucket_in_sync_wave_order_ac_116_14():  # AC
 # ---------------- docs, changelog, plugin ----------------
 
 def test_the_domain_model_guide_documents_the_bucket_contract_ac_116_16():  # AC-116.16
-    text = (ROOT / "docs" / "DOMAIN-MODEL.md").read_text()
+    text = (ROOT / "docs" / "RESOURCES.md").read_text()
     for needle in ("S3_ENDPOINT", "S3_FORCE_PATH_STYLE", "AWS_ENDPOINT_URL_S3", "UPLOADS_S3_BUCKET", "versioning", "storage"):
-        assert needle in text, f"DOMAIN-MODEL.md lacks {needle!r}"
+        assert needle in text, f"RESOURCES.md lacks {needle!r}"
 
 
 def test_the_domain_model_guide_documents_the_external_bucket_keys_ac_116_17():  # AC-116.17
-    text = (ROOT / "docs" / "DOMAIN-MODEL.md").read_text()
+    text = (ROOT / "docs" / "RESOURCES.md").read_text()
     assert "secretAccessKey" in text and "forcePathStyle" in text and "accessKeyId" in text
 
 
