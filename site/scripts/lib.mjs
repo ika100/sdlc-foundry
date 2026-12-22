@@ -193,6 +193,8 @@ export function regionsToMdx(markdown) {
 export function plainText(s) {
   const nums = String.raw`\d+(?:(?:,|[ \t]+and)[ \t]*\d+)*`;
   return String(s)
+    .replace(new RegExp(String.raw`\bspecs?[ \t]+${nums}[ \t]+\((ADR-\d+)\)[ \t]*:`, 'gi'), '$1:')
+    .replace(new RegExp(String.raw`\bspecs?[ \t]+${nums}[ \t]+adds\b`, 'gi'), 'This adds')
     .replace(new RegExp(String.raw`[ \t]*\([ \t]*specs?[ \t]+${nums}[ \t]*\)`, 'g'), '')
     .replace(new RegExp(String.raw`\([ \t]*specs?[ \t]+${nums}[ \t]*:[ \t]*`, 'g'), '(')
     .replace(new RegExp(String.raw`[ \t]*\bsince[ \t]+specs?[ \t]+${nums}\b`, 'g'), '')

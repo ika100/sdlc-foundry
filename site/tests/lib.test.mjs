@@ -108,6 +108,11 @@ test('plainText removes spec numbers with their separators, as render.py writes 
   assert.ok(!SPEC_NUMBER.test(out) && !out.includes('()') && out.includes('changed it'), out);
 });
 
+test('plainText removes a capitalised spec number at the start of a sentence', () => {
+  assert.equal(plainText('Spec 102 (ADR-043): one budget per run tree.'), 'ADR-043: one budget per run tree.');
+  assert.equal(plainText('Spec 180 adds: every link resolves.'), 'This adds: every link resolves.');
+});
+
 test('pyList reads a list, with spreads and a continuation line', () => {
   const src = 'A = ["x", "y"]\nB = [*A, "z",\n     "w"]   # note\n';
   assert.deepEqual(pyList(src, 'B'), ['x', 'y', 'z', 'w']);
