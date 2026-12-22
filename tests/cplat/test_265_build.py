@@ -67,6 +67,41 @@ def test_the_outcome_has_every_field_and_conforms_to_the_public_page_ac_265_3(sl
     assert json_outputs.check_output(page["cplat dispatch build-claim"], o) == []
 
 
+def test_the_outcome_carries_the_usage_readings_and_run_record_of_the_slot_ac_265_3(slot_world):  # AC-265.3
+    world = slot_world
+    usage = {"input": 40000, "output": 2000, "cache_read": 5000, "cache_write": 300, "cost": 0.5, "model": "claude-sonnet-5-5"}
+    s.install_slot(world, {"then": "done", "usage": usage, "readings": {"used": 37}})
+    r, out = s.build(world, s.fix_claim_doc(world))
+    assert r.rc == 0, r
+    o = s.load(out)
+    tokens = {k: usage[k] for k in ("input", "output", "cache_read", "cache_write")}
+    assert o["usage"]["tokens"] == tokens and o["usage"]["model"] == "claude-sonnet-5-5"
+    assert o["usage"]["cost_usd"] == 0.5 and o["usage"]["complete"] is True
+    assert o["usage"]["by_model"] == {"claude-sonnet-5-5": tokens}
+    at = int((world.tmp / "fake265" / "reading-at.txt").read_text())
+    [point] = o["readings"]["five_hour"]
+    assert (point["at"], point["used"], point["resets_at"]) == (at, 37, at + 3600) and o["readings"].get("seven_day", []) == []
+    [record] = o["run_record"]
+    assert record["run_id"] == "fake-run-issue-42.1" and record["kind"] == "headless"
+
+
+def test_without_readings_or_usage_the_outcome_says_so_ac_265_3(slot_world):  # AC-265.3
+    world = slot_world
+    s.install_slot(world, {"then": "done"})
+    r, out = s.build(world, s.fix_claim_doc(world))
+    assert r.rc == 0, r
+    o = s.load(out)
+    assert o["readings"] is None and o["usage"]["tokens"] == {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
+
+
+def test_a_team_claim_runs_the_session_with_three_parallel_tasks_ac_265_3(slot_world):  # AC-265.3
+    world = slot_world
+    s.install_slot(world, {"then": "done"})
+    r, out = s.build(world, s.ship_claim_doc(world, mode="team"))
+    assert r.rc == 0, r
+    assert args_after(s.slot_calls(world)[0], "--parallel") == ["3"]
+
+
 def test_a_new_unit_branch_starts_from_the_default_branch_ac_265_3(slot_world):  # AC-265.3
     world = slot_world
     main = git(world.bare, "rev-parse", "main")
@@ -203,30 +238,38 @@ def test_the_end_mode_stops_the_pause_at_the_first_hit_and_only_when_asked_ac_26
 
 # ---------------------------------------------------------------- AC-265.4 (the slot side: a fresh slot resumes from GitHub)
 
-ESCALATE_THEN_FINISH = ({"tasks": ["t1", "t2"], "stop_after": 1, "then": "escalate"}, {"tasks": ["t1", "t2"], "then": "done"})
+CHECKPOINT = ".platform/dispatch-checkpoint.json"
 
 
-def test_a_stopped_unit_resumes_on_a_fresh_slot_from_the_branch_alone_ac_265_4(slot_world):  # AC-265.4
+@pytest.mark.parametrize("stop, outcome_name", [("escalate", "escalated"), ("die", "unfinished"), ("usage-limit", "usage-limit")])
+def test_a_stopped_unit_resumes_on_a_fresh_slot_from_the_branch_alone_ac_265_4(slot_world, stop, outcome_name):  # AC-265.4
     world = slot_world
-    s.install_slot(world, *ESCALATE_THEN_FINISH)
+    s.install_slot(world, {"tasks": ["t1", "t2"], "stop_after": 1, "then": stop}, {"tasks": ["t1", "t2"], "then": "done"})
     first, out1 = s.build(world, s.ship_claim_doc(world), name="slot-a")
     assert first.rc == 0, first
     o1 = s.load(out1)
-    assert o1["outcome"] == "escalated" and o1["escalation"]["cause"] == "decision" and o1["escalation"]["reason"]
+    assert o1["outcome"] == outcome_name
+    if stop == "escalate":
+        assert o1["escalation"]["cause"] == "decision" and o1["escalation"]["reason"]
     head = o1["head_commit"]
     assert head and head == s.origin_head(world, "feature/007-price-alerts")
-    checkpoint = json.loads(s.origin_file(world, head, ".platform/dispatch-checkpoint.json"))        # the checkpoint is on the branch
-    assert checkpoint["ship"]["tasks"] == {"t1": "done"} and checkpoint["ship"]["questions"]
+    checkpoint = json.loads(s.origin_file(world, head, CHECKPOINT))                                  # the checkpoint is on the branch
+    assert checkpoint["ship"]["tasks"] == {"t1": "done"}
+    assert bool(checkpoint["ship"].get("questions")) is (stop == "escalate")
     assert not (world.tmp / "slot-a-work").exists()                                                  # nothing of machine one is kept
     second_claim = s.ship_claim_doc(world, claim_id="spec-007.2-0a1b2c3d", unit="spec-007.2", resume=True, resume_commit=head, answer="EUR")
     second, out2 = s.build(world, second_claim, name="slot-b")
     assert second.rc == 0, second
     call = s.slot_calls(world)[1]
-    assert call["head"] == head and call["ship_before"]["tasks"] == {"t1": "done"}               # restored from the branch
+    # the build restores the checkpoint and removes the file in a commit of its own before the session: the session starts on top of `head`
+    assert subprocess.run(["git", "merge-base", "--is-ancestor", head, call["head"]], cwd=world.bare).returncode == 0
+    in_head = set(git(world.bare, "ls-tree", "-r", "--name-only", head).split())
+    assert set(call["tree"]) == in_head - {CHECKPOINT} and CHECKPOINT in in_head
+    assert call["ship_before"]["tasks"] == {"t1": "done"}                                         # restored from the branch
     assert s.tasks_run(world) == ["t1", "t2"]                                                      # no checkpoint task run twice
-    assert ".platform/dispatch-checkpoint.json" not in call["tree"]
+    assert CHECKPOINT not in call["tree"]
     assert call["env"]["CPLAT_SHIP_ANSWER"] == "EUR" and call["env"]["CPLAT_RUNS_REPO"] is None  # reads nothing from the run store
     o2 = s.load(out2)
     assert o2["outcome"] == "ready-to-land" and o2["head_commit"] == s.origin_head(world, "feature/007-price-alerts")
-    assert s.origin_file(world, o2["head_commit"], ".platform/dispatch-checkpoint.json") is None   # never reaches a landed pull request
+    assert s.origin_file(world, o2["head_commit"], CHECKPOINT) is None                             # never reaches a landed pull request
     assert subprocess.run(["git", "merge-base", "--is-ancestor", head, o2["head_commit"]], cwd=world.bare).returncode == 0

@@ -48,10 +48,31 @@ def test_an_answer_is_committed_with_sign_off_to_the_unit_branch_on_github_ac_26
 
 def test_an_answer_to_a_remote_stop_needs_no_worktree_and_leaves_nothing_behind_ac_265_5(world):  # AC-265.5
     doc, _ = stopped_ship(world)
+    before = s.git_dirs(world.tmp, world.state_home)
     assert world.run("answer", doc["item"], "--answer", "EUR").rc == 0
     assert not world.worktree("spec-007").exists() and len(git(world.repo, "worktree", "list").splitlines()) == 1
-    checkouts = world.dispatch_dir() / "claims" / "checkouts"
-    assert not checkouts.exists() or list(checkouts.iterdir()) == []
+    assert s.git_dirs(world.tmp, world.state_home) == before                   # no clone of the repo is left anywhere
+
+
+def test_a_stop_with_two_questions_waits_for_both_answers_ac_265_5(world):  # AC-265.5
+    s.route_clones(world)
+    s.install_slot(world, {"tasks": ["t1"], "then": "escalate", "questions": ["Which currency?", "How long?"]})
+    s.ship_world(world)
+    doc = s.claim(world)
+    r, out = s.build(world, doc)
+    assert r.rc == 0 and s.report(world, s.load(out)).rc == 0, r
+    first = world.run("answer", doc["item"], "--answer", "EUR", "--question", "1")
+    assert first.rc == 0 and "answered 1 of 2" in first.out, first
+    assert world.cand(world.plan(), doc["item"])["verdict"] == "held" and "answer" in s.inbox_kinds(world)
+    second = world.run("answer", doc["item"], "--answer", "two days", "--question", "2")
+    assert second.rc == 0, second
+    head = s.origin_head(world, BRANCH)
+    assert second.lines[-1].split()[4] == head                  # the second answer is on top of the first
+    text = s.origin_file(world, head, "docs/specs/007-price-alerts/spec.md")
+    assert 'Which currency? Answer: "EUR"' in text and 'How long? Answer: "two days"' in text
+    assert world.cand(world.plan(), doc["item"])["verdict"] == "ready" and "answer" not in s.inbox_kinds(world)
+    nxt = s.claim(world)
+    assert nxt["resume_commit"] == head and nxt["answer"] == "EUR; two days"
 
 
 def test_the_answer_need_closes_and_the_item_is_ready_with_the_answer_in_its_next_claim_ac_265_5(world):  # AC-265.5

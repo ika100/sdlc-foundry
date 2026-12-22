@@ -43,11 +43,13 @@ def points(doc, found=None):
 def test_the_report_books_usage_readings_and_run_records_and_frees_the_slot_ac_265_7(world):  # AC-265.7
     doc = claimed(world)
     before = s.tokens_used(world)
-    at = int(time.time())
-    reading = {"five_hour": [{"at": at, "used": 40, "resets_at": at + 3600}], "seven_day": []}
+    at = int(time.time()) - 3 * 3600                                           # taken hours ago on the slot: it keeps its own time
+    reading = {"five_hour": [{"at": at, "used": 40, "resets_at": at + 5 * 3600}], "seven_day": []}
     o = s.outcome(doc, "done", readings=reading, run_record=[{"run_id": "r-slot-1", "kind": "headless", "started_at": "2026-11-10T12:00:00"}])
+    s.assert_not_released(world)
     r = s.report(world, o)
     assert r.rc == 0 and f"reported {doc['claim_id']}: done" in r.out, r
+    s.assert_released(world)                                                   # the GitHub claim goes with the report
     assert s.tokens_used(world) - before == s.BOOKED_TOKENS
     assert [p for p in points(usage_readings.readings()) if p["at"] == at and p["used"] == 40 and "headless" in json.dumps(p)]
     assert "r-slot-1" in [rec.get("run_id") for rec in runs._read_buffer()]
@@ -62,21 +64,63 @@ def test_in_mode_cost_the_reported_cost_is_booked_ac_265_7(world):  # AC-265.7
     assert world.plan()["cost"]["used_usd"] - before == pytest.approx(1.25)
 
 
+def test_in_mode_cost_a_missing_cost_is_priced_from_the_price_table_ac_265_7(world):  # AC-265.7
+    import usage_cost
+    prices = usage_cost.load_prices()
+    model = sorted(prices.models)[0]
+    tokens = {"input": 1_000_000, "output": 200_000, "cache_read": 500_000, "cache_write": 100_000}
+    expected = usage_cost.model_cost(prices, model, **tokens)
+    assert expected and expected > 0
+    doc = claimed(world, budget={"usd_per_day": 500})
+    before = world.plan()["cost"]["used_usd"]
+    usage = {"tokens": tokens, "by_model": {model: tokens}, "model": model, "cost_usd": None, "complete": True}
+    assert s.report(world, s.outcome(doc, "done", usage=usage)).rc == 0
+    assert world.plan()["cost"]["used_usd"] - before == pytest.approx(expected)
+
+
+def test_incomplete_usage_is_booked_as_unknown_like_a_local_unit_ac_265_7(world):  # AC-265.7
+    doc = claimed(world)
+    usage = {"tokens": {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}, "by_model": {}, "model": None,
+             "cost_usd": None, "complete": False}
+    assert s.report(world, s.outcome(doc, "done", usage=usage)).rc == 0
+    plan = world.plan()
+    assert plan["tokens"]["unknown"] == ["issue-42.1"] and plan["starts"]["allowed"] is False
+
+
 def test_a_reached_limit_raises_one_budget_need_and_no_hold_need_ac_265_7(world):  # AC-265.7
     doc = claimed(world, budget={"tokens_per_day": 40_000})
+    assert s.desktop_with(world, "budget") == 0
     assert s.report(world, s.outcome(doc, "done")).rc == 0
     for _ in range(2):
         world.run("status"), world.run("plan"), world.run("start", "--once")
     assert len(s.inbox(world, "budget")) == 1 and "hold" not in s.inbox_kinds(world)
+    assert s.desktop_with(world, "budget") == 1                                  # notified once
     assert world.run("claim").json()["claim"] is None
 
 
-def test_ready_to_land_lands_the_pull_request_without_a_local_checkout_ac_265_7(world):  # AC-265.7
-    doc = claimed(world)
+def test_ready_to_land_lands_the_pull_request_without_a_local_checkout_ac_265_7(world, monkeypatch):  # AC-265.7
+    import contextlib
+
+    import dispatch_claims
+    import dispatch_units
+    import merge_lock
+    doc = claimed(world, slots=1)
     head = s.push_branch(world, "fix/issue-42", "fix.txt")
     url = world.pr(100, "fix/issue-42", closes=[42])
+    real, seen = merge_lock.held, []
+
+    @contextlib.contextmanager
+    def spy(*args, **kwargs):                    # the merge lock: asked for, and while it is held the claim is landing
+        with real(*args, **kwargs) as got:
+            record = dispatch_claims.load("acme/shop-api", doc["claim_id"])
+            rows = dispatch_claims.slot_rows("acme/shop-api")
+            seen.append((record["status"], dispatch_units.occupied(rows, 1)))
+            yield got
+
+    monkeypatch.setattr(merge_lock, "held", spy)
     r = s.report(world, s.outcome(doc, "ready-to-land", head_commit=head, pull_request=url))
     assert r.rc == 0, r
+    assert seen and all(status == "landing" and busy == 0 for status, busy in seen)       # a landing claim holds no build slot
     assert s.pr_state(world, 100) == "MERGED" and world.issue_of(42)["state"] == "CLOSED"
     assert [e["item"] for e in s.delivered(world)] == ["#42"]
     assert not world.worktree("issue-42").exists() and world.calls() == []
@@ -107,6 +151,10 @@ def test_escalated_labels_comments_and_raises_the_escalation_need_ac_265_7(world
     assert "needs-decision" in world.labels_of(42) and any("which currency" in c for c in world.comments_of(42))
     assert len(s.inbox(world, "escalation")) == 1 and [e["item"] for e in s.escalated(world)] == ["#42"]
     assert remote_ids(world) == []
+    s.assert_released(world)
+    for _ in range(2):
+        world.run("status"), world.run("start", "--once")
+    assert s.desktop_with(world, "escalat") == 1                                # notified once (AC-167.8)
 
 
 def test_unfinished_makes_the_item_ready_again_and_the_second_one_in_a_row_is_stuck_ac_265_7(world):  # AC-265.7
@@ -118,6 +166,9 @@ def test_unfinished_makes_the_item_ready_again_and_the_second_one_in_a_row_is_st
     assert s.report(world, s.outcome(second, "unfinished")).rc == 0
     [need] = s.inbox(world, "stuck")
     assert "42" in json.dumps(need)
+    for _ in range(2):
+        world.run("status"), world.run("start", "--once")
+    assert s.desktop_with(world, "stuck") == 1                                  # notified once
     assert s.claim(world)["claim"] is None                                      # a stuck item is not handed out again
 
 
@@ -186,6 +237,8 @@ def test_a_lost_lease_frees_the_slot_counts_unfinished_and_never_holds_starts_ac
     assert f"lease expired: {doc['claim_id']}" in status.out, status
     sj = world.run("status", "--json").json()
     assert [e["claim_id"] for e in sj["slots"]["expired"]] == [doc["claim_id"]] and sj["slots"]["remote"] == []
+    assert sj["tokens"]["unknown"] == ["issue-42.1"]
+    s.assert_released(world)                                                     # the lease ran out: the GitHub claim is released
     plan = world.plan()
     assert plan["slots"]["free"] == 1 and plan["tokens"]["unknown"] == ["issue-42.1"] and plan["starts"]["allowed"] is True
     assert world.cand(plan, "#42")["verdict"] == "ready"                         # an unfinished end: ready once more
@@ -201,6 +254,31 @@ def test_a_lease_of_30_minutes_runs_out_after_30_minutes_ac_265_8(world):  # AC-
     assert remote_ids(world) == [doc["claim_id"]]
     s.later(world, 2)
     assert remote_ids(world) == [] and f"lease expired: {doc['claim_id']}" in world.run("status").out
+    s.assert_released(world)
+
+
+def test_a_plain_cycle_expires_a_lease_too_ac_265_8(world):  # AC-265.8
+    doc = claimed(world, slots=1)
+    world.behave(mode="wait")
+    s.later(world, 361)
+    r = world.run("start", "--once")
+    assert r.rc == 0, r
+    sj = world.run("status", "--json").json()
+    assert [e["claim_id"] for e in sj["slots"]["expired"]] == [doc["claim_id"]] and sj["slots"]["remote"] == []
+    s.assert_released(world)
+
+
+def test_an_outcome_for_a_claim_of_another_repo_is_refused_and_changes_nothing_ac_265_8(world):  # AC-265.8
+    doc = claimed(world)
+    other = world.state_home / "sdlc-foundry" / "dispatch" / "acme__other-repo" / "claims"
+    other.mkdir(parents=True)
+    foreign = {**doc, "claim_id": "issue-7.1-0badc0de", "unit": "issue-7.1", "item": "#7", "repo": "acme/other-repo"}
+    (other / f"{foreign['claim_id']}.json").write_text(json.dumps({**foreign, "status": "out"}))
+    used, fingerprint = s.tokens_used(world), world.fingerprint()
+    r = s.report(world, s.outcome(foreign, "done"))
+    assert r.rc == 1 and "unknown claim issue-7.1-0badc0de for acme/shop-api" in r.err, r
+    assert s.tokens_used(world) == used and world.fingerprint() == fingerprint and remote_ids(world) == [doc["claim_id"]]
+    assert json.loads((other / f"{foreign['claim_id']}.json").read_text())["status"] == "out"
 
 
 def test_a_second_lost_lease_in_a_row_ends_the_item_stuck_with_one_need_ac_265_8(world):  # AC-265.8
@@ -214,6 +292,7 @@ def test_a_second_lost_lease_in_a_row_ends_the_item_stuck_with_one_need_ac_265_8
         world.run("status"), world.run("plan")
     [need] = s.inbox(world, "stuck")
     assert "slot lost twice" in json.dumps(need)
+    assert s.desktop_with(world, "stuck") == 1                                   # one notification, however often it is looked at
     assert [e["item"] for e in s.escalated(world)] == ["#42"] and "slot lost twice" in json.dumps(s.escalated(world))
     assert s.claim(world)["claim"] is None
 

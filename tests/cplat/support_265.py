@@ -63,7 +63,33 @@ def put():
     os.replace(tmp, res)
 
 
+def extras():
+    """What a real headless leaves for the build command: its run record in $CPLAT_RUNS_DIR and the readings of the slot."""
+    u = step.get("usage")
+    if u and os.environ.get("CPLAT_RUNS_DIR"):
+        model = u.get("model", "claude-sonnet-5-5")
+        tok = {k: u.get(k, 0) for k in ("input", "output", "cache_read", "cache_write")}
+        line = {"run_id": rec["run_id"], "kind": "headless", "ended_at": now(), "coordinator_model": model,
+                "usage": {"totals": {**tok, "cost_usd": u.get("cost"), "cost_complete": u.get("cost") is not None},
+                          "by_model": {model: tok}}}
+        d = pathlib.Path(os.environ["CPLAT_RUNS_DIR"])
+        d.mkdir(parents=True, exist_ok=True)
+        with (d / "buffer.jsonl").open("a") as fh:
+            fh.write(json.dumps(line) + "\n")
+    r = step.get("readings")
+    if r:
+        import time
+        at = int(time.time())
+        (W / "reading-at.txt").write_text(str(at))
+        pt = {"at": at, "used": r["used"], "resets_at": at + 3600, "origin": "headless"}
+        d = pathlib.Path(os.environ["XDG_STATE_HOME"]) / "sdlc-foundry" / "usage"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "readings.json").write_text(json.dumps({"schema": 1, "five_hour": {"last": pt, "history": [pt]},
+                                                     "seven_day": {"last": None, "history": []}}))
+
+
 def end(outcome, result, stop_reason, cause=None, code=0):
+    extras()
     rec.update({"ended_at": now(), "result": result, "stop_reason": stop_reason, "outcome": outcome, "cause": cause, "code": code,
                 "tokens": 1234})
     put()
@@ -96,11 +122,13 @@ if step.get("sleep"):       # a long session: the slot pushes the branch while i
     time.sleep(step["sleep"])  # fake-delay: a session that runs for a while, so the slot's periodic push has time to happen
     (W / "mid.txt").write_text(sh("git", "ls-remote", "origin", branch) + "\n" + sh("git", "rev-parse", "HEAD"))
 then = step.get("then", "done")
+if ship and then in ("usage-limit", "die", "escalate"):     # a stopped ship leaves its state in the git dir
+    if then == "escalate":
+        st.update(questions=[{"text": q} for q in step.get("questions", ["Which currency?"])], escalated=True)
+    shipf.write_text(json.dumps(st))
 if then == "usage-limit":
     end("abandoned", "usage limit: resets at " + (step.get("reset") or "unknown"), "usage-limit", code=1)
 if then == "escalate":
-    st.update(questions=[{"text": "Which currency?"}], escalated=True)
-    shipf.write_text(json.dumps(st))
     end("escalated", "escalated: needs an answer", "escalated", cause="decision", code=1)
 if then == "die":
     sys.exit(1)
@@ -340,3 +368,50 @@ def build(world, claim_doc, *, name: str = "slot", workdir: Path | None = None, 
 
 def load(path: Path) -> dict:
     return json.loads(path.read_text())
+
+
+# ---------------------------------------------------------------- more observations
+
+def assert_released(world, n: int = 42) -> None:
+    """The GitHub claim of issue `n` was released (as `claim.release` does: the claim label off, a release comment)."""
+    import claim as claimmod
+    assert ["issue", "edit", str(n), "--remove-label", claimmod.LABEL] in world.gh_calls()
+    assert any(c.startswith(claimmod.RELEASE) for c in world.comments_of(n))
+
+
+def assert_not_released(world, n: int = 42) -> None:
+    import claim as claimmod
+    assert not any(c.startswith(claimmod.RELEASE) for c in world.comments_of(n))
+
+
+def desktop_with(world, word: str) -> int:
+    """How many desktop notifications mention `word`."""
+    return len([d for d in world.desktop if word in json.dumps(d).lower()])
+
+
+def git_dirs(*roots: Path) -> set[str]:
+    """Every checkout (a `.git` entry) under the roots: what a command must not leave behind."""
+    return {str(p) for root in roots for p in root.rglob(".git")}
+
+
+# ---------------------------------------------------------------- the fixtures of the contract check (spec 263's way, for the two documents)
+
+def documents() -> dict[str, list[dict]]:
+    """Claims and outcomes made by the producers `claim_docs.claim_doc` / `outcome_doc` from fixture records; together they reach
+    every row of the public page."""
+    import claim_docs
+    base = {"schema": 1, "tracks": [], "issues": [], "slot": 1, "claimed_at": "2026-11-10T12:00:00+00:00", "status": "out"}
+    fix = fix_claim_doc(None, admission_value="grant-1", answer="EUR", resume=True, resume_commit="a" * 40)
+    ship = ship_claim_doc(None, approve="self", mode="team")
+    claims = [claim_docs.claim_doc({**base, "key": r["unit"].split(".")[0], **r}, repo=SLUG) for r in (fix, ship)]
+    point = {"at": 1, "used": 40, "resets_at": 3601}
+    full = {"head_commit": "b" * 40, "pull_request": "https://github.com/acme/shop-api/pull/7",
+            "readings": {"five_hour": [point], "seven_day": [point]}, "reset_at": "2026-11-10T20:00:00+00:00",
+            "escalation": {"cause": "decision", "reason": "why"}}
+    outcomes = []
+    for name in ("ready-to-land", "done", "escalated", "unfinished", "usage-limit"):
+        src = outcome(fix, name, **full)
+        outcomes.append(claim_docs.outcome_doc(fix, **{k: v for k, v in src.items() if k not in ("schema", "claim_id", "unit", "admission_value")}))
+    outcomes.append(claim_docs.outcome_doc(ship, **{k: v for k, v in outcome(ship, "done").items()
+                                                    if k not in ("schema", "claim_id", "unit", "admission_value")}))
+    return {"cplat dispatch claim": claims, "cplat dispatch build-claim": outcomes}

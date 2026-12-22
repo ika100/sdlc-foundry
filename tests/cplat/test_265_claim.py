@@ -5,7 +5,6 @@ fake `gh`, fake model calls, a bare origin. The admission step is a plain script
 read as parsed JSON.
 """
 import datetime as dt
-import json
 import re
 
 import pytest
@@ -57,7 +56,7 @@ def test_the_claim_takes_one_of_the_slots_and_the_item_is_held_claimed_ac_265_1(
     c = world.cand(plan, "#42")
     assert c["verdict"] == "held" and c["reason"] == "claimed"
     second = s.claim(world)                                     # a second claim sees `held: claimed`
-    assert second["claim"] is None
+    assert second["claim"] is None and second["reason"] == "no ready item"
     assert world.run("start", "--once").rc == 0 and world.calls() == []      # and a local cycle starts nothing
 
 
@@ -74,6 +73,37 @@ def test_the_claim_resumes_from_the_branch_on_github_ac_265_1(world):  # AC-265.
     head = s.push_branch(world, "fix/issue-42", "first.txt")
     doc = s.claim(world)
     assert doc["resume"] is True and doc["resume_commit"] == head
+
+
+def test_the_resume_commit_is_the_head_the_last_outcome_reported_ac_265_1(world):  # AC-265.1
+    s.fix_world(world, slots=1)
+    first = s.claim(world)
+    reported = s.push_branch(world, "fix/issue-42", "a.txt")
+    assert s.report(world, s.outcome(first, "unfinished", head_commit=reported)).rc == 0
+    newer = s.push_branch(world, "fix/issue-42", "b.txt")                       # the branch moved on after the report
+    second = s.claim(world)
+    assert second["resume"] is True and second["resume_commit"] == reported != newer
+
+
+def test_a_reported_head_the_branch_does_not_contain_falls_back_to_the_branch_head_ac_265_1(world):  # AC-265.1
+    s.fix_world(world, slots=1)
+    first = s.claim(world)
+    head = s.push_branch(world, "fix/issue-42", "a.txt")
+    stray = s.push_branch(world, "other/branch", "stray.txt")
+    assert s.report(world, s.outcome(first, "usage-limit", head_commit=stray)).rc == 0
+    import usage_readings
+    (usage_readings.us.usage_dir() / "limit.json").unlink()                      # the reset has passed
+    second = s.claim(world)
+    assert second["resume_commit"] == head
+
+
+def test_the_resume_commit_of_a_lost_unit_is_the_branch_head_ac_265_1(world):  # AC-265.1
+    s.fix_world(world, slots=1)
+    s.claim(world, "--lease", "30")
+    head = s.push_branch(world, "fix/issue-42", "a.txt")
+    s.later(world, 31)
+    second = s.claim(world)
+    assert second["resume"] is True and second["resume_commit"] == head
 
 
 def test_the_lease_defaults_to_360_minutes_and_is_set_per_claim_ac_265_1(world):  # AC-265.1
@@ -94,7 +124,7 @@ def test_with_nothing_ready_the_claim_is_null_with_a_reason_and_nothing_is_writt
     r = world.run("claim")
     assert r.rc == 0, r
     doc = r.json()
-    assert doc["schema"] == 1 and doc["claim"] is None and isinstance(doc["reason"], str) and doc["reason"]
+    assert doc == {"schema": 1, "claim": None, "reason": "no ready item"}
     assert world.gh_writes() == [] and world.calls() == []
 
 
@@ -116,6 +146,40 @@ def test_a_reached_budget_hands_out_nothing_with_the_reason_of_start_ac_265_2(wo
     doc = s.claim(world)
     assert doc["claim"] is None and doc["reason"] == reason and reason.startswith("daily budget reached")
     assert world.gh_writes() == []
+
+
+def hold_plan(world):
+    from support_210 import fresh, plan_mode
+    plan_mode(world, slots=2)
+    world.issue(42, labels=["triaged", "bug"])
+    fresh(world, five=83, week=30)
+
+
+def hold_usage_limit(world):
+    from support_210 import H, fresh, plan_mode, put_limit
+    plan_mode(world, slots=2)
+    world.issue(42, labels=["triaged", "bug"])
+    fresh(world, five=5, week=5)
+    put_limit(world, until=world.now + 3 * H)
+
+
+def hold_monthly(world):
+    from support_210 import ledger
+    world.policy(slots=2, budget={"usd_per_day": 50, "usd_per_month": 100})
+    world.issue(42, labels=["triaged", "bug"])
+    ledger(world, day="2026-11-03", usd={"a": 60.0})
+    ledger(world, day="2026-11-04", usd={"b": 40.0})
+
+
+@pytest.mark.parametrize("setup, prefix", [(hold_plan, "plan-window 83"), (hold_usage_limit, "usage limit until"),
+                                           (hold_monthly, "monthly budget reached: $100.00 of $100.00")])
+def test_a_plan_usage_limit_or_monthly_hold_gives_the_reason_of_start_ac_265_2(world, setup, prefix):  # AC-265.2
+    setup(world)
+    reason = re.search(r"no starts: (.+)", world.run("start", "--once").out).group(1).strip()
+    assert reason.startswith(prefix)
+    doc = s.claim(world)
+    assert doc == {"schema": 1, "claim": None, "reason": reason}
+    assert world.gh_writes() == [] and world.calls() == [] and world.comments_of(42) == []
 
 
 def test_without_a_free_slot_local_units_and_remote_slots_counted_together_ac_265_2(world):  # AC-265.2
@@ -255,13 +319,20 @@ def test_a_ship_claim_has_no_issue_text_ac_265_13(world):  # AC-265.13
 
 def test_guard_local_units_and_the_two_json_outputs_are_as_before_when_no_claim_ran_ac_265_9(world):  # AC-265.9 (guard)
     s.fix_world(world, slots=1)
-    world.behave(mode="now")
+    world.behave(mode="wait")
     r = world.run("start", "--once")
     assert r.rc == 0 and [ln for ln in r.lines if ln.startswith("started issue-42.1 (fix, single, slot 1)")], r
-    world.wait_ended("issue-42.1")
     plan, status = world.run("plan", "--json").json(), world.run("status", "--json").json()
     assert plan["schema"] == 1 and status["schema"] == 1
     assert {"repo", "policy", "tokens", "starts", "slots", "candidates"} <= set(plan)
-    assert {"total", "running", "free", "manual"} <= set(plan["slots"]) and {"day", "used", "limit", "unknown"} <= set(plan["tokens"])
+    assert {k: plan["slots"][k] for k in ("total", "running", "free", "manual")} == {"total": 1, "running": 1, "free": 0, "manual": []}
+    assert plan["tokens"]["limit"] == 20_000_000 and plan["tokens"]["unknown"] == [] and plan["starts"]["allowed"] is True
     assert {"slots", "tokens", "paused"} <= set(status) and {"total", "manual", "units"} <= set(status["slots"])
-    assert status["tokens"]["unknown"] == [] and json.dumps(plan)
+    assert status["slots"]["total"] == 1 and status["slots"]["manual"] == []
+    assert [(u["unit"], u["item"], u["kind"], u["phase"]) for u in status["slots"]["units"]][0][:3] == ("issue-42.1", "#42", "fix")
+    assert status["tokens"]["limit"] == 20_000_000 and status["tokens"]["unknown"] == [] and status["paused"] is None
+    world.release("issue-42.1")
+    world.wait_ended("issue-42.1")
+    outs = [world.run("start", "--once").out for _ in range(3)]
+    assert any("landing issue-42.1" in o for o in outs)                            # a local unit lands as before
+    assert world.desktop == [] and world.posts == [] and world.mails == []        # and is no notification

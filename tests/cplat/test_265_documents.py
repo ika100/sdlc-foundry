@@ -62,8 +62,11 @@ def test_every_field_is_listed_with_type_nullability_and_a_meaning_ac_265_11(nam
 
 
 def test_the_page_says_what_the_claim_command_prints_when_it_hands_out_nothing_ac_265_11():  # AC-265.11
+    import re
     text = (ROOT / jo().PAGE).read_text()
-    assert '"claim": null' in text and "reason" in text
+    m = re.search(rf"^## `{CLAIM}`\s*$(.*?)(?=^## |\Z)", text, re.M | re.S)
+    assert m, "the page has a section of the claim document"
+    assert '"claim": null' in m[1] and "reason" in m[1]
 
 
 def test_hand_made_documents_conform_to_the_page_ac_265_11():  # AC-265.11
@@ -79,9 +82,8 @@ def test_hand_made_documents_conform_to_the_page_ac_265_11():  # AC-265.11
     assert jo().check_output(page[CLAIM], {k: v for k, v in s.fix_claim_doc(None).items() if k != "task"}) != []
 
 
-def test_the_fixtures_of_the_contract_check_cover_both_documents_ac_265_11(tmp_path, monkeypatch):  # AC-265.11
-    from support_json_outputs import documents
-    page, docs = pages(), documents(tmp_path, monkeypatch)
+def test_the_fixtures_of_the_contract_check_cover_both_documents_ac_265_11():  # AC-265.11
+    page, docs = pages(), s.documents()                  # claims and outcomes the producers make from fixture records
     for name in (CLAIM, OUTCOME):
         assert name in docs and docs[name]
         assert [p for doc in docs[name] for p in jo().check_output(page[name], doc)] == [], name
@@ -100,9 +102,11 @@ def test_the_comparison_with_a_release_covers_the_documents_ac_265_11():  # AC-2
 
 
 def test_a_changelog_entry_names_the_remote_slot_verbs_and_the_two_documents_ac_265_11():  # AC-265.11
+    import re
+
     from changelog_support import changelog_entry
-    entries = changelog_entry("cplat dispatch claim", fragment="265-*.md")
-    assert entries and any("build-claim" in e and "report-claim" in e for e in entries)
+    entries = [e for kind in ("*.added.md", "*.changed.md") for e in changelog_entry(re.compile(r"cplat dispatch claim"), fragment=kind)]
+    assert any("build-claim" in e and "report-claim" in e and "outcome" in e.lower() for e in entries)
 
 
 # ---------------------------------------------------------------- claim_docs: the hash and the checks (AC-265.13, AC-265.3)
