@@ -8,7 +8,6 @@ nothing leaves the machine. AC-264.2 and the `resume` form of AC-264.5 need the 
 import datetime as dt
 import json
 import subprocess
-import time
 from pathlib import Path
 
 import pytest
@@ -98,8 +97,7 @@ def next_entries(world, capsys):
 
 
 def later(monkeypatch, tick=1):
-    """Move the clock the dispatcher and the notifier read, and really wait a second: a hold's identity includes its start time."""
-    time.sleep(1.1)
+    """Move the clock the dispatcher and the notifier read: a hold's identity includes its start time, read from this clock (person 2026-12-22: no real waits)."""
     when = NEXT + dt.timedelta(minutes=tick)
     monkeypatch.setattr(ds, "now", lambda: when)
     monkeypatch.setattr(notify, "now", lambda: when.replace(tzinfo=dt.timezone.utc))

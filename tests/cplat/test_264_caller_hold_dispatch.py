@@ -6,7 +6,6 @@ raised with `cplat dispatch hold`, the dispatcher is driven with `plan`, `status
 """
 import datetime as dt
 import json
-import time
 
 import pytest
 import yaml
@@ -101,7 +100,6 @@ def test_a_new_reason_replaces_the_old_one_in_plan_and_needs(world):  # AC-264.2
     issues(world)
     hold(world, "#1", "first reason")
     world.set_now(world.now + dt.timedelta(minutes=5))
-    time.sleep(1.1)
     hold(world, "#1", "second reason")
     c = world.cand(world.plan(), "#1")
     assert c["detail"] == "second reason"
@@ -151,7 +149,6 @@ def test_the_same_hold_after_a_resume_is_notified_again(world):  # AC-264.5
     hold(world, "#1")
     world.run("resume", "#1")
     world.set_now(world.now + dt.timedelta(minutes=5))
-    time.sleep(1.1)
     hold(world, "#1")
     assert len(world.desktop) == 2
 
