@@ -127,7 +127,7 @@ def _status_docs(tmp_path: Path, mp) -> list[dict]:
     repo = _git_repo(root / "repo")
     _dispatch_state(root, mp)
     docs = []
-    _readings(root, five=30.0, week=44.0, headless=True)      # near the weekly pace: `plan.max_running` is set
+    _readings(root, five=30.0, week=44.0, headless=True)      # behind the weekly pace
     docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={"mode": "plan"})))
     _readings(root, five=95.0, week=20.0)                     # over the 5 h stop: `plan.hold` is set
     docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={"mode": "plan"})))
