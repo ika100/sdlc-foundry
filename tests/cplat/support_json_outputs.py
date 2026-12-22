@@ -54,17 +54,19 @@ def _policy(repo: Path, **raw):
     return dispatch_policy.load(repo)
 
 
-def _readings(root: Path, five: float, week: float, age_min: int = 4, week_elapsed: float = 0.5, headless: bool = False) -> None:
+def _readings(root: Path, five: float | None, week: float, age_min: int = 4, week_elapsed: float = 0.5, headless: bool = False) -> None:
     """`readings.json` in the documented format; a reading `age_min` minutes old, the week `week_elapsed` through."""
     at = LOCAL_NOW - age_min * M
 
     def point(used: float, resets: dt.datetime) -> dict:
         return {"at": int(at.timestamp()), "used": used, "resets_at": int(resets.timestamp()), **({"origin": "headless"} if headless else {})}
-    five_pt, week_pt = point(five, LOCAL_NOW + 3 * H), point(week, LOCAL_NOW + 7 * D * (1 - week_elapsed))
+    five_pt, week_pt = point(five or 0.0, LOCAL_NOW + 3 * H), point(week, LOCAL_NOW + 7 * D * (1 - week_elapsed))
     usage = root / "state" / "sdlc-foundry" / "usage"
     usage.mkdir(parents=True, exist_ok=True)
-    (usage / "readings.json").write_text(json.dumps({"schema": 1, "five_hour": {"last": five_pt, "history": [five_pt]},
-                                                     "seven_day": {"last": week_pt, "history": [week_pt]}}))
+    doc = {"schema": 1, "seven_day": {"last": week_pt, "history": [week_pt]}}
+    if five is not None:                                       # None: no 5-hour reading yet (a first reading)
+        doc["five_hour"] = {"last": five_pt, "history": [five_pt]}
+    (usage / "readings.json").write_text(json.dumps(doc))
 
 
 def _limit(root: Path) -> None:
@@ -127,7 +129,9 @@ def _status_docs(tmp_path: Path, mp) -> list[dict]:
     repo = _git_repo(root / "repo")
     _dispatch_state(root, mp)
     docs = []
-    _readings(root, five=30.0, week=44.0, headless=True)      # near the weekly pace: `plan.max_running` is set
+    _readings(root, five=30.0, week=44.0, headless=True)      # behind the weekly pace
+    docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={"mode": "plan"})))
+    _readings(root, five=None, week=44.0, headless=True)      # a first reading: `plan.max_running` is set (1)
     docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={"mode": "plan"})))
     _readings(root, five=95.0, week=20.0)                     # over the 5 h stop: `plan.hold` is set
     docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={"mode": "plan"})))
@@ -158,7 +162,7 @@ def _plan_docs(tmp_path: Path, mp) -> list[dict]:
     repo = _git_repo(root / "repo")
     unavailable = [{"source": "github", "error": "gh: network unreachable"}]
     docs = []
-    _readings(root, five=30.0, week=44.0)
+    _readings(root, five=None, week=44.0)                     # a first reading: `plan.max_running` is set (1)
     plan_mode = _policy(repo, slots=2, budget={"mode": "plan"})
     docs.append(dispatch_view.plan_doc(repo, SLUG, plan_mode, _candidates(), unavailable=unavailable, roadmap_text="# Roadmap\n"))
     _readings(root, five=30.0, week=30.0, headless=True)

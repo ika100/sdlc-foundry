@@ -44,7 +44,7 @@ def test_window_stop_holds_at_the_stop_and_not_below():
 def test_weekly_bands_at_half_the_week():
     assert _pace(_fresh(10, 30)).max_running is None
     near = _pace(_fresh(10, 43))
-    assert near.hold is None and near.max_running == 1 and near.week_pace == pytest.approx(46.0)
+    assert near.hold is None and near.max_running is None and near.week_pace == pytest.approx(46.0)   # behind the pace: no cap (#1609)
     assert _pace(_fresh(10, 50)).hold == ("ahead of weekly pace", "ahead of weekly pace (50 % used, pace 46 %)")
     assert _pace(_fresh(10, 92)).hold == ("weekly target reached", "weekly target reached")
 
