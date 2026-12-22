@@ -1,7 +1,7 @@
 ---
 spec_id: 271-the-dispatcher-raises-idle-slow-and
 title: The dispatcher raises idle, slow and unanswered needs
-status: draft
+status: approved
 priority: P1
 shape: platform
 ---
@@ -59,9 +59,9 @@ What stays.
 
 ## Assumptions
 
-- **A1** Default thresholds: `remind_after` 2 h, `idle_after` 30 min, `slow_factor` 2, fallback 5 h, at most 3 reminders per need (affects AC-271.1, AC-271.2, AC-271.4).
+- **A1** Default thresholds: `remind_after` 2 h, `idle_after` 30 min, `slow_factor` 2, fallback 5 h, at most 3 reminders per need (affects AC-271.1, AC-271.2, AC-271.4) (decided by the person 2026-12-22).
 - **A2** The slow baseline is the median of the last 10 finished units of the same kind (`ship`/`fix`) and mode in this repo, read from the dispatcher's own state, so it needs no run store (other option: from `cplat platform runs`; affects AC-271.4).
-- **A3** Reminders go to GitHub as well for a `platform` repo, because desktop alone reached nobody overnight (other option: same channels as the first notice; affects AC-271.6).
+- **A3** Reminders go to GitHub as well for a `platform` repo, because desktop alone reached nobody overnight (other option: same channels as the first notice; affects AC-271.6) (decided by the person 2026-12-22).
 - **A4** Quiet hours delay reminders and `idle`/`slow` notices to the end of the quiet window, never drop them (affects AC-271.1, AC-271.2, AC-271.4).
 - **A5** The watchdog runs as part of each dispatcher cycle; no new process (affects all).
 
@@ -79,3 +79,4 @@ None.
 
 - 2026-12-22 created
 - 2026-12-22 priority P1 proposed: P1: normal bug or feature
+- 2026-12-22 approved
