@@ -22,7 +22,7 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 | `lint-fix` | `ruff check --fix` + `ruff format` |
 | `typecheck` | `mypy .` |
 | `quality` | `lint` then `typecheck` — the gate CI runs |
-| `audit` | `pip-audit` on `uv.lock` |
+| `audit` | `pip-audit` on `uv.lock`; ids accepted in `.trivyignore.yaml` (reason, expiry at most 30 days ahead) pass and are printed |
 | `secrets-scan` | `detect-secrets-hook` against `.secrets.baseline.json` |
 | `bandit` | `bandit -q` on `src/` and each workspace member's `src/`; fails when there is none |
 | `security` | `audit` + `secrets-scan` + `bandit` |
