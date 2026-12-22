@@ -1,7 +1,7 @@
 ---
 spec_id: 266-a-pr-that-conflicts-with-main-goes-back
 title: A PR that conflicts with main goes back to re-plan
-status: approved
+status: done
 priority: P1
 shape: platform
 explored: true
@@ -61,6 +61,9 @@ What stays.
 - **A7** Every ship run goes back to the build on such a conflict, attended or unattended, because both use the same land (other option: only dispatcher and headless runs; affects AC-266.1).
 - **A8** Any answer to a stop of this kind sends the unit back to the build; the answer text is recorded but does not choose another route (other option: only an answer with a keyword such as `replan` does; affects AC-266.6).
 - **A9** A conflicting path that no task lists in its `files` reopens the task whose commits last changed that path on the feature branch; with no such task the re-plan is a BLOCKER (other option: always a BLOCKER; affects AC-266.2, AC-266.4).
+- Decided by the user (2026-12-22, stop of spec-266.1): PR 1592 has red cplat test shards 2,3,4 and red ci-success; cplat component ship land never reported RED (gh network errors during wait) and tried to merge, failing with the --admin hint; shard logs need fetching and the fix on the feature branch Answer: "Yes, go ahead: fetch the logs of the red cplat test shards 2, 3 and 4 of PR 1592, fix the failures on feature/266 (never merge with --admin, never on red), push, and wait for green CI with cplat pr wait before landing."
+- Decided by the user (2026-12-22, stop of spec-266.1): PR 1592 has red cplat test shards 2,3,4 and red ci-success; cplat component ship land never reported RED (gh network errors during wait) and tried to merge, failing with the --admin hint; shard logs need fetching and the fix on the feature branch Answer: "Fixed: the land_merge unit test repos had no git identity, so git merge failed on CI runners (empty ident name). Fixture now sets a repo-local identity (commit pushed). Wait for CI on #1592 and land; on a red check, report it."
+- Decided by the user (2026-12-22, stop of spec-266.2): May the feature branch merge origin/main (or rebase) and resolve the conflicts, then land again? Answer: "Merged origin/main into the branch (55e33ab9). The only conflict was the generated docs/backlog.md, regenerated with cplat spec index; spec check is green. Pushed. Wait for CI on #1592 and land; on a red check, report it."
 
 ## Notes for the architect
 
@@ -78,3 +81,8 @@ None.
 - 2026-12-21 created
 - 2026-12-21 priority P1 proposed: P1: normal bug or feature
 - 2026-12-21 approved
+- 2026-12-22 building
+- 2026-12-22 done
+- 2026-12-22 answer to the stop of spec-266.1 approved by the user: "Yes, go ahead: fetch the logs of the red cplat test shards 2, 3 and 4 of PR 1592, fix the failures on feature/266 (never merge with --admin, never on red), push, and wait for green CI with cplat pr wait before landing."
+- 2026-12-22 answer to the stop of spec-266.1 approved by the user: "Fixed: the land_merge unit test repos had no git identity, so git merge failed on CI runners (empty ident name). Fixture now sets a repo-local identity (commit pushed). Wait for CI on #1592 and land; on a red check, report it."
+- 2026-12-22 answer to the stop of spec-266.2 approved by the user: "Merged origin/main into the branch (55e33ab9). The only conflict was the generated docs/backlog.md, regenerated with cplat spec index; spec check is green. Pushed. Wait for CI on #1592 and land; on a red check, report it."

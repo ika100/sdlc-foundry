@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from land184_world import (assert_landed_by_a_signed_merge_of_main, assert_stopped_clean, conflicts, git, land, make_world, merged_head,
+from land184_world import (assert_landed_by_a_signed_merge_of_main, assert_stops_or_goes_back, conflicts, git, land, make_world, merged_head,
                            on_branch, on_main, seed, show)
 from rules_support import R1, R2, e, entries_text, prompt_text, register_text
 from test_runs import clock, mem, store, stored  # noqa: F401  (fixtures)
@@ -108,10 +108,8 @@ def test_a_conflict_in_the_header_of_a_register_file_stops_the_land_ac_184_7(tmp
     on_main(world, {YML: text.replace("demo prompt", "demo prompt, main")})
     assert conflicts(world)
     tip, head = git(world.repo, "rev-parse", "HEAD"), world.pr_head()
-    rc, out, err = land(world, entry, capsys)
-    assert rc == 1
-    assert_stopped_clean(world, tip, head, err)
-    assert f"{YML} outside its id-keyed entries" in err
+    res = land(world, entry, capsys)
+    assert_stops_or_goes_back(world, entry, res, tip, head, f"{YML} outside its id-keyed entries", YML)
 
 
 @pytest.mark.parametrize("entry", ENTRIES)
@@ -121,10 +119,8 @@ def test_an_entry_both_sides_changed_differently_stops_the_land_ac_184_7(world, 
     on_main(world, {YML: text.replace("Always run the tests first", "Always run the tests first, on main")})
     assert conflicts(world)
     tip, head = git(world.repo, "rev-parse", "HEAD"), world.pr_head()
-    rc, out, err = land(world, entry, capsys)
-    assert rc == 1
-    assert_stopped_clean(world, tip, head, err)
-    assert "R1" in err
+    res = land(world, entry, capsys)
+    assert_stops_or_goes_back(world, entry, res, tip, head, "R1", YML)
 
 
 @pytest.mark.parametrize("entry", ENTRIES)
@@ -134,10 +130,8 @@ def test_a_conflict_in_the_baseline_of_register_yml_stops_the_land_ac_184_7(worl
     on_main(world, {REGISTER: text.replace("10000000", "10000002")})
     assert conflicts(world)
     tip, head = git(world.repo, "rev-parse", "HEAD"), world.pr_head()
-    rc, out, err = land(world, entry, capsys)
-    assert rc == 1
-    assert_stopped_clean(world, tip, head, err)
-    assert REGISTER in err
+    res = land(world, entry, capsys)
+    assert_stops_or_goes_back(world, entry, res, tip, head, REGISTER, REGISTER)
 
 
 @pytest.mark.parametrize("entry", ENTRIES)
@@ -147,10 +141,8 @@ def test_a_conflict_in_another_file_as_well_stops_the_land_ac_184_7(world, capsy
     on_main(world, {"f.txt": "one\nmain line\nthree\n"})
     assert conflicts(world)
     tip, head = git(world.repo, "rev-parse", "HEAD"), world.pr_head()
-    rc, out, err = land(world, entry, capsys)
-    assert rc == 1
-    assert_stopped_clean(world, tip, head, err)
-    assert "f.txt" in err
+    res = land(world, entry, capsys)
+    assert_stops_or_goes_back(world, entry, res, tip, head, "f.txt", "f.txt")
 
 
 @pytest.mark.parametrize("entry", ENTRIES)
@@ -188,7 +180,6 @@ def test_a_result_the_rules_check_refuses_stops_the_land_naming_its_first_failur
     main_adds(world)
     assert conflicts(world)
     tip, head = git(world.repo, "rev-parse", "HEAD"), world.pr_head()
-    rc, out, err = land(world, entry, capsys)
-    assert rc == 1
-    assert_stopped_clean(world, tip, head, err)
-    assert "stale-entry" in err or "matches no rule sentence" in err
+    res = land(world, entry, capsys)
+    assert_stops_or_goes_back(world, entry, res, tip, head, "stale-entry" if "stale-entry" in res[2] else "matches no rule sentence",
+                              "docs/rules/")

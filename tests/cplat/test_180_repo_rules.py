@@ -4,9 +4,28 @@ import json
 import re
 import subprocess
 
+import pytest
+
 import cplat
+import rulescheck
 import spec
 from conftest import ROOT
+
+
+@pytest.fixture(scope="module", autouse=True)
+def one_rules_check_per_repo():
+    """The repo does not change while these tests run: the three `platform rules check` runs (text and JSON) share one scan."""
+    real, seen = rulescheck.check, {}
+
+    def once(root, only=None):
+        key = (str(root), tuple(only or ()))
+        if key not in seen:
+            seen[key] = real(root, only)
+        return seen[key]
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(rulescheck, "check", once)
+        yield
 
 
 def run(capsys, *argv):

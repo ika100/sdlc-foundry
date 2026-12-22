@@ -18,6 +18,8 @@ from pathlib import Path
 
 import dispatch_state as ds
 import dispatch_units as du
+import land_replan
+import ship
 import spec as specmod
 import spec_pr
 from core import PlatformError
@@ -26,8 +28,8 @@ MARK = "<!-- cplat-dispatch-answer -->"
 SPEC_FILE = "docs/specs/{id}/spec.md"
 
 
-def _stop_state(worktree: Path) -> dict | None:
-    """The ship state of the stopped run: the live one, else the newest archive (the glob `ship.revive_escalated` uses)."""
+def _stop_found(worktree: Path) -> tuple[Path, dict] | None:
+    """The ship state file of the stopped run and its document: the live one, else the newest archive (the glob `ship.revive_escalated` uses)."""
     gd = ds.unit_git_dir(worktree)
     files = [gd / "cplat-ship.json", *reversed(sorted(gd.glob("cplat-ship-*-[0-9]*.json")))]
     for f in files:
@@ -36,8 +38,33 @@ def _stop_state(worktree: Path) -> dict | None:
         except (OSError, ValueError):
             continue
         if isinstance(doc, dict):
-            return doc
+            return f, doc
     return None
+
+
+def _stop_state(worktree: Path) -> dict | None:
+    found = _stop_found(worktree)
+    return found[1] if found else None
+
+
+def _land_conflict(worktree: Path, state: dict | None, reason: str = "") -> bool:
+    """AC-266.6: the stop is a land conflict, judged from facts (phase, the recorded land re-plan, the reason, GitHub's `mergeable`)."""
+    if not state or state.get("phase") != "land":
+        return False
+    out = du.gh(["pr", "view", str(state["pr"]), "--json", "mergeable"], cwd=worktree) if state.get("pr") else None
+    try:
+        mergeable = json.loads(out).get("mergeable") if out else None
+    except (ValueError, AttributeError):
+        mergeable = None
+    return land_replan.is_land_stop({**state, "escalated": reason or state.get("escalated")}, mergeable)
+
+
+def _send_back_to_build(worktree: Path, spec_id: str, state: dict) -> None:
+    """Move the stopped ship state back to the build with a fresh land re-plan (the live file, revived from its archive if need be)."""
+    if not ship.state_path(worktree).is_file():
+        ship.revive_escalated(worktree, spec_id)
+    live = ship.load_state(worktree) or state
+    ship.save_state(worktree, land_replan.reopen_stop(live))
 
 
 def _questions(unit: dict, state: dict | None) -> list[str]:
@@ -149,8 +176,13 @@ def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, st
         ds.resume_item(slug, key)
         _remove_label(repo, du._open_issues(repo, du._issues_of(unit)))
         ds.drop_held(slug, {key, *(f"#{i}" for i in du._issues_of(unit))})
-        phase = (state or {}).get("phase") or "the start"
-        out.append(f"answered: spec {n}; it goes on from {phase}")
+        said = str((ds.read_result(worktree) or {}).get("result") or "")     # what the stopped session reported, when the state holds no text
+        if _land_conflict(worktree, state, f"{unit.get('reason') or ''} {said}"):
+            _send_back_to_build(worktree, spec_id, state)
+            out.append(f"answered: spec {n}; it goes on from build (re-plan after a land conflict)")
+        else:
+            phase = (state or {}).get("phase") or "the start"
+            out.append(f"answered: spec {n}; it goes on from {phase}")
     else:
         out.append(f"answered {len(answers)} of {len(qs)}: spec {n} waits for the other answers")
     out.append(f"Undo: git -C {worktree} revert --no-edit {sha}")

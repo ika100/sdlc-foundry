@@ -37,11 +37,12 @@ if [ -n "$clusters" ]; then
     echo "ERROR: name the cluster to bootstrap: devbox run bootstrap <cluster> (clusters: ${cluster_list})" >&2
     exit 1
   fi
-  if ! echo "$clusters" | grep -qxF -- "$want"; then
+  # a here-string, not a pipe: under pipefail `grep -q` closing the pipe early can fail the writer (SIGPIPE), a rare false "unknown cluster"
+  if ! grep -qxF -- "$want" <<<"$clusters"; then
     echo "ERROR: unknown cluster '${want}' (clusters: ${cluster_list})" >&2
     exit 1
   fi
-  first=$(echo "$clusters" | head -1)
+  first=${clusters%%$'\n'*}
 else
   want="${want:-$repo_cluster}"
   if [ "$want" != "$repo_cluster" ]; then
