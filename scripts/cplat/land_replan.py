@@ -40,7 +40,10 @@ class LandStop(Exception):
 
 def current(repo: Path) -> dict | None:
     """The ship state's `land_replan`, or None."""
-    st = ship.load_state(repo)
+    try:
+        st = ship.load_state(repo)
+    except PlatformError:  # not a git repository: no ship state
+        return None
     lr = (st or {}).get(KEY)
     return lr if isinstance(lr, dict) and lr else None
 

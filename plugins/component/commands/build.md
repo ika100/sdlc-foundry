@@ -84,7 +84,7 @@ Merge exit 3, a task in `replans[]` or a `land re-plan: pending` line of `cplat 
 
 ### 2.6 Under load
 
-Run the line `cplat component build tests <id> --load` prints (`cplat quiet test-fast --repeat 3 -- …`); `none: …` → skip, say so. Exit 1 → failing tests to a coder as in 2.5. Exit 3 → `${CLAUDE_PLUGIN_ROOT}/references/build-load-run.md`.
+Run the line `cplat component build tests <id> --load` prints (`cplat quiet test-fast --repeat 3 -- …`); `none: …` → skip, say so. Exit 1 → failing tests to a coder as in 2.5. Exit 3 → `${CLAUDE_PLUGIN_ROOT}/references/build-load-run.md` (the tester fixes the harness; 2 rounds, then escalate).
 
 ## Phase 3 — QA: one CI gate, agents only where it is red
 
@@ -92,7 +92,7 @@ Run the line `cplat component build tests <id> --load` prints (`cplat quiet test
 2. **Red** → `cplat validate final --check <name> failed` per failed check, then spawn only the agent that owns the red gate, with `<project-map>`, `<touched-files>` and the summary and log path `cplat quiet` printed (log if not enough), so that no green gate is touched:
    - lint or type → **quality** (`agents.quality`), lint/type fixes only;
    - tests → the **coder** of the task whose files are involved (acceptance tests stay fixed; `cplat platform runs agent fix-round ci --task <task>`);
-   - security → read `${CLAUDE_PLUGIN_ROOT}/references/build-security-red.md` and follow it. A red gate after a bump never goes to a coder, because a dependency is at fault.
+   - security → `cplat deps patch` first, then read `${CLAUDE_PLUGIN_ROOT}/references/build-security-red.md` and follow it (exit 0 → step 3; exit 3 → its `ESCALATE` reason with `--cause <CAUSE>`: `cplat component ship escalate` in a ship, else `cplat platform runs end --outcome escalated`; exit 4 → **security**). A red gate after a bump never goes to a coder, because a dependency is at fault.
 
    Between fix rounds: `cplat validate run`, `cplat quiet ci`; 2 rounds at most, then escalate. After a red round follow `${CLAUDE_PLUGIN_ROOT}/references/build-red-rounds.md`. `cplat quiet ci` stays red → `cplat platform runs gate security failed`.
 3. **Green** → agents only where needed: **tester** (`agents.tester`) so that every new internal has a unit test; **security** so that a changed Dockerfile is built and scanned.
@@ -115,7 +115,7 @@ Run the line `cplat component build tests <id> --load` prints (`cplat quiet test
 
 ## Phase 7 — Pull request
 
-`cplat platform runs phase build:pr`; follow `${CLAUDE_PLUGIN_ROOT}/references/build-pr.md`: `.pr-body.md`, `cplat pr open --spec <spec_id>` ("How this was built"), Final Report. End with the hand-over: `cplat next --json`, follow its `how`, so that the person goes on by choosing.
+`cplat platform runs phase build:pr`; follow `${CLAUDE_PLUGIN_ROOT}/references/build-pr.md`: `.pr-body.md`, `cplat pr open --spec <spec_id>` ("How this was built"), Final Report. `cplat` puts a Summary first in the body, not the orchestrator. End with the hand-over: `cplat next --json`, follow its `how`, so that the person goes on by choosing.
 
 ## Rules
 
