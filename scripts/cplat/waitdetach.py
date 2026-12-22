@@ -1,5 +1,6 @@
 """Detached waits (spec 202, AC-202.3): under `cplat headless` a `cplat` wait runs in its own process group, so it outlives
-the session that started it (`claude -p` ends its shells when it exits), and records its exit code and last lines.
+the session that started it (`claude -p` ends its shells when it exits), and records its exit code and last lines. The caller
+leaves after FRONT_SECONDS (#1516) with a `TIMEOUT:` line; the next call with the same argv follows the child or prints its result.
 
 Files, in `<git dir>/cplat-waits/detached/`: `<id>.json` (the record, written by the calling process), `<id>.log` (the child's
 stdout and stderr) and `<id>.result.json` (written by the child when it ends). `cplat waits handover` reports them to the
@@ -28,6 +29,10 @@ import detached
 DIR = ("cplat-waits", "detached")
 TAIL_LINES = 20
 STREAM_POLL = 0.2
+FRONT_SECONDS = 540.0   # #1516: the caller leaves before Claude Code's 10-minute Bash limit, which moves it to the background
+                        # and kills its process tree (the detached child too) 10 minutes later; seam: tests lower it
+pause = time.sleep      # seam: tests replace it
+LEFT = "left"           # `<id>.left`: the caller left while the child ran; the next call with the same argv gets its result
 
 # argv after `cplat`, prefix match; `system ship next` only with `--wait` (see `wanted`)
 WAIT_COMMANDS: tuple[tuple[str, ...], ...] = (
@@ -230,9 +235,13 @@ def finish_child(ident: str, code: int, argv: list[str] | None = None) -> None:
         tmp.replace(d / f"{ident}.result.json")
 
 
-def _stream(d: Path, ident: str, gone: Callable[[], bool], command: str) -> int:
+def _stream(d: Path, ident: str, gone: Callable[[], bool], command: str, pid: int | None = None) -> int:
+    """Print the child's log as it grows; its exit code once it ends. After FRONT_SECONDS the caller leaves instead (exit 2,
+    `TIMEOUT:`): the child runs on, the next call with the same argv follows it or prints its result, and `cplat headless`
+    tells the next session."""
     log = d / f"{ident}.log"
     offset = 0
+    deadline = time.monotonic() + FRONT_SECONDS
     while True:
         dead = gone()                      # looked at before the drain: a result is written before the process ends
         with contextlib.suppress(OSError):
@@ -249,7 +258,22 @@ def _stream(d: Path, ident: str, gone: Callable[[], bool], command: str) -> int:
         if dead:
             print(f"wait {command} ended without a result")
             return 1
-        time.sleep(STREAM_POLL)
+        if time.monotonic() >= deadline:
+            with contextlib.suppress(OSError):
+                (d / f"{ident}.{LEFT}").write_text("")
+            where = f" (pid {pid})" if pid else ""
+            print(f"TIMEOUT: {command} still runs detached{where} after {round(FRONT_SECONDS / 60)} min; run the same command "
+                  "again to follow it and get its result, or stop: the next session is told its result", flush=True)
+            return 2
+        pause(STREAM_POLL)
+
+
+def _left_result(d: Path, cwd: Path, key: str) -> str | None:
+    """The id of an ended child with argv `key` whose caller left before its end and whose result nobody printed yet."""
+    for e in ended(cwd):
+        if e.key == key and e.result is not None and (d / f"{e.id}.{LEFT}").exists():
+            return e.id
+    return None
 
 
 def front(argv: list[str]) -> int:
@@ -257,9 +281,15 @@ def front(argv: list[str]) -> int:
     cwd = Path.cwd()
     d = folder(cwd, create=True)
     assert d is not None
+    key = key_of(argv)
     for w in alive(cwd):
-        if w.key == key_of(argv):
-            return _stream(d, w.id, lambda w=w: not _alive(w.pid), w.command)
+        if w.key == key:
+            return _stream(d, w.id, lambda w=w: not _alive(w.pid), w.command, w.pid)
+    if done := _left_result(d, cwd, key):           # the caller left before the end: print the result instead of a second run
+        code = _stream(d, done, lambda: True, command_of(argv))
+        for f in d.glob(f"{done}.*"):
+            f.unlink(missing_ok=True)
+        return code
     ident = uuid.uuid4().hex[:8]
     command = command_of(argv)
     log = d / f"{ident}.log"
@@ -272,7 +302,7 @@ def front(argv: list[str]) -> int:
     tmp.write_text(json.dumps({"id": ident, "pid": proc.pid, "command": command, "key": key_of(argv), "session": session,
                                "log": str(log), "started_at": dt.datetime.now().isoformat(timespec="seconds")}))
     tmp.replace(d / f"{ident}.json")
-    return _stream(d, ident, lambda: proc.poll() is not None, command)
+    return _stream(d, ident, lambda: proc.poll() is not None, command, proc.pid)
 
 
 def handover_lines(repo: Path) -> list[str]:

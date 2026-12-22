@@ -70,7 +70,9 @@ def test_a_call_safe_to_repeat_runs_again_after_a_reset_or_5xx_ac_148_1(scripted
     assert core.run(cmd).returncode == 0 and len(scripted.calls) == 2
 
 
-@pytest.mark.parametrize("cmd", [["gh", "pr", "merge", "5"], ["gh", "pr", "create", "--title", "t"], ["gh", "issue", "comment", "3"],
+# `gh pr create` is no longer among them: it runs again after it looked up the PR a refused try may have made (journey 50,
+# tests/cplat/test_pr_create_retry.py)
+@pytest.mark.parametrize("cmd", [["gh", "pr", "merge", "5"], ["gh", "issue", "comment", "3"],
                                  ["gh", "api", "-X", "POST", "repos/acme/x/issues"], ["gh", "api", "repos/acme/x/issues", "-f", "t=x"]])
 @pytest.mark.parametrize("stderr", [RESET, HTTP_502])
 def test_a_write_that_may_have_reached_github_fails_at_once_ac_148_1(scripted, cmd, stderr):  # AC-148.1
@@ -189,7 +191,7 @@ def resolving(monkeypatch):
 
 def test_resume_publishes_a_local_repo_that_never_reached_github_ac_148_3(tmp_path, monkeypatch, resolving):  # AC-148.3
     out = tmp_path / "out"
-    _local_repo(out, "shop-gitops", "gitops-app")
+    _local_repo(out, "shop-gitops", "system")
     monkeypatch.setattr(newapp, "_published", lambda slug: False)
     req = newapp.resolve([_manifest(tmp_path), "--org", "acme", "--dir", str(out), "--resume"])
     gitops = req["entries"][0]
@@ -199,7 +201,7 @@ def test_resume_publishes_a_local_repo_that_never_reached_github_ac_148_3(tmp_pa
 
 def test_resume_skips_a_repo_that_is_on_github_with_a_commit_ac_148_3(tmp_path, monkeypatch, resolving):  # AC-148.3
     out = tmp_path / "out"
-    _local_repo(out, "shop-gitops", "gitops-app")
+    _local_repo(out, "shop-gitops", "system")
     monkeypatch.setattr(newapp, "_published", lambda slug: True)
     req = newapp.resolve([_manifest(tmp_path), "--org", "acme", "--dir", str(out), "--resume"])
     assert req["entries"][0]["req"] is None and not req["entries"][0]["publish"]
@@ -209,10 +211,10 @@ def test_publish_only_keeps_the_bootstrap_commit_and_needs_one_ac_148_3(tmp_path
     target = tmp_path / "svc-a"
     target.mkdir()
     with pytest.raises(core.PlatformError, match="no bootstrap commit"):
-        newsvc.resolve(["svc-a", "d", "--dir", str(tmp_path), "--org", "acme", "--publish-only"])
+        newsvc.resolve(["svc-a", "d", "--dir", str(tmp_path), "--org", "acme", "--system", "acme/x-gitops", "--publish-only"])
     for args in (["init", "-q", "-b", "main"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "boot"]):
         subprocess.run(["git", *args], cwd=target, check=True)
-    req = newsvc.resolve(["svc-a", "d", "--dir", str(tmp_path), "--org", "acme", "--publish-only"])
+    req = newsvc.resolve(["svc-a", "d", "--dir", str(tmp_path), "--org", "acme", "--system", "acme/x-gitops", "--publish-only"])
     assert req["publish_only"] is True
 
 

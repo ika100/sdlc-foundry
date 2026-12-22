@@ -28,7 +28,7 @@ def test_service_ci_publishes_and_dispatches_the_full_sha(t):
 
 def test_pin_dev_accepts_both_formats_and_keeps_the_short_branch():
     """AC-078.2: both formats pass the guard; the branch name uses the first 7 characters."""
-    text = (ROOT / "templates" / "gitops-app" / ".github" / "workflows" / "pin-dev.yml").read_text()
+    text = (ROOT / "templates" / "system" / ".github" / "workflows" / "pin-dev.yml").read_text()
     assert '^sha-([0-9a-f]{40}|[0-9a-f]{7})$' in text
     assert 'branch="pin/dev-$SERVICE-${sha::7}"' in text
 

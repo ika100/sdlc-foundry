@@ -1,6 +1,6 @@
 """Spec 201 acceptance tests, the system repo: `environments.<env>.cluster` and the split form (AC-201.3, AC-201.4, AC-201.5).
 
-Contract: design.md section 1. The renderer of templates/gitops-app runs as a script in a hand-built checkout (system_fixtures);
+Contract: design.md section 1. The renderer of templates/system runs as a script in a hand-built checkout (system_fixtures);
 the model is read with `model.load_dir`."""
 import copy
 import subprocess
@@ -170,7 +170,7 @@ def test_ac_201_9_an_environment_without_a_cluster_key_has_none(tmp_path):  # AC
 
 
 def test_ac_201_3_the_cluster_template_copy_is_the_same_renderer():  # AC-201.3
-    a = (ROOT / "templates" / "gitops-app" / "scripts" / "render.py").read_bytes()
+    a = (ROOT / "templates" / "system" / "scripts" / "render.py").read_bytes()
     assert (ROOT / "templates" / "cluster-gitops" / "scripts" / "system_render.py").read_bytes() == a
     assert b"preserveResourcesOnDeletion" in a and b"resources-finalizer.argocd.argoproj.io" in a
     p = subprocess.run([sys.executable, "scripts/sync-template-copies.py", "--check"], cwd=ROOT, capture_output=True, text=True)

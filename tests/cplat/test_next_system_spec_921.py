@@ -10,7 +10,7 @@ from support_192 import spec_text
 from support_193 import BuildWorld
 
 SPEC = "001-persistent-tasks"
-SHAPE = "gitops-app"
+SHAPE = "system"
 
 
 def approved(world, status="approved"):

@@ -53,7 +53,7 @@ def test_the_old_empty_user_form_is_gone_from_the_rendered_cache_files_ac_127_1(
         assert not re.search(r"redis://:", t), k
 
 
-@pytest.mark.parametrize("path", ["templates/gitops-app/scripts/render.py", "templates/cluster-gitops/scripts/system_render.py"])
+@pytest.mark.parametrize("path", ["templates/system/scripts/render.py", "templates/cluster-gitops/scripts/system_render.py"])
 def test_both_renderer_copies_write_the_default_user_ac_127_1(path):  # AC-127.1
     text = (ROOT / path).read_text()
     assert "redis://default:{{ .password }}@" in text, path

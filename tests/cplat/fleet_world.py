@@ -73,6 +73,7 @@ class World:
             ans.write_text("\n".join(lines) + "\n")
         if not platform:
             (work / ".copier-answers.yml").unlink(missing_ok=True)
+        (work / ".platform-app.yml").unlink(missing_ok=True)       # spec 248: a repo links to a system only when `mutate` says so
         if mutate:
             mutate(work)
         subprocess.run(["git", "init", "-q", "--bare", "-b", default, str(bare)], check=True)

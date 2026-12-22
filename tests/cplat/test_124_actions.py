@@ -1,7 +1,7 @@
 """Spec 124 acceptance tests: `cplat system autonomy undo` and `approve`, and the dev rollback of `cplat instance promote`
 (AC-124.15, AC-124.16, AC-124.17).
 
-Contract: design.md "`cplat system autonomy …`" (undo, approve) and "The rollback of AC-124.15". The world is the gitops-app checkout of
+Contract: design.md "`cplat system autonomy …`" (undo, approve) and "The rollback of AC-124.15". The world is the system repo checkout of
 test_124_command; `autonomy_actions.gh` and `autonomy_actions.pr_wait` are replaced (see autonomy_support's header)."""
 import json
 import re

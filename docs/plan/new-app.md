@@ -1,7 +1,7 @@
 ---
 plan_id: new-app
 shape: none   # the platform repo itself; not a key in shapes.yml, so /component:build cannot run here, work by hand or with the generic coder
-summary: /system:new creates the gitops-app repo and all component repos from an app.yml and opens one compose PR
+summary: /system:new creates the system repo and all component repos from an app.yml and opens one compose PR
 story: STORY-033
 status: implemented   # t1-t5 done on branch feature/new-app
 tasks:
@@ -39,11 +39,11 @@ Implements [STORY-033](../backlog.md). Design follows the existing conventions: 
 ## Design decisions
 
 1. **Reuse, do not reimplement.** `newapp.py` builds argv lists and calls `newsvc.resolve` / `newsvc.execute` for every repo and `compose.main([... "add", ... "--pr"])` for the wiring. Rendering, bootstrap commit, topic rules, `.platform-app.yml` and plugin enablement therefore stay identical to `/component:new`. The only new logic is the manifest, the order, the pre-flight and the failure handling.
-2. **Manifest is YAML, strict.** Unknown keys are errors (typos should not be silently ignored). The `app` value is both the gitops-app repo name and the `--app <org>/<app>` link, which matches `docs/USER-JOURNEY.md` (`<you>/taskboard`). The end-to-end scenario's `taskboard-app` name is changed to `taskboard` in t5 so the docs agree.
-3. **Order is computed, not trusted.** gitops-app, then library shapes, then deployable services, then web (key: `shapes.yml` `library` flag, then shape id order `service-python`, `service-java`, `service-go`, `web-nextjs`). This resolves scenario question Q1.
+2. **Manifest is YAML, strict.** Unknown keys are errors (typos should not be silently ignored). The `app` value is both the system repo name and the `--app <org>/<app>` link, which matches `docs/USER-JOURNEY.md` (`<you>/taskboard`). The end-to-end scenario's `taskboard-app` name is changed to `taskboard` in t5 so the docs agree.
+3. **Order is computed, not trusted.** system repo, then library shapes, then deployable services, then web (key: `shapes.yml` `library` flag, then shape id order `service-python`, `service-java`, `service-go`, `web-nextjs`). This resolves scenario question Q1.
 4. **Pre-flight is all-or-nothing and runs for `--dry-run` too**, so a dry run is a trustworthy prediction. `gh repo view` is read-only. Without `gh`, pre-flight skips the remote checks and the run degrades like `new-service` (local render, printed commands).
 5. **Failure model: stop, report, resume.** No rollback (deleting repos needs `delete_repo` and is destructive). The report lists created repos with their undo commands. `--resume` treats an existing local directory whose `.copier-answers.yml` matches the manifest's shape, and an existing GitHub repo, as done and continues.
-6. **One compose PR.** `compose add <svc...> --pr` run inside the new gitops-app directory (`--repo-dir`). Compose already verifies the `deployable-service` topic, so the ordering (topics set during creation) is a hard requirement.
+6. **One compose PR.** `compose add <svc...> --pr` run inside the new system repo directory (`--repo-dir`). Compose already verifies the `deployable-service` topic, so the ordering (topics set during creation) is a hard requirement.
 7. **Out of scope:** interactive mode, `compose` options per component (`--expose`, env wiring; use `/component:add` afterwards, the next steps say so), `shapes`.
 
 ## t1 — Manifest loading, validation, ordering and dry-run preview
@@ -55,7 +55,7 @@ Implements [STORY-033](../backlog.md). Design follows the existing conventions: 
 - Register `"new-app": "newapp"` in `COMMANDS` and add a usage line to the module docstring in `cplat.py`.
 - `load_manifest(path) -> dict`: `yaml.safe_load`, check keys (`app`, `org`, `visibility`, `components` required/optional as in the story), reuse `newsvc.NAME_RE`, reject duplicates and a component equal to `app`.
 - For each component build the argv for `newsvc.resolve` (`[name, *description words, "--type", shape, "--app", f"{org}/{app}" if deployable, "--org", org, "--dir", dir, ...--data k=v]`) and call it; its `PlatformError`s carry the right hints (unknown shape, unknown option, non-empty directory). Prefix the component name in the error so the user finds the line.
-- Reject `shape: gitops-app` in `components`. The app repo is resolved the same way with `--gitops` and no `--app`.
+- Reject `shape: system` in `components`. The app repo is resolved the same way with `--gitops` and no `--app`.
 - Remote check: for every repo `gh repo view <org>/<name>` must fail with "not found"; reuse `core.has_gh()`.
 - `order(components)` as in decision 3.
 - `plan(req) -> Report`: one `will_do` line per repo (reusing `newsvc.plan` lines, numbered), then `[outward] open one compose PR adding: …`.
@@ -82,8 +82,8 @@ Implements [STORY-033](../backlog.md). Design follows the existing conventions: 
 **Goal:** cover the story's acceptance criteria without network or Docker, in the style of `test_newsvc.py` (real local render with `--no-github` / `--skip-tasks`) and `test_gitops.py` (fake `gh`, real `compose`).
 
 **Implementation notes:**
-- Validation: parametrized bad manifests, one assertion on the message and hint each (unknown key, bad name, duplicate, shape `gitops-app` in components, unknown shape, unknown `data` key, existing directory, existing remote repo).
-- Ordering: shuffled input gives gitops-app → library → services → web.
+- Validation: parametrized bad manifests, one assertion on the message and hint each (unknown key, bad name, duplicate, shape `system` in components, unknown shape, unknown `data` key, existing directory, existing remote repo).
+- Ordering: shuffled input gives system repo → library → services → web.
 - Dry-run creates nothing (directory listing before/after).
 - Execute: local render of the repos; assert `.platform-app.yml` on services and not on the library; compose called once with the right services.
 - Failure and resume: monkeypatch `newsvc.execute` to raise on the third call; assert the report and that `--resume` skips the first two.

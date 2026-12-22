@@ -24,7 +24,7 @@ from resources_fixtures import comp, db, platform_render_module, system
 from system_fixtures import ROOT, mod, write_system
 
 DEV = {"to": "backups"}
-T = ROOT / "templates" / "gitops-app"
+T = ROOT / "templates" / "system"
 CTX = "k3d-shop-local"
 
 

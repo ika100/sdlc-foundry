@@ -30,11 +30,11 @@ def test_template_seeds_plan_dir_and_the_spec_first_rule(shape):
     assert (t / "docs" / "plan").is_dir()
     text = claude_md(shape)
     assert "### Spec first" in text
-    assert ("/system:spec <description>" if shape == "gitops-app" else "/component:spec <description>") in text
+    assert ("/system:spec <description>" if shape == "system" else "/component:spec <description>") in text
     assert "plan-feature" not in text and "build-feature --" not in text
 
 
-@pytest.mark.parametrize("shape", [i for i in IDS if i != "gitops-app"])
+@pytest.mark.parametrize("shape", [i for i in IDS if i != "system"])
 def test_service_like_templates_seed_the_generated_spec_index(shape, tmp_path):
     import spec
     backlog = (template(shape) / "docs" / "backlog.md").read_text()
@@ -44,17 +44,17 @@ def test_service_like_templates_seed_the_generated_spec_index(shape, tmp_path):
     assert spec.write_index(tmp_path).read_text() == backlog  # the seed is exactly what `cplat spec index` writes
 
 
-@pytest.mark.parametrize("shape", [i for i in IDS if i != "gitops-app"])
+@pytest.mark.parametrize("shape", [i for i in IDS if i != "system"])
 def test_templates_never_overwrite_the_project_spec(shape):
     cfg = yaml.safe_load((template(shape) / "copier.yml").read_text())
     assert "docs/backlog.md" in cfg["_skip_if_exists"] and "docs/plan/**" in cfg["_skip_if_exists"]
 
 
 def test_gitops_app_keeps_plans_project_owned():
-    assert "docs/plan/**" in yaml.safe_load((template("gitops-app") / "copier.yml").read_text())["_skip_if_exists"]
+    assert "docs/plan/**" in yaml.safe_load((template("system") / "copier.yml").read_text())["_skip_if_exists"]
 
 
-@pytest.mark.parametrize("shape", [i for i in IDS if i != "gitops-app"])
+@pytest.mark.parametrize("shape", [i for i in IDS if i != "system"])
 def test_bootstrap_leads_with_the_plan_not_a_bare_build(shape):
     steps = newsvc._next_steps({"name": "x-svc", "shape": shape, "description": "Task API"})
     order = [next(i for i, s in enumerate(steps) if s.startswith(p)) for p in ('/component:spec "Task API"', "/component:plan <NNN>", "/component:build <NNN>")]
@@ -63,7 +63,7 @@ def test_bootstrap_leads_with_the_plan_not_a_bare_build(shape):
 
 
 def test_gitops_bootstrap_points_to_the_product_plan():
-    steps = newsvc._next_steps({"name": "shop", "shape": "gitops-app", "description": "Shop"})
+    steps = newsvc._next_steps({"name": "shop", "shape": "system", "description": "Shop"})
     assert any(s.startswith('/component:spec "') and '/system:spec "' in s for s in steps)   # spec 140: the route by scope
 
 
@@ -113,8 +113,8 @@ def _as_rendered(shape_id, rel):
 
 @pytest.mark.parametrize("rel", SPEC_FILES)
 def test_every_template_ships_the_same_spec_files(rel):
-    # the gitops-app's README names the system commands (/system:spec), the others the component commands
-    copies = {_as_rendered(s, rel) for s in IDS if not (rel == "docs/specs/README.md" and s == "gitops-app")}
+    # the system repo's README names the system commands (/system:spec), the others the component commands
+    copies = {_as_rendered(s, rel) for s in IDS if not (rel == "docs/specs/README.md" and s == "system")}
     assert len(copies) == 1, f"{rel} differs between templates"
     text = copies.pop()
     assert "{%" not in text and "{#" not in text
@@ -295,7 +295,7 @@ def test_the_shape_contract_requires_a_project_owned_readme(tmp_path, monkeypatc
 
 # ---------------- spec 062: dev runs every merged build ----------------
 
-DEPLOYABLE = [s["id"] for s in SHAPES if s.get("deployable") and s["id"] != "gitops-app"]
+DEPLOYABLE = [s["id"] for s in SHAPES if s.get("deployable") and s["id"] != "system"]
 
 
 @pytest.mark.parametrize("shape", DEPLOYABLE)

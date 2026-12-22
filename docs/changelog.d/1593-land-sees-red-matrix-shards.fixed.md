@@ -1,0 +1,2 @@
+**`cplat pr wait` and `ship land` see the red shards of a matrix a later run skipped (#1593).** After a title or label change the new run reports its skipped matrix once, under the unexpanded name (`tests (shard ${{ matrix.shard }}/4)`), and the red shard checks of the full run were not read: the wait reported no failure and tried to merge. The expanded checks of the older run now stand in for the skipped matrix, so a red shard ends the wait as RED and nothing is merged.
+Caused by: #1474

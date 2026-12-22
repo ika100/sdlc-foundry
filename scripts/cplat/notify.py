@@ -533,7 +533,7 @@ def build_parser() -> argparse.ArgumentParser:
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--once", action="store_true", help="one pass, then exit (default)")
     mode.add_argument("--loop", action="store_true", help=f"repeat every {INTERVAL} seconds")
-    p.add_argument("--repo-dir", default=".", metavar="DIR", help="a gitops-app clone (default .)")
+    p.add_argument("--repo-dir", default=".", metavar="DIR", help="a system repo clone (default .)")
     return p
 
 

@@ -1,5 +1,5 @@
 ---
-description: "Create a component repo from its template plus a private GitHub repo. Usage: /component:new <name> <description> [--type service|website|library] [--lang python|java|go|typescript|csharp] [--system OWNER/REPO] [--public] [--data k=v]"
+description: "Create a component repo from its template plus a private GitHub repo. Usage: /component:new <name> <description> [--type service|website|library] [--lang python|java|go|typescript|csharp] --system OWNER/REPO [--public] [--data k=v]"
 ---
 
 Create a repo with the platform script (all logic and tests live in `scripts/cplat`). **Request:** $ARGUMENTS
@@ -14,7 +14,7 @@ cplat component new <ARGS>
 
 Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered.
 
-Without `--type` and `--lang` the component is a `service` in `python`; an invalid pair fails and lists the valid ones (show them). `--system OWNER/REPO` links the repo to its system's gitops repo and creates it under OWNER (or the owner `--org` names). The 4.x flags (`--web`, `--gitops`, `--library`, `--type <shape id>`, `--app`) fail naming their replacement: show that line and use it.
+Without `--type` and `--lang` the component is a `service` in `python`; an invalid pair fails and lists the valid ones (show them). `--system OWNER/REPO` is required for every type, a library too: it names the system repo and creates the repo under OWNER (or `--org`). Without it, it fails naming `/system:new`. It opens one PR in the system repo and shows its URL; if that PR fails, the printed `/component:add` line finishes the step. The 4.x flags (`--web`, `--gitops`, `--library`, `--type <shape id>`, `--app`) fail naming their replacement: show that line and use it.
 
 With `--ref <tag>`, prefix every call with `CPLAT_REF=<tag>` so the templates come from that release.
 

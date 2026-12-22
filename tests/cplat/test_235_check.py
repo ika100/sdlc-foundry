@@ -114,7 +114,7 @@ def test_the_holder_defaults_to_github_repository(w):  # AC-235.1
 def test_the_registry_texts_are_the_contract(w):  # AC-235.1
     t = s.tokens()
     holder = HOLDER
-    assert t.needs("GITOPS_TOKEN", holder) == "create a fine-grained token with Contents read and write on the gitops-app repo"
+    assert t.needs("GITOPS_TOKEN", holder) == "create a fine-grained token with Contents read and write on the system repo"
     assert t.needs("SERVICE_REPOS_READ_TOKEN", holder) == "create a fine-grained token with Contents: read on every component repo in system.yaml"
     assert t.needs("ALERTS_TOKEN", holder) == "create a fine-grained token with Issues: read and write on every component repo in system.yaml"
     assert t.needs("SYSTEMS_TOKEN", holder) == "create a fine-grained token with Contents: read on every system repo in cluster.yaml"

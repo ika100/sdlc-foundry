@@ -215,7 +215,7 @@ def test_the_entry_is_started_with_the_other_repos_and_ends_the_driver_ac_216_5(
 
 def test_a_dependent_of_the_entry_does_not_start_before_the_entry_is_merged_ac_216_5(dw, monkeypatch):  # AC-216.5
     sim = Sim(dw, monkeypatch)
-    dw.started([(GITOPS, "gitops-app", [], ["AC-012.1"], False), ("shop-api", "service-python", [GITOPS], ["AC-012.1"], False)], phase="repos")
+    dw.started([(GITOPS, "system", [], ["AC-012.1"], False), ("shop-api", "service-python", [GITOPS], ["AC-012.1"], False)], phase="repos")
     assert sim.run() == 0
     assert sim.steps == [("next",), ("repo", "start", GITOPS)]
     assert appship_proc.SPAWNED == []
@@ -241,7 +241,7 @@ def test_the_entry_end_is_not_an_early_end_so_drive_starts_with_a_fresh_count_ac
     assert [s[2] for s in sim.spawned] == [1, 1] and dw.state()["driver"]["starts"] == 1
 
 
-ENTRY_DEP = [(GITOPS, "gitops-app", [], ["AC-012.1"], False), ("shop-api", "service-python", [GITOPS], ["AC-012.1"], False)]
+ENTRY_DEP = [(GITOPS, "system", [], ["AC-012.1"], False), ("shop-api", "service-python", [GITOPS], ["AC-012.1"], False)]
 
 
 @pytest.mark.parametrize("joint", [False, True])

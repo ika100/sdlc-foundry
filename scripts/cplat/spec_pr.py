@@ -12,6 +12,7 @@ import re
 import sys
 from pathlib import Path
 
+import dispatch_state
 import milestones
 import pr_rules
 import spec as specmod
@@ -142,12 +143,31 @@ def _ask_review(root: Path, number: int, owner: str | None, author: str | None) 
     return None, f"review could not be requested from {owner}"
 
 
-def publish(root: Path, spec: specmod.Spec) -> dict:
+def _push(root: Path, spec: specmod.Spec, branch: str, rec: dict | None, overlap: bool) -> None:
+    """Push the spec's branch, never forced. Beside a ship (`overlap`), push only what the spec PR may carry (spec 254)."""
+    if not overlap:
+        _git_ok(root, "push", "-u", "origin", branch)
+        return
+    git(["fetch", "-q", "origin", branch], cwd=root)
+    if rec and rec.get("head"):
+        if git(["merge-base", "--is-ancestor", str(rec["head"]), f"origin/{branch}"], cwd=root)[0] != 0:
+            _git_ok(root, "push", "origin", f"{rec['head']}:refs/heads/{branch}")
+        return
+    base = f"origin/{branch}" if git(["rev-parse", "--verify", "-q", f"origin/{branch}"], cwd=root)[0] == 0 else "origin/main"
+    _, names = git(["diff", "--name-only", f"{base}..HEAD"], cwd=root)
+    prefix = f"docs/specs/{spec.id}/"
+    if any(n and not n.startswith(prefix) for n in names.splitlines()):
+        raise PlatformError(f"{branch} holds commits outside docs/specs/{spec.id}/: the spec PR would carry them",
+                            hint="land the spec from a branch with only its spec commits")
+    _git_ok(root, "push", "-u", "origin", branch)
+
+
+def publish(root: Path, spec: specmod.Spec, *, overlap: bool = False, rec: dict | None = None) -> dict:
     """Push the spec's branch and open or update its draft PR; ask the owner for review."""
     branch = branch_of(root, spec)
     title = pr_rules.fit(f"docs(spec): {spec.id} — {spec.meta.get('title') or spec.id}")
     _commit(root, spec, title)
-    _git_ok(root, "push", "-u", "origin", branch)
+    _push(root, spec, branch, rec, overlap)
     row = find_pr(root, spec, branch)
     if row is None:
         body = f"Draft of spec {spec.id}. Holds only docs/specs/{spec.id}/.\n\n{marker(spec.id)}"
@@ -164,11 +184,51 @@ def publish(root: Path, spec: specmod.Spec) -> dict:
             "issue_comments": milestones.spec_written(root, spec, branch, url)}
 
 
-def land(root: Path, spec: specmod.Spec) -> tuple[bool, list[str]]:
+def _overlap(root: Path, spec: specmod.Spec) -> tuple[bool, dict | None]:
+    """(overlap case, land record): a record of the spec exists, or the ship's state names it before its land phase (spec 254)."""
+    import ship
+    import spec_land_bg
+    rec = spec_land_bg.load(root, spec.id)
+    try:
+        st = ship.load_state(root)
+    except PlatformError:   # not a git checkout: no ship state
+        st = None
+    return bool(rec or (st and st.get("spec") == spec.id and st.get("phase") in ("plan", "build", "pr"))), rec
+
+
+def _background(root: Path, spec: specmod.Spec) -> tuple[bool, list[str]]:
+    """The detached process: wait for CI and merge the recorded PR with `REMOTE`; it never touches the checkout."""
+    import land_merge
+    import pr
+    import ship
+    import spec_land_bg
+    rec = spec_land_bg.load(root, spec.id)
+    if rec is None:
+        raise PlatformError(f"{spec.id} has no land record", hint=f"run `cplat spec land {spec.id} --detach`")
+    res = pr.wait(root, rec["pr"], True, 3600, 20, ship.QUEUE_TIMEOUT, mode=land_merge.REMOTE,
+                  before_merge=lambda: spec_land_bg.unchanged(root, spec.id))
+    ok, lines = res if isinstance(res, tuple) else (res == 0, [])
+    return ok, [*lines, *(milestones.spec_approved(root, spec) if ok else [])]
+
+
+def _landable(root: Path, spec: specmod.Spec, detach: bool) -> bool:
+    """Approved, or building (the ship moved it on) with a land record or unfinished ship state: the recovery land."""
+    return spec.status == "approved" or (spec.status == "building" and not detach and _overlap(root, spec)[0])
+
+
+def land(root: Path, spec: specmod.Spec, *, detach: bool = False, background: bool = False) -> tuple[bool, list[str]]:
     """Approve the review, mark the PR ready and merge it once CI is green. The spec must be approved."""
-    if spec.status != "approved":
+    import spec_land_bg
+    if background:
+        return _background(root, spec)
+    if not _landable(root, spec, detach):
         raise PlatformError(f"{spec.id} is {spec.status}, not approved: run `cplat spec approve {spec.id}` first")
-    info = publish(root, spec)
+    prefix: list[str] = []
+    if detach and not spec_land_bg.overlap_on():
+        prefix = [f"overlap off ({spec_land_bg.SWITCH}=0): landing in the foreground"]
+        detach = False
+    overlap, rec = (False, None) if detach else _overlap(root, spec)
+    info = publish(root, spec, overlap=overlap, rec=rec) if overlap else publish(root, spec)
     number = str(info["pr"])
     me, owner = login(root), owner_of(root)
     if me and owner and me == owner:
@@ -180,13 +240,25 @@ def land(root: Path, spec: specmod.Spec) -> tuple[bool, list[str]]:
         raise PlatformError(f"{spec.id}: marking spec PR #{number} ready failed (gh exit {rc})"
                             + (f": {_last_error}" if _last_error else ""),
                             hint=f"the PR is still a draft; run `cplat spec land {spec.id}` again once GitHub answers")
+    if detach:
+        try:
+            started = spec_land_bg.start(root, spec, info)
+        except OSError as e:
+            raise PlatformError(f"cannot start the background land of {spec.id}: {e}",
+                                hint=f"run cplat spec land {spec.id} (foreground)") from e
+        return True, [*info.get("issue_comments", []),
+                      f"spec PR {info['url']}: landing in the background (pid {started['pid']}, log {started['log']})"]
     import land_merge
     import pr
     import ship
-    res = pr.wait(root, number, True, 3600, 20, ship.QUEUE_TIMEOUT, mode=land_merge.CATCH_UP)
+    mode = land_merge.REMOTE if overlap else land_merge.CATCH_UP
+    res = pr.wait(root, number, True, 3600, 20, ship.QUEUE_TIMEOUT, mode=mode)
     ok, lines = res if isinstance(res, tuple) else (res == 0, [])
+    if ok and rec:
+        rec["pid"] = None
+        dispatch_state.write_json(spec_land_bg.record_path(root, spec.id), rec)
     approved = milestones.spec_approved(root, spec) if ok else []
-    return ok, [*info.get("issue_comments", []), *lines, *approved]
+    return ok, [*prefix, *info.get("issue_comments", []), *lines, *approved]
 
 
 def request_changes(root: Path, spec: specmod.Spec, body_file: Path) -> str:
@@ -224,13 +296,21 @@ def main(ns, root: Path, spec: specmod.Spec) -> int:
                 print(line)
         return 0
     if ns.cmd == "land":
-        if spec.status != "approved":
+        detach, background = getattr(ns, "detach", False), getattr(ns, "background", False)
+        if not background and not detach and not _landable(root, spec, detach):
             print(f"{spec.id} is {spec.status}, not approved: run `cplat spec approve {spec.id}` first", file=sys.stderr)
             return 1
-        res = land(root, spec)
+        try:
+            res = land(root, spec, detach=detach, background=background)
+        except PlatformError as e:
+            if not detach:
+                raise
+            print(f"ERROR: {e}", file=sys.stderr)   # spec 254: a refused --detach exits 1 and names the foreground fallback
+            print(f"  fix: {e.hint}", file=sys.stderr)
+            return 1
         ok, lines = res if isinstance(res, tuple) else (res == 0, [])
         for line in lines:
-            print(line, file=sys.stdout if ok else sys.stderr)
+            print(line, file=sys.stdout if ok or background else sys.stderr)   # the background log keeps the result line
         return 0 if ok else 1
     if ns.request_changes:
         if not ns.body_file:

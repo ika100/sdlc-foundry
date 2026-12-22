@@ -1,4 +1,4 @@
-"""templates/gitops-app/scripts/plan.py: `ready` computes the next parallel wave of a multi-repo plan (ADR-011/023)."""
+"""templates/system/scripts/plan.py: `ready` computes the next parallel wave of a multi-repo plan (ADR-011/023)."""
 import json
 import shutil
 import subprocess
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[2] / "templates" / "gitops-app" / "scripts" / "plan.py"
+SCRIPT = Path(__file__).resolve().parents[2] / "templates" / "system" / "scripts" / "plan.py"
 
 PLAN = """---
 plan_id: billing
@@ -82,7 +82,7 @@ spec_id: 012-billing
 title: Billing
 status: approved
 priority: P0
-shape: gitops-app
+shape: system
 ---
 
 ## Acceptance criteria
@@ -152,10 +152,10 @@ def test_ready_hands_out_the_criteria(spec_repo):
     assert {"id": "shop-api", "shape": "service-python", "summary": "API", "acs": ["AC-012.1"], "arguments": ""} in wave
 
 
-# ---------------- spec 045: the gitops-app entry carries structured operations ----------------
+# ---------------- spec 045: the system repo entry carries structured operations ----------------
 
 GITOPS_ENTRY = """  - id: shop-gitops
-    shape: gitops-app
+    shape: system
     summary: wiring
     acs: [AC-012.1]
     gitops:

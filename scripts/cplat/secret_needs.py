@@ -48,19 +48,30 @@ def _alerts_polled(repo: Path) -> bool:
     return polled and any(c.repo for m in models for c in m.components)
 
 
+def idle_system(repo: Path) -> str | None:
+    """Spec 248: the system name of a system repo whose system has nothing to deploy (only libraries), else None. Never raises."""
+    try:
+        import gitops
+        import model
+        loaded = model.load_dir(gitops.find_app(repo))
+        return None if loaded.deploys or not loaded.components else loaded.system
+    except Exception:  # noqa: BLE001  (no readable system: it is not idle)
+        return None
+
+
 def is_needed(name: str, repo: Path, host: str, slug: str | None = None) -> bool:
     """Whether the platform needs `name` for `repo` (on `host`; `slug` = owner/name of its origin, when known)."""
     if name == "GITOPS_TOKEN":
         import ship
-        return (repo / ".platform-app.yml").is_file() and bool(ship.gitops_apps(repo))
+        return (repo / ".platform-app.yml").is_file() and bool(ship.deploy_targets(repo))
     if name == "PACKAGES_READ_TOKEN":
         import doctor_packages
         owner = slug.split("/", 1)[0] if slug and "/" in slug else ""
         return bool(doctor_packages.private_package_sources(repo, owner))
     if name == "SERVICE_REPOS_READ_TOKEN":
-        return shape(repo) == "gitops-app"
+        return shape(repo) == "system" and idle_system(repo) is None
     if name == "ALERTS_TOKEN":
-        return shape(repo) == "gitops-app" and _alerts_polled(repo)
+        return shape(repo) == "system" and idle_system(repo) is None and _alerts_polled(repo)
     if name == "SYSTEMS_TOKEN":
         return shape(repo) == "cluster-gitops"
     if name == "CI_RUNNER":

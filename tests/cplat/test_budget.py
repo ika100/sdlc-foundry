@@ -660,7 +660,7 @@ def test_runs_end_escalated_writes_a_snapshot(here, gh, budget):
 
 
 def test_an_app_ship_escalation_writes_a_snapshot(w, budget):
-    """AC-102.10: `cplat app-ship escalate` leaves the recovery snapshot in the gitops-app clone."""
+    """AC-102.10: `cplat app-ship escalate` leaves the recovery snapshot in the system repo clone."""
     w.started()
     assert w.app("escalate", "a repo spec asks a question", "--cause", "decision").rc == 0
     assert "a repo spec asks a question" in snapshot_of(w.gitops)["excerpt"]

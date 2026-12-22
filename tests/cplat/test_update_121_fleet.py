@@ -1,6 +1,6 @@
 """Spec 121 (AC-121.23): what the update's own re-render writes is generated output, never a "lost local customisation".
 
-A gitops-app with a broker and an environment backup is rendered, its digests are taken out (the state a 5.3 checkout has), and
+A system repo with a broker and an environment backup is rendered, its digests are taken out (the state a 5.3 checkout has), and
 `cplat platform update` re-renders it with this checkout's renderer: operators/apps/velero.yaml and the broker's server.yaml gain
 their digests. Those files must not reach `lost`, so the fleet update PR is not held open; a real hand edit still is."""
 import json
@@ -18,7 +18,7 @@ from broker_fixtures import bdir, broker
 from resources_fixtures import APP, comp
 from system_fixtures import ROOT, git, init_git, render, write_system
 
-T = ROOT / "templates" / "gitops-app"
+T = ROOT / "templates" / "system"
 COPIER = """#!{python}
 import shutil, sys
 from pathlib import Path
@@ -33,7 +33,7 @@ DIGEST = re.compile(r"@sha256:[0-9a-f]{64}")
 
 @pytest.fixture()
 def fleet_repo(tmp_path, monkeypatch):
-    """A rendered, committed gitops-app (broker `bus`, backups in every environment) whose pins carry no digest yet."""
+    """A rendered, committed system repo (broker `bus`, backups in every environment) whose pins carry no digest yet."""
     import update
     repo = tmp_path / "gitops"
     (repo / "scripts").mkdir(parents=True)
@@ -42,8 +42,8 @@ def fleet_repo(tmp_path, monkeypatch):
                resources={"bus": broker()})
     doc["apis"] = {"orders": {"type": "events"}}
     write_system(repo, doc)
-    (repo / ".copier-answers.yml").write_text("_src_path: gh:ika100/sdlc-foundry/templates/gitops-app\ngithub_org: acme\napp_name: shop\nproject_name: shop-gitops\n")
-    (repo / ".platform-version").write_text("platform: 5.3.0\nshape: gitops-app\nref: main\n")
+    (repo / ".copier-answers.yml").write_text("_src_path: gh:ika100/sdlc-foundry/templates/system\ngithub_org: acme\napp_name: shop\nproject_name: shop-gitops\n")
+    (repo / ".platform-version").write_text("platform: 5.3.0\nshape: system\nref: main\n")
     (repo / "devbox.json").write_text(json.dumps({"shell": {"scripts": {"ci": "true"}}}))
     p = render(repo, script=T / "scripts" / "render.py")
     assert p.returncode == 0, p.stdout + p.stderr

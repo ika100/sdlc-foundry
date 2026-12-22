@@ -40,7 +40,7 @@ adopts the units that still run. Keep it alive with a terminal multiplexer, laun
 
 | Key | Values | Default |
 |---|---|---|
-| `slots` | integer 1 to 10: units building at once. A unit that only lands (status `landing`, or a ship in its land phase) holds no build slot, up to `slots` of them; `status` shows `slots: 2 of 3 building, 3 landing` | `1` |
+| `slots` | integer 1 to 10: units building at once. A unit that only lands (status `landing`, or a ship in its land phase) holds no build slot, at most `slots` of them land at once (#1622); a unit beyond that waits, shown as phase `waits to land`; `status` shows `slots: 2 of 3 building, 3 landing`. A unit's end stops the detached test runs it left behind | `1` |
 | `budget.mode` | `cost`, `plan` | `cost` |
 | `budget.usd_per_day` | number > 0: the daily limit in US dollars | none: in mode `cost`, `start` and `resume` refuse without it (or without the deprecated `budget.tokens_per_day`) |
 | `budget.usd_per_month` | number > 0: the limit since the 1st of the local month | none |
@@ -184,16 +184,21 @@ both keys, the first limit reached holds starts. Without `budget.usd_per_day`, `
 
 ### Mode plan
 
-On a subscription the limits are shares of your plan, not dollars. The dispatcher reads them from the [usage sensor](#plan-usage-sensor):
+On a subscription the limits are shares of your plan, not dollars. The dispatcher reads them from the [usage sensor](#plan-usage-sensor).
+A reading comes from the status line of an interactive session or from a headless run (a unit or a dispatcher model call). The newest
+wins. `plan` and `status` name which one is in use, as `reading 4 min old (headless run)` or `(status line)`. `plan --json` has it as
+`plan.origin`:
 
 - **Weekly target.** `budget.plan.weekly_target` (92 %) of the weekly limit is the target by its reset. The pace is the target times the
-  elapsed share of the week. Ahead of the pace, or at the target, no unit starts. Up to 5 points behind the pace, at most 1 unit runs at a
-  time; further behind, up to `slots`.
+  elapsed share of the week. Ahead of the pace, or at the target, no unit starts. Behind the pace, units start up to `slots`.
 - **Window stop.** At `budget.plan.window_stop` (80 %) of the 5-hour window no unit starts. Running units always finish.
 - **Stale reading.** A reading older than 30 minutes is estimated: the reading plus the tokens the dispatcher booked since then, divided by
   the tokens per percentage point of the readings of the last 7 days. A window whose reset has passed counts from 0 %. `plan` shows
-  `source: estimate`. Without a reading, or without a calibration for a stale one, no unit starts and `plan` shows
+  `source: estimate`. Without a calibration for a stale reading, no unit starts and `plan` shows
   `held: plan usage unknown (install the sensor and open an interactive session)`.
+- **First reading.** With no reading at all, one unit runs, so that its run can produce the first reading. `plan` shows
+  `plan usage unknown: 1 unit until the first reading`, and the other ready candidates show
+  `held: plan usage unknown (waiting for the first reading)`. No `budget` need is raised for it.
 - **Limit messages.** A unit may end with the usage-limit message (a session or weekly limit). That holds every start until the reset it names,
   or for 60 minutes without one, even when a later reading is lower. `plan` shows `source: limit`. Usage credits are never spent to go on.
 
@@ -216,9 +221,32 @@ cplat dispatch sensor remove
 unchanged. `remove` restores the earlier status line (and leaves a status line you changed since the install alone). Running `install`
 again only refreshes the copy.
 
-Readings are written only while an interactive session runs and shows its status line: a headless unit does not write one. A reading
+Readings are written while an interactive session runs and shows its status line. Every headless unit and dispatcher model call writes
+one too, from the rate-limit event of its output, so a dispatcher on a host without a terminal gets readings. A reading
 holds both windows with the time it was taken; input without a window leaves that window's last reading in place. Readings are kept for the
 machine, not for a repo, because one subscription serves all repos.
+
+## Run unattended
+
+The loop runs without a terminal and without a desktop session, for example in a Linux container. It takes its credentials only from the
+[environment](GLOSSARY.md#environment) variables:
+
+1. **Claude.** On a machine with a browser run `claude setup-token` once, then export `CLAUDE_CODE_OAUTH_TOKEN=<token>` where the
+   dispatcher runs. (`ANTHROPIC_API_KEY` works for mode `cost`; mode `plan` needs the token, because a pay-per-use key has no plan limits.)
+2. **GitHub.** Export `GH_TOKEN=<token with contents, pull requests and issues write>`, or use the [GitHub App](#github-app-for-units).
+3. **A channel that reaches you.** In `notify.yaml` set the events you want to `instant` or `digest` on `github`, `slack` or `email`;
+   a desktop channel reaches nobody on a server ([console](console.md)).
+4. **Check.** `cplat platform doctor --unattended` runs five rows and nothing else: the Claude credential, the GitHub credential,
+   the state directory, the notification channel and the budget mode. Each failing row is followed by one `fix:` line; the exit is 0
+   when all five are `ok`. No row shows a value.
+5. **Start.** `cplat dispatch start`.
+
+`start` does not prompt or wait for a login. When a credential is missing it prints `missing credential: <VARIABLE> (<why>)`, exits 1
+and runs no cycle. A stored login of Claude Code or `gh` on the machine counts as a credential, so a laptop is not stopped.
+
+A container works the same as any host: the doctor checks no machine or container property, because those belong to whatever runs
+it. With mode `plan`, the first headless unit records the first reading; until then one unit runs at a time
+([mode plan](#mode-plan)).
 
 ## Filler work
 
@@ -241,11 +269,11 @@ midnight. `cplat dispatch budget --reset-today` takes it back; `cplat dispatch b
 
 The dispatcher uses the owner's GitHub App ([guide](unattended-delivery.md#one-github-app-instead-of-personal-tokens)), not a personal token. Its private key is stored on the dispatcher host, outside every repo. Run `cplat platform app setup` once on the host, or `cplat platform app setup --key <pem>` to store a key you already have.
 
-Each unit gets a `gh` shim and a git credential helper. Both mint a short-lived token that is limited to the unit's repo and its gitops-app. A unit never sees the key. A push from a unit that changes `.github/workflows` is refused, because the App has no Workflows permission: change workflows yourself.
+Each unit gets a `gh` shim and a git credential helper. Both mint a short-lived token that is limited to the unit's repo and its [system repo](GLOSSARY.md#system-repo). A unit never sees the key. A push from a unit that changes `.github/workflows` is refused, because the App has no Workflows permission: change workflows yourself.
 
 ## Verbs
 
-All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox` take `--json`.
+All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox` take `--json`. The `--json` output of `plan`, `status` and `report` is public: [Public JSON outputs](JSON-OUTPUTS.md) lists its fields and the rules for changing them, and the `inbox` output stays internal.
 
 | Verb | What it does |
 |---|---|

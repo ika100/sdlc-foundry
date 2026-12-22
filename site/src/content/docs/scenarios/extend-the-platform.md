@@ -19,7 +19,7 @@ Step-by-step with the contract: [Adding a new shape](/sdlc-foundry/guides/add-a-
 
 ## A new resource
 
-Resources are declared under `resources:` in `system.yaml` and implement a **connection contract** (the Secret and [environment](/sdlc-foundry/reference/glossary/#environment) variables [components](/sdlc-foundry/reference/glossary/#component) receive). Add the type to `RESOURCE_TYPES` in `templates/gitops-app/scripts/render.py` plus a manifest function, tests in `tests/cplat`, and an ADR. Components never learn the implementation, so it can later be swapped (a spike evaluated kro this way; see [ADR-020](/sdlc-foundry/reference/adr/020/)).
+Resources are declared under `resources:` in `system.yaml` and implement a **connection contract** (the Secret and [environment](/sdlc-foundry/reference/glossary/#environment) variables [components](/sdlc-foundry/reference/glossary/#component) receive). Add the type to `RESOURCE_TYPES` in `templates/system/scripts/render.py` plus a manifest function, tests in `tests/cplat`, and an ADR. Components never learn the implementation, so it can later be swapped (a spike evaluated kro this way; see [ADR-020](/sdlc-foundry/reference/adr/020/)).
 
 ## An agent or command
 

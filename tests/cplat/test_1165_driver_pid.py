@@ -40,7 +40,7 @@ def gitops(tmp_path, monkeypatch):
     repo.mkdir()
     _git(repo, "init", "-q", "-b", "main")
     st = {"spec": "001", "phase": "repos", "run_id": "run-1165",
-          "repos": {GITOPS_ID: {"shape": "gitops-app", "state": "running", "clone": str(repo)}}}
+          "repos": {GITOPS_ID: {"shape": "system", "state": "running", "clone": str(repo)}}}
     appship_state.state_path(repo).write_text(json.dumps(st))
     return repo
 

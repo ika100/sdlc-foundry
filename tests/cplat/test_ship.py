@@ -39,7 +39,7 @@ class FakeGh:
         self.calls: list[list[str]] = []
         self.secrets = ["GITOPS_TOKEN"]
         self.main_runs: list[dict] = []                 # spec 077: push runs of the merge commit on the service's main
-        self.pin_runs: dict[str, list[dict]] = {}       # gitops-app -> pin-dev runs (databaseId, displayTitle)
+        self.pin_runs: dict[str, list[dict]] = {}       # system repo -> pin-dev runs (databaseId, displayTitle)
         self.run_views: dict[str, list[dict]] = {}      # run id -> successive `run view --json status,conclusion`
 
     def __call__(self, args, *, cwd, check=True):
@@ -188,8 +188,8 @@ def test_no_merge_stops_at_a_green_pr(repo, gh):
 # ---------------- spec 067: deploy ----------------
 
 def test_deploy_waits_for_the_pin_pr_of_the_merge_commit(repo, gh):
-    """AC-067.5: dev is reached when the gitops-app merged pin/dev-<service>-<sha7>."""
-    (repo / ".platform-app.yml").write_text("# gitops-app repos\n- acme/shop-gitops\n")
+    """AC-067.5: dev is reached when the system repo merged pin/dev-<service>-<sha7>."""
+    (repo / ".platform-app.yml").write_text("# system repos\n- acme/shop-gitops\n")
     to_land(repo, gh)
     gh.checks = [[check("test", "pass")]]
     ship.land(repo, timeout=60, interval=10)
@@ -227,7 +227,7 @@ def test_unlinked_repos_finish_without_waiting(repo, gh):
     gh.checks = [[check("test", "pass")]]
     ship.land(repo, timeout=60, interval=10)
     ok, lines = ship.deploy(repo, timeout=600, interval=10, context=None)
-    assert ok and "not linked to a gitops-app" in lines[0]
+    assert ok and "not linked to a system repo" in lines[0]
 
 
 # ---------------- spec 066: Stop hook ----------------

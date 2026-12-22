@@ -22,6 +22,13 @@ def test_a_fragment_names_its_section_in_the_file_name_ac_132_1():  # AC-132.1
     assert cl.parse_fragment("321-changelog-fragments.added.md", "**New.** Text (#321).\n") == ("Added", "**New.** Text (#321).")
     assert cl.parse_fragment("400-x.changed.md", "c\n")[0] == "Changed"
     assert cl.parse_fragment("132-y.fixed.md", "f")[0] == "Fixed"
+    assert cl.parse_fragment("249-z.breaking.md", "b")[0] == "BREAKING"
+
+
+def test_assembly_puts_breaking_before_added_ac_249_9():  # AC-249.9
+    import platrelease_changelog as cl
+    out = cl.assemble("", [("1-a.added.md", "a"), ("2-b.breaking.md", "b"), ("3-c.fixed.md", "c")])
+    assert re.findall(r"(?m)^### (.+)$", out) == ["BREAKING", "Added", "Fixed"]
 
 
 def test_read_fragments_skips_the_readme_and_sorts_by_name_ac_132_1(tmp_path):  # AC-132.1
@@ -37,7 +44,7 @@ def test_read_fragments_skips_the_readme_and_sorts_by_name_ac_132_1(tmp_path):  
 
 def test_the_fragment_readme_describes_the_format_ac_132_1():  # AC-132.1
     text = (ROOT / FRAG / "README.md").read_text()
-    assert "<id>-<slug>.<added|changed|fixed>.md" in text
+    assert "<id>-<slug>.<breaking|added|changed|fixed>.md" in text
     assert "cplat platform release" in text and "../" in text
 
 
@@ -175,7 +182,7 @@ def test_an_invalid_fragment_is_an_error_naming_the_file_ac_132_7(name, text):  
     import platrelease_changelog as cl
     with pytest.raises(cl.FragmentError) as e:
         cl.parse_fragment(name, text)
-    assert f"docs/changelog.d/{name}" in str(e.value) and "<id>-<slug>.<added|changed|fixed>.md" in str(e.value)
+    assert f"docs/changelog.d/{name}" in str(e.value) and "<id>-<slug>.<breaking|added|changed|fixed>.md" in str(e.value)
 
 
 def test_read_fragments_rejects_a_stray_file_ac_132_7(tmp_path):  # AC-132.7
@@ -189,7 +196,7 @@ def test_read_fragments_rejects_a_stray_file_ac_132_7(tmp_path):  # AC-132.7
 def test_an_invalid_fragment_stops_the_release_before_a_branch_ac_132_7(w):  # AC-132.7
     push_fragments(w, {"321-oops.feature.md": "x\n"})
     r = w.run()
-    assert r.rc == 1 and "docs/changelog.d/321-oops.feature.md" in r.err and "<id>-<slug>.<added|changed|fixed>.md" in r.err
+    assert r.rc == 1 and "docs/changelog.d/321-oops.feature.md" in r.err and "<id>-<slug>.<breaking|added|changed|fixed>.md" in r.err
     assert not [b for b in w.git("branch", "--list").split() if b.startswith("release/")]
     assert w.created == []
 
@@ -249,7 +256,7 @@ def test_unreleased_text_includes_the_fragments_ac_132_9(tmp_path):  # AC-132.9
 @pytest.mark.parametrize("path", ["CONTRIBUTING.md", "CLAUDE.md", ".github/PULL_REQUEST_TEMPLATE.md"])
 def test_the_guidance_names_a_fragment_ac_132_10(path):  # AC-132.10
     text = (ROOT / path).read_text()
-    assert "docs/changelog.d/" in text and "<id>-<slug>.<added|changed|fixed>.md" in text
+    assert "docs/changelog.d/" in text and "<id>-<slug>.<breaking|added|changed|fixed>.md" in text
     assert not re.search(r"(?i)(add|has) a line under `?(## )?\[Unreleased\]", text), path
 
 
@@ -342,7 +349,7 @@ def test_this_change_has_its_entry_and_it_is_a_fragment_until_released_ac_132_13
     assert "fragment" in para.lower() and "docs/changelog.d" in para
     assert "#321" not in cl.unreleased_body(release_support.text()), "the entry is a fragment, not a line under [Unreleased]"
     if where.startswith("fragment"):
-        assert re.fullmatch(r"fragment docs/changelog\.d/321-[a-z0-9-]+\.(added|changed|fixed)\.md", where), where
+        assert re.fullmatch(r"fragment docs/changelog\.d/321-[a-z0-9-]+\.(breaking|added|changed|fixed)\.md", where), where
     else:
         assert re.fullmatch(r"\[\d+\.\d+\.\d+\]", where), where
 

@@ -10,7 +10,7 @@ Seams faked here (the coder must provide them under these names in `scripts/cpla
   telemetry.http_get(url, ...) -> str        the PromQL HTTP query; returns the Prometheus JSON body, raises on any error
 Assumptions: conftest.py does not clear CPLAT_OTLP_* / CPLAT_KUBE_CONTEXT / OTEL_* / CLAUDE_CODE_ENABLE_TELEMETRY, so the autouse
 fixture below does; a `Forward` value exposes its kubectl arguments in `vars(forward)`; the addon is found from
-`applications/<app>/system.yaml` of a gitops-app repo (5.0: `observability` is set per environment).
+`applications/<app>/system.yaml` of a system repo (5.0: `observability` is set per environment).
 """
 import json
 import os
@@ -32,8 +32,8 @@ from test_runs_report import put, rec
 from usage_support import SESSION, T0, call, projects, run_with_phases, stored_records, write_session  # noqa: F401
 
 ROOT = core.PLATFORM_ROOT
-DASH = ROOT / "templates" / "gitops-app" / "observability" / "dashboards"
-CLUSTER_SH = ROOT / "templates" / "gitops-app" / "scripts" / "local-cluster.sh"
+DASH = ROOT / "templates" / "system" / "observability" / "dashboards"
+CLUSTER_SH = ROOT / "templates" / "system" / "scripts" / "local-cluster.sh"
 CONTENT = ("OTEL_LOG_USER_PROMPTS", "OTEL_LOG_TOOL_DETAILS", "OTEL_LOG_TOOL_CONTENT", "OTEL_LOG_ASSISTANT_RESPONSES", "OTEL_LOG_RAW_API_BODIES")
 ENDPOINT = "http://127.0.0.1:4318"
 
@@ -172,7 +172,7 @@ def test_a_benchmark_session_gets_the_telemetry_environment(hl_repo, tmp_path, m
 # ---------------- AC-101.2 ----------------
 
 def test_the_addon_with_a_context_exports_through_a_port_forward(repo, monkeypatch):  # AC-101.2
-    """AC-101.2: gitops-app with `environments.dev.observability: {ui: lgtm}` plus a configured context: a kubectl port-forward to svc/lgtm
+    """AC-101.2: system repo with `environments.dev.observability: {ui: lgtm}` plus a configured context: a kubectl port-forward to svc/lgtm
     in namespace observability, exporting to 127.0.0.1:<port>."""
     addon_repo(repo)
     monkeypatch.setenv("CPLAT_KUBE_CONTEXT", "kind-dev")

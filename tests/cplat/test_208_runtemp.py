@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -17,6 +18,9 @@ import pytest
 from runtemp_support import Sandbox, hold_lock, make_removing, make_run, now, snapshot, state_of
 from system_fixtures import ROOT
 from waiting import wait_for
+
+# spec 268: the scratch tests of the wheel cache start uv, which is what seeds the run's cache
+needs_uv = pytest.mark.skipif(not shutil.which("uv"), reason="the scratch test starts a real uv")
 
 RECORD = '''
 import json, os, subprocess, sys
@@ -495,12 +499,12 @@ def test_the_conftest_loads_the_plugin_so_every_entry_point_is_protected_ac_208_
 # ---------------- A10: the persistent test wheel cache W (AC-208.1, .6, .7) ----------------
 
 SEEDWRITE = '''
-import json, os, time
+import json, os, subprocess, time
 
 
 def listing(cache):
     out = []
-    for b in sorted(os.listdir(cache)) if os.path.isdir(cache) else []:
+    for b in sorted(n for n in os.listdir(cache) if not n.startswith(".cplat-runtemp")) if os.path.isdir(cache) else []:
         for root, _, files in os.walk(os.path.join(cache, b)):
             out += [os.path.relpath(os.path.join(root, f), cache) for f in files]
     return sorted(out)
@@ -514,13 +518,15 @@ def write(path, text):
 
 def test_seed_and_write(tmp_path):
     cache = os.environ["UV_CACHE_DIR"]
+    subprocess.run(["uv", "--version"], capture_output=True)   # spec 268: the first uv start seeds the run's cache
     with open(os.environ["SCRATCH_OUT"], "a") as f:
         links = {}
         for root, dirs, files in os.walk(cache):
+            dirs[:] = [d for d in dirs if not d.startswith(".cplat-runtemp")]
             for n in dirs + files:
                 if os.path.islink(os.path.join(root, n)):
                     links[os.path.relpath(os.path.join(root, n), cache)] = os.readlink(os.path.join(root, n))
-        f.write(json.dumps({"links": links, "seeded": listing(cache), "buckets": sorted(os.listdir(cache)) if os.path.isdir(cache) else []}) + "\\n")
+        f.write(json.dumps({"links": links, "seeded": listing(cache), "buckets": sorted(n for n in os.listdir(cache) if not n.startswith(".cplat-runtemp")) if os.path.isdir(cache) else []}) + "\\n")
     ids = [i for i in os.environ.get("SCRATCH_IDS", "").split(",") if i]
     for ident in ids:   # what uv writes for an inline script: an archive, its pointer, and a lot besides
         write(f"{cache}/archive-v0/{ident}/lib.py", "x" * 100)
@@ -543,6 +549,7 @@ def test_seed_and_write(tmp_path):
 '''
 
 
+@needs_uv
 def test_a_second_run_finds_the_wheels_of_the_first_in_its_own_cache_ac_208_1(sb):  # AC-208.1 (A10)
     before = snapshot(sb.dev_cache)
     assert sb.run(SEEDWRITE, SCRATCH_IDS="aaa").returncode == 0
@@ -555,6 +562,7 @@ def test_a_second_run_finds_the_wheels_of_the_first_in_its_own_cache_ac_208_1(sb
     assert not sb.run_dirs() and not list(sb.R.glob(".cplat-removing-*"))
 
 
+@needs_uv
 def test_the_wheel_cache_holds_wheels_and_archives_only_ac_208_1(sb):  # AC-208.1 (A10)
     assert sb.run(SEEDWRITE, SCRATCH_IDS="aaa,bbb").returncode == 0
     assert w_files(sb) == sorted(entry_files("aaa") + entry_files("bbb")), "the new wheels flowed back, and only they"
@@ -572,12 +580,14 @@ def seed_env_w(sb, ident):
     (e / "bin" / "python3").symlink_to("python3.14")
 
 
+@needs_uv
 def test_a_script_environment_of_a_run_never_reaches_the_wheel_cache_ac_208_1(sb):  # AC-208.1 (A10)
     assert sb.run(SEEDWRITE, SCRATCH_IDS="aaa", SCRATCH_VENVS="venv").returncode == 0
     assert w_files(sb) == sorted(entry_files("aaa")), "the wheel flowed back, the environment did not"
     assert not (sb.W / "archive-v0" / "venv").exists()
 
 
+@needs_uv
 def test_a_script_environment_in_the_wheel_cache_is_not_seeded_and_is_purged_ac_208_1(sb):  # AC-208.1 (A10)
     seed_w(sb, "aaa")
     seed_env_w(sb, "venv")
@@ -590,6 +600,7 @@ def test_a_script_environment_in_the_wheel_cache_is_not_seeded_and_is_purged_ac_
     assert not list((sb.W / "archive-v0").glob("*venv*")) and not list(sb.W.glob(".purge-*"))
 
 
+@needs_uv
 def test_a_seeded_archive_keeps_its_symlinks_ac_208_1(sb):  # AC-208.1 (A10)
     seed_w(sb, "aaa")
     link = sb.W / "archive-v0" / "aaa" / "alias.py"
@@ -600,6 +611,7 @@ def test_a_seeded_archive_keeps_its_symlinks_ac_208_1(sb):  # AC-208.1 (A10)
     assert sb.records()[0]["links"] == {"archive-v0/aaa/alias.py": "lib.py"}
 
 
+@needs_uv
 def test_a_wheel_cache_over_two_gib_is_emptied_and_nothing_is_seeded_ac_208_1(sb):  # AC-208.1 (A10)
     seed_w(sb, "old")
     big = sb.W / "archive-v0" / "big" / "blob"
@@ -613,6 +625,7 @@ def test_a_wheel_cache_over_two_gib_is_emptied_and_nothing_is_seeded_ac_208_1(sb
     assert w_files(sb) == sorted(entry_files("new")), "the old cache is gone; the run filled a fresh one"
 
 
+@needs_uv
 def test_a_missing_wheel_cache_changes_nothing_but_the_speed_ac_208_6(sb):  # AC-208.6 (A10)
     assert not sb.xdg.exists()
     before = snapshot(sb.dev_cache)
@@ -623,6 +636,7 @@ def test_a_missing_wheel_cache_changes_nothing_but_the_speed_ac_208_6(sb):  # AC
     assert w_files(sb) == sorted(entry_files("aaa")), "the run creates W for the next one"
 
 
+@needs_uv
 @pytest.mark.skipif(os.geteuid() == 0, reason="root ignores directory permissions")
 def test_an_unwritable_wheel_cache_changes_nothing_but_the_speed_ac_208_6(sb):  # AC-208.6 (A10)
     seed_w(sb, "pre")
@@ -641,6 +655,7 @@ def test_an_unwritable_wheel_cache_changes_nothing_but_the_speed_ac_208_6(sb):  
     assert not sb.run_dirs()
 
 
+@needs_uv
 @pytest.mark.skipif(not Path("/dev/shm").is_dir(), reason="needs a second file system under a writable path")
 def test_a_wheel_cache_on_another_file_system_changes_nothing_but_the_speed_ac_208_6(sb, tmp_path):  # AC-208.6 (A10)
     import shutil
@@ -660,6 +675,7 @@ def test_a_wheel_cache_on_another_file_system_changes_nothing_but_the_speed_ac_2
         shutil.rmtree(other, ignore_errors=True)
 
 
+@needs_uv
 def test_overlapping_runs_that_both_write_wheels_both_pass_and_w_has_both_ac_208_6(sb, tmp_path):  # AC-208.6 (A10)
     barrier = tmp_path / "barrier"
     barrier.mkdir()
@@ -736,6 +752,7 @@ def test_the_nested_run_returns_at_once_and_r_is_clean_after_the_wait_ac_208_3(s
     assert not sb.R.exists() or snapshot(sb.R) == {}, sorted(snapshot(sb.R))
 
 
+@needs_uv
 def test_a_removal_touches_nothing_but_its_own_path_ac_208_6(sb):  # AC-208.6, AC-208.4, AC-208.5 (A11)
     live = make_run(sb.R, "cplat-run-1-aaaaa1", "running", now() - 9000, uv_cache=True)
     failing = [make_run(sb.R, f"cplat-run-{i}-aaaaa{i}", "failed", now() - 4000 + i * 1000) for i in (2, 3)]

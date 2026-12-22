@@ -233,7 +233,7 @@ class _Loop:
             self.end()
         assert st is not None
         for rid, rp in (st.get("repos") or {}).items():
-            if rp.get("shape") == "gitops-app" and rp.get("state") == "running":
+            if rp.get("shape") == "system" and rp.get("state") == "running":
                 self.end("entry", id=rid, worktree=rp.get("clone"))
         phase = st["phase"]
         if phase == "publish":

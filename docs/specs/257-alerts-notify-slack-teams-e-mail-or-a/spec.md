@@ -1,0 +1,79 @@
+---
+spec_id: 257-alerts-notify-slack-teams-e-mail-or-a
+title: Alerts notify Slack, Teams, e-mail or a webhook
+status: approved
+priority: P1
+shape: platform
+---
+
+# 257 — Alerts notify Slack, Teams, e-mail or a webhook
+
+## Problem
+
+A firing alert becomes a GitHub issue in the owning repo, through a poll that runs every 15 minutes. That is the only place an alert goes. A team that watches Slack, Microsoft Teams or its mailbox learns about a prod incident only when someone opens GitHub, and nobody is told when it is over. Teams already have these channels; the platform should send to them next to the issue, without a second alerting system and without a webhook address in `system.yaml`.
+
+## Stories
+
+- As an on-call person, I want a message in our team channel when an alert fires in prod and when it resolves, so that I react without watching GitHub.
+- As a system owner, I want to choose per environment where alerts go and from which severity, so that dev noise does not reach the prod channel.
+- As a security reviewer, I want the webhook address and mail credentials kept in a secret, never in the repo, so that a leaked repo cannot post to our channels.
+
+## Acceptance criteria
+
+### Declaring
+
+- **AC-257.1** Given `environments.<env>.observability.notify`, a list of at most three targets `{to, secret, severity, address}` where `to` is `slack`, `teams`, `email` or `webhook`, `secret` names a GitHub Actions secret of the system repo starting with `ALERTS_NOTIFY_` (the only place the webhook address or mail credential is kept, and passed only to the alert poll), `severity` is the lowest severity sent (`critical`, `warning` or `info`, default `warning`) and `address` is the recipient (only and required for `email`), when `devbox run render` runs, then it accepts it and the rendered manifests do not change. These fail with one line naming the key: an unknown `to` or key, a missing or wrongly named `secret`, any value containing `://` (`the address belongs in the secret <name>`), `address` missing for `email` or set for another target, more than three targets, or `notify` in an environment with `alerts: false`.
+- **AC-257.2** Given `/system:set --env <env> --notify <to>=<SECRET>[,severity=<s>][,address=<a>]`, when it runs, then one PR adds that target, and the output prints `gh secret set <SECRET> -R <owner>/<repo>` as the next step without asking for or printing the value. `--notify off` removes every target of that environment.
+
+### Sending
+
+- **AC-257.3** Given an environment with a `slack` target and an alert of at least its severity, when the poll files a new issue, reopens a closed one or comments "Fired again" after a resolve, then the same poll posts one message to the target: alert name, severity, system, environment, component, summary and the issue link. Slack gets an incoming-webhook message, Teams a workflow-webhook card, `webhook` a JSON POST with `event` (`firing` or `resolved`), `alert`, `severity`, `system`, `environment`, `component`, `summary`, `issue`, `signature` and `at`, and `email` one mail to `address` with the same fields, sent through the team's own SMTP server whose `smtps://user:password@host:port` URL is the secret.
+- **AC-257.4** Given an alert that was sent as firing, when the poll resolves its issue, then it sends one `resolved` message to the same targets, naming the issue and how long it fired.
+- **AC-257.5** Given an alert that keeps firing across polls, when later polls see it, then no further message is sent until it resolves; one message per change between firing and resolved, keyed by the alert's signature. An alert below the target's severity, one suppressed by `wontfix`, and a poll in dry-run mode send nothing; the dry run prints `would notify <env> <to>: <alert> <event>` without the address. Alerts beyond the per-poll issue cap send one summary message per target.
+
+### Failures
+
+- **AC-257.6** Given a target that answers with a non-2xx status or does not answer within 10 seconds, when the poll sends, then it retries once. Still failing, the poll prints `ERROR: notify <env> <to>: <status or timeout>` with no address or credential in it, files and resolves issues as before and exits 1 like a source error. The next polls retry the undelivered message, at most four polls (one hour) after the change, then drop it with one line.
+- **AC-257.7** Given a target whose secret is not set, or a repo whose alerts workflow predates this release, when the poll runs, then it prints `ERROR: notify <env> <to>: secret <SECRET> is not set (gh secret set <SECRET> -R <owner>/<repo>)` or `ERROR: notify needs the current alerts workflow: run /platform:update`, and filing issues is unaffected.
+
+### Compatibility and docs
+
+- **AC-257.8** Given a `system.yaml` without `notify`, when it takes this release and renders, then no rendered file changes, the poll sends nothing and files issues exactly as before. The alerts workflow change reaches a repo only through `/platform:update` and is needed only by a repo that sets `notify`. (guard)
+- **AC-257.9** Given the release that ships this, when it is published, then the observability guide describes `notify`, the four target types with an example each, the secret step, the no-duplicates rule and the failure lines, the domain model's key table lists `notify`, and a changelog fragment lists the change.
+
+## Non-goals
+
+- Paging services with escalation and on-call rotation (PagerDuty, Opsgenie): a `webhook` target can feed them, nothing more.
+- Notifying about anything but alerts (smoke failures, CI, releases).
+- Sending from the cluster's Alertmanager: the poll stays the one reader of alerts.
+- Acknowledging or silencing an alert from the chat message.
+
+## Assumptions
+
+- **A1** The key is `environments.<env>.observability.notify`, next to the existing alert settings (other option: a top-level `notify`; affects AC-257.1) (decided by the user on 2026-12-19).
+- **A2** At most three targets per environment, default severity `warning` (other option: one target; affects AC-257.1, AC-257.5) (decided by the user on 2026-12-19).
+- **A3** One message per change between firing and resolved; "Fired again" within the poll's reopen window counts as a new firing (other option: also a reminder every N hours; affects AC-257.5) (decided by the user on 2026-12-19).
+- **A4** Undelivered messages are retried for one hour, then dropped with a line (other option: retry until delivered; affects AC-257.6) (decided by the user on 2026-12-19).
+- **A5** Teams is reached through a Teams workflow webhook, because Office 365 connector webhooks are being retired (other option: both; affects AC-257.3) (decided by the user on 2026-12-19).
+- **A6** The webhook address or mail credential lives only in a GitHub Actions secret of the system repo, named in `notify.secret`, prefixed `ALERTS_NOTIFY_` and passed only to the poll step; never in `system.yaml` or the cluster (affects AC-257.1, AC-257.7) (decided by the user on 2026-12-19).
+- **A7** E-mail goes through the team's own SMTP server, its `smtps://` URL in the secret; no paid mail service (affects AC-257.3) (decided by the user on 2026-12-19).
+
+## Notes for the architect
+
+- Evidence: the alert settings are `alerts` and `rules` under an environment's `observability` (`templates/gitops-app/scripts/render.py:46-47`); `validate_alerts` says "Only the poll reads them; the manifests do not change" (`render.py:739-740`). The poll (`scripts/cplat/alerts.py:1-5`) runs every 15 minutes from the system repo's alerts workflow; `alertissues.reconcile` (`scripts/cplat/alertissues.py:1-6`) knows each transition (file, fired-again, reopen, resolve, summary), which is where a message is due. The workflow passes a fixed list of secrets to the poll (`templates/gitops-app/.github/workflows/alerts.yml:29-35`), so a new secret needs a template change.
+- GitHub expressions cannot list secrets by prefix. Only the notify secrets named in `system.yaml` may reach the poll step, never the whole secrets context; how (for example GitHub environments, or a fixed name per environment) is the architect's call and is the security open question below.
+- The poll's state file (`.alert-poll/state.json`) is where delivered transitions and retries can be kept.
+- Touches: `scripts/cplat` (alerts, alertissues, a sender per target, `system set`), `templates/gitops-app` (render validation, alerts workflow, `system.yaml` comment), `plugins/system` (`set.md` flag, minor bump), docs. Needs a template change; `/platform:update` only for repos that use `notify`.
+
+## Open questions
+
+- ~~Where does the webhook address or mail credential live? (suggested: a GitHub Actions secret of the system repo, named in `notify.secret` and starting with `ALERTS_NOTIFY_`, passed only to the poll step; never in `system.yaml` or the cluster; affects AC-257.1, AC-257.7)~~ Answered 2026-12-19: as suggested; folded into AC-257.1 and A6.
+- ~~How is e-mail sent? (suggested: through an SMTP server the team already has, its `smtps://user:password@host:port` URL in the secret; no paid mail service; affects AC-257.3)~~ Answered 2026-12-19: as suggested; folded into AC-257.3 and A7.
+
+## Changelog
+
+- 2026-12-19 created
+- 2026-12-19 priority P1 proposed: P1: normal bug or feature
+- 2026-12-19 amended: open questions answered by the user (Actions secret `ALERTS_NOTIFY_*` only to the poll step; e-mail through the team's SMTP server); A6, A7, AC-257.1, AC-257.3
+- 2026-12-19 amended: proposed assumptions A1–A5 accepted by the user as written
+- 2026-12-19 approved

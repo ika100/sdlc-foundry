@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 640" width="1080" height="640" role="img">
+  <title>Sequence of /component:new. 1: You give /component:new a name and description, plus --type, --lang and other options. 2: it runs cplat component new --dry-run. 3: cplat shows you what it will do, with the outward steps marked. 4: it runs cplat component new. 5: cplat renders templates/&lt;shape&gt; with copier and makes the bootstrap commit. 6: it stamps .platform-version and a stable _src_path. 7: it creates the private GitHub repo, pushes, and sets the topic deployable-service. 8: it protects main, so the shape's CI checks must pass. 9: cplat reports to you what happened, what comes next and how to undo it.</title>
+  <style>svg{--bg:#ffffff;--surface:#ffffff;--panel:#f6f7fa;--fg:#1d2330;--muted:#5b6475;--line:#d5d9e2;--accent:#3d4fc4;--accent-soft:#eceefc;--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--fg)}@media (prefers-color-scheme: dark){svg{--bg:#1a1e28;--surface:#1a1e28;--panel:#20242f;--fg:#e4e7ee;--muted:#9aa2b3;--line:#2f3545;--accent:#9aa6ff;--accent-soft:#232945;}}text{font-family:var(--sans)}.bg{fill:var(--bg)}.panel{fill:var(--panel);stroke:var(--line);stroke-width:1.2}.panel.acc{fill:var(--accent-soft);stroke:var(--accent);stroke-dasharray:6 4}.node{fill:var(--surface);stroke:currentColor;stroke-width:1.4}.node.acc{stroke:var(--accent);stroke-width:1.6}.node.you{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}.chip{fill:var(--surface);stroke:var(--muted);stroke-width:1}.edge{fill:none;stroke:currentColor;stroke-width:1.4}.edge.acc{stroke:var(--accent);stroke-width:1.8}.edge.m{stroke:var(--muted);stroke-dasharray:5 4}.edge.ret{stroke:var(--accent);stroke-dasharray:6 4}.life{stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 5}.kind{font-family:var(--mono);font-size:10.5px;letter-spacing:0.08em;fill:var(--muted)}.kind.acc{fill:var(--accent)}.name{font-size:15px;font-weight:600;fill:currentColor}.mname{font-family:var(--mono);font-size:14px;font-weight:600;fill:currentColor}.src{font-family:var(--mono);font-size:11px;fill:var(--muted)}.code{font-family:var(--mono);font-size:12px;fill:currentColor}.code.acc{fill:var(--accent)}.lbl{font-size:12px;fill:currentColor}.lbl.m{fill:var(--muted)}.lbl.acc{fill:var(--accent);font-weight:500}.badge{fill:var(--accent)}.badget{font-size:11px;font-weight:700;fill:var(--bg)}.arrow{fill:currentColor}.arrow.acc{fill:var(--accent)}.arrow.m{fill:var(--muted)}</style>
+  <defs>
+    <marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow"/></marker>
+    <marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow acc"/></marker>
+    <marker id="sm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow m"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1080" height="640"/>
+
+  <!-- phases -->
+  <rect x="16" y="132" width="1048" height="112" rx="12" class="panel"/>
+  <text x="30" y="152" class="kind">DRY RUN</text>
+  <rect x="16" y="258" width="1048" height="356" rx="12" class="panel"/>
+  <text x="30" y="278" class="kind">RUN</text>
+
+  <!-- participants -->
+  <rect x="20" y="20" width="160" height="46" rx="8" class="node you"/>
+  <text x="100" y="49" text-anchor="middle" class="name">You</text>
+  <rect x="300" y="20" width="160" height="46" rx="8" class="node"/>
+  <text x="380" y="48" text-anchor="middle" class="mname">/component:new</text>
+  <rect x="560" y="20" width="160" height="46" rx="8" class="node acc"/>
+  <text x="640" y="48" text-anchor="middle" class="mname">cplat</text>
+  <rect x="900" y="20" width="160" height="46" rx="8" class="node"/>
+  <text x="980" y="49" text-anchor="middle" class="name">GitHub</text>
+
+  <line x1="100" y1="66" x2="100" y2="624" class="life"/>
+  <line x1="380" y1="66" x2="380" y2="624" class="life"/>
+  <line x1="640" y1="66" x2="640" y2="624" class="life"/>
+  <line x1="980" y1="66" x2="980" y2="624" class="life"/>
+
+  <!-- 1 -->
+  <line x1="110" y1="112" x2="378" y2="112" class="edge acc" marker-end="url(#sa)"/>
+  <circle cx="100" cy="112" r="10" class="badge"/><text x="100" y="116" text-anchor="middle" class="badget">1</text>
+  <text x="244" y="104" text-anchor="middle" class="lbl">name + description (+ <tspan class="code">--type</tspan> / <tspan class="code">--lang</tspan> …)</text>
+
+  <!-- 2 -->
+  <line x1="390" y1="182" x2="638" y2="182" class="edge" marker-end="url(#s)"/>
+  <circle cx="380" cy="182" r="10" class="badge"/><text x="380" y="186" text-anchor="middle" class="badget">2</text>
+  <text x="514" y="174" text-anchor="middle" class="code">component new --dry-run</text>
+
+  <!-- 3 -->
+  <line x1="630" y1="226" x2="102" y2="226" class="edge ret" marker-end="url(#sa)"/>
+  <circle cx="640" cy="226" r="10" class="badge"/><text x="640" y="230" text-anchor="middle" class="badget">3</text>
+  <text x="240" y="218" text-anchor="middle" class="lbl acc">what I will do (outward steps marked)</text>
+
+  <!-- 4 -->
+  <line x1="390" y1="306" x2="638" y2="306" class="edge" marker-end="url(#s)"/>
+  <circle cx="380" cy="306" r="10" class="badge"/><text x="380" y="310" text-anchor="middle" class="badget">4</text>
+  <text x="514" y="298" text-anchor="middle" class="code">component new</text>
+
+  <!-- 5 self -->
+  <path d="M650,338 H690 V364 H642" class="edge" marker-end="url(#s)"/>
+  <circle cx="640" cy="338" r="10" class="badge"/><text x="640" y="342" text-anchor="middle" class="badget">5</text>
+  <text x="702" y="346" class="lbl">render <tspan class="code">templates/&lt;shape&gt;</tspan> with copier,</text>
+  <text x="702" y="364" class="lbl">bootstrap commit</text>
+
+  <!-- 6 self -->
+  <path d="M650,398 H690 V424 H642" class="edge" marker-end="url(#s)"/>
+  <circle cx="640" cy="398" r="10" class="badge"/><text x="640" y="402" text-anchor="middle" class="badget">6</text>
+  <text x="702" y="406" class="lbl">stamp <tspan class="code">.platform-version</tspan>,</text>
+  <text x="702" y="424" class="lbl">stable <tspan class="code">_src_path</tspan></text>
+
+  <!-- 7 -->
+  <line x1="650" y1="486" x2="978" y2="486" class="edge" marker-end="url(#s)"/>
+  <circle cx="640" cy="486" r="10" class="badge"/><text x="640" y="490" text-anchor="middle" class="badget">7</text>
+  <text x="814" y="460" text-anchor="middle" class="lbl">create <tspan font-weight="700">PRIVATE</tspan> repo, push,</text>
+  <text x="814" y="478" text-anchor="middle" class="lbl">topic <tspan class="code">deployable-service</tspan></text>
+
+  <!-- 8 -->
+  <line x1="650" y1="542" x2="978" y2="542" class="edge" marker-end="url(#s)"/>
+  <circle cx="640" cy="542" r="10" class="badge"/><text x="640" y="546" text-anchor="middle" class="badget">8</text>
+  <text x="814" y="516" text-anchor="middle" class="lbl">protect <tspan class="code">main</tspan>:</text>
+  <text x="814" y="534" text-anchor="middle" class="lbl">the shape's CI checks must pass</text>
+
+  <!-- 9 -->
+  <line x1="630" y1="590" x2="102" y2="590" class="edge ret" marker-end="url(#sa)"/>
+  <circle cx="640" cy="590" r="10" class="badge"/><text x="640" y="594" text-anchor="middle" class="badget">9</text>
+  <text x="240" y="582" text-anchor="middle" class="lbl acc">what happened / next / how to undo</text>
+</svg>

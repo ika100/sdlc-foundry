@@ -1,6 +1,6 @@
-"""Spec 110 acceptance test, AC-110.9: the gitops-app job `contract-pins` (templates/gitops-app/scripts/check-contract-pins.py,
+"""Spec 110 acceptance test, AC-110.9: the system repo job `contract-pins` (templates/system/scripts/check-contract-pins.py,
 design 6) compares the copy of the rules at the commit a PR pins with the plan's current contract. Fully offline: the GitHub API is
-a fake HTTP server on 127.0.0.1 (as in spec 098's tests) and the gitops-app repo is a real git repo with a base and a pin commit."""
+a fake HTTP server on 127.0.0.1 (as in spec 098's tests) and the system repo is a real git repo with a base and a pin commit."""
 import base64
 import copy
 import http.server
@@ -17,7 +17,7 @@ import pytest
 import yaml
 from support_110 import ROOT, commit_all, copy_doc, git, plan_file, plan_text, world
 
-SCRIPT = ROOT / "templates" / "gitops-app" / "scripts" / "check-contract-pins.py"
+SCRIPT = ROOT / "templates" / "system" / "scripts" / "check-contract-pins.py"
 TOKEN = "ghp_SecretTokenValue0123456789abcdef"  # pragma: allowlist secret
 OLD, NEW = "a" * 40, "b" * 40
 SHA7 = "bbbbbbb"
@@ -109,7 +109,7 @@ def run(root, fake, *, token=TOKEN):
     env.update(BASE_REF="main", GITHUB_API_URL=fake.url, GITHUB_STEP_SUMMARY=str(root.parent / "summary.md"))
     if token is not None:
         env["SERVICE_REPOS_READ_TOKEN"] = token
-    assert SCRIPT.is_file(), "missing template file: templates/gitops-app/scripts/check-contract-pins.py"
+    assert SCRIPT.is_file(), "missing template file: templates/system/scripts/check-contract-pins.py"
     proc = subprocess.run(["uv", "run", "scripts/check-contract-pins.py"], cwd=root, env=env, capture_output=True, text=True, timeout=180)
     proc.lines = (proc.stdout + proc.stderr).splitlines()
     return proc
@@ -257,7 +257,7 @@ def test_a_checked_repo_needs_the_read_token_ac_110_9(gitops):  # AC-110.9
 
 
 def test_the_job_is_wired_into_the_gitops_app_ci_ac_110_9():  # AC-110.9
-    template = ROOT / "templates" / "gitops-app"
+    template = ROOT / "templates" / "system"
     devbox = json.loads((template / "devbox.json").read_text())["shell"]["scripts"]
     assert devbox.get("contract-pins") == "bash scripts/uv-script.sh scripts/check-contract-pins.py"  # spec 209: inline scripts run through uv-script.sh
     workflow = yaml.safe_load((template / ".github" / "workflows" / "ci.yml").read_text())

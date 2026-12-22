@@ -1,4 +1,4 @@
-"""`devbox run cluster-ui`: k9s on the local cluster (templates/gitops-app)."""
+"""`devbox run cluster-ui`: k9s on the local cluster (templates/system)."""
 import json
 import os
 import shutil
@@ -7,7 +7,7 @@ from pathlib import Path
 
 from waiting import with_prelude
 
-TEMPLATE = Path(__file__).resolve().parents[2] / "templates" / "gitops-app"
+TEMPLATE = Path(__file__).resolve().parents[2] / "templates" / "system"
 
 
 def skeleton(tmp_path, cluster_running: bool):

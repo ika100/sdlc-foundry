@@ -97,20 +97,20 @@ def test_existing_github_repo_is_refused(tmp_path, monkeypatch):
 def test_creation_order_is_computed_not_taken_from_the_file(tmp_path):
     req = resolve(tmp_path)
     assert [e["name"] for e in req["entries"]] == ["shop-gitops", "shop-models", "shop-api", "shop-go", "shop-web"]
-    assert req["deployable"] == ["shop-api", "shop-go", "shop-web"]  # the library is never composed
+    assert req["deployable"] == ["shop-api", "shop-go", "shop-web"]  # the library is not deployed (but listed, spec 248)
 
 
 def test_services_are_linked_to_the_app_and_the_library_is_not(tmp_path):
     req = resolve(tmp_path)
     by = {e["name"]: e["req"] for e in req["entries"]}
     assert by["shop-api"]["app"] == "acme/shop-gitops" and by["shop-web"]["app"] == "acme/shop-gitops"
-    assert by["shop-models"]["app"] is None and by["shop-gitops"]["app"] is None
+    assert by["shop-models"]["app"] == "acme/shop-gitops" and by["shop-gitops"]["app"] is None
 
 
 def test_dry_run_creates_nothing_and_lists_every_repo(tmp_path, capsys):
     assert newapp.main([write(tmp_path), "--no-github", "--org", "acme", "--dir", str(tmp_path / "out"), "--dry-run"]) == 0
     out = capsys.readouterr().out
-    assert "dry run" in out and all(n in out for n in ("shop-gitops (gitops-app)", "shop-models (library-python)", "shop-web (web-nextjs)"))
+    assert "dry run" in out and all(n in out for n in ("shop-gitops (system)", "shop-models (library-python)", "shop-web (web-nextjs)"))
     assert "print its command if the pull request cannot be opened" in out
     assert not (tmp_path / "out").exists()
 
@@ -120,7 +120,7 @@ def test_dry_run_announces_the_single_compose_pr(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(newapp, "_remote_exists", lambda slug: False)
     newapp.main([write(tmp_path), "--org", "acme", "--dir", str(tmp_path / "out"), "--dry-run"])
     out = capsys.readouterr().out
-    assert "[outward] open one pull request in acme/shop-gitops adding to system.yaml: shop-api, shop-go, shop-web" in out
+    assert "[outward] open one pull request in acme/shop-gitops adding to system.yaml: shop-models, shop-api, shop-go, shop-web" in out
     assert "create PRIVATE GitHub repo acme/shop-api" in out
 
 
@@ -162,7 +162,7 @@ def test_execute_creates_in_order_then_composes_once(tmp_path, monkeypatch, caps
     fakes = Fakes(monkeypatch)
     assert newapp.main(run_args(tmp_path)) == 0
     assert fakes.created == ["shop-gitops", "shop-models", "shop-api", "shop-go", "shop-web"]
-    assert fakes.composed == [["add", "shop-api", "shop-go", "shop-web", "--repo-dir", str(tmp_path / "out" / "shop-gitops"), "--pr"]]
+    assert fakes.composed == [["add", "shop-models", "shop-api", "shop-go", "shop-web", "--repo-dir", str(tmp_path / "out" / "shop-gitops"), "--pr"]]
     out = capsys.readouterr().out
     assert "https://github.com/acme/shop/pull/7" in out and "To undo" in out
 
@@ -196,7 +196,7 @@ def test_compose_failure_is_reported_with_the_manual_command(tmp_path, monkeypat
     monkeypatch.setattr(newapp.compose, "main", boom)
     with pytest.raises(core.PlatformError, match="repos created, but wiring them") as e:
         newapp.main(run_args(tmp_path))
-    assert "/component:add shop-api shop-go shop-web --pr" in e.value.hint
+    assert "/component:add shop-models shop-api shop-go shop-web --pr" in e.value.hint
 
 
 def test_no_github_prints_the_compose_command(tmp_path, monkeypatch, capsys):
@@ -206,7 +206,7 @@ def test_no_github_prints_the_compose_command(tmp_path, monkeypatch, capsys):
         raise core.PlatformError("no remote to open the pull request on")
     monkeypatch.setattr(newapp.compose, "main", cannot_open)
     assert newapp.main([write(tmp_path), "--no-github", "--org", "acme", "--dir", str(tmp_path / "out")]) == 0
-    assert "/component:add shop-api shop-go shop-web --pr" in capsys.readouterr().out
+    assert "/component:add shop-models shop-api shop-go shop-web --pr" in capsys.readouterr().out
 
 
 @pytest.mark.slow
@@ -216,11 +216,11 @@ def test_real_local_render_of_a_small_app(tmp_path):
     f = tmp_path / "system.yml"
     f.write_text(yaml.safe_dump(manifest))
     assert newapp.main([str(f), "--no-github", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)]) == 0
-    for name, shape in (("mini-gitops", "gitops-app"), ("mini-lib", "library-python"), ("mini-api", "service-go")):
+    for name, shape in (("mini-gitops", "system"), ("mini-lib", "library-python"), ("mini-api", "service-go")):
         out = subprocess.run(["bash", str(core.PLATFORM_ROOT / "scripts/detect-shape.sh"), str(tmp_path / name)], text=True, capture_output=True).stdout.strip()
         assert out == shape
     assert "acme/mini" in (tmp_path / "mini-api" / ".platform-app.yml").read_text()
-    assert not (tmp_path / "mini-lib" / ".platform-app.yml").exists()
+    assert "acme/mini" in (tmp_path / "mini-lib" / ".platform-app.yml").read_text()   # every component is linked (spec 248)
 
 
 def test_a_new_product_names_one_token_step_for_all_services(tmp_path, monkeypatch, capsys):

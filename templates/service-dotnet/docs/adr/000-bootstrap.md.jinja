@@ -16,7 +16,7 @@ Accepted on bootstrap.
 - `dotnet format` + the .NET analyzers (warnings are errors) as the quality gate; trivy for the locked packages
 - xUnit with an 80 % line coverage gate (coverlet); smoke tests of category `smoke`
 - Chiseled .NET image, numeric non-root user → `{{ docker_registry }}/{{ project_name }}`
-- No Kubernetes manifests here: the system's gitops-app repo owns them (platform ADR-017); this repo ships a container image
+- No Kubernetes manifests here: the system's system repo owns them (platform ADR-017); this repo ships a container image
 - GitHub topic `deployable-service` for ArgoCD discovery
 - Claude Code agents from the `sdlc-foundry` marketplace (`svc-dotnet` + `svc` + `shared`)
 

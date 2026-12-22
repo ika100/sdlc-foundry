@@ -1,7 +1,7 @@
 ---
 spec_id: 210-the-dispatcher-paces-work-by-the
 shape: platform
-spec_hash: e7d75da9c63a
+spec_hash: 15bef1a69418
 summary: The dispatcher budgets in USD (mode cost, default) or by the subscription's 5-hour and weekly percentages from a status line sensor (mode plan), with a filler queue before the weekly reset
 tasks:
   - id: t1

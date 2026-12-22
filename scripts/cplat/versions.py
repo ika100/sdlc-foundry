@@ -1,6 +1,6 @@
 """cplat platform versions [--json] [--diff <git ref>] [--changelog]: the platform's versions table (spec 121, AC-121.1, AC-121.23).
 
-The rows come from `versions_table()` of the platform's templates/gitops-app/scripts/render.py. `--diff REF` compares them with the rows
+The rows come from `versions_table()` of the platform's templates/system/scripts/render.py. `--diff REF` compares them with the rows
 of that file at a git ref (a release without `versions_table()` is read from its constants; absent rows count as added).
 """
 import argparse
@@ -14,7 +14,8 @@ from pathlib import Path
 
 import core
 
-RENDER = "templates/gitops-app/scripts/render.py"
+RENDER = "templates/system/scripts/render.py"
+FORMER_RENDER = "templates/gitops-app/scripts/render.py"   # the path before 6.0 (spec 248), read from older refs
 
 
 def _load(path: Path, name: str):
@@ -67,7 +68,10 @@ def current() -> tuple[list[dict], dict]:
 def at_ref(ref: str) -> list[dict]:
     def fail(reason: str):
         return core.PlatformError(f"cannot read the versions table at {ref}: {reason}")
-    p = subprocess.run(["git", "-C", str(core.PLATFORM_ROOT), "show", f"{ref}:{RENDER}"], capture_output=True, text=True)
+    for path in (RENDER, FORMER_RENDER):   # a ref before 6.0 holds the renderer under the template's former name
+        p = subprocess.run(["git", "-C", str(core.PLATFORM_ROOT), "show", f"{ref}:{path}"], capture_output=True, text=True)
+        if p.returncode == 0:
+            break
     if p.returncode != 0:
         lines = (p.stderr or "").strip().splitlines()
         raise fail(lines[-1] if lines else "git show failed")

@@ -164,6 +164,16 @@ def _import_class(rec: dict, code: _Code) -> tuple[str, str] | None:
     return ERROR, line
 
 
+def _new_keyword(rec: dict, code: _Code) -> tuple[str, str] | None:
+    """`f() got an unexpected keyword argument` where `f` is the repo's own non-test code: a keyword not implemented
+    yet, missing behaviour (#1515); the same error on a test helper stays a test error."""
+    if "TypeError" not in (rec.get("exc") or []) or "unexpected keyword argument" not in (rec.get("message") or ""):
+        return None
+    if any(code.is_repo_frame(f) and not code.is_test(f) for f in rec.get("callee_files") or []):
+        return MISSING, _line(rec.get("exc"), rec.get("message", ""))
+    return None
+
+
 _FIXTURE_DEF = re.compile(r"^[ \t]*@(?:pytest\.)?fixture\b([^\n]*)\n(?:[ \t]*(?:@[^\n]*)?\n)*?[ \t]*(?:async[ \t]+)?def[ \t]+(\w+)\s*\(", re.M)
 _FIXTURE_NAME = re.compile(r"""\bname\s*=\s*["'](\w+)["']""")
 _PROCESS_FILES = {("subprocess.py", ""), ("os.py", ""), ("base_subprocess.py", "asyncio")}
@@ -261,6 +271,9 @@ def _judge_test(recs: list[dict], code: _Code) -> tuple[str, str]:
     for r in bad:                                                                       # 5
         if (judged := _import_class(r, code)) is not None:
             return judged
+    for r in bad:                                                                       # 5b
+        if (judged := _new_keyword(r, code)) is not None:
+            return judged
     if first.get("when") != "call":                                                     # 6
         return ERROR, _line(first.get("exc"), first.get("message", ""))
     exc, text = first.get("exc") or [], _line(first.get("exc"), first.get("message", ""))
@@ -357,12 +370,66 @@ def _scope(cwd: Path, spec_ref: str):
     return red_scope.scope(cwd.resolve(), spec.find(cwd.resolve(), spec_ref))
 
 
+def execute(cwd: Path, cmd: list[str], add: dict[str, str], log: Path, progress: Path, watch: Path | None) -> int | None:
+    """Run `cmd` (a `devbox run` line) with `add` into `log`: its exit code, or None after printing why it was stopped
+    (hung or out of time; the caller returns 124)."""
+    import quiet_limit
+    deadline = time.monotonic() + quiet_limit.give_up_seconds()
+    with log.open("wb") as fh:
+        proc = quiet_limit.start(quiet_limit.with_env(cmd, add) if add else cmd, cwd=cwd, out=fh, env=core.repo_env(add))
+        offset = 0
+        try:
+            code = quiet_limit.wait_until(proc, deadline, watch=watch)
+            if isinstance(code, quiet_limit.Hung):
+                offset = quiet_limit.dump_stacks(proc, log, progress)
+        finally:
+            if proc.poll() is None:
+                quiet_limit.stop(proc)
+    if isinstance(code, quiet_limit.Hung):
+        print("\n".join(quiet_limit.hung_lines(log, code, offset)))
+        return None
+    if code is None:
+        print("\n".join(quiet_limit.gave_up_lines("test-fast", log, progress)))
+        return None
+    return code
+
+
+def finish(cwd: Path, rows: list[tuple[str, str, str]], files: list[str], sc, spec_ref: str | None, log: Path) -> int:
+    """Judge `rows` (scope of an amended spec, guards), print them and the summary, write the record; the exit code."""
+    import red_guard
+    import red_scope
+    sps = red_guard.specs(cwd.resolve(), spec_ref)
+    if sc is not None:
+        print(red_scope.scope_line(sc))
+        rows, rc = red_scope.apply(rows, sc, cwd.resolve(), files)
+    else:
+        rows = red_scope.first_build(red_guard.relabel(rows, sps, cwd.resolve(), files), sps, cwd.resolve(), files)
+        judged = [r for r in rows if r[1] != SKIPPED and not r[1].startswith(red_scope.NOT_JUDGED)]   # #1512
+        rc = 0 if judged and all(red_guard.counts(r[1]) for r in judged) else 1
+    for node, cls, why in rows:
+        print(f"{node}: {cls}" + (f" — {why}" if why else ""))
+    reason = None
+    if rc == 1 and not any(r[1] == "regression" for r in rows):
+        reason = red_guard.escalation_line(rows, sps, cwd.resolve(), files)
+    if reason and sc is not None:      # AC-205.8 pins the summary as the last line of an amended spec's run
+        print(reason)
+    print(_summary(rows, log))
+    if reason and sc is None:
+        print(reason)
+    _write_record(cwd, files, rc, rows)
+    return rc
+
+
 def run(cwd: Path, args: list[str], *, raw: bool, on: bool, spec_ref: str | None = None) -> int:
     import quiet
     import quiet_limit
     if not runs_pytest(cwd):
-        print(quiet.USAGE, file=sys.stderr)
-        return 2
+        import red_runner
+        runner = red_runner.runner(cwd)
+        if runner is None:
+            print(quiet.USAGE, file=sys.stderr)
+            return 2
+        return red_runner.run(cwd, runner, args, spec_ref=spec_ref)
     sc = None
     if spec_ref is not None:
         try:
@@ -378,22 +445,7 @@ def run(cwd: Path, args: list[str], *, raw: bool, on: bool, spec_ref: str | None
     add["PYTEST_ADDOPTS"] = f"{add['PYTEST_ADDOPTS']} -p cplat_red_check"
     add["CPLAT_RED_FILE"] = str(red_file)
     add["CPLAT_RED_ROOT"] = str(cwd.resolve())
-    deadline = time.monotonic() + quiet_limit.give_up_seconds()
-    with log.open("wb") as fh:
-        proc = quiet_limit.start(quiet_limit.with_env(cmd, add), cwd=cwd, out=fh, env=core.repo_env(add))
-        offset = 0
-        try:
-            code = quiet_limit.wait_until(proc, deadline, watch=quiet_limit.watched(cwd, progress))
-            if isinstance(code, quiet_limit.Hung):
-                offset = quiet_limit.dump_stacks(proc, log, progress)
-        finally:
-            if proc.poll() is None:
-                quiet_limit.stop(proc)
-    if isinstance(code, quiet_limit.Hung):
-        print("\n".join(quiet_limit.hung_lines(log, code, offset)))
-        return 124
-    if code is None:
-        print("\n".join(quiet_limit.gave_up_lines("test-fast", log, progress)))
+    if execute(cwd, cmd, add, log, progress, quiet_limit.watched(cwd, progress)) is None:
         return 124
     started, records = _load(red_file)
     if not started:
@@ -402,25 +454,4 @@ def run(cwd: Path, args: list[str], *, raw: bool, on: bool, spec_ref: str | None
     import spec
     files = _file_args(cwd, args)
     rows = classify(records, cwd, spec.repo_shape(cwd.resolve()), files)
-    import red_guard
-    sps = red_guard.specs(cwd.resolve(), spec_ref)
-    if sc is not None:
-        import red_scope
-        print(red_scope.scope_line(sc))
-        rows, rc = red_scope.apply(rows, sc, cwd.resolve(), files)
-    else:
-        rows = red_guard.relabel(rows, sps, cwd.resolve(), files)
-        judged = [r for r in rows if r[1] != SKIPPED]
-        rc = 0 if judged and all(red_guard.counts(r[1]) for r in judged) else 1
-    for node, cls, why in rows:
-        print(f"{node}: {cls}" + (f" — {why}" if why else ""))
-    reason = None
-    if rc == 1 and not any(r[1] == "regression" for r in rows):
-        reason = red_guard.escalation_line(rows, sps, cwd.resolve(), files)
-    if reason and sc is not None:      # AC-205.8 pins the summary as the last line of an amended spec's run
-        print(reason)
-    print(_summary(rows, log))
-    if reason and sc is None:
-        print(reason)
-    _write_record(cwd, files, rc, rows)
-    return rc
+    return finish(cwd, rows, files, sc, spec_ref, log)

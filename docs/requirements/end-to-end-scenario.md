@@ -5,7 +5,7 @@
 
 **Purpose:** harden [platform-vision.md](platform-vision.md) by walking a realistic SaaS build from zero. As of 2026-05-22 this doc shows the canonical post-UX flow; the original pre-UX friction that motivated each improvement is preserved in the Resolution log and UX improvements proposed sections below, and called out per phase in "Pre-UX baseline" notes.
 
-**Status (2026-10-07):** `/system:new` (Phase 1, UX-2) is **built** ([STORY-033](../backlog.md)); `shapes` (UX-4) was **dropped**. Everything in this walkthrough exists except interactive mode and the per-component compose options (`--expose`, env wiring), which stay with `/component:add`. The gitops-app repo is named after `app` (`taskboard`, not `taskboard-app`).
+**Status (2026-10-07):** `/system:new` (Phase 1, UX-2) is **built** ([STORY-033](../backlog.md)); `shapes` (UX-4) was **dropped**. Everything in this walkthrough exists except interactive mode and the per-component compose options (`--expose`, env wiring), which stay with `/component:add`. The system repo is named after `app` (`taskboard`, not `taskboard-app`).
 
 **Persona:** Eike (solo founder). Goal: ship a distributed-team task-board SaaS in one afternoon.
 
@@ -18,7 +18,7 @@ taskboard.saas
 ├── taskboard-analytics  (service-java)     — usage reports (heavy compute)
 ├── taskboard-webhooks   (service-go)       — high-throughput webhook ingest
 ├── taskboard-models     (library-python)   — Pydantic models shared by python services
-└── taskboard-app        (gitops-app)       — composition repo: pins all services in dev/staging/prod
+└── taskboard-app        (system repo)      — composition repo: pins all services in dev/staging/prod
 ```
 
 ---
@@ -54,9 +54,9 @@ Then runs one command:
 > **Built.** The same result step by step: `/component:new taskboard --gitops`, one `/component:new <name> --type <shape> --app <org>/taskboard` per component, then `/component:add add <services...>`.
 
 **Expected behavior:**
-- `taskboard-app` (the `gitops-app` shape) created first.
+- `taskboard-app` (the `system` shape) created first.
 - Five component repos created next, each tagged according to `shapes.yml.deployable`.
-- One composition PR opened against `taskboard-app` adding all five into `system.yaml` via [batch compose-add](../adr/014-gitops-app-composition-spec.md).
+- One composition PR opened against `taskboard-app` adding all five into `system.yaml` via [batch compose-add](../adr/014-gitops-app-composition-spec.md "formerly the gitops-app composition spec").
 - Each new repo has its plugin auto-enabled per [ADR-013](../adr/013-plugin-auto-enable.md); first Claude Code session lands fully wired.
 - Pre-flight checks (per A1) — name availability, `gh auth`, marketplace freshness — run once at the top of the batch; any failure aborts before side effects.
 - `--dry-run` available (`/system:new taskboard --from app.yml --dry-run`) to preview every repo, topic, and Copier input without executing.
@@ -65,7 +65,7 @@ Then runs one command:
 
 **Pre-UX baseline:** 6 separate `/component:new` invocations plus 4 manual `/component:add add` calls = 10 commands; now 1 command. See UX-2, UX-3.
 
-**Remaining open:** Q1 (component ordering inside `app.yml`) — `new-app` topologically sorts (gitops-app first, libraries before services, services before frontends) regardless of input order; worth a clarifying note in [ADR-014](../adr/014-gitops-app-composition-spec.md) or `templates.md`.
+**Remaining open:** Q1 (component ordering inside `app.yml`) — `new-app` topologically sorts (system repo first, libraries before services, services before frontends) regardless of input order; worth a clarifying note in [ADR-014](../adr/014-gitops-app-composition-spec.md "formerly the gitops-app composition spec") or `templates.md`.
 
 ---
 
@@ -81,7 +81,7 @@ Eike enters `taskboard-api/` and runs:
 - Shape detected as `service-python` from `.copier-answers.yml`.
 - Orchestrator routes through `svc` plugin: product-manager → architect → coder → tester → quality → security → deployment.
 - A `feature/post-tasks-endpoint` branch is created, PR opened.
-- Image is built and pushed as `sha-<short>` on merge to main (per CLAUDE.md docker pipeline). Argo's `dev` overlay tracks `latest` per [ADR-014](../adr/014-gitops-app-composition-spec.md), so `taskboard-api` in dev gets the new code within ~3 minutes of merge — no manual promote.
+- Image is built and pushed as `sha-<short>` on merge to main (per CLAUDE.md docker pipeline). Argo's `dev` overlay tracks `latest` per [ADR-014](../adr/014-gitops-app-composition-spec.md "formerly the gitops-app composition spec"), so `taskboard-api` in dev gets the new code within ~3 minutes of merge — no manual promote.
 
 **What this exercises:** C1 shape-aware orchestration; B4 PM/architect shape-agnostic with python routing.
 
@@ -127,7 +127,7 @@ cd ../taskboard-web && /component:build --from-plan ../taskboard-app/docs/plan/b
 
 ## Phase 4 — First deployment (status + batch promote)
 
-`/system:new` already composed the services into `taskboard-app` during Phase 1, so the `dev` overlay tracks `latest` from each service's main branch ([ADR-014](../adr/014-gitops-app-composition-spec.md)). Once the four billing PRs from Phase 3 merge, dev auto-updates within ~3 minutes (Argo reconcile).
+`/system:new` already composed the services into `taskboard-app` during Phase 1, so the `dev` overlay tracks `latest` from each service's main branch ([ADR-014](../adr/014-gitops-app-composition-spec.md "formerly the gitops-app composition spec")). Once the four billing PRs from Phase 3 merge, dev auto-updates within ~3 minutes (Argo reconcile).
 
 After verifying dev with `/system:status`:
 
@@ -156,7 +156,7 @@ Eike promotes everything one env step:
 
 One PR pinning every service in `system.yaml` to its current `sha-<short>` in the `staging` overlay. After merge + Argo reconcile, another `/system:status` confirms staging matches dev. Same pattern for `staging → prod` after smoke tests.
 
-**What this exercises:** B6 batch promote; C6 `/system:status`; [ADR-014](../adr/014-gitops-app-composition-spec.md) batch ops + List-generator AppSet.
+**What this exercises:** B6 batch promote; C6 `/system:status`; [ADR-014](../adr/014-gitops-app-composition-spec.md "formerly the gitops-app composition spec") batch ops + List-generator AppSet.
 
 **Pre-UX baseline:** 4 individual `/component:add add` + 4 individual `/instance:promote` invocations = 8 PRs. Now 0 explicit compose calls (Phase 1 handled it) + 1 batch promote PR per env step. See UX-7, UX-8.
 
@@ -244,7 +244,7 @@ A few edge cases the spec now has concrete answers for; one cluster remains out 
 | Q23 | cross-service shared env vars | Out of scope | [§9](platform-vision.md#9-out-of-scope-revisit-later) — each service owns its overlay; shared values flow through External Secrets Operator at cluster level, referenced independently per service |
 | Q24 | stale `/system:plan` plans | First run: manual `git rm`; second run: spec'd | UX-6 / PRD C5 — `/system:spec abandon <slug>` + lifecycle filtering |
 | Q25 | lockstep `copier update` across repos | Out of scope | [§9](platform-vision.md#9-out-of-scope-revisit-later) — per-repo only; future `/platform:update` may batch |
-| Q26 | service deprecation / archival | Mechanism shipped; rest out of scope | `/component:add remove <svc>` ([ADR-014](../adr/014-gitops-app-composition-spec.md)) detaches; GitHub repo archival and inter-shape migration are out of scope per [§9](platform-vision.md#9-out-of-scope-revisit-later) |
+| Q26 | service deprecation / archival | Mechanism shipped; rest out of scope | `/component:add remove <svc>` ([ADR-014](../adr/014-gitops-app-composition-spec.md "formerly the gitops-app composition spec")) detaches; GitHub repo archival and inter-shape migration are out of scope per [§9](platform-vision.md#9-out-of-scope-revisit-later) |
 
 None of the above blocks the first-run scenario.
 
@@ -270,7 +270,7 @@ None of the above blocks the first-run scenario.
 | Severity | Count | Examples |
 |---|---|---|
 | Critical (contradiction or unresolvable blocker) | 1 | §6 C2 AC ↔ ADR-007 conflict (Q7) — resolved |
-| Design gap (architect needs to resolve before implementation) | 9 | Plan-format schema (Q8), gitops-app config file (Q15), shape-registry-as-file (Q20), per-shape release agent (Q17), ApplicationSet generator type (Q13), initial `dev` pin policy (Q14), cross-repo dependency ordering (Q9), library distribution (Q4), plugin enabling (Q19) — all resolved (ADRs 011–016) |
+| Design gap (architect needs to resolve before implementation) | 9 | Plan-format schema (Q8), system repo config file (Q15), shape-registry-as-file (Q20), per-shape release agent (Q17), ApplicationSet generator type (Q13), initial `dev` pin policy (Q14), cross-repo dependency ordering (Q9), library distribution (Q4), plugin enabling (Q19) — all resolved (ADRs 011–016) |
 | Spec gap (should be added but lower priority) | 11 | Failure recovery (Q3), command-ordering semantics (Q1), naming collisions (Q3), rollback (Q16), CHANGELOG format (Q18), compose-remove (Q12, Q26), copier-update lockstep (Q25), cross-service env vars (Q23), shape-registry validation source (Q5/Q21) |
 | Documentation only (acknowledge as out-of-scope or covered) | 5 | Plan housekeeping (Q24), library version negotiation (Q22), migration between shapes, secret management boundary (Q23), etc. — all in PRD §9 |
 
@@ -283,9 +283,9 @@ None of the above blocks the first-run scenario.
 | Q7 — C2 ↔ ADR-007 contradiction | Resolved | PRD §6 C2 rewritten to match plan-only v1 |
 | Q8 — multi-repo plan schema | Resolved | [ADR-011](../adr/011-multi-repo-plan-format.md) |
 | Q9 — inter-repo dependency ordering | Resolved | [ADR-011](../adr/011-multi-repo-plan-format.md) — `depends_on` per repo |
-| Q13 — ApplicationSet generator | Resolved | [ADR-014](../adr/014-gitops-app-composition-spec.md) — List generator from `system.yaml` |
-| Q14 — `dev` overlay pin policy | Resolved | [ADR-014](../adr/014-gitops-app-composition-spec.md) — `latest` (track-main) |
-| Q15 — gitops-app config file | Resolved | [ADR-014](../adr/014-gitops-app-composition-spec.md) — `.platform-app.yml` at service repo root |
+| Q13 — ApplicationSet generator | Resolved | [ADR-014](../adr/014-gitops-app-composition-spec.md "formerly the gitops-app composition spec") — List generator from `system.yaml` |
+| Q14 — `dev` overlay pin policy | Resolved | [ADR-014](../adr/014-gitops-app-composition-spec.md "formerly the gitops-app composition spec") — `latest` (track-main) |
+| Q15 — system repo config file | Resolved | [ADR-014](../adr/014-gitops-app-composition-spec.md "formerly the gitops-app composition spec") — `.platform-app.yml` at service repo root |
 | Q17 — per-shape release agent | Resolved | [ADR-012](../adr/012-per-plugin-release-agent.md) — per-plugin |
 | Q19 — plugin auto-enable | Resolved | [ADR-013](../adr/013-plugin-auto-enable.md) — auto-enable on `/component:new` |
 | Q20, Q21 — shape registry as code | Resolved | [ADR-015](../adr/015-shape-registry-as-code.md) — `shapes.yml` |
@@ -295,10 +295,10 @@ None of the above blocks the first-run scenario.
 
 | Question | Note |
 |---|---|
-| Q1 — component ordering at bootstrap | Behavior unspecified; default to "any order works" — `new-app` topo-sorts internally. Add a clarifying note in [ADR-014](../adr/014-gitops-app-composition-spec.md) or `templates.md` |
+| Q1 — component ordering at bootstrap | Behavior unspecified; default to "any order works" — `new-app` topo-sorts internally. Add a clarifying note in [ADR-014](../adr/014-gitops-app-composition-spec.md "formerly the gitops-app composition spec") or `templates.md` |
 | Q3 — naming collisions / `/component:new` resume flag | Pre-flight `gh repo view` check spec'd in A1; `/system:new --resume` |
 | Q6 — architect cross-shape dependency awareness | Agent-prompt-quality concern, not a spec gap |
-| Q12 — `compose remove` | Spec'd in [ADR-014](../adr/014-gitops-app-composition-spec.md) and PRD B5 |
+| Q12 — `compose remove` | Spec'd in [ADR-014](../adr/014-gitops-app-composition-spec.md "formerly the gitops-app composition spec") and PRD B5 |
 | Q16 — rollback | Out of scope for v1; revert PR is the supported path |
 | Q18 — CHANGELOG aggregation format | Spec'd in [ADR-012](../adr/012-per-plugin-release-agent.md); `/system:ship` (P2) consumes it |
 | Q22, Q23, Q24, Q25, Q26 | All in PRD §9 |
@@ -317,10 +317,10 @@ Walking the scenario surfaces friction that's not a *spec* gap — the spec is c
 
 ### UX-2 — `/system:new` for whole-system bootstrap
 
-**Pain (Phase 1):** six commands to stand up one SaaS. Every system is shaped roughly the same (gitops-app + frontend + N services + optional library); the platform should know this pattern.
+**Pain (Phase 1):** six commands to stand up one SaaS. Every system is shaped roughly the same (system repo + frontend + N services + optional library); the platform should know this pattern.
 
 **Proposal:** new command `/system:new <name> [--from <manifest.yml>] [--interactive]`. Modes:
-- **Manifest mode:** read `app.yml` declaring the components, create the gitops-app, then iterate over `components[]` calling `/component:new` for each, then run `/component:add add` to wire them up — all in one PR per repo.
+- **Manifest mode:** read `app.yml` declaring the components, create the system repo, then iterate over `components[]` calling `/component:new` for each, then run `/component:add add` to wire them up — all in one PR per repo.
 - **Interactive mode:** TUI prompts, generates the manifest, then runs it. Same end state.
 
 Collapses Phase 1 from 6 commands to 1.
@@ -352,7 +352,7 @@ Collapses Phase 1 from 6 commands to 1.
 
 **Pain (Phase 3):** `/system:plan` writes a multi-repo plan. Eike then has to manually `cd` into each repo and paste a multi-line `$ARGUMENTS` block into `/component:build`. Plan lives in `taskboard-app/`; work happens in 4 other repos. Maximum context-switching.
 
-**Proposal:** `/component:build --from-plan <path-to-plan> [<repo-id>]` reads the per-repo block from the plan and runs `/component:build` with those arguments. `<repo-id>` defaults to the repo the command is invoked from (resolved via [ADR-014](../adr/014-gitops-app-composition-spec.md) `.platform-app.yml`).
+**Proposal:** `/component:build --from-plan <path-to-plan> [<repo-id>]` reads the per-repo block from the plan and runs `/component:build` with those arguments. `<repo-id>` defaults to the repo the command is invoked from (resolved via [ADR-014](../adr/014-gitops-app-composition-spec.md "formerly the gitops-app composition spec") `.platform-app.yml`).
 
 No copy-paste, no re-typing prompts. Combine with UX-6 (lifecycle tracking) so the plan knows which repos are still pending.
 
@@ -388,7 +388,7 @@ Collapses Phase 4 from 8 commands to 2.
 
 **Pain (Phase 4, 5, throughout):** no command answers "what's the current state of my SaaS?" — which services exist, what's pinned in each env, what PRs are open across the fleet, which services have drift.
 
-**Proposal:** `/system:status` invoked from a gitops-app repo prints a services × overlays table with pinned tags, drift annotations, and a separate section for cross-fleet open PRs. Reads `system.yaml`, the three overlays, and `gh pr list` across each member repo.
+**Proposal:** `/system:status` invoked from a system repo prints a services × overlays table with pinned tags, drift annotations, and a separate section for cross-fleet open PRs. Reads `system.yaml`, the three overlays, and `gh pr list` across each member repo.
 
 **Cost:** small-moderate. Pure read agent; well-scoped.
 
@@ -413,7 +413,7 @@ Collapses Phase 4 from 8 commands to 2.
 | Improvement | Reduces command count by | Cost | Priority | Spec'd? |
 |---|---|---|---|---|
 | UX-2 `/system:new` | 6 → 1 (Phase 1) | moderate | **P0, built** | [STORY-033](../backlog.md) |
-| UX-7 batch compose/promote | 8 → 2 (Phase 4) | moderate | **P0** | PRD B5/B6 + [ADR-014](../adr/014-gitops-app-composition-spec.md) batch ops |
+| UX-7 batch compose/promote | 8 → 2 (Phase 4) | moderate | **P0** | PRD B5/B6 + [ADR-014](../adr/014-gitops-app-composition-spec.md "formerly the gitops-app composition spec") batch ops |
 | UX-5 `--from-plan` | eliminates copy-paste (Phase 3) | small | **P0** | PRD C1 + [ADR-011](../adr/011-multi-repo-plan-format.md) consumption pattern |
 | UX-8 `/system:status` | new capability | small-moderate | **P1** | PRD C6 |
 | UX-3 pre-flight + `--dry-run` | prevents broken state | small | **P1** | PRD A1 + A4 ACs |

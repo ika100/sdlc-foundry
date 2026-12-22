@@ -495,6 +495,15 @@ def test_a_style_guide_term_without_an_entry_fails_ac_225_8(tmp_path):  # AC-225
     assert out.count("no entry for") == 1, out
 
 
+def test_an_entry_the_style_guide_does_not_name_needs_no_link_ac_225_8(tmp_path):  # AC-225.8
+    extra = GLOSSARY + "\n## Dispatcher\n\nThe dispatcher starts runs from a policy file.\n"
+    root = prose_root(tmp_path, glossary=extra)
+    rc, out = strict(root, body("The dispatcher starts the [system](GLOSSARY.md#system) runs."))
+    assert "first use of" not in out, out
+    rc, out = strict(prose_root(tmp_path / "unlisted", style=None, glossary=extra), body("The dispatcher runs."))
+    assert re.search(first_use(PAGE, "dispatcher", 7, "GLOSSARY.md"), out, re.I), out
+
+
 def test_a_missing_style_guide_or_glossary_does_not_crash_ac_225_8(tmp_path):  # AC-225.8
     root = prose_root(tmp_path, style=None, glossary=None)
     rc, out = strict(root, body("The system and the addon ship today."))

@@ -77,8 +77,8 @@ def test_a_gitops_folder_starts_no_coder_ac_207_3(s, tmp_path, monkeypatch):  # 
     s.install()
     ops = tmp_path / "gitops"
     ops.mkdir()
-    route = {"shape": "gitops-app", "plugin": "app", "agents": {"coder": "app:coder"},
-             "unsupported": "/component:* commands do not apply to a gitops-app repo"}
+    route = {"shape": "system", "plugin": "app", "agents": {"coder": "app:coder"},
+             "unsupported": "/component:* commands do not apply to a system repo"}
     monkeypatch.setattr(shapecmd, "route", lambda folder: route)
     assert pa().roles(ops, "/system:ship") == []
 

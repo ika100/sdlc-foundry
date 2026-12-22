@@ -37,12 +37,12 @@ The workflows assume what a GitHub-hosted Ubuntu runner has, except where noted:
   (`runner.environment == 'github-hosted'`); a self-hosted image must ship devbox and a Nix the runner user can use.
   Runner containers have no systemd, so install single-user Nix owned by the runner user, without the build sandbox
   and seccomp filter (unprivileged containers cannot use them; jobs fetch prebuilt packages from the binary cache).
-- `xz` (Nix's installer) and `gh` (the gitops-app's `pin-dev` workflow). The official runner image
+- `xz` (Nix's installer) and `gh` (the system repo's `pin-dev` workflow). The official runner image
   `ghcr.io/actions/actions-runner` has neither.
 - **Docker** for the `docker` job of service shapes and for workflow `services:`: a Docker daemon next to the runner
   (Docker in Docker on Kubernetes).
 
-- **Network access to the query API** for the gitops-app's alert poll (`alerts.yml`, [ADR-038](adr/038-alert-poll-on-the-gitops-runner.md)):
+- **Network access to the query API** for the system repo's alert poll (`alerts.yml`, [ADR-038](adr/038-alert-poll-on-the-gitops-runner.md)):
   the runner must reach Prometheus (`lgtm.observability.svc:9090` in-cluster) and `gh`. The poll never runs on
   GitHub-hosted runners. For an environment's `observability.querySecret` in `system.yaml`, the runner's ServiceAccount needs `get` on that Secret.
 

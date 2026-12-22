@@ -75,8 +75,8 @@ jobs:
           {
             echo "code=$code"
             echo "python=$(t '^templates/(service-python|library-python)/')"
-            echo "gitops=$(t '^templates/gitops-app/|^scripts/test-plan\.sh$')"
-            echo "cluster=$(t '^templates/cluster-gitops/|^templates/gitops-app/scripts/(render\.py|local-cluster\.sh|ports\.sh)$')"
+            echo "gitops=$(t '^templates/system/|^scripts/test-plan\.sh$')"
+            echo "cluster=$(t '^templates/cluster-gitops/|^templates/system/scripts/(render\.py|local-cluster\.sh|ports\.sh)$')"
             echo "web=$(t '^templates/web-nextjs/')"
             echo "go=$(t '^templates/service-go/')"
             echo "ts=$(t '^templates/service-typescript/')"
@@ -85,7 +85,7 @@ jobs:
             echo "dotnetlib=$(t '^templates/(library|service)-dotnet/')"   # library-dotnet syncs deps.sh and .editorconfig from the service
             echo "java=$(t '^templates/service-java/')"
             echo "javalib=$(t '^templates/library-java/|^templates/service-java/scripts/(deps\.sh|PomDeps\.java)$')"
-            echo "site=$(has '^(site/|docs/|plugins/|shapes\.yml$|scripts/cplat/|templates/gitops-app/scripts/(render\.py|local-cluster\.sh)$|[A-Z_]+\.md$|\.github/workflows/(ci|pages)\.yml$)')"
+            echo "site=$(has '^(site/|docs/|plugins/|shapes\.yml$|scripts/cplat/|templates/system/scripts/(render\.py|local-cluster\.sh)$|[A-Z_]+\.md$|\.github/workflows/(ci|pages)\.yml$)')"
           } | tee -a "$GITHUB_OUTPUT"
 
   validate-manifests:
@@ -127,10 +127,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: shapes.yml is valid and consistent with templates, plugins and the PRD table
         run: uv run scripts/shapes.py check
-      - name: the cluster template's copies equal their gitops-app sources
+      - name: the cluster template's copies equal their system repo sources
         run: uv run scripts/sync-template-copies.py --check
       - name: shape detection fixtures
         run: bash scripts/test-detect-shape.sh
@@ -155,14 +155,14 @@ jobs:
       - name: workflows (platform + every generated repo) pass actionlint
         run: |
           uv tool install copier
-          for t in service-python library-python service-java library-java service-go service-typescript library-typescript service-dotnet library-dotnet web-nextjs gitops-app cluster-gitops; do
+          for t in service-python library-python service-java library-java service-go service-typescript library-typescript service-dotnet library-dotnet web-nextjs system cluster-gitops; do
             copier copy ./templates/$t /tmp/lint-$t --defaults --trust --skip-tasks --data project_name=lint-test
           done
           uv tool run --from actionlint-py actionlint .github/workflows/*.yml scripts/cplat/assets/workflows/*.yml /tmp/lint-*/.github/workflows/*.yml
       - name: generated Kubernetes manifests are valid (labels, kustomize build, kubeconform)
         run: |
           uv tool install copier
-          copier copy ./templates/gitops-app /tmp/v2 --defaults --trust --skip-tasks --data project_name=fx-gitops --data app_name=fx
+          copier copy ./templates/system /tmp/v2 --defaults --trust --skip-tasks --data project_name=fx-gitops --data app_name=fx
           cp tests/fixtures/gitops/system.yaml /tmp/v2/applications/fx/system.yaml
           (cd /tmp/v2 && uv run scripts/render.py)
           # what `/instance:promote` does: staging/prod run pinned tags, never :latest (the guard rails below require it)
@@ -188,7 +188,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: the changelog lists every changed versions row, and a major move is a major release
         run: uv run scripts/release-check.py rows
       - name: every added fixed fragment names its cause (spec 223)
@@ -230,7 +230,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0   # AC-121.23 reads the versions table at the previous release tag
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install copier
         run: uv tool install copier
       - name: Install the Kyverno CLI (pinned, checksum-verified)
@@ -270,7 +270,7 @@ jobs:
         continue-on-error: true
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         continue-on-error: true
       - name: Install copier
         continue-on-error: true
@@ -369,7 +369,7 @@ jobs:
         template: [service-python, library-python]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install copier
         run: uv tool install copier
       - name: Generate test project
@@ -487,18 +487,18 @@ jobs:
           grep -qx "smoke: 2 passed, 0 failed, 0 skipped" /tmp/smoke.out
 
   smoke-test-gitops-app:
-    name: smoke-test gitops-app template
+    name: smoke-test system repo template
     needs: changes
     if: needs.changes.outputs.gitops == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install copier
         run: uv tool install copier
       - name: Generate test project
         run: |
-          copier copy ./templates/gitops-app /tmp/test-gitops --defaults --trust --skip-tasks \
+          copier copy ./templates/system /tmp/test-gitops --defaults --trust --skip-tasks \
             --data project_name=test-gitops --data app_name=test --data description="Smoke test"
       - name: Confirm key files exist
         run: |
@@ -510,8 +510,8 @@ jobs:
           test -d /tmp/test-gitops/applications/test/overlays/staging
           test -d /tmp/test-gitops/applications/test/overlays/prod
           test -f /tmp/test-gitops/bootstrap/test-root.yaml
-      - name: Shape is detected as gitops-app
-        run: test "$(bash scripts/detect-shape.sh /tmp/test-gitops)" = "gitops-app"
+      - name: Shape is detected as system repo
+        run: test "$(bash scripts/detect-shape.sh /tmp/test-gitops)" = "system"
       - name: Rendered files are in sync and a v2 fixture renders manifests only for its environments
         run: |
           cd /tmp/test-gitops
@@ -543,7 +543,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install copier
         run: uv tool install copier
       - name: Generate test project
@@ -577,7 +577,7 @@ jobs:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -701,7 +701,7 @@ jobs:
         observability: [true, false]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.26'   # = templates/service-go/copier.yml go_version (test_template_go_version.py)
@@ -785,7 +785,7 @@ jobs:
           - {observability: false, database: true}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24   # = templates/service-typescript/copier.yml node_major
@@ -936,7 +936,7 @@ jobs:
       DOTNET_NOLOGO: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x   # = templates/service-dotnet/copier.yml dotnet_major
@@ -1049,7 +1049,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24   # = templates/library-typescript/copier.yml node_major
@@ -1128,7 +1128,7 @@ jobs:
       DOTNET_NOLOGO: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x   # = templates/library-dotnet/copier.yml dotnet_major
@@ -1200,7 +1200,7 @@ jobs:
           - {observability: false, database: true}    # spec 204: all four combinations
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -1299,7 +1299,7 @@ jobs:
       MAVEN_OPTS: -Daether.connector.http.retryHandler.count=3   # spec 084: a dropped download is retried, not a red job
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -1376,7 +1376,7 @@ jobs:
       MAVEN_OPTS: -Daether.connector.http.retryHandler.count=3   # spec 084: a dropped download is retried, not a red job
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -1443,7 +1443,7 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: site/package-lock.json
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install dependencies (no install scripts)
         working-directory: site
         run: npm ci --ignore-scripts

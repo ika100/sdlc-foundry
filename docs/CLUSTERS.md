@@ -14,7 +14,7 @@ See [the domain model](DOMAIN-MODEL.md) and [ADR-060](adr/060-a-cluster-repo-own
    - Add `metrics-server` only on a cluster that serves no CPU and memory metrics, where `cpu` or `memory` scaling needs it (the system's `resource_metrics: install`).
    - Add `secretStore` only if you do not want the default `platform-secrets` store.
    - Run `devbox run render` and commit the result under `rendered/`.
-3. Let CI read the systems: run `cplat platform app setup` ([guide](unattended-delivery.md#one-github-app-instead-of-personal-tokens)), then set the variable `PLATFORM_APP_ID` and the secret `PLATFORM_APP_PRIVATE_KEY` in the repo. Alternative: `gh secret set SYSTEMS_TOKEN -R <org>/<name>`, a fine-grained token with Contents: read on the system repos.
+3. Let CI read the systems: run `cplat platform app setup` ([guide](unattended-delivery.md#one-github-app-instead-of-personal-tokens)), then set the variable `PLATFORM_APP_ID` and the secret `PLATFORM_APP_PRIVATE_KEY` in the repo. Alternative: `gh secret set SYSTEMS_TOKEN -R <org>/<name>`, a fine-grained token with Contents: read on the [system repos](GLOSSARY.md#system-repo).
 4. Bootstrap once per cluster: `KUBE_CONTEXT=<ctx> REPO_TOKEN=<read-only token> devbox run bootstrap`. Locally, run `devbox run cluster-up`; it prints the `kubectl` and `k9s` commands to look at Argo CD.
 
 ## Install a system
@@ -63,6 +63,51 @@ Bootstrap checks only that the CRD exists. Bootstrap, promotion and `/platform:u
 ### Why not hand a k3s HelmChart over
 
 Deleting a k3s `HelmChart` runs `helm uninstall`. That removes the chart's CRDs, and with them every object of those types: for cloudnative-pg every `Cluster` and its data volumes. Keep the operator external instead. The later handover is manual: use `scripts/operator-handover.sh` and the one-owner-per-operator procedure in the ADR. The decision is in [ADR-140](adr/140-cluster-operators-provided-outside-the-repo.md).
+
+## Gateway, secret store and pull secret
+
+The cluster repo declares what the systems on a cluster share: the Gateway their routes attach to, the secret store, and the credential for pulling private images. Each is a shared key in `cluster.yaml`; a cluster's exception file `clusters/<name>/cluster.yaml` may replace it (never remove it).
+
+| Key | Form | Default |
+|---|---|---|
+| `gateway` | `gateway: {name: traefik-gateway, namespace: kube-system}` | `kube-system/traefik-gateway` |
+| `secretStore` | `secretStore: {name: platform-secrets}` | `platform-secrets` |
+| `pullSecret` | `pullSecret: {key: ghcr-read, registry: ghcr.io, name: ghcr-pull}` | none; `key` is required, `registry` defaults to `ghcr.io`, `name` to `ghcr-pull` |
+
+The Gateway is a cluster prerequisite outside the repo: the render deploys nothing for it and only records a declared one in `rendered/<name>/external.yaml`. A repo that declares neither `gateway` nor `pullSecret` renders byte for byte as before.
+
+With `pullSecret`, the cluster tree holds one `ClusterExternalSecret` and a small reconciler. They put a `kubernetes.io/dockerconfigjson` Secret named `ghcr-pull` into every namespace a system deploys to (the namespaces labelled `app.kubernetes.io/managed-by: gitops-app`) and attach it to that namespace's `default` ServiceAccount. `pullSecret` needs `external-secrets` on the cluster. Removing the key removes the Secrets again.
+
+### The credential
+
+Use a token with only `read:packages`: today a classic personal access token, later the GitHub App of #1366. You store it once in the cluster's secret store under `<key>`, with the two properties `username` and `token`. The platform never reads, prints or stores it. Only the local `devbox run cluster-up` writes your own token (`PULL_TOKEN`, default `gh auth token`) into the default local store, as the entry `<key>`; with any other store it prints what to store by hand.
+
+### What `devbox run check` says
+
+For each system environment that runs on cluster `<c>`, `check` compares the system's gateway when it exposes a [component](GLOSSARY.md#component), and its secret store when it needs `external-secrets`. A system that omits the keys is compared with the defaults. A system's own namespaced `SecretStore` is not compared. One line per difference, and the check exits 1:
+
+```text
+ERROR: <system> (<env>): gateway <ns>/<name>, cluster <c> declares <ns>/<name>; set gateway: {name: <name>, namespace: <ns>} in <repo>
+ERROR: <system> (<env>): secretStore <name>, cluster <c> declares <name>; set secretStore: {name: <name>, kind: ClusterSecretStore} in <repo>
+```
+
+A cluster that declares `pullSecret` without `external-secrets` in its operators (or declared external) fails before any system is read:
+
+```text
+ERROR: cluster.yaml: pullSecret needs external-secrets on cluster <c>: list it in operators (or as {external: "<x.y.z>"})
+```
+
+### Replace a hand-made pull secret
+
+The platform never adopts a Secret it did not make. Take a namespace that already holds a hand-made Secret `ghcr-pull` (or your `name`). The reconciler leaves it untouched and labels the namespace `cluster-gitops/pull-secret=conflict`. `/platform:doctor` shows one WARN row per such namespace, `pull secret <ns>`, with the fix. Replace it like this:
+
+1. Run `/platform:doctor` and note the namespaces.
+2. Delete the hand-made Secret: `kubectl -n <ns> delete secret ghcr-pull`. Running pods keep running; they already hold the image.
+3. Wait about two minutes. The platform's Secret takes its place and the conflict label goes away; doctor then shows the OK row `pull secret`.
+
+### Runners and cluster-wide services
+
+Runners and cluster-wide services such as ai-ops stay hand-written [extras](#extras); the platform only deploys them.
 
 ## Extras
 
@@ -187,3 +232,17 @@ Moving the data between clusters is not covered.
 ### Compare the clusters
 
 `/platform:doctor` in the cluster repo reads each cluster through its context from `kube_contexts` (or `--context <name>=<ctx>`). It reports the Kubernetes, Argo CD and Gateway versions, the operators and the systems of every cluster, and warns with `clusters differ: ...` where the clusters do not match. These are cluster prerequisites; upgrade them outside the platform.
+
+## Splitting a repo with several systems
+
+From 6.0 a system repo holds one system ([ADR-160](adr/160-every-component-belongs-to-one-system.md)). A 5.x repo with several `applications/*/system.yaml` files is refused by `devbox run render`, `devbox run check`, every `/system:*`, `/component:*`, `/resource:*` and `/instance:*` command, and `/platform:update` (also `--migrate` and `--dry-run`). Nothing is changed, and `/platform:update` prints these steps with the names filled in, one block per system that moves out.
+
+The system that stays is the one whose name the repo carries (`<system>-gitops`), else the first by name. Each of the others moves to its own repo `<owner>/<system>-gitops`. Do these steps in order for each system that moves:
+
+1. Create `<owner>/<system>-gitops` and copy `applications/<system>/` into it.
+2. Run `devbox run render` there and compare its `applications/<system>/` tree with that system's tree in the old repo. The two must match.
+3. In the cluster repo, point the entry to the new repo with `/cluster:remove <system>` and then `/cluster:add <owner>/<system>-gitops`. The application names stay the same.
+4. Run `/component:add <component> --system <owner>/<system>-gitops` for each component of that system.
+5. Only after the cluster's `system-<system>` application is synced from the new repo, remove `applications/<system>/` from the old repo.
+
+Do not do step 5 earlier. While the old repo still serves the application, nothing changes. If you remove the directory before the cluster reads the new repo, Argo CD prunes that system's workloads.

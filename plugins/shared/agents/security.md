@@ -106,7 +106,7 @@ Print a one-line verdict:
 
 ## Non-Python shapes
 
-Other shapes use their own audit tools (`pnpm audit`, OWASP Dependency-Check, `govulncheck`) behind the same `devbox run security` / `devbox run audit` recipes, plus detect-secrets and trivy. Run the recipes, report in the same table layout (with the tool's name), and never install or invoke the language tools directly, because the recipes pin their versions. For `gitops-app` repos, run `devbox run security` (secret scan + manifest policy checks) — there is no image to scan.
+Other shapes use their own audit tools (`pnpm audit`, OWASP Dependency-Check, `govulncheck`) behind the same `devbox run security` / `devbox run audit` recipes, plus detect-secrets and trivy. Run the recipes, report in the same table layout (with the tool's name), and never install or invoke the language tools directly, because the recipes pin their versions. For system repos, run `devbox run security` (secret scan + manifest policy checks) — there is no image to scan.
 
 Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered.
 

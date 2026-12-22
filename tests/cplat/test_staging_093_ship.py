@@ -2,7 +2,7 @@
 dispatch, the wait for the self-merging pin PR, Argo health in staging, the staging smoke, its issue and run record, the resume and
 the report lines. AC-093.1, .3, .4, .5, .6, .8, .9, .10 and .15 as the user sees them.
 
-Seams: `staging.gh` (gitops-app files, compare, commits, the dispatch), `ship.gh` for the pin PR and its run (one fake answers both),
+Seams: `staging.gh` (system repo files, compare, commits, the dispatch), `ship.gh` for the pin PR and its run (one fake answers both),
 `smoke.gh`, `smoke.run_recipe` through a fake `devbox` on PATH, `smoke.sleep`, kubectl via `ship.run`, `ship.sleep`/`ship.now` and
 the autoissue fake tracker, as in test_smoke_091_ship. `staging` and `staging_deploy` are imported inside the tests: they do not
 exist yet. Contract: design.md "Decision", "Dispatch and the workflow", "Ship deploy", "State and resume", "Run record"."""
@@ -72,7 +72,7 @@ def jq(expr, obj):
 
 
 class Api:
-    """`gh` for the gitops-app repo and the service repo: file contents, directory listing, compare, commits, the dispatch, the pin
+    """`gh` for the system repo and the service repo: file contents, directory listing, compare, commits, the dispatch, the pin
     PR of the dispatched build and its run. One instance answers `smoke.gh`, `staging.gh` and the pin-staging parts of `ship.gh`."""
 
     def __init__(self, components: dict, top: dict):
@@ -394,7 +394,7 @@ def test_an_app_without_the_workflow_is_not_promoted_and_told_to_update_ac_093_1
     sw.stage(tweak=lambda a: a.files.pop(WORKFLOW))
     sw.fake.script([PASS_ALL])
     assert sw.deploy() == 0
-    assert (f"Promotion (staging): not promoted: the gitops-app shop has no pin-staging workflow "
+    assert (f"Promotion (staging): not promoted: the system repo shop has no pin-staging workflow "
             "(update it with /platform:update)") in lines_of(capsys)
     assert sw.dispatches() == []
 
@@ -406,7 +406,7 @@ def test_a_failed_gitops_ci_leaves_staging_and_escalates_with_the_run_ac_093_6(s
     sw.fake.script([PASS_ALL])
     assert sw.deploy() == 1
     st = sw.state()
-    assert st["escalated"] == f"staging pin failed for shop-api: gitops-app CI failure ({RUN_URL}); staging keeps {OLD}"
+    assert st["escalated"] == f"staging pin failed for shop-api: system repo CI failure ({RUN_URL}); staging keeps {OLD}"
     assert st["cause"] == "environment" and sw.staging_state()["state"] == "pin-failed"
     assert len(sw.fake.calls) == 1 and "Argo CD shop-api-staging: Synced/Healthy" not in lines_of(capsys)
     assert sw.record()["promotion"]["staging"]["result"] == "failed"
@@ -441,7 +441,7 @@ def test_a_resume_with_the_pr_still_open_escalates_again_ac_093_6(sw, capsys):  
     sw.fake.script([PASS_ALL])
     sw.deploy()
     assert sw.deploy() == 1
-    assert sw.state()["escalated"].endswith(f"; fix the gitops-app CI and merge {PR_URL}, or close it")
+    assert sw.state()["escalated"].endswith(f"; fix the system repo CI and merge {PR_URL}, or close it")
 
 
 def test_a_resume_with_the_pr_closed_ends_the_run_ac_093_6(sw, capsys):  # AC-093.6
@@ -569,7 +569,7 @@ def test_not_run_dev_skips_with_its_reason_ac_093_3(sw):  # AC-093.3
 def test_a_service_that_is_not_in_the_gitops_app_skips_ac_093_3(sw):  # AC-093.3
     other = {"other": {"type": "service", "lang": "python", "repo": "acme/other", "port": 8080}}
     d = decide(sw, Dev.of("passed"), components=other)
-    assert (d.action, d.reason) == ("skip", "shop-api is not in the linked gitops-app")
+    assert (d.action, d.reason) == ("skip", "shop-api is not in the linked system repo")
 
 
 def test_a_staging_tag_of_seven_characters_resolves_to_the_build_ac_093_5(sw):  # AC-093.5

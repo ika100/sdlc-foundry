@@ -33,7 +33,7 @@ from system_fixtures import ROOT, git, mod, render, write_system
 from upgrade_fixtures import (APP, CTX, DEV, NATS, OLD_PG, OPERATOR_NAMES, PG, ROW_ORDER, VK, World, applied, backed_up, cluster_file, commit_all, make_world,
                               pg_cluster, put_system, read_system, record, render_module, rerender_commit, secret, snapshot, table_rows, ts, upgrade_doc)
 
-T = ROOT / "templates" / "gitops-app"
+T = ROOT / "templates" / "system"
 CLUSTER_T = ROOT / "templates" / "cluster-gitops"
 TIME_LATEST = "<time|latest>"
 
@@ -1211,8 +1211,8 @@ elif args[:1] == ["copy"] and len(args) > 2:
 
 @pytest.fixture()
 def uworld(tmp_path, monkeypatch):
-    """A gitops-app rendered by the last release (v5.3.0), with postgres on 16, and a copier that installs this checkout's renderer."""
-    old = subprocess.run(["git", "show", "v5.3.0:templates/gitops-app/scripts/render.py"], cwd=ROOT, capture_output=True, text=True)
+    """A system repo rendered by the last release (v5.3.0), with postgres on 16, and a copier that installs this checkout's renderer."""
+    old = subprocess.run(["git", "show", "v5.3.0:templates/system/scripts/render.py"], cwd=ROOT, capture_output=True, text=True)
     if old.returncode != 0:
         pytest.skip("tag v5.3.0 is not available in this checkout")
     repo = tmp_path / "gitops"
@@ -1220,8 +1220,8 @@ def uworld(tmp_path, monkeypatch):
     (repo / "scripts" / "render.py").write_text(old.stdout)
     doc = system({"postgres": db(version=16)}, {"api": comp("api", ["postgres"])})
     write_system(repo, "# the shop system\n" + yaml.safe_dump(doc, sort_keys=False))
-    (repo / ".copier-answers.yml").write_text("_src_path: gh:ika100/sdlc-foundry/templates/gitops-app\ngithub_org: acme\napp_name: shop\nproject_name: shop-gitops\n")
-    (repo / ".platform-version").write_text("platform: 5.3.0\nshape: gitops-app\nref: main\n")
+    (repo / ".copier-answers.yml").write_text("_src_path: gh:ika100/sdlc-foundry/templates/system\ngithub_org: acme\napp_name: shop\nproject_name: shop-gitops\n")
+    (repo / ".platform-version").write_text("platform: 5.3.0\nshape: system\nref: main\n")
     (repo / "devbox.json").write_text(json.dumps({"shell": {"scripts": {"ci": "true"}}}))
     assert subprocess.run([sys.executable, "scripts/render.py"], cwd=repo, capture_output=True, text=True).returncode == 0
     op = repo / "operators" / "apps" / "cloudnative-pg.yaml"

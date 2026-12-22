@@ -39,13 +39,13 @@ Other options:
 - `--dir <dir>`: the parent directory.
 - `--data key=value`: a template answer.
 - `--dry-run`: show the plan.
-- `--system <org>/<gitops-app-repo>`: for service types, writes `.platform-app.yml` so `/instance:promote` finds the system's repo.
+- `--system <org>/<system-repo>`: for service types, writes `.platform-app.yml` so `/instance:promote` finds the system's repo.
 
 Then, in the new repo: `cd <name> && devbox shell`, `devbox run quality && devbox run test`, `/component:spec <first feature>` (then `/component:plan` and `/component:build`). Later, pull skeleton improvements with `/platform:update`.
 
 ## New system (end to end)
 
-A system is one `gitops-app` repo plus its [components](GLOSSARY.md#component) (services, websites, libraries). Write a manifest and let `/system:new` create everything:
+A system is one `system` repo plus its [components](GLOSSARY.md#component) (services, websites, libraries). Write a manifest and let `/system:new` create everything:
 
 <!-- sample: fast file=manifest.yaml -->
 ```yaml
@@ -135,7 +135,7 @@ Then make the `devbox run` recipes fit the repo and continue with `/component:sp
 
 If you also want skeleton updates (CI workflow, devbox recipes, Dockerfile, CLAUDE.md) to flow from the platform template via `/platform:update`:
 
-1. Pick your shape's template under `templates/` (<!-- generated: shapes -->`service-python`, `library-python`, `web-nextjs`, `gitops-app`, `cluster-gitops`, `service-java`, `service-go`, `service-typescript`, `library-typescript`, `service-dotnet`, `library-dotnet` and `library-java`<!-- /generated: shapes -->) and create `.copier-answers.yml` at the repo root recording the answers your repo *would* have given — the questions are the top-level keys of that template's `copier.yml`. For `service-python`:
+1. Pick your shape's template under `templates/` (<!-- generated: shapes -->`service-python`, `library-python`, `web-nextjs`, `system`, `cluster-gitops`, `service-java`, `service-go`, `service-typescript`, `library-typescript`, `service-dotnet`, `library-dotnet` and `library-java`<!-- /generated: shapes -->) and create `.copier-answers.yml` at the repo root recording the answers your repo *would* have given — the questions are the top-level keys of that template's `copier.yml`. For `service-python`:
 
    <!-- sample: illustration -->
    ```yaml
@@ -196,16 +196,16 @@ testpaths = ["app/tests", "prototype/tests"]
 1. Enable `component`, `instance`, `svc` and `shared` in `.claude/settings.json` (marketplace reference as in Step 1), plus the `web` plugin.
 2. Make the repo conform to the recipe contract: add a `devbox.json` with `install`, `dev`, `test`, `test-fast`, `lint`, `lint-fix`, `typecheck`, `quality`, `audit`, `security`, `image-build`, `image-scan`, `deploy-check` wrapping your `pnpm` scripts (`templates/web-nextjs/devbox.json.jinja` is the reference). Agents never call `pnpm`/`npx` directly.
 3. App Router only: if the app still uses `pages/`, migrate or keep it out of agent-driven work (ADR-004). Pin Node and the `packageManager` field (ADR-003/005).
-4. Tag the repo `deployable-service`. It needs **no** Kubernetes files: register it in the system's gitops-app repo with `/component:add <repo> --type website --lang typescript` (use `--from-k8s` if it still has a `k8s/base`).
+4. Tag the repo `deployable-service`. It needs **no** Kubernetes files: register it in the system's [system repo](GLOSSARY.md#system-repo) with `/component:add <repo> --type website --lang typescript` (use `--from-k8s` if it still has a `k8s/base`).
 5. Write `.copier-answers.yml` (Step 5 above, template `templates/web-nextjs`) so shape detection does not rely on sniffing (`next.config.*` / `"next"` in `package.json`).
 
-## Migrating a gitops-app repo
+## Migrating a system repo
 
 For a system's GitOps repo (Kustomize + Argo) that is not on the platform yet:
 
 1. Enable `system`, `component`, `resource`, `instance`, `svc` and `shared`.
-2. Restructure to `applications/<system>/{system.yaml,applicationset.yaml,overlays/<env>/<component>/}` (ADR-014). List every component in `system.yaml` (see [DOMAIN-MODEL.md](DOMAIN-MODEL.md#one-file-per-system)), copy `scripts/render.py` and `scripts/plan.py` plus the `devbox.json` recipes from `templates/gitops-app`, run `devbox run render`, and review that the generated overlays reproduce your current pins (render preserves existing `newTag`/`?ref=` values).
-3. Write `.copier-answers.yml` with `_src_path` ending in `templates/gitops-app` (or rely on the `applications/*/applicationset.yaml` sniff).
+2. Restructure to `applications/<system>/{system.yaml,applicationset.yaml,overlays/<env>/<component>/}` (ADR-014). List every component in `system.yaml` (see [DOMAIN-MODEL.md](DOMAIN-MODEL.md#one-file-per-system)), copy `scripts/render.py` and `scripts/plan.py` plus the `devbox.json` recipes from `templates/system`, run `devbox run render`, and review that the generated overlays reproduce your current pins (render preserves existing `newTag`/`?ref=` values).
+3. Write `.copier-answers.yml` with `_src_path` ending in `templates/system` (or rely on the `applications/*/applicationset.yaml` sniff).
 4. Run `scripts/render.py` (via `devbox run render`) to produce `bootstrap/<system>-root.yaml`, review it, and — once per [cluster](GLOSSARY.md#cluster), as a human — `devbox run bootstrap` so Argo manages the ApplicationSets from git. If you already apply ApplicationSets by hand, delete that setup after the root Application is healthy.
 5. In each component repo add `.platform-app.yml` (`gitops_apps: [<org>/<repo>]`) so `/instance:promote` works from there.
 
@@ -291,7 +291,7 @@ As built in 4.7.0, in the platform's own names:
 
 | Concept today | Names in use | Defined in | Model noun |
 |---|---|---|---|
-| Product | product, app, application | gitops-app repo, `app.yaml`; `app:` in the new-app manifest | System |
+| Product | product, app, application | system repo, `app.yaml`; `app:` in the new-app manifest | System |
 | Service | service; component in the new-app manifest | `services.yaml` entry, generated or `external:` | Component |
 | Shape | shape | `shapes.yml`, `.copier-answers.yml` | Component `type` + `lang` |
 | Library | library | a `library-python` repo | Component, type library |
@@ -323,7 +323,7 @@ As built in 4.7.0, in the platform's own names:
 
 - Slash commands by noun:
   - everywhere: `/component:spec`, `/component:plan`, `/component:build`, `/component:verify`, `/component:check`, `/component:fix`, `/component:release`, `/component:ship`, `/component:new`, `/component:explore`, `/api:list`, `/instance:promote`, `/instance:secret`, `/instance:verify`, `/issue:triage`, `/issue:report`, `/platform:doctor`, `/platform:update`, `/platform:fleet`, `/platform:next`, `/platform:ui`, `/platform:runs`, `/platform:retro`, `/platform:release`;
-  - in gitops-app repos also `/system:new`, `/system:set`, `/system:status`, `/system:explore`, `/system:spec`, `/system:plan`, `/system:ship`, `/system:restore`, `/system:autonomy`, `/component:add`, `/component:set`, `/component:remove`, `/resource:add`, `/resource:remove`, `/resource:backup`, `/resource:restore`, `/resource:query`, `/resource:upgrade`;
+  - in system repos also `/system:new`, `/system:set`, `/system:status`, `/system:explore`, `/system:spec`, `/system:plan`, `/system:ship`, `/system:restore`, `/system:autonomy`, `/component:add`, `/component:set`, `/component:remove`, `/resource:add`, `/resource:remove`, `/resource:backup`, `/resource:restore`, `/resource:query`, `/resource:upgrade`;
   - in cluster repos `/cluster:new`, `/cluster:add`, `/cluster:remove`, `/cluster:promote`.
 - Shape-specific agents (`coder`, `tester`, `deployment`, `observability`, `release`) from the plugin that owns your shape (the web plugin also has `ux-designer`, the `svc` plugin `migrations`), plus the shape-agnostic `product-manager`, `architect`, `reviewer`, `planner`, `quality`, `security`.
 - For Python repos, a SessionStart hook runs `devbox run -- uv sync --all-extras` (only when `pyproject.toml` exists); the web, Java and Go plugins run their own dependency check on session start.

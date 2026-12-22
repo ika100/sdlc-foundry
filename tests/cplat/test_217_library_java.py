@@ -85,7 +85,7 @@ def test_library_java_is_a_pair_and_a_lone_java_stays_a_service_ac_217_1():  # A
 
 def test_component_new_renders_the_template_ac_217_2(tmp_path):  # AC-217.2
     rc = cplat.main(["component", "new", "shared-utils", "Shared", "utils", "--type", "library", "--lang", "java",
-                     "--no-github", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
+                     "--no-github", "--system", "acme/x-gitops", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
     assert rc == 0
     repo = tmp_path / "shared-utils"
     assert re.search(r"^_src_path: .*templates/library-java$", (repo / ".copier-answers.yml").read_text(), re.M)
@@ -134,7 +134,7 @@ def test_the_render_has_the_canonical_recipes_and_no_image_ac_217_3(default):  #
     assert r["ci"].endswith("then devbox run ci-extra; fi") and "devbox run quality" in r["ci"] and "devbox run security" in r["ci"]
     assert r["publish"] == 'bash scripts/publish.sh "$@"'
     assert not (default / "Dockerfile").exists() and not (default / ".dockerignore").exists()
-    assert (default / "scripts" / "gate.sh").read_bytes() == (ROOT / "templates" / "gitops-app" / "scripts" / "gate.sh").read_bytes()
+    assert (default / "scripts" / "gate.sh").read_bytes() == (ROOT / "templates" / "system" / "scripts" / "gate.sh").read_bytes()
     for name in ("deps.sh", "PomDeps.java"):
         assert (default / "scripts" / name).read_bytes() == (ROOT / "templates" / "service-java" / "scripts" / name).read_bytes()
     assert (default / "config" / "checkstyle.xml").read_bytes() == (ROOT / "templates" / "service-java" / "config" / "checkstyle.xml").read_bytes()
@@ -425,9 +425,9 @@ def test_the_platform_tooling_knows_the_shape_ac_217_10():  # AC-217.10
     assert buildtests.TEST_FAST[SHAPE] == buildtests.TEST_FAST["service-java"]
     assert comprelease.next_dev("v1.2.3", SHAPE, Path("/nonexistent")) is None   # the version comes from the tag
     for rel in ("scripts/bump_template_pins.py", "scripts/sync-template-copies.py", "scripts/template-lint.py",
-                "scripts/ci-local.sh", "templates/gitops-app/scripts/plan.py", ".github/dependabot.yml"):
+                "scripts/ci-local.sh", "templates/system/scripts/plan.py", ".github/dependabot.yml"):
         assert SHAPE in (ROOT / rel).read_text(), rel
-    for rel in ("templates/gitops-app/scripts/render.py", "templates/cluster-gitops/scripts/system_render.py"):
+    for rel in ("templates/system/scripts/render.py", "templates/cluster-gitops/scripts/system_render.py"):
         assert '("library", "java")' in (ROOT / rel).read_text(), rel
 
 

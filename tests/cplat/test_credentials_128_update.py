@@ -20,7 +20,7 @@ from cache_fixtures import cache
 from resources_fixtures import APP, ENVS, comp, system
 from system_fixtures import ROOT, init_git, render, write_system
 
-T = ROOT / "templates" / "gitops-app"
+T = ROOT / "templates" / "system"
 COPIER = """#!{python}
 import shutil, sys
 from pathlib import Path
@@ -50,7 +50,7 @@ def doc_all():
 
 
 def old_renderer(tmp_path):
-    got = subprocess.run(["git", "show", "v5.4.0:templates/gitops-app/scripts/render.py"], cwd=ROOT, capture_output=True, text=True)
+    got = subprocess.run(["git", "show", "v5.4.0:templates/system/scripts/render.py"], cwd=ROOT, capture_output=True, text=True)
     if got.returncode != 0:
         pytest.skip("tag v5.4.0 is not available in this checkout")
     path = tmp_path / "render_v54.py"
@@ -63,8 +63,8 @@ def make_repo(tmp_path, monkeypatch, doc=None):
     repo = tmp_path / "gitops"
     (repo / "scripts").mkdir(parents=True)
     write_system(repo, doc or doc_all())
-    (repo / ".copier-answers.yml").write_text("_src_path: gh:ika100/sdlc-foundry/templates/gitops-app\ngithub_org: acme\napp_name: shop\nproject_name: shop-gitops\n")
-    (repo / ".platform-version").write_text("platform: 5.4.0\nshape: gitops-app\nref: main\n")
+    (repo / ".copier-answers.yml").write_text("_src_path: gh:ika100/sdlc-foundry/templates/system\ngithub_org: acme\napp_name: shop\nproject_name: shop-gitops\n")
+    (repo / ".platform-version").write_text("platform: 5.4.0\nshape: system\nref: main\n")
     (repo / "devbox.json").write_text(json.dumps({"shell": {"scripts": {"ci": "true"}}}))
     p = render(repo, script=old_renderer(tmp_path))
     assert p.returncode == 0, p.stdout + p.stderr

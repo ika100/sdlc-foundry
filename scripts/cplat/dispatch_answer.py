@@ -4,9 +4,10 @@
 
 The unit of `key` must have ended `escalated`. The question is question `question` (1-based) of the unit's ship state (the live one
 or the newest archive in the worktree's git dir), else the unit's reason. A spec item gets the answer as an assumption the person
-decided in `## Assumptions` of its spec in the worktree: when the criteria hash equals that on `origin/main` the amendment is
-approved in the Changelog, committed and (once every question has an answer) the item goes on; else the spec goes back to draft with
-its pull request. An issue item gets the answer as a comment and loses `needs-decision`. `git` and `gh` are the seams of
+decided in `## Assumptions` of its spec in the worktree: when the answer leaves the criteria as they were before it (the worktree's
+HEAD, or the file on disk when it carries an approval not yet committed) the amendment is approved in the Changelog, committed with
+whatever the spec folder holds and (once every question has an answer) the item goes on, its status kept; else, or when the spec is a
+draft, the spec goes back to draft with its pull request. A spec approved on the unit branch but not yet on main stays approved. An issue item gets the answer as a comment and loses `needs-decision`. `git` and `gh` are the seams of
 `dispatch_units` and `spec_pr` (tests replace them).
 """
 from __future__ import annotations
@@ -17,6 +18,8 @@ from pathlib import Path
 
 import dispatch_state as ds
 import dispatch_units as du
+import land_replan
+import ship
 import spec as specmod
 import spec_pr
 from core import PlatformError
@@ -25,8 +28,8 @@ MARK = "<!-- cplat-dispatch-answer -->"
 SPEC_FILE = "docs/specs/{id}/spec.md"
 
 
-def _stop_state(worktree: Path) -> dict | None:
-    """The ship state of the stopped run: the live one, else the newest archive (the glob `ship.revive_escalated` uses)."""
+def _stop_found(worktree: Path) -> tuple[Path, dict] | None:
+    """The ship state file of the stopped run and its document: the live one, else the newest archive (the glob `ship.revive_escalated` uses)."""
     gd = ds.unit_git_dir(worktree)
     files = [gd / "cplat-ship.json", *reversed(sorted(gd.glob("cplat-ship-*-[0-9]*.json")))]
     for f in files:
@@ -35,8 +38,33 @@ def _stop_state(worktree: Path) -> dict | None:
         except (OSError, ValueError):
             continue
         if isinstance(doc, dict):
-            return doc
+            return f, doc
     return None
+
+
+def _stop_state(worktree: Path) -> dict | None:
+    found = _stop_found(worktree)
+    return found[1] if found else None
+
+
+def _land_conflict(worktree: Path, state: dict | None, reason: str = "") -> bool:
+    """AC-266.6: the stop is a land conflict, judged from facts (phase, the recorded land re-plan, the reason, GitHub's `mergeable`)."""
+    if not state or state.get("phase") != "land":
+        return False
+    out = du.gh(["pr", "view", str(state["pr"]), "--json", "mergeable"], cwd=worktree) if state.get("pr") else None
+    try:
+        mergeable = json.loads(out).get("mergeable") if out else None
+    except (ValueError, AttributeError):
+        mergeable = None
+    return land_replan.is_land_stop({**state, "escalated": reason or state.get("escalated")}, mergeable)
+
+
+def _send_back_to_build(worktree: Path, spec_id: str, state: dict) -> None:
+    """Move the stopped ship state back to the build with a fresh land re-plan (the live file, revived from its archive if need be)."""
+    if not ship.state_path(worktree).is_file():
+        ship.revive_escalated(worktree, spec_id)
+    live = ship.load_state(worktree) or state
+    ship.save_state(worktree, land_replan.reopen_stop(live))
 
 
 def _questions(unit: dict, state: dict | None) -> list[str]:
@@ -59,6 +87,20 @@ def _add_assumption(body: str, bullet: str) -> str:
 def _hash_of(text: str) -> str | None:
     m = specmod.FRONT.match(text)
     return specmod.Spec(Path("."), {}, m.group(2)).ac_hash() if m else None
+
+
+def _baseline(head: str | None, on_disk: str) -> str:
+    """The spec as it was before the answer, to tell whether the answer changes criteria: the worktree's HEAD, but the file on
+    disk when it holds an approval HEAD lacks (`cplat spec approve` not committed yet vouches for the criteria it approved)."""
+    if not head:
+        return on_disk
+    return on_disk if _status_of(on_disk) == "approved" != _status_of(head) else head
+
+
+def _status_of(text: str) -> str | None:
+    m = specmod.FRONT.match(text)
+    m2 = re.search(r"^status:\s*(\S+)", m.group(1), re.M) if m else None
+    return m2.group(1).strip("'\"") if m2 else None
 
 
 def _remove_label(repo: Path, numbers: list[int]) -> None:
@@ -94,8 +136,8 @@ def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, st
         akey, asked = "reason", qs[0]
     if not path.is_file():
         raise PlatformError(f"{rel} is not in {worktree}")
-    before = du.git(["show", f"HEAD:{rel}"], cwd=worktree, check=False)
-    main = du.git(["show", f"origin/main:{rel}"], cwd=worktree, check=False) or before
+    on_disk = path.read_text()
+    before = _baseline(du.git(["show", f"HEAD:{rel}"], cwd=worktree, check=False), on_disk)
     unit_name = str(unit["unit"])
     bullet = f'- Decided by the user ({ds.today()}, stop of {unit_name}): {asked} Answer: "{text}"'
     meta, body = specmod.load(path)
@@ -103,12 +145,17 @@ def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, st
     answers = {**(unit.get("answers") or {}), akey: text}
     du.update_unit(worktree, lambda u: u.update(answers=answers))
     spec = specmod.read(path.parent)
-    unchanged = spec.ac_hash() == _hash_of(main)
+    changed = spec.ac_hash() != _hash_of(before)
+    unchanged = not changed and spec.status != "draft"
     if unchanged:
         specmod.save(path, spec.meta, specmod.add_changelog(spec.body, f'answer to the stop of {unit_name} approved by the user: "{text}"'))
         msg = f"docs(spec): answer to the stop of {spec_id}"
+    elif not changed:   # a draft (an amendment not approved yet): the answer is recorded, the approval stays the person's
+        specmod.save(path, spec.meta, specmod.add_changelog(spec.body, f'answer of the user recorded: "{text}"; waits for approval'))
+        msg = f"docs(spec): answer to the stop of {spec_id}, waits for approval"
     else:
-        specmod.set_status(spec, "draft", "the answer changes criteria")
+        if spec.status != "draft":
+            specmod.set_status(spec, "draft", "the answer changes criteria")
         spec = specmod.read(path.parent)
         specmod.save(path, spec.meta, specmod.add_changelog(spec.body, f'answer of the user changes criteria: "{text}"; back to approval'))
         msg = f"docs(spec): the answer to the stop of {spec_id} changes criteria"
@@ -129,8 +176,13 @@ def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, st
         ds.resume_item(slug, key)
         _remove_label(repo, du._open_issues(repo, du._issues_of(unit)))
         ds.drop_held(slug, {key, *(f"#{i}" for i in du._issues_of(unit))})
-        phase = (state or {}).get("phase") or "the start"
-        out.append(f"answered: spec {n}; it goes on from {phase}")
+        said = str((ds.read_result(worktree) or {}).get("result") or "")     # what the stopped session reported, when the state holds no text
+        if _land_conflict(worktree, state, f"{unit.get('reason') or ''} {said}"):
+            _send_back_to_build(worktree, spec_id, state)
+            out.append(f"answered: spec {n}; it goes on from build (re-plan after a land conflict)")
+        else:
+            phase = (state or {}).get("phase") or "the start"
+            out.append(f"answered: spec {n}; it goes on from {phase}")
     else:
         out.append(f"answered {len(answers)} of {len(qs)}: spec {n} waits for the other answers")
     out.append(f"Undo: git -C {worktree} revert --no-edit {sha}")

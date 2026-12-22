@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import appship_driver
+import core
 import detached
 import sysrelease
 import sysrelease_followup
@@ -35,6 +36,12 @@ class Step:
 def run_cmd(component: object, cwd: Path | str, argv: list[str]) -> Step:
     """The seam: one captured subprocess in `cwd`, in an environment without the session variables."""
     env = {k: v for k, v in os.environ.items() if k not in appship_driver.SCRUBBED}
+    if argv[:3] == ["gh", "pr", "create"]:      # tried again after a 5xx or a network error (journey 50)
+        try:
+            p = core.run(argv, cwd=cwd, check=False, env=env)
+        except core.PlatformError as e:
+            return Step(127, "", str(e))
+        return Step(p.returncode, p.stdout, p.stderr)
     try:
         p = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL)
     except OSError as e:

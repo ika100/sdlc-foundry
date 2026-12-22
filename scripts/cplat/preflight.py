@@ -45,6 +45,19 @@ GH_RUN_VIEW = ("Bash(gh run view * --log-failed)", "Bash(gh run view * --log-fai
                "Bash(gh run view * -R * --log-failed)")
 
 
+MOVE_RULES = ("Bash(git mv *)", "Bash(mkdir *)")   # #1494: a plan task moves files; the force and outside forms are refused
+AGENT_WORKTREES = ".claude/worktrees"                # #1594: where Claude Code puts a subagent's own worktree
+GIT_C_READS = ("status", "diff", "log", "show")      # #1531: subagents read the unit's worktree as `git -C <path> …`
+
+
+def worktree_read_rules(worktree: Path) -> list[str]:
+    """`git -C <worktree> status|diff|log|show` for this unit's own worktree, exactly that path (#1531), and for the agent
+    worktrees its subagents work in (`<worktree>/.claude/worktrees/agent-*`, #1594); no write."""
+    w = Path(worktree).as_posix()
+    bases = (w, f"{w}/{AGENT_WORKTREES}/agent-*")
+    return [r for b in bases for sub in GIT_C_READS for r in (f"Bash(git -C {b} {sub})", f"Bash(git -C {b} {sub} *)")]
+
+
 def ci_log_dir(repo: Path) -> Path:
     """The folder `quiet._log_path` writes the saved CI logs of `repo` to (not created here)."""
     base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
@@ -60,11 +73,12 @@ def log_dir_rule(path: Path) -> str:
         return f"Read(/{path.as_posix()}/**)"
 
 
-def run_allowlist(command: str, branches: list[str], log_dirs: tuple[Path, ...] | list[Path] = ()) -> list[str]:
+def run_allowlist(command: str, branches: list[str], log_dirs: tuple[Path, ...] | list[Path] = (),
+                  worktree: Path | None = None) -> list[str]:
     rules: list[str] = []
     for b in branches:
         rules += [f"Bash(git switch {b})", f"Bash(git switch -c {b})"]
-    rules += ["Bash(git add *)", "Bash(git commit -s *)", "Bash(git rm *)"]
+    rules += ["Bash(git add *)", "Bash(git commit -s *)", "Bash(git rm *)", *MOVE_RULES]
     for b in branches:
         rules += [f"Bash(git push -u origin {b})", f"Bash(git push origin {b})"]
     rules.append("Bash(gh pr create *)")
@@ -77,6 +91,8 @@ def run_allowlist(command: str, branches: list[str], log_dirs: tuple[Path, ...] 
     if command in LAND_COMMANDS and log_dirs:       # the tests read `before` (no log dirs) as the plain land list
         rules += [log_dir_rule(d) for d in log_dirs]
         rules += GH_RUN_VIEW
+    if worktree is not None:
+        rules += worktree_read_rules(worktree)
     return list(dict.fromkeys(rules))
 
 

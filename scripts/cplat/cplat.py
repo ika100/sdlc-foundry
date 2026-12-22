@@ -7,7 +7,7 @@
 The slash commands (plugins/*/commands/*.md) are thin: they run this script with --dry-run, show the plan to the user,
 and run it for real. Everything that can be code is code (and has tests in tests/cplat).
 
-  cplat system new <manifest.yml> [--resume] [--no-github] [--dry-run]   create a gitops-app repo + all component repos, one component PR
+  cplat system new <manifest.yml> [--resume] [--no-github] [--dry-run]   create a system repo + all component repos, one component PR
   cplat system status [--context KUBE_CONTEXT] [--json]   one table: components by environment, CI, Argo sync/health
   cplat system ship start|status|phase|publish|next|repo|entry|complete|escalate|finish|gate ...   /system:ship: a product spec → every repo → dev
   cplat system plan publish <spec> [--no-merge]   /system:plan: push, open the plan PR, merge it on green CI
@@ -17,7 +17,7 @@ and run it for real. Everything that can be code is code (and has tests in tests
   cplat component new <name> <description…> [--type service|website|library] [--lang python|java|go|typescript|csharp] [--system OWNER/REPO] [--dry-run]
   cplat component add|set|remove <component…> [--type T] [--lang L] [--expose] [--env K=V] [--instance ENV --replicas N] [--from-k8s] [--pr]
   cplat component ship start|status|phase|pr|land|deploy|wait|escalate|finish|gate ...   /component:ship: spec → merged PR → dev
-  cplat component build schedule|merge|tests|deps|state|replan-commit|replan-abort|resolved ...   /component:build Phase 2
+  cplat component build schedule|merge|tests|deps|state|replan-land|replan-commit|replan-abort|resolved ...   /component:build Phase 2
   cplat component ready [--clean] [--repo DIR]   pre-flight: the shape's agents' plugins are installed here; --clean: a clean tree (a reformatted-only .claude/settings.json is restored)
   cplat component release target|wait|gates ...   /component:release: the commit to tag and the version; main's ci run on it (--tag: the tag's run); the gates
   cplat plan merge <tN> <tM> [--spec ID] [--reason R]   fold task tN into the later task tM that depends on it (spec 186)
@@ -34,6 +34,7 @@ and run it for real. Everything that can be code is code (and has tests in tests
   cplat resource query <db> --env ENV [--copy gN] "<sql>" [--json] [--app APP] [--repo-dir DIR] [--context C]   read one statement, read-only
   cplat system restore <env> [--backup NAME or latest] [--replace] [--confirm prod] [--context C] [--json]   restore an environment from its Velero backup
   cplat instance promote <component…|--all> --to <env> [--version V] [--sha S] [--pr]
+  cplat instance rollback <component…> --env <env> [--to V] [--reason "<text>"] [--confirm prod] [--dry-run]
   cplat instance secret set <component>/<env> <secret> <KEY> | list [--env dev]   remote secrets of the local cluster (values never go to git)
   cplat instance verify [ENV] [--base-url URL] [--spec SPEC] [--no-retry] [--json]   the repo's smoke tests against a deployment
   cplat issue triage list|show|setup-labels|apply ...   issue intake (labels and comments only after you confirm; closes only confirmed rows)
@@ -55,7 +56,7 @@ and run it for real. Everything that can be code is code (and has tests in tests
 Plumbing keeps its name:
   cplat shape [--repo DIR]             shape + agent routing for the orchestrators; `shape check` is the platform's shape contract
   cplat feedback --title T [--what …] [--details-file F] [--submit]   draft (and file) a platform issue, secrets removed
-  cplat model show [--json] [--app APP] [--repo-dir DIR]   the declared domain model of a gitops-app
+  cplat model show [--json] [--app APP] [--repo-dir DIR]   the declared domain model of a system repo
   cplat spec new|check|approve|set-status|task-done|hash|trace|index|list|migrate ...   feature specs in docs/specs/ (ADR-026)
   cplat adr add <slug> --decision "<one line>" [--offline]   the next ADR from the template and its index row
   cplat explore context "<topic>" [--json]   read-only context for /component:explore and /system:explore
@@ -101,7 +102,7 @@ NOUNS: dict[str, dict[str, tuple[str, list[str]]]] = {
     "api": {"list": ("apilist", [])},
     "resource": {"add": ("addon", ["add"]), "remove": ("addon", ["remove"]),
                  "backup": ("dbbackup", []), "restore": ("dbrestore", []), "query": ("dbquery", []), "upgrade": ("upgrade", [])},
-    "instance": {"promote": ("promote", []), "secret": ("secret", []), "verify": ("smoke", ["run"])},
+    "instance": {"promote": ("promote", []), "rollback": ("rollback", []), "secret": ("secret", []), "verify": ("smoke", ["run"])},
     "issue": {"triage": ("triage", [])},
     "platform": {"doctor": ("doctor", []), "update": ("update", []), "versions": ("versions", []), "fleet": ("fleet", []), "runs": ("runs", []), "retro": ("retro", []),
                  "release": ("platrelease", []), "ui": ("ui", []), "pr-check": ("house_rules", []), "eval-gate": ("evalgate", []), "rules": ("rulescheck", []),

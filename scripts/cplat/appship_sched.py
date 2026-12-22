@@ -50,7 +50,7 @@ def next_action(gitops_dir: Path, st: dict) -> dict:
         if waits:
             blocked.append({"id": r["id"], "waits_for": waits})
         elif not stopped and room > 0:
-            entry = r.get("shape") == "gitops-app"
+            entry = r.get("shape") == "system"
             start.append({"id": r["id"], "shape": r.get("shape"), "entry": entry,
                           "clone": str(entry_path(gitops_dir, st["spec"]) if entry else clone_path(gitops_dir, r["id"]))})
             room -= 1
@@ -111,21 +111,66 @@ def attended() -> bool:
     return not (os.environ.get("CPLAT_HEADLESS") or os.environ.get("CPLAT_UNIT"))
 
 
-def settle(cause: str | None, questions: list[dict]) -> str:
+# #1513: what only the person's own word settles: a frozen-test approval (`cplat spec test-diff --approve`, a refused --defer
+# no answer can let through) or a spec approval or amendment. A suggested answer to such a stop is no answer: a resumed repo
+# session refuses it again (an unattended session cannot approve), so the run would loop on it.
+PERSON_ONLY = re.compile(
+    r"test-diff\s+--approve|\bspec\s+approve\b|/(?:component|system):spec\s+(?:approve|--amend)\b|\bspec\s+--amend\b"
+    r"|\bapproves?\s+(?:the\s+)?(?:repo\s+|system\s+)?spec\b|only the (?:user|person)\b|\b(?:user|person) must\b"
+    r"|needs (?:the|a) (?:user|person)\b|frozen acceptance test change refused \((?!assertion lines changed)", re.I)
+PATH = re.compile(r"(?:[\w.-]+/)*[\w-]+\.(?:py|pyi|ts|tsx|js|jsx|mjs|java|kt|go|cs|rb|rs|sql|sh|md|ya?ml|json|toml)\b")
+SAME_STOP = 0.6          # difflib ratio from which two reasons are the same stop
+
+
+def person_only(reason: str, questions: list[dict]) -> str | None:
+    """The text that makes the stop the person's own (#1513), None when an answer of the run can settle it."""
+    for text in [reason, *(str(q.get("text") or "") for q in questions)]:
+        if m := PERSON_ONLY.search(text or ""):
+            return m.group(0)
+    return None
+
+
+def same_stop(before: str, now: str) -> bool:
+    """#1513: the repo stopped again for the reason an answer was given to: it names a file the earlier reason named, or
+    reads mostly the same. Sessions reword a reason, so equal text is not required."""
+    import difflib
+    if not before or not now:
+        return False
+    if set(PATH.findall(before)) & set(PATH.findall(now)):
+        return True
+    words = lambda t: " ".join(re.findall(r"\w+", t.lower()))   # noqa: E731
+    return difflib.SequenceMatcher(None, words(before), words(now)).ratio() >= SAME_STOP
+
+
+def settle(cause: str | None, questions: list[dict], reason: str = "", answers: list[dict] | None = None) -> str:
     """What the coordinator does with an escalated repo: `resume` with the suggested answers (A2: a `decision` whose every
-    question has one), `ask` the person now while the other repos run (attended, AC-186.12), else `hold` (A3)."""
-    if cause == "decision" and questions and all(q.get("suggested") for q in questions):
+    question has one), `ask` the person now while the other repos run (attended, AC-186.12), else `hold` (A3). #1513: never
+    `resume` a stop only the person settles, nor one that came back after an answer to the same stop."""
+    if cause == "decision" and questions and all(q.get("suggested") for q in questions) \
+            and not person_only(reason, questions) and not repeated(reason, answers):
         return "resume"
     return "ask" if attended() else "hold"
+
+
+def repeated(reason: str, answers: list[dict] | None) -> bool:
+    """#1513: an answer of this run was already given to this stop (any earlier one: two stops may take turns)."""
+    return any(isinstance(a, dict) and same_stop(str(a.get("reason") or ""), reason) for a in answers or [])
 
 
 def _answer_object(entry: dict, repo_id: str) -> dict:
     reason = entry.get("reason") or ""
     questions = questions_of(reason, entry.get("questions"))
-    return {"id": repo_id, "cause": entry.get("cause"), "reason": reason, "questions": questions,
-            "do": settle(entry.get("cause"), questions),
+    answers = entry.get("answers") or []
+    why = person_only(reason, questions)
+    out = {"id": repo_id, "cause": entry.get("cause"), "reason": reason, "questions": questions,
+           "do": settle(entry.get("cause"), questions, reason, answers),
             "resume": f"cplat system ship repo resume {repo_id} --answer '<text>'",
             "hold": f"cplat system ship repo hold {repo_id}"}
+    if why:
+        out["person"] = f"only the person settles this ('{why}'): ask the person, never answer it for them"
+    elif repeated(reason, answers):
+        out["person"] = "the same stop came back after an answer: ask the person, do not answer it again"
+    return out
 
 
 # ---------------- gate classes ----------------
@@ -142,7 +187,7 @@ def _show(gitops_dir: Path, path: str) -> dict:
 def gate_class(gitops_dir: Path, repo: dict) -> str:
     """entry | library | exposed | internal. Exposed means the model has a dev Instance that is exposed."""
     shape = repo.get("shape")
-    if shape == "gitops-app":
+    if shape == "system":
         return "entry"
     entry = next((s for s in core.registry.load() if s["id"] == shape), None)
     if entry is not None and not entry["deployable"]:
@@ -201,7 +246,7 @@ def start_repo(gitops_dir: Path, repo_id: str) -> Path:
         reason = budget.stop(st.get("run_id"), limit, "repo ship start", st["phase"])
         state.escalate(gitops_dir, reason, "decision")
         raise PlatformError(reason, hint=f"no repo ship is started; resume with /system:ship {st['spec']} (--budget {limit}=N raises the limit)")
-    if repo.get("shape") == "gitops-app":
+    if repo.get("shape") == "system":
         path = _start_entry(gitops_dir, st["spec"])
     else:
         path = clone_path(gitops_dir, repo_id).absolute()
@@ -215,7 +260,7 @@ def start_repo(gitops_dir: Path, repo_id: str) -> Path:
             escalate_repo(gitops_dir, repo_id, failure.reason(), "environment")
             raise PlatformError(failure.line())
     gate = gate_class(gitops_dir, repo)
-    repo_spec = None if repo.get("shape") == "gitops-app" else repo_spec_of(gitops_dir, st, repo_id, path)
+    repo_spec = None if repo.get("shape") == "system" else repo_spec_of(gitops_dir, st, repo_id, path)
 
     def change(s: dict) -> None:
         e = s["repos"].setdefault(repo_id, {})

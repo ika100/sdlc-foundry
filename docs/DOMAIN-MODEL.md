@@ -4,7 +4,17 @@ This page is for anyone who needs the platform's nouns: what a [system](GLOSSARY
 
 It is a model only: the platform does not use or need Backstage. Decisions and the migration path are in [ADR-053](adr/053-domain-model.md). A Domain above the System (a GitHub organization with teams as owners) is decided but not built until it is needed ([ADR-150](adr/150-domains-are-github-orgs-built-when-needed.md)).
 
-**Status:** the model is current since 5.0 and holds for every 5.x release. `system.yaml` and the noun-based commands described below are what the platform runs ([ADR-054](adr/054-five-zero-interface-and-proved-migration.md)); `cplat model show` prints a system in these nouns (JSON `schema: 2`). A repo from 4.x moves over with `cplat platform update --migrate` ([Migrating from 4.x to 5.0](ADOPTING.md#migrating-from-4x-to-50)). What the 4.7 names were and where each feature moved is part of the migration guide ([What moved where](ADOPTING.md#what-moved-where)).
+**Status:** 6.0. The model is current since 5.0, and 6.0 completes it. System, [Component](GLOSSARY.md#component), [API](GLOSSARY.md#api), [Resource](GLOSSARY.md#resource) and [Cluster](GLOSSARY.md#cluster) are built. `system.yaml` and the noun-based commands described below are what the platform runs ([ADR-054](adr/054-five-zero-interface-and-proved-migration.md)); `cplat model show` prints a system in these nouns (JSON `schema: 2`). A repo from 4.x moves over with `cplat platform update --migrate` ([Migrating from 4.x to 5.0](ADOPTING.md#migrating-from-4x-to-50)).
+
+The Domain is decided, and it is built when one of [ADR-150](adr/150-domains-are-github-orgs-built-when-needed.md)'s three triggers holds:
+
+- a second team or an organization with its own owners uses the platform;
+- an adoption on GitHub Enterprise;
+- the maintainer's organizations move to a paid plan.
+
+Every component belongs to one system, a library too, through `.platform-app.yml`. A repo holds one system ([ADR-160](adr/160-every-component-belongs-to-one-system.md)).
+
+`system.yaml` and the noun-based commands described below are what the platform runs ([ADR-054](adr/054-five-zero-interface-and-proved-migration.md)); `cplat model show` prints a system in these nouns (JSON `schema: 2`). A repo from 4.x moves over with `cplat platform update --migrate` ([Migrating from 4.x to 5.0](ADOPTING.md#migrating-from-4x-to-50)). What the 4.7 names were and where each feature moved is part of the migration guide ([What moved where](ADOPTING.md#what-moved-where)).
 
 ## Three questions
 
@@ -58,7 +68,7 @@ The run's `deploy` phase takes a version from "dev pinned" to "dev verified". Th
 
 | Noun | What it means | Example | Today |
 |---|---|---|---|
-| System | A product: everything below, delivered together | todo | product, app, gitops-app repo |
+| System | A product: everything below, delivered together | todo | product, app, system repo |
 | Component | Something you build, in its own repo: a service, a website or a library | todo-api | service, shape |
 | API | What a component offers others, and who uses it | todo-api REST | plan `## Contract` (prose) |
 | Resource | Something you use but don't build; named and typed, run by the platform or external | users-db (database) | addon |
@@ -87,7 +97,7 @@ A Cluster is the place systems run. Its own repo (`cluster.yaml`, [shape](GLOSSA
 
 Its relations to the rest of the model:
 
-- **A Cluster hosts Systems.** `cluster.yaml` lists each system by its gitops repo, and the cluster repo renders one Argo application `system-<name>` per system (`/cluster:add`, `/cluster:remove`). A System is hosted by one Cluster repo; a cluster without a cluster repo hosts just the one system that installs its own operators.
+- **A Cluster hosts Systems.** `cluster.yaml` lists each system by its gitops repo, and the cluster repo renders one Argo application `system-<name>` per system (`/cluster:add`, `/cluster:remove`). A System is hosted by one Cluster repo.
 - **An Environment runs on the Cluster its System assigns it to.** A cluster repo may manage several clusters ([ADR-114](adr/114-one-cluster-repo-places-environments-on-several-clusters.md)). The assignment is `systems.<s>.environments` in the cluster repo and `environments.<env>.cluster` in `system.yaml`; without it, all environments run on the first cluster, each in its namespace `<system>-<env>`. A later cluster takes a platform release through `/cluster:promote` ([CLUSTERS.md](CLUSTERS.md#several-clusters)). One environment never spreads over two clusters.
 - **A Resource instance is managed by the Cluster's operators.** An in-cluster database instance is run by CloudNativePG, a bucket instance by the SeaweedFS operator, and an external resource's Secret is filled by External Secrets through the cluster's secret store. The cluster repo's check fails when a hosted system needs an operator that `cluster.yaml` does not list.
 - **A System hands its operators to the Cluster** by setting `operators: owner` in every environment; it then no longer renders `operators/`. Kyverno policies stay with each System; only the engine is the Cluster's.
@@ -150,10 +160,10 @@ resources:
 |---|---|
 | top level | `system`, `owner` (required, non-empty), `environments`, `components`, `apis`, `resources`, `gateway`, `secretStore`, `registries`, `autonomy` (only `paused`) |
 | `environments.<env>` | `host`, `url`, `policy`, `promote`, `observability`, `operators`, `backup`, `autonomy`, `cluster` |
-| service or website component | `type`, `lang`, `repo`, `image`, `port`, `probes`, `user`, `volumes`, `env`, `secretRefs`, `secrets`, `replicas`, `resources`, `expose`, `metrics`, `provides`, `consumes`, `uses`, `instances`, `scale` |
+| service or website component | `type`, `lang`, `repo`, `image`, `port`, `probes`, `user`, `volumes`, `env`, `secretRefs`, `secrets`, `replicas`, `resources`, `expose`, `metrics`, `provides`, `consumes`, `uses`, `instances`, `scale`, `schedule`, `command` |
 | external component | `type`, `lang`, `repo`, `image`, `external`, `provides`, `consumes`, `instances` (an instance sets only `promote` and `autonomy`) |
 | library component | `type`, `lang`, `repo`, `provides`, `consumes` |
-| `components.<c>.instances.<env>` | `replicas`, `resources`, `env`, `promote`, `secrets`, `autonomy` (only `max`), `scale` |
+| `components.<c>.instances.<env>` | `replicas`, `resources`, `env`, `promote`, `secrets`, `autonomy` (only `max`), `scale`, `schedule`, `suspend` |
 | `apis.<api>` | `type`: `openapi`, `grpc`, `graphql` or `events`; an events API also takes `broker` (`apis.<api>.broker`, the name of a broker resource) |
 | `resources.<name>` | `type`, `external`, `remote`, `version`, `replicas`, `storage`, `resources`, `instances` |
 | `resources.<name>.remote` | `path`, `refreshInterval`; on a bucket also `s3` (`endpoint`, `bucket`, `region`, `forcePathStyle`) |
@@ -311,6 +321,35 @@ components:
 - `autoscaling`. The environment property `autoscaling` is derived: it is `keda` for an environment with a queue-triggered instance and null otherwise. It is exposed in `cplat model show`, and `/system:status` shows the replica count and bounds of a scaled instance (not `autoscaling` itself). Setting `environments.<env>.autoscaling` yourself fails with an unknown key.
 - Limits. The cache trigger connects without TLS, so an external cache that needs `rediss://` is not supported. KEDA's generated HPA copies the `ScaledObject`'s labels, so Argo CD's label-based resource tracking would treat it as extraneous; annotation tracking (the default since Argo CD 3.0) does not.
 - Argo CD. A scaled Deployment renders `replicas: <min>`, and the environment's ApplicationSet carries an `ignoreDifferences` entry for `/spec/replicas` of each scaled Deployment, so Argo CD does not undo the autoscaler and the application stays Synced. A render that drops `scale` removes the autoscaler object and the entry (ADR-066, ADR-067).
+
+### Running on a schedule
+
+A service component with `schedule` runs to completion on a cron schedule instead of running all the time. Its workload kind follows from its keys: with `schedule` it renders one CronJob per instance and no Deployment, Service, route, autoscaler or disruption budget; without it, a Deployment as before. There is no `type` for it. The pod gets what the component's Deployment would get, without ports or probes. That is the pinned image, `env`, secrets, `resources` and `volumes`, the variables of the resources it `uses` and the events APIs it `consumes`, observability variables and security settings.
+
+<!-- sample: illustration -->
+```yaml
+components:
+  nightly-report:
+    repo: org/nightly-report
+    image: ghcr.io/org/nightly-report
+    schedule: "0 3 * * *"                  # five cron fields, UTC
+    command: [python, -m, report, --all]   # optional: a list of arguments that replaces the image's entrypoint
+    instances:
+      dev: {}
+      prod:
+        schedule: "0 2 * * 1"              # this environment uses its own time
+        suspend: true                      # no new run starts; finished runs are kept
+```
+
+- UTC only. There is no time zone key.
+- Fixed run policy: `concurrencyPolicy: Forbid` (runs never overlap), three successful and three failed runs kept, a starting deadline of 300 seconds, one retry per run and `restartPolicy: Never`.
+- `command` is a list of arguments, never a shell string. `component add --command` splits its text with shell quoting rules into that list.
+- Render refuses `schedule` together with `port`, `probes`, `expose`, `replicas`, `scale`, `metrics` or a provided API. It also refuses `command` or `suspend` without a schedule, and a schedule that is not five cron fields. Each refusal is one line naming the component and the key.
+- `instances.<env>.schedule` replaces the component's time in that environment only; it is refused on a component without `schedule`, so a promotion always moves the same kind of workload. `instances.<env>.suspend: true` suspends that environment's job. Removing `suspend` resumes it.
+- `/system:status` shows the last finished run, its result (`succeeded`, `failed` or `never ran`) and whether the job is suspended. A run that is still going leaves the previous result in place.
+- A scheduled component has no URL, so smoke prints `<component>: no URL (scheduled), smoke skipped`. The skip counts as not run and is never evidence, but nothing failed, so `cplat instance verify` exits 0.
+- A deploy is judged by the pin in the CronJob's pod template, not by the last run: a failing or suspended job does not keep the application red.
+- A one-off run of a scheduled component is not offered.
 
 ### Upgrading a resource
 

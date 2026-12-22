@@ -13,7 +13,7 @@ import pytest
 @pytest.fixture(scope="module")
 def web_repo(tmp_path_factory):
     root = tmp_path_factory.mktemp("web479")
-    newsvc.main(["port-web", "desc", "--type", "website", "--no-github", "--skip-tasks", "--dir", str(root), "--org", "acme"])
+    newsvc.main(["port-web", "desc", "--type", "website", "--no-github", "--system", "acme/x-gitops", "--skip-tasks", "--dir", str(root), "--org", "acme"])
     return root / "port-web"
 
 

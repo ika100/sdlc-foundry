@@ -272,9 +272,9 @@ def test_an_unverified_done_is_an_explicit_recorded_exception(tmp_path):
 
 
 def test_product_specs_need_no_verification(tmp_path):
-    """AC-068.1: product specs (gitops-app) are verified in their component repos."""
+    """AC-068.1: product specs (system repo) are verified in their component repos."""
     s = make(tmp_path, status="building")
-    s.meta["shape"] = "gitops-app"
+    s.meta["shape"] = "system"
     spec.set_status(s, "done", None)
     assert spec.read(s.dir).status == "done"
 
@@ -440,7 +440,7 @@ spec_id: 012-billing
 title: Billing
 status: approved
 priority: P0
-shape: gitops-app
+shape: system
 ---
 
 # 012 — Billing
@@ -744,7 +744,7 @@ def test_test_diff_never_selects_docs_even_under_broad_globs(tmp_path, monkeypat
 def _with_gitops_entry(product):
     plan = product / "docs" / "plan" / "012-billing.md"
     plan.write_text(plan.read_text().replace("gitops_pin: []", """  - id: shop-gitops
-    shape: gitops-app
+    shape: system
     summary: wiring
     acs: [AC-012.1]
     gitops:

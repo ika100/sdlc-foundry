@@ -336,14 +336,17 @@ def check_prose(page: Path, rel: str, root: Path = ROOT) -> list[tuple[str, str]
 
     # glossary
     entries = glossary(root / "docs" / "GLOSSARY.md")
+    wanted = list(dict.fromkeys([i for _, i in rows] + items))
     if is_glossary:
         known = {e.term.lower() for e in entries} | {a.lower() for e in entries for a in e.aliases}
-        wanted = list(dict.fromkeys([i for _, i in rows] + items))
         for term in wanted:
             if entries and term.lower() not in known:
                 out.append(("glossary", f"{rel}: no entry for '{term}' of the style guide"))
     elif entries:
-        out += _first_uses(paras, entries, rel)
+        # the style guide names the terms whose first use needs a link; further entries are plain look-ups
+        named = {t.lower() for t in wanted}
+        linked = [e for e in entries if e.term.lower() in named] if items else entries
+        out += _first_uses(paras, linked, rel)
     return out
 
 

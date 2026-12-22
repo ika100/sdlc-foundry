@@ -23,5 +23,5 @@ Human steps: the checklist; leave out when none.
 
 Unchecked (smoke) criteria: <ids>, or "none"
 
-Next: after checking staging, /instance:promote <component> --to prod in the gitops-app repo (staging promoted); `--to staging` instead (staging not promoted), after checking the unchecked criteria in dev by hand (smoke did not run).
+Next: after checking staging, /instance:promote <component> --to prod in the system repo (staging promoted); `--to staging` instead (staging not promoted), after checking the unchecked criteria in dev by hand (smoke did not run).
 ```

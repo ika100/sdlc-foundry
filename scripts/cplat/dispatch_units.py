@@ -40,6 +40,7 @@ import dispatch_notify
 import dispatch_platform
 import dispatch_policy
 import dispatch_state as ds
+import gitlock
 import land_merge
 import merge_lock
 import pr as prmod
@@ -50,7 +51,7 @@ import triage_task
 from core import PlatformError
 
 from escalation_noise import clean
-from detached import CPLAT, UV_SCRIPT, cplat_cmd, ephemeral, refuse_ephemeral  # noqa: F401  (#1148: shared by every detach)
+from detached import CPLAT, UV_SCRIPT, cplat_cmd, ephemeral, refuse_ephemeral, restart_cmd  # noqa: F401  (#1148: shared by every detach)
 
 MAX_STARTS = 2                      # a unit whose process ended unfinished is started once more; a second end is stuck
 ENDED = ("done", "escalated", "stuck")
@@ -62,9 +63,12 @@ STALE_MARK = "<!-- cplat-dispatch-stale -->"
 ESCALATION_MARK = "<!-- cplat-dispatch-escalation -->"
 STASH_MESSAGE = "cplat dispatch: before restart"
 EXCERPT = 300
-FILLER = ("task", "draft")           # the unit kinds of the filler queue: no claim, no branch, never landed
+NOTHING_TO_DO = re.compile(r"already\s+`?(done|merged|shipped|landed)|nothing (left )?to (do|write|approve)|(landed|merged) in #\d+", re.I)
+FILLER = ("task", "draft")          # the unit kinds of the filler queue: no claim, no branch, never landed
 TASK_MINUTES = 240
 RETRO_KEY = re.compile(r"^retro-(\d+)-\d+$")
+ANSWER_ENV = ("CPLAT_SHIP_ANSWER", "CPLAT_SHIP_ANSWER_FROM")
+ANSWER_FROM = "person (cplat dispatch answer)"
 
 
 # ---------------- results ----------------
@@ -106,8 +110,13 @@ def gh(args: list[str], *, cwd: Path | str) -> str | None:   # tests replace thi
     return p.stdout if p.returncode == 0 else None
 
 
+GIT_WRITES = frozenset({"commit", "add", "merge", "rebase", "reset", "checkout", "switch", "cherry-pick", "rm", "mv", "pull"})
+
+
 def git(args: list[str], *, cwd: Path | str, check: bool = True) -> str:
     """Run git (`core.run` removes a stale empty `index.lock` and runs once more, #1155)."""
+    if args and args[0] in GIT_WRITES:    # a lock a killed command left must not stop the write (#1605)
+        gitlock.clear(cwd, "before a git write")
     p = core.run(["git", *args], cwd=cwd, check=False)
     if p.returncode != 0 and check:
         detail = " | ".join(x.strip() for x in ((p.stderr or ""), (p.stdout or "")) if x.strip())
@@ -222,14 +231,27 @@ def _changelog_only(repo: Path, url: str) -> bool:
     return bool(paths) and all(p.startswith("docs/changelog.d/") for p in paths)
 
 
+def stop_answer(prev: dict | None) -> str | None:
+    """#1505: the person's answer (`cplat dispatch answer`) to the stop of the unit before this start, in question order."""
+    if not prev or prev.get("kind") != "ship" or prev.get("status") != "escalated":
+        return None
+    answers = prev.get("answers") if isinstance(prev.get("answers"), dict) else {}
+    keys = sorted(answers, key=lambda k: (not str(k).isdigit(), int(k) if str(k).isdigit() else 0, str(k)))
+    texts = [str(answers[k]).strip() for k in keys if str(answers[k]).strip()]
+    return "; ".join(texts) or None
+
+
 def spawn(unit: dict, policy) -> int:   # tests replace this
     """Start the unit's headless process detached, in its worktree, under the unit's run record. Returns its pid. Raises OSError."""
     wt = unit["worktree"]
     with contextlib.suppress(OSError):
         ds.result_path(wt).unlink()          # a result of an earlier start never speaks for this one
-    env = {**os.environ, "CPLAT_DISPATCH_UNIT": unit["unit"], "CPLAT_DISPATCH_RESULT": str(ds.result_path(wt))}
+    env = {k: v for k, v in os.environ.items() if k not in ANSWER_ENV}   # #1505: only the unit's own answer, never an inherited one
+    env.update({"CPLAT_DISPATCH_UNIT": unit["unit"], "CPLAT_DISPATCH_RESULT": str(ds.result_path(wt))})
     if unit.get("run_id"):
         env["CPLAT_RUN_PARENT"] = unit["run_id"]       # readiness counts the unit's own runs by the parent chain
+    if unit.get("answer"):                             # #1505: the resumed ship records it for `spec test-diff --defer`
+        env.update({"CPLAT_SHIP_ANSWER": str(unit["answer"]), "CPLAT_SHIP_ANSWER_FROM": ANSWER_FROM})
     cmd = task_cmd(unit, unit.get("repo") or wt) if unit["kind"] == "task" else headless_cmd(unit, policy)
     return _detach(cmd, wt, _app_env(Path(wt), unit, env), Path(unit["log"]))
 
@@ -481,6 +503,7 @@ def start(repo: Path, slug: str, cand, mode: str, slot: int, policy, *, filler: 
         if fresh:
             claim.release(repo, fresh, "not started: the worktree could not be made (cplat dispatch)")
         return Start(held="claimed", detail=str(e).splitlines()[0])
+    answer = None if created or kind != "ship" else stop_answer(ds.read_unit(path))
     unit_id = ds.next_unit(slug, cand.key)
     run_id = runs.start("dispatch", repo=slug, spec=cand.spec_id)
     if kind == "fix":
@@ -491,6 +514,8 @@ def start(repo: Path, slug: str, cand, mode: str, slot: int, policy, *, filler: 
             "slot": slot, "pid": None, "land_pid": None, "log": str(ds.log_path(slug, unit_id)), "starts": 1, "run_id": run_id,
             "status": "starting", "pr": None, "started_at": ds.stamp(), "ended_at": None, "reason": None, "tokens": None,
             "spec": cand.spec_id, "tracks": list(cand.tracks), "draft_pr": draft_pr}
+    if answer:
+        unit["answer"] = answer
     if kind in FILLER:
         unit.update(repo=str(repo), tracks=[])
     if kind == "task":
@@ -621,7 +646,10 @@ def _classify(repo: Path, unit: dict) -> Obs:
         if pr and pr["state"] == "OPEN":
             return Obs("done", pr=pr["url"])
         if ended:
-            return Obs("escalate", cause="decision", reason=clean(f"the draft run ended without a pull request: {said or _one_line(text) or 'no message'}"))
+            why = clean(said or _one_line(text) or "no message")
+            if NOTHING_TO_DO.search(why):      # #1602: the work is answered already (a done spec, a merged PR): no person must decide
+                return Obs("done", reason=clean(f"the draft run found nothing to do: {why}"))
+            return Obs("escalate", cause="decision", reason=clean(f"the draft run ended without a pull request: {why}"))
         return Obs("restart")
     if unit["kind"] == "ship":
         st = _ship_state(wt) or {}
@@ -649,21 +677,28 @@ def _classify(repo: Path, unit: dict) -> Obs:
 
 # ---------------- acting ----------------
 
-def advance(repo: Path, slug: str, unit: dict, policy) -> Step:
-    """Observe the unit and take the step its state calls for."""
+def advance(repo: Path, slug: str, unit: dict, policy, *, land_room: Callable[[], bool] | None = None) -> Step:
+    """Observe the unit and take the step its state calls for. `land_room` (#1622) says whether another unit may start landing now;
+    a unit that may not waits, with the reason in its unit file."""
     repo = Path(repo)
     obs = observe(repo, slug, unit)
     wt = unit["worktree"]
+    if obs.state != "land" and unit.get("land_wait"):
+        update_unit(wt, lambda u: u.pop("land_wait", None))
     if obs.state == "paused":
         if unit.get("status") != "paused":
             update_unit(wt, lambda u: u.update(status="paused"))
         return Step()
     if obs.state == "land":
+        if land_room is not None and not land_room():
+            return Step(_wait_to_land(unit))
+        if unit.get("land_wait"):
+            update_unit(wt, lambda u: u.pop("land_wait", None))
         return Step(_start_land(repo, unit, obs.pr))
     if obs.state == "restart-land":
         return Step(_start_land(repo, unit, unit.get("pr")))
     if obs.state == "done":
-        return Step(finish_done(repo, slug, unit, obs.pr))
+        return Step(finish_done(repo, slug, unit, obs.pr, reason=obs.reason))
     if obs.state == "escalate":
         return escalate(repo, slug, unit, obs.reason or "the run escalated", obs.cause, run=obs.run, event=obs.event, pr=obs.pr)
     if obs.state == "stuck" or (obs.state == "restart" and int(unit.get("starts") or 1) >= MAX_STARTS):
@@ -671,6 +706,14 @@ def advance(repo: Path, slug: str, unit: dict, policy) -> Step:
     if obs.state == "restart":
         return Step(restart(repo, slug, unit, policy))
     return Step()
+
+
+def _wait_to_land(unit: dict) -> list[str]:
+    """#1622: the landing units fill `slots`; this unit waits (its reason shows in `status`)."""
+    first = not unit.get("land_wait")
+    reason = "waits to land: every slot already has a unit landing"
+    update_unit(unit["worktree"], lambda u: u.update(land_wait=reason))
+    return [f"{unit['unit']} {reason}"] if first else []
 
 
 def _start_land(repo: Path, unit: dict, pr: str | None) -> list[str]:
@@ -769,10 +812,23 @@ def run_task(repo: Path, slug: str, unit_id: str) -> int:
         with contextlib.suppress(OSError):
             os.killpg(proc.pid, signal.SIGKILL)
         proc.wait()
+        gitlock.clear(wt, "task command killed")
         code, outcome, result = 1, "escalated", f"timed out after {limit:g} min"
     ds.write_json(ds.result_path(wt), {"unit": unit_id, "ended_at": ds.stamp(), "outcome": outcome, "result": result,
                                        "stop_reason": "finished" if outcome == "done" else "escalated", "tokens": 0, "cost_usd": 0.0})
     return 0 if outcome == "done" else code or 1
+
+
+def _reap_test_runs(unit: dict) -> None:
+    """#1622: stop the detached test runs the unit left behind (process groups, temporary folders); its log names each one."""
+    import detached_runs
+    try:
+        lines = detached_runs.reap(unit["worktree"])
+    except (OSError, PlatformError):
+        return
+    if lines and unit.get("log"):
+        with contextlib.suppress(OSError), Path(unit["log"]).open("a") as fh:
+            fh.writelines(f"cplat dispatch: unit {unit['unit']} ended: {ln}\n" for ln in lines)
 
 
 def _end(repo: Path, slug: str, unit: dict, status: str, *, reason: str | None = None, cause: str | None = None, run: str | None = None,
@@ -780,6 +836,7 @@ def _end(repo: Path, slug: str, unit: dict, status: str, *, reason: str | None =
     """The common end of a unit: book its tokens, finish its run record, add the history entry, write the unit file, add the event."""
     _book(slug)
     wt = unit["worktree"]
+    _reap_test_runs(unit)
     tokens = dispatch_budget.unit_tokens(unit, ds.read_result(wt))
     pr = pr or unit.get("pr")
     ended = ds.stamp()
@@ -800,7 +857,7 @@ def _end(repo: Path, slug: str, unit: dict, status: str, *, reason: str | None =
     return ended_unit
 
 
-def finish_done(repo: Path, slug: str, unit: dict, pr: str | None = None) -> list[str]:
+def finish_done(repo: Path, slug: str, unit: dict, pr: str | None = None, reason: str | None = None) -> list[str]:
     """A merged unit: release the claim, finish the run record, add the history entry, free the slot. The worktree stays until
     `cleanup` (a snapshot read before the merge would otherwise show the item as open again with no unit to say it is done)."""
     repo = Path(repo)
@@ -808,7 +865,7 @@ def finish_done(repo: Path, slug: str, unit: dict, pr: str | None = None) -> lis
     numbers = _issues_of(unit)
     if numbers:
         claim.release(repo, numbers, f"done in {pr} (cplat dispatch)")
-    done = _end(repo, slug, unit, "done", pr=pr)
+    done = _end(repo, slug, unit, "done", pr=pr, reason=reason)
     _draft_ended(repo, slug, done)
     if unit.get("draft_pr") and pr:
         gh(["pr", "close", str(unit["draft_pr"]), "--comment", f"Superseded by {pr}: cplat dispatch shipped {unit['spec']} on {unit['branch']}."], cwd=repo)
@@ -967,16 +1024,32 @@ def close_stale(repo: Path, slug: str, number: int, evidence: str, why: str) -> 
 
 
 def cleanup(repo: Path, slug: str, read_at: str) -> list[str]:
-    """Remove the worktree (and the local branch) of each done unit that ended before the snapshot read at `read_at`: from then on the
-    snapshot shows the merge. Its tokens are booked first. A filler `task` keeps its worktree: its output files are its result."""
+    """Remove the worktree (and the local branch) of each ended unit whose work is on `main` (#1584): a done unit that ended before the
+    snapshot read at `read_at` (from then on the snapshot shows the merge), and an escalated or stuck unit whose branch is merged. Its
+    tokens are booked first. The worktree is removed without `--force`: one with uncommitted changes stays and is named in the report.
+    A filler `task` keeps its worktree: its output files are its result."""
     repo = Path(repo)
-    gone = [u for u in ds.all_units(slug)
-            if u.get("status") == "done" and u.get("kind") != "task" and str(u.get("ended_at") or "9") <= read_at]
+    gone = []
+    for u in ds.all_units(slug):
+        if u.get("kind") == "task" or not u.get("worktree"):
+            continue
+        if u.get("status") == "done":
+            if str(u.get("ended_at") or "9") <= read_at:
+                gone.append(u)
+        elif u.get("status") in ("escalated", "stuck") and u.get("branch") and not alive(u.get("pid")):
+            pr = unit_pr(repo, u["branch"])
+            ref = f"refs/heads/{u['branch']}"
+            if pr and pr.get("state") == "MERGED" and _ref_exists(repo, ref) and git(["rev-parse", ref], cwd=repo, check=False) == pr.get("headRefOid"):
+                gone.append(u)
     if not gone:
         return []
     _book(slug)
+    out = []
     for u in gone:
-        git(["worktree", "remove", "--force", str(u["worktree"])], cwd=repo, check=False)
+        res = core.run(["git", "worktree", "remove", str(u["worktree"])], cwd=repo, check=False)
+        if res.returncode != 0 and Path(u["worktree"]).exists():
+            out.append(f"kept {u['unit']}: its worktree {u['worktree']} has uncommitted changes")
+            continue
         if u.get("branch"):
             git(["branch", "-D", u["branch"]], cwd=repo, check=False)
-    return []
+    return out

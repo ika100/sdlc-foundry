@@ -54,7 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
 def load_renderer(repo: Path):
     path = repo / "scripts" / "render.py"
     if not path.is_file():
-        raise PlatformError("scripts/render.py is missing", hint="run this inside a gitops-app repo")
+        raise PlatformError("scripts/render.py is missing", hint="run this inside a system repo")
     spec = importlib.util.spec_from_file_location("render_repo_upgrade", path)
     mod = importlib.util.module_from_spec(spec)
     keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True    # no scripts/__pycache__ in the tree the checks must leave alone

@@ -1,6 +1,6 @@
 """`cplat system ship` — /system:ship: ship a whole product spec across the repos of its plan (spec 097, ADR-042).
 
-Run in the gitops-app repo (`--repo DIR`, default `.`). State: <git dir>/cplat-app-ship.json (never committed).
+Run in the system repo (`--repo DIR`, default `.`). State: <git dir>/cplat-app-ship.json (never committed).
 
   cplat system ship start <spec> [--max N] [--context C] [--budget KEY=VALUE] [--until repos] [--no-preflight]
                                                            refuse or begin/resume; prints phase, repo table and the next step
@@ -75,7 +75,7 @@ def show(st: dict) -> None:
     say([*lines[:-1], *appship_report.state_table(st), lines[-1]])
 
 
-# ---------------- gitops-app PRs ----------------
+# ---------------- system repo PRs ----------------
 
 def open_pr(repo: Path, branch: str, title: str, body: str, *, spec: str) -> str:
     title = pr_rules.fit(title)

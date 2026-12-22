@@ -2,7 +2,7 @@
 description: "Restore a database by generation: to a point in time, switch to the restored copy, or discard it. Usage: /resource:restore <db> --env <env> (--to <time|latest> | --switch | --discard) [--confirm prod]"
 ---
 
-Run in the gitops-app repo. **Request:** $ARGUMENTS
+Run in the system repo. **Request:** $ARGUMENTS
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 

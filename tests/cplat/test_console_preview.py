@@ -4,7 +4,7 @@
 Contract: design.md Decisions (every form runs a real command; the preview runs it on a scratch copy and applies no rule of its own)
 and plan t9: `console.preview.preview(snapshot_dir, form, fields) -> {"command", "diff", "checks", "valid", "consequence", "way_back"}`.
 Form fields assumed by the tests: component {action, component}; api {action, component, provides[], consumes[]}; resource {action, resource};
-environment {env, promote?, policy?, host?}. The world is the spec 114 gitops-app checkout (real renderer, `gh` faked)."""
+environment {env, promote?, policy?, host?}. The world is the spec 114 system repo checkout (real renderer, `gh` faked)."""
 import re
 
 import pytest

@@ -110,7 +110,7 @@ def argo_state(context: str | None) -> dict[str, str]:
 
 
 def pin_prs(repo: Path) -> dict[str, str]:
-    """Spec 062: open pin/dev-<service>-<sha7> PRs in the gitops-app repo -> "#<n> sha-<sha7>" per service."""
+    """Spec 062: open pin/dev-<service>-<sha7> PRs in the system repo -> "#<n> sha-<sha7>" per service."""
     url = sh(["git", "-C", str(repo), "remote", "get-url", "origin"]) or ""
     found = core.parse_remote(url)             # any GitHub host, -R names it (#1358)
     if not found:
@@ -237,6 +237,28 @@ def _replicas_of(namespace: str, component: str, context: str | None) -> int | N
         return None
 
 
+def _job_of(namespace: str, component: str, context: str | None) -> dict:
+    """Spec 258: the newest finished Job of a scheduled component (by startTime) -> {"last_run", "result"}; never raises."""
+    unknown = {"last_run": None, "result": "unknown"}
+    if not context:
+        return unknown
+    out = sh(["kubectl", "--context", context, "-n", namespace, "get", "jobs", "-l", f"app.kubernetes.io/name={component}", "-o", "json"])
+    if out is None:
+        return unknown
+    try:
+        items = json.loads(out).get("items", [])
+        best: tuple[str, str] | None = None
+        for item in items:
+            st = item.get("status") or {}
+            start = st.get("startTime")
+            done = next((c["type"] for c in st.get("conditions") or [] if c.get("type") in ("Complete", "Failed") and c.get("status") == "True"), None)
+            if start and done and (best is None or start > best[0]):
+                best = (start, "succeeded" if done == "Complete" else "failed")
+    except (ValueError, AttributeError, TypeError, KeyError):
+        return unknown
+    return {"last_run": best[0], "result": best[1]} if best else {"last_run": None, "result": "never ran"}
+
+
 def _table_pins(repo: Path) -> object | None:
     """The repo's own scripts/render.py (its versions table); None when it is absent or cannot be loaded."""
     import importlib.util
@@ -342,7 +364,9 @@ def collect_all(repo: Path, app: str | None, contexts: list[str] | str | None,
                           "version": tag, "state": cell_state(env not in unreadable, env in alerts, smoke, seen),
                           "digest": (smoke or {}).get("digest") or (pin if pin.startswith("sha256:") else None),
                           "release": pin if re.fullmatch(r"v?\d+\.\d+\.\d+", pin) else None}
-            if inst.scale:
+            if inst.schedule:
+                cells[env]["job"] = {"schedule": inst.schedule, **_job_of(inst.namespace, c.name, by_env.get(env)), "suspended": inst.suspended}
+            elif inst.scale:
                 cells[env]["scale"] = {"replicas": _replicas_of(inst.namespace, c.name, by_env.get(env)),
                                        "min": inst.scale["min"], "max": inst.scale["max"]}
             if env == "staging":
@@ -506,6 +530,10 @@ def _cell(c: dict | None) -> str:
         return f"argo {c['argo']}"
     out = f"{c['state'] + ' ' if c.get('state') else ''}{c['tag']} ci {c['ci']} argo {c['argo']}"
     out += f"  pin PR {c['pin_pr']}" if c.get("pin_pr") else ""
+    if c.get("job"):
+        j = c["job"]
+        out += {"unknown": "  last run unknown", "never ran": "  never ran"}.get(j["result"], f"  last run {j['last_run']} {j['result']}")
+        out += "  suspended" if j.get("suspended") else ""
     if c.get("scale"):
         sc = c["scale"]
         out += f"  replicas {'?' if sc['replicas'] is None else sc['replicas']} ({sc['min']}\u2013{sc['max']})"
@@ -580,7 +608,17 @@ def main(argv: list[str]) -> int:
     ns = ap.parse_args(argv)
     repo = Path(ns.repo_dir).resolve()
     loaded = load(repo, ns.system)
-    contexts, unreachable = env_contexts(repo, loaded[1], ns.context)
+    if loaded[1].components and not loaded[1].deploys:   # spec 248 (AC-248.3): nothing to deploy, so no cluster is read
+        m = loaded[1]
+        names = [{"name": c.name, "type": c.type, "repo": c.repo} for c in m.components]
+        if ns.json:
+            print(json.dumps({"system": m.system, "deploys": False, "components": names, "instances": []}, indent=2))
+        else:
+            print(f"nothing to deploy: {m.system} has only libraries")
+            print("components:")
+            print("\n".join(f"  {c['name']} ({c['type']})" for c in names))
+        return 0
+    contexts,unreachable = env_contexts(repo, loaded[1], ns.context)
     contexts = contexts or ns.context
     d = collect_all(repo, ns.system, contexts, loaded, unreachable)
     backups = collect_backups(repo, ns.system, contexts, loaded, unreachable)

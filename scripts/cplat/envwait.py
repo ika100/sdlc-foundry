@@ -10,7 +10,7 @@ An app is in its wanted state when Argo CD synced it to the wanted revision (def
 wait starts, read with one `git fetch`; a later commit that contains it also counts), it is Synced and Healthy, and a
 component's app runs the image tag that revision pins for it (the image rule of `cplat component ship deploy`, spec 077).
 One line each time an app's state changes; exit 0 READY, 1 RED (a sync error, a failed sync or Degraded at the wanted
-revision; a ComparisonError with a network cause only when it lasts until the timeout, #506), 2 TIMEOUT (one line per app behind; the command with `--refresh` when Argo CD has not picked up the revision).
+revision; a ComparisonError with a network cause only when it lasts until the timeout, #506; a health script that meets a resource without a status after HEALTH_NIL_GRACE s, #1489), 2 TIMEOUT (one line per app behind; the command with `--refresh` when Argo CD has not picked up the revision).
 Every wait asks Argo CD for a hard refresh of each app not yet at the revision when it starts and once more after 45 s (#867;
 `--refresh` is kept and only drops the hint). A container of the version waited for that stays in ImagePullBackOff, ErrImagePull,
 InvalidImageName or CrashLoopBackOff longer than 60 s is RED at once, naming pod, reason, image and the last event (#867), except an
@@ -89,6 +89,10 @@ NO_ARGO = re.compile(r"doesn't have a resource type|the server could not find th
 NETWORK = re.compile(r"i/o timeout|connection (?:reset|refused|timed out)|TLS handshake timeout|context deadline exceeded"
                      r"|temporary failure in name resolution|server misbehaving|lookup \S+ on \S+: no such host|network is unreachable"
                      r"|no route to host|unexpected EOF", re.I)
+# #1489: Argo CD's health script fails on a resource the operator has not given a status yet (a new CNPG Cluster right after the
+# sync: "attempt to index a non-table object(nil) with key 'phaseReason'"). It waits like `Progressing` for HEALTH_NIL_GRACE s.
+HEALTH_NIL = re.compile(r"error setting app health: .*attempt to index a (?:non-table object\(nil\)|nil value)", re.I | re.S)
+HEALTH_NIL_GRACE = 300.0
 
 
 def _reference(image: str) -> tuple[str, str, str]:
@@ -136,6 +140,24 @@ def resolves(image: str) -> str | None:  # tests replace this
         except (urllib.error.URLError, OSError):
             return "unreachable"
     return None
+
+
+HEALTH_ORDER = ("Degraded", "Missing", "Progressing", "Unknown", "Healthy")
+
+
+def _is_cronjob(res: dict) -> bool:
+    return res.get("kind") == "CronJob" and res.get("group") == "batch"
+
+
+def effective_health(status: dict) -> str:
+    """Spec 258: the app's health, except that a CronJob's own health (`Suspended`, or `Degraded` after a failed run) is ignored:
+    the worst health of the app's other resources (a resource without health counts as Healthy). Without a CronJob: the app's own."""
+    res = status.get("resources") or []
+    if not any(_is_cronjob(r) for r in res):
+        return (status.get("health") or {}).get("status") or "?"
+    seen = [(r.get("health") or {}).get("status") or "Healthy" for r in res if not _is_cronjob(r)]
+    unknown = HEALTH_ORDER.index("Unknown")
+    return min(seen, key=lambda h: HEALTH_ORDER.index(h) if h in HEALTH_ORDER else unknown) if seen else "Healthy"
 
 
 def kubectl(args: list[str], context: str | None = None, check: bool = False) -> subprocess.CompletedProcess:  # tests replace this
@@ -383,19 +405,21 @@ def _retry_note(op: dict) -> str:
 
 
 def judge(t: Target, st: dict | None, wanted: str, at, ctx: str, pins=None, archive=None) -> tuple[str, str, str]:
-    """(kind: reached | behind | retrying | red, the progress line, what it waits for or why it is red). `retrying` is a
-    ComparisonError with a network cause (#506): it waits like `behind` and turns RED at the timeout. `archive(t, st)` says why a
+    """(kind: reached | behind | retrying | starting | red, the progress line, what it waits for or why it is red). `retrying` is a
+    ComparisonError with a network cause (#506): it waits like `behind` and turns RED at the timeout; `starting` is a health
+    script that met a resource without a status (#1489): the same, but RED after HEALTH_NIL_GRACE s. `archive(t, st)` says why a
     Degraded database only waits for its backup bucket (#902), else None."""
     if st is None:
         return ("reached", "", "") if t.shared else ("behind", f"{t.app}: missing", "missing")
     sync = (st.get("sync") or {}).get("status") or "?"
     health = st.get("health") or {}
-    hstatus = health.get("status") or "?"
+    hstatus = effective_health(st)
     rev = (st.get("sync") or {}).get("revision") or ""
     tag = pins(t, rev) if pins else t.tag
     images: list[str] = []
     if t.component:
         images = list((st.get("summary") or {}).get("images") or []) or (ship.workload_images(ctx, st) if tag else [])
+        images += [i for i in ship.cronjob_images(ctx, st) if i not in images]    # spec 258: the pin in a CronJob's pod template
     line = f"{t.app}: {sync}/{hstatus} at {waits.short(rev)}" + (f", runs {_shown(images, tag)}" if t.component else "")
     if t.shared:                         # #937: another repo may own it, so no revision; never red, never behind (see _addon_pods)
         return "reached", line, "" if hstatus == "Healthy" else f"{sync}/{hstatus}"
@@ -406,6 +430,8 @@ def judge(t: Target, st: dict | None, wanted: str, at, ctx: str, pins=None, arch
         why = f"{errors[0]['type']}: {errors[0].get('message', '')}".strip()
         if errors[0]["type"] == "ComparisonError" and NETWORK.search(str(errors[0].get("message", ""))):
             return "retrying", line, why
+        if errors[0]["type"] == "ComparisonError" and HEALTH_NIL.search(str(errors[0].get("message", ""))):
+            return "starting", line, why
         return "red", line, why
     op = st.get("operationState") or {}
     op_rev = (op.get("syncResult") or {}).get("revision") or ((op.get("operation") or {}).get("sync") or {}).get("revision")
@@ -762,6 +788,7 @@ def watch(repo: Path, targets: list[Target], wanted: str, ctx: str, items: dict[
     last: dict[str, str] = {}
     held = [t.app for t in targets if not t.shared]
     since: dict[str, float | None] = {a: None for a in held}     # AC-250.5: seconds into the wait at which the app turned reached
+    starting: dict[str, float | None] = {}
 
     def ended(code: int, lines: list[str]) -> tuple[int, list[str]]:
         line, secs = _times(held, since)
@@ -779,11 +806,16 @@ def watch(repo: Path, targets: list[Target], wanted: str, ctx: str, items: dict[
         for t, kind, _, _ in states:
             if t.app in since:
                 since[t.app] = (since[t.app] if since[t.app] is not None else waits.now() - begin) if kind == "reached" else None
-        red = next(((t, why) for t, kind, _, why in states if kind == "red"), None) or _stuck_pod(states, items, at, pins, pods, ci)
+        for t, kind, _, _ in states:          # #1489: since when a health script fails on a resource without a status
+            starting[t.app] = (starting.get(t.app) or waits.now()) if kind == "starting" else None
+        late = next(((t, f"{why} (still failing after {int(waits.now() - starting[t.app])}s)") for t, kind, _, why in states
+                     if kind == "starting" and waits.now() - starting[t.app] >= HEALTH_NIL_GRACE), None)
+        red = (next(((t, why) for t, kind, _, why in states if kind == "red"), None) or late
+               or _stuck_pod(states, items, at, pins, pods, ci))
         if red:
             rev = ((items.get(red[0].app) or {}).get("sync") or {}).get("revision")
             return ended(waits.RED, [f"RED: {_where(red[0], multi)}at {waits.short(rev)}: {red[1]}"])
-        behind = [(t, why) for t, kind, _, why in states if kind in ("behind", "retrying")]
+        behind = [(t, why) for t, kind, _, why in states if kind in ("behind", "retrying", "starting")]
         if not behind:
             warn = [f"WARNING: {t.app} (shared by the cluster) is not ready: {why}" for t, kind, _, why in states
                     if t.shared and (kind == "warn" or why)]
@@ -802,7 +834,7 @@ def watch(repo: Path, targets: list[Target], wanted: str, ctx: str, items: dict[
                 ship.say(f"asked Argo CD for a hard refresh of {', '.join(stale)} (not at {w7} {when})")
         left = timeout - (waits.now() - begin)
         if left <= 0:
-            flaky = next(((t, why) for t, kind, _, why in states if kind == "retrying"), None)
+            flaky = next(((t, why) for t, kind, _, why in states if kind in ("retrying", "starting")), None)
             if flaky:
                 rev = ((items.get(flaky[0].app) or {}).get("sync") or {}).get("revision")
                 return ended(waits.RED, [f"RED: {_where(flaky[0], multi)}at {waits.short(rev)}: {flaky[1]} (still failing after {int(timeout)}s)"])

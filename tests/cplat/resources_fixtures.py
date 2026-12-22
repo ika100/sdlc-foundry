@@ -136,7 +136,7 @@ def kustomization(g, env, name) -> dict:
 def platform_render_module(name: str = "render_115"):
     """The template's render.py as a module (for its constants)."""
     import importlib.util
-    spec = importlib.util.spec_from_file_location(name, ROOT / "templates" / "gitops-app" / "scripts" / "render.py")
+    spec = importlib.util.spec_from_file_location(name, ROOT / "templates" / "system" / "scripts" / "render.py")
     r = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(r)
     return r
@@ -144,7 +144,7 @@ def platform_render_module(name: str = "render_115"):
 
 def render_50(tmp_path: Path, doc) -> dict[str, str]:
     """Render with the 5.0 renderer (git tag v5.0.0 of this checkout); skips when the tag is not available."""
-    got = subprocess.run(["git", "show", "v5.0.0:templates/gitops-app/scripts/render.py"], cwd=ROOT, capture_output=True, text=True)
+    got = subprocess.run(["git", "show", "v5.0.0:templates/system/scripts/render.py"], cwd=ROOT, capture_output=True, text=True)
     if got.returncode != 0:
         pytest.skip("tag v5.0.0 is not available in this checkout")
     script = tmp_path / "render_v50.py"
@@ -180,11 +180,33 @@ UNPIN = {**{f"ghcr.io/cloudnative-pg/postgresql:{_PG[m]}-standard-trixie@sha256:
          "redis://default:{{ .password }}@": "redis://:{{ .password }}@"}   # spec 127: the cache url names its user (AC-127.1)
 
 
+NS_LABEL_249 = "        managedNamespaceMetadata:\n          labels:\n            app.kubernetes.io/managed-by: gitops-app\n"
+_EL_NS_249 = re.compile(r"^(      - name: [^\n]+)\n        namespace: [^\n]+\n", re.M)
+_NAME_249 = re.compile(r"^  name: (\S+)\n", re.M)
+
+
+def without_ns249(text: str) -> str:
+    """Spec 249 (expected 6.0 difference): an ApplicationSet text without the namespace label (`managedNamespaceMetadata`), the per-element
+    `namespace` and the `{{namespace}}` destination, which is the `<system>-<env>` of the ApplicationSet's name again: what 4.7 and 5.x wrote."""
+    if "kind: ApplicationSet" not in text:
+        return text
+    docs = []
+    for doc in text.split("---\n"):
+        doc = doc.replace(NS_LABEL_249, "")
+        doc = _EL_NS_249.sub(r"\1\n", doc)
+        m = _NAME_249.search(doc)
+        if m:
+            doc = doc.replace("namespace: '{{namespace}}'", f"namespace: {m.group(1)}")
+        docs.append(doc)
+    return "---\n".join(docs)
+
+
 def unpin(g: dict) -> dict:
-    """Every designed reference of a rendered tree mapped back to its pre-121 string (string replacement per file)."""
+    """Every designed reference of a rendered tree mapped back to its pre-121 string (string replacement per file),
+    and the ApplicationSets without the spec 249 namespace fields."""
     out = {}
     for path, text in g.items():
         for new, old in UNPIN.items():
             text = text.replace(new, old)
-        out[path] = text
+        out[path] = without_ns249(text)
     return out

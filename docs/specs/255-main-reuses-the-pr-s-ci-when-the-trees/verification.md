@@ -30,7 +30,7 @@ No CI skip on the PR and no reuse across different trees. Release tags still re-
 - `tests/cplat/test_255_reuse_workflows.py` is in no task's `files`. Acceptable: these are the acceptance tests the testers wrote.
 - `tests/cplat/fixtures/gates/*` are in no task's `files`. Acceptable: the user decided on 2026-12-19 to recapture them from a real run.
 - `tests/cplat/test_1370_maven_packages.py` and `tests/cplat/test_ci_gates.py` are not in the t1 `files`. Acceptable: they only accept a step `if` prefix, and no assertion was dropped.
-- `docs/adr/157-main-reuses-the-pr-image.md` and `docs/adr/README.md` are in no task's `files`. Acceptable: an ADR is the repo convention for a lasting decision.
+- `docs/adr/168-main-reuses-the-pr-image.md` and `docs/adr/README.md` are in no task's `files`. Acceptable: an ADR is the repo convention for a lasting decision.
 - Cycle 3: `plan.md` changes only its `spec_hash`, which follows the AC-255.7 amendment. Acceptable. Every task has `done: true`. There is no `ux.md`.
 
 ## Contract

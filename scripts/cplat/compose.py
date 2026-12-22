@@ -1,9 +1,12 @@
-"""`component add|set|remove`: edit the components of a gitops-app repo's system.yaml and render the manifests."""
+"""`component add|set|remove`: edit the components of a system repo's system.yaml and render the manifests."""
 from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
+import io
 import re
+import shlex
 from pathlib import Path
 
 import yaml
@@ -11,6 +14,7 @@ import yaml
 import core
 import gitops
 import model
+import systemrepo
 from core import PlatformError, Report, run
 
 
@@ -39,8 +43,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="cplat component", description=__doc__)
     p.add_argument("action", choices=["add", "set", "remove"], help="set: change env, exposure, resource use or replicas of a component")
     p.add_argument("services", nargs="+", metavar="component", help="component repo names (org/name, or just name = <github_org>/name)")
-    p.add_argument("--system", help="system name when the repo has several")
-    p.add_argument("--repo-dir", default=".", help="the gitops-app repo (default: current directory)")
+    p.add_argument("--system", metavar="OWNER/REPO", help="the system repo to list the component in, from any directory (opens the pull request)")
+    p.add_argument("--repo-dir", default=".", help="the system repo (default: current directory)")
     p.add_argument("--env", action="append", default=[], metavar="KEY=VALUE", help="env var for the service (single service only)")
     p.add_argument("--expose", nargs="?", const=True, default=None, metavar="HOST", help="publish through the Gateway (optional host label)")
     p.add_argument("--generate", action="append", default=[], metavar="SECRET=KEY,KEY", help="Secret whose values ESO generates randomly once per environment (single service only)")
@@ -51,7 +55,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--consumes", action="append", default=[], metavar="NAME", help="API the component consumes; somebody must provide it (single component only)")
     p.add_argument("--replicas", type=int)
     p.add_argument("--resources", action="append", default=[], metavar="KEY=VALUE", help="with set: container requests/limits, KEY one of requests.cpu, requests.memory, limits.cpu, limits.memory (repeatable)")
-    p.add_argument("--instance", metavar="ENV", help="with set: change this instance only (with --replicas)")
+    p.add_argument("--instance", metavar="ENV", help="with set: change this instance only (with one of --replicas, --suspend, --resume)")
+    p.add_argument("--schedule", metavar="CRON", help="run the component on this cron schedule as a CronJob (add or set; no port, probes or expose)")
+    p.add_argument("--command", metavar="TEXT", help="with add --schedule: the container's arguments, split like a shell line")
+    p.add_argument("--suspend", action="store_true", help="with set --instance: stop the schedule in this environment")
+    p.add_argument("--resume", action="store_true", help="with set --instance: start the schedule again in this environment")
     p.add_argument("--port", type=int, help="override the port (default: the service's template answer, else the shape default)")
     p.add_argument("--from-k8s", action="store_true", help="seed port/probes/env/replicas/resources from the service's existing k8s/base/deployment.yaml (v1 → v2 migration)")
     p.add_argument("--type", help="component type when its repo has no .copier-answers.yml (service, website, library)")
@@ -65,7 +73,7 @@ def build_parser() -> argparse.ArgumentParser:
 def repo_file(slug: str, path: str) -> str | None:
     try:
         raw = gh(["api", f"repos/{slug}/contents/{path}", "-q", ".content"])
-    except PlatformError:
+    except (PlatformError, OSError):
         return None
     return base64.b64decode(raw).decode() if raw.strip() else None
 
@@ -82,7 +90,7 @@ def shape_of(answers_text: str | None, type_: str | None, lang: str | None) -> s
     if answers_text:
         src = (yaml.safe_load(answers_text) or {}).get("_src_path", "")
         for e in entries:
-            if src.rstrip("/").endswith("templates/" + e["template"]):
+            if any(src.rstrip("/").endswith(s) for s in core.registry.copier_srcs(e)):
                 return e["id"]
     raise PlatformError("cannot tell the service's shape", hint="the component repo needs a .copier-answers.yml from the platform template, or pass --type <type> --lang <lang>")
 
@@ -159,6 +167,12 @@ def build_entry(name: str, slug: str, shape_entry: dict, port: int | None, regis
     entry["secretRefs"] = list(dict.fromkeys(ns.secret_ref))
     if ns.expose:
         entry["expose"] = {"host": name if ns.expose is True else ns.expose}
+    if ns.schedule:
+        for key in ("port", "probes", "metrics"):
+            del entry[key]
+        entry["schedule"] = ns.schedule
+        if ns.command:
+            entry["command"] = shlex.split(ns.command)
     return entry
 
 
@@ -204,21 +218,61 @@ def resolve_slug(arg: str, org: str) -> tuple[str, str]:
     return slug.split("/", 1)[1], slug
 
 
-def check_remote(slug: str) -> str | None:
-    """Verify repo + topic via gh; returns the service's answers file text."""
+def check_remote(slug: str, type_: str | None = None, lang: str | None = None) -> str | None:
+    """Verify repo + topic via gh (a library needs no topic); returns the service's answers file text."""
     try:
         info = yaml.safe_load(gh(["repo", "view", slug, "--json", "repositoryTopics"]) or "{}")  # JSON is valid YAML
     except PlatformError:
         raise PlatformError(f"repository {slug} not found or not readable", hint=f"check the name; create it with /component:new {slug.split('/')[1]} …") from None
     topics = [t["name"] for t in (info.get("repositoryTopics") or [])]
-    if "deployable-service" not in topics:
+    answers = repo_file(slug, ".copier-answers.yml")
+    try:
+        library = not {e["id"]: e for e in core.registry.load()}[shape_of(answers, type_, lang)]["deployable"]
+    except (PlatformError, KeyError):
+        library = False
+    if "deployable-service" not in topics and not library:
         raise PlatformError(f"{slug} does not have the topic deployable-service", hint=f"gh repo edit {slug} --add-topic deployable-service")
-    return repo_file(slug, ".copier-answers.yml")
+    return answers
+
+
+NO_SLASH = "--system takes the system repo <owner>/<repo>, not a system name"
+
+
+def _origin_is(repo: Path, slug: str) -> bool:
+    """Whether `repo` is a clone whose origin is the GitHub repo `slug`."""
+    if not repo.is_dir():
+        return False
+    url = run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).stdout.strip().removesuffix(".git").lower()
+    return url.endswith(("/" + slug.lower(), ":" + slug.lower()))
+
+
+def add_remote(system_slug: str, names: list[str], flags: list[str] | None = None) -> str:
+    """Open the pull request in `system_slug` that lists the components `names`, from any directory; returns its URL.
+    `flags` (`--type T --lang L`) say what the new repos are, so no answers file has to be read from GitHub first."""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        main(["add", *names, "--system", system_slug, *(flags or [])])
+    found = re.search(r"https?://\S+/pull/\d+", out.getvalue())
+    if not found:
+        raise PlatformError("no pull request URL was reported")
+    return found.group(0)
 
 
 def main(argv: list[str]) -> int:
     ns = build_parser().parse_args(argv)
-    repo = Path(ns.repo_dir).resolve()
+    if ns.system is None:
+        return _run(ns, Path(ns.repo_dir).resolve())
+    if "/" not in ns.system:
+        raise PlatformError(NO_SLASH)
+    slug, ns.system, ns.pr = ns.system, None, True
+    here = Path(ns.repo_dir).resolve()
+    if _origin_is(here, slug):
+        return _run(ns, here)
+    with systemrepo.clone(slug) as clone:
+        return _run(ns, clone)
+
+
+def _run(ns: argparse.Namespace, repo: Path) -> int:
     gitops.say_sync(repo, pr=ns.pr and not ns.dry_run)
     app_dir = gitops.find_app(repo, ns.system)
     ans = gitops.answers(repo)
@@ -226,8 +280,18 @@ def main(argv: list[str]) -> int:
     registry_ns = ans.get("docker_registry", f"ghcr.io/{org}")
     if ns.action == "set" and len(ns.services) != 1:
         raise PlatformError("component set changes exactly one component", hint="run it once per component")
-    if ns.action == "set" and not (ns.env or ns.expose or ns.uses or ns.replicas or ns.resources or ns.provides or ns.consumes):
-        raise PlatformError("nothing to change", hint="pass --env KEY=VALUE, --expose [HOST], --uses RESOURCE, --replicas N, --resources requests.cpu=100m, --provides NAME[:TYPE] or --consumes NAME")
+    if ns.action == "set" and not (ns.env or ns.expose or ns.uses or ns.replicas or ns.resources or ns.provides or ns.consumes or ns.schedule or ns.suspend or ns.resume):
+        raise PlatformError("nothing to change", hint="pass --env KEY=VALUE, --expose [HOST], --uses RESOURCE, --replicas N, --resources requests.cpu=100m, --provides NAME[:TYPE], --consumes NAME, --schedule CRON or --instance ENV --suspend|--resume")
+    if ns.command and not ns.schedule:
+        raise PlatformError("--command needs --schedule: it sets the arguments of a scheduled component", hint='component add <name> --schedule "0 3 * * *" --command "python -m report"')
+    if ns.schedule and ns.action == "add":
+        for flag, given in (("--expose", ns.expose), ("--port", ns.port), ("--replicas", ns.replicas), ("--provides", ns.provides)):
+            if given:
+                raise PlatformError(f"--schedule cannot be combined with {flag}: a scheduled component serves no HTTP", hint=f"drop {flag}, or add the component without --schedule")
+    if ns.command and ns.action != "add":
+        raise PlatformError("--command applies to component add only", hint="edit the command in system.yaml by hand")
+    if (ns.suspend or ns.resume) and not ns.instance:
+        raise PlatformError(f"--suspend and --resume change one instance: component set {ns.services[0]} --instance <env> --suspend")
     if (ns.provides or ns.consumes) and (len(ns.services) != 1 or ns.instance):
         raise PlatformError("--provides and --consumes apply to exactly one component and not to an --instance", hint="run it once per component")
     provides = parse_provides(ns.provides)
@@ -236,8 +300,8 @@ def main(argv: list[str]) -> int:
         raise PlatformError("--resources applies to component set only", hint="cplat component set <name> --resources requests.cpu=100m")
     if ns.instance and ns.action != "set":
         raise PlatformError("--instance applies to component set only")
-    if ns.instance and (ns.env or ns.expose or ns.uses or resources or not ns.replicas):
-        raise PlatformError("--instance changes replicas only", hint="component set <name> --instance ENV --replicas N")
+    if ns.instance and (ns.env or ns.expose or ns.uses or resources or ns.schedule or [bool(ns.replicas), ns.suspend, ns.resume].count(True) != 1):
+        raise PlatformError("--instance takes exactly one of --replicas, --suspend and --resume", hint="component set <name> --instance ENV --replicas N, or --suspend, or --resume")
     if (ns.env or ns.generate or ns.secret or ns.uses or ns.secret_ref) and len(ns.services) != 1:
         raise PlatformError("--env, --generate, --secret, --secret-ref and --uses apply to exactly one component")
     if not ns.dry_run:
@@ -258,11 +322,17 @@ def main(argv: list[str]) -> int:
         for arg in ns.services:
             name, slug = resolve_slug(arg, org)
             old = components.get(name)
-            half = old is not None and "port" not in old and "probes" not in old     # a half-written entry: complete it in place
+            half = old is not None and old.get("type") != "library" and "port" not in old and "probes" not in old and "schedule" not in old     # a half-written entry: complete it in place
             if old is not None and not half:
                 raise PlatformError(f"{name} is already in system.yaml", hint="edit its entry by hand, or remove it first")
-            answers_text = check_remote(slug)
+            answers_text = check_remote(slug, ns.type, ns.lang)
             shape = shape_of(answers_text, ns.type, ns.lang)
+            if not shapes[shape]["deployable"]:     # a library is listed with its type, language and repo (spec 248)
+                ctype, clang = model.type_lang(shape)
+                new.append((name, {"type": ctype, "lang": clang, "repo": slug}))
+                names.append(name)
+                r.will_do.append(f"add {name} ({ctype}/{clang}): a library, listed with its repo {slug}")
+                continue
             port = (yaml.safe_load(answers_text) or {}).get("port") if answers_text else None
             seed = seed_from_k8s(slug) if ns.from_k8s else {}
             entry = build_entry(name, slug, shapes[shape], port, registry_ns, ns, seed)
@@ -271,7 +341,8 @@ def main(argv: list[str]) -> int:
                 entry["instances"] = {k: {} for k in keys}
             new.append((name, entry))
             names.append(name)
-            r.will_do.append(("complete " if half else "add ") + f"{name} ({entry['type']}/{entry['lang']}): port {entry['port']}, image {entry['image']}, instances {list(entry['instances'])}" + (", exposed" if "expose" in entry else "") + "".join(f", provides {pn} ({pk})" for pn, pk in provides) + "".join(f", consumes {cn}" for cn in ns.consumes))
+            what = f"schedule \"{entry['schedule']}\"" if "schedule" in entry else f"port {entry['port']}"
+            r.will_do.append(("complete " if half else "add ") + f"{name} ({entry['type']}/{entry['lang']}): {what}, image {entry['image']}, instances {list(entry['instances'])}" + (", exposed" if "expose" in entry else "") + "".join(f", provides {pn} ({pk})" for pn, pk in provides) + "".join(f", consumes {cn}" for cn in ns.consumes))
         if not ns.dry_run:
             for name, e in new:
                 components[name] = e
@@ -312,6 +383,10 @@ def main(argv: list[str]) -> int:
             changes.append("uses " + ", ".join(ns.uses))
         if ns.replicas:
             changes.append(f"replicas {ns.replicas}" + (f" in {ns.instance}" if ns.instance else ""))
+        if ns.schedule:
+            changes.append(f'schedule "{ns.schedule}"')
+        if ns.suspend or ns.resume:
+            changes.append(("suspend" if ns.suspend else "resume") + f" in {ns.instance}")
         changes += [f"resources {k}={v}" for k, v in resources]
         changes += [f"provides {pn} (api {pk})" for pn, pk in provides] + [f"consumes {cn}" for cn in ns.consumes]
         names.append(name)
@@ -346,6 +421,16 @@ def main(argv: list[str]) -> int:
                     res[a] = {}
                 res[a][b] = v
             apply_apis(data, entry, provides, ns.consumes)
+            if ns.schedule:
+                entry["schedule"] = ns.schedule
+            if ns.suspend or ns.resume:
+                inst = entry["instances"]
+                if inst[ns.instance] is None:
+                    inst[ns.instance] = {}
+                if ns.suspend:
+                    inst[ns.instance]["suspend"] = True
+                else:
+                    inst[ns.instance].pop("suspend", None)
             if ns.replicas and ns.instance:
                 inst = entry["instances"]
                 if inst[ns.instance] is None:
@@ -377,9 +462,11 @@ def main(argv: list[str]) -> int:
 
     try:
         gitops.render(repo)
-    except PlatformError:
-        if provides or ns.consumes:
+    except PlatformError as e:
+        if provides or ns.consumes or ns.schedule or ns.suspend or ns.resume:
             restore_tree(repo)
+        if re.search(r"unknown key '(schedule|command|suspend)'", str(e)):
+            raise PlatformError(str(e), hint="the repo's render.py predates scheduled components: run /platform:update first") from None
         raise
     changed = gitops.rendered_changes(repo)
     r.did.append(f"updated system.yaml and regenerated {len(changed)} file(s)")

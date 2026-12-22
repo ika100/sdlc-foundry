@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep template script copies equal to their gitops-app sources (spec 125 design decision 13; spec 130 gate.sh).
+"""Keep template script copies equal to their system repo sources (spec 125 design decision 13; spec 130 gate.sh).
 
   sync-template-copies.py --check   exit 1 naming each copy that differs and the fix
   sync-template-copies.py           rewrite the copies from their sources
@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = ROOT / "templates"
-APP, CLUSTER = TEMPLATES / "gitops-app" / "scripts", TEMPLATES / "cluster-gitops" / "scripts"
+APP, CLUSTER = TEMPLATES / "system" / "scripts", TEMPLATES / "cluster-gitops" / "scripts"
 # (source, copy) pairs; a pair whose source does not exist is skipped.
 COPIES: list[tuple[Path, Path]] = [
     (APP / "render.py", CLUSTER / "system_render.py"),

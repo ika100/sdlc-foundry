@@ -16,7 +16,7 @@ Accepted on bootstrap.
 - ESLint (typescript-eslint) + `tsc --noEmit` as the quality gate; `pnpm audit` for dependencies
 - Vitest with an 80 % coverage gate; smoke tests named `@smoke` in `tests/smoke/`
 - Distroless Node image, numeric non-root user → `{{ docker_registry }}/{{ project_name }}`
-- No Kubernetes manifests here: the system's gitops-app repo owns them (platform ADR-017); this repo ships a container image
+- No Kubernetes manifests here: the system's system repo owns them (platform ADR-017); this repo ships a container image
 - GitHub topic `deployable-service` for ArgoCD discovery
 - Claude Code agents from the `sdlc-foundry` marketplace (`svc-ts` + `svc` + `shared`)
 
