@@ -52,6 +52,7 @@ tasks:
     covers: [AC-260.12, AC-260.15]
     parallel_safe: false
     depends_on: [t1, t6]
+    done: true
   - id: t8
     title: "Split unattended-delivery.md: setup guide, Run records and budgets, How a run lands, Live usage in Grafana"
     files: [docs/unattended-delivery.md, docs/run-records.md, docs/run-gates.md, docs/live-usage.md, site/scripts/sync-docs.mjs, site/astro.config.mjs, docs/HOW-IT-WORKS.md, docs/agent-deck.md, docs/dispatch.md, docs/AGENTS.md, plugins/shared/README.md, plugins/svc/README.md, tests/cplat/test_deploy_gate_table.py, tests/cplat/test_build_replan_docs.py, tests/cplat/test_promote_digest.py]
