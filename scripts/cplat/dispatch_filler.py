@@ -111,7 +111,7 @@ def _norm(title: str) -> str:
 def _main_titles(repo, n: int) -> set[str]:
     """The normalised titles of the specs of origin/main (any status) that track issue `n`."""
     try:
-        files = dispatch_backlog._git(repo, ["grep", "-l", "-E", "^tracks:", "origin/main", "--", "docs/specs/*/spec.md"]).split()
+        files = dispatch_backlog._git(repo, ["grep", "-l", "-E", "^status:", "origin/main", "--", "docs/specs/*/spec.md"]).split()
     except PlatformError:
         return set()   # no spec tracks anything
     out: set[str] = set()
@@ -122,7 +122,7 @@ def _main_titles(repo, n: int) -> set[str]:
         except PlatformError:
             continue
         rec = dispatch_backlog._spec_record(path.split("/")[2], text, None)
-        if rec and n in rec["tracks"]:
+        if rec:   # #1602: a spec of any retro answers the proposal, a done one too
             out.add(_norm(rec["title"]))
     return out
 
@@ -131,7 +131,7 @@ def _answered(repo, snap: Snapshot, state: dict, n: int, p: Proposal) -> bool:
     if f"retro-{n}-{p.rank}" in (_filler(state).get("drafted") or {}):
         return True
     title = _norm(p.title)
-    if any(n in (r.get("tracks") or []) and _norm(r.get("title")) == title for r in [*snap.specs, *snap.drafts]):
+    if any(_norm(r.get("title")) == title for r in [*snap.specs, *snap.drafts]):
         return True
     if any(p.title.lower() in str(pr.get("title") or "").lower() for pr in snap.prs):
         return True
