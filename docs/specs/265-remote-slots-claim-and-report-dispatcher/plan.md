@@ -87,6 +87,7 @@ tasks:
     covers: [AC-265.3, AC-265.4, AC-265.6, AC-265.13]
     parallel_safe: true
     depends_on: [t1, t2, t3, t4]
+    done: true
   - id: t13
     title: Ends of remote units on the dispatcher (expiry, outcome actions, landing, needs)
     files: [scripts/cplat/dispatch_remote.py, tests/cplat/test_dispatch_remote.py]
