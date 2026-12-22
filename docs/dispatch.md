@@ -30,10 +30,10 @@ Your decisions stay yours: you route issues, approve specs (unless you let the d
    `cplat spec check`. The approval is a commit on the feature branch (`approved by cplat dispatch` in the changelog of the spec).
 
 `/platform:next` does steps 2 and 3 by choosing. Without a policy file it offers to set one up (`cplat dispatch setup`, a pull request
-that merges on green CI). Then it starts the build (`cplat dispatch build --slots N`) in its own session, so closing the terminal does not stop it.
+that merges on green CI). Then it starts the build (`cplat dispatch build --slots N`) in its own session.
 
 `start` runs in the foreground until Ctrl-C or SIGTERM (`start --detach` returns at once). Units are started detached, so ending the loop never kills a unit; the next `start`
-adopts the units that still run. Keep it alive with a terminal multiplexer, launchd or systemd. One loop per repo and machine.
+adopts the units that still run. One loop per repo and machine.
 
 ## The policy file `.platform/dispatch.yml`
 
