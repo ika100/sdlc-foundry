@@ -1,4 +1,4 @@
-# ADR-162: Migrations as sync hook
+# ADR-167: Migrations as sync hook
 
 **Status:** Proposed (2026-12-20)
 
