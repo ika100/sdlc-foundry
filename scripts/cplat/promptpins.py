@@ -28,22 +28,21 @@ def _collapse(text: str) -> str:
     return " ".join(text.split())
 
 
-def _docstrings(tree: ast.AST) -> set[int]:
-    ids: set[int] = set()
+def _literals(tree: ast.AST) -> list[tuple[int, int, str]]:
+    """The string literals that are no docstring and no part of an f-string, from one walk of the tree."""
+    skip: set[int] = set()
+    found: list[ast.Constant] = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.JoinedStr):
-            ids.update(id(v) for v in ast.walk(node) if isinstance(v, ast.Constant))
-        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+        if isinstance(node, ast.Constant):
+            if isinstance(node.value, str):
+                found.append(node)
+        elif isinstance(node, ast.JoinedStr):
+            skip.update(id(v) for v in ast.walk(node) if isinstance(v, ast.Constant))
+        elif isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             first = node.body[0] if node.body else None
             if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant):
-                ids.add(id(first.value))
-    return ids
-
-
-def _literals(tree: ast.AST) -> list[tuple[int, int, str]]:
-    skip = _docstrings(tree)
-    return [(n.lineno, n.end_lineno or n.lineno, n.value) for n in ast.walk(tree)
-            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skip]
+                skip.add(id(first.value))
+    return [(n.lineno, n.end_lineno or n.lineno, n.value) for n in found if id(n) not in skip]
 
 
 def _markers(source: str) -> list[tuple[int, str]]:
@@ -85,7 +84,7 @@ def scan(root: Path, files: list[str] | None = None) -> PinScan:
             words = value.split()
             if len(words) >= MIN_PIN_WORDS and vocab.issuperset(words) and _collapse(value) in corpus:
                 pins.append((lineno, end, value))
-        markers = _markers(source)
+        markers = _markers(source) if "interface:" in source else []      # a marker comment contains this text
         if not pins and not markers:
             continue
         covered: set[int] = set()

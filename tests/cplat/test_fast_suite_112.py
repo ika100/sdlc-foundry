@@ -267,7 +267,8 @@ def test_new_service_matches_what_newsvc_renders_ac_112_4(new_service, tmp_path)
     direct = tmp_path / "direct" / "shared-probe-svc"
 
     def files(p):
-        return sorted(str(f.relative_to(p)) for f in p.rglob("*") if ".git" not in f.relative_to(p).parts and f.is_file())
+        skip = {".git", "__pycache__"}  # bytecode appears when a render's scripts get imported meanwhile
+        return sorted(str(f.relative_to(p)) for f in p.rglob("*") if not skip & set(f.relative_to(p).parts) and f.is_file())
 
     assert files(copy) == files(direct)
     branch = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=copy, capture_output=True, text=True).stdout.strip()

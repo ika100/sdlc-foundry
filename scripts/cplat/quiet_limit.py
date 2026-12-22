@@ -14,6 +14,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+import gitlock
+
 GIVE_UP_SECONDS = 540             # seam: tests lower it
 GIVE_UP_LABEL = "9 min"
 GIVE_UP_ENV = "CPLAT_QUIET_GIVE_UP_SECONDS"   # a longer cap (at most GIVE_UP_MAX_SECONDS) for a machine that runs several builds
@@ -116,7 +118,9 @@ def with_env(cmd: list[str], add: dict[str, str]) -> list[str]:
 
 def start(cmd: list[str], *, cwd: Path, out, env: dict[str, str]) -> subprocess.Popen:
     """Start `cmd` in its own session, so `stop` reaches every process it starts."""
-    return subprocess.Popen(cmd, cwd=cwd, stdout=out, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+    proc = subprocess.Popen(cmd, cwd=cwd, stdout=out, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+    proc.cplat_cwd = cwd  # type: ignore[attr-defined]  # `stop` clears the git lock a killed child leaves in this worktree (#1605)
+    return proc
 
 
 def wait_until(proc: subprocess.Popen, deadline: float, watch: Path | None = None) -> int | Hung | None:
@@ -257,6 +261,9 @@ def stop(proc: subprocess.Popen) -> None:
         pass
     _killpg(proc, signal.SIGKILL)   # also members that outlived the leader
     proc.wait()
+    cwd = getattr(proc, "cplat_cwd", None)
+    if cwd is not None:                # a git child killed mid-write leaves an empty index.lock (#1605)
+        gitlock.clear(cwd, "command killed")
 
 
 def still_running(progress: Path) -> list[str] | None:

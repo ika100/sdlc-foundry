@@ -49,3 +49,9 @@ def test_architect_has_a_replan_mode():  # AC-094.3
     """AC-094.3: the architect changes only files, depends_on and parallel_safe of tasks that are not done."""
     text = read("plugins", "svc", "agents", "architect.md")
     assert "Re-plan mode" in text and "parallel_safe" in text and "depends_on" in text
+
+
+def test_land_conflict_prompts_point_to_the_land_replan():  # AC-266.2
+    """AC-266.2: the re-plan reference starts the land re-plan with `replan-land`; ship.md leads to build.md."""
+    assert points_to("plugins/component/references/build-replan.md", "cplat component build")
+    assert points_to("plugins/component/commands/ship.md", "plugins/component/commands/build.md")

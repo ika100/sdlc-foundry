@@ -50,7 +50,7 @@ Smaller paths use the same land code. Among them are the PR of an approved spec 
 The land step (`cplat component ship land`, the same code for dispatched fixes) merges only when all of these hold ([ship.py](../scripts/cplat/ship.py), [land_merge.py](../scripts/cplat/land_merge.py), [ADR-100](adr/100-every-merge-into-main-takes-one-land-path-with-a-stated-mode.md)):
 
 1. **At least one check was reported**, and none is pending, failed, cancelled or missing. A PR with no checks is never green. Runs that wait for a maintainer's approval (a fork PR, an [environment](GLOSSARY.md#environment)'s protection rules) are named as such, and nothing merges until they ran.
-2. **No conflict with `main`.** A conflict outside a generated file goes to a person: *"rebase is a human decision"*.
+2. **No conflict with `main`.** A conflict outside a generated file goes to a person: *"rebase is a human decision"*. A ship's land is the exception: it goes back to the build, which re-plans the tasks that touch the paths (one land re-plan per run, [ADR-166](adr/166-land-conflict-goes-back-to-build.md)); `cplat pr wait --merge` still stops.
 3. **The repo's merge lock is held**, so parallel runs land one after another. A branch behind `main` is updated and its checks run again. The lock covers one machine; a second machine merging the same repo is not covered ([ADR-089](adr/089-every-merge-into-main-holds-the-repo-merge-lock.md)).
 4. **The head commit is unchanged** since the checks ran (`--match-head-commit`). Then it squash-merges.
 
