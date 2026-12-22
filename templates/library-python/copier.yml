@@ -20,6 +20,7 @@ _skip_if_exists:
   - docs/backlog.md
   - docs/plan/**
   - docs/specs/**
+  - .trivyignore.yaml         # repo-owned: the reviewed, accepted vulnerabilities of the dependency audit (spec 232, #1625)
 
 _tasks:
   - "git init -q -b main"
