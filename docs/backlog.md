@@ -19,7 +19,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [255-main-reuses-the-pr-s-ci-when-the-trees](specs/255-main-reuses-the-pr-s-ci-when-the-trees/spec.md) — Main reuses the PR's CI when the trees match | P1 | building | 12 |  |
 | [257-alerts-notify-slack-teams-e-mail-or-a](specs/257-alerts-notify-slack-teams-e-mail-or-a/spec.md) — Alerts notify Slack, Teams, e-mail or a webhook | P1 | approved | 9 |  |
 | [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | approved | 10 |  |
-| [260-client-facing-docs-site-structure](specs/260-client-facing-docs-site-structure/spec.md) — Client-facing docs site structure | P1 | building | 15 |  |
 | [261-generated-repos-get-a-docs-step](specs/261-generated-repos-get-a-docs-step/spec.md) — Generated repos get a docs step | P1 | approved | 14 |  |
 | [264-a-caller-can-raise-a-hold-that-notifies](specs/264-a-caller-can-raise-a-hold-that-notifies/spec.md) — A caller can raise a hold that notifies the owner | P1 | approved | 8 |  |
 | [265-remote-slots-claim-and-report-dispatcher](specs/265-remote-slots-claim-and-report-dispatcher/spec.md) — Remote slots claim and report dispatcher units | P1 | approved | 13 |  |
@@ -248,6 +247,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [254-approve-and-ship-overlaps-the-spec](specs/254-approve-and-ship-overlaps-the-spec/spec.md) — Approve and ship overlaps the spec landing | P1 | done | 14 |  |
 | [256-roll-back-a-component-in-one-environment](specs/256-roll-back-a-component-in-one-environment/spec.md) — Roll back a component in one environment | P1 | done | 8 |  |
 | [258-a-component-runs-on-a-schedule-as-a](specs/258-a-component-runs-on-a-schedule-as-a/spec.md) — A component runs on a schedule as a CronJob | P1 | done | 9 |  |
+| [260-client-facing-docs-site-structure](specs/260-client-facing-docs-site-structure/spec.md) — Client-facing docs site structure | P1 | done | 15 |  |
 | [262-the-dispatcher-runs-unattended-on-a](specs/262-the-dispatcher-runs-unattended-on-a/spec.md) — The dispatcher runs unattended without a session | P1 | done | 7 |  |
 | [263-six-cplat-json-outputs-are-public-and](specs/263-six-cplat-json-outputs-are-public-and/spec.md) — Six cplat JSON outputs are public and stable | P1 | done | 6 |  |
 | [266-a-pr-that-conflicts-with-main-goes-back](specs/266-a-pr-that-conflicts-with-main-goes-back/spec.md) — A PR that conflicts with main goes back to re-plan | P1 | done | 7 |  |
