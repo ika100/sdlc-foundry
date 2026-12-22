@@ -52,6 +52,7 @@ tasks:
     covers: [AC-265.1, AC-265.4, AC-265.8]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t8
     title: Unit ends without a worktree, stuck reason, land_pr, start re-check
     files: [scripts/cplat/dispatch_units.py, scripts/cplat/dispatch_notify.py, tests/cplat/test_dispatch_units_remote.py]
