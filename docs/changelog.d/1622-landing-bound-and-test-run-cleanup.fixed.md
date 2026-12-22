@@ -1,0 +1,1 @@
+- **The dispatcher lands at most `slots` units at once and cleans up detached test runs (#1622).** A unit beyond the bound waits to land (phase `waits to land` in `cplat dispatch status`). When a unit ends, the `cplat quiet test-fast` runs it started are stopped (whole process group) and their temporary folders removed; the unit's log names what was stopped.

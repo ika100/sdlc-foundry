@@ -15,6 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 import failsum
+import detached_runs
 from core import PlatformError, repo_env
 
 TAIL = 40
@@ -163,8 +164,11 @@ def _main(argv: list[str], ran: list[bool] | None = None) -> int:
         add, progress = quiet_limit.progress_env(log)
         deadline = time.monotonic() + quiet_limit.give_up_seconds()
         offset = 0
+        tmp = detached_runs.make_tmp()
+        add = {**add, "TMPDIR": str(tmp)}
         with log.open("wb") as fh:
             proc = quiet_limit.start(quiet_limit.with_env(cmd, add), cwd=cwd, out=fh, env=repo_env(add))
+            entry = detached_runs.register(cwd, proc.pid, tmp)      # #1622: the unit's end stops what this run leaves behind
             try:
                 code = quiet_limit.wait_until(proc, deadline, watch=quiet_limit.watched(cwd, progress))
                 if isinstance(code, quiet_limit.Hung):
@@ -172,6 +176,7 @@ def _main(argv: list[str], ran: list[bool] | None = None) -> int:
             finally:
                 if proc.poll() is None:
                     quiet_limit.stop(proc)
+                detached_runs.release(tmp, entry)
         if isinstance(code, quiet_limit.Hung):
             print("\n".join(quiet_limit.hung_lines(log, code, offset)))
             return 124
