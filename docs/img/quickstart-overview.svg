@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1250 490" width="1250" height="490" role="img">
+  <title>What you built in the quickstart. You give one manifest to /system:new, which creates two GitHub repositories: taskboard-gitops with system.yaml, and taskboard-api, a Python service. You give one sentence to /component:spec and /component:ship, which deliver a tested pull request to taskboard-api, merged on green CI. The CI of taskboard-api publishes the image to GHCR. Argo CD syncs taskboard-gitops to the local cluster taskboard-dev, which pulls the image from GHCR.</title>
+  <style>svg{--bg:#ffffff;--surface:#ffffff;--panel:#f6f7fa;--fg:#1d2330;--muted:#5b6475;--line:#d5d9e2;--accent:#3d4fc4;--accent-soft:#eceefc;--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--fg)}@media (prefers-color-scheme: dark){svg{--bg:#1a1e28;--surface:#1a1e28;--panel:#20242f;--fg:#e4e7ee;--muted:#9aa2b3;--line:#2f3545;--accent:#9aa6ff;--accent-soft:#232945;}}text{font-family:var(--sans)}.bg{fill:var(--bg)}.panel{fill:var(--panel);stroke:var(--line);stroke-width:1.2}.panel.acc{fill:var(--accent-soft);stroke:var(--accent);stroke-dasharray:6 4}.node{fill:var(--surface);stroke:currentColor;stroke-width:1.4}.node.acc{stroke:var(--accent);stroke-width:1.6}.node.you{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}.chip{fill:var(--surface);stroke:var(--muted);stroke-width:1}.edge{fill:none;stroke:currentColor;stroke-width:1.4}.edge.acc{stroke:var(--accent);stroke-width:1.8}.edge.m{stroke:var(--muted);stroke-dasharray:5 4}.edge.ret{stroke:var(--accent);stroke-dasharray:6 4}.life{stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 5}.kind{font-family:var(--mono);font-size:10.5px;letter-spacing:0.08em;fill:var(--muted)}.kind.acc{fill:var(--accent)}.name{font-size:15px;font-weight:600;fill:currentColor}.mname{font-family:var(--mono);font-size:14px;font-weight:600;fill:currentColor}.src{font-family:var(--mono);font-size:11px;fill:var(--muted)}.code{font-family:var(--mono);font-size:12px;fill:currentColor}.code.acc{fill:var(--accent)}.lbl{font-size:12px;fill:currentColor}.lbl.m{fill:var(--muted)}.lbl.acc{fill:var(--accent);font-weight:500}.badge{fill:var(--accent)}.badget{font-size:11px;font-weight:700;fill:var(--bg)}.arrow{fill:currentColor}.arrow.acc{fill:var(--accent)}.arrow.m{fill:var(--muted)}</style>
+  <defs>
+    <marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow"/></marker>
+    <marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow acc"/></marker>
+    <marker id="sm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow m"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1250" height="490"/>
+
+  <!-- you -->
+  <rect x="30" y="142" width="180" height="100" rx="10" class="node you"/>
+  <text x="120" y="168" text-anchor="middle" class="kind acc">YOU</text>
+  <text x="120" y="192" text-anchor="middle" class="name">one manifest,</text>
+  <text x="120" y="214" text-anchor="middle" class="name">one sentence</text>
+
+  <!-- claude code -->
+  <rect x="250" y="20" width="290" height="340" rx="14" class="panel"/>
+  <text x="270" y="44" class="kind">CLAUDE CODE</text>
+
+  <rect x="270" y="70" width="250" height="60" rx="8" class="node acc"/>
+  <text x="395" y="105" text-anchor="middle" class="mname">/system:new</text>
+
+  <rect x="270" y="244" width="250" height="76" rx="8" class="node acc"/>
+  <text x="395" y="277" text-anchor="middle" class="mname">/component:spec</text>
+  <text x="395" y="299" text-anchor="middle" class="mname">→ /component:ship</text>
+
+  <path d="M210,170 H236 V100 H268" class="edge acc" marker-end="url(#sa)"/>
+  <path d="M210,214 H236 V282 H268" class="edge acc" marker-end="url(#sa)"/>
+
+  <!-- github -->
+  <rect x="680" y="20" width="270" height="450" rx="14" class="panel"/>
+  <text x="700" y="44" class="kind">GITHUB</text>
+
+  <rect x="710" y="64" width="220" height="70" rx="8" class="node"/>
+  <text x="820" y="94" text-anchor="middle" class="name">taskboard-gitops</text>
+  <text x="820" y="116" text-anchor="middle" class="src">system.yaml</text>
+
+  <rect x="710" y="224" width="220" height="76" rx="8" class="node"/>
+  <text x="820" y="257" text-anchor="middle" class="name">taskboard-api</text>
+  <text x="820" y="279" text-anchor="middle" class="src">Python service</text>
+
+  <path d="M710,384 V430 A110,10 0 0 0 930,430 V384" class="node"/>
+  <ellipse cx="820" cy="384" rx="110" ry="10" class="node"/>
+  <text x="820" y="417" text-anchor="middle" class="name">GHCR</text>
+
+  <line x1="520" y1="100" x2="708" y2="100" class="edge" marker-end="url(#s)"/>
+  <path d="M520,118 H610 V246 H708" class="edge" marker-end="url(#s)"/>
+  <line x1="520" y1="282" x2="708" y2="282" class="edge acc" marker-end="url(#sa)"/>
+  <text x="554" y="304" class="lbl acc">tested PR,</text>
+  <text x="554" y="320" class="lbl acc">merged on green CI</text>
+
+  <line x1="820" y1="300" x2="820" y2="372" class="edge" marker-end="url(#s)"/>
+  <text x="832" y="332" class="lbl">CI publishes</text>
+  <text x="832" y="348" class="lbl">the image</text>
+
+  <!-- cluster -->
+  <text x="1060" y="50" class="kind">KUBERNETES</text>
+  <rect x="1060" y="64" width="170" height="80" rx="8" class="node acc"/>
+  <text x="1145" y="98" text-anchor="middle" class="name">local cluster</text>
+  <text x="1145" y="120" text-anchor="middle" class="src">taskboard-dev</text>
+
+  <line x1="930" y1="99" x2="1058" y2="99" class="edge acc" marker-end="url(#sa)"/>
+  <text x="1004" y="91" text-anchor="middle" class="lbl acc">Argo CD syncs</text>
+  <path d="M930,410 H1145 V146" class="edge m" marker-end="url(#sm)"/>
+  <text x="1155" y="300" class="lbl m">image</text>
+  <text x="1155" y="316" class="lbl m">pulled</text>
+</svg>
