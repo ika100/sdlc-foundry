@@ -10,7 +10,6 @@ tasks:
     covers: [AC-260.1, AC-260.2, AC-260.3, AC-260.10, AC-260.14, AC-260.15]
     parallel_safe: true
     depends_on: []
-    done: true
   - id: t0
     title: "Site package script: sync also generates the measured data"
     files: [site/package.json]
@@ -38,49 +37,42 @@ tasks:
     covers: [AC-260.1, AC-260.7, AC-260.8, AC-260.15]
     parallel_safe: false
     depends_on: [t1]
-    done: true
   - id: t6
     title: "The delivery flow concept page with its diagram; the merging guide links to it; autonomy levels folded into Compared with others"
     files: [site/src/content/docs/concepts/delivery-flow.md, docs/img/diagrams/delivery-flow.svg, docs/auto-merge.md, docs/autonomy-levels.md, docs/autonomy.md, site/src/content/docs/compare.md, site/scripts/sync-docs.mjs, site/astro.config.mjs, site/redirects.mjs, README.md]
     covers: [AC-260.1, AC-260.3, AC-260.9, AC-260.13, AC-260.15]
     parallel_safe: false
-    depends_on: [t1]
-    done: true
+    depends_on: [t1, t5]
   - id: t7
     title: "Split ADOPTING.md into adopting an existing repo, migrating from 4.x and troubleshooting"
     files: [docs/ADOPTING.md, docs/migrating-from-4x.md, docs/troubleshooting.md, docs/DOMAIN-MODEL.md, docs/unattended-delivery.md, site/scripts/sync-docs.mjs, site/astro.config.mjs, site/src/content/docs/scenarios/adopt-existing.md, README.md, SUPPORT.md, tests/cplat/test_161_docs.py, tests/cplat/test_plugins_114.py, tests/cplat/test_spec_agents.py]
     covers: [AC-260.12, AC-260.15]
     parallel_safe: false
-    depends_on: [t1]
-    done: true
+    depends_on: [t1, t6]
   - id: t8
     title: "Split unattended-delivery.md: setup guide, Run records and budgets, How a run lands, Live usage in Grafana"
     files: [docs/unattended-delivery.md, docs/run-records.md, docs/run-gates.md, docs/live-usage.md, site/scripts/sync-docs.mjs, site/astro.config.mjs, docs/HOW-IT-WORKS.md, docs/agent-deck.md, docs/dispatch.md, docs/AGENTS.md, plugins/shared/README.md, plugins/svc/README.md, tests/cplat/test_deploy_gate_table.py, tests/cplat/test_build_replan_docs.py, tests/cplat/test_promote_digest.py]
     covers: [AC-260.1, AC-260.11, AC-260.12, AC-260.15]
     parallel_safe: false
-    depends_on: [t1]
-    done: true
+    depends_on: [t1, t7]
   - id: t4
     title: "Landing page of at most 600 words with three calls to action, Proof: measured runs, and the figures rule"
     files: [site/src/content/docs/index.mdx, site/src/content/docs/proof.mdx, site/src/content/docs/value.md, site/astro.config.mjs, scripts/docfigures.py, scripts/check-docs.py, tests/cplat/test_docfigures_unit.py, tests/cplat/test_225_doc_look.py]
     covers: [AC-260.1, AC-260.4, AC-260.5, AC-260.6, AC-260.15]
     parallel_safe: false
-    depends_on: [t1, t2, t5]
-    done: true
+    depends_on: [t1, t2, t5, t8]
   - id: t9
     title: "One canonical page each: the walkthrough, the domain model in Reference, the shapes table"
     files: [docs/USER-JOURNEY.md, site/src/content/docs/scenarios/ship-a-product.md, site/src/content/docs/scenarios/index.md, site/src/content/docs/concepts/domain-model.md, site/src/content/docs/concepts/shapes.md, site/src/content/docs/index.mdx, site/scripts/sync-docs.mjs, site/astro.config.mjs, site/redirects.mjs]
     covers: [AC-260.3, AC-260.11, AC-260.13, AC-260.15]
     parallel_safe: false
-    depends_on: [t1, t5]
-    done: true
+    depends_on: [t1, t5, t4]
   - id: t10
     title: "Page-length rule (2,500 words, landing 600), remaining long pages brought under it, changelog fragment"
     files: [scripts/docprose.py, docs/STYLE-GUIDE.md, tests/cplat/test_docprose_length_unit.py, docs/CLUSTERS.md, docs/several-clusters.md, docs/dispatch.md, docs/dispatch-policy.md, docs/console.md, docs/DOMAIN-MODEL.md, docs/USER-JOURNEY.md, docs/auto-merge.md, docs/HOW-IT-WORKS.md, docs/QUICKSTART.md, site/src/content/docs/compare.md, site/src/content/docs/value.md, site/scripts/sync-docs.mjs, site/astro.config.mjs, docs/changelog.d/260-client-facing-docs-site-structure.changed.md]
     covers: [AC-260.12, AC-260.15]
     parallel_safe: true
     depends_on: [t4, t6, t7, t8, t9]
-    done: true
 ---
 
 # Plan — 260 Client-facing docs site structure

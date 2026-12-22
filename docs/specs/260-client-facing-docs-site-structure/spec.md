@@ -1,7 +1,7 @@
 ---
 spec_id: 260-client-facing-docs-site-structure
 title: Client-facing docs site structure
-status: done
+status: building
 priority: P1
 shape: platform
 ---
@@ -166,3 +166,4 @@ The platform checkout /Users/eike/Dev/sdlc-foundry-dispatch-main is at 6ce0093b,
 - 2026-12-21 done
 - 2026-12-22 answer to the stop of spec-260.4 approved by the user: "Yes, go ahead and fix it: strip spec numbers from the cplat help text on reader pages. Make plainText in site/scripts/generate-reference.mjs drop 'Spec NNN' references (or move them to a Background section) so check-docs.py --generated passes on reference/cplat.md, then regenerate and continue."
 - 2026-12-22 answer to the stop of spec-260.5 approved by the user: "Yes, go ahead: verify with the tests that name this spec's criteria and the tests of the files you changed only (cplat spec trace for the list; run them directly with a timeout), plus cplat quiet quality, and do not wait on a full local cplat quiet test-fast. The full local runs hang on random tests on this machine (being diagnosed separately; not caused by this spec), and CI runs the full suite on the PR before anything merges. Then continue to the PR and land."
+- 2026-12-22 back to building: re-plan after a land conflict (spec 266)
