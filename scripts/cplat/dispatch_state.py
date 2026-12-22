@@ -284,6 +284,8 @@ def set_caller_hold(slug: str, key: str, reason: str, spec: str | None) -> tuple
 
 def clear_caller_hold(slug: str, key: str) -> dict | None:
     """Remove the caller hold of `key` and its line in the last cycle's held list; returns the removed entry."""
+    if key not in (load(slug)["steering"].get("caller_holds") or {}):
+        return None     # nothing to clear: no state is written (AC-264.5)
     out: dict = {}
 
     def go(st: dict) -> None:
