@@ -234,7 +234,7 @@ def _usage(records: list[dict], run_id: str | None) -> dict:
     return {"tokens": _counts(totals), "by_model": {str(m): _counts(c) for m, c in by_model.items()},
             "model": (record or {}).get("coordinator_model"),
             "cost_usd": totals.get("cost_usd") if section and totals.get("cost_complete") else None,
-            "complete": section is not None and not section.get("incomplete")}
+            "complete": record is None or (section is not None and not section.get("incomplete"))}   # no record: no session ran, 0 tokens
 
 
 def _readings(start: float) -> dict | None:
