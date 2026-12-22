@@ -45,6 +45,7 @@ tasks:
     covers: [AC-260.1, AC-260.3, AC-260.9, AC-260.13, AC-260.15]
     parallel_safe: false
     depends_on: [t1, t5]
+    done: true
   - id: t7
     title: "Split ADOPTING.md into adopting an existing repo, migrating from 4.x and troubleshooting"
     files: [docs/ADOPTING.md, docs/migrating-from-4x.md, docs/troubleshooting.md, docs/DOMAIN-MODEL.md, docs/unattended-delivery.md, site/scripts/sync-docs.mjs, site/astro.config.mjs, site/src/content/docs/scenarios/adopt-existing.md, README.md, SUPPORT.md, tests/cplat/test_161_docs.py, tests/cplat/test_plugins_114.py, tests/cplat/test_spec_agents.py]
