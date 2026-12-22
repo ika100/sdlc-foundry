@@ -129,6 +129,7 @@ tasks:
     covers: [AC-265.1, AC-265.2, AC-265.3, AC-265.7, AC-265.8, AC-265.10]
     parallel_safe: true
     depends_on: [t10, t12, t13, t15, t16]
+    done: true
 ---
 
 Every contract detail (fields, output lines, exit codes, file formats) is in design.md, Contract and Data; the notes below say
