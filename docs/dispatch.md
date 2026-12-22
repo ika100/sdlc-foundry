@@ -190,8 +190,7 @@ wins. `plan` and `status` name which one is in use, as `reading 4 min old (headl
 `plan.origin`:
 
 - **Weekly target.** `budget.plan.weekly_target` (92 %) of the weekly limit is the target by its reset. The pace is the target times the
-  elapsed share of the week. Ahead of the pace, or at the target, no unit starts. Up to 5 points behind the pace, at most 1 unit runs at a
-  time; further behind, up to `slots`.
+  elapsed share of the week. Ahead of the pace, or at the target, no unit starts. Behind the pace, units start up to `slots`.
 - **Window stop.** At `budget.plan.window_stop` (80 %) of the 5-hour window no unit starts. Running units always finish.
 - **Stale reading.** A reading older than 30 minutes is estimated: the reading plus the tokens the dispatcher booked since then, divided by
   the tokens per percentage point of the readings of the last 7 days. A window whose reset has passed counts from 0 %. `plan` shows
