@@ -58,6 +58,8 @@ Words used below. A **caller hold** is a hold raised with the new command, for e
 - **A9** A spec id must exist in the repo; an issue number is accepted without reading GitHub, so the command works offline (other option: check that the issue is open on GitHub; affects AC-264.7).
 - **A10** A reason is one line of 1 to 500 characters (other option: no limit; affects AC-264.7).
 - **A11** A unit already running when the hold is raised continues; the hold applies to the next start (other option: stop it at its next checkpoint; affects AC-264.2).
+- Decided by the user (2026-12-22, stop of spec-264.1): task t6 is built and green but uncommitted: git cannot commit because /Users/eike/Dev/sdlc-foundry/.git/worktrees/sdlc-foundry-spec-264/index.lock exists (no git process of this worktree is running; remove the stale lock, then commit the working tree as feat(264): cplat needs lists hold items (t6))
+The platform checkout /Users/eike/Dev/sdlc-foundry-dispatch-main is at 107c97fd, 1 commits behind origin/main: fixes merged since are not in this run. Answer: "Yes, go ahead: the stale index.lock (22:56) is removed; no git process held it. Commit the working tree as 'feat(264): cplat needs lists hold items (t6)' and continue the build."
 
 ## Notes for the architect
 
@@ -75,3 +77,4 @@ Words used below. A **caller hold** is a hold raised with the new command, for e
 - 2026-12-21 amended: the user chose a new need kind `hold` instead of `stuck` (A3 revised, A12); AC-264.1, AC-264.3 and AC-264.8 reworded, "no new kind" removed from the non-goals
 - 2026-12-21 approved
 - 2026-12-21 building
+- 2026-12-22 answer to the stop of spec-264.1 approved by the user: "Yes, go ahead: the stale index.lock (22:56) is removed; no git process held it. Commit the working tree as 'feat(264): cplat needs lists hold items (t6)' and continue the build."

@@ -45,6 +45,7 @@ tasks:
     covers: [AC-264.1, AC-264.5, AC-264.8]
     parallel_safe: true
     depends_on: [t4]
+    done: true
   - id: t7
     title: Public JSON page, fixtures, dispatcher docs and changelog fragment
     files: [docs/JSON-OUTPUTS.md, tests/cplat/support_json_outputs.py, docs/dispatch.md, docs/changelog.d/264-caller-hold.added.md]
