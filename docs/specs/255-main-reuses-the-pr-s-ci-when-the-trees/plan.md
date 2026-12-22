@@ -24,6 +24,7 @@ tasks:
     covers: [AC-255.1, AC-255.2, AC-255.3, AC-255.4, AC-255.5, AC-255.6, AC-255.7, AC-255.9, AC-255.10]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
   - id: t4
     title: service-go ci.yml reuses the PR image on main (VERSION=main)
     files: [templates/service-go/.github/workflows/ci.yml]
@@ -65,12 +66,14 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t10
     title: Fixes from the real run - image-record runs on PRs, unattested reuse, skipped job names
     files: [templates/service-python/.github/workflows/ci.yml, templates/service-go/.github/workflows/ci.yml, templates/service-java/.github/workflows/ci.yml, templates/service-typescript/.github/workflows/ci.yml, templates/service-dotnet/.github/workflows/ci.yml, templates/web-nextjs/.github/workflows/ci.yml, templates/service-python/scripts/image-reuse.sh, templates/service-go/scripts/image-reuse.sh, templates/service-java/scripts/image-reuse.sh, templates/service-typescript/scripts/image-reuse.sh, templates/service-dotnet/scripts/image-reuse.sh, templates/web-nextjs/scripts/image-reuse.sh, tests/cplat/test_image_reuse_script.py, tests/cplat/fixtures/gates/main-run-view.json, tests/cplat/fixtures/gates/manifest.yml, tests/cplat/fixtures/gates/tag-run-view.json]
     covers: [AC-255.1, AC-255.3, AC-255.5, AC-255.12]
     parallel_safe: false
     depends_on: [t3, t4, t5, t6, t7, t8]
+    done: true
 ---
 
 # Plan — 255 Main reuses the PR's CI when the trees match
