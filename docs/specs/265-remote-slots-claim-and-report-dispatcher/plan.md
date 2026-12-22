@@ -80,6 +80,7 @@ tasks:
     covers: [AC-265.5]
     parallel_safe: true
     depends_on: [t4, t7]
+    done: true
   - id: t12
     title: The build command on the slot
     files: [scripts/cplat/dispatch_build_claim.py, tests/cplat/test_dispatch_build_claim.py]
