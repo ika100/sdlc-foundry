@@ -673,16 +673,23 @@ def _classify(repo: Path, unit: dict) -> Obs:
 
 # ---------------- acting ----------------
 
-def advance(repo: Path, slug: str, unit: dict, policy) -> Step:
-    """Observe the unit and take the step its state calls for."""
+def advance(repo: Path, slug: str, unit: dict, policy, *, land_room: Callable[[], bool] | None = None) -> Step:
+    """Observe the unit and take the step its state calls for. `land_room` (#1622) says whether another unit may start landing now;
+    a unit that may not waits, with the reason in its unit file."""
     repo = Path(repo)
     obs = observe(repo, slug, unit)
     wt = unit["worktree"]
+    if obs.state != "land" and unit.get("land_wait"):
+        update_unit(wt, lambda u: u.pop("land_wait", None))
     if obs.state == "paused":
         if unit.get("status") != "paused":
             update_unit(wt, lambda u: u.update(status="paused"))
         return Step()
     if obs.state == "land":
+        if land_room is not None and not land_room():
+            return Step(_wait_to_land(unit))
+        if unit.get("land_wait"):
+            update_unit(wt, lambda u: u.pop("land_wait", None))
         return Step(_start_land(repo, unit, obs.pr))
     if obs.state == "restart-land":
         return Step(_start_land(repo, unit, unit.get("pr")))
@@ -695,6 +702,14 @@ def advance(repo: Path, slug: str, unit: dict, policy) -> Step:
     if obs.state == "restart":
         return Step(restart(repo, slug, unit, policy))
     return Step()
+
+
+def _wait_to_land(unit: dict) -> list[str]:
+    """#1622: the landing units fill `slots`; this unit waits (its reason shows in `status`)."""
+    first = not unit.get("land_wait")
+    reason = "waits to land: every slot already has a unit landing"
+    update_unit(unit["worktree"], lambda u: u.update(land_wait=reason))
+    return [f"{unit['unit']} {reason}"] if first else []
 
 
 def _start_land(repo: Path, unit: dict, pr: str | None) -> list[str]:
@@ -800,11 +815,24 @@ def run_task(repo: Path, slug: str, unit_id: str) -> int:
     return 0 if outcome == "done" else code or 1
 
 
+def _reap_test_runs(unit: dict) -> None:
+    """#1622: stop the detached test runs the unit left behind (process groups, temporary folders); its log names each one."""
+    import detached_runs
+    try:
+        lines = detached_runs.reap(unit["worktree"])
+    except (OSError, PlatformError):
+        return
+    if lines and unit.get("log"):
+        with contextlib.suppress(OSError), Path(unit["log"]).open("a") as fh:
+            fh.writelines(f"cplat dispatch: unit {unit['unit']} ended: {ln}\n" for ln in lines)
+
+
 def _end(repo: Path, slug: str, unit: dict, status: str, *, reason: str | None = None, cause: str | None = None, run: str | None = None,
          event: str | None = None, pr: str | None = None) -> dict:
     """The common end of a unit: book its tokens, finish its run record, add the history entry, write the unit file, add the event."""
     _book(slug)
     wt = unit["worktree"]
+    _reap_test_runs(unit)
     tokens = dispatch_budget.unit_tokens(unit, ds.read_result(wt))
     pr = pr or unit.get("pr")
     ended = ds.stamp()

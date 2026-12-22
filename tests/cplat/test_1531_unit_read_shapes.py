@@ -46,10 +46,31 @@ def test_without_a_worktree_no_git_c_rule_is_granted():
 def test_the_git_c_rules_pass_the_deny_check(command):
     allow = preflight.run_allowlist(command, [B], worktree=Path(WT))
     refused = denyrules.refused_rules("main")
-    assert sum("git -C" in r for r in allow) == 2 * len(preflight.GIT_C_READS)
+    assert sum("git -C" in r for r in allow) == 4 * len(preflight.GIT_C_READS)
     for rule in allow:
         assert not any(denyrules.refuses(r, rule[5:-1].replace("*", "x")) for r in refused if rule.startswith("Bash("))
     assert denyrules.problem(refused, "main", [B]) is None
+
+
+# ---------------- #1594: a subagent in its own agent worktree ----------------
+
+AGENT = f"{WT}/.claude/worktrees/agent-a1b2c3"
+
+
+@pytest.mark.parametrize("command", [
+    "git add src/x.py", "git commit -s -m x", "git mv a.py b.py", "git rm old.py", "mkdir -p src/pkg",   # relative: run where the agent is
+    f"git -C {AGENT} status --short", f"git -C {AGENT} diff --stat", f"git -C {AGENT} log --oneline -3",
+    f"git -C {AGENT} show HEAD:src/x.py"])
+def test_a_subagent_in_an_agent_worktree_runs_the_units_allowlisted_commands(command):
+    assert allowed(command)
+
+
+@pytest.mark.parametrize("command", [
+    f"git -C {WT}/.claude/worktrees/../../../x status", f"git -C {AGENT}/../../../x log",
+    f"git -C {AGENT} diff --output=/tmp/x", f"git -C {AGENT} checkout main", f"git -C {AGENT} reset --hard",
+    f"git -C {WT}/.claude/other/agent-a status", f"git -C {WT}/.claude/agent-a status"])
+def test_the_agent_worktree_rules_stay_inside_the_unit_and_read_only(command):
+    assert not allowed(command)
 
 
 CODERS = [f"plugins/{p}/agents/coder.md" for p in ("svc", "svc-go", "svc-java", "svc-ts", "svc-dotnet", "web")]

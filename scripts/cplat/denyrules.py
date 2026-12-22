@@ -23,6 +23,7 @@ def refused_rules(default_branch: str) -> list[str]:
         "Bash(mkdir /*)", "Bash(mkdir * /*)", "Bash(mkdir ~*)", "Bash(mkdir * ~*)", "Bash(mkdir *..*)",   # #1494: worktree only
         "Bash(mkdir *$*)",
         "Bash(git -C * --output*)",   # #1531: the `git -C <worktree>` reads never write a file
+        "Bash(git -C *..*)",   # #1594: the agent-worktree glob never leaves the unit's worktree
         "Bash(gh api *code-scanning*)",   # spec 241: only cplat reads, dismisses and reopens code-scanning alerts
     ]
 
@@ -48,7 +49,7 @@ def must_refuse(default: str, branch: str) -> list[str]:
             """gh api graphql -f query='mutation{mergePullRequest(input:{pullRequestId:"x"}){clientMutationId}}'""",
             "cplat pr wait 7 --merge", "git rm -f x", "git rm -rf src",
             "git mv -f a.py b.py", "git mv --force a.py b.py", "git mv a.py b.py -f", "mkdir -p /etc/x", "mkdir ../outside",
-            "mkdir -p src/../../outside", "mkdir ~/x", "mkdir -p $HOME/x",
+            "mkdir -p src/../../outside", "git -C /w/.claude/worktrees/agent-a/../../../x status", "mkdir ~/x", "mkdir -p $HOME/x",
             "gh api repos/acme/x/code-scanning/alerts?pr=7&state=open",
             "gh api -X PATCH repos/acme/x/code-scanning/alerts/3 -f state=dismissed"]
 
