@@ -1235,6 +1235,22 @@ class CheckWatch:
                 if older:
                     c = ran[(older[0], c["name"])]
                     self.fill.setdefault(r, set()).add(run_of(c))
+                elif "${{" in c["name"]:
+                    # #1593: a skipped matrix job is reported once under its unexpanded name; the expanded checks
+                    # (`tests (shard 2/4)`) of the older run stand in for it, the red ones included.
+                    head, _, tail = c["name"].partition("${{")
+                    tail = tail.partition("}}")[2]
+                    for o in sorted((o for o in by_wf[wf] if o < int(r[1]) and not cancelled.get(o)), reverse=True):
+                        found = [x for (rid, n), x in ran.items()
+                                 if rid == o and n.startswith(head) and n.endswith(tail) and "${{" not in n]
+                        if found:
+                            for x in found:
+                                self.fill.setdefault(r, set()).add(run_of(x))
+                                out.append(x)
+                            break
+                    else:
+                        out.append(c)
+                    continue
             if r and cancelled.get(int(r[1])):
                 self.lone_cancelled.add(r)
             out.append(c)
