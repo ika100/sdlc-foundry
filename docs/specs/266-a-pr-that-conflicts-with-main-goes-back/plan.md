@@ -17,6 +17,7 @@ tasks:
     covers: [AC-266.2, AC-266.3, AC-266.4]
     parallel_safe: false
     depends_on: [t1]
+    done: true
   - id: t3
     title: ship land goes back to build (exit 3) or stops after one land re-plan; the PR block names it
     files: [scripts/cplat/ship.py, scripts/cplat/runs_built.py, tests/cplat/test_ship_land_back_to_build.py]
