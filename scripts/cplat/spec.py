@@ -531,12 +531,14 @@ def topo_levels(tasks: list[dict]) -> list[list[str]]:
 
 def trace(root: Path, spec: Spec, globs: list[str]) -> dict[str, list[str]]:
     """AC id -> test files that mention it (by name or comment). `AC-007.1` never matches `AC-007.10`."""
-    files = sorted({p for g in globs for p in root.glob(g) if p.is_file() and not _ignored(p.relative_to(root))})
+    skip = len(root.parts)      # the parts below the root, without building a relative Path per file
+    files = sorted({p for g in globs for p in root.glob(g)
+                    if p.suffix not in _IGNORED_SUFFIXES and not _IGNORED_DIRS.intersection(p.parts[skip:]) and p.is_file()})
     texts = {p: p.read_text(errors="ignore") for p in files}
     out: dict[str, list[str]] = {}
     for ac in spec.active_acs():
         pat = re.compile(re.escape(ac) + r"(?!\d)")
-        out[ac] = [str(p.relative_to(root)) for p, t in texts.items() if pat.search(t)]
+        out[ac] = [str(p.relative_to(root)) for p, t in texts.items() if ac in t and pat.search(t)]     # `in` skips most files cheaply
     return out
 
 
@@ -584,9 +586,12 @@ def orphan_tests(root: Path, specs: list[Spec], globs: list[str]) -> list[Orphan
     return sorted(found, key=lambda o: (o.file, o.id))
 
 
+_IGNORED_SUFFIXES = frozenset({".pyc", ".pyo", ".class"})
+_IGNORED_DIRS = frozenset({"node_modules", ".venv", ".devbox", ".git", "target", "dist", ".next", "__pycache__"})
+
+
 def _ignored(rel: Path) -> bool:
-    return rel.suffix in {".pyc", ".pyo", ".class"} or any(
-        part in {"node_modules", ".venv", ".devbox", ".git", "target", "dist", ".next", "__pycache__"} for part in rel.parts)
+    return rel.suffix in _IGNORED_SUFFIXES or any(part in _IGNORED_DIRS for part in rel.parts)
 
 
 # ---------------- test-diff (spec 048) ----------------
