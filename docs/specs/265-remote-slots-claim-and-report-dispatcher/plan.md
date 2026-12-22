@@ -73,6 +73,7 @@ tasks:
     covers: [AC-265.1, AC-265.8, AC-265.9]
     parallel_safe: true
     depends_on: [t7]
+    done: true
   - id: t11
     title: Answers to the stop of a remote unit
     files: [scripts/cplat/dispatch_answer.py, tests/cplat/test_dispatch_answer_remote.py]
