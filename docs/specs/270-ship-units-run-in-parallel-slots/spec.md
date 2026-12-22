@@ -1,7 +1,7 @@
 ---
 spec_id: 270-ship-units-run-in-parallel-slots
 title: Ship units run in parallel slots
-status: draft
+status: approved
 priority: P1
 shape: platform
 ---
@@ -54,11 +54,11 @@ Reporting.
 ## Assumptions
 
 - **A1** `ship_slots` is a separate policy key, and the default stays 1, so a repo opts in (other option: ship units simply use `slots`; affects AC-270.1, AC-270.2).
-- **A2** Overlap is judged on the planned `files` of tasks that are not done, by path and by directory prefix for a task that lists a directory (other option: no overlap check and rely on spec 266's re-plan at land; affects AC-270.4).
+- **A2** Overlap is judged on the planned `files` of tasks that are not done, by path and by directory prefix for a task that lists a directory (other option: no overlap check and rely on spec 266's re-plan at land; affects AC-270.4) (decided by the person 2026-12-22: hold).
 - **A3** A spec without a plan is not held for overlap; its plan is checked when written, and a later overlap is handled at land by spec 266 (other option: hold a spec without a plan while any ship unit runs; affects AC-270.4).
 - **A4** Shared host resources (devbox caches, `uv` cache, Docker images) are read-shared; anything a run writes per run (ports, test caches, logs, pytest base temp) is per worktree (affects AC-270.3).
 - **A5** Pacing lowers the number of new units and never stops a running one (other option: pause the newest unit; affects AC-270.8).
-- **A6** The platform repo's own `.platform/dispatch.yml` sets `ship_slots: 2` once this ships, and 3 after one week without a stop caused by parallel units (other option: start with 3; affects rollout only).
+- **A6** The platform repo's own `.platform/dispatch.yml` sets `ship_slots: 2` once this ships, and 3 after one week without a stop caused by parallel units (other option: start with 3; affects rollout only) (decided by the person 2026-12-22).
 - **A7** Spec 266 (land conflict goes back to the build) and issue #1605 (stale `index.lock` after a killed command) are done first, because parallel units make both cases more frequent (affects AC-270.5, AC-270.6).
 
 ## Notes for the architect
@@ -70,10 +70,10 @@ Reporting.
 
 ## Open questions
 
-- **Q1** Should overlap (AC-270.4) hold a spec, or start it anyway and rely on spec 266's re-plan at land? Holding avoids wasted builds; starting keeps the slots busy.
-- **Q2** Default `ship_slots` for the platform repo at rollout: 2 (A6) or 3?
+None.
 
 ## Changelog
 
 - 2026-12-22 created
 - 2026-12-22 priority P1 proposed: P1: normal bug or feature
+- 2026-12-22 approved
