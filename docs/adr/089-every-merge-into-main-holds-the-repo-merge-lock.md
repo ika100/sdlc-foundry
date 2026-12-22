@@ -2,6 +2,7 @@
 
 **Status:** Accepted (2026-11-09, spec 167)
 **Amended by:** spec 198 ([design](../specs/198-a-platform-release-holds-main-through/design.md)), spec 220 ([design](../specs/220-a-docs-only-land-does-not-wait-for-a/design.md))
+Amended by [ADR-166](166-land-conflict-goes-back-to-build.md) for a ship's land (spec 266)
 **Builds on:** [ADR-042](042-product-ship-coordinates-repo-ships.md) (the gitops merge slot), spec 079 (`cplat pr wait --merge`), spec 072 (`ship land`)
 
 ## Context

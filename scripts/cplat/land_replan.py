@@ -1,0 +1,342 @@
+"""Spec 266: a PR that conflicts with main goes back to the build for a re-plan. A library for `cplat component build`
+(buildcmd.py, `replan-land`, `replan-commit`, `replan-abort`) and for `cplat component ship land` (ship.py).
+
+The land records a pending `land_replan` in the ship state (`back_to_build`). `start` turns it into the build's own re-plan
+(spec 094, replan.py): the tasks that touch the conflicting paths lose `done` in the working tree's plan.md, one pending
+conflict of kind `land` (partner `main`) per task. Only an accepted re-plan commits (`commit`): the plan and the spec status,
+then the merge of `origin/main` with main's version of the recorded paths. Every failure leaves the branch as it was and
+escalates `decision` (`abort`). No script resolves a conflict marker: the branch's change to those paths is dropped and the
+reopened tasks build it again.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import re
+from pathlib import Path
+
+import core
+import land_merge
+import replan
+import runs
+import ship
+import spec as specmod
+from core import PlatformError
+
+KEY = "land_replan"
+CHANGELOG = "back to building: re-plan after a land conflict (spec 266)"
+MARKER = re.compile(r"^(?:<{7}|>{7}) ", re.M)
+_TASK_ID = r"(?<![\w-]){}(?![\w-])"
+
+
+class LandStop(Exception):
+    """The land stopped for a person (already escalated): one land re-plan was made in this run."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
+# ---------------- ship state ----------------
+
+def current(repo: Path) -> dict | None:
+    """The ship state's `land_replan`, or None."""
+    try:
+        st = ship.load_state(repo)
+    except PlatformError:  # not a git repository: no ship state
+        return None
+    lr = (st or {}).get(KEY)
+    return lr if isinstance(lr, dict) and lr else None
+
+
+def _paths_text(paths: list[str]) -> str:
+    return ", ".join(paths)
+
+
+def _question(pr: str) -> str:
+    return f"Send {pr} back to the build for another land re-plan? (suggested: yes, answer to re-plan again)"
+
+
+def back_to_build(repo: Path, st: dict, pr: str, paths: list[str]) -> str:
+    """AC-266.1: record the land re-plan, phase `build`, and return the `back to build:` line. With a land re-plan made
+    already (AC-266.5) it escalates `decision` and raises `LandStop`."""
+    lr = st.get(KEY) or {}
+    count = int(lr.get("count") or 0)
+    if count >= 1:
+        reason = (f"{pr} conflicts with main in {_paths_text(paths)} again; one land re-plan was already made: "
+                  "rebase is a human decision")
+        st[KEY] = {**lr, "state": "stopped", "pr": pr, "paths": list(paths), "reason": reason}
+        ship.save_state(repo, st)
+        ship.escalate(repo, reason, "decision", questions=[_question(pr)])
+        raise LandStop(reason)
+    st[KEY] = {"count": count, "state": "pending", "pr": pr, "paths": list(paths)}
+    st["phase"] = "build"
+    ship.save_state(repo, st)
+    return f"back to build: {pr} conflicts with main in {_paths_text(paths)}; re-plan of the tasks that touch them"
+
+
+def _stop(repo: Path, reason: str) -> str:
+    """Phase `land`, the land re-plan `stopped`, escalate `decision`; returns the `STOPPED:` line."""
+    st = ship.require_state(repo)
+    lr = st.get(KEY) or {}
+    st[KEY] = {**lr, "state": "stopped", "reason": reason}
+    st["phase"] = "land"
+    ship.save_state(repo, st)
+    pr = lr.get("pr") or st.get("pr") or "the PR"
+    ship.escalate(repo, reason, "decision", questions=[_question(pr)])
+    return f"STOPPED: {reason}"
+
+
+def abort(repo: Path, spec_ref: str, reason: str) -> str:
+    """The land re-plan failed: the spec folder is restored by the caller (`replan.abort`). Escalates `decision`."""
+    lr = current(repo) or {}
+    pr = lr.get("pr") or "the PR"
+    paths = _paths_text(lr.get("paths") or [])
+    tasks = ", ".join(lr.get("tasks") or [])
+    return _stop(repo, f"{pr} conflicts with main in {paths}; the land re-plan of {tasks} failed: {reason.strip().rstrip('.')}")
+
+
+def is_land_stop(state: dict, mergeable: str | None) -> bool:
+    """A stop is a land conflict from facts, not wording: phase `land` and a stopped land re-plan, a reason that says the PR
+    conflicts with its base, or a PR GitHub reports as CONFLICTING."""
+    if state.get("phase") != "land":
+        return False
+    if (state.get(KEY) or {}).get("state") == "stopped":
+        return True
+    if re.search(r"conflicts with", str(state.get("escalated") or "")):
+        return True
+    return (mergeable or "").upper() == "CONFLICTING"
+
+
+def reopen_stop(state: dict) -> dict:
+    """The stopped ship state, moved back to the build with a fresh land re-plan (AC-266.6: the count restarts at 0)."""
+    lr = state.get(KEY) or {}
+    return {**state, "phase": "build", KEY: {"count": 0, "state": "pending", "pr": state.get("pr"),
+                                              "paths": list(lr.get("paths") or [])}}
+
+
+# ---------------- git ----------------
+
+def _git(repo: Path, *args: str, check: bool = True) -> str:
+    proc = ship.run(["git", *args], cwd=repo, check=False)
+    if check and proc.returncode != 0:
+        last = (proc.stderr or proc.stdout or "").strip().splitlines()
+        raise PlatformError(f"git {args[0]} failed: {last[-1] if last else 'exit ' + str(proc.returncode)}")
+    return proc.stdout.strip()
+
+
+def _ok(repo: Path, *args: str) -> bool:
+    return ship.run(["git", *args], cwd=repo, check=False).returncode == 0
+
+
+# ---------------- the tasks of the paths (A9) ----------------
+
+def _plan_tasks(sp: specmod.Spec) -> list[dict]:
+    return [t for t in replan._tasks(sp) if not t.get("repo")]
+
+
+def _lists(task: dict, path: str) -> bool:
+    for f in task.get("files") or []:
+        f = str(f)
+        if path == f or (f.endswith("/") and path.startswith(f)):
+            return True
+    return False
+
+
+def _owner_by_history(repo: Path, tasks: list[dict], path: str) -> str | None:
+    """The newest first-parent commit of the branch that changed `path`: the task its `merge(<task>):` subject or its message
+    (exactly one task id) names."""
+    mb = _git(repo, "merge-base", "origin/main", "HEAD", check=False)
+    if not mb:
+        return None
+    log = _git(repo, "log", "--first-parent", "-1", "--format=%s%x1f%B", f"{mb}..HEAD", "--", path, check=False)
+    subject, _, message = log.partition("\x1f")
+    ids = [str(t["id"]) for t in tasks]
+    m = re.match(r"merge\((\S+?)\): ", subject)
+    if m and m.group(1) in ids:
+        return m.group(1)
+    named = [i for i in ids if re.search(_TASK_ID.format(re.escape(i)), message)]
+    return named[0] if len(named) == 1 else None
+
+
+def _clear_done_in_text(text: str, task_id: str) -> str | None:
+    """Remove `done` from one task by editing only its line(s); None when the layout is not recognised."""
+    m = re.match(r"---\n(.*?\n)---\n", text, flags=re.S)
+    if not m:
+        return None
+    lines = m.group(1).splitlines(keepends=True)
+    ident = rf"(?:id:\s*{re.escape(task_id)}\b|\{{[^\n]*?\bid:\s*{re.escape(task_id)}\b)"
+    start = next((i for i, ln in enumerate(lines) if re.match(rf"\s*-\s+{ident}", ln)), None)
+    if start is None:
+        return None
+    if re.match(r"\s*-\s+\{", lines[start]):
+        ln = lines[start]
+        new = re.sub(r",\s*done:\s*\w+", "", ln, count=1)
+        if new == ln:
+            new = re.sub(r"\bdone:\s*\w+\s*,\s*", "", ln, count=1)
+        lines[start] = new
+    else:
+        indent = re.match(r"\s*", lines[start]).group(0)
+        end = start + 1
+        while end < len(lines) and re.match(rf"{indent}\s+\S", lines[end]) and not re.match(rf"{indent}-\s", lines[end]):
+            end += 1
+        for i in range(start + 1, end):
+            if re.match(r"\s+done:\s*\S", lines[i]):
+                del lines[i]
+                break
+    return text[:m.start(1)] + "".join(lines) + text[m.end(1):]
+
+
+def _reopen(sp: specmod.Spec, tasks: list[str]) -> None:
+    path = sp.dir / "plan.md"
+    text = path.read_text()
+    for t in tasks:
+        edited = _clear_done_in_text(text, t)
+        if edited is None:
+            raise PlatformError(f"{sp.id}: the layout of plan.md is not one `replan-land` can edit (task {t})")
+        text = edited
+    path.write_text(text)
+
+
+# ---------------- start ----------------
+
+def start(repo: Path, spec_ref: str) -> tuple[int, list[str]]:
+    """`cplat component build replan-land`: exit code and lines."""
+    sp = specmod.find(repo, spec_ref)
+    if not sp.plan:
+        raise PlatformError(f"{sp.id} has no plan.md", hint=f"run `/component:plan {sp.number}`")
+    st = ship.load_state(repo)
+    lr = (st or {}).get(KEY) or {}
+    if not st or st.get("spec") != sp.id or lr.get("state") != "pending":
+        raise PlatformError(f"{sp.id} has no pending land re-plan",
+                            hint="`cplat component ship land` records one when the PR conflicts with main")
+    branch = _git(repo, "branch", "--show-current")
+    if st.get("branch") and branch != st["branch"]:
+        raise PlatformError(f"this checkout is on {branch or 'no branch'}, not on {st['branch']}")
+    if _git(repo, "status", "--porcelain", "--untracked-files=no"):
+        raise PlatformError("the working tree has uncommitted changes to tracked files",
+                            hint="commit or discard them, then run it again")
+    if replan.pending(repo, sp.id):
+        raise PlatformError("a re-plan is pending already", hint="finish it: `cplat component build replan-commit`")
+    pr = lr.get("pr") or st.get("pr") or "the PR"
+    _git(repo, "fetch", "-q", "origin", "main", branch)
+    if _ok(repo, "rev-parse", "--verify", "-q", f"origin/{branch}"):
+        ahead, behind = (_git(repo, "rev-list", "--left-right", "--count", f"HEAD...origin/{branch}").split() + ["0", "0"])[:2]
+        if int(behind) and int(ahead):
+            raise PlatformError(f"{branch} and origin/{branch} have diverged")
+        if int(behind):
+            _git(repo, "merge", "-q", "--ff-only", f"origin/{branch}")
+    base = _git(repo, "rev-parse", "origin/main")
+    pre = _git(repo, "rev-parse", "HEAD")
+    paths = land_merge.unsettled_paths(repo, "origin/main", ship.run)
+    mb = _git(repo, "merge-base", "HEAD", "origin/main", check=False)
+    if mb:
+        ours = set(_git(repo, "diff", "--name-only", mb, "HEAD").splitlines())
+        theirs = set(_git(repo, "diff", "--name-only", mb, "origin/main").splitlines())
+        paths += [p for p in lr.get("paths") or [] if p not in paths and p in ours and p in theirs]
+    count = int(lr.get("count") or 0)
+    if not paths:
+        st[KEY] = {"count": count}
+        st["phase"] = "land"
+        ship.save_state(repo, st)
+        return 0, [f"NOTHING TO RE-PLAN: {branch} merges main ({replan.short(base)}) without a conflict the land cannot settle; "
+                   "land again: cplat component ship land"]
+    tasks = _plan_tasks(sp)
+    owned: dict[str, list[str]] = {}
+    for p in paths:
+        owners = [str(t["id"]) for t in tasks if _lists(t, p)]
+        if not owners:
+            owner = _owner_by_history(repo, tasks, p)
+            if owner is None:
+                return 4, [_stop(repo, f"no task of the plan changed {p}; {pr} conflicts with main in {_paths_text(paths)}")]
+            owners = [owner]
+        for o in owners:
+            owned.setdefault(o, []).append(p)
+    order = replan._plan_order(sp, list(owned))
+    _reopen(sp, order)
+    st[KEY] = {"count": count + 1, "state": "pending", "pr": pr, "paths": paths, "tasks": order, "pre": pre, "base": base}
+    st["phase"] = "build"
+    ship.save_state(repo, st)
+    for t in order:
+        replan.set_pending(repo, sp.id, t, {"kind": "land", "with": "main", "paths": owned[t], "branch": pre,
+                                            "base": base, "at": pre})
+    runs.add_to(st.get("run_id"), "land_replans", {"pr": pr, "paths": paths, "tasks": order,
+                                                   "at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+    lines = [f"LAND RE-PLAN {sp.id}: {pr} conflicts with main ({replan.short(base)}) in {_paths_text(paths)}"]
+    lines += [f"REOPENED {t}: {_paths_text(owned[t])}" for t in order]
+    lines.append(f"NEXT: the architect in re-plan mode with `cplat component build state {sp.number}`, "
+                 f"then `cplat component build replan-commit {sp.number}`")
+    return 0, lines
+
+
+# ---------------- commit ----------------
+
+def _set_building(sp: specmod.Spec) -> None:
+    path = sp.dir / "spec.md"
+    meta, body = specmod.load(path)
+    meta["status"] = "building"
+    specmod.save(path, meta, specmod.add_changelog(body, CHANGELOG))
+
+
+def _markers(repo: Path, pre: str) -> list[str]:
+    found = []
+    for name in _git(repo, "diff", "--name-only", "--diff-filter=d", f"{pre}..HEAD").splitlines():
+        try:
+            data = (repo / name).read_bytes()
+        except OSError:
+            continue
+        if b"\0" in data:
+            continue
+        if MARKER.search(data.decode("utf-8", "replace")):
+            found.append(name)
+    return found
+
+
+def _fail(repo: Path, sp: specmod.Spec, pre: str, reason: str) -> tuple[int, list[str]]:
+    _git(repo, "reset", "-q", "--hard", pre)
+    replan.clear_pending(repo, sp.id)
+    return 4, [abort(repo, sp.id, reason)]
+
+
+def commit_land(repo: Path, sp: specmod.Spec, pend: dict[str, dict]) -> tuple[int, list[str]]:
+    """Steps 1-5 of `replan-commit` for a land re-plan: the plan and the spec status are committed, then `origin/main` is
+    merged with main's version of the recorded paths. Any failure resets the branch to its head before the re-plan."""
+    lr = current(repo) or {}
+    pre, base = str(lr.get("pre") or ""), str(lr.get("base") or "")
+    if not pre or not base:
+        raise PlatformError("the land re-plan has no recorded head: run `cplat component build replan-land` first")
+    order = replan._plan_order(sp, list(pend))
+    paths = list(lr.get("paths") or [])
+    _set_building(sp)
+    index = specmod.write_index(repo)
+    rel = [f"{replan._rel_dir(repo, sp)}/plan.md", f"{replan._rel_dir(repo, sp)}/spec.md", str(index.relative_to(repo))]
+    subject = f"chore(plan): {sp.id} re-plan {', '.join(order)} after a land conflict"
+    body = f"Conflicting files: {_paths_text(paths)}\nRe-planned: " + ", ".join(f"{t} (conflicts with main)" for t in order)
+    trailers = [f"Replan-Spec: {sp.id}", "Replan-Kind: land"]
+    for t in order:
+        e = pend[t]
+        trailers.append(f"Replan-Task: {t} with=main branch={e.get('branch')} base={e.get('base') or base} "
+                        f"paths={','.join(e.get('paths') or [])}")
+    replan._git(repo, "add", "--", *rel)
+    replan._git(repo, *core.git_identity(repo), "commit", "-q", "-s", "-m", subject, "-m", body, "-m",
+                "\n".join(trailers), "--", *rel)
+    sha = replan._git(repo, "rev-parse", "HEAD")
+    branch = _git(repo, "branch", "--show-current") or "the branch"
+    try:
+        land_merge.merge_base_into(repo, base, ship.run, label=branch, take_theirs=tuple(paths))
+    except (land_merge.Unresolvable, PlatformError) as e:
+        return _fail(repo, sp, pre, f"merging main ({replan.short(base)}) failed: {e}")
+    if bad := _markers(repo, pre):
+        return _fail(repo, sp, pre, f"conflict markers are left in {_paths_text(bad)} after merging main")
+    replan.clear_pending(repo, sp.id)
+    st = ship.require_state(repo)
+    st[KEY] = {**(st.get(KEY) or {}), "state": "planned", "commit": sha}
+    ship.save_state(repo, st)
+    try:
+        import units
+        data = units._read(repo)
+        if data and data.get("spec") == sp.id:
+            units.prepare(repo, data.get("command", "ship"), sp.id)
+    except Exception:  # noqa: BLE001  (the units follow the plan on their next detection)
+        pass
+    return 0, [f"RE-PLANNED {', '.join(order)} after a land conflict in {replan.short(sha)}; merged main "
+               f"({replan.short(base)}) into {branch}, taken from main: {_paths_text(paths)}"]

@@ -91,7 +91,14 @@ def clock() -> dt.datetime:   # tests replace this
     return dt.datetime.now()
 
 
+_watched: subprocess.Popen | None = None   # the session `watch` polls: its sleep ends when the session does
+
+
 def sleep(seconds: float) -> None:   # tests replace this
+    if _watched is not None:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            _watched.wait(timeout=seconds)     # a session that ends mid-poll is seen at once, not after the whole interval
+        return
     time.sleep(seconds)
 
 
@@ -454,7 +461,12 @@ def watch(p: subprocess.Popen, minutes: float, guard: loopguard.Guard | None) ->
                 p.kill()
                 p.wait()
             return LOOPED
-        sleep(GUARD_POLL)
+        global _watched
+        _watched = p
+        try:
+            sleep(GUARD_POLL)
+        finally:
+            _watched = None
 
 
 def phase_of(repo: Path, command: str, unit: str | None = None) -> str:
