@@ -320,8 +320,8 @@ jobs:
           path: /tmp/digests/*
           if-no-files-found: error
           retention-days: 1
-{%- if needs_migrations and needs_database != "mysql" %}
 
+# {% if needs_migrations and needs_database != "mysql" %}
   migrate-image:
     name: migrate-image (the image runs alembic upgrade head)
     # Spec 259: the platform runs `alembic upgrade head` from this image in the cluster before each rollout. Start the built
@@ -370,7 +370,8 @@ jobs:
 
       - name: Run alembic upgrade head from the image
         run: docker run --rm --read-only --network host -e DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres migrate-image:ci alembic upgrade head
-{%- endif %}
+
+# {% endif %}
 
   main-ci:
     name: main-ci (main's ci run on the tagged commit passed)
@@ -500,7 +501,15 @@ jobs:
   docker-publish:
     name: docker (publish multi-arch manifest)
     if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [quality, test, security, ci-extra, docker{% if needs_migrations and needs_database != "mysql" %}, migrate-image{% endif %}]
+    needs:
+      - quality
+      - test
+      - security
+      - ci-extra
+      - docker
+# {% if needs_migrations and needs_database != "mysql" %}
+      - migrate-image
+# {% endif %}
     runs-on: ${{ '{{' }} vars.CI_RUNNER || 'ubuntu-latest' {{ '}}' }}
     permissions:
       contents: read
