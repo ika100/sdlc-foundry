@@ -31,6 +31,7 @@ tasks:
     covers: [AC-265.4, AC-265.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t5
     title: json_outputs knows the two public documents
     files: [scripts/cplat/json_outputs.py, tests/cplat/test_json_outputs_unit.py]
