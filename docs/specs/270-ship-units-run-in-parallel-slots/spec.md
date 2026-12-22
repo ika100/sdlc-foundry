@@ -1,7 +1,7 @@
 ---
 spec_id: 270-ship-units-run-in-parallel-slots
 title: Ship units run in parallel slots
-status: draft
+status: approved
 priority: P1
 shape: platform
 ---
@@ -85,3 +85,4 @@ None.
 - 2026-12-22 approved
 - 2026-12-22 draft: amend: remote ship claims count against ship_slots and the overlap hold
 - 2026-12-22 amended: remote ship claims (spec 265) count against ship_slots and the overlap hold (new AC-270.10, A8, A9)
+- 2026-12-22 approved
