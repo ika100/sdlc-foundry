@@ -45,6 +45,7 @@ tasks:
     covers: [AC-266.2, AC-266.3]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t7
     title: ADR, guides, supersession lines in specs 171 and 184, changelog fragment
     files: [docs/adr/README.md, docs/adr/089-every-merge-into-main-holds-the-repo-merge-lock.md, docs/adr/092-a-land-settles-what-has-an-obvious-answer.md, docs/auto-merge.md, docs/unattended-delivery.md, docs/specs/171-unattended-runs-settle-their-own-small/spec.md, docs/specs/184-parallel-ships-do-not-stop-each-other/spec.md, docs/changelog.d/266-land-conflict-goes-back-to-build.changed.md]

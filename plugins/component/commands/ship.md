@@ -10,7 +10,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 
 ## cplat
 
-One `cplat` call per Bash invocation, output read whole (no `grep`, `head` or `tail`). First `cplat component ship start <spec> --detach [--no-merge] [--full] [--take-over]` (a unit: `cplat component ship start <spec> --unit <unit>`; `--here`: neither flag); print it verbatim: its `shape:` line names the shape and agents (a unit: its rules), so no `cplat shape` call or unit-mode.md is needed.
+One `cplat` call per Bash invocation, output read whole (no `grep`, `head` or `tail`). First `cplat component ship start <spec> --detach [--no-merge] [--full] [--take-over]` (a unit: `cplat component ship start <spec> --unit <unit>`; `--here`: neither flag); print it verbatim: its `shape:` line names the shape and agents (a unit: its rules).
 
 - A `headless: pid` line → read `${CLAUDE_PLUGIN_ROOT}/references/ship-handoff.md` and follow it; only Finish and Escalate here apply, because the headless session does every phase.
 - `unsupported` or no shape → stop (system repos use `/system:ship`).
@@ -50,7 +50,8 @@ Escalate on build's stop rules. Then `cplat component ship phase pr`.
 `cplat component ship land` waits for the PR's checks, merges the `before-merge` gitops PRs and the PR, and posts the milestone comments on linked issues itself, without asking.
 
 - **GREEN** → merged, phase `deploy` (`--no-merge`: done).
-- Non-zero exit (**RED**, the security check, or an error) → read `${CLAUDE_PLUGIN_ROOT}/references/ship-land-red.md` and follow it (3 red rounds, `fix_rounds`, then escalate; a red security check: `cplat deps patch`, `cplat deps report --update-pr`, exit 3 → `cplat component ship escalate --cause <CAUSE>`).
+- `back to build:` (exit 3) → Phase `build`, whose 2.4a starts with the land re-plan, since a hand merge is refused.
+- Other non-zero exit (**RED**, the security check, or an error) → read `${CLAUDE_PLUGIN_ROOT}/references/ship-land-red.md` and follow it.
 
 ## Phase `deploy`
 
