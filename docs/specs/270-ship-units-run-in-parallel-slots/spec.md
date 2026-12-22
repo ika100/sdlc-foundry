@@ -1,7 +1,7 @@
 ---
 spec_id: 270-ship-units-run-in-parallel-slots
 title: Ship units run in parallel slots
-status: approved
+status: draft
 priority: P1
 shape: platform
 ---
@@ -43,6 +43,10 @@ Reporting.
 
 - **AC-270.9** Given a week with parallel ship units, when `cplat platform runs report --since 7` runs, then it shows per day the specs shipped, the mean number of ship units running at once, and the hours a ready spec waited as `ship-busy` or `overlaps`.
 
+Remote claims.
+
+- **AC-270.10** Given `ship_slots: N` and a ship item that a remote slot has claimed (spec 265) under a live lease and not yet reported, when a cycle schedules, then that claim counts as one running ship unit against N, as a local ship unit does: the cycle starts at most N minus the running local and claimed ship units, `cplat dispatch status` counts the claim in `ship units: <k> of <N>`, and a ready spec whose plan files overlap the claimed item's plan files is held with `overlaps (<item>: <up to 3 paths>)` as in AC-270.4; once the claim is reported or its lease expires, it no longer counts and its overlap hold ends.
+
 ## Non-goals
 
 - Ship units on more than one machine (spec 265 covers remote slots; a merge lock across machines stays out of scope).
@@ -60,6 +64,8 @@ Reporting.
 - **A5** Pacing lowers the number of new units and never stops a running one (other option: pause the newest unit; affects AC-270.8).
 - **A6** The platform repo's own `.platform/dispatch.yml` sets `ship_slots: 2` once this ships, and 3 after one week without a stop caused by parallel units (other option: start with 3; affects rollout only) (decided by the person 2026-12-22).
 - **A7** Spec 266 (land conflict goes back to the build) and issue #1605 (stale `index.lock` after a killed command) are done first, because parallel units make both cases more frequent (affects AC-270.5, AC-270.6).
+- **A8** Spec 265 is built before AC-270.10; a remote claim counts against `ship_slots` and for the overlap hold only while its lease is live, and an expired lease frees the ship slot at once, as it frees the slot in spec 265 (other option: count it until the dispatcher records the `unfinished` end; affects AC-270.10).
+- **A9** A remotely claimed item's plan files are those of the plan the dispatcher's machine can read for it: the approved plan, or the plan on the unit's branch as last pushed; a claimed item with no readable plan holds no spec for overlap, as A3 does for a local unit (other option: hold every overlapping-unknown spec while a claim without a plan runs; affects AC-270.10).
 
 ## Notes for the architect
 
@@ -77,3 +83,5 @@ None.
 - 2026-12-22 created
 - 2026-12-22 priority P1 proposed: P1: normal bug or feature
 - 2026-12-22 approved
+- 2026-12-22 draft: amend: remote ship claims count against ship_slots and the overlap hold
+- 2026-12-22 amended: remote ship claims (spec 265) count against ship_slots and the overlap hold (new AC-270.10, A8, A9)
