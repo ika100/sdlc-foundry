@@ -63,7 +63,8 @@ STALE_MARK = "<!-- cplat-dispatch-stale -->"
 ESCALATION_MARK = "<!-- cplat-dispatch-escalation -->"
 STASH_MESSAGE = "cplat dispatch: before restart"
 EXCERPT = 300
-FILLER = ("task", "draft")           # the unit kinds of the filler queue: no claim, no branch, never landed
+NOTHING_TO_DO = re.compile(r"already\s+`?(done|merged|shipped|landed)|nothing (left )?to (do|write|approve)|(landed|merged) in #\d+", re.I)
+FILLER = ("task", "draft")          # the unit kinds of the filler queue: no claim, no branch, never landed
 TASK_MINUTES = 240
 RETRO_KEY = re.compile(r"^retro-(\d+)-\d+$")
 ANSWER_ENV = ("CPLAT_SHIP_ANSWER", "CPLAT_SHIP_ANSWER_FROM")
@@ -645,7 +646,10 @@ def _classify(repo: Path, unit: dict) -> Obs:
         if pr and pr["state"] == "OPEN":
             return Obs("done", pr=pr["url"])
         if ended:
-            return Obs("escalate", cause="decision", reason=clean(f"the draft run ended without a pull request: {said or _one_line(text) or 'no message'}"))
+            why = clean(said or _one_line(text) or "no message")
+            if NOTHING_TO_DO.search(why):      # #1602: the work is answered already (a done spec, a merged PR): no person must decide
+                return Obs("done", reason=clean(f"the draft run found nothing to do: {why}"))
+            return Obs("escalate", cause="decision", reason=clean(f"the draft run ended without a pull request: {why}"))
         return Obs("restart")
     if unit["kind"] == "ship":
         st = _ship_state(wt) or {}
@@ -694,7 +698,7 @@ def advance(repo: Path, slug: str, unit: dict, policy, *, land_room: Callable[[]
     if obs.state == "restart-land":
         return Step(_start_land(repo, unit, unit.get("pr")))
     if obs.state == "done":
-        return Step(finish_done(repo, slug, unit, obs.pr))
+        return Step(finish_done(repo, slug, unit, obs.pr, reason=obs.reason))
     if obs.state == "escalate":
         return escalate(repo, slug, unit, obs.reason or "the run escalated", obs.cause, run=obs.run, event=obs.event, pr=obs.pr)
     if obs.state == "stuck" or (obs.state == "restart" and int(unit.get("starts") or 1) >= MAX_STARTS):
@@ -853,7 +857,7 @@ def _end(repo: Path, slug: str, unit: dict, status: str, *, reason: str | None =
     return ended_unit
 
 
-def finish_done(repo: Path, slug: str, unit: dict, pr: str | None = None) -> list[str]:
+def finish_done(repo: Path, slug: str, unit: dict, pr: str | None = None, reason: str | None = None) -> list[str]:
     """A merged unit: release the claim, finish the run record, add the history entry, free the slot. The worktree stays until
     `cleanup` (a snapshot read before the merge would otherwise show the item as open again with no unit to say it is done)."""
     repo = Path(repo)
@@ -861,7 +865,7 @@ def finish_done(repo: Path, slug: str, unit: dict, pr: str | None = None) -> lis
     numbers = _issues_of(unit)
     if numbers:
         claim.release(repo, numbers, f"done in {pr} (cplat dispatch)")
-    done = _end(repo, slug, unit, "done", pr=pr)
+    done = _end(repo, slug, unit, "done", pr=pr, reason=reason)
     _draft_ended(repo, slug, done)
     if unit.get("draft_pr") and pr:
         gh(["pr", "close", str(unit["draft_pr"]), "--comment", f"Superseded by {pr}: cplat dispatch shipped {unit['spec']} on {unit['branch']}."], cwd=repo)
