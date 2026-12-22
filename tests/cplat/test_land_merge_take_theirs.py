@@ -29,6 +29,9 @@ def repo(tmp_path):
     r = tmp_path / "r"
     r.mkdir()
     git(r, "init", "-q", "-b", "main")
+    git(r, "config", "user.name", "t")  # land_merge runs plain git: CI runners have no global identity
+    git(r, "config", "user.email", "t@example.com")
+    git(r, "config", "commit.gpgsign", "false")
     commit(r, {"f.txt": "base\n", "g.txt": "base\n", "keep.txt": "base\n"}, "base")
     git(r, "checkout", "-q", "-b", "feature")
     commit(r, {"f.txt": "feature\n", "g.txt": "feature\n"}, "feature")
