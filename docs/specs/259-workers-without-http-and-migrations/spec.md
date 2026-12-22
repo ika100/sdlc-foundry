@@ -1,7 +1,7 @@
 ---
 spec_id: 259-workers-without-http-and-migrations
 title: Workers without HTTP and migrations before rollout
-status: building
+status: done
 priority: P1
 shape: platform
 ---
@@ -89,3 +89,4 @@ Two gaps meet when a service grows a queue and a database. First, a queue consum
 - 2026-12-21 answer to the stop of spec-259.4 approved by the user: "Yes, approve and apply the change to tests/cplat/test_259_render.py: drop OTEL_SERVICE_NAME from the env assertion in test_the_migrate_job_pod_is_the_deployments_pod_without_http_ac_259_5 and keep DATABASE_URL. Approved by the user on 2026-12-21; record it as a deferred approval."
 - 2026-12-21 answer to the stop of spec-259.5 approved by the user: "Yes, go ahead: the stale index.lock is removed (no git process held it). Commit the uncommitted t5 work as 'chore(plan): 259 t5 done' (plan.md task-done t5, the approved change to tests/cplat/test_259_render.py, the scale_120 key-list pins in tests/cplat/test_scale_120.py and tests/cplat/scale_fixtures.py). Then fix the t3 defect as a plan task before phase pr: the column-0 Jinja in templates/service-python ci.yml that breaks the yaml-loading tests. Continue the build."
 - 2026-12-22 answer to the stop of spec-259.6 approved by the user: "Yes, go ahead: rerun t10 only, in a fresh unit (batch t8 is done, 639fa400). Discard the uncommitted, unchecked tests/e2e/run.sh edit in the old agent worktree and redo it inside the unit's own worktree, then continue the build."
+- 2026-12-22 done
