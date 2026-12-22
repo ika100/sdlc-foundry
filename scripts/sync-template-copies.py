@@ -22,6 +22,8 @@ COPIES: list[tuple[Path, Path]] = [
     (APP / "uv-script.sh", ROOT / "scripts" / "uv-script.sh"),
     (TEMPLATES / "service-python" / "scripts" / "pytest_limit" / "platform_test_limit.py",
      TEMPLATES / "library-python" / "scripts" / "pytest_limit" / "platform_test_limit.py"),   # spec 197
+    (TEMPLATES / "service-python" / "scripts" / "pytest_limit" / "platform_test_limit.py",
+     ROOT / "scripts" / "pytest_limit" / "platform_test_limit.py"),   # #1633: the platform's own test runs have the hung-test watch
 ] + [
     (APP / "gate.sh", TEMPLATES / t / "scripts" / "gate.sh")
     for t in ("cluster-gitops", "service-python", "library-python", "service-go", "service-java", "web-nextjs", "service-typescript", "library-typescript", "service-dotnet",
