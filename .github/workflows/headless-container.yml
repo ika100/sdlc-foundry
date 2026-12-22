@@ -1,0 +1,37 @@
+name: headless-container
+
+# #1614: run the dispatcher in a plain Linux container (no `gh` or Claude Code login, empty home, no TTY, fake credentials only as
+# variables, a stub `claude`) on every pull request that touches it: `cplat platform doctor --unattended` must pass and
+# `cplat dispatch start --once` must start one unit against a fixture repo. A hidden dependency on a stored login, a terminal or the
+# home directory fails the job. No real token is used (scripts/headless-container-check.py).
+on:
+  pull_request:
+    paths:
+      - 'scripts/cplat/dispatch*'
+      - 'scripts/cplat/headless*'
+      - 'scripts/cplat/usage*'
+      - 'scripts/cplat/doctor*'
+      - 'scripts/cplat/unattended.py'
+      - 'scripts/headless-container-check.py'
+      - 'tests/cplat/dispatch_fake_gh.py'
+      - '.github/workflows/headless-container.yml'
+  workflow_dispatch:
+
+# Least privilege by default.
+permissions:
+  contents: read
+
+# A newer push to the same pull request cancels the older run.
+concurrency:
+  group: headless-container-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  headless:
+    name: dispatcher runs headless in a clean container
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: doctor --unattended and one dispatch cycle in a clean container
+        run: python3 scripts/headless-container-check.py run
