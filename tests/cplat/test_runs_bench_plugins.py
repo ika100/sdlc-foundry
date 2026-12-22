@@ -134,3 +134,23 @@ def test_the_sessions_run_the_checkouts_cplat_too(plugins_world, store):
     assert runs.main(["benchmark", "quick-task", "--plugins", str(w.plugins)]) == 0
     assert w.env["CPLAT_PLATFORM"] == str(w.plugins.resolve().parent)
     assert os.environ.get("CPLAT_PLATFORM") == before
+
+
+def test_a_component_workflow_runs_the_component_plugin_of_plugins_dir(plugins_world, store, tmp_path):
+    """the sample does not enable `component`, so a /component: benchmark with --plugins ran the installed component plugin."""
+    w = plugins_world
+    d = w.plugins / "component" / ".claude-plugin"
+    d.mkdir(parents=True)
+    (d / "plugin.json").write_text(json.dumps({"name": "component", "version": "1.0.0"}))
+    assert runs.main(["benchmark", "build", "--plugins", str(w.plugins)]) == 0
+    for argv in w.headless_calls:
+        dirs = [argv[i + 1] for i, a in enumerate(argv) if a == "--plugin-dir"]
+        assert str(w.plugins / "component") in dirs, argv
+
+
+def test_without_a_component_folder_in_plugins_dir_none_is_added(plugins_world, store):
+    """a --plugins DIR without a component plugin adds no --plugin-dir for it; the run goes on as before."""
+    w = plugins_world
+    assert runs.main(["benchmark", "build", "--plugins", str(w.plugins)]) == 0
+    dirs = [a for argv in w.headless_calls for i, a in enumerate(argv) if i and argv[i - 1] == "--plugin-dir"]
+    assert str(w.plugins / "component") not in dirs and dirs

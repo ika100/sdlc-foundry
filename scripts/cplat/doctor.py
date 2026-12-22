@@ -1291,7 +1291,20 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--context", action="append", default=[], metavar="[ENV=]CTX",
                     help="the kube context an environment (or, without ENV=, every environment) runs on; operators are then checked there and fail when missing or a major older")
+    ap.add_argument("--unattended", action="store_true",
+                    help="only the five rows a dispatcher nobody watches needs (credentials, state directory, notification, budget)")
     ns = ap.parse_args(argv)
+    if ns.unattended:
+        import unattended
+        found = unattended.rows(Path(ns.repo).resolve())
+        if ns.json:
+            print(json.dumps(found, indent=2))
+        else:
+            for c in found:
+                print(f"{c['status']:<5} {c['name']}: {c['detail']}")
+                if c["status"] != OK:
+                    print(f"      fix: {c['fix']}")
+        return 0 if all(c["status"] == OK for c in found) else 1
     contexts = parse_contexts(ns.context)
     results = run_checks(Path(ns.repo).resolve(), contexts) if contexts else run_checks(Path(ns.repo).resolve())
     if ns.json:

@@ -177,7 +177,9 @@ def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict
             e.v = dispatch_ready.hold_ship_busy(v, ship_unit or ship_taken)
             continue
         if sched.why_not is None and not free:
-            continue                                        # no free slot: it queues
+            if gate.first_reading:
+                e.v = _held(v, "budget", dispatch_gate.FIRST_READING_HELD)
+            continue                                       # no free slot: it queues
         if sched.why_not is not None:
             continue                                        # paused or draining: nothing starts and no agent is asked
         if cand.kind == "fix":
