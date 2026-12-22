@@ -17,6 +17,7 @@ tasks:
     covers: [AC-265.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Run record import and environment-only credentials
     files: [scripts/cplat/runs.py, scripts/cplat/unattended.py, tests/cplat/test_runs_import.py, tests/cplat/test_unattended_env.py]
