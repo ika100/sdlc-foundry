@@ -296,9 +296,16 @@ def _answer(repo: Path, item: str, text: str, question: int | None) -> int:
 
 # ---------------- the read verbs ----------------
 
+def _expire_and_publish(repo: Path, policy) -> None:
+    """Lapsed remote leases end here too; a stuck need they raise is published (notified once) like the cycle's."""
+    step = dispatch_remote.expire(repo, ds.slug_of(repo))
+    if step is not None and step.needs:
+        dispatch_remote.publish(repo, ds.slug_of(repo), policy, step.needs)
+
+
 def _plan(repo: Path, as_json: bool) -> int:
     policy = dispatch_policy.load(repo)
-    dispatch_remote.expire(repo, ds.slug_of(repo))
+    _expire_and_publish(repo, policy)
     doc = dispatch_cycle.evaluate(repo, policy, max_age=0)
     _json(doc) if as_json else _out(dispatch_view.render_plan(doc))
     return 0
@@ -306,7 +313,7 @@ def _plan(repo: Path, as_json: bool) -> int:
 
 def _status(repo: Path, as_json: bool) -> int:
     policy = dispatch_policy.load(repo)
-    dispatch_remote.expire(repo, ds.slug_of(repo))
+    _expire_and_publish(repo, policy)
     doc = dispatch_view.status_doc(repo, ds.slug_of(repo), policy)
     _json(doc) if as_json else _out(dispatch_view.render_status(doc))
     return 0
