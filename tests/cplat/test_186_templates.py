@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import shapes
 import yaml
 
 from waiting import with_prelude
@@ -23,7 +24,7 @@ GATES = ["quality", "test", "security", "ci-extra"]
 
 def workflow(template: str) -> dict:
     text = (TEMPLATES / template / ".github" / "workflows" / "ci.yml").read_text()
-    text = re.sub(r"\{%-?\s*if needs_migrations\b.*?\{%-?\s*endif\s*%\}", "", text, flags=re.S)   # spec 259: the defaults render no migrate job
+    text = shapes.drop_migrations(text)
     return yaml.safe_load(text.replace("{{ '{{' }}", "{{").replace("{{ '}}' }}", "}}"))
 
 

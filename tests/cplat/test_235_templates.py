@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import shapes
 import yaml
 
 import core
@@ -37,7 +38,7 @@ def unescape(text: str) -> str:
 
 
 def load(path: Path) -> dict:
-    return yaml.safe_load(unescape(path.read_text()))
+    return yaml.safe_load(shapes.drop_migrations(unescape(path.read_text())))
 
 
 def triggers(doc):

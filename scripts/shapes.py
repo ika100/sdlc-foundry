@@ -169,10 +169,15 @@ def _publish_field_errors(sid: str, s: dict) -> list[str]:
     return []
 
 
+def drop_migrations(text: str) -> str:
+    """The template text without its `needs_migrations` blocks: what the defaults render (spec 259), valid YAML."""
+    return re.sub(r"\{%-?\s*if needs_migrations\b.*?\{%-?\s*endif\s*%\}", "", text, flags=re.S)
+
+
 def workflow(path: Path) -> dict:
     """A template workflow as YAML, with the Copier escapes of `${{ }}` undone (the file itself is a Jinja source)."""
     text = path.read_text().replace("${{ '{{' }}", "${{").replace("{{ '}}' }}", "}}")
-    text = re.sub(r"\{%-?\s*if needs_migrations\b.*?\{%-?\s*endif\s*%\}", "", text, flags=re.S)   # spec 259: the defaults render no migrate job
+    text = drop_migrations(text)
     return yaml.safe_load(text) or {}
 
 

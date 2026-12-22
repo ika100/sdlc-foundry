@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import shapes
 import yaml
 
 import core
@@ -351,7 +352,7 @@ def test_a_mismatch_never_prints_the_same_digest_line(at_staging, reg, capsys):
 
 def _ci(template):
     text = (TEMPLATES / template / ".github" / "workflows" / "ci.yml").read_text()
-    text = text.replace("${{ '{{' }}", "${{").replace("{{ '}}' }}", "}}")
+    text = shapes.drop_migrations(text.replace("${{ '{{' }}", "${{").replace("{{ '}}' }}", "}}"))
     return text, yaml.safe_load(text)
 
 

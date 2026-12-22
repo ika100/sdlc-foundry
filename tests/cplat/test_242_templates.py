@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import shapes
 import yaml
 
 import core
@@ -33,7 +34,7 @@ def unescape(text: str) -> str:
 def load(template: str, workflow: str) -> dict:
     path = TEMPLATES / template / ".github" / "workflows" / workflow
     assert path.is_file(), f"missing template file: {path.relative_to(ROOT)}"
-    return yaml.safe_load(unescape(path.read_text()))
+    return yaml.safe_load(shapes.drop_migrations(unescape(path.read_text())))
 
 
 def evaluate(expr: str, *, app_id: str, token: str, secrets: dict[str, str]):

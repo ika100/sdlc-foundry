@@ -5,6 +5,7 @@ import shutil
 import subprocess
 
 import pytest
+import shapes
 import yaml
 
 import core
@@ -32,7 +33,7 @@ def workflow(shape):
     text = (template(shape) / ".github" / "workflows" / "ci.yml").read_text()
     if yaml.safe_load((template(shape) / "copier.yml").read_text()).get("_templates_suffix", ".jinja") == "":
         text = text.replace("{{ '{{' }}", "{{").replace("{{ '}}' }}", "}}")
-    return yaml.safe_load(text)
+    return yaml.safe_load(shapes.drop_migrations(text))
 
 
 # ---------------- spec 073 ----------------

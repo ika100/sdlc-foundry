@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import shapes
 import yaml
 
 from changelog_support import changelog_entry
@@ -21,7 +22,7 @@ def _dockerfile(shape: str) -> str:
 
 
 def _ci(shape: str) -> dict:
-    return yaml.safe_load((TEMPLATES / shape / ".github" / "workflows" / "ci.yml").read_text())
+    return yaml.safe_load(shapes.drop_migrations((TEMPLATES / shape / ".github" / "workflows" / "ci.yml").read_text()))
 
 
 def _code(text: str) -> list[str]:

@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import shapes
 import yaml
 
 import accepted
@@ -61,7 +62,7 @@ secrets: []
 def ci(template: str) -> dict:
     """The template's ci.yml as YAML (service-python escapes GitHub's `${{ }}` for Jinja)."""
     text = (TEMPLATES / template / ".github" / "workflows" / "ci.yml").read_text()
-    return yaml.safe_load(text.replace("${{ '{{' }}", "${{").replace("{{ '}}' }}", "}}"))
+    return yaml.safe_load(shapes.drop_migrations(text.replace("${{ '{{' }}", "${{").replace("{{ '}}' }}", "}}")))
 
 
 def step_index(steps: list[dict], pred) -> int:
