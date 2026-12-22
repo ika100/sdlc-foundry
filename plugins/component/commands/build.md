@@ -74,7 +74,7 @@ Each task merged and green: `cplat spec task-done <id> <task-id>`, `cplat compon
 
 ### 2.4a Re-plan after a conflict
 
-Merge exit 3, a task in `replans[]` or a `land re-plan: pending` line of `cplat component build schedule` → read `${CLAUDE_PLUGIN_ROOT}/references/build-replan.md` and follow it (BLOCKER: `replan-abort`): re-plan **without asking the user**, attended or not.
+Merge exit 3, a `replans[]` task or a `land re-plan: pending` schedule line → read `${CLAUDE_PLUGIN_ROOT}/references/build-replan.md` and follow it (BLOCKER: `replan-abort`): re-plan **without asking the user**, attended or not.
 
 ### 2.5 All green
 
