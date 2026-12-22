@@ -333,6 +333,12 @@ def no_longer_give_up_cap(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def own_test_runs_registry(monkeypatch, tmp_path_factory):
+    """#1633: the registry of live test-fast runs a test sees is its own, never the machine's."""
+    monkeypatch.setenv("CPLAT_TEST_RUNS_DIR", str(tmp_path_factory.mktemp("test-runs")))
+
+
+@pytest.fixture(autouse=True)
 def no_system_ship_preflight(monkeypatch):
     """#1371: `cplat system ship start` never reads the developer's Claude Code trust record or calls gh for secrets; its own
     tests turn it back on."""

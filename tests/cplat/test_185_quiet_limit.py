@@ -303,4 +303,4 @@ def test_a_detached_test_fast_run_has_the_longest_cap(monkeypatch):
     assert waitdetach._matches(["quiet", "test-fast"]) is not None
     assert quiet_limit.give_up_seconds() == quiet_limit.GIVE_UP_SECONDS
     monkeypatch.setenv("CPLAT_WAIT_CHILD", "abc")
-    assert quiet_limit.give_up_seconds() == quiet_limit.GIVE_UP_MAX_SECONDS
+    assert quiet_limit.give_up_seconds() == quiet_limit.DETACHED_CEILING_SECONDS     # #1633: progress-based, this is the ceiling

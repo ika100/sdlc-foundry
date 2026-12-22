@@ -44,15 +44,40 @@ pip_audit() { # <req-file> [pip-audit args]
   uvx --from "pip-audit${ver:+==$ver}" pip-audit -r "$req" --no-deps --disable-pip "$@"
 }
 
+# The vulnerabilities this repo accepts (.trivyignore.yaml, spec 232, #1625): scripts/accepted-cves.sh checks every
+# entry (CVE or GHSA id, statement, expired_at after today and at most 30 days ahead) and prints one `accepted:` line
+# each; an invalid or expired entry fails the audit. Only an id on that list is ignored, nothing else.
+# accepted_ignores prints the accepted lines to stderr and the matching `--ignore-vuln <id>` words to stdout.
+accepted_ignores() {
+  local out id
+  [ -f .trivyignore.yaml ] || return 0
+  [ -f "$here/accepted-cves.sh" ] || return 0
+  if ! out="$(bash "$here/accepted-cves.sh" .trivyignore.yaml)"; then
+    printf '%s\n' "$out" >&2
+    echo "audit: .trivyignore.yaml has an invalid or expired entry: fix it before the audit can pass" >&2
+    return 1
+  fi
+  printf '%s\n' "$out" >&2
+  printf '%s\n' "$out" | sed -n 's/^accepted: \([^ ]*\) (.*/\1/p' | while IFS= read -r id; do
+    printf '%s\n%s\n' --ignore-vuln "$id"
+  done
+}
+
 locked_audit() { # <recipe> [pip-audit args]
-  local recipe="$1" req rc=0
+  local recipe="$1" req rc=0 ignores=() line ig
   shift
+  if [ "$recipe" = audit ]; then
+    ig="$(accepted_ignores)" || return 1
+    while IFS= read -r line; do
+      [ -n "$line" ] && ignores+=("$line")
+    done <<< "$ig"
+  fi
   req="$(mktemp)"
   if ! export_lock "$recipe" "$req"; then
     rm -f "$req"
     return 1
   fi
-  pip_audit "$req" "$@" || rc=$?
+  pip_audit "$req" ${ignores[@]+"${ignores[@]}"} "$@" || rc=$?
   rm -f "$req"
   return "$rc"
 }
