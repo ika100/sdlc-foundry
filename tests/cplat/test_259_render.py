@@ -172,6 +172,12 @@ def test_port_none_on_a_website_is_refused_ac_259_3(tmp_path):  # AC-259.3
     refused(tmp_path, system({"worker": c}), "components.worker: port none needs type service (a website serves HTTP)")
 
 
+def test_a_component_without_port_still_fails_as_today_ac_259_3(tmp_path):  # AC-259.3
+    c = comp("api", resources=RES)
+    del c["port"]
+    refused(tmp_path, system({"api": c}), "components.api: missing 'port'")
+
+
 # ---------------- AC-259.5: the migration Job ----------------
 
 def migrating(**extra) -> dict:
@@ -299,6 +305,12 @@ def test_migrate_on_a_scheduled_component_is_refused_ac_259_7(tmp_path):  # AC-2
          "resources": copy.deepcopy(RES), "uses": ["orders-db"], "migrate": list(MIGRATE), "instances": {"dev": {}}}
     refused(tmp_path, system({"report": c}, resources={"orders-db": db()}),
             "components.report: migrate cannot be combined with schedule (a scheduled component has no rollout to run a migration before)")
+
+
+def test_migrate_on_an_external_component_is_refused_ac_259_7(tmp_path):  # AC-259.7
+    c = {"type": "service", "lang": "python", "repo": "acme/stock", "image": "ghcr.io/acme/stock", "migrate": list(MIGRATE),
+         "external": {"kustomize": "external/stock"}, "instances": {"dev": {}}}
+    refused(tmp_path, system({"stock": c}), "components.stock is external: migrate belongs in its package, not in system.yaml")
 
 
 # ---------------- AC-259.9 (guard): systems without the new keys render as before ----------------
