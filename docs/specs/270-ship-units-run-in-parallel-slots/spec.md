@@ -1,0 +1,79 @@
+---
+spec_id: 270-ship-units-run-in-parallel-slots
+title: Ship units run in parallel slots
+status: approved
+priority: P1
+shape: platform
+---
+
+# 270 — Ship units run in parallel slots
+
+## Problem
+
+The dispatcher has up to 10 slots (`slots` in `.platform/dispatch.yml`), but it starts only one ship unit per repo at a time: every other ready spec is held with the reason `ship-busy` (`dispatch_ready.ship_busy_unit`, ADR-088: "One ship unit at a time … a ship slot per worktree are a follow-up spec"). Run state has been per worktree since ADR-051, and every merge into `main` already holds the repo merge lock (ADR-089), so the original reasons for the rule are gone. The cost is throughput. On 2026-12-21/22 the platform repo ran 4 slots with 1 in use: in 26 hours, 23 unit runs finished 2 specs, while 4 to 5 approved specs (259, 260, 264, 265, 266) waited as `ship-busy`. A clean ship takes about 2.5 hours, so a queue of five specs takes more than half a day even when no unit stops.
+
+## Stories
+
+As someone running the backlog unattended, I want up to `slots` ship units to build at the same time, so that a queue of approved specs is done in hours rather than days.
+
+As the person who watches the dispatcher, I want parallel units not to break each other (shared files, ports, locks, `main` moving under a unit, the plan budget), so that more slots do not mean more stops.
+
+**Repos:** sdlc-foundry (the platform; the behaviour reaches every repo that runs the dispatcher through `cplat` and the plugins).
+
+## Acceptance criteria
+
+Parallel ship units.
+
+- **AC-270.1** Given a dispatch policy with `ship_slots: N` (an integer from 1 to `slots`) and more than one ready spec, when a cycle runs, then it starts ship units until N of them are not ended or no slot is free, each in its own worktree on its own branch, and holds the next ready spec with `ship-busy` only when N ship units are already running; `cplat dispatch status` shows `ship units: <k> of <N>`.
+- **AC-270.2** Given a policy without `ship_slots`, when a cycle runs, then at most 1 ship unit runs per repo, as before, and `ship-busy` keeps its meaning (guard).
+- **AC-270.3** Given two ship units running at once, when each runs its build, verification, test-fast and quality checks, then neither reads or writes the other's run state, worktree, test caches, logs or ports. A run of two units of a fixture repo at once ends with both shipped and with the same results as running them one after the other.
+
+Keeping parallel units apart.
+
+- **AC-270.4** Given a ready spec whose approved plan lists files (`files` of its tasks) that overlap the files of a running ship unit's plan, when a cycle schedules, then it does not start that spec and holds it with the new reason `overlaps (<unit>: <up to 3 paths>)`; a spec without a plan yet, or with no overlap, starts as in AC-270.1. The hold ends when the overlapping unit ends.
+- **AC-270.5** Given a ship unit whose land finds that `main` moved since its branch point, when it lands, then it merges `main` into its branch under the repo merge lock and runs the land's checks on the merged head, as ADR-089 already demands; a conflict with a path the land cannot settle goes back to the build (spec 266), never to a hand resolution.
+- **AC-270.6** Given a git lock file (`index.lock` and other `*.lock` files git writes) in one unit's git dir, when another unit runs git, then it is not blocked by it: every unit's git writes touch only its own worktree's git dir and the refs of its own branch, and a fetch of the shared object store does not stop for another unit's ref update for more than 30 seconds.
+
+Budget and pacing.
+
+- **AC-270.7** Given `budget.mode: plan` and N ship units running, when the plan usage reaches the stop level (`stop_percent`), then the cycle starts no new unit and lets running units finish their current phase, as with one unit; given `budget.mode: cost`, the daily limit counts every running unit's tokens and a unit is started only if the limit minus the running units' estimates still covers its estimate.
+- **AC-270.8** Given N ship units running and the plan usage under the stop level, when the pace is above the week target, then the cycle lowers the number of units it starts to keep the pace, down to 1, and `status` names the reason (`ship units: 1 of 3 (pace)`).
+
+Reporting.
+
+- **AC-270.9** Given a week with parallel ship units, when `cplat platform runs report --since 7` runs, then it shows per day the specs shipped, the mean number of ship units running at once, and the hours a ready spec waited as `ship-busy` or `overlaps`.
+
+## Non-goals
+
+- Ship units on more than one machine (spec 265 covers remote slots; a merge lock across machines stays out of scope).
+- Changes to how a fix unit runs or lands.
+- Resolving conflicts by hand or by an agent editing conflict markers.
+- A central spec-number reservation for parallel spec writing (the dispatcher ships approved specs; it creates none).
+- Changing the repo merge lock, its catch-up rounds or its fast lane.
+
+## Assumptions
+
+- **A1** `ship_slots` is a separate policy key, and the default stays 1, so a repo opts in (other option: ship units simply use `slots`; affects AC-270.1, AC-270.2).
+- **A2** Overlap is judged on the planned `files` of tasks that are not done, by path and by directory prefix for a task that lists a directory (other option: no overlap check and rely on spec 266's re-plan at land; affects AC-270.4) (decided by the person 2026-12-22: hold).
+- **A3** A spec without a plan is not held for overlap; its plan is checked when written, and a later overlap is handled at land by spec 266 (other option: hold a spec without a plan while any ship unit runs; affects AC-270.4).
+- **A4** Shared host resources (devbox caches, `uv` cache, Docker images) are read-shared; anything a run writes per run (ports, test caches, logs, pytest base temp) is per worktree (affects AC-270.3).
+- **A5** Pacing lowers the number of new units and never stops a running one (other option: pause the newest unit; affects AC-270.8).
+- **A6** The platform repo's own `.platform/dispatch.yml` sets `ship_slots: 2` once this ships, and 3 after one week without a stop caused by parallel units (other option: start with 3; affects rollout only) (decided by the person 2026-12-22).
+- **A7** Spec 266 (land conflict goes back to the build) and issue #1605 (stale `index.lock` after a killed command) are done first, because parallel units make both cases more frequent (affects AC-270.5, AC-270.6).
+
+## Notes for the architect
+
+- ADR-088's Consequences ("One ship unit at a time …") need an amendment or a new ADR that names `ship_slots`.
+- `dispatch_ready.ship_busy_unit` returns one id; it becomes a count against `ship_slots`. `dispatch_cycle._schedule` and the snapshot in `dispatch_cycle` (spec 193) both apply the rule.
+- Known shared things to check for AC-270.3: the port pick of spec 131, the test-fast dependency record (ADR-123), the headless log directory per worktree, `cplat-ship.json` per worktree git dir (ADR-051), and the run store's local buffer.
+- A unit that lands holds no build slot already (docs: "A unit that only lands … holds no build slot"); keep that.
+
+## Open questions
+
+None.
+
+## Changelog
+
+- 2026-12-22 created
+- 2026-12-22 priority P1 proposed: P1: normal bug or feature
+- 2026-12-22 approved
