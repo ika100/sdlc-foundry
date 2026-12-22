@@ -1,7 +1,7 @@
 ---
 spec_id: 269-mid-build-test-and-criterion-changes-are
 title: Mid-build test and criterion changes are approved once
-status: draft
+status: approved
 priority: P1
 shape: platform
 tracks: [1596, 1595, 1567]
@@ -94,3 +94,4 @@ None.
 
 - 2026-12-22 created
 - 2026-12-22 priority P1 proposed: P1: normal bug or feature
+- 2026-12-22 approved
