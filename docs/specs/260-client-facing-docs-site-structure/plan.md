@@ -66,6 +66,7 @@ tasks:
     covers: [AC-260.1, AC-260.4, AC-260.5, AC-260.6, AC-260.15]
     parallel_safe: false
     depends_on: [t1, t2, t5, t8]
+    done: true
   - id: t9
     title: "One canonical page each: the walkthrough, the domain model in Reference, the shapes table"
     files: [docs/USER-JOURNEY.md, site/src/content/docs/scenarios/ship-a-product.md, site/src/content/docs/scenarios/index.md, site/src/content/docs/concepts/domain-model.md, site/src/content/docs/concepts/shapes.md, site/src/content/docs/index.mdx, site/scripts/sync-docs.mjs, site/astro.config.mjs, site/redirects.mjs]
