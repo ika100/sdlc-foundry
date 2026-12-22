@@ -115,6 +115,7 @@ tasks:
     covers: [AC-265.7, AC-265.8, AC-265.12]
     parallel_safe: true
     depends_on: [t1, t3, t13]
+    done: true
   - id: t16
     title: The claim command
     files: [scripts/cplat/dispatch_claim.py, tests/cplat/test_dispatch_claim.py]
