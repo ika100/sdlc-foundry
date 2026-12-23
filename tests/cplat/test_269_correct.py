@@ -155,7 +155,7 @@ def test_the_review_by_the_coder_or_the_tester_is_refused_ac_269_2(world, by):  
 
 def test_a_wrong_verdict_needs_a_kind_and_a_finding_naming_the_criterion_ac_269_2(world):  # AC-269.2
     assert review(world, "wrong", None)[0] == 2
-    assert review(world, "wrong", "design", finding="the test is wrong")[0] == 2
+    assert review(world, "wrong", "design", finding="no criterion named here")[0] == 2
     assert review(world, "wrong", "other")[0] == 2
     assert review(world, "maybe", "design")[0] == 2
     world.unattended()
