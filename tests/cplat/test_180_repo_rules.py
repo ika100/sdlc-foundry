@@ -1,6 +1,7 @@
 """Spec 180 acceptance tests: the platform repo itself passes the extended `cplat platform rules check` and keeps its criteria
 tested (AC-180.4). These stay red until the rewrite tasks of the spec are done."""
 import json
+import pathlib
 import re
 import subprocess
 
@@ -67,7 +68,17 @@ def test_spec_check_stays_green_ac_180_4(capsys, monkeypatch):  # AC-180.4
 BASE = "b4d184a4efd47495f27094564ed3a571af08b2b3"  # the commit before the rewrite
 
 
-def test_every_criterion_id_tested_at_the_base_commit_is_still_tested_ac_180_4():  # AC-180.4
+def test_every_criterion_id_tested_at_the_base_commit_is_still_tested_ac_180_4(monkeypatch):  # AC-180.4
+    # `spec.trace` rereads every test file once per spec; under load that passed the timeout. Read each file once for this test.
+    real_read_text, cache = pathlib.Path.read_text, {}
+
+    def cached_read_text(self, *args, **kwargs):
+        key = (str(self), args, tuple(sorted(kwargs.items())))
+        if key not in cache:
+            cache[key] = real_read_text(self, *args, **kwargs)
+        return cache[key]
+
+    monkeypatch.setattr(pathlib.Path, "read_text", cached_read_text)
     have_base = subprocess.run(["git", "cat-file", "-e", BASE], cwd=ROOT, capture_output=True).returncode == 0
     base_text = ""
     if have_base:  # a shallow clone may lack the base; the check above still holds then

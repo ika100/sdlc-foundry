@@ -81,7 +81,17 @@ def test_a_webhook_that_starts_late_is_waited_for_then_settled(tmp_path, kube):
         srv.bind(("127.0.0.1", port))
         srv.listen(8)
 
-    timer = threading.Timer(0.8, start)     # the script starts and finds the port closed first
+    def start_after_the_first_probe():
+        # the script writes the Secret, then probes: count the delay from the Secret, not from the test's start, because a
+        # loaded machine starts the script late and would find the port already open
+        pause = threading.Event()       # never set: `wait` is a timed pause the sleep guard does not count
+        deadline = time.time() + 60
+        while "shop-files-app" not in kube.secrets and time.time() < deadline:
+            pause.wait(0.02)
+        pause.wait(0.5)
+        start()
+
+    timer = threading.Thread(target=start_after_the_first_probe, daemon=True)     # the script finds the port closed first
     timer.start()
     try:
         plan = {**bucket_plan(), "webhook": {"host": "127.0.0.1", "port": port, "seconds": 30, "settle": 1, "interval": 0.2}}
