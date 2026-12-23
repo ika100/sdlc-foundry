@@ -63,6 +63,7 @@ Records.
 - Decided by the user (2026-12-23, stop of spec-274.1): Apply the proposed change to tests/cplat/test_274_4x_removed.py line 261: assert dry or ("clone", "acme/fine") in world.log, because a fleet dry run never clones any repo Answer: "The person approved a stronger change (2026-12-23): in a dry run the healthy repo must have the outcome 'would update'; the real run still checks the clone. Done, recorded with spec test-diff --approve and committed. Mark t3 done and go on with the last task."
 - Decided by the user (2026-12-23, stop of spec-274.2): Run the AC-274.5 trial by hand (or in a session allowed a scratch dir) and add its result to verification.md? Answer: "yes, done: the trial passed on a 4.x system repo and a 4.x component; the result is in verification.md (section 'Trial of the 4.x guide', uncommitted). Re-verify AC-274.5 with it, commit, run ship pr and land."
 - Decided by the user (2026-12-23, stop of spec-274.2): Fix the flaky test_193 start_detach timing (DETACH_WAIT) as its own change? Answer: "not in this PR; name it as a follow-up in the PR body"
+- Decided by the user (2026-12-23, stop of spec-274.3): May I add `(replaces AC-114.n)` suffixes to AC-274.1/2/3/6/7 in spec 274 (AC-274.7 replaces 11 ids, so it needs a split or several markers) and commit, so that the criteria gate accepts the 114 removals? Answer: "No markers needed: spec 114 has an approved changelog bullet (the person approved spec 274 with A4 on 2026-12-23); committed, the approval check has no findings. Go on with ship pr and land."
 
 ## Notes for the architect
 
@@ -85,3 +86,4 @@ None.
 - 2026-12-23 answer to the stop of spec-274.2 approved by the user: "yes, done: the trial passed on a 4.x system repo and a 4.x component; the result is in verification.md (section 'Trial of the 4.x guide', uncommitted). Re-verify AC-274.5 with it, commit, run ship pr and land."
 - 2026-12-23 answer to the stop of spec-274.2 approved by the user: "not in this PR; name it as a follow-up in the PR body"
 - 2026-12-23 done
+- 2026-12-23 answer to the stop of spec-274.3 approved by the user: "No markers needed: spec 114 has an approved changelog bullet (the person approved spec 274 with A4 on 2026-12-23); committed, the approval check has no findings. Go on with ship pr and land."
