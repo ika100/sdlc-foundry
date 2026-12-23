@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import fcntl
 import hashlib
 import json
 import os
@@ -163,7 +164,7 @@ def events_of(doc: dict, kinds: tuple[str, ...] = CONSOLE_KINDS) -> dict[str, di
         if it.get("kind") not in kinds:
             continue
         obj = it.get("object") or {}
-        if it["kind"] in ("triage", "budget", "stuck"):
+        if it["kind"] in ("triage", "budget", "stuck", "hold"):
             what = (f"#{obj['issue']}" if obj.get("issue") else "") or obj.get("run_id") or obj.get("spec") or ""
             out[it["id"]] = {"event": it["kind"], "title": f"{it['kind']}: {what}".rstrip(": ") if what else it["kind"],
                              "text": it.get("reason") or "", "repo": obj.get("repo") or it.get("cwd_repo"), "number": None,
@@ -461,16 +462,35 @@ def run_once(repo_dir: Path) -> None:
 
 
 def process(cfg: notify_config.Config, doc: dict, path: Path, *, kinds: tuple[str, ...] = CONSOLE_KINDS, digest=None,
-            every_day: bool | None = None) -> None:
+            every_day: bool | None = None, scope: str | None = None) -> dict[str, dict]:
     """One pass over `doc` with the state at `path`: instant notifications for new events (needs items of `kinds`), quiet
     hours, resolving gone events, and `digest(cfg, state, doc, when)` when due and not quiet. `every_day` defaults to
-    true when a custom `digest` is given only (the dispatcher's digest is daily, the console's follows `digest.days`)."""
+    true when a custom `digest` is given only (the dispatcher's digest is daily, the console's follows `digest.days`).
+
+    `scope` limits the pass to the events and state records whose key starts with it, and skips the digest (spec 264).
+    The result maps each handled key to what happened per channel: `sent`, `already`, `quiet`, `failed` ({channel: error})
+    and `unconfigured`. A failed channel stays unsent, so a later pass retries it. The whole pass holds a file lock on
+    `path` with the suffix `.lock`, so two passes never send one event twice."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path.with_suffix(".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            return _process(cfg, doc, path, kinds, digest, every_day, scope)
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+def _process(cfg: notify_config.Config, doc: dict, path: Path, kinds: tuple[str, ...], digest, every_day: bool | None,
+             scope: str | None) -> dict[str, dict]:
     when = now()
     state = load_state(path)
     fresh = state is None
     state = state or {"events": {}, "last_digest": None}
     state.setdefault("events", {})
     current = events_of(doc, kinds)
+    if scope is not None:
+        current = {k: ev for k, ev in current.items() if k.startswith(scope)}
+    outcomes: dict[str, dict] = {}
     hidden = {k for u in (doc.get("needs") or {}).get("unavailable") or [] for k in u.get("kinds") or []}
     quiet = in_quiet_hours(cfg, when)
     cache: dict = {}
@@ -498,20 +518,32 @@ def process(cfg: notify_config.Config, doc: dict, path: Path, *, kinds: tuple[st
                 dropped[why] += 1
                 continue
             signed[sig] = key
+        out = outcomes[key] = {"sent": [], "already": [], "quiet": [], "failed": {}, "unconfigured": []}
         for channel, value in notify_config.cells_for(cfg, ev["event"], ev.get("shape")).items():
-            if value != "instant" or channel in rec["sent"]:
+            if value != "instant":
+                continue
+            if channel in rec["sent"]:
+                out["quiet" if rec["sent"][channel].get("ref") == HELD else "already"].append(channel)
                 continue
             if quiet and not (ev["event"] in ("alert", "signal") and ev["prod"]):
                 rec["sent"][channel] = {"at": _iso(when), "ref": HELD}
+                out["quiet"].append(channel)
                 continue
             try:
                 ref = _deliver(cfg, channel, key, ev, cache)
             except Exception as e:  # noqa: BLE001
                 _log(f"{channel} notification for {key} failed: {e}")
+                text = str(e).strip()
+                out["failed"][channel] = text.splitlines()[0] if text else type(e).__name__
                 continue
             if ref is not None:
                 rec["sent"][channel] = {"at": _iso(when), "ref": ref}
+                out["sent"].append(channel)
+            else:
+                out["unconfigured"].append(channel)
     for key, rec in state["events"].items():
+        if scope is not None and not key.startswith(scope):
+            continue
         if key in current or rec.get("resolved_at") or rec.get("event") in hidden:
             continue
         if rec.get("event") in ("alert", "smoke", "retro", "signal") and doc.get("issues_failed"):
@@ -523,9 +555,10 @@ def process(cfg: notify_config.Config, doc: dict, path: Path, *, kinds: tuple[st
                                      f"{int(STALE_AFTER.total_seconds() // 3600)} h, {dropped['finished']} of finished specs, "
                                      f"{dropped['duplicate']} duplicates"}), file=sys.stderr)
     daily = (digest is not None) if every_day is None else every_day
-    if digest is not None and not quiet and digest_due(cfg, state, when, every_day=daily):
+    if digest is not None and scope is None and not quiet and digest_due(cfg, state, when, every_day=daily):
         digest(cfg, state, doc, when)
     save_state(path, state)
+    return outcomes
 
 
 def build_parser() -> argparse.ArgumentParser:

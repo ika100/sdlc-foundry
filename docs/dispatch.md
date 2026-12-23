@@ -4,8 +4,8 @@ This page is for developers who want to work through a repo's backlog without st
 ([ADR-088](adr/088-a-dispatcher-schedules-orchestrator-runs-from-a-policy-file.md)) reads a policy file, picks the issues and
 [specs](GLOSSARY.md#spec) that are ready, and starts the existing `/component:fix` and `/component:ship` runs.
 
-It runs one per slot, each in its own git worktree. It is plain code. It calls a model only to check whether an issue is still true on `main` and whether a spec's work splits into parallel tasks.
-Your decisions stay yours: you route issues in triage, you approve specs (unless you let the dispatcher do it), you promote to prod.
+It runs one unit per slot, each in its own git worktree. It is plain code and calls a model only to check whether an issue is still true on `main` and whether a spec's work splits into parallel tasks.
+Your decisions stay yours: you route issues, approve specs (unless you let the dispatcher) and promote to prod.
 
 ## Turn it on step by step
 
@@ -30,22 +30,21 @@ Your decisions stay yours: you route issues in triage, you approve specs (unless
    `cplat spec check`. The approval is a commit on the feature branch (`approved by cplat dispatch` in the changelog of the spec).
 
 `/platform:next` does steps 2 and 3 by choosing. Without a policy file it offers to set one up (`cplat dispatch setup`, a pull request
-that merges on green CI, with a budget from the 7-day hint). Then it starts the build (`cplat dispatch build --slots N`). The build runs the loop
-in its own session, so closing the terminal does not stop it.
+that merges on green CI). Then it starts the build (`cplat dispatch build --slots N`) in its own session.
 
-`start` runs in the foreground until Ctrl-C or SIGTERM (`start --detach` runs it in its own session and returns). Units are started detached, so ending the loop never kills a unit; the next `start`
-adopts the units that still run. Keep it alive with a terminal multiplexer, launchd or systemd. One loop per repo and machine.
+`start` runs in the foreground until Ctrl-C or SIGTERM (`start --detach` returns at once). Units are started detached, so ending the loop never kills a unit; the next `start`
+adopts the units that still run. One loop per repo and machine.
 
 ## The policy file `.platform/dispatch.yml`
 
 | Key | Values | Default |
 |---|---|---|
-| `slots` | integer 1 to 10: units building at once. A unit that only lands (status `landing`, or a ship in its land phase) holds no build slot, up to `slots` of them; `status` shows `slots: 2 of 3 building, 3 landing` | `1` |
+| `slots` | integer 1 to 10: units building at once. A unit that only lands (status `landing`, or a ship in its land phase) holds no build slot, at most `slots` of them land at once (#1622); a unit beyond that waits, shown as phase `waits to land`; `status` shows `slots: 2 of 3 building, 3 landing`. A unit's end stops the detached test runs it left behind | `1` |
 | `budget.mode` | `cost`, `plan` | `cost` |
 | `budget.usd_per_day` | number > 0: the daily limit in US dollars | none: in mode `cost`, `start` and `resume` refuse without it (or without the deprecated `budget.tokens_per_day`) |
 | `budget.usd_per_month` | number > 0: the limit since the 1st of the local month | none |
 | `budget.tokens_per_day` | integer >= 1; **deprecated**, use `budget.usd_per_day` | none |
-| `budget.per_unit` | map of `minutes`, `invocations`, `reruns`, `cost` to a number > 0 or `off`; passed to `cplat headless` as `--budget KEY=VALUE` | `{}` (the budgets of [unattended delivery](unattended-delivery.md#budgets-and-repeated-failures)) |
+| `budget.per_unit` | map of `minutes`, `invocations`, `reruns`, `cost` to a number > 0 or `off`; passed to `cplat headless` as `--budget KEY=VALUE` | `{}` (the budgets of [unattended delivery](run-records.md#budgets-and-repeated-failures)) |
 | `budget.plan.weekly_target` | number 0.50 to 1.00: the share of the weekly limit to use by its reset; only with mode `plan` | `0.92` |
 | `budget.plan.window_stop` | number 0.50 to 1.00: the share of the 5-hour window at which no unit starts; only with mode `plan` | `0.80` |
 | `budget.plan.filler_only` | rules `label:<name>` or `priority:P0` to `P2`; only with mode `plan`; `[]` is allowed | `[priority:P2, label:enhancement]` |
@@ -87,7 +86,7 @@ guard:
 ```
 
 A `budget.plan.*` key in mode `cost` fails with `budget.plan.<key>: needs budget.mode: plan`. A mistake in the file exits 1 and names the key, for example `ERROR: .platform/dispatch.yml: slots: 11 is not allowed (allowed: ...)`;
-nothing is started (`guard.loop_calls: 2 is not allowed (allowed: an integer 3..100)`). Every verb that reads the file checks it; only `start` and `resume` need it to exist and, in mode `cost`, to carry a daily limit.
+nothing is started. Every verb that reads the file checks it; only `start` and `resume` need it to exist and, in mode `cost`, to carry a daily limit.
 
 ## What is ready
 
@@ -97,6 +96,7 @@ with status `approved` or `building`, or a draft. A spec and the issues it track
 
 | Held reason | Meaning and what to do |
 |---|---|
+| `hold` | a caller ran `dispatch hold`; `resume <item>` lifts it |
 | `skipped` | you ran `cplat dispatch skip`; `resume <item>` lifts it |
 | `needs-decision` | a run escalated; remove the label `needs-decision` from the issue (or `resume <item>` for a spec without issue) |
 | `stuck` | the last unit ended twice without finishing; read its log, then remove the label or `resume <item>` |
@@ -139,23 +139,19 @@ Every merge into the default branch that cplat makes holds a machine-wide lock p
 with or without a policy file. Inside it, a branch behind `main` is updated with `gh pr update-branch`, its checks run again, and only then
 does the merge happen with `--match-head-commit`. This is how parallel slots can land one after another without breaking `main`.
 
-While it waits, cplat prints who holds the lock. Past its timeout the command fails with `the merge lock of <repo> is held by ...`. That is no red check and
-no fix round: run it again. With `serialize: [merge, e2e]` the lock covers the whole land phase, so only one PR at a time waits for its
+While it waits, cplat prints who holds the lock. Past its timeout the command fails with `the merge lock of <repo> is held by ...`: no red check, no fix round, run it again. With `serialize: [merge, e2e]` the lock covers the whole land phase, so only one PR at a time waits for its
 end-to-end checks.
 
-How a land behaves with the e2e scope:
+How a land behaves with the e2e scope (a repo without an e2e workflow that runs `scripts/e2e-scope.py` is not affected):
 
-- A land that is inside the e2e scope and waits on the checks of its updated head lets go of the lock for that wait. It queues its merge
+- A land inside the e2e scope lets go of the lock while it waits on the checks of its updated head, then queues its merge
   behind other in-scope lands.
 - A land outside the e2e scope takes the fast lane and merges meanwhile (`fast lane: <PR> waits on its checks;
   merging <PR> outside the e2e scope`).
-- When all commits that arrived in `main` since the last green e2e are outside the e2e scope, the land keeps that e2e
-  (`e2e: kept the green e2e of <sha>; <n> commit(s) since are outside the e2e scope`). It cancels the e2e runs of
+- When all commits that arrived in `main` since the last green e2e are outside the scope, the land keeps that e2e
+  (`e2e: kept the green e2e of <sha>; <n> commit(s) since are outside the e2e scope`) and cancels the e2e runs of
   the new head after the merge.
-- Otherwise it prints why it waits for the e2e (`e2e: waiting for the e2e of <sha>: <reason> is inside the e2e
-  scope`).
-
-A repo without an e2e workflow that runs `scripts/e2e-scope.py` behaves as before.
+- Otherwise it prints why it waits (`e2e: waiting for the e2e of <sha>: <reason> is inside the e2e scope`).
 
 During a platform release every merge into that repository waits for the release hold instead. cplat prints
 `waiting for the release hold of <repo>: release <version> since <time>` every minute. The wait has no timeout, and the merge continues by
@@ -165,52 +161,44 @@ hold a release left at a confirmation stop.
 ## Budget
 
 The day is your local calendar day, and the month starts on the 1st. The mode is the one the policy states (`cost` by default) and never
-changes on its own. `plan` and `status` print a hint only when another mode fits. That is the case with readings of a subscription found while the mode is
-`cost`, or with a pay-per-use key and no readings in mode `plan`. Both verbs show the mode's line: `cost today: $1.20 of $5.00` or
+changes on its own; `plan` and `status` only print a hint when another mode fits. Both verbs show the mode's line: `cost today: $1.20 of $5.00` or
 `plan usage: 5h 83 % (stop 80 %, resets 15:45) · week 41 % (pace 46 %, target 92 %, resets Mon 00:00) · reading 4 min old`.
 
 ### Mode cost
 
-The dispatcher adds up the US dollar cost of every unit and of its own model calls since local midnight. The cost of a call is the reported
-cost, else its tokens priced from the platform's price table.
+The dispatcher adds up the dollar cost of every unit and its own model calls since local midnight (reported cost, else tokens priced from the platform's price table).
 
 - At `budget.usd_per_day` no unit starts and no model call is made. Running units go on within their own budgets, and you get one `budget` need per day.
 - With `budget.usd_per_month` the same holds for the sum since the 1st, with one need per month.
 - Starts continue after midnight, on the 1st or when you raise the limit.
 - When a unit's usage is unknown, or its model has no price in the table, no unit starts until it is known. `status` names the unit.
 
-`budget.tokens_per_day` still works as a deprecated cap in raw tokens, and `plan` and `status` warn about it with the cost of today. With
-both keys, the first limit reached holds starts. Without `budget.usd_per_day`, `plan` shows the key as unset with the cost of the last 7 days.
+`budget.tokens_per_day` still works as a deprecated cap in raw tokens. With both keys, the first limit reached holds starts.
 
 ### Mode plan
 
 On a subscription the limits are shares of your plan, not dollars. The dispatcher reads them from the [usage sensor](#plan-usage-sensor).
-A reading comes from the status line of an interactive session or from a headless run (a unit or a dispatcher model call). The newest
-wins. `plan` and `status` name which one is in use, as `reading 4 min old (headless run)` or `(status line)`. `plan --json` has it as
-`plan.origin`:
+A reading comes from the status line of an interactive session or from a headless run. The newest
+wins; `plan` and `status` name which one is in use (`plan.origin` in `--json`):
 
 - **Weekly target.** `budget.plan.weekly_target` (92 %) of the weekly limit is the target by its reset. The pace is the target times the
-  elapsed share of the week. Ahead of the pace, or at the target, no unit starts. Up to 5 points behind the pace, at most 1 unit runs at a
-  time; further behind, up to `slots`.
+  elapsed share of the week. Ahead of the pace, or at the target, no unit starts. Behind the pace, units start up to `slots`.
 - **Window stop.** At `budget.plan.window_stop` (80 %) of the 5-hour window no unit starts. Running units always finish.
 - **Stale reading.** A reading older than 30 minutes is estimated: the reading plus the tokens the dispatcher booked since then, divided by
   the tokens per percentage point of the readings of the last 7 days. A window whose reset has passed counts from 0 %. `plan` shows
-  `source: estimate`. Without a calibration for a stale reading, no unit starts and `plan` shows
+  `source: estimate`. Without a calibration, no unit starts and `plan` shows
   `held: plan usage unknown (install the sensor and open an interactive session)`.
-- **First reading.** With no reading at all, one unit runs, so that its run can produce the first reading. `plan` shows
-  `plan usage unknown: 1 unit until the first reading`, and the other ready candidates show
-  `held: plan usage unknown (waiting for the first reading)`. No `budget` need is raised for it.
-- **Limit messages.** A unit may end with the usage-limit message (a session or weekly limit). That holds every start until the reset it names,
-  or for 60 minutes without one, even when a later reading is lower. `plan` shows `source: limit`. Usage credits are never spent to go on.
+- **First reading.** With no reading at all, one unit runs to produce the first one. The other candidates show
+  `held: plan usage unknown (waiting for the first reading)`. No `budget` need is raised.
+- **Limit messages.** A unit may end with the usage-limit message. That holds every start until the reset it names,
+  or for 60 minutes without one. `plan` shows `source: limit`. Usage credits are never spent.
 
 `budget.usd_per_day`, `budget.usd_per_month` and `budget.tokens_per_day` are optional in mode `plan`; when set, they cap as in mode `cost`.
-While a start is held, every candidate that would have taken a slot shows `held: <reason>` in `plan` and `status`; a paused or draining
-dispatcher keeps its candidates ready.
+While a start is held, each candidate shows `held: <reason>` in `plan` and `status`.
 
 ## Plan usage sensor
 
-The readings of mode `plan` come from the status line of your interactive Claude Code sessions, which passes the subscription's limits to
-the sensor script. Install it once per machine:
+Mode `plan` reads the subscription's limits through a status-line script. Install it once per machine:
 
 ```
 cplat dispatch sensor install
@@ -219,41 +207,35 @@ cplat dispatch sensor remove
 
 `install` copies the script to `${XDG_STATE_HOME:-~/.local/state}/sdlc-foundry/usage/` and sets it as the `statusLine` of
 `${CLAUDE_CONFIG_DIR:-~/.claude}/settings.json`. A status line you had before keeps working: the sensor runs it and prints its output
-unchanged. `remove` restores the earlier status line (and leaves a status line you changed since the install alone). Running `install`
-again only refreshes the copy.
+unchanged. `remove` restores it (and leaves a status line you changed since). Running `install` again only refreshes the copy.
 
-Readings are written while an interactive session runs and shows its status line. Every headless unit and dispatcher model call writes
-one too, from the rate-limit event of its output, so a dispatcher on a host without a terminal gets readings. A reading
-holds both windows with the time it was taken; input without a window leaves that window's last reading in place. Readings are kept for the
-machine, not for a repo, because one subscription serves all repos.
+Readings are written while an interactive session shows its status line. Every headless unit and dispatcher model call writes
+one too, from the rate-limit event of its output, so a host without a terminal gets readings. A reading
+holds both windows with its time; input without a window keeps that window's last reading. Readings are kept per machine, not per repo.
 
 ## Run unattended
 
-The loop runs without a terminal and without a desktop session, for example in a Linux container. It takes its credentials only from the
-[environment](GLOSSARY.md#environment) variables:
+The loop can run without a terminal, for example in a Linux container, with credentials from [environment](GLOSSARY.md#environment) variables:
 
 1. **Claude.** On a machine with a browser run `claude setup-token` once, then export `CLAUDE_CODE_OAUTH_TOKEN=<token>` where the
    dispatcher runs. (`ANTHROPIC_API_KEY` works for mode `cost`; mode `plan` needs the token, because a pay-per-use key has no plan limits.)
 2. **GitHub.** Export `GH_TOKEN=<token with contents, pull requests and issues write>`, or use the [GitHub App](#github-app-for-units).
 3. **A channel that reaches you.** In `notify.yaml` set the events you want to `instant` or `digest` on `github`, `slack` or `email`;
    a desktop channel reaches nobody on a server ([console](console.md)).
-4. **Check.** `cplat platform doctor --unattended` runs five rows and nothing else: the Claude credential, the GitHub credential,
-   the state directory, the notification channel and the budget mode. Each failing row is followed by one `fix:` line; the exit is 0
-   when all five are `ok`. No row shows a value.
+4. **Check.** `cplat platform doctor --unattended` checks five rows: the Claude credential, the GitHub credential,
+   the state directory, the notification channel and the budget mode. Each failing row gets a `fix:` line; the exit is 0
+   when all are `ok`. No row shows a value.
 5. **Start.** `cplat dispatch start`.
 
-`start` does not prompt or wait for a login. When a credential is missing it prints `missing credential: <VARIABLE> (<why>)`, exits 1
-and runs no cycle. A stored login of Claude Code or `gh` on the machine counts as a credential, so a laptop is not stopped.
+`start` never prompts. When a credential is missing it prints `missing credential: <VARIABLE> (<why>)`, exits 1
+and runs no cycle. A stored login of Claude Code or `gh` counts as a credential.
 
-A container works the same as any host: the doctor checks no machine or container property, because those belong to whatever runs
-it. With mode `plan`, the first headless unit records the first reading; until then one unit runs at a time
-([mode plan](#mode-plan)).
+A container works like any host. With mode `plan`, one unit runs until the first reading ([mode plan](#mode-plan)).
 
 ## Filler work
 
-Near the end of the weekly window, unused plan is spent on work that can wait. The filler window opens in the last 24 hours before the
-weekly reset, when no limit above holds and no regular candidate is ready. Filler starts show `(filler)` and `plan` prints `filler: true`.
-In this order:
+Unused plan is spent on work that can wait. The filler window opens in the last 24 hours before the
+weekly reset, when no limit holds and no regular candidate is ready. Filler starts show `(filler)`. In this order:
 
 1. **Filler-only candidates**, in priority order: the ones that match `budget.plan.filler_only` (by default P2 specs and `enhancement`
    issues). Outside the filler window they are held as `held: filler only`.
@@ -270,7 +252,7 @@ midnight. `cplat dispatch budget --reset-today` takes it back; `cplat dispatch b
 
 The dispatcher uses the owner's GitHub App ([guide](unattended-delivery.md#one-github-app-instead-of-personal-tokens)), not a personal token. Its private key is stored on the dispatcher host, outside every repo. Run `cplat platform app setup` once on the host, or `cplat platform app setup --key <pem>` to store a key you already have.
 
-Each unit gets a `gh` shim and a git credential helper. Both mint a short-lived token that is limited to the unit's repo and its [system repo](GLOSSARY.md#system-repo). A unit never sees the key. A push from a unit that changes `.github/workflows` is refused, because the App has no Workflows permission: change workflows yourself.
+Each unit gets a `gh` shim and a git credential helper that mint a short-lived token limited to the unit's repo and its [system repo](GLOSSARY.md#system-repo). A unit never sees the key. A push that changes `.github/workflows` is refused (the App has no Workflows permission): change workflows yourself.
 
 ## Verbs
 
@@ -294,9 +276,9 @@ All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox
 | `cplat dispatch slots <N>` | override the slots (1 to 10); a lower number stops nothing, it only delays starts |
 | `cplat dispatch prioritize <item>` | pin an item first |
 | `cplat dispatch skip <item> --reason <text>` | hold an item |
+| `cplat dispatch hold <item> --reason <text> \| --clear` | hold an item for a caller, or lift it; notifies as `hold`, routed like `stuck` unless `events.hold` is set |
 
-An item is `#<N>` or `issue-<N>` (the issue), or `spec-<N>`, a zero-padded number (`054`) or the spec id (the spec). A bare number is the spec or the open issue with that number. It is refused (exit 2, nothing changes) when it is both or neither, or when it matches a spec and the open issues cannot be read. Write `spec-<N>` or `#<N>` then. Each verb prints what it acted on (`skipped: spec <id> (reason: ...)`, `prioritized: issue #<N>`). Steering takes effect within one cycle (60 seconds, sooner when a
-unit ends) and survives a restart of the loop.
+An item is `#<N>` or `issue-<N>` (the issue), or `spec-<N>`, a zero-padded number (`054`) or the spec id (the spec). A bare number is the spec or the open issue with that number; it is refused (exit 2, nothing changes) when it is both or neither, or when the open issues cannot be read. Write `spec-<N>` or `#<N>` then. Steering takes effect within one cycle (60 seconds) and survives a restart of the loop.
 
 ## Remote slots
 
@@ -339,8 +321,8 @@ Without a step, every item is approved. An issue's title and body are frozen whe
 new kinds: `budget` (the daily limit was reached) and `stuck` (a unit ended twice without finishing).
 
 Each cycle the dispatcher sends notifications through the channels of `notify.yaml` ([console](console.md)). In a repo linked to a system the console notifies `approve`,
-`answer`, `escalation` and `triage`, and the dispatcher only `budget` and `stuck`. Elsewhere it sends all six. No event is notified twice.
-Starts and completions are not notified. The recommended preset sets `triage` and `budget` to desktop and `stuck` to GitHub and desktop.
+`answer`, `escalation` and `triage`, and the dispatcher only `budget`, `stuck` and `hold`. Elsewhere it sends all seven. No event is notified twice;
+starts and completions are not notified.
 
 **Daily digest.** Once a day at `digest.at` of `notify.yaml` (default 09:00 local), outside quiet hours, a digest goes out. Every `slack` or `email` channel
 with an event set to `digest` gets the sections Delivered, Escalated, Held, Queue and Tokens since the last digest. An empty digest is
@@ -348,8 +330,8 @@ not sent.
 
 ## State
 
-Everything the loop needs is rebuilt on start from `git worktree list`, the unit files in the worktrees' git dirs, live processes, the claim
-comments on GitHub and the run store. The state file in `${XDG_STATE_HOME:-~/.local/state}/sdlc-foundry/dispatch/<owner>__<name>/state.json` holds only
+The loop rebuilds everything on start from `git worktree list`, the unit files, live processes, the claim
+comments on GitHub and the run store. The state file `${XDG_STATE_HOME:-~/.local/state}/sdlc-foundry/dispatch/<owner>__<name>/state.json` holds only
 steering (pause, slots override, pins, skips, holds), the token ledger, the check cache, the GitHub snapshot (read at most every 300
 seconds) and the history behind `report`. Logs are in `logs/<unit>.log` next to it. Killing the loop or rebooting loses no unit: run
 `cplat dispatch start` again.

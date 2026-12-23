@@ -2,7 +2,7 @@
 
 Kinds: a draft spec is `answer` (open questions) or `approve`, an escalated run is `escalation`, a release verified in
 staging and not in prod is `promote` (an open prod promotion pull request is `review`, #1167), an unrouted alert or smoke issue is `triage`, a dispatcher that reached its daily token
-budget is `budget`, a unit it could not finish is `stuck` (spec 167). In a repo with `.platform/dispatch.yml` and no
+budget is `budget`, a unit it could not finish is `stuck` (spec 167), an item a caller holds is `hold` (spec 264). In a repo with `.platform/dispatch.yml` and no
 system the document is that of the repo. Each item carries the consequence and the
 way back of its decision (AC-122.34, AC-122.35). A source that fails is listed under `unavailable` with the kinds it hides;
 the exit stays 0. GitHub goes through the replaceable `gh`.
@@ -664,6 +664,24 @@ def _dispatch_items(repos: list[str], src: _Sources) -> list[dict]:
     return items
 
 
+def _hold_items(repos: list[str], src: _Sources) -> list[dict]:
+    """The `hold` items of the caller holds of these repos (spec 264), built from the dispatcher's steering state."""
+    import dispatch_hold    # here: dispatch_hold imports dispatch_notify, which imports this module
+    try:
+        return dispatch_hold.items_for(repos)
+    except (OSError, ValueError, AttributeError) as e:
+        src.fail("dispatcher", f"caller holds: {e}", ["hold"])
+        return []
+
+
+def _has_holds(repo_dir: Path) -> bool:
+    import dispatch_hold
+    try:
+        return dispatch_hold.has_holds(dispatch_state.slug_of(repo_dir))
+    except (PlatformError, OSError, ValueError, AttributeError):
+        return False
+
+
 def collect_repo(repo_dir: Path) -> dict:
     """The needs document of one repo without a system (spec 167): its drafts, escalations, every `triage` issue, and the
     `budget` and `stuck` items of its dispatcher."""
@@ -695,6 +713,7 @@ def collect_repo(repo_dir: Path) -> dict:
         except Exception as e:  # noqa: BLE001
             src.fail("github", e, ["triage"])
     items += _dispatch_items([slug], src)
+    items += _hold_items([slug], src)
     items.sort(key=lambda i: i["since"] or "")
     return {"schema": SCHEMA, "system": slug.rsplit("/", 1)[-1], "read_at": runs._iso(runs.utcnow()), "items": items,
             "issues": [], "releases": [], "unavailable": src.listing()}
@@ -712,7 +731,8 @@ def _collect(repo_dir: Path, system: str | None, since_days: int) -> dict:
     try:
         app_dir = find_system(repo_dir, system)
     except PlatformError as e:
-        if system is None and str(e).startswith("no applications/<system>/system.yaml") and (repo_dir / dispatch_policy.FILE).is_file():
+        if system is None and str(e).startswith("no applications/<system>/system.yaml") and \
+                ((repo_dir / dispatch_policy.FILE).is_file() or _has_holds(repo_dir)):
             return collect_repo(repo_dir)
         raise
     m = model.load_dir(app_dir)
@@ -758,6 +778,7 @@ def _collect(repo_dir: Path, system: str | None, since_days: int) -> dict:
         except Exception as e:  # noqa: BLE001
             src.fail("github", e, ["review"])
         items += _dispatch_items(repos, src)
+        items += _hold_items(repos, src)
         releases: list[dict] = []
         try:
             releases = releases_f.result()
@@ -768,9 +789,17 @@ def _collect(repo_dir: Path, system: str | None, since_days: int) -> dict:
             "issues": issues, "releases": releases, "unavailable": src.listing()}
 
 
+def _what(item: dict) -> str:
+    """`<item>: ` for a hold (`#<N>` or the spec directory), nothing for any other kind."""
+    if item.get("kind") != "hold":
+        return ""
+    obj = item.get("object") or {}
+    return f"{'#' + str(obj['issue']) if obj.get('issue') else obj.get('spec')}: "
+
+
 def render(doc: dict) -> str:
     """One line per item, then the count."""
-    lines = [f"{i['kind']:<10} {i['stage']:<8} {i['reason']}" + (f" (cause {i['cause']})" if i.get("cause") else "")
+    lines = [f"{i['kind']:<10} {i['stage']:<8} {_what(i)}{i['reason']}" + (f" (cause {i['cause']})" if i.get("cause") else "")
              + f"  [{i['command']}]" for i in doc["items"]]
     lines.append(f"{len(doc['items'])} item{'s' if len(doc['items']) != 1 else ''} need you")
     lines += [f"unavailable: {u['source']}: {u['error']} (hides {', '.join(u['kinds'])})" for u in doc["unavailable"]]

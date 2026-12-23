@@ -413,6 +413,12 @@ def prepare(repo: Path, command: str, spec_id: str) -> dict:
             u["status"] = "open"
         if u["status"] == "done" and not skip_validity:
             ok = u["commit"] and _git(repo, "merge-base", "--is-ancestor", u["commit"], head)[0] == 0
+            if not ok or (st or {}).get("phase") in SHIP_PHASES_AFTER_BUILD:   # in pr/land/deploy the build is past (a land re-plan sets phase build)
+                pass
+            elif tasks_of(u["id"]):            # spec 266: a land re-plan took `done` off the task in the committed plan
+                ok = all(_finished(sp, t) for t in tasks_of(u["id"]))
+            elif u["id"] == "verification":    # ... and put the spec back to `building`
+                ok = _verified(repo, spec_id, head, sp)
             if not ok and u["id"] == "land":   # a squash merge is no ancestor: land stays done while its PR is still found
                 ok = detect(repo, command, spec_id, "land") is not None
             if not ok:                         # e.g. a file left by an earlier run of the same spec in a reused clone
@@ -555,6 +561,8 @@ def gate(repo: Path, unit: str, hook_input: dict) -> dict | None:
     st = _ship_state(repo)
     if st and st.get("spec") == data["spec"] and st.get("escalated"):
         return None
+    if unit == "land" and st and st.get("phase") == "build" and st.get("land_replan"):
+        return None                                # spec 266: the land went back to build; the reopened units run next
     spec_id, command = data["spec"], data.get("command", "ship")
     entry = _unit(data, unit)
     if entry is None:

@@ -197,6 +197,25 @@ def workflow(path: Path) -> dict:
     return yaml.safe_load(text) or {}
 
 
+_REUSE_NAME = re.compile(r"^\$\{\{ needs\.reuse\.outputs\.reuse == 'true' && format\(.*\) \|\| '([^']*)' \}\}$", re.S)
+
+
+def pr_job_name(name: str) -> str:
+    """Spec 255: the name a pull request sees. A reuse-form name (`${{ needs.reuse.outputs.reuse == 'true' && format(...) || '<literal>' }}`)
+    gives its literal fallback; any other name comes back unchanged."""
+    m = _REUSE_NAME.match(str(name).strip())
+    return m.group(1) if m else name
+
+
+def _job_names(path: Path) -> set[str] | None:
+    """The PR-side names of the jobs of a template workflow, or None if it is not YAML once the Copier escapes are undone."""
+    try:
+        jobs = workflow(path).get("jobs") or {}
+    except yaml.YAMLError:
+        return None
+    return {pr_job_name(j.get("name", k)) for k, j in jobs.items() if isinstance(j, dict)}
+
+
 def publish_errors(sid: str, tdir: Path, registry: str | None) -> list[str]:
     """Spec 213 / ADR-125: the template publishes only from a tag, after main's green ci run of it (main-ci, #1375),
     through `devbox run publish`, and its `publish` job is the only one with a write permission."""
@@ -309,8 +328,11 @@ def _check_ci_extra(sid: str, tdir: Path, devbox: Path | None, claude: Path | No
     wf = tdir / ".github" / "workflows" / "ci.yml"
     if wf.is_file():
         blocks = re.split(r"^  (?=[\w-]+:\s*$)", wf.read_text().split("\njobs:\n", 1)[-1], flags=re.M)
-        ok = any(re.search(r"^    name: ci-extra\s*$", b, re.M) and re.search(r"^\s+(?:- )?run: devbox run ci-extra\s*$", b, re.M)
-                 for b in blocks)
+        def _is_extra(b: str) -> bool:
+            m = re.search(r"^    name: (.*?)\s*$", b, re.M)
+            return bool(m and pr_job_name(m.group(1).strip("\"'").replace("${{ '{{' }}", "${{").replace("{{ '}}' }}", "}}")) == "ci-extra")
+
+        ok = any(_is_extra(b) and re.search(r"^\s+(?:- )?run: devbox run ci-extra\s*$", b, re.M) for b in blocks)
         if not ok:
             errs.append(f"{sid}: ci.yml has no ci-extra job running devbox run ci-extra (spec 086)")
     notes = tdir / ".claude" / "project-notes.md"
@@ -440,8 +462,9 @@ def check_contract(shapes: list[dict]) -> list[str]:
                 errs.append(f"{sid}: ci.yml does not trigger on push to main")
         # 2a1. required checks (spec 054) must be real job names, or no pull request could ever merge
         if ci is not None:
+            names = _job_names(ci)
             for name in s.get("ci_checks") or []:
-                if f"name: {name}\n" not in ci.read_text():
+                if (name not in names) if names is not None else (f"name: {name}\n" not in ci.read_text()):
                     errs.append(f"{sid}: ci_checks entry '{name}' is not a job name in ci.yml")
         # 2b. pinned toolchains must agree (a mismatch broke bootstrap: devbox's pnpm cannot switch to a newer pinned one)
         if s["id"] == "web-nextjs":

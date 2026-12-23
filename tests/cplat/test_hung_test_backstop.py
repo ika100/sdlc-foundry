@@ -70,7 +70,8 @@ def nested(tmp_path, files, *args, limit=LIMIT, grace=GRACE, env_extra=None, tim
         f"import platform_test_limit\nplatform_test_limit.LIMIT_S = {limit}\nplatform_test_limit.GRACE_S = {grace}\n"
         "import sys\nsys.stderr.write(f'shim: {platform_test_limit.__file__}\\n')\n")
     env = {k: v for k, v in os.environ.items()
-           if k not in ("PYTEST_ADDOPTS", "PYTEST_CURRENT_TEST", "PYTEST_XDIST_WORKER", "PYTEST_TIMEOUT")}
+           if k not in ("PYTEST_ADDOPTS", "PYTEST_CURRENT_TEST", "PYTEST_XDIST_WORKER", "PYTEST_TIMEOUT",
+                        "PLATFORM_TEST_LIMITS_FILE", "PYTEST_PROGRESS_FILE")}
     env["PYTHONPATH"] = os.pathsep.join([str(PLUGIN.parent), str(tmp_path)])
     env.update(env_extra or {})
     start = time.monotonic()

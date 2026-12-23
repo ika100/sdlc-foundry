@@ -2,7 +2,7 @@
 
   judge(cands, snap, state, units, policy) -> [Verdict]   `ready` or `held` with a reason, in the order of `cands`
   order(ready, priority, pins) -> [Verdict]               pins first, then the policy's rules, each only breaking a tie
-  text(verdict) -> str                                    `ready`, `held: <reason> (<detail>)`, `held: skipped: <text>`
+  text(verdict) -> str                                    `ready`, `held: <reason> (<detail>)`, `held: skipped: <text>`, `held: <reason>` (a caller hold)
   hold_ship_busy(verdict, unit) / hold_stale(verdict, evidence) -> Verdict     applied while slots are assigned
   hold_filler(verdict) -> Verdict                         `filler only` (spec 210); a draft of a retro issue is `needs-approval`
   ship_busy_unit(units) -> str | None                     the ship unit that is not ended, if any
@@ -26,7 +26,7 @@ import dispatch_state
 import spec as specmod
 from dispatch_backlog import Candidate, Snapshot
 
-REASONS = ("skipped", "needs-decision", "stuck", "claimed", "blocked", "duplicate", "needs-spec", "needs-approval", "ship-busy", "stale")
+REASONS = ("hold", "skipped", "needs-decision", "stuck", "claimed", "blocked", "duplicate", "needs-spec", "needs-approval", "ship-busy", "stale")
 ENDED = ("done", "escalated", "stuck")
 RETRO_TITLE = re.compile(r"^Weekly retro \d{4}-W\d{2}$")
 BLOCKED =re.compile(r"(?i)\b(?:blocked by|depends on)\s+#(\d+)")
@@ -58,6 +58,8 @@ def text(v: Verdict) -> str:
     """`ready`, `held: <reason> (<detail>)`, `held: skipped: <text>`."""
     if v.verdict == "ready":
         return "ready"
+    if v.reason == "hold":
+        return f"held: {v.detail}" if v.detail else "held: hold"
     if v.reason == "skipped":
         return f"held: skipped: {v.detail}" if v.detail else "held: skipped"
     return f"held: {v.reason} ({v.detail})" if v.detail else f"held: {v.reason}"
@@ -305,12 +307,16 @@ def judge(cands: list[Candidate], snap: Snapshot, state: dict, units: list[dict]
     remote_branches = frozenset(str(r["branch"]) for r in dispatch_claims.records(slug) if r.get("branch")) if slug else frozenset()
     steering = state.get("steering") or {}
     skipped = steering.get("skipped") or {}
+    caller_holds = steering.get("caller_holds") or {}
     out: list[Verdict] = []
     for c in cands:
         mine = _units_of(units, c.key)
         if _skip_item(mine, snap.read_at):
             continue
         v = Verdict(c, "ready", labels=_labels(c, snap))
+        if c.key in caller_holds:
+            out.append(_held(v, "hold", str((caller_holds[c.key] or {}).get("reason") or "")))
+            continue
         if c.key in skipped:
             out.append(_held(v, "skipped", str((skipped[c.key] or {}).get("reason") or "")))
             continue

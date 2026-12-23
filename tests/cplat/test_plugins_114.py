@@ -294,7 +294,7 @@ def test_the_changelog_has_the_old_to_new_table_and_the_migration_steps_ac_114_5
 
 # ---------------- AC-114.52: the same words everywhere ----------------
 
-HISTORY_SECTIONS = {"docs/ADOPTING.md": ("Migrating from 4.x to 5.0",)}
+HISTORY_SECTIONS = {"docs/migrating-from-4x.md": ("Migrating from 4.x to 5.0",)}
 OLD_COMMAND = re.compile(r"/(svc|app|gitops|shared):[a-z]|\bcplat (" + "|".join(n.split()[1] for n in CPLAT_MOVED) + r")\b|\bapp\.yaml\b|\bservices\.yaml\b")
 OLD_NOUN = re.compile(r"(?<![\w/-])addons?(?![\w/-])|(?<![\w/-])product\b(?![ -](manager|owner|requirement|management|names))", re.I)
 
@@ -424,7 +424,7 @@ def test_the_command_tables_list_api_list_check_and_fix_ac_114_71():  # AC-114.7
 
 
 def test_adopting_has_the_migration_section_ac_114_54():  # AC-114.54
-    text = (ROOT / "docs" / "ADOPTING.md").read_text()
+    text = (ROOT / "docs" / "migrating-from-4x.md").read_text()
     assert "## Migrating from 4.x to 5.0" in text
     sec = text.split("## Migrating from 4.x to 5.0", 1)[1].split("\n## ", 1)[0]
     # interface: the command the migration section tells users to run

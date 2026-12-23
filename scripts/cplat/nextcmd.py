@@ -257,6 +257,8 @@ def _print(ns: argparse.Namespace, state: dict) -> int:
            "bar": rendered["bar"], "screen": rendered["screen"], "waiting": rendered["waiting"], "running": rendered["running"],
            "drafts": drafts, "judgement_wanted": bool(drafts or judge) and not ns.judgement, "questions": questions, "page": page,
            "unavailable": state["unavailable"], "build": state.get("build"), "judge_items": judge, "how": HOW}
+    doc["waiting"]["entries"] = [{"id": i["id"], "kind": i["kind"], "object": i.get("object") or {}, "reason": i.get("reason") or "",
+                                  "command": i.get("command")} for i in shown]
     if tagged := {i["id"]: i["roadmap"] for i in shown if i.get("roadmap")}:     # spec 245
         doc["waiting"]["roadmap"] = tagged
     print(json.dumps(doc, indent=2))

@@ -77,7 +77,7 @@ def test_the_inbox_lists_only_the_six_kinds(home, monkeypatch, tmp_path):
 def test_a_repo_linked_to_a_system_notifies_only_budget_and_stuck(tmp_path):
     assert dn.notify_kinds(tmp_path) == dn.KINDS
     (tmp_path / ".platform-app.yml").write_text("system: shop\n")
-    assert dn.notify_kinds(tmp_path) == ("budget", "stuck")
+    assert dn.notify_kinds(tmp_path) == ("budget", "stuck", "hold")      # spec 264: a caller hold is notified in every repo
 
 
 def test_the_pass_sends_a_new_item_once_and_never_an_unknown_kind(home, tmp_path):

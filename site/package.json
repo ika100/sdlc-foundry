@@ -5,7 +5,7 @@
   "description": "Documentation site of sdlc-foundry (GitHub Pages)",
   "type": "module",
   "scripts": {
-    "sync": "node scripts/sync-docs.mjs && node scripts/generate-reference.mjs",
+    "sync": "node scripts/sync-docs.mjs && node scripts/generate-reference.mjs && node scripts/generate-measured.mjs",
     "dev": "npm run sync && astro dev",
     "build": "npm run sync && astro build",
     "preview": "astro preview",

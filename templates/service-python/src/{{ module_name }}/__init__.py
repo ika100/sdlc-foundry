@@ -1,4 +1,5 @@
-"""{{ description }}"""
+{% set doc = description | wordwrap(90) %}"""{{ doc }}{% if "\n" in doc %}
+{% endif %}"""
 
 from importlib.metadata import version
 

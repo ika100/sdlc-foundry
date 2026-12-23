@@ -1,18 +1,18 @@
-"""Spec 105 acceptance test AC-105.8: `docs/unattended-delivery.md` has one table "Deploy gate" (columns step, enforced by, check,
+"""Spec 105 acceptance test AC-105.8: `docs/run-gates.md` has one table "Deploy gate" (columns step, enforced by, check,
 test) for the steps of the gate; every step is there, says `code` or `agent`, and a `code` row names tests that exist in
 `tests/cplat`. A step whose named test does not exist fails here."""
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DOC = ROOT / "docs" / "unattended-delivery.md"
+DOC = ROOT / "docs" / "run-gates.md"
 STEPS = ["pin confirmed", "argo healthy", "smoke", "retry", "escalation", "digest match", "promotion"]
 
 
 def gate_rows() -> list[list[str]]:
     lines = DOC.read_text().splitlines()
     start = next((i for i, ln in enumerate(lines) if ln.startswith("#") and "deploy gate" in ln.lower()), None)
-    assert start is not None, 'docs/unattended-delivery.md has no heading "Deploy gate"'
+    assert start is not None, 'docs/run-gates.md has no heading "Deploy gate"'
     rows: list[list[str]] = []
     for ln in lines[start + 1:]:
         if ln.startswith("#"):

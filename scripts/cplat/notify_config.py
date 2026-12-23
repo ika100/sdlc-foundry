@@ -19,7 +19,7 @@ import yaml
 from core import PlatformError
 
 EVENTS = ("approve", "answer", "escalation", "promote", "alert", "smoke", "run-done", "retro", "review", "signal", "done-on-its-own",
-          "triage", "budget", "stuck")
+          "triage", "budget", "stuck", "hold")
 CHANNELS = ("github", "slack", "email", "desktop")
 VALUES = ("off", "instant", "digest")
 DIGEST_CHANNELS = ("slack", "email")
@@ -28,9 +28,9 @@ TOP_KEYS = ("preset", "events", "slack", "email", "digest", "quiet_hours")
 EMAIL_KEYS = ("to", "from", "host", "port", "user", "starttls")
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 KEYCHAIN_SERVICE = "sdlc-foundry"
-GITHUB_INSTANT = ("approve", "answer", "escalation", "alert", "smoke", "review", "signal", "stuck")
+GITHUB_INSTANT = ("approve", "answer", "escalation", "alert", "smoke", "review", "signal", "stuck", "hold")
 DESKTOP_INSTANT = ("approve", "answer", "escalation", "promote", "alert", "smoke", "review", "signal", "done-on-its-own",
-                 "triage", "budget", "stuck")
+                 "triage", "budget", "stuck", "hold")
 HINT = "see docs/console.md (notifications)"
 
 
@@ -144,6 +144,8 @@ def load(path: Path | str | None = None) -> Config:
     if doc.get("preset", "recommended") != "recommended":
         raise _bad("preset", f"unknown preset {doc['preset']!r} (recommended)")
     _apply_events(cfg.events, doc.get("events"), cfg.explicit)
+    if not any(k.startswith("hold.") for k in cfg.explicit):
+        cfg.events["hold"] = dict(cfg.events["stuck"])      # a caller hold routes like stuck unless the file sets it (spec 264)
     slack = _mapping(doc.get("slack"), "slack")
     for k in slack:
         if k != "channels":

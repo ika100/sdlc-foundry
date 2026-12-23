@@ -1,4 +1,4 @@
-# ADR-166: Remote slots pull model
+# ADR-170: Remote slots pull model
 
 **Status:** Proposed (2026-12-22)
 

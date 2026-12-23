@@ -17,7 +17,7 @@ and run it for real. Everything that can be code is code (and has tests in tests
   cplat component new <name> <description…> [--type service|website|library] [--lang python|java|go|typescript|csharp] [--system OWNER/REPO] [--dry-run]
   cplat component add|set|remove <component…> [--type T] [--lang L] [--expose] [--env K=V] [--instance ENV --replicas N] [--from-k8s] [--pr]
   cplat component ship start|status|phase|pr|land|deploy|wait|escalate|finish|gate ...   /component:ship: spec → merged PR → dev
-  cplat component build schedule|merge|tests|deps|state|replan-commit|replan-abort|resolved ...   /component:build Phase 2
+  cplat component build schedule|merge|tests|deps|state|replan-land|replan-commit|replan-abort|resolved ...   /component:build Phase 2
   cplat component ready [--clean] [--repo DIR]   pre-flight: the shape's agents' plugins are installed here; --clean: a clean tree (a reformatted-only .claude/settings.json is restored)
   cplat component release target|wait|gates ...   /component:release: the commit to tag and the version; main's ci run on it (--tag: the tag's run); the gates
   cplat plan merge <tN> <tM> [--spec ID] [--reason R]   fold task tN into the later task tM that depends on it (spec 186)
@@ -61,7 +61,7 @@ Plumbing keeps its name:
   cplat adr add <slug> --decision "<one line>" [--offline]   the next ADR from the template and its index row
   cplat explore context "<topic>" [--json]   read-only context for /component:explore and /system:explore
   cplat pr wait|open…   wait <number|url> [-R owner/repo] [--merge]: CI watch; open --title T: commit -s, push, PR in one step
-  cplat dispatch start|plan|status|wait|report|inbox|pause|resume|slots|prioritize|skip ...   run the backlog in slots (spec 167)
+  cplat dispatch start|plan|status|wait|report|inbox|pause|resume|slots|prioritize|skip|hold ...   run the backlog in slots (spec 167)
   cplat quiet [--raw] <script> | test-fast [--repeat N] -- <test args>  run it with output in a log: one line on success, the failure summary and log path on failure (--raw: the tail)
   cplat validate plan|run|final [--base REF] [--full] [--risk low|medium|high]   change-aware validation of the inner loop
   cplat waits handover [--repo-dir DIR]   the result of the waits a headless session left running (spec 202)

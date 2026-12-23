@@ -1,10 +1,10 @@
 ---
 title: "From a new repo to Kubernetes via GitOps"
-description: "An agentic SDLC platform: Claude Code agents, slash commands and Copier templates that take a system from idea to Kubernetes via GitOps. Secrets, Postgres, OpenTelemetry and Kyverno guard rails are one declaration each."
+description: "An agentic SDLC platform: Claude Code agents build the feature, and it runs on Kubernetes through GitOps. Secrets, Postgres, OpenTelemetry and Kyverno guard rails are one declaration each."
 template: splash
 hero:
   title: From a new repo to Kubernetes, declared once.
-  tagline: An agentic SDLC platform. Claude Code agents, slash commands and templates that scaffold your services, render every Kubernetes manifest from one file, and promote releases through reviewed pull requests, with secure defaults you do not have to remember.
+  tagline: Agents build the feature, and it runs on Kubernetes through GitOps. Claude Code agents, slash commands and templates scaffold your services, render every manifest from one file and promote releases through reviewed pull requests.
   image:
     html: |
       <div class="hero-term" role="img" aria-label="Three commands in Claude Code: /system:new creates the repositories, /component:spec writes the spec with your answers, /component:ship takes it to dev.">
@@ -18,184 +18,33 @@ hero:
       <span class="hok">✓</span> <span class="hd">merged on green CI · </span><span class="hhi">running in dev</span></pre>
       </div>
   actions:
-    - text: "Quickstart: running in 15 minutes"
+    - text: "Quickstart"
       link: /sdlc-foundry/get-started/
       icon: right-arrow
+    - text: "See a full run"
+      link: /sdlc-foundry/proof/
+      variant: secondary
+    - text: "Is it for you?"
+      link: /sdlc-foundry/fit/
+      variant: minimal
 ---
 
-import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
-import DemoWalkthrough from '../../components/DemoWalkthrough.astro';
-
-<CardGrid>
-  <LinkCard title="Get started" description="Install the platform and have a first service running in 15 minutes." href="/sdlc-foundry/get-started/" />
-  <LinkCard title="Concepts" description="The model behind it: systems, components, instances and guard rails." href="/sdlc-foundry/concepts/" />
-  <LinkCard title="Scenarios" description="Worked paths from a request to production." href="/sdlc-foundry/scenarios/" />
-  <LinkCard title="Guides" description="How the pipeline and its agents fit together." href="/sdlc-foundry/guides/how-it-works/" />
-</CardGrid>
-
-## Watch a real run
-
-One [system](/sdlc-foundry/reference/glossary/#system), recorded on a laptop: three repos from a manifest, a local [cluster](/sdlc-foundry/reference/glossary/#cluster), and a Python [API](/sdlc-foundry/reference/glossary/#api) and a Next.js web UI answering in dev. Click a chapter to jump.
-
-<DemoWalkthrough compact />
-
-<p class="demo-caption">A real local run on sdlc-foundry 5.30.0, recorded on 2026-11-29: about 5 minutes from a manifest to two components answering in dev, shown in 91 seconds with every wait cut. Steps that need GitHub are manual and not recorded. <a href="/sdlc-foundry/get-started/watch-a-run/"><strong>Walk through it step by step →</strong></a> every command, what it printed, and what the recording leaves out.</p>
-
-## Platform glue should not cost a small team months
-
-<CardGrid>
-  <Card title="The problem" icon="warning">
-    Every service needs CI, a hardened Dockerfile, Kubernetes manifests, secrets, observability, policy and a promotion path. Small teams rebuild it per repo, and LLM agents that improvise it make it inconsistent faster. [Read the problem statement](/sdlc-foundry/problem/).
-  </Card>
-  <Card title="The approach" icon="rocket">
-    Opinionated templates and a tested CLI do the deterministic work; Claude Code agents orchestrate it and ask before anything outward-facing. The GitOps repo owns every manifest, rendered from one declarative file. [Read the vision](/sdlc-foundry/vision/).
-  </Card>
-  <Card title="The value" icon="star">
-    One slash command creates a repo that already builds, scans and publishes images. Adding Postgres, secrets or observability is one declaration. Promotion is a pull request you can review. [See the client value](/sdlc-foundry/value/).
-  </Card>
-</CardGrid>
-
-## What makes it different
-
-<p class="lead">A platform team for a small team: agents build the feature, the platform runs it, and you decide only what matters.</p>
-
-The tools we compared do one half. [Spec](/sdlc-foundry/reference/glossary/#spec)-driven frameworks and coding agents stop at the code or the pull request. Developer platforms and DevOps agents do not build features. sdlc-foundry is both, and that shows in ten things none of them does, ranked by value:
-
-<ol class="rank">
-  <li><strong>An approved spec ends as a feature running in dev, unattended.</strong><span>Plan, failing tests, code, review, PR, merge on green CI, GitOps deploy and smoke tests; your one decision is the spec.</span></li>
-  <li><strong>Acceptance tests are written first and locked.</strong><span>Agents cannot weaken them to get a green build; only you can approve a change.</span></li>
-  <li><strong>Every criterion traces to production.</strong><span>From the issue through tests, review and PR to the version running in each environment.</span></li>
-  <li><strong>Every step that can be code is tested code.</strong><span>Gates, merges, pins and promotions are a CLI with more than 11,000 tests; agents only judge.</span></li>
-  <li><strong>Running systems file their own issues.</strong><span>Red smoke tests, firing alerts, platform failures and a weekly retro end as deduplicated issues.</span></li>
-  <li><strong>Prod runs the exact image staging tested.</strong><span>Promotion compares image digests and is a reviewed pull request with its evidence.</span></li>
-  <li><strong>One spec ships across several repos.</strong><span>A validated, dependency-ordered plan with the contract between them.</span></li>
-  <li><strong>Every generated repo stays current.</strong><span>One command updates every repo built from the templates, one reviewed PR each.</span></li>
-  <li><strong>Runs have a budget and stop on repeated failure.</strong><span>Time, agent calls, CI reruns and money per run, and the cost of every feature.</span></li>
-  <li><strong>Autonomy is declared per environment, in git.</strong><span>How far an engine may fix a running system, its limits, an undo and a pause; it never promotes forward.</span></li>
-</ol>
-
-[How we compared, the sources, and where others are ahead](/sdlc-foundry/compare/)
-
-## A model you can hold in your head
-
-A **system** is made of **[components](/sdlc-foundry/reference/glossary/#component)** (services, websites, libraries), the **[APIs](/sdlc-foundry/reference/glossary/#api)** between them and the **[resources](/sdlc-foundry/reference/glossary/#resource)** they use. Each part runs once per **[environment](/sdlc-foundry/reference/glossary/#environment)** as an **[instance](/sdlc-foundry/reference/glossary/#instance)**, and promoting moves a version one cell to the right. Every command is named after the noun it acts on: `/system:new`, `/component:add`, `/resource:add`, `/instance:promote`.
-
-<figure class="map map-model">
-  <div class="map-scroll">
-    <img src="/sdlc-foundry/img/model-example.svg" width="1000" height="590" alt="The todo system. On the left its parts: the todo-web website calls the todo-api service's API, and todo-api uses a postgres database. On the right three environments, dev, staging and prod, each promoting to the next. Every part runs as one instance per environment, showing its version and state; todo-web is not yet in prod. Below, a Spec is shipped by a Run, which lands in dev." />
-  </div>
-  <figcaption>[The domain model](/sdlc-foundry/concepts/domain-model/) explains the nouns · [open it full size](/sdlc-foundry/img/model-example.svg)</figcaption>
-</figure>
-
-## From an issue to production
-
-You decide at three points: route an issue, approve its spec, promote to prod. `/component:ship` runs everything in the green band, and the dispatcher can start those runs for you. Every run, failure and alert comes back as an issue for the next round.
-
-<figure class="map">
-  <div class="map-scroll">
-    <img src="/sdlc-foundry/img/sdlc-map.svg" width="1440" height="650" alt="Swimlane map of the delivery flow and its feedback loops: you route an issue and approve the spec, which merges its draft pull request; agents write spec, plan, red tests, code and verification; a dispatcher starts the fix and ship runs; the `cplat` CLI runs the gates, opens the PR, merges on green, runs the smoke tests in dev and promotes to staging; escalations reach you in the console Inbox; prod promotion stays yours. Run records, the weekly retro, platform failures, red smoke tests and firing alerts come back as deduplicated issues that you route in triage; an optional autonomy engine can open fix pull requests." />
-  </div>
-  <figcaption>[How it works](/sdlc-foundry/guides/how-it-works/#the-map) explains the map and lists the feedback loops · [open it full size](/sdlc-foundry/img/sdlc-map.svg)</figcaption>
-</figure>
-
-## Optional: see it all in one place
-
-Everything runs from Claude Code. If you want an overview, `/platform:ui` opens a local console in your browser. The **Inbox** shows the few decisions that need you, the **Board** every change by stage, and **System** where each part runs at which version. Each decision shows what it changes, the exact command, and the way back; the console stores nothing and every change ends in a pull request. Help, the process and every command are built in: press `?` or `g`.
-
-<figure class="map">
-  <img src="/sdlc-foundry/img/console/board.jpg" width="1439" height="840" alt="The console's Board: one column per stage from Issue to Prod; a stopped run says why in one line; decision columns explain what you decide." />
-  <figcaption>[The local console](/sdlc-foundry/guides/console/) · [get started](/sdlc-foundry/get-started/)</figcaption>
-</figure>
-
-## One declaration, a running stack
-
-<div class="split">
-<div>
-
-{/* sample: illustration */}
-```yaml title="applications/shop/system.yaml"
-# abbreviated: /component:add fills in port, probes, user and resources from the component type's defaults
-system: shop
-owner: team-shop
-components:
-  shop-api:
-    type: service
-    lang: java
-    repo: acme/shop-api
-    uses: [postgres]
-    secrets:
-      - name: shop-api-auth
-        generate: [JWT_KEY]
-    instances: {dev: {}, staging: {}}
-  shop-web:
-    type: website
-    lang: typescript
-    repo: acme/shop-web
-    env: { API_URL: "http://shop-api" }
-    expose: true
-resources:
-  postgres: {type: database}
-```
-
-</div>
-<div>
-
-From that file the platform renders, per environment:
-
-- Deployments with numeric non-root users and read-only filesystems, Services and Gateway API routes.
-- An `ExternalSecret` that creates the JWT key in the cluster.
-- A CloudNativePG database whose connection string reaches `shop-api` as `DATABASE_URL`.
-- An OpenTelemetry collector, and Kyverno policies that check all of it.
-
-ArgoCD syncs the result. Nothing is applied by hand, and no secret value touches git.
-
-[How it works](/sdlc-foundry/guides/how-it-works/) · [Configuration reference](/sdlc-foundry/reference/configuration/)
-
-</div>
-</div>
+import Measure from '../../components/Measure.astro';
 
 ## What you get
 
-<CardGrid>
-  <Card title="Scaffold any shape" icon="document">
-    `/component:new` creates Python, Java, Go, TypeScript, .NET and Next.js services and websites, libraries and the GitOps repo from tested templates, with CI, Dockerfile, devbox recipes and agent instructions. [Shapes](/sdlc-foundry/reference/shapes/)
-  </Card>
-  <Card title="Agent pipeline" icon="random">
-    `/component:spec`, `/component:plan` and `/component:build` go from an approved spec to failing acceptance tests, code that passes them, a check against every criterion and a pull request, with the right agents for each [shape](/sdlc-foundry/reference/glossary/#shape). [Agents model](/sdlc-foundry/guides/agents/)
-  </Card>
-  <Card title="GitOps that is generated" icon="setting">
-    `/component:add` edits one `system.yaml`; `render.py` writes every manifest. `/instance:promote` pins verified image tags per environment. [Concepts](/sdlc-foundry/concepts/)
-  </Card>
-  <Card title="Secrets without git" icon="approve-check">
-    External Secrets Operator creates and reads secrets in the cluster; generated passwords never leave it. [Secrets](/sdlc-foundry/concepts/secrets/)
-  </Card>
-  <Card title="Resources and observability" icon="seti:db">
-    Postgres via CloudNativePG, buckets, caches and brokers; OpenTelemetry collector with optional Grafana dev stack. [Resources](/sdlc-foundry/concepts/addons/)
-  </Card>
-  <Card title="Guard rails" icon="seti:lock">
-    Kyverno policies for the platform's own conventions, checked before merge; pinned Actions, scanned images and SBOMs. [Guard rails](/sdlc-foundry/concepts/guard-rails/)
-  </Card>
-</CardGrid>
+One slash command creates a repository that already builds, scans and publishes images. Adding Postgres, secrets or observability is one declaration in one file, and promotion is a pull request you can review. You decide at three points: route an issue, approve its [spec](/sdlc-foundry/reference/glossary/#spec), promote to prod. Everything between runs on its own.
 
 ## Measured, not promised
 
-<ul class="stats">
-  <li><strong>84 min</strong><span>from an empty folder to an API, Postgres and a web UI in prod, with daily backups and a passed restore drill (256 min in the first unattended run)</span></li>
-  <li><strong>about 4 min</strong><span>of a person's time in that run: 12 sentences typed, 0 platform defects</span></li>
-  <li><strong>40</strong><span>acceptance criteria, each traced to a test; prod runs the same image digest that staging tested</span></li>
-  <li><strong>−75 %</strong><span>tokens per run (90.5 M → 22.8 M) since the first unattended journey</span></li>
-  <li><strong>USD 12.93</strong><span>in tokens for that whole run, at API list prices</span></li>
-</ul>
+The recorded run goes from an empty folder to an [API](/sdlc-foundry/reference/glossary/#api), Postgres and a web UI in prod, with backups and a restore drill. It takes <Measure k="latest.minutes"/> minutes, needs about <Measure k="latest.personMinutes"/> minutes of a person and costs <Measure k="latest.costUsd"/> in tokens at API list prices. Tokens per run changed by <Measure k="change.tokensPercent"/> since the first unattended run. [Every journey, and how it is measured](/sdlc-foundry/proof/).
 
-All five come from one journey that is recorded the same way each time, on a demo system: one run, not an average over many systems. The time, tokens, a person's minutes and the quality of every journey are in the [performance record](/sdlc-foundry/reference/performance/). The goal is 60 minutes and is not reached yet: about 40 % of today's time is waiting for CI and deploys, and agents at work are the larger part. Older measurements (image builds, cluster start) are on the [baselines page](/sdlc-foundry/reference/baselines/), and limits are stated plainly on the [client value page](/sdlc-foundry/value/#honest-limits).
+## What makes it different
 
-## Pick a scenario
+- **An approved spec ends as a feature running in dev, unattended.** Plan, failing tests, code, review, merge on green CI and deploy; your one decision is the spec.
+- **Acceptance tests are written first and locked.** Agents cannot weaken them to get a green build.
+- **Every step that can be code is tested code.** Gates, merges and promotions are a CLI with more than <Measure k="tests.atLeast"/> tests; agents only judge.
 
-<CardGrid>
-  <LinkCard title="Ship a system from zero" description="GitOps repo, services, first environment, recorded end to end." href="/sdlc-foundry/scenarios/ship-a-system/" />
-  <LinkCard title="Build a feature with agents" description="From a request to a tested pull request." href="/sdlc-foundry/scenarios/build-a-feature/" />
-  <LinkCard title="Promote to production safely" description="Verified tags, one pull request per move." href="/sdlc-foundry/scenarios/promote-safely/" />
-  <LinkCard title="Add databases, caches, brokers, buckets" description="Declarations instead of projects; no credential in git." href="/sdlc-foundry/scenarios/addons-secrets-observability/" />
-  <LinkCard title="Back up and restore data" description="Point-in-time restore, checked on a copy before it switches." href="/sdlc-foundry/scenarios/backup-and-restore/" />
-  <LinkCard title="Run systems on your own cluster" description="Shared operators once, every system listed in one repo." href="/sdlc-foundry/scenarios/own-clusters/" />
-</CardGrid>
+[How we compared, and where others are ahead](/sdlc-foundry/compare/)
+
+**You need** a Claude Code account, a GitHub account or organisation, and [Devbox](https://www.jetify.com/devbox) on the machine that runs the commands. A local [cluster](/sdlc-foundry/reference/glossary/#cluster) is enough to try it. The [quickstart](/sdlc-foundry/get-started/) lists the rest.
