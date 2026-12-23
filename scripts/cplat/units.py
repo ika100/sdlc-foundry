@@ -491,10 +491,12 @@ def start_session(repo: Path, unit: str, session_id: str | None = None) -> None:
     _update(repo, mutate)
 
 
-def end_session(repo: Path, command: str, spec_id: str, unit: str, before: str, paused: bool = False) -> dict:
-    """Detect the checkpoint after a session. A `paused` session (usage limit, spec 184) without a checkpoint is no stall. Returns {"checkpoint": sha, "stalls": 0} or {"checkpoint": None, "stalls": n}."""
+def end_session(repo: Path, command: str, spec_id: str, unit: str, before: str, paused: bool = False, advanced: bool = False) -> dict:
+    """Detect the checkpoint after a session. A `paused` session (usage limit, spec 184) without a checkpoint is no stall; neither is
+    one that moved the branch head or, with `advanced`, the phase of the ship state (#1661), whichever unit it was started for.
+    Returns {"checkpoint": sha, "stalls": 0} or {"checkpoint": None, "stalls": n}."""
     commit = detect(repo, command, spec_id, unit)
-    moved = feature_head(repo, spec_id) != before
+    moved = advanced or feature_head(repo, spec_id) != before
     result: dict = {}
 
     def mutate(data: dict) -> None:
