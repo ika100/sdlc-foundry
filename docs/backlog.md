@@ -19,7 +19,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [257-alerts-notify-slack-teams-e-mail-or-a](specs/257-alerts-notify-slack-teams-e-mail-or-a/spec.md) — Alerts notify Slack, Teams, e-mail or a webhook | P1 | approved | 9 |  |
 | [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | approved | 10 |  |
 | [261-generated-repos-get-a-docs-step](specs/261-generated-repos-get-a-docs-step/spec.md) — Generated repos get a docs step | P1 | approved | 14 |  |
-| [265-remote-slots-claim-and-report-dispatcher](specs/265-remote-slots-claim-and-report-dispatcher/spec.md) — Remote slots claim and report dispatcher units | P1 | building | 13 |  |
 | [269-mid-build-test-and-criterion-changes-are](specs/269-mid-build-test-and-criterion-changes-are/spec.md) — Mid-build test and criterion changes are approved once | P1 | approved | 11 | #1596, #1595, #1567 |
 | [270-ship-units-run-in-parallel-slots](specs/270-ship-units-run-in-parallel-slots/spec.md) — Ship units run in parallel slots | P1 | approved | 12 |  |
 | [271-the-dispatcher-raises-idle-slow-and](specs/271-the-dispatcher-raises-idle-slow-and/spec.md) — The dispatcher raises idle, slow and unanswered needs | P1 | approved | 9 |  |
@@ -250,6 +249,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [262-the-dispatcher-runs-unattended-on-a](specs/262-the-dispatcher-runs-unattended-on-a/spec.md) — The dispatcher runs unattended without a session | P1 | done | 7 |  |
 | [263-six-cplat-json-outputs-are-public-and](specs/263-six-cplat-json-outputs-are-public-and/spec.md) — Six cplat JSON outputs are public and stable | P1 | done | 6 |  |
 | [264-a-caller-can-raise-a-hold-that-notifies](specs/264-a-caller-can-raise-a-hold-that-notifies/spec.md) — A caller can raise a hold that notifies the owner | P1 | done | 8 |  |
+| [265-remote-slots-claim-and-report-dispatcher](specs/265-remote-slots-claim-and-report-dispatcher/spec.md) — Remote slots claim and report dispatcher units | P1 | done | 13 |  |
 | [266-a-pr-that-conflicts-with-main-goes-back](specs/266-a-pr-that-conflicts-with-main-goes-back/spec.md) — A PR that conflicts with main goes back to re-plan | P1 | done | 7 |  |
 | [267-a-build-acts-on-mutation-survivors](specs/267-a-build-acts-on-mutation-survivors/spec.md) — The mutation check runs on platform code too | P1 | done | 3 |  |
 | [268-a-targeted-test-run-seeds-the-wheel](specs/268-a-targeted-test-run-seeds-the-wheel/spec.md) — A targeted test run seeds the wheel cache only when needed | P1 | done | 7 |  |
