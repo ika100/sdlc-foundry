@@ -1,7 +1,7 @@
 ---
 spec_id: 257-alerts-notify-slack-teams-e-mail-or-a
 title: Alerts notify Slack, Teams, e-mail or a webhook
-status: building
+status: done
 priority: P1
 shape: platform
 ---
@@ -103,3 +103,4 @@ CodeQL|code-scanning|annotation| Answer: "CodeQL alerts 64/65/68/69 (alerts.py:2
 - 2026-12-22 answer to the stop of spec-257.8 approved by the user: "Run first, before anything else: `cplat component build replan-land 257`. Do not run ship land first and do not rebase. Then follow references/build-replan.md: re-plan only the reopened tasks, rebuild them on main merged in, verify again, push without force, land. No hand resolution and no rebase (the person's decision 2026-12-21)."
 - 2026-12-23 back to building: re-plan after a land conflict (spec 266)
 - 2026-12-23 answer to the stop of spec-257.9 approved by the user: "The re-plan is complete (t7 done, verification passed) and the person approved the renamed template path in tests/cplat/test_257_notify_config.py on 2026-12-23 (recorded with spec test-diff --approve). Nothing is left to re-plan: go on with ship pr (push without force to #1565), wait for CI and land."
+- 2026-12-23 done
