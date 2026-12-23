@@ -18,7 +18,11 @@ This page is for you if a repo of yours still runs the 4.x platform. The 6.0 pla
    cplat platform update --migrate
    ```
 
-   `/platform:fleet update` does it across all your repos. A repo that is still on 4.x is listed as failed with the line `6.0 cannot update a 4.x repo`, gets no PR, and every other repo is updated as before.
+   For a [component](GLOSSARY.md#component) repo that is all; `/platform:fleet update` does it across all of them.
+
+   A [system repo](GLOSSARY.md#system-repo) that installs its own operators also moves them to a [cluster](GLOSSARY.md#cluster) repo. The command then runs twice, and you merge pull requests and bootstrap the cluster repo in between: follow [Moving an existing cluster](CLUSTERS.md#moving-an-existing-cluster). A fleet update skips such a repo and opens no PR for it.
+
+   In a fleet update, a repo that is still on 4.x is listed as failed with the line `6.0 cannot update a 4.x repo`, gets no PR, and every other repo is updated as before.
 
 A major release migrates only from the previous major. A repo that is further behind steps through the last release of each major in between, using `CPLAT_REF=<tag>` for each step.
 
