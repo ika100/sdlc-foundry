@@ -653,7 +653,9 @@ def test_the_release_is_a_minor_no_plugin_or_marketplace_major_bump_ac_130_16():
     old = json.loads(subprocess.run(["git", "show", f"{tags[0]}:.claude-plugin/marketplace.json"], cwd=ROOT, capture_output=True,
                                     text=True, check=True).stdout)
     new = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())
-    before = {p["name"]: int(p["version"].split(".")[0]) for p in old["plugins"]}
+    if list((ROOT / "docs" / "changelog.d").glob("*.breaking.md")):
+        pytest.skip("a breaking fragment announces a major release (spec 274)")
+    before ={p["name"]: int(p["version"].split(".")[0]) for p in old["plugins"]}
     for p in new["plugins"]:
         if p["name"] in before:
             assert int(p["version"].split(".")[0]) <= before[p["name"]], f"plugin {p['name']} got a major bump since {tags[0]}"
