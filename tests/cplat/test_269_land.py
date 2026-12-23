@@ -70,7 +70,7 @@ def test_a_pending_correction_stops_the_land_before_the_merge_unattended_ac_269_
     assert WAITING.format(n=1) in out.splitlines()
     assert land_world.events("merged") == [] and pr_state(land_world) == "OPEN"
     st = ship.load_state(land_world.repo)
-    assert st["escalated"]["cause"] == "decision"
+    assert st["cause"] == "decision"
     (q,) = st["questions"]
     assert q["key"] == "C1" and q["suggested"] == "approve" and q["text"].startswith("C1: approve the change of tests/test_c1.py (design)")
     assert "reason of C1" in q["text"]

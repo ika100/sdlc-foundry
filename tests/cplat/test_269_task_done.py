@@ -147,7 +147,7 @@ def test_in_a_ship_the_stop_escalates_with_cause_decision_and_records_no_correct
     (line,) = [ln for ln in out.splitlines() if ln.startswith("ESCALATED (cause decision): ")]
     assert "AC-007.2" in line
     st = ship.load_state(world.root)
-    assert st["escalated"]["cause"] == "decision" and len(st["questions"]) == 1
+    assert st["cause"] == "decision" and len(st["questions"]) == 1
     assert "AC-007.2" in st["questions"][0]["text"]
     assert "no spec corrections" in world.cplat("corrections", SPEC)[1]
     assert not plan_tasks(world)["t1"].get("done")
