@@ -35,7 +35,7 @@ A major release migrates only from the previous major. A repo that is further be
 
 A component repo only gets steps 2 and 4. `cplat platform update --migrate --dry-run` prints the whole plan and the new `system.yaml` and changes nothing. On an already migrated repo `--migrate` just runs the normal update and says `already migrated`. Without `--migrate`, the update refuses on a 4.x repo, and the renderer says `not migrated to 5.0`.
 
-**Many repos.** `CPLAT_REF=v5.42.2 cplat platform fleet update` does the same across all your repos. It runs `--migrate` where a repo is below 5.0 and opens one PR per repo. It merges the PR on green CI when the proof above held (for a system repo), or for a component repo. A repo that failed is listed with the first line of the error and gets no PR.
+**Many repos.** `CPLAT_REF=v5.42.2 cplat platform fleet update` (`/platform:fleet update`) does the same across all your repos. It runs `--migrate` where a repo is below 5.0 and opens one PR per repo. It merges the PR on green CI when the proof above held (for a system repo), or for a component repo. A repo that failed is listed with the first line of the error and gets no PR.
 
 **Keys that cannot be converted.** A key without a place in `system.yaml` stops the migration before anything changes, with one line per key (`app.yaml: addons.redis (...)`). Fix it by hand and run the command again:
 

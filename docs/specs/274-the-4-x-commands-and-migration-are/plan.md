@@ -38,6 +38,7 @@ tasks:
     covers: [AC-274.3, AC-274.4, AC-274.6, AC-274.9]
     parallel_safe: true
     depends_on: [t1]
+    done: true
 human_steps:
   - Before tagging 6.0.0, check that v5.42.2 is still the newest 5.x tag; otherwise change LAST_5X_TAG in scripts/cplat/model.py, docs/migrating-from-4x.md and the 274 changelog fragment to the newest one.
 ---
