@@ -59,7 +59,6 @@ tasks:
     covers: [AC-265.7, AC-265.8, AC-265.9]
     parallel_safe: true
     depends_on: [t7]
-    done: true
   - id: t9
     title: Claims in the budget booking and the machine's slot pool
     files: [scripts/cplat/dispatch_budget.py, scripts/cplat/run_slot.py, tests/cplat/test_dispatch_budget_remote.py]
@@ -100,8 +99,7 @@ tasks:
     files: [docs/JSON-OUTPUTS.md, tests/cplat/support_json_outputs.py, tests/cplat/test_json_outputs_contract.py, docs/dispatch.md, docs/changelog.d/265-remote-slots.added.md]
     covers: [AC-265.9, AC-265.11]
     parallel_safe: true
-    depends_on: [t1, t5, t10]
-    done: true
+    depends_on: [t1, t5, t8, t10]
   - id: t14
     title: The cycle pass with a starter, claims in the slot count and the holds
     files: [scripts/cplat/dispatch_cycle.py, scripts/cplat/dispatch_ready.py, tests/cplat/test_dispatch_cycle_remote.py]
@@ -128,8 +126,7 @@ tasks:
     files: [scripts/cplat/dispatch.py, tests/cplat/test_dispatch_cli_remote.py]
     covers: [AC-265.1, AC-265.2, AC-265.3, AC-265.7, AC-265.8, AC-265.10]
     parallel_safe: true
-    depends_on: [t10, t12, t13, t15, t16]
-    done: true
+    depends_on: [t10, t12, t13, t15, t16, t18]
 ---
 
 Every contract detail (fields, output lines, exit codes, file formats) is in design.md, Contract and Data; the notes below say
