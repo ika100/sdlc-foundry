@@ -21,6 +21,7 @@ from pathlib import Path
 
 import claim
 import dispatch_backlog
+import dispatch_claims
 import dispatch_state
 import spec as specmod
 from dispatch_backlog import Candidate, Snapshot
@@ -212,8 +213,9 @@ def _unit_pr_heads(units: list[dict]) -> set[str]:
     return {str(u["branch"]) for u in units if u.get("branch")}
 
 
-def _duplicate(c: Candidate, snap: Snapshot, units: list[dict]) -> str | None:
-    heads = _unit_pr_heads(units) | {_branch(c)}
+def _duplicate(c: Candidate, snap: Snapshot, units: list[dict], remote_branches: frozenset[str] = frozenset()) -> str | None:
+    """`remote_branches`: the branches of remote claims (spec 265); a pull request on one is the unit's own, as for a local unit."""
+    heads = _unit_pr_heads(units) | set(remote_branches) | {_branch(c)}
     if c.kind == "fix":
         for pr in snap.prs:
             refs = {int(r.get("number")) for r in pr.get("closingIssuesReferences") or [] if str(r.get("number", "")).isdigit()}
@@ -223,7 +225,7 @@ def _duplicate(c: Candidate, snap: Snapshot, units: list[dict]) -> str | None:
             if rec["status"] in dispatch_backlog.CANDIDATE_STATUSES and c.number in (rec.get("tracks") or []):
                 return f"spec {rec['id']}"
         return None
-    unit_branches = _unit_pr_heads([u for u in units if _key_of(u) == c.key])
+    unit_branches = _unit_pr_heads([u for u in units if _key_of(u) == c.key]) | set(remote_branches)
     for pr in snap.prs:
         if pr.get("headRefName") == _branch(c) and _branch(c) not in unit_branches:
             return f"PR #{pr.get('number')}"
@@ -298,9 +300,11 @@ def _labels(c: Candidate, snap: Snapshot) -> list[str]:
 
 
 def judge(cands: list[Candidate], snap: Snapshot, state: dict, units: list[dict], policy, *, slug: str | None = None,
-          shape: str | None = None) -> list[Verdict]:
+          shape: str | None = None, remote: dict[str, str] | None = None) -> list[Verdict]:
     """The verdict of every candidate, in the order of `cands` (not yet in priority order). `slug` names the dispatcher's own
-    worktrees (a unit branch checked out there is no `claimed`); `shape` is the repo shape for the self-approval check."""
+    worktrees (a unit branch checked out there is no `claimed`); `shape` is the repo shape for the self-approval check; `remote`
+    maps the keys of live remote claims (spec 265) to their claim ids: such an item is held `claimed`, detail `remote: <claim_id>`."""
+    remote_branches = frozenset(str(r["branch"]) for r in dispatch_claims.records(slug) if r.get("branch")) if slug else frozenset()
     steering = state.get("steering") or {}
     skipped = steering.get("skipped") or {}
     caller_holds = steering.get("caller_holds") or {}
@@ -316,6 +320,9 @@ def judge(cands: list[Candidate], snap: Snapshot, state: dict, units: list[dict]
         if c.key in skipped:
             out.append(_held(v, "skipped", str((skipped[c.key] or {}).get("reason") or "")))
             continue
+        if c.key in (remote or {}):
+            out.append(_held(v, "claimed", f"remote: {(remote or {})[c.key]}"))
+            continue
         if hold := _spec_hold(c, state, snap, units):
             out.append(_held(v, *hold))
             continue
@@ -325,7 +332,7 @@ def judge(cands: list[Candidate], snap: Snapshot, state: dict, units: list[dict]
         if detail := _blocked(c, snap):
             out.append(_held(v, "blocked", detail))
             continue
-        if detail := _duplicate(c, snap, units):
+        if detail := _duplicate(c, snap, units, remote_branches):
             out.append(_held(v, "duplicate", detail))
             continue
         if _needs_spec(c):

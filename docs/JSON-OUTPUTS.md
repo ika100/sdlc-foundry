@@ -1,6 +1,6 @@
 # Public JSON outputs of cplat
 
-A tool that watches or operates an [instance](GLOSSARY.md#instance) can read the JSON that `cplat` prints. Six outputs are public: this page lists every field a tool may rely on, and a test holds the outputs to it.
+A tool that watches or operates an [instance](GLOSSARY.md#instance) can read the JSON that `cplat` prints. Six outputs and two documents of a remote slot (the claim and the outcome) are public: this page lists every field a tool may rely on, and a test holds them to it.
 
 ## Rules
 
@@ -200,6 +200,21 @@ The state of one repository's dispatcher: its loop, slots, queue, held and escal
 | `slots.manual[].pid` | integer | no | Its process id. |
 | `slots.manual[].since` | string | no | Since when it holds the slot. |
 | `slots.manual[].checkout` | string | yes | The checkout it works in. |
+| `slots.remote` | array | absent | The claims that hold an item on a remote slot; present once the repository has a claim. |
+| `slots.remote[].claim_id` | string | no | The id of the claim. |
+| `slots.remote[].unit` | string | no | The name of the unit. |
+| `slots.remote[].item` | string | no | The issue or specification the claim works on. |
+| `slots.remote[].kind` | string | no | The kind of work: fix or ship. |
+| `slots.remote[].slot` | integer | no | The slot the claim holds. |
+| `slots.remote[].phase` | string | no | The phase of the claim: building or landing. |
+| `slots.remote[].claimed_at` | string | no | When the claim was handed out. |
+| `slots.remote[].lease_expires_at` | string | no | When the lease of the claim runs out. |
+| `slots.remote[].pr` | string | yes | The link to the pull request, null before one is reported. |
+| `slots.expired` | array | absent | The leases that ran out today; present once the repository has a claim. |
+| `slots.expired[].claim_id` | string | no | The id of the claim. |
+| `slots.expired[].unit` | string | no | The name of the unit. |
+| `slots.expired[].item` | string | no | The issue or specification of the claim. |
+| `slots.expired[].expired_at` | string | yes | When the lease was found lost. |
 | `queue` | array | no | The items the last cycle queued. |
 | `queue[].item` | string | no | The queued issue or specification. |
 | `queue[].kind` | string | no | The kind of work: fix or ship. |
@@ -328,6 +343,16 @@ What the next cycle of a repository's dispatcher would do: the policy, the budge
 | `slots.manual[].pid` | integer | no | Its process id. |
 | `slots.manual[].since` | string | no | Since when it holds the slot. |
 | `slots.manual[].checkout` | string | yes | The checkout it works in. |
+| `slots.remote` | array | absent | The claims that hold an item on a remote slot; present once the repository has a claim. |
+| `slots.remote[].claim_id` | string | no | The id of the claim. |
+| `slots.remote[].unit` | string | no | The name of the unit. |
+| `slots.remote[].item` | string | no | The issue or specification the claim works on. |
+| `slots.remote[].kind` | string | no | The kind of work: fix or ship. |
+| `slots.remote[].slot` | integer | no | The slot the claim holds. |
+| `slots.remote[].phase` | string | no | The phase of the claim: building or landing. |
+| `slots.remote[].claimed_at` | string | no | When the claim was handed out. |
+| `slots.remote[].lease_expires_at` | string | no | When the lease of the claim runs out. |
+| `slots.remote[].pr` | string | yes | The link to the pull request, null before one is reported. |
 | `candidates` | array | no | The issues and specifications the dispatcher looked at. |
 | `candidates[].item` | string | no | The issue or specification. |
 | `candidates[].key` | string | no | A stable key of the item. |
@@ -374,6 +399,8 @@ What a repository's dispatcher delivered, escalated and held, for each of the la
 | `days[].held[].item` | string | no | The held issue or specification. |
 | `days[].held[].reason` | string | no | Why it was held. |
 | `days[].tokens` | integer | no | The tokens used that day. |
+| `days[].usage_unknown` | array | no | The units of that day whose lease ran out without a report, so their usage is unknown. |
+| `days[].usage_unknown[]` | string | no | The name of one unit. |
 
 ## `cplat runs --json`
 
@@ -483,3 +510,80 @@ The active and recent runs, one row for each, read from this machine's records a
 | `runs[].fix.decision.outside` | array | yes | The limits of the policy the change exceeded. |
 | `runs[].fix.decision.outside[]` | string | no | One limit. |
 | `runs[].shape` | string | absent | The shape of the repository, when it is known. |
+
+## `cplat dispatch claim`
+
+Schema: 1
+
+The claim: one item that the dispatcher hands to a remote slot, with everything the slot needs to build it. The command prints one claim, or `{"schema": 1, "claim": null, "reason": …}` when it hands nothing out; that answer is not a claim and has no table.
+
+| Field | Type | Null | Meaning |
+|---|---|---|---|
+| `schema` | integer | no | The schema number of this document. |
+| `claim_id` | string | no | The id of the claim: the unit, a dash and 8 lowercase hex characters. |
+| `repo` | string | no | The repository, as owner and name. |
+| `unit` | string | no | The name of the unit. |
+| `item` | string | no | The issue or specification to build. |
+| `kind` | string | no | The kind of work: fix or ship. |
+| `mode` | string | no | How the work runs: single or team. |
+| `spec` | string | yes | The specification id of a ship unit, null for a fix. |
+| `branch` | string | no | The branch of the unit. |
+| `base` | string | no | The branch a new unit branch starts from. |
+| `approve` | string | yes | `self` when the slot approves the draft first, null otherwise. |
+| `task` | string | no | The prompt the slot gives to `cplat headless`. |
+| `budget` | object | no | The budget of the unit; the inner keys are not promised. |
+| `loop_guard` | object | no | The limits that stop a looping unit. |
+| `loop_guard.calls` | integer | no | The calls after which a loop stops the unit. |
+| `loop_guard.minutes` | integer | no | The minutes after which a loop stops the unit. |
+| `lease_expires_at` | string | no | When the lease runs out, as a time stamp with its UTC offset. |
+| `resume` | boolean | no | True when the branch exists on GitHub and the slot goes on from it. |
+| `resume_commit` | string | yes | The commit to go on from, null when `resume` is false. |
+| `answer` | string | yes | The answers a person gave to the last stop of the item, null without. |
+| `admission_value` | string | yes | The value the admission step attached; the slot gives it back in the outcome. |
+| `issue` | object | yes | The text of the issue as it was frozen, null for a ship unit. |
+| `issue.number` | integer | no | The issue number. |
+| `issue.title` | string | no | The frozen title. |
+| `issue.body` | string | no | The frozen body. |
+| `issue.sha256` | string | no | The SHA-256 of the title, a line feed and the body, as 64 lowercase hex characters. |
+| `run_id` | string | no | The run record of the unit on the dispatcher's machine. |
+
+## `cplat dispatch build-claim`
+
+Schema: 1
+
+The outcome: what the slot reports back after it built a claim, with the usage it spent. The command writes it to a file for `cplat dispatch report-claim`.
+
+| Field | Type | Null | Meaning |
+|---|---|---|---|
+| `schema` | integer | no | The schema number of this document. |
+| `claim_id` | string | no | The id of the claim, copied from it. |
+| `unit` | string | no | The name of the unit, copied from the claim. |
+| `admission_value` | string | yes | The admission value, copied from the claim. |
+| `outcome` | string | no | How the build ended: ready-to-land, done, escalated, unfinished or usage-limit. |
+| `head_commit` | string | yes | The branch head the slot pushed last, null when it pushed nothing. |
+| `pull_request` | string | yes | The link to the pull request, null when there is none. |
+| `usage` | object | no | What the slot used. |
+| `usage.tokens` | object | no | The tokens used, in total. |
+| `usage.tokens.input` | integer | no | The input tokens. |
+| `usage.tokens.output` | integer | no | The output tokens. |
+| `usage.tokens.cache_read` | integer | no | The tokens read from the cache. |
+| `usage.tokens.cache_write` | integer | no | The tokens written to the cache. |
+| `usage.by_model` | object | no | The tokens by model name; the inner keys are not promised. |
+| `usage.model` | string | yes | The model of the coordinator. |
+| `usage.cost_usd` | number | yes | The cost in US dollars, null when the slot could not read all of it. |
+| `usage.complete` | boolean | no | False when the slot could not read all usage. |
+| `readings` | object | yes | The plan usage readings of the build, null when there are none. |
+| `readings.five_hour` | array | no | The readings of the five hour window, oldest first. |
+| `readings.five_hour[].at` | integer | no | When it was read, in seconds since the epoch. |
+| `readings.five_hour[].used` | number | no | The share used, in percent. |
+| `readings.five_hour[].resets_at` | integer | no | When the window resets, in seconds since the epoch. |
+| `readings.seven_day` | array | no | The readings of the seven day window, oldest first. |
+| `readings.seven_day[].at` | integer | no | When it was read, in seconds since the epoch. |
+| `readings.seven_day[].used` | number | no | The share used, in percent. |
+| `readings.seven_day[].resets_at` | integer | no | When the window resets, in seconds since the epoch. |
+| `reset_at` | string | yes | When the usage limit resets, for usage-limit; null when unknown. |
+| `escalation` | object | yes | Why the unit stopped for a person, for escalated; null otherwise. |
+| `escalation.cause` | string | no | The cause class of the stop. |
+| `escalation.reason` | string | no | The reason, in one line. |
+| `run_record` | array | no | The run records of the slot; the items are not promised. |
+| `ended_at` | string | no | When the build ended, as a time stamp with its UTC offset. |

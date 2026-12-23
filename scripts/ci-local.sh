@@ -75,7 +75,7 @@ else
   selection=$(python3 scripts/testselect.py args)
 fi
 # shellcheck disable=SC2086  # the selection is one or two pytest arguments without spaces
-uv run --with-requirements requirements-test.txt pytest tests/cplat -q -n auto $selection
+uv run --with-requirements requirements-test.txt pytest tests/cplat -q -n "${TEST_FAST_WORKERS:-auto}" $selection
 
 if [ "$site" -eq 1 ]; then
   step "documentation site (unit tests + build with link validation)"

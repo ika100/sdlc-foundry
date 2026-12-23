@@ -15,8 +15,13 @@
 
   cplat dispatch sensor install | remove         record the plan's two usage windows from every interactive session (spec 210)
 
-Every verb takes `--repo DIR` (default `.`). The policy is `.platform/dispatch.yml` (see docs/dispatch.md). `land` is the hidden verb
-the dispatcher spawns for a fix unit with an open pull request, `task <unit>` the one it spawns for a filler task (spec 210).
+  cplat dispatch claim [--lease MINUTES] [--admit CMD]        hand out one ready unit as a claim document (JSON) for a remote slot
+  cplat dispatch build-claim <file> [--out F] [--workdir D] [--keep]   on the slot: build the claim, write an outcome document
+  cplat dispatch report-claim <file>             book the outcome of a remote unit, release it and end it
+
+Every verb takes `--repo DIR` (default `.`; `build-claim` ignores it). The policy is `.platform/dispatch.yml` (see docs/dispatch.md).
+`land` is the hidden verb the dispatcher spawns for a fix unit with an open pull request, `task <unit>` the one it spawns for a filler
+task (spec 210), `land-claim <claim_id>` the one it spawns to merge the pull request of a remote unit (spec 265).
 """
 from __future__ import annotations
 
@@ -30,11 +35,15 @@ from pathlib import Path
 
 import dispatch_answer
 import dispatch_budget
+import dispatch_build_claim
+import dispatch_claim
 import dispatch_cycle
 import dispatch_hold
 import dispatch_items
 import dispatch_platform
 import dispatch_policy
+import dispatch_remote
+import dispatch_report_claim
 import dispatch_sensor
 import dispatch_setup
 import dispatch_state as ds
@@ -50,6 +59,7 @@ RESTART_WAIT = 300.0       # the same after a requirements change: uv first buil
 TICK = 5.0                # seconds between looks at the units
 CYCLE_EVERY = 60.0         # a cycle at least this often
 SNAPSHOT_AGE = 300         # the loop reads GitHub again when its snapshot is older than this
+LEASE_MIN, LEASE_MAX, LEASE_DEFAULT = 30, 1440, 360   # minutes a remote slot holds a claim (spec 265)
 INBOX_KINDS = ("approve", "answer", "escalation", "triage", "budget", "stuck", "hold")
 
 sleep = time.sleep         # seams for tests
@@ -288,8 +298,16 @@ def _answer(repo: Path, item: str, text: str, question: int | None) -> int:
 
 # ---------------- the read verbs ----------------
 
+def _expire_and_publish(repo: Path, policy) -> None:
+    """Lapsed remote leases end here too; a stuck need they raise is published (notified once) like the cycle's."""
+    step = dispatch_remote.expire(repo, ds.slug_of(repo))
+    if step is not None and step.needs:
+        dispatch_remote.publish(repo, ds.slug_of(repo), policy, step.needs)
+
+
 def _plan(repo: Path, as_json: bool) -> int:
     policy = dispatch_policy.load(repo)
+    _expire_and_publish(repo, policy)
     doc = dispatch_cycle.evaluate(repo, policy, max_age=0)
     _json(doc) if as_json else _out(dispatch_view.render_plan(doc))
     return 0
@@ -297,6 +315,7 @@ def _plan(repo: Path, as_json: bool) -> int:
 
 def _status(repo: Path, as_json: bool) -> int:
     policy = dispatch_policy.load(repo)
+    _expire_and_publish(repo, policy)
     doc = dispatch_view.status_doc(repo, ds.slug_of(repo), policy)
     _json(doc) if as_json else _out(dispatch_view.render_status(doc))
     return 0
@@ -451,6 +470,28 @@ def _task(repo: Path, unit: str) -> int:
     return du.run_task(repo, ds.slug_of(repo), unit)
 
 
+# ---------------- remote slots (spec 265) ----------------
+
+def _claim(repo: Path, lease: str, admit: str | None) -> int:
+    missing = unattended.start_missing()
+    if missing:
+        raise PlatformError("missing credential: " + "; ".join(f"{n} ({why})" for n, why in missing),
+                            f"export {missing[0][0]}=<value> (cplat platform doctor --unattended shows every row)")
+    dispatch_policy.load(repo, require_file=True, require_budget=True)
+    try:
+        minutes = int(lease)
+    except ValueError:
+        minutes = 0
+    if not LEASE_MIN <= minutes <= LEASE_MAX:
+        raise ds.ItemRefused(f"lease {lease} is not allowed (allowed: {LEASE_MIN}..{LEASE_MAX} minutes)")
+    _json(dispatch_claim.claim(repo, minutes, admit))
+    return 0
+
+
+def _land_claim(repo: Path, claim_id: str) -> int:
+    return dispatch_remote.land(repo, ds.slug_of(repo), claim_id)
+
+
 # ---------------- the command line ----------------
 
 def build_parser() -> argparse.ArgumentParser:
@@ -500,6 +541,18 @@ def build_parser() -> argparse.ArgumentParser:
     hg.add_argument("--clear", action="store_true")
     verb("sensor", "install or remove the usage status line sensor", json_flag=True).add_argument(
         "action", choices=("install", "remove"))
+    c = verb("claim", "hand out one ready unit as a claim document for a slot on another machine")
+    c.add_argument("--lease", default=str(LEASE_DEFAULT), metavar="MINUTES", help=f"{LEASE_MIN}..{LEASE_MAX} (default {LEASE_DEFAULT})")
+    c.add_argument("--admit", metavar="CMD", help="the admission command (default $CPLAT_DISPATCH_ADMIT)")
+    bc = verb("build-claim", "on the slot: build a claim, write its outcome document")
+    bc.add_argument("file")
+    bc.add_argument("--out", metavar="FILE", help="the outcome file (default ./<claim_id>.outcome.json)")
+    bc.add_argument("--workdir", metavar="DIR", help="the working directory (default under the state directory)")
+    bc.add_argument("--keep", action="store_true", help="keep the working directory")
+    verb("report-claim", "book the outcome of a remote unit and end it").add_argument("file")
+    lc = sub.add_parser("land-claim", help=argparse.SUPPRESS)  # hidden: spawned by the dispatcher
+    lc.add_argument("claim_id")
+    lc.add_argument("--repo", default=".", metavar="DIR")
     lnd = sub.add_parser("land", help=argparse.SUPPRESS)       # hidden: spawned by the dispatcher
     lnd.add_argument("unit")
     lnd.add_argument("--repo", default=".", metavar="DIR")
@@ -570,6 +623,14 @@ def _run(ns: argparse.Namespace) -> int:
         return _skip(repo, ns.item, ns.reason)
     if v == "hold":
         return _hold(repo, ns.item, ns.reason, ns.clear)
+    if v == "claim":
+        return _claim(repo, ns.lease, ns.admit)
+    if v == "build-claim":
+        return dispatch_build_claim.build(ns.file, ns.out, ns.workdir, ns.keep)
+    if v == "report-claim":
+        return dispatch_report_claim.report(repo, ns.file)
+    if v == "land-claim":
+        return _land_claim(repo, ns.claim_id)
     if v == "task":
         return _task(repo, ns.unit)
     return _land(repo, ns.unit)

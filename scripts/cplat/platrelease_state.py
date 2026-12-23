@@ -200,7 +200,14 @@ def needs_major(repo: Path, tag: str) -> list[str]:
     rc, out = run_check(Path(repo), [sys.executable, "scripts/release-check.py", "needs-major", "--base", tag])
     if rc != 0:
         raise core.PlatformError(out.strip() or "release-check needs-major failed")
-    return [ln.strip() for ln in out.splitlines() if ln.strip()]
+    return [ln.strip() for ln in out.splitlines() if ln.strip()] + breaking_fragments(repo)
+
+
+def breaking_fragments(repo: Path) -> list[str]:
+    """One reason per `breaking` fragment: it makes the next release a major one, whatever the commit subjects say (#1660)."""
+    d = Path(repo) / changelog.FRAGMENTS
+    names = sorted(f.name for f in d.iterdir()) if d.is_dir() else []
+    return [f"{changelog.FRAGMENTS}/{n} is a breaking change" for n in names if n.endswith(".breaking.md")]
 
 
 def only_fixes(unreleased: str) -> bool:
@@ -232,6 +239,20 @@ def _unreleased(repo: Path) -> str:
     except changelog.FragmentError:          # the preflight names the bad fragment; the proposal just ignores them
         f = repo / "docs" / "CHANGELOG.md"
         return changelog.unreleased_body(f.read_text()) if f.is_file() else ""
+
+
+REMOVAL_EXCLUDES = (":(exclude)docs/CHANGELOG.md", ":(exclude)docs/changelog.d", ":(exclude)tests", ":(exclude)docs/specs")
+
+
+def removal_promises(repo: Path, tag: str, version: str) -> list[str]:
+    """`file:line: text` of tracked places that promise a removal in the major `version` ("removed in 6.0") and are still there
+    (#1660). Empty unless `version` is a major release after `tag`; the caller warns, it never blocks."""
+    major = vkey(version)[0]
+    if major <= vkey(tag)[0]:
+        return []
+    pattern = rf"(removed in|leaves the marketplace in|removed from the marketplace in) v?{major}\.0"
+    out = _git(Path(repo), "grep", "-n", "-I", "-E", pattern, "--", ".", *REMOVAL_EXCLUDES, check=False)
+    return [ln.strip() for ln in out.splitlines() if ln.strip()]
 
 
 def check_syntax(requested: str) -> None:

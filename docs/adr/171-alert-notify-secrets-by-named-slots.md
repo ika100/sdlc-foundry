@@ -1,4 +1,4 @@
-# ADR-170: Alert notify secrets by named slots
+# ADR-171: Alert notify secrets by named slots
 
 **Status:** Proposed (2026-12-19)
 

@@ -27,7 +27,7 @@ Main renamed `templates/gitops-app` to `templates/system` before the merge, so e
 - Fixed since cycle 3: `docs/DOMAIN-MODEL.md:15` is back to `ADR-160`. The system plugin is at 1.30.0 in both `plugins/system/.claude-plugin/plugin.json:3` and `.claude-plugin/marketplace.json:128`.
 - `site/astro.config.mjs` and `tests/cplat/test_260_docs_structure.py:208` are in no task's `files`. Acceptable: the sidebar pin of spec 260 gains `guides/alerts`, so the guide is reachable. The pin is still an exact list, so it is no looser.
 - Plan `files` for t2, t6 and t8 still name `templates/gitops-app/...`. Acceptable: the code moved with main's rename.
-- `docs/adr/170-alert-notify-secrets-by-named-slots.md` and `docs/adr/README.md` are in no task's `files`. Acceptable: the design asks for the ADR.
+- `docs/adr/171-alert-notify-secrets-by-named-slots.md` and `docs/adr/README.md` are in no task's `files`. Acceptable: the design asks for the ADR.
 - `scripts/cplat/systemset.py:339`: a local `system set` without `--pr` no longer needs a clean tree. Acceptable: the changelog fragment documents it.
 - `plugins/system/commands/set.md`: the description is shortened to stay within the prompt baseline. Acceptable: approved 2026-12-19.
 - `docs/rules/...set.yml` and `docs/rules/register.yml` are listed in t4 but unchanged. Acceptable: no rule wording changed.

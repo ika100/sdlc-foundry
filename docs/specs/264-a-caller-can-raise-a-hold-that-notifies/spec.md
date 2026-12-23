@@ -1,7 +1,7 @@
 ---
 spec_id: 264-a-caller-can-raise-a-hold-that-notifies
 title: A caller can raise a hold that notifies the owner
-status: building
+status: done
 priority: P1
 shape: platform
 explored: true
@@ -82,3 +82,4 @@ The platform checkout /Users/eike/Dev/sdlc-foundry-dispatch-main is at 107c97fd,
 - 2026-12-22 answer to the stop of spec-264.2 approved by the user: "Yes, go ahead: verify with the tests that name this spec's criteria and the tests of the files you changed only (cplat spec trace for the list; run them directly with a timeout), plus cplat quiet quality, and do not wait on a full local cplat quiet test-fast. The full local runs hang on random tests on this machine (being diagnosed separately; not caused by this spec), and CI runs the full suite on the PR before anything merges. Then continue to the PR and land."
 - 2026-12-22 done
 - 2026-12-23 back to building: re-plan after a land conflict (spec 266)
+- 2026-12-23 done
