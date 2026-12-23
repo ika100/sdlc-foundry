@@ -1,6 +1,6 @@
 """Alert notify config (spec 257): parse and check targets, list the secret names, read the workflow's slots.
 
-`check_targets` mirrors `validate_notify` in the gitops-app renderer line for line."""
+`check_targets` mirrors `validate_notify` in the system-repo renderer line for line."""
 from __future__ import annotations
 
 import re
