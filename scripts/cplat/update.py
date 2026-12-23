@@ -88,7 +88,8 @@ def resolve(argv: list[str], allow6: bool = False) -> dict:
         if "=" not in kv:
             raise PlatformError(f"--data expects KEY=VALUE, got '{kv}'")
     shape = detect_shape(repo)
-    if shape == "system" and (err := splitsteps.refusal(repo)):
+    if shape == "system" and not allow6 and not (ns.migrate and _major(core.read_stamp(repo).get("platform")) >= 5 and needs_migration6(repo)) \
+            and (err := splitsteps.refusal(repo)):   # the 6.0 migration names several systems in its own refusal
         raise err
     entry = next(s for s in core.registry.load() if s["id"] == shape)
     ns.data += host_answer(repo, entry["template"], ns.data)
@@ -97,7 +98,7 @@ def resolve(argv: list[str], allow6: bool = False) -> dict:
     if unmigrated and not ns.migrate:
         raise PlatformError(f"this repo is on platform {stamp.get('platform') or 'none'}: 5.0 changes its files and plugins",
                             hint="run cplat platform update --migrate (or /platform:update --migrate)")
-    if shape == "gitops-app" and not unmigrated and not allow6 and needs_migration6(repo):
+    if shape == "system" and not unmigrated and not allow6 and needs_migration6(repo):
         if ns.migrate:
             return {"migrate6": True}
         raise PlatformError(f"this repo is on platform {stamp.get('platform') or 'none'}: 6.0 moves the operators to a cluster repo",

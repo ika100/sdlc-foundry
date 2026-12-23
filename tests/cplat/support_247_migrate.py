@@ -22,8 +22,8 @@ from resources_fixtures import comp, db, system
 from system_fixtures import ROOT, git, init_git, render, write_system
 from waiting import with_prelude
 
-REV5 = "416a53e2"          # the last commit with the 5.x gitops-app renderer (spec 247 d1)
-T = ROOT / "templates" / "gitops-app"
+REV5 = "5cf0838b"          # the last commit with the 5.x system renderer, spec 249 included (spec 247 d1)
+T = ROOT / "templates" / "system"   # renamed from templates/gitops-app on main (spec 248)
 URL_CLUSTER = "https://github.com/acme/home"
 OLD = "5.30.0"          # a 5.x release below the checkout's own
 ENVS = ("dev", "staging", "prod")
@@ -96,7 +96,7 @@ sys.exit(0)
 
 
 def render5_source() -> str:
-    got = subprocess.run(["git", "show", f"{REV5}:templates/gitops-app/scripts/render.py"], cwd=ROOT, capture_output=True, text=True)
+    got = subprocess.run(["git", "show", f"{REV5}:templates/system/scripts/render.py"], cwd=ROOT, capture_output=True, text=True)
     if got.returncode != 0:
         if "def operator_files" in (T / "scripts" / "render.py").read_text():
             return (T / "scripts" / "render.py").read_text()      # the template is still the 5.x renderer

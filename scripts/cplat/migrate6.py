@@ -59,7 +59,7 @@ def reg_branch(system: str) -> str:
 def renderer():
     """The platform's own (6.0) gitops-app renderer: the operators table, `operator_needs` and the LGTM pin."""
     import doctor
-    return doctor._load_module("cplat_migrate6_render", PLATFORM_ROOT / "templates" / "gitops-app" / "scripts" / "render.py")
+    return doctor._load_module("cplat_migrate6_render", PLATFORM_ROOT / "templates" / "system" / "scripts" / "render.py")
 
 
 def table(mod) -> dict[str, dict]:
@@ -586,7 +586,7 @@ def migrate(ns, req: dict) -> tuple[Cluster, Run]:
 
 def _create(cluster: Cluster, org: str) -> clusterops.Target:
     parent = Path(tempfile.mkdtemp(prefix="cplat-migrate-"))
-    clusterrepo.create(org, cluster.name, [], {}, True, parent=str(parent))
+    clusterrepo.create(org, cluster.name, [], {}, True, dir=str(parent))
     return _Created(cluster.slug, parent / cluster.name)
 
 

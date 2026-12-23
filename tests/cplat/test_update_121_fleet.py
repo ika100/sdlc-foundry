@@ -1,7 +1,7 @@
 """Spec 121 (AC-121.23): what the update's own re-render writes is generated output, never a "lost local customisation".
 
 A system repo with a broker and an environment backup is rendered, its digests are taken out (the state a 5.3 checkout has), and
-`cplat platform update` re-renders it with this checkout's renderer: operators/apps/velero.yaml and the broker's server.yaml gain
+`cplat platform update` re-renders it with this checkout's renderer: the backup's credentials-job.yaml and the broker's server.yaml gain
 their digests. Those files must not reach `lost`, so the fleet update PR is not held open; a real hand edit still is."""
 import json
 import os
@@ -28,6 +28,7 @@ if args[:1] == ["copy"] and len(args) > 2 and args[2] == ".":
 elif args[:1] == ["copy"] and len(args) > 2:
     Path(args[2]).mkdir(parents=True, exist_ok=True)
 """
+BACKUP_JOB = f"{APP}/addons/dev/backups/credentials-job.yaml"     # 6.0 writes no operators/: the backup's job carries a digest too
 DIGEST = re.compile(r"@sha256:[0-9a-f]{64}")
 
 
@@ -53,7 +54,7 @@ def fleet_repo(tmp_path, monkeypatch):
         if DIGEST.search(text):
             path.write_text(DIGEST.sub("", text))
             stripped.append(path.relative_to(repo).as_posix())
-    assert "operators/apps/velero.yaml" in stripped and f"{bdir()}/server.yaml" in stripped, stripped
+    assert BACKUP_JOB in stripped and f"{bdir()}/server.yaml" in stripped, stripped
     init_git(repo)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -74,8 +75,8 @@ def run_update(repo, capsys):
 
 def test_files_the_rerender_wrote_are_not_lost_and_the_fleet_pr_is_not_held_ac_121_23(fleet_repo, capsys):  # AC-121.23
     d = run_update(fleet_repo, capsys)
-    assert "operators/apps/velero.yaml" in d["modified"] and f"{bdir()}/server.yaml" in d["modified"], d["modified"]
-    assert DIGEST.search((fleet_repo / "operators/apps/velero.yaml").read_text())
+    assert BACKUP_JOB in d["modified"] and f"{bdir()}/server.yaml" in d["modified"], d["modified"]
+    assert DIGEST.search((fleet_repo / BACKUP_JOB).read_text())
     assert d["lost"] == []
     assert "local customisation" not in fleet_pr.pre_wait_reasons("5.3.0", "5.4.0", d)
 
