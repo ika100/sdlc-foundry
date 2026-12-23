@@ -49,7 +49,7 @@ def test_cplat_notify_loop_passes_until_stopped_ac_273_1(tmp_path, monkeypatch):
     def run_once(repo):
         passes.append(Path(repo))
 
-    class Stop(Exception):
+    class Stop(BaseException):
         pass
 
     def sleep(_seconds):
