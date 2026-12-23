@@ -10,6 +10,7 @@ tasks:
     covers: [AC-269.3, AC-269.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Path renames recorded on main pass a frozen test
     files: [scripts/cplat/testdiff_rename.py, tests/cplat/test_testdiff_rename.py]
