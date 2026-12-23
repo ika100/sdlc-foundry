@@ -8,7 +8,7 @@
   digest(slug, cfg, state, doc, when)  Delivered, Escalated, Held, Queue and Tokens since the last digest
 
 Only `approve`, `answer`, `escalation`, `triage`, `budget` and `stuck` are ever notified: a unit that starts, lands or ends well
-is no event. A repo linked to a system (`.platform-app.yml`) leaves the first four to the console notifier of the system.
+is no event. A repo linked to a system (`.platform-app.yml`) leaves the first four to the system's notifier (`cplat notify`).
 """
 from __future__ import annotations
 

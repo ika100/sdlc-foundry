@@ -169,7 +169,7 @@ def test_the_summary_lists_what_was_done_per_group_ac_176_15(world):  # AC-176.1
 def test_the_summary_ends_with_the_next_step_and_who_takes_it_ac_176_15(world):  # AC-176.15
     rows = acted(world)
     nxt = parts(act(world, rows).out)["Next"]
-    assert "fix runs on its own: #560, #562 (cplat dispatch status, or the console Board)" in nxt
+    assert "fix runs on its own: #560, #562 (cplat dispatch status, or cplat next)" in nxt
     assert "approve spec 201 (you): /component:spec approve 201 (draft PR #640)" in nxt
     nothing = next(l for l in nxt if l.startswith("nothing:"))
     assert all(f"#{n}" in nothing for n in (548, 564, 571))

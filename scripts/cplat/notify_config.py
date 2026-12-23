@@ -31,7 +31,7 @@ KEYCHAIN_SERVICE = "sdlc-foundry"
 GITHUB_INSTANT = ("approve", "answer", "escalation", "alert", "smoke", "review", "signal", "stuck", "hold")
 DESKTOP_INSTANT = ("approve", "answer", "escalation", "promote", "alert", "smoke", "review", "signal", "done-on-its-own",
                  "triage", "budget", "stuck", "hold")
-HINT = "see docs/console.md (notifications)"
+HINT = "see docs/notifications.md"
 
 
 @dataclass
@@ -100,7 +100,7 @@ def _apply_events(events: dict, node, explicit: set[str] | None = None) -> None:
             if value is False:      # YAML 1.1 reads an unquoted `off` as false
                 value = "off"
             if channel not in CHANNELS:
-                raise _bad(key, f"unknown channel (one of {', '.join(CHANNELS)}; the console is always on)")
+                raise _bad(key, f"unknown channel (one of {', '.join(CHANNELS)})")
             if value not in VALUES:
                 raise _bad(key, f"unknown value {value!r} (one of {', '.join(VALUES)})")
             if value == "digest" and channel not in DIGEST_CHANNELS:

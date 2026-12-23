@@ -1,4 +1,4 @@
-"""`cplat runs [--json] [--since DAYS] [--repo OWNER/NAME] [--spec ID]`: the run list the console reads (spec 122, AC-122.5).
+"""`cplat runs [--json] [--since DAYS] [--repo OWNER/NAME] [--spec ID]`: the run list (spec 122, AC-122.5).
 
 Active records, the local buffer and the private run store become one row per run (design.md "cplat runs"): the phase, the
 stage, the budget, the last activity, the escalation and failure of a stopped run, the session. A store that is unset or
