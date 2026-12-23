@@ -60,6 +60,7 @@ Records.
 - Decided by the user (2026-12-23, stop of spec-273.1): Change the test to set CPLAT_DEBUG via monkeypatch.setenv, or make Stop a BaseException subclass? Answer: "Neither: the person approved making the test's Stop a BaseException (2026-12-23). Done, recorded with spec test-diff --approve and committed; the 6 AC-273.1 tests pass. Mark t1 done and go on."
 - Decided by the user (2026-12-23, stop of spec-273.1): Or let cplat._main re-raise KeyboardInterrupt/stop exceptions from the notify loop? Answer: "no, keep _main unchanged"
 - Decided by the user (2026-12-23, stop of spec-273.2): Add "(replaces AC-122.x)" markers to the matching spec 273 criteria (AC-273.4 for the console criteria, AC-273.5 where it fits), or record a person-approved amendment of specs 122/124/137 (an `approved` changelog bullet)? Answer: "Recorded: specs 122, 124 and 137 have an approved changelog bullet each (the person approved spec 273 with A4 on 2026-12-23). All 23 struck criteria describe only the console. Committed. Go on with ship pr and land."
+- Decided by the user (2026-12-23, stop of spec-273.2): Should the skipped follow-ups from verification (strike the remaining spec 122 criteria; scope the test_130 platform major-bump skip to 2.0.0) be done in this PR? Answer: "no, not in this PR; name the follow-ups in the PR body"
 
 ## Notes for the architect
 
@@ -81,3 +82,4 @@ None.
 - 2026-12-23 answer to the stop of spec-273.1 approved by the user: "no, keep _main unchanged"
 - 2026-12-23 done
 - 2026-12-23 answer to the stop of spec-273.2 approved by the user: "Recorded: specs 122, 124 and 137 have an approved changelog bullet each (the person approved spec 273 with A4 on 2026-12-23). All 23 struck criteria describe only the console. Committed. Go on with ship pr and land."
+- 2026-12-23 answer to the stop of spec-273.2 approved by the user: "no, not in this PR; name the follow-ups in the PR body"
