@@ -1,4 +1,4 @@
-"""Spec 263: the fixture documents of the six public `cplat --json` outputs (docs/JSON-OUTPUTS.md).
+"""Spec 263 and 265: the fixture documents of the six public `cplat --json` outputs and the claim and outcome (docs/JSON-OUTPUTS.md).
 
 `documents(tmp_path, monkeypatch)` returns `{output name: [document, ...]}`, keyed by the names of `json_outputs.OUTPUTS`. Each document
 is built by the real producer (`nextcmd.main`, `needs.collect`/`collect_repo`, `dispatch_view.status_doc`/`plan_doc`/`report_doc`,
@@ -90,6 +90,20 @@ def _unit(key: str, **fields) -> dict:
 
 # ---------------- dispatch status, plan, report ----------------
 
+def _claims(*, lost: bool = False) -> None:
+    """Spec 265: a building and a landing claim of SLUG, and with `lost` a lease lost today (written through `dispatch_claims`)."""
+    import dispatch_claims as dc
+    rows = [("issue-8.1-aaaaaaaa", 8, "out", None, "2026-11-10T14:30:00"),
+            ("issue-9.1-bbbbbbbb", 9, "landing", "https://github.com/acme/shop-api/pull/19", "2026-11-10T15:00:00")]
+    if lost:
+        rows.append(("issue-6.1-cccccccc", 6, "lost", None, "2026-11-10T11:00:00"))
+    for cid, n, status, pr, lease in rows:
+        rec = {"schema": 1, "claim_id": cid, "repo": SLUG, "unit": f"issue-{n}.1", "item": f"#{n}", "key": f"issue-{n}", "kind": "fix",
+               "slot": n, "status": status, "claimed_at": "2026-11-10T10:00:00", "lease_expires_at": lease, "pr": pr,
+               **({"ended_at": "2026-11-10T11:00:00"} if status == "lost" else {})}
+        dc.update(SLUG, cid, lambda r, rec=rec: {**r, **rec})
+
+
 def _dispatch_state(root: Path, mp) -> None:
     """The dispatcher's state of SLUG: a running unit with a PR, a paused ship unit, an escalated one today, a queue and a held item."""
     import dispatch_state as ds
@@ -128,6 +142,7 @@ def _status_docs(tmp_path: Path, mp) -> list[dict]:
     _isolate(mp, root)
     repo = _git_repo(root / "repo")
     _dispatch_state(root, mp)
+    _claims(lost=True)                                        # `slots.remote`, `slots.expired`
     docs = []
     _readings(root, five=30.0, week=44.0, headless=True)      # behind the weekly pace
     docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={"mode": "plan"})))
@@ -162,6 +177,7 @@ def _plan_docs(tmp_path: Path, mp) -> list[dict]:
     repo = _git_repo(root / "repo")
     unavailable = [{"source": "github", "error": "gh: network unreachable"}]
     docs = []
+    _claims()                                                 # `slots.remote`
     _readings(root, five=None, week=44.0)                     # a first reading: `plan.max_running` is set (1)
     plan_mode = _policy(repo, slots=2, budget={"mode": "plan"})
     docs.append(dispatch_view.plan_doc(repo, SLUG, plan_mode, _candidates(), unavailable=unavailable, roadmap_text="# Roadmap\n"))
@@ -196,6 +212,7 @@ def _report_docs(tmp_path: Path, mp) -> list[dict]:
         {"unit": "issue-2.1", "item": "#2", "kind": "fix", "outcome": "stuck", "pr": None, "tokens": None, "reason": "boom",
          "started_at": "2026-11-10T08:00:00", "ended_at": "2026-11-10T10:00:00"}]))
     ds.days_held(SLUG, "2026-11-10", "#3", "blocked")
+    _claims(lost=True)                                        # `days[].usage_unknown`
     ds.update(SLUG, lambda st: st.update(ledger={"2026-11-10": {"units": {"issue-1.1": 5}, "agent": 100}}))
     return [dispatch_view.report_doc(SLUG)]
 
@@ -379,7 +396,7 @@ def _runs_docs(tmp_path: Path, mp) -> list[dict]:
 
 
 def documents(tmp_path: Path, monkeypatch) -> dict[str, list[dict]]:
-    """The fixture documents of the six outputs, keyed by the output names; `cplat next` is run with its stdout captured."""
+    """The fixture documents of the six outputs and (spec 265) the claim and the outcome, keyed by the output names; `cplat next` is run with its stdout captured."""
     def run_next(call) -> str:
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
@@ -392,6 +409,8 @@ def documents(tmp_path: Path, monkeypatch) -> dict[str, list[dict]]:
             found[name] = build(tmp_path, mp)
     with monkeypatch.context() as mp:
         found[NEXT] = _next_docs(tmp_path, mp, run_next)
+    import support_265
+    found.update(support_265.documents())
     for name, docs in found.items():
         assert docs and all(d.get("schema") == 1 for d in docs), name
     return found
