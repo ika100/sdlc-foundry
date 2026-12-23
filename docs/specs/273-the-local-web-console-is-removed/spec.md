@@ -1,7 +1,7 @@
 ---
 spec_id: 273-the-local-web-console-is-removed
 title: The local web console is removed
-status: done
+status: building
 priority: P1
 shape: platform
 tracks: [1556]
@@ -85,3 +85,4 @@ None.
 - 2026-12-23 answer to the stop of spec-273.2 approved by the user: "Recorded: specs 122, 124 and 137 have an approved changelog bullet each (the person approved spec 273 with A4 on 2026-12-23). All 23 struck criteria describe only the console. Committed. Go on with ship pr and land."
 - 2026-12-23 answer to the stop of spec-273.2 approved by the user: "no, not in this PR; name the follow-ups in the PR body"
 - 2026-12-23 answer to the stop of spec-273.3 approved by the user: "The person struck AC-243.6 as replaced by AC-273.4 (2026-12-23); recorded in spec 243, committed and pushed. The CodeQL finding on cplat.py is fixed too (fixed text instead of argv). The approval check has no findings. docs/adr/README.md conflicts with main: the ADR index is generated, regenerate it. Land #1672."
+- 2026-12-24 back to building: re-plan after a land conflict (spec 266)
