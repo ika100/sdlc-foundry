@@ -26,7 +26,6 @@ pytest_plugins = ["runtemp", "depsmap", "checkoutguard"]  # spec 208: the run's 
 # passes; spec 212: --deps-record records the dependency map of a full run; #1395: no test moves the checkout
 
 import pytest
-from console_support import console  # noqa: F401  (spec 122: the running-console fixture)
 from sleepguard import pytest_runtest_makereport, pytest_runtest_protocol  # noqa: F401  (spec 185: the real-sleep guard)
 from sharding import (  # noqa: F401  (spec 112: --shard / --shard-report)
     pytest_addoption,

@@ -14,7 +14,7 @@ import pytest
 import yaml
 
 import core
-from console_support import need
+from needs_fixtures import need
 from system_fixtures import rich5, write_system
 
 WEBHOOK = "https://hooks.slack.test/services/T/B/X"
