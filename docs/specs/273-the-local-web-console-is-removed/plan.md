@@ -31,6 +31,7 @@ tasks:
     covers: [AC-273.4, AC-273.7, AC-273.8]
     parallel_safe: false
     depends_on: [t1]
+    done: true
   - id: t4
     title: docs/notifications.md replaces the console guide; docs, site and screenshots follow
     files: [docs/console.md, docs/img/console/board.jpg, docs/img/console/guide.jpg, docs/img/console/help.jpg, docs/img/console/how-it-works.jpg, docs/img/console/inbox.jpg, docs/img/console/new-or-ask.jpg, docs/img/console/run-panel.jpg, docs/img/console/system-change.jpg, docs/img/console/system.jpg, docs/img/console/tour.gif, docs/notifications.md, docs/media.yml, scripts/docs-identity-baseline.json, README.md, docs/QUICKSTART.md, docs/HOW-IT-WORKS.md, docs/GLOSSARY.md, docs/REVIEWING-A-SPEC.md, docs/autonomy.md, docs/ADOPTING.md, docs/dispatch.md, docs/img/sdlc-map.svg, docs/CHANGELOG.md, plugins/platform/README.md, site/scripts/sync-docs.mjs, site/astro.config.mjs, site/redirects.mjs, site/src/styles/custom.css, site/src/content/docs/compare.md, tests/cplat/test_225_doc_look.py, tests/cplat/test_260_docs_structure.py]
