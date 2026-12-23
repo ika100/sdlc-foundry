@@ -88,7 +88,7 @@ def test_ac_247_1_with_several_offenders_the_first_in_contract_order_is_printed(
 
 
 def test_ac_247_1_the_copier_questions_are_gone_and_dev_observability_is_new():  # AC-247.1
-    questions = yaml.safe_load((ROOT / "templates" / "gitops-app" / "copier.yml").read_text())
+    questions = yaml.safe_load((ROOT / "templates" / "system" / "copier.yml").read_text())
     assert "property_operators" not in questions and "resource_metrics" not in questions
     assert questions["dev_observability"]["choices"] == ["none", "lgtm"] or list(questions["dev_observability"]["choices"]) == ["none", "lgtm"]
     assert questions["dev_observability"]["default"] == "none"
@@ -303,13 +303,13 @@ def test_ac_247_2_the_old_would_install_operators_itself_line_is_gone(world):  #
 
 # ---------------- AC-247.3: the cluster commands of a system repo are pointers ----------------
 
-POINTER = ROOT / "templates" / "gitops-app" / "scripts" / "cluster-pointer.sh"
+POINTER = ROOT / "templates" / "system" / "scripts" / "cluster-pointer.sh"
 
 
 @pytest.mark.parametrize("recipe", ["cluster-up", "cluster-down", "bootstrap"])
 def test_ac_247_3_the_pointer_prints_one_line_exits_1_and_changes_nothing(tmp_path, recipe):  # AC-247.3
-    assert POINTER.is_file(), "templates/gitops-app/scripts/cluster-pointer.sh is missing"
-    scripts = json.loads((ROOT / "templates" / "gitops-app" / "devbox.json").read_text())["shell"]["scripts"]
+    assert POINTER.is_file(), "templates/system/scripts/cluster-pointer.sh is missing"
+    scripts = json.loads((ROOT / "templates" / "system" / "devbox.json").read_text())["shell"]["scripts"]
     assert scripts[recipe] == f"bash scripts/cluster-pointer.sh {recipe}"
     work = tmp_path / "repo"
     (work / "scripts").mkdir(parents=True)
@@ -332,4 +332,4 @@ def test_ac_247_3_the_pointer_prints_one_line_exits_1_and_changes_nothing(tmp_pa
 
 
 def test_ac_247_3_the_system_repo_no_longer_ships_bootstrap_sh():  # AC-247.3
-    assert not (ROOT / "templates" / "gitops-app" / "scripts" / "bootstrap.sh").exists()
+    assert not (ROOT / "templates" / "system" / "scripts" / "bootstrap.sh").exists()
