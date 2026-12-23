@@ -50,7 +50,7 @@ and run it for real. Everything that can be code is code (and has tests in tests
   cplat system set --env ENV [--promote RULE] [--policy POLICY] [--host HOST] [--observability lgtm|none|off] [--notify TARGET|off]   one environment's promote rule, policy, host, observability or alert notify target
   cplat runs [--json] [--since DAYS] [--repo OWNER/NAME] [--spec ID]   the run list (active and recent runs)
   cplat needs [--json] [--repo-dir DIR] [--system NAME]   what waits for your decision
-  cplat ui | cplat platform ui   the local console
+  cplat notify [--once | --loop] [--repo-dir DIR]   notifications and digests of a system (notify.yaml)
   cplat platform retro [--week W] [--json] [--out DIR] | propose --dir DIR | post [--dir DIR]   weekly platform retro
 
 Plumbing keeps its name:
@@ -106,14 +106,14 @@ NOUNS: dict[str, dict[str, tuple[str, list[str]]]] = {
     "instance": {"promote": ("promote", []), "rollback": ("rollback", []), "secret": ("secret", []), "verify": ("smoke", ["run"])},
     "issue": {"triage": ("triage", [])},
     "platform": {"doctor": ("doctor", []), "update": ("update", []), "versions": ("versions", []), "fleet": ("fleet", []), "runs": ("runs", []), "retro": ("retro", []),
-                 "release": ("platrelease", []), "ui": ("ui", []), "pr-check": ("house_rules", []), "eval-gate": ("evalgate", []), "rules": ("rulescheck", []),
+                 "release": ("platrelease", []), "pr-check": ("house_rules", []), "eval-gate": ("evalgate", []), "rules": ("rulescheck", []),
                  "hold": ("holdcmd", []), "change-quality": ("changequality", []), "app": ("ghapp", [])},
 }
 
 PLUMBING = {
     "shape": "shapecmd", "feedback": "feedback", "model": "modelcmd", "spec": "spec", "pr": "pr", "quiet": "quiet", "validate": "validate",
     "headless": "headless", "deps": "deps", "alerts": "alerts", "tokens": "tokens", "budget": "budget", "adopt": "adopt",
-    "needs": "needs", "ui": "ui", "dispatch": "dispatch", "adr": "adrcmd", "plan": "plancmd",
+    "needs": "needs", "notify": "notify", "dispatch": "dispatch", "adr": "adrcmd", "plan": "plancmd",
     "explore": "explore", "next": "nextcmd", "waits": "waitdetach", "roadmap": "roadmap",
 }
 
@@ -137,6 +137,20 @@ def _file_crash(argv: list[str], exc: Exception) -> list[str]:
     return [_REPORT_HINT]
 
 
+_GONE = "was removed in 6.0: `cplat next` and `cplat needs` show what waits for you"
+
+
+def _removed(argv: list[str]) -> str:
+    """Spec 273: the line for a removed name (fixed text, never the caller's words), or "". Nothing is imported."""
+    if argv[:2] == ["ui", "notify"]:
+        return "`cplat ui notify` is `cplat notify` in 6.0"
+    if argv[:1] == ["ui"]:
+        return f"`cplat ui` {_GONE}"
+    if argv[:2] == ["platform", "ui"]:
+        return f"`cplat platform ui` {_GONE}"
+    return ""
+
+
 def _resolve(argv: list[str]) -> tuple[str, list[str], str] | int:
     """(module, its argv, label of the command), or the exit code after printing."""
     name = argv[0] if argv else ""
@@ -146,6 +160,10 @@ def _resolve(argv: list[str]) -> tuple[str, list[str], str] | int:
     if name == "runs" and all(a.startswith("-") or (i and argv[i].lstrip("-").isdigit()) or (i and argv[i - 1] in RUNLIST_VALUED)
                               for i, a in enumerate(argv[1:], 1)):
         return "runlist", argv[1:], name   # spec 122: the verb-less form lists runs
+    removed = _removed(argv)
+    if removed:
+        print(removed, file=sys.stderr)
+        return 2
     if name in PLUMBING:
         return PLUMBING[name], argv[1:], name
     if name in NOUNS:
