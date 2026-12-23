@@ -10,6 +10,7 @@ tasks:
     covers: [AC-273.1, AC-273.2, AC-273.4]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Hints and wording in code name commands and docs/notifications.md, not the console
     files: [scripts/cplat/triage_act.py, tests/cplat/test_176_act.py, scripts/cplat/notify_config.py, scripts/cplat/unattended.py, scripts/cplat/dispatch_notify.py, scripts/cplat/stages.py, scripts/cplat/runlist.py, scripts/cplat/releases.py, scripts/cplat/engine_issue.py]
