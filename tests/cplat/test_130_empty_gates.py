@@ -656,6 +656,8 @@ def test_the_release_is_a_minor_no_plugin_or_marketplace_major_bump_ac_130_16():
     before = {p["name"]: int(p["version"].split(".")[0]) for p in old["plugins"]}
     for p in new["plugins"]:
         if p["name"] in before:
+            if p["name"] == "platform":   # spec 273: the console removal is the platform plugin's planned 2.0.0
+                continue
             assert int(p["version"].split(".")[0]) <= before[p["name"]], f"plugin {p['name']} got a major bump since {tags[0]}"
 
 
