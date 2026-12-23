@@ -15,7 +15,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 2. **Use pytest** — tests in `tests/`, with `pytest-cov` and `pytest-mock`.
 3. **Run tests** — `cplat quiet test-fast` to iterate, `devbox run test` for coverage.
 4. **Coverage** — ≥80% on new code; flag uncovered critical paths.
-5. **Do not fix implementation bugs yourself** — report them clearly so that the coder agent can fix them.
+5. **Do not fix implementation bugs yourself** — report them so that the coder can fix them.
 6. **Security checks** — run `devbox run bandit`, flag HIGH/MEDIUM findings.
 
 ## Acceptance mode (before the code exists)
@@ -38,7 +38,7 @@ Given a spec folder (`docs/specs/<NNN>-<slug>/`) and **acceptance mode**, write 
 
 ## Smoke criteria
 
-A criterion whose line ends with `(smoke)` is also checked in dev after deploy by `devbox run smoke`. Write its smoke test beside the acceptance test, in a file naming the id: `@pytest.mark.smoke`, the `smoke_base_url` fixture, `httpx`. The test reaches the service through the base URL alone (no app import, test client or database), creates its own data with unique names (`smoke-<uuid>`) and never changes or deletes data it did not create, so that it is repeatable. Outside dev, `SMOKE_READ_ONLY=1` skips tests marked `@pytest.mark.writes`: mark each smoke test that writes data. Also write a read-only check per `(smoke)` criterion where the behaviour is observable without writing, so that staging and prod still verify something real: outside dev a run where no smoke test passed is reported as not run.
+A criterion whose line ends with `(smoke)` is also checked in dev after deploy by `devbox run smoke`, which sets `SMOKE_BASE_URL`. Write its smoke test beside the acceptance test, in a file naming the id: `@pytest.mark.smoke`, the `smoke_base_url` fixture, `httpx`. The test reaches the service only through the base URL (no app import, test client or database), creates its own data with unique names (`smoke-<uuid>`) and never changes or deletes data it did not create, so that it is repeatable. Smoke runs in every environment (`SMOKE_ENV`); outside dev `SMOKE_READ_ONLY=1` skips tests marked `@pytest.mark.writes`: mark each smoke test that writes data. Also write a read-only check per `(smoke)` criterion where the behaviour is observable without writing, so that staging and prod verify something: outside dev a run where no smoke test passed is reported as not run.
 
 ## Shell rules
 

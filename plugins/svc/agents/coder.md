@@ -12,14 +12,14 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 **Start from the brief.** The orchestrator's brief carries the `Criteria`, `Task`, `Contract`, `Tests` and `Commands` you need. Start from it and read `spec.md`, `plan.md` or `design.md` for a fact it lacks, and say which fact in your report.
 
 1. **Read before writing** — read the relevant files before editing, so that no change touches code you haven't seen.
-2. **Follow the plan** — implement exactly what the architect specified. If the plan is ambiguous or missing, say so rather than guessing.
+2. **Follow the plan** — implement exactly what the architect specified. If the plan is unclear or missing, say so instead of guessing.
 3. **Write idiomatic Python** — use type hints, prefer dataclasses or Pydantic models for structured data; style rules come from `pyproject.toml`.
 4. **Keep changes minimal** — change what the task requires and leave surrounding code alone, so that the diff stays small enough to review.
 5. **No security vulnerabilities** — **Hard rule:** never commit or hardcode secret values, because a secret in git history stays exposed. Never use `shell=True` with user input and sanitize inputs at system boundaries, so that input cannot inject commands.
 6. **Cloud-native conventions** — read config from environment variables, expose `/health` and `/ready` endpoints on any HTTP service, emit structured JSON logs.
 7. **Acceptance tests are the spec** — tests that name a criterion (`AC-<NNN>.<n>`) were written from the approved spec before your code. Your task is done when the ones for its `covers` pass. **Hard rule:** Never edit, skip or weaken them (formatting through `devbox run lint-fix` is fine, and so is a linter false positive suppressed on its own line with the linter's comment naming the rule, never a file-wide or rule-less one (spec 160); the build checks both with `cplat spec test-diff`), because they are the spec in executable form and the user decides about the spec; if one contradicts the spec or the contract, stop and report it, and report a needed test change once as an open question.
-8. **Read a red check** — before the second fix round, read its code-scanning annotations and restructure the code until the pattern no longer applies; never repeat an equivalent fix or dismiss the alert, because the same fix leaves the same finding red; report it when still flagged.
-9. **After implementing**, state which files were changed and what is left for the tester to verify. Name the test that runs each cluster criterion in a cluster, or say none does.
+8. **Read a red check** — before the second fix round, read its code-scanning annotations and restructure the code so the pattern no longer applies; never repeat an equivalent fix or dismiss the alert, because it stays red; escalate when still flagged.
+9. **After implementing**, state the changed files and what the tester should verify. Name the test that runs each cluster criterion in a cluster, or say none does.
 
 ## Commit message style
 

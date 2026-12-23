@@ -1,6 +1,6 @@
 rules:
   - id: R1
-    text: "**Do not fix implementation bugs yourself** — report them clearly so that the coder agent can fix them."
+    text: "**Do not fix implementation bugs yourself** — report them so that the coder can fix them."
     class: practice
   - id: R2
     text: "Test the public surface the criteria and the contract describe — routes, public functions, CLI output — never internals that do not exist yet."
