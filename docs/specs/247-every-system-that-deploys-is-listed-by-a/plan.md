@@ -60,6 +60,7 @@ tasks:
     covers: [AC-247.3]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: Doctor compares exactly the operators operator_needs names with the cluster
     files:
