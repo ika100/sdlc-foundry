@@ -81,6 +81,7 @@ tasks:
     covers: [AC-247.4]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t8
     title: /system:new creates or joins the cluster repo
     files:
