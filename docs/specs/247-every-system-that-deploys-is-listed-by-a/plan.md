@@ -1,7 +1,7 @@
 ---
 spec_id: 247-every-system-that-deploys-is-listed-by-a
 shape: platform
-spec_hash: 16e47d9317f2
+spec_hash: ad9e744d8127
 summary: The cluster repo becomes the only owner of operators; /system:new creates or joins it, /platform:update --migrate moves 5.x systems
 tasks:
   - id: d1
@@ -124,7 +124,6 @@ tasks:
     covers: [AC-247.7, AC-247.8, AC-247.9, AC-247.11]
     parallel_safe: true
     depends_on: [t1, t2, t8]
-    done: true
   - id: t11a
     title: Existing end-to-end scripts run on 6.0 inputs
     files:
@@ -309,6 +308,8 @@ The levels are d1, t1, t2 → t3, t5, t7, t8 → t6, t9, t11a → t11b, t12. Rea
 **Done when:** the command acceptance tests of AC-247.4 pass, and so do the listed tests.
 
 ## t9 — /platform:update --migrate moves a 5.x system; plain update and fleet refuse it
+
+**Amended 2026-12-23 (AC-247.9):** compare the takeover render with the same (candidate) renderer run on a copy of the system from before the migration with `operators: owner`; list files that differ from the 5.x render only through newer templates in the system repo PR body, under their own heading. A difference the migration causes still stops it.
 
 **Files:** scripts/cplat/migrate6.py, scripts/cplat/update.py, scripts/cplat/fleet_pr.py, tests/cplat/test_migrate6.py, tests/cplat/test_update_121_fleet.py, tests/cplat/test_upgrade_121_cmds.py
 **Covers:** AC-247.7, AC-247.8, AC-247.9, AC-247.11 (refusal without `--migrate`, fleet)
