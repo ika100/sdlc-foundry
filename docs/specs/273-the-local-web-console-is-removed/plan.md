@@ -38,6 +38,7 @@ tasks:
     covers: [AC-273.4, AC-273.5, AC-273.6]
     parallel_safe: true
     depends_on: [t2]
+    done: true
 ---
 
 Levels: t1, t3, t5 → t2 → t4. t2 needs t1 because `ui.py` imports `console`, and because both change `tests/cplat/test_notify.py`.
@@ -185,7 +186,7 @@ notifications text and the `cplat notify --once` schedule. No reader page outsid
   - `README.md` row 82: the guide row becomes `[Notifications](docs/notifications.md)` with "`cplat notify`: which event reaches you
     on GitHub, desktop, Slack or email"
   - `QUICKSTART.md` 181: what waits is shown by `/platform:next` (`cplat next`), and the notifications guide is linked
-  - `HOW-IT-WORKS.md` 22 and `GLOSSARY.md` 73: "in `cplat needs` and through the notifications you chose ([notifications](notifications.md))"
+  - `HOW-IT-WORKS.md` 22 and `GLOSSARY.md` 73: "in `cplat needs` and through the notifications you chose (link `notifications.md`)"
   - `REVIEWING-A-SPEC.md` 43: drop the console sentence
   - `autonomy.md` lines 5, 80, 96, 114, 118 and 122: name `cplat needs`, `/system:autonomy show` or `/system:autonomy approve`
     instead of the console, and drop the console anchor link

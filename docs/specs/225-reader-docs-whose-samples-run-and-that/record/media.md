@@ -4,15 +4,6 @@ The table of `docs/media.yml`: every screenshot and recording on a reader page, 
 
 | File | Kind | Shows | Version | Date | Pages |
 |---|---|---|---|---|---|
-| `docs/img/console/inbox.jpg` | screenshot | /platform:ui: the Inbox with a promotion selected | 5.3.0 | 2026-10-27 | `docs/console.md`, `site/src/content/docs/guides/console.md` |
-| `docs/img/console/new-or-ask.jpg` | screenshot | /platform:ui: the New or ask dialog with a described change | 5.3.0 | 2026-10-27 | `docs/console.md`, `site/src/content/docs/guides/console.md` |
-| `docs/img/console/board.jpg` | screenshot | /platform:ui: the Board with the stage strip and the cards | 5.3.0 | 2026-10-27 | `docs/console.md`, `site/src/content/docs/guides/console.md`, `site/src/content/docs/index.mdx` |
-| `docs/img/console/run-panel.jpg` | screenshot | /platform:ui: the panel of a stopped run with its diagnosis and ways forward | 5.3.0 | 2026-10-27 | `docs/console.md`, `site/src/content/docs/guides/console.md` |
-| `docs/img/console/system.jpg` | screenshot | /platform:ui: the System page as a tree with a component opened | 5.3.0 | 2026-10-27 | `docs/console.md`, `site/src/content/docs/guides/console.md` |
-| `docs/img/console/system-change.jpg` | screenshot | /platform:ui: the Change APIs form with the command and the system.yaml diff | 5.7.0 | 2026-11-04 | `docs/console.md`, `site/src/content/docs/guides/console.md` |
-| `docs/img/console/help.jpg` | screenshot | /platform:ui: the help panel on the System page | 5.3.0 | 2026-10-27 | `docs/console.md`, `site/src/content/docs/guides/console.md` |
-| `docs/img/console/guide.jpg` | screenshot | /platform:ui: the guide inside the console | 5.3.0 | 2026-10-27 | `docs/console.md`, `site/src/content/docs/guides/console.md` |
-| `docs/img/console/how-it-works.jpg` | screenshot | /platform:ui: the How it works page with the eight stages | 5.7.0 | 2026-11-04 | `docs/console.md`, `site/src/content/docs/guides/console.md` |
 | `site/public/demo/demo-run.cast.gz` | recording | cplat system new taskboard.yaml --no-github --org demo-org, cplat system set --env dev --observability lgtm, devbox run render, WITH_ARGO=0 devbox run cluster-up, docker build, k3d image import, devbox run pin, kubectl apply -k, curl of both health endpoints, cplat system status | 5.30.0 | 2026-11-29 | `site/src/content/docs/get-started/watch-a-run.mdx`, `site/src/content/docs/index.mdx` |
 | `docs/img/demo.gif` | recording | cplat system new taskboard.yaml --no-github --org demo-org, cplat system set --env dev --observability lgtm, devbox run render, WITH_ARGO=0 devbox run cluster-up, docker build, k3d image import, devbox run pin, kubectl apply -k, curl of both health endpoints, cplat system status; the same recording as a GIF, 1.25 times faster | 5.30.0 | 2026-11-29 | `README.md` |
 | `site/public/demo/shots/web.png` | screenshot | uv run --with playwright python3 scripts/journey/shots.py taskboard --env dev: the taskboard-web start page in dev in a browser | 5.30.0 | 2026-11-29 | `site/src/content/docs/get-started/watch-a-run.mdx` |
