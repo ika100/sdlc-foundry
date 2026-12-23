@@ -24,6 +24,7 @@ tasks:
     covers: [AC-269.10]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: Approve and reject a correction, reopen its task, build state shows rebuilds
     files: [scripts/cplat/corrections_settle.py, scripts/cplat/buildcmd.py, tests/cplat/test_corrections_settle.py]

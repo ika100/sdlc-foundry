@@ -436,7 +436,7 @@ def previous_index(report: dict) -> dict:
 
 def build(records: list[dict], *, auto_issues: list[dict], open_issues: list[dict], specs: list[dict], week: str, store: str,
           generated_at: str, malformed: int = 0, rules_to_retire: dict | None = None, explore: dict | None = None,
-          suite_time: dict | None = None, flaky: dict | None = None) -> dict:
+          suite_time: dict | None = None, flaky: dict | None = None, followups: list[dict] | None = None) -> dict:
     cur, prev = _split(records, week)
     start, end = week_bounds(week)
     by_shape, repo_list = _repos(cur, prev)
@@ -463,6 +463,7 @@ def build(records: list[dict], *, auto_issues: list[dict], open_issues: list[dic
         rep["suite_time"] = suite_time
     if flaky is not None:
         rep["flaky"] = flaky
+    rep["spec_corrections"] = runs_report.aggregate_corrections(cur, followups or [])
     rep["evidence"] = _evidence(rep)
     return rep
 
@@ -572,6 +573,9 @@ def _render(report: dict, proposals_md: str | None, public: bool) -> str:
         out += ["| kind | " + " | ".join(cols) + " |", "|---" * (len(cols) + 1) + "|"]
         for kind, outs in r["runs"].items():
             out.append(f"| {kinds[kind]} | " + " | ".join(_cell(outs[c]) for c in cols) + " |")
+
+    if r.get("spec_corrections") is not None:     # spec 269; older report.json files have none
+        out.append(runs_report.corrections_line(r["spec_corrections"]))
 
     out.append("## Repos per shape")
     if "runs" in nd:
