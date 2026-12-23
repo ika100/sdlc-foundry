@@ -10,7 +10,6 @@ tasks:
     covers: [AC-273.1, AC-273.2, AC-273.4]
     parallel_safe: true
     depends_on: []
-    done: true
   - id: t3
     title: Hints and wording in code name commands and docs/notifications.md, not the console
     files: [scripts/cplat/triage_act.py, tests/cplat/test_176_act.py, scripts/cplat/notify_config.py, scripts/cplat/unattended.py, scripts/cplat/dispatch_notify.py, scripts/cplat/stages.py, scripts/cplat/runlist.py, scripts/cplat/releases.py, scripts/cplat/engine_issue.py]
@@ -24,7 +23,6 @@ tasks:
     covers: [AC-273.4, AC-273.5, AC-273.9]
     parallel_safe: true
     depends_on: []
-    done: true
   - id: t2
     title: Delete the console package and its tests; move the JSON fixtures to needs_fixtures.py
     files: [scripts/cplat/console/__init__.py, scripts/cplat/console/actions.py, scripts/cplat/console/autonomy_page.py, scripts/cplat/console/board.py, scripts/cplat/console/glossary.py, scripts/cplat/console/guide.py, scripts/cplat/console/handoff.py, scripts/cplat/console/help.py, scripts/cplat/console/html.py, scripts/cplat/console/inbox.py, scripts/cplat/console/layout.py, scripts/cplat/console/mirror.py, scripts/cplat/console/palette.py, scripts/cplat/console/panels.py, scripts/cplat/console/preview.py, scripts/cplat/console/server.py, scripts/cplat/console/settings_page.py, scripts/cplat/console/sources.py, scripts/cplat/console/static/console.css, scripts/cplat/console/static/console.js, scripts/cplat/console/switcher.py, scripts/cplat/console/system_page.py, scripts/cplat/gitops.py, scripts/cplat/core.py, tests/cplat/needs_fixtures.py, tests/cplat/console_support.py, tests/cplat/conftest.py, tests/cplat/autonomy_support.py, tests/cplat/test_console_actions.py, tests/cplat/test_console_pages.py, tests/cplat/test_console_polish.py, tests/cplat/test_console_preview.py, tests/cplat/test_console_server.py, tests/cplat/test_console_static.py, tests/cplat/test_124_console.py, tests/cplat/test_196_console_panel.py, tests/cplat/test_243_console_banner.py, tests/cplat/test_122_action_inputs.py, tests/cplat/test_122_guide.py, tests/cplat/test_122_help.py, tests/cplat/test_122_views_b.py, tests/cplat/test_122_final_evidence.py, tests/cplat/test_122_producers_doctor.py, tests/cplat/test_124_final.py, tests/cplat/test_167_budget_inbox.py, tests/cplat/test_179_platform_notify.py, tests/cplat/test_notify.py, tests/cplat/test_notify_355.py, tests/cplat/test_stages.py, tests/cplat/test_ghe_host.py, tests/cplat/test_rate_limit_137.py, tests/cplat/test_192_stages.py, tests/cplat/test_1148_detached_python.py]
