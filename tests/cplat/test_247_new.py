@@ -170,7 +170,7 @@ def test_ac_247_5_without_github_the_cluster_repo_is_made_locally_and_the_comman
 
 def test_ac_247_5_property_operators_install_is_no_longer_passed(world):  # AC-247.5
     req = newapp.resolve(world.args(MANIFEST, "--no-github"))
-    gitops = next(e for e in req["entries"] if e["shape"] == "gitops-app")
+    gitops = next(e for e in req["entries"] if e["shape"] == "system")
     assert not any("property_operators" in a for a in gitops["args"]), gitops["args"]
 
 
