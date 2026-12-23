@@ -354,8 +354,8 @@ def test_the_none_installed_fix_names_the_starter_plugin_ac_174_6(monkeypatch): 
 # ---------------- AC-174.7: versions, description, changelog ----------------
 
 # the minor each plugin reached with spec 174 (one minor up from 5.16.0); later releases may only go higher, same major
-# (spec 274 took shared and svc to a new major when it removed their commands: they start at 2.0 and 5.0)
-SHIPPED = {"api": (1, 3), "cluster": (1, 4), "component": (1, 17), "instance": (1, 6), "issue": (1, 2), "platform": (1, 8), "resource": (1, 9), "shared": (2, 0), "svc": (5, 0), "svc-go": (0, 8), "svc-java": (0, 8), "system": (1, 16), "web": (0, 8)}
+# (spec 274 took shared and svc to a new major when it removed their commands: they start at 2.0 and 5.0; spec 247 did the same for platform and system, 2.0)
+SHIPPED = {"api": (1, 3), "cluster": (1, 4), "component": (1, 17), "instance": (1, 6), "issue": (1, 2), "platform": (2, 0), "resource": (1, 9), "shared": (2, 0), "svc": (5, 0), "svc-go": (0, 8), "svc-java": (0, 8), "system": (2, 0), "web": (0, 8)}
 
 
 @pytest.mark.parametrize("name", (*LIVE, "shared"))
