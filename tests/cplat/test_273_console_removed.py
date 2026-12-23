@@ -172,7 +172,8 @@ def test_the_site_has_no_console_page_source_ac_273_4():  # AC-273.4
 
 
 def test_no_code_imports_the_console_ac_273_4():  # AC-273.4
-    pattern = re.compile(rf"^\s*(from|import)\s+({CONSOLE}|{UI}|{CONSOLE}_support)\b|from\s+{CONSOLE}\.", re.M)
+    names = rf"(cplat\.)?({CONSOLE}|{UI}|{CONSOLE}_support)\b"
+    pattern = re.compile(rf"^\s*(from\s+{names}|import\s+(\w+\s*,\s*)*{names}|from\s+cplat\s+import\s+[^\n]*\b({CONSOLE}|{UI})\b)", re.M)
     offenders = []
     for base in ("scripts", "tests"):
         for path in (ROOT / base).rglob("*.py"):
@@ -267,6 +268,17 @@ def test_the_json_outputs_keep_their_options_ac_273_7():  # AC-273.7 (guard)
     import needs
     ns = needs.build_parser().parse_args(["--json", "--repo-dir", "x", "--system", "s", "--since", "3"])
     assert (ns.json, ns.repo_dir, ns.system, ns.since) == (True, "x", "s", 3)
+
+
+def test_the_json_producers_keep_their_fields_ac_273_7():  # AC-273.7 (guard)
+    import needs
+    import runlist
+    assert callable(needs.collect) and callable(runlist.collect)
+    assert needs.SCHEMA == 1
+    assert runlist.build_parser().parse_args(["--json"]).json is True
+    source = (ROOT / "scripts" / "cplat" / "needs.py").read_text(encoding="utf-8")
+    for field in ('"schema"', '"system"', '"read_at"', '"items"', '"unavailable"'):
+        assert field in source, field
 
 
 def test_the_stage_vocabulary_keeps_its_functions_ac_273_7():  # AC-273.7 (guard)
