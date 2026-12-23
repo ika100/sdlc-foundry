@@ -15,7 +15,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | Spec | Priority | Status | Criteria | Tracks |
 |---|---|---|---|---|
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
-| [247-every-system-that-deploys-is-listed-by-a](specs/247-every-system-that-deploys-is-listed-by-a/spec.md) — Every system that deploys is listed by a cluster repo | P1 | approved | 11 |  |
+| [247-every-system-that-deploys-is-listed-by-a](specs/247-every-system-that-deploys-is-listed-by-a/spec.md) — Every system that deploys is listed by a cluster repo | P1 | building | 11 |  |
 | [255-main-reuses-the-pr-s-ci-when-the-trees](specs/255-main-reuses-the-pr-s-ci-when-the-trees/spec.md) — Main reuses the PR's CI when the trees match | P1 | building | 12 |  |
 | [257-alerts-notify-slack-teams-e-mail-or-a](specs/257-alerts-notify-slack-teams-e-mail-or-a/spec.md) — Alerts notify Slack, Teams, e-mail or a webhook | P1 | approved | 9 |  |
 | [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | approved | 10 |  |

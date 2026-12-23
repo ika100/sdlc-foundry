@@ -1,7 +1,7 @@
 ---
 spec_id: 247-every-system-that-deploys-is-listed-by-a
 title: Every system that deploys is listed by a cluster repo
-status: approved
+status: building
 priority: P1
 shape: platform
 explored: true
@@ -158,3 +158,4 @@ The picture shows the target repo model. The highlighted part is what this spec 
 - 2026-12-23 draft: amend: AC-247.9 compares with the candidate renderer and lists drift since 5.x
 - 2026-12-23 amended AC-247.9: the takeover proof compares with the same renderer, and template drift since 5.x is listed in the PR body (decided by the person, stop of spec-247.17)
 - 2026-12-23 approved; the old plan is plan.v1.md
+- 2026-12-23 building
