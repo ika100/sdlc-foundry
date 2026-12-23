@@ -252,10 +252,17 @@ def test_the_run_record_holds_one_item_per_correction_ac_269_6(world):  # AC-269
 def test_ids_count_up_per_spec_and_a_second_correction_of_a_file_keeps_its_id_ac_269_6(world):  # AC-269.6
     corrected_world(world)
     world.unattended()
-    world.write(CORRECTED.replace("tmp_path", "home"))
-    assert correct(world, reason="second")[0] == 0
+    world.write(CORRECTED.replace('{"sent": 2}', '{"sent": 3}'))                 # a real second change of the same file
+    rc, out, err = correct(world, reason="second")
+    assert rc == 0 and "correction recorded" in out, out + err
     (e,) = ledger()
     assert e["id"] == "C1" and e["reason"] == "second" and e["status"] == "pending"
+    other = "tests/test_hooks.py"                                                # a second file gets the next id
+    assert review(world, "wrong", "existing", file=other, finding="AC-007.2: the older test expects 1")[0] == 0
+    world.write("# AC-007.2\ndef test_other():\n    assert 2\n", other)
+    rc, out, err = correct(world, other, kind="existing", task="t3")
+    assert rc == 0, out + err
+    assert [(x["id"], x["file"]) for x in ledger()] == [("C1", FILE), ("C2", other)]
 
 
 def test_the_list_shows_text_and_json_ac_269_6(world):  # AC-269.6

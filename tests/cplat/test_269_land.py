@@ -45,12 +45,25 @@ def land(w, capsys):
     return rc, cap.out + cap.err
 
 
+def policy(w, value):
+    """`.platform/dispatch.yml` of the clone with `gates.approve_specs: <value>` (kept out of git status)."""
+    (w.repo / ".platform").mkdir(exist_ok=True)
+    (w.repo / ".platform" / "dispatch.yml").write_text(f"slots: 1\ngates:\n  approve_specs: {value}\n")
+    with open(w.repo / ".git" / "info" / "exclude", "a") as f:
+        f.write(".platform/\n")
+
+
+APPROVE_SPECS = pytest.mark.parametrize("approve_specs", ["human", "self", "land"])
+
+
 def pending(*ids):
     return [entry(c, repo=SHOP, file=f"tests/test_{c.lower()}.py", reason=f"reason of {c}") for c in ids]
 
 
-def test_a_pending_correction_stops_the_land_before_the_merge_unattended_ac_269_7(land_world, capsys, monkeypatch):  # AC-269.7
+@APPROVE_SPECS
+def test_a_pending_correction_stops_the_land_before_the_merge_unattended_ac_269_7(land_world, capsys, monkeypatch, approve_specs):  # AC-269.7
     monkeypatch.setenv("CPLAT_HEADLESS", "1")
+    policy(land_world, approve_specs)
     write_ledger(pending("C1"))
     rc, out = land(land_world, capsys)
     assert rc == 5, out
@@ -92,16 +105,16 @@ def test_a_correction_settled_in_a_committed_changelog_line_no_longer_waits_ac_2
     path = land_world.repo / SPEC_DIR / "spec.md"
     text = path.read_text() + "- 2026-12-23 correction C1 approved by the user: tests/test_c1.py (sha256 " + "b" * 64 + ")\n"
     feature_commit(land_world, {f"{SPEC_DIR}/spec.md": text}, "docs(spec): approve correction C1 of 007")
-    import corrections
-    corrections.sync(land_world.repo, BUILT)
-    assert [e["status"] for e in ledger()] == ["approved"]
     rc, out = land(land_world, capsys)
     assert rc == 0, out
     assert len(land_world.events("merged")) == 1 and "waiting for the person" not in out
+    assert [e["status"] for e in ledger()] == ["approved"]               # the land settled it from the committed line
 
 
-def test_pending_deferred_approvals_still_merge_and_join_no_approval_ac_269_11(land_world, capsys):  # AC-269.11
+@APPROVE_SPECS
+def test_pending_deferred_approvals_still_merge_and_join_no_approval_ac_269_11(land_world, capsys, approve_specs):  # AC-269.11
     """Settled items and other repositories' items never wait either; the land merges as before."""
+    policy(land_world, approve_specs)
     write_ledger([entry("C1", repo=SHOP, status="approved"), entry("C2", repo=SHOP, status="rejected"), entry("C3", repo="other/repo")])
     write_deferred([deferred_entry(FILE, repo=SHOP)])
     rc, out = land(land_world, capsys)
