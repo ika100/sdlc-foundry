@@ -165,8 +165,9 @@ def test_update_of_a_5x_repo_removes_the_two_entries_and_keeps_the_others_ac_274
     assert "app@sdlc-foundry" not in after and "gitops@sdlc-foundry" not in after
     assert after["mine@elsewhere"] is True
     assert {k for k in before if k not in ("app@sdlc-foundry", "gitops@sdlc-foundry")} <= set(after)
-    line = next(ln for ln in out.splitlines() if "plugins removed:" in ln)       # also outside a migration
-    assert "app@sdlc-foundry" in line and "gitops@sdlc-foundry" in line
+    lines = [ln for ln in out.splitlines() if "plugins removed:" in ln]       # also outside a migration
+    assert lines, out
+    assert "app@sdlc-foundry" in lines[0] and "gitops@sdlc-foundry" in lines[0]
 
 
 # ---------------- AC-274.4: a 4.x repo is refused with one line ----------------
@@ -327,6 +328,10 @@ def test_the_breaking_fragment_names_what_goes_and_the_way_from_4x_to_6_0_ac_274
 
 
 def test_the_docs_the_plugin_deps_and_the_rules_checks_pass_ac_274_9(capsys):  # AC-274.9
+    # the end state the three checks must pass in: no removed plugin and no tombstone command in the tree
+    assert not (PLUGINS / "app").exists() and not (PLUGINS / "gitops").exists()
+    assert not list(PLUGINS.glob("*/commands/*.md")) or all("moved-to" not in f.read_text() for f in PLUGINS.glob("*/commands/*.md"))
+    assert not list((PLUGINS / "shared").glob("commands/*.md")) and not list((PLUGINS / "svc").glob("commands/*.md"))
     for script in ("check-docs.py", "check-plugin-deps.py"):
         p = subprocess.run([sys.executable, f"scripts/{script}"], cwd=ROOT, capture_output=True, text=True)
         assert p.returncode == 0, p.stdout + p.stderr
