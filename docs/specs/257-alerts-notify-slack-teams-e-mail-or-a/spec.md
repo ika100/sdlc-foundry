@@ -1,7 +1,7 @@
 ---
 spec_id: 257-alerts-notify-slack-teams-e-mail-or-a
 title: Alerts notify Slack, Teams, e-mail or a webhook
-status: done
+status: building
 priority: P1
 shape: platform
 ---
@@ -100,3 +100,4 @@ CodeQL|code-scanning|annotation| Answer: "CodeQL alerts 64/65/68/69 (alerts.py:2
 - 2026-12-21 answer to the stop of spec-257.6 approved by the user: "Re-plan the conflicting tasks per build.md 2.4a (main now has 248's templates/gitops-app -> templates/system rename and 249/258), keep both sides, keep d59aff46's notify_refs restructure (no keyed 'secret' read, no alert dismissal ever), then ship pr and land. Frozen-test changes that only follow the rename: one stop listing them all."
 - 2026-12-22 answer to the stop of spec-257.7 approved by the user: "Re-plan on current main (spec 266 is in): PR #1565 conflicts with main (templates/gitops-app -> templates/system rename). Send this unit back to build, re-plan only the conflicting tasks, rebuild on main merged in, verify and land. No hand resolution."
 - 2026-12-22 answer to the stop of spec-257.8 approved by the user: "Run first, before anything else: `cplat component build replan-land 257`. Do not run ship land first and do not rebase. Then follow references/build-replan.md: re-plan only the reopened tasks, rebuild them on main merged in, verify again, push without force, land. No hand resolution and no rebase (the person's decision 2026-12-21)."
+- 2026-12-23 back to building: re-plan after a land conflict (spec 266)
