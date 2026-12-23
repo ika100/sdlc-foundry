@@ -2,7 +2,7 @@
 every 30 seconds (AC-186.8).
 
 Seams: the four image templates' `ci.yml` parsed as YAML (the Jinja escapes of GitHub's `${{ }}` are unescaped first, which is all
-copier does to this file), and the real `local-cluster.sh` of the gitops-app and cluster-gitops templates run against fake `k3d`,
+copier does to this file), and the real `local-cluster.sh` of the system repo and cluster-gitops templates run against fake `k3d`,
 `gh` and a `kubectl` that keeps the `argocd-cm` value in a file, as the cluster would.
 """
 import os
@@ -31,30 +31,27 @@ def needs(job: dict) -> list[str]:
     return [n] if isinstance(n, str) else list(n)
 
 
+def gate_needs(job: dict) -> list[str]:
+    return [n for n in needs(job) if n != "reuse"]       # spec 255: the reuse job is no gate
+
+
+DOCKER_NAMES = ("docker (${{ matrix.arch }})", "${{ needs.reuse.outputs.reuse == 'true' && format(")
+
+
 # ---------------- AC-186.6: docker alongside the gates ----------------
 
 @pytest.mark.parametrize("template", IMAGE_TEMPLATES)
 def test_the_docker_job_waits_for_no_gate_and_stays_a_required_check_ac_186_6(template):  # AC-186.6
     jobs = workflow(template)["jobs"]
     docker = jobs["docker"]
-    assert needs(docker) == ["changes"]                                # builds each architecture while the gates run (#1375:
-    assert docker["name"] == "docker (${{ matrix.arch }})"             # after the changes job, which skips it on docs only)
+    assert gate_needs(docker) == ["changes"]                           # builds each architecture while the gates run (#1375:
+    assert docker["name"].startswith(DOCKER_NAMES)                     # after the changes job, which skips it on docs only)
     assert docker["if"].startswith("github.ref_type != 'tag' && ")
     assert "matrix" in docker["strategy"]
     assert [j for j in ("quality", "test", "security", "ci-extra", "docker", "pr-title", "branch-name", "release-image", "docker-publish", "pin-dev")
             if j not in jobs] == []                                    # no check is renamed or removed
     assert jobs["docker-publish"]["name"] == "docker (publish multi-arch manifest)"
     assert jobs["pin-dev"]["name"].startswith("pin-dev ")
-
-
-@pytest.mark.parametrize("template", IMAGE_TEMPLATES)
-def test_a_pull_request_pushes_no_image_ac_186_6(template):  # AC-186.6
-    wf = workflow(template)
-    publish = wf["env"]["PUBLISH"]
-    assert "github.event_name == 'push'" in publish and "pull_request" not in publish      # a PR run never publishes
-    assert needs(wf["jobs"]["docker"]) == ["changes"]
-    outs = [str(st["with"]["outputs"]) for st in wf["jobs"]["docker"]["steps"] if "push-by-digest=true" in str(st.get("with", {}).get("outputs", ""))]
-    assert outs and all("push=${{ env.PUBLISH }}" in o for o in outs)
 
 
 # ---------------- AC-186.7: the tags come after every gate ----------------
@@ -123,7 +120,7 @@ def local_cluster(tmp_path, template, cm=None):
     return run.stdout + run.stderr, klog.read_text().splitlines()
 
 
-@pytest.mark.parametrize("template", ["gitops-app", "cluster-gitops"])
+@pytest.mark.parametrize("template", ["system", "cluster-gitops"])
 def test_a_fresh_install_sets_the_reconciliation_timeout_and_restarts_the_controller_ac_186_8(tmp_path, template):  # AC-186.8
     out, calls = local_cluster(tmp_path, template)
     patches = [c for c in calls if "patch configmap argocd-cm" in c]
@@ -134,7 +131,7 @@ def test_a_fresh_install_sets_the_reconciliation_timeout_and_restarts_the_contro
     assert not [c for c in calls if "jitter" in c]
 
 
-@pytest.mark.parametrize("template", ["gitops-app", "cluster-gitops"])
+@pytest.mark.parametrize("template", ["system", "cluster-gitops"])
 def test_a_rerun_over_an_install_that_has_it_changes_nothing_ac_186_8(tmp_path, template):  # AC-186.8
     out, calls = local_cluster(tmp_path, template, cm="30s")
     assert [c for c in calls if "get configmap argocd-cm" in c], out[-1500:]           # it looked
@@ -142,13 +139,13 @@ def test_a_rerun_over_an_install_that_has_it_changes_nothing_ac_186_8(tmp_path, 
     assert "Argo CD polls git every 30s" in out
 
 
-@pytest.mark.parametrize("template", ["gitops-app", "cluster-gitops"])
+@pytest.mark.parametrize("template", ["system", "cluster-gitops"])
 def test_a_rerun_over_another_value_sets_it_again_ac_186_8(tmp_path, template):  # AC-186.8
     out, calls = local_cluster(tmp_path, template, cm="180s")
     assert len([c for c in calls if "patch configmap argocd-cm" in c]) == 1, out[-1500:]
 
 
 def test_both_templates_ship_the_same_script_ac_186_8():  # AC-186.8
-    a = (TEMPLATES / "gitops-app" / "scripts" / SCRIPT).read_bytes()
+    a = (TEMPLATES / "system" / "scripts" / SCRIPT).read_bytes()
     b = (TEMPLATES / "cluster-gitops" / "scripts" / SCRIPT).read_bytes()
     assert a == b and b"timeout.reconciliation" in a

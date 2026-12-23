@@ -15,7 +15,7 @@ from test_gitops import commit, composed_todo_api, gh, gitops_repo, run_compose,
 
 ROOT = core.PLATFORM_ROOT
 APP = "applications/todo"
-TPL = ROOT / "templates" / "gitops-app"
+TPL = ROOT / "templates" / "system"
 
 
 def staging_mod():
@@ -185,7 +185,7 @@ def test_a_red_ci_leaves_the_pr_open_with_a_comment_ac_093_6():  # AC-093.6
 # ---------------- AC-093.14: the docs describe the mechanism ----------------
 
 DOC_FILES = [      # 5.0: /gitops:promote is /instance:promote; the gitops deployment agent is gone
-    "docs/USER-JOURNEY.md", "docs/HOW-IT-WORKS.md", "templates/gitops-app/CLAUDE.md.jinja",
+    "docs/USER-JOURNEY.md", "docs/HOW-IT-WORKS.md", "templates/system/CLAUDE.md.jinja",
     "plugins/instance/commands/promote.md",
 ]
 
@@ -196,7 +196,7 @@ def test_no_document_says_staging_is_never_auto_merged_ac_093_14(rel):  # AC-093
     assert not re.search(r"never auto-?merged", text, re.I), rel
 
 
-@pytest.mark.parametrize("rel", ["docs/USER-JOURNEY.md", "docs/HOW-IT-WORKS.md", "templates/gitops-app/CLAUDE.md.jinja",
+@pytest.mark.parametrize("rel", ["docs/USER-JOURNEY.md", "docs/HOW-IT-WORKS.md", "templates/system/CLAUDE.md.jinja",
                                  "plugins/instance/commands/promote.md"])
 def test_the_documents_describe_automatic_staging_and_how_to_switch_it_off_ac_093_14(rel):  # AC-093.14
     text = (ROOT / rel).read_text()

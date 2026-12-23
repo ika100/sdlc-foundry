@@ -2,7 +2,7 @@
 
 Contract: design.md "scripts/gate.sh": `nothing`, `files` and `tests <gate> <runner> -- <command>` with the per-runner counting. The
 runners are the stub tools of gates130_support.py (JUnit XML, `--- PASS:` lines, a Vitest JSON report), so the counting rules are checked
-without a real toolchain. The source is templates/gitops-app/scripts/gate.sh; the other six templates carry a byte-identical copy."""
+without a real toolchain. The source is templates/system/scripts/gate.sh; the other six templates carry a byte-identical copy."""
 import os
 import shutil
 import subprocess

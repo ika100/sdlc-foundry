@@ -146,6 +146,8 @@ def plan_doc(repo: Path | str, slug: str, policy, candidates: list[dict], *, rea
 
 def _phase(unit: dict) -> str:
     status = str(unit.get("status") or "running")
+    if unit.get("land_wait") and status != "landing":
+        return "waits to land"      # #1622: a unit beyond the bound is not counted as landing
     if unit.get("kind") == "ship" and status not in ("paused", "landing"):
         phase = (dispatch_units._ship_state(unit.get("worktree") or "") or {}).get("phase")
         if phase and phase != "done":
@@ -200,12 +202,19 @@ def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | N
              "log": u.get("log"), "pr": u.get("pr"),
              **({"paused_at": _paused_at(u)} if _phase(u) == "paused" else {})} for u in units]
     cycle = st.get("last_cycle") or {}
+    held = [dict(h) for h in cycle.get("held") or []]
+    if g.first_reading:                  # spec 262: the waiting candidates show before any cycle, computed as `plan` does
+        import dispatch_cycle           # noqa: PLC0415  (dispatch_cycle imports this module)
+        planned = dispatch_cycle.evaluate(repo, policy, max_age=0)["candidates"]
+        known = {h.get("item") for h in held}
+        held += [{"item": c["item"], "reason": c["reason"], "detail": c["detail"]} for c in planned
+                 if c["verdict"] == "held" and c["reason"] == "budget" and c["item"] not in known]
     running = ds.loop_alive(slug)
     return {"schema": SCHEMA, "repo": slug, "loop": {"running": running, "pid": ds.loop_pid(slug) if running else None},
             "paused": st["steering"].get("paused"),
             "slots": {"total": int(st["steering"].get("slots") or policy.values["slots"]), "units": rows,
                       "manual": manual_rows(slug)},
-            "queue": [dict(q) for q in cycle.get("queue") or []], "held": [dict(h) for h in cycle.get("held") or []],
+            "queue": [dict(q) for q in cycle.get("queue") or []], "held": held,
             "escalated": _escalated_today(slug, repo), "tokens": tokens_doc(slug, policy, st), "last_cycle": cycle.get("at"),
             "release_hold": release_hold.view(slug), "platform": dispatch_platform.state(repo), **budget_docs(g)}
 
@@ -232,7 +241,9 @@ def _age(p: dict, now: dt.datetime) -> str:
         minutes = max(int((now - dt.datetime.fromisoformat(str(p["read_at"]))).total_seconds() // 60), 0)
     except (TypeError, ValueError):
         return "no reading"
-    return f"estimate from a reading {minutes} min old" if p["source"] == "estimate" else f"reading {minutes} min old"
+    text = f"estimate from a reading {minutes} min old" if p["source"] == "estimate" else f"reading {minutes} min old"
+    named = {"headless": "headless run", "statusline": "status line"}.get(p.get("origin"))
+    return f"{text} ({named})" if named else text
 
 
 def _window(name: str, w: dict, extra: list[str], now: dt.datetime) -> str:
@@ -245,6 +256,8 @@ def _window(name: str, w: dict, extra: list[str], now: dt.datetime) -> str:
 def plan_line(p: dict, now: dt.datetime | None = None) -> str:
     """`plan usage: 5h 83 % (stop 80 %, resets 15:45) · week 41 % (pace 46 %, target 92 %, resets Mon 00:00) · reading 4 min old`."""
     now = ds.now() if now is None else now
+    if p.get("first_reading"):
+        return dispatch_gate.FIRST_READING_TEXT
     if p["source"] == "unknown":
         return "plan usage: unknown (install the sensor and open an interactive session)"
     five, week, pct = p["five_hour"], p["seven_day"], dispatch_pace.fmt_pct
@@ -274,7 +287,7 @@ def _budget_lines(doc: dict) -> list[str]:
 
 def _held_text(h: dict) -> str:
     """`held: <detail>` for a budget hold, `held: filler only` for a filler-only candidate, else `<reason> (<detail>)`."""
-    if h.get("reason") == "budget":
+    if h.get("reason") in ("budget", "hold"):
         return f"held: {h.get('detail')}"
     if h.get("reason") == "filler only":
         return "held: filler only"
@@ -393,7 +406,7 @@ def render_plan(doc: dict) -> str:
             verdict = "ready"
         elif c.get("reason") == "skipped":
             verdict = f"held: skipped: {c['detail']}" if c.get("detail") else "held: skipped"
-        elif c.get("reason") in ("budget", "filler only"):
+        elif c.get("reason") in ("budget", "hold", "filler only"):
             verdict = _held_text(c)
         else:
             verdict = f"held: {c.get('reason')}" + (f" ({c['detail']})" if c.get("detail") else "")

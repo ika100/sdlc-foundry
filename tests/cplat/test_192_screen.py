@@ -152,7 +152,7 @@ def test_stopped_run_comes_before_specs_and_issues(world, capsys):  # AC-192.3
 
 
 def test_group_order_of_the_also_waiting_line(tmp_path, monkeypatch, capsys):  # AC-192.3
-    w = World(tmp_path, monkeypatch, shape="gitops-app")
+    w = World(tmp_path, monkeypatch, shape="system")
     w.stuck(500)
     w.dispatch_item({"id": "escalation:o/n:501", "kind": "escalation", "stage": "Build", "since": "2026-11-13T09:00:00Z",
                      "reason": "the run for #501 needs a decision", "command": "cplat dispatch resume 501",

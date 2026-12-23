@@ -1,6 +1,6 @@
 ---
 spec_id: 117-databases-and-environments-are-backed-up
-spec_hash: d94c1aa3145f
+spec_hash: 4e2a9f212bd8
 summary: "Backups and restores (additive 5.x): instances.<env>.backup on a database renders a Barman Cloud ObjectStore, the plugin as WAL archiver and a ScheduledBackup (immediate, 03:00 UTC, 30d by default) to a bucket resource; environments.<env>.backup renders per system and environment a Velero location, schedule (file-system backup of persistent volumes, databases, caches and the target bucket left out) and synced credentials under backup/<env>/; external targets declare remote.s3; plugin-barman-cloud, cert-manager and velero are pinned operators under operators/ unless operators: owner; /resource:backup, /resource:restore (--to, --switch, --discard, generations <system>-<db>-g<n> in restore-state.yaml, the connection Secret repointed) and /system:restore (list, missing objects, --replace); status, model, doctor warnings and operator rows, backup-failing alert issues, cluster-up, bootstrap and the e2e proof follow; a system.yaml without the new keys renders byte-identically"
 tasks:
   - id: t1

@@ -21,7 +21,7 @@ def test_trivy_resolves_the_digest_for_the_matrix_architecture(template):
     """Each per-arch job scans the digest it just pushed. Without TRIVY_PLATFORM Trivy looks for linux/amd64 and fails on the arm64 job
     ("no child with platform linux/amd64 in index"), so the multi-arch manifest would never be published."""
     steps = trivy_steps(template)
-    assert len(steps) == 2, f"{template}: expected the scan and the SBOM step"
+    assert len(steps) in (2, 4), f"{template}: expected the scan and the SBOM step (twice with the image-scan job, spec 255)"
     for step in steps:
         assert re.search(r"TRIVY_PLATFORM: linux/\$\{\{ ('\{\{' \}\} )?matrix\.arch", step), f"{template}: a Trivy step has no TRIVY_PLATFORM"
 
@@ -35,11 +35,11 @@ ROOT = TEMPLATES.parent
 CI = ROOT / ".github" / "workflows" / "ci.yml"
 
 
-def _render(template: str, dest: Path, name: str) -> Path:
+def _render(template: str, dest: Path, name: str, description: str = "check") -> Path:
     module = name.replace("-", "_")
     subprocess.run(["uv", "tool", "run", "--from", "copier", "copier", "copy", str(TEMPLATES / template), str(dest),
                     "--defaults", "--trust", "--skip-tasks", "--data", f"project_name={name}", "--data", f"module_name={module}",
-                    "--data", "description=check"], check=True, capture_output=True)
+                    "--data", f"description={description}"], check=True, capture_output=True)
     return dest
 
 
@@ -51,6 +51,17 @@ def test_rendered_python_templates_pass_ruff_and_mypy(template, tmp_path):
     repo = _render(template, tmp_path / "todo-api", "todo-api")
     for cmd in (["uv", "sync", "--all-extras", "-q"], ["uv", "run", "ruff", "check", "."], ["uv", "run", "ruff", "format", "--check", "."],
                 ["uv", "run", "mypy", "src"]):
+        out = subprocess.run(cmd, cwd=repo, capture_output=True, text=True)
+        assert out.returncode == 0, f"{' '.join(cmd)}:\n{out.stdout[-2000:]}{out.stderr[-1000:]}"
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(not shutil.which("uv"), reason="needs uv")
+@pytest.mark.parametrize("template", ["service-python", "library-python"])
+def test_a_long_description_does_not_fail_ruff_in_the_package_docstring(template, tmp_path):
+    """#1575: a 200-character description is wrapped, so the first quality run passes."""
+    repo = _render(template, tmp_path / "todo-api", "todo-api", " ".join(["word"] * 40))
+    for cmd in (["uv", "sync", "--all-extras", "-q"], ["uv", "run", "ruff", "check", "."], ["uv", "run", "ruff", "format", "--check", "."]):
         out = subprocess.run(cmd, cwd=repo, capture_output=True, text=True)
         assert out.returncode == 0, f"{' '.join(cmd)}:\n{out.stdout[-2000:]}{out.stderr[-1000:]}"
 
@@ -101,7 +112,7 @@ def test_the_web_baseline_finds_a_planted_secret_quietly(tmp_path):
 @pytest.mark.skipif(not shutil.which("uvx"), reason="needs uvx")
 @pytest.mark.parametrize("template", BASELINE_TEMPLATES)
 def test_a_fresh_render_passes_its_own_secrets_scan(template, tmp_path):
-    """A new repo's first CI run passes `security`: the smoke tests never run the scan, and the gitops-app render failed it."""
+    """A new repo's first CI run passes `security`: the smoke tests never run the scan, and the system repo render failed it."""
     repo = _render(template, tmp_path / "todo", "todo")
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
@@ -159,7 +170,7 @@ def test_the_plan_contract_never_fails_the_scan_958(template, tmp_path):
 # ---------------- spec 064: self-hosted CI runners through repository variables ----------------
 
 ALL_TEMPLATES = ["service-python", "library-python", "service-java", "service-go", "web-nextjs", "service-typescript", "service-dotnet",
-                 "gitops-app"]
+                 "system"]
 RUNNER = re.compile(r"runs-on: \$\{\{ ('\{\{' \}\} )?vars\.CI_RUNNER \|\| 'ubuntu-latest' ")
 
 

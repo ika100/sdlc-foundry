@@ -1,5 +1,5 @@
 """Spec 098: `cplat ship gitops pr` writes the Service-ref marker (AC-098.1, AC-098.2); `cplat doctor` checks the
-SERVICE_REPOS_READ_TOKEN secret of a gitops-app (AC-098.16)."""
+SERVICE_REPOS_READ_TOKEN secret of a system repo (AC-098.16)."""
 import json
 import re
 import subprocess
@@ -123,7 +123,7 @@ def test_ac_098_2_a_reused_pr_with_the_marker_is_not_edited(repo, gh, monkeypatc
 
 # --- doctor (AC-098.16) ---
 
-GITOPS_SHAPE = "_src_path: gh:ika100/sdlc-foundry/templates/gitops-app\n"
+GITOPS_SHAPE = "_src_path: gh:ika100/sdlc-foundry/templates/system\n"
 
 
 def _doctor_repo(tmp_path, shape_answers):

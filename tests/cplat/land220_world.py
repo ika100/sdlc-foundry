@@ -29,7 +29,7 @@ from hold_world_198 import SLUG, lock_is_free
 OTHER_PROCESS = 5151
 E2E_SECONDS = 1500          # the cluster e2e of a head (the median is 25 minutes)
 CI_SECONDS = 60
-IN_SCOPE = ("scripts/cplat/", "templates/gitops-app/", "tests/e2e/", "shapes.yml")
+IN_SCOPE = ("scripts/cplat/", "templates/system/", "tests/e2e/", "shapes.yml")
 WORKFLOW_ID = {"ci": 7, "e2e": 8}
 CHECK_NAME = {"ci": "ci / test", "e2e": "e2e / cluster"}
 DURATION = {"ci": CI_SECONDS, "e2e": E2E_SECONDS}

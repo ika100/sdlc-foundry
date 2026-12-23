@@ -8,7 +8,12 @@ sample marker, and the rule `code-refs` (spec 225, scripts/docrefs.py): cplat su
 `<plugin>:<agent>` names exist, and the `<!-- generated: shapes|starter -->` lists are current (`--write-generated`
 rewrites them), and the rules `prose` and `glossary` (spec 225, scripts/docprose.py): readability limits, replaced terms
 and the first-use link to docs/GLOSSARY.md, and the rule `media` (spec 225, scripts/docmedia.py): alt text on every image and
-docs/media.yml for screenshots and recordings. Rules in `ADVISORY` print as `WARN` and are not counted; `--strict` counts them.
+docs/media.yml for screenshots and recordings. The landing page and Proof also get the rule `figures` (spec 260,
+scripts/docfigures.py): no run figure typed by hand. Without page paths it also runs the rule `nav` (spec 260, scripts/docnav.py):
+every page of the site is in exactly one top-level sidebar group of site/astro.config.mjs, and the rule `identity`
+(scripts/docidentity.py): no reader page names the maintainer's account, organisation or home path more often than
+scripts/docs-identity-baseline.json records. `--generated` checks the generated site/src/content/docs/reference pages with the
+plain-language rule only. Rules in `ADVISORY` print as `WARN` and are not counted; `--strict` counts them.
 
 For every page it checks: each `/<plugin>:<command>` exists and is not a tombstone, each `--flag` written after a command in
 code is in the command's usage line, each `/plugin install <name>@sdlc-foundry` names a plugin that is more than tombstones,
@@ -34,7 +39,10 @@ sys.path.insert(0, str(ROOT / "scripts" / "cplat"))
 import plugin_set  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "scripts"))
+import docfigures  # noqa: E402
+import docidentity  # noqa: E402
 import docmedia  # noqa: E402
+import docnav  # noqa: E402
 import docprose  # noqa: E402
 import docrefs  # noqa: E402
 import docsamples  # noqa: E402
@@ -52,7 +60,10 @@ DOCS_SKIPPED = {"CHANGELOG.md", "backlog.md"}
 OWN_RECIPES = {"ci-extra"}
 # reader pages: no spec numbers or criterion ids in the body (AC-161.10; every guide since spec 173)
 PLAIN = ["README.md", "docs", "site/src/content/docs/get-started", "site/src/content/docs/concepts",
-         "site/src/content/docs/scenarios"]
+         "site/src/content/docs/scenarios", "site/src/content/docs/reference", "site/src/content/docs/proof.mdx",
+         "site/src/content/docs/fit.md", "site/src/content/docs/trust.md"]
+# pages whose run figures come from the generated data (rule `figures`, spec 260)
+FIGURE_PAGES = {"site/src/content/docs/index.mdx", "site/src/content/docs/proof.mdx"}
 # measurement records name the spec each number came from
 RECORDS = {"docs/PERFORMANCE.md", "docs/BASELINES.md"}
 
@@ -99,7 +110,7 @@ def pages(paths: list[str], plugins: set[str]) -> list[Path]:
     if paths:
         found = [ROOT / p for p in paths]
         return [f for p in found for f in ([p] if p.is_file() else sorted(p.rglob("*.md*")))]
-    out = [ROOT / "README.md"]
+    out = [f for f in [ROOT / "README.md"] if f.is_file()]
     out += [f for f in sorted((ROOT / "docs").glob("*.md")) if f.name not in DOCS_SKIPPED]
     out += [f for f in sorted(SITE.rglob("*.md*")) if not f.relative_to(SITE).as_posix().startswith(SITE_GENERATED)]
     out += [f for f in sorted(ROOT.glob("plugins/*/README.md")) if f.parent.name in plugins]  # tombstone plugins list their moves
@@ -120,6 +131,8 @@ def check_page_rules(f: Path, cmds, plugins, known_recipes) -> list[tuple[str, s
     if "<!-- historical -->" in f.read_text():
         return []
     out = [("base", p) for p in check_base(f, cmds, plugins, known_recipes)]
+    if (rel := f.relative_to(ROOT).as_posix()) in FIGURE_PAGES:
+        out += [("figures", p) for p in docfigures.check_figures(f, rel)]
     if f.resolve() in READERS:
         seen = {t for _, t in out}
         out += [("samples", p) for p in docsamples.check_samples(f, f.relative_to(ROOT).as_posix()) if p not in seen]
@@ -204,10 +217,35 @@ def check_base(f: Path, cmds, plugins, known_recipes) -> list[str]:
     return problems
 
 
+def generated_problems() -> list[str]:
+    """The plain-language rule on the built reference pages that generate-reference.mjs writes (spec 260, AC-260.10)."""
+    script = ROOT / "site" / "scripts" / "generate-reference.mjs"
+    names = re.findall(r"write\('(\w+)\.md'", script.read_text()) if script.is_file() else []
+    out = []
+    for name in names:
+        f = SITE / "reference" / f"{name}.md"
+        if not f.is_file():
+            continue
+        rel, background = f.relative_to(ROOT).as_posix(), False
+        for n, line in enumerate(f.read_text().splitlines(), 1):
+            if line.startswith("#"):
+                background = line.lstrip("#").strip().lower().startswith("background")
+            if not background and (m := JARGON.search(CODE_SPAN.sub("", line))):
+                out.append(f"{rel}:{n}: '{m.group(0)}' on a reader page: move it to a closing Background section")
+    return out
+
+
 def main(argv: list[str]) -> int:
     strict = "--strict" in argv
     write = "--write-generated" in argv
-    argv = [a for a in argv if a not in ("--strict", "--write-generated")]
+    generated = "--generated" in argv
+    argv = [a for a in argv if a not in ("--strict", "--write-generated", "--generated")]
+    if generated:
+        problems = generated_problems()
+        for t in problems:
+            print(t)
+        print(f"{'FAIL' if problems else 'OK'}: {len(problems)} problem(s) in the generated reference pages")
+        return 1 if problems else 0
     if write:
         for f in sorted(READERS):
             if docrefs.write_generated(f, STARTER):
@@ -216,6 +254,9 @@ def main(argv: list[str]) -> int:
     plugins, known = live_plugins(cmds), recipes()
     found = [p for f in pages(argv, plugins) for p in check_page_rules(f, cmds, plugins, known)]
     found += [("media", p) for p in docmedia.check_list(ROOT, sorted(READERS))]
+    if not argv:  # the whole-site rules (spec 260)
+        found += [("nav", p) for p in docnav.check_nav(ROOT)]
+        found += [("identity", p) for p in docidentity.check(ROOT, sorted(READERS))]
     advisory = [t for r, t in found if r in ADVISORY and not strict]
     problems = [t for r, t in found if r not in ADVISORY or strict]
     for t in advisory:

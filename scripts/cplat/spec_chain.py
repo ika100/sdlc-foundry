@@ -130,7 +130,7 @@ class Chain:
         except Exception:  # noqa: BLE001 - an unreadable shape never ends the run; the own shape of the spec decides
             self.repo_shape = None
         self.own_shape = specmod.spec_shape(spec, self.repo_shape)
-        self.product = spec.meta.get("shape") == "gitops-app"
+        self.product = spec.meta.get("shape") == "system"
         self.done = self.status == "done"
         self._cache: dict[str, dict] = {}
         self._pins = None
@@ -381,9 +381,11 @@ class Chain:
                 return n
             if model.type_lang(self.repo_shape or self.own_shape)[0] == "library":
                 return _link(name, "n/a", "library: no environments", **d)
-            apps = ship.gitops_apps(self.root)
+            apps = ship.deploy_targets(self.root)
+            if not apps and ship.gitops_apps(self.root):
+                return _link(name, "n/a", "not deployable (library)", **d)
             if not apps:
-                return _link(name, "n/a", "not linked to a gitops-app (no .platform-app.yml)", **d)
+                return _link(name, "n/a", "not linked to a system repo (no .platform-app.yml)", **d)
             if (blocked := self._needs_pr(name, d)):
                 return blocked
             if self._pins is None:

@@ -284,7 +284,7 @@ def test_a_component_spec_from_a_plan_gets_no_roadmap_field_and_passes_ac_245_2(
     (sysrepo / "docs" / "plan").mkdir(parents=True)
     (sysrepo / "docs" / "specs" / "001-offline").mkdir(parents=True)
     (sysrepo / "docs" / "specs" / "001-offline" / "spec.md").write_text(
-        spec_md("001-offline", "Offline", "approved", "offline-mode", shape="gitops-app"))
+        spec_md("001-offline", "Offline", "approved", "offline-mode", shape="system"))
     plan = sysrepo / "docs" / "plan" / "001-offline.md"
     plan.write_text("---\nplan_id: 001-offline\nspec: 001-offline\ngitops_app: acme/sys\nstatus: draft\nrepos:\n"
                     "  - {id: api, shape: service-python, acs: [AC-001.1]}\n---\n\n# Plan\n")

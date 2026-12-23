@@ -13,7 +13,7 @@ import newsvc
 @pytest.fixture(scope="module")
 def repo(tmp_path_factory):
     root = tmp_path_factory.mktemp("web")
-    newsvc.main(["race-web", "desc", "--type", "website", "--no-github", "--skip-tasks", "--dir", str(root), "--org", "acme"])
+    newsvc.main(["race-web", "desc", "--type", "website", "--no-github", "--system", "acme/x-gitops", "--skip-tasks", "--dir", str(root), "--org", "acme"])
     return root / "race-web"
 
 

@@ -15,8 +15,8 @@ import pytest
 from support_192 import NOW
 from support_193 import BuildWorld, by_label, labels
 
-LOG_401 = ("pin-dev\tDispatch pin-dev to the gitops-app\t2026-12-05T12:13:33.1Z gh: Bad credentials (HTTP 401)\n"
-           "pin-dev\tDispatch pin-dev to the gitops-app\t2026-12-05T12:13:33.2Z ##[error]Process completed with exit code 1.\n")
+LOG_401 = ("pin-dev\tDispatch pin-dev to the system repo\t2026-12-05T12:13:33.1Z gh: Bad credentials (HTTP 401)\n"
+           "pin-dev\tDispatch pin-dev to the system repo\t2026-12-05T12:13:33.2Z ##[error]Process completed with exit code 1.\n")
 
 
 class _Inst:

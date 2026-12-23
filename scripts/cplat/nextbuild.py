@@ -49,7 +49,7 @@ MIN_COMPARABLE = 3
 SECTIONS = ("Fixed", "Added", "Changed")
 EVENT_WORDS = ("started", "done", "escalated", "red", "stuck", "stale")
 PERSON_DAYS = 366
-NOT_COMPONENTS = ("gitops-app", "cluster-gitops")
+NOT_COMPONENTS = ("system", "cluster-gitops")
 FAILED = ("failure", "cancelled", "timed_out", "startup_failure")
 PIN_GRACE = 300       # seconds after main's CI passed in which pin-dev opens its pin pull request (#1236)
 
@@ -279,9 +279,10 @@ def _head(repo_dir: Path) -> str:
 
 
 def _deploy(repo_dir: Path, shape: str | None, items: list[dict], tags: list[tuple[str, object]], src=None) -> dict | bool:
-    """The deploy document of a deployable component repo, `False` when the repo is not linked to a gitops-app component."""
+    """The deploy document of a deployable component repo, `False` when the repo is not linked to a system repo component."""
     import ship
     import staging
+    # `collect` calls this for a deployable shape only (spec 248: a library names its system but deploys nowhere)
     found = staging._find(repo_dir, ship.gitops_apps(repo_dir), ship.service_name(repo_dir))
     if found is None:
         return False
@@ -520,9 +521,9 @@ def collect(repo_dir: Path | str, slug: str, shape: str | None, local: dict, ite
     if shape and shape not in NOT_COMPONENTS:
         deployable = bool(_try(src, "repo", [], lambda: core.registry.get(shape)["deployable"], False))
     tags = _try(src, "repo", [], lambda: _tags(repo_dir), []) if deployable or current else []
-    # #1225: the gitops-app read of the deploy step runs beside the queue's GitHub reads, not after them
+    # #1225: the system repo read of the deploy step runs beside the queue's GitHub reads, not after them
     deploying = ThreadPoolExecutor(max_workers=1) if deployable else None
-    pending = deploying.submit(_try, src, "gitops-app", ["promote", "release"],
+    pending = deploying.submit(_try, src, "system", ["promote", "release"],
                                lambda: _deploy(repo_dir, shape, items, tags, src), None) if deploying else None
     policy = _try(src, "dispatcher", ["build"], lambda: dispatch_policy.load(repo_dir), None)
     history = [h for h in st.get("history") or [] if isinstance(h, dict)]
@@ -535,7 +536,7 @@ def collect(repo_dir: Path | str, slug: str, shape: str | None, local: dict, ite
     running = _try(src, "dispatcher", [], lambda: _running(slug, titles), [])
     events = _events(st, current, titles)
     alive = ds.loop_alive(slug)
-    deploy: dict | None | bool = False        # False: not a deployable component; None: the gitops-app could not be read
+    deploy: dict | None | bool = False        # False: not a deployable component; None: the system repo could not be read
     if pending is not None and deploying is not None:
         deploy = pending.result()
         deploying.shutdown(wait=False)

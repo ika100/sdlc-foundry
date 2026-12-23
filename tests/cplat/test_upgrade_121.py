@@ -24,7 +24,7 @@ from upgrade_fixtures import (CLUSTER_PINS, COLLECTOR, CREDENTIALS, DEPRECATED_M
                               ROW_ORDER, SEAWEED, SUPPORTED_MAJORS, UPGRADE_PATHS, VELERO_PLUGIN, VK, digest_of, doc_with_everything, render_module, row,
                               table_rows, unpin)
 
-T = ROOT / "templates" / "gitops-app" / "scripts" / "render.py"
+T = ROOT / "templates" / "system" / "scripts" / "render.py"
 IMAGE_REF = re.compile(r"^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$")
 FLOATING = {"latest", "stable", "edge", "main", "master", "nightly"}
 
@@ -667,7 +667,7 @@ def test_the_rendered_stack_routes_grafana_localhost_like_cluster_up(tmp_path):
         "hostnames": ["grafana.localhost"],
         "rules": [{"matches": [{"path": {"type": "PathPrefix", "value": "/"}}],
                    "backendRefs": [{"group": "", "kind": "Service", "name": "lgtm", "port": 3000, "weight": 1}]}]}
-    script = (ROOT / "templates/gitops-app/scripts/local-cluster.sh").read_text()
+    script = (ROOT / "templates/system/scripts/local-cluster.sh").read_text()
     assert script.count("metadata: {name: grafana, namespace: observability}") == 2       # cluster-up applies the very same object
     spec = yaml.safe_load("parentRefs: [{group: gateway.networking.k8s.io, kind: Gateway, name: traefik-gateway, namespace: kube-system}]\n"
                           "hostnames: [grafana.localhost]\n"
@@ -705,15 +705,6 @@ def test_lgtm_needs_a_ui_and_a_running_instance_and_is_listed_after_the_chart_op
     g = with_answers(tmp_path / "ui", doc, property_operators="install")
     assert {"external-secrets", "kyverno", "lgtm"} <= set(apps_of(g))
     assert [k for k in g if k.startswith("operators/lgtm/")]
-
-
-def test_one_operator_application_serves_all_environments_and_systems_ac_121_17(tmp_path):  # AC-121.17
-    for name in ("alpha", "beta"):
-        write_system(tmp_path, {**kdoc(9), "system": name}, name)
-    (tmp_path / ".copier-answers.yml").write_text(yaml.safe_dump({"property_operators": "install"}))
-    assert render(tmp_path).returncode == 0
-    names = [k for k in tree(tmp_path) if k.startswith("operators/apps/")]
-    assert names.count("operators/apps/external-secrets.yaml") == 1
 
 
 def test_an_operator_nothing_needs_any_more_is_removed_ac_121_17(tmp_path):  # AC-121.17

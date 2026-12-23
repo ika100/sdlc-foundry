@@ -1,0 +1,9 @@
+---
+// One measured figure from docs/PERFORMANCE.md, by dotted key (<Measure k="latest.minutes" />). An unknown key fails the build.
+import data from '../data/measured.json';
+import { format, lookup } from '../../scripts/measured.mjs';
+
+const { k } = Astro.props;
+const text = format(k, lookup(data, k));
+---
+<span class="measure">{text}</span>

@@ -34,9 +34,9 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 - **amend**: apply the change following "Amending" in the format reference: new ids for new behaviour; withdraw instead of renumbering; one Changelog line. Strike through answered open questions and fold the answers into criteria. An assumption the user changes is struck through, not deleted, and the new decision goes into the criteria, so that revised assumptions stay countable.
 - **fold** (from `/issue:triage`): for each `feature` issue, either add it to an existing spec's `tracks:` (and a criterion when it states a new concrete requirement), or say that a new spec is needed. **Hard rule:** never close or label issues, because `cplat issue triage` owns the lifecycle.
 
-## System repos (gitops-app)
+## System repos
 
-A system spec spans the system's components. Each story names its repos (`**Repos:** shop-api, shop-web`) so the planner can split the spec. Never mark a system criterion `(smoke)`, because a gitops-app repo has no smoke tests; smoke criteria belong in the component specs the plan derives.
+A system spec spans the system's components. Each story names its repos (`**Repos:** shop-api, shop-web`) so the planner can split the spec. Never mark a system criterion `(smoke)`, because a system repo has no smoke tests; smoke criteria belong in the component specs the plan derives.
 
 ## Reply to the orchestrator
 

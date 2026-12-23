@@ -103,7 +103,7 @@ def test_without_a_file_the_platform_escalation_is_desktop_only_ac_179_7(tmp_pat
     assert cfg.events["escalation"]["github"] == "instant"            # the config itself is not changed
 
 
-@pytest.mark.parametrize("shape", ["service-python", "web-nextjs", "gitops-app", "library-python", None])
+@pytest.mark.parametrize("shape", ["service-python", "web-nextjs", "system", "library-python", None])
 def test_any_other_shape_is_notified_as_today_ac_179_7(tmp_path, shape):  # AC-179.7
     import notify_config
     cfg = notify_config.load(tmp_path / "nowhere.yaml")
@@ -152,7 +152,7 @@ def test_a_platform_escalation_reaches_the_desktop_and_no_issue_or_comment_is_ma
     assert len(w.desktop) == 1 and issue_calls(w) == []               # and not again
 
 
-@pytest.mark.parametrize("shape", ["service-python", "gitops-app", None])
+@pytest.mark.parametrize("shape", ["service-python", "system", None])
 def test_an_escalation_of_another_shape_is_notified_as_today_ac_179_7(tmp_path, monkeypatch, shape):  # AC-179.7
     w = World(tmp_path, monkeypatch, {}, TUE_NOON)
     w.needs = [esc(shape)]

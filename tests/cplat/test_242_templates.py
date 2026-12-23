@@ -21,9 +21,21 @@ from waiting import with_prelude
 ROOT = core.PLATFORM_ROOT
 TEMPLATES = ROOT / "templates"
 COMPONENTS = ["service-python", "service-go", "service-java", "service-dotnet", "service-typescript", "web-nextjs"]
-HOLDERS = [*COMPONENTS, "gitops-app", "cluster-gitops"]
+HOLDERS = [*COMPONENTS, "system", "cluster-gitops"]
 MINTING = [*HOLDERS, "library-python"]
 MINT_IF = "vars.PLATFORM_APP_ID != ''"
+
+
+def unreused(cond):
+    """A step `if` without the reuse form's leading `env.REUSED != 'true' && ` (spec 255) and the parentheses around the rest."""
+    prefix = "env.REUSED != 'true' && "
+    cond = str(cond)
+    if cond.startswith(prefix):
+        cond = cond[len(prefix):]
+        if cond.startswith("(") and cond.endswith(")"):
+            cond = cond[1:-1]
+    return cond
+
 
 
 def unescape(text: str) -> str:
@@ -50,8 +62,8 @@ def evaluate(expr: str, *, app_id: str, token: str, secrets: dict[str, str]):
 # (templates, workflow, job or None, env var, purpose, old secrets, what the old expression gives with no secret, consumers)
 TARGETS = [
     (COMPONENTS, "ci.yml", "pin-dev", "GH_TOKEN", "pin-dev", {"GITOPS_TOKEN"}, "", 1),
-    (["gitops-app"], "ci.yml", None, "SERVICE_REPOS_READ_TOKEN", "service-repos", {"SERVICE_REPOS_READ_TOKEN"}, "ghs_builtin", 2),
-    (["gitops-app"], "alerts.yml", None, "ALERTS_TOKEN", "alerts", {"ALERTS_TOKEN"}, "", 1),
+    (["system"], "ci.yml", None, "SERVICE_REPOS_READ_TOKEN", "service-repos", {"SERVICE_REPOS_READ_TOKEN"}, "ghs_builtin", 2),
+    (["system"], "alerts.yml", None, "ALERTS_TOKEN", "alerts", {"ALERTS_TOKEN"}, "", 1),
     (["cluster-gitops"], "ci.yml", "check", "GH_TOKEN", "systems", {"SYSTEMS_TOKEN"}, "", 1),
 ]
 CASES = [(t, *rest) for ts, *rest in TARGETS for t in ts]
@@ -81,7 +93,7 @@ def mint_before(steps, i, purpose):
 
 @pytest.mark.parametrize("template", MINTING)
 def test_every_minting_template_has_the_same_app_token_script(template):  # AC-242.3
-    source = TEMPLATES / "gitops-app" / "scripts" / "app-token.sh"
+    source = TEMPLATES / "system" / "scripts" / "app-token.sh"
     copy = TEMPLATES / template / "scripts" / "app-token.sh"
     assert source.is_file() and copy.is_file(), f"missing template file: {copy.relative_to(ROOT)}"
     assert copy.read_bytes() == source.read_bytes()
@@ -112,7 +124,7 @@ def _run_script(tmp_path, *, platform_has_app: bool, args=("pin-dev",), uv_exit=
     uv.chmod(uv.stat().st_mode | stat.S_IEXEC)
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "APP_TOKEN_PLATFORM": str(platform),
            "GITHUB_REPOSITORY": "acme/shop-api"}
-    p = subprocess.run(["bash", str(TEMPLATES / "gitops-app" / "scripts" / "app-token.sh"), *args], cwd=repo, env=env,
+    p = subprocess.run(["bash", str(TEMPLATES / "system" / "scripts" / "app-token.sh"), *args], cwd=repo, env=env,
                        capture_output=True, text=True, timeout=60)
     return p, [json.loads(ln) for ln in log.read_text().splitlines()], platform
 
@@ -145,15 +157,15 @@ def test_the_step_mints_a_token_for_its_purpose_when_the_app_variable_is_set(tem
     assert len(steps_of) == count
     for steps, i, _ in steps_of:
         k, mint = mint_before(steps, i, purpose)
-        assert MINT_IF in mint["if"]
+        assert MINT_IF in unreused(mint["if"])
         assert mint["name"].startswith(f"GitHub App token ({purpose}")
         assert mint["env"] == {"PLATFORM_APP_ID": "${{ vars.PLATFORM_APP_ID }}",
                                "PLATFORM_APP_PRIVATE_KEY": "${{ secrets.PLATFORM_APP_PRIVATE_KEY }}"}
         uv = [st for st in steps[:k] if str(st.get("uses", "")).startswith("astral-sh/setup-uv@")]
-        assert uv and uv[-1].get("if") == MINT_IF
+        assert uv and unreused(uv[-1].get("if")) == MINT_IF
     if purpose == "pin-dev":
         _, mint = mint_before(steps_of[0][0], steps_of[0][1], purpose)
-        assert "hashFiles('.platform-app.yml') != ''" in mint["if"]
+        assert "hashFiles('.platform-app.yml') != ''" in unreused(mint["if"])
 
 
 DESIGN_EXPRESSION = {
@@ -199,7 +211,7 @@ def test_pin_dev_keeps_its_notice_warning_and_401_line(template):  # AC-242.5
 
 
 def test_the_alert_poll_keeps_the_builtin_token_for_gh():  # AC-242.5
-    (_, _, st), = consumers(load("gitops-app", "alerts.yml"), None, "ALERTS_TOKEN")
+    (_, _, st), = consumers(load("system", "alerts.yml"), None, "ALERTS_TOKEN")
     assert st["env"]["GH_TOKEN"] == "${{ github.token }}" and st["run"] == "devbox run alert-poll"
 
 
@@ -236,9 +248,9 @@ def test_the_install_jobs_mint_a_wheels_token_and_write_the_netrc(template, jobs
         mints = [(k, st) for k, st in enumerate(steps) if st.get("id") == "app"]
         assert len(mints) == 1, f"{template}/{name}: want one mint step"
         k, st = mints[0]
-        assert st["run"].split() == ["bash", "scripts/app-token.sh", "wheels", "--netrc"] and st["if"] == MINT_IF
+        assert st["run"].split() == ["bash", "scripts/app-token.sh", "wheels", "--netrc"] and unreused(st["if"]) == MINT_IF
         assert st["env"] == {"PLATFORM_APP_ID": "${{ vars.PLATFORM_APP_ID }}", "PLATFORM_APP_PRIVATE_KEY": "${{ secrets.PLATFORM_APP_PRIVATE_KEY }}"}
-        assert any(str(p.get("uses", "")).startswith("astral-sh/setup-uv@") and p.get("if") == MINT_IF for p in steps[:k])
+        assert any(str(p.get("uses", "")).startswith("astral-sh/setup-uv@") and unreused(p.get("if")) == MINT_IF for p in steps[:k])
         assert any(str(p.get("uses", "")).startswith("actions/checkout@") for p in steps[:k]), "the script comes from the checkout"
 
 
@@ -274,6 +286,6 @@ def test_the_token_check_reports_and_uses_the_app_credentials(template):  # AC-2
     assert step["env"].get("PLATFORM_APP_PRIVATE_KEY") == "${{ secrets.PLATFORM_APP_PRIVATE_KEY }}"
     assert step["env"]["GH_TOKEN"] == "${{ github.token }}"
     # the script of the check does not change: the App is handled by the platform's cplat
-    source = (TEMPLATES / "gitops-app" / "scripts" / "token-check.sh").read_text()
+    source = (TEMPLATES / "system" / "scripts" / "token-check.sh").read_text()
     assert 'exec uv run --quiet "$dir/scripts/cplat/cplat.py" tokens check --repo-dir . "${args[@]}"' in source
     assert "ghapp" not in source and "PLATFORM_APP" not in source

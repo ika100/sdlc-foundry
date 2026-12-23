@@ -99,7 +99,7 @@ def test_nothing_changed_prints_three_false_lines_with_run_last_ac_191_4(tmp_pat
     assert decisions(mini_platform(tmp_path)) == ["render=false", "drill=false", "run=false"]
 
 
-RENDER_FILES = ["templates/gitops-app/README.md", "scripts/cplat/update.py", "scripts/cplat/versions.py", "scripts/upgrade-render-check.py",
+RENDER_FILES = ["templates/system/README.md", "scripts/cplat/update.py", "scripts/cplat/versions.py", "scripts/upgrade-render-check.py",
                 "tests/e2e/lib/upgrade-system.sh", "scripts/release-check.py", ".github/workflows/e2e-upgrade.yml"]
 
 
@@ -242,7 +242,7 @@ def test_the_render_job_runs_the_comparison_within_five_minutes_ac_191_4():  # A
 def test_the_workflow_triggers_cover_the_template_and_the_check_itself_ac_191_4():  # AC-191.4
     on = on_of(workflow("e2e-upgrade.yml"))
     for event in ("pull_request", "push"):
-        assert {"templates/gitops-app/**", "scripts/upgrade-render-check.py"} <= set(on[event]["paths"]), event
+        assert {"templates/system/**", "scripts/upgrade-render-check.py"} <= set(on[event]["paths"]), event
     assert set(on) >= {"pull_request", "push", "schedule", "workflow_dispatch"}
 
 
@@ -271,7 +271,7 @@ def test_the_release_gate_names_neither_the_oldest_nor_the_drill_job_ac_191_5():
 
 
 DRILL_PATHS = {"scripts/cplat/upgrade.py", "scripts/cplat/upgradeverify.py", "scripts/cplat/dbbackup.py", "scripts/cplat/backupstate.py",
-               "templates/gitops-app/scripts/render.py", "tests/e2e/upgrade-drill.sh", ".github/workflows/e2e-upgrade-drill.yml"}
+               "templates/system/scripts/render.py", "tests/e2e/upgrade-drill.sh", ".github/workflows/e2e-upgrade-drill.yml"}
 
 
 def test_the_drill_workflow_has_the_designed_triggers_and_permissions_ac_191_7():  # AC-191.7

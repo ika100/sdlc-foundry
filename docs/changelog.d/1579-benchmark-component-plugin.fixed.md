@@ -1,0 +1,2 @@
+**A benchmark with `--plugins DIR` runs the component plugin of DIR (#1579).** The benchmark sample repo does not enable the component plugin, so a benchmark that runs `/component:` commands loaded the installed component plugin instead of the one in DIR, and a prompt change in that plugin was never measured. Now the component plugin of DIR is loaded whenever a step of the task runs a `/component:` command.
+Caused by: unknown

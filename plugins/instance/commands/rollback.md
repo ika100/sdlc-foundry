@@ -2,7 +2,7 @@
 description: "Roll one or more components of one environment back to the version it ran before; one PR, prod needs an explicit yes. Usage: /instance:rollback <component...> --env <env> [--to <version>] --reason \"<text>\""
 ---
 
-Run in the gitops-app repo. **Request:** $ARGUMENTS
+Run in the system repo. **Request:** $ARGUMENTS
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 

@@ -270,7 +270,7 @@ def test_the_release_is_5_0_0_or_later_ac_114_50():  # AC-114.50
 
 def test_the_gitops_app_shape_belongs_to_the_system_plugin_ac_114_50():  # AC-114.50
     shapes = yaml.safe_load((ROOT / "shapes.yml").read_text())["shapes"]
-    assert next(s for s in shapes if s["id"] == "gitops-app")["plugin"] == "system"
+    assert next(s for s in shapes if s["id"] == "system")["plugin"] == "system"
 
 
 # ---------------- AC-114.51: the CHANGELOG ----------------
@@ -294,7 +294,7 @@ def test_the_changelog_has_the_old_to_new_table_and_the_migration_steps_ac_114_5
 
 # ---------------- AC-114.52: the same words everywhere ----------------
 
-HISTORY_SECTIONS = {"docs/ADOPTING.md": ("Migrating from 4.x to 5.0",)}
+HISTORY_SECTIONS = {"docs/migrating-from-4x.md": ("Migrating from 4.x to 5.0",)}
 OLD_COMMAND = re.compile(r"/(svc|app|gitops|shared):[a-z]|\bcplat (" + "|".join(n.split()[1] for n in CPLAT_MOVED) + r")\b|\bapp\.yaml\b|\bservices\.yaml\b")
 OLD_NOUN = re.compile(r"(?<![\w/-])addons?(?![\w/-])|(?<![\w/-])product\b(?![ -](manager|owner|requirement|management|names))", re.I)
 
@@ -342,6 +342,9 @@ def hits(path: Path) -> list[str]:
             skip = any(h in line for h in HISTORY_SECTIONS[rel])
         # the style guide's Terms table quotes the replaced words it bans (ADR-136)
         if skip or (rel in ("docs/DOMAIN-MODEL.md", "docs/STYLE-GUIDE.md") and line.startswith("|")):
+            continue
+        # the public JSON page names the run report by the heading the spec (263) fixed; the page is the contract
+        if rel == "docs/JSON-OUTPUTS.md" and line == "## `cplat runs --json`":
             continue
         for rx in (OLD_COMMAND, OLD_NOUN):
             m = rx.search(line)
@@ -421,7 +424,7 @@ def test_the_command_tables_list_api_list_check_and_fix_ac_114_71():  # AC-114.7
 
 
 def test_adopting_has_the_migration_section_ac_114_54():  # AC-114.54
-    text = (ROOT / "docs" / "ADOPTING.md").read_text()
+    text = (ROOT / "docs" / "migrating-from-4x.md").read_text()
     assert "## Migrating from 4.x to 5.0" in text
     sec = text.split("## Migrating from 4.x to 5.0", 1)[1].split("\n## ", 1)[0]
     # interface: the command the migration section tells users to run
@@ -434,7 +437,7 @@ def test_adopting_has_the_migration_section_ac_114_54():  # AC-114.54
 def test_every_template_names_the_5_0_spec_command_ac_114_55(template):  # AC-114.55
     f = next(p for p in (ROOT / "templates" / template).glob("CLAUDE.md*"))
     text = f.read_text()
-    want = "/system:spec" if template == "gitops-app" else "/component:spec"
+    want = "/system:spec" if template == "system" else "/component:spec"
     assert want in text and "/svc:spec" not in text and "/app:spec" not in text
 
 

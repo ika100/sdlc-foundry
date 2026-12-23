@@ -53,7 +53,7 @@ def test_the_environments_are_dev_staging_prod_in_that_order_ac_113_1(m):  # AC-
 
 
 def test_the_environment_order_equals_the_renderers_ac_113_1(m):  # AC-113.1
-    tree = ast.parse((ROOT / "templates/gitops-app/scripts/render.py").read_text())
+    tree = ast.parse((ROOT / "templates/system/scripts/render.py").read_text())
     renderer = next(ast.literal_eval(n.value) for n in tree.body
                     if isinstance(n, ast.Assign) and any(getattr(t, "id", None) == "ENVS" for t in n.targets))
     assert list(model().ENVIRONMENTS) == renderer == names(m.environments)

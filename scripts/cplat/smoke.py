@@ -109,6 +109,7 @@ class SmokeResult:
     digest: str | None = None            # spec 105: the image digest the cluster ran when the smoke started
     failure_class: str | None = None     # spec 105: "environment" | "application" for a red run
     attempts: int = 1
+    skip: bool = False                   # spec 258: the component has no URL (scheduled); nothing to smoke, not a failure
 
     @property
     def read_only(self) -> bool:
@@ -124,6 +125,8 @@ class SmokeResult:
             return f"{self.passed}/{self.passed + self.failed + self.skipped} passed"
         if self.outcome == "passed-on-retry":
             return "passed on retry"
+        if self.skip:
+            return "skipped (no URL)"
         if self.outcome == "not-run":
             return f"not run: {self.reason}"
         return f"red ({len(self.failing)} failing" + (f", issue {issue}" if issue else "") + ")"
@@ -132,6 +135,8 @@ class SmokeResult:
         return [ac for ac, v in self.criteria.items() if v == "unchecked"]
 
     def lines(self) -> list[str]:
+        if self.skip:
+            return [self.reason or ""]
         if self.outcome == "not-run":
             out = [f"smoke not run: {self.reason}"]
             out += [f"{KINDS[t['result']]}  {t['id']}" for t in self.tests]
@@ -277,6 +282,20 @@ def not_run(env: str, reason: str, smoke_acs: list[str]) -> SmokeResult:
     return SmokeResult(env=env, outcome="not-run", base_url=None, reason=reason, criteria={ac: "unchecked" for ac in smoke_acs})
 
 
+def skip_line(component: str, reason: str) -> str:
+    return f"{component}: no URL ({reason}), smoke skipped"
+
+
+def is_skip(text: str | None) -> bool:
+    return bool(text) and re.fullmatch(r"\S+: no URL \([^()]+\), smoke skipped", text or "") is not None
+
+
+def skipped(env: str, line: str, smoke_acs: list[str]) -> SmokeResult:
+    """Spec 258: a component without a URL has no smoke to run: not-run with the skip line as the reason."""
+    return SmokeResult(env=env, outcome="not-run", base_url=None, reason=line, skip=True,
+                       criteria={ac: "unchecked" for ac in smoke_acs})
+
+
 def _failing(a: Attempt) -> list[str]:
     return sorted(i for k, i in a.tests if k == "FAIL")
 
@@ -370,11 +389,11 @@ def _read(slug: str, path: str, repo: Path) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
-READ_RETRY_S = 5   # one retry of the gitops-app listing: a failed `gh` call is often transient (#369)
+READ_RETRY_S = 5   # one retry of the system repo listing: a failed `gh` call is often transient (#369)
 
 
 def _app_dirs(slug: str, repo: Path, retry: bool = True) -> tuple[list[str] | None, str]:
-    """(app dirs, "") or (None, why): the gitops-app's applications/ folders; a failed call is retried once."""
+    """(app dirs, "") or (None, why): the system repo's applications/ folders; a failed call is retried once."""
     why = ""
     for attempt in range(2 if retry else 1):
         if attempt:
@@ -393,7 +412,7 @@ def _app_dirs(slug: str, repo: Path, retry: bool = True) -> tuple[list[str] | No
 
 
 def pinned_image(repo: Path, apps: list[str], service: str, env: str) -> str | None:
-    """The image tag the linked gitops-app pins the service to in `env` (for example sha-<40>), or None."""
+    """The image tag the linked system repo pins the service to in `env` (for example sha-<40>), or None."""
     me = _slug(repo)
     for slug in apps:
         dirs, _ = _app_dirs(slug, repo)
@@ -423,7 +442,7 @@ def follow_staging(repo: Path, apps: list[str], service: str, res: SmokeResult, 
                    rid: str | None) -> list[str]:
     """Spec 142 (AC-142.4): staging set to `after-dev-smoke` follows every build that passes its dev smoke, not only a ship's.
     After a green `instance verify dev`, the same decision as a ship's (staging.decide), the digest of the smoked build
-    checked against the registry, then the gitops-app's pin-staging workflow is dispatched. Never raises."""
+    checked against the registry, then the system repo's pin-staging workflow is dispatched. Never raises."""
     import registry
     import ship
     import staging
@@ -445,7 +464,7 @@ def follow_staging(repo: Path, apps: list[str], service: str, res: SmokeResult, 
 
 
 def dev_url(repo: Path, apps: list[str], service: str, *, env: str = "dev") -> tuple[str | None, str | None]:
-    """(url, None) or (None, reason): the URL the linked gitops-app publishes for the service (same values as the HTTPRoute)."""
+    """(url, None) or (None, reason): the URL the linked system repo publishes for the service (same values as the HTTPRoute)."""
     me = _slug(repo)
     localport.use_repo(repo)
     unread: list[str] = []
@@ -459,16 +478,18 @@ def dev_url(repo: Path, apps: list[str], service: str, *, env: str = "dev") -> t
             c = m.find_component(me, service)
             if c is None:
                 continue
+            if (skip := m.no_url_reason(c.name)):
+                return None, skip_line(c.name, skip)
             url, why = m.url(c.name, env) if m.instance(c.name, env) else (None, f"not exposed in {env}")
             return (url, None) if url else (None, f"{service} has no {env} URL ({why})")
     if unread and len(unread) == len(apps):
-        return None, f"{service} has no {env} URL (could not read the gitops-app {'; '.join(unread)})"
-    return None, f"{service} has no {env} URL (not in the linked gitops-app)"
+        return None, f"{service} has no {env} URL (could not read the system repo {'; '.join(unread)})"
+    return None, f"{service} has no {env} URL (not in the linked system repo)"
 
 
 def env_context_for(repo: Path, apps: list[str], service: str, env: str, explicit: str | None) -> str | None:
     """Spec 201: the kube context of the cluster that runs `env` of the linked system (None: one cluster, keep today's choice).
-    A PlatformError stops the caller before it acts. An unreadable gitops-app leaves the choice as it was."""
+    A PlatformError stops the caller before it acts. An unreadable system repo leaves the choice as it was."""
     import envcluster
     if explicit:
         return explicit
@@ -539,10 +560,16 @@ def main(argv: list[str]) -> int:
     acs = sp.smoke_acs() if sp else []
     url, why = ns.base_url, None
     import ship
-    env_context_for(repo, ship.gitops_apps(repo), ship.service_name(repo), ns.env, ns.context)  # spec 201: stops before any call
+    env_context_for(repo, ship.deploy_targets(repo), ship.service_name(repo), ns.env, ns.context)  # spec 201: stops before any call
     if not url:
-        apps = ship.gitops_apps(repo)
-        url, why = dev_url(repo, apps, ship.service_name(repo), env=ns.env) if apps else (None, "the repo is not linked to a gitops-app")
+        apps = ship.deploy_targets(repo)
+        url, why = dev_url(repo, apps, ship.service_name(repo), env=ns.env) if apps else (None, "the repo is not linked to a system repo")
+    if not url and is_skip(why):
+        if ns.json:
+            print(json.dumps({"smoke": skipped(ns.env, why or "", acs).section(), "tests": [], "staging": []}, indent=2))
+        else:
+            print(why)
+        return 0
     if url:
         res = run_smoke(repo, url, env=ns.env, spec=sp, timeout=ns.timeout, retry=not ns.no_retry, probe=liveness_probe(repo))
     else:
@@ -552,7 +579,7 @@ def main(argv: list[str]) -> int:
     # found no read-only test outside dev (#474), so the prod evidence says why staging checked nothing.
     if (res.outcome != "not-run" or res.base_url) and not ns.base_url:
         import ship
-        apps = ship.gitops_apps(repo)
+        apps = ship.deploy_targets(repo)
         try:
             image = pinned_image(repo, apps, ship.service_name(repo), ns.env) if apps else None
         except Exception:  # noqa: BLE001  (an unreadable pin only leaves the record without an image)

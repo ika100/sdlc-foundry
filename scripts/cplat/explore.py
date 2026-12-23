@@ -1,6 +1,6 @@
 """`explore context`: read-only context for /component:explore and /system:explore (spec 188).
 
-Given a topic it lists the specs, open issues and ADRs that mention it, the project map and, in a gitops-app repo, the
+Given a topic it lists the specs, open issues and ADRs that mention it, the project map and, in a system repo, the
 declared system. It reads files and runs `gh` for issues; it writes nothing. Issue text is untrusted and comes back fenced.
 """
 from __future__ import annotations
@@ -35,7 +35,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("topic", nargs="*", help="the topic words; #<n> adds that issue")
     c.add_argument("--json", action="store_true")
     c.add_argument("--repo", default=".", metavar="DIR")
-    c.add_argument("--system", help="the system of a gitops-app repo with several")
+    c.add_argument("--system", help="the system of the system repo")
     return p
 
 
@@ -107,10 +107,7 @@ def read_issues(tokens: list[str], topic: set[str]) -> tuple[list[dict], list[di
 
 
 def system_part(root: Path, system: str | None) -> dict:
-    apps = list((root / "applications").glob("*/system.yaml"))
-    if not system and len(apps) > 1:
-        raise PlatformError("several systems found", hint="pass --system NAME: " + ", ".join(sorted(p.parent.name for p in apps)))
-    m = model.load_dir(gitops.find_app(root, system))
+    m =model.load_dir(gitops.find_app(root, system))
     return {
         "system": m.system,
         "components": [{"name": c.name, "type": c.type, "lang": c.lang} for c in m.components],
@@ -134,7 +131,7 @@ def context(ns: argparse.Namespace, topic_text: str) -> dict:
         "specs": find_specs(root, topic, set(tokens)), "issues": issues, "adrs": find_adrs(root, topic),
         "topic_issues": topic_issues, "warnings": warnings,
     }
-    if shape == "gitops-app":
+    if shape == "system":
         data.update(system_part(root, ns.system))
     return data
 

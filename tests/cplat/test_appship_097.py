@@ -77,7 +77,7 @@ repos:
 """
 
 DEFAULT_REPOS = [
-    ("shop-gitops", "gitops-app", [], ["AC-012.1"], False),
+    ("shop-gitops", "system", [], ["AC-012.1"], False),
     ("shop-lib", "library-python", ["shop-gitops"], ["AC-012.3"], False),
     ("shop-api", "service-python", ["shop-lib"], ["AC-012.1"], False),
     ("shop-worker", "service-python", ["shop-lib"], [], False),
@@ -203,7 +203,7 @@ def git(repo, *args):
 def plan_text(repos=DEFAULT_REPOS):
     # spec 147: the plan writes each component repo's criteria (spec 155: `repo start` writes the repo spec from them)
     def crit(s, a):
-        return "" if s == "gitops-app" else ", criteria: [" + ", ".join(f"'Given a request, when it is served, then {x} holds (system {x})'"
+        return "" if s == "system" else ", criteria: [" + ", ".join(f"'Given a request, when it is served, then {x} holds (system {x})'"
                                                                           for x in a) + "]"
     rows = "".join(f"  - {{id: {i}, shape: {s}, summary: {i}, depends_on: {d}, acs: {a}{crit(s, a)}, done: {str(done).lower()}}}\n"
                    for i, s, d, a, done in repos)
@@ -281,7 +281,7 @@ class World:
         g = self.gitops
         g.mkdir()
         git(g, "init", "-q", "-b", "main")
-        (g / ".copier-answers.yml").write_text("_src_path: gh:ika100/sdlc-foundry/templates/gitops-app\nproject_name: shop-gitops\n")
+        (g / ".copier-answers.yml").write_text("_src_path: gh:ika100/sdlc-foundry/templates/system\nproject_name: shop-gitops\n")
         sd = g / "docs" / "specs" / SPEC
         sd.mkdir(parents=True)
         (sd / "spec.md").write_text(PRODUCT_SPEC.format(status=status))
@@ -290,7 +290,7 @@ class World:
         (g / "applications" / "shop").mkdir(parents=True)
         (g / "applications" / "shop" / "system.yaml").write_text(SYSTEM_YAML)
         (g / "scripts").mkdir()
-        shutil.copy(core.PLATFORM_ROOT / "templates" / "gitops-app" / "scripts" / "plan.py", g / "scripts" / "plan.py")
+        shutil.copy(core.PLATFORM_ROOT / "templates" / "system" / "scripts" / "plan.py", g / "scripts" / "plan.py")
         git(g, "add", "-A")
         git(g, "commit", "-qm", "init")
         git(g, "remote", "add", "origin", f"https://github.com/{SLUG}.git")
@@ -644,7 +644,7 @@ def test_ship_start_with_product_links_the_repo_run_to_the_product_run(w):  # AC
     assert runs._read_active(linked["run_id"])["parent"] == st["run_id"]
 
 
-# ---------------- AC-097.8: the gitops-app's own entry ----------------
+# ---------------- AC-097.8: the system repo's own entry ----------------
 
 def entry_pr(w):
     r = w.app("repo", "start", GITOPS)
@@ -663,7 +663,7 @@ def entry_pr(w):
 def test_the_entry_is_built_in_a_worktree_and_blocks_its_dependents(w):  # AC-097.8
     w.started()
     nxt = w.app("next", "--json").json
-    assert nxt["start"] == [{"id": GITOPS, "shape": "gitops-app", "entry": True,
+    assert nxt["start"] == [{"id": GITOPS, "shape": "system", "entry": True,
                              "clone": str(w.common / "cplat-app-ship" / f"{SPEC}-entry")}]
     r = w.app("repo", "start", GITOPS)
     assert r.rc == 0 and str(w.common / "cplat-app-ship" / f"{SPEC}-entry") in r.out
@@ -848,7 +848,7 @@ def test_repos_start_only_when_all_their_dependencies_passed(w):  # AC-097.19
     assert {"id": "shop-web", "waits_for": ["shop-api"]} in nxt["blocked"]
 
 
-FLAT = [("shop-gitops", "gitops-app", [], ["AC-012.1"], True)] + \
+FLAT = [("shop-gitops", "system", [], ["AC-012.1"], True)] + \
        [(f"lib-{n}", "library-python", [], ["AC-012.2"] if n == 1 else (["AC-012.3"] if n == 2 else []), False) for n in range(1, 6)]
 
 

@@ -25,7 +25,7 @@ Only spec 257 is reviewed. The files of spec 256 in the same diff (rollback*, pi
 ## Deviations from the plan
 
 - `scripts/cplat/systemset.py:339`: a local `system set` (without `--pr`) no longer needs a clean tree. Acceptable now. Only `--pr` commits, and it still needs a clean tree. The changelog fragment now says so (cycle 1: undocumented).
-- `docs/adr/160-alert-notify-secrets-by-named-slots.md`: Context and Consequences are now filled in from design.md. They give the whole-secrets-context risk, why GitHub environments were rejected, the nine-slot limit and the filter a later change must keep. Acceptable (cycle 1: a stub).
+- `docs/adr/170-alert-notify-secrets-by-named-slots.md`: Context and Consequences are now filled in from design.md. They give the whole-secrets-context risk, why GitHub environments were rejected, the nine-slot limit and the filter a later change must keep. Acceptable (cycle 1: a stub).
 - `docs/adr/160-*` and `docs/adr/README.md` are in no task's `files`. Acceptable: the design requires this ADR.
 - `plugins/system/commands/set.md`: the description dropped "Change one or more environments in one PR." to stay within the prompt baseline. This follows the 2026-12-19 approval to shorten first. Acceptable.
 - `docs/rules/plugins/system/commands/set.yml` is listed in t4 but unchanged. Acceptable: no rule wording changed.

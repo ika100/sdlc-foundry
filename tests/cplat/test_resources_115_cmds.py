@@ -20,7 +20,7 @@ import cplat
 import gitops
 import update
 import release_support
-from resources_fixtures import (APP, ENVS, KEYS, PIN_RE, comp, db, normalized, platform_render_module, system, tree, unpin)
+from resources_fixtures import (APP, ENVS, KEYS, PIN_RE, comp, db, normalized, platform_render_module, system, tree, unpin, without_ns249)
 from system_fixtures import (FULL5, RENDER5, ROOT, build_old_gitops, files, generated, git, init_git, load, mod, write_system)
 
 SYS = f"{APP}/system.yaml"
@@ -423,7 +423,8 @@ def test_migrate_writes_the_same_system_yaml_as_5_0_ac_115_6(migrated):  # AC-11
 
 def test_migrate_renders_the_4_7_tree_except_the_pinned_image_ac_115_6(migrated):  # AC-115.6
     assert migrated.rc == 0, migrated.err
-    after = update._without_log_tailer(update._without_credential_writers(generated(migrated.repo)))   # spec 128: generated secrets are written by a credentials Job; spec 182: log tailer
+    after = update._without_log_tailer(update._without_credential_writers(
+        {k: without_ns249(v) for k, v in generated(migrated.repo).items()}))   # spec 128: generated secrets are written by a credentials Job; spec 182: log tailer; spec 249: the namespace label is new
     before = update._without_log_tailer(update._without_credential_writers(migrated.before))
     assert sorted(after) == sorted(before)
     diff = [k for k in sorted(after) if after[k] != before[k]]
@@ -440,10 +441,10 @@ def test_migrate_renders_the_4_7_tree_except_the_pinned_image_ac_115_6(migrated)
 # ---------------- AC-115.16: docs, changelog, versions ----------------
 
 def test_the_domain_model_guide_documents_the_resources_ac_115_16():  # AC-115.16
-    text = (ROOT / "docs" / "DOMAIN-MODEL.md").read_text()
+    text = (ROOT / "docs" / "RESOURCES.md").read_text()
     for needle in ("resources.<name>", "database", "bucket", "cache", "broker", "external", "remote",
                    "instances.<env>", "ORDERS_DB_DATABASE_URL", "USERS_DB_PGHOST", "operators"):
-        assert needle in text, f"DOMAIN-MODEL.md lacks {needle!r}"
+        assert needle in text, f"RESOURCES.md lacks {needle!r}"
 
 
 def test_the_changelog_lists_the_change_in_a_minor_section_that_is_not_breaking_ac_115_16():  # AC-115.16

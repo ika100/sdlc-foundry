@@ -268,8 +268,26 @@ def test_ac_123_9_adopt_type_platform_lists_the_valid_shapes_without_it(tmp_path
     rc, _, err = cp(capsys, "adopt", "--type", "platform", "--repo", r, "--dry-run")
     assert rc == 1 and "unknown shape 'platform'" in err
     listed = [t.strip(",") for t in err.split("one of:", 1)[1].split()]
-    assert "service-python" in listed and "gitops-app" in listed
+    assert "service-python" in listed and "system" in listed
     assert "platform" not in listed
+
+
+def test_a_former_id_reads_as_the_current_shape_and_is_refused_as_input(tmp_path, capsys):  # spec 248 (AC-248.8)
+    assert shapes.canonical("gitops-app") == "system" and shapes.canonical("service-go") == "service-go"
+    assert shapes.get("gitops-app") is None
+    rc, _, err = cp(capsys, "adopt", "--type", "gitops-app", "--repo", mkrepo(tmp_path), "--dry-run")
+    assert rc == 1 and "unknown shape 'gitops-app'" in err
+    assert "gitops-app" not in err.split("one of:", 1)[1]
+
+
+def test_a_former_copier_source_is_detected_as_the_current_shape(tmp_path):  # spec 248 (AC-248.8)
+    system = shapes.get("system")
+    assert shapes.copier_srcs(system) == ["templates/system", "templates/gitops-app"]
+    d = tmp_path / "old"
+    d.mkdir()
+    (d / ".copier-answers.yml").write_text("_src_path: gh:ika100/sdlc-foundry/templates/gitops-app\n")
+    done = subprocess.run(["bash", str(core.PLATFORM_ROOT / "scripts" / "detect-shape.sh"), str(d)], text=True, capture_output=True)
+    assert done.stdout.strip() == "system"
 
 
 def test_ac_123_10_the_registry_check_passes_with_platform_registered(capsys):  # AC-123.10
@@ -278,7 +296,8 @@ def test_ac_123_10_the_registry_check_passes_with_platform_registered(capsys):  
     assert shapes.main(["check"]) == 0, capsys.readouterr().err
     capsys.readouterr()
     shapes.main(["ids"])
-    assert "platform" not in capsys.readouterr().out.split()
+    # Spec 248 (AC-248.8): the valid shapes are exactly the registry ids, a declared shape included.
+    assert "platform" in capsys.readouterr().out.split()
 
 
 def good_platform() -> dict:

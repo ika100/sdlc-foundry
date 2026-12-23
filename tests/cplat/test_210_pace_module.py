@@ -44,7 +44,7 @@ def test_window_stop_holds_at_the_stop_and_not_below():
 def test_weekly_bands_at_half_the_week():
     assert _pace(_fresh(10, 30)).max_running is None
     near = _pace(_fresh(10, 43))
-    assert near.hold is None and near.max_running == 1 and near.week_pace == pytest.approx(46.0)
+    assert near.hold is None and near.max_running is None and near.week_pace == pytest.approx(46.0)   # behind the pace: no cap (#1609)
     assert _pace(_fresh(10, 50)).hold == ("ahead of weekly pace", "ahead of weekly pace (50 % used, pace 46 %)")
     assert _pace(_fresh(10, 92)).hold == ("weekly target reached", "weekly target reached")
 
@@ -81,7 +81,10 @@ def test_no_calibration_or_no_reading_is_unknown():
     one = {"five_hour": _win(_pt(stale, 20, _t(2 * H))), "seven_day": _win(_pt(stale, 20, _t(3 * D)))}
     p = _pace(one, tape=lambda a, b: 10_000_000)
     assert p.source == "unknown" and p.hold == ("plan usage unknown", dpace.UNKNOWN_TEXT) and p.five_hour.used is None
-    assert _pace({}).source == "unknown" and _pace({}).read_at is None
+    none = _pace({})                                                          # AC-262.8: no reading at all is the first-reading mode
+    assert none.source == "unknown" and none.read_at is None
+    assert none.first_reading is True and none.hold is None and none.max_running == 1 and none.origin is None
+    assert p.first_reading is False
 
 
 def test_a_limit_holds_even_with_a_low_reading_and_ends_with_its_until():

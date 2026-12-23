@@ -7,12 +7,12 @@ status: implemented   # t1-t6 done on branch feature/spec-driven-bootstrap; seed
 tasks:
   - id: t1
     title: Seed docs/backlog.md and docs/plan/ in every template
-    files: [templates/service-python/docs/backlog.md, templates/library-python/docs/backlog.md, templates/service-java/docs/backlog.md.jinja, templates/service-go/docs/backlog.md.jinja, templates/web-nextjs/docs/backlog.md.jinja, templates/service-python/docs/plan/.gitkeep, templates/library-python/docs/plan/.gitkeep, templates/service-java/docs/plan/.gitkeep, templates/service-go/docs/plan/.gitkeep, templates/web-nextjs/docs/plan/.gitkeep, templates/service-python/copier.yml, templates/library-python/copier.yml, templates/service-java/copier.yml, templates/service-go/copier.yml, templates/web-nextjs/copier.yml, templates/gitops-app/copier.yml]
+    files: [templates/service-python/docs/backlog.md, templates/library-python/docs/backlog.md, templates/service-java/docs/backlog.md.jinja, templates/service-go/docs/backlog.md.jinja, templates/web-nextjs/docs/backlog.md.jinja, templates/service-python/docs/plan/.gitkeep, templates/library-python/docs/plan/.gitkeep, templates/service-java/docs/plan/.gitkeep, templates/service-go/docs/plan/.gitkeep, templates/web-nextjs/docs/plan/.gitkeep, templates/service-python/copier.yml, templates/library-python/copier.yml, templates/service-java/copier.yml, templates/service-go/copier.yml, templates/web-nextjs/copier.yml, templates/system/copier.yml]
     parallel_safe: true
     depends_on: []
   - id: t2
     title: Spec-first rule in every template's CLAUDE.md
-    files: [templates/service-python/CLAUDE.md, templates/library-python/CLAUDE.md, templates/service-java/CLAUDE.md.jinja, templates/service-go/CLAUDE.md.jinja, templates/web-nextjs/CLAUDE.md.jinja, templates/gitops-app/CLAUDE.md.jinja]
+    files: [templates/service-python/CLAUDE.md, templates/library-python/CLAUDE.md, templates/service-java/CLAUDE.md.jinja, templates/service-go/CLAUDE.md.jinja, templates/web-nextjs/CLAUDE.md.jinja, templates/system/CLAUDE.md.jinja]
     parallel_safe: true
     depends_on: []
   - id: t3
@@ -45,7 +45,7 @@ Implements [STORY-034](../backlog.md). The platform already has the pieces (prod
 
 - `newsvc._next_steps` (`scripts/cplat/newsvc.py:136`) and `newapp.py` print `/component:build <your first feature>` as the first step, so `plan-feature` is never suggested.
 - `/component:build` always runs Phase 1 (product-manager) and Phase 2 (architect), even when `/component:plan` already wrote the same artifacts; running both in sequence would plan twice and overwrite the reviewed plan. Only `--from-plan` (multi-repo, ADR-011) skips planning today.
-- Only the gitops-app template ships `docs/plan/`; no template ships `docs/backlog.md`. Product-manager and architect create them on first use, with no shared story id convention linking a plan to its stories.
+- Only the system repo template ships `docs/plan/`; no template ships `docs/backlog.md`. Product-manager and architect create them on first use, with no shared story id convention linking a plan to its stories.
 - The `CLAUDE.md` of each template lists the workflows but does not say that a feature starts with a plan.
 
 ## Design decisions
@@ -55,7 +55,7 @@ Implements [STORY-034](../backlog.md). The platform already has the pieces (prod
 3. **Stories and plans reference each other.** Stories use `STORY-NNN` headings (the product-manager already uses this format for triage). The architect writes `stories: [...]` into the plan metadata. Phase 6 and the PR use that list. This is the "tie to spec" link and costs one metadata line.
 4. **Seed files are project-owned** (`_skip_if_exists`): `docs/backlog.md` with the format header and zero stories, `docs/plan/` with a `.gitkeep`. Existing repos are not touched (update-service already removes new files in project-owned paths), but they pick up the `CLAUDE.md` rule on their next update because `CLAUDE.md` is skeleton-owned.
 5. **Enforcement is by contract, not by gate.** A hard gate (refusing `build-feature` without a plan) would break the quick path and every existing repo. Instead the rule lives in `CLAUDE.md` (agents read it), the next steps lead with the plan, and `shapes.py check` makes the seed files and the rule part of the add-a-shape contract so no future shape can skip them.
-6. **Systems (`new-app`).** The system-level spec is the multi-repo plan from `/system:plan` in the gitops-app repo; each component then follows `--from-plan`, which already exists. `new-app` only changes its next steps.
+6. **Systems (`new-app`).** The system-level spec is the multi-repo plan from `/system:plan` in the system repo; each component then follows `--from-plan`, which already exists. `new-app` only changes its next steps.
 7. **Out of scope:** a CI check that every PR cites a story (needs a runtime in every shape's devbox; deferred, see decisions below), the plan approval gate ([STORY-036](../backlog.md)), and retrofitting stories into existing repos.
 
 ## t1 — Seed files in every template
@@ -65,8 +65,8 @@ Implements [STORY-034](../backlog.md). The platform already has the pieces (prod
 
 **Implementation notes:**
 - `backlog.md` skeleton: title, the story format (`#### STORY-NNN: title`, `Status`, `Priority`, as/want/so-that, acceptance checklist), and "No stories yet. Start with `/component:plan <description>`."
-- Newer templates render only `*.jinja` files (see each `copier.yml` `_templates_suffix`): use `backlog.md.jinja` there and plain `backlog.md` in the two older Python templates. gitops-app only needs the `copier.yml` check since `docs/plan` exists.
-- Add `docs/backlog.md` and `docs/plan/**` to `_skip_if_exists` in every `copier.yml` (gitops-app already lists `docs/plan/**`).
+- Newer templates render only `*.jinja` files (see each `copier.yml` `_templates_suffix`): use `backlog.md.jinja` there and plain `backlog.md` in the two older Python templates. system repo only needs the `copier.yml` check since `docs/plan` exists.
+- Add `docs/backlog.md` and `docs/plan/**` to `_skip_if_exists` in every `copier.yml` (system repo already lists `docs/plan/**`).
 
 **Acceptance:** `copier copy` of each template yields both paths; a second `update-service` run neither overwrites nor re-adds them in a repo that deleted them.
 
@@ -75,7 +75,7 @@ Implements [STORY-034](../backlog.md). The platform already has the pieces (prod
 **Goal:** agents and humans read the rule at the start of every session.
 
 **Implementation notes:**
-- Add a short "Spec first" section next to the workflows table: new features begin with `/component:plan <description>` (gitops-app: `/system:plan`), review `docs/backlog.md` and `docs/plan/<slug>.md`, then `/component:build --plan docs/plan/<slug>.md`; the PR cites the story ids; `quick-task` and `fix-bug` are exempt.
+- Add a short "Spec first" section next to the workflows table: new features begin with `/component:plan <description>` (system repo: `/system:plan`), review `docs/backlog.md` and `docs/plan/<slug>.md`, then `/component:build --plan docs/plan/<slug>.md`; the PR cites the story ids; `quick-task` and `fix-bug` are exempt.
 - Change the workflow table rows: plan-feature first, build-feature `--plan` second. Keep the section under about 10 lines (CLAUDE.md is loaded every session).
 
 **Acceptance:** all six templates contain the section; rendering still passes the template smoke tests.
@@ -98,7 +98,7 @@ Implements [STORY-034](../backlog.md). The platform already has the pieces (prod
 **Goal:** the output of `new-service` and `new-app` leads with the plan.
 
 **Implementation notes:**
-- `newsvc._next_steps`: for non-gitops shapes: `cd <n> && claude`, `/component:plan "<description>"`, review `docs/backlog.md` and `docs/plan/`, `/component:build --plan docs/plan/<slug>.md  # slug is printed by plan-feature`. Keep the existing note that the bootstrap CI on `main` must not be waited for. gitops-app: `/system:plan "<first system feature>"` once services exist.
+- `newsvc._next_steps`: for non-gitops shapes: `cd <n> && claude`, `/component:plan "<description>"`, review `docs/backlog.md` and `docs/plan/`, `/component:build --plan docs/plan/<slug>.md  # slug is printed by plan-feature`. Keep the existing note that the bootstrap CI on `main` must not be waited for. system repo: `/system:plan "<first system feature>"` once services exist.
 - `newapp.py`: the final next step becomes `cd <app> && claude`, `/system:plan "<first system feature>"`, `/system:ship <slug>`.
 - `new-service.md` and `new-app.md`: step "Report" keeps relaying the script output; add one sentence that the first feature is planned with `/component:plan` in the new repo, never built directly. Patch-bump `shared` 0.8.0 → 0.8.1.
 - Update `test_next_steps_tell_the_agent_to_start_a_feature_without_waiting_for_ci` and the `new-app` tests.
@@ -110,7 +110,7 @@ Implements [STORY-034](../backlog.md). The platform already has the pieces (prod
 **Goal:** a new shape cannot skip the seed files or the rule.
 
 **Implementation notes:**
-- `scripts/shapes.py check`: for each registry shape verify `templates/<t>/docs/backlog.md[.jinja]` (gitops-app exempt from the backlog, needs `docs/plan`), `docs/plan` presence, and a "Spec first" heading in the template's `CLAUDE.md[.jinja]`. Document it in the contract list in `docs/templates.md` (t6).
+- `scripts/shapes.py check`: for each registry shape verify `templates/<t>/docs/backlog.md[.jinja]` (system repo exempt from the backlog, needs `docs/plan`), `docs/plan` presence, and a "Spec first" heading in the template's `CLAUDE.md[.jinja]`. Document it in the contract list in `docs/templates.md` (t6).
 - `tests/cplat/test_spec_driven.py`: parametrized over shapes (`shapes.yml`): seed files exist after a real render (`--skip-tasks`), the rule is present, `copier.yml` protects both paths, and bootstrap `_next_steps` start with the plan command.
 
 **Acceptance:** the suite fails if a template drops a seed file or the rule.

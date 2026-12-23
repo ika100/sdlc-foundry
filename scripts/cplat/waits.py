@@ -2,7 +2,7 @@
 
 Exit codes: 0 the wanted state was reached, 1 red (or the awaited run escalated), 2 timeout ("run it again"), 3 unknown (a source could not be
 read after its retries, spec 236: "re-check"). A wait inside an
-unfinished run (the repo's ship run, a `runs begin` pointer, $CPLAT_RUN_PARENT, or the system ship run of a gitops-app repo)
+unfinished run (the repo's ship run, a `runs begin` pointer, $CPLAT_RUN_PARENT, or the system ship run of a system repo)
 adds its seconds to that run's `waiting_s` and one entry to its `waits`; outside a run it records its own run of kind `wait`
 with a `wait` section {command, result, seconds} (AC-143.10).
 """
@@ -54,14 +54,14 @@ def tag_short(tag: str | None) -> str:
 
 
 def attach(repo: Path) -> str | None:
-    """The run a wait in `repo` runs inside: `runs.current`, else the unfinished system ship run of a gitops-app repo."""
+    """The run a wait in `repo` runs inside: `runs.current`, else the unfinished system ship run of a system repo."""
     rid = runs.current(repo)
     if rid:
         return rid
     try:
         import appship_state
         st = appship_state.load_state(repo)
-    except Exception:  # noqa: BLE001  (not a gitops-app repo, no git dir: no run)
+    except Exception:  # noqa: BLE001  (not a system repo, no git dir: no run)
         return None
     if st and st.get("phase") != "done" and not st.get("escalated") and runs.active(st.get("run_id")) is not None:
         return st["run_id"]

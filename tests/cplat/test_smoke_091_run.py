@@ -275,10 +275,10 @@ def test_an_unreachable_dev_url_is_not_run_not_red_ac_091_11(svc, fake, monkeypa
     assert res.outcome == "not-run" and res.reason == f"dev URL {BASE} is not reachable: connection refused"
 
 
-# ---------------- AC-091.11: the dev URL from the linked gitops-app ----------------
+# ---------------- AC-091.11: the dev URL from the linked system repo ----------------
 
 class GitopsApi:
-    """`gh api` of the gitops-app repo: the application dirs and the system.yaml of each (5.0: the one input file)."""
+    """`gh api` of the system repo: the application dirs and the system.yaml of each (5.0: the one input file)."""
 
     def __init__(self, components: dict, top: dict, name="shop"):
         doc = {"system": name, "owner": "acme", **copy.deepcopy(top), "components": copy.deepcopy(components)}
@@ -356,7 +356,7 @@ def test_dev_url_uses_https_for_real_hosts_and_urls_dev_wins_ac_091_11(svc, monk
     (HIDDEN, APP, "shop-api has no dev URL (not exposed in dev)"),
     (EXPOSED, {"gateway": {"name": "g", "namespace": "kube-system"}}, "shop-api has no dev URL (not exposed in dev)"),
     (runs_in(EXPOSED, "staging"), APP, "shop-api has no dev URL (not exposed in dev)"),
-    (OTHER, APP, "shop-api has no dev URL (not in the linked gitops-app)"),
+    (OTHER, APP, "shop-api has no dev URL (not in the linked system repo)"),
 ])
 def test_dev_url_says_why_there_is_none_ac_091_11(svc, monkeypatch, services, app, reason):  # AC-091.11
     smoke = smoke_mod()
@@ -383,9 +383,9 @@ def test_the_section_of_a_red_run_carries_the_contract_fields_ac_091_15(svc, fak
 
 
 def test_the_section_of_a_not_run_is_empty_and_unchecked_ac_091_15(svc):  # AC-091.15
-    res = smoke_mod().not_run("dev", "the repo is not linked to a gitops-app", ["AC-007.1", "AC-007.2"])
+    res = smoke_mod().not_run("dev", "the repo is not linked to a system repo", ["AC-007.1", "AC-007.2"])
     sec = res.section()
-    assert sec["outcome"] == "not-run" and sec["reason"] == "the repo is not linked to a gitops-app"
+    assert sec["outcome"] == "not-run" and sec["reason"] == "the repo is not linked to a system repo"
     assert (sec["passed"], sec["failed"], sec["skipped"], sec["total"]) == (0, 0, 0, 0)
     assert sec["criteria"] == {"AC-007.1": "unchecked", "AC-007.2": "unchecked"} and sec["filed"] is None
 

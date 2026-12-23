@@ -91,9 +91,10 @@ def test_no_template_defines_ci_extra(shape):  # AC-086.4
 def test_workflow_has_a_ci_extra_check(shape, tmp_path):  # AC-086.3
     jobs = workflow(shape)["jobs"]
     job = jobs.get("ci-extra")
-    assert job is not None and job["name"] == "ci-extra"
+    import shapes
+    assert job is not None and shapes.pr_job_name(job["name"]) == "ci-extra"
     # it waits for no other gate: at most for the changes job, which skips it on a docs-only pull request (#1375)
-    assert job.get("needs") in (None, "changes") and job.get("if") in (None, "needs.changes.outputs.code != 'false' && !cancelled()")
+    assert job.get("needs") in (None, "changes", ["changes", "reuse"]) and job.get("if") in (None, "needs.changes.outputs.code != 'false' && !cancelled()")
     runs = [s for s in job["steps"] if str(s.get("run", "")).strip() == "devbox run ci-extra"]
     assert runs and "steps.recipe.outputs.defined == 'true'" in runs[0]["if"]
     entry = next(s for s in SHAPES if s["id"] == shape)
@@ -233,7 +234,7 @@ def test_template_loads_an_empty_repo_owned_notes_file(shape):  # AC-086.16
 
 @pytest.mark.parametrize("shape", IDS)
 def test_a_new_repo_has_the_section_and_an_empty_notes_file(shape, tmp_path):  # AC-086.15 AC-086.16
-    newsvc.main([f"n-{shape}", "d", "--shape", shape, "--no-github", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme"])
+    newsvc.main([f"n-{shape}", "d", "--shape", shape, "--no-github", "--system", "acme/x-gitops", "--skip-tasks", "--dir", str(tmp_path), "--org", "acme"])
     repo = tmp_path / f"n-{shape}"
     notes = repo / ".claude" / "project-notes.md"
     assert notes.is_file() and notes.stat().st_size == 0

@@ -151,5 +151,5 @@ def test_the_release_target_carries_the_shape_routing(tmp_path, monkeypatch, cap
 
 def test_spec_check_refuses_a_repo_of_another_shape(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(spec, "repo_shape", lambda root: "service-python")
-    assert spec.main(["--repo", str(tmp_path), "check", "--expect-shape", "gitops-app"]) == 1
-    assert "not gitops-app" in capsys.readouterr().out
+    assert spec.main(["--repo", str(tmp_path), "check", "--expect-shape", "system"]) == 1
+    assert "not system" in capsys.readouterr().out

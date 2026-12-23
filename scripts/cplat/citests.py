@@ -75,4 +75,36 @@ def split(node_ids: list[str], durations: dict[str, float] | None, total: int) -
         k = sums.index(min(sums))
         shards[k].append(node_id)
         sums[k] += cs[node_id]
+    _improve(shards, sums, cs)
     return shards, [s / 100 for s in sums]
+
+
+def _improve(shards: list[list[str]], sums: list[int], cs: dict[str, int], limit: int = 500) -> None:
+    """Issue 1634: move or swap single tests between the heaviest and lightest shard while that lowers the heaviest sum."""
+    for _ in range(limit):
+        hi, lo = sums.index(max(sums)), sums.index(min(sums))
+        gap = sums[hi] - sums[lo]
+        best: tuple[int, str, str | None] | None = None     # (new pair maximum, moved from hi, swapped from lo)
+        for a in shards[hi]:
+            if 0 < cs[a] < gap:
+                new = max(sums[hi] - cs[a], sums[lo] + cs[a])
+                if best is None or new < best[0]:
+                    best = (new, a, None)
+            for b in shards[lo]:
+                d = cs[a] - cs[b]
+                if 0 < d < gap:
+                    new = max(sums[hi] - d, sums[lo] + d)
+                    if best is None or new < best[0]:
+                        best = (new, a, b)
+        if best is None or best[0] >= sums[hi]:
+            return
+        _, a, b = best
+        shards[hi].remove(a)
+        shards[lo].append(a)
+        d = cs[a]
+        if b is not None:
+            shards[lo].remove(b)
+            shards[hi].append(b)
+            d -= cs[b]
+        sums[hi] -= d
+        sums[lo] += d

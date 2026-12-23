@@ -103,7 +103,7 @@ def test_bootstrap_recipe_passes_the_cluster_name(clusters):
     assert "name the cluster" not in p.stderr, "the name reached bootstrap.sh"
 
 
-# ---------------- system repo (templates/gitops-app) ----------------
+# ---------------- system repo (templates/system) ----------------
 
 def gitops(tmp_path: Path, system: str | None = "demo"):
     root = tmp_path / "gitops"
@@ -112,8 +112,8 @@ def gitops(tmp_path: Path, system: str | None = "demo"):
         (root / "applications" / system).mkdir()
     (root / "scripts").mkdir()
     for f in ("local-cluster.sh", "ports.sh"):
-        shutil.copy(TEMPLATES / "gitops-app" / "scripts" / f, root / "scripts" / f)
-    shutil.copy(TEMPLATES / "gitops-app" / "devbox.json", root / "devbox.json")
+        shutil.copy(TEMPLATES / "system" / "scripts" / f, root / "scripts" / f)
+    shutil.copy(TEMPLATES / "system" / "devbox.json", root / "devbox.json")
     (root / ".copier-answers.yml").write_text("github_org: acme\n")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()

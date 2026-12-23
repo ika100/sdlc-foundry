@@ -12,8 +12,10 @@ from pathlib import Path
 
 import yaml
 
+import compose
 import core
 import model
+import systemrepo
 from core import PLATFORM_ROOT, PlatformError, Report, run
 
 NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,39}$")
@@ -77,7 +79,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--python", help="Python version (Python shapes only)")
     p.add_argument("--org", help="GitHub org/user (default: the owner of --system, else your gh login)")
     p.add_argument("--ref", default="main", help="platform git ref recorded for the plugin marketplace (default main)")
-    p.add_argument("--system", dest="app", metavar="OWNER/REPO", help="the system's gitops repo: write .platform-app.yml (deployable types)")
+    p.add_argument("--system", dest="app", metavar="OWNER/REPO", help="required: the system repo <owner>/<repo> the component belongs to (written to .platform-app.yml, listed by pull request)")
+    p.add_argument("--in-system-new", action="store_true", help=argparse.SUPPRESS)   # spec 248: `system new` checks and lists once for all
     p.add_argument("--app", dest="old_app", help=argparse.SUPPRESS)
     p.add_argument("--description", help="legacy alias; appended to the description words")
     p.add_argument("--dir", default=".", help="parent directory for the new repo (default: current directory)")
@@ -101,6 +104,16 @@ def template_options(template_dir: Path) -> list[str]:
     return sorted(k for k in cfg if not str(k).startswith("_"))
 
 
+def require_system(shape: str, app: str | None) -> None:
+    """A component belongs to a system (spec 248); the system repo and the cluster repo belong to none."""
+    if shape in ("system", "cluster-gitops"):
+        return
+    if not app:
+        raise PlatformError("a component belongs to a system: pass --system <owner>/<repo> for an existing system, or create one with /system:new <manifest>")
+    if "/" not in app:
+        raise PlatformError("--system takes the system repo <owner>/<repo>, not a system name")
+
+
 def resolve(argv: list[str]) -> dict:
     """Parse and validate the request; no side effects. Raises PlatformError with a hint on bad input."""
     ns = build_parser().parse_intermixed_args(argv)
@@ -110,13 +123,17 @@ def resolve(argv: list[str]) -> dict:
     if ns.old_app:
         raise PlatformError("`--app` is `--system` in 5.0")
     shapes = {s["id"]: s for s in core.registry.load()}
-    if ns.type_ in shapes:
+    if ns.type_ and (ns.type_ in shapes or core.registry.canonical(ns.type_) != ns.type_):
         t, lang = model.type_lang(ns.type_)
+        if lang == "unknown":   # `system`, `cluster-gitops` and a former id (formerly gitops-app) have no type: not a shape to create here
+            raise PlatformError(f"unknown shape '{ns.type_}'", hint="valid shapes: " + ", ".join(sorted(shapes)))
         raise PlatformError(f"`--type {ns.type_}` is `--type {t} --lang {lang}` in 5.0")
     shape = ns.shape or shape_of_pair(ns.type_, ns.lang)
     if shape not in shapes:
         raise PlatformError(f"unknown shape '{shape}'", hint="valid shapes: " + ", ".join(sorted(shapes)))
     entry = shapes[shape]
+    if not ns.dry_run:   # a dry run plans what it can; `main` refuses a missing --system before it prints the plan
+        require_system(shape, ns.app)
     if entry["status"] == "planned":
         raise PlatformError(f"shape '{shape}' is registered but not available yet (status: planned)")
     template_dir = PLATFORM_ROOT / "templates" / entry["template"]
@@ -169,10 +186,12 @@ def resolve(argv: list[str]) -> dict:
     if python:
         data["module_name"] = name.replace("-", "_")
         data["python_version"] = ns.python or "3.12"
+    github = not ns.no_github and core.has_gh()
     return {
         "shape": shape, "entry": entry, "template": entry["template"], "name": name, "description": description,
-        "org": org, "target": target, "data": data, "app": ns.app if entry["deployable"] else None,
-        "ignored_app": bool(ns.app and not entry["deployable"]), "github": not ns.no_github and core.has_gh(),
+        "org": org, "target": target, "data": data, "app": ns.app if shape != "system" else None,
+        "in_system_new": ns.in_system_new, "check_system": bool(ns.app and shape != "system" and github and not ns.in_system_new),
+        "github": github,
         "want_github": not ns.no_github, "visibility": visibility, "set_keys": [kv.partition("=")[0] for kv in ns.data], "skip_tasks": ns.skip_tasks, "dry_run": ns.dry_run, "json": ns.json, "ref": ns.ref,
         "publish_only": ns.publish_only,
     }
@@ -198,7 +217,10 @@ def plugins_line(keys: list[str], gone: list[str] | None) -> str:
 def plan(req: dict) -> Report:
     r = Report(title=f"New {req['shape']} repo: {req['name']}")
     keys, gone = plugin_status(req)
-    r.will_do.append(("WARNING: " if gone else "check ") + plugins_line(keys, gone))
+    if req["check_system"]:
+        r.will_do.append(f"check system repo {req['app']} (one system, you can open a PR)")
+    req["_plugins_line"] = ("WARNING: " if gone else "check ") + plugins_line(keys, gone)
+    r.will_do.append(req["_plugins_line"])
     req["_missing_plugins"] = gone or []
     r.will_do.append(f"render templates/{req['template']} into {req['target']} (answers: " +
                      ", ".join(f"{k}={v}" for k, v in req["data"].items() if k in ("github_org", "module_name", "python_version", *req["set_keys"])) + ")")
@@ -211,13 +233,13 @@ def plan(req: dict) -> Report:
             r.will_do.append(f"[outward] create {req['visibility'].upper()} GitHub repo {req['org']}/{req['name']} and push")
             if req["entry"]["deployable"]:
                 r.will_do.append("[outward] add topic deployable-service (so it can be added to a system)")
-            if req["shape"] == "gitops-app":
+            if req["check_system"]:
+                r.will_do.append(f"[outward] open a pull request in {req['app']} listing {req['name']}")
+            if req["shape"] == "system":
                 r.will_do.append("[outward] let pin PRs merge themselves: auto-merge on, Actions may open PRs (spec 062)")
             r.will_do.append("[outward] protect main: require the CI checks " + ", ".join(req["entry"].get("ci_checks") or []) + " (no review requirement)")
         else:
             r.will_do.append("gh is not available: skip GitHub steps and print the commands instead")
-    if req["ignored_app"]:
-        r.will_do.append(f"note: --system ignored, shape {req['shape']} is not deployable")
     return r
 
 
@@ -228,7 +250,7 @@ def _next_steps(req: dict) -> list[str]:
     first = [f"install the plugins this shape needs: {plugincheck.install_hint(gone)}"] if (gone := req.get("_missing_plugins")) else []
     first.append(f"open Claude Code in {req.get('target', n)} (a new session: its .claude/settings.json loads this shape's agents) "
                  "and continue there, not in this session")   # #1340
-    if shape == "gitops-app":
+    if shape == "system":
         return [*first, f"cd {n} && devbox shell", "devbox run quality", "/component:add <component>  (after the components exist)",
                 '/component:spec "<feature>" in the component repo for a feature of one component; /system:spec "<feature>" here for one '
                 'that spans repos or needs a resource (then /system:plan <NNN> and /system:ship <NNN>)   # spec first (spec 140)',
@@ -247,7 +269,7 @@ def protection_cmd(slug: str, checks: list[str]) -> list[str]:
 
 
 def pin_settings_cmds(slug: str) -> list[list[str]]:
-    """Spec 062: the gitops-app's pin-dev workflow opens PRs with GITHUB_TOKEN and lets them merge themselves."""
+    """Spec 062: the system repo's pin-dev workflow opens PRs with GITHUB_TOKEN and lets them merge themselves."""
     return [["gh", "api", "-X", "PATCH", f"repos/{slug}", "-F", "allow_auto_merge=true"],
             ["gh", "api", "-X", "PUT", f"repos/{slug}/actions/permissions/workflow",
              "-f", "default_workflow_permissions=read", "-F", "can_approve_pull_request_reviews=true"]]
@@ -264,7 +286,7 @@ def has_org_secret(slug: str, name: str = "GITOPS_TOKEN") -> bool:
 
 
 def token_step(app: str, services: list[str]) -> str:
-    """Spec 062: the one manual step — a token the services' CI uses to ask the gitops-app to pin dev."""
+    """Spec 062: the one manual step — a token the services' CI uses to ask the system repo to pin dev."""
     sets = (f"gh secret set GITOPS_TOKEN -R {services[0]}" if len(services) == 1 else
             f"for r in {' '.join(s.split('/')[-1] for s in services)}; do gh secret set GITOPS_TOKEN -R {services[0].split('/')[0]}/$r; done")
     return (f"let dev follow main (spec 062): create a fine-grained token at https://github.com/settings/personal-access-tokens/new "
@@ -439,11 +461,21 @@ def push_main(target: Path) -> None:   # tests replace this
         pause *= 2
 
 
+def check_system(req: dict) -> None:
+    """The system repo exists, holds one system and takes a pull request from this login; PlatformError otherwise."""
+    if req["check_system"]:
+        try:
+            systemrepo.check(req["app"])
+        except PlatformError as err:
+            raise PlatformError(f"system repo {err}") from None
+
+
 def execute(req: dict) -> Report:
     STEPS.clear()
     r = plan(req)
+    check_system(req)             # spec 248: the system repo is read before anything is created
     if req["_missing_plugins"]:   # #1339: said before any outward step; the repo itself does not need them
-        say(r.will_do[0])
+        say(req["_plugins_line"])
     target: Path = req["target"]
     if req.get("publish_only"):   # spec 148 (#540): rendered and committed by an interrupted run; only GitHub is left
         r.did.append(f"kept the bootstrap commit in {target} (it never reached GitHub)")
@@ -467,9 +499,7 @@ def execute(req: dict) -> Report:
         answers.write_text(re.sub(r"^_src_path:.*$", f"_src_path: gh:ika100/sdlc-foundry/templates/{req['template']}", text, flags=re.M))
         core.write_stamp(target, req["shape"], req["ref"])
         if req["app"]:
-            (target / ".platform-app.yml").write_text(
-                "# Application repos this service belongs to (read by /instance:promote)\n"
-                f"gitops_apps:\n  - {req['app']}\n")
+            (target / ".platform-app.yml").write_text(f"gitops_apps:\n  - {req['app']}\n")
             r.did.append(f".platform-app.yml → {req['app']}")
 
         # one commit owned by the user (copier's task commit uses a generic identity)
@@ -518,7 +548,7 @@ def _publish(req: dict, target: Path, r: Report) -> None:
             r.did.append(f"WARNING: could not protect main ({reason[0]}); private repos on free plans cannot use branch protection. "
                          "Merges still wait for green CI: pin-dev and /component:ship merge only after every check passed (spec 065, ADR-028)")
             r.next_steps.append("protect main by hand when your plan allows it: " + " ".join(shlex.quote(c) for c in protect))
-        if req["shape"] == "gitops-app":
+        if req["shape"] == "system":
             auto, actions = pin_settings_cmds(slug)
             if gh_step(actions, "letting Actions open pull requests").returncode != 0:
                 r.did.append("WARNING: could not let Actions open pull requests (needs admin rights on the repo); pin-dev cannot open pin PRs")
@@ -535,7 +565,18 @@ def _publish(req: dict, target: Path, r: Report) -> None:
         r.did.append("skipped GitHub (gh missing)")
         r.next_steps.append("install and log in to gh, then run: " + " && ".join(cmds_if_manual))
     r.undo.append(f"rm -rf {target}")
-    if req["app"] and req["entry"]["deployable"] and req["shape"] != "gitops-app" and not (req["github"] and has_org_secret(slug)):
+    req["_listing_error"] = None
+    if req["app"] and not req["in_system_new"]:
+        finish = f"/component:add {req['name']} --system {req['app']}"
+        if req["want_github"] and req["github"]:
+            try:
+                url = compose.add_remote(req["app"], [slug], ["--type", model.type_lang(req["shape"])[0], "--lang", model.type_lang(req["shape"])[1]])
+                r.did.append(f"listed {req['name']} in {req['app']}: {url}")
+            except PlatformError as err:
+                req["_listing_error"] = PlatformError(f"{slug} is created and kept, but listing it in {req['app']} failed: {err}", hint=finish)
+        else:
+            r.next_steps.append(f"after the repo is on GitHub: {finish}")
+    if req["app"] and req["entry"]["deployable"] and req["shape"] != "system" and not (req["github"] and has_org_secret(slug)):
         r.next_steps.append(token_step(req["app"], [slug]))
     r.next_steps = _next_steps(req) + r.next_steps
     r.data = {"path": str(target), "shape": req["shape"], "repo": slug if req["github"] else None}
@@ -544,7 +585,11 @@ def _publish(req: dict, target: Path, r: Report) -> None:
 def main(argv: list[str]) -> int:
     req = resolve(argv)
     if req["dry_run"]:
+        require_system(req["shape"], req["app"])
+        check_system(req)
         plan(req).emit(True, req["json"])
         return 0
     execute(req).emit(False, req["json"])
+    if req.get("_listing_error"):
+        raise req["_listing_error"]
     return 0

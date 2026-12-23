@@ -126,3 +126,8 @@ The retro is a weekly issue built from the run records, comparing the last compl
 
 Home: docs/PERFORMANCE.md
 A journey is the platform's recorded end-to-end run: from an empty folder to an API, Postgres and a web UI in prod, driven by the same sentences each time. The performance record measures every journey the same way.
+
+## System repo
+
+Home: site/src/content/docs/concepts/shapes.md
+A system repo is the repository that holds one system: its `system.yaml` and the manifests that the renderer generates from it. Its shape is `system`, and a repo holds one system.

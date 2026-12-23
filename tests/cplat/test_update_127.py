@@ -1,4 +1,4 @@
-"""Spec 127 acceptance test, AC-127.2: `cplat platform update` on a gitops-app whose cache ExternalSecret still has the 5.3 url form
+"""Spec 127 acceptance test, AC-127.2: `cplat platform update` on a system repo whose cache ExternalSecret still has the 5.3 url form
 lists one `url` row per cache and environment (report, JSON, fleet PR body) and says the existing Secret keeps its url.
 
 The fixture renders a system with two caches, rewrites the url templates back to the 5.3 form (`redis://:`) and commits; the update
@@ -19,7 +19,7 @@ from cache_fixtures import cache, csys
 from resources_fixtures import APP, ENVS, comp
 from system_fixtures import ROOT, init_git, render, write_system
 
-T = ROOT / "templates" / "gitops-app"
+T = ROOT / "templates" / "system"
 COPIER = """#!{python}
 import shutil, sys
 from pathlib import Path
@@ -62,8 +62,8 @@ def make_repo(tmp_path, monkeypatch, old_form=True, caches=("ratelimit", "sessio
     (repo / "scripts").mkdir(parents=True)
     res = {n: cache() for n in caches}
     write_system(repo, csys(res, {"api": comp("api", list(caches))}))
-    (repo / ".copier-answers.yml").write_text("_src_path: gh:ika100/sdlc-foundry/templates/gitops-app\ngithub_org: acme\napp_name: shop\nproject_name: shop-gitops\n")
-    (repo / ".platform-version").write_text("platform: 5.3.0\nshape: gitops-app\nref: main\n")
+    (repo / ".copier-answers.yml").write_text("_src_path: gh:ika100/sdlc-foundry/templates/system\ngithub_org: acme\napp_name: shop\nproject_name: shop-gitops\n")
+    (repo / ".platform-version").write_text("platform: 5.3.0\nshape: system\nref: main\n")
     (repo / "devbox.json").write_text(json.dumps({"shell": {"scripts": {"ci": "true"}}}))
     p = render(repo, script=T / "scripts" / "render.py")
     assert p.returncode == 0, p.stdout + p.stderr

@@ -19,7 +19,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 1. **Mode:** `approve <id>` → A. `--amend <id> <change>` → C. `--from-plan <plan> [<repo-id>]` → D. Otherwise → B (new spec).
 2. **Route small work away** (for a new spec): a typo, rename, one-file tweak, an error message or "X is broken" → recommend `/component:fix` and stop. A feature the person did not name (one you only offered) → answer from the state and stop, because an offer is no request.
 3. `cplat component ready --clean` must pass so that the commit holds only the spec and its agents exist; else stop.
-4. **Shape:** `unsupported` (a gitops-app repo) → stop and point to `/system:spec`. "cannot determine the repo's shape" → continue with `--no-shape` on `spec new`. A repo with a shape (`shape: platform` too) records it: no `--no-shape`. A `cplat shape` error that names `.platform-settings.yml` (an invalid shape declaration) → stop and show it; never ask for the shape, since that file declares it.
+4. **Shape:** `unsupported` (a system repo) → stop and point to `/system:spec`. "cannot determine the repo's shape" → continue with `--no-shape` on `spec new`. A repo with a shape (`shape: platform` too) records it: no `--no-shape`. A `cplat shape` error that names `.platform-settings.yml` (an invalid shape declaration) → stop and show it; never ask for the shape, since that file declares it.
 5. **Branch:** every step of one spec happens on `feature/<spec_id>`. On another branch than `main`, ask before switching.
 
 ## A. approve <id>

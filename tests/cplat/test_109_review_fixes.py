@@ -4,7 +4,7 @@ from chain_support import APP_SLUG, BRANCH, ENVS, FakeGh, build_gitops, build_wo
 
 
 class FlakyRawGh(FakeGh):
-    """Serves the gitops-app, but every raw file read answers `raw_answer` (rc, stderr); optionally only for some paths."""
+    """Serves the system repo, but every raw file read answers `raw_answer` (rc, stderr); optionally only for some paths."""
 
     def __init__(self, raw_answer, only=None, **kw):
         super().__init__(**kw)
@@ -32,7 +32,7 @@ def _assert_unknown_envs(capsys, w):
     ls = links(doc, "AC-901.1")
     for e in ENVS:
         text = rendered(ls[f"env {e}"])
-        assert text.startswith("unknown: ") and f"gitops-app {APP_SLUG} not reachable" in text, text
+        assert text.startswith("unknown: ") and f"system repo {APP_SLUG} not reachable" in text, text
     assert APP_SLUG in doc["note"]
     _, out, _ = chain_text(capsys, w.root)
     assert not [ln for ln in out.splitlines() if ln.strip().startswith("env ") and " missing: " in ln]

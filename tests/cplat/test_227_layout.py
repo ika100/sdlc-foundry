@@ -64,7 +64,7 @@ def good_then_fails(repo, bad, message, exceptions=None, listed=None):
     assert whole(repo) == before, "a failed render must not write files"
 
 
-UNKNOWN = "cluster, owner, server, org, operators, secretStore, clusters, systems"
+UNKNOWN = "cluster, owner, server, org, operators, secretStore, gateway, pullSecret, clusters, systems"
 
 
 @pytest.mark.parametrize("override, message", [

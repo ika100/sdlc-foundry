@@ -158,6 +158,22 @@ def process(slug: str, entry: dict | None, only: bool, target: str, ref: str | N
             return _row(slug, None, None, "skipped", "the platform repo is not updated from a template")
     if stamp is None or answers is None or not is_platform(answers, templates):
         return _row(slug, None, None, "skipped", "not a platform repo") if only else None
+    row = _update(slug, entry, stamp, target, ref, timeout, dry)
+    row["_shape"] = _shape_of(answers)
+    return row
+
+
+def _shape_of(answers: str) -> str | None:
+    """The canonical shape whose template (current or former) the answers name (spec 248)."""
+    m = re.search(r"^_src_path:\s*(.+?)\s*$", answers, re.M)
+    src = m.group(1).strip("'\"").rstrip("/") if m else ""
+    for s in core.registry.load():
+        if any(c and src.endswith(c) for c in core.registry.copier_srcs(s)):
+            return s["id"]
+    return None
+
+
+def _update(slug: str, entry: dict, stamp: str, target: str, ref: str | None, timeout: float, dry: bool) -> dict:
     m = re.search(r"^platform:\s*(\d+\.\d+\.\d+)", stamp, re.M)
     old = m.group(1) if m else None
     frm = old or "none"
@@ -181,6 +197,35 @@ def process(slug: str, entry: dict | None, only: bool, target: str, ref: str | N
     return _row(slug, frm, to, res.outcome, res.reason, res.pr, res.next)
 
 
+def unlisted_of(owners: list[str], rows: list[dict]) -> tuple[list[dict], list[str]]:
+    """Spec 248 (AC-248.7): the component repos of each owner that no system repo of the owner lists -> (entries, not-checked lines)."""
+    import systemrepo
+    found: list[dict] = []
+    notes: list[str] = []
+    for owner in owners:
+        mine = [r for r in rows if r["repo"].lower().startswith(owner.lower() + "/")]
+        listed = []
+        try:
+            for r in mine:
+                if r.get("_shape") == "system":
+                    listed.append(systemrepo.read(r["repo"]))
+        except PlatformError as e:
+            notes.append(f"unlisted: not checked for {owner} ({e})")
+            continue
+        for r in mine:
+            if r.get("_shape") in (None, "system", "cluster-gitops", "platform") or any(systemrepo.lists(sr, r["repo"]) for sr in listed):
+                continue
+            name = r["repo"].split("/", 1)[1]
+            try:
+                links = re.findall(r"^\s*-\s*([^\s#]+/[^\s#]+)", _read(r["repo"], ".platform-app.yml") or "", re.M)
+            except PlatformError:
+                links = []
+            sysrepo = links[0] if links else None
+            found.append({"repo": r["repo"], "system_repo": sysrepo,
+                          "fix": f"/component:add {name} --system {sysrepo or owner + '/<system repo>'}"})
+    return found, notes
+
+
 def _dry(slug: str, default: str, frm: str, old: str | None, target: str) -> dict:
     nxt = []
     rc, out, _ = gh(["pr", "list", "-R", slug, "--state", "open", "--json", "number,url,headRefName,labels", "--limit", "100"])
@@ -199,7 +244,8 @@ def counts_of(rows: list[dict]) -> dict[str, int]:
     return {o: n for o in ORDER if (n := sum(1 for r in rows if r["outcome"] == o))}
 
 
-def render(target: str, owners: list[str], only: list[str], dry: bool, rows: list[dict], counts: dict[str, int]) -> str:
+def render(target: str, owners: list[str], only: list[str], dry: bool, rows: list[dict], counts: dict[str, int],
+           extra: list[str] | None = None) -> str:
     scope = f"only: {', '.join(only)}" if only else f"owners: {', '.join(owners)}"
     out = [f"Fleet update to platform {target} ({scope})" + (" — dry run, nothing was changed" if dry else ""), ""]
     if not rows:
@@ -215,7 +261,7 @@ def render(target: str, owners: list[str], only: list[str], dry: bool, rows: lis
     for c, r in zip(cells[1:], rows):
         out.append(fmt(c))
         out += [f"      next: {s}" for s in r["next"]]
-    out += ["", f"{len(rows)} repo(s): " + ", ".join(f"{o} {n}" for o, n in counts.items())]
+    out += ["", *(extra or []), *([""] if extra else []), f"{len(rows)} repo(s): " + ", ".join(f"{o} {n}" for o, n in counts.items())]
     return "\n".join(out)
 
 
@@ -249,7 +295,7 @@ def main(argv: list[str]) -> int:
     except PlatformError:
         runs.finish(rid, "failed")
         raise
-    templates = {s["template"] for s in core.registry.load()}
+    templates = {src.removeprefix("templates/") for s in core.registry.load() for src in core.registry.copier_srcs(s)}   # spec 248: former sources too
     rows: list[dict] = []
     for slug in sorted(entries, key=str.lower):
         row = process(slug, entries[slug], bool(ns.only), target, ns.ref, ns.timeout, ns.dry_run, templates)
@@ -257,6 +303,9 @@ def main(argv: list[str]) -> int:
             continue
         rows.append(row)
         _record(rid, row)
+    unlisted, notes = ([], []) if ns.only else unlisted_of(owners, rows)
+    for r in rows:
+        r.pop("_shape", None)
     counts = counts_of(rows)
     code = 1 if counts.get("left open") or counts.get("failed") else 0
     if not ns.dry_run:
@@ -270,7 +319,8 @@ def main(argv: list[str]) -> int:
             runs.finish(rid, "done")
     if ns.json:
         print(json.dumps({"target": target, "ref": ns.ref, "owners": owners, "only": ns.only, "dry_run": ns.dry_run, "repos": rows,
-                          "counts": counts, "exit": code}, indent=2))
+                          "counts": counts, "unlisted": unlisted, "exit": code}, indent=2))
     else:
-        print(render(target, owners, ns.only, ns.dry_run, rows, counts))
+        lines = notes + [f"unlisted: {u['repo']}: no system repo of {u['repo'].split('/')[0]} lists it; fix: {u['fix']}" for u in unlisted]
+        print(render(target, owners, ns.only, ns.dry_run, rows, counts, lines))
     return code

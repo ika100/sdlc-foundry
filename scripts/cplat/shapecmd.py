@@ -59,8 +59,8 @@ def route(repo: Path) -> dict:
     entry = core.registry.get(shape)
     agents = agents_for(shape)
     out = {"shape": shape, "plugin": entry["plugin"], "deployable": entry["deployable"], "library": entry["library"], "agents": agents}
-    if shape == "gitops-app":
-        out["unsupported"] = "/component:* commands do not apply to a gitops-app repo; use /system:spec, /component:add or /instance:promote"
+    if shape == "system":
+        out["unsupported"] = "/component:* commands do not apply to a system repo; use /system:spec, /component:add or /instance:promote"
     if shape == "cluster-gitops":
         out["unsupported"] = ("/component:* commands do not apply to a cluster repo; use /cluster:add, /cluster:remove, "
                               "/platform:update or /platform:doctor")

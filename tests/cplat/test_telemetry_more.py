@@ -23,7 +23,7 @@ def service_repo(repo, slugs="  - acme/shop-gitops\n"):
 
 
 def fake_gh(monkeypatch, apps):
-    """`gh api` answers for the gitops-app repo: applications/ listing and each system.yaml."""
+    """`gh api` answers for the system repo: applications/ listing and each system.yaml."""
     import json
     calls = []
 
@@ -41,7 +41,7 @@ def fake_gh(monkeypatch, apps):
 
 
 def test_the_addon_is_found_from_a_service_repo(repo, monkeypatch):
-    """AC-101.2: `.platform-app.yml` names the gitops-app; its system.yaml (read as the platform reads it) has `ui: lgtm`."""
+    """AC-101.2: `.platform-app.yml` names the system repo; its system.yaml (read as the platform reads it) has `ui: lgtm`."""
     import telemetry
     service_repo(repo)
     fake_gh(monkeypatch, {"shop": LGTM})
@@ -51,7 +51,7 @@ def test_the_addon_is_found_from_a_service_repo(repo, monkeypatch):
 
 
 def test_a_linked_gitops_app_without_the_addon_stays_off(repo, monkeypatch):
-    """AC-101.2: the linked gitops-app has no lgtm UI: nothing starts."""
+    """AC-101.2: the linked system repo has no lgtm UI: nothing starts."""
     import telemetry
     service_repo(repo)
     fake_gh(monkeypatch, {"shop": COLLECTOR})

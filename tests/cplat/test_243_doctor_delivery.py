@@ -236,9 +236,9 @@ def test_the_existing_checks_keep_their_rows_for_a_repo_that_does_not_need_the_s
     import doctor
     repo = make_repo(tmp_path, shape="none")
     assert doctor.check_ci_runner(repo) == []                      # github.com: no CI_RUNNER row
-    assert doctor.check_service_repos_token(repo) == []            # not a gitops-app: no row
+    assert doctor.check_service_repos_token(repo) == []            # not a system repo: no row
     assert doctor.check_alerts_token(repo) == []                   # no polled alerts: no row
-    gitops = make_repo(tmp_path / "g")                              # a gitops-app without polled alerts
+    gitops = make_repo(tmp_path / "g")                              # a system repo without polled alerts
     assert doctor.check_alerts_token(gitops) == []
     cluster = make_repo(tmp_path / "c", shape="none")
     (cluster / "cluster.yaml").write_text("org: acme\nsystems: {}\n")
@@ -264,7 +264,7 @@ def test_an_unreadable_list_adds_no_row(tmp_path, monkeypatch):  # AC-243.5 (del
 
 
 def test_a_secret_the_repo_does_not_need_gets_no_delivery_row(tmp_path, monkeypatch):  # AC-243.5 (only needed names)
-    repo = make_repo(tmp_path, shape="none")      # no gitops-app: SERVICE_REPOS_READ_TOKEN, ALERTS_TOKEN not needed
+    repo = make_repo(tmp_path, shape="none")      # no system repo: SERVICE_REPOS_READ_TOKEN, ALERTS_TOKEN not needed
     listing = {"secret": {"ALERTS_TOKEN": {"repo"}, SECRET: {"repo"}}, "variable": {"CI_RUNNER": {"repo"}}}
     rows = [{"status": "ok", "name": "tool git", "detail": "ok", "fix": None}]
     w = Seams(monkeypatch, run=(FRESH, log_of(("ALERTS_TOKEN", "not delivered"), ("CI_RUNNER", "not delivered"))),
@@ -274,7 +274,7 @@ def test_a_secret_the_repo_does_not_need_gets_no_delivery_row(tmp_path, monkeypa
 
 def test_a_library_without_a_tokens_workflow_keeps_its_row(tmp_path, monkeypatch):  # AC-243.5 (only holders with a tokens workflow)
     repo = make_repo(tmp_path, workflow="missing")
-    (repo / "applications").rename(repo / "apps-x")                  # no gitops-app marker
+    (repo / "applications").rename(repo / "apps-x")                  # no system repo marker
     (repo / "pyproject.toml").write_text("[project]\nname='lib'\nversion='0'\n")
     rows = [old_row("secret PACKAGES_READ_TOKEN", "ok")]
     w = Seams(monkeypatch, run=None, listed={"secret": {"PACKAGES_READ_TOKEN": {"repo"}}})

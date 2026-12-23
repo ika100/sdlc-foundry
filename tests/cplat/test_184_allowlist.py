@@ -26,6 +26,7 @@ REFUSED_BEFORE = [
     "Bash(git mv -f*)", "Bash(git mv --force*)", "Bash(git mv * -f*)", "Bash(git mv * --force*)",   # #1494 adds the git mv and
     "Bash(mkdir /*)", "Bash(mkdir * /*)", "Bash(mkdir ~*)", "Bash(mkdir * ~*)", "Bash(mkdir *..*)", "Bash(mkdir *$*)",   # mkdir rules
     "Bash(git -C * --output*)",   # #1531: the git -C reads of the worktree
+    "Bash(git -C *..*)",   # #1594: the agent-worktree reads never leave the worktree
     "Bash(gh api *code-scanning*)"]   # AC-241.9 adds the code-scanning rule
 
 

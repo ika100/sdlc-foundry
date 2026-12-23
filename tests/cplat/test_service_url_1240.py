@@ -43,7 +43,7 @@ def test_render_takes_the_service_address_and_other_hosts(tmp_path, url):
 
 
 def script(name):
-    spec = importlib.util.spec_from_file_location(f"{name}_1240", ROOT / "templates" / "gitops-app" / "scripts" / f"{name}.py")
+    spec = importlib.util.spec_from_file_location(f"{name}_1240", ROOT / "templates" / "system" / "scripts" / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -65,7 +65,7 @@ def test_the_plan_check_refuses_a_component_url_with_the_container_port(tmp_path
     assert has_error(proc, "http://todo-api:8080: the Service of todo-api listens on port 80; write http://todo-api")
     gitops = plan_text().replace(
         "  - {id: todo-web,",
-        "  - {id: shop-gitops, shape: gitops-app, summary: wiring, acs: [], depends_on: [], done: false, order: before-merge,"
+        "  - {id: shop-gitops, shape: system, summary: wiring, acs: [], depends_on: [], done: false, order: before-merge,"
         " gitops: [{env: {TODO_API_URL: 'http://todo-api:8000'}, component: todo-web}]}\n  - {id: todo-web,")
     assert has_error(validate(root, gitops), "http://todo-api:8000: the Service of todo-api listens on port 80")
 

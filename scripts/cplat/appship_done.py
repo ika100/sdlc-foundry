@@ -60,8 +60,8 @@ def _build(gitops: Path, st: dict) -> str:
         specmod.set_status(sp, "building", None)
         sp = specmod.find(wt, sid)
     if sp.status == "building":
-        specmod.set_status(sp, "done", None if sp.meta.get("shape") == "gitops-app" else "product shipped by /system:ship",
-                           unverified=sp.meta.get("shape") != "gitops-app")
+        specmod.set_status(sp, "done", None if sp.meta.get("shape") == "system" else "product shipped by /system:ship",
+                           unverified=sp.meta.get("shape") != "system")
     plan = {r["id"]: r for r in state.plan_repos(wt, sid)}
     for rid in st["repos"]:
         if rid in plan and not plan[rid].get("done"):

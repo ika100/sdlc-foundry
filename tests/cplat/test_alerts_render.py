@@ -1,4 +1,4 @@
-"""Spec 092: `render.py` of the gitops-app validates the alert settings under the observability addon, so a broken rule makes
+"""Spec 092: `render.py` of the system repo validates the alert settings under the observability addon, so a broken rule makes
 the repo's quality gate red (AC-092.6). Real `scripts/render.py` runs in a generated repo; nothing reaches the network."""
 import subprocess
 

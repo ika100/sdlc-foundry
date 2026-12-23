@@ -42,6 +42,8 @@ def scan(root: Path, files: list[str] | None = None) -> list[tuple[str, int, str
     for path in promptpins.test_files(root, files):
         try:
             source = path.read_text(encoding="utf-8")
+            if "changelog.d" not in source:      # a listing of it needs this text in the file
+                continue
             tree = ast.parse(source)
         except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
             continue

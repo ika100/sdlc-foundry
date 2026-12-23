@@ -104,7 +104,7 @@ Change the answer in `.copier-answers.yml` and run `/platform:update` to move a 
 
 ## For maintainers: the release gate
 
-Every pin lives in the versions table in `templates/gitops-app/scripts/render.py`; a pin check in CI refuses a reference outside it, an image without a digest and a floating tag. A release lists every changed row in the CHANGELOG, and a major operator move, a dropped CRD version or a dropped resource major is refused unless the release is a new major platform version.
+Every pin lives in the versions table in `templates/system/scripts/render.py`; a pin check in CI refuses a reference outside it, an image without a digest and a floating tag. A release lists every changed row in the CHANGELOG, and a major operator move, a dropped CRD version or a dropped resource major is refused unless the release is a new major platform version.
 
 The release gate requires two checks:
 

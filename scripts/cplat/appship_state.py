@@ -14,6 +14,7 @@ from pathlib import Path
 import yaml
 
 import budget
+import gitops
 import model
 import runs
 import ship
@@ -146,7 +147,8 @@ def plan_meta(repo: Path, spec_id: str) -> dict:
 
 
 def plan_repos(repo: Path, spec_id: str) -> list[dict]:
-    return [r for r in plan_meta(repo, spec_id).get("repos") or [] if isinstance(r, dict) and r.get("id")]
+    return [{**r, "shape": core.registry.canonical(r["shape"])} if isinstance(r.get("shape"), str) else r
+            for r in plan_meta(repo, spec_id).get("repos") or [] if isinstance(r, dict) and r.get("id")]   # spec 248: the shape formerly called gitops-app reads as system
 
 
 def refresh_repos(repo: Path, st: dict) -> None:
@@ -161,14 +163,14 @@ def refresh_repos(repo: Path, st: dict) -> None:
 # ---------------- start ----------------
 
 def services(repo: Path) -> list[str]:
-    names: list[str] = []
-    for f in sorted((repo / "applications").glob("*/system.yaml")):
-        try:
-            doc = yaml.safe_load(f.read_text()) or {}
-        except (OSError, yaml.YAMLError):
-            continue
-        names += [c.name for c in model.build(doc, f.parent.name).components]
-    return names
+    if not any((repo / "applications").glob("*/system.yaml")):
+        return []
+    f = gitops.find_app(repo) / "system.yaml"
+    try:
+        doc = yaml.safe_load(f.read_text()) or {}
+    except (OSError, yaml.YAMLError):
+        return []
+    return [c.name for c in model.build(doc, f.parent.name).components]
 
 
 def resolve_context(repo: Path, context: str | None) -> str:
@@ -212,7 +214,7 @@ def start(repo: Path, ref: str, max_: int | None = None, context: str | None = N
         shape = shapecmd.route(repo)["shape"]
     except PlatformError:
         shape = "unknown"
-    if shape != "gitops-app":
+    if shape != "system":
         raise PlatformError(f"this is a {shape} repo: a component spec ships with /component:ship <spec>", hint=f"/component:ship {ref}")
     sp = specmod.find(repo, ref)
     if sp.status not in {"approved", "building"}:
@@ -382,7 +384,7 @@ def _mark(repo: Path, st: dict) -> dict:
     repos = {i: r.get("state") for i, r in sorted((st.get("repos") or {}).items())}
     # spec 155 (AC-155.4): a commit or a phase change in a running repo's own session is progress of the system ship
     for i, r in sorted((st.get("repos") or {}).items()):
-        clone = Path(r["clone"]) if r.get("state") == "running" and r.get("clone") and r.get("shape") != "gitops-app" else None
+        clone = Path(r["clone"]) if r.get("state") == "running" and r.get("clone") and r.get("shape") != "system" else None
         if clone is not None and clone.is_dir():
             sh = ship.load_state(clone) or {}
             at = run(["git", "rev-parse", "HEAD"], cwd=clone, check=False).stdout.strip()

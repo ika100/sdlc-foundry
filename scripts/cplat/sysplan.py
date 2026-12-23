@@ -2,7 +2,7 @@
 
   cplat system plan publish <spec> [--no-merge] [--timeout S] [--repo DIR]
 
-Run in the gitops-app repo on `docs/spec-<id>` with the plan committed. Pushes the branch, opens (or reuses) the plan PR
+Run in the system repo on `docs/spec-<id>` with the plan committed. Pushes the branch, opens (or reuses) the plan PR
 and, unless `--no-merge`, waits for its checks and merges it on green (`cplat pr wait --merge`), then switches to an
 up-to-date main, so that the next `/system:ship` starts without waiting on the plan PR. `--no-merge` leaves the PR for a
 person's review; `cplat system ship publish` merges it later once it is green.

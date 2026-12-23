@@ -35,7 +35,7 @@ from waiting import with_prelude
 
 LOG = "/logs/system-ship-driver.log"
 CPLAT = "cplat system ship"          # kept short: a literal of 4 words that a prompt holds verbatim is a pinned sentence (spec 168)
-ENTRY_PLAN = [(GITOPS, "gitops-app", [], ["AC-012.1"], False), ("shop-api", "service-python", [], ["AC-012.1"], False)]
+ENTRY_PLAN = [(GITOPS, "system", [], ["AC-012.1"], False), ("shop-api", "service-python", [], ["AC-012.1"], False)]
 API_LIB = [("shop-api", "service-python", [], ["AC-012.1"], False), ("shop-lib", "library-python", ["shop-api"], ["AC-012.3"], False)]
 API_WORKER = [("shop-api", "service-python", [], ["AC-012.1"], False), ("shop-worker", "service-python", [], ["AC-012.3"], False)]
 API_ONLY = [("shop-api", "service-python", [], ["AC-012.1"], False)]

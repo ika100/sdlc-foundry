@@ -10,7 +10,7 @@ from pathlib import Path
 
 import waiting
 
-GITOPS_ANSWERS = "_src_path: https://github.com/ika100/sdlc-foundry/templates/gitops-app\n"
+GITOPS_ANSWERS = "_src_path: https://github.com/ika100/sdlc-foundry/templates/system\n"
 
 ROADMAP = """# Roadmap of the shop
 
@@ -73,7 +73,7 @@ class Repo:
         if gitops:
             (path / ".copier-answers.yml").write_text(GITOPS_ANSWERS)
         self.commit("init")
-        self.shape = "gitops-app" if gitops else None
+        self.shape = "system" if gitops else None
 
     def write(self, rel, text):
         p = self.path / rel

@@ -55,7 +55,7 @@ def test_a_ghe_com_repo_has_no_maven_registry_and_its_guide_says_the_release_tak
 def test_component_new_takes_the_host_from_gh_host(tmp_path, monkeypatch):
     monkeypatch.setenv("GH_HOST", "git.example.com")
     rc = cplat.main(["component", "new", "shared-utils", "Shared", "--type", "library", "--lang", "java",
-                     "--no-github", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
+                     "--no-github", "--system", "acme/x-gitops", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
     assert rc == 0
     assert _urls(tmp_path / "shared-utils")[3] == "https://git.example.com/_registry/maven/acme/shared-utils"
 

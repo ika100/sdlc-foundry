@@ -76,7 +76,7 @@ def test_each_broken_rule_is_one_error_line_ac_150_1(repo, capsys):  # AC-150.1
 def test_a_feat_that_changes_code_needs_a_fragment_ac_150_2(repo):  # AC-150.2
     commit(repo, "scripts/a.py")
     [problem] = check(repo)[1]
-    assert problem.startswith("changelog fragment:") and "<id>-<slug>.<added|changed|fixed>.md" in problem
+    assert problem.startswith("changelog fragment:") and "<id>-<slug>.<breaking|added|changed|fixed>.md" in problem
 
 
 @pytest.mark.parametrize("title", ["docs: a guide", "chore(plugins): bump", "test: more"])

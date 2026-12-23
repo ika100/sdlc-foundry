@@ -9,7 +9,7 @@ Everything it does is a slash command you can also run in Claude Code. It reads 
 ## Start in five minutes
 
 1. Check your setup once: `/platform:doctor`. The console needs Claude Code (`claude`), a logged-in `gh`, and a kube context per [environment](GLOSSARY.md#environment) for promotions. It starts without them and tells you what is missing.
-2. In a clone of the system's `gitops-app` repo, start it:
+2. In a clone of the [system repo](GLOSSARY.md#system-repo), start it:
 
    ```
    /platform:ui                  # or: cplat ui
@@ -19,7 +19,7 @@ Everything it does is a slash command you can also run in Claude Code. It reads 
 
 3. The browser opens on the **Inbox**. Press `?` on any page for help on that page, `g` for this guide inside the console (also **Menu → Guide**), or `⌘K` (`Ctrl+K`) to start something.
 
-The server listens on `127.0.0.1` only. Stop it from **Menu → Stop console** (it asks first while actions run) or by ending the process. To work on another system, use **Menu → Switch system**: it lists the `gitops-app` repos of your GitHub account and organisations, and clones a missing one under `workspace` (default `~/src`).
+The server listens on `127.0.0.1` only. Stop it from **Menu → Stop console** (it asks first while actions run) or by ending the process. To work on another system, use **Menu → Switch system**: it lists the system repos of your GitHub account and organisations, and clones a missing one under `workspace` (default `~/src`).
 
 ## Your first change
 

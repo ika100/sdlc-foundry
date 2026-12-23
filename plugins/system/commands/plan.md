@@ -16,7 +16,7 @@ Run `cplat` one call per Bash invocation. Read `cplat`'s output whole, never thr
 
 1. Require an empty `git status --porcelain` and a `plan` recipe in `devbox.json` (else `/platform:update` first), so that the branch holds just the spec and plan.
 2. `git switch -C docs/spec-<spec_id> main`.
-3. `cplat spec check <id> --require approved --expect-shape gitops-app`: it refuses a component repo (plan with `/component:plan`) and an unapproved spec (fix: `/system:spec approve <NNN>`); show it and stop. `GITOPS_APP` = `github_org`/`project_name` from `.copier-answers.yml`.
+3. `cplat spec check <id> --require approved --expect-shape system`: it refuses a component repo (plan with `/component:plan`) and an unapproved spec (fix: `/system:spec approve <NNN>`); show it and stop. `GITOPS_APP` = `github_org`/`project_name` from `.copier-answers.yml`.
 4. If `docs/plan/<spec_id>.md` exists and any repo is `done: true`, the system is partly built: ask before re-planning.
 
 ## 2. Planner

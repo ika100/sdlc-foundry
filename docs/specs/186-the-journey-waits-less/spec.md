@@ -42,7 +42,7 @@ A plan task that cannot pass alone (#681).
 
 Component CI builds the image alongside the gates.
 
-- **AC-186.6** Given a project rendered from service-python, service-java, service-go or web-nextjs, when its CI runs on a pull request or on `main`, then the `docker` job does not wait for quality, test or security and builds each architecture while they run. The required check names stay the same (`docker` included). On a pull request no image is pushed.
+- ~~**AC-186.6**~~ superseded by AC-255.1 on 2026-12-15: Given a project rendered from service-python, service-java, service-go or web-nextjs, when its CI runs on a pull request or on `main`, then the `docker` job does not wait for quality, test or security and builds each architecture while they run. The required check names stay the same (`docker` included). On a pull request no image is pushed.
 - **AC-186.7** Given the same project's CI on `main`, when `docker` has pushed the images by digest, then the multi-arch manifest and its tags (`sha-<40>`, `latest`) are published only after every gate job of the run has passed: quality, test, security, `docker` and the image scan. `pin-dev` runs only after that publish. In a run where any gate is red or cancelled, no tag is created or moved and the dev pin is unchanged; the image exists only by digest.
 
 Local Argo CD sees a merge sooner.
@@ -85,3 +85,5 @@ The release reuses the tagged commit's green CI.
 - 2026-11-12 building
 - 2026-11-12 done
 - 2026-11-23 amended: an attended system ship asks a held repo's question at once while the other repos keep running, and resumes the repo on the answer; unattended runs keep A3 (AC-186.12, A3; user decision on #986)
+- 2026-12-15 AC-186.6 superseded by AC-255.1 (spec 255: same-repository PRs push the image by digest for main's reuse)
+- 2026-12-21 approved: the strike of AC-186.6 as superseded by AC-255.1, approved by the person on 2026-12-21 (stop of spec-255.10)

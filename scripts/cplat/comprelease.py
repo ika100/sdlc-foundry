@@ -5,7 +5,7 @@ spec 186: exit 0 reuse, 1 run them locally, 2 still running).
 
 A release tag never rebuilds: CI gives the `sha-<40>` image of the tagged commit its `X.Y.Z` tags, and prod is refused unless
 that digest is the one staging runs (spec 106). So the release tags the commit staging runs; a component without staging (a
-library, or a repo not linked to a gitops-app) tags `main`'s head. The CHANGELOG and the next development version follow in
+library, or a repo not linked to a system repo) tags `main`'s head. The CHANGELOG and the next development version follow in
 a PR after the tag (the release agent), never before it.
 
 `target` and `wait` decide only from structured data and answer UNKNOWN (exit 3) with the reason and the re-check command
@@ -61,14 +61,14 @@ def shape_of(repo: Path) -> tuple[str, bool]:
 
 
 def staging_pin(repo: Path, apps: list[str], service: str) -> str | None:
-    """The image tag the linked gitops-app pins staging to (sha-<40> for a build of main), or None; tests replace this."""
+    """The image tag the linked system repo pins staging to (sha-<40> for a build of main), or None; tests replace this."""
     import smoke
     return smoke.pinned_image(repo, apps, service, "staging")
 
 
 def _apps(repo: Path) -> list[str]:
     import ship
-    return ship.gitops_apps(repo)
+    return ship.gitops_apps(repo)   # `target` decides deployable from the shape first
 
 
 def _service(repo: Path) -> str:
@@ -122,7 +122,7 @@ def target(repo: Path) -> dict:
 
     def refuse(reason: str, staging: str | None) -> dict:
         cand = head or "none"
-        nxt = (f"promote {cand} to staging in the gitops-app (/instance:promote {service} --to staging --sha {cand}), "
+        nxt = (f"promote {cand} to staging in the system repo (/instance:promote {service} --to staging --sha {cand}), "
                "verify it (/instance:verify staging), then run /component:release again.")
         return {"ok": False, "verdict": "refused", "reason": reason, "staging": staging, "candidate": head or None,
                 "next": nxt}
@@ -135,7 +135,7 @@ def target(repo: Path) -> dict:
         kind = "library" if "library" in shape else shape
         commit, source, why = head, "main", f"a {kind} ({shape}) is not deployed, so it has no staging environment"
     elif not apps:
-        commit, source, why = head, "main", "the repo is not linked to a gitops-app (no .platform-app.yml), so it has no staging"
+        commit, source, why = head, "main", "the repo is not linked to a system repo (no .platform-app.yml), so it has no staging"
     else:
         try:
             pin = staging_pin(repo, apps, service)

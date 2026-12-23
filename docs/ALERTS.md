@@ -70,7 +70,7 @@ The address of the webhook never goes into `system.yaml`: a value with `://` is 
 3. Repos that already had the alerts workflow run `/platform:update` once, so the workflow passes the named secrets to the poll.
 
 The workflow hands the poll only the secrets that `system.yaml` names and that match `ALERTS_NOTIFY_`, in nine slots (three environments with
-three targets each). It never passes the whole secrets context ([ADR-160](adr/160-alert-notify-secrets-by-named-slots.md)).
+three targets each). It never passes the whole secrets context ([ADR-170](adr/170-alert-notify-secrets-by-named-slots.md)).
 
 ### No duplicates
 

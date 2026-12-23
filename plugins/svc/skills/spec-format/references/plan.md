@@ -29,7 +29,7 @@ tasks:
     covers: [AC-007.1, AC-007.3]
     parallel_safe: false
     depends_on: [t1, t2]
-  - id: g1                         # a gitops task (spec 076): it changes the system's gitops-app repo
+  - id: g1                         # a gitops task (spec 076): it changes the system repo
     title: Wire ALERT_WEBHOOK_URL into the shop-api entry
     repo: acme/shop-gitops         # listed in the service's .platform-app.yml
     order: before-merge            # before-merge: lands before the service PR | after-release: after dev runs it
@@ -69,7 +69,7 @@ The orchestrator adds `done: true` to each task as it merges; never write `done`
 - **`parallel_safe`**: `true` so that tasks run at once without sharing files: `false` for a task whose files overlap another at its level and for cross-cutting refactors and renames. `cplat spec check` rejects two parallel-safe tasks of one level that share a file.
 - **`depends_on`**: list real dependencies (t2 imports what t1 creates) and no others, because cosmetic ordering serializes work that could run in parallel.
 - **Granularity**: a task a coder finishes in one focused pass; more than ~10 implementation bullets means split it.
-- **Gitops tasks** (`repo:`): every change the spec needs in the system's gitops-app repo (system.yaml values,
+- **Gitops tasks** (`repo:`): every change the spec needs in the system repo (system.yaml values,
   Components, ExternalSecrets, removals) is a task here, not a note in design.md.
   `order: before-merge` for what the new code needs to start (new env, secrets, CRD fields);
   `order: after-release` for clean-ups once dev runs it. `/component:ship` opens each as a

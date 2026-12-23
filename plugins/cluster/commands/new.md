@@ -1,12 +1,12 @@
 ---
-description: "Create a cluster repo that owns a cluster's shared operators and lists its systems. Usage: /cluster:new <name> [--org <owner>] [--public] [--no-github] [--server <url>] [--operators <a,b>] [--secret-store <name>]"
+description: "Create a cluster repo that owns a cluster's shared operators and lists its systems. Usage: /cluster:new <name> [--org <owner>] [--server <url>] [--operators <a,b>] [--secret-store <name>] [--gateway <ns/name>] [--pull-secret <key>] [--pull-registry <host>]"
 ---
 
 Create a cluster repo with the platform script (all logic and tests live in `scripts/cplat`). **Request:** $ARGUMENTS
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 
-`<name>` is lowercase DNS-style (at most 40 characters). The repo is private (`--public` is the user's own request) and starts with a `cluster.yaml` that lists no systems. Pass the cluster's properties when the user names them: `--server <url>`, `--operators <a,b>` (the cluster-level operators) and `--secret-store <name>` (needs `external-secrets` in `--operators`). Without them `cluster.yaml` gets the defaults and is edited later.
+`<name>` is lowercase DNS-style (at most 40 characters). The repo is private (`--public` is the user's own request) and starts with a `cluster.yaml` that lists no systems. Pass the properties the user names: `--server`, `--operators <a,b>`, `--secret-store`, `--gateway`, `--pull-secret`, `--pull-registry`. Without them `cluster.yaml` gets the defaults.
 
 One `cplat` call per Bash invocation:
 

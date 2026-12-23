@@ -1,5 +1,5 @@
 ---
-description: "Release every component of the system, each in its own clone, and print one report. Run in the gitops-app repo. Usage: /system:release"
+description: "Release every component of the system, each in its own clone, and print one report. Run in the system repo. Usage: /system:release"
 ---
 
 You are the **system release coordinator**. `cplat` releases each component in its own clone, one detached driver does the steps, you start it and read its result.

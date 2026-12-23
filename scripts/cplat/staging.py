@@ -1,6 +1,6 @@
 """Decide whether a build that passed its dev smoke is promoted to staging (spec 093, ADR-041).
 
-`decide` reads the linked gitops-app through `gh api` (as `smoke.dev_url` does) and returns a `Decision`: promote, or skip with
+`decide` reads the linked system repo through `gh api` (as `smoke.dev_url` does) and returns a `Decision`: promote, or skip with
 the reason that `cplat ship deploy` prints as `Promotion (staging): not promoted: <reason>`. It never raises. The dispatch and the
 wait for the pin PR live in `staging_deploy`.
 """
@@ -63,7 +63,7 @@ def record_url(run_id: str | None) -> str | None:
     return f"{runs_store.web_url(store)}/blob/HEAD/runs/{datetime.now(timezone.utc):%Y/%m/%d}/{run_id}.json"
 
 
-# ---------------- reading the gitops-app ----------------
+# ---------------- reading the system repo ----------------
 
 def _try(args: list[str], repo: Path) -> str:
     try:
@@ -145,7 +145,7 @@ def has_workflow(slug: str, repo: Path | None = None) -> bool:
 # ---------------- the decision ----------------
 
 def _find(repo: Path, apps: list[str], svc: str):
-    """(slug, app dir, component, model, me) of the first linked gitops-app that lists the service, like `smoke.dev_url`."""
+    """(slug, app dir, component, model, me) of the first linked system repo that lists the service, like `smoke.dev_url`."""
     me = smoke._slug(repo)
     for slug in apps:
         for a in _app_dirs(slug, repo) or []:
@@ -170,7 +170,7 @@ def decide(repo: Path, st: dict, apps: list[str], svc: str, dev: smoke.SmokeResu
     try:
         found = _find(repo, apps or [], svc)
         if found is None:
-            return skip(f"{svc} is not in the linked gitops-app")
+            return skip(f"{svc} is not in the linked system repo")
         slug, app_dir, comp, m, me = found
         name = comp.name
         where = {"app": slug, "app_dir": app_dir}
@@ -192,7 +192,7 @@ def decide(repo: Path, st: dict, apps: list[str], svc: str, dev: smoke.SmokeResu
         if limits or unreadable:
             return skip(envlimit.skip_reason(limits, unreadable), **where)
         if not has_workflow(slug, repo):
-            return skip(f"the gitops-app {app_dir.split('/', 1)[1]} has no pin-staging workflow (update it with /platform:update)", **where)
+            return skip(f"the system repo {app_dir.split('/', 1)[1]} has no pin-staging workflow (update it with /platform:update)", **where)
         return Decision("promote", None, slug, app_dir, name, tag, previous, True)
     except (PlatformError, OSError, ValueError) as e:
-        return skip(f"{svc} is not in the linked gitops-app" if not isinstance(e, ValueError) else f"promote: {e}")
+        return skip(f"{svc} is not in the linked system repo" if not isinstance(e, ValueError) else f"promote: {e}")

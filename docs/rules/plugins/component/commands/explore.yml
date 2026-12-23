@@ -20,6 +20,6 @@ rules:
     hard: issue-filing-needs-consent
     source: "ADR-033, ADR-122"
   - id: R6
-    text: "Run `cplat explore context \"<topic>\" --json` once and read its output whole, never through `grep`, `head` or `tail`. `shape` of `gitops-app` → point to `/system:explore <topic>` and stop, since that repo's features are system features."
+    text: "Run `cplat explore context \"<topic>\" --json` once and read its output whole, never through `grep`, `head` or `tail`. `shape` of `system` → point to `/system:explore <topic>` and stop, since that repo's features are system features."
     class: practice
     source: "#476"

@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-BASELINE = ROOT / "templates" / "gitops-app" / ".secrets.baseline.json"
+BASELINE = ROOT / "templates" / "system" / ".secrets.baseline.json"
 GENERATED = ["        checksum/config: 8a7db2e42c4c84e6", "      accessKeyField: accessKeyId", "      secretKeyField: secretAccessKey",
              '        checksum/config: "8a7db2e42c4c84e6"', '      accessKeyField: "accessKeyId"']
 REAL = ["        checksum/config: 8a7db2e42c4c84e6aa", "      secretAccessKey: wJalrXUtnFEMIK7MDENGbPxRfiCYzzQ9",

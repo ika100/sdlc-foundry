@@ -21,7 +21,7 @@ import yaml
 import core
 from waiting import with_prelude
 
-WORKFLOWS = core.PLATFORM_ROOT / "templates" / "gitops-app" / ".github" / "workflows"
+WORKFLOWS = core.PLATFORM_ROOT / "templates" / "system" / ".github" / "workflows"
 NAMES = ["pin-dev.yml", "pin-staging.yml"]
 PR = "https://github.com/acme/shop-gitops/pull/21"
 REQUIRED = "quality (render-check + kustomize build + kubeconform + labels)\nsecurity (detect-secrets)"
