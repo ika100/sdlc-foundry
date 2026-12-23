@@ -209,7 +209,7 @@ def _manual_commits(ctx: Ctx, head: str) -> bool:
 
 
 def needs_migration(ctx: Ctx) -> bool:
-    """Spec 247: a gitops-app repo that installs operators itself takes 6.0 only through `/platform:update --migrate` (a person's two runs)."""
+    """Spec 247: a 5.x system repo that installs operators itself takes 6.0 only through `/platform:update --migrate` (a person's two runs)."""
     try:
         return upd.detect_shape(ctx.clone) == "system" and upd.needs_migration6(ctx.clone)
     except core.PlatformError:

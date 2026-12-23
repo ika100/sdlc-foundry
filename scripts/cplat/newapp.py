@@ -193,7 +193,8 @@ def resolve(argv: list[str]) -> dict:
             first = entries[0]
             if first["req"] is not None:
                 first["args"] += ["--data", "dev_observability=lgtm"]
-                first["req"] = newsvc.resolve([first["name"], "--description", first["description"], *first["args"], *base])
+                first["req"] = newsvc.resolve([first["name"], "--description", first["description"], *first["args"], *base,
+                                                                      *(["--publish-only"] if first["publish"] else [])])
     return {"ns": ns, "app": app, "org": org, "entries": entries, "deployable": deployable, "github": github, "dir": Path(ns.dir).resolve(),
             "components": [e["name"] for e in entries[1:]], "system": system, "cluster": cluster}
 
@@ -310,7 +311,7 @@ def _cluster(req: dict, r: Report, app_dir: Path) -> None:
         r.data["cluster"] = c["slug"]
         return
     name = c["name"]
-    needed = set().union(*clusterops.needs(app_dir, system).values())
+    needed = set().union(*clusterops.needs(app_dir).values())
     operators = [*sorted(needed - {"lgtm"}), "lgtm"]
     if (req["dir"] / name).exists() and ns.resume:
         r.did.append(f"cluster repo {name}: already exists, skipped")

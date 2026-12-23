@@ -1,4 +1,4 @@
-"""`/platform:update --migrate` on a 5.x gitops-app repo (spec 247, AC-247.7 to AC-247.9): its operators move to a cluster repo.
+"""`/platform:update --migrate` on a 5.x system repo (spec 247, AC-247.7 to AC-247.9): its operators move to a cluster repo.
 
 The migration holds no state file: every run reads where things stand (the cluster repo's cluster.yaml on main, its pull requests, the
 system repo's branch and the cluster's `platform-operators` application) and does the next step.
@@ -57,7 +57,7 @@ def reg_branch(system: str) -> str:
 # ---------------- the 6.0 renderer and the repo's inputs ----------------
 
 def renderer():
-    """The platform's own (6.0) gitops-app renderer: the operators table, `operator_needs` and the LGTM pin."""
+    """The platform's own (6.0) system-repo renderer: the operators table, `operator_needs` and the LGTM pin."""
     import doctor
     return doctor._load_module("cplat_migrate6_render", PLATFORM_ROOT / "templates" / "system" / "scripts" / "render.py")
 

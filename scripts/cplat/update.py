@@ -54,7 +54,7 @@ def detect_shape(repo: Path) -> str:
 
 
 def needs_migration6(repo: Path) -> bool:
-    """Spec 247: a gitops-app repo that still installs operators itself (`operators/`, an `environments.<env>.operators` key, or the
+    """Spec 247: a 5.x system repo that still installs operators itself (`operators/`, an `environments.<env>.operators` key, or the
     `property_operators` or `resource_metrics` answer) moves to a cluster repo with `--migrate` before it takes 6.0."""
     if (repo / "operators").exists():
         return True
