@@ -148,3 +148,4 @@ ADR-053 settles one vocabulary for the platform (System, Component, API, Resourc
 - 2026-10-26 done
 - 2026-12-10 AC-114.33 superseded by AC-248.1 (spec 248): from 6.0 `/component:new` needs `--system` for every type and lists the component in `system.yaml`
 - 2026-12-23 AC-114.26, .27, .39, .40 to .49, .65, .66, .67 and .68 superseded by AC-274.1, .2, .3, .6 and .7 (spec 274): the 4.x commands and migration are removed
+- 2026-12-23 approved: the criteria above are superseded by spec 274; the person approved this with spec 274 (assumption A4) on 2026-12-23
