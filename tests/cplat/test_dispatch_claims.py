@@ -55,12 +55,11 @@ def test_booking_units_and_unknown_today_ac_265_8():  # AC-265.8
     assert dc.unknown_today(SLUG) == ["b-u"]
 
 
-def test_last_end_and_new_id():
+def test_last_end():
     put("a", status="escalated", claimed_at="2026-12-22T09:00:00")
     put("b", status="unfinished", claimed_at="2026-12-22T10:00:00")
     put("c", status="out", claimed_at="2026-12-22T11:00:00")
     assert dc.last_end(SLUG, "issue-1")["claim_id"] == "b" and dc.last_end(SLUG, "issue-9") is None
-    assert dc.new_id("issue-1.2") != dc.new_id("issue-1.2") and dc.new_id("issue-1.2").startswith("issue-1-2-")
 
 
 def _git(cwd, *args):

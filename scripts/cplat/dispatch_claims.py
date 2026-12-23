@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
-import re
-import secrets
 import shutil
 import subprocess
 from collections.abc import Callable, Iterator
@@ -149,10 +147,6 @@ def resume_commit(repo: Path | str, slug: str, key: str, origin_head: str | None
                 return str(cand)
         return None
     return None
-
-
-def new_id(unit: str) -> str:
-    return f"{re.sub(r'[^A-Za-z0-9]+', '-', unit).strip('-')}-{secrets.token_hex(4)}"
 
 
 def _git(args: list[str], cwd: Path | str) -> str:
