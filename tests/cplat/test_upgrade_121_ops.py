@@ -383,17 +383,18 @@ def test_the_cluster_repo_copy_of_the_cluster_script_is_byte_equal_ac_121_4():  
     assert re.search(r"ARGOCD_VERSION:-v3\.4\.12\}", dst.read_text()) and dst.read_bytes() == src.read_bytes()
 
 
-def test_bootstrap_waits_for_the_external_secrets_and_kyverno_crds_ac_121_17():  # AC-121.17
-    text = (T / "scripts" / "bootstrap.sh").read_text()
-    assert re.search(r"(?m)^\s*external-secrets\) crd=clustersecretstores\.external-secrets\.io ;;", text)
-    assert re.search(r"(?m)^\s*kyverno\) crd=namespacedvalidatingpolicies\.policies\.kyverno\.io ;;", text)
-    assert not re.search(r"(?m)^\s*lgtm\)", text), "lgtm has no CRD and falls through"
+def test_bootstrap_waits_for_the_external_secrets_and_kyverno_crds_ac_121_17():  # AC-121.17 (spec 247: the cluster repo's bootstrap reads the table)
+    ops = render_module("render_121_crds").OPERATORS
+    assert ops["external-secrets"]["crd"] == "clustersecretstores.external-secrets.io"
+    assert ops["kyverno"]["crd"] == "namespacedvalidatingpolicies.policies.kyverno.io"
+    assert "lgtm" not in ops, "lgtm has no CRD"
+    assert "--crds" in (CLUSTER_T / "scripts" / "bootstrap.sh").read_text()
 
 
 def test_the_cluster_scripts_parse_ac_121_4():  # AC-121.4
     if not shutil.which("bash"):
         pytest.skip("no bash")
-    for path in (T / "scripts" / "local-cluster.sh", T / "scripts" / "bootstrap.sh"):
+    for path in (T / "scripts" / "local-cluster.sh", CLUSTER_T / "scripts" / "bootstrap.sh"):
         assert subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True).returncode == 0
     assert re.search(r"v3\.4\.12", local())
 
@@ -465,10 +466,10 @@ def test_a_script_default_that_differs_from_its_row_fails_naming_the_row_ac_121_
 
 def test_an_image_in_a_script_that_is_not_in_the_table_fails_ac_121_2(tmp_path):  # AC-121.2
     root = mini_platform(tmp_path)
-    p = root / "templates" / "system" / "scripts" / "bootstrap.sh"
+    p = root / "templates" / "cluster-gitops" / "scripts" / "bootstrap.sh"
     p.write_text(p.read_text() + "\nkubectl run probe --image=example/probe:1.0.0@sha256:" + "a" * 64 + "\n")
     rc, out = run_script(root, "check-pins.py")
-    assert rc == 1 and re.search(r"(?m)^ERROR: templates/system/scripts/bootstrap\.sh:\d+: example/probe:1\.0\.0\S*: not in the versions table$", out), out
+    assert rc == 1 and re.search(r"(?m)^ERROR: templates/cluster-gitops/scripts/bootstrap\.sh:\d+: example/probe:1\.0\.0\S*: not in the versions table$", out), out
 
 
 @pytest.mark.parametrize("patch, pattern", [
