@@ -31,6 +31,7 @@ tasks:
     covers: [AC-269.8, AC-269.9]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: End-of-task criteria check and the gate's recorded-item filter
     files: [scripts/cplat/corrections_gate.py, scripts/cplat/spec_approved.py, tests/cplat/test_corrections_gate.py]
