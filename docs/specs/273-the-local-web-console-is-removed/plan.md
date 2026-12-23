@@ -20,7 +20,7 @@ tasks:
     done: true
   - id: t5
     title: Slash command, plugin version, ADR and breaking changelog fragment
-    files: [plugins/platform/commands/ui.md, docs/rules/plugins/platform/commands/ui.yml, plugins/platform/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, plugins/component/commands/spec.md, tests/cplat/test_plugins_114.py, docs/adr/171-console-removed-no-server-no-ui.md, docs/adr/README.md, docs/adr/055-local-console-over-cplat-json.md, docs/changelog.d/273-local-console-removed.breaking.md]
+    files: [plugins/platform/commands/ui.md, docs/rules/plugins/platform/commands/ui.yml, plugins/platform/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, plugins/component/commands/spec.md, tests/cplat/test_plugins_114.py, docs/adr/171-console-removed-no-server-no-ui.md, docs/adr/README.md, docs/adr/055-local-console-over-cplat-json.md, docs/changelog.d/273-local-console-removed.breaking.md, tests/cplat/test_174_plugin_deps.py]
     covers: [AC-273.4, AC-273.5, AC-273.9]
     parallel_safe: true
     depends_on: []
