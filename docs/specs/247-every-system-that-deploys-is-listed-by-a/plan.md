@@ -148,6 +148,7 @@ tasks:
   - id: t12
     title: Release material - ADR, changelog, guides, quickstart, prompts, plugin versions
     files:
+      - tests/cplat/test_174_plugin_deps.py
       - docs/adr/162-cluster-repo-owns-operators.md
       - docs/adr/README.md
       - docs/adr/058-pinned-versions-and-platform-installed-operators.md
