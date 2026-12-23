@@ -10,6 +10,7 @@ tasks:
     covers: [AC-274.1, AC-274.7, AC-274.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: The 4.x constants, no cplat 4.x names, doctor names the removed plugins
     files: [scripts/cplat/model.py, scripts/cplat/cplat.py, scripts/docrefs.py, scripts/cplat/doctor.py, scripts/cplat/settingsmerge.py, tests/cplat/test_nouns_114.py, tests/cplat/test_model_release.py]

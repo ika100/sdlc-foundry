@@ -14,7 +14,7 @@ from system_fixtures import ROOT
 PLUGINS = ROOT / "plugins"
 MARKET = ROOT / ".claude-plugin" / "marketplace.json"
 LIVE = ("svc", "web", "svc-go", "svc-java", "system", "component", "api", "resource", "instance", "issue", "platform", "cluster")
-TOMBS = ("app", "gitops")
+TOMBS = ()
 INSTALL_BLOCK = "/plugin marketplace add ika100/sdlc-foundry\n/plugin install starter@sdlc-foundry\n"
 PAGES = ("docs/QUICKSTART.md", "README.md", "docs/USER-JOURNEY.md", "site/src/content/docs/get-started/local-cluster.mdx")
 SHARED_DESC = ("The cplat launcher every sdlc-foundry command calls, the quality and security agents and the session hooks. "
@@ -354,7 +354,8 @@ def test_the_none_installed_fix_names_the_starter_plugin_ac_174_6(monkeypatch): 
 # ---------------- AC-174.7: versions, description, changelog ----------------
 
 # the minor each plugin reached with spec 174 (one minor up from 5.16.0); later releases may only go higher, same major
-SHIPPED = {"api": (1, 3), "cluster": (1, 4), "component": (1, 17), "instance": (1, 6), "issue": (1, 2), "platform": (1, 8), "resource": (1, 9), "shared": (1, 4), "svc": (4, 9), "svc-go": (0, 8), "svc-java": (0, 8), "system": (1, 16), "web": (0, 8)}
+# (spec 274 took shared and svc to a new major when it removed their commands: they start at 2.0 and 5.0)
+SHIPPED = {"api": (1, 3), "cluster": (1, 4), "component": (1, 17), "instance": (1, 6), "issue": (1, 2), "platform": (1, 8), "resource": (1, 9), "shared": (2, 0), "svc": (5, 0), "svc-go": (0, 8), "svc-java": (0, 8), "system": (1, 16), "web": (0, 8)}
 
 
 @pytest.mark.parametrize("name", (*LIVE, "shared"))

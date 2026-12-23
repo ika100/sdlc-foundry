@@ -18,8 +18,8 @@ plain-language rule only. Rules in `ADVISORY` print as `WARN` and are not counte
 For every page it checks: each `/<plugin>:<command>` exists and is not a tombstone, each `--flag` written after a command in
 code is in the command's usage line, each `/plugin install <name>@sdlc-foundry` names a plugin that is more than tombstones,
 the plugins a page installs in code include the starter set (read from plugins/starter; installing `starter` counts as all of it), each `devbox run <recipe>` is defined, and each YAML block with
-`system` and `components` is a valid system manifest. Tombstones may appear in a `## … 4.x …` section or next to the
-command that replaced them. Reader pages may not name a spec or criterion outside a closing
+`system` and `components` is a valid system manifest. A command that no longer exists (a 4.x command) may appear only in a
+`## … 4.x …` section. Reader pages may not name a spec or criterion outside a closing
 "Background" section. A page with `<!-- historical -->` is skipped. Run with pyyaml (`uv run --with-requirements
 requirements-test.txt python scripts/check-docs.py`).
 """
@@ -170,6 +170,8 @@ def check_base(f: Path, cmds, plugins, known_recipes) -> list[str]:
         for m in COMMAND.finditer(snippet):
             name = m.group(0)
             if name not in cmds:
+                if history:  # a removed 4.x command in a `## … 4.x …` section is an old-to-new mapping
+                    continue
                 problems.append(f"{rel}:{n}: {name} is not a command")
             elif cmds[name][0] and not mapping:
                 problems.append(f"{rel}:{n}: {name} is a tombstone (moved in 5.0)")

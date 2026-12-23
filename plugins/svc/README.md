@@ -22,9 +22,9 @@ The shape-agnostic product-manager, architect and reviewer agents, the Python ag
 |---|---|
 | `spec-format` | The formats of `docs/specs/<NNN>-<slug>/` (spec, design, plan, verification, test tagging); the agents read its references ([ADR-026](../../docs/adr/026-feature-specs.md)) |
 
-## Commands moved in 5.0
+## Commands
 
-This plugin ships no commands any more (the old `/svc:*` files are tombstones that point to the new place and are removed in 6.0). The pipeline is run with the `component` plugin:
+This plugin has no commands; the pipeline commands live in the `component`, `platform`, `issue` and `system` plugins. The pipeline is run with the `component` plugin:
 
 | Pipeline step | Command |
 |---|---|
