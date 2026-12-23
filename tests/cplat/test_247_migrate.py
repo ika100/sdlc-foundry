@@ -16,6 +16,7 @@ import yaml
 
 import cplat
 import core
+import update
 from cluster_fixtures import ORG, base, platform_module, stubs
 from support_247 import GhWorld
 from support_247_migrate import (differing_5x, OLD, URL_CLUSTER, back_to_main, branches, cluster_dir, five_x_repo, install_stubs, owner_dev_doc, owner_render_of,
@@ -395,11 +396,35 @@ def test_ac_247_9_no_flag_skips_the_takeover_check(kube, shared_renders, tmp_pat
     assert snapshot(repo, cdir) == before and "chore/platform-migrate-6" not in branches(repo)
 
 
-def test_ac_247_9_a_render_that_differs_stops_the_migration_naming_the_files(kube, shared_renders, tmp_path, capsys, monkeypatch):  # AC-247.9
-    # the repo's own 5.x renderer labels differently from the 6.0 template's: its owner-mode render cannot equal the 6.0 render
+def test_ac_247_9_template_changes_since_5x_do_not_stop_the_migration_and_are_listed(kube, shared_renders, tmp_path, capsys, monkeypatch):  # AC-247.9
+    # the repo's own 5.x renderer labels differently from the 6.0 template's: the 5.x owner render differs from the 6.0 render by newer templates only
     repo = five_x_repo(tmp_path, patch=differing_5x)
     cdir = cluster_dir(shared_renders, tmp_path, systems={"shop": {"repo": "acme/shop-gitops"}}, operators=["cloudnative-pg"])
     takeover_done(monkeypatch)
+    rc, out = migrate(capsys, repo, "--context", "k3d-home", cdir=cdir)
+    assert rc == 0, out
+    assert "chore/platform-migrate-6" in branches(repo)
+    body = git(repo, "log", "-1", "--format=%B", "chore/platform-migrate-6")     # local mode: the PR body is the commit message of its branch
+    heading, _, listed = body.partition("Template changes since")
+    assert listed, body
+    drift = [ln[2:] for ln in listed.splitlines() if ln.startswith("- ")]
+    assert drift and all(n.startswith(("applications/", "bootstrap/")) for n in drift) and any(n.endswith("deployment.yaml") for n in drift), drift
+
+
+def test_ac_247_9_a_render_that_differs_stops_the_migration_naming_the_files(kube, shared_renders, tmp_path, capsys, monkeypatch):  # AC-247.9
+    # a difference the migration itself causes: the update leaves a file that the same renderer does not make of the copy from before the migration
+    repo = five_x_repo(tmp_path)
+    cdir = cluster_dir(shared_renders, tmp_path, systems={"shop": {"repo": "acme/shop-gitops"}}, operators=["cloudnative-pg"])
+    takeover_done(monkeypatch)
+    real_execute = update.execute
+
+    def execute_and_leave_a_stray_edit(req):
+        report = real_execute(req)
+        stray = sorted((req["repo"] / "applications").rglob("deployment.yaml"))[0]
+        stray.write_text(stray.read_text() + "# left by the migration\n")
+        return report
+
+    monkeypatch.setattr(update, "execute", execute_and_leave_a_stray_edit)
     before = snapshot(repo, cdir)
     rc, out = migrate(capsys, repo, "--context", "k3d-home", cdir=cdir)
     assert rc == 1, out

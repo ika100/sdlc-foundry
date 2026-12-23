@@ -8,7 +8,8 @@ system repo's branch and the cluster's `platform-operators` application) and doe
    the version installed on the cluster. Then stop: a person merges it and bootstraps the cluster repo.
 3. Takeover: the cluster's `platform-operators` application is synced from the cluster repo (read through a kube context).
 4. System pull request: `operators/`, every `environments.<env>.operators` key and the two answers go, the regular update runs, and the
-   6.0 render must equal the 5.x render with `operators: owner` in every environment, byte for byte.
+   6.0 render must equal what the same (6.0) renderer makes of a copy of the system from before the migration with `operators: owner`
+   in every environment, byte for byte. A file that differs from the system's own 5.x render only through newer templates is listed.
 5. Registration pull request in the cluster repo.
 
 `--no-github --cluster-dir <path>` is the local mode (the end-to-end test): a pull request is a branch of a local repo and "merged"
@@ -406,11 +407,15 @@ def _generated(root: Path) -> dict[str, bytes]:
     return out
 
 
-def owner_render(repo: Path, system: str) -> dict[str, bytes]:
-    """The repo's own (5.x) renderer on a copy with `operators: owner` in every environment: what 6.0 must render byte for byte."""
+def owner_render(repo: Path, system: str, scripts: Path | None = None) -> dict[str, bytes]:
+    """The render of a copy of the system with `operators: owner` in every environment: by the repo's own (5.x) renderer, or, with
+    `scripts`, by that `scripts/` directory (the updated repo's: the 6.0 renderer, the release being migrated to)."""
     with tempfile.TemporaryDirectory() as td:
         copy = Path(td) / "copy"
         shutil.copytree(repo, copy, ignore=shutil.ignore_patterns(".git", "operators"))
+        if scripts is not None:
+            shutil.rmtree(copy / "scripts", ignore_errors=True)
+            shutil.copytree(scripts, copy / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
         app = copy / "applications" / system
         y, data = gitops.load(app)
         envs = data.get("environments")
@@ -418,14 +423,21 @@ def owner_render(repo: Path, system: str) -> dict[str, bytes]:
             envs = CommentedMap()
             data["environments"] = envs
         for env in ENVS:
+            if scripts is not None:      # 6.0: the cluster repo installs every operator, so the system is owner-managed without the key (it is gone)
+                if isinstance(envs.get(env), CommentedMap):
+                    envs[env].pop("operators", None)
+                continue
             if not isinstance(envs.get(env), CommentedMap):
                 envs[env] = CommentedMap()
             envs[env]["operators"] = "owner"
         gitops.save(app, y, data)
+        if scripts is not None:
+            answers = copy / ".copier-answers.yml"
+            answers.write_text(GONE.sub("", answers.read_text()))
         res = run(script_cmd("scripts/render.py"), cwd=copy, check=False)
         if res.returncode != 0:
             lines = [ln for ln in (res.stderr or res.stdout or "").strip().splitlines() if ln.strip()]
-            raise PlatformError("cannot migrate: the repo's own render with operators: owner fails: "
+            raise PlatformError("cannot migrate: the render with operators: owner fails: "
                                 + re.sub(r"^ERROR:\s*", "", lines[-1] if lines else f"exit {res.returncode}"))
         return _generated(copy)
 
@@ -455,8 +467,12 @@ def open_system_pr(ns, req: dict, repo: Path, system: str, cluster_slug: str) ->
     if run(["git", "rev-parse", "--verify", "-q", f"refs/heads/{SYSTEM_BRANCH}"], cwd=repo, check=False).returncode == 0:
         raise PlatformError(f"cannot migrate: the branch {SYSTEM_BRANCH} exists but has no open pull request",
                             hint=f"delete it with git branch -D {SYSTEM_BRANCH} (or merge it), then run the migration again")
-    expected = owner_render(repo, system)
+    before = _generated(repo)
+    five_x = owner_render(repo, system)       # the system's own 5.x render with operators: owner: only to list what the templates changed since
     ignored = update._ignored(repo)
+    snap_dir = tempfile.TemporaryDirectory()
+    snap = Path(snap_dir.name) / "before"      # the system from before the migration: the 6.0 renderer renders it with operators: owner
+    shutil.copytree(repo, snap, ignore=shutil.ignore_patterns(".git"))
     run(["git", "checkout", "-q", "-b", SYSTEM_BRANCH], cwd=repo)
     try:
         strip_inputs(repo, system)
@@ -466,14 +482,17 @@ def open_system_pr(ns, req: dict, repo: Path, system: str, cluster_slug: str) ->
         finally:
             sys.dont_write_bytecode = keep_bytecode
         actual = _generated(repo)
+        expected = owner_render(snap, system, scripts=repo / "scripts")       # the same renderer, on the copy from before the migration
         differ = sorted(n for n in {*expected, *actual} if expected.get(n) != actual.get(n))
         if differ:
             raise PlatformError("cannot migrate: the 6.0 render differs from the 5.x render: " + ", ".join(differ),
                                 hint="nothing was changed; report it with /issue:report")
+        drift = sorted(n for n in {*five_x, *expected} if five_x.get(n) != expected.get(n))      # newer templates, not the migration
         changed = [n for n in run(["git", "diff", "--name-only", cur, SYSTEM_BRANCH, "--", "applications/"], cwd=repo).stdout.split()
                    if not n.endswith("/system.yaml")]
+        hook_jobs = [n for n in changed if before.get(n) != five_x.get(n)]      # owner mode renders these differently from install mode
         title = pr_rules.fit(system_title(req["old"], req["new"]))
-        body = system_body(system, cluster_slug, changed)
+        body = system_body(system, cluster_slug, hook_jobs, drift, req["old"])
         run(["git", *core.git_identity(repo), "commit", "--amend", "-q", "-s", "-m", f"{title}\n\n{body}"], cwd=repo)
         if ns.cluster_dir:
             url = f"{repo}@{SYSTEM_BRANCH}"
@@ -484,18 +503,23 @@ def open_system_pr(ns, req: dict, repo: Path, system: str, cluster_slug: str) ->
     except BaseException:
         update.rollback(repo, cur, SYSTEM_BRANCH, True, ignored)
         raise
+    finally:
+        snap_dir.cleanup()
     run(["git", "checkout", "-q", cur], cwd=repo)
     return url
 
 
-def system_body(system: str, cluster_slug: str, hook_jobs: list[str]) -> str:
+def system_body(system: str, cluster_slug: str, hook_jobs: list[str], drift: list[str] = (), old: str | None = None) -> str:
     lines = [f"Moves the operators of `{system}` to the cluster repo {cluster_slug}, which installs every operator from 6.0 (spec 247).", "",
              "Removes `operators/`, every `environments.<env>.operators` key and the `property_operators` and `resource_metrics` answers, then "
-             "applies the regular platform update. `applications/` and `bootstrap/` render byte for byte as the 5.x render with "
-             "`operators: owner` in every environment."]
+             "applies the regular platform update. `applications/` and `bootstrap/` render byte for byte as the same renderer renders a "
+             "copy of the system from before the migration with `operators: owner` in every environment."]
     if hook_jobs:
         lines += ["", "The hook Jobs that waited for an operator installed in the same rollout are not rendered any more (the cluster repo "
                       "installs every operator before a system deploys); these files of `applications/` changed:", *[f"- {n}" for n in hook_jobs]]
+    if drift:
+        lines += ["", f"Template changes since {old or 'the 5.x release'} (not caused by the migration): these files differ from the system's "
+                      "5.x render with `operators: owner` only because the templates changed:", *[f"- {n}" for n in drift]]
     return "\n".join(lines)
 
 
