@@ -204,7 +204,7 @@
     {
       "name": "platform",
       "source": "./plugins/platform",
-      "version": "1.10.2",
+      "version": "2.0.0",
       "description": "The platform noun: /platform:doctor, update, fleet, runs, retro and release look after the platform itself.",
       "category": "agents",
       "tags": [
