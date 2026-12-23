@@ -115,9 +115,7 @@ def test_add_prints_the_next_steps_of_a_bucket_ac_116_12(repo, capsys):  # AC-11
     rc, out, err = run("resource", "add", "files", "--type", "bucket", "--repo-dir", repo, capsys=capsys)
     assert rc == 0, err
     assert "let components use it: /component:set <component> --uses files (or uses: [files] in system.yaml)" in out
-    assert ("the platform installs the SeaweedFS operator through operators/ (a cluster without the Argo CD application platform-operators needs operators/root.yaml applied once, by a person: "
-            "KUBE_CONTEXT=<ctx> devbox run bootstrap; after that new operators arrive through git, and /system:ship applies it "
-            "itself on the local cluster); environments with operators: owner need it installed by their owner") in out
+    assert "through operators/" not in out and "operators: owner" not in out   # 6.0: the cluster repo installs it (AC-247.4)
     assert "CloudNativePG" not in out
     commit(repo)
     rc, out, _ = run("resource", "add", "ext", "--type", "bucket", "--external", "--repo-dir", repo, capsys=capsys)
@@ -473,7 +471,7 @@ def e2e() -> str:
 
 def test_the_e2e_script_writes_and_reads_an_object_through_the_component_variables_ac_116_14():  # AC-116.14 (needs a cluster)
     text = e2e()
-    for needle in ("resource add files --type bucket", "WITH_SEAWEEDFS", "operators/apps/seaweedfs.yaml", "S3_FORCE_PATH_STYLE",
+    for needle in ("resource add files --type bucket", "WITH_SEAWEEDFS", '[ ! -e "$gitops_repo/operators" ]', "S3_FORCE_PATH_STYLE",
                    "endpoint unreachable", "access denied", "content differs"):
         assert needle in text, f"tests/e2e/run.sh lacks {needle!r}"
 

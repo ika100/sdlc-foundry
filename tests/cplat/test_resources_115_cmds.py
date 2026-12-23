@@ -103,7 +103,7 @@ def test_add_prints_the_next_steps_ac_115_13(repo, capsys):  # AC-115.13
     rc, out, err = run("resource", "add", "orders-db", "--type", "database", "--repo-dir", repo, capsys=capsys)
     assert rc == 0, err
     assert "let components use it: /component:set <component> --uses orders-db (or uses: [orders-db] in system.yaml)" in out
-    assert "operators/root.yaml" in out and "devbox run bootstrap" in out and "operators: owner" in out
+    assert "operators/root.yaml" not in out and "devbox run bootstrap" not in out and "operators: owner" not in out   # 6.0 (AC-247.4)
     commit(repo)
     rc, out, _ = run("resource", "add", "ext", "--type", "database", "--external", "--repo-dir", repo, capsys=capsys)
     assert rc == 0 and "put the keys uri, host, port, dbname, user, password in the secret store platform-secrets" in out

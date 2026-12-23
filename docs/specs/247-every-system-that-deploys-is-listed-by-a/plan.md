@@ -111,6 +111,7 @@ tasks:
     covers: [AC-247.4]
     parallel_safe: true
     depends_on: [t2, t5]
+    done: true
   - id: t9
     title: /platform:update --migrate moves a 5.x system to a cluster repo; plain update and fleet refuse it
     files:
