@@ -1,7 +1,7 @@
 ---
 spec_id: 274-the-4-x-commands-and-migration-are
 title: The 4.x commands and migration are removed
-status: draft
+status: approved
 priority: P1
 shape: platform
 ---
@@ -76,3 +76,4 @@ None.
 
 - 2026-12-23 created
 - 2026-12-23 priority P1 given by you
+- 2026-12-23 approved

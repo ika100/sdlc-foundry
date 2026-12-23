@@ -1,7 +1,7 @@
 ---
 spec_id: 273-the-local-web-console-is-removed
 title: The local web console is removed
-status: draft
+status: approved
 priority: P1
 shape: platform
 tracks: [1556]
@@ -72,3 +72,4 @@ None.
 
 - 2026-12-23 created
 - 2026-12-23 priority P1 given by you
+- 2026-12-23 approved
