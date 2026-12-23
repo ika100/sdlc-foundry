@@ -11,6 +11,7 @@
   cplat dispatch setup (--show [--json] | --tokens-per-day N)   the policy file from the 7-day hint, landed by a pull request
   cplat dispatch answer <item> --answer TEXT [--question K]   the answer to a stopped unit, written into its spec or issue
   cplat dispatch pause [--drain] | resume [<item>] | slots <N> | prioritize <item> | skip <item> --reason <text>
+  cplat dispatch hold <item> (--reason <text> | --clear)   a caller hold: notifies the owner, needs no policy file (spec 264)
 
   cplat dispatch sensor install | remove         record the plan's two usage windows from every interactive session (spec 210)
 
@@ -30,6 +31,7 @@ from pathlib import Path
 import dispatch_answer
 import dispatch_budget
 import dispatch_cycle
+import dispatch_hold
 import dispatch_items
 import dispatch_platform
 import dispatch_policy
@@ -39,14 +41,16 @@ import dispatch_state as ds
 import dispatch_units as du
 import dispatch_view
 import needs as needsmod
+import unattended
 import waits
 from core import PlatformError
 
 DETACH_WAIT = 5.0          # seconds `start --detach` waits for the new loop to hold its lock
+RESTART_WAIT = 300.0       # the same after a requirements change: uv first builds the new environment (#1546)
 TICK = 5.0                # seconds between looks at the units
 CYCLE_EVERY = 60.0         # a cycle at least this often
 SNAPSHOT_AGE = 300         # the loop reads GitHub again when its snapshot is older than this
-INBOX_KINDS = ("approve", "answer", "escalation", "triage", "budget", "stuck")
+INBOX_KINDS = ("approve", "answer", "escalation", "triage", "budget", "stuck", "hold")
 
 sleep = time.sleep         # seams for tests
 clock = time.monotonic
@@ -108,10 +112,22 @@ def _start(repo: Path, once: bool) -> int:
             for s, h in old.items():
                 signal.signal(s, h)
     if restart:        # the lock is released; the new process takes it again, all state is on disk (#1108)
-        _out("platform checkout moved: the loop restarts with the new code")
-        argv = [*du.cplat_cmd(), "dispatch", "start", "--repo", str(repo)]
-        execv(argv[0], argv)
+        return _restart(repo)
     return 0
+
+
+def _restart(repo: Path) -> int:
+    """Run the loop again with the new code without nesting a process (#1546): re-execute in place (same pid, the same one `uv run`
+    above it) while the requirements are unchanged; otherwise start a fresh loop detached (its own `uv run`) and end this one, so
+    the `uv run` that waits for this process ends with it."""
+    cmd = du.restart_cmd()
+    if cmd is not None:
+        _out("platform checkout moved: the loop restarts with the new code")
+        argv = [*cmd, "dispatch", "start", "--repo", str(repo)]
+        execv(argv[0], argv)
+        return 0                      # only a test's execv returns
+    _out("platform checkout moved and its requirements changed: the loop starts again detached, in a fresh environment")
+    return _detach(repo, RESTART_WAIT)
 
 
 def _moved(repo: Path, started_at: str | None, live: set[int]) -> bool:
@@ -162,7 +178,7 @@ def spawn_loop(repo: Path, log: Path) -> int:   # tests replace this
     return du._detach([*du.cplat_cmd(), "dispatch", "start", "--repo", str(repo)], repo, dict(os.environ), log)
 
 
-def _detach(repo: Path) -> int:
+def _detach(repo: Path, wait: float = DETACH_WAIT) -> int:
     dispatch_policy.load(repo, require_file=True, require_budget=True)
     slug = ds.slug_of(repo)
     if ds.loop_alive(slug):
@@ -170,10 +186,10 @@ def _detach(repo: Path) -> int:
         return 0
     log = ds.base(slug) / "logs" / "loop.log"
     pid = spawn_loop(repo, log)
-    end = clock() + DETACH_WAIT
+    end = clock() + wait
     while not ds.loop_alive(slug):
         if clock() >= end:
-            print(f"ERROR: the build loop did not start within {DETACH_WAIT:g} s; see {log}", file=sys.stderr, flush=True)
+            print(f"ERROR: the build loop did not start within {wait:g} s; see {log}", file=sys.stderr, flush=True)
             return 1
         sleep(0.1)
     _out(f"started: the build loop (pid {ds.loop_pid(slug) or pid}), log {log}")
@@ -329,6 +345,7 @@ def _resume(repo: Path, item: str | None) -> int:
     slug = ds.slug_of(repo)
     if item:
         found = dispatch_items.resolve(repo, slug, item)
+        dispatch_hold.clear(repo, slug, found.key)
         ds.resume_item(slug, found.key)
         removed, kept = _lift_label(repo, slug, found.key)
         if kept:
@@ -409,6 +426,18 @@ def _skip(repo: Path, item: str, reason: str) -> int:
     return 0
 
 
+def _hold(repo: Path, item: str, reason: str | None, clear: bool) -> int:
+    """A caller hold (spec 264): reads no policy file, so it works in any platform repo."""
+    if clear:
+        key, _spec = dispatch_hold.validate(repo, item, None)
+        lines = dispatch_hold.clear(repo, ds.slug_of(repo), key)
+    else:
+        lines = dispatch_hold.raise_hold(repo, item, reason or "")
+    for line in lines:
+        _out(line)
+    return 0
+
+
 def _sensor(action: str) -> int:
     _out(dispatch_sensor.install() if action == "install" else dispatch_sensor.remove())
     return 0
@@ -464,6 +493,11 @@ def build_parser() -> argparse.ArgumentParser:
     s = verb("skip", "hold an item until `resume <item>`")
     s.add_argument("item")
     s.add_argument("--reason", required=True, metavar="TEXT")
+    h = verb("hold", "hold an item with a reason and notify the owner, or clear the hold")
+    h.add_argument("item")
+    hg = h.add_mutually_exclusive_group(required=True)
+    hg.add_argument("--reason", metavar="TEXT")
+    hg.add_argument("--clear", action="store_true")
     verb("sensor", "install or remove the usage status line sensor", json_flag=True).add_argument(
         "action", choices=("install", "remove"))
     lnd = sub.add_parser("land", help=argparse.SUPPRESS)       # hidden: spawned by the dispatcher
@@ -493,6 +527,10 @@ def _run(ns: argparse.Namespace) -> int:
     if v == "sensor":
         return _sensor(ns.action)
     if v == "start":
+        missing = unattended.start_missing()
+        if missing:
+            raise PlatformError("missing credential: " + "; ".join(f"{n} ({why})" for n, why in missing),
+                                f"export {missing[0][0]}=<value> (cplat platform doctor --unattended shows every row)")
         if dispatch_platform.is_platform(dispatch_platform.LAUNCHER):
             os.environ.setdefault("CPLAT_PLATFORM", str(dispatch_platform.LAUNCHER))   # units run this platform, not the repo's checkout (#1135)
         if ns.detach:
@@ -530,6 +568,8 @@ def _run(ns: argparse.Namespace) -> int:
         return _prioritize(repo, ns.item)
     if v == "skip":
         return _skip(repo, ns.item, ns.reason)
+    if v == "hold":
+        return _hold(repo, ns.item, ns.reason, ns.clear)
     if v == "task":
         return _task(repo, ns.unit)
     return _land(repo, ns.unit)

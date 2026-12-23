@@ -1,6 +1,6 @@
 """Spec 122 acceptance tests: `/system:set --env <env>` with --promote, --policy and --host (AC-122.51).
 
-Contract: design.md "cplat system set". Dispatched through `cplat system set` on the spec 114 gitops-app checkout (real renderer)."""
+Contract: design.md "cplat system set". Dispatched through `cplat system set` on the spec 114 system repo checkout (real renderer)."""
 import copy
 import json
 import re

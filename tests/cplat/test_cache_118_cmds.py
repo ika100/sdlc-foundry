@@ -328,41 +328,36 @@ def kube(monkeypatch):
     monkeypatch.setattr(doctor, "run", lambda cmd, *a, **k: SimpleNamespace(stdout="", stderr="", returncode=0))
 
 
-def op_system(path, doc):
-    """A 6.0 system repo the doctor reads its operator needs from: the system plus the repo's own renderer (spec 247)."""
-    write_system(path, doc)
-    (path / "scripts").mkdir(exist_ok=True)
-    shutil.copy(RENDER5, path / "scripts" / "render.py")
-    return path
-
-
 def test_doctor_has_no_row_for_a_cache_in_any_cluster_ac_118_23(tmp_path, monkeypatch):  # AC-118.23
     kube(monkeypatch)
-    op_system(tmp_path / "in", system({"sessions": cache()}, {"api": comp("api", ["sessions"])}))
-    op_system(tmp_path / "ext", system({"sessions": cache(external=True)}, {"api": comp("api", ["sessions"])}))
-    for d in ("in", "ext"):
+    write_system(tmp_path / "in", system({"sessions": cache()}, {"api": comp("api", ["sessions"])}))
+    write_system(tmp_path / "ext", system({"sessions": cache(external=True)}, {"api": comp("api", ["sessions"])}))
+    doc = system({"sessions": cache()}, {"api": comp("api", ["sessions"])})
+    for e in ("dev", "staging", "prod"):
+        doc["environments"][e]["operators"] = "owner"
+    write_system(tmp_path / "owner", doc)
+    for d in ("in", "ext", "owner"):
         assert cache_rows(tmp_path / d) == [], d
 
 
-def test_doctor_lists_no_cache_operator_for_a_cache_only_system_ac_118_23(tmp_path, monkeypatch):  # AC-118.23
+def test_doctor_lists_no_operator_for_a_cache_only_system_ac_118_23(tmp_path, monkeypatch):  # AC-118.23
     import doctor
     kube(monkeypatch)
-    op_system(tmp_path, system({"sessions": cache()}, {"api": comp("api", ["sessions"])}))
-    names = [c["name"] for c in doctor.check_operators(tmp_path)]
-    assert names == ["operator external-secrets", "operator kyverno"]   # the cache itself needs no operator; its secrets and the policy do
+    write_system(tmp_path, system({"sessions": cache()}, {"api": comp("api", ["sessions"])}))
+    assert [c["name"] for c in doctor.check_operators(tmp_path)] == []
 
 
 def test_doctor_still_lists_the_database_operator_next_to_a_cache_ac_118_23(tmp_path, monkeypatch):  # AC-118.23
     import doctor
     kube(monkeypatch)
-    op_system(tmp_path, system({"sessions": cache(), "d": db()}, {"api": comp("api", ["sessions", "d"])}))
-    assert [c["name"] for c in doctor.check_operators(tmp_path)][:1] == ["operator cloudnative-pg"]
+    write_system(tmp_path, system({"sessions": cache(), "d": db()}, {"api": comp("api", ["sessions", "d"])}))
+    assert [c["name"] for c in doctor.check_operators(tmp_path)] == ["operator cloudnative-pg"]
 
 
 def test_cluster_up_and_bootstrap_have_no_cache_step_ac_118_23():  # AC-118.23
-    for script in (ROOT / "templates" / "gitops-app" / "scripts" / "local-cluster.sh", ROOT / "templates" / "cluster-gitops" / "scripts" / "bootstrap.sh"):
-        text = script.read_text().lower()
-        assert "valkey" not in text and "redis" not in text, script.name
+    for script in ("local-cluster.sh", "bootstrap.sh"):
+        text = (ROOT / "templates" / "system" / "scripts" / script).read_text().lower()
+        assert "valkey" not in text and "redis" not in text, script
 
 
 def test_the_adr_for_the_statefulset_decision_exists_ac_118_23():  # AC-118.23
@@ -454,7 +449,7 @@ def test_the_e2e_script_proves_the_secret_contract_and_that_the_password_survive
 
 
 def test_the_e2e_script_proves_no_operator_is_added_for_a_cache_ac_118_23():  # AC-118.23 (needs a cluster)
-    need(e2e(), "operators")
+    need(e2e(), "operators/apps")
     assert re.search(r"(?is)no operator|operators/apps.{0,400}(unchanged|cache)", e2e())
 
 
@@ -465,16 +460,16 @@ def test_the_e2e_script_proves_no_cache_data_is_in_the_backup_ac_118_14():  # AC
 # ---------------- docs, changelog, plugin ----------------
 
 def test_the_domain_model_guide_documents_the_cache_type_ac_118_21():  # AC-118.21
-    text = (ROOT / "docs" / "DOMAIN-MODEL.md").read_text()
+    text = (ROOT / "docs" / "RESOURCES.md").read_text()
     for needle in ("Valkey", "BSD", "AGPL", "Redis protocol", "REDIS_URL", "REDIS_HOST", "REDIS_PORT", "REDIS_PASSWORD", "SESSIONS_REDIS_URL",
                    "<system>-<name>-app", "maxmemoryPolicy", "persistence", "256Mi", "allkeys-lru", "1Gi"):
-        assert needle in text, f"DOMAIN-MODEL.md lacks {needle!r}"
+        assert needle in text, f"RESOURCES.md lacks {needle!r}"
     assert re.search(r"not (called )?`redis`", text)
     assert "`cache` and `broker`, which are reserved" not in text
 
 
 def test_the_domain_model_guide_lists_the_four_secret_keys_and_the_external_store_keys_ac_118_21():  # AC-118.21
-    text = (ROOT / "docs" / "DOMAIN-MODEL.md").read_text()
+    text = (ROOT / "docs" / "RESOURCES.md").read_text()
     assert re.search(r"`url`,\s*`host`,\s*`port`(,| and)\s*`password`", text), "the four keys of the Secret are listed"
     assert re.search(r"(?i)database `0`|database 0", text)
     assert re.search(r"(?i)redis.{0,40}(8|AGPLv3|RSAL|SSPL)", text)
@@ -502,7 +497,7 @@ def test_the_backup_guide_says_cache_data_is_not_backed_up_with_or_without_persi
 
 
 def test_the_resource_docs_say_cache_data_is_not_backed_up_ac_118_14():  # AC-118.14
-    text = (ROOT / "docs" / "DOMAIN-MODEL.md").read_text()
+    text = (ROOT / "docs" / "RESOURCES.md").read_text()
     assert re.search(r"(?i)cache[^.\n]{0,200}not backed up|not backed up[^.\n]{0,200}cache", text)
 
 

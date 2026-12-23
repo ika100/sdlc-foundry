@@ -19,10 +19,12 @@ mk() { local d="$tmp/$1"; mkdir -p "$d"; echo "$d"; }
 
 # (a) copier answers — local path form (what /component:new produces) and gh: form
 shapes=$(bash "$here/uv-script.sh" "$here/shapes.py" ids 2>/dev/null || python3 - <<'PY'
-print("service-python library-python web-nextjs gitops-app service-java library-java service-go service-typescript library-typescript service-dotnet library-dotnet cluster-gitops")
+print("service-python library-python web-nextjs system service-java library-java service-go service-typescript library-typescript service-dotnet library-dotnet cluster-gitops")
 PY
 )
 for s in $(echo "$shapes"); do
+  # a declared shape (platform, spec 248) has no template and no copier answers
+  [ "$(bash "$here/uv-script.sh" "$here/shapes.py" get "$s" template 2>/dev/null || echo None)" = "None" ] && continue
   d=$(mk "answers-$s"); printf '_src_path: /tmp/tmp.abc/templates/%s\n_commit: v1\n' "$s" > "$d/.copier-answers.yml"
   expect "copier local path $s" "$s" "$d"
   d=$(mk "answers-gh-$s"); printf '_src_path: gh:ika100/sdlc-foundry/templates/%s\n' "$s" > "$d/.copier-answers.yml"
@@ -30,7 +32,8 @@ for s in $(echo "$shapes"); do
 done
 
 # (b) sniffing fallback
-d=$(mk sniff-gitops);  mkdir -p "$d/applications/app"; touch "$d/applications/app/applicationset.yaml"; expect "sniff gitops-app" gitops-app "$d"
+d=$(mk sniff-gitops);  mkdir -p "$d/applications/app"; touch "$d/applications/app/applicationset.yaml"; expect "sniff system" system "$d"
+d=$(mk former-src);    printf '_src_path: gh:ika100/sdlc-foundry/templates/gitops-app\n' > "$d/.copier-answers.yml"; expect "the former source templates/gitops-app is a system repo" system "$d"
 d=$(mk sniff-cluster); mkdir -p "$d/cluster"; touch "$d/cluster.yaml" "$d/cluster/operators-root.yaml"; expect "sniff cluster-gitops" cluster-gitops "$d"
 d=$(mk sniff-rendered); mkdir -p "$d/rendered"; touch "$d/cluster.yaml" "$d/rendered/operators-root.yaml"; expect "sniff cluster-gitops (rendered)" cluster-gitops "$d"
 d=$(mk sniff-rendered-c); mkdir -p "$d/rendered/home"; touch "$d/cluster.yaml" "$d/rendered/home/operators-root.yaml"; expect "sniff cluster-gitops (rendered/<c>)" cluster-gitops "$d"

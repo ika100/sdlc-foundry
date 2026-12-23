@@ -8,3 +8,5 @@ src/content/docs/community/
 src/content/docs/get-started.md
 src/content/docs/get-started.mdx
 public/img/
+# generated from docs/PERFORMANCE.md and the test collection count (npm run sync)
+src/data/

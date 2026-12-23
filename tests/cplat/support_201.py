@@ -22,7 +22,7 @@ TODO_REPO = f"{ORG}/todo-gitops"
 SPLIT = {"dev": LOCAL, "staging": LOCAL, "prod": HOME}
 ENVS = ("dev", "staging", "prod")
 NO_FINALIZER = "resources-finalizer.argocd.argoproj.io"
-UNKNOWN_KEYS = "cluster, owner, server, org, operators, secretStore, clusters, systems"
+UNKNOWN_KEYS = "cluster, owner, server, org, operators, secretStore, gateway, pullSecret, clusters, systems"
 
 
 def multi(clusters=(LOCAL, HOME), operators=("cloudnative-pg",), systems=None, **more) -> dict:

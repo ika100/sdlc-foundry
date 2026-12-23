@@ -62,6 +62,27 @@ def get(sid: str) -> dict | None:
     return next((e for e in load_all() if e.get("id") == sid), None)
 
 
+def canonical(sid: str) -> str:
+    """The current id of a shape: a former id (`formerly.ids`, spec 248) maps to its entry's id, anything else is unchanged."""
+    return next((e["id"] for e in load_all() if sid in ((e.get("formerly") or {}).get("ids") or [])), sid)
+
+
+def copier_srcs(entry: dict) -> list[str]:
+    """The template paths a repo of this shape may name in `_src_path`: the current one, then the former ones (spec 248)."""
+    return [(entry.get("detection") or {}).get("copier_src"), *((entry.get("formerly") or {}).get("copier_src") or [])]
+
+
+def _formerly_errors(sid: str, s: dict, ids: set[str]) -> list[str]:
+    """Spec 248: `formerly` lists former ids and former template paths; a former id is never the id of another entry."""
+    f = s.get("formerly")
+    if f is None:
+        return []
+    if not isinstance(f, dict) or not all(isinstance(f.get(k, []), list) and all(isinstance(x, str) and x for x in f.get(k, []))
+                                          for k in ("ids", "copier_src")):
+        return [f"{sid}: formerly must be a map with lists ids and copier_src (spec 248)"]
+    return [f"{sid}: formerly id '{x}' is the id of another shape (spec 248)" for x in f.get("ids", []) if x in ids]
+
+
 def declared_ids() -> list[str]:
     return [e["id"] for e in load_all() if is_declared(e)]
 
@@ -88,6 +109,7 @@ def validate(shapes: list[dict]) -> list[str]:
     seen: set[str] = set()
     for s in shapes:
         sid = s.get("id", "<missing id>")
+        errs += _formerly_errors(sid, s, {x.get("id") for x in shapes if x is not s})
         for f in REQUIRED:
             if f not in s:
                 errs.append(f"{sid}: missing field '{f}'")
@@ -175,6 +197,25 @@ def workflow(path: Path) -> dict:
     return yaml.safe_load(text) or {}
 
 
+_REUSE_NAME = re.compile(r"^\$\{\{ needs\.reuse\.outputs\.reuse == 'true' && format\(.*\) \|\| '([^']*)' \}\}$", re.S)
+
+
+def pr_job_name(name: str) -> str:
+    """Spec 255: the name a pull request sees. A reuse-form name (`${{ needs.reuse.outputs.reuse == 'true' && format(...) || '<literal>' }}`)
+    gives its literal fallback; any other name comes back unchanged."""
+    m = _REUSE_NAME.match(str(name).strip())
+    return m.group(1) if m else name
+
+
+def _job_names(path: Path) -> set[str] | None:
+    """The PR-side names of the jobs of a template workflow, or None if it is not YAML once the Copier escapes are undone."""
+    try:
+        jobs = workflow(path).get("jobs") or {}
+    except yaml.YAMLError:
+        return None
+    return {pr_job_name(j.get("name", k)) for k, j in jobs.items() if isinstance(j, dict)}
+
+
 def publish_errors(sid: str, tdir: Path, registry: str | None) -> list[str]:
     """Spec 213 / ADR-125: the template publishes only from a tag, after main's green ci run of it (main-ci, #1375),
     through `devbox run publish`, and its `publish` job is the only one with a write permission."""
@@ -256,7 +297,7 @@ def check_files(shapes: list[dict]) -> list[str]:
 
 CORE_RECIPES = ["lint", "lint-fix", "quality", "test", "test-fast", "security", "secrets-baseline", "ci"]   # ci, secrets-baseline: specs 073, 075
 DEPLOY_RECIPES = ["image-build", "image-scan", "smoke"]   # smoke: spec 091
-NO_DEPS = {"gitops-app", "cluster-gitops"}   # repos that never bump dependencies: deps recipes, deps.sh, smoke.sh, backlog
+NO_DEPS = {"system", "cluster-gitops"}   # repos that never bump dependencies: deps recipes, deps.sh, smoke.sh, backlog
 NO_FEATURE_SPECS = {"cluster-gitops"}   # repos with no feature specs: Spec first, docs/plan, docs/specs, spec-check
 DEPS_RECIPES = ["deps-findings", "deps-bump"]   # spec 095: the recipes `cplat deps` calls
 CONTRACT_AGENTS = ["coder", "tester"]
@@ -287,8 +328,11 @@ def _check_ci_extra(sid: str, tdir: Path, devbox: Path | None, claude: Path | No
     wf = tdir / ".github" / "workflows" / "ci.yml"
     if wf.is_file():
         blocks = re.split(r"^  (?=[\w-]+:\s*$)", wf.read_text().split("\njobs:\n", 1)[-1], flags=re.M)
-        ok = any(re.search(r"^    name: ci-extra\s*$", b, re.M) and re.search(r"^\s+(?:- )?run: devbox run ci-extra\s*$", b, re.M)
-                 for b in blocks)
+        def _is_extra(b: str) -> bool:
+            m = re.search(r"^    name: (.*?)\s*$", b, re.M)
+            return bool(m and pr_job_name(m.group(1).strip("\"'").replace("${{ '{{' }}", "${{").replace("{{ '}}' }}", "}}")) == "ci-extra")
+
+        ok = any(_is_extra(b) and re.search(r"^\s+(?:- )?run: devbox run ci-extra\s*$", b, re.M) for b in blocks)
         if not ok:
             errs.append(f"{sid}: ci.yml has no ci-extra job running devbox run ci-extra (spec 086)")
     notes = tdir / ".claude" / "project-notes.md"
@@ -325,7 +369,7 @@ def check_contract(shapes: list[dict]) -> list[str]:
             for r in need:
                 if f'"{r}"' not in text:
                     errs.append(f"{sid}: devbox.json missing canonical recipe '{r}'")
-            # spec 095: every dependency-owning shape bumps through the platform recipes; gitops-app never does
+            # spec 095: every dependency-owning shape bumps through the platform recipes; a system repo never does
             for r in DEPS_RECIPES:
                 if sid in NO_DEPS:
                     if f'"{r}"' in text:
@@ -343,8 +387,8 @@ def check_contract(shapes: list[dict]) -> list[str]:
             pass   # a cluster repo has no feature specs: its systems own them
         elif "### Spec first" not in claude.read_text():
             errs.append(f"{sid}: CLAUDE.md has no '### Spec first' section (ADR-024)")
-        elif ("/system:spec" if sid == "gitops-app" else "/component:spec") not in claude.read_text():
-            errs.append(f"{sid}: CLAUDE.md 'Spec first' does not name {'/system:spec' if sid == 'gitops-app' else '/component:spec'} (ADR-026)")
+        elif ("/system:spec" if sid == "system" else "/component:spec") not in claude.read_text():
+            errs.append(f"{sid}: CLAUDE.md 'Spec first' does not name {'/system:spec' if sid == 'system' else '/component:spec'} (ADR-026)")
         if sid not in NO_FEATURE_SPECS and not (tdir / "docs" / "plan").is_dir():
             errs.append(f"{sid}: template has no docs/plan/ (ADR-024)")
         # ADR-026: specs live in docs/specs/ (project-owned) and are checked by the warn-only `specs` workflow
@@ -406,8 +450,8 @@ def check_contract(shapes: list[dict]) -> list[str]:
             if kf.is_file() and 'team: "{{ owner_team }}"' in kf.read_text():
                 errs.append(f"{sid}: {kf.relative_to(tdir)} uses owner_team as a label value; use owner_label")
         # 2a0. the GitOps repo owns every manifest (ADR-017): service templates ship an image, never Kubernetes YAML
-        if s["id"] != "gitops-app" and (tdir / "k8s").exists():
-            errs.append(f"{sid}: templates/{s['template']}/k8s must not exist; manifests are generated in the gitops-app repo (ADR-017)")
+        if s["id"] != "system" and (tdir / "k8s").exists():
+            errs.append(f"{sid}: templates/{s['template']}/k8s must not exist; manifests are generated in the system repo (ADR-017)")
         # 2a. CI must run on pushes to main, otherwise merged code is never built/pushed (found by the e2e test)
         ci = _template_file(tdir / ".github" / "workflows", "ci.yml")
         if ci is None:
@@ -418,8 +462,9 @@ def check_contract(shapes: list[dict]) -> list[str]:
                 errs.append(f"{sid}: ci.yml does not trigger on push to main")
         # 2a1. required checks (spec 054) must be real job names, or no pull request could ever merge
         if ci is not None:
+            names = _job_names(ci)
             for name in s.get("ci_checks") or []:
-                if f"name: {name}\n" not in ci.read_text():
+                if (name not in names) if names is not None else (f"name: {name}\n" not in ci.read_text()):
                     errs.append(f"{sid}: ci_checks entry '{name}' is not a job name in ci.yml")
         # 2b. pinned toolchains must agree (a mismatch broke bootstrap: devbox's pnpm cannot switch to a newer pinned one)
         if s["id"] == "web-nextjs":
@@ -431,6 +476,9 @@ def check_contract(shapes: list[dict]) -> list[str]:
         # 3. detection registration
         if f"templates/{s['template']}" not in detect:
             errs.append(f"{sid}: scripts/detect-shape.sh has no copier_src case for templates/{s['template']}")
+        for former in (s.get("formerly") or {}).get("copier_src") or []:   # spec 248: the former source prints the current id
+            if not re.search(rf"{re.escape(former)}\)\s+echo {re.escape(sid)};", detect):
+                errs.append(f"{sid}: scripts/detect-shape.sh has no case printing {sid} for the former source {former} (spec 248)")
         if "for s in" not in fixtures:  # fixtures iterate over every id in shapes.yml
             errs.append(f"{sid}: detection fixtures do not iterate the registry")
     return errs
@@ -476,7 +524,7 @@ def prd_rows() -> dict[str, tuple[str, str]]:
     rows = {}
     for line in section.splitlines():
         cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
-        if len(cells) >= 3 and re.fullmatch(r"[a-z]+(-[a-z]+)+", cells[0]):
+        if len(cells) >= 3 and re.fullmatch(r"[a-z]+(-[a-z]+)*", cells[0]):
             rows[cells[0]] = (cells[1].replace("`", "").split(" ")[0], cells[2])
     return rows
 
@@ -501,7 +549,7 @@ def main(argv: list[str]) -> int:
         return 2
     cmd, shapes = argv[0], load_all()
     if cmd == "ids":
-        print("\n".join(s["id"] for s in load()))
+        print("\n".join(s["id"] for s in shapes))
         return 0
     if cmd == "get":
         sid, field = argv[1], argv[2]

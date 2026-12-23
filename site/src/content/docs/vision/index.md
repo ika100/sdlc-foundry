@@ -15,7 +15,7 @@ You describe a [system](/sdlc-foundry/reference/glossary/#system) in a few sente
 2. **Scripts do the work, agents orchestrate.** Everything that can be code is a tested script (`cplat`) with a preview and a machine-readable result. Agents decide *what* to do. Outward-facing actions need your permission. Approving a [spec](/sdlc-foundry/reference/glossary/#spec) is that permission for its whole delivery (push, pull request, merge on green CI, deploy to dev). Everything else asks first (repository creation, promotion to prod, anything a spec does not cover) ([ADR-012](/sdlc-foundry/reference/adr/012/), [ADR-028](/sdlc-foundry/reference/adr/028/)).
 3. **Secure by default, checked before merge.** Non-root numeric users, read-only filesystems, dropped capabilities, SHA-pinned CI actions, scanned images with an SBOM, secrets created in the [cluster](/sdlc-foundry/reference/glossary/#cluster), policies evaluated in your pull request ([ADR-018](/sdlc-foundry/reference/adr/018/), [019](/sdlc-foundry/reference/adr/019/), [022](/sdlc-foundry/reference/adr/022/)).
 4. **Vendor-neutral where it counts.** OpenTelemetry for telemetry, [Gateway API](https://gateway-api.sigs.k8s.io/) for ingress, standard Kubernetes for everything, a contract in front of every [resource](/sdlc-foundry/reference/glossary/#resource) so the implementation can change without touching your services ([ADR-020](/sdlc-foundry/reference/adr/020/), [021](/sdlc-foundry/reference/adr/021/)).
-5. **Honest about limits.** The platform states what it does not do (see [client value](/sdlc-foundry/value/#honest-limits)) and measures what it claims.
+5. **Honest about limits.** The platform states what it does not do (see [client value](/sdlc-foundry/fit/#honest-limits)) and measures what it claims.
 6. **One path for humans, CI and agents.** `devbox run <recipe>` is the only way anything runs, so the three behave identically.
 
 ## What it is not
@@ -29,13 +29,14 @@ You describe a [system](/sdlc-foundry/reference/glossary/#system) in a few sente
 
 | Status | Item |
 |---|---|
-| Done (v1) | Shape registry, Python, Java, Go and Next.js templates, per-shape agents, GitOps repo with ApplicationSets and promotion |
-| Done (v2) | GitOps repo owns all manifests, Gateway API exposure, tested `cplat` CLI, native multi-arch builds, end-to-end test in CI, `doctor` and `status` |
-| Done (v2.1 and later) | Backups and point-in-time restore, cache, broker and bucket resources, a cluster repository for shared operators, TypeScript, Java library and .NET shapes, platform releases and fleet updates, per-environment autonomy, External Secrets, supply-chain hardening, Postgres and OpenTelemetry resources, Kyverno guard rails, report-issue feedback loop, designed web starter UI, open source |
+| Done (v1, May 2026) | Shape registry, Python, Java, Go and Next.js templates, per-shape agents, GitOps repo with ApplicationSets and promotion |
+| Done (v2, October 2026) | GitOps repo owns all manifests, Gateway API exposure, tested `cplat` CLI, native multi-arch builds, end-to-end test in CI, `doctor` and `status` |
+| Done (v2.1 to 4.x, October 2026) | External Secrets, supply-chain hardening, Postgres and OpenTelemetry resources, Kyverno guard rails, report-issue feedback loop, designed web starter UI, open source, fleet updates, one spec shipped across several repositories |
+| Done (5.x, October to December 2026) | the domain model of systems and components with `/system:ship`, the local console, backups and point-in-time restore, cache, broker and bucket resources, a cluster repository for shared operators, per-environment autonomy with an always-on engine, platform releases, the dispatcher that starts runs from a policy file, TypeScript, Java library and .NET shapes, GitHub Enterprise hosts, a roadmap view per repository |
 | Next | OpenTelemetry SDK for Go services, more shapes through the documented extension contract |
 | Later, if asked | Pooling for the Postgres resource, per-framework alert rules, additional UI stacks for observability |
 
-The roadmap is a direction, not a promise; priorities follow what real users report through [issues](https://github.com/ika100/sdlc-foundry/issues).
+The table reflects release 5.42.1 of 2026-12-18. The roadmap is a direction, not a promise; priorities follow what real users report through [issues](https://github.com/ika100/sdlc-foundry/issues).
 
 ## Where this came from
 

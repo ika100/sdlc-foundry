@@ -86,7 +86,7 @@ CI's `docker` job builds the static binary into `gcr.io/distroless/static-debian
 
 ## Deployment
 
-This repo ships **only a container image**. Kubernetes manifests, environment wiring (e.g. `API_URL`), replicas, resources and exposure belong to the system's `gitops-app` repo (platform ADR-017): register the component with `/component:add {{ project_name }}` in the system's repo (needs the GitHub topic `deployable-service`, set by `/component:new`), then `/instance:promote {{ project_name }} --to <env>`. Change how the service runs by editing its entry under `components:` in that repo's `system.yaml`; change the port, probe paths or user in the Dockerfile/app and update the entry to match.
+This repo ships **only a container image**. Kubernetes manifests, environment wiring (e.g. `API_URL`), replicas, resources and exposure belong to the system's `system` repo (platform ADR-017): register the component with `/component:add {{ project_name }}` in the system's repo (needs the GitHub topic `deployable-service`, set by `/component:new`), then `/instance:promote {{ project_name }} --to <env>`. Change how the service runs by editing its entry under `components:` in that repo's `system.yaml`; change the port, probe paths or user in the Dockerfile/app and update the entry to match.
 
 ## Where your additions go
 

@@ -22,7 +22,7 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 | `lint-fix` | `ruff check --fix` + `ruff format` |
 | `typecheck` | `mypy .` |
 | `quality` | `lint` then `typecheck` — the gate CI runs |
-| `audit` | `pip-audit` on `uv.lock` |
+| `audit` | `pip-audit` on `uv.lock`; ids accepted in `.trivyignore.yaml` (reason, expiry at most 30 days ahead) pass and are printed |
 | `secrets-scan` | `detect-secrets-hook` against `.secrets.baseline.json` |
 | `bandit` | `bandit -q` on `src/` and each workspace member's `src/`; fails when there is none |
 | `security` | `audit` + `secrets-scan` + `bandit` |
@@ -104,15 +104,17 @@ Whenever a `Dockerfile` exists, the CI workflow includes a `docker (build + push
 
 | Trigger | Tags pushed |
 |---|---|
-| PR | Build only — no push |
+| PR (same repository) | Both architectures pushed by digest, no tag; `image-record` is uploaded. Fork and Dependabot PRs build only |
 | Merge to `main` | `latest`, `sha-<40>`, `sha-<short>` |
 | Version tag `v1.2.3` | `1.2.3`, `1.2`, `1`, `latest`, `sha-<40>`, `sha-<short>` |
 
 Registry: `{{ docker_registry }}/{{ project_name }}`. Authentication via `GITHUB_TOKEN`.
 
+Main re-tags the PR's image when the trees match, and otherwise builds.
+
 ## Deployment
 
-This repo ships **only a container image**. Kubernetes manifests, environment wiring (e.g. `API_URL`), replicas, resources and exposure belong to the system's `gitops-app` repo (platform ADR-017): register the component with `/component:add {{ project_name }}` in the system's repo (needs the GitHub topic `deployable-service`, set by `/component:new`), then `/instance:promote {{ project_name }} --to <env>`. Change how the service runs by editing its entry under `components:` in that repo's `system.yaml`; change the port, probe paths or user in the Dockerfile/app and update the entry to match.
+This repo ships **only a container image**. Kubernetes manifests, environment wiring (e.g. `API_URL`), replicas, resources and exposure belong to the system's `system` repo (platform ADR-017): register the component with `/component:add {{ project_name }}` in the system's repo (needs the GitHub topic `deployable-service`, set by `/component:new`), then `/instance:promote {{ project_name }} --to <env>`. Change how the service runs by editing its entry under `components:` in that repo's `system.yaml`; change the port, probe paths or user in the Dockerfile/app and update the entry to match.
 
 ## Project notes
 

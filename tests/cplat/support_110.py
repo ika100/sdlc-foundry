@@ -14,7 +14,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-PLAN_SCRIPT = ROOT / "templates" / "gitops-app" / "scripts" / "plan.py"
+PLAN_SCRIPT = ROOT / "templates" / "system" / "scripts" / "plan.py"
 PLAN_ID = "003-todos"
 GITOPS_APP = "acme/shop-gitops"
 
@@ -23,7 +23,7 @@ spec_id: 003-todos
 title: Todos
 status: approved
 priority: P0
-shape: gitops-app
+shape: system
 ---
 
 ## Acceptance criteria
@@ -91,7 +91,7 @@ def mutated(change, **kw) -> list[dict]:
 
 
 def world(tmp_path: Path, text: str | None = None) -> Path:
-    """A gitops-app checkout: scripts/plan.py, docs/plan/003-todos.md and the product spec."""
+    """A system repo checkout: scripts/plan.py, docs/plan/003-todos.md and the product spec."""
     root = tmp_path / "shop-gitops"
     (root / "scripts").mkdir(parents=True)
     shutil.copy(PLAN_SCRIPT, root / "scripts" / "plan.py")

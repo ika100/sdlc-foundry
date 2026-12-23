@@ -82,7 +82,7 @@ def test_library_csharp_is_a_pair_and_a_lone_csharp_stays_a_service_ac_221_1(): 
 
 def test_component_new_renders_the_template_ac_221_2(tmp_path):  # AC-221.2
     rc = cplat.main(["component", "new", "shared-utils", "Shared", "utils", "--type", "library", "--lang", "csharp",
-                     "--no-github", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
+                     "--no-github", "--system", "acme/x-gitops", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
     assert rc == 0
     repo = tmp_path / "shared-utils"
     assert re.search(r"^_src_path: .*templates/library-dotnet$", (repo / ".copier-answers.yml").read_text(), re.M)
@@ -133,7 +133,7 @@ def test_the_render_has_the_canonical_recipes_and_no_image_ac_221_3(default):  #
     assert "devbox run security" in r["ci"]
     assert r["publish"] == 'bash scripts/publish.sh "$@"'
     assert not (default / "Dockerfile").exists() and not (default / ".dockerignore").exists()
-    assert (default / "scripts" / "gate.sh").read_bytes() == (ROOT / "templates" / "gitops-app" / "scripts" / "gate.sh").read_bytes()
+    assert (default / "scripts" / "gate.sh").read_bytes() == (ROOT / "templates" / "system" / "scripts" / "gate.sh").read_bytes()
     assert (default / "scripts" / "deps.sh").read_bytes() == (SERVICE / "scripts" / "deps.sh").read_bytes()
     assert (default / ".editorconfig").read_bytes() == (SERVICE / ".editorconfig").read_bytes()
     tests = list((default / "tests").rglob("*Tests.cs"))
@@ -406,9 +406,9 @@ def test_the_platform_tooling_knows_the_shape_ac_221_10():  # AC-221.10
     assert buildtests.TEST_FAST[SHAPE] == buildtests.TEST_FAST["service-dotnet"]
     assert comprelease.next_dev("v1.2.3", SHAPE, Path("/nonexistent")) is None   # the version comes from the tag
     for rel in ("scripts/bump_template_pins.py", "scripts/sync-template-copies.py", "scripts/template-lint.py",
-                "scripts/ci-local.sh", "templates/gitops-app/scripts/plan.py", ".github/dependabot.yml"):
+                "scripts/ci-local.sh", "templates/system/scripts/plan.py", ".github/dependabot.yml"):
         assert SHAPE in (ROOT / rel).read_text(), rel
-    for rel in ("templates/gitops-app/scripts/render.py", "templates/cluster-gitops/scripts/system_render.py"):
+    for rel in ("templates/system/scripts/render.py", "templates/cluster-gitops/scripts/system_render.py"):
         assert '("library", "csharp")' in (ROOT / rel).read_text(), rel
 
 

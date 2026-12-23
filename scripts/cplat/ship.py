@@ -220,6 +220,8 @@ def describe(st: dict, repo: Path | None = None, next: bool = True, answers: boo
         lines.append(row)
     if st.get("fix_rounds"):
         lines.append(f"  CI fix rounds: {st['fix_rounds']}")
+    if (st.get("land_replan") or {}).get("state"):      # spec 266
+        lines.append(f"  land re-plan: {st['land_replan']['state']} ({', '.join(st['land_replan'].get('paths') or [])})")
     if st.get("headless") and os.environ.get("CPLAT_HEADLESS") != "1":   # a session of the run itself never hands off (#757)
         lines.append(f"  run process: pid {st['headless'].get('pid')}, log {st['headless'].get('log')}")
     if answers and st.get("answers"):
@@ -239,7 +241,7 @@ def product_link(product: Path) -> dict:
     import appship_state
     pst = appship_state.load_state(product)
     if not pst:
-        raise PlatformError(f"no product ship run in {product}", hint="start it in the gitops-app repo: /system:ship <spec>")
+        raise PlatformError(f"no product ship run in {product}", hint="start it in the system repo: /system:ship <spec>")
     link = {"dir": str(product), "run_id": pst.get("run_id"), "context": pst.get("context")}
     if pst.get("joint"):                       # spec 144: the system ship lands dev in one PR
         link.update(joint=True, spec=pst.get("spec"))
@@ -385,7 +387,7 @@ def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, pro
     if refusal:
         raise PlatformError(refusal[0], hint=refusal[1])
     if shape != "platform" and not _app_mode(repo) and missing_gitops_token(repo):
-        raise PlatformError("this repo is linked to a gitops-app, but the secret GITOPS_TOKEN is not set: dev would never "
+        raise PlatformError("this repo is linked to a system repo, but the secret GITOPS_TOKEN is not set: dev would never "
                             "be pinned (spec 077)", hint=GITOPS_TOKEN_FIX.format(slug=service_slug(repo)))
     merged = merged_run(repo, sp.id) if sp.status == "done" else None
     if merged:
@@ -466,7 +468,7 @@ def on_branch(repo: Path, branch: str) -> str:
     return f"branch: {how} {branch}"
 
 
-GITOPS_TOKEN_FIX = ("create a fine-grained token with Contents read and write on the gitops-app repo, then: "
+GITOPS_TOKEN_FIX = ("create a fine-grained token with Contents read and write on the system repo, then: "
                     "gh secret set GITOPS_TOKEN -R {slug}")
 
 
@@ -488,7 +490,7 @@ def secret_names(repo: Path) -> set[str] | None:
 
 def _app_mode(repo: Path) -> bool:
     import doctor_app
-    return bool(gitops_apps(repo)) and doctor_app.app_mode(repo)
+    return bool(deploy_targets(repo)) and doctor_app.app_mode(repo)
 
 
 def _app_refusal(repo: Path) -> tuple[str, str] | None:
@@ -503,7 +505,7 @@ def _app_refusal(repo: Path) -> tuple[str, str] | None:
 def missing_gitops_token(repo: Path) -> bool:
     """True only when the repo is linked, its secrets could be read, and neither the repo nor its organization has a
     GITOPS_TOKEN for it (unknown → False)."""
-    if not gitops_apps(repo):
+    if not deploy_targets(repo):
         return False
     names = secret_names(repo)
     return names is not None and "GITOPS_TOKEN" not in names
@@ -513,8 +515,10 @@ def set_phase(repo: Path, phase: str) -> dict:
     if phase not in PHASES:
         raise PlatformError(f"unknown phase '{phase}'", hint="one of " + ", ".join(PHASES))
     st = require_state(repo)
+    import spec_land_join
+    spec_land_join.guard(repo, st["spec"])           # spec 254: the spec changed while landing
     if st.get("phase") != phase:
-        st.pop("resumed_from", None)           # #856: the run moved on from where the escalation stopped it
+        st.pop("resumed_from", None)          # #856: the run moved on from where the escalation stopped it
     st["phase"] = phase
     save_state(repo, st)
     if phase == "build":
@@ -818,6 +822,9 @@ def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False) -> d
     cur = run(["git", "symbolic-ref", "--short", "HEAD"], cwd=repo).stdout.strip()
     if cur != branch:
         raise PlatformError(f"on '{cur}', expected the feature branch '{branch}'", hint=f"git switch {branch}")
+    import spec_land_join
+    for line in spec_land_join.join(repo, st["spec"]):       # spec 254: nothing is pushed before the spec PR landed
+        say(line)
     if not body_file.is_file():
         raise PlatformError(f"{body_file} does not exist", hint="write the PR body first (the /component:build Phase 7 template)")
     title = caller_title(title)
@@ -899,7 +906,7 @@ def _built_block(repo: Path, st: dict, body: str, body_file: Path) -> str:
     try:
         import runs_built
         rec = runs_built.find(runs.current_run(repo)) or {}
-        section = runs_built.pr_section(repo, st["spec"]) if rec.get("approved_test_diffs") else None   # only a recorded change of an approved test needs the PR to say so
+        section = runs_built.pr_section(repo, st["spec"]) if rec.get("approved_test_diffs") or rec.get("land_replans") else None   # a recorded test change or land re-plan needs the PR to say so
         if section:
             new = runs_built.apply(body, section)
             if new != body:
@@ -1230,6 +1237,22 @@ class CheckWatch:
                 if older:
                     c = ran[(older[0], c["name"])]
                     self.fill.setdefault(r, set()).add(run_of(c))
+                elif "${{" in c["name"]:
+                    # #1593: a skipped matrix job is reported once under its unexpanded name; the expanded checks
+                    # (`tests (shard 2/4)`) of the older run stand in for it, the red ones included.
+                    head, _, tail = c["name"].partition("${{")
+                    tail = tail.partition("}}")[2]
+                    for o in sorted((o for o in by_wf[wf] if o < int(r[1]) and not cancelled.get(o)), reverse=True):
+                        found = [x for (rid, n), x in ran.items()
+                                 if rid == o and n.startswith(head) and n.endswith(tail) and "${{" not in n]
+                        if found:
+                            for x in found:
+                                self.fill.setdefault(r, set()).add(run_of(x))
+                                out.append(x)
+                            break
+                    else:
+                        out.append(c)
+                    continue
             if r and cancelled.get(int(r[1])):
                 self.lone_cancelled.add(r)
             out.append(c)
@@ -1823,8 +1846,33 @@ def land(repo: Path, timeout: float, interval: float, queue_timeout: float = QUE
         import land_merge
         with land_merge.lock(repo, pr, slug, who, timeout, min(interval, 5)) if whole else contextlib.nullcontext() as hold:
             return _land(repo, st, pr, timeout, interval, queue_timeout, (slug, who, whole), hold)
+    except land_merge.Unresolvable as e:    # spec 266: a conflict that names paths goes back to the build (before Conflict: its base)
+        if not e.paths:
+            raise PlatformError(str(e), hint=CONFLICT_HINT) from e
+        import land_replan
+        try:
+            line = land_replan.back_to_build(repo, load_state(repo) or st, pr, list(e.paths))
+        except land_replan.LandStop as stop:
+            raise LandStopped(stop.reason) from e
+        raise BackToBuild([line]) from e
     except merge_lock.Conflict as e:        # spec 171: only a conflict that is not a generated file's reaches here
         raise PlatformError(str(e), hint=CONFLICT_HINT) from e
+
+
+class BackToBuild(Exception):
+    """`ship land` sent the PR back to the build (spec 266): the lines to print, exit code 3."""
+
+    def __init__(self, lines: list[str]):
+        super().__init__("\n".join(lines))
+        self.lines = lines
+
+
+class LandStopped(Exception):
+    """`ship land` stopped after one land re-plan (spec 266); already escalated: `STOPPED: <reason>`, exit 1."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
 
 
 CONFLICT_HINT = "merge conflicts with main: rebase is a human decision; cplat component ship escalate 'merge failed'"
@@ -1856,6 +1904,9 @@ def push_ahead(repo: Path, st: dict, pr: str, watch: CheckWatch) -> str | None:
     cur = run(["git", "symbolic-ref", "--short", "-q", "HEAD"], cwd=repo, check=False).stdout.strip()
     reason = "" if cur == branch else f"the checkout is on {cur or 'no branch'}, not on {branch}"
     if not reason:
+        import spec_land_join
+        for line in spec_land_join.join(repo, st["spec"]):    # spec 254: nothing is pushed before the spec PR landed
+            say(line)
         run_ci(repo, {"PR_TITLE": title, "PR_BODY": meta.get("body") or "",
                       "PR_LABELS": ",".join(lb.get("name", "") for lb in meta.get("labels") or [] if isinstance(lb, dict))})
         try:
@@ -1984,8 +2035,8 @@ def _merge_locked(repo: Path, st: dict, pr: str, watch: CheckWatch, lines: list[
     try:
         settled = land_merge.settle(repo, pr, watch, timeout, interval, rounds, run, before_merge=before_merge,
                                    mode=land_merge.CATCH_UP, hold=hold)
-    except land_merge.Unresolvable as e:
-        raise PlatformError(str(e), hint=CONFLICT_HINT) from e
+    except land_merge.Unresolvable:      # spec 266: `land()` decides between back to build and the human stop
+        raise
     except land_merge.MergeRefused:
         raise
     except land_merge.MergeFailed as e:
@@ -2196,6 +2247,20 @@ def gitops_apps(repo: Path) -> list[str]:
     return re.findall(r"^\s*-\s*([^\s#]+/[^\s#]+)", f.read_text(), re.M) if f.is_file() else []
 
 
+def deploy_targets(repo: Path, shape: str | None = None) -> list[str]:
+    """Spec 248: the system repos a push of `repo` is deployed to. `.platform-app.yml` says which system the component belongs to;
+    the shape says whether it deploys: a non-deployable shape (a library) has no target. An unresolvable shape keeps its links."""
+    import shapecmd
+    try:
+        shape = shape or shapecmd.resolve(repo)
+        entry = core.registry.get(shape) if shape else None
+    except Exception:  # noqa: BLE001  (an unreadable or unknown shape keeps the links)
+        entry = None
+    if entry is not None and entry["library"]:
+        return []
+    return gitops_apps(repo)
+
+
 def service_name(repo: Path) -> str:
     url = run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).stdout.strip()
     found = core.parse_remote(url)             # any GitHub host (#1358)
@@ -2224,10 +2289,10 @@ def _smoke_state(repo: Path, st: dict, result: smoke.SmokeResult, row: str, file
 
 def _smoke_finish(repo: Path, st: dict, result: smoke.SmokeResult, lines: list[str], apps: list[str] | None = None,
                   svc: str | None = None, context: str | None = None, interval: float = 20) -> tuple[bool, list[str]]:
-    """Record the smoke result, then end the deploy: after green or not run staging is promoted when the gitops-app asks for it
+    """Record the smoke result, then end the deploy: after green or not run staging is promoted when the system repo asks for it
     (spec 093) and the run is done; escalated (cause code) when red."""
-    lines = [*lines, *result.lines()]
-    if result.outcome == "not-run":
+    lines = [*lines, *([] if result.skip and result.lines()[0] in lines else result.lines())]
+    if result.outcome == "not-run" and not result.skip:
         lines.append("NOT VERIFIED: the deploy was not checked by smoke tests, so nothing is promoted to staging")
     if result.outcome == "not-run" or result.ok:
         _smoke_state(repo, st, result, result.row(), None)
@@ -2282,6 +2347,10 @@ def _smoke_not_run(repo: Path, st: dict, reason: str, lines: list[str], apps: li
 def _smoke_step(repo: Path, st: dict, apps: list[str], svc: str, lines: list[str], base_url: str | None,
                 context: str | None = None, interval: float = 20) -> tuple[bool, list[str]]:
     url, why = (base_url, None) if base_url else smoke.dev_url(repo, apps, svc)
+    if not url and smoke.is_skip(why):
+        sp = _smoke_spec(repo, st)
+        return _smoke_finish(repo, st, smoke.skipped("dev", why or "", sp.smoke_acs() if sp else []), [*lines, why or ""],
+                             apps, svc, context, interval)
     if not url:
         return _smoke_not_run(repo, st, why or "no dev URL", lines, apps, svc, context, interval)
     digest = cluster.running_digest(context, dev_namespace(repo, apps, svc), svc) if context else None
@@ -2300,7 +2369,7 @@ def _smoke_step(repo: Path, st: dict, apps: list[str], svc: str, lines: list[str
 
 
 def dev_namespace(repo: Path, apps: list[str], svc: str) -> str:
-    """The namespace dev runs in: `<gitops-app dir>-dev` of the app that lists the service (fallback `<service>-dev`)."""
+    """The namespace dev runs in: `<system repo dir>-dev` of the app that lists the service (fallback `<service>-dev`)."""
     try:
         me = service_slug(repo)
         for slug in apps:
@@ -2318,7 +2387,7 @@ def dev_namespace(repo: Path, apps: list[str], svc: str) -> str:
 
 def deploy(repo: Path, timeout: float, interval: float, context: str | None,
            queue_timeout: float = QUEUE_TIMEOUT, base_url: str | None = None) -> tuple[bool, list[str]]:
-    """Wait for each gitops-app's pin PR for the merge commit (spec 062) to merge, watching the service's main CI and
+    """Wait for each system repo's pin PR for the merge commit (spec 062) to merge, watching the service's main CI and
     the pin-dev run so a red or missing one fails at once (spec 077); then for Argo to run that build; then merge the
     after-release gitops PRs and wait for every app they name (spec 076)."""
     import shapecmd
@@ -2333,7 +2402,7 @@ def deploy(repo: Path, timeout: float, interval: float, context: str | None,
         return _done(repo, st, ["not deployable (platform): nothing to deploy", "Smoke (dev): not deployable",
                                 "Promotion (staging): not deployable"])
     context = context or (st.get("product") or {}).get("context")
-    context = smoke.env_context_for(repo, gitops_apps(repo), service_name(repo), "dev", context) or context  # spec 201
+    context = smoke.env_context_for(repo, deploy_targets(repo), service_name(repo), "dev", context) or context  # spec 201
     if not context and (recorded := (st.get("context") or {}).get("name")):
         context = recorded
         say(f"kube context: {context} (recorded at the hand-off)")
@@ -2346,10 +2415,10 @@ def deploy(repo: Path, timeout: float, interval: float, context: str | None,
         return True, ["already done"]
     if not shapecmd.route(repo)["deployable"]:
         return _smoke_not_run(repo, st, "not deployable (library)", ["not deployable (library): nothing to deploy"])
-    apps = gitops_apps(repo)
+    apps = deploy_targets(repo)
     if not apps:
-        return _smoke_not_run(repo, st, "the repo is not linked to a gitops-app",
-                              ["no .platform-app.yml: this repo is not linked to a gitops-app, so dev is not pinned "
+        return _smoke_not_run(repo, st, "the repo is not linked to a system repo",
+                              ["no .platform-app.yml: this repo is not linked to a system repo, so dev is not pinned "
                                "automatically; compose it with /component:add and link it (spec 062)"])
     if (st.get("product") or {}).get("joint"):  # spec 144: the system ship pins, lands and smokes dev
         import appship_joint
@@ -2412,7 +2481,7 @@ def deploy(repo: Path, timeout: float, interval: float, context: str | None,
         if now() - begin > timeout:
             raise PlatformError(f"no merged pin PR {branch} after {int(timeout)}s in: {', '.join(pending)}",
                                 hint="check the service's CI on main (docker-publish, pin-dev: is GITOPS_TOKEN set?) "
-                                     "and the gitops-app's pin-dev workflow")
+                                     "and the system repo's pin-dev workflow")
         sleep(interval)
     images = {f"sha-{sha}", f"sha-{short}"}
     if context:
@@ -2479,7 +2548,7 @@ def newer_green(repo: Path, st: dict, sha: str, limit: int = 10) -> str | None:
 
 
 def pin_run(repo: Path, app: str, svc: str, sha: str) -> str | None:
-    """The gitops-app's pin-dev run for this build, found by its run name (`pin-dev <service> <tag>`, spec 077)."""
+    """The system repo's pin-dev run for this build, found by its run name (`pin-dev <service> <tag>`, spec 077)."""
     out = gh(["run", "list", "-R", app, "--workflow", "pin-dev", "--limit", "30", "--json", "databaseId,displayTitle"],
              cwd=repo, check=False)
     try:
@@ -2557,7 +2626,7 @@ def _healthy(context: str, want: dict[str, dict], timeout: float, interval: floa
         health = argo_health(context, app, timeout, interval, **need)
         lines.append(f"Argo CD {app}: {health}")
         if health != "Synced/Healthy":
-            raise PlatformError(f"{app} is {health}", hint=f"/system:status --context {context} in the gitops-app repo; escalate")
+            raise PlatformError(f"{app} is {health}", hint=f"/system:status --context {context} in the system repo; escalate")
     return lines
 
 
@@ -2586,6 +2655,9 @@ def argo_health(context: str, app: str, timeout: float, interval: float, images:
         if p.returncode == 0:
             s = json.loads(p.stdout).get("status", {})
             have = s.get("summary", {}).get("images") or (workload_images(context, s) if images else [])
+            if images:
+                have = [*have, *cronjob_images(context, s)]     # spec 258: the pin in a CronJob's pod template
+            health = envwait.effective_health(s)
             rev = s.get("sync", {}).get("revision", "")
             if images and not any(img.rsplit(":", 1)[-1] in images for img in have):
                 state = f"waiting for {sorted(images)[0][:11]}… (runs {', '.join(have) or 'nothing'})"
@@ -2598,8 +2670,8 @@ def argo_health(context: str, app: str, timeout: float, interval: float, images:
                     return f"{errors[0]['type']}: {errors[0].get('message', '')}".strip()
                 if op.get("phase") in {"Failed", "Error"}:
                     return f"sync {op['phase']}: {op.get('message', '')}".strip()
-                state = f"{s.get('sync', {}).get('status', '?')}/{s.get('health', {}).get('status', '?')}"
-                if state == "Synced/Healthy" or s.get("health", {}).get("status") == "Degraded":
+                state = f"{s.get('sync', {}).get('status', '?')}/{health}"
+                if state == "Synced/Healthy" or health == "Degraded":
                     return state
             stuck = pods(s, lambda img: img.rsplit("@", 1)[0].rsplit(":", 1)[-1] in images) if images else None
             if stuck:
@@ -2635,6 +2707,19 @@ def workload_images(context: str, status: dict, depth: int = 1) -> list[str]:
         else:
             continue
         out += [i for i in found if i not in out]
+    return out
+
+
+def cronjob_images(context: str, status: dict) -> list[str]:
+    """Spec 258: the container images in the pod template of each CronJob an Argo CD app manages (none: no kubectl call)."""
+    out: list[str] = []
+    for res in status.get("resources") or []:
+        if res.get("kind") != "CronJob" or res.get("group") != "batch" or not res.get("name"):
+            continue
+        ns = res.get("namespace")
+        p = run(["kubectl", "--context", context, *(["-n", ns] if ns else []), "get", "cronjob", res["name"], "-o",
+                 "jsonpath={.spec.jobTemplate.spec.template.spec.containers[*].image}"], check=False)
+        out += [i for i in (p.stdout.split() if p.returncode == 0 else []) if i not in out]
     return out
 
 
@@ -2927,7 +3012,15 @@ def start_plain(repo: Path, ns: argparse.Namespace) -> int:
     return 0
 
 
+def _stopped(repo: Path, e) -> int:
+    """Spec 254: the spec PR did not land or the spec changed: escalate, print the `STOPPED:` line, exit 1."""
+    escalate(repo, e.reason, "decision")
+    print(f"STOPPED: {e.reason}")
+    return 1
+
+
 def main(argv: list[str]) -> int:
+    import spec_land_join
     ap = argparse.ArgumentParser(prog="cplat component ship", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default=".")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -2944,7 +3037,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("--answer", default=None, help="with --detach: the answer the headless session gets to the escalated question")
     p.add_argument("--context", default=None, help="with --detach: the kube context the headless run's deploy uses (spec 203)")
     p.add_argument("--system-dir", default=os.environ.get("CPLAT_SYSTEM_DIR") or None,
-                   help="the gitops-app clone of the system ship this run belongs to (/system:ship only, spec 097; "
+                   help="the system repo clone of the system ship this run belongs to (/system:ship only, spec 097; "
                         "default $CPLAT_SYSTEM_DIR, which the system ship sets for the repo's session, spec 155)")
     p.add_argument("--budget", action="append", default=[], metavar="KEY=VALUE",
                    help="replace a limit of the run's budget: minutes, invocations, reruns, cost (a number or off; spec 102)")
@@ -2976,7 +3069,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("--interval", type=float, default=20)
     p.add_argument("--queue-timeout", type=float, default=QUEUE_TIMEOUT)
     p.add_argument("--context", help="kube context: also wait for Argo CD to report <service>-dev Synced/Healthy")
-    p.add_argument("--base-url", default=None, help="run the smoke tests against this URL instead of the gitops-app's dev URL")
+    p.add_argument("--base-url", default=None, help="run the smoke tests against this URL instead of the system repo's dev URL")
     p = sub.add_parser("wait", help="block until the ship run of a clone reaches a phase or ends (spec 143)")
     p.add_argument("--repo", dest="wait_repo", default=None, help="the clone whose ship run to wait for (default: this one)")
     p.add_argument("--phase", choices=PHASES, default=None, help="this phase or a later one (default: done)")
@@ -3059,12 +3152,18 @@ def main(argv: list[str]) -> int:
                 print("\n".join(ship_report.lines(ship_report.data(repo, st))))
         return 0
     if ns.cmd == "phase":
-        print(describe(set_phase(repo, ns.phase), repo))
+        try:
+            print(describe(set_phase(repo, ns.phase), repo))
+        except spec_land_join.Stopped as e:
+            return _stopped(repo, e)
         return 0
     if ns.cmd == "pr":
         import waits
-        with waits.running("cplat component ship pr", repo):    # #1347: its local CI runs for minutes; the Stop hook sees it
-            st = open_pr(repo, ns.title, core.stage_pr_body(repo, ns.body_file), ns.no_spec)
+        try:
+            with waits.running("cplat component ship pr", repo):    # #1347: its local CI runs for minutes; the Stop hook sees it
+                st = open_pr(repo, ns.title, core.stage_pr_body(repo, ns.body_file), ns.no_spec)
+        except spec_land_join.Stopped as e:
+            return _stopped(repo, e)
         print(f"PR: {st['pr']}\n{describe(st)}")
         return 0
     if ns.cmd == "gitops" and ns.gcmd == "prepare":
@@ -3079,8 +3178,17 @@ def main(argv: list[str]) -> int:
         return codescan_land.reopen_command(ns.slug, ns.number, ns.run, repo)
     if ns.cmd == "land":
         import waits
-        with waits.running("cplat component ship land", repo):    # spec 171: the Stop hook sees the wait
-            ok, lines = land(repo, ns.timeout, ns.interval, ns.queue_timeout)
+        try:
+            with waits.running("cplat component ship land", repo):    # spec 171: the Stop hook sees the wait
+                ok, lines = land(repo, ns.timeout, ns.interval, ns.queue_timeout)
+        except spec_land_join.Stopped as e:
+            return _stopped(repo, e)
+        except BackToBuild as e:
+            print("\n".join(e.lines))
+            return 3
+        except LandStopped as e:
+            print(f"STOPPED: {e.reason}")
+            return 1
         print("\n".join(lines))
         return 0 if ok else 1
     if ns.cmd == "deploy":

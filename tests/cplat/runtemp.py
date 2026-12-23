@@ -14,6 +14,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import signal
 import stat
@@ -27,7 +28,7 @@ from pathlib import Path
 import pytest
 from _pytest.tmpdir import get_user
 
-ENV_NAMES = ("UV_CACHE_DIR", "PYTEST_DEBUG_TEMPROOT")
+ENV_NAMES = ("UV_CACHE_DIR", "PYTEST_DEBUG_TEMPROOT", "PATH")
 OK_STATUSES = (0, 5)   # OK, no tests collected
 KEEP_FAILING_RUNS = 3
 WHEEL_BOUND = 2 * 1024**3   # bytes; a test wheel cache over it is emptied at the next run start
@@ -237,8 +238,66 @@ def _hold() -> None:
         tick.wait(0.02)
 
 
+SHIM_DIR = ".cplat-runtemp"   # inside the run's uv cache: shims, seed lock and the seeded marker (spec 268)
+
+
+def _shim_text(cache: Path, tag: str, real: str) -> str:
+    q = shlex.quote
+    marker = q(str(cache / SHIM_DIR / "seeded"))
+    return ("#!/bin/sh\n"
+            f"# runtemp (spec 268): seed this run's uv cache on the first uv start, then run the real {Path(real).name}\n"
+            f'[ "${{UV_CACHE_DIR:-}}" = {q(str(cache))} ] && [ ! -e {marker} ] && '
+            f"{q(sys.executable)} -I {q(os.path.abspath(__file__))} --seed {q(str(cache))} {q(tag)}\n"
+            f'exec {q(real)} "$@"\n')
+
+
+def _write_shims(cache: Path, tag: str) -> str | None:
+    """Write the uv and uvx shims into the run's uv cache. Returns the shim directory, or None when no real tool was found."""
+    parts = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p and not p.rstrip("/").endswith(f"{SHIM_DIR}/bin")]
+    search = os.pathsep.join(parts)
+    shims = cache / SHIM_DIR / "bin"
+    wrote = False
+    for tool in ("uv", "uvx"):
+        real = shutil.which(tool, path=search)
+        if not real:
+            continue
+        try:
+            shims.mkdir(parents=True, exist_ok=True)
+            tmp = shims / f".{tool}.{os.getpid()}"
+            tmp.write_text(_shim_text(cache, tag, real))
+            tmp.chmod(0o755)
+            os.rename(tmp, shims / tool)
+            wrote = True
+        except OSError:
+            continue
+    return str(shims) if wrote else None
+
+
+def _seed_once(cache: Path, tag: str) -> None:
+    """`--seed`: seed the run's uv cache once, under a blocking lock, and mark it done even when seeding failed."""
+    folder = cache / SHIM_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    fd = os.open(folder / "seed.lock", os.O_RDWR | os.O_CREAT)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        if not (folder / "seeded").exists():
+            try:
+                _seed(cache, tag)
+            finally:
+                (folder / "seeded").write_text("")
+    finally:
+        os.close(fd)
+
+
 def _main(argv: list[str]) -> None:
-    """The detached remover: `--remove <path>` flows the path's uv cache back, then deletes it; `--empty <paths>` deletes."""
+    """The detached remover: `--remove <path>` flows the path's uv cache back, then deletes it; `--empty <paths>` deletes.
+    `--seed <cache> <tag>` (the uv shim) seeds a run's uv cache once."""
+    if argv[:1] == ["--seed"] and len(argv) == 3:
+        try:
+            _seed_once(Path(argv[1]), argv[2])
+        except BaseException:   # noqa: BLE001 - never raises
+            pass
+        return
     try:
         try:
             os.nice(10)
@@ -356,15 +415,22 @@ class RunTemp:
             values = {"UV_CACHE_DIR": str(base / "uv-cache"), "PYTEST_DEBUG_TEMPROOT": str(base / "temproot")}
         else:
             self.run = self._create_run(_temp_root())
-            _seed(self.run / "uv-cache", self.run.name.removeprefix("cplat-run-"))
             config.option.basetemp = self.run / "tmp"
             values = {"UV_CACHE_DIR": str(self.run / "uv-cache"), "PYTEST_DEBUG_TEMPROOT": str(self.run / "temproot")}
+            self._shims(self.run / "uv-cache", self.run.name.removeprefix("cplat-run-"), values)
         self.earlier = {name: os.environ.get(name) for name in ENV_NAMES}
         os.environ.update(values)
         self.values = values
         if signal.getsignal(signal.SIGTERM) is signal.SIG_DFL:
             self.earlier_sigterm = signal.SIG_DFL
             signal.signal(signal.SIGTERM, self._on_sigterm)
+
+    @staticmethod
+    def _shims(cache: Path, tag: str, values: dict[str, str]) -> None:
+        """Write the uv shims and put their directory first on PATH (in `values`) when one was written."""
+        shims = _write_shims(cache, tag)
+        if shims:
+            values["PATH"] = shims + os.pathsep + os.environ.get("PATH", "")
 
     @staticmethod
     def _on_sigterm(signum, frame):
@@ -549,7 +615,12 @@ class _Controller:
         if self.state.explicit is not None:   # pytest empties the given basetemp when it creates it, so make it first
             session.config._tmp_path_factory.getbasetemp()
             (self.state.explicit / "temproot").mkdir(exist_ok=True)
-            _seed(self.state.explicit / "uv-cache", f"{os.getpid()}-{secrets.token_hex(3)}")
+            (self.state.explicit / "uv-cache").mkdir(exist_ok=True)
+            values: dict[str, str] = {}
+            self.state._shims(self.state.explicit / "uv-cache", f"{os.getpid()}-{secrets.token_hex(3)}", values)
+            if "PATH" in values:   # after start() took `earlier`, so finish() restores PATH
+                os.environ["PATH"] = values["PATH"]
+                self.state.values["PATH"] = values["PATH"]
 
     def pytest_runtest_logreport(self, report):
         if report.failed and report.nodeid not in self.state.failed:

@@ -15,6 +15,7 @@ MARKERS = {"fake_prelude", "with_prelude"}
 # "file::function" -> why that executable cannot take the delay
 ALLOWED = {
     "test_sync_template_copies.py::test_rewrite_keeps_executable_bit_of_existing_copy": "a script copy whose mode is under test, never run as a fake program",
+    "runtemp.py::_write_shims": "the run's real uv shim (spec 268), not a fake: a delay would slow every uv start of every run",
     "test_e2e_probes_323.py::test_the_lint_rejects_a_literal_double_dollar_323": "a shell file the lint reads as text, never run as a program",
     "test_e2e_probes_323.py::test_the_lint_rejects_a_double_dollar_in_a_quoted_heredoc_323": "a shell file the lint reads as text, never run as a program",
 }

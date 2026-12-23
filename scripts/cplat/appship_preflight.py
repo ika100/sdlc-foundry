@@ -78,7 +78,7 @@ def consumers(gitops: Path, plan: list[dict], owner: str) -> set[str]:
     private_py: dict[str, bool] = {}
     out: set[str] = set()
     for r in plan:
-        if shapes[r["id"]] == "gitops-app":
+        if shapes[r["id"]] == "system":
             continue
         for dep in r.get("depends_on") or []:
             shape = shapes.get(dep, "")
@@ -97,7 +97,7 @@ def consumers(gitops: Path, plan: list[dict], owner: str) -> set[str]:
 def problems(gitops: Path, spec_id: str) -> list[str]:
     """One line per problem with its fix, for every repo of the plan that is still to ship; [] when all is set."""
     import appship_sched
-    plan = [r for r in state.plan_repos(gitops, spec_id) if r.get("shape") != "gitops-app" and not r.get("done")]
+    plan = [r for r in state.plan_repos(gitops, spec_id) if r.get("shape") != "system" and not r.get("done")]
     if not plan:
         return []
     owner = state.slug(gitops).split("/")[0]

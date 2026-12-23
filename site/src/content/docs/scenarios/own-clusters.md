@@ -13,7 +13,7 @@ Create the cluster repo once:
 /cluster:new home --server https://192.168.1.20:6443 --operators cloudnative-pg,external-secrets
 ```
 
-Give its CI read access to the system repos (`gh secret set SYSTEMS_TOKEN -R acme/home`, a fine-grained token with Contents: read), then bootstrap the cluster once from the new repo:
+Give its CI read access to the [system repos](/sdlc-foundry/reference/glossary/#system-repo) (`gh secret set SYSTEMS_TOKEN -R acme/home`, a fine-grained token with Contents: read), then bootstrap the cluster once from the new repo:
 
 <!-- sample: manual: bootstraps a real cluster with a read-only token -->
 ```bash

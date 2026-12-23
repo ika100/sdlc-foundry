@@ -27,4 +27,4 @@ A service repository that contains code and an image build, a GitOps repository 
 
 ## If something looks wrong
 
-`/platform:doctor` first; then see [Troubleshooting](/sdlc-foundry/guides/adopting/#troubleshooting); then `/issue:report`.
+`/platform:doctor` first; then see [Troubleshooting](/sdlc-foundry/guides/troubleshooting/); then `/issue:report`.

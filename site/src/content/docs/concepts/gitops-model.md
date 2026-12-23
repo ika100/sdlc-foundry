@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-A [system](/sdlc-foundry/reference/glossary/#system) has one **GitOps repository** ([shape](/sdlc-foundry/reference/glossary/#shape) `gitops-app`). It contains, per system, one file, `applications/<system>/system.yaml`, which holds:
+A [system](/sdlc-foundry/reference/glossary/#system) has one **GitOps repository** ([shape](/sdlc-foundry/reference/glossary/#shape) `system`). It contains, per system, one file, `applications/<system>/system.yaml`, which holds:
 
 - the [environments](/sdlc-foundry/reference/glossary/#environment) (host, policy, observability, promotion),
 - the [components](/sdlc-foundry/reference/glossary/#component) and how each runs (image, port, probes, env, secrets, `uses`, `instances`),

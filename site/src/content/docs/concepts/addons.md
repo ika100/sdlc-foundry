@@ -19,7 +19,7 @@ Observability is not a resource: it is switched on per [environment](/sdlc-found
 
 A Spring Boot component generated with `--data needs_database=true` is already wired to these variables (JPA, Flyway, Testcontainers tests, `devbox run db-up` for local development).
 
-With observability on, firing alerts become issues. A scheduled poll runs every 15 minutes on the gitops-app repo's self-hosted runner. It evaluates rules declared under the environment's `observability` in `system.yaml` (plus a built-in `ServiceDown`) and files one `[auto] [alert]` issue per alert in the owning component's repository, falling back to the gitops-app. A repeat comments on the existing issue, and a resolved alert is commented on (and closed if nobody triaged it). Route these issues with `/issue:triage`.
+With observability on, firing alerts become issues. A scheduled poll runs every 15 minutes on the [system repo](/sdlc-foundry/reference/glossary/#system-repo)'s self-hosted runner. It evaluates rules declared under the environment's `observability` in `system.yaml` (plus a built-in `ServiceDown`) and files one `[auto] [alert]` issue per alert in the owning component's repository, falling back to the system repo. A repeat comments on the existing issue, and a resolved alert is commented on (and closed if nobody triaged it). Route these issues with `/issue:triage`.
 
 The service-python and web-nextjs templates count every request in one metrics middleware with a `route` label (the matched path template; this was `endpoint` before 4.7.0, so update dashboards and alerts that used it). For run usage, an optional live OpenTelemetry export (metrics only) feeds a Grafana dashboard in the lgtm stack.
 

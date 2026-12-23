@@ -31,5 +31,3 @@ Results: `fast` blocks ran in `docsamples_run.py --mode fast` (3 run, 0 failed);
 | site/src/content/docs/index.mdx | 116 | illustration | passed |
 | site/src/content/docs/scenarios/addons-secrets-observability.md | 24 | manual | manual: needs the local cluster, a Claude Code session and a secret prompt |
 | site/src/content/docs/scenarios/own-clusters.md | 19 | manual | manual: bootstraps a real cluster with a read-only token |
-| site/src/content/docs/scenarios/ship-a-product.md | 14 | fast | passed |
-| site/src/content/docs/scenarios/ship-a-product.md | 40 | manual | manual: needs the local cluster and GitHub credentials |

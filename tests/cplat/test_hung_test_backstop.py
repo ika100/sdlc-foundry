@@ -70,7 +70,8 @@ def nested(tmp_path, files, *args, limit=LIMIT, grace=GRACE, env_extra=None, tim
         f"import platform_test_limit\nplatform_test_limit.LIMIT_S = {limit}\nplatform_test_limit.GRACE_S = {grace}\n"
         "import sys\nsys.stderr.write(f'shim: {platform_test_limit.__file__}\\n')\n")
     env = {k: v for k, v in os.environ.items()
-           if k not in ("PYTEST_ADDOPTS", "PYTEST_CURRENT_TEST", "PYTEST_XDIST_WORKER", "PYTEST_TIMEOUT")}
+           if k not in ("PYTEST_ADDOPTS", "PYTEST_CURRENT_TEST", "PYTEST_XDIST_WORKER", "PYTEST_TIMEOUT",
+                        "PLATFORM_TEST_LIMITS_FILE", "PYTEST_PROGRESS_FILE")}
     env["PYTHONPATH"] = os.pathsep.join([str(PLUGIN.parent), str(tmp_path)])
     env.update(env_extra or {})
     start = time.monotonic()
@@ -117,7 +118,9 @@ def test_under_xdist_the_hung_worker_is_replaced_and_the_run_goes_on(tmp_path):
 
 def test_a_test_under_the_limit_is_unaffected(tmp_path):
     slow = "import threading\n\n\ndef test_slow():\n    threading.Event().wait(1.0)\n\n\ndef test_quick():\n    assert True\n"
-    p, _ = nested(tmp_path, {"test_slow.py": slow}, "-q", limit=2, grace=1)
+    # a 1 s test well under the limit: the margin is wide because a loaded machine (parallel CI, dispatcher units) slows
+    # the nested run, and a bigger limit costs nothing when no test hangs
+    p, _ = nested(tmp_path, {"test_slow.py": slow}, "-q", limit=6, grace=2)
     assert p.returncode == 0 and "2 passed" in p.stdout, p.stdout + p.stderr
     assert "hung:" not in p.stderr
 

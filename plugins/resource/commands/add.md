@@ -2,7 +2,7 @@
 description: "Declare a resource of the system in system.yaml. Usage: /resource:add <name> --type database|bucket|cache|broker [--version V] [--replicas N] [--storage S] [--versioning] [--external [--path P]] (postgres is a database)"
 ---
 
-Run in the gitops-app repo. **Request:** $ARGUMENTS
+Run in the system repo. **Request:** $ARGUMENTS
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 

@@ -3,7 +3,7 @@ spec_id: 001-todo-list
 title: Todo list
 status: done
 priority: P1
-shape: gitops-app
+shape: system
 ---
 
 # 001 — Todo list

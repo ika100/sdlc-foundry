@@ -76,7 +76,7 @@ def test_select_pr_keeps_the_fixed_order(scan):  # AC-189.3
 
 
 def test_select_pr_ignores_templates_without_an_image(scan):  # AC-189.3
-    assert list(scan.select_templates("pull_request", ["templates/library-python/x", "templates/gitops-app/y", "README.md"])) == []
+    assert list(scan.select_templates("pull_request", ["templates/library-python/x", "templates/system/y", "README.md"])) == []
 
 
 @pytest.mark.parametrize("path", ["scripts/template-image-scan.py", ".github/image-scan-accepted.yml",

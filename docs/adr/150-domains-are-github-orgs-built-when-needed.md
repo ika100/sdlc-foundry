@@ -39,4 +39,5 @@ So on the free plan, used by the maintainer's own organizations, the org-wide se
 - No new noun in the docs, `system.yaml`, the console or the checks; the Owner stays a string.
 - A later domain spec starts from this model and the test table above, and must re-run the test, because plan features change.
 - Any check of org-wide settings must tell "not available on this plan" apart from a gap with a fix, and must test that a secret is delivered, not only that it exists.
+- The 6.0 layout (every component in one system, one system per repo, the cluster repo; [ADR-160](160-every-component-belongs-to-one-system.md)) is what the Domain builds on, and the Domain can arrive in a minor release.
 - Branch protection stays optional (ADR-028): on the free plan a guard on `main` exists only for public repos.

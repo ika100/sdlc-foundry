@@ -55,6 +55,6 @@ Endpoints use the models.
 
 Pricing page in `app/pricing/page.tsx`.
 
-## gitops-app PR
+## system repo PR
 
 Pin staging for shop-api then shop-web.

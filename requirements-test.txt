@@ -13,11 +13,9 @@ certifi==2026.11.20
     # via
     #   httpcore
     #   httpx
-colorama==0.4.6 ; sys_platform == 'win32'
-    # via pytest
 execnet==2.1.2
     # via pytest-xdist
-fastapi==0.165.2
+fastapi==0.168.1
     # via -r requirements-test.in
 h11==0.16.0
     # via httpcore
@@ -36,7 +34,9 @@ opentelemetry-api==1.46.1
 packaging==26.3
     # via pytest
 pluggy==1.7.0
-    # via pytest
+    # via
+    #   pytest
+    #   pytest-xdist
 pydantic==2.14.4
     # via fastapi
 pydantic-core==2.50.5
@@ -50,9 +50,9 @@ pytest==9.2.0
     #   pytest-xdist
 pytest-timeout==2.4.0
     # via -r requirements-test.in
-pytest-xdist==3.8.0
+pytest-xdist==3.9.0
     # via -r requirements-test.in
-pyyaml==6.0.4
+pyyaml==6.0.5
     # via -r requirements-test.in
 ruamel-yaml==0.19.1
     # via -r requirements-test.in
@@ -60,7 +60,6 @@ starlette==1.10.0
     # via fastapi
 typing-extensions==4.16.0
     # via
-    #   anyio
     #   fastapi
     #   opentelemetry-api
     #   pydantic

@@ -76,7 +76,10 @@ def test_a_spec_without_the_section_has_none_ac_149_3(tmp_path):  # AC-149.3
 @pytest.mark.parametrize("plugin", ["component", "system"])
 def test_the_spec_commands_show_assumptions_and_ask_once_ac_149_4(plugin):  # AC-149.4
     cmd = (ROOT / f"plugins/{plugin}/commands/spec.md").read_text()
-    assert '"Approve with these <n> assumptions (Recommended)" / "Change an assumption" / "I\'ll review the file first"' in cmd
+    if plugin == "component":  # spec 254: F offers approve-and-ship first
+        assert '"Approve and ship (Recommended)" / "Approve only" / "Change an assumption" / "I\'ll review the file first"' in cmd
+    else:
+        assert '"Approve with these <n> assumptions (Recommended)" / "Change an assumption" / "I\'ll review the file first"' in cmd
     assert "Open questions" in cmd or "open questions" in cmd
     assert "ADR-084" in cmd
 

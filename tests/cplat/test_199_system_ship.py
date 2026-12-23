@@ -117,7 +117,7 @@ COMPONENTS = {"shop-api": {"type": "service", "lang": "python", "repo": "acme/sh
 @pytest.fixture()
 def promoted(gitops_repo, gh, tmp_path, monkeypatch):  # noqa: F811
     """A staging promotion merged by hand, then `cplat instance promote --smoke`: the clone is a service repo linked to a
-    gitops-app whose staging host is local; smoke.main is the real one (URL, run, record), the run itself is faked."""
+    system repo whose staging host is local; smoke.main is the real one (URL, run, record), the run itself is faked."""
     gh.image_tags["todo-web"].add("sha-" + SHA)
     composed(gitops_repo, "todo-api")
     composed(gitops_repo, "todo-web")

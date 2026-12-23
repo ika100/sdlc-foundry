@@ -1,0 +1,149 @@
+---
+spec_id: 261-generated-repos-get-a-docs-step
+title: Generated repos get a docs step
+status: approved
+priority: P1
+shape: platform
+---
+
+# 261 — Generated repos get a docs step
+
+## Problem
+
+A generated repo's user docs never move past the day it was created. Its README is a template skeleton (dev commands,
+conventions, a deploy line) that becomes project-owned at creation and is never touched again by any command or agent.
+The agents keep only operator files current: the coders list new environment variables, the Python migrations agent
+keeps a runbook and the release agent writes the CHANGELOG. After `/component:ship` nothing tells an API consumer or an
+end user what the new capability is or how to call it, the system's gitops repo README lists neither its components nor
+their URLs, and an API contract written at planning time never reaches the consumers. The reviewer checks criteria
+against tests and code only, so missing docs never show up. The UX designer step (spec 219) shows the pattern: a
+conditional step that only the specs needing it pay for.
+
+## Stories
+
+- As a consumer of a service, I want its README to say what it does and how to call each feature, and its API described
+  in the repo, so that I can use it without reading the code.
+- As a website owner, I want each shipped feature described for users in the README, so that the repo shows what the
+  site offers.
+- As the owner of a system, I want the gitops repo README to list the components, environments and URLs, so that I see
+  the system at a glance.
+- As the owner of a repo whose spec changes nothing a consumer sees, I want no docs step in my run, so that it costs me
+  no time and no tokens.
+- As the maintainer, I want the step measured and dropped if it costs more than it gives, so that it does not erode the
+  journey goals.
+
+## Acceptance criteria
+
+Trigger.
+
+- **AC-261.1** Given a spec whose front matter sets `docs: needed` or `docs: none`, when `cplat spec docs <id> --json`
+  runs, then that value decides and the reason says it came from the spec; any other value fails `cplat spec check`
+  with an error naming the allowed values.
+- **AC-261.2** Given a spec without a `docs` field, when `cplat spec docs` runs, then it answers `needed` when an active
+  criterion adds or changes an endpoint, a command-line flag, a configuration key or environment variable, or behaviour
+  a user or consumer sees, naming the matched words in its reason, and `none` otherwise.
+- **AC-261.3** Given a spec with a `docs` field whose value disagrees with the detector, when `cplat spec check` runs,
+  then it passes and prints a warning naming the field, the detector's answer and the matched words.
+- **AC-261.4** Given a repo whose shape does not declare the docs step in the shape registry (or no shape), when `cplat
+  spec docs` runs, then it answers `none` with a reason naming the shape, whatever the spec says.
+
+The step.
+
+- **AC-261.5** Given the shape registry, when it is read, then a shape may declare `docs_writer: true` only when its
+  plugin has a `docs-writer` agent, `scripts/shapes.py check` fails a declaration without the agent, and only the
+  service shapes and `web-nextjs` declare it; `cplat shape` routes `docs-writer` for those shapes and has no such key
+  for any other.
+- **AC-261.6** Given `/component:build` (and `/component:ship` through it) on a spec for which `cplat spec docs` answers
+  `needed`, when verification has passed, then the command runs the `docs-writer` agent once, on Sonnet, in the same
+  branch and PR, before the PR is opened, with a brief of the active criteria, the design contract and the diff
+  summary; an answer `none` reaches the PR with no docs step.
+- **AC-261.7** Given the `docs-writer` agent, when it writes, then it changes only text inside delimited blocks (a
+  Features and a Usage block in `README.md`, the whole of `docs/api.md`), creating a missing block at the end of the
+  README; `cplat` fails the step, naming the file, when the diff touches README text outside the blocks or any other
+  file.
+- **AC-261.8** Given a service shape whose framework serves an OpenAPI document, when the docs step runs, then `cplat`
+  exports it to `docs/openapi.json` before the agent runs and `docs/api.md` links to it; the agent never writes the
+  export.
+- **AC-261.9** Given a docs step that ran, when the reviewer writes `verification.md`, then it holds one line "Docs
+  updated" naming the criteria the docs cover, and a criterion the detector matched that the docs blocks do not name
+  is a deviation, not a `not met` criterion.
+
+System repo.
+
+- **AC-261.10** Given a gitops-app repo, when `cplat` renders `system.yaml` changes (component add, set, remove,
+  promote), then the README holds a generated block listing each component with its repo, each environment and each
+  exposed URL, rewritten from `system.yaml` without an agent; README text outside the block is unchanged.
+
+Prompts and cost.
+
+- **AC-261.11** Given the new agent and the build command change, when `cplat platform rules check` runs, then it passes
+  with a register entry and a reason for each new rule, and the prompt-size baseline is raised only with `cplat platform
+  rules rebaseline --reason` after the benchmark of AC-261.12.
+- **AC-261.12** Given the build benchmark with a spec that triggers the step, when it is measured with `cplat platform
+  runs benchmark build`, then the record shows the step's tokens and time separately and its share of the run; the
+  verification record names both numbers.
+- **AC-261.13** Given the next journey after release, when its record is written, then it states the docs step's token
+  share and whether the docs blocks were correct; a share above the kill threshold (A5) without correct docs opens an
+  issue to remove the step.
+
+Compatibility.
+
+- **AC-261.14** Given an existing generated repo, when it updates with `/platform:update` and runs a build, then its
+  README is not changed unless a spec triggers the step, and then only by adding or rewriting the delimited blocks; a
+  repo opts out of the step entirely with `docs: none` in `.platform-settings.yml`.
+
+## Non-goals
+
+- Rewriting a README's project-owned text or changing `_skip_if_exists`.
+- Docs in `/component:fix`, unless a later spec adds it for public interface changes.
+- Library shapes in the first version.
+- A docs site, hosted API portal or published package docs for generated repos.
+- End-user help screens inside a website.
+- Translations.
+
+## Assumptions
+
+Proposed, awaiting the user.
+
+- **A1** A new small agent `docs-writer` on Sonnet, one per plugin that has a service or website shape (other option:
+  extend the coder or the reviewer; affects AC-261.5, AC-261.6).
+- **A2** The trigger is the spec field, set by the product-manager, with the detector as a check (other option: the
+  detector alone, like `ux`; affects AC-261.1, AC-261.2, AC-261.3).
+- **A3** Services and the website first, libraries later (other option: all shapes at once; affects AC-261.5).
+- **A4** The system README table is generated by `cplat`, with no agent (other option: no table; affects AC-261.10).
+- **A5** The kill threshold is 5 % of the run's tokens (other option: 10 %; affects AC-261.13).
+- **A6** The blocks are delimited by HTML comments (`<!-- docs:features -->` … `<!-- /docs:features -->`), so the README
+  renders unchanged on GitHub (other option: headings owned by the step; affects AC-261.7).
+- **A7** The step runs after verification so that it documents what was built, and the reviewer checks it in a second
+  short pass (other option: before verification; affects AC-261.6, AC-261.9).
+
+## Notes for the architect
+
+- Evidence: every template marks `README.md` project-owned in `copier.yml` (`_skip_if_exists`, spec 060), for example
+  `templates/service-python/copier.yml:18` and `templates/web-nextjs/copier.yml:19`; the skeletons are
+  `templates/web-nextjs/README.md.jinja` (59 words) and `templates/service-python/README.md` (146 words with its code
+  block). No README mention exists in `plugins/component/commands/{build,ship,fix}.md`, the coder agents or
+  `plugins/svc/agents/reviewer.md`; `plugins/svc/agents/product-manager.md:23` only reads it.
+- Existing docs writers: the coders' `docs/env-vars.md` (`plugins/*/agents/coder.md`, item "Cloud-native
+  conventions"), `plugins/svc/agents/migrations.md` section 6 (runbook, Python only), the release agent's CHANGELOG
+  (`plugins/component/commands/release.md`, phase 6).
+- `templates/gitops-app/README.md.jinja` lists no components, environments or URLs.
+- Mirror spec 219: `scripts/cplat/spec_ux.py` for the detector and field, `ux_designer` in `shapes.yml` for the
+  routing, the `ux` step in `plugins/component/commands/plan.md` for the conditional call.
+- The API declarations in `system.yaml` (`apis`, type `openapi` by default, `scripts/cplat/compose.py`) can name the
+  exported document later; not in scope here.
+- Bump the changed plugins in both manifests.
+
+## Open questions
+
+- ~~Which agent writes the docs? (suggested: a new, small `docs-writer` agent on Sonnet; affects AC-261.5, AC-261.6)~~ Answered 2026-12-19: a new `docs-writer` agent on Sonnet.
+- ~~What triggers the step? (suggested: the `docs` field set by the product-manager, with the detector as a check; affects AC-261.1, AC-261.2, AC-261.3)~~ Answered 2026-12-19: the `docs` field set by the product-manager, checked by the detector.
+- ~~Which shapes get it first? (suggested: the service shapes and the website, libraries later; affects AC-261.5)~~ Answered 2026-12-19: services and the website first, libraries later.
+- ~~Does the system repo README get a generated component and URL table? (suggested: yes, generated by `cplat`, with no agent; affects AC-261.10)~~ Answered 2026-12-19: yes, generated by `cplat`, no agent.
+
+## Changelog
+
+- 2026-12-19 created
+- 2026-12-19 priority P1 proposed: P1: normal bug or feature
+- 2026-12-19 amended: open questions answered by the user (docs-writer on Sonnet; PM field plus detector; services and website first; generated README table)
+- 2026-12-19 approved

@@ -52,7 +52,7 @@ def test_ac_125_1_a_new_cluster_repo_names_the_cluster_and_its_owner_and_lists_n
     doc = yaml.safe_load((repo / "cluster.yaml").read_text())
     assert doc["cluster"] == "home" and doc["owner"] == ORG and doc["org"] == ORG
     assert doc.get("operators") == [] and not doc.get("systems")
-    assert set(doc) <= {"cluster", "owner", "server", "org", "operators", "secretStore", "systems"}
+    assert set(doc) <= {"cluster", "owner", "server", "org", "operators", "secretStore", "gateway", "pullSecret", "systems"}
     text = (repo / "cluster.yaml").read_text()
     for key in ("cluster", "owner", "server", "org", "operators", "secretStore", "systems"):
         assert key in text, f"cluster.yaml documents {key}"
@@ -135,13 +135,14 @@ def test_ac_125_16_the_e2e_workflow_runs_the_cluster_script():  # AC-125.16
     assert any("bash tests/e2e/cluster.sh" in (step.get("run") or "") for step in job["steps"])
     # spec 134: no PR paths filter; scripts/e2e-scope.py decides, and a cluster-gitops change runs the e2e
     rule = (ROOT / "scripts" / "e2e-scope.py").read_text()
-    assert 'TEMPLATES = ("templates/gitops-app/", "templates/cluster-gitops/")' in rule
+    assert 'TEMPLATES = ("templates/system/", "templates/cluster-gitops/")' in rule
     assert "e2e" in wf["jobs"], "the existing job stays"
 
 
 # ---------------- AC-125.17: the copied template passes its own checks ----------------
 
 def test_ac_125_17_a_copy_with_defaults_has_nothing_to_render(repo):  # AC-125.17
+    assert render(repo).returncode == 0   # the fixture skips the template's tasks, whose `devbox run render` writes rendered/external.yaml (spec 249)
     p = render(repo, None, "--check")
     assert p.returncode == 0 and p.stdout.strip() == "OK: up to date", p.stdout + p.stderr
     before = {f.relative_to(repo).as_posix(): f.read_bytes() for f in (repo / "rendered").rglob("*") if f.is_file()}
@@ -157,9 +158,9 @@ def test_ac_125_17_a_copy_with_defaults_passes_check_with_no_systems(repo):  # A
 def test_ac_125_17_the_system_renderer_link_is_a_regular_file_with_the_systems_content(repo):  # AC-125.17
     link = repo / "scripts" / "system_render.py"
     assert link.is_file() and not link.is_symlink()
-    assert link.read_bytes() == (ROOT / "templates" / "gitops-app" / "scripts" / "render.py").read_bytes()
+    assert link.read_bytes() == (ROOT / "templates" / "system" / "scripts" / "render.py").read_bytes()
     for f in ("local-cluster.sh", "ports.sh"):
-        assert not (repo / "scripts" / f).is_symlink() and (repo / "scripts" / f).read_bytes() == (ROOT / "templates" / "gitops-app" / "scripts" / f).read_bytes()
+        assert not (repo / "scripts" / f).is_symlink() and (repo / "scripts" / f).read_bytes() == (ROOT / "templates" / "system" / "scripts" / f).read_bytes()
 
 
 def test_ac_125_17_the_manifests_build_with_kustomize_and_pass_kubeconform(repo):  # AC-125.17

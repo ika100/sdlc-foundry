@@ -1,9 +1,9 @@
 """One gitops PR per environment for a system ship (spec 144, ADR-083).
 
-In joint mode (a gitops-app whose pin-dev.yml knows the marker) the gitops entry's `compose/<spec>` branch stays open; each
+In joint mode (a system repo whose pin-dev.yml knows the marker) the gitops entry's `compose/<spec>` branch stays open; each
 component ship pushes a marker `ship/<spec>/<component>-<sha7>` when its PR merged (pin-dev then skips that build) and ends its
 deploy once main's CI built the image; the system ship pins each build on `compose/<spec>` (`pin`) and `land` merges that one
-PR, waits for Argo CD once, runs every dev smoke and promotes staging in one PR. A gitops-app rendered before keeps one PR per
+PR, waits for Argo CD once, runs every dev smoke and promotes staging in one PR. A system repo rendered before keeps one PR per
 component (`supported` is false). `ship`, `appship`, `appship_sched` and `appship_merge` are imported lazily (no cycle).
 """
 from __future__ import annotations
@@ -28,12 +28,13 @@ import smoke
 import spec as specmod
 import staging
 import waits
+from gitops import find_app
 from core import PlatformError, run
 from uvscript import script_cmd
 
 MARKER_TEXT = "refs/heads/ship/"
 WORKFLOW = ".github/workflows/pin-dev.yml"
-LEGACY_LINE = ("one dev PR per component: this gitops-app's pin-dev.yml predates spec 144; run /platform:update to get one "
+LEGACY_LINE = ("one dev PR per component: this system repo's pin-dev.yml predates spec 144; run /platform:update to get one "
                "dev PR per system spec")
 LOCK = "cplat-app-ship.compose.lock"
 SHA40 = re.compile(r"[0-9a-f]{40}")
@@ -51,7 +52,7 @@ def say(line: str) -> None:
 # ---------------- mode and markers ----------------
 
 def supported(gitops: Path) -> bool:
-    """Whether the gitops-app's pin-dev.yml on main skips a build that has a marker (decision 1)."""
+    """Whether the system repo's pin-dev.yml on main skips a build that has a marker (decision 1)."""
     run(["git", "fetch", "-q", "origin", "main"], cwd=gitops, check=False)
     out = run(["git", "show", f"origin/main:{WORKFLOW}"], cwd=gitops, check=False)
     return out.returncode == 0 and MARKER_TEXT in out.stdout
@@ -72,14 +73,14 @@ def markers(gitops: Path, spec_id: str) -> list[str]:
 
 
 def push_marker(gitops: Path, spec_id: str, component: str, sha: str) -> str:
-    """Push the marker at the head of the gitops-app's main. Never raises: a failure is a line (decision 2)."""
+    """Push the marker at the head of the system repo's main. Never raises: a failure is a line (decision 2)."""
     ref = marker(spec_id, component, sha)
     try:
         run(["git", "fetch", "-q", "origin", "main"], cwd=gitops, check=False)
         head = git(gitops, "rev-parse", "origin/main")
         res = run(["git", "push", "-q", "origin", f"{head}:refs/heads/{ref}"], cwd=gitops, check=False)
         if res.returncode == 0:
-            return f"marker {ref} pushed to the gitops-app: its pin-dev skips this build (spec 144)"
+            return f"marker {ref} pushed to the system repo: its pin-dev skips this build (spec 144)"
         why = (res.stderr or res.stdout or "").strip().splitlines()[-1:] or ["unknown error"]
     except PlatformError as e:
         why = [str(e)]
@@ -154,22 +155,22 @@ def _locked(gitops: Path) -> Iterator[None]:
 
 def component_of(gitops: Path, repo_id: str) -> str:
     """The component name system.yaml gives the repo (its `repo:` is <org>/<repo id>), else the repo id."""
-    for f in sorted((gitops / "applications").glob("*/system.yaml")):
-        try:
-            m = model.load_dir(f.parent)
-        except Exception:  # noqa: BLE001
-            continue
-        c = next((c for c in m.components if str(c.repo or "").endswith("/" + repo_id)), None) or m.component(repo_id)
-        if c is not None:
-            return c.name
-    return repo_id
+    if not any((gitops / "applications").glob("*/system.yaml")):
+        return repo_id
+    app = find_app(gitops)      # refuses a repo of several systems (spec 248)
+    try:
+        m = model.load_dir(app)
+    except Exception:  # noqa: BLE001
+        return repo_id
+    c = next((c for c in m.components if str(c.repo or "").endswith("/" + repo_id)), None) or m.component(repo_id)
+    return c.name if c is not None else repo_id
 
 
 def _devbox(wt: Path, *args: str) -> None:
     res = run(["devbox", "run", "--", *script_cmd(*args)], cwd=wt, check=False)
     if res.returncode != 0:
         tail = (res.stderr or res.stdout or "").strip().splitlines()[-1:] or ["no output"]
-        raise PlatformError(f"{' '.join(args)} failed in {wt}: {tail[0]}", hint="fix the gitops-app checkout, then run the command again")
+        raise PlatformError(f"{' '.join(args)} failed in {wt}: {tail[0]}", hint="fix the system repo checkout, then run the command again")
 
 
 def _reset_after_merge(gitops: Path, st: dict, wt: Path) -> None:
@@ -238,8 +239,7 @@ def pin(gitops: Path, st: dict, repo_id: str, tag: str) -> tuple[str, list[str]]
 # ---------------- refresh before land (spec 166) ----------------
 
 # what render.py writes (and cplat's restore state): a conflict there is resolved by taking main's file and rendering again
-GENERATED = (r"applications/[^/]+/(?:applicationset\.yaml|overlays/|addons/|policies/|engine/|autonomy\.json)", r"bootstrap/")
-_GENERATED_RE = re.compile("^(?:" + "|".join(GENERATED) + ")")
+GENERATED = re.compile(r"^(?:applications/[^/]+/(?:applicationset\.yaml|overlays/|addons/|policies/|engine/|autonomy\.json)|operators/|bootstrap/)")
 
 
 def _newer_pin(e: dict, ours: str, theirs: str | None, org: str, rid: str) -> bool:
@@ -269,7 +269,7 @@ def refresh(gitops: Path, st: dict) -> tuple[str | None, list[str]]:
         merged = run(["git", *core.git_identity(wt), "merge", "-q", "--no-edit", "--no-ff", "origin/main"], cwd=wt, check=False)
         if merged.returncode != 0:
             conflicted = git(wt, "diff", "--name-only", "--diff-filter=U").split()
-            source = [f for f in conflicted if not _GENERATED_RE.match(f)]
+            source = [f for f in conflicted if not GENERATED.match(f)]
             if source or not conflicted:
                 run(["git", "merge", "--abort"], cwd=wt, check=False)
                 where = f"conflicts with main in {', '.join(source)}" if source else "could not merge main"
@@ -345,6 +345,8 @@ def _smoke(gitops: Path, st: dict, rid: str, e: dict, m: model.Model, env: str) 
         sp = None
     acs = sp.smoke_acs() if sp else []
     localport.use_repo(gitops)
+    if (skip := m.no_url_reason(comp)):
+        return smoke.skipped(env, smoke.skip_line(comp, skip), acs)
     url, why = m.url(comp, env)
     if not url:
         return smoke.not_run(env, f"{comp} has no {env} URL ({why})", acs)
@@ -454,7 +456,7 @@ def _land(gitops: Path, timeout: float, wait_timeout: float, interval: float = 2
     st = state.require_state(gitops)
     spec_id = st["spec"]
     if not st.get("joint"):
-        raise PlatformError("this run pins dev in one PR per component (its gitops-app predates spec 144): nothing to land",
+        raise PlatformError("this run pins dev in one PR per component (its system repo predates spec 144): nothing to land",
                             hint="cplat system ship next --json")
     if st.get("escalated"):
         raise PlatformError(f"the run is escalated: {st['escalated']}", hint=f"resume it with /system:ship {spec_id}")
@@ -475,12 +477,6 @@ def _land(gitops: Path, timeout: float, wait_timeout: float, interval: float = 2
         if reason:
             state.escalate(gitops, reason, "code")
             return waits.RED, [*lines, reason]
-        # AC-247.4: ship applies no operator; it stops ("stopped before deploying: <cluster> does not provide <op> for dev; ...", built
-        # by appship.operator_gate, "run the system command again to open the cluster PR" when no PR exists) before the dev PR merges
-        stop = appship.operator_gate(gitops, sched.entry_path(gitops, spec_id))
-        if stop:
-            state.escalate(gitops, stop, "environment")
-            return waits.RED, [*lines, stop]
         b = _Budget(budget)
         ok, more = _land_pr(gitops, pr, "dev", "dev PR", timeout, interval, b)
         if ok is None:
@@ -490,6 +486,8 @@ def _land(gitops: Path, timeout: float, wait_timeout: float, interval: float = 2
         lines += [f"dev PR merged: {pr}", *more]
         lines += _open_early(gitops, st)
         st = state.require_state(gitops)
+        ops, steps = appship.install_operators(gitops, st.get("context"))
+        lines += ops
         sha = git(gitops, "rev-parse", "HEAD")
         lines += delete_markers(gitops, spec_id)
         wt = sched.entry_path(gitops, spec_id)
@@ -498,6 +496,9 @@ def _land(gitops: Path, timeout: float, wait_timeout: float, interval: float = 2
 
         def merged(s: dict) -> None:
             s["dev_merged"] = sha
+            entry = next((i for i, r in s["repos"].items() if r.get("shape") == "system"), None)
+            if steps and entry:
+                s["repos"][entry]["human_steps"] = [*(s["repos"][entry].get("human_steps") or []), *steps]
         st = state.update(gitops, merged)
     else:
         b = _Budget(budget)

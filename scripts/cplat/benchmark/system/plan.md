@@ -53,7 +53,7 @@ repos:
     depends_on: [bench-files-api]
     done: false
   - id: bench-files-gitops
-    shape: gitops-app
+    shape: system
     summary: Wire the worker and the web UI to the API and publish both through the Gateway
     acs: [AC-001.4, AC-001.6]
     gitops:
@@ -111,7 +111,7 @@ mock the API at the fetch boundary; e2e/smoke runs against the deployed page (re
 
 ## bench-files-gitops — Wire the worker and the web UI to the API and publish both through the Gateway
 
-**Shape:** `gitops-app` · **Criteria:** AC-001.4, AC-001.6 · **Depends on:** []
+**Shape:** `system` · **Criteria:** AC-001.4, AC-001.6 · **Depends on:** []
 
 Per spec A1 both callers reach the API through its in-cluster Service `http://bench-files-api` (Service port 80 to
 container port 8080). The API stays internal. The web UI and the worker's report are published through the Gateway
@@ -219,7 +219,7 @@ The error body is one object (no list); its `error` key names the violated rule'
   error text on a `200` page; `/api/ready` does not depend on the API.
 - The API makes no outbound calls. It must answer `POST /files` and `GET /files` well inside 3 seconds (in memory).
 
-## gitops-app PR
+## system repo PR
 
 The `/system:ship` compose PR (`compose/001-labels-on-file-records`) applies the four operations: `BENCH_FILES_API_URL`
 on the worker and the web UI, and Gateway routes for `bench-files-web` and `bench-files-worker`, then pins the three

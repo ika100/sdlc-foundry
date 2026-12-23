@@ -10,7 +10,7 @@ rules:
     class: experience
     source: "#681"
   - id: R3
-    text: "never plan Kubernetes manifests in a service repo, because the gitops-app repo owns them"
+    text: "never plan Kubernetes manifests in a service repo, because the system repo owns them"
     class: hard
     hard: gitops-owns-the-cluster
     source: ADR-017

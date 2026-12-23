@@ -13,7 +13,7 @@ description: "Move a verified image through dev, staging and production with one
 | `staging` | `sha-<40>` of the commit | a green dev smoke in `/component:ship` (self-merging `pin-staging` PR), or `/instance:promote` |
 | `prod` | `X.Y.Z` from the service's `vX.Y.Z` release tag | `/instance:promote` after `/component:release` |
 
-Automatic staging promotion is on in new gitops-apps. Switch it off with `promote: manual` on `environments.staging` in `system.yaml`, or per [component](/sdlc-foundry/reference/glossary/#component) under its `instances`. Production is never automatic and runs the image staging tested. The command `/instance:promote shop-api --to prod` refuses if the release tag's digest differs from the staging build. The flag `--accept-digest-mismatch "<reason>"` overrides this; the reason is a sentence of 3 or more words and is recorded. The command first prints an evidence summary (smoke in dev and staging, open issues).
+Automatic staging promotion is on in new [system repos](/sdlc-foundry/reference/glossary/#system-repo). Switch it off with `promote: manual` on `environments.staging` in `system.yaml`, or per [component](/sdlc-foundry/reference/glossary/#component) under its `instances`. Production is never automatic and runs the image staging tested. The command `/instance:promote shop-api --to prod` refuses if the release tag's digest differs from the staging build. The flag `--accept-digest-mismatch "<reason>"` overrides this; the reason is a sentence of 3 or more words and is recorded. The command first prints an evidence summary (smoke in dev and staging, open issues).
 
 When the run store cannot be read, the summary says the staging smoke could not be checked; once the store answers, `cplat instance promote --refresh-evidence <pr>` reads it again and replaces the evidence in the open pull request.
 
@@ -47,7 +47,7 @@ The usual way out is to widen the spec with `/system:spec --amend` after the wor
 ## What you get
 
 - A pull request per move with the exact tag in the diff; ArgoCD rolls the environment after you merge.
-- Rollback is reverting the merged pull request.
+- Rollback is `/instance:rollback shop-api --env prod --reason "<text>"`: it pins the version the environment ran before, in one pull request, and prod needs an explicit yes.
 - `/system:status` prints one table: pinned tag per environment, CI state of each component repository, ArgoCD sync and health.
 
 ## Why it is safe

@@ -166,7 +166,7 @@ def test_approve_without_the_field_prints_no_limit_line(tmp_path, capsys):  # AC
 
 @pytest.fixture()
 def limited(gitops_repo, gh):  # noqa: F811
-    """A gitops-app with todo-api composed and a building system spec that allows dev only."""
+    """A system repo with todo-api composed and a building system spec that allows dev only."""
     composed(gitops_repo, "todo-api")
     write_spec(gitops_repo)
     commit(gitops_repo, "system spec")

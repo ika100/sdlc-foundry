@@ -55,7 +55,7 @@ repos:
   depends_on: []
   done: true
 - id: todo
-  shape: gitops-app
+  shape: system
   summary: Publish todo-web, wire it to todo-api, add the postgres addon for todo-api
   acs:
   - AC-001.1
@@ -122,7 +122,7 @@ todo-web owns everything the user sees. The page at `/` replaces the template la
 
 ## todo — Publish todo-web, wire it to todo-api, add Postgres
 
-**Shape:** `gitops-app` · **Criteria:** AC-001.1, AC-001.14 · **Depends on:** []
+**Shape:** `system` · **Criteria:** AC-001.1, AC-001.14 · **Depends on:** []
 
 - AC-001.1: `expose: {host: todo-web}` renders an HTTPRoute for `todo-web.todo-dev.localhost` on the Traefik
   gateway; on the local k3d cluster the gateway is on port 8088. todo-api stays unexposed (non-goal).
@@ -200,7 +200,7 @@ response within 5 seconds as "unavailable".
 
 No events: the only interaction is synchronous HTTP from todo-web to todo-api.
 
-## gitops-app PR
+## system repo PR
 
 No image pins: the spec keeps the feature in `dev`, which tracks `latest` and is not pinned; promotion to
 `staging` and `prod` is a non-goal (later `/gitops:promote`). Hence `gitops_pin: []`.

@@ -105,6 +105,9 @@ for (const file of pages) {
   const blocks = (html.match(/<pre\b[^>]*\bdata-language=/g) ?? []).length;
   const copies = (html.match(/<div\b[^>]*\bclass="[^"]*\bcopy\b[^"]*"/g) ?? []).length;
   if (blocks > copies) problems.push(`${rel(file)}: code block without a copy button`);
+  // the search snippet: a page's description is prose, never Markdown that sync-docs took from a heading or table
+  const desc = html.match(/<meta name="description" content="([^"]*)"/)?.[1];
+  if (desc !== undefined && /^\s*(#|\||```|<!--)/.test(desc)) problems.push(`${rel(file)}: description is Markdown, not prose: ${desc.slice(0, 40)}`);
 }
 for (const file of walk(dist, (n) => n.endsWith('.css'))) cssRequests(file, readFileSync(file, 'utf8'));
 for (const file of walk(dist, (n) => n.endsWith('.js') || n.endsWith('.mjs'))) checkJs(file, readFileSync(file, 'utf8'));
@@ -120,6 +123,22 @@ for (const src of walk(srcDocs, (n) => /\.mdx?$/.test(n))) {
     if (!html.includes(`<span class="title">${t}</span>`) && !html.includes(`<span class="title">${escaped}</span>`)) {
       problems.push(`${rel(page)}: code block title '${t}' not shown`);
     }
+  }
+}
+
+// The legal pages (imprint, privacy) ship with [[...]] placeholders for the maintainer's details: refuse to publish
+// a page that still holds one, so a half-filled imprint never goes live.
+for (const page of walk(path.join(srcDocs, 'legal'), (n) => n.endsWith('.md'))) {
+  const left = readFileSync(page, 'utf8').match(/\[\[[^\]]+\]\]/g) ?? [];
+  if (left.length) problems.push(`${path.relative(srcDocs, page)}: ${left.length} placeholder(s) left, e.g. ${left[0]}`);
+}
+
+// Every URL the site served before spec 260 still answers: a page, or an Astro redirect written as index.html (AC-260.3)
+const recorded = fileURLToPath(new URL('../tests/urls-before.txt', import.meta.url));
+if (existsSync(recorded)) {
+  for (const url of readFileSync(recorded, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean)) {
+    const inDist = url.replace(/^\/sdlc-foundry\//, '').replace(/\/$/, '');
+    if (!existsSync(path.join(dist, inDist, 'index.html'))) problems.push(`${url}: recorded URL returns not found`);
   }
 }
 

@@ -1,53 +1,62 @@
 """Spec 142 (AC-142.3): bootstrap applies what main holds on GitHub. In the journey of 2026-11-05 the local main was behind
-the merged gitops PR, so the first `devbox run bootstrap` applied a stale checkout. Since spec 247 only the cluster repo has a
-bootstrap; the system repo's recipe is a pointer (AC-247.3). The check runs in `templates/cluster-gitops/scripts/bootstrap.sh`."""
+the merged gitops PR, so the first `devbox run bootstrap` found no operators/ and applied nothing."""
+import os
+import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
+from waiting import with_prelude
 
-from cluster_fixtures import cluster_repo, stubs
-from support_201 import kube_calls, kube_stub, multi, render_clusters, todo
-from test_201_bootstrap import CTX, HOME, TOOLS, boot, clustered  # noqa: F401  (helpers of the bootstrap tests)
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def git(cwd, *args):
-    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", *args],
-                          cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
 @pytest.fixture()
-def behind(shared_renders, tmp_path, monkeypatch):
-    """A cluster repo clone whose origin/main has one more commit than its main."""
-    repo = cluster_repo(shared_renders, tmp_path)
-    stubs(tmp_path, monkeypatch, extra=TOOLS)
-    log = kube_stub(tmp_path, monkeypatch, reachable=(CTX, "k3d-home-local", "k3d-home-home"))
-    clustered(repo)
-    origin, other = tmp_path / "origin.git", tmp_path / "other"
+def behind(tmp_path):
+    """A clone of a gitops repo whose origin/main has one more commit (operators/root.yaml) than its main."""
+    origin, repo, other = tmp_path / "origin.git", tmp_path / "repo", tmp_path / "other"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
-    git(repo, "init", "-q", "-b", "main")
-    git(repo, "add", "-A", "-f")
-    git(repo, "commit", "-qm", "init")
-    git(repo, "remote", "add", "origin", str(origin))
-    git(repo, "push", "-q", "origin", "main")
-    subprocess.run(["git", "clone", "-q", str(origin), str(other)], check=True, capture_output=True)
-    (other / "newer.txt").write_text("merged on GitHub\n")
-    git(other, "add", "-A")
-    git(other, "commit", "-qm", "newer")
-    git(other, "push", "-q", "origin", "main")
-    return repo, log
+    for d in (repo, other):
+        subprocess.run(["git", "clone", "-q", str(origin), str(d)], check=True, capture_output=True)
+        for k, v in (("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false")):
+            git(d, "config", k, v)
+    (repo / "scripts").mkdir()
+    shutil.copy(ROOT / "templates/system/scripts/bootstrap.sh", repo / "scripts/bootstrap.sh")
+    shutil.copy(ROOT / "templates/system/scripts/operator-handover.sh", repo / "scripts/operator-handover.sh")
+    (repo / "bootstrap").mkdir()
+    (repo / "bootstrap/root.yaml").write_text("kind: Application\n")
+    git(repo, "add", "-A"); git(repo, "commit", "-qm", "init"); git(repo, "push", "-q", "origin", "main")
+    git(other, "pull", "-q", "origin", "main")
+    (other / "operators").mkdir()
+    (other / "operators/root.yaml").write_text("kind: Application\n")
+    git(other, "add", "-A"); git(other, "commit", "-qm", "operators"); git(other, "push", "-q", "origin", "main")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "kubectl").write_text(with_prelude(f'#!/bin/sh\necho "$@" >> {tmp_path}/kubectl.log\nexit 0\n'))
+    (bin_dir / "kubectl").chmod(0o755)
+    return repo, {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "KUBE_CONTEXT": "k3d-x-local"}, tmp_path
 
 
-def test_a_main_that_is_behind_is_fast_forwarded_before_anything_is_applied_ac_142_3(behind):  # AC-142.3
-    repo, log = behind
-    p = boot(repo, HOME)
+def test_a_main_that_is_behind_is_fast_forwarded_and_its_operators_applied(behind):
+    repo, env, tmp = behind
+    p = subprocess.run(["bash", "scripts/bootstrap.sh"], cwd=repo, env=env, capture_output=True, text=True)
     assert p.returncode == 0, p.stdout + p.stderr
-    assert "fast-forwarded main" in p.stdout and (repo / "newer.txt").is_file()
-    assert kube_calls(log), "bootstrap applied nothing"
+    assert "fast-forwarded main" in p.stdout and (repo / "operators/root.yaml").is_file()
+    assert "-f operators/root.yaml" in (tmp / "kubectl.log").read_text()
 
 
-def test_a_checkout_that_cannot_fast_forward_stops_before_applying_ac_142_3(behind):  # AC-142.3
-    repo, log = behind
+def test_a_checkout_that_cannot_fast_forward_stops_before_applying(behind):
+    repo, env, tmp = behind
     git(repo, "switch", "-qc", "feature/x")
-    p = boot(repo, HOME)
+    p = subprocess.run(["bash", "scripts/bootstrap.sh"], cwd=repo, env=env, capture_output=True, text=True)
     assert p.returncode == 1 and "behind origin/main" in p.stderr and "git switch main && git pull --ff-only" in p.stderr
-    assert not any(" apply " in f" {ln} " for ln in kube_calls(log))
+    assert not (tmp / "kubectl.log").exists()
+
+
+def test_both_bootstrap_scripts_carry_the_check():
+    for f in ("templates/system/scripts/bootstrap.sh", "templates/cluster-gitops/scripts/bootstrap.sh"):
+        assert "Spec 142 (AC-142.3)" in (ROOT / f).read_text(), f

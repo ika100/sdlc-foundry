@@ -1,6 +1,6 @@
 """Spec 199 acceptance tests AC-199.3: the Grafana line and `grafana_url` of `cplat system set --observability lgtm` and
 `cplat system status` carry the port the k3d cluster's Gateway really got (fake `docker` first on PATH, LOCAL_HTTP_PORT unset).
-Worlds: spec 197's `system set` gitops-app and `system status` system (test_197_seams)."""
+Worlds: spec 197's `system set` system repo and `system status` system (test_197_seams)."""
 import json
 
 import pytest

@@ -107,7 +107,7 @@ def shape_plugins(shape: str) -> list[str]:
     """The plugins a new repo of `shape` needs: those its template enables and those of the shape's agents."""
     import shapecmd
     entry = core.registry.get(shape)
-    keys = set(agent_plugins(shapecmd.agents_for(shape))) if entry.get("template") not in ("gitops-app", "cluster-gitops") else set()
+    keys = set(agent_plugins(shapecmd.agents_for(shape))) if entry.get("template") not in ("system", "cluster-gitops") else set()
     if entry.get("template"):
         base = PLATFORM_ROOT / "templates" / entry["template"] / ".claude"
         for f in (base / "settings.json", base / "settings.json.jinja"):

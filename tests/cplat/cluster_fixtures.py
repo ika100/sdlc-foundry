@@ -19,7 +19,7 @@ from system_fixtures import ROOT, git, init_git, write_system
 from waiting import with_prelude
 
 TEMPLATE = ROOT / "templates" / "cluster-gitops"
-GITOPS_RENDER = ROOT / "templates" / "gitops-app" / "scripts" / "render.py"
+GITOPS_RENDER = ROOT / "templates" / "system" / "scripts" / "render.py"
 ORG = "acme"
 NAME = "home"
 ENVS = ("dev", "staging", "prod")

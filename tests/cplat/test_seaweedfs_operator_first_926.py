@@ -51,7 +51,7 @@ def test_a_plan_with_a_webhook_still_gets_room_for_the_wait_926():
 
 def test_the_renderer_copies_stay_identical():
     from system_fixtures import ROOT
-    a = (ROOT / "templates/gitops-app/scripts/render.py").read_text()
+    a = (ROOT / "templates/system/scripts/render.py").read_text()
     assert a == (ROOT / "templates/cluster-gitops/scripts/system_render.py").read_text()
     assert "def wait_webhook(plan):" in a and "    wait_webhook(plan)\n" in a
 

@@ -1,4 +1,4 @@
-"""templates/gitops-app/scripts/ports.sh: busy-port detection used by `devbox run cluster-up`."""
+"""templates/system/scripts/ports.sh: busy-port detection used by `devbox run cluster-up`."""
 import socket
 import subprocess
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from waiting import with_prelude
 
-PORTS = Path(__file__).resolve().parents[2] / "templates" / "gitops-app" / "scripts" / "ports.sh"
+PORTS = Path(__file__).resolve().parents[2] / "templates" / "system" / "scripts" / "ports.sh"
 
 
 def sh(snippet: str) -> subprocess.CompletedProcess:
@@ -68,7 +68,7 @@ def test_the_owner_of_a_busy_port_is_named(busy_port):
 
 
 def test_cluster_up_refuses_a_busy_port_before_creating_anything(tmp_path, busy_port):
-    """AC-056.2 (an explicit LOCAL_HTTP_PORT still wins). Run the real script against a gitops-app skeleton with fake k3d/gh/kubectl: it must stop at the port check."""
+    """AC-056.2 (an explicit LOCAL_HTTP_PORT still wins). Run the real script against a system repo skeleton with fake k3d/gh/kubectl: it must stop at the port check."""
     import shutil
     skeleton = tmp_path / "gitops"
     (skeleton / "applications" / "demo").mkdir(parents=True)

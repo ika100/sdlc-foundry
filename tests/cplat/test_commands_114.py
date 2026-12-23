@@ -1,7 +1,7 @@
 """Spec 114 acceptance tests: the commands that edit a system or create repos
 (AC-114.28, .29, .33, .34, .35, .36 and the command parts of AC-114.23 and AC-114.58).
 
-Contract: design.md "Command arguments that change". Everything runs through `cplat.main` on hand-built gitops-app checkouts (real
+Contract: design.md "Command arguments that change". Everything runs through `cplat.main` on hand-built system repo checkouts (real
 render.py of the template, `gh` and the registry faked, nothing reaches GitHub)."""
 import json
 import shutil
@@ -41,7 +41,7 @@ def render_check(repo):
     return subprocess.run([sys.executable, "scripts/render.py", "--check"], cwd=repo, capture_output=True, text=True)
 
 
-# ---------------- a gitops-app to compose into ----------------
+# ---------------- a system repo to compose into ----------------
 
 @pytest.fixture()
 def gitops5(tmp_path, monkeypatch):
@@ -298,7 +298,7 @@ def test_a_dry_run_refuses_the_same_way_ac_114_29(promote_repo, capsys):  # AC-1
 # ---------------- AC-114.33: component new ----------------
 
 def new_component(tmp_path, capsys, *args):
-    rc = cplat.main(["component", "new", "api", "A", "description", *args, "--no-github", "--org", "acme", "--dir", str(tmp_path), "--dry-run"])
+    rc = cplat.main(["component", "new", "api", "A", "description", *args, "--no-github", "--system", "acme/x-gitops", "--org", "acme", "--dir", str(tmp_path), "--dry-run"])
     cap = capsys.readouterr()
     return rc, cap.out, cap.err
 

@@ -548,7 +548,7 @@ def test_json_is_the_only_thing_on_stdout_and_has_the_documented_shape(world):  
     world.add("acme/todo")
     rc, out, err = world.run("--json")
     doc = json.loads(out)                                                      # progress goes to stderr, not into the document
-    assert set(doc) == {"target", "ref", "owners", "only", "dry_run", "repos", "counts", "exit"}
+    assert set(doc) == {"target", "ref", "owners", "only", "dry_run", "repos", "counts", "exit", "unlisted"}   # spec 248: AC-248.7 adds the unlisted list
     assert set(doc["repos"][0]) == {"repo", "from", "to", "outcome", "reason", "pr", "next"}
     assert doc["only"] == [] and doc["ref"] is None and doc["target"] == TARGET
     assert doc["repos"][0]["pr"] == "https://github.com/acme/todo/pull/1"

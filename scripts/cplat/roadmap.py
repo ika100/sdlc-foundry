@@ -256,7 +256,7 @@ def _spec_doc(root: Path, s: specmod.Spec, state: str, version: str | None, repo
 def _document(root: Path) -> tuple[dict, dict[str, list[str]]]:
     """(the view document, {item id: ids of its specs that are not released})."""
     shape = specmod.repo_shape(root)
-    unreleased_shape = shape in ("gitops-app", "cluster-gitops")     # no release of its own: merged counts as released
+    unreleased_shape = shape in ("system", "cluster-gitops")     # no release of its own: merged counts as released
     road = load(root)
     carrying = sorted((s for s in specmod.all_specs(root)
                        if isinstance(s.meta.get("roadmap"), str) and s.status != "superseded"), key=lambda s: _num(s.id))
@@ -271,7 +271,7 @@ def _document(root: Path) -> tuple[dict, dict[str, list[str]]]:
         else:
             version = None
             state = "done, not merged" if s.status == "done" else s.status
-        docs[s.id] = _spec_doc(root, s, state, version, shape == "gitops-app")
+        docs[s.id] = _spec_doc(root, s, state, version, shape == "system")
     by_item: dict[str, list[dict]] = {}
     for s in carrying:
         by_item.setdefault(s.meta["roadmap"], []).append(docs[s.id])
@@ -300,7 +300,7 @@ def _document(root: Path) -> tuple[dict, dict[str, list[str]]]:
         sections.append({"name": name, "items": entries})
     unknown = [{**docs[s.id], "roadmap": s.meta["roadmap"]} for s in carrying if s.meta["roadmap"] not in known]
     pick = None
-    if road and shape == "gitops-app":
+    if road and shape == "system":
         import dispatch_state
         import nextstate
         local = {s.id: s for s in specmod.all_specs(root)}

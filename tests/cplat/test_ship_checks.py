@@ -213,7 +213,7 @@ def test_no_pin_dev_run_after_a_green_main_names_the_token(repo, gh):
 
 
 def test_ship_start_refuses_a_linked_repo_without_gitops_token(repo, gh):
-    """AC-077.4: linked to a gitops-app and no GITOPS_TOKEN → start stops with the fix; an unreadable list is not a no."""
+    """AC-077.4: linked to a system repo and no GITOPS_TOKEN → start stops with the fix; an unreadable list is not a no."""
     (repo / ".platform-app.yml").write_text(f"gitops_apps:\n  - {GITOPS}\n")
     gh.secrets = []
     with pytest.raises(core.PlatformError, match="GITOPS_TOKEN is not set") as e:
@@ -232,7 +232,7 @@ def test_templates_warn_when_the_token_is_missing():
 
 def test_pin_dev_names_its_run_for_deploy():
     """AC-077.1: ship deploy finds the run by `pin-dev <service> <tag>`."""
-    text = (core.PLATFORM_ROOT / "templates" / "gitops-app" / ".github" / "workflows" / "pin-dev.yml").read_text()
+    text = (core.PLATFORM_ROOT / "templates" / "system" / ".github" / "workflows" / "pin-dev.yml").read_text()
     assert "run-name: pin-dev ${{ github.event.client_payload.service }} ${{ github.event.client_payload.tag }}" in text
 
 
@@ -295,7 +295,7 @@ def gitops_plan(repo, *, order="before-merge", apps=None, human=None):
 
 
 def test_spec_check_validates_gitops_tasks(repo):
-    """AC-076.1: order and files are required, and the repo must be a linked gitops-app."""
+    """AC-076.1: order and files are required, and the repo must be a linked system repo."""
     gitops_plan(repo)
     sp = spec.find(repo, "7")
     assert spec.check_plan(sp, *sp.plan) == []
@@ -304,7 +304,7 @@ def test_spec_check_validates_gitops_tasks(repo):
     meta["human_steps"] = [""]
     errs = " | ".join(spec.check_plan(sp, meta, body))
     assert "order: before-merge | after-release" in errs and "needs the files" in errs
-    assert "acme/other is not a gitops-app" in errs and "human_steps" in errs
+    assert "acme/other is not a system repo" in errs and "human_steps" in errs
 
 
 def test_gitops_prepare_and_pr_open_a_draft_pr(repo, gh):

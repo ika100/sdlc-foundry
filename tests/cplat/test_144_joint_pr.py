@@ -1,7 +1,7 @@
 """Spec 144 acceptance tests: a system ship lands dev (and staging) in one gitops PR, as design.md "Contract" describes it.
 
 Seams: the system ship world of spec 097 (`test_appship_097.World`: real git on a local bare origin, fake `gh`, `kubectl`,
-`devbox`), here with the template's `pin-dev.yml` and `pin.py` in the gitops-app, a system of two exposed components with dev
+`devbox`), here with the template's `pin-dev.yml` and `pin.py` in the system repo, a system of two exposed components with dev
 and staging overlays, a fake `gh` that also closes PRs and answers `run list` from its config, and a fake `devbox` that runs
 `pin.py` and `plan.py`. Argo CD is `envwait.kubectl` (the apps at origin's head, running what that revision pins), the smoke
 is `smoke.run_smoke` / `smoke.record` / `smoke.file_issue`, the digests `cluster.running_digest` / `registry.digest`.
@@ -33,7 +33,7 @@ OLD = "sha-" + "1" * 40
 DIGEST = "sha256:" + "a" * 64
 
 REPOS = [
-    (GITOPS, "gitops-app", [], ["AC-012.1"], False),
+    (GITOPS, "system", [], ["AC-012.1"], False),
     ("shop-api", "service-python", [GITOPS], ["AC-012.1"], False),
     ("shop-web", "web-nextjs", ["shop-api"], ["AC-012.2"], False),
 ]
@@ -80,7 +80,7 @@ def kustomization(comp, tag):
 
 
 class JointWorld(World):
-    """Spec 097's world with a gitops-app of this spec's template (or, `legacy`, one rendered before it)."""
+    """Spec 097's world with a system repo of this spec's template (or, `legacy`, one rendered before it)."""
 
     def __init__(self, tmp_path, monkeypatch, capsys, legacy=False, promote="after-dev-smoke"):
         self.legacy, self.promote = legacy, promote
@@ -106,13 +106,13 @@ class JointWorld(World):
         g = self.gitops
         if not self.legacy:
             (g / ".github" / "workflows").mkdir(parents=True)
-            shutil.copy(core.PLATFORM_ROOT / "templates" / "gitops-app" / ".github" / "workflows" / "pin-dev.yml",
+            shutil.copy(core.PLATFORM_ROOT / "templates" / "system" / ".github" / "workflows" / "pin-dev.yml",
                         g / ".github" / "workflows" / "pin-dev.yml")
         else:
             (g / ".github" / "workflows").mkdir(parents=True)
             (g / ".github" / "workflows" / "pin-dev.yml").write_text("name: pin-dev\n# rendered before spec 144\n")
-        shutil.copy(core.PLATFORM_ROOT / "templates" / "gitops-app" / "scripts" / "pin.py", g / "scripts" / "pin.py")
-        shutil.copy(core.PLATFORM_ROOT / "templates" / "gitops-app" / "scripts" / "render.py", g / "scripts" / "render.py")   # spec 226: pin.py re-renders
+        shutil.copy(core.PLATFORM_ROOT / "templates" / "system" / "scripts" / "pin.py", g / "scripts" / "pin.py")
+        shutil.copy(core.PLATFORM_ROOT / "templates" / "system" / "scripts" / "render.py", g / "scripts" / "render.py")   # spec 226: pin.py re-renders
         (g / ".gitignore").write_text("__pycache__/\n")    # as the template's: importing render leaves one
         (g / "applications" / "shop" / "system.yaml").write_text(SYSTEM % {"promote": self.promote})
         for env in ("dev", "staging"):
@@ -235,7 +235,7 @@ def test_an_older_gitops_app_keeps_one_pr_per_component_with_one_line_ac_144_1(l
     r = legacy.app("start", SPEC, "--context", "kind-shop")
     assert r.rc == 0, r.out
     assert legacy.state()["joint"] is False
-    assert "one dev PR per component: this gitops-app's pin-dev.yml predates spec 144; run /platform:update" in r.out
+    assert "one dev PR per component: this system repo's pin-dev.yml predates spec 144; run /platform:update" in r.out
     legacy.app("repo", "start", GITOPS)
     wt = legacy.common / "cplat-app-ship" / f"{SPEC}-entry"
     (wt / "x.yaml").write_text("x: 1\n")

@@ -21,7 +21,8 @@ if [ -f "$answers" ]; then
     */templates/service-python|templates/service-python) echo service-python; exit 0 ;;
     */templates/library-python|templates/library-python) echo library-python; exit 0 ;;
     */templates/web-nextjs|templates/web-nextjs)         echo web-nextjs; exit 0 ;;
-    */templates/gitops-app|templates/gitops-app)         echo gitops-app; exit 0 ;;
+    */templates/system|templates/system)                 echo system; exit 0 ;;
+    */templates/gitops-app|templates/gitops-app)         echo system; exit 0 ;;   # the former source (spec 248)
     */templates/cluster-gitops|templates/cluster-gitops) echo cluster-gitops; exit 0 ;;
     */templates/service-java|templates/service-java)     echo service-java; exit 0 ;;
     */templates/service-go|templates/service-go)         echo service-go; exit 0 ;;
@@ -41,7 +42,7 @@ if [ -f cluster.yaml ]; then   # spec 227: the generated tree is rendered/ (clus
   done
 fi
 appsets=(applications/*/applicationset.yaml)
-if [ ${#appsets[@]} -gt 0 ]; then echo gitops-app; exit 0; fi
+if [ ${#appsets[@]} -gt 0 ]; then echo system; exit 0; fi
 
 nextcfg=(next.config.*)
 if [ ${#nextcfg[@]} -gt 0 ] || { [ -f package.json ] && grep -Eq '"next"[[:space:]]*:' package.json; }; then

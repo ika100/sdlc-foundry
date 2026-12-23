@@ -10,7 +10,7 @@ import yaml
 from cluster_fixtures import (NAME, ORG, SERVER, base, cluster_repo, docs, platform_module, render, render_fails, render_ok, rendered,
                               write_cluster)
 
-ALLOWED_TOP = "cluster, owner, server, org, operators, secretStore, clusters, systems"
+ALLOWED_TOP = "cluster, owner, server, org, operators, secretStore, gateway, pullSecret, clusters, systems"
 
 
 @pytest.fixture()

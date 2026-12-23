@@ -183,7 +183,7 @@ def test_a_gitops_app_repo_adds_components_resources_and_apis_ac_188_2(tmp_path,
     gitops(root)
     fake_gh(tmp_path, monkeypatch, issues=[])
     data = ok(capsys, root, "zebra")
-    assert data["shape"] == "gitops-app" and data["system"] == "shop"
+    assert data["shape"] == "system" and data["system"] == "shop"
     assert data["components"] == [{"name": "api", "type": "service", "lang": "python"},
                                   {"name": "web", "type": "website", "lang": "typescript"}]
     assert data["resources"] == [{"name": "db", "type": "database"}]
@@ -196,5 +196,6 @@ def test_several_systems_need_system_ac_188_2(tmp_path, monkeypatch, capsys):  #
     gitops(root, ("shop", "blog"))
     fake_gh(tmp_path, monkeypatch, issues=[])
     rc, _, err = context(capsys, root, "zebra")
-    assert rc == 1 and err.startswith("ERROR:") and "fix: pass --system NAME" in err
-    assert ok(capsys, root, "zebra", extra=("--system", "blog"))["system"] == "blog"
+    assert rc == 1 and err.startswith("ERROR: this repo holds 2 systems (blog, shop)") and "fix:" not in err   # spec 248: one system per repo
+    rc, _, err = context(capsys, root, "zebra", extra=("--system", "blog"))
+    assert rc == 1 and "this repo holds 2 systems" in err

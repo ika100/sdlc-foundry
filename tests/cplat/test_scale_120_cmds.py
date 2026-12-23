@@ -25,7 +25,7 @@ from scale_fixtures import KEDA, METRICS, RES, cache, cache_system, cpu, expecte
 from system_fixtures import RENDER5, ROOT, files, git, mod, write_system
 from test_commands_114 import commit, gitops5, render_check, run, sysdoc  # noqa: F401  (gitops5 is a fixture)
 
-T = ROOT / "templates" / "gitops-app"
+T = ROOT / "templates" / "system"
 EN = "–"     # U+2013, the dash of `3 (1–5)`
 
 
@@ -820,9 +820,9 @@ def domain_model() -> str:
 
 
 def scaling_section() -> str:
-    text = domain_model()
+    text = (ROOT / "docs" / "RESOURCES.md").read_text()
     m = re.search(r"(?m)^(#{2,4}) Scaling an instance\s*$", text)
-    assert m, "DOMAIN-MODEL.md has no section 'Scaling an instance'"
+    assert m, "RESOURCES.md has no section 'Scaling an instance'"
     rest = text[m.end():]
     nxt = re.search(rf"(?m)^#{{2,{len(m.group(1))}}} ", rest)
     return rest[:nxt.start()] if nxt else rest

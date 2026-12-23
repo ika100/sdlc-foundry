@@ -50,7 +50,7 @@ def next_action(gitops_dir: Path, st: dict) -> dict:
         if waits:
             blocked.append({"id": r["id"], "waits_for": waits})
         elif not stopped and room > 0:
-            entry = r.get("shape") == "gitops-app"
+            entry = r.get("shape") == "system"
             start.append({"id": r["id"], "shape": r.get("shape"), "entry": entry,
                           "clone": str(entry_path(gitops_dir, st["spec"]) if entry else clone_path(gitops_dir, r["id"]))})
             room -= 1
@@ -187,7 +187,7 @@ def _show(gitops_dir: Path, path: str) -> dict:
 def gate_class(gitops_dir: Path, repo: dict) -> str:
     """entry | library | exposed | internal. Exposed means the model has a dev Instance that is exposed."""
     shape = repo.get("shape")
-    if shape == "gitops-app":
+    if shape == "system":
         return "entry"
     entry = next((s for s in core.registry.load() if s["id"] == shape), None)
     if entry is not None and not entry["deployable"]:
@@ -246,7 +246,7 @@ def start_repo(gitops_dir: Path, repo_id: str) -> Path:
         reason = budget.stop(st.get("run_id"), limit, "repo ship start", st["phase"])
         state.escalate(gitops_dir, reason, "decision")
         raise PlatformError(reason, hint=f"no repo ship is started; resume with /system:ship {st['spec']} (--budget {limit}=N raises the limit)")
-    if repo.get("shape") == "gitops-app":
+    if repo.get("shape") == "system":
         path = _start_entry(gitops_dir, st["spec"])
     else:
         path = clone_path(gitops_dir, repo_id).absolute()
@@ -260,7 +260,7 @@ def start_repo(gitops_dir: Path, repo_id: str) -> Path:
             escalate_repo(gitops_dir, repo_id, failure.reason(), "environment")
             raise PlatformError(failure.line())
     gate = gate_class(gitops_dir, repo)
-    repo_spec = None if repo.get("shape") == "gitops-app" else repo_spec_of(gitops_dir, st, repo_id, path)
+    repo_spec = None if repo.get("shape") == "system" else repo_spec_of(gitops_dir, st, repo_id, path)
 
     def change(s: dict) -> None:
         e = s["repos"].setdefault(repo_id, {})

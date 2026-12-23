@@ -1,0 +1,90 @@
+# Copier template: system repo
+# A product-scoped GitOps repo: one system = a set of components + their per-environment pins
+# (Kustomize + ArgoCD ApplicationSet, env-only overlays dev/staging/prod — ADR-006, ADR-014).
+#
+# Usage:
+#   copier copy <platform-checkout>/templates/system ./<project> --data project_name=<name>
+
+_min_copier_version: "9.0.0"
+
+# Only *.jinja files are rendered. Argo CD ({{name}}) and GitHub Actions (${{ }}) use the same
+# delimiters as Jinja, so everything else is copied verbatim.
+_templates_suffix: .jinja
+
+_answers_file: .copier-answers.yml
+
+# Project-owned once generated: /platform:update must not overwrite these.
+_skip_if_exists:
+  - .secrets.baseline.json    # repo-owned once created: it records the repo's own false positives (seeded when missing)
+  - .claude/project-notes.md   # repo-owned notes, loaded by CLAUDE.md (spec 086)
+  - README.md                # project-owned after creation (spec 060)
+  - .github/ISSUE_TEMPLATE/**
+  - applications/**/system.yaml
+  - applications/**/overlays/**
+  - applications/**/applicationset.yaml
+  - bootstrap/**
+  - docs/plan/**
+  - docs/specs/**
+
+_exclude:
+  - "copier.yml"
+  - ".git"
+
+_tasks:
+  - "git init -q -b main"
+  - "devbox install"
+  - "git add -A && git -c user.email=bootstrap@ika100 -c user.name=bootstrap commit -q -m 'chore: bootstrap from system repo template'"
+  - "echo 'Bootstrap complete. Run: cd {{ project_name }} && devbox run quality'"
+
+project_name:
+  type: str
+  help: "GitOps repo name (kebab-case, e.g. 'my-saas-gitops')."
+  validator: >-
+    {%- if not (project_name | regex_search('^[a-z][a-z0-9-]{1,39}$')) -%}
+    project_name must match ^[a-z][a-z0-9-]{1,39}$
+    {%- endif -%}
+
+app_name:
+  type: str
+  help: "Application (product) name. Becomes applications/<app_name>/ and the namespace prefix."
+  default: "{{ project_name | replace('-gitops', '') }}"
+  validator: >-
+    {%- if not (app_name | regex_search('^[a-z][a-z0-9-]{1,39}$')) -%}
+    app_name must match ^[a-z][a-z0-9-]{1,39}$
+    {%- endif -%}
+
+description:
+  type: str
+  help: "One-line description of the application."
+  default: "GitOps repo for the {{ app_name }} application"
+
+github_org:
+  type: str
+  help: "GitHub organization or user that owns the repo and the component repos."
+  default: "ika100"
+
+owner:
+  type: str
+  help: "Who owns the system (a team or person; written to system.yaml)."
+  default: "{{ github_org }}"
+
+cluster_server:
+  type: str
+  help: "Kubernetes API server Argo deploys to (in-cluster by default)."
+  default: "https://kubernetes.default.svc"
+
+dev_observability:
+  type: str
+  help: "Does dev get the LGTM Grafana stack (environments.dev.observability.ui: lgtm in system.yaml)? The cluster repo installs it."
+  choices: [none, lgtm]
+  default: none
+
+docker_registry:
+  type: str
+  help: "Container registry namespace the services push to."
+  default: "ghcr.io/{{ github_org }}"
+
+platform_marketplace_ref:
+  type: str
+  help: "Git ref of ika100/sdlc-foundry to pin the plugin marketplace to."
+  default: "main"

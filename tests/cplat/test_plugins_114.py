@@ -24,7 +24,7 @@ WORKING = {
     "system": ["new", "status", "spec", "plan", "ship", "set", "restore", "autonomy", "explore", "release"],  # spec 117: system restore; spec 124: system autonomy; spec 237: system release
     "component": ["new", "add", "set", "remove", "spec", "plan", "build", "verify", "check", "ship", "fix", "release", "explore"],
     "api": ["list"], "resource": ["add", "remove", "backup", "restore", "upgrade", "query"],  # spec 117: resource backup, restore; spec 121: resource upgrade
-    "instance": ["promote", "secret", "verify"], "issue": ["triage", "report"],
+    "instance": ["promote", "rollback", "secret", "verify"], "issue": ["triage", "report"],
     "platform": ["doctor", "update", "fleet", "runs", "retro", "ui", "release", "next"],  # spec 129: platform release; spec 192: platform next
     "cluster": ["new", "add", "remove", "promote"],   # spec 125 adds the cluster noun after 5.0
 }
@@ -80,7 +80,7 @@ def test_exactly_the_33_working_commands_exist_ac_114_59():  # AC-114.59  (spec 
             if "moved-to" not in fm:
                 found.setdefault(plugin, []).append(f.stem)
     assert {k: sorted(v) for k, v in found.items()} == {k: sorted(v) for k, v in WORKING.items()}
-    assert sum(len(v) for v in found.values()) == 47   # spec 237: plus /system:release; spec 201: plus /cluster:promote; spec 192: plus /platform:next; spec 195: plus /resource:query; spec 188: plus /component:explore and /system:explore; spec 129: plus /platform:release; spec 121: plus /resource:upgrade; 32 (5.0 plus /platform:ui and /system:set), plus /cluster:new|add|remove (spec 125), plus /resource:backup|restore and /system:restore (spec 117), plus /system:autonomy (spec 124)
+    assert sum(len(v) for v in found.values()) == 48   # spec 256: plus /instance:rollback; spec 237: plus /system:release; spec 201: plus /cluster:promote; spec 192: plus /platform:next; spec 195: plus /resource:query; spec 188: plus /component:explore and /system:explore; spec 129: plus /platform:release; spec 121: plus /resource:upgrade; 32 (5.0 plus /platform:ui and /system:set), plus /cluster:new|add|remove (spec 125), plus /resource:backup|restore and /system:restore (spec 117), plus /system:autonomy (spec 124)
     assert not (PLUGINS / "api" / "commands" / "check.md").exists()
 
 
@@ -270,7 +270,7 @@ def test_the_release_is_5_0_0_or_later_ac_114_50():  # AC-114.50
 
 def test_the_gitops_app_shape_belongs_to_the_system_plugin_ac_114_50():  # AC-114.50
     shapes = yaml.safe_load((ROOT / "shapes.yml").read_text())["shapes"]
-    assert next(s for s in shapes if s["id"] == "gitops-app")["plugin"] == "system"
+    assert next(s for s in shapes if s["id"] == "system")["plugin"] == "system"
 
 
 # ---------------- AC-114.51: the CHANGELOG ----------------
@@ -294,7 +294,7 @@ def test_the_changelog_has_the_old_to_new_table_and_the_migration_steps_ac_114_5
 
 # ---------------- AC-114.52: the same words everywhere ----------------
 
-HISTORY_SECTIONS = {"docs/ADOPTING.md": ("Migrating from 4.x to 5.0",)}
+HISTORY_SECTIONS = {"docs/migrating-from-4x.md": ("Migrating from 4.x to 5.0",)}
 OLD_COMMAND = re.compile(r"/(svc|app|gitops|shared):[a-z]|\bcplat (" + "|".join(n.split()[1] for n in CPLAT_MOVED) + r")\b|\bapp\.yaml\b|\bservices\.yaml\b")
 OLD_NOUN = re.compile(r"(?<![\w/-])addons?(?![\w/-])|(?<![\w/-])product\b(?![ -](manager|owner|requirement|management|names))", re.I)
 
@@ -342,6 +342,9 @@ def hits(path: Path) -> list[str]:
             skip = any(h in line for h in HISTORY_SECTIONS[rel])
         # the style guide's Terms table quotes the replaced words it bans (ADR-136)
         if skip or (rel in ("docs/DOMAIN-MODEL.md", "docs/STYLE-GUIDE.md") and line.startswith("|")):
+            continue
+        # the public JSON page names the run report by the heading the spec (263) fixed; the page is the contract
+        if rel == "docs/JSON-OUTPUTS.md" and line == "## `cplat runs --json`":
             continue
         for rx in (OLD_COMMAND, OLD_NOUN):
             m = rx.search(line)
@@ -421,7 +424,7 @@ def test_the_command_tables_list_api_list_check_and_fix_ac_114_71():  # AC-114.7
 
 
 def test_adopting_has_the_migration_section_ac_114_54():  # AC-114.54
-    text = (ROOT / "docs" / "ADOPTING.md").read_text()
+    text = (ROOT / "docs" / "migrating-from-4x.md").read_text()
     assert "## Migrating from 4.x to 5.0" in text
     sec = text.split("## Migrating from 4.x to 5.0", 1)[1].split("\n## ", 1)[0]
     # interface: the command the migration section tells users to run
@@ -434,7 +437,7 @@ def test_adopting_has_the_migration_section_ac_114_54():  # AC-114.54
 def test_every_template_names_the_5_0_spec_command_ac_114_55(template):  # AC-114.55
     f = next(p for p in (ROOT / "templates" / template).glob("CLAUDE.md*"))
     text = f.read_text()
-    want = "/system:spec" if template == "gitops-app" else "/component:spec"
+    want = "/system:spec" if template == "system" else "/component:spec"
     assert want in text and "/svc:spec" not in text and "/app:spec" not in text
 
 

@@ -112,7 +112,7 @@ printf '%s\n' \
   "          persistentVolumeClaim: {claimName: wid}" > "$chart/charts/wid/templates/deployment.yaml"
 
 ext="$work/ext-gitops"
-copy gitops-app "$ext" --data project_name=ext-gitops --data github_org=e2e
+copy system "$ext" --data project_name=ext-gitops --data github_org=e2e
 pkg="$ext/applications/ext/kust-pkg"
 mkdir -p "$pkg"
 printf '%s\n' "apiVersion: kustomize.config.k8s.io/v1beta1" "kind: Kustomization" "resources: [namespace.yaml, pvc.yaml, deployment.yaml]" > "$pkg/kustomization.yaml"

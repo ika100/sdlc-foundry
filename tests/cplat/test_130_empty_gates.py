@@ -75,7 +75,7 @@ def empty_case(template: str, gate: str):
         return True, nop, empty_env(template), no_tests_line(gate)
     if gate in ("test", "validate"):
         return True, nop, {}, validate_line(template)
-    if template == "gitops-app":
+    if template == "system":
         return True, drop_system, {}, render_line(template, gate)
     return True, nop, {"STUB_RENDER_EMPTY": "1"}, render_line(template, gate)
 
@@ -240,19 +240,19 @@ def test_some_skipped_tests_next_to_a_test_that_ran_still_pass_ac_130_6(world, g
 
 @pytest.mark.parametrize("gate", ["validate", "test"])
 def test_gitops_app_validate_with_zero_resources_fails_with_the_line_ac_130_7(world, gate):  # AC-130.7
-    repo, e = world("gitops-app")
-    assert_red(run_sh(recipe_of(repo, gate), repo, e), validate_line("gitops-app"))
+    repo, e = world("system")
+    assert_red(run_sh(recipe_of(repo, gate), repo, e), validate_line("system"))
 
 
 def test_gitops_app_validate_fix_text_is_the_contract_ac_130_7(world):  # AC-130.7
-    repo, e = world("gitops-app")
+    repo, e = world("system")
     proc = run_sh(recipe_of(repo, "validate"), repo, e)
     assert "validate: checked nothing: 0 resources - run `devbox run render` and check that the system has components" in proc.stderr
 
 
 def test_gitops_app_validate_counts_what_kubeconform_reports_not_the_files_it_visited_ac_130_7(world):  # AC-130.7
-    repo, e = world("gitops-app", STUB_KUBECONFORM="Summary: 0 resources found in 2 files - Valid: 0, Invalid: 0, Errors: 0, Skipped: 0")
-    assert_red(run_sh(recipe_of(repo, "validate"), repo, e), validate_line("gitops-app"))
+    repo, e = world("system", STUB_KUBECONFORM="Summary: 0 resources found in 2 files - Valid: 0, Invalid: 0, Errors: 0, Skipped: 0")
+    assert_red(run_sh(recipe_of(repo, "validate"), repo, e), validate_line("system"))
     assert "kubeconform" in world.log()
 
 
@@ -284,10 +284,10 @@ def test_cluster_gitops_invalid_resources_still_fail_without_the_empty_line_ac_1
 
 @pytest.mark.parametrize("gate", ["render-check", "test-fast"])
 def test_gitops_app_render_check_without_a_system_fails_with_the_line_ac_130_9(world, gate):  # AC-130.9
-    repo, e = world("gitops-app")
+    repo, e = world("system")
     drop_system(repo)
     proc = run_sh(recipe_of(repo, gate), repo, e)
-    assert_red(proc, render_line("gitops-app", gate))
+    assert_red(proc, render_line("system", gate))
     assert "OK: up to date" not in proc.stdout
 
 
@@ -301,14 +301,14 @@ def test_cluster_gitops_render_check_comparing_zero_files_fails_with_the_line_ac
 
 @pytest.mark.parametrize("template", GITOPS_TEMPLATES)
 def test_validate_names_itself_in_the_line_of_its_render_check_ac_130_9(world, template):  # AC-130.9
-    repo, e = world(template, **({} if template == "gitops-app" else {"STUB_RENDER_EMPTY": "1"}))
-    if template == "gitops-app":
+    repo, e = world(template, **({} if template == "system" else {"STUB_RENDER_EMPTY": "1"}))
+    if template == "system":
         drop_system(repo)
     assert_red(run_sh(recipe_of(repo, "validate"), repo, e), render_line(template, "validate"))
 
 
 def test_gitops_app_validate_stops_at_its_first_failing_step_ac_130_9(world):  # AC-130.9
-    repo, e = world("gitops-app")
+    repo, e = world("system")
     drop_system(repo)
     proc = run_sh(recipe_of(repo, "validate"), repo, e)
     assert proc.returncode != 0
@@ -404,7 +404,7 @@ def test_composites_chain_their_gates_with_and_and_nothing_swallows_a_failure_ac
 PASSING = {"service-python": {"STUB_PYTEST": "pass"}, "library-python": {"STUB_PYTEST": "pass"}, "service-go": {"STUB_GO": "pass"},
            "service-java": {"STUB_MVN": "pass"}, "library-java": {"STUB_MVN": "pass"}, "web-nextjs": {"STUB_VITEST": "pass"}, "service-typescript": {"STUB_VITEST": "pass"}, "library-typescript": {"STUB_VITEST": "pass"},
            "service-dotnet": {"STUB_DOTNET": "pass"}, "library-dotnet": {"STUB_DOTNET": "pass"},
-           "gitops-app": {"STUB_KUSTOMIZE": "kind: Deployment",
+           "system": {"STUB_KUSTOMIZE": "kind: Deployment",
                           "STUB_KUBECONFORM": "Summary: 1 resource found in 1 file - Valid: 1, Invalid: 0, Errors: 0, Skipped: 0"},
            "cluster-gitops": {"STUB_KUSTOMIZE": "kind: Namespace",
                               "STUB_KUBECONFORM": "Summary: 3 resources found in 1 file - Valid: 3, Invalid: 0, Errors: 0, Skipped: 0"}}
@@ -477,7 +477,7 @@ OPT_OUTS = {"SKIP": "1", "SKIP_GATE": "1", "SKIP_TESTS": "1", "ALLOW_EMPTY": "1"
             "PASS_WITH_NO_TESTS": "1", "PASSWITHNOTESTS": "true", "CI": "false", "FORCE": "1", "CHECKED_NOTHING_OK": "1",
             "SECRETS_SCAN_SKIP": "1", "SKIP_SECRETS_SCAN": "1", "SKIP_VALIDATE": "1", "NO_FAIL_ON_EMPTY": "1"}
 OPT_OUT_CASES = [("service-python", "test"), ("library-python", "test-fast"), ("service-go", "test"), ("service-java", "test-fast"),
-                 ("web-nextjs", "test"), ("gitops-app", "validate"), ("cluster-gitops", "validate"), ("gitops-app", "secrets-scan"),
+                 ("web-nextjs", "test"), ("system", "validate"), ("cluster-gitops", "validate"), ("system", "secrets-scan"),
                  ("service-python", "secrets-scan")]
 
 
@@ -591,7 +591,7 @@ def test_test_recipes_run_only_the_targets_cplat_passes(world, tmp_path, templat
 
 
 def test_gitops_app_recipes_follow_the_contract_ac_130_7():  # AC-130.7, AC-130.9
-    validate = _template_recipe("gitops-app", "validate")
+    validate = _template_recipe("system", "validate")
     for step in ("GATE_NAME=validate bash scripts/uv-script.sh scripts/render.py --check || exit 1",
                  "bash scripts/uv-script.sh scripts/plan.py validate || exit 1",
                  "bash scripts/uv-script.sh scripts/check-k8s-labels.py . || exit 1", 'kustomize build "$d"', "bash scripts/check-policies.sh",
@@ -600,10 +600,10 @@ def test_gitops_app_recipes_follow_the_contract_ac_130_7():  # AC-130.7, AC-130.
     assert re.search(r"kubeconform -strict .*-summary \"\$f\"", validate)
     assert validate.index("scripts/render.py --check") < validate.index("kustomize build") < validate.index("gate.sh nothing validate")
     assert validate.index("gate.sh nothing validate") < validate.index("check-policies.sh")
-    assert _template_recipe("gitops-app", "test") == "devbox run validate"
-    assert _template_recipe("gitops-app", "test-fast") == ("GATE_NAME=test-fast bash scripts/uv-script.sh scripts/render.py --check"
+    assert _template_recipe("system", "test") == "devbox run validate"
+    assert _template_recipe("system", "test-fast") == ("GATE_NAME=test-fast bash scripts/uv-script.sh scripts/render.py --check"
                                                             " && bash scripts/uv-script.sh scripts/plan.py validate")
-    assert _template_recipe("gitops-app", "render-check") == "bash scripts/uv-script.sh scripts/render.py --check"
+    assert _template_recipe("system", "render-check") == "bash scripts/uv-script.sh scripts/render.py --check"
 
 
 def test_cluster_gitops_recipes_follow_the_contract_ac_130_8():  # AC-130.8, AC-130.9
@@ -617,7 +617,7 @@ def test_cluster_gitops_recipes_follow_the_contract_ac_130_8():  # AC-130.8, AC-
     assert _template_recipe("cluster-gitops", "render-check") == "bash scripts/uv-script.sh scripts/render.py --check"
 
 
-@pytest.mark.parametrize("script", ["templates/gitops-app/scripts/render.py", "templates/cluster-gitops/scripts/render.py",
+@pytest.mark.parametrize("script", ["templates/system/scripts/render.py", "templates/cluster-gitops/scripts/render.py",
                                     "templates/cluster-gitops/scripts/system_render.py"])
 def test_the_renderers_count_compared_files_and_read_the_gate_name_ac_130_9(script):  # AC-130.9
     text = (ROOT / script).read_text()

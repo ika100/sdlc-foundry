@@ -95,7 +95,7 @@ def test_service_csharp_is_a_pair_and_a_lone_csharp_is_a_service_ac_218_1():  # 
 
 def test_component_new_renders_the_template_with_a_pascal_case_namespace_ac_218_2(tmp_path):  # AC-218.2
     rc = cplat.main(["component", "new", "order-api", "Order", "service", "--type", "service", "--lang", "csharp",
-                     "--no-github", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
+                     "--no-github", "--system", "acme/x-gitops", "--skip-tasks", "--org", "acme", "--dir", str(tmp_path)])
     assert rc == 0
     repo = tmp_path / "order-api"
     assert re.search(r"^_src_path: .*templates/service-dotnet$", (repo / ".copier-answers.yml").read_text(), re.M)
@@ -233,7 +233,8 @@ def test_ci_has_the_service_job_set_and_the_registry_checks_ac_218_6(default):  
                         "docker-publish", "pin-dev") if j not in jobs] == []
     assert jobs["pin-dev"]["needs"] == "docker-publish"
     assert wf["permissions"] == {"contents": "read"}
-    names = {j.get("name") for j in jobs.values()}
+    import shapes
+    names = {shapes.pr_job_name(j.get("name")) for j in jobs.values()}
     assert [c for c in entry()["ci_checks"] if c not in names] == []
     uses = [st["uses"] for j in jobs.values() for st in j.get("steps", []) if "uses" in st]
     assert uses and all(re.search(r"@[0-9a-f]{40}$", u.split(" ")[0]) for u in uses), uses
@@ -357,9 +358,9 @@ def test_the_platform_tooling_knows_the_shape_ac_218_10():  # AC-218.10
     assert SHAPE in buildtests.TEST_FAST and SHAPE in newapp.SHAPE_ORDER and SHAPE in stages._SERVICE_SHAPES
     assert comprelease.next_dev("v1.2.3", SHAPE, Path("/nonexistent")) is None   # the image tag is the version
     for rel in ("scripts/template-image-scan.py", "scripts/bump_template_pins.py", "scripts/sync-template-copies.py",
-                "scripts/template-lint.py", "scripts/ci-local.sh", "templates/gitops-app/scripts/plan.py"):
+                "scripts/template-lint.py", "scripts/ci-local.sh", "templates/system/scripts/plan.py"):
         assert SHAPE in (ROOT / rel).read_text(), rel
-    assert '("service", "csharp")' in (ROOT / "templates" / "gitops-app" / "scripts" / "render.py").read_text()
+    assert '("service", "csharp")' in (ROOT / "templates" / "system" / "scripts" / "render.py").read_text()
 
 
 def test_deps_reads_the_central_versions_and_finds_the_lock_files_ac_218_10(tmp_path):  # AC-218.10

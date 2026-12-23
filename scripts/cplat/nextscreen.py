@@ -36,13 +36,14 @@ _SOURCES = {
 _ALSO = {"escalation": ("stopped run", "stopped runs"), "stuck": ("stuck run", "stuck runs"),
          "deploy": ("stopped deploy to dev", "stopped deploys to dev"),
          "follow-up": ("release follow-up not merged", "release follow-ups not merged"),
+         "spec-land": ("spec PR not landed", "spec PRs not landed"), "hold": ("held item", "held items"),
          "budget": ("daily budget reached", "daily budget reached"),
          "token": ("platform token to renew", "platform tokens to renew"),
          "answer": ("spec with questions", "specs with questions"), "approve": ("spec to approve", "specs to approve"),
          "triage": ("new issue", "new issues"), "release": ("release ready", "release ready"),
          "promote": ("release to promote", "releases to promote"), "review": ("fix to review", "fixes to review"),
          "build": ("build ready", "build ready"), "ship": ("spec to build", "specs to build")}
-_KIND_STAGE = {"deploy": "Dev", "follow-up": "Release","answer": "Spec", "approve": "Spec", "triage": "Issue", "release": "Release", "promote": "Prod", "review": "Build",
+_KIND_STAGE = {"deploy": "Dev", "follow-up": "Release", "spec-land": "Spec", "answer": "Spec", "approve": "Spec", "triage": "Issue", "release": "Release", "promote": "Prod", "review": "Build",
                "build": "Build", "ship": "Build"}
 _CHANNEL_WORDS = {"desktop": "on the desktop", "github": "on GitHub", "slack": "in Slack", "email": "by e-mail"}
 _KEEP = (*_CHANNEL_WORDS.values(), "look here again")     # phrases wrap() never breaks
@@ -195,18 +196,28 @@ def _group_lines(out: _Lines, group: str, shown: list[dict], judgement: dict | N
     if group == "stopped":
         tokens = [i for i in shown if i.get("kind") == "token"]
         follow_ups = [i for i in shown if i.get("kind") == "follow-up"]     # spec 252: not a stopped run
-        if len(tokens) + len(follow_ups) < len(shown):
-            out.add(f"{_n(len(shown) - len(tokens) - len(follow_ups), 'run', 'runs')} stopped and wait for you.")
+        holds = [i for i in shown if i.get("kind") == "hold"]     # spec 264: a caller hold is not a stopped run
+        if len(tokens) + len(follow_ups) + len(holds) < len(shown):
+            out.add(f"{_n(len(shown) - len(tokens) - len(follow_ups) - len(holds), 'run', 'runs')} stopped and wait for you.")
+        if holds:
+            out.out.extend(wrap(f"{_n(len(holds), 'item', 'items')} held and wait for you."))     # "held" is the word here
         if tokens:
             out.add(f"{_n(len(tokens), 'platform token', 'platform tokens')} must be renewed.")
         if follow_ups:
             out.add(f"{len(follow_ups)} {_ALSO['follow-up'][0 if len(follow_ups) == 1 else 1]}.")
+        spec_lands = [i for i in shown if i.get("kind") == "spec-land"]     # spec 254: counted as a stopped run, named when mixed
+        if spec_lands and len(spec_lands) < len(shown):
+            out.add(f"{len(spec_lands)} of them {_ALSO['spec-land'][0 if len(spec_lands) == 1 else 1]}.")
         for item in shown[:LIMIT]:
             if item.get("kind") == "token":
                 _token_lines(out, item, bang, ascii)
                 continue
             if item.get("stop"):
                 out.lines(bs.stop_lines(item, build, given, bang))
+                continue
+            if item.get("kind") == "hold":
+                out.add(f"  {bang} {item.get('what')}", 6 if ascii else 4)
+                out.out.extend(wrap(f"    Held: {item.get('reason') or ''}", 6))     # the caller's words, not through plain()
                 continue
             reason = (item.get("reason") or "").rstrip(".")
             when = f" (waiting {_age_of(item)})" if _age_of(item) else ""
@@ -426,6 +437,8 @@ def _your_part(state: dict, group: str | None, shown: list[dict]) -> str:
     if group == "stopped":
         if shown and all(i.get("kind") == "token" for i in shown):
             return "Your part: renew the token (a new fine-grained token, then gh secret set), or put it off."
+        if shown and all(i.get("kind") == "hold" for i in shown):
+            return "Your part: clear the hold once its reason is settled, or put it off."
         return "Your part: decide how the stopped run goes on."
     if group == "specs":
         asked = sum(len((i.get("draft") or {}).get("questions") or []) for i in shown if i.get("kind") == "answer")

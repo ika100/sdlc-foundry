@@ -1,4 +1,4 @@
-"""The system switcher (spec 122, AC-122.29): the gitops-app repos of the account and its organisations.
+"""The system switcher (spec 122, AC-122.29): the system repos (topic `gitops-app`) of the account and its organisations.
 
   list_systems() -> [{"repo", "clone", "action"}]   `action` is `open` (a local clone exists) or `clone` (clone it first)
   page(ctx, query) -> HTML of `/switch`

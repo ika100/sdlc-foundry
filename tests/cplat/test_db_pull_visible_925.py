@@ -3,7 +3,7 @@
 1. `cplat system wait`: a pod of a database (add-on) app in ErrImagePull/ImagePullBackOff/InvalidImageName/CrashLoopBackOff for more
    than 60 s is named on the app's progress line (reason, image, last event); a pull failing on the network reads "image pull failing:
    <cause>" on every progress line and keeps waiting; a missing tag or manifest is RED as for a component.
-2. `local-cluster.sh up` (gitops-app and cluster-gitops) pulls the pinned Postgres image into each node in the background with
+2. `local-cluster.sh up` (system repo and cluster-gitops) pulls the pinned Postgres image into each node in the background with
    `crictl pull`, never failing cluster-up.
 
 Seams: the scripted Argo CD of test_143_envwait (`envwait.kubectl`) with `get pods` / `get events` answers, the clock of `waits` and
@@ -178,7 +178,7 @@ def cluster_up(tmp_path, template, rendered=True, operator=False, env=None):
     (skeleton / "scripts").mkdir()
     for f in ("local-cluster.sh", "ports.sh"):
         shutil.copy(TEMPLATES / template / "scripts" / f, skeleton / "scripts" / f)
-    renderer = "render.py" if template == "gitops-app" else "system_render.py"       # the one holding the versions table
+    renderer = "render.py" if template == "system" else "system_render.py"       # the one holding the versions table
     shutil.copy(TEMPLATES / template / "scripts" / renderer, skeleton / "scripts" / renderer)
     (skeleton / ".copier-answers.yml").write_text("github_org: acme\n")
     if rendered:
@@ -214,7 +214,7 @@ def cluster_up(tmp_path, template, rendered=True, operator=False, env=None):
     return run.stdout + run.stderr, dlog.read_text().splitlines(), log
 
 
-@pytest.mark.parametrize("template", ["gitops-app", "cluster-gitops"])
+@pytest.mark.parametrize("template", ["system", "cluster-gitops"])
 def test_cluster_up_pulls_the_rendered_postgres_image_into_each_node(tmp_path, template):
     out, calls, log = cluster_up(tmp_path, template)
     assert "Pre-pulling the Postgres image in the background" in out and str(log) in out
@@ -230,12 +230,12 @@ def test_without_a_rendered_database_a_cluster_repos_operator_brings_the_default
 
 @pytest.mark.parametrize("env,rendered", [({"PREPULL_POSTGRES": "0"}, True), ({}, False)])
 def test_no_pull_when_off_or_no_database(tmp_path, env, rendered):
-    out, calls, _ = cluster_up(tmp_path, "gitops-app", rendered=rendered, env=env)
+    out, calls, _ = cluster_up(tmp_path, "system", rendered=rendered, env=env)
     assert not [c for c in calls if "crictl" in c] and "Pre-pulling" not in out
 
 
 def test_a_failed_pull_is_logged_and_cluster_up_still_succeeds(tmp_path):
-    out, _, log = cluster_up(tmp_path, "gitops-app", env={"DOCKER_EXEC_FAILS": "1"})
+    out, _, log = cluster_up(tmp_path, "system", env={"DOCKER_EXEC_FAILS": "1"})
     assert "Pre-pulling" in out
     text = log.read_text()
     assert "connection refused" in text and f"WARNING: pre-pull of {PG} on k3d-demo-local-server-0 failed" in text

@@ -94,8 +94,8 @@ def test_list_prints_the_set_one_name_per_line_ac_134_3():  # AC-134.3
 
 # ---------------- AC-134.2: the trigger rule ----------------
 
-RUNS = ["templates/gitops-app/scripts/render.py", "templates/gitops-app/devbox.json", "templates/gitops-app/copier.yml",
-        "templates/gitops-app/CLAUDE.md.jinja", "templates/gitops-app/.github/workflows/ci.yml.jinja",
+RUNS = ["templates/system/scripts/render.py", "templates/system/devbox.json", "templates/system/copier.yml",
+        "templates/system/CLAUDE.md.jinja", "templates/system/.github/workflows/ci.yml.jinja",
         "templates/cluster-gitops/scripts/system_render.py", "templates/service-java/Dockerfile", "templates/web-nextjs/Dockerfile",
         "templates/service-python/Dockerfile.jinja", "tests/e2e/run.sh", "tests/e2e/cluster.sh", ".github/workflows/e2e.yml",
         "scripts/e2e-scope.py", "shapes.yml", "scripts/cplat/gitops.py", "scripts/cplat/ship.py", "scripts/cplat/cplat.py",
@@ -103,7 +103,7 @@ RUNS = ["templates/gitops-app/scripts/render.py", "templates/gitops-app/devbox.j
 SKIPS = ["docs/CHANGELOG.md", "docs/guide.md", "README.md", "plugins/component/commands/ship.md", "scripts/cplat/retro.py",
          "scripts/cplat/platrelease.py", "scripts/cplat/console/server.py", "scripts/release-check.py", "tests/cplat/test_x.py",
          "tests/e2e/upgrade.sh", ".github/workflows/ci.yml", ".github/workflows/e2e-upgrade.yml",
-         "templates/gitops-app/.github/workflows/pin-dev.yml", "templates/gitops-app/README.md", "templates/cluster-gitops/docs/x.md",
+         "templates/system/.github/workflows/pin-dev.yml", "templates/system/README.md", "templates/cluster-gitops/docs/x.md",
          "templates/web-nextjs/package.json.jinja", "templates/service-java/pom.xml.jinja"]
 
 

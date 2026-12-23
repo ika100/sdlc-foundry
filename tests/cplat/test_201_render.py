@@ -210,8 +210,8 @@ def test_ac_201_2_no_exception_prints_no_exception_line(repo):  # AC-201.2
 
 
 @pytest.mark.parametrize("exception, message", [
-    ({"systems": {}}, "'systems' is not a shared setting a cluster can override (allowed: operators, secretStore, server)"),
-    ({"owner": "x"}, "'owner' is not a shared setting a cluster can override (allowed: operators, secretStore, server)"),
+    ({"systems": {}}, "'systems' is not a shared setting a cluster can override (allowed: operators, secretStore, server, gateway, pullSecret)"),
+    ({"owner": "x"}, "'owner' is not a shared setting a cluster can override (allowed: operators, secretStore, server, gateway, pullSecret)"),
     ({"operators": ["kyverno"]}, "operators must map operator names to true or false"),
     ({"operators": {"kyverno": "yes"}}, "operators must map operator names to true or false"),
     ({"operators": {"cloudnative-pg": True}}, "operators.cloudnative-pg: true is the shared value (cluster.yaml operators); remove it"),
@@ -236,7 +236,7 @@ def test_ac_201_2_an_exception_file_that_is_not_yaml_or_not_a_mapping_fails(repo
     setup(repo, multi(), {HOME: "a: [unclosed\n"})
     p = render(repo, None)
     assert p.returncode == 1 and re.fullmatch(r"ERROR: clusters/home/cluster.yaml: is not valid YAML \(.*\)\n?", p.stderr)
-    fails(repo, multi(), "must be a mapping of exceptions (operators, secretStore, server)", file="clusters/home/cluster.yaml",
+    fails(repo, multi(), "must be a mapping of exceptions (operators, secretStore, server, gateway, pullSecret)", file="clusters/home/cluster.yaml",
           exceptions={HOME: "- a\n- b\n"})
 
 

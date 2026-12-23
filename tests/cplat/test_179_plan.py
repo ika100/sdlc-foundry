@@ -1,7 +1,7 @@
 """Spec 179 acceptance tests: a system plan carries the instance settings its criteria state (AC-179.1, AC-179.2).
 
-Seams: `templates/gitops-app/scripts/plan.py validate` on a gitops-app checkout with one system plan (the spec 045 and 053 world
-of test_plan.py); `appship.entry_ops`; `cplat component set --resources` on the spec 114 gitops-app world; `spec.provided_by_system`;
+Seams: `templates/system/scripts/plan.py validate` on a system repo checkout with one system plan (the spec 045 and 053 world
+of test_plan.py); `appship.entry_ops`; `cplat component set --resources` on the spec 114 system repo world; `spec.provided_by_system`;
 the planner and ship-entry prompts. Contract: design.md section 1.
 """
 import shutil
@@ -25,7 +25,7 @@ spec_id: 200-shop
 title: Shop
 status: approved
 priority: P1
-shape: gitops-app
+shape: system
 ---
 
 ## Acceptance criteria
@@ -48,7 +48,7 @@ status: {status}
 repos:
   - {{id: shop-api, shape: service-python, summary: API, acs: [AC-200.1], depends_on: [], done: {done}}}
   - id: shop-gitops
-    shape: gitops-app
+    shape: system
     summary: instance settings
 {order}    acs: [{acs}]
     gitops:
@@ -144,7 +144,7 @@ def test_entry_ops_maps_resources_to_repeated_resources_options_in_mapping_order
 
 
 def test_the_slice_of_the_component_lists_the_replicas_and_resources_the_entry_sets_ac_179_1(tmp_path):  # AC-179.1
-    repos = [{"id": "shop-gitops", "shape": "gitops-app", "gitops": [
+    repos = [{"id": "shop-gitops", "shape": "system", "gitops": [
         {"replicas": 2, "component": "shop-api", "instance": "staging"},
         {"replicas": 3, "component": "shop-api"},
         {"replicas": 5, "component": "shop-web"},
@@ -239,7 +239,7 @@ def test_a_criterion_with_a_setting_and_no_gitops_task_is_refused_naming_id_and_
     out = check(shop, plan_text(["{env: {LOG_LEVEL: debug}, component: shop-api}"], acs="AC-200.3")
                 .replace("acs: [AC-200.1]", "acs: [AC-200.1, AC-200.2]"))
     assert out.returncode == 1
-    assert ("AC-200.2 names the instance setting `replicas` but no gitops-app entry lists it in acs: add the operation to the "
+    assert ("AC-200.2 names the instance setting `replicas` but no system repo entry lists it in acs: add the operation to the "
             "gitops entry and AC-200.2 to its acs (spec 179)") in out.stderr
 
 
@@ -247,7 +247,7 @@ def test_every_key_of_the_criterion_is_named_in_order_of_appearance_ac_179_2(sho
     out = check(shop, plan_text(["{replicas: 2, component: shop-api}"], acs="AC-200.2")
                 .replace("acs: [AC-200.1]", "acs: [AC-200.1, AC-200.3]"))
     assert out.returncode == 1
-    assert "AC-200.3 names the instance setting `env`, `replicas` but no gitops-app entry lists it in acs" in out.stderr
+    assert "AC-200.3 names the instance setting `env`, `replicas` but no system repo entry lists it in acs" in out.stderr
     assert "AC-200.2 names" not in out.stderr
 
 
@@ -272,7 +272,7 @@ def test_a_criterion_that_names_host_needs_a_gitops_task_too_ac_179_2(shop):  # 
     (shop / "docs" / "specs" / "200-shop" / "spec.md").write_text(
         SPEC.replace("checkout returns a URL", "the web is reachable at the host shop"))
     out = check(shop, plan_text())
-    assert out.returncode == 1 and "AC-200.1 names the instance setting `host` but no gitops-app entry lists it in acs" in out.stderr
+    assert out.returncode == 1 and "AC-200.1 names the instance setting `host` but no system repo entry lists it in acs" in out.stderr
     ok = plan_text().replace("acs: [AC-200.1]", "acs: []").replace("acs: [AC-200.2, AC-200.3]", "acs: [AC-200.1, AC-200.2, AC-200.3]")
     assert check(shop, ok).returncode == 0
 

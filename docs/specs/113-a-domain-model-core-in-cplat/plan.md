@@ -1,6 +1,6 @@
 ---
 spec_id: 113-a-domain-model-core-in-cplat
-spec_hash: b710c65bb484
+spec_hash: ae212412459e
 summary: One tested module (scripts/cplat/model.py) loads a gitops-app into System, Component, Resource, Environment,
   Instance and Resource instance with their rules; status, promote, smoke, the staging promotion, the alert poll, secret
   and the app-ship gate class take their answers from it with unchanged output; `cplat model show [--json]` prints the

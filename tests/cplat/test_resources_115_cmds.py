@@ -20,7 +20,7 @@ import cplat
 import gitops
 import update
 import release_support
-from resources_fixtures import (APP, KEYS, PIN_RE, comp, db, normalized, platform_render_module, system, tree, unpin)
+from resources_fixtures import (APP, ENVS, KEYS, PIN_RE, comp, db, normalized, platform_render_module, system, tree, unpin, without_ns249)
 from system_fixtures import (FULL5, RENDER5, ROOT, build_old_gitops, files, generated, git, init_git, load, mod, write_system)
 
 SYS = f"{APP}/system.yaml"
@@ -103,7 +103,7 @@ def test_add_prints_the_next_steps_ac_115_13(repo, capsys):  # AC-115.13
     rc, out, err = run("resource", "add", "orders-db", "--type", "database", "--repo-dir", repo, capsys=capsys)
     assert rc == 0, err
     assert "let components use it: /component:set <component> --uses orders-db (or uses: [orders-db] in system.yaml)" in out
-    assert "operators/root.yaml" not in out and "devbox run bootstrap" not in out and "operators: owner" not in out, "6.0: no operators/ step (AC-247.4)"
+    assert "operators/root.yaml" in out and "devbox run bootstrap" in out and "operators: owner" in out
     commit(repo)
     rc, out, _ = run("resource", "add", "ext", "--type", "database", "--external", "--repo-dir", repo, capsys=capsys)
     assert rc == 0 and "put the keys uri, host, port, dbname, user, password in the secret store platform-secrets" in out
@@ -216,6 +216,7 @@ def test_remove_pr_uses_the_resource_branch_ac_115_14(tmp_path, monkeypatch):  #
 def model_doc():
     doc = system({"orders-db": db(instances={"prod": {"external": True}}), "ext": db(external=True, remote={"path": "{env}/{resource}"}), "idle-db": db()},
                  {"api": comp("api", ["orders-db", "ext"]), "web": comp("web", ["orders-db"], envs=("dev",))})
+    doc["environments"]["dev"]["operators"] = "owner"
     return doc
 
 
@@ -245,6 +246,11 @@ def test_resource_instances_carry_type_external_secret_application_and_store_key
     assert (e.external, e.argo_application, e.secret, e.store_key) == (True, None, "shop-ext-app", "staging/ext")
 
 
+def test_the_environment_carries_operators_ac_115_15(mrepo):  # AC-115.15
+    m = mod("model").load_dir(mrepo / APP)
+    assert [e.operators for e in m.environments] == ["owner", None, None]
+
+
 def test_the_json_keeps_schema_2_and_adds_the_fields_ac_115_15(mrepo, capsys):  # AC-115.15
     rc = cplat.main(["model", "show", "--repo-dir", str(mrepo), "--json"])
     d = json.loads(capsys.readouterr().out)
@@ -257,7 +263,7 @@ def test_the_json_keeps_schema_2_and_adds_the_fields_ac_115_15(mrepo, capsys):  
                                          "secret": "shop-orders-db-app", "store_key": "shop-prod-orders-db", "sizing": {}, "backup": None,  # spec 117: backup field
                                          "version": None, "pinned": None}  # spec 121: an external instance has no version or pin
     assert ri[("orders-db", "dev")]["argo_application"] == "addon-orders-db-dev" and ri[("orders-db", "dev")]["external"] is False
-    assert {e["name"]: e.get("operators") for e in d["environments"]} == {"dev": "owner", "staging": "owner", "prod": "owner"}   # spec 247: the cluster repo owns them all
+    assert {e["name"]: e.get("operators") for e in d["environments"]} == {"dev": "owner", "staging": None, "prod": None}
 
 
 def test_the_text_lists_resources_and_instances_ac_115_15(mrepo, capsys):  # AC-115.15
@@ -269,7 +275,7 @@ def test_the_text_lists_resources_and_instances_ac_115_15(mrepo, capsys):  # AC-
     assert "    prod  type database  external true  argo -  secret shop-orders-db-app  store shop-prod-orders-db" in lines
     assert "    staging  type database  external true  argo -  secret shop-ext-app  store staging/ext" in lines
     env = {ln.split()[0]: ln for ln in lines if ln.startswith("  dev  host") or ln.startswith("  staging  host") or ln.startswith("  prod  host")}
-    assert all("operators" not in line for line in env.values())
+    assert env["dev"].endswith("  operators owner") and "operators" not in env["staging"] and "operators" not in env["prod"]
 
 
 def test_the_renderer_and_the_model_agree_on_resource_instances_ac_115_15(tmp_path):  # AC-115.15  (AC-114.70 check extended)
@@ -316,16 +322,12 @@ def kube(monkeypatch, installed: str | None, kubectl: bool = True):
     return calls
 
 
-def op_system(path, doc):
-    """A 6.0 system repo the doctor reads its operator needs from: the system plus the repo's own renderer (spec 247)."""
-    write_system(path, doc)
-    (path / "scripts").mkdir(exist_ok=True)
-    shutil.copy(RENDER5, path / "scripts" / "render.py")
-    return path
-
-
-def op_repo(tmp_path):
-    return op_system(tmp_path, system({"orders-db": db()}, {"api": comp("api", ["orders-db"])}))
+def op_repo(tmp_path, owner=()):
+    doc = system({"orders-db": db()}, {"api": comp("api", ["orders-db"])})
+    for e in owner:
+        doc["environments"][e]["operators"] = "owner"
+    write_system(tmp_path, doc)
+    return tmp_path
 
 
 def expected():
@@ -339,7 +341,7 @@ def test_doctor_is_ok_when_the_platform_managed_operator_matches_ac_115_18(tmp_p
     calls = kube(monkeypatch, op["operator_version"])
     [row] = operator_rows(op_repo(tmp_path))
     assert row["status"] == "ok"
-    assert row["detail"] == f"installed {op['operator_version']}, expected {op['operator_version']} (no cluster repo lists this system)"
+    assert row["detail"] == f"installed {op['operator_version']}, expected {op['operator_version']} (Argo CD application operator-cloudnative-pg)"
     assert any("cloudnative-pg" in " ".join(c) and "deploy" in c for c in calls)
 
 
@@ -348,34 +350,40 @@ def test_doctor_warns_when_the_platform_managed_operator_is_missing_ac_115_18(tm
     kube(monkeypatch, None)
     [row] = operator_rows(op_repo(tmp_path))
     assert row["status"] == "warn"
-    assert row["detail"] == f"not installed in the current kube context, expected {op['operator_version']} (no cluster repo lists this system)"
-    assert "list cloudnative-pg in" in row["fix"] and "cluster.yaml" in row["fix"]
+    assert row["detail"] == f"not installed in the current kube context, expected {op['operator_version']} (Argo CD application operator-cloudnative-pg)"
+    assert "apply operators/root.yaml once: KUBE_CONTEXT=" in row["fix"] and "devbox run bootstrap" in row["fix"]
 
 
 def test_doctor_warns_when_the_platform_managed_operator_differs_ac_115_18(tmp_path, monkeypatch):  # AC-115.18
     op = expected()
     kube(monkeypatch, "0.0.1")
     [row] = operator_rows(op_repo(tmp_path))
-    assert row["status"] == "warn" and row["detail"] == f"installed 0.0.1, expected {op['operator_version']} (no cluster repo lists this system)"
-    assert row["fix"] == "sync operator-cloudnative-pg in the cluster repo's Argo CD"
+    assert row["status"] == "warn" and row["detail"] == f"installed 0.0.1, expected {op['operator_version']} (Argo CD application operator-cloudnative-pg)"
+    assert row["fix"] == "sync operator-cloudnative-pg in Argo CD"
 
 
-def test_doctor_names_the_cluster_repo_that_lists_the_system_ac_115_18(tmp_path, monkeypatch):  # AC-115.18 (spec 247)
-    import doctor
+def test_doctor_compares_the_versions_of_an_owner_managed_environment_ac_115_18(tmp_path, monkeypatch):  # AC-115.18
     op = expected()
-    monkeypatch.setattr(doctor, "_cluster_info", lambda r: (["acme/home"], False))
+    repo = op_repo(tmp_path, owner=ENVS)
+    kube(monkeypatch, op["operator_version"])
+    [ok_row] = operator_rows(repo)
+    assert ok_row["status"] == "ok" and ok_row["detail"].startswith(f"installed {op['operator_version']}, expected {op['operator_version']} (operators: owner in dev")
     kube(monkeypatch, None)
-    [missing] = operator_rows(op_repo(tmp_path))
-    assert missing["status"] == "warn" and missing["detail"].startswith(f"not installed in the current kube context, expected {op['operator_version']} (cluster repo acme/home)")
-    assert missing["fix"] == "list cloudnative-pg in acme/home's cluster.yaml (the system commands open that PR)"
+    [missing] = operator_rows(repo)
+    assert missing["status"] == "warn" and missing["detail"].startswith(f"not installed in the current kube context, expected {op['operator_version']} (operators: owner in dev")
+    assert missing["fix"] == f"install the cloudnative-pg chart {op['chart_version']} (operator {op['operator_version']})"
+    kube(monkeypatch, "0.0.1")
+    [differs] = operator_rows(repo)
+    assert differs["status"] == "warn" and differs["detail"].startswith(f"installed 0.0.1, expected {op['operator_version']} (operators: owner in dev")
+    assert differs["fix"] == f"move the cloudnative-pg chart to {op['chart_version']} (operator {op['operator_version']})"
 
 
 def test_doctor_has_no_operator_row_without_an_in_cluster_database_or_kubectl_ac_115_18(tmp_path, monkeypatch):  # AC-115.18
     kube(monkeypatch, None)
     assert len(operator_rows(op_repo(tmp_path / "with-db"))) == 1, "a row exists where a database runs in the cluster"
-    op_system(tmp_path / "ext", system({"e": db(external=True)}, {"api": comp("api", ["e"])}))
+    write_system(tmp_path / "ext", system({"e": db(external=True)}, {"api": comp("api", ["e"])}))
     assert operator_rows(tmp_path / "ext") == []
-    op_system(tmp_path / "none", system(None))
+    write_system(tmp_path / "none", system(None))
     assert operator_rows(tmp_path / "none") == []
     kube(monkeypatch, None, kubectl=False)
     assert operator_rows(op_repo(tmp_path / "db")) == []
@@ -384,7 +392,7 @@ def test_doctor_has_no_operator_row_without_an_in_cluster_database_or_kubectl_ac
 def test_doctor_no_longer_has_the_never_matching_postgres_row_ac_115_18(tmp_path, monkeypatch):  # AC-115.18
     import doctor
     kube(monkeypatch, None)
-    op_system(tmp_path, system({"postgres": db()}, {"api": comp("api", ["postgres"])}))
+    write_system(tmp_path, system({"postgres": db()}, {"api": comp("api", ["postgres"])}))
     assert not [c for c in doctor.check_addons(tmp_path) if c["name"] == "addon postgres"]
     assert len(operator_rows(tmp_path)) == 1
 
@@ -415,7 +423,8 @@ def test_migrate_writes_the_same_system_yaml_as_5_0_ac_115_6(migrated):  # AC-11
 
 def test_migrate_renders_the_4_7_tree_except_the_pinned_image_ac_115_6(migrated):  # AC-115.6
     assert migrated.rc == 0, migrated.err
-    after = update._without_log_tailer(update._without_credential_writers(generated(migrated.repo)))   # spec 128: generated secrets are written by a credentials Job; spec 182: log tailer
+    after = update._without_log_tailer(update._without_credential_writers(
+        {k: without_ns249(v) for k, v in generated(migrated.repo).items()}))   # spec 128: generated secrets are written by a credentials Job; spec 182: log tailer; spec 249: the namespace label is new
     before = update._without_log_tailer(update._without_credential_writers(migrated.before))
     assert sorted(after) == sorted(before)
     diff = [k for k in sorted(after) if after[k] != before[k]]
@@ -432,10 +441,10 @@ def test_migrate_renders_the_4_7_tree_except_the_pinned_image_ac_115_6(migrated)
 # ---------------- AC-115.16: docs, changelog, versions ----------------
 
 def test_the_domain_model_guide_documents_the_resources_ac_115_16():  # AC-115.16
-    text = (ROOT / "docs" / "DOMAIN-MODEL.md").read_text()
+    text = (ROOT / "docs" / "RESOURCES.md").read_text()
     for needle in ("resources.<name>", "database", "bucket", "cache", "broker", "external", "remote",
                    "instances.<env>", "ORDERS_DB_DATABASE_URL", "USERS_DB_PGHOST", "operators"):
-        assert needle in text, f"DOMAIN-MODEL.md lacks {needle!r}"
+        assert needle in text, f"RESOURCES.md lacks {needle!r}"
 
 
 def test_the_changelog_lists_the_change_in_a_minor_section_that_is_not_breaking_ac_115_16():  # AC-115.16

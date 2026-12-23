@@ -12,6 +12,9 @@ The GitOps repo owns every manifest. applications/<system>/system.yaml is the on
   applications/<system>/autonomy.json                         only when system.yaml declares autonomy (spec 124): what an engine reads
   applications/<system>/engine/<env>/                          configmap.yaml (ai-ops-model, model.json), kustomization.yaml: only for the environment
                                                                that owns the model of its cluster, when an environment declares autonomy.engine (spec 226)
+  operators/                                                  Argo CD applications of the operators the system needs (versions table); with the answer
+                                                               property_operators: install (.copier-answers.yml, default owner) also External Secrets,
+                                                               Kyverno and LGTM (operators/apps/lgtm.yaml, operators/lgtm/); never for operators: owner
   applications/<system>/addons/<env>/<db>/restore-state.yaml  written by `cplat resource restore`/`upgrade`: clusters and archives (server, major)
   bootstrap/<system>-root.yaml                                 root Argo Application (app-of-apps), applied once by a human
   applications/<system>/applicationset-<env>.yaml              split form only (spec 201): that environment's ApplicationSets, each with
@@ -44,6 +47,7 @@ system.yaml (every value explicit and reviewable; the model is described in docs
         rules: [{name: HighErrorRate, query: "<PromQL>", severity: warning, summary: "optional"}]   # critical | warning | info
         queryURL: https://prom.example.com/api/prom # optional; querySecret: <name> or <namespace>/<name> (key AUTHORIZATION)
         alertmanagerURL: https://am.example.com     # optional
+      operators: owner                              # optional, the only value: the platform installs no operator here (spec 115)
       backup: {to: backups, schedule: "0 3 * * *", retention: 30d}   # optional (spec 117): back the environment up to a bucket resource
     staging:
       promote: after-dev-smoke       # after-dev-smoke | manual (default); dev takes none; prod is always promoted by hand
@@ -92,6 +96,11 @@ system.yaml (every value explicit and reviewable; the model is described in docs
       #   scale: {max: 5, on: {cache: sessions, list: jobs, length: 20}}   # KEDA on a Redis/Valkey list length
       #   min and max are whole numbers, 1..20 (at most 20 replicas); min <= max; min: 0 only with a queue trigger (consumes, cache).
       #   cpu/memory need a metrics server: answer resource_metrics (provided | install) in .copier-answers.yml; install renders it.
+      # schedule (spec 258): a service with `schedule` renders a CronJob instead of a Deployment (no port, probes, expose, replicas,
+      # scale, metrics or provides). Five-field cron in UTC; instances.<env>.schedule sets one environment's time; suspend: true pauses it.
+      #   schedule: "0 3 * * *"                                            # needs image; runs with concurrencyPolicy Forbid
+      #   command: [python, -m, report, --all]                             # optional list of arguments; replaces the image's entrypoint
+      #   instances: {dev: {}, staging: {schedule: "0 * * * *"}, prod: {suspend: true}}   # removing suspend resumes the job
     todo-lib: {type: library, lang: python, repo: org/todo-lib}    # a library has no instances and renders nothing
   apis:
     todo-api-rest: {type: openapi}   # openapi | grpc | graphql | events; changes no manifest
@@ -135,7 +144,7 @@ system.yaml (every value explicit and reviewable; the model is described in docs
       external: true
       remote: {s3: {endpoint: "https://s3.eu-central-1.amazonaws.com", bucket: acme-backups, region: eu-central-1, forcePathStyle: false}}
 
-External component (spec 069, ADR-029): a component whose manifests this generator cannot express (CronJobs, volumes,
+External component (spec 069, ADR-029): a component whose manifests this generator cannot express (volumes,
 a login proxy, a Helm chart with CRDs). The package is owned by this repo or pinned to the component repo's chart;
 render.py only wires it into the environments and pins its image, so pin-dev, /instance:promote and /system:status work.
 It takes only type, lang, repo, image, external, provides, consumes and instances (an instance sets only `promote`):
@@ -180,11 +189,11 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 ENVS = ["dev", "staging", "prod"]
 NOT_MIGRATED = "not migrated to 5.0: run `cplat platform update --migrate`"
-MANAGED_FILES = {"deployment.yaml", "service.yaml", "httproute.yaml", "kustomization.yaml", "password-generator.yaml", "application.yaml",
+MANAGED_FILES = {"deployment.yaml", "cronjob.yaml", "service.yaml", "httproute.yaml", "kustomization.yaml", "password-generator.yaml", "application.yaml",
                  "hpa.yaml", "scaledobject.yaml", "triggerauthentication.yaml"}
 MANAGED_PREFIXES = ("externalsecret-", "credentials-")
 TOP_KEYS = ["system", "owner", "environments", "components", "apis", "resources", "gateway", "secretStore", "registries", "autonomy"]
-ENV_KEYS = ["host", "url", "policy", "promote", "observability", "backup", "autonomy", "cluster"]
+ENV_KEYS = ["host", "url", "policy", "promote", "observability", "operators", "backup", "autonomy", "cluster"]
 # Valid type/lang pairs (the languages of shapes.yml); service/unknown is what the migration writes for a 4.x entry without a known shape.
 VALID_PAIRS = [("service", "python"), ("service", "java"), ("service", "go"), ("service", "typescript"), ("service", "csharp"),
                ("website", "typescript"), ("library", "python"), ("library", "typescript"), ("library", "csharp"), ("library", "java"),
@@ -196,10 +205,13 @@ COMMON_KEYS = ["type", "lang", "repo"]
 SERVICE_PORT = 80
 SERVICE_KEYS = [*COMMON_KEYS, "image", "port", "probes", "user", "volumes", "env", "secretRefs", "secrets", "replicas", "resources",
                 "expose", "metrics", "provides", "consumes", "uses", "instances", "scale"]
+SCHEDULE_KEYS = ["schedule", "command"]     # spec 258: allowed on a service too, but kept out of the list the unknown-key error prints (AC-258.8)
 # Keys an external component may carry: its package owns ports, probes, secrets and exposure (spec 069).
 EXTERNAL_KEYS = [*COMMON_KEYS, "image", "external", "provides", "consumes", "instances"]
 LIBRARY_KEYS = [*COMMON_KEYS, "provides", "consumes"]
 INSTANCE_KEYS = ["replicas", "resources", "env", "promote", "secrets", "autonomy", "scale"]
+SCHEDULE_INSTANCE_KEYS = ["schedule", "suspend"]    # spec 258: allowed too, but kept out of the list the unknown-key error prints (AC-258.8)
+SCHEDULE_WHY = "(a scheduled component runs to completion: no port, probes, expose, replicas, scale or metrics)"
 SCALE_KEYS = ["min", "max", "on"]
 SCALE_MAX = 20
 ON_FORMS = "{cpu: <percent>}, {memory: <percent>}, {consumes: <api>, lag: <n>} or {cache: <resource>, list: <key>, length: <n>}"
@@ -795,13 +807,11 @@ def validate_environments(doc: dict) -> tuple[dict, dict]:
     if names != ENVS:
         fail(f"environments must be dev, staging, prod in this order (the promotion order), got {', '.join(map(str, names)) or 'none'}")
     hosts: dict[str, str] = {}
-    conf: dict = {"policy": {}, "observability": {}, "backup": {}, "autonomy": {}, "promote": {}, "declared": False, "cluster": {}}
+    conf: dict = {"policy": {}, "observability": {}, "operators": {}, "backup": {}, "autonomy": {}, "promote": {}, "declared": False, "cluster": {}}
     for e in ENVS:
         c = envs[e] if envs[e] is not None else {}
         if not isinstance(c, dict):
             fail(f"environments.{e} must be a mapping")
-        if "operators" in c:
-            fail(f"environments.{e}.operators is gone in 6.0 (the cluster repo installs every operator): run /platform:update --migrate")
         for k in c:
             if k not in ENV_KEYS:
                 fail(f"environments.{e}: unknown key '{k}' (allowed: {', '.join(ENV_KEYS)})")
@@ -826,6 +836,10 @@ def validate_environments(doc: dict) -> tuple[dict, dict]:
             check_promote(f"environments.{e}.promote", e, c["promote"])
         if "observability" in c:
             conf["observability"][e] = validate_observability(e, c["observability"])
+        if "operators" in c:
+            if c["operators"] != "owner":
+                fail(f"environments.{e}.operators must be owner, got '{c['operators']}'")
+            conf["operators"][e] = "owner"
         if "backup" in c:
             conf["backup"][e] = c["backup"]       # checked by validate_backups, once the resources are known
         conf["autonomy"][e] = validate_autonomy(e, c.get("autonomy"))
@@ -1051,7 +1065,7 @@ def check_scale(at: str, scale) -> dict:
 EXCLUSIVE = "scale and replicas exclude each other; remove one (replicas is a fixed number, scale lets the autoscaler choose between min and max)"
 
 
-def validate_instances(c: str, spec: dict, external: bool, comp_scale: dict | None = None) -> dict:
+def validate_instances(c: str, spec: dict, external: bool, comp_scale: dict | None = None, scheduled: bool = False) -> dict:
     """The effective settings of every instance: {env: {replicas, resources, env, secrets}}; keys = where the component runs."""
     inst = spec.get("instances")
     if inst is None:
@@ -1071,7 +1085,7 @@ def validate_instances(c: str, spec: dict, external: bool, comp_scale: dict | No
             fail(f"{label} must be a mapping")
         allowed = ["promote", "autonomy"] if external else INSTANCE_KEYS
         for k in i:
-            if k not in allowed:
+            if k not in allowed and (external or k not in SCHEDULE_INSTANCE_KEYS):
                 fail(f"{label}: unknown key '{k}' (allowed: {', '.join(allowed)})")
         if "promote" in i:
             check_promote(f"{label}.promote", e, i["promote"])
@@ -1084,6 +1098,22 @@ def validate_instances(c: str, spec: dict, external: bool, comp_scale: dict | No
         if external:
             out[e] = eff
             continue
+        if not scheduled:
+            for k in ("schedule", "suspend"):
+                if k in i:
+                    what = ("a component is scheduled in every environment or in none" if k == "schedule"
+                            else "only a scheduled component can be suspended")
+                    fail(f"{label}: {k} needs schedule on the component ({what})")
+        else:
+            if "schedule" in i:
+                check_cron(label, i["schedule"])
+            if "suspend" in i and not isinstance(i["suspend"], bool):
+                fail(f"{label}.suspend must be true or false")
+            for k in ("replicas", "scale"):
+                if k in i:
+                    fail(f"{label}: {k} cannot be combined with schedule {SCHEDULE_WHY}")
+            eff["schedule"] = i.get("schedule", spec["schedule"])
+            eff["suspend"] = i.get("suspend", False)
         scale = None
         if "scale" in i:
             if "replicas" in i:
@@ -1169,17 +1199,32 @@ def validate_component(app_dir: Path, c: str, spec) -> dict:
             fail(f"components.{c}: missing 'image' (the pin applies to it)")
     else:
         for k in spec:
-            if k not in allowed:
+            if k not in allowed and k not in SCHEDULE_KEYS:
                 fail(f"components.{c}: unknown key '{k}' (allowed: {', '.join(allowed)})")
-        for k in ("image", "port", "probes"):
+        if "schedule" in spec:
+            if t != "service":
+                fail(f"components.{c}: schedule needs type service (a website serves HTTP)")
+            for k in ("port", "probes", "expose", "replicas", "scale", "metrics"):
+                if k in spec:
+                    fail(f"components.{c}: {k} cannot be combined with schedule {SCHEDULE_WHY}")
+            if spec.get("provides"):
+                fail(f"components.{c}: provides cannot be combined with schedule (a scheduled component runs to completion and serves no API)")
+            check_cron(f"components.{c}", spec["schedule"])
+            if "command" in spec:
+                command = spec["command"]
+                if not isinstance(command, list) or not command or not all(isinstance(a, str) for a in command):
+                    fail(f"components.{c}.command must be a non-empty list of strings (arguments, never one shell string)")
+        elif "command" in spec:
+            fail(f"components.{c}: command needs schedule (only a scheduled component replaces the image's entrypoint)")
+        for k in (("image",) if "schedule" in spec else ("image", "port", "probes")):
             if k not in spec:
                 fail(f"components.{c}: missing '{k}'")
-        if not isinstance(spec["probes"], dict) or set(spec["probes"]) != {"liveness", "readiness"}:
+        if "schedule" not in spec and (not isinstance(spec["probes"], dict) or set(spec["probes"]) != {"liveness", "readiness"}):
             fail(f"components.{c}: probes needs liveness and readiness")
         validate_secrets(f"components.{c}", spec.get("secrets") or [])
         validate_env_vars(f"components.{c}", spec.get("env"))
     svc = {**base, "image": image, "uses": str_list(f"components.{c}", "uses", spec.get("uses"))}
-    for k in ("port", "probes", "user", "volumes", "secretRefs", "expose", "metrics", "external"):
+    for k in ("port", "probes", "user", "volumes", "secretRefs", "expose", "metrics", "external", "schedule", "command"):
         if k in spec:
             svc[k] = spec[k]
     comp_scale = None
@@ -1187,7 +1232,7 @@ def validate_component(app_dir: Path, c: str, spec) -> dict:
         if "replicas" in spec:
             fail(f"components.{c}: {EXCLUSIVE}")
         comp_scale = check_scale(f"components.{c}", spec["scale"])
-    eff = validate_instances(c, spec, external, comp_scale)
+    eff = validate_instances(c, spec, external, comp_scale, "schedule" in spec and not external)
     svc["environments"] = list(eff)
     svc["_eff"] = eff
     if external:
@@ -1877,7 +1922,7 @@ def _load_system(app_dir: Path) -> dict:
         warnings.append(f"components.{c}: external kustomize package in {e1} and {e2} deploys into namespace {ns} on cluster {cluster}; "
                         f"name its objects per environment or give one its own namespace with external.envNamespace")
     cfg = {"gateway": doc.get("gateway"), "secretStore": doc.get("secretStore"), "hosts": hosts, "registries": [str(r) for r in registries],
-           "policy": env_conf["policy"], "observability": env_conf["observability"],
+           "policy": env_conf["policy"], "observability": env_conf["observability"], "operators": env_conf["operators"],
            "backup": backups, "resources": resources, "events": events, "cluster": env_conf["cluster"]}
     cfg["autoscaling"] = {e: "keda" if any(s["_eff"][e]["scale"]["trigger"] in ("consumes", "cache") for s in services if "external" not in s
                                           and e in s["environments"] and s["_eff"][e].get("scale")) else None for e in ENVS}
@@ -2024,7 +2069,8 @@ def external_files(app: str, svc: dict, env: str, tag: str, server: str, app_dir
                        "helm": helm_source},
             "destination": {"server": server, "namespace": new},
             "syncPolicy": {"automated": {"prune": True, "selfHeal": True},
-                           "syncOptions": ["CreateNamespace=true", "ServerSideApply=true"]},
+                           "syncOptions": ["CreateNamespace=true", "ServerSideApply=true"],
+                           "managedNamespaceMetadata": NS_METADATA},
         },
     }
     kust["resources"] = ["application.yaml"]
@@ -2090,7 +2136,7 @@ def allowed_registries(services: list[dict], cfg: dict, env: str) -> list[str]:
     return sorted(prefixes)
 
 
-def guardrail_policy(app: str, env: str, mode: str, registries: list[str]) -> dict:
+def guardrail_policy(app: str, env: str, mode: str, registries: list[str], cronjobs: bool = False) -> dict:
     """Namespaced Kyverno (CEL) policy every rendered Deployment satisfies; a violation means someone bypassed render.py."""
     import json
     pod = "variables.pod"
@@ -2112,14 +2158,19 @@ def guardrail_policy(app: str, env: str, mode: str, registries: list[str]) -> di
     ]
     if env != "dev":
         rules.append(("images must be pinned to a tag other than latest", f'{pod}.containers.all(c, c.image.contains(":") && !c.image.endsWith(":latest"))'))
+    resource_rules = [{"apiGroups": ["apps"], "apiVersions": ["v1"], "operations": ["CREATE", "UPDATE"], "resources": ["deployments"]}]
+    pod_expression = "object.spec.template.spec"
+    if cronjobs:    # spec 258: an environment with a scheduled instance also guards CronJobs
+        resource_rules.append({"apiGroups": ["batch"], "apiVersions": ["v1"], "operations": ["CREATE", "UPDATE"], "resources": ["cronjobs"]})
+        pod_expression = "object.kind == 'CronJob' ? object.spec.jobTemplate.spec.template.spec : object.spec.template.spec"
     return {
         "apiVersion": POLICY_API, "kind": "NamespacedValidatingPolicy",
         "metadata": {"name": "platform-guardrails", "namespace": f"{app}-{env}",
                      "labels": {"app.kubernetes.io/part-of": app, "app.kubernetes.io/managed-by": "gitops-app"}},
         "spec": {
             "validationActions": [POLICY_MODES[mode]],
-            "matchConstraints": {"resourceRules": [{"apiGroups": ["apps"], "apiVersions": ["v1"], "operations": ["CREATE", "UPDATE"], "resources": ["deployments"]}]},
-            "variables": [{"name": "pod", "expression": "object.spec.template.spec"}, {"name": "registries", "expression": json.dumps(registries)}],
+            "matchConstraints": {"resourceRules": resource_rules},
+            "variables": [{"name": "pod", "expression": pod_expression}, {"name": "registries", "expression": json.dumps(registries)}],
             "validations": [{"expression": e, "message": m} for m, e in rules],
         },
     }
@@ -2232,25 +2283,26 @@ def obs_env(app: str, svc: dict, env: str) -> dict[str, str]:
             "OTEL_SDK_DISABLED": "false"}
 
 
-def deployment(app: str, svc: dict, env: str, obs: bool = False, resources: dict | None = None, events: dict | None = None) -> dict:
-    labels = labels_for(app, svc)
-    selector = {"app": svc["name"]}
-    env_vars = {"PORT": str(svc["port"]), **(obs_env(app, svc, env) if obs else {}), **events_env(app, svc, events or {}), **{k: str(v) for k, v in (svc.get("env") or {}).items()}}
-    container: dict = {
-        "name": "app",
-        "image": svc["image"],
-        "ports": [{"name": "http", "containerPort": int(svc["port"])}],
-        "env": [{"name": k, "value": v} for k, v in sorted(env_vars.items())] + addon_env(app, svc, resources or {}),
-    }
+def workload_pod(app: str, svc: dict, env: str, obs: bool, resources: dict | None, events: dict | None, http: bool) -> dict:
+    """The pod spec of a Deployment (`http`) or of a CronJob (spec 258): the same container, with PORT, ports and probes only when `http`."""
+    env_vars = {**({"PORT": str(svc["port"])} if http else {}), **(obs_env(app, svc, env) if obs else {}), **events_env(app, svc, events or {}),
+                **{k: str(v) for k, v in (svc.get("env") or {}).items()}}
+    container: dict = {"name": "app", "image": svc["image"]}
+    if svc.get("command"):
+        container["command"] = list(svc["command"])
+    if http:
+        container["ports"] = [{"name": "http", "containerPort": int(svc["port"])}]
+    container["env"] = [{"name": k, "value": v} for k, v in sorted(env_vars.items())] + addon_env(app, svc, resources or {})
     secret_names = [*(svc.get("secretRefs") or []), *[x["name"] for x in svc.get("secrets") or []]]
     if secret_names:
         container["envFrom"] = [{"secretRef": {"name": n}} for n in secret_names]
     if svc.get("resources"):
         container["resources"] = svc["resources"]
-    http = lambda path: {"httpGet": {"path": path, "port": "http"}}  # noqa: E731
-    container["startupProbe"] = {**http(svc["probes"]["liveness"]), "periodSeconds": 3, "failureThreshold": 40}  # up to 2 min (JVM)
-    container["livenessProbe"] = {**http(svc["probes"]["liveness"]), "periodSeconds": 10}
-    container["readinessProbe"] = {**http(svc["probes"]["readiness"]), "periodSeconds": 5}
+    if http:
+        probe = lambda path: {"httpGet": {"path": path, "port": "http"}}  # noqa: E731
+        container["startupProbe"] = {**probe(svc["probes"]["liveness"]), "periodSeconds": 3, "failureThreshold": 40}  # up to 2 min (JVM)
+        container["livenessProbe"] = {**probe(svc["probes"]["liveness"]), "periodSeconds": 10}
+        container["readinessProbe"] = {**probe(svc["probes"]["readiness"]), "periodSeconds": 5}
     sc: dict = {"runAsNonRoot": True, "allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}}
     if svc.get("user"):
         sc["runAsUser"] = int(svc["user"])
@@ -2260,11 +2312,32 @@ def deployment(app: str, svc: dict, env: str, obs: bool = False, resources: dict
     if volumes:
         container["volumeMounts"] = [{"name": n, "mountPath": p} for n, p in sorted(volumes.items())]
         pod["volumes"] = [{"name": n, "emptyDir": {}} for n in sorted(volumes)]
+    return pod
+
+
+def deployment(app: str, svc: dict, env: str, obs: bool = False, resources: dict | None = None, events: dict | None = None) -> dict:
+    labels = labels_for(app, svc)
+    selector = {"app": svc["name"]}
+    pod = workload_pod(app, svc, env, obs, resources, events, True)
     return {
         "apiVersion": "apps/v1", "kind": "Deployment",
         "metadata": {"name": svc["name"], "labels": labels},
         "spec": {"replicas": replicas_for(svc, env), "selector": {"matchLabels": selector},
                  "template": {"metadata": {"labels": labels}, "spec": pod}},
+    }
+
+
+def cronjob(app: str, svc: dict, env: str, obs: bool = False, resources: dict | None = None, events: dict | None = None) -> dict:
+    """The CronJob of a scheduled instance (spec 258): UTC, no overlap, suspend always written so that removing it resumes the job."""
+    labels = labels_for(app, svc)
+    pod = {**workload_pod(app, svc, env, obs, resources, events, False), "restartPolicy": "Never"}
+    return {
+        "apiVersion": "batch/v1", "kind": "CronJob",
+        "metadata": {"name": svc["name"], "labels": labels},
+        "spec": {"schedule": svc["schedule"], "timeZone": "Etc/UTC", "concurrencyPolicy": "Forbid", "suspend": bool(svc.get("suspend", False)),
+                 "startingDeadlineSeconds": 300, "successfulJobsHistoryLimit": 3, "failedJobsHistoryLimit": 3,
+                 "jobTemplate": {"metadata": {"labels": labels},
+                                 "spec": {"backoffLimit": 1, "template": {"metadata": {"labels": labels}, "spec": pod}}}},
     }
 
 
@@ -2402,6 +2475,7 @@ BARMAN_PLUGIN = "barman-cloud.cloudnative-pg.io"
 ARCHIVE_TIMEOUT = "5min"     # backed-up databases: the longest time a committed change waits to reach the archive (#417)
 VELERO_EXCLUDED = ["clusters.postgresql.cnpg.io", "backups.postgresql.cnpg.io", "scheduledbackups.postgresql.cnpg.io", "objectstores.barmancloud.cnpg.io"]
 PRESERVED_FIELDS = {"annotations": ["argocd.argoproj.io/skip-reconcile"]}
+NS_METADATA = {"labels": {"app.kubernetes.io/managed-by": "gitops-app"}}     # spec 249: the cluster's pull secret selects this label
 SERVER_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$")
 RETRY = {"limit": 10, "backoff": {"duration": "30s", "factor": 2, "maxDuration": "10m"}}
 
@@ -3843,7 +3917,7 @@ def addon_files(app: str, name: str, env: str, cfg: dict, services: list[dict], 
         return {fname: external_secret_doc(app, env, name, cfg),
                 "kustomization.yaml": {"apiVersion": "kustomize.config.k8s.io/v1beta1", "kind": "Kustomization", "resources": [fname]}}
     if res["type"] == "bucket":
-        return bucket_files(app, name, env, res["envs"][env], is_backup_target(cfg, env, name))
+        return bucket_files(app, name, env, res["envs"][env], is_backup_target(cfg, env, name), webhook=env not in cfg["operators"])
     if res["type"] == "cache":
         return cache_files(app, name, env, res["envs"][env])
     if res["type"] == "broker":
@@ -3872,6 +3946,8 @@ def addon_files(app: str, name: str, env: str, cfg: dict, services: list[dict], 
             # Sync hook waits for the bucket in wave 1, and the ScheduledBackup is created in wave 2, after it
             files["bucket-wait-job.yaml"] = bucket_wait_job(base, bucket, endpoint, secret, labels)
             sched_meta["annotations"] = {"argocd.argoproj.io/sync-wave": "2"}
+        if env not in cfg["operators"]:     # #864: this repo installs the plugin, so it knows its Service; the Cluster waits for it
+            files["plugin-wait-job.yaml"] = plugin_wait_job(base, labels)
         files["scheduledbackup.yaml"] = {
             "apiVersion": "postgresql.cnpg.io/v1", "kind": "ScheduledBackup", "metadata": sched_meta,
             "spec": {"schedule": f"0 {backup['schedule']}", "immediate": True, "backupOwnerReference": "none", "cluster": {"name": active},
@@ -4150,7 +4226,7 @@ def model_document(app_dir: Path, doc: dict, system: dict, out: dict[Path, str])
                   "headersSecret": o.get("headersSecret"), "querySecret": o.get("querySecret")}
         envs.append({"name": name, "host": _m_str(conf.get("host")), "url": _m_str(conf.get("url")), "policy": _m_policy(conf, name),
                      "promotion": _m_promotion(conf, name), "observability": ob,
-                     "operators": "owner","backup": _m_backup(conf.get("backup")),
+                     "operators": "owner" if conf.get("operators") == "owner" else None, "backup": _m_backup(conf.get("backup")),
                      "autoscaling": None, "autonomy": aut["environments"][name]})
     by_env = {e["name"]: e for e in envs}
 
@@ -4371,7 +4447,8 @@ def render_app(app_dir: Path, ans: dict) -> dict[Path, str]:
     docs = []
     for env in ENVS:
         scaled = scaled_instances(services, env)
-        comp_sync: dict = {"automated": {"prune": True, "selfHeal": True}, "syncOptions": ["CreateNamespace=true"]}
+        comp_sync: dict = {"automated": {"prune": True, "selfHeal": True}, "syncOptions": ["CreateNamespace=true"],
+                           "managedNamespaceMetadata": NS_METADATA}
         if scaled:
             comp_sync["syncOptions"].append("RespectIgnoreDifferences=true")
             if cfg["autoscaling"][env] == "keda":
@@ -4382,13 +4459,16 @@ def render_app(app_dir: Path, ans: dict) -> dict[Path, str]:
             "apiVersion": "argoproj.io/v1alpha1", "kind": "ApplicationSet",
             "metadata": {"name": f"{app}-{env}", "namespace": "argocd"},
             "spec": {
-                "generators": [{"list": {"elements": [{"name": s["name"]} for s in services if env in envs_of(s)]}}],
+                "generators": [{"list": {"elements": [
+                    {"name": s["name"], "namespace": external_namespace(app, s, env) if "kustomize" in (s.get("external") or {})
+                     and external_namespace_set(s, env) else f"{app}-{env}"}
+                    for s in services if env in envs_of(s)]}}],
                 "template": {
                     "metadata": {"name": "{{name}}-" + env},
                     "spec": {
                         "project": "default",
                         "source": {"repoURL": gitops_repo, "targetRevision": "main", "path": f"applications/{app}/overlays/{env}/" + "{{name}}"},
-                        "destination": {"server": server, "namespace": f"{app}-{env}"},
+                        "destination": {"server": server, "namespace": "{{namespace}}"},
                         "syncPolicy": comp_sync,
                         **({"ignoreDifferences": [{"group": "apps", "kind": "Deployment", "name": n, "jsonPointers": ["/spec/replicas"]}
                                                   for n in scaled]} if scaled else {}),
@@ -4406,7 +4486,8 @@ def render_app(app_dir: Path, ans: dict) -> dict[Path, str]:
             group = [n for n in names if (n == "observability") is prune]
             if not group:
                 continue
-            sync = {"automated": {"prune": prune, "selfHeal": True}, "syncOptions": ["CreateNamespace=true"]}
+            sync = {"automated": {"prune": prune, "selfHeal": True}, "syncOptions": ["CreateNamespace=true"],
+                    "managedNamespaceMetadata": NS_METADATA}
             if any(cfg["resources"].get(n, {}).get("envs", {}).get(env, {}).get("backup") for n in group):
                 sync["retry"] = RETRY       # an ObjectStore may sync before its CRD exists
             elif any(cfg["resources"].get(n, {}).get("type") in ("bucket", "cache", "broker") for n in group):
@@ -4443,13 +4524,15 @@ def render_app(app_dir: Path, ans: dict) -> dict[Path, str]:
                         "project": "default",
                         "source": {"repoURL": gitops_repo, "targetRevision": "main", "path": f"applications/{app}/policies/{env}"},
                         "destination": {"server": server, "namespace": f"{app}-{env}"},
-                        "syncPolicy": {"automated": {"prune": True, "selfHeal": True}, "syncOptions": ["CreateNamespace=true"]},
+                        "syncPolicy": {"automated": {"prune": True, "selfHeal": True}, "syncOptions": ["CreateNamespace=true"],
+                                       "managedNamespaceMetadata": NS_METADATA},
                     },
                 },
             },
         })
         base = app_dir / "policies" / env
-        out[base / "policy.yaml"] = dump(guardrail_policy(app, env, cfg["policy"][env], allowed_registries(services, cfg, env)))
+        cron_env = any(s.get("schedule") and "external" not in s and env in envs_of(s) for s in services)
+        out[base / "policy.yaml"] = dump(guardrail_policy(app, env, cfg["policy"][env], allowed_registries(services, cfg, env), cron_env))
         out[base / "kustomization.yaml"] = dump({"apiVersion": "kustomize.config.k8s.io/v1beta1", "kind": "Kustomization", "resources": ["policy.yaml"]})
     for env in ENVS:
         if env not in cfg["backup"]:
@@ -4541,11 +4624,14 @@ def render_app(app_dir: Path, ans: dict) -> dict[Path, str]:
                 for fname, doc in external_files(app, s, env, tag, server, app_dir).items():
                     out[base / fname] = dump(doc)
                 continue
-            files = {"deployment.yaml": deployment(app, s, env, env in cfg["observability"], cfg["resources"], cfg["events"]), "service.yaml": service(app, s)}
-            route = httproute(app, s, env, cfg)
-            if route:
-                files["httproute.yaml"] = route
-            files.update(autoscaler_files(app, s, env, cfg))
+            if s.get("schedule"):
+                files = {"cronjob.yaml": cronjob(app, s, env, env in cfg["observability"], cfg["resources"], cfg["events"])}
+            else:
+                files = {"deployment.yaml": deployment(app, s, env, env in cfg["observability"], cfg["resources"], cfg["events"]), "service.yaml": service(app, s)}
+                route = httproute(app, s, env, cfg)
+                if route:
+                    files["httproute.yaml"] = route
+                files.update(autoscaler_files(app, s, env, cfg))
             files.update(secret_manifests(app, s, env, cfg))
             files.update(ext_secrets.get(s["name"], {}))
             for fname, doc in files.items():
@@ -4593,27 +4679,63 @@ def operator_application(name: str, server: str) -> dict:
                  "destination": {"server": server, "namespace": op["namespace"]}, "syncPolicy": sync}}
 
 
-def operator_needs(system: dict, metrics_server: bool = False) -> dict[str, set[str]]:
-    """env -> the operator names (keys of OPERATORS, plus "lgtm") each environment needs (spec 247): the one rule that the cluster check,
-    /platform:doctor, the system commands and /system:ship share. `metrics_server`: the cluster lists metrics-server, so cpu and memory
-    scaling can rely on it. `system` is the result of `load_system`; every environment of ENVS is a key."""
+def operator_files(apps: list[Path], ans: dict) -> dict[Path, str]:
+    """operators/ (AC-115.18): cluster-level, outside every system's tree; only when an in-cluster database runs in an environment
+    whose operators are not owned by the cluster's owner."""
+    needed: set[str] = set()
+    for app_dir in apps:
+        system = load_system(app_dir)
+        owned = system["cfg"]["operators"]
+        for _, env, typ, ext in resource_instances(system):
+            if not ext and env not in owned and typ in OPERATOR_OF_TYPE:
+                needed.add(OPERATOR_OF_TYPE[typ])
+        for r, rc in system["cfg"]["resources"].items():
+            for env, inst in rc["envs"].items():
+                if rc["type"] == "database" and not inst["external"] and env not in owned and inst.get("backup"):
+                    needed |= {"plugin-barman-cloud", "cert-manager"}
+        if any(env not in owned for env in system["cfg"]["backup"]):
+            needed.add("velero")
+        for env, kind in system["cfg"]["autoscaling"].items():
+            if env not in owned and kind == "keda":
+                needed.add("keda")
+        if ans.get("resource_metrics", "provided") == "install":
+            for s in system["services"]:
+                if "external" not in s and any(e not in owned and s["_eff"][e].get("scale") and s["_eff"][e]["scale"]["trigger"] in ("cpu", "memory")
+                                               for e in s["environments"]):
+                    needed.add("metrics-server")
+        if ans.get("property_operators", "owner") == "install":      # AC-121.17: a missing answer reads as owner
+            needed |= property_operators(system, owned)
+    if not needed:
+        return {}
+    server = ans.get("cluster_server", "https://kubernetes.default.svc")
+    org = ans.get("github_org", "ika100")
+    repo = f"https://github.com/{org}/{ans.get('project_name', apps[0].name + '-gitops')}"
+    base = ROOT / "operators"
+    files = {
+        base / "root.yaml": dump({
+            "apiVersion": "argoproj.io/v1alpha1", "kind": "Application", "metadata": {"name": "platform-operators", "namespace": "argocd"},
+            "spec": {"project": "default", "source": {"repoURL": repo, "targetRevision": "main", "path": "operators/apps"},
+                     "destination": {"server": server, "namespace": "argocd"},
+                     "syncPolicy": {"automated": {"prune": True, "selfHeal": True}}}}),
+    }
+    for name in OPERATORS:
+        if name not in needed:
+            continue
+        files[base / "apps" / f"{name}.yaml"] = dump(operator_application(name, server))
+    if "lgtm" in needed:
+        files[base / "apps" / "lgtm.yaml"] = dump(lgtm_application(repo, server))
+        for fname, doc in lgtm_manifests().items():
+            files[base / "lgtm" / fname] = dump(doc)
+    return files
+
+
+def property_operators(system: dict, owned: dict) -> set[str]:
+    """External Secrets, Kyverno and LGTM for the environments that are not owned (AC-121.17); only with `property_operators: install`."""
+    needed: set[str] = set()
     cfg = system["cfg"]
-    needs: dict[str, set[str]] = {env: set() for env in ENVS}
-    for _, env, typ, ext in resource_instances(system):
-        if not ext and typ in OPERATOR_OF_TYPE:
-            needs[env].add(OPERATOR_OF_TYPE[typ])
-    for rc in cfg["resources"].values():
-        for env, inst in rc["envs"].items():
-            if rc["type"] == "database" and not inst["external"] and inst.get("backup"):
-                needs[env] |= {"plugin-barman-cloud", "cert-manager"}
     for env in ENVS:
-        if cfg["backup"].get(env):
-            needs[env].add("velero")
-        if cfg["autoscaling"][env] == "keda":
-            needs[env].add("keda")
-        if metrics_server and any("external" not in s and env in s["environments"] and s["_eff"][env].get("scale")
-                                  and s["_eff"][env]["scale"]["trigger"] in ("cpu", "memory") for s in system["services"]):
-            needs[env].add("metrics-server")
+        if env in owned:
+            continue
         running = [s for s in system["services"] if env in envs_of(s)]
         if not running:
             continue
@@ -4621,12 +4743,12 @@ def operator_needs(system: dict, metrics_server: bool = False) -> dict[str, set[
         if (any(at(s, env).get("secrets") or at(s, env).get("secretRefs") for s in comps)
                 or any(e == env and (ext or typ in ("bucket", "cache", "broker")) for _, e, typ, ext in resource_instances(system))
                 or cfg["backup"].get(env)):
-            needs[env].add("external-secrets")
+            needed.add("external-secrets")
         if cfg["policy"][env] != "Off":
-            needs[env].add("kyverno")
+            needed.add("kyverno")
         if needs_lgtm(cfg, env):
-            needs[env].add("lgtm")
-    return needs
+            needed.add("lgtm")
+    return needed
 
 
 def needs_lgtm(cfg: dict, env: str) -> bool:
@@ -4869,14 +4991,8 @@ def versions_table() -> list[dict]:
     return rows
 
 
-def refuse_old_inputs(ans: dict) -> None:
-    """A 6.0 system repo installs no operators: the old answers and the operators/ folder fail the render before anything is written."""
-    if "property_operators" in ans:
-        fail_plain(".copier-answers.yml: property_operators is gone in 6.0 (the cluster repo installs every operator): run /platform:update --migrate")
-    if "resource_metrics" in ans:
-        fail_plain(".copier-answers.yml: resource_metrics is gone in 6.0 (list metrics-server in the cluster repo): run /platform:update --migrate")
-    if (ROOT / "operators").exists():
-        fail_plain("operators/: a 6.0 system repo installs no operators (the cluster repo does): run /platform:update --migrate")
+SEVERAL_SYSTEMS = ("this repo holds {n} systems ({names}): from 6.0 a repo holds one system; split it as the cluster guide "
+                   "describes: https://github.com/ika100/sdlc-foundry/blob/main/docs/CLUSTERS.md#splitting-a-repo-with-several-systems")
 
 
 def nothing_compared() -> str:
@@ -4912,23 +5028,28 @@ def main() -> int:
         else:
             print("ERROR: no applications/*/system.yaml found", file=sys.stderr)
         return 1
+    if len(apps) > 1:
+        print("ERROR: " + SEVERAL_SYSTEMS.format(n=len(apps), names=", ".join(a.name for a in apps)), file=sys.stderr)
+        return 1
     drift: list[str] = []
     retired: list[str] = []
     try:
-        for app_dir in apps:
-            load_system(app_dir)                  # the environments.<env>.operators refusal comes first (spec 247)
-        refuse_old_inputs(ans)
         plans = [(app_dir, render_app(app_dir, ans)) for app_dir in apps]     # every system is validated before anything is written
+        operators = operator_files(apps, ans)
         unbound_notes: list[str] = []
         external_notes: list[str] = []
         warning_notes: list[str] = []
         move_notes: list[str] = []
+        idle_notes: list[str] = []
         for app_dir in apps:
             move_notes += namespace_moves(app_dir)
             warning_notes += [f"WARNING: {w}" for w in load_system(app_dir)["warnings"]]
             u, x = render_notes(app_dir)
             unbound_notes += u
             external_notes += x + archive_notes(app_dir)
+            loaded = load_system(app_dir)
+            if loaded["libraries"] and not loaded["services"]:     # spec 248: every component is a library
+                idle_notes.append(f"nothing to deploy: {loaded['system']} has only libraries; no cluster, instance or pin is needed")
     except RenderError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
@@ -4950,14 +5071,30 @@ def main() -> int:
         engine_top = app_dir / "engine"
         if not check and engine_top.is_dir() and not any(engine_top.iterdir()):
             engine_top.rmdir()
-    for note in [*warning_notes, *unbound_notes, *external_notes, *move_notes, *retired]:
+    for path, content in operators.items():
+        if not path.is_file() or path.read_text() != content:
+            drift.append(str(path.relative_to(ROOT)))
+            if not check:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content)
+    op_dir = ROOT / "operators"
+    if op_dir.is_dir():
+        for f in sorted(p for p in op_dir.rglob("*") if p.is_file() and p not in operators):
+            drift.append(f"{f.relative_to(ROOT)} (stale)")
+            if not check:
+                f.unlink()
+        if not check:
+            for d in sorted((p for p in op_dir.rglob("*") if p.is_dir()), reverse=True) + [op_dir]:
+                if not any(d.iterdir()):
+                    d.rmdir()
+    for note in [*idle_notes, *warning_notes, *unbound_notes, *external_notes, *move_notes, *retired]:
         print(note)
     if check and drift:
         print("ERROR: rendered files are out of date — run `devbox run render`:", file=sys.stderr)
         for d in drift:
             print(f"  {d}", file=sys.stderr)
         return 1
-    if check and sum(len(rendered) for _, rendered in plans) == 0:
+    if check and sum(len(rendered) for _, rendered in plans) + len(operators) == 0:
         print(nothing_compared(), file=sys.stderr)
         return 1
     print("OK: up to date" if check else f"rendered ({len(drift)} file(s) changed)")

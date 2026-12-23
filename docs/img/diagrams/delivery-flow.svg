@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 520" font-family="system-ui, sans-serif">
+  <style>
+    .dg-box { fill: var(--sl-color-gray-6, #f3f4f6); stroke: var(--sl-color-gray-3, #6b7280); stroke-width: 1.5; }
+    .dg-you { fill: var(--sl-color-accent-low, #e0e7ff); stroke: var(--sl-color-accent, #4338ca); stroke-width: 3; }
+    .dg-title { fill: var(--sl-color-white, #111827); font: 700 18px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .dg-note { fill: var(--sl-color-text, #6b7280); font: 400 16px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .dg-line { stroke: var(--sl-color-gray-3, #6b7280); stroke-width: 2.5; fill: none; }
+    .dg-head { fill: var(--sl-color-gray-3, #6b7280); }
+  </style>
+  <defs>
+    <marker id="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head" d="M0 0 L10 5 L0 10 z"/></marker>
+  </defs>
+  <rect class="dg-you" x="40" y="16" width="260" height="38" rx="8"/>
+  <text class="dg-title" x="170" y="41" text-anchor="middle">1. Spec</text>
+  <text class="dg-note" x="320" y="41">you approve it</text>
+  <line class="dg-line" x1="170" y1="54" x2="170" y2="66" marker-end="url(#dg-arrow)"/>
+  <rect class="dg-box" x="40" y="66" width="260" height="38" rx="8"/>
+  <text class="dg-title" x="170" y="91" text-anchor="middle">2. Plan</text>
+  <line class="dg-line" x1="170" y1="104" x2="170" y2="116" marker-end="url(#dg-arrow)"/>
+  <rect class="dg-box" x="40" y="116" width="260" height="38" rx="8"/>
+  <text class="dg-title" x="170" y="141" text-anchor="middle">3. Failing tests</text>
+  <text class="dg-note" x="320" y="141">written first, then locked</text>
+  <line class="dg-line" x1="170" y1="154" x2="170" y2="166" marker-end="url(#dg-arrow)"/>
+  <rect class="dg-box" x="40" y="166" width="260" height="38" rx="8"/>
+  <text class="dg-title" x="170" y="191" text-anchor="middle">4. Code</text>
+  <line class="dg-line" x1="170" y1="204" x2="170" y2="216" marker-end="url(#dg-arrow)"/>
+  <rect class="dg-box" x="40" y="216" width="260" height="38" rx="8"/>
+  <text class="dg-title" x="170" y="241" text-anchor="middle">5. Review</text>
+  <text class="dg-note" x="320" y="241">one verdict per criterion</text>
+  <line class="dg-line" x1="170" y1="254" x2="170" y2="266" marker-end="url(#dg-arrow)"/>
+  <rect class="dg-box" x="40" y="266" width="260" height="38" rx="8"/>
+  <text class="dg-title" x="170" y="291" text-anchor="middle">6. Pull request</text>
+  <line class="dg-line" x1="170" y1="304" x2="170" y2="316" marker-end="url(#dg-arrow)"/>
+  <rect class="dg-box" x="40" y="316" width="260" height="38" rx="8"/>
+  <text class="dg-title" x="170" y="341" text-anchor="middle">7. Merge on green</text>
+  <text class="dg-note" x="320" y="341">no click from a person</text>
+  <line class="dg-line" x1="170" y1="354" x2="170" y2="366" marker-end="url(#dg-arrow)"/>
+  <rect class="dg-box" x="40" y="366" width="260" height="38" rx="8"/>
+  <text class="dg-title" x="170" y="391" text-anchor="middle">8. Dev</text>
+  <text class="dg-note" x="320" y="391">deployed, smoke tests run</text>
+  <line class="dg-line" x1="170" y1="404" x2="170" y2="416" marker-end="url(#dg-arrow)"/>
+  <rect class="dg-box" x="40" y="416" width="260" height="38" rx="8"/>
+  <text class="dg-title" x="170" y="441" text-anchor="middle">9. Staging</text>
+  <text class="dg-note" x="320" y="441">after a green dev smoke</text>
+  <line class="dg-line" x1="170" y1="454" x2="170" y2="466" marker-end="url(#dg-arrow)"/>
+  <rect class="dg-you" x="40" y="466" width="260" height="38" rx="8"/>
+  <text class="dg-title" x="170" y="491" text-anchor="middle">10. Prod</text>
+  <text class="dg-note" x="320" y="491">you promote it</text>
+</svg>

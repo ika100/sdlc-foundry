@@ -1,6 +1,6 @@
 """`cplat platform app setup`: create, install and select the GitHub App of an owner, and set its credentials (spec 242).
 
-Runs in a gitops-app or cluster repo with the person's own `gh`. Two browser confirmations create and install the App; later runs
+Runs in a system repo or cluster repo with the person's own `gh`. Two browser confirmations create and install the App; later runs
 open no browser unless GitHub refuses to add a repo to the selection. The private key goes to the host store and to the repo
 secrets (on stdin), never to an argument, a URL or the output.
 
@@ -124,7 +124,7 @@ class Ctx:
 
 
 def _repo_kind(repo_dir: Path) -> bool | None:
-    """True for a gitops-app repo, False for a cluster repo, None for any other."""
+    """True for a system repo, False for a cluster repo, None for any other."""
     if (repo_dir / "cluster.yaml").is_file():
         return False
     apps = repo_dir / "applications"
@@ -312,7 +312,7 @@ def _run(args: argparse.Namespace) -> int:
     repo_dir = Path(args.repo_dir).resolve()
     gitops = _repo_kind(repo_dir)
     if gitops is None:
-        print("cplat platform app setup runs in a gitops-app or cluster repo", file=sys.stderr)
+        print("cplat platform app setup runs in a system repo or cluster repo", file=sys.stderr)
         return 2
     found = core.origin_remote(repo_dir)
     if not found:

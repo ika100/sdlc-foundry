@@ -14,6 +14,7 @@ import argparse
 import contextlib
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import core
@@ -63,14 +64,15 @@ def _failure_section(e: BaseException) -> dict:
 
 
 def wait(repo: Path, pr: str, merge: bool, timeout: float, interval: float, queue_timeout: float,
-         slug: str | None = None, mode: land_merge.Mode = land_merge.CATCH_UP) -> tuple[bool, list[str]]:
+         slug: str | None = None, mode: land_merge.Mode = land_merge.CATCH_UP,
+         before_merge: Callable[[], tuple[bool, list[str]]] | None = None) -> tuple[bool, list[str]]:
     """Spec 087: counts toward the repo's unfinished ship run, else records its own `pr-wait` run with a `pr_wait`
     section saying why the wait ended."""
     rid = runs.attach_point(repo)
     own = None if rid else runs.start("pr-wait", repo=slug or runs.repo_slug(repo))
     try:
         with core.network_patience(timeout):    # #1077: a lost network is waited out up to the wait's own timeout
-            ok, lines, section = _wait(repo, pr, merge, timeout, interval, queue_timeout, rid or own, mode)
+            ok, lines, section = _wait(repo, pr, merge, timeout, interval, queue_timeout, rid or own, mode, before_merge)
     except BaseException as e:
         if own:
             runs.finish(own, "failed", fields={"pr_wait": _failure_section(e)})
@@ -83,11 +85,12 @@ def wait(repo: Path, pr: str, merge: bool, timeout: float, interval: float, queu
 
 
 def _wait(repo: Path, pr: str, merge: bool, timeout: float, interval: float, queue_timeout: float,
-          run_id: str | None, mode: land_merge.Mode = land_merge.CATCH_UP) -> tuple[bool, list[str], dict]:
+          run_id: str | None, mode: land_merge.Mode = land_merge.CATCH_UP,
+          before_merge: Callable[[], tuple[bool, list[str]]] | None = None) -> tuple[bool, list[str], dict]:
     view = json.loads(ship.gh(["pr", "view", pr, "--json", "state,url,number,baseRefName,createdAt"], cwd=repo) or "{}")
     url = view.get("url") or pr
     if view.get("state") == "MERGED":
-        return True, [f"{url} is already merged", *(land_merge.cleanup(repo, url, run) if merge else [])], {"result": "merged"}
+        return True, [f"{url} is already merged", *(land_merge.cleanup(repo, url, run, local=mode.local) if merge else [])], {"result": "merged"}
     if view.get("state") == "CLOSED":
         raise Closed(f"{url} was closed without merging")
     if merge and (sha := land_merge.landed(repo, url, view)):    # #1184: GitHub landed it while reporting a failure
@@ -98,7 +101,7 @@ def _wait(repo: Path, pr: str, merge: bool, timeout: float, interval: float, que
     slug, who = merge_lock.slug_of(repo, url), merge_lock.who_of(url)
     whole = merge and "e2e" in dispatch_policy.serialize(repo)   # spec 167: with e2e the lock covers the whole land phase
     with land_merge.lock(repo, url, slug, who, timeout, min(interval, 5), mode) if whole else contextlib.nullcontext() as hold:
-        return _watch(repo, url, merge, timeout, interval, queue_timeout, run_id, (slug, who, whole), mode, hold)
+        return _watch(repo, url, merge, timeout, interval, queue_timeout, run_id, (slug, who, whole), mode, hold, before_merge)
 
 
 def never_started(failed: list[dict]) -> bool:
@@ -130,8 +133,9 @@ def _red(repo: Path, url: str, watch: ship.CheckWatch, cs: list[dict], failed: l
 
 def _watch(repo: Path, url: str, merge: bool, timeout: float, interval: float, queue_timeout: float, run_id: str | None,
            lock: tuple[str, str, bool], mode: land_merge.Mode = land_merge.CATCH_UP,
-           hold: merge_lock.Hold | None = None) -> tuple[bool, list[str], dict]:
-    watch = ship.CheckWatch(repo, url, queue_timeout, run_id)
+           hold: merge_lock.Hold | None = None,
+           before_merge: Callable[[], tuple[bool, list[str]]] | None = None) -> tuple[bool, list[str], dict]:
+    watch =ship.CheckWatch(repo, url, queue_timeout, run_id)
     rounds = land_merge.Rounds()
     try:
         if merge:    # only a land regenerates a conflict in a generated file; a plain wait leaves the branch alone
@@ -145,10 +149,13 @@ def _watch(repo: Path, url: str, merge: bool, timeout: float, interval: float, q
             slug, who, whole = lock
             with contextlib.nullcontext(hold) if whole else land_merge.lock(repo, url, slug, who, timeout, min(interval, 5), mode) as hold:
                 try:
-                    settled = land_merge.settle(repo, url, watch, timeout, interval, rounds, run, mode=mode, hold=hold)
+                    settled = land_merge.settle(repo, url, watch, timeout, interval, rounds, run, before_merge=before_merge,
+                                             mode=mode, hold=hold)
                 finally:
                     land_merge.record_land(repo, url, watch, hold, mode)
             lines += settled.lines
+            if settled.status == "red" and not settled.failed:    # before_merge refused: its lines say why
+                return False, lines, {"result": "refused"}
             if settled.status == "red":
                 return _red(repo, url, watch, settled.cs, settled.failed, run_id)
     except land_merge.Unresolvable as e:

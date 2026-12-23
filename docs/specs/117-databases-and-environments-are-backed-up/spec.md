@@ -47,7 +47,7 @@ This spec is an additive 5.x extension of lists that spec 114 closes. It adds th
 
 ### Environment backups
 
-- **AC-117.15** Given `environments.<env>.backup` with `to` naming a bucket resource and optional `schedule` and `retention` (same forms and defaults as AC-117.1), when the system is rendered, then `backup` is an allowed environment key in addition to those of AC-114.4. Velero is installed in that environment's cluster, once per cluster however many environments or systems in it set `backup`. The namespace `<system>-<env>` is backed up on the schedule, with the contents of its volumes, and kept for `retention`. An environment without `backup` gets neither.
+- **AC-117.15** Given `environments.<env>.backup` with `to` naming a bucket resource and optional `schedule` and `retention` (same forms and defaults as AC-117.1), when the system is rendered, then `backup` is an allowed environment key in addition to those of AC-114.4. Velero is installed in that environment's cluster, once per cluster however many environments in it set `backup` (~~or systems~~ superseded by AC-248.5 on 2026-12-18: a repo holds one system). The namespace `<system>-<env>` is backed up on the schedule, with the contents of its volumes, and kept for `retention`. An environment without `backup` gets neither.
 - **AC-117.16** Given `environments.<env>.backup`, when it is rendered, then it is checked and fails as in AC-117.2, naming the environment instead of a resource.
 - **AC-117.17** Given an environment backup, when it runs, then it leaves out the database resource instances (their cluster objects and volumes), the cache resource instances (cache data is not backed up, spec 118) and the resource instance of the target bucket itself. Every other object and volume in `<system>-<env>` is included, including the broker's volumes, unless spec 119 says otherwise.
 - **AC-117.18** Given `/system:status`, when the system has an environment with `backup`, then it shows for that environment the time of the last successful backup (`never` before the first), the state of the last backup (`completed`, `partially failed` or `failed` with the reason) and the number of backups kept. An environment without `backup` shows `off`.
@@ -105,3 +105,8 @@ This spec is an additive 5.x extension of lists that spec 114 closes. It adds th
 - 2026-10-26 approved
 - 2026-10-27 building
 - 2026-10-27 done
+- 2026-12-19 AC-117.15 superseded by AC-248.5 for its several-systems part, decided by the user on 2026-12-18 (spec 248, stop of spec-248.4)
+- 2026-12-19 draft: amend: AC-117.15 several-systems part superseded by AC-248.5, approved by the user 2026-12-19
+- 2026-12-19 approved
+- 2026-12-19 building: restoring built status after approved amend
+- 2026-12-19 done: amend approved by the user 2026-12-19; built status restored

@@ -22,7 +22,7 @@ APP_ID = "4242"
 SLUG = "acme-cplat"
 INSTALLATION_ID = 777
 HOLDER = "acme/shop-api"          # a component repo
-GITOPS = "acme/shop-gitops"       # its gitops-app
+GITOPS = "acme/shop-gitops"       # its system repo
 OTHER_GITOPS = "acme/other-gitops"
 NOW = dt.datetime(2026, 12, 12, 10, 0, 0, tzinfo=dt.timezone.utc)
 PERSONAL = "ghp_PersonalTokenValue0123456789abcdefABCD"  # pragma: allowlist secret

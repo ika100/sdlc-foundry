@@ -59,7 +59,7 @@ def test_the_prod_promotion_waits_for_the_whole_environment():
 def test_the_gitops_pin_recipe_passes_its_arguments():
     """AC-164.2: devbox 0.19 runs a script without appending the arguments, so the recipe passes "$@" itself."""
     from pathlib import Path
-    scripts = json.loads((Path(__file__).parents[2] / "templates" / "gitops-app" / "devbox.json").read_text())["shell"]["scripts"]
+    scripts = json.loads((Path(__file__).parents[2] / "templates" / "system" / "devbox.json").read_text())["shell"]["scripts"]
     assert scripts["pin"].endswith('"$@"')
 
 

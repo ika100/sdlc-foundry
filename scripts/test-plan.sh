@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Tests for templates/gitops-app/scripts/plan.py (ADR-011): validation, topo order, lifecycle.
+# Tests for templates/system/scripts/plan.py (ADR-011): validation, topo order, lifecycle.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/scripts" "$tmp/docs/plan"
-cp "$here/templates/gitops-app/scripts/plan.py" "$tmp/scripts/"
+cp "$here/templates/system/scripts/plan.py" "$tmp/scripts/"
 plan() { (cd "$tmp" && bash "$here/scripts/uv-script.sh" scripts/plan.py "$@"); }
 fail=0
 ok()  { echo "ok   $1"; }

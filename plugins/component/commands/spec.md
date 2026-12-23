@@ -19,7 +19,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 1. **Mode:** `approve <id>` → A. `--amend <id> <change>` → C. `--from-plan <plan> [<repo-id>]` → D. Otherwise → B (new spec).
 2. **Route small work away** (for a new spec): a typo, rename, one-file tweak, an error message or "X is broken" → recommend `/component:fix` and stop. A feature the person did not name (one you only offered) → answer from the state and stop, because an offer is no request.
 3. `cplat component ready --clean` must pass so that the commit holds only the spec and its agents exist; else stop.
-4. **Shape:** `unsupported` (a gitops-app repo) → stop and point to `/system:spec`. "cannot determine the repo's shape" → continue with `--no-shape` on `spec new`. A repo with a shape (`shape: platform` too) records it: no `--no-shape`. A `cplat shape` error that names `.platform-settings.yml` (an invalid shape declaration) → stop and show it; never ask for the shape, since that file declares it.
+4. **Shape:** `unsupported` (a system repo) → stop and point to `/system:spec`. "cannot determine the repo's shape" → continue with `--no-shape` on `spec new`. A repo with a shape (`shape: platform` too) records it: no `--no-shape`. A `cplat shape` error that names `.platform-settings.yml` (an invalid shape declaration) → stop and show it; never ask for the shape, since that file declares it.
 5. **Branch:** every step of one spec happens on `feature/<spec_id>`. On another branch than `main`, ask before switching.
 
 ## A. approve <id>
@@ -35,7 +35,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 2. **product-manager** (`agents.product-manager`; `svc:product-manager` without a shape): `MODE: new`, `SPEC_DIR: docs/specs/<spec_id>/`, the request verbatim, the `<project-map>`, `cplat spec related "<title>"`. With a `DECIDED:` block instead `cplat explore context "<title>" --json`: pass the block verbatim and that output's `specs` and `adrs`, so a decision contradicting an active criterion or accepted ADR becomes an open question.
 3. Without `--priority`: `cplat spec priority <spec_id> <P> --propose "<reason>"` from its `PRIORITY:` line. `cplat spec check <spec_id>`; errors go back to the product-manager once; still failing → stop, show them.
 4. Questions loop (Q).
-5. Commit `docs(spec): <spec_id> — <title>`, then `cplat spec publish <spec_id>`. Then F.
+5. Commit `docs(spec): <spec_id> — <title>`; when Q asked questions, `cplat spec publish <spec_id>`. Then F.
 
 ## C. --amend <id> <change>
 
@@ -58,6 +58,8 @@ Only open questions are asked here, because assumptions are decided by default a
 
 ## F. Finish
 
+Print the summary below with the `Priority:` and `Environment limit:` lines of `cplat spec show <spec_id>`. No open questions → one AskUserQuestion, because one answer carries approval and ship: "Approve and ship (Recommended)" / "Approve only" / "Change an assumption" / "I'll review the file first". Approve only → A, because that path stays as it was. Approve and ship → A.1–A.2, `cplat spec land <spec_id> --detach` (`CPLAT_SPEC_LAND_OVERLAP=0`: foreground), stop on failure, then follow `${CLAUDE_PLUGIN_ROOT}/commands/ship.md` for `<n>` with no `cplat next` and no question. Change or Review → first publish a draft never published (`cplat spec publish <spec_id>`), so that it can be read on GitHub. Change → ask which and the new decision: `priority P<n>` runs `cplat spec priority <spec_id> P<n>`, commit, publish; anything else is C; then F again. Otherwise: `cplat next --json`, follow its `how`.
+
 ```
 ## Spec <spec_id> — <title>   [<status>]
 <n> acceptance criteria:
@@ -67,10 +69,6 @@ Assumptions (decided by default):
 Open questions: <n or none> · Non-goals: <short list>
 File: docs/specs/<spec_id>/spec.md · Branch: feature/<spec_id>
 ```
-
-The summary carries the `Priority:` and `Environment limit:` lines of `cplat spec show <spec_id>`, so that approval is informed.
-
-No open questions → one AskUserQuestion: "Approve with these <n> assumptions (Recommended)" / "Change an assumption" / "I'll review the file first". Approve → A. Change → ask which and the new decision (typed): `priority P<n>` runs `cplat spec priority <spec_id> P<n>`, commit, `cplat spec publish <spec_id>`; anything else is C; then F again. Otherwise end with the hand-over: run `cplat next --json` and follow its `how`, so that the person goes on by choosing, not by typing a command.
 
 ## Rules
 

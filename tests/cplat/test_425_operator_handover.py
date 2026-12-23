@@ -11,7 +11,7 @@ import pytest
 from waiting import with_prelude
 
 ROOT = Path(__file__).resolve().parents[2]
-T = ROOT / "templates" / "gitops-app" / "scripts"
+T = ROOT / "templates" / "system" / "scripts"
 FINALIZER = "wrangler.cattle.io/on-helm-chart-remove"
 
 FAKE_KUBECTL = r"""#!/usr/bin/env bash

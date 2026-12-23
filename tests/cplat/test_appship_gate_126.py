@@ -1,8 +1,8 @@
 """Spec 126 acceptance tests: the product Stop hook (`cplat system ship gate`, `appship_state.gate`) follows AC-126.1 to AC-126.7
 in the same way as the component hook (AC-126.8).
 
-The world (git gitops-app checkout, fake `gh`, `kubectl`, `devbox` on PATH) is the one of the spec 097 tests. Progress of a product
-run is the gitops-app `HEAD` plus the run phase plus each repo's state: a run sits for hours in phase `repos` while its repo ships move.
+The world (git system repo checkout, fake `gh`, `kubectl`, `devbox` on PATH) is the one of the spec 097 tests. Progress of a product
+run is the system repo `HEAD` plus the run phase plus each repo's state: a run sits for hours in phase `repos` while its repo ships move.
 """
 import json
 import subprocess
