@@ -131,7 +131,7 @@ This spec is an additive 5.x extension of spec 114. It adds `cplat ui`, `cplat n
 
 ### Documentation in the console
 
-- **AC-122.52** Given the console, when **Menu → Guide** (or the key `g`, or "Full guide" in a page's help) is chosen, then it shows the guide in the console itself: the content of `docs/console.md` with its screenshots and a table of contents, the eight stages with what happens and where the user decides (from the same source as the Board), and a command reference listing every slash command of the 5.x nouns with what it does and its usage, each with a copy button. The guide is read from the platform checkout the console runs from, so the console, the documentation site and the commands never disagree; without that checkout the guide says so and links the documentation site. A page's help links to the guide's section for that page.
+- ~~**AC-122.52**~~ superseded by AC-273.4 on 2026-12-23: Given the console, when **Menu → Guide** (or the key `g`, or "Full guide" in a page's help) is chosen, then it shows the guide in the console itself: the content of `docs/console.md` with its screenshots and a table of contents, the eight stages with what happens and where the user decides (from the same source as the Board), and a command reference listing every slash command of the 5.x nouns with what it does and its usage, each with a copy button. The guide is read from the platform checkout the console runs from, so the console, the documentation site and the commands never disagree; without that checkout the guide says so and links the documentation site. A page's help links to the guide's section for that page.
 
 ### Usable by everyone
 
@@ -173,6 +173,6 @@ This spec is an additive 5.x extension of spec 114. It adds `cplat ui`, `cplat n
 - 2026-10-26 approved
 - 2026-10-27 building
 - 2026-10-27 done
-- 2026-12-23 AC-122.1, .3, .6, .11, .18, .19, .20, .21, .28, .29, .31, .37, .38, .39, .40, .43, .44, .45, .46 and .49 superseded by AC-273.4 (spec 273): the local web console is removed; other console criteria of this spec are fully or partly superseded the same way
+- 2026-12-23 AC-122.1, .3, .6, .11, .18, .19, .20, .21, .28, .29, .31, .37, .38, .39, .40, .43, .44, .45, .46, .49 and .52 superseded by AC-273.4 (spec 273): the local web console is removed; other console criteria of this spec are fully or partly superseded the same way
 - 2026-10-27 amended: the documentation lives in the console too: an in-console guide with screenshots, stages and a command reference (AC-122.52)
 - 2026-10-27 done
