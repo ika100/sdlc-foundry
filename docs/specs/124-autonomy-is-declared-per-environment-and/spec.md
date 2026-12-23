@@ -92,3 +92,4 @@ This spec adds autonomy to the model: a level per environment with guardrails in
 - 2026-10-27 building
 - 2026-10-27 done
 - 2026-12-23 AC-124.19 superseded by AC-273.4 (spec 273): the local web console is removed
+- 2026-12-23 approved: the criteria above are superseded by AC-273.4; the person approved this with spec 273 (assumption A4) on 2026-12-23

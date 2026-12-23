@@ -176,3 +176,4 @@ This spec is an additive 5.x extension of spec 114. It adds `cplat ui`, `cplat n
 - 2026-12-23 AC-122.1, .3, .6, .11, .18, .19, .20, .21, .28, .29, .31, .37, .38, .39, .40, .43, .44, .45, .46, .49 and .52 superseded by AC-273.4 (spec 273): the local web console is removed; other console criteria of this spec are fully or partly superseded the same way
 - 2026-10-27 amended: the documentation lives in the console too: an in-console guide with screenshots, stages and a command reference (AC-122.52)
 - 2026-10-27 done
+- 2026-12-23 approved: the criteria above are superseded by AC-273.4; the person approved this with spec 273 (assumption A4) on 2026-12-23

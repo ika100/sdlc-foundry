@@ -67,3 +67,4 @@ demo without adding features.
 - 2026-11-14 building: built in #436
 - 2026-11-14 done: unverified: built in #436 (checked 2026-11-14); no verification.md
 - 2026-12-23 AC-137.6 superseded by AC-273.4 (spec 273): the local web console is removed
+- 2026-12-23 approved: the criteria above are superseded by AC-273.4; the person approved this with spec 273 (assumption A4) on 2026-12-23
