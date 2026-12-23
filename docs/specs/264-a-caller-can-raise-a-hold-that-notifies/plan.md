@@ -52,6 +52,7 @@ tasks:
     covers: [AC-264.8]
     parallel_safe: true
     depends_on: [t3, t5, t6]
+    done: true
 ---
 
 ## t1 — Notification event hold, scoped notify pass with outcomes and a lock
