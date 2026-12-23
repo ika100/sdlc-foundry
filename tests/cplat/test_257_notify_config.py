@@ -17,7 +17,7 @@ from system_fixtures import ROOT, files, git
 from test_commands_114 import APP, gitops5, render_check, run, sysdoc  # noqa: F401  (gitops5 is a fixture)
 
 WHERE = "environments.prod.observability"
-TEMPLATE = ROOT / "templates" / "gitops-app"
+TEMPLATE = ROOT / "templates" / "system"
 
 
 def put_obs(repo, **obs):
