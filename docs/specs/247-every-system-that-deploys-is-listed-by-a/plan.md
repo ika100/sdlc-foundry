@@ -40,14 +40,12 @@ tasks:
     covers: [AC-247.1, AC-247.2, AC-247.5]
     parallel_safe: true
     depends_on: []
-    done: true
   - id: t2
     title: clusterops module (discovery by topic, provided and missing operators, cluster PR, local mode), cluster topic, kube context record
     files: [scripts/cplat/clusterops.py, scripts/cplat/settings.py, scripts/cplat/newsvc.py, tests/cplat/test_clusterops.py]
     covers: [AC-247.4, AC-247.5, AC-247.6]
     parallel_safe: true
     depends_on: []
-    done: true
   - id: t3
     title: System repo cluster commands become pointers; bootstrap.sh goes
     files:
@@ -60,7 +58,6 @@ tasks:
     covers: [AC-247.3]
     parallel_safe: true
     depends_on: [t1]
-    done: true
   - id: t5
     title: Doctor compares exactly the operators operator_needs names with the cluster
     files:
@@ -74,14 +71,12 @@ tasks:
     covers: [AC-247.1]
     parallel_safe: true
     depends_on: [t1, t2]
-    done: true
   - id: t7
     title: /system:ship applies no operator and stops before deploying when the cluster lacks one
     files: [scripts/cplat/appship.py, scripts/cplat/appship_joint.py, tests/cplat/test_142_operators_local.py]
     covers: [AC-247.4]
     parallel_safe: true
     depends_on: [t2]
-    done: true
   - id: t8
     title: /system:new creates or joins the cluster repo
     files:
@@ -95,7 +90,6 @@ tasks:
     covers: [AC-247.5, AC-247.6]
     parallel_safe: true
     depends_on: [t1, t2]
-    done: true
   - id: t6
     title: System commands name a missing operator and open the cluster PR
     files:
@@ -107,10 +101,10 @@ tasks:
       - tests/cplat/test_broker_119_cmds.py
       - tests/cplat/test_bucket_116_cmds.py
       - tests/cplat/test_resources_115_cmds.py
+      - tests/cplat/test_cluster_down_name_1182.py
     covers: [AC-247.4]
     parallel_safe: true
     depends_on: [t2, t5]
-    done: true
   - id: t9
     title: /platform:update --migrate moves a 5.x system to a cluster repo; plain update and fleet refuse it
     files:
@@ -123,7 +117,6 @@ tasks:
     covers: [AC-247.7, AC-247.8, AC-247.9, AC-247.11]
     parallel_safe: true
     depends_on: [t1, t2, t8]
-    done: true
   - id: t11a
     title: Existing end-to-end scripts run on 6.0 inputs
     files:
@@ -179,7 +172,6 @@ tasks:
     covers: [AC-247.11]
     parallel_safe: true
     depends_on: [t8, t9]
-    done: true
 human_steps:
   - Build this spec only after spec 246 (the cluster repo installs LGTM) is merged; both edit templates/cluster-gitops/scripts/check.py and 247 lists lgtm as a cluster operator
   - Delete the stray file docs/specs/247-every-system-that-deploys-is-listed-by-a/design_patch.tmp (left by the architect, who had no shell)
