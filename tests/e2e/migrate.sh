@@ -91,7 +91,7 @@ esac
 step "Build the 5.x system $system with $from's own cplat and templates (it installs its own operators)"
 # shellcheck source=SCRIPTDIR/lib/upgrade-system.sh
 . "$root/tests/e2e/lib/upgrade-system.sh"   # upg_create: system upg, python service upg-api in dev, staging and prod, postgres 16
-# This test needs the in-cluster database only: no bucket, cache or broker, so the system installs one operator, CloudNativePG.
+# This test needs the in-cluster database only: no bucket, cache or broker, so the system installs CloudNativePG and external-secrets.
 upg_types() { FROM_TYPES="database"; }
 upg_create "$from" "$work" "$port" "k3d-${lc}-registry:5112" || fail "creating the system on $from (lib/upgrade-system.sh) failed"
 [ -f "$gitops/operators/root.yaml" ] || fail "the 5.x system has no operators/root.yaml: it does not install its own operators"
@@ -165,7 +165,7 @@ docker start "$git_name" >/dev/null
 echo "ok   git server $git_name serves $org/upg-gitops and $org/upg-cluster"
 
 # wire: once the cluster's Docker network, DNS and Argo CD namespace exist, put the git server in reach and mark the org credential (and both
-# repositories and the CloudNativePG chart repository) insecure, so Argo CD pulls from it as if it were github.com (as tests/e2e/clusters.sh)
+# repositories and the chart repositories of CloudNativePG and external-secrets) insecure, so Argo CD pulls from it as if it were github.com (as tests/e2e/clusters.sh)
 wire() {
   local net="k3d-$lc" ip=""
   for _ in $(seq 1 180); do docker network inspect "$net" >/dev/null 2>&1 && break; sleep 5; done
@@ -197,10 +197,14 @@ wire() {
       | kk apply -f - >/dev/null
     kk -n argocd label secret "repo-$r" argocd.argoproj.io/secret-type=repository --overwrite >/dev/null
   done
-  kk -n argocd create secret generic repo-cloudnative-pg-charts --from-literal=type=helm --from-literal=name=cloudnative-pg \
-    --from-literal=url=https://cloudnative-pg.github.io/charts --from-literal=insecure=true --dry-run=client -o yaml \
-    | kk apply -f - >/dev/null
-  kk -n argocd label secret repo-cloudnative-pg-charts argocd.argoproj.io/secret-type=repository --overwrite >/dev/null
+  # Both chart indexes name their tarballs on github.com, which is the git server here (it passes everything but /$org/ on).
+  local chart name url
+  for chart in cloudnative-pg=https://cloudnative-pg.github.io/charts external-secrets=https://charts.external-secrets.io; do
+    name=${chart%%=*} url=${chart#*=}
+    kk -n argocd create secret generic "repo-$name-charts" --from-literal=type=helm --from-literal=name="$name" \
+      --from-literal=url="$url" --from-literal=insecure=true --dry-run=client -o yaml | kk apply -f - >/dev/null
+    kk -n argocd label secret "repo-$name-charts" argocd.argoproj.io/secret-type=repository --overwrite >/dev/null
+  done
   echo "ok   $lc: github.com resolves to the git server ($ip), the credential is insecure"
 }
 
