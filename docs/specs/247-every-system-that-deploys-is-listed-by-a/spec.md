@@ -1,7 +1,7 @@
 ---
 spec_id: 247-every-system-that-deploys-is-listed-by-a
 title: Every system that deploys is listed by a cluster repo
-status: building
+status: done
 priority: P1
 shape: platform
 explored: true
@@ -154,3 +154,4 @@ The picture shows the target repo model. The highlighted part is what this spec 
 - 2026-12-22 answer to the stop of spec-247.15 approved by the user: "Re-plan on current main (spec 266 is in): send this unit back to build, re-plan only the tasks whose files conflict with main, rebuild them on main merged in, verify again and land. No hand resolution (the person's decision 2026-12-21)."
 - 2026-12-22 answer to the stop of spec-247.16 approved by the user: "Run first, before anything else: `cplat component build replan-land 247`. Do not run ship land first and do not rebase. Then follow references/build-replan.md: re-plan only the reopened tasks, rebuild them on main merged in, verify again, push without force, land. No hand resolution and no rebase (the person's decision 2026-12-21). The plan now names templates/system instead of templates/gitops-app (renamed on main by #1557), so t1 and t3 own the conflicting files."
 - 2026-12-23 back to building: re-plan after a land conflict (spec 266)
+- 2026-12-23 done
