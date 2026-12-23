@@ -872,7 +872,7 @@ def test_the_keys_tables_list_scale_for_components_and_instances_ac_120_24():  #
 def test_the_renderer_docstring_documents_scale_ac_120_24():  # AC-120.24
     doc = platform_render_module("render_120_doc").__doc__
     assert re.search(r"scale:\s*\{min: \d+, max: \d+, on: \{cpu: \d+\}\}", doc)
-    for pattern in (r"on: \{memory: \d+\}", r"on: \{consumes: [\w-]+, lag: \d+\}", r"on: \{cache: [\w-]+, list: [\w-]+, length: \d+\}", r"resource_metrics", r"1\.\.20|1 to 20|1-20|at most 20"):
+    for pattern in (r"on: \{memory: \d+\}", r"on: \{consumes: [\w-]+, lag: \d+\}", r"on: \{cache: [\w-]+, list: [\w-]+, length: \d+\}", r"metrics-server", r"1\.\.20|1 to 20|1-20|at most 20"):
         assert re.search(pattern, doc), pattern
 
 

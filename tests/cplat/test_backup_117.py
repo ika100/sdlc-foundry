@@ -42,6 +42,12 @@ def op_names(g) -> list[str]:
     return sorted(k for k in g if k.startswith("operators/"))
 
 
+def needs_of(tmp_path, doc) -> dict[str, set[str]]:
+    """The operators each environment needs (spec 247: the system renders none, `operator_needs` names them)."""
+    r = platform_render_module("render_117_needs")
+    return r.operator_needs(r.load_system(write_system(tmp_path, doc)))
+
+
 # ---------------- AC-117.1: database backup objects ----------------
 
 def test_a_database_backup_renders_the_object_store_ac_117_1(tmp_path):  # AC-117.1
@@ -86,8 +92,8 @@ def test_a_database_without_backup_sets_no_archive_timeout_417(tmp_path):
 
 def test_the_kustomization_lists_the_backup_files_sorted_ac_117_1(tmp_path):  # AC-117.1
     g = ok(tmp_path, bdoc(dbb={"dev": DEV}))
-    assert y(g, f"{dd()}/kustomization.yaml")["resources"] == ["bucket-wait-job.yaml", "cluster.yaml", "objectstore.yaml", "plugin-wait-job.yaml", "scheduledbackup.yaml"]
-    assert dfiles(g) == ["bucket-wait-job.yaml", "cluster.yaml", "kustomization.yaml", "objectstore.yaml", "plugin-wait-job.yaml", "scheduledbackup.yaml"]
+    assert y(g, f"{dd()}/kustomization.yaml")["resources"] == ["bucket-wait-job.yaml", "cluster.yaml", "objectstore.yaml", "scheduledbackup.yaml"]
+    assert dfiles(g) == ["bucket-wait-job.yaml", "cluster.yaml", "kustomization.yaml", "objectstore.yaml", "scheduledbackup.yaml"]
 
 
 def test_the_backup_is_per_environment_ac_117_1(tmp_path):  # AC-117.1
@@ -218,7 +224,7 @@ def test_the_unknown_key_texts_name_backup_ac_117_2(tmp_path):  # AC-117.2
           P + "resources.orders-db.instances.dev: unknown key 'bogus' (allowed: external, remote, replicas, storage, resources, backup, version)")  # spec 121: version is an instance key
     doc = bdoc()
     doc["environments"]["dev"]["bogus"] = 1
-    fails(tmp_path / "e", doc, P + "environments.dev: unknown key 'bogus' (allowed: host, url, policy, promote, observability, operators, backup, autonomy, cluster)")  # spec 124: autonomy
+    fails(tmp_path / "e", doc, P + "environments.dev: unknown key 'bogus' (allowed: host, url, policy, promote, observability, backup, autonomy, cluster)")  # spec 124: autonomy; spec 247: no operators
 
 
 # ---------------- remote.s3 of a bucket ----------------
@@ -283,7 +289,9 @@ def test_a_system_without_backup_has_no_backup_directory_set_or_operator_ac_117_
     assert not [k for k in g if "/backup/" in k]
     assert not any(f"{s}-backup-" in n for s in ("shop",) for n in sets(g))
     assert "preservedFields" not in g[f"{APP}/applicationset.yaml"]   # spec 128: the retry now comes from the bucket's Job
-    assert op_names(g) == ["operators/apps/cloudnative-pg.yaml", "operators/apps/seaweedfs.yaml", "operators/root.yaml"]
+    assert op_names(g) == []
+    needs = needs_of(tmp_path / "needs", bdoc())
+    assert all(not ({"velero", "plugin-barman-cloud", "cert-manager"} & ops) for ops in needs.values())
 
 
 # ---------------- AC-117.5: external databases ----------------
@@ -306,7 +314,7 @@ def test_the_external_refusal_comes_before_the_unknown_key_check_ac_117_5(tmp_pa
 
 def test_an_external_database_in_one_environment_may_sit_next_to_a_backed_up_one_ac_117_5(tmp_path):  # AC-117.5
     g = ok(tmp_path, bdoc(db_kw={"instances": {"prod": {"external": True}}}, dbb={"dev": DEV}))
-    assert dfiles(g, "dev") == ["bucket-wait-job.yaml", "cluster.yaml", "kustomization.yaml", "objectstore.yaml", "plugin-wait-job.yaml", "scheduledbackup.yaml"]
+    assert dfiles(g, "dev") == ["bucket-wait-job.yaml", "cluster.yaml", "kustomization.yaml", "objectstore.yaml", "scheduledbackup.yaml"]
     assert not [k for k in g if k.startswith(dd("prod"))]
 
 
@@ -323,7 +331,7 @@ def gen_ok(tmp_path, state, dbb=None):
 
 def test_a_restored_generation_is_rendered_next_to_the_active_cluster_ac_117_8(tmp_path):  # AC-117.8
     g = gen_ok(tmp_path, restored_state())
-    assert dfiles(g) == ["bucket-wait-job.yaml", "cluster-g1.yaml", "cluster.yaml", "kustomization.yaml", "objectstore.yaml", "plugin-wait-job.yaml", "restore-state.yaml", "scheduledbackup.yaml"]
+    assert dfiles(g) == ["bucket-wait-job.yaml", "cluster-g1.yaml", "cluster.yaml", "kustomization.yaml", "objectstore.yaml", "restore-state.yaml", "scheduledbackup.yaml"]
     c = y(g, f"{dd()}/cluster-g1.yaml")
     assert c["metadata"]["name"] == "shop-orders-db-g1" and c["kind"] == "Cluster"
     spec = c["spec"]
@@ -357,7 +365,7 @@ def test_a_restore_to_latest_has_no_recovery_target_ac_117_8(tmp_path):  # AC-11
 
 def test_the_kustomization_lists_every_cluster_but_not_the_state_ac_117_8(tmp_path):  # AC-117.8
     g = gen_ok(tmp_path, restored_state())
-    assert y(g, f"{dd()}/kustomization.yaml")["resources"] == ["bucket-wait-job.yaml", "cluster-g1.yaml", "cluster.yaml", "objectstore.yaml", "plugin-wait-job.yaml", "scheduledbackup.yaml"]
+    assert y(g, f"{dd()}/kustomization.yaml")["resources"] == ["bucket-wait-job.yaml", "cluster-g1.yaml", "cluster.yaml", "objectstore.yaml", "scheduledbackup.yaml"]
 
 
 def test_the_render_keeps_the_state_file_byte_for_byte_ac_117_8(tmp_path):  # AC-117.8
@@ -402,7 +410,7 @@ def test_a_discarded_generation_disappears_and_the_active_cluster_stays_ac_117_1
     assert render(tmp_path).returncode == 0
     g = tree(tmp_path)
     assert not (objs(tmp_path) / "cluster-g1.yaml").exists()
-    assert y(g, f"{dd()}/kustomization.yaml")["resources"] == ["bucket-wait-job.yaml", "cluster.yaml", "objectstore.yaml", "plugin-wait-job.yaml", "scheduledbackup.yaml"]
+    assert y(g, f"{dd()}/kustomization.yaml")["resources"] == ["bucket-wait-job.yaml", "cluster.yaml", "objectstore.yaml", "scheduledbackup.yaml"]
     assert y(g, f"{dd()}/scheduledbackup.yaml")["spec"]["cluster"] == {"name": "shop-orders-db"}
 
 
@@ -414,7 +422,7 @@ def test_a_discarded_previous_cluster_disappears_and_the_new_one_stays_ac_117_10
     assert render(tmp_path).returncode == 0
     g = tree(tmp_path)
     assert not (objs(tmp_path) / "cluster.yaml").exists() and (objs(tmp_path) / "cluster-g1.yaml").is_file()
-    assert y(g, f"{dd()}/kustomization.yaml")["resources"] == ["bucket-wait-job.yaml", "cluster-g1.yaml", "objectstore.yaml", "plugin-wait-job.yaml", "scheduledbackup.yaml"]
+    assert y(g, f"{dd()}/kustomization.yaml")["resources"] == ["bucket-wait-job.yaml", "cluster-g1.yaml", "objectstore.yaml", "scheduledbackup.yaml"]
 
 
 @pytest.mark.parametrize("label, state, reason", [
@@ -471,8 +479,8 @@ def test_removing_database_backup_without_state_leaves_the_plain_directory_ac_11
     ok(tmp_path, bdoc(dbb={"dev": DEV}))
     g = ok(tmp_path, bdoc())
     assert dfiles(g) == ["cluster.yaml", "kustomization.yaml"] and "plugins" not in y(g, f"{dd()}/cluster.yaml")["spec"]
-    assert not (tmp_path / "operators" / "apps" / "plugin-barman-cloud.yaml").exists()
-    assert not (tmp_path / "operators" / "apps" / "cert-manager.yaml").exists()
+    needs = needs_of(tmp_path / "needs", bdoc())
+    assert all("plugin-barman-cloud" not in ops and "cert-manager" not in ops for ops in needs.values())
 
 
 def test_removing_environment_backup_removes_the_directory_and_the_application_set_ac_117_22(tmp_path):  # AC-117.22
@@ -488,10 +496,8 @@ def test_removing_environment_backup_removes_the_directory_and_the_application_s
 
 
 def test_velero_leaves_the_cluster_with_the_last_environment_backup_ac_117_22(tmp_path):  # AC-117.22
-    g = ok(tmp_path, bdoc(envb={"dev": DEV}))
-    assert "operators/apps/velero.yaml" in g
-    g = ok(tmp_path, bdoc())
-    assert "operators/apps/velero.yaml" not in g and not (tmp_path / "operators" / "apps" / "velero.yaml").exists()
+    assert "velero" in needs_of(tmp_path / "on", bdoc(envb={"dev": DEV}))["dev"]
+    assert all("velero" not in ops for ops in needs_of(tmp_path / "off", bdoc()).values())
 
 
 def test_removing_a_backup_deletes_nothing_in_the_bucket_ac_117_22(tmp_path):  # AC-117.22
@@ -708,35 +714,27 @@ def test_the_operators_keep_the_design_order_and_the_aws_plugin_is_pinned_ac_117
 
 
 def test_database_backup_installs_the_plugin_and_cert_manager_but_not_velero_ac_117_26(tmp_path):  # AC-117.26
-    g = ok(tmp_path, bdoc(dbb={"dev": DEV}))
-    assert op_names(g) == ["operators/apps/cert-manager.yaml", "operators/apps/cloudnative-pg.yaml", "operators/apps/plugin-barman-cloud.yaml",
-                           "operators/apps/seaweedfs.yaml", "operators/root.yaml"]
-    assert y(g, "operators/apps/plugin-barman-cloud.yaml") == app_doc(g, "plugin-barman-cloud")
-    assert y(g, "operators/apps/cert-manager.yaml") == app_doc(g, "cert-manager")
+    g = ok(tmp_path / "render", bdoc(dbb={"dev": DEV}))
+    assert op_names(g) == []
+    dev = needs_of(tmp_path / "needs", bdoc(dbb={"dev": DEV}))["dev"]
+    assert {"plugin-barman-cloud", "cert-manager", "cloudnative-pg", "seaweedfs"} <= dev and "velero" not in dev
 
 
 def test_environment_backup_installs_velero_only_ac_117_26(tmp_path):  # AC-117.26
-    g = ok(tmp_path, bdoc(envb={"dev": DEV}))
-    assert op_names(g) == ["operators/apps/cloudnative-pg.yaml", "operators/apps/seaweedfs.yaml", "operators/apps/velero.yaml", "operators/root.yaml"]
-    assert y(g, "operators/apps/velero.yaml") == app_doc(g, "velero")
+    dev = needs_of(tmp_path, bdoc(envb={"dev": DEV}))["dev"]
+    assert "velero" in dev and not ({"plugin-barman-cloud", "cert-manager"} & dev)
 
 
-def test_both_kinds_install_all_three_once_ac_117_26(tmp_path):  # AC-117.26
-    g = ok(tmp_path, bdoc(dbb={"prod": DEV}, envb={"dev": DEV, "staging": DEV}))
-    assert [k for k in op_names(g) if k.rsplit("/", 1)[1] in ("velero.yaml", "cert-manager.yaml", "plugin-barman-cloud.yaml")] == [
-        "operators/apps/cert-manager.yaml", "operators/apps/plugin-barman-cloud.yaml", "operators/apps/velero.yaml"]
+def test_both_kinds_need_all_three_in_their_environments_ac_117_26(tmp_path):  # AC-117.26
+    needs = needs_of(tmp_path, bdoc(dbb={"prod": DEV}, envb={"dev": DEV, "staging": DEV}))
+    assert {"plugin-barman-cloud", "cert-manager"} <= needs["prod"]
+    assert "velero" in needs["dev"] and "velero" in needs["staging"] and "velero" not in needs["prod"]
 
 
 def test_nothing_that_needs_an_operator_installs_none_ac_117_26(tmp_path):  # AC-117.26
     for label, doc in (("none", bdoc()), ("db-only-elsewhere", bdoc(db_kw={"instances": {"prod": {"external": True}}}))):
         g = ok(tmp_path / label, doc)
         assert not [k for k in g if k.rsplit("/", 1)[-1] in ("velero.yaml", "cert-manager.yaml", "plugin-barman-cloud.yaml")], label
-
-
-def test_existing_operator_documents_are_unchanged_by_backups_ac_117_26(tmp_path):  # AC-117.26
-    a, b = ok(tmp_path / "a", bdoc()), ok(tmp_path / "b", bdoc(dbb={"dev": DEV}, envb={"dev": DEV}))
-    for f in ("operators/apps/cloudnative-pg.yaml", "operators/apps/seaweedfs.yaml", "operators/root.yaml"):
-        assert a[f] == b[f], f
 
 
 @pytest.mark.parametrize("where, key", [("backup", "version"), ("backup", "velero"), ("backup", "chart_version"), ("backup", "latest")])
@@ -751,31 +749,24 @@ def test_a_version_key_on_an_environment_fails_as_an_unknown_key_ac_117_26(tmp_p
     fails(tmp_path, doc, P + f"environments.dev: unknown key '{key}'")
 
 
-def test_no_pin_allows_a_range_or_latest_ac_117_26(tmp_path):  # AC-117.26
-    g = ok(tmp_path, bdoc(dbb={"dev": DEV}, envb={"dev": DEV}))
+def test_every_operator_pin_is_exact_ac_117_26():  # AC-117.26
+    ops = platform_render_module("render_117_exact").OPERATORS
     for n in ("plugin-barman-cloud", "cert-manager", "velero"):
-        rev = y(g, f"operators/apps/{n}.yaml")["spec"]["source"]["targetRevision"]
-        assert re.fullmatch(r"v?\d+\.\d+\.\d+", rev), rev
-    assert "latest" not in "".join(g[k] for k in g if k.startswith("operators/")).lower()
+        assert re.fullmatch(r"v?\d+\.\d+\.\d+", ops[n]["chart_version"]), n
 
 
-def test_owner_managed_environments_get_no_operator_but_the_backups_render_ac_117_30(tmp_path):  # AC-117.30
+def test_the_backups_render_in_every_environment_and_the_system_installs_no_operator_ac_117_30(tmp_path):  # AC-117.30 (spec 247: every environment renders as an owner environment)
     doc = bdoc(dbb={"dev": DEV}, envb={"dev": DEV})
-    doc["environments"]["dev"]["operators"] = "owner"
     g = ok(tmp_path, doc)
     assert not [k for k in g if k.rsplit("/", 1)[-1] in ("velero.yaml", "cert-manager.yaml", "plugin-barman-cloud.yaml")]
     assert f"{dd()}/objectstore.yaml" in g and f"{dd()}/scheduledbackup.yaml" in g and f"{BDIR}/schedule.yaml" in g and "shop-backup-dev" in sets(g)
 
 
-def test_an_operator_is_still_installed_for_another_environment_that_needs_it_ac_117_30(tmp_path):  # AC-117.30
-    doc = bdoc(dbb={"dev": DEV, "prod": DEV}, envb={"dev": DEV, "prod": DEV})
-    doc["environments"]["dev"]["operators"] = "owner"
-    g = ok(tmp_path, doc)
-    for n in ("velero", "cert-manager", "plugin-barman-cloud"):
-        assert f"operators/apps/{n}.yaml" in g, n
-    doc["environments"]["prod"]["operators"] = "owner"
-    g = ok(tmp_path / "all", doc)
-    assert not [k for k in g if k.rsplit("/", 1)[-1] in ("velero.yaml", "cert-manager.yaml", "plugin-barman-cloud.yaml")]
+def test_operator_needs_still_names_the_backup_operators_of_each_environment_ac_117_30(tmp_path):  # AC-117.30
+    needs = needs_of(tmp_path, bdoc(dbb={"dev": DEV, "prod": DEV}, envb={"dev": DEV, "prod": DEV}))
+    for env in ("dev", "prod"):
+        assert {"velero", "cert-manager", "plugin-barman-cloud"} <= needs[env], env
+    assert not ({"velero", "cert-manager", "plugin-barman-cloud"} & needs["staging"])
 
 
 def test_check_mode_covers_the_new_files_ac_117_22(tmp_path):  # AC-117.22

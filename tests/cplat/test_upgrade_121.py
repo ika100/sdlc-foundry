@@ -1,6 +1,6 @@
 """Spec 121 acceptance tests, the renderer part: the versions table (AC-121.1, .2, .22, .26), exact images per major (AC-121.3), the
-per-environment `version` (AC-121.6, .7), held pins (AC-121.11), the Barman archive per major (AC-121.16) and the environment-property
-operators (AC-121.17, .18).
+per-environment `version` (AC-121.6, .7), held pins (AC-121.11), the Barman archive per major (AC-121.16) and the LGTM stack's manifests
+(AC-121.17 and .18, the environment-property operators, are replaced by spec 247).
 
 Contract: design.md "Contract: the versions table", "Contract: `system.yaml`", "Contract: renderer behaviour", "Contract:
 environment-property operators". The renderer runs as a script in a hand-built checkout (resources_fixtures); nothing touches the
@@ -186,7 +186,6 @@ def test_a_coverage_render_writes_only_references_from_the_table_ac_121_2(tmp_pa
     doc["environments"]["dev"]["observability"] = {"ui": "lgtm"}
     doc["environments"]["staging"]["backup"] = dict(DEV)
     tmp_path.mkdir(parents=True, exist_ok=True)
-    (tmp_path / ".copier-answers.yml").write_text(yaml.safe_dump({"property_operators": "install", "resource_metrics": "install"}))
     g = ok(tmp_path, doc)
     refs = set()
     for path, text in g.items():
@@ -215,7 +214,8 @@ def test_the_velero_plugin_and_the_collector_are_pinned_with_digests_ac_121_2(tm
     doc["resources"]["backups"] = bucket()
     doc["components"]["api"]["uses"].append("backups")
     g = ok(tmp_path, doc)
-    velero = y(g, "operators/apps/velero.yaml")["spec"]["source"]["helm"]["valuesObject"]["initContainers"][0]["image"]
+    assert not [k for k in g if k.startswith("operators/")], "spec 247: the cluster repo renders the operators"
+    velero = render_module("render_121_velero").OPERATORS["velero"]["values"]["initContainers"][0]["image"]
     assert velero == VELERO_PLUGIN
     collector = [k for k in g if k.startswith(f"{APP}/addons/dev/observability/")]
     assert collector and any(re.search(rf"image: {re.escape(COLLECTOR)}\b", g[k]) for k in collector)
@@ -574,93 +574,12 @@ def test_invalid_archives_fail_with_the_restore_state_form_ac_121_16(tmp_path, a
     assert head in p.stderr and p.stderr.strip().endswith("); take it from git history"), p.stderr
 
 
-# ---------------- AC-121.17 / .18: environment-property operators ----------------
-
-def with_answers(tmp_path, doc, **answers) -> dict:
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    if answers:
-        (tmp_path / ".copier-answers.yml").write_text(yaml.safe_dump(answers))
-    return ok(tmp_path, doc)
-
-
-def apps_of(g) -> list[str]:
-    return sorted(k.rsplit("/", 1)[-1].removesuffix(".yaml") for k in g if k.startswith("operators/apps/"))
-
-
-def plain(**top) -> dict:
-    return system(None, {"api": comp("api")}, **top)
-
-
-def test_the_property_operators_are_not_rendered_without_the_answer_ac_121_17(tmp_path):  # AC-121.17
-    assert "external-secrets" in apps_of(with_answers(tmp_path / "control", doc_with_everything(), property_operators="install")), "the answer install does render it"
-    g = with_answers(tmp_path / "none", doc_with_everything())
-    assert not {"external-secrets", "kyverno", "lgtm"} & set(apps_of(g))
-    g = with_answers(tmp_path / "owner", doc_with_everything(), property_operators="owner")
-    assert not {"external-secrets", "kyverno", "lgtm"} & set(apps_of(g))
-
-
-def test_a_cache_broker_or_bucket_needs_external_secrets_for_its_generated_credentials_ac_121_17(tmp_path):  # AC-121.17
-    for label, doc in (("cache", kdoc(9)), ("broker", bkdoc("2.15")), ("bucket", sdoc_bucket())):
-        g = with_answers(tmp_path / label, doc, property_operators="install")
-        assert "external-secrets" in apps_of(g), label
-
-
-def test_a_component_with_secrets_or_secret_refs_needs_external_secrets_ac_121_17(tmp_path):  # AC-121.17
-    g = with_answers(tmp_path / "refs", system(None, {"api": comp("api", secretRefs=["shared"])}), property_operators="install")
-    assert "external-secrets" in apps_of(g)
-    g = with_answers(tmp_path / "secrets", system(None, {"api": comp("api", secrets=[{"name": "api-auth", "generate": ["JWT_KEY"]}])}), property_operators="install")
-    assert "external-secrets" in apps_of(g)
-
-
-def test_an_external_resource_and_an_environment_backup_need_external_secrets_ac_121_17(tmp_path):  # AC-121.17
-    ext = system({"d": db(external=True)}, {"api": comp("api", ["d"])})
-    assert "external-secrets" in apps_of(with_answers(tmp_path / "ext", ext, property_operators="install"))
-    bk = system({"backups": bucket()}, {"api": comp("api", ["backups"])})   # spec 121 slip: 117 requires the target bucket to be used there
-    bk["environments"]["staging"]["backup"] = {"to": "backups"}
-    assert "external-secrets" in apps_of(with_answers(tmp_path / "bk", bk, property_operators="install"))
-
-
-def test_a_plain_system_needs_no_external_secrets_ac_121_17(tmp_path):  # AC-121.17
-    g = with_answers(tmp_path, plain(), property_operators="install")
-    assert "external-secrets" not in apps_of(g)
-
-
-def test_kyverno_is_rendered_where_a_policy_is_not_off_and_a_component_runs_ac_121_17(tmp_path):  # AC-121.17
-    doc = plain()
-    doc["environments"]["dev"]["policy"] = "audit"
-    assert "kyverno" in apps_of(with_answers(tmp_path / "on", doc, property_operators="install"))
-    off = plain()
-    for e in ENVS:
-        off["environments"][e]["policy"] = "off"
-    assert "kyverno" not in apps_of(with_answers(tmp_path / "off", off, property_operators="install"))
-
-
-def test_lgtm_is_an_application_over_plain_manifests_ac_121_17(tmp_path):  # AC-121.17
-    doc = plain()
-    doc["environments"]["dev"]["observability"] = {"ui": "lgtm"}
-    g = with_answers(tmp_path, doc, property_operators="install", github_org="acme", project_name="shop-gitops")
-    app = y(g, "operators/apps/lgtm.yaml")
-    assert app["apiVersion"] == "argoproj.io/v1alpha1" and app["kind"] == "Application"
-    assert app["metadata"]["name"] == "operator-lgtm" and app["metadata"]["namespace"] == "argocd"
-    assert app["metadata"]["labels"] == {"app.kubernetes.io/managed-by": "gitops-app", "app.kubernetes.io/component": "operator"}
-    assert "finalizers" not in app["metadata"]
-    assert app["spec"]["source"] == {"repoURL": "https://github.com/acme/shop-gitops", "targetRevision": "main", "path": "operators/lgtm"}
-    assert app["spec"]["destination"]["namespace"] == "observability"
-    assert app["spec"]["syncPolicy"]["syncOptions"] == ["CreateNamespace=true", "ServerSideApply=true"]
-    assert sorted(k.rsplit("/", 1)[-1] for k in g if k.startswith("operators/lgtm/")) == ["deployment.yaml", "kustomization.yaml",
-                                                                                         "route.yaml", "service.yaml"]
-    dep = y(g, "operators/lgtm/deployment.yaml")
-    assert dep["spec"]["template"]["spec"]["containers"][0]["image"] == LGTM
-    assert y(g, "operators/lgtm/kustomization.yaml")["resources"] == ["deployment.yaml", "route.yaml", "service.yaml"]
-
+# ---------------- the LGTM stack (spec 247: the cluster repo renders it; the system renders no operator) ----------------
 
 def test_the_rendered_stack_routes_grafana_localhost_like_cluster_up(tmp_path):
     """Journey of 2026-11-05: observability turned on after cluster-up had no grafana.localhost (cluster-up adds its route only
     for a stack that exists when it runs). The rendered stack carries the same route object, so both converge."""
-    doc = plain()
-    doc["environments"]["dev"]["observability"] = {"ui": "lgtm"}
-    g = with_answers(tmp_path, doc, property_operators="install", github_org="acme", project_name="shop-gitops")
-    route = y(g, "operators/lgtm/route.yaml")
+    route = render_module("render_121_lgtm_route").lgtm_manifests()["route.yaml"]
     assert route["kind"] == "HTTPRoute" and route["metadata"] == {"name": "grafana", "namespace": "observability"}
     assert route["spec"] == {
         "parentRefs": [{"group": "gateway.networking.k8s.io", "kind": "Gateway", "name": "traefik-gateway", "namespace": "kube-system"}],
@@ -683,86 +602,16 @@ def test_the_lgtm_route_writes_out_every_gateway_api_default_508(tmp_path):
     (parentRefs group/kind, a PathPrefix `/` match, backendRefs group/kind/weight); Argo CD's client-side diff compares the CRD's
     lists as a whole and so saw them differ forever. The route now carries every default, and the application uses the server-side
     diff like every operator application (#307)."""
-    doc = plain()
-    doc["environments"]["dev"]["observability"] = {"ui": "lgtm"}
-    g = with_answers(tmp_path, doc, property_operators="install", github_org="acme", project_name="shop-gitops")
-    app = y(g, "operators/apps/lgtm.yaml")
+    r = render_module("render_121_lgtm_508")
+    app = r.lgtm_application("https://github.com/acme/shop-gitops", "https://kubernetes.default.svc")
     assert app["metadata"]["annotations"] == {"argocd.argoproj.io/compare-options": "ServerSideDiff=true"}
-    spec = y(g, "operators/lgtm/route.yaml")["spec"]
+    spec = r.lgtm_manifests()["route.yaml"]["spec"]
     for ref in spec["parentRefs"]:
         assert ref["group"] == "gateway.networking.k8s.io" and ref["kind"] == "Gateway"
     for rule in spec["rules"]:
         assert rule["matches"] == [{"path": {"type": "PathPrefix", "value": "/"}}]
         for ref in rule["backendRefs"]:
             assert ref["group"] == "" and ref["kind"] == "Service" and ref["weight"] == 1
-    assert not [k for k in with_answers(tmp_path / "none", plain(), property_operators="install") if k.endswith("lgtm/route.yaml")]
-
-
-def test_lgtm_needs_a_ui_and_a_running_instance_and_is_listed_after_the_chart_operators_ac_121_17(tmp_path):  # AC-121.17
-    assert "lgtm" not in apps_of(with_answers(tmp_path / "no-ui", doc_with_everything(), property_operators="install"))
-    doc = doc_with_everything()
-    doc["environments"]["dev"]["observability"] = {"ui": "lgtm"}
-    g = with_answers(tmp_path / "ui", doc, property_operators="install")
-    assert {"external-secrets", "kyverno", "lgtm"} <= set(apps_of(g))
-    assert [k for k in g if k.startswith("operators/lgtm/")]
-
-
-def test_an_operator_nothing_needs_any_more_is_removed_ac_121_17(tmp_path):  # AC-121.17
-    with_answers(tmp_path, kdoc(9), property_operators="install")
-    assert (tmp_path / "operators/apps/external-secrets.yaml").is_file()
-    write_system(tmp_path, plain())
-    assert render(tmp_path).returncode == 0
-    assert not (tmp_path / "operators/apps/external-secrets.yaml").exists()
-
-
-def test_the_lgtm_directory_goes_with_its_application_ac_121_17(tmp_path):  # AC-121.17
-    doc = plain()
-    doc["environments"]["dev"]["observability"] = {"ui": "lgtm"}
-    with_answers(tmp_path, doc, property_operators="install")
-    assert (tmp_path / "operators/lgtm/deployment.yaml").is_file()
-    write_system(tmp_path, plain())
-    assert render(tmp_path).returncode == 0
-    assert not (tmp_path / "operators/lgtm").exists() and not (tmp_path / "operators/apps/lgtm.yaml").exists()
-
-
-def test_the_new_operator_applications_match_the_table_rows_ac_121_17(tmp_path):  # AC-121.17
-    r = render_module("render_121_opapps")
-    doc = doc_with_everything()
-    doc["environments"]["dev"]["policy"] = "audit"
-    g = with_answers(tmp_path, doc, property_operators="install")
-    for n in ("external-secrets", "kyverno"):
-        src = y(g, f"operators/apps/{n}.yaml")["spec"]["source"]
-        assert (src["chart"], src["targetRevision"], src["repoURL"]) == (r.OPERATORS[n]["chart"], r.OPERATORS[n]["chart_version"], r.OPERATORS[n]["repo_url"])
-
-
-# ---------------- AC-121.18: operators: owner ----------------
-
-def test_an_owner_environment_gets_no_operator_application_ac_121_18(tmp_path):  # AC-121.18
-    doc = doc_with_everything()
-    doc["environments"]["dev"]["observability"] = {"ui": "lgtm"}
-    doc["environments"]["dev"]["policy"] = "audit"
-    assert {"external-secrets", "kyverno", "lgtm"} <= set(apps_of(with_answers(tmp_path / "control", doc, property_operators="install"))), "the same system without owner"
-    for e in ENVS:
-        doc["environments"][e]["operators"] = "owner"
-    g = with_answers(tmp_path / "owner", doc, property_operators="install")
-    assert apps_of(g) == []
-    assert not [k for k in g if k.startswith("operators/")] or set(k for k in g if k.startswith("operators/")) == {"operators/root.yaml"}
-
-
-def test_only_the_non_owner_environments_count_for_the_property_operators_ac_121_18(tmp_path):  # AC-121.18
-    doc = kdoc(9)
-    doc["components"]["api"]["instances"] = {"dev": {}}
-    doc["environments"]["dev"]["operators"] = "owner"
-    assert "external-secrets" not in apps_of(with_answers(tmp_path / "all-owner", doc, property_operators="install"))
-    doc2 = kdoc(9)
-    doc2["environments"]["dev"]["operators"] = "owner"
-    assert "external-secrets" in apps_of(with_answers(tmp_path / "some", doc2, property_operators="install"))
-
-
-def test_any_other_operators_value_fails_naming_owner_ac_121_18(tmp_path):  # AC-121.18
-    doc = kdoc(9)
-    doc["environments"]["dev"]["operators"] = "platform"
-    fails(tmp_path, doc, "environments.dev.operators must be owner")
 
 
 # ---------------- AC-121.22 / .26: the data the checks read ----------------

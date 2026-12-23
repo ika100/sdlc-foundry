@@ -12,9 +12,6 @@ The GitOps repo owns every manifest. applications/<system>/system.yaml is the on
   applications/<system>/autonomy.json                         only when system.yaml declares autonomy (spec 124): what an engine reads
   applications/<system>/engine/<env>/                          configmap.yaml (ai-ops-model, model.json), kustomization.yaml: only for the environment
                                                                that owns the model of its cluster, when an environment declares autonomy.engine (spec 226)
-  operators/                                                  Argo CD applications of the operators the system needs (versions table); with the answer
-                                                               property_operators: install (.copier-answers.yml, default owner) also External Secrets,
-                                                               Kyverno and LGTM (operators/apps/lgtm.yaml, operators/lgtm/); never for operators: owner
   applications/<system>/addons/<env>/<db>/restore-state.yaml  written by `cplat resource restore`/`upgrade`: clusters and archives (server, major)
   bootstrap/<system>-root.yaml                                 root Argo Application (app-of-apps), applied once by a human
   applications/<system>/applicationset-<env>.yaml              split form only (spec 201): that environment's ApplicationSets, each with
@@ -47,7 +44,6 @@ system.yaml (every value explicit and reviewable; the model is described in docs
         rules: [{name: HighErrorRate, query: "<PromQL>", severity: warning, summary: "optional"}]   # critical | warning | info
         queryURL: https://prom.example.com/api/prom # optional; querySecret: <name> or <namespace>/<name> (key AUTHORIZATION)
         alertmanagerURL: https://am.example.com     # optional
-      operators: owner                              # optional, the only value: the platform installs no operator here (spec 115)
       backup: {to: backups, schedule: "0 3 * * *", retention: 30d}   # optional (spec 117): back the environment up to a bucket resource
     staging:
       promote: after-dev-smoke       # after-dev-smoke | manual (default); dev takes none; prod is always promoted by hand
@@ -95,7 +91,7 @@ system.yaml (every value explicit and reviewable; the model is described in docs
       #   scale: {min: 0, max: 8, on: {consumes: orders, lag: 50}}         # KEDA on a broker's events API queue; min 0 = scale to zero
       #   scale: {max: 5, on: {cache: sessions, list: jobs, length: 20}}   # KEDA on a Redis/Valkey list length
       #   min and max are whole numbers, 1..20 (at most 20 replicas); min <= max; min: 0 only with a queue trigger (consumes, cache).
-      #   cpu/memory need a metrics server: answer resource_metrics (provided | install) in .copier-answers.yml; install renders it.
+      #   cpu/memory need a metrics server: list metrics-server in the cluster repo's cluster.yaml.
       # schedule (spec 258): a service with `schedule` renders a CronJob instead of a Deployment (no port, probes, expose, replicas,
       # scale, metrics or provides). Five-field cron in UTC; instances.<env>.schedule sets one environment's time; suspend: true pauses it.
       #   schedule: "0 3 * * *"                                            # needs image; runs with concurrencyPolicy Forbid
@@ -193,7 +189,7 @@ MANAGED_FILES = {"deployment.yaml", "cronjob.yaml", "service.yaml", "httproute.y
                  "hpa.yaml", "scaledobject.yaml", "triggerauthentication.yaml"}
 MANAGED_PREFIXES = ("externalsecret-", "credentials-")
 TOP_KEYS = ["system", "owner", "environments", "components", "apis", "resources", "gateway", "secretStore", "registries", "autonomy"]
-ENV_KEYS = ["host", "url", "policy", "promote", "observability", "operators", "backup", "autonomy", "cluster"]
+ENV_KEYS = ["host", "url", "policy", "promote", "observability", "backup", "autonomy", "cluster"]
 # Valid type/lang pairs (the languages of shapes.yml); service/unknown is what the migration writes for a 4.x entry without a known shape.
 VALID_PAIRS = [("service", "python"), ("service", "java"), ("service", "go"), ("service", "typescript"), ("service", "csharp"),
                ("website", "typescript"), ("library", "python"), ("library", "typescript"), ("library", "csharp"), ("library", "java"),
@@ -807,11 +803,13 @@ def validate_environments(doc: dict) -> tuple[dict, dict]:
     if names != ENVS:
         fail(f"environments must be dev, staging, prod in this order (the promotion order), got {', '.join(map(str, names)) or 'none'}")
     hosts: dict[str, str] = {}
-    conf: dict = {"policy": {}, "observability": {}, "operators": {}, "backup": {}, "autonomy": {}, "promote": {}, "declared": False, "cluster": {}}
+    conf: dict = {"policy": {}, "observability": {}, "backup": {}, "autonomy": {}, "promote": {}, "declared": False, "cluster": {}}
     for e in ENVS:
         c = envs[e] if envs[e] is not None else {}
         if not isinstance(c, dict):
             fail(f"environments.{e} must be a mapping")
+        if "operators" in c:
+            fail(f"environments.{e}.operators is gone in 6.0 (the cluster repo installs every operator): run /platform:update --migrate")
         for k in c:
             if k not in ENV_KEYS:
                 fail(f"environments.{e}: unknown key '{k}' (allowed: {', '.join(ENV_KEYS)})")
@@ -836,10 +834,6 @@ def validate_environments(doc: dict) -> tuple[dict, dict]:
             check_promote(f"environments.{e}.promote", e, c["promote"])
         if "observability" in c:
             conf["observability"][e] = validate_observability(e, c["observability"])
-        if "operators" in c:
-            if c["operators"] != "owner":
-                fail(f"environments.{e}.operators must be owner, got '{c['operators']}'")
-            conf["operators"][e] = "owner"
         if "backup" in c:
             conf["backup"][e] = c["backup"]       # checked by validate_backups, once the resources are known
         conf["autonomy"][e] = validate_autonomy(e, c.get("autonomy"))
@@ -1922,7 +1916,7 @@ def _load_system(app_dir: Path) -> dict:
         warnings.append(f"components.{c}: external kustomize package in {e1} and {e2} deploys into namespace {ns} on cluster {cluster}; "
                         f"name its objects per environment or give one its own namespace with external.envNamespace")
     cfg = {"gateway": doc.get("gateway"), "secretStore": doc.get("secretStore"), "hosts": hosts, "registries": [str(r) for r in registries],
-           "policy": env_conf["policy"], "observability": env_conf["observability"], "operators": env_conf["operators"],
+           "policy": env_conf["policy"], "observability": env_conf["observability"],
            "backup": backups, "resources": resources, "events": events, "cluster": env_conf["cluster"]}
     cfg["autoscaling"] = {e: "keda" if any(s["_eff"][e]["scale"]["trigger"] in ("consumes", "cache") for s in services if "external" not in s
                                           and e in s["environments"] and s["_eff"][e].get("scale")) else None for e in ENVS}
@@ -3917,7 +3911,7 @@ def addon_files(app: str, name: str, env: str, cfg: dict, services: list[dict], 
         return {fname: external_secret_doc(app, env, name, cfg),
                 "kustomization.yaml": {"apiVersion": "kustomize.config.k8s.io/v1beta1", "kind": "Kustomization", "resources": [fname]}}
     if res["type"] == "bucket":
-        return bucket_files(app, name, env, res["envs"][env], is_backup_target(cfg, env, name), webhook=env not in cfg["operators"])
+        return bucket_files(app, name, env, res["envs"][env], is_backup_target(cfg, env, name))
     if res["type"] == "cache":
         return cache_files(app, name, env, res["envs"][env])
     if res["type"] == "broker":
@@ -3946,8 +3940,6 @@ def addon_files(app: str, name: str, env: str, cfg: dict, services: list[dict], 
             # Sync hook waits for the bucket in wave 1, and the ScheduledBackup is created in wave 2, after it
             files["bucket-wait-job.yaml"] = bucket_wait_job(base, bucket, endpoint, secret, labels)
             sched_meta["annotations"] = {"argocd.argoproj.io/sync-wave": "2"}
-        if env not in cfg["operators"]:     # #864: this repo installs the plugin, so it knows its Service; the Cluster waits for it
-            files["plugin-wait-job.yaml"] = plugin_wait_job(base, labels)
         files["scheduledbackup.yaml"] = {
             "apiVersion": "postgresql.cnpg.io/v1", "kind": "ScheduledBackup", "metadata": sched_meta,
             "spec": {"schedule": f"0 {backup['schedule']}", "immediate": True, "backupOwnerReference": "none", "cluster": {"name": active},
@@ -4226,7 +4218,7 @@ def model_document(app_dir: Path, doc: dict, system: dict, out: dict[Path, str])
                   "headersSecret": o.get("headersSecret"), "querySecret": o.get("querySecret")}
         envs.append({"name": name, "host": _m_str(conf.get("host")), "url": _m_str(conf.get("url")), "policy": _m_policy(conf, name),
                      "promotion": _m_promotion(conf, name), "observability": ob,
-                     "operators": "owner" if conf.get("operators") == "owner" else None, "backup": _m_backup(conf.get("backup")),
+                     "operators": "owner", "backup": _m_backup(conf.get("backup")),
                      "autoscaling": None, "autonomy": aut["environments"][name]})
     by_env = {e["name"]: e for e in envs}
 
@@ -4679,63 +4671,27 @@ def operator_application(name: str, server: str) -> dict:
                  "destination": {"server": server, "namespace": op["namespace"]}, "syncPolicy": sync}}
 
 
-def operator_files(apps: list[Path], ans: dict) -> dict[Path, str]:
-    """operators/ (AC-115.18): cluster-level, outside every system's tree; only when an in-cluster database runs in an environment
-    whose operators are not owned by the cluster's owner."""
-    needed: set[str] = set()
-    for app_dir in apps:
-        system = load_system(app_dir)
-        owned = system["cfg"]["operators"]
-        for _, env, typ, ext in resource_instances(system):
-            if not ext and env not in owned and typ in OPERATOR_OF_TYPE:
-                needed.add(OPERATOR_OF_TYPE[typ])
-        for r, rc in system["cfg"]["resources"].items():
-            for env, inst in rc["envs"].items():
-                if rc["type"] == "database" and not inst["external"] and env not in owned and inst.get("backup"):
-                    needed |= {"plugin-barman-cloud", "cert-manager"}
-        if any(env not in owned for env in system["cfg"]["backup"]):
-            needed.add("velero")
-        for env, kind in system["cfg"]["autoscaling"].items():
-            if env not in owned and kind == "keda":
-                needed.add("keda")
-        if ans.get("resource_metrics", "provided") == "install":
-            for s in system["services"]:
-                if "external" not in s and any(e not in owned and s["_eff"][e].get("scale") and s["_eff"][e]["scale"]["trigger"] in ("cpu", "memory")
-                                               for e in s["environments"]):
-                    needed.add("metrics-server")
-        if ans.get("property_operators", "owner") == "install":      # AC-121.17: a missing answer reads as owner
-            needed |= property_operators(system, owned)
-    if not needed:
-        return {}
-    server = ans.get("cluster_server", "https://kubernetes.default.svc")
-    org = ans.get("github_org", "ika100")
-    repo = f"https://github.com/{org}/{ans.get('project_name', apps[0].name + '-gitops')}"
-    base = ROOT / "operators"
-    files = {
-        base / "root.yaml": dump({
-            "apiVersion": "argoproj.io/v1alpha1", "kind": "Application", "metadata": {"name": "platform-operators", "namespace": "argocd"},
-            "spec": {"project": "default", "source": {"repoURL": repo, "targetRevision": "main", "path": "operators/apps"},
-                     "destination": {"server": server, "namespace": "argocd"},
-                     "syncPolicy": {"automated": {"prune": True, "selfHeal": True}}}}),
-    }
-    for name in OPERATORS:
-        if name not in needed:
-            continue
-        files[base / "apps" / f"{name}.yaml"] = dump(operator_application(name, server))
-    if "lgtm" in needed:
-        files[base / "apps" / "lgtm.yaml"] = dump(lgtm_application(repo, server))
-        for fname, doc in lgtm_manifests().items():
-            files[base / "lgtm" / fname] = dump(doc)
-    return files
-
-
-def property_operators(system: dict, owned: dict) -> set[str]:
-    """External Secrets, Kyverno and LGTM for the environments that are not owned (AC-121.17); only with `property_operators: install`."""
-    needed: set[str] = set()
+def operator_needs(system: dict, metrics_server: bool = False) -> dict[str, set[str]]:
+    """env -> the operator names (keys of OPERATORS, plus "lgtm") each environment needs (spec 247): the one rule that the cluster check,
+    /platform:doctor, the system commands and /system:ship share. `metrics_server`: the cluster lists metrics-server, so cpu and memory
+    scaling can rely on it. `system` is the result of `load_system`; every environment of ENVS is a key."""
     cfg = system["cfg"]
+    needs: dict[str, set[str]] = {env: set() for env in ENVS}
+    for _, env, typ, ext in resource_instances(system):
+        if not ext and typ in OPERATOR_OF_TYPE:
+            needs[env].add(OPERATOR_OF_TYPE[typ])
+    for rc in cfg["resources"].values():
+        for env, inst in rc["envs"].items():
+            if rc["type"] == "database" and not inst["external"] and inst.get("backup"):
+                needs[env] |= {"plugin-barman-cloud", "cert-manager"}
     for env in ENVS:
-        if env in owned:
-            continue
+        if cfg["backup"].get(env):
+            needs[env].add("velero")
+        if cfg["autoscaling"][env] == "keda":
+            needs[env].add("keda")
+        if metrics_server and any("external" not in s and env in s["environments"] and s["_eff"][env].get("scale")
+                                  and s["_eff"][env]["scale"]["trigger"] in ("cpu", "memory") for s in system["services"]):
+            needs[env].add("metrics-server")
         running = [s for s in system["services"] if env in envs_of(s)]
         if not running:
             continue
@@ -4743,12 +4699,12 @@ def property_operators(system: dict, owned: dict) -> set[str]:
         if (any(at(s, env).get("secrets") or at(s, env).get("secretRefs") for s in comps)
                 or any(e == env and (ext or typ in ("bucket", "cache", "broker")) for _, e, typ, ext in resource_instances(system))
                 or cfg["backup"].get(env)):
-            needed.add("external-secrets")
+            needs[env].add("external-secrets")
         if cfg["policy"][env] != "Off":
-            needed.add("kyverno")
+            needs[env].add("kyverno")
         if needs_lgtm(cfg, env):
-            needed.add("lgtm")
-    return needed
+            needs[env].add("lgtm")
+    return needs
 
 
 def needs_lgtm(cfg: dict, env: str) -> bool:
@@ -4995,6 +4951,16 @@ SEVERAL_SYSTEMS = ("this repo holds {n} systems ({names}): from 6.0 a repo holds
                    "describes: https://github.com/ika100/sdlc-foundry/blob/main/docs/CLUSTERS.md#splitting-a-repo-with-several-systems")
 
 
+def refuse_old_inputs(ans: dict) -> None:
+    """A 6.0 system repo installs no operators: the old answers and the operators/ folder fail the render before anything is written."""
+    if "property_operators" in ans:
+        fail_plain(".copier-answers.yml: property_operators is gone in 6.0 (the cluster repo installs every operator): run /platform:update --migrate")
+    if "resource_metrics" in ans:
+        fail_plain(".copier-answers.yml: resource_metrics is gone in 6.0 (list metrics-server in the cluster repo): run /platform:update --migrate")
+    if (ROOT / "operators").exists():
+        fail_plain("operators/: a 6.0 system repo installs no operators (the cluster repo does): run /platform:update --migrate")
+
+
 def nothing_compared() -> str:
     """The line of a --check that compared no rendered file (spec 130); the gate name comes from the recipe that runs the check."""
     gate = os.environ.get("GATE_NAME") or "render-check"
@@ -5034,8 +5000,10 @@ def main() -> int:
     drift: list[str] = []
     retired: list[str] = []
     try:
+        for app_dir in apps:
+            load_system(app_dir)                  # the environments.<env>.operators refusal comes first (spec 247)
+        refuse_old_inputs(ans)
         plans = [(app_dir, render_app(app_dir, ans)) for app_dir in apps]     # every system is validated before anything is written
-        operators = operator_files(apps, ans)
         unbound_notes: list[str] = []
         external_notes: list[str] = []
         warning_notes: list[str] = []
@@ -5071,22 +5039,6 @@ def main() -> int:
         engine_top = app_dir / "engine"
         if not check and engine_top.is_dir() and not any(engine_top.iterdir()):
             engine_top.rmdir()
-    for path, content in operators.items():
-        if not path.is_file() or path.read_text() != content:
-            drift.append(str(path.relative_to(ROOT)))
-            if not check:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(content)
-    op_dir = ROOT / "operators"
-    if op_dir.is_dir():
-        for f in sorted(p for p in op_dir.rglob("*") if p.is_file() and p not in operators):
-            drift.append(f"{f.relative_to(ROOT)} (stale)")
-            if not check:
-                f.unlink()
-        if not check:
-            for d in sorted((p for p in op_dir.rglob("*") if p.is_dir()), reverse=True) + [op_dir]:
-                if not any(d.iterdir()):
-                    d.rmdir()
     for note in [*idle_notes, *warning_notes, *unbound_notes, *external_notes, *move_notes, *retired]:
         print(note)
     if check and drift:
@@ -5094,7 +5046,7 @@ def main() -> int:
         for d in drift:
             print(f"  {d}", file=sys.stderr)
         return 1
-    if check and sum(len(rendered) for _, rendered in plans) + len(operators) == 0:
+    if check and sum(len(rendered) for _, rendered in plans) == 0:
         print(nothing_compared(), file=sys.stderr)
         return 1
     print("OK: up to date" if check else f"rendered ({len(drift)} file(s) changed)")

@@ -14,7 +14,7 @@ from update import _without_credential_writers, _without_log_tailer
 from resources_fixtures import (APP, ENVS, KEYS, LABELS, PIN_RE, SEMVER, TYPES_LINE, VARS, addon_names, cluster, comp, contract_vars, db, env_list,
                                 external_secret, external_secret_path, fails, kustomization, ok, platform_render_module, render_50, secret_vars,
                                 sets, system, tree, two_dbs, var_order, y, normalized, unpin)
-from system_fixtures import FULL5, ROOT, component, full5, rich5, render5, tiny
+from system_fixtures import FULL5, ROOT, component, full5, rich5, render5, tiny, write_system
 
 P = "applications/shop/system.yaml: "
 
@@ -427,97 +427,64 @@ def test_the_versions_table_is_exact_ac_115_17():  # AC-115.17
         "https://cloudnative-pg.github.io/charts", "cloudnative-pg", "cnpg-system", "cnpg", "clusters.postgresql.cnpg.io")
 
 
-# ---------------- AC-115.18: operators ----------------
+# ---------------- AC-115.18: operators (spec 247: the cluster repo installs them; the system renders none) ----------------
 
-def op_doc(**envs):
-    doc = system({"orders-db": db()}, {"api": comp("api", ["orders-db"])})
-    for e, v in envs.items():
-        doc["environments"][e]["operators"] = v
-    return doc
+def op_doc():
+    return system({"orders-db": db()}, {"api": comp("api", ["orders-db"])})
 
 
-def test_a_database_renders_the_operator_once_outside_the_system_tree_ac_115_18(tmp_path):  # AC-115.18
-    g = ok(tmp_path, op_doc())
-    assert sorted(k for k in g if k.startswith("operators/")) == ["operators/apps/cloudnative-pg.yaml", "operators/root.yaml"]
-    r = platform_render_module("render_115_ops")
-    op = r.OPERATORS["cloudnative-pg"]
-    server = sets(g)["shop-dev"]["spec"]["template"]["spec"]["destination"]["server"]
-    repo = sets(g)["shop-dev"]["spec"]["template"]["spec"]["source"]["repoURL"]
-    assert y(g, "operators/root.yaml") == {
-        "apiVersion": "argoproj.io/v1alpha1", "kind": "Application", "metadata": {"name": "platform-operators", "namespace": "argocd"},
-        "spec": {"project": "default", "source": {"repoURL": repo, "targetRevision": "main", "path": "operators/apps"},
-                 "destination": {"server": server, "namespace": "argocd"}, "syncPolicy": {"automated": {"prune": True, "selfHeal": True}}}}
-    assert y(g, "operators/apps/cloudnative-pg.yaml") == {
-        "apiVersion": "argoproj.io/v1alpha1", "kind": "Application",
-        "metadata": {"name": "operator-cloudnative-pg", "namespace": "argocd",
-                     "labels": {"app.kubernetes.io/managed-by": "gitops-app", "app.kubernetes.io/component": "operator"},
-                     "annotations": {"argocd.argoproj.io/compare-options": "ServerSideDiff=true"}},
-        "spec": {"project": "default",
-                 "source": {"repoURL": op["repo_url"], "chart": "cloudnative-pg", "targetRevision": op["chart_version"], "helm": {"releaseName": "cnpg"}},
-                 "destination": {"server": server, "namespace": "cnpg-system"},
-                 "syncPolicy": {"automated": {"prune": True, "selfHeal": True}, "syncOptions": ["CreateNamespace=true", "ServerSideApply=true"]}}}
+def needs_of(tmp_path, doc) -> dict[str, set[str]]:
+    r = platform_render_module("render_115_needs")
+    return r.operator_needs(r.load_system(write_system(tmp_path, doc)))
+
+
+def test_a_database_needs_the_operator_in_every_environment_and_the_system_renders_none_ac_115_18(tmp_path):  # AC-115.18
+    g = ok(tmp_path / "render", op_doc())
+    assert not [k for k in g if k.startswith("operators/")] and not (tmp_path / "render" / "operators").exists()
     assert not [k for k in g if k.startswith(APP) and "operator" in k.lower()], "applications/<system>/ carries no operator"
+    assert all("cloudnative-pg" in ops for ops in needs_of(tmp_path / "needs", op_doc()).values())
 
 
-def test_several_databases_still_render_one_operator_ac_115_18(tmp_path):  # AC-115.18
-    g = ok(tmp_path, two_dbs())
-    assert sorted(k for k in g if k.startswith("operators/")) == ["operators/apps/cloudnative-pg.yaml", "operators/root.yaml"]
+def test_several_databases_still_need_one_operator_ac_115_18(tmp_path):  # AC-115.18
+    needs = needs_of(tmp_path, two_dbs())
+    assert "cloudnative-pg" in needs["dev"] and "cloudnative-pg" in needs["prod"]
 
 
-def test_no_database_means_no_operators_folder_ac_115_18(tmp_path):  # AC-115.18
+def test_no_database_means_no_operator_need_ac_115_18(tmp_path):  # AC-115.18
     for label, doc in (("none", system(None)), ("external", ext_doc()), ("unused", system({"d": db()})), ("5.0 without resources", tiny())):
         g = ok(tmp_path / label, doc)
         assert not [k for k in g if k.startswith("operators/")], label
         assert not (tmp_path / label / "operators").exists(), label
+        assert all("cloudnative-pg" not in ops for ops in needs_of(tmp_path / f"{label}-needs", doc).values()), label
 
 
-def test_owner_managed_environments_get_no_operator_ac_115_18(tmp_path):  # AC-115.18
-    g = ok(tmp_path / "all", op_doc(dev="owner", staging="owner", prod="owner"))
-    assert not [k for k in g if k.startswith("operators/")]
-    g = ok(tmp_path / "some", op_doc(prod="owner"))
-    assert "operators/apps/cloudnative-pg.yaml" in g, "dev and staging are still platform-managed"
+def test_an_external_prod_database_needs_no_operator_there_ac_115_18(tmp_path):  # AC-115.18
     doc = system({"d": db(instances={"prod": {"external": True}})}, {"api": comp("api", ["d"])})
-    doc["environments"]["dev"]["operators"] = doc["environments"]["staging"]["operators"] = "owner"
-    assert not [k for k in ok(tmp_path / "ext", doc) if k.startswith("operators/")], "prod is external, dev and staging are owner-managed"
+    needs = needs_of(tmp_path, doc)
+    assert "cloudnative-pg" in needs["dev"] and "cloudnative-pg" in needs["staging"] and "cloudnative-pg" not in needs["prod"]
 
 
-@pytest.mark.parametrize("value", ["platform", "Owner", True, "", "none"])
-def test_any_operators_value_but_owner_fails_naming_environment_and_owner_ac_115_18(tmp_path, value):  # AC-115.18
+@pytest.mark.parametrize("value", ["owner", "platform", "Owner", True, "", "none"])
+def test_any_operators_value_fails_with_the_6_0_line_ac_115_18(tmp_path, value):  # AC-115.18 (spec 247)
     doc = op_doc()
     doc["environments"]["staging"]["operators"] = value
-    fails(tmp_path, doc, P + f"environments.staging.operators must be owner, got '{value}'")
+    fails(tmp_path, doc, P + "environments.staging.operators is gone in 6.0 (the cluster repo installs every operator): run /platform:update --migrate")
 
 
-def test_operators_is_an_allowed_environment_key_ac_115_18(tmp_path):  # AC-115.18 (adds to AC-114.4)
+def test_an_unknown_environment_key_lists_the_allowed_keys_without_operators_ac_115_18(tmp_path):  # AC-115.18 (adds to AC-114.4)
     doc = op_doc()
     doc["environments"]["staging"]["replicas"] = 2
-    fails(tmp_path, doc, "environments.staging: unknown key 'replicas' (allowed: host, url, policy, promote, observability, operators, backup, autonomy, cluster)")  # spec 117: backup; spec 124: autonomy
+    fails(tmp_path, doc, "environments.staging: unknown key 'replicas' (allowed: host, url, policy, promote, observability, backup, autonomy, cluster)")  # spec 117: backup; spec 124: autonomy
 
 
-def test_check_mode_covers_the_operators_and_stale_ones_go_ac_115_18(tmp_path):  # AC-115.18
+def test_check_mode_compares_the_rendered_files_ac_115_18(tmp_path):  # AC-115.18
     import subprocess
     import sys
     ok(tmp_path, op_doc())
-    check = lambda: subprocess.run([sys.executable, "scripts/render.py", "--check"], cwd=tmp_path, capture_output=True, text=True)
+    check = lambda: subprocess.run([sys.executable, "scripts/render.py", "--check"], cwd=tmp_path, capture_output=True, text=True)  # noqa: E731
     assert check().returncode == 0
-    f = tmp_path / "operators" / "apps" / "cloudnative-pg.yaml"
+    f = next((tmp_path / APP).glob("applicationset*.yaml"))
     f.write_text(f.read_text() + "# hand edit\n")
     assert check().returncode == 1
     subprocess.run([sys.executable, "scripts/render.py"], cwd=tmp_path, check=True, capture_output=True)
-    assert check().returncode == 0
-    (tmp_path / "applications" / "shop" / "system.yaml").write_text(yaml.safe_dump(system(None), sort_keys=False))
-    subprocess.run([sys.executable, "scripts/render.py"], cwd=tmp_path, check=True, capture_output=True)
-    assert not (tmp_path / "operators").exists(), "operators/ is removed when no environment needs an operator"
-
-
-def test_the_template_applies_the_operators_before_the_systems_ac_115_18():  # AC-115.18
-    t = ROOT / "templates" / "system"
-    boot = t / "scripts" / "bootstrap.sh"
-    assert boot.is_file(), "scripts/bootstrap.sh is new"
-    text = boot.read_text()
-    assert "operators/root.yaml" in text and re.search(r"\bclusters\.postgresql\.cnpg\.io\b", text) and "KUBE_CONTEXT" in text
-    assert text.index("operators/root.yaml") < text.index("bootstrap/")
-    assert "bash scripts/bootstrap.sh" in (t / "devbox.json").read_text()
-    local = (t / "scripts" / "local-cluster.sh").read_text()
-    assert "operators/apps/cloudnative-pg.yaml" in local and "operators/root.yaml" in local
-    assert "CloudNativePG was installed by an older cluster-up (HelmChart kube-system/cnpg); keeping it. Recreate the cluster to let Argo CD manage it" in local
+    assert check().returncode == 0 and not (tmp_path / "operators").exists()
