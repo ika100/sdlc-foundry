@@ -38,6 +38,7 @@ tasks:
     covers: [AC-269.3, AC-269.4, AC-269.6, AC-269.11]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t6
     title: PR blocks, PR gate hint and the land's wait for the person
     files: [scripts/cplat/corrections_pr.py, scripts/cplat/ship.py, scripts/cplat/pr_open.py, tests/cplat/test_corrections_pr_land.py]
