@@ -304,7 +304,7 @@ def _pr(rec: dict, repo_dir: str | None, phase: str) -> dict | None:
 
 def _pr_cache_file() -> Path:
     base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
-    return base / "sdlc-foundry" / "console" / "prs.json"
+    return base / "sdlc-foundry" / "runs" / "prs.json"
 
 
 def _merged_pr(rec: dict) -> dict | None:

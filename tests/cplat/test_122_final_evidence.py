@@ -35,7 +35,7 @@ def test_a_finished_run_has_its_merged_pr_and_ci_and_asks_gh_once(monkeypatch, t
     assert calls == [("acme/shop-api", "feature/011-cart", "merged")]
     monkeypatch.setattr(runlist, "lookup_pr", lambda *a, **k: (_ for _ in ()).throw(AssertionError("asked again")))
     assert row(rid)["pr"] == PR
-    assert (tmp_path / "cache" / "sdlc-foundry" / "console" / "prs.json").is_file()
+    assert (tmp_path / "cache" / "sdlc-foundry" / "runs" / "prs.json").is_file()
 
 
 def test_a_failing_gh_does_not_break_a_finished_run(monkeypatch, tmp_path):
