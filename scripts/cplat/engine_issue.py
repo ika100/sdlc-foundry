@@ -1,7 +1,7 @@
 """`engine_issue`: the issue an autonomy engine files from a signal (spec 124, AC-124.10).
 
 One module owns the format: `title`, `labels`, `body`, `signature`, `parse` and `seen_again`. The engine writes
-with it, `needs` and the console read with it, and the fixture tests use the same code. Every value is one line,
+with it, `needs` reads with it, and the fixture tests use the same code. Every value is one line,
 redacted with `autoissue.scrub`, and evidence is links only.
 """
 from __future__ import annotations
