@@ -242,6 +242,33 @@ snapshot() {
   } | sort > "$1"
 }
 app_uid() { kk -n argocd get application "$1" -o jsonpath='{.metadata.uid}' 2>/dev/null || true; }
+# every CNPG Cluster of the system (dev, staging, prod) is healthy with all its instances ready, so that no replica appears after the snapshot
+cnpg_states() {
+  kk get clusters.postgresql.cnpg.io -A -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} {.status.readyInstances}/{.spec.instances} {.status.phase}{"\n"}{end}' 2>/dev/null || true
+}
+all_cnpg_ready() {
+  local states ns line
+  states=$(cnpg_states)
+  for ns in "$system-dev" "$system-staging" "$system-prod"; do
+    printf '%s\n' "$states" | grep -q "^$ns/" || return 1
+  done
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    set -- $line
+    [ "${2%/*}" = "${2#*/}" ] && [ "${2%/*}" != "" ] || return 1
+    [ "${line#* * }" = "Cluster in healthy state" ] || return 1
+  done <<<"$states"
+}
+wait_for "not every CNPG Cluster has all its instances ready: $(cnpg_states | tr '\n' ';')" all_cnpg_ready
+# Every environment's database has all its instances before the first snapshot: prod has three, and a pod that starts later would look
+# like one the migration created.
+databases_complete() {
+  local rows
+  rows=$(kk get clusters.postgresql.cnpg.io -A -o jsonpath='{range .items[*]}{.spec.instances} {.status.readyInstances} {.status.phase}{"\n"}{end}' 2>/dev/null || true)
+  [ "$(printf '%s\n' "$rows" | grep -c .)" = 3 ] || return 1
+  printf '%s\n' "$rows" | awk '{phase=$0; sub(/^[^ ]* [^ ]* /, "", phase)} $1 != $2 || phase != "Cluster in healthy state" {bad=1} END {exit bad}'
+}
+wait_for "a database of dev, staging or prod does not have all its instances" databases_complete
 snapshot "$work/before.txt"
 for kind in "deployment " "cluster " "pod "; do grep -q "^$kind" "$work/before.txt" || fail "the snapshot has no ${kind% } (see $work/before.txt)"; done
 root_uid=$(app_uid "$system-root")
