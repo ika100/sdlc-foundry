@@ -57,6 +57,7 @@ Records.
 - **A3** Approving this spec approves deleting the frozen tests that test only the console: `test_console_*.py`, `test_124_console.py`, `test_196_console_panel.py`, `test_243_console_banner.py`, `test_status_console.py`, `test_ui_cli.py` and `console_support.py`. In tests that also cover the notifier or JSON outputs, only the console part goes and command names change; no other check is dropped, and the pull request lists every such file (affects AC-273.4).
 - **A4** Criteria of finished specs that describe only the console (specs 122, 124, 196, 243 and others) are superseded by AC-273.4; the architect lists them (affects AC-273.4).
 - **A5** It is built after spec 247 and ships in 6.0.0.
+- Decided by the user (2026-12-23, stop of spec-273.1): Change the test to set CPLAT_DEBUG via monkeypatch.setenv, or make Stop a BaseException subclass? Answer: "Neither: the person approved making the test's Stop a BaseException (2026-12-23). Done, recorded with spec test-diff --approve and committed; the 6 AC-273.1 tests pass. Mark t1 done and go on."
 
 ## Notes for the architect
 
@@ -74,3 +75,4 @@ None.
 - 2026-12-23 priority P1 given by you
 - 2026-12-23 approved
 - 2026-12-23 building
+- 2026-12-23 answer to the stop of spec-273.1 approved by the user: "Neither: the person approved making the test's Stop a BaseException (2026-12-23). Done, recorded with spec test-diff --approve and committed; the 6 AC-273.1 tests pass. Mark t1 done and go on."
