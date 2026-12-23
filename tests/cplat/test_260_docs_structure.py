@@ -205,7 +205,7 @@ def test_sidebar_guides_subgroups_and_their_pages_ac_260_1():  # AC-260.1
     assert [s["label"] for s in subs] == ["Build", "Run", "Automate", "Adopt", "Tools"]
     assert [slugs_of(s["items"]) for s in subs] == [
         ["guides/how-it-works", "guides/reviewing-a-spec", "guides/spec-documents", "guides/roadmap"],
-        ["guides/autonomy", "guides/upgrades", "guides/backup-and-restore", "guides/clusters"],
+        ["guides/autonomy", "guides/alerts", "guides/upgrades", "guides/backup-and-restore", "guides/clusters"],
         ["guides/unattended-delivery", "guides/run-gates", "guides/auto-merge", "guides/dispatch"],
         ["guides/adopting", "guides/migrate-from-4x", "guides/troubleshooting"],
         ["guides/console", "guides/live-usage"],

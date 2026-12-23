@@ -167,3 +167,4 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [168](168-main-reuses-the-pr-image.md) | main publishes the image a same-repo PR run built and tested when the trees match and the PR touched no workflow, Dockerfile or .trivyignore.yaml |
 | [169](169-caller-holds.md) | Any caller holds a dispatcher item with cplat dispatch hold; the hold is steering state that cplat needs reads as kind hold, notified through the dispatcher's notify state and routed like stuck unless notify.yaml sets hold |
 | [170](170-remote-slots-pull-model.md) | Remote slots pull dispatcher units through two schema'd JSON documents (claim, outcome); progress travels on the unit branch with a committed ship checkpoint that the next build removes |
+| [171](171-alert-notify-secrets-by-named-slots.md) | Alert notifications are sent by the alert poll; their secrets reach the poll step only by name, through fixed slots filled from system.yaml |

@@ -47,6 +47,7 @@ system.yaml (every value explicit and reviewable; the model is described in docs
         rules: [{name: HighErrorRate, query: "<PromQL>", severity: warning, summary: "optional"}]   # critical | warning | info
         queryURL: https://prom.example.com/api/prom # optional; querySecret: <name> or <namespace>/<name> (key AUTHORIZATION)
         alertmanagerURL: https://am.example.com     # optional
+        notify: [{to: slack, secret: ALERTS_NOTIFY_PROD_SLACK}]   # optional (spec 257): slack|teams|email|webhook; the secret holds the URL
       operators: owner                              # optional, the only value: the platform installs no operator here (spec 115)
       backup: {to: backups, schedule: "0 3 * * *", retention: 30d}   # optional (spec 117): back the environment up to a bucket resource
     staging:
@@ -756,6 +757,7 @@ def validate_alerts(obs: dict, where: str) -> None:
         if not 1 <= len(parts) <= 2 or not all(DNS_LABEL.match(p) for p in parts):
             fail(f"{where}.querySecret must be <name> or <namespace>/<name>")
     if "rules" not in obs or obs["rules"] is None:
+        validate_notify(obs, where)
         return
     shape = f"{where}.rules must be a list of {{name, query, severity, summary}}"
     if not isinstance(obs["rules"], list):
@@ -781,6 +783,56 @@ def validate_alerts(obs: dict, where: str) -> None:
             raise bad("query must be a non-empty string (PromQL)")
         if "summary" in rule and not isinstance(rule["summary"], str):
             raise bad("summary must be a string")
+    validate_notify(obs, where)
+
+
+NOTIFY_KEYS = ("to", "secret", "severity", "address")
+NOTIFY_TARGETS = ("slack", "teams", "email", "webhook")
+NOTIFY_SECRET = re.compile(r"^ALERTS_NOTIFY_[A-Z0-9_]+$")
+NOTIFY_ADDRESS = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def validate_notify(obs: dict, where: str) -> None:
+    """Alert notification targets (spec 257). Only the poll reads them; the manifests do not change."""
+    if "notify" not in obs:
+        return
+    notify = obs["notify"]
+    base = f"{where}.notify"
+    if not isinstance(notify, list):
+        fail(f"{base} must be a list of {{to, secret, severity, address}}")
+    if len(notify) > 3:
+        fail(f"{base}: at most three targets (got {len(notify)})")
+    if obs.get("alerts") is False:
+        fail(f"{base}: alerts is false in this environment; remove notify or set alerts: true")
+    for i, item in enumerate(notify):
+        at = f"{base}[{i}]"
+        if not isinstance(item, dict):
+            fail(f"{at} must be a mapping {{to, secret, severity, address}}")
+        for key, value in item.items():
+            if isinstance(value, str) and "://" in value:
+                name = item.get("secret")
+                if not (isinstance(name, str) and NOTIFY_SECRET.match(name)):
+                    name = f"ALERTS_NOTIFY_{str(item.get('to', 'TARGET')).upper()}"
+                fail(f"{at}.{key}: the address belongs in the secret {name}")
+        for key in item:
+            if key not in NOTIFY_KEYS:
+                fail(f"{at}.{key}: unknown key (allowed: {', '.join(NOTIFY_KEYS)})")
+        if item.get("to") not in NOTIFY_TARGETS:
+            fail(f"{at}.to: '{item.get('to')}' must be one of {', '.join(NOTIFY_TARGETS)}")
+        secret = item.get("secret")
+        if secret is None or secret == "":
+            fail(f"{at}.secret: required: a GitHub Actions secret name starting with ALERTS_NOTIFY_")
+        if not (isinstance(secret, str) and NOTIFY_SECRET.match(secret)):
+            fail(f"{at}.secret: '{secret}' must match ALERTS_NOTIFY_[A-Z0-9_]+")
+        if "severity" in item and item["severity"] not in ALERT_SEVERITIES:
+            fail(f"{at}.severity: '{item['severity']}' must be one of {', '.join(ALERT_SEVERITIES)}")
+        address = item.get("address")
+        if item["to"] == "email" and "address" not in item:
+            fail(f"{at}.address: required for email")
+        if item["to"] != "email" and "address" in item:
+            fail(f"{at}.address: only email takes an address")
+        if item["to"] == "email" and not (isinstance(address, str) and NOTIFY_ADDRESS.match(address)):
+            fail(f"{at}.address: '{address}' is not an e-mail address")
 
 
 def validate_observability(env: str, obs) -> dict:

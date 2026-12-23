@@ -121,6 +121,27 @@ def _record_ci(cwd: Path, rc: int) -> None:
         pass
 
 
+def _run_ci(cmd: list[str], cwd: Path, log: Path) -> int:
+    """#1666: `ci` runs with a temp folder of its own (removed at the end, also when stopped), takes its test workers from
+    the budget shared with the live test-fast runs, and counts as a live run for them."""
+    import quiet_limit
+    quiet_limit.register_run()
+    tmp = detached_runs.make_tmp()
+    add = {"TMPDIR": str(tmp), quiet_limit.WORKERS_ENV: str(quiet_limit.workers())}
+    entry = None
+    proc = None
+    try:
+        with log.open("wb") as fh:
+            proc = quiet_limit.start(cmd, cwd=cwd, out=fh, env=repo_env(add))   # devbox passes the environment on
+            entry = detached_runs.register(cwd, proc.pid, tmp)
+            return proc.wait()
+    finally:
+        if proc is not None and proc.poll() is None:
+            quiet_limit.stop(proc)
+        detached_runs.release(tmp, entry)
+        quiet_limit.unregister_run()
+
+
 def main(argv: list[str]) -> int:
     ran: list[bool] = []
     rc = _main(argv, ran)
@@ -192,6 +213,8 @@ def _main(argv: list[str], ran: list[bool] | None = None) -> int:
                 stalled=code if isinstance(code, quiet_limit.Stalled) else None)))
             return 124
         rc = code
+    elif script == "ci":
+        rc = _run_ci(cmd, cwd, log)
     else:
         with log.open("wb") as fh:
             rc = subprocess.run(cmd, cwd=cwd, stdout=fh, stderr=subprocess.STDOUT, env=repo_env()).returncode

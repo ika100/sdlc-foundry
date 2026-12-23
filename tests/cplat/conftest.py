@@ -18,6 +18,24 @@ def _git_auto_maintenance_off() -> None:
 
 _git_auto_maintenance_off()
 
+
+def _own_tmpdir() -> None:
+    """#1666: a suite started without `cplat quiet` keeps what its tests leave (uv-<hash>.lock) out of the shared temp folder.
+    Set at import in the controller, so xdist workers inherit it; removed when the process ends."""
+    import atexit
+    import shutil
+    import tempfile
+
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        return
+    own = tempfile.mkdtemp(prefix="cplat-suite-")
+    os.environ["TMPDIR"] = own
+    tempfile.tempdir = None
+    atexit.register(shutil.rmtree, own, True)
+
+
+_own_tmpdir()
+
 import sleepguard
 
 sleepguard.install()  # spec 185: before any cplat module binds time.sleep
