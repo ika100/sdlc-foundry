@@ -177,6 +177,17 @@ def _deferred(repo: Path, o: Opts, body_path: Path, res: Result) -> None:
         res.notes.append(f"note: deferred test approvals skipped: {type(e).__name__}: {e}"[:200])
 
 
+def _corrections(repo: Path, o: Opts, body_path: Path, res: Result) -> None:
+    """Spec 269: the "Spec changes awaiting approval" block of the spec's ledger entries; never fails the PR."""
+    try:
+        import corrections_pr
+        section = corrections_pr.section(repo, o.spec) if o.spec else None
+        if section:
+            body_path.write_text(corrections_pr.apply(body_path.read_text(), section))
+    except Exception as e:  # noqa: BLE001
+        res.notes.append(f"note: spec corrections skipped: {type(e).__name__}: {e}"[:200])
+
+
 def _summary(repo: Path, o: Opts, body_path: Path, base_ref: str, res: Result) -> None:
     """Spec 157: the four-line summary on top of the body; a failure leaves the body as it was and adds a note."""
     import pr_summary
@@ -225,6 +236,7 @@ def open_pr(repo: Path, o: Opts) -> Result:
         body_path.write_text(text.rstrip("\n") + f"\n\n{WIP_NOTE}\n")
     _how_built(repo, o, body_path, res)
     _deferred(repo, o, body_path, res)
+    _corrections(repo, o, body_path, res)
     _summary(repo, o, body_path, base_ref, res)
 
     try:   # #1109: the build of an amendment gets its `done` bullet in this commit
