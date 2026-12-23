@@ -47,6 +47,7 @@ tasks:
     covers: [AC-247.4, AC-247.5, AC-247.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: System repo cluster commands become pointers; bootstrap.sh goes
     files:

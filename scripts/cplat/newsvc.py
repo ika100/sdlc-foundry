@@ -214,6 +214,13 @@ def plugins_line(keys: list[str], gone: list[str] | None) -> str:
     return f"plugins this shape needs: {names} (all installed)"
 
 
+def topic_of(req: dict) -> str | None:
+    """The GitHub topic a new repo gets: `deployable-service` (so a system can add it) or `cluster-gitops` (so /system:new finds it, spec 247)."""
+    if req["entry"]["deployable"]:
+        return "deployable-service"
+    return "cluster-gitops" if req["shape"] == "cluster-gitops" else None
+
+
 def plan(req: dict) -> Report:
     r = Report(title=f"New {req['shape']} repo: {req['name']}")
     keys, gone = plugin_status(req)
@@ -231,8 +238,10 @@ def plan(req: dict) -> Report:
     if req["want_github"]:
         if req["github"]:
             r.will_do.append(f"[outward] create {req['visibility'].upper()} GitHub repo {req['org']}/{req['name']} and push")
-            if req["entry"]["deployable"]:
+            if topic_of(req) == "deployable-service":
                 r.will_do.append("[outward] add topic deployable-service (so it can be added to a system)")
+            elif topic_of(req):
+                r.will_do.append(f"[outward] add topic {topic_of(req)} (so /system:new finds the cluster repo)")
             if req["check_system"]:
                 r.will_do.append(f"[outward] open a pull request in {req['app']} listing {req['name']}")
             if req["shape"] == "system":
@@ -533,12 +542,12 @@ def _publish(req: dict, target: Path, r: Report) -> None:
         url = core.web_url(slug, target)     # the host origin names, not always github.com (#1338)
         r.did.append(f"created {req['visibility']} GitHub repo {url} and pushed")
         say(f"pushed main to {url}")
-        if req["entry"]["deployable"]:
-            topic = gh_step(["gh", "repo", "edit", slug, "--add-topic", "deployable-service"], "adding the topic deployable-service")
+        if tname := topic_of(req):
+            topic = gh_step(["gh", "repo", "edit", slug, "--add-topic", tname], f"adding the topic {tname}")
             if topic.returncode != 0:
-                raise PlatformError(f"`gh repo edit {slug} --add-topic deployable-service` failed: {_why(topic)}",
-                                    hint=f"the repo is created and pushed; add the topic by hand: gh repo edit {slug} --add-topic deployable-service")
-            r.did.append("added topic deployable-service")
+                raise PlatformError(f"`gh repo edit {slug} --add-topic {tname}` failed: {_why(topic)}",
+                                    hint=f"the repo is created and pushed; add the topic by hand: gh repo edit {slug} --add-topic {tname}")
+            r.did.append(f"added topic {tname}")
         protect = protection_cmd(slug, req["entry"].get("ci_checks") or [])
         res = gh_step(protect, "protecting main")
         if res.returncode == 0:
@@ -560,8 +569,8 @@ def _publish(req: dict, target: Path, r: Report) -> None:
         r.undo.append(f"gh repo delete {slug} --yes   (needs the delete_repo scope: gh auth refresh -s delete_repo)")
     elif req["want_github"]:
         cmds_if_manual = [f"gh repo create {slug} --{req['visibility']} --source=. --remote=origin --push"]
-        if req["entry"]["deployable"]:
-            cmds_if_manual.append(f"gh repo edit {slug} --add-topic deployable-service")
+        if tname := topic_of(req):
+            cmds_if_manual.append(f"gh repo edit {slug} --add-topic {tname}")
         r.did.append("skipped GitHub (gh missing)")
         r.next_steps.append("install and log in to gh, then run: " + " && ".join(cmds_if_manual))
     r.undo.append(f"rm -rf {target}")
