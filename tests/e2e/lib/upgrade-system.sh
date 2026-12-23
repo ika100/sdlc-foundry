@@ -148,6 +148,10 @@ upg_update() { # work
   fi
   cat "$work/update.out"
   upd_branch=$(git -C "$gitops_repo" symbolic-ref --short HEAD)
+  # The migration to 6.0 opens its pull request and goes back to the branch it started on: take the branch of that pull request.
+  if [ ${#migrate[@]} -gt 0 ] && [ "$upd_branch" = "$main_branch" ] && git -C "$gitops_repo" show-ref -q --verify refs/heads/chore/platform-migrate-6; then
+    upd_branch=chore/platform-migrate-6
+  fi
   if [ "$upd_branch" = "$main_branch" ] && grep -q 'already up to date with platform .* nothing changed' "$work/update.out"; then
     # A candidate whose templates equal the previous release leaves nothing to update: no branch is made, the render stays the same.
     UPG_NOTHING_CHANGED=1
