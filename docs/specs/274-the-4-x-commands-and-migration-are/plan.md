@@ -24,6 +24,7 @@ tasks:
     covers: [AC-274.5, AC-274.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Remove the 4.x migration from update and fleet; refuse a 4.x repo
     files: [scripts/cplat/update.py, scripts/cplat/fleet.py, scripts/cplat/fleet_pr.py, scripts/cplat/splitsteps.py, scripts/cplat/migrate5.py, scripts/cplat/assets/render_v4.py, tests/cplat/fixtures/render4_shop.json, tests/cplat/system_fixtures.py, tests/cplat/test_migrate_114.py, tests/cplat/test_system_render_114.py, tests/cplat/test_system_model_114.py, tests/cplat/test_resources_115_cmds.py, tests/cplat/test_update_doctor.py, tests/cplat/test_update_1173_safety.py, tests/cplat/test_update_1188_keeps.py, tests/cplat/test_update_lost.py, tests/cplat/test_rename_migration.py, tests/cplat/fleet_world.py, tests/cplat/test_fleet.py, tests/cplat/test_fleet_pr.py, tests/cplat/test_248_docs.py, tests/cplat/test_e2e_scope_134.py]
