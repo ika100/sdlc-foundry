@@ -260,15 +260,6 @@ all_cnpg_ready() {
   done <<<"$states"
 }
 wait_for "not every CNPG Cluster has all its instances ready: $(cnpg_states | tr '\n' ';')" all_cnpg_ready
-# Every environment's database has all its instances before the first snapshot: prod has three, and a pod that starts later would look
-# like one the migration created.
-databases_complete() {
-  local rows
-  rows=$(kk get clusters.postgresql.cnpg.io -A -o jsonpath='{range .items[*]}{.spec.instances} {.status.readyInstances} {.status.phase}{"\n"}{end}' 2>/dev/null || true)
-  [ "$(printf '%s\n' "$rows" | grep -c .)" = 3 ] || return 1
-  printf '%s\n' "$rows" | awk '{phase=$0; sub(/^[^ ]* [^ ]* /, "", phase)} $1 != $2 || phase != "Cluster in healthy state" {bad=1} END {exit bad}'
-}
-wait_for "a database of dev, staging or prod does not have all its instances" databases_complete
 snapshot "$work/before.txt"
 for kind in "deployment " "cluster " "pod "; do grep -q "^$kind" "$work/before.txt" || fail "the snapshot has no ${kind% } (see $work/before.txt)"; done
 root_uid=$(app_uid "$system-root")
