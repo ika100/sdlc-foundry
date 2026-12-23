@@ -17,6 +17,7 @@ tasks:
     covers: [AC-269.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Runs report and weekly retro count spec corrections
     files: [scripts/cplat/runs_report.py, scripts/cplat/retro.py, scripts/cplat/retro_report.py, tests/cplat/test_runs_report.py, tests/cplat/test_runs_report_unclassified.py, tests/cplat/test_corrections_report.py]
