@@ -46,7 +46,7 @@ A component repo only gets steps 2 and 4. `cplat platform update --migrate --dry
 
 Host templates change their placeholders: `{service}` is `{component}` and `{app}` is `{system}`.
 
-**The plugin switch.** After the migration, install the new plugins and restart Claude Code. Run `/plugin marketplace update`. Then run `/plugin install system@sdlc-foundry`, and likewise for each other noun plugin. `app@sdlc-foundry` and `gitops@sdlc-foundry` no longer exist in 6.0. The command `/platform:doctor` warns while a repo still has the old files or the old plugins. It prints `cplat platform update --migrate` as the fix.
+**The plugin switch.** After the migration, install the new plugins and restart Claude Code. Run `/plugin marketplace update`. Then run `/plugin install system@sdlc-foundry`, and likewise for each other noun plugin. `app@sdlc-foundry` and `gitops@sdlc-foundry` no longer exist in 6.0. The command `/platform:doctor` warns while a repo still has the old files or the old plugins. For the old files it prints the two-step path (`CPLAT_REF=v5.42.2 cplat platform update --migrate`, merge its PR, then `cplat platform update --migrate`) as the fix; for the old plugins it names the entries to delete from `enabledPlugins`.
 
 ### What moved where
 
