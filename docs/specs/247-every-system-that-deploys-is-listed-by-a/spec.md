@@ -1,7 +1,7 @@
 ---
 spec_id: 247-every-system-that-deploys-is-listed-by-a
 title: Every system that deploys is listed by a cluster repo
-status: done
+status: building
 priority: P1
 shape: platform
 explored: true
@@ -175,3 +175,4 @@ The platform checkout /Users/eike/Dev/sdlc-foundry-dispatch-main is at 489d815c,
 - 2026-12-23 answer to the stop of spec-247.20 approved by the user: "The person settled the conflicts with main by an exception for exactly these files (2026-12-23): merge committed, main is an ancestor, 212 tests of 247, 251 and 257 pass. replan-land will say NOTHING TO RE-PLAN. Then land: push without force to #1522, wait for the full CI and merge. If main moves and conflicts again, stop."
 - 2026-12-23 answer to the stop of spec-247.21 approved by the user: "The conflict is settled: the merge with main (0120978b) was only local; it is pushed now and GitHub reports #1522 as mergeable. The stop text was about the old head. Land: wait for the full CI on the new head and merge."
 - 2026-12-23 answer to the stop of spec-247.22 approved by the user: "Spec 274 (#1673) merged before this one, so three paths conflict; every one has an owner now (t9: update.py; t12: update.md and test_174_plugin_deps.py). Run replan-land and re-plan only those tasks on main. What must hold after it: cplat platform update refuses a 4.x repo as spec 274 says (AC-274.4, core FROM_4X line) with or without --migrate, before anything else; a 5.x system repo gets the 6.0 migration of this spec; nothing of migrate5, render_v4 or the 4.x conversion comes back. Plugin majors: platform and system 2.0.0 from this spec, shared 2.0 and svc 5.0 from 274. Tests of 247 and 274 pass, then verify, push without force, land. Nothing else merges into main until this is in."
+- 2026-12-23 back to building: re-plan after a land conflict (spec 266)
