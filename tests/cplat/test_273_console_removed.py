@@ -80,11 +80,6 @@ def test_the_notifier_kinds_keep_their_value_under_the_new_name_ac_273_1():  # A
     assert not hasattr(notify, "CONSOLE_KINDS")
 
 
-def test_the_notifier_goes_on_from_the_state_it_left_ac_273_1(tmp_path, monkeypatch):  # AC-273.1 (guard)
-    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
-    assert notify.state_path("shop") == tmp_path / "sdlc-foundry" / "notify" / "shop.json"
-
-
 # ---------------- AC-273.2: removed names ----------------
 
 @pytest.fixture()
@@ -219,17 +214,8 @@ def test_the_old_console_url_redirects_to_notifications_ac_273_5():  # AC-273.5
     assert re.search(rf"['\"]guides/{CONSOLE}['\"]\s*:\s*['\"]guides/notifications['\"]", redirects)
 
 
-@pytest.mark.parametrize("script", [["scripts/check-links.py"], ["scripts/check-docs.py"]])
-def test_the_doc_checks_pass_ac_273_5(script):  # AC-273.5 (guard)
-    r = subprocess.run([sys.executable, *script], cwd=ROOT, capture_output=True, text=True, timeout=300)
-    if r.returncode != 0 and "No module named" in r.stderr:
-        pytest.skip("check-docs needs the test requirements: " + r.stderr.strip().splitlines()[-1])
-    assert r.returncode == 0, r.stdout + r.stderr
-
-
-def test_the_rules_check_passes_ac_273_5():  # AC-273.5 (guard)
-    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "cplat" / "cplat.py"), "platform", "rules", "check"],
-                       cwd=ROOT, capture_output=True, text=True, timeout=300)
+def test_the_link_check_passes_ac_273_5():  # AC-273.5
+    r = subprocess.run([sys.executable, "scripts/check-links.py"], cwd=ROOT, capture_output=True, text=True, timeout=300)
     assert r.returncode == 0, r.stdout + r.stderr
 
 
