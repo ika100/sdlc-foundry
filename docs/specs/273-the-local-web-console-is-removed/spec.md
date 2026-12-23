@@ -58,6 +58,7 @@ Records.
 - **A4** Criteria of finished specs that describe only the console (specs 122, 124, 196, 243 and others) are superseded by AC-273.4; the architect lists them (affects AC-273.4).
 - **A5** It is built after spec 247 and ships in 6.0.0.
 - Decided by the user (2026-12-23, stop of spec-273.1): Change the test to set CPLAT_DEBUG via monkeypatch.setenv, or make Stop a BaseException subclass? Answer: "Neither: the person approved making the test's Stop a BaseException (2026-12-23). Done, recorded with spec test-diff --approve and committed; the 6 AC-273.1 tests pass. Mark t1 done and go on."
+- Decided by the user (2026-12-23, stop of spec-273.1): Or let cplat._main re-raise KeyboardInterrupt/stop exceptions from the notify loop? Answer: "no, keep _main unchanged"
 
 ## Notes for the architect
 
@@ -76,3 +77,4 @@ None.
 - 2026-12-23 approved
 - 2026-12-23 building
 - 2026-12-23 answer to the stop of spec-273.1 approved by the user: "Neither: the person approved making the test's Stop a BaseException (2026-12-23). Done, recorded with spec test-diff --approve and committed; the 6 AC-273.1 tests pass. Mark t1 done and go on."
+- 2026-12-23 answer to the stop of spec-273.1 approved by the user: "no, keep _main unchanged"
