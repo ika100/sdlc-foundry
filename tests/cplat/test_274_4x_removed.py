@@ -258,7 +258,10 @@ def test_the_fleet_lists_a_4x_repo_as_failed_without_a_pr_and_updates_the_rest_a
     assert world.branches("acme/old4") == ["main"]
     fine = row(doc, "acme/fine")
     assert fine["reason"] != model.FROM_4X
-    assert ("clone", "acme/fine") in world.log
+    if dry:
+        assert fine["outcome"] == "would update"               # a dry run reports and never clones
+    else:
+        assert ("clone", "acme/fine") in world.log
 
 
 # ---------------- AC-274.7: the frozen parts are gone ----------------
