@@ -159,8 +159,8 @@ def _resolve(argv: list[str]) -> tuple[str, list[str], str] | int:
         if argv[:2] == ["ui", "notify"]:
             print("`cplat ui notify` is `cplat notify` in 6.0", file=sys.stderr)
         else:
-            print(f"`cplat {' '.join(argv[:2]) if name == 'platform' else name}` was removed in 6.0: "
-                  "`cplat next` and `cplat needs` show what waits for you", file=sys.stderr)
+            old = "cplat platform ui" if name == "platform" else "cplat ui"    # fixed text, never the caller's words
+            print(f"`{old}` was removed in 6.0: `cplat next` and `cplat needs` show what waits for you", file=sys.stderr)
         return 2
     if name in MOVED:
         print(f"`cplat {name}` is `cplat {MOVED[name]}` in 5.0", file=sys.stderr)
