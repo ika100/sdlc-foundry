@@ -1,10 +1,11 @@
 """Spec 114 acceptance tests: `render.py` reads `system.yaml` (AC-114.1 .. AC-114.22, AC-114.57, AC-114.58, AC-114.70).
 
 Contract: design.md "Contract — system.yaml", its key table and the render-error table. The renderer is run as a script in a
-hand-built checkout (system_fixtures.render5), exactly like `devbox run render`. The byte comparisons run the frozen 4.7
-renderer (scripts/cplat/assets/render_v4.py, plan t1) on the same system written as app.yaml + services.yaml."""
+hand-built checkout (system_fixtures.render5), exactly like `devbox run render`. The byte comparisons use what the frozen 4.7
+renderer rendered for the same system as app.yaml + services.yaml, recorded in fixtures/render4_shop.json (spec 274)."""
 import copy
 import importlib.util
+import json
 import re
 import subprocess
 import sys
@@ -14,7 +15,7 @@ import yaml
 from resources_fixtures import without_ns249
 from update import _without_credential_writers, _without_log_tailer
 
-from system_fixtures import (ALLOWED_TOP, FULL4_APP, FULL4_SERVICES, FULL5, NOT_MIGRATED, PAIRS, PINS, PIN5, PROBES, RENDER4, SHA, ROOT,
+from system_fixtures import (ALLOWED_TOP, FULL4_APP, FULL4_SERVICES, FULL5, NOT_MIGRATED, PAIRS, PINS, PIN5, PROBES, SHA, ROOT,
                              component, docs, full5, generated, load, mod, render, render5, tiny, write_old, write_system)
 
 APP = "applications/shop"
@@ -43,16 +44,18 @@ def overlay(g, env, comp, fname):
 PINNED_IMAGE = re.compile(r"(imageName: ghcr\.io/cloudnative-pg/postgresql:)(\d+)\S*|(otel/opentelemetry-collector-contrib:[^\s@\"]+)@sha256:[0-9a-f]{64}")  # spec 115: the design's normalisation regex  # spec 121: the collector digest is stripped too
 
 
+RENDER4_SHOP = json.loads((ROOT / "tests" / "cplat" / "fixtures" / "render4_shop.json").read_text())
+
+
 def same_as_4x(tmp_path, doc5, app4=None, services4=None, pins=None):
-    """Render the 5.0 document and the 4.7 files of the same system: the generated trees must be equal."""
-    r4, r5 = tmp_path / "v4", tmp_path / "v5"
-    r4.mkdir(), r5.mkdir()
-    write_old(r4, app4, services4, pins=pins)
-    p4 = render(r4, script=RENDER4)
-    assert p4.returncode == 0, "the 4.7 side must render: " + p4.stderr
+    """Render the 5.0 document and compare it with what 4.7 rendered for the same system (recorded once, spec 274)."""
+    r5 = tmp_path / "v5"
+    r5.mkdir()
+    custom = app4 is not None and app4 is not FULL4_APP   # the recorded "defaults" system of AC-114.19
+    recorded = RENDER4_SHOP["defaults" if custom else "pinned" if pins else "plain"]
     p5 = render5(r5, doc5, pins=pins)
     assert p5.returncode == 0, p5.stdout + p5.stderr
-    a, b = generated(r4), generated(r5)
+    a, b = dict(recorded), generated(r5)
     # spec 115 (AC-115.6): the database image is pinned to a patch release; only imageName is normalised, to its major version
     a, b = ({k: PINNED_IMAGE.sub(lambda m: m.group(3) or m.group(1) + m.group(2), v) for k, v in t.items()} for t in (a, b))  # spec 121: the collector digest is stripped too
     b = {k: without_ns249(v) for k, v in b.items()}   # spec 249: the namespace label and the per-element namespace are new in 6.0

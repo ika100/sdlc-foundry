@@ -22,6 +22,7 @@ import yaml
 
 import core
 import fleet_pr
+import model
 import runs
 from core import PlatformError
 
@@ -179,6 +180,8 @@ def _update(slug: str, entry: dict, stamp: str, target: str, ref: str | None, ti
     frm = old or "none"
     if old and core.vtuple(old) >= core.vtuple(target):
         return _row(slug, frm, None, "up to date")
+    if old and core.vtuple(old)[0] < 5:   # spec 274: no clone, branch or PR for a 4.x repo, dry run or not
+        return {"repo": slug, "from": frm, "to": None, "outcome": "failed", "reason": model.FROM_4X, "pr": None}
     default = _default(entry)
     if dry:
         return _dry(slug, default, frm, old, target)
@@ -233,9 +236,7 @@ def _dry(slug: str, default: str, frm: str, old: str | None, target: str) -> dic
         prs = [p for p in json.loads(out or "[]") if str(p.get("headRefName", "")).startswith(fleet_pr.BRANCH_PREFIX)]
         if prs:
             nxt.append("would update open PR " + max(prs, key=lambda p: p["number"])["url"])
-    if old is not None and core.vtuple(old)[0] == 4 and core.vtuple(target)[0] >= 5:
-        nxt.append("5.0 migration: merges on green CI when proved")
-    elif old is None or core.vtuple(old)[0] < core.vtuple(target)[0]:
+    if old is None or core.vtuple(old)[0] < core.vtuple(target)[0]:
         nxt.append("major version: the PR will stay open")
     return _row(slug, frm, target, "would update", nxt=nxt)
 
@@ -260,7 +261,7 @@ def render(target: str, owners: list[str], only: list[str], dry: bool, rows: lis
     out.append(fmt(cells[0]))
     for c, r in zip(cells[1:], rows):
         out.append(fmt(c))
-        out += [f"      next: {s}" for s in r["next"]]
+        out += [f"      next: {s}" for s in r.get("next", [])]
     out += ["", *(extra or []), *([""] if extra else []), f"{len(rows)} repo(s): " + ", ".join(f"{o} {n}" for o, n in counts.items())]
     return "\n".join(out)
 

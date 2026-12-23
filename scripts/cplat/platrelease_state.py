@@ -245,7 +245,7 @@ REMOVAL_EXCLUDES = (":(exclude)docs/CHANGELOG.md", ":(exclude)docs/changelog.d",
 
 
 def removal_promises(repo: Path, tag: str, version: str) -> list[str]:
-    """`file:line: text` of tracked places that promise a removal in the major `version` ("removed in 6.0") and are still there
+    """`file:line: text` of tracked places that promise a removal in the major `version` ("removed in <major>.0") and are still there
     (#1660). Empty unless `version` is a major release after `tag`; the caller warns, it never blocks."""
     major = vkey(version)[0]
     if major <= vkey(tag)[0]:

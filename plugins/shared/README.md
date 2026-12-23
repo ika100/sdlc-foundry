@@ -10,21 +10,9 @@ Common agents, the `cplat` launcher and the session hooks used by every shape's 
 | `security` | sonnet | `devbox run security` (pip-audit / pnpm audit / OWASP DC / govulncheck + detect-secrets) and trivy when a Dockerfile is present. It never bumps dependencies: `/component:build` and `/component:ship` patch fixable findings with `cplat deps patch` (spec 095). |
 | `diagnose` | sonnet | Read-only diagnosis of one failed `cplat` step (spec 237): `verdict:`, `fix:` and evidence in at most 15 lines; it never edits, pushes, reruns or files an issue. |
 
-## Commands moved in 5.0
+## Commands
 
-This plugin ships no working commands any more; the old `/shared:*` files are tombstones (removed in 6.0).
-
-| 4.x command | 5.0 command |
-|---|---|
-| `/shared:check-quality` | `/component:check` |
-| `/shared:new-service` | `/component:new` |
-| `/shared:new-app` | `/system:new` |
-| `/shared:triage` | `/issue:triage` |
-| `/shared:report-issue` | `/issue:report` |
-| `/shared:update-service` | `/platform:update` |
-| `/shared:fleet` | `/platform:fleet` |
-| `/shared:doctor` | `/platform:doctor` |
-| `/shared:status` | `/system:status` |
+This plugin has no commands; the pipeline commands live in the `component`, `platform`, `issue` and `system` plugins.
 
 ## `cplat` on the PATH (bin/)
 

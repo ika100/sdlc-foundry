@@ -18,6 +18,7 @@ import yaml
 
 import core
 import release_support
+from changelog_support import changelog_entry
 from gates130_support import (COVERED, EXCLUDED_FILE, FIX_TESTS, GATE_SOURCE, GITOPS_TEMPLATES, ROOT, SECRET_PATHSPEC,
                               TEMPLATES, TEST_TEMPLATES, clean_env, make_stubs, nothing_lines, recipe_of,
                               recipes, render_line, rendered_repo, run_sh, secret_flags, secrets_line, no_tests_line, validate_line)
@@ -653,6 +654,8 @@ def test_the_release_is_a_minor_no_plugin_or_marketplace_major_bump_ac_130_16():
     old = json.loads(subprocess.run(["git", "show", f"{tags[0]}:.claude-plugin/marketplace.json"], cwd=ROOT, capture_output=True,
                                     text=True, check=True).stdout)
     new = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())
+    if changelog_entry("(spec 274)", fragment="*.breaking.md"):   # the newest tag moves with the release, so the check runs again then
+        pytest.skip("a breaking fragment announces a major release (spec 274)")
     before = {p["name"]: int(p["version"].split(".")[0]) for p in old["plugins"]}
     for p in new["plugins"]:
         if p["name"] in ("platform", "system") and int(p["version"].split(".")[0]) == 2:

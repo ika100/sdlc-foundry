@@ -96,12 +96,10 @@ def _agent_exists(plugin: str, agent: str) -> bool:
 
 
 def _resolve(a: str, b: str | None) -> tuple[str | None, str | None]:
-    """(module, problem) of `cplat <a> [<b>]`; `runs` is checked before MOVED, which also lists it."""
+    """(module, problem) of `cplat <a> [<b>]`."""
     c = _cplat()
     if a == "runs":
         return "runlist", None
-    if a in c.MOVED:
-        return None, f"cplat {a} is cplat {c.MOVED[a]} since 5.0"
     if a in c.PLUMBING:
         return c.PLUMBING[a], None
     if a in c.NOUNS:

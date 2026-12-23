@@ -23,7 +23,7 @@ Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its
 
 `--schedule "<cron>"` writes a scheduled component: no port, probes or exposure, the cron in UTC; `/system:status` shows its runs.
 
-A component that still has `k8s/base` (platform v1): add `--from-k8s` to seed port, probes, env, replicas and resources from it; afterwards `/platform:update --migrate` removes its `k8s/` directory.
+A component that still has `k8s/base` (platform v1): add `--from-k8s` to seed port, probes, env, replicas and resources from it; afterwards delete its `k8s/` directory in a commit of its own (the update no longer does).
 
 Secrets: `--generate NAME=KEY,KEY` has the platform's credentials Job create random values in the cluster once per environment; `--secret NAME=KEY` declares values read from the secret store. **Hard rule:** values never go to git, because a committed secret stays in the history for good. `--secret-ref NAME` exposes an existing Secret of the namespace as env variables (one component per call).
 

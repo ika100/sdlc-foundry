@@ -117,16 +117,6 @@ PLUMBING = {
     "explore": "explore", "next": "nextcmd", "waits": "waitdetach", "roadmap": "roadmap",
 }
 
-# 4.x top-level name -> its 5.0 form (exit 2, the module is not imported)
-MOVED = {
-    "new-app": "system new", "status": "system status", "app-ship": "system ship", "new-service": "component new",
-    "compose": "component add|set|remove", "ship": "component ship", "build": "component build", "addon": "resource add|remove",
-    "promote": "instance promote", "secret": "instance secret", "smoke": "instance verify", "triage": "issue triage",
-    "doctor": "platform doctor", "update-service": "platform update", "fleet": "platform fleet", "runs": "platform runs",
-    "retro": "platform retro",
-}
-
-
 RUNLIST_VALUED = ("--since", "--repo", "--spec")
 
 _REPORT_HINT = ("  This looks like a platform bug. Run `/issue:report` (or `cplat feedback --title ...`) to file it; "
@@ -155,10 +145,7 @@ def _resolve(argv: list[str]) -> tuple[str, list[str], str] | int:
         return 0
     if name == "runs" and all(a.startswith("-") or (i and argv[i].lstrip("-").isdigit()) or (i and argv[i - 1] in RUNLIST_VALUED)
                               for i, a in enumerate(argv[1:], 1)):
-        return "runlist", argv[1:], name   # spec 122: the verb-less form lists runs; `runs <verb>` stays moved
-    if name in MOVED:
-        print(f"`cplat {name}` is `cplat {MOVED[name]}` in 5.0", file=sys.stderr)
-        return 2
+        return "runlist", argv[1:], name   # spec 122: the verb-less form lists runs
     if name in PLUMBING:
         return PLUMBING[name], argv[1:], name
     if name in NOUNS:

@@ -19,7 +19,14 @@ from fleet_world import LABEL, OLD, TARGET, git, row, seed, world  # noqa: F401 
 
 ROOT = Path(__file__).resolve().parents[2]
 URL1 = "https://github.com/{}/pull/1"
-MAJOR_OLD = "3.9.0"
+MAJOR_OLD = "5.30.0"        # spec 274: a 4.x repo is refused, so the major-version hold is a 5.x repo meeting a 6.x platform
+MAJOR_TARGET = "6.0.0"
+
+
+def major_target(monkeypatch) -> str:
+    """The platform the fleet runs becomes a 6.x one: a 5.x repo then meets a major update."""
+    monkeypatch.setattr(core, "platform_version", lambda *a, **k: MAJOR_TARGET)
+    return MAJOR_TARGET
 
 
 def own_test_recipe(work):
@@ -114,7 +121,7 @@ def test_a_repo_at_or_beyond_the_target_is_up_to_date_and_untouched(world):  # A
 
 
 def test_an_update_that_changes_nothing_is_up_to_date(world, monkeypatch):  # AC-096.2
-    world.add("acme/noop", "4.3.0")
+    world.add("acme/noop", OLD)
     monkeypatch.setattr(update, "execute", lambda req: core.Report(title="nothing", did=["nothing changed"]))
     rc, doc, _ = world.json()
     assert rc == 0 and row(doc, "acme/noop")["outcome"] == "up to date" and not world.calls_for("acme/noop", "pr", "create")
@@ -149,12 +156,12 @@ def test_a_behind_repo_gets_update_services_commit_on_a_pushed_branch_and_one_pr
     bare = world.repos["acme/todo"]["bare"]
     assert git(bare, "log", "-1", "--format=%s", branch) == f"chore: update skeleton from platform {TARGET}"
     assert git(bare, "rev-list", "--count", f"main..{branch}") == "1"
-    # the same commit /platform:update --migrate makes on a plain clone of the repo
+    # the same commit /platform:update makes on a plain clone of the repo
     ref = tmp_path / "reference"
     subprocess.run(["git", "clone", "-q", str(bare), str(ref)], check=True)
     git(ref, "checkout", "-q", "main")
     git(ref, "checkout", "-q", "-b", "reference")
-    update.execute(update.resolve(["--repo", str(ref), "--skip-tasks", "--migrate"]))
+    update.execute(update.resolve(["--repo", str(ref), "--skip-tasks"]))
     assert git(bare, "rev-parse", f"{branch}^{{tree}}") == git(ref, "rev-parse", "HEAD^{tree}")
     assert git(bare, "show", f"{branch}:.platform-version").count(f"platform: {TARGET}") == 1
     assert git(bare, "rev-parse", "main") == git(bare, "rev-parse", "main")                    # the default branch is not moved
@@ -327,34 +334,37 @@ def test_the_label_is_not_added_twice_and_the_comment_is_not_repeated(world):  #
 
 # ---------------- AC-096.7: major versions ----------------
 
-def test_a_major_update_is_never_merged_and_points_to_the_changelog(world):  # AC-096.7
+def test_a_major_update_is_never_merged_and_points_to_the_changelog(world, monkeypatch):  # AC-096.7
+    target = major_target(monkeypatch)
     world.add("acme/todo", MAJOR_OLD)
     rc, doc, _ = world.json()
     r = row(doc, "acme/todo")
-    major = int(TARGET.split(".")[0])
-    assert rc == 1 and r["outcome"] == "left open" and r["reason"] == f"major version 3 → {major}"
+    major = int(target.split(".")[0])
+    assert rc == 1 and r["outcome"] == "left open" and r["reason"] == f"major version 5 → {major}"
     assert not world.waits and r["pr"]
     (comment,) = world.comments("acme/todo")
-    assert f"Major platform update {MAJOR_OLD} → {TARGET} is never merged automatically" in comment
+    assert f"Major platform update {MAJOR_OLD} → {target} is never merged automatically" in comment
     assert f"migration notes for {major}.0.0" in comment
-    assert f"https://github.com/ika100/sdlc-foundry/blob/v{TARGET}/docs/CHANGELOG.md" in comment
+    assert f"https://github.com/ika100/sdlc-foundry/blob/v{target}/docs/CHANGELOG.md" in comment
     assert [lb["name"] for lb in world.pr_for("acme/todo")["labels"]] == [LABEL]
 
 
-def test_a_major_update_with_customisations_gives_both_reasons_in_one_comment(world):  # AC-096.7
+def test_a_major_update_with_customisations_gives_both_reasons_in_one_comment(world, monkeypatch):  # AC-096.7
+    major_target(monkeypatch)
     world.add("acme/todo", MAJOR_OLD, mutate=own_test_recipe)
     _, doc, _ = world.json()
-    assert row(doc, "acme/todo")["reason"].startswith("local customisation; major version 3")
+    assert row(doc, "acme/todo")["reason"].startswith("local customisation; major version 5")
     (comment,) = world.comments("acme/todo")
     assert "This update overwrote what the repo added (spec 086):" in comment and "Major platform update" in comment
 
 
-def test_an_unreadable_stamp_counts_as_a_major_update(world):  # AC-096.7
+def test_an_unreadable_stamp_is_refused_as_a_4x_repo(world):  # AC-096.7, spec 274
+    import model
     world.add("acme/todo", mutate=lambda w: (w / ".platform-version").write_text("# no version here\nshape: service-go\n"))
     _, doc, _ = world.json()
     r = row(doc, "acme/todo")
-    assert r["from"] == "none" and r["outcome"] == "left open" and r["reason"].startswith("major version unknown")
-    assert not world.waits
+    assert r["from"] == "none" and r["outcome"] == "failed" and r["reason"] == model.FROM_4X and r["pr"] is None
+    assert not world.waits and world.branches("acme/todo") == ["main"]
 
 
 # ---------------- AC-096.8: an existing fleet PR is updated ----------------
@@ -472,14 +482,15 @@ def test_an_exception_without_a_message_names_its_class(world, monkeypatch):  # 
 
 # ---------------- AC-096.10: dry run ----------------
 
-def test_a_dry_run_changes_nothing_and_says_what_would_happen(world):  # AC-096.10
+def test_a_dry_run_changes_nothing_and_says_what_would_happen(world, monkeypatch):  # AC-096.10
+    target = major_target(monkeypatch)
     world.add("acme/a-behind")
-    world.add("acme/b-current", TARGET)
+    world.add("acme/b-current", target)
     world.add("acme/c-major", MAJOR_OLD)
     rc, doc, _ = world.json("--dry-run")
     assert rc == 0 and doc["dry_run"] is True
     assert row(doc, "acme/a-behind")["outcome"] == "would update" and row(doc, "acme/a-behind")["from"] == OLD \
-        and row(doc, "acme/a-behind")["to"] == TARGET
+        and row(doc, "acme/a-behind")["to"] == target
     assert row(doc, "acme/b-current")["outcome"] == "up to date"
     c = row(doc, "acme/c-major")
     assert c["outcome"] == "would update" and "major version: the PR will stay open" in c["next"]
@@ -530,11 +541,12 @@ def test_no_platform_repos_found(world):  # AC-096.11
     assert doc["repos"] == [] and doc["counts"] == {} and doc["exit"] == 0
 
 
-def test_exit_codes(world):  # AC-096.11
+def test_exit_codes(world, monkeypatch):  # AC-096.11
     world.add("acme/a", TARGET)
     world.add("acme/b")
     rc, doc, _ = world.json()
     assert rc == 0 and doc["exit"] == 0 and doc["counts"] == {"up to date": 1, "merged": 1}
+    major_target(monkeypatch)
     world.add("acme/c", MAJOR_OLD)
     rc, doc, _ = world.json("--only", "acme/c")
     assert rc == 1 and doc["exit"] == 1 and doc["counts"] == {"left open": 1}
@@ -671,7 +683,9 @@ def test_an_unreadable_or_malformed_only_value(world):  # AC-096.13
 # ---------------- AC-096.14: follow-up steps ----------------
 
 @pytest.mark.parametrize("hold", [False, True])
-def test_follow_up_steps_are_relayed_whether_or_not_the_pr_merged(world, hold):  # AC-096.14
+def test_follow_up_steps_are_relayed_whether_or_not_the_pr_merged(world, monkeypatch, hold):  # AC-096.14
+    if hold:
+        major_target(monkeypatch)
     world.add("acme/todo", MAJOR_OLD if hold else OLD, mutate=drop_an_answer)
     rc, doc, _ = world.json()
     r = row(doc, "acme/todo")
