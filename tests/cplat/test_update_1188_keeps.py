@@ -44,7 +44,7 @@ def repo(tmp_path, new_service):
     r = render(new_service, tmp_path)
     if git(r, "symbolic-ref", "--short", "HEAD") != "main":
         git(r, "branch", "-M", "main")
-    (r / ".platform-version").write_text("platform: 4.2.1\nshape: service-python\nref: main\n")
+    (r / ".platform-version").write_text("platform: 5.2.1\nshape: service-python\nref: main\n")
     d = json.loads((r / "devbox.json").read_text())
     d["shell"]["init_hook"] = [OLD_HOOK]
     (r / "devbox.json").write_text(json.dumps(d, indent=2) + "\n")
@@ -56,7 +56,7 @@ def repo(tmp_path, new_service):
 def go(repo, monkeypatch, capsys, baseline=None):
     monkeypatch.setattr(update, "render_baseline", lambda *a, **k: baseline)
     capsys.readouterr()
-    assert update.main(["--repo", str(repo), "--skip-tasks", "--json", "--migrate"]) == 0
+    assert update.main(["--repo", str(repo), "--skip-tasks", "--json"]) == 0
     return json.loads(capsys.readouterr().out)
 
 

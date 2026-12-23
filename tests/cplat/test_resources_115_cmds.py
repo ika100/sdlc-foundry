@@ -3,8 +3,6 @@ migration proof and the docs (AC-115.2 add part, AC-115.6 migration, AC-115.13 .
 
 Contract: design.md "Contract: cplat resource", "the model", "/platform:doctor" and "migration proof". Everything runs through `cplat.main`
 or the modules on hand-built checkouts; `gh`, `kubectl` and the network are faked or not used."""
-import contextlib
-import io
 import json
 import re
 import shutil
@@ -18,10 +16,9 @@ import yaml
 
 import cplat
 import gitops
-import update
 import release_support
-from resources_fixtures import (APP, ENVS, KEYS, PIN_RE, comp, db, normalized, platform_render_module, system, tree, unpin, without_ns249)
-from system_fixtures import (FULL5, RENDER5, ROOT, build_old_gitops, files, generated, git, init_git, load, mod, write_system)
+from resources_fixtures import (APP, ENVS, comp, db, platform_render_module, system)
+from system_fixtures import (RENDER5, ROOT, files, git, init_git, mod, write_system)
 
 SYS = f"{APP}/system.yaml"
 TYPES_LINE = "(database, bucket, cache or broker)"
@@ -395,47 +392,6 @@ def test_doctor_no_longer_has_the_never_matching_postgres_row_ac_115_18(tmp_path
     write_system(tmp_path, system({"postgres": db()}, {"api": comp("api", ["postgres"])}))
     assert not [c for c in doctor.check_addons(tmp_path) if c["name"] == "addon postgres"]
     assert len(operator_rows(tmp_path)) == 1
-
-
-# ---------------- AC-115.6: the migration writes what 5.0 wrote ----------------
-
-@pytest.fixture(scope="module")
-def migrated(tmp_path_factory):
-    import update
-    base = build_old_gitops(tmp_path_factory.mktemp("old-gitops-115"))
-    repo = tmp_path_factory.mktemp("migrated-115") / base.name
-    shutil.copytree(base, repo, symlinks=True)
-    before = generated(repo)
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(update, "render_baseline", lambda *a, **k: None)
-        mp.setattr(update, "refresh_devbox_lock", lambda *a, **k: None)
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            rc = cplat.main(["platform", "update", "--repo", str(repo), "--migrate", "--skip-tasks", "--json"])
-    data = json.loads(out.getvalue()) if out.getvalue().strip().startswith("{") else {}
-    return SimpleNamespace(repo=repo, before=before, rc=rc, err=err.getvalue(), data=data)
-
-
-def test_migrate_writes_the_same_system_yaml_as_5_0_ac_115_6(migrated):  # AC-115.6
-    assert migrated.rc == 0, migrated.err
-    assert load(migrated.repo / APP / "system.yaml") == FULL5
-
-
-def test_migrate_renders_the_4_7_tree_except_the_pinned_image_ac_115_6(migrated):  # AC-115.6
-    assert migrated.rc == 0, migrated.err
-    after = update._without_log_tailer(update._without_credential_writers(
-        {k: without_ns249(v) for k, v in generated(migrated.repo).items()}))   # spec 128: generated secrets are written by a credentials Job; spec 182: log tailer; spec 249: the namespace label is new
-    before = update._without_log_tailer(update._without_credential_writers(migrated.before))
-    assert sorted(after) == sorted(before)
-    diff = [k for k in sorted(after) if after[k] != before[k]]
-    assert diff, "the database image moves from the major-only tag to the pin (AC-115.17)"
-    assert all(k.endswith(("/cluster.yaml", "/collector.yaml")) for k in diff), diff   # spec 121: the collector image carries a digest too
-    for k in diff:
-        if k.endswith("/cluster.yaml"):   # spec 121
-            assert PIN_RE.match(yaml.safe_load(after[k])["spec"]["imageName"])
-    assert next((k for k in sorted(after) if normalized(unpin({k: after[k]})[k]) != normalized(before[k])), None) is None   # spec 121: unpin maps the designed references back
-    mig = migrated.data["migration"]
-    assert mig["ran"] is True and mig["byte_identical"] is True
 
 
 # ---------------- AC-115.16: docs, changelog, versions ----------------

@@ -253,7 +253,7 @@ def test_build_takes_a_system_document_leniently_ac_114_23(tmp_path):  # AC-114.
 
 def test_the_ac_113_13_guard_still_holds_for_the_5_0_modules_ac_114_69(tmp_path):  # AC-114.69
     from test_model_guard import CPLAT, findings
-    scanned = {"migrate5.py", "apilist.py", "status.py", "promote.py", "smoke.py", "staging.py", "alertsources.py", "compose.py"}
+    scanned = {"apilist.py", "status.py", "promote.py", "smoke.py", "staging.py", "alertsources.py", "compose.py"}
     present = {p.name for p in CPLAT.glob("*.py")}
     assert scanned <= present, f"missing modules: {sorted(scanned - present)}"
     bad = {p.name: findings(p.read_text()) for p in CPLAT.glob("*.py") if p.name != "model.py" and findings(p.read_text())}

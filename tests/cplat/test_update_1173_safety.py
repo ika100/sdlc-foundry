@@ -38,7 +38,7 @@ def repo(tmp_path, new_service):
     r = tmp_path / NAME
     if git(r, "symbolic-ref", "--short", "HEAD") != "main":
         git(r, "branch", "-M", "main")
-    (r / ".platform-version").write_text("platform: 4.2.1\nshape: service-go\nref: main\n")
+    (r / ".platform-version").write_text("platform: 5.2.1\nshape: service-go\nref: main\n")
     gi = r / ".gitignore"
     gi.write_text(gi.read_text() + "\n# our data\napp/data/\nprototype/data/\napp/tests/demo.db\n")
     commit(r, "old stamp, own ignores")
@@ -50,7 +50,7 @@ def repo(tmp_path, new_service):
 def go(repo, monkeypatch, capsys):
     monkeypatch.setattr(update, "render_baseline", lambda *a, **k: None)
     capsys.readouterr()
-    assert update.main(["--repo", str(repo), "--skip-tasks", "--json", "--migrate"]) == 0
+    assert update.main(["--repo", str(repo), "--skip-tasks", "--json"]) == 0
     return json.loads(capsys.readouterr().out)
 
 

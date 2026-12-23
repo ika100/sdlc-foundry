@@ -99,7 +99,7 @@ RUNS = ["templates/system/scripts/render.py", "templates/system/devbox.json", "t
         "templates/cluster-gitops/scripts/system_render.py", "templates/service-java/Dockerfile", "templates/web-nextjs/Dockerfile",
         "templates/service-python/Dockerfile.jinja", "tests/e2e/run.sh", "tests/e2e/cluster.sh", ".github/workflows/e2e.yml",
         "scripts/e2e-scope.py", "shapes.yml", "scripts/cplat/gitops.py", "scripts/cplat/ship.py", "scripts/cplat/cplat.py",
-        "scripts/cplat/failsum/core.py", "scripts/cplat/prices.json", "scripts/cplat/assets/render_v4.py"]
+        "scripts/cplat/failsum/core.py", "scripts/cplat/prices.json"]
 SKIPS = ["docs/CHANGELOG.md", "docs/guide.md", "README.md", "plugins/component/commands/ship.md", "scripts/cplat/retro.py",
          "scripts/cplat/platrelease.py", "scripts/cplat/console/server.py", "scripts/release-check.py", "tests/cplat/test_x.py",
          "tests/e2e/upgrade.sh", ".github/workflows/ci.yml", ".github/workflows/e2e-upgrade.yml",

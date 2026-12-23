@@ -17,7 +17,7 @@ import yaml
 import core
 import gates
 import gitops
-import migrate5
+import model
 import settingsmerge
 import shapecmd
 import splitsteps
@@ -31,7 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ref", default=None, help="platform ref being applied (informational; the running checkout is the source)")
     p.add_argument("--data", action="append", default=[], metavar="KEY=VALUE", help="change a template answer (repeatable)")
     p.add_argument("--repo", default=".", help="repo to update (default: current directory)")
-    p.add_argument("--migrate", action="store_true", help="4.x → 5.0 (system.yaml, plugins; v1 `k8s/` removal included)")
+    p.add_argument("--migrate", action="store_true", help="the migration a major release needs; a repo that needs none gets the normal update")
     p.add_argument("--skip-tasks", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--json", action="store_true")
@@ -64,17 +64,15 @@ def resolve(argv: list[str]) -> dict:
     for kv in ns.data:
         if "=" not in kv:
             raise PlatformError(f"--data expects KEY=VALUE, got '{kv}'")
+    stamp = core.read_stamp(repo)
+    if _major(stamp.get("platform")) < 5 or _old_files(repo):   # spec 274: 6.0 migrates from the last 5.x release only; ignores --migrate, --dry-run, --json
+        raise PlatformError(model.FROM_4X, hint=model.FROM_4X_HINT)
     shape = detect_shape(repo)
     if shape == "system" and (err := splitsteps.refusal(repo)):
         raise err
     entry = next(s for s in core.registry.load() if s["id"] == shape)
     ns.data += host_answer(repo, entry["template"], ns.data)
-    stamp = core.read_stamp(repo)
-    unmigrated = _major(stamp.get("platform")) < 5 or (shape == "system" and bool(_old_files(repo)))
-    if unmigrated and not ns.migrate:
-        raise PlatformError(f"this repo is on platform {stamp.get('platform') or 'none'}: 5.0 changes its files and plugins",
-                            hint="run cplat platform update --migrate (or /platform:update --migrate)")
-    return {"unmigrated": unmigrated,"repo": repo, "shape": shape, "template": entry["template"], "data": ns.data, "old": stamp.get("platform"),
+    return {"repo": repo, "shape": shape, "template": entry["template"], "data": ns.data, "old": stamp.get("platform"),
             "new": core.platform_version(), "ref": ns.ref or stamp.get("ref") or "main", "skip_tasks": ns.skip_tasks, "migrate": ns.migrate,
             "dry_run": ns.dry_run, "json": ns.json}
 
@@ -444,18 +442,7 @@ def pin_dev_steps(repo: Path, shape: str) -> list[str]:
     return []
 
 
-RENDER_V4 = PLATFORM_ROOT / "scripts" / "cplat" / "assets" / "render_v4.py"   # the frozen 4.7 renderer (spec 114)
-OLD_NAMES = ("app.yaml", "services.yaml")
-NOT_RENDERED = (*OLD_NAMES, "system.yaml")
-
-
-def _owner(repo: Path) -> str | None:
-    org = gitops.answers(repo).get("github_org")
-    if org:
-        return str(org)
-    url = run(["git", "remote", "get-url", "origin"], cwd=repo, check=False).stdout.strip()
-    found = core.parse_remote(url)             # any GitHub host (#1358)
-    return found[1].split("/", 1)[0] if found else None
+NOT_RENDERED = ("system.yaml",)
 
 
 def _tree(root: Path) -> dict[str, bytes]:
@@ -611,62 +598,6 @@ def _without_log_tailer(tree: dict, only_added_parts: bool = False) -> dict:
         dumped = yaml.safe_dump(doc, sort_keys=True)
         out[p] = dumped.encode() if isinstance(out[p], bytes) else dumped
     return out
-
-
-def convert_systems(repo: Path) -> list[dict]:
-    """Convert every 4.x application directory; any problem stops the migration before anything changes."""
-    owner = _owner(repo)
-    found: list[dict] = []
-    problems: list[str] = []
-    for rel in _old_files(repo):
-        d = Path(rel).parent
-        if any(f["dir"] == d for f in found):
-            continue
-        texts = {n: (repo / d / n).read_text() if (repo / d / n).is_file() else "" for n in OLD_NAMES}
-        try:
-            docs = {n: yaml.safe_load(t) or {} for n, t in texts.items()}
-        except yaml.YAMLError as e:
-            raise PlatformError(f"cannot migrate {d} to 5.0: {str(e).splitlines()[0]}", hint="nothing was changed; fix the YAML and run again") from e
-        conv = migrate5.convert(d.name, docs["app.yaml"], docs["services.yaml"], owner)
-        problems += [f"{d}/{p}" if p.startswith(OLD_NAMES) else p for p in conv.problems]
-        found.append({"dir": d, "text": migrate5.dump(conv.doc), "comments": any(migrate5.has_comments(t) for t in texts.values()),
-                      "deleted": [f"{d.as_posix()}/{n}" for n in OLD_NAMES if (repo / d / n).is_file()]})
-    if problems:
-        names = ", ".join(f["dir"].as_posix() for f in found)
-        raise PlatformError(f"cannot migrate {names} to 5.0: these values have no place in system.yaml:\n  " + "\n  ".join(problems),
-                            hint="nothing was changed; remove or move them, commit, and run again")
-    return found
-
-
-def reference_render(repo: Path, tmp: Path) -> dict[str, bytes]:
-    """What the frozen 4.7 renderer makes of HEAD (in a temporary copy)."""
-    root = tmp / "v4"
-    root.mkdir()
-    archive = subprocess.run(["git", "archive", "HEAD"], cwd=repo, capture_output=True, check=True).stdout
-    subprocess.run(["tar", "-x", "-C", str(root)], input=archive, capture_output=True, check=True)
-    (root / "scripts").mkdir(exist_ok=True)
-    shutil.copyfile(RENDER_V4, root / "scripts" / "render.py")
-    run(script_cmd("scripts/render.py"), cwd=root)
-    return _tree(root)
-
-
-def apply_systems(repo: Path, systems: list[dict], reference: dict[str, bytes]) -> None:
-    """Write system.yaml, delete the old inputs, render with the repo's 5.0 renderer and compare with the 4.7 render."""
-    for s in systems:
-        (repo / s["dir"] / "system.yaml").write_text(s["text"])
-        for rel in s["deleted"]:
-            (repo / rel).unlink()
-    gitops.render(repo)
-    pins = _digested_refs(repo)
-    reference = _without_log_tailer(_without_credential_writers(_normalised(reference)))
-    after = _without_log_tailer(_without_credential_writers(_normalised(_without_namespace_label(_tree(repo)), pins)))
-    diff =[f"{p} (changed)" for p in sorted(reference) if p in after and after[p] != reference[p]]
-    diff += [f"{p} (missing)" for p in sorted(reference) if p not in after]
-    diff += [f"{p} (extra)" for p in sorted(after) if p not in reference]
-    if diff:
-        names = ", ".join(s["dir"].as_posix() for s in systems)
-        raise PlatformError(f"cannot migrate {names} to 5.0: the 5.0 render differs from 4.7:\n  " + "\n  ".join(diff),
-                            hint="nothing was changed; report it with /issue:report")
 
 
 def _ignored(repo: Path) -> set[str]:
@@ -1072,28 +1003,6 @@ def verify_update(ns: argparse.Namespace) -> int:
     return rc
 
 
-def _list(names: list[str]) -> str:
-    return ", ".join(names) or "none"
-
-
-def plan_migration(req: dict, r: Report) -> None:
-    """--dry-run --migrate: the converted system.yaml, the files to delete and the plugin switch; nothing is written."""
-    for s in convert_systems(req["repo"]) if req["shape"] == "system" else []:
-        r.will_do.append(f"would write {s['dir'].as_posix()}/system.yaml:\n" + "\n".join("    " + ln if ln else ln for ln in s["text"].splitlines()))
-        r.will_do.append("would delete " + ", ".join(s["deleted"]))
-    mine = _load_json(req["repo"] / settingsmerge.REL) or {}
-    with tempfile.TemporaryDirectory() as td:
-        out = Path(td) / "out"
-        cmd = [*core.find_copier(), "copy", str(PLATFORM_ROOT / "templates" / req["template"]), str(out), "--data-file",
-               str(req["repo"] / ".copier-answers.yml"), "--overwrite", "--defaults", "--trust", "--skip-tasks"]
-        for kv in req["data"]:
-            cmd += ["--data", kv]
-        run(cmd, cwd=Path(td))
-        _, report = settingsmerge.merge_settings(mine, _load_json(out / settingsmerge.REL) or {}, None)
-    p = report["plugins"]
-    r.will_do.append(f"plugins: would add {_list(p['added'])}; would remove {_list(p['removed'])}")
-
-
 def plan(req: dict) -> Report:
     was = req["old"] or "none — this repo has no .platform-version stamp yet"
     r = Report(title=f"Update {req['repo'].name} ({req['shape']}) from platform {was} → {req['new']}")
@@ -1103,8 +1012,6 @@ def plan(req: dict) -> Report:
     r.will_do.append(f"re-apply templates/{req['template']} with the repo's recorded answers" + (f" plus {', '.join(req['data'])}" if req["data"] else ""))
     r.will_do.append("OVERWRITE skeleton files (CI, Dockerfile, CLAUDE.md, …); project-owned files (README, app code, tests, ADRs) are never touched, and new starter files in those paths are not added")
     r.will_do.append("MERGE devbox.json: the template's recipes and packages, plus the ones only this repo has")
-    if req["migrate"] and req["unmigrated"]:
-        r.will_do.append("DELETE k8s/ (v1 → v2 migration: manifests are generated in the system's system repo; recoverable from git history)")
     if req["shape"] == "cluster-gitops":
         r.will_do.append("re-render rendered/ with the updated scripts/render.py (its output; the template update leaves it alone)")
     if later_clusters(req):
@@ -1197,14 +1104,7 @@ def _lost(repo: Path, modified: list[str], replaced: list[tuple[str, str]], drop
 def execute(req: dict) -> Report:
     repo: Path = req["repo"]
     r = plan(req)
-    migrating = req["migrate"] and req["unmigrated"]
-    systems: list[dict] = []
-    reference: dict[str, bytes] = {}
     tmp = tempfile.TemporaryDirectory()
-    if migrating and req["shape"] == "system":   # before anything changes: problems stop here, the 4.7 render is the reference
-        systems = convert_systems(repo)
-        if systems:
-            reference = reference_render(repo, Path(tmp.name))
     later = later_clusters(req) if req["old"] != req["new"] else []
     if later and not req["old"]:
         raise PlatformError("cannot keep the later clusters at their release: this repo has no .platform-version",
@@ -1212,9 +1112,9 @@ def execute(req: dict) -> Report:
     cur = run(["git", "symbolic-ref", "--short", "HEAD"], cwd=repo).stdout.strip()
     branch = branch_name(repo)
     created = cur in ("main", "master")
-    rendering = req["shape"] == "system" and not migrating
+    rendering = req["shape"] == "system"
     rendering_cluster = req["shape"] == "cluster-gitops"
-    ignored = _ignored(repo) if migrating or rendering or rendering_cluster else set()
+    ignored = _ignored(repo) if rendering or rendering_cluster else set()
     if created:
         run(["git", "checkout", "-q", "-b", branch], cwd=repo)
         r.did.append(f"created branch {branch}")
@@ -1234,7 +1134,6 @@ def execute(req: dict) -> Report:
            "--overwrite", "--defaults", "--trust", "--skip-tasks"]
     for kv in req["data"]:
         cmd += ["--data", kv]
-    mig: dict = {"ran": False, "already_migrated": True}
     generated: set[str] = set()
     frozen: list[str] = []
     try:
@@ -1243,8 +1142,6 @@ def execute(req: dict) -> Report:
         run(cmd, cwd=repo)
         kept_paths = tuple(f"clusters/{c}/release.yaml" for c in later) + (".platform/releases/",) if later else ()
         dropped = drop_new_project_owned_files(repo, project_owned_patterns(req["template"]), kept_paths)
-        written = {f"{s['dir'].as_posix()}/system.yaml" for s in systems}   # the migration writes these next, not left out (#238)
-        dropped = [d for d in dropped if d not in written]
         if dropped:
             r.did.append(f"left out {len(dropped)} new starter file(s) in project-owned paths (app code, tests, docs): {', '.join(dropped[:4])}{' ...' if len(dropped) > 4 else ''}")
         if widen_generated_lines(repo):
@@ -1254,22 +1151,6 @@ def execute(req: dict) -> Report:
         core.write_stamp(repo, req["shape"], req["ref"])
         if re.search(r"^_src_path:.*templates/gitops-app\s*$", before, flags=re.M):
             r.did.append("template path: templates/gitops-app → templates/system (the shape is called system from 6.0)")
-        if migrating and (repo / "k8s").is_dir():
-            shutil.rmtree(repo / "k8s")
-            r.did.append("removed k8s/ (v1 manifests; import them with `cplat component add <component> --from-k8s` if you have not yet)")
-        if migrating:
-            mig = {"ran": True, "kind": "system" if req["shape"] == "system" else "component", "byte_identical": None, "compared": 0,
-                   "system_yaml": None, "deleted": [], "plugins": {"added": [], "removed": []}, "comments_dropped": False}
-            if systems:
-                apply_systems(repo, systems, reference)
-                mig.update(byte_identical=True, compared=len(reference), system_yaml=f"{systems[0]['dir'].as_posix()}/system.yaml",
-                           deleted=sorted(p for s in systems for p in s["deleted"]), comments_dropped=any(s["comments"] for s in systems))
-                for s in systems:
-                    r.did.append(f"wrote {s['dir'].as_posix()}/system.yaml" + (" (the comments of app.yaml and services.yaml were not carried over)" if s["comments"] else ""))
-                r.did.append("deleted " + ", ".join(mig["deleted"]))
-                r.did.append(f"the 5.0 render is byte-identical to 4.7 ({mig['compared']} files compared)")
-        elif req["migrate"]:
-            r.did.append("already migrated to 5.0: nothing of the migration ran")
         if rendering:
             versions = render_and_compare(req, repo, generated)
             if versions:
@@ -1289,12 +1170,10 @@ def execute(req: dict) -> Report:
                 for c in [*still, *kept_rel]:
                     r.did.append(f"kept cluster {c} at platform {req['old']}; promote it with /cluster:promote {c}")
     except BaseException:
-        if migrating or rendering or rendering_cluster:
+        if rendering or rendering_cluster:
             rollback(repo, cur, branch, created, ignored)
         tmp.cleanup()
         raise
-    if req["migrate"]:
-        r.data["migration"] = mig
     try:
         return _finish(req, r, before, devbox_before, settings_before, had_pin_dev, cur, branch, Path(tmp.name), generated, keep)
     finally:
@@ -1332,9 +1211,8 @@ def _finish(req: dict, r: Report, before: str, devbox_before: str | None, settin
     changed = [ln[3:] for ln in run(["git", "status", "--porcelain"], cwd=repo).stdout.splitlines()]
     modified = [ln[3:] for ln in run(["git", "status", "--porcelain"], cwd=repo).stdout.splitlines() if ln[:2].strip() == "M"
                 and not (ln[3:] == "devbox.json" and not replaced and not devbox_note)]   # merged, nothing lost (spec 060)
-    if r.data.get("migration", {}).get("ran"):
-        r.data["migration"]["plugins"] = settings["plugins"]
-        r.did.append(f"plugins added: {_list(settings['plugins']['added'])}; removed: {_list(settings['plugins']['removed'])}")
+    if settings["plugins"]["removed"]:
+        r.did.append("plugins removed: " + ", ".join(settings["plugins"]["removed"]))
     if kept:
         r.did.append("kept in devbox.json: " + "; ".join(kept))
     if moved:
@@ -1417,8 +1295,6 @@ def main(argv: list[str]) -> int:
     req = resolve(argv)
     if req["dry_run"]:
         r = plan(req)
-        if req["migrate"] and req["unmigrated"]:
-            plan_migration(req, r)
         r.emit(True, req["json"])
         return 0
     report = execute(req)
