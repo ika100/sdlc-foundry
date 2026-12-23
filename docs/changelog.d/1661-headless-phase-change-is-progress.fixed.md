@@ -1,0 +1,2 @@
+**A headless run no longer stops as "no progress" while the ship state moves on (#1661).** The stall check counted only a checkpoint commit of the unit a session was started for, or a moved branch head. A session of the unit `land` that finished a land re-plan, and moved the ship state to the phase `pr`, still counted as a stall, so the run escalated after two such sessions. A session that changes the phase of the ship state now counts as progress, whichever unit it was started for; two sessions that change neither the head nor the phase stop as before.
+Caused by: unknown

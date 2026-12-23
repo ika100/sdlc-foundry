@@ -29,7 +29,7 @@ NEEDS_DECISION = "needs-decision"
 
 # ---------------- the needs file ----------------
 
-def stuck_need(slug: str, unit: dict, cause: str = "environment") -> dict:
+def stuck_need(slug: str, unit: dict, cause: str = "environment", reason: str | None = None) -> dict:
     """The `stuck` item of `unit` (its unit file): the command that lets the dispatcher try the item again."""
     key = unit.get("key") or ds.unit_key(unit["unit"])
     issue = int(key.split("-", 1)[1]) if key.startswith("issue-") else None
@@ -39,7 +39,7 @@ def stuck_need(slug: str, unit: dict, cause: str = "environment") -> dict:
             "object": {"type": "run", "repo": slug, "spec": spec, "run_id": unit.get("run_id"), "issue": issue, "log": log,
                        "component": None, "version": None, "pr": None, "url": None},
             "since": unit.get("ended_at") or ds.now().astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "reason": f"unit {unit['unit']} ended twice without finishing (cause {cause}); log: {log}",
+            "reason": reason or f"unit {unit['unit']} ended twice without finishing (cause {cause}); log: {log}",
             "command": f"gh issue edit {issue} --remove-label {NEEDS_DECISION}" if issue else f"cplat dispatch resume {spec}",
             "cwd_repo": slug, "consequence": {"log": log, "starts": int(unit.get("starts") or 2)}, "way_back": None}
 

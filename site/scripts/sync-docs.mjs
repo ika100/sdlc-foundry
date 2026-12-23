@@ -29,6 +29,7 @@ const PAGES = [
   { src: 'docs/migrating-from-4x.md', slug: 'guides/migrate-from-4x', title: 'Migrating from 4.x to 5.0', label: 'Migrating from 4.x', order: 6 },
   { src: 'docs/troubleshooting.md', slug: 'guides/troubleshooting', title: 'Troubleshooting', order: 6 },
   { src: 'docs/UPGRADES.md', slug: 'guides/upgrades', title: 'Upgrades', order: 7 },
+  { src: 'docs/ALERTS.md', slug: 'guides/alerts', title: 'Alerts and notifications', label: 'Alerts', order: 8 },
   { src: 'docs/BACKUP-AND-RESTORE.md', slug: 'guides/backup-and-restore', title: 'Backup and restore', order: 8 },
   { src: 'docs/CLUSTERS.md', slug: 'guides/clusters', title: 'Clusters shared by several systems', label: 'Shared clusters', order: 9 },
   { src: 'docs/several-clusters.md', slug: 'guides/clusters/several-clusters', title: 'Several clusters', label: 'Several clusters', order: 9 },

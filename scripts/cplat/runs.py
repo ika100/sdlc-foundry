@@ -6,6 +6,7 @@ Public API for the callers (ship, pr wait, headless, doctor) and for later specs
   phase / ci_round / rerun / event / set_section / add_to / filed    change it in place (never raise, print nothing)
   finish(run_id, outcome, escalation=, fields=)                      redact, buffer, flush; at most one stderr line
   followup(run_id, kind, data) -> warning | None                     a follow-up line of a finished run (spec 181)
+  import_records(records) -> warning | None                          the records of a remote slot into this buffer (spec 265)
   person_answer(shown_at=, answered_at=, option=, refs=, minutes_total=)  one `person` follow-up per item answered (spec 192)
   flush(budget=, strict=) -> FlushResult                             buffer (and pending filings) -> store
   store_status() / buffered_count() / pending_count()                for `cplat platform doctor`
@@ -828,6 +829,16 @@ def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, 
         line = _warning(why or "recording failed: record not written", buffered_count(), dropped)
         return _emit(line) if dropped or _announce(problem) else line   # a skipped store is warned once per process
     return None
+
+
+def import_records(records: list) -> str | None:
+    """Put the finished records of a remote slot into this machine's buffer (replace by key) and flush (spec 265).
+
+    Items that are not dicts with a string `run_id` and `kind` are skipped. Same warning contract as `finish`; never raises."""
+    items = [_scrub(r) for r in records if isinstance(r, dict) and isinstance(r.get("run_id"), str) and isinstance(r.get("kind"), str)]
+    if not items:
+        return None
+    return _buffer_followups(items)
 
 
 def _hand_to_parent(rec: dict, ended_at: str) -> None:

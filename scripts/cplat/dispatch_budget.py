@@ -2,7 +2,8 @@
 
   unit_usage(unit, result) -> (tokens|None, usd|None)   tokens and USD of one unit so far (running) or in the end; None = unknown
   unit_tokens(unit, result) -> int | None   the tokens part of `unit_usage`
-  book(slug, units) -> Usage                the growth of each unit's tokens and USD goes to today's ledger and the machine tape
+  book(slug, units) -> Usage                the growth of each unit's tokens and USD goes to today's ledger and the machine tape; the
+                                            claims of remote slots (spec 265) are booked with them, a lost one with 0, never unknown
   book_agent(slug, tokens, cost_usd=None, model=None) -> int   an agent call: its USD is the reported cost, else priced from the
                                             tokens, else AGENT_CEILING tokens at the model's input price
   limit_of(policy, slug=None) -> int | None   `budget.tokens_per_day`, or today's raise (spec 193) when `slug` is given
@@ -22,6 +23,7 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass, field
 
+import dispatch_claims
 import dispatch_state as ds
 
 AGENT_CEILING = 200_000          # tokens booked for an agent call whose answer has no usage (bounded by --max-turns 8)
@@ -188,10 +190,10 @@ def book(slug: str, units: list[dict]) -> Usage:
     today. The growth of tokens of the pass also goes to the machine-wide tape."""
     day = ds.today()
     seen: dict[str, tuple[int | None, float | None]] = {}
-    for unit in units:
+    for unit in [*units, *dispatch_claims.booking_units(slug)]:
         if not unit.get("unit"):
             continue
-        result = ds.read_result(unit["worktree"]) if unit.get("worktree") else None
+        result = ds.read_result(unit["worktree"]) if unit.get("worktree") else unit.get("result")
         seen[unit["unit"]] = unit_usage(unit, result)
     out = Usage(day, 0)
     grown = [0]

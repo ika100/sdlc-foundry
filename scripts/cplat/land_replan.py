@@ -158,6 +158,18 @@ def _owner_by_history(repo: Path, tasks: list[dict], path: str) -> str | None:
     return named[0] if len(named) == 1 else None
 
 
+def _renamed_from(repo: Path, path: str, mb: str) -> str | None:
+    """#1651: the name `path` had at the merge base when main renamed it (the file or its folder), else None."""
+    if not mb:
+        return None
+    out = _git(repo, "diff", "-M", "--name-status", mb, "origin/main", check=False)
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3 and parts[0].startswith("R") and parts[2] == path:
+            return parts[1]
+    return None
+
+
 def _clear_done_in_text(text: str, task_id: str) -> str | None:
     """Remove `done` from one task by editing only its line(s); None when the layout is not recognised."""
     m = re.match(r"---\n(.*?\n)---\n", text, flags=re.S)
@@ -244,8 +256,12 @@ def start(repo: Path, spec_ref: str) -> tuple[int, list[str]]:
     owned: dict[str, list[str]] = {}
     for p in paths:
         owners = [str(t["id"]) for t in tasks if _lists(t, p)]
+        old = None
         if not owners:
-            owner = _owner_by_history(repo, tasks, p)
+            old = _renamed_from(repo, p, mb)
+            owners = [str(t["id"]) for t in tasks if old and _lists(t, old)]
+        if not owners:
+            owner = _owner_by_history(repo, tasks, p) or (_owner_by_history(repo, tasks, old) if old else None)
             if owner is None:
                 return 4, [_stop(repo, f"no task of the plan changed {p}; {pr} conflicts with main in {_paths_text(paths)}")]
             owners = [owner]

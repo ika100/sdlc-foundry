@@ -195,3 +195,13 @@ def start_missing() -> list[tuple[str, str]]:
     if not any(_set(v) for v in GITHUB_VARS) and not stored_gh_login():
         missing.append(("GH_TOKEN", "no GitHub credential in the environment and no gh login"))
     return missing
+
+
+def env_missing() -> list[tuple[str, str]]:
+    """Like `start_missing`, but only the environment counts: a slot on another machine never uses a stored login (spec 265)."""
+    missing = []
+    if not any(_set(v) for v in CLAUDE_VARS):
+        missing.append(("CLAUDE_CODE_OAUTH_TOKEN", "no Claude credential in the environment and no stored login"))
+    if not any(_set(v) for v in GITHUB_VARS):
+        missing.append(("GH_TOKEN", "no GitHub credential in the environment and no gh login"))
+    return missing

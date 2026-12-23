@@ -1,7 +1,7 @@
 ---
 spec_id: 255-main-reuses-the-pr-s-ci-when-the-trees
 title: Main reuses the PR's CI when the trees match
-status: building
+status: done
 priority: P1
 shape: platform
 ---
@@ -106,3 +106,4 @@ None. Decided by the user on 2026-12-14, as suggested: Q1 private repos without 
 - 2026-12-21 answer to the stop of spec-255.11 approved by the user: "Rebase PR #1568 onto current main (no force push to main; resolve docs/templates.md, templates/service-python/.github/workflows/ci.yml and the gate fixtures main-run-view.json, manifest.yml, tag-run-view.json in favour of main plus this spec's change), then re-run the affected tasks and their tests."
 - 2026-12-22 answer to the stop of spec-255.12 approved by the user: "Re-plan on current main (spec 266 is in): send this unit back to build, re-plan only the tasks whose files conflict with main, rebuild them on main merged in, verify again and land. No hand resolution (the person's decision 2026-12-21)."
 - 2026-12-22 back to building: re-plan after a land conflict (spec 266)
+- 2026-12-23 done

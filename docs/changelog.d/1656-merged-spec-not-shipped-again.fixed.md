@@ -1,0 +1,2 @@
+**A merged spec left at `building` is no longer shipped again (#1656).** A ship could merge its PR while `spec.md` on main still said `building` (and plan tasks were not marked `done`); the dispatcher then started a second run for the merged spec and it held the ship slot. `cplat component ship land` now writes status `done` and every task `done` into the branch before it merges when the verification passed (a signed-off commit, pushed with the PR), and the dispatcher no longer takes a `building` spec whose `verification.md` on main says **Result:** pass.
+Caused by: unknown
