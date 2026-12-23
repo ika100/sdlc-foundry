@@ -180,6 +180,7 @@ tasks:
     covers: [AC-247.11]
     parallel_safe: true
     depends_on: [t8, t9]
+    done: true
 human_steps:
   - Build this spec only after spec 246 (the cluster repo installs LGTM) is merged; both edit templates/cluster-gitops/scripts/check.py and 247 lists lgtm as a cluster operator
   - Delete the stray file docs/specs/247-every-system-that-deploys-is-listed-by-a/design_patch.tmp (left by the architect, who had no shell)
