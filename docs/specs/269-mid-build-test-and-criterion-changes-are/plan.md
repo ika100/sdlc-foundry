@@ -45,6 +45,7 @@ tasks:
     covers: [AC-269.5, AC-269.6, AC-269.7, AC-269.11]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t7
     title: test-diff --correct, review verdicts, cplat spec corrections and the task-done hook
     files: [scripts/cplat/testdiff_correct.py, scripts/cplat/spec_corrections.py, scripts/cplat/spec.py, tests/cplat/test_testdiff_correct.py]
