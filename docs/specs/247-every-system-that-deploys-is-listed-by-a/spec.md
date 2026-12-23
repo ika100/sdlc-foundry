@@ -1,7 +1,7 @@
 ---
 spec_id: 247-every-system-that-deploys-is-listed-by-a
 title: Every system that deploys is listed by a cluster repo
-status: building
+status: done
 priority: P1
 shape: platform
 explored: true
@@ -168,3 +168,4 @@ The platform checkout /Users/eike/Dev/sdlc-foundry-dispatch-main is at 489d815c,
 - 2026-12-23 answer to the stop of spec-247.17 approved by the user: "no allowlist; list the drift in the PR body instead (the person, 2026-12-23)."
 - 2026-12-23 answer to the stop of spec-247.18 approved by the user: "The host was overloaded (load above 300, swap full); that is why devbox run ci hit the 10-minute limit. Load is normal again. Run the verification unit again with `cplat quiet ci` detached and wait for it with cplat's own wait, then the reviewer, then update PR #1522 and land. If ci again takes longer than 20 minutes, stop with its log path. The changelog fragment 247-cluster-repo-owns-operators.changed.md starts with BREAKING: rename it to .breaking.md (needed once #1660 is on main; test_247_delivery.py still passes)."
 - 2026-12-23 answer to the stop of spec-247.19 approved by the user: "devbox run ci is green on 1fa167c4 (2026-12-23 11:26, 19.5 min, log ~/.cache/sdlc-foundry/logs/sdlc-foundry-spec-247/20261223-110703-ci.log), run by the person's session. Use it for the verification; do not run ci again for it. The 20-minute limit from the last answer is withdrawn: wherever ci runs again (ship pr), let it finish. Go on with the reviewer, verification.md and spec done, then update PR #1522 without force and land."
+- 2026-12-23 done
