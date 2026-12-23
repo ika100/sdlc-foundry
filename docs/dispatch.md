@@ -221,7 +221,7 @@ The loop can run without a terminal, for example in a Linux container, with cred
    dispatcher runs. (`ANTHROPIC_API_KEY` works for mode `cost`; mode `plan` needs the token, because a pay-per-use key has no plan limits.)
 2. **GitHub.** Export `GH_TOKEN=<token with contents, pull requests and issues write>`, or use the [GitHub App](#github-app-for-units).
 3. **A channel that reaches you.** In `notify.yaml` set the events you want to `instant` or `digest` on `github`, `slack` or `email`;
-   a desktop channel reaches nobody on a server ([console](console.md)).
+   a desktop channel reaches nobody on a server ([notifications](notifications.md)).
 4. **Check.** `cplat platform doctor --unattended` checks five rows: the Claude credential, the GitHub credential,
    the state directory, the notification channel and the budget mode. Each failing row gets a `fix:` line; the exit is 0
    when all are `ok`. No row shows a value.
@@ -277,7 +277,7 @@ A slot does not have to be on the dispatcher's machine. A plain script on anothe
 `cplat needs` in a repo with `.platform/dispatch.yml` but no [system](GLOSSARY.md#system) lists the needs of that repo. Inside a system nothing changes except two
 new kinds: `budget` (the daily limit was reached) and `stuck` (a unit ended twice without finishing).
 
-Each cycle the dispatcher sends notifications through the channels of `notify.yaml` ([console](console.md)). In a repo linked to a system the console notifies `approve`,
+Each cycle the dispatcher sends notifications through the channels of `notify.yaml` ([notifications](notifications.md)). In a repo linked to a system the system's notifier (`cplat notify`) notifies `approve`,
 `answer`, `escalation` and `triage`, and the dispatcher only `budget`, `stuck` and `hold`. Elsewhere it sends all seven. No event is notified twice;
 starts and completions are not notified.
 

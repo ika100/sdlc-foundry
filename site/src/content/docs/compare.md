@@ -38,7 +38,7 @@ Ranked by what each saves a small team: the work it takes off people, and the ri
 ## Where others are ahead
 
 - **Portability.** Spec Kit works with more than 30 coding agents; sdlc-foundry runs on Claude Code only.
-- **An IDE experience.** Kiro builds specs into its editor; sdlc-foundry works in the terminal, with an optional [local console](/sdlc-foundry/guides/console/).
+- **An IDE experience.** Kiro builds specs into its editor; sdlc-foundry works in the terminal.
 - **Any stack, any host.** The frameworks above work in any repository. sdlc-foundry generates Python, Java, Go, TypeScript, .NET and Next.js [components](/sdlc-foundry/reference/glossary/#component), needs GitHub (github.com or GitHub Enterprise), and deploys to Kubernetes.
 - **Maturity.** It is a young, single-maintainer project; see the [honest limits](/sdlc-foundry/fit/#honest-limits).
 

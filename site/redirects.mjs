@@ -4,4 +4,5 @@ export const redirects = {
   'guides/autonomy-levels': 'compare',
   'scenarios/ship-a-system': 'guides/user-journey',
   'guides/domain-model': 'reference/domain-model',
+  'guides/console': 'guides/notifications',
 };

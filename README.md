@@ -79,7 +79,7 @@ devbox run cluster-up                            # in taskboard-gitops, after me
 | [Commands](https://ika100.github.io/sdlc-foundry/reference/commands/) | Every slash command, generated from the plugins |
 | [Adopting an existing repo](docs/ADOPTING.md) | Bring a working repo onto the platform, per shape |
 | [Migrating from 4.x](docs/migrating-from-4x.md) · [Troubleshooting](docs/troubleshooting.md) | The one-command move to 5.0, and fixes for common failures |
-| [The local console](docs/console.md) | `/platform:ui`: what waits for you, every change by stage, where each component runs |
+| [Notifications](docs/notifications.md) | `cplat notify`: which event reaches you on GitHub, desktop, Slack or email |
 | [Changelog](docs/CHANGELOG.md) · [ADRs](docs/adr/README.md) | What changed and why |
 
 To run your own variant, fork the repository, change the owner in `.claude-plugin/marketplace.json` and add your fork with `/plugin marketplace add <you>/sdlc-foundry`. Code generated from the templates is yours; this repository's license does not apply to it.
