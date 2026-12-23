@@ -503,11 +503,6 @@ def test_an_unknown_cplat_subcommand_fails_in_blocks_and_spans_ac_225_6(tmp_path
     assert rc == 1 and re.search(r"docs/page\.md:5: cplat frobnicate is not a cplat command", out), out
 
 
-def test_a_moved_cplat_command_names_its_new_form_ac_225_6(tmp_path):  # AC-225.6
-    rc, out = strict(mini_root(tmp_path), "# Page\n\nA lead.\n\nRun `cplat compose add x`.\n")
-    assert rc == 1 and re.search(r"docs/page\.md:5: cplat compose is cplat component add\|set\|remove since 5\.0", out), out
-
-
 def test_an_unknown_verb_lists_the_verbs_ac_225_6(tmp_path):  # AC-225.6
     rc, out = strict(mini_root(tmp_path), "# Page\n\nA lead.\n\nRun `cplat system frob`.\n")
     assert rc == 1 and re.search(r"docs/page\.md:5: cplat system has no verb frob \(verbs: .*new.*status", out), out

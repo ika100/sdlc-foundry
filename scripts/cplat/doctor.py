@@ -635,21 +635,22 @@ def check_session(cwd: Path) -> list[dict]:
 
 
 def check_migration(repo: Path) -> list[dict]:
-    """AC-114.39: the 4.x plugins or files are still in place; the fix is the migration."""
-    fix = "cplat platform update --migrate"
+    """Plugins that no longer exist are still enabled, or 4.x files are still in place (AC-274.3)."""
+    import model
+    import settingsmerge
     out = []
-    old: list[str] = []
-    for f in (repo / ".claude" / "settings.json", Path.home() / ".claude" / "settings.json"):
+    for f, shown in ((repo / ".claude" / "settings.json", ".claude/settings.json"), (Path.home() / ".claude" / "settings.json", "~/.claude/settings.json")):
         try:
             enabled = (json.loads(f.read_text()) or {}).get("enabledPlugins") or {}
         except (OSError, ValueError, AttributeError):
             continue
-        old += [k for k in ("app@sdlc-foundry", "gitops@sdlc-foundry") if enabled.get(k) is True and k not in old]
-    if old:
-        out.append(check(WARN, "plugins (4.x)", f"{', '.join(old)} enabled: these plugins hold only tombstones in 5.0", fix))
+        names = ", ".join(k for k in settingsmerge.DROPPED_PLUGINS if enabled.get(k) is True)
+        if names:
+            fix = f"delete {names} from enabledPlugins in {shown}" + (" (cplat platform update does it)" if shown.startswith(".") else "")
+            out.append(check(WARN, "plugins (removed)", f"{names} enabled in {shown}: these plugins no longer exist", fix))
     files = sorted(str(p.relative_to(repo)) for n in ("app.yaml", "services.yaml") for p in (repo / "applications").glob(f"*/{n}"))
     if files:
-        out.append(check(WARN, "system.yaml", f"4.x files still in place: {', '.join(files)}", fix))
+        out.append(check(WARN, "system.yaml", f"4.x files still in place: {', '.join(files)}", model.FROM_4X_HINT))
     return out
 
 

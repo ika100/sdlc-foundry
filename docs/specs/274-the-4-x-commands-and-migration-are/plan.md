@@ -17,6 +17,7 @@ tasks:
     covers: [AC-274.2, AC-274.3, AC-274.4]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t5
     title: The 4.x guide, ADR-054, the breaking fragment and the superseded criteria
     files: [docs/migrating-from-4x.md, docs/adr/054-five-zero-interface-and-proved-migration.md, docs/changelog.d/274-the-4-x-commands-and-migration-are.breaking.md, docs/ARCHITECTURE.md, CLAUDE.md, .github/ISSUE_TEMPLATE/bug_report.yml, .github/ISSUE_TEMPLATE/config.yml, scripts/cplat/platrelease_state.py, docs/specs/114-the-platform-speaks-the-domain-model-5-0/spec.md]

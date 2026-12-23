@@ -11,6 +11,7 @@ Public API:
   load_dir(app_dir) -> Model                                 strict: an unparseable file raises ModelError; NotMigrated for 4.x files
   load_remote(system, read) -> Model                         lenient: `read(path) -> dict | None`, None = absent
   type_lang(shape) / shape_for(type, lang) / TYPE_LANGS      the 4.x shape id <-> the 5.0 component type and lang
+  NOT_MIGRATED / NotMigrated                                 a 4.x repo; LAST_5X_TAG, GUIDE_4X, FROM_4X, FROM_4X_HINT: the way out of 4.x (6.0 has no migration)
   pin_path(env, component) / pin_of(doc) / read_pin(...) / write_pin(...)
 """
 from __future__ import annotations
@@ -34,6 +35,10 @@ SCHEMA = 2
 DEFAULT_SCHEDULE = "0 3 * * *"
 DEFAULT_RETENTION = "30d"
 NOT_MIGRATED = "not migrated to 5.0: run `cplat platform update --migrate`"
+LAST_5X_TAG = "v5.42.2"
+GUIDE_4X = "https://github.com/ika100/sdlc-foundry/blob/main/docs/migrating-from-4x.md"
+FROM_4X = f"6.0 cannot update a 4.x repo: move it to the last 5.x release ({LAST_5X_TAG}) first, as {GUIDE_4X} describes"
+FROM_4X_HINT = f"CPLAT_REF={LAST_5X_TAG} cplat platform update --migrate, merge its PR, then cplat platform update --migrate"
 
 _UNSET = object()
 Pins = Callable[[str, str], "str | None"]
