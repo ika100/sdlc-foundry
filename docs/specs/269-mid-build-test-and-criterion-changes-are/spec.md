@@ -75,6 +75,7 @@ Counting and what stays.
 - **A9** A rejected item's task is rebuilt once; the rebuild and its second verification count toward the unit's existing budget (other option: a separate allowance; affects AC-269.9).
 - **A10** An attended `/component:build` session without a ship collects the same items and asks the person once when the build ends; `--approve` stays available there at any time (other option: attended builds keep asking per test as today; affects AC-269.1, AC-269.7).
 - **A11** A path-rename change is counted under `paths renamed on main` and needs no approval; it is listed in the PR only (other option: count it as a `main-moved` correction; affects AC-269.5, AC-269.10).
+- Decided by the user (2026-12-23, stop of spec-269.1): Frozen tests read st['escalated']['cause'] but the state has escalated as a string and cause as st['cause'] (design.md says escalate changes nothing else). How does the build go on? Answer: "The person approved correcting both lines to st['cause'] (2026-12-23): done, recorded with spec test-diff --approve and committed. test_269_land.py passes (9). Mark t6 done and go on with t7; the other failures in test_269_task_done.py belong to t7."
 
 ## Notes for the architect
 
@@ -96,3 +97,4 @@ None.
 - 2026-12-22 priority P1 proposed: P1: normal bug or feature
 - 2026-12-22 approved
 - 2026-12-23 building
+- 2026-12-23 answer to the stop of spec-269.1 approved by the user: "The person approved correcting both lines to st['cause'] (2026-12-23): done, recorded with spec test-diff --approve and committed. test_269_land.py passes (9). Mark t6 done and go on with t7; the other failures in test_269_task_done.py belong to t7."
