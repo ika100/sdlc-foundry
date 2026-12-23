@@ -1,7 +1,7 @@
 ---
 spec_id: 273-the-local-web-console-is-removed
 title: The local web console is removed
-status: building
+status: done
 priority: P1
 shape: platform
 tracks: [1556]
@@ -78,3 +78,4 @@ None.
 - 2026-12-23 building
 - 2026-12-23 answer to the stop of spec-273.1 approved by the user: "Neither: the person approved making the test's Stop a BaseException (2026-12-23). Done, recorded with spec test-diff --approve and committed; the 6 AC-273.1 tests pass. Mark t1 done and go on."
 - 2026-12-23 answer to the stop of spec-273.1 approved by the user: "no, keep _main unchanged"
+- 2026-12-23 done
