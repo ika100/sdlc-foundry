@@ -8,6 +8,7 @@ import dispatch_claims
 import dispatch_state as ds
 from core import PlatformError
 from dispatch_world import git, world  # noqa: F401  (fixture)
+from waiting import with_prelude
 
 SLUG = "acme/shop-api"
 BRANCH = "feature/007-price-alerts"
@@ -65,7 +66,7 @@ def test_a_second_answer_goes_on_top_of_the_first(env):
 def test_a_push_failure_records_nothing(env):
     stopped(env)
     hook = env.bare / "hooks" / "pre-receive"
-    hook.write_text("#!/bin/sh\necho no >&2\nexit 1\n")
+    hook.write_text(with_prelude("#!/bin/sh\necho no >&2\nexit 1\n"))
     hook.chmod(0o755)
     before = git(env.bare, "rev-parse", BRANCH)
     with pytest.raises(PlatformError, match=f"the answer could not be pushed to {BRANCH}"):

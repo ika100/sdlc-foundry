@@ -7,6 +7,7 @@ import pytest
 
 import dispatch_build_claim as bc
 import dispatch_checkpoint
+from waiting import with_prelude
 
 FAKE = '''#!{py}
 import json, os, pathlib, subprocess, sys
@@ -51,7 +52,7 @@ def world(tmp_path, monkeypatch):
     sh(seed, "commit", "-q", "-m", "init")
     sh(seed, "push", "-q", "origin", "HEAD:refs/heads/main")
     exe = tmp_path / "fake-headless"
-    exe.write_text(FAKE.format(py=sys.executable))
+    exe.write_text(with_prelude(FAKE.format(py=sys.executable)))
     exe.chmod(0o755)
     monkeypatch.setenv("CPLAT_DISPATCH_HEADLESS", str(exe))
     monkeypatch.setenv("FAKE_ARGV", str(tmp_path / "argv.json"))
