@@ -298,6 +298,14 @@ def builder(step: str, *args: Path | str) -> tuple[int, str, str]:
     return p.returncode, p.stdout, p.stderr
 
 
+def tail_of(path: Path, n: int = 25) -> str:
+    """The last lines of a builder log (update.out), so that the cause shows in CI and not only the one-line summary."""
+    try:
+        return "\n".join(path.read_text().splitlines()[-n:])
+    except OSError:
+        return ""
+
+
 def last_line(out: str, err: str, code: int) -> str:
     lines = [ln for ln in (err + "\n" + out).splitlines() if ln.strip()]
     return lines[-1].strip() if lines else f"exit {code}"
@@ -319,6 +327,9 @@ def section(tag: str, work: Path, repo: Path) -> int:
     code, out, err = builder("update", d)
     if code != 0:
         print(f"ERROR: candidate does not render: {last_line(out, err, code)}")
+        for name in ("migrate-1.out", "update.out"):
+            if tail := tail_of(d / name):
+                print(f"--- tail of {name}\n{tail}")
         return 2
     try:
         return compare(before, d / "upg-gitops", tag, repo)
