@@ -82,10 +82,32 @@ def drive(repo: Path, command: str, specs: list[str], prompt: str, make_cmd: Cal
         state.update(result=result, code=code, sessions=sessions)
         return h.finish(repo, log, result, code)
 
+    def land_replan_first(spec: str) -> str | None:
+        """#1651: a pending land re-plan (spec 266) runs in code before a unit is picked; the reopened units follow.
+        Returns the stop line when it stopped for a person."""
+        import land_replan
+        try:
+            st = ship.load_state(repo)
+        except PlatformError:
+            return None
+        if not st or st.get("phase") != "build" or (st.get(land_replan.KEY) or {}).get("state") != "pending":
+            return None
+        try:
+            code, lines = land_replan.start(repo, spec)
+        except PlatformError as e:
+            ship.escalate(repo, f"the land re-plan could not start: {e}", "decision")
+            return f"needs you: the land re-plan could not start: {e}"
+        for ln in lines:
+            print(ln, flush=True)
+        return f"needs you: {lines[-1]}" if code else None
+
     for spec in specs:
         units.prepare(repo, kind, spec)
         units.resume(repo)
         while True:
+            if stopped := land_replan_first(spec):
+                state["cause"] = "decision"
+                return end(stopped, h.EXIT_STOPPED)
             change = units.reschedule(repo, kind, spec)
             if change and "error" in change:
                 reason = f"plan.md does not check after a change: {change['error']}"

@@ -153,3 +153,20 @@ def test_the_stop_and_the_reopening_are_decided_from_the_state():
     assert reopened["phase"] == "build" and reopened["land_replan"] == {"count": 0, "state": "pending", "pr": PR_URL,
                                                                         "paths": ["a.py"]}
     assert stopped["phase"] == "land"
+
+
+# ---------------- a path main renamed (#1651) ----------------
+
+def test_a_path_main_renamed_is_looked_up_under_its_old_name(world, capsys):
+    planned(world)
+    feature_commit(world, {"f.txt": FEATURE_F}, "chore: edit")           # no task id: only the plan's `files` can own it
+    git(world.other, "pull", "-q", "--ff-only", "origin", "main")
+    (world.other / "moved").mkdir()
+    git(world.other, "mv", "f.txt", "moved/f.txt")
+    (world.other / "moved/f.txt").write_text(MAIN_F)
+    git(world.other, "add", "-A")
+    git(world.other, "commit", "-qm", "main renames f.txt and edits it")
+    git(world.other, "push", "-q", "origin", "main")
+    rc, out, err = started(world, capsys, ("moved/f.txt",))
+    assert rc == 0, out + err
+    assert "REOPENED t1: moved/f.txt" in out
