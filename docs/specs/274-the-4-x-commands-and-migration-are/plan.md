@@ -31,6 +31,7 @@ tasks:
     covers: [AC-274.3, AC-274.4, AC-274.6, AC-274.7, AC-274.8]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t4
     title: The platform, api and component prompts and their versions
     files: [plugins/platform/commands/update.md, plugins/platform/commands/fleet.md, plugins/platform/commands/doctor.md, plugins/platform/README.md, plugins/platform/.claude-plugin/plugin.json, plugins/api/commands/list.md, plugins/api/.claude-plugin/plugin.json, plugins/component/commands/add.md, plugins/component/.claude-plugin/plugin.json, .claude-plugin/marketplace.json]
