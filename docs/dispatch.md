@@ -234,19 +234,7 @@ A container works like any host. With mode `plan`, one unit runs until the first
 
 ## Filler work
 
-Unused plan is spent on work that can wait. The filler window opens in the last 24 hours before the
-weekly reset, when no limit holds and no regular candidate is ready. Filler starts show `(filler)`. In this order:
-
-1. **Filler-only candidates**, in priority order: the ones that match `budget.plan.filler_only` (by default P2 specs and `enhancement`
-   issues). Outside the filler window they are held as `held: filler only`.
-2. **`budget.plan.filler_tasks`**: each named command runs once per weekly window, in its own worktree. Use it for the benchmark, the
-   mutation run or a journey; the commands differ per machine, so the list is empty by default.
-3. **Retro drafts**, with `filler_drafts: true`: one run per proposal of the latest weekly retro issue that no spec or open pull request
-   answers yet, at most 3 per weekly window, one at a time. Each opens a pull request with a draft spec that tracks the retro issue.
-   The pull request stays open for you: the dispatcher never approves or lands it, even with `gates.approve_specs: self`.
-
-`cplat dispatch budget --today N` raises the limit for today only (N above the current limit). It is local state, no file changes, and it ends at
-midnight. `cplat dispatch budget --reset-today` takes it back; `cplat dispatch budget` prints the limit of the day ([ADR-119](adr/README.md)).
+Unused plan is spent on work that can wait, in the last 24 hours before the weekly reset. [Filler work](dispatch-filler.md) lists what runs then and how `cplat dispatch budget --today N` raises the day's limit.
 
 ## GitHub App for units
 
@@ -282,38 +270,7 @@ An item is `#<N>` or `issue-<N>` (the issue), or `spec-<N>`, a zero-padded numbe
 
 ## Remote slots
 
-A slot does not have to be on the dispatcher's machine. A plain script on another machine can ask for an item, build it and send the result back. The dispatcher sends nothing: you carry two small JSON files, the claim and the outcome, by whatever means you have (a shared folder, `scp`, a queue). Both documents are public: [Public JSON outputs](JSON-OUTPUTS.md) lists their fields.
-
-| Verb | Where it runs | What it does |
-|---|---|---|
-| `cplat dispatch claim [--lease MINUTES] [--admit CMD]` | the dispatcher's machine | runs one scheduling pass and prints one claim as JSON, or `{"schema": 1, "claim": null, "reason": …}` with exit 0 when nothing can start; the lease is 360 minutes by default (30 to 1440) |
-| `cplat dispatch build-claim <claim file> [--out FILE] [--workdir DIR] [--keep]` | any machine with `CLAUDE_CODE_OAUTH_TOKEN` (or `ANTHROPIC_API_KEY`) and `GH_TOKEN` (or `GITHUB_TOKEN`) | clones the repository, builds the item with `cplat headless`, pushes the branch and writes the outcome file; it needs no dispatcher state |
-| `cplat dispatch report-claim <outcome file>` | the dispatcher's machine | books the usage, stores the run records and carries out the outcome |
-
-The script in the middle is a loop:
-
-<!-- sample: manual: needs a second machine and a transport of your own -->
-```bash
-cplat dispatch claim --repo /srv/shop-api > claim.json
-grep -q '"claim": null' claim.json || {
-  scp claim.json slot:/tmp/claim.json
-  ssh slot cplat dispatch build-claim /tmp/claim.json --out /tmp/outcome.json
-  scp slot:/tmp/outcome.json outcome.json
-  cplat dispatch report-claim outcome.json --repo /srv/shop-api
-}
-```
-
-**Slots and leases.** A claim takes one of the `slots` of the policy, next to local units. Its lease runs out after the lease time, and there is no renewal. A lease that ran out frees the slot and counts as an unfinished end. `status` shows it as `lease expired`, and the day's total shows `usage unknown` for that unit. Starts are never held for it. The second loss in a row makes the item `stuck`.
-
-A report that arrives after the lease ran out exits 3: its usage is booked and its run records are stored, but no item changes. A report that was already booked exits 0 and books nothing.
-
-**Admission step.** Before an item is handed out, the dispatcher can ask a command of yours whether to hand it out (`--admit CMD`, else `CPLAT_DISPATCH_ADMIT`). The command reads a JSON request on stdin and prints `{"admit": true, "value": "…"}` or `{"admit": false, "reason": "…"}`. A decline does not count as an attempt: the item stays ready and the next one is tried. The `value` is copied into the claim, and the outcome must give it back, else the report is refused. The step may also replace the frozen title and body of an issue.
-
-Without a step, every item is approved. An issue's title and body are frozen when it is claimed, and the slot builds only from that text.
-
-**Progress.** A unit's progress is its branch on GitHub. The claim names the branch and the commit to go on from, so a fresh slot can replace one that was lost or stopped. A ship unit also keeps a checkpoint file on its branch, so no finished task runs twice. A person's answer to a stopped remote item goes into the spec or the issue with `cplat dispatch answer`, and the next claim carries it.
-
-**What stays on the dispatcher.** The slot never merges. When a build ends `ready-to-land`, the dispatcher lands the pull request under its own merge lock, which a slot on another machine could not share. Budget, usage limits, escalations, needs and notifications stay there too. A usage limit that ends a slot holds every start, and an escalated unit raises the same need as a local one.
+A slot does not have to be on the dispatcher's machine. A plain script on another machine can ask for an item with `cplat dispatch claim`, build it with `cplat dispatch build-claim` and send the result back with `cplat dispatch report-claim`. The slot never merges: the dispatcher lands the pull request under its own merge lock. [Remote slots](dispatch-remote.md) has the loop, the leases, the admission step and what stays on the dispatcher.
 
 ## Needs and notifications
 
