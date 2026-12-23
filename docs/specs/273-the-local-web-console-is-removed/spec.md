@@ -61,6 +61,7 @@ Records.
 - Decided by the user (2026-12-23, stop of spec-273.1): Or let cplat._main re-raise KeyboardInterrupt/stop exceptions from the notify loop? Answer: "no, keep _main unchanged"
 - Decided by the user (2026-12-23, stop of spec-273.2): Add "(replaces AC-122.x)" markers to the matching spec 273 criteria (AC-273.4 for the console criteria, AC-273.5 where it fits), or record a person-approved amendment of specs 122/124/137 (an `approved` changelog bullet)? Answer: "Recorded: specs 122, 124 and 137 have an approved changelog bullet each (the person approved spec 273 with A4 on 2026-12-23). All 23 struck criteria describe only the console. Committed. Go on with ship pr and land."
 - Decided by the user (2026-12-23, stop of spec-273.2): Should the skipped follow-ups from verification (strike the remaining spec 122 criteria; scope the test_130 platform major-bump skip to 2.0.0) be done in this PR? Answer: "no, not in this PR; name the follow-ups in the PR body"
+- Decided by the user (2026-12-23, stop of spec-273.3): Only the person can accept that 243-doctor-reports-secrets-that-are-set-but: AC-243.6 lose their last test: put the criterion ids back on their tests, or amend the spec in your own session? Answer: "The person struck AC-243.6 as replaced by AC-273.4 (2026-12-23); recorded in spec 243, committed and pushed. The CodeQL finding on cplat.py is fixed too (fixed text instead of argv). The approval check has no findings. docs/adr/README.md conflicts with main: the ADR index is generated, regenerate it. Land #1672."
 
 ## Notes for the architect
 
@@ -83,3 +84,4 @@ None.
 - 2026-12-23 done
 - 2026-12-23 answer to the stop of spec-273.2 approved by the user: "Recorded: specs 122, 124 and 137 have an approved changelog bullet each (the person approved spec 273 with A4 on 2026-12-23). All 23 struck criteria describe only the console. Committed. Go on with ship pr and land."
 - 2026-12-23 answer to the stop of spec-273.2 approved by the user: "no, not in this PR; name the follow-ups in the PR body"
+- 2026-12-23 answer to the stop of spec-273.3 approved by the user: "The person struck AC-243.6 as replaced by AC-273.4 (2026-12-23); recorded in spec 243, committed and pushed. The CodeQL finding on cplat.py is fixed too (fixed text instead of argv). The approval check has no findings. docs/adr/README.md conflicts with main: the ADR index is generated, regenerate it. Land #1672."
