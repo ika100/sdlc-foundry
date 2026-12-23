@@ -70,7 +70,7 @@ def test_the_exercised_set_follows_imports_inside_functions_ac_134_3():  # AC-13
 
 def test_modules_the_e2e_never_reaches_are_not_in_the_set_ac_134_3():  # AC-134.3
     got = scope().exercised(ROOT)
-    assert not {"retro", "retro_report", "platrelease", "platrelease_publish", "console", "fleet", "ui", "clusterrepo"} & got
+    assert not {"retro", "retro_report", "platrelease", "platrelease_publish", "console", "fleet", "ui"} & got   # clusterrepo: reached through clusterops since spec 247
 
 
 def test_the_set_is_computed_from_the_scripts_at_head_not_a_list_ac_134_3(tmp_path):  # AC-134.3
@@ -99,7 +99,7 @@ RUNS = ["templates/system/scripts/render.py", "templates/system/devbox.json", "t
         "templates/cluster-gitops/scripts/system_render.py", "templates/service-java/Dockerfile", "templates/web-nextjs/Dockerfile",
         "templates/service-python/Dockerfile.jinja", "tests/e2e/run.sh", "tests/e2e/cluster.sh", ".github/workflows/e2e.yml",
         "scripts/e2e-scope.py", "shapes.yml", "scripts/cplat/gitops.py", "scripts/cplat/ship.py", "scripts/cplat/cplat.py",
-        "scripts/cplat/failsum/core.py", "scripts/cplat/prices.json", "scripts/cplat/assets/render_v4.py"]
+        "scripts/cplat/failsum/core.py", "scripts/cplat/prices.json"]
 SKIPS = ["docs/CHANGELOG.md", "docs/guide.md", "README.md", "plugins/component/commands/ship.md", "scripts/cplat/retro.py",
          "scripts/cplat/platrelease.py", "scripts/cplat/retro_report.py", "scripts/release-check.py", "tests/cplat/test_x.py",
          "tests/e2e/upgrade.sh", ".github/workflows/ci.yml", ".github/workflows/e2e-upgrade.yml",

@@ -13,7 +13,7 @@ import yaml
 
 from broker_fixtures import (ALLOWED_INST, ALLOWED_TOP, BKEYS, BVARS, CHART, CRED_FILES, DEFAULT_RESOURCES, FILES, NACK, NATS_IMAGES, P, RETRY, SIZING, bdir, bdoc, cplan,
                              broker, bsys, contract, events, expected_account, expected_consumer, expected_external_secret,
-                             expected_kustomization, expected_nack_application, expected_plan, expected_server, expected_stream,
+                             expected_kustomization, expected_plan, expected_server, expected_stream,
                              ext_comp, lib_comp, shape, tree_digest, upper, wide)
 from cache_fixtures import cache
 from resources_fixtures import (APP, ENVS, addon_names, comp, db, env_list, fails, ok, platform_render_module, render, render5, render_50,
@@ -1038,9 +1038,9 @@ def test_no_floating_tag_is_rendered_ac_119_20(tmp_path, version):  # AC-119.20
     assert image["repository"] == "nats"
 
 
-def test_the_nack_application_pins_the_chart_exactly_ac_119_20(tmp_path):  # AC-119.20
-    app = y(ok(tmp_path, bsys()), "operators/apps/nack.yaml")
-    assert app["spec"]["source"]["targetRevision"] == "0.35.0" and not app["spec"]["source"]["helm"].get("valuesObject")
+def test_the_nack_chart_is_pinned_exactly_ac_119_20():  # AC-119.20 (spec 247: the cluster repo renders the application)
+    op = platform_render_module("render_119_nack").OPERATORS["nack"]
+    assert op["chart_version"] == "0.35.0" and not op.get("values")
 
 
 # ---------------- AC-119.21: the official chart and declared objects ----------------
@@ -1083,27 +1083,23 @@ def test_every_broker_object_carries_the_name_label_ac_119_21(tmp_path):  # AC-1
 
 # ---------------- AC-119.22 / .23: the NACK controller (render half) ----------------
 
-def owner(doc, *envs):
-    for e in envs:
-        doc["environments"][e]["operators"] = "owner"
-    return doc
+def nack_envs(tmp_path, doc) -> list[str]:
+    """The environments that need NACK or the CloudNativePG operator (spec 247: `operator_needs` names them, the system renders none)."""
+    r = platform_render_module("render_119_needs")
+    needs = r.operator_needs(r.load_system(write_system(tmp_path, doc)))
+    return sorted(f"{e}:{op}" for e, ops in needs.items() for op in ops & {"nack", "cloudnative-pg"})
 
 
-def apps_of(g) -> list[str]:
-    return sorted(k.rsplit("/", 1)[-1] for k in g if k.startswith("operators/apps/"))
-
-
-def test_an_in_cluster_broker_installs_nack_as_one_application_per_cluster_ac_119_22(tmp_path):  # AC-119.22
-    g = ok(tmp_path, bsys())
-    assert apps_of(g) == ["nack.yaml"] and "operators/root.yaml" in g
-    assert y(g, "operators/apps/nack.yaml") == expected_nack_application()
-    assert shape(y(g, "operators/apps/nack.yaml")) == shape(expected_nack_application())
+def test_an_in_cluster_broker_needs_nack_in_every_environment_ac_119_22(tmp_path):  # AC-119.22
+    g = ok(tmp_path / "render", bsys())
+    assert not [k for k in g if k.startswith("operators/")] and not (tmp_path / "render" / "operators").exists()
+    assert nack_envs(tmp_path / "needs", bsys()) == sorted(f"{e}:nack" for e in ENVS)
 
 
 def test_nack_comes_next_to_the_other_operators_ac_119_22(tmp_path):  # AC-119.22
     comps = {"api": comp("api", ["d"], provides=["orders"]), "web": comp("web", consumes=["orders"])}
-    assert apps_of(ok(tmp_path / "a", bsys({"bus": broker(), "d": db()}, comps))) == ["cloudnative-pg.yaml", "nack.yaml"]
-    assert apps_of(ok(tmp_path / "b", system({"d": db()}, {"api": comp("api", ["d"])}))) == ["cloudnative-pg.yaml"]
+    assert nack_envs(tmp_path / "a", bsys({"bus": broker(), "d": db()}, comps)) == sorted(f"{e}:{op}" for e in ENVS for op in ("cloudnative-pg", "nack"))
+    assert nack_envs(tmp_path / "b", system({"d": db()}, {"api": comp("api", ["d"])})) == sorted(f"{e}:cloudnative-pg" for e in ENVS)
 
 
 def test_the_cluster_repo_copy_of_the_renderer_knows_nack_ac_119_22(tmp_path):  # AC-119.22
@@ -1113,45 +1109,34 @@ def test_the_cluster_repo_copy_of_the_renderer_knows_nack_ac_119_22(tmp_path):  
         assert '"nack"' in text and re.search(r"\bstreams\.jetstream\.nats\.io\b", text), path  # a CRD name, matched as a word
 
 
-def test_a_cluster_with_only_external_brokers_gets_no_nack_ac_119_22(tmp_path):  # AC-119.22
-    g = ok(tmp_path, bsys({"bus": broker(external=True)}))
-    assert not [k for k in g if k.startswith("operators/")]
+def test_a_cluster_with_only_external_brokers_needs_no_nack_ac_119_22(tmp_path):  # AC-119.22
+    assert nack_envs(tmp_path, bsys({"bus": broker(external=True)})) == []
 
 
 def test_one_in_cluster_environment_is_enough_for_nack_ac_119_22(tmp_path):  # AC-119.22
-    g = ok(tmp_path, bsys({"bus": broker(instances={"dev": {"external": True}, "staging": {"external": True}})}))
-    assert apps_of(g) == ["nack.yaml"]
+    assert nack_envs(tmp_path, bsys({"bus": broker(instances={"dev": {"external": True}, "staging": {"external": True}})})) == ["prod:nack"]
 
 
-def test_an_unused_broker_installs_no_nack_ac_119_22(tmp_path):  # AC-119.22
-    assert not [k for k in ok(tmp_path, bsys(comps={"api": comp("api")}, apis={})) if k.startswith("operators/")]
+def test_an_unused_broker_needs_no_nack_ac_119_22(tmp_path):  # AC-119.22
+    assert nack_envs(tmp_path, bsys(comps={"api": comp("api")}, apis={})) == []
 
 
-def test_operators_owner_in_every_broker_environment_installs_nothing_ac_119_23(tmp_path):  # AC-119.23
-    g = ok(tmp_path, owner(bsys(), *ENVS))
+def test_every_broker_environment_renders_the_broker_and_the_system_installs_no_operator_ac_119_23(tmp_path):  # AC-119.23 (spec 247: every environment renders as an owner environment)
+    g = ok(tmp_path, bsys())
     assert not [k for k in g if k.startswith("operators/")]
-    assert [k for k in g if k.startswith(bdir("dev"))], "the broker itself is still rendered"
-
-
-def test_nack_stays_while_another_environment_still_needs_it_ac_119_23(tmp_path):  # AC-119.23
-    assert apps_of(ok(tmp_path, owner(bsys(), "dev"))) == ["nack.yaml"]
-
-
-def test_owner_managed_environments_render_the_same_broker_ac_119_23(tmp_path):  # AC-119.23
-    plain = ok(tmp_path / "a", bsys())
-    owned = ok(tmp_path / "b", owner(bsys(), "dev"))
-    assert {k: v for k, v in plain.items() if k.startswith(bdir("dev"))} == {k: v for k, v in owned.items() if k.startswith(bdir("dev"))}
+    assert [k for k in g if k.startswith(bdir("dev"))] and [k for k in g if k.startswith(bdir("prod"))]
 
 
 # ---------------- AC-119.24: additive, nothing else changes ----------------
 
 # digests of the trees the 5.x renderer wrote before spec 119 (full tree, sha256 of sorted path and content)
-BEFORE_119 = {"full5": ("7e06ba39ba0eb6bc2020a6edb3a5107eacaaa2349c0c71879d9d10318b2e60c6", 79),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 182: the log tailer adds 12 files; spec 128: a generated component secret gets a credentials Job; #341: create.py is a literal block with the allowlist pragma
-              "rich5": ("5f611e9176b850e8b46b82067faf016907131dec73cf2ad0542cf66e180f584d", 79),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 182: the log tailer adds 12 files; spec 128: a generated component secret gets a credentials Job; #341: create.py is a literal block with the allowlist pragma
-              "db-bucket": ("4daa5f7c13e8f8dfad34699c902c6534070ef6dceadb4c0fc04cd3e311f6bf49", 56),   # #1004: the webhook wait covers a slow operator install; #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 128: the credentials Job replaces the bucket's generators and ExternalSecret; #341: create.py is a literal block with the allowlist pragma; the bucket adopts an existing bucket (adoptExisting)
-              "cache": ("01d143584f4369d6c537dfcb71c366d9fa4e96d3245e9fe0b0bfea4c48a6144f", 49),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 128: the credentials Job replaces the generator files; #341: create.py is a literal block with the allowlist pragma
+# spec 247: the digests of the 6.0 trees: no operators/ folder, no SeaweedFS webhook wait, no plugin wait Job (every environment renders as an owner environment)
+BEFORE_119 = {"full5": ("b77c2f5ddbe26cae57204fa27ef67fa59ab11b55fb8ba514f0cee6aeabc1ee35", 77),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 182: the log tailer adds 12 files; spec 128: a generated component secret gets a credentials Job; #341: create.py is a literal block with the allowlist pragma
+              "rich5": ("d92b1575374268ff132817c4c224f06e14ccfc4eb074d64725485b3675fb2c36", 77),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 182: the log tailer adds 12 files; spec 128: a generated component secret gets a credentials Job; #341: create.py is a literal block with the allowlist pragma
+              "db-bucket": ("75b207091e5ac3f924f755e03f9325654873cb4ecdbe6e12ef957d145f8fd3a6", 53),   # #1004: the webhook wait covers a slow operator install; #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 128: the credentials Job replaces the bucket's generators and ExternalSecret; #341: create.py is a literal block with the allowlist pragma; the bucket adopts an existing bucket (adoptExisting)
+              "cache": ("40248fe8acec09c90a7609e3a3388d46536a79e690a1dfea89cfde8b57bf7003", 47),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 128: the credentials Job replaces the generator files; #341: create.py is a literal block with the allowlist pragma
               "events": ("9fe3842825e291f58f1e33aac03f53edf98df7c9053eefbeae7882d3ad3f57e4", 26),
-              "events-multi": ("5c3760d0c1cd68d015d0b2584588d443fb2131141877d0eae90eb2ccc4e0f7cc", 70)}   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; #341: create.py is a literal block with the allowlist pragma
+              "events-multi": ("22bcccf0150719c59f3f5931c96b6ed1913847d5545f20400acfa2aed10b3c8b", 68)}   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; #341: create.py is a literal block with the allowlist pragma
 
 
 def _before_docs():

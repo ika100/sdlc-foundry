@@ -103,6 +103,9 @@ def test_system_new_adds_one_line_over_every_repo_and_the_compose_step(tmp_path,
     monkeypatch.setattr(newapp.compose, "main", compose_main)
     monkeypatch.setattr(newapp.core, "has_gh", lambda: True)
     monkeypatch.setattr(newapp, "_remote_exists", lambda slug: False)
+    monkeypatch.setattr(newapp.clusterops, "cluster_repos", lambda org: [])
+    monkeypatch.setattr(newapp.clusterops, "needs", lambda app_dir: {})
+    monkeypatch.setattr(newapp.clusterrepo, "create", lambda *a, **k: core.Report(title="x"))
     monkeypatch.setattr(newapp, "_published", lambda slug: False)
     monkeypatch.setattr(newapp.newsvc, "has_org_secret", lambda slug: True)
     assert newapp.main([str(manifest), "--org", "acme", "--dir", str(tmp_path / "out")]) == 0

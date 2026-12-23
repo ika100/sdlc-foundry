@@ -12,7 +12,9 @@ import os
 import sys
 from pathlib import Path
 
+import alertdeliver
 import alertissues
+import alertnotify
 import alertsources
 import autoissue
 import tokens
@@ -72,6 +74,34 @@ def _failing_alert(app: str, failures: int, reason: str, gitops_repo: str) -> Al
                  source="rule", query="", series=[])
 
 
+def _notify(name: str, app_dir: Path, result: alertissues.Result, state: dict | None, new_notify: dict[str, dict],
+            lines: list[str], *, gitops_repo: str, repo_dir: Path, dry_run: bool, announce: bool) -> tuple[bool, bool]:
+    """Spec 257: send the messages of this application's issue actions. (red, the old-workflow line was printed)."""
+    prev = (((state or {}).get("notify") or {}).get(name) or {})
+    try:
+        targets = alertnotify.load_targets(app_dir)
+    except FileNotFoundError:
+        targets = {}
+    except ValueError as e:
+        lines.append(f"ERROR: notify: {autoissue.scrub(str(e))}")
+        return True, False
+    except Exception as e:  # noqa: BLE001  (an unreadable system.yaml is an error line, not a crash)
+        lines.append(f"ERROR: notify: cannot read system.yaml: {type(e).__name__}")
+        return True, False
+    try:
+        left = frozenset(alertnotify.notify_refs(repo_dir)[1]) if targets else frozenset()
+        out = alertdeliver.run(result.actions, app=name, targets=targets, state=prev if isinstance(prev, dict) else {},
+                               secrets=alertnotify.secrets_from_env(os.environ), gitops_repo=gitops_repo, now=autoissue.now(),
+                               dry_run=dry_run, left_out=left, announce_old_workflow=announce)
+    except Exception as e:  # noqa: BLE001  (delivery never stops the poll)
+        lines.append(f"ERROR: notify: unexpected failure: {type(e).__name__}")
+        return True, False
+    lines += out.lines
+    if state is not None and (out.state or prev):
+        new_notify[name] = out.state
+    return out.red, out.old_workflow
+
+
 def poll(repo_dir: Path, *, gitops_repo: str, state_file: Path, dry_run: bool, app: str | None = None,
          write_state: bool = True) -> tuple[int, list[str]]:
     repo_dir = Path(repo_dir)
@@ -86,6 +116,8 @@ def poll(repo_dir: Path, *, gitops_repo: str, state_file: Path, dry_run: bool, a
     state_loaded = False
     state_tried = False
     new_apps: dict[str, dict] = {}
+    new_notify: dict[str, dict] = {}
+    old_workflow_said = False
 
     for app_dir in dirs:
         name = app_dir.name
@@ -133,6 +165,10 @@ def poll(repo_dir: Path, *, gitops_repo: str, state_file: Path, dry_run: bool, a
                                        tr=alertissues.tracker(gitops_repo), now=autoissue.now(), dry_run=dry_run,
                                        resolve=not src_errors and state_loaded)
         lines += result.lines
+        notify_red, old_line = _notify(name, app_dir, result, state if state_loaded else None, new_notify, lines,
+                                       gitops_repo=gitops_repo, repo_dir=repo_dir, dry_run=dry_run, announce=not old_workflow_said)
+        old_workflow_said = old_workflow_said or old_line
+        red = red or notify_red
         lines += [f"ERROR: {e.endpoint}: {autoissue.scrub(e.reason)}" for e in src_errors]
         lines += [f"ERROR: {autoissue.scrub(e)}" for e in result.errors]
         if src_errors:
@@ -147,6 +183,9 @@ def poll(repo_dir: Path, *, gitops_repo: str, state_file: Path, dry_run: bool, a
 
     if new_apps and state_loaded and not dry_run and write_state:
         merged = {"version": STATE_VERSION, "apps": {**((state or {}).get("apps") or {}), **new_apps}}
+        notify = {k: v for k, v in {**((state or {}).get("notify") or {}), **new_notify}.items() if v}
+        if notify:
+            merged["notify"] = notify
         sf = Path(state_file)
         sf.parent.mkdir(parents=True, exist_ok=True)
         sf.write_text(json.dumps(merged, indent=2, sort_keys=True) + "\n")
@@ -181,6 +220,26 @@ def _summary(lines: list[str]) -> None:
         pass
 
 
+def notify_secrets(repo_dir: Path) -> int:
+    """`slot<n>=<NAME>` to $GITHUB_OUTPUT (else stdout), then a summary. Always 0."""
+    labels, left = alertnotify.notify_refs(repo_dir)
+    slots = [f"slot{n}={label}" for n, label in enumerate(labels, 1)]
+    out = os.environ.get("GITHUB_OUTPUT", "").strip()
+    try:
+        if out:
+            with open(out, "a", encoding="utf-8") as f:
+                f.write("".join(f"{s}\n" for s in slots))
+        else:
+            for s in slots:
+                print(s)
+    except OSError:
+        print("notify secrets: cannot write $GITHUB_OUTPUT")
+    print(f"notify secrets: {len(labels)}" + (f" ({', '.join(labels)})" if labels else ""))
+    for label in left:
+        print(f"notify secrets: {label} left out: at most {alertnotify.SLOTS} per repo")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="cplat alerts", description="firing alerts become issues (spec 092)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -190,8 +249,12 @@ def main(argv: list[str]) -> int:
     q.add_argument("--gitops-repo")
     q.add_argument("--state-file", default=DEFAULT_STATE)
     q.add_argument("--dry-run", action="store_true")
+    n = sub.add_parser("notify-secrets", help="name the notify secrets the poll step may receive (spec 257)")
+    n.add_argument("--repo-dir", default=".")
     ns = p.parse_args(argv)
     repo_dir = Path(ns.repo_dir)
+    if ns.cmd == "notify-secrets":
+        return notify_secrets(repo_dir)
     try:
         repo = _gitops_repo(repo_dir, ns.gitops_repo)
         if not repo:

@@ -5,8 +5,8 @@
 """Check the registered systems against this cluster repo (spec 125, `devbox run check`).
 
 For every system in cluster.yaml it reads the system repo's `main` (GH_TOKEN, Contents: read), works out the operators the system
-needs and fails, one line per gap, when cluster.yaml does not list them or when an environment would install operators itself.
-A different platform release only warns.
+needs (`operator_needs`, spec 247) and fails, one line per gap, when cluster.yaml does not list them or when the system repo still
+installs operators itself (operators/, environments.<env>.operators, a platform release below 6.0). A different platform release only warns.
 
 Usage: check.py [--urls [<cluster>]]
   --urls   print `<system> <host>` for every hostname the systems expose (used by `cluster-up`); never fails on an unreadable repo.
@@ -58,36 +58,33 @@ def clone(repo: str, dest: Path) -> str | None:
     return next((ln.strip() for ln in (p.stderr + p.stdout).splitlines() if ln.strip()), f"gh exited {p.returncode}")
 
 
-def needs(system: dict) -> dict[str, set[str]]:
-    """environment -> the operators the system needs there (design section 4, step 4)."""
-    services, cfg = system["services"], system["cfg"]
-    instances = sr.resource_instances(system)
+def needs(system: dict, metrics_server: dict[str, bool] | None = None) -> dict[str, set[str]]:
+    """environment -> the operators the system needs there: `operator_needs` (spec 247), with `metrics_server[env]` true when the
+    cluster that runs the environment lists metrics-server."""
+    flags = metrics_server or {}
     out: dict[str, set[str]] = {}
-    for env in sr.ENVS:
-        ops: set[str] = set()
-        for _, e, typ, external in instances:
-            if e != env:
-                continue
-            if external:
-                ops.add("external-secrets")
-            elif typ in sr.OPERATOR_OF_TYPE:
-                ops.add(sr.OPERATOR_OF_TYPE[typ])
-                if typ in ("bucket", "broker"):
-                    ops.add("external-secrets")
-            elif typ == "cache":
-                # a cache has no operator, but its password comes from External Secrets too
-                ops.add("external-secrets")
-        for svc in services:
-            if env in sr.envs_of(svc) and (svc.get("secretRefs") or sr.at(svc, env).get("secrets")):
-                ops.add("external-secrets")
-        if env in sr.policy_envs(services, cfg):
-            ops.add("kyverno")
-        if (cfg.get("autoscaling") or {}).get(env) == "keda":
-            ops.add("keda")
-        if sr.needs_lgtm(cfg, env):
-            ops.add("lgtm")
-        out[env] = ops
+    for flag in (False, True):
+        per_env = sr.operator_needs(system, flag)
+        out |= {env: per_env[env] for env in sr.ENVS if bool(flags.get(env)) == flag}
     return out
+
+
+def migrate_line(name: str, repo: str, root: Path, release: str | None) -> str | None:
+    """The first reason, on the raw files of `main`, why the system repo still installs its own operators (AC-247.2); None when none."""
+    line = f"{name} ({repo}): "
+    fix = f"run /platform:update --migrate in {repo}"
+    if (root / "operators").exists():
+        return f"{line}still installs operators itself (operators/ on main): {fix}"
+    apps = root / "applications"
+    for f in sorted(apps.glob("*/system.yaml")) if apps.is_dir() else []:
+        envs = read_yaml(f).get("environments")
+        for env in sr.ENVS:
+            if isinstance(envs, dict) and isinstance(envs.get(env), dict) and "operators" in envs[env]:
+                return f"{line}still installs operators itself (environments.{env}.operators on main): {fix}"
+    major = version_tuple(release_of(root))
+    if major and major[0] < 6:
+        return f"{line}on platform {release_of(root)}, below 6.0: {fix}"
+    return None
 
 
 def version_tuple(value: str | None) -> tuple[int, ...] | None:
@@ -132,6 +129,8 @@ def check_system(name: str, repo: str, root: Path, cluster_ops: list[str], relea
     apps = root / "applications"
     if not (apps / name / "system.yaml").is_file():
         err(f"{name}: {repo} has no applications/{name}/system.yaml on main")
+    elif (migrate := migrate_line(name, repo, root, release)) is not None:
+        err(migrate)
     else:
         loaded = []
         for d in sorted(p for p in apps.iterdir() if (p / "system.yaml").is_file()):
@@ -144,10 +143,8 @@ def check_system(name: str, repo: str, root: Path, cluster_ops: list[str], relea
                 break
         for system in loaded:
             s = system["system"]
-            per_env = needs(system)
+            per_env = needs(system, {e: "metrics-server" in (ops_of[on_cluster[e]] if clusters else cluster_ops) for e in sr.ENVS})
             for env in sr.ENVS:
-                if system["cfg"]["operators"].get(env) != "owner":
-                    err(f"{s} ({env}): would install operators itself: set environments.{env}.operators: owner in {repo}")
                 for op in sorted(per_env[env]):
                     wanted.add(op)
                     where = on_cluster[env] if clusters else (all_clusters[0]["name"] if all_clusters else None)
@@ -339,7 +336,10 @@ def main() -> int:
     try:
         for i, (name, repo) in enumerate(c["systems"].items()):
             dest = tmp / str(i)
-            failure = clone(repo, dest)
+            if not flags and os.environ.get("GITHUB_ACTIONS") == "true" and not os.environ.get("GH_TOKEN"):
+                failure = "no token reached the check (GH_TOKEN is empty)"
+            else:
+                failure = clone(repo, dest)
             if flags:
                 if failure:
                     print(f"WARNING: {name}: cannot read {repo}", file=sys.stderr)
@@ -348,8 +348,9 @@ def main() -> int:
                         print(line)
                 continue
             if failure:
-                print(f"ERROR: {name}: cannot read {repo} (main): {failure}; the check needs a token with Contents: read on it "
-                      f"(CI: the SYSTEMS_TOKEN secret; locally: gh auth login)")
+                holder = f"{render.answers().get('github_org') or repo.split('/')[0]}/{os.environ.get('GITHUB_REPOSITORY', '').split('/')[-1] or 'cluster'}"
+                print(f"ERROR: {name}: cannot read {repo} (main): {failure}; fix: gh secret set SYSTEMS_TOKEN -R {holder} "
+                      f"with a fine-grained token that has Contents: read on the system repos")
                 problems += 1
                 if not rejected and os.environ.get("GITHUB_ACTIONS") == "true" and ("HTTP 401" in failure or "Bad credentials" in failure):
                     rejected = True   # spec 235: name the secret once per run

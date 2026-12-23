@@ -4,7 +4,7 @@
 Contract: docs/specs/248-.../design.md ("Decisions" 3 and 13). History is the specs, the ADRs, the changelog and the changelog
 fragments, the e2e notes and the old plans: they are not searched. A line may name `gitops-app` when it is about the repo topic, the
 Kubernetes label `app.kubernetes.io/managed-by`, or the former id and the former template path (`formerly`, detection of
-`templates/gitops-app`); the 4.x reference renderer `scripts/cplat/assets/render_v4.py` is a frozen copy."""
+`templates/gitops-app`)."""
 import re
 from pathlib import Path
 
@@ -14,7 +14,7 @@ from changelog_support import changelog_entry
 from support_248 import GUIDE, ROOT
 
 FORMER_PATH = "templates/gitops-app"
-FROZEN = {"scripts/cplat/assets/render_v4.py"}
+FROZEN: set[str] = set()
 SKIP_DIRS = {".git", "node_modules", "dist", "__pycache__", ".venv", ".astro"}
 TEXT = {".md", ".mdx", ".yml", ".yaml", ".json", ".py", ".sh", ".jinja", ".mjs", ".toml", ".svg", ".txt", ""}
 HISTORY = ("docs/CHANGELOG.md", "docs/backlog.md", "docs/adr", "docs/specs", "docs/changelog.d", "docs/e2e", "docs/plan", "docs/spikes")

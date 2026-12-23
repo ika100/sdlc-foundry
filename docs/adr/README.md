@@ -160,6 +160,7 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [159](159-rollback-pins-from-environment-history.md) | A rollback is a pin PR to a version the environment's own pin history shows, gated like a promotion, never a git revert |
 | [160](160-every-component-belongs-to-one-system.md) | Every component belongs to exactly one system, recorded in .platform-app.yml; a system repo holds one system; the system repo's template and shape are called system |
 | [161](161-workload-kind-from-keys.md) | A component's workload kind follows from its keys (schedule makes a CronJob), never from a type |
+| [162](162-cluster-repo-owns-operators.md) | From 6.0 the cluster repo is the single owner of a cluster's operators; a system repo installs none |
 | [163](163-headless-sessions-stream-json.md) | Headless claude sessions run with --output-format stream-json --verbose; cplat renders the result event back to today's text log and reads rate-limit events on the side |
 | [164](164-docs-site-structure-checked-from-the-config.md) | The docs site's sidebar, redirects and run figures are checked in CI: every page in one sidebar group, every published URL kept or redirected, run figures generated from the performance record |
 | [165](165-public-json-outputs.md) | Six cplat --json outputs are public; docs/JSON-OUTPUTS.md is their schema, checked against the outputs and against the latest release's page |
@@ -167,4 +168,5 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [168](168-main-reuses-the-pr-image.md) | main publishes the image a same-repo PR run built and tested when the trees match and the PR touched no workflow, Dockerfile or .trivyignore.yaml |
 | [169](169-caller-holds.md) | Any caller holds a dispatcher item with cplat dispatch hold; the hold is steering state that cplat needs reads as kind hold, notified through the dispatcher's notify state and routed like stuck unless notify.yaml sets hold |
 | [170](170-remote-slots-pull-model.md) | Remote slots pull dispatcher units through two schema'd JSON documents (claim, outcome); progress travels on the unit branch with a committed ship checkpoint that the next build removes |
-| [171](171-console-removed-no-server-no-ui.md) | sdlc-foundry ships no server and no UI: the local console is removed in 6.0, the notifier is cplat notify, and a UI belongs to a separate project over the public JSON outputs (spec 263) |
+| [171](171-alert-notify-secrets-by-named-slots.md) | Alert notifications are sent by the alert poll; their secrets reach the poll step only by name, through fixed slots filled from system.yaml |
+| [172](172-console-removed-no-server-no-ui.md) | sdlc-foundry ships no server and no UI: the local console is removed in 6.0, the notifier is cplat notify, and a UI belongs to a separate project over the public JSON outputs (spec 263) |

@@ -1,6 +1,6 @@
 # ADR-054: The 5.0 interface: system.yaml checked by the renderer, noun plugins with tombstones, and a migration that proves itself
 
-**Status:** Accepted (2026-10-26)
+**Status:** Accepted (2026-10-26); the removal promised in decision 3 and in the Consequences was done in 6.0 (2026-12-23, spec 274)
 **Builds on:** [ADR-053](053-domain-model.md) (the domain model and the two steps), [ADR-014](014-gitops-app-composition-spec.md) (composition), [ADR-017](017-gitops-owns-manifests.md) (the gitops-app owns manifests), [ADR-020](020-addons-contract.md) (addons), spec 096 (fleet updates)
 
 ## Context
@@ -24,3 +24,11 @@ ADR-053 decided that 5.0 replaces `app.yaml` and `services.yaml` with one `syste
 - Users of 4.x names get a pointer instead of an error for one major version; the marketplace drops the empty plugins in 6.0.
 - Future breaking changes to the gitops-app files can follow the same pattern: freeze the old renderer, convert, compare, merge only on proof.
 - The frozen renderer is code the platform keeps without running it in production; it is removed together with the 4.x migration in 6.0.
+
+## 6.0 (spec 274, 2026-12-23)
+
+The promised removal is done and the promise is kept. The 27 tombstone commands, the `app` and `gitops` plugins, the 4.x names of `cplat`, the frozen renderer (`render_v4.py`) and the 4.x migration (`migrate5.py`, `--migrate` as a 4.x conversion) are gone. `shared` and `svc` stay with their agents, hooks and launcher and have no commands.
+
+- **A major's update migrates only from the previous major.** A repo two majors behind first steps through the last release of each major in between, with `CPLAT_REF=<tag>`: a 4.x repo runs `CPLAT_REF=v5.42.2 cplat platform update --migrate`, merges, and then runs `cplat platform update --migrate` with 6.0. `cplat platform update` refuses a 4.x repo with one line that names this path ([guide](../migrating-from-4x.md)).
+- **Decision 3 still governs later renames.** The tombstone mechanism (the checks and the rule that a plugin holding only tombstones leaves the marketplace in the next major) stays; only its 5.0 instances are deleted.
+- Decisions 1, 2 and 4 are unchanged, except that the proof of decision 4 now belongs to the migration of the major in question (spec 247 for 6.0), not to the 4.x one.

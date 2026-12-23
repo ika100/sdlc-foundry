@@ -10,18 +10,18 @@
 # pod that carries the component's own variables writes, reads, lists and deletes objects, overwrites an object (versions), reads
 # again after the store's pods restarted, and shows that dev's keys are refused by staging's endpoint (AC-116.5 to AC-116.8,
 # AC-116.14). A third, external bucket (ext-files) proves its ExternalSecret creates no partial Secret while the store entry
-# lacks `secretAccessKey` (AC-116.18). The operator comes from operators/apps/seaweedfs.yaml (AC-116.19).
+# lacks `secretAccessKey` (AC-116.18). The operator is installed by local-cluster.sh (WITH_SEAWEEDFS=1, AC-116.19).
 # At the end it backs the system up (AC-117.24): a bucket `backups` is the target of the database's and the environment's backup, a
 # row A, the time T and a row B go into postgres, which is restored to T and switched to (a component reads A and not B); a file on
 # the volume of the external component e2e-files and an object in the bucket files are written, an environment backup is taken, both
 # are deleted, and `system restore --replace` brings both back unchanged while the database cluster keeps its UID.
 # Two caches (spec 118) follow the external bucket: sessions (persistence in dev) and ratelimit (64Mi), both used by e2e-web. The steps prove
 # NOAUTH/WRONGPASS/PONG, maxmemory and eviction, SET and GET through SESSIONS_REDIS_URL from a probe pod, persistence across a pod
-# delete, a password that survives restart and a second credentials Job run, only ClusterIP, no operator (operators/ unchanged), doctor without a cache row,
+# delete, a password that survives restart and a second credentials Job run, only ClusterIP, no operator (no operators/ folder), doctor without a cache row,
 # and, in the backup steps, that neither the Schedule nor the Backup nor the restore knows a cache (AC-118.6 to .8, .11, .14, .15, .19, .23).
 # A message broker (spec 119) follows the caches, before the ship steps: NACK is installed by cluster-up (WITH_NACK=1), a probe image
 # e2e-natsprobe:1 (nats-py) is built with the service images, and the broker `bus` carries the events APIs orders (e2e-api provides, e2e-web
-# consumes) and audit (e2e-web provides). The steps prove operators/apps/nack.yaml and its pins, the server, Secrets, streams and the
+# consumes) and audit (e2e-web provides). The steps prove the NACK pin, the server, Secrets, streams and the
 # consumer, the Secret contract and /jsz, one message delivered within 30 seconds, a message published while no consumer runs, no
 # redelivery of an acknowledged message, pending counts, Permissions Violation refusals, doctor's nack and broker rows, the refused
 # removal while the APIs are bound and the retired names (AC-119.4, .9 to .14, .16, .19 to .22). The broker is then unbound and deleted by
@@ -42,8 +42,8 @@
 # Dockerfiles (non-root numeric user, read-only filesystem), render.py on system.yaml, the generated
 # Deployment/Service/HTTPRoute against a real API server, and the Gateway API on k3s' Traefik.
 #
-# The system answers `property_operators: owner` (spec 121): this test installs External Secrets, Kyverno and LGTM itself, so the
-# renderer writes no operator Applications for them. Image pins carry tag and digest (spec 121); checks here compare via the versions table.
+# The 6.0 system render writes no operators/ folder (the cluster repo owns the operators): this test installs External Secrets,
+# Kyverno and LGTM itself, through local-cluster.sh. Image pins carry tag and digest (spec 121); checks here compare via the versions table.
 #
 # Parts (spec 134, ADR-080): E2E_PART=all (the default, the nightly run) runs every step in this order. A pull request runs three parts in
 # parallel jobs, each on its own cluster: every part runs the shared setup (system, cluster up, images, addons, manifests, probes, secrets,
@@ -133,19 +133,6 @@ printf '%s\n' 'system: e2e' 'owner: e2e' 'components:' \
 $cplat system new "$work/system.yml" --no-github --skip-tasks --dir "$work" --org e2e >/dev/null
 [ -f "$gitops_repo/applications/e2e/system.yaml" ] || fail "system new did not write applications/e2e/system.yaml"
 
-step "Answer property_operators: owner (spec 121: this test installs External Secrets, Kyverno and LGTM itself)"
-uv run -q --with pyyaml python - "$gitops_repo/.copier-answers.yml" <<'PY' || fail "could not set property_operators: owner in .copier-answers.yml"
-import sys
-import yaml
-path = sys.argv[1]
-with open(path) as f:
-    answers = yaml.safe_load(f) or {}
-answers["property_operators"] = "owner"   # a string, as copier writes it
-with open(path, "w") as f:
-    yaml.safe_dump(answers, f, sort_keys=False)
-PY
-commit "property_operators: owner (spec 121: the e2e installs ESO, Kyverno and LGTM itself)"
-
 step "Declare the Postgres resource in system.yaml (cluster-up then installs the CloudNativePG operator)"
 $cplat resource add postgres --repo-dir "$gitops_repo" >/dev/null
 commit "postgres"
@@ -164,14 +151,14 @@ PY
 )
 $cplat resource add ext-db --type database --external --repo-dir "$gitops_repo" >/dev/null
 commit "ext-db"
-[ ! -e "$gitops_repo/operators" ] || fail "render wrote operators/ although no component uses an in-cluster database yet"
+[ ! -e "$gitops_repo/operators" ] || fail "the 6.0 system render wrote operators/"
 step "Declare the bucket files (in-cluster) and the external bucket ext-files (its store entry is filled in later)"
 $cplat resource add files --type bucket --repo-dir "$gitops_repo" >/dev/null
 commit "files"   # each resource add needs a clean tree
 $cplat resource add ext-files --type bucket --external --repo-dir "$gitops_repo" >/dev/null
 commit "ext-files"
 # no component uses a bucket yet: nothing asks for the SeaweedFS operator (cluster-up gets WITH_SEAWEEDFS=1 below)
-[ ! -e "$gitops_repo/operators" ] || fail "render wrote operators/ although no component uses an in-cluster database or bucket yet"
+[ ! -e "$gitops_repo/operators" ] || fail "the 6.0 system render wrote operators/"
 step "Describe the environments in system.yaml: the OpenTelemetry collector with the lgtm stack and enforced Kyverno guard rails in dev, a staging host"
 (cd "$gitops_repo" && uv run --with pyyaml --with ruamel.yaml python - "$root" "$port" <<'PY'
 import sys
@@ -194,14 +181,9 @@ PY
 commit "environments"
 
 step "Start the local cluster with a registry (the template's own script, Gateway only)"
-# Without Argo CD (WITH_ARGO=0) the script cannot apply operators/root.yaml (an Argo CD Application); it installs the
-# CloudNativePG chart itself. WITH_CNPG=1: e2e-api uses postgres from the components step on, after the cluster is up, so
-# operators/ (which WITH_CNPG would auto-detect) does not exist yet; the components step checks it and its pinned version.
-# The same holds for the SeaweedFS operator (WITH_SEAWEEDFS=1): e2e-api and e2e-web use the bucket files from the components step on.
-# And for the backup operators (WITH_BARMAN_CLOUD=1, with cert-manager, and WITH_VELERO=1): the database and the environment get
-# `backup` only in the last steps, so operators/apps/ does not name them yet.
-# And for NACK (WITH_NACK=1): the broker is declared only after the caches, so operators/apps/nack.yaml does not exist yet either.
-# And for KEDA (WITH_KEDA=1): the queue-triggered instance e2e-worker is declared only inside the broker steps, so operators/apps/keda.yaml does not exist yet.
+# Without Argo CD (WITH_ARGO=0) the script installs the operator charts itself. The 6.0 system render has no operators/ folder to
+# detect them from, so every operator is named by its flag: WITH_CNPG=1 (CloudNativePG), WITH_SEAWEEDFS=1, the backup operators
+# (WITH_BARMAN_CLOUD=1, with cert-manager, and WITH_VELERO=1), WITH_NACK=1 (NACK) and WITH_KEDA=1 (KEDA).
 (cd "$work/e2e-gitops" && LOCAL_CLUSTER=$cluster LOCAL_HTTP_PORT=$port WITH_ARGO=0 WITH_CNPG=1 WITH_SEAWEEDFS=1 WITH_BARMAN_CLOUD=1 WITH_VELERO=1 WITH_NACK=1 WITH_KEDA=1 REGISTRY_PORT=$regport bash scripts/local-cluster.sh up)
 
 step "Build and push the images"
@@ -297,16 +279,12 @@ gitops.save(app_dir, y, data)
 PY
 uv run scripts/render.py)
 commit "components"
-# e2e-api now uses the in-cluster database: render writes the CloudNativePG operator to operators/ (cluster level, once)
-[ -f "$gitops_repo/operators/apps/cloudnative-pg.yaml" ] || fail "render did not write operators/apps/cloudnative-pg.yaml for the in-cluster database"
-[ -f "$gitops_repo/operators/root.yaml" ] || fail "render did not write operators/root.yaml"
-# the components now use the in-cluster bucket files: render writes the SeaweedFS operator as well (and the chart installed by cluster-up is its pin)
-[ -f "$gitops_repo/operators/apps/seaweedfs.yaml" ] || fail "render did not write operators/apps/seaweedfs.yaml for the in-cluster bucket"
-sw_pin=$(sed -n 's/^[[:space:]]*targetRevision:[[:space:]]*["'"'"']\{0,1\}\([^"'"'"'[:space:]]*\).*/\1/p' "$gitops_repo/operators/apps/seaweedfs.yaml" | head -1)
+# the 6.0 system render writes no operators/ (the cluster repo owns the operators); local-cluster.sh installed the SeaweedFS operator
+[ ! -e "$gitops_repo/operators" ] || fail "the 6.0 system render wrote operators/ for the in-cluster database and bucket"
 sw_have=$(kubectl --context k3d-$cluster -n kube-system get helmchart seaweedfs-operator -o jsonpath='{.spec.version}' 2>/dev/null || true)
-[ -n "$sw_pin" ] && [ "$sw_have" = "$sw_pin" ] || fail "the installed SeaweedFS operator chart is '$sw_have', operators/apps/seaweedfs.yaml pins '$sw_pin'"
+[ -n "$sw_have" ] || fail "the SeaweedFS operator chart is not installed"
 kubectl --context k3d-$cluster get crd buckets.seaweed.seaweedfs.com >/dev/null || fail "the SeaweedFS operator's Bucket CRD is not installed"
-echo "ok   operators/apps/seaweedfs.yaml pins seaweedfs-operator $sw_pin, which is installed"
+echo "ok   no operators/ in the system repo; seaweedfs-operator $sw_have is installed with its Bucket CRD"
 
 step "Set the remote secret in the local store (what a developer does with /instance:secret)"
 printf 'sk_test_e2e' | $cplat instance secret set e2e-api/dev e2e-api-stripe STRIPE_KEY --value-stdin --repo-dir "$gitops_repo" --context k3d-$cluster >/dev/null
@@ -826,7 +804,6 @@ cfail() { fail "[$cstep_name] $*"; }
 cstep "Caches: declare sessions (persistence in dev) and ratelimit (64Mi), both used by e2e-web (AC-118.15)"
 # the external bucket steps above leave nothing uncommitted, but cplat refuses a dirty tree: commit first if there is anything
 [ -z "$(git -C "$gitops_repo" status --porcelain)" ] || commit "before the caches"
-ops_before=$(cd "$gitops_repo" && find operators -type f | sort)
 $cplat resource add sessions --type cache --repo-dir "$gitops_repo" >/dev/null || cfail "resource add sessions --type cache failed"
 commit "sessions"
 $cplat resource add ratelimit --type cache --repo-dir "$gitops_repo" >/dev/null || cfail "resource add ratelimit --type cache failed"
@@ -846,8 +823,8 @@ gitops.save(app_dir, y, data)
 PY
 uv run scripts/render.py) || cfail "render.py failed with the two caches"
 commit "caches: sessions (persistence in dev), ratelimit (64Mi), used by e2e-web"
-# AC-118.23: a cache needs no operator, CRD or chart: operators/ is exactly what it was
-[ "$(cd "$gitops_repo" && find operators -type f | sort)" = "$ops_before" ] || cfail "the caches changed the files under operators/ (a cache has no operator; operators/apps must be unchanged)"
+# AC-118.23: a cache needs no operator, CRD or chart: the system render still writes no operators/
+[ ! -e "$gitops_repo/operators" ] || cfail "the caches made the render write operators/ (a cache has no operator)"
 for c in sessions ratelimit; do
   [ -f "$gitops_repo/applications/e2e/addons/dev/$c/statefulset.yaml" ] || cfail "render did not write addons/dev/$c/statefulset.yaml"
 done
@@ -858,7 +835,7 @@ done
 for s in e2e-sessions-app e2e-ratelimit-app; do
   grep -q "name: $s\$" <<< "$web_rendered" || cfail "the e2e-web Deployment does not read the Secret $s"
 done
-echo "ok   operators/ unchanged (no operator for a cache); e2e-web gets SESSIONS_REDIS_* from e2e-sessions-app and RATELIMIT_REDIS_* from e2e-ratelimit-app"
+echo "ok   no operators/ (no operator for a cache); e2e-web gets SESSIONS_REDIS_* from e2e-sessions-app and RATELIMIT_REDIS_* from e2e-ratelimit-app"
 
 cstep "Caches: apply both addons (credentials Job first), check the four keys, wait for the StatefulSets, then roll out e2e-web"
 for c in sessions ratelimit; do
@@ -1044,7 +1021,7 @@ broker_t0=$SECONDS
 nstep "Broker: declare bus and the events APIs apis.orders (e2e-api provides, e2e-web consumes) and apis.audit (e2e-web provides) (AC-119.19, AC-119.20, AC-119.11)"
 # cplat refuses a dirty tree: commit first if there is anything
 [ -z "$(git -C "$gitops_repo" status --porcelain)" ] || commit "before the broker"
-[ ! -e "$gitops_repo/operators/apps/nack.yaml" ] || nfail "operators/apps/nack.yaml exists before any events API is bound to a broker"
+[ ! -e "$gitops_repo/operators" ] || nfail "the 6.0 system render wrote operators/ before any events API is bound to a broker"
 $cplat resource add bus --type broker --repo-dir "$gitops_repo" >/dev/null || nfail "resource add bus --type broker failed"
 commit "bus"
 (cd "$gitops_repo" && uv run --with pyyaml --with ruamel.yaml python - "$root" <<'PY'
@@ -1064,12 +1041,11 @@ PY
 uv run scripts/render.py) || nfail "render.py failed with the broker and its events APIs"
 commit "broker: bus with the events APIs orders and audit"
 bus_dir="$gitops_repo/applications/e2e/addons/dev/bus"
-# the operator file exists now; the HelmChart that cluster-up installed (WITH_NACK=1) is its pin (AC-119.20)
-[ -f "$gitops_repo/operators/apps/nack.yaml" ] || nfail "render did not write operators/apps/nack.yaml for the in-cluster broker"
-nack_pin=$(sed -n 's/^[[:space:]]*targetRevision:[[:space:]]*["'"'"']\{0,1\}\([^"'"'"'[:space:]]*\).*/\1/p' "$gitops_repo/operators/apps/nack.yaml" | head -1)
+# the 6.0 system render writes no operators/; the HelmChart that local-cluster.sh installed (WITH_NACK=1) is the NACK chart pin (AC-119.20)
+[ ! -e "$gitops_repo/operators" ] || nfail "the 6.0 system render wrote operators/ for the in-cluster broker"
+nack_pin=0.35.0
 nack_have=$(kubectl --context k3d-$cluster -n kube-system get helmcharts.helm.cattle.io nack -o jsonpath='{.spec.version}' 2>/dev/null || true)
-[ "$nack_pin" = 0.35.0 ] || nfail "operators/apps/nack.yaml pins '$nack_pin', expected the NACK chart 0.35.0"
-[ "$nack_have" = "$nack_pin" ] || nfail "the installed NACK chart is '$nack_have', operators/apps/nack.yaml pins '$nack_pin'"
+[ "$nack_have" = "$nack_pin" ] || nfail "the installed NACK chart is '$nack_have', expected the NACK chart $nack_pin"
 nack_image=$(kubectl --context k3d-$cluster -n nack get deploy -l app=nack -o jsonpath='{.items[0].spec.template.spec.containers[0].image}' 2>/dev/null || true)
 nack_image=${nack_image%%@*}   # the reference may carry a digest (spec 121)
 [ "${nack_image##*:}" = 0.24.0 ] || nfail "the NACK Deployment runs '$nack_image', expected the tag 0.24.0"
@@ -1136,7 +1112,7 @@ print("\n".join(bad), file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY
 (cd "$gitops_repo" && E2E_ROOT="$root" uv run -q --with pyyaml python -c "$decl_py" "$gitops_repo/applications/e2e" "$work") || nfail "the rendered broker files or component variables are not as designed (see above)"
-echo "ok   operators/apps/nack.yaml pins nack $nack_pin (installed), the NACK Deployment runs 0.24.0; server.yaml pins nats chart 2.15.1 and nats:2.15.2-alpine; e2e-web and e2e-api get NATS_* from e2e-bus-<component>-app, EVENTS_ORDERS_*/EVENTS_AUDIT_* and NATS_INBOX_PREFIX"
+echo "ok   nack chart $nack_pin is installed, the NACK Deployment runs 0.24.0; server.yaml pins nats chart 2.15.1 and nats:2.15.2-alpine; e2e-web and e2e-api get NATS_* from e2e-bus-<component>-app, EVENTS_ORDERS_*/EVENTS_AUDIT_* and NATS_INBOX_PREFIX"
 
 nstep "Broker: apply the addon without Argo CD (the credentials Job first, then the NATS server as a k3s HelmChart, then Account, streams and consumer) and wait for them (AC-119.21)"
 # what Argo CD would do: the Application becomes a helmcharts.helm.cattle.io (same repo, chart, version, values); the rest is applied as rendered
@@ -1507,7 +1483,7 @@ bus_roll() { # previous updateRevision: the StatefulSet takes the new chart valu
 
 sstep "Scaling: declare the events API jobs and the component e2e-worker (service, min 0, max 5, consumes jobs, lag 10), render, check the pins, the rendered files and the model (AC-120.23, AC-120.25)"
 clean_tree "before the scaling steps"
-[ ! -e "$gitops_repo/operators/apps/keda.yaml" ] || sfail "operators/apps/keda.yaml exists before any instance scales on a queue"
+[ ! -e "$gitops_repo/operators" ] || sfail "the 6.0 system render wrote operators/ before any instance scales on a queue"
 read -r -d '' decl_scale_py <<'PY' || true
 data["apis"]["jobs"] = {"type": "events"}   # bound to bus, the only broker of the system
 comps["e2e-api"]["provides"] = [*(comps["e2e-api"].get("provides") or []), "jobs"]
@@ -1527,17 +1503,15 @@ comps["e2e-worker"] = entry
 PY
 sedit "$decl_scale_py"
 commit "scaling: jobs and the scaled consumer e2e-worker"
-# the operator file exists now; the HelmChart that cluster-up installed (WITH_KEDA=1) is its pin (AC-120.25)
-[ -f "$gitops_repo/operators/apps/keda.yaml" ] || sfail "render did not write operators/apps/keda.yaml for the queue-triggered instance"
-keda_pin=$(pin_of "$gitops_repo/operators/apps/keda.yaml")
+# the 6.0 system render writes no operators/; the HelmChart that local-cluster.sh installed (WITH_KEDA=1) is the KEDA chart pin (AC-120.25)
+[ ! -e "$gitops_repo/operators" ] || sfail "the 6.0 system render wrote operators/ for the queue-triggered instance"
+keda_pin=2.19.0
 keda_have=$(kubectl --context k3d-$cluster -n kube-system get helmcharts.helm.cattle.io keda -o jsonpath='{.spec.version}' 2>/dev/null || true)
-[ "$keda_pin" = 2.19.0 ] || sfail "operators/apps/keda.yaml pins '$keda_pin', expected the KEDA chart 2.19.0"
-[ "$keda_have" = "$keda_pin" ] || sfail "the installed KEDA chart is '$keda_have', operators/apps/keda.yaml pins '$keda_pin'"
+[ "$keda_have" = "$keda_pin" ] || sfail "the installed KEDA chart is '$keda_have', expected the KEDA chart $keda_pin"
 keda_image=$(kubectl --context k3d-$cluster -n keda get deployments.apps keda-operator -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)
 keda_image=${keda_image%%@*}
 [ "${keda_image##*:}" = 2.19.0 ] || sfail "the Deployment keda-operator runs '$keda_image', expected the tag 2.19.0"
 kubectl --context k3d-$cluster get crd scaledobjects.keda.sh triggerauthentications.keda.sh >/dev/null || sfail "KEDA's CRDs (scaledobjects.keda.sh, triggerauthentications.keda.sh) are not installed"
-[ ! -e "$gitops_repo/operators/apps/metrics-server.yaml" ] || sfail "operators/apps/metrics-server.yaml exists although resource_metrics is not install (the cluster serves resource metrics itself)"
 read -r -d '' scale_decl_py <<'PY' || true
 import json, subprocess, sys
 from pathlib import Path
@@ -1628,7 +1602,7 @@ sys.exit(1 if bad else 0)
 PY
 $cplat model show --json --repo-dir "$gitops_repo" > "$work/model-scale.json" || sfail "cplat model show --json failed"
 python3 -c "$scale_model_py" "$work/model-scale.json" || sfail "cplat model show --json does not describe the scaled instance (see above)"
-sok "operators/apps/keda.yaml pins keda $keda_pin (installed, keda-operator $keda_image); scaledobject.yaml (nats-jetstream, e2e-bus.e2e-dev.svc:8222, stream e2e-jobs, consumer e2e-worker, lag 10), no hpa.yaml or triggerauthentication.yaml, replicas 0; ignoreDifferences, RespectIgnoreDifferences and the retry in the dev ApplicationSet; model: dev autoscaling keda"
+sok "keda chart $keda_pin is installed ( keda-operator $keda_image); scaledobject.yaml (nats-jetstream, e2e-bus.e2e-dev.svc:8222, stream e2e-jobs, consumer e2e-worker, lag 10), no hpa.yaml or triggerauthentication.yaml, replicas 0; ignoreDifferences, RespectIgnoreDifferences and the retry in the dev ApplicationSet; model: dev autoscaling keda"
 
 sstep "Scaling: apply the bus addon again (user e2e-worker, stream e2e-jobs, consumer e2e-worker), then the worker (Deployment, Service), then the ScaledObject (AC-120.14, AC-120.25)"
 bus_files || sfail "could not turn the rendered addon into objects to apply"
@@ -1815,7 +1789,7 @@ if rm is None:
 elif rm["status"] != "ok":
     bad.append(f"row 'resource metrics' is {rm['status']}: {rm['detail']}")
 if "operator metrics-server" in rows:
-    bad.append("a row 'operator metrics-server' exists although the cluster serves resource metrics and resource_metrics is not install")
+    bad.append("a row 'operator metrics-server' exists although the cluster serves resource metrics itself")
 print("\n".join(bad), file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY
@@ -1972,7 +1946,7 @@ for _ in $(seq 1 15); do sample; sleep 2; done   # every 2 s for 30 s
 [ "$rmin" -ge 1 ] && [ "$last" = 1 ] || { sdiag; sfail "the count fell to $rmin and ended at '$last', expected never below 1 and ending at 1"; }
 sok "replicas: 1 applied; the ScaledObject, the TriggerAuthentication and keda-hpa-e2e-worker are gone; the count never fell below $rmin and ends at 1"
 
-sstep "Scaling: clean-up: jobs, e2e-api's provides and e2e-worker are removed; operators/apps/keda.yaml goes; the worker, its user, stream e2e-jobs and consumer are deleted (AC-120.27)"
+sstep "Scaling: clean-up: jobs, e2e-api's provides and e2e-worker are removed; the worker, its user, stream e2e-jobs and consumer are deleted (AC-120.27)"
 clean_tree "before the clean-up"
 sedit '
 del data["apis"]["jobs"]
@@ -1982,7 +1956,7 @@ commit "scaling: remove jobs and e2e-worker"
 for needle in "stream e2e-jobs is no longer declared" "durable consumer e2e-worker of stream e2e-jobs is no longer declared"; do
   case "$S_RENDER" in *"$needle"*) ;; *) sfail "the render did not print a note with '$needle'";; esac
 done
-[ ! -e "$gitops_repo/operators/apps/keda.yaml" ] || sfail "operators/apps/keda.yaml still exists although no instance scales on a queue"
+[ ! -e "$gitops_repo/operators" ] || sfail "the 6.0 system render wrote operators/ (no instance scales on a queue)"
 [ ! -e "$(ovd e2e-worker)" ] || sfail "overlays/dev/e2e-worker still exists although e2e-worker is removed"
 [ -f "$bus_dir/stream-orders.yaml" ] && [ ! -e "$bus_dir/stream-jobs.yaml" ] && [ ! -e "$bus_dir/consumer-jobs.e2e-worker.yaml" ] || sfail "addons/dev/bus does not hold exactly the streams of orders and audit"
 # the cluster: the bus chart without the user first (the pod no longer reads its Secret), then the objects the removal leaves behind
@@ -2001,7 +1975,7 @@ left=$(kc get deployments.apps,services,scaledobjects.keda.sh,triggerauthenticat
 # the broker steps below see their own cluster again: the server (restarted without the user) still holds e2e-orders and its 3 messages
 jsz_wait 15 S.e2e-orders.messages=3 || { echo "$J"; sfail "after the clean-up /jsz should still show e2e-orders with its 3 messages"; }
 broker_t0=$((broker_t0 + SECONDS - scaling_t0))   # the broker steps' own budget does not count the scaling steps
-sok "jobs, e2e-worker and operators/apps/keda.yaml are removed; the render named the retired stream e2e-jobs and consumer e2e-worker; the scaling steps took $((SECONDS - scaling_t0)) s in total (budget 780 s)"
+sok "jobs and e2e-worker are removed; the render named the retired stream e2e-jobs and consumer e2e-worker; the scaling steps took $((SECONDS - scaling_t0)) s in total (budget 780 s)"
 fi  # end part
 # the scaling steps start and end on a clean tree; without them the broker steps may leave the rendered files uncommitted
 [ -z "$(git -C "$gitops_repo" status --porcelain)" ] || commit "before the broker removal"
@@ -2042,11 +2016,11 @@ jsz_wait 15 S.e2e-orders.messages=3 C.e2e-orders.e2e-web.ack_policy=explicit \
   || { echo "$J"; nfail "after the events APIs were removed /jsz should still show e2e-orders with 3 messages and its consumer e2e-web"; }
 echo "ok   the render named the retired streams e2e-orders and e2e-audit and the consumer e2e-web; /jsz still shows e2e-orders with 3 messages and its consumer"
 
-nstep "Broker: resource remove bus succeeds once nothing is bound; operators/apps/nack.yaml goes; then the broker is deleted by hand, as a person would (AC-119.4)"
+nstep "Broker: resource remove bus succeeds once nothing is bound; then the broker is deleted by hand, as a person would (AC-119.4)"
 [ -z "$(git -C "$gitops_repo" status --porcelain)" ] || nfail "the tree is dirty before the removal"
 $cplat resource remove bus --repo-dir "$gitops_repo" 2>&1 | tee /dev/stderr >/dev/null || nfail "resource remove bus failed although no events API is bound to it"
 [ -z "$(git -C "$gitops_repo" status --porcelain)" ] || commit "remove bus"
-[ ! -e "$gitops_repo/operators/apps/nack.yaml" ] || nfail "operators/apps/nack.yaml still exists although no broker is declared"
+[ ! -e "$gitops_repo/operators" ] || nfail "the 6.0 system render wrote operators/ (no broker is declared)"
 [ ! -e "$bus_dir" ] || nfail "addons/dev/bus still exists although the broker is removed"
 # the Application disappears but the cluster objects stay (that is what the removal says): delete them by hand so that the staging and the
 # backup steps see the cluster they had before. Consumers, streams, the account by full kind name; NACK keeps the data (preventDelete).
@@ -2385,15 +2359,12 @@ PY
 uv run scripts/render.py)
 commit "backups: dev backs up postgres and the namespace into backups; e2e-files"
 
-bstep "Backups: render writes the three operators and cluster-up installed exactly their pins"
-[ -f "$gitops_repo/operators/root.yaml" ] || bfail "render did not write operators/root.yaml"
+bstep "Backups: the render writes no operators/ and local-cluster.sh installed the three backup operators"
+[ ! -e "$gitops_repo/operators" ] || bfail "the 6.0 system render wrote operators/"
 for op in plugin-barman-cloud cert-manager velero; do
-  f="$gitops_repo/operators/apps/$op.yaml"
-  [ -f "$f" ] || bfail "render did not write operators/apps/$op.yaml"
-  pin=$(sed -n 's/^[[:space:]]*targetRevision:[[:space:]]*["'"'"']\{0,1\}\([^"'"'"'[:space:]]*\).*/\1/p' "$f" | head -1)
   have=$(kubectl --context k3d-$cluster -n kube-system get helmchart $op -o jsonpath='{.spec.version}' 2>/dev/null || true)
-  [ -n "$pin" ] && [ "$have" = "$pin" ] || bfail "the installed chart $op is '$have', operators/apps/$op.yaml pins '$pin'"
-  echo "ok   operators/apps/$op.yaml pins $op $pin, which is installed"
+  [ -n "$have" ] || bfail "the chart $op is not installed"
+  echo "ok   chart $op $have is installed"
 done
 kubectl --context k3d-$cluster get crd objectstores.barmancloud.cnpg.io schedules.velero.io >/dev/null || bfail "the Barman Cloud or Velero CRDs are not installed"
 # AC-118.14: the rendered Schedule leaves every cache out by name (with or without persistence)

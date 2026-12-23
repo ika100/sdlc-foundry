@@ -261,6 +261,11 @@ def main(argv: list[str]) -> int:
     sha = state.merged_sha if state.phase in (st.MERGED, st.TAGGED, st.GUARDING, st.GUARD_RED) else None
     texts = st.steps(state.phase, version, sha, st.today().isoformat())
     print("\n".join(st.render(state, version, reason, texts)))
+    if state.phase == st.IDLE and st.SEMVER.match(version):
+        promises = st.removal_promises(repo, state.tag, version)
+        if promises:
+            print(f"warning: places that promise a removal in {version.split('.')[0]}.0 and are still there:")
+            print("\n".join(f"  {p}" for p in promises))
 
     if o.version is not None:
         st.check_in_flight(o.version, state)

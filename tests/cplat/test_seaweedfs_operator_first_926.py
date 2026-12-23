@@ -31,27 +31,22 @@ def kube():
     k.close()
 
 
-def test_the_bucket_plan_waits_for_the_operator_webhook_this_repo_installs(tmp_path):
-    r = platform_render_module("render_926")
+def test_the_bucket_plan_has_no_webhook_wait_in_any_environment_926(tmp_path):
+    """Spec 247: the cluster repo installs the SeaweedFS operator before a system deploys, so no environment waits for its webhook."""
     g = ok(tmp_path, bsys())
     for env in ENVS:
-        hook = plan_of(g, addon(env, "files"))["webhook"]
-        assert hook == {"host": "seaweedfs-operator-webhook.seaweedfs-operator.svc", "port": 443,
-                        "seconds": r.WEBHOOK_WAIT_SECONDS, "settle": r.WEBHOOK_SETTLE_SECONDS}, env
+        assert "webhook" not in plan_of(g, addon(env, "files")), env
+        assert cred(g, addon(env, "files"))["credentials-job.yaml"]["spec"]["activeDeadlineSeconds"] == 300, env
+
+
+def test_a_plan_with_a_webhook_still_gets_room_for_the_wait_926():
+    r = platform_render_module("render_926")
+    hook = {"host": "h", "port": 443, "seconds": r.WEBHOOK_WAIT_SECONDS, "settle": r.WEBHOOK_SETTLE_SECONDS}
     # the wait and the settle time fit in the credentials Job's deadline with time left to write the Secret (#1004)
-    deadline = cred(g, addon("dev", "files"))["credentials-job.yaml"]["spec"]["activeDeadlineSeconds"]
-    assert deadline >= r.WEBHOOK_WAIT_SECONDS + r.WEBHOOK_SETTLE_SECONDS + 5 * 2
+    assert r.credentials_deadline({"webhook": hook}) >= r.WEBHOOK_WAIT_SECONDS + r.WEBHOOK_SETTLE_SECONDS + 5 * 2
     # the operator's own install took 8 min in journey 27 (#1004): the wait covers it
     assert r.WEBHOOK_WAIT_SECONDS >= 480
     assert r.credentials_deadline({}) == 300
-
-
-def test_an_owner_managed_environment_does_not_wait_for_a_webhook_it_does_not_know(tmp_path):
-    doc = bsys()
-    doc["environments"]["prod"]["operators"] = "owner"
-    g = ok(tmp_path, doc)
-    assert "webhook" in plan_of(g, addon("dev", "files"))
-    assert "webhook" not in plan_of(g, addon("prod", "files"))
 
 
 def test_the_renderer_copies_stay_identical():
@@ -86,7 +81,17 @@ def test_a_webhook_that_starts_late_is_waited_for_then_settled(tmp_path, kube):
         srv.bind(("127.0.0.1", port))
         srv.listen(8)
 
-    timer = threading.Timer(0.8, start)     # the script starts and finds the port closed first
+    def start_after_the_first_probe():
+        # the script writes the Secret, then probes: count the delay from the Secret, not from the test's start, because a
+        # loaded machine starts the script late and would find the port already open
+        pause = threading.Event()       # never set: `wait` is a timed pause the sleep guard does not count
+        deadline = time.time() + 60
+        while "shop-files-app" not in kube.secrets and time.time() < deadline:
+            pause.wait(0.02)
+        pause.wait(0.5)
+        start()
+
+    timer = threading.Thread(target=start_after_the_first_probe, daemon=True)     # the script finds the port closed first
     timer.start()
     try:
         plan = {**bucket_plan(), "webhook": {"host": "127.0.0.1", "port": port, "seconds": 30, "settle": 1, "interval": 0.2}}

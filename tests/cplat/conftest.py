@@ -18,12 +18,35 @@ def _git_auto_maintenance_off() -> None:
 
 _git_auto_maintenance_off()
 
+
+def _own_tmpdir() -> None:
+    """#1666: a suite started without `cplat quiet` keeps what its tests leave (uv-<hash>.lock) out of the shared temp folder.
+    Set at import in the controller, so xdist workers inherit it; removed when the process ends."""
+    import atexit
+    import shutil
+    import tempfile
+
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        return
+    own = tempfile.mkdtemp(prefix="cplat-suite-")
+    os.environ["TMPDIR"] = own
+    tempfile.tempdir = None
+    atexit.register(shutil.rmtree, own, True)
+
+
+_own_tmpdir()
+
 import sleepguard
 
 sleepguard.install()  # spec 185: before any cplat module binds time.sleep
 
 pytest_plugins = ["runtemp", "depsmap", "checkoutguard"]  # spec 208: the run's own directory, uv cache and temp root, removed when the run
 # passes; spec 212: --deps-record records the dependency map of a full run; #1395: no test moves the checkout
+
+# No bytecode under templates/: tests that import or run templates/*/scripts/*.py in place would create and
+# remove __pycache__ while copier scans the tree in another xdist worker (FileNotFoundError in scantree).
+sys.dont_write_bytecode = True
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 import pytest
 from sleepguard import pytest_runtest_makereport, pytest_runtest_protocol  # noqa: F401  (spec 185: the real-sleep guard)

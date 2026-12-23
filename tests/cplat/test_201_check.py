@@ -16,7 +16,7 @@ ALL_LOCAL = {"dev": LOCAL, "staging": LOCAL, "prod": LOCAL}
 def world(shared_renders, tmp_path, monkeypatch):
     repo = cluster_repo(shared_renders, tmp_path)
     s = stubs(tmp_path, monkeypatch)
-    (repo / ".platform-version").write_text("platform: 5.1.0\n")
+    (repo / ".platform-version").write_text("platform: 6.1.0\n")   # spec 247: a system below 6.0 is refused first
     return repo, s
 
 
@@ -129,21 +129,21 @@ def test_ac_201_3_a_missing_environment_root_on_main_fails_naming_the_file(world
 
 # ---------------- AC-201.4: only an updated system repo can be split ----------------
 
-@pytest.mark.parametrize("release, shown", [("4.0.0", "4.0.0"), (None, "unknown")])
+@pytest.mark.parametrize("release, shown", [("6.0.0", "6.0.0"), (None, "unknown")])
 def test_ac_201_4_a_system_on_several_clusters_with_an_earlier_release_fails_naming_the_step(world, release, shown):  # AC-201.4
     repo, s = world
     split_repo(s["fixtures"], split_doc(cluster_keys=None), release=release, roots=False)
     register(repo, todo())
     p, out = check(repo)
     assert p.returncode == 1
-    assert (f"ERROR: todo runs on clusters local, home, but {TODO_REPO} is on platform {shown}, older than this cluster repo (5.1.0); "
+    assert (f"ERROR: todo runs on clusters local, home, but {TODO_REPO} is on platform {shown}, older than this cluster repo (6.1.0); "
             f"run /platform:update in {TODO_REPO} first") in out
     assert "bootstrap/environments" not in out, "the release gate ends the system's checks"
 
 
 def test_ac_201_4_a_system_on_one_cluster_with_an_earlier_release_still_passes(world):  # AC-201.4
     repo, s = world
-    split_repo(s["fixtures"], split_doc(cluster_keys=None), release="4.0.0", roots=False)
+    split_repo(s["fixtures"], split_doc(cluster_keys=None), release="6.0.0", roots=False)
     register(repo, todo(None))
     p, out = check(repo)
     assert p.returncode == 0 and "ERROR" not in out, out

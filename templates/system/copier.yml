@@ -73,17 +73,11 @@ cluster_server:
   help: "Kubernetes API server Argo deploys to (in-cluster by default)."
   default: "https://kubernetes.default.svc"
 
-resource_metrics:
+dev_observability:
   type: str
-  help: "Does the cluster already serve resource metrics (metrics.k8s.io)? provided: yes (k3s, k3d, GKE, AKS, EKS with its metrics-server add-on); install: the platform installs metrics-server when an instance scales on cpu or memory."
-  choices: [provided, install]
-  default: provided
-
-property_operators:
-  type: str
-  help: "Who installs External Secrets, Kyverno and the LGTM dev stack on the cluster? install: the platform, as Argo CD applications under operators/, only for what the system uses; owner: the cluster's owner (every repo created before this release keeps owner)."
-  choices: [install, owner]
-  default: owner
+  help: "Does dev get the LGTM Grafana stack (environments.dev.observability.ui: lgtm in system.yaml)? The cluster repo installs it."
+  choices: [none, lgtm]
+  default: none
 
 docker_registry:
   type: str

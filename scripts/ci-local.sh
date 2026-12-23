@@ -35,9 +35,6 @@ python3 scripts/check-plugin-deps.py
 step "shape registry, templates, plugins, descriptions"
 bash scripts/uv-script.sh scripts/shapes.py check
 
-step "4.x slash-command tombstones"
-python3 scripts/tombstones.py check
-
 step "GitHub Actions pinned by SHA, workflows have permissions"
 python3 scripts/pin-actions.py --check
 
@@ -75,7 +72,7 @@ else
   selection=$(python3 scripts/testselect.py args)
 fi
 # shellcheck disable=SC2086  # the selection is one or two pytest arguments without spaces
-uv run --with-requirements requirements-test.txt pytest tests/cplat -q -n auto $selection
+uv run --with-requirements requirements-test.txt pytest tests/cplat -q -n "${TEST_FAST_WORKERS:-auto}" $selection
 
 if [ "$site" -eq 1 ]; then
   step "documentation site (unit tests + build with link validation)"

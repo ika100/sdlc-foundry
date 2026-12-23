@@ -116,7 +116,7 @@ def platform_module(name: str = "render_125"):
 
 # ---------------- system repos (what `gh` serves) ----------------
 
-def sys_doc(name: str, *, db_resource=False, secrets=False, bucket=False, policy=False, owner_envs=ENVS, external_db=False) -> dict:
+def sys_doc(name: str, *, db_resource=False, secrets=False, bucket=False, policy=False, owner_envs=(), external_db=False) -> dict:
     res = {}
     uses = []
     if db_resource:
@@ -139,7 +139,7 @@ def sys_doc(name: str, *, db_resource=False, secrets=False, bucket=False, policy
     return doc
 
 
-def system_repo(fixtures: Path, slug: str, doc: dict | None = None, *, release: str | None = "5.1.0", commit: str | None = None, hostnames=None,
+def system_repo(fixtures: Path, slug: str, doc: dict | None = None, *, release: str | None = "6.0.0", commit: str | None = None, hostnames=None,
                 extra_systems: dict | None = None) -> Path:
     """`<fixtures>/<owner>__<name>`: a system's gitops repo as `main` serves it."""
     d = Path(fixtures) / slug.replace("/", "__")

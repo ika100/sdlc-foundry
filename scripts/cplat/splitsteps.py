@@ -1,6 +1,6 @@
 """The refusal of a system repo with several systems and the numbered steps to split it (spec 248, AC-248.6).
 
-`/platform:update` raises `refusal(repo)` first, `--migrate` and `--dry-run` included: a repo holds one system from 6.0.
+`/platform:update` raises `refusal(repo)` after the 4.x check, `--migrate` and `--dry-run` included: a repo holds one system from 6.0.
 The migration of spec 247 reuses it."""
 from __future__ import annotations
 
@@ -13,10 +13,8 @@ from core import PlatformError
 
 
 def systems(repo: Path) -> list[str]:
-    """The systems of a repo by name: every `applications/<name>/` with a system.yaml (or the 4.x app.yaml / services.yaml)."""
-    base = repo / "applications"
-    found = {p.parent.name for f in ("system.yaml", "app.yaml", "services.yaml") for p in base.glob(f"*/{f}")}
-    return sorted(found)
+    """The systems of a repo by name: every `applications/<name>/` with a system.yaml."""
+    return sorted({p.parent.name for p in (repo / "applications").glob("*/system.yaml")})
 
 
 def keeper(repo_name: str, names: list[str]) -> str:
@@ -38,22 +36,16 @@ def owner(repo: Path) -> str:
 
 
 def components(app_dir: Path) -> list[str]:
-    """The component names of a system, from `system.yaml` (a 4.x `services.yaml` repo reads its services)."""
-    for fname, key in (("system.yaml", "components"), ("services.yaml", "services")):
-        f = app_dir / fname
-        if not f.is_file():
-            continue
-        try:
-            doc = yaml.safe_load(f.read_text()) or {}
-        except yaml.YAMLError:
-            return []
-        value = doc.get(key) if isinstance(doc, dict) else None
-        if isinstance(value, dict):
-            return sorted(str(k) for k in value)
-        if isinstance(value, list):
-            return sorted(str(v.get("name")) for v in value if isinstance(v, dict) and v.get("name"))
+    """The component names of a system, from `system.yaml`."""
+    f = app_dir / "system.yaml"
+    if not f.is_file():
         return []
-    return []
+    try:
+        doc = yaml.safe_load(f.read_text()) or {}
+    except yaml.YAMLError:
+        return []
+    value = doc.get("components") if isinstance(doc, dict) else None
+    return sorted(str(k) for k in value) if isinstance(value, dict) else []
 
 
 def text(repo: Path, names: list[str]) -> str:

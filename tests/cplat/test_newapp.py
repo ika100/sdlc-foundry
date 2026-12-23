@@ -118,6 +118,7 @@ def test_dry_run_creates_nothing_and_lists_every_repo(tmp_path, capsys):
 def test_dry_run_announces_the_single_compose_pr(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(newapp.core, "has_gh", lambda: True)
     monkeypatch.setattr(newapp, "_remote_exists", lambda slug: False)
+    monkeypatch.setattr(newapp.clusterops, "cluster_repos", lambda org: [])
     newapp.main([write(tmp_path), "--org", "acme", "--dir", str(tmp_path / "out"), "--dry-run"])
     out = capsys.readouterr().out
     assert "[outward] open one pull request in acme/shop-gitops adding to system.yaml: shop-models, shop-api, shop-go, shop-web" in out
@@ -130,11 +131,19 @@ class Fakes:
     def __init__(self, monkeypatch, fail_on=None):
         self.created, self.composed, self.fail_on = [], [], fail_on
         self.on_github: set[str] = set()
+        self.clusters: list[tuple] = []
+        monkeypatch.setattr(newapp.clusterops, "cluster_repos", lambda org: [])     # spec 247: no cluster repo yet, a new one is created
+        monkeypatch.setattr(newapp.clusterops, "needs", lambda repo, *a, **k: {})   # the fake gitops repo holds no system.yaml
+        monkeypatch.setattr(newapp.clusterrepo, "create", self.create_cluster)
         monkeypatch.setattr(newapp.newsvc, "execute", self.execute)
         monkeypatch.setattr(newapp.compose, "main", self.compose_main)
         monkeypatch.setattr(newapp.core, "has_gh", lambda: True)
         monkeypatch.setattr(newapp, "_remote_exists", lambda slug: False)
         monkeypatch.setattr(newapp, "_published", lambda slug: slug.split("/")[-1] in self.on_github)   # spec 148 (#540)
+
+    def create_cluster(self, org, name, operators, systems, private=True, **kw):
+        self.clusters.append((org, name, operators, systems))
+        return core.Report(title="cluster")
 
     def execute(self, req):
         if req["name"] == self.fail_on:
@@ -232,10 +241,11 @@ def test_a_new_product_names_one_token_step_for_all_services(tmp_path, monkeypat
     assert "acme/shop-gitops" in step and "for r in shop-api shop-go shop-web" in step and "gh secret set GITOPS_TOKEN -R acme/$r" in step
 
 
-def test_the_next_steps_start_the_local_cluster_in_the_background_before_the_merge(tmp_path, monkeypatch, capsys):
-    """Journey 41: cluster-up in the foreground held the coordinator for 193 s while the compose PR could have been merged."""
-    Fakes(monkeypatch)
+def test_the_next_steps_start_the_local_cluster_from_the_cluster_repo(tmp_path, monkeypatch, capsys):
+    """Spec 247: the local cluster belongs to the cluster repo, so the system repo's cluster-up step is replaced by the cluster repo's."""
+    fakes = Fakes(monkeypatch)
     assert newapp.main(run_args(tmp_path)) == 0
-    step = next(ln for ln in capsys.readouterr().out.splitlines() if "cluster-up" in ln)
-    assert "background" in step and "cd shop-gitops && devbox run cluster-up" in step
-    assert step.index("cluster-up") < step.index("merge the pull request in acme/shop-gitops") < step.index("wait for cluster-up")
+    out = capsys.readouterr().out
+    assert fakes.clusters == [("acme", "acme-cluster", ["lgtm"], {"shop": "acme/shop-gitops"})]
+    assert "cd shop-gitops && devbox run cluster-up" not in out
+    assert out.index("review and merge the pull request in acme/shop-gitops") < out.index("cd acme-cluster && devbox run cluster-up")

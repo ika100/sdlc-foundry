@@ -174,6 +174,17 @@ step "1 From: pick the previous release and check it out next to this commit"
 FROM="${E2E_UPGRADE_FROM:-$(uv run "$root/scripts/release-check.py" from-tag previous)}"   # the rule lives in release-check.py (spec 191)
 [ -n "$FROM" ] || fail "no previous release tag found (v5.0.*)"
 echo "previous release: $FROM"
+# 6.0 moves the operators to the cluster repo and refuses a 5.x system repo until `platform update --migrate`: a major step is not an
+# update this test can run (spec 247). The candidate is 6 once released, and while unreleased when its template render refuses the 5.x keys.
+from_major=${FROM#v}; from_major=${from_major%%.*}
+cand_major=$(sed -n 's/^## \[\([0-9][0-9]*\)\..*/\1/p' "$root/docs/CHANGELOG.md" | head -1)
+if grep -q 'is gone in 6.0' "$root/templates/gitops-app/scripts/render.py" && [ "${cand_major:-0}" -lt 6 ]; then cand_major=6; fi
+if [ "$from_major" -lt "${cand_major:-0}" ] 2>/dev/null; then
+  echo "UPGRADE E2E SKIPPED: a major step is proved by tests/e2e/migrate.sh"
+  trap - EXIT
+  e2e_uv_cache_end
+  exit 0
+fi
 # shellcheck source=SCRIPTDIR/lib/upgrade-system.sh
 . "$root/tests/e2e/lib/upgrade-system.sh"   # upg_types, upg_needs_type, upg_create, upg_update: the system builder, no cluster
 needs_type() { upg_needs_type "$work" "$@"; }   # type step: FROM_TYPES has the type; else "skipped: <step>" once (#323)
@@ -607,7 +618,7 @@ step "3 Update: this checkout's local-cluster.sh up on the same cluster (the ope
 chart_versions() { # name version per HelmChart
   k get helmcharts.helm.cattle.io -A -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.spec.version}{"\n"}{end}' | sort
 }
-(cd "$gitops_repo" && LOCAL_CLUSTER=$cluster LOCAL_HTTP_PORT=$port WITH_ARGO=0 REGISTRY_PORT=$regport bash scripts/local-cluster.sh up 2>&1 | tee "$work/up-candidate.out" | tee /dev/stderr >/dev/null) \
+(cd "$gitops_repo" && LOCAL_CLUSTER=$cluster LOCAL_HTTP_PORT=$port WITH_ARGO=0 WITH_CNPG=1 REGISTRY_PORT=$regport bash scripts/local-cluster.sh up 2>&1 | tee "$work/up-candidate.out" | tee /dev/stderr >/dev/null) \
   || fail "local-cluster.sh up (this checkout) failed"
 if grep -q "overrides the versions table" "$work/up-candidate.out"; then
   grep "overrides the versions table" "$work/up-candidate.out" >&2
@@ -615,14 +626,8 @@ if grep -q "overrides the versions table" "$work/up-candidate.out"; then
 fi
 chart_versions > "$work/charts-after-update.txt"
 cat "$work/charts-after-update.txt"
-for f in "$gitops_repo"/operators/apps/*.yaml; do
-  [ -f "$f" ] || continue
-  op=$(basename "$f" .yaml)
-  pin=$(sed -n 's/^[[:space:]]*targetRevision:[[:space:]]*["'"'"']\{0,1\}\([^"'"'"'[:space:]]*\).*/\1/p' "$f" | head -1)
-  have=$(sed -n "s/^$op //p" "$work/charts-after-update.txt" | head -1)
-  [ -z "$have" ] || [ "$have" = "$pin" ] || fail "the installed chart $op is '$have', operators/apps/$op.yaml pins '$pin'"
-done
-echo "ok   every installed operator chart is its operators/apps pin"
+[ ! -e "$gitops_repo/operators" ] || fail "the 6.0 system render wrote operators/"
+echo "ok   the system repo has no operators/ folder (the cluster repo owns the operators)"
 for e in dev staging prod; do wait_healthy "$e" 900; done   # the operator may roll the instance managers
 
 step "3 Update: apply dev, then platform update --verify (operators ok, dev's moved pin, every environment's smoke tests)"

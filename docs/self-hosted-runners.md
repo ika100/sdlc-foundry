@@ -44,7 +44,7 @@ The workflows assume what a GitHub-hosted Ubuntu runner has, except where noted:
 
 - **Network access to the query API** for the system repo's alert poll (`alerts.yml`, [ADR-038](adr/038-alert-poll-on-the-gitops-runner.md)):
   the runner must reach Prometheus (`lgtm.observability.svc:9090` in-cluster) and `gh`. The poll never runs on
-  GitHub-hosted runners. For an environment's `observability.querySecret` in `system.yaml`, the runner's ServiceAccount needs `get` on that Secret.
+  GitHub-hosted runners (the guide: [ALERTS.md](ALERTS.md)). For an environment's `observability.querySecret` in `system.yaml`, the runner's ServiceAccount needs `get` on that Secret.
 
 A reference image (official runner + xz, gh, single-user Nix, devbox) is
 [`runner-image/Dockerfile` in stock-manager-gitops](https://github.com/ika100/stock-manager-gitops/blob/main/runner-image/Dockerfile).

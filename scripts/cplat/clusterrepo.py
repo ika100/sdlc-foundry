@@ -128,6 +128,28 @@ def _properties(ns: argparse.Namespace) -> list[str]:
     return data
 
 
+def create(org: str, name: str, operators: list[str], systems: dict[str, str], private: bool = True, *, dir: str = ".",  # noqa: A002
+           no_github: bool = False, ref: str = "main", skip_tasks: bool = False, data: tuple[str, ...] = ()) -> Report:
+    """Create a cluster repo (`/system:new`, spec 247) that lists `operators` and `systems` (name -> `<owner>/<repo>`) in its first
+    commit; on GitHub it gets the topic `cluster-gitops`. The caller says what is still to do (merge, token, cluster-up)."""
+    if not NAME_RE.match(name):
+        raise PlatformError(f"invalid cluster name '{name}'", hint=NAME_HINT)
+    answers = [f"owner={org}", *data]
+    if operators:
+        answers.append(f"operators={','.join(operators)}")
+    if systems:
+        answers.append("systems=" + ",".join(f"{k}={v}" for k, v in systems.items()))
+    argv = [name, "--description", f"Cluster repo for {name}", "--shape", "cluster-gitops", "--org", org, "--dir", dir, "--ref", ref]
+    for d in answers:
+        argv += ["--data", d]
+    for flag, on in (("--public", not private), ("--no-github", no_github), ("--skip-tasks", skip_tasks)):
+        if on:
+            argv.append(flag)
+    r = newsvc.execute(newsvc.resolve(argv))
+    r.title = f"New cluster repo: {org}/{name}"
+    return r
+
+
 def cmd_new(ns: argparse.Namespace) -> Report:
     name = ns.name
     if not NAME_RE.match(name):
@@ -308,6 +330,26 @@ def _require_token(repo: Path) -> None:
                         hint="; then ".join(token_fix(org, name)) + "; then run cluster add again")
 
 
+def _register(repo: Path, slug: str, system: str, ops: list[str]) -> str:
+    """Add the system (and the operators it needs) to cluster.yaml, render, and open the registration PR."""
+    original = _edit(repo, lambda s: s.__setitem__(system, _block(CommentedMap([("repo", slug)]))), ops)
+    _render(repo, original)
+    body = f"Registers system `{system}` ({slug}) in cluster.yaml and renders its Argo CD application."
+    if ops:
+        body += f"\n\nAlso adds the operators the system needs to `operators`: {', '.join(ops)}."
+    return _pr(repo, f"cluster/add-{system}", f"feat(cluster): install {system} from {slug}", body)
+
+
+def register(cluster_dir: Path, slug: str, system: str, *, preflight: bool = True, require_token: bool = True) -> str:
+    """Open the PR that registers the system repo `slug` in the cluster repo checked out in `cluster_dir`; returns its URL.
+    `preflight` runs the cluster's check with the system added (missing operators join the PR); `require_token` refuses
+    a cluster repo without the SYSTEMS_TOKEN secret. `/system:new` passes require_token=False, the migration both False."""
+    repo = Path(cluster_dir)
+    if require_token:
+        _require_token(repo)
+    return _register(repo, slug, system, _preflight(repo, system, slug) if preflight else [])
+
+
 def cmd_add(ns: argparse.Namespace) -> Report:
     repo = _repo(ns)
     gitops.require_clean(repo)
@@ -342,12 +384,7 @@ def cmd_add(ns: argparse.Namespace) -> Report:
     if ns.dry_run:
         r.will_do = steps
         return r
-    original = _edit(repo, lambda s: s.__setitem__(system, _block(CommentedMap([("repo", slug)]))), ops)
-    _render(repo, original)
-    body = f"Registers system `{system}` ({slug}) in cluster.yaml and renders its Argo CD application."
-    if ops:
-        body += f"\n\nAlso adds the operators the system needs to `operators`: {', '.join(ops)}."
-    url = _pr(repo, f"cluster/add-{system}", title, body)
+    url = _register(repo, slug, system, ops)
     r.did = [steps[0], f"added systems.{system}" + (f" and operators {', '.join(ops)}" if ops else "") + " to cluster.yaml and rendered rendered/",
              f"opened {url}"]
     r.data = {"system": system, "pr": url}

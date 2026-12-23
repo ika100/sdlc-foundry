@@ -79,9 +79,9 @@ printf '%s\n' \
   "system: todo" \
   "owner: e2e" \
   "environments:" \
-  "  dev: {host: \"{component}.{system}-dev.localhost\", operators: owner, cluster: one}" \
-  "  staging: {operators: owner, cluster: one}" \
-  "  prod: {operators: owner, cluster: two}" \
+  "  dev: {host: \"{component}.{system}-dev.localhost\", cluster: one}" \
+  "  staging: {cluster: one}" \
+  "  prod: {cluster: two}" \
   "components:" \
   "  api:" \
   "    type: service" \

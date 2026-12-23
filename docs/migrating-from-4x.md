@@ -1,18 +1,32 @@
-# Moving a 4.x repo to 5.0
+# Moving a 4.x repo to 6.0
 
-This page is for you if a repo of yours still runs the 4.x platform. One command per repo moves it to 5.0, and it proves the result before it keeps it.
+This page is for you if a repo of yours still runs the 4.x platform. The 6.0 platform cannot update a 4.x repo itself: you move it in two steps, first to the last 5.x release (`v5.42.2`), then to 6.0.
+
+## The path to 6.0
+
+1. Update the plugins: run `/plugin marketplace update`, then restart Claude Code. The `app` and `gitops` plugins no longer exist in 6.0; the next step switches your settings.
+2. In each 4.x repo, run the 5.x migration with the platform at the last 5.x tag, and merge its pull request:
+
+   ```
+   CPLAT_REF=v5.42.2 cplat platform update --migrate
+   ```
+
+   For many repos at once: `CPLAT_REF=v5.42.2 cplat platform fleet update`. It opens one PR per repo.
+3. With the 6.0 platform, run in the same repo:
+
+   ```
+   cplat platform update --migrate
+   ```
+
+   `/platform:fleet update` does it across all your repos. A repo that is still on 4.x is listed as failed with the line `6.0 cannot update a 4.x repo`, gets no PR, and every other repo is updated as before.
+
+A major release migrates only from the previous major. A repo that is further behind steps through the last release of each major in between, using `CPLAT_REF=<tag>` for each step.
 
 ## Migrating from 4.x to 5.0
 
-5.0 renames every command after the thing it acts on (`/component:ship` instead of `/svc:ship`), replaces `app.yaml` and `services.yaml` of a [system](GLOSSARY.md#system) by one file, `system.yaml`, and splits the plugins by noun. The old command names stay for one release as tombstones: they run nothing and name the new command. The full old-to-new table is in [CHANGELOG.md](CHANGELOG.md).
+5.0 renames every command after the thing it acts on (`/component:ship` instead of `/svc:ship`), replaces `app.yaml` and `services.yaml` of a [system](GLOSSARY.md#system) by one file, `system.yaml`, and splits the plugins by noun. The 4.x command names no longer exist in 6.0. The full old-to-new table is below and in [CHANGELOG.md](CHANGELOG.md).
 
-**One command per repo.** In each repo (a system's GitOps repo or a [component](GLOSSARY.md#component) repo), update the platform and run:
-
-```
-cplat platform update --migrate        # or /platform:update --migrate
-```
-
-It works on a review branch and ends in one commit. For a [system repo](GLOSSARY.md#system-repo) it:
+**One command per repo.** In each repo (a system's GitOps repo or a [component](GLOSSARY.md#component) repo), the `v5.42.2` migration is `CPLAT_REF=v5.42.2 cplat platform update --migrate`. It works on a review branch and ends in one commit. For a [system repo](GLOSSARY.md#system-repo) it:
 
 1. converts `app.yaml` and `services.yaml` into `system.yaml` (owner from `.copier-answers.yml` or the `origin` remote), writes it, and deletes the two old files. The comments of the old files are not carried over;
 2. updates the template files and `devbox.json` as `/platform:update` always does;
@@ -21,7 +35,7 @@ It works on a review branch and ends in one commit. For a [system repo](GLOSSARY
 
 A component repo only gets steps 2 and 4. `cplat platform update --migrate --dry-run` prints the whole plan and the new `system.yaml` and changes nothing. On an already migrated repo `--migrate` just runs the normal update and says `already migrated`. Without `--migrate`, the update refuses on a 4.x repo, and the renderer says `not migrated to 5.0`.
 
-**Many repos.** `/platform:fleet update` does the same across all your repos. It runs `--migrate` where a repo is below 5.0 and opens one PR per repo. It merges the PR on green CI when the proof above held (for a system repo), or for a component repo. A repo that failed is listed with the first line of the error and gets no PR.
+**Many repos.** `CPLAT_REF=v5.42.2 cplat platform fleet update` (`/platform:fleet update`) does the same across all your repos. It runs `--migrate` where a repo is below 5.0 and opens one PR per repo. It merges the PR on green CI when the proof above held (for a system repo), or for a component repo. A repo that failed is listed with the first line of the error and gets no PR.
 
 **Keys that cannot be converted.** A key without a place in `system.yaml` stops the migration before anything changes, with one line per key (`app.yaml: addons.redis (...)`). Fix it by hand and run the command again:
 
@@ -32,7 +46,7 @@ A component repo only gets steps 2 and 4. `cplat platform update --migrate --dry
 
 Host templates change their placeholders: `{service}` is `{component}` and `{app}` is `{system}`.
 
-**The plugin switch.** After the migration, install the new plugins and restart Claude Code. Run `/plugin marketplace update`. Then run `/plugin install system@sdlc-foundry`, and likewise for each other noun plugin. `app@sdlc-foundry` and `gitops@sdlc-foundry` still load, but hold only tombstones and are removed in 6.0. The command `/platform:doctor` warns while a repo still has the old files or the old plugins. It prints `cplat platform update --migrate` as the fix.
+**The plugin switch.** After the migration, install the new plugins and restart Claude Code. Run `/plugin marketplace update`. Then run `/plugin install system@sdlc-foundry`, and likewise for each other noun plugin. `app@sdlc-foundry` and `gitops@sdlc-foundry` no longer exist in 6.0. The command `/platform:doctor` warns while a repo still has the old files or the old plugins. For the old files it prints the two-step path (`CPLAT_REF=v5.42.2 cplat platform update --migrate`, merge its PR, then `cplat platform update --migrate`) as the fix; for the old plugins it names the entries to delete from `enabledPlugins`.
 
 ### What moved where
 

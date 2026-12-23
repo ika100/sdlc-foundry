@@ -20,11 +20,6 @@ from system_fixtures import (FULL5, NOT_MIGRATED, PINS, ROOT, SHA, component, gi
 
 # ---------------- AC-114.26 / AC-114.60: the dispatcher ----------------
 
-MOVED = {"new-app": "system new", "status": "system status", "app-ship": "system ship", "new-service": "component new",
-         "compose": "component add|set|remove", "ship": "component ship", "build": "component build", "addon": "resource add|remove",
-         "promote": "instance promote", "secret": "instance secret", "smoke": "instance verify", "triage": "issue triage",
-         "doctor": "platform doctor", "update-service": "platform update", "fleet": "platform fleet", "runs": "platform runs",
-         "retro": "platform retro"}
 MODULE_OF_OLD = {"new-app": "newapp", "status": "status", "app-ship": "appship", "new-service": "newsvc", "compose": "compose", "ship": "ship",
                  "build": "buildcmd", "addon": "addon", "promote": "promote", "secret": "secret", "smoke": "smoke", "triage": "triage",
                  "doctor": "doctor", "update-service": "update", "fleet": "fleet", "runs": "runs", "retro": "retro"}
@@ -38,21 +33,6 @@ def stubs(monkeypatch):
         m.main = lambda argv, name=name: calls.append((name, list(argv))) or 0
         monkeypatch.setitem(sys.modules, name, m)
     return calls
-
-
-@pytest.mark.parametrize("old, new", sorted(MOVED.items()))
-def test_a_4x_name_exits_2_with_one_line_naming_the_new_form_ac_114_26(monkeypatch, capsys, old, new):  # AC-114.26
-    calls = stubs(monkeypatch)
-    assert cplat.main([old, "anything"]) == 2
-    cap = capsys.readouterr()
-    assert cap.err.strip() == f"`cplat {old}` is `cplat {new}` in 5.0" and cap.out == ""
-    assert calls == []
-
-
-def test_promote_is_instance_promote_in_the_spec_example_ac_114_26(monkeypatch, capsys):  # AC-114.26
-    stubs(monkeypatch)
-    assert cplat.main(["promote", "x", "dev", "staging"]) == 2
-    assert capsys.readouterr().err.strip() == "`cplat promote` is `cplat instance promote` in 5.0"
 
 
 NOUN_ROUTES = [
@@ -452,18 +432,16 @@ def test_doctor_warns_while_the_old_plugins_are_enabled_ac_114_39(tmp_path, monk
     (repo / ".claude").mkdir(parents=True)
     (repo / ".claude" / "settings.json").write_text(json.dumps({"enabledPlugins": {"app@sdlc-foundry": True, "gitops@sdlc-foundry": True, "svc@sdlc-foundry": True}}))
     checks = doctor_checks(repo, monkeypatch, tmp_path / "home")
-    c = checks["plugins (4.x)"]
-    assert c["status"] == "warn" and "app@sdlc-foundry" in c["detail"] and "gitops@sdlc-foundry" in c["detail"] and "tombstones" in c["detail"]
-    # interface: the fix hint doctor prints
-    assert c["fix"] == "cplat platform update --migrate"
+    c = checks["plugins (removed)"]
+    assert c["status"] == "warn" and "app@sdlc-foundry" in c["detail"] and "gitops@sdlc-foundry" in c["detail"] and "no longer exist" in c["detail"]
+    assert c["fix"] == "delete app@sdlc-foundry, gitops@sdlc-foundry from enabledPlugins in .claude/settings.json (cplat platform update does it)"
 
 
 def test_doctor_warns_while_the_old_files_exist_ac_114_39(tmp_path, monkeypatch):  # AC-114.39
     write_old(tmp_path / "r")
     checks = doctor_checks(tmp_path / "r", monkeypatch, tmp_path / "home")
     c = checks["system.yaml"]
-    # interface: the fix hint doctor prints
-    assert c["status"] == "warn" and "app.yaml" in c["detail"] and "services.yaml" in c["detail"] and c["fix"] == "cplat platform update --migrate"
+    assert c["status"] == "warn" and "app.yaml" in c["detail"] and "services.yaml" in c["detail"] and "--migrate" in c["fix"]
 
 
 def test_doctor_is_quiet_on_a_migrated_repo_ac_114_39(tmp_path, monkeypatch):  # AC-114.39
@@ -472,11 +450,11 @@ def test_doctor_is_quiet_on_a_migrated_repo_ac_114_39(tmp_path, monkeypatch):  #
     (repo / ".claude").mkdir()
     (repo / ".claude" / "settings.json").write_text(json.dumps({"enabledPlugins": {"system@sdlc-foundry": True}}))
     checks = doctor_checks(repo, monkeypatch, tmp_path / "home")
-    assert "plugins (4.x)" not in checks or checks["plugins (4.x)"]["status"] == "ok"
+    assert "plugins (removed)" not in checks or checks["plugins (removed)"]["status"] == "ok"
     assert "system.yaml" not in checks or checks["system.yaml"]["status"] == "ok"
     assert doctor_has_5_0_checks()
 
 
 def doctor_has_5_0_checks():
     import doctor
-    return "plugins (4.x)" in (ROOT / "scripts/cplat/doctor.py").read_text() and hasattr(doctor, "run_checks")
+    return "plugins (removed)" in (ROOT / "scripts/cplat/doctor.py").read_text() and hasattr(doctor, "run_checks")

@@ -45,7 +45,7 @@ Set it with `/resource:backup <db> --env <env> --to <bucket> [--schedule <cron>]
 - The first scheduled database backup runs right after `backup` is set, so a restore point exists at once.
 - For prod, put the target in an external bucket. `/platform:doctor` warns when prod backups live in the cluster they protect (`backup location`) and when something runs in prod without a backup (`backup prod`).
 
-The platform installs what backups need (the Barman Cloud plugin, cert-manager, Velero) from `operators/`. After the first backup in a cluster, apply `operators/root.yaml` once (`devbox run bootstrap`; `cluster-up` does it locally). A cluster that owns these operators sets `environments.<env>.operators: owner`.
+The cluster repo installs what backups need (the Barman Cloud plugin, cert-manager, Velero). Its check fails until `cluster.yaml` lists them; after the first backup in a cluster, run `devbox run bootstrap` in the cluster repo once (`cluster-up` does it locally).
 
 ## Back up a database now
 

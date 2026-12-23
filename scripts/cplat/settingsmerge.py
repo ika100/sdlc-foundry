@@ -12,7 +12,7 @@ from pathlib import Path
 
 LISTS = ("allow", "ask", "deny")
 REL = ".claude/settings.json"
-DROPPED_PLUGINS = ("app@sdlc-foundry", "gitops@sdlc-foundry")   # the 4.x plugins 5.0 replaced by the noun plugins
+DROPPED_PLUGINS = ("app@sdlc-foundry", "gitops@sdlc-foundry")   # plugins that no longer exist (the 4.x ones the noun plugins replaced)
 LEGACY_SUFFIX = "@ika100-claude"   # every plugin of the marketplace before the v3.0.0 rename (doctor.LEGACY_MARKETPLACE)
 
 

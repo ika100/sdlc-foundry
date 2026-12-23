@@ -11,7 +11,7 @@ See [the domain model](DOMAIN-MODEL.md) and [ADR-060](adr/060-a-cluster-repo-own
    - List the operators the cluster installs (`operators: [cloudnative-pg, external-secrets]`).
    - Add `nack` if any system on the cluster runs an in-cluster broker (`type: broker`), since NACK creates its streams and consumers.
    - Add `keda` if any [instance](GLOSSARY.md#instance) scales on a queue (`scale.on.consumes` or `scale.on.cache`).
-   - Add `metrics-server` only on a cluster that serves no CPU and memory metrics, where `cpu` or `memory` scaling needs it (the system's `resource_metrics: install`).
+   - Add `metrics-server` only on a cluster that serves no CPU and memory metrics, where `cpu` or `memory` scaling needs it.
    - Add `secretStore` only if you do not want the default `platform-secrets` store.
    - Run `devbox run render` and commit the result under `rendered/`.
 3. Let CI read the systems: run `cplat platform app setup` ([guide](unattended-delivery.md#one-github-app-instead-of-personal-tokens)), then set the variable `PLATFORM_APP_ID` and the secret `PLATFORM_APP_PRIVATE_KEY` in the repo. Alternative: `gh secret set SYSTEMS_TOKEN -R <org>/<name>`, a fine-grained token with Contents: read on the [system repos](GLOSSARY.md#system-repo).
@@ -20,25 +20,20 @@ See [the domain model](DOMAIN-MODEL.md) and [ADR-060](adr/060-a-cluster-repo-own
 ## Install a system
 
 1. Run `/cluster:add <owner>/<system-gitops-repo>` in the cluster repo (`--name` when the repo holds several systems). It adds the system to `cluster.yaml`, renders `rendered/systems/<system>.yaml` and opens a pull request.
-2. In the system repo, set `operators: owner` in every [environment](GLOSSARY.md#environment) of `system.yaml`, including one that runs nothing, then render. The system no longer renders `operators/`; the cluster provides them.
+2. The system repo installs no operators: from 6.0 the cluster repo is their only owner ([ADR-162](adr/162-cluster-repo-owns-operators.md)), and `system.yaml` has no `operators` key.
 3. Merge the cluster PR. Argo CD syncs the system's `bootstrap/`. The CI check of the cluster repo names any operator the system still needs and any platform release mismatch.
 
 To take a system away, run `/cluster:remove <system>`. Merging deletes nothing: the namespaces `<system>-dev`, `<system>-staging` and `<system>-prod`, the application `<system>-root` and everything it created, and all data stay until a human deletes them.
 
 ## Upgrading operators
 
-An operator exists once per cluster, so its version moves once: a system's `/platform:update` moves it with dev's step, and the other environments on that cluster are checked by the smoke tests. In a cluster repo the operator list in `cluster.yaml` owns that move. Keep the cluster repo and its systems on the same platform release.
+An operator exists once per cluster, so its version moves once: a system's `/platform:update` moves it with dev's step, and the other [environments](GLOSSARY.md#environment) on that cluster are checked by the smoke tests. In a cluster repo the operator list in `cluster.yaml` owns that move. Keep the cluster repo and its systems on the same platform release.
 
 A cluster repo can install LGTM, the dev observability stack. List `lgtm` in `operators`, or in the exception file of one cluster (`clusters/<name>/cluster.yaml`). An LGTM you run yourself is declared external with `- lgtm: {external: "<x.y.z>"}` (quote the version; it is compared with the pinned image tag). A registered system needs LGTM on the cluster of every environment with `observability: {ui: lgtm}`, and `devbox run check` fails when that cluster neither lists nor declares it.
 
 Warning: anyone who reaches the cluster's Gateway with the Host header `grafana.localhost` reaches Grafana, which takes logins without real credentials. On a shared or public cluster, declare LGTM external instead of listing it.
 
-A system repo answers one of two values for `property_operators`:
-
-- `install` has the platform render External Secrets, Kyverno and LGTM under its own `operators/`. New systems do this.
-- `owner` (older repos) means the cluster's owner installs them, as an environment with `operators: owner` does.
-
-See [UPGRADES.md](UPGRADES.md).
+From 6.0 every operator, including External Secrets, Kyverno and LGTM, comes from the cluster repo; a system repo renders none. See [UPGRADES.md](UPGRADES.md).
 
 ## Operators and secret stores provided outside the repo
 
@@ -140,7 +135,7 @@ Every problem is one `ERROR:` line naming the cluster, the file and the reason. 
 
 An extra may take charts and manifests from any source the cluster's Argo CD reaches without new credentials, for example a public Helm or OCI registry. It may use the project `default` or any project that exists. Whoever can merge to the cluster repo already controls the cluster. Give each extra a `syncPolicy.retry`, so that it recovers when a dependency starts later.
 
-A system with `property_operators: install` renders its own LGTM. An LGTM extra on the same cluster needs other names and other namespaces.
+Until a 5.x system with `property_operators: install` has [migrated](#moving-an-existing-cluster), it renders its own LGTM, and an LGTM extra on the same cluster, or beside the listed `lgtm` operator, needs other names and other namespaces.
 
 To replace an LGTM extra with the listed operator, know that an extra named `operator-lgtm` is refused once `lgtm` is listed. An extra that uses the names `lgtm` or `grafana`, or the namespace `observability`, fights the listed stack. Remove the extra (its objects stay, and render prints an `UNMANAGED:` line), delete them by hand, then list `lgtm`, render and merge. To adopt the running stack instead, list `lgtm` with the same names.
 
@@ -169,15 +164,15 @@ An earlier release wrote the generated tree to `cluster/`. `/platform:update` mo
 
 ## Moving an existing cluster
 
-A cluster whose owning system installed CloudNativePG through its own `operators/root.yaml` ([ADR-058](adr/058-pinned-versions-and-platform-installed-operators.md)) moves to a cluster repo in place. Do the steps in this order.
+A 5.x system repo that installs its own operators ([ADR-058](adr/058-pinned-versions-and-platform-installed-operators.md)) moves to a cluster repo with `/platform:update --migrate` ([ADR-162](adr/162-cluster-repo-owns-operators.md)). Without `--migrate` the update refuses such a repo, and `/platform:fleet update` skips it and opens no PR.
 
-1. List every operator in the owning system's `operators/apps/` in `cluster.yaml` and check that the versions match: the cluster repo and the system must be on the same platform release, otherwise update the older one first.
-2. Bootstrap the cluster repo (`devbox run bootstrap`). The applications `platform-operators` and `operator-cloudnative-pg` are taken over by the cluster repo under the same names. Nothing is reinstalled.
-3. Set `operators: owner` in every environment of every system, and merge.
-4. Run `/cluster:add` for each system. Its `<system>-root` application is adopted.
+1. Preview with `/platform:update --migrate --dry-run`. It names the cluster repo it uses (the one that lists the system, the only one of the organization, or a new `<org>-cluster`; pass `--cluster <name>` to choose), reads the system's `operators/apps` and shows each step.
+2. Run `/platform:update --migrate`. It opens one PR in the cluster repo that lists the operators the system installed, with their versions checked against the pins of the 6.0 release, and stops. Merge it, then bootstrap the cluster repo once (`devbox run bootstrap`). The applications `platform-operators` and `operator-cloudnative-pg` (and any other `operator-<op>`) are taken over under the same names; nothing is reinstalled.
+3. Run `/platform:update --migrate` again. It opens the system's PR: the 6.0 update and the removal of `operators/` and of the 5.x keys (`operators: owner`, `property_operators`, `resource_metrics`). A proof that `applications/` and `bootstrap/` render byte-identical to 5.x runs first; any difference stops the migration.
+4. The same run opens the PR that registers the system in the cluster repo, as `/cluster:add` does. Merge the system's PR, then the cluster's.
 5. Check with `/platform:doctor`.
 
-No CloudNativePG cluster restarts and no data is lost: the cluster repo renders the same application, with the same chart, release and namespace, so Argo CD sees no change to apply. None of these applications has a finalizer, so replacing their owner deletes nothing either.
+No CloudNativePG cluster restarts and no data is lost: the cluster repo renders the same application, with the same chart, release and namespace, so Argo CD sees no change to apply. None of these applications has a finalizer, so replacing their owner deletes nothing either. A repo that holds several systems must be split first.
 
 ## Several clusters
 

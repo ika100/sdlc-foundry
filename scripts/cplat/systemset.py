@@ -1,27 +1,28 @@
-"""`system set --env ENV`: change one environment's promote rule, policy, host, operators or observability UI in system.yaml and render the manifests."""
+"""`system set --env ENV`: change one environment's promote rule, policy, host or observability UI in system.yaml and render the manifests."""
 from __future__ import annotations
 
 import argparse
 import string
 from pathlib import Path
 
-from ruamel.yaml.comments import CommentedMap
+from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
+import addon
+import alertnotify
 import gitops
 import localport
 import model
-from core import PlatformError, Report
+from core import PlatformError, Report, gh_repo, origin_remote
 
 POLICIES = ("audit", "enforce", "off")
 STAGING_PROMOTE = ("after-dev-smoke", "manual")
 OBSERVABILITY = ("lgtm", "none", "off")   # off removes the observability block
-OPERATORS = ("owner", "install")   # owner: the cluster repo installs them (the key is set); install: the system does (no key)
 PLACEHOLDERS = ("component", "system", "env")
 TREES = ("applications", "bootstrap")
 
 
-KEYS = ("promote", "policy", "host", "operators", "observability")
+KEYS = ("promote", "policy", "host", "operators", "observability", "notify")
 
 
 class _Env(argparse.Action):
@@ -42,8 +43,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--promote", action=_Key, metavar="RULE", help="staging: after-dev-smoke|manual; prod: manual")
     p.add_argument("--policy", action=_Key, metavar="POLICY", help="audit|enforce|off")
     p.add_argument("--host", action=_Key, metavar="HOST", help="host template with {component}, {system}, {env}")
-    p.add_argument("--operators", action=_Key, metavar="WHO", help="owner (a cluster repo installs the operators) | install (the system does)")
+    p.add_argument("--operators", action=_Key, metavar="WHO", help="refused in 6.0: the cluster repo installs every operator")
     p.add_argument("--observability", action=_Key, metavar="VALUE", help="lgtm|none (sets observability.ui) | off (removes the observability block)")
+    p.add_argument("--notify", action=_Key, metavar="TARGET", help="<to>=<SECRET>[,severity=<s>][,address=<a>] adds an alert target (set the secret with gh secret set) | off (removes every target)")
     p.add_argument("--system", help="system name when the repo has several")
     p.add_argument("--repo-dir", default=".", help="the system repo (default: current directory)")
     p.add_argument("--pr", action="store_true", help="create branch, commit, push and open a pull request")
@@ -67,9 +69,9 @@ def check_policy(env: str, value: str) -> None:
         raise PlatformError(f"environments.{env}.policy: '{value}' is not a policy", hint="allowed: " + ", ".join(POLICIES))
 
 
-def check_operators(env: str, value: str) -> None:
-    if value not in OPERATORS:
-        raise PlatformError(f"environments.{env}.operators: '{value}' is not allowed", hint="allowed: " + ", ".join(OPERATORS))
+def refuse_operators(env: str) -> None:
+    raise PlatformError(f"environments.{env}.operators is gone in 6.0 (the cluster repo installs every operator)",
+                        hint="list the operators in the cluster repo's cluster.yaml")
 
 
 def check_observability(env: str, value: str, block) -> None:
@@ -83,6 +85,46 @@ def check_observability(env: str, value: str, block) -> None:
     others = [str(k) for k in block if k != "ui"]
     if value == "off" and others:
         raise PlatformError(f"{key}: off would remove {', '.join(others)}", hint="--observability none (keeps the collector without a UI)")
+
+
+def parse_notify(env: str, value: str) -> dict | None:
+    """`off` -> None; `<to>=<SECRET>[,severity=<s>][,address=<a>]` -> the target mapping."""
+    if value == "off":
+        return None
+    first, *rest = value.split(",")
+    to, eq, secret = first.partition("=")
+    pairs = [r.partition("=") for r in rest]
+    if not eq or not to or any(not sep or not k for k, sep, _ in pairs):
+        raise PlatformError(f"environments.{env}.observability.notify: '{value}' is not <to>=<SECRET>[,severity=<s>][,address=<a>]")
+    item = {"to": to, "secret": secret}
+    item.update({k: v for k, _, v in pairs})
+    return item
+
+
+def check_notify(env: str, value: str, conf) -> None:
+    """Refuse a value that would leave the environment's notify list broken (the shared `alertnotify` lines)."""
+    item = parse_notify(env, value)
+    if item is None:
+        return
+    obs = (conf or {}).get("observability")
+    if obs is None:
+        raise PlatformError(f"environments.{env}.observability: notify needs observability (set --observability lgtm or none first)")
+    targets = [dict(t) for t in obs.get("notify") or [] if isinstance(t, dict)]
+    same = [i for i, t in enumerate(targets) if (t.get("to"), t.get("secret")) == (item["to"], item["secret"])]
+    if same:
+        targets[same[0]] = item
+    else:
+        targets.append(item)
+    try:
+        alertnotify.check_targets(env, {**obs, "notify": targets})
+    except ValueError as e:
+        raise PlatformError(str(e)) from e
+
+
+def notify_item(item: dict) -> CommentedMap:
+    m = CommentedMap(item)
+    m.fa.set_flow_style()
+    return m
 
 
 def check_host(env: str, value: str) -> None:
@@ -161,8 +203,8 @@ def check_group(g: dict, envs: dict, seen: list[str], system: str, several: bool
         raise PlatformError(f"no environment '{env}' in {system}", hint="environments: " + ", ".join(envs))
     if not keys:
         if several:
-            raise PlatformError(f"environments.{env}: nothing to change", hint=f"pass at least one of --promote, --policy, --host, --operators, --observability after --env {env}")
-        raise PlatformError("nothing to change", hint="pass at least one of --promote, --policy, --host, --operators, --observability")
+            raise PlatformError(f"environments.{env}: nothing to change", hint=f"pass at least one of --promote, --policy, --host, --operators, --observability, --notify after --env {env}")
+        raise PlatformError("nothing to change", hint="pass at least one of --promote, --policy, --host, --operators, --observability, --notify")
     if "promote" in keys:
         check_promote(env, keys["promote"])
     if "policy" in keys:
@@ -170,9 +212,14 @@ def check_group(g: dict, envs: dict, seen: list[str], system: str, several: bool
     if "host" in keys:
         check_host(env, keys["host"])
     if "operators" in keys:
-        check_operators(env, keys["operators"])
+        refuse_operators(env)
     if "observability" in keys:
         check_observability(env, keys["observability"], (envs[env] or {}).get("observability"))
+    if "notify" in keys:
+        conf = dict(envs[env] or {})
+        if keys.get("observability") in ("lgtm", "none") and conf.get("observability") is None:
+            conf["observability"] = {"ui": keys["observability"]}    # set in the same group
+        check_notify(env, keys["notify"], conf)
 
 
 def plan_group(g: dict, envs: dict, system: str, several: bool) -> None:
@@ -184,11 +231,20 @@ def plan_group(g: dict, envs: dict, system: str, several: bool) -> None:
     if wanted.get("observability") == "off" and "observability" not in (envs[env] or {}):
         g["noop"] = f"environments.{env}.observability is not set; nothing to remove"
         del wanted["observability"]
+    notify = wanted.get("notify")
+    if notify == "off" and not ((envs[env] or {}).get("observability") or {}).get("notify"):
+        g["noop"] = (g["noop"] + "; " if g["noop"] else "") + f"environments.{env}.observability.notify is not set; nothing to remove"
+        del wanted["notify"]
     g["wanted"] = wanted
     g["obs"] = given.get("observability")
     g["host"] = given.get("host") or (envs[env] or {}).get("host")
     g["grafana"] = {"grafana_url": model.grafana_url(g["host"], system) if g["obs"] == "lgtm" else None} if g["obs"] is not None else {}
-    g["lines"] = [f"remove environments.{env}.operators (the system installs its operators)" if (k, v) == ("operators", "install")
+    item = parse_notify(env, notify) if "notify" in wanted else None
+    g["secret"] = item["secret"] if item else None
+    if "notify" in given:
+        g["grafana"] = {**g["grafana"], "notify_secret": g["secret"]}    # the JSON facts of the group
+    g["lines"] = [f"remove environments.{env}.observability.notify" if (k, v) == ("notify", "off")
+                  else f"add notify {item['to']} to environments.{env}.observability (secret {item['secret']}, severity {item.get('severity', 'warning')})" if k == "notify" and item
                   else f"remove environments.{env}.observability" if (k, v) == ("observability", "off")
                   else f"set environments.{env}.observability.ui to {v}" if k == "observability"
                   else f"set environments.{env}.{k} to {v}" for k, v in wanted.items()]
@@ -200,14 +256,28 @@ def apply_group(envs: dict, g: dict) -> None:
     if conf is None:
         envs[env] = conf = {}
     for k, v in g["wanted"].items():
-        if (k, v) == ("operators", "install"):
-            conf.pop("operators", None)
-            continue
         if k == "observability":
             if v == "off":
                 conf.pop("observability", None)
                 continue
             add_nested_key(conf, "observability", "ui", v)
+            continue
+        if k == "notify":
+            block = conf.get("observability")
+            if v == "off":
+                if block is not None:
+                    block.pop("notify", None)
+                continue
+            item = notify_item(parse_notify(env, v) or {})
+            seq = block.get("notify") if block is not None else None
+            if seq is None:
+                seq = CommentedSeq()
+                add_nested_key(conf, "observability", "notify", seq)
+            same = [i for i, t in enumerate(seq) if (t.get("to"), t.get("secret")) == (item["to"], item["secret"])]
+            if same:
+                seq[same[0]] = item
+            else:
+                seq.append(item)
             continue
         add_key(conf, k, DoubleQuotedScalarString(v) if k == "policy" and v == "off" else v)    # a bare off is false in YAML 1.1
 
@@ -262,7 +332,7 @@ def main(argv: list[str]) -> int:
         r.data = {"changed": [], "pr": None, **extra, **({"wait": None, "no_wait": []} if several else {})}
         emit(r, ns.dry_run)
         return 0
-    if not ns.dry_run:
+    if ns.pr and not ns.dry_run:    # a local edit may follow another; only a PR must carry nothing else
         gitops.require_clean(repo)
 
     r = Report(title=title)
@@ -293,6 +363,7 @@ def main(argv: list[str]) -> int:
     changed = gitops.rendered_changes(repo)
     r.did.extend(line for g in groups for line in g["lines"])
     r.did.append(f"updated system.yaml and regenerated {len(changed)} file(s)")
+    operator_lines = addon.report_operators(repo, r, ns.json)
     url = None
     if ns.pr:
         if several:
@@ -308,6 +379,11 @@ def main(argv: list[str]) -> int:
         r.next_steps.append("review and merge the PR; Argo syncs after the merge")
     else:
         r.next_steps.append("review the diff, run `devbox run validate`, then commit (or re-run with --pr)")
+    for g in changed_groups:
+        if g["secret"]:
+            found = origin_remote(repo)
+            slug = gh_repo(found[1], found[0]) if found else "<owner>/<repo>"
+            r.next_steps.append(f"set the secret: `gh secret set {g['secret']} -R {slug}`")
     if several:
         wait, no_wait = wait_hint(app_dir, envs_changed, ns.system)
         extra = {**extra, "wait": wait, "no_wait": no_wait}
@@ -317,4 +393,5 @@ def main(argv: list[str]) -> int:
     r.undo.append("discard the working-tree changes under applications and bootstrap")
     r.data = {"changed": changed, "pr": url, **extra}
     emit(r, False)
+    addon.print_operators(operator_lines)
     return 0

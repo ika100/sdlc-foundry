@@ -96,7 +96,7 @@ def test_the_json_external_block_keeps_two_keys_even_with_the_new_keys(tmp_path,
 def world(shared_renders, tmp_path, monkeypatch):
     repo = cluster_repo(shared_renders, tmp_path)
     s = stubs(tmp_path, monkeypatch)
-    (repo / ".platform-version").write_text("platform: 5.1.0\n")
+    (repo / ".platform-version").write_text("platform: 6.1.0\n")
     return repo, s
 
 
@@ -124,7 +124,7 @@ def test_check_prints_the_kustomize_warning_and_still_succeeds(world):  # AC-228
 def test_check_fails_a_shared_helm_namespace_with_the_render_error(world):  # AC-228.4
     p, out = check_with(world, helm_comp(("dev", "staging"), namespace="ai-ops"), {"dev": LOCAL, "staging": LOCAL, "prod": HOME})
     assert p.returncode == 1
-    want = ("ERROR: todo: acme/todo-gitops does not render with this cluster's platform release 5.1.0: components.ai-ops: external helm chart "
+    want = ("ERROR: todo: acme/todo-gitops does not render with this cluster's platform release 6.1.0: components.ai-ops: external helm chart "
             "in dev and staging deploys into namespace ai-ops on cluster local: two Applications would own one Helm release; give one "
             "of them its own namespace with external.envNamespace.staging")
     assert want in out.splitlines()

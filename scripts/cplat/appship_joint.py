@@ -239,7 +239,8 @@ def pin(gitops: Path, st: dict, repo_id: str, tag: str) -> tuple[str, list[str]]
 # ---------------- refresh before land (spec 166) ----------------
 
 # what render.py writes (and cplat's restore state): a conflict there is resolved by taking main's file and rendering again
-GENERATED = re.compile(r"^(?:applications/[^/]+/(?:applicationset\.yaml|overlays/|addons/|policies/|engine/|autonomy\.json)|operators/|bootstrap/)")
+GENERATED = (r"applications/[^/]+/(?:applicationset\.yaml|overlays/|addons/|policies/|engine/|autonomy\.json)", r"bootstrap/")
+_GENERATED_RE = re.compile("^(?:" + "|".join(GENERATED) + ")")
 
 
 def _newer_pin(e: dict, ours: str, theirs: str | None, org: str, rid: str) -> bool:
@@ -269,7 +270,7 @@ def refresh(gitops: Path, st: dict) -> tuple[str | None, list[str]]:
         merged = run(["git", *core.git_identity(wt), "merge", "-q", "--no-edit", "--no-ff", "origin/main"], cwd=wt, check=False)
         if merged.returncode != 0:
             conflicted = git(wt, "diff", "--name-only", "--diff-filter=U").split()
-            source = [f for f in conflicted if not GENERATED.match(f)]
+            source = [f for f in conflicted if not _GENERATED_RE.match(f)]
             if source or not conflicted:
                 run(["git", "merge", "--abort"], cwd=wt, check=False)
                 where = f"conflicts with main in {', '.join(source)}" if source else "could not merge main"
@@ -477,6 +478,12 @@ def _land(gitops: Path, timeout: float, wait_timeout: float, interval: float = 2
         if reason:
             state.escalate(gitops, reason, "code")
             return waits.RED, [*lines, reason]
+        # AC-247.4: ship applies no operator; it stops ("stopped before deploying: <cluster> does not provide <op> for dev; ...", built
+        # by appship.operator_gate, "run the system command again to open the cluster PR" when no PR exists) before the dev PR merges
+        stop = appship.operator_gate(gitops, sched.entry_path(gitops, spec_id))
+        if stop:
+            state.escalate(gitops, stop, "environment")
+            return waits.RED, [*lines, stop]
         b = _Budget(budget)
         ok, more = _land_pr(gitops, pr, "dev", "dev PR", timeout, interval, b)
         if ok is None:
@@ -486,8 +493,6 @@ def _land(gitops: Path, timeout: float, wait_timeout: float, interval: float = 2
         lines += [f"dev PR merged: {pr}", *more]
         lines += _open_early(gitops, st)
         st = state.require_state(gitops)
-        ops, steps = appship.install_operators(gitops, st.get("context"))
-        lines += ops
         sha = git(gitops, "rev-parse", "HEAD")
         lines += delete_markers(gitops, spec_id)
         wt = sched.entry_path(gitops, spec_id)
@@ -496,9 +501,6 @@ def _land(gitops: Path, timeout: float, wait_timeout: float, interval: float = 2
 
         def merged(s: dict) -> None:
             s["dev_merged"] = sha
-            entry = next((i for i, r in s["repos"].items() if r.get("shape") == "system"), None)
-            if steps and entry:
-                s["repos"][entry]["human_steps"] = [*(s["repos"][entry].get("human_steps") or []), *steps]
         st = state.update(gitops, merged)
     else:
         b = _Budget(budget)

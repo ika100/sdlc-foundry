@@ -151,9 +151,9 @@ write_system() {
     "system: ext" \
     "owner: e2e" \
     "environments:" \
-    "  dev: {operators: owner}" \
-    "  staging: {operators: owner}" \
-    "  prod: {operators: owner}" \
+    "  dev: {}" \
+    "  staging: {}" \
+    "  prod: {}" \
     "components:" \
     "  wid:" \
     "    type: service" \

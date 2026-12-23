@@ -22,7 +22,7 @@ import release_support
 from cluster_fixtures import base, cluster_repo, render, render_ok, script, stubs, sys_doc, system_repo, write_cluster
 from resources_fixtures import APP, comp, platform_render_module, system
 from scale_fixtures import KEDA, METRICS, RES, cache, cache_system, cpu, expected_operator, lag, length, queue_system, sdoc
-from system_fixtures import ROOT, files, git, mod, write_system
+from system_fixtures import RENDER5, ROOT, files, git, mod, write_system
 from test_commands_114 import commit, gitops5, render_check, run, sysdoc  # noqa: F401  (gitops5 is a fixture)
 
 T = ROOT / "templates" / "system"
@@ -439,52 +439,45 @@ def queue_dev(**top):
     return cache_system(None, {"dev": {"scale": length()}}, **top)
 
 
-def owner(doc, *envs):
-    for e in envs:
-        doc["environments"][e]["operators"] = "owner"
-    return doc
+def op_system(path, doc):
+    """A 6.0 system repo the doctor reads its operator needs from: the system plus the repo's own renderer (spec 247)."""
+    write_system(path, doc)
+    (path / "scripts").mkdir(exist_ok=True)
+    shutil.copy(RENDER5, path / "scripts" / "render.py")
+    return path
+
+
+def listed(monkeypatch, metrics: bool = False):
+    """The doctor finds one cluster repo that lists the system, with or without metrics-server."""
+    import doctor
+    monkeypatch.setattr(doctor, "_cluster_info", lambda r: (["acme/home"], metrics))
 
 
 def test_doctor_is_ok_when_keda_matches_and_names_the_queue_triggered_instances_ac_120_18(tmp_path, monkeypatch):  # AC-120.18
     kube(monkeypatch, keda="2.19.0")
-    write_system(tmp_path, queue_dev())
+    op_system(tmp_path, queue_dev())
     [row] = keda_rows(tmp_path)
     assert row["status"] == "ok"
-    assert row["detail"] == "installed 2.19.0, expected 2.19.0 (Argo CD application operator-keda); queue-triggered: worker (dev)"
+    assert row["detail"] == "installed 2.19.0, expected 2.19.0 (no cluster repo lists this system); queue-triggered: worker (dev)"
 
 
 def test_doctor_warns_naming_a_missing_keda_ac_120_18(tmp_path, monkeypatch):  # AC-120.18
     kube(monkeypatch)
-    write_system(tmp_path, queue_dev())
+    listed(monkeypatch)
+    op_system(tmp_path, queue_dev())
     [row] = keda_rows(tmp_path)
     assert row["status"] == "warn"
-    assert row["detail"] == "not installed in the current kube context, expected 2.19.0 (Argo CD application operator-keda); queue-triggered: worker (dev)"
-    assert row["fix"] == "apply operators/root.yaml once: KUBE_CONTEXT=k3d-shop devbox run bootstrap (local: devbox run cluster-up)"
+    assert row["detail"] == "not installed in the current kube context, expected 2.19.0 (cluster repo acme/home); queue-triggered: worker (dev)"
+    assert row["fix"] == "list keda in acme/home's cluster.yaml (the system commands open that PR)"
 
 
 def test_doctor_warns_naming_both_versions_when_keda_differs_ac_120_25(tmp_path, monkeypatch):  # AC-120.25
     kube(monkeypatch, keda="2.18.0")
-    write_system(tmp_path, queue_dev())
+    op_system(tmp_path, queue_dev())
     [row] = keda_rows(tmp_path)
     assert row["status"] == "warn"
-    assert row["detail"] == "installed 2.18.0, expected 2.19.0 (Argo CD application operator-keda); queue-triggered: worker (dev)"
-    assert row["fix"] == "sync operator-keda in Argo CD"
-
-
-def test_doctor_checks_an_owner_managed_environment_and_names_instances_and_version_ac_120_18(tmp_path, monkeypatch):  # AC-120.18
-    write_system(tmp_path, owner(queue_dev(), "dev"))
-    kube(monkeypatch)
-    [row] = keda_rows(tmp_path)
-    assert row["status"] == "warn"
-    assert row["detail"] == "not installed in the current kube context, expected 2.19.0 (operators: owner in dev); queue-triggered: worker (dev)"
-    assert row["fix"] == "install the keda chart 2.19.0 (operator 2.19.0)"
-    kube(monkeypatch, keda="2.20.1")
-    [row] = keda_rows(tmp_path)
-    assert row["status"] == "warn" and "installed 2.20.1, expected 2.19.0 (operators: owner in dev)" in row["detail"]
-    assert row["fix"] == "move the keda chart to 2.19.0 (operator 2.19.0)"
-    kube(monkeypatch, keda="2.19.0")
-    [row] = keda_rows(tmp_path)
-    assert row["status"] == "ok" and row["detail"].endswith("(operators: owner in dev); queue-triggered: worker (dev)")
+    assert row["detail"] == "installed 2.18.0, expected 2.19.0 (no cluster repo lists this system); queue-triggered: worker (dev)"
+    assert row["fix"] == "sync operator-keda in the cluster repo's Argo CD"
 
 
 def test_the_keda_row_lists_every_queue_triggered_instance_in_model_order_and_no_cpu_ones_ac_120_18(tmp_path, monkeypatch):  # AC-120.18
@@ -492,32 +485,33 @@ def test_the_keda_row_lists_every_queue_triggered_instance_in_model_order_and_no
     b = comp("b", ["sessions"], resources=RES, scale=length())
     a = comp("a", ["sessions"], resources=RES, envs=("dev", "staging"), scale=length())
     c = comp("c", resources=RES, scale=cpu(3))
-    write_system(tmp_path, system({"sessions": cache()}, {"b": b, "a": a, "c": c}))
+    op_system(tmp_path, system({"sessions": cache()}, {"b": b, "a": a, "c": c}))
     [row] = keda_rows(tmp_path)
     assert row["detail"].endswith("; queue-triggered: b (dev), b (staging), b (prod), a (dev), a (staging)")
 
 
 def test_doctor_has_no_keda_row_without_a_queue_trigger_or_kubectl_ac_120_18(tmp_path, monkeypatch):  # AC-120.18
     kube(monkeypatch)
-    write_system(tmp_path / "with", queue_dev())
+    op_system(tmp_path / "with", queue_dev())
     assert len(keda_rows(tmp_path / "with")) == 1, "a queue-triggered instance does get one"
-    write_system(tmp_path / "cpu", sdoc(cpu(5)))
-    write_system(tmp_path / "none", sdoc(None, replicas=2))
+    op_system(tmp_path / "cpu", sdoc(cpu(5)))
+    op_system(tmp_path / "none", sdoc(None, replicas=2))
     for d in ("cpu", "none"):
         assert keda_rows(tmp_path / d) == [], d
     kube(monkeypatch, kubectl=False)
-    write_system(tmp_path / "queue", queue_dev())
+    op_system(tmp_path / "queue", queue_dev())
     assert keda_rows(tmp_path / "queue") == []
 
 
 def test_doctor_lists_keda_after_nack_and_before_metrics_server_ac_120_25(tmp_path, monkeypatch):  # AC-120.25
     import doctor
     kube(monkeypatch)
-    (tmp_path / ".copier-answers.yml").write_text("resource_metrics: install\n")
+    listed(monkeypatch, metrics=True)
     doc = queue_system(comps={"api": comp("api", provides=["jobs"], resources=RES, scale=cpu(3)),
                               "worker": comp("worker", consumes=["jobs"], resources=RES, envs=("dev",), scale=lag())})
-    write_system(tmp_path, doc)
-    assert [c["name"] for c in doctor.check_operators(tmp_path)] == ["operator nack", "operator keda", "operator metrics-server"]
+    op_system(tmp_path, doc)
+    names = [c["name"] for c in doctor.check_operators(tmp_path)]
+    assert [n for n in names if n in ("operator nack", "operator keda", "operator metrics-server")] == ["operator nack", "operator keda", "operator metrics-server"]
 
 
 def ms_rows(repo):
@@ -525,33 +519,29 @@ def ms_rows(repo):
     return [c for c in doctor.check_operators(repo) if c["name"] == "operator metrics-server"]
 
 
-def test_doctor_checks_metrics_server_only_for_the_install_answer_and_a_cpu_instance_ac_120_27(tmp_path, monkeypatch):  # AC-120.27
+def test_doctor_checks_metrics_server_only_when_the_cluster_repo_lists_it_and_a_cpu_instance_ac_120_27(tmp_path, monkeypatch):  # AC-120.27
     kube(monkeypatch, metrics_server="0.9.0")
     doc = sdoc(None, dev={"scale": cpu(5)})
-    write_system(tmp_path / "a", doc)
-    assert ms_rows(tmp_path / "a") == [], "no answer means provided"
-    write_system(tmp_path / "b", doc)
-    (tmp_path / "b" / ".copier-answers.yml").write_text("resource_metrics: provided\n")
-    assert ms_rows(tmp_path / "b") == []
-    write_system(tmp_path / "c", doc)
-    (tmp_path / "c" / ".copier-answers.yml").write_text("resource_metrics: install\n")
-    [row] = ms_rows(tmp_path / "c")
-    assert row["status"] == "ok" and row["detail"] == "installed 0.9.0, expected 0.9.0 (Argo CD application operator-metrics-server)"
-    write_system(tmp_path / "d", queue_dev())
-    (tmp_path / "d" / ".copier-answers.yml").write_text("resource_metrics: install\n")
+    op_system(tmp_path / "a", doc)
+    listed(monkeypatch, metrics=False)
+    assert ms_rows(tmp_path / "a") == [], "a cluster repo without metrics-server: the system does not rely on it"
+    listed(monkeypatch, metrics=True)
+    [row] = ms_rows(tmp_path / "a")
+    assert row["status"] == "ok" and row["detail"] == "installed 0.9.0, expected 0.9.0 (cluster repo acme/home)"
+    op_system(tmp_path / "d", queue_dev())
     assert ms_rows(tmp_path / "d") == [], "a queue trigger needs no resource metrics"
 
 
 def test_doctor_warns_when_metrics_server_is_missing_or_at_another_version_ac_120_25(tmp_path, monkeypatch):  # AC-120.25
-    write_system(tmp_path, sdoc(None, dev={"scale": cpu(5)}))
-    (tmp_path / ".copier-answers.yml").write_text("resource_metrics: install\n")
+    op_system(tmp_path, sdoc(None, dev={"scale": cpu(5)}))
+    listed(monkeypatch, metrics=True)
     kube(monkeypatch)
     [row] = ms_rows(tmp_path)
-    assert row["status"] == "warn" and row["detail"] == "not installed in the current kube context, expected 0.9.0 (Argo CD application operator-metrics-server)"
+    assert row["status"] == "warn" and row["detail"] == "not installed in the current kube context, expected 0.9.0 (cluster repo acme/home)"
     kube(monkeypatch, metrics_server="0.8.0")
     [row] = ms_rows(tmp_path)
-    assert row["status"] == "warn" and row["detail"] == "installed 0.8.0, expected 0.9.0 (Argo CD application operator-metrics-server)"
-    assert row["fix"] == "sync operator-metrics-server in Argo CD"
+    assert row["status"] == "warn" and row["detail"] == "installed 0.8.0, expected 0.9.0 (cluster repo acme/home)"
+    assert row["fix"] == "sync operator-metrics-server in the cluster repo's Argo CD"
 
 
 def metrics_rows(repo):
@@ -583,17 +573,7 @@ def test_doctor_warns_when_the_cluster_serves_no_resource_metrics_ac_120_17(tmp_
     assert row["name"] == "resource metrics" and row["status"] == "warn"
     assert row["detail"] == ("the current kube context serves no resource metrics (metrics.k8s.io); "
                              "the cpu and memory triggers of api (dev), api (staging) cannot scale")
-    assert row["fix"] == ("set resource_metrics: install in .copier-answers.yml and run devbox run render (the platform then installs metrics-server 3.14.0), "
-                          "or install a metrics server yourself")
-
-
-def test_the_fix_changes_when_the_answer_is_already_install_ac_120_17(tmp_path, monkeypatch):  # AC-120.17
-    kube(monkeypatch, metrics="")
-    write_system(tmp_path, sdoc(None, dev={"scale": cpu(5)}))
-    (tmp_path / ".copier-answers.yml").write_text("resource_metrics: install\n")
-    [row] = metrics_rows(tmp_path)
-    assert row["status"] == "warn"
-    assert row["fix"] == "apply operators/root.yaml once: KUBE_CONTEXT=k3d-shop devbox run bootstrap (local: devbox run cluster-up)"
+    assert row["fix"] == "list metrics-server in <cluster repo>'s cluster.yaml, or install a metrics server yourself"
 
 
 def test_there_is_no_resource_metrics_row_without_a_cpu_or_memory_instance_or_kubectl_ac_120_17(tmp_path, monkeypatch):  # AC-120.17
@@ -674,32 +654,10 @@ def test_the_cluster_repo_copy_of_the_cluster_script_is_byte_equal_ac_120_17(): 
 def test_the_cluster_scripts_parse_ac_120_17():  # AC-120.17
     if not shutil.which("bash"):
         pytest.skip("no bash")
-    for name in ("bootstrap.sh", "local-cluster.sh"):
-        assert re.search(r"(?i)keda", (T / "scripts" / name).read_text()), name
-        p = subprocess.run(["bash", "-n", str(T / "scripts" / name)], capture_output=True, text=True)
+    for path in (T.parent / "cluster-gitops" / "scripts" / "bootstrap.sh", T / "scripts" / "local-cluster.sh"):   # spec 247: the cluster repo owns bootstrap.sh
+        assert path.name == "bootstrap.sh" or re.search(r"(?i)keda", path.read_text()), path.name   # bootstrap.sh takes the operators from render.py --crds
+        p = subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True)
         assert p.returncode == 0, p.stderr
-
-
-def test_bootstrap_waits_for_the_keda_crd_and_skips_the_metrics_server_ac_120_27():  # AC-120.27
-    text = (T / "scripts" / "bootstrap.sh").read_text()
-    assert re.search(r"(?m)^\s*keda\) crd=scaledobjects\.keda\.sh ;;", text)
-    assert re.search(r"(?m)^\s*nack\) crd=streams\.jetstream\.nats\.io ;;", text) and re.search(r"(?m)^\s*\*\) continue ;;", text)
-    assert not re.search(r"(?m)^\s*metrics-server\)", text), "metrics-server has no CRD and falls through"
-    assert re.search(r"(?i)keda", text.split("set -euo", 1)[0]) and re.search(r"(?i)metrics-server", text.split("set -euo", 1)[0])
-
-
-# ---------------- AC-120.17 / .27: the copier answer ----------------
-
-QUESTION = ("Does the cluster already serve resource metrics (metrics.k8s.io)? provided: yes (k3s, k3d, GKE, AKS, EKS with its metrics-server add-on); "
-            "install: the platform installs metrics-server when an instance scales on cpu or memory.")
-
-
-def test_the_gitops_template_asks_resource_metrics_after_cluster_server_ac_120_27():  # AC-120.27
-    doc = yaml.safe_load((T / "copier.yml").read_text())
-    assert doc.get("resource_metrics") == {"type": "str", "help": QUESTION, "choices": ["provided", "install"], "default": "provided"}
-    assert list(doc["resource_metrics"]) == ["type", "help", "choices", "default"]
-    keys = list(doc)
-    assert keys.index("resource_metrics") == keys.index("cluster_server") + 1
 
 
 # ---------------- AC-120.25 / .27: cluster repos ----------------
@@ -708,12 +666,12 @@ def test_the_gitops_template_asks_resource_metrics_after_cluster_server_ac_120_2
 def crepo(shared_renders, tmp_path, monkeypatch):
     repo = cluster_repo(shared_renders, tmp_path)
     s = stubs(tmp_path, monkeypatch)
-    (repo / ".platform-version").write_text("platform: 5.1.0\n")
+    (repo / ".platform-version").write_text("platform: 6.0.0\n")
     return repo, s
 
 
 def keda_doc(name="alpha", scale=None):
-    doc = sys_doc(name)
+    doc = sys_doc(name, owner_envs=())     # spec 247: a 6.0 system has no operators key
     doc["resources"] = {"sessions": {"type": "cache"}}
     doc["components"]["api"] = comp("api", ["sessions"], resources=RES, scale=scale or length())
     return doc
@@ -736,7 +694,7 @@ def test_the_crds_flag_skips_an_operator_without_a_crd_ac_120_25(shared_renders,
 
 def test_the_cluster_check_asks_for_keda_for_a_queue_triggered_system_ac_120_27(crepo):  # AC-120.27
     repo, s = crepo
-    system_repo(s["fixtures"], "acme/alpha-gitops", keda_doc())
+    system_repo(s["fixtures"], "acme/alpha-gitops", keda_doc(), release="6.0.0")
     write_cluster(repo, base(systems={"alpha": {"repo": "acme/alpha-gitops"}}))
     render_ok(repo, repo.joinpath("cluster.yaml").read_text())
     p = script(repo, "check.py")
@@ -749,7 +707,7 @@ def test_the_cluster_check_asks_for_keda_for_a_queue_triggered_system_ac_120_27(
 
 def test_the_cluster_check_is_quiet_when_keda_is_listed_ac_120_27(crepo):  # AC-120.27
     repo, s = crepo
-    system_repo(s["fixtures"], "acme/alpha-gitops", keda_doc())
+    system_repo(s["fixtures"], "acme/alpha-gitops", keda_doc(), release="6.0.0")
     write_cluster(repo, base(operators=["keda", "external-secrets"], systems={"alpha": {"repo": "acme/alpha-gitops"}}))
     render_ok(repo, repo.joinpath("cluster.yaml").read_text())
     p = script(repo, "check.py")
@@ -759,7 +717,7 @@ def test_the_cluster_check_is_quiet_when_keda_is_listed_ac_120_27(crepo):  # AC-
 def test_the_cluster_check_asks_for_no_keda_without_a_queue_trigger_and_never_for_metrics_server_ac_120_27(crepo):  # AC-120.27
     repo, s = crepo
     doc = keda_doc(scale={"max": 3, "on": {"cpu": 60}})
-    system_repo(s["fixtures"], "acme/alpha-gitops", doc)
+    system_repo(s["fixtures"], "acme/alpha-gitops", doc, release="6.0.0")
     write_cluster(repo, base(systems={"alpha": {"repo": "acme/alpha-gitops"}}))
     render_ok(repo, repo.joinpath("cluster.yaml").read_text())
     out = script(repo, "check.py")
@@ -783,7 +741,7 @@ def test_the_e2e_script_declares_the_scaled_consumer_with_scale_to_zero_ac_120_2
 
 
 def test_the_e2e_script_proves_the_pins_the_rendered_files_and_the_model_ac_120_25():  # AC-120.25 (needs a cluster)
-    need(e2e(), "operators/apps/keda.yaml", "2.19.0", "keda-operator", "scaledobject.yaml", "operators/apps/metrics-server.yaml", "autoscaling")
+    need(e2e(), "keda_pin=2.19.0", "2.19.0", "keda-operator", "scaledobject.yaml", "metrics-server", "autoscaling")
     assert re.search(r"\bhelmcharts\.helm\.cattle\.io\b", e2e()) and re.search(r"\btriggerauthentications\.keda\.sh\b", e2e())
     assert re.search(r"\bscaledobjects\.keda\.sh\b", e2e())
 
@@ -845,7 +803,7 @@ def test_the_e2e_script_switches_back_to_replicas_and_samples_the_count_ac_120_2
 
 
 def test_the_e2e_script_cleans_up_the_scaling_objects_before_the_remaining_steps_ac_120_27():  # AC-120.27 (needs a cluster)
-    need(e2e(), "operators/apps/keda.yaml", "resource remove bus", "streams.jetstream.nats.io")
+    need(e2e(), "keda", "resource remove bus", "streams.jetstream.nats.io")
     assert re.search(r"(?i)clean-?up", e2e())
 
 
@@ -914,7 +872,7 @@ def test_the_keys_tables_list_scale_for_components_and_instances_ac_120_24():  #
 def test_the_renderer_docstring_documents_scale_ac_120_24():  # AC-120.24
     doc = platform_render_module("render_120_doc").__doc__
     assert re.search(r"scale:\s*\{min: \d+, max: \d+, on: \{cpu: \d+\}\}", doc)
-    for pattern in (r"on: \{memory: \d+\}", r"on: \{consumes: [\w-]+, lag: \d+\}", r"on: \{cache: [\w-]+, list: [\w-]+, length: \d+\}", r"resource_metrics", r"1\.\.20|1 to 20|1-20|at most 20"):
+    for pattern in (r"on: \{memory: \d+\}", r"on: \{consumes: [\w-]+, lag: \d+\}", r"on: \{cache: [\w-]+, list: [\w-]+, length: \d+\}", r"metrics-server", r"1\.\.20|1 to 20|1-20|at most 20"):
         assert re.search(pattern, doc), pattern
 
 

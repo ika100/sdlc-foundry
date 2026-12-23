@@ -91,16 +91,11 @@ Plan for one environment per step. The platform waits up to 15 minutes for the r
 
 Every environment of a gitops repo deploys to one cluster, the shared cluster of the system, so an operator exists once there. It moves with dev's step and is checked against the smoke tests of every environment on that cluster. Separate clusters, one per environment, are not supported yet: a system has one cluster and the operator moves once.
 
-With `operators: owner` on an environment, the cluster's owner installs the operators and the platform does not render them; `cplat platform update --verify` and doctor still check what the environment needs. A cluster repo installs the operators for several systems; see [CLUSTERS.md](CLUSTERS.md).
+From 6.0 the cluster repo installs every operator and a [system repo](GLOSSARY.md#system-repo) renders none ([ADR-162](adr/162-cluster-repo-owns-operators.md)); the 5.x answers `operators: owner` and `property_operators` are gone; `cplat platform update --verify` and doctor still check what each environment needs. See [CLUSTERS.md](CLUSTERS.md).
 
-## property_operators
+## Moving a 5.x system to 6.0
 
-External Secrets, Kyverno and the LGTM dev stack depend on what an environment declares (secrets, `policy`, `observability`). The gitops repo answers `property_operators`:
-
-- `install`: the platform renders them under `operators/`, only for what the system uses. New systems get this answer.
-- `owner`: the cluster's owner installs them. Every repo created before this release keeps `owner`, because its cluster has them installed by hand and a second install would collide.
-
-Change the answer in `.copier-answers.yml` and run `/platform:update` to move a repo to `install`. A cluster repo installs `lgtm` when you list it, see [CLUSTERS.md](CLUSTERS.md#upgrading-operators).
+A 5.x repo that installed its own operators is refused by a plain `/platform:update`; run `/platform:update --migrate` (preview with `--dry-run`), see [CLUSTERS.md](CLUSTERS.md#moving-an-existing-cluster). External Secrets, Kyverno and the LGTM dev stack depend on what an environment declares (secrets, `policy`, `observability`), so the cluster repo lists them as that needs. A cluster repo installs `lgtm` when you list it, see [CLUSTERS.md](CLUSTERS.md#upgrading-operators).
 
 ## For maintainers: the release gate
 

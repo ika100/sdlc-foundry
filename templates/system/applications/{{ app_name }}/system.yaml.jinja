@@ -19,6 +19,10 @@ environments:
   dev:
     host: "{component}.{system}-dev.localhost"
     policy: "off"
+{%- if dev_observability == "lgtm" %}
+    observability:
+      ui: lgtm
+{%- endif %}
   staging:
     promote: after-dev-smoke
     policy: "off"

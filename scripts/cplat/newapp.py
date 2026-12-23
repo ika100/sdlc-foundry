@@ -14,6 +14,8 @@ from pathlib import Path
 
 import yaml
 
+import clusterops
+import clusterrepo
 import compose
 import core
 import newsvc
@@ -32,6 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--public", action="store_true", help="create the GitHub repos as public (default: the manifest's visibility, else private)")
     p.add_argument("--ref", default="main", help="platform git ref recorded for the plugin marketplace (default main)")
     p.add_argument("--dir", default=".", help="parent directory for the new repos (default: current directory)")
+    p.add_argument("--cluster", metavar="NAME", help="the cluster repo to join or create (default: the organization's only one, else <org>-cluster)")
     p.add_argument("--no-github", action="store_true", help="local repos only; print the GitHub and compose commands instead of running them")
     p.add_argument("--resume", action="store_true", help="skip repos that already exist and continue with the rest")
     p.add_argument("--skip-tasks", action="store_true", help="skip the templates' bootstrap tasks (tests/CI)")
@@ -137,6 +140,8 @@ def resolve(argv: list[str]) -> dict:
     """Parse and validate everything; no side effects. Each repo is validated by new-service's own resolver."""
     ns = build_parser().parse_args(argv)
     manifest = load_manifest(Path(ns.manifest))
+    if ns.cluster and not clusterrepo.NAME_RE.match(ns.cluster):
+        raise PlatformError(f"invalid cluster name '{ns.cluster}'", hint=clusterrepo.NAME_HINT)
     system = manifest["system"]
     app = f"{system}-gitops"  # the gitops repo; the system name stays the application directory
     github = not ns.no_github and core.has_gh()
@@ -151,8 +156,7 @@ def resolve(argv: list[str]) -> dict:
         base.append("--skip-tasks")
 
     entries = [{"name": app, "shape": "system", "description": f"GitOps repo for the {system} system",
-                "args": ["--shape", "system", "--data", f"owner={manifest['owner'].strip()}",
-                         "--data", "property_operators=install"]}]
+                "args": ["--shape", "system", "--data", f"owner={manifest['owner'].strip()}"]}]
     for c in order(manifest["components"]):
         args = ["--type", c["type"], "--lang", c["lang"], "--system", f"{org}/{app}", "--in-system-new"]
         for k, v in (c.get("data") or {}).items():
@@ -179,8 +183,20 @@ def resolve(argv: list[str]) -> dict:
                                 hint="choose another name, or clone it into the target directory and re-run with --resume" if ns.resume
                                 else "choose another name; to continue an interrupted run use --resume")
     deployable = [e["name"] for e in entries[1:] if shapes[e["shape"]]["deployable"]]
+    cluster = None
+    if deployable:      # spec 247: the cluster repo is decided before anything is created
+        cluster = _pick_cluster(ns, org, clusterops.cluster_repos(org) if github else [])
+        if cluster["mode"] == "create":
+            if not ns.resume and ((Path(ns.dir).resolve() / cluster["name"]).exists() or (github and _remote_exists(cluster["slug"]))):
+                raise PlatformError(f"the cluster repo {cluster['slug']} already exists but is not a cluster repo of {org}",
+                                    hint="pass --cluster <name> for another name, or add the topic cluster-gitops to it")
+            first = entries[0]
+            if first["req"] is not None:
+                first["args"] += ["--data", "dev_observability=lgtm"]
+                first["req"] = newsvc.resolve([first["name"], "--description", first["description"], *first["args"], *base,
+                                                                      *(["--publish-only"] if first["publish"] else [])])
     return {"ns": ns, "app": app, "org": org, "entries": entries, "deployable": deployable, "github": github, "dir": Path(ns.dir).resolve(),
-            "components": [e["name"] for e in entries[1:]]}
+            "components": [e["name"] for e in entries[1:]], "system": system, "cluster": cluster}
 
 
 def plan(req: dict) -> Report:
@@ -197,6 +213,14 @@ def plan(req: dict) -> Report:
             r.will_do.append(f"[outward] open one pull request in {req['org']}/{req['app']} adding to system.yaml: {', '.join(req['components'])}")
         else:
             r.will_do.append("gh is not available or --no-github: try the component add; print its command if the pull request cannot be opened")
+    c = req["cluster"]
+    if c is None:
+        r.will_do.append("nothing to deploy: registered on no cluster")
+    elif c["mode"] == "join":
+        r.will_do.append(f"[outward] open the registration PR in {c['slug']} (as /cluster:add does)")
+    else:
+        r.will_do.append(f"[outward] create the private cluster repo {c['slug']} (topic {clusterops.TOPIC}) listing {req['system']}; operators: "
+                         f"the ones {req['system']} needs, lgtm; dev gets observability: {{ui: lgtm}}")
     return r
 
 
@@ -252,11 +276,13 @@ def execute(req: dict) -> Report:
             url = re.search(r"https://\S+/pull/\d+", buf.getvalue())
             r.did.append("composed " + ", ".join(names) + (f"; opened {url.group(0)}" if url else ""))
             if req["deployable"]:
-                r.next_steps.append(cluster_step(req["app"], f"review and merge the pull request in {req['org']}/{req['app']}"))
+                r.next_steps.append(f"review and merge the pull request in {req['org']}/{req['app']} (expose components while it runs)")
         need = [f"{req['org']}/{n}" for n in req["deployable"] if not newsvc.has_org_secret(f"{req['org']}/{n}")]   # an org secret covers a repo
         if need:
             r.next_steps.append(newsvc.token_step(f"{req['org']}/{req['app']}", need))
-    if not req["deployable"]:
+    if req["cluster"]:
+        _cluster(req, r, app_dir)
+    else:
         r.did.append("nothing to deploy: registered on no cluster")
     r.next_steps.append('spec first (spec 140): a feature of one component starts in its repo with /component:spec "<feature>" (answer, '
                         'approve), then /component:ship <NNN>; one that spans repos or needs a resource starts in '
@@ -270,12 +296,55 @@ def execute(req: dict) -> Report:
     return r
 
 
-def cluster_step(app: str, meanwhile: str) -> str:
-    """The local cluster takes minutes to start (193 s in journey 41) and needs no merged PR: start it at once in the background,
-    do the PR work meanwhile, and wait for it only when something needs the cluster."""
-    return (f"start the local cluster now as a background command: `cd {app} && devbox run cluster-up` (a few minutes, needs "
-            f"Docker); meanwhile {meanwhile} and expose components; wait for cluster-up to finish before anything needs the "
-            "cluster (/system:ship, system wait, smokes)")
+def _cluster(req: dict, r: Report, app_dir: Path) -> None:
+    """Spec 247: create the cluster repo that lists the new system (first commit, no PR), or register it in the one that exists."""
+    c, org, system, ns = req["cluster"], req["org"], req["system"], req["ns"]
+    repo = f"{org}/{req['app']}"
+    if c["mode"] == "join":
+        with clusterops.checkout(c["slug"]) as cdir:
+            # no preflight: the check reads the system repo's main, which has no components until its pull request is merged
+            url = clusterrepo.register(cdir, repo, system, preflight=False, require_token=False)
+        r.did.append(f"registered in {c['slug']}: {url}")
+        r.next_steps.append(f"let the cluster repo's CI read {repo}: add it to the repositories of the fine-grained token behind "
+                            f"SYSTEMS_TOKEN in {c['slug']} (Contents: read)")
+        r.next_steps.append(f"review and merge the registration pull request in {c['slug']}")
+        r.data["cluster"] = c["slug"]
+        return
+    name = c["name"]
+    needed = set().union(*clusterops.needs(app_dir).values())
+    operators = [*sorted(needed - {"lgtm"}), "lgtm"]
+    if (req["dir"] / name).exists() and ns.resume:
+        r.did.append(f"cluster repo {name}: already exists, skipped")
+    else:
+        clusterrepo.create(org, name, operators, {system: repo}, True, dir=ns.dir, no_github=ns.no_github, ref=ns.ref, skip_tasks=ns.skip_tasks)
+        r.did.append(f"created the private cluster repo {c['slug']} listing {system} (operators: {', '.join(operators)})")
+    if ns.no_github:
+        r.next_steps.append(f"from {name}: gh repo create {c['slug']} --private --source=. --remote=origin --push")
+        r.next_steps.append(f"gh repo edit {c['slug']} --add-topic {clusterops.TOPIC}")
+    r.next_steps.append(f"let the cluster repo's CI read the system repos: gh secret set SYSTEMS_TOKEN -R {c['slug']} "
+                        "(a fine-grained token with Contents: read on the system repos)")
+    r.next_steps.append(f"cd {name} && devbox run cluster-up (starts the local cluster {name}-local from the cluster repo; a few "
+                        "minutes, needs Docker; start it as a background command and wait for it before /system:ship)")
+    r.data["cluster"] = c["slug"]
+
+
+def default_cluster(org: str) -> str:
+    return f"{org}-cluster".lower()[:40].rstrip("-")
+
+
+def _pick_cluster(ns: argparse.Namespace, org: str, found: list[str]) -> dict:
+    """The 0/1/several decision (AC-247.5, AC-247.6): create, or join one of `found` (`owner/name`)."""
+    names = [c.split("/", 1)[1] for c in found]
+    listed = ", ".join(found)
+    if ns.cluster and found and ns.cluster not in names:
+        raise PlatformError(f"--cluster {ns.cluster} is not a cluster repo of {org} (cluster repos: {listed})",
+                            hint="pass the name of one of them, or leave --cluster out when there is only one")
+    if len(found) > 1 and not ns.cluster:
+        raise PlatformError(f"{org} has several cluster repos ({listed}): pass --cluster <name>", hint=f"fix: add --cluster {names[0]}")
+    if found:
+        return {"mode": "join", "slug": found[names.index(ns.cluster)] if ns.cluster else found[0]}
+    name = ns.cluster or default_cluster(org)
+    return {"mode": "create", "name": name, "slug": f"{org}/{name}"}
 
 
 def main(argv: list[str]) -> int:

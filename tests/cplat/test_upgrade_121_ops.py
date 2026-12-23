@@ -118,13 +118,16 @@ def dbdoc(**top):
     return system({"orders-db": db(version=17)}, {"api": comp("api", ["orders-db"])}, **top)
 
 
+DB_OPS = ["cloudnative-pg", "external-secrets", "kyverno"]   # what operator_needs names for the database system `dbdoc`
+
+
 def op_row(rows, name):
     return rows[f"operator {name}"]
 
 
 def test_every_operator_row_carries_its_state_versions_crds_and_environments_in_json_ac_121_19(tmp_path, monkeypatch, capsys):  # AC-121.19
     w = doctor_world(tmp_path, monkeypatch, dbdoc())
-    w.cluster.install(["cloudnative-pg"])
+    w.cluster.install(DB_OPS)
     rc, rows = doctor_rows(w, capsys)
     assert rc == 0
     o = op_row(rows, "cloudnative-pg")["operator"]
@@ -136,11 +139,11 @@ def test_every_operator_row_carries_its_state_versions_crds_and_environments_in_
 
 def test_with_a_context_the_detail_lists_the_crds_and_who_shares_the_operator_ac_121_21(tmp_path, monkeypatch, capsys):  # AC-121.21
     w = doctor_world(tmp_path, monkeypatch, dbdoc())
-    w.cluster.install(["cloudnative-pg"])
+    w.cluster.install(DB_OPS)
     rc, rows = doctor_rows(w, capsys)
     r = op_row(rows, "cloudnative-pg")
     assert r["status"] == "ok"
-    assert r["detail"].startswith("ok: installed 1.30.1, expected 1.30.1 (Argo CD application operator-cloudnative-pg); crds ")
+    assert r["detail"].startswith("ok: installed 1.30.1, expected 1.30.1 (no cluster repo lists this system); crds ")
     assert re.search(r"\bclusters\.postgresql\.cnpg\.io v1\b", r["detail"]) and r["detail"].endswith("; shared by dev, staging, prod")
     assert any(ctx_of(c) == CTX for c in w.cluster.calls), "every read uses the given context"
 
@@ -149,7 +152,7 @@ def test_one_environment_means_no_shared_by_note_ac_121_21(tmp_path, monkeypatch
     doc = dbdoc()
     doc["components"]["api"]["instances"] = {"dev": {}}
     w = doctor_world(tmp_path, monkeypatch, doc)
-    w.cluster.install(["cloudnative-pg"])
+    w.cluster.install(DB_OPS)
     rc, rows = doctor_rows(w, capsys)
     r = op_row(rows, "cloudnative-pg")
     assert r["operator"]["shared"] == ["dev"] and "shared by" not in r["detail"]
@@ -161,7 +164,7 @@ def test_a_missing_operator_fails_and_exits_non_zero_with_a_context_ac_121_19(tm
     r = op_row(rows, "cloudnative-pg")
     assert rc == 1 and r["status"] == "fail"
     assert r["operator"]["state"] == "missing" and r["operator"]["installed"] is None
-    assert r["detail"].startswith("missing: installed none, expected 1.30.1 (Argo CD application operator-cloudnative-pg); crds ")
+    assert r["detail"].startswith("missing: installed none, expected 1.30.1 (no cluster repo lists this system); crds ")
     assert re.search(r"\bclusters\.postgresql\.cnpg\.io missing\b", r["detail"])
 
 
@@ -170,16 +173,16 @@ def test_without_a_context_a_missing_operator_stays_a_warning_with_the_old_text_
     rc, rows = doctor_rows(w, capsys, context=False)
     r = op_row(rows, "cloudnative-pg")
     assert rc == 0 and r["status"] == "warn"
-    assert r["detail"] == "not installed in the current kube context, expected 1.30.1 (Argo CD application operator-cloudnative-pg)"
+    assert r["detail"] == "not installed in the current kube context, expected 1.30.1 (no cluster repo lists this system)"
     assert r["operator"]["state"] == "missing"
 
 
 def test_without_a_context_an_installed_operator_keeps_its_old_detail_ac_121_19(tmp_path, monkeypatch, capsys):  # AC-121.19
     w = doctor_world(tmp_path, monkeypatch, dbdoc())
-    w.cluster.install(["cloudnative-pg"])
+    w.cluster.install(DB_OPS)
     rc, rows = doctor_rows(w, capsys, context=False)
     r = op_row(rows, "cloudnative-pg")
-    assert r["status"] == "ok" and r["detail"] == "installed 1.30.1, expected 1.30.1 (Argo CD application operator-cloudnative-pg)"
+    assert r["status"] == "ok" and r["detail"] == "installed 1.30.1, expected 1.30.1 (no cluster repo lists this system)"
     assert r["operator"]["state"] == "ok"
 
 
@@ -191,7 +194,7 @@ def test_without_a_context_an_installed_operator_keeps_its_old_detail_ac_121_19(
 ], ids=["patch", "minor", "major", "newer"])
 def test_doctor_marks_older_and_newer_and_fails_only_on_a_major_older_ac_121_19(tmp_path, monkeypatch, capsys, installed, state, status, rc_want):  # AC-121.19
     w = doctor_world(tmp_path, monkeypatch, dbdoc())
-    w.cluster.install(["cloudnative-pg"]).op("cloudnative-pg", installed)
+    w.cluster.install(DB_OPS).op("cloudnative-pg", installed)
     rc, rows = doctor_rows(w, capsys)
     r = op_row(rows, "cloudnative-pg")
     assert (r["operator"]["state"], r["status"], rc) == (state, status, rc_want)
@@ -200,7 +203,9 @@ def test_doctor_marks_older_and_newer_and_fails_only_on_a_major_older_ac_121_19(
 
 def test_for_a_zero_x_operator_the_second_number_decides_a_major_ac_121_19(tmp_path, monkeypatch, capsys):  # AC-121.19
     from scale_fixtures import cpu, sdoc
-    w = doctor_world(tmp_path, monkeypatch, sdoc(cpu(5)), resource_metrics="install")
+    import doctor
+    w = doctor_world(tmp_path, monkeypatch, sdoc(cpu(5)))
+    monkeypatch.setattr(doctor, "_cluster_info", lambda r: (["acme/home"], True))   # the cluster repo lists metrics-server
     w.cluster.install(["metrics-server"]).op("metrics-server", "0.8.0")
     rc, rows = doctor_rows(w, capsys)
     r = op_row(rows, "metrics-server")
@@ -209,7 +214,7 @@ def test_for_a_zero_x_operator_the_second_number_decides_a_major_ac_121_19(tmp_p
 
 def test_a_crd_that_lacks_an_expected_version_makes_the_operator_older_ac_121_22(tmp_path, monkeypatch, capsys):  # AC-121.22
     w = doctor_world(tmp_path, monkeypatch, dbdoc())
-    w.cluster.install(["cloudnative-pg"])
+    w.cluster.install(DB_OPS)
     w.cluster.crds["clusters.postgresql.cnpg.io"] = ["v1beta1"]
     rc, rows = doctor_rows(w, capsys)
     r = op_row(rows, "cloudnative-pg")
@@ -219,7 +224,7 @@ def test_a_crd_that_lacks_an_expected_version_makes_the_operator_older_ac_121_22
 
 def test_a_crd_that_is_gone_is_listed_as_missing_ac_121_22(tmp_path, monkeypatch, capsys):  # AC-121.22
     w = doctor_world(tmp_path, monkeypatch, dbdoc())
-    w.cluster.install(["cloudnative-pg"])
+    w.cluster.install(DB_OPS)
     del w.cluster.crds["clusters.postgresql.cnpg.io"]
     rc, rows = doctor_rows(w, capsys)
     r = op_row(rows, "cloudnative-pg")
@@ -227,16 +232,16 @@ def test_a_crd_that_is_gone_is_listed_as_missing_ac_121_22(tmp_path, monkeypatch
     assert r["operator"]["crds"]["clusters.postgresql.cnpg.io"]["served"] == []
 
 
-def test_an_owner_environment_is_checked_the_same_way_ac_121_18(tmp_path, monkeypatch, capsys):  # AC-121.18
-    doc = dbdoc()
-    for e in ("dev", "staging", "prod"):
-        doc["environments"][e]["operators"] = "owner"
-    w = doctor_world(tmp_path, monkeypatch, doc)
+def test_the_listing_cluster_repo_is_named_in_the_row_ac_121_18(tmp_path, monkeypatch, capsys):  # AC-121.18 (spec 247)
+    import doctor
+    w = doctor_world(tmp_path, monkeypatch, dbdoc())
+    monkeypatch.setattr(doctor, "_cluster_info", lambda r: (["acme/home"], False))
     rc, rows = doctor_rows(w, capsys)
     r = op_row(rows, "cloudnative-pg")
     assert rc == 1 and r["status"] == "fail" and r["operator"]["state"] == "missing"
-    assert r["detail"].startswith("missing: installed none, expected 1.30.1 (operators: owner in dev, staging, prod); crds ")
-    w.cluster.install(["cloudnative-pg"])
+    assert r["detail"].startswith("missing: installed none, expected 1.30.1 (cluster repo acme/home); crds ")
+    assert r["fix"] == "list cloudnative-pg in acme/home's cluster.yaml (the system commands open that PR)"
+    w.cluster.install(DB_OPS)
     rc, rows = doctor_rows(w, capsys)
     assert rc == 0 and op_row(rows, "cloudnative-pg")["operator"]["state"] == "ok"
 
@@ -249,8 +254,8 @@ def doc_everything_for_doctor():
     return d
 
 
-def test_the_rows_keep_the_designed_order_and_the_property_rows_need_the_answer_ac_121_19(tmp_path, monkeypatch, capsys):  # AC-121.19
-    w = doctor_world(tmp_path / "install", monkeypatch, doc_everything_for_doctor(), property_operators="install")
+def test_the_rows_keep_the_designed_order_ac_121_19(tmp_path, monkeypatch, capsys):  # AC-121.19
+    w = doctor_world(tmp_path / "install", monkeypatch, doc_everything_for_doctor())
     w.cluster.install().deploys["app=lgtm"] = "grafana/otel-lgtm:0.35.0@sha256:" + "a" * 64
     rc, rows = doctor_rows(w, capsys)
     want = ["cloudnative-pg", "seaweedfs", "plugin-barman-cloud", "cert-manager", "velero", "nack", "external-secrets", "kyverno", "lgtm"]
@@ -260,11 +265,11 @@ def test_the_rows_keep_the_designed_order_and_the_property_rows_need_the_answer_
     assert (lg["operator"]["state"], lg["operator"]["expected"], lg["operator"]["installed"], lg["operator"]["crds"]) == ("ok", "0.35.0", "0.35.0", {})
 
 
-def test_without_the_answer_there_are_no_property_operator_rows_ac_121_19(tmp_path, monkeypatch, capsys):  # AC-121.19
+def test_the_property_operator_rows_follow_operator_needs_without_any_answer_ac_121_19(tmp_path, monkeypatch, capsys):  # AC-121.19 (spec 247)
     w = doctor_world(tmp_path, monkeypatch, doc_everything_for_doctor())
     w.cluster.install()
     rc, rows = doctor_rows(w, capsys)
-    assert not {"operator external-secrets", "operator kyverno", "operator lgtm"} & set(rows)
+    assert {"operator external-secrets", "operator kyverno", "operator lgtm"} <= set(rows)
     assert op_row(rows, "cloudnative-pg")["operator"]["state"] == "ok", "the other rows carry the operator key in every run"
 
 
@@ -378,17 +383,18 @@ def test_the_cluster_repo_copy_of_the_cluster_script_is_byte_equal_ac_121_4():  
     assert re.search(r"ARGOCD_VERSION:-v3\.4\.12\}", dst.read_text()) and dst.read_bytes() == src.read_bytes()
 
 
-def test_bootstrap_waits_for_the_external_secrets_and_kyverno_crds_ac_121_17():  # AC-121.17
-    text = (T / "scripts" / "bootstrap.sh").read_text()
-    assert re.search(r"(?m)^\s*external-secrets\) crd=clustersecretstores\.external-secrets\.io ;;", text)
-    assert re.search(r"(?m)^\s*kyverno\) crd=namespacedvalidatingpolicies\.policies\.kyverno\.io ;;", text)
-    assert not re.search(r"(?m)^\s*lgtm\)", text), "lgtm has no CRD and falls through"
+def test_bootstrap_waits_for_the_external_secrets_and_kyverno_crds_ac_121_17():  # AC-121.17 (spec 247: the cluster repo's bootstrap reads the table)
+    ops = render_module("render_121_crds").OPERATORS
+    assert ops["external-secrets"]["crd"] == "clustersecretstores.external-secrets.io"
+    assert ops["kyverno"]["crd"] == "namespacedvalidatingpolicies.policies.kyverno.io"
+    assert "lgtm" not in ops, "lgtm has no CRD"
+    assert "--crds" in (CLUSTER_T / "scripts" / "bootstrap.sh").read_text()
 
 
 def test_the_cluster_scripts_parse_ac_121_4():  # AC-121.4
     if not shutil.which("bash"):
         pytest.skip("no bash")
-    for path in (T / "scripts" / "local-cluster.sh", T / "scripts" / "bootstrap.sh"):
+    for path in (T / "scripts" / "local-cluster.sh", CLUSTER_T / "scripts" / "bootstrap.sh"):
         assert subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True).returncode == 0
     assert re.search(r"v3\.4\.12", local())
 
@@ -460,10 +466,10 @@ def test_a_script_default_that_differs_from_its_row_fails_naming_the_row_ac_121_
 
 def test_an_image_in_a_script_that_is_not_in_the_table_fails_ac_121_2(tmp_path):  # AC-121.2
     root = mini_platform(tmp_path)
-    p = root / "templates" / "system" / "scripts" / "bootstrap.sh"
+    p = root / "templates" / "cluster-gitops" / "scripts" / "bootstrap.sh"
     p.write_text(p.read_text() + "\nkubectl run probe --image=example/probe:1.0.0@sha256:" + "a" * 64 + "\n")
     rc, out = run_script(root, "check-pins.py")
-    assert rc == 1 and re.search(r"(?m)^ERROR: templates/system/scripts/bootstrap\.sh:\d+: example/probe:1\.0\.0\S*: not in the versions table$", out), out
+    assert rc == 1 and re.search(r"(?m)^ERROR: templates/cluster-gitops/scripts/bootstrap\.sh:\d+: example/probe:1\.0\.0\S*: not in the versions table$", out), out
 
 
 @pytest.mark.parametrize("patch, pattern", [
@@ -872,9 +878,9 @@ def test_the_e2e_script_header_names_the_criteria_and_the_budget_ac_121_24():  #
         assert needle in head, needle
 
 
-def test_the_existing_e2e_declares_the_owner_answer_and_reads_the_nats_image_from_the_table_ac_121_17():  # AC-121.17
+def test_the_existing_e2e_reads_the_nats_image_from_the_table():  # the owner answer (AC-121.17) is replaced by spec 247
     t = (ROOT / "tests" / "e2e" / "run.sh").read_text()
-    assert re.search(r"property_operators", t) and re.search(r"\bowner\b", t)
+    assert not re.search(r"property_operators", t), "6.0: the answer is refused"
     assert re.search(r"NATS_IMAGES", t), "the NATS image assertion reads the table"
 
 
@@ -959,9 +965,10 @@ def test_the_journey_clusters_site_and_adr_index_describe_upgrades_ac_121_18(): 
         assert re.search(rf"(?m)^\| \[{n}\]\({n}-{slug}\.md\) \|", index), n
 
 
-def test_the_renderer_docstring_documents_the_version_the_archives_and_the_answer_ac_121_17():  # AC-121.17
+def test_the_renderer_docstring_documents_the_version_and_the_archives_ac_121_17():  # AC-121.17 (spec 247: the property_operators answer is gone)
     doc = render_module("render_121_docstring").__doc__
-    assert re.search(r"instances\.<env>\.version|version:\s*17", doc) and re.search(r"property_operators", doc) and re.search(r"archives", doc)
+    assert re.search(r"instances\.<env>\.version|version:\s*17", doc) and re.search(r"archives", doc)
+    assert "property_operators" not in doc
 
 
 def test_the_changelog_lists_the_upgrade_entry_above_scaling_with_every_changed_row_ac_121_23():  # AC-121.23

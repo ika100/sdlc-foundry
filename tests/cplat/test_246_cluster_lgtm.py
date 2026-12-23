@@ -30,7 +30,7 @@ def repo(shared_renders, tmp_path):
 def world(shared_renders, tmp_path, monkeypatch):
     r = cluster_repo(shared_renders, tmp_path)
     s = stubs(tmp_path, monkeypatch, extra=EXTRA)
-    (r / ".platform-version").write_text("platform: 5.1.0\n")
+    (r / ".platform-version").write_text("platform: 6.0.0\n")
     return r, s
 
 
@@ -393,13 +393,15 @@ def test_ac_246_6_check_prints_what_it_printed_before_for_a_system_without_ui_lg
     assert "lgtm" not in out
 
 
-def test_ac_246_6_a_system_with_property_operators_install_still_renders_its_own_lgtm(tmp_path):  # AC-246.6
-    from resources_fixtures import comp, ok, system
-    (tmp_path / ".copier-answers.yml").write_text(yaml.safe_dump({"property_operators": "install"}))
+def test_ac_246_6_a_system_with_ui_lgtm_renders_no_lgtm_of_its_own_and_needs_it_from_the_cluster_repo(tmp_path):  # AC-246.6 (spec 247: the last sentence is amended)
+    from resources_fixtures import comp, ok, platform_render_module, system
+    from system_fixtures import write_system
     doc = system(None, {"api": comp("api")})
     doc["environments"]["dev"]["observability"] = {"ui": "lgtm"}
-    g = ok(tmp_path, doc)
-    assert "operators/apps/lgtm.yaml" in g and "operators/lgtm/deployment.yaml" in g
+    g = ok(tmp_path / "render", doc)
+    assert not [k for k in g if k.startswith("operators/")]
+    r = platform_render_module("render_246_needs")
+    assert "lgtm" in r.operator_needs(r.load_system(write_system(tmp_path / "needs", doc)))["dev"]
 
 
 def test_ac_246_6_the_system_renders_lgtm_application_keeps_its_default_path():  # AC-246.6

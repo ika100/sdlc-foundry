@@ -718,9 +718,10 @@ def test_a_cache_name_clashing_with_its_password_object_fails_ac_118_22(tmp_path
 
 
 # byte-identical guarantee: digests of the trees the 5.x renderer wrote before spec 118 (full tree, sha256 of sorted path and content)
-BEFORE_118 = {"full5": ("7e06ba39ba0eb6bc2020a6edb3a5107eacaaa2349c0c71879d9d10318b2e60c6", 79),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 182: the log tailer adds 12 files; spec 128: a generated component secret gets a credentials Job; #341: create.py is a literal block with the allowlist pragma
-              "rich5": ("5f611e9176b850e8b46b82067faf016907131dec73cf2ad0542cf66e180f584d", 79),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 182: the log tailer adds 12 files; spec 128: a generated component secret gets a credentials Job; #341: create.py is a literal block with the allowlist pragma
-              "db-bucket": ("4daa5f7c13e8f8dfad34699c902c6534070ef6dceadb4c0fc04cd3e311f6bf49", 56)}   # #1004: the webhook wait covers a slow operator install; #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 128: the credentials Job replaces the bucket's generators and ExternalSecret; #341: create.py is a literal block with the allowlist pragma; the bucket adopts an existing bucket (adoptExisting)
+# spec 247: the digests of the 6.0 trees (no operators/ folder, no webhook wait, no plugin wait Job)
+BEFORE_118 = {"full5": ("b77c2f5ddbe26cae57204fa27ef67fa59ab11b55fb8ba514f0cee6aeabc1ee35", 77),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 182: the log tailer adds 12 files; spec 128: a generated component secret gets a credentials Job; #341: create.py is a literal block with the allowlist pragma
+              "rich5": ("d92b1575374268ff132817c4c224f06e14ccfc4eb074d64725485b3675fb2c36", 77),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 182: the log tailer adds 12 files; spec 128: a generated component secret gets a credentials Job; #341: create.py is a literal block with the allowlist pragma
+              "db-bucket": ("75b207091e5ac3f924f755e03f9325654873cb4ecdbe6e12ef957d145f8fd3a6", 53)}   # #1004: the webhook wait covers a slow operator install; #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 128: the credentials Job replaces the bucket's generators and ExternalSecret; #341: create.py is a literal block with the allowlist pragma; the bucket adopts an existing bucket (adoptExisting)
 
 
 def _before_docs():
@@ -751,23 +752,10 @@ def test_a_cache_renders_only_plain_kinds_ac_118_23(tmp_path):  # AC-118.23
     assert cdoc(g, "dev", "statefulset.yaml")["spec"]["template"]["spec"]["containers"][0]["image"].startswith("valkey/valkey:")
 
 
-@pytest.mark.parametrize("mode", ["default", "owner"])
-def test_a_cache_adds_no_operator_with_or_without_operators_owner_ac_118_23(tmp_path, mode):  # AC-118.23
-    doc = csys()
-    if mode == "owner":
-        for e in ENVS:
-            doc["environments"][e]["operators"] = "owner"
-    g = ok(tmp_path, doc)
+def test_a_cache_adds_no_operator_ac_118_23(tmp_path):  # AC-118.23
+    g = ok(tmp_path, csys())
     assert not [k for k in g if k.startswith("operators/")], "a cache needs no operator"
     assert [k for k in g if k.startswith(cdir("dev"))], "the cache itself is rendered"
-
-
-def test_owner_managed_environments_still_render_the_same_cache_ac_118_23(tmp_path):  # AC-118.23
-    plain = ok(tmp_path / "a", csys())
-    doc = csys()
-    doc["environments"]["dev"]["operators"] = "owner"
-    owner = ok(tmp_path / "b", doc)
-    assert {k: v for k, v in plain.items() if k.startswith(cdir("dev"))} == {k: v for k, v in owner.items() if k.startswith(cdir("dev"))}
 
 
 def test_a_cache_next_to_a_database_leaves_the_operators_as_they_were_ac_118_23(tmp_path):  # AC-118.23

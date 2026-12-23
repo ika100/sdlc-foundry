@@ -17,7 +17,7 @@ import update
 
 LABEL = "platform-update: needs review"
 TARGET = core.platform_version()                    # what `cplat fleet update` brings repos to (the installed version)
-OLD = "4.3.0"
+OLD = "5.40.0"                                      # a 5.x version below the current one (spec 274: a 4.x stamp is refused)
 URL = "https://github.com/{slug}/pull/{n}"
 
 

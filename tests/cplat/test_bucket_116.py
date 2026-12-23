@@ -15,7 +15,7 @@ import yaml
 
 from resources_fixtures import (APP, ENVS, LABELS, addon_names, comp, db, env_list, external_secret, external_secret_path, fails, ok,
                                 platform_render_module, render5, secret_vars, sets, system, tree, var_order, y)
-from system_fixtures import ROOT, tiny
+from system_fixtures import ROOT, tiny, write_system
 
 P = "applications/shop/system.yaml: "
 BKEYS = ["endpoint", "bucket", "region", "forcePathStyle", "accessKeyId", "secretAccessKey"]
@@ -518,7 +518,7 @@ def test_the_operator_is_pinned_in_the_versions_table_ac_116_15(tmp_path):  # AC
 
 def test_nothing_in_the_rendered_tree_floats_ac_116_15(tmp_path):  # AC-116.15
     g = ok(tmp_path, bsys())
-    store_files = [t for k, t in g.items() if ("/addons/" in k and "/files/" in k and "/credentials-" not in k) or k == "operators/apps/seaweedfs.yaml"]   # spec 128: not the Job's program
+    store_files = [t for k, t in g.items() if ("/addons/" in k and "/files/" in k and "/credentials-" not in k)]   # spec 128: not the Job's program; spec 247: the operator application is the cluster repo's
     assert len(store_files) >= 5
     blob = "\n".join(store_files)
     assert "latest" not in blob and not re.search(r"(targetRevision|image):\s*[\"']?[~^*>]|\.x\b|\*", blob.replace("{{", "").replace("}}", ""))
@@ -589,80 +589,40 @@ def test_the_e2e_script_proves_the_missing_key_of_a_bucket_ac_116_18():  # AC-11
 
 # ---------------- AC-116.19: the SeaweedFS operator ----------------
 
-def op_doc(**envs):
-    doc = bsys()
-    for e, v in envs.items():
-        doc["environments"][e]["operators"] = v
-    return doc
+def needs_of(tmp_path, doc) -> dict[str, set[str]]:
+    """The operators each environment needs (spec 247: the system renders no operator, `operator_needs` names them)."""
+    r = platform_render_module("render_116_needs")
+    return r.operator_needs(r.load_system(write_system(tmp_path, doc)))
 
 
-def test_an_in_cluster_bucket_renders_the_seaweedfs_operator_once_ac_116_19(tmp_path):  # AC-116.19
-    g = ok(tmp_path, op_doc())
-    assert sorted(k for k in g if k.startswith("operators/")) == ["operators/apps/seaweedfs.yaml", "operators/root.yaml"]
-    server = sets(g)["shop-dev"]["spec"]["template"]["spec"]["destination"]["server"]
-    assert y(g, "operators/apps/seaweedfs.yaml") == {
-        "apiVersion": "argoproj.io/v1alpha1", "kind": "Application",
-        "metadata": {"name": "operator-seaweedfs", "namespace": "argocd",
-                     "labels": {"app.kubernetes.io/managed-by": "gitops-app", "app.kubernetes.io/component": "operator"},
-                     "annotations": {"argocd.argoproj.io/compare-options": "ServerSideDiff=true"}},
-        "spec": {"project": "default",
-                 "source": {"repoURL": "https://seaweedfs.github.io/seaweedfs-operator", "chart": "seaweedfs-operator", "targetRevision": "0.1.45",
-                            "helm": {"releaseName": "seaweedfs-operator"}},
-                 "destination": {"server": server, "namespace": "seaweedfs-operator"},
-                 "syncPolicy": {"automated": {"prune": True, "selfHeal": True}, "syncOptions": ["CreateNamespace=true", "ServerSideApply=true"]}}}
+def test_an_in_cluster_bucket_needs_the_seaweedfs_operator_in_every_environment_ac_116_19(tmp_path):  # AC-116.19 (spec 247: the cluster repo installs it)
+    g = ok(tmp_path / "render", bsys())
+    assert not [k for k in g if k.startswith("operators/")] and not (tmp_path / "render" / "operators").exists()
     assert not [k for k in g if k.startswith(APP) and "operator" in k.lower()], "applications/<system>/ carries no operator"
+    assert all("seaweedfs" in ops for ops in needs_of(tmp_path / "needs", bsys()).values())
 
 
-def test_several_buckets_still_render_one_operator_ac_116_19(tmp_path):  # AC-116.19
-    g = ok(tmp_path, bsys({"a": bucket(), "b": bucket()}, {"api": comp("api", ["a", "b"])}))
-    assert sorted(k for k in g if k.startswith("operators/")) == ["operators/apps/seaweedfs.yaml", "operators/root.yaml"]
+def test_several_buckets_still_need_one_operator_ac_116_19(tmp_path):  # AC-116.19
+    needs = needs_of(tmp_path, bsys({"a": bucket(), "b": bucket()}, {"api": comp("api", ["a", "b"])}))
+    assert all(ops & {"seaweedfs", "cloudnative-pg"} == {"seaweedfs"} for ops in needs.values())
 
 
-def test_no_in_cluster_bucket_means_no_store_application_ac_116_19(tmp_path):  # AC-116.19
+def test_no_in_cluster_bucket_means_no_store_operator_need_ac_116_19(tmp_path):  # AC-116.19
     for label, doc in (("none", system(None)), ("unused", bsys({"files": bucket()}, {"api": comp("api")})),
                        ("external", bsys({"files": bucket(external=True)})), ("database", system({"d": db()}, {"api": comp("api", ["d"])}))):
-        g = ok(tmp_path / label, doc)
-        assert "operators/apps/seaweedfs.yaml" not in g, label
+        assert all("seaweedfs" not in ops for ops in needs_of(tmp_path / label, doc).values()), label
 
 
-def test_a_database_and_a_bucket_render_both_operators_ac_116_19(tmp_path):  # AC-116.19
-    g = ok(tmp_path, bsys({"files": bucket(), "d": db()}, {"api": comp("api", ["files", "d"])}))
-    assert sorted(k for k in g if k.startswith("operators/")) == ["operators/apps/cloudnative-pg.yaml", "operators/apps/seaweedfs.yaml", "operators/root.yaml"]
+def test_a_database_and_a_bucket_need_both_operators_ac_116_19(tmp_path):  # AC-116.19
+    needs = needs_of(tmp_path, bsys({"files": bucket(), "d": db()}, {"api": comp("api", ["files", "d"])}))
+    assert all({"cloudnative-pg", "seaweedfs"} <= ops for ops in needs.values())
 
 
-def test_the_cloudnative_pg_document_is_unchanged_by_buckets_ac_116_19(tmp_path):  # AC-116.19
-    a = ok(tmp_path / "a", system({"d": db()}, {"api": comp("api", ["d"])}))
-    b = ok(tmp_path / "b", bsys({"files": bucket(), "d": db()}, {"api": comp("api", ["files", "d"])}))
-    assert a["operators/apps/cloudnative-pg.yaml"] == b["operators/apps/cloudnative-pg.yaml"]
-    assert a["operators/root.yaml"] == b["operators/root.yaml"]
+def test_a_prod_that_is_external_needs_no_store_operator_there_ac_116_19(tmp_path):  # AC-116.19
+    needs = needs_of(tmp_path, bsys({"files": bucket(instances={"prod": {"external": True}})}))
+    assert "seaweedfs" in needs["dev"] and "seaweedfs" in needs["staging"] and "seaweedfs" not in needs["prod"]
+    assert [k for k in ok(tmp_path / "render", bsys()) if k.startswith(bdir("dev"))], "the bucket itself is still rendered"
 
-
-def test_owner_managed_environments_get_no_store_application_ac_116_19(tmp_path):  # AC-116.19
-    g = ok(tmp_path / "all", op_doc(dev="owner", staging="owner", prod="owner"))
-    assert not [k for k in g if k.startswith("operators/")]
-    assert [k for k in g if k.startswith(bdir("dev"))], "the bucket itself is still rendered"
-    g = ok(tmp_path / "some", op_doc(prod="owner"))
-    assert "operators/apps/seaweedfs.yaml" in g, "dev and staging are still platform-managed"
-    doc = bsys({"files": bucket(instances={"prod": {"external": True}})})
-    doc["environments"]["dev"]["operators"] = doc["environments"]["staging"]["operators"] = "owner"
-    assert not [k for k in ok(tmp_path / "ext", doc) if k.startswith("operators/")], "prod is external, dev and staging are owner-managed"
-
-
-def test_the_store_application_goes_with_the_last_bucket_ac_116_19(tmp_path):  # AC-116.19
-    ok(tmp_path, op_doc())
-    assert (tmp_path / "operators" / "apps" / "seaweedfs.yaml").is_file()
-    (tmp_path / APP / "system.yaml").write_text(yaml.safe_dump(system(None), sort_keys=False))
-    subprocess.run([sys.executable, "scripts/render.py"], cwd=tmp_path, check=True, capture_output=True)
-    assert not (tmp_path / "operators").exists()
-
-
-def test_check_mode_covers_the_store_application_ac_116_19(tmp_path):  # AC-116.19
-    ok(tmp_path, op_doc())
-    check = lambda: subprocess.run([sys.executable, "scripts/render.py", "--check"], cwd=tmp_path, capture_output=True, text=True)
-    assert check().returncode == 0
-    f = tmp_path / "operators" / "apps" / "seaweedfs.yaml"
-    f.write_text(f.read_text() + "# hand edit\n")
-    assert check().returncode == 1
 
 
 # ---------------- AC-116.20: bucket joins the closed lists ----------------

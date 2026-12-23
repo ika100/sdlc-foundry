@@ -6,8 +6,8 @@
 
 Four parts: (1) every row of `versions_table()` is exact (images `<repo>:<tag>@sha256:<64 hex>`, charts and manifests exact versions,
 no floating tag); (2) a coverage render (a temporary system repo with every resource type, backups, `ui: lgtm`, `policy: enforce`, a cpu
-and a queue `scale`, `resource_metrics: install`, `property_operators: install`) whose every image, `repository`+`tag` pair and Argo
-chart source must equal a row; (3) the cluster scripts of both templates: every image reference, chart `version:` and `*_VERSION` default; (4) the test tools: the cplat suite command of `.github/workflows/ci.yml`, `scripts/ci-local.sh` and
+and a queue `scale`, no copier answers) and a temporary cluster repo that lists every operator plus lgtm (spec 247: the system render
+writes no operator application), whose every image, `repository`+`tag` pair and Argo chart source must equal a row; (3) the cluster scripts of both templates: every image reference, chart `version:` and `*_VERSION` default; (4) the test tools: the cplat suite command of `.github/workflows/ci.yml`, `scripts/ci-local.sh` and
 `devbox.json` installs them only with `--with-requirements requirements-test.txt` (spec 127), whose every requirement is `==`.
 
 One line per finding, `ERROR: <file>:<line or document path>: <reference>: <reason>`, then `FAILED: <n> reference(s)` (exit 1); else
@@ -27,7 +27,7 @@ import yaml
 
 REPO = Path(__file__).resolve().parent.parent
 RENDER = "templates/system/scripts/render.py"
-SCRIPT_FILES = ["templates/system/scripts/local-cluster.sh", "templates/system/scripts/bootstrap.sh",
+SCRIPT_FILES = ["templates/system/scripts/local-cluster.sh",
                 "templates/cluster-gitops/scripts/local-cluster.sh", "templates/cluster-gitops/scripts/bootstrap.sh",
                 "templates/cluster-gitops/scripts/cluster-up.sh"]
 # the script variables whose default is a row of the table
@@ -174,16 +174,27 @@ def coverage_render(render: Path, rows: list[dict]) -> None:
         app = root / "applications" / "shop"
         app.mkdir(parents=True)
         (app / "system.yaml").write_text(yaml.safe_dump(COVERAGE, sort_keys=False))
-        (root / ".copier-answers.yml").write_text(yaml.safe_dump({"resource_metrics": "install", "property_operators": "install"}))
         done = subprocess.run([sys.executable, "scripts/render.py"], cwd=root, capture_output=True, text=True)
         if done.returncode != 0:
             error(f"{RENDER}:1", "coverage render", "failed: " + (done.stderr or done.stdout).strip().splitlines()[-1])
             return
-        for base in ("applications", "bootstrap", "operators"):
-            for path in sorted((root / base).rglob("*")) if (root / base).is_dir() else []:
+        # spec 247: a system repo renders no operator, so the chart rows come from a cluster repo that lists every operator plus lgtm
+        cluster = Path(tmp) / "cluster"
+        (cluster / "scripts").mkdir(parents=True)
+        for name in ("render.py", "system_render.py"):
+            shutil.copy(REPO / "templates" / "cluster-gitops" / "scripts" / name, cluster / "scripts" / name)
+        (cluster / ".copier-answers.yml").write_text(yaml.safe_dump({"github_org": "acme", "project_name": "pins-cluster"}))
+        (cluster / "cluster.yaml").write_text(yaml.safe_dump({"cluster": "pins-cluster", "owner": "acme", "org": "acme",
+                                                              "operators": [*sys.modules["check_pins_render"].OPERATORS, "lgtm"], "systems": {}}))
+        done = subprocess.run([sys.executable, "scripts/render.py"], cwd=cluster, capture_output=True, text=True)
+        if done.returncode != 0:
+            error(f"{RENDER}:1", "cluster coverage render", "failed: " + (done.stderr or done.stdout).strip().splitlines()[-1])
+            return
+        for top, base in [(root, "applications"), (root, "bootstrap"), (cluster, "rendered")]:
+            for path in sorted((top / base).rglob("*")) if (top / base).is_dir() else []:
                 if path.suffix not in (".yaml", ".yml") or path.name == "system.yaml":
                     continue
-                rel = path.relative_to(root).as_posix()
+                rel = path.relative_to(top).as_posix()
                 try:
                     docs = list(yaml.safe_load_all(path.read_text()))
                 except yaml.YAMLError as exc:

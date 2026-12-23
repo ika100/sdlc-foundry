@@ -124,8 +124,9 @@ def test_an_external_bucket_a_component_uses_keeps_its_external_secret_in_the_ov
 
 
 def test_the_backup_only_bucket_needs_its_operator_ac_139_1(tmp_path):  # AC-139.1
-    g = ok(tmp_path, no_user(dbb={"prod": DEV}))
-    assert "operators/apps/seaweedfs.yaml" in g
+    r = platform_render_module("render_139_needs")
+    needs = r.operator_needs(r.load_system(write_system(tmp_path, no_user(dbb={"prod": DEV}))))   # spec 247: the system renders no operator, the rule names it
+    assert "seaweedfs" in needs["prod"]
 
 
 # ---------------- AC-139.2: the app gets none of the bucket's variables ----------------
@@ -146,7 +147,7 @@ def test_a_component_that_uses_the_bucket_still_gets_its_variables_ac_139_2(tmp_
 def test_removing_the_uses_changes_only_the_component_overlay_where_the_backups_are_ac_139_3(tmp_path):  # AC-139.3
     before = ok(tmp_path / "a", bdoc(dbb={"prod": DEV}, envb={"prod": DEV}))
     after = ok(tmp_path / "b", no_user(dbb={"prod": DEV}, envb={"prod": DEV}))
-    prod = [k for k in set(before) | set(after) if "/prod/" in k or k.startswith("operators/")]
+    prod = [k for k in set(before) | set(after) if "/prod/" in k]
     changed = sorted(k for k in prod if before.get(k) != after.get(k))
     assert changed == [f"{APP}/overlays/prod/api/deployment.yaml"], changed
     assert sets(after)["shop-addons-prod"] == sets(before)["shop-addons-prod"]
