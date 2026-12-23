@@ -1,7 +1,7 @@
 ---
 spec_id: 274-the-4-x-commands-and-migration-are
 title: The 4.x commands and migration are removed
-status: building
+status: done
 priority: P1
 shape: platform
 ---
@@ -84,3 +84,4 @@ None.
 - 2026-12-23 answer to the stop of spec-274.1 approved by the user: "The person approved a stronger change (2026-12-23): in a dry run the healthy repo must have the outcome 'would update'; the real run still checks the clone. Done, recorded with spec test-diff --approve and committed. Mark t3 done and go on with the last task."
 - 2026-12-23 answer to the stop of spec-274.2 approved by the user: "yes, done: the trial passed on a 4.x system repo and a 4.x component; the result is in verification.md (section 'Trial of the 4.x guide', uncommitted). Re-verify AC-274.5 with it, commit, run ship pr and land."
 - 2026-12-23 answer to the stop of spec-274.2 approved by the user: "not in this PR; name it as a follow-up in the PR body"
+- 2026-12-23 done
