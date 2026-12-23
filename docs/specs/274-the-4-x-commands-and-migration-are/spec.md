@@ -62,6 +62,7 @@ Records.
 - **A5** It is built after spec 247, because both change `update.py`, `doctor.py` and `marketplace.json`, and ships in 6.0.0.
 - Decided by the user (2026-12-23, stop of spec-274.1): Apply the proposed change to tests/cplat/test_274_4x_removed.py line 261: assert dry or ("clone", "acme/fine") in world.log, because a fleet dry run never clones any repo Answer: "The person approved a stronger change (2026-12-23): in a dry run the healthy repo must have the outcome 'would update'; the real run still checks the clone. Done, recorded with spec test-diff --approve and committed. Mark t3 done and go on with the last task."
 - Decided by the user (2026-12-23, stop of spec-274.2): Run the AC-274.5 trial by hand (or in a session allowed a scratch dir) and add its result to verification.md? Answer: "yes, done: the trial passed on a 4.x system repo and a 4.x component; the result is in verification.md (section 'Trial of the 4.x guide', uncommitted). Re-verify AC-274.5 with it, commit, run ship pr and land."
+- Decided by the user (2026-12-23, stop of spec-274.2): Fix the flaky test_193 start_detach timing (DETACH_WAIT) as its own change? Answer: "not in this PR; name it as a follow-up in the PR body"
 
 ## Notes for the architect
 
@@ -82,3 +83,4 @@ None.
 - 2026-12-23 building
 - 2026-12-23 answer to the stop of spec-274.1 approved by the user: "The person approved a stronger change (2026-12-23): in a dry run the healthy repo must have the outcome 'would update'; the real run still checks the clone. Done, recorded with spec test-diff --approve and committed. Mark t3 done and go on with the last task."
 - 2026-12-23 answer to the stop of spec-274.2 approved by the user: "yes, done: the trial passed on a 4.x system repo and a 4.x component; the result is in verification.md (section 'Trial of the 4.x guide', uncommitted). Re-verify AC-274.5 with it, commit, run ship pr and land."
+- 2026-12-23 answer to the stop of spec-274.2 approved by the user: "not in this PR; name it as a follow-up in the PR body"
