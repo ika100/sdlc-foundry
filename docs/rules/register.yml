@@ -3,8 +3,8 @@
 # `cplat platform rules check` validates all of it.
 schema: 1
 baseline:
-  commit: "5773a9683d0bf56ac438516d8d52dc1d8b3ee527"
-  prompt_bytes: 425570
+  commit: "4321b75bd816af007ab148cf91cf099b9233660a"
+  prompt_bytes: 442423
   history:                       # newest last; written only by `cplat platform rules rebaseline`
     - date: "2026-11-12"
       old: 345859
@@ -111,6 +111,11 @@ baseline:
       new: 425570
       reason: "spec 258 adds schedule and suspend flags to /component:add and /component:set"
       benchmark_runs: [20261219T235847Z-659f7ecc, 20261220T000006Z-0458c2b1]
+    - date: "2026-12-24"
+      old: 425570
+      new: 442423
+      reason: "spec 261 adds six Sonnet docs-writer agents, the build docs step reference and reviewer docs mode; quick-task and build benchmarks pass"
+      benchmark_runs: [20261224T063536Z-5d8142cd, 20261224T065858Z-cf09104f]
 hard:
   acceptance-tests-fixed:
     enforced_by: cplat spec test-diff
