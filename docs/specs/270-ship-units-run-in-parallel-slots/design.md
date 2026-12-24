@@ -38,24 +38,59 @@
 - **Wait hours are run-store follow-ups.** The dispatcher keeps open wait intervals in `state.json["waits"]`. It writes each closed
   interval as a `dispatch-wait` follow-up record. An interval closes when the hold ends, at local midnight, or at the last cycle
   that saw it after a gap of more than 15 minutes. `cplat platform runs report` reads these records (AC-270.9).
+- **The host check is one module, read once per scheduling pass (AC-270.11).** `host_load.read(policy)` reads the 5-minute load
+  average and the free memory the first time a pass reaches a start (a free slot, no gate hold, the ship checks passed), so a pass
+  that starts nothing reads nothing. Its verdict holds for the rest of the pass: the candidate that would have started is held
+  `host busy`, the later ready items stay in the queue without a start and without an agent call (premise, mode). The check runs
+  before the agent calls, so a busy host costs no tokens. It applies to every start, the filler window's too (`_fill`): the
+  spec says "ship or fix", and a filler task or draft loads the host the same way. Running units are never touched.
+- **The host limits are policy keys under `host`** (`max_load`, `min_free_memory`), because the dispatcher already reads its limits
+  from `.platform/dispatch.yml` and the hold is a dispatcher decision. `max_load: null` (the default) means the number of CPU
+  cores of the machine the cycle runs on. `min_free_memory` is a number of GiB; `0` turns the memory check off.
+- **Free memory is "available" memory, not "free" pages.** Linux: `MemAvailable` from `/proc/meminfo`. macOS: (free + inactive +
+  speculative) pages of `vm_stat` times its page size, because macOS keeps "free" near zero by caching. Where neither can be read
+  the memory part is unknown: it never holds a start, and the line shows `? GiB free`.
+- **The test worker budget is host-wide, so it lives with the run registry, not in a repo's policy (AC-270.12).** `quiet_limit`
+  already keeps one registry of live test runs per user in `/tmp` (#1633), shared by every repo and worktree of the machine. Each
+  entry now records the workers its run took. A new run takes `share = max(1, budget // live runs)` (this one included) when
+  `budget - workers taken by the others >= share`; otherwise it waits, polling every 5 s, and after 10 minutes starts with 1
+  worker. The budget is `$CPLAT_TEST_WORKER_BUDGET` when set to an integer >= 1, else the number of CPU cores. The floor of 4
+  workers of #1633 goes: it let 4 runs take 16+ workers on 12 cores (A10).
+- **`quality` and `ci` take a share too.** `cplat quiet` registers and sizes `test-fast`, `quality` and `ci` the same way and passes
+  the share as `TEST_FAST_WORKERS`; a script that starts pytest-xdist reads it (`test-fast` already does, `scripts/ci-local.sh`
+  does after this change). Template recipes run pytest without xdist (one process), so they need no change and count as runs
+  that take their share.
+- **A run is not "hung" while its test log grows.** `quiet_limit.wait_until` gets the log path and keeps the time the log or the
+  progress file last grew. A `Hung` verdict needs the test past its time and no growth for that same time; a `Stalled` verdict
+  counts from the later of the last test end and the last growth. The 3-hour ceiling of a detached run stays the backstop. The
+  in-process backstop of `scripts/pytest_limit/platform_test_limit.py` (120 s + 30 s per test) stays as it is: it is synced into
+  every template, and with the worker budget a test's wall time stays near its idle time.
+- **The worker wait comes before the run's deadline.** The claim happens before `quiet` sets `began` and the give-up deadline, so a
+  10-minute wait for a share never eats the 9-minute cap of a foreground run.
+- ADR, created in t15 with `cplat adr add host-load-cap-and-test-worker-budget`, records the host hold and the shared worker budget:
+  both outlive this spec and apply to every repo on a machine.
 
 ## Modules
 
 | Module | Responsibility | New / changed |
 |---|---|---|
-| `scripts/cplat/dispatch_policy.py` | `ship_slots` key, default 1, checked against `slots` | changed |
+| `scripts/cplat/dispatch_policy.py` | `ship_slots` key, default 1, checked against `slots`; `host.max_load`, `host.min_free_memory` | changed |
 | `scripts/cplat/dispatch_slots.py` | `ShipSlots`, plan files, overlap, live claims, pace cap, cost reservation | new |
 | `scripts/cplat/dispatch_pace.py` | `Pace.week_burn` (weekly points per hour) | changed |
 | `scripts/cplat/dispatch_gate.py` | `Gate.pace` carries the `Pace` object (internal, not in any JSON) | changed |
 | `scripts/cplat/dispatch_ready.py` | reason `overlaps`, `hold_overlaps`, `ship_units` | changed |
-| `scripts/cplat/dispatch_cycle.py` | `_schedule`, `_fill`, `preview` through `ShipSlots`; `_record` writes `last_cycle.slots.ship` and calls `dispatch_waits.observe` | changed |
-| `scripts/cplat/dispatch_view.py` | `slots.ship` in status and plan JSON; `ship units:` line | changed |
+| `scripts/cplat/dispatch_cycle.py` | `_schedule`, `_fill`, `preview` through `ShipSlots`; `_record` writes `last_cycle.slots.ship` and calls `dispatch_waits.observe`; the `host busy` hold | changed |
+| `scripts/cplat/dispatch_view.py` | `slots.ship` in status and plan JSON; `ship units:` line; `host` in status JSON and the `host:` line | changed |
 | `scripts/cplat/dispatch_waits.py` | open, close and split wait intervals; emit follow-ups | new |
 | `scripts/cplat/runs.py` | `dispatch_wait(...)` follow-up helper | changed |
 | `scripts/cplat/runs_report.py` | "Parallel ship units (spec 270)" section and `parallel_ships` key | changed |
 | `scripts/cplat/dispatch_isolation.py` | `unit_env`, `tmp_dir`, `remove_tmp` | new |
 | `scripts/cplat/dispatch_units.py` | `spawn`/`spawn_land` use `unit_env`; `cleanup` removes the tmp dir | changed |
 | `scripts/cplat/gitlock.py`, `scripts/cplat/core.py` | `shared_lock` and the 30 s retry | changed |
+| `scripts/cplat/host_load.py` | `HostLoad`: 5-minute load, available memory, the `host busy` verdict and the status line | new |
+| `scripts/cplat/quiet_limit.py` | worker budget, `claim_workers`, workers recorded per run; growth-aware `Hung`/`Stalled` | changed |
+| `scripts/cplat/quiet.py` | `test-fast`, `quality`, `ci` claim a worker share; `wait_until` gets the log | changed |
+| `scripts/ci-local.sh` | pytest uses `-n "${TEST_FAST_WORKERS:-auto}"` | changed |
 
 ## Contract
 
@@ -248,8 +283,106 @@ Parallel ship units (spec 270):
   2026-12-22  shipped 0  at once –  waited ship-busy 0.0 h, overlaps 0.0 h
 ```
 
+### Host policy keys (AC-270.11)
+
+```yaml
+host:
+  max_load: 10          # number > 0, or null (default): the machine's CPU cores
+  min_free_memory: 4    # GiB, number >= 0 (default 4); 0 turns the memory check off
+```
+
+- `DEFAULTS["host"] = {"max_load": None, "min_free_memory": 4}`; `DEFAULTED_KEYS` gains `host.max_load` and
+  `host.min_free_memory`. Unknown keys under `host` fail as the other mappings do (`unknown key (allowed: max_load, min_free_memory)`).
+- Bad values fail as `.platform/dispatch.yml: host.max_load: 0 is not allowed (allowed: a number > 0 or null)` and
+  `.platform/dispatch.yml: host.min_free_memory: -1 is not allowed (allowed: a number >= 0 (GiB))`. A bool is never a number.
+
+### `host_load` (AC-270.11)
+
+```python
+PROBE_ENV = "CPLAT_HOST_PROBE"        # test seam: "<load5>,<free GiB>" ("?" for an unknown free memory) replaces both readings
+
+def cpus() -> int                     # seam: os.cpu_count() or 1
+def load5() -> float                  # seam: os.getloadavg()[1]; 0.0 where it is missing
+def free_gib() -> float | None        # seam: Linux MemAvailable, macOS vm_stat (free+inactive+speculative) * page size; None unknown
+
+@dataclass(frozen=True)
+class HostLoad:
+    load: float                       # 5-minute load average
+    max_load: float                   # policy host.max_load, else cpus()
+    free_gib: float | None
+    min_free_gib: float               # policy host.min_free_memory
+    def busy(self) -> str | None      # the hold detail, None when a start may go ahead
+    def line(self) -> str             # the status line
+    def doc(self) -> dict             # the JSON object below
+
+def read(policy) -> HostLoad
+```
+
+- **Busy** when `load >= max_load`, or when `free_gib is not None and min_free_gib > 0 and free_gib < min_free_gib`.
+- **Numbers in text:** `load` with one decimal; `max_load` with `:g` (12 → `12`, 9.5 → `9.5`); `free_gib` with one decimal, or `?`
+  when unknown.
+- `busy()` → `load 14.2 of 12, 3.1 GiB free`; the held verdict's `text()` is
+  `held: host busy (load 14.2 of 12, 3.1 GiB free)` (reason `host busy`, like `filler only` not in `REASONS`: it is set while
+  slots are assigned, never by `judge`).
+- `line()` → `host: load 3.2 of 12, 18.4 GiB free`.
+
+**Cycle** (`_schedule`, `_fill`; `act` True and False alike, so `plan --json` shows the hold): a candidate that passed the budget
+hold, `ship-busy`, `overlaps` and the cost reservation, finds a free slot and no gate hold, reads the host (once per pass). When
+`busy()` is set it is held `host busy` with that detail, no premise or mode call is made, and every later candidate of the pass,
+regular or filler, gets no start and stays in the queue (`ready`, `slot` null). Running units are left alone.
+
+**Status** (`cplat dispatch status`): the line `host: load <l> of <max>, <m> GiB free` after the `slots:` line (after
+`ship units:` when that is shown), always. `status --json` adds (schema stays 1, additive; rows in `docs/JSON-OUTPUTS.md`):
+
+| Field | Type | Null | Meaning |
+|---|---|---|---|
+| `host` | object | no | The machine's load against the host limits of the policy. |
+| `host.load` | number | no | The 5-minute load average, one decimal. |
+| `host.max_load` | number | no | `host.max_load` of the policy, else the CPU cores. |
+| `host.free_gib` | number | yes | The available memory in GiB, one decimal; null when it cannot be read. |
+| `host.min_free_gib` | number | no | `host.min_free_memory` of the policy (GiB). |
+| `host.busy` | boolean | no | True when a cycle would hold a start as `host busy` now. |
+
+### Test worker budget (`quiet_limit`, `quiet`; AC-270.12)
+
+```python
+BUDGET_ENV = "CPLAT_TEST_WORKER_BUDGET"   # an integer >= 1; anything else is ignored
+WAIT_CAP_SECONDS = 600                    # seam: tests lower it
+WAIT_POLL_SECONDS = 5.0                   # seam
+pause = time.sleep                        # seam
+SHARED_SCRIPTS = ("test-fast", "quality", "ci")
+
+def budget() -> int                       # $CPLAT_TEST_WORKER_BUDGET, else cpus()
+def share(runs: int) -> int               # max(1, budget() // runs)
+def claim_workers() -> int                # register this run, wait for its share (at most WAIT_CAP_SECONDS), record and return it
+def workers() -> int                      # share(active_runs()): what a run would take now (kept for callers)
+```
+
+- **Registry entry:** the file `runs_dir()/<pid>` holds the run's workers as a decimal integer, `0` while it waits. An empty or
+  unreadable entry (an older cplat) counts as `share(live runs)`. Dead pids are removed as today.
+- **`claim_workers`:** write `0`; loop: `n = active_runs()`, `want = share(n)`, `taken` = the sum of the other live entries; when
+  `budget() - taken >= want`, write `want` and return it. After `WAIT_CAP_SECONDS` of waiting, write `1` and return 1. The first
+  wait prints one line to stdout:
+  `test workers: waiting for a share (<taken> of <budget> taken by <n-1> other runs; starting with 1 worker after 10 min at the latest)`;
+  a run that started after the cap prints `test workers: waited 10 min; starting with 1 worker`.
+- **`quiet`:** for a script in `SHARED_SCRIPTS`, `claim_workers()` runs before the deadline is set; the share goes to the script as
+  `TEST_FAST_WORKERS=<n>` (through `with_env`, as today for test-fast); `unregister_run()` runs in `finally`. `quality` and `ci`
+  keep their plain run otherwise (no progress plugin, no hung watch).
+- **`scripts/ci-local.sh`:** `pytest tests/cplat -q -n "${TEST_FAST_WORKERS:-auto}" $selection`.
+
+**Growth-aware watch:** `wait_until(proc, deadline, watch=None, *, stall=None, progress=None, log=None)`. Each poll compares the
+sizes of `log` and `progress` with the last ones seen and keeps `grew_at` (monotonic, initialised at the start of the wait).
+
+```
+hung    = the first running test past its `after` (as today)  and  now - grew_at >= after
+stalled = now - max(last_end, grew_at) >= stall
+```
+
+Messages, exit codes (124) and the stack dump stay as they are.
+
 ## Data
 
 - `state.json`: new keys `waits` (open wait intervals) and `claims` (written by spec 265; read here). `last_cycle.slots.ship` is
   added.
 - Run store: a new follow-up kind, `dispatch-wait`.
+- The test run registry (`/tmp/cplat-test-fast-runs-<uid>/<pid>`): each entry now holds the run's worker count.

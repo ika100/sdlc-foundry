@@ -1,8 +1,8 @@
 ---
 spec_id: 270-ship-units-run-in-parallel-slots
 shape: platform
-spec_hash: f1ae64047f08
-summary: Up to ship_slots ship units run at once, held apart by an overlap check on their plan files, counted with remote claims, capped by pace and the cost reservation, isolated per worktree, and reported per day
+spec_hash: 18f0b8eb721b
+summary: Up to ship_slots ship units run at once, held apart by an overlap check on their plan files, counted with remote claims, capped by pace, the cost reservation and the host load, isolated per worktree, sharing one host test-worker budget, and reported per day
 tasks:
   - id: t1
     title: Policy key ship_slots (default 1, 1..slots); the platform repo sets 2
@@ -58,6 +58,42 @@ tasks:
     covers: [AC-270.3, AC-270.6]
     parallel_safe: true
     depends_on: []
+  - id: t10
+    title: host_load module and the host policy keys (max_load, min_free_memory)
+    files: [scripts/cplat/host_load.py, scripts/cplat/dispatch_policy.py, tests/cplat/test_host_load_unit.py]
+    covers: [AC-270.11]
+    parallel_safe: true
+    depends_on: [t1]
+  - id: t11
+    title: The cycle and the filler hold the next start as host busy
+    files: [scripts/cplat/dispatch_cycle.py, tests/cplat/test_dispatch_cycle_host_unit.py]
+    covers: [AC-270.11]
+    parallel_safe: true
+    depends_on: [t3, t10]
+  - id: t12
+    title: status shows the host line and the host JSON object
+    files: [scripts/cplat/dispatch_view.py, docs/JSON-OUTPUTS.md, tests/cplat/test_dispatch_view_host_unit.py]
+    covers: [AC-270.11]
+    parallel_safe: true
+    depends_on: [t4, t10]
+  - id: t13
+    title: One host test-worker budget shared by test-fast, quality and ci runs
+    files: [scripts/cplat/quiet_limit.py, scripts/cplat/quiet.py, scripts/ci-local.sh, tests/cplat/test_quiet_worker_budget_unit.py]
+    covers: [AC-270.12]
+    parallel_safe: true
+    depends_on: []
+  - id: t14
+    title: A test run is not hung or stalled while its log or progress file grows
+    files: [scripts/cplat/quiet_limit.py, scripts/cplat/quiet.py, tests/cplat/test_quiet_growth_watch_unit.py]
+    covers: [AC-270.12]
+    parallel_safe: true
+    depends_on: [t13]
+  - id: t15
+    title: ADR for the host hold and the worker budget, dispatch guide, changelog fragment
+    files: [docs/adr/README.md, docs/dispatch.md, docs/changelog.d/270-ship-units-run-in-parallel-slots.added.md]
+    covers: [AC-270.11, AC-270.12]
+    parallel_safe: true
+    depends_on: [t8]
 ---
 
 ## t1 — Policy key ship_slots (default 1, 1..slots); the platform repo sets 2
@@ -311,3 +347,151 @@ already per worktree (design.md, Decisions). Contract: design.md, Unit environme
 
 **Done when:** the AC-270.3 acceptance test (two units of a fixture repo at once) and the AC-270.6 test on the gc config pass, and
 `tests/cplat/test_167_units.py` and `tests/cplat/test_dispatch_units.py` pass unchanged together with the new unit tests.
+
+## t10 — host_load module and the host policy keys (max_load, min_free_memory)
+
+**Files:** scripts/cplat/host_load.py, scripts/cplat/dispatch_policy.py, tests/cplat/test_host_load_unit.py
+**Covers:** AC-270.11
+**Goal:** one module reads the machine's 5-minute load and available memory and says whether a new unit may start, with the hold
+detail and the status line; the policy carries the two limits with their defaults. Contract: design.md, Host policy keys,
+`host_load`.
+
+**Implementation notes:**
+- `dispatch_policy.py`: `DEFAULTS["host"] = {"max_load": None, "min_free_memory": 4}`, `DEFAULTED_KEYS` gains `host.max_load`
+  and `host.min_free_memory`; in `_validate` check the mapping with `_mapping("host", …, ("max_load", "min_free_memory"))` and
+  the two values with the error texts of the design. Name `host` in the module docstring.
+- `host_load.py` (new): the seams `cpus`, `load5`, `free_gib`, `PROBE_ENV`, the frozen `HostLoad` and `read(policy)` as in the
+  design. `free_gib` reads `/proc/meminfo` (`MemAvailable`, kB) on Linux and `vm_stat` on macOS (page size from its first line);
+  any error gives None. The probe env, when set, replaces `load5` and `free_gib` (`?` = None).
+- Number formats exactly as the design (`load` one decimal, `max_load` `:g`, GiB one decimal or `?`).
+- Unit tests:
+  - the policy: defaults and `defaulted`, a valid mapping, `max_load: 0`, a bool, `min_free_memory: -1`, an unknown key;
+  - `busy()` for load below, at and above `max_load`; memory below the floor; `min_free_memory: 0`; unknown memory never busy;
+  - `max_load: null` uses `cpus()`;
+  - `line()` and `doc()` text and fields;
+  - the probe env, and a `vm_stat` and a `/proc/meminfo` fixture parsed by `free_gib` (file reads and the command replaced).
+
+**Done when:** the new unit tests pass, `tests/cplat/test_210_policy.py` and `tests/cplat/test_dispatch_policy_ship_slots.py`
+pass unchanged, and the policy parts of the AC-270.11 acceptance tests pass.
+
+## t11 — The cycle and the filler hold the next start as host busy
+
+**Files:** scripts/cplat/dispatch_cycle.py, tests/cplat/test_dispatch_cycle_host_unit.py
+**Covers:** AC-270.11
+**Goal:** a cycle (and `plan`) starts a new unit only while the host is not busy; otherwise the candidate that would have started is
+held `host busy (<detail>)`, nothing else starts in that pass, no agent call is made, and running units are left alone.
+Contract: design.md, `host_load` (Cycle).
+
+**Implementation notes:**
+- `_schedule`: a lazy `host` reading (`host_load.read(policy)` the first time it is needed). Place the check after the
+  `sched.why_not is not None` step and before the premise/mode calls: when `host.busy()` is set and no candidate was held for it
+  yet, `e.v = _held(v, "host busy", detail)`; then, and for every later candidate, `continue` (they stay ready and queue).
+- `_fill`: takes the same reading (a parameter) and applies the same rule before a filler start; a pass whose regular candidate
+  was held `host busy` starts no filler unit.
+- `run_cycle`: when a pass held a start for the host, add the action line `no starts: host busy (<detail>)`.
+- Update the module docstring (the `_schedule` order: … the cost reservation, the free slot, the host check, the agent calls).
+- Unit tests (seams of `tests/cplat/test_167_units.py`, `host_load.read` replaced):
+  - a busy host holds the first ready fix and the first ready ship, starts nothing, and calls no agent;
+  - the second ready item stays in the queue unheld;
+  - a host that is not busy starts as before;
+  - no free slot: the host is not read;
+  - the filler window starts nothing on a busy host;
+  - a running unit is not stopped or restarted;
+  - `evaluate` (`plan --json`) shows the hold.
+
+**Done when:** the cycle and `plan` parts of the AC-270.11 acceptance tests pass, the new unit tests pass, and
+`tests/cplat/test_167_units.py`, `tests/cplat/test_210_filler_units.py`, `tests/cplat/test_196_dispatch_order.py` and
+`tests/cplat/test_dispatch_cycle_ship_slots_unit.py` pass unchanged.
+
+## t12 — status shows the host line and the host JSON object
+
+**Files:** scripts/cplat/dispatch_view.py, docs/JSON-OUTPUTS.md, tests/cplat/test_dispatch_view_host_unit.py
+**Covers:** AC-270.11
+**Goal:** `cplat dispatch status` always prints `host: load <l> of <max>, <m> GiB free`, and `status --json` carries the `host`
+object. Contract: design.md, `host_load` (Status).
+
+**Implementation notes:**
+- `status_doc`: `"host": host_load.read(policy).doc()`.
+- `render_status`: the host line after the `slots:` line, after `ship units:` when that is shown.
+- `docs/JSON-OUTPUTS.md`: the six `host*` rows of the design in the `cplat dispatch status --json` table. `Schema: 1` stays (only
+  added fields).
+- Unit tests:
+  - the line, with a known and an unknown free memory;
+  - its place after `slots:` with and without `ship units:`;
+  - `json_outputs.check_output` passes for a status document with `host`.
+
+**Done when:** the status parts of the AC-270.11 acceptance tests pass, and so do `tests/cplat/test_json_outputs_unit.py`,
+`tests/cplat/test_json_outputs_contract.py`, `tests/cplat/test_263_json_outputs_acceptance.py`, `tests/cplat/test_dispatch_view.py`,
+`tests/cplat/test_dispatch_view_ship_slots_unit.py` and the new unit tests.
+
+## t13 — One host test-worker budget shared by test-fast, quality and ci runs
+
+**Files:** scripts/cplat/quiet_limit.py, scripts/cplat/quiet.py, scripts/ci-local.sh, tests/cplat/test_quiet_worker_budget_unit.py
+**Covers:** AC-270.12
+**Goal:** the pytest workers of all test runs on the machine stay within one budget (default: the CPU cores): a run takes
+`max(1, budget // live runs)` at its start, waits for that share when the others hold it, and after 10 minutes starts with 1
+worker. Contract: design.md, Test worker budget.
+
+**Implementation notes:**
+- `quiet_limit.py`: `BUDGET_ENV`, `WAIT_CAP_SECONDS`, `WAIT_POLL_SECONDS`, `pause`, `SHARED_SCRIPTS`, `budget()`, `share(runs)`
+  and `claim_workers()` as in the design; entries hold the worker count (`0` while waiting); `workers()` becomes
+  `share(active_runs())`, and the floor `MIN_WORKERS = 4` goes. `progress_env` takes the claimed count as a parameter instead of
+  calling `workers()`.
+- `quiet.py`: for a script in `SHARED_SCRIPTS`, `claim_workers()` before `began`/`deadline`, the share passed as
+  `TEST_FAST_WORKERS` through `quiet_limit.with_env`, `unregister_run()` in `finally`. `test-fast` replaces its
+  `register_run()` call; `quality` and `ci` keep their plain `subprocess.run` with the added env.
+- `scripts/ci-local.sh`: `-n "${TEST_FAST_WORKERS:-auto}"` in place of `-n auto`.
+- Existing tests that pin the floor of 4 (#1633, the `quiet_limit.workers` tests) conflict with AC-270.12: change them to the
+  new formula in this task and add their paths to this task's `files` in the same commit.
+- Unit tests (`CPLAT_TEST_RUNS_DIR` at a temp dir, `pause` and `cpus` replaced, no real sleep):
+  - budget 12 alone → 12; with 3 live entries holding 0 → 3; budget 2 with 4 runs → 1;
+  - `$CPLAT_TEST_WORKER_BUDGET` used, a bad value ignored;
+  - a run waits while the others hold the budget, takes its share when one ends, and takes 1 after the cap, with the two lines;
+  - an empty entry counts as a share; a dead pid is removed;
+  - `quiet quality` and `quiet ci` pass `TEST_FAST_WORKERS` (devbox replaced) and unregister.
+
+**Done when:** the worker parts of the AC-270.12 acceptance tests pass, the new unit tests pass, and `cplat quiet test-fast`,
+`quality` and `ci` keep their output contract (the existing `tests/cplat/test_*quiet*` tests pass, changed only where they pinned
+the floor of 4).
+
+## t14 — A test run is not hung or stalled while its log or progress file grows
+
+**Files:** scripts/cplat/quiet_limit.py, scripts/cplat/quiet.py, tests/cplat/test_quiet_growth_watch_unit.py
+**Covers:** AC-270.12
+**Goal:** on a loaded host a slow test whose run still writes is never stopped as `hung` (or `gave up: no test ended`); a test that
+blocks while nothing grows is still stopped as today. Contract: design.md, Growth-aware watch.
+
+**Implementation notes:**
+- `wait_until(..., log: Path | None = None)`: keep `grew_at` from the sizes of `log` and `progress` at each poll; pass `grew_at` to
+  `_hung` (a test past its time is hung only when `now - grew_at >= after`); `Stalled` counts from `max(last_end, grew_at)`.
+- `quiet.py`: pass `log=log` to `wait_until`.
+- Messages, exit codes, the stack dump and the 3-hour ceiling stay unchanged. Update the module docstring (one sentence).
+- Unit tests (fake process and clock, files written by the test):
+  - a test past 180 s while the log grows: no `Hung`; once growth stops for 180 s: `Hung`;
+  - growth of the progress file alone also counts;
+  - a stall window with log growth but no test end: no `Stalled` until growth stops for the window;
+  - no growth at all: `Hung` and `Stalled` at the old times.
+
+**Done when:** the "no hung while the log grows" part of the AC-270.12 acceptance tests passes, the new unit tests pass, and the
+spec 185 tests (`tests/cplat/test_185_*`) pass unchanged.
+
+## t15 — ADR for the host hold and the worker budget, dispatch guide, changelog fragment
+
+**Files:** docs/adr/README.md, docs/dispatch.md, docs/changelog.d/270-ship-units-run-in-parallel-slots.added.md
+**Covers:** AC-270.11, AC-270.12
+**Goal:** the host limits, the `host busy` reason, the host status line and the shared worker budget are documented where people
+read them, and the decision is recorded. Contract: design.md, Decisions.
+
+**Implementation notes:**
+- Run `cplat adr add host-load-cap-and-test-worker-budget --decision "The dispatcher starts no unit while the host's 5-minute load or free memory passes its limit, and all test runs on a machine share one pytest worker budget"`.
+  Never number the ADR by hand; the new file belongs to this task. MADR sections:
+  - **context:** the 2026-12-22 numbers of A10 (33 pytest processes on 12 cores, load about 190, two specs stopped as hung, #1622);
+  - **decision:** the `host` policy keys with their defaults, the `host busy` hold before agent calls, the worker budget with
+    `$CPLAT_TEST_WORKER_BUDGET`, the 10-minute wait, the growth-aware hung watch;
+  - **rejected option:** relying on the person setting `slots` by hand (A10);
+  - **consequences:** starts can wait on a busy machine while running units continue; a test run can wait up to 10 minutes.
+- `docs/dispatch.md`: a `host.max_load` and a `host.min_free_memory` row in the policy table; a `host busy` row in the reasons
+  table; the `host:` status line next to the `ship units:` paragraph of t8; one paragraph on the shared test-worker budget.
+- Fragment: add one sentence on the host hold and the worker budget, both on by default.
+
+**Done when:** `cplat platform pr-check` reports no fragment problem, and `scripts/check-links.py` and `scripts/check-docs.py` pass.
