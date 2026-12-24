@@ -172,7 +172,7 @@ def test_an_idle_host_gives_the_run_the_whole_budget_ac_270_12(runs, quiet_world
 
 def test_ci_local_sizes_pytest_by_the_share_ac_270_12():  # AC-270.12
     text = (quiet_limit.Path(__file__).resolve().parents[2] / "scripts" / "ci-local.sh").read_text()
-    assert '${TEST_FAST_WORKERS:-auto}' in text  # interface: the variable cplat quiet passes to a pytest run
+    assert '${TEST_FAST_WORKERS:-auto}' in text
 
 
 # ---------------- AC-270.12: no "hung" stop while the log grows ----------------
