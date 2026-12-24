@@ -1,7 +1,7 @@
 ---
 spec_id: 271-the-dispatcher-raises-idle-slow-and
 title: The dispatcher raises idle, slow and unanswered needs
-status: approved
+status: building
 priority: P1
 shape: platform
 ---
@@ -80,3 +80,4 @@ None.
 - 2026-12-22 created
 - 2026-12-22 priority P1 proposed: P1: normal bug or feature
 - 2026-12-22 approved
+- 2026-12-24 building
