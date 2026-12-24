@@ -205,7 +205,65 @@ def test_a_roomy_daily_limit_starts_both_ship_units_ac_270_7(world):  # AC-270.7
     assert started(world) == ["spec-007.1", "spec-008.1"]
 
 
+def test_in_mode_plan_at_the_stop_level_no_new_unit_starts_and_running_units_finish_ac_270_7(world):  # AC-270.7
+    from support_210 import fresh
+    world.policy(sources=["specs"], slots=3, ship_slots=3, budget={"mode": "plan"})
+    specs(world, (7, ["src/a.py"]), (8, ["src/b.py"]))
+    world.behave(mode="wait")
+    fresh(world, five=10.0, week=30.0)
+    assert world.run("start", "--once").rc == 0
+    assert started(world) == ["spec-007.1", "spec-008.1"]
+    running = {c["unit"]: c["pid"] for c in world.calls()}
+    specs(world, (9, ["src/c.py"]))
+    fresh(world, five=85.0, week=30.0)                                           # the 5-hour window reached the stop level (0.80)
+    before = set(started(world))
+    assert world.run("start", "--once").rc == 0
+    assert set(started(world)) == before                                         # no new unit
+    assert all(world.alive(pid) for pid in running.values())                     # no running unit is stopped
+    world.release("all")
+    for unit in running:
+        world.wait_ended(unit)
+        assert world.result_of(unit)["outcome"] == "done"                        # each finished its phase
+    assert world.run("start", "--once").rc == 0
+    assert set(started(world)) == before                                         # still held at the stop level
+
+
 # ---------------- AC-270.8: pace ----------------
+
+def _burning_week(world, burn):
+    """The fixture readings of a week half over, 40 % used, `burn` percent points per hour over the last 3 hours."""
+    from support_210 import H, M, put_readings, reading, window
+    at, first = world.now - 4 * M, world.now - 4 * M - 3 * H
+    resets7, resets5 = world.now + 3.5 * 24 * H, world.now + 3 * H
+    seven = window(reading(at, 40.0, resets7), [reading(first, 40.0 - 3 * burn, resets7), reading(at, 40.0, resets7)])
+    put_readings(world, five=window(reading(at, 10.0, resets5)), seven=seven)
+
+
+def test_under_pace_pressure_a_cycle_starts_fewer_ship_units_ac_270_8(world):  # AC-270.8
+    world.policy(sources=["specs"], slots=3, ship_slots=3, budget={"mode": "plan"})
+    specs(world, (7, ["src/a.py"]), (8, ["src/b.py"]), (9, ["src/c.py"]))
+    world.behave(mode="wait")
+    _burning_week(world, 3.0)                                                    # projected far over the week target
+    ship = world.plan()["slots"]["ship"]
+    assert ship["cap"] == 1 and ship["cap_reason"] == "pace" and ship["total"] == 3
+    assert world.run("start", "--once").rc == 0
+    assert started(world) == ["spec-007.1"]                                      # one unit, not three
+    held = cand(world.plan(), 8)
+    assert held["verdict"] == "held" and held["reason"] == "ship-busy"
+    assert "ship units: 1 of 3 (pace)" in world.run("status").out.splitlines()
+    assert all(world.alive(c["pid"]) for c in world.calls())                     # pacing never stops a running unit
+
+
+def test_under_the_week_target_the_cycle_starts_all_ship_units_ac_270_8(world):  # AC-270.8
+    world.policy(sources=["specs"], slots=3, ship_slots=3, budget={"mode": "plan"})
+    specs(world, (7, ["src/a.py"]), (8, ["src/b.py"]), (9, ["src/c.py"]))
+    world.behave(mode="wait")
+    _burning_week(world, 0.1)
+    ship = world.plan()["slots"]["ship"]
+    assert ship["cap"] == 3 and ship["cap_reason"] is None
+    assert world.run("start", "--once").rc == 0
+    assert started(world) == ["spec-007.1", "spec-008.1", "spec-009.1"]
+    assert "ship units: 3 of 3" in world.run("status").out.splitlines()
 
 def _pace(burn_points_per_hour):
     """A real `Pace` (spec 210): the week half over, 40 % used, `burn` percent points per hour over the last 3 hours."""

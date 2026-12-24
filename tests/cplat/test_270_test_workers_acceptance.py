@@ -170,6 +170,24 @@ def test_an_idle_host_gives_the_run_the_whole_budget_ac_270_12(runs, quiet_world
     assert "TEST_FAST_WORKERS=3" in (quiet_world / "args").read_text().split()
 
 
+@pytest.mark.parametrize("exit_code", [0, 1], ids=["passing", "failing"])
+def test_the_same_run_ends_the_same_idle_or_with_four_units_testing_ac_270_12(runs, quiet_world, capsys, exit_code):  # AC-270.12
+    fake = quiet_world.parent / "bin" / "devbox"
+    fake.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "$FAKE_DIR/args"\necho "1 passed"\nexit {exit_code}\n')
+    assert quiet.main(["test-fast"]) == exit_code                     # idle host: the whole budget
+    idle_args = (quiet_world / "args").read_text().split()
+    idle_out = capsys.readouterr().out
+    for _ in range(3):
+        other(runs, 3)                                                # three more units testing, with this one four
+    assert quiet.main(["test-fast"]) == exit_code
+    busy_args = (quiet_world / "args").read_text().split()
+    busy_out = capsys.readouterr().out
+    assert "TEST_FAST_WORKERS=12" in idle_args and "TEST_FAST_WORKERS=3" in busy_args          # only the share differs
+    assert [a for a in idle_args if not a.startswith("TEST_FAST_WORKERS=")] == [a for a in busy_args if not a.startswith("TEST_FAST_WORKERS=")]
+    assert ("1 passed" in idle_out) == ("1 passed" in busy_out)
+    assert "waiting for a share" not in busy_out                      # the budget covered all four: no wait
+
+
 def test_ci_local_sizes_pytest_by_the_share_ac_270_12():  # AC-270.12
     text = (quiet_limit.Path(__file__).resolve().parents[2] / "scripts" / "ci-local.sh").read_text()
     assert '${TEST_FAST_WORKERS:-auto}' in text

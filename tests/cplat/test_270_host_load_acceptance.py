@@ -134,6 +134,58 @@ def test_the_default_load_cap_is_the_number_of_cpu_cores_ac_270_11(world, monkey
     assert h["min_free_gib"] == 4
 
 
+# ---------------- AC-270.11: a fix start and a filler start are held too ----------------
+
+def test_a_busy_host_holds_a_fix_start_too_ac_270_11(world, monkeypatch):  # AC-270.11
+    world.policy(sources=["issues"], slots=2, host={"max_load": 12})
+    world.issue(1, title="a plain bug", labels=["triaged", "bug"])
+    world.behave(mode="wait")
+    monkeypatch.setenv("CPLAT_HOST_PROBE", "14.2,18.4")
+    fix = world.cand(world.plan(), "#1")
+    assert fix["kind"] == "fix" and fix["verdict"] == "held" and fix["reason"] == "host busy"
+    assert fix["detail"] == "load 14.2 of 12, 18.4 GiB free" and fix["slot"] is None
+    assert world.run("start", "--once").rc == 0
+    assert started(world) == []
+    monkeypatch.setenv("CPLAT_HOST_PROBE", "3.0,18.4")                               # the hold ends with the load
+    assert world.run("start", "--once").rc == 0
+    assert started(world) == ["issue-1.1"]
+
+
+def _filler_window(world):
+    from support_210 import fresh, H
+    fresh(world, five=10.0, week=60.0, week_remaining=10 * H)                        # the last 24 hours before the weekly reset
+
+
+def test_a_busy_host_holds_a_filler_only_start_too_ac_270_11(world, monkeypatch):  # AC-270.11
+    world.policy(sources=["issues"], slots=2, host={"max_load": 12}, budget={"mode": "plan"})
+    world.issue(1, title="nice to have", labels=["triaged", "enhancement"])
+    world.behave(mode="wait")
+    _filler_window(world)
+    monkeypatch.setenv("CPLAT_HOST_PROBE", "14.2,18.4")
+    doc = world.plan()
+    assert doc["plan"]["filler"] is True
+    held = world.cand(doc, "#1")
+    assert held["verdict"] == "held" and held["reason"] == "host busy" and held["slot"] is None
+    assert held["detail"] == "load 14.2 of 12, 18.4 GiB free"
+    assert world.run("start", "--once").rc == 0
+    assert started(world) == []
+    monkeypatch.setenv("CPLAT_HOST_PROBE", "3.0,18.4")
+    assert world.run("start", "--once").rc == 0
+    assert started(world) == ["issue-1.1"]
+
+
+def test_a_busy_host_holds_a_filler_task_too_ac_270_11(world, monkeypatch):  # AC-270.11
+    task = {"name": "bench", "command": "touch ran.marker"}
+    world.policy(sources=["issues"], slots=2, host={"max_load": 12}, budget={"mode": "plan", "plan": {"filler_tasks": [task]}})
+    _filler_window(world)
+    monkeypatch.setenv("CPLAT_HOST_PROBE", "14.2,18.4")
+    [c] = [c for c in world.plan()["candidates"] if c["item"] == "task:bench"]
+    assert c["verdict"] == "held" and c["reason"] == "host busy" and c["slot"] is None
+    assert world.run("start", "--once").rc == 0
+    assert started(world) == []
+    assert not list((world.dispatch_dir() / "worktrees").glob("*/ran.marker"))
+
+
 # ---------------- AC-270.11: the status host line ----------------
 
 def test_status_shows_the_host_line_after_the_slots_line_ac_270_11(world, monkeypatch):  # AC-270.11
