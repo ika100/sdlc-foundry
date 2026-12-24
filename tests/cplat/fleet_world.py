@@ -16,8 +16,10 @@ import pr as prmod
 import update
 
 LABEL = "platform-update: needs review"
-TARGET = core.platform_version()                    # what `cplat fleet update` brings repos to (the installed version)
-OLD = "5.40.0"                                      # a 5.x version below the current one (spec 274: a 4.x stamp is refused)
+# The fleet world runs one fixed platform version, not the checkout's: at a release X.0.0 every earlier repo meets a major update, so
+# nothing routine would be left to test. Tests of a major update raise it themselves (`major_target`).
+TARGET = "5.99.0"                                   # what `cplat fleet update` brings repos to
+OLD = "5.40.0"                                      # an earlier version of the same major (spec 274: a 4.x stamp is refused)
 URL = "https://github.com/{slug}/pull/{n}"
 
 
@@ -52,6 +54,7 @@ class World:
         self.list_error: dict[str, str] = {}
         self.sleeps: list[float] = []
         self.mp.setattr(prmod, "wait", self.wait)
+        self.mp.setattr(core, "platform_version", lambda *a, **k: TARGET)
         self.mp.setattr(update, "render_baseline", lambda *a, **k: self.seed[1])
         # The README note depends on the platform checkout having the v<old> tag (a shallow CI clone has none),
         # so pin it: the follow-up order must not depend on how the platform was checked out.
