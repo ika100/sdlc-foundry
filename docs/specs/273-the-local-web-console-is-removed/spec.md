@@ -1,7 +1,7 @@
 ---
 spec_id: 273-the-local-web-console-is-removed
 title: The local web console is removed
-status: building
+status: done
 priority: P1
 shape: platform
 tracks: [1556]
@@ -88,3 +88,4 @@ None.
 - 2026-12-23 answer to the stop of spec-273.3 approved by the user: "The person struck AC-243.6 as replaced by AC-273.4 (2026-12-23); recorded in spec 243, committed and pushed. The CodeQL finding on cplat.py is fixed too (fixed text instead of argv). The approval check has no findings. docs/adr/README.md conflicts with main: the ADR index is generated, regenerate it. Land #1672."
 - 2026-12-24 back to building: re-plan after a land conflict (spec 266)
 - 2026-12-24 answer to the stop of spec-273.4 approved by the user: "Fixed at the cause, the test is unchanged: cplat next --show log broke a long path inside the file name; an absolute path now stays in one piece (nextscreen.wrap, nextbuildscreen.log_lines). 433 tests of 193, 202, 273 and next pass twice. Committed and pushed. Run devbox run ci again, then verification, done, ship pr and land #1672."
+- 2026-12-24 done
