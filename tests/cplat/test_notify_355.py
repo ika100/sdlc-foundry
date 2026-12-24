@@ -2,7 +2,7 @@
 import datetime as dt
 import json
 
-from console_support import need
+from needs_fixtures import need
 from test_notify import INSTANT, World, env  # noqa: F401 - the autouse fixture
 
 NOW = dt.datetime(2026, 11, 1, 17, 0)

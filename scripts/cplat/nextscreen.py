@@ -65,13 +65,14 @@ def age(minutes: int) -> str:
 
 
 def wrap(line: str, indent: int = 0) -> list[str]:
-    """Break `line` at spaces so none is wider than 80 columns; continuation lines get `indent` spaces."""
+    """Break `line` at spaces so none is wider than 80 columns; continuation lines get `indent` spaces. An absolute path stays in one
+    piece, even when it is wider, so that it can be copied."""
     lead = " " * (len(line) - len(line.lstrip(" ")))
     text = line.strip(" ")
     for phrase in _KEEP:
         text = text.replace(phrase, phrase.replace(" ", "\xa0"))
     lines = textwrap.wrap(text, WIDTH, initial_indent=lead, subsequent_indent=" " * max(indent, len(lead)),
-                          break_long_words=True, break_on_hyphens=False)
+                          break_long_words=not any(w.startswith("/") for w in text.split()), break_on_hyphens=False)
     return [ln.replace("\xa0", " ") for ln in lines] or [""]
 
 

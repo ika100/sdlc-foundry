@@ -1,12 +1,12 @@
-"""Stage vocabulary of the console (spec 122, AC-122.32, AC-122.10, AC-122.12).
+"""Stage vocabulary of `cplat next` and `cplat runs --json` (spec 122, AC-122.32, AC-122.10, AC-122.12).
 
 One pure module names every item's stage and explains each stage, so no other module maps a status or a phase.
 Standard library only, no I/O.
 
   bar(shape) -> tuple[str, ...]        the steps of the delivery bar `cplat next` prints (spec 192, AC-192.2)
-  bar_step(stage, shape) -> str        the bar step a console stage belongs to
+  bar_step(stage, shape) -> str        the bar step a stage belongs to
   explain("Release")                   the text of the bar's last step in a platform or library repo
-  PLAIN                                plain titles and texts of three terms, shared with the console glossary
+  PLAIN                                plain titles and texts of three terms, shared with the terminal screens
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ _SERVICE_BAR = ("Issue", "Spec", "Build", "Dev", "Staging", "Prod")
 _SERVICE_SHAPES = frozenset({"service-python", "service-java", "service-go", "service-typescript", "service-dotnet", "web-nextjs", "system"})
 _BAR_FOLD = {"Plan": "Build", "Land": "Build"}
 
-# key -> (title, text): plain terms the terminal screen and the console glossary show with one text.
+# key -> (title, text): plain terms the terminal screen shows with one text.
 PLAIN: dict[str, tuple[str, str]] = {
     "runs_on_its_own": (
         "Runs on its own",

@@ -122,6 +122,7 @@ def resolve(argv: list[str]) -> dict:
             raise PlatformError(f"`--{flag}` is {use} in 5.0")
     if ns.old_app:
         raise PlatformError("`--app` is `--system` in 5.0")
+    # the repo topic `gitops-app` marks system repos and keeps its name; only the shape id became `system`
     shapes = {s["id"]: s for s in core.registry.load()}
     if ns.type_ and (ns.type_ in shapes or core.registry.canonical(ns.type_) != ns.type_):
         t, lang = model.type_lang(ns.type_)

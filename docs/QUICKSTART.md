@@ -178,7 +178,7 @@ curl http://taskboard-api.taskboard-dev.localhost:8088/tasks
 - Add a web UI and ship one spec across both repos: [User journey](USER-JOURNEY.md), chapters 2 to 4.
 - Promote to staging and prod: [Promote safely](https://ika100.github.io/sdlc-foundry/scenarios/promote-safely/).
 - Lost track? `/platform:next` shows where you are in the process and what waits for you, as choices.
-- See what waits for you in a browser: `/platform:ui` ([the local console](console.md)).
+- See what waits for you with `/platform:next` (`cplat next`), and choose how you are told in the [notifications guide](notifications.md).
 - See a recorded local run, from a manifest to two running components: [Watch a real run](https://ika100.github.io/sdlc-foundry/get-started/watch-a-run/).
 
 ## Clean up

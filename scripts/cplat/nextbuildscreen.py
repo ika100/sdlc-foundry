@@ -223,7 +223,7 @@ def valid_raise(b: dict, value: str) -> bool:
 def log_lines(item: dict | None, key: str) -> list[str]:
     """`--show log:<key>`: the log path of the item's run, or that none is recorded."""
     log = ((item or {}).get("stop") or {}).get("log")
-    return [f"Log: {log}"] if log else [f"No log is recorded for {ref_of(key)}."]
+    return [f"Log:\u00a0{log}"] if log else [f"No log is recorded for {ref_of(key)}."]
 
 
 # ---------------- release, promote, end of build ----------------

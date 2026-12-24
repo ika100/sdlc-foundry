@@ -208,7 +208,7 @@ def test_sidebar_guides_subgroups_and_their_pages_ac_260_1():  # AC-260.1
         ["guides/autonomy", "guides/alerts", "guides/upgrades", "guides/backup-and-restore", "guides/clusters"],
         ["guides/unattended-delivery", "guides/run-gates", "guides/auto-merge", "guides/dispatch"],
         ["guides/adopting", "guides/migrate-from-4x", "guides/troubleshooting"],
-        ["guides/console", "guides/live-usage"],
+        ["guides/notifications", "guides/live-usage"],
     ]
 
 

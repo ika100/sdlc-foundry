@@ -43,7 +43,7 @@ Tracks #409.
   reports it, then the behaviour is unchanged: no wait, the same error as before.
 - **AC-137.5** Given `cplat spec publish` or `cplat spec review` and a failing `gh` call, when the step reports it, then the
   message contains the last lines of gh's own output, not only `gh exit <n>`.
-- **AC-137.6** Given the local console (`cplat platform ui`), when no browser has requested a page or an API route for 10
+- ~~**AC-137.6**~~ superseded by AC-273.4 on 2026-12-23: Given the local console (`cplat platform ui`), when no browser has requested a page or an API route for 10
   minutes, then its background refresh reads no source until the next request, and the next request starts one refresh at once.
 - **AC-137.7** Given the platform's tests, when they run, then a fake `gh` that answers a rate limit first and then succeeds
   shows the wait and the retry (with a fake clock, no real sleep), and the console's idle pause is covered without a browser.
@@ -66,3 +66,5 @@ demo without adding features.
 - 2026-11-04 approved
 - 2026-11-14 building: built in #436
 - 2026-11-14 done: unverified: built in #436 (checked 2026-11-14); no verification.md
+- 2026-12-23 AC-137.6 superseded by AC-273.4 (spec 273): the local web console is removed
+- 2026-12-23 approved: the criteria above are superseded by AC-273.4; the person approved this with spec 273 (assumption A4) on 2026-12-23

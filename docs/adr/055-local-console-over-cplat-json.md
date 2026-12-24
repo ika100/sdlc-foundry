@@ -1,6 +1,6 @@
 # ADR-055: The local console is a stdlib web server over `cplat` JSON; it acts only through Claude Code
 
-**Status:** Accepted (2026-10-26)
+**Status:** Superseded by [ADR-172](172-console-removed-no-server-no-ui.md) (spec 273)
 **Builds on:** [ADR-053](053-domain-model.md) (the domain model), [ADR-054](054-five-zero-interface-and-proved-migration.md) (the renderer is the only validator of `system.yaml`), [ADR-032](032-private-run-store.md) (run records), [ADR-043](043-one-budget-per-run-tree.md) (budgets), spec 122
 
 ## Context

@@ -165,13 +165,6 @@ def require_at_origin_main(repo: Path) -> None:
                             "run `git switch main && git pull --ff-only` first")
 
 
-def scratch_tree(path: Path) -> None:
-    """Make a throwaway copy a clean one-commit git tree, so commands that require a clean tree run on it (console preview)."""
-    ident = ["-c", "user.name=preview", "-c", "user.email=preview@localhost", "-c", "commit.gpgsign=false"]
-    for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "--allow-empty", "-m", "snapshot"]):
-        subprocess.run(["git", *ident, *args], cwd=path, text=True, capture_output=True, check=False)
-
-
 def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40]
 

@@ -40,8 +40,7 @@ A [system spec](GLOSSARY.md#system-spec) describes one feature across several re
 
 ## Pushing back is cheap
 
-Say what to change in plain words ("titles up to 200 characters", "a missing task returns 404, not 500"), or run `/component:spec --amend <id> <change>` (`/system:spec --amend <id> <change>` for a system spec). The spec is amended and comes back for approval. In the local console, "Request changes" on a spec does the same.
-
+Say what to change in plain words ("titles up to 200 characters", "a missing task returns 404, not 500"), or run `/component:spec --amend <id> <change>` (`/system:spec --amend <id> <change>` for a system spec). The spec is amended and comes back for approval.
 When it is right:
 
 ```text

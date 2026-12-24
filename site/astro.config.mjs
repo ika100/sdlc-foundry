@@ -176,7 +176,7 @@ export default defineConfig({
             {
               label: 'Tools',
               items: [
-                { label: 'The local console', slug: 'guides/console' },
+                { label: 'Notifications', slug: 'guides/notifications' },
                 { label: 'Live usage in Grafana', slug: 'guides/live-usage' },
               ],
             },

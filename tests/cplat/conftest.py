@@ -49,7 +49,6 @@ sys.dont_write_bytecode = True
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 import pytest
-from console_support import console  # noqa: F401  (spec 122: the running-console fixture)
 from sleepguard import pytest_runtest_makereport, pytest_runtest_protocol  # noqa: F401  (spec 185: the real-sleep guard)
 from sharding import (  # noqa: F401  (spec 112: --shard / --shard-report)
     pytest_addoption,

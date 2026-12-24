@@ -510,14 +510,6 @@ def test_media_list_entries_are_complete_ac_225_12():  # AC-225.12
         assert e["kind"] in ("recording", "screenshot") and (ROOT / e["path"]).is_file(), e
 
 
-def test_console_screenshots_stay_and_are_listed_ac_225_12():  # AC-225.12
-    shots = re.findall(r"\]\((img/console/[\w.-]+)\)", read(ROOT / "docs" / "console.md"))
-    assert len(shots) >= 9
-    listed = {e["path"] for e in media_list()}
-    assert {f"docs/{s}" for s in shots} <= listed
-    assert all((ROOT / "docs" / s).is_file() for s in shots)  # AC-122.52 keeps them
-
-
 def test_real_listed_recordings_pass_the_scan_ac_225_12():  # AC-225.12
     casts = [e["path"] for e in media_list() if e["kind"] == "recording"]
     assert casts, "the demo recording is listed"

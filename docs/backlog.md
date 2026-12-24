@@ -15,7 +15,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | Spec | Priority | Status | Criteria | Tracks |
 |---|---|---|---|---|
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
-| [247-every-system-that-deploys-is-listed-by-a](specs/247-every-system-that-deploys-is-listed-by-a/spec.md) — Every system that deploys is listed by a cluster repo | P1 | building | 11 |  |
 | [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | approved | 10 |  |
 | [261-generated-repos-get-a-docs-step](specs/261-generated-repos-get-a-docs-step/spec.md) — Generated repos get a docs step | P1 | approved | 14 |  |
 | [266-a-pr-that-conflicts-with-main-goes-back](specs/266-a-pr-that-conflicts-with-main-goes-back/spec.md) — A PR that conflicts with main goes back to re-plan | P1 | approved | 10 |  |
@@ -23,7 +22,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [270-ship-units-run-in-parallel-slots](specs/270-ship-units-run-in-parallel-slots/spec.md) — Ship units run in parallel slots | P1 | approved | 12 |  |
 | [271-the-dispatcher-raises-idle-slow-and](specs/271-the-dispatcher-raises-idle-slow-and/spec.md) — The dispatcher raises idle, slow and unanswered needs | P1 | approved | 9 |  |
 | [272-the-dispatcher-status-shows-slots-queue](specs/272-the-dispatcher-status-shows-slots-queue/spec.md) — The dispatcher status shows slots, queue order and why | P1 | approved | 11 |  |
-| [273-the-local-web-console-is-removed](specs/273-the-local-web-console-is-removed/spec.md) — The local web console is removed | P1 | approved | 9 | #1556 |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 7 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
 | [003-pull-template-updates-into-an-existing](specs/003-pull-template-updates-into-an-existing/spec.md) — Pull template updates into an existing repo safely | P0 | done | 5 |  |
@@ -136,7 +134,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [131-runs-that-finish-on-their-own](specs/131-runs-that-finish-on-their-own/spec.md) — Runs that finish on their own | P1 | done | 19 | #324 |
 | [134-a-pr-runs-only-the-e2e-it-needs](specs/134-a-pr-runs-only-the-e2e-it-needs/spec.md) — A pull request runs only the e2e it needs, and that e2e runs in parallel parts | P1 | done | 9 | #281 |
 | [136-the-whole-journey-fits-a-time-budget](specs/136-the-whole-journey-fits-a-time-budget/spec.md) — The whole journey fits a time budget | P1 | done | 4 |  |
-| [137-cplat-waits-out-github-s-rate-limit](specs/137-cplat-waits-out-github-s-rate-limit/spec.md) — cplat waits out GitHub's rate limit | P1 | done | 7 |  |
+| [137-cplat-waits-out-github-s-rate-limit](specs/137-cplat-waits-out-github-s-rate-limit/spec.md) — cplat waits out GitHub's rate limit | P1 | done | 6 |  |
 | [138-release-tags-the-staging-build](specs/138-release-tags-the-staging-build/spec.md) — A component release tags the build staging tested | P1 | done | 7 | #426 |
 | [139-a-backup-bucket-without-a-using-component](specs/139-a-backup-bucket-without-a-using-component/spec.md) — A backup bucket without a using component | P1 | done | 5 | #418 |
 | [140-one-repo-feature-takes-the-component-route](specs/140-one-repo-feature-takes-the-component-route/spec.md) — A one-repo feature takes the component route | P1 | done | 4 |  |
@@ -232,10 +230,11 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [240-the-pre-freeze-check-runs-the-repo-rules](specs/240-the-pre-freeze-check-runs-the-repo-rules/spec.md) — The pre-freeze check runs the repo rules check over new acceptance tests | P1 | done | 8 | #1301 |
 | [241-unattended-runs-settle-a-code-scanning](specs/241-unattended-runs-settle-a-code-scanning/spec.md) — Unattended runs settle a code-scanning false positive by restructuring once or dismissing with a recorded reason | P1 | done | 9 | #1303 |
 | [242-ci-and-the-dispatcher-authenticate-with](specs/242-ci-and-the-dispatcher-authenticate-with/spec.md) — CI and the dispatcher authenticate with a GitHub App instead of personal tokens | P1 | done | 8 | #1366 |
-| [243-doctor-reports-secrets-that-are-set-but](specs/243-doctor-reports-secrets-that-are-set-but/spec.md) — Doctor reports secrets that are set but never reach CI | P1 | done | 7 | #1367 |
+| [243-doctor-reports-secrets-that-are-set-but](specs/243-doctor-reports-secrets-that-are-set-but/spec.md) — Doctor reports secrets that are set but never reach CI | P1 | done | 6 | #1367 |
 | [244-the-system-ship-completes-without](specs/244-the-system-ship-completes-without/spec.md) — The system ship completes without waiting on a docs-only PR | P1 | done | 7 |  |
 | [245-a-roadmap-of-now-next-and-later-groups](specs/245-a-roadmap-of-now-next-and-later-groups/spec.md) — A roadmap of Now, Next and Later groups specs under goals and orders the work | P1 | done | 9 |  |
 | [246-the-cluster-repo-installs-lgtm-and](specs/246-the-cluster-repo-installs-lgtm-and/spec.md) — The cluster repo installs LGTM and checks who needs it | P1 | done | 7 | #265 |
+| [247-every-system-that-deploys-is-listed-by-a](specs/247-every-system-that-deploys-is-listed-by-a/spec.md) — Every system that deploys is listed by a cluster repo | P1 | done | 11 |  |
 | [248-every-component-belongs-to-one-system](specs/248-every-component-belongs-to-one-system/spec.md) — Every component belongs to one system, one system per repo | P1 | done | 10 |  |
 | [249-the-cluster-repo-declares-gateway-secret](specs/249-the-cluster-repo-declares-gateway-secret/spec.md) — The cluster repo declares gateway, secret store, pull secret | P1 | done | 9 |  |
 | [250-prod-resources-exist-before-their-users](specs/250-prod-resources-exist-before-their-users/spec.md) — Prod resources exist before their users arrive | P1 | done | 6 |  |
@@ -254,6 +253,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [265-remote-slots-claim-and-report-dispatcher](specs/265-remote-slots-claim-and-report-dispatcher/spec.md) — Remote slots claim and report dispatcher units | P1 | done | 13 |  |
 | [267-a-build-acts-on-mutation-survivors](specs/267-a-build-acts-on-mutation-survivors/spec.md) — The mutation check runs on platform code too | P1 | done | 3 |  |
 | [268-a-targeted-test-run-seeds-the-wheel](specs/268-a-targeted-test-run-seeds-the-wheel/spec.md) — A targeted test run seeds the wheel cache only when needed | P1 | done | 7 |  |
+| [273-the-local-web-console-is-removed](specs/273-the-local-web-console-is-removed/spec.md) — The local web console is removed | P1 | done | 9 | #1556 |
 | [274-the-4-x-commands-and-migration-are](specs/274-the-4-x-commands-and-migration-are/spec.md) — The 4.x commands and migration are removed | P1 | done | 9 |  |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |
@@ -272,8 +272,8 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [108-agents-get-a-compact-failure-summary-not](specs/108-agents-get-a-compact-failure-summary-not/spec.md) — Agents get a compact failure summary, not the full log | P2 | done | 11 | #139 |
 | [109-every-requirement-traces-to-its-evidence](specs/109-every-requirement-traces-to-its-evidence/spec.md) — Every requirement traces to its evidence | P2 | done | 13 | #164 |
 | [110-a-product-s-repos-agree-on-the-contract](specs/110-a-product-s-repos-agree-on-the-contract/spec.md) — A product's repos agree on the contract between them | P2 | done | 8 | #143 |
-| [122-a-local-console-shows-the-system-and-what](specs/122-a-local-console-shows-the-system-and-what/spec.md) — A local console shows the system, its process and what needs you | P2 | done | 52 |  |
-| [124-autonomy-is-declared-per-environment-and](specs/124-autonomy-is-declared-per-environment-and/spec.md) — Autonomy is declared per environment and supervised in the console | P2 | done | 22 |  |
+| [122-a-local-console-shows-the-system-and-what](specs/122-a-local-console-shows-the-system-and-what/spec.md) — A local console shows the system, its process and what needs you | P2 | done | 31 |  |
+| [124-autonomy-is-declared-per-environment-and](specs/124-autonomy-is-declared-per-environment-and/spec.md) — Autonomy is declared per environment and supervised in the console | P2 | done | 21 |  |
 | [127-the-cache-url-names-its-user-and-ci-pins](specs/127-the-cache-url-names-its-user-and-ci-pins/spec.md) — the cache URL names its user and CI pins its test tools | P2 | done | 5 |  |
 | [132-changelog-fragments-that-the-release](specs/132-changelog-fragments-that-the-release/spec.md) — Changelog fragments that the release assembles | P2 | done | 13 | #321 |
 | [133-build-prs-show-how-they-were-built](specs/133-build-prs-show-how-they-were-built/spec.md) — Build PRs show how they were built | P2 | done | 13 | #338 |

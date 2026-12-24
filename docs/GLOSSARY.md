@@ -70,7 +70,7 @@ A headless run is a command that `cplat headless` runs without an open Claude Co
 ## Escalation
 
 Home: docs/unattended-delivery.md
-An escalation is a run stopping to ask you, because a rule needs a person: a changed acceptance test, red CI after three fix rounds, or a decision the spec does not answer. You see it in the console Inbox and through the notifications you chose.
+An escalation is a run stopping to ask you, because a rule needs a person: a changed acceptance test, red CI after three fix rounds, or a decision the spec does not answer. You see it in `cplat needs` and through the notifications you chose ([notifications](notifications.md)).
 
 ## Run record
 
