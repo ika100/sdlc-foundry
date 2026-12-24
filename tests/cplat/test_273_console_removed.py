@@ -14,6 +14,7 @@ import cplat
 import notify
 import notify_config
 from changelog_support import changelog_entry
+from needs_fixtures import need
 
 ROOT = Path(__file__).resolve().parents[2]
 CONSOLE = "con" + "sole"
@@ -73,6 +74,32 @@ def test_cplat_notify_help_names_the_new_command_ac_273_1(capsys):  # AC-273.1
     code, out, _err = run_main(["notify", "-h"], capsys)
     assert code == 0
     assert out.startswith("usage: cplat notify")
+
+
+def test_cplat_notify_continues_from_the_state_the_old_notifier_left_ac_273_1(tmp_path, monkeypatch):  # AC-273.1
+    from test_notify import INSTANT, TUE_NOON, WEBHOOK, World, esc
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    w = World(tmp_path, monkeypatch, INSTANT, TUE_NOON)
+    w.needs = [esc()]
+    [old_key] = notify.events_of(w.collect(w.repo))
+    at = TUE_NOON.isoformat()
+    state = {"events": {old_key: {"first_seen": at, "resolved_at": None, "event": "escalation", "title": "old",
+                                  "sent": {c: {"at": at, "ref": "r"} for c in ("github", "slack", "desktop")}}},
+             "last_digest": None}
+    path = notify.state_path("shop")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state))
+
+    assert cplat.main(["notify", "--once", "--repo-dir", str(w.repo)]) == 0
+    assert w.posts == [] and w.desktop == [] and not w.calls("issue", "create")
+
+    w.needs = [esc(), need("approve", spec="013-search", reason="draft without open questions")]
+    assert cplat.main(["notify", "--once", "--repo-dir", str(w.repo)]) == 0
+    assert len(w.posts) == 1 and w.posts[0][0] == WEBHOOK and "013-search" in json.dumps(w.posts[0][1])
+    assert len(w.desktop) == 1
+    assert "3 CI fix rounds" not in json.dumps(w.posts)
+    assert set(notify.load_state(path)["events"]) >= {old_key}
 
 
 def test_the_notifier_kinds_keep_their_value_under_the_new_name_ac_273_1():  # AC-273.1
