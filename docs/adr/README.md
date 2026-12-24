@@ -170,3 +170,4 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [170](170-remote-slots-pull-model.md) | Remote slots pull dispatcher units through two schema'd JSON documents (claim, outcome); progress travels on the unit branch with a committed ship checkpoint that the next build removes |
 | [171](171-alert-notify-secrets-by-named-slots.md) | Alert notifications are sent by the alert poll; their secrets reach the poll step only by name, through fixed slots filled from system.yaml |
 | [172](172-console-removed-no-server-no-ui.md) | sdlc-foundry ships no server and no UI: the local console is removed in 6.0, the notifier is cplat notify, and a UI belongs to a separate project over the public JSON outputs (spec 263) |
+| [173](173-dispatcher-watchdog.md) | The dispatcher watches its own delivery in each cycle: idle, slow and reminder notices are need items or notify events of the dispatcher, delayed by quiet hours and never acting on units |
