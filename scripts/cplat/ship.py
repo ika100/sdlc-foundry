@@ -851,10 +851,11 @@ def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False) -> d
     import spec_approved
     changed = spec_approved.findings(repo, specmod.judged_specs(repo))     # #1512: never land changed approved criteria
     if changed:
-        raise PlatformError("the branch changed approved criteria without a new approval:\n  " + "\n  ".join(changed),
-                            hint="undo those edits as each line says; a criterion change that follows another spec is recorded with "
-                                 "cplat spec corrections add <spec> --follows <spec|PR> --reason '<why>'; a change of this spec's "
-                                 "own criteria needs /component:spec --amend and the user's approval")
+        how = ("undo those edits as each line says; a criterion change that follows another spec is recorded with "
+               "cplat spec corrections add <spec> --follows <spec|PR> --reason '<why>'; a change of this spec's "
+               "own criteria needs /component:spec --amend and the user's approval")
+        raise PlatformError("the branch changed approved criteria without a new approval:\n  " + "\n  ".join(changed)
+                            + "\n" + how, hint=how)           # AC-269.6: the message carries it too, tests read the message
     missing = [t["id"] for t in gitops_tasks(repo, st) if not st.get("gitops", {}).get(t["id"], {}).get("pr")]
     if missing:
         raise PlatformError(f"gitops task(s) without a PR: {', '.join(missing)}",
