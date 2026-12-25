@@ -44,8 +44,8 @@ exit 0
 """
 
 
-def pinned_pip_audit(template):  # the pip-audit version the template's devbox.json pins
-    return re.search(r'"pip-audit@([0-9.]+)"', (TEMPLATES / template / "devbox.json").read_text()).group(1)
+def pinned_pip_audit(template):  # the pip-audit version the template's deps.sh pins
+    return re.search(r"^PIP_AUDIT_VERSION=([0-9.]+)", (TEMPLATES / template / "scripts" / "deps.sh").read_text(), re.M).group(1)
 
 
 def recipe(

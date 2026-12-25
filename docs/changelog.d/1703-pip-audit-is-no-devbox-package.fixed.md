@@ -1,0 +1,2 @@
+**New Python repos can be created again (#1703).** A change in the package source devbox uses broke its build of `pip-audit`, so `devbox install` failed in every new `service-python` and `library-python` repo. The templates never used that build: `scripts/deps.sh` runs pip-audit with `uvx`. It is no longer a devbox package, and `deps.sh` holds its version. **Action:** run `/platform:update`; it removes the package from `devbox.json` unless your repo pinned another version.
+Caused by: none

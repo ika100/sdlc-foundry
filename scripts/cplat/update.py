@@ -205,7 +205,8 @@ WHERE_INIT_HOOK = ("add the lines you still need back to shell.init_hook (git sh
 def merge_devbox(project: dict, template: dict, baseline: dict | None = None) -> tuple[dict, list[str], list[tuple[str, str]]]:
     """Spec 060: the template's devbox.json wins; recipes, packages and env vars only the project has are kept.
     Returns (merged, kept labels, replaced (label, project's old value)). With a baseline (the template at the repo's
-    previous platform version, spec 086), an entry equal to the baseline's is a template change, not a replaced one."""
+    previous platform version, spec 086), an entry equal to the baseline's is a template change, not a replaced one;
+    a package the template dropped goes and is listed as replaced."""
     import copy
     merged = copy.deepcopy(template)
     kept: list[str] = []
@@ -228,7 +229,9 @@ def merge_devbox(project: dict, template: dict, baseline: dict | None = None) ->
         bnames = {p.split("@", 1)[0]: p for p in bpkgs} if isinstance(bpkgs, list) else {}
         for p in pkgs:
             name = p.split("@", 1)[0]
-            if name not in tnames:
+            if name not in tnames and bnames.get(name) == p:   # the template dropped it: named in the report, not kept
+                replaced.append((f"packages {name}", p))
+            elif name not in tnames:
                 merged["packages"].append(p)
                 kept.append(f"packages {p}")
             elif p != tnames[name] and bnames.get(name) != p:
