@@ -1,51 +1,57 @@
 {
- "sha": "60a6a0ea8b144a69cfeb64d897d2051220f4c68b",
- "node_id": "C_kwDOWZ2G_toAKDYwYTZhMGVhOGIxNDRhNjljZmViNjRkODk3ZDIwNTEyMjBmNGM2OGI",
+ "sha": "1d028fb88e5d3e993b82dd6b8ca1a5f7b3816379",
+ "node_id": "C_kwDOWgCXpNoAKDFkMDI4ZmI4OGU1ZDNlOTkzYjgyZGQ2YjhjYTFhNWY3YjM4MTYzNzk",
  "commit": {
   "author": {
-   "name": "dev",
+   "name": "acme",
    "email": "dev@example.invalid",
-   "date": "2026-12-19T17:08:24Z"
+   "date": "2026-12-25T09:35:50Z"
   },
   "committer": {
-   "name": "dev",
+   "name": "GitHub",
    "email": "dev@example.invalid",
-   "date": "2026-12-19T17:12:23Z"
+   "date": "2026-12-25T09:35:50Z"
   },
-  "message": "feat: name both probes in the service docstring",
+  "message": "ci: note why the gate names are fixed (#8)",
   "tree": {
-   "sha": "b11874b1ab1c45893970ed230f68a3abf0764941"
+   "sha": "d24b99d4710a15aca3d5b7f79a04c6025be57b2c"
   },
   "comment_count": 0,
   "verification": {
-   "verified": false,
-   "reason": "unsigned"
+   "verified": true,
+   "reason": "valid"
   }
  },
- "html_url": "https://github.com/acme/svc/commit/60a6a0ea8b144a69cfeb64d897d2051220f4c68b",
- "author": null,
- "committer": null,
+ "html_url": "https://github.com/acme/svc/commit/1d028fb88e5d3e993b82dd6b8ca1a5f7b3816379",
+ "author": {
+  "login": "acme",
+  "type": "User"
+ },
+ "committer": {
+  "login": "acme",
+  "type": "User"
+ },
  "parents": [
   {
-   "sha": "f112410929ed5eb7a183b48b6f56faef62e96bf9",
-   "html_url": "https://github.com/acme/svc/commit/f112410929ed5eb7a183b48b6f56faef62e96bf9"
+   "sha": "86361c7a90c5332786713b7b6d2a5e71b3e7fee3",
+   "html_url": "https://github.com/acme/svc/commit/86361c7a90c5332786713b7b6d2a5e71b3e7fee3"
   }
  ],
  "stats": {
-  "total": 2,
+  "total": 1,
   "additions": 1,
-  "deletions": 1
+  "deletions": 0
  },
  "files": [
   {
-   "sha": "336100fb3eed03e812b96000e57f0373849d2560",
-   "filename": "src/svc/main.py",
+   "sha": "0247dac41f13a896e92874b851b3005fbd6e51e9",
+   "filename": ".github/workflows/ci.yml",
    "status": "modified",
    "additions": 1,
-   "deletions": 1,
-   "changes": 2,
-   "blob_url": "https://github.com/acme/svc/blob/60a6a0ea8b144a69cfeb64d897d2051220f4c68b/src%2Fsvc%2Fmain.py",
-   "raw_url": "https://github.com/acme/svc/raw/60a6a0ea8b144a69cfeb64d897d2051220f4c68b/src%2Fsvc%2Fmain.py"
+   "deletions": 0,
+   "changes": 1,
+   "blob_url": "https://github.com/acme/svc/blob/1d028fb88e5d3e993b82dd6b8ca1a5f7b3816379/.github%2Fworkflows%2Fci.yml",
+   "raw_url": "https://github.com/acme/svc/raw/1d028fb88e5d3e993b82dd6b8ca1a5f7b3816379/.github%2Fworkflows%2Fci.yml"
   }
  ]
 }

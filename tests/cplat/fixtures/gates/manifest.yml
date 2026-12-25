@@ -1,75 +1,63 @@
 template_workflow: templates/service-python/.github/workflows/ci.yml
 samples:
   commit.json:
-    platform_version: 5.41.1
-    template_sha256: b89200be60cb1a0e4287e37c025d46440de13a6a9df03cb8e277bf6ed2b6e08a
-    captured_at: '2026-12-19'
-    source: gh api repos/acme/svc/commits/60a6a0ea8b144a69cfeb64d897d2051220f4c68b (user objects, signature payload, file patches and API links dropped)
-    restamped_reason: '2026-12-22 since 0cac73b: spec 266 and dependabot rebase: setup-uv 10.4.1 to 10.4.2 pins and system-repo wording only; no step the gates read changes'
+    platform_version: 6.0.0
+    template_sha256: 9c8e2711921aa901863d167fd62c11f716a302e73e02d7989c0c6027ad1995dc
+    captured_at: '2026-12-25'
+    source: gh api repos/acme/svc/commits/1d028fb88e5d3e993b82dd6b8ca1a5f7b3816379 (user objects, signature payload, file patches and API links dropped)
   image-scan-amd64.json:
-    platform_version: 5.41.1
-    template_sha256: b89200be60cb1a0e4287e37c025d46440de13a6a9df03cb8e277bf6ed2b6e08a
-    captured_at: '2026-12-19'
-    source: gh run download 50516048077 -R acme/svc -n image-scan-amd64 (the Trivy JSON inside)
-    restamped_reason: '2026-12-22 since 0cac73b: spec 266 and dependabot rebase: setup-uv 10.4.1 to 10.4.2 pins and system-repo wording only; no step the gates read changes'
+    platform_version: 6.0.0
+    template_sha256: 9c8e2711921aa901863d167fd62c11f716a302e73e02d7989c0c6027ad1995dc
+    captured_at: '2026-12-25'
+    source: gh run download 51764013142 -R acme/svc -n image-scan-amd64 (the Trivy JSON inside)
   image-scan-release.json:
-    platform_version: 5.41.1
-    template_sha256: b89200be60cb1a0e4287e37c025d46440de13a6a9df03cb8e277bf6ed2b6e08a
-    captured_at: '2026-12-19'
-    source: gh run download 50516363898 -R acme/svc -n image-scan-release (the Trivy JSON inside)
-    restamped_reason: '2026-12-22 since 0cac73b: spec 266 and dependabot rebase: setup-uv 10.4.1 to 10.4.2 pins and system-repo wording only; no step the gates read changes'
+    platform_version: 6.0.0
+    template_sha256: 9c8e2711921aa901863d167fd62c11f716a302e73e02d7989c0c6027ad1995dc
+    captured_at: '2026-12-25'
+    source: gh run download 51764355856 -R acme/svc -n image-scan-release (the Trivy JSON inside)
   main-run-artifacts.json:
-    platform_version: 5.41.1
-    template_sha256: b89200be60cb1a0e4287e37c025d46440de13a6a9df03cb8e277bf6ed2b6e08a
-    captured_at: '2026-12-19'
-    source: gh api repos/acme/svc/actions/runs/50516048077/artifacts (API links dropped)
-    restamped_reason: '2026-12-22 since 0cac73b: spec 266 and dependabot rebase: setup-uv 10.4.1 to 10.4.2 pins and system-repo wording only; no step the gates read changes'
+    platform_version: 6.0.0
+    template_sha256: 9c8e2711921aa901863d167fd62c11f716a302e73e02d7989c0c6027ad1995dc
+    captured_at: '2026-12-25'
+    source: gh api repos/acme/svc/actions/runs/51764013142/artifacts (API links dropped)
   main-run-list.json:
-    platform_version: 5.41.1
-    template_sha256: b89200be60cb1a0e4287e37c025d46440de13a6a9df03cb8e277bf6ed2b6e08a
-    captured_at: '2026-12-19'
-    source: gh run list -R acme/svc --workflow ci --branch main --commit 60a6a0ea8b144a69cfeb64d897d2051220f4c68b --event push --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName
-    restamped_reason: '2026-12-22 since 0cac73b: spec 266 and dependabot rebase: setup-uv 10.4.1 to 10.4.2 pins and system-repo wording only; no step the gates read changes'
+    platform_version: 6.0.0
+    template_sha256: 9c8e2711921aa901863d167fd62c11f716a302e73e02d7989c0c6027ad1995dc
+    captured_at: '2026-12-25'
+    source: gh run list -R acme/svc --workflow ci --branch main --commit 1d028fb88e5d3e993b82dd6b8ca1a5f7b3816379 --event push --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName
   main-run-view-in-progress.json:
-    platform_version: 5.41.1
-    template_sha256: b89200be60cb1a0e4287e37c025d46440de13a6a9df03cb8e277bf6ed2b6e08a
-    captured_at: '2026-12-19'
-    source: gh run view 50516048077 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
+    platform_version: 6.0.0
+    template_sha256: 9c8e2711921aa901863d167fd62c11f716a302e73e02d7989c0c6027ad1995dc
+    captured_at: '2026-12-25'
+    source: gh run view 51764013142 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
       (saved live while the run was in_progress)
-    restamped_reason: '2026-12-22 since 0cac73b: spec 266 and dependabot rebase: setup-uv 10.4.1 to 10.4.2 pins and system-repo wording only; no step the gates read changes'
   main-run-view.json:
-    platform_version: 5.41.1
-    template_sha256: b89200be60cb1a0e4287e37c025d46440de13a6a9df03cb8e277bf6ed2b6e08a
-    captured_at: '2026-12-19'
-    source: gh run view 50516048077 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
-    restamped_reason: '2026-12-22 since 0cac73b: spec 266 and dependabot rebase: setup-uv 10.4.1 to 10.4.2 pins and system-repo wording only; no step the gates read changes'
+    platform_version: 6.0.0
+    template_sha256: 9c8e2711921aa901863d167fd62c11f716a302e73e02d7989c0c6027ad1995dc
+    captured_at: '2026-12-25'
+    source: gh run view 51764013142 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
   pin-pr-list.json:
-    platform_version: 5.41.1
-    template_sha256: b89200be60cb1a0e4287e37c025d46440de13a6a9df03cb8e277bf6ed2b6e08a
-    captured_at: '2026-12-19'
-    source: gh pr list -R acme/svc --state all --head pin/dev-svc-60a6a0e --json number,state,url (the system has no gitops-app repo, so the component repo was asked; no pin PR exists)
-    restamped_reason: '2026-12-22 since 0cac73b: spec 266 and dependabot rebase: setup-uv 10.4.1 to 10.4.2 pins and system-repo wording only; no step the gates read changes'
+    platform_version: 6.0.0
+    template_sha256: 9c8e2711921aa901863d167fd62c11f716a302e73e02d7989c0c6027ad1995dc
+    captured_at: '2026-12-25'
+    source: gh pr list -R acme/svc --state all --head pin/dev-svc-1d028fb --json number,state,url (the system has no system repo, so the component repo was asked; no pin PR exists)
   runstore-ship-record.json:
-    platform_version: 5.41.1
-    template_sha256: b89200be60cb1a0e4287e37c025d46440de13a6a9df03cb8e277bf6ed2b6e08a
-    captured_at: '2026-12-19'
-    source: 'run store (CPLAT_RUNS_REPO): newest ship record with a smoke section, runs/2026/12/18/20261218T145331Z-5fe9efb0.json; its repo rewritten to acme/svc'
-    restamped_reason: '2026-12-22 since 0cac73b: spec 266 and dependabot rebase: setup-uv 10.4.1 to 10.4.2 pins and system-repo wording only; no step the gates read changes'
+    platform_version: 6.0.0
+    template_sha256: 9c8e2711921aa901863d167fd62c11f716a302e73e02d7989c0c6027ad1995dc
+    captured_at: '2026-12-25'
+    source: 'run store (CPLAT_RUNS_REPO): newest ship record with a smoke section, runs/2026/12/24/20261224T130148Z-fcba2a97.json; its repo rewritten to acme/svc'
   runstore-verify-record.json:
-    platform_version: 5.41.1
-    template_sha256: b89200be60cb1a0e4287e37c025d46440de13a6a9df03cb8e277bf6ed2b6e08a
-    captured_at: '2026-12-19'
-    source: 'run store (CPLAT_RUNS_REPO): newest verify record with a dev or staging smoke of a sha- image, runs/2026/12/18/20261218T155034Z-14f01d5a.json; its repo rewritten to acme/svc'
-    restamped_reason: '2026-12-22 since 0cac73b: spec 266 and dependabot rebase: setup-uv 10.4.1 to 10.4.2 pins and system-repo wording only; no step the gates read changes'
+    platform_version: 6.0.0
+    template_sha256: 9c8e2711921aa901863d167fd62c11f716a302e73e02d7989c0c6027ad1995dc
+    captured_at: '2026-12-25'
+    source: 'run store (CPLAT_RUNS_REPO): newest verify record with a dev or staging smoke of a sha- image, runs/2026/12/24/20261224T140442Z-3d679155.json; its repo rewritten to acme/svc'
   tag-run-list.json:
-    platform_version: 5.41.1
-    template_sha256: b89200be60cb1a0e4287e37c025d46440de13a6a9df03cb8e277bf6ed2b6e08a
-    captured_at: '2026-12-19'
-    source: gh run list -R acme/svc --workflow ci --branch v0.1.0 --event push --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName
-    restamped_reason: '2026-12-22 since 0cac73b: spec 266 and dependabot rebase: setup-uv 10.4.1 to 10.4.2 pins and system-repo wording only; no step the gates read changes'
+    platform_version: 6.0.0
+    template_sha256: 9c8e2711921aa901863d167fd62c11f716a302e73e02d7989c0c6027ad1995dc
+    captured_at: '2026-12-25'
+    source: gh run list -R acme/svc --workflow ci --branch v0.1.2 --event push --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName
   tag-run-view.json:
-    platform_version: 5.41.1
-    template_sha256: b89200be60cb1a0e4287e37c025d46440de13a6a9df03cb8e277bf6ed2b6e08a
-    captured_at: '2026-12-19'
-    source: gh run view 50516363898 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
-    restamped_reason: '2026-12-22 since 0cac73b: spec 266 and dependabot rebase: setup-uv 10.4.1 to 10.4.2 pins and system-repo wording only; no step the gates read changes'
+    platform_version: 6.0.0
+    template_sha256: 9c8e2711921aa901863d167fd62c11f716a302e73e02d7989c0c6027ad1995dc
+    captured_at: '2026-12-25'
+    source: gh run view 51764355856 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs

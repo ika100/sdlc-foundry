@@ -246,6 +246,6 @@ def test_the_next_steps_start_the_local_cluster_from_the_cluster_repo(tmp_path, 
     fakes = Fakes(monkeypatch)
     assert newapp.main(run_args(tmp_path)) == 0
     out = capsys.readouterr().out
-    assert fakes.clusters == [("acme", "acme-cluster", ["lgtm"], {"shop": "acme/shop-gitops"})]
+    assert fakes.clusters == [("acme", "acme-cluster", ["external-secrets", "lgtm"], {"shop": "acme/shop-gitops"})]
     assert "cd shop-gitops && devbox run cluster-up" not in out
     assert out.index("review and merge the pull request in acme/shop-gitops") < out.index("cd acme-cluster && devbox run cluster-up")
