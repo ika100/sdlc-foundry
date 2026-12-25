@@ -6,6 +6,31 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [6.0.1] - 2026-12-25
+
+### Fixed
+
+**A new system can pull its private images again (#1682).** Packages that GitHub Actions pushes are private, also from a public repo, and 6.0.0 created no pull secret, so the first deploy of a new system ended in `ImagePullBackOff`. `/system:new` now writes `external-secrets` and `pullSecret` into the first commit of the cluster repo it creates. **Action:** a cluster repo created with 6.0.0 needs both by hand: see [the cluster guide](CLUSTERS.md).
+Caused by: #1522
+
+**The cluster repo's CI reads public system repos without `SYSTEMS_TOKEN` (#1683).** In 6.0.0 its check stayed red until a person had created that token, even when every system repo was public. The check now falls back to the workflow's own token, `/cluster:add` asks for the secret only when a listed repo is not public, and `/system:new` leaves the step out for public systems. Private system repos still need it.
+Caused by: #1522
+
+**The rendered pull secret passes the cluster repo's own secrets scan (#1684).** The scan took three field names in `rendered/operators/pull-secret.yaml` for credentials. The render now writes the scan's allow comment on those lines.
+Caused by: #1485
+
+**"Approve and ship" lands the spec pull request (#1688).** The background landing crashed on the pull request's number, so no spec landed, and "Land again" was refused once the ship had finished the spec. Both work now.
+Caused by: #1511
+
+**A docs-only pull request can merge in a protected repo again (#1689).** Since 6.0.0 the CI jobs `quality`, `test`, `security` and `ci-extra` had a computed name, which GitHub shows as raw text when the job is skipped, so the required checks never appeared. The jobs have fixed names again; a reused run is named in the run summary. **Action:** run `/platform:update` in repos that took the 6.0.0 templates.
+Caused by: #1568
+
+**cplat finds the local cluster that runs a system (#1691).** Since 6.0.0 the local cluster is named after the cluster repo, but the ship, the smoke tests, `/instance:secret` and the local URLs still looked for `k3d-<system>-local`. They now take the local cluster whose Argo CD holds the system, and never guess when several fit.
+Caused by: #1522
+
+**`/resource:backup` names the operators a backup needs and opens the cluster pull request (#1692).** In 6.0.0 it said nothing about the missing operators for the bucket and the backup plugin, so the environment got neither the backup nor the database.
+Caused by: #1522
+
 ## [6.0.0] - 2026-12-24
 
 ### BREAKING

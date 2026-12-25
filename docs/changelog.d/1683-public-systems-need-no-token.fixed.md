@@ -1,2 +1,0 @@
-**The cluster repo's CI reads public system repos without `SYSTEMS_TOKEN` (#1683).** In 6.0.0 its check stayed red until a person had created that token, even when every system repo was public. The check now falls back to the workflow's own token, `/cluster:add` asks for the secret only when a listed repo is not public, and `/system:new` leaves the step out for public systems. Private system repos still need it.
-Caused by: #1522

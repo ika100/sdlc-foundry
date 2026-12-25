@@ -1,2 +1,0 @@
-**A docs-only pull request can merge in a protected repo again (#1689).** Since 6.0.0 the CI jobs `quality`, `test`, `security` and `ci-extra` had a computed name, which GitHub shows as raw text when the job is skipped, so the required checks never appeared. The jobs have fixed names again; a reused run is named in the run summary. **Action:** run `/platform:update` in repos that took the 6.0.0 templates.
-Caused by: #1568
