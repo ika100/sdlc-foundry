@@ -196,7 +196,7 @@ def resolve(argv: list[str]) -> dict:
                 first["req"] = newsvc.resolve([first["name"], "--description", first["description"], *first["args"], *base,
                                                                       *(["--publish-only"] if first["publish"] else [])])
     return {"ns": ns, "app": app, "org": org, "entries": entries, "deployable": deployable, "github": github, "dir": Path(ns.dir).resolve(),
-            "components": [e["name"] for e in entries[1:]], "system": system, "cluster": cluster}
+            "components": [e["name"] for e in entries[1:]], "system": system, "cluster": cluster, "visibility": visibility}
 
 
 def plan(req: dict) -> Report:
@@ -220,7 +220,7 @@ def plan(req: dict) -> Report:
         r.will_do.append(f"[outward] open the registration PR in {c['slug']} (as /cluster:add does)")
     else:
         r.will_do.append(f"[outward] create the private cluster repo {c['slug']} (topic {clusterops.TOPIC}) listing {req['system']}; operators: "
-                         f"the ones {req['system']} needs, lgtm; dev gets observability: {{ui: lgtm}}")
+                         f"the ones {req['system']} needs, external-secrets (pull secret for private images), lgtm; dev gets observability: {{ui: lgtm}}")
     return r
 
 
@@ -296,6 +296,9 @@ def execute(req: dict) -> Report:
     return r
 
 
+PULL_SECRET = ("pull_secret=ghcr-read", "pull_registry=ghcr.io")   # packages pushed by Actions are private: every system namespace needs it
+
+
 def _cluster(req: dict, r: Report, app_dir: Path) -> None:
     """Spec 247: create the cluster repo that lists the new system (first commit, no PR), or register it in the one that exists."""
     c, org, system, ns = req["cluster"], req["org"], req["system"], req["ns"]
@@ -305,24 +308,27 @@ def _cluster(req: dict, r: Report, app_dir: Path) -> None:
             # no preflight: the check reads the system repo's main, which has no components until its pull request is merged
             url = clusterrepo.register(cdir, repo, system, preflight=False, require_token=False)
         r.did.append(f"registered in {c['slug']}: {url}")
-        r.next_steps.append(f"let the cluster repo's CI read {repo}: add it to the repositories of the fine-grained token behind "
-                            f"SYSTEMS_TOKEN in {c['slug']} (Contents: read)")
+        if req["visibility"] != "public":
+            r.next_steps.append(f"let the cluster repo's CI read {repo}: add it to the repositories of the fine-grained token behind "
+                                f"SYSTEMS_TOKEN in {c['slug']} (Contents: read)")
         r.next_steps.append(f"review and merge the registration pull request in {c['slug']}")
         r.data["cluster"] = c["slug"]
         return
     name = c["name"]
     needed = set().union(*clusterops.needs(app_dir).values())
-    operators = [*sorted(needed - {"lgtm"}), "lgtm"]
+    operators = [*sorted((needed | {"external-secrets"}) - {"lgtm"}), "lgtm"]   # external-secrets: the pull secret needs it (#1682)
     if (req["dir"] / name).exists() and ns.resume:
         r.did.append(f"cluster repo {name}: already exists, skipped")
     else:
-        clusterrepo.create(org, name, operators, {system: repo}, True, dir=ns.dir, no_github=ns.no_github, ref=ns.ref, skip_tasks=ns.skip_tasks)
+        clusterrepo.create(org, name, operators, {system: repo}, True, dir=ns.dir, no_github=ns.no_github, ref=ns.ref, skip_tasks=ns.skip_tasks,
+                           data=PULL_SECRET)
         r.did.append(f"created the private cluster repo {c['slug']} listing {system} (operators: {', '.join(operators)})")
     if ns.no_github:
         r.next_steps.append(f"from {name}: gh repo create {c['slug']} --private --source=. --remote=origin --push")
         r.next_steps.append(f"gh repo edit {c['slug']} --add-topic {clusterops.TOPIC}")
-    r.next_steps.append(f"let the cluster repo's CI read the system repos: gh secret set SYSTEMS_TOKEN -R {c['slug']} "
-                        "(a fine-grained token with Contents: read on the system repos)")
+    if req["visibility"] != "public":     # CI reads public system repos without it (#1683)
+        r.next_steps.append(f"let the cluster repo's CI read the system repos: gh secret set SYSTEMS_TOKEN -R {c['slug']} "
+                            "(a fine-grained token with Contents: read on the system repos)")
     r.next_steps.append(f"cd {name} && devbox run cluster-up (starts the local cluster {name}-local from the cluster repo; a few "
                         "minutes, needs Docker; start it as a background command and wait for it before /system:ship)")
     r.data["cluster"] = c["slug"]

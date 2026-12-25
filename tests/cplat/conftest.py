@@ -115,8 +115,11 @@ def silent_sessions_are_not_pauses(request, monkeypatch):
 @pytest.fixture(autouse=True)
 def no_real_docker_port(request, monkeypatch):
     """Spec 199: the local Gateway port is asked of docker; tests never ask the developer's. Every test starts with no
-    LOCAL_CLUSTER and an empty cache; all but spec 199's own (which fake `docker` on PATH) get "no answer" (port 8088)."""
+    LOCAL_CLUSTER and an empty cache; all but spec 199's own (which fake `docker` on PATH) get "no answer" (port 8088). The search
+    for a cluster named after its cluster repo (#1691) finds nothing: it never asks the developer's kubectl."""
+    import localcluster
     import localport
+    monkeypatch.setattr(localcluster, "_kubectl", lambda args: None)
     monkeypatch.delenv("LOCAL_CLUSTER", raising=False)
     localport.reset()
     if not request.node.path.name.startswith("test_199_"):

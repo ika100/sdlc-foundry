@@ -334,22 +334,13 @@ def test_attestations_are_made_and_verified_where_github_stores_them_ac_255_9(te
 
 # ---------------- AC-255.4 / AC-255.6: the reused jobs ----------------
 
-def literal_of(name: str) -> str:
-    m = re.fullmatch(r"\$\{\{ needs\.reuse\.outputs\.reuse == 'true' && format\('((?:[^']|'')*)', needs\.reuse\.outputs\.pr, "
-                     r"needs\.reuse\.outputs\.run\) \|\| '((?:[^']|'')*)' \}\}", norm(name))
-    assert m, name
-    assert m.group(1) == f"{m.group(2).split(' ')[0].replace(chr(39) * 2, chr(39))} (reused from PR #{{0}} run {{1}})", name
-    return m.group(2).replace("''", "'")
-
-
 @pytest.mark.parametrize("template", IMAGE)
-def test_reused_gates_conclude_success_under_the_reuse_name_ac_255_4(template):  # AC-255.4 and AC-255.6
+def test_reused_gates_conclude_success_under_their_fixed_name_ac_255_4(template):  # AC-255.4 and AC-255.6
     js = jobs(template)
     for gate in GATES:
         job = js[gate]
-        literal = literal_of(job["name"])
-        assert literal.split(" ")[0] == gate
-        assert shapes.pr_job_name(job["name"]) == literal                            # a PR still sees today's name
+        # fixed: GitHub reports a skipped job's computed name as raw text, so a required check would never appear (#1689)
+        assert "${{" not in norm(job["name"]) and job["name"].split(" ")[0] == gate
         assert job["env"]["REUSED"] == "${{ needs.reuse.outputs.reuse == 'true' }}"
         first, rest = steps_of(job)[0], steps_of(job)[1:]
         assert first["name"] == "Reused from the PR run" and first["if"] == "env.REUSED == 'true'"
@@ -455,7 +446,7 @@ def test_the_release_gates_read_a_reused_run_unchanged_ac_255_6(tmp_path, monkey
         names.append(evaluate(js[gate]["name"], ctx("push", ref="refs/heads/main", reuse="true", pr="12", run="123")))
     for arch in ("amd64", "arm64"):
         names.append(evaluate(js["docker"]["name"], ctx("push", ref="refs/heads/main", reuse="true", pr="12", run="123", arch=arch)))
-    assert all("reused from PR #12 run 123" in n for n in names), names
+    assert [n.split(" ")[0] for n in names if not n.startswith("docker")] == list(GATES), names     # the fixed names
     assert [n for n in names if n.startswith("docker")] == ["docker (amd64, reused from PR #12 run 123)",
                                                             "docker (arm64, reused from PR #12 run 123)"]
     doc = {"jobs": [{"name": n, "conclusion": "success"} for n in [*names, "docker (publish multi-arch manifest)"]]}
@@ -583,8 +574,7 @@ def test_pr_job_name_returns_the_literal_of_a_reuse_name_ac_255_4():  # AC-255.4
     assert shapes.pr_job_name("ci-extra") == "ci-extra"
     assert shapes.pr_job_name("docker (${{ matrix.arch }})") == "docker (${{ matrix.arch }})"
     assert shapes.pr_job_name("${{ needs.x.outputs.y && 'a' }}") == "${{ needs.x.outputs.y && 'a' }}"
-    escaped = jobs("service-python")["quality"]["name"]                           # after workflow(): the Copier escape is undone
-    assert shapes.pr_job_name(escaped) == "quality (ruff + mypy)"
+    assert shapes.pr_job_name(jobs("service-python")["quality"]["name"]) == "quality (ruff + mypy)"
 
 
 # ---------------- AC-255.11: libraries and gitops-app are unchanged (guard) ----------------

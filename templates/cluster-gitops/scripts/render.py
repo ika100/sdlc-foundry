@@ -822,8 +822,8 @@ def with_pull_secret(files: dict[str, str], cl: dict, store_name: str) -> dict[s
     tree = cl["tree"]
     out = dict(files)
     out.pop(f"{tree}/operators/.gitkeep", None)
-    out[f"{tree}/operators/pull-secret.yaml"] = "---\n".join(
-        system_render.dump(d) for d in pull_secret.manifests({"key": cl["pull"]["entry"], "registry": cl["pull"]["registry"], "name": cl["pull"]["name"]}, store_name, system_render.CREDENTIALS_IMAGE))
+    out[f"{tree}/operators/pull-secret.yaml"] = pull_secret.allowlisted("---\n".join(
+        system_render.dump(d) for d in pull_secret.manifests({"key": cl["pull"]["entry"], "registry": cl["pull"]["registry"], "name": cl["pull"]["name"]}, store_name, system_render.CREDENTIALS_IMAGE)))
     kfile = f"{tree}/kustomization.yaml"
     kust = yaml.safe_load(out[kfile])
     res = list(kust.get("resources") or [])

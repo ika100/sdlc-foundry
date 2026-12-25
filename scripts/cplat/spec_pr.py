@@ -205,15 +205,15 @@ def _background(root: Path, spec: specmod.Spec) -> tuple[bool, list[str]]:
     rec = spec_land_bg.load(root, spec.id)
     if rec is None:
         raise PlatformError(f"{spec.id} has no land record", hint=f"run `cplat spec land {spec.id} --detach`")
-    res = pr.wait(root, rec["pr"], True, 3600, 20, ship.QUEUE_TIMEOUT, mode=land_merge.REMOTE,
+    res = pr.wait(root, str(rec["pr"]), True, 3600, 20, ship.QUEUE_TIMEOUT, mode=land_merge.REMOTE,
                   before_merge=lambda: spec_land_bg.unchanged(root, spec.id))
     ok, lines = res if isinstance(res, tuple) else (res == 0, [])
     return ok, [*lines, *(milestones.spec_approved(root, spec) if ok else [])]
 
 
 def _landable(root: Path, spec: specmod.Spec, detach: bool) -> bool:
-    """Approved, or building (the ship moved it on) with a land record or unfinished ship state: the recovery land."""
-    return spec.status == "approved" or (spec.status == "building" and not detach and _overlap(root, spec)[0])
+    """Approved, or building or done (the ship moved it on) with a land record or unfinished ship state: the recovery land."""
+    return spec.status == "approved" or (spec.status in ("building", "done") and not detach and _overlap(root, spec)[0])
 
 
 def land(root: Path, spec: specmod.Spec, *, detach: bool = False, background: bool = False) -> tuple[bool, list[str]]:

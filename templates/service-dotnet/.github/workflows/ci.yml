@@ -104,7 +104,7 @@ jobs:
           echo "full run: lookup did not finish (${{ steps.decide.outcome }})" >> "$GITHUB_STEP_SUMMARY"
 
   quality:
-    name: "${{ needs.reuse.outputs.reuse == 'true' && format('quality (reused from PR #{0} run {1})', needs.reuse.outputs.pr, needs.reuse.outputs.run) || 'quality (dotnet format + analyzers)' }}"
+    name: quality (dotnet format + analyzers)
     needs: [changes, reuse]
     if: needs.changes.outputs.code != 'false' && !cancelled()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -129,7 +129,7 @@ jobs:
         if: env.REUSED != 'true'
 
   test:
-    name: "${{ needs.reuse.outputs.reuse == 'true' && format('test (reused from PR #{0} run {1})', needs.reuse.outputs.pr, needs.reuse.outputs.run) || 'test (xunit + coverage)' }}"
+    name: test (xunit + coverage)
     needs: [changes, reuse]
     if: needs.changes.outputs.code != 'false' && !cancelled()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -154,7 +154,7 @@ jobs:
         if: env.REUSED != 'true'
 
   security:
-    name: "${{ needs.reuse.outputs.reuse == 'true' && format('security (reused from PR #{0} run {1})', needs.reuse.outputs.pr, needs.reuse.outputs.run) || 'security (trivy + detect-secrets)' }}"
+    name: security (trivy + detect-secrets)
     needs: [changes, reuse]
     if: github.ref_type != 'tag' && !cancelled()   # a docs-only change runs detect-secrets alone
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -182,7 +182,7 @@ jobs:
         run: devbox run secrets-scan
 
   ci-extra:
-    name: "${{ needs.reuse.outputs.reuse == 'true' && format('ci-extra (reused from PR #{0} run {1})', needs.reuse.outputs.pr, needs.reuse.outputs.run) || 'ci-extra' }}"
+    name: ci-extra
     needs: [changes, reuse]
     if: needs.changes.outputs.code != 'false' && !cancelled()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}

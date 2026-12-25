@@ -11,6 +11,7 @@ import os
 import subprocess
 from pathlib import Path
 
+import localcluster
 import settings
 
 TIMEOUT_S = 10
@@ -56,10 +57,10 @@ def resolve(repo: Path, given: str | None, recorded: str | None) -> tuple[str | 
     if name:
         return name, f"kube_context in the {source} settings"
     known = contexts() or set()
-    if any(c.startswith("k3d-") and c.endswith("-local") for c in known):   # no gh call when no local cluster exists
+    if any(c.startswith("k3d-") for c in known):   # no gh call when no local cluster exists
         for system in _systems(repo):
-            if f"k3d-{system}-local" in known:
-                return f"k3d-{system}-local", f"local cluster of {system}"
+            if ctx := localcluster.context(system, known):
+                return ctx, f"local cluster of {system}"
     return None, None
 
 

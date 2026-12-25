@@ -1,0 +1,2 @@
+**A new system can pull its private images again (#1682).** Packages that GitHub Actions pushes are private, also from a public repo, and 6.0.0 created no pull secret, so the first deploy of a new system ended in `ImagePullBackOff`. `/system:new` now writes `external-secrets` and `pullSecret` into the first commit of the cluster repo it creates. **Action:** a cluster repo created with 6.0.0 needs both by hand: see [the cluster guide](../CLUSTERS.md).
+Caused by: #1522

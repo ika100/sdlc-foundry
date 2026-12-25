@@ -313,8 +313,16 @@ def _preflight(repo: Path, system: str, slug: str) -> list[str]:
     return []
 
 
-def _require_token(repo: Path) -> None:
-    """CI's check job reads the systems with the repo secret SYSTEMS_TOKEN: without it the PR fails (#1181). Refuse before any PR.
+def _all_public(slugs: list[str]) -> bool:
+    """True when GitHub says that every repo is public; an unknown answer is not public."""
+    return bool(slugs) and all(
+        (p := run(["gh", "repo", "view", s, "--json", "visibility", "--jq", ".visibility"], check=False)).returncode == 0
+        and (p.stdout or "").strip().upper() == "PUBLIC" for s in slugs)
+
+
+def _require_token(repo: Path, slug: str) -> None:
+    """CI's check job reads private systems with the repo secret SYSTEMS_TOKEN: without it the PR fails (#1181). Refuse before any PR,
+    unless `slug` and every listed system repo are public: those are read without it (#1683).
     When gh cannot list secrets (no access, offline) the answer is unknown and nothing is refused."""
     try:
         name = (yaml.safe_load((repo / "cluster.yaml").read_text()) or {}).get("cluster")
@@ -325,6 +333,9 @@ def _require_token(repo: Path) -> None:
         return
     res = run(["gh", "secret", "list", "-R", f"{org}/{name}"], check=False)
     if res.returncode != 0 or any(ln.split()[:1] == ["SYSTEMS_TOKEN"] for ln in (res.stdout or "").splitlines()):
+        return
+    listed = [e.get("repo") for e in _systems(repo).values() if isinstance(e, dict) and isinstance(e.get("repo"), str)]
+    if _all_public([slug, *listed]):
         return
     raise PlatformError(f"{org}/{name} has no SYSTEMS_TOKEN secret, so CI's check of the registered systems would fail; nothing was changed",
                         hint="; then ".join(token_fix(org, name)) + "; then run cluster add again")
@@ -346,7 +357,7 @@ def register(cluster_dir: Path, slug: str, system: str, *, preflight: bool = Tru
     a cluster repo without the SYSTEMS_TOKEN secret. `/system:new` passes require_token=False, the migration both False."""
     repo = Path(cluster_dir)
     if require_token:
-        _require_token(repo)
+        _require_token(repo, slug)
     return _register(repo, slug, system, _preflight(repo, system, slug) if preflight else [])
 
 
@@ -372,7 +383,7 @@ def cmd_add(ns: argparse.Namespace) -> Report:
     org = _org_of(repo)
     if org and slug.split("/")[0] != org:
         raise PlatformError(f"{slug} is outside org '{org}'", hint=f"Argo CD reads only https://github.com/{org}")
-    _require_token(repo)
+    _require_token(repo, slug)
     title = f"feat(cluster): install {system} from {slug}"
     r = Report(title=f"Register system {system} ({slug})")
     ops = _preflight(repo, system, slug)

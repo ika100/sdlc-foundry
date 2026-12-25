@@ -104,7 +104,7 @@ jobs:
           echo "full run: lookup did not finish (${{ steps.decide.outcome }})" >> "$GITHUB_STEP_SUMMARY"
 
   quality:
-    name: "${{ needs.reuse.outputs.reuse == 'true' && format('quality (reused from PR #{0} run {1})', needs.reuse.outputs.pr, needs.reuse.outputs.run) || 'quality (spotless + checkstyle + compile)' }}"
+    name: quality (spotless + checkstyle + compile)
     needs: [changes, reuse]
     if: needs.changes.outputs.code != 'false' && !cancelled()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -129,7 +129,7 @@ jobs:
           PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}   # private GitHub Packages (.mvn/settings.xml); empty when unset
 
   test:
-    name: "${{ needs.reuse.outputs.reuse == 'true' && format('test (reused from PR #{0} run {1})', needs.reuse.outputs.pr, needs.reuse.outputs.run) || 'test (mvn verify + JaCoCo)' }}"
+    name: test (mvn verify + JaCoCo)
     needs: [changes, reuse]
     if: needs.changes.outputs.code != 'false' && !cancelled()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -154,7 +154,7 @@ jobs:
           PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}   # private GitHub Packages (.mvn/settings.xml); empty when unset
 
   security:
-    name: "${{ needs.reuse.outputs.reuse == 'true' && format('security (reused from PR #{0} run {1})', needs.reuse.outputs.pr, needs.reuse.outputs.run) || 'security (OWASP dependency-check + detect-secrets)' }}"
+    name: security (OWASP dependency-check + detect-secrets)
     needs: [changes, reuse]
     if: github.ref_type != 'tag' && !cancelled()   # a docs-only change runs detect-secrets alone
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -183,7 +183,7 @@ jobs:
         run: devbox run secrets-scan
 
   ci-extra:
-    name: "${{ needs.reuse.outputs.reuse == 'true' && format('ci-extra (reused from PR #{0} run {1})', needs.reuse.outputs.pr, needs.reuse.outputs.run) || 'ci-extra' }}"
+    name: ci-extra
     needs: [changes, reuse]
     if: needs.changes.outputs.code != 'false' && !cancelled()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}

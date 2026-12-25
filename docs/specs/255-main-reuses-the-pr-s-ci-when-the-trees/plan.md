@@ -1,7 +1,7 @@
 ---
 spec_id: 255-main-reuses-the-pr-s-ci-when-the-trees
 shape: platform
-spec_hash: 59a5a8ab71c1
+spec_hash: f240c8d61895
 summary: Same-repo PRs push both architectures by digest with a record; main's ci re-tags them when the trees match, else runs in full
 tasks:
   - id: t1

@@ -9,6 +9,7 @@ from pathlib import Path
 from ruamel.yaml.comments import CommentedMap
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
+import addon
 import gitops
 import model
 import systemset
@@ -173,6 +174,7 @@ def run(ns: argparse.Namespace) -> int:
         (app_dir / "system.yaml").write_text(raw)
         raise PlatformError(str(e), hint=getattr(e, "hint", None) or RENDER_HINT) from e
     changed = gitops.rendered_changes(repo)
+    operator_lines = addon.report_operators(repo, r, ns.json)   # #1692: a bucket or a backup can need new operators
     r.did.append(f"updated system.yaml and regenerated {len(changed)} file(s)")
     if eff is None:
         r.did.append(f"backups already in bucket {kept} are kept; /resource:restore can still read them")
@@ -190,4 +192,5 @@ def run(ns: argparse.Namespace) -> int:
     r.undo.append("discard the working-tree changes under applications and bootstrap")
     r.data = {"backup": eff, "kept_in": kept, "new_bucket": new_bucket, "same_cluster": same, "changed": changed, "pr": url}
     r.emit(False, ns.json)
+    addon.print_operators(operator_lines)
     return 0

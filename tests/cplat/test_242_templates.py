@@ -64,7 +64,7 @@ TARGETS = [
     (COMPONENTS, "ci.yml", "pin-dev", "GH_TOKEN", "pin-dev", {"GITOPS_TOKEN"}, "", 1),
     (["system"], "ci.yml", None, "SERVICE_REPOS_READ_TOKEN", "service-repos", {"SERVICE_REPOS_READ_TOKEN"}, "ghs_builtin", 2),
     (["system"], "alerts.yml", None, "ALERTS_TOKEN", "alerts", {"ALERTS_TOKEN"}, "", 1),
-    (["cluster-gitops"], "ci.yml", "check", "GH_TOKEN", "systems", {"SYSTEMS_TOKEN"}, "", 1),
+    (["cluster-gitops"], "ci.yml", "check", "GH_TOKEN", "systems", {"SYSTEMS_TOKEN"}, "ghs_builtin", 1),
 ]
 CASES = [(t, *rest) for ts, *rest in TARGETS for t in ts]
 IDS = [f"{c[0]}:{c[1]}:{c[4]}" for c in CASES]
@@ -172,7 +172,7 @@ DESIGN_EXPRESSION = {
     "pin-dev": "${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.GITOPS_TOKEN }}",
     "service-repos": "${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.SERVICE_REPOS_READ_TOKEN || github.token }}",
     "alerts": "${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.ALERTS_TOKEN }}",
-    "systems": "${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.SYSTEMS_TOKEN }}",
+    "systems": "${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.SYSTEMS_TOKEN || github.token }}",
 }
 
 

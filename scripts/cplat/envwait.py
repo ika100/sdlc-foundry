@@ -315,8 +315,9 @@ def list_apps(ctx: str) -> dict[str, dict]:
 
 def system_context(repo: Path, system: str) -> tuple[str, str] | None:
     """(context, source) of the system's own cluster when no setting names one (#1166): the context its system ship run recorded,
-    else the local cluster `cluster-up` makes (`k3d-<system>-local`) when the kubeconfig has it; None otherwise."""
+    else its local cluster (`localcluster.context`); None otherwise."""
     import appship_state
+    import localcluster
     try:
         st = appship_state.load_state(repo)
     except (OSError, PlatformError):
@@ -324,8 +325,8 @@ def system_context(repo: Path, system: str) -> tuple[str, str] | None:
     if st and isinstance(st.get("context"), str) and st["context"].strip():
         return st["context"].strip(), "the system ship run's context"
     p = kubectl(["config", "get-contexts", "-o", "name"])
-    local = f"k3d-{system}-local"
-    if p.returncode == 0 and local in {ln.strip() for ln in (p.stdout or "").splitlines()}:
+    known = {ln.strip() for ln in (p.stdout or "").splitlines() if ln.strip()} if p.returncode == 0 else set()
+    if local := localcluster.context(system, known):
         return local, f"local cluster of {system}"
     return None
 

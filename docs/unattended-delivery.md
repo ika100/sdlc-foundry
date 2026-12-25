@@ -136,7 +136,7 @@ It replaces these secrets:
 | `GITOPS_TOKEN` | the service's CI asking the system repo for the dev pin |
 | `SERVICE_REPOS_READ_TOKEN` | the gitops CI reading the service repos' CRDs |
 | `ALERTS_TOKEN` | filing alert issues in the component repos |
-| `SYSTEMS_TOKEN` | the cluster repo's CI reading the system repos |
+| `SYSTEMS_TOKEN` | the cluster repo's CI reading private system repos (public ones need no token) |
 | `PACKAGES_READ_TOKEN` | private release-asset wheels only |
 
 GitHub Packages registries (npm, Maven, NuGet) keep `PACKAGES_READ_TOKEN`: an installation token cannot read them.
