@@ -12,7 +12,7 @@
 #
 # The test has its own kubeconfig file and a unique cluster name; it never touches the current kube context or another cluster.
 # Needs: docker (running), k3d, kubectl, git, uv, copier (or uv), git with the release tags. Env: E2E_MIGRATE_FROM=<tag> (default: the
-# previous release, `scripts/release-check.py from-tag previous`), E2E_MIGRATE_PORT (default 8193), E2E_KEEP=1 keeps the cluster and the
+# newest 5.x release), E2E_MIGRATE_PORT (default 8193), E2E_KEEP=1 keeps the cluster and the
 # git server, E2E_WORK.
 set -euo pipefail
 
@@ -82,10 +82,11 @@ diagnose() {
   docker logs --tail 30 "$git_name" 2>&1 || true
 }
 
-from="${E2E_MIGRATE_FROM:-$(uv run "$root/scripts/release-check.py" from-tag previous)}"
+# the newest 5.x release, whatever was released since: only a 5.x system has operators of its own to migrate
+from="${E2E_MIGRATE_FROM:-$(git -C "$root" for-each-ref --count=1 --sort=-v:refname --format='%(refname:short)' 'refs/tags/v5.*')}"
 case "${from#v}" in
   5.*) ;;
-  *) fail "the previous release ($from) is not a 5.x release: there is nothing to migrate" ;;
+  *) fail "'$from' is not a 5.x release: there is nothing to migrate" ;;
 esac
 
 step "Build the 5.x system $system with $from's own cplat and templates (it installs its own operators)"

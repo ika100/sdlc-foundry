@@ -196,7 +196,15 @@ for e in dev staging prod; do echo "$e=$(image_name_of $e)"; done > "$work/pins-
 echo "database references of $FROM:"; cat "$work/pins-before.txt"
 
 step "2 Setup on $FROM: the local cluster, with the floating defaults of that release (no version variables)"
-(cd "$gitops_repo" && LOCAL_CLUSTER=$cluster LOCAL_HTTP_PORT=$port WITH_ARGO=0 REGISTRY_PORT=$regport bash scripts/local-cluster.sh up 2>&1 | tee /dev/stderr >/dev/null) \
+# From 6.0 a system repo names no operators (its cluster repo does, spec 247), so local-cluster.sh cannot tell what this system needs: the
+# test names them, for the types the release has. A 5.x system repo has operators/apps/, which decides as before.
+operators=()
+if [ ! -d "$gitops_repo/operators" ]; then
+  operators=(WITH_CNPG=1)
+  if grep -w -q bucket <<< "$FROM_TYPES"; then operators+=(WITH_SEAWEEDFS=1); fi
+  if grep -w -q broker <<< "$FROM_TYPES"; then operators+=(WITH_NACK=1); fi
+fi
+(cd "$gitops_repo" && env ${operators[@]+"${operators[@]}"} LOCAL_CLUSTER=$cluster LOCAL_HTTP_PORT=$port WITH_ARGO=0 REGISTRY_PORT=$regport bash scripts/local-cluster.sh up 2>&1 | tee /dev/stderr >/dev/null) \
   || fail "local-cluster.sh up (previous release) failed"
 k get nodes >/dev/null || fail "the cluster $ctx is not reachable"
 
@@ -618,7 +626,7 @@ step "3 Update: this checkout's local-cluster.sh up on the same cluster (the ope
 chart_versions() { # name version per HelmChart
   k get helmcharts.helm.cattle.io -A -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.spec.version}{"\n"}{end}' | sort
 }
-(cd "$gitops_repo" && LOCAL_CLUSTER=$cluster LOCAL_HTTP_PORT=$port WITH_ARGO=0 WITH_CNPG=1 REGISTRY_PORT=$regport bash scripts/local-cluster.sh up 2>&1 | tee "$work/up-candidate.out" | tee /dev/stderr >/dev/null) \
+(cd "$gitops_repo" && env ${operators[@]+"${operators[@]}"} LOCAL_CLUSTER=$cluster LOCAL_HTTP_PORT=$port WITH_ARGO=0 WITH_CNPG=1 REGISTRY_PORT=$regport bash scripts/local-cluster.sh up 2>&1 | tee "$work/up-candidate.out" | tee /dev/stderr >/dev/null) \
   || fail "local-cluster.sh up (this checkout) failed"
 if grep -q "overrides the versions table" "$work/up-candidate.out"; then
   grep "overrides the versions table" "$work/up-candidate.out" >&2
