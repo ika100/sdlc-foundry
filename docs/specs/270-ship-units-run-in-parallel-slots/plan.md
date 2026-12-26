@@ -1,7 +1,7 @@
 ---
 spec_id: 270-ship-units-run-in-parallel-slots
 shape: platform
-spec_hash: 18f0b8eb721b
+spec_hash: 0d0193944bc0
 summary: Up to ship_slots ship units run at once, held apart by an overlap check on their plan files, counted with remote claims, capped by pace, the cost reservation and the host load, isolated per worktree, sharing one host test-worker budget, and reported per day
 tasks:
   - id: t1
