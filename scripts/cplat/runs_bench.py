@@ -624,8 +624,9 @@ def main(argv: list[str]) -> int:
         raise PlatformError(f"benchmark {ns.workflow} needs the plugins {', '.join(task['plugins'])}, which the sample repo does not enable",
                             hint=f"cplat platform runs benchmark {ns.workflow} --plugins plugins")
     extra = list(task.get("plugins") or [])
-    if ns.plugins and "component" not in extra and (Path(ns.plugins) / "component").is_dir() and any(p.lstrip().startswith("/component:") for _, p in steps(task)):
-        extra.append("component")   # the sample does not enable it: without this the installed component runs, not --plugins' (spec 261 t8)
+    if ns.plugins and "component" not in extra and (Path(ns.plugins) / "component").is_dir() \
+            and any(p.lstrip().startswith("/component:") for _, p in steps(task)):
+        extra.append("component")   # the sample does not enable it: without this the installed component runs, not --plugins'
     plugin_flags, plugin_info = plugin_args(ns.plugins, clone, extra) if ns.plugins else ([], None)
     platform = Path(ns.plugins).resolve().parent if ns.plugins else None   # <checkout>/plugins → <checkout>
     model, _ = settings.coordinator_model(clone, steps(task)[0][1], ns.model)

@@ -239,6 +239,24 @@ def find(root: Path, ref: str) -> Spec:
     return hits[0]
 
 
+def find_switching(root: Path, ref: str) -> Spec:
+    """#1696: `find`; when the checkout is not on the spec's branch, the spec on its `feature/<id>` branch (switched to)."""
+    import subprocess
+    try:
+        return find(root, ref)
+    except PlatformError as err:
+        num = ref.zfill(3) if ref.isdigit() else None
+        heads = subprocess.run(["git", "for-each-ref", "--format=%(refname:short)", "refs/heads/feature/"], cwd=root,
+                               capture_output=True, text=True).stdout.split()
+        names = [b for b in heads if (bid := b.split("/", 1)[1]) == ref or bid.split("-", 1)[0] == num or bid.split("-", 1)[-1] == ref]
+        if len(names) != 1:
+            raise err from None
+        done = subprocess.run(["git", "checkout", "-q", names[0]], cwd=root, capture_output=True, text=True)
+        if done.returncode != 0:
+            raise PlatformError(f"{err}; its branch {names[0]} could not be checked out: {done.stderr.strip()}") from None
+        return find(root, ref)
+
+
 def next_number(root: Path) -> int:
     """The next free spec number over main, pushed branches and open PRs (spec 183)."""
     import specnumbers
@@ -533,12 +551,14 @@ def topo_levels(tasks: list[dict]) -> list[list[str]]:
 
 def trace(root: Path, spec: Spec, globs: list[str]) -> dict[str, list[str]]:
     """AC id -> test files that mention it (by name or comment). `AC-007.1` never matches `AC-007.10`."""
-    files = sorted({p for g in globs for p in root.glob(g) if p.is_file() and not _ignored(p.relative_to(root))})
+    skip = len(root.parts)      # the parts below the root, without building a relative Path per file
+    files = sorted({p for g in globs for p in root.glob(g)
+                    if p.suffix not in _IGNORED_SUFFIXES and not _IGNORED_DIRS.intersection(p.parts[skip:]) and p.is_file()})
     texts = {p: p.read_text(errors="ignore") for p in files}
     out: dict[str, list[str]] = {}
     for ac in spec.active_acs():
         pat = re.compile(re.escape(ac) + r"(?!\d)")
-        out[ac] = [str(p.relative_to(root)) for p, t in texts.items() if pat.search(t)]
+        out[ac] = [str(p.relative_to(root)) for p, t in texts.items() if ac in t and pat.search(t)]     # `in` skips most files cheaply
     return out
 
 
@@ -586,9 +606,12 @@ def orphan_tests(root: Path, specs: list[Spec], globs: list[str]) -> list[Orphan
     return sorted(found, key=lambda o: (o.file, o.id))
 
 
+_IGNORED_SUFFIXES = frozenset({".pyc", ".pyo", ".class"})
+_IGNORED_DIRS = frozenset({"node_modules", ".venv", ".devbox", ".git", "target", "dist", ".next", "__pycache__"})
+
+
 def _ignored(rel: Path) -> bool:
-    return rel.suffix in {".pyc", ".pyo", ".class"} or any(
-        part in {"node_modules", ".venv", ".devbox", ".git", "target", "dist", ".next", "__pycache__"} for part in rel.parts)
+    return rel.suffix in _IGNORED_SUFFIXES or any(part in _IGNORED_DIRS for part in rel.parts)
 
 
 # ---------------- test-diff (spec 048) ----------------

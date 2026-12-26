@@ -206,10 +206,12 @@ def test_every_shape_lists_ci_checks_that_exist_in_its_workflow():
     for s in core.registry.load():
         if s["status"] == "planned":
             continue
-        ci = (core.PLATFORM_ROOT / "templates" / s["template"] / ".github" / "workflows" / "ci.yml").read_text()
+        import shapes
+        ci = shapes.workflow(core.PLATFORM_ROOT / "templates" / s["template"] / ".github" / "workflows" / "ci.yml")
+        names = {shapes.pr_job_name(j["name"]) for j in ci["jobs"].values() if "name" in j}   # spec 255: the name a PR sees
         assert s.get("ci_checks"), s["id"]
         for name in s["ci_checks"]:
-            assert f"name: {name}\n" in ci, f"{s['id']}: no job named '{name}'"
+            assert name in names, f"{s['id']}: no job named '{name}'"
 
 
 # ---------------- spec 062: dev runs every merged build ----------------

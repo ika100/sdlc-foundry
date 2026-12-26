@@ -1,7 +1,7 @@
 ---
 spec_id: 186-the-journey-waits-less
 shape: platform
-spec_hash: "682b9f95db22"
+spec_hash: "6bebc7c10087"
 summary: Escalated repos answered while others build, cplat plan merge for a task that cannot pass alone, the image built alongside the gates and tagged after them, a 30 s local Argo CD poll and a refresh after restore, and a release that reuses the commit's green CI
 tasks:
   - id: t1

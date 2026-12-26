@@ -2,4 +2,4 @@ blank_issues_enabled: true
 contact_links:
   - name: Ask or report from inside Claude Code
     url: https://github.com/ika100/sdlc-foundry#reporting-problems
-    about: Run /shared:report-issue; it drafts this issue with diagnostics and removes secrets first.
+    about: Run /issue:report; it drafts this issue with diagnostics and removes secrets first.

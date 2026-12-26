@@ -308,3 +308,14 @@ def test_a_reopened_issue_starts_its_fix_branch_at_main_not_at_the_merged_one(en
     assert git(wt, "merge-base", "HEAD", "origin/main") == git(wt, "rev-parse", "origin/main")
     assert git(wt, "rev-parse", "HEAD") == git(wt, "rev-parse", "origin/main")
     assert git(repo, "ls-remote", "--heads", "origin", "fix/issue-1") == ""
+
+
+def test_cleanup_keeps_a_dirty_worktree_and_names_it(env):
+    res = begin(env, mode="now", then="done")
+    env.wait_ended("issue-1.1")
+    wt = res.unit["worktree"]
+    du.advance(env.repo, SLUG, ds.read_unit(wt), policy(env))
+    du.advance(env.repo, SLUG, ds.read_unit(wt), policy(env))
+    open(os.path.join(wt, "scratch.txt"), "w").write("not committed")
+    lines = du.cleanup(env.repo, SLUG, "9999")
+    assert os.path.isdir(wt) and lines == [f"kept issue-1.1: its worktree {wt} has uncommitted changes"]

@@ -83,7 +83,7 @@ def test_ac_227_8_the_guide_describes_the_move_to_rendered_and_the_bootstrap_ste
     assert re.search(r"`cluster/` to `rendered/`|`cluster/`.{0,40}`rendered/`", text), "the move is described"
     assert "devbox run bootstrap" in section(guide(), "Extras") or "devbox run bootstrap" in text
     assert "once" in text.lower() and "rendered/<name>/" in text
-    assert "one tree per cluster under `rendered/<name>/`" in text and "`rendered/systems/<system>.yaml`" in text, "the guide names the new paths"
+    assert "one tree per cluster under `rendered/<name>/`" in flat(read(DOCS / "several-clusters.md")) and "`rendered/systems/<system>.yaml`" in text, "the guide names the new paths"
 
 
 def test_ac_227_8_an_adr_records_extras_per_cluster_the_rendered_tree_and_the_bootstrap_step():  # AC-227.8

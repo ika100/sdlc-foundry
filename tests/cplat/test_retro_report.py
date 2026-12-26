@@ -90,11 +90,27 @@ def test_escalations_per_cause_and_reasons_ranked_by_runs_then_duration():
     assert list(e) == ["platform", "code", "decision", "environment", "unknown"]
     assert e["platform"]["count"] == fig(4, 1) and e["code"]["count"] == fig(1, 0) and e["decision"]["count"] == fig(0, 0)
     assert e["platform"]["reasons"] == [
-        {"rank": 1, "reason": "merge failed", "runs": 2, "duration_s": 10800.0, "run_ids": sorted([RID("c2"), RID("c3")])},
-        {"rank": 2, "reason": "stale base", "runs": 1, "duration_s": 18000.0, "run_ids": [RID("c4")]},      # ties "disk full" on runs, longer
-        {"rank": 3, "reason": "disk full", "runs": 1, "duration_s": 1800.0, "run_ids": [RID("c9")]},
+        {"rank": 1, "reason": "merge failed", "stops": 2, "runs": 2, "duration_s": 10800.0, "run_ids": sorted([RID("c2"), RID("c3")])},
+        {"rank": 2, "reason": "stale base", "stops": 1, "runs": 1, "duration_s": 18000.0, "run_ids": [RID("c4")]},      # ties "disk full", longer
+        {"rank": 3, "reason": "disk full", "stops": 1, "runs": 1, "duration_s": 1800.0, "run_ids": [RID("c9")]},
     ]
     assert e["code"]["reasons"][0]["reason"] == "tests red" and e["decision"]["reasons"] == []
+
+
+def test_one_stop_written_as_headless_ship_and_dispatch_is_counted_once():
+    """#1598: the same repo, spec and reason within seconds across record kinds is one stop; its wait is the longest record, not the sum."""
+    wrapped = "needs you: 001-x escalated in phase build: merge failed"
+    recs = [
+        run("s1", "2026-10-21T10:00:00Z", 2, kind="dispatch", outcome="escalated", repo=SHOP, spec="001-x", escalation=esc("merge failed")),
+        run("s2", "2026-10-21T10:00:01Z", 2, kind="ship", outcome="escalated", repo=SHOP, spec="001-x", escalation=esc("merge failed")),
+        run("s3", "2026-10-21T10:00:15Z", 2, kind="headless", outcome="escalated", repo=SHOP, spec="001-x",
+            escalation=esc(wrapped, "unknown")),
+        run("s4", "2026-10-22T10:00:00Z", 1, kind="ship", outcome="escalated", repo=SHOP, spec="001-x", escalation=esc("merge failed")),
+    ]
+    e = build(recs)["escalations"]
+    assert e["platform"]["count"] == fig(2, 0) and e["unknown"]["count"] == fig(0, 0)
+    (x,) = e["platform"]["reasons"]
+    assert (x["reason"], x["stops"], x["runs"], x["duration_s"]) == ("merge failed", 2, 4, 7200.0 + 3600.0)
 
 
 def test_an_escalation_without_a_cause_is_unknown():

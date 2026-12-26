@@ -33,7 +33,7 @@ ISSUE_FIELDS = "number,title,body,labels,assignees,createdAt,updatedAt"
 PR_FIELDS = "number,url,title,headRefName,body,isDraft,closingIssuesReferences"
 COMMENT_LABELS = ("in-progress", "stale-premise")   # an issue the dispatcher or a manual session works on: its comments matter
 SPEC_MARK = re.compile(r"<!--\s*cplat:spec\s+(\S+)\s*-->")
-SPEC_FILE = re.compile(r"^docs/specs/([^/]+)/(spec|plan)\.md$")
+SPEC_FILE = re.compile(r"^docs/specs/([^/]+)/(spec|plan|verification)\.md$")
 CREATED = re.compile(r"^-\s+(\d{4}-\d{2}-\d{2})\s+created\b", re.M)
 CANDIDATE_STATUSES = ("approved", "building")
 SNAPSHOT_STATUSES = ("draft", *CANDIDATE_STATUSES)
@@ -194,6 +194,10 @@ def _read_specs(repo: Path) -> list[dict]:
             continue
         rec = _spec_record(sid, blobs.get(files[sid]["spec"], ""), blobs.get(files[sid].get("plan", ""), None))
         if rec and rec["status"] in SNAPSHOT_STATUSES:
+            # #1656: a passing verification.md on main means the ship merged; `building` is bookkeeping that is behind
+            vtext = blobs.get(files[sid].get("verification", ""), "")
+            m = specmod.VERDICT.search(vtext)
+            rec["shipped"] = rec["status"] == "building" and m is not None and m.group(1) == "pass"
             if rec["status"] == "draft":
                 rec["plan"] = None
             out.append(rec)
@@ -378,7 +382,7 @@ def candidates(snap: Snapshot, policy) -> list[Candidate]:
             if "triaged" in names and not names & skip and set(ready["labels"]) <= names:
                 out.append(_issue_candidate(row))
     if "specs" in sources:
-        recs = [r for r in snap.specs if r["status"] in SNAPSHOT_STATUSES]
+        recs = [r for r in snap.specs if r["status"] in SNAPSHOT_STATUSES and not r.get("shipped")]   # #1656: no second ship
         recs += [r for r in snap.drafts if r["id"] not in {s["id"] for s in snap.specs}]
         seen: set[str] = set()
         for rec in sorted(recs, key=lambda r: r["id"]):

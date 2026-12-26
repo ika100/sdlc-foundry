@@ -21,7 +21,7 @@ from core import PlatformError
 CAP = 3
 PENDING_FILE = "cplat-replan.json"
 KEPT_KEYS = ("files", "depends_on", "parallel_safe")
-_TRAILER = re.compile(r"^(\S+) with=(\S+) branch=(\S+) paths=(.*)$")
+_TRAILER = re.compile(r"^(\S+) with=(\S+) branch=(\S+)(?: base=(\S+))? paths=(.*)$")
 _MISSING = object()
 
 
@@ -77,9 +77,13 @@ def history(repo: Path, spec_id: str) -> list[dict]:
                 continue
             m = _TRAILER.match(ln.split(":", 1)[1].strip())
             if m:
-                tasks.append({"task": m.group(1), "with": None if m.group(2) == "-" else m.group(2),
-                              "paths": [p for p in m.group(4).split(",") if p], "branch": m.group(3)})
-        found.append({"sha": sha, "subject": subject, "tasks": tasks})
+                item = {"task": m.group(1), "with": None if m.group(2) == "-" else m.group(2),
+                        "paths": [p for p in m.group(5).split(",") if p], "branch": m.group(3)}
+                if m.group(4):
+                    item["base"] = m.group(4)
+                tasks.append(item)
+        kind = "land" if "Replan-Kind: land" in lines else "build"
+        found.append({"sha": sha, "subject": subject, "tasks": tasks, "kind": kind})
     return list(reversed(found))
 
 
@@ -154,7 +158,7 @@ def clear_pending(repo: Path, spec_id: str) -> None:
 # ---------------- budget and messages ----------------
 
 def decide(repo: Path, spec_id: str, task: str) -> tuple[str, list[dict]]:
-    hist = history(repo, spec_id)
+    hist = [h for h in history(repo, spec_id) if h.get("kind") == "build"]   # spec 266: a land re-plan is not the build's
     if last_entry(hist, task):
         return "again", hist
     if len(hist) >= CAP:
@@ -232,10 +236,16 @@ def check_amended(repo: Path, spec_id: str) -> list[str]:
         errs.append("tasks added: " + ", ".join(map(str, added)))
     if removed:
         errs.append("tasks removed: " + ", ".join(map(str, removed)))
+    land_tasks = {t for t, e in pending(repo, sp.id).items() if e.get("kind") == "land"}
     for tid, o in old_t.items():
         n = new_t.get(tid)
         if n is None:
             continue
+        if tid in land_tasks:                       # spec 266: reopened by `replan-land`; `done` must stay off
+            o = {k: v for k, v in o.items() if k != "done"}
+            if n.get("done"):
+                errs.append(f"task {tid}: done must stay removed")
+                n = {k: v for k, v in n.items() if k != "done"}
         if o.get("done"):
             if o != n:
                 errs.append(f"task {tid} is done and changed")
@@ -249,6 +259,11 @@ def check_amended(repo: Path, spec_id: str) -> list[str]:
     return specmod.check(sp)
 
 
+def is_land(pend: dict[str, dict]) -> bool:
+    """True when a pending conflict is a land re-plan (spec 266)."""
+    return any(e.get("kind") == "land" for e in pend.values())
+
+
 def _plan_order(sp: specmod.Spec, tasks: list[str]) -> list[str]:
     ids = [t.get("id") for t in _tasks(sp)]
     return sorted(tasks, key=lambda t: ids.index(t) if t in ids else len(ids))
@@ -260,6 +275,12 @@ def commit(repo: Path, spec_id: str) -> str:
     pend = pending(repo, sp.id)
     if not pend:
         raise PlatformError("nothing to re-plan: no pending conflict")
+    if is_land(pend):                                # spec 266: the land re-plan commits the plan and merges main
+        import land_replan
+        code, lines = land_replan.commit_land(repo, sp, pend)
+        if code:
+            raise PlatformError("\n".join(lines))
+        return str((land_replan.current(repo) or {}).get("commit"))
     order = _plan_order(sp, list(pend))
     files: list[str] = []
     for t in order:
@@ -303,6 +324,7 @@ def abort(repo: Path, spec_id: str, reason: str) -> str:
     """Restore the last committed plan, record `escalated`, forget the pending conflicts; return the ESCALATE line."""
     sp = _load(repo, spec_id)
     rel_dir = _rel_dir(repo, sp)
+    land = is_land(pending(repo, sp.id))
     tasks = _plan_order(sp, list(pending(repo, sp.id)))
     _git(repo, "checkout", "HEAD", "--", rel_dir)
     for p in _git(repo, "ls-files", "--others", "--exclude-standard", "--", rel_dir).splitlines():
@@ -310,6 +332,10 @@ def abort(repo: Path, spec_id: str, reason: str) -> str:
             (repo / p).unlink()
         except OSError:
             pass
+    if land:                                         # spec 266: the branch is as it was; the ship stops for a decision
+        import land_replan
+        clear_pending(repo, sp.id)
+        return land_replan.abort(repo, spec_id, reason)
     _record_outcome(repo, tasks, "escalated")
     clear_pending(repo, sp.id)
     what = f"the re-plan of {', '.join(tasks)}" if tasks else "the re-plan"

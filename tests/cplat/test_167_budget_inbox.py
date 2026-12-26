@@ -12,7 +12,6 @@ import json
 import pytest
 import yaml
 
-from console_support import needs_json, q
 from dispatch_world import world  # noqa: F401  (fixture)
 
 TODAY = "2026-11-10"
@@ -182,21 +181,6 @@ def test_the_dispatcher_inbox_lists_only_the_six_kinds_of_the_repo_ac_167_12(wor
     assert "budget" in text and "stuck" in text and "57" in text
 
 
-def test_the_console_inbox_shows_budget_and_stuck_and_opens_their_panels_ac_167_12(console):  # AC-167.12
-    c = console()
-    doc = needs_json()
-    doc["items"] = doc["items"] + [BUDGET_NEED, STUCK_NEED]
-    c.set("needs", doc)
-    root, _ = c.page("/inbox")
-    [b] = q(root, None, data_need=BUDGET_NEED["id"])
-    [s] = q(root, None, data_need=STUCK_NEED["id"])
-    assert "budget" in b.text() and "stuck" in s.text()
-    _, text = c.panel("need", BUDGET_NEED["id"])
-    assert "20000000" in text and "tokens_per_day" in text
-    _, text = c.panel("need", STUCK_NEED["id"])
-    assert "issue-123.1" in text and "needs-decision" in text and "/tmp/logs/issue-123.1.log" in text
-
-
 def test_notify_config_knows_the_new_events_with_the_recommended_preset_ac_167_12(tmp_path):  # AC-167.12
     import notify_config
     cfg = notify_config.load(tmp_path / "nowhere.yaml")
@@ -247,7 +231,7 @@ def test_in_a_repo_linked_to_a_system_the_dispatcher_sends_only_budget_and_stuck
     _spent(world, agent=20_000_000)
     world.run("start", "--once")
     texts = [json.dumps(d).lower() for d in world.desktop]
-    assert len(texts) == 1 and "budget" in texts[0]                                   # the console notifier owns `triage`
+    assert len(texts) == 1 and "budget" in texts[0]                                   # the system's notifier owns `triage`
 
 
 def test_in_any_other_repo_the_dispatcher_sends_the_triage_event_too_ac_167_12(world):  # AC-167.12

@@ -431,3 +431,24 @@ def test_a_refused_new_file_is_left_in_place_1452(world):
     f = broken(world, "new")
     rc, out, _ = world.defer(f)
     assert rc == 1 and "put back" not in out and (world.root / f).is_file()
+
+
+# ---------------- #1566: a refusal names the fix and never stages a revert of a committed change ----------------
+
+def test_a_refusal_names_the_command_the_file_and_the_approve_fix_1566(world):
+    world.unattended()
+    world.write(CHANGED_VALUE)
+    rc, out, _ = world.defer(FILE)
+    assert rc == 1
+    assert f"command: cplat spec test-diff --defer {FILE}" in out and f"--approve {FILE}" in out and "cause decision" in out
+
+
+def test_a_refused_committed_change_is_not_put_back_as_a_staged_revert_1566(world):
+    world.unattended()
+    world.write(CHANGED_VALUE)
+    git(world.root, "add", FILE)
+    git(world.root, "commit", "-q", "-m", "test: change")
+    rc, out, _ = world.defer(FILE)
+    assert rc == 1 and f"{FILE}: NOT put back" in out
+    assert (world.root / FILE).read_text() == CHANGED_VALUE
+    assert git(world.root, "status", "--porcelain", "--", FILE) == ""

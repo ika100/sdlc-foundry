@@ -16,6 +16,9 @@ EXISTING = ["new-service", "new-app", "update-service", "doctor", "shape", "comp
             "triage", "spec", "ship", "pr", "quiet", "validate", "app-ship", "smoke", "headless", "build", "runs", "retro", "deps", "alerts",
             "fleet", "budget", "adopt"]
 
+# a 4.7 command is plumbing (still there) or gone (an unknown command since 6.0)
+PLUMBING_KEPT = {"shape", "feedback", "spec", "pr", "quiet", "validate", "headless", "deps", "alerts", "budget", "adopt"}
+
 
 def test_help_lists_model_show_ac_113_17(capsys):  # AC-113.17
     assert cplat.main(["--help"]) == 0
@@ -27,7 +30,7 @@ def test_help_lists_model_show_ac_113_17(capsys):  # AC-113.17
 
 def test_model_is_registered_and_nothing_else_changed_ac_113_17():  # AC-113.17
     assert cplat.PLUMBING["model"] == "modelcmd"
-    missing = [c for c in EXISTING if c not in cplat.PLUMBING and c not in cplat.MOVED]
+    missing = [c for c in EXISTING if c in PLUMBING_KEPT and c not in cplat.PLUMBING]
     assert missing == [], f"commands that disappeared: {missing}"
 
 

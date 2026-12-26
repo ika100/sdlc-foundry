@@ -12,7 +12,6 @@ Results: `fast` blocks ran in `docsamples_run.py --mode fast` (3 run, 0 failed);
 | docs/QUICKSTART.md | 121 | manual | manual: needs the feature shipped in step 5 |
 | docs/QUICKSTART.md | 157 | manual | manual: removes the cluster and deletes your GitHub repositories |
 | docs/USER-JOURNEY.md | 136 | manual | manual: needs the repository created in this chapter, devbox and network access |
-| docs/console.md | 117 | illustration | passed |
 | docs/autonomy.md | 24 | illustration | passed |
 | docs/autonomy.md | 92 | manual | manual: slash commands run in Claude Code against a system repo |
 | docs/dispatch.md | 17 | illustration | passed |
@@ -31,5 +30,3 @@ Results: `fast` blocks ran in `docsamples_run.py --mode fast` (3 run, 0 failed);
 | site/src/content/docs/index.mdx | 116 | illustration | passed |
 | site/src/content/docs/scenarios/addons-secrets-observability.md | 24 | manual | manual: needs the local cluster, a Claude Code session and a secret prompt |
 | site/src/content/docs/scenarios/own-clusters.md | 19 | manual | manual: bootstraps a real cluster with a read-only token |
-| site/src/content/docs/scenarios/ship-a-product.md | 14 | fast | passed |
-| site/src/content/docs/scenarios/ship-a-product.md | 40 | manual | manual: needs the local cluster and GitHub credentials |

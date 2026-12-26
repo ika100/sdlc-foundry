@@ -38,6 +38,7 @@ Usage limit (spec 184): a session that ends with the usage-limit message (or sil
 `paused: usage limit, resumes at <time>` (or `next try at <time>`, backing off 5, 10, 20, 40, 60 min), then the same
 prompt starts again. A pause is no invocation, no stop without progress and no budget minutes. Pauses beyond 360 min
 stop the run: `environment pause: usage limit resets at <time>`, exit 1, escalated with cause `environment`.
+With `CPLAT_USAGE_LIMIT_END=1` (spec 265) the first hit ends the run: `usage limit: resets at <time>`, stop reason `usage-limit`, abandoned.
 
 Slot (spec 184): every run holds one of the repo's `slots` (counted over every worktree and clone of the machine). When
 none is free the run starts no session and prints `waiting for a slot: held by <command> (pid, since, checkout)`; it starts
@@ -55,11 +56,13 @@ import re
 import shlex
 import shutil
 import subprocess
+import threading
 import time
 import uuid
 from pathlib import Path
 
 import budget
+import headless_stream
 import core
 import envprefix
 import escalation_noise
@@ -89,7 +92,14 @@ def clock() -> dt.datetime:   # tests replace this
     return dt.datetime.now()
 
 
+_watched: subprocess.Popen | None = None   # the session `watch` polls: its sleep ends when the session does
+
+
 def sleep(seconds: float) -> None:   # tests replace this
+    if _watched is not None:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            _watched.wait(timeout=seconds)     # a session that ends mid-poll is seen at once, not after the whole interval
+        return
     time.sleep(seconds)
 
 
@@ -262,7 +272,7 @@ def claude_cmd(prompt: str, model: str | None, plugin_dirs: list[str] | None = N
                allow: list[str] | None = None, deny: list[str] | None = None, add_dirs: list[str] | None = None,
                rules: dict[str, list[str]] | None = None, repo: Path | None = None) -> list[str]:
     exe = os.environ.get("CPLAT_CLAUDE") or "claude"
-    cmd = [exe, "-p", prompt, "--permission-mode", "acceptEdits", "--output-format", "text"]
+    cmd = [exe, "-p", prompt, "--permission-mode", "acceptEdits", "--output-format", "stream-json", "--verbose"]
     plugins_off, mcp = lean(repo, prompt) if repo is not None else ({}, [])
     cmd += mcp + (session_tools(prompt) if repo is not None else [])
     for d in add_dirs or []:      # a system ship's clones next to the gitops repo (a session may work only where it may cd)
@@ -386,6 +396,7 @@ def last_message(log: Path, start: int) -> str:
 
 
 BG_WAIT_CEILING = "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"   # `claude -p` stops background subagents 10 min after the last turn; 0 waits (#1040), the run timeout bounds it
+PUMP_JOIN = 10               # seconds a session's stdout reader gets to finish after the process ended (spec 262)
 CACHE_TTL = "CLAUDE_CODE_PROMPT_CACHE_TTL"   # "5m" or "1h"; a subscription defaults to 1 h, but no headless session idles 5 min (j35), so 5 m writes cost less
 
 
@@ -398,21 +409,35 @@ def run_once(cmd: list[str], repo: Path, log: Path, minutes: float, run_id: str 
         fh.write(f"\n=== {clock():%Y-%m-%d %H:%M:%S} {shlex.join(cmd)}\n")
         fh.flush()
         try:
-            p = subprocess.Popen(cmd, cwd=repo, stdout=fh, stderr=subprocess.STDOUT,
+            p = subprocess.Popen(cmd, cwd=repo, stdout=subprocess.PIPE, stderr=fh, text=True, errors="replace",
                                  env=telemetry.merge_env({CACHE_TTL: "5m", **os.environ, "CPLAT_HEADLESS": "1", BG_WAIT_CEILING: "0", **session_env, **({"CPLAT_RUN_PARENT": run_id} if run_id else {})}, otel))
         except FileNotFoundError:
             raise PlatformError(f"`{cmd[0]}` is not installed or not on PATH", hint="install Claude Code, or set CPLAT_CLAUDE") from None
+        pump = threading.Thread(target=_pump, args=(p, headless_stream.Renderer(fh)), daemon=True)
+        pump.start()
         try:
             return watch(p, minutes, guard)
         except subprocess.TimeoutExpired:
             p.kill()
             p.wait()
+            pump.join(PUMP_JOIN)
             fh.write(f"\n=== timed out after {minutes:.0f} min\n")
             return 124
         except BaseException:
             p.kill()
             p.wait()
             raise
+        finally:
+            pump.join(PUMP_JOIN)       # before anything else writes to the log
+
+
+def _pump(p: subprocess.Popen, renderer: headless_stream.Renderer) -> None:
+    """Spec 262: read the session's stdout line by line into the log (a thread, so the guard's polling goes on)."""
+    try:
+        for line in p.stdout or ():
+            renderer.feed(line)
+    except (OSError, ValueError):
+        pass
 
 
 def watch(p: subprocess.Popen, minutes: float, guard: loopguard.Guard | None) -> int:
@@ -437,7 +462,12 @@ def watch(p: subprocess.Popen, minutes: float, guard: loopguard.Guard | None) ->
                 p.kill()
                 p.wait()
             return LOOPED
-        sleep(GUARD_POLL)
+        global _watched
+        _watched = p
+        try:
+            sleep(GUARD_POLL)
+        finally:
+            _watched = None
 
 
 def phase_of(repo: Path, command: str, unit: str | None = None) -> str:
@@ -659,6 +689,8 @@ def stop_of(result: str, code: int) -> tuple[str, str]:
     """(stop_reason, outcome) of a headless invocation, from its result line (spec 087)."""
     if result == "finished" or result.startswith("shipped"):
         return "done", "done"
+    if result.startswith("usage limit:"):             # spec 265: CPLAT_USAGE_LIMIT_END=1, the first hit ends the run
+        return "usage-limit", "abandoned"
     if result.startswith("preflight failed"):
         return "preflight", "escalated"
     if result.startswith("environment pause:"):       # spec 184: the usage limit outlasted the run's pauses

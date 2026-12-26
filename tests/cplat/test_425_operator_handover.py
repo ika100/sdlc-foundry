@@ -139,12 +139,11 @@ def test_a_lost_resource_fails_loudly_naming_it(cluster):  # AC-146.3
     assert "clustersecretstores" not in p.stderr and "5/5" not in p.stdout
 
 
-def test_cluster_up_and_bootstrap_hand_over_before_applying_operators_root():  # AC-146.5
-    for f, call in (("local-cluster.sh", 'KUBE_CONTEXT="$ctx" bash scripts/operator-handover.sh'),
-                    ("bootstrap.sh", "bash scripts/operator-handover.sh")):
-        text = (T / f).read_text()
-        assert call in text, f
-        assert text.index(call) < text.index("k apply -n argocd -f operators/root.yaml"), f
+def test_cluster_up_hands_over_before_applying_operators_root():  # AC-146.5
+    text = (T / "local-cluster.sh").read_text()
+    call = 'KUBE_CONTEXT="$ctx" bash scripts/operator-handover.sh'
+    assert call in text
+    assert text.index(call) < text.index("k apply -n argocd -f operators/root.yaml")
     cluster_copy = ROOT / "templates" / "cluster-gitops" / "scripts" / "operator-handover.sh"
     assert cluster_copy.read_bytes() == (T / "operator-handover.sh").read_bytes()
 

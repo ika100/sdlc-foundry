@@ -5,6 +5,7 @@ The Secret itself is made by one ClusterExternalSecret over the namespaces the s
 reconciler never reads or prints a Secret's data and never changes or deletes a Secret it did not make: a hand-made Secret of the same
 name marks its namespace as a conflict instead."""
 import copy
+import re
 
 NAMESPACE = "platform-pull-secret"
 SELECT = {"app.kubernetes.io/managed-by": "gitops-app"}   # the label of system namespaces
@@ -147,6 +148,14 @@ def main():
 if __name__ == "__main__":
     sys.exit(main())
 '''
+
+
+KEY_LINE = re.compile(r"^(\s*(?:- )?(?:externalSecretName|secretKey): \S+)$", re.MULTILINE)
+
+
+def allowlisted(text: str) -> str:
+    """The rendered text with the scan's allow comment on the lines whose key name alone looks like a credential to detect-secrets."""
+    return KEY_LINE.sub(r"\1  # pragma: allowlist secret", text)
 
 
 def manifests(pull: dict, store: str, image: str) -> list[dict]:

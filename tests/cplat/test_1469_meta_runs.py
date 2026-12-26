@@ -115,3 +115,16 @@ def test_the_script_never_waits_on_a_queued_meta_run_of_its_commit():
     full = {"id": 8, "status": "completed", "conclusion": "success", "display_title": "fix: a title"}
     assert _verdict([queued, full], {10: [], 8: _jobs(dco="success")}) == "pass"
     assert _verdict([queued], {10: []}) == "none"
+
+
+def test_a_red_shard_of_a_matrix_the_meta_run_skipped_is_red_and_never_merges(wf, tmp_path):  # noqa: F811
+    """#1593: the meta run reports a skipped matrix once under its unexpanded name; the full run's expanded shard checks
+    stand in for it, a red one included."""
+    t = "tests (shard ${{ matrix.shard }}/4)"
+    full = [_run_check("tests (shard 1/4)", "pass", FULL), _run_check("tests (shard 2/4)", "fail", FULL),
+            _run_check("ci-success", "fail", FULL)]
+    meta = [_run_check(t, "skipping", META), _run_check("ci-success", "fail", META)]
+    wf.checks = [full + meta]
+    ok, lines = prmod.wait(tmp_path, PR, True, 600, 10, 300)
+    assert not ok and wf.merges == [] and lines[0].startswith("RED"), lines
+    assert "tests (shard 2/4)" in "\n".join(lines)

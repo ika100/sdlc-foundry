@@ -23,9 +23,9 @@ The shape-agnostic product-manager, architect and reviewer agents, the Python ag
 |---|---|
 | `spec-format` | The formats of `docs/specs/<NNN>-<slug>/` (spec, design, plan, verification, test tagging); the agents read its references ([ADR-026](../../docs/adr/026-feature-specs.md)) |
 
-## Commands moved in 5.0
+## Commands
 
-This plugin ships no commands any more (the old `/svc:*` files are tombstones that point to the new place and are removed in 6.0). The pipeline is run with the `component` plugin:
+This plugin has no commands; the pipeline commands live in the `component`, `platform`, `issue` and `system` plugins. The pipeline is run with the `component` plugin:
 
 | Pipeline step | Command |
 |---|---|
@@ -34,7 +34,7 @@ This plugin ships no commands any more (the old `/svc:*` files are tombstones th
 | Small change or bug without a spec | `/component:fix <desc>` |
 | Release | `/component:release` |
 
-Agents get a compact brief (criteria, task, contract, tests, commands) and run green scripts through `cplat quiet <script>`, which prints one line on success and on failure a failure summary plus the log path; agents open the full log only when the summary is not enough (specs 100 and 108). Fix rounds validate with `cplat validate run`; the final gate before the PR always runs `devbox run ci` in full (spec 103, [guide](../../docs/unattended-delivery.md#change-aware-validation-in-fix-rounds)).
+Agents get a compact brief (criteria, task, contract, tests, commands) and run green scripts through `cplat quiet <script>`, which prints one line on success and on failure a failure summary plus the log path; agents open the full log only when the summary is not enough (specs 100 and 108). Fix rounds validate with `cplat validate run`; the final gate before the PR always runs `devbox run ci` in full (spec 103, [guide](../../docs/run-gates.md#change-aware-validation-in-fix-rounds)).
 
 ## Coordinator model
 

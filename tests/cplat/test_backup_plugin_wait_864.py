@@ -22,22 +22,19 @@ def dd(env="dev") -> str:
 
 # ---------------- the render ----------------
 
-def test_a_backed_up_database_waits_for_the_plugin_before_its_cluster_864(tmp_path):
-    g = ok(tmp_path, bdoc(dbb={"dev": DEV}))
-    j = y(g, f"{dd()}/plugin-wait-job.yaml")
-    ann = j["metadata"]["annotations"]
-    assert ann["argocd.argoproj.io/hook"] == "PreSync", "before the Sync phase that applies the Cluster"
-    assert "argocd.argoproj.io/hook" not in (y(g, f"{dd()}/cluster.yaml")["metadata"].get("annotations") or {})
-    env = {e["name"]: e.get("value") for e in j["spec"]["template"]["spec"]["containers"][0]["env"]}
-    assert env["PLUGIN_HOST"] == "barman-cloud.cnpg-system.svc" and env["PLUGIN_PORT"] == "9090"
-    assert "plugin-wait-job.yaml" in y(g, f"{dd()}/kustomization.yaml")["resources"]
-    assert f"{dd('prod')}/plugin-wait-job.yaml" not in g, "only a backed-up database waits"
+def test_a_backed_up_database_renders_no_plugin_wait_in_any_environment_864(tmp_path):
+    """Spec 247: the cluster repo installs the plugin before a system deploys, so no hook Job waits for it in any environment."""
+    g = ok(tmp_path, bdoc(dbb={"dev": DEV, "prod": DEV}))
+    for env in ("dev", "prod"):
+        assert f"{dd(env)}/plugin-wait-job.yaml" not in g
+        assert "plugin-wait-job.yaml" not in y(g, f"{dd(env)}/kustomization.yaml")["resources"]
+        assert f"{dd(env)}/scheduledbackup.yaml" in g
 
 
 def test_the_plugin_wait_runs_like_the_bucket_wait_864(tmp_path):
     g = ok(tmp_path, bdoc(dbb={"dev": DEV}))
     r = platform_render_module("render_864")
-    plug, bucket = y(g, f"{dd()}/plugin-wait-job.yaml"), y(g, f"{dd()}/bucket-wait-job.yaml")
+    plug, bucket = r.plugin_wait_job("orders-db", {}), y(g, f"{dd()}/bucket-wait-job.yaml")
     pc, bc = plug["spec"]["template"]["spec"]["containers"][0], bucket["spec"]["template"]["spec"]["containers"][0]
     assert pc["image"] == bc["image"] == r.CREDENTIALS_IMAGE and pc["command"][2] == r.PLUGIN_WAIT_SCRIPT
     assert pc["securityContext"] == bc["securityContext"]
@@ -45,11 +42,12 @@ def test_the_plugin_wait_runs_like_the_bucket_wait_864(tmp_path):
     assert plug["spec"]["template"]["metadata"]["labels"]["app.kubernetes.io/name"] != "orders-db"
 
 
-def test_an_environment_whose_operators_are_owned_renders_no_plugin_wait_864(tmp_path):
-    doc = bdoc(dbb={"dev": DEV})
-    doc["environments"]["dev"]["operators"] = "owner"
-    g = ok(tmp_path, doc)
-    assert f"{dd()}/plugin-wait-job.yaml" not in g, "the owner's plugin may run under another Service name"
+def test_a_plugin_wait_file_of_an_earlier_render_is_removed_864(tmp_path):
+    ok(tmp_path, bdoc(dbb={"dev": DEV}))
+    old = tmp_path / dd() / "plugin-wait-job.yaml"
+    old.write_text("kind: Job\n")
+    g = ok(tmp_path, bdoc(dbb={"dev": DEV}))
+    assert not old.exists() and f"{dd()}/plugin-wait-job.yaml" not in g
 
 
 def test_removing_the_backup_removes_the_plugin_wait_864(tmp_path):

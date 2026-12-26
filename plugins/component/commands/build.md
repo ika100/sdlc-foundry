@@ -66,7 +66,7 @@ Before the first parallel batch, a probe Agent in a worktree reports `git rev-pa
 1. `cplat component build merge <id> <task> <branch> [--helper <path>]...`. Exit 1 naming commits without `Signed-off-by` → run the printed `git -C <worktree> rebase --signoff <sha>`, merge again unasked. Exit 3 → set aside (`cplat platform runs agent conflict <task>`, `git merge --abort`). Exit 4 → `cplat platform runs end --outcome escalated --reason '<the ESCALATE line>'` and stop.
 2. `cplat quiet lint-fix`, stage; `cplat spec test-diff --task <task>`: exit 1 means a test was weakened or changed: stop and show the user the file and the reason (a `test helper` or `type-only` line: `build-tighten.md` instead). **Hard rule:** never decide yourself that it is a false alarm, because a changed test is a changed spec. The user approves it (unattended: `--defer`) → read `${CLAUDE_PLUGIN_ROOT}/references/build-test-approval.md`. Then `cplat quiet quality`; failures go back to that coder (lint/type only; `cplat platform runs agent fix-round lint/type --task <task>`).
 3. `cplat validate run`; failures go back to the coder (`cplat platform runs agent fix-round test --task <task>`); failing only because a later task tM depending on it has not landed → `cplat plan merge <task> tM --reason '<why>'`, go on with tM unasked, because the plan's split was a mistake, not a decision.
-4. `git worktree remove <path>`; `git branch -d <branch>`.
+4. Merged or set aside: `git worktree remove <path>` without `--force` (uncommitted changes: keep it, name it in the report); `git branch -D <branch>`.
 
 **Sequential task:** `PRE=$(git rev-parse HEAD)`, one coder without isolation on `$FEATURE_BRANCH`; then `cplat platform runs agent merged <task> --since $PRE [--helper <path>]...`; then as above.
 
@@ -74,7 +74,7 @@ Each task merged and green: `cplat spec task-done <id> <task-id>`, `cplat compon
 
 ### 2.4a Re-plan after a conflict
 
-Merge exit 3 or a task in `replans[]` → read `${CLAUDE_PLUGIN_ROOT}/references/build-replan.md` and follow it (`cplat component build replan-commit`; a BLOCKER → `cplat component build replan-abort`): re-plan **without asking the user**, attended or not.
+Merge exit 3, a `replans[]` task or a `land re-plan: pending` schedule line → read `${CLAUDE_PLUGIN_ROOT}/references/build-replan.md` and follow it (BLOCKER: `replan-abort`): re-plan **without asking the user**, attended or not.
 
 ### 2.5 All green
 
@@ -92,7 +92,7 @@ Run the line `cplat component build tests <id> --load` prints (`cplat quiet test
 2. **Red** → `cplat validate final --check <name> failed` per failed check, then spawn only the agent that owns the red gate, with `<project-map>`, `<touched-files>` and the summary and log path `cplat quiet` printed (log if not enough), so that no green gate is touched:
    - lint or type → **quality** (`agents.quality`), lint/type fixes only;
    - tests → the **coder** of the task whose files are involved (acceptance tests stay fixed; `cplat platform runs agent fix-round ci --task <task>`);
-   - security → `cplat deps patch` first, then read `${CLAUDE_PLUGIN_ROOT}/references/build-security-red.md` and follow it (exit 0 → step 3; exit 3 → escalate with its `ESCALATE` reason and `--cause <CAUSE>`, via `cplat component ship escalate` in a ship, else `cplat platform runs end --outcome escalated`; exit 4 → **security** agent). A red gate after a bump never goes to a coder, because a dependency is at fault.
+   - security → `cplat deps patch` first, then read `${CLAUDE_PLUGIN_ROOT}/references/build-security-red.md` and follow it (exit 0 → step 3; exit 3 → its `ESCALATE` reason with `--cause <CAUSE>`: `cplat component ship escalate` in a ship, else `cplat platform runs end --outcome escalated`; exit 4 → **security**). A red gate after a bump never goes to a coder, because a dependency is at fault.
 
    Between fix rounds: `cplat validate run`, `cplat quiet ci`; 2 rounds at most, then escalate. After a red round follow `${CLAUDE_PLUGIN_ROOT}/references/build-red-rounds.md`. `cplat quiet ci` stays red → `cplat platform runs gate security failed`.
 3. **Green** → agents only where needed: **tester** (`agents.tester`) so that every new internal has a unit test; **security** so that a changed Dockerfile is built and scanned.

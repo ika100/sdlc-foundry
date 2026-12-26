@@ -126,4 +126,22 @@ def assert_stopped_clean(world, tip: str, head: str, err: str) -> None:
     assert git(world.repo, "rev-parse", "HEAD") == tip and world.pr_head() == head
 
 
-__all__ = ["BRANCH", "PR_URL", "git", "make_world"]
+def assert_stops_or_goes_back(world, entry, res, tip: str, head: str, needle: str, path: str) -> None:
+    """A conflict no resolution settles: `pr wait --merge` stops as `rebase is a human decision` naming `needle`; a ship's
+    land (spec 266, AC-266.1 supersedes the stop clause of AC-184.6/7) merges nothing, leaves the branch clean, exits 3
+    and prints `back to build:` naming `path`."""
+    rc, out, err = res
+    if entry == "pr":
+        assert rc == 1
+        assert_stopped_clean(world, tip, head, err)
+        assert needle in err
+        return
+    assert rc == 3, out + err
+    assert world.events("merged") == []
+    assert git(world.repo, "status", "--porcelain") == ""
+    assert subprocess.run(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], cwd=world.repo, capture_output=True).returncode != 0
+    assert git(world.repo, "rev-parse", "HEAD") == tip and world.pr_head() == head
+    assert "back to build:" in out and path in out
+
+
+__all__ =["BRANCH", "PR_URL", "git", "make_world"]

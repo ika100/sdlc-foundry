@@ -133,6 +133,15 @@ for (const page of walk(path.join(srcDocs, 'legal'), (n) => n.endsWith('.md'))) 
   if (left.length) problems.push(`${path.relative(srcDocs, page)}: ${left.length} placeholder(s) left, e.g. ${left[0]}`);
 }
 
+// Every URL the site served before spec 260 still answers: a page, or an Astro redirect written as index.html (AC-260.3)
+const recorded = fileURLToPath(new URL('../tests/urls-before.txt', import.meta.url));
+if (existsSync(recorded)) {
+  for (const url of readFileSync(recorded, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean)) {
+    const inDist = url.replace(/^\/sdlc-foundry\//, '').replace(/\/$/, '');
+    if (!existsSync(path.join(dist, inDist, 'index.html'))) problems.push(`${url}: recorded URL returns not found`);
+  }
+}
+
 if (problems.length) {
   for (const p of problems) console.log(p);
   console.log(`FAIL: ${problems.length} problem(s)`);

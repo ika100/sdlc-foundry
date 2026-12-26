@@ -24,4 +24,11 @@ if [ ! -f "$dir/scripts/cplat/alerts.py" ]; then
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "$msg" >> "$GITHUB_STEP_SUMMARY"; fi
   exit 0
 fi
+if [ "${1:-}" = "--notify-secrets" ]; then
+  if ! grep -q 'notify-secrets' "$dir/scripts/cplat/alerts.py"; then
+    echo "notify secrets: platform $ref has no notify (spec 257)"
+    exit 0
+  fi
+  exec uv run --quiet "$dir/scripts/cplat/cplat.py" alerts notify-secrets --repo-dir .
+fi
 exec uv run --quiet "$dir/scripts/cplat/cplat.py" alerts poll --repo-dir . ${ALERTS_DRY_RUN:+--dry-run}

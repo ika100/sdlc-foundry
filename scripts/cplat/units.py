@@ -53,10 +53,11 @@ def _git(repo: Path, *args: str) -> tuple[int, str]:
 # ---------------- the feature head and the committed tree ----------------
 
 def feature_head(repo: Path, spec_id: str) -> str:
-    """`B`: refs/heads/feature/<spec id> when it exists, else HEAD (a full sha)."""
-    code, out = _git(repo, "rev-parse", "--verify", "-q", f"refs/heads/feature/{spec_id}")
-    if code == 0 and out:
-        return out
+    """`B`: refs/heads/feature/<spec id> when it exists, else the remote feature branch (#1707), else HEAD (a full sha)."""
+    for ref in (f"refs/heads/feature/{spec_id}", f"refs/remotes/origin/feature/{spec_id}"):
+        code, out = _git(repo, "rev-parse", "--verify", "-q", ref)
+        if code == 0 and out:
+            return out
     return _git(repo, "rev-parse", "HEAD")[1]
 
 
@@ -302,6 +303,9 @@ def _evaluate(repo: Path, command: str, spec_id: str, unit: str) -> tuple[str | 
             return None, f"plan.md does not check: {errs[0]}"
         return head, ""
     if unit == "red-tests":
+        st = _ship_state(repo) if command == "ship" else None
+        if st and st.get("phase") == "done" and st.get("merge_sha"):
+            return head, ""  # the PR is merged: the reviewed tests are part of it (#1707)
         if not _trace_ok(repo, spec_id):
             return None, f"`cplat spec trace {spec_id}` reports criteria without a test"
         if not _acceptance_commit(repo, head):
@@ -413,6 +417,12 @@ def prepare(repo: Path, command: str, spec_id: str) -> dict:
             u["status"] = "open"
         if u["status"] == "done" and not skip_validity:
             ok = u["commit"] and _git(repo, "merge-base", "--is-ancestor", u["commit"], head)[0] == 0
+            if not ok or (st or {}).get("phase") in SHIP_PHASES_AFTER_BUILD:   # in pr/land/deploy the build is past (a land re-plan sets phase build)
+                pass
+            elif tasks_of(u["id"]):            # spec 266: a land re-plan took `done` off the task in the committed plan
+                ok = all(_finished(sp, t) for t in tasks_of(u["id"]))
+            elif u["id"] == "verification":    # ... and put the spec back to `building`
+                ok = _verified(repo, spec_id, head, sp)
             if not ok and u["id"] == "land":   # a squash merge is no ancestor: land stays done while its PR is still found
                 ok = detect(repo, command, spec_id, "land") is not None
             if not ok:                         # e.g. a file left by an earlier run of the same spec in a reused clone
@@ -485,10 +495,12 @@ def start_session(repo: Path, unit: str, session_id: str | None = None) -> None:
     _update(repo, mutate)
 
 
-def end_session(repo: Path, command: str, spec_id: str, unit: str, before: str, paused: bool = False) -> dict:
-    """Detect the checkpoint after a session. A `paused` session (usage limit, spec 184) without a checkpoint is no stall. Returns {"checkpoint": sha, "stalls": 0} or {"checkpoint": None, "stalls": n}."""
+def end_session(repo: Path, command: str, spec_id: str, unit: str, before: str, paused: bool = False, advanced: bool = False) -> dict:
+    """Detect the checkpoint after a session. A `paused` session (usage limit, spec 184) without a checkpoint is no stall; neither is
+    one that moved the branch head or, with `advanced`, the phase of the ship state (#1661), whichever unit it was started for.
+    Returns {"checkpoint": sha, "stalls": 0} or {"checkpoint": None, "stalls": n}."""
     commit = detect(repo, command, spec_id, unit)
-    moved = feature_head(repo, spec_id) != before
+    moved = advanced or feature_head(repo, spec_id) != before
     result: dict = {}
 
     def mutate(data: dict) -> None:
@@ -555,6 +567,8 @@ def gate(repo: Path, unit: str, hook_input: dict) -> dict | None:
     st = _ship_state(repo)
     if st and st.get("spec") == data["spec"] and st.get("escalated"):
         return None
+    if unit == "land" and st and st.get("phase") == "build" and st.get("land_replan"):
+        return None                                # spec 266: the land went back to build; the reopened units run next
     spec_id, command = data["spec"], data.get("command", "ship")
     entry = _unit(data, unit)
     if entry is None:

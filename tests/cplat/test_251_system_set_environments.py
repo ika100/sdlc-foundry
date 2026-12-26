@@ -156,7 +156,7 @@ def test_a_title_that_fits_lists_each_environments_keys_ac_251_4(gitops_app, prs
 
 
 def test_the_title_is_never_over_72_characters_ac_251_4(gitops_app, prs):  # AC-251.4
-    assert sset(gitops_app, "--env", "dev", "--observability", "none", "--env", "staging", "--operators", "owner",
+    assert sset(gitops_app, "--env", "dev", "--observability", "none", "--env", "staging", "--policy", "audit",
                 "--env", "prod", "--promote", "manual", "--policy", "enforce", "--pr") == 0
     [(_, title, _)] = prs
     assert title == "chore(system): set dev, staging, prod"      # the long form is over 72 characters

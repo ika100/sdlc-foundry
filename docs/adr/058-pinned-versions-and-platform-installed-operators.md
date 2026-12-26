@@ -1,6 +1,6 @@
 # ADR-058: Images and operators are pinned exactly per release; the platform installs the operators a cluster needs as Argo CD applications
 
-**Status:** Accepted (2026-10-26); the consequence for shared clusters is amended by [ADR-060](060-a-cluster-repo-owns-shared-services.md)
+**Status:** Accepted (2026-10-26); the consequence for shared clusters is amended by [ADR-060](060-a-cluster-repo-owns-shared-services.md); for 6.0 decisions 2, 3 and 5 are superseded by [ADR-162](162-cluster-repo-owns-operators.md) (the cluster repo is the single owner of operators)
 **Builds on:** [ADR-017](017-gitops-owns-manifests.md) (the gitops repo owns every manifest), [ADR-020](020-addons-contract.md) (operators were cluster prerequisites), [ADR-054](054-five-zero-interface-and-proved-migration.md), spec 115; extended by spec 121
 
 ## Context

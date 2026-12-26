@@ -121,7 +121,7 @@ def test_devbox_ci_runs_the_workflow_gates_in_job_order(shape):
     gates: list[str] = []
     for job in workflow(shape)["jobs"].values():
         for step in job.get("steps", []):
-            if step.get("if") == "needs.changes.outputs.code == 'false'":
+            if str(step.get("if", "")).endswith("needs.changes.outputs.code == 'false'"):   # also the reuse form (spec 255)
                 continue   # #1375: the secrets scan a docs-only pull request runs instead of the security recipe
             m = re.fullmatch(r"devbox run ([\w-]+)", str(step.get("run", "")).strip())
             if m and m.group(1) not in gates:

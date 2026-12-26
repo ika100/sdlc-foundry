@@ -23,7 +23,7 @@ With observability on, firing alerts become issues. A scheduled poll runs every 
 
 The service-python and web-nextjs templates count every request in one metrics middleware with a `route` label (the matched path template; this was `endpoint` before 4.7.0, so update dashboards and alerts that used it). For run usage, an optional live OpenTelemetry export (metrics only) feeds a Grafana dashboard in the lgtm stack.
 
-Operators are [cluster](/sdlc-foundry/reference/glossary/#cluster) prerequisites: `cluster-up` installs them locally; the platform installs them on real clusters from the `operators/` folder of the gitops repo (apply `operators/root.yaml` once), unless an environment sets `operators: owner`. Removing a resource never deletes a database (its Argo Application is not pruned).
+Operators are [cluster](/sdlc-foundry/reference/glossary/#cluster) prerequisites: the cluster repo that lists the [system](/sdlc-foundry/reference/glossary/#system) installs them (`cluster-up` locally, `devbox run bootstrap` once on a real cluster), never the system's own repo. Removing a resource never deletes a database (its Argo Application is not pruned).
 
 **Backups.** `backup: {to: <bucket>, schedule, retention}` on an environment backs up its persistent volumes and objects (Velero); on a database [instance](/sdlc-foundry/reference/glossary/#instance) it backs up that database with continuous archiving and point-in-time restore (CloudNativePG with the Barman Cloud plugin). Databases are restored only with `/resource:restore`, environments with `/system:restore`; an external database is backed up by its provider. See [Backup and restore](/sdlc-foundry/guides/backup-and-restore/).
 

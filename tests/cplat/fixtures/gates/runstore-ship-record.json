@@ -1,76 +1,76 @@
 {
  "schema": 1,
- "run_id": "20261204T133049Z-5dbb1de9",
+ "run_id": "20261225T175216Z-e2880461",
  "kind": "ship",
  "repo": "acme/svc",
- "spec": "001-create-and-list-tasks-in-memory",
- "platform_version": "5.34.4",
+ "spec": "001-create-and-list-in-memory-tasks",
+ "platform_version": "6.0.1",
  "mode": "interactive",
- "started_at": "2026-12-04T13:30:49Z",
- "ended_at": "2026-12-04T13:45:07Z",
+ "started_at": "2026-12-25T17:52:16Z",
+ "ended_at": "2026-12-25T18:05:40Z",
  "phases": [
   {
    "name": "plan",
-   "started_at": "2026-12-04T13:30:49Z",
-   "ended_at": "2026-12-04T13:32:27Z"
+   "started_at": "2026-12-25T17:52:16Z",
+   "ended_at": "2026-12-25T17:53:56Z"
   },
   {
    "name": "build",
-   "started_at": "2026-12-04T13:32:27Z",
-   "ended_at": "2026-12-04T13:38:33Z"
+   "started_at": "2026-12-25T17:53:56Z",
+   "ended_at": "2026-12-25T17:58:46Z"
   },
   {
    "name": "build:tests",
-   "started_at": "2026-12-04T13:32:40Z",
-   "ended_at": "2026-12-04T13:32:45Z"
+   "started_at": "2026-12-25T17:54:04Z",
+   "ended_at": "2026-12-25T17:54:09Z"
   },
   {
    "name": "build:implement",
-   "started_at": "2026-12-04T13:32:45Z",
-   "ended_at": "2026-12-04T13:36:43Z"
+   "started_at": "2026-12-25T17:54:09Z",
+   "ended_at": "2026-12-25T17:57:37Z"
   },
   {
    "name": "build:qa",
-   "started_at": "2026-12-04T13:36:43Z",
-   "ended_at": "2026-12-04T13:36:54Z"
+   "started_at": "2026-12-25T17:57:37Z",
+   "ended_at": "2026-12-25T17:57:46Z"
   },
   {
    "name": "build:verify",
-   "started_at": "2026-12-04T13:36:54Z",
-   "ended_at": "2026-12-04T13:38:14Z"
+   "started_at": "2026-12-25T17:57:46Z",
+   "ended_at": "2026-12-25T17:58:26Z"
   },
   {
    "name": "build:image",
-   "started_at": "2026-12-04T13:38:14Z",
-   "ended_at": "2026-12-04T13:38:29Z"
+   "started_at": "2026-12-25T17:58:26Z",
+   "ended_at": "2026-12-25T17:58:44Z"
   },
   {
    "name": "build:close",
-   "started_at": "2026-12-04T13:38:29Z",
-   "ended_at": "2026-12-04T13:38:33Z"
+   "started_at": "2026-12-25T17:58:44Z",
+   "ended_at": "2026-12-25T17:58:46Z"
   },
   {
    "name": "pr",
-   "started_at": "2026-12-04T13:38:33Z",
-   "ended_at": "2026-12-04T13:39:15Z"
+   "started_at": "2026-12-25T17:58:46Z",
+   "ended_at": "2026-12-25T17:59:10Z"
   },
   {
    "name": "land",
-   "started_at": "2026-12-04T13:39:15Z",
-   "ended_at": "2026-12-04T13:41:14Z"
+   "started_at": "2026-12-25T17:59:10Z",
+   "ended_at": "2026-12-25T18:02:12Z"
   },
   {
    "name": "deploy",
-   "started_at": "2026-12-04T13:41:14Z",
-   "ended_at": "2026-12-04T13:45:07Z"
+   "started_at": "2026-12-25T18:02:12Z",
+   "ended_at": "2026-12-25T18:05:40Z"
   },
   {
    "name": "done",
-   "started_at": "2026-12-04T13:45:07Z",
-   "ended_at": "2026-12-04T13:45:07Z"
+   "started_at": "2026-12-25T18:05:40Z",
+   "ended_at": "2026-12-25T18:05:40Z"
   }
  ],
- "ci_rounds": 3,
+ "ci_rounds": 2,
  "reruns": [],
  "escalation": null,
  "filed": [],
@@ -79,7 +79,7 @@
  "parent": null,
  "shape": "service-python",
  "ships": [
-  "20261204T133051Z-92d5cd47"
+  "20261225T175217Z-5febbb97"
  ],
  "agents": [
   {
@@ -94,7 +94,15 @@
     "conflicts_resolved": 0,
     "replans": 0
    },
-   "events": []
+   "events": [
+    {
+     "id": "task-merge:1",
+     "kind": "task-merge",
+     "task": "t1",
+     "into": "t2",
+     "reason": "acceptance tests of t1 criteria go through the t2 routes; t1 alone cannot turn them green"
+    }
+   ]
   },
   {
    "id": "svc:tester|service-python|sonnet",
@@ -162,7 +170,7 @@
  "replans": [],
  "agent_metrics": {
   "schema": 1,
-  "complete": false,
+  "complete": true,
   "measured": [
    "findings",
    "fix_rounds",
@@ -173,16 +181,8 @@
    "replans",
    "tester_events"
   ],
-  "problems": [
-   "malformed: argument cmd: invalid choice: 'reviewer' (choose from spawned, merged, conflict, conflict-outcome, replan, fix-round, fi"
-  ]
+  "problems": []
  },
- "flaky_tests": [
-  {
-   "test": "tests/test_tasks.py::test_task_limit_of_1000",
-   "script": "test-fast"
-  }
- ],
  "validation": {
   "base": "origin/main",
   "checks": [
@@ -202,19 +202,19 @@
     "name": "test",
     "decision": "run",
     "rule": "mandatory:acceptance-test",
-    "reason": "acceptance-test changed (tests/test_smoke_tasks.py)"
+    "reason": "acceptance-test changed (tests/test_smoke_ac_001_1_ac_001_3.py)"
    },
    {
     "name": "acceptance",
     "decision": "run",
     "rule": "mandatory:acceptance-test",
-    "reason": "acceptance-test changed (tests/test_smoke_tasks.py)"
+    "reason": "acceptance-test changed (tests/test_smoke_ac_001_1_ac_001_3.py)"
    },
    {
     "name": "security",
     "decision": "run",
     "rule": "mandatory:acceptance-test",
-    "reason": "acceptance-test changed (tests/test_smoke_tasks.py)"
+    "reason": "acceptance-test changed (tests/test_smoke_ac_001_1_ac_001_3.py)"
    },
    {
     "name": "image",
@@ -234,7 +234,7 @@
   "acceptance": "passed",
   "security": "passed"
  },
- "waiting_s": 540.1405651569366,
+ "waiting_s": 540.0591449737549,
  "waits": [
   {
    "wait": "component ship wait",
@@ -260,27 +260,26 @@
   "env": "dev",
   "outcome": "passed",
   "base_url": "http://svc.acme-dev.localhost:8088",
-  "passed": 6,
+  "passed": 4,
   "failed": 0,
   "skipped": 0,
-  "total": 6,
-  "duration_s": 0.8,
+  "total": 4,
+  "duration_s": 0.9,
   "retried": false,
   "flaky": [],
   "reason": null,
   "criteria": {
    "AC-001.1": "passed",
-   "AC-001.2": "passed",
    "AC-001.3": "passed"
   },
   "failing": [],
   "filed": null,
-  "digest": "sha256:51e49780341fa4db7647ed87e414be2088744f5cc0ad78a9708bf09ff2f36372",
+  "digest": "sha256:8c5156ff8f6c4a7b1b2114c365673dc32b5c49d9485893f75a382cbc39af6fb1",
   "class": null,
   "attempts": 1,
   "read_only": false,
-  "image": "sha-3532df372ea9ccbcfb3de61bf4b21d85805fe50d",
-  "at": "2026-12-04T13:45:07Z"
+  "image": "sha-116b3fa72e315fbf5f662648301d9f1dab09d12d",
+  "at": "2026-12-25T18:05:39Z"
  },
  "promotion": {
   "staging": {
@@ -297,19 +296,19 @@
    "minutes": 180,
    "invocations": 60,
    "reruns": 6,
-   "cost": 15
+   "cost": 16.5
   },
   "used": {
-   "minutes": 14.3,
-   "invocations": 11,
+   "minutes": 13.4,
+   "invocations": 12,
    "reruns": 0,
-   "cost": 1.795
+   "cost": 1.7932
   },
   "limit": null,
   "phase": null,
   "point": null,
   "parts": {
-   "acme/svc:001-create-and-list-tasks-in-memory": {
+   "acme/svc:001-create-and-list-in-memory-tasks": {
     "T": 1,
     "C": 7
    }
@@ -318,7 +317,7 @@
  },
  "usage": {
   "sessions": [
-   "83be80e4-0842-41b4-8a94-ff71fe8a2085"
+   "18b1694e-effe-485a-88a6-d127a8bb1e62"
   ],
   "price_table": "2026-11-21",
   "incomplete": null,
@@ -326,10 +325,10 @@
    "calls": 3,
    "failed_calls": 0,
    "input": 6,
-   "output": 363,
-   "cache_read": 310556,
-   "cache_write": 1336,
-   "cost_usd": 0.0760752,
+   "output": 416,
+   "cache_read": 239878,
+   "cache_write": 1440,
+   "cost_usd": 0.0635196,
    "cost_complete": true,
    "models_without_price": []
   },
@@ -338,19 +337,19 @@
     "calls": 2,
     "failed_calls": 0,
     "input": 4,
-    "output": 227,
-    "cache_read": 206555,
-    "cache_write": 917,
-    "cost_usd": 0.050452
+    "output": 228,
+    "cache_read": 159424,
+    "cache_write": 954,
+    "cost_usd": 0.0412308
    },
    "land": {
     "calls": 1,
     "failed_calls": 0,
     "input": 2,
-    "output": 136,
-    "cache_read": 104001,
-    "cache_write": 419,
-    "cost_usd": 0.0256232
+    "output": 188,
+    "cache_read": 80454,
+    "cache_write": 486,
+    "cost_usd": 0.0222888
    }
   },
   "by_role": {
@@ -358,10 +357,10 @@
     "calls": 3,
     "failed_calls": 0,
     "input": 6,
-    "output": 363,
-    "cache_read": 310556,
-    "cache_write": 1336,
-    "cost_usd": 0.0760752
+    "output": 416,
+    "cache_read": 239878,
+    "cache_write": 1440,
+    "cost_usd": 0.0635196
    }
   },
   "by_model": {
@@ -369,10 +368,10 @@
     "calls": 3,
     "failed_calls": 0,
     "input": 6,
-    "output": 363,
-    "cache_read": 310556,
-    "cache_write": 1336,
-    "cost_usd": 0.0760752
+    "output": 416,
+    "cache_read": 239878,
+    "cache_write": 1440,
+    "cost_usd": 0.0635196
    }
   }
  }

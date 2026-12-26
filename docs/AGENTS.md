@@ -23,7 +23,7 @@ A consumer repo that installs any of these plugins is therefore devbox-aware out
 
 While a `/component:ship` run is unfinished, the shared plugin's `Stop` hook keeps the session going ([ADR-028](adr/028-unattended-delivery-without-branch-protection.md)). It looks for `<git dir>/cplat-ship.json` in shell first (the worktree's own git dir, so one worktree's run never blocks a session in another, [ADR-051](adr/051-run-state-is-per-worktree.md)), so sessions without a run never start Python. With a run it calls `cplat component ship gate`, which blocks the stop with the next step, and in the build phase the untraced criteria and the red `devbox run test-fast` output. It lets the session stop when the run is done, when the orchestrator escalated (`cplat component ship escalate '<reason>'`: a merge conflict after its re-plan (or the 4th re-plan of a build), a changed acceptance test, a security finding with no fix released or a bump that breaks a gate, a decision the spec does not answer, the user asked to stop), or after two stops without progress (recorded as the escalation). Who is held and when: the session that started or resumed the run (its owner) is held; any other session is not, and a run without an owner holds nobody and says so at each stop. Progress is a new commit on the feature branch or a phase change (for a `/system:ship` run also a repo's state change). After two stops of the owner without progress the run escalates as `no progress: 2 stops in phase <phase> without a new commit or phase change`, with the last message as an excerpt. The cause comes from a fixed rule: a matching escalation rule on the last message, else `code` when the evidence is red (untraced criteria, red tests, red required checks), else `decision`. See [ADR-070](adr/070-the-stop-hook-holds-only-the-owning-session-until-it-stops-progressing.md).
 
-**Unit sessions ([ADR-075](adr/075-an-unattended-ship-runs-one-session-per-unit-saved-at-checkpoints.md)).** `cplat headless` runs a ship or build as one `claude -p` session per unit (`plan`, `red-tests`, `task:<id>` (one session for all tasks of a plan of at most 2 tasks or of a chain: `task:<id>,<id>`), or `batch:<id>,<id>` for up to `--parallel N` (default 3) independent `parallel_safe` tasks whose one session runs their coders at once as build Phase 2's parallel batch, `verification`, `land`) and passes `--unit <unit>` to the command, which then reads `plugins/component/references/unit-mode.md` and does only that unit. The hook also runs when `CPLAT_UNIT` is set: it holds a unit session until the unit has its checkpoint, once per `HEAD`, and a second stop without a new commit is let through and counted as a stall. Two sessions in a row without a commit on one unit escalate the run as `no progress: unit <unit> after 2 sessions without a commit`. Before the first session a preflight checks the repo allowlist, the settings rules, the git identity, `gh` login and push access, and a failure prints `preflight failed: <category>: <detail>` and escalates with cause `environment`. The sessions get a run allowlist ([ADR-076](adr/076-an-unattended-run-gets-its-permissions-per-session-from-a-checked-run-allowlist.md)): the feature branch, `commit -s`, push without force and `gh pr create`. Budgets follow the plan size and verification gets one grace ([ADR-077](adr/077-budgets-scale-with-the-plan-and-verification-gets-one-grace.md)). Details and the categories: [unattended-delivery.md](unattended-delivery.md#unit-sessions-and-the-run-allowlist).
+**Unit sessions ([ADR-075](adr/075-an-unattended-ship-runs-one-session-per-unit-saved-at-checkpoints.md)).** `cplat headless` runs a ship or build as one `claude -p` session per unit (`plan`, `red-tests`, `task:<id>` (one session for all tasks of a plan of at most 2 tasks or of a chain: `task:<id>,<id>`), or `batch:<id>,<id>` for up to `--parallel N` (default 3) independent `parallel_safe` tasks whose one session runs their coders at once as build Phase 2's parallel batch, `verification`, `land`) and passes `--unit <unit>` to the command, which then reads `plugins/component/references/unit-mode.md` and does only that unit. The hook also runs when `CPLAT_UNIT` is set: it holds a unit session until the unit has its checkpoint, once per `HEAD`, and a second stop without a new commit is let through and counted as a stall. Two sessions in a row without a commit on one unit escalate the run as `no progress: unit <unit> after 2 sessions without a commit`. Before the first session a preflight checks the repo allowlist, the settings rules, the git identity, `gh` login and push access, and a failure prints `preflight failed: <category>: <detail>` and escalates with cause `environment`. The sessions get a run allowlist ([ADR-076](adr/076-an-unattended-run-gets-its-permissions-per-session-from-a-checked-run-allowlist.md)): the feature branch, `commit -s`, push without force and `gh pr create`. Budgets follow the plan size and verification gets one grace ([ADR-077](adr/077-budgets-scale-with-the-plan-and-verification-gets-one-grace.md)). Details and the categories: [unattended-delivery.md](run-gates.md#unit-sessions-and-the-run-allowlist).
 
 ---
 
@@ -190,7 +190,7 @@ Before the spec, a person can run `/component:explore <topic | #issue>` (`/syste
 | `release` | sonnet | Semver, CHANGELOG, release branch + PR |
 | `deployment` | sonnet | Dockerfile and GHCR CI (image only — manifests live in the system repo, ADR-017) |
 
-**Docs step.** After verification, `/component:build` reads `references/build-docs.md` in a repo whose shape declares `docs_writer` in `shapes.yml`. `cplat spec docs <id>` answers `needed` or `none` (the spec's `docs:` field, else its criteria); on `needed`, `cplat component build docs <id> --start` exports the OpenAPI document, the `docs-writer` (sonnet) writes only the README `docs:features` and `docs:usage` blocks and `docs/api.md`, `--check` refuses any other change (one retry, then `--restore`), and the reviewer in docs mode records `## Docs` in `verification.md` (ADR-163).
+**Docs step.** After verification, `/component:build` reads `references/build-docs.md` in a repo whose shape declares `docs_writer` in `shapes.yml`. `cplat spec docs <id>` answers `needed` or `none` (the spec's `docs:` field, else its criteria); on `needed`, `cplat component build docs <id> --start` exports the OpenAPI document, the `docs-writer` (sonnet) writes only the README `docs:features` and `docs:usage` blocks and `docs/api.md`, `--check` refuses any other change (one retry, then `--restore`), and the reviewer in docs mode records `## Docs` in `verification.md` (ADR-174).
 
 **UX design step.** Between approval and the architect, `/component:plan` asks `cplat spec ux <id>`: only in a repo whose shape declares `ux_designer` in `shapes.yml` (today `web-nextjs`), and only for a spec whose criteria or stories name something a user sees (or whose front matter says `ux: needed`), it runs `web:ux-designer` (opus) once. It writes `docs/specs/<id>/ux.md` (flows, screens, states, accessibility; `cplat spec check` validates it and its `spec_hash`), the architect plans from it, the coder brief carries its `UX` field and the reviewer lists a screen or state the build lacks as a deviation. Service and library repos never route the agent.
 
@@ -203,7 +203,7 @@ The spec formats (`spec.md`, `design.md`, `plan.md`, `verification.md`, test tag
 | Agent | Model | Job |
 |---|---|---|
 | `ux-designer` | opus | `ux.md` (flows, screens, states, accessibility) before the architect, for specs that change what a user sees; a decision every later agent reads |
-| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification (the docs step, ADR-163) |
+| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification (the docs step, ADR-174) |
 | `coder` | sonnet | App Router + strict TypeScript; sonnet is enough for pattern-driven UI/route work |
 | `tester` | sonnet | Vitest + Testing Library, Playwright when enabled |
 | `deployment` | sonnet | Standalone-output Dockerfile and CI (image only) |
@@ -214,7 +214,7 @@ The spec formats (`spec.md`, `design.md`, `plan.md`, `verification.md`, test tag
 
 | Agent | Model | Job |
 |---|---|---|
-| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification (the docs step, ADR-163) |
+| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification (the docs step, ADR-174) |
 | `coder` | sonnet | Spring Boot 4 / Java 21 implementation (a library: plain Java) |
 | `tester` | sonnet | JUnit 5 + Spring Boot Test, JaCoCo gate |
 | `deployment` | sonnet | Distroless Java image, JVM-aware probes |
@@ -225,7 +225,7 @@ The spec formats (`spec.md`, `design.md`, `plan.md`, `verification.md`, test tag
 
 | Agent | Model | Job |
 |---|---|---|
-| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification (the docs step, ADR-163) |
+| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification (the docs step, ADR-174) |
 | `coder` | sonnet | Idiomatic Go (chi, slog) |
 | `tester` | sonnet | stdlib `testing` + httptest, race detector |
 | `deployment` | sonnet | distroless/static image, ldflags version |
@@ -236,7 +236,7 @@ The spec formats (`spec.md`, `design.md`, `plan.md`, `verification.md`, test tag
 
 | Agent | Model | Job |
 |---|---|---|
-| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification (the docs step, ADR-163) |
+| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification (the docs step, ADR-174) |
 | `coder` | sonnet | Fastify + strict TypeScript, JSON-schema routes, Drizzle migrations |
 | `tester` | sonnet | Vitest through `app.inject`, Testcontainers PostgreSQL, `@smoke` tests |
 | `deployment` | sonnet | distroless Node image (production dependencies only) |
@@ -247,7 +247,7 @@ The spec formats (`spec.md`, `design.md`, `plan.md`, `verification.md`, test tag
 
 | Agent | Model | Job |
 |---|---|---|
-| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification (the docs step, ADR-163) |
+| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification (the docs step, ADR-174) |
 | `coder` | sonnet | ASP.NET Core minimal APIs, C# with nullable on, `[LoggerMessage]` logging, EF Core migrations |
 | `tester` | sonnet | xUnit v3 through `WebApplicationFactory`, Testcontainers PostgreSQL, smoke tests of category `smoke` |
 | `deployment` | sonnet | chiseled ASP.NET Core image, numeric non-root user |

@@ -124,11 +124,34 @@ upg_update() { # work
   local work=$1 gitops_repo="$1/upg-gitops" main_branch upd_branch
   main_branch=$(git -C "$gitops_repo" symbolic-ref --short HEAD) || { _upg_fail "no branch in $gitops_repo"; return 1; }
   [ -z "$(cd "$gitops_repo" && git status --porcelain)" ] || { _upg_fail "the gitops repo is not clean before the update"; return 1; }
-  if ! uv run "$_upg_root/scripts/cplat/cplat.py" platform update --repo "$gitops_repo" --skip-tasks > "$work/update.out" 2>&1; then
+  local cplat="$_upg_root/scripts/cplat/cplat.py" cluster="$work/upg-cluster" migrate=()
+  if [ -d "$gitops_repo/operators" ] || grep -qE '^(property_operators|resource_metrics):' "$gitops_repo/.copier-answers.yml"; then
+    # A 5.x system that installs its own operators takes 6.0 through the migration (spec 247, AC-247.7 to AC-247.9): the operators go to a
+    # cluster repo, the system pull request is the update. No cluster is reached, so the takeover is not proved: operators/root.yaml (the
+    # bootstrap the takeover would prove) is dropped once the operator pull request is merged, as a person would have bootstrapped it.
+    migrate=(--migrate --no-github --cluster-dir "$cluster")
+    _upg_run "cluster new upg-cluster" uv run "$cplat" cluster new upg-cluster --org upg --no-github --skip-tasks --dir "$work" || return 1
+    git -C "$cluster" config user.name e2e
+    git -C "$cluster" config user.email e2e@example.com
+    git -C "$cluster" branch -M main
+    if ! uv run "$cplat" platform update --repo "$gitops_repo" "${migrate[@]}" --skip-tasks > "$work/migrate-1.out" 2>&1; then
+      cat "$work/migrate-1.out" >&2; _upg_fail "platform update --migrate (the operator pull request) failed"; return 1
+    fi
+    _upg_run "merging cluster/migrate-upg into the cluster repo" git -C "$cluster" -c user.name=e2e -c user.email=e2e@example.com merge -q --no-edit cluster/migrate-upg || return 1
+    if [ -f "$gitops_repo/operators/root.yaml" ]; then
+      git -C "$gitops_repo" rm -q operators/root.yaml
+      _upg_commit "$gitops_repo" "bootstrap done (the takeover is not proved here)" || { _upg_fail "commit failed"; return 1; }
+    fi
+  fi
+  if ! uv run "$cplat" platform update --repo "$gitops_repo" ${migrate[@]+"${migrate[@]}"} --skip-tasks > "$work/update.out" 2>&1; then
     cat "$work/update.out" >&2; _upg_fail "cplat platform update failed"; return 1
   fi
   cat "$work/update.out"
   upd_branch=$(git -C "$gitops_repo" symbolic-ref --short HEAD)
+  # The migration to 6.0 opens its pull request and goes back to the branch it started on: take the branch of that pull request.
+  if [ ${#migrate[@]} -gt 0 ] && [ "$upd_branch" = "$main_branch" ] && git -C "$gitops_repo" show-ref -q --verify refs/heads/chore/platform-migrate-6; then
+    upd_branch=chore/platform-migrate-6
+  fi
   if [ "$upd_branch" = "$main_branch" ] && grep -q 'already up to date with platform .* nothing changed' "$work/update.out"; then
     # A candidate whose templates equal the previous release leaves nothing to update: no branch is made, the render stays the same.
     UPG_NOTHING_CHANGED=1

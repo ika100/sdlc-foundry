@@ -24,6 +24,7 @@ import settings
 import spec as specmod
 import triage
 import units
+import usage_headless
 from core import PlatformError, run
 
 CEILING = 200_000        # tokens booked for a call whose answer reports no usage: the bound of `--max-turns 8`
@@ -47,15 +48,18 @@ def ask(prompt: str, cwd: Path | str, tools: list[str] | None = None) -> tuple[s
     asked). PlatformError when it fails."""
     model, _ = settings.coordinator_model(Path(cwd), prompt, None)
     exe = os.environ.get("CPLAT_CLAUDE") or "claude"
-    cmd = [exe, "-p", prompt, "--output-format", "json", "--max-turns", MAX_TURNS, "--model", model,
+    cmd = [exe, "-p", prompt, "--output-format", "stream-json", "--verbose", "--max-turns", MAX_TURNS, "--model", model,
            "--allowedTools", *(tools if tools is not None else TOOLS)]
     p = run(cmd, cwd=cwd, check=False, timeout=TIMEOUT)
     if p.returncode != 0:
         raise PlatformError(f"claude exited {p.returncode}: {(p.stderr or '').strip()[-200:]}")
-    try:
-        doc = json.loads(p.stdout)
-    except ValueError:
-        raise PlatformError("claude answered no JSON") from None
+    usage_headless.record_stream(p.stdout or "")      # spec 262: the rate-limit event of the call is a reading
+    doc = _result_of(p.stdout or "")
+    if doc is None:
+        try:
+            doc = json.loads(p.stdout)
+        except ValueError:
+            raise PlatformError("claude answered no JSON") from None
     if not isinstance(doc, dict) or doc.get("is_error") or not isinstance(doc.get("result"), str):
         raise PlatformError("claude answered an error")
     usage = doc.get("usage")
@@ -65,6 +69,19 @@ def ask(prompt: str, cwd: Path | str, tools: list[str] | None = None) -> tuple[s
     cost = doc.get("total_cost_usd")
     cost_usd = float(cost) if isinstance(cost, (int, float)) and not isinstance(cost, bool) else None
     return doc["result"], tokens, cost_usd, model
+
+
+def _result_of(stdout: str) -> dict | None:
+    """The last line of a stream-json output that is a JSON object with `type == "result"`."""
+    for line in reversed(stdout.splitlines()):
+        if line.startswith("{"):
+            try:
+                doc = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(doc, dict) and doc.get("type") == "result":
+                return doc
+    return None
 
 
 def _answer(text: str) -> dict:

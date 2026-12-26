@@ -2,12 +2,14 @@
 
   cplat spec mutate <id> [--base REF] [--max N] [--budget SECONDS] [--write | --start | --copy] [--json]
 
-Report only, Python repos (service-python, library-python): every changed line of `src/**/*.py` since REF (default
+Report only, three shapes and their roots (SOURCES): service-python and library-python mutate `src/**/*.py`, platform
+`scripts/cplat/**/*.py` (spec 267); test files are never mutated. Every changed line of that root since REF (default
 origin/main) is a site for one mutation at a time (a comparison or boolean operator flipped, `not` dropped, a True/False or
 number changed, a returned value replaced by None). For each mutant the tests that name the spec's criteria run once
 (`devbox run test-fast -- <files> -x`); a failing run kills the mutant. The score and the surviving mutants are printed;
 `--write` puts them under `## Mutation check (report only)` in the spec's verification.md. The exit code is 0 whatever
-the score; only a broken setup (unknown spec, tests red before any mutation) exits 1. Files are always restored.
+the score; only a broken setup (unknown spec, tests red before any mutation) exits 1, except under `--write`, where a red baseline
+is written as `Setup error: <reason>.` and the exit code stays that of the secrets scan (spec 267). Files are always restored.
 
 `--write` is the last step before verification.md is committed, so it then runs the repo's `secrets-scan` recipe with
 verification.md included (`git add -N` when it is new): a credential-looking URL the reviewer wrote is found here, not at
@@ -42,7 +44,8 @@ from pathlib import Path
 import spec as specmod
 from core import PlatformError, repo_env
 
-SHAPES = ("service-python", "library-python")
+SOURCES = {"service-python": "src", "library-python": "src", "platform": "scripts/cplat"}
+SHAPES = tuple(SOURCES)
 MAX_MUTANTS = 20
 TIMEOUT = 120
 BUDGET = 90                          # seconds of wall clock for the whole check (#868)
@@ -65,16 +68,25 @@ class Mutant:
     killed: bool | None = None
 
 
-def changed_lines(root: Path, base: str) -> dict[str, set[int]]:
-    """`src/**/*.py` file → the line numbers added or changed since base."""
-    out = subprocess.run(["git", "diff", "-U0", f"{base}...HEAD", "--", "src"], cwd=root, text=True, capture_output=True,
+class SetupError(PlatformError):
+    """The tests are red before any mutation."""
+
+
+def _is_test_file(name: str) -> bool:
+    base = name.rsplit("/", 1)[-1]
+    return base == "conftest.py" or (base.endswith(".py") and (base.startswith("test_") or base.endswith("_test.py")))
+
+
+def changed_lines(root: Path, base: str, source: str = "src") -> dict[str, set[int]]:
+    """`<source>/**/*.py` file (no test files) → the line numbers added or changed since base."""
+    out = subprocess.run(["git", "diff", "-U0", f"{base}...HEAD", "--", source], cwd=root, text=True, capture_output=True,
                          check=False).stdout
     lines: dict[str, set[int]] = {}
     current = None
     for ln in out.splitlines():
         if ln.startswith("+++ "):
             path = ln[6:] if ln.startswith("+++ b/") else None
-            current = path if path and path.endswith(".py") else None
+            current = path if path and path.endswith(".py") and not _is_test_file(path) else None
         elif current and (m := re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", ln)):
             start, count = int(m.group(1)), int(m.group(2) or 1)
             lines.setdefault(current, set()).update(range(start, start + count))
@@ -137,13 +149,20 @@ def run_tests(root: Path, files: list[str], timeout: float = TIMEOUT) -> bool | 
     """True when the tests pass, False when they fail, None when they ran out of `timeout`."""
     try:
         p = subprocess.run(["devbox", "run", "test-fast", "--", *files, "-x", "-q", "-p", "no:cacheprovider"], cwd=root,
-                           capture_output=True, text=True, timeout=timeout, check=False, env=repo_env())
+                           capture_output=True, text=True, timeout=timeout, check=False,
+                           env=repo_env({"PYTHONDONTWRITEBYTECODE": "1"}))
     except subprocess.TimeoutExpired:
         return None
     return p.returncode == 0
 
 
-clock = time.monotonic                   # tests replace this
+def _drop_pyc(path: Path) -> None:
+    """The compiled copies of a mutated module, so no run imports a stale mutant or the original from bytecode."""
+    for pyc in (path.parent / "__pycache__").glob(f"{path.stem}.*.pyc"):
+        pyc.unlink(missing_ok=True)
+
+
+clock = time.monotonic                  # tests replace this
 
 
 def mutate(root: Path, spec_id: str, base: str = "origin/main", limit: int = MAX_MUTANTS, budget: float = BUDGET) -> dict:
@@ -151,10 +170,11 @@ def mutate(root: Path, spec_id: str, base: str = "origin/main", limit: int = MAX
     shape = specmod.spec_shape(spec, specmod.repo_shape(root))
     if shape not in SHAPES:
         return {"spec": spec.id, "status": "skipped", "reason": f"no mutation check for shape {shape or 'unknown'} yet"}
-    tests = sorted({f for fs in specmod.trace(root, spec, specmod.repo_test_globs(root, shape)).values() for f in fs})
+    tests = sorted({f for fs in specmod.trace(root, spec, specmod.repo_test_globs(root, shape)).values() for f in fs
+                    if _is_test_file(f) and not f.endswith("conftest.py")})
     if not tests:
         return {"spec": spec.id, "status": "skipped", "reason": "no test names a criterion of the spec"}
-    lines = changed_lines(root, base)
+    lines = changed_lines(root, base, SOURCES[shape])
     found = mutants(root, lines, limit)
     if not found:
         return {"spec": spec.id, "status": "skipped", "reason": "no changed source line to mutate"}
@@ -162,7 +182,7 @@ def mutate(root: Path, spec_id: str, base: str = "origin/main", limit: int = MAX
     deadline = start + budget
     baseline = run_tests(root, tests, timeout=max(min(TIMEOUT, budget), MIN_RUN))
     if baseline is False or (baseline is None and budget >= TIMEOUT):
-        raise PlatformError(f"the acceptance tests of {spec.id} fail before any mutation", hint="make `devbox run test-fast` green first")
+        raise SetupError(f"the acceptance tests of {spec.id} fail before any mutation", hint="make `devbox run test-fast` green first")
     for m in found if baseline else []:
         left = deadline - clock()
         if left < MIN_RUN:
@@ -171,10 +191,12 @@ def mutate(root: Path, spec_id: str, base: str = "origin/main", limit: int = MAX
         original = path.read_text()
         try:
             path.write_text(_splice(original, m.start, m.end, m.text))
+            _drop_pyc(path)
             timeout = min(TIMEOUT, left)
             passed = run_tests(root, tests, timeout=timeout)
         finally:
             path.write_text(original)
+            _drop_pyc(path)
         if passed is None and timeout < TIMEOUT:
             break                        # cut off by the budget, not hung: not tested
         m.killed = passed is not True    # a mutant that hangs the tests for the full TIMEOUT is caught
@@ -187,6 +209,8 @@ def mutate(root: Path, spec_id: str, base: str = "origin/main", limit: int = MAX
 
 
 def render(result: dict) -> str:
+    if result["status"] == "error":
+        return f"{HEADING}\n\nSetup error: {result['reason']}.\n"
     if result["status"] != "done":
         return f"{HEADING}\n\nSkipped: {result['reason']}.\n"
     tested = result.get("tested", result["mutants"])
@@ -344,7 +368,14 @@ def main(ns: argparse.Namespace, root: Path) -> int:
         result = mutate_copy(root, ns.id, ns.base, ns.max, ns.budget)
         print(json.dumps(result, indent=2) if ns.json else render(result), end="" if not ns.json else "\n")
         return 0
-    result = (collect(root, ns.id, ns.base, ns.budget) if ns.write else None) or mutate(root, ns.id, ns.base, ns.max, ns.budget)
+    result = collect(root, ns.id, ns.base, ns.budget) if ns.write else None
+    if result is None:
+        try:
+            result = mutate(root, ns.id, ns.base, ns.max, ns.budget)
+        except SetupError as e:
+            if not ns.write:
+                raise
+            result = {"spec": specmod.find(root, ns.id).id, "status": "error", "reason": str(e)}
     text = render(result)
     rc = 0
     if ns.write:

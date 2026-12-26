@@ -354,9 +354,28 @@ def defer(root: Path, red: str, files: list[str], task: str | None, reason: str)
             continue
         _refused(root, f, task, what)
         summary = diff_summary(old, new) if old is not None and new is not None else "no comparable content"
-        back = f"\n{f}: put back to its last accepted content" if old is not None and _put_back(root, f, old) else ""
-        out.append((f, False, f"{f}: refused — {what}{back}\n{escalate_hint(f, what, reason, summary)}"))
+        back = ""
+        if old is not None and new is not None:
+            if _committed(root, f, raw):
+                # #1566: a committed change put back would leave a staged revert for the next session to trip over
+                back = (f"\n{f}: NOT put back — the change is committed, so reverting it would stage a revert; "
+                        "the file stays as it is and test-diff keeps refusing it until it is approved")
+            elif _put_back(root, f, old):
+                back = f"\n{f}: put back to its last accepted content"
+        out.append((f, False, f"{f}: refused — {what}{back}\n{escalate_hint(f, what, reason, summary)}{refusal_fix(f)}"))
     return out
+
+
+def _committed(root: Path, f: str, raw: bytes | None) -> bool:
+    """`f` has the content of HEAD: the refused change is in a commit, not only in the work tree or the index."""
+    head = _git_bytes(root, "show", f"HEAD:{f}")
+    return head.returncode == 0 and head.stdout == raw
+
+
+def refusal_fix(f: str) -> str:
+    """#1566: the tail of the escalate line: the command, the file and the fix, so a refusal never stalls a unit."""
+    return (f" [command: cplat spec test-diff --defer {f}, a frozen acceptance test without approval; escalate now, "
+            f"the person records it with cplat spec test-diff --approve {f} --reason '<why>']")
 
 
 def _put_back(root: Path, f: str, old: str) -> bool:
