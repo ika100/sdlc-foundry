@@ -281,7 +281,8 @@ SLUG = "acme/shop-api"
 def test_a_ship_busy_hold_becomes_one_wait_record_when_it_ends_ac_270_9(waits):  # AC-270.9
     import dispatch_waits
     dispatch_waits.observe(SLUG, [hold("spec-008", "ship-busy", "spec-007.1")], T0)
-    dispatch_waits.observe(SLUG, [hold("spec-008", "ship-busy", "spec-007.1")], T0 + dt.timedelta(minutes=5))
+    for minutes in range(5, 60, 10):                                    # the dispatcher keeps looking: no gap of 15 minutes
+        dispatch_waits.observe(SLUG, [hold("spec-008", "ship-busy", "spec-007.1")], T0 + dt.timedelta(minutes=minutes))
     assert waits == []                                                   # still waiting: nothing written yet
     dispatch_waits.observe(SLUG, [], T0 + dt.timedelta(hours=1))
     [rec] = waits
@@ -298,7 +299,8 @@ def test_other_hold_reasons_are_not_waits_ac_270_9(waits):  # AC-270.9
 def test_a_changed_reason_closes_one_wait_and_opens_another_ac_270_9(waits):  # AC-270.9
     import dispatch_waits
     dispatch_waits.observe(SLUG, [hold("spec-008", "ship-busy", "spec-007.1")], T0)
-    dispatch_waits.observe(SLUG, [hold("spec-008", "overlaps", "spec-007.1: a.py")], T0 + dt.timedelta(minutes=10))
+    for minutes in (10, 20, 30):
+        dispatch_waits.observe(SLUG, [hold("spec-008", "overlaps", "spec-007.1: a.py")], T0 + dt.timedelta(minutes=minutes))
     dispatch_waits.observe(SLUG, [], T0 + dt.timedelta(minutes=40))
     assert [(w["reason"], secs(w)) for w in waits] == [("ship-busy", 600), ("overlaps", 1800)]
 
