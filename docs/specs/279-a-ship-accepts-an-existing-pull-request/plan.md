@@ -24,6 +24,7 @@ tasks:
     covers: [AC-279.4, AC-279.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: ship gitops use, prepare's covered case, the new checkout root, gitops pr validates and commits
     files: [scripts/cplat/ship.py, tests/cplat/test_ship_gitops_use_unit.py]
