@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Bootstrap a cluster: one human, once. Stores one Argo CD credential template for the org, applies the operators root,
-# waits for each operator's CRD, then applies the systems root. After that, systems and operators change only through
+# waits for each operator's CRD and Deployments, then applies the systems root. After that, systems and operators change only through
 # merged PRs to this repo. Re-running it changes nothing that is in sync.
 #
 #   KUBE_CONTEXT=<ctx> REPO_TOKEN=<token> devbox run bootstrap [<cluster>]
@@ -131,6 +131,22 @@ while read -r op crd kind; do
     fi
     sleep 3
   done
+  # #1687: the CRD appears before the operator's pods do. Until its Deployments (the admission webhook above all) are Available,
+  # the first sync of a custom resource is refused ("no endpoints available") and the next `cplat system wait` turns red.
+  ns=$(k -n argocd get application "operator-${op}" -o jsonpath='{.spec.destination.namespace}' 2>/dev/null || true)
+  if [ -n "$ns" ] && [ "$ns" != argocd ]; then
+    echo "Waiting for the Deployments of operator ${op} in ${ns}"
+    i=0
+    until k -n "$ns" wait --for=condition=Available deployment --all --timeout=10s >/dev/null 2>&1; do
+      i=$((i + 1))
+      if [ "$i" -ge "$tries" ]; then
+        echo "ERROR: the Deployments of operator ${op} in ${ns} were not Available within 10 minutes." >&2
+        echo "  fix: inspect the pods: kubectl --context ${ctx} -n ${ns} get pods,events" >&2
+        exit 1
+      fi
+      sleep 3
+    done
+  fi
 done <<< "$crds"
 
 echo "Applying the systems"
