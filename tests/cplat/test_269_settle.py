@@ -65,7 +65,7 @@ def test_approving_a_criterion_change_adds_the_changed_specs_changelog_line_ac_2
     criterion_world(world)
     rc, out, err = world.cplat("corrections", "approve", SPEC, "C1")
     assert rc == 0 and out.splitlines() == ["C1: approved"], out + err
-    assert re.search(APPROVED_LINE.pattern.format(follows=NEWER_SPEC, built=SPEC), changelog(world, OTHER_SPEC))
+    assert re.search(APPROVED_LINE.pattern.replace("{follows}", NEWER_SPEC).replace("{built}", SPEC), changelog(world, OTHER_SPEC))
     assert "correction C1 approved by the user" in changelog(world)
     base = git(world.root, "merge-base", "HEAD", "origin/main")
     assert spec_approved.criteria_changes(world.root, base) == []          # the PR gate passes it

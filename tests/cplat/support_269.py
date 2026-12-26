@@ -33,6 +33,9 @@ def other_spec_text(number: int, status: str = "approved", extra: str = "") -> s
 def main_moves(world, files: dict[str, str], msg="a change on main", *, delete=(), rename=()):
     """A commit on `main` (pushed), then back on the feature branch with `main` merged in (fast-forward)."""
     r = world.root
+    edited = {name: (r / name).read_text() for name in git(r, "diff", "--name-only").split()}      # an uncommitted test change stays
+    if edited:
+        git(r, "checkout", "-q", "--", *edited)
     git(r, "checkout", "-q", "main")
     for old, new in rename:
         (r / new).parent.mkdir(parents=True, exist_ok=True)
@@ -48,6 +51,8 @@ def main_moves(world, files: dict[str, str], msg="a change on main", *, delete=(
     git(r, "checkout", "-q", BRANCH)
     git(r, "merge", "-q", "--no-edit", "main")
     git(r, "push", "-q", "origin", BRANCH)
+    for name, text in edited.items():
+        (r / name).write_text(text)
 
 
 def add_main_specs(world, *numbers: int, replaces: bool = False):
