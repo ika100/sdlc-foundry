@@ -80,7 +80,7 @@ def test_plan_without_a_file_prints_the_marked_defaults_and_the_unset_budget_wit
     doc = r.json()
     pol = doc["policy"]
     assert pol["file"] is None
-    assert pol["values"] == {"slots": 1, "budget": {"mode": "cost", "usd_per_day": None, "usd_per_month": None,  # replaced by AC-210.1
+    assert pol["values"] == {"slots": 1, "ship_slots": 1, "budget": {"mode": "cost", "usd_per_day": None, "usd_per_month": None,  # replaced by AC-210.1
                                                     "tokens_per_day": None, "per_unit": {}, "plan": None}, "sources": ["issues"],
                              "ready": {"labels": [], "exclude_labels": []}, "priority": ["label:p0", "label:bug", "label:p1", "spec-order", "oldest"],
                              "gates": {"approve_specs": "human", "merge": "green-ci"}, "serialize": ["merge"],
