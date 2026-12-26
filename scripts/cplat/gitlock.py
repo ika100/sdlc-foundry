@@ -1,7 +1,9 @@
 """A stale git `index.lock` (#1155, #1425): an empty lock that a killed git left behind stops every later git call in its
 worktree with "Unable to create '…/index.lock': File exists" until a person deletes it. `core.run` asks `stale_lock` after a
 failed git call and, for a lock that is empty, older than STALE_LOCK_SECONDS and open in no process, removes it and runs the
-call once more. A non-empty, young or held lock is never touched: it may belong to a git process that is still writing."""
+call once more. A non-empty, young or held lock is never touched: it may belong to a git process that is still writing.
+A lock in the shared git dir (a ref or `packed-refs`, held by another unit's git, spec 270) is not removed but waited out:
+`shared_lock` names it and `core.run` tries again for up to SHARED_LOCK_MAX_WAIT seconds."""
 from __future__ import annotations
 
 import os
@@ -14,6 +16,9 @@ from pathlib import Path
 
 STALE_LOCK_SECONDS = 60.0
 _LOCK_PATH = re.compile(r"Unable to create '([^']*index\.lock)'")
+SHARED_LOCK_MAX_WAIT = 30.0
+_ANY_LOCK = re.compile(r"Unable to create '([^']*\.lock)'")
+_REF_LOCK = re.compile(r"cannot lock ref '([^']*)'")
 
 
 def _git_running() -> bool:
@@ -71,6 +76,35 @@ def git_dir(cwd: Path | str) -> Path | None:
     except (OSError, subprocess.SubprocessError):
         return None
     return Path(p.stdout.strip()) if p.returncode == 0 and p.stdout.strip() else None
+
+
+def _is_common_dir(own: Path, cwd: Path | str) -> bool:
+    """True when `own` is also the shared git dir (the main worktree): its refs are shared, so no lock there is private."""
+    try:
+        p = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=cwd, capture_output=True,
+                           text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return p.returncode == 0 and os.path.realpath(p.stdout.strip()) == os.path.realpath(own)
+
+
+def shared_lock(said: str, cwd: Path | str | None = None) -> str | None:
+    """The ref or lock path of a lock in the SHARED git dir (a ref, `packed-refs.lock`) that a failed git call names, or None.
+    A lock inside the worktree's own git dir and an `index.lock` are not shared: the #1155/#1605 handling owns them."""
+    text = said or ""
+    m = _ANY_LOCK.search(text)
+    if m:
+        lock = Path(m.group(1))
+        if lock.name == "index.lock":
+            return None
+        if not lock.is_absolute():
+            lock = Path(cwd or ".") / lock
+        own = git_dir(cwd or ".")
+        if own is not None and not _is_common_dir(own, cwd or ".") and Path(os.path.realpath(lock)).is_relative_to(os.path.realpath(own)):
+            return None
+        return str(lock)
+    r = _REF_LOCK.search(text)
+    return r.group(1) if r else None
 
 
 def git_active_in(cwd: Path | str) -> bool:
