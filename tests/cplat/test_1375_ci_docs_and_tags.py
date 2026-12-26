@@ -107,7 +107,7 @@ def test_the_tag_job_needs_only_main_ci_which_runs_only_on_the_tag(template):
 @pytest.mark.parametrize("template", SERVICES)
 def test_main_still_runs_every_gate_before_the_image_is_tagged(template):
     js = jobs(template)
-    assert sorted(needs(js["docker-publish"])) == sorted(["quality", "test", "security", "ci-extra", "docker"])
+    assert sorted(needs(js["docker-publish"])) == sorted(["quality", "test", "security", "ci-extra", "docker", "reuse"])
     assert needs(js["pin-dev"]) == ["docker-publish"]
 
 

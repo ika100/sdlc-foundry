@@ -669,10 +669,92 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           docker buildx imagetools create -t "${IMAGE}:${version}" -t "${IMAGE}:${version%.*}" -t "${IMAGE}:${version%%.*}" "${IMAGE}@${DIGEST}"
 
+  publish-reused:
+    name: publish-reused (publish the PR's image and pin dev)
+    # Spec 255 (AC-255.13): on the reused path one job publishes the manifest and then asks for the dev pin. It waits for
+    # `reuse` only: that job checked that the PR's run passed every gate on the same tree. A failed step stops the ones after it.
+    if: needs.reuse.outputs.reuse == 'true'
+    needs: reuse
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the accepted vulnerabilities (.trivyignore.yaml)
+        # spec 232: an entry without a reason, expired, or more than 30 days ahead fails the build
+        run: bash scripts/accepted-cves.sh
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create the multi-arch manifest from the PR's digests
+        env:
+          DIGESTS: ${{ needs.reuse.outputs.digests }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/$(tr '[:upper:]' '[:lower:]' <<< "$GITHUB_REPOSITORY")"
+          sources=()
+          while read -r arch digest; do
+            if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::the recorded $arch digest is not a sha256 digest: '$digest'"
+              exit 1
+            fi
+            sources+=("$image@$digest")
+          done < <(jq -r 'to_entries[] | "\(.key) \(.value)"' <<< "$DIGESTS")
+          if [ -z "${sources[*]-}" ]; then   # `-`: an empty list is no unbound variable in older bash
+            echo "::error::the image record names no digest"
+            exit 1
+          fi
+          # the same tags as docker-publish: the full sha (the pin format, spec 078), the short one and latest
+          short="$(cut -c1-7 <<< "$GITHUB_SHA")"
+          docker buildx imagetools create -t "$image:sha-$GITHUB_SHA" -t "$image:sha-$short" -t "$image:latest" "${sources[@]}"
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: vars.PLATFORM_APP_ID != ''
+      - name: GitHub App token (pin-dev, spec 242)
+        id: app
+        if: vars.PLATFORM_APP_ID != '' && hashFiles('.platform-app.yml') != ''
+        env:
+          PLATFORM_APP_ID: ${{ vars.PLATFORM_APP_ID }}
+          PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+        run: bash scripts/app-token.sh pin-dev
+      - name: Dispatch pin-dev to the system repo
+        env:
+          GH_TOKEN: ${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.GITOPS_TOKEN }}
+          SERVICE: ${{ github.event.repository.name }}
+        run: |
+          if [ ! -f .platform-app.yml ]; then
+            echo "::notice::no .platform-app.yml: dev is not pinned automatically (link the repo to its system repo with /shared:new-service --app, spec 062)"
+            exit 0
+          fi
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::GITOPS_TOKEN is not set, so dev is not pinned automatically. Create a fine-grained token with Contents read and write on the system repo, then: gh secret set GITOPS_TOKEN -R $GITHUB_REPOSITORY (spec 062)"
+            exit 0
+          fi
+          tag="sha-${GITHUB_SHA}"   # spec 078: the full sha is the pin format
+          sed -n 's/^ *- *\([^ #]*\).*/\1/p' .platform-app.yml | while read -r app; do
+            rc=0
+            out=$(gh api "repos/$app/dispatches" -f event_type=pin-dev -f "client_payload[service]=$SERVICE" -f "client_payload[tag]=$tag" 2>&1) || rc=$?
+            if [ "$rc" -ne 0 ]; then
+              echo "$out"
+              case "$out" in
+                *"HTTP 401"*) echo "::error::GITOPS_TOKEN was rejected by GitHub (expired or invalid): renew it with gh secret set GITOPS_TOKEN -R $GITHUB_REPOSITORY" ;;
+              esac
+              exit "$rc"
+            fi
+            echo "asked $app to pin dev to $SERVICE:$tag"
+          done
+
   docker-publish:
     name: docker (publish multi-arch manifest)
-    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [quality, test, security, ci-extra, docker]
+    # on the reused path `publish-reused` publishes instead, so this job and pin-dev are skipped (spec 255, AC-255.13)
+    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.reuse.outputs.reuse != 'true'
+    needs: [quality, test, security, ci-extra, docker, reuse]
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read

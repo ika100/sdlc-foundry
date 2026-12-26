@@ -497,3 +497,32 @@ def test_a_root_app_with_a_comparison_error_marks_the_systems_cluster_987(w):  #
     rc, out, err, _ = w.wait("--env", "dev", context=False)
     assert "not the cluster of" not in err and rc == 0, (out, err)
     assert "shop-root" in w.argo.refreshed
+
+
+# ---------------- #1706: a database Cluster recovering from a backup is Degraded for a moment ----------------
+
+def _recovering(w, kind="Cluster", group="postgresql.cnpg.io"):
+    st = app(w.head, health="Degraded")
+    st["resources"] = [{"kind": kind, "group": group, "name": "shop-postgres-g1", "namespace": "shop-dev",
+                        "health": {"status": "Degraded"}}]
+    return {"todo-api-dev": app(w.head, images=[w.image]), "addon-postgres-dev": st}
+
+
+def test_a_recovering_database_cluster_that_turns_healthy_is_not_red_1706(w):  # #1706
+    w.argo.polls = [_recovering(w), _recovering(w), w.ready()]
+    rc, out, _, _ = w.wait("--env", "dev", "--timeout", "600")
+    assert rc == 0 and not any(ln.startswith("RED:") for ln in out)
+
+
+def test_a_database_cluster_degraded_for_the_grace_is_red_1706(w):  # #1706
+    import envwait
+    w.argo.polls = [_recovering(w)]
+    rc, out, _, _ = w.wait("--env", "dev", "--timeout", "3600", "--interval", "10")
+    assert rc == 1 and envwait.DEGRADED_GRACE <= w.t["slept"] < 3600
+    assert "health Degraded" in block(out, "RED:")[0]
+
+
+def test_another_degraded_resource_is_red_at_once_1706(w):  # #1706
+    w.argo.polls = [_recovering(w, kind="Deployment", group="apps")]
+    rc, out, _, _ = w.wait("--env", "dev", "--timeout", "600")
+    assert rc == 1 and w.t["slept"] == 0

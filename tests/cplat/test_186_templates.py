@@ -60,7 +60,7 @@ def test_the_docker_job_waits_for_no_gate_and_stays_a_required_check_ac_186_6(te
 def test_the_manifest_and_tags_wait_for_every_gate_ac_186_7(template):  # AC-186.7
     jobs = workflow(template)["jobs"]
     publish = jobs["docker-publish"]
-    assert sorted(needs(publish)) == sorted([*GATES, "docker"])             # the image scan is a step of `docker`
+    assert sorted(gate_needs(publish)) == sorted([*GATES, "docker"])        # the image scan is a step of `docker`
     cond = publish["if"]
     assert "github.event_name == 'push'" in cond and "github.ref == 'refs/heads/main'" in cond
     assert not re.search(r"always\(\)|!cancelled\(\)|failure\(\)", cond)       # a red or cancelled gate skips the publish
@@ -74,7 +74,7 @@ def test_pin_dev_runs_only_after_the_publish_and_the_release_image_is_untouched_
     assert needs(jobs["pin-dev"]) == ["docker-publish"]
     assert not re.search(r"always\(\)|!cancelled\(\)|failure\(\)", str(jobs["pin-dev"].get("if")))
     assert needs(jobs["release-image"]) == ["main-ci"]       # #1375: main's green ci run of the tagged commit passed the gates
-    assert sorted(needs(jobs["docker-publish"])) == sorted([*GATES, "docker"])     # nothing is tagged before every gate has passed
+    assert sorted(gate_needs(jobs["docker-publish"])) == sorted([*GATES, "docker"])     # nothing is tagged before every gate has passed
 
 
 # ---------------- AC-186.8: Argo CD polls git every 30 seconds ----------------
