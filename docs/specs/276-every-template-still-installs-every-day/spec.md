@@ -1,0 +1,69 @@
+---
+spec_id: 276-every-template-still-installs-every-day
+title: Every template still installs, checked every day
+status: approved
+priority: P1
+shape: platform
+---
+
+# 276 — Every template still installs, checked every day
+
+## Problem
+
+A new repo installs its tools with `devbox install`. The templates pin a tool's version, but not the package source commit it comes from, and ship no `devbox.lock`, so devbox decides at creation time. A change upstream can therefore break a released platform with no change on our side.
+
+- **2026-12-25 (#1703):** devbox moved `pip-audit@2.10.1` to a source commit where it does not build. From then on no new Python service or library could be created, on 6.0.1 and on older releases.
+- **Nobody was told.** Main and all nightly runs were green. Journey 53 found it by chance on the same day.
+- **It can happen again.** The 12 templates list 22 tools; 8 of them float (`@latest`). No scheduled run installs a freshly rendered template.
+
+## Stories
+
+As a user of the platform, I want a repo I create today to install the tools the release was tested with, so that an upstream change cannot stop me.
+
+As the maintainer, I want to hear within a day when a template no longer installs from fresh sources, so that I fix it before the next release or tool update needs it.
+
+**Repos:** sdlc-foundry.
+
+## Acceptance criteria
+
+The daily check.
+
+- **AC-276.1** Given every shape in `shapes.yml` that has a template, when the scheduled workflow runs once a day, then it renders each template with its defaults, removes `devbox.lock`, and runs `devbox install` and one command of each tool the template pins, on Linux, one job per template, without a cache of earlier installs.
+- **AC-276.2** Given a template that does not install, when its job ends, then the job is red and names the template, the package and the last error lines; the other templates' jobs still finish.
+- **AC-276.3** Given a red job, when the run ends, then exactly one open issue per package exists (labels `bug`, `triage`, `auto-filed`), listing the templates it breaks; a later red run comments on that issue at most once a day, and the first green run comments that it installs again. A download that fails is tried twice more before the job is red.
+- **AC-276.4** Given a new template in `shapes.yml`, when the workflow runs, then the template is checked with no change to the workflow.
+
+The locked tools.
+
+- **AC-276.5** Given a release, when a repo is created from any template with its default answers, then it contains a `devbox.lock` that names the source commit of every package in its `devbox.json`, and `devbox install` uses these commits on macOS (arm64) and Linux (x86_64 and arm64).
+- **AC-276.6** Given an answer that changes a package (for example another Python version), when the repo is created, then only that package is resolved live and every other package keeps its locked commit.
+- **AC-276.7** Given the weekly pin update, when it moves a tool or refreshes a floating one, then it updates the template's lock in the same pull request, and the pull request's CI installs every changed template from the new lock.
+- **AC-276.8** Given an existing repo, when it runs `/platform:update`, then its own `devbox.lock` is refreshed as today and never replaced by the template's file (guard).
+
+## Non-goals
+
+- Existing repos: their committed `devbox.lock` already protects them.
+- Installing on macOS in the daily check; the lock covers macOS.
+- Dependencies of the generated code (`uv.lock`, `pnpm-lock.yaml`, Maven); Dependabot handles them.
+- Replacing devbox.
+
+## Assumptions
+
+- **A1** Once a day, at night (other option: weekly, cheaper, but a break can last a week; affects AC-276.1).
+- **A2** The issue is filed as `triage`, so a person decides about it (other option: straight to the dispatcher as P1; affects AC-276.3).
+- **A3** Each template holds its own lock file next to `devbox.json` (other option: one shared list that the render turns into locks; affects AC-276.5, AC-276.7).
+
+## Risks
+
+- A locked tool gets old and may carry a known vulnerability. The weekly update (AC-276.7) and the daily check without a lock (AC-276.1) keep it moving.
+- Rendering with a lock must not make creation slower; journey records already measure the create step.
+
+## Open questions
+
+- ~~Should the templates ship locked tools (AC-276.5 to AC-276.7), or is the daily check enough?~~ Decided by the user (2026-12-26): both parts.
+
+## Changelog
+
+- 2026-12-26 draft, after journey 53 (#1703)
+- 2026-12-26 approved by the user, both parts
+- 2026-12-26 approved
