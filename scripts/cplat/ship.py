@@ -2311,7 +2311,7 @@ def _smoke_finish(repo: Path, st: dict, result: smoke.SmokeResult, lines: list[s
         row = result.row()
         _smoke_state(repo, st, result, row, None)
         save_state(repo, st)
-        reason = f"smoke red in dev: environment ({result.base_url})"
+        reason = f"smoke red in dev: environment ({result.base_url})" + (f"; {result.reason}" if result.reason else "")
         skipped = staging_deploy.skip(repo, st, "dev smoke red", [])
         save_state(repo, st)
         escalate(repo, reason, "environment", report=lines)
