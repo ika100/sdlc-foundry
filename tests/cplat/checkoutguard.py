@@ -2,12 +2,12 @@
 
 On CI a test shard once ran a PR's tests against main's files: something moved the real checkout mid-run. The guard records
 the checkout's HEAD (commit and branch) when the session starts and fails the test after which it differs, naming it. The
-HEAD check reads git's files (no process) and runs after every test. The tree check (`git status --porcelain`, hashed) costs
+HEAD check reads git's files (no process) and runs after every test. The tree check (`git status --porcelain`) costs
 a git process per test, so it runs only on CI (CI or GITHUB_ACTIONS set) or with CPLAT_CHECKOUT_GUARD=full; =off turns
-both off. Under xdist a test of another worker may be the one that moved the checkout: the message says so."""
+both off. Under xdist a test of another worker may be the one that moved the checkout: the message says so, and it names the files
+that differ (#1641), which lead to the test that writes them."""
 from __future__ import annotations
 
-import hashlib
 import os
 import subprocess
 from pathlib import Path
@@ -61,11 +61,17 @@ def head(root: Path = ROOT) -> tuple[str, str] | None:
 
 
 def tree(root: Path = ROOT) -> str:
-    """A hash of `git status --porcelain` in `root` (tracked changes and untracked files)."""
+    """`git status --porcelain` in `root`: tracked changes and untracked files, one per line."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k.startswith("GIT_CONFIG_")}
-    out = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=root, env=env,
-                         capture_output=True, check=False).stdout
-    return hashlib.sha256(out).hexdigest()
+    return subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=root, env=env,
+                          capture_output=True, text=True, errors="replace", check=False).stdout
+
+
+def changed(before: str, after: str, most: int = 10) -> str:
+    """The status lines that appeared or went away between two `tree()` results, at most `most` of them."""
+    old, new = before.splitlines(), after.splitlines()
+    lines = [f"new: {x.strip()}" for x in new if x not in old] + [f"gone: {x.strip()}" for x in old if x not in new]
+    return "; ".join(lines[:most]) + (f"; and {len(lines) - most} more" if len(lines) > most else "")
 
 
 def mode() -> str:
@@ -109,6 +115,6 @@ def checkout_unchanged(request, _checkout_at_start):
         pytest.fail(f"#1395: {where}: HEAD was {_describe(was)}, is now {_describe(now)}. Tests run git in a temporary"
                     " repository, never in the checkout.", pytrace=False)
     if seen["mode"] == "full" and (now_tree := tree()) != seen["tree"]:
-        seen["tree"] = now_tree
-        pytest.fail(f"#1395: {where}: `git status --porcelain` differs from before the test. Tests write and run git in a"
-                    " temporary directory, never in the checkout.", pytrace=False)
+        was_tree, seen["tree"] = seen["tree"], now_tree
+        pytest.fail(f"#1395: {where}: `git status --porcelain` differs from before the test ({changed(was_tree, now_tree)})."
+                    " Tests write and run git in a temporary directory, never in the checkout.", pytrace=False)

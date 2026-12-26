@@ -294,6 +294,14 @@ def claude_cmd(prompt: str, model: str | None, plugin_dirs: list[str] | None = N
     return cmd
 
 
+def gitops_edit_dirs(repo: Path) -> list[str]:
+    """The folder of this clone's gitops checkouts (spec 279), made now so that the session may `cd` into it."""
+    import gitops_cover
+    root = gitops_cover.gitops_root(repo)
+    root.mkdir(parents=True, exist_ok=True)
+    return [str(root)]
+
+
 def spec_ids(repo: Path, refs: list[str]) -> list[str]:
     import spec as specmod
     out = []
@@ -594,7 +602,12 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
             extra, not_allowed = envprefix.commands(repo, ids)
             allow += [f"Bash({c})" for c in extra]
     rules = repo_rules(repo)
-    cmd = claude_cmd(prompt, model, dirs, allow, deny, system_clones(repo, ids) if command == "/system:ship" else None, rules, repo)
+    gitops_dirs = gitops_edit_dirs(repo) if command == "/component:ship" else []
+    if gitops_dirs:      # spec 279: the session edits the gitops checkout; `cplat` validates and commits it
+        rules = {k: list(v) for k, v in rules.items()}
+        rules.setdefault("allow", []).extend(f"{tool}(/{d}/**)" for d in gitops_dirs for tool in ("Edit", "Write"))
+    session_dirs = system_clones(repo, ids) if command == "/system:ship" else gitops_dirs or None
+    cmd = claude_cmd(prompt, model, dirs, allow, deny, session_dirs, rules, repo)
     if ns.dry_run:
         print(shlex.join(cmd))
         if allow is not None:
@@ -624,7 +637,7 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
             print(allowlist_block(allow, deny or [], not_allowed), flush=True)
             targets = plan_targets(repo, ids) if command == "/system:ship" else None
             run_ctx = preflight.RunContext(allow=allow, deny=deny or [], plugin_dirs=dirs, model=model, run_id=rid,
-                                           add_dirs=system_clones(repo, ids) if command == "/system:ship" else [])
+                                           add_dirs=session_dirs or [])
             failure = preflight.check(repo, command, ids, targets, deny=deny, run=run_ctx)
             if failure:
                 print(failure.line(), flush=True)
@@ -644,7 +657,7 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
                             announced.add(c)
                             print(f"run allowlist: added {c}", flush=True)
                     session_env.update(preflight.env(allow))      # the session's CPLAT_RUN_ALLOWLIST names the added command too
-                return claude_cmd(p, model, dirs, allow, deny, rules=rules, repo=repo)
+                return claude_cmd(p, model, dirs, allow, deny, session_dirs, rules, repo)
 
             return supervisor.drive(repo, command, ids, prompt, make_cmd,
                                     session_env, rid, ns, log, state)
