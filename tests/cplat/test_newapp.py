@@ -249,3 +249,24 @@ def test_the_next_steps_start_the_local_cluster_from_the_cluster_repo(tmp_path, 
     assert fakes.clusters == [("acme", "acme-cluster", ["external-secrets", "lgtm"], {"shop": "acme/shop-gitops"})]
     assert "cd shop-gitops && devbox run cluster-up" not in out
     assert out.index("review and merge the pull request in acme/shop-gitops") < out.index("cd acme-cluster && devbox run cluster-up")
+
+
+def test_the_cluster_repos_warning_next_step_and_undo_reach_the_report(tmp_path, monkeypatch, capsys):
+    """#1686: a failed protection of the cluster repo is shown, with its next step, and its undo lines are listed."""
+    fakes = Fakes(monkeypatch)
+
+    def create(*a, **k):
+        r = core.Report(title="cluster")
+        r.did += ["created", "WARNING: could not protect main (HTTP 403)"]
+        r.next_steps.append("protect main by hand when your plan allows it: gh api x")
+        r.data["extra_steps"] = list(r.next_steps)
+        r.undo += ["gh repo delete acme/acme-cluster --yes", "rm -rf acme-cluster"]
+        return r
+
+    monkeypatch.setattr(newapp.clusterrepo, "create", create)
+    assert newapp.main(run_args(tmp_path)) == 0
+    out = capsys.readouterr().out
+    assert fakes.created
+    assert "WARNING: could not protect main (HTTP 403)" in out
+    assert "protect main by hand when your plan allows it: gh api x" in out
+    assert "gh repo delete acme/acme-cluster --yes" in out and "rm -rf acme-cluster" in out

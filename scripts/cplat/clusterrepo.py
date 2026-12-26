@@ -145,8 +145,10 @@ def create(org: str, name: str, operators: list[str], systems: dict[str, str], p
     for flag, on in (("--public", not private), ("--no-github", no_github), ("--skip-tasks", skip_tasks)):
         if on:
             argv.append(flag)
-    r = newsvc.execute(newsvc.resolve(argv))
+    req = newsvc.resolve(argv)
+    r = newsvc.execute(req)
     r.title = f"New cluster repo: {org}/{name}"
+    r.data["extra_steps"] = r.next_steps[len(newsvc._next_steps(req)):]   # what only this run needs (e.g. protect main by hand)
     return r
 
 
