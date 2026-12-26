@@ -51,6 +51,7 @@ In these criteria, a PR **covers** a gitops task when all of this holds: it is i
 - **A7** When a passed-on PR does not cover a task, the ship goes on with its own branch and prints one line with the reason (other option: stop and escalate; affects AC-279.4, AC-279.7).
 - **A8** `cplat` commits in the gitops checkout, so the session gets no new git permission; it may only edit files in the checkout the run itself made (decided by the user 2026-12-26; other option: allow git commands for that checkout; affects AC-279.6).
 - **A9** One PR may cover several gitops tasks and is merged once, at the first of them (other option: one PR per task; affects AC-279.1, AC-279.3).
+- Decided by the user (2026-12-26, stop of spec-279.1): no progress: ci: 2 equivalent failures in a row without fewer failing checks; last: e2e backups (render → build → k3d → Gateway)|unknown|Downloaded pydantic-core Downloaded pygments Prepared 20 packages in Installed 21 packages in + annotated-types==0.8.0 + colorama==0.4.6 + copier== Answer: "The red e2e backups job was the runner's network: GitHub answered 503 while k3d was downloaded, twice. The rerun is green on the same commit. The change is fine: land the open pull request #1726, bringing it up to date with main first if needed."
 
 ## Notes for the architect
 
@@ -71,3 +72,4 @@ In these criteria, a PR **covers** a gitops task when all of this holds: it is i
 - 2026-12-26 approved
 - 2026-12-26 building
 - 2026-12-26 done
+- 2026-12-26 answer to the stop of spec-279.1 approved by the user: "The red e2e backups job was the runner's network: GitHub answered 503 while k3d was downloaded, twice. The rerun is green on the same commit. The change is fine: land the open pull request #1726, bringing it up to date with main first if needed."
