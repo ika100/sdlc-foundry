@@ -53,10 +53,11 @@ def _git(repo: Path, *args: str) -> tuple[int, str]:
 # ---------------- the feature head and the committed tree ----------------
 
 def feature_head(repo: Path, spec_id: str) -> str:
-    """`B`: refs/heads/feature/<spec id> when it exists, else HEAD (a full sha)."""
-    code, out = _git(repo, "rev-parse", "--verify", "-q", f"refs/heads/feature/{spec_id}")
-    if code == 0 and out:
-        return out
+    """`B`: refs/heads/feature/<spec id> when it exists, else the remote feature branch (#1707), else HEAD (a full sha)."""
+    for ref in (f"refs/heads/feature/{spec_id}", f"refs/remotes/origin/feature/{spec_id}"):
+        code, out = _git(repo, "rev-parse", "--verify", "-q", ref)
+        if code == 0 and out:
+            return out
     return _git(repo, "rev-parse", "HEAD")[1]
 
 
@@ -302,6 +303,9 @@ def _evaluate(repo: Path, command: str, spec_id: str, unit: str) -> tuple[str | 
             return None, f"plan.md does not check: {errs[0]}"
         return head, ""
     if unit == "red-tests":
+        st = _ship_state(repo) if command == "ship" else None
+        if st and st.get("phase") == "done" and st.get("merge_sha"):
+            return head, ""  # the PR is merged: the reviewed tests are part of it (#1707)
         if not _trace_ok(repo, spec_id):
             return None, f"`cplat spec trace {spec_id}` reports criteria without a test"
         if not _acceptance_commit(repo, head):

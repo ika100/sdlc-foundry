@@ -1,0 +1,1 @@
+- A merged ship no longer stays open at `red-tests` when the local feature branch is gone: the unit check falls back to the remote feature branch and counts the unit done once the PR is merged (#1707).
