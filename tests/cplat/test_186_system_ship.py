@@ -44,7 +44,7 @@ def spawned(monkeypatch):
     """Every start of a repo session, with the answer it was given."""
     seen = []
 
-    def fake(clone, spec_id, gitops, parent_run, starts=1, answer=None):
+    def fake(clone, spec_id, gitops, parent_run, starts=1, answer=None, context=None):
         seen.append({"clone": str(clone), "spec": spec_id, "gitops": str(gitops), "run": parent_run, "starts": starts, "answer": answer})
         return {"pid": 5000 + len(seen), "log": f"{clone}/session.log", "started": "2026-11-12T10:00:00", "starts": starts}
     monkeypatch.setattr(appship_proc, "spawn", fake)
@@ -363,3 +363,18 @@ def test_the_rule_register_still_checks_with_the_system_ship_entries_ac_186_2():
     assert sourced("plugins/system/references/ship-loop.md", "#684") and sourced("plugins/component/commands/ship.md", "#684")
     result = rulescheck.check(ROOT)
     assert result.ok, [f"{f.file}:{f.line} {f.kind}" for f in result.failures][:5]
+
+
+def test_the_real_spawn_hands_the_system_ships_context_to_the_session_1693(tmp_path, monkeypatch):
+    seen = {}
+
+    class P:
+        pid = 778
+
+    monkeypatch.setattr(appship_proc.subprocess, "Popen", lambda cmd, **kw: seen.update(cmd=cmd, **kw) or P())
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setenv("CPLAT_KUBE_CONTEXT", "someone-elses-cluster")
+    clone = tmp_path / "shop-api"
+    clone.mkdir()
+    appship_proc.REAL_SPAWN(clone, "003-x", tmp_path / "shop-gitops", "run-1", 1, context="k3d-demo")
+    assert seen["env"]["CPLAT_KUBE_CONTEXT"] == "k3d-demo"

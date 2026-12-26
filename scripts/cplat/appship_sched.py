@@ -307,6 +307,8 @@ def launch(gitops_dir: Path, repo_id: str, starts: int = 1, answer: str | None =
     e = st["repos"][repo_id]
     try:
         extra = {"answer": answer} if answer is not None else {}
+        if st.get("context"):
+            extra["context"] = st["context"]       # #1693
         proc = appship_proc.spawn(Path(e["clone"]), e["spec"], gitops_dir, st.get("run_id"), starts, **extra)
     except OSError as err:
         escalate_repo(gitops_dir, repo_id, f"the ship session of {repo_id} could not start: {err}", "environment")

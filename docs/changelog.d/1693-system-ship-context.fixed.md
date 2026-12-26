@@ -1,0 +1,2 @@
+**A repo session of a system ship gets the ship's `--context` (#1693).** `cplat system ship start --context C` kept the context in its own state only, so each repo's headless ship ran its deploy smoke on whatever kube context the shell had selected, and a repo restarted after `repo resume --answer` held again for the same reason. The session is now started with `CPLAT_KUBE_CONTEXT` set to the ship's context.
+Caused by: unknown
