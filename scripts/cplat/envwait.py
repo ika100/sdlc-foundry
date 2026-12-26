@@ -10,7 +10,7 @@ An app is in its wanted state when Argo CD synced it to the wanted revision (def
 wait starts, read with one `git fetch`; a later commit that contains it also counts), it is Synced and Healthy, and a
 component's app runs the image tag that revision pins for it (the image rule of `cplat component ship deploy`, spec 077).
 One line each time an app's state changes; exit 0 READY, 1 RED (a sync error, a failed sync or Degraded at the wanted
-revision; a ComparisonError with a network cause only when it lasts until the timeout, #506; a health script that meets a resource without a status after HEALTH_NIL_GRACE s, #1489), 2 TIMEOUT (one line per app behind; the command with `--refresh` when Argo CD has not picked up the revision).
+revision, a database Cluster only after DEGRADED_GRACE s, #1706; a ComparisonError with a network cause only when it lasts until the timeout, #506; a health script that meets a resource without a status after HEALTH_NIL_GRACE s, #1489), 2 TIMEOUT (one line per app behind; the command with `--refresh` when Argo CD has not picked up the revision).
 Every wait asks Argo CD for a hard refresh of each app not yet at the revision when it starts and once more after 45 s (#867;
 `--refresh` is kept and only drops the hint). A container of the version waited for that stays in ImagePullBackOff, ErrImagePull,
 InvalidImageName or CrashLoopBackOff longer than 60 s is RED at once, naming pod, reason, image and the last event (#867), except an
@@ -93,6 +93,9 @@ NETWORK = re.compile(r"i/o timeout|connection (?:reset|refused|timed out)|TLS ha
 # sync: "attempt to index a non-table object(nil) with key 'phaseReason'"). It waits like `Progressing` for HEALTH_NIL_GRACE s.
 HEALTH_NIL = re.compile(r"error setting app health: .*attempt to index a (?:non-table object\(nil\)|nil value)", re.I | re.S)
 HEALTH_NIL_GRACE = 300.0
+# #1706: a CloudNativePG Cluster that recovers from a backup (or starts after a new operator, #1687) is Degraded for a moment while
+# the app is Synced; a database app whose only Degraded resources are such Clusters is RED when that lasts DEGRADED_GRACE s.
+DEGRADED_GRACE = 60.0
 
 
 def _reference(image: str) -> tuple[str, str, str]:
@@ -405,6 +408,12 @@ def _retry_note(op: dict) -> str:
     return f" (last sync failed: {op.get('message') or 'no message'}; Argo CD retries" + (f", attempt {retries}" if retries else "") + ")"
 
 
+def _only_clusters_degraded(st: dict) -> bool:
+    """#1706: every Degraded resource of the app is a CloudNativePG Cluster (and there is one): it may be only recovering."""
+    bad = [r for r in st.get("resources") or [] if (r.get("health") or {}).get("status") == "Degraded"]
+    return bool(bad) and all(r.get("kind") == "Cluster" and r.get("group") == "postgresql.cnpg.io" for r in bad)
+
+
 def judge(t: Target, st: dict | None, wanted: str, at, ctx: str, pins=None, archive=None) -> tuple[str, str, str]:
     """(kind: reached | behind | retrying | starting | red, the progress line, what it waits for or why it is red). `retrying` is a
     ComparisonError with a network cause (#506): it waits like `behind` and turns RED at the timeout; `starting` is a health
@@ -442,7 +451,10 @@ def judge(t: Target, st: dict | None, wanted: str, at, ctx: str, pins=None, arch
         pending = archive(t, st) if archive and t.bucket else None
         if pending:
             return "behind", line, pending
-        return "red", line, "health Degraded" + (f": {health['message']}" if health.get("message") else "")
+        why = "health Degraded" + (f": {health['message']}" if health.get("message") else "")
+        if _only_clusters_degraded(st) and t.app not in getattr(archive, "failing", ()):
+            return "settling", line, why
+        return "red", line, why
     if t.component and tag and not _matches(images, tag):
         return "behind", line, f"waiting for image {waits.tag_short(tag)}, runs {', '.join(images) or 'nothing'}" + _retry_note(op)
     if (sync, hstatus) != ("Synced", "Healthy"):
@@ -675,6 +687,7 @@ class ArchiveWatch:
 
     def __init__(self, get):
         self.get, self.items = get, {}      # items: the wait's latest Argo CD applications, set before each poll is judged
+        self.failing: set[str] = set()      # #1706: apps with a Cluster whose archiving fails (its own grace, then RED)
 
     def __call__(self, t: Target, st: dict) -> str | None:
         resources = st.get("resources") or []
@@ -687,6 +700,7 @@ class ArchiveWatch:
             doc = _json(self.get(["-n", r["namespace"], "get", "clusters.postgresql.cnpg.io", r["name"], "-o", "json"]))
             arch = next((c for c in (doc.get("status") or {}).get("conditions") or [] if c.get("type") == "ContinuousArchiving"), None)
             if arch and arch.get("status") == "False":
+                self.failing.add(t.app)
                 if not ARCHIVE_FAILURE.search(str(arch.get("message") or "")):
                     return None
                 failing.append((r["namespace"], arch))
@@ -790,6 +804,7 @@ def watch(repo: Path, targets: list[Target], wanted: str, ctx: str, items: dict[
     held = [t.app for t in targets if not t.shared]
     since: dict[str, float | None] = {a: None for a in held}     # AC-250.5: seconds into the wait at which the app turned reached
     starting: dict[str, float | None] = {}
+    settling: dict[str, float | None] = {}
 
     def ended(code: int, lines: list[str]) -> tuple[int, list[str]]:
         line, secs = _times(held, since)
@@ -809,14 +824,18 @@ def watch(repo: Path, targets: list[Target], wanted: str, ctx: str, items: dict[
                 since[t.app] = (since[t.app] if since[t.app] is not None else waits.now() - begin) if kind == "reached" else None
         for t, kind, _, _ in states:          # #1489: since when a health script fails on a resource without a status
             starting[t.app] = (starting.get(t.app) or waits.now()) if kind == "starting" else None
-        late = next(((t, f"{why} (still failing after {int(waits.now() - starting[t.app])}s)") for t, kind, _, why in states
+        for t, kind, _, _ in states:          # #1706: since when a database Cluster is Degraded
+            settling[t.app] = (settling.get(t.app) or waits.now()) if kind == "settling" else None
+        slow = next(((t, f"{why} (for {int(waits.now() - settling[t.app])}s)") for t, kind, _, why in states
+                     if kind == "settling" and waits.now() - settling[t.app] >= DEGRADED_GRACE), None)
+        late = slow or next(((t, f"{why} (still failing after {int(waits.now() - starting[t.app])}s)") for t, kind, _, why in states
                      if kind == "starting" and waits.now() - starting[t.app] >= HEALTH_NIL_GRACE), None)
         red = (next(((t, why) for t, kind, _, why in states if kind == "red"), None) or late
                or _stuck_pod(states, items, at, pins, pods, ci))
         if red:
             rev = ((items.get(red[0].app) or {}).get("sync") or {}).get("revision")
             return ended(waits.RED, [f"RED: {_where(red[0], multi)}at {waits.short(rev)}: {red[1]}"])
-        behind = [(t, why) for t, kind, _, why in states if kind in ("behind", "retrying", "starting")]
+        behind = [(t, why) for t, kind, _, why in states if kind in ("behind", "retrying", "starting", "settling")]
         if not behind:
             warn = [f"WARNING: {t.app} (shared by the cluster) is not ready: {why}" for t, kind, _, why in states
                     if t.shared and (kind == "warn" or why)]
@@ -835,7 +854,7 @@ def watch(repo: Path, targets: list[Target], wanted: str, ctx: str, items: dict[
                 ship.say(f"asked Argo CD for a hard refresh of {', '.join(stale)} (not at {w7} {when})")
         left = timeout - (waits.now() - begin)
         if left <= 0:
-            flaky = next(((t, why) for t, kind, _, why in states if kind in ("retrying", "starting")), None)
+            flaky = next(((t, why) for t, kind, _, why in states if kind in ("retrying", "starting", "settling")), None)
             if flaky:
                 rev = ((items.get(flaky[0].app) or {}).get("sync") or {}).get("revision")
                 return ended(waits.RED, [f"RED: {_where(flaky[0], multi)}at {waits.short(rev)}: {flaky[1]} (still failing after {int(timeout)}s)"])

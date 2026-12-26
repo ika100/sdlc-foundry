@@ -246,7 +246,7 @@ def no_real_repo_sessions(monkeypatch):
         appship_proc.REAL_SPAWN, appship_proc.REAL_ALIVE = appship_proc.spawn, appship_proc.alive
     appship_proc.SPAWNED = []
 
-    def fake(clone, spec_id, gitops, parent_run, starts=1):
+    def fake(clone, spec_id, gitops, parent_run, starts=1, context=None):
         appship_proc.SPAWNED.append((str(clone), spec_id, str(gitops), parent_run, starts))
         return {"pid": 4242, "log": f"{clone}/session.log", "started": "2026-11-08T10:00:00", "starts": starts}
     monkeypatch.setattr(appship_proc, "spawn", fake)

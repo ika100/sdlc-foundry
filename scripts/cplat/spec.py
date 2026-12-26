@@ -239,6 +239,24 @@ def find(root: Path, ref: str) -> Spec:
     return hits[0]
 
 
+def find_switching(root: Path, ref: str) -> Spec:
+    """#1696: `find`; when the checkout is not on the spec's branch, the spec on its `feature/<id>` branch (switched to)."""
+    import subprocess
+    try:
+        return find(root, ref)
+    except PlatformError as err:
+        num = ref.zfill(3) if ref.isdigit() else None
+        heads = subprocess.run(["git", "for-each-ref", "--format=%(refname:short)", "refs/heads/feature/"], cwd=root,
+                               capture_output=True, text=True).stdout.split()
+        names = [b for b in heads if (bid := b.split("/", 1)[1]) == ref or bid.split("-", 1)[0] == num or bid.split("-", 1)[-1] == ref]
+        if len(names) != 1:
+            raise err from None
+        done = subprocess.run(["git", "checkout", "-q", names[0]], cwd=root, capture_output=True, text=True)
+        if done.returncode != 0:
+            raise PlatformError(f"{err}; its branch {names[0]} could not be checked out: {done.stderr.strip()}") from None
+        return find(root, ref)
+
+
 def next_number(root: Path) -> int:
     """The next free spec number over main, pushed branches and open PRs (spec 183)."""
     import specnumbers
