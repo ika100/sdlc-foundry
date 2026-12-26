@@ -6,6 +6,16 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [6.0.2] - 2026-12-26
+
+### Fixed
+
+**New Python repos can be created again (#1703).** A change in the package source devbox uses broke its build of `pip-audit`, so `devbox install` failed in every new `service-python` and `library-python` repo. The templates never used that build: `scripts/deps.sh` runs pip-audit with `uvx`. It is no longer a devbox package, and `deps.sh` holds its version. **Action:** run `/platform:update`; it removes the package from `devbox.json` unless your repo pinned another version.
+Caused by: none
+
+**`devbox run validate` says why it fails (#1705).** In a system or cluster repo it ended without a message when kubeconform failed, because devbox stops a recipe at the first failing command. It now prints what kubeconform found. When a schema could not be downloaded, it tries once more before it turns red. **Action:** run `/platform:update`.
+Caused by: unknown
+
 ## [6.0.1] - 2026-12-25
 
 ### Fixed
