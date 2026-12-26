@@ -1,33 +1,73 @@
 {
  "schema": 1,
- "run_id": "20261224T130148Z-fcba2a97",
+ "run_id": "20261225T175216Z-e2880461",
  "kind": "ship",
  "repo": "acme/svc",
- "spec": "001-create-and-list-tasks-in-memory",
- "platform_version": "6.0.0",
+ "spec": "001-create-and-list-in-memory-tasks",
+ "platform_version": "6.0.1",
  "mode": "interactive",
- "started_at": "2026-12-24T13:01:48Z",
- "ended_at": "2026-12-24T13:08:18Z",
+ "started_at": "2026-12-25T17:52:16Z",
+ "ended_at": "2026-12-25T18:05:40Z",
  "phases": [
   {
+   "name": "plan",
+   "started_at": "2026-12-25T17:52:16Z",
+   "ended_at": "2026-12-25T17:53:56Z"
+  },
+  {
+   "name": "build",
+   "started_at": "2026-12-25T17:53:56Z",
+   "ended_at": "2026-12-25T17:58:46Z"
+  },
+  {
+   "name": "build:tests",
+   "started_at": "2026-12-25T17:54:04Z",
+   "ended_at": "2026-12-25T17:54:09Z"
+  },
+  {
+   "name": "build:implement",
+   "started_at": "2026-12-25T17:54:09Z",
+   "ended_at": "2026-12-25T17:57:37Z"
+  },
+  {
+   "name": "build:qa",
+   "started_at": "2026-12-25T17:57:37Z",
+   "ended_at": "2026-12-25T17:57:46Z"
+  },
+  {
+   "name": "build:verify",
+   "started_at": "2026-12-25T17:57:46Z",
+   "ended_at": "2026-12-25T17:58:26Z"
+  },
+  {
+   "name": "build:image",
+   "started_at": "2026-12-25T17:58:26Z",
+   "ended_at": "2026-12-25T17:58:44Z"
+  },
+  {
+   "name": "build:close",
+   "started_at": "2026-12-25T17:58:44Z",
+   "ended_at": "2026-12-25T17:58:46Z"
+  },
+  {
    "name": "pr",
-   "started_at": "2026-12-24T13:01:48Z",
-   "ended_at": "2026-12-24T13:02:27Z"
+   "started_at": "2026-12-25T17:58:46Z",
+   "ended_at": "2026-12-25T17:59:10Z"
   },
   {
    "name": "land",
-   "started_at": "2026-12-24T13:02:27Z",
-   "ended_at": "2026-12-24T13:05:05Z"
+   "started_at": "2026-12-25T17:59:10Z",
+   "ended_at": "2026-12-25T18:02:12Z"
   },
   {
    "name": "deploy",
-   "started_at": "2026-12-24T13:05:05Z",
-   "ended_at": "2026-12-24T13:08:18Z"
+   "started_at": "2026-12-25T18:02:12Z",
+   "ended_at": "2026-12-25T18:05:40Z"
   },
   {
    "name": "done",
-   "started_at": "2026-12-24T13:08:18Z",
-   "ended_at": "2026-12-24T13:08:18Z"
+   "started_at": "2026-12-25T18:05:40Z",
+   "ended_at": "2026-12-25T18:05:40Z"
   }
  ],
  "ci_rounds": 2,
@@ -35,13 +75,58 @@
  "escalation": null,
  "filed": [],
  "outcome": "done",
- "resumes": "20261224T125130Z-2d537463",
+ "resumes": null,
  "parent": null,
  "shape": "service-python",
  "ships": [
-  "20261224T130150Z-dc40ad13"
+  "20261225T175217Z-5febbb97"
  ],
  "agents": [
+  {
+   "id": "svc:architect|service-python|opus",
+   "agent": "svc:architect",
+   "shape": "service-python",
+   "model": "opus",
+   "model_id": null,
+   "counts": {
+    "out_of_plan": 0,
+    "merge_conflicts": 0,
+    "conflicts_resolved": 0,
+    "replans": 0
+   },
+   "events": [
+    {
+     "id": "task-merge:1",
+     "kind": "task-merge",
+     "task": "t1",
+     "into": "t2",
+     "reason": "acceptance tests of t1 criteria go through the t2 routes; t1 alone cannot turn them green"
+    }
+   ]
+  },
+  {
+   "id": "svc:tester|service-python|sonnet",
+   "agent": "svc:tester",
+   "shape": "service-python",
+   "model": "sonnet",
+   "model_id": null,
+   "counts": {
+    "tester_events": {
+     "untraced": 0,
+     "wrong failure": 0
+    }
+   },
+   "events": []
+  },
+  {
+   "id": "svc:reviewer|service-python|opus",
+   "agent": "svc:reviewer",
+   "shape": "service-python",
+   "model": "opus",
+   "model_id": null,
+   "counts": {},
+   "events": []
+  },
   {
    "id": "svc:coder|service-python|sonnet",
    "agent": "svc:coder",
@@ -49,11 +134,36 @@
    "model": "sonnet",
    "model_id": null,
    "counts": {
-    "fix_rounds": null,
+    "fix_rounds": {
+     "lint/type": 0,
+     "test": 0,
+     "ci": 0,
+     "verification": 0
+    },
     "red_ci": 0,
-    "findings": null,
-    "refused_test_diffs": null
+    "findings": {
+     "first": {
+      "not met": 0,
+      "partial": 0,
+      "deviation": 0
+     },
+     "after fix": {
+      "not met": 0,
+      "partial": 0,
+      "deviation": 0
+     }
+    },
+    "refused_test_diffs": 0
    },
+   "events": []
+  },
+  {
+   "id": "svc:deployment|service-python|sonnet",
+   "agent": "svc:deployment",
+   "shape": "service-python",
+   "model": "sonnet",
+   "model_id": null,
+   "counts": {},
    "events": []
   }
  ],
@@ -62,13 +172,79 @@
   "schema": 1,
   "complete": true,
   "measured": [
-   "red_ci"
+   "findings",
+   "fix_rounds",
+   "merge_conflicts",
+   "out_of_plan",
+   "red_ci",
+   "refused_test_diffs",
+   "replans",
+   "tester_events"
   ],
   "problems": []
  },
+ "validation": {
+  "base": "origin/main",
+  "checks": [
+   {
+    "name": "lint",
+    "decision": "run",
+    "rule": "mandatory:acceptance-test",
+    "reason": "always runs"
+   },
+   {
+    "name": "typecheck",
+    "decision": "run",
+    "rule": "mandatory:acceptance-test",
+    "reason": "always runs"
+   },
+   {
+    "name": "test",
+    "decision": "run",
+    "rule": "mandatory:acceptance-test",
+    "reason": "acceptance-test changed (tests/test_smoke_ac_001_1_ac_001_3.py)"
+   },
+   {
+    "name": "acceptance",
+    "decision": "run",
+    "rule": "mandatory:acceptance-test",
+    "reason": "acceptance-test changed (tests/test_smoke_ac_001_1_ac_001_3.py)"
+   },
+   {
+    "name": "security",
+    "decision": "run",
+    "rule": "mandatory:acceptance-test",
+    "reason": "acceptance-test changed (tests/test_smoke_ac_001_1_ac_001_3.py)"
+   },
+   {
+    "name": "image",
+    "decision": "run",
+    "rule": "mandatory:acceptance-test",
+    "reason": "always runs"
+   }
+  ],
+  "counts": {
+   "run": 6,
+   "reused": 0,
+   "skipped": 0
+  },
+  "misses": []
+ },
+ "gates": {
+  "acceptance": "passed",
+  "security": "passed"
+ },
+ "waiting_s": 540.0591449737549,
+ "waits": [
+  {
+   "wait": "component ship wait",
+   "result": "progress",
+   "seconds": 540
+  }
+ ],
  "lands": [
   {
-   "pr": 2,
+   "pr": 4,
    "mode": "catch-up",
    "scope": null,
    "lock_wait_min": 0.0,
@@ -82,34 +258,33 @@
  ],
  "smoke": {
   "env": "dev",
-  "outcome": "not-run",
-  "base_url": null,
-  "passed": 0,
+  "outcome": "passed",
+  "base_url": "http://svc.acme-dev.localhost:8088",
+  "passed": 4,
   "failed": 0,
   "skipped": 0,
-  "total": 0,
-  "duration_s": 0.0,
+  "total": 4,
+  "duration_s": 0.9,
   "retried": false,
   "flaky": [],
-  "reason": "no kube context, so Argo health was not checked (pass --context <kube-context>)",
+  "reason": null,
   "criteria": {
-   "AC-001.1": "unchecked",
-   "AC-001.2": "unchecked",
-   "AC-001.3": "unchecked"
+   "AC-001.1": "passed",
+   "AC-001.3": "passed"
   },
   "failing": [],
   "filed": null,
-  "digest": null,
+  "digest": "sha256:8c5156ff8f6c4a7b1b2114c365673dc32b5c49d9485893f75a382cbc39af6fb1",
   "class": null,
   "attempts": 1,
   "read_only": false,
-  "image": "sha-85afccb01bf37b4c9577b4d1d4e841524dcda723",
-  "at": "2026-12-24T13:08:18Z"
+  "image": "sha-116b3fa72e315fbf5f662648301d9f1dab09d12d",
+  "at": "2026-12-25T18:05:39Z"
  },
  "promotion": {
   "staging": {
    "result": "skipped",
-   "reason": "dev smoke not run: no kube context, so Argo health was not checked (pass --context <kube-context>)",
+   "reason": "svc is not in staging yet: the first promotion is manual: /instance:promote svc --to staging",
    "app": null,
    "tag": null,
    "previous": null,
@@ -121,19 +296,19 @@
    "minutes": 180,
    "invocations": 60,
    "reruns": 6,
-   "cost": 15
+   "cost": 16.5
   },
   "used": {
-   "minutes": 13.3,
+   "minutes": 13.4,
    "invocations": 12,
    "reruns": 0,
-   "cost": 0.2026
+   "cost": 1.7932
   },
   "limit": null,
   "phase": null,
   "point": null,
   "parts": {
-   "acme/svc:001-create-and-list-tasks-in-memory": {
+   "acme/svc:001-create-and-list-in-memory-tasks": {
     "T": 1,
     "C": 7
    }
@@ -142,57 +317,62 @@
  },
  "usage": {
   "sessions": [
-   "8980c6cb-cbe3-45aa-82af-04b76b06417d"
+   "18b1694e-effe-485a-88a6-d127a8bb1e62"
   ],
   "price_table": "2026-11-21",
   "incomplete": null,
   "totals": {
-   "calls": 2,
+   "calls": 3,
    "failed_calls": 0,
    "input": 6,
-   "output": 417,
-   "cache_read": 183004,
-   "cache_write": 568,
-   "cost_usd": 0.0478048,
+   "output": 416,
+   "cache_read": 239878,
+   "cache_write": 1440,
+   "cost_usd": 0.0635196,
    "cost_complete": true,
    "models_without_price": []
   },
   "by_phase": {
-   "pr": {
+   "plan": {
     "calls": 2,
     "failed_calls": 0,
-    "input": 6,
-    "output": 417,
-    "cache_read": 183004,
-    "cache_write": 568,
-    "cost_usd": 0.0478048
+    "input": 4,
+    "output": 228,
+    "cache_read": 159424,
+    "cache_write": 954,
+    "cost_usd": 0.0412308
+   },
+   "land": {
+    "calls": 1,
+    "failed_calls": 0,
+    "input": 2,
+    "output": 188,
+    "cache_read": 80454,
+    "cache_write": 486,
+    "cost_usd": 0.0222888
    }
   },
   "by_role": {
    "main": {
-    "calls": 2,
+    "calls": 3,
     "failed_calls": 0,
     "input": 6,
-    "output": 417,
-    "cache_read": 183004,
-    "cache_write": 568,
-    "cost_usd": 0.0478048
+    "output": 416,
+    "cache_read": 239878,
+    "cache_write": 1440,
+    "cost_usd": 0.0635196
    }
   },
   "by_model": {
    "claude-opus-5-5": {
-    "calls": 2,
+    "calls": 3,
     "failed_calls": 0,
     "input": 6,
-    "output": 417,
-    "cache_read": 183004,
-    "cache_write": 568,
-    "cost_usd": 0.0478048
+    "output": 416,
+    "cache_read": 239878,
+    "cache_write": 1440,
+    "cost_usd": 0.0635196
    }
   }
- },
- "gates": {
-  "acceptance": "not run",
-  "security": "not run"
  }
 }
