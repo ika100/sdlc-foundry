@@ -9,6 +9,7 @@ import shutil
 import subprocess
 
 import pytest
+from waiting import with_prelude
 
 from cluster_fixtures import ORG, ROOT, base, cluster_repo, render_ok, script, soft, stubs, sys_doc, system_repo
 
@@ -222,3 +223,36 @@ def test_ac_125_15_the_cluster_repo_has_no_cluster_ui_recipe(world):  # AC-125.1
     import json
     repo, _ = world
     assert "cluster-ui" not in json.loads((repo / "devbox.json").read_text())["shell"]["scripts"]
+
+
+# ---------------- #1685: the fetch of origin/main never prompts and never hangs ----------------
+
+def _git_stub(repo, tmp_path, monkeypatch, body):
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)  # the fetch only runs inside a git checkout
+    d = tmp_path / "gitstub"
+    d.mkdir()
+    g = d / "git"
+    real = shutil.which("git")
+    g.write_text(with_prelude(f'#!/usr/bin/env bash\n[ "$1" = fetch ] || exec {real} "$@"\n' + body))
+    g.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{d}{os.pathsep}{os.environ['PATH']}")
+
+
+def test_bootstrap_fetch_gives_up_with_one_line_instead_of_hanging(world, tmp_path, monkeypatch):  # bug #1685
+    repo, _ = world
+    _git_stub(repo, tmp_path, monkeypatch, '[ "$1" = fetch ] && while true; do :; done\nexit 0\n')
+    p = boot(repo, FETCH_TIMEOUT="1")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert p.stderr.count("Skipped the check against origin/main") == 1, p.stderr
+
+
+def test_bootstrap_fetch_uses_the_token_and_never_asks_a_credential_helper(world, tmp_path, monkeypatch):  # bug #1685
+    repo, _ = world
+    out = tmp_path / "git-env"
+    _git_stub(repo, tmp_path, monkeypatch, f'[ "$1" = fetch ] && env > {out}\nexit 0\n')
+    p = boot(repo)
+    assert p.returncode == 0, p.stdout + p.stderr
+    env = out.read_text()
+    assert "GIT_TERMINAL_PROMPT=0" in env
+    assert "GIT_CONFIG_KEY_0=credential.helper" in env
+    assert "Authorization: Basic" in env

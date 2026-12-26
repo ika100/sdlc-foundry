@@ -11,6 +11,7 @@
 # Environment:
 #   KUBE_CONTEXT    the cluster to bootstrap (required)
 #   REPO_TOKEN      read-only token (Contents: read) for this repo and every system repo under https://github.com/<org> (required)
+#   FETCH_TIMEOUT   seconds to wait for the git fetch of origin/main (default 30)
 #   CRD_WAIT_TRIES  how often to poll for each CRD, every 3 s (default 200 = 10 minutes)
 set -euo pipefail
 
@@ -57,7 +58,28 @@ k() { kubectl --context "$ctx" "$@"; }
 
 # Spec 142 (AC-142.3): apply what main holds on GitHub, never a stale checkout. A clone of main that is behind origin/main
 # fast-forwards first; one that cannot (local commits, another branch) stops and names the commit it is missing.
-if git rev-parse --git-dir >/dev/null 2>&1 && git fetch -q origin main 2>/dev/null; then
+# The cluster repo is private, so the fetch uses REPO_TOKEN, never asks a credential helper (a macOS Keychain dialog hung it
+# unseen), and gives up after FETCH_TIMEOUT seconds (default 30) with one line saying so.
+fetch_origin() {
+  local limit="${FETCH_TIMEOUT:-30}" auth pid start=$SECONDS
+  auth=$(printf 'x-access-token:%s' "$REPO_TOKEN" | base64 | tr -d '\n')
+  GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=2 \
+    GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0= \
+    GIT_CONFIG_KEY_1=http.https://github.com/.extraheader GIT_CONFIG_VALUE_1="Authorization: Basic ${auth}" \
+    git fetch -q origin main </dev/null 2>/dev/null &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ $((SECONDS - start)) -ge "$limit" ]; then
+      kill "$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+      echo "Skipped the check against origin/main: git fetch took longer than ${limit} s (set FETCH_TIMEOUT to wait longer)." >&2
+      return 1
+    fi
+    sleep 0.2
+  done
+  wait "$pid"
+}
+if git rev-parse --git-dir >/dev/null 2>&1 && fetch_origin; then
   behind=$(git rev-list --count HEAD..origin/main 2>/dev/null || echo 0)
   if [ "$behind" != 0 ]; then
     if [ "$(git branch --show-current)" = main ] && git merge -q --ff-only origin/main 2>/dev/null; then
