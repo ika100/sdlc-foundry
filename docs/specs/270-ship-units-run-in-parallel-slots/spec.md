@@ -25,7 +25,7 @@ As the person who watches the dispatcher, I want parallel units not to break eac
 Parallel ship units.
 
 - **AC-270.1** Given a dispatch policy with `ship_slots: N` (an integer from 1 to `slots`) and more than one ready spec, when a cycle runs, then it starts ship units until N of them are not ended or no slot is free, each in its own worktree on its own branch, and holds the next ready spec with `ship-busy` only when N ship units are already running; `cplat dispatch status` shows `ship units: <k> of <N>`.
-- **AC-270.2** Given a policy without `ship_slots`, when a cycle runs, then at most 1 ship unit runs per repo, as before, and `ship-busy` keeps its meaning (guard).
+- **AC-270.2** Given a policy without `ship_slots`, when a cycle runs, then at most 1 ship unit runs per repo, as before, and `ship-busy` keeps its meaning. (guard)
 - **AC-270.3** Given two ship units running at once, when each runs its build, verification, test-fast and quality checks, then neither reads or writes the other's run state, worktree, test caches, logs or ports. A run of two units of a fixture repo at once ends with both shipped and with the same results as running them one after the other.
 
 Keeping parallel units apart.
