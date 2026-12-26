@@ -3,6 +3,7 @@
   cplat.py build schedule <spec> [--json]
   cplat.py build merge <spec> <task> <branch> [--helper PATH]...     exit 0 merged, 3 set aside, 4 escalate
   cplat.py build state <spec> [--json]
+  cplat.py build replan-land <spec>     spec 266: start the re-plan of a PR that conflicts with main (exit 0, 1, 4)
   cplat.py build replan-commit <spec>
   cplat.py build replan-abort <spec> --reason TEXT
   cplat.py build resolved <spec> <task>
@@ -19,6 +20,7 @@ import subprocess
 from pathlib import Path
 
 import core
+import land_replan
 import replan
 import runs
 import runs_agents
@@ -71,7 +73,8 @@ def schedule(repo: Path, ref: str) -> dict:
     open_ids = set(order)
     return {"spec": sp.id, "done": done, "gitops": gitops, "before_tests": [t["id"] for t in remaining if specmod.before_tests(t)],
             "replanned": [t for t in replan.replanned_tasks(hist) if t in open_ids],
-            "replans": len(hist), "cap": replan.CAP, "levels": levels}
+            "replans": len([h for h in hist if h["kind"] == "build"]), "cap": replan.CAP, "levels": levels,
+            "land": land_replan.current(repo)}
 
 
 def schedule_text(data: dict) -> str:
@@ -88,7 +91,11 @@ def schedule_text(data: dict) -> str:
     if data["gitops"]:
         parts.append("gitops: " + ", ".join(data["gitops"]))
     parts.append(f"re-plans: {data['replans']} of {data['cap']}")
-    return "\n".join([*rows, " · ".join(parts)])
+    lines = [*rows, " · ".join(parts)]
+    land = data.get("land") or {}
+    if land.get("state") == "pending":
+        lines.append(f"land re-plan: pending ({', '.join(land.get('paths') or [])})")
+    return "\n".join(lines)
 
 
 # ---------------- merge ----------------
@@ -193,21 +200,26 @@ def state(repo: Path, ref: str, as_json: bool) -> int:
     done = {t.get("id") for t in tasks if t.get("done")}
     hist = replan.history(repo, sp.id)
     pend = replan.pending(repo, sp.id)
-    replans = [{"sha": h["sha"], "subject": h["subject"],
+    replans = [{"sha": h["sha"], "subject": h["subject"], "kind": h["kind"],
                 "tasks": [{**t, "merged": t["task"] in done} for t in h["tasks"]]} for h in hist]
-    pending: list[dict] = [{"task": t, "with": e.get("with"), "paths": e.get("paths") or [], "branch": e.get("branch")}
-               for t, e in pend.items()]
+    pending: list[dict] = [{"task": t, "with": e.get("with"), "paths": e.get("paths") or [], "branch": e.get("branch"),
+                            **({"kind": "land"} if e.get("kind") == "land" else {})} for t, e in pend.items()]   # build: as before
+    builds = len([h for h in hist if h["kind"] == "build"])
+    land = land_replan.current(repo)
     if as_json:
-        print(json.dumps({"spec": sp.id, "cap": replan.CAP, "count": len(hist), "replans": replans, "pending": pending},
-                         indent=2))
+        print(json.dumps({"spec": sp.id, "cap": replan.CAP, "count": builds, "replans": replans, "pending": pending,
+                          "land": land}, indent=2))
         return 0
-    lines = [f"re-plans: {len(hist)} of {replan.CAP}"]
+    lines = [f"re-plans: {builds} of {replan.CAP}"]
     for r in replans:
         for t in r["tasks"]:
             lines.append(f"  {replan.short(r['sha'])} {t['task']}: {', '.join(t['paths'])} (collided with "
                          f"{replan._who(t['with'])}) — re-run {'merged cleanly' if t['merged'] else 'pending'}")
     for p in pending:
-        lines.append(f"pending: {p['task']} with {replan._who(p['with'])}: {', '.join(p['paths'])} (branch {p['branch']})")
+        branch = replan.short(p["branch"]) if p.get("kind") == "land" else p["branch"]
+        lines.append(f"pending: {p['task']} with {replan._who(p['with'])}: {', '.join(p['paths'])} (branch {branch})")
+    if land and land.get("state"):
+        lines.append(f"land re-plan: {land['state']} ({', '.join(land.get('paths') or [])})")
     print("\n".join(lines))
     return 0
 
@@ -256,6 +268,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("task")
     p.add_argument("branch")
     p.add_argument("--helper", action="append", default=[])
+    sub.add_parser("replan-land", parents=[common])
     sub.add_parser("replan-commit", parents=[common])
     sub.add_parser("replan-abort", parents=[common]).add_argument("--reason", required=True)
     sub.add_parser("resolved", parents=[common]).add_argument("task")
@@ -277,6 +290,10 @@ def main(argv: list[str]) -> int:
         return merge(repo, ns.spec, ns.task, ns.branch, ns.helper)
     if ns.cmd == "state":
         return state(repo, ns.spec, ns.json)
+    if ns.cmd == "replan-land":
+        code, lines = land_replan.start(repo, ns.spec)
+        print("\n".join(lines))
+        return code
     if ns.cmd == "replan-commit":
         errs = replan.check_amended(repo, ns.spec)
         if errs:
@@ -285,6 +302,13 @@ def main(argv: list[str]) -> int:
                 print(f"ERROR: {sid}: {e}")
             print(f"{len(errs)} error(s)")
             return 1
+        sp = specmod.find(repo, ns.spec)
+        if replan.is_land(replan.pending(repo, sp.id)):
+            code, lines = land_replan.commit_land(repo, sp, replan.pending(repo, sp.id))
+            print("\n".join(lines))
+            if code == 0:
+                print(schedule_text(schedule(repo, ns.spec)))
+            return code
         sha = replan.commit(repo, ns.spec)
         sid = specmod.find(repo, ns.spec).id
         last = replan.history(repo, sid)

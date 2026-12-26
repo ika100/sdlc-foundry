@@ -49,9 +49,9 @@ for s in alpha beta; do
     "owner: e2e" \
     "secretStore: {name: platform-secrets, kind: ClusterSecretStore}" \
     "environments:" \
-    "  dev: {host: \"{component}.{system}-dev.localhost\", operators: owner}" \
-    "  staging: {operators: owner}" \
-    "  prod: {operators: owner}" \
+    "  dev: {host: \"{component}.{system}-dev.localhost\"}" \
+    "  staging: {}" \
+    "  prod: {}" \
     "components:" \
     "  api:" \
     "    type: service" \
@@ -67,7 +67,7 @@ for s in alpha beta; do
     "    type: database" > "$work/$s-gitops/applications/$s/system.yaml"
   (cd "$work/$s-gitops" && uv run scripts/render.py >/dev/null)
   [ -f "$work/$s-gitops/applications/$s/addons/dev/db/kustomization.yaml" ] || fail "$s did not render addons/dev/db"
-  [ ! -e "$work/$s-gitops/operators" ] || fail "$s rendered operators/ although every environment has operators: owner"
+  [ ! -e "$work/$s-gitops/operators" ] || fail "$s rendered operators/ although the 6.0 system render writes none"
 done
 echo "ok   neither system renders operators/"
 

@@ -26,6 +26,18 @@ MINTING = [*HOLDERS, "library-python"]
 MINT_IF = "vars.PLATFORM_APP_ID != ''"
 
 
+def unreused(cond):
+    """A step `if` without the reuse form's leading `env.REUSED != 'true' && ` (spec 255) and the parentheses around the rest."""
+    prefix = "env.REUSED != 'true' && "
+    cond = str(cond)
+    if cond.startswith(prefix):
+        cond = cond[len(prefix):]
+        if cond.startswith("(") and cond.endswith(")"):
+            cond = cond[1:-1]
+    return cond
+
+
+
 def unescape(text: str) -> str:
     return text.replace("${{ '{{' }}", "${{").replace("{{ '}}' }}", "}}")
 
@@ -52,7 +64,7 @@ TARGETS = [
     (COMPONENTS, "ci.yml", "pin-dev", "GH_TOKEN", "pin-dev", {"GITOPS_TOKEN"}, "", 1),
     (["system"], "ci.yml", None, "SERVICE_REPOS_READ_TOKEN", "service-repos", {"SERVICE_REPOS_READ_TOKEN"}, "ghs_builtin", 2),
     (["system"], "alerts.yml", None, "ALERTS_TOKEN", "alerts", {"ALERTS_TOKEN"}, "", 1),
-    (["cluster-gitops"], "ci.yml", "check", "GH_TOKEN", "systems", {"SYSTEMS_TOKEN"}, "", 1),
+    (["cluster-gitops"], "ci.yml", "check", "GH_TOKEN", "systems", {"SYSTEMS_TOKEN"}, "ghs_builtin", 1),
 ]
 CASES = [(t, *rest) for ts, *rest in TARGETS for t in ts]
 IDS = [f"{c[0]}:{c[1]}:{c[4]}" for c in CASES]
@@ -145,22 +157,22 @@ def test_the_step_mints_a_token_for_its_purpose_when_the_app_variable_is_set(tem
     assert len(steps_of) == count
     for steps, i, _ in steps_of:
         k, mint = mint_before(steps, i, purpose)
-        assert MINT_IF in mint["if"]
+        assert MINT_IF in unreused(mint["if"])
         assert mint["name"].startswith(f"GitHub App token ({purpose}")
         assert mint["env"] == {"PLATFORM_APP_ID": "${{ vars.PLATFORM_APP_ID }}",
                                "PLATFORM_APP_PRIVATE_KEY": "${{ secrets.PLATFORM_APP_PRIVATE_KEY }}"}
         uv = [st for st in steps[:k] if str(st.get("uses", "")).startswith("astral-sh/setup-uv@")]
-        assert uv and uv[-1].get("if") == MINT_IF
+        assert uv and unreused(uv[-1].get("if")) == MINT_IF
     if purpose == "pin-dev":
         _, mint = mint_before(steps_of[0][0], steps_of[0][1], purpose)
-        assert "hashFiles('.platform-app.yml') != ''" in mint["if"]
+        assert "hashFiles('.platform-app.yml') != ''" in unreused(mint["if"])
 
 
 DESIGN_EXPRESSION = {
     "pin-dev": "${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.GITOPS_TOKEN }}",
     "service-repos": "${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.SERVICE_REPOS_READ_TOKEN || github.token }}",
     "alerts": "${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.ALERTS_TOKEN }}",
-    "systems": "${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.SYSTEMS_TOKEN }}",
+    "systems": "${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.SYSTEMS_TOKEN || github.token }}",
 }
 
 
@@ -236,9 +248,9 @@ def test_the_install_jobs_mint_a_wheels_token_and_write_the_netrc(template, jobs
         mints = [(k, st) for k, st in enumerate(steps) if st.get("id") == "app"]
         assert len(mints) == 1, f"{template}/{name}: want one mint step"
         k, st = mints[0]
-        assert st["run"].split() == ["bash", "scripts/app-token.sh", "wheels", "--netrc"] and st["if"] == MINT_IF
+        assert st["run"].split() == ["bash", "scripts/app-token.sh", "wheels", "--netrc"] and unreused(st["if"]) == MINT_IF
         assert st["env"] == {"PLATFORM_APP_ID": "${{ vars.PLATFORM_APP_ID }}", "PLATFORM_APP_PRIVATE_KEY": "${{ secrets.PLATFORM_APP_PRIVATE_KEY }}"}
-        assert any(str(p.get("uses", "")).startswith("astral-sh/setup-uv@") and p.get("if") == MINT_IF for p in steps[:k])
+        assert any(str(p.get("uses", "")).startswith("astral-sh/setup-uv@") and unreused(p.get("if")) == MINT_IF for p in steps[:k])
         assert any(str(p.get("uses", "")).startswith("actions/checkout@") for p in steps[:k]), "the script comes from the checkout"
 
 

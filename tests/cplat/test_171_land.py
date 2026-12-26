@@ -298,8 +298,11 @@ def test_a_conflict_in_any_other_file_stops_and_leaves_no_half_merged_state(worl
     assert conflicts(world)
     tip, head = git(world.repo, "rev-parse", "HEAD"), world.pr_head()
     rc, out, err = land(world, entry, capsys)
-    assert rc == 1 and world.events("merged") == []
-    assert "rebase is a human decision" in err and "f.txt" in err
+    assert world.events("merged") == []
+    if entry == "ship":   # superseded for a ship's land by AC-266.1: back to the build
+        assert rc == 3 and "back to build:" in out and "f.txt" in out
+    else:
+        assert rc == 1 and "rebase is a human decision" in err and "f.txt" in err
     clean_checkout(world)
     assert git(world.repo, "rev-parse", "HEAD") == tip and world.pr_head() == head      # nothing pushed, nothing left behind
 
@@ -315,8 +318,11 @@ def test_a_conflict_in_the_hand_written_part_of_the_backlog_stops_too(world, cap
     assert conflicts(world)
     tip = git(world.repo, "rev-parse", "HEAD")
     rc, out, err = land(world, entry, capsys)
-    assert rc == 1 and world.events("merged") == []
-    assert "rebase is a human decision" in err and "docs/backlog.md" in err
+    assert world.events("merged") == []
+    if entry == "ship":   # superseded for a ship's land by AC-266.1: back to the build
+        assert rc == 3 and "back to build:" in out and "docs/backlog.md" in out
+    else:
+        assert rc == 1 and "rebase is a human decision" in err and "docs/backlog.md" in err
     clean_checkout(world)
     assert git(world.repo, "rev-parse", "HEAD") == tip
 

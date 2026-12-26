@@ -635,21 +635,22 @@ def check_session(cwd: Path) -> list[dict]:
 
 
 def check_migration(repo: Path) -> list[dict]:
-    """AC-114.39: the 4.x plugins or files are still in place; the fix is the migration."""
-    fix = "cplat platform update --migrate"
+    """Plugins that no longer exist are still enabled, or 4.x files are still in place (AC-274.3)."""
+    import model
+    import settingsmerge
     out = []
-    old: list[str] = []
-    for f in (repo / ".claude" / "settings.json", Path.home() / ".claude" / "settings.json"):
+    for f, shown in ((repo / ".claude" / "settings.json", ".claude/settings.json"), (Path.home() / ".claude" / "settings.json", "~/.claude/settings.json")):
         try:
             enabled = (json.loads(f.read_text()) or {}).get("enabledPlugins") or {}
         except (OSError, ValueError, AttributeError):
             continue
-        old += [k for k in ("app@sdlc-foundry", "gitops@sdlc-foundry") if enabled.get(k) is True and k not in old]
-    if old:
-        out.append(check(WARN, "plugins (4.x)", f"{', '.join(old)} enabled: these plugins hold only tombstones in 5.0", fix))
+        names = ", ".join(k for k in settingsmerge.DROPPED_PLUGINS if enabled.get(k) is True)
+        if names:
+            fix = f"delete {names} from enabledPlugins in {shown}" + (" (cplat platform update does it)" if shown.startswith(".") else "")
+            out.append(check(WARN, "plugins (removed)", f"{names} enabled in {shown}: these plugins no longer exist", fix))
     files = sorted(str(p.relative_to(repo)) for n in ("app.yaml", "services.yaml") for p in (repo / "applications").glob(f"*/{n}"))
     if files:
-        out.append(check(WARN, "system.yaml", f"4.x files still in place: {', '.join(files)}", fix))
+        out.append(check(WARN, "system.yaml", f"4.x files still in place: {', '.join(files)}", model.FROM_4X_HINT))
     return out
 
 
@@ -695,34 +696,50 @@ def _operators() -> dict:
 OPERATOR_ORDER = (("cloudnative-pg", "cloudnative-pg"), ("seaweedfs", "seaweedfs-operator"),
                   ("plugin-barman-cloud", "plugin-barman-cloud"), ("cert-manager", "cert-manager"), ("velero", "velero"),
                   ("nack", "nack"), ("keda", "keda"), ("metrics-server", "metrics-server"))
-PROPERTY_OPERATORS = (("external-secrets", "external-secrets"), ("kyverno", "kyverno"), ("lgtm", "lgtm"))
+EXTRA_OPERATORS = (("external-secrets", "external-secrets"), ("kyverno", "kyverno"), ("lgtm", "lgtm"))
+
+
+def _cluster_info(repo: Path) -> tuple[list[str], bool]:
+    """(the cluster repos that list this system repo, whether one of them lists metrics-server); best effort: ([], False) when unknown."""
+    import clusterops
+    try:
+        url = (run(["git", "config", "--get", "remote.origin.url"], cwd=repo, check=False).stdout or "").strip()
+        found = core.parse_remote(url) if url else None
+        if not found or not core.has_gh():
+            return [], False
+        slug = found[1]
+        clusters = clusterops.listing(slug.split("/", 1)[0], slug)
+        metrics = False
+        for c in clusters:
+            with clusterops.Target(c).work() as cdir:
+                metrics = metrics or any("metrics-server" in ops for ops in clusterops.provided(cdir, slug).values())
+        return clusters, metrics
+    except Exception:  # noqa: BLE001  (no gh, no access, an unreadable cluster repo: the rows then say no cluster repo is known)
+        return [], False
 
 
 def check_operators(repo: Path, contexts: dict[str, str] | None = None) -> list[dict]:
-    """AC-115.18, AC-116.19, AC-117.30, AC-121.18 .. .22: the operators the resources, backups and properties need: installed vs expected.
+    """AC-247.1: one row per operator that the render's `operator_needs` names for the system repo, compared with the cluster.
 
     `contexts` (environment -> kube context, from `--context`) reads those environments in their cluster and fails on `missing`
-    and a major `older`; without it the rows are today's warnings against the current context."""
+    and a major `older`; without it the rows are warnings against the current context."""
+    import clusterops
     if not shutil.which("kubectl"):
         return []
-    models = _models(repo)
-    ops = OPERATOR_ORDER + (PROPERTY_OPERATORS if _property_operators_answer(repo) == "install" else ())
-    out = []
-    for op_name, chart_name in ops:
-        needs = _operator_needs(models, op_name, repo)
-        if needs:
-            out += _operator_row(models, needs, op_name, chart_name, contexts)
-    return out
-
-
-def _property_operators_answer(repo: Path) -> str:
-    """The repo's `property_operators` copier answer (`owner` when absent or unreadable)."""
-    import yaml
+    clusters, metrics = _cluster_info(repo)
     try:
-        answers = yaml.safe_load((repo / ".copier-answers.yml").read_text()) or {}
-        return str(answers.get("property_operators") or "owner")
-    except (OSError, AttributeError, yaml.YAMLError):
-        return "owner"
+        needed = clusterops.needs(repo, None, metrics)
+    except Exception:  # noqa: BLE001  (no readable renderer or system: check_migration and the render report it)
+        return []
+    models = _models(repo)
+    where = f"cluster repo {', '.join(clusters)}" if clusters else "no cluster repo lists this system"
+    cluster_name = clusters[0] if clusters else "<cluster repo>"
+    out = []
+    for op_name, chart_name in OPERATOR_ORDER + EXTRA_OPERATORS:
+        envs = _in_env_order({e for e, ops in needed.items() if op_name in ops})
+        if envs:
+            out += _operator_row(models, envs, op_name, chart_name, contexts, where, cluster_name)
+    return out
 
 
 def _lgtm_operator() -> dict:
@@ -793,16 +810,6 @@ def check_brokers(repo: Path) -> list[dict]:
     return out
 
 
-def _resource_metrics_answer(repo: Path) -> str:
-    """The repo's `resource_metrics` copier answer (`provided` when absent or unreadable)."""
-    import yaml
-    try:
-        answers = yaml.safe_load((repo / ".copier-answers.yml").read_text()) or {}
-        return str(answers.get("resource_metrics") or "provided")
-    except (OSError, AttributeError, yaml.YAMLError):
-        return "provided"
-
-
 def _scaled_on(models: list, keys: tuple[str, ...]) -> list[tuple[object, object]]:
     """(model, instance) of every instance whose scale triggers include one of `keys`, in model order."""
     return [(m, i) for m in models for i in m.instances if i.scale and any(k in i.scale["on"] for k in keys)]
@@ -810,49 +817,6 @@ def _scaled_on(models: list, keys: tuple[str, ...]) -> list[tuple[object, object
 
 def _names(models: list, pairs: list) -> str:
     return ", ".join(f"{m.system}/{i.component} ({i.environment})" if len(models) > 1 else f"{i.component} ({i.environment})" for m, i in pairs)
-
-
-def _operator_needs(models: list, op_name: str, repo: Path | None = None) -> list[str]:
-    """The environments that need operator `op_name` (design.md, versions section)."""
-    envs: set[str] = set()
-    if op_name == "keda":
-        return _in_env_order({e.name for m in models for e in m.environments if e.autoscaling == "keda"})
-    if op_name == "metrics-server":
-        if repo is None or _resource_metrics_answer(repo) != "install":
-            return []
-        return _in_env_order({i.environment for _, i in _scaled_on(models, ("cpu", "memory"))})
-    if op_name in ("external-secrets", "kyverno", "lgtm"):
-        return _property_needs(models, op_name)
-    for m in models:
-        if op_name == "velero":
-            envs |= {e.name for e in m.environments if e.backup}
-        elif op_name in ("plugin-barman-cloud", "cert-manager"):
-            envs |= {ri.environment for ri in m.resource_instances if ri.type == "database" and not ri.external and ri.backup}
-        else:
-            rtype = {"cloudnative-pg": "database", "nack": "broker"}.get(op_name, "bucket")
-            envs |= {ri.environment for ri in m.resource_instances if ri.type == rtype and not ri.external}
-    return _in_env_order(envs)
-
-
-def _property_needs(models: list, op_name: str) -> list[str]:
-    """The environments that need External Secrets, Kyverno or LGTM (design.md, AC-121.17): where an instance runs."""
-    envs: set[str] = set()
-    for m in models:
-        for e in m.environments:
-            ins = [i for i in m.instances if i.environment == e.name]
-            if not ins:
-                continue
-            if op_name == "kyverno" and e.policy != "off":
-                envs.add(e.name)
-            elif op_name == "lgtm" and e.observability is not None and e.observability.ui == "lgtm":
-                envs.add(e.name)
-            elif op_name == "external-secrets":
-                ris = [ri for ri in m.resource_instances if ri.environment == e.name]
-                comps = {c.name: c for c in m.components}
-                if (any(i.secrets or (comps.get(i.component) and comps[i.component].secret_refs) for i in ins)
-                        or any(ri.external or ri.type in ("bucket", "cache", "broker") for ri in ris) or e.backup):
-                    envs.add(e.name)
-    return _in_env_order(envs)
 
 
 def _in_env_order(envs) -> list[str]:
@@ -875,13 +839,7 @@ def check_metrics(repo: Path) -> list[dict]:
     if p.returncode == 0 and (p.stdout or "").strip() == "True":
         return [check(OK, "resource metrics", f"the cluster serves metrics.k8s.io; cpu and memory triggers: {names}")]
     detail = f"the current kube context serves no resource metrics (metrics.k8s.io); the cpu and memory triggers of {names} cannot scale"
-    if _resource_metrics_answer(repo) == "install":
-        ctx = (run(["kubectl", "config", "current-context"], check=False).stdout or "").strip() or "<ctx>"
-        fix = f"apply operators/root.yaml once: KUBE_CONTEXT={ctx} devbox run bootstrap (local: devbox run cluster-up)"
-    else:
-        fix = ("set resource_metrics: install in .copier-answers.yml and run devbox run render "
-               f"(the platform then installs metrics-server {_operators()['metrics-server']['chart_version']}), "
-               "or install a metrics server yourself")
+    fix = "list metrics-server in <cluster repo>'s cluster.yaml, or install a metrics server yourself"
     return [check(WARN, "resource metrics", detail, fix)]
 
 
@@ -952,21 +910,20 @@ def _crd_served(name: str, ctx: str | None) -> list[str]:
     return (p.stdout or "").split() if p.returncode == 0 else []
 
 
-def _operator_row(models: list, needs: list[str], op_name: str, chart_name: str, contexts: dict[str, str] | None = None) -> list[dict]:
+def _operator_row(models: list, needs: list[str], op_name: str, chart_name: str, contexts: dict[str, str] | None, where: str,
+                  cluster_name: str) -> list[dict]:
     op = _lgtm_operator() if op_name == "lgtm" else _operators()[op_name]
     covered = [e for e in needs if contexts and contexts.get(e)]
     if not covered:
-        return [_one_operator_row(models, needs, op_name, chart_name, op, None, needs)]
+        return [_one_operator_row(models, needs, op_name, chart_name, op, None, where, cluster_name)]
     ctxs = list(dict.fromkeys(contexts[e] for e in covered))
-    return [_one_operator_row(models, [e for e in covered if contexts[e] == c], op_name, chart_name, op, c, covered, many=len(ctxs) > 1)
-            for c in ctxs]
+    return [_one_operator_row(models, [e for e in covered if contexts[e] == c], op_name, chart_name, op, c, where, cluster_name,
+                              many=len(ctxs) > 1) for c in ctxs]
 
 
-def _one_operator_row(models: list, needs: list[str], op_name: str, chart_name: str, op: dict, ctx: str | None, _all: list[str],
-                      many: bool = False) -> dict:
-    owner_set = {e.name for m in models for e in m.environments if e.name in needs and e.operators == "owner"}
-    owner_envs = _in_env_order(owner_set) if ctx else sorted(owner_set)   # today's texts list them alphabetically
-    want, chart = op["operator_version"], op["chart_version"]
+def _one_operator_row(models: list, needs: list[str], op_name: str, chart_name: str, op: dict, ctx: str | None, where: str,
+                      cluster_name: str, many: bool = False) -> dict:
+    want = op["operator_version"]
     name = f"operator {op_name}" + (f" ({ctx})" if many else "")
     suffix = f"; queue-triggered: {_names(models, _scaled_on(models, ('consumes', 'cache')))}" if op_name == "keda" else ""
     selector = op.get("selector") or f"app.kubernetes.io/name={chart_name}"   # nack's chart labels its Deployment app: nack
@@ -980,16 +937,10 @@ def _one_operator_row(models: list, needs: list[str], op_name: str, chart_name: 
     crds = {c: {"expected": list(v), "served": _crd_served(c, ctx)} for c, v in expected_crds.items()}
     state = _operator_state(have, want, crds)
     info = {"state": state, "expected": want, "installed": have, "crds": crds, "shared": list(needs)}
-    owner = set(owner_envs) == set(needs)
-    where = f"operators: owner in {', '.join(owner_envs)}" if owner else f"Argo CD application operator-{op_name}"
     if have is None:
-        if owner:
-            fix = f"install the {chart_name} chart {chart} (operator {want})"
-        else:
-            cur = ctx or (run(["kubectl", "config", "current-context"], check=False).stdout or "").strip() or "<ctx>"
-            fix = f"apply operators/root.yaml once: KUBE_CONTEXT={cur} devbox run bootstrap (local: devbox run cluster-up)"
+        fix = f"list {op_name} in {cluster_name}'s cluster.yaml (the system commands open that PR)"
     else:
-        fix = f"move the {chart_name} chart to {chart} (operator {want})" if owner else f"sync operator-{op_name} in Argo CD"
+        fix = f"sync operator-{op_name} in the cluster repo's Argo CD"
     if ctx is None:     # today's rows and texts (AC-121.19)
         if have == want:
             row = check(OK, name, f"installed {have}, expected {want} ({where}){suffix}")

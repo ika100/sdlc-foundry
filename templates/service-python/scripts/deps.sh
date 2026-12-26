@@ -13,14 +13,11 @@ cmd="${1:-}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 helper="$here/deps_pyproject.py"
 
-# The pip-audit version devbox.json pins (the pin scripts/bump_template_pins.py moves); empty: the latest
-pip_audit_version() {
-  sed -n 's/.*"pip-audit@\([0-9][0-9.]*\)".*/\1/p' "$here/../devbox.json" 2>/dev/null | head -n 1
-}
+PIP_AUDIT_VERSION=2.10.1   # run with uvx, never a devbox package: nothing used it, and a Nix build of it that breaks stops `devbox install`
 
 # pip-audit on an export of uv.lock, so the result depends on the repo, not on the Python that runs it (#936).
 # Every workspace member's dependencies, never the members themselves (#1244: without --all-packages a workspace
-# exports only the root's). pip-audit runs from uvx in its own environment: devbox's Nix pip-audit has no pip, and
+# exports only the root's). pip-audit runs from uvx in its own environment: a Nix pip-audit has no pip, and
 # its pip_api calls `python -m pip` at import even with --disable-pip (#1244).
 #
 # export_lock <recipe> <req-file>: uv.lock must exist and match pyproject.toml (--locked, not --frozen, which
@@ -38,21 +35,45 @@ export_lock() {
 }
 
 pip_audit() { # <req-file> [pip-audit args]
-  local req="$1" ver
+  local req="$1"
   shift
-  ver="$(pip_audit_version)"
-  uvx --from "pip-audit${ver:+==$ver}" pip-audit -r "$req" --no-deps --disable-pip "$@"
+  uvx --from "pip-audit==$PIP_AUDIT_VERSION" pip-audit -r "$req" --no-deps --disable-pip "$@"
+}
+
+# The vulnerabilities this repo accepts (.trivyignore.yaml, spec 232, #1625): scripts/accepted-cves.sh checks every
+# entry (CVE or GHSA id, statement, expired_at after today and at most 30 days ahead) and prints one `accepted:` line
+# each; an invalid or expired entry fails the audit. Only an id on that list is ignored, nothing else.
+# accepted_ignores prints the accepted lines to stderr and the matching `--ignore-vuln <id>` words to stdout.
+accepted_ignores() {
+  local out id
+  [ -f .trivyignore.yaml ] || return 0
+  [ -f "$here/accepted-cves.sh" ] || return 0
+  if ! out="$(bash "$here/accepted-cves.sh" .trivyignore.yaml)"; then
+    printf '%s\n' "$out" >&2
+    echo "audit: .trivyignore.yaml has an invalid or expired entry: fix it before the audit can pass" >&2
+    return 1
+  fi
+  printf '%s\n' "$out" >&2
+  printf '%s\n' "$out" | sed -n 's/^accepted: \([^ ]*\) (.*/\1/p' | while IFS= read -r id; do
+    printf '%s\n%s\n' --ignore-vuln "$id"
+  done
 }
 
 locked_audit() { # <recipe> [pip-audit args]
-  local recipe="$1" req rc=0
+  local recipe="$1" req rc=0 ignores=() line ig
   shift
+  if [ "$recipe" = audit ]; then
+    ig="$(accepted_ignores)" || return 1
+    while IFS= read -r line; do
+      [ -n "$line" ] && ignores+=("$line")
+    done <<< "$ig"
+  fi
   req="$(mktemp)"
   if ! export_lock "$recipe" "$req"; then
     rm -f "$req"
     return 1
   fi
-  pip_audit "$req" "$@" || rc=$?
+  pip_audit "$req" ${ignores[@]+"${ignores[@]}"} "$@" || rc=$?
   rm -f "$req"
   return "$rc"
 }

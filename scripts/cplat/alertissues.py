@@ -76,6 +76,8 @@ class Action:
     number: int | None = None
     url: str | None = None
     detail: str = ""
+    alert: Alert | None = None     # file, fired-again, reopen, defer and the summary issue (spec 257)
+    signature: str = ""            # resolve: the signature of the issue that stopped firing (spec 257)
 
 
 @dataclass
@@ -322,7 +324,7 @@ class _Run:
                 else:
                     self.tr.comment(repo, issue.number, body, _CALL_S)
                     self.res.lines.append(f"fired again {_url(repo, issue.number)}: {name}")
-                self.res.actions.append(Action("fired-again", repo, name, issue.number, _url(repo, issue.number)))
+                self.res.actions.append(Action("fired-again", repo, name, issue.number, _url(repo, issue.number), alert=alert))
             elif plan.kind == "reopen":
                 issue = plan.issue
                 assert issue is not None
@@ -333,7 +335,7 @@ class _Run:
                     self.tr.reopen(repo, issue.number, _CALL_S)
                     self.tr.comment(repo, issue.number, body, _CALL_S)
                     self.res.lines.append(f"reopened {_url(repo, issue.number)}: {name}")
-                self.res.actions.append(Action("reopen", repo, name, issue.number, _url(repo, issue.number)))
+                self.res.actions.append(Action("reopen", repo, name, issue.number, _url(repo, issue.number), alert=alert))
         except TrackerError as e:
             if self._no_access(repo, e) and plan.kind != "suppressed":
                 again = self.decide(alert, self.gitops, self._reroute(repo, e))
@@ -350,7 +352,7 @@ class _Run:
             self.res.lines.append(f"DRY RUN: would file in {repo}: {name}")
             if plan.intended:
                 self.res.lines.append(f"DRY RUN: would file in {self.gitops} instead of {plan.intended[0]}: {plan.intended[1]}")
-            self.res.actions.append(Action("file", repo, name))
+            self.res.actions.append(Action("file", repo, name, alert=alert))
             return
         self.ensure(repo, sorted(set(labels) | set(labels_for_repo or [])))
         url = self.tr.create(repo, name, body, labels, _CALL_S)
@@ -358,7 +360,7 @@ class _Run:
         if plan.intended:
             self.res.lines.append(f"filed in {self.gitops} instead of {plan.intended[0]}: {plan.intended[1]}")
         m = re.search(r"/issues/(\d+)\s*$", url)
-        self.res.actions.append(Action("file", repo, name, int(m.group(1)) if m else None, url))
+        self.res.actions.append(Action("file", repo, name, int(m.group(1)) if m else None, url, alert=alert))
 
     # ----- summary issue of the cap
     def summarise(self, app: str, deferred: list[tuple[Alert, str]]) -> Alert:
@@ -380,7 +382,7 @@ class _Run:
                 else:
                     self.tr.comment(self.gitops, issue.number, body, _CALL_S)
                     self.res.lines.append(f"deferred list on {_url(self.gitops, issue.number)}")
-                self.res.actions.append(Action("summary-comment", self.gitops, name, issue.number, _url(self.gitops, issue.number)))
+                self.res.actions.append(Action("summary-comment", self.gitops, name, issue.number, _url(self.gitops, issue.number), alert=summary))
                 return
             self.apply(_Plan("new", summary, self.gitops))
         except TrackerError as e:
@@ -401,9 +403,9 @@ class _Run:
                 m = _SIGNATURE.search(issue.body or "")
                 if not m or marker not in issue.body.splitlines() or m.group(1) in firing:
                     continue
-                self._resolve_one(repo, issue)
+                self._resolve_one(repo, issue, m.group(1))
 
-    def _resolve_one(self, repo: str, issue: Issue) -> None:
+    def _resolve_one(self, repo: str, issue: Issue, signature: str) -> None:
         name = _issue_title(issue)
         n = issue.number
         close = "triage" in issue.labels
@@ -415,7 +417,7 @@ class _Run:
                 else:
                     self.tr.comment(repo, n, render_resolved(name, self.now, closed=close), _CALL_S)
                     self.res.lines.append(f"resolved {_url(repo, n)}: {name}")
-                self.res.actions.append(Action("resolve", repo, name, n, _url(repo, n)))
+                self.res.actions.append(Action("resolve", repo, name, n, _url(repo, n), signature=signature))
             elif not close:
                 return
             if close:
@@ -446,7 +448,7 @@ def reconcile(alerts: list[Alert], *, app: str, gitops_repo: str, repos: list[st
                 if new_seen > CAP_PER_POLL:
                     deferred.append((p.alert, p.repo))
                     run.res.lines.append(f"deferred (cap of {CAP_PER_POLL} new issues per poll): {title(p.alert)}")
-                    run.res.actions.append(Action("defer", p.repo, title(p.alert)))
+                    run.res.actions.append(Action("defer", p.repo, title(p.alert), alert=p.alert))
                     continue
             final.append(p)
         labels_by_repo: dict[str, set[str]] = {}

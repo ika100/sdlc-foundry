@@ -133,7 +133,7 @@ def read_json(path: Path) -> dict | None:
 def empty() -> dict:
     return {"schema": SCHEMA,
             "steering": {"paused": None, "slots": None, "pinned": [], "skipped": {}, "holds": {},
-                         "budget_today": None},
+                         "budget_today": None, "caller_holds": {}},
             "build": None, "ledger": {}, "counted": {}, "checks": {}, "snapshot": {}, "last_cycle": {},
             "events": [], "history": [], "days": {}, "seq": {}}
 
@@ -257,7 +257,45 @@ def resume_item(slug: str, key: str) -> None:
     def go(st: dict) -> None:
         st["steering"]["skipped"].pop(key, None)
         st["steering"]["holds"].pop(key, None)
+        st["steering"].setdefault("caller_holds", {}).pop(key, None)
     update(slug, go)
+
+
+def utc_stamp() -> str:
+    """The dispatcher clock (`now()`) in UTC as `YYYY-MM-DDTHH:MM:SSZ`: the start of a caller hold, part of its notification id."""
+    return now().astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def set_caller_hold(slug: str, key: str, reason: str, spec: str | None) -> tuple[dict, str]:
+    """Record a caller hold (spec 264). Returns (entry, "new" | "same" | "replaced"); the same reason keeps its `since`."""
+    out: dict = {}
+
+    def go(st: dict) -> None:
+        holds = st["steering"].setdefault("caller_holds", {})
+        old = holds.get(key)
+        if old and old.get("reason") == reason:
+            out["entry"], out["how"] = old, "same"
+            return
+        holds[key] = {"reason": reason, "since": utc_stamp(), "spec": spec}
+        out["entry"], out["how"] = holds[key], ("replaced" if old else "new")
+    update(slug, go)
+    return out["entry"], out["how"]
+
+
+def clear_caller_hold(slug: str, key: str) -> dict | None:
+    """Remove the caller hold of `key` and its line in the last cycle's held list; returns the removed entry."""
+    if key not in (load(slug)["steering"].get("caller_holds") or {}):
+        return None     # nothing to clear: no state is written (AC-264.5)
+    out: dict = {}
+
+    def go(st: dict) -> None:
+        out["entry"] = st["steering"].setdefault("caller_holds", {}).pop(key, None)
+        cycle = st.get("last_cycle") or {}
+        if cycle.get("held"):
+            items = {key, item_of(key)}
+            cycle["held"] = [h for h in cycle["held"] if h.get("item") not in items]
+    update(slug, go)
+    return out["entry"]
 
 
 def drop_held(slug: str, items: set[str]) -> None:

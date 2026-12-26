@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 410" width="1160" height="410" role="img">
+  <title>Architecture. On your machine, Claude Code runs slash commands (/system, /component, /instance, /resource, /platform) and agents (coder, tester and others). The commands run scripts/cplat, the tested Python CLI (component new, platform update, component add, instance promote, system status, platform doctor), which reads the sdlc-foundry repo (templates, shapes.yml, scripts) and creates and changes service repos (code, Dockerfile, CI) and the system repo (system.yaml rendered to manifests) on GitHub. The CI of a service repo builds and pushes images to GHCR. Argo CD reads only the system repo and deploys it to Kubernetes with Argo CD and a Gateway, which pulls the images from GHCR.</title>
+  <style>svg{--bg:#ffffff;--surface:#ffffff;--panel:#f6f7fa;--fg:#1d2330;--muted:#5b6475;--line:#d5d9e2;--accent:#3d4fc4;--accent-soft:#eceefc;--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--fg)}@media (prefers-color-scheme: dark){svg{--bg:#1a1e28;--surface:#1a1e28;--panel:#20242f;--fg:#e4e7ee;--muted:#9aa2b3;--line:#2f3545;--accent:#9aa6ff;--accent-soft:#232945;}}text{font-family:var(--sans)}.bg{fill:var(--bg)}.panel{fill:var(--panel);stroke:var(--line);stroke-width:1.2}.panel.acc{fill:var(--accent-soft);stroke:var(--accent);stroke-dasharray:6 4}.node{fill:var(--surface);stroke:currentColor;stroke-width:1.4}.node.acc{stroke:var(--accent);stroke-width:1.6}.node.you{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}.chip{fill:var(--surface);stroke:var(--muted);stroke-width:1}.edge{fill:none;stroke:currentColor;stroke-width:1.4}.edge.acc{stroke:var(--accent);stroke-width:1.8}.edge.m{stroke:var(--muted);stroke-dasharray:5 4}.edge.ret{stroke:var(--accent);stroke-dasharray:6 4}.life{stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 5}.kind{font-family:var(--mono);font-size:10.5px;letter-spacing:0.08em;fill:var(--muted)}.kind.acc{fill:var(--accent)}.name{font-size:15px;font-weight:600;fill:currentColor}.mname{font-family:var(--mono);font-size:14px;font-weight:600;fill:currentColor}.src{font-family:var(--mono);font-size:11px;fill:var(--muted)}.code{font-family:var(--mono);font-size:12px;fill:currentColor}.code.acc{fill:var(--accent)}.lbl{font-size:12px;fill:currentColor}.lbl.m{fill:var(--muted)}.lbl.acc{fill:var(--accent);font-weight:500}.badge{fill:var(--accent)}.badget{font-size:11px;font-weight:700;fill:var(--bg)}.arrow{fill:currentColor}.arrow.acc{fill:var(--accent)}.arrow.m{fill:var(--muted)}</style>
+  <defs>
+    <marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow"/></marker>
+    <marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow acc"/></marker>
+    <marker id="sm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow m"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1160" height="410"/>
+
+  <!-- Your machine -->
+  <rect x="20" y="20" width="260" height="364" rx="14" class="panel"/>
+  <text x="40" y="44" class="kind">CLAUDE CODE · YOUR MACHINE</text>
+
+  <rect x="40" y="70" width="220" height="96" rx="8" class="node you"/>
+  <text x="150" y="98" text-anchor="middle" class="kind acc">YOU TYPE</text>
+  <text x="150" y="120" text-anchor="middle" class="name">Slash commands</text>
+  <text x="150" y="140" text-anchor="middle" class="src">/system /component /instance</text>
+  <text x="150" y="155" text-anchor="middle" class="src">/resource /platform</text>
+
+  <rect x="40" y="250" width="220" height="66" rx="8" class="node"/>
+  <text x="150" y="278" text-anchor="middle" class="name">Agents</text>
+  <text x="150" y="298" text-anchor="middle" class="src">coder, tester, …</text>
+
+  <line x1="150" y1="166" x2="150" y2="248" class="edge" marker-end="url(#s)"/>
+
+  <!-- The platform -->
+  <text x="330" y="44" class="kind">THE PLATFORM</text>
+  <rect x="330" y="70" width="240" height="132" rx="8" class="node acc"/>
+  <text x="450" y="98" text-anchor="middle" class="mname">scripts/cplat</text>
+  <text x="450" y="117" text-anchor="middle" class="lbl m">tested Python</text>
+  <text x="450" y="146" text-anchor="middle" class="src">component new · platform update</text>
+  <text x="450" y="164" text-anchor="middle" class="src">component add · instance promote</text>
+  <text x="450" y="182" text-anchor="middle" class="src">system status · platform doctor</text>
+
+  <line x1="260" y1="118" x2="328" y2="118" class="edge acc" marker-end="url(#sa)"/>
+  <text x="294" y="110" text-anchor="middle" class="lbl acc">runs</text>
+
+  <path d="M330,272 V334 A120,10 0 0 0 570,334 V272" class="node"/>
+  <ellipse cx="450" cy="272" rx="120" ry="10" class="node"/>
+  <text x="450" y="306" text-anchor="middle" class="name">sdlc-foundry repo</text>
+  <text x="450" y="326" text-anchor="middle" class="src">templates · shapes.yml · scripts</text>
+
+  <line x1="450" y1="202" x2="450" y2="259" class="edge" marker-end="url(#s)"/>
+
+  <!-- GitHub -->
+  <rect x="610" y="20" width="250" height="364" rx="14" class="panel"/>
+  <text x="630" y="44" class="kind">GITHUB</text>
+
+  <rect x="635" y="60" width="200" height="64" rx="8" class="node"/>
+  <text x="735" y="87" text-anchor="middle" class="name">Service repos</text>
+  <text x="735" y="107" text-anchor="middle" class="src">code · Dockerfile · CI</text>
+
+  <path d="M635,186 V236 A100,9 0 0 0 835,236 V186" class="node"/>
+  <ellipse cx="735" cy="186" rx="100" ry="9" class="node"/>
+  <text x="735" y="218" text-anchor="middle" class="name">GHCR images</text>
+
+  <rect x="635" y="296" width="200" height="64" rx="8" class="node acc"/>
+  <text x="735" y="323" text-anchor="middle" class="name">System repo</text>
+  <text x="735" y="343" text-anchor="middle" class="src">system.yaml → manifests</text>
+
+  <line x1="570" y1="92" x2="633" y2="92" class="edge" marker-end="url(#s)"/>
+  <path d="M570,180 H592 V328 H633" class="edge" marker-end="url(#s)"/>
+
+  <line x1="735" y1="124" x2="735" y2="174" class="edge" marker-end="url(#s)"/>
+  <text x="745" y="153" class="lbl">CI builds, pushes</text>
+
+  <!-- Kubernetes -->
+  <text x="960" y="146" class="kind">CLUSTER</text>
+  <rect x="960" y="160" width="180" height="110" rx="8" class="node acc"/>
+  <text x="1050" y="194" text-anchor="middle" class="name">Kubernetes</text>
+  <rect x="975" y="216" width="70" height="24" rx="12" class="chip"/>
+  <text x="1010" y="232" text-anchor="middle" class="src">ArgoCD</text>
+  <rect x="1055" y="216" width="70" height="24" rx="12" class="chip"/>
+  <text x="1090" y="232" text-anchor="middle" class="src">Gateway</text>
+
+  <line x1="835" y1="212" x2="958" y2="212" class="edge" marker-end="url(#s)"/>
+  <text x="896" y="204" text-anchor="middle" class="lbl m">images</text>
+  <path d="M835,328 H1050 V272" class="edge acc" marker-end="url(#sa)"/>
+  <text x="942" y="348" text-anchor="middle" class="lbl acc">Argo reads only this repo</text>
+</svg>

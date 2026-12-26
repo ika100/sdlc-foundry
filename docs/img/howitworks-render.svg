@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 660" width="960" height="660" role="img">
+  <title>The render path. You run /component:add api web --expose and /component:set web --env API_URL=…; they write a system.yaml entry per service with port, probes, user, volumes, env, replicas, resources, expose and environments. scripts/render.py renders the entries into overlays/&lt;env&gt;/&lt;service&gt;/ (deployment, service, httproute, and a kustomization with the image tag) and into applicationset.yaml plus the bootstrap root app. devbox run validate then checks the overlays offline: labels, kustomize build and kubeconform.</title>
+  <style>svg{--bg:#ffffff;--surface:#ffffff;--panel:#f6f7fa;--fg:#1d2330;--muted:#5b6475;--line:#d5d9e2;--accent:#3d4fc4;--accent-soft:#eceefc;--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--fg)}@media (prefers-color-scheme: dark){svg{--bg:#1a1e28;--surface:#1a1e28;--panel:#20242f;--fg:#e4e7ee;--muted:#9aa2b3;--line:#2f3545;--accent:#9aa6ff;--accent-soft:#232945;}}text{font-family:var(--sans)}.bg{fill:var(--bg)}.panel{fill:var(--panel);stroke:var(--line);stroke-width:1.2}.panel.acc{fill:var(--accent-soft);stroke:var(--accent);stroke-dasharray:6 4}.node{fill:var(--surface);stroke:currentColor;stroke-width:1.4}.node.acc{stroke:var(--accent);stroke-width:1.6}.node.you{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}.chip{fill:var(--surface);stroke:var(--muted);stroke-width:1}.edge{fill:none;stroke:currentColor;stroke-width:1.4}.edge.acc{stroke:var(--accent);stroke-width:1.8}.edge.m{stroke:var(--muted);stroke-dasharray:5 4}.edge.ret{stroke:var(--accent);stroke-dasharray:6 4}.life{stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 5}.kind{font-family:var(--mono);font-size:10.5px;letter-spacing:0.08em;fill:var(--muted)}.kind.acc{fill:var(--accent)}.name{font-size:15px;font-weight:600;fill:currentColor}.mname{font-family:var(--mono);font-size:14px;font-weight:600;fill:currentColor}.src{font-family:var(--mono);font-size:11px;fill:var(--muted)}.code{font-family:var(--mono);font-size:12px;fill:currentColor}.code.acc{fill:var(--accent)}.lbl{font-size:12px;fill:currentColor}.lbl.m{fill:var(--muted)}.lbl.acc{fill:var(--accent);font-weight:500}.badge{fill:var(--accent)}.badget{font-size:11px;font-weight:700;fill:var(--bg)}.arrow{fill:currentColor}.arrow.acc{fill:var(--accent)}.arrow.m{fill:var(--muted)}</style>
+  <defs>
+    <marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow"/></marker>
+    <marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow acc"/></marker>
+    <marker id="sm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow m"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="960" height="660"/>
+
+  <!-- commands -->
+  <rect x="250" y="24" width="460" height="88" rx="10" class="node you"/>
+  <text x="480" y="46" text-anchor="middle" class="kind acc">YOU RUN</text>
+  <text x="480" y="72" text-anchor="middle" class="code">/component:add api web --expose</text>
+  <text x="480" y="94" text-anchor="middle" class="code">/component:set web --env API_URL=…</text>
+
+  <line x1="480" y1="112" x2="480" y2="146" class="edge acc" marker-end="url(#sa)"/>
+
+  <!-- system.yaml entry -->
+  <rect x="120" y="148" width="720" height="104" rx="10" class="panel"/>
+  <text x="480" y="172" text-anchor="middle" class="kind">SYSTEM.YAML</text>
+  <text x="480" y="196" text-anchor="middle" class="name">entry per service</text>
+  <g text-anchor="middle">
+    <rect x="190" y="212" width="40" height="22" rx="11" class="chip"/><text class="src" x="210" y="227">port</text>
+    <rect x="238" y="212" width="54" height="22" rx="11" class="chip"/><text class="src" x="265" y="227">probes</text>
+    <rect x="300" y="212" width="40" height="22" rx="11" class="chip"/><text class="src" x="320" y="227">user</text>
+    <rect x="348" y="212" width="60" height="22" rx="11" class="chip"/><text class="src" x="378" y="227">volumes</text>
+    <rect x="416" y="212" width="34" height="22" rx="11" class="chip"/><text class="src" x="433" y="227">env</text>
+    <rect x="458" y="212" width="67" height="22" rx="11" class="chip"/><text class="src" x="491.5" y="227">replicas</text>
+    <rect x="534" y="212" width="73" height="22" rx="11" class="chip"/><text class="src" x="570.5" y="227">resources</text>
+    <rect x="614" y="212" width="54" height="22" rx="11" class="chip"/><text class="src" x="641" y="227">expose</text>
+    <rect x="676" y="212" width="93" height="22" rx="11" class="chip"/><text class="src" x="722.5" y="227">environments</text>
+  </g>
+
+  <line x1="480" y1="252" x2="480" y2="286" class="edge acc" marker-end="url(#sa)"/>
+
+  <!-- renderer -->
+  <rect x="360" y="288" width="240" height="64" rx="10" class="node acc"/>
+  <text x="480" y="310" text-anchor="middle" class="kind">RENDERER</text>
+  <text x="480" y="335" text-anchor="middle" class="mname">scripts/render.py</text>
+
+  <path d="M430,352 V374 H300 V398" class="edge acc" marker-end="url(#sa)"/>
+  <path d="M530,352 V374 H750 V398" class="edge" marker-end="url(#s)"/>
+
+  <!-- overlays -->
+  <rect x="60" y="400" width="480" height="104" rx="10" class="node"/>
+  <text x="300" y="424" text-anchor="middle" class="kind">MANIFESTS · PER ENVIRONMENT</text>
+  <text x="300" y="448" text-anchor="middle" class="mname">overlays/&lt;env&gt;/&lt;service&gt;/</text>
+  <g text-anchor="middle">
+    <rect x="95" y="464" width="80" height="22" rx="11" class="chip"/><text class="src" x="135" y="479">deployment</text>
+    <rect x="181" y="464" width="60" height="22" rx="11" class="chip"/><text class="src" x="211" y="479">service</text>
+    <rect x="247" y="464" width="73" height="22" rx="11" class="chip"/><text class="src" x="283.5" y="479">httproute</text>
+    <rect x="326" y="464" width="179" height="22" rx="11" class="chip"/><text class="src" x="415.5" y="479">kustomization (image tag)</text>
+  </g>
+
+  <!-- applicationset -->
+  <rect x="600" y="400" width="300" height="104" rx="10" class="node"/>
+  <text x="750" y="424" text-anchor="middle" class="kind">ARGO CD</text>
+  <text x="750" y="452" text-anchor="middle" class="mname">applicationset.yaml</text>
+  <text x="750" y="478" text-anchor="middle" class="lbl m">+ bootstrap root app</text>
+
+  <line x1="300" y1="504" x2="300" y2="538" class="edge acc" marker-end="url(#sa)"/>
+
+  <!-- validate -->
+  <rect x="100" y="540" width="400" height="90" rx="10" class="node acc"/>
+  <text x="300" y="562" text-anchor="middle" class="kind">CHECK · OFFLINE</text>
+  <text x="300" y="588" text-anchor="middle" class="mname">devbox run validate</text>
+  <text x="300" y="610" text-anchor="middle" class="src">labels · kustomize build · kubeconform</text>
+</svg>

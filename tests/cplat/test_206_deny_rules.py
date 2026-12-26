@@ -24,6 +24,7 @@ OLD = ["Bash(git push --force*)", "Bash(git push -f*)", "Bash(git push * --force
        "Bash(git mv -f*)", "Bash(git mv --force*)", "Bash(git mv * -f*)", "Bash(git mv * --force*)",   # #1494
        "Bash(mkdir /*)", "Bash(mkdir * /*)", "Bash(mkdir ~*)", "Bash(mkdir * ~*)", "Bash(mkdir *..*)", "Bash(mkdir *$*)",
        "Bash(git -C * --output*)",   # #1531
+       "Bash(git -C *..*)",   # #1594
        "Bash(gh api *code-scanning*)"]
 
 
@@ -60,7 +61,7 @@ def must_refuse(d, b):
             """gh api graphql -f query='mutation{mergePullRequest(input:{pullRequestId:"x"}){clientMutationId}}'""",
             "cplat pr wait 7 --merge", "git rm -f x", "git rm -rf src",
             "git mv -f a.py b.py", "git mv --force a.py b.py", "git mv a.py b.py -f", "mkdir -p /etc/x", "mkdir ../outside",
-            "mkdir -p src/../../outside", "mkdir ~/x", "mkdir -p $HOME/x",
+            "mkdir -p src/../../outside", "git -C /w/.claude/worktrees/agent-a/../../../x status", "mkdir ~/x", "mkdir -p $HOME/x",
             "gh api repos/acme/x/code-scanning/alerts?pr=7&state=open",
             "gh api -X PATCH repos/acme/x/code-scanning/alerts/3 -f state=dismissed"]
 

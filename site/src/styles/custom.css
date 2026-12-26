@@ -469,11 +469,6 @@ header.header {
   cursor: zoom-in;
 }
 
-/* screenshots of the console: a soft frame, like a window */
-.sl-markdown-content img[src*='/img/console/'] {
-  box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--brand-1) 35%, transparent);
-}
-
 /* ---------- layout: a narrow "On this page" bar at the right edge, more room for the text ---------- */
 @media (min-width: 72rem) {
   :root {

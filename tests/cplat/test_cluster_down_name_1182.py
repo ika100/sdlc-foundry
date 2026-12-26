@@ -111,7 +111,7 @@ def gitops(tmp_path: Path, system: str | None = "demo"):
     if system:
         (root / "applications" / system).mkdir()
     (root / "scripts").mkdir()
-    for f in ("local-cluster.sh", "ports.sh"):
+    for f in ("local-cluster.sh", "ports.sh", "cluster-pointer.sh"):
         shutil.copy(TEMPLATES / "system" / "scripts" / f, root / "scripts" / f)
     shutil.copy(TEMPLATES / "system" / "devbox.json", root / "devbox.json")
     (root / ".copier-answers.yml").write_text("github_org: acme\n")
@@ -126,35 +126,20 @@ def gitops(tmp_path: Path, system: str | None = "demo"):
     return root, env, log
 
 
-def test_gitops_cluster_down_deletes_the_systems_own_cluster(tmp_path):
-    root, env, log = gitops(tmp_path)
-    p = devbox_run(root, "cluster-down", env=env)
-    assert p.returncode == 0, p.stderr
-    assert deletes(log) == ["k3d cluster delete demo-local"]
-    assert "Deleting k3d cluster demo-local" in p.stdout
-
-
-@pytest.mark.parametrize("arg", ["demo-local", "k3d-demo-local"])
-def test_gitops_cluster_down_accepts_its_own_name(tmp_path, arg):
-    root, env, log = gitops(tmp_path)
-    p = devbox_run(root, "cluster-down", arg, env=env)
-    assert p.returncode == 0, p.stderr
-    assert deletes(log) == ["k3d cluster delete demo-local"]
-
-
+@pytest.mark.parametrize("args", [(), ("demo-local",), ("k3d-demo-local",), ("other-local",)])
 @pytest.mark.parametrize("recipe", ["cluster-down", "cluster-up"])
-def test_gitops_cluster_recipes_refuse_another_clusters_name(tmp_path, recipe):
+def test_gitops_cluster_recipes_point_at_the_cluster_repo_and_touch_no_cluster(tmp_path, recipe, args):  # AC-247.3: 6.0 replaces the own-cluster recipes
     root, env, log = gitops(tmp_path)
-    p = devbox_run(root, recipe, "other-local", env=env)
-    assert p.returncode == 2
-    assert "'other-local' is not this repo's cluster" in p.stderr and "demo-local" in p.stderr
+    p = devbox_run(root, recipe, *args, env=env)
+    assert p.returncode == 1
+    assert "managed by the cluster repo that lists it" in p.stderr and f"devbox run {recipe}" in p.stderr
     assert k3d_calls(log) == []
 
 
-def test_gitops_cluster_down_without_a_system_never_calls_k3d_without_a_name(tmp_path):
+def test_gitops_cluster_down_without_a_system_never_calls_k3d(tmp_path):
     root, env, log = gitops(tmp_path, system=None)
     p = devbox_run(root, "cluster-down", env=env)
-    assert p.returncode == 2 and "no cluster name" in p.stderr
+    assert p.returncode == 1 and "cluster repo" in p.stderr
     assert k3d_calls(log) == []
 
 

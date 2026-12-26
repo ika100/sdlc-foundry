@@ -83,3 +83,4 @@ None.
 - 2026-11-10 building
 - 2026-11-10 done
 - 2026-11-15 AC-171.8 superseded by AC-202.1 (spec 202): a session may stop while a cplat wait it started still runs, so it makes no model calls while waiting (#750)
+- 2026-12-22 the stop clause of AC-171.6 is superseded for a ship's land by AC-266.1 (spec 266)

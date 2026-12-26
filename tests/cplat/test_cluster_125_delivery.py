@@ -120,7 +120,7 @@ def test_ac_125_16_the_e2e_script_has_the_steps_and_assertions_of_the_design(): 
     t = read(path)
     assert subprocess.run(["bash", "-n", str(path)]).returncode == 0
     for needle in ("alpha-gitops", "beta-gitops", "e2e-cluster", "github_org=e2e", "cloudnative-pg", "external-secrets", "type: database",
-                   "operators: owner", "LOCAL_CLUSTER=e2e-cluster-local", "E2E_CLUSTER_PORT:-8098", "WITH_ARGO=0", "WITH_CNPG=1", "CNPG_VERSION=",
+                   "LOCAL_CLUSTER=e2e-cluster-local", "E2E_CLUSTER_PORT:-8098", "WITH_ARGO=0", "WITH_CNPG=1", "CNPG_VERSION=",
                    "WITH_ESO=1", "ESO_VERSION=", "WITH_KYVERNO=0", "WITH_LGTM=0", "WITH_SEAWEEDFS=0", "scripts/local-cluster.sh", "addons/dev/db",
                    "Cluster in healthy state", "400", "app.kubernetes.io/name=cloudnative-pg", "wc -l", "E2E_KEEP", "E2E CLUSTER OK",
                    "targetRevision"):
@@ -190,7 +190,7 @@ def test_ac_125_17_the_devbox_recipes_and_ci_of_the_template(repo):  # AC-125.17
     check_job = next(j for j in wf["jobs"].values() if j.get("name") == "check (registered systems)")
     envs = [st["env"]["GH_TOKEN"] for st in check_job["steps"] if "GH_TOKEN" in st.get("env", {})]
     # the App token comes first (spec 242), the secret is the fallback
-    assert "${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.SYSTEMS_TOKEN }}" in envs
+    assert "${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.SYSTEMS_TOKEN || github.token }}" in envs
 
 
 def test_ac_125_17_the_validate_recipe_gives_kubeconform_a_yaml_file(repo):  # AC-125.17

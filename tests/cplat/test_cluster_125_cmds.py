@@ -2,13 +2,28 @@
 
 Contract: design.md section 7. Everything runs through `cplat.main`; `gh` is a PATH stub that serves fixture system repos and records
 calls, git pushes to a local bare `origin`. A missing noun, module or flag fails the test, never the collection."""
+import subprocess
+
 import pytest
 
+import cluster_fixtures as cf
+import clusterrepo
 import cplat
-from cluster_fixtures import ORG, base, cluster_repo, git, git_repo, render_ok, stubs, sys_doc, system_repo
+from cluster_fixtures import ORG, base, cluster_repo, git, git_repo, render_ok, stubs
+from core import PlatformError
 from system_fixtures import files
 
 TODO = f"{ORG}/todo-gitops"
+
+
+def sys_doc(name, **kw):
+    """A 6.0 system: no `operators` key (spec 247)."""
+    return cf.sys_doc(name, **{"owner_envs": (), **kw})
+
+
+def system_repo(fixtures, slug, doc=None, **kw):
+    """A system repo on platform 6.0.0 (spec 247: the cluster check refuses a release below 6.0)."""
+    return cf.system_repo(fixtures, slug, doc, **{"release": "6.0.0", **kw})
 
 
 def run(*argv, capsys):
@@ -157,13 +172,13 @@ def test_ac_125_7_add_reads_the_name_adds_the_entry_renders_and_opens_one_pr(wor
 
 @pytest.mark.parametrize("dry", [False, True], ids=["run", "dry-run"])
 def test_add_a_system_that_would_install_operators_itself_stops_before_any_change(world, tmp_path, capsys, dry):  # #263
-    system_repo(world["fixtures"], f"{ORG}/self-gitops", sys_doc("self", owner_envs=()))
+    system_repo(world["fixtures"], f"{ORG}/self-gitops", sys_doc("self", owner_envs=("dev",)))
     repo = committed(world, tmp_path, base())
     before = (repo / "cluster.yaml").read_text()
     rc, out, err = run("add", f"{ORG}/self-gitops", "--repo-dir", repo, *(["--dry-run"] if dry else []), capsys=capsys)
     assert rc == 1, out + err
     assert "self (acme/self-gitops) fails this cluster's check, nothing was changed" in err
-    assert f"self (dev): would install operators itself: set environments.dev.operators: owner in {ORG}/self-gitops" in err
+    assert f"still installs operators itself (environments.dev.operators on main): run /platform:update --migrate in {ORG}/self-gitops" in err
     assert (repo / "cluster.yaml").read_text() == before and git(repo, "status", "--porcelain") == ""
     assert "cluster/add-self" not in branches(repo) and not any(c.startswith("pr create") for c in gh_calls(world))
 
@@ -318,6 +333,22 @@ def test_ac_125_8_remove_from_a_cluster_without_systems_says_none(world, tmp_pat
     repo = committed(world, tmp_path, base())
     rc, out, err = run("remove", "todo", "--repo-dir", repo, capsys=capsys)
     assert rc == 1 and "unknown system 'todo' (registered: none)" in err
+
+
+def test_the_token_is_asked_for_only_when_a_system_repo_is_not_public(world, tmp_path, monkeypatch):  # #1683
+    repo = committed(world, tmp_path, base(systems={"ai-ops": {"repo": f"{ORG}/ai"}}))
+    seen = {TODO: "PUBLIC", f"{ORG}/ai": "PUBLIC"}
+
+    def fake(cmd, **kw):
+        out = seen.get(cmd[3], "") if cmd[:3] == ["gh", "repo", "view"] else "" if cmd[:3] == ["gh", "secret", "list"] else None
+        assert out is not None, cmd
+        return subprocess.CompletedProcess(cmd, 0 if cmd[1] == "secret" or out else 1, out + "\n", "")
+    monkeypatch.setattr(clusterrepo, "run", fake)
+    clusterrepo._require_token(repo, TODO)                    # every system repo is public: no secret needed
+    for other in ("PRIVATE", ""):                             # one private repo, or one GitHub does not answer for
+        seen[f"{ORG}/ai"] = other
+        with pytest.raises(PlatformError, match="has no SYSTEMS_TOKEN secret"):
+            clusterrepo._require_token(repo, TODO)
 
 
 @pytest.mark.parametrize("dry", [False, True], ids=["run", "dry-run"])

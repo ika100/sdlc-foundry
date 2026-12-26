@@ -13,7 +13,8 @@ A reader page is `README.md`, a guide in `docs/`, or a page of the site. Each on
 3. **Mean.** Keep the mean sentence length of a page to at most 20 words.
 4. **Paragraph.** Keep each paragraph to at most 100 words. Each list item counts as its own paragraph.
 5. **Replaced terms.** Never use a term from the table under Terms in prose. Use the term in its second column. Code, shape ids, command names and file names keep their old spelling.
-6. **Glossary.** Link the first use of each term listed under Glossary terms below to its entry in the glossary.
+6. **Page length.** Keep a page to at most 2,500 words of prose. Split a longer page, or link to the page that already says it. The landing page, `site/src/content/docs/index.mdx`, holds at most 600 words: the hero title and tagline plus the visible body text, and the `title` and `description` of cards. Generated Reference pages and the records (`docs/PERFORMANCE.md`, `docs/BASELINES.md`) are not counted.
+7. **Glossary.** Link the first use of each term listed under Glossary terms below to its entry in the glossary.
 
 Code, tables and headings are not prose, so the rules skip them. Inline code counts as one word, and a link counts by its text.
 

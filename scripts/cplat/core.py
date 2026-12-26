@@ -350,8 +350,8 @@ def _run(cmd: list[str], cwd: Path | str | None, check: bool, capture: bool, env
         if waited + wait > RATE_LIMIT_MAX_WAIT:
             raise PlatformError(f"GitHub's {kind} rate limit is still exhausted after waiting {int(waited // 60)} min for "
                                 f"`{' '.join(cmd[:3])}`",
-                                hint="another tool is using this account's GitHub budget (for example a second `cplat platform ui` "
-                                     "console or another session's CI waits): stop it, then run the command again")
+                                hint="another tool is using this account's GitHub budget (for example another session's CI waits "
+                                     "or a polling script): stop it, then run the command again")
         until = time.strftime("%H:%M", time.gmtime(now() + wait))
         print(f"GitHub rate limit ({kind}): waiting until {until} UTC", file=sys.stderr, flush=True)
         slept = _rate_limit_sleep(wait, kind)

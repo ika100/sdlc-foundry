@@ -28,7 +28,7 @@ if [ -n "$clusters" ]; then
     echo "ERROR: name the cluster to delete: devbox run cluster-down <cluster> (clusters: ${listed})" >&2
     exit 2
   fi
-  if ! printf '%s\n' "$clusters" | grep -qxF -- "$want"; then
+  if ! grep -qxF -- "$want" <<<"$clusters"; then
     echo "ERROR: unknown cluster '${want}' (clusters: ${listed}); nothing deleted" >&2
     exit 1
   fi

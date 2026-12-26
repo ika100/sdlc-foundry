@@ -35,6 +35,21 @@ def needs(job: dict) -> list[str]:
     return [n] if isinstance(n, str) else list(n)
 
 
+def gate_needs(job: dict) -> list[str]:
+    """The needs of a code job without `reuse` (spec 255: the reuse form adds that job; it is no gate)."""
+    return [n for n in needs(job) if n != "reuse"]
+
+
+def unreused(cond: str) -> str:
+    """A step `if` without the reuse form's leading `env.REUSED != 'true' && ` (spec 255) and the parentheses around the rest."""
+    prefix = "env.REUSED != 'true' && "
+    if cond.startswith(prefix):
+        cond = cond[len(prefix):]
+        if cond.startswith("(") and cond.endswith(")"):
+            cond = cond[1:-1]
+    return cond
+
+
 def release_job(template: str) -> str:
     return "release-image" if template in SERVICES else "publish"
 
@@ -46,7 +61,7 @@ def test_the_code_jobs_need_the_changes_job_and_skip_on_a_docs_only_change(templ
     js = jobs(template)
     assert js["changes"]["outputs"]["code"] == "${{ steps.diff.outputs.code }}"
     for name in CODE_JOBS + (["docker"] if template in SERVICES else []):
-        assert needs(js[name]) == ["changes"], name
+        assert gate_needs(js[name]) == ["changes"], name
         cond = js[name]["if"]
         # a failed changes job leaves the output empty: `!= 'false'` then runs the job, and !cancelled() lets it run
         assert "needs.changes.outputs.code != 'false'" in cond and "!cancelled()" in cond, name
@@ -57,13 +72,13 @@ def test_the_code_jobs_need_the_changes_job_and_skip_on_a_docs_only_change(templ
 @pytest.mark.parametrize("template", TEMPLATES)
 def test_security_always_runs_on_a_pull_request_and_scans_secrets_alone_on_docs(template):
     sec = jobs(template)["security"]
-    assert needs(sec) == ["changes"] and "code" not in sec["if"] and "github.ref_type != 'tag'" in sec["if"]
+    assert gate_needs(sec) == ["changes"] and "code" not in sec["if"] and "github.ref_type != 'tag'" in sec["if"]
     steps = {str(s.get("run")): s for s in sec["steps"] if s.get("run")}
-    assert steps["devbox run security"]["if"] == "needs.changes.outputs.code != 'false'"
-    assert steps["devbox run secrets-scan"]["if"] == "needs.changes.outputs.code == 'false'"
+    assert unreused(steps["devbox run security"]["if"]) == "needs.changes.outputs.code != 'false'"
+    assert unreused(steps["devbox run secrets-scan"]["if"]) == "needs.changes.outputs.code == 'false'"
     for run, step in steps.items():
         if run.startswith("devbox run install"):
-            assert step["if"] == "needs.changes.outputs.code != 'false'"   # docs need no dependency install
+            assert unreused(step["if"]) == "needs.changes.outputs.code != 'false'"   # docs need no dependency install
 
 
 @pytest.mark.parametrize("template", TEMPLATES)
@@ -92,7 +107,7 @@ def test_the_tag_job_needs_only_main_ci_which_runs_only_on_the_tag(template):
 @pytest.mark.parametrize("template", SERVICES)
 def test_main_still_runs_every_gate_before_the_image_is_tagged(template):
     js = jobs(template)
-    assert sorted(needs(js["docker-publish"])) == sorted(["quality", "test", "security", "ci-extra", "docker"])
+    assert sorted(needs(js["docker-publish"])) == sorted(["quality", "test", "security", "ci-extra", "docker", "reuse"])
     assert needs(js["pin-dev"]) == ["docker-publish"]
 
 

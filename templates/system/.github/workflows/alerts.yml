@@ -26,8 +26,31 @@ jobs:
           PLATFORM_APP_ID: ${{ vars.PLATFORM_APP_ID }}
           PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
         run: bash scripts/app-token.sh alerts
+      - name: Notify secrets (spec 257)
+        id: notify
+        continue-on-error: true
+        run: devbox run alert-notify-secrets
       - name: Poll
         env:
+          ALERTS_NOTIFY_WORKFLOW: "1"
+          ALERTS_NOTIFY_SLOT_1_NAME: ${{ steps.notify.outputs.slot1 }}
+          ALERTS_NOTIFY_SLOT_1: ${{ steps.notify.outputs.slot1 != '' && secrets[steps.notify.outputs.slot1] || '' }}
+          ALERTS_NOTIFY_SLOT_2_NAME: ${{ steps.notify.outputs.slot2 }}
+          ALERTS_NOTIFY_SLOT_2: ${{ steps.notify.outputs.slot2 != '' && secrets[steps.notify.outputs.slot2] || '' }}
+          ALERTS_NOTIFY_SLOT_3_NAME: ${{ steps.notify.outputs.slot3 }}
+          ALERTS_NOTIFY_SLOT_3: ${{ steps.notify.outputs.slot3 != '' && secrets[steps.notify.outputs.slot3] || '' }}
+          ALERTS_NOTIFY_SLOT_4_NAME: ${{ steps.notify.outputs.slot4 }}
+          ALERTS_NOTIFY_SLOT_4: ${{ steps.notify.outputs.slot4 != '' && secrets[steps.notify.outputs.slot4] || '' }}
+          ALERTS_NOTIFY_SLOT_5_NAME: ${{ steps.notify.outputs.slot5 }}
+          ALERTS_NOTIFY_SLOT_5: ${{ steps.notify.outputs.slot5 != '' && secrets[steps.notify.outputs.slot5] || '' }}
+          ALERTS_NOTIFY_SLOT_6_NAME: ${{ steps.notify.outputs.slot6 }}
+          ALERTS_NOTIFY_SLOT_6: ${{ steps.notify.outputs.slot6 != '' && secrets[steps.notify.outputs.slot6] || '' }}
+          ALERTS_NOTIFY_SLOT_7_NAME: ${{ steps.notify.outputs.slot7 }}
+          ALERTS_NOTIFY_SLOT_7: ${{ steps.notify.outputs.slot7 != '' && secrets[steps.notify.outputs.slot7] || '' }}
+          ALERTS_NOTIFY_SLOT_8_NAME: ${{ steps.notify.outputs.slot8 }}
+          ALERTS_NOTIFY_SLOT_8: ${{ steps.notify.outputs.slot8 != '' && secrets[steps.notify.outputs.slot8] || '' }}
+          ALERTS_NOTIFY_SLOT_9_NAME: ${{ steps.notify.outputs.slot9 }}
+          ALERTS_NOTIFY_SLOT_9: ${{ steps.notify.outputs.slot9 != '' && secrets[steps.notify.outputs.slot9] || '' }}
           GH_TOKEN: ${{ github.token }}
           ALERTS_TOKEN: ${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.ALERTS_TOKEN }}
           ALERTS_QUERY_AUTHORIZATION: ${{ secrets.ALERTS_QUERY_AUTHORIZATION }}

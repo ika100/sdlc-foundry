@@ -38,6 +38,7 @@ Usage limit (spec 184): a session that ends with the usage-limit message (or sil
 `paused: usage limit, resumes at <time>` (or `next try at <time>`, backing off 5, 10, 20, 40, 60 min), then the same
 prompt starts again. A pause is no invocation, no stop without progress and no budget minutes. Pauses beyond 360 min
 stop the run: `environment pause: usage limit resets at <time>`, exit 1, escalated with cause `environment`.
+With `CPLAT_USAGE_LIMIT_END=1` (spec 265) the first hit ends the run: `usage limit: resets at <time>`, stop reason `usage-limit`, abandoned.
 
 Slot (spec 184): every run holds one of the repo's `slots` (counted over every worktree and clone of the machine). When
 none is free the run starts no session and prints `waiting for a slot: held by <command> (pid, since, checkout)`; it starts
@@ -91,7 +92,14 @@ def clock() -> dt.datetime:   # tests replace this
     return dt.datetime.now()
 
 
+_watched: subprocess.Popen | None = None   # the session `watch` polls: its sleep ends when the session does
+
+
 def sleep(seconds: float) -> None:   # tests replace this
+    if _watched is not None:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            _watched.wait(timeout=seconds)     # a session that ends mid-poll is seen at once, not after the whole interval
+        return
     time.sleep(seconds)
 
 
@@ -454,7 +462,12 @@ def watch(p: subprocess.Popen, minutes: float, guard: loopguard.Guard | None) ->
                 p.kill()
                 p.wait()
             return LOOPED
-        sleep(GUARD_POLL)
+        global _watched
+        _watched = p
+        try:
+            sleep(GUARD_POLL)
+        finally:
+            _watched = None
 
 
 def phase_of(repo: Path, command: str, unit: str | None = None) -> str:
@@ -676,6 +689,8 @@ def stop_of(result: str, code: int) -> tuple[str, str]:
     """(stop_reason, outcome) of a headless invocation, from its result line (spec 087)."""
     if result == "finished" or result.startswith("shipped"):
         return "done", "done"
+    if result.startswith("usage limit:"):             # spec 265: CPLAT_USAGE_LIMIT_END=1, the first hit ends the run
+        return "usage-limit", "abandoned"
     if result.startswith("preflight failed"):
         return "preflight", "escalated"
     if result.startswith("environment pause:"):       # spec 184: the usage limit outlasted the run's pauses

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Bootstrap a cluster: one human, once. Stores one Argo CD credential template for the org, applies the operators root,
-# waits for each operator's CRD, then applies the systems root. After that, systems and operators change only through
+# waits for each operator's CRD and Deployments, then applies the systems root. After that, systems and operators change only through
 # merged PRs to this repo. Re-running it changes nothing that is in sync.
 #
 #   KUBE_CONTEXT=<ctx> REPO_TOKEN=<token> devbox run bootstrap [<cluster>]
@@ -11,6 +11,7 @@
 # Environment:
 #   KUBE_CONTEXT    the cluster to bootstrap (required)
 #   REPO_TOKEN      read-only token (Contents: read) for this repo and every system repo under https://github.com/<org> (required)
+#   FETCH_TIMEOUT   seconds to wait for the git fetch of origin/main (default 30)
 #   CRD_WAIT_TRIES  how often to poll for each CRD, every 3 s (default 200 = 10 minutes)
 set -euo pipefail
 
@@ -37,11 +38,12 @@ if [ -n "$clusters" ]; then
     echo "ERROR: name the cluster to bootstrap: devbox run bootstrap <cluster> (clusters: ${cluster_list})" >&2
     exit 1
   fi
-  if ! echo "$clusters" | grep -qxF -- "$want"; then
+  # a here-string, not a pipe: under pipefail `grep -q` closing the pipe early can fail the writer (SIGPIPE), a rare false "unknown cluster"
+  if ! grep -qxF -- "$want" <<<"$clusters"; then
     echo "ERROR: unknown cluster '${want}' (clusters: ${cluster_list})" >&2
     exit 1
   fi
-  first=$(echo "$clusters" | head -1)
+  first=${clusters%%$'\n'*}
 else
   want="${want:-$repo_cluster}"
   if [ "$want" != "$repo_cluster" ]; then
@@ -56,7 +58,28 @@ k() { kubectl --context "$ctx" "$@"; }
 
 # Spec 142 (AC-142.3): apply what main holds on GitHub, never a stale checkout. A clone of main that is behind origin/main
 # fast-forwards first; one that cannot (local commits, another branch) stops and names the commit it is missing.
-if git rev-parse --git-dir >/dev/null 2>&1 && git fetch -q origin main 2>/dev/null; then
+# The cluster repo is private, so the fetch uses REPO_TOKEN, never asks a credential helper (a macOS Keychain dialog hung it
+# unseen), and gives up after FETCH_TIMEOUT seconds (default 30) with one line saying so.
+fetch_origin() {
+  local limit="${FETCH_TIMEOUT:-30}" auth pid start=$SECONDS
+  auth=$(printf 'x-access-token:%s' "$REPO_TOKEN" | base64 | tr -d '\n')
+  GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=2 \
+    GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0= \
+    GIT_CONFIG_KEY_1=http.https://github.com/.extraheader GIT_CONFIG_VALUE_1="Authorization: Basic ${auth}" \
+    git fetch -q origin main </dev/null 2>/dev/null &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ $((SECONDS - start)) -ge "$limit" ]; then
+      kill "$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+      echo "Skipped the check against origin/main: git fetch took longer than ${limit} s (set FETCH_TIMEOUT to wait longer)." >&2
+      return 1
+    fi
+    sleep 0.2
+  done
+  wait "$pid"
+}
+if git rev-parse --git-dir >/dev/null 2>&1 && fetch_origin; then
   behind=$(git rev-list --count HEAD..origin/main 2>/dev/null || echo 0)
   if [ "$behind" != 0 ]; then
     if [ "$(git branch --show-current)" = main ] && git merge -q --ff-only origin/main 2>/dev/null; then
@@ -130,6 +153,22 @@ while read -r op crd kind; do
     fi
     sleep 3
   done
+  # #1687: the CRD appears before the operator's pods do. Until its Deployments (the admission webhook above all) are Available,
+  # the first sync of a custom resource is refused ("no endpoints available") and the next `cplat system wait` turns red.
+  ns=$(k -n argocd get application "operator-${op}" -o jsonpath='{.spec.destination.namespace}' 2>/dev/null || true)
+  if [ -n "$ns" ] && [ "$ns" != argocd ]; then
+    echo "Waiting for the Deployments of operator ${op} in ${ns}"
+    i=0
+    until k -n "$ns" wait --for=condition=Available deployment --all --timeout=10s >/dev/null 2>&1; do
+      i=$((i + 1))
+      if [ "$i" -ge "$tries" ]; then
+        echo "ERROR: the Deployments of operator ${op} in ${ns} were not Available within 10 minutes." >&2
+        echo "  fix: inspect the pods: kubectl --context ${ctx} -n ${ns} get pods,events" >&2
+        exit 1
+      fi
+      sleep 3
+    done
+  fi
 done <<< "$crds"
 
 echo "Applying the systems"

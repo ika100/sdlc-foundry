@@ -14,10 +14,16 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
+import dispatch_checkpoint
+import dispatch_claims
 import dispatch_state as ds
 import dispatch_units as du
+import land_replan
+import ship
 import spec as specmod
 import spec_pr
 from core import PlatformError
@@ -26,8 +32,8 @@ MARK = "<!-- cplat-dispatch-answer -->"
 SPEC_FILE = "docs/specs/{id}/spec.md"
 
 
-def _stop_state(worktree: Path) -> dict | None:
-    """The ship state of the stopped run: the live one, else the newest archive (the glob `ship.revive_escalated` uses)."""
+def _stop_found(worktree: Path) -> tuple[Path, dict] | None:
+    """The ship state file of the stopped run and its document: the live one, else the newest archive (the glob `ship.revive_escalated` uses)."""
     gd = ds.unit_git_dir(worktree)
     files = [gd / "cplat-ship.json", *reversed(sorted(gd.glob("cplat-ship-*-[0-9]*.json")))]
     for f in files:
@@ -36,8 +42,33 @@ def _stop_state(worktree: Path) -> dict | None:
         except (OSError, ValueError):
             continue
         if isinstance(doc, dict):
-            return doc
+            return f, doc
     return None
+
+
+def _stop_state(worktree: Path) -> dict | None:
+    found = _stop_found(worktree)
+    return found[1] if found else None
+
+
+def _land_conflict(worktree: Path, state: dict | None, reason: str = "") -> bool:
+    """AC-266.6: the stop is a land conflict, judged from facts (phase, the recorded land re-plan, the reason, GitHub's `mergeable`)."""
+    if not state or state.get("phase") != "land":
+        return False
+    out = du.gh(["pr", "view", str(state["pr"]), "--json", "mergeable"], cwd=worktree) if state.get("pr") else None
+    try:
+        mergeable = json.loads(out).get("mergeable") if out else None
+    except (ValueError, AttributeError):
+        mergeable = None
+    return land_replan.is_land_stop({**state, "escalated": reason or state.get("escalated")}, mergeable)
+
+
+def _send_back_to_build(worktree: Path, spec_id: str, state: dict) -> None:
+    """Move the stopped ship state back to the build with a fresh land re-plan (the live file, revived from its archive if need be)."""
+    if not ship.state_path(worktree).is_file():
+        ship.revive_escalated(worktree, spec_id)
+    live = ship.load_state(worktree) or state
+    ship.save_state(worktree, land_replan.reopen_stop(live))
 
 
 def _questions(unit: dict, state: dict | None) -> list[str]:
@@ -92,7 +123,8 @@ def _answer_issue(repo: Path, slug: str, key: str, unit: dict, text: str) -> lis
     return [f"answered: #{n}"]
 
 
-def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, state: dict | None, text: str, k: int | None) -> list[str]:
+def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, state: dict | None, text: str, k: int | None,
+                 save_answers: Callable[[dict], None] | None = None, after_commit: Callable[[], None] | None = None) -> list[str]:
     spec_id = str(unit["spec"])
     rel = SPEC_FILE.format(id=spec_id)
     path = worktree / rel
@@ -116,7 +148,10 @@ def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, st
     meta, body = specmod.load(path)
     specmod.save(path, meta, _add_assumption(body, bullet))
     answers = {**(unit.get("answers") or {}), akey: text}
-    du.update_unit(worktree, lambda u: u.update(answers=answers))
+    if save_answers:   # a remote stop: the record of the claim gets them after the push
+        save_answers(answers)
+    else:
+        du.update_unit(worktree, lambda u: u.update(answers=answers))
     spec = specmod.read(path.parent)
     changed = spec.ac_hash() != _hash_of(before)
     unchanged = not changed and spec.status != "draft"
@@ -144,25 +179,65 @@ def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, st
     spec_pr._git_ok(worktree, "add", "--", f"docs/specs/{spec_id}")
     spec_pr._git_ok(worktree, "commit", "-s", "-m", msg, "--", f"docs/specs/{spec_id}")
     sha = du.git(["rev-parse", "HEAD"], cwd=worktree)
+    if after_commit:
+        after_commit()
     out: list[str] = []
     if len(answers) >= (len(qs) if has_questions else 1):
         ds.resume_item(slug, key)
         _remove_label(repo, du._open_issues(repo, du._issues_of(unit)))
         ds.drop_held(slug, {key, *(f"#{i}" for i in du._issues_of(unit))})
-        phase = (state or {}).get("phase") or "the start"
-        out.append(f"answered: spec {n}; it goes on from {phase}")
+        said = str((ds.read_result(worktree) or {}).get("result") or "")     # what the stopped session reported, when the state holds no text
+        if _land_conflict(worktree, state, f"{unit.get('reason') or ''} {said}"):
+            _send_back_to_build(worktree, spec_id, state)
+            out.append(f"answered: spec {n}; it goes on from build (re-plan after a land conflict)")
+        else:
+            phase = (state or {}).get("phase") or "the start"
+            out.append(f"answered: spec {n}; it goes on from {phase}")
     else:
         out.append(f"answered {len(answers)} of {len(qs)}: spec {n} waits for the other answers")
     out.append(f"Undo: git -C {worktree} revert --no-edit {sha}")
     return out
 
 
+def _stamp(rec: dict) -> str:
+    return str(rec.get("ended_at") or rec.get("reported_at") or "")
+
+
+def _answer_remote(repo: Path, slug: str, key: str, rec: dict, text: str, k: int | None) -> list[str]:
+    """The answer to the stop of a remote unit: committed in a transient clone of its branch and pushed, then recorded."""
+    if rec.get("kind") == "fix":
+        return _answer_issue(repo, slug, key, rec, text)
+    branch = str(rec["branch"])
+    commit = str(rec.get("answer_commit") or rec.get("head_commit") or "")
+    got: dict = {}
+    with dispatch_claims.checkout(repo, slug, f"answer-{rec['claim_id']}", branch, commit) as clone:
+        def push() -> None:
+            p = subprocess.run(["git", "push", "origin", f"HEAD:refs/heads/{branch}"], cwd=clone, capture_output=True, text=True,
+                               check=False)
+            if p.returncode != 0:
+                lines = (p.stderr or p.stdout).strip().splitlines()
+                raise PlatformError(f"the answer could not be pushed to {branch}: {lines[-1] if lines else 'git push failed'}")
+
+        state = (dispatch_checkpoint.read(clone) or {}).get("ship")
+        lines = _answer_spec(repo, slug, key, clone, rec, state, text, k, save_answers=got.update, after_commit=push)
+        push()   # a no-op when the commit went out already (the pull request of an amended spec pushes itself)
+        sha = du.git(["rev-parse", "HEAD"], cwd=clone)
+    dispatch_claims.update(slug, str(rec["claim_id"]), lambda r: r.update(answers=got, answer_commit=sha))
+    return [f"Undo: git revert --no-edit {sha} on {branch}" if ln.startswith("Undo: ") else ln for ln in lines]
+
+
 def answer(repo: Path, slug: str, key: str, text: str, question: int | None = None) -> list[str]:
     repo = Path(repo)
     worktree = ds.worktree_path(slug, key)
     unit = ds.read_unit(worktree) if worktree.is_dir() else None
+    if unit and unit.get("status") != "escalated":
+        unit = None
+    rec = max((r for r in dispatch_claims.records(slug) if r.get("key") == key and r.get("status") == "escalated"),
+              key=_stamp, default=None)
     ref = f"spec {key.split('-', 1)[1]}" if key.startswith("spec-") else f"#{key.split('-', 1)[1]}"
-    if not unit or unit.get("status") != "escalated":
+    if rec and (not unit or _stamp(rec) > str(unit.get("ended_at") or "")):
+        return _answer_remote(repo, slug, key, rec, text, question)
+    if not unit:
         raise ds.ItemRefused(f"{ref} has no stop to answer")
     if unit.get("kind") == "fix":
         return _answer_issue(repo, slug, key, unit, text)

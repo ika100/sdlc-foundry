@@ -278,6 +278,11 @@ def collect(rec: dict, repo: Path) -> dict:
             handbacks.append(f"follow-up: smoke finding on frozen acceptance test {ev.get('test')}, not changed: {ev.get('finding')}")
         elif kind == "smoke":
             handbacks.append(f"smoke test tightened {ev.get('test')}: {ev.get('finding')}")
+    for item in _list(rec.get("land_replans")):      # spec 266
+        if isinstance(item, dict):
+            handbacks.append(f"land re-plan: {item.get('pr')} conflicts with main in "
+                             f"{', '.join(str(p) for p in _list(item.get('paths')))}; "
+                             f"reopened {', '.join(str(t) for t in _list(item.get('tasks')))}")
     if spec_dir is not None:
         try:
             for item in testreview.unresolved(repo, spec_dir.name):
