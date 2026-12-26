@@ -31,8 +31,8 @@ Parallel ship units.
 Keeping parallel units apart.
 
 - **AC-270.4** Given a ready spec whose approved plan lists files (`files` of its tasks) that overlap the files of a running ship unit's plan, when a cycle schedules, then it does not start that spec and holds it with the new reason `overlaps (<unit>: <up to 3 paths>)`; a spec without a plan yet, or with no overlap, starts as in AC-270.1. The hold ends when the overlapping unit ends.
-- **AC-270.5** Given a ship unit whose land finds that `main` moved since its branch point, when it lands, then it merges `main` into its branch under the repo merge lock and runs the land's checks on the merged head, as ADR-089 already demands; a conflict with a path the land cannot settle goes back to the build (spec 266), never to a hand resolution.
-- **AC-270.6** Given a git lock file (`index.lock` and other `*.lock` files git writes) in one unit's git dir, when another unit runs git, then it is not blocked by it: every unit's git writes touch only its own worktree's git dir and the refs of its own branch, and a fetch of the shared object store does not stop for another unit's ref update for more than 30 seconds.
+- **AC-270.5** Given a ship unit whose land finds that `main` moved since its branch point, when it lands, then it merges `main` into its branch under the repo merge lock and runs the land's checks on the merged head, as ADR-089 already demands; a conflict with a path the land cannot settle goes back to the build (spec 266), never to a hand resolution. (guard)
+- **AC-270.6** Given a git lock file (`index.lock` and other `*.lock` files git writes) in one unit's git dir, when another unit runs git, then it is not blocked by it: every unit's git writes touch only its own worktree's git dir and the refs of its own branch, and a fetch of the shared object store does not stop for another unit's ref update for more than 30 seconds. (guard)
 
 Budget and pacing.
 
@@ -97,3 +97,4 @@ None.
 - 2026-12-22 amended: host load cap and shared test-worker budget (new AC-270.11, AC-270.12, A10), by the person's decision
 - 2026-12-22 approved
 - 2026-12-22 answer to the stop of spec-270.1 approved by the user: "The stale lock is removed and the red tests are committed (b16e429a). Main is merged in with the amended, approved spec: AC-270.11 (host load cap) and AC-270.12 (shared test-worker budget) are new. Re-plan for them with the architect, add red tests for both, run the test review, then build. #1605 is fixed on main."
+- 2026-12-26 approved by the user: AC-270.5 and AC-270.6 are marked (guard); they describe what the platform already does, so their tests may pass before the build
