@@ -9,6 +9,7 @@ import shutil
 import subprocess
 
 import pytest
+from waiting import with_prelude
 
 from cluster_fixtures import ORG, ROOT, base, cluster_repo, render_ok, script, soft, stubs, sys_doc, system_repo
 
@@ -111,6 +112,23 @@ def test_ac_125_9_a_missing_crd_fails_after_the_wait_naming_the_crd_and_applicat
     c = calls(s)
     assert sum("get crd clusters.postgresql.cnpg.io" in ln for ln in c) == 200
     assert not any("rendered/systems-root.yaml" in ln for ln in c), "the systems are applied only after the operators' CRDs"
+
+
+def test_1687_bootstrap_waits_for_the_operators_deployments_before_the_systems(world):
+    repo, s = world
+    p = boot(repo, KUBE_APP_NS="op-ns")
+    assert p.returncode == 0, p.stdout + p.stderr
+    c = calls(s)
+    ready = first(c, "-n op-ns wait --for=condition=Available deployment --all")
+    assert first(c, "get crd clusters.postgresql.cnpg.io") < ready < first(c, "rendered/systems-root.yaml"), c
+
+
+def test_1687_deployments_that_never_get_ready_stop_the_bootstrap_before_the_systems(world):
+    repo, s = world
+    p = boot(repo, KUBE_APP_NS="op-ns", KUBE_NO_READY="1")
+    assert p.returncode == 1
+    assert "ERROR: the Deployments of operator cloudnative-pg in op-ns were not Available within 10 minutes." in p.stderr
+    assert not any("rendered/systems-root.yaml" in ln for ln in calls(s))
 
 
 def test_ac_125_9_running_it_again_applies_the_same_objects(world):  # AC-125.9
@@ -222,3 +240,36 @@ def test_ac_125_15_the_cluster_repo_has_no_cluster_ui_recipe(world):  # AC-125.1
     import json
     repo, _ = world
     assert "cluster-ui" not in json.loads((repo / "devbox.json").read_text())["shell"]["scripts"]
+
+
+# ---------------- #1685: the fetch of origin/main never prompts and never hangs ----------------
+
+def _git_stub(repo, tmp_path, monkeypatch, body):
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)  # the fetch only runs inside a git checkout
+    d = tmp_path / "gitstub"
+    d.mkdir()
+    g = d / "git"
+    real = shutil.which("git")
+    g.write_text(with_prelude(f'#!/usr/bin/env bash\n[ "$1" = fetch ] || exec {real} "$@"\n' + body))
+    g.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{d}{os.pathsep}{os.environ['PATH']}")
+
+
+def test_bootstrap_fetch_gives_up_with_one_line_instead_of_hanging(world, tmp_path, monkeypatch):  # bug #1685
+    repo, _ = world
+    _git_stub(repo, tmp_path, monkeypatch, '[ "$1" = fetch ] && while true; do :; done\nexit 0\n')
+    p = boot(repo, FETCH_TIMEOUT="1")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert p.stderr.count("Skipped the check against origin/main") == 1, p.stderr
+
+
+def test_bootstrap_fetch_uses_the_token_and_never_asks_a_credential_helper(world, tmp_path, monkeypatch):  # bug #1685
+    repo, _ = world
+    out = tmp_path / "git-env"
+    _git_stub(repo, tmp_path, monkeypatch, f'[ "$1" = fetch ] && env > {out}\nexit 0\n')
+    p = boot(repo)
+    assert p.returncode == 0, p.stdout + p.stderr
+    env = out.read_text()
+    assert "GIT_TERMINAL_PROMPT=0" in env
+    assert "GIT_CONFIG_KEY_0=credential.helper" in env
+    assert "Authorization: Basic" in env

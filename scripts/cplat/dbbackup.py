@@ -73,7 +73,7 @@ def main(argv: list[str]) -> int:
     m = model.load_dir(app_dir)
     check(ns, m)
     system, db, env = app_dir.name, ns.name, ns.env
-    ns.context = envcluster.env_context(Path(ns.repo_dir).resolve(), m, env, ns.context)
+    ns.context = envcluster.acting_context(Path(ns.repo_dir).resolve(), m, env, ns.context)
     try:
         roles = backupstate.cluster_roles(system, db, backupstate.restore_state(app_dir, env, db))
     except backupstate.StateError as e:

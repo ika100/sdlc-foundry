@@ -67,6 +67,14 @@ def test_a_command_on_the_temporary_python_is_refused():
     assert detached.refuse_ephemeral(["/usr/bin/python3", "cplat.py"]) == ["/usr/bin/python3", "cplat.py"]
 
 
+def test_an_issue_text_that_quotes_a_temporary_python_does_not_stop_the_start_issue_1669():
+    text = f"/component:fix Issue #1669.\n[gw0] darwin -- Python 3.13.3 {EPHEMERAL}\nend"
+    cmd = ["/bin/bash", "/x/scripts/uv-script.sh", "/x/scripts/cplat/cplat.py", "headless", "run", text]
+    assert detached.refuse_ephemeral(cmd) == cmd
+    with pytest.raises(OSError, match="temporary Python"):
+        detached.refuse_ephemeral(["/bin/bash", EPHEMERAL, *cmd[2:]])
+
+
 @pytest.fixture()
 def spawned(monkeypatch, tmp_path):
     """Detached spawns on uv's temporary Python, Popen recorded instead of run."""

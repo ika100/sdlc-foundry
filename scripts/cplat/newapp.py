@@ -320,9 +320,12 @@ def _cluster(req: dict, r: Report, app_dir: Path) -> None:
     if (req["dir"] / name).exists() and ns.resume:
         r.did.append(f"cluster repo {name}: already exists, skipped")
     else:
-        clusterrepo.create(org, name, operators, {system: repo}, True, dir=ns.dir, no_github=ns.no_github, ref=ns.ref, skip_tasks=ns.skip_tasks,
-                           data=PULL_SECRET)
+        sub = clusterrepo.create(org, name, operators, {system: repo}, True, dir=ns.dir, no_github=ns.no_github, ref=ns.ref,
+                                 skip_tasks=ns.skip_tasks, data=PULL_SECRET)
         r.did.append(f"created the private cluster repo {c['slug']} listing {system} (operators: {', '.join(operators)})")
+        r.did += [d for d in sub.did if d.startswith("WARNING")]      # #1686: a failed step of the cluster repo is not hidden
+        r.next_steps += sub.data.get("extra_steps", [])
+        r.undo = list(dict.fromkeys([*r.undo, *sub.undo]))
     if ns.no_github:
         r.next_steps.append(f"from {name}: gh repo create {c['slug']} --private --source=. --remote=origin --push")
         r.next_steps.append(f"gh repo edit {c['slug']} --add-topic {clusterops.TOPIC}")
