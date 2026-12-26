@@ -4,6 +4,8 @@
   budget_args(policy) -> ["--budget", "cost=20", ...]    the per-unit limits for `cplat headless`
   serialize(repo) -> ["merge", ...]                       never raises; a missing or broken file is ["merge"]
 
+`ship_slots` (default 1, an integer 1..`slots`) caps the ship units that run at once.
+
 `Policy.values` is the full effective mapping (`budget.tokens_per_day` is None when unset), `Policy.file` the absolute path
 of the file or None, `Policy.defaulted` the dotted leaf keys that came from the defaults and `Policy.unset` the keys that
 have no default and were not given (`budget.tokens_per_day`).
@@ -43,6 +45,7 @@ ROADMAP_NOTE = "docs/roadmap.md is not used: priority has no roadmap rule"
 
 DEFAULTS: dict = {
     "slots": 1,
+    "ship_slots": 1,
     "budget": {"mode": "cost", "usd_per_day": None, "usd_per_month": None, "tokens_per_day": None,
                "per_unit": {}, "plan": None},
     "sources": ["issues"],
@@ -53,8 +56,9 @@ DEFAULTS: dict = {
     "guard": {"loop_calls": 10, "loop_minutes": 5},
 }
 # The dotted keys that take a default (the leaves of DEFAULTS; `budget.per_unit` is one leaf, a mapping).
-DEFAULTED_KEYS = ("slots", "budget.mode", "budget.per_unit", "sources", "ready.labels", "ready.exclude_labels", "priority",
-                  "gates.approve_specs", "gates.merge", "serialize", "guard.loop_calls", "guard.loop_minutes")
+DEFAULTED_KEYS = ("slots", "ship_slots", "budget.mode", "budget.per_unit", "sources", "ready.labels",
+                  "ready.exclude_labels", "priority", "gates.approve_specs", "gates.merge", "serialize", "guard.loop_calls",
+                  "guard.loop_minutes")
 
 
 @dataclass
@@ -210,6 +214,8 @@ def _validate(data) -> dict:
     out = copy.deepcopy(DEFAULTS)
     if "slots" in top:
         out["slots"] = _int("slots", top["slots"], 1, 10)
+    if "ship_slots" in top:
+        out["ship_slots"] = _int("ship_slots", top["ship_slots"], 1, out["slots"])
     if "budget" in top:
         b = _mapping("budget", top["budget"] or {}, BUDGET_KEYS)
         mode = b.get("mode", "cost")
