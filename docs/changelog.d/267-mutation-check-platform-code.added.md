@@ -1,1 +1,0 @@
-**The mutation check now also runs on the platform's own code (#267).** `cplat spec mutate` mutates the changed lines of `scripts/cplat/**/*.py` for a spec of shape `platform`, as it does for `src/**/*.py` in the Python shapes, and under `--write` it records a red baseline as a setup error in `verification.md` instead of stopping the build.

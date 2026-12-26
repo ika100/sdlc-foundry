@@ -110,6 +110,26 @@ def test_compare_reports_a_null_change_only_when_it_widens():
     assert jo.compare(wider, jo.parse_page(page(SCHEMA + row("a"))), since="v1") == []
 
 
+def test_public_adds_the_two_documents_and_parse_page_reads_the_names_it_is_given():
+    assert jo.PUBLIC == jo.OUTPUTS + jo.DOCUMENTS and len(jo.DOCUMENTS) == 2
+    doc = jo.DOCUMENTS[0]
+    text = page(SCHEMA) + f"## `{doc}`\n\nSchema: 1\n\nFor x.\n\n{HEAD}{SCHEMA}"
+    assert tuple(jo.parse_page(text)) == jo.OUTPUTS
+    assert tuple(jo.parse_page(text, names=jo.PUBLIC)) == (*jo.OUTPUTS, doc)
+    assert jo.compare(jo.parse_page(text, names=jo.PUBLIC), jo.parse_page(page(SCHEMA), names=jo.PUBLIC))
+
+
+def test_a_raised_document_schema_needs_a_fragment(repo):
+    doc = jo.DOCUMENTS[1]
+    section = f"## `{doc}`\n\nSchema: {{n}}\n\nFor x.\n\n{HEAD}{SCHEMA}"
+    set_page(repo, page(SCHEMA + row("a")) + section.format(n=1))
+    git(repo, "commit", "-q", "-am", "doc")
+    git(repo, "tag", "v1.0.0")
+    set_page(repo, page(SCHEMA + row("a")) + section.format(n=2))
+    (problem,) = jo.schema_problems(repo)
+    assert f"{doc} raised to schema 2" in problem
+
+
 def test_names_raise_matches_the_number_as_a_whole_word():
     assert jo.names_raise(f"`{NAME}` goes to SCHEMA 2", NAME, 2)
     assert not jo.names_raise(f"`{NAME}` goes to schema 20", NAME, 2)

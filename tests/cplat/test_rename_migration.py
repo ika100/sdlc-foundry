@@ -22,7 +22,7 @@ def test_update_service_moves_a_legacy_repo_to_the_new_marketplace(tmp_path, new
     git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "legacy")
     assert "ika100-claude" in settings.read_text()
 
-    assert update.main(["--repo", str(repo), "--skip-tasks", "--migrate"]) == 0
+    assert update.main(["--repo", str(repo), "--skip-tasks"]) == 0
 
     new = json.loads(settings.read_text())
     assert "sdlc-foundry" in new["extraKnownMarketplaces"] and "ika100-claude" not in settings.read_text()

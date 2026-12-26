@@ -1,7 +1,7 @@
 ---
 spec_id: 264-a-caller-can-raise-a-hold-that-notifies
 title: A caller can raise a hold that notifies the owner
-status: approved
+status: done
 priority: P1
 shape: platform
 explored: true
@@ -58,6 +58,9 @@ Words used below. A **caller hold** is a hold raised with the new command, for e
 - **A9** A spec id must exist in the repo; an issue number is accepted without reading GitHub, so the command works offline (other option: check that the issue is open on GitHub; affects AC-264.7).
 - **A10** A reason is one line of 1 to 500 characters (other option: no limit; affects AC-264.7).
 - **A11** A unit already running when the hold is raised continues; the hold applies to the next start (other option: stop it at its next checkpoint; affects AC-264.2).
+- Decided by the user (2026-12-22, stop of spec-264.1): task t6 is built and green but uncommitted: git cannot commit because /Users/eike/Dev/sdlc-foundry/.git/worktrees/sdlc-foundry-spec-264/index.lock exists (no git process of this worktree is running; remove the stale lock, then commit the working tree as feat(264): cplat needs lists hold items (t6))
+The platform checkout /Users/eike/Dev/sdlc-foundry-dispatch-main is at 107c97fd, 1 commits behind origin/main: fixes merged since are not in this run. Answer: "Yes, go ahead: the stale index.lock (22:56) is removed; no git process held it. Commit the working tree as 'feat(264): cplat needs lists hold items (t6)' and continue the build."
+- Decided by the user (2026-12-22, stop of spec-264.2): verification unit: cplat quiet test-fast (pid 29745) has run over 36 min without result (earlier runs took 1-2 min); the diagnose agent was denied Bash and found nothing; check the process and the newest log in ~/.cache/sdlc-foundry/logs/sdlc-foundry-spec-264/, kill it if hung, then rerun the verification unit Answer: "Yes, go ahead: verify with the tests that name this spec's criteria and the tests of the files you changed only (cplat spec trace for the list; run them directly with a timeout), plus cplat quiet quality, and do not wait on a full local cplat quiet test-fast. The full local runs hang on random tests on this machine (being diagnosed separately; not caused by this spec), and CI runs the full suite on the PR before anything merges. Then continue to the PR and land."
 
 ## Notes for the architect
 
@@ -74,3 +77,9 @@ Words used below. A **caller hold** is a hold raised with the new command, for e
 - 2026-12-21 priority P1 proposed: P1: normal bug or feature
 - 2026-12-21 amended: the user chose a new need kind `hold` instead of `stuck` (A3 revised, A12); AC-264.1, AC-264.3 and AC-264.8 reworded, "no new kind" removed from the non-goals
 - 2026-12-21 approved
+- 2026-12-21 building
+- 2026-12-22 answer to the stop of spec-264.1 approved by the user: "Yes, go ahead: the stale index.lock (22:56) is removed; no git process held it. Commit the working tree as 'feat(264): cplat needs lists hold items (t6)' and continue the build."
+- 2026-12-22 answer to the stop of spec-264.2 approved by the user: "Yes, go ahead: verify with the tests that name this spec's criteria and the tests of the files you changed only (cplat spec trace for the list; run them directly with a timeout), plus cplat quiet quality, and do not wait on a full local cplat quiet test-fast. The full local runs hang on random tests on this machine (being diagnosed separately; not caused by this spec), and CI runs the full suite on the PR before anything merges. Then continue to the PR and land."
+- 2026-12-22 done
+- 2026-12-23 back to building: re-plan after a land conflict (spec 266)
+- 2026-12-23 done

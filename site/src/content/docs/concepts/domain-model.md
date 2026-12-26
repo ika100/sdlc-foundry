@@ -28,7 +28,7 @@ The first part is [Backstage's system model](https://backstage.io/docs/features/
 - **Where it runs.** Every component and resource exists once per environment as an **Instance**. Environments are ordered (dev, staging, prod), so each instance knows where its version came from. A library has no instances.
 - **On which cluster.** Every environment runs on one **Cluster**: the one its system assigns it to (`environments.<env>.cluster`), so dev and staging can run on a laptop and prod on another machine. One cluster repo can manage several clusters; a platform release reaches the first cluster first and a later one through `/cluster:promote`. A cluster hosts one or more systems and owns what they share: the operators that manage the [resource instances](/sdlc-foundry/reference/glossary/#resource-instance) (CloudNativePG, SeaweedFS), External Secrets with the secret store, and the Kyverno engine.
 
-  Its own repo lists the systems it hosts (`/cluster:add`) and fails its check when a system needs an operator the cluster does not list. Components never refer to the cluster, so a system renders the same either way. See [the domain model guide](/sdlc-foundry/guides/domain-model/#cluster) and the [cluster guide](/sdlc-foundry/guides/clusters/).
+  Its own repo lists the systems it hosts (`/cluster:add`) and fails its check when a system needs an operator the cluster does not list. Components never refer to the cluster, so a system renders the same either way. See [the domain model in depth](/sdlc-foundry/reference/domain-model/#cluster) and the [cluster guide](/sdlc-foundry/guides/clusters/).
 - **How it changes.** A Spec changes the system or one component; the Run that ships it updates instances, starting in dev.
 
 ## An example: the todo system
@@ -76,11 +76,11 @@ resources:
 
 ## Scaling an instance
 
-`scale` is an Instance property: `scale: {min: 0, max: 5, on: {consumes: jobs, lag: 10}}` lets the autoscaler choose the replicas between `min` and `max`, instead of a fixed `replicas` (the two exclude each other). The trigger is `cpu`, `memory`, a queue of an events API (`consumes` and `lag`) or a cache list (`cache`, `list`, `length`); only queue triggers may scale to zero. A component's `scale` is the default of its instances, and an instance's `scale` replaces it. The platform renders a HorizontalPodAutoscaler or a KEDA ScaledObject, derives the environment's `autoscaling`, and Argo CD leaves the replica count alone. See the [domain model guide](/sdlc-foundry/guides/domain-model/) for the rules.
+`scale` is an Instance property: `scale: {min: 0, max: 5, on: {consumes: jobs, lag: 10}}` lets the autoscaler choose the replicas between `min` and `max`, instead of a fixed `replicas` (the two exclude each other). The trigger is `cpu`, `memory`, a queue of an events API (`consumes` and `lag`) or a cache list (`cache`, `list`, `length`); only queue triggers may scale to zero. A component's `scale` is the default of its instances, and an instance's `scale` replaces it. The platform renders a HorizontalPodAutoscaler or a KEDA ScaledObject, derives the environment's `autoscaling`, and Argo CD leaves the replica count alone. See the [domain model in depth](/sdlc-foundry/reference/domain-model/) for the rules.
 
 ## Running on a schedule
 
-A component with `schedule: "0 3 * * *"` (five cron fields, UTC) renders a CronJob instead of a Deployment, from the same pod definition, with an optional `command` list. An instance can set its own `schedule` or `suspend: true`; removing `suspend` resumes the job. `/system:status` shows the last run, its result and whether the job is suspended. Smoke skips a scheduled component because it has no URL. See the [domain model guide](/sdlc-foundry/guides/domain-model/) for the rules.
+A component with `schedule: "0 3 * * *"` (five cron fields, UTC) renders a CronJob instead of a Deployment, from the same pod definition, with an optional `command` list. An instance can set its own `schedule` or `suspend: true`; removing `suspend` resumes the job. `/system:status` shows the last run, its result and whether the job is suspended. Smoke skips a scheduled component because it has no URL. See the [domain model in depth](/sdlc-foundry/reference/domain-model/) for the rules.
 
 ## Upgrading a resource
 
@@ -109,4 +109,4 @@ Every slash command names the noun it acts on, and the same verbs work for a sys
 
 Thick borders are where you decide: approving a spec, an escalation, promoting to prod. Everything else runs unattended. A smoke that did not run is NOT VERIFIED and promotes nothing, and prod runs the exact image staging verified.
 
-The full model (the delivery nouns from Issue to Release, every `system.yaml` key and its semantics, and how the 4.x names map onto the nouns) is in the [domain model guide](/sdlc-foundry/guides/domain-model/).
+The full model (the delivery nouns from Issue to Release, every `system.yaml` key and its semantics, and how the 4.x names map onto the nouns) is in the [domain model in depth](/sdlc-foundry/reference/domain-model/).

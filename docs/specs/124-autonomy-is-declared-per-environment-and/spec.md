@@ -58,7 +58,7 @@ This spec adds autonomy to the model: a level per environment with guardrails in
 
 - **AC-124.17** Given an engine's fix that waits for a person (level `propose`, or outside a guardrail at `act`), when the Inbox is shown, then it is a decision of kind `review` (added to the kinds of AC-122.4) showing why it needs the person, the regression test result, CI, the second review, the agent's summary, the consequence and the way back; approving approves the pull request.
 - **AC-124.18** Given items an engine made or runs it started, when the Inbox or the Board shows them, then they sit in the eight stages of AC-122.32 like any other item and carry an engine badge; an issue from a signal shows its evidence, category, criticality, how often it was seen, the triage (route, confidence, suspected files) and the policy decision that applies to it.
-- **AC-124.19** Given System, when its Autonomy tab is shown, then it shows per environment the level as a choice of the five levels (levels above the environment's cap disabled), the effective guardrails, the `system.yaml` diff of a change with its command and "Open PR" (AC-122.18), "Pause all autonomy" or "Resume" with what pausing means, the engine's status, and the actions done on its own in the last 24 hours with who, what, the policy that allowed it and "Undo" where AC-124.16 allows it. A component capped below its environment (AC-124.22) shows its cap next to the level.
+- ~~**AC-124.19**~~ superseded by AC-273.4 on 2026-12-23: Given System, when its Autonomy tab is shown, then it shows per environment the level as a choice of the five levels (levels above the environment's cap disabled), the effective guardrails, the `system.yaml` diff of a change with its command and "Open PR" (AC-122.18), "Pause all autonomy" or "Resume" with what pausing means, the engine's status, and the actions done on its own in the last 24 hours with who, what, the policy that allowed it and "Undo" where AC-124.16 allows it. A component capped below its environment (AC-124.22) shows its cap next to the level.
 - **AC-124.20** Given notifications (AC-122.22), when an engine is active, then the events `review`, `signal` (on an instance, with prod signals allowed through quiet hours) and `done-on-its-own` are available per channel; the engine sends no message itself, it emits events and the platform delivers them.
 
 ### Per component
@@ -91,3 +91,5 @@ This spec adds autonomy to the model: a level per environment with guardrails in
 - 2026-10-26 renumbered from 123 (the number was taken by spec 123, the platform repo declares its own shape); criteria AC-123.n are now AC-124.n, otherwise unchanged
 - 2026-10-27 building
 - 2026-10-27 done
+- 2026-12-23 AC-124.19 superseded by AC-273.4 (spec 273): the local web console is removed
+- 2026-12-23 approved: the criteria above are superseded by AC-273.4; the person approved this with spec 273 (assumption A4) on 2026-12-23

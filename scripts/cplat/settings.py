@@ -138,6 +138,20 @@ def kube_contexts(repo: Path) -> dict[str, str]:
     return {c: ctx for c, (ctx, _) in kube_contexts_with_source(repo).items()}
 
 
+def record_kube_context(cluster: str, ctx: str) -> None:
+    """Remember `kube_contexts.<cluster>: <ctx>` in the user file (spec 247, A10): a takeover proved that context reaches the cluster.
+    The other keys stay; the file is created when missing."""
+    path = user_file()
+    data = _yaml(path) if path.is_file() else None
+    data = data if isinstance(data, dict) else {}
+    contexts = data.get("kube_contexts")
+    contexts = dict(contexts) if isinstance(contexts, dict) else {}
+    contexts[cluster] = ctx
+    data["kube_contexts"] = contexts
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+
+
 BUDGET_KEYS = ("minutes", "invocations", "reruns", "cost")
 
 

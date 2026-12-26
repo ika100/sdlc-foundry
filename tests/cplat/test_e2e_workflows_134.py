@@ -34,7 +34,7 @@ def test_the_e2e_workflow_has_no_pr_path_filter_and_a_decide_job_ac_134_1():  # 
 def test_every_cluster_job_needs_decide_and_runs_on_true_or_a_schedule_ac_134_1():  # AC-134.1
     jobs = workflow("e2e.yml")["jobs"]
     others = {k: j for k, j in jobs.items() if k != "decide"}
-    assert set(others) == {"e2e", "e2e-cluster", "e2e-clusters", "e2e-external-namespace"}  # spec 201: the two-cluster run; spec 228: external components
+    assert set(others) == {"e2e", "e2e-cluster", "e2e-clusters", "e2e-external-namespace", "e2e-migrate"}  # spec 201: the two-cluster run; spec 228: external components; spec 247: the migration
     for name, job in others.items():
         needs = job["needs"] if isinstance(job["needs"], list) else [job["needs"]]
         assert "decide" in needs, name

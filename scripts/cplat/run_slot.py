@@ -2,6 +2,7 @@
 
   total(repo) -> int         the pool size: steering override, else `.platform/dispatch.yml` `slots`, else 1
   holders(slug) -> [Holder]  the live holders (JSON present and its pid running)
+  (spec 265) `held` takes a slot of the pool less the building claims of remote slots, so a manual run cannot take theirs
   held(repo, command)        context manager that takes a slot (waits, or raises `SlotBusy` with `wait=False`)
 
 A slot is `<state>/locks/<owner>__<name>.slot-<n>.lock`, held by an open, locked file of the process (the kernel frees it when the
@@ -19,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import core
+import dispatch_claims
 import dispatch_policy
 import dispatch_state
 from core import PlatformError
@@ -115,7 +117,7 @@ def held(repo: Path, command: str, *, wait: bool = True, say: Callable[[str], ob
     if os.environ.get(ENV, "").startswith(f"{slug}#"):
         yield None
         return
-    count = total(repo)
+    count = max(0, total(repo) - dispatch_claims.live_count(slug))   # spec 265: a building claim holds one slot of the pool
     named: tuple[int, int] | None = None
     while True:
         for n in range(1, count + 1):

@@ -9,8 +9,6 @@ import yaml
 
 from cluster_fixtures import (NAME, ORG, SERVER, base, cluster_repo, docs, platform_module, render, render_fails, render_ok, rendered,
                               write_cluster)
-from resources_fixtures import comp, db, system
-from system_fixtures import render5
 
 ALLOWED_TOP = "cluster, owner, server, org, operators, secretStore, gateway, pullSecret, clusters, systems"
 
@@ -41,24 +39,14 @@ def test_ac_125_3_table_pins_external_secrets_and_kyverno():  # AC-125.3
     assert re.fullmatch(r"\d+\.\d+\.\d+", ky["operator_version"]), "the appVersion without a leading v"
 
 
-def test_ac_125_3_the_operator_application_builder_equals_the_system_rendered_one(tmp_path):  # AC-125.3
+def test_ac_125_3_the_operator_application_builder_makes_the_pinned_application(repo):  # AC-125.3 (spec 247: a system renders no operator any more)
     mod = platform_module()
     assert hasattr(mod, "operator_application"), "render.py has operator_application(name, server)"
-    doc = system({"db": db()}, {"api": comp("api", ["db"])})
-    p = render5(tmp_path, doc)
-    assert p.returncode == 0, p.stderr
-    sysdoc = yaml.safe_load((tmp_path / "operators" / "apps" / "cloudnative-pg.yaml").read_text())
-    assert mod.operator_application("cloudnative-pg", SERVER) == sysdoc
-    assert "finalizers" not in sysdoc["metadata"]
-    assert sysdoc["metadata"]["name"] == "operator-cloudnative-pg"
-
-
-def test_ac_125_3_external_secrets_and_kyverno_never_appear_in_a_system_operators_folder(tmp_path):  # AC-125.3
-    assert "external-secrets" in platform_module().OPERATORS      # the rows exist ...
-    doc = system({"db": db()}, {"api": comp("api", ["db"], secrets=[{"name": "api-auth", "generate": ["JWT_KEY"]}])})
-    doc["environments"]["dev"]["policy"] = "audit"
-    assert render5(tmp_path, doc).returncode == 0
-    assert sorted(p.name for p in (tmp_path / "operators" / "apps").glob("*.yaml")) == ["cloudnative-pg.yaml"]     # ... but a system renders only its resource types' operators
+    app = mod.operator_application("cloudnative-pg", SERVER)
+    assert "finalizers" not in app["metadata"]
+    assert app["metadata"]["name"] == "operator-cloudnative-pg"
+    out = render_ok(repo, base(operators=["cloudnative-pg"]))
+    assert yaml.safe_load(out["rendered/operators/cloudnative-pg.yaml"]) == app
 
 
 def test_ac_125_3_each_listed_operator_is_one_pinned_application(repo):  # AC-125.3
@@ -310,14 +298,8 @@ def test_ac_125_6_the_operators_follow_the_order_of_cluster_yaml(repo):  # AC-12
 
 # ---------------- AC-125.14: takeover keeps the names (renderer side) ----------------
 
-def test_ac_125_14_the_roots_and_operator_applications_have_the_names_a_system_installed_them_under(repo, tmp_path):  # AC-125.14
-    sysdir = tmp_path / "system"
-    sysdir.mkdir()
-    doc = system({"db": db()}, {"api": comp("api", ["db"])})
-    assert render5(sysdir, doc).returncode == 0
-    system_root = yaml.safe_load((sysdir / "operators" / "root.yaml").read_text())
-    system_app = yaml.safe_load((sysdir / "operators" / "apps" / "cloudnative-pg.yaml").read_text())
+def test_ac_125_14_the_roots_and_operator_applications_have_the_names_a_5x_system_installed_them_under(repo):  # AC-125.14 (the names are fixed: the migration of spec 247 takes the applications over)
     out = render_ok(repo, base(operators=["cloudnative-pg"]))
     cluster_root = yaml.safe_load(out["rendered/operators-root.yaml"])
-    assert cluster_root["metadata"] == system_root["metadata"] == {"name": "platform-operators", "namespace": "argocd"}
-    assert yaml.safe_load(out["rendered/operators/cloudnative-pg.yaml"]) == system_app
+    assert cluster_root["metadata"] == {"name": "platform-operators", "namespace": "argocd"}
+    assert yaml.safe_load(out["rendered/operators/cloudnative-pg.yaml"])["metadata"]["name"] == "operator-cloudnative-pg"

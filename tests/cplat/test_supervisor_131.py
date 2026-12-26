@@ -223,3 +223,23 @@ def test_a_5_5_run_resumes_without_a_question(planned, capsys):  # AC-131.19
     assert planned.run() == 0
     assert planned.units_run() == ["red-tests", "task:t2", "task:t3", "verification", "land"]
     assert "HEADLESS shop-api: shipped" in capsys.readouterr().out
+
+
+def test_a_pending_land_replan_runs_before_any_unit_session(planned, monkeypatch, capsys):  # #1651
+    import land_replan
+    calls = []
+    st = ship.load_state(planned.repo) or {}
+    st.update(spec=SPEC_ID, branch=BRANCH, phase="build", land_replan={"count": 0, "state": "pending", "pr": "u", "paths": ["f.txt"]})
+    ship.save_state(planned.repo, st)
+
+    def fake_start(repo, spec):
+        calls.append(len(planned.sessions()))
+        s = ship.load_state(repo)
+        s["land_replan"]["state"] = "planned"
+        ship.save_state(repo, s)
+        return 0, ["LAND RE-PLAN"]
+
+    monkeypatch.setattr(land_replan, "start", fake_start)
+    planned.run()
+    assert calls == [0]
+    assert "LAND RE-PLAN" in capsys.readouterr().out

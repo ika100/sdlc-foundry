@@ -25,6 +25,7 @@ import usage_readings as ur
 
 PAUSED, DRAIN, DAILY, MONTHLY, UNKNOWN = "paused", "drain", "daily budget reached", "monthly budget reached", "usage unknown"
 HISTORY_SECONDS = 7 * 86400
+REMOTE_LIMIT = "usage limit reported by the remote slot"
 NEED_DAILY_USD = "raise budget.usd_per_day in .platform/dispatch.yml (starts continue after midnight)"
 NEED_MONTHLY_USD = "raise budget.usd_per_month in .platform/dispatch.yml (starts continue on the 1st)"
 NEED_PLAN_UNKNOWN = "cplat dispatch sensor install, then open an interactive Claude Code session"
@@ -113,6 +114,15 @@ def _unknown(policy: dp.Policy, usage: db.Usage) -> list[str]:
     return list(dict.fromkeys(names))
 
 
+def _remote_limit() -> tuple[str, str] | None:
+    """Outside mode plan: the usage limit a remote slot reported (AC-265.7) holds starts until its reset, as AC-210.8 does in plan."""
+    limit = ur.limit()
+    if limit is None or not str(limit.get("message") or "").startswith(REMOTE_LIMIT) or float(limit["until"]) <= ds.now().timestamp():
+        return None
+    until = dpace.fmt_when(dt.datetime.fromtimestamp(float(limit["until"])), dt.datetime.fromtimestamp(ds.now().timestamp()))
+    return "usage limit", f"usage limit until {until}"
+
+
 def _hold(state: dict, policy: dp.Policy, usage: db.Usage, pace: dpace.Pace | None, slug: str | None = None) -> tuple[str, str] | None:
     paused = (state.get("steering") or {}).get("paused")
     if paused == "pause":
@@ -121,6 +131,10 @@ def _hold(state: dict, policy: dp.Policy, usage: db.Usage, pace: dpace.Pace | No
         return DRAIN, DRAIN
     if pace is not None and pace.hold is not None:
         return pace.hold
+    if pace is None:
+        held = _remote_limit()
+        if held is not None:
+            return held
     day, month, tokens = _limits(policy, slug)
     if day is not None and usage.usd >= day:
         return DAILY, f"{DAILY}: {usd(usage.usd)} of {usd(day)}"

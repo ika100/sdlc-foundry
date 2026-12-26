@@ -38,6 +38,7 @@ Usage limit (spec 184): a session that ends with the usage-limit message (or sil
 `paused: usage limit, resumes at <time>` (or `next try at <time>`, backing off 5, 10, 20, 40, 60 min), then the same
 prompt starts again. A pause is no invocation, no stop without progress and no budget minutes. Pauses beyond 360 min
 stop the run: `environment pause: usage limit resets at <time>`, exit 1, escalated with cause `environment`.
+With `CPLAT_USAGE_LIMIT_END=1` (spec 265) the first hit ends the run: `usage limit: resets at <time>`, stop reason `usage-limit`, abandoned.
 
 Slot (spec 184): every run holds one of the repo's `slots` (counted over every worktree and clone of the machine). When
 none is free the run starts no session and prints `waiting for a slot: held by <command> (pid, since, checkout)`; it starts
@@ -91,7 +92,14 @@ def clock() -> dt.datetime:   # tests replace this
     return dt.datetime.now()
 
 
+_watched: subprocess.Popen | None = None   # the session `watch` polls: its sleep ends when the session does
+
+
 def sleep(seconds: float) -> None:   # tests replace this
+    if _watched is not None:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            _watched.wait(timeout=seconds)     # a session that ends mid-poll is seen at once, not after the whole interval
+        return
     time.sleep(seconds)
 
 
@@ -286,6 +294,14 @@ def claude_cmd(prompt: str, model: str | None, plugin_dirs: list[str] | None = N
     return cmd
 
 
+def gitops_edit_dirs(repo: Path) -> list[str]:
+    """The folder of this clone's gitops checkouts (spec 279), made now so that the session may `cd` into it."""
+    import gitops_cover
+    root = gitops_cover.gitops_root(repo)
+    root.mkdir(parents=True, exist_ok=True)
+    return [str(root)]
+
+
 def spec_ids(repo: Path, refs: list[str]) -> list[str]:
     import spec as specmod
     out = []
@@ -454,7 +470,12 @@ def watch(p: subprocess.Popen, minutes: float, guard: loopguard.Guard | None) ->
                 p.kill()
                 p.wait()
             return LOOPED
-        sleep(GUARD_POLL)
+        global _watched
+        _watched = p
+        try:
+            sleep(GUARD_POLL)
+        finally:
+            _watched = None
 
 
 def phase_of(repo: Path, command: str, unit: str | None = None) -> str:
@@ -581,7 +602,12 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
             extra, not_allowed = envprefix.commands(repo, ids)
             allow += [f"Bash({c})" for c in extra]
     rules = repo_rules(repo)
-    cmd = claude_cmd(prompt, model, dirs, allow, deny, system_clones(repo, ids) if command == "/system:ship" else None, rules, repo)
+    gitops_dirs = gitops_edit_dirs(repo) if command == "/component:ship" else []
+    if gitops_dirs:      # spec 279: the session edits the gitops checkout; `cplat` validates and commits it
+        rules = {k: list(v) for k, v in rules.items()}
+        rules.setdefault("allow", []).extend(f"{tool}(/{d}/**)" for d in gitops_dirs for tool in ("Edit", "Write"))
+    session_dirs = system_clones(repo, ids) if command == "/system:ship" else gitops_dirs or None
+    cmd = claude_cmd(prompt, model, dirs, allow, deny, session_dirs, rules, repo)
     if ns.dry_run:
         print(shlex.join(cmd))
         if allow is not None:
@@ -611,7 +637,7 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
             print(allowlist_block(allow, deny or [], not_allowed), flush=True)
             targets = plan_targets(repo, ids) if command == "/system:ship" else None
             run_ctx = preflight.RunContext(allow=allow, deny=deny or [], plugin_dirs=dirs, model=model, run_id=rid,
-                                           add_dirs=system_clones(repo, ids) if command == "/system:ship" else [])
+                                           add_dirs=session_dirs or [])
             failure = preflight.check(repo, command, ids, targets, deny=deny, run=run_ctx)
             if failure:
                 print(failure.line(), flush=True)
@@ -631,7 +657,7 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
                             announced.add(c)
                             print(f"run allowlist: added {c}", flush=True)
                     session_env.update(preflight.env(allow))      # the session's CPLAT_RUN_ALLOWLIST names the added command too
-                return claude_cmd(p, model, dirs, allow, deny, rules=rules, repo=repo)
+                return claude_cmd(p, model, dirs, allow, deny, session_dirs, rules, repo)
 
             return supervisor.drive(repo, command, ids, prompt, make_cmd,
                                     session_env, rid, ns, log, state)
@@ -676,6 +702,8 @@ def stop_of(result: str, code: int) -> tuple[str, str]:
     """(stop_reason, outcome) of a headless invocation, from its result line (spec 087)."""
     if result == "finished" or result.startswith("shipped"):
         return "done", "done"
+    if result.startswith("usage limit:"):             # spec 265: CPLAT_USAGE_LIMIT_END=1, the first hit ends the run
+        return "usage-limit", "abandoned"
     if result.startswith("preflight failed"):
         return "preflight", "escalated"
     if result.startswith("environment pause:"):       # spec 184: the usage limit outlasted the run's pauses

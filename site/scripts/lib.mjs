@@ -185,3 +185,120 @@ export function regionsToMdx(markdown) {
   const imports = names.length ? `import { ${names.join(', ')} } from '@astrojs/starlight/components';\n\n` : '';
   return imports + body;
 }
+
+/**
+ * Reader text without spec numbers: `(spec 120)`, `spec 119: …`, `specs 119 and 121`, `since spec 119` and `AC-119.3` go,
+ * with the separators and the parentheses they leave empty. Whitespace elsewhere stays as it is (code blocks keep their columns).
+ */
+export function plainText(s) {
+  const nums = String.raw`\d+(?:(?:,|[ \t]+and)[ \t]*\d+)*`;
+  return String(s)
+    .replace(new RegExp(String.raw`\bspecs?[ \t]+${nums}[ \t]+\((ADR-\d+)\)[ \t]*:`, 'gi'), '$1:')
+    .replace(new RegExp(String.raw`\bspecs?[ \t]+${nums}[ \t]+adds\b`, 'gi'), 'This adds')
+    .replace(new RegExp(String.raw`[ \t]*\([ \t]*specs?[ \t]+${nums}[ \t]*\)`, 'g'), '')
+    .replace(new RegExp(String.raw`\([ \t]*specs?[ \t]+${nums}[ \t]*:[ \t]*`, 'g'), '(')
+    .replace(new RegExp(String.raw`[ \t]*\bsince[ \t]+specs?[ \t]+${nums}\b`, 'g'), '')
+    .replace(new RegExp(String.raw`\bspecs?[ \t]+${nums}[ \t]*:[ \t]*`, 'g'), '')
+    .replace(new RegExp(String.raw`[ \t]*\bspecs?[ \t]+${nums}\b`, 'g'), '')
+    .replace(/(?:[;,][ \t]*)?(?:see[ \t]+)?\(?\bAC-\d+\.\d+\)?/g, '')
+    .replace(/\([ \t]*\)/g, '');
+}
+
+/** The strings of a `NAME = [...]` list of a Python source; `*OTHER` spreads are resolved. */
+export function pyList(source, name) {
+  const m = source.match(new RegExp(`^${name} = \\[([\\s\\S]*?)\\]`, 'm'));
+  if (!m) throw new Error(`${name} not found in render.py`);
+  return [...m[1].matchAll(/\*(\w+)|"([^"]+)"/g)].flatMap((t) => (t[1] ? pyList(source, t[1]) : [t[2]]));
+}
+
+const PLACEHOLDER = (parent) => {
+  if (parent === 'environments') return '<env>';
+  if (parent === 'components') return '<component>';
+  if (parent === 'resources') return '<resource>';
+  if (parent === 'apis') return '<api>';
+  if (parent.endsWith('.instances')) return '<env>';
+  return null;
+};
+
+const splitComment = (s) => {
+  const m = s.match(/^(.*?)(?:\s+#\s?(.*))?$/);
+  return { value: m[1].trim(), comment: (m[2] ?? '').trim() };
+};
+
+/**
+ * The example of system.yaml in the renderer's docstring -> entries { path, code, comment }. The path of each line comes
+ * from its indentation (keys of environments, components, resources, apis and instances are <env>, <component>,
+ * <resource>, <api>); a commented block (`# scale (…)`, `# environments.<env>.autonomy (…)`) belongs to the path it names.
+ */
+export function keyPaths(lines) {
+  const entries = [];
+  const stack = [];
+  let last = '';
+  let ctx = null;
+  const add = (path, code, comment) => {
+    const c = plainText(comment).trim();
+    if (!code && !c) return;
+    entries.push({ path, code, comment: c });
+    last = path;
+  };
+  const parentAt = (indent) => [...stack].reverse().find((e) => e.indent < indent)?.path ?? '';
+  for (const raw of lines) {
+    if (!raw.trim()) {
+      ctx = null;
+      continue;
+    }
+    const indent = raw.length - raw.trimStart().length;
+    const t = raw.trim();
+    if (t.startsWith('#')) {
+      const body = t.slice(1);
+      const text = body.trim();
+      const bodyIndent = body.length - body.trimStart().length;
+      let m;
+      if (indent > 12) {
+        add(last, '', text);
+      } else if (ctx && bodyIndent >= 3 && (m = text.match(/^([A-Za-z]\w*):(?:\s|$)/))) {
+        const key = m[1];
+        const path = key === ctx.leaf ? ctx.path : ctx.dotted ? `${ctx.path}.${key}` : `${ctx.parent}.${key}`;
+        const { value, comment } = splitComment(text);
+        add(path, value, comment);
+      } else if (ctx && bodyIndent >= 3) {
+        add(ctx.path, '', text);
+      } else if ((m = text.match(/^([A-Za-z][\w.<>-]*) \((.*)$/))) {
+        const dotted = m[1].includes('.');
+        const parent = dotted ? '' : parentAt(indent);
+        const path = dotted ? m[1] : `${parent}.${m[1]}`;
+        ctx = { path, parent, dotted, leaf: path.split('.').pop() };
+        const rest = text.slice(m[1].length).trim();
+        const close = rest.indexOf(')');
+        const inner = plainText(`(${rest.slice(1, close)})`).replace(/^\(|\)$/g, '').trim();
+        const tail = rest.slice(close + 1).replace(/^:\s*/, '');
+        const joined = [inner, tail].filter(Boolean).join(': ');
+        add(path, '', joined.charAt(0).toUpperCase() + joined.slice(1));
+      } else if ((m = text.match(/^([a-z]+(?:\.[\w<>-]+)+):\s*(.*)$/))) {
+        const { value, comment } = splitComment(m[2]);
+        add(m[1].replace('<c>', '<component>'), `${m[1].split('.').pop()}: ${value}`, comment);
+        ctx = null;
+      } else {
+        add(ctx ? ctx.path : last, '', text);
+      }
+      continue;
+    }
+    ctx = null;
+    while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
+    const parent = stack.length ? stack[stack.length - 1].path : '';
+    if (t.startsWith('- ')) {
+      const { value, comment } = splitComment(t);
+      add(parent, value, comment);
+      continue;
+    }
+    const m = t.match(/^([A-Za-z][\w-]*):\s*(.*)$/);
+    if (!m) continue;
+    const seg = PLACEHOLDER(parent) ?? m[1];
+    const path = parent ? `${parent}.${seg}` : seg;
+    stack.push({ indent, path });
+    const { value, comment } = splitComment(m[2]);
+    const bare = seg !== m[1] && (value === '' || value === '{}');
+    add(path, bare ? '' : value ? `${m[1]}: ${value}` : `${m[1]}:`, comment);
+  }
+  return entries;
+}

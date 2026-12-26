@@ -12,7 +12,7 @@ Run from the system repo (or a component repo linked to it by `.platform-app.yml
 cplat api list <ARGS>
 ```
 
-Show the output verbatim, one line per API; an events API bound to a broker ends with `  broker <b>` (`--json` adds `broker`, null when no broker carries it). With no APIs it says `no APIs declared`. A repo still on 4.x fails with `NOT_MIGRATED`; tell the user to run `/platform:update --migrate`.
+Show the output verbatim, one line per API; an events API bound to a broker ends with `  broker <b>` (`--json` adds `broker`, null when no broker carries it). With no APIs it says `no APIs declared`. A repo still on 4.x fails with `NOT_MIGRATED`; tell the user to run `/platform:update`, which names the way.
 
 Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered.
 

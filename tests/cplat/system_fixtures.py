@@ -2,11 +2,10 @@
 
 Contract: docs/specs/114-.../design.md. Builds 5.0 system repo checkouts by hand: `applications/<system>/system.yaml` plus the
 image pins; and the same system in its 4.7 files (app.yaml + services.yaml) for the byte-identity comparisons. The 5.0 modules
-(`apilist`, `migrate5`, ...) do not exist before the feature, so tests import them inside the test (`mod("migrate5")`): a
+(`apilist`, ...) do not exist before the feature, so tests import them inside the test (`mod("apilist")`): a
 missing module fails the test and never breaks collection.
 
-`RENDER4` is the frozen 4.7 renderer asset of plan task t1 (scripts/cplat/assets/render_v4.py); `RENDER5` is the template's
-renderer, which 5.0 changes."""
+`RENDER5` is the template's renderer, which 5.0 changes."""
 import copy
 import importlib
 import shutil
@@ -18,7 +17,6 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 RENDER5 = ROOT / "templates" / "system" / "scripts" / "render.py"
-RENDER4 = ROOT / "scripts" / "cplat" / "assets" / "render_v4.py"
 PIN5 = ROOT / "templates" / "system" / "scripts" / "pin.py"
 NOT_MIGRATED = "not migrated to 5.0: run `cplat platform update --migrate`"
 SHA = "0123456789abcdef0123456789abcdef01234567"

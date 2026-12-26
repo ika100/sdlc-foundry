@@ -1,6 +1,7 @@
 # ADR-092: A land settles what has an obvious answer
 
 **Status:** Accepted (2026-11-10, spec 171)
+Amended by [ADR-166](166-land-conflict-goes-back-to-build.md) for a ship's land (spec 266)
 **Builds on:** [ADR-089](089-every-merge-into-main-holds-the-repo-merge-lock.md) (the repo merge lock), spec 072 (`ship land`), spec 079 (`cplat pr wait --merge`)
 
 ## Context

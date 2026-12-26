@@ -62,3 +62,49 @@ def remove(lock: Path, cmd: list[str]) -> None:
     del cmd  # the command line may carry a token; the message names only the lock
     print(f"removed the stale empty {lock} (no process holds it); running the git call again",
           file=sys.stderr, flush=True)
+
+
+def git_dir(cwd: Path | str) -> Path | None:
+    """The worktree's own git dir (`.git/worktrees/<name>` in a linked worktree), or None outside a repository."""
+    try:
+        p = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=cwd, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return Path(p.stdout.strip()) if p.returncode == 0 and p.stdout.strip() else None
+
+
+def git_active_in(cwd: Path | str) -> bool:
+    """True while a live git process has `cwd` (the worktree or below) as its working directory. Without `lsof`, or when it
+    fails: any running git counts (in doubt: active)."""
+    if not shutil.which("lsof"):
+        return _git_running()
+    try:
+        p = subprocess.run(["lsof", "-a", "-c", "git", "-d", "cwd", "-Fn"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return True
+    root = os.path.realpath(cwd)
+    paths = [os.path.realpath(line[1:]) for line in p.stdout.splitlines() if line.startswith("n")]
+    return any(x == root or x.startswith(root + os.sep) for x in paths)
+
+
+def clear(cwd: Path | str, why: str) -> bool:
+    """Remove an empty `index.lock` in the git dir of the worktree `cwd` that no live git process holds: the lock a command
+    killed on a timeout left behind, or one found before a git write. A non-empty lock, or one a live git holds, stays and is
+    said so (#1605). True when a lock was removed."""
+    gd = git_dir(cwd)
+    if gd is None:
+        return False
+    lock = gd / "index.lock"
+    try:
+        size = lock.stat().st_size
+    except OSError:
+        return False
+    if size != 0:
+        print(f"{lock} is not empty ({why}): left alone", file=sys.stderr, flush=True)
+        return False
+    if git_active_in(cwd) or lock_held(lock):
+        print(f"{lock} is held by a live git process ({why}): left alone", file=sys.stderr, flush=True)
+        return False
+    lock.unlink(missing_ok=True)
+    print(f"removed the stale empty {lock} ({why}; no live git process holds it)", file=sys.stderr, flush=True)
+    return True

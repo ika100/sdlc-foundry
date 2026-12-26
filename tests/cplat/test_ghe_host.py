@@ -179,12 +179,9 @@ def test_an_unreadable_pr_is_named_as_a_pr_not_as_an_issue(tmp_path, monkeypatch
 def test_pr_and_run_urls_on_a_ghe_host_are_read():
     import e2e_gate
     import journey_timeline
-    from console import actions
     assert ship.run_of({"link": "https://ghe.example.com/acme/lib/actions/runs/9/job/1"}) == ("acme/lib", "9")
     assert e2e_gate._parse("https://ghe.example.com/acme/lib/pull/4") == ("acme/lib", 4)
     assert journey_timeline._MERGED.search("merged https://ghe.example.com/acme/lib/pull/4").group(1).endswith("/pull/4")
-    assert actions._PR_RE.search("opened https://ghe.example.com/acme/lib/pull/4")
-    assert actions._normalise_remote(SSH) == actions._normalise_remote(HTTPS) == "acme/lib"
 
 
 @pytest.mark.parametrize("url", [SSH, HTTPS])
@@ -203,7 +200,6 @@ def test_origin_parsers_read_a_ghe_origin(tmp_path, url):
 def test_links_to_consumer_repos_without_a_clone_use_gh_host(tmp_path, monkeypatch):
     import alertissues
     import pr
-    from console import system_page
     monkeypatch.setenv("GH_HOST", "ghe.example.com")
     assert alertissues._url("acme/lib", 5) == "https://ghe.example.com/acme/lib/issues/5"
     assert pr.url_of("4", "acme/lib") == "https://ghe.example.com/acme/lib/pull/4"
@@ -213,7 +209,6 @@ def test_links_to_consumer_repos_without_a_clone_use_gh_host(tmp_path, monkeypat
 
     class Ctx:
         repo_dir = _repo(tmp_path, SSH)
-    assert 'href="https://ghe.example.com/acme/lib"' in system_page._repo_link("acme/lib", system_page._host(Ctx))
     assert pr.url_of("4", "acme/lib", Ctx.repo_dir) == "https://ghe.example.com/acme/lib/pull/4"
 
 

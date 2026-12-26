@@ -86,3 +86,4 @@ Verification commands with an environment prefix.
 - 2026-11-11 approved
 - 2026-11-11 building
 - 2026-11-11 done
+- 2026-12-22 the stop clause of AC-184.7 is superseded for a ship's land by AC-266.1 (spec 266)

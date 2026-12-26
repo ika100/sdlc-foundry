@@ -14,9 +14,9 @@ cplat platform fleet update <ARGS>
 
 With `--ref <tag>`, prefix every call with `CPLAT_REF=<tag>` so that the update comes from that release.
 
-1. **Preview** with `--dry-run` first; show the table verbatim. Stop on errors (they carry a `fix:` line). For repos on 4.x the preview says `5.0 migration: merges on green CI when proved`: the update runs `--migrate` for them.
+1. **Preview** with `--dry-run` first; show the table verbatim. Stop on errors (they carry a `fix:` line).
 2. **Run** without `--dry-run` once the user wants it. A run waits for each PR's CI and can outlast one Bash call: start it in the background and read its output until it ends.
-3. **Report** the table, every `next:` line under a repo and the exit status verbatim (0: all up to date or merged; 1: some left open or failed). For each `left open` row, name the reason and the PR link. A repo whose migration failed is `failed`, with no PR and nothing changed.
+3. **Report** the table, every `next:` line under a repo and the exit status verbatim (0: all up to date or merged; 1: some left open or failed). For each `left open` row, name the reason and the PR link. A 4.x repo is `failed` with the 4.x line as its reason, with no PR and nothing changed.
 
 Never merge, label, comment on or edit a PR by hand, because the labelled open PR and its comment are the work item. Never resolve a conflict or restore a customisation for the user, because the repo's owner decides what stays.
 

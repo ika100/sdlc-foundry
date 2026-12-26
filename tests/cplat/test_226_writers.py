@@ -212,9 +212,9 @@ def test_a_system_yaml_edit_and_a_render_carry_the_matching_model_json_ac_226_4(
 # ---------------- the joint dev PR's refresh (appship_joint) ----------------
 
 def test_the_refresh_treats_the_engine_directory_as_rendered_ac_226_4():  # AC-226.4
-    assert appship_joint.GENERATED.match("applications/shop/engine/dev/configmap.yaml")
-    assert appship_joint.GENERATED.match("applications/shop/engine/staging/kustomization.yaml")
-    assert not appship_joint.GENERATED.match("applications/shop/system.yaml")
+    assert appship_joint._GENERATED_RE.match("applications/shop/engine/dev/configmap.yaml")
+    assert appship_joint._GENERATED_RE.match("applications/shop/engine/staging/kustomization.yaml")
+    assert not appship_joint._GENERATED_RE.match("applications/shop/system.yaml")
 
 
 @pytest.fixture()

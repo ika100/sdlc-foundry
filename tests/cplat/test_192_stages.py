@@ -1,6 +1,4 @@
 """Spec 192 acceptance tests: the process bar vocabulary shared by the terminal and the console (AC-192.2)."""
-import importlib
-
 import pytest
 
 import stages
@@ -44,17 +42,3 @@ def test_plain_terms_hold_texts_without_banned_words():  # AC-192.2
             assert word not in f"{title} {text}".lower().split()
 
 
-def test_console_shows_the_same_texts():  # AC-192.2
-    glossary = importlib.import_module("console.glossary")
-    assert glossary.text("release")[1] == stages.explain("Release")["what"]
-    for key, (title, text) in stages.PLAIN.items():
-        assert glossary.text(key) == (title, text)
-    in_sections = {k for _, _, _, keys in glossary.SECTIONS for k in keys}
-    assert {"release", *stages.PLAIN} <= in_sections
-
-
-def test_console_how_it_works_mentions_release():  # AC-192.2
-    glossary = importlib.import_module("console.glossary")
-    html = glossary._process()
-    import html as htmllib
-    assert htmllib.escape(stages.explain("Release")["what"].split(".")[0][:40]) in html

@@ -14,7 +14,8 @@ versions and receive the update pull requests on day one. This script instead:
   bump_template_pins.py --list          show what would be handled
 
 Spec 081: it also bumps the devbox pins of the gate tools (GATE_TOOLS) in every template's devbox.json, minor/patch
-only (a 0.x tool stays within its 0.minor), using the version resolver devbox itself uses.
+only (a 0.x tool stays within its 0.minor), using the version resolver devbox itself uses. The Python templates run pip-audit with uvx: its pin
+(PIP_AUDIT_VERSION in scripts/deps.sh) follows PyPI under the same rule.
 
 Lines it cannot map back (Jinja on the line, or ambiguous) are reported, never guessed.
 """
@@ -85,7 +86,7 @@ PROTECTED = ("\"packageManager\"",)
 
 
 # spec 081: devbox packages whose output decides a gate; they are pinned in the templates and bumped here
-GATE_TOOLS = ("detect-secrets", "trivy", "kustomize", "kubeconform", "ruff", "mypy", "pip-audit", "golangci-lint",
+GATE_TOOLS = ("detect-secrets", "trivy", "kustomize", "kubeconform", "ruff", "mypy", "golangci-lint",
               "govulncheck", "maven")
 RESOLVE = "https://search.devbox.sh/v2/resolve?name={name}&version={version}"
 
@@ -123,6 +124,36 @@ def bump_devbox(templates_dir: Path) -> tuple[list[str], list[str]]:
                 text = text.replace(f'"{name}@{have}"', f'"{name}@{new}"')
                 changes.append(f"{f.parent.name}: {name} {have} -> {new}")
         f.write_text(text)
+    return changes, notes
+
+
+PIP_AUDIT_PIN = re.compile(r"^PIP_AUDIT_VERSION=(\d[\w.]*)", re.M)
+
+
+def pypi_version(name: str) -> str | None:   # tests replace this
+    """The newest release of a package on PyPI (never a pre-release), None when PyPI gives no answer."""
+    try:
+        with urllib.request.urlopen(f"https://pypi.org/pypi/{urllib.parse.quote(name)}/json", timeout=20) as r:
+            return json.load(r)["info"]["version"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def bump_pip_audit(templates_dir: Path) -> tuple[list[str], list[str]]:
+    """Bump PIP_AUDIT_VERSION in templates/*/scripts/deps.sh within its major; returns (changes, notes)."""
+    changes, notes = [], []
+    files = [f for f in sorted(templates_dir.glob("*/scripts/deps.sh")) if PIP_AUDIT_PIN.search(f.read_text())]
+    new = pypi_version("pip-audit") if files else None
+    for f in files:
+        text, name = f.read_text(), f.parent.parent.name
+        have = PIP_AUDIT_PIN.search(text).group(1)
+        if not new:
+            notes.append(f"{name}: could not resolve pip-audit on PyPI")
+        elif same_line(new) != same_line(have):
+            notes.append(f"{name}: pip-audit {new} is a new major, kept {have}")
+        elif new != have:
+            f.write_text(text.replace(f"PIP_AUDIT_VERSION={have}", f"PIP_AUDIT_VERSION={new}", 1))
+            changes.append(f"{name}: pip-audit {have} -> {new}")
     return changes, notes
 
 
@@ -230,8 +261,10 @@ def main(argv: list[str]) -> int:
     total = 0
     if not args.templates:
         changes, notes = bump_devbox(ROOT / "templates")
+        more, more_notes = bump_pip_audit(ROOT / "templates")
+        changes, notes = changes + more, notes + more_notes
         total += len(changes)
-        print(f"devbox gate tools: {len(changes)} pin(s) bumped" + "".join(f"\n  {c}" for c in changes))
+        print(f"gate tools: {len(changes)} pin(s) bumped" + "".join(f"\n  {c}" for c in changes))
         for n in notes:
             print(f"  note: {n}")
     for n in names:

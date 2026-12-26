@@ -26,7 +26,7 @@ As a platform user watching the console, I want the same delivered / not deliver
 - **AC-243.3** Given the last `tokens` run, at most 7 days old, reported `delivered` for a secret or variable the repo needs, when the user runs `cplat platform doctor`, then its row is OK `<kind> <NAME>: delivered to workflows (checked <date>)`.
 - **AC-243.4** Given a secret the repo needs that is set only as an organization secret, the repo is private, the organization's plan reads as free and no `tokens` run result at most 7 days old exists, when the user runs `cplat platform doctor`, then its row is FAIL `secret <NAME>: organization secret on a private repo; GitHub Free does not deliver it` with the fix from AC-243.2, without waiting for a run.
 - **AC-243.5** Given a secret or variable the repo needs that is set but has no `tokens` run result at most 7 days old (never run, older, the workflow missing, or the run log unreadable) and AC-243.4 does not apply, when the user runs `cplat platform doctor`, then its row is WARN `<kind> <NAME>: set; delivery not checked since <date | never>` with the fix `gh workflow run tokens -R <owner/repo>` (or `/platform:update` when the repo has no `tokens` workflow), and the doctor itself starts no workflow run.
-- **AC-243.6** Given a doctor result with a FAIL or WARN delivery row from AC-243.2, AC-243.4 or AC-243.5, when the user opens the console, then its setup banner names each such secret or variable with its verdict and fix, the same text as the doctor row.
+- ~~**AC-243.6**~~ superseded by AC-273.4 on 2026-12-23: Given a doctor result with a FAIL or WARN delivery row from AC-243.2, AC-243.4 or AC-243.5, when the user opens the console, then its setup banner names each such secret or variable with its verdict and fix, the same text as the doctor row.
 - **AC-243.7** Given a secret or variable that is not set at all, or that the repo does not need (for example `ALERTS_TOKEN` in a gitops-app without polled alerts, `CI_RUNNER` on github.com), when the user runs `cplat platform doctor`, then the row is the same as before this spec: the existing `not set` row, or no row. (guard)
 
 ## Non-goals
@@ -68,3 +68,5 @@ As a platform user watching the console, I want the same delivered / not deliver
 - 2026-12-09 approved
 - 2026-12-11 building
 - 2026-12-11 done
+- 2026-12-23 AC-243.6 superseded by AC-273.4 (spec 273): the local web console and its setup banner are removed
+- 2026-12-23 approved: striking AC-243.6, decided by the person on 2026-12-23

@@ -50,7 +50,7 @@ jobs:
         run: bash scripts/app-token.sh systems
       - run: devbox run check
         env:
-          GH_TOKEN: ${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.SYSTEMS_TOKEN }}   # Contents: read on every registered system repo
+          GH_TOKEN: ${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.SYSTEMS_TOKEN || github.token }}   # Contents: read on every registered system repo; github.token reads public ones
 
   security:
     name: security (detect-secrets)

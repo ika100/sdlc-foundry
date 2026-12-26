@@ -10,21 +10,9 @@ Common agents, the `cplat` launcher and the session hooks used by every shape's 
 | `security` | sonnet | `devbox run security` (pip-audit / pnpm audit / OWASP DC / govulncheck + detect-secrets) and trivy when a Dockerfile is present. It never bumps dependencies: `/component:build` and `/component:ship` patch fixable findings with `cplat deps patch` (spec 095). |
 | `diagnose` | sonnet | Read-only diagnosis of one failed `cplat` step (spec 237): `verdict:`, `fix:` and evidence in at most 15 lines; it never edits, pushes, reruns or files an issue. |
 
-## Commands moved in 5.0
+## Commands
 
-This plugin ships no working commands any more; the old `/shared:*` files are tombstones (removed in 6.0).
-
-| 4.x command | 5.0 command |
-|---|---|
-| `/shared:check-quality` | `/component:check` |
-| `/shared:new-service` | `/component:new` |
-| `/shared:new-app` | `/system:new` |
-| `/shared:triage` | `/issue:triage` |
-| `/shared:report-issue` | `/issue:report` |
-| `/shared:update-service` | `/platform:update` |
-| `/shared:fleet` | `/platform:fleet` |
-| `/shared:doctor` | `/platform:doctor` |
-| `/shared:status` | `/system:status` |
+This plugin has no commands; the pipeline commands live in the `component`, `platform`, `issue` and `system` plugins.
 
 ## `cplat` on the PATH (bin/)
 
@@ -42,8 +30,8 @@ Other commands that have no slash command of their own:
 | `cplat pr wait <pr> [-R owner/repo] [--merge]` | Wait for the PR's current head: report each check, stop at the first red one, rerun stuck or transient runs once, squash-merge on green with `--merge` (spec 079). |
 | `cplat quiet <script>` | Run a devbox script: one line when green, a failure summary and the log path when red (specs 100, 108); `--raw` or `failure_summary: off` restores the plain tail. |
 | `cplat headless "<prompt>" [--model M]` | Fresh `claude -p` sessions until a ship run is done; the coordinator runs on Sonnet unless `--model` or `coordinator_model` says otherwise ([ADR-036](../../docs/adr/036-coordinator-model-default-and-settings.md)). |
-| `cplat budget show\|gate\|attempt\|stage\|resume` | The run tree's budget (minutes, invocations, reruns, cost), no-progress stops and verified stages for resume (spec 102, [guide](../../docs/unattended-delivery.md#budgets-and-repeated-failures)). |
-| `CPLAT_OTLP_ENDPOINT` / `telemetry:` setting | Live OpenTelemetry export of headless and benchmark sessions (local endpoints only unless `allow_remote`), and a comparison note in the run record (spec 101, [guide](../../docs/unattended-delivery.md#live-usage-in-grafana-optional)). |
+| `cplat budget show\|gate\|attempt\|stage\|resume` | The run tree's budget (minutes, invocations, reruns, cost), no-progress stops and verified stages for resume (spec 102, [guide](../../docs/run-records.md#budgets-and-repeated-failures)). |
+| `CPLAT_OTLP_ENDPOINT` / `telemetry:` setting | Live OpenTelemetry export of headless and benchmark sessions (local endpoints only unless `allow_remote`), and a comparison note in the run record (spec 101, [guide](../../docs/live-usage.md#live-usage-in-grafana-optional)). |
 | `needs_info_close_days` setting | Days of silence after which `cplat issue triage` proposes closing a `needs-info` issue as not planned (`.platform-settings.yml`, default 14, spec 177, [ADR-130](../../docs/adr/130-triage-closes-confirmed-issues.md)). |
 | `cplat instance verify [<env>]` | Run the repo's smoke tests against an environment (`SMOKE_BASE_URL`, spec 091). |
 | `cplat alerts poll` | Evaluate the alert sources and turn firing alerts into deduplicated issues (spec 092). |

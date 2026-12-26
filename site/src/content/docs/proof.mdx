@@ -1,0 +1,29 @@
+---
+title: "Proof: measured runs"
+description: "Every recorded journey from an empty folder to a running system, with its time, tokens, cost and defects, and how it is measured."
+---
+
+import Measure from '../../components/Measure.astro';
+import JourneyTable from '../../components/JourneyTable.astro';
+
+Each row below is one recorded run of the whole flow, from an empty folder to an [API](/sdlc-foundry/reference/glossary/#api), Postgres and a web UI in prod. The table is generated from the [performance record](/sdlc-foundry/reference/performance/), so a new journey appears here without an edit.
+
+## Every journey
+
+<JourneyTable />
+
+## The latest journey
+
+Journey <Measure k="latest.journey"/> ran on <Measure k="latest.date"/> with platform version <Measure k="latest.platform"/>.
+
+- **Working time:** <Measure k="latest.minutes"/> minutes, of which about <Measure k="latest.waitingPercent"/> was waiting for CI and deploys and about <Measure k="latest.agentsPercent"/> was agents at work.
+- **A person:** <Measure k="latest.personMinutes"/> minutes, to answer <Measure k="latest.questions"/> questions.
+- **Tokens and cost:** <Measure k="latest.tokensM"/> tokens, <Measure k="latest.costUsd"/> at API list prices.
+- **Quality:** <Measure k="latest.criteria"/> acceptance criteria, each traced to a test, and <Measure k="latest.defects"/> platform defects found.
+- **Compared with the first unattended run:** time changed by <Measure k="change.minutesPercent"/> and tokens by <Measure k="change.tokensPercent"/>.
+
+## Method
+
+Every journey is one run on a demo [system](/sdlc-foundry/reference/glossary/#system), recorded the same way each time, so it is one run and not an average over many systems. The time counts the working minutes from the first command to a checked prod. A person's time counts only decisions, not waiting. Tokens are priced at API list prices.
+
+The full tables, the way a journey is recorded and the older image-build and [cluster](/sdlc-foundry/reference/glossary/#cluster)-start measurements are in the [performance record](/sdlc-foundry/reference/performance/).
