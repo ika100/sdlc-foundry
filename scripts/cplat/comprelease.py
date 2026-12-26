@@ -211,6 +211,7 @@ RED_CONCLUSIONS = {"failure", "cancelled", "timed_out", "startup_failure"}
 RUNNING = {"queued", "in_progress", "waiting", "pending", "requested"}
 RUN_FIELDS = "databaseId,status,conclusion,url"
 PUBLISH_JOB = re.compile(r"^docker \(publish\b")
+REUSED_PUBLISH_JOB = re.compile(r"^publish-reused\b")
 SCAN_NEXT = ("rebuild on a patched base image (bump the Dockerfile's base image, merge, let staging run the new build), or "
              "wait for the upstream fix and rebuild, or, after a review shows the finding does not affect this app, accept it "
              "in .trivyignore.yaml (id, statement, expired_at at most 30 days ahead; spec 232), merge and let staging run that "
@@ -637,6 +638,9 @@ def gates(repo: Path, sha: str, timeout: float, interval: float = 10.0, now: dat
         return local(f"cannot read the ci runs: bad finish time {finished!r}")
     if age > timedelta(days=MAX_AGE_DAYS):
         return local(f"ci run {rid} finished {age.days} days ago (more than {MAX_AGE_DAYS})")
+    if any(REUSED_PUBLISH_JOB.match(j["name"]) and j["conclusion"] == "success" for j in jobs):
+        # spec 255 (AC-255.13): on the reused path publish-reused published the image, and docker-publish is skipped
+        jobs = [j for j in jobs if not (PUBLISH_JOB.match(j["name"]) and j["conclusion"] == "skipped")]
     wanted = list(GATES)
     if run(["git", "cat-file", "-e", f"{sha}:Dockerfile"], cwd=repo, check=False).returncode == 0:
         wanted.append("docker")

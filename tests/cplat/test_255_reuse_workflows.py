@@ -425,10 +425,11 @@ def test_the_reused_image_is_rescanned_off_the_critical_path_ac_255_4(template):
 
 
 @pytest.mark.parametrize("template", IMAGE)
-def test_publish_and_pin_dev_are_unchanged_ac_255_4(template):  # AC-255.4
+def test_publish_and_pin_dev_run_only_on_a_full_run_ac_255_4(template):  # AC-255.4
     js = jobs(template)
+    assert "needs.reuse.outputs.reuse != 'true'" in js["docker-publish"]["if"]     # skipped on reuse, and pin-dev with it
     assert "reuse" in js and "image-scan" in js                                    # the new jobs stand beside the unchanged ones
-    assert sorted(needs(js["docker-publish"])) == sorted([*GATES, "docker"])
+    assert sorted(needs(js["docker-publish"])) == sorted([*GATES, "docker", "reuse"])
     assert needs(js["pin-dev"]) == ["docker-publish"] and needs(js["release-image"]) == ["main-ci"]
     tags = next(s for s in uses(js["docker-publish"], "docker/metadata-action"))["with"]["tags"]
     assert "type=sha,prefix=sha-,format=long" in tags and "type=sha,prefix=sha-,format=short" in tags and "latest" in tags
@@ -449,7 +450,8 @@ def test_the_release_gates_read_a_reused_run_unchanged_ac_255_6(tmp_path, monkey
     assert [n.split(" ")[0] for n in names if not n.startswith("docker")] == list(GATES), names     # the fixed names
     assert [n for n in names if n.startswith("docker")] == ["docker (amd64, reused from PR #12 run 123)",
                                                             "docker (arm64, reused from PR #12 run 123)"]
-    doc = {"jobs": [{"name": n, "conclusion": "success"} for n in [*names, "docker (publish multi-arch manifest)"]]}
+    doc = {"jobs": [{"name": n, "conclusion": "success"} for n in [*names, "publish-reused (publish the PR's image and pin dev)"]]
+           + [{"name": n, "conclusion": "skipped"} for n in ("docker (publish multi-arch manifest)", "pin-dev (ask the system repo to pin dev to this build)")]}
     rc, out, _ = run_main_ci(tmp_path, template, [[_run(7)]], doc)                  # the tag job's check of main's run
     assert rc == 0, out
     # the release's gate reuse (comprelease.gates) on a commit with a Dockerfile: every gate and docker job is found by its name
@@ -486,7 +488,8 @@ def _reused_world(tmp_path, monkeypatch):
     w.jobs = [done(f"{g} (reused from PR #12 run 123)", i) for i, g in enumerate(GATES, 1)]
     w.jobs += [done("docker (amd64, reused from PR #12 run 123)", 11), done("docker (arm64, reused from PR #12 run 123)", 12),
                done("image-scan (amd64, reused image)", 13), done("image-scan (arm64, reused image)", 14),
-               done("docker (publish multi-arch manifest)", 15)]
+               done("publish-reused (publish the PR's image and pin dev)", 15),
+               {**done("docker (publish multi-arch manifest)", 16), "conclusion": "skipped"}]
     w.artifacts = [{"name": "image-scan-amd64", "expired": False}, {"name": "image-scan-arm64", "expired": False}]
     w.reports = {"image-scan-amd64": report(), "image-scan-arm64": report()}
     polls = {"n": 0}
@@ -524,16 +527,99 @@ def test_wait_commit_refuses_a_reused_run_whose_scan_artifact_has_a_blocking_fin
 # ---------------- AC-255.7: the critical path (the 60 s are measured in a journey) ----------------
 
 @pytest.mark.parametrize("template", IMAGE)
-def test_the_reused_critical_path_is_four_jobs_ac_255_7(template):  # AC-255.7
+def test_the_reused_critical_path_is_two_jobs_ac_255_7(template):  # AC-255.7
     js = jobs(template)
 
     def depth(name: str) -> int:
         return 1 + max((depth(n) for n in needs(js[name])), default=0)
 
-    assert depth("pin-dev") == 4                                                   # reuse, gates + docker, docker-publish, pin-dev
+    assert depth("publish-reused") == 2                                            # reuse, publish-reused
     reuse = js["reuse"]
     assert len(steps_of(reuse)) <= 4 and not uses(reuse, "astral-sh/setup-uv") and not uses(reuse, "jetify-com/devbox-install-action")
     assert next(s for s in steps_of(reuse) if s.get("id") == "decide")["timeout-minutes"] == 1
+
+
+# ---------------- AC-255.13: one job publishes and dispatches ----------------
+
+def _publish(tmp_path, template: str, digests: str, *, docker_rc: int = 0):
+    """Runs the manifest step of `publish-reused` with a fake docker; returns the result and the docker calls."""
+    import os
+    import subprocess
+
+    from waiting import with_prelude
+    step = next(s for s in steps_of(jobs(template)["publish-reused"]) if s.get("name", "").startswith("Create the multi-arch manifest"))
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log = tmp_path / "docker.log"
+    (bin_dir / "docker").write_text(with_prelude(f'#!/usr/bin/env bash\necho "$@" >> {log}\nexit {docker_rc}\n'))
+    (bin_dir / "docker").chmod(0o755)
+    r = subprocess.run(["bash", "-e", "-c", step["run"]], capture_output=True, text=True, cwd=tmp_path,
+                       env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "Acme/Shop-API",
+                            "GITHUB_SHA": "a" * 40, "DIGESTS": digests})
+    return r, log.read_text().splitlines() if log.exists() else []
+
+
+@pytest.mark.parametrize("template", IMAGE)
+def test_publish_reused_checks_publishes_then_dispatches_ac_255_13(template):  # AC-255.13
+    js = jobs(template)
+    job = js["publish-reused"]
+    assert needs(job) == ["reuse"] and job["if"] == "needs.reuse.outputs.reuse == 'true'"
+    assert job["permissions"] == {"contents": "read", "packages": "write"}
+    steps = steps_of(job)
+    order = [next(i for i, s in enumerate(steps) if text in f"{s.get('name', '')} {s.get('run', '')}")
+             for text in ("scripts/accepted-cves.sh", "imagetools create", "/dispatches")]
+    assert order == sorted(order)
+    assert not [s for s in steps if s.get("continue-on-error") or "always()" in str(s.get("if")) or "failure()" in str(s.get("if"))]
+    dispatch, today = steps[order[2]], steps_of(js["pin-dev"])[-1]
+    assert dispatch["run"] == today["run"] and dispatch["env"] == today["env"]      # the same request as a full run's pin-dev
+    assert not uses(job, "aquasecurity/trivy-action") and not uses(job, "docker/setup-buildx-action")      # nothing slow before it
+
+
+@pytest.mark.parametrize("template", IMAGE)
+def test_publish_reused_tags_the_recorded_digests_ac_255_13(tmp_path, template):  # AC-255.13
+    a, b = "sha256:" + "1" * 64, "sha256:" + "2" * 64
+    r, calls = _publish(tmp_path, template, f'{{"amd64": "{a}", "arm64": "{b}"}}')
+    image = "ghcr.io/acme/shop-api"
+    assert r.returncode == 0, r.stderr
+    assert calls == [f"buildx imagetools create -t {image}:sha-{'a' * 40} -t {image}:sha-{'a' * 7} -t {image}:latest {image}@{a} {image}@{b}"]
+
+
+@pytest.mark.parametrize("digests", ['{"amd64": "sha256:short"}', "{}", "", "not json"])
+def test_publish_reused_stops_on_a_bad_record_ac_255_13(tmp_path, digests):  # AC-255.13
+    r, calls = _publish(tmp_path, "service-python", digests)
+    assert r.returncode != 0 and "::error::" in r.stdout and calls == []
+
+
+def test_publish_reused_fails_when_the_registry_refuses_ac_255_13(tmp_path):  # AC-255.13
+    r, calls = _publish(tmp_path, "service-python", '{"amd64": "sha256:' + "1" * 64 + '"}', docker_rc=1)
+    assert r.returncode != 0 and len(calls) == 1
+
+
+def test_the_release_accepts_a_skipped_publish_only_after_publish_reused_ac_255_13(tmp_path, monkeypatch):  # AC-255.13
+    import subprocess
+    from datetime import datetime, timezone
+
+    import comprelease
+    import ship
+    for args in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"]):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+    (tmp_path / "Dockerfile").write_text("FROM scratch\n")
+    for args in (["add", "-A"], ["-c", "commit.gpgsign=false", "commit", "-qm", "x"]):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=tmp_path, check=True, capture_output=True, text=True).stdout.strip()
+    now = datetime.now(timezone.utc).isoformat()
+    listing = [{"databaseId": 7, "status": "completed", "conclusion": "success", "attempt": 1, "updatedAt": now, "url": "u"}]
+
+    def decide(publish_reused):
+        jobs_ = [{"name": f"{g} (x)", "conclusion": "success"} for g in [*GATES, "docker"]]
+        jobs_ += [{"name": "docker (publish multi-arch manifest)", "conclusion": "skipped"},
+                  {"name": "publish-reused (publish the PR's image and pin dev)", "conclusion": publish_reused}]
+        view = {"databaseId": 7, "attempt": 1, "conclusion": "success", "updatedAt": now, "url": "u", "jobs": jobs_}
+        monkeypatch.setattr(ship, "service_slug", lambda r: "o/r")
+        monkeypatch.setattr(comprelease, "_gh_json", lambda r, args: listing if args[:2] == ["run", "list"] else view)
+        return comprelease.gates(tmp_path, sha, 5, 0)[1]
+    assert decide("success")["reuse"] is True
+    assert decide("skipped")["reuse"] is False
 
 
 # ---------------- AC-255.8: the PR builds what main would ----------------
