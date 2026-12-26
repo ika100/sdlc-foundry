@@ -1,7 +1,7 @@
 ---
 spec_id: 277-dependency-audits-honour-the-accepted
 title: Dependency audits honour the accepted list in every template
-status: draft
+status: approved
 priority: P1
 shape: platform
 tracks: [1697]
@@ -38,7 +38,7 @@ So an owner can accept a finding for the image scan and still be blocked by the 
 - **AC-277.2** Given a valid entry for one finding, when the audit has a second finding at the gate's threshold that is not listed, or the scanner itself fails, then `devbox run audit` exits non-zero and the output names the second finding or the scanner's failure.
 - **AC-277.3** Given a `.trivyignore.yaml` in one of the eight templates with an entry that is expired, expires more than 30 days ahead, has no statement or has an id that is neither CVE nor GHSA, when `devbox run audit` runs, then it exits non-zero with the `INVALID:` line of AC-232.3 for each problem and starts no scanner, even when other entries are valid.
 - **AC-277.4** Given a TypeScript, Next.js or Go repo whose audit is red, when `devbox run audit` ends, then its output names, for each finding that is not accepted, the id to put in the list: the GHSA id for npm packages, and the CVE or GHSA alias for Go. A Go finding with neither alias is named with its `GO-` id and the text `cannot be accepted: no CVE or GHSA id`.
-- **AC-277.5** Given a Java or .NET repo with ids in a plain `.trivyignore`, when `devbox run audit` or `devbox run deps-findings` runs, then those ids hide no finding, and the audit prints one line that names the ids and says to move them to `.trivyignore.yaml` with a statement and an expiry.
+- **AC-277.5** Given a Java or .NET repo with ids in a plain `.trivyignore`, when `devbox run audit` or `devbox run deps-findings` runs, then in the first minor release with this change they hide findings as before and every audit prints one `WARNING:` line that names the ids, says to move them to `.trivyignore.yaml` with a statement and an expiry, and names the release from which they stop counting; from the next minor release on they hide no finding, and the line still names them.
 - **AC-277.6** Given a repo of library-typescript, library-java or library-dotnet, when it is created or `/platform:update` runs on a repo without the list, then it has a `.trivyignore.yaml` with no entries and the same check script as the other templates; a list that already exists is left unchanged by the update.
 - **AC-277.7** Given a repo from any of the ten templates with a dependency audit, when the list is missing or has no entries, then `devbox run audit` reaches the same verdict as before this change; and when a finding has a valid entry, `devbox run deps-findings` still reports it. (guard)
 
@@ -55,7 +55,7 @@ So an owner can accept a finding for the image scan and still be blocked by the 
 
 - **A1** The list stays limited to CVE and GHSA ids, and Go advisories match through their aliases, so that one entry serves the image scan and the audit (other option: also allow `GO-` ids, which changes the check in every template; affects AC-277.1, AC-277.4).
 - **A2** An npm finding needs its GHSA id. pnpm's audit report carries no CVE ids, while the image scan may name the same finding by its CVE, so such a finding can need two entries (other option: look up the CVE online during the audit; affects AC-277.1, AC-277.4).
-- **A3** The plain `.trivyignore` stops counting at once, because it has no expiry or checked reason. A repo that uses it turns red after the update until its entries are moved (other option: honour it for one more release with a warning; affects AC-277.5).
+- **A3** The plain `.trivyignore` counts for one more minor release with a warning, then stops, because it has no expiry or checked reason (decided by the user 2026-12-26; other option: stop at once; affects AC-277.5).
 - **A4** An existing plain `.trivyignore` is left in place and never converted, because a person must supply the reason and expiry (other option: `/platform:update` moves the ids with a 30-day expiry; affects AC-277.5).
 - **A5** A valid entry that matches no finding of the audit does not fail it, because the entry may be for the image scan (other option: warn about unused entries; affects AC-277.1).
 - **A6** Java honours the list with OWASP Dependency-Check too, so that setting `NVD_API_KEY` does not change what is accepted (other option: only the trivy path; affects AC-277.1).
@@ -66,13 +66,14 @@ So an owner can accept a finding for the image scan and still be blocked by the 
 - `govulncheck` has no ignore option, and its JSON mode exits 0 even with findings, so the verdict has to come from the report. Only a finding whose vulnerable symbol is called fails the gate today.
 - trivy reads only the plain `.trivyignore` unless it is given another file, and matches an entry by the one id it reports.
 - An entry may carry nested trivy fields such as `paths`; the check skips them. Decide what they mean where the scanner is not trivy.
-- The recipe tables in the template guides, the comment at the top of `.trivyignore.yaml` and `docs/templates.md` describe the list as one for image scans. The changelog must name the change in A3.
+- The recipe tables in the template guides, the comment at the top of `.trivyignore.yaml` and `docs/templates.md` describe the list as one for image scans. The changelog must name the change in A3 and the release in which the old file stops counting.
 
 ## Open questions
 
-- Should ids in a plain `.trivyignore` stop counting at once (A3)? (suggested: no, keep them for one minor release with a warning on every audit, then stop, so that no repo turns red by surprise; affects AC-277.5)
+- ~~Should ids in a plain `.trivyignore` stop counting at once (A3)?~~ Decided by the user (2026-12-26): warn for one minor release, then stop.
 
 ## Changelog
 
 - 2026-12-26 created
 - 2026-12-26 priority P1 proposed at the triage
+- 2026-12-26 approved

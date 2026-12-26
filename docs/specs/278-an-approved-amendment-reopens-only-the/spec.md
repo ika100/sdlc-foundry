@@ -1,7 +1,7 @@
 ---
 spec_id: 278-an-approved-amendment-reopens-only-the
 title: An approved amendment reopens only the tasks it touches
-status: draft
+status: approved
 priority: P2
 shape: platform
 tracks: [1659]
@@ -83,3 +83,4 @@ None.
 
 - 2026-12-26 created
 - 2026-12-26 priority P2, as set on issue #1659
+- 2026-12-26 approved

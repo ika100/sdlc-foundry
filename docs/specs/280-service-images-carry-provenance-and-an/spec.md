@@ -1,7 +1,7 @@
 ---
 spec_id: 280-service-images-carry-provenance-and-an
 title: Service images carry provenance and an SBOM
-status: draft
+status: approved
 priority: P2
 shape: platform
 tracks: [1535]
@@ -69,7 +69,7 @@ As a security reviewer, I want to read the SBOM of a released image from the ima
 
 ## Open questions
 
-- May the build create a temporary public repository with a sample service, to prove AC-280.1 to AC-280.3 on a real run, and delete it afterwards? A private repository on the free plan cannot prove them, and the public signing log keeps the repository's name for good. (suggested: yes, one repository with a neutral name and no real code; affects AC-280.1, AC-280.2, AC-280.3)
+- ~~May the build create a temporary public repository with a sample service, to prove AC-280.1 to AC-280.3 on a real run, and delete it afterwards?~~ Decided by the user (2026-12-26): yes, one repository with a neutral name and no real code; its name stays in the public signing log.
 
 <!-- Priority levels (spec 196) for the product-manager's PRIORITY line: P0 an outage, data loss, a security problem, or something that blocks all other work; P1 a normal bug or feature; the fallback when nothing signals urgency; P2 cosmetic, a convenience, or something with an easy workaround. A reason is "P<n>: <phrase>", one of: P0: outage, data loss, security problem, blocks all other work; P1: normal bug or feature; P2: cosmetic, convenience, easy workaround. -->
 
@@ -77,3 +77,4 @@ As a security reviewer, I want to read the SBOM of a released image from the ima
 
 - 2026-12-26 created
 - 2026-12-26 priority P2 proposed at the triage
+- 2026-12-26 approved
