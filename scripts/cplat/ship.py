@@ -332,7 +332,7 @@ def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, pro
     _plugins_ready(repo)                       # #1342: a missing agent plugin stops here too, before any state changes
     options = budget.parse_options(budget_options)
     link = product_link(product) if product else None
-    sp = specmod.find(repo, ref)
+    sp = specmod.find_switching(repo, ref)     # #1696: a checkout back on main finds the spec on its branch
     st = load_state(repo)
     if st and st["spec"] != sp.id and st["phase"] != "done" and not st.get("escalated"):
         if not take_over:
