@@ -430,7 +430,12 @@ def result(gitops_dir: Path, repo_id: str, context: str | None) -> tuple[bool, l
         raise PlatformError(f"no ship run in {clone}", hint=f"start it: cplat component ship start <spec> --system-dir {gitops_dir}")
     slug = state.slug(gitops_dir)
     want = f"{slug}:{st['spec']}"
-    repo_spec = specmod.find(clone, sh["spec"])
+    try:
+        repo_spec = specmod.find_switching(clone, sh["spec"])     # #1696: the clone may be back on main
+    except PlatformError as err:                                   # held with the reason, not a crashed driver
+        reason = f"the repo spec {sh['spec']} of {repo_id} is not found in {clone}: {err}"
+        escalate_repo(gitops_dir, repo_id, reason, "decision")
+        return False, [f"{repo_id}: escalated ({reason})"]
     parent = repo_spec.meta.get("parent")
     if parent != want:
         raise PlatformError(f"the spec {sh['spec']} of {repo_id} has parent '{parent}', not '{want}'",

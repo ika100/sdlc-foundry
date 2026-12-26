@@ -22,6 +22,10 @@ def shown_state(st: dict, repo: dict) -> str:
         repos = st.get("repos") or {}
         if any((repos.get(d) or {}).get("state") not in PASSED for d in repo.get("depends_on") or []):
             return "blocked"
+    if state == "running" and (pid := (repo.get("proc") or {}).get("pid")):
+        import appship_proc
+        if not appship_proc.alive(pid):                     # #1696: a session that is gone is not running
+            return "session ended"
     return state
 
 
