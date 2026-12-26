@@ -17,6 +17,7 @@ tasks:
     covers: [AC-279.4]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t6
     title: The gitops reference names the covered case, the slot wording, changelog and versions
     files: [plugins/component/references/ship-gitops.md, scripts/cplat/dispatch_build_claim.py, docs/changelog.d/279-a-ship-accepts-an-existing-pull-request.added.md, plugins/component/.claude-plugin/plugin.json, .claude-plugin/marketplace.json]
