@@ -45,6 +45,7 @@ tasks:
     covers: [AC-279.3, AC-279.5, AC-279.7]
     parallel_safe: false
     depends_on: [t2]
+    done: true
 ---
 
 # Plan — 279 A ship accepts an existing pull request for a gitops task

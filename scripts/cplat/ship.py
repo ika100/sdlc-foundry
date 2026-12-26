@@ -2263,19 +2263,32 @@ def merge_gitops(repo: Path, st: dict, order: str, timeout: float, interval: flo
                  queue_timeout: float) -> tuple[bool, list[str]]:
     """Merge the run's gitops PRs of one order, in plan order, each only after its checks passed."""
     lines: list[str] = []
+    merged_urls: dict[str, str] = {}         # recorded PR url → the task that merged it (spec 279, A9)
     for t in gitops_tasks(repo, st, order):
         info = st.get("gitops", {}).get(t["id"]) or {}
         pr = info.get("pr")
         if not pr:
             raise PlatformError(f"gitops task {t['id']} ({order}) has no PR; nothing was merged",
                                 hint=f"cplat component ship gitops prepare {t['id']}, change files, cplat component ship gitops pr {t['id']} ... (or gitops use {t['id']} <pr-url>)")
+        if info.get("with_system"):          # spec 279: a joint run's dev PR lands with `cplat system ship land` (spec 144)
+            lines.append(f"gitops task {t['id']} ({order}): {pr} lands with the system ship (spec 144)")
+            continue
         if info.get("merged"):
+            continue
+        recorded = bool(info.get("recorded"))
+        if recorded and pr in merged_urls:   # spec 279: one PR over several tasks is merged once, at the first
+            info["merged"] = True
+            save_state(repo, st)
+            lines.append(f"gitops task {t['id']} ({order}): {pr} merged with {merged_urls[pr]}")
             continue
         view = json.loads(gh(["pr", "view", pr, "--json", "state,isDraft"], cwd=repo) or "{}")
         if view.get("state") == "CLOSED":
             raise PlatformError(f"gitops PR {pr} ({t['id']}) was closed without merging", hint="reopen it, or escalate")
         if view.get("state") != "MERGED":
             if view.get("isDraft"):
+                if recorded and info.get("opened_by") != "system-ship":
+                    return False, lines + [f"gitops PR {pr} ({t['id']}) is a draft: ask its author to mark it ready for review, "
+                                           "then run the ship again; nothing more was merged"]
                 gh(["pr", "ready", pr], cwd=repo, check=False)
             watch = CheckWatch(repo, pr, queue_timeout, st.get("run_id"))
             status, cs, failed = wait_checks(watch, timeout, interval)
@@ -2288,17 +2301,18 @@ def merge_gitops(repo: Path, st: dict, order: str, timeout: float, interval: flo
                 gitops_dir, me = Path(st["product"]["dir"]), service_name(repo)
                 try:
                     with appship_merge.slot(gitops_dir, me, appship_merge.plan_index(gitops_dir, me), timeout, interval):
-                        appship_merge.merge(gitops_dir, pr, me, cwd=repo)
+                        appship_merge.merge(gitops_dir, pr, me, cwd=repo, **({"delete_branch": False} if recorded else {}))
                 except appship_merge.Conflict as e:
                     escalate(repo, str(e), "decision")
                     return False, lines + [str(e)]
                 res = None
             else:
-                res = run(["gh", "pr", "merge", pr, "--squash", "--delete-branch"], cwd=repo, check=False)
+                res = run(["gh", "pr", "merge", pr, "--squash", *([] if recorded else ["--delete-branch"])], cwd=repo, check=False)
             if res is not None and res.returncode != 0:
                 detail = (res.stderr or res.stdout or "").strip().splitlines()[-1:] or ["unknown error"]
                 raise PlatformError(f"merging gitops PR {pr} failed: {detail[0]}", hint="escalate: a conflict is a human decision")
         info["merged"] = True
+        merged_urls.setdefault(pr, t["id"])
         save_state(repo, st)
         lines.append(f"merged gitops task {t['id']} ({order}): {pr}")
         import milestones
