@@ -343,7 +343,8 @@ def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, pro
         import claim
         for note in claim.claim(repo, sp.meta["tracks"], f"feature/{sp.id}", take_over=take_over, what=f"ship {sp.id}"):
             say(note)
-    if st is None and sp.status != "done" and (revived := revive_escalated(repo, sp.id)):
+    # #1693: a done (merged) spec revives too when its escalated run merged: it goes on at its phase (deploy), not at red-tests
+    if st is None and (revived := revive_escalated(repo, sp.id, merged_only=sp.status == "done")):
         st = revived                           # #408: its state was archived by `ship finish`; resume it, PR and merge kept
         say(f"resuming the escalated run of {sp.id} (phase {st['phase']}) from its archived state")
     if st and st["spec"] == sp.id:
@@ -613,7 +614,7 @@ def escalate(repo: Path, reason: str, cause: str | None = None, *, command: str 
     return st
 
 
-def revive_escalated(repo: Path, spec_id: str) -> dict | None:
+def revive_escalated(repo: Path, spec_id: str, merged_only: bool = False) -> dict | None:
     """The newest archived state of `spec_id` when that run ended escalated (not done): `ship finish` archives an escalated
     run too, and a new start without it would begin again at `pr`, without the PR or merge commit it already has (#408).
     Moves the archive (and its units file) back in place."""
@@ -627,6 +628,8 @@ def revive_escalated(repo: Path, spec_id: str) -> dict | None:
     except ValueError:
         return None
     if st.get("spec") != spec_id or not st.get("escalated") or st.get("phase") == "done":
+        return None
+    if merged_only and not (st.get("merge_sha") and st.get("pr")):
         return None
     stamp = newest.stem.rsplit("-", 1)[-1]
     newest.rename(f)
