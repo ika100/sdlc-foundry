@@ -31,6 +31,7 @@ tasks:
     covers: [AC-279.1, AC-279.2, AC-279.4, AC-279.6, AC-279.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: cplat headless lets a component ship session edit its gitops checkout
     files: [scripts/cplat/headless.py, tests/cplat/test_headless_gitops_dir_unit.py]

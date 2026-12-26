@@ -124,7 +124,7 @@ def test_every_page_of_the_file_list_is_read(run, prs, capsys):  # AC-279.1
     filler = [f"applications/other/f{i}.yaml" for i in range(45)]
     rc, _, err = cover(run, capsys, prs, files=[*filler, FILE])               # the path is on the second page
     assert rc == 0, err
-    api = next(c for c in prs.calls if c[0] == "api")
+    api = next(c for c in prs.calls if c[0] == "api" and any("/pulls/" in a for a in c))
     assert "--paginate" in api and "--hostname" not in api
 
 
@@ -138,7 +138,7 @@ def test_a_host_other_than_github_com_is_passed_to_the_api_call(run, prs, capsys
     url = pr_url(5, host="ghe.example.com")
     rc, _, err = cover(run, capsys, prs, url)
     assert rc == 0, err
-    api = next(c for c in prs.calls if c[0] == "api")
+    api = next(c for c in prs.calls if c[0] == "api" and any("/pulls/" in a for a in c))
     assert api[api.index("--hostname") + 1] == "ghe.example.com"
 
 

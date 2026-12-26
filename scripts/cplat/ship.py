@@ -12,8 +12,9 @@ It needs no branch protection or auto-merge, so it works for private repos on Gi
                                          at its checkpoint; --brief adds its briefing (specs 131, 211; --json always has it)
   cplat component ship phase <phase>               record progress (plan, build, pr, land, deploy, done)
   cplat component ship pr --title T --body-file F [--no-spec]   check the title and the spec rule, run `devbox run ci`, push and open (or reuse) its PR
-  cplat component ship gitops prepare <task>       a checkout of a gitops task's repo on spec/<spec>-<task> (spec 076)
-  cplat component ship gitops pr <task> --title T --body-file F   push it and open (or reuse) its draft PR
+  cplat component ship gitops use <task> <pr-url>  record an existing PR that covers a gitops task (spec 279)
+  cplat component ship gitops prepare <task>       a checkout of a gitops task's repo on spec/<spec>-<task> (spec 076), or the covering PR
+  cplat component ship gitops pr <task> --title T --body-file F   validate and commit its changes, push, open (or reuse) its draft PR
   cplat component ship land [--timeout S]          wait for the PR's checks (the first red one ends the wait, stuck runs are rerun
                                          once); all green → merge the before-merge gitops PRs, then the PR
   cplat component ship reopen-alert <owner>/<repo> <n> --run <run id>   reopen a code-scanning alert the run dismissed (spec 241)
@@ -195,7 +196,7 @@ def next_step(st: dict) -> str:
         "plan": f"plan the spec: follow /component:plan {sid}, then `cplat component ship phase build`",
         "build": f"build it: follow /component:build {sid} (Phases 0–6) until every acceptance test passes and verification.md says pass, "
                  "then `cplat component ship phase pr`. Gitops tasks (plan tasks with `repo:`): `cplat component ship gitops prepare <task>`, "
-                 "change and commit in that checkout, then `cplat component ship gitops pr <task> --title <title> --body-file <file>`",
+                 "change files in that checkout (or `cplat component ship gitops use <task> <pr-url>` for an existing PR), then `cplat component ship gitops pr <task> --title <title> --body-file <file>`",
         "pr": "open the PR: write the body to .pr-body.md, then `cplat component ship pr --title <title> --body-file .pr-body.md`",
         "land": "wait for CI and merge: `cplat component ship land`; on red checks fix the failures on the feature branch, push "
                 "(`cplat component ship pr ...` again) and land again",
@@ -855,7 +856,7 @@ def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False) -> d
     missing = [t["id"] for t in gitops_tasks(repo, st) if not st.get("gitops", {}).get(t["id"], {}).get("pr")]
     if missing:
         raise PlatformError(f"gitops task(s) without a PR: {', '.join(missing)}",
-                            hint="cplat component ship gitops prepare <task>, change and commit there, then cplat component ship gitops pr <task> ...")
+                            hint="cplat component ship gitops prepare <task>, change files there, then cplat component ship gitops pr <task> ... (or gitops use <task> <pr-url>)")
     if not open_pr_ and nothing_to_merge(repo):
         raise PlatformError(f"{branch} changes nothing on origin/main: a pull request would merge an empty commit (#452)",
                             hint=f"the spec's code is already on main; resume at deploy: cplat component ship start {st['spec']}")
@@ -2121,13 +2122,59 @@ def _gitops_task(repo: Path, st: dict, task_id: str) -> dict:
 
 
 def gitops_checkout(repo: Path, slug: str) -> Path:
-    return state_path(repo).parent / "cplat-gitops" / slug.replace("/", "__")
+    """Outside the clone's git dir (spec 279): Claude Code protects writes below `.git`, so a session could not edit there."""
+    import gitops_cover
+    return gitops_cover.gitops_root(repo) / slug.replace("/", "__")
 
 
-def gitops_prepare(repo: Path, task_id: str) -> Path:
-    """A checkout of the task's gitops repo on `spec/<spec>-<task>`, kept next to the run's state."""
+def _covered_line(task_id: str, info: dict) -> str:
+    return f"gitops task {task_id} is covered by {info['pr']} ({'merged' if info.get('merged') else 'open'}); nothing to commit"
+
+
+def gitops_use(repo: Path, task_id: str, url: str, by: str | None = None) -> dict:
+    """Record the PR `url` as the PR of gitops task `task_id` when it covers the task (spec 279)."""
+    import gitops_cover
     st = require_state(repo)
     t = _gitops_task(repo, st, task_id)
+    old = (st.get("gitops") or {}).get(task_id) or {}
+    if old.get("pr") and not old.get("recorded"):
+        raise PlatformError(f"gitops task {task_id} already has its own PR {old['pr']}")
+    pr = gitops_cover.facts(url, repo)
+    why = gitops_cover.reasons(t, pr)
+    if why:
+        raise PlatformError(f"{url} does not cover gitops task {task_id}: {'; '.join(why)}")
+    entry = gitops_cover.record(st, t, pr, by or gitops_cover.opened_by(st, url))
+    save_state(repo, st)
+    return entry
+
+
+def _use_line(task_id: str, info: dict) -> str:
+    tail = "; it lands with the system ship (spec 144)" if info.get("with_system") else ""
+    return f"gitops task {task_id} uses {info['pr']} ({'merged' if info.get('merged') else 'open'}){tail}"
+
+
+def gitops_prepare(repo: Path, task_id: str) -> Path | None:
+    """The checkout of the task's gitops repo on `spec/<spec>-<task>`; None when a PR covers the task (spec 279)."""
+    return _prepare(repo, task_id)[1]
+
+
+def _prepare(repo: Path, task_id: str) -> tuple[list[str], Path | None]:
+    """The lines `gitops prepare` prints and the checkout (None when a recorded or passed-on PR covers the task)."""
+    import gitops_cover
+    st = require_state(repo)
+    t = _gitops_task(repo, st, task_id)
+    info = (st.get("gitops") or {}).get(task_id) or {}
+    if info.get("recorded") and info.get("pr"):
+        return [_covered_line(task_id, info)], None
+    notes: list[str] = []
+    if st.get("product") and not info.get("pr"):
+        for url, by in gitops_cover.passed_on(repo, st):
+            why = gitops_cover.reasons(t, gitops_cover.facts(url, repo))
+            if why:
+                notes.append(f"note: {url} does not cover gitops task {task_id}: {'; '.join(why)}; the task gets its own branch")
+                continue
+            entry = gitops_use(repo, task_id, url, by)
+            return notes + [_covered_line(task_id, entry)], None
     d, branch = gitops_checkout(repo, t["repo"]), f"spec/{st['spec']}-{task_id}"
     if not (d / ".git").exists():
         d.parent.mkdir(parents=True, exist_ok=True)
@@ -2136,11 +2183,16 @@ def gitops_prepare(repo: Path, task_id: str) -> Path:
         run(["git", "fetch", "-q", "origin"], cwd=d)
     if run(["git", "rev-parse", "--verify", "-q", branch], cwd=d, check=False).returncode == 0:
         run(["git", "switch", "-q", branch], cwd=d)
+    elif run(["git", "rev-parse", "--verify", "-q", f"origin/{branch}"], cwd=d, check=False).returncode == 0:
+        run(["git", "switch", "-q", "-c", branch, f"origin/{branch}"], cwd=d)      # pushed by a run before spec 279
     else:
         run(["git", "switch", "-q", "-c", branch, "origin/main"], cwd=d)
+    st = require_state(repo)
     st.setdefault("gitops", {}).setdefault(task_id, {}).update({"repo": t["repo"], "order": t["order"], "branch": branch})
     save_state(repo, st)
-    return d
+    return notes + [f"gitops checkout for {task_id}: {d}",
+                    f"edit the task's files there; then cplat component ship gitops pr {task_id} --title <title> "
+                    "--body-file <file> validates, commits and opens the draft PR"], d
 
 
 SERVICE_REF = re.compile(r"^\s*service-ref\s*:", re.I | re.M)   # candidate lines of the spec 098 marker
@@ -2172,10 +2224,19 @@ def gitops_pr(repo: Path, task_id: str, title: str, body_file: Path) -> dict:
     t = _gitops_task(repo, st, task_id)
     info = st.get("gitops", {}).get(task_id)
     d = gitops_checkout(repo, t["repo"])
+    if info and info.get("recorded"):
+        raise PlatformError(f"gitops task {task_id} is covered by {info['pr']}: nothing to push")
     if not info or not (d / ".git").exists():
         raise PlatformError(f"gitops task {task_id} has no checkout", hint=f"cplat component ship gitops prepare {task_id}")
     if not body_file.is_file():
         raise PlatformError(f"{body_file} does not exist")
+    if run(["git", "status", "--porcelain"], cwd=d, check=False).stdout.strip():     # spec 279: cplat validates and commits
+        res = run(["devbox", "run", "validate"], cwd=d, check=False, timeout=900)
+        if res.returncode != 0:
+            tail = " / ".join(((res.stdout or "") + (res.stderr or "")).strip().splitlines()[-5:])
+            raise PlatformError(f"`devbox run validate` is red in {d}: {tail}")
+        run(["git", "add", "-A"], cwd=d)
+        run(["git", *core.git_identity(d), "commit", "-q", "-s", "-m", title], cwd=d)
     ahead = run(["git", "rev-list", "--count", "origin/main..HEAD"], cwd=d, check=False).stdout.strip()
     if ahead in {"", "0"}:
         raise PlatformError(f"{d} has no commit on {info['branch']}", hint="change the task's files there and commit first")
@@ -2207,7 +2268,7 @@ def merge_gitops(repo: Path, st: dict, order: str, timeout: float, interval: flo
         pr = info.get("pr")
         if not pr:
             raise PlatformError(f"gitops task {t['id']} ({order}) has no PR; nothing was merged",
-                                hint=f"cplat component ship gitops prepare {t['id']}, commit, cplat component ship gitops pr {t['id']} ...")
+                                hint=f"cplat component ship gitops prepare {t['id']}, change files, cplat component ship gitops pr {t['id']} ... (or gitops use {t['id']} <pr-url>)")
         if info.get("merged"):
             continue
         view = json.loads(gh(["pr", "view", pr, "--json", "state,isDraft"], cwd=repo) or "{}")
@@ -3055,6 +3116,9 @@ def main(argv: list[str]) -> int:
     p.add_argument("--body-file", required=True)
     p.add_argument("--no-spec", action="store_true", help="platform repo: add the label no-spec (a one-line fix or docs)")
     g = sub.add_parser("gitops").add_subparsers(dest="gcmd", required=True)
+    p = g.add_parser("use")
+    p.add_argument("task")
+    p.add_argument("url")
     p = g.add_parser("prepare")
     p.add_argument("task")
     p = g.add_parser("pr")
@@ -3171,9 +3235,11 @@ def main(argv: list[str]) -> int:
             return _stopped(repo, e)
         print(f"PR: {st['pr']}\n{describe(st)}")
         return 0
+    if ns.cmd == "gitops" and ns.gcmd == "use":
+        print(_use_line(ns.task, gitops_use(repo, ns.task, ns.url)))
+        return 0
     if ns.cmd == "gitops" and ns.gcmd == "prepare":
-        print(f"gitops checkout for {ns.task}: {gitops_prepare(repo, ns.task)}\nchange the task's files there, commit, "
-              f"then `cplat component ship gitops pr {ns.task} --title <title> --body-file <file>`")
+        print("\n".join(_prepare(repo, ns.task)[0]))
         return 0
     if ns.cmd == "gitops":
         info = gitops_pr(repo, ns.task, ns.title, core.stage_pr_body(repo, ns.body_file))
