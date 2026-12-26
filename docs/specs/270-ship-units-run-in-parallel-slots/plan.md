@@ -10,6 +10,7 @@ tasks:
     covers: [AC-270.1, AC-270.2]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: dispatch_slots — ShipSlots, plan files, overlap, live claims, pace cap, cost reservation
     files: [scripts/cplat/dispatch_slots.py, scripts/cplat/dispatch_pace.py, scripts/cplat/dispatch_gate.py, tests/cplat/test_dispatch_slots_unit.py]
@@ -34,12 +35,14 @@ tasks:
     covers: [AC-270.5, AC-270.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t6
     title: Wait intervals of ship-busy and overlaps holds become dispatch-wait follow-ups
     files: [scripts/cplat/dispatch_waits.py, scripts/cplat/runs.py, tests/cplat/test_dispatch_waits_unit.py]
     covers: [AC-270.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t7
     title: runs report shows shipped specs, ship units at once and wait hours per day
     files: [scripts/cplat/runs_report.py, tests/cplat/test_runs_report_parallel_ships_unit.py]
