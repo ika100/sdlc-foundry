@@ -38,6 +38,7 @@ tasks:
     covers: [AC-279.6]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: merge_gitops merges a recorded PR in plan order and leaves a joint run's dev PR alone
     files: [scripts/cplat/ship.py, scripts/cplat/appship_merge.py, tests/cplat/test_merge_gitops_recorded_unit.py]
