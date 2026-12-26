@@ -10,12 +10,12 @@ Run in the system repo (`--repo DIR`, default `.`). State: <git dir>/cplat-app-s
   cplat system ship phase <plan|publish|repos|complete|done>
   cplat system ship publish [--timeout S]                  spec and plan on main: PR merged on green checks (nothing to do when they are)
   cplat system ship next [--json]                          which repos start, run, wait, escalated; the action
-  cplat system ship repo start <id>                        mark running; prints the clone path (the entry: its worktree on compose/<spec>);
+  cplat system ship repo start <id> [--gitops-pr URL]...   mark running; prints the clone path (the entry: its worktree on compose/<spec>);
                                                            a component repo gets its spec from the plan and its own headless
                                                            `/component:ship` session (spec 155)
   cplat system ship repo result <id>                       read the clone's finished ship, evaluate the gate (exit 1: escalated)
   cplat system ship repo escalate <id> <reason> --cause C  a repo that escalated before its ship existed (open questions)
-  cplat system ship repo resume <id> --answer TEXT         spec 186: the escalated repo's ship again in its own session, with your answer
+  cplat system ship repo resume <id> --answer TEXT [--gitops-pr URL]...  spec 186: the escalated repo's ship again in its own session, with your answer
   cplat system ship repo hold <id>                         spec 186: keep the escalated repo for the user; the run escalates once nothing runs
   cplat system ship entry apply <id>                    the plan's gitops operations in the entry worktree, a commit each, validate
   cplat system ship entry pr <id> --title T [--body-file F]  push the entry's branch and open (or reuse) its PR
@@ -411,6 +411,7 @@ def main(argv: list[str]) -> int:
     r = sub.add_parser("repo").add_subparsers(dest="rcmd", required=True)
     p = r.add_parser("start")
     p.add_argument("id")
+    p.add_argument("--gitops-pr", action="append", default=[], help="a system repo PR that holds this repo's gitops change (spec 279)")
     p = r.add_parser("result")
     p.add_argument("id")
     p = r.add_parser("escalate")
@@ -421,6 +422,7 @@ def main(argv: list[str]) -> int:
     p = r.add_parser("resume")
     p.add_argument("id")
     p.add_argument("--answer", required=True)
+    p.add_argument("--gitops-pr", action="append", default=[], help="a system repo PR that holds this repo's gitops change (spec 279)")
     p = r.add_parser("hold")
     p.add_argument("id")
     e = sub.add_parser("entry").add_subparsers(dest="ecmd", required=True)
@@ -505,7 +507,11 @@ def main(argv: list[str]) -> int:
         return 0
     if ns.cmd == "repo":
         if ns.rcmd == "start":
-            print(appship_sched.start_repo(repo, ns.id))
+            before = set((state.require_state(repo)["repos"].get(ns.id) or {}).get("gitops_prs") or [])
+            print(appship_sched.start_repo(repo, ns.id, ns.gitops_pr))
+            for url in dict.fromkeys(ns.gitops_pr):
+                if url not in before:
+                    print(f"{ns.id}: gitops PR passed on: {url}")
             proc = state.require_state(repo)["repos"].get(ns.id, {}).get("proc")
             if proc:                                  # spec 155: the repo ships in its own session
                 print(f"{ns.id}: ship session started (pid {proc['pid']}, log {proc['log']}); next: cplat system ship next --wait")
@@ -518,7 +524,11 @@ def main(argv: list[str]) -> int:
             print(appship_sched.hold_repo(repo, ns.id))
             return 0
         if ns.rcmd == "resume":
-            proc = appship_sched.resume_repo(repo, ns.id, ns.answer)
+            before = set((state.require_state(repo)["repos"].get(ns.id) or {}).get("gitops_prs") or [])
+            proc = appship_sched.resume_repo(repo, ns.id, ns.answer, ns.gitops_pr)
+            for url in dict.fromkeys(ns.gitops_pr):
+                if url not in before:
+                    print(f"{ns.id}: gitops PR passed on: {url}")
             import appship_driver
             drv = state.require_state(repo).get("driver")
             if drv and os.environ.get(appship_driver.SWITCH) != "0" and not appship_driver.alive(drv.get("pid")):
