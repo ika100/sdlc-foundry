@@ -43,7 +43,7 @@ This repo is **the source of truth** for Claude Code agents, slash commands, and
 
 ### Add an agent
 
-1. Decide which plugin (`component` / `system` / `platform` / `svc` / `shared`; the `app` and `gitops` plugins hold only tombstones).
+1. Decide which plugin (`component` / `system` / `platform` / `svc` / `shared`).
 2. Write `plugins/<plugin>/agents/<name>.md` with YAML frontmatter (`name`, `description`, `tools`, `model`).
 3. Update the plugin's README.
 4. Bump `plugins/<plugin>/.claude-plugin/plugin.json` version (minor for additions, patch for fixes).

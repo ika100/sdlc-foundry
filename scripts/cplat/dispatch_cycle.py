@@ -23,10 +23,12 @@ from pathlib import Path
 import dispatch_agent
 import dispatch_backlog
 import dispatch_budget
+import dispatch_claims
 import dispatch_filler
 import dispatch_gate
 import dispatch_notify
 import dispatch_ready
+import dispatch_remote
 import run_slot
 import dispatch_state as ds
 import dispatch_units as du
@@ -70,6 +72,7 @@ class Schedule:
     closed: bool = False
     gate: dispatch_gate.Gate | None = None
     unavailable: dict[str, str] = field(default_factory=dict)
+    declined: list[str] = field(default_factory=list)      # items a starter declined (spec 265): still ready, no slot used
 
 
 def _first(error: object) -> str:
@@ -118,7 +121,8 @@ def _judge(repo: Path, slug: str, policy, snap, state: dict, units: list[dict], 
     """(the regular ready verdicts in the order they take slots, the held verdicts in the order of the candidates, the filler-only
     verdicts that are ready in the filler window)."""
     cands = dispatch_backlog.candidates(snap, policy)
-    verdicts = dispatch_ready.judge(cands, snap, state, units, policy, slug=slug, shape=specmod.repo_shape(repo))
+    verdicts = dispatch_ready.judge(cands, snap, state, units, policy, slug=slug, shape=specmod.repo_shape(repo),
+                                    remote=dispatch_claims.held_keys(slug))
     ready = [v for v in verdicts if v.ready]
     pins = (state.get("steering") or {}).get("pinned") or []
     ordered = dispatch_ready.order(ready, policy.values["priority"], pins)
@@ -152,10 +156,14 @@ def _band(state: dict, policy, gate: dispatch_gate.Gate) -> int:
 
 
 def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict], ordered: list, held: list, usage, *,
-              act: bool, gate: dispatch_gate.Gate, filler: list | None = None) -> Schedule:
-    """Fill the free slots with the ready items in order. `act` False only records the decisions (`plan`)."""
+              act: bool, gate: dispatch_gate.Gate, filler: list | None = None, starter=None, limit: int | None = None) -> Schedule:
+    """Fill the free slots with the ready items in order. `act` False only records the decisions (`plan`). `starter` replaces
+    `dispatch_units.start` (spec 265: the claim command hands the item to a remote slot); a start it declines keeps the item ready
+    and the slot free. `limit` ends the pass after that many starts. The filler queue runs only with the default starter."""
+    custom = starter is not None
+    starter = starter or du.start
     sched = Schedule([], gate=gate)
-    running = _running(units) + _manual(slug)
+    running = _running(units) + _manual(slug) + dispatch_claims.slot_rows(slug)
     free = free_numbers(running, _band(state, policy, gate))
     ship_unit = dispatch_ready.ship_busy_unit(units)
     ship_taken: str | None = None
@@ -166,7 +174,10 @@ def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict
         sched.gate = dispatch_gate.gate(slug, policy, state, _usage_now(slug, usage))
         sched.why_not, sched.why_text = sched.gate.why_not, sched.gate.text
 
-    for v in ordered:
+    for i, v in enumerate(ordered):
+        if limit is not None and len(sched.started) >= limit:
+            sched.entries += [_entry(x) for x in ordered[i:]]
+            break
         e = _entry(v)
         sched.entries.append(e)
         cand = v.cand
@@ -210,11 +221,14 @@ def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict
         slot = free[0]
         if act:
             try:
-                start = du.start(repo, slug, cand, e.mode or "single", slot, policy)
+                start = starter(repo, slug, cand, e.mode or "single", slot, policy)
             except PlatformError as err:
                 sched.lines.append(f"could not start {cand.item}: {_first(err)}")
                 continue
             sched.lines += start.lines
+            if start.declined:
+                sched.declined.append(cand.item)
+                continue
             if start.held:
                 e.v = _held(v, start.held, start.detail)
                 continue
@@ -226,7 +240,7 @@ def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict
         e.slot = slot
         if cand.kind == "ship":
             ship_taken = cand.item
-    if gate.filler and sched.why_not is None and not any(e.v.ready for e in sched.entries):
+    if not custom and gate.filler and sched.why_not is None and not any(e.v.ready for e in sched.entries):
         _fill(repo, slug, policy, snap, state, units, filler or [], free, ship_unit, sched, act=act)
     else:
         sched.entries += [Entry(v, mode="single", filler=True) for v in filler or []]       # they wait for the window to be free
@@ -360,6 +374,9 @@ def run_cycle(repo: Path | str, policy, *, max_age: int = 0, announce: bool | No
     prev_read = (ds.load(slug).get("last_cycle") or {}).get("read_at")
     new_needs: list[dict] = []
     _settle_units(repo, slug, policy, out.lines, new_needs)
+    for step in (dispatch_remote.expire(repo, slug), dispatch_remote.advance_landings(repo, slug)):
+        out.lines += step.lines
+        new_needs += step.needs
     usage = dispatch_budget.book(slug, ds.all_units(slug))
     snap = dispatch_backlog.snapshot(repo, slug, max_age=max_age, fetch=True)
     out.unavailable = dict(snap.unavailable)
@@ -408,7 +425,7 @@ def _clear_merged_holds(slug: str, snap) -> None:
 def _record(slug: str, snap, units: list[dict], policy, out: CycleResult) -> None:
     """`last_cycle` (queue, held, slots) and the day's held items, for `status`, `wait`, `report` and the digest."""
     day = ds.today()
-    running = _running(units) + _manual(slug)
+    running = _running(units) + _manual(slug) + dispatch_claims.slot_rows(slug)
 
     def go(st: dict) -> None:
         total = effective_slots(st, policy)

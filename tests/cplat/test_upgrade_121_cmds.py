@@ -1022,26 +1022,6 @@ def test_the_gitops_template_has_the_upgrade_check_recipe_ac_121_10():  # AC-121
     assert "scripts/upgrade-check.py" in cmd and re.search(r'--base "\$\{BASE_REF:-origin/main\}"', cmd)
 
 
-# ---------------- AC-121.17: the copier answer and system new ----------------
-
-def test_the_copier_asks_property_operators_after_resource_metrics_with_owner_as_default_ac_121_17():  # AC-121.17
-    data = yaml.safe_load((T / "copier.yml").read_text())
-    assert "property_operators" in data, "copier.yml asks property_operators"
-    q = data["property_operators"]
-    assert (q["type"], q["choices"], q["default"]) == ("str", ["install", "owner"], "owner")
-    assert q["help"] == ("Who installs External Secrets, Kyverno and the LGTM dev stack on the cluster? install: the platform, as Argo CD applications under "
-                         "operators/, only for what the system uses; owner: the cluster's owner (every repo created before this release keeps owner).")
-    keys = list(data)
-    assert keys.index("property_operators") == keys.index("resource_metrics") + 1
-
-
-def test_a_new_system_answers_install_ac_121_17(tmp_path):  # AC-121.17
-    import newapp
-    from test_newapp import write
-    req = newapp.resolve([write(tmp_path), "--no-github", "--org", "acme", "--dir", str(tmp_path / "out")])
-    assert "property_operators=install" in req["entries"][0]["args"]
-
-
 # ---------------- AC-121.5 / .15: the model and status ----------------
 
 def rendered(tmp_path, doc):
@@ -1224,8 +1204,7 @@ def uworld(tmp_path, monkeypatch):
     (repo / ".platform-version").write_text("platform: 5.3.0\nshape: system\nref: main\n")
     (repo / "devbox.json").write_text(json.dumps({"shell": {"scripts": {"ci": "true"}}}))
     assert subprocess.run([sys.executable, "scripts/render.py"], cwd=repo, capture_output=True, text=True).returncode == 0
-    op = repo / "operators" / "apps" / "cloudnative-pg.yaml"
-    op.write_text(op.read_text().replace("targetRevision: 0.29.1", "targetRevision: 0.27.0"))
+    shutil.rmtree(repo / "operators")     # spec 247: a 6.0 system holds no operators/ (the migration removes it)
     from system_fixtures import init_git
     init_git(repo)
     bin_dir = tmp_path / "bin"
@@ -1257,11 +1236,10 @@ def test_the_update_report_lists_the_changes_per_environment_ac_121_11(uworld, c
     ls = [ln.strip() for ln in out.splitlines()]
     head = next((i for i, ln in enumerate(ls) if re.fullmatch(r"versions in this system \(platform 5\.3\.0 → \S+\):", ln)), None)
     assert head is not None, out
-    block = [" ".join(ln.split()) for ln in ls[head + 1:head + 5]]
+    block = [" ".join(ln.split()) for ln in ls[head + 1:head + 4]]
     assert re.fullmatch(r"dev postgres 16: " + re.escape(OLD_PG[16]) + r" → \S+ \(moves now\)", block[0]), block
     assert block[1] == f"staging postgres 16: keeps {OLD_PG[16]} until /resource:upgrade postgres --to 16 --env staging"
     assert block[2] == f"prod postgres 16: keeps {OLD_PG[16]} until /resource:upgrade postgres --to 16 --env prod"
-    assert block[3] == "cluster operator cloudnative-pg 0.27.0 → 0.29.1 (operators/apps; shared by dev, staging, prod: moves with dev's step)"
 
 
 def test_the_update_json_carries_the_versions_and_the_pr_body_lists_them_ac_121_23(uworld, capsys):  # AC-121.23
@@ -1282,14 +1260,6 @@ def test_a_system_with_nothing_to_move_gets_no_versions_block_ac_121_23(uworld, 
     assert rc == 0, out + err
     assert not re.search(r"versions in this system", out)
     assert (T / "scripts" / "upgrade-check.py").is_file(), "the same release also brings the CI check"
-
-
-def test_the_update_moves_the_shared_operator_once_with_dev_ac_121_20(uworld, capsys):  # AC-121.20
-    rc, out, err = update_output(uworld, capsys)
-    assert rc == 0, out + err
-    cluster_lines = [" ".join(ln.split()) for ln in out.splitlines() if re.match(r"\s+cluster\s+operator ", ln)]
-    assert cluster_lines == ["cluster operator cloudnative-pg 0.27.0 → 0.29.1 (operators/apps; shared by dev, staging, prod: moves with dev's step)"], out
-    assert len(list((uworld / "operators" / "apps").glob("cloudnative-pg.yaml"))) == 1, "one application per cluster, not one per environment"
 
 
 def test_update_verify_is_an_option_with_context_and_component_dir_ac_121_21():  # AC-121.21

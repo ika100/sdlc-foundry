@@ -57,14 +57,11 @@ LEVELS = ["component", "instance"]
 MAPPING = " must be a mapping with min, max and on, e.g. " + SCALE_EXAMPLE
 
 
-def apps_of(g) -> list[str]:
-    return sorted(k.rsplit("/", 1)[-1] for k in g if k.startswith("operators/apps/"))
-
-
-def with_answers(tmp_path, doc, **answers) -> dict:
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    (tmp_path / ".copier-answers.yml").write_text(yaml.safe_dump(answers))
-    return ok(tmp_path, doc)
+def apps_of(tmp_path, doc, metrics_server=False) -> list[str]:
+    """The operators of KEDA, metrics-server and NACK that the system needs somewhere (spec 247: `operator_needs`; the system renders none)."""
+    r = renderer("render_120_needs")
+    needs = r.operator_needs(r.load_system(write_system(tmp_path, doc)), metrics_server)
+    return sorted(set().union(*needs.values()) & {"keda", "metrics-server", "nack"})
 
 
 # ---------------- AC-120.1: schema ----------------
@@ -836,7 +833,8 @@ def test_the_e2e_system_renders_the_scaled_consumer_and_its_ignore_rule_ac_120_2
     assert y(g, f"{base}/deployment.yaml")["spec"]["replicas"] == 0
     assert shape(template_spec(g, "dev")["ignoreDifferences"]) == shape([ignore_entry("e2e-worker")])
     assert template_spec(g, "dev")["syncPolicy"]["syncOptions"][-1] == "RespectIgnoreDifferences=true" and template_spec(g, "dev")["syncPolicy"]["retry"] == RETRY
-    assert apps_of(g) == ["keda.yaml", "nack.yaml"]
+    assert apps_of(tmp_path / "needs", doc) == ["keda", "nack"]
+    assert not [k for k in g if k.startswith("operators/")]
 
 
 # ---------------- AC-120.25 / .27 / .17: operators ----------------
@@ -869,80 +867,67 @@ def test_the_cluster_repo_copy_of_the_renderer_has_the_same_pins_ac_120_25(tmp_p
     assert hasattr(m, "scaled_instances")
 
 
-def test_the_application_is_the_one_the_operator_builder_makes_and_pins_the_table_ac_120_25(tmp_path):  # AC-120.25
-    g = ok(tmp_path, cache_system(length()))
+def test_the_application_is_the_one_the_operator_builder_makes_and_pins_the_table_ac_120_25(tmp_path):  # AC-120.25 (the cluster repo renders it)
     r = renderer("render_120_app")
-    got = yaml.safe_load(g["operators/apps/keda.yaml"])
-    assert got == expected_operator(KEDA) and got == r.operator_application("keda", "https://kubernetes.default.svc")
-    assert shape(got) == shape(expected_operator(KEDA))
+    got = r.operator_application("keda", "https://kubernetes.default.svc")
+    assert got == expected_operator(KEDA) and shape(got) == shape(expected_operator(KEDA))
     assert got["spec"]["source"]["targetRevision"] == "2.19.0" and "retry" not in got["spec"]["syncPolicy"]
 
 
-def test_a_queue_instance_installs_keda_once_per_cluster_ac_120_27(tmp_path):  # AC-120.27
-    g = ok(tmp_path, cache_system(length()))
-    assert apps_of(g) == ["keda.yaml"] and "operators/root.yaml" in g
-    assert yaml.safe_load(g["operators/root.yaml"])["spec"]["source"]["path"] == "operators/apps"
+def test_a_queue_instance_needs_keda_in_every_environment_ac_120_27(tmp_path):  # AC-120.27 (spec 247: the cluster repo installs it)
+    doc = cache_system(length())
+    g = ok(tmp_path / "render", doc)
+    assert not [k for k in g if k.startswith("operators/")] and not (tmp_path / "render" / "operators").exists()
+    r = renderer("render_120_needs_all")
+    needs = r.operator_needs(r.load_system(write_system(tmp_path / "needs", doc)))
+    assert all("keda" in ops for ops in needs.values())
 
 
-def test_several_keda_environments_still_render_one_application_ac_120_27(tmp_path):  # AC-120.27
+def test_several_keda_environments_still_need_one_operator_ac_120_27(tmp_path):  # AC-120.27
     doc = cache_system(length())
     assert autoscaling(tmp_path / "l", doc) == {"dev": "keda", "staging": "keda", "prod": "keda"}
     g = ok(tmp_path, doc)
-    assert [k for k in g if re.search(r"keda", k)] == ["operators/apps/keda.yaml"]
+    assert not [k for k in g if re.search(r"keda", k)]
+    assert apps_of(tmp_path / "needs", doc) == ["keda"]
 
 
-def test_no_keda_application_without_a_queue_trigger_ac_120_27(tmp_path):  # AC-120.27
-    assert not [k for k in ok(tmp_path / "a", sdoc(cpu(5))) if k.startswith("operators/")]
-    assert not [k for k in ok(tmp_path / "b", system(None, {"api": comp("api")})) if k.startswith("operators/")]
-    assert apps_of(ok(tmp_path / "c", queue_system(None, {"dev": {"replicas": 1}, "staging": {"replicas": 1}, "prod": {"replicas": 1}}))) == ["nack.yaml"]
+def test_no_keda_need_without_a_queue_trigger_ac_120_27(tmp_path):  # AC-120.27
+    assert apps_of(tmp_path / "a", sdoc(cpu(5))) == []
+    assert apps_of(tmp_path / "b", system(None, {"api": comp("api")})) == []
+    assert apps_of(tmp_path / "c", queue_system(None, {"dev": {"replicas": 1}, "staging": {"replicas": 1}, "prod": {"replicas": 1}})) == ["nack"]
 
 
-def test_environments_that_own_their_operators_get_no_keda_application_ac_120_27(tmp_path):  # AC-120.27
+def test_the_keda_need_is_derived_whatever_the_environment_ac_120_27(tmp_path):  # AC-120.27 (spec 247: every environment renders as an owner environment)
     doc = cache_system(length())
-    for e in ENVS:
-        doc["environments"][e]["operators"] = "owner"
     g = ok(tmp_path, doc)
     assert not [k for k in g if k.startswith("operators/")]
     assert loaded(tmp_path / "l", doc)["cfg"]["autoscaling"] == {"dev": "keda", "staging": "keda", "prod": "keda"}, "the need is still derived"
 
 
-def test_keda_is_installed_while_one_keda_environment_is_not_owner_managed_ac_120_27(tmp_path):  # AC-120.27
-    doc = cache_system(length())
-    doc["environments"]["dev"]["operators"] = "owner"
-    doc["environments"]["staging"]["operators"] = "owner"
-    assert apps_of(ok(tmp_path, doc)) == ["keda.yaml"]
-
-
-def test_metrics_server_is_rendered_only_for_the_install_answer_and_a_cpu_or_memory_instance_ac_120_27(tmp_path):  # AC-120.27
+def test_metrics_server_is_needed_only_where_the_cluster_lists_it_and_a_cpu_or_memory_instance_scales_ac_120_27(tmp_path):  # AC-120.27
     cpu_doc = sdoc(cpu(5))
-    g = with_answers(tmp_path / "a", cpu_doc, resource_metrics="install")
-    assert apps_of(g) == ["metrics-server.yaml"]
-    assert yaml.safe_load(g["operators/apps/metrics-server.yaml"]) == expected_operator(METRICS)
-    assert shape(yaml.safe_load(g["operators/apps/metrics-server.yaml"])) == shape(expected_operator(METRICS))
-    assert apps_of(with_answers(tmp_path / "b", sdoc({"max": 3, "on": {"memory": 50}}), resource_metrics="install")) == ["metrics-server.yaml"]
-    assert not [k for k in with_answers(tmp_path / "c", cpu_doc, resource_metrics="provided") if k.startswith("operators/")]
-    assert not [k for k in ok(tmp_path / "d", cpu_doc) if k.startswith("operators/")], "a repo without the answer means provided"
-    assert not [k for k in with_answers(tmp_path / "e", sdoc(None, replicas=2), resource_metrics="install") if k.startswith("operators/")]
-    assert apps_of(with_answers(tmp_path / "f", cache_system(length()), resource_metrics="install")) == ["keda.yaml"]
+    assert apps_of(tmp_path / "a", cpu_doc, True) == ["metrics-server"]
+    assert apps_of(tmp_path / "b", sdoc({"max": 3, "on": {"memory": 50}}), True) == ["metrics-server"]
+    assert apps_of(tmp_path / "c", cpu_doc, False) == []
+    assert apps_of(tmp_path / "e", sdoc(None, replicas=2), True) == []
+    assert apps_of(tmp_path / "f", cache_system(length()), True) == ["keda"]
 
 
-def test_metrics_server_is_not_installed_into_an_owner_managed_environment_ac_120_27(tmp_path):  # AC-120.27
+def test_metrics_server_is_needed_only_in_the_environment_that_scales_on_cpu_ac_120_27(tmp_path):  # AC-120.27
+    r = renderer("render_120_needs_env")
     doc = sdoc(None, dev={"scale": cpu(5)})
-    doc["environments"]["dev"]["operators"] = "owner"
-    assert not [k for k in with_answers(tmp_path / "a", doc, resource_metrics="install") if k.startswith("operators/")]
-    doc["environments"]["dev"].pop("operators")
-    assert apps_of(with_answers(tmp_path / "b", doc, resource_metrics="install")) == ["metrics-server.yaml"]
+    needs = r.operator_needs(r.load_system(write_system(tmp_path, doc)), True)
+    assert "metrics-server" in needs["dev"] and "metrics-server" not in needs["staging"] and "metrics-server" not in needs["prod"]
 
 
-def test_keda_and_metrics_server_come_in_the_order_of_the_table_ac_120_27(tmp_path):  # AC-120.27
+def test_keda_and_metrics_server_are_both_needed_ac_120_27(tmp_path):  # AC-120.27
     comps = {"api": comp("api", resources=RES, scale=cpu(3)), "worker": comp("worker", ["sessions"], resources=RES, scale=length())}
-    g = with_answers(tmp_path, system({"sessions": cache()}, comps), resource_metrics="install")
-    assert apps_of(g) == ["keda.yaml", "metrics-server.yaml"]
+    assert apps_of(tmp_path, system({"sessions": cache()}, comps), True) == ["keda", "metrics-server"]
 
 
-def test_the_render_half_of_the_local_cluster_files_exists_exactly_when_keda_is_derived_ac_120_17(tmp_path):  # AC-120.17
-    assert "operators/apps/keda.yaml" in ok(tmp_path / "a", queue_system(lag()))
-    assert "operators/apps/keda.yaml" not in ok(tmp_path / "b", queue_system(None, {e: {"replicas": 1} for e in ENVS}))
+def test_the_keda_need_exists_exactly_when_a_queue_trigger_is_derived_ac_120_17(tmp_path):  # AC-120.17
+    assert apps_of(tmp_path / "a", queue_system(lag())) == ["keda", "nack"]
+    assert apps_of(tmp_path / "b", queue_system(None, {e: {"replicas": 1} for e in ENVS})) == ["nack"]
 
 
 # ---------------- AC-120.26: additive ----------------
@@ -976,16 +961,17 @@ def test_an_environment_without_scale_changes_nothing_next_to_one_with_it_ac_120
     assert {k: v for k, v in plain.items() if "/web/" in k} == {k: v for k, v in one.items() if "/web/" in k}
 
 
-BEFORE_120 = {"full5": ("7e06ba39ba0eb6bc2020a6edb3a5107eacaaa2349c0c71879d9d10318b2e60c6", 79),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 182: the log tailer adds 12 files; spec 128: a generated component secret gets a credentials Job; #341: create.py is a literal block with the allowlist pragma
-              "rich5": ("5f611e9176b850e8b46b82067faf016907131dec73cf2ad0542cf66e180f584d", 79),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 182: the log tailer adds 12 files; spec 128: a generated component secret gets a credentials Job; #341: create.py is a literal block with the allowlist pragma
-              "db-bucket": ("4daa5f7c13e8f8dfad34699c902c6534070ef6dceadb4c0fc04cd3e311f6bf49", 56),   # #1004: the webhook wait covers a slow operator install; #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 128: the credentials Job replaces the bucket's generators and ExternalSecret; #341: create.py is a literal block with the allowlist pragma; the bucket adopts an existing bucket (adoptExisting)
-              "cache": ("01d143584f4369d6c537dfcb71c366d9fa4e96d3245e9fe0b0bfea4c48a6144f", 49),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 128: the credentials Job replaces the generator files; #341: create.py is a literal block with the allowlist pragma
+# spec 247: the digests of the 6.0 trees: no operators/ folder, no SeaweedFS webhook wait, no plugin wait Job (every environment renders as an owner environment)
+BEFORE_120 = {"full5": ("b77c2f5ddbe26cae57204fa27ef67fa59ab11b55fb8ba514f0cee6aeabc1ee35", 77),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 182: the log tailer adds 12 files; spec 128: a generated component secret gets a credentials Job; #341: create.py is a literal block with the allowlist pragma
+              "rich5": ("d92b1575374268ff132817c4c224f06e14ccfc4eb074d64725485b3675fb2c36", 77),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 182: the log tailer adds 12 files; spec 128: a generated component secret gets a credentials Job; #341: create.py is a literal block with the allowlist pragma
+              "db-bucket": ("75b207091e5ac3f924f755e03f9325654873cb4ecdbe6e12ef957d145f8fd3a6", 53),   # #1004: the webhook wait covers a slow operator install; #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 128: the credentials Job replaces the bucket's generators and ExternalSecret; #341: create.py is a literal block with the allowlist pragma; the bucket adopts an existing bucket (adoptExisting)
+              "cache": ("40248fe8acec09c90a7609e3a3388d46536a79e690a1dfea89cfde8b57bf7003", 47),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 128: the credentials Job replaces the generator files; #341: create.py is a literal block with the allowlist pragma
               "events": ("9fe3842825e291f58f1e33aac03f53edf98df7c9053eefbeae7882d3ad3f57e4", 26),
-              "events-multi": ("5c3760d0c1cd68d015d0b2584588d443fb2131141877d0eae90eb2ccc4e0f7cc", 70),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; #341: create.py is a literal block with the allowlist pragma
-              "broker": ("b70cc72a1383403f50618d49151a8b6c984eb9d7054e3219f60a30074a47dbd2", 58),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 128: the credentials Job replaces the bucket's generators and ExternalSecret; #341: create.py is a literal block with the allowlist pragma
-              "broker-wide": ("0ae3c10be6323f90f96a3d4068b32904baa12bfdd4b8f1da9927cc59725a2792", 76),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 128: the credentials Job replaces the bucket's generators and ExternalSecret; #341: create.py is a literal block with the allowlist pragma
-              "broker-ext": ("9cc1f468aa7d42bedeb9f0bf8a50f5e2d64d3e6dd5f2b2725d3a85d993640251", 50),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 128: the credentials Job replaces the bucket's generators and ExternalSecret; #341: create.py is a literal block with the allowlist pragma
-              "expose-openapi": ("8e44481de7f03dce36be3bc90398e7f3f610bb60c578eb1373d9eb4fa77b85ab", 35)}   # taken from the renderer before spec 120
+              "events-multi": ("22bcccf0150719c59f3f5931c96b6ed1913847d5545f20400acfa2aed10b3c8b", 68),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; #341: create.py is a literal block with the allowlist pragma
+              "broker": ("eb7af67312954a7047c26d8ea04e431adcdf659894ec116c64620562ccd68567", 56),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 128: the credentials Job replaces the bucket's generators and ExternalSecret; #341: create.py is a literal block with the allowlist pragma
+              "broker-wide": ("27c64d6bc70f8f3ec22ef4db654302301fe7d68d781e0ec80bec9c6583eb856d", 74),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 128: the credentials Job replaces the bucket's generators and ExternalSecret; #341: create.py is a literal block with the allowlist pragma
+              "broker-ext": ("a974bb95ceb912ba6f89269482b6cfe2e609ca81f4f7c768fcf2e03aec43e502", 48),   # #926: the bucket's credentials Job waits for the SeaweedFS webhook; spec 128: the credentials Job replaces the bucket's generators and ExternalSecret; #341: create.py is a literal block with the allowlist pragma
+              "expose-openapi": ("8f4e887073f2fedf184d3ee03a024456faf04949b5961c9dab0cf41b601a6408", 33)}   # taken from the renderer before spec 120
 
 
 def _before_120_docs() -> dict:
@@ -1012,7 +998,7 @@ def test_no_autoscaler_file_and_no_ignore_rule_appear_without_scale_ac_120_26(tm
         g = ok(tmp_path / label, doc)
         assert not [k for k in g if k.endswith(AUTOSCALER_FILES)], label
         assert "ignoreDifferences" not in g[f"{APP}/applicationset.yaml"] and "RespectIgnoreDifferences" not in g[f"{APP}/applicationset.yaml"], label
-        assert "operators/apps/keda.yaml" not in g and "operators/apps/metrics-server.yaml" not in g, label
+        assert not [k for k in g if k.startswith("operators/")], label
 
 
 def test_an_unquoted_on_key_is_read_as_on_ac_120_1(tmp_path):  # AC-120.1

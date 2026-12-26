@@ -140,6 +140,38 @@ def test_the_fourth_round_of_one_land_is_refused(world):
         land_merge.regenerate(world.repo, PR_URL, ship.CheckWatch(world.repo, PR_URL, 300), rounds, run)
 
 
+def test_a_conflicting_pr_without_checks_is_regenerated_not_no_checks(world, monkeypatch):
+    """#1648: GitHub reports no check for a conflicting PR (mergeable may read UNKNOWN): the land takes main in itself."""
+    calls = []
+
+    def wait(watch, timeout, interval):
+        calls.append(1)
+        if len(calls) == 1:
+            raise ship.NoChecks("no CI checks were reported")
+        return "green", [], []
+    monkeypatch.setattr(ship, "wait_checks", wait)
+    monkeypatch.setattr(land_merge, "_conflicts_locally", lambda r, u, run_: True)
+    seen = []
+    monkeypatch.setattr(land_merge, "regenerate", lambda *a: seen.append(1) or ["regenerated"])
+    watch = ship.CheckWatch(world.repo, PR_URL, 300)
+    status, _, _, lines = land_merge.wait_green(world.repo, PR_URL, watch, 900, 1, land_merge.Rounds(), run)
+    assert status == "green" and seen and lines == ["regenerated"]
+
+
+def test_no_checks_on_a_mergeable_pr_stays_no_checks(world, monkeypatch):
+    def none(*a):
+        raise ship.NoChecks("none")
+    monkeypatch.setattr(ship, "wait_checks", none)
+    watch = ship.CheckWatch(world.repo, PR_URL, 300)
+    with pytest.raises(ship.NoChecks):
+        land_merge.wait_green(world.repo, PR_URL, watch, 900, 1, land_merge.Rounds(), run)
+
+
+def test_conflicts_locally_falls_back_to_a_merge_tree(world, monkeypatch):
+    monkeypatch.setattr(land_merge, "_view", lambda r, u, f: {"mergeable": "UNKNOWN", "baseRefName": "main", "headRefOid": world.pr_head()})
+    assert land_merge._conflicts_locally(world.repo, PR_URL, run) is False
+
+
 def test_unresolvable_is_a_merge_lock_conflict():
     assert issubclass(land_merge.Unresolvable, merge_lock.Conflict)
 

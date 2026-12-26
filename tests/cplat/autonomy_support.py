@@ -333,23 +333,3 @@ def signal_triage_need() -> dict:
             "consequence": {}, "way_back": {}}
 
 
-def engine_run_row(**kw) -> dict:
-    from console_support import run_row
-    row = run_row(spec=None, repo="acme/shop-api", phase="pr", stage="Land", run_id="20261026T091500Z-1a2b3c4d", kind="fix")
-    row.update({"actor": {"type": "engine", "name": "ai-ops", "id": "ai-ops@shop"}, "engine": "ai-ops",
-                "issue": {"repo": "acme/shop-api", "number": 57, "url": "https://github.com/acme/shop-api/issues/57"},
-                "system": "shop", "component": "shop-api", "environment": "prod",
-                "fix": {"route": "fix", "criticality": "low", "change": {"files": 3, "lines": 412},
-                        "regression": {"test": "tests/test_cart.py::test_total_rounding", "before": "failed", "after": "passed"},
-                        "second_review": {"result": "passed", "findings": []}, "summary": "Round the cart total once, at the end.",
-                        "policy": {"level": "act", "commit": SHA}, "decision": {"action": "review", "outside": ["riskGate.maxLines"]}}})
-    row.update(kw)
-    return row
-
-
-def console_data(tmp_path, **over) -> dict:
-    from console_support import default_sources, needs_json, runs_json
-    data = default_sources(tmp_path)
-    data["autonomy"] = show_json()
-    data.update(over)
-    return data

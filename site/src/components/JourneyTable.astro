@@ -1,0 +1,32 @@
+---
+// Every recorded journey, newest first, from docs/PERFORMANCE.md.
+import data from '../data/measured.json';
+import { format } from '../../scripts/measured.mjs';
+
+const rows = [...data.journeys].sort((a, b) => b.journey - a.journey);
+const num = (key, value) => format(key, value);
+---
+<table>
+  <thead>
+    <tr>
+      <th>Journey</th>
+      <th>Working minutes</th>
+      <th>A person (min)</th>
+      <th>Tokens</th>
+      <th>Cost</th>
+      <th>Platform defects</th>
+    </tr>
+  </thead>
+  <tbody>
+    {rows.map((j) => (
+      <tr>
+        <td>{j.journey}</td>
+        <td>{num('minutes', j.minutes)}</td>
+        <td>{num('personMinutes', j.personMinutes)}</td>
+        <td>{num('tokensM', j.tokensM)}</td>
+        <td>{num('costUsd', j.costUsd)}</td>
+        <td>{num('defects', j.defects)}</td>
+      </tr>
+    ))}
+  </tbody>
+</table>

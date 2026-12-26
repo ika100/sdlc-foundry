@@ -121,6 +121,27 @@ def _record_ci(cwd: Path, rc: int) -> None:
         pass
 
 
+def _run_ci(cmd: list[str], cwd: Path, log: Path) -> int:
+    """#1666: `ci` runs with a temp folder of its own (removed at the end, also when stopped), takes its test workers from
+    the budget shared with the live test-fast runs, and counts as a live run for them."""
+    import quiet_limit
+    quiet_limit.register_run()
+    tmp = detached_runs.make_tmp()
+    add = {"TMPDIR": str(tmp), quiet_limit.WORKERS_ENV: str(quiet_limit.workers())}
+    entry = None
+    proc = None
+    try:
+        with log.open("wb") as fh:
+            proc = quiet_limit.start(cmd, cwd=cwd, out=fh, env=repo_env(add))   # devbox passes the environment on
+            entry = detached_runs.register(cwd, proc.pid, tmp)
+            return proc.wait()
+    finally:
+        if proc is not None and proc.poll() is None:
+            quiet_limit.stop(proc)
+        detached_runs.release(tmp, entry)
+        quiet_limit.unregister_run()
+
+
 def main(argv: list[str]) -> int:
     ran: list[bool] = []
     rc = _main(argv, ran)
@@ -161,7 +182,9 @@ def _main(argv: list[str], ran: list[bool] | None = None) -> int:
     log = _log_path(cwd, script)
     if script == "test-fast":
         import quiet_limit
-        add, progress = quiet_limit.progress_env(log)
+        quiet_limit.register_run()                      # #1633: the workers are the CPUs shared by the live runs
+        add, progress = quiet_limit.progress_env(log, cwd)
+        began = time.monotonic()
         deadline = time.monotonic() + quiet_limit.give_up_seconds()
         offset = 0
         tmp = detached_runs.make_tmp()
@@ -170,20 +193,28 @@ def _main(argv: list[str], ran: list[bool] | None = None) -> int:
             proc = quiet_limit.start(quiet_limit.with_env(cmd, add), cwd=cwd, out=fh, env=repo_env(add))
             entry = detached_runs.register(cwd, proc.pid, tmp)      # #1622: the unit's end stops what this run leaves behind
             try:
-                code = quiet_limit.wait_until(proc, deadline, watch=quiet_limit.watched(cwd, progress))
+                code = quiet_limit.wait_until(proc, deadline, watch=quiet_limit.watched(cwd, progress),
+                                              stall=quiet_limit.stall_seconds(), progress=progress)
                 if isinstance(code, quiet_limit.Hung):
                     offset = quiet_limit.dump_stacks(proc, log, progress)
             finally:
                 if proc.poll() is None:
                     quiet_limit.stop(proc)
                 detached_runs.release(tmp, entry)
+                quiet_limit.unregister_run()
         if isinstance(code, quiet_limit.Hung):
             print("\n".join(quiet_limit.hung_lines(log, code, offset)))
             return 124
-        if code is None:
-            print("\n".join(quiet_limit.gave_up_lines(script, log, progress)))
+        if code is None or isinstance(code, quiet_limit.Stalled):
+            detached = quiet_limit.stall_seconds() is not None     # the foreground block is pinned by AC-185.4/185.5
+            print("\n".join(quiet_limit.gave_up_lines(
+                script, log, progress, workers_n=int(add[quiet_limit.WORKERS_ENV]) if detached else None,
+                elapsed=time.monotonic() - began,
+                stalled=code if isinstance(code, quiet_limit.Stalled) else None)))
             return 124
         rc = code
+    elif script == "ci":
+        rc = _run_ci(cmd, cwd, log)
     else:
         with log.open("wb") as fh:
             rc = subprocess.run(cmd, cwd=cwd, stdout=fh, stderr=subprocess.STDOUT, env=repo_env()).returncode

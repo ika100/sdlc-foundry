@@ -1,70 +1,72 @@
-"""Spec 142 (AC-142.2): after the system plan declared Postgres, `/system:ship` stopped for a human `devbox run bootstrap` on
-the local cluster (journey 2026-11-05). On the cluster of `devbox run cluster-up` the run now applies new operators itself;
-on any other cluster it stays a human step."""
+"""Spec 247 (AC-247.4) replaces spec 142 (AC-142.2): `/system:ship` no longer applies operators (no `devbox run bootstrap`, no
+`operators/`). Before it merges the gitops PR it compares what the system needs in dev with what the cluster repo provides, and
+stops with the line of design.md, "System commands and ship"."""
+import json
+import shutil
 import subprocess
+import sys
 
 import appship
 import pytest
+from resources_fixtures import comp, system
+from support_247 import GhWorld
+from system_fixtures import RENDER5, git, init_git, write_system
 
-ROOT_APPLIED: list[bool] = []
-
-def git(cwd, *args):
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+SLUG = "acme/shop-gitops"
+SHOP = {"shop": {"repo": SLUG}}
 
 
 @pytest.fixture()
-def gitops(tmp_path, monkeypatch):
-    repo = tmp_path / "shop-gitops"
-    repo.mkdir()
-    git(repo, "init", "-q", "-b", "main")
-    for k, v in (("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false")):
-        git(repo, "config", k, v)
-    (repo / "README.md").write_text("x\n")
-    git(repo, "add", "-A"); git(repo, "commit", "-qm", "init")
-    (repo / "operators/apps").mkdir(parents=True)
-    (repo / "operators/root.yaml").write_text("kind: Application\n")
-    (repo / "operators/apps/cloudnative-pg.yaml").write_text("kind: Application\n")
-    git(repo, "add", "-A"); git(repo, "commit", "-qm", "feat(compose): postgres (#11)")
-    monkeypatch.setattr(appship, "_land_main", lambda r: None)
-    calls = []
-    ROOT_APPLIED.clear()
-    real = appship.run
-
-    def run(cmd, **kw):
-        if cmd[:1] == ["kubectl"]:
-            return subprocess.CompletedProcess(cmd, 0 if ROOT_APPLIED else 1, "", "")
-        if cmd[:2] == ["devbox", "run"]:
-            calls.append((cmd, kw.get("env")))
-            return subprocess.CompletedProcess(cmd, 0, "", "")
-        return real(cmd, **kw)
-    monkeypatch.setattr(appship, "run", run)
-    return repo, calls
+def world(shared_renders, tmp_path, monkeypatch):
+    return GhWorld(tmp_path, monkeypatch, shared_renders)
 
 
-def test_the_local_cluster_gets_the_new_operators_without_asking_ac_142_2(gitops):  # AC-142.2
-    repo, calls = gitops
-    lines, steps = appship.install_operators(repo, "k3d-shop-local")
-    assert calls == [(["devbox", "run", "bootstrap"], {"KUBE_CONTEXT": "k3d-shop-local"})]
-    assert steps == [] and "applied them on the local cluster k3d-shop-local" in lines[0]
+@pytest.fixture()
+def repo(tmp_path):
+    """A 6.0 system repo whose api component uses a generated secret (external-secrets) and a database (cloudnative-pg)."""
+    root = tmp_path / "shop-gitops"
+    root.mkdir()
+    write_system(root, system(None, {"api": comp("api")}))
+    (root / "scripts").mkdir()
+    shutil.copy(RENDER5, root / "scripts" / "render.py")
+    (root / ".copier-answers.yml").write_text("github_org: acme\napp_name: shop\nproject_name: shop-gitops\n")
+    (root / ".platform-version").write_text("platform: 6.0.0\n")
+    done = subprocess.run([sys.executable, "scripts/render.py"], cwd=root, capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout + done.stderr
+    init_git(root)
+    git(root, "remote", "add", "origin", f"https://github.com/{SLUG}.git")
+    return root
 
 
-def test_a_cluster_with_platform_operators_gets_new_operators_from_git_522(gitops):
-    """#522: once operators/root.yaml is applied, a new operator file arrives through git; nobody runs bootstrap."""
-    repo, calls = gitops
-    ROOT_APPLIED.append(True)              # kubectl finds the application platform-operators
-    for ctx in ("k3d-shop-local", "prod-eu"):
-        lines, steps = appship.install_operators(repo, ctx)
-        assert calls == [] and steps == [] and "platform-operators" in lines[0]
+def needed(repo):
+    import clusterops
+    return clusterops.needs(repo, "shop")["dev"]
 
 
-def test_another_cluster_keeps_the_human_step_ac_142_2(gitops):  # AC-142.2
-    repo, calls = gitops
-    _lines, steps = appship.install_operators(repo, "prod-eu")
-    assert calls == [] and steps == ["apply the new operators: KUBE_CONTEXT=prod-eu devbox run bootstrap (in shop-gitops)"]
+def test_ship_applies_no_operator_ac_247_4():  # AC-247.4
+    assert not hasattr(appship, "install_operators") and not hasattr(appship, "LOCAL_CONTEXT")
 
 
-def test_no_operator_change_does_nothing_ac_142_2(gitops):  # AC-142.2
-    repo, calls = gitops
-    (repo / "README.md").write_text("y\n")
-    git(repo, "commit", "-qam", "docs")
-    assert appship.install_operators(repo, "k3d-shop-local") == ([], []) and calls == []
+def test_a_missing_operator_stops_the_ship_naming_the_cluster_pr_ac_247_4(world, repo, monkeypatch):  # AC-247.4
+    needs = sorted(needed(repo))
+    world.cluster("home", systems=SHOP)
+    monkeypatch.setenv("GH_OPEN_PRS", json.dumps({"cluster/operators-shop": "https://github.com/acme/home/pull/7"}))
+    line = appship.operator_gate(repo)
+    assert line == f"stopped before deploying: acme/home does not provide {', '.join(needs)} for dev; merge https://github.com/acme/home/pull/7"
+
+
+def test_without_a_cluster_pr_the_stop_says_to_run_the_command_again_ac_247_4(world, repo):  # AC-247.4
+    needs = sorted(needed(repo))
+    world.cluster("home", systems=SHOP)
+    line = appship.operator_gate(repo)
+    assert line == f"stopped before deploying: acme/home does not provide {', '.join(needs)} for dev; run the system command again to open the cluster PR"
+
+
+def test_a_cluster_that_provides_every_operator_lets_the_ship_go_on_ac_247_4(world, repo):  # AC-247.4
+    world.cluster("home", systems=SHOP, operators=sorted(needed(repo)))
+    assert appship.operator_gate(repo) is None
+
+
+def test_no_cluster_repo_listing_the_system_does_not_stop_the_ship_ac_247_4(world, repo):  # AC-247.4
+    world.cluster("home", systems={})
+    assert appship.operator_gate(repo) is None

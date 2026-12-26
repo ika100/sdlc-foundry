@@ -14,8 +14,12 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
+import dispatch_checkpoint
+import dispatch_claims
 import dispatch_state as ds
 import dispatch_units as du
 import land_replan
@@ -119,7 +123,8 @@ def _answer_issue(repo: Path, slug: str, key: str, unit: dict, text: str) -> lis
     return [f"answered: #{n}"]
 
 
-def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, state: dict | None, text: str, k: int | None) -> list[str]:
+def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, state: dict | None, text: str, k: int | None,
+                 save_answers: Callable[[dict], None] | None = None, after_commit: Callable[[], None] | None = None) -> list[str]:
     spec_id = str(unit["spec"])
     rel = SPEC_FILE.format(id=spec_id)
     path = worktree / rel
@@ -143,7 +148,10 @@ def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, st
     meta, body = specmod.load(path)
     specmod.save(path, meta, _add_assumption(body, bullet))
     answers = {**(unit.get("answers") or {}), akey: text}
-    du.update_unit(worktree, lambda u: u.update(answers=answers))
+    if save_answers:   # a remote stop: the record of the claim gets them after the push
+        save_answers(answers)
+    else:
+        du.update_unit(worktree, lambda u: u.update(answers=answers))
     spec = specmod.read(path.parent)
     changed = spec.ac_hash() != _hash_of(before)
     unchanged = not changed and spec.status != "draft"
@@ -171,6 +179,8 @@ def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, st
     spec_pr._git_ok(worktree, "add", "--", f"docs/specs/{spec_id}")
     spec_pr._git_ok(worktree, "commit", "-s", "-m", msg, "--", f"docs/specs/{spec_id}")
     sha = du.git(["rev-parse", "HEAD"], cwd=worktree)
+    if after_commit:
+        after_commit()
     out: list[str] = []
     if len(answers) >= (len(qs) if has_questions else 1):
         ds.resume_item(slug, key)
@@ -189,12 +199,45 @@ def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, st
     return out
 
 
+def _stamp(rec: dict) -> str:
+    return str(rec.get("ended_at") or rec.get("reported_at") or "")
+
+
+def _answer_remote(repo: Path, slug: str, key: str, rec: dict, text: str, k: int | None) -> list[str]:
+    """The answer to the stop of a remote unit: committed in a transient clone of its branch and pushed, then recorded."""
+    if rec.get("kind") == "fix":
+        return _answer_issue(repo, slug, key, rec, text)
+    branch = str(rec["branch"])
+    commit = str(rec.get("answer_commit") or rec.get("head_commit") or "")
+    got: dict = {}
+    with dispatch_claims.checkout(repo, slug, f"answer-{rec['claim_id']}", branch, commit) as clone:
+        def push() -> None:
+            p = subprocess.run(["git", "push", "origin", f"HEAD:refs/heads/{branch}"], cwd=clone, capture_output=True, text=True,
+                               check=False)
+            if p.returncode != 0:
+                lines = (p.stderr or p.stdout).strip().splitlines()
+                raise PlatformError(f"the answer could not be pushed to {branch}: {lines[-1] if lines else 'git push failed'}")
+
+        state = (dispatch_checkpoint.read(clone) or {}).get("ship")
+        lines = _answer_spec(repo, slug, key, clone, rec, state, text, k, save_answers=got.update, after_commit=push)
+        push()   # a no-op when the commit went out already (the pull request of an amended spec pushes itself)
+        sha = du.git(["rev-parse", "HEAD"], cwd=clone)
+    dispatch_claims.update(slug, str(rec["claim_id"]), lambda r: r.update(answers=got, answer_commit=sha))
+    return [f"Undo: git revert --no-edit {sha} on {branch}" if ln.startswith("Undo: ") else ln for ln in lines]
+
+
 def answer(repo: Path, slug: str, key: str, text: str, question: int | None = None) -> list[str]:
     repo = Path(repo)
     worktree = ds.worktree_path(slug, key)
     unit = ds.read_unit(worktree) if worktree.is_dir() else None
+    if unit and unit.get("status") != "escalated":
+        unit = None
+    rec = max((r for r in dispatch_claims.records(slug) if r.get("key") == key and r.get("status") == "escalated"),
+              key=_stamp, default=None)
     ref = f"spec {key.split('-', 1)[1]}" if key.startswith("spec-") else f"#{key.split('-', 1)[1]}"
-    if not unit or unit.get("status") != "escalated":
+    if rec and (not unit or _stamp(rec) > str(unit.get("ended_at") or "")):
+        return _answer_remote(repo, slug, key, rec, text, question)
+    if not unit:
         raise ds.ItemRefused(f"{ref} has no stop to answer")
     if unit.get("kind") == "fix":
         return _answer_issue(repo, slug, key, unit, text)

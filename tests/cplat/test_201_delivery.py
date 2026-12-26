@@ -72,12 +72,12 @@ def test_ac_201_12_the_domain_model_says_an_environment_runs_on_the_cluster_its_
 
 
 def several(text: str) -> str:
-    assert re.search(r"^#+ Several clusters\s*$", text, re.M), "docs/CLUSTERS.md has a section 'Several clusters'"
+    assert re.search(r"^#+ Several clusters\s*$", text, re.M), "docs/several-clusters.md has a section 'Several clusters'"
     return text.split("Several clusters", 1)[1]
 
 
 def test_ac_201_12_the_cluster_guide_describes_adding_a_second_cluster_and_assigning_environments():  # AC-201.12
-    section = flat(several(read(DOCS / "CLUSTERS.md")))
+    section = flat(several(read(DOCS / "several-clusters.md")))
     low = section.lower()
     for needle in ("add a second cluster", "clusters:", "clusters/<name>/cluster.yaml", "devbox run bootstrap", "kube_contexts",
                    "assign environments", "/platform:update", "systems.<s>.environments", "environments.<env>.cluster"):
@@ -87,7 +87,7 @@ def test_ac_201_12_the_cluster_guide_describes_adding_a_second_cluster_and_assig
 
 
 def test_ac_201_12_the_cluster_guide_describes_promoting_an_upgrade_and_moving_an_environment():  # AC-201.12
-    section = flat(several(read(DOCS / "CLUSTERS.md")))
+    section = flat(several(read(DOCS / "several-clusters.md")))
     low = section.lower()
     for needle in ("promote an upgrade", "/cluster:promote", "behind", "move an environment", "moved:", "nothing is copied", "stay on"):
         assert needle.lower() in low, needle

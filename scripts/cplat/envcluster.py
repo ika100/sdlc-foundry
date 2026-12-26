@@ -76,3 +76,13 @@ def env_context(repo: Path, m: model.Model, env: str, explicit: str | None) -> s
         raise PlatformError(f"{what} runs on no known cluster",
                             hint="set environments.<env>.cluster for every environment in system.yaml")
     return cluster_context(repo, cluster, None, what)
+
+
+def acting_context(repo: Path, m: model.Model, env: str, explicit: str | None) -> str | None:
+    """`env_context`; for a system on one cluster without `--context` the context the command will use, checked to run the system
+    (its Argo CD application `<system>-root`, #1695): a command that writes must not find out on another system's cluster."""
+    ctx = env_context(repo, m, env, explicit)
+    if ctx or explicit:
+        return ctx
+    import envwait                                  # imports this module: a late import
+    return envwait.resolve_context(repo, None, {f"{m.system}-root"}, f"system {m.system}", system=m.system)[0]

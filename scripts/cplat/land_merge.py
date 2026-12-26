@@ -194,6 +194,20 @@ def ensure_current(repo: Path, url: str) -> None:
         raise BaseMoved(url, base)
 
 
+def _conflicts_locally(repo: Path, url: str, run) -> bool:
+    """#1648: no check was reported, and GitHub's `mergeable` may still read UNKNOWN (a conflicting PR gets no pull_request
+    run): true when it says CONFLICTING, or when merging the base into the PR head conflicts here."""
+    view = _view(repo, url, "mergeable,baseRefName,headRefOid")
+    if view.get("mergeable") == "CONFLICTING":
+        return True
+    if view.get("mergeable") == "MERGEABLE":
+        return False
+    base, head = view.get("baseRefName") or "main", view.get("headRefOid") or ""
+    if not head or _git(repo, run, "fetch", "-q", "origin", base).returncode != 0:
+        return False
+    return _git(repo, run, "merge-tree", "--write-tree", f"origin/{base}", head).returncode == 1
+
+
 def wait_green(repo: Path, url: str, watch: ship.CheckWatch, timeout: float, interval: float, rounds: Rounds,
                run, mode: Mode = CATCH_UP) -> tuple[str, list[dict], list[dict], list[str]]:
     """The checks of the head: again while a push moved the head during the last poll, and a conflict with the base
@@ -202,7 +216,10 @@ def wait_green(repo: Path, url: str, watch: ship.CheckWatch, timeout: float, int
     while True:
         try:
             status, cs, failed = ship.wait_checks(watch, timeout, interval)
-        except ship.Conflicting as e:
+        except (ship.Conflicting, ship.NoChecks) as e:
+            if not isinstance(e, ship.Conflicting) and (isinstance(e, ship.AwaitingApproval) or not (mode.catch_up and mode.local)
+                                                        or not _conflicts_locally(repo, url, run)):
+                raise      # outside a ship land, pr wait keeps its message
             if not mode.catch_up:
                 raise _base_moved(repo, url) from e
             if not mode.local:

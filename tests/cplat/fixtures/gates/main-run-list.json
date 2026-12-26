@@ -2,19 +2,19 @@
  {
   "attempt": 1,
   "conclusion": "success",
-  "createdAt": "2026-12-07T17:24:59Z",
-  "databaseId": 47878470341,
-  "displayTitle": "chore: bootstrap from service-python template",
+  "createdAt": "2026-12-26T15:53:16Z",
+  "databaseId": 51971150313,
+  "displayTitle": "ci: publish a reused image and pin dev in one job (#9)",
   "event": "push",
   "headBranch": "main",
-  "headSha": "ff17fefc9fa5d2485ab7420f8227360c62001857",
+  "headSha": "89fe63c300cf78ca2a39ff26c3cc97d5d7c7f4d3",
   "name": "ci",
-  "number": 1,
-  "startedAt": "2026-12-07T17:24:59Z",
+  "number": 22,
+  "startedAt": "2026-12-26T15:53:16Z",
   "status": "completed",
-  "updatedAt": "2026-12-07T17:27:56Z",
-  "url": "https://github.com/acme/svc/actions/runs/47878470341",
-  "workflowDatabaseId": 444473710,
+  "updatedAt": "2026-12-26T15:56:01Z",
+  "url": "https://github.com/acme/svc/actions/runs/51971150313",
+  "workflowDatabaseId": 466727047,
   "workflowName": "ci"
  }
 ]

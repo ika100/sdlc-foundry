@@ -47,10 +47,10 @@ and run it for real. Everything that can be code is code (and has tests in tests
   cplat platform change-quality [--since vX.Y.Z] [--json]   fix causes, blast radius, change-failure rate (spec 223)
   cplat platform app token|git-credential|setup ...   the owner's GitHub App mints CI and dispatcher tokens (spec 242)
   cplat platform runs init|flush|report|begin|phase|end|agent|gate|usage|benchmark ...   private run records, agent metrics, usage and cost
-  cplat system set --env ENV [--promote RULE] [--policy POLICY] [--host HOST] [--observability lgtm|none|off]   one environment's promote rule, policy, host or observability
+  cplat system set --env ENV [--promote RULE] [--policy POLICY] [--host HOST] [--observability lgtm|none|off] [--notify TARGET|off]   one environment's promote rule, policy, host, observability or alert notify target
   cplat runs [--json] [--since DAYS] [--repo OWNER/NAME] [--spec ID]   the run list (active and recent runs)
   cplat needs [--json] [--repo-dir DIR] [--system NAME]   what waits for your decision
-  cplat ui | cplat platform ui   the local console
+  cplat notify [--once | --loop] [--repo-dir DIR]   notifications and digests of a system (notify.yaml)
   cplat platform retro [--week W] [--json] [--out DIR] | propose --dir DIR | post [--dir DIR]   weekly platform retro
 
 Plumbing keeps its name:
@@ -61,13 +61,14 @@ Plumbing keeps its name:
   cplat adr add <slug> --decision "<one line>" [--offline]   the next ADR from the template and its index row
   cplat explore context "<topic>" [--json]   read-only context for /component:explore and /system:explore
   cplat pr wait|open…   wait <number|url> [-R owner/repo] [--merge]: CI watch; open --title T: commit -s, push, PR in one step
-  cplat dispatch start|plan|status|wait|report|inbox|pause|resume|slots|prioritize|skip ...   run the backlog in slots (spec 167)
+  cplat dispatch start|plan|status|wait|report|inbox|pause|resume|slots|prioritize|skip|hold ...   run the backlog in slots (spec 167)
   cplat quiet [--raw] <script> | test-fast [--repeat N] -- <test args>  run it with output in a log: one line on success, the failure summary and log path on failure (--raw: the tail)
   cplat validate plan|run|final [--base REF] [--full] [--risk low|medium|high]   change-aware validation of the inner loop
   cplat waits handover [--repo-dir DIR]   the result of the waits a headless session left running (spec 202)
   cplat headless <prompt> [--max-runs N] [--max-minutes M] [--quiet HH:MM-HH:MM]   unattended claude -p runs that resume
   cplat deps findings|patch|report ...   patch fixable dependency findings of a red security gate
   cplat alerts poll [--dry-run] [--app APP]   firing alerts become issues
+  cplat alerts notify-secrets   the notify secret names for the alerts workflow
   cplat tokens check --secret NAME [--secret NAME ...]   probe the platform tokens this repo holds; one issue per expiring or rejected one
   cplat budget show|gate|attempt|stage|resume ...   one budget per run tree, no-progress stops, verified stages for resume
   cplat adopt --type SHAPE [--data KEY=VALUE]   bring an existing repo onto the platform template
@@ -105,26 +106,16 @@ NOUNS: dict[str, dict[str, tuple[str, list[str]]]] = {
     "instance": {"promote": ("promote", []), "rollback": ("rollback", []), "secret": ("secret", []), "verify": ("smoke", ["run"])},
     "issue": {"triage": ("triage", [])},
     "platform": {"doctor": ("doctor", []), "update": ("update", []), "versions": ("versions", []), "fleet": ("fleet", []), "runs": ("runs", []), "retro": ("retro", []),
-                 "release": ("platrelease", []), "ui": ("ui", []), "pr-check": ("house_rules", []), "eval-gate": ("evalgate", []), "rules": ("rulescheck", []),
+                 "release": ("platrelease", []), "pr-check": ("house_rules", []), "eval-gate": ("evalgate", []), "rules": ("rulescheck", []),
                  "hold": ("holdcmd", []), "change-quality": ("changequality", []), "app": ("ghapp", [])},
 }
 
 PLUMBING = {
     "shape": "shapecmd", "feedback": "feedback", "model": "modelcmd", "spec": "spec", "pr": "pr", "quiet": "quiet", "validate": "validate",
     "headless": "headless", "deps": "deps", "alerts": "alerts", "tokens": "tokens", "budget": "budget", "adopt": "adopt",
-    "needs": "needs", "ui": "ui", "dispatch": "dispatch", "adr": "adrcmd", "plan": "plancmd",
+    "needs": "needs", "notify": "notify", "dispatch": "dispatch", "adr": "adrcmd", "plan": "plancmd",
     "explore": "explore", "next": "nextcmd", "waits": "waitdetach", "roadmap": "roadmap",
 }
-
-# 4.x top-level name -> its 5.0 form (exit 2, the module is not imported)
-MOVED = {
-    "new-app": "system new", "status": "system status", "app-ship": "system ship", "new-service": "component new",
-    "compose": "component add|set|remove", "ship": "component ship", "build": "component build", "addon": "resource add|remove",
-    "promote": "instance promote", "secret": "instance secret", "smoke": "instance verify", "triage": "issue triage",
-    "doctor": "platform doctor", "update-service": "platform update", "fleet": "platform fleet", "runs": "platform runs",
-    "retro": "platform retro",
-}
-
 
 RUNLIST_VALUED = ("--since", "--repo", "--spec")
 
@@ -146,6 +137,20 @@ def _file_crash(argv: list[str], exc: Exception) -> list[str]:
     return [_REPORT_HINT]
 
 
+_GONE = "was removed in 6.0: `cplat next` and `cplat needs` show what waits for you"
+
+
+def _removed(argv: list[str]) -> str:
+    """Spec 273: the line for a removed name (fixed text, never the caller's words), or "". Nothing is imported."""
+    if argv[:2] == ["ui", "notify"]:
+        return "`cplat ui notify` is `cplat notify` in 6.0"
+    if argv[:1] == ["ui"]:
+        return f"`cplat ui` {_GONE}"
+    if argv[:2] == ["platform", "ui"]:
+        return f"`cplat platform ui` {_GONE}"
+    return ""
+
+
 def _resolve(argv: list[str]) -> tuple[str, list[str], str] | int:
     """(module, its argv, label of the command), or the exit code after printing."""
     name = argv[0] if argv else ""
@@ -154,9 +159,10 @@ def _resolve(argv: list[str]) -> tuple[str, list[str], str] | int:
         return 0
     if name == "runs" and all(a.startswith("-") or (i and argv[i].lstrip("-").isdigit()) or (i and argv[i - 1] in RUNLIST_VALUED)
                               for i, a in enumerate(argv[1:], 1)):
-        return "runlist", argv[1:], name   # spec 122: the verb-less form lists runs; `runs <verb>` stays moved
-    if name in MOVED:
-        print(f"`cplat {name}` is `cplat {MOVED[name]}` in 5.0", file=sys.stderr)
+        return "runlist", argv[1:], name   # spec 122: the verb-less form lists runs
+    removed = _removed(argv)
+    if removed:
+        print(removed, file=sys.stderr)
         return 2
     if name in PLUMBING:
         return PLUMBING[name], argv[1:], name

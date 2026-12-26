@@ -11,6 +11,8 @@ import argparse
 import re
 from pathlib import Path
 
+import clusterops
+import core
 import gitops
 from core import PlatformError, Report
 
@@ -31,6 +33,46 @@ TYPE_KEYS = {
     "broker": "url, user, password",
 }
 CACHE_HINT = "the type is `cache` (Redis-compatible, runs Valkey): /resource:add <name> --type cache"
+
+
+def require_operator_renderer(repo: Path) -> None:
+    """Refuse before any edit when the repo's own renderer predates 6.0 (no `operator_needs`): the report after the render would
+    crash and leave the edits behind (#1679)."""
+    render = Path(repo) / "scripts" / "render.py"
+    if render.is_file() and "def operator_needs" not in render.read_text():
+        raise PlatformError("this system repo's renderer is older than 6.0 (it has no operator_needs): nothing was changed",
+                            hint="/platform:update --migrate (merge its PR), then run the command again")
+
+
+def report_operators(repo: Path, report: Report, as_json: bool = False) -> list[str]:
+    """After a system command rendered `repo`: name each operator an environment needs that no cluster repo provides, and open the
+    cluster PR when exactly one cluster repo lists the system (AC-247.4). A repo without a GitHub origin has no cluster repo to name.
+    The lines go into the JSON of `report` with `--json`; otherwise they are returned for `print_operators` after the report."""
+    own = Report(title=report.title)
+    try:
+        clusterops.report_missing(repo, own)
+    except PlatformError:
+        return []
+    if as_json:
+        report.did.extend(own.did)
+        return []
+    return own.did
+
+
+def print_operators(lines: list[str]) -> None:
+    """One plain line per missing operator and environment, below the report."""
+    for line in lines:
+        print(line)
+
+
+def register_step(repo: Path, report: Report) -> None:
+    """The step a new component needs when no cluster repo lists its system yet (best effort: nothing without GitHub)."""
+    try:
+        slug = clusterops.repo_slug(repo)
+        if core.has_gh() and not clusterops.listing(slug.split("/", 1)[0], slug):
+            report.next_steps.append(f"no cluster repo lists {slug}: run /cluster:add {slug} in the cluster repo that should deploy it")
+    except PlatformError:
+        return
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -183,6 +225,7 @@ def main(argv: list[str]) -> int:
         return 0
 
     gitops.require_clean(repo)
+    require_operator_renderer(repo)
     from ruamel.yaml.comments import CommentedMap
     if ns.action == "add":
         if data.get("resources") is None:
@@ -212,14 +255,11 @@ def main(argv: list[str]) -> int:
             r.next_steps.append(f"put the keys {kl} in the secret store {store} under {keys}")
             if typ == "broker":
                 r.next_steps.append("create on the external broker the streams and durable consumers that devbox run render prints (the platform creates none there)")
-        elif typ == "broker":
-            r.next_steps.append("the platform installs the NACK controller through operators/ (a cluster without the Argo CD application platform-operators needs operators/root.yaml applied once, by a person: KUBE_CONTEXT=<ctx> devbox run bootstrap; after that new operators arrive through git, and /system:ship applies it itself on the local cluster); environments with operators: owner need it installed by their owner")
         elif typ == "cache":
             r.next_steps.append("no operator is needed: each environment where a component uses it runs one Valkey StatefulSet (defaults: Valkey 9, memory 256Mi, allkeys-lru, persistence false; set them in system.yaml)")
-        elif typ == "bucket":
-            r.next_steps.append("the platform installs the SeaweedFS operator through operators/ (a cluster without the Argo CD application platform-operators needs operators/root.yaml applied once, by a person: KUBE_CONTEXT=<ctx> devbox run bootstrap; after that new operators arrive through git, and /system:ship applies it itself on the local cluster); environments with operators: owner need it installed by their owner")
-        else:
-            r.next_steps.append("the platform installs CloudNativePG through operators/ (a cluster without the Argo CD application platform-operators needs operators/root.yaml applied once, by a person: KUBE_CONTEXT=<ctx> devbox run bootstrap; after that new operators arrive through git, and /system:ship applies it itself on the local cluster); environments with operators: owner need it installed by their owner")
+        operator_lines = report_operators(repo, r, ns.json)
     r.undo.append("git checkout -- . && git clean -fd applications")
     r.emit(False, ns.json)
+    if ns.action == "add":
+        print_operators(operator_lines)
     return 0

@@ -21,7 +21,7 @@ from backup_fixtures import kube  # noqa: F401  (fixture)
 from backup_fixtures import (APP, P, bdoc, bucket, cnpg_backup, cnpg_cluster, ext_prod_bucket, objectstore, restored_state, switched_state, velero_backup,
                              write_state)
 from resources_fixtures import comp, db, platform_render_module, system
-from system_fixtures import ROOT, mod, write_system
+from system_fixtures import RENDER5, ROOT, mod, write_system
 
 DEV = {"to": "backups"}
 T = ROOT / "templates" / "system"
@@ -463,12 +463,16 @@ def want(name):
     return platform_render_module("render_117_doctor").OPERATORS[name]
 
 
-def op_repo(tmp_path, owner=()):
-    doc = bdoc(dbb={"dev": DEV}, envb={"dev": DEV})
-    for e in owner:
-        doc["environments"][e]["operators"] = "owner"
-    write_system(tmp_path, doc)
-    return tmp_path
+def op_system(path, doc):
+    """A 6.0 system repo the doctor reads its operator needs from: the system plus the repo's own renderer (spec 247)."""
+    write_system(path, doc)
+    (path / "scripts").mkdir(exist_ok=True)
+    shutil.copy(RENDER5, path / "scripts" / "render.py")
+    return path
+
+
+def op_repo(tmp_path):
+    return op_system(tmp_path, bdoc(dbb={"dev": DEV}, envb={"dev": DEV}))
 
 
 def test_doctor_is_ok_when_all_three_operators_match_ac_117_30(tmp_path, monkeypatch):  # AC-117.30
@@ -478,22 +482,22 @@ def test_doctor_is_ok_when_all_three_operators_match_ac_117_30(tmp_path, monkeyp
     assert [c["name"] for c in got] == ["operator plugin-barman-cloud", "operator cert-manager", "operator velero"]
     for c in got:
         n = c["name"].split(" ", 1)[1]
-        assert c["status"] == "ok" and c["detail"] == f"installed {v[n]}, expected {v[n]} (Argo CD application operator-{n})"
+        assert c["status"] == "ok" and c["detail"] == f"installed {v[n]}, expected {v[n]} (no cluster repo lists this system)"
 
 
 def test_doctor_lists_the_five_operators_in_order_ac_117_30(tmp_path, monkeypatch):  # AC-117.30
     import doctor
     fake_cluster(monkeypatch, {})
     names = [c["name"] for c in doctor.check_operators(op_repo(tmp_path))]
-    assert names == ["operator cloudnative-pg", "operator seaweedfs", "operator plugin-barman-cloud", "operator cert-manager", "operator velero"]
+    assert names[:5] == ["operator cloudnative-pg", "operator seaweedfs", "operator plugin-barman-cloud", "operator cert-manager", "operator velero"]
 
 
 def test_doctor_warns_naming_a_missing_operator_ac_117_30(tmp_path, monkeypatch):  # AC-117.30
     fake_cluster(monkeypatch, {"plugin-barman-cloud": want("plugin-barman-cloud")["operator_version"], "cert-manager": want("cert-manager")["operator_version"]})
     [velero] = [c for c in op_rows(op_repo(tmp_path)) if c["name"] == "operator velero"]
     assert velero["status"] == "warn"
-    assert velero["detail"] == f"not installed in the current kube context, expected {want('velero')['operator_version']} (Argo CD application operator-velero)"
-    assert "apply operators/root.yaml once: KUBE_CONTEXT=" in velero["fix"]
+    assert velero["detail"] == f"not installed in the current kube context, expected {want('velero')['operator_version']} (no cluster repo lists this system)"
+    assert "list velero in" in velero["fix"] and "cluster.yaml" in velero["fix"]
 
 
 def test_doctor_warns_naming_both_versions_when_one_differs_ac_117_30(tmp_path, monkeypatch):  # AC-117.30
@@ -501,8 +505,8 @@ def test_doctor_warns_naming_both_versions_when_one_differs_ac_117_30(tmp_path, 
     v["velero"] = "1.17.0"
     fake_cluster(monkeypatch, v)
     [velero] = [c for c in op_rows(op_repo(tmp_path)) if c["name"] == "operator velero"]
-    assert velero["status"] == "warn" and velero["detail"] == f"installed 1.17.0, expected {want('velero')['operator_version']} (Argo CD application operator-velero)"
-    assert velero["fix"] == "sync operator-velero in Argo CD"
+    assert velero["status"] == "warn" and velero["detail"] == f"installed 1.17.0, expected {want('velero')['operator_version']} (no cluster repo lists this system)"
+    assert velero["fix"] == "sync operator-velero in the cluster repo's Argo CD"
 
 
 def test_doctor_compares_versions_without_a_leading_v_ac_117_30(tmp_path, monkeypatch):  # AC-117.30
@@ -511,22 +515,25 @@ def test_doctor_compares_versions_without_a_leading_v_ac_117_30(tmp_path, monkey
     assert cm["status"] == "ok" and "v1" not in cm["detail"].split("expected")[1].split("(")[0]
 
 
-def test_doctor_checks_owner_managed_environments_too_ac_117_30(tmp_path, monkeypatch):  # AC-117.30
-    repo = op_repo(tmp_path, owner=("dev", "staging", "prod"))
+def test_doctor_names_the_cluster_repo_that_lists_the_system_ac_117_30(tmp_path, monkeypatch):  # AC-117.30 (spec 247)
+    import doctor
+    monkeypatch.setattr(doctor, "_cluster_info", lambda r: (["acme/home"], False))
+    repo = op_repo(tmp_path)
     fake_cluster(monkeypatch, {})
     got = op_rows(repo)
-    assert len(got) == 3 and all(c["status"] == "warn" and "operators: owner in dev" in c["detail"] and "not installed" in c["detail"] for c in got)
+    assert len(got) == 3 and all(c["status"] == "warn" and "(cluster repo acme/home)" in c["detail"] and "not installed" in c["detail"] for c in got)
+    assert all(c["fix"].startswith("list ") and "acme/home's cluster.yaml" in c["fix"] for c in got)
     fake_cluster(monkeypatch, {n: want(n)["operator_version"] for n in IMAGES})
-    assert all(c["status"] == "ok" and "operators: owner in dev" in c["detail"] for c in op_rows(repo))
+    assert all(c["status"] == "ok" and "(cluster repo acme/home)" in c["detail"] for c in op_rows(repo))
 
 
 def test_doctor_has_no_row_for_an_operator_nothing_needs_and_none_without_kubectl_ac_117_30(tmp_path, monkeypatch):  # AC-117.30
     fake_cluster(monkeypatch, {})
-    write_system(tmp_path / "a", bdoc(dbb={"dev": DEV}))
+    op_system(tmp_path / "a", bdoc(dbb={"dev": DEV}))
     assert [c["name"] for c in op_rows(tmp_path / "a")] == ["operator plugin-barman-cloud", "operator cert-manager"]
-    write_system(tmp_path / "b", bdoc(envb={"dev": DEV}))
+    op_system(tmp_path / "b", bdoc(envb={"dev": DEV}))
     assert [c["name"] for c in op_rows(tmp_path / "b")] == ["operator velero"]
-    write_system(tmp_path / "c", bdoc())
+    op_system(tmp_path / "c", bdoc())
     assert op_rows(tmp_path / "c") == []
     fake_cluster(monkeypatch, {}, kubectl=False)
     assert op_rows(op_repo(tmp_path / "d")) == []
@@ -653,13 +660,6 @@ def test_the_issue_title_is_the_designed_one_ac_117_28():  # AC-117.28
 
 # ---------------- AC-117.15 / .26: the template's cluster scripts ----------------
 
-def test_bootstrap_waits_for_the_three_new_crds_ac_117_26():  # AC-117.26
-    text = (T / "scripts" / "bootstrap.sh").read_text()
-    for needle in ("plugin-barman-cloud) crd=objectstores.barmancloud.cnpg.io", "cert-manager) crd=certificates.cert-manager.io", "velero) crd=schedules.velero.io",
-                   "cloudnative-pg) crd=clusters.postgresql.cnpg.io", "seaweedfs) crd=buckets.seaweed.seaweedfs.com"):
-        assert needle in text, needle
-
-
 def test_cluster_up_installs_or_waits_for_the_backup_operators_ac_117_26():  # AC-117.26
     text = (T / "scripts" / "local-cluster.sh").read_text()
     for needle in ("WITH_BARMAN_CLOUD", "BARMAN_CLOUD_VERSION", "CERT_MANAGER_VERSION", "WITH_VELERO", "VELERO_VERSION", "VELERO_AWS_PLUGIN_IMAGE",
@@ -682,11 +682,11 @@ def test_the_gitops_claude_md_names_the_new_operators_and_files_ac_117_15():  # 
         assert needle in text, needle
 
 
-@pytest.mark.parametrize("script", ["bootstrap.sh", "local-cluster.sh"])
+@pytest.mark.parametrize("script", [T.parent / "cluster-gitops" / "scripts" / "bootstrap.sh", T / "scripts" / "local-cluster.sh"], ids=["bootstrap.sh", "local-cluster.sh"])
 def test_the_cluster_scripts_parse_ac_117_15(script):  # AC-117.15
     if not shutil.which("bash"):
         pytest.skip("no bash")
-    p = subprocess.run(["bash", "-n", str(T / "scripts" / script)], capture_output=True, text=True)
+    p = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
     assert p.returncode == 0, p.stderr
 
 

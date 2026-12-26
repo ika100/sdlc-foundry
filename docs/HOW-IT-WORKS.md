@@ -19,7 +19,7 @@ When something goes red, the run sends it back:
 - Inside the build, a red gate (lint, types, tests, `devbox run ci`) goes back to the coder of the task.
 - Every criterion the reviewer marks NOT MET goes back to the coder whose task covers it. The tests and the review then run again, at most twice before the run escalates with `verification.md`.
 - After the PR, red CI goes back to the coder that owns the files, and a merge conflict goes back to the architect.
-- After three red rounds, or on a decision the spec does not answer, the run escalates to you. You see it in the console Inbox and through the notifications you chose ([console](console.md)).
+- After three red rounds, or on a decision the spec does not answer, the run escalates to you. You see it in `cplat needs` and through the notifications you chose ([notifications](notifications.md)).
 
 `/system:ship` does the same for a system, repo by repo in plan order. A dispatcher, `cplat dispatch`, starts the fix run of a triaged issue and the ship run of an approved spec in parallel slots, so you no longer start each run yourself ([dispatcher](dispatch.md)). A spec is approved as a pull request: `/component:spec` publishes it as a draft, and approving merges it.
 
@@ -31,11 +31,11 @@ What happens in runs and in running systems comes back as data or as a deduplica
 
 | Loop | Signal | Lands in |
 |---|---|---|
-| [Run records](unattended-delivery.md#run-records) | phases, CI rounds, escalations, tokens and cost of every run | the private run store, `cplat platform runs report` |
-| [Agent quality](unattended-delivery.md#agent-metrics) | fix rounds, red CI, review findings, re-plans per agent, shape and model | the run store, `cplat platform runs report --agents` |
-| [Weekly retro](unattended-delivery.md#weekly-retro) | the last complete week against the one before | a `Weekly retro` issue with evidence-checked spec proposals |
-| [Platform failures](unattended-delivery.md#auto-filed-platform-issues) | an escalation with cause `platform`, a `cplat` crash | one issue per signature in `ika100/sdlc-foundry` |
-| [Smoke in dev](unattended-delivery.md#smoke-in-dev) | the spec's `(smoke)` criteria against the deployed service | a `smoke-failure` issue in the service repo |
+| [Run records](run-records.md#run-records) | phases, CI rounds, escalations, tokens and cost of every run | the private run store, `cplat platform runs report` |
+| [Agent quality](run-records.md#agent-metrics) | fix rounds, red CI, review findings, re-plans per agent, shape and model | the run store, `cplat platform runs report --agents` |
+| [Weekly retro](run-records.md#weekly-retro) | the last complete week against the one before | a `Weekly retro` issue with evidence-checked spec proposals |
+| [Platform failures](run-records.md#auto-filed-platform-issues) | an escalation with cause `platform`, a `cplat` crash | one issue per signature in `ika100/sdlc-foundry` |
+| [Smoke in dev](run-gates.md#smoke-in-dev) | the spec's `(smoke)` criteria against the deployed service | a `smoke-failure` issue in the service repo |
 | [Firing alerts](adr/038-alert-poll-on-the-gitops-runner.md) | alert rules of the `observability` setting of an environment and `ServiceDown` | an issue with an `env:` label in the owning repo |
 | `/issue:report` | anything a person or agent hits, secrets removed | an issue, filed after your OK |
 
@@ -103,7 +103,7 @@ A feature built across the system with `/system:ship` carries this wiring as dat
 
 ![A version moves right through the environments: into dev on every merge, into staging after a green dev smoke, into prod only through a reviewed promotion; the database has one instance per environment and is not promoted](img/promotion-environments.svg)
 
-Each row is a part of the system, each column an environment, each cell an instance. In the example, dev and staging run on one cluster and prod on another ([several clusters](CLUSTERS.md#several-clusters)). Promotion works the same either way, because prod pins the release image only when its digest matches the image staging tested.
+Each row is a part of the system, each column an environment, each cell an instance. In the example, dev and staging run on one cluster and prod on another ([several clusters](several-clusters.md)). Promotion works the same either way, because prod pins the release image only when its digest matches the image staging tested.
 
 **Dev.** `dev` follows `main`. After each merge the service's CI asks the system repo to pin `dev` to the new `sha-<40>` (the full commit sha, ADR-030). The system repo's `pin-dev` workflow opens that pin PR and merges it once CI passes ([ADR-027](adr/027-dev-follows-main-through-pin-prs.md)). The one manual step per service is the `GITOPS_TOKEN` secret that `/component:new` names. Without it `dev` stays on its last pin.
 

@@ -2,7 +2,7 @@
 
 This guide is for anyone who wants to know when sdlc-foundry merges a pull request without a person's click, and why that can be trusted. It shows the gates from an approved [spec](GLOSSARY.md#spec) to prod, and the gaps that remain.
 
-**Reading time:** 3 minutes for [In short](#in-short) and [the flow](#2-the-main-flow); 15 minutes for everything.
+**Reading time:** 3 minutes for [the flow](#2-the-main-flow); 15 minutes for everything.
 
 | If you want to know… | Read |
 |---|---|
@@ -10,17 +10,10 @@ This guide is for anyone who wants to know when sdlc-foundry merges a pull reque
 | The whole path from spec to prod | [2. The main flow](#2-the-main-flow) and [3. Each step](#3-each-step-explained) |
 | What happens in git, including the worktree per task | [The git lane](#the-git-lane) and [worktrees per task](#worktrees-per-task) |
 | Why the result can be trusted to match the spec | [4. How confidence is built](#4-how-confidence-is-built) |
-| How autonomous the platform is overall, phase by phase | [How autonomous sdlc-foundry is](autonomy-levels.md) |
+| How autonomous the platform is overall, phase by phase | [Autonomy compared](https://ika100.github.io/sdlc-foundry/compare/#autonomy-compared) |
 | How architecture and security rules are kept | [5. Architecture](#5-architecture-constraints) and [6. Security](#6-security-constraints) |
 
-## In short
-
-- **No person approves the PR itself.** The platform merges a pull request when every CI check is green. GitHub's review approval is never asked for. [ADR-028](adr/028-unattended-delivery-without-branch-protection.md) states the idea: *"The spec, the acceptance tests written before the code, and the reviewer's verification are the review."*
-- **The person decides earlier.** For a feature, a person approves the spec, unless a dispatcher policy approves specs with no open question. For a dispatched fix, a person labels the issue `triaged`.
-- **Confidence comes from a chain of gates**, most of them code. Numbered criteria lead to a plan that covers each one. Failing tests come first and stay frozen while the code is written. Then: all green three times, full CI, a reviewer per criterion, CI again on the PR.
-- **Architecture** is held mainly by a binding contract in `design.md`, the plan's file lists and the templates. Most of the conformance check is the reviewer's judgement. There is no layering check and no general [API](GLOSSARY.md#api) contract check.
-- **Security** is held by the CI security job, which must be green to merge. Around it: dependency patching, narrow permissions for unattended sessions and runtime policies. Weaker spots: no image scan before the merge, and no CodeQL or similar code analysis in the Python template.
-- **Prod never merges on its own.**
+The platform merges a pull request when every CI check is green and never merges to prod on its own; [The delivery flow](https://ika100.github.io/sdlc-foundry/concepts/delivery-flow/) shows the whole path and the decisions that stay with you.
 
 ## 1. When the platform merges on its own
 
@@ -181,7 +174,7 @@ Architecture is set up front (templates, the contract, the plan) and checked at 
 
 **Known gaps:**
 
-- *"The contract check of an API is not built yet"* ([domain model](DOMAIN-MODEL.md)), outside the cross-repo case above.
+- *"The contract check of an [API](GLOSSARY.md#api) is not built yet"* ([domain model](DOMAIN-MODEL.md)), outside the cross-repo case above.
 - No layering or dependency-rule tool (import-linter, ArchUnit, dependency-cruiser and similar) in the templates.
 - No step checks the code against the ADRs; the reviewer reads the spec, the contract and the plan.
 

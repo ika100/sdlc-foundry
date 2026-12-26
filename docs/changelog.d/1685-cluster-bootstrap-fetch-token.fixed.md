@@ -1,0 +1,2 @@
+**`scripts/bootstrap.sh` of a cluster repo no longer hangs on a credential prompt when it fetches origin/main (#1685).** The fetch of the private cluster repo ran without a time limit and asked the git credential helper, so on macOS a Keychain dialog could block `cluster-up` with no output. The fetch now uses `REPO_TOKEN`, never prompts, and gives up after `FETCH_TIMEOUT` seconds (default 30) with one line saying the check was skipped. **Action:** `/platform:update` in cluster repos.
+Caused by: unknown

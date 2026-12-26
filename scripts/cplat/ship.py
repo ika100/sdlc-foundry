@@ -332,7 +332,7 @@ def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, pro
     _plugins_ready(repo)                       # #1342: a missing agent plugin stops here too, before any state changes
     options = budget.parse_options(budget_options)
     link = product_link(product) if product else None
-    sp = specmod.find(repo, ref)
+    sp = specmod.find_switching(repo, ref)     # #1696: a checkout back on main finds the spec on its branch
     st = load_state(repo)
     if st and st["spec"] != sp.id and st["phase"] != "done" and not st.get("escalated"):
         if not take_over:
@@ -1839,6 +1839,11 @@ def land(repo: Path, timeout: float, interval: float, queue_timeout: float = QUE
         why = land_trace.reason(found)
         escalate(repo, why, "decision", questions=[land_trace.question(found)])
         return False, [f"NOT MERGED: {why}", f"escalated (cause decision): {land_trace.question(found)}"]
+    if st.get("spec") and st.get("branch") and st.get("merge", True) and \
+            run(["git", "symbolic-ref", "--short", "-q", "HEAD"], cwd=repo, check=False).stdout.strip() == st["branch"]:
+        import land_bookkeeping                 # #1656: never merge a spec at `building`; push_ahead carries the commit to the PR
+        for line in land_bookkeeping.finish(repo, str(st["spec"]), run):
+            say(line)
     import dispatch_policy                  # spec 167: every merge into main holds the repo merge lock
     slug, who = merge_lock.slug_of(repo, pr), merge_lock.who_of(pr)
     whole = bool(st.get("merge", True)) and "e2e" in dispatch_policy.serialize(repo)   # with e2e: the whole land phase

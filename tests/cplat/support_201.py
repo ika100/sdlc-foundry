@@ -206,7 +206,7 @@ def split_doc(name: str = "todo", cluster_keys=SPLIT, **kw) -> dict:
     return doc
 
 
-def split_repo(fixtures: Path, doc: dict | None = None, slug: str = TODO_REPO, *, release: str | None = "5.1.0", roots: bool = True) -> Path:
+def split_repo(fixtures: Path, doc: dict | None = None, slug: str = TODO_REPO, *, release: str | None = "6.1.0", roots: bool = True) -> Path:
     """The system repo as `main` serves it, with the `bootstrap/environments/<s>-<env>.yaml` files a split system renders."""
     doc = doc or split_doc()
     d = system_repo(fixtures, slug, doc, release=release)
