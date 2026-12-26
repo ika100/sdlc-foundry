@@ -119,6 +119,11 @@ def test_without_ship_slots_status_has_no_ship_units_line_ac_270_2(world):  # AC
     world.policy(sources=["specs"], slots=3)
     specs(world, (7, ["src/a.py"]))
     assert not [ln for ln in world.run("status").out.splitlines() if ln.startswith("ship units:")]
+
+
+def test_status_slots_ship_object_without_ship_slots_is_one_unit_ac_270_1(world):  # AC-270.1
+    world.policy(sources=["specs"], slots=3)
+    specs(world, (7, ["src/a.py"]))
     slots = status_slots(world)
     assert "ship" in slots
     ship = slots["ship"]
