@@ -721,7 +721,8 @@ jobs:
             exit 1
           fi
           # the same tags as docker-publish: the full sha (the pin format, spec 078), the short one and latest
-          docker buildx imagetools create -t "$image:sha-$GITHUB_SHA" -t "$image:sha-${GITHUB_SHA::7}" -t "$image:latest" "${sources[@]}"
+          short="$(cut -c1-7 <<< "$GITHUB_SHA")"
+          docker buildx imagetools create -t "$image:sha-$GITHUB_SHA" -t "$image:sha-$short" -t "$image:latest" "${sources[@]}"
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: vars.PLATFORM_APP_ID != ''

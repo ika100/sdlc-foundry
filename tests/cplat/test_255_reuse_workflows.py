@@ -545,11 +545,13 @@ def _publish(tmp_path, template: str, digests: str, *, docker_rc: int = 0):
     """Runs the manifest step of `publish-reused` with a fake docker; returns the result and the docker calls."""
     import os
     import subprocess
+
+    from waiting import with_prelude
     step = next(s for s in steps_of(jobs(template)["publish-reused"]) if s.get("name", "").startswith("Create the multi-arch manifest"))
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     log = tmp_path / "docker.log"
-    (bin_dir / "docker").write_text(f'#!/usr/bin/env bash\necho "$@" >> {log}\nexit {docker_rc}\n')
+    (bin_dir / "docker").write_text(with_prelude(f'#!/usr/bin/env bash\necho "$@" >> {log}\nexit {docker_rc}\n'))
     (bin_dir / "docker").chmod(0o755)
     r = subprocess.run(["bash", "-e", "-c", step["run"]], capture_output=True, text=True, cwd=tmp_path,
                        env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "Acme/Shop-API",
