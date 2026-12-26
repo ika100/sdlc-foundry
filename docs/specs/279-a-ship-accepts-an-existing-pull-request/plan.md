@@ -10,6 +10,7 @@ tasks:
     covers: [AC-279.1, AC-279.2, AC-279.4, AC-279.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t5
     title: The system ship passes PRs on with --gitops-pr on repo start and repo resume
     files: [scripts/cplat/appship.py, scripts/cplat/appship_sched.py, tests/cplat/test_appship_gitops_prs_unit.py]
