@@ -242,3 +242,15 @@ def test_set_instance_resume_opens_one_pr_removing_suspend_ac_258_6(scheduled, p
     assert code == 0, err
     assert len(prs) == 1
     assert "suspend" not in (sysdoc(scheduled)["components"]["todo-api"]["instances"]["dev"] or {})
+
+
+def test_expose_on_a_pre_6_renderer_is_refused_before_any_edit_1679(gitops5, capsys):  # #1679
+    render = gitops5 / "scripts" / "render.py"
+    text = render.read_text().replace("def operator_needs", "def _renamed_operator_needs")
+    render.write_text(text)
+    commit(gitops5)
+    before = files(gitops5)
+    code, out, err = call("component", "set", "todo-api", "--expose", "--repo-dir", gitops5, capsys=capsys)
+    assert code != 0
+    assert "/platform:update --migrate" in out + err
+    assert files(gitops5) == before

@@ -350,6 +350,8 @@ def kube(monkeypatch):
     except ModuleNotFoundError:
         return fake
     monkeypatch.setattr(bs, "kubectl", fake, raising=False)
+    import envwait   # #1695: a single-cluster system's context is checked against the cluster; the fake cluster is the right one
+    monkeypatch.setattr(envwait, "resolve_context", lambda repo, explicit, known, what, **kw: (explicit or "kind-test", {}), raising=False)
     # the fixtures' backups are from 2026-10-27: read them a few hours later, so none is overdue (#416)
     monkeypatch.setattr(bs, "now", lambda: __import__("datetime").datetime(2026, 10, 27, 6, 0, tzinfo=__import__("datetime").UTC), raising=False)
     return fake

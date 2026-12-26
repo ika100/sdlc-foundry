@@ -35,6 +35,15 @@ TYPE_KEYS = {
 CACHE_HINT = "the type is `cache` (Redis-compatible, runs Valkey): /resource:add <name> --type cache"
 
 
+def require_operator_renderer(repo: Path) -> None:
+    """Refuse before any edit when the repo's own renderer predates 6.0 (no `operator_needs`): the report after the render would
+    crash and leave the edits behind (#1679)."""
+    render = Path(repo) / "scripts" / "render.py"
+    if render.is_file() and "def operator_needs" not in render.read_text():
+        raise PlatformError("this system repo's renderer is older than 6.0 (it has no operator_needs): nothing was changed",
+                            hint="/platform:update --migrate (merge its PR), then run the command again")
+
+
 def report_operators(repo: Path, report: Report, as_json: bool = False) -> list[str]:
     """After a system command rendered `repo`: name each operator an environment needs that no cluster repo provides, and open the
     cluster PR when exactly one cluster repo lists the system (AC-247.4). A repo without a GitHub origin has no cluster repo to name.
@@ -216,6 +225,7 @@ def main(argv: list[str]) -> int:
         return 0
 
     gitops.require_clean(repo)
+    require_operator_renderer(repo)
     from ruamel.yaml.comments import CommentedMap
     if ns.action == "add":
         if data.get("resources") is None:
