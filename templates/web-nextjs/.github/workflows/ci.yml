@@ -727,7 +727,12 @@ jobs:
         env:
           GH_TOKEN: ${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.GITOPS_TOKEN }}
           SERVICE: ${{ github.event.repository.name }}
+          PIN_DEV: ${{ vars.PIN_DEV }}
         run: |
+          if [ "$PIN_DEV" = "off" ]; then
+            echo "::notice::PIN_DEV is off: dev is not pinned automatically. Unset the repo variable PIN_DEV (gh variable delete PIN_DEV) to turn it on again"
+            exit 0
+          fi
           if [ ! -f .platform-app.yml ]; then
             echo "::notice::no .platform-app.yml: dev is not pinned automatically (link the repo to its system repo with /shared:new-service --app, spec 062)"
             exit 0
@@ -818,7 +823,12 @@ jobs:
         env:
           GH_TOKEN: ${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.GITOPS_TOKEN }}
           SERVICE: ${{ github.event.repository.name }}
+          PIN_DEV: ${{ vars.PIN_DEV }}
         run: |
+          if [ "$PIN_DEV" = "off" ]; then
+            echo "::notice::PIN_DEV is off: dev is not pinned automatically. Unset the repo variable PIN_DEV (gh variable delete PIN_DEV) to turn it on again"
+            exit 0
+          fi
           if [ ! -f .platform-app.yml ]; then
             echo "::notice::no .platform-app.yml: dev is not pinned automatically (link the repo to its system repo with /shared:new-service --app, spec 062)"
             exit 0

@@ -239,7 +239,35 @@ def _start_entry(gitops_dir: Path, spec_id: str) -> Path:
     return wt
 
 
-def start_repo(gitops_dir: Path, repo_id: str) -> Path:
+_PR_URL = re.compile(r"^https://[^/\s]+/[^/\s]+/[^/\s]+/pull/\d+/?$")    # the same form as gitops_cover.PR_URL
+
+
+def _check_urls(urls: list[str] | tuple[str, ...]) -> None:
+    for url in urls:
+        if not _PR_URL.match(url or ""):
+            raise PlatformError(f"{url} is not a pull request URL (https://<host>/<owner>/<repo>/pull/<number>)")
+
+
+def pass_on(gitops_dir: Path, repo_id: str, urls: list[str] | tuple[str, ...]) -> list[str]:
+    """Spec 279 (AC-279.4): keep the system repo PRs that hold the repo's gitops change in `repos[<id>].gitops_prs`.
+
+    A bad URL is refused before anything changes. Returns the URLs that were new."""
+    _check_urls(urls)
+    new: list[str] = []
+
+    def change(s: dict) -> None:
+        kept = s["repos"].setdefault(repo_id, {}).setdefault("gitops_prs", [])
+        for url in urls:
+            if url not in kept:
+                kept.append(url)
+                new.append(url)
+    if urls:
+        state.update(gitops_dir, change)
+    return new
+
+
+def start_repo(gitops_dir: Path, repo_id: str, gitops_prs: list[str] | tuple[str, ...] = ()) -> Path:
+    _check_urls(gitops_prs)                          # a bad URL is refused before anything starts
     st = state.require_state(gitops_dir)
     repo = _plan_entry(gitops_dir, st, repo_id)
     if limit := budget.check(st.get("run_id"), "repo ship start"):          # spec 102: a safe point
@@ -270,6 +298,7 @@ def start_repo(gitops_dir: Path, repo_id: str) -> Path:
         e.pop("reason", None)
         e.pop("cause", None)
     state.update(gitops_dir, change)
+    pass_on(gitops_dir, repo_id, gitops_prs)
     if repo_spec:
         launch(gitops_dir, repo_id)
     return path
@@ -390,9 +419,10 @@ def hold_repo(gitops_dir: Path, repo_id: str) -> str:
     return f"{repo_id}: held for you ({st['repos'][repo_id].get('reason')}); the run escalates once nothing runs"
 
 
-def resume_repo(gitops_dir: Path, repo_id: str, answer: str) -> dict:
+def resume_repo(gitops_dir: Path, repo_id: str, answer: str, gitops_prs: list[str] | tuple[str, ...] = ()) -> dict:
     """Spec 186 (AC-186.2): start the escalated repo's ship again in its own session with the user's answer."""
     _escalated_repo(gitops_dir, repo_id, "resume", check_run=True)
+    pass_on(gitops_dir, repo_id, gitops_prs)         # spec 279: kept before the session starts; a bad URL resumes nothing
     st = state.require_state(gitops_dir)
     run_id = None
     if st.get("escalated"):                  # #1372: the run stopped only because every repo left was held: it goes on

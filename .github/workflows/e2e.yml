@@ -67,7 +67,7 @@ jobs:
       - name: Install copier and k3d
         run: |
           uv tool install copier
-          curl -fsSL https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | TAG=v5.8.3 bash
+          TAG=v5.8.3 bash scripts/install-k3d.sh
       - name: Run the end-to-end test
         env:
           E2E_PART: ${{ matrix.part }}
@@ -93,7 +93,7 @@ jobs:
       - name: Install copier and k3d
         run: |
           uv tool install copier
-          curl -fsSL https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | TAG=v5.8.3 bash
+          TAG=v5.8.3 bash scripts/install-k3d.sh
       - name: Run the cluster end-to-end test
         run: bash tests/e2e/cluster.sh
 
@@ -117,7 +117,7 @@ jobs:
       - name: Install copier and k3d
         run: |
           uv tool install copier
-          curl -fsSL https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | TAG=v5.8.3 bash
+          TAG=v5.8.3 bash scripts/install-k3d.sh
       - name: Run the clusters end-to-end test
         run: bash tests/e2e/clusters.sh
 
@@ -143,7 +143,7 @@ jobs:
       - name: Install copier and k3d
         run: |
           uv tool install copier
-          curl -fsSL https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | TAG=v5.8.3 bash
+          TAG=v5.8.3 bash scripts/install-k3d.sh
       - name: Run the migration end-to-end test
         run: bash tests/e2e/migrate.sh
 
@@ -167,6 +167,6 @@ jobs:
       - name: Install copier and k3d
         run: |
           uv tool install copier
-          curl -fsSL https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | TAG=v5.8.3 bash
+          TAG=v5.8.3 bash scripts/install-k3d.sh
       - name: Run the external components end-to-end test
         run: bash tests/e2e/external-namespace.sh

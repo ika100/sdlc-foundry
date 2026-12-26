@@ -1,0 +1,5 @@
+rules:
+  - id: R1
+    text: "In a checkout only edit files, through the conventions of the `system`, `component` and `resource` plugins (`/component:set`, `/resource:add`), because `cplat component ship gitops pr <task> --title <title> --body-file <file>` validates, commits and pushes (a draft PR; its CI runs now). `cplat component ship land` merges the `before-merge` ones, `cplat component ship deploy` the `after-release` ones."
+    class: practice
+    source: spec 279
