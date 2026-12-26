@@ -397,6 +397,12 @@ def test_two_units_at_once_run_apart_and_both_ship_ac_270_3(world, monkeypatch):
     _, gd_a = world.unit_file("spec-007")
     _, gd_b = world.unit_file("spec-008")
     assert gd_a != gd_b                                                                  # run state is per worktree git dir
+    unit_a, unit_b = world.unit_file("spec-007")[0], world.unit_file("spec-008")[0]
+    assert unit_a != unit_b                                                              # each unit's run state names its own unit
+    by_call = {c["unit"]: c for c in world.calls()}
+    assert by_call["spec-007.1"]["result_file"] != by_call["spec-008.1"]["result_file"]  # results and logs are per unit
+    assert by_call["spec-007.1"]["pid"] != by_call["spec-008.1"]["pid"]
+    assert world.alive(by_call["spec-007.1"]["pid"]) and world.alive(by_call["spec-008.1"]["pid"])   # both ran at once
     world.release("all")
     for unit in ("spec-007.1", "spec-008.1"):
         world.wait_ended(unit)

@@ -34,7 +34,7 @@ def repo(tmp_path, monkeypatch):
     return r
 
 
-# ---------------- AC-270.3 / AC-270.6: the unit environment ----------------
+# ---------------- AC-270.3: the unit environment (private TMPDIR, no git gc, shared ref locks waited out) ----------------
 
 def test_two_worktrees_get_two_short_private_temp_dirs_ac_270_3(tmp_path):  # AC-270.3
     import dispatch_isolation as di
@@ -53,7 +53,7 @@ def test_two_worktrees_get_two_short_private_temp_dirs_ac_270_3(tmp_path):  # AC
     assert not os.path.exists(ea["TMPDIR"]) and not os.path.exists(eb["TMPDIR"])
 
 
-def test_unit_env_keeps_existing_git_config_entries_and_turns_gc_off_ac_270_6(tmp_path):  # AC-270.6
+def test_unit_env_keeps_existing_git_config_entries_and_turns_gc_off_ac_270_3(tmp_path):  # AC-270.3
     import dispatch_isolation as di
     env = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "a.b", "GIT_CONFIG_VALUE_0": "c", "KEEP": "1"}
     out = di.unit_env(tmp_path, env)
@@ -67,7 +67,7 @@ def test_unit_env_keeps_existing_git_config_entries_and_turns_gc_off_ac_270_6(tm
         di.remove_tmp(tmp_path)
 
 
-def test_git_under_the_unit_env_runs_no_automatic_gc_ac_270_6(repo):  # AC-270.6
+def test_git_under_the_unit_env_runs_no_automatic_gc_ac_270_3(repo):  # AC-270.3
     import dispatch_isolation as di
     out = di.unit_env(repo, dict(os.environ))
     try:
@@ -159,7 +159,7 @@ def test_a_land_conflicting_with_main_is_never_resolved_by_hand_ac_270_5(tmp_pat
     assert git(w.repo, "rev-parse", "HEAD") == head and git(w.repo, "status", "--porcelain") == ""
 
 
-# ---------------- AC-270.6: git locks of other units ----------------
+# ---------------- AC-270.6 (guard): git locks of other units; the two tests after it are AC-270.3 (new wait for a shared lock) ----------------
 
 def test_a_lock_in_another_worktrees_git_dir_does_not_block_this_one_ac_270_6(repo, tmp_path):  # AC-270.6
     a, b = tmp_path / "wt-a", tmp_path / "wt-b"
@@ -176,7 +176,34 @@ def test_a_lock_in_another_worktrees_git_dir_does_not_block_this_one_ac_270_6(re
     assert (other / "index.lock").exists()                              # the other unit's lock is untouched
 
 
-def test_shared_lock_sees_a_ref_lock_of_the_shared_git_dir_but_not_the_own_one_ac_270_6(repo, tmp_path):  # AC-270.6
+def test_a_unit_writes_only_its_own_git_dir_and_branch_refs_ac_270_6(repo, tmp_path):  # AC-270.6
+    a, b = tmp_path / "wt-a", tmp_path / "wt-b"
+    sh(repo, "worktree", "add", "-q", "-b", "unit-a", str(a))
+    sh(repo, "worktree", "add", "-q", "-b", "unit-b", str(b))
+    own, other = gitlock.git_dir(a), gitlock.git_dir(b)
+    assert own != other and own.parent == other.parent                  # one git dir per worktree
+    before_b = {p.name: p.read_bytes() for p in other.iterdir() if p.is_file()}
+    ref_b = sh(repo, "rev-parse", "unit-b")
+    (a / "y").write_text("y")
+    core.run(["git", "add", "-A"], cwd=a)
+    core.run(["git", "-c", "commit.gpgsign=false", "commit", "-qm", "unit a"], cwd=a)
+    assert sh(repo, "rev-parse", "unit-a") != ref_b                      # the own branch moved
+    assert sh(repo, "rev-parse", "unit-b") == ref_b                      # the other branch did not
+    assert {p.name: p.read_bytes() for p in other.iterdir() if p.is_file()} == before_b   # nothing written into the other git dir
+
+
+def test_a_ref_lock_of_another_branch_does_not_block_this_units_commit_ac_270_6(repo, tmp_path):  # AC-270.6
+    a = tmp_path / "wt-a"
+    sh(repo, "worktree", "add", "-q", "-b", "unit-a", str(a))
+    lock = repo / ".git" / "refs" / "heads" / "unit-b.lock"             # another unit's ref update is in progress
+    lock.write_text("")
+    (a / "y").write_text("y")
+    core.run(["git", "add", "-A"], cwd=a)
+    core.run(["git", "-c", "commit.gpgsign=false", "commit", "-qm", "unit a"], cwd=a)
+    assert sh(a, "log", "-1", "--format=%s") == "unit a" and lock.exists()
+
+
+def test_shared_lock_sees_a_ref_lock_of_the_shared_git_dir_but_not_the_own_one_ac_270_3(repo, tmp_path):  # AC-270.3
     wt = tmp_path / "wt"
     sh(repo, "worktree", "add", "-q", "-b", "unit", str(wt))
     common, own = repo / ".git", gitlock.git_dir(wt)
@@ -196,7 +223,7 @@ def _locked_ref(repo):
     return lock
 
 
-def test_a_ref_lock_of_another_unit_is_waited_out_with_backoff_ac_270_6(repo, monkeypatch, capsys):  # AC-270.6
+def test_a_ref_lock_of_another_unit_is_waited_out_with_backoff_ac_270_3(repo, monkeypatch, capsys):  # AC-270.3
     lock = _locked_ref(repo)
     slept = []
 
@@ -213,7 +240,7 @@ def test_a_ref_lock_of_another_unit_is_waited_out_with_backoff_ac_270_6(repo, mo
     assert "is held by another git process; trying again in 1 s" in err and "trying again in 2 s" in err
 
 
-def test_a_ref_lock_held_for_more_than_30_seconds_fails_with_the_git_error_ac_270_6(repo, monkeypatch):  # AC-270.6
+def test_a_ref_lock_held_for_more_than_30_seconds_fails_with_the_git_error_ac_270_3(repo, monkeypatch):  # AC-270.3
     _locked_ref(repo)
     slept = []
     monkeypatch.setattr(core, "sleep", slept.append)
