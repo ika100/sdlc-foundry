@@ -29,7 +29,7 @@ def command(spec_id: str) -> list[str]:
 
 
 def spawn(clone: Path, spec_id: str, gitops: Path, parent_run: str | None, starts: int = 1,
-          answer: str | None = None) -> dict:
+          answer: str | None = None, context: str | None = None) -> dict:
     """Start the repo's headless ship detached from this process; returns its state entry. Raises OSError."""
     import headless
     log = headless.log_dir(clone) / f"{dt.datetime.now():%Y-%m-%d_%H%M%S}-system-ship.log"
@@ -40,6 +40,8 @@ def spawn(clone: Path, spec_id: str, gitops: Path, parent_run: str | None, start
     env.pop("CPLAT_SYSTEM_DRIVER_RUN", None)     # spec 216: the repo session is not the driver
     if answer is not None:
         env["CPLAT_SHIP_ANSWER"] = answer
+    if context:     # #1693: the system ship's --context reaches every repo session, so its `ship deploy` uses that cluster
+        env["CPLAT_KUBE_CONTEXT"] = context
     with open(log, "ab") as out:
         p = subprocess.Popen(detached.refuse_ephemeral(command(spec_id)), cwd=clone, env=env, stdin=subprocess.DEVNULL, stdout=out,
                              stderr=subprocess.STDOUT, start_new_session=True)

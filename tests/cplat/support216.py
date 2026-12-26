@@ -198,7 +198,7 @@ def sessions(monkeypatch):
     """Every start of a repo session, with the answer it was given (`appship_proc.spawn` takes the `answer` keyword of spec 186)."""
     seen: list[dict] = []
 
-    def fake(clone, spec_id, gitops, parent_run, starts=1, answer=None):
+    def fake(clone, spec_id, gitops, parent_run, starts=1, answer=None, context=None):
         seen.append({"clone": Path(clone).name, "spec": spec_id, "starts": starts, "answer": answer})
         # a session resumed with an answer has not saved the clone's ship again yet: the escalation in it is the run before's
         # (`updated` has second resolution, so such a session starts a moment later); a first start is never later than its ship
