@@ -984,8 +984,12 @@ def check_gitops_token(repo: Path) -> list[dict]:
     except Exception:  # noqa: BLE001  (an unresolvable shape keeps its links)
         pass
     if ship.missing_gitops_token(repo):
+        if str(ship.gh(["variable", "get", "PIN_DEV"], cwd=repo, check=False) or "").strip() == "off":   # #1698: the switch
+            return [check(WARN, "secret GITOPS_TOKEN", "not set, and the repo variable PIN_DEV is off: dev is not pinned automatically",
+                          "to pin dev again: gh variable delete PIN_DEV, then " + ship.GITOPS_TOKEN_FIX.format(slug=ship.service_slug(repo)))]
         return [check(FAIL, "secret GITOPS_TOKEN", "not set: merges build images but dev is never pinned",
-                      ship.GITOPS_TOKEN_FIX.format(slug=ship.service_slug(repo)))]
+                      ship.GITOPS_TOKEN_FIX.format(slug=ship.service_slug(repo))
+                      + "; or stop the automatic pin: gh variable set PIN_DEV --body off")]
     return [check(OK, "secret GITOPS_TOKEN", "set (or not readable with this token)")]
 
 

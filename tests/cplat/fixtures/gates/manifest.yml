@@ -2,74 +2,74 @@ template_workflow: templates/service-python/.github/workflows/ci.yml
 samples:
   commit.json:
     platform_version: 6.0.2
-    template_sha256: 941dd5175faffaf179372ee93472b918ab3776e958ba78d8f40ead755c0aa2ea
+    template_sha256: d9a841bdcf11ad9b59e080030aa9063c4eb7fe242ed2af19e7f91844dca282e6
     captured_at: '2026-12-26'
     source: gh api repos/acme/svc/commits/89fe63c300cf78ca2a39ff26c3cc97d5d7c7f4d3 (user objects, signature payload, file patches and API links dropped)
-    restamped_reason: '2026-12-26 since HEAD~1: Only the way the short tag is cut from the commit changed in publish-reused; the published tags are the same (AC-078.1''s check forbids the shell form).'
+    restamped_reason: '2026-12-26 since HEAD: pin-dev gains a PIN_DEV off switch (#1698); the gates never read the pin-dev step'
   image-scan-amd64.json:
     platform_version: 6.0.2
-    template_sha256: 941dd5175faffaf179372ee93472b918ab3776e958ba78d8f40ead755c0aa2ea
+    template_sha256: d9a841bdcf11ad9b59e080030aa9063c4eb7fe242ed2af19e7f91844dca282e6
     captured_at: '2026-12-26'
     source: gh run download 51971150313 -R acme/svc -n image-scan-amd64 (the Trivy JSON inside)
-    restamped_reason: '2026-12-26 since HEAD~1: Only the way the short tag is cut from the commit changed in publish-reused; the published tags are the same (AC-078.1''s check forbids the shell form).'
+    restamped_reason: '2026-12-26 since HEAD: pin-dev gains a PIN_DEV off switch (#1698); the gates never read the pin-dev step'
   image-scan-release.json:
     platform_version: 6.0.2
-    template_sha256: 941dd5175faffaf179372ee93472b918ab3776e958ba78d8f40ead755c0aa2ea
+    template_sha256: d9a841bdcf11ad9b59e080030aa9063c4eb7fe242ed2af19e7f91844dca282e6
     captured_at: '2026-12-26'
     source: gh run download 51971517730 -R acme/svc -n image-scan-release (the Trivy JSON inside)
-    restamped_reason: '2026-12-26 since HEAD~1: Only the way the short tag is cut from the commit changed in publish-reused; the published tags are the same (AC-078.1''s check forbids the shell form).'
+    restamped_reason: '2026-12-26 since HEAD: pin-dev gains a PIN_DEV off switch (#1698); the gates never read the pin-dev step'
   main-run-artifacts.json:
     platform_version: 6.0.2
-    template_sha256: 941dd5175faffaf179372ee93472b918ab3776e958ba78d8f40ead755c0aa2ea
+    template_sha256: d9a841bdcf11ad9b59e080030aa9063c4eb7fe242ed2af19e7f91844dca282e6
     captured_at: '2026-12-26'
     source: gh api repos/acme/svc/actions/runs/51971150313/artifacts (API links dropped)
-    restamped_reason: '2026-12-26 since HEAD~1: Only the way the short tag is cut from the commit changed in publish-reused; the published tags are the same (AC-078.1''s check forbids the shell form).'
+    restamped_reason: '2026-12-26 since HEAD: pin-dev gains a PIN_DEV off switch (#1698); the gates never read the pin-dev step'
   main-run-list.json:
     platform_version: 6.0.2
-    template_sha256: 941dd5175faffaf179372ee93472b918ab3776e958ba78d8f40ead755c0aa2ea
+    template_sha256: d9a841bdcf11ad9b59e080030aa9063c4eb7fe242ed2af19e7f91844dca282e6
     captured_at: '2026-12-26'
     source: gh run list -R acme/svc --workflow ci --branch main --commit 89fe63c300cf78ca2a39ff26c3cc97d5d7c7f4d3 --event push --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName
-    restamped_reason: '2026-12-26 since HEAD~1: Only the way the short tag is cut from the commit changed in publish-reused; the published tags are the same (AC-078.1''s check forbids the shell form).'
+    restamped_reason: '2026-12-26 since HEAD: pin-dev gains a PIN_DEV off switch (#1698); the gates never read the pin-dev step'
   main-run-view-in-progress.json:
     platform_version: 6.0.2
-    template_sha256: 941dd5175faffaf179372ee93472b918ab3776e958ba78d8f40ead755c0aa2ea
+    template_sha256: d9a841bdcf11ad9b59e080030aa9063c4eb7fe242ed2af19e7f91844dca282e6
     captured_at: '2026-12-26'
     source: gh run view 51971150313 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
       (saved live while the run was in_progress)
-    restamped_reason: '2026-12-26 since HEAD~1: Only the way the short tag is cut from the commit changed in publish-reused; the published tags are the same (AC-078.1''s check forbids the shell form).'
+    restamped_reason: '2026-12-26 since HEAD: pin-dev gains a PIN_DEV off switch (#1698); the gates never read the pin-dev step'
   main-run-view.json:
     platform_version: 6.0.2
-    template_sha256: 941dd5175faffaf179372ee93472b918ab3776e958ba78d8f40ead755c0aa2ea
+    template_sha256: d9a841bdcf11ad9b59e080030aa9063c4eb7fe242ed2af19e7f91844dca282e6
     captured_at: '2026-12-26'
     source: gh run view 51971150313 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
-    restamped_reason: '2026-12-26 since HEAD~1: Only the way the short tag is cut from the commit changed in publish-reused; the published tags are the same (AC-078.1''s check forbids the shell form).'
+    restamped_reason: '2026-12-26 since HEAD: pin-dev gains a PIN_DEV off switch (#1698); the gates never read the pin-dev step'
   pin-pr-list.json:
     platform_version: 6.0.2
-    template_sha256: 941dd5175faffaf179372ee93472b918ab3776e958ba78d8f40ead755c0aa2ea
+    template_sha256: d9a841bdcf11ad9b59e080030aa9063c4eb7fe242ed2af19e7f91844dca282e6
     captured_at: '2026-12-26'
     source: gh pr list -R acme/svc --state all --head pin/dev-svc-89fe63c --json number,state,url (the system has no system repo, so the component repo was asked; no pin PR exists)
-    restamped_reason: '2026-12-26 since HEAD~1: Only the way the short tag is cut from the commit changed in publish-reused; the published tags are the same (AC-078.1''s check forbids the shell form).'
+    restamped_reason: '2026-12-26 since HEAD: pin-dev gains a PIN_DEV off switch (#1698); the gates never read the pin-dev step'
   runstore-ship-record.json:
     platform_version: 6.0.2
-    template_sha256: 941dd5175faffaf179372ee93472b918ab3776e958ba78d8f40ead755c0aa2ea
+    template_sha256: d9a841bdcf11ad9b59e080030aa9063c4eb7fe242ed2af19e7f91844dca282e6
     captured_at: '2026-12-26'
     source: 'run store (CPLAT_RUNS_REPO): newest ship record with a smoke section, runs/2026/12/25/20261225T175216Z-e2880461.json; its repo rewritten to acme/svc'
-    restamped_reason: '2026-12-26 since HEAD~1: Only the way the short tag is cut from the commit changed in publish-reused; the published tags are the same (AC-078.1''s check forbids the shell form).'
+    restamped_reason: '2026-12-26 since HEAD: pin-dev gains a PIN_DEV off switch (#1698); the gates never read the pin-dev step'
   runstore-verify-record.json:
     platform_version: 6.0.2
-    template_sha256: 941dd5175faffaf179372ee93472b918ab3776e958ba78d8f40ead755c0aa2ea
+    template_sha256: d9a841bdcf11ad9b59e080030aa9063c4eb7fe242ed2af19e7f91844dca282e6
     captured_at: '2026-12-26'
     source: 'run store (CPLAT_RUNS_REPO): newest verify record with a dev or staging smoke of a sha- image, runs/2026/12/25/20261225T185737Z-500c89ef.json; its repo rewritten to acme/svc'
-    restamped_reason: '2026-12-26 since HEAD~1: Only the way the short tag is cut from the commit changed in publish-reused; the published tags are the same (AC-078.1''s check forbids the shell form).'
+    restamped_reason: '2026-12-26 since HEAD: pin-dev gains a PIN_DEV off switch (#1698); the gates never read the pin-dev step'
   tag-run-list.json:
     platform_version: 6.0.2
-    template_sha256: 941dd5175faffaf179372ee93472b918ab3776e958ba78d8f40ead755c0aa2ea
+    template_sha256: d9a841bdcf11ad9b59e080030aa9063c4eb7fe242ed2af19e7f91844dca282e6
     captured_at: '2026-12-26'
     source: gh run list -R acme/svc --workflow ci --branch v0.1.3 --event push --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName
-    restamped_reason: '2026-12-26 since HEAD~1: Only the way the short tag is cut from the commit changed in publish-reused; the published tags are the same (AC-078.1''s check forbids the shell form).'
+    restamped_reason: '2026-12-26 since HEAD: pin-dev gains a PIN_DEV off switch (#1698); the gates never read the pin-dev step'
   tag-run-view.json:
     platform_version: 6.0.2
-    template_sha256: 941dd5175faffaf179372ee93472b918ab3776e958ba78d8f40ead755c0aa2ea
+    template_sha256: d9a841bdcf11ad9b59e080030aa9063c4eb7fe242ed2af19e7f91844dca282e6
     captured_at: '2026-12-26'
     source: gh run view 51971517730 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
-    restamped_reason: '2026-12-26 since HEAD~1: Only the way the short tag is cut from the commit changed in publish-reused; the published tags are the same (AC-078.1''s check forbids the shell form).'
+    restamped_reason: '2026-12-26 since HEAD: pin-dev gains a PIN_DEV off switch (#1698); the gates never read the pin-dev step'
