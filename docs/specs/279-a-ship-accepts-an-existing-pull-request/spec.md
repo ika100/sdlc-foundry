@@ -1,7 +1,7 @@
 ---
 spec_id: 279-a-ship-accepts-an-existing-pull-request
 title: A ship accepts an existing pull request for a gitops task
-status: approved
+status: building
 priority: P1
 shape: platform
 tracks: [1700, 1680]
@@ -69,3 +69,4 @@ In these criteria, a PR **covers** a gitops task when all of this holds: it is i
 - 2026-12-26 created
 - 2026-12-26 priority P1 proposed at the triage
 - 2026-12-26 approved
+- 2026-12-26 building
