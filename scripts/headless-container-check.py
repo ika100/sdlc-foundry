@@ -168,8 +168,9 @@ def run(repo_root: Path) -> int:
     with tempfile.TemporaryDirectory() as ctx:
         Path(ctx, "Dockerfile").write_text(DOCKERFILE)
         sh("docker", "build", "-q", "-t", IMAGE, ctx)
+    # /tmp:exec: Docker mounts a tmpfs noexec, and the stub gh and claude run from there
     # no -t (no TTY), no -i (no stdin), no mounted login: the checkout is read-only, home and state are the container's own
-    argv = ["docker", "run", "--rm", "--read-only", "--tmpfs", "/tmp", "--tmpfs", "/home/clean:uid=1000,gid=1000",
+    argv = ["docker", "run", "--rm", "--read-only", "--tmpfs", "/tmp:exec", "--tmpfs", "/home/clean:uid=1000,gid=1000",
             "-v", f"{repo_root}:/platform:ro", "-w", "/tmp", "-e", "PYTHONDONTWRITEBYTECODE=1", "-e", "TMPDIR=/tmp", IMAGE,
             "python", "/platform/scripts/headless-container-check.py", "inside", "--root", "/platform"]
     return subprocess.run(argv, stdin=subprocess.DEVNULL).returncode
