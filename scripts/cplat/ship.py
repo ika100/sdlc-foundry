@@ -629,8 +629,8 @@ def revive_escalated(repo: Path, spec_id: str, merged_only: bool = False) -> dic
         return None
     if st.get("spec") != spec_id or not st.get("escalated") or st.get("phase") == "done":
         return None
-    if merged_only and not (st.get("merge_sha") and st.get("pr")):
-        return None
+    if merged_only and (not (st.get("merge_sha") and st.get("pr")) or _empty_commit(repo, str(st["merge_sha"]))):
+        return None                            # #1693: only a real merge; an empty duplicate (#452) is left to merged_run
     stamp = newest.stem.rsplit("-", 1)[-1]
     newest.rename(f)
     uf = units._path(repo)
