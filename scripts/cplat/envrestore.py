@@ -177,7 +177,7 @@ def main(argv: list[str]) -> int:
     e = m.environment(env)
     if e is None or not e.backup:
         raise PlatformError(f"{env} has no backup: set environments.{env}.backup in system.yaml")
-    ns.context = envcluster.env_context(Path(ns.repo_dir).resolve(), m, env, ns.context)
+    ns.context = envcluster.acting_context(Path(ns.repo_dir).resolve(), m, env, ns.context)
     system, kns = app_dir.name, f"{app_dir.name}-{env}"
     try:
         backups = backupstate.velero_backups(system, env, ns.context)

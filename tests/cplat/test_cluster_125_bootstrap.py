@@ -113,6 +113,23 @@ def test_ac_125_9_a_missing_crd_fails_after_the_wait_naming_the_crd_and_applicat
     assert not any("rendered/systems-root.yaml" in ln for ln in c), "the systems are applied only after the operators' CRDs"
 
 
+def test_1687_bootstrap_waits_for_the_operators_deployments_before_the_systems(world):
+    repo, s = world
+    p = boot(repo, KUBE_APP_NS="op-ns")
+    assert p.returncode == 0, p.stdout + p.stderr
+    c = calls(s)
+    ready = first(c, "-n op-ns wait --for=condition=Available deployment --all")
+    assert first(c, "get crd clusters.postgresql.cnpg.io") < ready < first(c, "rendered/systems-root.yaml"), c
+
+
+def test_1687_deployments_that_never_get_ready_stop_the_bootstrap_before_the_systems(world):
+    repo, s = world
+    p = boot(repo, KUBE_APP_NS="op-ns", KUBE_NO_READY="1")
+    assert p.returncode == 1
+    assert "ERROR: the Deployments of operator cloudnative-pg in op-ns were not Available within 10 minutes." in p.stderr
+    assert not any("rendered/systems-root.yaml" in ln for ln in calls(s))
+
+
 def test_ac_125_9_running_it_again_applies_the_same_objects(world):  # AC-125.9
     repo, s = world
     assert boot(repo).returncode == 0
