@@ -4,6 +4,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from waiting import with_prelude
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "install-k3d.sh"
 
@@ -13,8 +15,8 @@ def _run(tmp_path, content: bytes):
     fake = tmp_path / "bin"
     fake.mkdir()
     (tmp_path / "asset").write_bytes(content)
-    (fake / "curl").write_text(f'#!/usr/bin/env bash\necho "$@" > {tmp_path}/args\n'
-                               f'while [ $# -gt 0 ]; do [ "$1" = -o ] && cp {tmp_path}/asset "$2"; shift; done\n')
+    (fake / "curl").write_text(with_prelude(f'#!/usr/bin/env bash\necho "$@" > {tmp_path}/args\n'
+                                            f'while [ $# -gt 0 ]; do [ "$1" = -o ] && cp {tmp_path}/asset "$2"; shift; done\n'))
     (fake / "uname").write_text('#!/usr/bin/env bash\n[ "$1" = -s ] && echo Linux || echo x86_64\n')
     (fake / "sha256sum").write_text('#!/usr/bin/env bash\nexec shasum -a 256 -c -\n' if os.uname().sysname == "Darwin"
                                     else '#!/usr/bin/env bash\nexec /usr/bin/sha256sum "$@"\n')
