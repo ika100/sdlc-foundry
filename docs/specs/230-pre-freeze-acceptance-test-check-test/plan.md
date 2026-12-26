@@ -1,7 +1,7 @@
 ---
 spec_id: 230-pre-freeze-acceptance-test-check-test
 shape: platform
-spec_hash: 3b2b15502a71
+spec_hash: 76d527ed53ef
 summary: The pre-freeze test review checks each acceptance test against the whole design and the other tests and records findings by kind; test-diff accepts added Python tests in a frozen file without a record
 tasks:
   - id: t1
@@ -38,6 +38,13 @@ tasks:
     covers: [AC-230.1, AC-230.4]
     parallel_safe: true
     depends_on: []
+    done: true
+  - id: t6
+    title: test-diff accepts added test(...) and it(...) calls in a frozen TypeScript or JavaScript file (#1694)
+    files: [scripts/cplat/testdiff_added.py, tests/cplat/test_230_added_tests_ts.py]
+    covers: [AC-230.7]
+    parallel_safe: true
+    depends_on: [t3]
     done: true
 human_steps:
   - Trust the benchmark folder once (cd <state dir>/benchmark/test-review && claude, accept the dialog, /exit), then run `cplat platform runs benchmark test-review --plugins plugins` before the release; it proves AC-230.2 with the real reviewer

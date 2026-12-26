@@ -1,0 +1,2 @@
+**A plan that adds a test to a frozen TypeScript or JavaScript test file no longer stops an unattended ship (#1694).** `cplat spec test-diff` now accepts whole `test(...)` and `it(...)` calls added at the top level or inside an existing `describe` block (AC-230.7, spec 230), as it already did for Python; skips, hooks, other statements and anything it cannot read as whole calls are still refused.
+Caused by: unknown
