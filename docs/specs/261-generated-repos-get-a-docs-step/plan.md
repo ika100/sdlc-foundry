@@ -66,6 +66,7 @@ tasks:
     covers: [AC-261.11, AC-261.12]
     parallel_safe: true
     depends_on: [t6, t7]
+    done: true
 ---
 
 # Plan — 261 Generated repos get a docs step
