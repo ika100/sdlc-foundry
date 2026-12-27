@@ -10,12 +10,14 @@ tasks:
     covers: [AC-281.1, AC-281.6, AC-281.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t6
     title: Docs — the gate and the release on a model change, pinning the coordinator and the subagents, changelog fragment
     files: [CONTRIBUTING.md, docs/unattended-delivery.md, scripts/cplat/benchmark/README.md, site/src/content/docs/concepts/agents.md, docs/changelog.d/281-a-new-model-is-a-release-the-eval-gate.added.md]
     covers: [AC-281.5, AC-281.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: The eval gate checks model IDs per family against REF and asks quick-task and build to pass on the new IDs
     files: [scripts/cplat/evalgate.py, tests/cplat/test_evalgate_models_unit.py]
