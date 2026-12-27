@@ -1,1 +1,0 @@
-**A failed template render in the tests now shows the error output of the render (#1669).** The message named only the failed command before, so the cause of a render that fails under load could not be seen.
