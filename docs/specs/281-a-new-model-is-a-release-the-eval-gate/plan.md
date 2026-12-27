@@ -31,6 +31,7 @@ tasks:
     covers: [AC-281.6]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: coordinator_model and --model accept a full claude- model ID
     files: [scripts/cplat/settings.py, scripts/cplat/headless.py, scripts/cplat/runs_bench_system.py, tests/cplat/test_settings_model_id_unit.py]
