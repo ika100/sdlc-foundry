@@ -178,6 +178,7 @@ def entry_apply(repo: Path, repo_id: str) -> list[str]:
     entry = next((r for r in state.plan_repos(repo, st["spec"]) if r["id"] == repo_id), {})
     cplat = [sys.executable, str(Path(__file__).with_name("cplat.py"))]
     lines: list[str] = []
+    operators: list[str] = []
     for op in entry.get("gitops") or []:
         args = entry_ops(op)
         if args is None:
@@ -185,6 +186,7 @@ def entry_apply(repo: Path, repo_id: str) -> list[str]:
         res = run([*cplat, *args, "--repo-dir", str(wt)], cwd=wt, check=False)
         if res.returncode != 0:
             raise PlatformError(f"`cplat {' '.join(args)}` failed: {(res.stderr or res.stdout).strip().splitlines()[-1:]}")
+        operators += [ln for ln in (res.stdout or "").splitlines() if ln.startswith("operator ") and ln not in operators]
         git(wt, "add", "-A")
         if run(["git", "diff", "--cached", "--quiet"], cwd=wt, check=False).returncode == 0:
             lines.append(f"unchanged: cplat {' '.join(args)}")
@@ -195,7 +197,15 @@ def entry_apply(repo: Path, repo_id: str) -> list[str]:
     if res.returncode != 0:
         tail = (res.stdout + res.stderr).strip().splitlines()[-5:]
         raise PlatformError("`devbox run validate` is red in the entry worktree: " + " / ".join(tail))
-    return lines + ["validate: green", f"next: cplat system ship entry pr {repo_id} --title 'feat(compose): {st['spec']} — <summary>'"]
+    return [*lines, *operators, *cluster_steps(operators), "validate: green",
+            f"next: cplat system ship entry pr {repo_id} --title 'feat(compose): {st['spec']} — <summary>'"]
+
+
+def cluster_steps(operators: list[str]) -> list[str]:
+    """What the pull requests named in the lines about missing operators ask for before the ship lands dev (#1744)."""
+    prs = sorted({(m[1], m[2]) for ln in operators for m in re.finditer(r"https://github\.com/([^/\s]+/[^/\s]+)/pull/(\d+)", ln)})
+    return [f"before the ship lands dev: `cplat pr wait {n} -R {slug} --merge`, then `cplat cluster wait` in {slug}; open no second PR for it"
+            for slug, n in prs]
 
 
 def entry_body(repo: Path, st: dict, repo_id: str, wt: Path) -> str:

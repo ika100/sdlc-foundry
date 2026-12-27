@@ -1,5 +1,6 @@
 """Unit tests of `clusterops` (spec 247, t2): discovery by topic, what a cluster provides, the missing operators, the cluster pull request
 (GitHub and local mode), the kube context record and the cluster topic. `gh` is support_247's stub GitHub (a real bare origin per cluster repo)."""
+import json
 import shutil
 import subprocess
 import sys
@@ -86,12 +87,66 @@ def test_open_operator_pr_edits_the_cluster_repo_and_opens_one_pull_request(worl
     assert sum(c.startswith("pr create") for c in world.gh()) == 1
 
 
-def test_an_open_pull_request_on_the_branch_is_reused(world, monkeypatch):
+BRANCH = "cluster/operators-shop"
+PR5 = "https://github.com/acme/home/pull/5"
+
+
+def _open_pr_with(world, monkeypatch, *ops):
+    """A cluster repo whose open PR on BRANCH (a real branch of its bare origin) adds `ops`."""
     slug, bare = world.cluster("home", systems=SHOP)
-    monkeypatch.setenv("GH_OPEN_PRS", '{"cluster/operators-shop": "https://github.com/acme/home/pull/5"}')
-    url = clusterops.open_operator_pr(slug, "shop", ["cloudnative-pg"], "cluster/operators-shop", "t", "b")
-    assert url == "https://github.com/acme/home/pull/5"
-    assert not any(c.startswith("pr create") for c in world.gh())
+    clusterops.open_operator_pr(slug, "shop", list(ops), BRANCH, "feat(cluster): add first", "b")
+    monkeypatch.setenv("GH_OPEN_PRS", json.dumps({BRANCH: PR5}))
+    return slug, bare
+
+
+def test_an_open_pull_request_gets_the_operators_it_lacks(world, monkeypatch):
+    slug, bare = _open_pr_with(world, monkeypatch, "cloudnative-pg")
+    url, how = clusterops.operator_pr(slug, "shop", ["cert-manager", "cloudnative-pg"], BRANCH, "feat(cluster): add more", "b")
+    assert (url, how) == (PR5, "added to")
+    assert yaml.safe_load(git(bare, "show", f"{BRANCH}:cluster.yaml"))["operators"] == ["cloudnative-pg", "cert-manager"]
+    assert sum(c.startswith("pr create") for c in world.gh()) == 1
+
+
+def test_an_open_pull_request_that_has_the_operators_is_left_as_it_is(world, monkeypatch):
+    slug, bare = _open_pr_with(world, monkeypatch, "cloudnative-pg")
+    before = git(bare, "rev-parse", BRANCH)
+    assert clusterops.operator_pr(slug, "shop", ["cloudnative-pg"], BRANCH, "t", "b") == (PR5, "already in")
+    assert git(bare, "rev-parse", BRANCH) == before
+
+
+def test_an_old_open_pull_request_takes_in_main_first(world, monkeypatch, tmp_path):
+    """#1745, journey 54: main got the pull request's operator another way, plus one more; the branch must still merge."""
+    slug, bare = _open_pr_with(world, monkeypatch, "cloudnative-pg")
+    with clusterops.checkout(slug) as main:
+        clusterops.Target(slug).propose(main, "other", "feat(cluster): add two", "b",
+                                        lambda d: clusterops.clusterrepo._render(d, clusterops.clusterrepo._edit(d, lambda s: None, ["kyverno", "cloudnative-pg"])))
+        git(main, "push", "-q", "origin", "other:main")
+    url, how = clusterops.operator_pr(slug, "shop", ["cert-manager"], BRANCH, "feat(cluster): add cert-manager", "b")
+    assert (url, how) == (PR5, "added to")
+    listed = yaml.safe_load(git(bare, "show", f"{BRANCH}:cluster.yaml"))["operators"]
+    assert sorted(listed) == ["cert-manager", "cloudnative-pg", "kyverno"]
+    assert git(bare, "merge-base", "main", BRANCH) == git(bare, "rev-parse", "main")    # no conflict is left for the pull request
+
+
+def test_report_missing_says_when_no_pull_request_could_carry_the_operator(world, repo, monkeypatch):
+    world.cluster("home", systems=SHOP)
+
+    def refuse(*a, **k):
+        raise core.PlatformError("the branch conflicts with main")
+    monkeypatch.setattr(clusterops, "operator_pr", refuse)
+    report = core.Report(title="t")
+    clusterops.report_missing(repo, report)
+    assert any("cloudnative-pg (prod)" in ln and "conflicts with main" in ln and "cluster.yaml" in ln and "opened" not in ln for ln in report.did)
+
+
+def test_report_missing_names_what_it_did_to_an_open_pull_request(world, repo, monkeypatch):
+    slug, bare = world.cluster("home", systems=SHOP)
+    clusterops.open_operator_pr(slug, "shop", ["kyverno"], clusterops.operator_branch("shop"), "feat(cluster): add kyverno", "b")
+    monkeypatch.setenv("GH_OPEN_PRS", json.dumps({clusterops.operator_branch("shop"): PR5}))
+    report = core.Report(title="t")
+    clusterops.report_missing(repo, report)
+    assert f"operator cloudnative-pg (prod): acme/home does not provide it; added to {PR5}" in report.did
+    assert "cloudnative-pg" in git(bare, "show", f"{clusterops.operator_branch('shop')}:cluster.yaml")
 
 
 def test_report_missing_with_no_cluster_repo_names_the_register_step(world, repo):

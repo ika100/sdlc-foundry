@@ -20,6 +20,7 @@ import yaml
 import clusterrepo
 import core
 import model
+import pr_rules
 from core import PlatformError, run
 
 TOPIC = "cluster-gitops"
@@ -175,7 +176,7 @@ class Target:
             with checkout(self.slug) as d:
                 yield d
 
-    def propose(self, repo: Path, branch: str, title: str, body: str, change: Callable[[Path], str]) -> str:
+    def propose(self, repo: Path, branch: str, title: str, body: str, change: Callable[[Path], object]) -> str:
         """Run `change(repo)` (edits and renders; returns nothing the caller needs) on a new branch and open the pull request."""
         if not self.local:
             change(repo)
@@ -190,21 +191,66 @@ class Target:
             run(["git", "checkout", "-q", "main"], cwd=repo, check=False)
         return f"{repo}@{branch}"
 
+    def extend(self, repo: Path, branch: str, ops: list[str], change: Callable[[Path, list[str]], None], title: str, body: str) -> str:
+        """Put the `ops` the open `branch` lacks into it (pushed on GitHub); "already in" when it has them all. The branch takes in
+        main first, because an old pull request may list what main got another way; main wins a conflict and the render is redone."""
+        if self.local:
+            run(["git", "checkout", "-q", branch], cwd=repo)
+        else:
+            run(["git", "fetch", "-q", "origin", branch], cwd=repo)
+            run(["git", "checkout", "-q", "-B", branch, f"origin/{branch}"], cwd=repo)
+        try:
+            had = _listed_operators(repo)
+            if set(ops) <= set(had):
+                return "already in"
+            who = core.git_identity(repo)
+            merge = run(["git", *who, "merge", "-q", "--no-edit", "--signoff", "-X", "theirs", "main" if self.local else "origin/main"],
+                        cwd=repo, check=False)
+            if merge.returncode != 0:
+                run(["git", "merge", "--abort"], cwd=repo, check=False)
+                raise PlatformError(f"{branch} of {self.slug} conflicts with main")
+            change(repo, [*had, *(o for o in ops if o not in had)])
+            tree = [p for p in ("cluster.yaml", "rendered", "cluster") if (repo / p).exists()]
+            run(["git", "add", "-A", "--", *tree], cwd=repo)
+            run(["git", *who, "commit", "-q", "-s", "-m", pr_rules.fit(title)], cwd=repo)
+            if not self.local:
+                run(["git", "push", "-q", "origin", branch], cwd=repo)
+                run(["gh", "pr", "edit", branch, "-R", self.slug, "--title", pr_rules.fit(title), "--body", body], cwd=repo, check=False)
+            return "added to"
+        finally:
+            if self.local:
+                run(["git", "checkout", "-q", "main"], cwd=repo, check=False)
+
 
 def open_operator_pr(cluster_slug: str, system: str, ops: list[str], branch: str, title: str, body: str,
                      target: Target | None = None) -> str:
-    """Add `ops` to the cluster repo's operators in a pull request on `branch` and return its URL; an open pull request on that
-    branch is reused as it is."""
+    """Make the pull request on `branch` carry `ops` and return its URL (see `operator_pr`)."""
+    return operator_pr(cluster_slug, system, ops, branch, title, body, target)[0]
+
+
+def _listed_operators(repo: Path) -> list[str]:
+    try:
+        doc = yaml.safe_load((Path(repo) / "cluster.yaml").read_text())
+    except (OSError, yaml.YAMLError):
+        return []
+    listed = doc.get("operators") if isinstance(doc, dict) else None
+    return [o for o in listed if isinstance(o, str)] if isinstance(listed, list) else []
+
+
+def operator_pr(cluster_slug: str, system: str, ops: list[str], branch: str, title: str, body: str,
+                target: Target | None = None) -> tuple[str, str]:
+    """Add `ops` to the cluster repo's operators in a pull request on `branch`; returns (URL, what happened): "opened" a new one,
+    "added to" an open one on that branch or "already in" it (#1745)."""
     target = target or Target(cluster_slug)
+
+    def change(d: Path, wanted: list[str]) -> None:
+        clusterrepo._render(d, clusterrepo._edit(d, lambda s: None, wanted))
+
     url = target.open_url(branch)
-    if url:
-        return url
     with target.work() as repo:
-        def change(d: Path) -> str:
-            original = clusterrepo._edit(d, lambda s: None, ops)
-            clusterrepo._render(d, original)
-            return original
-        return target.propose(repo, branch, title, body, change)
+        if not url:
+            return target.propose(repo, branch, title, body, lambda d: change(d, ops)), "opened"
+        return url, target.extend(repo, branch, ops, change, title, body)
 
 
 # ---------------- the report of the system commands (AC-247.4) ----------------
@@ -215,7 +261,7 @@ def operator_branch(system: str) -> str:
 
 def report_missing(repo: Path, report: core.Report, target: Target | None = None) -> dict[str, dict[str, set[str]]]:
     """After a command rendered `repo`, name every operator an environment needs that no cluster repo provides: one line per operator and
-    environment in `report.did`. When exactly one cluster repo lists the system, open (or reuse) its pull request. Returns system ->
+    environment in `report.did`. When exactly one cluster repo lists the system, open its pull request or add them to the open one. Returns system ->
     env -> missing operators. Without GitHub, the operators and the cluster repo to change are named and no pull request is opened."""
     repo = Path(repo)
     slug = repo_slug(repo)
@@ -242,16 +288,20 @@ def report_missing(repo: Path, report: core.Report, target: Target | None = None
         if not gap:
             continue
         out[system] = gap
-        url = None
+        done = f"add it to {clusters[0]}'s cluster.yaml" if len(clusters) == 1 else ""
         if len(clusters) == 1 and gh_ok:
             ops = sorted(set().union(*gap.values()))
-            url = open_operator_pr(clusters[0], system, ops, operator_branch(system), f"feat(cluster): add {', '.join(ops)} for {system}",
-                                   f"{slug} needs {', '.join(ops)} in {', '.join(sorted(gap))}; the cluster repo installs every operator (spec 247).",
-                                   target)
+            try:
+                url, how = operator_pr(clusters[0], system, ops, operator_branch(system), f"feat(cluster): add {', '.join(ops)} for {system}",
+                                       f"{slug} needs {', '.join(ops)} in {', '.join(sorted(gap))}; the cluster repo installs every operator (spec 247).",
+                                       target)
+                done = f"{how} {url}"
+            except PlatformError as e:    # the operator is still missing: say so instead of dropping the lines
+                done = f"no pull request carries it ({e}): {done}"
         for env in ENVS:
             for op in sorted(gap.get(env, ())):
                 if len(clusters) == 1:
-                    tail = f"{clusters[0]} does not provide it" + (f"; opened {url}" if url else f"; add it to {clusters[0]}'s cluster.yaml")
+                    tail = f"{clusters[0]} does not provide it; {done}"
                 elif not clusters:
                     tail = f"no cluster repo lists {slug}: register it with /cluster:add {slug} in the cluster repo"
                 else:
