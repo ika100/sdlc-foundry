@@ -564,7 +564,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("workflow", choices=["quick-task", "build", "ship", "fix-rounds", "explore-stop", "spec-environments", "ux-plan",
                                          "test-review"])
     ap.add_argument("--reset-first", action="store_true", help="put the sample repo back to the pinned revision before starting")
-    ap.add_argument("--model", help="coordinator model for the run (sonnet, opus, haiku); else the settings files, else sonnet")
+    ap.add_argument("--model", help="coordinator model for the run (sonnet, opus, haiku or a full model ID claude-<…>); else the settings files, else sonnet")
     ap.add_argument("--plugins", metavar="DIR", help="run with the plugins in DIR (this worktree's plugins/) instead of the installed ones")
     ap.add_argument("--compare-validation", action="store_true",
                     help="run the task twice, change-aware validation on and then off (CPLAT_VALIDATION=full), and compare (spec 103)")
@@ -735,6 +735,7 @@ def main(argv: list[str]) -> int:
             "workflow": ns.workflow, "task_version": task["task_version"], "sample_repo": repo, "sample_rev": rev,
             "reset": reset, "reset_note": note, "result_check": check, "arm": ns.arm or "baseline",
             "plugins": plugin_info, "coordinator_model": model,
+            "model_ids": (usage or {}).get("model_ids") or {"coordinator": None, "subagents": {}},
             **({"docs_step": docs} if docs else {}),
             **({"validation_compare": compare} if compare else {}),
             **({"summary_compare": fix_compare} if fix_compare else {})}})
