@@ -1,7 +1,7 @@
 ---
 spec_id: 285-a-session-that-read-a-secret-cannot
 title: A session that read a secret cannot publish
-status: draft
+status: approved
 priority: P1
 shape: platform
 docs: needed
@@ -68,3 +68,4 @@ As a platform maintainer, I want the taint and refusal rules checked by replayin
 - 2026-12-27 created
 - 2026-12-27 priority P1 given by you
 - 2026-12-27 open questions answered: a tainted session cannot push (AC-285.4, AC-285.7); `cplat feedback` and `cplat issue report` stay allowed (AC-285.3)
+- 2026-12-27 approved
