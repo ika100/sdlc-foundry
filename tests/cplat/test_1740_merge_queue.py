@@ -1,5 +1,6 @@
 """#1740: merges that wait for the merge lock get it in the order they started to wait; a dead waiter never blocks the queue."""
 import json
+import os
 import threading
 import time
 
@@ -67,3 +68,40 @@ def test_a_waiter_whose_process_is_gone_is_dropped(world, monkeypatch):  # noqa:
     for t in threads:
         t.join(10)
     assert order == ["B", "C"]
+
+
+def _entry_ahead_of(slug, pid):
+    qd = merge_lock.queue_dir(slug)
+    qd.mkdir(parents=True, exist_ok=True)
+    entry = qd / f"{1:020d}-{pid}-1.json"
+    entry.write_text(json.dumps({"pid": pid}))
+    return entry
+
+
+def test_the_release_that_holds_main_goes_before_merges_waiting_for_its_hold(world):  # noqa: F811
+    """A merge that waits for the release hold keeps its place; the release must not queue behind it, or both wait forever."""
+    entry = _entry_ahead_of(SLUG, os.getppid())
+    merge_lock.set_release_hold(SLUG, "6.2.0", 30, 0.01)
+    order: list[str] = []
+    gate = threading.Event()
+    gate.set()
+    _waiter("release", order, gate).join(10)
+    assert order == ["release"]
+    assert entry.exists()       # the waiting merge still has its place
+    assert release_hold.release(SLUG)
+
+
+def test_a_merge_waits_its_turn_when_another_process_holds_main(world, monkeypatch):  # noqa: F811
+    """Only the release itself skips the queue: the hold of another process gives nobody else a place."""
+    entry = _entry_ahead_of(SLUG, os.getppid())
+    monkeypatch.setattr(release_hold, "read", lambda slug: release_hold.Hold(slug, "6.2.0", "2026-12-27T10:00:00", os.getppid()))
+    order: list[str] = []
+    gate = threading.Event()
+    gate.set()
+    t = _waiter("merge", order, gate)
+    t.join(0.3)
+    assert t.is_alive() and order == []
+    monkeypatch.undo()
+    entry.unlink()
+    t.join(10)
+    assert order == ["merge"]

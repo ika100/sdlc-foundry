@@ -32,7 +32,7 @@ Step 1: cheaper coordinator
 - **AC-100.2** Given `cplat headless --model <model>`, when the run starts, then the coordinator runs on that model, and `opus` is accepted.
 - **AC-100.3** Given a project setting and a user setting for the coordinator model and no flag, when a run starts, then the project setting wins over the user setting; given the `--model` flag, it wins over both.
 - **AC-100.4** Given a project setting with a per-workflow map (for example `build: opus`), when that workflow runs headless without a flag, then its coordinator runs on the mapped model while other workflows use the general setting or the default.
-- **AC-100.5** Given a model name other than `sonnet`, `opus` or `haiku` in the flag or a setting, when the run is requested, then it is refused before anything starts, with a message naming these three values.
+- ~~**AC-100.5**~~ superseded by AC-281.7 on 2026-12-27: Given a model name other than `sonnet`, `opus` or `haiku` in the flag or a setting, when the run is requested, then it is refused before anything starts, with a message naming these three values.
 - **AC-100.6** Given any coordinator model, when the architect, reviewer or product-manager agent runs, then it uses its own configured model, unchanged.
 
 Step 2: fewer coordinator turns
@@ -88,3 +88,4 @@ Baselines (platform 4.5.0, installed svc 3.4.0, sample `ika100/todo-api`, prices
 - 2026-10-25 approved
 - 2026-10-25 building
 - 2026-10-25 done
+- 2026-12-27 AC-100.5 superseded by AC-281.7 (a full `claude-` model ID is accepted, for pinning)
