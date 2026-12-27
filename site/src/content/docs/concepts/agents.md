@@ -30,4 +30,4 @@ Runs are also bounded:
 
 Details: [Unattended delivery](/sdlc-foundry/guides/unattended-delivery/).
 
-Rules every agent follows: use `devbox run <recipe>` and never call tools directly; ask before pushes, pull requests, repository creation and anything that touches a [cluster](/sdlc-foundry/reference/glossary/#cluster); stop and offer `/issue:report` when a platform template or script misbehaves. The full model, including phases and context hand-offs, is in [the agent model](/sdlc-foundry/guides/agents/).
+Every agent uses `devbox run <recipe>` and never calls tools directly. It pushes only feature branches, never to `main`. It asks before anything your command or an approved spec does not cover, above all what touches a [cluster](/sdlc-foundry/reference/glossary/#cluster). It stops and offers `/issue:report` when a platform template or script misbehaves. The full model, including phases and context hand-offs, is in [the agent model](/sdlc-foundry/guides/agents/).
