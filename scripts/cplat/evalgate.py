@@ -233,7 +233,7 @@ def gate(repo: Path, base: str | None = None, workflows: tuple[str, ...] | None 
 def check(repo: Path, base: str | None = None, workflows: tuple[str, ...] | None = None,
           records: Callable[[int], list[dict]] = _records) -> tuple[list[str], list[str]]:
     """(the changed prompt and UX-step files, the failures)."""
-    g = gate(repo, base, workflows, records)
+    g = gate(repo, base, workflows, records=records)
     return g.changed, g.failures
 
 

@@ -45,6 +45,7 @@ tasks:
     covers: [AC-281.5]
     parallel_safe: true
     depends_on: [t2]
+    done: true
 ---
 
 # Plan — 281 A new model is a release: the eval gate runs on it
