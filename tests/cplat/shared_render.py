@@ -8,8 +8,14 @@ import io
 import os
 import shlex
 import shutil
+import tempfile
 from pathlib import Path
 from typing import Callable
+
+try:
+    import fcntl
+except ImportError:   # pragma: no cover - Windows
+    fcntl = None
 
 import depstrace
 
@@ -34,6 +40,20 @@ def _git_quiet():
         os.environ.update(saved)
 
 
+@contextlib.contextmanager
+def _machine_lock():
+    """#1669: serialise renders across test processes on one machine (concurrent `uv tool run --from copier` race in uv's shared cache)."""
+    path = Path(tempfile.gettempdir()) / "sdlc-foundry-shared-render.lock"
+    with open(path, "a") as handle:
+        if fcntl is not None:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if fcntl is not None:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+
+
 class RenderFailed(Exception):
     """A shared render failed; every test that needs it errors with the same message."""
 
@@ -55,12 +75,22 @@ class SharedRenders:
         self.builds[key] = 1
         out = io.StringIO()
         try:
-            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), _git_quiet():
-                source = Path(build(workdir))
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), _git_quiet(), _machine_lock():
+                try:
+                    source = Path(build(workdir))
+                except (Exception, SystemExit):   # one retry: a concurrent uv/copier run can fail once while it warms the shared cache
+                    shutil.rmtree(workdir, ignore_errors=True)
+                    workdir.mkdir(parents=True)
+                    source = Path(build(workdir))
             if not source.is_dir():
                 raise NotADirectoryError(f"build returned {str(source)!r}, which is not a directory")
         except (Exception, SystemExit) as err:
             message = f"shared render {key!r} failed: {type(err).__name__}: {err}"
+            for stream in (getattr(err, "stderr", None), getattr(err, "stdout", None)):   # CalledProcessError hides the child's output
+                if isinstance(stream, bytes):
+                    stream = stream.decode(errors="replace")
+                if stream:
+                    out.write("\n" + stream)
             tail = "\n".join(out.getvalue().splitlines()[-TAIL_LINES:])
             self._failures[key] = message + ("\n" + tail if tail else "")
             return
