@@ -51,6 +51,7 @@ The cause classes. A review names exactly one of: `platform-defect` (a platform 
 - **A6** A journey breaches the guard on wall-clock minutes above 90, estimated cost above USD 14 or more than 0 recorded platform defects, as in docs/PERFORMANCE.md (other option: working minutes instead of wall clock; affects AC-287.1).
 - **A7** A cause class needs at least 3 runs in the week before a proposal may be based on it (other option: 2 runs in each of two weeks; affects AC-287.8).
 - **A8** The public issue lists run ids per class, as AC-090.11 already allows run ids (other option: counts only; affects AC-287.7).
+- **A9** At most 20 reviews per ISO week, each at most 10 minutes on `haiku`; selected runs beyond the cap stay pending (decided by you 2026-12-27; affects AC-287.1, AC-287.2).
 
 ## Notes for the architect
 
@@ -59,9 +60,9 @@ The cause classes. A review names exactly one of: `platform-defect` (a platform 
 
 ## Open questions
 
-- Cost limit: is at most 20 reviews per ISO week, each limited to 10 minutes on `haiku`, the right cap for the paid reviewer sessions? (suggested: yes, 20 per week; affects AC-287.1, AC-287.2)
 
 ## Changelog
 
 - 2026-12-27 created
 - 2026-12-27 priority P1 proposed: P1: normal bug or feature
+- 2026-12-27 open question answered: weekly cap of 20 reviews (10 min each on haiku), now A9
