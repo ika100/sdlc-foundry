@@ -59,6 +59,7 @@ tasks:
     covers: [AC-269.7, AC-269.8, AC-269.9]
     parallel_safe: true
     depends_on: [t4, t6]
+    done: true
   - id: t9
     title: Build and ship prompts, register, spec 239 note, docs, version and changelog
     files: [plugins/component/references/build-test-approval.md, plugins/component/commands/build.md, plugins/component/references/build-pr.md, plugins/component/commands/ship.md, docs/rules/plugins/component/references/build-test-approval.yml, docs/rules/plugins/component/commands/build.yml, docs/rules/plugins/component/references/build-pr.yml, docs/rules/plugins/component/commands/ship.yml, docs/rules/register.yml, docs/specs/239-unattended-runs-record-a-deferred/spec.md, docs/unattended-delivery.md, .claude-plugin/marketplace.json, plugins/component/.claude-plugin/plugin.json, docs/changelog.d/269-spec-corrections.added.md]

@@ -287,7 +287,7 @@ def _setup(repo: Path, show: bool, as_json: bool, tokens: str | None) -> int:
     return 0
 
 
-def _answer(repo: Path, item: str, text: str, question: int | None) -> int:
+def _answer(repo: Path, item: str, text: str, question: str | None) -> int:
     dispatch_policy.load(repo)
     slug = ds.slug_of(repo)
     found = dispatch_items.resolve(repo, slug, item)
@@ -518,7 +518,7 @@ def build_parser() -> argparse.ArgumentParser:
     a = verb("answer", "answer the stop of an item")
     a.add_argument("item")
     a.add_argument("--answer", required=True, metavar="TEXT")
-    a.add_argument("--question", type=int, metavar="K", help="question K (1-based) of the stop")
+    a.add_argument("--question", metavar="K|C<n>", help="question K (1-based) of the stop, or the key C<n> of a spec correction")
     verb("plan", "what the next cycle would do", json_flag=True)
     verb("status", "slots, queue, held items and tokens", json_flag=True)
     verb("inbox", "what needs you in this repo", json_flag=True)
