@@ -6,6 +6,38 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [6.2.0] - 2026-12-27
+
+### Added
+
+**Generated service repos get a docs step in `/component:build` (spec 261).** After verification, a spec that adds or changes an endpoint, flag, configuration key or something a user sees (`docs: needed`, or detected by `cplat spec docs`) gets a Sonnet `docs-writer` that fills the `docs:features` and `docs:usage` blocks of the README and writes `docs/api.md`; `cplat component build docs` checks that nothing else changed, and the reviewer records a `## Docs` section in `verification.md`. Every service shape and the website carry a `docs-writer` agent, system repos get a README block listing their components and environments, and `docs_step` appears in the benchmark and journey records ([ADR-174](adr/174-readme-docs-blocks-written-by-a-conditional-step.md)). Update the plugins (`/plugin marketplace update`).
+
+**A build no longer stops for a wrong frozen test or a criterion change that follows another spec (spec 269).** When an independent reviewer judges a frozen test wrong, the tester corrects it (`cplat spec test-diff --correct`), a criterion change of another approved spec is recorded (`cplat spec corrections add`), and the build goes on; the person approves every item once before the merge (`cplat component ship land` waits, `cplat dispatch answer --question C<n>` or `cplat spec corrections approve|reject`). A rejected item is rebuilt once. A change to the criteria of the spec being built still stops the build at once. Update the plugins (`/plugin marketplace update`).
+
+### Changed
+
+**A failed template render in the tests now shows the error output of the render (#1669).** The message named only the failed command before, so the cause of a render that fails under load could not be seen.
+
+### Fixed
+
+**The `pr-title` check no longer fails grouped Dependabot PRs (#1576).** In every template's CI, a PR opened by `dependabot[bot]` still needs a Conventional Commits type, but its subject may run past 72 characters, which grouped update titles do.
+Caused by: none
+
+**Merges that wait for the merge lock get it first come, first served (#1740).** Each waiting merge takes a place in a queue and the lock goes to the oldest live entry, so a ready pull request is no longer overtaken again and again. Entries of gone processes are dropped, the fast lane works as before, a release that holds `main` goes before the merges that wait for it, and the `waiting for the merge lock` line names the place.
+Caused by: none
+
+**A release no longer waits behind merges that wait for the release (#1740).** The release that holds `main` takes the merge lock first; other merges keep first come, first served.
+Caused by: #1748
+
+**A missing cluster operator is really requested, and every command says what it did (#1745, #1744).** When a pull request for the system's operators was already open in the cluster repo, `cplat resource backup` and the other system commands reused it unchanged and still printed "opened", so a prod backup schedule could be merged without the operators that run it. The open pull request now takes in main and gets the operators it lacks, the line says "opened", "added to" or "already in", and a pull request that cannot be changed is named with the step by hand. `cplat system ship entry apply` now shows these lines and the step to merge the cluster pull request first; it dropped them before.
+Caused by: #1522
+
+**`cplat system wait` no longer turns RED while the platform's pull-secret job is still due (#1746).** A refused image pull of a pod without `imagePullSecrets` now gets 150 s, not 60 s, so the once-a-minute job can attach the secret and recreate the pod first. A missing tag is still RED after 60 s.
+Caused by: none
+
+**The red check finds the baseline of an amended spec when answers to stops follow its `done` line (#1747).** The baseline is now the newest commit whose Changelog has the last `done` bullet with no `amended` bullet after it, so answer bullets between the two no longer make the check fail with "no commit ... ends its Changelog".
+Caused by: unknown
+
 ## [6.1.0] - 2026-12-27
 
 ### Added
