@@ -1,7 +1,7 @@
 ---
 spec_id: 266-a-pr-that-conflicts-with-main-goes-back
 title: A PR that conflicts with main goes back to re-plan
-status: approved
+status: building
 priority: P1
 shape: platform
 explored: true
@@ -95,3 +95,4 @@ None.
 - 2026-12-23 draft: amend: a land re-plan settles or assigns files that no task lists (#1662)
 - 2026-12-23 amended: files that no task lists are settled in code or assigned by the architect (new AC-266.8 to AC-266.10, AC-266.2 and A9 changed; #1662), by the person's decision
 - 2026-12-23 approved; the old plan is plan.v1.md
+- 2026-12-27 building
