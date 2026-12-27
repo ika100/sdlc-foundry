@@ -1,7 +1,7 @@
 ---
 spec_id: 283-events-and-status-show-state-changes-and
 title: Events and status show state changes and progress
-status: draft
+status: approved
 priority: P1
 shape: platform
 explored: true
@@ -87,3 +87,4 @@ None.
 
 - 2026-12-27 created
 - 2026-12-27 priority P1 proposed: P1: normal bug or feature
+- 2026-12-27 approved
