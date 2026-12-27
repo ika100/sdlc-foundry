@@ -232,8 +232,13 @@ jobs:
       - name: Validate PR title
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           pattern='^(feat|fix|docs|style|refactor|perf|test|chore|ci|build|revert)(\(.+\))?!?: .{1,72}$'
+          # Grouped Dependabot titles run past 72 characters (#1576): keep the type, lift the length.
+          if [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
+            pattern='^(feat|fix|docs|style|refactor|perf|test|chore|ci|build|revert)(\(.+\))?!?: .+$'
+          fi
           if ! echo "$PR_TITLE" | grep -qE "$pattern"; then
             echo "ERROR: PR title does not follow Conventional Commits."
             echo "  Got:     $PR_TITLE"
@@ -727,7 +732,12 @@ jobs:
         env:
           GH_TOKEN: ${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.GITOPS_TOKEN }}
           SERVICE: ${{ github.event.repository.name }}
+          PIN_DEV: ${{ vars.PIN_DEV }}
         run: |
+          if [ "$PIN_DEV" = "off" ]; then
+            echo "::notice::PIN_DEV is off: dev is not pinned automatically. Unset the repo variable PIN_DEV (gh variable delete PIN_DEV) to turn it on again"
+            exit 0
+          fi
           if [ ! -f .platform-app.yml ]; then
             echo "::notice::no .platform-app.yml: dev is not pinned automatically (link the repo to its system repo with /shared:new-service --app, spec 062)"
             exit 0
@@ -818,7 +828,12 @@ jobs:
         env:
           GH_TOKEN: ${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.GITOPS_TOKEN }}
           SERVICE: ${{ github.event.repository.name }}
+          PIN_DEV: ${{ vars.PIN_DEV }}
         run: |
+          if [ "$PIN_DEV" = "off" ]; then
+            echo "::notice::PIN_DEV is off: dev is not pinned automatically. Unset the repo variable PIN_DEV (gh variable delete PIN_DEV) to turn it on again"
+            exit 0
+          fi
           if [ ! -f .platform-app.yml ]; then
             echo "::notice::no .platform-app.yml: dev is not pinned automatically (link the repo to its system repo with /shared:new-service --app, spec 062)"
             exit 0

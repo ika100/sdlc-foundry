@@ -27,6 +27,7 @@ import json
 import os
 import re
 import time
+from time import time_ns      # the queue order uses the real clock, which tests do not replace
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -125,16 +126,69 @@ def _drop_claim(slug: str) -> None:
         claim_path(slug).unlink(missing_ok=True)
 
 
+def queue_dir(slug: str) -> Path:
+    return dispatch_state.merge_lock_path(slug).with_name(f"{dispatch_state.slug_dir(slug)}.merge-queue")
+
+
+_ticket_n = 0
+
+
+def _enter_queue(slug: str) -> Path:
+    """Take a place at the end of the queue for the merge lock (#1740): one file per merge, named by arrival time."""
+    global _ticket_n
+    _ticket_n += 1
+    qd = queue_dir(slug)
+    qd.mkdir(parents=True, exist_ok=True)
+    ticket = qd / f"{time_ns():020d}-{os.getpid()}-{_ticket_n}.json"
+    ticket.write_text(json.dumps({"pid": os.getpid()}))
+    return ticket
+
+
+def _leave_queue(ticket: Path | None) -> None:
+    if ticket is not None:
+        ticket.unlink(missing_ok=True)
+
+
+def _place(slug: str, ticket: Path) -> tuple[int, int]:
+    """(0-based place of `ticket` among the live entries, number of live entries); entries of dead processes are dropped."""
+    live: list[str] = []
+    for entry in sorted(queue_dir(slug).glob("*.json")):
+        try:
+            pid = json.loads(entry.read_text()).get("pid")
+        except (OSError, ValueError, AttributeError):
+            pid = None
+        if entry == ticket or (isinstance(pid, int) and release_hold.alive(pid)):
+            live.append(entry.name)
+        else:
+            entry.unlink(missing_ok=True)
+    return (live.index(ticket.name) if ticket.name in live else len(live)), len(live)
+
+
 def _pr_url(slug: str, who: str) -> str:
     m = re.match(r"pr (\d+)", who)
     return f"{core.web_url(slug)}/pull/{m.group(1)}" if m else who
 
 
 def _acquire(lock, slug: str, timeout: float, interval: float, stats: LandStats,
-             fast_lane: Callable[[], bool] | None, who: str) -> None:
+             fast_lane: Callable[[], bool] | None, who: str, ticket: Path | None = None) -> None:
+    """Take the flock of `lock`, in the order of the queue (#1740): the oldest live ticket goes first. A re-acquire passes the
+    ticket its merge already has, so it keeps its place."""
+    own = ticket is None
+    if ticket is None:
+        ticket = _enter_queue(slug)
+    try:
+        _acquire_in_order(lock, slug, timeout, interval, stats, fast_lane, who, ticket)
+    finally:
+        if own:
+            _leave_queue(ticket)
+
+
+def _acquire_in_order(lock, slug: str, timeout: float, interval: float, stats: LandStats,
+                      fast_lane: Callable[[], bool] | None, who: str, ticket: Path) -> None:
     """Take the flock of `lock`. A holder's process that is alive, or a live claim of another process, is a queue; a release
     hold of another process is waited for outside the lock (spec 198) and drops this process's own claim; a land outside the
-    e2e scope (`fast_lane()`, asked once, only when a live claim is seen) merges while the claimant waits on its checks."""
+    e2e scope (`fast_lane()`, asked once, only when a live claim is seen) merges while the claimant waits on its checks,
+    whatever its place in the queue."""
     begin = queued = said = time.monotonic()
     claim_said: float | None = None
     asked: list[bool] = []
@@ -158,6 +212,18 @@ def _acquire(lock, slug: str, timeout: float, interval: float, stats: LandStats,
             waited = time.monotonic() - mark
             stats.lock_wait_s += waited
             stats.lock_wait_catch_up_s += waited if checks else 0.0
+            continue
+        place, total = _place(slug, ticket)
+        if place > 0 and _live_claim(slug) is None:     # with a live claim the claim logic below decides (queue or fast lane)
+            fcntl.flock(lock, fcntl.LOCK_UN)    # not this merge's turn: the oldest live entry goes first
+            begin = time.monotonic()
+            if time.monotonic() - queued > QUEUE_LIMIT:
+                raise Busy(slug, _holder(slug).get("who") or "another merge", _holder(slug).get("since") or "an unknown time")
+            if time.monotonic() - said >= WAIT_LINE_EVERY:
+                said = time.monotonic()
+                ship.say(f"waiting for the merge lock of {slug}: place {place + 1} of {total} in the queue")
+            sleep(interval)
+            stats.lock_wait_s += time.monotonic() - mark
             continue
         hold = release_hold.foreign(slug)       # inside the lock, so no merge starts between the check and the merge
         if hold is not None:
@@ -197,8 +263,8 @@ class Hold:
     """The lock as a land holds it (spec 220): `waiting` gives the flock up for a catch-up wait under a claim, so that a land
     outside the e2e scope can merge meanwhile, and takes it back."""
 
-    def __init__(self, slug: str, who: str, lock, timeout: float, interval: float, stats: LandStats):
-        self.slug, self.who, self.stats = slug, who, stats
+    def __init__(self, slug: str, who: str, lock, timeout: float, interval: float, stats: LandStats, ticket: Path | None = None):
+        self.slug, self.who, self.stats, self.ticket = slug, who, stats, ticket
         self.locked = False
         self._lock, self._timeout, self._interval = lock, timeout, interval
         self._since = dispatch_state.now().strftime("%H:%M:%S")
@@ -230,7 +296,7 @@ class Hold:
         self.locked = False
         try:
             yield
-            _acquire(self._lock, self.slug, self._timeout, self._interval, self.stats, None, self.who)
+            _acquire(self._lock, self.slug, self._timeout, self._interval, self.stats, None, self.who, self.ticket)
         except BaseException:
             _drop_claim(self.slug)
             raise
@@ -250,9 +316,16 @@ def held(slug: str, who: str, timeout: float, interval: float = 5, *,
     path, info = dispatch_state.merge_lock_path(slug), dispatch_state.merge_info_path(slug)
     path.parent.mkdir(parents=True, exist_ok=True)
     stats = stats if stats is not None else LandStats()    # a caller's own, so its fast-lane predicate can fill `scope`
-    with open(path, "a") as lock:
-        _acquire(lock, slug, timeout, interval, stats, fast_lane, who)
-        hold = Hold(slug, who, lock, timeout, interval, stats)
+    ticket = _enter_queue(slug)      # first come, first served (#1740); kept until this merge ends, also over re-acquires
+    lock = open(path, "a")
+    try:
+        _acquire(lock, slug, timeout, interval, stats, fast_lane, who, ticket)
+    except BaseException:
+        _leave_queue(ticket)
+        lock.close()
+        raise
+    with lock:
+        hold = Hold(slug, who, lock, timeout, interval, stats, ticket)
         hold.locked = True
 
         @contextlib.contextmanager
@@ -265,10 +338,13 @@ def held(slug: str, who: str, timeout: float, interval: float = 5, *,
             info.unlink(missing_ok=True)
             fcntl.flock(lock, fcntl.LOCK_UN)
             hold.locked = False
+            _leave_queue(hold.ticket)       # others may merge during the pause; this merge queues again at the end
+            hold.ticket = None
             try:
                 yield
             finally:
-                _acquire(lock, slug, timeout, interval, stats, None, who)
+                hold.ticket = _enter_queue(slug)
+                _acquire(lock, slug, timeout, interval, stats, None, who, hold.ticket)
                 hold.locked = True
                 hold._write_info(hold.current)
 
@@ -279,6 +355,7 @@ def held(slug: str, who: str, timeout: float, interval: float = 5, *,
         finally:
             core.RATE_WAIT_HOOKS.remove(paused)
             _drop_claim(slug)
+            _leave_queue(hold.ticket)
             if hold.locked:
                 info.unlink(missing_ok=True)
                 fcntl.flock(lock, fcntl.LOCK_UN)

@@ -670,5 +670,7 @@ def test_library_and_gitops_app_workflows_are_unchanged_ac_255_11(template):  # 
     path = wf_path(template)
     if not path.is_file():
         pytest.skip("no ci.yml")
-    assert path.read_text() == base_text(f"templates/{template}/.github/workflows/ci.yml")      # byte for byte what it was
+    names = set(yaml.safe_load(path.read_text())["jobs"])       # later changes are fine (#1576): only this spec's image steps stay out
+    assert not names & {"reuse", "publish-reused", "image-record"}
+    assert not re.search(r"image-reuse|needs\.reuse|imagetools|PUSH_DIGEST", path.read_text())
     assert not (TEMPLATES / template / "scripts" / "image-reuse.sh").exists()
