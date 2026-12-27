@@ -1,7 +1,7 @@
 ---
 spec_id: 269-mid-build-test-and-criterion-changes-are
 title: Mid-build test and criterion changes are approved once
-status: building
+status: done
 priority: P1
 shape: platform
 tracks: [1596, 1595, 1567]
@@ -102,3 +102,4 @@ None.
 - 2026-12-26 answer to the stop of spec-269.3 approved by the user: "Approved by the person on 2026-12-26 and done: the two defective tests are repaired and committed on the branch (support_269.main_moves keeps an uncommitted test change; test_269_settle.py fills APPROVED_LINE with replace). The approval for tests/cplat/test_269_settle.py is recorded with cplat spec test-diff --approve. test_269_correct.py is unchanged. Both files pass. Mark t7 done and go on with t8 and t9."
 - 2026-12-27 done
 - 2026-12-27 back to building: re-plan after a land conflict (spec 266)
+- 2026-12-27 done
