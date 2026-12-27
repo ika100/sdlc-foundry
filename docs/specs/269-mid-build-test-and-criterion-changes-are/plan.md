@@ -52,7 +52,6 @@ tasks:
     covers: [AC-269.1, AC-269.2, AC-269.3, AC-269.4, AC-269.5, AC-269.6, AC-269.8, AC-269.9, AC-269.11]
     parallel_safe: true
     depends_on: [t1, t2, t4, t5]
-    done: true
   - id: t8
     title: dispatch answer settles keyed correction questions; system ship never resumes them
     files: [scripts/cplat/dispatch.py, scripts/cplat/dispatch_answer.py, scripts/cplat/appship_sched.py, tests/cplat/test_dispatch_answer_corrections.py]
