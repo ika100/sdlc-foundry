@@ -42,7 +42,7 @@ A `cplat` wait that the owner started in the run's checkout blocks the stop with
 
 ### What a run no longer asks
 
-A frozen test or a criterion of another spec that must change no longer stops the build (spec 269). When an independent review says a test is wrong, the tester corrects it with `cplat spec test-diff --correct <file> --kind <design|existing|main-moved>`; a changed criterion of another approved spec is recorded with `cplat spec corrections add <spec> --follows <spec|PR>`. The build goes on. A change to the criteria of the spec being built still stops at once. A path renamed on main needs no approval.
+A frozen test or a criterion of another spec that must change no longer stops the build. When an independent review says a test is wrong, the tester corrects it with `cplat spec test-diff --correct <file> --kind <design|existing|main-moved>`; a changed criterion of another approved spec is recorded with `cplat spec corrections add <spec> --follows <spec|PR>`. The build goes on. A change to the criteria of the spec being built still stops at once. A path renamed on main needs no approval.
 
 The person approves every recorded item once, before the merge: `cplat component ship land` prints `waiting for the person:` and the unit ends escalated with one question per item (`C<n>`). Answer with `cplat dispatch answer <item> --question C<n> --answer approve` (or `reject: <reason>`), or run `cplat spec corrections approve|reject <spec> C<n>`. A rejected item's file goes back to its frozen content and its task is built once more with your reason. An unattended session cannot approve.
 
@@ -177,3 +177,7 @@ To stop starting each run yourself, let `cplat dispatch` do it. It starts a fix 
 ## Safety on the free plan
 
 `main` cannot be protected on GitHub Free for private repos, so a human with write access can still push to it. Unattended runs cannot: the allowlist refuses `git push origin main`. Every automated merge (feature PRs through `cplat component ship land`, pin PRs through `pin-dev`) happens only after its checks passed. A merge happens without a human review of the PR. The approved spec, the acceptance tests written before the code, and the reviewer's `verification.md` (required for `done`) are the review. Use `/component:ship <NNN> --no-merge` to read the PR yourself first.
+
+## Background
+
+The recorded corrections that wait for one approval were specified in spec 269.
