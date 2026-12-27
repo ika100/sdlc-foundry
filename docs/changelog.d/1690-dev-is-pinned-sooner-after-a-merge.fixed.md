@@ -1,2 +1,0 @@
-**Dev is pinned sooner after a merge that reuses the pull request's image (#1690).** `main` recognised the tested image at once, but published it and asked for the dev pin in a chain of four jobs, which took 76 to 128 seconds instead of the promised 60. Now one job, `publish-reused`, does both right after the check, without waiting for the gate jobs that only repeat the pull request's result. A run without reuse is unchanged. **Action:** run `/platform:update` in each service and website repo.
-Caused by: #1568

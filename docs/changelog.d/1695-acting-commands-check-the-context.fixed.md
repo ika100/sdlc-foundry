@@ -1,2 +1,0 @@
-**`cplat resource restore|backup|query` and `system restore` refuse a kube context that runs another system (#1695).** Without `--context` they took the current context unchecked, so a context another session had switched to another system's cluster was found out only after the first read. They now check that the context runs the system (its Argo CD application `<system>-root`), and refuse, naming it, when it does not.
-Caused by: unknown
