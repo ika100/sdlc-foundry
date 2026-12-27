@@ -574,7 +574,7 @@ def _file_platform_failure(repo: Path, st: dict, reason: str, command: str | Non
 
 def escalate(repo: Path, reason: str, cause: str | None = None, *, command: str | None = None, evidence: str = "",
              report: list[str] | None = None, stage: str | None = None, summary: str | None = None,
-             questions: list[str] | None = None) -> dict:
+             questions: list[str] | None = None, keys: list[str] | None = None) -> dict:
     st = require_state(repo)
     report = report if report is not None else []
     if (prev := st.get("resumed_from")) and reason.strip() == str(prev.get("reason") or "").strip() and \
@@ -599,6 +599,8 @@ def escalate(repo: Path, reason: str, cause: str | None = None, *, command: str 
     if questions:
         st["questions"] = [{"text": q["text"], "suggested": (q["options"] or [None])[0], "options": q["options"]}
                            for q in map(specmod._question, questions)]
+        for q, key in zip(st["questions"], keys or []):     # spec 269: a keyed question is answered by `dispatch answer --question C<n>`
+            q["key"] = key
     else:
         st.pop("questions", None)
     if cause == "platform":
@@ -853,9 +855,11 @@ def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False) -> d
     import spec_approved
     changed = spec_approved.findings(repo, specmod.judged_specs(repo))     # #1512: never land changed approved criteria
     if changed:
-        raise PlatformError("the branch changed approved criteria without a new approval:\n  " + "\n  ".join(changed),
-                            hint="undo those edits as each line says; a criterion change needs `/component:spec --amend` "
-                                 "and the user's approval")
+        how = ("undo those edits as each line says; a criterion change that follows another spec is recorded with "
+               "cplat spec corrections add <spec> --follows <spec|PR> --reason '<why>'; a change of this spec's "
+               "own criteria needs /component:spec --amend and the user's approval")
+        raise PlatformError("the branch changed approved criteria without a new approval:\n  " + "\n  ".join(changed)
+                            + "\n" + how, hint=how)           # AC-269.6: the message carries it too, tests read the message
     missing = [t["id"] for t in gitops_tasks(repo, st) if not st.get("gitops", {}).get(t["id"], {}).get("pr")]
     if missing:
         raise PlatformError(f"gitops task(s) without a PR: {', '.join(missing)}",
@@ -867,6 +871,7 @@ def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False) -> d
     body = _summary(repo, st, title, body, body_file)
     body = _built_block(repo, st, body, body_file)
     body = _deferred_block(repo, st, body, body_file)
+    body = _corrections_block(repo, st, body, body_file)
     body = _codescan_block(st, body, body_file)
     run_ci(repo, {"PR_TITLE": title, "PR_BODY": body, "PR_LABELS": ",".join(labels)})
     run(["git", "push", "-q", "-u", "origin", branch], cwd=repo)
@@ -933,6 +938,21 @@ def _deferred_block(repo: Path, st: dict, body: str, body_file: Path) -> str:
             return new
     except Exception as e:  # noqa: BLE001
         say(f"note: the 'Deferred test approvals' block was not written: {e}")
+    return body
+
+
+def _corrections_block(repo: Path, st: dict, body: str, body_file: Path) -> str:
+    """Spec 269: the PR lists the spec changes awaiting approval and the paths renamed on main; a failure is a note."""
+    try:
+        import corrections_pr
+        section = corrections_pr.section(repo, st["spec"])
+        if section:
+            new = corrections_pr.apply(body, section)
+            if new != body:
+                body_file.write_text(new)
+            return new
+    except Exception as e:  # noqa: BLE001
+        say(f"note: the 'Spec changes awaiting approval' block was not written: {e}")
     return body
 
 
@@ -1876,6 +1896,14 @@ class BackToBuild(Exception):
         self.lines = lines
 
 
+class AwaitingPerson(Exception):
+    """`ship land` found spec corrections nobody approved yet (spec 269): the lines to print, exit code 5."""
+
+    def __init__(self, lines: list[str]):
+        super().__init__("\n".join(lines))
+        self.lines = lines
+
+
 class LandStopped(Exception):
     """`ship land` stopped after one land re-plan (spec 266); already escalated: `STOPPED: <reason>`, exit 1."""
 
@@ -1986,6 +2014,7 @@ def _land(repo: Path, st: dict, pr: str, timeout: float, interval: float, queue_
                 lines.append(why)
             return False, lines
         lines = [*regenerated, f"GREEN: all {len(cs)} check(s) passed on {pr}"]
+        _await_corrections(repo, st, lines)
         if not st.get("merge", True):
             st["phase"] = "done"
             st["deploy_lines"] = []
@@ -2004,7 +2033,26 @@ def _land(repo: Path, st: dict, pr: str, timeout: float, interval: float, queue_
         watch = CheckWatch(repo, pr, queue_timeout, st.get("run_id"))
 
 
-SETTLE = 300                 # seconds the dismissed code-scanning check gets to turn green before a new analysis is started
+def _await_corrections(repo: Path, st: dict, lines: list[str]) -> None:
+    """Spec 269 (AC-269.7): a pending spec correction is approved once by the person before anything merges, whatever
+    `gates.approve_specs` says. Unattended, the stop is escalated with one keyed question per item; attended, the items
+    and the answer commands are listed. `AwaitingPerson` carries the lines, exit 5."""
+    import corrections
+    import corrections_pr
+    items = corrections_pr.waiting(repo, st["spec"])
+    if not items:
+        return
+    attended = corrections.person_present()
+    out = [*lines, *corrections_pr.lines(st["spec"], items, attended)]
+    if not attended:
+        st["corrections"] = items
+        save_state(repo, st)
+        texts, keys = corrections_pr.questions(items)
+        escalate(repo, out[len(lines)], "decision", questions=texts, keys=keys)
+    raise AwaitingPerson(out)
+
+
+SETTLE = 300              # seconds the dismissed code-scanning check gets to turn green before a new analysis is started
 
 
 class Again(tuple):
@@ -3277,6 +3325,9 @@ def main(argv: list[str]) -> int:
         except LandStopped as e:
             print(f"STOPPED: {e.reason}")
             return 1
+        except AwaitingPerson as e:
+            print("\n".join(e.lines))
+            return 5
         print("\n".join(lines))
         return 0 if ok else 1
     if ns.cmd == "deploy":

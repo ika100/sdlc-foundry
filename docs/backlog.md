@@ -17,7 +17,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
 | [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | approved | 10 |  |
 | [266-a-pr-that-conflicts-with-main-goes-back](specs/266-a-pr-that-conflicts-with-main-goes-back/spec.md) — A PR that conflicts with main goes back to re-plan | P1 | approved | 10 |  |
-| [269-mid-build-test-and-criterion-changes-are](specs/269-mid-build-test-and-criterion-changes-are/spec.md) — Mid-build test and criterion changes are approved once | P1 | approved | 11 | #1596, #1595, #1567 |
 | [270-ship-units-run-in-parallel-slots](specs/270-ship-units-run-in-parallel-slots/spec.md) — Ship units run in parallel slots | P1 | approved | 12 |  |
 | [271-the-dispatcher-raises-idle-slow-and](specs/271-the-dispatcher-raises-idle-slow-and/spec.md) — The dispatcher raises idle, slow and unanswered needs | P1 | approved | 9 |  |
 | [272-the-dispatcher-status-shows-slots-queue](specs/272-the-dispatcher-status-shows-slots-queue/spec.md) — The dispatcher status shows slots, queue order and why | P1 | approved | 11 |  |
@@ -221,7 +220,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [227-cluster-extras-hand-written-argo-cd](specs/227-cluster-extras-hand-written-argo-cd/spec.md) — Cluster extras (hand-written Argo CD applications) in a cluster repo | P1 | done | 8 |  |
 | [228-external-components-set-namespace-and](specs/228-external-components-set-namespace-and/spec.md) — External components set namespace and CRDs per environment | P1 | done | 9 |  |
 | [229-security-audit-checks-only-the-exported](specs/229-security-audit-checks-only-the-exported/spec.md) — Security audit checks only the exported lock file | P1 | done | 4 | #1046 |
-| [230-pre-freeze-acceptance-test-check-test](specs/230-pre-freeze-acceptance-test-check-test/spec.md) — Pre-freeze acceptance-test check; test-diff approves added tests | P1 | done | 6 | #1046 |
+| [230-pre-freeze-acceptance-test-check-test](specs/230-pre-freeze-acceptance-test-check-test/spec.md) — Pre-freeze acceptance-test check; test-diff approves added tests | P1 | done | 7 | #1046 |
 | [231-contract-checks-accept-framework-native](specs/231-contract-checks-accept-framework-native/spec.md) — Contract checks accept framework-native 422 shape | P1 | done | 8 | #1046 |
 | [232-accepted-vulnerabilities-at-release](specs/232-accepted-vulnerabilities-at-release/spec.md) — Accepted vulnerabilities at release | P1 | done | 8 | #1224 |
 | [233-cluster-operators-provided-outside-the](specs/233-cluster-operators-provided-outside-the/spec.md) — Cluster operators provided outside the cluster repo | P1 | done | 8 |  |
@@ -257,6 +256,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [265-remote-slots-claim-and-report-dispatcher](specs/265-remote-slots-claim-and-report-dispatcher/spec.md) — Remote slots claim and report dispatcher units | P1 | done | 13 |  |
 | [267-a-build-acts-on-mutation-survivors](specs/267-a-build-acts-on-mutation-survivors/spec.md) — The mutation check runs on platform code too | P1 | done | 3 |  |
 | [268-a-targeted-test-run-seeds-the-wheel](specs/268-a-targeted-test-run-seeds-the-wheel/spec.md) — A targeted test run seeds the wheel cache only when needed | P1 | done | 7 |  |
+| [269-mid-build-test-and-criterion-changes-are](specs/269-mid-build-test-and-criterion-changes-are/spec.md) — Mid-build test and criterion changes are approved once | P1 | done | 11 | #1596, #1595, #1567 |
 | [273-the-local-web-console-is-removed](specs/273-the-local-web-console-is-removed/spec.md) — The local web console is removed | P1 | done | 9 | #1556 |
 | [274-the-4-x-commands-and-migration-are](specs/274-the-4-x-commands-and-migration-are/spec.md) — The 4.x commands and migration are removed | P1 | done | 9 |  |
 | [279-a-ship-accepts-an-existing-pull-request](specs/279-a-ship-accepts-an-existing-pull-request/spec.md) — A ship accepts an existing pull request for a gitops task | P1 | done | 7 | #1700, #1680 |

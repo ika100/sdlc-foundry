@@ -87,3 +87,4 @@ None.
 - 2026-12-09 building
 - 2026-12-09 answer to the stop of spec-239.1 approved by the user: "The machine is quiet now (load ~3); rerun the verification test-fast and go on. If tests really fail, fix them as usual."
 - 2026-12-10 done
+- 2026-12-27 AC-239.3's revert-and-escalate of a refused --defer is narrowed by AC-269.1: with an independent review verdict wrong the run records a correction instead; its refusal reasons and exit codes stay

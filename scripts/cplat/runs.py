@@ -740,6 +740,15 @@ def deferred_followup(run_id: str | None, file: str, status: str, reason: str, r
                                "run_id": run_id, "at": _iso(utcnow()), "file": file, "status": status, "reason": reason, "ref": ref}])
 
 
+def correction_followup(run_id: str | None, cid: str, status: str, reason: str) -> str | None:
+    """Buffer the follow-up line of a spec correction's status change (spec 269); the report folds it in. A correction made
+    outside a run has no run_id and no line. Never raises."""
+    if not run_id:
+        return None
+    return _buffer_followups([{"schema": SCHEMA, "followup": "spec-correction", "signature": f"correction:{cid}",
+                               "run_id": run_id, "at": _iso(utcnow()), "id": cid, "status": status, "reason": reason}])
+
+
 def code_scanning_followup(run_id: str | None, slug: str, number: int, at: str) -> str | None:
     """Buffer the follow-up line of an alert reopened after its run finished (spec 241); the report folds it in. Never raises."""
     if not run_id:

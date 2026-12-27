@@ -195,6 +195,14 @@ def merge(repo: Path, ref: str, task: str, branch: str, helpers: list[str]) -> i
 
 # ---------------- state ----------------
 
+def _rebuilds(repo: Path) -> list[dict]:
+    """Spec 269: the tasks a rejected correction reopened, from the ship state's `corrections_rebuild`."""
+    import ship
+    st = ship.load_state(repo) or {}
+    items = (st.get("corrections_rebuild") or {}).get("tasks") or []
+    return [{k: t.get(k) for k in ("task", "cid", "file", "reason")} for t in items if isinstance(t, dict)]
+
+
 def state(repo: Path, ref: str, as_json: bool) -> int:
     sp, tasks = _load(repo, ref)
     done = {t.get("id") for t in tasks if t.get("done")}
@@ -206,9 +214,10 @@ def state(repo: Path, ref: str, as_json: bool) -> int:
                             **({"kind": "land"} if e.get("kind") == "land" else {})} for t, e in pend.items()]   # build: as before
     builds = len([h for h in hist if h["kind"] == "build"])
     land = land_replan.current(repo)
+    rebuilds = _rebuilds(repo)
     if as_json:
         print(json.dumps({"spec": sp.id, "cap": replan.CAP, "count": builds, "replans": replans, "pending": pending,
-                          "land": land}, indent=2))
+                          "land": land, "rebuilds": rebuilds}, indent=2))
         return 0
     lines = [f"re-plans: {builds} of {replan.CAP}"]
     for r in replans:
@@ -220,6 +229,7 @@ def state(repo: Path, ref: str, as_json: bool) -> int:
         lines.append(f"pending: {p['task']} with {replan._who(p['with'])}: {', '.join(p['paths'])} (branch {branch})")
     if land and land.get("state"):
         lines.append(f"land re-plan: {land['state']} ({', '.join(land.get('paths') or [])})")
+    lines += [f"rebuild: {r['task']} ({r['cid']} rejected: {r['reason']})" for r in rebuilds]     # spec 269
     print("\n".join(lines))
     return 0
 

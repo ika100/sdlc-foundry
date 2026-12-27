@@ -186,6 +186,33 @@ def aggregate_deferred(kept: list[dict], followups: list[dict]) -> dict:
             "deferred_share": round(total / (total + refused), 3) if total + refused else None}
 
 
+def aggregate_corrections(kept: list[dict], followups: list[dict]) -> dict:
+    """Spec corrections by kind and status, and paths renamed on main (spec 269, AC-269.10)."""
+    newest = {(f.get("run_id"), f.get("signature")): f.get("status")
+              for f in sorted(followups, key=lambda f: str(f.get("at", ""))) if f.get("followup") == "spec-correction"}
+    kinds: Counter = Counter()
+    status: Counter = Counter()
+    renames: set[tuple] = set()
+    for r in kept:
+        for it in _list(r.get("spec_corrections")):
+            if not isinstance(it, dict):
+                continue
+            kinds[_text(it.get("kind"))] += 1
+            status[_text(newest.get((r.get("run_id"), f"correction:{it.get('id')}")) or it.get("status"))] += 1
+        for p in _list(r.get("paths_renamed_on_main")):
+            if isinstance(p, dict):
+                renames.add((r.get("run_id"), _text(p.get("file")), _text(p.get("old")), _text(p.get("new"))))
+    return {"total": sum(kinds.values()), "design": kinds["design"], "existing": kinds["existing"], "main_moved": kinds["main-moved"],
+            "follows": kinds["follows"], "approved": status["approved"], "rejected": status["rejected"], "pending": status["pending"],
+            "paths_renamed_on_main": len(renames)}
+
+
+def corrections_line(d: dict) -> str:
+    return (f"spec corrections: {d['total']} (design {d['design']}, existing {d['existing']}, main moved {d['main_moved']}; "
+            f"approved {d['approved']}, rejected {d['rejected']}, pending {d['pending']}; "
+            f"paths renamed on main {d['paths_renamed_on_main']})")
+
+
 def select(records: list[dict], *, since_days: int, repo: str | None, now: datetime.datetime) -> list[dict]:
     """Window, repo filter and run_id dedupe, shared by both reports."""
     cutoff = now - datetime.timedelta(days=since_days)
@@ -323,7 +350,7 @@ def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buf
     last_child = _last_children(selected, records)
 
     follow = {(f.get("run_id"), f.get("signature")): f for f in sorted(followups, key=lambda f: str(f.get("at", "")))
-              if f.get("followup") != "deferred-test-approval"}
+              if f.get("followup") not in ("deferred-test-approval", "spec-correction")}
     kinds: dict[str, Counter] = {}
     durations: dict[str, list[float]] = {}
     causes: Counter = Counter()
@@ -389,6 +416,7 @@ def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buf
     out["classified_spend_share"] = aggregate_classified_spend(kept)
     out["pr_wait_outcome"] = aggregate_pr_wait_outcome(kept)   # AC-238.8 appends the key last
     out["deferred_test_approvals"] = aggregate_deferred(kept, followups)
+    out["spec_corrections"] = aggregate_corrections(kept, followups)   # AC-269.10 appends the key after the deferred approvals
     validation = aggregate_validation(kept)
     if validation["rules"]:   # spec 103: only when a run recorded a validation section
         out["validation"] = validation
@@ -591,6 +619,8 @@ def render_text(agg: dict) -> str:
         lines.append(f"deferred test approvals: {d['total']} (assertions kept {d['assertions_kept']}, answer {d['answer']}; "
                      f"confirmed {d['confirmed']}, reverted {d['reverted']}, pending {d['pending']})")
         lines.append("deferred share of frozen-test changes: " + ("none" if d["deferred_share"] is None else f"{100 * d['deferred_share']:.1f} %"))
+    if "spec_corrections" in agg:
+        lines.append(corrections_line(agg["spec_corrections"]))
     validation = agg.get("validation") or {}
     if validation.get("rules"):
         lines.append("Validation checks per rule: " + "; ".join(
