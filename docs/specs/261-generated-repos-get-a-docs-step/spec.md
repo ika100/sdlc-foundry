@@ -1,7 +1,7 @@
 ---
 spec_id: 261-generated-repos-get-a-docs-step
 title: Generated repos get a docs step
-status: building
+status: done
 priority: P1
 shape: platform
 ---
@@ -167,3 +167,4 @@ The platform checkout /Users/eike/Dev/sdlc-foundry-dispatch-main is at 1413d944,
 - 2026-12-26 answer to the stop of spec-261.6 approved by the user: "Main is merged into the branch and t8 is done: the build benchmark records docs_step.ran true with 704186 tokens (16.8% of the run) and 49.0 s. The phase was lost because collecting the mutation check marked build:image first; that is fixed with a test. The merged prompts fit main's baseline (421552 of 425570 bytes), so no raise is needed, and the ui.md finding is gone with main. Go on with verification, naming both numbers for AC-261.12."
 - 2026-12-26 answer to the stop of spec-261.6 approved by the user: "Done as described in the answer to question 1: no baseline raise is needed and the ui.md finding is gone after merging main."
 - 2026-12-27 answer to the stop of spec-261.7 approved by the user: "Approved by the user on 2026-12-27 and done: tests/cplat/test_261_registry_prompts.py now checks that the prompts are within the baseline (no raise is needed) and looks for the full command 'cplat component build docs <id> --start' in the reference. The approval is recorded with cplat spec test-diff --approve. Go on with the verification."
+- 2026-12-27 done
