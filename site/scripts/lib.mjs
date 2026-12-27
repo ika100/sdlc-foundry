@@ -29,6 +29,7 @@ export function withFrontMatter(markdown, meta) {
   if (meta.label) lines.push(`  label: ${q(meta.label)}`);
   if (meta.order !== undefined) lines.push(`  order: ${meta.order}`);
   if (meta.editUrl === false) lines.push('editUrl: false');
+  else if (meta.editUrl) lines.push(`editUrl: ${q(meta.editUrl)}`);
   lines.push('---', '');
   return lines.join('\n') + markdown;
 }
@@ -301,4 +302,9 @@ export function keyPaths(lines) {
     add(path, bare ? '' : value ? `${m[1]}: ${value}` : `${m[1]}:`, comment);
   }
   return entries;
+}
+
+/** The latest released version: the first `## [x.y.z]` heading of the changelog, or null. */
+export function latestRelease(changelog) {
+  return changelog.match(/^## \[(\d+\.\d+\.\d+)\]/m)?.[1] ?? null;
 }
