@@ -575,6 +575,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--recall", action="store_true",
                     help="after the session run the full suite in the clone; a failing test fails the record (spec 107)")
     ns = ap.parse_args(argv)
+    if ns.model is not None:   # spec 281: refuse a bad model before any git call or clone
+        settings._check(ns.model, "--model")
     if ns.workflow == "fix-rounds" and (ns.arm or ns.compare_validation):
         raise PlatformError("benchmark fix-rounds always runs its own two passes (summaries on, then off)",
                             hint="drop --arm and --compare-validation")

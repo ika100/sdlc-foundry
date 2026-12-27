@@ -38,6 +38,7 @@ tasks:
     covers: [AC-281.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: The release stops on a model change and its PR names the models
     files: [scripts/cplat/platrelease.py, tests/cplat/test_platrelease_models_unit.py]
