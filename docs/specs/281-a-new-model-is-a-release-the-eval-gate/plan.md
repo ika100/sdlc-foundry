@@ -24,6 +24,7 @@ tasks:
     covers: [AC-281.2, AC-281.3, AC-281.4, AC-281.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: The weekly retro lists one model change event per family
     files: [scripts/cplat/retro_report.py, tests/cplat/test_retro_model_changes_unit.py]
