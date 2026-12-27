@@ -1,7 +1,7 @@
 ---
 spec_id: 281-a-new-model-is-a-release-the-eval-gate
 shape: platform
-spec_hash: 738c6eef14b9
+spec_hash: ee9ab7615da8
 summary: Runs record the model IDs from their transcripts; the eval gate fails on a model ID change per family since the last tag until quick-task and build passed on the new IDs; the release PR names the change, the weekly retro shows it as an event, and the coordinator can be pinned to a full model ID
 tasks:
   - id: t1
