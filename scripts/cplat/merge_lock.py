@@ -171,8 +171,8 @@ def _pr_url(slug: str, who: str) -> str:
 
 def _acquire(lock, slug: str, timeout: float, interval: float, stats: LandStats,
              fast_lane: Callable[[], bool] | None, who: str, ticket: Path | None = None) -> None:
-    """Take the flock of `lock`, in the order of the queue (#1740): the oldest live ticket goes first. A re-acquire passes the
-    ticket its merge already has, so it keeps its place."""
+    """Take the flock of `lock`, in the order of the queue (#1740): the oldest live ticket goes first, except that the release
+    which holds the repo (spec 198) never queues. A re-acquire passes the ticket its merge already has, so it keeps its place."""
     own = ticket is None
     if ticket is None:
         ticket = _enter_queue(slug)
@@ -214,7 +214,9 @@ def _acquire_in_order(lock, slug: str, timeout: float, interval: float, stats: L
             stats.lock_wait_catch_up_s += waited if checks else 0.0
             continue
         place, total = _place(slug, ticket)
-        if place > 0 and _live_claim(slug) is None:     # with a live claim the claim logic below decides (queue or fast lane)
+        # The release that holds main goes first: every merge ahead of it keeps its place while it waits for that very hold.
+        # With a live claim the claim logic below decides (queue or fast lane).
+        if place > 0 and not release_hold.mine(slug) and _live_claim(slug) is None:
             fcntl.flock(lock, fcntl.LOCK_UN)    # not this merge's turn: the oldest live entry goes first
             begin = time.monotonic()
             if time.monotonic() - queued > QUEUE_LIMIT:
