@@ -8,6 +8,8 @@ import json
 
 import pytest
 
+import needs
+import runlist
 import ship
 from land171_world import make_world
 from support_239 import FILE
@@ -53,6 +55,11 @@ def policy(w, value):
         f.write(".platform/\n")
 
 
+def escalation_needs():
+    """The `escalation` items of `cplat needs`, read from the run store (`needs._escalations` over the run list)."""
+    return [i for i in needs._escalations(runlist.collect(30)["runs"], {}) if i["kind"] == "escalation"]
+
+
 APPROVE_SPECS = pytest.mark.parametrize("approve_specs", ["human", "self", "land"])
 
 
@@ -75,6 +82,8 @@ def test_a_pending_correction_stops_the_land_before_the_merge_unattended_ac_269_
     assert q["key"] == "C1" and q["suggested"] == "approve" and q["text"].startswith("C1: approve the change of tests/test_c1.py (design)")
     assert "reason of C1" in q["text"]
     assert [e["id"] for e in st["corrections"]] == ["C1"]
+    (need,) = escalation_needs()
+    assert need["cause"] == "decision" and need["reason"] == WAITING.format(n=1)
 
 
 def test_one_question_per_item_each_with_its_key_ac_269_7(land_world, capsys, monkeypatch):  # AC-269.7
@@ -87,6 +96,8 @@ def test_one_question_per_item_each_with_its_key_ac_269_7(land_world, capsys, mo
     for c in ("C1", "C2"):
         assert f"  {c} tests/test_{c.lower()}.py (design): " in out
     assert land_world.events("merged") == []
+    (need,) = escalation_needs()
+    assert need["cause"] == "decision" and need["reason"] == WAITING.format(n=2)
 
 
 def test_an_attended_land_lists_the_items_and_the_commands_and_escalates_nothing_ac_269_7(land_world, capsys):  # AC-269.7
@@ -98,6 +109,7 @@ def test_an_attended_land_lists_the_items_and_the_commands_and_escalates_nothing
     assert "  answer each: cplat spec corrections approve 007 C1 | reject 007 C1 --reason '<why>'" in lines
     assert land_world.events("merged") == []
     assert not (ship.load_state(land_world.repo) or {}).get("escalated")
+    assert escalation_needs() == []
 
 
 def test_a_correction_settled_in_a_committed_changelog_line_no_longer_waits_ac_269_7(land_world, capsys):  # AC-269.7
