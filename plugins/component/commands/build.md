@@ -105,6 +105,7 @@ Run the line `cplat component build tests <id> --load` prints (`cplat quiet test
 3. A `NOT MET` item marked `DEFERRED LOOSER` → `cplat spec deferred restore <id> <file> --finding '<finding>'`, commit, escalate cause `decision` naming the file and the finding. A `NOT MET` item marked `TEST LOOSER` → read `${CLAUDE_PLUGIN_ROOT}/references/build-tighten.md` and follow it. `RESULT: fail` → each other `NOT MET` item to a coder of a covering task (`cplat platform runs agent fix-round verification --task <task>`), then `cplat spec test-diff --task <task>` (exit 1 stops; a `test helper` line: `build-tighten.md`), `cplat quiet test-fast` and the reviewer; at most 2 cycles, then escalate. A `SMOKE: <file> — <finding>` line is no `NOT MET`: first `cplat platform runs agent smoke <file> --finding '<finding>'`; a `frozen acceptance test` line → leave the file (a PR follow-up). Else the tester gets it in the same round without asking: "Tighten only `<file>` so that it fails without the feature: `<finding>`. Change no other test."; run it (`cplat quiet test-fast -- <file>`, else `cplat quiet e2e`); a failure goes back once. `SMOKE` items alone need no new cycle.
 4. `cplat spec mutate <id> --write` (it never fails the build).
 5. Commit `docs/specs/<spec_id>/verification.md`: `docs(spec): verify <spec_id>`.
+6. With `agents.docs-writer`: read `${CLAUDE_PLUGIN_ROOT}/references/build-docs.md` and follow it, so that only specs that need docs pay for it.
 
 ## Phase 5 — Container image
 

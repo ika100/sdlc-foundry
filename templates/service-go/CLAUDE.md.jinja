@@ -53,6 +53,8 @@ Branch prefixes: `feature/`, `fix/`, `chore/`, `docs/`, `refactor/`, `release/`.
 
 ## Module layout and conventions
 
+- **User docs:** the build's docs step rewrites only the text between `<!-- docs:* -->` markers in `README.md` and the file `docs/api.md`; put your own text outside the markers. `docs: none` in `.platform-settings.yml` turns the step off.
+
 ```
 cmd/{{ project_name }}/main.go   entrypoint: config, slog JSON logger, graceful shutdown; `Version` set via ldflags
 internal/config/                 environment-based configuration

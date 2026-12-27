@@ -16,7 +16,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 |---|---|---|---|---|
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
 | [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | approved | 10 |  |
-| [261-generated-repos-get-a-docs-step](specs/261-generated-repos-get-a-docs-step/spec.md) — Generated repos get a docs step | P1 | approved | 14 |  |
 | [266-a-pr-that-conflicts-with-main-goes-back](specs/266-a-pr-that-conflicts-with-main-goes-back/spec.md) — A PR that conflicts with main goes back to re-plan | P1 | approved | 10 |  |
 | [269-mid-build-test-and-criterion-changes-are](specs/269-mid-build-test-and-criterion-changes-are/spec.md) — Mid-build test and criterion changes are approved once | P1 | approved | 11 | #1596, #1595, #1567 |
 | [270-ship-units-run-in-parallel-slots](specs/270-ship-units-run-in-parallel-slots/spec.md) — Ship units run in parallel slots | P1 | approved | 12 |  |
@@ -246,11 +245,12 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [252-the-release-does-not-wait-for-its-follow](specs/252-the-release-does-not-wait-for-its-follow/spec.md) — The release does not wait for its follow-up PRs | P1 | done | 7 |  |
 | [253-one-session-per-task-chain](specs/253-one-session-per-task-chain/spec.md) — One session per task chain | P1 | done | 5 |  |
 | [254-approve-and-ship-overlaps-the-spec](specs/254-approve-and-ship-overlaps-the-spec/spec.md) — Approve and ship overlaps the spec landing | P1 | done | 14 |  |
-| [255-main-reuses-the-pr-s-ci-when-the-trees](specs/255-main-reuses-the-pr-s-ci-when-the-trees/spec.md) — Main reuses the PR's CI when the trees match | P1 | done | 12 |  |
+| [255-main-reuses-the-pr-s-ci-when-the-trees](specs/255-main-reuses-the-pr-s-ci-when-the-trees/spec.md) — Main reuses the PR's CI when the trees match | P1 | done | 13 |  |
 | [256-roll-back-a-component-in-one-environment](specs/256-roll-back-a-component-in-one-environment/spec.md) — Roll back a component in one environment | P1 | done | 8 |  |
 | [257-alerts-notify-slack-teams-e-mail-or-a](specs/257-alerts-notify-slack-teams-e-mail-or-a/spec.md) — Alerts notify Slack, Teams, e-mail or a webhook | P1 | done | 9 |  |
 | [258-a-component-runs-on-a-schedule-as-a](specs/258-a-component-runs-on-a-schedule-as-a/spec.md) — A component runs on a schedule as a CronJob | P1 | done | 9 |  |
 | [260-client-facing-docs-site-structure](specs/260-client-facing-docs-site-structure/spec.md) — Client-facing docs site structure | P1 | done | 15 |  |
+| [261-generated-repos-get-a-docs-step](specs/261-generated-repos-get-a-docs-step/spec.md) — Generated repos get a docs step | P1 | done | 14 |  |
 | [262-the-dispatcher-runs-unattended-on-a](specs/262-the-dispatcher-runs-unattended-on-a/spec.md) — The dispatcher runs unattended without a session | P1 | done | 7 |  |
 | [263-six-cplat-json-outputs-are-public-and](specs/263-six-cplat-json-outputs-are-public-and/spec.md) — Six cplat JSON outputs are public and stable | P1 | done | 6 |  |
 | [264-a-caller-can-raise-a-hold-that-notifies](specs/264-a-caller-can-raise-a-hold-that-notifies/spec.md) — A caller can raise a hold that notifies the owner | P1 | done | 8 |  |

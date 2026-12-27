@@ -9,7 +9,7 @@ The commands that work on one component (a service, a website or a library) and 
 | `/component:explore <topic \| #issue>` | Optional, read-only conversation before the spec: you decide behaviour and constraints, it ends in a DECIDED block that `/component:spec` takes; writes nothing |
 | `/component:spec [<description> \| --amend <id> <change> \| approve <id> \| --from-plan <plan> \| --all \| index \| migrate]` | Write, amend, approve or list feature specs |
 | `/component:plan <spec-id>` | Architect writes `design.md` and `plan.md` |
-| `/component:build <spec-id>` | Failing acceptance tests, coders, quality/tests/security, verification, PR |
+| `/component:build <spec-id>` | Failing acceptance tests, coders, quality/tests/security, verification, docs step (spec 261, only for specs that change what a consumer sees), PR |
 | `/component:verify [<spec-id>]` | Check the code against a spec; writes `verification.md` |
 | `/component:ship <spec-id> [--no-merge] [--here]` | Plan, build, PR, merge after green CI, wait for dev, unattended; an interactive session hands the run to its own headless process and only waits and reports, `--here` keeps it in the session |
 | `/component:fix <description>` | Bug or small change: coder, quality, tester, PR |

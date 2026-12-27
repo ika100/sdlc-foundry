@@ -233,6 +233,20 @@ def failure_summary(repo: Path) -> tuple[bool, str]:
     raise PlatformError(f"{path}: failure_summary must be on or off, got '{value}'")
 
 
+def docs_opt_out(repo: Path) -> bool:
+    """`docs: none` (spec 261) in the committed project file turns the build's docs step off; absent is False, any other value an error."""
+    path = repo / PROJECT_FILE
+    if not path.is_file():
+        return False
+    data = _yaml(path)
+    if not isinstance(data, dict) or "docs" not in data:
+        return False
+    value = data["docs"]
+    if isinstance(value, str) and value.strip().lower() == "none":
+        return True
+    raise PlatformError(f"{path}: docs must be none, got '{value}'")
+
+
 NEEDS_INFO_CLOSE_DAYS = 14
 
 

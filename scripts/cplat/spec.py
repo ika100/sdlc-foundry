@@ -342,6 +342,8 @@ def check(spec: Spec, *, require: str | None = None, shape: str | None = None) -
     errs += envlimit.field_errors(meta)          # spec 190: the environments the spec's behaviour may run in
     import spec_ux
     errs += spec_ux.field_errors(meta) + spec_ux.file_errors(spec)   # spec 219: the ux field and ux.md
+    import spec_docs
+    errs += spec_docs.field_errors(meta)         # spec 261: the docs field
     known = {s["id"] for s in core.registry.load_all()}
     if meta.get("shape") and meta["shape"] not in known:
         errs.append(f"spec.md: unknown shape '{meta['shape']}' (valid: {', '.join(sorted(known))})")
@@ -1772,6 +1774,8 @@ def main(argv: list[str]) -> int:
     p.add_argument("--detail", action="store_true", help="with --json: criteria, questions, check, slices (spec 122)")
     import spec_ux
     spec_ux.add_parser(sub)
+    import spec_docs
+    spec_docs.add_parser(sub)
     import spec_deferred
     spec_deferred.add_parser(sub)
     p = sub.add_parser("publish", help="push the spec's branch and open or update its draft PR; ask the owner to review (spec 122)")
@@ -1873,10 +1877,17 @@ def main(argv: list[str]) -> int:
         for s in specs:                          # spec 147 (AC-147.6): a warning, never an error
             if w := size_warning(s):
                 print(f"WARNING: {s.id}: {w}")
+        import spec_docs
+        for s in specs:                          # spec 261 (AC-261.3): a docs field the detector contradicts, a warning
+            if w := spec_docs.disagreement(s):
+                print(f"WARNING: {w}")
         return _print_errors(results)
     if ns.cmd == "deferred":
         import spec_deferred
         return spec_deferred.main(ns, root)
+    if ns.cmd == "docs":
+        import spec_docs
+        return spec_docs.run(root, ns.id, ns.json)
     if ns.cmd == "ux":
         import spec_ux
         return spec_ux.run(root, ns.id, ns.json)

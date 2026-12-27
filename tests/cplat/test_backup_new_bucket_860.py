@@ -30,7 +30,7 @@ def test_a_new_bucket_is_declared_with_the_backup_in_one_pr_860(tmp_path, monkey
     assert len(seen) == 1, "one pull request, not a bucket PR and then a backup PR"
     assert "declare bucket postgres-backups" in seen[0][2]
     changed = committed_files(repo)
-    assert f"{APP}/system.yaml" in changed and all(f.split("/")[0] in gitops.GENERATED for f in changed)
+    assert f"{APP}/system.yaml" in changed and all(f.split("/")[0] in gitops.GENERATED or f == "README.md" for f in changed)
     assert any("/addons/prod/postgres-backups/" in f for f in changed), "the bucket is rendered in the same change"
     assert render_check(repo).returncode == 0
 

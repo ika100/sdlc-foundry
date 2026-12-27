@@ -254,6 +254,9 @@ def main(argv: list[str]) -> int:
     if argv and argv[0] == "deps":
         import builddeps
         return builddeps.main(argv[1:])
+    if argv and argv[0] == "docs":
+        import builddocs
+        return builddocs.main(argv[1:])
     if argv and argv[0] == "reviewed":
         import testreview
         return testreview.main(argv[1:])

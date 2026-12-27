@@ -21,6 +21,7 @@
       "lint-fix":       "uv run ruff check --fix . && uv run ruff format .",
       "format":         "uv run ruff format .",
       "typecheck":      "uv run mypy .",
+      "openapi-export": "mkdir -p docs && uv run python -c \"import json; from {{ module_name }}.main import app; open('docs/openapi.json', 'w').write(json.dumps(app.openapi(), indent=2, sort_keys=True) + '\\n')\"",
       "quality":        "devbox run lint && devbox run typecheck",
       "audit":          "bash scripts/deps.sh audit",
       "secrets-scan":   "bash scripts/gate.sh files secrets-scan ':!*.lock' && git ls-files -z ':!*.lock' | xargs -0 detect-secrets-hook --baseline .secrets.baseline.json --exclude-files 'copier-answers|contract/.*[.]json|\\.lock$' --exclude-secrets '^(.{1,4}|postgres|password|passwd|pass|pwd|secret|example|changeme|dummy|placeholder|test|unused|x+)$' --disable-filter detect_secrets.filters.gibberish.should_exclude_secret",

@@ -6,6 +6,7 @@ Agents for **Java service and library repos** — the `service-java` shape (Spri
 
 | Agent | Model | Purpose |
 |---|---|---|
+| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification, only for specs that change what a consumer sees (spec 261; `cplat spec docs` decides) |
 | `coder` | sonnet | Spring Boot 4 / Java 21 implementation following the architect's plan |
 | `tester` | sonnet | JUnit 5 + Spring Boot Test, Testcontainers, JaCoCo 80% gate |
 | `deployment` | sonnet | Distroless Java Dockerfile, GHCR CI (image only) |

@@ -74,6 +74,8 @@ CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` 
 
 ## Conventions
 
+- **User docs:** the build's docs step rewrites only the text between `<!-- docs:* -->` markers in `README.md` and the file `docs/api.md`; put your own text outside the markers. `docs: none` in `.platform-settings.yml` turns the step off.
+
 - **Spring Boot 4.x idioms:** constructor injection, `@ConfigurationProperties` for structured config, `@RestController` + records for DTOs, `@ControllerAdvice` for error mapping; Jackson 3 (`tools.jackson`) is the JSON stack. Source under `src/main/java/{{ package_path }}/`.
 - **Formatting:** google-java-format via Spotless — run `devbox run lint-fix`, never hand-format. Checkstyle enforces unused/star imports, naming, and Javadoc on public types and non-trivial public methods.
 - **Config:** `application.yml` with environment-variable placeholders (`${PORT:{{ port }}}`); see `docs/env-vars.md`. No secrets in the repo.
