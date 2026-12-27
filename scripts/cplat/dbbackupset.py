@@ -140,6 +140,7 @@ def run(ns: argparse.Namespace) -> int:
         return 0
 
     gitops.require_clean(repo)
+    addon.require_operator_renderer(repo)
     before = systemset.snapshot(repo)
     raw = (app_dir / "system.yaml").read_text()
     if new_bucket:

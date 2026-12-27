@@ -1,7 +1,7 @@
 ---
 spec_id: 255-main-reuses-the-pr-s-ci-when-the-trees
 shape: platform
-spec_hash: f240c8d61895
+spec_hash: "1abaf79f783d"
 summary: Same-repo PRs push both architectures by digest with a record; main's ci re-tags them when the trees match, else runs in full
 tasks:
   - id: t1
@@ -73,6 +73,13 @@ tasks:
     covers: [AC-255.1, AC-255.3, AC-255.5, AC-255.12]
     parallel_safe: false
     depends_on: [t3, t4, t5, t6, t7, t8]
+    done: true
+  - id: t11
+    title: One job publishes the reused image and dispatches the dev pin (#1690)
+    files: [templates/service-python/.github/workflows/ci.yml, templates/service-go/.github/workflows/ci.yml, templates/service-java/.github/workflows/ci.yml, templates/service-typescript/.github/workflows/ci.yml, templates/service-dotnet/.github/workflows/ci.yml, templates/web-nextjs/.github/workflows/ci.yml, scripts/cplat/comprelease.py, tests/cplat/test_255_reuse_workflows.py, tests/cplat/test_186_templates.py, tests/cplat/test_1375_ci_docs_and_tags.py, docs/templates.md, docs/adr/168-main-reuses-the-pr-image.md]
+    covers: [AC-255.4, AC-255.6, AC-255.7, AC-255.13]
+    parallel_safe: false
+    depends_on: [t10]
     done: true
 ---
 

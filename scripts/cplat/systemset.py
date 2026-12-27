@@ -334,6 +334,8 @@ def main(argv: list[str]) -> int:
         return 0
     if ns.pr and not ns.dry_run:    # a local edit may follow another; only a PR must carry nothing else
         gitops.require_clean(repo)
+    if not ns.dry_run:
+        addon.require_operator_renderer(repo)
 
     r = Report(title=title)
     for g in groups:

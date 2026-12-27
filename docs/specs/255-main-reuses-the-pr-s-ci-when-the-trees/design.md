@@ -176,11 +176,9 @@ Summary, appended to `$GITHUB_STEP_SUMMARY`:
 
 ## Timing (AC-255.7)
 
-On a reused main run the critical path is 4 job hops:
+Measured in journeys 52 and 53, the first design (reuse, gate jobs and `docker`, `docker-publish`, `pin-dev`: 4 job hops) took 76 to 128 s. Each hop costs 5 to 8 s of runner start, and setting up buildx another 5 to 12 s. Amended 2026-12-26 (#1690, AC-255.13): the critical path is 2 job hops.
 
-1. `reuse`: about 15 s (5 to 6 API calls, two `imagetools inspect`, two verifications).
-2. Gate jobs and `docker`, in parallel: about 10 s (`docker` does a checkout and the accepted-CVE check).
-3. `docker-publish`: about 15 s.
-4. `pin-dev`: about 13 s.
+1. `reuse`: ends 24 to 39 s after the push, once 48 s.
+2. `publish-reused`: runner start, checkout, accepted-CVE check, login, `imagetools create` with the runner's own buildx (as `reuse` already uses it), then the dispatch. `docker-publish` and `pin-dev` are skipped.
 
-That totals about 55 s after the push event, against about 124 s in journey 46. The measurement is a recorded journey after the release.
+The gate jobs, `docker` and `image-scan` still run beside it, because the release reads them. `publish-reused` does not wait for them: they only repeat what `reuse` has checked. A release that reads the run accepts the skipped `docker-publish` only when `publish-reused` succeeded (`comprelease.gates`). The measurement is a recorded journey after the release.

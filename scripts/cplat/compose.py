@@ -307,6 +307,8 @@ def _run(ns: argparse.Namespace, repo: Path) -> int:
         raise PlatformError("--env, --generate, --secret, --secret-ref and --uses apply to exactly one component")
     if not ns.dry_run:
         gitops.require_clean(repo)
+        if not (ns.schedule or ns.suspend or ns.resume):    # those flags get the render's own hint below (AC-258.6)
+            addon.require_operator_renderer(repo)
     shapes = {e["id"]: e for e in core.registry.load()}
 
     y, data = gitops.load(app_dir)
@@ -468,6 +470,11 @@ def _run(ns: argparse.Namespace, repo: Path) -> int:
             restore_tree(repo)
         if re.search(r"unknown key '(schedule|command|suspend)'", str(e)):
             raise PlatformError(str(e), hint="the repo's render.py predates scheduled components: run /platform:update first") from None
+        raise
+    try:
+        addon.require_operator_renderer(repo)
+    except PlatformError:
+        restore_tree(repo)     # a failure leaves no edits behind (#1679)
         raise
     changed = gitops.rendered_changes(repo)
     r.did.append(f"updated system.yaml and regenerated {len(changed)} file(s)")

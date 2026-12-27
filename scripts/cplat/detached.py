@@ -68,7 +68,10 @@ def restart_cmd() -> list[str] | None:
 
 
 def refuse_ephemeral(cmd: list[str]) -> list[str]:
-    """`cmd` unchanged; OSError when any word of it lies in uv's temporary environments (the process would die with them)."""
-    if any(ephemeral(a) for a in cmd):
+    """`cmd` unchanged; OSError when a word that runs lies in uv's temporary environments (the process would die with them).
+
+    The words that run end with cplat.py; what follows is data, such as an issue's text that quotes such a path (#1669)."""
+    runs = next((n for n, a in enumerate(cmd, 1) if Path(a).name == CPLAT.name), len(cmd))
+    if any(ephemeral(a) for a in cmd[:runs]):
         raise OSError(f"refusing to detach a command on uv's temporary Python, which uv deletes on exit: {cmd[0]}")
     return cmd

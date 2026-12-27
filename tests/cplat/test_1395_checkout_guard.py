@@ -37,3 +37,16 @@ def test_the_guard_reads_head_as_git_does_issue_1395(tmp_path):
     git(tmp_path / "wt", "switch", "-q", "-c", "side")
     assert checkoutguard.head(tmp_path / "wt") == ("refs/heads/side", sha)
     assert checkoutguard.head(tmp_path / "none") is None
+
+
+def test_the_guard_names_the_files_that_differ_issue_1641(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    (repo / "old.txt").write_text("x")
+    before = checkoutguard.tree(repo)
+    (repo / "old.txt").unlink()
+    (repo / "left-behind.json").write_text("{}")
+    assert checkoutguard.changed(before, checkoutguard.tree(repo)) == "new: ?? left-behind.json; gone: ?? old.txt"
+    many = "".join(f"?? f{n}\n" for n in range(12))
+    assert checkoutguard.changed("", many).endswith("?? f9; and 2 more")
