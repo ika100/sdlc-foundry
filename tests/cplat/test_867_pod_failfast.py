@@ -152,3 +152,13 @@ def test_the_ship_deploy_wait_stops_at_a_stuck_pod(monkeypatch):
 def test_the_ship_deploy_wait_ignores_a_pod_that_is_only_starting(monkeypatch):
     argo = ShipArgo(monkeypatch, "ContainerCreating")
     assert ship.argo_health("k3d-x", "todo-api-dev", 100, 10, images={"sha-4f2a91c"}) == "Synced/Progressing" and argo.t > 100
+
+
+DENIED = 'Failed to pull image "ghcr.io/acme/todo-api:sha-4f2a91c": failed to authorize: 401 Unauthorized'
+
+
+def test_a_refused_pull_without_pull_secrets_waits_for_the_platform_job_1746(w):
+    stuck(w, "ErrImagePull", evs=events(DENIED))
+    rc, out, _, _ = w.wait("--env", "dev", "--timeout", "600")
+    assert rc == 1 and 150 < w.t["slept"] <= 170
+    assert "ErrImagePull" in block(out, "RED:")[0]

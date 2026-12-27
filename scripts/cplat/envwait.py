@@ -66,6 +66,9 @@ POD_FAILURES = ("ImagePullBackOff", "ErrImagePull", "InvalidImageName", "CrashLo
 POD_FAIL_AFTER = 60.0
 LGTM_APP = "operator-lgtm"       # #937: the cluster's shared Grafana (observability ui: lgtm), rendered by the operators
 PULLS = ("ImagePullBackOff", "ErrImagePull")
+# #1746: a refused pull of a pod without imagePullSecrets heals only when the platform's once-a-minute job attaches the secret and
+# recreates the pod; such a pod is red only after this many seconds.
+PULL_SECRET_GRACE = 150.0
 PULL_EVENT = re.compile(r"pull|image", re.I)      # #925: the events of a pod that say why its image pull fails
 # #892: a missing image tag while the component's CI run on main builds it is not stuck. The run's state is asked again at most this
 # often while it runs; after it passed, the kubelet's pull back-off (up to 5 minutes) may still hold the pod for this long.
@@ -604,6 +607,9 @@ class PodWatch:
         name = (pod.get("metadata") or {}).get("name") or "?"
         for _, reason, seen, image, _ in self._failing(ns, pod, name):
             events = self._events(ns, name)
+            if (reason in PULLS and not spec.get("imagePullSecrets") and seen <= PULL_SECRET_GRACE
+                    and not any(NOT_IN_REGISTRY.search(e) for e in events)):
+                continue                     # #1746: the platform's pull-secret job has not had its chance yet
             event = events[-1] if events else ""
             why = f"pod {ns}/{name}: {reason} for {int(seen)}s, image {image}"
             if event:
