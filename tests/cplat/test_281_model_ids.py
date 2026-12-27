@@ -78,13 +78,17 @@ def test_a_run_record_holds_the_ids_from_the_transcripts_ac_281_1(clock, store, 
     coder = [call("c1", 40, model=OLD)]
     architect = [call("a1", 50, model=OPUS_ID)]
     write_session(projects, SESSION, main, {"a1": ({"agentType": "svc:coder"}, coder), "a2": ({"agentType": "svc:architect"}, architect)})
-    ids = run_with_phases(clock, store, PHASES, 200)["usage"]["model_ids"]
+    usage = run_with_phases(clock, store, PHASES, 200)["usage"]
+    assert "model_ids" in usage, "the usage record has no model_ids"
+    ids = usage["model_ids"]
     assert ids == {"coordinator": NEW, "subagents": {"svc:coder": OLD, "svc:architect": OPUS_ID}}
 
 
 def test_an_id_the_transcripts_do_not_carry_is_null_never_the_alias_ac_281_1(clock, store, projects):  # AC-281.1
     write_session(projects, SESSION, [call("m1", 20, model="sonnet")], {"a1": ({"agentType": "svc:coder"}, [call("c1", 40, model="<synthetic>")])})
-    ids = run_with_phases(clock, store, PHASES, 200)["usage"]["model_ids"]
+    usage = run_with_phases(clock, store, PHASES, 200)["usage"]
+    assert "model_ids" in usage, "the usage record has no model_ids"
+    ids = usage["model_ids"]
     assert ids == {"coordinator": None, "subagents": {"svc:coder": None}}
 
 
@@ -106,6 +110,7 @@ def test_a_benchmark_record_holds_the_ids_next_to_the_alias_ac_281_1(world, stor
     assert runs.main(["benchmark", "quick-task"]) == 0
     (r,) = benchmark_records(store)
     assert r["benchmark"]["coordinator_model"] == "sonnet"
+    assert "model_ids" in r["benchmark"] and "model_ids" in r["usage"], "the record has no model_ids"
     assert r["benchmark"]["model_ids"] == {"coordinator": NEW, "subagents": {"svc:coder": OLD}}
     assert r["benchmark"]["model_ids"] == r["usage"]["model_ids"]
 
@@ -118,5 +123,6 @@ def test_a_benchmark_without_transcripts_has_null_ids_ac_281_1(world, store, mon
     except (SystemExit, core.PlatformError):
         pass
     (r,) = benchmark_records(store)
+    assert "model_ids" in r["benchmark"], "the benchmark record has no model_ids"
     assert r["benchmark"]["model_ids"] == {"coordinator": None, "subagents": {}}
     assert r["outcome"] != "done"

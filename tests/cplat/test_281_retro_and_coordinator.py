@@ -61,6 +61,7 @@ def test_each_family_has_its_own_event_and_records_are_deduped_ac_281_6():  # AC
 def test_the_report_lists_the_event_and_renders_the_section_after_agents_ac_281_6():  # AC-281.6
     import retro_report
     rep = retro_build(with_change())
+    assert "model_changes" in rep, "the report has no model_changes"
     assert rep["model_changes"] == [{"family": "sonnet", "old": OLD, "new": NEW, "date": "2026-10-21", "run_id": "m-new-1"}]
     line = f"- model change sonnet: {OLD} -> {NEW} on 2026-10-21 (run m-new-1)"
     for text in (retro_report.render_text(rep), retro_report.render_public(rep, "")):
@@ -71,6 +72,7 @@ def test_the_report_lists_the_event_and_renders_the_section_after_agents_ac_281_
 def test_a_week_without_a_change_says_none_ac_281_6():  # AC-281.6
     import retro_report
     rep = retro_build()
+    assert "model_changes" in rep, "the report has no model_changes"
     assert rep["model_changes"] == []
     section = retro_report.render_text(rep).split("## Model changes")[1]
     assert section.strip().splitlines()[0] == "none"
@@ -79,8 +81,14 @@ def test_a_week_without_a_change_says_none_ac_281_6():  # AC-281.6
 
 # ---------------- AC-281.7 ----------------
 
-@pytest.mark.parametrize("value", ["sonnet", "opus", "haiku", "claude-sonnet-4-5", "claude-opus-4-5-20251101", "claude-3-5-haiku-20241022"])
-def test_an_alias_or_a_full_id_is_accepted_ac_281_7(repo, cfg, capsys, value):  # AC-281.7
+@pytest.mark.parametrize("value", ["sonnet", "opus", "haiku"])
+def test_an_alias_is_still_accepted_ac_281_7(repo, cfg, capsys, value):  # AC-281.7 (guard: aliases are accepted today, AC-100.5)
+    model, out = model_of(repo, capsys, "--model", value)
+    assert model == value and f"coordinator: {value} (flag)" in out
+
+
+@pytest.mark.parametrize("value", ["claude-sonnet-4-5", "claude-opus-4-5-20251101", "claude-3-5-haiku-20241022"])
+def test_a_full_id_is_accepted_ac_281_7(repo, cfg, capsys, value):  # AC-281.7
     model, out = model_of(repo, capsys, "--model", value)
     assert model == value and f"coordinator: {value} (flag)" in out
 

@@ -197,7 +197,7 @@ def test_the_release_stops_before_its_branch_with_the_model_lines_ac_281_5(monke
     failing = lambda repo, base=None, workflows=None, **k: evalgate.Gate(   # noqa: E731
         base="v1.0.0", changed=[], models_checked=True, model_changes=[evalgate.ModelChange("sonnet", OLD, NEW)],
         failures=[line, f"quick-task: no benchmark ran with these prompts; run {RUN_QT}"], passed={})
-    monkeypatch.setattr(evalgate, "gate", failing)
+    monkeypatch.setattr(evalgate, "gate", failing, raising=False)
     r = w.run()
     assert r.rc != 0 and line in r.text and "eval gate" in r.text
     assert "the models changed since the last release" in r.text
@@ -209,7 +209,7 @@ def test_a_passing_model_change_is_named_in_the_pr_body_ac_281_5(monkeypatch, w)
     passed = lambda repo, base=None, workflows=None, **k: evalgate.Gate(   # noqa: E731
         base="v1.0.0", changed=[], models_checked=True, model_changes=[evalgate.ModelChange("sonnet", OLD, NEW)],
         failures=[], passed={"quick-task": "run-q", "build": "run-b"})
-    monkeypatch.setattr(evalgate, "gate", passed)
+    monkeypatch.setattr(evalgate, "gate", passed, raising=False)
     r = w.run()
     assert r.rc == 3, r.text
     (create,) = w.created
@@ -221,7 +221,7 @@ def test_skip_eval_names_the_change_with_no_runs_ac_281_5(monkeypatch, w):  # AC
     skipped = lambda repo, base=None, workflows=None, **k: evalgate.Gate(   # noqa: E731
         base="v1.0.0", changed=[], models_checked=True, model_changes=[evalgate.ModelChange("sonnet", OLD, NEW)],
         failures=[f"model sonnet: {OLD} -> {NEW}"], passed={})
-    monkeypatch.setattr(evalgate, "gate", skipped)
+    monkeypatch.setattr(evalgate, "gate", skipped, raising=False)
     r = w.run("--skip-eval", "the model is checked by hand")
     assert r.rc == 3, r.text
     body = w.created[0][w.created[0].index("--body") + 1]
