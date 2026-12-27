@@ -1,7 +1,7 @@
 ---
 spec_id: 282-local-events-tell-a-waiting-session-when
 title: Local events tell a waiting session when something finishes
-status: draft
+status: approved
 priority: P1
 shape: platform
 explored: true
@@ -25,7 +25,7 @@ Words used below. The **event list** is the numbered list of events on one machi
 Reading.
 
 - **AC-282.1** Given a follow without `--after`, when it starts, then it prints one control line with `kind` `start` and the current position, prints no older event, and prints every event written from then on as one JSON object per line, in number order, within 5 seconds of its being written.
-- **AC-282.2** Given any line `cplat events` prints, when a reader parses it, then it is one JSON object with `schema` (integer 1), `kind` and `position`; an event also has `list` (the id of the event list), `seq` (its number), `at` (UTC time), `repo` (`owner/name` or null), `ref` (the run id, claim id, pull request number or release tag as a string, or null), `run_kind` (for `run-ended`, else null) and `outcome`. It holds no other text: no reason, title, log line or command. The page of public JSON outputs (spec 263) lists these fields, the kinds and the outcomes under its rules, and the check of AC-263.3 and AC-263.4 covers them; this extends AC-263.1's "exactly the six outputs" as AC-265.11 did.
+- **AC-282.2** Given any line `cplat events` prints, when a reader parses it, then it is one JSON object with `schema` (integer 1), `kind` and `position`; an event also has `list` (the id of the event list), `seq` (its number), `at` (UTC time), `repo` (`owner/name` or null), `ref` (the run id, claim id, pull request number or release tag as a string, or null), `run_kind` (for `run-ended`, else null) and `outcome`. It holds no other text: no reason, title, log line or command. The page of public JSON outputs (spec 263) lists these fields, the kinds and the outcomes under its rules, and the check of AC-263.3 and AC-263.4 covers them; this extends AC-263.1's "exactly the six outputs" as AC-265.11 did. The page also states that a release may add event kinds without a new `schema` number and that readers ignore kinds they do not know.
 - **AC-282.3** Given events written while no reader ran, when two readers each run `cplat events --after <position>` with the position of the last line they printed, then each gets a `start` line and exactly the retained events after its own position, whatever the other has read. With `--follow` the command then goes on as in AC-282.1. Without `--follow` it exits 0 after the last retained event, and without `--after` as well it prints all retained events.
 - **AC-282.4** Given a position from which the reader cannot continue without a hole, when `cplat events --after <position>` runs, with or without `--follow`, then its first line is a control line with `kind` `gap` instead of `start`, it prints the retained events that match the filters, and it exits 3 at once without waiting. The line's `reason` is `expired` when an event after the position is older than 30 days and removed, and `replaced` when the position names another event list or a number above the newest one. An event list that is lost and recreated gets a new id, and a running follow whose list is replaced does the same within 5 seconds.
 - **AC-282.5** Given a follow with `--kind <kind>` (repeatable) or `--repo <owner/name>`, when events arrive, then it prints only the matching ones. With `--once` it exits 0 right after the first event it prints. After `--timeout` seconds (default 540, 1 to 7200) it prints `TIMEOUT:` on stderr and exits 2. An unknown kind, a malformed position or a timeout out of range exits 1, names the allowed values and prints no line on stdout. Under `cplat headless` the follow is a wait of AC-202.3: it outlives its session and its result is handed to the next one.
@@ -77,3 +77,5 @@ Writing.
 
 - 2026-12-27 created
 - 2026-12-27 priority P1 proposed: P1: normal bug or feature
+- 2026-12-27 AC-282.2: new kinds may be added later, readers ignore unknown ones (decided by the person)
+- 2026-12-27 approved
