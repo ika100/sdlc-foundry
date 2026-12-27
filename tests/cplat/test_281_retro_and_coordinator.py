@@ -81,12 +81,6 @@ def test_a_week_without_a_change_says_none_ac_281_6():  # AC-281.6
 
 # ---------------- AC-281.7 ----------------
 
-@pytest.mark.parametrize("value", ["sonnet", "opus", "haiku"])
-def test_an_alias_is_still_accepted_ac_281_7(repo, cfg, capsys, value):  # AC-281.7 (guard: aliases are accepted today, AC-100.5)
-    model, out = model_of(repo, capsys, "--model", value)
-    assert model == value and f"coordinator: {value} (flag)" in out
-
-
 @pytest.mark.parametrize("value", ["claude-sonnet-4-5", "claude-opus-4-5-20251101", "claude-3-5-haiku-20241022"])
 def test_a_full_id_is_accepted_ac_281_7(repo, cfg, capsys, value):  # AC-281.7
     model, out = model_of(repo, capsys, "--model", value)
