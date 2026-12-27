@@ -1,0 +1,68 @@
+# Verification — 257 Alerts notify Slack, Teams, e-mail or a webhook
+
+**Result:** pass
+**Commit:** 8ebe6e63 · **Base:** 8cd17cf (red acceptance tests; main merged in at 380c0ee6) · **Trace:** 9/9 criteria named by tests, missing none · **Cycle:** 4 (after the fixes for the two cycle-3 deviations)
+
+Main renamed `templates/gitops-app` to `templates/system` before the merge, so every template path below is under `templates/system/`. The acceptance tests `tests/cplat/test_257_notify_config.py` and `tests/cplat/test_257_notify_poll.py` pass, according to the orchestrator's run summary (`cplat quiet ci` and `test-fast` green, and three load repeats of the spec files green). The full diff of both test files against 8cd17cf is the `TEMPLATE` rename (`test_257_notify_config.py:20`), the approved `with_origin` commit, three tightened tests and the three approved deferred changes below. Nothing else changed. Since cycle 3 (638aa72e), only these changed: `.claude-plugin/marketplace.json` and `plugins/system/.claude-plugin/plugin.json` (1.30.0), `docs/DOMAIN-MODEL.md:15` (label back to ADR-160), the `alertnotify.py` docstring, `site/astro.config.mjs` (sidebar entry) and `tests/cplat/test_260_docs_structure.py` (the sidebar pin). None of these touches criterion code.
+
+| Criterion | Verdict | Tests | Implementation | Notes |
+|---|---|---|---|---|
+| AC-257.1 | met | `tests/cplat/test_257_notify_config.py::test_a_valid_notify_renders_and_changes_no_rendered_file_ac_257_1`, `::test_a_teams_target_with_every_severity_is_accepted_ac_257_1`, `::test_an_invalid_notify_fails_the_render_with_one_line_naming_the_key_ac_257_1` (15 cases), `::test_the_copy_of_the_renderer_in_the_cluster_template_validates_notify_too_ac_257_1` | `templates/system/scripts/render.py:795` (`validate_notify`, called at :760 and :786); copy in `templates/cluster-gitops/scripts/system_render.py`; `scripts/cplat/alertnotify.py:40` (`check_targets`) | With three valid targets the rendered files are byte-equal and `render --check` passes. Each failure case in the spec is asserted as its exact single line naming the key: unknown `to`, unknown key, missing secret, wrongly named secret, `://` in a value, `address` missing for email, `address` on another target, four targets, and `alerts: false`. |
+| AC-257.2 | met | `test_257_notify_config.py::test_notify_adds_a_target_in_one_pr_and_prints_the_secret_step_ac_257_2`, `::test_notify_email_takes_an_address_and_a_second_target_is_added_ac_257_2`, `::test_notify_json_names_the_secret_and_never_a_value_ac_257_2`, `::test_notify_off_removes_every_target_of_the_environment_ac_257_2`, `::test_a_bad_notify_value_changes_nothing_and_names_the_key_ac_257_2`, `::test_notify_needs_an_observability_block_ac_257_2` | `scripts/cplat/systemset.py:90` (`parse_notify`), `:104` (`check_notify`), `:269` (apply; `off` removes `notify`), `:389` (the `gh secret set` step) | The tests assert one PR, the target written, and `gh secret set ALERTS_NOTIFY_PROD_SLACK -R acme/shop-gitops` printed. `--notify off` removes every target. The command has no value input. |
+| AC-257.3 | met | `tests/cplat/test_257_notify_poll.py::test_a_new_issue_posts_a_webhook_message_with_the_contract_fields_ac_257_3`, `::test_a_slack_target_gets_an_incoming_webhook_text_ac_257_3`, `::test_a_teams_target_gets_an_adaptive_card_ac_257_3`, `::test_an_email_target_sends_one_mail_through_the_smtp_url_ac_257_3`, `::test_a_reopened_issue_posts_a_new_firing_ac_257_3`, `::test_a_reopened_or_fired_again_alert_posts_a_new_firing_ac_257_3`, `::test_a_target_of_another_environment_gets_nothing_ac_257_3` | `scripts/cplat/alertdeliver.py:19` (`FIRING_VERBS` file/reopen/fired-again), `:140` (`firing_message`); `scripts/cplat/alertsend.py:54` (webhook), `:62` (slack), `:73` (teams card), `:97` (email), `:131` (SMTPS) | All three triggers (new, reopen, fired again) are tested. The webhook body holds exactly the ten fields the spec lists. Slack, the Teams card and the email are each asserted. |
+| AC-257.4 | met | `test_257_notify_poll.py::test_a_resolved_alert_sends_one_resolved_message_with_issue_and_duration_ac_257_4`, `::test_an_email_resolved_message_has_a_resolved_subject_ac_257_4`; `test_alertdeliver_unit.py::test_resolved_goes_only_to_the_targets_that_got_the_firing`, `::test_resolve_without_a_record_sends_nothing` | `scripts/cplat/alertdeliver.py:152` (`resolved_message`: only to delivered targets, with `duration_s`) | Each target gets one resolved message, with the issue link and `duration_s >= 1740`. |
+| AC-257.5 | met | `test_257_notify_poll.py::test_an_alert_that_keeps_firing_sends_one_message_until_it_resolves_ac_257_5`, `::test_only_alerts_at_or_above_the_target_severity_are_sent_ac_257_5` (4 cases), `::test_an_alert_suppressed_by_wontfix_sends_nothing_ac_257_5`, `::test_a_dry_run_prints_would_notify_without_the_address_and_sends_nothing_ac_257_5`, `::test_alerts_beyond_the_issue_cap_send_one_summary_message_per_target_ac_257_5`, `::test_the_issue_cap_sends_exactly_one_summary_to_each_of_two_targets_ac_257_5` | `scripts/cplat/alertdeliver.py:144` (severity filter), `:102` (`would notify` line), `:167` (`cap_summary`, one per target) | Three polls send one message. The severity default, wontfix, the exact dry-run line without the address, and one cap summary per target ("2 new alerts wait", 10 Rule* messages) are all asserted. |
+| AC-257.6 | met | `test_257_notify_poll.py::test_a_failing_target_is_retried_once_then_reported_while_the_issue_is_filed_ac_257_6` (HTTP 500, timeout), `::test_a_failed_message_is_retried_by_the_next_poll_and_then_not_again_ac_257_6`, `::test_an_undelivered_message_is_dropped_after_four_polls_with_one_line_ac_257_6`, `::test_a_failed_firing_does_not_stop_the_resolve_from_being_filed_ac_257_6`; `test_alertsend_unit.py::test_one_retry_after_two_seconds_then_success`, `::test_reasons_never_hold_the_url_host_user_or_password` | `scripts/cplat/alertsend.py:162` (`send`, one retry), `:115`/`:131` (timeout); `scripts/cplat/alertdeliver.py:111` (`retry_pending`, drop after four polls) | Two posts are made, each with a timeout of at most 10 s. The poll exits 1 with `ERROR: notify prod slack: <reason>` and no URL, and the issue is still filed. The next poll retries, and one drop line follows at the fourth poll. |
+| AC-257.7 | met | `test_257_notify_poll.py::test_a_secret_that_is_not_set_is_reported_and_issues_are_still_filed_ac_257_7`, `::test_an_old_workflow_is_reported_once_and_issues_are_still_filed_ac_257_7`, `::test_a_secret_that_is_not_an_https_url_is_refused_without_printing_it_ac_257_7`, `::test_an_invalid_notify_config_is_an_error_line_not_a_crash_ac_257_7`; `test_257_notify_config.py::test_the_workflow_hands_the_poll_only_the_named_notify_secrets_ac_257_7`, `::test_notify_secrets_*_ac_257_7` (3), `::test_the_secrets_from_the_workflow_env_are_read_by_name_ac_257_7` | `scripts/cplat/alertdeliver.py:69` (`preflight`); `scripts/cplat/alerts.py:77` (`_notify`), `:223` (`notify_secrets`); `scripts/cplat/alertnotify.py:120` (`notify_refs`), `:142` (`secrets_from_env`); `templates/system/.github/workflows/alerts.yml:30-53` (nine named slots, `secrets[<name>]`) | Both spec lines are asserted word for word, and filing is unaffected. The poll never gets the whole secrets context. |
+| AC-257.8 | met | `test_257_notify_poll.py::test_without_notify_the_poll_sends_nothing_and_writes_the_same_state_ac_257_8`, `::test_without_notify_the_old_workflow_is_no_error_ac_257_8`; `test_257_notify_config.py::test_a_valid_notify_renders_and_changes_no_rendered_file_ac_257_1` | `scripts/cplat/alertdeliver.py:198` (`run`: nothing to do without targets or state); `scripts/cplat/alerts.py` (`notify` state written only when non-empty) | The state keys stay `{version, apps}`. An old workflow is no error without `notify`. The workflow ships only in the template, so it reaches a repo through `/platform:update`. |
+| AC-257.9 | met | `test_257_notify_config.py::test_the_guide_describes_notify_ac_257_9`, `::test_the_guide_has_a_target_example_for_every_kind_ac_257_9`, `::test_the_domain_model_key_table_lists_notify_ac_257_9`, `::test_a_changelog_entry_lists_the_change_ac_257_9` | `docs/ALERTS.md:13-97`; `docs/DOMAIN-MODEL.md:163-164`; `docs/changelog.d/257-alerts-notify.added.md` | The guide has an example for each of the four kinds, in a code block with its secret. The key table has the `observability` row and the `notify[]` row. The guide is published at `guides/alerts` and listed in the sidebar. |
+
+## Non-goals
+
+- No paging or escalation integration, no acknowledge or silence action, no notification for non-alert events, and nothing sends from Alertmanager. `alertdeliver.run` is called only from `alerts.poll`. Met.
+- The navigation change in `site/astro.config.mjs:152` adds one entry for the new guide in the platform's own docs site. It is not a template-owned layout, and AC-257.9 asks for the published guide. Met.
+
+## Deviations from the plan
+
+- Fixed since cycle 3: `docs/DOMAIN-MODEL.md:15` is back to `ADR-160`. The system plugin is at 1.30.0 in both `plugins/system/.claude-plugin/plugin.json:3` and `.claude-plugin/marketplace.json:128`.
+- `site/astro.config.mjs` and `tests/cplat/test_260_docs_structure.py:208` are in no task's `files`. Acceptable: the sidebar pin of spec 260 gains `guides/alerts`, so the guide is reachable. The pin is still an exact list, so it is no looser.
+- Plan `files` for t2, t6 and t8 still name `templates/gitops-app/...`. Acceptable: the code moved with main's rename.
+- `docs/adr/171-alert-notify-secrets-by-named-slots.md` and `docs/adr/README.md` are in no task's `files`. Acceptable: the design asks for the ADR.
+- `scripts/cplat/systemset.py:339`: a local `system set` without `--pr` no longer needs a clean tree. Acceptable: the changelog fragment documents it.
+- `plugins/system/commands/set.md`: the description is shortened to stay within the prompt baseline. Acceptable: approved 2026-12-19.
+- `docs/rules/...set.yml` and `docs/rules/register.yml` are listed in t4 but unchanged. Acceptable: no rule wording changed.
+- All tasks t1–t8 are `done: true`. There is no `ux.md`.
+
+## Contract
+
+The build matches `design.md`. One line is extra, `ERROR: notify: <line>`, for an invalid config (`scripts/cplat/alerts.py:86`), and `docs/ALERTS.md:96` documents it. Acceptable.
+
+## Tightened acceptance tests
+
+| File | Reason | Asserts the criterion as written |
+|---|---|---|
+| `tests/cplat/test_257_notify_poll.py::test_a_reopened_issue_posts_a_new_firing_ac_257_3` | the reopen trigger had no test | yes |
+| `tests/cplat/test_257_notify_poll.py::test_the_issue_cap_sends_exactly_one_summary_to_each_of_two_targets_ac_257_5` | the cap summary was tested with one target only | yes |
+| `tests/cplat/test_257_notify_config.py::test_the_guide_has_a_target_example_for_every_kind_ac_257_9` | the old test checked words only | yes |
+| `tests/cplat/test_257_notify_config.py` (`with_origin` fixture) | commits the setup so the tree is clean before `--pr` (approved 2026-12-19) | yes: only the setup changed |
+| `tests/cplat/test_257_notify_config.py:20` (`TEMPLATE`) | follows main's rename to `templates/system` (approved 2026-12-23, `spec test-diff --approve`) | yes |
+
+## Deferred test approvals
+
+| File | Rule | Reason | Looser |
+|---|---|---|---|
+| `tests/cplat/test_257_notify_poll.py:271` (wontfix) | answer | filter the alert names to the rules under test (approved 2026-12-20) | no: the suppressed HighErrorRate still sends nothing and Other still sends once |
+| `tests/cplat/test_257_notify_poll.py:288` (cap) | answer | the query matches only the Rule* alerts (approved 2026-12-20) | no: the counts are as written (one summary, "2 wait", 10 Rule*, 11 total) |
+| `tests/cplat/test_257_notify_poll.py:368` (failed firing) | answer | assert `"Resolved" in c[3]` (approved 2026-12-20) | no: the lowercase check could never match the real `**Resolved** at` comment, and the new check is just as strict |
+
+**Result:** pass
+
+## Mutation check (report only)
+
+2 of 20 mutants tested in 86 s (time budget of 90 s, `--budget`); the score covers the tested ones.
+
+0 of 2 mutants of the changed code were caught by the acceptance tests (0 %; spec 152, report only).
+
+Survived (a test that names the criterion would fail if it checked this):
+- `scripts/cplat/alertdeliver.py:17 4 → 5`
+- `scripts/cplat/alertdeliver.py:18 60 → 61`

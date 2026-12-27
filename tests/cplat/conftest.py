@@ -18,6 +18,24 @@ def _git_auto_maintenance_off() -> None:
 
 _git_auto_maintenance_off()
 
+
+def _own_tmpdir() -> None:
+    """#1666: a suite started without `cplat quiet` keeps what its tests leave (uv-<hash>.lock) out of the shared temp folder.
+    Set at import in the controller, so xdist workers inherit it; removed when the process ends."""
+    import atexit
+    import shutil
+    import tempfile
+
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        return
+    own = tempfile.mkdtemp(prefix="cplat-suite-")
+    os.environ["TMPDIR"] = own
+    tempfile.tempdir = None
+    atexit.register(shutil.rmtree, own, True)
+
+
+_own_tmpdir()
+
 import sleepguard
 
 sleepguard.install()  # spec 185: before any cplat module binds time.sleep
@@ -25,8 +43,12 @@ sleepguard.install()  # spec 185: before any cplat module binds time.sleep
 pytest_plugins = ["runtemp", "depsmap", "checkoutguard"]  # spec 208: the run's own directory, uv cache and temp root, removed when the run
 # passes; spec 212: --deps-record records the dependency map of a full run; #1395: no test moves the checkout
 
+# No bytecode under templates/: tests that import or run templates/*/scripts/*.py in place would create and
+# remove __pycache__ while copier scans the tree in another xdist worker (FileNotFoundError in scantree).
+sys.dont_write_bytecode = True
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+
 import pytest
-from console_support import console  # noqa: F401  (spec 122: the running-console fixture)
 from sleepguard import pytest_runtest_makereport, pytest_runtest_protocol  # noqa: F401  (spec 185: the real-sleep guard)
 from sharding import (  # noqa: F401  (spec 112: --shard / --shard-report)
     pytest_addoption,
@@ -93,8 +115,11 @@ def silent_sessions_are_not_pauses(request, monkeypatch):
 @pytest.fixture(autouse=True)
 def no_real_docker_port(request, monkeypatch):
     """Spec 199: the local Gateway port is asked of docker; tests never ask the developer's. Every test starts with no
-    LOCAL_CLUSTER and an empty cache; all but spec 199's own (which fake `docker` on PATH) get "no answer" (port 8088)."""
+    LOCAL_CLUSTER and an empty cache; all but spec 199's own (which fake `docker` on PATH) get "no answer" (port 8088). The search
+    for a cluster named after its cluster repo (#1691) finds nothing: it never asks the developer's kubectl."""
+    import localcluster
     import localport
+    monkeypatch.setattr(localcluster, "_kubectl", lambda args: None)
     monkeypatch.delenv("LOCAL_CLUSTER", raising=False)
     localport.reset()
     if not request.node.path.name.startswith("test_199_"):
@@ -221,7 +246,7 @@ def no_real_repo_sessions(monkeypatch):
         appship_proc.REAL_SPAWN, appship_proc.REAL_ALIVE = appship_proc.spawn, appship_proc.alive
     appship_proc.SPAWNED = []
 
-    def fake(clone, spec_id, gitops, parent_run, starts=1):
+    def fake(clone, spec_id, gitops, parent_run, starts=1, context=None):
         appship_proc.SPAWNED.append((str(clone), spec_id, str(gitops), parent_run, starts))
         return {"pid": 4242, "log": f"{clone}/session.log", "started": "2026-11-08T10:00:00", "starts": starts}
     monkeypatch.setattr(appship_proc, "spawn", fake)

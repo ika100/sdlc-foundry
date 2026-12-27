@@ -149,6 +149,16 @@ def major_reasons(base: str, changes: list[dict]) -> list[str]:
     return needing + dropped_majors(base)
 
 
+def mislabelled_breaking(found: list[tuple[str, str]]) -> list[str]:
+    """Errors for fragments of another kind whose text starts with BREAKING (#1660): they belong in `<id>-<slug>.breaking.md`."""
+    errors = []
+    for name, text in found:
+        if not name.endswith(".breaking.md") and text.lstrip("* \t\r\n").startswith("BREAKING"):
+            new = re.sub(r"\.(added|changed|fixed)\.md$", ".breaking.md", name)
+            errors.append(f"ERROR: {fragments.FRAGMENTS}/{name} starts with BREAKING: rename it to {new} (<id>-<slug>.breaking.md)")
+    return errors
+
+
 def cmd_needs_major(base: str) -> int:
     for reason in major_reasons(base, changes_since(base)):
         print(reason)
@@ -164,6 +174,7 @@ def cmd_rows(base: str) -> int:
         if found:
             body, label = fragments.assemble(body, found), f"{label} and {fragments.FRAGMENTS}"
     errors = [f"ERROR: {CHANGELOG}: {where} repeats a paragraph" for where in repeated_paragraphs(text)]
+    errors += mislabelled_breaking(fragments.read_fragments(REPO))
     for c, line in zip(changes, versions.diff_lines(changes, True)):
         if c["kind"] != "crds" and line not in body:      # a removed CRD version is not a row: it only needs the major release
             errors.append(f"ERROR: {CHANGELOG}: {label} does not list {line}")

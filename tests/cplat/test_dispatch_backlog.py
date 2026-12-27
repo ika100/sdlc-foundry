@@ -143,3 +143,41 @@ def test_a_spec_without_readable_front_matter_is_skipped(world, text, count):
     git(world.repo, "push", "-q", "origin", "main")
     git(world.repo, "fetch", "-q", "origin")
     assert len(_backlog().snapshot(world.repo, SLUG, max_age=0).specs) == count
+
+
+def _verified(world, sid):
+    d = world.repo / "docs" / "specs" / sid
+    (d / "verification.md").write_text("# Verification\n\n**Result:** pass\n")
+    git(world.repo, "add", "-A")
+    git(world.repo, "commit", "-qm", "verified")
+    git(world.repo, "push", "-q", "origin", "main")
+    git(world.repo, "fetch", "-q", "origin")
+
+
+def test_a_merged_spec_left_at_building_is_not_shipped_again(world):
+    """#1656: a passing verification.md on main with the status still `building` starts no ship unit."""
+    world.spec(10, "busy", status="building")
+    world.spec(11, "merged", status="building")
+    _verified(world, "011-merged")
+    assert _items(world, sources=["specs"]) == ["spec-010"]
+
+
+def test_land_writes_done_and_tasks_when_verification_passed(world):
+    """#1656: the land commits status done and every task done before it merges."""
+    import subprocess
+
+    import land_bookkeeping
+    import spec as specmod
+    sid = world.spec(12, "late", status="building")
+    d = world.repo / "docs" / "specs" / sid
+    (d / "verification.md").write_text("**Result:** pass\n")
+
+    def run(cmd, cwd=None, check=True):
+        return subprocess.run(cmd, cwd=cwd, check=check, capture_output=True, text=True)
+
+    lines = land_bookkeeping.finish(world.repo, sid, run)
+    sp = specmod.find(world.repo, sid)
+    assert lines and sp.status == "done"
+    assert all(t.get("done") for t in sp.plan[0]["tasks"])
+    assert "Signed-off-by" in git(world.repo, "log", "-1", "--format=%B")
+    assert land_bookkeeping.finish(world.repo, sid, run) == []

@@ -12,7 +12,7 @@ ALPHA = f"{ORG}/alpha-gitops"
 def world(shared_renders, tmp_path, monkeypatch):
     repo = cluster_repo(shared_renders, tmp_path)
     s = stubs(tmp_path, monkeypatch)
-    (repo / ".platform-version").write_text("platform: 5.1.0\n")
+    (repo / ".platform-version").write_text("platform: 6.0.0\n")
     return repo, s
 
 

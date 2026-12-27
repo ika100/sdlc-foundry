@@ -1,4 +1,4 @@
-"""`cplat ui notify [--once | --loop] [--repo-dir DIR]`: the local notifier of the console (spec 122, AC-122.2, AC-122.23 - AC-122.26).
+"""`cplat notify [--once | --loop] [--repo-dir DIR]`: the notifier of a system (spec 122, AC-122.2, AC-122.23 - AC-122.26).
 
 It turns events (needs items, open alert/smoke/retro issues, runs newly done) into one notification per `instant` channel,
 resolves them everywhere when the event leaves its source, holds them during quiet hours and sends the digest.
@@ -32,7 +32,7 @@ REVIEW_REQUEST = ("approve", "answer")           # GitHub already asks for a rev
 ASSIGN = ("alert", "smoke", "retro", "signal")           # GitHub: assign the user to the existing issue
 ISSUE_LABELS = {"alert": "alert", "smoke-failure": "smoke", "signal": "signal"}
 HELD = "held"
-CONSOLE_KINDS = ("approve", "answer", "escalation", "promote", "review")      # the needs kinds the console notifier sends
+NOTIFIER_KINDS = ("approve", "answer", "escalation", "promote", "review")      # the needs kinds the system's notifier sends
 STALE_AFTER = dt.timedelta(hours=72)    # an escalation not sent by then is not news any more (#355)
 FINISHED = ("done", "superseded")       # spec statuses after which an escalation of the spec is stale (#355)
 
@@ -157,7 +157,7 @@ def collect(repo_dir: Path) -> dict:
             "issues_failed": failed}
 
 
-def events_of(doc: dict, kinds: tuple[str, ...] = CONSOLE_KINDS) -> dict[str, dict]:
+def events_of(doc: dict, kinds: tuple[str, ...] = NOTIFIER_KINDS) -> dict[str, dict]:
     """key -> event: `event`, `title`, `text`, `repo`, `number`, `prod`, `spec`; needs items of `kinds` only."""
     out: dict[str, dict] = {}
     for it in (doc.get("needs") or {}).get("items") or []:
@@ -383,7 +383,7 @@ def _spec_status(repo: str, spec: str, cache: dict) -> str | None:
 
 def _why_dropped(ev: dict, doc: dict, when: dt.datetime, cache: dict) -> str | None:
     """`stale`, `finished` or None: an escalation that was not sent yet is dropped when it is older than STALE_AFTER, when a
-    run of its spec finished after it, or when its spec is done in its repo. A notifier started late (the console's
+    run of its spec finished after it, or when its spec is done in its repo. A notifier started late (the system's
     first start, a new state file) would otherwise post every escalation of the last 30 days at once (#355)."""
     if ev.get("event") != "escalation":
         return None
@@ -457,15 +457,15 @@ def run_once(repo_dir: Path) -> None:
     """One pass: detect events, send instant notifications, resolve gone events, send the digest when due."""
     cfg = notify_config.load()
     doc = collect(Path(repo_dir))
-    process(cfg, doc, state_path((doc.get("needs") or {}).get("system") or "system"), kinds=CONSOLE_KINDS,
+    process(cfg, doc, state_path((doc.get("needs") or {}).get("system") or "system"), kinds=NOTIFIER_KINDS,
             digest=_send_digest, every_day=False)
 
 
-def process(cfg: notify_config.Config, doc: dict, path: Path, *, kinds: tuple[str, ...] = CONSOLE_KINDS, digest=None,
+def process(cfg: notify_config.Config, doc: dict, path: Path, *, kinds: tuple[str, ...] = NOTIFIER_KINDS, digest=None,
             every_day: bool | None = None, scope: str | None = None) -> dict[str, dict]:
     """One pass over `doc` with the state at `path`: instant notifications for new events (needs items of `kinds`), quiet
     hours, resolving gone events, and `digest(cfg, state, doc, when)` when due and not quiet. `every_day` defaults to
-    true when a custom `digest` is given only (the dispatcher's digest is daily, the console's follows `digest.days`).
+    true when a custom `digest` is given only (the dispatcher's digest is daily, the system's notifier follows `digest.days`).
 
     `scope` limits the pass to the events and state records whose key starts with it, and skips the digest (spec 264).
     The result maps each handled key to what happened per channel: `sent`, `already`, `quiet`, `failed` ({channel: error})
@@ -562,7 +562,7 @@ def _process(cfg: notify_config.Config, doc: dict, path: Path, kinds: tuple[str,
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="cplat ui notify", description="Send notifications and digests for a system (spec 122).")
+    p = argparse.ArgumentParser(prog="cplat notify", description="Send notifications and digests for a system (spec 122).")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--once", action="store_true", help="one pass, then exit (default)")
     mode.add_argument("--loop", action="store_true", help=f"repeat every {INTERVAL} seconds")

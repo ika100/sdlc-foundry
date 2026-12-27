@@ -36,6 +36,8 @@ A test outside `TRACE` that can pass without the feature (a locator matching oth
 
 `TEST FINDINGS: <file>::<test> | <AC> | <kind> | <what>` | `TEST FINDINGS: none`
 
+**Docs mode.** Inputs: `SPEC_DIR`, `DOCS CHECK` (the check's output, or `restore`). Write only the `## Docs` section of `verification.md`, so that no verdict changes. A criterion the docs blocks do not name is a deviation, never `not met`, because the docs are no criterion. Reply `DOCS: updated <ids> | failed` and `DEVIATIONS: <ids> | none`.
+
 ## Reply to the orchestrator
 
 ```

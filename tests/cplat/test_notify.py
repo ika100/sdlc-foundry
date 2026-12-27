@@ -14,7 +14,7 @@ import pytest
 import yaml
 
 import core
-from console_support import need
+from needs_fixtures import need
 from system_fixtures import rich5, write_system
 
 WEBHOOK = "https://hooks.slack.test/services/T/B/X"
@@ -384,5 +384,5 @@ def test_the_cli_routes_ui_notify_once_ac_122_23(tmp_path, monkeypatch, capsys):
     import cplat
     w = World(tmp_path, monkeypatch, INSTANT, TUE_NOON)
     w.needs = [esc()]
-    assert cplat.main(["ui", "notify", "--once", "--repo-dir", str(w.repo)]) == 0
+    assert cplat.main(["notify", "--once", "--repo-dir", str(w.repo)]) == 0
     assert len(w.posts) == 1

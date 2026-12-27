@@ -28,8 +28,7 @@ T = ROOT / "templates" / "system"
 BKEYS = "url, user, password"
 BIND = ("bind events APIs to it: an events API uses the system's only broker, or set apis.<api>.broker: <name>; its provider and consumers then get "
         "NATS_URL, NATS_USER, NATS_PASSWORD and EVENTS_<API>_* (no uses: needed)")
-NACK_STEP = ("the platform installs the NACK controller through operators/ (a cluster without the Argo CD application platform-operators needs operators/root.yaml applied once, by a person: KUBE_CONTEXT=<ctx> devbox run bootstrap; after that new operators arrive through git, and /system:ship applies it itself on the local cluster); "
-             "environments with operators: owner need it installed by their owner")
+NACK_STEP = "the platform installs the NACK controller through operators/"
 CREATE_STEP = "create on the external broker the streams and durable consumers that devbox run render prints (the platform creates none there)"
 
 
@@ -108,7 +107,7 @@ def test_a_broker_added_by_the_command_renders_its_objects_once_an_api_is_bound_
     (repo / SYS).write_text(yaml.safe_dump(doc, sort_keys=False))
     done = subprocess.run([sys.executable, "scripts/render.py"], cwd=repo, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
-    assert (repo / bdir("dev") / "server.yaml").is_file() and (repo / "operators/apps/nack.yaml").is_file()
+    assert (repo / bdir("dev") / "server.yaml").is_file() and not (repo / "operators").exists()
 
 
 def test_add_an_external_broker_writes_the_small_typed_entry_ac_119_4(repo):  # AC-119.4
@@ -126,8 +125,7 @@ def test_add_an_external_broker_with_a_path_ac_119_4(repo):  # AC-119.4
 def test_add_prints_the_next_steps_of_an_in_cluster_broker_ac_119_4(repo, capsys):  # AC-119.4
     rc, out, err = run("resource", "add", "bus", "--type", "broker", "--repo-dir", repo, capsys=capsys)
     assert rc == 0, err
-    assert BIND in out and NACK_STEP in out
-    assert out.index(BIND) < out.index(NACK_STEP)
+    assert BIND in out and NACK_STEP not in out and "through operators/" not in out
     assert "let components use it" not in out and "CloudNativePG" not in out and "SeaweedFS" not in out
 
 
@@ -499,58 +497,61 @@ def nack_rows(repo):
     return [c for c in doctor.check_operators(repo) if c["name"] == "operator nack"]
 
 
+def op_system(path, doc):
+    """A 6.0 system repo the doctor reads its operator needs from: the system plus the repo's own renderer (spec 247)."""
+    write_system(path, doc)
+    (path / "scripts").mkdir(exist_ok=True)
+    shutil.copy(RENDER5, path / "scripts" / "render.py")
+    return path
+
+
 def test_doctor_is_ok_when_nack_matches_ac_119_22(tmp_path, monkeypatch):  # AC-119.22
     kube(monkeypatch, nack=want()["operator_version"])
-    write_system(tmp_path, bsys())
+    op_system(tmp_path, bsys())
     [row] = nack_rows(tmp_path)
-    assert row["status"] == "ok" and row["detail"] == "installed 0.24.0, expected 0.24.0 (Argo CD application operator-nack)"
+    assert row["status"] == "ok" and row["detail"] == "installed 0.24.0, expected 0.24.0 (no cluster repo lists this system)"
 
 
 def test_doctor_warns_naming_a_missing_nack_ac_119_22(tmp_path, monkeypatch):  # AC-119.22
     kube(monkeypatch)
-    write_system(tmp_path, bsys())
+    op_system(tmp_path, bsys())
     [row] = nack_rows(tmp_path)
-    assert row["status"] == "warn" and row["detail"] == "not installed in the current kube context, expected 0.24.0 (Argo CD application operator-nack)"
-    assert "apply operators/root.yaml once: KUBE_CONTEXT=" in row["fix"]
+    assert row["status"] == "warn" and row["detail"] == "not installed in the current kube context, expected 0.24.0 (no cluster repo lists this system)"
+    assert "list nack in" in row["fix"] and "cluster.yaml" in row["fix"]
 
 
 def test_doctor_warns_naming_both_versions_when_nack_differs_ac_119_22(tmp_path, monkeypatch):  # AC-119.22
     kube(monkeypatch, nack="0.23.0")
-    write_system(tmp_path, bsys())
+    op_system(tmp_path, bsys())
     [row] = nack_rows(tmp_path)
-    assert row["status"] == "warn" and row["detail"] == "installed 0.23.0, expected 0.24.0 (Argo CD application operator-nack)"
-    assert row["fix"] == "sync operator-nack in Argo CD"
+    assert row["status"] == "warn" and row["detail"] == "installed 0.23.0, expected 0.24.0 (no cluster repo lists this system)"
+    assert row["fix"] == "sync operator-nack in the cluster repo's Argo CD"
 
 
-def test_doctor_checks_owner_managed_environments_too_ac_119_23(tmp_path, monkeypatch):  # AC-119.23
-    doc = bsys()
-    for e in ("dev", "staging", "prod"):
-        doc["environments"][e]["operators"] = "owner"
-    write_system(tmp_path, doc)
+def test_doctor_names_the_cluster_repo_that_lists_the_system_ac_119_23(tmp_path, monkeypatch):  # AC-119.23 (spec 247)
+    import doctor
+    monkeypatch.setattr(doctor, "_cluster_info", lambda r: (["acme/home"], False))
+    op_system(tmp_path, bsys())
     kube(monkeypatch)
     [row] = nack_rows(tmp_path)
-    assert row["status"] == "warn" and row["detail"] == ("not installed in the current kube context, expected 0.24.0 "
-                                                          "(operators: owner in dev, prod, staging)")
-    assert row["fix"] == "install the nack chart 0.35.0 (operator 0.24.0)"
-    kube(monkeypatch, nack="0.23.0")
-    [row] = nack_rows(tmp_path)
-    assert row["status"] == "warn" and "installed 0.23.0, expected 0.24.0" in row["detail"] and row["fix"] == "move the nack chart to 0.35.0 (operator 0.24.0)"
+    assert row["status"] == "warn" and row["detail"] == "not installed in the current kube context, expected 0.24.0 (cluster repo acme/home)"
+    assert row["fix"] == "list nack in acme/home's cluster.yaml (the system commands open that PR)"
     kube(monkeypatch, nack="0.24.0")
     [row] = nack_rows(tmp_path)
-    assert row["status"] == "ok" and "operators: owner in" in row["detail"]
+    assert row["status"] == "ok" and "(cluster repo acme/home)" in row["detail"]
 
 
 def test_doctor_has_no_nack_row_without_an_in_cluster_broker_or_kubectl_ac_119_23(tmp_path, monkeypatch):  # AC-119.23
     kube(monkeypatch)
-    write_system(tmp_path / "in", bsys())
+    op_system(tmp_path / "in", bsys())
     assert [c["name"] for c in nack_rows(tmp_path / "in")] == ["operator nack"]
-    write_system(tmp_path / "ext", bsys({"bus": broker(external=True)}))
-    write_system(tmp_path / "none", system({"d": db()}, {"api": comp("api", ["d"])}))
-    write_system(tmp_path / "unused", bsys(comps={"api": comp("api")}, apis={}))
+    op_system(tmp_path / "ext", bsys({"bus": broker(external=True)}))
+    op_system(tmp_path / "none", system({"d": db()}, {"api": comp("api", ["d"])}))
+    op_system(tmp_path / "unused", bsys(comps={"api": comp("api")}, apis={}))
     for d in ("ext", "none", "unused"):
         assert nack_rows(tmp_path / d) == [], d
     kube(monkeypatch, kubectl=False)
-    write_system(tmp_path / "plain", bsys())
+    op_system(tmp_path / "plain", bsys())
     assert nack_rows(tmp_path / "plain") == []
 
 
@@ -558,8 +559,9 @@ def test_doctor_lists_nack_after_the_other_operators_ac_119_22(tmp_path, monkeyp
     import doctor
     kube(monkeypatch)
     comps = {"api": comp("api", ["d"], provides=["orders"]), "web": comp("web", consumes=["orders"])}
-    write_system(tmp_path, bsys({"bus": broker(), "d": db()}, comps))
-    assert [c["name"] for c in doctor.check_operators(tmp_path)] == ["operator cloudnative-pg", "operator nack"]
+    op_system(tmp_path, bsys({"bus": broker(), "d": db()}, comps))
+    names = [c["name"] for c in doctor.check_operators(tmp_path)]
+    assert [n for n in names if n in ("operator cloudnative-pg", "operator nack")] == ["operator cloudnative-pg", "operator nack"]
 
 
 def test_doctor_has_one_row_per_in_cluster_broker_instance_ac_119_22(tmp_path, monkeypatch):  # AC-119.22
@@ -622,12 +624,6 @@ def test_doctor_has_no_broker_rows_without_kubectl_and_none_for_external_ones_ac
 
 # ---------------- AC-119.19 / .22 / .23: the cluster scripts ----------------
 
-def test_bootstrap_waits_for_the_nack_crd_ac_119_22():  # AC-119.22
-    text = (T / "scripts" / "bootstrap.sh").read_text()
-    assert "nack) crd=streams.jetstream.nats.io ;;" in text
-    assert "velero) crd=schedules.velero.io ;;" in text and "cloudnative-pg) crd=clusters.postgresql.cnpg.io ;;" in text
-
-
 def test_cluster_up_installs_or_waits_for_nack_ac_119_22():  # AC-119.22
     text = (T / "scripts" / "local-cluster.sh").read_text()
     for needle in ("WITH_NACK", "NACK_VERSION", "operators/apps/nack.yaml", "0.35.0", "https://nats-io.github.io/k8s/helm/charts", "streams.jetstream.nats.io",
@@ -653,12 +649,12 @@ def test_the_cluster_repo_copy_of_the_cluster_script_is_byte_equal_ac_119_22(): 
     assert "WITH_NACK" in dst.read_text() and dst.read_bytes() == src.read_bytes()
 
 
-@pytest.mark.parametrize("name", ["bootstrap.sh", "local-cluster.sh"])
-def test_the_cluster_scripts_parse_ac_119_22(name):  # AC-119.22
+@pytest.mark.parametrize("path", [T.parent / "cluster-gitops" / "scripts" / "bootstrap.sh", T / "scripts" / "local-cluster.sh"], ids=["bootstrap.sh", "local-cluster.sh"])
+def test_the_cluster_scripts_parse_ac_119_22(path):  # AC-119.22
     if not shutil.which("bash"):
         pytest.skip("no bash")
-    assert "nack" in (T / "scripts" / name).read_text()
-    p = subprocess.run(["bash", "-n", str(T / "scripts" / name)], capture_output=True, text=True)
+    assert "nack" in path.read_text() or path.name == "bootstrap.sh"   # spec 247: bootstrap.sh takes the operators from render.py --crds
+    p = subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True)
     assert p.returncode == 0, p.stderr
 
 
@@ -668,7 +664,7 @@ def test_the_cluster_scripts_parse_ac_119_22(name):  # AC-119.22
 def world(shared_renders, tmp_path, monkeypatch):
     crepo = cluster_repo(shared_renders, tmp_path)
     s = stubs(tmp_path, monkeypatch)
-    (crepo / ".platform-version").write_text("platform: 5.1.0\n")
+    (crepo / ".platform-version").write_text("platform: 6.0.0\n")
     return crepo, s
 
 
@@ -775,7 +771,7 @@ def test_the_e2e_script_reads_the_pending_counts_ac_119_16():  # AC-119.16 (need
 
 
 def test_the_e2e_script_proves_the_pins_and_the_declared_objects_ac_119_20():  # AC-119.20 (needs a cluster)
-    need(e2e(), "operators/apps/nack.yaml", "0.35.0", "0.24.0", "2.15.1", "2.15.2-alpine")
+    need(e2e(), "nack_pin=0.35.0", "0.35.0", "0.24.0", "2.15.1", "2.15.2-alpine")
 
 
 def test_the_e2e_script_applies_the_declared_objects_with_full_kind_names_ac_119_21():  # AC-119.21 (needs a cluster)

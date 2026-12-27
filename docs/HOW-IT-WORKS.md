@@ -19,7 +19,7 @@ When something goes red, the run sends it back:
 - Inside the build, a red gate (lint, types, tests, `devbox run ci`) goes back to the coder of the task.
 - Every criterion the reviewer marks NOT MET goes back to the coder whose task covers it. The tests and the review then run again, at most twice before the run escalates with `verification.md`.
 - After the PR, red CI goes back to the coder that owns the files, and a merge conflict goes back to the architect.
-- After three red rounds, or on a decision the spec does not answer, the run escalates to you. You see it in the console Inbox and through the notifications you chose ([console](console.md)).
+- After three red rounds, or on a decision the spec does not answer, the run escalates to you. You see it in `cplat needs` and through the notifications you chose ([notifications](notifications.md)).
 
 `/system:ship` does the same for a system, repo by repo in plan order. A dispatcher, `cplat dispatch`, starts the fix run of a triaged issue and the ship run of an approved spec in parallel slots, so you no longer start each run yourself ([dispatcher](dispatch.md)). A spec is approved as a pull request: `/component:spec` publishes it as a draft, and approving merges it.
 

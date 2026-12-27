@@ -46,8 +46,7 @@ def test_the_scan_sees_every_detached_popen():
     """The rule above covers the detached spawns #1148 named (a moved module must not slip out of the scan)."""
     detaching = {p.relative_to(ROOT).as_posix() for p, tree in _modules()
                  if any(k.arg == "start_new_session" for c in _calls(tree, {"Popen"}) for k in c.keywords)}
-    assert {"ship_handoff.py", "appship_driver.py", "appship_proc.py", "waitdetach.py", "dispatch_units.py",
-            "console/actions.py", "console/switcher.py"} <= detaching
+    assert {"ship_handoff.py", "appship_driver.py", "appship_proc.py", "waitdetach.py", "dispatch_units.py"} <= detaching
 
 
 def test_on_uvs_temporary_python_the_prefix_runs_through_uv_script(monkeypatch):
@@ -66,6 +65,14 @@ def test_a_command_on_the_temporary_python_is_refused():
     with pytest.raises(OSError, match="temporary Python"):
         detached.refuse_ephemeral([EPHEMERAL, "cplat.py"])
     assert detached.refuse_ephemeral(["/usr/bin/python3", "cplat.py"]) == ["/usr/bin/python3", "cplat.py"]
+
+
+def test_an_issue_text_that_quotes_a_temporary_python_does_not_stop_the_start_issue_1669():
+    text = f"/component:fix Issue #1669.\n[gw0] darwin -- Python 3.13.3 {EPHEMERAL}\nend"
+    cmd = ["/bin/bash", "/x/scripts/uv-script.sh", "/x/scripts/cplat/cplat.py", "headless", "run", text]
+    assert detached.refuse_ephemeral(cmd) == cmd
+    with pytest.raises(OSError, match="temporary Python"):
+        detached.refuse_ephemeral(["/bin/bash", EPHEMERAL, *cmd[2:]])
 
 
 @pytest.fixture()

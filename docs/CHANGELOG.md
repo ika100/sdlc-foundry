@@ -6,6 +6,225 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [6.1.0] - 2026-12-27
+
+### Added
+
+**A CI job runs the dispatcher in a clean Linux container on every pull request that touches it (#1614).** The `headless-container` workflow starts a plain container (no `gh` or Claude Code login, an empty home directory, no terminal) when a PR changes `scripts/cplat/dispatch*`, `headless*`, `usage*` or the doctor. Credentials are fake variables only, `claude` and `gh` are stubs, and the GitHub API is a local fixture. `cplat platform doctor --unattended` must pass and `cplat dispatch start --once` must start one unit whose `cplat headless` run reaches the stub `claude`; the job fails when anything asks for a login or a terminal, or writes into the home directory. A hidden dependency on a stored login or a laptop's state is now caught in the PR, not in the next real headless run. The real-token run of AC-262.7 stays a person's check per release.
+
+**The repo variable `PIN_DEV=off` stops the automatic dev pin (#1698).** When `GITOPS_TOKEN` cannot reach the system repo, the `pin-dev` step failed every run of `main`. With `gh variable set PIN_DEV --body off` the step prints a notice and succeeds; `gh variable delete PIN_DEV` turns the pin on again. `cplat platform doctor` names the switch beside a missing `GITOPS_TOKEN`. **Action:** `/platform:update` in service repos.
+
+**A component ship accepts an existing system repo pull request for a gitops task (spec 279).** `cplat component ship gitops use <task> <pr-url>` records a PR that already holds the gitops change (checked against the task's files). `gitops prepare` reports a covered task instead of making a checkout, and also finds PRs the system ship passed on with the new `--gitops-pr` option of `cplat system ship repo start` and `repo resume`. A recorded PR is merged in plan order without being edited, and a joint run's dev PR is left to the system ship. `gitops pr` now validates and commits the session's change itself, so the session only edits files; the checkout moved to a folder an unattended `/component:ship` session may edit. The remote build slot's escalation now says the ship has gitops PRs to merge (opened or recorded). Update the plugins (`/plugin marketplace update`).
+
+### Changed
+
+**The coder reads a red check's code-scanning annotations before its second fix round, and the tester lists its expected passes before the red check.** The coder restructures the code until the flagged pattern no longer applies, never repeats an equivalent fix or dismisses the alert, and reports a needed change to a frozen test once as an open question. The tester traces a test of unchanged behaviour that passes at red time to a guard criterion, makes a new test fail for missing behaviour rather than a missing helper or a setup error, and lists the tests expected to pass, and why, first (retro 2026-W51, #1600). The architect prompt is unchanged: the out-of-plan rise came from two large specs, not many runs.
+
+### Fixed
+
+**The dispatcher starts a fix whose issue quotes a uv path (#1669).** The check that a detached process does not run on uv's temporary Python looked at every word of the command, also at the issue's text. An issue with such a path in its evidence ended at once with "the headless process could not be started". Only the words that run are checked now.
+Caused by: #1157
+
+**`component set --expose` and the other system commands refuse a 5.x system repo before any edit (#1679).** On a system repo whose own `scripts/render.py` predates 6.0, `component add|set|remove`, `resource add|remove`, `resource backup` and `system set` edited `system.yaml` and the overlay and then crashed with `AttributeError: operator_needs`, leaving the edits behind. They now stop first with a `fix:` line naming `/platform:update --migrate`, and a command that has already rendered restores the tree.
+**Action:** none; run `/platform:update --migrate` in a 5.x system repo before using these commands.
+Caused by: v6.0.0
+
+**`scripts/bootstrap.sh` of a cluster repo no longer hangs on a credential prompt when it fetches origin/main (#1685).** The fetch of the private cluster repo ran without a time limit and asked the git credential helper, so on macOS a Keychain dialog could block `cluster-up` with no output. The fetch now uses `REPO_TOKEN`, never prompts, and gives up after `FETCH_TIMEOUT` seconds (default 30) with one line saying the check was skipped. **Action:** `/platform:update` in cluster repos.
+Caused by: unknown
+
+**`system new` shows the cluster repo's warning, next step and undo lines (#1686).** The report dropped what creating the cluster repo reported: a failed branch protection (on GitHub Free) and its "protect main by hand" step, and "To undo" left out the cluster repo. They now appear like those of the other repos.
+Caused by: unknown
+
+**`devbox run bootstrap` now waits until each operator's Deployments are Available, not only for its CRD (#1687).** A cluster PR that added an operator such as `external-secrets` let bootstrap finish once the CRD existed, while the operator's webhook had no ready pod yet. Argo CD's first sync of the `ClusterSecretStore` was refused (`no endpoints available`), and the next `cplat system wait` ended RED for about two minutes. Bootstrap now waits for the Deployments in each operator's namespace (up to 10 minutes) before it applies the systems. Re-render the cluster repo (`/platform:update`) to get it.
+Caused by: unknown
+
+**Dev is pinned sooner after a merge that reuses the pull request's image (#1690).** `main` recognised the tested image at once, but published it and asked for the dev pin in a chain of four jobs, which took 76 to 128 seconds instead of the promised 60. Now one job, `publish-reused`, does both right after the check, without waiting for the gate jobs that only repeat the pull request's result. A run without reuse is unchanged. **Action:** run `/platform:update` in each service and website repo.
+Caused by: #1568
+
+**A retry of a merged spec goes on at its deploy (#1693).** `cplat component ship start` revived an archived escalated run only for a spec that was not `done`; a done spec needed a clone whose tree equals `origin/main`, and otherwise started again at the red tests (`unit red-tests is stale`). A done spec whose escalated run had merged its PR now resumes that run at its phase, usually deploy.
+Caused by: unknown
+
+**A repo session of a system ship gets the ship's `--context` (#1693).** `cplat system ship start --context C` kept the context in its own state only, so each repo's headless ship ran its deploy smoke on whatever kube context the shell had selected, and a repo restarted after `repo resume --answer` held again for the same reason. The session is now started with `CPLAT_KUBE_CONTEXT` set to the ship's context.
+Caused by: unknown
+
+**A plan that adds a test to a frozen TypeScript or JavaScript test file no longer stops an unattended ship (#1694).** `cplat spec test-diff` now accepts whole `test(...)` and `it(...)` calls added at the top level or inside an existing `describe` block (AC-230.7, spec 230), as it already did for Python; skips, hooks, other statements and anything it cannot read as whole calls are still refused.
+Caused by: unknown
+
+**`cplat resource restore|backup|query` and `system restore` refuse a kube context that runs another system (#1695).** Without `--context` they took the current context unchecked, so a context another session had switched to another system's cluster was found out only after the first read. They now check that the context runs the system (its Argo CD application `<system>-root`), and refuse, naming it, when it does not.
+Caused by: unknown
+
+**`system ship` finds a repo spec on its branch and no longer shows a dead session as running (#1696).** A component checkout that was back on `main` made `system ship next` and `component ship start` fail with "no single spec matches", crashed the driver and escalated it as `environment`. Both now look for the spec on its `feature/<id>` branch and switch to it; a spec that is still not found escalates that repo with the reason, and a repo whose session has ended shows `session ended` instead of `running`.
+Caused by: unknown
+
+**`cplat system wait` no longer turns RED while a restored database copy is still starting (#1706).** An app whose only Degraded resource is a CloudNativePG Cluster now waits 60 s (`DEGRADED_GRACE`) before it is RED; any other Degraded resource is RED at once as before.
+Caused by: unknown
+
+**A merged ship no longer stays open at `red-tests` when the local feature branch is gone (#1707).** The unit check fell back to `HEAD` and found no acceptance-test commit. It now falls back to the remote feature branch and counts the unit done once the PR is merged.
+Caused by: unknown
+
+**A smoke browser that cannot start is now an environment failure, not a code failure (#1708).** When Chromium could not start on the machine running the ship (missing system libraries or fonts), the dev smoke ended red, the ship escalated with cause code and filed a "Smoke red in dev" issue in the component repo, although the deployed app was fine. A smoke run where no test passed and the output shows a broken browser (`error while loading shared libraries`, `Fontconfig error`, a missing browser executable) is now classed as environment: no issue is filed, staging is not promoted, and the escalation names the install command (`npx playwright install --with-deps chromium`).
+Caused by: unknown
+
+## [6.0.2] - 2026-12-26
+
+### Fixed
+
+**New Python repos can be created again (#1703).** A change in the package source devbox uses broke its build of `pip-audit`, so `devbox install` failed in every new `service-python` and `library-python` repo. The templates never used that build: `scripts/deps.sh` runs pip-audit with `uvx`. It is no longer a devbox package, and `deps.sh` holds its version. **Action:** run `/platform:update`; it removes the package from `devbox.json` unless your repo pinned another version.
+Caused by: none
+
+**`devbox run validate` says why it fails (#1705).** In a system or cluster repo it ended without a message when kubeconform failed, because devbox stops a recipe at the first failing command. It now prints what kubeconform found. When a schema could not be downloaded, it tries once more before it turns red. **Action:** run `/platform:update`.
+Caused by: unknown
+
+## [6.0.1] - 2026-12-25
+
+### Fixed
+
+**A new system can pull its private images again (#1682).** Packages that GitHub Actions pushes are private, also from a public repo, and 6.0.0 created no pull secret, so the first deploy of a new system ended in `ImagePullBackOff`. `/system:new` now writes `external-secrets` and `pullSecret` into the first commit of the cluster repo it creates. **Action:** a cluster repo created with 6.0.0 needs both by hand: see [the cluster guide](CLUSTERS.md).
+Caused by: #1522
+
+**The cluster repo's CI reads public system repos without `SYSTEMS_TOKEN` (#1683).** In 6.0.0 its check stayed red until a person had created that token, even when every system repo was public. The check now falls back to the workflow's own token, `/cluster:add` asks for the secret only when a listed repo is not public, and `/system:new` leaves the step out for public systems. Private system repos still need it.
+Caused by: #1522
+
+**The rendered pull secret passes the cluster repo's own secrets scan (#1684).** The scan took three field names in `rendered/operators/pull-secret.yaml` for credentials. The render now writes the scan's allow comment on those lines.
+Caused by: #1485
+
+**"Approve and ship" lands the spec pull request (#1688).** The background landing crashed on the pull request's number, so no spec landed, and "Land again" was refused once the ship had finished the spec. Both work now.
+Caused by: #1511
+
+**A docs-only pull request can merge in a protected repo again (#1689).** Since 6.0.0 the CI jobs `quality`, `test`, `security` and `ci-extra` had a computed name, which GitHub shows as raw text when the job is skipped, so the required checks never appeared. The jobs have fixed names again; a reused run is named in the run summary. **Action:** run `/platform:update` in repos that took the 6.0.0 templates.
+Caused by: #1568
+
+**cplat finds the local cluster that runs a system (#1691).** Since 6.0.0 the local cluster is named after the cluster repo, but the ship, the smoke tests, `/instance:secret` and the local URLs still looked for `k3d-<system>-local`. They now take the local cluster whose Argo CD holds the system, and never guess when several fit.
+Caused by: #1522
+
+**`/resource:backup` names the operators a backup needs and opens the cluster pull request (#1692).** In 6.0.0 it said nothing about the missing operators for the bucket and the backup plugin, so the environment got neither the backup nor the database.
+Caused by: #1522
+
+## [6.0.0] - 2026-12-24
+
+### BREAKING
+
+**BREAKING: the cluster repo is the only owner of operators.** From 6.0 a system repo installs no operators: it renders no `operators/` folder, and `environments.<env>.operators`, `property_operators` and `resource_metrics` are gone. Every system that deploys is listed by a cluster repo, which installs the operators (External Secrets, Kyverno, LGTM, CloudNativePG and the rest) ([ADR-162](adr/162-cluster-repo-owns-operators.md), spec 247). `/system:new` creates the cluster repo `<org>-cluster` or joins the organization's one (`--cluster <name>` chooses), and the quickstart runs `cluster-up` there. A plain `/platform:update` of a 5.x repo that installed its own operators refuses, and `/platform:fleet update` skips it and opens no migration PR. **Action:** for each 5.x system repo, update the plugins (`/plugin marketplace update`), preview with `/platform:update --migrate --dry-run`, then run `/platform:update --migrate`. It opens the cluster repo's operator pull request and stops; merge it and run `devbox run bootstrap` in the cluster repo once. Run `/platform:update --migrate` again for the system's pull request (the 6.0 update and the removal of `operators/`, with a proof that the render is byte-identical) and the cluster repo's registration pull request, and merge both. Nothing is reinstalled and no data is lost: [CLUSTERS.md](CLUSTERS.md#moving-an-existing-cluster).
+
+**BREAKING — every component belongs to one system, one system per repo, the template and shape are called system** (spec 248). Every component, a library too, is listed in one system and records it in `.platform-app.yml`, so `/component:new` requires `--system <owner>/<repo>` and lists the component in that system repo. A repo holds one system: `devbox run render`, `devbox run check` and every system, component, resource and instance command refuse a repo with several systems, and `/platform:update` prints the numbered steps to split it ([Splitting a repo with several systems](CLUSTERS.md#splitting-a-repo-with-several-systems)). The template and shape `gitops-app` are renamed `system` (`templates/system`); an old id found in a repo is read as `system` until the next `/platform:update` rewrites it. A system repo with only libraries has nothing to deploy and needs no deploy secret. `/platform:doctor` and the fleet update report components that no system lists. The domain model of 6.0 shows the Domain as decided ([ADR-160](adr/160-every-component-belongs-to-one-system.md), [ADR-150](adr/150-domains-are-github-orgs-built-when-needed.md)). **Action:** split every repo that holds several systems with the steps above, run `/platform:update` in each repo, and list each unlisted component with `/component:add <name> --system <owner>/<repo>`.
+
+**A cluster repo now declares the gateway and the pull secret for private images (spec 249).** `cluster.yaml` and the exception files accept `gateway` and `pullSecret`; `devbox run check` fails a system whose `gateway` or `secretStore` differs from the cluster's, and a `pullSecret` without `external-secrets`. With `pullSecret` the cluster renders a `ClusterExternalSecret` and a reconciler that put the pull secret into every system namespace, and the system render now labels those namespaces and writes `{name, namespace}` elements into each `applicationset.yaml`, so every system's tree changes once when it takes this release. Local `cluster-up` no longer creates `ghcr-pull` in each namespace or patches ServiceAccounts: it writes your token only into the default local store entry. **Action:** before relying on private images, add `pullSecret: {key: <entry>}` to `cluster.yaml`, list `external-secrets` in the operators, and store a `read:packages` token under that entry with `username` and `token`; delete any hand-made `ghcr-pull` Secret so the platform's replaces it, as [the cluster guide](CLUSTERS.md#replace-a-hand-made-pull-secret) describes, and run `devbox run render` in each system repo and cluster repo.
+
+**The local web console is removed (spec 273).** `/platform:ui`, `cplat ui` and `cplat platform ui` are gone, and `cplat next` and `cplat needs` show what waits; `cplat ui notify` is now `cplat notify`, with the same options and state. **Action:** change the cron or launchd line to `cplat notify --once --repo-dir <clone>`, update the plugins (`/plugin marketplace update`), and optionally delete `~/.local/state/sdlc-foundry/console/`.
+
+**The 4.x commands, the `app` and `gitops` plugins and the 4.x migration are removed (spec 274).** The tombstones of 5.0 are gone: the 9 commands of `shared` (such as `/shared:doctor`), the 9 of `svc` (such as `/svc:ship`), the 5 of `app` (such as `/app:build`) and the 4 of `gitops` (such as `/gitops:compose`) no longer exist, 27 in all, and so do the `app` and `gitops` plugins. `shared` is 2.0.0 and `svc` is 5.0.0 and keep their agents, hooks and launcher. The 4.x names of `cplat` (such as `cplat ship`) are unknown commands and exit 2. The migration of a 4.x repo and its frozen renderer are removed: `cplat platform update` and `/platform:fleet update` refuse a 4.x repo with one line, change nothing and open no PR. `cplat platform update` removes `app@sdlc-foundry` and `gitops@sdlc-foundry` from `enabledPlugins` of every repo stamped 5.0 or later, and `/platform:doctor` warns while they are enabled. **Action:** update the plugins (`/plugin marketplace update`). Move a 4.x repo in two steps: run `CPLAT_REF=v5.42.2 cplat platform update --migrate` (or `CPLAT_REF=v5.42.2 cplat platform fleet update` for many repos), merge its PR, then run `cplat platform update --migrate` with 6.0; see [the guide](migrating-from-4x.md) and [ADR-054](adr/054-five-zero-interface-and-proved-migration.md).
+
+### Added
+
+**`/instance:rollback` and `cplat instance rollback` roll a component back in one environment (spec 256).** Rolling back used to mean reverting the promotion PR by hand. The new command reads the environment's pin history, pins the version it ran before (skipping versions a rollback moved away from; `--to` picks one) and opens one PR for one or more components. Staging and prod need a reason of 3 or more words. Prod prints a preview and opens its PR only with `--confirm prod`, never merges it and refuses to run unattended. A component with a database gets a warning that the schema is not downgraded. Update the plugins (`/plugin marketplace update`).
+
+**The alert poll can notify Slack, Teams, e-mail or a webhook (spec 257).** An environment's `observability.notify` lists up to three targets (`to`, `secret`, `severity`, `address`). The poll sends one message per change, a firing message and a resolved one to the same targets, retries a failed one for up to an hour and prints `ERROR: notify …` lines without ever printing an address. The address is a GitHub Actions secret named `ALERTS_NOTIFY_…`, never part of `system.yaml`; `/system:set --notify <to>=<SECRET>` adds a target in one PR and prints the `gh secret set` step. A local `cplat system set` (without `--pr`) no longer needs a clean working tree; only `--pr` does. Rendered manifests do not change, and the guide is [ALERTS.md](ALERTS.md). **Action:** only repos that use `notify` run `/platform:update` (the alerts workflow passes the named secrets).
+
+**A component can run on a schedule and renders a CronJob (spec 258).** A scheduled task used to be an external component with a hand-written package. Now a service component takes `schedule` (five cron fields, UTC) and an optional `command` (a list of arguments), and an instance takes `schedule` and `suspend: true`; removing `suspend` resumes the job. The CronJob gets the pod definition of the component's Deployment without ports or probes, never overlaps (`Forbid`), keeps three successful and three failed runs, starts up to 300 seconds late and retries once. `schedule` together with `port`, `probes`, `expose`, `replicas`, `scale`, `metrics` or a provided API is refused at render. `/component:add --schedule "<cron>" [--command "<args>"]` writes the keys, and `/component:set --schedule "<cron>"` or `--instance <env> --suspend|--resume` changes them. `/system:status` shows the last run, its result and whether the job is suspended; smoke skips a scheduled component with a `no URL (scheduled)` line, and a deploy is judged by the pinned image, not by the last run. `/platform:update` is needed only to use the new keys. Update the plugins (`/plugin marketplace update`).
+
+**The dispatcher runs unattended, without a terminal or a desktop session (spec 262).** Headless units and dispatcher model calls now write plan-usage readings from the rate-limit event of their output, so mode `plan` has readings on a host where nobody opens an interactive session; `cplat dispatch plan` and `status` name the origin of the reading in use (`headless run` or `status line`). With no reading at all, one unit runs until the first reading (`plan usage unknown: 1 unit until the first reading`) instead of every start being held. `cplat platform doctor --unattended` checks the five things an unattended run needs (Claude credential, GitHub credential, state directory, notification channel, budget mode), and `cplat dispatch start` exits 1 naming the missing variable (`CLAUDE_CODE_OAUTH_TOKEN` or `GH_TOKEN`) instead of failing in the first unit. See [Run unattended](dispatch.md#run-unattended). **Action:** none for interactive setups; for a server or container, export `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) and `GH_TOKEN`.
+
+**Six `cplat --json` outputs are public and stable** (spec 263). `cplat next`, `cplat needs`, `cplat dispatch status`, `cplat dispatch plan`, `cplat dispatch report` and `cplat runs` print JSON that a tool may read: [Public JSON outputs](JSON-OUTPUTS.md) lists every field with its type, whether it may be null and its meaning, and each output carries `"schema": 1`. A field may be added in any release; removing or renaming one, changing its type or its meaning raises that output's `schema` number and gets a changelog entry that names the output and its new number. A test holds the outputs to the page and the page to the latest release's page, and `cplat platform pr-check` fails a raised number without such an entry. Every other `--json` output stays internal. Nothing changes in the outputs themselves.
+
+**Any script or system can hold a dispatcher item with a reason (#264).** `cplat dispatch hold <item> --reason <text>` stops the dispatcher from starting the item and raises the need kind `hold`; the owner is notified once per item and reason, through the channels of `notify.yaml` (routed like `stuck` unless `events.hold` is set). `cplat dispatch hold <item> --clear` or `cplat dispatch resume <item>` lifts it. The command works without a policy file and without a running dispatcher. Two public JSON outputs gain fields, as additions under `schema: 1`: `cplat needs --json` lists the kind `hold` in `items[].kind`, and `cplat next --json` gains `waiting.entries` (id, kind, object, reason and command of each shown item). See [Public JSON outputs](JSON-OUTPUTS.md) and [the dispatcher](dispatch.md).
+
+**A build can run on another machine: `cplat dispatch claim` hands out a claim, `cplat dispatch build-claim` builds it anywhere and writes an outcome, and `cplat dispatch report-claim` books it on the dispatcher** (spec 265). A claim holds a slot and a lease, books its usage when reported and lands its pull request under the dispatcher's merge lock; `status`, `plan` and `report` show remote slots, expired leases and units with unknown usage as new fields (schema 1 stays), and [Public JSON outputs](JSON-OUTPUTS.md) lists the claim and the outcome documents, each with `Schema: 1`. Repositories that never claim behave as before; the guide is [Remote slots](dispatch.md#remote-slots).
+
+**The mutation check now also runs on the platform's own code (#267).** `cplat spec mutate` mutates the changed lines of `scripts/cplat/**/*.py` for a spec of shape `platform`, as it does for `src/**/*.py` in the Python shapes, and under `--write` it records a red baseline as a setup error in `verification.md` instead of stopping the build.
+
+### Changed
+
+**The slowest platform tests run about four times faster (#1599).** The seam test (`test_178_seam.py`) waited the whole 10 s guard poll after each fake session had already ended, three times per ship; `headless watch` now sees an ended session at once. `platform rules check` scanned test files several times (`promptpins`, `changelogpins`, `spec trace`) and the text and JSON runs in `test_180_repo_rules.py` each scanned the repo again; both share the work now. The two files took 208.6 s before and about 53 s after, with every assertion unchanged.
+
+**Behind the weekly pace, the dispatcher now uses all its slots (#1609).** In `budget.mode: plan` it held itself to 1 running unit whenever the weekly usage was up to 5 points behind the pace line, so ready work waited while the week was under pace. Now, behind the pace, units start up to `slots`; ahead of the pace, at the weekly target and at the 5-hour window stop nothing starts, as before.
+
+**The diagrams on the How it works and Quickstart pages are hand-drawn SVGs (#1632).** The four Mermaid diagrams of How it works (architecture, the `/component:new` sequence, the render path, the request path) and the Quickstart overview were drawn in the browser by Mermaid; they are now SVGs in the style of the other diagrams, readable in light and dark mode, with the same content.
+
+**The cplat test shards are split more evenly, and the shard report shows planned against measured seconds (#1634).** After the longest-first split, `citests.split` now moves or swaps single tests between the heaviest and the lightest shard while that lowers the heaviest sum. Each `shard-N.json` gains `measured_s` (the sum of the shard's measured test seconds) next to `estimate_s` and `wall_s`, and `scripts/check-shards.py` prints planned, measured and wall seconds per shard plus a `balance:` line (slowest shard as a share of the mean, limit 110 %; informational, the exit code is unchanged) and writes them to the timing document.
+
+**"Approve and ship" lands the spec PR in the background while the plan runs (journey 46: 2–3 min per spec step).** `/component:spec` now asks one question: "Approve and ship (Recommended)", "Approve only", "Change an assumption" or "I'll review the file first". "Approve and ship" is one answer and one push: `cplat spec land <id> --detach` publishes and lands the spec PR in the background, and the ship starts at once, without a `cplat next` round or a second question. The ship joins the landing before the build's push, and when the land fails, `cplat next` shows a stopped item for the spec PR. `CPLAT_SPEC_LAND_OVERLAP=0` lands in the foreground as before, and "Approve only" keeps today's path. Update the plugins (`/plugin marketplace update`).
+
+**Main reuses the image and gates of the merged PR's CI run when the trees match (spec 255).** A same-repository pull request in an image shape now pushes both architectures by digest, attests them and uploads an `image-record` artifact. On `main`, a `reuse` job re-tags those digests and reports `quality`, `test`, `security` and `docker` as reused when the merged tree equals the PR's tested tree and the PR changed no workflow, Dockerfile or `.trivyignore.yaml`; otherwise every job runs as before. The dev pin lands about two minutes sooner. The decision lives in the new platform-owned `scripts/image-reuse.sh` ([template guide](templates.md)), and the change reaches existing repos through `/platform:update`.
+
+**The docs site has a client-facing structure, and no reader page is longer than 2,500 words ([spec 260](specs/260-client-facing-docs-site-structure/spec.md)).** The sidebar groups the pages as Overview, Why sdlc-foundry, Get started, Concepts, Scenarios, Guides and Reference; the landing page, the proof page with measured runs, and one canonical page each for the walkthrough, the domain model and the shapes table replace the duplicates, and every URL that moved redirects. `check-docs.py` now fails a page of more than 2,500 words of prose (the landing page: 600), counted without code, tables and comments, and the [style guide](STYLE-GUIDE.md) states both limits. Two long pages are split: the resource types, scaling and upgrades leave the [domain model](DOMAIN-MODEL.md) for [Resources, scaling and upgrades](RESOURCES.md), and the several-clusters steps leave [Clusters](CLUSTERS.md) for [Several clusters](several-clusters.md). Nothing in a repo or a command changes. **Action:** none; update bookmarks to the pages that moved if a redirect is not enough.
+
+**A ship's land that conflicts with `main` goes back to the build instead of stopping (spec 266).** Specs 247, 255 and 257 each stopped at landing because another PR changed the same hand-written file, and a person had to step in. Now `cplat component ship land` sends the run back to the build once: the tasks that touch the conflicting paths are re-planned on top of `main`, rebuilt, verified and landed again, and `cplat dispatch answer` does the same for a stop recorded earlier. A second conflict in the same run still escalates, and `cplat pr wait --merge` outside a ship still stops with "rebase is a human decision" ([ADR-166](adr/166-land-conflict-goes-back-to-build.md)). Update the plugins (`/plugin marketplace update`).
+
+**A targeted cplat test run no longer spends about 20 s seeding the wheel cache when its tests start no uv.** The test run used to hard-link the whole test wheel cache into its own uv cache before the first test. It now puts a `uv`/`uvx` shim first on `PATH` and seeds the run's cache once, on the first uv start of the run, so a run such as `devbox run test-fast -- tests/cplat/test_267_mutation_platform.py` skips the seeding and `cplat spec mutate` rounds get shorter. Runs that start uv find the same warm cache as before, serial and with xdist.
+
+### Fixed
+
+`bootstrap` and `cluster-down` no longer report a rare false `unknown cluster` for a cluster that is in the list: `grep -q` ended the pipe early and `pipefail` failed the writer (SIGPIPE). They now read the list from a here-string (#1548).
+Caused by: unknown
+
+- The flaky `test_fast_suite_112.py` render comparison no longer picks up stray `__pycache__` files (#1550).
+  Caused by: unknown
+
+A platform test of the hung-test backstop no longer fails on a loaded machine: its under-the-limit case has a wider margin.
+Caused by: #1391
+
+**A refused `cplat spec test-diff --defer` names the command, the file and the fix, and leaves no staged revert behind (#1566).** A refusal of a frozen-test change put the file back to its last accepted content in the work tree and the index, so a change that was already committed came back as a staged revert that the next unattended session could not undo (`git restore` is refused there) and tripped over. The refusal now prints the command, the file and the `--approve` fix on the escalate line, and puts a file back only when its change is uncommitted; a committed change stays as it is and the output says so.
+Caused by: unknown
+
+- The `service-python` and `library-python` templates wrap the package docstring built from the component description, so a long description no longer fails ruff E501 on the first CI run (#1575).
+Caused by: unknown
+
+**A benchmark with `--plugins DIR` runs the component plugin of DIR (#1579).** The benchmark sample repo does not enable the component plugin, so a benchmark that runs `/component:` commands loaded the installed component plugin instead of the one in DIR, and a prompt change in that plugin was never measured. Now the component plugin of DIR is loaded whenever a step of the task runs a `/component:` command.
+Caused by: unknown
+
+**The dispatcher removes the worktree and local branch of a unit once its work is on `main` (#1584).** Worktrees of merged units piled up: the cleanup forced the removal of done units only and said nothing. It now removes the worktree of a done unit, and of an escalated or stuck unit whose PR is merged, without `--force`; a worktree with uncommitted changes stays and the dispatcher's report names it.
+
+**Action:** none.
+Caused by: unknown
+
+**The build removes an agent's worktree once its branch is merged or set aside (#1585).** Phase 2.4 step 4 now covers a task set aside after a merge conflict as well as a merged one: `git worktree remove` without `--force` (a worktree with uncommitted changes stays and is named in the report), then `git branch -D` of its `worktree-agent-*` branch, so that `.claude/worktrees/` no longer fills up. Plugin `component` 1.36.1.
+Caused by: unknown
+
+**`cplat pr wait` and `ship land` see the red shards of a matrix a later run skipped (#1593).** After a title or label change the new run reports its skipped matrix once, under the unexpanded name (`tests (shard ${{ matrix.shard }}/4)`), and the red shard checks of the full run were not read: the wait reported no failure and tried to merge. The expanded checks of the older run now stand in for the skipped matrix, so a red shard ends the wait as RED and nothing is merged.
+Caused by: #1474
+
+**A coder subagent in its own agent worktree may read it with `git -C` in unattended units (#1594).** The run allowlist named only the unit's own worktree for `git -C <path> status|diff|log|show`, so a subagent working under `<worktree>/.claude/worktrees/agent-*` had these reads refused. The allowlist now also covers that folder (read-only; a new `git -C *..*` refused rule keeps it inside the unit's worktree); `git add`, `git commit -s`, `git mv`, `git rm` and `mkdir` already ran in whatever worktree the agent works in. A test checks the commands of an agent worktree against the allowlist.
+Caused by: unknown
+
+**The weekly retro counts a stop once.** A unit that stops writes a `headless`, a `ship` and a `dispatch` record seconds apart, and the Escalations section added all three. Records of the same repo, spec and reason (the `needs you: <spec> escalated in phase <p>:` wrapper of the headless record is ignored) within five minutes of each other, from different record kinds, are now one stop: the per-cause counts and their week-over-week figures count stops, each reason line reads `N stop(s) in M run(s), <time> waiting`, the time of a stop is its longest record rather than the sum, and the proposals quote the distinct stops. The wrapper no longer lands in the `unknown` cause.
+Caused by: unknown
+
+The dispatcher no longer starts a retro draft run for a proposal that any spec on `main` already answers (a done spec too, whatever issue it tracks). A draft run that ends without a pull request because the work is already done or merged now ends as done with that reason, not as an escalation of cause `decision` (#1602).
+Caused by: unknown
+
+**A stale git `index.lock` left by a killed command no longer stops a dispatcher unit (#1605).** A command cplat killed on its timeout (for example `cplat validate run`) could leave an empty `index.lock` in the unit's worktree git dir; every later git write failed until a person removed the file, which stopped two units on 2026-12-21. Now cplat removes an empty `index.lock` that no live git process holds right after it kills a command's process group (`cplat quiet`, the task-unit runner), and before each git write of a dispatcher unit (commit, add, merge, rebase and the like). A lock a live git process holds, or a non-empty one, is left alone and reported.
+Caused by: unknown
+
+**The dispatcher lands at most `slots` units at once and cleans up detached test runs (#1622).** Every fix unit that was ready to land started its land process, so with `slots: 4` six units ran the local suite together and the host ran out of memory. A unit beyond the bound now waits to land (phase `waits to land` in `cplat dispatch status`). When a unit ends, the `cplat quiet test-fast` runs it started are stopped (the whole process group) and their temporary folders removed; the unit's log names what was stopped.
+Caused by: unknown
+
+The dependency audit of the Python shapes (`devbox run audit`, pip-audit on `uv.lock`) honours the accepted list of the image scans (`.trivyignore.yaml`, spec 232): an entry with a CVE or GHSA id, a statement and an `expired_at` after today and at most 30 days ahead makes the audit pass for that id and prints it as accepted with its reason and expiry. An invalid or expired entry fails the audit, and an id that is not on the list is never ignored. `library-python` now ships the repo-owned `.trivyignore.yaml` and `scripts/accepted-cves.sh` too. Repos get it with `/platform:update`.
+Caused by: unknown
+
+`cplat quiet test-fast` no longer stops a slow run that still progresses (#1633): the pytest workers are the CPUs shared by the test-fast runs active now (at least 4), a run detached by `cplat headless` is cut off when no test ended for 10 minutes (3 h ceiling) instead of after a flat hour, the platform's own test runs have the 3-minute hung-test watch, and a give-up names the worker count and tests per minute.
+Caused by: unknown
+
+**A ship's land takes `main` in for a PR that conflicts before the land starts (#1648).** GitHub starts no `pull_request` run for a conflicting PR, and when `mergeable` still read `UNKNOWN` the land's check wait ended in `NoChecks` and escalated instead of regenerating generated files or sending the paths it cannot settle back to the build (spec 266). The land now checks the conflict locally in that case and takes `main` in as for any conflict; `cplat pr wait` outside a ship keeps its message.
+Caused by: unknown
+
+**A pending land re-plan runs before any unit session, and follows a rename on main (#1651).** After `cplat dispatch answer` the headless run started `/component:ship <id> --unit land`, because `land` was the only open unit, and whether `replan-land` ran depended on the session. The supervisor now runs `replan-land` in code before it picks a unit, then starts the reopened units. The owner lookup of a conflicting path also tries the name the path had before main renamed it, so a task that lists the old path is reopened instead of the run stopping with "no task of the plan changed ...".
+Caused by: #1592
+
+**A merged spec left at `building` is no longer shipped again (#1656).** A ship could merge its PR while `spec.md` on main still said `building` (and plan tasks were not marked `done`); the dispatcher then started a second run for the merged spec and it held the ship slot. `cplat component ship land` now writes status `done` and every task `done` into the branch before it merges when the verification passed (a signed-off commit, pushed with the PR), and the dispatcher no longer takes a `building` spec whose `verification.md` on main says **Result:** pass.
+Caused by: unknown
+
+**The release version reads `breaking` changelog fragments (#1660).** `cplat platform release` worked out the version from commit subjects and the versions table only, so a `breaking` fragment still proposed a minor release. A `breaking` fragment now makes the next version a major one and the dry run names it; `--version` below the needed major is refused with that reason; `release-check.py rows` fails a fragment of another kind whose text starts with "BREAKING" and names the `<id>-<slug>.breaking.md` file to use; and a major dry run warns about places that still promise a removal in that version ("removed in 6.0").
+Caused by: unknown
+
+**A headless run no longer stops as "no progress" while the ship state moves on (#1661).** The stall check counted only a checkpoint commit of the unit a session was started for, or a moved branch head. A session of the unit `land` that finished a land re-plan, and moved the ship state to the phase `pr`, still counted as a stall, so the run escalated after two such sessions. A session that changes the phase of the ship state now counts as progress, whichever unit it was started for; two sessions that change neither the head nor the phase stop as before.
+Caused by: unknown
+
+**"Show the log" prints the log path in one piece (#1666).** `cplat next --show log:<item>` broke a path wider than 80 columns in the middle of the file name, so it could not be copied. An absolute path now stays whole, on the line of its label.
+Caused by: #823
+
+**`cplat quiet ci` has a temp folder of its own and shares the test workers.** It runs with a `TMPDIR` that is removed at the end (also when stopped) and registered for the unit's end, counts as a live run for the worker budget of the others, and `scripts/ci-local.sh` takes its pytest worker count from `TEST_FAST_WORKERS` (`auto` only without it). A cplat test suite started without `cplat quiet` keeps its `uv-*.lock` files out of the shared temporary folder.
+Caused by: unknown
+
 ## [5.42.2] - 2026-12-19
 
 ### Fixed
@@ -1767,7 +1986,7 @@ lines); "not a GitHub Actions run" is left for checks without an Actions run lin
 
 ## [5.1.0] — 2026-10-27
 
-**A local console shows the system, its process and what needs you.** Spec 122, [ADR-055](adr/055-local-console-over-cplat-json.md), [guide](console.md). `/platform:ui` (`cplat ui`) serves a browser console on `127.0.0.1` with three places: Inbox (decisions waiting for you), Board (every item by stage) and System (components by environment). Actions run as `cplat headless` in the local clone; the console never writes to git, GitHub or the cluster itself.
+**A local console shows the system, its process and what needs you.** Spec 122, [ADR-055](adr/055-local-console-over-cplat-json.md), [guide](https://github.com/ika100/sdlc-foundry/blob/v5.42.2/docs/console.md). `/platform:ui` (`cplat ui`) serves a browser console on `127.0.0.1` with three places: Inbox (decisions waiting for you), Board (every item by stage) and System (components by environment). Actions run as `cplat headless` in the local clone; the console never writes to git, GitHub or the cluster itself.
 
 **The documentation is in the console.** **Menu → Guide** (or `g`) shows the console guide with its screenshots, the process with every stage, and a reference of every 5.x slash command with its usage and a copy button, read from the platform checkout the console runs from; each page's help links to its section (AC-122.52).
 

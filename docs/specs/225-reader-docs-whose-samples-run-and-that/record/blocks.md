@@ -12,7 +12,6 @@ Results: `fast` blocks ran in `docsamples_run.py --mode fast` (3 run, 0 failed);
 | docs/QUICKSTART.md | 121 | manual | manual: needs the feature shipped in step 5 |
 | docs/QUICKSTART.md | 157 | manual | manual: removes the cluster and deletes your GitHub repositories |
 | docs/USER-JOURNEY.md | 136 | manual | manual: needs the repository created in this chapter, devbox and network access |
-| docs/console.md | 117 | illustration | passed |
 | docs/autonomy.md | 24 | illustration | passed |
 | docs/autonomy.md | 92 | manual | manual: slash commands run in Claude Code against a system repo |
 | docs/dispatch.md | 17 | illustration | passed |

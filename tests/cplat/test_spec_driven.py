@@ -69,6 +69,8 @@ def test_gitops_bootstrap_points_to_the_product_plan():
 
 def test_new_app_ends_with_the_product_plan(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(newapp.newsvc, "execute", lambda req: (req["target"].mkdir(parents=True), core.Report(title="x"))[1])
+    monkeypatch.setattr(newapp.clusterops, "needs", lambda app_dir: {})
+    monkeypatch.setattr(newapp.clusterrepo, "create", lambda *a, **k: core.Report(title="x"))
     manifest = tmp_path / "app.yml"
     manifest.write_text(yaml.safe_dump({"system": "shop", "owner": "acme", "components": [{"name": "shop-api", "description": "API", "type": "service", "lang": "python"}]}))
     assert newapp.main([str(manifest), "--no-github", "--org", "acme", "--dir", str(tmp_path / "out")]) == 0
@@ -83,7 +85,6 @@ PLUGIN = ROOT / "plugins" / "svc"
 def test_the_old_commands_are_gone_and_nothing_points_to_them():
     """svc 3.0 (ADR-026) replaced plan-feature and build-feature; no command, agent, template or script may still name them."""
     assert not (PLUGIN / "commands" / "build-feature.md").exists() and not (PLUGIN / "commands" / "plan-feature.md").exists()
-    assert sorted(p.stem for p in (ROOT / "plugins" / "app" / "commands").glob("*.md")) == ["build", "plan", "ship", "spec", "specs"]  # tombstones (5.0)
     stale = [str(p.relative_to(ROOT)) for d in ("plugins", "templates", "scripts") for p in (ROOT / d).rglob("*")
              if p.is_file() and p.suffix in {".md", ".jinja", ".py", ".json"} and "__pycache__" not in p.parts
              and re.search(r"/svc:(plan-feature|build-feature)|/app:(build-feature|run-plan|plans)\b", p.read_text(errors="ignore"))]

@@ -16,8 +16,10 @@ description: "Bring existing services or a v1 setup onto the platform without st
 
 ```text
 /component:add <component...> --from-k8s   # seeds port, probes, env, replicas, resources from the old k8s/base
-/platform:update --migrate                 # in each component repo: removes k8s/ and obsolete recipes on a review branch
+CPLAT_REF=v5.42.2 cplat platform update --migrate   # in each component repo: removes k8s/ and obsolete recipes on a review branch
 ```
+
+Merge that branch, then run `/platform:update` for 6.0. The 6.0 platform itself does not update a repo from before 5.0.
 
 Existing image pins are kept, so ArgoCD updates the running Deployments in place instead of recreating them. If some services are still in the old format the command refuses and prints the single command that migrates them together.
 

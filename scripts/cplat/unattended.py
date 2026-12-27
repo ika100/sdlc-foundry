@@ -109,7 +109,7 @@ def _state_row() -> dict:
 
 def _notify_row() -> dict:
     path = notify_config.default_path()
-    fix = f"set an event to instant on github, slack or email in {path} (docs/console.md, notifications)"
+    fix = f"set an event to instant on github, slack or email in {path} (docs/notifications.md)"
     try:
         cfg = notify_config.load()
     except PlatformError as e:

@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 import core
+import core
 import journey_sources
 import journey_timeline
 import runs
@@ -46,6 +47,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true")
     p.add_argument("--journey")
     p.add_argument("--records")
+    p.add_argument("--docs-correct", choices=["yes", "no"])
     return p
 
 
@@ -248,6 +250,52 @@ def _journey_split(rec: dict, threads, evidence) -> dict:
     return {"stages": stages, "parts": parts, "total": total}
 
 
+DOCS_KILL_SHARE = 0.05   # spec 261: a docs step over this share of a journey's tokens must have produced correct docs
+
+
+def _docs_windows(tree: list[dict]) -> list[tuple[float, float]]:
+    out = []
+    for rec in tree:
+        for ph in rec.get("phases") or []:
+            if isinstance(ph, dict) and ph.get("name") == "build:docs":
+                a = journey_sources.parse_ts(ph.get("started_at"))
+                b = journey_sources.parse_ts(ph.get("ended_at") or rec.get("ended_at"))
+                if a and b and b > a:
+                    out.append((_epoch(a), _epoch(b)))
+    return out
+
+
+def _docs_step(tree: list[dict], paths: dict[str, list[str]], total: int, correct: str | None) -> dict:
+    """The docs step of a journey: tokens and time of the `build:docs` phases, its share, and the keep/remove verdict (spec 261)."""
+    windows = _docs_windows(tree)
+    flag = None if correct is None else correct == "yes"
+    if not windows:
+        return {"ran": False, "tokens": 0, "share": 0.0, "duration_s": 0.0, "correct": flag, "verdict": "keep"}
+    tok = sum(tokens(paths, a, b)["total"] for a, b in windows)
+    share = round(tok / total, 3) if total else 0.0
+    if share <= DOCS_KILL_SHARE or flag is True:
+        verdict = "keep"
+    else:
+        verdict = "unjudged" if flag is None else "remove"
+    return {"ran": True, "tokens": tok, "share": share, "duration_s": round(sum(b - a for a, b in windows), 1),
+            "correct": flag, "verdict": verdict}
+
+
+def _docs_issue(journey: str, step: dict) -> None:
+    import feedback
+    title = f"Remove the docs step: journey {journey} spent {step['share'] * 100:.1f}% of its tokens on it"
+    found = core.run(["gh", "issue", "list", "-R", f"{feedback.HOST}/{feedback.REPO}", "--state", "open", "--search", f"{title} in:title",
+                      "--json", "title,number"], check=False, env={"GH_HOST": feedback.HOST})
+    try:
+        titles = [i.get("title") for i in json.loads(found.stdout or "[]") if isinstance(i, dict)]
+    except ValueError:
+        titles = []
+    if title not in titles:
+        feedback.create_issue(title, f"The docs step took {step['tokens']} tokens ({step['share'] * 100:.1f}% of the journey, threshold "
+                              f"{DOCS_KILL_SHARE * 100:.0f}%) and its docs were judged not correct. Remove the step (spec 261, AC-261.13).",
+                              ["improvement"])
+
+
 def _fmt_row(label: str, s: dict, tok: int) -> str:
     w = s["waiting"]
     cells = [s["wall_min"], s["person_min"], s["agents_min"], s["agents"]["coordinator"], s["agents"]["children"],
@@ -275,6 +323,9 @@ def _print_text(result: dict) -> None:
     print(f"github {g['merged_prs']} merged PRs, {g['runs']} runs ({g['failed_runs']} failed), {g['run_min']} min run,"
           f" {g['queue_min']} min queued, CI active {g['ci_active_min']} min")
     print(f"questions {q['questions']} in {q['rounds']} rounds")
+    d = result["docs_step"]
+    print("docs step: did not run" if not d["ran"] else
+          f"docs step: {d['tokens']} tokens ({d['share'] * 100:.1f}% of the journey), {d['duration_s']}s, verdict {d['verdict']}")
     if "steps" in result:
         names = ["wall", "person", "agents", "coord", "child", *[label for _, label in LABELS]]
         print(f"{'step':32} " + " ".join(f"{n:>7}" for n in names) + f" {'tokens':>8} {'PRs':>4}")
@@ -345,6 +396,7 @@ def main(argv: list[str]) -> int:
         "wall": {**wall, "subagents": n_sub, "repo_sessions": len(repo_sess), "inputs": inputs(sessions, start, end)},
         "tokens": tokens(paths, start, end), "questions": questions(sessions, start, end),
         "github": github(ns.repos, runs_found, start_dt, end_dt, merges), "warnings": warnings}
+    result["docs_step"] = _docs_step(tree, paths, result["tokens"]["total"], ns.docs_correct)
     if ns.steps:
         rows = []
         for label, a, b in _steps(ns.steps, start, end):
@@ -368,6 +420,9 @@ def main(argv: list[str]) -> int:
         warning = runs.followup(ns.journey, "journey_split", {"split": _journey_split(record, threads, evidence)})
         result["journey"] = {"run_id": ns.journey, "written": warning is None}
         message = f"journey split written to {ns.journey}" if warning is None else warning
+        runs.followup(ns.journey, "docs_step", {"docs_step": result["docs_step"]})
+        if result["docs_step"]["verdict"] == "remove":
+            _docs_issue(ns.journey, result["docs_step"])
     if ns.json:
         print(json.dumps(result, indent=2))
     else:

@@ -2,7 +2,7 @@
 
 This page is for people who run a [system](GLOSSARY.md#system) and want an always-on **engine** to fix it without waiting for a person, within limits they declare per [environment](GLOSSARY.md#environment). Autonomy is optional and off by default.
 
-Every environment is at `observe` until you say otherwise, and a system that never mentions autonomy renders exactly as before. Everything on the platform still works from Claude Code alone; the console and an engine only add to it.
+Every environment is at `observe` until you say otherwise, and a system that never mentions autonomy renders exactly as before. Everything on the platform still works from Claude Code alone; an engine only adds to it.
 
 How these engine levels fit a general scale of agent autonomy, next to the rest of the platform, is in [Autonomy compared](https://ika100.github.io/sdlc-foundry/compare/#autonomy-compared).
 
@@ -77,7 +77,7 @@ The effective level of an environment is `observe` when paused, otherwise `act` 
 
 ## Guardrails
 
-At `act`, an engine merges a fix on its own only when it is inside every guardrail. A fix outside any of them, and every fix at `propose`, waits as a **review** decision for a person (Inbox in the console, `cplat needs`). A missing fact counts as outside.
+At `act`, an engine merges a fix on its own only when it is inside every guardrail. A fix outside any of them, and every fix at `propose`, waits as a **review** decision for a person (`cplat needs`). A missing fact counts as outside.
 
 | Guardrail | Outside when |
 |---|---|
@@ -93,7 +93,7 @@ The rules are the code in `scripts/cplat/autonomy.py` (`outside()`); an engine i
 
 ## Show, change, pause and resume
 
-Run these in the [system repo](GLOSSARY.md#system-repo)'s clone, or use the System > Autonomy tab of the [console](console.md#autonomy-the-system-tab-for-what-runs-on-its-own).
+Run these in the [system repo](GLOSSARY.md#system-repo)'s clone.
 
 <!-- sample: manual: slash commands run in Claude Code against a system repo -->
 ```bash
@@ -111,15 +111,15 @@ How a change takes effect:
 - **Lowering**, tightening and **pausing** also act at once: the command sends a signal to each environment's engine, then opens the pull request that records it. A signal can only set an environment at or below what is merged in `system.yaml`, and the engine refuses one that would loosen anything.
 - **Resume** lifts a pause back to the merged policy. It never goes above it.
 
-If an engine cannot be reached, the pull request still records your intent and the command and console report that environment as **not confirmed** until the engine catches up. An environment with an engine that does not answer is **not supervised**: the level is declared, but nothing acts on it. An environment with no `engine` is also not supervised.
+If an engine cannot be reached, the pull request still records your intent and `/system:autonomy show` reports that environment as **not confirmed** until the engine catches up. An environment with an engine that does not answer is **not supervised**: the level is declared, but nothing acts on it. An environment with no `engine` is also not supervised.
 
 ## What it did, and Undo
 
-An engine writes its runs and audit events to the private run store. `/system:autonomy show` and the console list what it did on its own in the last 24 hours. Each entry has the policy level and commit that allowed the action.
+An engine writes its runs and audit events to the private run store. `/system:autonomy show` lists what it did on its own in the last 24 hours. Each entry has the policy level and commit that allowed the action.
 
 - `/system:autonomy undo <event>` takes back an action done at level `act`, inside the environment's `undoWindow`, once. An undo is a pin back to a version the environment ran before, through a pull request: `--sha <previous>` in staging and `--version <previous>` in prod, as with any promotion.
 - **Dev rollback.** Dev normally follows main, so `/instance:promote <component> --to dev` fails with "dev follows main". The one exception is `--to dev --version <tag>`, allowed only when `<tag>` is a version the dev overlay pinned before, according to the gitops repo's git history. The engine's rollback after a failed smoke and the undo of a dev action use it.
-- `/system:autonomy approve <owner/repo>#<n>` approves an engine's fix pull request and merges it once every check passed. It is what the console's review decision runs.
+- `/system:autonomy approve <owner/repo>#<n>` approves an engine's fix pull request and merges it once every check passed. It is how you answer a **review** decision.
 
 ## The engine token
 

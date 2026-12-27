@@ -101,6 +101,8 @@ CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` 
 
 ## Conventions
 
+- **User docs:** the build's docs step rewrites only the text between `<!-- docs:* -->` markers in `README.md` and the file `docs/api.md`; put your own text outside the markers. `docs: none` in `.platform-settings.yml` turns the step off.
+
 - **Layout.** `src/{{ namespace }}/ServiceApp.cs` builds the app (logging, probes, routes) and `Program.cs` runs it; `tests/{{ namespace }}.Tests/` holds the xUnit tests. Group routes by feature in `MapGroup` extension methods (`app.MapOrders()`) called from `ServiceApp.Build`.
 - **C#.** Nullable reference types on, warnings are errors; never silence an analyzer without a justifying comment next to the suppression.
 - **Validation:** check every input of a route (typed parameters, a request record, `Results.ValidationProblem`) and answer 400 before the handler does work.

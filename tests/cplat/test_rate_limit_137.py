@@ -5,7 +5,6 @@ import subprocess
 import core
 import pytest
 import spec_pr
-from console import sources
 
 
 class FakeGh:
@@ -62,7 +61,7 @@ def test_a_limit_that_does_not_clear_fails_after_65_minutes_with_a_hint_ac_137_3
     with pytest.raises(core.PlatformError) as e:
         core.run(["gh", "pr", "list"])
     assert "secondary rate limit" in str(e.value) and sum(clock["slept"]) <= core.RATE_LIMIT_MAX_WAIT
-    assert "second `cplat platform ui`" in (e.value.hint or "")
+    assert "another session's CI waits" in (e.value.hint or "")
 
 
 @pytest.mark.parametrize("err", ["HTTP 404: Not Found", "authentication required", "HTTP 502: Bad Gateway"])
@@ -85,20 +84,3 @@ def test_spec_publish_errors_carry_ghs_own_message_ac_137_5(monkeypatch, tmp_pat
     rc, _ = spec_pr.gh(["pr", "create"], cwd=tmp_path)
     err = spec_pr._gh_failed("opening the draft pull request", rc)
     assert "gh exit 1" in str(err) and "GraphQL: boom" in str(err)
-
-
-def test_the_console_reads_nothing_while_idle_and_refreshes_on_the_next_request_ac_137_6(monkeypatch):  # AC-137.6, AC-137.7
-    t = {"now": 0.0}
-    refresher = sources.Refresher({}, lambda name: None, clock=lambda: t["now"], idle_after=600)
-    reads = []
-    monkeypatch.setattr(refresher, "refresh", lambda names=None: reads.append(t["now"]))
-    t["now"] = 300
-    assert not refresher.idle()
-    t["now"] = 601
-    assert refresher.idle()
-    started = []
-    monkeypatch.setattr(sources.threading, "Thread", lambda target, daemon=True, **kw: type("T", (), {"start": lambda self: (started.append(1), target())})())
-    refresher.touch()
-    assert not refresher.idle() and reads == [601] and started == [1]   # one refresh at once on the first request after the pause
-    refresher.touch()
-    assert reads == [601]                                                # a request while active adds no extra refresh

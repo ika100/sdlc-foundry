@@ -25,7 +25,7 @@ WORKING = {
     "component": ["new", "add", "set", "remove", "spec", "plan", "build", "verify", "check", "ship", "fix", "release", "explore"],
     "api": ["list"], "resource": ["add", "remove", "backup", "restore", "upgrade", "query"],  # spec 117: resource backup, restore; spec 121: resource upgrade
     "instance": ["promote", "rollback", "secret", "verify"], "issue": ["triage", "report"],
-    "platform": ["doctor", "update", "fleet", "runs", "retro", "ui", "release", "next"],  # spec 129: platform release; spec 192: platform next
+    "platform": ["doctor", "update", "fleet", "runs", "retro", "release", "next"],  # spec 129: platform release; spec 192: platform next
     "cluster": ["new", "add", "remove", "promote"],   # spec 125 adds the cluster noun after 5.0
 }
 # the 27 slash commands of 4.7 and the new command each one names (AC-114.65 gives the special targets)
@@ -80,7 +80,7 @@ def test_exactly_the_33_working_commands_exist_ac_114_59():  # AC-114.59  (spec 
             if "moved-to" not in fm:
                 found.setdefault(plugin, []).append(f.stem)
     assert {k: sorted(v) for k, v in found.items()} == {k: sorted(v) for k, v in WORKING.items()}
-    assert sum(len(v) for v in found.values()) == 48   # spec 256: plus /instance:rollback; spec 237: plus /system:release; spec 201: plus /cluster:promote; spec 192: plus /platform:next; spec 195: plus /resource:query; spec 188: plus /component:explore and /system:explore; spec 129: plus /platform:release; spec 121: plus /resource:upgrade; 32 (5.0 plus /platform:ui and /system:set), plus /cluster:new|add|remove (spec 125), plus /resource:backup|restore and /system:restore (spec 117), plus /system:autonomy (spec 124)
+    assert sum(len(v) for v in found.values()) == 47   # spec 273: minus /platform:ui; spec 256: plus /instance:rollback; spec 237: plus /system:release; spec 201: plus /cluster:promote; spec 192: plus /platform:next; spec 195: plus /resource:query; spec 188: plus /component:explore and /system:explore; spec 129: plus /platform:release; spec 121: plus /resource:upgrade; 32 (5.0 plus /platform:ui and /system:set), plus /cluster:new|add|remove (spec 125), plus /resource:backup|restore and /system:restore (spec 117), plus /system:autonomy (spec 124)
     assert not (PLUGINS / "api" / "commands" / "check.md").exists()
 
 
@@ -175,74 +175,19 @@ def test_system_spec_dispatches_on_its_first_argument_ac_114_64():  # AC-114.64
     assert "--from-plan" not in body and "migrate" not in body
 
 
-# ---------------- AC-114.27 / AC-114.65: tombstones ----------------
-
-def tombstones():
-    spec = importlib.util.spec_from_file_location("tombstones_under_test", ROOT / "scripts" / "tombstones.py")
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
-
-
-def test_the_tombstone_table_has_the_27_commands_of_4_7_ac_114_27():  # AC-114.27
-    moved = tombstones().MOVED
-    assert sorted(moved) == sorted(OLD_TO_NEW) and len(moved) == 27
-    for old, new in OLD_TO_NEW.items():
-        assert moved[old].startswith(new) or new in moved[old], (old, moved[old])
-
-
-@pytest.mark.parametrize("old", sorted(OLD_TO_NEW))
-def test_every_old_command_is_a_tombstone_that_runs_nothing_ac_114_27(old):  # AC-114.27
-    new = tombstones().MOVED[old]
-    fm, body = front(old_path(old))
-    assert fm["description"] == f"Moved in 5.0: {old} is {new}. Runs nothing."
-    assert fm["moved-to"] == new and fm["allowed-tools"] == "Read, Glob"
-    # interface: the tombstone text tombstones.py writes
-    assert "Run no script, start no agent, change no file." in body
-    assert f"`{old}` is `{new}` in 5.0." in body and f"`{old}` is `{new}` in 5.0; run `cplat platform update --migrate` first." in body
-    assert "$ARGUMENTS" not in body and "Bash" not in body and "!`" not in body
-
-
-def test_tombstones_check_is_clean_ac_114_27():  # AC-114.27
-    p = subprocess.run([sys.executable, str(ROOT / "scripts" / "tombstones.py"), "check"], capture_output=True, text=True)
-    assert p.returncode == 0, p.stdout + p.stderr
-
-
-@pytest.mark.parametrize("old, expected", [
-    ("/app:build", ["/system:ship"]), ("/svc:quick-task", ["/component:fix"]), ("/svc:fix-bug", ["/component:fix"]),
-    ("/svc:specs", ["/component:spec"]), ("/app:specs", ["/system:spec"]), ("/shared:check-quality", ["/component:check"]),
-    ("/gitops:addon", ["resources:", "system.yaml", "environments.<env>.observability"]),
-    ("/gitops:secret", ["/instance:secret list"]),
-])
-def test_dropped_or_merged_commands_name_their_replacement_ac_114_65(old, expected):  # AC-114.65
-    fm, _ = front(old_path(old))
-    for e in expected:
-        assert e in fm["moved-to"], (old, fm["moved-to"])
-
-
 # ---------------- AC-114.66: plugin contents ----------------
 
 def test_shared_holds_the_launcher_hooks_and_two_agents_only_ac_114_66():  # AC-114.66
     shared = PLUGINS / "shared"
     assert (shared / "bin" / "cplat").is_file() and (shared / "hooks" / "hooks.json").is_file()
     assert sorted(p.name for p in (shared / "agents").glob("*.md")) == ["diagnose.md", "quality.md", "security.md"]   # spec 237: plus diagnose
-    assert all("moved-to" in front(f)[0] for f in (shared / "commands").glob("*.md"))
+    assert not (shared / "commands").exists()
 
 
 def test_the_planner_moved_to_system_and_the_v1_agent_is_gone_ac_114_66():  # AC-114.66
     assert (PLUGINS / "system" / "agents" / "planner.md").is_file()
     assert not (PLUGINS / "app" / "agents").exists() and not (PLUGINS / "gitops" / "agents").exists()
     assert not (PLUGINS / "gitops" / "agents" / "deployment.md").exists()
-
-
-def test_app_and_gitops_hold_only_tombstones_ac_114_66():  # AC-114.66
-    for plugin in ("app", "gitops"):
-        assert not (PLUGINS / plugin / "hooks").exists() and not (PLUGINS / plugin / "agents").exists()
-        cmds = list((PLUGINS / plugin / "commands").glob("*.md"))
-        assert cmds and all("moved-to" in front(f)[0] for f in cmds)
-    for plugin in ("svc", "shared"):
-        assert all("moved-to" in front(f)[0] for f in (PLUGINS / plugin / "commands").glob("*.md"))
-    assert (PLUGINS / "svc" / "skills").is_dir() and list((PLUGINS / "svc" / "agents").glob("*.md"))
 
 
 def test_the_changelog_says_app_and_gitops_leave_in_6_0_ac_114_66():  # AC-114.66
@@ -260,7 +205,7 @@ def test_the_marketplace_and_the_manifests_agree_ac_114_50():  # AC-114.50
     major = lambda n: core.vtuple(market[n]["version"])[0]
     for n in NOUNS:
         assert n in market and core.vtuple(market[n]["version"]) >= (1, 0, 0), n
-    assert major("svc") >= 4 and major("shared") >= 1 and major("app") >= 2 and major("gitops") >= 2
+    assert major("svc") >= 4 and major("shared") >= 1 and "app" not in market and "gitops" not in market
 
 
 def test_the_release_is_5_0_0_or_later_ac_114_50():  # AC-114.50

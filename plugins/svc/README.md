@@ -9,6 +9,7 @@ The shape-agnostic product-manager, architect and reviewer agents, the Python ag
 | `product-manager` | opus | Feature specs: stories, acceptance criteria `AC-<NNN>.<n>`, non-goals, open questions; folds triaged issues into specs |
 | `architect` | opus | `design.md` + `plan.md` (tasks with `covers`), ADRs |
 | `reviewer` | opus | Verifies a build against its spec, writes `verification.md` |
+| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification, only for specs that change what a consumer sees (spec 261; `cplat spec docs` decides) |
 | `coder` | sonnet | Python implementation following the architect's plan |
 | `tester` | sonnet | Acceptance tests from the spec first; pytest suite, coverage gate (>=80%), bandit |
 | `migrations` | sonnet | Alembic migrations and seed scripts |
@@ -22,9 +23,9 @@ The shape-agnostic product-manager, architect and reviewer agents, the Python ag
 |---|---|
 | `spec-format` | The formats of `docs/specs/<NNN>-<slug>/` (spec, design, plan, verification, test tagging); the agents read its references ([ADR-026](../../docs/adr/026-feature-specs.md)) |
 
-## Commands moved in 5.0
+## Commands
 
-This plugin ships no commands any more (the old `/svc:*` files are tombstones that point to the new place and are removed in 6.0). The pipeline is run with the `component` plugin:
+This plugin has no commands; the pipeline commands live in the `component`, `platform`, `issue` and `system` plugins. The pipeline is run with the `component` plugin:
 
 | Pipeline step | Command |
 |---|---|

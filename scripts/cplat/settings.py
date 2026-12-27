@@ -138,6 +138,20 @@ def kube_contexts(repo: Path) -> dict[str, str]:
     return {c: ctx for c, (ctx, _) in kube_contexts_with_source(repo).items()}
 
 
+def record_kube_context(cluster: str, ctx: str) -> None:
+    """Remember `kube_contexts.<cluster>: <ctx>` in the user file (spec 247, A10): a takeover proved that context reaches the cluster.
+    The other keys stay; the file is created when missing."""
+    path = user_file()
+    data = _yaml(path) if path.is_file() else None
+    data = data if isinstance(data, dict) else {}
+    contexts = data.get("kube_contexts")
+    contexts = dict(contexts) if isinstance(contexts, dict) else {}
+    contexts[cluster] = ctx
+    data["kube_contexts"] = contexts
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+
+
 BUDGET_KEYS = ("minutes", "invocations", "reruns", "cost")
 
 
@@ -217,6 +231,20 @@ def failure_summary(repo: Path) -> tuple[bool, str]:
     if word is True or word in ("on", "true"):
         return True, ""
     raise PlatformError(f"{path}: failure_summary must be on or off, got '{value}'")
+
+
+def docs_opt_out(repo: Path) -> bool:
+    """`docs: none` (spec 261) in the committed project file turns the build's docs step off; absent is False, any other value an error."""
+    path = repo / PROJECT_FILE
+    if not path.is_file():
+        return False
+    data = _yaml(path)
+    if not isinstance(data, dict) or "docs" not in data:
+        return False
+    value = data["docs"]
+    if isinstance(value, str) and value.strip().lower() == "none":
+        return True
+    raise PlatformError(f"{path}: docs must be none, got '{value}'")
 
 
 NEEDS_INFO_CLOSE_DAYS = 14
