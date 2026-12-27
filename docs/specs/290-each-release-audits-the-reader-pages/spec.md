@@ -1,7 +1,7 @@
 ---
 spec_id: 290-each-release-audits-the-reader-pages
 title: Each release audits the reader pages against its changes
-status: draft
+status: approved
 priority: P1
 shape: platform
 docs: needed
@@ -73,3 +73,4 @@ None.
 
 - 2026-12-27 created
 - 2026-12-27 priority P1 proposed: P1: normal bug or feature
+- 2026-12-27 approved
