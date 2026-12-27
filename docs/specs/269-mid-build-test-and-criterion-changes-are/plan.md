@@ -66,6 +66,7 @@ tasks:
     covers: [AC-269.1, AC-269.3, AC-269.4, AC-269.7, AC-269.9, AC-269.11]
     parallel_safe: false
     depends_on: [t7, t8]
+    done: true
 ---
 
 # Plan — 269 Mid-build test and criterion changes are approved once
