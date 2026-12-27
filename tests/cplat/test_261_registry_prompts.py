@@ -15,6 +15,7 @@ import cplat
 import core
 import shapecmd
 import shapes
+import promptrules
 import structure
 from changelog_support import changelog_entry
 
@@ -122,7 +123,8 @@ def test_the_build_command_points_to_the_docs_reference_between_verification_and
 def test_the_reference_asks_cplat_first_and_runs_the_agent_only_for_needed():  # AC-261.6
     assert (ROOT / BUILD_DOCS).is_file(), f"{BUILD_DOCS} is missing"
     assert structure.points_to(BUILD_DOCS, "cplat spec docs")
-    assert structure.points_to(BUILD_DOCS, "cplat component build")
+    assert structure.points_to(BUILD_DOCS, "cplat component build")      # the helper's keys end at the second word
+    assert "cplat component build docs <id> --start" in text(BUILD_DOCS)  # interface: the command the step runs
 
 # ---------------- AC-261.9: the reviewer, the product manager and the spec format ----------------
 
@@ -147,12 +149,10 @@ def test_every_new_prompt_has_a_register_file():  # AC-261.11
         assert rules and all(r["text"] and r["source"] for r in rules), reg
 
 
-def test_the_rules_check_passes_and_the_baseline_was_raised_through_rebaseline():  # AC-261.11
+def test_the_rules_check_passes_and_the_prompts_fit_the_baseline():  # AC-261.11
     assert cplat.main(["platform", "rules", "check", "--repo", str(ROOT)]) == 0
-    history = yaml.safe_load(text("docs/rules/register.yml"))["baseline"]["history"]
-    ours = [h for h in history if re.search(r"\bspec 261\b", h["reason"]) and "docs-writer" in h["reason"] and len(h["benchmark_runs"]) == 2 and h["new"] > h["old"]]
-    fits = cplat.main(["platform", "rules", "check", "--repo", str(ROOT)]) == 0      # the check above: the prompts are within the baseline, no raise needed
-    assert ours or fits, "no rebaseline entry names spec 261 with two benchmark runs"
+    baseline = yaml.safe_load(text("docs/rules/register.yml"))["baseline"]["prompt_bytes"]
+    assert promptrules.prompt_bytes(ROOT) <= baseline        # merged with 6.0 the prompts fit it: no raise is needed
 
 
 def test_the_change_has_a_changelog_fragment():  # AC-261.11
