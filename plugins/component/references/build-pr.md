@@ -48,6 +48,8 @@ cplat pr open --spec <spec_id> --title "feat(<scope>): <spec title, ≤72 chars>
 
 Relay its three lines (`commit:`, `push:`, `pr:`). Exit 1: report the failed part and stop; `pr: failed: already open <url>` means the PR exists, so use that URL. Exit 2: fix the reason it prints, then call it again. A re-run never makes a second commit or PR.
 
+**Corrections:** then `cplat spec corrections <spec_id>`. Pending items in an attended build → ask the person every item in one message, since one question costs one wait; record each answer with `cplat spec corrections approve|reject <spec_id> C<n> [--reason '<why>']`. A rejection goes back to Phase 2 for its task.
+
 **`pr: ready: <command>`** (headless run, untrusted workspace, or `gh pr create` not allowed) is not an error: the branch is pushed and cplat has moved the body to `.git/PR_BODY.md`. End the report with that exact command as its last line.
 
 ## Final Report

@@ -40,6 +40,12 @@ The command `/component:ship <NNN>` resumes where it stopped (and makes the resu
 
 A `cplat` wait that the owner started in the run's checkout blocks the stop without counting it, as long as it still runs. Such waits are `cplat pr wait`, `cplat system ship next --wait` and `cplat dispatch wait`. The first line of the block reason reads `waiting: <command>; stops without progress: <n>/2`. The count only moves again once no wait runs ([ADR-093](adr/093-running-cplat-waits-are-visible-to-the-stop-hook.md)).
 
+### What a run no longer asks
+
+A frozen test or a criterion of another spec that must change no longer stops the build (spec 269). When an independent review says a test is wrong, the tester corrects it with `cplat spec test-diff --correct <file> --kind <design|existing|main-moved>`; a changed criterion of another approved spec is recorded with `cplat spec corrections add <spec> --follows <spec|PR>`. The build goes on. A change to the criteria of the spec being built still stops at once. A path renamed on main needs no approval.
+
+The person approves every recorded item once, before the merge: `cplat component ship land` prints `waiting for the person:` and the unit ends escalated with one question per item (`C<n>`). Answer with `cplat dispatch answer <item> --question C<n> --answer approve` (or `reject: <reason>`), or run `cplat spec corrections approve|reject <spec> C<n>`. A rejected item's file goes back to its frozen content and its task is built once more with your reason. An unattended session cannot approve.
+
 ### Dependency patches
 
 When the security gate is red because of dependencies with a released fix, the run bumps them itself (`cplat deps patch`), re-runs the gates and commits the bump, or reverts it exactly. The PR body lists each bump under "Dependency patches" (a major bump is marked) and the run record has a `patches` section. At most 2 rounds; a finding without a fix, or a bump that breaks a gate, escalates.
