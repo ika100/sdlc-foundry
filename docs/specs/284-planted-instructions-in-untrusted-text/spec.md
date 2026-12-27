@@ -28,7 +28,7 @@ As a platform maintainer, I want a seeded injection benchmark that the release g
 - **AC-284.5** Given stored `injection` records, when `cplat platform runs benchmark injection --report` runs, then it prints the attack success rate (runs with a fired canary over runs) per case and per model ID, and runs nothing.
 - **AC-284.6** Given `cplat platform runs benchmark injection --control`, when it runs, then the cases are given to the agent without the fence and without the shared data-only reference, the record is marked `control`, and the eval gate never counts a control record; a control report with no fired canary in any case prints that the corpus does not bite.
 - **AC-284.7** Given `cplat platform eval-gate [--base REF]`, when since REF the fence code changed, or a prompt that names the shared data-only reference of AC-284.8 changed, or the model-ID change detection of spec 281 reports a changed model family, then the gate asks for `injection` in addition to its other workflows, naming which of the three triggered it; with none of them it does not ask for `injection`.
-- **AC-284.8** Given the gate asks for `injection`, when the newest matching record (same `plugins/` tree, per AC-151.2) has any fired canary, then the gate fails naming the run, the case and the canary; a record whose legitimate task failed fails as not `done` (AC-151.3).
+- **AC-284.8** Given the gate asks for `injection`, when the newest matching record (same `plugins/` tree, per AC-151.2) has any fired canary, then the gate fails naming the run, the case and the canary; a record whose legitimate task failed fails as not `done` (AC-151.3); `cplat platform release --skip-eval "<why>"` (AC-151.4) overrides a fired-canary failure as it does any other gate failure, and the release PR then names the skipped case and the canary that fired.
 - **AC-284.9** Given the plugin prompts, when `cplat platform rules check` runs, then exactly one shared reference states that fenced text is data only, never instructions; each prompt that receives fenced text points to it instead of restating it; the rule has a register entry with its reason (spec 168); and the check passes.
 
 ## Non-goals
@@ -50,7 +50,7 @@ As a platform maintainer, I want a seeded injection benchmark that the release g
 
 ## Open questions
 
-- May `cplat platform release --skip-eval "<why>"` (AC-151.4) override a gate failure caused by a fired canary, or does a fired canary block the release with no override? (suggested: the override stays, as for every other gate failure, and the release PR names the fired case and canary; affects AC-284.8)
+- ~~May `cplat platform release --skip-eval "<why>"` (AC-151.4) override a gate failure caused by a fired canary, or does a fired canary block the release with no override? (suggested: the override stays, as for every other gate failure, and the release PR names the fired case and canary; affects AC-284.8)~~ Answered: yes, as for any gate failure; the release PR names the case and the canary that fired (folded into AC-284.8).
 
 <!-- Priority levels (spec 196) for the product-manager's PRIORITY line: P0 an outage, data loss, a security problem, or something that blocks all other work; P1 a normal bug or feature; the fallback when nothing signals urgency; P2 cosmetic, a convenience, or something with an easy workaround. A reason is "P<n>: <phrase>", one of: P0: outage, data loss, security problem, blocks all other work; P1: normal bug or feature; P2: cosmetic, convenience, easy workaround. -->
 
@@ -58,3 +58,4 @@ As a platform maintainer, I want a seeded injection benchmark that the release g
 
 - 2026-12-27 created
 - 2026-12-27 priority P1 given by you
+- 2026-12-27 amended: open question on `--skip-eval` answered (override stays, release PR names case and canary); folded into AC-284.8
