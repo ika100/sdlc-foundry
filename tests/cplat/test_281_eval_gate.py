@@ -72,6 +72,37 @@ def test_the_baseline_is_the_ref_and_a_later_version_is_not_ac_281_2(repo):  # A
     assert g.model_changes == []
 
 
+def test_a_failed_benchmark_of_the_ref_is_not_the_baseline_ac_281_2(repo):  # AC-281.2
+    change(repo, "scripts/x.py", "x = 2\n")
+    failed = {**base_bench("build", ids("claude-sonnet-4-9")), "outcome": "failed", "run_id": "failed-ref",
+              "ended_at": "2026-11-20T10:00:00Z", "started_at": "2026-11-20T10:00:00Z"}   # newest REF record, not done
+    g = evalgate.gate(repo, records=lambda d: [*baselines(), failed, real_run(ids(NEW))])
+    assert [(c.family, c.old, c.new) for c in g.model_changes] == [("sonnet", OLD, NEW)]
+    assert g.failures[0] == f"model sonnet: {OLD} -> {NEW}"
+
+
+def test_the_store_is_read_for_45_days_ac_281_2(repo):  # AC-281.2
+    change(repo, "scripts/x.py", "x = 2\n")
+    days = []
+
+    def records(d):
+        days.append(d)
+        return [*baselines(), real_run(ids(NEW))]
+    g = evalgate.gate(repo, records=records)
+    assert days and set(days) == {45}
+    assert [(c.family, c.old, c.new) for c in g.model_changes] == [("sonnet", OLD, NEW)]
+
+
+def test_real_runs_of_the_ref_are_the_baseline_without_benchmark_ids_ac_281_2(repo):  # AC-281.2
+    change(repo, "scripts/x.py", "x = 2\n")
+    ref_run = real_run(ids(OLD), ended="2026-11-07T10:00:00Z", run_id="ref-real", version="1.0.0")
+    recs = [base_bench("quick-task"), base_bench("build"), ref_run, real_run(ids(NEW))]
+    g = evalgate.gate(repo, records=lambda d: recs)
+    assert g.models_checked is True
+    assert [(c.family, c.old, c.new) for c in g.model_changes] == [("sonnet", OLD, NEW)]
+    assert g.failures[0] == f"model sonnet: {OLD} -> {NEW}"
+
+
 def test_model_diff_is_pure_and_sorted_by_family_ac_281_2():  # AC-281.2
     recs = [base_bench("build", ids(OLD, svc_architect=OPUS_ID)), real_run(ids(NEW, svc_architect="claude-opus-4-6"))]
     checked, changes = evalgate.model_diff(recs, "1.0.0")
@@ -123,11 +154,27 @@ def test_another_outcome_fails_naming_the_run_ac_281_3(repo):  # AC-281.3
 
 def test_a_benchmark_on_the_old_model_does_not_pass_ac_281_3(repo):  # AC-281.3
     c = change(repo, "scripts/x.py", "x = 2\n")
-    recs = [*baselines(), real_run(ids(NEW)), new_bench("quick-task", c, ids(OLD)), new_bench("build", c, ids(NEW))]
+    recs = [*baselines(), real_run(ids(NEW)), new_bench("quick-task", c, ids(OLD), ended="2026-12-01T12:00:00Z"),
+            new_bench("build", c, ids(NEW))]                                   # build is clearly the newest record: no tie
     fails = evalgate.gate(repo, records=lambda d: recs).failures
     (line,) = [f for f in fails if f.startswith("quick-task:")]
     assert f"new-quick-task-{c[:4]}" in line and "sonnet" in line and NEW in line and RUN_QT in line
     assert not [f for f in fails if f.startswith("build:")]
+
+
+def test_a_benchmark_with_only_one_of_two_new_ids_fails_ac_281_3(repo):  # AC-281.3
+    c = change(repo, "scripts/x.py", "x = 2\n")
+    new_opus = "claude-opus-4-6-20260301"
+    base = baselines(ids(OLD, svc_architect=OPUS_ID))
+    current = real_run(ids(NEW, svc_architect=new_opus))
+    sonnet_only = ids(NEW, svc_architect=OPUS_ID)
+    recs = [*base, current, new_bench("quick-task", c, sonnet_only), new_bench("build", c, ids(NEW, svc_architect=new_opus))]
+    g = evalgate.gate(repo, records=lambda d: recs)
+    assert [m.family for m in g.model_changes] == ["opus", "sonnet"]
+    (line,) = [f for f in g.failures if f.startswith("quick-task:")]
+    assert "opus" in line and new_opus in line and f"new-quick-task-{c[:4]}" in line
+    assert not [f for f in g.failures if f.startswith("build:")]
+    assert "quick-task" not in g.passed
 
 
 def test_the_newest_benchmark_of_this_tree_decides_ac_281_3(repo):  # AC-281.3
