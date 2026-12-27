@@ -60,10 +60,11 @@ As a platform maintainer, I want the taint and refusal rules checked by replayin
 
 ## Open questions
 
-- May a tainted session still `git push` its own branch? (suggested: no, refuse every push as AC-285.4 says, and the run escalates under AC-285.7; scanning pushed commits for the secret value is a later spec; affects AC-285.4, AC-285.7)
-- May a tainted session still publish through `cplat feedback` and `cplat issue report`, relying on their pattern-based redaction? (suggested: yes, they are the named path for publishing text, and their redaction stays the guard; affects AC-285.3)
+- ~~May a tainted session still `git push` its own branch? (suggested: no, refuse every push as AC-285.4 says, and the run escalates under AC-285.7; scanning pushed commits for the secret value is a later spec; affects AC-285.4, AC-285.7)~~ Answered (user, 2026-12-27): no, every push is refused and the run escalates; see AC-285.4, AC-285.7.
+- ~~May a tainted session still publish through `cplat feedback` and `cplat issue report`, relying on their pattern-based redaction? (suggested: yes, they are the named path for publishing text, and their redaction stays the guard; affects AC-285.3)~~ Answered (user, 2026-12-27): yes, allowed, relying on their redaction; see AC-285.3.
 
 ## Changelog
 
 - 2026-12-27 created
 - 2026-12-27 priority P1 given by you
+- 2026-12-27 open questions answered: a tainted session cannot push (AC-285.4, AC-285.7); `cplat feedback` and `cplat issue report` stay allowed (AC-285.3)
