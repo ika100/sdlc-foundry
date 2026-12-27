@@ -61,6 +61,11 @@ class SharedRenders:
                 raise NotADirectoryError(f"build returned {str(source)!r}, which is not a directory")
         except (Exception, SystemExit) as err:
             message = f"shared render {key!r} failed: {type(err).__name__}: {err}"
+            for stream in (getattr(err, "stderr", None), getattr(err, "stdout", None)):   # CalledProcessError hides the child's output
+                if isinstance(stream, bytes):
+                    stream = stream.decode(errors="replace")
+                if stream:
+                    out.write("\n" + stream)
             tail = "\n".join(out.getvalue().splitlines()[-TAIL_LINES:])
             self._failures[key] = message + ("\n" + tail if tail else "")
             return
