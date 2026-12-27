@@ -1,2 +1,0 @@
-**A retry of a merged spec goes on at its deploy (#1693).** `cplat component ship start` revived an archived escalated run only for a spec that was not `done`; a done spec needed a clone whose tree equals `origin/main`, and otherwise started again at the red tests (`unit red-tests is stale`). A done spec whose escalated run had merged its PR now resumes that run at its phase, usually deploy.
-Caused by: unknown

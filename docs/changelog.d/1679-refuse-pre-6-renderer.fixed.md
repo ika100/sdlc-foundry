@@ -1,3 +1,0 @@
-**`component set --expose` and the other system commands refuse a 5.x system repo before any edit (#1679).** On a system repo whose own `scripts/render.py` predates 6.0, `component add|set|remove`, `resource add|remove`, `resource backup` and `system set` edited `system.yaml` and the overlay and then crashed with `AttributeError: operator_needs`, leaving the edits behind. They now stop first with a `fix:` line naming `/platform:update --migrate`, and a command that has already rendered restores the tree.
-**Action:** none; run `/platform:update --migrate` in a 5.x system repo before using these commands.
-Caused by: v6.0.0
