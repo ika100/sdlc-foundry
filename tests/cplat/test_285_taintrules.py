@@ -41,9 +41,7 @@ def test_reading_a_secret_file_taints_with_kind_and_pattern_ac_285_1(sample):  #
 @pytest.mark.parametrize("command,pattern", MUST_TAINT_COMMANDS, ids=[c for c, _ in MUST_TAINT_COMMANDS])
 def test_a_secret_command_taints_with_kind_command_ac_285_1(command, pattern):  # AC-285.1
     t = tr().taints(*bash(command))
-    assert t is not None and t.kind == "command" and t.pattern
-    if pattern:
-        assert t.pattern == pattern
+    assert t is not None and t.kind == "command" and t.pattern == pattern
 
 
 @param(MUST_NOT_TAINT)
@@ -65,6 +63,23 @@ def test_a_secret_read_is_found_past_assignments_and_in_compound_commands_ac_285
     "kubectl get pods -o yaml", "env FOO=1 make test", "export FOO=1", "set -e", "printenv PATH", "gh auth login",
     "cat .env.example && ls", "echo .env", "git status"])
 def test_look_alikes_do_not_taint_ac_285_1(command):  # AC-285.1
+    assert tr().taints(*bash(command)) is None
+
+
+@pytest.mark.parametrize("glob,pattern", [("**/.env", ".env*"), ("config/.env.prod", ".env*"), ("*.pem", "*.pem"), ("**/*.key", "*.key")])
+def test_a_grep_through_a_secret_glob_taints_ac_285_1(glob, pattern):  # AC-285.1
+    t = tr().taints("Grep", {"pattern": "KEY", "glob": glob})
+    assert t is not None and t.kind == "file read" and t.pattern == pattern
+
+
+@pytest.mark.parametrize("glob", ["*.py", "**/.env.example", "**/*.md"])
+def test_a_grep_through_a_plain_glob_does_not_taint_ac_285_1(glob):  # AC-285.1
+    assert tr().taints("Grep", {"pattern": "KEY", "glob": glob}) is None
+
+
+@pytest.mark.parametrize("command", ["python app.py < .env.example", "python app.py < .env.sample", "python app.py < .env.template",
+                                     "wc -c < id_rsa.pub", "cat < id_rsa.pub", "cat <.env.example", "sort < README.md"])
+def test_an_input_redirect_from_a_template_or_a_public_key_does_not_taint_ac_285_1(command):  # AC-285.1
     assert tr().taints(*bash(command)) is None
 
 

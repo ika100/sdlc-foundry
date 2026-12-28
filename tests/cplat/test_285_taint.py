@@ -77,7 +77,7 @@ def test_a_secret_file_read_taints_and_still_runs_ac_285_1(sample, store):  # AC
 def test_a_secret_command_taints_and_still_runs_ac_285_1(command, pattern, store):  # AC-285.1
     d = run(store, bash(command))
     assert d.allow is True and d.tainted_after is True and d.taint.kind == "command"
-    assert d.taint.pattern == pattern if pattern else d.taint.pattern
+    assert d.taint.pattern == pattern
 
 
 @param(MUST_NOT_TAINT)
@@ -263,6 +263,29 @@ def test_an_unreadable_record_refuses_publishing_and_runs_the_rest_ac_285_5(garb
         assert run(store, call).allow is True, call
 
 
+@pytest.mark.parametrize("shape", ["{}", '{"taints": "x"}', '{"session_id": "s1", "taints": {}}', '{"taints": [1]}', "null", '"s1"'])
+def test_a_valid_json_record_of_the_wrong_shape_fails_closed_for_publishing_ac_285_5(shape, store):  # AC-285.5
+    (store / "s1.json").write_text(shape)
+    d = run(store, bash("gh issue create"))
+    assert d.allow is False and "(unreadable taint record, " in d.message
+    for call in [bash("git status"), ("Read", {"file_path": "src/app.py"}), bash("devbox run test")]:
+        assert run(store, call).allow is True, call
+
+
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root reads any file")
+def test_a_record_the_hook_cannot_read_fails_closed_for_publishing_ac_285_5(store):  # AC-285.5
+    f = store / "s1.json"
+    f.write_text(json.dumps({"session_id": "s1", "taints": []}))
+    f.chmod(0)
+    try:
+        d = run(store, bash("git push origin x"))
+        assert d.allow is False and "(unreadable taint record, " in d.message
+        for call in [bash("git status"), ("Read", {"file_path": "src/app.py"})]:
+            assert run(store, call).allow is True, call
+    finally:
+        f.chmod(0o600)
+
+
 def test_an_unreadable_record_refuses_every_kind_of_publish_ac_285_5(store):  # AC-285.5
     (store / "s1.json").write_text("{not json")
     for call in MUST_REFUSE + PUSHES:
@@ -401,7 +424,7 @@ def test_status_ignores_the_refusal_files_ac_285_6(repo, capsys):  # AC-285.6
 
 def test_taint_is_a_cplat_noun_ac_285_6():  # AC-285.6
     import cplat
-    assert cplat.PLUMBING["taint"] == "taint"
+    assert cplat.PLUMBING.get("taint") == "taint"
 
 
 # ---------------- the hook: stdin JSON in, deny JSON out ----------------
@@ -476,7 +499,8 @@ def test_the_hook_runs_as_a_plain_script_without_uv_ac_285_2(repo, tmp_path):  #
 # ---------------- the hook entry of the shared plugin ----------------
 
 def second_entry():
-    return json.loads(HOOKS.read_text())["hooks"]["PreToolUse"][1]
+    entries = json.loads(HOOKS.read_text())["hooks"]["PreToolUse"]
+    return entries[1] if len(entries) > 1 else {}
 
 
 def test_the_budget_hook_stays_the_first_pretooluse_entry_ac_285_1():  # AC-285.1
@@ -486,7 +510,7 @@ def test_the_budget_hook_stays_the_first_pretooluse_entry_ac_285_1():  # AC-285.
 
 def test_the_taint_hook_is_the_second_pretooluse_entry_ac_285_2():  # AC-285.2
     e = second_entry()
-    assert e["matcher"] == "Read|Grep|Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch|WebSearch|mcp__.*"
+    assert e.get("matcher") == "Read|Grep|Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch|WebSearch|mcp__.*"
     h, = e["hooks"]
     assert h["type"] == "command" and h["timeout"] == 10
     assert h["command"] == 'exec "${CLAUDE_PLUGIN_ROOT}/bin/cplat" taint hook'
@@ -499,4 +523,6 @@ def test_the_taint_hook_is_the_second_pretooluse_entry_ac_285_2():  # AC-285.2
                                       ("TodoWrite", False)])
 def test_the_hook_matcher_covers_the_tools_that_taint_refuse_or_guard_ac_285_6(tool, hit):  # AC-285.6
     import re
-    assert bool(re.fullmatch(second_entry()["matcher"], tool)) is hit
+    matcher = second_entry().get("matcher")
+    assert matcher, "no taint hook entry"
+    assert bool(re.fullmatch(matcher, tool)) is hit

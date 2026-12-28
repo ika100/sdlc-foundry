@@ -40,7 +40,7 @@ MUST_TAINT_FILES = [(c, pat) for path, pat in SECRET_FILES for c in file_calls(p
 MUST_TAINT_COMMANDS = [("kubectl get secret db -o yaml", "kubectl get secret -o"),
                        ("kubectl get secret db -n x -o json", "kubectl get secret -o"),
                        ("kubectl get secret db -o jsonpath='{.data.password}'", "kubectl get secret -o"),
-                       ("gh auth token", None), ("gh auth status --show-token", None),
+                       ("gh auth token", "gh auth token"), ("gh auth status --show-token", "gh auth token"),
                        ("printenv", "printenv"), ("env", "env"), ("export -p", "export -p"), ("set", "set"),
                        ("cplat instance secret set", "cplat instance secret set")]  # interface: command lines of the spec samples
 MUST_TAINT = [c for c, _ in MUST_TAINT_FILES] + [bash(c) for c, _ in MUST_TAINT_COMMANDS]
