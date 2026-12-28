@@ -109,7 +109,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [097-ship-a-whole-product-across-repos](specs/097-ship-a-whole-product-across-repos/spec.md) — Ship a whole product across repos | P1 | done | 13 |  |
 | [098-gitops-ci-checks-components-against-the](specs/098-gitops-ci-checks-components-against-the/spec.md) — Gitops CI checks Components against the service branch CRDs | P1 | done | 15 | #110 |
 | [099-token-usage-and-cost-are-measured-per](specs/099-token-usage-and-cost-are-measured-per/spec.md) — Token usage and cost are measured per run | P1 | done | 14 | #140 |
-| [100-leaner-runs-cheaper-coordinator-fewer](specs/100-leaner-runs-cheaper-coordinator-fewer/spec.md) — Leaner runs: cheaper coordinator, fewer turns, smaller context | P1 | done | 17 | #139 |
+| [100-leaner-runs-cheaper-coordinator-fewer](specs/100-leaner-runs-cheaper-coordinator-fewer/spec.md) — Leaner runs: cheaper coordinator, fewer turns, smaller context | P1 | done | 16 | #139 |
 | [101-run-usage-is-exported-live-to](specs/101-run-usage-is-exported-live-to/spec.md) — Run usage is exported live to OpenTelemetry | P1 | done | 11 |  |
 | [102-runs-stay-within-a-budget-and-stop](specs/102-runs-stay-within-a-budget-and-stop/spec.md) — Runs stay within a budget and stop repeating failures | P1 | done | 12 | #141, #144 |
 | [103-validation-runs-what-a-change-can-affect](specs/103-validation-runs-what-a-change-can-affect/spec.md) — Validation runs what a change can affect | P1 | done | 11 | #142 |
@@ -149,7 +149,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [147-the-system-plan-writes-the-repo-specs](specs/147-the-system-plan-writes-the-repo-specs/spec.md) — The system plan writes the repo specs | P1 | done | 7 |  |
 | [148-transient-errors-never-stop-a-run](specs/148-transient-errors-never-stop-a-run/spec.md) — Transient errors and slow progress never stop a run | P1 | done | 7 | #539, #540, #541, #542, #543, #544, #545 |
 | [149-a-spec-decides-by-default](specs/149-a-spec-decides-by-default/spec.md) — A spec decides by default | P1 | done | 6 |  |
-| [151-prompt-changes-pass-the-benchmark](specs/151-prompt-changes-pass-the-benchmark/spec.md) — Prompt changes pass the benchmark before a release | P1 | done | 4 |  |
+| [151-prompt-changes-pass-the-benchmark](specs/151-prompt-changes-pass-the-benchmark/spec.md) — Prompt changes pass the benchmark before a release | P1 | done | 3 |  |
 | [154-the-journey-6-findings](specs/154-the-journey-6-findings/spec.md) — The journey 6 findings | P1 | done | 4 | #557, #558, #559, #560 |
 | [155-each-repo-of-a-system-ship-runs-in-its-own-session](specs/155-each-repo-of-a-system-ship-runs-in-its-own-session/spec.md) — Each repo of a system ship runs in its own session | P1 | done | 10 | #560 |
 | [156-a-system-ship-benchmark](specs/156-a-system-ship-benchmark/spec.md) — A system ship benchmark | P1 | done | 7 | #560 |
@@ -260,6 +260,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [273-the-local-web-console-is-removed](specs/273-the-local-web-console-is-removed/spec.md) — The local web console is removed | P1 | done | 9 | #1556 |
 | [274-the-4-x-commands-and-migration-are](specs/274-the-4-x-commands-and-migration-are/spec.md) — The 4.x commands and migration are removed | P1 | done | 9 |  |
 | [279-a-ship-accepts-an-existing-pull-request](specs/279-a-ship-accepts-an-existing-pull-request/spec.md) — A ship accepts an existing pull request for a gitops task | P1 | done | 7 | #1700, #1680 |
+| [281-a-new-model-is-a-release-the-eval-gate](specs/281-a-new-model-is-a-release-the-eval-gate/spec.md) — A new model is a release: the eval gate runs on it | P1 | done | 8 |  |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |
 | [036-plans-are-approved-before-they-are-built](specs/036-plans-are-approved-before-they-are-built/spec.md) — Plans are approved before they are built | P2 | superseded | 4 |  |

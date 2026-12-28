@@ -6,7 +6,8 @@
 `budget` (spec 102) is a map of per-ship limits `{minutes, invocations, reruns, cost}`, each a number or `off`; project over user.
 
 `coordinator_model` is a model name (every workflow) or a map `{default: ..., <workflow>: ...}`. Precedence: the
-`--model` flag, project (workflow, then general), user (workflow, then general), then `sonnet`.
+`--model` flag, project (workflow, then general), user (workflow, then general), then `sonnet`. A model name is `sonnet`, `opus`,
+`haiku` or a full model ID `claude-<…>` (spec 281), passed unchanged to `claude --model`.
 
 `shape` (spec 123, ADR-056) is read by `declared_shape` only: the platform repo declares `shape: platform` in the committed
 project file; the personal file may not have the key.
@@ -32,6 +33,7 @@ from pathlib import Path
 import yaml
 
 import core
+import model_ids
 from core import PlatformError
 
 MODELS = ("sonnet", "opus", "haiku")
@@ -54,8 +56,9 @@ def workflow_of(prompt: str) -> str | None:
 
 
 def _check(value: object, where: str) -> str:
-    if value not in MODELS:
-        raise PlatformError(f"unknown coordinator model '{value}' in {where}: use sonnet, opus or haiku")
+    if not (value in MODELS or (isinstance(value, str) and model_ids.is_full_id(value))):
+        raise PlatformError(f"unknown coordinator model '{value}' in {where}: use sonnet, opus or haiku, "
+                            "or a full model ID claude-<…> (for example claude-sonnet-4-5)")
     return value  # type: ignore[return-value]
 
 

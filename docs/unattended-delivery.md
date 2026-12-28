@@ -11,7 +11,7 @@ This guide is for anyone who wants Claude to take an approved [spec](GLOSSARY.md
 you:        /component:spec <feature>  →  answer its questions  →  /component:spec approve <NNN>     (the only decision)
 unattended: /component:ship <NNN>
               plan     architect writes plan.md (skipped when a valid plan exists)
-              build    failing acceptance tests → coders until green → QA → reviewer (verification.md) → image
+              build    failing acceptance tests → coders until green → QA → reviewer (verification.md) → user docs → image
               pr       cplat component ship pr: pushes feature/<spec>, opens the PR
               land     cplat component ship land: waits for every check; red → logs → coder → push (≤ 3 rounds); green → squash merge
               deploy   cplat component ship deploy: the service's CI publishes sha-<40>, pin-dev merges the pin PR after CI, Argo syncs
@@ -26,7 +26,7 @@ The run stops on its own only when it is done or escalated. While it is unfinish
 It escalates (`cplat component ship escalate '<reason>'`) when a rule needs you:
 
 - a merge conflict after its re-plan (a task is re-planned once, a build at most 3 times);
-- a changed acceptance test;
+- a changed acceptance test that neither a rule nor an independent review accepts;
 - a security finding with no fix released, or a bump that breaks a gate;
 - a decision the spec does not answer;
 - red CI after three fix rounds;
@@ -38,13 +38,13 @@ Progress is a new commit on the feature branch or a phase change (for a `/system
 
 The command `/component:ship <NNN>` resumes where it stopped (and makes the resuming session the owner). The command `cplat component ship status` shows the phase at any time.
 
-A `cplat` wait that the owner started in the run's checkout blocks the stop without counting it, as long as it still runs. Such waits are `cplat pr wait`, `cplat system ship next --wait` and `cplat dispatch wait`. The first line of the block reason reads `waiting: <command>; stops without progress: <n>/2`. The count only moves again once no wait runs ([ADR-093](adr/093-running-cplat-waits-are-visible-to-the-stop-hook.md)).
+While a `cplat` wait that the owner started still runs, the session may stop, and the stop is not counted. See [A waiting session stops](run-records.md#a-waiting-session-stops).
 
 ### What a run no longer asks
 
-A frozen test or a criterion of another spec that must change no longer stops the build. When an independent review says a test is wrong, the tester corrects it with `cplat spec test-diff --correct <file> --kind <design|existing|main-moved>`; a changed criterion of another approved spec is recorded with `cplat spec corrections add <spec> --follows <spec|PR>`. The build goes on. A change to the criteria of the spec being built still stops at once. A path renamed on main needs no approval.
+A frozen test or a criterion of another spec that must change no longer stops the build. When an independent review says a test is wrong, the tester corrects it with `cplat spec test-diff --correct <file> --kind <design|existing|main-moved>`; a changed criterion of another approved spec is recorded with `cplat spec corrections add <spec> --follows <spec|PR> --reason '<why>'`. The build goes on. A change to the criteria of the spec being built still stops at once. A path renamed on main needs no approval.
 
-The person approves every recorded item once, before the merge: `cplat component ship land` prints `waiting for the person:` and the unit ends escalated with one question per item (`C<n>`). Answer with `cplat dispatch answer <item> --question C<n> --answer approve` (or `reject: <reason>`), or run `cplat spec corrections approve|reject <spec> C<n>`. A rejected item's file goes back to its frozen content and its task is built once more with your reason. An unattended session cannot approve.
+The person approves every recorded item once, before the merge: `cplat component ship land` prints `waiting for the person:` and the unit ends escalated with one question per item (`C<n>`). Answer with `cplat dispatch answer <item> --question C<n> --answer approve` (or `reject: <reason>`), or run `cplat spec corrections approve <spec> C<n>` or `cplat spec corrections reject <spec> C<n> --reason '<why>'`. A rejected item's file goes back to its frozen content and its task is built once more with your reason. An unattended session cannot approve.
 
 ### Dependency patches
 
@@ -81,7 +81,9 @@ Until 4.5.0 this was `dontAsk`, which also refused every file edit, because no a
 
 Logs are in `~/.cache/sdlc-foundry/headless/<repo>/`. The file `summary.log` has one line per run, and a desktop notification says how it ended: exit 0 shipped, 1 needs you, 3 inside the quiet window with `--no-wait`.
 
-The coordinator session runs on Sonnet unless you choose otherwise ([ADR-036](adr/036-coordinator-model-default-and-settings.md)); `cplat headless` always passes `--model`. Precedence: the `--model` flag, then `coordinator_model` in the repo's `.platform-settings.yml`, then in `~/.config/sdlc-foundry/settings.yml`, then `sonnet`. The value is `sonnet`, `opus` or `haiku`, or a map with a `default` and one entry per workflow (`build: opus`). Any other name is refused before anything starts. The architect, reviewer and product-manager agents have their own model and keep it.
+The coordinator session runs on Sonnet unless you choose otherwise ([ADR-036](adr/036-coordinator-model-default-and-settings.md)); `cplat headless` always passes `--model`. Precedence: the `--model` flag, then `coordinator_model` in the repo's `.platform-settings.yml`, then in `~/.config/sdlc-foundry/settings.yml`, then `sonnet`. The value is `sonnet`, `opus` or `haiku`, a full model ID that starts with `claude-`, or a map with a `default` and one entry per workflow (`build: opus`). Any other name is refused before anything starts, with a message naming the three aliases and the `claude-<…>` form.
+
+To roll back after a model change, pin the coordinator with a full ID such as `claude-sonnet-4-5`. Subagents follow their alias, which Claude Code resolves; pin them with the alias settings `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL` and `ANTHROPIC_DEFAULT_HAIKU_MODEL`. The architect, reviewer and product-manager agents have their own model and keep it.
 
 The option `--plugin-dir PATH` (repeatable) loads a plugin from a folder. The command `cplat platform runs benchmark <workflow> --plugins <worktree>/plugins` measures a change with the worktree's plugins before it is released. The record names the plugins (`dir`, `commit`, `dirty`) and the coordinator model.
 

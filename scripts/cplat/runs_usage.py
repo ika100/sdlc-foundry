@@ -15,6 +15,7 @@ import json
 import os
 from pathlib import Path
 
+import model_ids
 import transcripts
 import usage_cost
 
@@ -149,7 +150,8 @@ def _wrap(items: list[tuple], sessions: list[str], reasons: list[str], with_phas
         out["totals"]["cost_complete"] = False
     if with_phase:
         out.setdefault("by_phase", {})
-    return {"sessions": sessions, "price_table": prices.taken, "incomplete": "; ".join(reasons) or None, **out}
+    return {"sessions": sessions, "price_table": prices.taken, "incomplete": "; ".join(reasons) or None, **out,
+            "model_ids": model_ids.from_items(items)}
 
 
 def for_run(rec: dict, *, ended_at: str, budget_s: float = 10.0, peek: bool = False) -> dict | None:
