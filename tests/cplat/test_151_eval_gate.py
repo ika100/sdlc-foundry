@@ -46,13 +46,21 @@ def baseline(workflow, tokens=1_000_000):
     return {**bench(workflow, "0" * 40, tokens=tokens, version="1.0.0"), "benchmark": {"workflow": workflow}}
 
 
-# ---------------- AC-151.1 ----------------
+# ---------------- AC-151.1, superseded by AC-281.8 ----------------
 
-def test_no_prompt_change_needs_no_benchmark_ac_151_1(repo, capsys):  # AC-151.1
+def test_no_prompt_and_no_model_change_needs_no_benchmark_ac_281_8(repo, capsys, monkeypatch):  # AC-281.8
+    """The gate now reads the run store even without a prompt change (a model change has no diff)."""
+    from support281 import NEW, OLD, base_bench, ids, inject, real_run
     change(repo, "scripts/x.py", "x = 2\n")
-    assert evalgate.check(repo, records=lambda d: pytest.fail("read the store")) == ([], [])
+    recs = [base_bench("quick-task", ids(OLD)), base_bench("build", ids(OLD)), real_run(ids(OLD))]
+    assert evalgate.check(repo, records=lambda d: recs) == ([], [])
+    gate = evalgate.gate(repo, records=lambda d: recs)
+    assert gate.models_checked and gate.model_changes == [] and gate.failures == [] and gate.changed == []
+    inject(monkeypatch, recs)
     assert evalgate.main(["--repo", str(repo)]) == 0
-    assert "no benchmark needed" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "OK: no prompt and no model changed since the last release; no benchmark needed" in out
+    assert NEW not in out
 
 
 # ---------------- AC-151.2 ----------------
