@@ -58,7 +58,7 @@ Plumbing keeps its name:
   cplat feedback --title T [--what …] [--details-file F] [--submit]   draft (and file) a platform issue, secrets removed
   cplat model show [--json] [--app APP] [--repo-dir DIR]   the declared domain model of a system repo
   cplat spec new|check|approve|set-status|task-done|hash|trace|index|list|migrate ...   feature specs in docs/specs/ (ADR-026)
-  cplat taint status | clear <session-id>|--all   sessions that read secret material; only a person clears them (spec 285)
+  cplat taint status | clear <session-id>|--all   sessions that read secret material; only a person clears them
   cplat adr add <slug> --decision "<one line>" [--offline]   the next ADR from the template and its index row
   cplat explore context "<topic>" [--json]   read-only context for /component:explore and /system:explore
   cplat pr wait|open…   wait <number|url> [-R owner/repo] [--merge]: CI watch; open --title T: commit -s, push, PR in one step

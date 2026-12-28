@@ -1,4 +1,4 @@
-"""Spec 285: the taint store, the decision of the PreToolUse hook and `cplat taint status|clear|hook`.
+"""The taint store, the decision of the PreToolUse hook and `cplat taint status|clear|hook`.
 
 A session that read secret material is tainted (one record per session id); a tainted session cannot publish outside the
 machine, and only a person clears the taint. Stdlib only, Python 3.9: the launcher runs the hook as `python3 -I`.
