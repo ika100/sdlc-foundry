@@ -114,6 +114,9 @@ def needs(repo: Path, system: str | None = None, metrics_server: bool = False) -
     unless `system` names one."""
     repo = Path(repo)
     mod = _module("cplat_clusterops_system_render", repo / "scripts" / "render.py")
+    if not hasattr(mod, "operator_needs"):    # a 5.x renderer (#1758): refuse with the way forward, no traceback
+        raise PlatformError("this system repo's renderer is older than 6.0 (it has no operator_needs)",
+                            hint="/platform:update --migrate (merge its PR), or run with CPLAT_REF=<the repo's platform version>")
     out: dict[str, set[str]] = {env: set() for env in ENVS}
     for name in ([system] if system else systems_of(repo)):
         got = mod.operator_needs(mod.load_system(repo / "applications" / name), metrics_server)
