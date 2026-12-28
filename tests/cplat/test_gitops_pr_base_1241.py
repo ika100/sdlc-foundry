@@ -120,6 +120,6 @@ def test_a_rerun_goes_on_with_the_open_pr_of_a_red_run_1784(clone):
 
 def test_a_remote_branch_without_an_open_pr_names_the_command_that_clears_it_1784(clone, capsys):
     git(clone, "push", "-q", "origin", "main:refs/heads/system/set-staging")
-    (clone.parent / "bin" / "gh").write_text("#!/bin/sh\nexit 0\n")
+    (clone.parent / "bin" / "gh").write_text(with_prelude("#!/bin/sh\nexit 0\n"))
     assert set_host(clone, "staging") != 0
     assert "git push origin --delete system/set-staging" in capsys.readouterr().err
