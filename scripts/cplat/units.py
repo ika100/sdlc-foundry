@@ -239,6 +239,12 @@ def _ship_state(repo: Path) -> dict | None:
     return ship.load_state(repo)
 
 
+def _ship_state_of(repo: Path, spec_id: str) -> dict | None:
+    """The ship state, only when it belongs to this spec (a finished run of an earlier spec is no evidence)."""
+    st = _ship_state(repo)
+    return st if st and st.get("spec") == spec_id else None
+
+
 def _trace_ok(repo: Path, spec_id: str) -> bool:
     tr = run([sys.executable, str(Path(__file__).with_name("cplat.py")), "spec", "trace", spec_id],
              cwd=repo, check=False, timeout=120)
@@ -303,7 +309,7 @@ def _evaluate(repo: Path, command: str, spec_id: str, unit: str) -> tuple[str | 
             return None, f"plan.md does not check: {errs[0]}"
         return head, ""
     if unit == "red-tests":
-        st = _ship_state(repo) if command == "ship" else None
+        st = _ship_state_of(repo, spec_id) if command == "ship" else None
         if st and st.get("phase") == "done" and st.get("merge_sha"):
             return head, ""  # the PR is merged: the reviewed tests are part of it (#1707)
         if not _trace_ok(repo, spec_id):
@@ -323,13 +329,13 @@ def _evaluate(repo: Path, command: str, spec_id: str, unit: str) -> tuple[str | 
         if not _verified(repo, spec_id, head, sp):
             return None, "the committed spec status is not `done` with a verification.md that says **Result:** pass"
         if command == "ship":
-            st = _ship_state(repo)
+            st = _ship_state_of(repo, spec_id)
             if not st or st.get("phase") not in SHIP_PHASES_AFTER_BUILD | {"done"}:
                 return None, "the ship phase is not `pr` yet (`cplat component ship phase pr`)"
         return head, ""
     if unit == "land":
         if command == "ship":
-            st = _ship_state(repo)
+            st = _ship_state_of(repo, spec_id)
             if not st or st.get("phase") != "done":
                 return None, "the ship phase is not `done`"
             return st.get("merge_sha") or head, ""

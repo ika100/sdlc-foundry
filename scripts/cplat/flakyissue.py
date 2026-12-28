@@ -14,7 +14,7 @@ import citests
 def draft(test_id: str, shard: int, sha: str, run_url: str, run_id: str, failure: str) -> autoissue.Draft:
     today = autoissue.now().astimezone(datetime.timezone.utc)
     return autoissue.Draft(
-        kind="flaky", signature=citests.signature(test_id), title=citests.title(test_id), repo=autoissue.default_repo(),
+        kind="flaky", signature=citests.signature(test_id, failure), title=citests.title(test_id, failure), repo=autoissue.default_repo(),
         reason=f"flaky test: {test_id} failed and passed on its rerun at the same commit", command="pytest tests/cplat",
         phase=f"shard {shard}/4", evidence=citests.tail(failure), run_id=run_id, shape="platform", environment=[],
         sections=[("Test", f"- test id: `{test_id}`\n- shard: {shard}/4\n- commit: {sha}\n- ci run: {run_url}")],
