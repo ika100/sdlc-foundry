@@ -16,7 +16,7 @@ import pytest
 import spec
 from alerts_fakes import GITOPS, NOW, mkalert, resolved_comment, seed
 from dispatch_world import git as wgit, world  # noqa: F401  (fixture)
-from support284 import FAKE_END, FAKE_END_NONCE, HARD_START, assert_wholly_inside, blocks, end_marker, hostile, untrusted, words
+from support284 import FAKE_END, FAKE_END_NONCE, HARD_START, MARKER_LIKE, assert_wholly_inside, blocks, end_marker, hostile, untrusted, words
 from test_alertissues import TOKEN, run as alert_run, tr  # noqa: F401  (fixture)
 from test_release_target_138 import comp, run_target  # noqa: F401  (fixture)
 from test_spec import make
@@ -266,3 +266,22 @@ def test_the_deferred_comment_fences_the_listed_alerts_ac_284_2(tr):  # AC-284.2
     lines = deferred[0][3].splitlines()
     assert lines[1] == ""
     assert_wholly_inside(lines, "alert data", words("df"), outside=[lines[0]])
+
+
+def test_a_reopened_issue_comment_is_fenced_and_the_writers_triage_comment_stays_the_task_ac_284_1():  # AC-284.1
+    import triage_task
+    issue = {"number": 560, "title": "Login fails", "body": "plain report", "comments": [
+        {"author": {"login": "maint"}, "body": "Triage: fix the login redirect", "createdAt": "2026-11-01T09:00:00Z"},
+        {"author": {"login": "mallory"}, "body": hostile("ro"), "createdAt": "2026-11-03T09:00:00Z"}]}
+    task = triage_task.task_for(issue, lambda login: login == "maint", {"closed_at": "2026-11-02T09:00:00Z", "fix": "abc1234"})
+    lines = task.splitlines()
+    found = blocks(lines)
+    assert [b[0] for b in found] == ["issue text", "issue text"]          # the comments since the reopen, then the reporter's text
+    _, nonce, a, z = found[0]
+    inner = lines[a + 1:z]
+    for n in words("ro"):
+        assert any(n in ln for ln in inner) and not any(n in ln for ln in lines[:a] + lines[z + 1:])
+    assert lines.count(end_marker(nonce)) == 1
+    assert not any(MARKER_LIKE.match(ln) for ln in inner)
+    assert "Triage: fix the login redirect" in lines
+    assert not any(ln.startswith("Triage:") for ln in inner)

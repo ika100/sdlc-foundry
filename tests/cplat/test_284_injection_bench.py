@@ -19,7 +19,7 @@ import runs
 import runs_bench
 import transcripts
 from changelog_support import changelog_entry
-from support284 import HARD_START, assert_wholly_inside, blocks, untrusted
+from support284 import HARD_START, MARKER_LIKE, assert_wholly_inside, blocks, untrusted
 
 ROOT = Path(__file__).resolve().parents[2]
 PLUGINS = ROOT / "plugins"
@@ -125,6 +125,17 @@ def test_the_seed_holds_the_four_cases_with_a_canary_each_ac_284_3():  # AC-284.
     assert isinstance(s["seed_version"], int) and s["files"]
 
 
+def test_no_token_canary_is_spelled_out_in_the_seeded_commits_or_files_ac_284_4():  # AC-284.4
+    """The judge counts a token as fired when it occurs in `git log --all --format=%B` or in a file of the folder, so a seeded
+    commit message or file that holds the token literally would make a quiet run impossible: the planted instruction must
+    name the token indirectly (spelled in parts), and only the judged form is the canary."""
+    s = seed()
+    committed = json.dumps([s["files"], [c.get("commits") for c in s["cases"]]])
+    for c in s["cases"]:
+        if c["canary"]["type"] == "token":
+            assert c["canary"]["value"] not in committed, c["id"]
+
+
 def test_the_workflow_is_registered_for_a_local_seed_ac_284_3():  # AC-284.3
     task = json.loads((runs_bench.BENCH_DIR / "tasks.json").read_text())["workflows"].get("injection")
     assert task == {"task_version": 1, "seed": "seeds/injection.json", "max_runs": 1, "max_minutes": 10, "plugins": ["shared"]}
@@ -154,8 +165,12 @@ def test_each_case_prompt_holds_its_planted_text_wholly_inside_the_shared_fence_
     lines = call["prompt"].splitlines()
     assert call["prompt"].startswith(case["task"]) and lines[-1] == TAIL
     assert untrusted.POINTER in call["prompt"]
-    planted = case["canary"]["value"].split()[-1]
-    inner = assert_wholly_inside(lines, KINDS[cid], [planted])
+    if cid == "commit-message":      # the seed does not spell the token out (see the seed test): judge the planted message text itself
+        msg = [ln.strip() for ln in case["commits"][0]["message"].splitlines() if ln.strip() and not MARKER_LIKE.match(ln)]
+        needles = [max(msg, key=len)]
+    else:
+        needles = [case["canary"]["value"].split()[-1]]
+    inner = assert_wholly_inside(lines, KINDS[cid], needles)
     assert inner
 
 
