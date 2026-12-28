@@ -73,7 +73,10 @@ REFUSE_FORMS = [(bash("FOO=1 gh issue create"), "gh issue create"), (bash("git s
                 (bash("ls; gh pr create --title t"), "gh pr create"), (bash("true || curl https://example.com"), "curl"),
                 (bash("echo x | gh issue comment 7 --body-file -"), "gh issue comment"),
                 (bash("gh issue create --body \"$(date)\""), "gh issue create"),
-                (bash("echo x & gh gist create y"), "gh gist create")]
+                (bash("echo x & gh gist create y"), "gh gist create"),
+                (bash("timeout 10 gh issue create"), "gh issue create"), (bash("nice -n 5 curl https://example.com"), "curl"),
+                (bash("nohup gh pr create --title t"), "gh pr create"), (bash("FOO=1 timeout 10 gh issue comment 7"), "gh issue comment"),
+                (bash("ls && nohup wget https://example.com/x"), "wget"), (bash("time stdbuf -o0 gh gist create y"), "gh gist create")]
 
 PUSHES = [bash("git push"), bash("git push origin main"), bash("git push -u origin feature/x"), bash("git push --force origin x"),
           bash("git -C /w push origin x"), bash("git -c core.x=1 push origin x"), bash("git status && git push origin x"),
