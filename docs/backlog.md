@@ -16,7 +16,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 |---|---|---|---|---|
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
 | [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | approved | 10 |  |
-| [265-remote-slots-claim-and-report-dispatcher](specs/265-remote-slots-claim-and-report-dispatcher/spec.md) — Remote slots claim and report dispatcher units | P1 | draft | 16 | #1777 |
+| [265-remote-slots-claim-and-report-dispatcher](specs/265-remote-slots-claim-and-report-dispatcher/spec.md) — Remote slots claim and report dispatcher units | P1 | approved | 16 | #1777 |
 | [266-a-pr-that-conflicts-with-main-goes-back](specs/266-a-pr-that-conflicts-with-main-goes-back/spec.md) — A PR that conflicts with main goes back to re-plan | P1 | approved | 10 |  |
 | [270-ship-units-run-in-parallel-slots](specs/270-ship-units-run-in-parallel-slots/spec.md) — Ship units run in parallel slots | P1 | approved | 12 |  |
 | [271-the-dispatcher-raises-idle-slow-and](specs/271-the-dispatcher-raises-idle-slow-and/spec.md) — The dispatcher raises idle, slow and unanswered needs | P1 | approved | 9 |  |
