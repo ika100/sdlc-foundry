@@ -19,7 +19,7 @@ As the person releasing the platform, I want a release that changed the prompts 
 ## Acceptance criteria
 
 - ~~**AC-151.1**~~ superseded by AC-281.8 on 2026-12-27: Given a platform checkout, when `cplat platform eval-gate [--base REF] [--workflow W]` runs and no file under `plugins/*/{agents,commands,references,skills}/` changed since REF (default: the newest `v*` tag), then it passes and says no benchmark is needed.
-- **AC-151.2** Given changed prompts, when no benchmark record of a named workflow (default `quick-task` and `build`) ran with a `plugins/` tree equal to this checkout's (from `benchmark.plugins.commit`, not dirty), then the gate fails with the `cplat platform runs benchmark <w> --plugins plugins --reset-first` command to run.
+- ~~**AC-151.2**~~ superseded by AC-286.7 on 2026-12-27: Given changed prompts, when no benchmark record of a named workflow (default `quick-task` and `build`) ran with a `plugins/` tree equal to this checkout's (from `benchmark.plugins.commit`, not dirty), then the gate fails with the `cplat platform runs benchmark <w> --plugins plugins --reset-first` command to run.
 - **AC-151.3** Given such a record, when its outcome is not `done`, or its tokens are more than 1.5 times the median of the `done` runs of the version REF names, then the gate fails and names the run, or both token counts.
 - **AC-151.4** Given `cplat platform release` from a clean `main`, when the eval gate fails, then the release stops before it creates the release branch, with the gate's failures; `--skip-eval "<why>"` releases anyway and writes the reason into the release PR.
 
@@ -39,3 +39,4 @@ As the person releasing the platform, I want a release that changed the prompts 
 - 2026-11-07 building
 - 2026-11-07 done
 - 2026-12-27 AC-151.1 superseded by AC-281.8 (a model change also asks for the benchmark)
+- 2026-12-27 AC-151.2 superseded by AC-286.7 (only graded records count; `--trials K`)

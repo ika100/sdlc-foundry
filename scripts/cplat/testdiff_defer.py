@@ -360,6 +360,13 @@ def defer(root: Path, red: str, files: list[str], task: str | None, reason: str)
                 # #1566: a committed change put back would leave a staged revert for the next session to trip over
                 back = (f"\n{f}: NOT put back — the change is committed, so reverting it would stage a revert; "
                         "the file stays as it is and test-diff keeps refusing it until it is approved")
+            elif ((head := _git_bytes(root, "show", f"HEAD:{f}")).returncode == 0
+                  and head.stdout.decode("utf-8", "replace") not in (old, (_git_bytes(root, "show", f"{red}:{f}").stdout or b"").decode("utf-8", "replace"))):
+                # #1759: HEAD holds committed content beyond the red commit and the last accepted one; putting back `old`
+                # would delete it with the next commit. Only the uncommitted edit goes, back to HEAD.
+                if write_back(root, f, head.stdout):
+                    back = (f"\n{f}: put back to its last committed content, not to the last accepted one "
+                            "(committed lines are never removed)")
             elif _put_back(root, f, old):
                 back = f"\n{f}: put back to its last accepted content"
         out.append((f, False, f"{f}: refused — {what}{back}\n{escalate_hint(f, what, reason, summary)}{refusal_fix(f)}"))

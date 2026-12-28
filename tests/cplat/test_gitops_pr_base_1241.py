@@ -108,3 +108,18 @@ def test_a_dry_run_stays_on_its_branch(clone):
     assert run("system", "set", "--env", "prod", "--host", "{component}.{system}-prod.localhost", "--pr", "--dry-run",
                "--repo-dir", clone) == 0
     assert git(clone, "branch", "--show-current") == "system/set-staging"
+
+
+def test_a_rerun_goes_on_with_the_open_pr_of_a_red_run_1784(clone):
+    assert set_host(clone, "staging") == 0                      # the fake gh answers every `pr list` with PR 7: it is open
+    git(clone, "checkout", "-q", "main")
+    assert set_host(clone, "staging") == 0                      # raised "a branch named ... already exists" before
+    assert git(clone, "branch", "--show-current") == "system/set-staging"
+    assert git(clone, "rev-parse", "system/set-staging") == git(clone, "rev-parse", "origin/system/set-staging")
+
+
+def test_a_remote_branch_without_an_open_pr_names_the_command_that_clears_it_1784(clone, capsys):
+    git(clone, "push", "-q", "origin", "main:refs/heads/system/set-staging")
+    (clone.parent / "bin" / "gh").write_text(with_prelude("#!/bin/sh\nexit 0\n"))
+    assert set_host(clone, "staging") != 0
+    assert "git push origin --delete system/set-staging" in capsys.readouterr().err

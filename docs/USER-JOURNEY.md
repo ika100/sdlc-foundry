@@ -117,7 +117,7 @@ In `taskboard-api`, inside Claude Code:
 
 **The plan** (`/component:plan`): the architect writes two files. The file `design.md` holds the decisions and the API contract. The file `plan.md` holds the tasks with files, dependencies and the criteria each task `covers`. The check `cplat spec check` rejects a plan that leaves a criterion uncovered or lets two parallel tasks touch the same file. It rejects the plan again if the spec's criteria change afterwards.
 
-What `/component:build` does (you watch phase headers, you are only asked before pushing):
+What `/component:build` does (you watch phase headers; it pushes the feature branch and opens the PR without asking):
 
 | Phase | Who | Output |
 |---|---|---|
@@ -126,8 +126,9 @@ What `/component:build` does (you watch phase headers, you are only asked before
 | 2 | shape's **coder** agents, in parallel git worktrees | implementation until those tests pass, merged with a quality gate between merges; tasks are marked done, so a re-run resumes |
 | 3 | `devbox run ci` once (the CI gates); an agent only for a red gate | lint/types → quality, tests → the coder of the task, security → dependency patch, then the security agent; the tester adds unit tests for new internals |
 | 4 | **reviewer** | every criterion checked against tests and code → `verification.md` (met / not met, with evidence) |
+| 4 | **docs-writer**, in a service or website whose spec changes what a consumer sees | the docs blocks of `README.md` and, in a service, `docs/api.md`; `docs: none` in `.platform-settings.yml` turns it off |
 | 5 | deployment | container image verified (`devbox run image-build`, smoke start) — never Kubernetes manifests |
-| 6–7 | orchestrator | spec marked done, asks to push, opens a PR listing every criterion, linked issues, checklist |
+| 6–7 | orchestrator | spec marked done, feature branch pushed, PR opened listing every criterion, linked issues, checklist |
 
 `/component:spec` shows every spec with its status and the next command. You review and merge the PR. CI re-runs the same recipes and, on merge to `main`, **pushes a multi-arch image** (`latest`, `sha-<7>`).
 
@@ -214,7 +215,7 @@ Prod pins the release image `1.2.0` (the `v1.2.0` git tag without the `v`, exact
 ```
 /system:spec "add billing with Stripe checkout"   # system spec: criteria across the system; answer, approve
 /system:plan 003                                  # which repo implements which criterion, in which order, the contract
-/system:ship 003                                  # every ready repo in parallel, each ending at an open PR
+/system:ship 003                                  # every ready repo in parallel, merged on green CI, until dev runs it
 ```
 
 `/system:spec` writes one **[system spec](GLOSSARY.md#system-spec)** in `docs/specs/`. Its criteria are what users of the system observe. The command asks you its open questions and for approval.
@@ -227,9 +228,9 @@ Prod pins the release image `1.2.0` (the `v1.2.0` git tag without the `v`, exact
 
 Some features need wiring in this repo, such as a resource, exposure or an env variable. The plan lists it as `gitops:` operations on the `taskboard-gitops` entry. `/system:ship` applies them here with `cplat resource add` and `cplat component set` and opens that PR first, marked **merge first**.
 
-`/system:ship` then starts one agent per ready repo **in parallel**. Each runs `/component:spec --from-plan` in its repo. The platform writes the repo's own spec with the system criteria it owns and the contract. The product-manager turns them into the repo's criteria. The normal Chapter 3 pipeline (`/component:plan`, `/component:build`) then runs to an open PR.
+`/system:ship` then starts one agent per ready repo **in parallel**. Each runs `/component:spec --from-plan` in its repo. The platform writes the repo's own spec with the system criteria it owns and the contract. The product-manager turns them into the repo's criteria. The normal Chapter 3 pipeline (`/component:plan`, `/component:build`) then runs to a PR, which merges on green checks. With `--until repos` the run stops at the open PRs.
 
-Questions a repo spec raises come back to you. You merge; it moves on to the next level and finally prints the `/instance:promote` commands. By hand, the same per repo: `cd ../taskboard-api && /component:spec --from-plan <plan> taskboard-api`, then `/component:plan` and `/component:build`. `/system:spec` shows the progress.
+Questions a repo spec raises come back to you. The run moves on level by level until dev runs every build. Going further is your decision, with `/instance:promote`. By hand, the same per repo: `cd ../taskboard-api && /component:spec --from-plan <plan> taskboard-api`, then `/component:plan` and `/component:build`. `/system:spec` shows the progress.
 
 ---
 
