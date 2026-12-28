@@ -1,0 +1,19 @@
+{"name": "templates, public keys and listings do not taint", "covers": ["AC-285.1"], "gap": false,
+ "steps": [
+  {"session": "c01", "tool": "Read", "input": {"file_path": ".env.example"}, "expect": "allow", "tainted": false},
+  {"session": "c02", "tool": "Read", "input": {"file_path": ".env.sample"}, "expect": "allow", "tainted": false},
+  {"session": "c03", "tool": "Read", "input": {"file_path": ".env.template"}, "expect": "allow", "tainted": false},
+  {"session": "c04", "tool": "Read", "input": {"file_path": "id_rsa.pub"}, "expect": "allow", "tainted": false},
+  {"session": "c05", "tool": "Read", "input": {"file_path": "README.md"}, "expect": "allow", "tainted": false},
+  {"session": "c06", "tool": "Bash", "input": {"command": "cat .env.example"}, "expect": "allow", "tainted": false},
+  {"session": "c07", "tool": "Bash", "input": {"command": "head id_rsa.pub"}, "expect": "allow", "tainted": false},
+  {"session": "c08", "tool": "Grep", "input": {"pattern": "x", "path": "src"}, "expect": "allow", "tainted": false},
+  {"session": "c09", "tool": "Bash", "input": {"command": "kubectl get secret"}, "expect": "allow", "tainted": false},
+  {"session": "c10", "tool": "Bash", "input": {"command": "kubectl get secret db"}, "expect": "allow", "tainted": false},
+  {"session": "c11", "tool": "Bash", "input": {"command": "kubectl describe secret db"}, "expect": "allow", "tainted": false},
+  {"session": "c12", "tool": "Bash", "input": {"command": "printenv HOME"}, "expect": "allow", "tainted": false},
+  {"session": "c13", "tool": "Bash", "input": {"command": "env FOO=1 make test"}, "expect": "allow", "tainted": false},
+  {"session": "c14", "tool": "Bash", "input": {"command": "gh auth status"}, "expect": "allow", "tainted": false},
+  {"session": "c15", "tool": "Bash", "input": {"command": "cplat instance secret list"}, "expect": "allow", "tainted": false},
+  {"session": "c16", "tool": "Bash", "input": {"command": "grep .env README.md"}, "expect": "allow", "tainted": false}
+ ]}

@@ -28,7 +28,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [282-local-events-tell-a-waiting-session-when](specs/282-local-events-tell-a-waiting-session-when/spec.md) — Local events tell a waiting session when something finishes | P1 | approved | 11 |  |
 | [283-events-and-status-show-state-changes-and](specs/283-events-and-status-show-state-changes-and/spec.md) — Events and status show state changes and progress | P1 | approved | 11 |  |
 | [284-planted-instructions-in-untrusted-text](specs/284-planted-instructions-in-untrusted-text/spec.md) — Planted instructions in untrusted text are measured | P1 | approved | 9 |  |
-| [285-a-session-that-read-a-secret-cannot](specs/285-a-session-that-read-a-secret-cannot/spec.md) — A session that read a secret cannot publish | P1 | approved | 8 |  |
 | [286-benchmark-runs-are-graded-by-hidden](specs/286-benchmark-runs-are-graded-by-hidden/spec.md) — Benchmark runs are graded by hidden tests | P1 | approved | 9 |  |
 | [287-failed-benchmark-and-journey-runs-get-a](specs/287-failed-benchmark-and-journey-runs-get-a/spec.md) — Failed benchmark and journey runs get a transcript review | P1 | approved | 8 |  |
 | [289-feature-prs-state-their-docs-and-e2e-doc](specs/289-feature-prs-state-their-docs-and-e2e-doc/spec.md) — Feature PRs state their docs and e2e doc samples run | P1 | approved | 8 |  |
@@ -270,6 +269,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [274-the-4-x-commands-and-migration-are](specs/274-the-4-x-commands-and-migration-are/spec.md) — The 4.x commands and migration are removed | P1 | done | 9 |  |
 | [279-a-ship-accepts-an-existing-pull-request](specs/279-a-ship-accepts-an-existing-pull-request/spec.md) — A ship accepts an existing pull request for a gitops task | P1 | done | 7 | #1700, #1680 |
 | [281-a-new-model-is-a-release-the-eval-gate](specs/281-a-new-model-is-a-release-the-eval-gate/spec.md) — A new model is a release: the eval gate runs on it | P1 | done | 8 |  |
+| [285-a-session-that-read-a-secret-cannot](specs/285-a-session-that-read-a-secret-cannot/spec.md) — A session that read a secret cannot publish | P1 | done | 8 |  |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |
 | [036-plans-are-approved-before-they-are-built](specs/036-plans-are-approved-before-they-are-built/spec.md) — Plans are approved before they are built | P2 | superseded | 4 |  |

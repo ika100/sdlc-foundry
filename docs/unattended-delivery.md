@@ -172,6 +172,34 @@ Eight loops bring what happens in runs and in running [systems](GLOSSARY.md#syst
 | Report an issue (`/issue:report`) | anything a person or agent hits, secrets removed | an issue, filed after your OK | `gh` logged in |
 | Triage (`/issue:triage`) | new issues from all of the above | a spec, quick-task, fix-bug or reply | none |
 
+## A session that read a secret
+
+A session that read secret material cannot publish anything from this machine until a person clears it. The shared plugin's `PreToolUse` hook keeps a record per session id (in the repo's common git directory, so subagents in worktrees share it); a new session starts clean.
+
+**What taints a session:**
+
+- Reading a secret file with Read or Grep, or in Bash with `cat`, `head`, `tail`, `less`, `grep`, `source` or `<`. The files are `.env` and `.env.*` (not `.example`, `.sample`, `.template`), `*.pem`, `*.key`, `id_rsa`, `id_ed25519` and the other private keys (not `*.pub`), `~/.aws/credentials`, `~/.config/gh/hosts.yml`, `~/.kube/config`, `~/.docker/config.json`, `~/.netrc`.
+- Commands that print secrets: `kubectl get secret -o yaml|json|…`, `gh auth token`, `gh auth status --show-token`, `printenv`, `env` and `set` without a command, `export -p`, `cplat instance secret set`.
+
+**What is refused while tainted:** `git push`, `gh` writes, `gh api` writes, `curl` and `wget` to a host other than localhost or with a body, `ssh`, `scp`, `rsync`, package publishing, WebFetch, WebSearch and every MCP tool. So is every `cplat` verb that pushes or files (`cplat pr open`, `cplat component ship pr|land`). Of `gh` only `view`, `list`, `checks`, `diff`, `status`, `watch` and `download` run. Local reads, tests and edits keep working. The message is:
+
+```
+refused: this session read secret material (<pattern>, <time>); publishing outside this machine is blocked. A person clears it with: cplat taint clear <session-id>
+```
+
+**Clear it in your own terminal**, not through the agent (the hook and the command refuse it there):
+
+<!-- sample: manual: clears the taint records of real sessions on the user's machine -->
+```bash
+cplat taint status            # which sessions are tainted, and by what
+cplat taint clear <session-id>
+cplat taint clear --all
+```
+
+**Unattended runs** stop at the first refused publish and escalate with cause `decision` and the reason `secret read, publish refused: <rule>` (the rule, never the arguments, because the reason may appear in an issue). No further session starts.
+
+**Known gaps:** the hook sees the command line, not what runs. `sh -c '…'`, a script the session wrote, `python -c`, a full path to `gh` or `curl`, and a `devbox run` script that publishes are not seen. In a session that has not read a secret, `curl -d @.env …` or `gh issue create --body-file .env` runs, because a file argument to a publisher does not taint. A hook that times out lets the call through.
+
 ## The dispatcher
 
 To stop starting each run yourself, let `cplat dispatch` do it. It starts a fix for each triaged issue and a ship for each approved spec, one per slot, and lands the fix PRs on green checks. Start with `cplat dispatch plan`. The [dispatcher guide](dispatch.md) has the policy file, the slots and the daily token budget.

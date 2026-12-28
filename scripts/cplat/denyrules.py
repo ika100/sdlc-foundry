@@ -135,6 +135,9 @@ def _candidates(command: str) -> list[str]:
     return out
 
 
+candidates = _candidates   # spec 285: the public name for `taintrules`
+
+
 def refuses(rule: str, command: str) -> bool:
     if rule in ("Bash", "Bash(*)"):
         return True
