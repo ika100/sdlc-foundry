@@ -31,6 +31,7 @@ tasks:
     covers: [AC-285.1, AC-285.2, AC-285.6]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t5
     title: Unattended runs escalate a publish refusal with cause decision
     files: [scripts/cplat/headless.py, scripts/cplat/supervisor.py]
