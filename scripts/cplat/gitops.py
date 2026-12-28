@@ -187,19 +187,32 @@ def _create_pr(repo: Path, title: str, body: str) -> str:
     return run(["gh", "pr", "create", "--base", "main", "--title", title, "--body", body], cwd=repo).stdout.strip().splitlines()[-1]
 
 
+def _open_pr_of(repo: Path, branch: str) -> str:
+    """The URL of the open PR whose head is `branch`, else an empty string."""
+    out = run(["gh", "pr", "list", "--head", branch, "--state", "open", "--json", "url", "--jq", ".[0].url // empty"],
+              cwd=repo, check=False).stdout.strip()
+    return out.splitlines()[-1] if out else ""
+
+
 def open_pr(repo: Path, branch: str, title: str, body: str) -> str:
     """Create the branch, commit everything under the GENERATED folders, push, and open a PR. Returns the URL. A change left
     outside the commit refuses the PR before the push (#504: CI's render-check would fail on it, the next command on it).
 
     The branch starts at origin/main (#1241; the command ran sync_main with pr=True first), else the PR is refused.
-    A local branch of that name left by a merged PR (its remote branch is gone) is replaced. When a step fails, the clone
+    A local branch of that name is replaced. A remote branch with an open PR (a run whose check was red) is rebuilt and
+    force-pushed and its PR is returned, so a rerun resumes it (#1784); without an open PR the error names the delete command. When a step fails, the clone
     is restored before the error is raised: back on the starting branch, the change discarded, the new local branch deleted
     (spec 142, AC-142.5), so the next run starts clean; a pushed branch is named in the error."""
     title = pr_rules.fit(title)
     start = run(["git", "branch", "--show-current"], cwd=repo, check=False).stdout.strip() or "main"
+    existing = ""
+    if run(["git", "ls-remote", "--exit-code", "--heads", "origin", branch], cwd=repo, check=False).returncode == 0:
+        existing = _open_pr_of(repo, branch)          # a red run left its branch and PR: the rerun goes on with them
+        if not existing:
+            raise PlatformError(f"the branch {branch} is on origin and no open PR uses it",
+                                hint=f"delete it with `git push origin --delete {branch}`, then run the command again")
     if run(["git", "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"], cwd=repo, check=False).returncode == 0:
-        if run(["git", "ls-remote", "--exit-code", "--heads", "origin", branch], cwd=repo, check=False).returncode == 2:
-            run(["git", "branch", "-q", "-D", branch], cwd=repo)          # stale: its PR was merged and the branch deleted
+        run(["git", "branch", "-q", "-D", branch], cwd=repo)      # stale: merged and deleted remotely, or left by the earlier run
     created = pushed = False
     try:
         require_at_origin_main(repo)
@@ -211,9 +224,9 @@ def open_pr(repo: Path, branch: str, title: str, body: str) -> str:
         run(["git", *core.git_identity(repo), "commit", "-q", "-m", title], cwd=repo)
         if left := rendered_changes(repo):
             raise PlatformError("files changed outside the commit: " + ", ".join(left[:10]) + (" …" if len(left) > 10 else ""))
-        run(["git", "push", "-q", "-u", "origin", branch], cwd=repo)
+        run(["git", "push", "-q", "-u", *(["--force"] if existing else []), "origin", branch], cwd=repo)
         pushed = True
-        return _create_pr(repo, title, body)
+        return existing or _create_pr(repo, title, body)
     except PlatformError as e:
         if created:
             run(["git", "checkout", "-q", "-f", start], cwd=repo, check=False)

@@ -33,6 +33,16 @@ def test_feature_head_falls_back_to_the_remote_branch(tmp_path):
 
 def test_merged_ship_counts_red_tests_done(tmp_path, monkeypatch):
     root = _repo(tmp_path)
-    monkeypatch.setattr(units, "_ship_state", lambda repo: {"phase": "done", "merge_sha": "abc"})
+    monkeypatch.setattr(units, "_ship_state", lambda repo: {"spec": "001-x", "phase": "done", "merge_sha": "abc"})
     sha, why = units._evaluate(root, "ship", "001-x", "red-tests")
     assert sha and why == ""
+
+
+def test_another_specs_finished_ship_state_is_no_evidence(tmp_path, monkeypatch):
+    """#1792, #1794: the previous spec's done state must not mark red-tests or land done."""
+    root = _repo(tmp_path)
+    monkeypatch.setattr(units, "_ship_state", lambda repo: {"spec": "000-old", "phase": "done", "merge_sha": "abc"})
+    monkeypatch.setattr(units, "_trace_ok", lambda repo, spec_id: False)
+    for unit in ("red-tests", "land"):
+        sha, why = units._evaluate(root, "ship", "001-x", unit)
+        assert sha is None and why
