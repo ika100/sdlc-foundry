@@ -23,7 +23,7 @@ By contributing you agree that your contribution is licensed under the [Apache L
 | `tests/` | `tests/cplat` (pytest), `tests/e2e` (full cluster test), fixtures |
 | `docs/` | Guides, ADRs (`docs/adr`), the changelog |
 
-Read [CLAUDE.md](CLAUDE.md) (conventions and "how to add X" recipes), [docs/AGENTS.md](docs/AGENTS.md) (orchestration model) and [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) before changing agents, commands or templates.
+Read [CLAUDE.md](CLAUDE.md) (conventions), [.claude/rules](.claude/rules) (how to change a plugin or a template), [docs/AGENTS.md](docs/AGENTS.md) (orchestration model) and [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) before changing agents, commands or templates.
 
 ## How changes reach consumers
 
