@@ -24,18 +24,21 @@ tasks:
     covers: [AC-284.2]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: spec review --comments fences pull request review comments
     files: [scripts/cplat/spec_pr.py, tests/cplat/test_spec_pr.py]
     covers: [AC-284.1]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: Commit messages of other authors are fenced in the dispatcher premise and in release target
     files: [scripts/cplat/dispatch_agent.py, scripts/cplat/comprelease.py, tests/cplat/test_dispatch_agent.py, tests/cplat/test_commit_fence_unit.py]
     covers: [AC-284.1]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: CI log excerpts are fenced in the red summary and the failure and run logs
     files: [scripts/cplat/failsum/core.py, scripts/cplat/ship.py, tests/cplat/test_ci_log_fence_unit.py]
