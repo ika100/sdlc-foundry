@@ -24,6 +24,7 @@ tasks:
     covers: [AC-285.8]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t4
     title: Hook entry, launcher fast path, versions, guides and changelog
     files: [plugins/shared/hooks/hooks.json, plugins/shared/bin/cplat, plugins/shared/README.md, plugins/shared/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, docs/unattended-delivery.md, docs/changelog.d/285-secret-read-blocks-publishing.added.md]

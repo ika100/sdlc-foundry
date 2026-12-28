@@ -457,7 +457,7 @@ def _cplat(args: list[str]) -> str | None:
 
 def _publish_part(part: str) -> str | None:
     words, _ = _split(part)
-    command, args = _command(words), words[1:]
+    command, args = (words[0] if words else ""), words[1:]  # a full path is not seen: a documented gap (design.md)
     positional = _positional(args)
     if command in _ALWAYS:
         return command
