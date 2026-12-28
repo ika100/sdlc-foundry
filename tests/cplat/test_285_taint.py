@@ -506,6 +506,7 @@ def second_entry():
 def test_the_budget_hook_stays_the_first_pretooluse_entry_ac_285_1():  # AC-285.1
     first = json.loads(HOOKS.read_text())["hooks"]["PreToolUse"][0]
     assert first["matcher"] == "Task|Agent" or "Task" in first["matcher"]
+    assert second_entry().get("matcher", "").startswith("Read|Grep|Bash")      # the taint hook comes after it
 
 
 def test_the_taint_hook_is_the_second_pretooluse_entry_ac_285_2():  # AC-285.2

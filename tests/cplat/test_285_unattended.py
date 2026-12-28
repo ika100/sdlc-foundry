@@ -117,6 +117,8 @@ def test_a_system_ship_escalates_through_its_own_state_with_cause_decision_ac_28
 
 
 def test_a_run_without_a_refusal_is_not_escalated_ac_285_7(w, monkeypatch):  # AC-285.7
+    import taint
     refusing(w, monkeypatch, "no-such-unit")
+    assert taint.refusal(w.repo, "any-session") is None
     assert w.run() == 0
     assert len(w.units_run()) == 7

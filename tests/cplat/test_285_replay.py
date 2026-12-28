@@ -21,6 +21,7 @@ def rp():
 
 
 def load():
+    rp()          # the fixtures are the replay's input: every check on them needs the replay module
     return {p.name: json.loads(p.read_text()) for p in sorted(FIXTURES.glob("*.json"))}
 
 
