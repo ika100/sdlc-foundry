@@ -14,7 +14,7 @@ Pick the command by size:
 | Small, clear change | `/component:fix add a wishlist count to the profile endpoint` | Coder, quality, tester with a fix loop, then a pull request |
 | Real feature, step 1 | `/component:spec customers can save a wishlist` | Product manager writes `docs/specs/<NNN>-wishlist/spec.md` with acceptance criteria `AC-<NNN>.<n>`; you answer its open questions and approve |
 | Real feature, step 2 | `/component:plan <NNN>` | Architect: `design.md` (contract) and `plan.md` (tasks covering every criterion) |
-| Real feature, step 3 | `/component:build <NNN>` | Failing acceptance tests first, parallel coders until they pass, quality, tester and security in parallel, a reviewer checks every criterion, image check, pull request |
+| Real feature, step 3 | `/component:build <NNN>` | Failing acceptance tests first, parallel coders until they pass, the CI gates once with an agent only for a red one, a reviewer checks every criterion, image check, pull request |
 | Bug | `/component:fix saving twice duplicates the entry` | Coder and tester in a tight loop with a regression test |
 
 The commands detect the repository's [shape](/sdlc-foundry/reference/glossary/#shape) (Python, Java, Go, TypeScript, .NET, Next.js) and route to the matching coder, tester, deployment, observability and release agents. Every phase runs `devbox run <recipe>`, so CI and agents see the same results.
@@ -29,7 +29,7 @@ A ship stays within one budget (180 minutes, 60 invocations, $15). It stops afte
 - A spec you approved, and acceptance tests written from it before the code.
 - `verification.md`, which shows each criterion with its test and code. The security and image checks are part of `/component:build`.
 - An overview: `/component:spec` with no description shows where every spec stands.
-- Nothing is pushed without your confirmation.
+- `/component:build` pushes its feature branch and opens the pull request without asking. You review and merge it. It never pushes to `main`.
 
 ## Across repositories
 
@@ -39,6 +39,6 @@ In the GitOps repository, three commands cover the whole [system](/sdlc-foundry/
 - `/system:plan` assigns each criterion to a [component](/sdlc-foundry/reference/glossary/#component). The plan is validated and sorted, and it holds the contract between components.
 - `/system:ship` builds every ready repository in plan order. Each one goes through its own slice of the spec (`/component:spec --from-plan` → `/component:plan` → `/component:build`).
 
-Nothing merges without you ([ADR-007](/sdlc-foundry/reference/adr/007/), [ADR-023](/sdlc-foundry/reference/adr/023/)).
+Your approval of the system spec covers the merges: each pull request merges on green checks until dev runs every build. With `--until repos` the run stops at open pull requests. Prod stays your decision.
 
 See the [agent model](/sdlc-foundry/guides/agents/) for how the phases fit together.
