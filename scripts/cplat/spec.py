@@ -380,6 +380,8 @@ def check(spec: Spec, *, require: str | None = None, shape: str | None = None) -
     amended = spec.status == "draft" and spec.plan and plan_hash(spec, spec.plan[0]) != spec.ac_hash()
     if spec.plan and not amended:   # an amended draft's plan predates its criteria; approve sets it aside (#208)
         errs += [f"plan.md: {e}" for e in check_plan(spec, *spec.plan)]
+        import spec_ux
+        errs += spec_ux.link_errors(spec)   # #1765: the plan or design names ux.md
     return errs
 
 
