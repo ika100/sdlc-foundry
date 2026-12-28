@@ -1,7 +1,7 @@
 ---
 spec_id: 281-a-new-model-is-a-release-the-eval-gate
 title: 'A new model is a release: the eval gate runs on it'
-status: approved
+status: done
 priority: P1
 shape: platform
 docs: needed
@@ -62,3 +62,5 @@ As a platform user, I want to pin the coordinator to a full model ID, so that I 
 - 2026-12-27 created
 - 2026-12-27 priority P1 given by you
 - 2026-12-27 approved
+- 2026-12-27 building
+- 2026-12-27 done
