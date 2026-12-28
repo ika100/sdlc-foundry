@@ -5,7 +5,7 @@ For Claude Code working inside the `ika100/sdlc-foundry` repo itself. This repo 
 ## Layout
 
 - `plugins/<name>/`: agents, slash commands, hooks and settings of one plugin; `.claude-plugin/marketplace.json` is the catalog. Rules for changes: `.claude/rules/plugins.md`.
-- `templates/<shape>/`: the Copier templates, with the plugin that holds their agents (registry: `shapes.yml`): `service-python`, `library-python` (`svc`); `service-java`, `library-java` (`svc-java`); `service-go` (`svc-go`); `service-typescript`, `library-typescript` (`svc-ts`); `service-dotnet`, `library-dotnet` (`svc-dotnet`); `web-nextjs` (`web`); `system`; `cluster`. Rules for changes: `.claude/rules/templates.md`.
+- `templates/<shape>/`: the Copier templates, with the plugin that holds their agents (registry: `shapes.yml`): `service-python`, `library-python` (`svc`); `service-java`, `library-java` (`svc-java`); `service-go` (`svc-go`); `service-typescript`, `library-typescript` (`svc-ts`); `service-dotnet`, `library-dotnet` (`svc-dotnet`); `web-nextjs` (`web`); `system` (`system`); `cluster-gitops` (`cluster`). Rules for changes: `.claude/rules/templates.md`.
 - `scripts/cplat/`: the tested CLI behind the commands; its tests are in `tests/cplat/`, the full cluster test in `tests/e2e/`.
 - `docs/`: `specs/` (the platform's own specs, indexed in `backlog.md`), `adr/` (decisions), `AGENTS.md` (orchestration model: read it before changing agents or commands).
 
