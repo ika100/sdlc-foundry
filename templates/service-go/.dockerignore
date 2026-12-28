@@ -1,0 +1,14 @@
+.git/
+.github/
+.devbox/
+bin/
+docs/
+*.test
+coverage.*
+.copier-answers.yml
+.secrets.baseline.json
+.gitignore
+.dockerignore
+CLAUDE.md
+CHANGELOG.md
+.claude/

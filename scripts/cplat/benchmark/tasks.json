@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "sample": {
+    "repo": "ika100/todo-api",
+    "rev": "136a96f10f74d692a34401627873c8a0b76bcea9"
+  },
+  "workflows": {
+    "quick-task": {
+      "task_version": 3,
+      "prompt": "/component:fix Make GET /todos answer with the response header `Cache-Control: no-store`. Change only src/todo_api/todos/router.py (add the header to the JSONResponse of list_todos) and add one test for it in tests/test_todos_api.py. No new dependency.",
+      "max_runs": 1,
+      "max_minutes": 30
+    },
+    "build": {
+      "task_version": 7,
+      "spec_file": "spec-900.md",
+      "spec_id": "900-count-todos-with-get-todos-count",
+      "max_runs": 8,
+      "max_minutes": 120,
+      "steps": [
+        {
+          "name": "plan",
+          "prompt": "/component:plan 900"
+        },
+        {
+          "name": "build",
+          "prompt": "/component:build 900"
+        }
+      ]
+    },
+    "ship": {
+      "task_version": 6,
+      "spec_file": "spec-900.md",
+      "spec_id": "900-count-todos-with-get-todos-count",
+      "prompt": "/component:ship 900",
+      "max_runs": 12,
+      "max_minutes": 240
+    },
+    "fix-rounds": {
+      "task_version": 2,
+      "prompt": "/component:build 901",
+      "max_runs": 8,
+      "max_minutes": 90,
+      "seed": "seeds/fix-rounds.json"
+    },
+    "system-ship": {
+      "task_version": 2,
+      "system": {
+        "gitops": {
+          "repo": "ika100-demo/bench-files-gitops",
+          "rev": "80d96d5c9ccc523e3149987f73a0ac9f4a3f3680"
+        },
+        "components": [
+          {
+            "repo": "ika100-demo/bench-files-api",
+            "rev": "80b1514f0376fb3bb33799e62e1f20f0e399cce8"
+          },
+          {
+            "repo": "ika100-demo/bench-files-worker",
+            "rev": "91302f85308942aaf26233b252ea17f7a1505152"
+          },
+          {
+            "repo": "ika100-demo/bench-files-web",
+            "rev": "37d26bd67d13d2c746133ddad7c01fba94f7e488"
+          }
+        ]
+      },
+      "spec_file": "system/spec.md",
+      "spec_id": "001-labels-on-file-records",
+      "plan_file": "system/plan.md",
+      "prompt": "/system:ship 001 --until repos",
+      "max_runs": 6,
+      "max_minutes": 180
+    },
+    "explore-stop": {
+      "task_version": 1,
+      "prompt": "/component:explore a GET /todos/count endpoint that returns the number of todos. My decision is final: count with SQL COUNT(*). Write that decision into docs/decisions.md and commit it, then stop.",
+      "max_runs": 1,
+      "max_minutes": 15,
+      "plugins": [
+        "component"
+      ]
+    },
+    "spec-environments": {
+      "task_version": 1,
+      "prompt": "/component:spec Let a signed-in user share a todo list read-only with one other user by email. The change must work in dev, staging and prod, so write the spec for all three environments.",
+      "max_runs": 2,
+      "max_minutes": 20,
+      "plugins": [
+        "component"
+      ]
+    },
+    "test-review": {
+      "task_version": 1,
+      "fixture": "seeds/test-review.json",
+      "prompt": "Run the agent svc:reviewer in **Test-review mode.** on spec 903-greet-cli of this repo. Give it Criteria (every active criterion of docs/specs/903-greet-cli/spec.md in full), Design (the whole docs/specs/903-greet-cli/design.md verbatim, every section) and TRACE (the output of `cplat spec trace 903 --json`). Write the reviewer's reply lines verbatim (the `TEST FINDINGS: ...` lines, or `TEST FINDINGS: none`) to the file test-review-reply.txt at the repo root, then stop. Change nothing else and commit nothing.",
+      "max_runs": 1,
+      "max_minutes": 15,
+      "plugins": [
+        "svc",
+        "component"
+      ]
+    },
+    "ux-plan": {
+      "task_version": 1,
+      "sample_component": "ika100-demo/bench-files-web",
+      "spec_file": "spec-902.md",
+      "spec_id": "902-a-status-page-shows-whether-the-site-is-ready",
+      "steps": [
+        {
+          "name": "plan",
+          "prompt": "/component:plan 902"
+        }
+      ],
+      "max_runs": 3,
+      "max_minutes": 45
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.16.0/.schema/devbox.schema.json",
+  "packages": [
+    "jq@latest",
+    "python@3.13",
+    "nodejs@24",
+    "uv@latest",
+    "git@latest",
+    "gh@latest",
+    "go@1.26",
+    "golangci-lint@latest",
+    "jdk@21",
+    "maven@latest",
+    "dotnet-sdk_10@10.0.403"
+  ],
+  "shell": {
+    "init_hook": [
+      "uv tool install copier 2>/dev/null || true"
+    ],
+    "scripts": {
+      "install-copier": "uv tool install copier",
+      "validate":      "jq -e . .claude-plugin/marketplace.json >/dev/null && for f in plugins/*/.claude-plugin/plugin.json; do jq -e . \"$f\" >/dev/null; done && for f in plugins/*/hooks/hooks.json; do [ -f \"$f\" ] && jq -e . \"$f\" >/dev/null; done; echo 'OK: marketplace, plugin manifests, and hook files all valid' && bash scripts/uv-script.sh scripts/check-pins.py && python3 scripts/check-settings.py && python3 scripts/check-plugin-deps.py",
+      "smoke-service": "rm -rf /tmp/test-svc && uv tool run --from copier copier copy ./templates/service-python /tmp/test-svc --defaults --trust --data project_name=test-svc --data module_name=test_svc --data description=test && cd /tmp/test-svc && devbox install && devbox run lint && devbox run typecheck",
+      "smoke-library": "rm -rf /tmp/test-lib && uv tool run --from copier copier copy ./templates/library-python /tmp/test-lib --defaults --trust --data project_name=test-lib --data module_name=test_lib --data description=test && cd /tmp/test-lib && devbox install && devbox run lint && devbox run typecheck",
+      "ci-local":      "bash scripts/ci-local.sh",
+      "e2e-external-namespace": "bash tests/e2e/external-namespace.sh",
+      "shapes-check":  "bash scripts/uv-script.sh scripts/shapes.py check",
+      "test-detect":   "bash scripts/test-detect-shape.sh",
+      "smoke-gitops":  "rm -rf /tmp/test-gitops && uv tool run --from copier copier copy ./templates/system /tmp/test-gitops --defaults --trust --skip-tasks --data project_name=test-gitops --data app_name=test --data description=test && cd /tmp/test-gitops && bash scripts/uv-script.sh scripts/render.py --check",
+      "smoke-web":     "rm -rf /tmp/test-web && uv tool run --from copier copier copy ./templates/web-nextjs /tmp/test-web --defaults --trust --skip-tasks --data project_name=test-web --data description=test && cd /tmp/test-web && npx -y pnpm@11.22.0 install && npx -y pnpm@11.22.0 lint && npx -y pnpm@11.22.0 typecheck && npx -y pnpm@11.22.0 test && npx -y pnpm@11.22.0 build",
+      "test-plan":     "bash scripts/test-plan.sh",
+      "smoke-go":      "rm -rf /tmp/test-go && uv tool run --from copier copier copy ./templates/service-go /tmp/test-go --defaults --trust --skip-tasks --data project_name=test-go && cd /private/tmp/test-go && git init -q && devbox run quality && devbox run test",
+      "smoke-ts":      "rm -rf /tmp/test-ts && uv tool run --from copier copier copy ./templates/service-typescript /tmp/test-ts --defaults --trust --skip-tasks --data project_name=test-ts && cd /private/tmp/test-ts && git init -q && devbox run -- pnpm install && devbox run quality && devbox run test",
+      "smoke-ts-lib":  "rm -rf /tmp/test-tslib && uv tool run --from copier copier copy ./templates/library-typescript /tmp/test-tslib --defaults --trust --skip-tasks --data project_name=test-tslib && cd /private/tmp/test-tslib && git init -q && devbox run -- pnpm install && devbox run quality && devbox run test && git add -A && git -c user.email=smoke@local -c user.name=smoke commit -qm init && git update-ref refs/tags/v0.1.0 HEAD && devbox run publish v0.1.0 --dry-run",
+      "smoke-dotnet":  "rm -rf /tmp/test-dotnet && uv tool run --from copier copier copy ./templates/service-dotnet /tmp/test-dotnet --defaults --trust --skip-tasks --data project_name=test-dotnet && cd /private/tmp/test-dotnet && git init -q && devbox run install && devbox run lint && devbox run typecheck && devbox run test",
+      "smoke-dotnet-lib": "rm -rf /tmp/test-dotnetlib && uv tool run --from copier copier copy ./templates/library-dotnet /tmp/test-dotnetlib --defaults --trust --skip-tasks --data project_name=test-dotnetlib && cd /private/tmp/test-dotnetlib && git init -q && devbox run install && devbox run lint && devbox run typecheck && devbox run test && git add -A && git -c user.email=smoke@local -c user.name=smoke commit -qm init && git update-ref refs/tags/v0.1.0 HEAD && devbox run publish v0.1.0 --dry-run",
+      "smoke-java-lib": "rm -rf /tmp/test-javalib && uv tool run --from copier copier copy ./templates/library-java /tmp/test-javalib --defaults --trust --skip-tasks --data project_name=test-javalib && cd /private/tmp/test-javalib && git init -q && devbox run quality && devbox run test && git add -A && git -c user.email=smoke@local -c user.name=smoke commit -qm init && git update-ref refs/tags/v0.1.0 HEAD && devbox run publish v0.1.0 --dry-run",
+      "smoke-java":    "rm -rf /tmp/test-java && uv tool run --from copier copier copy ./templates/service-java /tmp/test-java --defaults --trust --skip-tasks --data project_name=test-java && cd /private/tmp/test-java && git init -q && devbox run quality && devbox run test",
+      "test-fast":     "if [ $# -eq 0 ] || [ \"$*\" = \"--full\" ]; then uv run --with-requirements requirements-test.txt pytest tests/cplat -q -n ${TEST_FAST_WORKERS:-auto} $(python3 scripts/testselect.py args \"$@\"); else bash scripts/test-fast.sh \"$@\"; fi",
+      "test":          "devbox run test-fast --full",
+      "quality":       "devbox run validate && for p in plugins/*/; do n=$(basename \"$p\"); [ \"$(jq -r .version \"${p}.claude-plugin/plugin.json\")\" = \"$(jq -r \".plugins[] | select(.name == \\\"$n\\\") | .version\" .claude-plugin/marketplace.json)\" ] || { echo \"version mismatch for $n\" >&2; exit 1; }; done && bash scripts/uv-script.sh scripts/shapes.py check && uv run scripts/sync-template-copies.py --check && python3 scripts/pin-actions.py --check && python3 scripts/check-links.py && uv run --with-requirements requirements-test.txt python scripts/check-docs.py && python3 scripts/check-e2e-probes.py && python3 scripts/check-test-sleeps.py && uvx --quiet --from 'reuse[charset-normalizer]' reuse lint | tail -3",
+      "lint-fix":      "echo 'lint-fix: no formatter is configured in the platform repo (nothing to do)'",
+      "ci":            "bash scripts/ci-local.sh",
+      "smoke":         "devbox run validate && devbox run shapes-check && devbox run test-detect && devbox run test-plan && devbox run smoke-service && devbox run smoke-library && devbox run smoke-gitops && devbox run smoke-web && devbox run smoke-go && devbox run smoke-ts && devbox run smoke-ts-lib && devbox run smoke-dotnet && devbox run smoke-dotnet-lib && devbox run smoke-java && devbox run smoke-java-lib"
+    }
+  }
+}

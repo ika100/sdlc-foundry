@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Credentials for private packages from GitHub Packages (ADR-125, #1370), read by every Maven run through
+     .mvn/maven.config as the global settings: your own ~/.m2/settings.xml still applies and wins on the same server id.
+     The server id `github` matches the <repository> a consumer declares for a private library-java package. The token is
+     never in a file: PACKAGES_READ_TOKEN (a token with read:packages) comes from the environment; CI sets it from the
+     repository secret of that name. Unset, nothing changes for public dependencies. GitHub's Maven registry has no
+     per-package "Manage Actions access": another repository's GITHUB_TOKEN can never read a private Maven package. -->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+  <servers>
+    <server>
+      <id>github</id>
+      <username>x-access-token</username>
+      <password>${env.PACKAGES_READ_TOKEN}</password>
+    </server>
+  </servers>
+</settings>

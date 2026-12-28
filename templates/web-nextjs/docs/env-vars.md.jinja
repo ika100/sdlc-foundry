@@ -1,0 +1,23 @@
+# Environment variables
+
+Configuration is read exclusively from environment variables. Defaults below are the application defaults. The deployed values are set per environment in the system's system repo (`system.yaml`: a component's `env`, and `replicas`, `resources` under `instances.<env>`).
+
+## Core
+
+| Variable | Default | Description |
+|---|---|---|
+| `PORT` | `{{ port }}` | HTTP port the server listens on. |
+| `NODE_ENV` | `production` (in the image) | Node environment. |
+{%- if needs_observability %}
+
+## Observability
+
+| Variable | Default | Description |
+|---|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | _(unset — tracing disabled)_ | OTLP endpoint; when set, `instrumentation.ts` enables OpenTelemetry tracing. |
+| `OTEL_SERVICE_NAME` | `{{ project_name }}` | Service name reported in traces. |
+{%- endif %}
+
+## Public (browser-exposed)
+
+Variables prefixed `NEXT_PUBLIC_` are inlined into the client bundle at build time. Never put secrets in them.

@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 500" width="1140" height="500" role="img">
+  <title>The request path in the local cluster. A browser opens todo-web.todo-dev.localhost:8088. The request reaches the k3d load balancer on port 8088 (or the next free port), then the Traefik Gateway (Gateway API). An HTTPRoute, rendered from expose in system.yaml, sends it to the web Service on port 80, which forwards it to the web pods. The web pods call the api pods at API_URL=http://api through cluster DNS. ArgoCD (the root app and its ApplicationSets) syncs the manifests of the web Service and the api pods from the gitops repo.</title>
+  <style>svg{--bg:#ffffff;--surface:#ffffff;--panel:#f6f7fa;--fg:#1d2330;--muted:#5b6475;--line:#d5d9e2;--accent:#3d4fc4;--accent-soft:#eceefc;--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--fg)}@media (prefers-color-scheme: dark){svg{--bg:#1a1e28;--surface:#1a1e28;--panel:#20242f;--fg:#e4e7ee;--muted:#9aa2b3;--line:#2f3545;--accent:#9aa6ff;--accent-soft:#232945;}}text{font-family:var(--sans)}.bg{fill:var(--bg)}.panel{fill:var(--panel);stroke:var(--line);stroke-width:1.2}.panel.acc{fill:var(--accent-soft);stroke:var(--accent);stroke-dasharray:6 4}.node{fill:var(--surface);stroke:currentColor;stroke-width:1.4}.node.acc{stroke:var(--accent);stroke-width:1.6}.node.you{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}.chip{fill:var(--surface);stroke:var(--muted);stroke-width:1}.edge{fill:none;stroke:currentColor;stroke-width:1.4}.edge.acc{stroke:var(--accent);stroke-width:1.8}.edge.m{stroke:var(--muted);stroke-dasharray:5 4}.edge.ret{stroke:var(--accent);stroke-dasharray:6 4}.life{stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 5}.kind{font-family:var(--mono);font-size:10.5px;letter-spacing:0.08em;fill:var(--muted)}.kind.acc{fill:var(--accent)}.name{font-size:15px;font-weight:600;fill:currentColor}.mname{font-family:var(--mono);font-size:14px;font-weight:600;fill:currentColor}.src{font-family:var(--mono);font-size:11px;fill:var(--muted)}.code{font-family:var(--mono);font-size:12px;fill:currentColor}.code.acc{fill:var(--accent)}.lbl{font-size:12px;fill:currentColor}.lbl.m{fill:var(--muted)}.lbl.acc{fill:var(--accent);font-weight:500}.badge{fill:var(--accent)}.badget{font-size:11px;font-weight:700;fill:var(--bg)}.arrow{fill:currentColor}.arrow.acc{fill:var(--accent)}.arrow.m{fill:var(--muted)}</style>
+  <defs>
+    <marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow"/></marker>
+    <marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow acc"/></marker>
+    <marker id="sm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow m"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1140" height="500"/>
+
+  <!-- browser -->
+  <rect x="30" y="64" width="200" height="80" rx="8" class="node you"/>
+  <text x="130" y="44" text-anchor="middle" class="kind acc">YOU OPEN</text>
+  <text x="130" y="94" text-anchor="middle" class="name">Browser</text>
+  <text x="130" y="114" text-anchor="middle" class="src">todo-web.todo-dev</text>
+  <text x="130" y="130" text-anchor="middle" class="src">.localhost:8088</text>
+
+  <!-- cluster -->
+  <rect x="270" y="20" width="840" height="460" rx="14" class="panel"/>
+  <text x="1090" y="44" text-anchor="end" class="kind">LOCAL CLUSTER · K3D</text>
+
+  <rect x="300" y="64" width="200" height="80" rx="8" class="node"/>
+  <text x="400" y="98" text-anchor="middle" class="name">k3d load balancer</text>
+  <text x="400" y="120" text-anchor="middle" class="src">:8088 or the next free port</text>
+
+  <rect x="560" y="64" width="220" height="80" rx="8" class="node"/>
+  <text x="670" y="98" text-anchor="middle" class="name">Traefik Gateway</text>
+  <text x="670" y="120" text-anchor="middle" class="src">Gateway API</text>
+
+  <line x1="230" y1="104" x2="298" y2="104" class="edge acc" marker-end="url(#sa)"/>
+  <line x1="500" y1="104" x2="558" y2="104" class="edge acc" marker-end="url(#sa)"/>
+
+  <line x1="670" y1="144" x2="670" y2="218" class="edge acc" marker-end="url(#sa)"/>
+  <text x="682" y="174" class="code acc">HTTPRoute</text>
+  <text x="682" y="192" class="lbl m">from <tspan class="code">expose</tspan> in system.yaml</text>
+
+  <rect x="560" y="220" width="220" height="70" rx="8" class="node acc"/>
+  <text x="670" y="250" text-anchor="middle" class="name">web Service</text>
+  <text x="670" y="272" text-anchor="middle" class="src">:80</text>
+
+  <!-- web pods (stacked) -->
+  <rect x="872" y="208" width="200" height="70" rx="8" class="node"/>
+  <rect x="866" y="214" width="200" height="70" rx="8" class="node"/>
+  <rect x="860" y="220" width="200" height="70" rx="8" class="node acc"/>
+  <text x="960" y="261" text-anchor="middle" class="name">web pods</text>
+
+  <line x1="780" y1="255" x2="858" y2="255" class="edge acc" marker-end="url(#sa)"/>
+
+  <text x="952" y="322" class="code acc" text-anchor="end">API_URL=http://api</text>
+  <text x="952" y="340" class="lbl m" text-anchor="end">cluster DNS</text>
+
+  <!-- api pods (stacked) -->
+  <rect x="872" y="356" width="200" height="70" rx="8" class="node"/>
+  <rect x="866" y="362" width="200" height="70" rx="8" class="node"/>
+  <rect x="860" y="368" width="200" height="70" rx="8" class="node acc"/>
+  <text x="960" y="409" text-anchor="middle" class="name">api pods</text>
+  <line x1="960" y1="290" x2="960" y2="366" class="edge acc" marker-end="url(#sa)"/>
+
+  <!-- argocd -->
+  <rect x="300" y="368" width="260" height="70" rx="8" class="node"/>
+  <text x="430" y="397" text-anchor="middle" class="name">ArgoCD</text>
+  <text x="430" y="419" text-anchor="middle" class="src">root app → ApplicationSets</text>
+
+  <line x1="560" y1="403" x2="858" y2="403" class="edge m" marker-end="url(#sm)"/>
+  <text x="709" y="393" text-anchor="middle" class="lbl m">syncs manifests from the gitops repo</text>
+  <path d="M430,368 V255 H558" class="edge m" marker-end="url(#sm)"/>
+  <text x="440" y="316" class="lbl m">syncs</text>
+</svg>

@@ -1,0 +1,13 @@
+{
+  "name": "instance",
+  "version": "1.9.1",
+  "description": "The instance noun: /instance:promote, /instance:rollback, /instance:secret and /instance:verify act on where a component runs, per environment.",
+  "author": {
+    "name": "Eike Hensler"
+  },
+  "homepage": "https://github.com/ika100/sdlc-foundry",
+  "repository": "https://github.com/ika100/sdlc-foundry",
+  "license": "Apache-2.0",
+  "dependencies": ["shared"],
+  "keywords": ["instance", "promote", "secrets", "smoke", "cplat"]
+}

@@ -1,0 +1,115 @@
+# Copier template: service-python
+# Bootstrap a Python FastAPI-style service repo with the canonical devbox + agentic setup.
+#
+# Usage:
+#   copier copy gh:ika100/sdlc-foundry/templates/service-python ./<project> \
+#     --data project_name=<name> --data module_name=<name_with_underscores>
+
+_min_copier_version: "9.0.0"
+
+# Render every file's content through Jinja (default would skip files lacking .jinja suffix)
+_templates_suffix: ""
+
+_answers_file: .copier-answers.yml
+
+_skip_if_exists:
+  - .secrets.baseline.json    # repo-owned once created: it records the repo's own false positives (seeded when missing)
+  - .claude/project-notes.md   # repo-owned notes, loaded by CLAUDE.md (spec 086)
+  - README.md                # project-owned after creation (spec 060)
+  - .trivyignore.yaml         # repo-owned: the reviewed, accepted vulnerabilities of the image scans (spec 232)
+  - .github/ISSUE_TEMPLATE/**
+  - pyproject.toml
+  - src/**
+  - tests/**
+  - migrations/**
+  - docs/adr/**
+  - docs/backlog.md
+  - docs/plan/**
+  - docs/specs/**
+  - docs/env-vars.md
+
+_exclude:
+  - "copier.yml"
+  - "{% if not needs_observability %}src/{{ module_name }}/metrics.py{% endif %}"
+  - "{% if not needs_observability %}tests/test_metrics.py{% endif %}"
+  - "{% if not needs_observability %}tests/test_smoke_metrics.py{% endif %}"
+  - "{% if not needs_observability %}tests/test_log_trace.py{% endif %}"
+  - "{% if not needs_migrations %}alembic.ini{% endif %}"
+  - "{% if not needs_migrations %}migrations{% endif %}"
+
+_tasks:
+  - "git init -q -b main"
+  - "devbox install"
+  - "devbox run -- uv sync --all-extras"
+  - "git add -A && git -c user.email=bootstrap@ika100 -c user.name=bootstrap commit -q -m 'chore: bootstrap from service-python template'"
+  - "echo 'Bootstrap complete. Repo committed at HEAD. Run: cd {{ project_name }} && devbox run quality'"
+
+project_name:
+  type: str
+  help: "Project name (kebab-case, e.g. 'payments-api'). Used in directory, Docker tag labels."
+  validator: >-
+    {%- if not (project_name | regex_search('^[a-z][a-z0-9-]{1,39}$')) -%}
+    project_name must match ^[a-z][a-z0-9-]{1,39}$
+    {%- endif -%}
+
+module_name:
+  type: str
+  help: "Python module name (snake_case). Defaults to project_name with hyphens converted to underscores."
+  default: "{{ project_name | replace('-', '_') }}"
+  validator: >-
+    {%- if not (module_name | regex_search('^[a-z][a-z0-9_]{1,39}$')) -%}
+    module_name must match ^[a-z][a-z0-9_]{1,39}$
+    {%- endif -%}
+
+description:
+  type: str
+  help: "One-line description of the service."
+  default: "A Python service"
+
+github_org:
+  type: str
+  help: "GitHub organization or user that will own the repo."
+  default: "ika100"
+
+owner_team:
+  type: str
+  help: "Owning team or individual (used in CODEOWNERS)."
+  default: "@{{ github_org }}"
+
+
+python_version:
+  type: str
+  help: "Python version."
+  choices: ["3.12", "3.13"]
+  default: "3.12"
+
+port:
+  type: int
+  help: "HTTP port the service listens on."
+  default: 8080
+
+needs_migrations:
+  type: bool
+  help: "Include Alembic migrations scaffolding (migrations/ dir, devbox migrate recipes)?"
+  default: false
+
+needs_database:
+  type: str
+  help: "Database type (drives migration + Helm values). 'none' if no DB."
+  choices: ["none", "postgres", "mysql"]
+  default: "none"
+
+needs_observability:
+  type: bool
+  help: "Include structlog + Prometheus + OpenTelemetry scaffolding?"
+  default: true
+
+docker_registry:
+  type: str
+  help: "Container registry namespace."
+  default: "ghcr.io/{{ github_org }}"
+
+platform_marketplace_ref:
+  type: str
+  help: "Git ref of ika100/sdlc-foundry to pin the plugin marketplace to (branch, tag, or commit)."
+  default: "main"

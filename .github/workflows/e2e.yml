@@ -1,0 +1,172 @@
+name: e2e
+
+# The whole chain without GitHub or a registry: render the repos from the real templates, build the images, start the
+# platform's own local cluster, apply the generated manifests, probe the services through the Gateway (tests/e2e/run.sh).
+# The second job renders a cluster repo with two systems and proves that one operator install serves both (tests/e2e/cluster.sh).
+# On a pull request the first runs as three parallel parts (E2E_PART core, scaling, backups); nightly and by hand as one job (all).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+  # No paths filter (spec 134, ADR-080): the decide job reads the pull request's diff with scripts/e2e-scope.py (the gitops and cluster
+  # templates, the Dockerfiles, the e2e files and the cplat modules the e2e calls or imports, or a release heading in the changelog).
+  pull_request:
+
+# Least privilege by default; jobs that publish packages declare what they need.
+permissions:
+  contents: read
+
+# A newer push to the same pull request cancels the older run (the nightly run always completes).
+concurrency:
+  group: e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  decide:
+    name: does this change need the cluster e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      run: ${{ steps.needs.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # the base of the comparison
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - id: needs
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: uv run scripts/e2e-scope.py --base "$BASE" | tee -a "$GITHUB_OUTPUT"
+
+  e2e:
+    name: e2e ${{ matrix.part }} (render → build → k3d → Gateway)
+    needs: decide
+    if: needs.decide.outputs.run == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.part == 'all' && 90 || 45 }}   # all: about 41 minutes; the slowest part about 25 (spec 134)
+    strategy:
+      fail-fast: false   # one red part must not hide the others' result
+      matrix:
+        part: ${{ fromJSON(github.event_name == 'pull_request' && '["core","scaling","backups"]' || '["all"]') }}
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Log in to Docker Hub (anonymous pulls are rate-limited, #1045)
+        if: env.DOCKERHUB_USERNAME != ''   # forks and a repo without the secrets build anonymously
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'   # the service-java default; its smoke recipe runs mvn (preinstalled on the runner)
+      - name: Install copier and k3d
+        run: |
+          uv tool install copier
+          TAG=v5.8.3 bash scripts/install-k3d.sh
+      - name: Run the end-to-end test
+        env:
+          E2E_PART: ${{ matrix.part }}
+        run: bash tests/e2e/run.sh
+
+  e2e-cluster:
+    name: e2e cluster (two systems, one operator)
+    needs: decide
+    if: needs.decide.outputs.run == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Log in to Docker Hub (anonymous pulls are rate-limited, #1045)
+        if: env.DOCKERHUB_USERNAME != ''   # forks and a repo without the secrets build anonymously
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install copier and k3d
+        run: |
+          uv tool install copier
+          TAG=v5.8.3 bash scripts/install-k3d.sh
+      - name: Run the cluster end-to-end test
+        run: bash tests/e2e/cluster.sh
+
+  e2e-clusters:
+    name: e2e clusters (one repo, two clusters)
+    needs: decide
+    if: needs.decide.outputs.run == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Log in to Docker Hub (anonymous pulls are rate-limited, #1045)
+        if: env.DOCKERHUB_USERNAME != ''   # forks and a repo without the secrets build anonymously
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install copier and k3d
+        run: |
+          uv tool install copier
+          TAG=v5.8.3 bash scripts/install-k3d.sh
+      - name: Run the clusters end-to-end test
+        run: bash tests/e2e/clusters.sh
+
+  e2e-migrate:
+    name: e2e migrate (5.x system with its own operators -> cluster repo)
+    needs: decide
+    if: needs.decide.outputs.run == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # the previous release's tag: the 5.x system is built with that release's own cplat and templates
+      - name: Log in to Docker Hub (anonymous pulls are rate-limited, #1045)
+        if: env.DOCKERHUB_USERNAME != ''   # forks and a repo without the secrets build anonymously
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install copier and k3d
+        run: |
+          uv tool install copier
+          TAG=v5.8.3 bash scripts/install-k3d.sh
+      - name: Run the migration end-to-end test
+        run: bash tests/e2e/migrate.sh
+
+  e2e-external-namespace:
+    name: e2e external components (skipCrds, namespace move)
+    needs: decide
+    if: needs.decide.outputs.run == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Log in to Docker Hub (anonymous pulls are rate-limited, #1045)
+        if: env.DOCKERHUB_USERNAME != ''   # forks and a repo without the secrets build anonymously
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install copier and k3d
+        run: |
+          uv tool install copier
+          TAG=v5.8.3 bash scripts/install-k3d.sh
+      - name: Run the external components end-to-end test
+        run: bash tests/e2e/external-namespace.sh

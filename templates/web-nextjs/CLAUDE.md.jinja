@@ -1,0 +1,116 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+**{{ project_name }}** — {{ description }}
+
+Owned by {{ owner_team }}. Next.js (App Router only), TypeScript, pnpm, Node {{ node_major }} LTS. Container image: `{{ docker_registry }}/{{ project_name }}`.
+
+## Development Environment
+
+This project uses [devbox](https://www.jetify.com/devbox) to manage the dev environment (`devbox shell`).
+
+Canonical `devbox run` scripts (configured in `devbox.json`):
+
+| Script | Purpose |
+|---|---|
+| `install` | `pnpm install --frozen-lockfile` |
+| `dev` | Next.js dev server |
+| `build` | `next build` (standalone output) |
+| `test` | `vitest run --coverage` (thresholds: 80% lines/functions) |
+| `test-fast` | `vitest run` without coverage |
+| `lint` | `eslint .` |
+| `lint-fix` | `eslint . --fix` |
+| `typecheck` | `tsc --noEmit` |
+| `quality` | `lint` then `typecheck` — the gate CI runs |
+| `e2e` | Playwright tests in `e2e/` (installs Chromium; starts the app on `E2E_PORT`, else `PORT`, else a free port, unless `SMOKE_BASE_URL` is set) |
+| `smoke` | the `@smoke` Playwright tests against a running deployment: `SMOKE_BASE_URL=https://<host> devbox run smoke` (`test` and `ci` never run them) |
+| `audit` | `pnpm audit --prod --audit-level high` |
+| `secrets-scan` | detect-secrets against `.secrets.baseline.json` |
+| `security` | `audit` + `secrets-scan` |
+| `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags, stage it (`git add`) and print the new or moved entries to audit (never run `detect-secrets scan` by hand) |
+| `ci` | `quality` + `test` + `security`: the gates CI runs, then `ci-extra` when your repo defines it; run it before every push |
+| `image-build` | Build local image `{{ project_name }}:scan` |
+| `image-scan` | trivy against `{{ project_name }}:scan`; CI reads the accepted findings in `.trivyignore.yaml` (reason, expiry at most 30 days ahead) |
+
+**Rule for every agent (human, CI, and AI): never call `pnpm`, `npm`, `npx`, `node`, `next`, `eslint`, `tsc`, `vitest`, `playwright`, `detect-secrets`, or `trivy` directly. Always go through `devbox run <script>` (add a missing recipe to `devbox.json` rather than bypassing it).**
+
+## Claude Code agents
+
+**Install the plugins once.** `.claude/settings.json` only enables them: a plugin installed at project scope for another directory does not count here, and without them `cplat` is not on the PATH and the slash commands are missing. Install them once at user scope (it leaves `.claude/settings.json` as it is; first `claude plugin marketplace add ika100/sdlc-foundry` when `claude plugin marketplace list` lacks it), then start a new Claude Code session; `cplat component ready` confirms them:
+
+```bash
+for p in component api instance issue platform web svc shared; do claude plugin install "$p@sdlc-foundry"; done
+```
+
+Agents and slash commands come from the [`ika100/sdlc-foundry`](https://github.com/ika100/sdlc-foundry) marketplace, enabled in `.claude/settings.json`; each command's description says what it does. Read the platform's `docs/AGENTS.md` for the full orchestration model.
+
+### Spec first
+
+A feature starts with a spec, not code ([ADR-026](https://github.com/ika100/sdlc-foundry/blob/main/docs/adr/026-feature-specs.md)): `/component:spec <description>` writes `docs/specs/<NNN>-<slug>/spec.md` with acceptance criteria `AC-<NNN>.<n>` and asks you its open questions; approve it (`/component:spec approve <NNN>`), plan it (`/component:plan <NNN>`), then build it (`/component:build <NNN>`): acceptance tests are written from the criteria first and fail, the code makes them pass, a reviewer checks the result against the spec, and the PR lists every criterion. Tests that name a criterion are the spec in code: never weaken them; change the spec instead (`/component:spec --amend <NNN> <change>`). `/component:spec --all` shows where each spec stands; `devbox run spec-check` validates every spec and traces built ones to their tests (also the warn-only `specs` CI workflow). Small changes and bug fixes (`/component:fix`) need no spec, but stop when they would change a criterion.
+
+## Feature Branch Workflow
+
+Branch prefixes: `feature/`, `fix/`, `chore/`, `docs/`, `refactor/`, `release/`. Slugs: lowercase, hyphens, ≤40 chars. Main is protected; all changes via PR. Required CI checks: `quality`, `test`, `security`, `pr-title`, `docker`. PR titles follow Conventional Commits (`type(scope): description ≤72 chars`).
+
+## Where your additions go
+
+Updates (`/platform:update`) overwrite the skeleton files below. Put your own work next to them, where an update keeps it:
+
+| Updates overwrite | Your additions go in |
+|---|---|
+| the template's recipes in `devbox.json` (including `ci`) | gates: the `ci-extra` recipe (`devbox run ci` and the `ci-extra` CI check run it); other tools: recipes of your own in `devbox.json` (kept) |
+| `.github/workflows/ci.yml` | a workflow file of your own in `.github/workflows/` |
+| `.claude/settings.json` | your own permission entries (allow, ask, deny) in it; they are kept |
+| `CLAUDE.md` | `docs/project-notes.md` (guidance, deliberate deviations from the skeleton) |
+| other skeleton files (Dockerfile, lint config ...) | nowhere: propose the change to the platform (`/issue:report`) |
+
+CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` names a runner label. Set it when jobs stay queued without starting (a GitHub Enterprise host whose organization provides its own runners) or for self-hosted runners: `gh variable set CI_RUNNER --body <label>`; `cplat platform doctor` reminds you on such a host ([self-hosted runners](https://github.com/ika100/sdlc-foundry/blob/main/docs/self-hosted-runners.md)).
+
+## Conventions
+
+- **User docs:** the build's docs step rewrites only the text between `<!-- docs:* -->` markers in `README.md`; put your own text outside the markers. `docs: none` in `.platform-settings.yml` turns the step off.
+
+- **App Router only.** Routes live in `app/`; Pages Router is not supported (ADR-004). Server Components by default; add `"use client"` only where needed.
+- **TypeScript strict.** No `any` without a justifying comment; `devbox run typecheck` must be clean.
+- **Config:** read exclusively from environment variables (see `docs/env-vars.md`). Never expose secrets through `NEXT_PUBLIC_*`.
+- **Probes:** `/api/health` (liveness) and `/api/ready` (readiness) must keep responding.
+{%- if needs_observability %}
+- **Observability:** `/api/metrics` (Prometheus), OpenTelemetry via `instrumentation.ts` when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+- **Logging:** log through `@/lib/logger` (`logger.info(msg, fields)`): one JSON line each, carrying `trace_id` and `span_id` inside an active span.
+{%- endif %}
+- **Tests:** Vitest + Testing Library in `tests/` (`*.test.ts[x]`); Playwright specs in `e2e/` (smoke tests carry `@smoke` in their title, and `@writes` too when they write data; see Smoke tests).
+- **Timing:** assert state a component sets in an effect (focus, a message after submit) with `await screen.findBy…` or `await waitFor(…)`, never right after render or an event, because effects can run after the assertion and the test then fails only on a slower machine. In Playwright, open a page with `gotoHydrated(page, path)` from `e2e/hydration.ts` before any input: it waits for the `data-hydrated` marker the root layout sets, since an input before hydration does a native form submit that bypasses the client handler.
+- **Docs:** feature specs in `docs/specs/` (index in `docs/backlog.md`), ADRs in `docs/adr/`.
+
+## Smoke tests
+
+`devbox run smoke` runs the smoke tests against a deployed instance (`SMOKE_BASE_URL`); the platform runs it after every deploy to dev and staging and on `/instance:verify <env>`. It also sets `SMOKE_ENV` (`dev`, `staging`, `prod`) and, outside dev, `SMOKE_READ_ONLY=1`: then tests tagged `@writes` are not run, so staging and prod never get smoke data.
+
+- A smoke test is a Playwright test in `e2e/` with `@smoke` in its title (`e2e/smoke.spec.ts`).
+- A smoke test reaches the service only through the base URL, creates its own uniquely named data (`smoke-<uuid>`) and never changes or deletes data it did not create.
+- Mark every smoke test that creates, changes or deletes data as writing: `@writes` next to `@smoke` in the title (or `{ tag: ["@smoke", "@writes"] }`). It runs only in dev.
+- Keep at least one read-only smoke check (reads, health, lists, a page that loads) for every behaviour you want checked in staging and prod. Outside dev, a run in which no smoke test passed is reported as **not run** (no read-only smoke test), never as passed.
+
+## Contract check
+
+`contract/<plan_id>.json` is this repo's copy of the system plan's shared rules and error response; `/component:spec --from-plan` writes it (a re-run updates it), so never edit it by hand. `tests/contract.test.ts` runs in `devbox run test` (offline): it feeds the boundary values of every rule where this repo is the consumer to your validation, and the contract's error response and one unlisted response to your form. Wire it in `tests/contract/adapter.ts` (project-owned): `base` returns a valid body, `validate` calls your form's validation, `showResponse` renders the form with Testing Library, answers the submit with the response and returns what is shown. The response is fed with the plain dotted field name, so map a field named as a path (`["body","title"]`) by its last parts. With `shown: fixed` in the copy (the repo keeps its own messages) any non-empty message at the rule's field passes; otherwise the provider's message must land there. Without a copy there is nothing to check.
+
+## Docker image pipeline
+
+CI's `docker` job builds the multi-stage, non-root image on every run and pushes on `main` (`latest`, `sha-<short>`) and on `v*.*.*` tags (semver tags). Registry: `{{ docker_registry }}/{{ project_name }}`, authenticated with `GITHUB_TOKEN`.
+
+A private `@<owner>` package needs the library's `.npmrc` lines and the repository secret `PACKAGES_READ_TOKEN`: CI passes it to the install steps and to the image build as a BuildKit secret (never in a layer or build argument). Locally, `export NODE_AUTH_TOKEN=$(gh auth token)` before `devbox run image-build`; without it the build runs with no token. <!-- pragma: allowlist secret -->
+
+## Deployment
+
+This repo ships **only a container image**. Kubernetes manifests, environment wiring (e.g. `API_URL`), replicas, resources and exposure belong to the system's `system` repo (platform ADR-017): register the component with `/component:add {{ project_name }}` in the system's repo (needs the GitHub topic `deployable-service`, set by `/component:new`), then `/instance:promote {{ project_name }} --to <env>`. Change how the service runs by editing its entry under `components:` in that repo's `system.yaml`; change the port, probe paths or user in the Dockerfile/app and update the entry to match.
+
+## Project notes
+
+Project-specific guidance for Claude Code, and every deliberate deviation from the skeleton, goes in `docs/project-notes.md` (create it when needed). Plans and agents write that file, never `.claude/project-notes.md`: Claude Code protects files under `.claude/`, so an unattended run cannot write them. Both files are loaded below; updates change neither.
+
+@.claude/project-notes.md
+@docs/project-notes.md

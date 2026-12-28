@@ -1,0 +1,1544 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]   # edited: a corrected title; labeled: no-spec (spec 082)
+
+# Least privilege by default; jobs that publish packages declare what they need.
+permissions:
+  contents: read
+
+# A meta run (edited/labeled/unlabeled) is named `meta (<action>): <title>`, so scripts/ci-meta-success.py tells it from
+# a full run even while it is queued and lists no jobs (#1482).
+run-name: >-
+  ${{ contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) && format('meta ({0}): {1}', github.event.action, github.event.pull_request.title) || github.event.pull_request.title || github.event.head_commit.message }}
+
+# A newer push to the same pull request cancels the older run (main and tags always run to completion).
+# A title edit or a label change (opening a PR with `no-spec` fires opened + labeled, #1455) runs in its own group per
+# head commit, so it never cancels the full run of that commit; within that group a newer meta run cancels the older
+# one. The older one's ci-success (`if: always()`) still runs to its end, so the newer run waits for it: its script
+# skips runs named as meta runs, so the two never wait on each other (#1482).
+# Such a meta run re-checks only what reads the title, body or labels (spec-required, pr-title); every other job is
+# skipped, and its ci-success takes their results from the full run of the same commit (#1469).
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}${{ contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) && format('-meta-{0}', github.event.pull_request.head.sha) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Decide which expensive jobs a change needs. Pushes to main run everything; pull requests run what they touch.
+  changes:
+    name: detect what changed
+    if: ${{ !contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      python: ${{ steps.diff.outputs.python }}
+      gitops: ${{ steps.diff.outputs.gitops }}
+      web: ${{ steps.diff.outputs.web }}
+      go: ${{ steps.diff.outputs.go }}
+      ts: ${{ steps.diff.outputs.ts }}
+      dotnet: ${{ steps.diff.outputs.dotnet }}
+      dotnetlib: ${{ steps.diff.outputs.dotnetlib }}
+      tslib: ${{ steps.diff.outputs.tslib }}
+      java: ${{ steps.diff.outputs.java }}
+      javalib: ${{ steps.diff.outputs.javalib }}
+      site: ${{ steps.diff.outputs.site }}
+      cluster: ${{ steps.diff.outputs.cluster }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != pull_request ]; then
+            files=$'templates/\nscripts/\nshapes.yml\ntests/\nplugins/\n.github/workflows/ci.yml'
+          else
+            files=$(git diff --name-only "origin/${BASE}...HEAD")
+          fi
+          echo "changed files:"; awk '{print "  " $0}' <<< "$files"
+          has() { if grep -Eq "$1" <<< "$files"; then echo true; else echo false; fi; }
+          # anything but images and repository metadata can break the tested code: the cplat tests read the
+          # Markdown too (changelog, specs, ADRs, guides), so a release or docs-only PR still runs them
+          code=$(grep -Evq '^(docs/img/|LICENSE$|NOTICE$|\.github/(ISSUE_TEMPLATE/|CODEOWNERS|PULL_REQUEST_TEMPLATE|dependabot))' <<< "$files" && echo true || echo false)
+          # the smokes depend on only these repository scripts: detect-shape.sh (run by them), sync-template-copies.py
+          # (the template copies they render), scripts/template-lint.py (their lint) and test-plan.sh (gitops only); cplat and
+          # the other checks under scripts/ are covered by the cplat tests and the e2e (#407)
+          shared=$(has '^(scripts/(detect-shape\.sh|sync-template-copies\.py|template-lint\.py)$|shapes\.yml$|\.github/workflows/ci\.yml$|tests/fixtures/)')
+          t() { if [ "$shared" = true ] || [ "$(has "$1")" = true ]; then echo true; else echo false; fi; }
+          {
+            echo "code=$code"
+            echo "python=$(t '^templates/(service-python|library-python)/')"
+            echo "gitops=$(t '^templates/system/|^scripts/test-plan\.sh$')"
+            echo "cluster=$(t '^templates/cluster-gitops/|^templates/system/scripts/(render\.py|local-cluster\.sh|ports\.sh)$')"
+            echo "web=$(t '^templates/web-nextjs/')"
+            echo "go=$(t '^templates/service-go/')"
+            echo "ts=$(t '^templates/service-typescript/')"
+            echo "tslib=$(t '^templates/library-typescript/')"
+            echo "dotnet=$(t '^templates/service-dotnet/')"
+            echo "dotnetlib=$(t '^templates/(library|service)-dotnet/')"   # library-dotnet syncs deps.sh and .editorconfig from the service
+            echo "java=$(t '^templates/service-java/')"
+            echo "javalib=$(t '^templates/library-java/|^templates/service-java/scripts/(deps\.sh|PomDeps\.java)$')"
+            echo "site=$(has '^(site/|docs/|plugins/|shapes\.yml$|scripts/cplat/|templates/system/scripts/(render\.py|local-cluster\.sh)$|[A-Z_]+\.md$|\.github/workflows/(ci|pages)\.yml$)')"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  validate-manifests:
+    name: validate marketplace.json + plugin.json
+    if: ${{ !contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: jq installed?
+        run: jq --version
+      - name: marketplace.json is valid JSON
+        run: jq -e . .claude-plugin/marketplace.json
+      - name: every plugin.json is valid JSON
+        run: |
+          set -e
+          for f in plugins/*/.claude-plugin/plugin.json; do
+            echo "Checking $f"
+            jq -e . "$f"
+          done
+      - name: plugin versions match marketplace catalog
+        run: |
+          set -e
+          for plugin_dir in plugins/*/; do
+            plugin_name=$(basename "$plugin_dir")
+            plugin_version=$(jq -r .version "$plugin_dir.claude-plugin/plugin.json")
+            catalog_version=$(jq -r ".plugins[] | select(.name == \"$plugin_name\") | .version" .claude-plugin/marketplace.json)
+            if [ "$plugin_version" != "$catalog_version" ]; then
+              echo "Version mismatch for $plugin_name: plugin.json=$plugin_version, marketplace.json=$catalog_version"
+              exit 1
+            fi
+            echo "OK $plugin_name @ $plugin_version"
+          done
+      - name: plugin dependencies name live plugins of this marketplace (spec 174)
+        run: python3 scripts/check-plugin-deps.py
+
+  validate-shapes:
+    name: shape registry + detection
+    if: ${{ !contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: shapes.yml is valid and consistent with templates, plugins and the PRD table
+        run: uv run scripts/shapes.py check
+      - name: the cluster template's copies equal their system repo sources
+        run: uv run scripts/sync-template-copies.py --check
+      - name: shape detection fixtures
+        run: bash scripts/test-detect-shape.sh
+      - name: relative Markdown links resolve
+        run: python3 scripts/check-links.py
+      - name: the platform's allowlist holds the library template's rules (spec 171)
+        run: python3 scripts/check-settings.py
+      - name: every prompt rule is classified, reasoned and marked (spec 168)
+        run: uv run scripts/cplat/cplat.py platform rules check
+      - name: the user docs name only commands, flags, plugins, recipes and manifests that exist (spec 161)
+        run: uv run --with-requirements requirements-test.txt python scripts/check-docs.py
+      - name: no "$$" in a string the e2e scripts send as a pod command (#323)
+        run: python3 scripts/check-e2e-probes.py
+      - name: no fixed sleep in a cplat test (spec 178)
+        run: python3 scripts/check-test-sleeps.py
+      - name: every image and chart comes from the versions table
+        run: uv run --with-requirements requirements-test.txt python scripts/check-pins.py   # pyyaml from the pinned file (spec 127)
+      - name: every file has license and copyright metadata (REUSE)
+        run: uvx --from "reuse[charset-normalizer]" reuse lint
+      - name: actions are pinned by commit SHA and workflows declare least-privilege permissions
+        run: python3 scripts/pin-actions.py --check
+      - name: workflows (platform + every generated repo) pass actionlint
+        run: |
+          uv tool install copier
+          for t in service-python library-python service-java library-java service-go service-typescript library-typescript service-dotnet library-dotnet web-nextjs system cluster-gitops; do
+            copier copy ./templates/$t /tmp/lint-$t --defaults --trust --skip-tasks --data project_name=lint-test
+          done
+          uv tool run --from actionlint-py actionlint .github/workflows/*.yml scripts/cplat/assets/workflows/*.yml /tmp/lint-*/.github/workflows/*.yml
+      - name: generated Kubernetes manifests are valid (labels, kustomize build, kubeconform)
+        run: |
+          uv tool install copier
+          copier copy ./templates/system /tmp/v2 --defaults --trust --skip-tasks --data project_name=fx-gitops --data app_name=fx
+          cp tests/fixtures/gitops/system.yaml /tmp/v2/applications/fx/system.yaml
+          (cd /tmp/v2 && uv run scripts/render.py)
+          # what `/instance:promote` does: staging/prod run pinned tags, never :latest (the guard rails below require it)
+          sed -i 's/newTag: latest/newTag: sha-1234567/' /tmp/v2/applications/fx/overlays/staging/*/kustomization.yaml
+          (cd /tmp/v2 && uv run scripts/render.py --check)
+          uv run scripts/check-k8s-labels.py /tmp/v2
+          for d in /tmp/v2/applications/fx/overlays/*/*/ /tmp/v2/applications/fx/addons/*/*/; do kubectl kustomize "$d" > /dev/null; done
+      - name: Install the Kyverno CLI (pinned, checksum-verified)
+        run: |
+          curl -fsSL --retry 5 --retry-delay 15 --retry-all-errors -o /tmp/kyverno-cli.tgz https://github.com/kyverno/kyverno/releases/download/v1.19.1/kyverno-cli_v1.19.1_linux_x86_64.tar.gz
+          echo "b38228f367fc0fdc2b08f4c83ea50ac5f16c60ff8d62d76a66157c33c47b70ae  /tmp/kyverno-cli.tgz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin" && tar xzf /tmp/kyverno-cli.tgz -C "$HOME/.local/bin" kyverno
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: rendered manifests satisfy the Kyverno guard rails (offline)
+        run: bash /tmp/v2/scripts/check-policies.sh
+
+
+  release-check:
+    name: release-check (versions table)
+    if: ${{ !contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: the changelog lists every changed versions row, and a major move is a major release
+        run: uv run scripts/release-check.py rows
+      - name: every added fixed fragment names its cause (spec 223)
+        run: |
+          if [ -n "$GITHUB_BASE_REF" ]; then BASE="origin/$GITHUB_BASE_REF"; else BASE="HEAD~1"; fi
+          uv run scripts/release-check.py fragments --base "$BASE"
+
+  shard-plan:
+    name: plan cplat shards
+    if: ${{ !contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Plan the shards from open flaky issues and the last green main durations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci-shard-plan.py --repo "$GITHUB_REPOSITORY" --out shard-plan.json
+      - name: Upload the shard plan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cplat-test-plan
+          path: shard-plan.json
+          retention-days: 1
+
+  platform-tests:
+    name: cplat unit + integration tests (shard ${{ matrix.shard }}/4)
+    needs: [changes, shard-plan]
+    if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false   # spec 112: a failing shard must not cancel the others; each log names its failing tests
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # AC-121.23 reads the versions table at the previous release tag
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install copier
+        run: uv tool install copier
+      - name: Install the Kyverno CLI (pinned, checksum-verified)
+        run: |
+          curl -fsSL --retry 5 --retry-delay 15 --retry-all-errors -o /tmp/kyverno-cli.tgz https://github.com/kyverno/kyverno/releases/download/v1.19.1/kyverno-cli_v1.19.1_linux_x86_64.tar.gz
+          echo "b38228f367fc0fdc2b08f4c83ea50ac5f16c60ff8d62d76a66157c33c47b70ae  /tmp/kyverno-cli.tgz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin" && tar xzf /tmp/kyverno-cli.tgz -C "$HOME/.local/bin" kyverno
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Download the shard plan
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cplat-test-plan
+      - name: pytest, then rerun the failed tests once (spec 238)
+        run: |
+          set +e
+          uv run --with-requirements requirements-test.txt pytest tests/cplat -q -n auto --shard ${{ matrix.shard }}/4 --shard-plan shard-plan.json --shard-report shard-${{ matrix.shard }}.json
+          rc=$?
+          set -e
+          python3 scripts/ci-rerun.py --report shard-${{ matrix.shard }}.json --exit-code "$rc" -- uv run --with-requirements requirements-test.txt pytest
+      - name: Upload the shard report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cplat-shard-${{ matrix.shard }}
+          path: shard-${{ matrix.shard }}.json
+          retention-days: 1
+          if-no-files-found: ignore
+
+  quarantined-tests:
+    name: quarantined tests
+    needs: [changes, shard-plan]
+    if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        continue-on-error: true
+      - name: Install copier
+        continue-on-error: true
+        run: uv tool install copier
+      - name: Install the Kyverno CLI (pinned, checksum-verified)
+        continue-on-error: true
+        run: |
+          curl -fsSL --retry 5 --retry-delay 15 --retry-all-errors -o /tmp/kyverno-cli.tgz https://github.com/kyverno/kyverno/releases/download/v1.19.1/kyverno-cli_v1.19.1_linux_x86_64.tar.gz
+          echo "b38228f367fc0fdc2b08f4c83ea50ac5f16c60ff8d62d76a66157c33c47b70ae  /tmp/kyverno-cli.tgz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin" && tar xzf /tmp/kyverno-cli.tgz -C "$HOME/.local/bin" kyverno
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Download the shard plan
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cplat-test-plan
+      - name: Run the quarantined tests (never fails the job)
+        continue-on-error: true
+        run: uv run --with-requirements requirements-test.txt pytest tests/cplat -q -n auto --quarantined --shard-plan shard-plan.json --shard-report shard-q.json
+      - name: Log the quarantined tests and their results
+        continue-on-error: true
+        run: python3 scripts/ci-flaky.py quarantine-log shard-q.json
+      - name: Upload the quarantined tests report
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cplat-shard-q
+          path: shard-q.json
+          retention-days: 1
+          if-no-files-found: ignore
+
+  platform-tests-cover:
+    name: cplat shards cover the suite
+    needs: [changes, platform-tests, quarantined-tests]
+    if: always() && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write   # spec 238: the only job that files flaky-test issues
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: cplat-shard-*
+          merge-multiple: true
+          path: shards
+      - name: every collected test ran in exactly one shard
+        run: python3 scripts/check-shards.py --timing-out suite-time.json shards/*.json
+      - name: File the tests that failed and passed on their rerun
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: python3 scripts/ci-flaky.py file shards/*.json
+      - name: Record the durations and the reruns
+        if: always()
+        continue-on-error: true
+        run: python3 scripts/ci-flaky.py record shards/*.json --durations-out durations.json --reruns-out reruns.json
+      - name: Keep the test durations of main
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cplat-test-durations
+          path: durations.json
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Keep the rerun record
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cplat-ci-reruns
+          path: reruns.json
+          retention-days: 35
+          if-no-files-found: ignore
+      - name: Keep the suite time of main
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cplat-suite-time
+          path: suite-time.json
+          retention-days: 35
+          if-no-files-found: ignore
+
+  smoke-test-templates:
+    name: smoke-test Copier templates
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false   # spec 084: independent variants; one flaky job must not cancel the rest
+      matrix:
+        template: [service-python, library-python]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install copier
+        run: uv tool install copier
+      - name: Generate test project
+        # --skip-tasks: CI verifies template rendering only. The bootstrap _tasks
+        # invoke devbox, which isn't installed on the runner; the full
+        # render-and-bootstrap path is covered by `devbox run smoke` locally.
+        run: |
+          copier copy ./templates/${{ matrix.template }} /tmp/test-${{ matrix.template }} \
+            --defaults \
+            --trust \
+            --skip-tasks \
+            --data project_name=test-${{ matrix.template }} \
+            --data module_name=test_${{ matrix.template == 'service-python' && 'svc' || 'lib' }} \
+            --data description="Smoke test"
+      - name: Confirm key files exist
+        run: |
+          test -f /tmp/test-${{ matrix.template }}/devbox.json
+          test -f /tmp/test-${{ matrix.template }}/pyproject.toml
+          test -f /tmp/test-${{ matrix.template }}/.claude/settings.json
+          test -f /tmp/test-${{ matrix.template }}/.github/workflows/ci.yml
+      - name: Confirm devbox.json mentions the templated module name
+        run: |
+          if [ "${{ matrix.template }}" = "service-python" ]; then
+            grep -F -e '--cov=test_svc' /tmp/test-${{ matrix.template }}/devbox.json
+          else
+            grep -F -e '--cov=test_lib' /tmp/test-${{ matrix.template }}/devbox.json
+          fi
+      # Spec 043: a generated repo must pass its own quality gate. uv only (no devbox on the runner);
+      # `devbox run smoke` stays the full local check of the render-and-bootstrap path.
+      - name: Lint, type-check and test the rendered project
+        working-directory: /tmp/test-${{ matrix.template }}
+        run: |
+          uv sync --all-extras
+          python3 "$GITHUB_WORKSPACE/scripts/template-lint.py" ${{ matrix.template }} .   # spec 184: file, line and rule of a violation
+          uv run mypy .   # the same scope as the repo's own `typecheck` recipe (a script outside src/ broke it, journey 14)
+          if [ "${{ matrix.template }}" = "service-python" ]; then
+            SMOKE_BASE_URL='' uv run python -m pytest tests/ -p scripts.smoke_pytest -q -rs | tee /tmp/pytest.out
+            grep -q "SMOKE_BASE_URL is not set" /tmp/pytest.out   # spec 091: the example smoke test is skipped here
+          else
+            uv run pytest -q
+          fi
+          # spec 130: the recipe itself (gate.sh around the real runner) passes on a fresh render
+          sh -c "$(jq -r '.shell.scripts["test"]' devbox.json)"
+      # Spec 213: the publish recipe builds a package whose version is the tag, and refuses a tag on another commit
+      - name: Publish dry run builds the tagged version
+        if: matrix.template == 'library-python'
+        working-directory: /tmp/test-${{ matrix.template }}
+        env:
+          GIT_AUTHOR_NAME: ci
+          GIT_AUTHOR_EMAIL: ci@example.invalid
+          GIT_COMMITTER_NAME: ci
+          GIT_COMMITTER_EMAIL: ci@example.invalid
+        run: |
+          cp -r . /tmp/publish-lib
+          cd /tmp/publish-lib
+          git init -q -b main && git add -A && git commit -qm init
+          git update-ref refs/tags/v1.2.3 HEAD   # a lightweight tag: the platform CI creates no tag objects (AC-121.24)
+          bash scripts/publish.sh v1.2.3 --dry-run | tee /tmp/publish.out
+          grep -F "dist/test_library_python-1.2.3-py3-none-any.whl dist/test_library_python-1.2.3.tar.gz" /tmp/publish.out
+          echo next >> README.md && git commit -qam next
+          if bash scripts/publish.sh v1.2.3 --dry-run 2>/tmp/publish.err; then
+            echo "publish: a tag on another commit was published"; exit 1
+          fi
+          grep -F "the built version is" /tmp/publish.err
+          grep -F "but the tag is v1.2.3 (1.2.3)" /tmp/publish.err
+      # Spec 130: a render without tests fails test-fast with the line, through the real pytest
+      - name: Recipe fails when no test ran
+        working-directory: /tmp/test-${{ matrix.template }}
+        run: |
+          cp -r . /tmp/empty-py
+          cd /tmp/empty-py
+          rm -rf .venv
+          uv sync --all-extras -q
+          find tests -name 'test_*.py' -delete
+          if sh -c "$(jq -r '.shell.scripts["test-fast"]' devbox.json)" 2>/tmp/neg.err; then
+            echo "test-fast: the recipe passed with no tests"; exit 1
+          fi
+          cat /tmp/neg.err
+          grep -Fx "test-fast: checked nothing: 0 tests ran - add at least one test" /tmp/neg.err
+      # Spec 104: the image build installs with --locked, so a pyproject.toml the lock does not satisfy must fail.
+      - name: Strict install rejects a stale lock
+        if: matrix.template == 'service-python'
+        run: |
+          test -f /tmp/test-service-python/uv.lock
+          cp -r /tmp/test-service-python /tmp/stale-lock
+          cd /tmp/stale-lock
+          sed -i 's/^dependencies = \[/dependencies = [\n    "six>=1",/' pyproject.toml
+          if uv sync --locked --no-dev --no-install-project >/tmp/stale.out 2>&1; then
+            echo "uv sync --locked accepted a stale lock"; exit 1
+          fi
+          grep -q "needs to be updated" /tmp/stale.out || { cat /tmp/stale.out; echo "failed for another reason"; exit 1; }
+      # Spec 104: observability off renders a service that passes its own tests
+      - name: Observability off renders and tests
+        if: matrix.template == 'service-python'
+        run: |
+          copier copy ./templates/service-python /tmp/test-obs-off --defaults --trust --skip-tasks \
+            --data project_name=test-obs-off --data module_name=test_off --data needs_observability=false \
+            --data description="Smoke test"
+          cd /tmp/test-obs-off
+          uv sync --all-extras
+          test ! -e src/test_off/metrics.py
+          SMOKE_BASE_URL='' uv run python -m pytest tests/test_health.py -q
+      # Spec 091: the real smoke runner against a running instance of the service
+      - name: Smoke tests against a running service
+        if: matrix.template == 'service-python'
+        working-directory: /tmp/test-service-python
+        run: |
+          set +e
+          bash scripts/smoke.sh 2>/tmp/guard.err; rc=$?
+          set -e
+          test "$rc" = 2 && grep -q SMOKE_BASE_URL /tmp/guard.err
+          uv run uvicorn test_svc.main:app --port 18080 &
+          for _ in $(seq 1 30); do curl -sf localhost:18080/health && break; sleep 1; done
+          SMOKE_BASE_URL=http://127.0.0.1:18080 bash scripts/smoke.sh | tee /tmp/smoke.out
+          grep -qx "smoke: 2 passed, 0 failed, 0 skipped" /tmp/smoke.out
+
+  smoke-test-gitops-app:
+    name: smoke-test system repo template
+    needs: changes
+    if: needs.changes.outputs.gitops == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install copier
+        run: uv tool install copier
+      - name: Generate test project
+        run: |
+          copier copy ./templates/system /tmp/test-gitops --defaults --trust --skip-tasks \
+            --data project_name=test-gitops --data app_name=test --data description="Smoke test"
+      - name: Confirm key files exist
+        run: |
+          test -f /tmp/test-gitops/devbox.json
+          test -f /tmp/test-gitops/.claude/settings.json
+          test -f /tmp/test-gitops/applications/test/system.yaml
+          test -f /tmp/test-gitops/applications/test/applicationset.yaml
+          test -d /tmp/test-gitops/applications/test/overlays/dev
+          test -d /tmp/test-gitops/applications/test/overlays/staging
+          test -d /tmp/test-gitops/applications/test/overlays/prod
+          test -f /tmp/test-gitops/bootstrap/test-root.yaml
+      - name: Shape is detected as system repo
+        run: test "$(bash scripts/detect-shape.sh /tmp/test-gitops)" = "system"
+      - name: Rendered files are in sync and a v2 fixture renders manifests only for its environments
+        run: |
+          cd /tmp/test-gitops
+          uv run scripts/render.py --check
+          sh -c "$(jq -r '.shell.scripts["test-fast"]' devbox.json)"   # spec 130: the recipe passes on a fresh render
+          sed 's/^system: fx$/system: test/' "$GITHUB_WORKSPACE/tests/fixtures/gitops/system.yaml" > applications/test/system.yaml
+          uv run scripts/render.py
+          uv run scripts/render.py --check
+          test -f applications/test/overlays/dev/fx-api/deployment.yaml
+          test -f applications/test/overlays/staging/fx-api/deployment.yaml
+          test ! -e applications/test/overlays/prod/fx-api      # not promoted to prod
+          test -f applications/test/overlays/dev/fx-web/httproute.yaml
+          grep -F 'fx-api' applications/test/applicationset.yaml
+      - name: local cluster script parses and the recipes exist
+        run: |
+          bash -n /tmp/test-gitops/scripts/local-cluster.sh
+          jq -e '.shell.scripts | has("cluster-up") and has("cluster-down") and has("bootstrap")' /tmp/test-gitops/devbox.json
+      - name: plan.py tests (ADR-011 validation, topo order, lifecycle)
+        run: bash scripts/test-plan.sh
+      - name: kustomize + kubeconform on the ApplicationSet
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz -C /tmp kubeconform
+          /tmp/kubeconform -strict -ignore-missing-schemas -schema-location default -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' -summary /tmp/test-gitops/applications/test/applicationset.yaml /tmp/test-gitops/bootstrap/test-root.yaml /tmp/test-gitops/applications/test/overlays/*/*/[dsh]*.yaml
+
+  smoke-test-cluster-gitops:
+    name: smoke-test cluster-gitops template
+    needs: changes
+    if: needs.changes.outputs.cluster == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install copier
+        run: uv tool install copier
+      - name: Generate test project
+        run: |
+          copier copy ./templates/cluster-gitops /tmp/test-cluster --defaults --trust --skip-tasks \
+            --data project_name=test-cluster --data description="Smoke test"
+      - name: Shape is detected as cluster-gitops
+        run: test "$(bash scripts/detect-shape.sh /tmp/test-cluster)" = "cluster-gitops"
+      - name: Rendered files are in sync and a cluster with no systems checks clean
+        run: |
+          cd /tmp/test-cluster
+          uv run scripts/render.py --check
+          sh -c "$(jq -r '.shell.scripts["test-fast"]' devbox.json)"   # spec 130: the recipe passes on a fresh render
+          uv run scripts/check.py
+      - name: scripts parse
+        run: |
+          for f in /tmp/test-cluster/scripts/*.sh; do bash -n "$f"; done
+          jq -e '.shell.scripts | has("cluster-up") and has("cluster-down") and has("bootstrap") and has("check")' /tmp/test-cluster/devbox.json
+      - name: kustomize build + kubeconform on rendered/
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz -C /tmp kubeconform
+          kubectl kustomize /tmp/test-cluster/rendered >/tmp/cluster-built.yaml
+          /tmp/kubeconform -strict -ignore-missing-schemas -schema-location default -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' -summary /tmp/cluster-built.yaml
+
+  smoke-test-web-nextjs:
+    name: smoke-test web-nextjs template
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install copier
+        run: uv tool install copier
+      - name: Generate test project (defaults)
+        run: |
+          copier copy ./templates/web-nextjs /tmp/test-web --defaults --trust --skip-tasks \
+            --data project_name=test-web --data description="Smoke test"
+      - name: Confirm key files exist
+        run: |
+          for f in devbox.json package.json Dockerfile .claude/settings.json .github/workflows/ci.yml \
+                   app/layout.tsx app/page.tsx app/api/health/route.ts app/api/ready/route.ts \
+                   app/api/metrics/route.ts instrumentation.ts pnpm-workspace.yaml; do
+            test -f /tmp/test-web/$f || { echo "missing $f"; exit 1; }
+          done
+          test ! -e /tmp/test-web/k8s || { echo "service templates must not ship k8s/ (ADR-017)"; exit 1; }
+          test -f /tmp/test-web/e2e/smoke.spec.ts
+          test -f /tmp/test-web/playwright.config.ts
+      - name: Shape is detected as web-nextjs
+        run: test "$(bash scripts/detect-shape.sh /tmp/test-web)" = "web-nextjs"
+      - name: Install, lint, typecheck, test, build
+        working-directory: /tmp/test-web
+        run: |
+          npx -y pnpm@11.22.0 install
+          python3 "$GITHUB_WORKSPACE/scripts/template-lint.py" web-nextjs .   # spec 184: file, line and rule of a violation
+          npx -y pnpm@11.22.0 typecheck
+          npm install -g pnpm@11.22.0 >/dev/null   # the test recipe calls pnpm, as devbox provides it in a repo
+          sh -c "$(jq -r '.shell.scripts["test"]' devbox.json)"
+          npx -y pnpm@11.22.0 build
+      # Spec 130: a render without tests fails test-fast with the line, through the real Vitest
+      - name: Recipe fails when no test ran
+        working-directory: /tmp/test-web
+        run: |
+          cp -r . /tmp/empty-web
+          cd /tmp/empty-web
+          rm -rf tests
+          if sh -c "$(jq -r '.shell.scripts["test-fast"]' devbox.json)" 2>/tmp/neg.err; then
+            echo "test-fast: the recipe passed with no tests"; exit 1
+          fi
+          cat /tmp/neg.err
+          grep -Fx "test-fast: checked nothing: 0 tests ran - add at least one test" /tmp/neg.err
+      # Spec 104: the image build installs with --frozen-lockfile, so a package.json the lock does not satisfy must fail.
+      - name: Strict install rejects a stale lock
+        run: |
+          test -f /tmp/test-web/pnpm-lock.yaml
+          cp -r /tmp/test-web /tmp/stale-lock
+          cd /tmp/stale-lock
+          rm -rf node_modules
+          sed -i 's/"dependencies": {/"dependencies": {\n    "is-odd": "3.0.1",/' package.json
+          if npx -y pnpm@11.22.0 install --frozen-lockfile >/tmp/stale.out 2>&1; then
+            echo "pnpm install --frozen-lockfile accepted a stale lock"; exit 1
+          fi
+          grep -q "ERR_PNPM_OUTDATED_LOCKFILE" /tmp/stale.out || { cat /tmp/stale.out; echo "failed for another reason"; exit 1; }
+      - name: Log in to Docker Hub (anonymous pulls are rate-limited, #1045)
+        if: env.DOCKERHUB_USERNAME != ''   # forks and a repo without the secrets build anonymously
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: image builds and starts (non-root, read-only root filesystem)
+        working-directory: /tmp/test-web
+        run: |
+          docker build -t smoke:web .
+          # spec 189: the runtime image is distroless, so `sh` as the command must fail (node cannot run `sh`)
+          if docker run --rm smoke:web sh >/dev/null 2>&1; then echo "the web image has a shell"; exit 1; fi
+          docker run -d --name smoke --read-only --tmpfs /tmp --tmpfs /app/.next/cache -p 3000:3000 smoke:web
+          up=false
+          for _ in $(seq 1 30); do curl -sf localhost:3000/api/health && { up=true; break; }; sleep 2; done
+          $up || { docker logs smoke; exit 1; }
+          # spec 189: the image's own health check reports healthy within 60 s
+          healthy=false
+          for _ in $(seq 1 30); do
+            [ "$(docker inspect --format '{{.State.Health.Status}}' smoke)" = healthy ] && { healthy=true; break; }
+            sleep 2
+          done
+          $healthy || { docker inspect --format '{{.State.Health.Status}}' smoke; docker logs smoke; echo "the web image never became healthy"; exit 1; }
+          # spec 189 / ADR-005: the running Node's major is the pinned node_major of the Dockerfile
+          node_major=$(sed -n 's|^FROM gcr.io/distroless/nodejs\([0-9]*\)-.*|\1|p' Dockerfile)
+          running=$(docker exec smoke /nodejs/bin/node -p process.versions.node | cut -d. -f1)
+          test -n "$node_major" && test "$running" = "$node_major" || { echo "node major $running, pinned $node_major"; exit 1; }
+          test "$(docker exec smoke /nodejs/bin/node -p 'process.getuid()')" = 1000 || { echo "not running as UID 1000"; exit 1; }
+          # spec 091: the browser smoke tests against the running image (smoke.sh calls pnpm, as devbox provides it in a repo)
+          npm install -g pnpm@11.22.0 >/dev/null
+          SMOKE_BASE_URL=http://localhost:3000 bash scripts/smoke.sh | tee /tmp/smoke.out
+          grep -qx "smoke: 1 passed, 0 failed, 0 skipped" /tmp/smoke.out
+      # Spec 104 / AC-104.11: a token passed as the build secret ends up nowhere in the image (cached rebuild, seconds)
+      - name: Build secret leaves no trace in the image
+        working-directory: /tmp/test-web
+        run: |
+          MARKER="spec104-$(openssl rand -hex 12)"
+          export MARKER
+          docker build --secret id=PACKAGES_READ_TOKEN,env=MARKER -t smoke:web-secret .
+          docker history --no-trunc smoke:web-secret | { ! grep -F "$MARKER"; } || { echo "the token is in the image history"; exit 1; }
+          docker image inspect smoke:web-secret | { ! grep -F "$MARKER"; } || { echo "the token is in the image config"; exit 1; }
+          docker create --name secret-check smoke:web-secret >/dev/null
+          docker export secret-check | { ! grep -aF "$MARKER"; } || { echo "the token is in the image filesystem"; exit 1; }
+          docker rm secret-check >/dev/null
+      - name: Variant — observability off
+        run: |
+          copier copy ./templates/web-nextjs /tmp/test-web2 --defaults --trust --skip-tasks \
+            --data project_name=test-web2 --data needs_observability=false
+          test -f /tmp/test-web2/e2e/smoke.spec.ts
+          test -f /tmp/test-web2/playwright.config.ts
+          test ! -e /tmp/test-web2/instrumentation.ts
+          test ! -e /tmp/test-web2/app/api/metrics
+          test ! -e /tmp/test-web2/tests/metrics.test.ts
+          grep -q '"@playwright/test"' /tmp/test-web2/package.json
+          ! grep -q 'prom-client' /tmp/test-web2/package.json
+
+  smoke-test-service-go:
+    name: smoke-test service-go template
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+    strategy:
+      fail-fast: false   # spec 084: independent variants; one flaky job must not cancel the rest
+      matrix:
+        observability: [true, false]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26'   # = templates/service-go/copier.yml go_version (test_template_go_version.py)
+      - name: Install copier
+        run: uv tool install copier
+      - name: Generate test project
+        run: |
+          copier copy ./templates/service-go /tmp/test-go --defaults --trust --skip-tasks \
+            --data project_name=test-go --data needs_observability=${{ matrix.observability }}
+      - name: Confirm key files exist
+        run: |
+          for f in devbox.json go.mod go.sum Dockerfile .golangci.yml .claude/settings.json .github/workflows/ci.yml \
+                   cmd/test-go/main.go internal/server/server.go internal/config/config.go; do
+            test -f /tmp/test-go/$f || { echo "missing $f"; exit 1; }
+          done
+          test ! -e /tmp/test-go/k8s || { echo "service templates must not ship k8s/ (ADR-017)"; exit 1; }
+      - name: Shape is detected as service-go
+        run: test "$(bash scripts/detect-shape.sh /tmp/test-go)" = "service-go"
+      - name: go.mod / go.sum are tidy
+        working-directory: /tmp/test-go
+        run: |
+          git init -q && git add -A && git -c user.email=ci@x -c user.name=ci commit -qm init
+          go mod tidy
+          git diff --exit-code go.mod go.sum
+      - name: vet, gofmt, build, test
+        working-directory: /tmp/test-go
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go build ./...
+          sh -c "$(jq -r '.shell.scripts["test"]' devbox.json)"   # spec 130: gate.sh around go test -v
+      # Spec 130: a render without tests fails test-fast with the line, through the real go test
+      - name: Recipe fails when no test ran
+        working-directory: /tmp/test-go
+        run: |
+          cp -r . /tmp/empty-go
+          cd /tmp/empty-go
+          find . -name '*_test.go' -delete
+          if sh -c "$(jq -r '.shell.scripts["test-fast"]' devbox.json)" 2>/tmp/neg.err; then
+            echo "test-fast: the recipe passed with no tests"; exit 1
+          fi
+          cat /tmp/neg.err
+          grep -Fx "test-fast: checked nothing: 0 tests ran - add at least one test" /tmp/neg.err
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          working-directory: /tmp/test-go
+          version: latest
+      - name: Log in to Docker Hub (anonymous pulls are rate-limited, #1045)
+        if: env.DOCKERHUB_USERNAME != ''   # forks and a repo without the secrets build anonymously
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: image builds and starts (non-root, read-only root filesystem)
+        working-directory: /tmp/test-go
+        run: |
+          docker build --build-arg VERSION=v0.0.0 -t smoke:go .
+          docker run -d --name smoke --read-only -p 8080:8080 smoke:go
+          up=false
+          for _ in $(seq 1 20); do curl -sf localhost:8080/health && { up=true; break; }; sleep 2; done
+          $up || { docker logs smoke; exit 1; }
+          # spec 091: the smoke tests against the running image
+          SMOKE_BASE_URL=http://localhost:8080 bash scripts/smoke.sh | tee /tmp/smoke.out
+          grep -qx "smoke: 1 passed, 0 failed, 0 skipped" /tmp/smoke.out
+
+  smoke-test-service-typescript:
+    name: smoke-test service-typescript template (obs=${{ matrix.observability }}, db=${{ matrix.database }})
+    needs: changes
+    if: needs.changes.outputs.ts == 'true'
+    runs-on: ubuntu-latest
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+    strategy:
+      fail-fast: false   # spec 084: independent variants; one flaky job must not cancel the rest
+      matrix:
+        include:
+          - {observability: true, database: false}
+          - {observability: false, database: false}
+          - {observability: true, database: true}     # PostgreSQL support: Drizzle, migrations at startup, Testcontainers
+          - {observability: false, database: true}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24   # = templates/service-typescript/copier.yml node_major
+      - name: Install copier and pnpm
+        run: |
+          uv tool install copier
+          npm install -g pnpm@11.22.0 >/dev/null   # the recipes call pnpm, as devbox provides it in a repo
+      - name: Generate test project
+        run: |
+          copier copy ./templates/service-typescript /tmp/test-ts --defaults --trust --skip-tasks \
+            --data project_name=test-ts --data description="Smoke test" \
+            --data needs_observability=${{ matrix.observability }} --data needs_database=${{ matrix.database }}
+      - name: Confirm key files exist
+        run: |
+          for f in devbox.json package.json Dockerfile tsconfig.json tsconfig.build.json eslint.config.mjs vitest.config.mts \
+                   vitest.smoke.config.mts .claude/settings.json .github/workflows/ci.yml src/app.ts src/server.ts \
+                   src/config.ts src/logger.ts tests/smoke/health.test.ts pnpm-workspace.yaml; do
+            test -f /tmp/test-ts/$f || { echo "missing $f"; exit 1; }
+          done
+          test ! -e /tmp/test-ts/k8s || { echo "service templates must not ship k8s/ (ADR-017)"; exit 1; }
+          if [ "${{ matrix.observability }}" = true ]; then test -f /tmp/test-ts/src/metrics.ts && test -f /tmp/test-ts/src/telemetry.ts
+          else test ! -e /tmp/test-ts/src/metrics.ts && ! grep -q opentelemetry /tmp/test-ts/package.json; fi
+          if [ "${{ matrix.database }}" = true ]; then test -f /tmp/test-ts/src/db/client.ts && test -f /tmp/test-ts/drizzle/meta/_journal.json
+          else test ! -e /tmp/test-ts/src/db && test ! -e /tmp/test-ts/drizzle && ! grep -q drizzle /tmp/test-ts/package.json; fi
+      - name: Shape is detected as service-typescript
+        run: test "$(bash scripts/detect-shape.sh /tmp/test-ts)" = "service-typescript"
+      - name: Install, lint, typecheck, test (coverage gate), audit
+        working-directory: /tmp/test-ts
+        run: |
+          git init -q
+          pnpm install
+          test -f pnpm-lock.yaml
+          python3 "$GITHUB_WORKSPACE/scripts/template-lint.py" service-typescript .   # spec 184: file, line and rule of a violation
+          pnpm typecheck
+          sh -c "$(jq -r '.shell.scripts["test"]' devbox.json)"   # spec 130: gate.sh around vitest --coverage
+          pnpm audit --prod --audit-level high
+      # Spec 130: a render without tests fails test-fast with the line, through the real Vitest
+      - name: Recipe fails when no test ran
+        if: ${{ matrix.observability && !matrix.database }}
+        working-directory: /tmp/test-ts
+        run: |
+          cp -r . /tmp/empty-ts
+          cd /tmp/empty-ts
+          rm -rf tests
+          if sh -c "$(jq -r '.shell.scripts["test-fast"]' devbox.json)" 2>/tmp/neg.err; then
+            echo "test-fast: the recipe passed with no tests"; exit 1
+          fi
+          cat /tmp/neg.err
+          grep -Fx "test-fast: checked nothing: 0 tests ran - add at least one test" /tmp/neg.err
+      # Spec 104: the image build installs with --frozen-lockfile, so a package.json the lock does not satisfy must fail.
+      - name: Strict install rejects a stale lock
+        if: ${{ matrix.observability && !matrix.database }}
+        run: |
+          test -f /tmp/test-ts/pnpm-lock.yaml
+          cp -r /tmp/test-ts /tmp/stale-lock
+          cd /tmp/stale-lock
+          rm -rf node_modules
+          sed -i 's/"dependencies": {/"dependencies": {\n    "is-odd": "3.0.1",/' package.json
+          if pnpm install --frozen-lockfile >/tmp/stale.out 2>&1; then
+            echo "pnpm install --frozen-lockfile accepted a stale lock"; exit 1
+          fi
+          grep -q "ERR_PNPM_OUTDATED_LOCKFILE" /tmp/stale.out || { cat /tmp/stale.out; echo "failed for another reason"; exit 1; }
+      - name: Log in to Docker Hub (anonymous pulls are rate-limited, #1045)
+        if: env.DOCKERHUB_USERNAME != ''   # forks and a repo without the secrets build anonymously
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: image builds and starts (non-root, read-only root filesystem)
+        working-directory: /tmp/test-ts
+        env:
+          IMAGE_BUDGET_BYTES: 250000000   # #968: the distroless Node runtime plus the production node_modules; tighten to the measured size + 10 %
+        run: |
+          docker build -t smoke:ts .
+          db_env=""
+          if [ "${{ matrix.database }}" = true ]; then
+            # readiness includes the database: give the image a real PostgreSQL, wired like the platform's postgres resource
+            docker network create smoke-net
+            docker run -d --name smoke-db --network smoke-net -e POSTGRES_USER=app -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=test_ts postgres:17
+            db_env="--network smoke-net -e PGHOST=smoke-db -e PGPORT=5432 -e PGDATABASE=test_ts -e PGUSER=app -e PGPASSWORD=dev"
+          fi
+          # the image contract: no shell, numeric non-root user, read-only root, the pinned Node major
+          if docker run --rm --entrypoint sh smoke:ts -c true 2>/dev/null; then echo "the image has a shell"; exit 1; fi
+          # #968: the unpacked filesystem stays within the budget: a bundle of every auto-instrumentation or a fatter base exceeds it
+          docker create --name size smoke:ts >/dev/null
+          bytes=$(docker export size | wc -c)
+          docker rm size >/dev/null
+          echo "image filesystem: $bytes bytes (budget $IMAGE_BUDGET_BYTES)"
+          if [ "$bytes" -gt "$IMAGE_BUDGET_BYTES" ]; then
+            echo "the image filesystem is $bytes bytes, over the budget of $IMAGE_BUDGET_BYTES"; exit 1
+          fi
+          # shellcheck disable=SC2086
+          docker run -d --name smoke --read-only -p 8080:8080 $db_env smoke:ts
+          for probe in health ready; do
+            up=false
+            for _ in $(seq 1 30); do curl -sf "localhost:8080/$probe" && { up=true; break; }; sleep 2; done
+            $up || { docker logs smoke; exit 1; }
+          done
+          test "$(docker exec smoke /nodejs/bin/node -p 'process.getuid()')" = 65532 || { echo "not running as UID 65532"; exit 1; }
+          node_major=$(sed -n 's|^FROM gcr.io/distroless/nodejs\([0-9]*\)-.*|\1|p' Dockerfile)
+          running=$(docker exec smoke /nodejs/bin/node -p process.versions.node | cut -d. -f1)
+          test -n "$node_major" && test "$running" = "$node_major" || { echo "node major $running, pinned $node_major"; exit 1; }
+          if [ "${{ matrix.observability }}" = true ]; then
+            curl -sf localhost:8080/metrics -o /tmp/prom.txt
+            grep -q '^http_requests_total{method="GET",route="/health",status="200"}' /tmp/prom.txt
+          fi
+          if [ "${{ matrix.database }}" = true ]; then
+            docker stop smoke-db
+            code=$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/ready)
+            test "$code" = 503 || { echo "/ready answered $code without the database"; docker logs smoke; exit 1; }
+            curl -sf localhost:8080/health
+          fi
+          # spec 091: the smoke tests against the running image; the recipe exits 2 without a base URL
+          set +e; bash scripts/smoke.sh 2>/dev/null; rc=$?; set -e
+          test "$rc" = 2 || { echo "smoke.sh without SMOKE_BASE_URL exited $rc"; exit 1; }
+          SMOKE_BASE_URL=http://localhost:8080 bash scripts/smoke.sh | tee /tmp/smoke.out
+          grep -qx "smoke: 1 passed, 0 failed, 0 skipped" /tmp/smoke.out
+      # Spec 104 / AC-104.11: a token passed as the build secret ends up nowhere in the image (cached rebuild, seconds)
+      - name: Build secret leaves no trace in the image
+        if: ${{ matrix.observability && !matrix.database }}
+        working-directory: /tmp/test-ts
+        run: |
+          MARKER="spec104-$(openssl rand -hex 12)"
+          export MARKER
+          docker build --secret id=PACKAGES_READ_TOKEN,env=MARKER -t smoke:ts-secret .
+          docker history --no-trunc smoke:ts-secret | { ! grep -F "$MARKER"; } || { echo "the token is in the image history"; exit 1; }
+          docker image inspect smoke:ts-secret | { ! grep -F "$MARKER"; } || { echo "the token is in the image config"; exit 1; }
+          docker create --name secret-check smoke:ts-secret >/dev/null
+          docker export secret-check | { ! grep -aF "$MARKER"; } || { echo "the token is in the image filesystem"; exit 1; }
+          docker rm secret-check >/dev/null
+
+  smoke-test-service-dotnet:
+    name: smoke-test service-dotnet template (obs=${{ matrix.observability }}, db=${{ matrix.database }})
+    needs: changes
+    if: needs.changes.outputs.dotnet == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false   # spec 084: independent variants; one flaky job must not cancel the rest
+      matrix:
+        include:
+          - {observability: true, database: false}
+          - {observability: false, database: false}
+          - {observability: true, database: true}     # PostgreSQL support: EF Core, migrations at startup, Testcontainers
+          - {observability: false, database: true}
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x   # = templates/service-dotnet/copier.yml dotnet_major
+      - name: Install copier
+        run: uv tool install copier
+      - name: Generate test project
+        run: |
+          copier copy ./templates/service-dotnet /tmp/test-dotnet --defaults --trust --skip-tasks \
+            --data project_name=test-dotnet --data description="Smoke test" \
+            --data needs_observability=${{ matrix.observability }} --data needs_database=${{ matrix.database }}
+      - name: Confirm key files exist
+        run: |
+          for f in devbox.json Dockerfile global.json Directory.Build.props Directory.Packages.props .editorconfig TestDotnet.slnx \
+                   .claude/settings.json .github/workflows/ci.yml src/TestDotnet/TestDotnet.csproj src/TestDotnet/Program.cs \
+                   src/TestDotnet/ServiceApp.cs src/TestDotnet/AppConfig.cs src/TestDotnet/JsonLineFormatter.cs \
+                   tests/TestDotnet.Tests/TestDotnet.Tests.csproj tests/TestDotnet.Tests/Smoke/HealthSmokeTests.cs; do
+            test -f /tmp/test-dotnet/$f || { echo "missing $f"; exit 1; }
+          done
+          test ! -e /tmp/test-dotnet/k8s || { echo "service templates must not ship k8s/ (ADR-017)"; exit 1; }
+          if [ "${{ matrix.observability }}" = true ]; then test -f /tmp/test-dotnet/src/TestDotnet/HttpMetrics.cs && test -f /tmp/test-dotnet/src/TestDotnet/Telemetry.cs
+          else test ! -e /tmp/test-dotnet/src/TestDotnet/HttpMetrics.cs && ! grep -qi 'opentelemetry\|prometheus' /tmp/test-dotnet/Directory.Packages.props; fi
+          if [ "${{ matrix.database }}" = true ]; then test -f /tmp/test-dotnet/src/TestDotnet/Data/AppDbContext.cs && test -f /tmp/test-dotnet/.config/dotnet-tools.json
+          else test ! -e /tmp/test-dotnet/src/TestDotnet/Data && test ! -e /tmp/test-dotnet/.config && ! grep -q EntityFrameworkCore /tmp/test-dotnet/Directory.Packages.props; fi
+      - name: Shape is detected as service-dotnet
+        run: test "$(bash scripts/detect-shape.sh /tmp/test-dotnet)" = "service-dotnet"
+      - name: Install, lint, build, test (coverage gate)
+        working-directory: /tmp/test-dotnet
+        run: |
+          git init -q
+          sh -c "$(jq -r '.shell.scripts["install"]' devbox.json)"
+          ls src/TestDotnet/packages.lock.json tests/TestDotnet.Tests/packages.lock.json
+          python3 "$GITHUB_WORKSPACE/scripts/template-lint.py" service-dotnet .   # spec 184: file, line and rule of a violation
+          sh -c "$(jq -r '.shell.scripts["typecheck"]' devbox.json)"
+          sh -c "$(jq -r '.shell.scripts["test"]' devbox.json)"   # spec 130: gate.sh around dotnet test with coverlet
+      # Spec 130: a render without tests fails test-fast with the line, through the real dotnet test
+      - name: Recipe fails when no test ran
+        if: ${{ matrix.observability && !matrix.database }}
+        working-directory: /tmp/test-dotnet
+        run: |
+          cp -r . /tmp/empty-dotnet
+          cd /tmp/empty-dotnet
+          find tests -name '*.cs' -delete
+          if sh -c "$(jq -r '.shell.scripts["test-fast"]' devbox.json)" 2>/tmp/neg.err; then
+            echo "test-fast: the recipe passed with no tests"; exit 1
+          fi
+          cat /tmp/neg.err
+          grep -Fx "test-fast: checked nothing: 0 tests ran - add at least one test" /tmp/neg.err
+      - name: Log in to Docker Hub (anonymous pulls are rate-limited, #1045)
+        if: env.DOCKERHUB_USERNAME != ''   # forks and a repo without the secrets build anonymously
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: image builds and starts (non-root, read-only root filesystem)
+        working-directory: /tmp/test-dotnet
+        env:
+          IMAGE_BUDGET_BYTES: 150000000   # #1057: measured 133 MB (amd64) and 141 MB (arm64) with observability and database
+        run: |
+          docker build -t smoke:dotnet .
+          db_env=""
+          if [ "${{ matrix.database }}" = true ]; then
+            # readiness includes the database: give the image a real PostgreSQL, wired like the platform's postgres resource
+            docker network create smoke-net
+            docker run -d --name smoke-db --network smoke-net -e POSTGRES_USER=app -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=test_dotnet postgres:17
+            db_env="--network smoke-net -e PGHOST=smoke-db -e PGPORT=5432 -e PGDATABASE=test_dotnet -e PGUSER=app -e PGPASSWORD=dev"
+          fi
+          # the image contract: no shell, numeric non-root user, read-only root, the pinned .NET major
+          if docker run --rm --entrypoint sh smoke:dotnet -c true 2>/dev/null; then echo "the image has a shell"; exit 1; fi
+          test "$(docker image inspect smoke:dotnet --format '{{.Config.User}}')" = "65532:65532" || { echo "not USER 65532:65532"; exit 1; }
+          # #1057: the unpacked filesystem stays within the budget: the chiseled ASP.NET Core runtime (about 125 MB) plus the
+          # service (under 10 MB); a larger base (-extra, the SDK) or a self-contained runtime copy exceeds it
+          docker create --name size smoke:dotnet >/dev/null
+          bytes=$(docker export size | wc -c)
+          docker rm size >/dev/null
+          echo "image filesystem: $bytes bytes (budget $IMAGE_BUDGET_BYTES)"
+          if [ "$bytes" -gt "$IMAGE_BUDGET_BYTES" ]; then
+            echo "the image filesystem is $bytes bytes, over the budget of $IMAGE_BUDGET_BYTES"; exit 1
+          fi
+          major=$(sed -n 's|^FROM mcr.microsoft.com/dotnet/aspnet:\([0-9]*\)\..*|\1|p' Dockerfile)
+          if [ -z "$major" ] || ! grep -q "<TargetFramework>net$major.0</TargetFramework>" Directory.Build.props; then
+            echo "runtime image $major is not the target framework"; exit 1
+          fi
+          # shellcheck disable=SC2086
+          docker run -d --name smoke --read-only -p 8080:8080 $db_env smoke:dotnet
+          for probe in health ready; do
+            up=false
+            for _ in $(seq 1 30); do curl -sf "localhost:8080/$probe" && { up=true; break; }; sleep 2; done
+            $up || { docker logs smoke; exit 1; }
+          done
+          if [ "${{ matrix.observability }}" = true ]; then
+            curl -sf localhost:8080/metrics -o /tmp/prom.txt
+            grep -q '^http_requests_total{method="GET",route="/health",status="200"}' /tmp/prom.txt
+          fi
+          if [ "${{ matrix.database }}" = true ]; then
+            docker stop smoke-db
+            code=$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/ready)
+            test "$code" = 503 || { echo "/ready answered $code without the database"; docker logs smoke; exit 1; }
+            curl -sf localhost:8080/health
+          fi
+          # spec 091: the smoke tests against the running image; the recipe exits 2 without a base URL
+          set +e; bash scripts/smoke.sh 2>/dev/null; rc=$?; set -e
+          test "$rc" = 2 || { echo "smoke.sh without SMOKE_BASE_URL exited $rc"; exit 1; }
+          SMOKE_BASE_URL=http://localhost:8080 bash scripts/smoke.sh | tee /tmp/smoke.out
+          grep -qx "smoke: 1 passed, 0 failed, 0 skipped" /tmp/smoke.out
+
+  smoke-test-library-typescript:
+    name: smoke-test library-typescript template
+    needs: changes
+    if: needs.changes.outputs.tslib == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24   # = templates/library-typescript/copier.yml node_major
+      - name: Install copier and pnpm
+        run: |
+          uv tool install copier
+          npm install -g pnpm@11.22.0 >/dev/null   # the recipes call pnpm, as devbox provides it in a repo
+      - name: Generate test project
+        run: |
+          copier copy ./templates/library-typescript /tmp/test-tslib --defaults --trust --skip-tasks \
+            --data project_name=test-tslib --data description="Smoke test"
+      - name: Confirm key files exist
+        run: |
+          for f in devbox.json package.json tsconfig.json tsconfig.build.json eslint.config.mjs vitest.config.mts \
+                   .claude/settings.json .github/workflows/ci.yml src/index.ts tests/index.test.ts pnpm-workspace.yaml; do
+            test -f /tmp/test-tslib/$f || { echo "missing $f"; exit 1; }
+          done
+          test -x /tmp/test-tslib/scripts/publish.sh || { echo "the publish script is missing or not executable"; exit 1; }
+          test ! -e /tmp/test-tslib/Dockerfile || { echo "a library ships no image"; exit 1; }
+          test "$(jq -r .name /tmp/test-tslib/package.json)" = "@ika100/test-tslib"
+      - name: Shape is detected as library-typescript
+        run: test "$(bash scripts/detect-shape.sh /tmp/test-tslib)" = "library-typescript"
+      - name: Install, lint, typecheck, test (coverage gate), audit
+        working-directory: /tmp/test-tslib
+        run: |
+          git init -q
+          pnpm install
+          test -f pnpm-lock.yaml
+          python3 "$GITHUB_WORKSPACE/scripts/template-lint.py" library-typescript .   # spec 184: file, line and rule of a violation
+          pnpm typecheck
+          sh -c "$(jq -r '.shell.scripts["test"]' devbox.json)"   # spec 130: gate.sh around vitest --coverage
+          pnpm audit --prod --audit-level high
+      # Spec 215: the publish recipe packs the tag's version, and refuses a tag on another commit
+      - name: Publish dry run packs the tagged version
+        working-directory: /tmp/test-tslib
+        env:
+          GIT_AUTHOR_NAME: ci
+          GIT_AUTHOR_EMAIL: ci@example.invalid
+          GIT_COMMITTER_NAME: ci
+          GIT_COMMITTER_EMAIL: ci@example.invalid
+        run: |
+          cp -r . /tmp/publish-tslib
+          cd /tmp/publish-tslib
+          git add -A && git commit -qm init
+          git update-ref refs/tags/v1.2.3 HEAD   # a lightweight tag: the platform CI creates no tag objects (AC-121.24)
+          bash scripts/publish.sh v1.2.3 --dry-run | tee /tmp/publish.out
+          grep -F "as @ika100/test-tslib@1.2.3 to https://npm.pkg.github.com" /tmp/publish.out
+          tar -xOzf .pack/ika100-test-tslib-1.2.3.tgz package/package.json | jq -e '.version == "1.2.3"'
+          tar -tzf .pack/ika100-test-tslib-1.2.3.tgz | grep -Fx package/dist/index.d.ts
+          git diff --exit-code package.json   # the tag's version is in the packed package only
+          echo next >> README.md && git commit -qam next
+          if bash scripts/publish.sh v1.2.3 --dry-run 2>/tmp/publish.err; then
+            echo "publish: a tag on another commit was published"; exit 1
+          fi
+          grep -F "the built version is 0.0.0-dev.0 but the tag is v1.2.3 (1.2.3)" /tmp/publish.err
+      # Spec 130: a render without tests fails test-fast with the line, through the real Vitest
+      - name: Recipe fails when no test ran
+        working-directory: /tmp/test-tslib
+        run: |
+          cp -r . /tmp/empty-tslib
+          cd /tmp/empty-tslib
+          rm -rf tests
+          if sh -c "$(jq -r '.shell.scripts["test-fast"]' devbox.json)" 2>/tmp/neg.err; then
+            echo "test-fast: the recipe passed with no tests"; exit 1
+          fi
+          cat /tmp/neg.err
+          grep -Fx "test-fast: checked nothing: 0 tests ran - add at least one test" /tmp/neg.err
+
+  smoke-test-library-dotnet:
+    name: smoke-test library-dotnet template
+    needs: changes
+    if: needs.changes.outputs.dotnetlib == 'true'
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x   # = templates/library-dotnet/copier.yml dotnet_major
+      - name: Install copier
+        run: uv tool install copier
+      - name: Generate test project
+        run: |
+          copier copy ./templates/library-dotnet /tmp/test-dotnetlib --defaults --trust --skip-tasks \
+            --data project_name=test-dotnetlib --data description="Smoke test"
+      - name: Confirm key files exist
+        run: |
+          for f in devbox.json global.json Directory.Build.props Directory.Packages.props .editorconfig TestDotnetlib.slnx \
+                   .claude/settings.json .github/workflows/ci.yml src/TestDotnetlib/TestDotnetlib.csproj src/TestDotnetlib/Greetings.cs \
+                   tests/TestDotnetlib.Tests/TestDotnetlib.Tests.csproj tests/TestDotnetlib.Tests/GreetingsTests.cs; do
+            test -f /tmp/test-dotnetlib/$f || { echo "missing $f"; exit 1; }
+          done
+          test -x /tmp/test-dotnetlib/scripts/publish.sh || { echo "the publish script is missing or not executable"; exit 1; }
+          test ! -e /tmp/test-dotnetlib/Dockerfile || { echo "a library ships no image"; exit 1; }
+      - name: Shape is detected as library-dotnet
+        run: test "$(bash scripts/detect-shape.sh /tmp/test-dotnetlib)" = "library-dotnet"
+      - name: Install, lint, build, test (coverage gate), audit
+        working-directory: /tmp/test-dotnetlib
+        run: |
+          git init -q
+          sh -c "$(jq -r '.shell.scripts["install"]' devbox.json)"
+          ls src/TestDotnetlib/packages.lock.json tests/TestDotnetlib.Tests/packages.lock.json
+          python3 "$GITHUB_WORKSPACE/scripts/template-lint.py" library-dotnet .   # spec 184: file, line and rule of a violation
+          sh -c "$(jq -r '.shell.scripts["typecheck"]' devbox.json)"
+          sh -c "$(jq -r '.shell.scripts["test"]' devbox.json)"   # spec 130: gate.sh around dotnet test with coverlet
+      # Spec 221: the publish recipe packs the tag's version, and refuses a tag on another commit
+      - name: Publish dry run packs the tagged version
+        working-directory: /tmp/test-dotnetlib
+        env:
+          GIT_AUTHOR_NAME: ci
+          GIT_AUTHOR_EMAIL: ci@example.invalid
+          GIT_COMMITTER_NAME: ci
+          GIT_COMMITTER_EMAIL: ci@example.invalid
+        run: |
+          cp -r . /tmp/publish-dotnetlib
+          cd /tmp/publish-dotnetlib
+          git add -A && git commit -qm init
+          git update-ref refs/tags/v1.2.3 HEAD   # a lightweight tag: the platform CI creates no tag objects (AC-121.24)
+          bash scripts/publish.sh v1.2.3 --dry-run | tee /tmp/publish.out
+          grep -F "as TestDotnetlib 1.2.3 to https://nuget.pkg.github.com/ika100/index.json" /tmp/publish.out
+          unzip -p artifacts/TestDotnetlib.1.2.3.nupkg TestDotnetlib.nuspec | grep -F "<version>1.2.3</version>"
+          unzip -l artifacts/TestDotnetlib.1.2.3.nupkg | grep -F "lib/net10.0/TestDotnetlib.dll"
+          git diff --exit-code   # the tag's version is in the package only
+          echo next >> README.md && git commit -qam next
+          if bash scripts/publish.sh v1.2.3 --dry-run 2>/tmp/publish.err; then
+            echo "publish: a tag on another commit was published"; exit 1
+          fi
+          grep -F "the built version is 0.0.0-dev but the tag is v1.2.3 (1.2.3)" /tmp/publish.err
+
+  smoke-test-service-java:
+    name: smoke-test service-java template (obs=${{ matrix.observability }}, db=${{ matrix.database }})
+    needs: changes
+    if: needs.changes.outputs.java == 'true'
+    runs-on: ubuntu-latest
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      MAVEN_OPTS: -Daether.connector.http.retryHandler.count=3   # spec 084: a dropped download is retried, not a red job
+    strategy:
+      fail-fast: false   # spec 084: independent variants; one flaky job must not cancel the rest
+      matrix:
+        include:
+          - {observability: true, database: false}
+          - {observability: false, database: false}
+          - {observability: true, database: true}     # PostgreSQL support: JPA, Flyway, Testcontainers tests
+          - {observability: false, database: true}    # spec 204: all four combinations
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            templates/service-java/pom.xml.jinja
+            templates/library-java/pom.xml.jinja
+      - name: Install copier
+        run: uv tool install copier
+      - name: Generate test project
+        run: |
+          copier copy ./templates/service-java /tmp/test-java --defaults --trust --skip-tasks \
+            --data project_name=test-java --data needs_observability=${{ matrix.observability }} --data needs_database=${{ matrix.database }}
+      - name: Confirm key files exist
+        run: |
+          for f in devbox.json pom.xml Dockerfile config/checkstyle.xml .claude/settings.json .github/workflows/ci.yml \
+                   src/main/resources/application.yml; do
+            test -f /tmp/test-java/$f || { echo "missing $f"; exit 1; }
+          done
+          test ! -e /tmp/test-java/k8s || { echo "service templates must not ship k8s/ (ADR-017)"; exit 1; }
+          test -f /tmp/test-java/src/main/java/io/github/ika100/testjava/Application.java
+      - name: Shape is detected as service-java
+        run: test "$(bash scripts/detect-shape.sh /tmp/test-java)" = "service-java"
+      - name: spotless + checkstyle (lint)
+        working-directory: /tmp/test-java
+        run: python3 "$GITHUB_WORKSPACE/scripts/template-lint.py" service-java .   # spec 184: file, line and rule of a violation
+      - name: verify (tests + JaCoCo 80% gate)
+        working-directory: /tmp/test-java
+        run: sh -c "$(jq -r '.shell.scripts["test"]' devbox.json)"   # spec 130: gate.sh around mvn -B verify
+      # Spec 130: a render without tests fails test-fast with the line, through the real Maven (one variant is enough)
+      - name: Recipe fails when no test ran
+        if: ${{ matrix.observability && !matrix.database }}
+        working-directory: /tmp/test-java
+        run: |
+          cp -r . /tmp/empty-java
+          cd /tmp/empty-java
+          rm -rf src/test target   # compiled test classes in target/ would still run
+          if sh -c "$(jq -r '.shell.scripts["test-fast"]' devbox.json)" 2>/tmp/neg.err; then
+            echo "test-fast: the recipe passed with no tests"; exit 1
+          fi
+          cat /tmp/neg.err
+          grep -Fx "test-fast: checked nothing: 0 tests ran - add at least one test" /tmp/neg.err
+      - name: Log in to Docker Hub (anonymous pulls are rate-limited, #1045)
+        if: env.DOCKERHUB_USERNAME != ''   # forks and a repo without the secrets build anonymously
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: image builds and starts (non-root, read-only root filesystem)
+        working-directory: /tmp/test-java
+        run: |
+          docker build -t smoke:java .
+          db_env=""
+          if [ "${{ matrix.database }}" = true ]; then
+            # readiness includes the database: give the image a real PostgreSQL, wired like the platform's postgres addon does
+            docker network create smoke-net
+            docker run -d --name smoke-db --network smoke-net -e POSTGRES_USER=app -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=test_java postgres:17
+            for _ in $(seq 1 30); do docker exec smoke-db pg_isready -U app -d test_java && break; sleep 2; done
+            db_env="--network smoke-net -e PGHOST=smoke-db -e PGPORT=5432 -e PGDATABASE=test_java -e PGUSER=app -e PGPASSWORD=dev"
+          fi
+          # spec 204: the image contract: no shell, numeric non-root user, read-only root, the JDK the answers name
+          if docker run --rm --entrypoint sh smoke:java -c true 2>/dev/null; then echo "the image has a shell"; exit 1; fi
+          # shellcheck disable=SC2086
+          docker run -d --name smoke --user 65532:65532 --read-only --tmpfs /tmp -p 8080:8080 -e OTEL_SDK_DISABLED=true $db_env smoke:java
+          for probe in health/readiness health/liveness; do
+            up=false
+            for _ in $(seq 1 20); do curl -sf "localhost:8080/actuator/$probe" && { up=true; break; }; sleep 3; done
+            $up || { docker logs smoke; exit 1; }
+          done
+          want=$(sed -n 's/^java_version: *[^0-9]*\([0-9][0-9]*\)[^0-9]*$/\1/p' .copier-answers.yml)
+          have=$(docker exec smoke java -version 2>&1 | sed -n 's/.* version "\([0-9]*\)\..*/\1/p' | head -n 1)
+          test -n "$want" && test "$want" = "$have" || { echo "java_version $want, image runs $have"; exit 1; }
+          if [ "${{ matrix.observability }}" = true ]; then curl -sf localhost:8080/actuator/prometheus -o /tmp/prom.txt && grep -q jvm_memory_used_bytes /tmp/prom.txt; fi
+          # spec 091: the smoke tests against the running image
+          SMOKE_BASE_URL=http://localhost:8080 bash scripts/smoke.sh | tee /tmp/smoke.out
+          grep -qx "smoke: 1 passed, 0 failed, 0 skipped" /tmp/smoke.out
+      # spec 204, AC-204.1: the image carries Spring Framework 7.0.9 or newer (trivy inventories exactly this jar)
+      - name: image carries spring-webmvc 7.0.9 or newer
+        if: ${{ matrix.observability && !matrix.database }}
+        run: |
+          docker create --name smoke-jar smoke:java
+          docker cp smoke-jar:/app/app.jar /tmp/app.jar
+          jar=$(unzip -Z1 /tmp/app.jar | sed -n 's|^BOOT-INF/lib/spring-webmvc-\(.*\)\.jar$|\1|p')
+          echo "spring-webmvc $jar"
+          test -n "$jar" && test "$(printf '%s\n7.0.9\n' "$jar" | sort -V | head -n 1)" = 7.0.9 || { echo "spring-webmvc '$jar' is older than 7.0.9"; exit 1; }
+
+  # Spec 204, AC-204.6: a repo built from the last Spring Boot 3 template survives the template update: its own build files stay,
+  # the runtime image moves to debian13 and still builds, starts and passes the smoke test.
+  smoke-test-library-java:
+    name: smoke-test library-java template
+    needs: changes
+    if: needs.changes.outputs.javalib == 'true'
+    runs-on: ubuntu-latest
+    env:
+      MAVEN_OPTS: -Daether.connector.http.retryHandler.count=3   # spec 084: a dropped download is retried, not a red job
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'   # = templates/library-java/copier.yml java_version
+          cache: maven
+          cache-dependency-path: |
+            templates/service-java/pom.xml.jinja
+            templates/library-java/pom.xml.jinja
+      - name: Install copier
+        run: uv tool install copier
+      - name: Generate test project
+        run: |
+          copier copy ./templates/library-java /tmp/test-javalib --defaults --trust --skip-tasks \
+            --data project_name=test-javalib --data description="Smoke test"
+      - name: Confirm key files exist
+        run: |
+          for f in devbox.json pom.xml config/checkstyle.xml .claude/settings.json .github/workflows/ci.yml \
+                   src/main/java/io/github/ika100/testjavalib/Greetings.java src/test/java/io/github/ika100/testjavalib/GreetingsTest.java; do
+            test -f /tmp/test-javalib/$f || { echo "missing $f"; exit 1; }
+          done
+          test -x /tmp/test-javalib/scripts/publish.sh || { echo "the publish script is missing or not executable"; exit 1; }
+          test ! -e /tmp/test-javalib/Dockerfile || { echo "a library ships no image"; exit 1; }
+      - name: Shape is detected as library-java
+        run: test "$(bash scripts/detect-shape.sh /tmp/test-javalib)" = "library-java"
+      - name: spotless + checkstyle (lint)
+        working-directory: /tmp/test-javalib
+        run: python3 "$GITHUB_WORKSPACE/scripts/template-lint.py" library-java .   # spec 184: file, line and rule of a violation
+      - name: verify (tests + JaCoCo 80% gate)
+        working-directory: /tmp/test-javalib
+        run: sh -c "$(jq -r '.shell.scripts["test"]' devbox.json)"   # spec 130: gate.sh around mvn -B verify
+      # Spec 217: the publish recipe builds the tag's version, and refuses a tag on another commit
+      - name: Publish dry run builds the tagged version
+        working-directory: /tmp/test-javalib
+        env:
+          GIT_AUTHOR_NAME: ci
+          GIT_AUTHOR_EMAIL: ci@example.invalid
+          GIT_COMMITTER_NAME: ci
+          GIT_COMMITTER_EMAIL: ci@example.invalid
+        run: |
+          cp -r . /tmp/publish-javalib
+          cd /tmp/publish-javalib
+          git init -q && git add -A && git commit -qm init
+          git update-ref refs/tags/v1.2.3 HEAD   # a lightweight tag: the platform CI creates no tag objects (AC-121.24)
+          bash scripts/publish.sh v1.2.3 --dry-run | tee /tmp/publish.out
+          grep -F "as io.github.ika100:test-javalib:1.2.3 to https://maven.pkg.github.com/ika100/test-javalib" /tmp/publish.out
+          test -f target/test-javalib-1.2.3.jar && test -f target/test-javalib-1.2.3-sources.jar && test -f target/test-javalib-1.2.3-javadoc.jar
+          grep -F "target/test-javalib-1.2.3-javadoc.jar as" /tmp/publish.out
+          git diff --exit-code pom.xml   # the tag's version is in the build only
+          echo next >> README.md && git commit -qam next
+          if bash scripts/publish.sh v1.2.3 --dry-run 2>/tmp/publish.err; then
+            echo "publish: a tag on another commit was published"; exit 1
+          fi
+          grep -F "the built version is 0.0.0-SNAPSHOT but the tag is v1.2.3 (1.2.3)" /tmp/publish.err
+      # Spec 130: a render without tests fails test-fast with the line, through the real Maven
+      - name: Recipe fails when no test ran
+        working-directory: /tmp/test-javalib
+        run: |
+          cp -r . /tmp/empty-javalib
+          cd /tmp/empty-javalib
+          rm -rf src/test target   # compiled test classes in target/ would still run
+          if sh -c "$(jq -r '.shell.scripts["test-fast"]' devbox.json)" 2>/tmp/neg.err; then
+            echo "test-fast: the recipe passed with no tests"; exit 1
+          fi
+          cat /tmp/neg.err
+          grep -Fx "test-fast: checked nothing: 0 tests ran - add at least one test" /tmp/neg.err
+
+  smoke-test-service-java-update:
+    name: smoke-test service-java update from v5.23.3
+    needs: changes
+    if: needs.changes.outputs.java == 'true'
+    runs-on: ubuntu-latest
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      MAVEN_OPTS: -Daether.connector.http.retryHandler.count=3   # spec 084: a dropped download is retried, not a red job
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            templates/service-java/pom.xml.jinja
+            templates/library-java/pom.xml.jinja
+      - name: Install copier
+        run: uv tool install copier
+      - name: Render the old template (v5.23.3, Spring Boot 3.5.16)
+        run: |
+          git fetch --depth 1 origin refs/tags/v5.23.3:refs/tags/v5.23.3
+          mkdir -p /tmp/old-src
+          git archive v5.23.3 templates/service-java | tar -x -C /tmp/old-src
+          copier copy /tmp/old-src/templates/service-java /tmp/upd --defaults --trust --skip-tasks --data project_name=test-upd
+          cd /tmp/upd
+          git init -q
+          git add -A
+          git -c user.name=ci -c user.email=ci@example.invalid commit -q -m "old render"
+      - name: Apply the current template the way /platform:update does
+        run: |
+          copier copy ./templates/service-java /tmp/upd --data-file /tmp/upd/.copier-answers.yml --overwrite --defaults --trust --skip-tasks
+      - name: Project-owned files are untouched, the runtime base moved
+        working-directory: /tmp/upd
+        run: |
+          git diff --exit-code -- pom.xml src .trivyignore
+          grep -q '3\.5\.16' pom.xml
+          grep -q '^FROM gcr.io/distroless/java[0-9]*-debian13:nonroot AS runtime$' Dockerfile
+      - name: quality and tests on the old build files
+        working-directory: /tmp/upd
+        run: |
+          python3 "$GITHUB_WORKSPACE/scripts/template-lint.py" service-java .
+          sh -c "$(jq -r '.shell.scripts["test"]' devbox.json)"
+      - name: Log in to Docker Hub (anonymous pulls are rate-limited, #1045)
+        if: env.DOCKERHUB_USERNAME != ''   # forks and a repo without the secrets build anonymously
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: image builds and starts on the new base (non-root, read-only root filesystem)
+        working-directory: /tmp/upd
+        run: |
+          docker build -t smoke:java .
+          if docker run --rm --entrypoint sh smoke:java -c true 2>/dev/null; then echo "the image has a shell"; exit 1; fi
+          docker run -d --name smoke --user 65532:65532 --read-only --tmpfs /tmp -p 8080:8080 -e OTEL_SDK_DISABLED=true smoke:java
+          for probe in health/readiness health/liveness; do
+            up=false
+            for _ in $(seq 1 20); do curl -sf "localhost:8080/actuator/$probe" && { up=true; break; }; sleep 3; done
+            $up || { docker logs smoke; exit 1; }
+          done
+          SMOKE_BASE_URL=http://localhost:8080 bash scripts/smoke.sh | tee /tmp/smoke.out
+          grep -qx "smoke: 1 passed, 0 failed, 0 skipped" /tmp/smoke.out
+
+  site:
+    name: documentation site builds
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install dependencies (no install scripts)
+        working-directory: site
+        run: npm ci --ignore-scripts
+      - name: Unit tests of the docs sync
+        working-directory: site
+        run: npm test
+      - name: Build the site (fails on a broken internal link)
+        working-directory: site
+        run: npm run build
+      - name: Reference pages carry no spec number
+        run: uv run --with-requirements requirements-test.txt python scripts/check-docs.py --generated
+      - name: Check the built site (no third-party request, copy buttons, titles)
+        working-directory: site
+        run: npm run check-dist
+
+  dco:
+    name: DCO sign-off
+    if: ${{ github.event_name == 'pull_request' && !contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: every commit of the pull request is signed off
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/check-dco.py
+
+  spec-required:
+    name: spec-required (platform changes start with a spec)
+    if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read   # closingIssuesReferences: the issues GitHub says this PR closes (#283)
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: a PR that closes an issue and changes the platform has a spec, or the no-spec label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: python3 scripts/check-spec-required.py
+
+  pr-title:
+    name: pr-title (conventional commits)
+    runs-on: ubuntu-latest
+    # Dependabot's grouped titles ("bump the all group across 1 directory with N updates") exceed the subject limit
+    if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: python3 scripts/check-pr-title.py
+
+  # The single status required by branch protection. Jobs skipped by `changes` count as passed; a failed or cancelled job fails it.
+  # In a meta run (edited/labeled/unlabeled) it also waits for the full run of the head commit and fails when one of
+  # that run's jobs failed, so it never turns green over a red or unfinished build (#1469).
+  ci-success:
+    name: ci-success
+    if: always()
+    permissions:
+      contents: read
+      actions: read   # the full run of the head commit and its jobs
+    needs: [changes, validate-manifests, validate-shapes, release-check, platform-tests, platform-tests-cover, smoke-test-templates, smoke-test-gitops-app, smoke-test-cluster-gitops, smoke-test-web-nextjs, smoke-test-service-go, smoke-test-service-typescript, smoke-test-library-typescript, smoke-test-service-dotnet, smoke-test-library-dotnet, smoke-test-service-java, smoke-test-library-java, smoke-test-service-java-update, site, dco, spec-required, pr-title]
+    runs-on: ubuntu-latest
+    steps:
+      - name: every needed job passed or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.value.result)\t\(.key)"'
+          if echo "$NEEDS" | jq -e 'to_entries | map(.value.result) | any(. == "failure" or . == "cancelled")' >/dev/null; then
+            echo "ERROR: a required job failed or was cancelled" >&2
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
+        with:
+          sparse-checkout: scripts/ci-meta-success.py
+          sparse-checkout-cone-mode: false
+      - name: the full run of this commit passed (a title or label change ran only the checks that read them)
+        if: ${{ contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
+        timeout-minutes: 150
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MARKER_JOB: detect what changed
+          OWN_JOBS: spec-required,pr-title,ci-success
+        run: python3 scripts/ci-meta-success.py

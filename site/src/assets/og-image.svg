@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <!-- source of public/og-image.png (the social preview); render: node scripts/og-image.mjs -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f0d24"/><stop offset="1" stop-color="#1b1446"/>
+    </linearGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f46e5"/><stop offset=".6" stop-color="#7c3aed"/><stop offset="1" stop-color="#0891b2"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect x="0" y="606" width="1200" height="24" fill="url(#g)"/>
+  <g transform="translate(96 96)">
+    <rect width="112" height="112" rx="28" fill="url(#g)"/>
+    <path d="M35 77V35l42 42V35" fill="none" stroke="#fff" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="236" y="172" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="64" font-weight="700" fill="#ffffff">sdlc-foundry</text>
+  <text x="96" y="330" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="50" font-weight="700" fill="#ffffff">From a new repo to Kubernetes</text>
+  <text x="96" y="398" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="50" font-weight="700" fill="#ffffff">via GitOps, driven by Claude Code agents</text>
+  <text x="96" y="486" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="30" fill="#c4c1f0">Specs, plans, builds and releases · secrets, Postgres, OpenTelemetry</text>
+  <text x="96" y="530" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="30" fill="#c4c1f0">and Kyverno guard rails as one declaration each · open source</text>
+</svg>

@@ -1,0 +1,50 @@
+---
+title: "From a new repo to Kubernetes via GitOps"
+description: "An agentic SDLC platform: Claude Code agents build the feature, and it runs on Kubernetes through GitOps. Secrets, Postgres, OpenTelemetry and Kyverno guard rails are one declaration each."
+template: splash
+hero:
+  title: From a new repo to Kubernetes, declared once.
+  tagline: Agents build the feature, and it runs on Kubernetes through GitOps. Claude Code agents, slash commands and templates scaffold your services, render every manifest from one file and promote releases through reviewed pull requests.
+  image:
+    html: |
+      <div class="hero-term" role="img" aria-label="Three commands in Claude Code: /system:new creates the repositories, /component:spec writes the spec with your answers, /component:ship takes it to dev.">
+        <div class="hero-term-bar"><i></i><i></i><i></i><span>claude · taskboard</span></div>
+        <pre><span class="hp">›</span> /system:new taskboard.yaml
+      <span class="hok">✓</span> <span class="hd">gitops repo · taskboard-api · system PR</span>
+      <span class="hp">›</span> /component:spec "tasks with due dates"
+      <span class="hok">✓</span> <span class="hd">3 questions answered · spec 001 approved</span>
+      <span class="hp">›</span> /component:ship 001
+      <span class="hd">  plan → red tests → code → review</span>
+      <span class="hok">✓</span> <span class="hd">merged on green CI · </span><span class="hhi">running in dev</span></pre>
+      </div>
+  actions:
+    - text: "Quickstart"
+      link: /sdlc-foundry/get-started/
+      icon: right-arrow
+    - text: "See a full run"
+      link: /sdlc-foundry/proof/
+      variant: secondary
+    - text: "Is it for you?"
+      link: /sdlc-foundry/fit/
+      variant: minimal
+---
+
+import Measure from '../../components/Measure.astro';
+
+## What you get
+
+One slash command creates a repository that already builds, scans and publishes images. Adding Postgres, secrets or observability is one declaration in one file, and promotion is a pull request you can review. You decide at three points: route an issue, approve its [spec](/sdlc-foundry/reference/glossary/#spec), promote to prod. Everything between runs on its own.
+
+## Measured, not promised
+
+The recorded run goes from an empty folder to an [API](/sdlc-foundry/reference/glossary/#api), Postgres and a web UI in prod, with backups and a restore drill. It takes <Measure k="latest.minutes"/> minutes, needs about <Measure k="latest.personMinutes"/> minutes of a person and costs <Measure k="latest.costUsd"/> in tokens at API list prices. Tokens per run changed by <Measure k="change.tokensPercent"/> since the first unattended run. [Every journey, and how it is measured](/sdlc-foundry/proof/).
+
+## What makes it different
+
+- **An approved spec ends as a feature running in dev, unattended.** Plan, failing tests, code, review, merge on green CI and deploy; your one decision is the spec.
+- **Acceptance tests are written first and locked.** Agents cannot weaken them to get a green build.
+- **Every step that can be code is tested code.** Gates, merges and promotions are a CLI with more than <Measure k="tests.atLeast"/> tests; agents only judge.
+
+[How we compared, and where others are ahead](/sdlc-foundry/compare/)
+
+**You need** a Claude Code account, a GitHub account or organisation, and [Devbox](https://www.jetify.com/devbox) on the machine that runs the commands. A local [cluster](/sdlc-foundry/reference/glossary/#cluster) is enough to try it. The [quickstart](/sdlc-foundry/get-started/) lists the rest.

@@ -1,0 +1,140 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+**{{ project_name }}** — {{ description }}
+
+Owned by {{ owner_team }}. A Java {{ java_version }} (LTS) library built with Maven, published as the artifact `{{ group_id }}:{{ project_name }}` (jar, sources jar and javadoc jar) to GitHub Packages. Package `{{ package_name }}`. No Spring Boot, no server, no container image, no deployment.
+
+## Development Environment
+
+This project uses [devbox](https://www.jetify.com/devbox) to manage the dev environment (JDK {{ java_version }} + Maven).
+
+```bash
+devbox shell        # enter the dev environment
+devbox run test     # mvn verify (JUnit 5 + JaCoCo 80% line gate)
+devbox run quality  # spotless + checkstyle + compile gate
+```
+
+Canonical `devbox run` scripts (configured in `devbox.json`):
+
+| Script | Purpose |
+|---|---|
+| `build` | `mvn package` without tests: `target/{{ project_name }}-<version>.jar` with its sources and javadoc jars (a javadoc error fails the build) |
+| `test` | `mvn verify` — JUnit 5 tests, JaCoCo report and 80% line-coverage check |
+| `test-fast` | `mvn test` |
+| `lint` | `mvn spotless:check checkstyle:check` (google-java-format + `config/checkstyle.xml`) |
+| `lint-fix` | `mvn spotless:apply` |
+| `typecheck` | `mvn -DskipTests compile test-compile` |
+| `quality` | `lint` then `typecheck` — the gate CI runs |
+| `audit` | With `NVD_API_KEY` set: OWASP Dependency-Check (fails at CVSS ≥ 7). Without it: `trivy fs` for HIGH/CRITICAL on the git-tracked `pom.xml` files only (accepted risks go in `.trivyignore`, each with a reason) |
+| `secrets-scan` | detect-secrets against `.secrets.baseline.json` |
+| `security` | `audit` + `secrets-scan` |
+| `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags, stage it (`git add`) and print the new or moved entries to audit (never run `detect-secrets scan` by hand) |
+| `publish` | `publish vX.Y.Z [--dry-run]`: build with the tag's version and deploy (see Releasing the package) |
+| `ci` | `quality` + `test` + `security`: the gates CI runs, then `ci-extra` when your repo defines it; run it before every push |
+
+**Rule for every agent (human, CI, and AI): never call `mvn`, `java`, `javac`, `detect-secrets`, or `trivy` directly. Always go through `devbox run <script>`. For one-off Maven goals use `devbox run -- mvn -B <goal>`; add a recipe if it is used repeatedly.**
+
+## Claude Code agents
+
+**Install the plugins once.** `.claude/settings.json` only enables them: a plugin installed at project scope for another directory does not count here, and without them `cplat` is not on the PATH and the slash commands are missing. Install them once at user scope (it leaves `.claude/settings.json` as it is; first `claude plugin marketplace add ika100/sdlc-foundry` when `claude plugin marketplace list` lacks it), then start a new Claude Code session; `cplat component ready` confirms them:
+
+```bash
+for p in component api instance issue platform svc-java svc shared; do claude plugin install "$p@sdlc-foundry"; done
+```
+
+Agents and slash commands come from the [`ika100/sdlc-foundry`](https://github.com/ika100/sdlc-foundry) marketplace, enabled in `.claude/settings.json`:
+
+- `svc-java@sdlc-foundry` — Java coder, tester, release agents (shared with the Spring Boot service shape)
+- `svc@sdlc-foundry` — product-manager, architect and the other pipeline agents
+- `component@sdlc-foundry` — the commands: `/component:spec`, `plan`, `build`, `ship`, `fix`, `check`, `release`
+- `instance@sdlc-foundry`, `api@sdlc-foundry`, `issue@sdlc-foundry`, `platform@sdlc-foundry` — `/api:list`, `/issue:report`, `/platform:update`
+- `shared@sdlc-foundry` — quality and security agents, the `cplat` launcher
+
+### Common workflows
+
+| Task | Command |
+|---|---|
+| Write a feature spec (first step) | `/component:spec <description>` |
+| Plan the approved spec | `/component:plan <NNN>` |
+| Build it: tests first, verified | `/component:build <NNN>` |
+| All of it unattended: build, PR, merge on green CI | `/component:ship <NNN>` (headless: `cplat headless "/component:ship <NNN>"`) |
+| Where specs stand | `/component:spec --all` |
+| Small change | `/component:fix <description>` |
+| Read-only quality + security audit | `/component:check` |
+| Release (tag; the tag's CI run publishes the jar) | `/component:release` |
+
+### Spec first
+
+A feature starts with a spec, not code ([ADR-026](https://github.com/ika100/sdlc-foundry/blob/main/docs/adr/026-feature-specs.md)): `/component:spec <description>` writes `docs/specs/<NNN>-<slug>/spec.md` with acceptance criteria `AC-<NNN>.<n>` and asks you its open questions; approve it (`/component:spec approve <NNN>`), plan it (`/component:plan <NNN>`), then build it (`/component:build <NNN>`): acceptance tests are written from the criteria first and fail, the code makes them pass, a reviewer checks the result against the spec, and the PR lists every criterion. Tests that name a criterion are the spec in code: never weaken them; change the spec instead (`/component:spec --amend <NNN> <change>`). `/component:spec --all` shows where each spec stands; `devbox run spec-check` validates every spec and traces built ones to their tests (also the warn-only `specs` CI workflow). Small changes and bug fixes (`/component:fix`) need no spec, but stop when they would change a criterion.
+
+## Feature Branch Workflow
+
+Branch prefixes: `feature/`, `fix/`, `chore/`, `docs/`, `refactor/`, `release/`. Slugs: lowercase, hyphens, ≤40 chars. Main is protected; all changes via PR. Required CI checks: `quality`, `test`, `security`, `pr-title`. PR titles follow Conventional Commits (`type(scope): description ≤72 chars`).
+
+## Where your additions go
+
+Updates (`/platform:update`) overwrite the skeleton files below. Put your own work next to them, where an update keeps it:
+
+| Updates overwrite | Your additions go in |
+|---|---|
+| the template's recipes in `devbox.json` (including `ci`) | gates: the `ci-extra` recipe (`devbox run ci` and the `ci-extra` CI check run it); other tools: recipes of your own in `devbox.json` (kept) |
+| `.github/workflows/ci.yml` | a workflow file of your own in `.github/workflows/` |
+| `.claude/settings.json` | your own permission entries (allow, ask, deny) in it; they are kept |
+| `CLAUDE.md` | `docs/project-notes.md` (guidance, deliberate deviations from the skeleton) |
+| other skeleton files (`scripts/publish.sh`, `scripts/deps.sh` ...) | nowhere: propose the change to the platform (`/issue:report`) |
+
+CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` names a runner label. Set it when jobs stay queued without starting (a GitHub Enterprise host whose organization provides its own runners) or for self-hosted runners: `gh variable set CI_RUNNER --body <label>`; `cplat platform doctor` reminds you on such a host ([self-hosted runners](https://github.com/ika100/sdlc-foundry/blob/main/docs/self-hosted-runners.md)).
+
+## Conventions
+
+- **Public API.** Public types in `{{ package_name }}` (source under `src/main/java/{{ package_path }}/`) are the library's API: each is documented with Javadoc and tested. Put internals in a sub-package such as `{{ package_name }}.internal` and keep them package-private where you can; anything there may change in any release.
+- **Modern Java.** Java {{ java_version }} features where they simplify (records, sealed types, pattern matching, `switch` expressions); immutable value types; no static mutable state; no framework dependency in the API.
+- **Formatting:** google-java-format via Spotless — run `devbox run lint-fix`, never hand-format. Checkstyle enforces unused/star imports, naming, and Javadoc on public types and non-trivial public methods.
+- **Versions follow semver** through Conventional Commits: `feat:` a minor release, `fix:` a patch, `feat!:` or `BREAKING CHANGE:` a major one. A removed or changed public method is a major release.
+- **Dependencies.** Keep runtime dependencies few: every one becomes a dependency of each consumer. Test tools get `<scope>test</scope>`. Add one by inserting a `<dependency>` block; change plugin versions or the Java release only when asked.
+- **Tests:** JUnit 5 in `src/test/java`, calling the public API the way a consumer would; JaCoCo gate 80% lines.
+- **Docs:** feature specs in `docs/specs/` (index in `docs/backlog.md`), ADRs in `docs/adr/`.
+
+## Releasing the package
+
+`/component:release` tags `main`'s head `vX.Y.Z`. The tag's CI run checks that main's ci run on that commit passed every gate (`main-ci`), then its `publish` job runs `devbox run publish vX.Y.Z` ([ADR-125](https://github.com/ika100/sdlc-foundry/blob/main/docs/adr/125-library-releases-publish-to-github-on-the-tag.md)): it fails before building anything when the commit built is not the tagged one (or has changes), sets the tag's version for the build only, and deploys `{{ group_id }}:{{ project_name }}:X.Y.Z` (jar, sources jar, javadoc jar, POM) {% if maven_registry %}to GitHub Packages (`{{ maven_registry }}`, the Maven registry of the host the repo lives on) with the job's `GITHUB_TOKEN` (`packages: write`){% else %}as assets of the tag's GitHub release (`{{ github_host }}` has no GitHub Packages Maven registry) with the job's `GITHUB_TOKEN` (`contents: write`){% endif %}. The tag is the version: `pom.xml` keeps `0.0.0-SNAPSHOT` and the release writes no version file. A rerun of the same tag deploys nothing, because the registry already has that version. `devbox run publish vX.Y.Z --dry-run` builds and checks locally without any registry call.
+
+The GitHub Packages publish needs github.com or GitHub Enterprise Server with the Maven registry. The registry follows the host (copier answers `github_host` and `maven_registry`): `maven.pkg.github.com` on github.com, `<host>/_registry/maven` on GitHub Enterprise Server (with subdomain isolation `maven.<host>`: set it with `/platform:update --data maven_registry=https://maven.<host>/<owner>/<repo>` and in `pom.xml`'s `distributionManagement`). GitHub Enterprise Cloud with data residency (`*.ghe.com`) has no Maven registry: there `devbox run publish` builds the same jars and attaches them and the POM to the tag's GitHub release (the job's `contents: write`), and consumers download them from the release. `scripts/publish.sh` refuses any other registry, and in CI a registry of another host than the repo's. When a deploy fails it prints the registry's HTTP status, a probe of the registry with its response and a hint: a 401 is a token the registry does not accept (expired, or of another host), a 403 a missing `packages: write`, a 400 or 404 on GitHub Enterprise Server a Maven registry that is off or at the other address.
+
+{% if not maven_registry %}On {{ github_host }} a consumer takes the jar from the release: `gh release download vX.Y.Z -R {{ github_org }}/{{ project_name }} -p '*.jar' -p '*.pom'`, then `devbox run -- mvn -B install:install-file -Dfile={{ project_name }}-X.Y.Z.jar -DpomFile={{ project_name }}-X.Y.Z.pom` (or uploads them to a Maven repository it already uses, and lists that below). {% endif %}Another repo depends on a released version like this:
+
+1. The repository in its `pom.xml`:
+
+   ```xml
+   <repositories>
+     <repository>
+       <id>github</id>
+       <url>{{ maven_registry or 'https://<your Maven repository>' }}</url>
+     </repository>
+   </repositories>
+   ```
+
+2. A token that can read packages, even for a public package, as the `<server>` of the same id. A platform-generated Java repo (`service-java`, `library-java`) already has it: `.mvn/settings.xml` (server `github`, password `${env.PACKAGES_READ_TOKEN}`), which `.mvn/maven.config` hands every Maven run; its CI sets `PACKAGES_READ_TOKEN` from the repository secret of that name in every Maven job and passes it to the image build as a BuildKit secret. Another repo adds the same server to its Maven settings. The token:
+
+   - **CI:** the consumer's repository secret `PACKAGES_READ_TOKEN`, a classic token with `read:packages` of an account that can read this repo: `gh secret set PACKAGES_READ_TOKEN -R <owner>/<consumer>`. GitHub's Maven registry has only repository-scoped permissions: there is no "Manage Actions access" for a Maven package, and another repo's `GITHUB_TOKEN` can never read it.
+   - **Locally:** `export PACKAGES_READ_TOKEN=$(gh auth token)` after `gh auth refresh -s read:packages`; `devbox run image-build` passes it to the image build. <!-- pragma: allowlist secret -->
+3. The dependency:
+
+   ```xml
+   <dependency>
+     <groupId>{{ group_id }}</groupId>
+     <artifactId>{{ project_name }}</artifactId>
+     <version>X.Y.Z</version>
+   </dependency>
+   ```
+
+## Project notes
+
+Project-specific guidance for Claude Code, and every deliberate deviation from the skeleton, goes in `docs/project-notes.md` (create it when needed). Plans and agents write that file, never `.claude/project-notes.md`: Claude Code protects files under `.claude/`, so an unattended run cannot write them. Both files are loaded below; updates change neither.
+
+@.claude/project-notes.md
+@docs/project-notes.md

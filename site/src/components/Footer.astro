@@ -1,0 +1,61 @@
+---
+import fs from 'node:fs';
+import path from 'node:path';
+import Default from '@astrojs/starlight/components/Footer.astro';
+import { latestRelease } from '../../scripts/lib.mjs';
+
+// the site is published from main, so it can be ahead of the version a reader has installed (the build runs in site/)
+const release = latestRelease(fs.readFileSync(path.resolve(process.cwd(), '..', 'docs', 'CHANGELOG.md'), 'utf8'));
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<Default {...Astro.props}><slot /></Default>
+{release && (
+  <p class="docs-version">
+    These docs describe the <code>main</code> branch. The latest release is <a href={`${base}/reference/changelog/`}>{release}</a>, so a page can describe a change that is not released yet.
+  </p>
+)}
+<p class="legal-links">
+  <a href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/legal/imprint/`}>Impressum / Legal notice</a> ·
+  <a href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/legal/privacy/`}>Datenschutz / Privacy</a>
+</p>
+
+<style>
+  .docs-version { margin-top: 1.5rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+  .docs-version a { color: inherit; }
+  .legal-links { margin-top: 1.5rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+  .legal-links a { color: inherit; }
+</style>
+
+<script>
+  // Diagrams: ```mermaid code blocks (rendered by Starlight as <pre data-language="mermaid">) are drawn here. mermaid is
+  // bundled with the site (no CDN) and only loaded on pages that contain a diagram.
+  const blocks = Array.from(document.querySelectorAll<HTMLElement>('.expressive-code:has(pre[data-language="mermaid"])'));
+  if (blocks.length > 0) {
+    const diagrams = blocks.map((block) => {
+      const source = Array.from(block.querySelectorAll('pre .ec-line')).map((line) => line.textContent ?? '').join('\n');
+      const holder = document.createElement('div');
+      holder.className = 'mermaid-diagram';
+      holder.setAttribute('role', 'img');
+      holder.setAttribute('aria-label', 'Diagram');
+      block.replaceWith(holder);
+      return { holder, source };
+    });
+    const { default: mermaid } = await import('mermaid');
+    const draw = async () => {
+      const dark = document.documentElement.dataset.theme !== 'light';
+      mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'neutral', securityLevel: 'strict', fontFamily: 'inherit' });
+      for (const [i, { holder, source }] of diagrams.entries()) {
+        try {
+          const { svg } = await mermaid.render(`mmd-${i}-${Date.now()}`, source);
+          holder.innerHTML = svg;
+        } catch (error) {
+          holder.textContent = source;
+          console.warn('mermaid: could not render a diagram', error);
+        }
+      }
+    };
+    await draw();
+    new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+</script>

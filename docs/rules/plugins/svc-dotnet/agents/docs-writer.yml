@@ -1,0 +1,17 @@
+rules:
+  - id: R1
+    text: "Write only inside the ` ` and ` ` blocks of `README.md` and in the whole of `docs/api.md`, because cplat's check refuses any other change and the text outside the blocks belongs to the project."
+    class: practice
+    source: spec 261
+  - id: R2
+    text: "End every entry with ` ` naming only active criteria, because cplat reads the comments to find which criteria the docs name."
+    class: practice
+    source: spec 261
+  - id: R3
+    text: "Link `openapi.json` from `docs/api.md` when the brief names it, and never write `docs/openapi.json`, because cplat exports it and refuses an agent's write."
+    class: practice
+    source: spec 261
+  - id: R4
+    text: "Never commit, because cplat commits the docs after its check passes."
+    class: practice
+    source: spec 261

@@ -1,0 +1,33 @@
+# Monthly, grouped dependency PRs (security updates still arrive immediately and separately): the language ecosystem, the platform's
+# own test tools (requirements-test.txt, spec 127), the
+# GitHub Actions used by CI (pinned by commit SHA; Dependabot updates the SHA and the version comment).
+# Dependabot cannot read the templates' Jinja Dockerfiles, so their base images are checked by the template image scan
+# (.github/workflows/template-image-scan.yml, spec 189).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    # the platform and every template in one grouped PR (spec 055). Dependabot reads workflows only under
+    # /.github/workflows, so its PR bumps the platform's pins alone; the pin check then fails, and
+    # `uv run scripts/pin-actions.py` on the PR branch moves the templates to the same pins.
+    directories: ["/", "/templates/service-python", "/templates/library-python", "/templates/web-nextjs",
+                  "/templates/service-java", "/templates/library-java", "/templates/service-go", "/templates/service-typescript", "/templates/library-typescript", "/templates/service-dotnet", "/templates/library-dotnet", "/templates/system",
+                  "/templates/cluster-gitops"]
+    schedule: {interval: monthly}
+    groups:
+      all:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: "/site"
+    schedule: {interval: monthly}
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+  - package-ecosystem: pip
+    # the cplat suite's test tools, exact pins compiled from requirements-test.in (spec 127); the PR's CI proves the set
+    directory: "/"
+    schedule: {interval: monthly}
+    groups:
+      test-tools:
+        patterns: ["*"]

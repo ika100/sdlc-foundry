@@ -1,0 +1,13 @@
+.git/
+.github/
+.devbox/
+target/
+docs/
+.idea/
+.copier-answers.yml
+.secrets.baseline.json
+.gitignore
+.dockerignore
+CLAUDE.md
+CHANGELOG.md
+.claude/

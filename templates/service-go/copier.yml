@@ -1,0 +1,98 @@
+# Copier template: service-go
+# Go HTTP service: chi router, log/slog JSON logging, golangci-lint, distroless static image (ADR-010),
+# canonical devbox recipes, Docker, agentic setup.
+#
+# Usage:
+#   copier copy <platform-checkout>/templates/service-go ./<project> --data project_name=<name>
+
+_min_copier_version: "9.0.0"
+
+# Only *.jinja files are rendered: GitHub Actions (${{ }}) shares Jinja's delimiters.
+_templates_suffix: .jinja
+
+_answers_file: .copier-answers.yml
+
+# Project-owned once generated: /shared:update-service must not overwrite these.
+_skip_if_exists:
+  - .secrets.baseline.json    # repo-owned once created: it records the repo's own false positives (seeded when missing)
+  - .claude/project-notes.md   # repo-owned notes, loaded by CLAUDE.md (spec 086)
+  - README.md                # project-owned after creation (spec 060)
+  - .trivyignore.yaml         # repo-owned: the reviewed, accepted vulnerabilities of the image scans (spec 232)
+  - .github/ISSUE_TEMPLATE/**
+  - go.mod
+  - go.sum
+  - cmd/**
+  - internal/**
+  - docs/adr/**
+  - docs/backlog.md
+  - docs/plan/**
+  - docs/specs/**
+  - docs/env-vars.md
+
+_exclude:
+  - "copier.yml"
+  - ".git"
+  - "{% if not needs_observability %}internal/server/metrics.go{% endif %}"
+  - "{% if not needs_observability %}internal/server/tracelog.go{% endif %}"
+  - "{% if not needs_observability %}internal/server/tracelog_test.go{% endif %}"
+
+_tasks:
+  - "git init -q -b main"
+  - "devbox install"
+  - "devbox run -- go mod tidy"
+  - "git add -A && git -c user.email=bootstrap@ika100 -c user.name=bootstrap commit -q -m 'chore: bootstrap from service-go template'"
+  - "echo 'Bootstrap complete. Repo committed at HEAD. Run: cd {{ project_name }} && devbox run quality'"
+
+project_name:
+  type: str
+  help: "Project name (kebab-case, e.g. 'payments-api'). Used in directory, binary, Docker tag labels."
+  validator: >-
+    {%- if not (project_name | regex_search('^[a-z][a-z0-9-]{1,39}$')) -%}
+    project_name must match ^[a-z][a-z0-9-]{1,39}$
+    {%- endif -%}
+
+description:
+  type: str
+  help: "One-line description of the service."
+  default: "A Go service"
+
+github_org:
+  type: str
+  help: "GitHub organization or user that will own the repo."
+  default: "ika100"
+
+module_name:
+  type: str
+  help: "Go module path."
+  default: "github.com/{{ github_org }}/{{ project_name }}"
+
+owner_team:
+  type: str
+  help: "Owning team or individual (used in CODEOWNERS)."
+  default: "@{{ github_org }}"
+
+
+go_version:
+  type: str
+  help: "Go toolchain version (major.minor). Pinned in go.mod, devbox.json and the Dockerfile; bumped via /shared:update-service."
+  default: "1.26"
+
+port:
+  type: int
+  help: "HTTP port the service listens on."
+  default: 8080
+
+needs_observability:
+  type: bool
+  help: "Include /metrics (Prometheus client_golang) with request counters/latency?"
+  default: true
+
+docker_registry:
+  type: str
+  help: "Container registry namespace."
+  default: "ghcr.io/{{ github_org }}"
+
+platform_marketplace_ref:
+  type: str
+  help: "Git ref of ika100/sdlc-foundry to pin the plugin marketplace to (branch, tag, or commit)."
+  default: "main"

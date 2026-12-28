@@ -1,0 +1,112 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+**{{ project_name }}** — {{ description }}
+
+Owned by {{ owner_team }}. Go {{ go_version }}, module `{{ module_name }}`. Container image: `{{ docker_registry }}/{{ project_name }}`.
+
+## Development Environment
+
+This project uses [devbox](https://www.jetify.com/devbox) to manage the dev environment (`devbox shell`).
+
+Canonical `devbox run` scripts (configured in `devbox.json`):
+
+| Script | Purpose |
+|---|---|
+| `dev` | `go run ./cmd/{{ project_name }}` |
+| `test` | `go test -race -cover ./...` |
+| `test-fast` | `go test ./...` |
+| `lint` | `golangci-lint run` (vet, staticcheck, gosec, errcheck, gocritic, revive, …; see `.golangci.yml`) |
+| `lint-fix` | `gofmt -w . && goimports -w . && golangci-lint run --fix` |
+| `typecheck` | `go build ./...` |
+| `quality` | `lint` then `typecheck` — the gate CI runs |
+| `audit` | `govulncheck ./...` |
+| `secrets-scan` | detect-secrets against `.secrets.baseline.json` |
+| `security` | `audit` + `secrets-scan` |
+| `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags, stage it (`git add`) and print the new or moved entries to audit (never run `detect-secrets scan` by hand) |
+| `ci` | `quality` + `test` + `security`: the gates CI runs, then `ci-extra` when your repo defines it; run it before every push |
+| `image-build` | Build local image `{{ project_name }}:scan` |
+| `image-scan` | trivy against `{{ project_name }}:scan`; CI reads the accepted findings in `.trivyignore.yaml` (reason, expiry at most 30 days ahead) |
+
+**Rule for every agent (human, CI, and AI): never call `go`, `gofmt`, `goimports`, `golangci-lint`, `govulncheck`, `detect-secrets`, or `trivy` directly. Always go through `devbox run <script>`. Adding a dependency: `devbox run -- go get <module>` then `devbox run -- go mod tidy`.**
+
+## Claude Code agents
+
+**Install the plugins once.** `.claude/settings.json` only enables them: a plugin installed at project scope for another directory does not count here, and without them `cplat` is not on the PATH and the slash commands are missing. Install them once at user scope (it leaves `.claude/settings.json` as it is; first `claude plugin marketplace add ika100/sdlc-foundry` when `claude plugin marketplace list` lacks it), then start a new Claude Code session; `cplat component ready` confirms them:
+
+```bash
+for p in component api instance issue platform svc-go svc shared; do claude plugin install "$p@sdlc-foundry"; done
+```
+
+Agents and slash commands come from the [`ika100/sdlc-foundry`](https://github.com/ika100/sdlc-foundry) marketplace, enabled in `.claude/settings.json`; each command's description says what it does. Read the platform's `docs/AGENTS.md` for the full orchestration model.
+
+### Spec first
+
+A feature starts with a spec, not code ([ADR-026](https://github.com/ika100/sdlc-foundry/blob/main/docs/adr/026-feature-specs.md)): `/component:spec <description>` writes `docs/specs/<NNN>-<slug>/spec.md` with acceptance criteria `AC-<NNN>.<n>` and asks you its open questions; approve it (`/component:spec approve <NNN>`), plan it (`/component:plan <NNN>`), then build it (`/component:build <NNN>`): acceptance tests are written from the criteria first and fail, the code makes them pass, a reviewer checks the result against the spec, and the PR lists every criterion. Tests that name a criterion are the spec in code: never weaken them; change the spec instead (`/component:spec --amend <NNN> <change>`). `/component:spec --all` shows where each spec stands; `devbox run spec-check` validates every spec and traces built ones to their tests (also the warn-only `specs` CI workflow). Small changes and bug fixes (`/component:fix`) need no spec, but stop when they would change a criterion.
+
+## Feature Branch Workflow
+
+Branch prefixes: `feature/`, `fix/`, `chore/`, `docs/`, `refactor/`, `release/`. Slugs: lowercase, hyphens, ≤40 chars. Main is protected; all changes via PR. Required CI checks: `quality`, `test`, `security`, `pr-title`, `docker`. PR titles follow Conventional Commits (`type(scope): description ≤72 chars`).
+
+## Module layout and conventions
+
+- **User docs:** the build's docs step rewrites only the text between `<!-- docs:* -->` markers in `README.md` and the file `docs/api.md`; put your own text outside the markers. `docs: none` in `.platform-settings.yml` turns the step off.
+
+```
+cmd/{{ project_name }}/main.go   entrypoint: config, slog JSON logger, graceful shutdown; `Version` set via ldflags
+internal/config/                 environment-based configuration
+internal/server/                 chi router, handlers, middleware{% if needs_observability %} (metrics.go: Prometheus){% endif %}
+```
+
+- **Router:** `github.com/go-chi/chi/v5`; handlers are plain `http.Handler`/`http.HandlerFunc`, middleware is `func(http.Handler) http.Handler`. No bespoke context types.
+- **Logging:** stdlib `log/slog` (`slog.JSONHandler`); pass `*slog.Logger` explicitly, structured key/values, never log secrets.
+- **Config:** environment variables only (see `docs/env-vars.md`).
+- **Probes:** `GET /health` and `GET /ready` must keep responding.
+{%- if needs_observability %}
+- **Metrics:** `GET /metrics` (Prometheus `client_golang`); request counter/latency are recorded by the `instrument` middleware, labelled by chi route pattern.
+{%- endif %}
+- **Errors:** wrap with `fmt.Errorf("…: %w", err)`; no panics for control flow.
+- **Tests:** stdlib `testing` next to the code (`*_test.go`), table-driven where it helps; `httptest` for handlers. `testify` only if requested.
+- **Version:** never hardcode; it comes from the git tag via `-ldflags "-X main.Version=…"` (ADR-012).
+- **Docs:** feature specs in `docs/specs/` (index in `docs/backlog.md`), ADRs in `docs/adr/`.
+
+## Smoke tests
+
+`devbox run smoke` runs the smoke tests against a deployed instance (`SMOKE_BASE_URL`); the platform runs it after every deploy to dev and staging and on `/instance:verify <env>`. It also sets `SMOKE_ENV` (`dev`, `staging`, `prod`) and, outside dev, `SMOKE_READ_ONLY=1`: then tests named `TestSmokeWrites<Name>` are not run, so staging and prod never get smoke data.
+
+- A smoke test is a top-level `func TestSmoke<Name>(t *testing.T)` that skips without `SMOKE_BASE_URL` (`internal/server/smoke_test.go`).
+- A smoke test reaches the service only through the base URL, creates its own uniquely named data (`smoke-<uuid>`) and never changes or deletes data it did not create.
+- Mark every smoke test that creates, changes or deletes data as writing: name it `TestSmokeWrites<Name>` instead of `TestSmoke<Name>`. It runs only in dev.
+- Keep at least one read-only smoke check (reads, health, lists, a page that loads) for every behaviour you want checked in staging and prod. Outside dev, a run in which no smoke test passed is reported as **not run** (no read-only smoke test), never as passed.
+
+## Docker image pipeline
+
+CI's `docker` job builds the static binary into `gcr.io/distroless/static-debian12:nonroot` (no shell; probes are Kubernetes-side) and pushes on `main` (`latest`, `sha-<short>`) and on `v*.*.*` tags (semver tags; the tag is passed as `VERSION` build arg). Registry: `{{ docker_registry }}/{{ project_name }}`.
+
+## Deployment
+
+This repo ships **only a container image**. Kubernetes manifests, environment wiring (e.g. `API_URL`), replicas, resources and exposure belong to the system's `system` repo (platform ADR-017): register the component with `/component:add {{ project_name }}` in the system's repo (needs the GitHub topic `deployable-service`, set by `/component:new`), then `/instance:promote {{ project_name }} --to <env>`. Change how the service runs by editing its entry under `components:` in that repo's `system.yaml`; change the port, probe paths or user in the Dockerfile/app and update the entry to match.
+
+## Where your additions go
+
+Updates (`/platform:update`) overwrite the skeleton files below. Put your own work next to them, where an update keeps it:
+
+| Updates overwrite | Your additions go in |
+|---|---|
+| the template's recipes in `devbox.json` (including `ci`) | gates: the `ci-extra` recipe (`devbox run ci` and the `ci-extra` CI check run it); other tools: recipes of your own in `devbox.json` (kept) |
+| `.github/workflows/ci.yml` | a workflow file of your own in `.github/workflows/` |
+| `.claude/settings.json` | your own permission entries (allow, ask, deny) in it; they are kept |
+| `CLAUDE.md` | `docs/project-notes.md` (guidance, deliberate deviations from the skeleton) |
+| other skeleton files (Dockerfile, lint config ...) | nowhere: propose the change to the platform (`/issue:report`) |
+
+CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` names a runner label. Set it when jobs stay queued without starting (a GitHub Enterprise host whose organization provides its own runners) or for self-hosted runners: `gh variable set CI_RUNNER --body <label>`; `cplat platform doctor` reminds you on such a host ([self-hosted runners](https://github.com/ika100/sdlc-foundry/blob/main/docs/self-hosted-runners.md)).
+
+## Project notes
+
+Project-specific guidance for Claude Code, and every deliberate deviation from the skeleton, goes in `docs/project-notes.md` (create it when needed). Plans and agents write that file, never `.claude/project-notes.md`: Claude Code protects files under `.claude/`, so an unattended run cannot write them. Both files are loaded below; updates change neither.
+
+@.claude/project-notes.md
+@docs/project-notes.md

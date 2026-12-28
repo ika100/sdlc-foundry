@@ -1,0 +1,61 @@
+rules:
+  - id: R40
+    text: "On `RED:`, `NO RUN:`, `ESCALATED:` or output or an exit code this prompt does not describe (a traceback, an unknown exit code), start exactly one `shared:diagnose` agent with only the command line, its output as printed and the repo path, and open no log and run no command to investigate before it replies, so that this session's context stops growing with each investigation; act on its `verdict:` under these rules (its `fix:` line goes into the brief of the fix round), and a `false alarm` never passes a gate, tag or merge that `cplat` refused, because only the person overrules a refused gate."
+    class: experience
+    source: "#1264"
+  - id: R1
+    text: "never ask for the shape."
+    class: practice
+  - id: R2
+    text: "Subagents report by notification: start independent ones in one message, then wait; never poll or do their work yourself, because both cost turns."
+    class: experience
+    source: "#496, #1150"
+  - id: R3
+    text: "Never ask the user, because the spec's approval was the decision."
+    class: practice
+    source: ADR-028
+  - id: R4
+    text: "never create, reset or switch branches yourself, so that the run stays on its branch."
+    class: practice
+  - id: R5
+    text: "never run `git push` or `gh pr create`, because `cplat component ship pr` runs the whole CI before it pushes."
+    class: hard
+    hard: push-only-through-pr-open
+  - id: R6
+    text: "run every tool other than git, gh and cplat through `devbox run <script>`, never directly, so that versions and flags match CI."
+    class: practice
+  - id: R7
+    text: "Write `.pr-body.md` in the repo root (Write tool, never into `.git/`, because Claude Code refuses edits there)"
+    class: practice
+  - id: R8
+    text: "since deploy escalates by itself and files the `smoke-failure` issue, never call `cplat component ship escalate` for it; report its lines and stop."
+    class: practice
+    source: spec 091
+  - id: R9
+    text: "(always pass the cause, since it decides whether cplat files an issue:"
+    class: practice
+    source: spec 088
+  - id: R10
+    text: "For `decision` always pass each question as `--question '<question> (suggested: <answer>)'`, because the system ship can then answer it while other repos build."
+    class: practice
+    source: "#684"
+  - id: R11
+    text: "An `answer from the system ship:` or `answer from the shipping session:` line printed by `cplat component ship start` is the user's decision for the escalation that stopped the run: always apply it and go on, since the coordinator answered in the user's place."
+    class: practice
+    source: "#684, spec 200"
+  - id: R12
+    text: "An escalation decision that needs work always becomes a plan task before the ship goes on, so that it is done."
+    class: practice
+    source: spec 185
+  - id: R13
+    text: "A `headless: pid` line → read `${CLAUDE_PLUGIN_ROOT}/references/ship-handoff.md` and follow it; only Finish and Escalate here apply, because the headless session does every phase."
+    class: practice
+    source: spec 200
+  - id: R14
+    text: "a stop during a background `cplat` wait of yours is let through, so always stop there: its exit code and output (notification or start lines) decide the next step as the phase says."
+    class: practice
+    source: spec 202
+  - id: R15
+    text: "On `STOPPED:` from `cplat component ship pr|phase|land`, since `cplat` already escalated, print it and `cplat component ship status`, end with `cplat next --json --until dev`, start no `shared:diagnose` and never call `ship escalate`."
+    class: practice
+    source: "spec 254"

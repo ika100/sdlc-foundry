@@ -1,0 +1,341 @@
+# shapes.yml — canonical shape registry for sdlc-foundry (ADR-015).
+#
+# Adding a shape: add an entry here, a template under templates/<template>/, a plugin
+# under plugins/<plugin>/, and a matching sniff rule in scripts/detect-shape.sh.
+# A declared shape (detection.declared, e.g. platform) needs only an entry and a plugin: no template, no sniff rule (ADR-056).
+# `scripts/shapes.py check` (run in CI) keeps this file, the templates, and the PRD §4 table consistent.
+shapes:
+  - id: service-python
+    plugin: svc
+    template: service-python
+    deployable: true
+    docs_writer: true   # spec 261: /component:build runs <plugin>:docs-writer after verification for specs a consumer or user sees
+    test_globs: ["tests/**/*.py"]   # where `cplat spec trace` looks for AC ids (ADR-026)
+    smoke_tag: 'pytest\.mark\.smoke\b'   # regex: a test file naming a (smoke) criterion must match it (spec 091)
+    ci_checks: ["quality (ruff + mypy)", "test (pytest + coverage)", "security (pip-audit + detect-secrets + bandit)", "ci-extra"]   # required on main by new-service (spec 054)
+    validation:   # spec 103: what `cplat validate` selects and which changes always run the full tests and security
+      selector: pytest
+      mandatory:
+        api-contract: ["**/openapi*", "**/api/**", "**/routes*", "**/schemas*"]
+        migrations: ["migrations/**", "**/migrations/**"]
+    library: false
+    detection:
+      copier_src: templates/service-python
+      sniff:
+        - "pyproject.toml + Dockerfile"
+    default_stack:
+      language: python
+      version: "3.12"
+      framework: fastapi
+    runtime:
+      port: 8080
+      probes: {liveness: /health, readiness: /ready}
+      metrics: /metrics   # Prometheus endpoint scraped by the observability addon's collector
+      user: 10001
+      volumes: {tmp: /tmp}
+      env: {LOG_LEVEL: INFO}
+      resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {cpu: 500m, memory: 512Mi}}
+    status: stable
+    adr: null
+
+  - id: library-python
+    plugin: svc
+    template: library-python
+    deployable: false
+    test_globs: ["tests/**/*.py"]   # where `cplat spec trace` looks for AC ids (ADR-026)
+    ci_checks: ["quality (ruff + mypy)", "test (pytest + coverage)", "security (pip-audit + detect-secrets + bandit)", "ci-extra"]   # required on main by new-service (spec 054)
+    validation:   # spec 103: what `cplat validate` selects and which changes always run the full tests and security
+      selector: pytest
+    library: true
+    publish:   # spec 213 / ADR-125: the release tag's `publish` job attaches the wheel and sdist to the GitHub release
+      registry: github-release
+    detection:
+      copier_src: templates/library-python
+      sniff:
+        - "pyproject.toml without Dockerfile"
+    default_stack:
+      language: python
+      version: "3.12"
+    status: stable
+    adr: null
+
+  - id: web-nextjs
+    plugin: web
+    template: web-nextjs
+    deployable: true
+    docs_writer: true   # spec 261
+    test_globs: ["tests/**/*.ts", "tests/**/*.tsx", "e2e/**/*.ts"]   # where `cplat spec trace` looks for AC ids (ADR-026)
+    smoke_tag: '@smoke\b'   # regex: a test file naming a (smoke) criterion must match it (spec 091)
+    smoke_globs: ["e2e/**/*.ts"]   # where trace looks for smoke tests (default: test_globs)
+    ci_checks: ["quality (eslint + tsc)", "test (vitest + coverage)", "security (pnpm audit + detect-secrets)", "ci-extra"]   # required on main by new-service (spec 054)
+    validation:   # spec 103: what `cplat validate` selects and which changes always run the full tests and security
+      selector: vitest
+      mandatory:
+        routes-config: ["app/**/page.*", "app/**/route.*", "pages/**", "next.config.*", "tsconfig*.json", "vite*.config.*"]
+    library: false
+    detection:
+      copier_src: templates/web-nextjs
+      sniff:
+        - "next.config.*"
+        - "package.json contains \"next\""
+    default_stack:
+      language: typescript
+      runtime: node-lts
+      framework: nextjs-app-router
+    ux_designer: true   # spec 219: /component:plan runs <plugin>:ux-designer before the architect for specs that change what a user sees
+    runtime:
+      port: 3000
+      probes: {liveness: /api/health, readiness: /api/ready}
+      metrics: /api/metrics   # Prometheus endpoint scraped by the observability addon's collector
+      user: 1000
+      volumes: {tmp: /tmp, next-cache: /app/.next/cache}
+      env: {NODE_ENV: production}
+      resources: {requests: {cpu: 100m, memory: 192Mi}, limits: {cpu: 1000m, memory: 512Mi}}
+    status: stable
+    adr: [2, 3, 4, 5]
+
+  - id: system
+    plugin: system
+    template: system
+    deployable: false
+    test_globs: ["tests/**/*"]   # where `cplat spec trace` looks for AC ids (ADR-026)
+    ci_checks: ["quality (render-check + kustomize build + kubeconform + labels)", "security (detect-secrets)", "ci-extra"]   # required on main by new-service (spec 054)
+    validation:   # spec 103: what `cplat validate` selects and which changes always run the full tests and security
+      selector: null
+      mandatory:
+        environments: ["environments/**", "apps/**", "base/**"]
+    library: false
+    detection:
+      copier_src: templates/system
+      sniff:
+        - "applications/*/applicationset.yaml"
+    formerly: {ids: [gitops-app], copier_src: [templates/gitops-app]}   # spec 248: read as `system` when found in a repo
+    default_stack:
+      kind: kustomize+argocd
+    status: stable
+    adr: [6, 14]
+
+  - id: cluster-gitops
+    plugin: cluster
+    template: cluster-gitops
+    deployable: false
+    test_globs: ["tests/**/*"]
+    ci_checks: ["quality (render-check + kustomize build + kubeconform)", "check (registered systems)", "security (detect-secrets)", "ci-extra"]
+    validation: {selector: null}
+    library: false
+    detection: {copier_src: templates/cluster-gitops, sniff: ["cluster.yaml + rendered/operators-root.yaml", "cluster.yaml + rendered/*/operators-root.yaml", "cluster.yaml + cluster/operators-root.yaml"]}
+    default_stack: {kind: argocd-app-of-apps}
+    status: stable
+    adr: [60]
+
+  - id: service-java
+    plugin: svc-java
+    template: service-java
+    deployable: true
+    docs_writer: true   # spec 261
+    test_globs: ["src/test/**/*.java"]   # where `cplat spec trace` looks for AC ids (ADR-026)
+    smoke_tag: '@Tag\(\s*"smoke"\s*\)'   # regex: a test file naming a (smoke) criterion must match it (spec 091)
+    ci_checks: ["quality (spotless + checkstyle + compile)", "test (mvn verify + JaCoCo)", "security (OWASP dependency-check + detect-secrets)", "ci-extra"]   # required on main by new-service (spec 054)
+    validation:   # spec 103: what `cplat validate` selects and which changes always run the full tests and security
+      selector: null
+      mandatory:
+        api-contract: ["**/openapi*", "**/api/**", "**/routes*", "**/schemas*"]
+        migrations: ["migrations/**", "**/migrations/**"]
+    library: false
+    detection:
+      copier_src: templates/service-java
+      sniff:
+        - "pom.xml + Dockerfile"
+        - "pom.xml referencing spring-boot"
+        - "build.gradle*"
+    default_stack:
+      language: java
+      version: "21"
+      build_tool: maven
+      framework: spring-boot-3
+    runtime:
+      port: 8080
+      probes: {liveness: /actuator/health/liveness, readiness: /actuator/health/readiness}
+      metrics: /actuator/prometheus   # Prometheus endpoint scraped by the observability addon's collector
+      user: 65532
+      volumes: {tmp: /tmp}
+      env: {LOG_LEVEL: INFO, JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75 -Djava.io.tmpdir=/tmp"}
+      resources: {requests: {cpu: 200m, memory: 384Mi}, limits: {cpu: 1000m, memory: 768Mi}}
+    status: stable
+    adr: [9]
+
+  - id: service-go
+    plugin: svc-go
+    template: service-go
+    deployable: true
+    docs_writer: true   # spec 261
+    test_globs: ["**/*_test.go"]   # where `cplat spec trace` looks for AC ids (ADR-026)
+    smoke_tag: 'func\s+TestSmoke\w*\s*\('   # regex: a test file naming a (smoke) criterion must match it (spec 091)
+    ci_checks: ["quality (golangci-lint + go build)", "test (go test -race -cover)", "security (govulncheck + detect-secrets)", "ci-extra"]   # required on main by new-service (spec 054)
+    validation:   # spec 103: what `cplat validate` selects and which changes always run the full tests and security
+      selector: null
+      mandatory:
+        api-contract: ["**/openapi*", "**/api/**", "**/routes*", "**/schemas*"]
+        migrations: ["migrations/**", "**/migrations/**"]
+    library: false
+    detection:
+      copier_src: templates/service-go
+      sniff:
+        - "go.mod"
+    default_stack:
+      language: go
+      version: "1.22"
+      router: chi
+    runtime:
+      port: 8080
+      probes: {liveness: /health, readiness: /ready}
+      metrics: /metrics   # Prometheus endpoint scraped by the observability addon's collector
+      user: 65532
+      volumes: {}
+      env: {LOG_LEVEL: INFO}
+      resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
+    status: stable
+    adr: [10]
+
+  - id: service-typescript
+    plugin: svc-ts
+    template: service-typescript
+    deployable: true
+    docs_writer: true   # spec 261
+    test_globs: ["tests/**/*.ts"]   # where `cplat spec trace` looks for AC ids (ADR-026)
+    smoke_tag: '@smoke\b'   # regex: a test file naming a (smoke) criterion must match it (spec 091)
+    smoke_globs: ["tests/smoke/**/*.ts"]   # where trace looks for smoke tests (default: test_globs)
+    ci_checks: ["quality (eslint + tsc)", "test (vitest + coverage)", "security (pnpm audit + detect-secrets)", "ci-extra"]   # required on main by new-service (spec 054)
+    validation:   # spec 103: what `cplat validate` selects and which changes always run the full tests and security
+      selector: vitest
+      mandatory:
+        api-contract: ["**/openapi*", "**/api/**", "**/routes/**", "**/schemas*"]
+        migrations: ["drizzle/**", "src/db/schema.ts"]
+    library: false
+    detection:
+      copier_src: templates/service-typescript
+      sniff:
+        - "package.json contains \"fastify\" and not \"next\""
+    default_stack:
+      language: typescript
+      runtime: node-lts
+      framework: fastify
+    runtime:
+      port: 8080
+      probes: {liveness: /health, readiness: /ready}
+      metrics: /metrics   # Prometheus endpoint scraped by the observability addon's collector
+      user: 65532
+      volumes: {}
+      env: {LOG_LEVEL: INFO}
+      resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {cpu: 500m, memory: 512Mi}}
+    status: stable
+    adr: [124]
+
+  - id: library-typescript
+    plugin: svc-ts
+    template: library-typescript
+    deployable: false
+    test_globs: ["tests/**/*.ts"]   # where `cplat spec trace` looks for AC ids (ADR-026)
+    ci_checks: ["quality (eslint + tsc)", "test (vitest + coverage)", "security (pnpm audit + detect-secrets)", "ci-extra"]   # required on main by new-service (spec 054)
+    validation:   # spec 103: what `cplat validate` selects and which changes always run the full tests and security
+      selector: vitest
+      mandatory:
+        public-api: ["src/index.ts", "package.json", "tsconfig*.json"]
+    library: true
+    publish:   # spec 215 / ADR-125: the release tag's `publish` job publishes @<owner>/<repo> to npm.pkg.github.com
+      registry: github-npm
+    detection:
+      copier_src: templates/library-typescript
+      sniff:
+        - "package.json contains neither \"next\" nor \"fastify\""
+    default_stack:
+      language: typescript
+      runtime: node-lts
+    status: stable
+    adr: [124, 125]
+
+  - id: service-dotnet
+    plugin: svc-dotnet
+    template: service-dotnet
+    deployable: true
+    docs_writer: true   # spec 261
+    test_globs: ["tests/**/*.cs"]   # where `cplat spec trace` looks for AC ids (ADR-026)
+    smoke_tag: 'Trait\(\s*"Category"\s*,\s*"smoke"\s*\)'   # regex: a test file naming a (smoke) criterion must match it (spec 091)
+    ci_checks: ["quality (dotnet format + analyzers)", "test (xunit + coverage)", "security (trivy + detect-secrets)", "ci-extra"]   # required on main by new-service (spec 054)
+    validation:   # spec 103: what `cplat validate` selects and which changes always run the full tests and security
+      selector: null
+      mandatory:
+        api-contract: ["**/openapi*", "**/api/**", "**/Routes/**", "**/Endpoints/**"]
+        migrations: ["**/Data/Migrations/**", "**/Data/AppDbContext.cs"]
+    library: false
+    detection:
+      copier_src: templates/service-dotnet
+      sniff:
+        - "*.csproj or *.sln[x] (root or one level below) + Dockerfile"
+    default_stack:
+      language: csharp
+      runtime: dotnet-lts
+      framework: aspnetcore-minimal-api
+    runtime:
+      port: 8080
+      probes: {liveness: /health, readiness: /ready}
+      metrics: /metrics   # Prometheus endpoint scraped by the observability addon's collector
+      user: 65532
+      volumes: {tmp: /tmp}
+      env: {LOG_LEVEL: INFO}
+      resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {cpu: 500m, memory: 512Mi}}
+    status: stable
+    adr: [127]
+
+  - id: library-dotnet
+    plugin: svc-dotnet
+    template: library-dotnet
+    deployable: false
+    test_globs: ["tests/**/*.cs"]   # where `cplat spec trace` looks for AC ids (ADR-026)
+    ci_checks: ["quality (dotnet format + analyzers)", "test (xunit + coverage)", "security (trivy + detect-secrets)", "ci-extra"]   # required on main by new-service (spec 054)
+    validation:   # spec 103: what `cplat validate` selects and which changes always run the full tests and security
+      selector: null
+    library: true
+    publish:   # spec 221 / ADR-125: the release tag's `publish` job pushes the NuGet package <Namespace> to nuget.pkg.github.com
+      registry: github-nuget
+    detection:
+      copier_src: templates/library-dotnet
+      sniff:
+        - "*.csproj or *.sln[x] (root or one level below) without a Dockerfile"
+    default_stack:
+      language: csharp
+      runtime: dotnet-lts
+    status: stable
+    adr: [125, 127]
+
+  - id: library-java
+    plugin: svc-java
+    template: library-java
+    deployable: false
+    test_globs: ["src/test/**/*.java"]   # where `cplat spec trace` looks for AC ids (ADR-026)
+    ci_checks: ["quality (spotless + checkstyle + compile)", "test (mvn verify + JaCoCo)", "security (OWASP dependency-check + detect-secrets)", "ci-extra"]   # required on main by new-service (spec 054)
+    validation:   # spec 103: what `cplat validate` selects and which changes always run the full tests and security
+      selector: null
+    library: true
+    publish:   # spec 217 / ADR-125: the release tag's `publish` job deploys <group_id>:<project_name> to maven.pkg.github.com
+      registry: github-maven
+    detection:
+      copier_src: templates/library-java
+      sniff:
+        - "pom.xml without a Dockerfile or a Spring Boot reference"
+    default_stack:
+      language: java
+      version: "21"
+      build_tool: maven
+    status: stable
+    adr: [9, 125]
+
+  - id: platform
+    plugin: svc
+    template: null          # no template: the platform repo is never created, adopted, updated or rolled out from one (ADR-056)
+    deployable: false
+    library: false
+    detection:
+      declared: .platform-settings.yml   # only `shape: platform` in the committed settings file; never sniffed
+    status: stable
+    adr: [56]

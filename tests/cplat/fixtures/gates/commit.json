@@ -1,0 +1,57 @@
+{
+ "sha": "89fe63c300cf78ca2a39ff26c3cc97d5d7c7f4d3",
+ "node_id": "C_kwDOWgCXpNoAKDg5ZmU2M2MzMDBjZjc4Y2EyYTM5ZmYyNmMzY2M5N2Q1ZDdjN2Y0ZDM",
+ "commit": {
+  "author": {
+   "name": "ika100",
+   "email": "dev@example.invalid",
+   "date": "2026-12-26T15:53:12Z"
+  },
+  "committer": {
+   "name": "GitHub",
+   "email": "dev@example.invalid",
+   "date": "2026-12-26T15:53:12Z"
+  },
+  "message": "ci: publish a reused image and pin dev in one job (#9)\n\nSigned-off-by: ika100 <dev@example.invalid>",
+  "tree": {
+   "sha": "4e46fa38bf297858712946deab09bfd6ac2224f2"
+  },
+  "comment_count": 0,
+  "verification": {
+   "verified": true,
+   "reason": "valid"
+  }
+ },
+ "html_url": "https://github.com/acme/svc/commit/89fe63c300cf78ca2a39ff26c3cc97d5d7c7f4d3",
+ "author": {
+  "login": "acme",
+  "type": "User"
+ },
+ "committer": {
+  "login": "acme",
+  "type": "User"
+ },
+ "parents": [
+  {
+   "sha": "1d028fb88e5d3e993b82dd6b8ca1a5f7b3816379",
+   "html_url": "https://github.com/acme/svc/commit/1d028fb88e5d3e993b82dd6b8ca1a5f7b3816379"
+  }
+ ],
+ "stats": {
+  "total": 86,
+  "additions": 83,
+  "deletions": 3
+ },
+ "files": [
+  {
+   "sha": "b1f8154849185331feef1662316f2502512dc514",
+   "filename": ".github/workflows/ci.yml",
+   "status": "modified",
+   "additions": 83,
+   "deletions": 3,
+   "changes": 86,
+   "blob_url": "https://github.com/acme/svc/blob/89fe63c300cf78ca2a39ff26c3cc97d5d7c7f4d3/.github%2Fworkflows%2Fci.yml",
+   "raw_url": "https://github.com/acme/svc/raw/89fe63c300cf78ca2a39ff26c3cc97d5d7c7f4d3/.github%2Fworkflows%2Fci.yml"
+  }
+ ]
+}

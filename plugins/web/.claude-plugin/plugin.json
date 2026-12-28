@@ -1,0 +1,13 @@
+{
+  "name": "web",
+  "version": "0.10.0",
+  "description": "Agents for Next.js (App Router, pnpm, TypeScript) web repos: coder, tester (Vitest/Playwright), deployment, observability, and release. Used by the /svc:* orchestrators when the repo shape is web-nextjs. Requires devbox recipes from the web-nextjs Copier template.",
+  "author": {
+    "name": "Eike Hensler"
+  },
+  "homepage": "https://github.com/ika100/sdlc-foundry",
+  "repository": "https://github.com/ika100/sdlc-foundry",
+  "license": "Apache-2.0",
+  "dependencies": ["shared"],
+  "keywords": ["nextjs", "typescript", "pnpm", "devbox", "k8s", "agents"]
+}

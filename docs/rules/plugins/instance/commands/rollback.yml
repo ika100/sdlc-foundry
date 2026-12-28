@@ -1,0 +1,18 @@
+rules:
+  - id: R1
+    text: "One `cplat` call per Bash invocation, from the repo root; read its output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes."
+    class: practice
+    source: "#476"
+  - id: R2
+    text: "**Hard rule:** pass `--confirm prod` only after the user's explicit yes, because a prod rollback changes what the users run."
+    class: hard
+    hard: prod-needs-explicit-confirm
+    source: spec 256
+  - id: R3
+    text: "It opens the PR and never merges it; report its output."
+    class: not a rule
+    source: spec 256
+  - id: R4
+    text: "On `RED:`, `NO RUN:`, `ESCALATED:` or an unknown exit code, start one `shared:diagnose` agent as `/instance:promote` says, because a `false alarm` never passes a gate that `cplat` refused."
+    class: experience
+    source: "#1264"

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 456" font-family="system-ui, sans-serif">
+  <style>
+    .dg-box { fill: var(--sl-color-gray-6, #f3f4f6); stroke: var(--sl-color-gray-3, #6b7280); stroke-width: 1.5; }
+    .dg-you { fill: var(--sl-color-accent-low, #e0e7ff); stroke: var(--sl-color-accent, #4338ca); stroke-width: 3; }
+    .dg-title { fill: var(--sl-color-white, #111827); font: 700 20px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .dg-sub { fill: var(--sl-color-gray-2, #374151); font: 400 16px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .dg-note { fill: var(--sl-color-text, #6b7280); font: 400 16px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .dg-line { stroke: var(--sl-color-gray-3, #6b7280); stroke-width: 2.5; fill: none; }
+    .dg-loop { stroke: var(--sl-color-accent, #4338ca); stroke-width: 2.5; fill: none; stroke-dasharray: 7 5; }
+    .dg-head { fill: var(--sl-color-gray-3, #6b7280); }
+    .dg-headloop { fill: var(--sl-color-accent, #4338ca); }
+  </style>
+  <defs>
+    <marker id="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head" d="M0 0 L10 5 L0 10 z"/></marker>
+    <marker id="dg-arrowloop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-headloop" d="M0 0 L10 5 L0 10 z"/></marker>
+  </defs>
+  <rect class="dg-box" x="40" y="16" width="520" height="104" rx="10"/>
+  <text class="dg-title" x="300" y="53" text-anchor="middle">dev</text>
+  <text class="dg-sub" x="300" y="75" text-anchor="middle">namespace &lt;system&gt;-dev  ·  tag latest</text>
+  <text class="dg-sub" x="300" y="95" text-anchor="middle">policy: audit  ·  observability UI on</text>
+  <rect class="dg-box" x="40" y="176" width="520" height="104" rx="10"/>
+  <text class="dg-title" x="300" y="213" text-anchor="middle">staging</text>
+  <text class="dg-sub" x="300" y="235" text-anchor="middle">namespace &lt;system&gt;-staging  ·  tag sha-&lt;commit&gt;</text>
+  <text class="dg-sub" x="300" y="255" text-anchor="middle">promote: after-dev-smoke</text>
+  <line class="dg-line" x1="300" y1="120" x2="300" y2="176" marker-end="url(#dg-arrow)"/>
+  <text class="dg-note" x="310" y="153.0" text-anchor="start">automatic after a green dev smoke</text>
+  <rect class="dg-you" x="40" y="336" width="520" height="104" rx="10"/>
+  <text class="dg-title" x="300" y="373" text-anchor="middle">prod</text>
+  <text class="dg-sub" x="300" y="395" text-anchor="middle">namespace &lt;system&gt;-prod  ·  tag X.Y.Z</text>
+  <text class="dg-sub" x="300" y="415" text-anchor="middle">promote: manual  ·  policy: enforce</text>
+  <line class="dg-line" x1="300" y1="280" x2="300" y2="336" marker-end="url(#dg-arrow)"/>
+  <text class="dg-note" x="310" y="313.0" text-anchor="start">you promote, by pull request</text>
+</svg>

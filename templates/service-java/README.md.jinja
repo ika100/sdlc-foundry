@@ -1,0 +1,21 @@
+# {{ project_name }}
+
+{{ description }}
+
+<!-- docs:features -->
+<!-- /docs:features -->
+
+<!-- docs:usage -->
+<!-- /docs:usage -->
+
+Spring Boot service generated from the `service-java` template of [`ika100/sdlc-foundry`](https://github.com/ika100/sdlc-foundry).
+
+```bash
+devbox shell
+devbox run dev        # http://localhost:{{ port }}/actuator/health
+devbox run quality    # spotless + checkstyle + compile
+devbox run test       # JUnit 5 + JaCoCo
+devbox run image-build
+```
+
+See `CLAUDE.md` for conventions and the full recipe list. Skeleton updates: `/platform:update`.

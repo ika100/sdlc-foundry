@@ -1,0 +1,18 @@
+---
+import Default from '@astrojs/starlight/components/SocialIcons.astro';
+---
+
+<a class="sibling-site" href="https://ika100.github.io/castline-gitops/" title="Castline runs sdlc-foundry on a server you own">Castline</a>
+<Default><slot /></Default>
+
+<style>
+  .sibling-site {
+    color: var(--sl-color-text-accent);
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    margin-inline-end: 0.5rem;
+  }
+  .sibling-site:hover { text-decoration: underline; }
+</style>

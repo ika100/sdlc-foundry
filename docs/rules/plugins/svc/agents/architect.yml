@@ -1,0 +1,39 @@
+rules:
+  - id: R1
+    text: "create each with `cplat adr add <slug> --decision \"<one line>\"`, never by hand, because other branches may hold the next numbers"
+    class: practice
+  - id: R2
+    text: "Do not list acceptance test files, because they exist before coding and coders do not edit them."
+    class: practice
+  - id: R7
+    text: "A change and the change that makes its checks pass must be one task, because a task whose checks cannot pass alone stops the build."
+    class: experience
+    source: "#681"
+  - id: R3
+    text: "never plan Kubernetes manifests in a service repo, because the system repo owns them"
+    class: hard
+    hard: gitops-owns-the-cluster
+    source: ADR-017
+  - id: R4
+    text: "Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered."
+    class: practice
+    source: "#476"
+  - id: R5
+    text: "never file an issue without the user's OK, because the platform repository is public; a `platform` escalation is the one issue the platform files itself"
+    class: hard
+    hard: issue-filing-needs-consent
+    source: ADR-033
+  - id: R8
+    text: "a design that does not follow one names it in `## Decisions` as `- Departs from note \"<note>\": <reason>.`, because the person must see where and why the design differs"
+    class: practice
+    source: spec 188
+  - id: R6
+    text: "Never design against code you haven't seen."
+    class: retired
+    retired: 2026-11-10
+    reason: step 1 already says to read the code before designing
+    benchmark_runs: [20261110T000411Z-cc03e09e, 20261110T000533Z-a616f78e]
+  - id: R9
+    text: "Never write credentials into an example connection URL (`postgresql://host/<db>`), because the secrets scan flags `user:pass@`."
+    class: experience
+    source: "#1438"

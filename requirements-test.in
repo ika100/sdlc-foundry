@@ -1,0 +1,7 @@
+pytest
+pytest-timeout
+pytest-xdist
+pyyaml
+ruamel.yaml
+fastapi>=0.115
+httpx

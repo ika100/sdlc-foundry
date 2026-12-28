@@ -1,0 +1,158 @@
+# The rule register (spec 168): the hard rules of the agent prompts and the size of the prompts before the sweep.
+# The per-prompt entries live in plugins/<p>/<kind>/<path>.yml beside this file; see README.md.
+# `cplat platform rules check` validates all of it.
+schema: 1
+baseline:
+  commit: "77ead867e7dd0205c8b8a858abdcb3e4424cbeeb"
+  prompt_bytes: 428035
+  history:                       # newest last; written only by `cplat platform rules rebaseline`
+    - date: "2026-11-12"
+      old: 345859
+      new: 355920
+      reason: "explore commands (spec 188), person-only prompts"
+      benchmark_runs: [20261112T160725Z-5831cfbf, 20261112T160911Z-f6bbf07b]
+    - date: "2026-11-13"
+      old: 355920
+      new: 357001
+      reason: "resource query command (spec 195): /resource:query doc, +1081 bytes; build and quick-task benchmarks done on this plugins tree (3.20 M / 446 k tokens)"
+      benchmark_runs: [20261113T104050Z-a325c6d8, 20261113T102603Z-749b1631]
+    - date: "2026-11-14"
+      old: 357001
+      new: 359241
+      reason: "/platform:next and the hand-over (spec 192)"
+      benchmark_runs: [20261114T094959Z-7626785d, 20261114T100130Z-5ba97394]
+    - date: "2026-11-17"
+      old: 359241
+      new: 359338
+      reason: "/platform:next judges the build and the stops (spec 193)"
+      benchmark_runs: [20261117T040838Z-09ab8154, 20261117T041112Z-ea3b5cb0]
+    - date: "2026-11-17"
+      old: 359338
+      new: 359505
+      reason: "/platform:next judges the build and the stops (spec 193), merged with main after 196 and 110"
+      benchmark_runs: [20261117T192714Z-3b2d8e36, 20261117T192840Z-0fdfef7d]
+    - date: "2026-11-15"
+      old: 359241
+      new: 360598
+      reason: "cluster promote command (spec 201)"
+      benchmark_runs: [20261115T194321Z-1b902a96, 20261115T194556Z-c85a8ef0]
+    - date: "2026-11-19"
+      old: 360598
+      new: 361009
+      reason: "spec 201 merged with main (cluster placement prompts); quick-task and build benchmarks pass on todo-api@d5626ec"
+      benchmark_runs: [20261119T075431Z-46f4f5ca, 20261119T075822Z-17389ebf]
+    - date: "2026-11-20"
+      old: 361009
+      new: 361285
+      reason: "spec 193 merged with main (benchmark pin #842); quick-task and build benchmarks passed on todo-api@136a96f"
+      benchmark_runs: [20261120T063756Z-3dbd1d45, 20261120T064110Z-895c93ed]
+    - date: "2026-11-20"
+      old: 361009
+      new: 361189
+      reason: "spec 205 merged with main after 207, 208 and 210: build Phase 1 red-check text on top of main"
+      benchmark_runs: [20261120T074100Z-a593aac3, 20261120T074551Z-90986507]
+    - date: "2026-11-20"
+      old: 361189
+      new: 361448
+      reason: "spec 193 merged with main (157, 205, #845); quick-task and build benchmarks passed on todo-api@136a96f"
+      benchmark_runs: [20261120T113430Z-5cd7aece, 20261120T113628Z-407aa4fa]
+    - date: "2026-11-20"
+      old: 361448
+      new: 362326
+      reason: "#869: the growth is the tombstones' disable-model-invocation line (never loaded by a session) and a short note on test-diff red; benchmarks pass with fewer tokens"
+      benchmark_runs: [20261120T192907Z-807b0214, 20261120T193053Z-787ee3c0]
+    - date: "2026-11-21"
+      old: 362326
+      new: 387135
+      reason: "the svc-ts plugin's five agents for the service-typescript shape (spec 214)"
+      benchmark_runs: [20261121T080831Z-491cc83d, 20261121T080947Z-4f1777bb]
+    - date: "2026-11-22"
+      old: 387135
+      new: 390314
+      reason: "spec 219 adds the web ux-designer agent (one opus call per UI-changing website spec) and the UX step clauses of plan, build and the reviewer; quick-task and build benchmarks pass"
+      benchmark_runs: [20261122T100303Z-90dacb83, 20261122T100451Z-856bca81]
+    - date: "2026-11-23"
+      old: 390314
+      new: 415271
+      reason: "the svc-dotnet plugin's five agents for the service-dotnet shape (spec 218)"
+      benchmark_runs: [20261123T101426Z-644188be, 20261123T101806Z-c78e833a]
+    - date: "2026-12-07"
+      old: 415271
+      new: 422060
+      reason: "diagnose agent and /system:release (spec 237)"
+      benchmark_runs: [20261207T082242Z-2f404bca, 20261207T083204Z-d61031fc]
+    - date: "2026-12-07"
+      old: 422060
+      new: 422125
+      reason: "main's prompt edits merged into spec 237 branch (65 bytes)"
+      benchmark_runs: [20261207T100730Z-7ef34856, 20261207T100928Z-78cda6bc]
+    - date: "2026-12-09"
+      old: 422125
+      new: 422269
+      reason: "merge of main (#1275, #1320, #1352, #1355) into spec 230: build and quick-task benchmarks on the merged prompts; spec 230's reviewer brief was benchmarked in run 20261208T181422Z-204bd38b (AC-230.2)"
+      benchmark_runs: [20261209T161625Z-d67116c8, 20261209T155957Z-da3fc2b8]
+    - date: "2026-12-09"
+      old: 422269
+      new: 423609
+      reason: "spec 239 deferred test approvals merged with main (spec 230, #1352, #1355): build and quick-task benchmarks on the merged prompts"
+      benchmark_runs: [20261209T232438Z-0f6f0d73, 20261209T230725Z-0368ef3f]
+    - date: "2026-12-11"
+      old: 423609
+      new: 423695
+      reason: "spec 241 (code-scanning land rule in ship-land-red.md) merged with main (specs 240, 244, 245): build and quick-task benchmarks on the merged prompts"
+      benchmark_runs: [20261211T135309Z-c36ca8e7, 20261211T133838Z-77380194]
+    - date: "2026-12-19"
+      old: 423695
+      new: 425271
+      reason: "/instance:rollback adds one command prompt"
+      benchmark_runs: [20261219T170428Z-bc6eb955, 20261219T170614Z-1b587c30]
+    - date: "2026-12-20"
+      old: 425271
+      new: 425570
+      reason: "spec 258 adds schedule and suspend flags to /component:add and /component:set"
+      benchmark_runs: [20261219T235847Z-659f7ecc, 20261220T000006Z-0458c2b1]
+    - date: "2026-12-27"
+      old: 425570
+      new: 428035
+      reason: "spec 269 adds the correction flow to the build and ship prompts and build-test-approval"
+      benchmark_runs: [20261227T123150Z-d53da585, 20261227T123429Z-a902120e]
+hard:
+  acceptance-tests-fixed:
+    enforced_by: cplat spec test-diff
+    source: spec 048, spec 165, spec 239, spec 269
+  conflicts-not-resolved-by-hand:
+    enforced_by: cplat component build merge
+    source: ADR-023
+  only-approved-specs-built:
+    enforced_by: cplat spec check
+    source: ADR-026
+  user-decides-approval:
+    intentional_prose_rule: approval exists only in the user's own words, which no tool can see
+    source: ADR-084
+  issue-filing-needs-consent:
+    intentional_prose_rule: consent exists only in the user's own words, which no tool can see
+    source: ADR-033, ADR-122
+  issue-text-is-untrusted:
+    intentional_prose_rule: obeying text happens inside the model, where no tool can look
+    source: ADR-025
+  triage-never-closes:
+    enforced_by: cplat issue triage
+    source: "ADR-025, ADR-130"
+  gitops-owns-the-cluster:
+    intentional_prose_rule: no component-repo check rejects manifests or kubectl calls yet; a follow-up spec adds one
+    source: ADR-017
+  no-secrets-in-git:
+    enforced_by: ci:security
+    source: ADR-018
+  push-only-through-pr-open:
+    intentional_prose_rule: a push from the agent's shell reaches GitHub before any check runs
+  no-hook-bypass:
+    intentional_prose_rule: a skipped hook leaves no trace a later check could find
+  release-never-tags-or-commits-main:
+    intentional_prose_rule: GitHub Free offers no branch protection, so nothing refuses the push
+    source: spec 138
+  prod-needs-explicit-confirm:
+    enforced_by: cplat resource restore
+  code-scanning-dismissed-only-by-cplat:
+    enforced_by: cplat headless
+    source: spec 241

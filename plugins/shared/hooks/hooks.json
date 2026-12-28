@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-hooks.json",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if ! command -v devbox >/dev/null 2>&1; then echo 'devbox not found on PATH \u2014 install: curl -fsSL https://get.jetify.com/devbox/install.sh | bash'; exit 0; fi; if [ -f devbox.json ]; then devbox install >/dev/null 2>&1 || true; fi",
+            "timeout": 60,
+            "statusMessage": "Checking devbox environment"
+          },
+          {
+            "type": "command",
+            "command": "d=\"$(git rev-parse --git-dir 2>/dev/null)\"; [ -n \"$d\" ] && [ -d \"$d/cplat-waits/detached\" ] || exit 0; exec \"${CLAUDE_PLUGIN_ROOT}/bin/cplat\" waits handover",
+            "timeout": 30,
+            "statusMessage": "Reading the result of waits the last session left (spec 202)"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Task|Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=\"$(git rev-parse --git-dir 2>/dev/null)\"; [ -n \"$CPLAT_RUN_PARENT\" ] || [ -f \"$d/cplat-ship.json\" ] || [ -f \"$d/cplat-app-ship.json\" ] || [ -f \"$d/cplat-run.json\" ] || exit 0; out=$(\"${CLAUDE_PLUGIN_ROOT}/bin/cplat\" budget gate --invocation 2>&1); rc=$?; if [ $rc -eq 2 ] && printf %s \"$out\" | grep -q 'budget exhausted'; then printf '%s\\n' \"$out\" >&2; exit 2; fi; exit 0",
+            "timeout": 30,
+            "statusMessage": "Checking the run's budget (spec 102)"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$(git rev-parse --git-dir 2>/dev/null)/cplat-ship.json\"; [ -f \"$f\" ] || [ -n \"$CPLAT_UNIT\" ] || exit 0; exec \"${CLAUDE_PLUGIN_ROOT}/bin/cplat\" component ship gate",
+            "timeout": 960,
+            "statusMessage": "Checking the ship run (spec 066, 131)"
+          },
+          {
+            "type": "command",
+            "command": "f=\"$(git rev-parse --git-dir 2>/dev/null)/cplat-app-ship.json\"; [ -f \"$f\" ] || exit 0; exec \"${CLAUDE_PLUGIN_ROOT}/bin/cplat\" system ship gate",
+            "timeout": 120,
+            "statusMessage": "Checking the product ship run (spec 097)"
+          }
+        ]
+      }
+    ]
+  }
+}

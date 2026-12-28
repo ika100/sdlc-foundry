@@ -1,0 +1,62 @@
+# Alert issues (spec 092, ADR-038): every 15 minutes, firing alerts become issues in the owning repo.
+# Runs only on the self-hosted runner (CI_RUNNER): the cluster's query API is not reachable from GitHub-hosted runners.
+# Start by hand with dry_run to see what would be filed: gh workflow run alerts.yml -f dry_run=true
+name: alerts
+run-name: "${{ vars.CI_RUNNER == '' && 'alert poll skipped: needs the self-hosted runner (set the CI_RUNNER variable)' || (inputs.dry_run && 'alert poll (dry run)' || 'alert poll') }}"
+on:
+  schedule: [{cron: "*/15 * * * *"}]
+  workflow_dispatch:
+    inputs:
+      dry_run: {description: "print what would be filed, commented, reopened or closed; change nothing", type: boolean, default: false}
+permissions: {contents: read, issues: write, actions: read}
+concurrency: {group: alert-poll, cancel-in-progress: false}
+jobs:
+  poll:
+    name: "${{ vars.CI_RUNNER == '' && 'alert poll skipped: needs the self-hosted runner (set the CI_RUNNER variable)' || 'alert poll' }}"
+    if: vars.CI_RUNNER != ''
+    runs-on: ${{ vars.CI_RUNNER }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: vars.PLATFORM_APP_ID != ''
+      - name: GitHub App token (alerts, spec 242)
+        id: app
+        if: vars.PLATFORM_APP_ID != ''
+        env:
+          PLATFORM_APP_ID: ${{ vars.PLATFORM_APP_ID }}
+          PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+        run: bash scripts/app-token.sh alerts
+      - name: Notify secrets (spec 257)
+        id: notify
+        continue-on-error: true
+        run: devbox run alert-notify-secrets
+      - name: Poll
+        env:
+          ALERTS_NOTIFY_WORKFLOW: "1"
+          ALERTS_NOTIFY_SLOT_1_NAME: ${{ steps.notify.outputs.slot1 }}
+          ALERTS_NOTIFY_SLOT_1: ${{ steps.notify.outputs.slot1 != '' && secrets[steps.notify.outputs.slot1] || '' }}
+          ALERTS_NOTIFY_SLOT_2_NAME: ${{ steps.notify.outputs.slot2 }}
+          ALERTS_NOTIFY_SLOT_2: ${{ steps.notify.outputs.slot2 != '' && secrets[steps.notify.outputs.slot2] || '' }}
+          ALERTS_NOTIFY_SLOT_3_NAME: ${{ steps.notify.outputs.slot3 }}
+          ALERTS_NOTIFY_SLOT_3: ${{ steps.notify.outputs.slot3 != '' && secrets[steps.notify.outputs.slot3] || '' }}
+          ALERTS_NOTIFY_SLOT_4_NAME: ${{ steps.notify.outputs.slot4 }}
+          ALERTS_NOTIFY_SLOT_4: ${{ steps.notify.outputs.slot4 != '' && secrets[steps.notify.outputs.slot4] || '' }}
+          ALERTS_NOTIFY_SLOT_5_NAME: ${{ steps.notify.outputs.slot5 }}
+          ALERTS_NOTIFY_SLOT_5: ${{ steps.notify.outputs.slot5 != '' && secrets[steps.notify.outputs.slot5] || '' }}
+          ALERTS_NOTIFY_SLOT_6_NAME: ${{ steps.notify.outputs.slot6 }}
+          ALERTS_NOTIFY_SLOT_6: ${{ steps.notify.outputs.slot6 != '' && secrets[steps.notify.outputs.slot6] || '' }}
+          ALERTS_NOTIFY_SLOT_7_NAME: ${{ steps.notify.outputs.slot7 }}
+          ALERTS_NOTIFY_SLOT_7: ${{ steps.notify.outputs.slot7 != '' && secrets[steps.notify.outputs.slot7] || '' }}
+          ALERTS_NOTIFY_SLOT_8_NAME: ${{ steps.notify.outputs.slot8 }}
+          ALERTS_NOTIFY_SLOT_8: ${{ steps.notify.outputs.slot8 != '' && secrets[steps.notify.outputs.slot8] || '' }}
+          ALERTS_NOTIFY_SLOT_9_NAME: ${{ steps.notify.outputs.slot9 }}
+          ALERTS_NOTIFY_SLOT_9: ${{ steps.notify.outputs.slot9 != '' && secrets[steps.notify.outputs.slot9] || '' }}
+          GH_TOKEN: ${{ github.token }}
+          ALERTS_TOKEN: ${{ vars.PLATFORM_APP_ID != '' && steps.app.outputs.token || secrets.ALERTS_TOKEN }}
+          ALERTS_QUERY_AUTHORIZATION: ${{ secrets.ALERTS_QUERY_AUTHORIZATION }}
+          ALERTS_PROMETHEUS_URL: ${{ vars.ALERTS_PROMETHEUS_URL }}
+          ALERTS_DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+        run: devbox run alert-poll
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && !inputs.dry_run
+        with: {name: alert-poll-state, path: .alert-poll/state.json, retention-days: 3, if-no-files-found: ignore}

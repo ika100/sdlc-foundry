@@ -1,0 +1,70 @@
+# cluster.yaml: the only file of this repo you edit by hand. `devbox run render` writes everything under rendered/ from it.
+# Hand-written Argo CD applications (extras) go in extras/ (or clusters/<name>/extras/ with `clusters`), not here.
+# Keys not listed here are rejected by the render.
+
+# The cluster's name: a lowercase DNS label of at most 40 characters (required).
+cluster: {{ project_name }}
+
+# Who owns the cluster: a team or person (required, non-empty).
+owner: {{ owner }}
+
+# The Kubernetes API server Argo CD deploys to (an http(s) URL). The default is the cluster Argo CD runs in.
+server: {{ server }}
+
+# The GitHub owner Argo CD reads this repo and every registered system repo from. It must be the owner of this repo.
+org: {{ github_org }}
+
+# Cluster-level operators to install, in this order. The allowed names are the operators of the platform's versions table
+# (cloudnative-pg, external-secrets, kyverno, seaweedfs) plus lgtm. `devbox run check` tells you which ones the registered systems need.
+# An operator you run outside this repo is listed as `- <op>: {external: "<x.y.z>"}` (quote the version): render writes nothing for it.
+operators: [{{ operators | replace(',', ', ') }}]
+
+# Optional, only with external-secrets in operators: the ClusterSecretStore systems read their secrets from.
+# `secretStore: {name: platform-secrets, external: true}` says you provide it outside this repo (no `provider` with it).
+{% if secret_store -%}
+secretStore:
+  name: {{ secret_store }}
+#   provider: {vault: {...}}          # one External Secrets provider block; default: the Kubernetes provider over the secrets-store namespace
+#   external: true                    # instead of provider: the store is provided outside this repo (render writes none)
+{%- else -%}
+#   secretStore:
+#     name: platform-secrets          # default platform-secrets
+#     provider: {vault: {...}}        # one External Secrets provider block; default: the Kubernetes provider over the secrets-store namespace
+#   secretStore: {name: platform-secrets, external: true}   # provided outside this repo: render writes no store
+{%- endif %}
+
+# The Gateway the systems' routes attach to (a cluster prerequisite; devbox run check compares every system with it).
+gateway: {name: {{ gateway.split('/')[1] }}, namespace: {{ gateway.split('/')[0] }}}
+
+# The credential every system namespace gets for pulling private images (needs external-secrets): the secret store entry
+# <key> holds username and token (a token with only read:packages). name defaults to ghcr-pull.
+{% if pull_secret -%}
+pullSecret: {key: {{ pull_secret }}, registry: {{ pull_registry }}}
+{%- else -%}
+# pullSecret: {key: ghcr-read, registry: ghcr.io}
+{%- endif %}
+
+# Optional: several clusters in this one repo, in upgrade order (the first one takes a new platform release first). Each listed
+# cluster needs a file clusters/<name>/cluster.yaml (hand-edited, empty when it has no exceptions) and gets its own tree
+# rendered/<name>/. Bootstrap one with `devbox run bootstrap <name>`; move a later cluster to this repo's release with /cluster:promote.
+# Without `clusters` this repo is the one cluster named above.
+# clusters: [local, {{ project_name }}]
+
+# The systems that run on this cluster: name -> {repo: <owner>/<name>} (the system's gitops repo, owned by `org`).
+# Do not edit by hand: use /cluster:add and /cluster:remove.
+# With `clusters`, a system may say which cluster runs each environment (dev, staging, prod); the default is every environment
+# on every listed cluster:
+#   todo:
+#     repo: {{ github_org }}/todo-gitops
+#     environments: {dev: local, staging: local, prod: {{ project_name }}}
+{% if systems -%}
+systems:
+{%- for item in systems.split(',') %}
+{%- if item.strip() %}
+  {{ item.split('=')[0].strip() }}:
+    repo: {{ item.split('=')[1].strip() }}
+{%- endif %}
+{%- endfor %}
+{%- else -%}
+systems: {}
+{%- endif %}

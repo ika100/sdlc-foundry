@@ -1,0 +1,219 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 720" width="1010" height="720" role="img" aria-label="The documents sdlc-foundry uses to take a feature from request to a done spec">
+<style>
+.bg{fill:#ffffff}.tx{fill:#1f2328;font-family:system-ui,Segoe UI,Helvetica,Arial,sans-serif;font-size:18px;font-weight:600}
+.sub{fill:#57606a;font-family:system-ui,Segoe UI,Helvetica,Arial,sans-serif;font-size:13px;font-weight:400}
+.ph{fill:#eef2f7}.pht{fill:#1f2328;font-family:system-ui,Segoe UI,Helvetica,Arial,sans-serif;font-size:14px;font-weight:700}
+.card{fill:#f6f8fa;stroke:#d0d7de;stroke-width:1}
+.nm{fill:#1f2328;font-family:system-ui,Segoe UI,Helvetica,Arial,sans-serif;font-size:12.5px;font-weight:600}
+.ttl{fill:#1f2328;font-family:system-ui,Segoe UI,Helvetica,Arial,sans-serif;font-size:13.5px;font-weight:600}
+.sm{fill:#3d444d;font-family:system-ui,Segoe UI,Helvetica,Arial,sans-serif;font-size:11.5px;font-weight:400}
+.mono{fill:#3d444d;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;font-weight:400}
+.barp{fill:#bc4c00}.bara{fill:#0969da}.barc{fill:#1a7f37}.barr{fill:#8c959f}
+.tagp{fill:#fff1e5}.tagpt{fill:#953800;font-family:system-ui,Segoe UI,Helvetica,Arial,sans-serif;font-size:10.5px;font-weight:600}
+.taga{fill:#ddf4ff}.tagat{fill:#0550ae;font-family:system-ui,Segoe UI,Helvetica,Arial,sans-serif;font-size:10.5px;font-weight:600}
+.tagc{fill:#dafbe1}.tagct{fill:#116329;font-family:system-ui,Segoe UI,Helvetica,Arial,sans-serif;font-size:10.5px;font-weight:600}
+.tagr{fill:#eaeef2}.tagrt{fill:#424a53;font-family:system-ui,Segoe UI,Helvetica,Arial,sans-serif;font-size:10.5px;font-weight:600}
+.chipb{fill:#fbefff;stroke:#8250df;stroke-width:1}.chipt{fill:#6639ba;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;font-weight:600}
+.ln{stroke:#8c959f;stroke-width:1.6;fill:none}.ah{fill:#8c959f}
+.st{fill:#ffffff;stroke:#1a7f37;stroke-width:1.4}.stt{fill:#116329;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;font-weight:600}
+.gate{fill:#fff8f0;stroke:#bc4c00;stroke-width:1.2}
+@media (prefers-color-scheme: dark){
+.bg{fill:#0d1117}.tx{fill:#e6edf3}.sub{fill:#9198a1}.ph{fill:#1c2330}.pht{fill:#e6edf3}
+.card{fill:#161b22;stroke:#30363d}.ttl{fill:#e6edf3}.nm{fill:#e6edf3}.sm{fill:#c9d1d9}.mono{fill:#c9d1d9}
+.barp{fill:#f0883e}.bara{fill:#58a6ff}.barc{fill:#3fb950}.barr{fill:#6e7681}
+.tagp{fill:#3d2a14}.tagpt{fill:#ffa657}.taga{fill:#0c2d4f}.tagat{fill:#79c0ff}.tagc{fill:#12301c}.tagct{fill:#56d364}.tagr{fill:#262c36}.tagrt{fill:#c9d1d9}
+.chipb{fill:#2e1f47;stroke:#a371f7}.chipt{fill:#d2a8ff}.ln{stroke:#6e7681}.ah{fill:#6e7681}
+.st{fill:#0d1117;stroke:#3fb950}.stt{fill:#56d364}.gate{fill:#21170d;stroke:#f0883e}}
+</style>
+<rect x="0" y="0" width="1010" height="720" rx="0" class="bg"/>
+<text x="20" y="32" class="tx" text-anchor="start">From request to a done spec: the documents in sdlc-foundry</text>
+<text x="20" y="52" class="sub" text-anchor="start">Everything about one feature lives in one folder: docs/specs/&lt;NNN&gt;-&lt;slug&gt;/ (example: 007-price-alerts).</text>
+<rect x="20" y="72" width="270" height="30" rx="6" class="ph"/>
+<text x="32" y="92" class="pht" text-anchor="start">1  Before the spec: inputs</text>
+<rect x="330" y="72" width="360" height="30" rx="6" class="ph"/>
+<text x="342" y="92" class="pht" text-anchor="start">2  The spec: what to build</text>
+<rect x="730" y="72" width="260" height="30" rx="6" class="ph"/>
+<text x="742" y="92" class="pht" text-anchor="start">3  After approval: how, proof</text>
+<rect x="20" y="116" width="270" height="60" rx="8" class="card"/>
+<rect x="20" y="116" width="5" height="60" rx="2" class="barp"/>
+<text x="34" y="136" class="ttl" text-anchor="start">The request</text>
+<rect x="238.0" y="124" width="44.0" height="16" rx="8" class="tagp"/>
+<text x="260.0" y="136" class="tagpt" text-anchor="middle">person</text>
+<text x="34" y="154" class="sm" text-anchor="start">/component:spec &lt;description&gt;: the</text>
+<text x="34" y="169" class="sm" text-anchor="start">feature in the user's own words.</text>
+<rect x="20" y="188" width="270" height="75" rx="8" class="card"/>
+<rect x="20" y="188" width="5" height="75" rx="2" class="barp"/>
+<text x="34" y="208" class="ttl" text-anchor="start">GitHub issue  #42</text>
+<rect x="238.0" y="196" width="44.0" height="16" rx="8" class="tagp"/>
+<text x="260.0" y="208" class="tagpt" text-anchor="middle">anyone</text>
+<text x="34" y="226" class="sm" text-anchor="start">A bug or a wish. tracks: [42] links it</text>
+<text x="34" y="241" class="sm" text-anchor="start">to the spec; cplat claims the issue and</text>
+<text x="34" y="256" class="sm" text-anchor="start">comments on it at each milestone.</text>
+<rect x="20" y="275" width="270" height="75" rx="8" class="card"/>
+<rect x="20" y="275" width="5" height="75" rx="2" class="barp"/>
+<text x="34" y="295" class="ttl" text-anchor="start">Exploration (optional)</text>
+<rect x="190.0" y="283" width="92.0" height="16" rx="8" class="tagp"/>
+<text x="236.0" y="295" class="tagpt" text-anchor="middle">person + agent</text>
+<text x="34" y="313" class="sm" text-anchor="start">/component:explore: a conversation on</text>
+<text x="34" y="328" class="sm" text-anchor="start">behaviour and constraints. Ends in a</text>
+<text x="34" y="343" class="sm" text-anchor="start">DECIDED block; no file is written.</text>
+<rect x="20" y="362" width="270" height="75" rx="8" class="card"/>
+<rect x="20" y="362" width="5" height="75" rx="2" class="barr"/>
+<text x="34" y="382" class="ttl" text-anchor="start">Existing specs and ADRs</text>
+<rect x="232.0" y="370" width="50.0" height="16" rx="8" class="tagr"/>
+<text x="257.0" y="382" class="tagrt" text-anchor="middle">context</text>
+<text x="34" y="400" class="sm" text-anchor="start">docs/specs/ and docs/adr/, matched to</text>
+<text x="34" y="415" class="sm" text-anchor="start">the topic in an exploration, so a spec</text>
+<text x="34" y="430" class="sm" text-anchor="start">doesn't contradict an accepted one.</text>
+<rect x="20" y="449" width="270" height="75" rx="8" class="card"/>
+<rect x="20" y="449" width="5" height="75" rx="2" class="bara"/>
+<text x="34" y="469" class="ttl" text-anchor="start">System plan (optional)</text>
+<rect x="232.0" y="457" width="50.0" height="16" rx="8" class="taga"/>
+<text x="257.0" y="469" class="tagat" text-anchor="middle">planner</text>
+<text x="34" y="487" class="sm" text-anchor="start">For a feature across repos: one spec</text>
+<text x="34" y="502" class="sm" text-anchor="start">per repo, written from the system plan;</text>
+<text x="34" y="517" class="sm" text-anchor="start">parent: links it to the system spec.</text>
+<line x1="290" y1="146.0" x2="304" y2="146.0" class="ln"/>
+<line x1="290" y1="146.0" x2="304" y2="146.0" class="ln"/>
+<line x1="290" y1="225.5" x2="304" y2="225.5" class="ln"/>
+<line x1="290" y1="312.5" x2="304" y2="312.5" class="ln"/>
+<line x1="290" y1="399.5" x2="304" y2="399.5" class="ln"/>
+<line x1="290" y1="486.5" x2="304" y2="486.5" class="ln"/>
+<line x1="304" y1="146.0" x2="304" y2="486.5" class="ln"/>
+<line x1="304" y1="260" x2="323" y2="260" class="ln"/>
+<path d="M322,255 L330,260 L322,265 Z" class="ah"/>
+<rect x="330" y="116" width="360" height="330" rx="8" class="card"/>
+<rect x="330" y="116" width="5" height="330" rx="2" class="bara"/>
+<text x="344" y="136" class="ttl" text-anchor="start">spec.md</text>
+<rect x="548.0" y="124" width="134.0" height="16" rx="8" class="taga"/>
+<text x="615.0" y="136" class="tagat" text-anchor="middle">product-manager agent</text>
+<text x="344" y="160" class="nm" text-anchor="start">front matter</text>
+<text x="498" y="160" class="sm" text-anchor="start">status, tracks, parent, …</text>
+<text x="344" y="180" class="nm" text-anchor="start">Problem</text>
+<text x="498" y="180" class="sm" text-anchor="start">who, what it costs, why now</text>
+<text x="344" y="200" class="nm" text-anchor="start">Stories</text>
+<text x="498" y="200" class="sm" text-anchor="start">As a …, I want …, so that …</text>
+<text x="344" y="220" class="nm" text-anchor="start">Acceptance criteria</text>
+<text x="498" y="220" class="sm" text-anchor="start">Given / when / then</text>
+<rect x="498" y="225" width="57.6" height="15" rx="7" class="chipb"/>
+<text x="526.8" y="236" class="chipt" text-anchor="middle">AC-007.1</text>
+<rect x="561.6" y="225" width="57.6" height="15" rx="7" class="chipb"/>
+<text x="590.4" y="236" class="chipt" text-anchor="middle">AC-007.2</text>
+<text x="627.2" y="236" class="sm" text-anchor="start">…</text>
+<text x="344" y="256" class="nm" text-anchor="start">Non-goals</text>
+<text x="498" y="256" class="sm" text-anchor="start">what is left out on purpose</text>
+<text x="344" y="276" class="nm" text-anchor="start">Assumptions</text>
+<text x="498" y="276" class="sm" text-anchor="start">A1 … defaults, each with the</text>
+<text x="498" y="292" class="sm" text-anchor="start">other option and the criteria</text>
+<text x="344" y="312" class="nm" text-anchor="start">Notes for the architect</text>
+<text x="498" y="312" class="sm" text-anchor="start">non-binding hints</text>
+<text x="344" y="332" class="nm" text-anchor="start">Open questions</text>
+<text x="498" y="332" class="sm" text-anchor="start">only security, money, data,</text>
+<text x="498" y="348" class="sm" text-anchor="start">ambiguity; suggested answer</text>
+<text x="344" y="368" class="nm" text-anchor="start">Changelog</text>
+<text x="498" y="368" class="sm" text-anchor="start">created, approved, amended</text>
+<text x="344" y="434" class="sub" text-anchor="start">In the user's language: no code, no file names, no libraries.</text>
+<rect x="330" y="460" width="360" height="128" rx="8" class="gate"/>
+<text x="344" y="481" class="ttl" text-anchor="start">Approval: a person decides</text>
+<rect x="620" y="468" width="62" height="16" rx="8" class="tagp"/>
+<text x="651" y="480" class="tagpt" text-anchor="middle">person</text>
+<text x="344" y="502.0" class="sm" text-anchor="start">1. Answers the open questions. The assumptions</text>
+<text x="344" y="516.5" class="sm" text-anchor="start">    are approved together with the spec.</text>
+<text x="344" y="531.0" class="sm" text-anchor="start">2. cplat spec approve refuses while a question</text>
+<text x="344" y="545.5" class="sm" text-anchor="start">    is open or no criterion exists.</text>
+<text x="344" y="560.0" class="sm" text-anchor="start">3. The spec's draft PR lands on main; plan and</text>
+<text x="344" y="574.5" class="sm" text-anchor="start">    build may start only from an approved spec.</text>
+<line x1="510.0" y1="446" x2="510.0" y2="453" class="ln"/>
+<path d="M505.0,452 L510.0,460 L515.0,452 Z" class="ah"/>
+<rect x="730" y="116" width="260" height="60" rx="8" class="card"/>
+<rect x="730" y="116" width="5" height="60" rx="2" class="bara"/>
+<text x="744" y="136" class="ttl" text-anchor="start">design.md (optional)</text>
+<rect x="920.0" y="124" width="62.0" height="16" rx="8" class="taga"/>
+<text x="951.0" y="136" class="tagat" text-anchor="middle">architect</text>
+<text x="744" y="154" class="sm" text-anchor="start">How: decisions, module boundaries, the</text>
+<text x="744" y="169" class="sm" text-anchor="start">contract (API, events, errors), data.</text>
+<rect x="730" y="188" width="260" height="60" rx="8" class="card"/>
+<rect x="730" y="188" width="5" height="60" rx="2" class="bara"/>
+<text x="744" y="208" class="ttl" text-anchor="start">ADR  docs/adr/NNN-….md</text>
+<rect x="920.0" y="196" width="62.0" height="16" rx="8" class="taga"/>
+<text x="951.0" y="208" class="tagat" text-anchor="middle">architect</text>
+<text x="744" y="226" class="sm" text-anchor="start">Decisions that outlive the feature;</text>
+<text x="744" y="241" class="sm" text-anchor="start">created with cplat adr add.</text>
+<rect x="730" y="260" width="260" height="45" rx="8" class="card"/>
+<rect x="730" y="260" width="5" height="45" rx="2" class="bara"/>
+<text x="744" y="280" class="ttl" text-anchor="start">ux.md (website specs)</text>
+<rect x="908.0" y="268" width="74.0" height="16" rx="8" class="taga"/>
+<text x="945.0" y="280" class="tagat" text-anchor="middle">ux-designer</text>
+<text x="744" y="298" class="sm" text-anchor="start">Screens, flows, states, accessibility.</text>
+<rect x="730" y="317" width="260" height="75" rx="8" class="card"/>
+<rect x="730" y="317" width="5" height="75" rx="2" class="bara"/>
+<text x="744" y="337" class="ttl" text-anchor="start">plan.md</text>
+<rect x="920.0" y="325" width="62.0" height="16" rx="8" class="taga"/>
+<text x="951.0" y="337" class="tagat" text-anchor="middle">architect</text>
+<text x="744" y="355" class="sm" text-anchor="start">Tasks: files, dependencies, parallel</text>
+<text x="744" y="370" class="sm" text-anchor="start">safety and the criteria each covers.</text>
+<text x="744" y="385" class="sm" text-anchor="start">spec_hash pins the spec.</text>
+<rect x="914" y="371" width="57.6" height="15" rx="7" class="chipb"/>
+<text x="942.8" y="382" class="chipt" text-anchor="middle">AC-007.1</text>
+<rect x="730" y="404" width="260" height="60" rx="8" class="card"/>
+<rect x="730" y="404" width="5" height="60" rx="2" class="bara"/>
+<text x="744" y="424" class="ttl" text-anchor="start">Acceptance tests</text>
+<rect x="938.0" y="412" width="44.0" height="16" rx="8" class="taga"/>
+<text x="960.0" y="424" class="tagat" text-anchor="middle">tester</text>
+<text x="744" y="442" class="sm" text-anchor="start">Written before the code; each test</text>
+<text x="744" y="457" class="sm" text-anchor="start">names the criterion it proves.</text>
+<rect x="914" y="443" width="57.6" height="15" rx="7" class="chipb"/>
+<text x="942.8" y="454" class="chipt" text-anchor="middle">AC-007.1</text>
+<rect x="730" y="476" width="260" height="60" rx="8" class="card"/>
+<rect x="730" y="476" width="5" height="60" rx="2" class="bara"/>
+<text x="744" y="496" class="ttl" text-anchor="start">verification.md</text>
+<rect x="926.0" y="484" width="56.0" height="16" rx="8" class="taga"/>
+<text x="954.0" y="496" class="tagat" text-anchor="middle">reviewer</text>
+<text x="744" y="514" class="sm" text-anchor="start">Per criterion: met or not met,</text>
+<text x="744" y="529" class="sm" text-anchor="start">with the tests and the code.</text>
+<rect x="914" y="515" width="57.6" height="15" rx="7" class="chipb"/>
+<text x="942.8" y="526" class="chipt" text-anchor="middle">AC-007.1</text>
+<line x1="690" y1="524.0" x2="714" y2="524.0" class="ln"/>
+<line x1="714" y1="146.0" x2="714" y2="524.0" class="ln"/>
+<line x1="714" y1="146.0" x2="723" y2="146.0" class="ln"/>
+<path d="M722,141.0 L730,146.0 L722,151.0 Z" class="ah"/>
+<line x1="714" y1="218.0" x2="723" y2="218.0" class="ln"/>
+<path d="M722,213.0 L730,218.0 L722,223.0 Z" class="ah"/>
+<line x1="714" y1="282.5" x2="723" y2="282.5" class="ln"/>
+<path d="M722,277.5 L730,282.5 L722,287.5 Z" class="ah"/>
+<line x1="714" y1="354.5" x2="723" y2="354.5" class="ln"/>
+<path d="M722,349.5 L730,354.5 L722,359.5 Z" class="ah"/>
+<line x1="714" y1="434.0" x2="723" y2="434.0" class="ln"/>
+<path d="M722,429.0 L730,434.0 L722,439.0 Z" class="ah"/>
+<line x1="714" y1="506.0" x2="723" y2="506.0" class="ln"/>
+<path d="M722,501.0 L730,506.0 L722,511.0 Z" class="ah"/>
+<text x="730" y="556" class="sub" text-anchor="start">Then: PR, CI checks and merge;</text>
+<text x="730" y="572" class="sub" text-anchor="start">see the auto-merge flow.</text>
+<text x="20" y="614" class="ttl" text-anchor="start">Status of spec.md, changed only by cplat:</text>
+<rect x="350" y="625" width="54.0" height="24" rx="12" class="st"/>
+<text x="377.0" y="642" class="stt" text-anchor="middle">draft</text>
+<line x1="410.0" y1="637" x2="487" y2="637" class="ln"/>
+<path d="M486,632 L494,637 L486,642 Z" class="ah"/>
+<rect x="500" y="625" width="76.8" height="24" rx="12" class="st"/>
+<text x="538.4" y="642" class="stt" text-anchor="middle">approved</text>
+<line x1="582.8" y1="637" x2="737" y2="637" class="ln"/>
+<path d="M736,632 L744,637 L736,642 Z" class="ah"/>
+<rect x="750" y="625" width="76.8" height="24" rx="12" class="st"/>
+<text x="788.4" y="642" class="stt" text-anchor="middle">building</text>
+<line x1="832.8" y1="637" x2="897" y2="637" class="ln"/>
+<path d="M896,632 L904,637 L896,642 Z" class="ah"/>
+<rect x="910" y="625" width="46.4" height="24" rx="12" class="st"/>
+<text x="933.2" y="642" class="stt" text-anchor="middle">done</text>
+<text x="20" y="642" class="sub" text-anchor="start">amend sends it back to draft</text>
+<text x="20" y="658" class="sub" text-anchor="start">(any status → superseded)</text>
+<text x="20" y="690" class="sub" text-anchor="start">Written by:</text>
+<rect x="100" y="678" width="56.0" height="16" rx="8" class="tagp"/>
+<text x="128.0" y="690" class="tagpt" text-anchor="middle">a person</text>
+<rect x="166.0" y="678" width="56.0" height="16" rx="8" class="taga"/>
+<text x="194.0" y="690" class="tagat" text-anchor="middle">an agent</text>
+<rect x="232.0" y="678" width="62.0" height="16" rx="8" class="tagr"/>
+<text x="263.0" y="690" class="tagrt" text-anchor="middle">read only</text>
+<rect x="318.0" y="679" width="57.6" height="15" rx="7" class="chipb"/>
+<text x="346.8" y="690" class="chipt" text-anchor="middle">AC-007.1</text>
+<text x="383.6" y="690" class="sub" text-anchor="start">a criterion ID: it ties spec, plan, tests and verdict; cplat spec trace checks each has a test</text>
+</svg>

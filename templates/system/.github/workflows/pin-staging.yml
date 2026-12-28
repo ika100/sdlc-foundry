@@ -1,0 +1,201 @@
+name: pin-staging
+
+# Spec 093 / ADR-041: a build of a service that passed its smoke tests in dev is promoted to staging. `cplat ship deploy`
+# sends `repository_dispatch` (event pin-staging, payload {service, tag, spec, smoke, record}) after the green dev smoke when
+# `environments.staging.promote: after-dev-smoke` (system.yaml, or on the instance of the component). This workflow is the twin of pin-dev.yml:
+# it pins the tag in staging on a branch, opens a PR, closes older automatic staging PRs of the service, runs ci.yml on the
+# branch (a reusable-workflow call) and merges the PR only when every check passed. A red CI leaves the PR open with a
+# comment, and staging keeps its old image. It can only pin staging: prod is promoted only by `/instance:promote`.
+# #1470: where main requires status checks, CI runs once on the PR instead (see pin-dev.yml).
+run-name: pin-staging ${{ github.event.client_payload.service }} ${{ github.event.client_payload.tag }}   # ship deploy finds this run by name
+on:
+  repository_dispatch:
+    types: [pin-staging]
+
+permissions:
+  contents: write        # push the pin branch, merge the PR
+  pull-requests: write   # open, close superseded, comment, merge
+  actions: write         # dispatch ci.yml on the pin branch and approve its held PR runs (main requires PR checks: #368, #1470)
+
+concurrency:
+  group: pin-staging-${{ github.event.client_payload.service }}
+  cancel-in-progress: false
+
+jobs:
+  pin:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    outputs:
+      branch: ${{ steps.pin.outputs.branch }}
+      pr: ${{ steps.pin.outputs.pr }}
+      required: ${{ steps.pin.outputs.required }}
+      previous: ${{ steps.pin.outputs.previous }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Pin staging and open the PR
+        id: pin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SERVICE: ${{ github.event.client_payload.service }}
+          TAG: ${{ github.event.client_payload.tag }}
+          SPEC: ${{ github.event.client_payload.spec }}
+          SMOKE: ${{ github.event.client_payload.smoke }}
+          RECORD: ${{ github.event.client_payload.record }}
+        run: |
+          set -euo pipefail
+          [[ "$SERVICE" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "::error::invalid service '$SERVICE'"; exit 1; }
+          [[ "$TAG" =~ ^sha-[0-9a-f]{40}$ ]] || { echo "::error::invalid tag '$TAG' (expected sha-<40 hex>)"; exit 1; }
+          [[ -z "$RECORD" || "$RECORD" == https://github.com/* ]] || { echo "::error::invalid record '$RECORD'"; exit 1; }
+          out=$(uv run scripts/pin.py staging "$SERVICE" "$TAG")
+          echo "$out"
+          old=$(printf '%s\n' "$out" | sed -n "s/^.* in staging: \(.*\) -> .*$/\1/p" | head -n 1)
+          uv run scripts/render.py --check
+          if git diff --quiet; then echo "::notice::staging already runs $SERVICE:$TAG"; exit 0; fi
+          sha="${TAG#sha-}"; branch="pin/staging-$SERVICE-${sha::7}"   # the branch keeps the short sha
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git commit --signoff -am "chore(staging): promote $SERVICE to $TAG"
+          git push -u origin "$branch"
+          body=$(mktemp)
+          {
+            printf "Opened automatically under spec 093: a build of \`%s\` passed its smoke tests in dev, so staging follows it.\\n\\n" "$SERVICE"
+            printf -- "- service: \`%s\`\\n" "$SERVICE"
+            printf -- "- new tag: \`%s\`\\n" "$TAG"
+            printf -- "- staging ran before: \`%s\`\\n" "$old"
+            printf -- '- dev smoke: %s (spec %s), run record: %s\n\n' "$SMOKE" "$SPEC" "${RECORD:-not stored}"
+            printf "Merges itself when the system repo CI passes. If CI fails, the PR stays open and staging keeps \`%s\`.\\n" "$old"
+            printf "Revert this PR to put staging back on \`%s\`.\\n" "$old"
+          } > "$body"
+          url=$(gh pr create --base main --head "$branch" --title "chore(staging): promote $SERVICE to $TAG (automatic, spec 093)" \
+            --body-file "$body")
+          for older in $(gh pr list --state open --json number,headRefName \
+              --jq ".[] | select(.headRefName | startswith(\"pin/staging-$SERVICE-\")) | select(.headRefName != \"$branch\") | .number"); do
+            gh pr close "$older" --delete-branch --comment "Superseded by $url (a newer build of $SERVICE passed dev smoke)." || true
+          done
+          # #1470: a main that requires status checks (branch protection or a ruleset) counts only checks of the PR's head
+          # commit, so CI then runs once on the PR (next step) and not in this workflow (the ci job is skipped).
+          required=$( { gh api "repos/$GH_REPO/branches/main" --jq '.protection.required_status_checks.contexts // [] | .[]' || true
+                        gh api "repos/$GH_REPO/rules/branches/main" \
+                          --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context' || true
+                      } | sort -u)
+          { echo "required<<REQUIRED_EOF"; [ -z "$required" ] || echo "$required"; echo "REQUIRED_EOF"
+            echo "branch=$branch"; echo "pr=$url"; echo "previous=$old"; } >> "$GITHUB_OUTPUT"
+
+      - name: Start the PR's required checks, once (#1470)
+        if: steps.pin.outputs.required != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ steps.pin.outputs.pr }}
+          BRANCH: ${{ steps.pin.outputs.branch }}
+        run: |
+          set -euo pipefail
+          if [ "$(gh api "repos/$GH_REPO" --jq .private)" != "false" ]; then
+            # Private repo: a PR opened with the workflow token starts no pull_request runs, so run ci.yml on its branch.
+            gh workflow run ci.yml --ref "$BRANCH"
+            echo "started ci on $BRANCH for $PR"
+            exit 0
+          fi
+          # Public repos (#368): GitHub holds the runs of a PR that github-actions[bot] opened until someone approves them.
+          # Approve only this pin branch's pull_request runs at the commit this workflow pushed.
+          sha=$(gh pr view "$PR" --json headRefOid --jq .headRefOid)
+          runs() { gh api "repos/$GH_REPO/actions/runs?event=pull_request&head_sha=$sha" --jq ".workflow_runs[] | select(.head_branch == \"$BRANCH\") | $1"; }
+          # Approve every held run as it appears (GitHub creates the runs of one PR seconds apart), until the PR's `ci` run
+          # exists and runs; a `ci` run that failed at startup without a job blocks the merge forever (journey 2026-11-05).
+          ci_ok() {
+            id=$(runs 'select(.name == "ci" and .conclusion != "action_required") | .id' | head -1)
+            [ -n "$id" ] && [ "$(gh api "repos/$GH_REPO/actions/runs/$id/jobs" --jq .total_count)" != "0" ]
+          }
+          approve_held() {
+            for _ in $(seq 1 12); do
+              for id in $(runs 'select(.conclusion == "action_required") | .id'); do
+                if gh api -X POST "repos/$GH_REPO/actions/runs/$id/approve" >/dev/null; then echo "approved held run $id of $PR"
+                else echo "::warning::could not approve run $id: approve it on $PR (Checks tab) so it can merge"; fi
+              done
+              ci_ok && return 0
+              sleep 10
+            done
+            return 1
+          }
+          if ! approve_held; then
+            # No `ci` run of the PR, or one that never started: close and reopen the PR so GitHub runs its checks again.
+            echo "::notice::the ci run of $PR is missing or never started: reopening $PR to run its checks again"
+            gh pr close "$PR" && gh pr reopen "$PR"
+            approve_held || echo "::warning::the ci run of $PR still did not run: close and reopen $PR by hand so it can merge"
+          fi
+
+  ci:
+    needs: pin
+    if: needs.pin.outputs.pr != '' && needs.pin.outputs.required == ''   # #1470: else CI runs on the PR
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.pin.outputs.branch }}
+
+  merge:
+    needs: [pin, ci]
+    if: always() && needs.pin.outputs.pr != ''
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    steps:
+      - name: Merge when CI passed, otherwise leave the PR open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ needs.pin.outputs.pr }}
+          BRANCH: ${{ needs.pin.outputs.branch }}
+          PREVIOUS: ${{ needs.pin.outputs.previous }}
+          PIN_RESULT: ${{ needs.pin.result }}
+          REQUIRED: ${{ needs.pin.outputs.required }}
+          CI_RESULT: ${{ needs.ci.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          red() {
+            gh pr comment "$PR" --body "CI on this promotion ended with **$1** ($RUN_URL), so it was not merged and staging keeps \`$PREVIOUS\`."
+            echo "::error::CI $1: $PR stays open, staging keeps $PREVIOUS"
+            exit 1
+          }
+          if [ -n "$REQUIRED" ]; then
+            # #1470: main requires checks of the PR itself, started once by the pin job: wait for every required one.
+            [ "$PIN_RESULT" = "success" ] || red "a pin job that ended $PIN_RESULT"
+            checks_state() {   # pass | fail | pending over the required checks of the PR's head commit
+              states=$(gh pr checks "$PR" --json name,bucket --jq '.[] | "\(.bucket)\t\(.name)"' || true)
+              result=pass
+              while IFS= read -r ctx; do
+                [ -n "$ctx" ] || continue
+                b=$(printf '%s\n' "$states" | awk -F'\t' -v n="$ctx" '$2 == n {print $1}')
+                case "$b" in
+                  *fail*|*cancel*) echo fail; return ;;
+                  *pass*|*skipping*) ;;
+                  *) result=pending ;;
+                esac
+              done <<< "$REQUIRED"
+              echo "$result"
+            }
+            state=pending
+            for _ in $(seq 1 180); do
+              state=$(checks_state)
+              [ "$state" = pending ] || break
+              sleep 10
+            done
+            case "$state" in
+              fail) red "a failed required check" ;;
+              pending)
+                gh pr merge "$PR" --auto --squash --delete-branch
+                echo "::notice::the required checks of $PR still run after 30 min: auto-merge is on"
+                exit 0 ;;
+            esac
+          elif [ "$CI_RESULT" != "success" ]; then
+            red "$CI_RESULT"
+          fi
+          if gh pr merge "$PR" --squash --delete-branch; then
+            echo "merged $PR after green CI"
+            exit 0
+          fi
+          # main blocks the merge for a reason other than its required checks (a review, say): auto-merge waits for it.
+          gh pr merge "$PR" --auto --squash --delete-branch
+          echo "::notice::main does not allow the direct merge of $PR yet: auto-merge is on"
