@@ -10,6 +10,7 @@ import sys
 import pytest
 
 import ship
+from waiting import with_prelude
 from test_runs import clock, mem, store, stored  # noqa: F401  (fixtures)
 from units131_support import SPEC_ID, World
 
@@ -37,7 +38,8 @@ def refusing(w, monkeypatch, unit):
     """Every session of `unit` ends refused a publishing call, after it did its work."""
     (w.dir / "refuse-unit.txt").write_text(unit)
     wrap = w.dir / "claude-refused"
-    wrap.write_text(WRAPPER % {"py": sys.executable, "world": str(w.dir), "command": COMMAND, "real": str(w.dir / "claude")})
+    wrap.write_text(with_prelude(WRAPPER % {"py": sys.executable, "world": str(w.dir), "command": COMMAND,
+                                            "real": str(w.dir / "claude")}))
     wrap.chmod(wrap.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("CPLAT_CLAUDE", str(wrap))
     return w
