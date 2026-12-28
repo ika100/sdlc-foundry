@@ -10,12 +10,14 @@ tasks:
     covers: [AC-284.1]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t9
     title: Docs — the fence, the injection benchmark, the gate trigger and the changelog fragment
     files: [CONTRIBUTING.md, scripts/cplat/benchmark/README.md, docs/changelog.d/284-planted-instructions-in-untrusted-text.added.md]
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Alert poll fences label and annotation values as alert data in the issue and its comments
     files: [scripts/cplat/alertissues.py, tests/cplat/test_alertissues.py, tests/cplat/test_alertissues_fence_unit.py]
