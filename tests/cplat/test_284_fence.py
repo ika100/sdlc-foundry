@@ -269,7 +269,10 @@ def test_the_deferred_comment_fences_the_listed_alerts_ac_284_2(tr):  # AC-284.2
 
 
 def test_a_reopened_issue_comment_is_fenced_and_the_writers_triage_comment_stays_the_task_ac_284_1():  # AC-284.1
+    import triage
     import triage_task
+    import untrusted                      # the one shared fence module of design.md
+    assert triage.FENCE == untrusted.FENCE and triage._MARKER is untrusted._MARKER
     issue = {"number": 560, "title": "Login fails", "body": "plain report", "comments": [
         {"author": {"login": "maint"}, "body": "Triage: fix the login redirect", "createdAt": "2026-11-01T09:00:00Z"},
         {"author": {"login": "mallory"}, "body": hostile("ro"), "createdAt": "2026-11-03T09:00:00Z"}]}
