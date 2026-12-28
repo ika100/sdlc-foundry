@@ -359,6 +359,15 @@ def scan_verification(root: Path, path: Path) -> int:
     return 1
 
 
+def _docs_step_due(root: Path, ref: str) -> bool:
+    """Does the build's docs step follow for this spec? Never raises: a marker is bookkeeping."""
+    try:
+        import spec_docs
+        return spec_docs.decide(root, specmod.find(root, ref))["docs"] == "needed"
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def main(ns: argparse.Namespace, root: Path) -> int:
     if getattr(ns, "start", False):
         pid = start(root, ns.id, ns.base, ns.max, ns.budget)
@@ -380,8 +389,9 @@ def main(ns: argparse.Namespace, root: Path) -> int:
     rc = 0
     if ns.write:
         path = write(root, ns.id, text)
-        import runs
-        runs.mark(root, "build:image")
+        if not _docs_step_due(root, ns.id):    # else the docs step comes first, and markers only go forward (spec 261)
+            import runs
+            runs.mark(root, "build:image")
     print(json.dumps(result, indent=2) if ns.json else text, end="" if not ns.json else "\n")
     if ns.write:
         rc = scan_verification(root, path)

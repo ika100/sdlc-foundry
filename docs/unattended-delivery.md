@@ -40,6 +40,12 @@ The command `/component:ship <NNN>` resumes where it stopped (and makes the resu
 
 A `cplat` wait that the owner started in the run's checkout blocks the stop without counting it, as long as it still runs. Such waits are `cplat pr wait`, `cplat system ship next --wait` and `cplat dispatch wait`. The first line of the block reason reads `waiting: <command>; stops without progress: <n>/2`. The count only moves again once no wait runs ([ADR-093](adr/093-running-cplat-waits-are-visible-to-the-stop-hook.md)).
 
+### What a run no longer asks
+
+A frozen test or a criterion of another spec that must change no longer stops the build. When an independent review says a test is wrong, the tester corrects it with `cplat spec test-diff --correct <file> --kind <design|existing|main-moved>`; a changed criterion of another approved spec is recorded with `cplat spec corrections add <spec> --follows <spec|PR>`. The build goes on. A change to the criteria of the spec being built still stops at once. A path renamed on main needs no approval.
+
+The person approves every recorded item once, before the merge: `cplat component ship land` prints `waiting for the person:` and the unit ends escalated with one question per item (`C<n>`). Answer with `cplat dispatch answer <item> --question C<n> --answer approve` (or `reject: <reason>`), or run `cplat spec corrections approve|reject <spec> C<n>`. A rejected item's file goes back to its frozen content and its task is built once more with your reason. An unattended session cannot approve.
+
 ### Dependency patches
 
 When the security gate is red because of dependencies with a released fix, the run bumps them itself (`cplat deps patch`), re-runs the gates and commits the bump, or reverts it exactly. The PR body lists each bump under "Dependency patches" (a major bump is marked) and the run record has a `patches` section. At most 2 rounds; a finding without a fix, or a bump that breaks a gate, escalates.
@@ -75,7 +81,9 @@ Until 4.5.0 this was `dontAsk`, which also refused every file edit, because no a
 
 Logs are in `~/.cache/sdlc-foundry/headless/<repo>/`. The file `summary.log` has one line per run, and a desktop notification says how it ended: exit 0 shipped, 1 needs you, 3 inside the quiet window with `--no-wait`.
 
-The coordinator session runs on Sonnet unless you choose otherwise ([ADR-036](adr/036-coordinator-model-default-and-settings.md)); `cplat headless` always passes `--model`. Precedence: the `--model` flag, then `coordinator_model` in the repo's `.platform-settings.yml`, then in `~/.config/sdlc-foundry/settings.yml`, then `sonnet`. The value is `sonnet`, `opus` or `haiku`, or a map with a `default` and one entry per workflow (`build: opus`). Any other name is refused before anything starts. The architect, reviewer and product-manager agents have their own model and keep it.
+The coordinator session runs on Sonnet unless you choose otherwise ([ADR-036](adr/036-coordinator-model-default-and-settings.md)); `cplat headless` always passes `--model`. Precedence: the `--model` flag, then `coordinator_model` in the repo's `.platform-settings.yml`, then in `~/.config/sdlc-foundry/settings.yml`, then `sonnet`. The value is `sonnet`, `opus` or `haiku`, a full model ID that starts with `claude-`, or a map with a `default` and one entry per workflow (`build: opus`). Any other name is refused before anything starts, with a message naming the three aliases and the `claude-<…>` form.
+
+To roll back after a model change, pin the coordinator with a full ID such as `claude-sonnet-4-5`. Subagents follow their alias, which Claude Code resolves; pin them with the alias settings `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL` and `ANTHROPIC_DEFAULT_HAIKU_MODEL`. The architect, reviewer and product-manager agents have their own model and keep it.
 
 The option `--plugin-dir PATH` (repeatable) loads a plugin from a folder. The command `cplat platform runs benchmark <workflow> --plugins <worktree>/plugins` measures a change with the worktree's plugins before it is released. The record names the plugins (`dir`, `commit`, `dirty`) and the coordinator model.
 
@@ -136,7 +144,7 @@ It replaces these secrets:
 | `GITOPS_TOKEN` | the service's CI asking the system repo for the dev pin |
 | `SERVICE_REPOS_READ_TOKEN` | the gitops CI reading the service repos' CRDs |
 | `ALERTS_TOKEN` | filing alert issues in the component repos |
-| `SYSTEMS_TOKEN` | the cluster repo's CI reading the system repos |
+| `SYSTEMS_TOKEN` | the cluster repo's CI reading private system repos (public ones need no token) |
 | `PACKAGES_READ_TOKEN` | private release-asset wheels only |
 
 GitHub Packages registries (npm, Maven, NuGet) keep `PACKAGES_READ_TOKEN`: an installation token cannot read them.
@@ -171,3 +179,7 @@ To stop starting each run yourself, let `cplat dispatch` do it. It starts a fix 
 ## Safety on the free plan
 
 `main` cannot be protected on GitHub Free for private repos, so a human with write access can still push to it. Unattended runs cannot: the allowlist refuses `git push origin main`. Every automated merge (feature PRs through `cplat component ship land`, pin PRs through `pin-dev`) happens only after its checks passed. A merge happens without a human review of the PR. The approved spec, the acceptance tests written before the code, and the reviewer's `verification.md` (required for `done`) are the review. Use `/component:ship <NNN> --no-merge` to read the PR yourself first.
+
+## Background
+
+The recorded corrections that wait for one approval were specified in spec 269.

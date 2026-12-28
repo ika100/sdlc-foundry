@@ -12,8 +12,8 @@ time is up, or the context runs out; if `cplat ship` state says the run is unfin
 resumes it from disk (spec status, plan.md `done` flags, the ship state). Logs: ~/.cache/sdlc-foundry/headless/<repo>/.
 
 The coordinator model (spec 100) is always passed as `--model`: the flag, else `coordinator_model` in the repo's
-`.platform-settings.yml`, else in ~/.config/sdlc-foundry/settings.yml (see settings.py), else sonnet; only sonnet, opus
-and haiku are accepted. `--plugin-dir PATH` (repeatable) loads a plugin from a folder for the sessions.
+`.platform-settings.yml`, else in ~/.config/sdlc-foundry/settings.yml (see settings.py), else sonnet; only sonnet, opus,
+haiku or a full model ID `claude-<…>` are accepted. `--plugin-dir PATH` (repeatable) loads a plugin from a folder for the sessions.
 
 One budget (spec 102) covers the run and every ship under it: 180 min, 60 invocations, 6 CI reruns and $15 per spec in the
 prompt; `--budget KEY=VALUE` (repeatable, a number or `off`) replaces a limit. The next session is not started once a limit
@@ -294,6 +294,14 @@ def claude_cmd(prompt: str, model: str | None, plugin_dirs: list[str] | None = N
     return cmd
 
 
+def gitops_edit_dirs(repo: Path) -> list[str]:
+    """The folder of this clone's gitops checkouts (spec 279), made now so that the session may `cd` into it."""
+    import gitops_cover
+    root = gitops_cover.gitops_root(repo)
+    root.mkdir(parents=True, exist_ok=True)
+    return [str(root)]
+
+
 def spec_ids(repo: Path, refs: list[str]) -> list[str]:
     import spec as specmod
     out = []
@@ -548,7 +556,7 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
     ap.add_argument("--quiet", help="HH:MM-HH:MM: never start a session inside this window")
     ap.add_argument("--no-wait", action="store_true", help="instead of waiting: exit 3 inside the quiet window, exit 1 (`slot busy: held by <command> ...`) when "
                     "every slot of the repo is held (spec 184)")
-    ap.add_argument("--model", help="coordinator model: sonnet (default), opus or haiku; else the settings files")
+    ap.add_argument("--model", help="coordinator model: sonnet (default), opus, haiku or a full model ID claude-<…>; else the settings files")
     ap.add_argument("--plugin-dir", action="append", default=[], help="load a plugin from this folder (repeatable)")
     ap.add_argument("--parallel", type=int, default=None, metavar="N",
                     help="unit mode: independent tasks run at once, at most N per batch (default 3; 1 runs one task per session; spec 159)")
@@ -594,7 +602,12 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
             extra, not_allowed = envprefix.commands(repo, ids)
             allow += [f"Bash({c})" for c in extra]
     rules = repo_rules(repo)
-    cmd = claude_cmd(prompt, model, dirs, allow, deny, system_clones(repo, ids) if command == "/system:ship" else None, rules, repo)
+    gitops_dirs = gitops_edit_dirs(repo) if command == "/component:ship" else []
+    if gitops_dirs:      # spec 279: the session edits the gitops checkout; `cplat` validates and commits it
+        rules = {k: list(v) for k, v in rules.items()}
+        rules.setdefault("allow", []).extend(f"{tool}(/{d}/**)" for d in gitops_dirs for tool in ("Edit", "Write"))
+    session_dirs = system_clones(repo, ids) if command == "/system:ship" else gitops_dirs or None
+    cmd = claude_cmd(prompt, model, dirs, allow, deny, session_dirs, rules, repo)
     if ns.dry_run:
         print(shlex.join(cmd))
         if allow is not None:
@@ -624,7 +637,7 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
             print(allowlist_block(allow, deny or [], not_allowed), flush=True)
             targets = plan_targets(repo, ids) if command == "/system:ship" else None
             run_ctx = preflight.RunContext(allow=allow, deny=deny or [], plugin_dirs=dirs, model=model, run_id=rid,
-                                           add_dirs=system_clones(repo, ids) if command == "/system:ship" else [])
+                                           add_dirs=session_dirs or [])
             failure = preflight.check(repo, command, ids, targets, deny=deny, run=run_ctx)
             if failure:
                 print(failure.line(), flush=True)
@@ -644,7 +657,7 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
                             announced.add(c)
                             print(f"run allowlist: added {c}", flush=True)
                     session_env.update(preflight.env(allow))      # the session's CPLAT_RUN_ALLOWLIST names the added command too
-                return claude_cmd(p, model, dirs, allow, deny, rules=rules, repo=repo)
+                return claude_cmd(p, model, dirs, allow, deny, session_dirs, rules, repo)
 
             return supervisor.drive(repo, command, ids, prompt, make_cmd,
                                     session_env, rid, ns, log, state)

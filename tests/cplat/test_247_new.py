@@ -130,6 +130,27 @@ def test_ac_247_5_the_cluster_repos_check_passes_once_the_system_pr_is_merged_an
     assert "ERROR" not in p.stdout + p.stderr
 
 
+def test_ac_247_5_a_new_system_can_pull_private_images(world, capsys):  # AC-247.5, #1682
+    rc, out = run(world.args(MANIFEST), capsys)
+    assert rc == 0, out
+    cdir = world.out / "acme-cluster"
+    doc = yaml.safe_load((cdir / "cluster.yaml").read_text())
+    assert doc["pullSecret"] == {"key": "ghcr-read", "registry": "ghcr.io"} and "external-secrets" in doc["operators"]
+    p = subprocess.run([sys.executable, "scripts/render.py"], cwd=cdir, capture_output=True, text=True)   # the template's own task
+    assert p.returncode == 0, p.stdout + p.stderr
+    text = (cdir / "rendered" / "operators" / "pull-secret.yaml").read_text()
+    assert "kind: ClusterExternalSecret" in text and "operators/pull-secret.yaml" in (cdir / "rendered" / "kustomization.yaml").read_text()
+    # #1684: the lines the secrets scan reads as credentials carry its allow comment
+    flagged = [ln for ln in text.splitlines() if re.match(r"\s*(- )?(externalSecretName|secretKey): ", ln)]
+    assert len(flagged) == 3 and all(ln.endswith("# pragma: allowlist secret") for ln in flagged), flagged   # interface: detect-secrets reads this comment
+
+
+def test_ac_247_5_public_system_repos_need_no_token_step(world, capsys):  # AC-247.5, #1683
+    rc, out = run(world.args(MANIFEST, "--public"), capsys)
+    assert rc == 0, out
+    assert "SYSTEMS_TOKEN" not in out and "cd acme-cluster && devbox run cluster-up" in out
+
+
 def test_ac_247_5_the_dev_environment_gets_lgtm_staging_and_prod_do_not(world, capsys):  # AC-247.5
     rc, out = run(world.args(MANIFEST), capsys)
     assert rc == 0, out

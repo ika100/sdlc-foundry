@@ -3,8 +3,8 @@
 # `cplat platform rules check` validates all of it.
 schema: 1
 baseline:
-  commit: "5773a9683d0bf56ac438516d8d52dc1d8b3ee527"
-  prompt_bytes: 425570
+  commit: "77ead867e7dd0205c8b8a858abdcb3e4424cbeeb"
+  prompt_bytes: 428035
   history:                       # newest last; written only by `cplat platform rules rebaseline`
     - date: "2026-11-12"
       old: 345859
@@ -111,10 +111,15 @@ baseline:
       new: 425570
       reason: "spec 258 adds schedule and suspend flags to /component:add and /component:set"
       benchmark_runs: [20261219T235847Z-659f7ecc, 20261220T000006Z-0458c2b1]
+    - date: "2026-12-27"
+      old: 425570
+      new: 428035
+      reason: "spec 269 adds the correction flow to the build and ship prompts and build-test-approval"
+      benchmark_runs: [20261227T123150Z-d53da585, 20261227T123429Z-a902120e]
 hard:
   acceptance-tests-fixed:
     enforced_by: cplat spec test-diff
-    source: spec 048, spec 165, spec 239
+    source: spec 048, spec 165, spec 239, spec 269
   conflicts-not-resolved-by-hand:
     enforced_by: cplat component build merge
     source: ADR-023

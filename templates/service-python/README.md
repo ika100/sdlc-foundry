@@ -2,6 +2,12 @@
 
 {{ description }}
 
+<!-- docs:features -->
+<!-- /docs:features -->
+
+<!-- docs:usage -->
+<!-- /docs:usage -->
+
 Owned by {{ owner_team }}.
 
 ## Quick start

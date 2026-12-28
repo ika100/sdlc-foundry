@@ -1,14 +1,28 @@
 ---
+import fs from 'node:fs';
+import path from 'node:path';
 import Default from '@astrojs/starlight/components/Footer.astro';
+import { latestRelease } from '../../scripts/lib.mjs';
+
+// the site is published from main, so it can be ahead of the version a reader has installed (the build runs in site/)
+const release = latestRelease(fs.readFileSync(path.resolve(process.cwd(), '..', 'docs', 'CHANGELOG.md'), 'utf8'));
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
 <Default {...Astro.props}><slot /></Default>
+{release && (
+  <p class="docs-version">
+    These docs describe the <code>main</code> branch. The latest release is <a href={`${base}/reference/changelog/`}>{release}</a>, so a page can describe a change that is not released yet.
+  </p>
+)}
 <p class="legal-links">
   <a href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/legal/imprint/`}>Impressum / Legal notice</a> ·
   <a href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/legal/privacy/`}>Datenschutz / Privacy</a>
 </p>
 
 <style>
+  .docs-version { margin-top: 1.5rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+  .docs-version a { color: inherit; }
   .legal-links { margin-top: 1.5rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
   .legal-links a { color: inherit; }
 </style>

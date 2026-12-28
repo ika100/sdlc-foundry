@@ -21,6 +21,8 @@ The sample system (`ika100-demo/bench-files-*`, private; that organization's `GI
 
 It is opt-in: `cplat platform eval-gate` (and so `cplat platform release`) asks for it only when a prompt under `plugins/web/` or the UX step's decision `scripts/cplat/spec_ux.py` changed since the last release; a change to `spec_ux.py` alone asks for `ux-plan` only. `cplat platform rules rebaseline` keeps asking for `quick-task` and `build`.
 
+A model change (a different model ID for a family since the last release) also asks for the default benchmarks, `quick-task` and `build`; every record holds `benchmark.model_ids`, the IDs it ran on.
+
 ## test-review
 
 `cplat platform runs benchmark test-review --plugins plugins` (spec 230) runs `svc:reviewer` in test-review mode on a seeded fixture and judges its reply. The fixture is the spec `903-greet-cli` with its design and eight acceptance tests in `seeds/test-review.json`: exactly one contradiction of each kind (`fixture`, `contract`, `design`, `test pair`, `criterion`) and two tests that agree with everything. The session writes the reply lines to `test-review-reply.txt`; the run is `done` only when every seeded contradiction is reported with its kind (the pair naming both tests) and no finding names a consistent test (`testreview_eval.judge`).

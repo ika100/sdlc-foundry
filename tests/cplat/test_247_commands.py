@@ -140,6 +140,15 @@ def test_ac_247_4_component_set_names_the_missing_operator_and_opens_the_cluster
     assert "cloudnative-pg" in listed["operators"]
 
 
+def test_a_backup_names_the_operators_it_needs_and_opens_the_cluster_pr(world, tmp_path, capsys):  # AC-247.4, #1692
+    repo = build_repo(tmp_path, system({"orders-db": {"type": "database"}}, {"api": comp("api", ["orders-db"])}))
+    world.cluster("home", systems=SHOP, operators=["cloudnative-pg", "external-secrets"])
+    rc, out = run("resource", "backup", "orders-db", "--env", "prod", "--to", "db-backups", "--schedule", "daily", "--repo-dir", repo, capsys=capsys)
+    assert rc == 0, out
+    for op in ("cert-manager", "plugin-barman-cloud", "seaweedfs"):
+        assert re.search(rf"operator {op} \(prod\): acme/home does not provide it; opened https://", out), out
+
+
 def test_ac_247_4_an_open_pr_on_the_operator_branch_is_reused(world, repo, capsys, monkeypatch):  # AC-247.4
     slug, bare = world.cluster("home", systems=SHOP, operators=["kyverno"])
     work =repo.parent / "seed-clone"
@@ -150,7 +159,8 @@ def test_ac_247_4_an_open_pr_on_the_operator_branch_is_reused(world, repo, capsy
     monkeypatch.setenv("GH_OPEN_PRS", json.dumps({"cluster/operators-shop": "https://github.com/acme/home/pull/5"}))
     rc, out = add_database(repo, capsys)
     assert rc == 0, out
-    assert "operator cloudnative-pg (dev): acme/home does not provide it; opened https://github.com/acme/home/pull/5" in lines(out), out
+    assert "operator cloudnative-pg (dev): acme/home does not provide it; added to https://github.com/acme/home/pull/5" in lines(out), out
+    assert "cloudnative-pg" in git(bare, "show", "cluster/operators-shop:cluster.yaml"), "the open PR carries the operator (#1745)"
     assert not any(c.startswith("pr create") for c in world.gh()), "the open PR is reused, no second one"
 
 

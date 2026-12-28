@@ -198,7 +198,7 @@ def main(argv: list[str]) -> int:
     app_dir = gitops.find_app(repo, ns.app)
     m = model.load_dir(app_dir)
     check_args(ns, m)
-    ns.context = envcluster.env_context(repo, m, ns.env, ns.context)
+    ns.context = envcluster.acting_context(repo, m, ns.env, ns.context)
     system, db, env, ctx = app_dir.name, ns.name, ns.env, ns.context
     try:
         state = backupstate.restore_state(app_dir, env, db)

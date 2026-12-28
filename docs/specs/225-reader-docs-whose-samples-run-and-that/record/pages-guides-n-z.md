@@ -7,6 +7,7 @@ Date: 2026-11-28. Sources compared: `plugins/*/commands/*.md`, `plugins/*/agents
 | `docs/REVIEWING-A-SPEC.md` | fixed: the red flag about earlier specs said the old criterion is "struck through as withdrawn"; the product-manager marks the new criterion `(replaces AC-<NNN>.<n>)` and the old one `superseded by` it |
 | `docs/UPGRADES.md` | consistent |
 | `docs/USER-JOURNEY.md` | fixed: the gitops repo is `<owner>/<system>-gitops` (was `<you>/taskboard`, also in `--system` and `bootstrap`); build phase 3 is one `devbox run ci` with an agent only for a red gate (was three parallel agents); `/instance:secret set` takes `<component>/<env>`; triage also routes `needs-exploring`; shape list and starter set are generated regions |
+| `docs/self-hosted-runners.md` | fixed: the reference image linked a private repository no reader can open (checked 2026-12-27, when the page joined the site, against `templates/*/.github/workflows/ci.yml`, `templates/system/.github/workflows/alerts.yml`, `scripts/cplat/doctor.py` and `scripts/cplat/assets/workflows/cplat-retro.yml`; the timings of the ARC section are not checkable) |
 | `docs/templates.md` | fixed: the shape list is the generated `shapes` region (it lacked `cluster-gitops` in the sentence); plugin per shape kept in one sentence from `shapes.yml` |
 | `docs/unattended-delivery.md` | consistent |
 

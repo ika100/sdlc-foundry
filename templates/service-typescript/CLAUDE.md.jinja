@@ -75,6 +75,8 @@ CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` 
 
 ## Conventions
 
+- **User docs:** the build's docs step rewrites only the text between `<!-- docs:* -->` markers in `README.md` and the file `docs/api.md`; put your own text outside the markers. `docs: none` in `.platform-settings.yml` turns the step off.
+
 - **Layout.** `src/app.ts` builds the Fastify app (routes, hooks) without listening; `src/server.ts` starts it. Add routes as Fastify plugins under `src/routes/` registered in `buildApp`. ESM throughout: relative imports end in `.js`.
 - **TypeScript strict.** No `any` without a justifying comment; `devbox run typecheck` must be clean.
 - **Validation:** declare a JSON schema (`schema: { body, querystring, params, response }`) on every route that takes input, so that Fastify rejects bad input with 400 before your handler runs.

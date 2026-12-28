@@ -8,6 +8,9 @@ import { alertsToAsides, convertWikiLinks, firstHeading, regionsToMdx, rewriteLi
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = path.join(ROOT, 'site', 'src', 'content', 'docs');
 const BASE = '/sdlc-foundry';
+// "Edit page" of a copied page opens its source; the changelog has none, because entries are fragments in docs/changelog.d/
+const EDIT = 'https://github.com/ika100/sdlc-foundry/edit/main/';
+const NOT_EDITED = new Set(['docs/CHANGELOG.md']);
 
 /** repo file -> site page. `slug` is relative to the docs collection. */
 const PAGES = [
@@ -33,6 +36,9 @@ const PAGES = [
   { src: 'docs/BACKUP-AND-RESTORE.md', slug: 'guides/backup-and-restore', title: 'Backup and restore', order: 8 },
   { src: 'docs/CLUSTERS.md', slug: 'guides/clusters', title: 'Clusters shared by several systems', label: 'Shared clusters', order: 9 },
   { src: 'docs/several-clusters.md', slug: 'guides/clusters/several-clusters', title: 'Several clusters', label: 'Several clusters', order: 9 },
+  { src: 'docs/EXTERNAL-COMPONENTS.md', slug: 'guides/external-components', title: 'External components per environment', label: 'External components', order: 9 },
+  { src: 'docs/self-hosted-runners.md', slug: 'guides/self-hosted-runners', title: 'Self-hosted CI runners', order: 9 },
+  { src: 'docs/dispatch-remote.md', slug: 'guides/dispatch-remote', title: 'Remote slots: build an item on another machine', label: 'Remote slots', order: 6 },
   { src: 'docs/RESOURCES.md', slug: 'reference/domain-model/resources', title: 'Resources, scaling and upgrades', label: 'Resources, scaling and upgrades', order: 12 },
   { src: 'docs/AGENTS.md', slug: 'guides/agents', title: 'The agent orchestration model', label: 'Agent orchestration', order: 10 },
   { src: 'docs/ARCHITECTURE.md', slug: 'guides/architecture', title: 'Architecture', order: 11 },
@@ -100,7 +106,7 @@ for (const page of PAGES) {
   const outBase = path.join(OUT, page.slug);
   fs.mkdirSync(path.dirname(outBase), { recursive: true });
   for (const ext of ['.md', '.mdx']) fs.rmSync(outBase + ext, { force: true });
-  fs.writeFileSync(outBase + (hasRegions ? '.mdx' : '.md'), withFrontMatter(converted, { title: page.title, label: page.label, description: description(src), order: page.order, editUrl: false }));
+  fs.writeFileSync(outBase + (hasRegions ? '.mdx' : '.md'), withFrontMatter(converted, { title: page.title, label: page.label, description: description(src), order: page.order, editUrl: NOT_EDITED.has(page.src) ? false : EDIT + page.src }));
 }
 // the ADR index is the landing page of its folder
 fs.mkdirSync(path.join(OUT, 'reference', 'adr'), { recursive: true });

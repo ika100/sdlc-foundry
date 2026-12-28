@@ -191,7 +191,7 @@ def _classify(doc: dict, clone: Path) -> dict:
         return {**found, "outcome": "usage-limit", "reset_at": reset}
     if doc["kind"] == "ship" and state.get("gitops"):
         return {**found, "outcome": "escalated", "pull_request": pr,
-                "escalation": {"cause": "decision", "reason": "the ship opened gitops pull requests: ship it on the dispatcher's machine"}}
+                "escalation": {"cause": "decision", "reason": "the ship has gitops pull requests to merge (opened or recorded): ship it on the dispatcher's machine"}}
     unit = {"unit": doc["unit"], "kind": doc["kind"], "worktree": str(clone), "branch": doc["branch"], "item": doc["item"]}
     obs = dispatch_units._classify(clone, unit)
     if obs.state == "land":

@@ -80,6 +80,8 @@ def save(app_dir: Path, y: YAML, data) -> None:
 def render(repo: Path) -> None:
     """Regenerate ApplicationSets/overlays with the repo's own scripts/render.py."""
     run(script_cmd("scripts/render.py"), cwd=repo)
+    import system_readme
+    system_readme.write(repo)
 
 
 def rendered_changes(repo: Path) -> list[str]:
@@ -177,6 +179,7 @@ def discard_changes(repo: Path) -> None:
     for d in GENERATED:              # one call per folder: a folder git does not know would make the whole call do nothing
         run(["git", "checkout", "-q", "--", d], cwd=repo, check=False)
         run(["git", "clean", "-fdq", "--", d], cwd=repo, check=False)
+    run(["git", "checkout", "-q", "--", "README.md"], cwd=repo, check=False)   # the system:overview block (spec 261)
 
 
 def _create_pr(repo: Path, title: str, body: str) -> str:
@@ -204,6 +207,7 @@ def open_pr(repo: Path, branch: str, title: str, body: str) -> str:
         created = True
         for d in GENERATED:
             run(["git", "add", "-A", "--", d], cwd=repo, check=False)
+        run(["git", "add", "--", "README.md"], cwd=repo, check=False)
         run(["git", *core.git_identity(repo), "commit", "-q", "-m", title], cwd=repo)
         if left := rendered_changes(repo):
             raise PlatformError("files changed outside the commit: " + ", ".join(left[:10]) + (" …" if len(left) > 10 else ""))

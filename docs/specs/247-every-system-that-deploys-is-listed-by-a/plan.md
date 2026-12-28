@@ -1,7 +1,7 @@
 ---
 spec_id: 247-every-system-that-deploys-is-listed-by-a
 shape: platform
-spec_hash: ad9e744d8127
+spec_hash: 2b284ef74ad1
 summary: The cluster repo becomes the only owner of operators; /system:new creates or joins it, /platform:update --migrate moves 5.x systems
 tasks:
   - id: d1
