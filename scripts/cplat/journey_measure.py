@@ -253,7 +253,8 @@ def _journey_split(rec: dict, threads, evidence) -> dict:
 DOCS_KILL_SHARE = 0.05   # spec 261: a docs step over this share of a journey's tokens must have produced correct docs
 
 
-def _docs_windows(tree: list[dict]) -> list[tuple[float, float]]:
+def _docs_windows(tree: list[dict]) -> list[tuple[float, float, list[str]]]:
+    """Per `build:docs` phase: its window and the session ids of the record that ran it (not those of the other repos)."""
     out = []
     for rec in tree:
         for ph in rec.get("phases") or []:
@@ -261,24 +262,31 @@ def _docs_windows(tree: list[dict]) -> list[tuple[float, float]]:
                 a = journey_sources.parse_ts(ph.get("started_at"))
                 b = journey_sources.parse_ts(ph.get("ended_at") or rec.get("ended_at"))
                 if a and b and b > a:
-                    out.append((_epoch(a), _epoch(b)))
+                    out.append((_epoch(a), _epoch(b), journey_sources._sessions(rec)))
     return out
 
 
-def _docs_step(tree: list[dict], paths: dict[str, list[str]], total: int, correct: str | None) -> dict:
+def _docs_step(tree: list[dict], repo_sess: list[dict], total: int, correct: str | None) -> dict:
     """The docs step of a journey: tokens and time of the `build:docs` phases, its share, and the keep/remove verdict (spec 261)."""
     windows = _docs_windows(tree)
     flag = None if correct is None else correct == "yes"
     if not windows:
         return {"ran": False, "tokens": 0, "share": 0.0, "duration_s": 0.0, "correct": flag, "verdict": "keep"}
-    tok = sum(tokens(paths, a, b)["total"] for a, b in windows)
+    by_id = {rs["session"]: str(rs["path"]) for rs in repo_sess if rs["path"] is not None}
+    tok, cost = 0, 0.0
+    for a, b, ids in windows:
+        own = [by_id[i] for i in dict.fromkeys(ids) if i in by_id]
+        group = {"repo_sessions": own, "repo_subagents": [p for f in own for p in _subagents(f[:-len(".jsonl")])]}
+        t = tokens(group, a, b)
+        tok += t["total"]
+        cost = None if cost is None or t["cost_usd"] is None else cost + t["cost_usd"]
     share = round(tok / total, 3) if total else 0.0
     if share <= DOCS_KILL_SHARE or flag is True:
         verdict = "keep"
     else:
         verdict = "unjudged" if flag is None else "remove"
-    return {"ran": True, "tokens": tok, "share": share, "duration_s": round(sum(b - a for a, b in windows), 1),
-            "correct": flag, "verdict": verdict}
+    return {"ran": True, "tokens": tok, "share": share, "duration_s": round(sum(b - a for a, b, _ in windows), 1),
+            "cost_usd": None if cost is None else round(cost, 2), "correct": flag, "verdict": verdict}
 
 
 def _docs_issue(journey: str, step: dict) -> None:
@@ -324,8 +332,9 @@ def _print_text(result: dict) -> None:
           f" {g['queue_min']} min queued, CI active {g['ci_active_min']} min")
     print(f"questions {q['questions']} in {q['rounds']} rounds")
     d = result["docs_step"]
+    usd = "" if d.get("cost_usd") is None else f", USD {d['cost_usd']:.2f}"
     print("docs step: did not run" if not d["ran"] else
-          f"docs step: {d['tokens']} tokens ({d['share'] * 100:.1f}% of the journey), {d['duration_s']}s, verdict {d['verdict']}")
+          f"docs step: {d['tokens']} tokens{usd} ({d['share'] * 100:.1f}% of the journey), {d['duration_s']}s, verdict {d['verdict']}")
     if "steps" in result:
         names = ["wall", "person", "agents", "coord", "child", *[label for _, label in LABELS]]
         print(f"{'step':32} " + " ".join(f"{n:>7}" for n in names) + f" {'tokens':>8} {'PRs':>4}")
@@ -396,7 +405,7 @@ def main(argv: list[str]) -> int:
         "wall": {**wall, "subagents": n_sub, "repo_sessions": len(repo_sess), "inputs": inputs(sessions, start, end)},
         "tokens": tokens(paths, start, end), "questions": questions(sessions, start, end),
         "github": github(ns.repos, runs_found, start_dt, end_dt, merges), "warnings": warnings}
-    result["docs_step"] = _docs_step(tree, paths, result["tokens"]["total"], ns.docs_correct)
+    result["docs_step"] = _docs_step(tree, repo_sess, result["tokens"]["total"], ns.docs_correct)
     if ns.steps:
         rows = []
         for label, a, b in _steps(ns.steps, start, end):
