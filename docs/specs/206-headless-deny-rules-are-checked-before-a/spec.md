@@ -1,9 +1,10 @@
 ---
 spec_id: 206-headless-deny-rules-are-checked-before-a
 title: Headless deny rules are checked before a session starts
-status: done
+status: approved
 priority: P1
 shape: platform
+tracks: [1769]
 ---
 
 # 206 — Headless deny rules are checked before a session starts
@@ -28,12 +29,21 @@ As a platform maintainer, I want CI to fail when a refused rule over- or under-m
 - **AC-206.6** Given the refused rules as the platform generates them today, when a session of an unattended run queries a pull request with `gh api repos/<owner>/<repo>/pulls/<n> --jq .mergeable` or a GraphQL query that reads `mergeStateStatus`, then the query is not refused, while every merge command of AC-206.2 still is.
 - **AC-206.7** Given the platform's test suite, when it runs in CI, then it performs the checks of AC-206.1 and AC-206.2 for default branches `main`, `master`, `trunk` and `develop` and for both the component and the system ship branches, and a rule that over- or under-matches fails CI with a message naming the rule and the command.
 
+Raw cluster writes (#1769).
+
+- **AC-206.8** Given the refused rules of an unattended run, when a session calls `kubectl` with `apply`, `create`, `replace`, `patch`, `edit`, `delete`, `scale`, `autoscale`, `expose`, `run`, `set`, `label`, `annotate`, `drain`, `cordon`, `uncordon`, `taint`, `exec`, `attach`, `debug`, `cp`, `rollout restart`, `rollout undo`, `rollout pause` or `rollout resume`, or `helm` with `install`, `upgrade`, `uninstall`, `delete` or `rollback`, then the command is refused: written plainly, with global flags before the verb (`kubectl -n shop delete pod x`, `helm --kube-context c upgrade shop charts/shop`), and as a part of a compound command (`kustomize build k | kubectl apply -f -`). The must-refuse sample of AC-206.2 also holds at least one command for each of these verbs, two with flags before the verb and the `kustomize` pipe.
+- **AC-206.9** Given the same rules, when a session reads a cluster or runs a platform command that changes one, then the command is not refused by them. The must-allow sample of AC-206.1 also holds `kubectl get pods -n shop`, `kubectl -n shop describe deploy shop-api`, `kubectl logs shop-api-0 --tail 50`, `kubectl top pods`, `kubectl config current-context`, `kubectl rollout status deploy/shop-api`, `kubectl wait --for=condition=ready pod/shop-api-0`, `kubectl auth can-i delete pods`, `kubectl port-forward svc/shop-api 8080:80`, `helm list -A`, `helm template shop charts/shop`, `devbox run cluster-up` and `cplat resource restore shop-db --env dev --to latest`.
+- **AC-206.10** Given the refused rules of AC-206.8, when the refused rules from before this amendment are compared with the new list, then every earlier rule is still in it, in the same order, and only rules for `kubectl` and `helm` were added. (guard)
+
 ## Non-goals
 
 - Allowing a force push of the run's own feature branch (`--force-with-lease`) after a rebase: AC-131.10 keeps refusing it; landing a branch that conflicts with main is retro item 5.
 - Checking deny or ask rules of the user's own settings layers: AC-131.11 already refuses a run that such a rule blocks.
 - Guarding pushes written another way (`git -C . push`, a full path to git, `sh -c`): a Bash rule cannot match them (spec 131 limits stay).
-- Changing which actions are refused; this spec only makes the existing refusals exact.
+- Changing which other actions are refused: apart from the cluster writes of AC-206.8, this spec only makes the existing refusals exact.
+- Attended sessions: these rules belong to unattended runs; the permission rules of the templates stay as they are.
+- Local changes that reach no cluster, such as `kubectl config use-context` or `helm repo add`.
+- Cluster tools other than `kubectl` and `helm`, such as `argocd`, `flux` or `k3d`.
 
 ## Assumptions
 
@@ -45,9 +55,18 @@ As a platform maintainer, I want CI to fail when a refused rule over- or under-m
 - **A6** A tag push (`git push origin v1.2.0`) is in the must-allow sample only to prove that no refused rule catches it; it does not add an allow rule (other option: leave tags out of the sample; affects AC-206.1).
 - **A7** CI covers the default branches `main`, `master`, `trunk` and `develop` (other option: `main` only; affects AC-206.7).
 
+- **A8** The added rules refuse a write even with `--dry-run`, although some templates allow `kubectl apply --dry-run=*` in attended sessions, because a Bash rule cannot make an exception for a flag (other option: leave `kubectl apply` with `--dry-run` directly after the verb open, which no refused rule can express next to a refused `apply`; affects AC-206.8).
+- **A9** The verbs `run`, `expose`, `autoscale`, `uncordon`, `attach`, `debug`, `rollout pause`, `rollout resume` and `helm delete` are refused too, although #1769 does not name them, because they change a cluster or a running container in the same way (other option: only the verbs of the issue; affects AC-206.8).
+- **A10** The rules hold for every cluster, the local k3d one included, because a rule cannot tell clusters apart; a run changes a cluster through `cplat` or a `devbox` script, whose own calls no Bash rule sees (affects AC-206.8, AC-206.9).
+- **A11** A1 no longer holds for cluster writes: this spec adds refused actions of its own to the list of AC-131.10, which stays active for all others (other option: amend spec 131; affects AC-206.8).
+
 ## Notes for the architect
 
 - The refused rules and a matcher already exist next to the run allowlist, with an import-time self-check and test lists of refused and fine commands for AC-131.10; the matcher today does not strip leading assignments and wrappers, split compound commands or let a trailing ` *` match the bare command, which AC-206.3 requires.
+- In four weeks of dispatcher, journey and benchmark transcripts (to 2026-12-28) no session ran a raw `kubectl` or `helm` write; the reads were `get`, `config`, `wait`, `logs`, `describe`, `rollout status` and `top`.
+- `Bash(kubectl * delete *)` would also refuse `kubectl auth can-i delete pods`; a form whose flags start with `-` does not.
+- AC-184.4 says of its own change that the refused rules "stay as before". That clause does not freeze the list for later specs; the test that compares the whole list needs the added rules, and a Changelog line in spec 184 naming AC-206.8 makes that visible there, as spec 266 did for AC-184.7.
+- A first version of the rules and samples is on the local branch `fix/issue-1769`; it lacks the verbs of A9 and refuses `kubectl auth can-i delete pods`.
 
 ## Open questions
 
@@ -59,3 +78,6 @@ As a platform maintainer, I want CI to fail when a refused rule over- or under-m
 - 2026-11-17 approved
 - 2026-11-18 building
 - 2026-11-18 done
+- 2026-12-28 draft: amend: refuse raw kubectl and helm writes in unattended runs (#1769)
+- 2026-12-28 amended: raw kubectl and helm writes are refused in unattended runs (new AC-206.8 to AC-206.10, A8 to A11; #1769), by the person's decision
+- 2026-12-28 approved; the old plan is plan.v1.md

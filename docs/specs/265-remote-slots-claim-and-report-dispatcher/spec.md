@@ -1,9 +1,10 @@
 ---
 spec_id: 265-remote-slots-claim-and-report-dispatcher
 title: Remote slots claim and report dispatcher units
-status: done
+status: approved
 priority: P1
 shape: platform
+tracks: [1777]
 explored: true
 ---
 
@@ -21,7 +22,7 @@ The dispatcher (spec 167) runs every unit as a headless session in a worktree on
 
 ## Acceptance criteria
 
-Words used below. The **claim command** runs on the dispatcher's machine and hands out one unit, for example `cplat dispatch claim`. The **build command** runs on the slot's machine and builds one claimed unit, for example `cplat dispatch build-claim <file>`. The **report command** runs on the dispatcher's machine and takes a unit's outcome, for example `cplat dispatch report-claim <file>`. Names and flags are the architect's choice. A **claim** is the JSON document the claim command prints; an **outcome** is the JSON document the build command writes. Both carry a top-level integer `"schema": 1`. A **remote slot** is a slot taken by a claim that has no outcome yet and whose lease has not run out. **Credentials only from the environment** is as in spec 262. The caller carries claims and outcomes between machines itself.
+Words used below. The **claim command** runs on the dispatcher's machine and hands out one unit, for example `cplat dispatch claim`. The **build command** runs on the slot's machine and builds one claimed unit, for example `cplat dispatch build-claim <file>`. The **report command** runs on the dispatcher's machine and takes a unit's outcome, for example `cplat dispatch report-claim <file>`. Names and flags are the architect's choice. A **claim** is the JSON document the claim command prints; an **outcome** is the JSON document the build command writes. Both carry a top-level integer `"schema": 1`. A **remote slot** is a slot taken by a claim that has no outcome yet and whose lease has not run out. **Credentials only from the environment** is as in spec 262; for the build command it also covers a `gh` login in the folder that `GH_CONFIG_DIR` names (AC-265.14). The caller carries claims and outcomes between machines itself.
 
 Claiming.
 
@@ -47,6 +48,12 @@ Unchanged and proven.
 - **AC-265.9** Given a repo where the claim command never ran, when the dispatcher runs local units, then their start, land, budget, steering and notifications behave as before this spec; `cplat dispatch plan --json` and `status --json` keep `"schema": 1` and every field with the same meaning, and the remote slot fields are additions only (spec 263). (guard)
 - **AC-265.10** Given two separate state directories standing for the dispatcher's machine and a slot's machine, a fake GitHub and faked model calls, when an automated test runs a plain script that claims on one side, copies the claim as a file, builds on the other side, copies the outcome back and reports it, then a fix unit reaches a merged pull request; a second run in which the unit escalates, is answered and is built again from a fresh slot directory also reaches a merged pull request, with no checkpoint task run twice.
 - **AC-265.11** Given the platform's documentation, when a reader opens the page of public JSON outputs (spec 263), then it also lists the claim and the outcome documents, each with its own current `schema` number and every field with type, nullability and meaning in one line, under the same rules as the six outputs (AC-263.2); and given a claim and an outcome produced from test fixtures, when the check of AC-263.3 and AC-263.4 runs, then it covers both documents the same way. Once this spec ships, this extends AC-263.1's "exactly the six outputs" by these two documents.
+
+A renewable GitHub login (#1777).
+
+- **AC-265.14** Given a slot with a Claude credential in the environment, neither `GH_TOKEN` nor `GITHUB_TOKEN` set, and `GH_CONFIG_DIR` naming a folder with a `gh` login for github.com, when the build command runs, then it starts and builds the claim as in AC-265.3, and every `gh` and `git` call to GitHub, those of the unit's sessions included, uses the login as it stands in that folder at the time of the call. When the caller replaces the token in that folder during the build, the next checkpoint push and the next `gh` call use the new token, with no restart.
+- **AC-265.15** Given a slot with `GH_TOKEN` or `GITHUB_TOKEN` set and also a login in `GH_CONFIG_DIR`, when the build command runs, then the variable is used, as `gh` itself does, and it prints one line that names the variable and says that the login in `GH_CONFIG_DIR` is not used and the token cannot be renewed during the build.
+- **AC-265.16** Given a slot with neither variable, and `GH_CONFIG_DIR` unset, or naming a folder without a usable login for github.com, when the build command runs, then it exits 1 with `missing credential: GH_TOKEN` and a reason that names both ways to give one (the variable, or a `gh` login in `GH_CONFIG_DIR`), writes no outcome and pushes nothing; a `gh` login in the default folder of the machine's user never counts. A missing Claude credential is refused as in AC-265.3, whatever stored login exists.
 
 ## Non-goals
 
@@ -94,6 +101,10 @@ Unchanged and proven.
 - Decided by the user (2026-12-22, stop of spec-265.2): verification unit: cplat quiet test-fast (pid 41162) has run detached for 27+ min with no result (an earlier run took 31 s); diagnose could not inspect it (Bash denied). Check the process and the log in ~/.cache/sdlc-foundry/logs/sdlc-foundry-spec-265/, stop pid 41162 if hung, then resume the verification unit. Answer: "Not hung: pid 41162 was progressing (4,898 tests done at 29 min) but the host was overloaded (load ~190 on 12 cores, ~33 pytest processes from parallel units). It has finished now; its result is in /Users/eike/.cache/sdlc-foundry/logs/sdlc-foundry-spec-265/20261222-130607-test-fast.log. Use that result if green (or rerun test-fast once), then continue the verification."
 - Decided by the user (2026-12-22, stop of spec-265.2): verification unit: cplat quiet test-fast (pid 41162) has run detached for 27+ min with no result (an earlier run took 31 s); diagnose could not inspect it (Bash denied). Check the process and the log in ~/.cache/sdlc-foundry/logs/sdlc-foundry-spec-265/, stop pid 41162 if hung, then resume the verification unit. Answer: "Yes, go ahead: rerun the verification now. The earlier test-fast run did not hang because of the code: the machine was out of memory (load 190, under 1 GB free) and the run crawled. That run is stopped; memory and load are back to normal. Run cplat quiet test-fast again and continue the verification unit."
 - Decided by the user (2026-12-22, stop of spec-265.3): verification unit: cplat quiet test-fast (pid 51124) ran detached 18+ min with no result after the person said memory was back to normal (an earlier run took 31 s); could not inspect the process (Bash denied). Check pid 51124 and the log in ~/.cache/sdlc-foundry/logs/sdlc-foundry-spec-265/, stop it if hung, then resume the verification unit. Answer: "Yes, go ahead: verify with the tests that name this spec's criteria and the tests of the files you changed only (cplat spec trace for the list; run them directly with a timeout), plus cplat quiet quality, and do not wait on a full local cplat quiet test-fast. The full local runs hang on random tests on this machine (being diagnosed separately; not caused by this spec), and CI runs the full suite on the PR before anything merges. Then continue to the PR and land."
+- **A26** Only a folder the caller names with `GH_CONFIG_DIR` counts, so that a slot never uses a person's own `gh` login by accident; this narrows A3 for GitHub alone (other option: also the default folder, as the local `cplat dispatch start` does; affects AC-265.14, AC-265.16).
+- **A27** With both given, the variable wins, because `gh` works that way and slots that set only the variable keep working unchanged (other option: the login wins and the variable is removed for the build; affects AC-265.15).
+- **A28** The caller renews the token in the folder; sdlc-foundry reads it and never mints, renews or stores one (other option: a token file that the build command reads again; affects AC-265.14).
+- **A29** The Claude credential stays environment-only, because its token does not expire during a build (other option: also accept a stored Claude login; affects AC-265.16).
 
 ## Notes for the architect
 
@@ -127,3 +138,6 @@ Unchanged and proven.
 - 2026-12-23 done
 - 2026-12-23 back to building: re-plan after a land conflict (spec 266)
 - 2026-12-23 done
+- 2026-12-28 draft: amend: a remote slot may use a renewable gh login (#1777)
+- 2026-12-28 amended: a remote slot may use a gh login in GH_CONFIG_DIR, which its caller can renew during the build (new AC-265.14 to AC-265.16, A26 to A29; #1777), by the person's decision
+- 2026-12-28 approved; the old plan is plan.v1.md
