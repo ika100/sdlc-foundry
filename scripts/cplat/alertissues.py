@@ -18,10 +18,12 @@ from typing import Protocol
 import alertsources
 import autoissue
 import triage
+import untrusted
 from alertsources import SEVERITIES, Alert
 from autoissue import Issue, TrackerError
 
 CAP_PER_POLL = 10
+ALERT_LIMIT = 8000
 REOPEN_WINDOW = datetime.timedelta(days=7)
 RESOLVED = "**Resolved** at "
 FIRED_AGAIN = "**Fired again** "
@@ -132,25 +134,27 @@ def render_body(alert: Alert, *, gitops_repo: str, closed: Issue | None = None, 
     if closed is not None:
         parts += [f"Seen again after #{closed.number} was closed.", ""]
     parts += ["## Alert",
-              f"- alert: {_plain(alert.name)}",
-              f"- severity: {_plain(alert.severity)}",
-              f"- environment: {_plain(alert.environment)}",
-              f"- service: {_plain(alert.service) or 'unknown'}",
               f"- started firing: {_stamp(alert.started_at)}",
               f"- source: {'Alertmanager' if am else 'Prometheus rule'}",
               f"- application: {_line(alert.app)} ({_line(gitops_repo)})",
-              "",
-              "## Summary"]
+              ""]
+    data = [f"- alert: {_plain(alert.name)}",
+            f"- severity: {_plain(alert.severity)}",
+            f"- environment: {_plain(alert.environment)}",
+            f"- service: {_plain(alert.service) or 'unknown'}",
+            "",
+            "## Summary"]
     summary = autoissue.scrub(alert.summary.strip()) if alert.summary.strip() else "(none)"
-    parts += [summary.translate(_NEUTRAL) if am else summary, "", "## Query"]
-    parts += _block("text" if am else "promql", alert.query.strip() or "(none)")
-    parts += ["## Labels"]
-    parts += _block("text", "\n".join(_kv(s) for s in alert.series[:10]) or "(none)")
+    data += [summary.translate(_NEUTRAL) if am else summary, "", "## Query"]
+    data += _block("text" if am else "promql", alert.query.strip() or "(none)")
+    data += ["## Labels"]
+    data += _block("text", "\n".join(_kv(s) for s in alert.series[:10]) or "(none)")
     if am:
-        parts += ["## Annotations"]
-        parts += _block("text", _kv(alert.annotations) or "(none)")
+        data += ["## Annotations"]
+        data += _block("text", _kv(alert.annotations) or "(none)")
     if alert.unmapped:
-        parts += ["## Not mapped", *(f"- {_line(n)}" for n in alert.unmapped), ""]
+        data += ["## Not mapped", *(f"- {_line(n)}" for n in alert.unmapped)]
+    parts += [untrusted.fence("\n".join(data), kind="alert data", limit=ALERT_LIMIT), ""]
     if intended is not None:
         repo, reason = intended
         parts += ["## Intended repo",
@@ -163,7 +167,7 @@ def render_body(alert: Alert, *, gitops_repo: str, closed: Issue | None = None, 
 
 def render_fired_again(alert: Alert, occurrence: int, at: datetime.datetime) -> str:
     return "\n".join([f"{FIRED_AGAIN}(occurrence {occurrence}) at {_stamp(at)}", "",
-                      f"- severity: {_plain(alert.severity)}", f"- environment: {_plain(alert.environment)}"])
+                      untrusted.fence(f"- severity: {_plain(alert.severity)}\n- environment: {_plain(alert.environment)}", kind="alert data")])
 
 
 def render_resolved(alert_title: str, at: datetime.datetime, *, closed: bool) -> str:
@@ -220,6 +224,11 @@ def _label_defs(labels: list[str]) -> dict[str, tuple[str, str]]:
     return out
 
 
+def _rank(severity: str) -> int:
+    """Position in SEVERITIES; a value outside it (label text is not trusted) sorts last."""
+    return SEVERITIES.index(severity) if severity in SEVERITIES else len(SEVERITIES)
+
+
 def _group(alerts: list[Alert]) -> list[Alert]:
     by_sig: dict[str, Alert] = {}
     for a in alerts:
@@ -227,9 +236,9 @@ def _group(alerts: list[Alert]) -> list[Alert]:
         if old is None:
             by_sig[a.signature] = a
             continue
-        best = a if SEVERITIES.index(a.severity) < SEVERITIES.index(old.severity) else old
+        best = a if _rank(a.severity) < _rank(old.severity) else old
         by_sig[a.signature] = dataclasses.replace(best, started_at=min(a.started_at, old.started_at))
-    return sorted(by_sig.values(), key=lambda a: (SEVERITIES.index(a.severity), a.started_at, a.signature))
+    return sorted(by_sig.values(), key=lambda a: (_rank(a.severity), a.started_at, a.signature))
 
 
 @dataclass
@@ -376,7 +385,7 @@ class _Run:
             if found:
                 issue = sorted(found, key=lambda i: (i.created_at, i.number))[0]
                 body = "\n".join([f"{DEFERRED}{_stamp(self.now)}: {len(deferred)} alerts wait for the next poll", "",
-                                  *(autoissue.scrub(f"- {title(a)} ({repo})") for a, repo in deferred)])
+                                  untrusted.fence("\n".join(autoissue.scrub(f"- {title(a)} ({repo})") for a, repo in deferred), kind="alert data")])
                 if self.dry:
                     self.res.lines.append(f"DRY RUN: would comment on {self.gitops}#{issue.number} (deferred list)")
                 else:
