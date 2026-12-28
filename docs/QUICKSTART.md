@@ -90,15 +90,15 @@ Then run:
 > [!WARNING]
 > The first `cluster-up` starts a k3d cluster in Docker and reads your GitHub login. Make sure Docker is running.
 
-Open Claude Code in the folder `<your-github-user>-cluster` that step 2 created.
+Open Claude Code in the folder `taskboard-gitops` that step 2 created.
 
 <!-- steps -->
 1. Merge the pull request in `taskboard-gitops` from step 2 once its CI is green.
-2. Start the cluster from the cluster repo:
+2. Start the cluster from the cluster repo, the folder `<your-github-user>-cluster` next to this one:
 
    <!-- sample: manual: starts a k3d cluster in Docker and reads your GitHub login -->
    ```bash
-   cd <your-github-user>-cluster && devbox run cluster-up
+   cd ../<your-github-user>-cluster && devbox run cluster-up
    ```
 
    It creates a k3d cluster with Argo CD and the Gateway API, and prints its URLs. The first run takes about two minutes. It needs no merged pull request, so you can start it right away in a second terminal (Claude runs it in the background) and merge meanwhile.

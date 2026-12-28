@@ -98,7 +98,7 @@ HEALTH_NIL = re.compile(r"error setting app health: .*attempt to index a (?:non-
 HEALTH_NIL_GRACE = 300.0
 # #1706: a CloudNativePG Cluster that recovers from a backup (or starts after a new operator, #1687) is Degraded for a moment while
 # the app is Synced; a database app whose only Degraded resources are such Clusters is RED when that lasts DEGRADED_GRACE s.
-DEGRADED_GRACE = 60.0
+DEGRADED_GRACE = 300.0   # reopened: a three-instance copy needed 86 s to become healthy (journey 55); 60 s was too short
 
 
 def _reference(image: str) -> tuple[str, str, str]:
