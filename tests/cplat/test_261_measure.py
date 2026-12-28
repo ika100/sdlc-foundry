@@ -16,7 +16,7 @@ import journey_measure
 import runs
 import runs_bench
 import runs_usage
-from journey181_support import Transcript, system_ship, world as journey_world  # noqa: F401  (fixture)
+from journey181_support import Transcript, run_record, system_ship, world as journey_world  # noqa: F401  (fixture)
 from test_136_journey_report import journey, times
 from test_865_measure_repo_sessions import coordinator, u
 from test_runs import buffered_lines, clock, mem, store, stored  # noqa: F401  (fixtures)
@@ -160,6 +160,17 @@ def test_the_journey_record_gets_the_step_as_a_follow_up(journey_world, capsys, 
     lines = [json.loads(text) for name, text in store.files.items() if ".docs_step." in name]   # the store is attached: the flush wrote it
     lines = [ln for ln in lines + buffered_lines() if ln.get("followup") == "docs_step" and ln["run_id"] == "jr1"]
     assert len(lines) == 1 and '"remove"' in json.dumps(lines[0])
+
+
+def test_the_step_counts_only_the_sessions_of_the_repo_that_ran_it(journey_world, capsys, issues):  # AC-261.13 (#1786)
+    """A second repo working in the same minutes (the system ship) is not the docs step; the cost is recorded with the tokens."""
+    journey_world.child("child1", Transcript().model(22, u(2_000), "m_r2"))
+    journey_world.child("child2", Transcript().model(22, u(50_000), "m_other"))
+    system_ship(journey_world, phases=[("build:docs", *WINDOW)])
+    journey_world.add_records(run_record("r2", "ship", 5, 55, repo="ika100-demo/shop-web", sessions=["child2"], parent="ps1"))
+    code, out, _ = journey_world.measure(capsys, journey_world.coordinator(coordinator()))
+    assert code == 0
+    assert out["docs_step"]["tokens"] == 2_000 and "cost_usd" in out["docs_step"]
 
 
 def test_the_text_output_has_a_docs_step_line(journey_world, capsys, issues):  # AC-261.13
