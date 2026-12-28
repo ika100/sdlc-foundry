@@ -1,0 +1,2 @@
+**`journey measure` counts the docs step only from the repo that ran it (#1786).** For each `build:docs` phase the tool added up the tokens of all transcripts in the window, so when two repos ran their docs steps at the same time (the system ship) the overlap was counted twice and the share was overstated, which could also file the public "Remove the docs step" issue on a wrong number. Now only the sessions of the record that has the phase count, each message once, and the cost is recorded (`docs_step.cost_usd`) and printed next to the tokens.
+Caused by: #1757
