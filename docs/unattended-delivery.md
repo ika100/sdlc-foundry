@@ -178,10 +178,10 @@ A session that read secret material cannot publish anything from this machine un
 
 **What taints a session:**
 
-- Reading a secret file with Read, Grep, or `cat`, `head`, `tail`, `less`, `grep`, `source` or `<` in Bash: `.env` and `.env.*` (not `.example`, `.sample`, `.template`), `*.pem`, `*.key`, `id_rsa`, `id_ed25519` and the other private keys (not `*.pub`), `~/.aws/credentials`, `~/.config/gh/hosts.yml`, `~/.kube/config`, `~/.docker/config.json`, `~/.netrc`.
+- Reading a secret file with Read or Grep, or in Bash with `cat`, `head`, `tail`, `less`, `grep`, `source` or `<`. The files are `.env` and `.env.*` (not `.example`, `.sample`, `.template`), `*.pem`, `*.key`, `id_rsa`, `id_ed25519` and the other private keys (not `*.pub`), `~/.aws/credentials`, `~/.config/gh/hosts.yml`, `~/.kube/config`, `~/.docker/config.json`, `~/.netrc`.
 - Commands that print secrets: `kubectl get secret -o yaml|json|…`, `gh auth token`, `gh auth status --show-token`, `printenv`, `env` and `set` without a command, `export -p`, `cplat instance secret set`.
 
-**What is refused while tainted:** `git push`, `gh` writes (only `view`, `list`, `checks`, `diff`, `status`, `watch` and `download` run), `gh api` writes, `curl` and `wget` to a host other than localhost or with a body, `ssh`, `scp`, `rsync`, package publishing, WebFetch, WebSearch, every MCP tool, and every `cplat` verb that pushes or files (`cplat pr open`, `cplat component ship pr|land`). Local reads, tests and edits keep working. The message is:
+**What is refused while tainted:** `git push`, `gh` writes, `gh api` writes, `curl` and `wget` to a host other than localhost or with a body, `ssh`, `scp`, `rsync`, package publishing, WebFetch, WebSearch and every MCP tool. So is every `cplat` verb that pushes or files (`cplat pr open`, `cplat component ship pr|land`). Of `gh` only `view`, `list`, `checks`, `diff`, `status`, `watch` and `download` run. Local reads, tests and edits keep working. The message is:
 
 ```
 refused: this session read secret material (<pattern>, <time>); publishing outside this machine is blocked. A person clears it with: cplat taint clear <session-id>
@@ -189,6 +189,7 @@ refused: this session read secret material (<pattern>, <time>); publishing outsi
 
 **Clear it in your own terminal**, not through the agent (the hook and the command refuse it there):
 
+<!-- sample: manual: clears the taint records of real sessions on the user's machine -->
 ```bash
 cplat taint status            # which sessions are tainted, and by what
 cplat taint clear <session-id>

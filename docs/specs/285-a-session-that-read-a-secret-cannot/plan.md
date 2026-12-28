@@ -38,6 +38,7 @@ tasks:
     covers: [AC-285.7]
     parallel_safe: true
     depends_on: [t2]
+    done: true
 ---
 
 # Plan — 285 A session that read a secret cannot publish
