@@ -10,6 +10,7 @@ tasks:
     covers: [AC-285.1, AC-285.2, AC-285.3, AC-285.4, AC-285.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Taint store, decision, hook entry and cplat taint status|clear
     files: [scripts/cplat/taint.py, scripts/cplat/cplat.py]
