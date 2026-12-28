@@ -14,7 +14,7 @@ Two layers:
 
 Runs are lean by default:
 
-- A headless session starts its coordinator on Sonnet. `--model` or `coordinator_model` in `.platform-settings.yml` or `~/.config/sdlc-foundry/settings.yml` changes it. The architect and reviewer keep their own model.
+- A headless session starts its coordinator on Sonnet. `--model` or `coordinator_model` in `.platform-settings.yml` or `~/.config/sdlc-foundry/settings.yml` changes it; a full model ID such as `claude-sonnet-4-5` pins it, and any other value is refused. The subagents follow their alias, which Claude Code resolves: pin them with `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL` and `ANTHROPIC_DEFAULT_HAIKU_MODEL`. The architect and reviewer keep their own model.
 - `cplat pr open` commits, pushes and opens the pull request in one step.
 - `cplat quiet <script>` prints one line for a passing check. A failing check gets a compact summary, not a raw log tail.
 - Agents get a brief with their criteria and task instead of rereading the whole [spec](/sdlc-foundry/reference/glossary/#spec).

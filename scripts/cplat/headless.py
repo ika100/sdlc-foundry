@@ -12,8 +12,8 @@ time is up, or the context runs out; if `cplat ship` state says the run is unfin
 resumes it from disk (spec status, plan.md `done` flags, the ship state). Logs: ~/.cache/sdlc-foundry/headless/<repo>/.
 
 The coordinator model (spec 100) is always passed as `--model`: the flag, else `coordinator_model` in the repo's
-`.platform-settings.yml`, else in ~/.config/sdlc-foundry/settings.yml (see settings.py), else sonnet; only sonnet, opus
-and haiku are accepted. `--plugin-dir PATH` (repeatable) loads a plugin from a folder for the sessions.
+`.platform-settings.yml`, else in ~/.config/sdlc-foundry/settings.yml (see settings.py), else sonnet; only sonnet, opus,
+haiku or a full model ID `claude-<…>` are accepted. `--plugin-dir PATH` (repeatable) loads a plugin from a folder for the sessions.
 
 One budget (spec 102) covers the run and every ship under it: 180 min, 60 invocations, 6 CI reruns and $15 per spec in the
 prompt; `--budget KEY=VALUE` (repeatable, a number or `off`) replaces a limit. The next session is not started once a limit
@@ -556,7 +556,7 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
     ap.add_argument("--quiet", help="HH:MM-HH:MM: never start a session inside this window")
     ap.add_argument("--no-wait", action="store_true", help="instead of waiting: exit 3 inside the quiet window, exit 1 (`slot busy: held by <command> ...`) when "
                     "every slot of the repo is held (spec 184)")
-    ap.add_argument("--model", help="coordinator model: sonnet (default), opus or haiku; else the settings files")
+    ap.add_argument("--model", help="coordinator model: sonnet (default), opus, haiku or a full model ID claude-<…>; else the settings files")
     ap.add_argument("--plugin-dir", action="append", default=[], help="load a plugin from this folder (repeatable)")
     ap.add_argument("--parallel", type=int, default=None, metavar="N",
                     help="unit mode: independent tasks run at once, at most N per batch (default 3; 1 runs one task per session; spec 159)")

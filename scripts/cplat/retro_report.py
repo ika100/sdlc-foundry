@@ -13,6 +13,7 @@ import statistics
 from collections import Counter
 
 import autoissue
+import model_ids
 import runs_report
 import triage
 
@@ -464,6 +465,7 @@ def build(records: list[dict], *, auto_issues: list[dict], open_issues: list[dic
     if flaky is not None:
         rep["flaky"] = flaky
     rep["spec_corrections"] = runs_report.aggregate_corrections(cur, followups or [])
+    rep["model_changes"] = model_ids.changes(records, start, end)
     rep["evidence"] = _evidence(rep)
     return rep
 
@@ -655,6 +657,11 @@ def _render(report: dict, proposals_md: str | None, public: bool) -> str:
                 for row in rows:
                     causes = "; ".join(f"{c['count']}× {c['cause']} ({c['run_id']})" for c in row["top_causes"]) or "none"
                     out.append(f"{row['agent']} on {row['shape']} causes: {causes}")
+
+    if r.get("model_changes") is not None:   # a report.json from before spec 281 has none
+        out.append("## Model changes")
+        out += [f"- model change {e['family']}: {e['old']} -> {e['new']} on {e['date']} (run {e['run_id']})"
+                for e in r["model_changes"]] or ["none"]
 
     if r.get("suite_time") is not None:      # a report.json from before spec 185 has none
         import retro_suite     # retro_suite reads the week helpers of this module

@@ -66,8 +66,9 @@ def _preflight(repo: Path, skip_eval: str | None = None) -> None:
         import evalgate
         changed, fails = evalgate.check(repo)
         if fails:
-            raise core.PlatformError(f"eval gate: {len(changed)} prompt file(s) changed since the last release and "
-                                     + "; ".join(fails),
+            what = (f"{len(changed)} prompt file(s) changed since the last release and " if changed
+                    else "the models changed since the last release; ")
+            raise core.PlatformError("eval gate: " + what + "; ".join(fails),
                                      hint="run the benchmarks it names, or release with --skip-eval \"<why>\" (named in the PR)")
 
 
@@ -153,6 +154,10 @@ def _prepare(repo: Path, state: st.State, version: str, skip_eval: str | None = 
     source = f"[Unreleased] of {CHANGELOG}" + (f" and {len(gone)} fragment(s) of {changelog.FRAGMENTS}" if gone else "")
     body = (f"Release {version}: {source} moved under ## [{version}].\n"
             "Opened by cplat platform release.")
+    import evalgate
+    lines = evalgate.release_models(repo, rev="origin/main", skipped=bool(skip_eval))
+    if lines:
+        body += "\n\n" + "\n".join(lines)
     if skip_eval:
         body += f"\n\nEval gate skipped (spec 151): {skip_eval}"
     out = ship.gh(["pr", "create", "--base", "main", "--head", branch, "--title", f"chore: release {version}",

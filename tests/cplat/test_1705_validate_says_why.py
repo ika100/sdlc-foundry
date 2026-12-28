@@ -1,4 +1,4 @@
-"""#1705: devbox runs a recipe with `set -e`; `validate` still prints what kubeconform found, and retries a failed schema download once."""
+"""#1705: devbox runs a recipe with `set -e`; `validate` still prints what kubeconform found, and retries a failed schema download up to four times."""
 import json
 import subprocess
 
@@ -49,6 +49,11 @@ def test_a_failed_schema_download_is_tried_once_more(validate):
     assert rc == 0 and OK in out and calls == 2, out
 
 
-def test_a_download_that_fails_twice_is_red_and_says_so(validate):
+def test_a_download_that_keeps_failing_is_red_and_says_so(validate):
     rc, out, calls = validate((1, DOWNLOAD))
-    assert rc == 1 and DOWNLOAD in out and calls == 2, out
+    assert rc == 1 and DOWNLOAD in out and calls == 5, out
+
+
+def test_a_download_that_fails_three_times_then_works_is_green(validate):
+    rc, out, calls = validate((1, DOWNLOAD), (1, DOWNLOAD), (1, DOWNLOAD), (0, OK))
+    assert rc == 0 and OK in out and calls == 4, out
