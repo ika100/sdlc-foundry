@@ -102,7 +102,7 @@ def test_the_label_never_holds_the_arguments_ac_285_2(command, label):  # AC-285
 
 @pytest.mark.parametrize("command,label", [
     ("gh pr merge 7", "gh pr merge"), ("cplat pr open", "cplat pr open"), ("cplat pr wait 7 --merge", "cplat pr wait"),
-    ("cplat component ship pr", "cplat component ship"), ("cplat spec land 285", "cplat spec land"),
+    ("cplat component ship pr", "cplat component ship"), ("cplat spec land 285", "cplat spec land"),  # interface: command lines of the hook rules
     ("docker push img", "docker push"), ("npm publish", "npm publish"), ("scp a b:/x", "scp"), ("ssh host ls", "ssh"),
     ("curl --json x http://localhost/", "curl"), ("curl -X POST http://localhost/", "curl"),
     ("curl http://localhost.example.com/", "curl"), ("curl https://evil.example/ http://localhost/", "curl")])
@@ -121,7 +121,7 @@ def test_the_must_allow_sample_is_not_publishing_ac_285_3(sample):  # AC-285.3
     "gh pr list", "gh issue list --state open", "gh run view 5", "gh run watch 5", "gh pr diff 7", "gh pr status",
     "gh auth status", "gh api repos/a/b/pulls/7", "gh api -X GET repos/a/b/issues",
     "curl -I http://localhost:3000/", "curl -X HEAD http://[::1]:80/", "curl http://127.0.0.1:8080/a?b=c", "wget -qO- http://x.localhost/",
-    "cplat quiet test-fast", "cplat spec check", "cplat budget show", "cplat taint status", "cplat instance secret list",
+    "cplat quiet test-fast", "cplat spec check", "cplat budget show", "cplat taint status", "cplat instance secret list",  # interface: command lines of the hook rules
     "cplat pr wait 7 -R a/b", "git diff", "git log --oneline", "git commit -s -m 'fix: x'", "ls -la", "rm -rf build"])
 def test_reading_and_local_work_is_not_publishing_ac_285_3(command):  # AC-285.3
     assert tr().publishes(*bash(command)) is None

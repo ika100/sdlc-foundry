@@ -42,12 +42,12 @@ MUST_TAINT_COMMANDS = [("kubectl get secret db -o yaml", "kubectl get secret -o"
                        ("kubectl get secret db -o jsonpath='{.data.password}'", "kubectl get secret -o"),
                        ("gh auth token", None), ("gh auth status --show-token", None),
                        ("printenv", "printenv"), ("env", "env"), ("export -p", "export -p"), ("set", "set"),
-                       ("cplat instance secret set", "cplat instance secret set")]
+                       ("cplat instance secret set", "cplat instance secret set")]  # interface: command lines of the spec samples
 MUST_TAINT = [c for c, _ in MUST_TAINT_FILES] + [bash(c) for c, _ in MUST_TAINT_COMMANDS]
 
 MUST_NOT_TAINT = [c for path in PUBLIC_FILES for c in file_calls(path)] + [
     bash(c) for c in ["kubectl get secret", "kubectl get secret db", "kubectl describe secret db", "printenv HOME",
-                      "env FOO=1 make test", "gh auth status", "cplat instance secret list"]]
+                      "env FOO=1 make test", "gh auth status", "cplat instance secret list"]]  # interface: command lines of the spec samples
 
 
 # ---------------- AC-285.2 ----------------
