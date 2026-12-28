@@ -392,6 +392,8 @@ def _gh(args: list[str]) -> str | None:
         return None
     if positional[0] == "api":
         return "gh api" if _gh_api_refused(args) else None
+    if positional[:2] == ["auth", "token"]:
+        return None  # prints the token locally: the call taints, it does not publish
     if len(positional) < 2:
         return "gh " + positional[0]
     if positional[1] in _GH_READ_VERBS:
@@ -446,6 +448,8 @@ def _cplat(args: list[str]) -> str | None:
         return "cplat"
     if positional[0] in _CPLAT_NOUNS or any(tuple(positional[:len(p)]) == p for p in _CPLAT_PREFIXES):
         return None
+    if positional[:3] == ["instance", "secret", "set"]:
+        return None  # writes the local cluster's secret store: the call taints, it does not publish
     if positional[:2] == ["pr", "wait"] and not any(a.startswith("--merge") for a in args):
         return None
     return "cplat " + " ".join(positional[:2])

@@ -17,6 +17,7 @@ tasks:
     covers: [AC-285.1, AC-285.2, AC-285.3, AC-285.4, AC-285.5, AC-285.6]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: Fixture replay with failure lines and per-call timing
     files: [scripts/cplat/taint_replay.py]
