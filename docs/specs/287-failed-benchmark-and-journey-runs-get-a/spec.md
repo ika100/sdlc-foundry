@@ -1,7 +1,7 @@
 ---
 spec_id: 287-failed-benchmark-and-journey-runs-get-a
 title: Failed benchmark and journey runs get a transcript review
-status: draft
+status: approved
 priority: P1
 shape: platform
 docs: needed
@@ -66,3 +66,4 @@ The cause classes. A review names exactly one of: `platform-defect` (a platform 
 - 2026-12-27 created
 - 2026-12-27 priority P1 proposed: P1: normal bug or feature
 - 2026-12-27 open question answered: weekly cap of 20 reviews (10 min each on haiku), now A9
+- 2026-12-28 approved
