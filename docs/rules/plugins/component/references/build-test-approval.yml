@@ -1,6 +1,14 @@
 rules:
   - id: R1
-    text: "Only the user approves with `--approve`; never decide yourself that a change is fine, because a changed test is a changed spec"
+    text: "Only the user approves a test change, with `--approve` or by answering a correction; never decide yourself that a change is fine, because a changed test is a changed spec"
     class: hard
     hard: acceptance-tests-fixed
-    source: spec 048, spec 239
+    source: spec 048, spec 239, spec 269
+  - id: R2
+    text: "the reviewer (`agents.reviewer`, `model: \"sonnet\"`; never the coder or the tester, because they would judge their own work)"
+    class: practice
+    source: spec 269
+  - id: R3
+    text: "Correct only `<file>` as this finding says; keep every test, criterion id and assertion: <finding>"
+    class: practice
+    source: spec 269

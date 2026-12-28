@@ -18,6 +18,8 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+import corrections
+import corrections_settle
 import dispatch_checkpoint
 import dispatch_claims
 import dispatch_state as ds
@@ -199,11 +201,89 @@ def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, st
     return out
 
 
+QUESTION = re.compile(r"^(?:\d+|C\d+)$")
+REFUSED_ANSWER = "answer 'approve' or 'reject: <reason>'"
+
+
+def _question_arg(question: str | int | None) -> tuple[int | None, str | None]:
+    """`--question`: a number K (1-based) or a correction key C<n>; anything else is refused (exit 2)."""
+    if question is None:
+        return None, None
+    text = str(question).strip()
+    if not QUESTION.match(text):
+        raise ds.ItemRefused(f"--question {text}: give a number or a correction key like C1")
+    return (None, text) if text.startswith("C") else (int(text), None)
+
+
+def _keyed(state: dict | None, k: int | None, key: str | None, answers: dict) -> str | None:
+    """The key of the keyed question the answer is for; None when the stop has none (today's path, K included)."""
+    qs = [q for q in (state or {}).get("questions") or [] if isinstance(q, dict)]
+    keyed = [str(q["key"]) for q in qs if q.get("key")]
+    if not keyed:
+        if key is not None:
+            raise ds.ItemRefused(f"this stop has no question {key}")
+        return None
+    if key is not None:
+        if key not in keyed:
+            raise PlatformError(f"this stop has no question {key} (it asks {', '.join(keyed)})")
+        return key
+    if k is not None:
+        if not 1 <= k <= len(qs):
+            raise ds.ItemRefused(f"this stop has {len(qs)} question(s), not question {k}")
+        return str(qs[k - 1]["key"]) if qs[k - 1].get("key") else None
+    return next((c for c in keyed if c not in answers), keyed[0])
+
+
+def _parse_answer(text: str) -> tuple[str, str]:
+    t = " ".join(text.split())
+    if t.lower().startswith("approve"):
+        return "approve", ""
+    m = re.match(r"reject\s*:\s*(\S.*)$", t, re.I)
+    if m:
+        return "reject", m.group(1)
+    raise PlatformError(REFUSED_ANSWER)
+
+
+def _answer_corrections(slug: str, key: str, worktree: Path, unit: dict, state: dict, cid: str, text: str,
+                        save_answers: Callable[[dict], None] | None = None) -> list[str]:
+    """AC-269.8/9: the answer to a keyed question settles that correction (approve, or reject with a reason) in `worktree`."""
+    if not corrections.person_present():
+        raise PlatformError(corrections_settle.NOT_PERSON)
+    verb, reason = _parse_answer(text)
+    spec_id = str(unit["spec"])
+    item = next((e for e in state.get("corrections") or [] if isinstance(e, dict) and e.get("id") == cid), None)
+    if verb == "approve":
+        corrections_settle.approve(worktree, spec_id, cid, item=item)
+    else:
+        corrections_settle.reject(worktree, spec_id, cid, reason, item=item)
+    entry = corrections.entry(corrections_settle.td.repo_slug(worktree), spec_id, cid) or item or {}
+    task = entry.get("task")
+    answers = {**(unit.get("answers") or {}), cid: text}
+    if save_answers:
+        save_answers(answers)
+    else:
+        du.update_unit(worktree, lambda u: u.update(answers=answers))
+    n = spec_id.split("-", 1)[0]
+    out = [f"answered {cid}: approved" if verb == "approve" else f"answered {cid}: rejected; task {task} is built again"]
+    keys = [str(q["key"]) for q in state.get("questions") or [] if isinstance(q, dict) and q.get("key")]
+    if all(c in answers for c in keys):
+        ds.resume_item(slug, key)
+        ds.drop_held(slug, {key, *(f"#{i}" for i in du._issues_of(unit))})
+        tasks = [str(t["task"]) for t in ((_stop_state(worktree) or {}).get("corrections_rebuild") or {}).get("tasks") or [] if t.get("task")]
+        if tasks:
+            out.append(f"answered: spec {n}; it goes on from build (rebuild of {', '.join(tasks)})")
+        else:
+            out.append(f"answered: spec {n}; it goes on from {state.get('phase') or 'the start'}")
+    else:
+        out.append(f"answered {len([c for c in keys if c in answers])} of {len(keys)}: spec {n} waits for the other answers")
+    return out
+
+
 def _stamp(rec: dict) -> str:
     return str(rec.get("ended_at") or rec.get("reported_at") or "")
 
 
-def _answer_remote(repo: Path, slug: str, key: str, rec: dict, text: str, k: int | None) -> list[str]:
+def _answer_remote(repo: Path, slug: str, key: str, rec: dict, text: str, k: str | int | None) -> list[str]:
     """The answer to the stop of a remote unit: committed in a transient clone of its branch and pushed, then recorded."""
     if rec.get("kind") == "fix":
         return _answer_issue(repo, slug, key, rec, text)
@@ -219,14 +299,19 @@ def _answer_remote(repo: Path, slug: str, key: str, rec: dict, text: str, k: int
                 raise PlatformError(f"the answer could not be pushed to {branch}: {lines[-1] if lines else 'git push failed'}")
 
         state = (dispatch_checkpoint.read(clone) or {}).get("ship")
-        lines = _answer_spec(repo, slug, key, clone, rec, state, text, k, save_answers=got.update, after_commit=push)
+        k, ck = _question_arg(k)
+        cid = _keyed(state, k, ck, rec.get("answers") or {})
+        if cid:
+            lines = _answer_corrections(slug, key, clone, rec, state, cid, text, save_answers=got.update)
+        else:
+            lines = _answer_spec(repo, slug, key, clone, rec, state, text, k, save_answers=got.update, after_commit=push)
         push()   # a no-op when the commit went out already (the pull request of an amended spec pushes itself)
         sha = du.git(["rev-parse", "HEAD"], cwd=clone)
     dispatch_claims.update(slug, str(rec["claim_id"]), lambda r: r.update(answers=got, answer_commit=sha))
     return [f"Undo: git revert --no-edit {sha} on {branch}" if ln.startswith("Undo: ") else ln for ln in lines]
 
 
-def answer(repo: Path, slug: str, key: str, text: str, question: int | None = None) -> list[str]:
+def answer(repo: Path, slug: str, key: str, text: str, question: str | int | None = None) -> list[str]:
     repo = Path(repo)
     worktree = ds.worktree_path(slug, key)
     unit = ds.read_unit(worktree) if worktree.is_dir() else None
@@ -241,4 +326,9 @@ def answer(repo: Path, slug: str, key: str, text: str, question: int | None = No
         raise ds.ItemRefused(f"{ref} has no stop to answer")
     if unit.get("kind") == "fix":
         return _answer_issue(repo, slug, key, unit, text)
-    return _answer_spec(repo, slug, key, worktree, unit, _stop_state(worktree), text, question)
+    state = _stop_state(worktree)
+    k, ck = _question_arg(question)
+    cid = _keyed(state, k, ck, unit.get("answers") or {})
+    if cid:
+        return _answer_corrections(slug, key, worktree, unit, state or {}, cid, text)
+    return _answer_spec(repo, slug, key, worktree, unit, state, text, k)

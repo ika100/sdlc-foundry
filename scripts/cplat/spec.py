@@ -904,9 +904,23 @@ def test_diff(root: Path, base: str, files: list[str], *, red: str | None = None
     for f, (ok, _) in out.items():
         rec = approved.get(f)
         if not ok and rec and rec.get("sha256") == _content_hash(root / f):
+            if rec.get("kind") == "corrected":    # spec 269: pending the person's approval before the merge
+                out[f] = (True, f"pending correction ({rec.get('correction_kind')}): {rec.get('reason')}")
+                continue
             who = {"tightened": "tightened by an agent",
                    "deferred": f"deferred approval (rule: {rec.get('rule')})"}.get(rec.get("kind"), "approved by the user")
             out[f] = (True, f"{who}{': ' + rec['reason'] if rec.get('reason') else ''}")
+    if any(not ok for ok, _ in out.values()):         # spec 269: committed correction approvals, then paths renamed on main
+        import testdiff_correct
+        import testdiff_defer
+        import testdiff_rename
+        committed = testdiff_correct.committed_approvals(root)
+        for f, (ok, _) in out.items():
+            if not ok and (cid := committed.get((f, _content_hash(root / f) or ""))):
+                out[f] = (True, f"approved by the user: correction {cid}")
+            elif not ok and f in texts and (said := testdiff_rename.judge(
+                    root, red or base, testdiff_defer.last_accepted(root, red or base, f) or "", texts[f][1])):
+                out[f] = (True, said)
     for f, (ok, why) in out.items():          # spec 171 (AC-171.7): a refused file that defines no test is a helper
         if not ok and f in texts and not _test_names(texts[f][0]) and not _test_names(texts[f][1]):
             out[f] = (False, "test helper (defines no test): " + why)
@@ -1778,6 +1792,8 @@ def main(argv: list[str]) -> int:
     spec_docs.add_parser(sub)
     import spec_deferred
     spec_deferred.add_parser(sub)
+    import spec_corrections
+    spec_corrections.add_parser(sub)
     p = sub.add_parser("publish", help="push the spec's branch and open or update its draft PR; ask the owner to review (spec 122)")
     p.add_argument("id")
     p.add_argument("--json", action="store_true")
@@ -1807,8 +1823,13 @@ def main(argv: list[str]) -> int:
     p.add_argument("--defer", nargs="*", metavar="FILE",
                    help="unattended only (spec 239): record FILE's fix as a deferred approval when every test, criterion id "
                         "and assertion is kept (or an answer named the file); the user confirms or reverts it later")
+    p.add_argument("--correct", metavar="FILE",
+                   help="spec 269: record FILE's fix as a correction when an independent review found the test wrong "
+                        "(cplat spec corrections review); the person approves it before the merge")
+    p.add_argument("--kind", choices=["design", "existing", "main-moved"], help="with --correct: why the test was wrong")
+    p.add_argument("--follows", help="with --correct: the merged pull request or approved spec the change follows (main-moved)")
     p.add_argument("--reason", help="with --approve: why the user approved the change; with --tighten: the reviewer's finding, "
-                   "or why a test helper changed; with --defer: the defect in the test")
+                   "or why a test helper changed; with --defer or --correct: the defect in the test")
     p = sub.add_parser("ci", help="check every spec and trace built ones; GitHub annotations (warnings unless --strict)")
     p.add_argument("--strict", action="store_true")
     p = sub.add_parser("migrate", help="convert STORY-NNN stories in docs/backlog.md into spec folders")
@@ -1882,6 +1903,9 @@ def main(argv: list[str]) -> int:
             if w := spec_docs.disagreement(s):
                 print(f"WARNING: {w}")
         return _print_errors(results)
+    if ns.cmd == "corrections":
+        import spec_corrections
+        return spec_corrections.main(ns, root)
     if ns.cmd == "deferred":
         import spec_deferred
         return spec_deferred.main(ns, root)
@@ -1964,6 +1988,12 @@ def main(argv: list[str]) -> int:
         return 0
     if ns.cmd == "task-done":
         spec = find(root, ns.id)
+        import corrections_gate                      # spec 269: the end-of-task check, before the task is marked
+        code, lines = corrections_gate.end_of_task(root, spec.id, ns.task)
+        for line in lines:
+            print(line)
+        if code:
+            return code
         task_done(spec, ns.task)
         print(f"{spec.id}: {ns.task} done")
         return 0
@@ -2062,6 +2092,16 @@ def main(argv: list[str]) -> int:
         for _, _, text in results:
             print(text)
         return 0 if all(ok for _, ok, _ in results) else 1
+    if ns.cmd == "test-diff" and ns.correct is not None:   # spec 269
+        import testdiff_correct
+        try:
+            code, lines = testdiff_correct.correct(root, ns.base, ns.correct, ns.task, ns.kind or "", ns.reason or "", ns.follows)
+        except (OSError, core.PlatformError) as e:
+            print(f"ERROR: {e}", file=sys.stderr)
+            return 1
+        for line in lines:
+            print(line, file=sys.stderr if code == 2 else sys.stdout)
+        return code
     if ns.cmd == "test-diff" and (ns.approve is not None or ns.tighten is not None):
         # spec 230: added tests need no record, so --approve/--tighten on such files records nothing and just reports them
         named = list(ns.approve or ns.tighten or ns.files)
@@ -2116,6 +2156,16 @@ def main(argv: list[str]) -> int:
             print((f"{f}: {why}" if why else f"{f}: formatting only") if ok else f"{f}: changed — {why}")
         if not result:
             print("no acceptance test changed")
+        try:  # spec 269: the paths renamed on main, for the PR; never changes the result
+            import runs
+            for f, (ok, why) in result.items():
+                if ok and why.startswith("path renamed on main: "):
+                    for pair in why.removeprefix("path renamed on main: ").split(", "):
+                        old_path, new_path = pair.split(" -> ")
+                        runs.add_to(runs.current_run(root), "paths_renamed_on_main", {"file": f, "old": old_path, "new": new_path},
+                                    unique=True)
+        except Exception:  # noqa: BLE001
+            pass
         try:  # agent metrics (spec 089): never changes the result
             import runs
             import runs_agents

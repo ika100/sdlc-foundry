@@ -1,6 +1,6 @@
-# Build: the user approves an acceptance-test change
+# Build: a test change, a spec correction
 
-**Hard rule:** Only the user approves with `--approve`; never decide yourself that a change is fine, because a changed test is a changed spec. Record it, then go on:
+**Hard rule:** Only the user approves a test change, with `--approve` or by answering a correction; never decide yourself that a change is fine, because a changed test is a changed spec. Record it, then go on:
 
 ```bash
 cplat spec test-diff --approve <file>... --task <task> --reason '<the user's words>'
@@ -12,3 +12,22 @@ It records each file's content and adds an `approved_test_diffs` run-record entr
 - Exit 0 → on.
 - Exit 1 → the file is back (no git); `cplat component ship escalate '<its escalate: line>' --cause decision` with its `--question`, since a person decides.
 - Resumed with an answer naming the file → apply it, `--defer` it again.
+
+## A frozen test a task cannot pass
+
+A coder that names a frozen test wrong goes to the reviewer (`agents.reviewer`, `model: "sonnet"`; never the coder or the tester, because they would judge their own work). It gets the criterion, `design.md`'s contract, the test and the failure, and replies `VERDICT: wrong <design|existing|main-moved> — <finding naming the criterion id>` or `VERDICT: right — <why>`. Record it, since `--correct` refuses without it:
+
+```bash
+cplat spec corrections review <id> <file> --verdict <wrong|right> --kind <kind> --finding '<finding>' --by reviewer --task <task>
+```
+
+- `right` → the coder again, since the code is at fault.
+- `wrong` → the tester: "**Acceptance mode.** Correct only `<file>` as this finding says; keep every test, criterion id and assertion: <finding>". Then `cplat spec test-diff --correct <file> --task <task> --kind <kind> --reason '<finding>'`: exit 0 → on, the person approves it before the merge; exit 1 → its `escalate:` line, cause `decision`, since code refused the change.
+
+## Task-done refuses
+
+`cplat spec task-done` exit 1 (a criterion of another approved spec changed): `cplat spec corrections add <NNN> --follows <spec|PR> --reason '<why>' --task <task>`, then task-done again, since the person approves it before the merge. Exit 4 (a criterion of this spec changed): stop (escalated, or `cplat platform runs end --outcome escalated` with its lines), because the person decides what the spec delivers.
+
+## A rebuilt task
+
+A `rebuilds[]` task's coder prompt adds "The person rejected the correction of `<file>`: <reason>. Build to the test as it is now.", since the file is back to its frozen content.

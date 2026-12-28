@@ -51,6 +51,7 @@ Escalate on build's stop rules. Then `cplat component ship phase pr`.
 
 - **GREEN** → merged, phase `deploy` (`--no-merge`: done).
 - `back to build:` (exit 3) → Phase `build`.
+- `waiting for the person:` (exit 5) → attended: ask the listed items in one go, record each with `cplat spec corrections approve|reject <id> C<n>`, run land again; unattended: stop, since `cplat` escalated already.
 - Other non-zero exit (**RED**, the security check, or an error) → read `${CLAUDE_PLUGIN_ROOT}/references/ship-land-red.md` and follow it (3 red rounds, `fix_rounds`, then escalate; a red security check: `cplat deps patch`, `cplat deps report --update-pr`, exit 3 → `cplat component ship escalate --cause <CAUSE>`).
 
 ## Phase `deploy`

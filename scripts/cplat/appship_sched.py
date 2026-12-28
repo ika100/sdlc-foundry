@@ -117,7 +117,7 @@ def attended() -> bool:
 PERSON_ONLY = re.compile(
     r"test-diff\s+--approve|\bspec\s+approve\b|/(?:component|system):spec\s+(?:approve|--amend)\b|\bspec\s+--amend\b"
     r"|\bapproves?\s+(?:the\s+)?(?:repo\s+|system\s+)?spec\b|only the (?:user|person)\b|\b(?:user|person) must\b"
-    r"|needs (?:the|a) (?:user|person)\b|frozen acceptance test change refused \((?!assertion lines changed)", re.I)
+    r"|needs (?:the|a) (?:user|person)\b|waiting for the person:|frozen acceptance test change refused \((?!assertion lines changed)", re.I)
 PATH = re.compile(r"(?:[\w.-]+/)*[\w-]+\.(?:py|pyi|ts|tsx|js|jsx|mjs|java|kt|go|cs|rb|rs|sql|sh|md|ya?ml|json|toml)\b")
 SAME_STOP = 0.6          # difflib ratio from which two reasons are the same stop
 

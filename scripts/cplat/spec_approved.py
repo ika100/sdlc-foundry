@@ -53,9 +53,22 @@ def _replaced(specs: list) -> set[str]:
     return {old for sp in specs for _, old in spec_replace.markers(sp)}
 
 
-def criteria_changes(root: Path, base: str, specs: list | None = None) -> list[str]:
-    """One line per spec approved at `base` whose active criteria changed since without a new approval."""
+def _recorded(root: Path) -> dict[str, dict[str, str | None]]:
+    import corrections
+    try:
+        return corrections.recorded_criteria(root)
+    except Exception:  # noqa: BLE001  # a failure reading the ledger means nothing is recorded
+        return {}
+
+
+def criteria_changes(root: Path, base: str, specs: list | None = None,
+                     recorded: dict[str, dict[str, str | None]] | None = None) -> list[str]:
+    """One line per spec approved at `base` whose active criteria changed since without a new approval.
+
+    A spec whose every added, changed and removed criterion equals a recorded item (spec 269: `recorded` maps spec id to
+    {criterion id: new text, or None when removed}, default the corrections ledger) is skipped; a further edit is reported."""
     specs = specmod.all_specs(root) if specs is None else specs
+    recorded = _recorded(root) if recorded is None else recorded
     replaced = _replaced(specs)
     out: list[str] = []
     for sp in specs:
@@ -71,6 +84,9 @@ def criteria_changes(root: Path, base: str, specs: list | None = None) -> list[s
         removed = red_scope.sort_ids(set(old) - set(now) - replaced)
         changed = red_scope.sort_ids(a for a in set(old) & set(now) if old[a] != now[a])
         parts = [f"{w} {', '.join(ids)}" for w, ids in (("added", added), ("changed", changed), ("removed", removed)) if ids]
+        rec = recorded.get(sp.id) or {}
+        if all(a in rec and rec[a] == now.get(a) for a in added + changed + removed):
+            continue
         if parts:
             out.append(f"{rel}: the approved criteria of {sp.id} changed without a new approval ({'; '.join(parts)}); "
                        f"put them back (`git checkout {base[:7]} -- {rel}`), or amend the spec (`/component:spec --amend "

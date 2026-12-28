@@ -17,7 +17,7 @@ By contributing you agree that your contribution is licensed under the [Apache L
 |---|---|
 | `plugins/<name>/` | Claude Code plugins: `agents/*.md`, `commands/*.md`, `.claude-plugin/plugin.json` |
 | `.claude-plugin/marketplace.json` | Marketplace catalog; plugin versions must match each `plugin.json` |
-| `templates/<shape>/` | Copier templates (`service-python`, `service-java`, `service-go`, `web-nextjs`, `library-python`, `system`) |
+| `templates/<shape>/` | Copier templates, one per shape of `shapes.yml` |
 | `shapes.yml` | The shape registry (single source of truth, validated by `scripts/shapes.py`) |
 | `scripts/cplat/` | The tested CLI behind the commands (`component`, `system`, `resource`, `instance`, `platform`, `feedback`, ...) |
 | `tests/` | `tests/cplat` (pytest), `tests/e2e` (full cluster test), fixtures |
