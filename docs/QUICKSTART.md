@@ -170,7 +170,7 @@ curl http://taskboard-api.taskboard-dev.localhost:8088/tasks
 
 - **One file says what runs where.** `system.yaml` in the GitOps repository lists the [components](GLOSSARY.md#component), their [resources](GLOSSARY.md#resource) and [environments](GLOSSARY.md#environment); every Kubernetes manifest is rendered from it.
 - **Specs drive the code.** Your sentence became acceptance criteria, the criteria became tests, and the build was done when they passed.
-- **Pull requests are the only way in.** Every change, including the deployment, was a reviewed pull request that Argo CD then applied.
+- **Pull requests are the only way in.** Every change, including the deployment, was a pull request with green checks that Argo CD then applied.
 
 ## Next steps
 

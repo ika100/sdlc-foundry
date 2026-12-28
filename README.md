@@ -41,7 +41,7 @@ Every Kubernetes manifest is rendered from one declarative file, `system.yaml`.
 
 - **One file says what runs where.** Databases, buckets, caches, secrets, observability and policies are one declaration each in `system.yaml`; promotion between [environments](docs/GLOSSARY.md#environment) is a reviewed pull request.
 - **Specs drive the agents.** A feature starts as numbered acceptance criteria you approve; failing tests come first, then the code, then a review against every criterion.
-- **Deterministic where it can be.** Everything that can be code is a tested CLI (`cplat`); agents orchestrate it and ask before anything leaves your machine.
+- **Deterministic where it can be.** Everything that can be code is a tested CLI (`cplat`); agents orchestrate it and ask before outward actions that neither your command nor an approved spec covers.
 - **Runs unattended.** Approve a spec and come back to it running in dev. [Watch a real run](https://ika100.github.io/sdlc-foundry/get-started/watch-a-run/) shows a recorded local run, from a manifest to two running components.
 
 ## Quickstart
@@ -89,7 +89,7 @@ To run your own variant, fork the repository, change the owner in `.claude-plugi
 - **Not affiliated.** sdlc-foundry is an independent open-source project. It is not affiliated with, sponsored by or endorsed by Anthropic or the owners of the other names it mentions (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). *Claude* and *Claude Code* are trademarks of Anthropic, PBC.
 - **Non-commercial.** sdlc-foundry is a private, non-commercial hobby project: no paid services, sponsorship, advertising or business stands behind it or its name.
 - **No warranty.** The software is provided "as is" under the [Apache License 2.0](LICENSE) (sections 7 and 8). Review what it generates (manifests, workflows, policies) before it touches a production [cluster](docs/GLOSSARY.md#cluster); the platform never runs `kubectl apply` on its own, and humans bootstrap real clusters.
-- **No telemetry.** The plugins and the `cplat` CLI send nothing anywhere on their own. Network access is what you would expect: `git`/`gh` against GitHub, package registries, GHCR. Generated applications export telemetry only to the endpoint you configure. The command `/issue:report` shows you the full text first and files it only after your OK. **Issues on this repository are public**, and the draft already has tokens, e-mail addresses and home-directory names removed.
+- **No telemetry.** The plugins and the `cplat` CLI send no usage data. One thing is sent without asking: when a recorded run stops on a platform fault or `cplat` crashes in it, a redacted issue is [filed here](docs/run-records.md#auto-filed-platform-issues). `CPLAT_AUTO_ISSUES=off` prevents that. Other network access is what you would expect: `git`/`gh` against GitHub, package registries, GHCR. Generated applications export telemetry only to the endpoint you configure. The command `/issue:report` shows you the full text first and files it only after your OK. **Issues on this repository are public**, and the draft already has tokens, e-mail addresses and home-directory names removed.
 - **AI-assisted.** Much of this repository was written with Claude Code and reviewed, tested and committed by the maintainer (commits carry a `Co-Authored-By` trailer). Licensing is the maintainer's: AI-generated parts may be subject to limited copyright protection depending on jurisdiction.
 
 ## Contributing, security, support
