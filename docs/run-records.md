@@ -70,8 +70,8 @@ When a run stops because the platform itself misbehaves, the failure is filed as
 - **Never filed:** causes `code`, `decision`, `environment` and `unknown`, and crashes outside a recorded run (those print the `/issue:report` hint).
 - **Escalations without a cause are classified.** When no allowed cause is given, fixed rules match the reason text (case-insensitive). They record the cause with `cause_source: rule`, printing `classified as <cause> by rule <name>`.
   - A session waiting for approval of a git action and a dirty working tree are `environment`. A spec/test conflict and a build left open for review are `decision`.
-  - A stated cause always wins (`cause_source: given`). No rule ever yields `platform`. An unmatched reason stays `unknown` (`cause_source: none`).
-  - The stop gate giving up and headless `no progress` record `environment`.
+  - A stated cause wins (`cause_source: given`). Only the rule `permission-denied` (a command the allowlist denied) yields `platform`, over a stated `environment`. An unmatched reason stays `unknown` (`cause_source: none`).
+  - The stop gate giving up and headless `no progress` take the matching rule's cause, else `code` (red evidence) or `decision`.
   - `cplat platform runs report` and the weekly retro show `Unclassified escalations: <n> of <m> (<p>%)` and the reasons still unknown, so the rules can be extended. Older records are classified when read, never rewritten.
 - **One issue per failure:** the body has a `Signature:` line. A repeat adds a +1 comment (occurrence number, date, platform version, shape, run id) to the oldest open issue. After the issue was closed, a repeat files a new issue that says `Seen again after #<n> was closed`, unless the closed one is labelled `wontfix`: then nothing is filed and the run record notes `suppressed by #<n>`.
 - **Redaction:** tokens, passwords, e-mail addresses and home paths are removed, and your repo, spec and branch are replaced by `<repo>`, `<spec>` and `<branch>`. The issue never links the private run store.

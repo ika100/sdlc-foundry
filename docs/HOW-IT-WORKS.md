@@ -64,16 +64,19 @@ The repo is created with that branch protection and no review requirement. Where
 
 - `/component:spec` has the product-manager write `spec.md`: acceptance criteria `AC-<NNN>.<n>`, open questions that you answer, then your approval.
 - `/component:plan` has the architect write `design.md` and `plan.md`, with tasks that `cover` criteria.
-- `/component:build` then does five things:
+- `/component:build` then does six things:
   - It writes failing acceptance tests named after the criteria.
   - It runs coders in parallel git worktrees until they pass.
-  - It runs quality ‖ tester ‖ security.
+  - It runs the CI gates once (`devbox run ci`) and calls an agent only for a red one.
   - A reviewer checks every criterion (`verification.md`).
+  - In a service or website, it updates the user docs when the spec changes what a consumer sees.
   - It checks the container image and opens a PR.
+
+The docs step rewrites only the text between the `docs:features` and `docs:usage` markers of `README.md` and, in a service, the whole file `docs/api.md`. Keep your own text outside the markers. `docs: none` in `.platform-settings.yml` turns the step off ([ADR-174](adr/174-readme-docs-blocks-written-by-a-conditional-step.md)).
 
 Every check on a spec — ids, coverage, drift between spec and plan, test trace, status — is `cplat spec`, not prose. Every generated repo also runs it in CI. The warn-only `specs` workflow (`devbox run spec-check` locally) validates all specs and, once strict, fails when a criterion of a spec being built has no test.
 
-Acceptance tests may be reformatted by `lint-fix` but never weakened. The build compares them with the red commit (`cplat spec test-diff`) and stops on anything but formatting, comments, docstrings and static imports. Red tests must fail for the missing behaviour before they freeze (`cplat quiet test-fast --red`). An interrupted build resumes where it stopped: run `/component:build <id>` again.
+Acceptance tests may be reformatted by `lint-fix` but never weakened. The build compares them with the red commit (`cplat spec test-diff`) and accepts formatting, comments, docstrings and static imports. Any other change needs a fixed rule or an independent review, or it stops the build ([details](unattended-delivery.md#what-a-run-no-longer-asks)). Red tests must fail for the missing behaviour before they freeze (`cplat quiet test-fast --red`). An interrupted build resumes where it stopped: run `/component:build <id>` again.
 
 CI re-runs the same `devbox run` recipes. On merge to `main`, it builds the image natively for amd64 and arm64 and publishes `latest` and `sha-<7>`.
 
@@ -166,7 +169,7 @@ Set `policy: audit` (or `enforce`) on an environment in `system.yaml`. The platf
 ## 6. Keep it current
 
 - Agents/commands: `claude plugin marketplace update sdlc-foundry && claude plugin update <name>@sdlc-foundry`, then **restart Claude Code** (a running session keeps the old prompts). `/platform:doctor` tells you when that is needed.
-- Skeleton (CI, Dockerfile, devbox recipes, CLAUDE.md): `/platform:update` re-applies the template on a review branch; project-owned files are never touched.
+- Skeleton (CI, Dockerfile, devbox recipes, CLAUDE.md): `/platform:update` re-applies the template on a review branch; project-owned files are not touched. One exception: in a system repo, `cplat` rewrites the overview block of `README.md`, which stands between two HTML comment markers, at every render.
 - Platform tokens: every repo that holds a fine-grained platform token (`GITOPS_TOKEN`, `SERVICE_REPOS_READ_TOKEN`, `ALERTS_TOKEN`, `SYSTEMS_TOKEN`, `RETRO_GH_TOKEN`) runs `cplat tokens check` daily at 05:00 UTC. A token that GitHub rejects, or that expires within 14 days, gets one `platform-token` issue in that repo. The issue names the secret and the `gh secret set` command that renews it. The check closes the issue once the new token is accepted. The run also prints `<NAME>: delivered` or `<NAME>: not delivered` per needed name, never a value. The doctor reads it for 7 days.
 - Overview: `/system:status --context <kube-context>`; setup check: `/platform:doctor`.
 
