@@ -38,4 +38,5 @@ As the person releasing the platform, I want a release that changed the prompts 
 - 2026-11-07 created from the strategy after journey 5 (item A1, "evals gate prompt changes"); approved with the recommended answers, as the user asked for this round.
 - 2026-11-07 building
 - 2026-11-07 done
-
+- 2026-12-27 AC-151.1 superseded by AC-281.8 (a model change also asks for the benchmark)
+- 2026-12-27 AC-151.2 superseded by AC-286.7 (only graded records count; `--trials K`)
