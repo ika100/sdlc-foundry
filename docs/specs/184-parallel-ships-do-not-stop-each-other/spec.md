@@ -87,3 +87,4 @@ Verification commands with an environment prefix.
 - 2026-11-11 building
 - 2026-11-11 done
 - 2026-12-22 the stop clause of AC-184.7 is superseded for a ship's land by AC-266.1 (spec 266)
+- 2026-12-29 AC-206.8 (spec 206) appends the kubectl and helm write rules to the refused rules; "stay as before" in AC-184.4 is about spec 184's own change
