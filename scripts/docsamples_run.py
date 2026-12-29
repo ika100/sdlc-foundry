@@ -4,7 +4,8 @@
   docsamples_run.py --mode fast|e2e [--work DIR] [--system NAME] [--port P] [PAGE...]
 
 Prints `==> doc block <rel>:<line>` before each block and `FAIL <rel>:<line>: <reason>` for a failure; the last line is
-`doc blocks: <n> run, <f> failed`. Exit 1 when a block failed. No network access of its own: `fast` blocks run with a closed
+`doc blocks: <n> run, <f> failed`. Exit 1 when a block failed, or when an `e2e` run ran 0 blocks (it then prints
+`doc samples: checked nothing: ...` before the count line, spec 289). No network access of its own: `fast` blocks run with a closed
 proxy, `UV_OFFLINE=1` and a `gh` shim.
 """
 import argparse
@@ -322,8 +323,11 @@ def main(argv: list[str]) -> int:
                 print(f"FAIL {rel}:{b.line}: {r.reason}", flush=True)
 
         run_page(page, mode=args.mode, env=env, progress=progress)
+    empty = args.mode == "e2e" and ran == 0
+    if empty:  # a gate that checked nothing fails (ADR-074)
+        print("doc samples: checked nothing: no `e2e` sample ran - mark at least one shell or console block of a reader page e2e")
     print(f"doc blocks: {ran} run, {failed} failed")
-    return 1 if failed else 0
+    return 1 if failed or empty else 0
 
 
 if __name__ == "__main__":
