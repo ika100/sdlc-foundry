@@ -20,7 +20,7 @@ def expected_output(blocks, i):
     """What the page shows for e2e block i: the `$`-less lines of a console block, else the next block if it is `output`."""
     b = blocks[i]
     if b.lang in ("console", "shell-session"):
-        return "\n".join(ln for ln in b.text.splitlines() if not ln.startswith("$ ") and not ln.startswith("  "))
+        return "\n".join(ln for ln in b.text.splitlines() if not ln.startswith("$ "))
     nxt = blocks[i + 1] if i + 1 < len(blocks) else None
     return nxt.text if nxt is not None and nxt.marker == "output" else ""
 
@@ -133,8 +133,15 @@ def test_an_e2e_run_with_a_block_still_passes_ac_289_7(tmp_path):  # AC-289.7
 def test_the_cluster_e2e_script_fails_with_the_checked_nothing_line_ac_289_7():  # AC-289.7
     import subprocess
     run_sh = (ROOT / "tests" / "e2e" / "run.sh").read_text()
-    assert "checked nothing" in run_sh                                          # run.sh looks for the line in the log
-    assert 'fail "doc block ' in run_sh                                         # and keeps the failing-block message
+    assert 'fail "doc block ' in run_sh                                         # the failing-block message stays
+    step = run_sh.split('step "Doc blocks of the reader pages (e2e markers)"', 1)[1].split("fi  # end part", 1)[0]
+    code = [ln for ln in step.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
+    branch = [ln for ln in code if '"$doc_rc"' in ln and "fail " in ln or "checked nothing" in ln]
+    assert any("checked nothing" in ln for ln in branch), "run.sh never reads the `checked nothing` line outside a comment"
+    # the `checked nothing` line of the log is what `fail` reports when the doc step failed (not a comment, not another step)
+    fail_at = next(i for i, ln in enumerate(code) if "fail " in ln and "doc block " in ln)
+    nothing_at = next(i for i, ln in enumerate(code) if "checked nothing" in ln)
+    assert abs(fail_at - nothing_at) <= 3 and 'doc_log' in code[nothing_at]
     assert subprocess.run(["bash", "-n", str(ROOT / "tests" / "e2e" / "run.sh")]).returncode == 0
 
 

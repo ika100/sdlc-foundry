@@ -88,15 +88,25 @@ def test_pages_that_are_not_reader_pages_do_not_satisfy_the_gate_ac_289_1(only):
     assert verdict(files=["scripts/x.py", only]) is not None
 
 
-def test_the_cli_text_output_is_one_error_docs_line_and_exits_1_ac_289_1(tmp_path, capsys):  # AC-289.1
+def test_a_deleted_reader_page_does_not_satisfy_the_gate_ac_289_1():  # AC-289.1
+    # reader_paths reads the checked-out tree, so a page the PR deletes is absent from `readers`
+    assert verdict(files=["scripts/x.py", "docs/gone.md"], readers={"README.md", "docs/guide.md"}) is not None
+
+
+@pytest.mark.parametrize("title, fragment", [
+    (FEAT, "289-a.added.md"),
+    ("fix(x)!: a change", "289-a.changed.md"),
+    ("fix(x): a change", "289-a.breaking.md"),
+])
+def test_the_cli_text_output_is_one_error_docs_line_and_exits_1_ac_289_1(tmp_path, capsys, title, fragment):  # AC-289.1
     r = platform_repo(tmp_path)
     commit(r, "scripts/x.py")
-    commit(r, "docs/changelog.d/289-a.added.md", "**A change (spec 289).** Text.\n")
-    rc = house_rules.main(["--repo", str(r), "--base", "main", "--title", FEAT])
+    commit(r, f"docs/changelog.d/{fragment}", "**A change (spec 289).** Text.\n")
+    rc = house_rules.main(["--repo", str(r), "--base", "main", "--title", title])
     out = capsys.readouterr().out.splitlines()
-    docs = [ln for ln in out if ln.startswith("ERROR: docs:")]
-    assert rc == 1 and len(docs) == 1
-    assert "change a reader page" in docs[0] and "Docs: none, <reason>" in docs[0]
+    errors = [ln for ln in out if ln.startswith("ERROR:")]
+    assert rc == 1 and len(errors) == 1 and errors[0].startswith("ERROR: docs:")
+    assert "change a reader page" in errors[0] and "Docs: none, <reason>" in errors[0]
 
 
 @pytest.mark.parametrize("title, fragment", [
@@ -316,6 +326,10 @@ def test_a_red_docs_job_makes_ci_success_red_and_a_meta_run_rechecks_it_ac_289_4
     assert "docs-required" in jobs["ci-success"]["needs"]
     owned = [s["env"]["OWN_JOBS"] for s in jobs["ci-success"]["steps"] if "OWN_JOBS" in s.get("env", {})]
     assert owned and "docs-required" in owned[0].split(",")
+    assert jobs["ci-success"].get("if") == "always()"           # a skipped or failed needed job still reaches the verdict
+    job = jobs["docs-required"]
+    assert job.get("permissions") == {"contents": "read"}
+    assert any(str(s.get("run", "")).strip() == "python3 scripts/check-docs-required.py" for s in job["steps"])
 
 
 # ---------------- AC-289.5: pr open and ship pr refuse before anything is pushed ----------------
@@ -367,9 +381,22 @@ def nothing_pushed(fake):
     assert not fake.has("add") and not fake.has("commit") and not fake.has("push") and not fake.has("gh", "pr", "create")
 
 
-def test_pr_open_refuses_before_anything_changes_ac_289_5(pro_docs, capsys):  # AC-289.5
+def test_pr_open_refuses_before_anything_changes_ac_289_5(pro_docs, capsys, monkeypatch):  # AC-289.5
+    import builtins
+
+    def no_question(*a, **k):
+        raise AssertionError("the refusal asked a question")
+
+    class NoStdin:
+        def read(self, *a):
+            no_question()
+        readline = readlines = read
+
+    monkeypatch.setattr(builtins, "input", no_question)
+    monkeypatch.setattr(sys, "stdin", NoStdin())
     code, out = open_cmd(pro_docs, capsys)
     assert code == 2
+    assert not [c for c in pro_docs.calls if any("escalat" in str(a) for a in c)]       # no escalation recorded
     assert "ERROR: docs: this feat PR changes 1 platform file(s) (scripts/x.py) but no reader page:" in out
     assert "--docs-none" in out and "Docs: none, <reason>" in out
     nothing_pushed(pro_docs)
@@ -468,7 +495,8 @@ def test_ship_pr_refuses_with_exit_2_before_ci_and_push_and_escalates_nothing_ac
         dworld.pr()
     assert type(e.value).__name__ == "DocsRefused" and e.value.exit_code == 2
     assert str(e.value).startswith("docs: this feat PR changes 1 platform file(s) (scripts/x.py) but no reader page:")
-    assert "--docs-none" in str(e.value) and "Docs: none, <reason>" in str(e.value)
+    assert "Docs: none, <reason>" in str(e.value)
+    assert '--docs-none "' in (e.value.hint or "")                      # the option that supplies the reason is in the hint
     assert not [x for x in dworld.events if x[0] in ("ci", "push")]
     assert not dworld.gh.has("pr", "create") and not dworld.gh.has("pr", "edit")
     st = ship.load_state(dworld.repo)
@@ -518,8 +546,14 @@ def test_ship_pr_ignores_the_no_spec_label_for_the_docs_rule_ac_289_5(dworld):  
 
 
 def test_the_ship_command_names_docs_none_for_a_docs_refusal_ac_289_5():  # AC-289.5
-    text = (ROOT / "plugins" / "component" / "commands" / "ship.md").read_text()
-    assert "--docs-none" in text and "--no-spec" in text
+    path = ROOT / "plugins" / "component" / "commands" / "ship.md"
+    text = path.read_text()
+    phase = text.split("## Phase `pr`", 1)[1].split("\n## ", 1)[0]
+    assert "--docs-none" in phase and "--no-spec" in phase and "docs:" in phase
+    assert abs(phase.index("--docs-none") - phase.index("--no-spec")) < 400            # the clause sits next to --no-spec
+    old = subprocess.run(["git", "show", "main:plugins/component/commands/ship.md"], cwd=ROOT, capture_output=True)
+    assert old.returncode == 0, old.stderr
+    assert len(path.read_bytes()) <= len(old.stdout)                                    # rule 6 of docs/rules/README.md
 
 def test_the_changelog_names_the_docs_gate_and_the_option_ac_289_5():  # AC-289.5
     assert changelog_entry("--docs-none", fragment="289-*.md")
