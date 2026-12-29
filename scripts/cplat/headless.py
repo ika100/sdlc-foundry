@@ -500,6 +500,33 @@ def escalate(repo: Path, reason: str, cause: str) -> None:
         units.escalate(repo, reason, cause)
 
 
+REFUSED = "secret read, publish refused: "     # spec 285: the result of a run whose session was refused a publishing call
+
+
+def refused_result(repo: Path, session_id: str) -> str | None:
+    """Spec 285: the run's result when the session was refused a publish after it read a secret, else None.
+    The reason names the refused command's label, never its arguments' text beyond what the hook recorded."""
+    try:
+        import taint
+        found = taint.refusal(repo, session_id)
+    except Exception:       # a read error counts as no refusal
+        return None
+    return REFUSED + str((found or {}).get("command") or "?") if found else None
+
+
+def taint_escalate(repo: Path, reason: str) -> None:
+    """Spec 285: escalate with cause decision: an open system ship through its own state, else as `escalate`."""
+    try:
+        import appship_state
+        st = appship_state.load_state(repo)
+    except Exception:
+        st = None
+    if st and st.get("phase") != "done" and not st.get("escalated"):
+        appship_state.escalate(repo, reason, "decision", keep_cause=True)
+    else:
+        escalate(repo, reason, "decision")
+
+
 class Waits:
     """Spec 202: before a session, wait while a detached wait of the checkout runs; no model call is made meanwhile."""
 
@@ -678,6 +705,8 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
                 esc = {"reason": state["result"], "cause": "environment"}
             if reason == "escalated" and state["result"].startswith(("no progress", "looping:", "wait ")):   # AC-088.18, AC-126.7, AC-202.3
                 esc = {"reason": state["result"], "cause": state.get("cause") or "decision"}
+            if reason == "escalated" and state["result"].startswith(REFUSED):   # AC-285.7
+                esc = {"reason": state["result"], "cause": "decision"}
             if outcome == "escalated":      # AC-234.6: the last escalated child's reason and cause, else today's, else unknown
                 child = escalation_noise.last_escalated((runlog.active(rid) or {}).get("escalated_children"))
                 if child:
@@ -702,6 +731,8 @@ def stop_of(result: str, code: int) -> tuple[str, str]:
     """(stop_reason, outcome) of a headless invocation, from its result line (spec 087)."""
     if result == "finished" or result.startswith("shipped"):
         return "done", "done"
+    if result.startswith(REFUSED):                    # spec 285
+        return "escalated", "escalated"
     if result.startswith("usage limit:"):             # spec 265: CPLAT_USAGE_LIMIT_END=1, the first hit ends the run
         return "usage-limit", "abandoned"
     if result.startswith("preflight failed"):
@@ -790,8 +821,12 @@ def _drive(ns: argparse.Namespace, repo: Path, prompt: str, window, cmd: list[st
             result = waits.looped(repo, guard, state)
             state.update(result=result, code=EXIT_STOPPED)
             return finish(repo, log, result, EXIT_STOPPED)
+        if refused := refused_result(repo, sid):        # spec 285: a publish was refused: a person decides
+            taint_escalate(repo, refused)
+            state.update(result=refused, code=EXIT_STOPPED, cause="decision")
+            return finish(repo, log, refused, EXIT_STOPPED)
         st = unfinished(repo)
-        ended = describe_end(repo, code) if st is None else ""
+        ended =describe_end(repo, code) if st is None else ""
         message = last_message(log, before)
         # a silent session that changed something (or a silent exit 0 with no ship run open) did its work: no limit
         quiet_end = not message and (code == 0 and st is None or st is not None and progress_key(repo, st) != key_before)

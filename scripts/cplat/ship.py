@@ -1064,6 +1064,12 @@ def failure_logs(repo: Path, failed: list[dict], limit: int = 60) -> list[str]:
     return out
 
 
+def unexpanded(name: str) -> bool:
+    """#1787: a matrix job skipped or cancelled before its matrix expanded is listed under its raw name (`${{ matrix.x }}`);
+    no run of the head is behind it, so it never holds a wait."""
+    return "${{" in name
+
+
 class CheckWatch:
     """One PR's checks across polls (spec 072): each conclusion is reported once, a red check ends the wait at once,
     and a stale run (check in progress, run completed) or a stuck one (only queued jobs for `queue_timeout`) is healed
@@ -1107,7 +1113,7 @@ class CheckWatch:
             seen = {c["name"] for c in checks(self.repo, self.pr) if c.get("bucket") in ("pass", "skipping")}
         except GhError:
             seen = set()
-        self.expected = {n: True for n in required} | {n: False for n in seen - required}
+        self.expected = {n: True for n in required if not unexpanded(n)} | {n: False for n in seen - required if not unexpanded(n)}
         self.expected_workflow = {}
         try:
             for c in checks(self.repo, self.pr):
@@ -1152,7 +1158,7 @@ class CheckWatch:
             contexts += [c["context"] for c in data.get("checks") or [] if isinstance(c, dict) and c.get("context")]
         except (ValueError, TypeError, AttributeError, GhError):
             contexts = []
-        self.expected = {n: True for n in contexts}
+        self.expected = {n: True for n in contexts if not unexpanded(n)}
         self.concluded_since = None
 
     def _unmet(self, cs: list[dict]) -> list[str]:
@@ -1310,6 +1316,7 @@ class CheckWatch:
         if head:
             cs = [c for c, sha in zip(cs, shas) if sha in (None, head)]
         self.all_head_runs = self.head_runs = self._list_head_runs()
+        cs = [c for c in cs if not (unexpanded(c.get("name", "")) and c.get("bucket") in ("pending", "cancel"))]   # #1787
         if self.skip:
             names = self.skip[1]
             cs = [c for c in cs if c.get("workflow") not in names]

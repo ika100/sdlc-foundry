@@ -33,6 +33,7 @@ Other commands that have no slash command of their own:
 | `cplat budget show\|gate\|attempt\|stage\|resume` | The run tree's budget (minutes, invocations, reruns, cost), no-progress stops and verified stages for resume (spec 102, [guide](../../docs/run-records.md#budgets-and-repeated-failures)). |
 | `CPLAT_OTLP_ENDPOINT` / `telemetry:` setting | Live OpenTelemetry export of headless and benchmark sessions (local endpoints only unless `allow_remote`), and a comparison note in the run record (spec 101, [guide](../../docs/live-usage.md#live-usage-in-grafana-optional)). |
 | `needs_info_close_days` setting | Days of silence after which `cplat issue triage` proposes closing a `needs-info` issue as not planned (`.platform-settings.yml`, default 14, spec 177, [ADR-130](../../docs/adr/130-triage-closes-confirmed-issues.md)). |
+| `cplat taint status\|clear <session-id>\|--all` | Sessions that read secret material and cannot publish; only a person clears them, in their own terminal. |
 | `cplat instance verify [<env>]` | Run the repo's smoke tests against an environment (`SMOKE_BASE_URL`, spec 091). |
 | `cplat alerts poll` | Evaluate the alert sources and turn firing alerts into deduplicated issues (spec 092). |
 | `cplat platform retro [--week W] [--json] [--out DIR]` | The weekly report from the run store; by hand it prints and writes nothing. `cplat platform runs init` installs the Monday workflow that posts it with spec proposals (spec 090). |
@@ -43,6 +44,7 @@ Other commands that have no slash command of their own:
 
 - `SessionStart`: checks devbox and runs `devbox install` when the repo has a `devbox.json`.
 - `PreToolUse` (`Task|Agent`): inside a recorded run, `cplat budget gate --invocation` counts the subagent and refuses it when the run's budget is used up (spec 102). Outside a run it exits in shell.
+- `PreToolUse` (`Read|Grep|Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch|WebSearch|mcp__.*`): `cplat taint hook` marks a session that read secret material (`.env`, keys, cloud and cluster credentials, `kubectl get secret -o`, …) and refuses every publishing call of that session until a person runs `cplat taint clear` ([guide](../../docs/unattended-delivery.md#a-session-that-read-a-secret)). It runs stdlib Python without uv.
 - `Stop`: while a `/component:ship` run is unfinished (`<git dir>/cplat-ship.json`, the worktree's own git dir, so parallel sessions in other worktrees are not blocked: [ADR-051](../../docs/adr/051-run-state-is-per-worktree.md)), `cplat component ship gate` blocks the stop with the next step and what is still red; it allows it when the run is done, escalated or blocked 8 times. Without a run it exits in shell (spec 066).
 
 ## Pre-approved operations (settings.json)

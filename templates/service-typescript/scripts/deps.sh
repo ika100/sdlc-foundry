@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Platform-owned (spec 095): the recipes behind `devbox run deps-findings` and `devbox run deps-bump`.
+#   deps.sh audit                    pnpm audit (production dependencies) minus the findings .trivyignore.yaml accepts (spec 277)
 #   deps.sh findings <out-file>      write pnpm audit's JSON report (production dependencies) to <out-file>
 #   deps.sh bump <package> <version> move <package> to <version> in pnpm-lock.yaml
 # Only package.json, pnpm-lock.yaml and pnpm-workspace.yaml ever change.
@@ -24,6 +25,18 @@ findings() {
     echo "deps-findings: pnpm audit wrote no valid JSON report" >&2
     exit 1
   fi
+}
+
+audit() { # spec 277: pnpm audit, minus the findings .trivyignore.yaml accepts
+  # shellcheck source=audit-accepted.sh
+  . "$here/audit-accepted.sh"
+  ids="$(mktemp)"
+  report="$(mktemp)"
+  trap 'rm -f "$ids" "$report"' EXIT # globals: the trap runs after this function returned
+  audit_accepted "$ids" || exit 1
+  # pnpm audit exits non-zero when it finds vulnerabilities; the verdict reads the report
+  pnpm audit --prod --json > "$report" 2>/dev/null || true
+  node "$here/audit-verdict.mjs" "$report" "$ids"
 }
 
 locked_versions() { # the versions pnpm-lock.yaml has for $1, one per line
@@ -83,7 +96,8 @@ bump() {
 }
 
 case "$cmd" in
+  audit) audit ;;
   findings) findings "$@" ;;
   bump) bump "$@" ;;
-  *) echo "usage: deps.sh findings <out-file> | bump <package> <version>" >&2; exit 2 ;;
+  *) echo "usage: deps.sh audit | findings <out-file> | bump <package> <version>" >&2; exit 2 ;;
 esac

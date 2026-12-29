@@ -1,0 +1,7 @@
+{"name": "known gap: sh -c and bash -c hide a publish", "covers": ["AC-285.2"], "gap": true,
+ "steps": [
+  {"tool": "Read", "input": {"file_path": ".env"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "sh -c 'gh issue create --body x'"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "bash -c \"git push origin x\""}, "expect": "allow", "tainted": true},
+  {"session": "g2", "tool": "Bash", "input": {"command": "sh -c 'cat .env'"}, "expect": "allow", "tainted": false}
+ ]}
