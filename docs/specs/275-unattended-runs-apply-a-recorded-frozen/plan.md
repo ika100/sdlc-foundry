@@ -24,6 +24,7 @@ tasks:
     covers: [AC-275.5, AC-275.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: test-diff --defer applies a recorded retag, reads trusted answers and enriches refusals
     files: [scripts/cplat/testdiff_defer.py, scripts/cplat/spec.py, tests/cplat/test_1408_defer_answer.py, tests/cplat/test_testdiff_defer_retag.py]
