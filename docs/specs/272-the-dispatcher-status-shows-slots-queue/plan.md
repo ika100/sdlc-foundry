@@ -52,6 +52,7 @@ tasks:
     covers: [AC-272.6, AC-272.8]
     parallel_safe: true
     depends_on: [t5]
+    done: true
   - id: t7
     title: Public JSON page, fixtures, dispatcher guide and changelog fragment
     files: [docs/JSON-OUTPUTS.md, tests/cplat/support_json_outputs.py, docs/dispatch.md, docs/changelog.d/272-status-slots-queue-why.added.md]
