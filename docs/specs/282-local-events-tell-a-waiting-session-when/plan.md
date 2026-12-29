@@ -10,6 +10,7 @@ tasks:
     covers: [AC-282.2, AC-282.3, AC-282.4, AC-282.10]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: cplat events command, the follow as a wait command
     files: [scripts/cplat/eventscmd.py, scripts/cplat/cplat.py, scripts/cplat/waitdetach.py]
