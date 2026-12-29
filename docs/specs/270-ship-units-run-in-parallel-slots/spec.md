@@ -1,7 +1,7 @@
 ---
 spec_id: 270-ship-units-run-in-parallel-slots
 title: Ship units run in parallel slots
-status: approved
+status: done
 priority: P1
 shape: platform
 ---
@@ -102,3 +102,5 @@ None.
 - 2026-12-26 approved by the user: AC-270.5 and AC-270.6 are marked (guard); they describe what the platform already does, so their tests may pass before the build
 - 2026-12-26 answer to the stop of spec-270.2 approved by the user: "Approved by the person on 2026-12-26 and committed on the branch: AC-270.5 and AC-270.6 are marked (guard), like AC-270.2, so their tests may pass at red time. Close the gap the test review named for AC-270.3 (and for AC-270.5 if it still stands), run build reviewed again and go on with the build."
 - 2026-12-26 answer to the stop of spec-270.3 approved by the user: "Approved by the user on 2026-12-26 and done: the two AC-270.9 tests with gaps of 55 and 30 minutes now have check-ins at most 10 minutes apart, their expected results are unchanged, and the 15-minute rule of the design stays. The approval is recorded with cplat spec test-diff --approve. Go on with the remaining tasks."
+- 2026-12-29 building
+- 2026-12-29 done
