@@ -88,14 +88,17 @@ def test_the_note_names_gh_token_when_both_variables_are_set_ac_265_15(slot_worl
     assert NOTE.format(var="GH_TOKEN") in r.err and NOTE.format(var="GITHUB_TOKEN") not in r.err
 
 
-def test_a_variable_without_a_login_prints_no_note_ac_265_15(slot_world, monkeypatch, tmp_path):  # AC-265.15
+def test_the_note_appears_with_a_login_and_not_without_one_ac_265_15(slot_world, login, monkeypatch, tmp_path):  # AC-265.15
     world = slot_world
     monkeypatch.setenv("GH_TOKEN", "from-variable")
-    monkeypatch.setenv("GH_CONFIG_DIR", str(tmp_path / "empty-folder"))
     s.install_slot(world, {"then": "done"})
+    monkeypatch.setenv("GH_CONFIG_DIR", str(tmp_path / "empty-folder"))
     r, out = s.build(world, s.fix_claim_doc(world))
     assert r.rc == 0, r
     assert "GH_CONFIG_DIR is not used" not in r.err
+    monkeypatch.setenv("GH_CONFIG_DIR", str(login))
+    r, out = s.build(world, s.fix_claim_doc(world))
+    assert NOTE.format(var="GH_TOKEN") in r.err, r.err
 
 
 def test_a_login_without_a_variable_prints_no_note_ac_265_15(slot_world, login):  # AC-265.15
