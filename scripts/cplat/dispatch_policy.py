@@ -6,6 +6,8 @@
 
 `ship_slots` (default 1, an integer 1..`slots`) caps the ship units that run at once.
 
+`host` (`max_load` null = the CPU cores, `min_free_memory` in GiB, default 4) holds back a start on a busy machine.
+
 `Policy.values` is the full effective mapping (`budget.tokens_per_day` is None when unset), `Policy.file` the absolute path
 of the file or None, `Policy.defaulted` the dotted leaf keys that came from the defaults and `Policy.unset` the keys that
 have no default and were not given (`budget.tokens_per_day`).
@@ -54,11 +56,12 @@ DEFAULTS: dict = {
     "gates": {"approve_specs": "human", "merge": "green-ci"},
     "serialize": ["merge"],
     "guard": {"loop_calls": 10, "loop_minutes": 5},
+    "host": {"max_load": None, "min_free_memory": 4},
 }
 # The dotted keys that take a default (the leaves of DEFAULTS; `budget.per_unit` is one leaf, a mapping).
 DEFAULTED_KEYS = ("slots", "ship_slots", "budget.mode", "budget.per_unit", "sources", "ready.labels",
                   "ready.exclude_labels", "priority", "gates.approve_specs", "gates.merge", "serialize", "guard.loop_calls",
-                  "guard.loop_minutes")
+                  "guard.loop_minutes", "host.max_load", "host.min_free_memory")
 
 
 @dataclass
@@ -254,12 +257,24 @@ def _validate(data) -> dict:
             out["guard"]["loop_calls"] = _int("guard.loop_calls", g["loop_calls"], 3, 100)
         if "loop_minutes" in g:
             out["guard"]["loop_minutes"] = _int("guard.loop_minutes", g["loop_minutes"], 1, 60)
+    if "host" in top:
+        h = _mapping("host", top["host"] or {}, ("max_load", "min_free_memory"))
+        if h.get("max_load") is not None:
+            v = h["max_load"]
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0:
+                raise _bad("host.max_load", v, "a number > 0 or null")
+            out["host"]["max_load"] = v
+        if "min_free_memory" in h:
+            v = h["min_free_memory"]
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0:
+                raise _bad("host.min_free_memory", v, "a number >= 0 (GiB)")
+            out["host"]["min_free_memory"] = v
     if "serialize" in top:
         out["serialize"] = _subset("serialize", top["serialize"], SERIALIZE, must_have="merge")
     return out
 
 
-_NULLABLE = ("tokens_per_day", "usd_per_day", "usd_per_month")
+_NULLABLE = ("tokens_per_day", "usd_per_day", "usd_per_month", "max_load")
 
 
 def _given(data: dict | None, dotted: str) -> bool:
