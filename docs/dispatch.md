@@ -194,7 +194,7 @@ wins; `plan` and `status` name which one is in use (`plan.origin` in `--json`):
   or for 60 minutes without one. `plan` shows `source: limit`. Usage credits are never spent.
 
 `budget.usd_per_day`, `budget.usd_per_month` and `budget.tokens_per_day` are optional in mode `plan`; when set, they cap as in mode `cost`.
-While a start is held, each candidate shows `held: <reason>` in `plan` and `status`.
+While a start is held, each candidate shows `held: <reason>` in `plan`, and `status` shows `starts: held: <reason>` and, under `queue`, `waits for: <reason>` per item.
 
 ## Plan usage sensor
 
@@ -255,7 +255,7 @@ All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox
 | `cplat dispatch answer <item> --answer TEXT [--question K\|C<n>\|<file>]` | answer the stop of an item: a file question (a spec's frozen-test need) records the answer in the spec's Changelog, and the item goes on once its files are answered; a `C<n>` question (a [spec correction](unattended-delivery.md#what-a-run-no-longer-asks)) takes `approve` or `reject: <reason>`; any other answer goes into its spec as an assumption (back to draft when a criterion changes) or as a comment on its issue; the item goes on once every question has an answer |
 | `cplat dispatch start [--once]` | run the loop (one cycle with `--once`); prints one line per action: `started`, `adopted`, `landing`, `done`, `escalated`, `restarted`, `stuck`, `closed ... as stale`, `approved`, `no starts: <why>` |
 | `cplat dispatch plan` | read-only view: policy, tokens, candidates with verdict, mode, slot and premise |
-| `cplat dispatch status` | local reads: loop, units with phase and tokens, queue, held, tokens |
+| `cplat dispatch status [--all] [--watch] [--json]` | local reads, no model call and no `gh`: the loop, whether starts are allowed, the slots in use and why free ones stay free (`idle:`), a table of the running units (item, name, kind, phase, tasks done of total, since, tokens, last activity, PR; a unit without news for 30 minutes shows `quiet <m> min` and its log path, a unit in a recorded wait shows `waiting: <command>`), the queue with what each item `waits for`, what `needs you`, held items, today's escalations and a `today` line. `waits for` is one of: a start hold (`paused`, `draining`, `daily budget`, `monthly budget`, `usage unknown`, `pace`, `weekly target`, `5-hour stop`, `usage limit until HH:MM`), `pace band (at most N running)`, `first reading`, `no free slot`, `ship slot busy (<item>)`, `ship_slots reached`, `blocked (<why>)`, `overlaps (<what>)`, `filler only` or `premise not yet checked`. The queue shows 10 items; `--all` shows every one. `--watch` redraws every 30 s on a terminal (Ctrl-C stops; not with `--json`). The queue, reasons and titles are those of the last cycle. `--json` is public, see [Public JSON outputs](JSON-OUTPUTS.md) |
 | `cplat dispatch wait [--timeout S]` | exit 0 `IDLE`; exit 1 `ESCALATED:` or `RED:` for an event you have not seen; exit 2 `TIMEOUT` after 540 s by default, with the running units |
 | `cplat dispatch report [--since D]` | per day: delivered, escalated, held, tokens (default 7 days) |
 | `cplat dispatch inbox` | `cplat needs` for this repo: approvals, answers, escalations, triage, budget, stuck |
