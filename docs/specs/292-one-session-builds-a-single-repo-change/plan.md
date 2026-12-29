@@ -10,18 +10,21 @@ tasks:
     covers: [AC-292.3, AC-292.8, AC-292.10, AC-292.11, AC-292.12]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: List changed, removed or skipped tests and loosened checks from the diff
     files: [scripts/cplat/onesession_changes.py, tests/cplat/test_onesession_changes.py]
     covers: [AC-292.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Fault check of the one-session path in cplat spec mutate
     files: [scripts/cplat/mutation.py, tests/cplat/test_mutation_one_session.py]
     covers: [AC-292.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: Read-only reviewer process, verdict judging and verification.md
     files: [scripts/cplat/onesession_review.py, tests/cplat/test_onesession_review.py]
