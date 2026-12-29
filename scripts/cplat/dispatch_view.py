@@ -244,8 +244,9 @@ def _unit_rows(units: list[dict], counted: dict, titles: dict[str, str]) -> list
 def _remote_status_rows(slug: str, titles: dict[str, str]) -> dict:
     keys = _remote_keys(slug, True)
     if "remote" in keys:
-        keys["remote"] = [{**r, "title": titles.get(str(r.get("item"))) or None, "tasks": None, "last_activity": None,
-                           "quiet_minutes": None} for r in keys["remote"]]
+        claimed = {r.get("claim_id"): str((r.get("issue") or {}).get("title") or "") for r in dispatch_claims.live(slug)}
+        keys["remote"] = [{**r, "title": titles.get(str(r.get("item"))) or claimed.get(r.get("claim_id")) or None, "tasks": None,
+                           "last_activity": None, "quiet_minutes": None} for r in keys["remote"]]
     return keys
 
 
@@ -271,6 +272,9 @@ def _needs_you(slug: str, cycle: dict, held: list[dict]) -> list[dict]:
     """The `needs you` lines: the recorded inbox items (minus the kinds read fresh), `needs.json`, the caller holds, and a line
     per held item that needs a person and has no need yet."""
     rows = [dict(n) for n in cycle.get("needs") or [] if n.get("kind") not in _FRESH_KINDS]
+    for r in rows:      # an issue the dispatcher holds with `needs-decision` is resolved by `answer`, not by the label edit
+        if r.get("kind") == "escalation" and "--remove-label needs-decision" in str(r.get("command")):
+            r.update(kind="answer", command=_HELD_NEED["needs-decision"][1].format(item=r["item"]))
     stored = ds.read_json(ds.needs_path(slug)) or {}
     rows += [_need_row(n) for n in stored.get("items") or [] if isinstance(n, dict) and n.get("kind") in _FRESH_KINDS]
     rows += [_need_row(n) for n in dispatch_hold.items(slug)]
@@ -384,13 +388,13 @@ def cost_line(c: dict) -> str:
     return line
 
 
-def _budget_lines(doc: dict) -> list[str]:
-    """The plan line, the cost line (mode cost or any USD cap), then each warning and each hint."""
+def _budget_lines(doc: dict, notes: bool = True) -> list[str]:
+    """The plan line, the cost line (mode cost or any USD cap), then (with `notes`) each warning and each hint."""
     cost = doc["cost"]
     lines = [plan_line(doc["plan"])] if doc.get("plan") else []
     if not doc.get("plan") or cost["limit_usd"] is not None or cost["month_limit_usd"] is not None:
         lines.append(cost_line(cost))
-    return lines + list(doc.get("warnings") or []) + list(doc.get("hints") or [])
+    return lines + (list(doc.get("warnings") or []) + list(doc.get("hints") or []) if notes else [])
 
 
 def _held_text(h: dict) -> str:
@@ -434,39 +438,10 @@ def _slots_line(slots: dict) -> str:
     return f"slots: {building} of {slots['total']} building, {landing} landing"
 
 
-def render_status(doc: dict) -> str:
-    loop = doc["loop"]
-    head = f"dispatcher: {'running (pid ' + str(loop['pid']) + ')' if loop['running'] else 'not running'}"
-    if doc["paused"]:
-        head += f"  [{doc['paused']}]"
-    hold = doc.get("release_hold")
-    lines = [head, *([_hold_line(hold)] if hold else []), _slots_line(doc["slots"])]
-    for u in doc["slots"]["units"]:
-        pr = f"  {u['pr']}" if u.get("pr") else ""
-        phase = u["phase"]
-        if u.get("paused_at"):
-            phase = f"paused (phase {u['paused_at']['phase']}, checkpoint {(u['paused_at']['checkpoint'] or '-')[:7]})"
-        lines.append(f"  slot {u['slot']}  {u['unit']}  {u['item']}  {u['kind']}  {u['mode']}  {phase}  since {_hhmm(u['since'])}"
-                     f"  tokens {_n(u['tokens'])}  pid {u['pid']}  log: {u['log']}{pr}")
-    lines += _remote_lines(doc["slots"])
-    lines += [_held_line(m) for m in doc["slots"]["manual"]]
-    lines.append(f"queue ({len(doc['queue'])}):")
-    lines += [f"  {q.get('item')}  {q.get('kind')}  {q.get('mode')}{_tag(q)}" for q in doc["queue"]]
-    lines.append(f"held ({len(doc['held'])}):")
-    lines += [f"  {h.get('item')}  {_held_text(h)}{_tag(h)}" for h in doc["held"]]
-    escalated = doc.get("escalated") or []
-    lines.append(f"escalated today ({len(escalated)}):")
-    lines += [f"  {e['unit']}  {e['item']}  {e['label']}  {_one_line(e['reason'])}" for e in escalated]
-    lines += _budget_lines(doc)
-    t = doc["tokens"]
-    lines.append(f"tokens today ({t['day']}): {_n(t['used'])} of {_n(t['limit']) if t['limit'] is not None else 'no limit set'}"
-                 + (RAISED if t.get("raised") else ""))
-    if t["unknown"]:
-        lines.append("usage unknown: " + ", ".join(t["unknown"]))
-    lines.append(f"last cycle: {doc['last_cycle'] or 'never'}")
-    if doc.get("platform"):
-        lines.append(dispatch_platform.line(doc["platform"]))
-    return "\n".join(lines)
+def render_status(doc: dict, *, all_items: bool = False, width: int | None = None) -> str:
+    """The status text (`dispatch_status_text.render`); without a `width` the terminal's (None off a terminal) fits the slot table."""
+    import dispatch_status_text      # imports this module's helpers, so it is loaded on the first call
+    return dispatch_status_text.render(doc, all_items=all_items, width=width if width is not None else dispatch_status_text.width())
 
 
 # ---------------- plan (text) ----------------
