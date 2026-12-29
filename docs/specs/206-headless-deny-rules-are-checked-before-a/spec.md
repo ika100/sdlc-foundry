@@ -1,7 +1,7 @@
 ---
 spec_id: 206-headless-deny-rules-are-checked-before-a
 title: Headless deny rules are checked before a session starts
-status: building
+status: done
 priority: P1
 shape: platform
 tracks: [1769]
@@ -82,3 +82,4 @@ Raw cluster writes (#1769).
 - 2026-12-28 amended: raw kubectl and helm writes are refused in unattended runs (new AC-206.8 to AC-206.10, A8 to A11; #1769), by the person's decision
 - 2026-12-28 approved; the old plan is plan.v1.md
 - 2026-12-29 building
+- 2026-12-29 done
