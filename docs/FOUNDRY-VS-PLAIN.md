@@ -95,8 +95,8 @@ The foundry's restore has had faults too: the [latest measured run](PERFORMANCE.
 The platform records its runs. These figures cover 45 days up to 2026-12-29.
 
 - **Most stops come from the platform's own rules.** Of 367 stops in planning, building and shipping, about 100 were about acceptance tests that were written before the code and locked. They touched 58 of the 217 [specs](GLOSSARY.md#spec) we tried to ship. In the cases we read, the test was often the part that was wrong.
-- **The platform mostly works on itself.** About 73 % of the cost went into its own development. Of 636 changes since 2026-11-14, 303 are fixes.
-- **Three languages have no recorded use.** No recorded run built a Go, TypeScript or .NET service or library. Since 2026-11-14 each of these languages still took 38 to 44 changes. Together they used about a quarter of the CI minutes in six recent runs on `main`.
+- **The platform mostly works on itself.** About 73 % of the cost went into its own development. Of 639 changes since 2026-11-14, 304 are fixes.
+- **More languages cost little.** No recorded run built a Go, TypeScript or .NET service or library. But of 639 changes since 2026-11-14, only 2 were made for these languages alone; 48 more changed them together with other templates. Their main cost is CI time: about a quarter of the minutes in six recent runs on `main`.
 - **The fault check tests too little.** `cplat spec mutate` stops after 90 seconds. In 8 of the 14 platform builds that had 20 faults to try, it tried three or fewer.
 
 ## What these tests do not show
@@ -127,12 +127,11 @@ Each step names its proof. A step that misses its proof is dropped.
 |---|---|---|---|
 | S1 | One session plans, writes code and tests, and opens the PR. CI, the fault check and one review by a fresh agent follow. Role agents stay for changes across several repos | Same hidden-test result, a quarter of the cost; half of the full run's cost is coordination | Three tasks, three runs each: every hidden test passes, at least as many faults caught as today, at most half the cost |
 | S2 | Stop locking tests that were written before the code. A reviewer checks changed tests instead | The largest single cause of stops | Stops per shipped spec fall by a quarter in 30 days, and no more bugs are found after the merge than before |
-| S3 | Freeze the Go, TypeScript and .NET templates: security updates only, no new features | No recorded use, steady upkeep | CI minutes on `main` fall. A real user of one of them brings it back |
-| S4 | A new platform feature needs a real system that asks for it | Most of the cost goes into the platform itself | The platform's share of the cost falls below half within 60 days |
+| S3 | A new platform feature needs a real system that asks for it | Most of the cost goes into the platform itself | The platform's share of the cost falls below half within 60 days |
 
-**Keep as it is:** the templates, the GitOps generator, backup and restore, promotion by digest, the CI checks and `/platform:fleet`. They cost no tokens to run, and that is where the foundry was ahead.
+**Keep as it is:** the templates in all languages, the GitOps generator, backup and restore, promotion by digest, the CI checks and `/platform:fleet`. They cost no tokens to run, and that is where the foundry was ahead.
 
-**Order.** I2 and I1 first, because they are small and help every generated repo. Then I3, because S1 and S2 rely on it as their safety net. Then S1 behind an option, next to today's path, until its proof is in. S3 and S4 are decisions for the maintainer and need no code.
+**Order.** I2 and I1 first, because they are small and help every generated repo. Then I3, because S1 and S2 rely on it as their safety net. Then S1 behind an option, next to today's path, until its proof is in. S3 is a decision for the maintainer and needs no code.
 
 ## Background
 
