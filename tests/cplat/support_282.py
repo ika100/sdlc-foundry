@@ -18,6 +18,7 @@ import io
 import json
 import os
 import re
+import shutil
 from pathlib import Path
 
 LIST = "ab" * 16
@@ -63,6 +64,8 @@ def block_events() -> None:
     """Make the event list unwritable (a file stands where its directory belongs): also true for a process that may write anywhere."""
     d = state_root() / "events"
     d.parent.mkdir(parents=True, exist_ok=True)
+    if d.is_dir():                                  # a run before it may have written its event already
+        shutil.rmtree(d)
     d.write_text("in the way\n")
 
 
