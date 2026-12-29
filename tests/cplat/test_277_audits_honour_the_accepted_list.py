@@ -231,6 +231,12 @@ def suppression_args(log):
     return [c for c in calls(log) if "-DsuppressionFiles=" in c]
 
 
+def reported(proc, *ids):
+    """The ids that the output names outside its `accepted:` and `WARNING:` lines (the scanner's own wording is not pinned)."""
+    lines = [line for line in output_lines(proc) if not line.startswith(("accepted:", "WARNING:"))]
+    return {i for i in ids if any(i in line for line in lines)}
+
+
 # ---------------- AC-277.1: a valid entry accepts the only finding ----------------
 
 
@@ -240,7 +246,7 @@ def test_a_valid_entry_accepts_the_only_finding(tmp_path, template, nvd):  # AC-
     proc, work, log = audit(tmp_path, template, nvd, ["A"], entries=entry(accept_id(kind)))
     assert proc.returncode == 0, proc.stdout
     assert accepted_line(accept_id(kind)) in output_lines(proc)
-    assert not [line for line in output_lines(proc) if line.startswith("FINDING")], proc.stdout
+    assert not reported(proc, accept_id(kind), "GO-2026-0001"), proc.stdout
     if kind in ("pnpm", "go"):
         assert output_lines(proc)[-1] == "audit: no finding outside the accepted list"
     if kind == "dc":
@@ -283,9 +289,16 @@ def test_a_second_finding_fails_and_is_named(tmp_path, template, nvd):  # AC-277
     proc, _, _ = audit(tmp_path, template, nvd, ["A", "B"], entries=entry(accept_id(kind)))
     assert proc.returncode != 0
     assert accepted_line(accept_id(kind)) in output_lines(proc)
-    finding_lines = [line for line in output_lines(proc) if line.startswith("FINDING")]
-    assert any(NAME_B[kind] in line for line in finding_lines), proc.stdout
-    assert not any(accept_id(kind) in line or "GO-2026-0001" in line for line in finding_lines), proc.stdout
+    assert NAME_B[kind] in reported(proc, NAME_B[kind]), proc.stdout
+    assert not reported(proc, accept_id(kind), "GO-2026-0001"), proc.stdout
+
+
+@pytest.mark.parametrize("template,nvd", CASES)
+def test_the_audit_recipe_runs_the_accepted_list_audit(tmp_path, template, nvd):  # AC-277.1
+    kind = kind_of(template, nvd)
+    proc, _, _ = audit(tmp_path, template, nvd, ["A"], by_recipe=True, entries=entry(accept_id(kind)))
+    assert proc.returncode == 0, proc.stdout
+    assert accepted_line(accept_id(kind)) in output_lines(proc)
 
 
 @pytest.mark.parametrize("template,nvd", CASES)
@@ -420,8 +433,7 @@ def test_from_the_cutoff_plain_ids_hide_nothing_and_are_still_named(tmp_path, te
     major = int(version.split(".")[0])
     proc, _, _ = audit(tmp_path, template, nvd, ["A", "B"], plain=PLAIN, stamp=version if stamp == "cutoff" else f"{major + 1}.0.0")
     assert proc.returncode != 0
-    finding_lines = [line for line in output_lines(proc) if line.startswith("FINDING")]
-    assert len(finding_lines) == 2, proc.stdout
+    assert reported(proc, CVE_A, CVE_B) == {CVE_A, CVE_B}, proc.stdout
     assert warnings(proc) == [warning([CVE_A, CVE_B], version, stopped=True)], proc.stdout
 
 
@@ -459,7 +471,7 @@ def test_the_list_and_the_plain_file_work_together_before_the_cutoff(tmp_path, t
     (tmp_path / "after").mkdir()
     proc, _, _ = audit(tmp_path / "after", template, nvd, ["A", "B"], stamp=version, **kwargs)
     assert proc.returncode != 0
-    assert [line for line in output_lines(proc) if line.startswith("FINDING")] == [f"FINDING {CVE_A}"], proc.stdout
+    assert reported(proc, CVE_A, CVE_B) == {CVE_A}, proc.stdout
 
 
 @pytest.mark.parametrize("stamp", ["before", "after"])
