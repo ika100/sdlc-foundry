@@ -36,6 +36,7 @@ import claim
 import core
 import dispatch_backlog
 import dispatch_budget
+import dispatch_isolation
 import dispatch_notify
 import dispatch_platform
 import dispatch_policy
@@ -253,6 +254,7 @@ def spawn(unit: dict, policy) -> int:   # tests replace this
     if unit.get("answer"):                             # #1505: the resumed ship records it for `spec test-diff --defer`
         env.update({"CPLAT_SHIP_ANSWER": str(unit["answer"]), "CPLAT_SHIP_ANSWER_FROM": ANSWER_FROM})
     cmd = task_cmd(unit, unit.get("repo") or wt) if unit["kind"] == "task" else headless_cmd(unit, policy)
+    env = dispatch_isolation.unit_env(wt, env)
     return _detach(cmd, wt, _app_env(Path(wt), unit, env), Path(unit["log"]))
 
 
@@ -268,6 +270,7 @@ def spawn_land(repo: Path, unit: dict) -> int:   # tests replace this
     env = {**os.environ}
     if unit.get("run_id"):
         env["CPLAT_RUN_PARENT"] = unit["run_id"]
+    env = dispatch_isolation.unit_env(unit.get("worktree") or repo, env)
     env = _app_env(repo, unit, env)
     cmd = [*cplat_cmd(), "dispatch", "land", unit["unit"], "--repo", str(repo)]
     return _detach(cmd, repo, env, Path(unit["log"]))
@@ -1050,6 +1053,7 @@ def cleanup(repo: Path, slug: str, read_at: str) -> list[str]:
         if res.returncode != 0 and Path(u["worktree"]).exists():
             out.append(f"kept {u['unit']}: its worktree {u['worktree']} has uncommitted changes")
             continue
+        dispatch_isolation.remove_tmp(u["worktree"])
         if u.get("branch"):
             git(["branch", "-D", u["branch"]], cwd=repo, check=False)
     return out
