@@ -54,6 +54,7 @@ from typing import Callable, Iterator
 import core
 import escalation_noise
 import escalation_rules
+import events
 import feedback
 import runs_report
 import runs_store
@@ -774,6 +775,21 @@ def person_answer(*, shown_at: str, answered_at: str, option: str, refs: list[tu
     return _buffer_followups(items)
 
 
+def _end_event(rec: dict) -> None:
+    """The one local event of a closed run (spec 282): `run-ended`, or `benchmark-finished` for a benchmark run; never raises."""
+    try:
+        kind = rec.get("kind")
+        if rec.get("benchmark_of") or kind in ("wait", "pr-wait"):
+            return
+        if kind == "benchmark":
+            events.emit("benchmark-finished", repo=rec.get("repo"), ref=rec.get("run_id"),
+                        outcome="done" if rec.get("outcome") == "done" else "failed")
+        else:
+            events.emit("run-ended", repo=rec.get("repo"), ref=rec.get("run_id"), run_kind=kind, outcome=rec.get("outcome"))
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, fields: dict | None = None) -> str | None:
     """End the run: close open phases, set ended_at/outcome/escalation (+ `fields`), redact, buffer, flush.
 
@@ -827,6 +843,7 @@ def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, 
                 importlib.import_module("evidence").forget(rec.get("repo"))
     except Exception as e:  # noqa: BLE001
         return _emit(_warning(f"recording failed: {type(e).__name__}: {e}", buffered_count(), dropped))
+    _end_event(rec)
     problem = None
     try:
         res = flush(budget=max(0.0, BUDGET_SECONDS - (monotonic() - t0)))
