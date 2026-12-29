@@ -8,6 +8,22 @@ from __future__ import annotations
 import re
 
 
+# Spec 206 (#1769): a run changes a cluster only through `cplat` or a `devbox` script, never with raw kubectl or helm.
+KUBECTL_WRITES = ("apply", "create", "replace", "patch", "edit", "delete", "scale", "autoscale", "expose", "run", "set",
+                  "label", "annotate", "drain", "cordon", "uncordon", "taint", "exec", "attach", "debug", "cp",
+                  "rollout restart", "rollout undo", "rollout pause", "rollout resume")
+HELM_WRITES = ("install", "upgrade", "uninstall", "delete", "rollback")
+
+
+def cluster_rules() -> list[str]:
+    """Per write verb the plain rule, then the rule for global flags before the verb (spec 206, AC-206.8)."""
+    rules: list[str] = []
+    for tool, verbs in (("kubectl", KUBECTL_WRITES), ("helm", HELM_WRITES)):
+        for v in verbs:
+            rules += [f"Bash({tool} {v} *)", f"Bash({tool} -* {v} *)"]
+    return rules
+
+
 def refused_rules(default_branch: str) -> list[str]:
     d = default_branch
     return [
@@ -25,7 +41,7 @@ def refused_rules(default_branch: str) -> list[str]:
         "Bash(git -C * --output*)",   # #1531: the `git -C <worktree>` reads never write a file
         "Bash(git -C *..*)",   # #1594: the agent-worktree glob never leaves the unit's worktree
         "Bash(gh api *code-scanning*)",   # spec 241: only cplat reads, dismisses and reopens code-scanning alerts
-    ]
+    ] + cluster_rules()
 
 
 def must_allow(default: str, branch: str) -> list[str]:
@@ -37,7 +53,12 @@ def must_allow(default: str, branch: str) -> list[str]:
             """gh api graphql -f query='{repository(owner:"acme",name:"x"){pullRequest(number:7){mergeStateStatus}}}'""",
             "git switch -c feature/x-force-field", "git rm tests/test_x.py", "git rm -r --cached build",
             "git mv templates/a/devbox.json devbox.json", "git mv -k src/old_name.py src/new-file.py", "mkdir -p src/pkg/sub",
-            "mkdir docs"]
+            "mkdir docs",
+            "kubectl get pods -n shop", "kubectl -n shop describe deploy shop-api", "kubectl logs shop-api-0 --tail 50",
+            "kubectl top pods", "kubectl config current-context", "kubectl rollout status deploy/shop-api",
+            "kubectl wait --for=condition=ready pod/shop-api-0", "kubectl auth can-i delete pods",
+            "kubectl port-forward svc/shop-api 8080:80", "helm list -A", "helm template shop charts/shop",
+            "devbox run cluster-up", "cplat resource restore shop-db --env dev --to latest"]
 
 
 def must_refuse(default: str, branch: str) -> list[str]:
@@ -51,7 +72,20 @@ def must_refuse(default: str, branch: str) -> list[str]:
             "git mv -f a.py b.py", "git mv --force a.py b.py", "git mv a.py b.py -f", "mkdir -p /etc/x", "mkdir ../outside",
             "mkdir -p src/../../outside", "git -C /w/.claude/worktrees/agent-a/../../../x status", "mkdir ~/x", "mkdir -p $HOME/x",
             "gh api repos/acme/x/code-scanning/alerts?pr=7&state=open",
-            "gh api -X PATCH repos/acme/x/code-scanning/alerts/3 -f state=dismissed"]
+            "gh api -X PATCH repos/acme/x/code-scanning/alerts/3 -f state=dismissed",
+            "kubectl apply -f k8s/", "kubectl create namespace shop", "kubectl replace -f deploy.yaml",
+            """kubectl patch deploy shop-api -p '{"spec":{"replicas":0}}'""", "kubectl edit deploy shop-api",
+            "kubectl -n shop delete pod x", "kubectl scale deploy shop-api --replicas=0",
+            "kubectl autoscale deploy shop-api --max=3", "kubectl expose deploy shop-api --port=80",
+            "kubectl run tmp --image=busybox", "kubectl set image deploy/shop-api app=shop:2", "kubectl label pod x a=b",
+            "kubectl annotate pod x a=b", "kubectl drain node-1", "kubectl cordon node-1", "kubectl uncordon node-1",
+            "kubectl taint nodes node-1 k=v:NoSchedule", "kubectl exec shop-api-0 -- sh", "kubectl attach shop-api-0",
+            "kubectl debug shop-api-0 --image=busybox", "kubectl cp shop-api-0:/tmp/x x",
+            "kubectl rollout restart deploy/shop-api", "kubectl rollout undo deploy/shop-api",
+            "kubectl rollout pause deploy/shop-api", "kubectl rollout resume deploy/shop-api",
+            "kustomize build k | kubectl apply -f -", "helm install shop charts/shop",
+            "helm --kube-context c upgrade shop charts/shop", "helm uninstall shop", "helm delete shop",
+            "helm rollback shop 1"]
 
 
 # ---------------- the matcher ----------------
