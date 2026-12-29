@@ -1,7 +1,7 @@
 ---
 spec_id: 291-benchmark-runs-compare-plain-light-and
 title: Benchmark runs compare plain, light and full setups
-status: draft
+status: approved
 priority: P1
 shape: platform
 docs: needed
@@ -112,3 +112,4 @@ What the `due-dates` statement asks for, and its hidden tests check, each point 
 - 2026-12-29 priority P1 proposed: P1: normal bug or feature
 - 2026-12-29 open questions answered (private copy of `todo-api`, USD 120 for the whole comparison); the harder task `due-dates` replaces `quick-task`, the reference check must pass before a comparison starts: AC-291.1, .2, .3, .5, .6 changed, A1 and A9 revised, A14 to A18 added
 - 2026-12-29 a task only counts if plain Claude Code fails it at least once in three trial runs (decided by the maintainer); the three tasks become candidates: AC-291.1, .2, .3, .5, .6, .8, .10 changed, AC-291.11 and .12 added, A1, A15 and A16 revised, A19 to A26 added
+- 2026-12-29 approved
