@@ -31,7 +31,7 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 | `migrate-new` | `drizzle-kit generate --name <name>`: the SQL migration for a change of `src/db/schema.ts` |
 {%- endif %}
 | `smoke` | the `@smoke` Vitest tests in `tests/smoke/` against a running deployment: `SMOKE_BASE_URL=https://<host> devbox run smoke` (`test` and `ci` skip them) |
-| `audit` | `pnpm audit --prod --audit-level high` |
+| `audit` | `pnpm audit --prod --audit-level high`; ids accepted in `.trivyignore.yaml` (reason, expiry at most 30 days ahead; an npm finding needs its GHSA id) pass and are printed |
 | `secrets-scan` | detect-secrets against `.secrets.baseline.json` |
 | `security` | `audit` + `secrets-scan` |
 | `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags, stage it (`git add`) and print the new or moved entries to audit (never run `detect-secrets scan` by hand) |
