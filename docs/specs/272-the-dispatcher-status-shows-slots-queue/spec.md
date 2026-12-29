@@ -1,7 +1,7 @@
 ---
 spec_id: 272-the-dispatcher-status-shows-slots-queue
 title: The dispatcher status shows slots, queue order and why
-status: approved
+status: done
 priority: P1
 shape: platform
 explored: true
@@ -62,6 +62,7 @@ Words used below. The **view** is the text of `cplat dispatch status`. The **las
 - **A12** "`plan` keeps only the policy and pacing detail" is read as: the view does not repeat the policy and pacing detail, and `plan`'s output stays as AC-210.2 defines it, candidate list included (other option: drop the candidate list from `plan`'s text, superseding part of AC-210.2; affects AC-272.10).
 - **A13** `needs you` lists the kinds of `cplat dispatch inbox` plus `hold` (spec 264); the watchdog kinds of spec 271 stay on its `watchdog:` line (other option: list them under `needs you` too; affects AC-272.7).
 - **A14** The `today` line counts units delivered and escalated since local midnight and carries today's tokens of the limit; the plan usage and cost lines stay in the header (other option: a separate tokens line as today; affects AC-272.1).
+- Decided by the user (2026-12-26, stop of spec-272.1): red-tests: wrong failures after 2 tester rounds: 8 tests in test_272_status_view.py error (ValueError: not enough values to unpack; KeyError idle/starts) instead of failing on missing behaviour (see log 20261224-113714-test-fast-red.log) Answer: "One more tester round, only for tests/cplat/test_272_status_view.py and tests/cplat/support_272.py. The 8 tests error in their own helper (ValueError: not enough values to unpack; KeyError idle/starts). Every helper that splits a line or reads a key must return an empty value no assertion accepts when the new output is missing, as support_272.Missing already does for JSON, so each test fails on its assertion. Change no criterion and drop no assertion. The tests aren't frozen yet."
 
 ## Notes for the architect
 
@@ -82,5 +83,8 @@ None.
 - 2026-12-22 priority P1 proposed: P1: normal bug or feature
 - 2026-12-22 amended (answers): tracks no issue; `plan` stays unchanged (A12) and blocked items join the queue (A4)
 - 2026-12-22 approved
+- 2026-12-24 building
+- 2026-12-26 answer to the stop of spec-272.1 approved by the user: "One more tester round, only for tests/cplat/test_272_status_view.py and tests/cplat/support_272.py. The 8 tests error in their own helper (ValueError: not enough values to unpack; KeyError idle/starts). Every helper that splits a line or reads a key must return an empty value no assertion accepts when the new output is missing, as support_272.Missing already does for JSON, so each test fails on its assertion. Change no criterion and drop no assertion. The tests aren't frozen yet."
 - 2026-12-29 draft: amend: an old reading without a calibration lets one unit run instead of holding every start for good (AC-272.11, #1795)
 - 2026-12-29 approved
+- 2026-12-29 done

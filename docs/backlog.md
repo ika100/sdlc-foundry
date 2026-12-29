@@ -20,7 +20,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [266-a-pr-that-conflicts-with-main-goes-back](specs/266-a-pr-that-conflicts-with-main-goes-back/spec.md) — A PR that conflicts with main goes back to re-plan | P1 | approved | 10 |  |
 | [270-ship-units-run-in-parallel-slots](specs/270-ship-units-run-in-parallel-slots/spec.md) — Ship units run in parallel slots | P1 | approved | 12 |  |
 | [271-the-dispatcher-raises-idle-slow-and](specs/271-the-dispatcher-raises-idle-slow-and/spec.md) — The dispatcher raises idle, slow and unanswered needs | P1 | approved | 9 |  |
-| [272-the-dispatcher-status-shows-slots-queue](specs/272-the-dispatcher-status-shows-slots-queue/spec.md) — The dispatcher status shows slots, queue order and why | P1 | approved | 11 |  |
 | [276-every-template-still-installs-every-day](specs/276-every-template-still-installs-every-day/spec.md) — Every template still installs, checked every day | P1 | approved | 8 |  |
 | [282-local-events-tell-a-waiting-session-when](specs/282-local-events-tell-a-waiting-session-when/spec.md) — Local events tell a waiting session when something finishes | P1 | approved | 11 |  |
 | [283-events-and-status-show-state-changes-and](specs/283-events-and-status-show-state-changes-and/spec.md) — Events and status show state changes and progress | P1 | approved | 11 |  |
@@ -263,6 +262,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [267-a-build-acts-on-mutation-survivors](specs/267-a-build-acts-on-mutation-survivors/spec.md) — The mutation check runs on platform code too | P1 | done | 3 |  |
 | [268-a-targeted-test-run-seeds-the-wheel](specs/268-a-targeted-test-run-seeds-the-wheel/spec.md) — A targeted test run seeds the wheel cache only when needed | P1 | done | 7 |  |
 | [269-mid-build-test-and-criterion-changes-are](specs/269-mid-build-test-and-criterion-changes-are/spec.md) — Mid-build test and criterion changes are approved once | P1 | done | 11 | #1596, #1595, #1567 |
+| [272-the-dispatcher-status-shows-slots-queue](specs/272-the-dispatcher-status-shows-slots-queue/spec.md) — The dispatcher status shows slots, queue order and why | P1 | done | 11 |  |
 | [273-the-local-web-console-is-removed](specs/273-the-local-web-console-is-removed/spec.md) — The local web console is removed | P1 | done | 9 | #1556 |
 | [274-the-4-x-commands-and-migration-are](specs/274-the-4-x-commands-and-migration-are/spec.md) — The 4.x commands and migration are removed | P1 | done | 9 |  |
 | [275-unattended-runs-apply-a-recorded-frozen](specs/275-unattended-runs-apply-a-recorded-frozen/spec.md) — Unattended runs apply a recorded frozen-test approval | P1 | done | 8 | #1582 |

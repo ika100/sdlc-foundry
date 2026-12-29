@@ -16,6 +16,7 @@ retro drafts) takes the free slots. Everything the cycle remembers is in `state.
 """
 from __future__ import annotations
 
+import re
 import sys
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -33,6 +34,7 @@ import run_slot
 import dispatch_state as ds
 import dispatch_units as du
 import dispatch_view
+import dispatch_waiting
 import spec as specmod
 from core import PlatformError
 
@@ -49,6 +51,8 @@ class CycleResult:
     queue: list[dict] = field(default_factory=list)       # ready items without a slot: {item, kind, mode}
     held: list[dict] = field(default_factory=list)        # held items: {item, reason, detail}
     unavailable: dict[str, str] = field(default_factory=dict)
+    waiting: list[dict] = field(default_factory=list)     # the queue in processing order with the reason each waits (spec 272)
+    titles: dict[str, str] = field(default_factory=dict)  # item -> title of every candidate of the pass
 
 
 @dataclass
@@ -60,6 +64,8 @@ class Entry:
     premise: str | None = None          # holds | resolved | unchecked (issues), None for a spec
     started: bool = False
     closed: bool = False                # an issue the premise check closed as stale
+    wait: dispatch_waiting.Wait | None = None    # why it did not start (spec 272)
+    scheduled: bool = False             # made from the ordered ready items of `_schedule`
 
 
 @dataclass
@@ -130,9 +136,14 @@ def _judge(repo: Path, slug: str, policy, snap, state: dict, units: list[dict], 
     return regular, [v for v in verdicts if not v.ready] + filler_held, filler
 
 
-def _entry(v: dispatch_ready.Verdict) -> Entry:
+def _entry(v: dispatch_ready.Verdict, scheduled: bool = False) -> Entry:
     fix = v.cand.kind == "fix"
-    return Entry(v, mode="single" if fix else None, premise="unchecked" if fix else None)
+    return Entry(v, mode="single" if fix else None, premise="unchecked" if fix else None, scheduled=scheduled)
+
+
+def _hold(sched: Schedule) -> dispatch_waiting.Wait | None:
+    """The start hold of the schedule at this moment (paused and drain included), as a waits-for."""
+    return dispatch_waiting.line(sched.why_not, sched.why_text) if sched.why_not else None
 
 
 def _held(v: dispatch_ready.Verdict, reason: str, detail: str | None) -> dispatch_ready.Verdict:
@@ -176,20 +187,27 @@ def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict
 
     for i, v in enumerate(ordered):
         if limit is not None and len(sched.started) >= limit:
-            sched.entries += [_entry(x) for x in ordered[i:]]
+            sched.entries += [replace(_entry(x, True), wait=_hold(sched) or dispatch_waiting.fallback(x.cand.kind))
+                              for x in ordered[i:]]
             break
-        e = _entry(v)
+        e = _entry(v, True)
         sched.entries.append(e)
         cand = v.cand
+        e.wait = _hold(sched)
         if sched.why_not not in (None, dispatch_gate.PAUSED, dispatch_gate.DRAIN):
             e.v = _held(v, "budget", sched.why_text)         # a budget hold: nothing starts and no agent is asked
             continue
         if cand.kind == "ship" and (ship_unit or ship_taken):
             e.v = dispatch_ready.hold_ship_busy(v, ship_unit or ship_taken)
+            e.wait = e.wait or dispatch_waiting.ship_busy(ds.item_of(ds.unit_key(ship_unit)) if ship_unit else ship_taken)
             continue
         if sched.why_not is None and not free:
+            total = effective_slots(state, policy)
+            e.wait = dispatch_waiting.no_slot(gate, total, len(free_numbers(running, total)))
             if gate.first_reading:
                 e.v = _held(v, "budget", dispatch_gate.FIRST_READING_HELD)
+            elif gate.new_reading:
+                e.v = _held(v, "budget", dispatch_gate.NEW_READING_HELD)
             continue                                       # no free slot: it queues
         if sched.why_not is not None:
             continue                                        # paused or draining: nothing starts and no agent is asked
@@ -214,10 +232,13 @@ def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict
         stop()                                              # the agent call itself may have reached a cap
         if sched.why_not is not None:
             e.v = _held(v, "budget", sched.why_text)
+            e.wait = _hold(sched)
             continue
         if act and (ds.load(slug).get("steering") or {}).get("paused"):
             sched.why_not, sched.why_text = dispatch_gate.PAUSED, dispatch_gate.PAUSED   # #858: paused while this cycle read the backlog
+            e.wait = _hold(sched)
             continue
+        e.wait = dispatch_waiting.fallback(cand.kind)       # stays when the start does not happen
         slot = free[0]
         if act:
             try:
@@ -231,10 +252,12 @@ def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict
                 continue
             if start.held:
                 e.v = _held(v, start.held, start.detail)
+                e.wait = dispatch_waiting.held(e.v) or e.wait
                 continue
             if start.unit is None or start.unit.get("status") in du.ENDED:
                 continue                                    # it ended at once (its escalation is in the lines): the slot is free
             e.started = True
+            e.wait = None
             sched.started.append(start.unit["unit"])
         free.pop(0)
         e.slot = slot
@@ -243,8 +266,10 @@ def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict
     if not custom and gate.filler and sched.why_not is None and not any(e.v.ready for e in sched.entries):
         _fill(repo, slug, policy, snap, state, units, filler or [], free, ship_unit, sched, act=act)
     else:
-        sched.entries += [Entry(v, mode="single", filler=True) for v in filler or []]       # they wait for the window to be free
-    sched.entries += [_entry(v) for v in held]
+        only = dispatch_waiting.Wait("checks", "filler-only", "filler only")
+        sched.entries += [Entry(v, mode="single", filler=True, wait=_hold(sched) or only)
+                          for v in filler or []]       # they wait for the window to be free
+    sched.entries += [replace(_entry(v), wait=_hold(sched) or dispatch_waiting.held(v)) for v in held]
     return sched
 
 
@@ -271,12 +296,16 @@ def _fill(repo: Path, slug: str, policy, snap, state: dict, units: list[dict], f
         cand = e.v.cand
         if cand.kind == "ship" and (ship_unit or ship_taken):
             e.v = dispatch_ready.hold_ship_busy(e.v, ship_unit or ship_taken)
+            e.wait = dispatch_waiting.ship_busy(ds.item_of(ds.unit_key(ship_unit)) if ship_unit else ship_taken)
             continue
         if not free:
+            e.wait = dispatch_waiting.no_slot(sched.gate, effective_slots(state, policy), 0)
             continue                                        # no free slot: it queues
         if act and (ds.load(slug).get("steering") or {}).get("paused"):
             sched.why_not, sched.why_text = dispatch_gate.PAUSED, dispatch_gate.PAUSED   # #858
+            e.wait = _hold(sched)
             break
+        e.wait = dispatch_waiting.fallback(cand.kind)
         slot = free[0]
         if act:
             try:
@@ -287,10 +316,12 @@ def _fill(repo: Path, slug: str, policy, snap, state: dict, units: list[dict], f
             sched.lines += start.lines
             if start.held:
                 e.v = _held(e.v, start.held, start.detail)
+                e.wait = dispatch_waiting.held(e.v) or e.wait
                 continue
             if start.unit is None or start.unit.get("status") in du.ENDED:
                 continue
             e.started = True
+            e.wait = None
             sched.started.append(start.unit["unit"])
             _remember(slug, cand, start.unit["unit"])
         free.pop(0)
@@ -399,16 +430,39 @@ def run_cycle(repo: Path | str, policy, *, max_age: int = 0, announce: bool | No
                  if e.v.ready and not e.started and not e.closed]
     out.held = [{"item": e.v.item, "reason": e.v.reason, "detail": e.v.detail, **_roadmap_tag(e.v.cand)} for e in sched.entries
                 if not e.v.ready]
+    pins = (state.get("steering") or {}).get("pinned") or []
+    for e in sched.entries:
+        e.wait = e.wait or dispatch_waiting.fallback(e.v.cand.kind)          # a queued entry always has a reason
+    out.waiting = [dispatch_waiting.doc(e, i) for i, e in
+                   enumerate(dispatch_waiting.queue(sched.entries, policy.values["priority"], pins), 1)]
+    out.titles = {e.v.item: e.v.cand.title for e in sched.entries}
     final = ds.all_units(slug)
     _record(slug, snap, final, policy, out)
     needs = dispatch_gate.gate(slug, policy, ds.load(slug), _usage_now(slug, usage)).needs
     fresh = snap.read_at != prev_read and "issues" not in snap.unavailable
     dispatch_notify.write_needs(slug, needs + new_needs, snap.issues if fresh else None)
     try:
-        dispatch_notify.notify_pass(repo, slug)
+        inbox = dispatch_notify.inbox(repo)
+        _record_needs(slug, inbox)
+        dispatch_notify.notify_pass(repo, slug, inbox)
     except Exception as err:  # noqa: BLE001  a failing notification never stops the dispatcher
         print(f"notify failed: {_first(err)}", file=sys.stderr)
     return out
+
+
+def _need_item(obj: dict) -> str:
+    """`#<n>` for an issue, `spec-<NNN>` for a spec, else `-`."""
+    if obj.get("issue"):
+        return f"#{obj['issue']}"
+    m = re.search(r"\d+", str(obj.get("spec") or ""))
+    return f"spec-{int(m.group()):03d}" if m else "-"
+
+
+def _record_needs(slug: str, inbox: dict) -> None:
+    """`last_cycle.needs`: the inbox items of the pass, compact (the view merges them with what is local and fresher)."""
+    items = [{"item": _need_item(i.get("object") or {}), "kind": i.get("kind"), "since": i.get("since"), "reason": i.get("reason"),
+              "command": i.get("command")} for i in inbox.get("items") or []]
+    ds.update(slug, lambda st: st.setdefault("last_cycle", {}).__setitem__("needs", items))
 
 
 def _clear_merged_holds(slug: str, snap) -> None:
@@ -430,6 +484,7 @@ def _record(slug: str, snap, units: list[dict], policy, out: CycleResult) -> Non
     def go(st: dict) -> None:
         total = effective_slots(st, policy)
         st["last_cycle"] = {"at": ds.stamp(), "read_at": snap.read_at, "queue": out.queue, "held": out.held,
+                            "waiting": out.waiting, "titles": out.titles, "needs": (st.get("last_cycle") or {}).get("needs", []),
                             "slots": {"total": total, "running": len(running), "free": max(0, total - du.occupied(running, total))}}
         if out.held:
             record = st["days"].setdefault(day, {"held": {}}).setdefault("held", {})
