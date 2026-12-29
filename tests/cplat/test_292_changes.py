@@ -97,6 +97,58 @@ def test_loosened_checks_are_listed_ac_292_7(base):  # AC-292.7
     assert any(k == "rule suppressed" and "noqa" in d for k, d in got)
 
 
+PYTEST_BASE = '[tool.pytest.ini_options]\naddopts = "-q"\ntestpaths = ["tests", "more"]\n'
+
+
+def loosened(base, files_before, files_after):
+    """Commit `files_before` as the base state, then `files_after` as the change; the items found."""
+    repo, _ = base
+    for name, text in files_before.items():
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text(text)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "--allow-empty", "-m", "chore: settings")
+    sha = git(repo, "rev-parse", "HEAD")
+    commit(repo, "feat: change the settings", files_after)
+    return collect(repo, sha)
+
+
+@pytest.mark.parametrize("after", [
+    '[tool.pytest.ini_options]\naddopts = "-q --ignore=tests/slow"\ntestpaths = ["tests", "more"]\n',
+    '[tool.pytest.ini_options]\naddopts = "-q --deselect tests/test_a.py::test_one"\ntestpaths = ["tests", "more"]\n',
+    '[tool.pytest.ini_options]\naddopts = "-q -k \\"not slow\\""\ntestpaths = ["tests", "more"]\n',
+    '[tool.pytest.ini_options]\naddopts = "-q"\nnorecursedirs = ["slow"]\ntestpaths = ["tests", "more"]\n',
+    '[tool.pytest.ini_options]\naddopts = "-q"\ntestpaths = ["tests"]\n',
+], ids=["ignore", "deselect", "k-not", "norecursedirs", "testpaths-narrowed"])
+def test_an_excluded_test_is_listed_ac_292_7(base, after):  # AC-292.7
+    items = loosened(base, {"pyproject.toml": BASE_CONFIG + PYTEST_BASE}, {"pyproject.toml": BASE_CONFIG + after})
+    assert [i["kind"] for i in items] == ["test excluded"] and items[0]["file"] == "pyproject.toml"
+
+
+@pytest.mark.parametrize("section,entry", [
+    ("[tool.coverage.run]", 'omit = ["src/app.py"]'),
+    ("[tool.ruff]", 'exclude = ["gen"]'),
+    ("[tool.mypy]", 'exclude = ["gen"]'),
+], ids=["coverage-omit", "ruff-exclude", "mypy-exclude"])
+def test_an_excluded_path_is_listed_ac_292_7(base, section, entry):  # AC-292.7
+    items = loosened(base, {"pyproject.toml": BASE_CONFIG}, {"pyproject.toml": BASE_CONFIG + f"\n{section}\n{entry}\n"})
+    assert [i["kind"] for i in items] == ["path excluded"]
+
+
+def test_a_removed_check_step_is_a_disabled_rule_ac_292_7(base):  # AC-292.7
+    before = '{"shell": {"scripts": {"ci": ["ruff check .", "mypy src", "pytest"]}}}\n'
+    after = '{"shell": {"scripts": {"ci": ["ruff check .", "pytest"]}}}\n'
+    items = loosened(base, {"devbox.json": before}, {"devbox.json": after})
+    assert [(i["kind"], i["file"]) for i in items] == [("rule disabled", "devbox.json")]
+
+
+def test_a_removed_step_of_the_ci_script_is_a_disabled_rule_ac_292_7(base):  # AC-292.7
+    before = "#!/bin/sh\nruff check .\nmypy src\npytest\n"
+    after = "#!/bin/sh\nruff check .\npytest\n"
+    items = loosened(base, {"scripts/ci-local.sh": before}, {"scripts/ci-local.sh": after})
+    assert [(i["kind"], i["file"]) for i in items] == [("rule disabled", "scripts/ci-local.sh")]
+
+
 def test_a_higher_coverage_limit_is_not_a_loosening_ac_292_7(base):  # AC-292.7
     repo, sha = base
     commit(repo, "feat: stricter", {"pyproject.toml": BASE_CONFIG.replace("fail_under = 80", "fail_under = 90")})

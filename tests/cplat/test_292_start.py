@@ -3,6 +3,7 @@
 Seams: a real git repo under tmp_path (support_292); the commands through `cplat.main(["component", "build", "one-session", ...])`
 and `cplat component ship start`; `claude`, `devbox` and `gh` are never called.
 """
+import json
 import re
 from pathlib import Path
 
@@ -12,6 +13,8 @@ import cplat
 import headless
 import ship
 from support_292 import SID, MARKER, World, build_commit, commit, git, make_repo, mark, snapshot, verification
+from test_headless import fake_claude
+from test_headless import runs as headless_runs
 
 ROOT = Path(__file__).resolve().parents[2]
 COMMANDS = ROOT / "plugins" / "component" / "commands"
@@ -118,6 +121,15 @@ def test_a_refused_start_prints_the_reason_and_changes_nothing_ac_292_3(tmp_path
     assert w.reviews() == [] and w.devbox_runs() == []
 
 
+def test_exactly_twelve_active_criteria_are_accepted_ac_292_3(tmp_path, monkeypatch, capsys):  # AC-292.3
+    repo = make_repo(tmp_path, monkeypatch, n=12)
+    World(tmp_path, monkeypatch, repo)
+    rc, out, err = start(repo, capsys)
+    assert rc == 0, out + err
+    assert "one-session build refused" not in out + err
+    assert out.splitlines()[0] == f"one-session build: {SID} on feature/{SID} (rounds 0 of 3)"
+
+
 def test_acceptance_tests_already_committed_refuse_the_start_ac_292_3(tmp_path, monkeypatch, capsys):  # AC-292.3
     repo = make_repo(tmp_path, monkeypatch)
     World(tmp_path, monkeypatch, repo)
@@ -172,6 +184,41 @@ def test_a_session_end_with_an_untested_criterion_stops_the_build_ac_292_9(tmp_p
     assert w.reviews() == [] and verification(repo) == ""
     assert "status: building" in (repo / "docs" / "specs" / SID / "spec.md").read_text()
     assert git(repo, "status", "--porcelain") == ""
+
+
+def one_session_ship_run(tmp_path, monkeypatch, capsys):
+    repo = make_repo(tmp_path, monkeypatch, shape="service-python")
+    copier(repo, "service-python")
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "settings.json").write_text(
+        '{"permissions": {"allow": ["Bash(devbox run *)", "Bash(cplat *)", "Read(~/.claude/plugins/**)"]}}')
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "A")
+    rc, out, err = ship_start(repo, capsys, "--one-session")
+    assert rc == 0, out + err
+    return repo
+
+
+def test_headless_ends_an_unfinished_one_session_run_and_starts_no_further_session_ac_292_9(tmp_path, monkeypatch, capsys):  # AC-292.9
+    repo = one_session_ship_run(tmp_path, monkeypatch, capsys)
+    monkeypatch.setattr(headless, "notify", lambda *a: None)
+    fake_claude(tmp_path, monkeypatch, "exit 0")                                          # a session that ends with nothing done
+    capsys.readouterr()
+    headless.main([f"/component:ship {SID} --one-session", "--repo", str(repo)])
+    cap = capsys.readouterr()
+    assert headless_runs(repo) == 1                                                       # no second session
+    assert "not finished in one session" in cap.out + cap.err
+    assert "status: building" in (repo / "docs" / "specs" / SID / "spec.md").read_text()
+
+
+def test_the_stop_hook_hands_a_one_session_run_to_submit_and_ends_it_with_the_stop_line_ac_292_9(tmp_path, monkeypatch, capsys):  # AC-292.9
+    repo = one_session_ship_run(tmp_path, monkeypatch, capsys)
+    hook = {"session_id": "A", "cwd": str(repo)}
+    first = ship.gate(repo, hook, run_tests=False)
+    assert first["decision"] == "block"
+    assert "cplat component build one-session submit" in first["reason"] and "--not-done" in first["reason"]
+    for _ in range(6):                                                                    # stops without progress end the run
+        ship.gate(repo, hook, run_tests=False)
+    assert "not finished in one session" in json.dumps(ship.load_state(repo))
 
 
 def test_submit_with_not_done_stops_before_any_check_or_review_ac_292_9(tmp_path, monkeypatch, capsys):  # AC-292.9

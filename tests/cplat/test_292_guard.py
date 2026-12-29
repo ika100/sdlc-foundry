@@ -10,7 +10,9 @@ import cplat
 import headless
 import mutation
 import ship
+import runs
 from support_292 import SID, git, make_repo, commit
+from test_runs import clock, mem, stored, store  # noqa: F401  (fixtures, helper)
 
 ROOT = Path(__file__).resolve().parents[2]
 CPLAT = ROOT / "scripts" / "cplat"
@@ -22,6 +24,35 @@ def test_nothing_that_starts_work_by_itself_adds_the_option_ac_292_2():  # AC-29
     assert len(files) > 5
     offenders = [str(f.relative_to(ROOT)) for f in files if "--one-session" in f.read_text(errors="ignore")]
     assert offenders == []
+
+
+def test_cplat_next_for_a_building_spec_without_a_plan_never_suggests_the_option_ac_292_2(tmp_path, monkeypatch, capsys):  # AC-292.2  (guard)
+    repo = make_repo(tmp_path, monkeypatch, shape="service-python", status="building")
+    capsys.readouterr()
+    cplat.main(["next", "--json", "--repo-dir", str(repo)])
+    assert "--one-session" not in capsys.readouterr().out
+
+
+def test_the_dispatcher_ship_command_never_carries_the_option_ac_292_2(tmp_path, monkeypatch):  # AC-292.2  (guard)
+    import dispatch_policy
+    import dispatch_units
+    repo = make_repo(tmp_path, monkeypatch, shape="service-python")
+    unit = {"kind": "ship", "worktree": str(repo), "spec": SID, "mode": "solo"}
+    for mode in ("solo", "team"):
+        cmd = dispatch_units.headless_cmd({**unit, "mode": mode}, dispatch_policy.load(repo))
+        assert cmd[-1] == f"/component:ship {SID}" and not any("--one-session" in part for part in cmd)
+
+
+def test_a_plain_build_start_makes_no_marker_commit_and_no_one_session_record_ac_292_2(tmp_path, monkeypatch, store, capsys):  # AC-292.2  (guard)
+    repo = make_repo(tmp_path, monkeypatch, shape="service-python")
+    before = git(repo, "rev-parse", "HEAD")
+    assert runs.main(["begin", "build", "--spec", SID, "--dir", str(repo)]) == 0
+    assert "continues: one-session build" not in capsys.readouterr().out
+    assert runs.main(["end", "--outcome", "done", "--dir", str(repo)]) == 0
+    assert git(repo, "rev-parse", "HEAD") == before and git(repo, "status", "--porcelain") == ""
+    assert "Build-path: one-session" not in git(repo, "log", "--format=%B")
+    (record,) = stored(store)
+    assert record.get("build_path") in (None, "role-agents")
 
 
 def test_a_headless_session_without_the_option_keeps_its_agent_tools_ac_292_2(monkeypatch):  # AC-292.2  (guard)

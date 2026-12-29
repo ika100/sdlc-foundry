@@ -7,7 +7,9 @@ import re
 
 import pytest
 
-from support_292 import SID, World, build_commit, git, make_repo, mark, verification
+import pr_summary
+import ship_report
+from support_292 import SID, World, build_commit, commit, git, make_repo, mark, verification
 
 BRANCH = f"feature/{SID}"
 SECRET = "SECRET-BUILDER-SUMMARY: all done and tested"
@@ -47,6 +49,37 @@ def test_the_checks_of_a_library_run_in_order_and_each_result_is_recorded_ac_292
     assert [(c["name"], c["result"]) for c in last["checks"]] == [(n, "green") for n in
                                                                   ("lint", "typecheck", "test", "security", "trace")]
     assert all(c["summary"] is not None and c["log"] for c in last["checks"])
+
+
+def deployable(tmp_path, monkeypatch):
+    """A service-python repo (a deployable shape: it has an image build) on a marked one-session branch with the builder's work."""
+    repo = make_repo(tmp_path, monkeypatch, shape="service-python")
+    (repo / ".copier-answers.yml").write_text("_src_path: gh:ika100/sdlc-foundry/templates/service-python\nproject_name: work\n")
+    commit(repo, "chore: copier answers")
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    w = World(tmp_path, monkeypatch, repo)
+    mark(repo)
+    build_commit(repo)
+    return repo, w
+
+
+def test_a_deployable_shape_checks_in_order_with_the_image_build_ac_292_4(tmp_path, monkeypatch, capsys):  # AC-292.4
+    repo, w = deployable(tmp_path, monkeypatch)
+    rc, out, err = w.drive(capsys)
+    assert rc == 0, out + err
+    assert recipes(w) == ["lint", "typecheck", "test", "security", "image-build"]
+    names = [c["name"] for c in w.status(capsys)["last"]["checks"]]
+    assert names == ["lint", "typecheck", "test", "security", "image-build", "trace"]
+
+
+def test_a_red_image_build_holds_the_review_back_ac_292_4(tmp_path, monkeypatch, capsys):  # AC-292.4
+    repo, w = deployable(tmp_path, monkeypatch)
+    w.red("image-build")
+    rc, out, err = w.drive(capsys)
+    assert rc == 1, out + err
+    assert first(out) == "FINDINGS: round 1 of 3"
+    assert any(ln.startswith("- image-build: red — ") for ln in out.splitlines())
+    assert w.reviews() == [] and w.fault_calls == []
 
 
 def test_the_platform_checks_are_its_ci_recipe_and_the_trace_ac_292_4(tmp_path, monkeypatch, capsys):  # AC-292.4
@@ -104,6 +137,19 @@ def test_an_incomplete_fault_check_is_stated_in_the_report_and_does_not_stop_the
     assert rc == 0 and first(out).startswith("PASSED: "), out + err
     assert "fault check incomplete: 1 of 3 faults tried" in out
     assert "fault check incomplete: 1 of 3 faults tried" in verification(repo)
+    assert_line_in_pr_summary_and_report(repo, "fault check incomplete: 1 of 3 faults tried")
+
+
+def assert_line_in_pr_summary_and_report(repo, line):
+    """The top of the PR summary names the path and rounds and puts the line first among the risks; the ship report says it too."""
+    block = pr_summary.render(repo, body="## Summary\n", title="feat(app): is_adult", spec=SID, base="main")
+    review = next(ln for ln in block.splitlines() if ln.startswith("- **Review:**"))
+    risks = next(ln for ln in block.splitlines() if ln.startswith("- **Risks and follow-ups:**"))
+    assert "one-session build, rounds 0 of 3" in review
+    assert risks.removeprefix("- **Risks and follow-ups:** ").startswith(line)
+    st = {"spec": SID, "pr": "https://github.com/acme/work/pull/1", "merge": False, "build_path": "one-session", "fix_rounds": 0}
+    report = "\n".join(ship_report.lines(ship_report.data(repo, st)))
+    assert f"path: one-session, rounds 0 of 3, {line}" in report and "plan:" not in report
 
 
 def test_a_skipped_fault_check_is_stated_the_same_way_ac_292_5(tmp_path, monkeypatch, capsys):  # AC-292.5
@@ -113,6 +159,7 @@ def test_a_skipped_fault_check_is_stated_the_same_way_ac_292_5(tmp_path, monkeyp
     assert rc == 0 and first(out).startswith("PASSED: "), out + err
     assert "fault check skipped: no changed source line" in out
     assert "fault check skipped: no changed source line" in verification(repo)
+    assert_line_in_pr_summary_and_report(repo, "fault check skipped: no changed source line")
 
 
 def test_a_complete_fault_check_reports_the_count_and_each_survivor_ac_292_5(tmp_path, monkeypatch, capsys):  # AC-292.5
@@ -141,7 +188,9 @@ def test_the_reviewer_is_a_new_read_only_agent_that_gets_only_records_ac_292_6(t
     prompt = call["prompt"]
     assert "Given a rule 2, when it crosses, then thing 2 happens" in prompt          # the spec
     assert "return age >= 18" in prompt                                            # the diff against main
-    assert "lint" in prompt and "security" in prompt                              # the check results
+    checks = prompt.split("CHECKS", 1)[1].split("SURVIVORS", 1)[0]
+    for name in ("lint", "typecheck", "test", "security", "trace"):                # each check with its result
+        assert re.search(rf"(?m)^.*\b{name}\b.*\bgreen\b", checks), (name, checks)
     assert "F1 src/app.py:2 18 → 19" in prompt                                    # the survivor
     assert SECRET not in prompt and "feat(app): is_adult" not in prompt            # nothing the builder said
 
@@ -155,6 +204,7 @@ def test_a_met_verdict_for_every_criterion_passes_and_marks_the_spec_done_ac_292
     assert "Build path:** one-session" in verification(repo)
     subjects = git(repo, "log", "--format=%s").splitlines()
     assert any(s.startswith(f"docs(spec): verify {SID} (one-session round") for s in subjects)
+    assert f"docs(spec): {SID} done" in subjects                                         # the status reaches main with the PR
     assert git(repo, "status", "--porcelain") == ""
 
 
@@ -258,12 +308,15 @@ def test_a_loosened_coverage_limit_is_listed_the_same_way_ac_292_7(tmp_path, mon
     repo, w = ready(tmp_path, monkeypatch)
     (repo / "pyproject.toml").write_text("[tool.coverage.report]\nfail_under = 40\n")
     git(repo, "commit", "-qam", "chore: lower the coverage limit")
-    rc, out, err = w.drive(capsys)                                                       # no judgement given
+    doc = w.good_reply()
+    doc["changes"] = [{"id": "C1", "verdict": "refused", "reason": "the limit is lower than before"}]
+    w.reply(doc)
+    rc, out, err = w.drive(capsys)
     assert rc == 1, out + err
     (call,) = w.reviews()
-    assert "coverage lowered" in call["prompt"] and "pyproject.toml" in call["prompt"]
-    assert any(ln.startswith("- C1 coverage lowered pyproject.toml") or ln == "- C1: no judgement (counts as refused)"
-               for ln in out.splitlines())
+    assert "C1" in call["prompt"] and "coverage lowered" in call["prompt"] and "pyproject.toml" in call["prompt"]
+    finding = next(ln for ln in out.splitlines() if ln.startswith("- C1 "))
+    assert re.fullmatch(r"- C1 coverage lowered pyproject\.toml:\d+: refused — the limit is lower than before", finding), finding
 
 
 # ---------------- AC-292.8: three rounds, one limit for every cause ----------------
@@ -321,6 +374,19 @@ def test_red_checks_and_refusals_share_the_three_rounds_ac_292_8(tmp_path, monke
     assert rc == 4 and first(out) == "STOPPED: after 3 rounds: 1 open findings", out + err
     assert "- AC-007.2: no verdict" in out.splitlines()
     assert len(w.reviews()) == 3
+
+
+def test_a_submit_after_a_passed_review_on_another_tree_adds_a_round_ac_292_8(tmp_path, monkeypatch, capsys):  # AC-292.8
+    import detached
+    import onesession_state
+    repo, w = ready(tmp_path, monkeypatch)
+    assert w.drive(capsys)[0] == 0 and onesession_state.rounds(repo, SID) == 0
+    monkeypatch.setattr(detached, "cplat_cmd", lambda: ["true"])                       # the detached driver does nothing here
+    build_commit(repo, 2)                                                              # code changed after the review
+    rc, out, err = w.run(capsys, "submit", SID)
+    assert rc == 0, out + err
+    assert re.match(r"started: checks and review of [0-9a-f]{7} \(rounds 1 of 3 used\)$", first(out)), out
+    assert onesession_state.rounds(repo, SID) == 1
 
 
 def test_add_round_counts_three_rounds_then_says_stop_ac_292_8(tmp_path, monkeypatch):  # AC-292.8
