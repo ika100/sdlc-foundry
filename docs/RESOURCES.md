@@ -133,6 +133,15 @@ components:
 - Scale to zero. `min: 0` is allowed for queue triggers only, since a CPU trigger has nothing to measure at zero replicas. It is refused for a component that is exposed or provides a request API (openapi, grpc or graphql), because a request would find no pod. Zero replicas are woken within a minute of the first message.
 - Timings. The queue is polled every 15 seconds. Scaling up follows the load at once. Scaling down waits. A queue-scaled instance goes to zero 300 to 330 seconds after the queue empties. It goes to its minimum up to about 360 seconds after, which is about 6 minutes: the cool-down of 5 minutes starts when the queue is empty.
 - `autoscaling`. The environment property `autoscaling` is derived: it is `keda` for an environment with a queue-triggered instance and null otherwise. It is exposed in `cplat model show`, and `/system:status` shows the replica count and bounds of a scaled instance (not `autoscaling` itself). Setting `environments.<env>.autoscaling` yourself fails with an unknown key.
+  See it with:
+
+  <!-- sample: e2e -->
+  ```console
+  $ cplat model show
+  System: e2e
+  Owner: e2e
+  ...
+  ```
 - Limits. The cache trigger connects without TLS, so an external cache that needs `rediss://` is not supported. KEDA's generated HPA copies the `ScaledObject`'s labels, so Argo CD's label-based resource tracking would treat it as extraneous; annotation tracking (the default since Argo CD 3.0) does not.
 - Argo CD. A scaled Deployment renders `replicas: <min>`, and the environment's ApplicationSet carries an `ignoreDifferences` entry for `/spec/replicas` of each scaled Deployment, so Argo CD does not undo the autoscaler and the application stays Synced (ADR-066, ADR-067).
 
