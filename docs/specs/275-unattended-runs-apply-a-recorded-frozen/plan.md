@@ -10,6 +10,7 @@ tasks:
     covers: [AC-275.2, AC-275.3, AC-275.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: One-to-one retag pairs and their record in a spec on the default branch
     files: [scripts/cplat/testdiff_retag.py, tests/cplat/test_testdiff_retag.py]
