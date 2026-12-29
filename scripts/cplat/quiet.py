@@ -161,8 +161,8 @@ def _main(argv: list[str], ran: list[bool] | None = None) -> int:
     log = _log_path(cwd, script)
     if script == "test-fast":
         import quiet_limit
-        quiet_limit.register_run()                      # #1633: the workers are the CPUs shared by the live runs
-        add, progress = quiet_limit.progress_env(log, cwd)
+        claimed = quiet_limit.claim_workers()           # AC-270.12: the share of the host's one worker budget
+        add, progress = quiet_limit.progress_env(log, cwd, claimed)
         began = time.monotonic()
         deadline = time.monotonic() + quiet_limit.give_up_seconds()
         offset = 0
@@ -193,8 +193,16 @@ def _main(argv: list[str], ran: list[bool] | None = None) -> int:
             return 124
         rc = code
     else:
-        with log.open("wb") as fh:
-            rc = subprocess.run(cmd, cwd=cwd, stdout=fh, stderr=subprocess.STDOUT, env=repo_env()).returncode
+        import quiet_limit
+        shared = script in quiet_limit.SHARED_SCRIPTS
+        add = {quiet_limit.WORKERS_ENV: str(quiet_limit.claim_workers())} if shared else {}
+        try:
+            with log.open("wb") as fh:
+                rc = subprocess.run(quiet_limit.with_env(cmd, add), cwd=cwd, stdout=fh, stderr=subprocess.STDOUT,
+                                    env=repo_env(add)).returncode
+        finally:
+            if shared:
+                quiet_limit.unregister_run()
     lines = log.read_text(errors="replace").splitlines()
     nonempty = [ln for ln in lines if ln.strip()]
     if rc == 0:
