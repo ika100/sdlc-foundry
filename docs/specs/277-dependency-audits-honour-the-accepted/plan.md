@@ -10,6 +10,7 @@ tasks:
     covers: [AC-277.3, AC-277.5, AC-277.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: "TypeScript and Next.js audit: pnpm JSON report and audit-verdict.mjs"
     files: [templates/service-typescript/scripts/deps.sh, templates/web-nextjs/scripts/deps.sh, templates/library-typescript/scripts/deps.sh, templates/service-typescript/scripts/audit-verdict.mjs, templates/web-nextjs/scripts/audit-verdict.mjs, templates/library-typescript/scripts/audit-verdict.mjs, templates/service-typescript/devbox.json.jinja, templates/web-nextjs/devbox.json.jinja, templates/library-typescript/devbox.json.jinja]
