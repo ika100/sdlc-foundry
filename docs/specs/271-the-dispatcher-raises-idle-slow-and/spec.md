@@ -1,7 +1,7 @@
 ---
 spec_id: 271-the-dispatcher-raises-idle-slow-and
 title: The dispatcher raises idle, slow and unanswered needs
-status: done
+status: building
 priority: P1
 shape: platform
 ---
@@ -84,3 +84,4 @@ None.
 - 2026-12-24 building
 - 2026-12-26 answer to the stop of spec-271.1 approved by the user: "Start the red-tests unit again. The tester agent may use the Bash commands of the run's allowlist; if one is denied, use the exact allowed form (cplat quiet test-fast -- <files>, git status, ls) and write the tests with the Write tool. Stop again only when an allowed command is refused, and quote that command and the refusal."
 - 2026-12-29 done
+- 2026-12-29 back to building: re-plan after a land conflict (spec 266)

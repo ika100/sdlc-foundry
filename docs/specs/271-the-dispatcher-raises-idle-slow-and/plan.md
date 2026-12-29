@@ -31,14 +31,12 @@ tasks:
     covers: [AC-271.1, AC-271.2, AC-271.3, AC-271.4, AC-271.5, AC-271.6, AC-271.7, AC-271.9]
     parallel_safe: false
     depends_on: [t1, t3]
-    done: true
   - id: t5
     title: Status watchdog line and JSON field, plan flattening, public JSON page
     files: [scripts/cplat/dispatch_view.py, docs/JSON-OUTPUTS.md, tests/cplat/support_json_outputs.py, tests/cplat/test_271_status_unit.py]
     covers: [AC-271.8]
     parallel_safe: true
     depends_on: [t2]
-    done: true
   - id: t6
     title: Dispatcher and notification guides, changelog fragment
     files: [docs/dispatch.md, docs/notifications.md, docs/changelog.d/271-dispatcher-watchdog.added.md]
