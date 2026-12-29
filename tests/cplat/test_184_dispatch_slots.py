@@ -158,5 +158,6 @@ def test_no_two_runs_in_one_repo_overlap_beyond_slots_with_a_manual_run_in_the_p
 
 def test_without_a_manual_run_plan_and_status_have_no_manual_slot_ac_184_9(world):  # AC-184.9
     world.policy(slots=1)
-    assert world.plan()["slots"] == {"total": 1, "running": 0, "free": 1, "manual": []}
+    assert world.plan()["slots"] == {"total": 1, "running": 0, "free": 1, "manual": [],
+                                     "ship": {"total": 1, "running": 0, "claims": 0, "cap": 1, "cap_reason": None, "configured": False}}
     assert world.run("status", "--json").json()["slots"]["manual"] == []

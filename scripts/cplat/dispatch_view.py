@@ -23,6 +23,7 @@ import dispatch_gate
 import dispatch_pace
 import dispatch_platform
 import dispatch_policy
+import dispatch_slots
 import dispatch_state as ds
 import dispatch_units
 import release_hold
@@ -118,13 +119,19 @@ def _held_line(row: dict) -> str:
     return f"  held by {row['command']} (manual)  pid {row['pid']}  since {row['since']}  {row['checkout']}"
 
 
-def slots_doc(slug: str, policy, st: dict | None = None, repo: Path | str | None = None) -> dict:
+def _ship_doc(repo: Path | str | None, slug: str, policy, st: dict, units: list[dict], g: dispatch_gate.Gate) -> dict:
+    return dispatch_slots.build(Path(repo) if repo else Path.cwd(), slug, policy, st, units, g, read_plans=False).doc()
+
+
+def slots_doc(slug: str, policy, st: dict | None = None, repo: Path | str | None = None,
+              gate: dispatch_gate.Gate | None = None) -> dict:
     st = st or ds.load(slug)
     total = int(st["steering"].get("slots") or policy.values["slots"])
     manual = manual_rows(slug)
     units = _running(slug, repo)
     used = dispatch_units.occupied(units, total) + len(manual)
-    return {"total": total, "running": len(units) + len(manual), "free": max(total - used, 0), "manual": manual}
+    return {"total": total, "running": len(units) + len(manual), "free": max(total - used, 0), "manual": manual,
+            "ship": _ship_doc(repo, slug, policy, st, units, _gate(slug, policy, st, gate))}
 
 
 def plan_doc(repo: Path | str, slug: str, policy, candidates: list[dict], *, read_at: str | None = None,
@@ -135,7 +142,7 @@ def plan_doc(repo: Path | str, slug: str, policy, candidates: list[dict], *, rea
     g = _gate(slug, policy, st, gate)
     doc = {"schema": SCHEMA, "repo": slug, "read_at": read_at or ds.stamp(), "policy": policy_doc(slug, policy),
            "tokens": tokens_doc(slug, policy, st), "starts": starts_doc(slug, policy, st, g), **budget_docs(g),
-           "slots": slots_doc(slug, policy, st, repo), "candidates": candidates, "unavailable": unavailable or []}
+           "slots": slots_doc(slug, policy, st, repo, g), "candidates": candidates, "unavailable": unavailable or []}
     if roadmap_text is not None:
         used = "roadmap" in policy.values["priority"]
         doc["roadmap"] = {"file": roadmap.FILE, "used": used, "note": None if used else dispatch_policy.ROADMAP_NOTE}
@@ -213,7 +220,7 @@ def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | N
     return {"schema": SCHEMA, "repo": slug, "loop": {"running": running, "pid": ds.loop_pid(slug) if running else None},
             "paused": st["steering"].get("paused"),
             "slots": {"total": int(st["steering"].get("slots") or policy.values["slots"]), "units": rows,
-                      "manual": manual_rows(slug)},
+                      "manual": manual_rows(slug), "ship": _ship_doc(repo, slug, policy, st, _running(slug, repo), g)},
             "queue": [dict(q) for q in cycle.get("queue") or []], "held": held,
             "escalated": _escalated_today(slug, repo), "tokens": tokens_doc(slug, policy, st), "last_cycle": cycle.get("at"),
             "release_hold": release_hold.view(slug), "platform": dispatch_platform.state(repo), **budget_docs(g)}
@@ -308,6 +315,10 @@ def _slots_line(slots: dict) -> str:
     return f"slots: {building} of {slots['total']} building, {landing} landing"
 
 
+def _ship_line(ship: dict) -> str:
+    return f"ship units: {ship['running']} of {ship['total']}" + (" (pace)" if ship["cap_reason"] == "pace" else "")
+
+
 def render_status(doc: dict) -> str:
     loop = doc["loop"]
     head = f"dispatcher: {'running (pid ' + str(loop['pid']) + ')' if loop['running'] else 'not running'}"
@@ -315,6 +326,8 @@ def render_status(doc: dict) -> str:
         head += f"  [{doc['paused']}]"
     hold = doc.get("release_hold")
     lines = [head, *([_hold_line(hold)] if hold else []), _slots_line(doc["slots"])]
+    if doc["slots"]["ship"]["configured"]:
+        lines.append(_ship_line(doc["slots"]["ship"]))
     for u in doc["slots"]["units"]:
         pr = f"  {u['pr']}" if u.get("pr") else ""
         phase = u["phase"]

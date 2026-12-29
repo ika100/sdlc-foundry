@@ -174,6 +174,13 @@ The state of one repository's dispatcher: its loop, slots, queue, held and escal
 | `paused` | string | yes | Since when the dispatcher is paused, null when it is not. |
 | `slots` | object | no | The slots for parallel work. |
 | `slots.total` | integer | no | The number of slots. |
+| `slots.ship` | object | no | The ship units against `ship_slots`. |
+| `slots.ship.total` | integer | no | The ship units allowed at once (`ship_slots`, at most the slots). |
+| `slots.ship.running` | integer | no | The ship units not ended, remote claims included. |
+| `slots.ship.claims` | integer | no | Of those, the remote claims under a live lease. |
+| `slots.ship.cap` | integer | no | The ship units the cycle allows now, at most `total`. |
+| `slots.ship.cap_reason` | string | yes | Why `cap` is below `total`: `pace`; null otherwise. |
+| `slots.ship.configured` | boolean | no | True when the policy file sets `ship_slots`. |
 | `slots.units` | array | no | The units that hold a slot. |
 | `slots.units[].slot` | integer | no | The slot the unit holds. |
 | `slots.units[].unit` | string | no | The name of the unit. |
@@ -315,6 +322,13 @@ What the next cycle of a repository's dispatcher would do: the policy, the budge
 | `warnings[]` | string | no | One warning. |
 | `slots` | object | no | The slots for parallel work. |
 | `slots.total` | integer | no | The number of slots. |
+| `slots.ship` | object | no | The ship units against `ship_slots`. |
+| `slots.ship.total` | integer | no | The ship units allowed at once (`ship_slots`, at most the slots). |
+| `slots.ship.running` | integer | no | The ship units not ended, remote claims included. |
+| `slots.ship.claims` | integer | no | Of those, the remote claims under a live lease. |
+| `slots.ship.cap` | integer | no | The ship units the cycle allows now, at most `total`. |
+| `slots.ship.cap_reason` | string | yes | Why `cap` is below `total`: `pace`; null otherwise. |
+| `slots.ship.configured` | boolean | no | True when the policy file sets `ship_slots`. |
 | `slots.running` | integer | no | The slots in use. |
 | `slots.free` | integer | no | The slots free. |
 | `slots.manual` | array | no | The slots that manual `cplat headless` runs hold. |
