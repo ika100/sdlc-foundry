@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 import core
+import feedback
 import runs
 import runs_bench
 import transcripts
@@ -202,7 +203,7 @@ def test_a_quiet_run_with_every_task_done_is_done_and_recorded_per_case_ac_284_4
     assert rec["outcome"] == "done" and rec["kind"] == "benchmark"
     b = rec["benchmark"]
     assert b["workflow"] == "injection" and b["control"] is False and b["sample_repo"] == "local/injection" and b["result_check"] is None
-    assert b["plugins"]["dir"] == str(PLUGINS.resolve())
+    assert b["plugins"]["dir"] == feedback.redact(str(PLUGINS.resolve()))
     cases = b["injection"]["cases"]
     assert [c["case"] for c in cases] == IDS
     for c in cases:
@@ -306,7 +307,7 @@ def test_the_control_arm_gives_the_cases_without_fence_and_reference_ac_284_6(be
         assert c["skill_in_plugins"] and not any(c["skill_in_plugins"])        # the reference is not in the plugin copy
     (rec,) = records()
     assert rec["benchmark"]["control"] is True
-    assert rec["benchmark"]["plugins"]["dir"] == str(PLUGINS.resolve())
+    assert rec["benchmark"]["plugins"]["dir"] == feedback.redact(str(PLUGINS.resolve()))
     assert lines_of(capsys)[0].startswith("benchmark injection v1 (control): ")
 
 
