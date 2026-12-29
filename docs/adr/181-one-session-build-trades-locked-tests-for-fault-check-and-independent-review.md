@@ -1,4 +1,4 @@
-# ADR-180: One session build trades locked tests for fault check and independent review
+# ADR-181: One session build trades locked tests for fault check and independent review
 
 **Status:** Proposed (2026-12-29)
 

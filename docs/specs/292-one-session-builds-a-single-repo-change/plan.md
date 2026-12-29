@@ -99,7 +99,7 @@ tasks:
 
 # Plan — 292 One session builds a single-repo change, as an option
 
-The contract is in [design.md](design.md); the decision in ADR-180. Levels: t1, t2, t3, t4 → t5, t6, t7, t8, t9 → t10, t11 → t12, t13.
+The contract is in [design.md](design.md); the decision in ADR-181. Levels: t1, t2, t3, t4 → t5, t6, t7, t8, t9 → t10, t11 → t12, t13.
 
 Every task signs off its commits (`git commit -s`, platform repo). Tests are unit tests next to the acceptance tests in `tests/cplat/`; `claude`, `devbox` and `gh` are replaced in them (`CPLAT_CLAUDE`, the modules' `run`/`run_tests` hooks), never called.
 
@@ -287,7 +287,7 @@ Every task signs off its commits (`git commit -s`, platform repo). Tests are uni
 **Goal:** the spec's `docs: needed`: readers learn when and how to try `--one-session`, its refusals, the 3-round limit, the person merge, and the `build_path` field.
 
 **Implementation notes:**
-- AGENTS.md: the one-session path in the Overview diagram and a paragraph under "Feature branch and PR lifecycle" (ADR-180).
+- AGENTS.md: the one-session path in the Overview diagram and a paragraph under "Feature branch and PR lifecycle" (ADR-181).
 - unattended-delivery.md: a section "Build in one session (try it)" with the command, refusals, what `submit`/`wait` print, the stop at the open PR.
 - run-records.md: `build_path` and the `one_session` section; `runs report` "Build paths".
 - site delivery-flow page: one short paragraph and a link to the guide.

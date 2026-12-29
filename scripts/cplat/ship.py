@@ -2162,7 +2162,7 @@ def _land(repo: Path, st: dict, pr: str, timeout: float, interval: float, queue_
         lines = [*regenerated, f"GREEN: all {len(cs)} check(s) passed on {pr}"]
         _await_corrections(repo, st, lines)
         if one_session(repo, st):              # AC-292.11: ends at the open PR, never merges
-            return _one_session_green(repo, st, pr, lines)
+            return _one_session_green(repo, st, pr, lines, watch, timeout, interval, rounds)
         if not st.get("merge", True):
             st["phase"] = "done"
             st["deploy_lines"] = []
@@ -2192,8 +2192,19 @@ def _one_session_red(repo: Path, st: dict, pr: str, lines: list[str]) -> None:
     raise BackToBuild([*lines, f"back to build: red CI on {pr}; fix in the building session and submit again"])
 
 
-def _one_session_green(repo: Path, st: dict, pr: str, lines: list[str]) -> tuple[bool, list[str]]:
-    """Green CI on a one-session run: ready when the review is current for the code tree, else back to the build."""
+def _one_session_green(repo: Path, st: dict, pr: str, lines: list[str], watch: CheckWatch, timeout: float,
+                       interval: float, rounds) -> tuple[bool, list[str]]:
+    """Green CI on a one-session run: the branch is caught up with main first (a conflict stops for the person, the PR is
+    never merged), then ready when the review is current for the code tree, else back to the build."""
+    import land_merge
+    settled = land_merge.settle(repo, pr, watch, timeout, interval, rounds, run,
+                                before_merge=lambda: (False, []),     # refuses: settle catches up and checks, never merges
+                                mode=land_merge.CATCH_UP)
+    lines = [*lines, *settled.lines]
+    if settled.updated:
+        run(["git", "pull", "-q", "--ff-only", "origin", st.get("branch") or "HEAD"], cwd=repo, check=False)
+    if settled.failed:                                # the checks of the caught-up head are red
+        _one_session_red(repo, st, pr, lines)
     n = _number(repo, st["spec"])
     if not onesession_state.review_current(repo, st["spec"]):
         st["phase"] = "build"

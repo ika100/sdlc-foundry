@@ -83,7 +83,7 @@ def test_a_start_for_ship_names_the_ship_pr_command_ac_292_1(tmp_path, monkeypat
 def test_both_commands_take_the_option_and_hand_over_to_one_session_start_ac_292_1(name):  # AC-292.1
     text = (COMMANDS / name).read_text()
     assert "--one-session" in text
-    assert "cplat component build one-session start" in text
+    assert "cplat component build one-session start" in text  # interface: the command line both commands run to hand over
 
 
 def test_a_headless_one_session_prompt_gets_no_agent_tool_ac_292_1(monkeypatch):  # AC-292.1

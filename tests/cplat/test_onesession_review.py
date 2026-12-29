@@ -6,6 +6,7 @@ import sys
 import pytest
 
 import onesession_review as rv
+from waiting import with_prelude
 
 CRIT = [{"id": "AC-1.1", "verdict": "met", "test": "tests/t.py::test_a", "reason": "asserts"},
         {"id": "AC-1.2", "verdict": "met", "test": "tests/t.py::test_b", "reason": "asserts"}]
@@ -19,13 +20,13 @@ class Sp:
 def fake_claude(tmp_path, monkeypatch, reply, code=0):
     exe = tmp_path / "claude"
     call = tmp_path / "call.json"
-    exe.write_text(
+    exe.write_text(with_prelude(
         f"#!{sys.executable}\n"
         "import json, os, sys\n"
         f"open({str(call)!r}, 'w').write(json.dumps({{'argv': sys.argv[1:], 'unit': os.environ.get('CPLAT_UNIT')}}))\n"
         f"print(json.dumps({{'type': 'result', 'is_error': False, 'result': {reply!r}, 'total_cost_usd': 0.25,\n"
         "                  'usage': {'input_tokens': 3, 'output_tokens': 4}}))\n"
-        f"sys.exit({code})\n")
+        f"sys.exit({code})\n"))
     exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("CPLAT_CLAUDE", str(exe))
     monkeypatch.setenv("CPLAT_UNIT", "task:t1")

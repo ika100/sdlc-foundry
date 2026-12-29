@@ -19,6 +19,7 @@ from pathlib import Path
 import cplat
 import mutation
 import spec
+from waiting import with_prelude
 
 SID = "007-price-alerts"
 MARKER = "Build-path: one-session"
@@ -173,10 +174,10 @@ class World:
         bin_ = self.dir / "bin"
         bin_.mkdir()
         dev = bin_ / "devbox"
-        dev.write_text(FAKE_DEVBOX)
+        dev.write_text(with_prelude(FAKE_DEVBOX))
         dev.chmod(dev.stat().st_mode | stat.S_IEXEC)
         claude = bin_ / "claude"
-        claude.write_text(FAKE_CLAUDE % {"py": sys.executable})
+        claude.write_text(with_prelude(FAKE_CLAUDE % {"py": sys.executable}))
         claude.chmod(claude.stat().st_mode | stat.S_IEXEC)
         self.devbox_log = self.dir / "devbox.log"
         monkeypatch.setenv("PATH", f"{bin_}{os.pathsep}{os.environ['PATH']}")

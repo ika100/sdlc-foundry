@@ -50,7 +50,7 @@ A frozen test may have its criterion ids only retagged one to one (`AC-a` to `AC
 
 ### Build in one session (try it)
 
-For a small single-repo change you can let one session build it instead of the plan, tester, coder and reviewer chain. It is an option; today's path stays the default and nothing adds the flag for you ([ADR-180](adr/180-one-session-build-trades-locked-tests-for-fault-check-and-independent-review.md)).
+For a small single-repo change you can let one session build it instead of the plan, tester, coder and reviewer chain. It is an option; today's path stays the default and nothing adds the flag for you ([ADR-181](adr/181-one-session-build-trades-locked-tests-for-fault-check-and-independent-review.md)).
 
 ```
 /component:build <n> --one-session

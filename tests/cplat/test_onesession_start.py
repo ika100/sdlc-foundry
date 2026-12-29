@@ -17,14 +17,14 @@ def run(capsys, *argv):
 def test_the_brief_for_a_build_names_pr_open_and_ends_with_next(tmp_path, monkeypatch):
     repo = make_repo(tmp_path, monkeypatch, n=2)
     text = onesession.brief(spec.find(repo, SID), ship=False)
-    assert "cplat pr open --spec 007-price-alerts" in text and "cplat component ship pr" not in text
+    assert "cplat pr open --spec 007-price-alerts" in text and "cplat component ship pr" not in text  # interface: the command line the brief names
     assert text.splitlines()[-1].startswith("next: ") and "one-session submit 007" in text.splitlines()[-1]
 
 
 def test_the_brief_for_a_ship_names_the_ship_pr_command(tmp_path, monkeypatch):
     repo = make_repo(tmp_path, monkeypatch)
     text = onesession.brief(spec.find(repo, SID), ship=True)
-    assert "cplat component ship pr" in text and "cplat pr open" not in text
+    assert "cplat component ship pr" in text and "cplat pr open" not in text  # interface: the command line the brief names
 
 
 def test_the_brief_holds_a_design_contract_when_there_is_one(tmp_path, monkeypatch):
