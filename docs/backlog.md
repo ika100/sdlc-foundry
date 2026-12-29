@@ -22,7 +22,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [271-the-dispatcher-raises-idle-slow-and](specs/271-the-dispatcher-raises-idle-slow-and/spec.md) — The dispatcher raises idle, slow and unanswered needs | P1 | approved | 9 |  |
 | [272-the-dispatcher-status-shows-slots-queue](specs/272-the-dispatcher-status-shows-slots-queue/spec.md) — The dispatcher status shows slots, queue order and why | P1 | approved | 11 |  |
 | [276-every-template-still-installs-every-day](specs/276-every-template-still-installs-every-day/spec.md) — Every template still installs, checked every day | P1 | approved | 8 |  |
-| [277-dependency-audits-honour-the-accepted](specs/277-dependency-audits-honour-the-accepted/spec.md) — Dependency audits honour the accepted list in every template | P1 | approved | 7 | #1697 |
 | [282-local-events-tell-a-waiting-session-when](specs/282-local-events-tell-a-waiting-session-when/spec.md) — Local events tell a waiting session when something finishes | P1 | approved | 11 |  |
 | [283-events-and-status-show-state-changes-and](specs/283-events-and-status-show-state-changes-and/spec.md) — Events and status show state changes and progress | P1 | approved | 11 |  |
 | [284-planted-instructions-in-untrusted-text](specs/284-planted-instructions-in-untrusted-text/spec.md) — Planted instructions in untrusted text are measured | P1 | approved | 9 |  |
@@ -267,6 +266,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [273-the-local-web-console-is-removed](specs/273-the-local-web-console-is-removed/spec.md) — The local web console is removed | P1 | done | 9 | #1556 |
 | [274-the-4-x-commands-and-migration-are](specs/274-the-4-x-commands-and-migration-are/spec.md) — The 4.x commands and migration are removed | P1 | done | 9 |  |
 | [275-unattended-runs-apply-a-recorded-frozen](specs/275-unattended-runs-apply-a-recorded-frozen/spec.md) — Unattended runs apply a recorded frozen-test approval | P1 | done | 8 | #1582 |
+| [277-dependency-audits-honour-the-accepted](specs/277-dependency-audits-honour-the-accepted/spec.md) — Dependency audits honour the accepted list in every template | P1 | done | 7 | #1697 |
 | [279-a-ship-accepts-an-existing-pull-request](specs/279-a-ship-accepts-an-existing-pull-request/spec.md) — A ship accepts an existing pull request for a gitops task | P1 | done | 7 | #1700, #1680 |
 | [281-a-new-model-is-a-release-the-eval-gate](specs/281-a-new-model-is-a-release-the-eval-gate/spec.md) — A new model is a release: the eval gate runs on it | P1 | done | 8 |  |
 | [285-a-session-that-read-a-secret-cannot](specs/285-a-session-that-read-a-secret-cannot/spec.md) — A session that read a secret cannot publish | P1 | done | 8 |  |
