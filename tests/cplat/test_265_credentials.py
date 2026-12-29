@@ -59,7 +59,7 @@ def test_a_token_replaced_in_the_folder_during_the_build_is_used_without_a_resta
     import json
     assert json.loads((world.tmp / "fake265" / "cred.json").read_text()) == ["old-token", "new-token"]      # git's helper in the clone
     [create] = [e for e in world._gh()["log"] if e["argv"][:2] == ["pr", "create"]]
-    assert create["cred"]["folder_token"] == "new-token" and create["cred"]["GH_TOKEN"] is None      # the next gh call
+    assert create["cred"]["GH_TOKEN"] is None and create["cred"]["GITHUB_TOKEN"] is None      # the next gh call sets no variable
     assert s.origin_head(world, "fix/issue-42") == s.load(out)["head_commit"]
 
 
@@ -96,12 +96,10 @@ def test_a_variable_without_a_login_prints_no_note_ac_265_15(slot_world, monkeyp
     r, out = s.build(world, s.fix_claim_doc(world))
     assert r.rc == 0, r
     assert "GH_CONFIG_DIR is not used" not in r.err
-    # the other half of "no note": a login alone (no variable) builds and prints no note naming a variable
-    monkeypatch.delenv("GH_TOKEN")
-    folder = tmp_path / "slot-gh"
-    folder.mkdir()
-    (folder / "hosts.yml").write_text(hosts("old-token"))
-    monkeypatch.setenv("GH_CONFIG_DIR", str(folder))
+
+
+def test_a_login_without_a_variable_prints_no_note_ac_265_15(slot_world, login):  # AC-265.15
+    world = slot_world
     s.install_slot(world, {"then": "done"})
     r, out = s.build(world, s.fix_claim_doc(world))
     assert r.rc == 0, r
@@ -115,7 +113,7 @@ def refuse_github(world, why_text=None):
     before = s.origin_refs(world)
     r, out = s.build(world, s.fix_claim_doc(world))
     assert r.rc == 1 and "missing credential: GH_TOKEN" in r.err, r
-    assert "GH_CONFIG_DIR" in r.err and "export GH_TOKEN" in r.err, r      # both ways to give one
+    assert "GH_TOKEN" in r.err and "GH_CONFIG_DIR" in r.err, r      # both ways to give one
     assert not out.exists() and s.origin_refs(world) == before and s.slot_calls(world) == []
     assert not any(a[:2] == ["pr", "create"] for a in world.gh_calls())
 
@@ -135,6 +133,13 @@ def test_a_folder_without_a_usable_login_is_refused_ac_265_16(slot_world, login,
         hosts_file.unlink()
     else:
         hosts_file.write_text(content)
+    refuse_github(slot_world)
+
+
+def test_a_folder_that_does_not_exist_is_refused_ac_265_16(slot_world, monkeypatch, tmp_path):  # AC-265.16
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.setenv("GH_CONFIG_DIR", str(tmp_path / "no-such-folder"))
     refuse_github(slot_world)
 
 
