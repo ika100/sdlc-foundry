@@ -31,6 +31,7 @@ tasks:
     covers: [AC-292.6, AC-292.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t5
     title: Run the shape's checks on one commit and record each result
     files: [scripts/cplat/onesession_checks.py, tests/cplat/test_onesession_checks.py]
