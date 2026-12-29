@@ -166,3 +166,4 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [166](166-land-conflict-goes-back-to-build.md) | A ship's land sends a conflict in a hand-written file back to the build for a re-plan of the tasks that touch it; no conflict is ever resolved by hand |
 | [168](168-main-reuses-the-pr-image.md) | main publishes the image a same-repo PR run built and tested when the trees match and the PR touched no workflow, Dockerfile or .trivyignore.yaml |
 | [178](178-ship-units-run-in-parallel-slots.md) | Up to ship_slots ship units run at once per repo; a ready spec whose plan files overlap a running ship unit's (or a live remote claim's) waits as overlaps |
+| [179](179-host-load-cap-and-test-worker-budget.md) | The dispatcher starts no unit while the host's 5-minute load or free memory passes its limit, and all test runs on a machine share one pytest worker budget |
