@@ -260,7 +260,7 @@ def test_the_pr_body_loses_the_tests_first_line_and_names_path_rounds_and_fault_
 
 
 TEMPLATE = ("## Summary\n\nA change.\n\n## Checklist\n\n"
-            "- [x] Acceptance tests were written from the approved spec before the code\n"  # interface: the PR template line
+            "- [x] Acceptance tests were written from the approved spec before the code\n"
             "- [x] Tests pass\n")
 
 
