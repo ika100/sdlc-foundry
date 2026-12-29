@@ -342,7 +342,7 @@ def pro_docs(tmp_path, monkeypatch):
     """The `pr open` world of spec 126: platform repo, fake git and gh, plus a reader-page list and a spec in the diff."""
     import pr_open
     (tmp_path / ".git").mkdir()
-    (tmp_path / ".git" / "PR_BODY.md").write_text("## Related issues\n\n{{CLOSES}}\n")
+    (tmp_path / ".git" / "PR_BODY.md").write_text("## Related issues\n\n{{CLOSES}}\n")  # interface: the body template cplat fills, as in spec 126
     (tmp_path / ".platform-settings.yml").write_text("shape: platform\n")
     (tmp_path / "site" / "scripts").mkdir(parents=True)
     (tmp_path / "site" / "scripts" / "sync-docs.mjs").write_text(SYNC)
@@ -520,7 +520,6 @@ def test_ship_pr_ignores_the_no_spec_label_for_the_docs_rule_ac_289_5(dworld):  
 def test_the_ship_command_names_docs_none_for_a_docs_refusal_ac_289_5():  # AC-289.5
     text = (ROOT / "plugins" / "component" / "commands" / "ship.md").read_text()
     assert "--docs-none" in text and "--no-spec" in text
-
 
 def test_the_changelog_names_the_docs_gate_and_the_option_ac_289_5():  # AC-289.5
     assert changelog_entry("--docs-none", fragment="289-*.md")
