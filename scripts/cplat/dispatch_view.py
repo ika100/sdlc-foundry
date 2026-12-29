@@ -14,18 +14,22 @@ through today's raise (spec 193): `raised` says so and the text adds ` (raised f
 from __future__ import annotations
 
 import datetime as dt
+import re
 import time
 from collections.abc import Callable
 from pathlib import Path
 
+import dispatch_activity
 import dispatch_budget
 import dispatch_claims
 import dispatch_gate
+import dispatch_hold
 import dispatch_pace
 import dispatch_platform
 import dispatch_policy
 import dispatch_state as ds
 import dispatch_units
+import dispatch_waiting
 import release_hold
 import roadmap
 import run_slot
@@ -74,12 +78,12 @@ def tokens_doc(slug: str, policy, st: dict | None = None) -> dict:
             "unknown": sorted(set(_unknown(st)) | set(dispatch_claims.unknown_today(slug)))}
 
 
-def _gate(slug: str, policy, st: dict, gate: dispatch_gate.Gate | None) -> dispatch_gate.Gate:
+def _gate(slug: str, policy, st: dict, gate: dispatch_gate.Gate | None, with_needs: bool = True) -> dispatch_gate.Gate:
     if gate:
         return gate
     usage = dispatch_budget.usage_today(slug)
     usage.unknown, usage.unknown_usd = _unknown(st), _unknown(st, "unknown_usd")
-    return dispatch_gate.gate(slug, policy, st, usage)
+    return dispatch_gate.gate(slug, policy, st, usage, with_needs=with_needs)
 
 
 def starts_doc(slug: str, policy, st: dict | None = None, gate: dispatch_gate.Gate | None = None) -> dict:
@@ -218,31 +222,107 @@ def _escalated_today(slug: str, repo: Path | str | None = None) -> list[dict]:
     return out
 
 
-def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | None = None) -> dict:
+def _unit_rows(units: list[dict], counted: dict, titles: dict[str, str]) -> list[dict]:
+    """One `slots.units[]` row: the stored facts plus the local-file facts of spec 272 (title, tasks, last activity, quiet, wait)."""
+    now = ds.now()
+    rows = []
+    for u in units:
+        phase = _phase(u)
+        wt = u.get("worktree")
+        last = dispatch_activity.last_activity(u)
+        rows.append({"slot": u.get("slot"), "unit": u.get("unit"), "item": u.get("item"), "kind": u.get("kind"), "mode": u.get("mode"),
+                     "phase": phase, "since": u.get("started_at"), "tokens": counted.get(u.get("unit")), "pid": u.get("pid"),
+                     "log": u.get("log"), "pr": u.get("pr"),
+                     **({"paused_at": _paused_at(u)} if phase == "paused" else {}),
+                     "title": dispatch_activity.title(u, titles), "tasks": dispatch_activity.tasks(wt) if wt else None,
+                     "last_activity": last.isoformat(timespec="seconds") if last else None,
+                     "quiet_minutes": dispatch_activity.quiet_minutes(u, phase, now),
+                     "wait": dispatch_activity.wait(wt) if wt else None})
+    return rows
+
+
+def _remote_status_rows(slug: str, titles: dict[str, str]) -> dict:
+    keys = _remote_keys(slug, True)
+    if "remote" in keys:
+        keys["remote"] = [{**r, "title": titles.get(str(r.get("item"))) or None, "tasks": None, "last_activity": None,
+                           "quiet_minutes": None} for r in keys["remote"]]
+    return keys
+
+
+_HELD_NEED = {"needs-decision": ("answer", 'cplat dispatch answer {item} --answer "<text>"'),
+              "stuck": ("stuck", "cplat dispatch resume {item}"),
+              "needs-approval": ("approve", "/component:spec approve {n}")}
+_FRESH_KINDS = ("budget", "stuck", "hold")      # kinds the view reads from local files, replacing the recorded ones
+
+
+def _need_name(obj: dict) -> str:
+    if obj.get("issue"):
+        return f"#{obj['issue']}"
+    m = re.search(r"\d+", str(obj.get("spec") or ""))
+    return f"spec-{int(m.group()):03d}" if m else "-"
+
+
+def _need_row(n: dict) -> dict:
+    return {"item": _need_name(n.get("object") or {}), "kind": n.get("kind"), "since": str(n.get("since") or ""),
+            "reason": n.get("reason"), "command": n.get("command")}
+
+
+def _needs_you(slug: str, cycle: dict, held: list[dict]) -> list[dict]:
+    """The `needs you` lines: the recorded inbox items (minus the kinds read fresh), `needs.json`, the caller holds, and a line
+    per held item that needs a person and has no need yet."""
+    rows = [dict(n) for n in cycle.get("needs") or [] if n.get("kind") not in _FRESH_KINDS]
+    stored = ds.read_json(ds.needs_path(slug)) or {}
+    rows += [_need_row(n) for n in stored.get("items") or [] if isinstance(n, dict) and n.get("kind") in _FRESH_KINDS]
+    rows += [_need_row(n) for n in dispatch_hold.items(slug)]
+    at =str(cycle.get("at") or "")
+    for h in held:
+        kind_command = _HELD_NEED.get(str(h.get("reason")))
+        item = str(h.get("item"))
+        if not kind_command or any(r["item"] == item for r in rows):
+            continue
+        kind, command = kind_command
+        number = re.search(r"\d+", item)
+        rows.append({"item": item, "kind": kind, "since": at, "reason": h.get("detail") or h.get("reason"),
+                     "command": command.format(item=item, n=int(number.group()) if number else item)})
+    unique, done = [], set()
+    for r in rows:
+        key = (r["item"], r["kind"])
+        if key not in done:
+            done.add(key)
+            unique.append(r)
+    return sorted(unique, key=lambda r: str(r.get("since") or ""))
+
+
+def _today(st: dict, escalated: list[dict]) -> dict:
+    day = ds.today()
+    delivered = sum(1 for h in st.get("history") or [] if h.get("outcome") == "done" and _day_of(h) == day)
+    return {"delivered": delivered, "escalated": len(escalated)}
+
+
+def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | None = None, *, readonly: bool = False) -> dict:
+    """The `status --json` document. It reads the last cycle's record and local files only; `readonly` writes no file at all
+    (it reads wait marks without pruning and asks the gate without its needs)."""
     st = ds.load(slug)
-    g = _gate(slug, policy, st, gate)
-    counted = st.get("counted") or {}
-    units = sorted(_running(slug, repo), key=lambda u: (int(u.get("slot") or 0), str(u.get("unit"))))
-    rows = [{"slot": u.get("slot"), "unit": u.get("unit"), "item": u.get("item"), "kind": u.get("kind"), "mode": u.get("mode"),
-             "phase": _phase(u), "since": u.get("started_at"), "tokens": counted.get(u.get("unit")), "pid": u.get("pid"),
-             "log": u.get("log"), "pr": u.get("pr"),
-             **({"paused_at": _paused_at(u)} if _phase(u) == "paused" else {})} for u in units]
+    g = _gate(slug, policy, st, gate, with_needs=False)
     cycle = st.get("last_cycle") or {}
+    titles = cycle.get("titles") or {}
+    units = sorted(_running(slug, repo), key=lambda u: (int(u.get("slot") or 0), str(u.get("unit"))))
+    rows = _unit_rows(units, st.get("counted") or {}, titles)
     held = [dict(h) for h in cycle.get("held") or []]
-    if g.first_reading or g.new_reading:                  # spec 262: the waiting candidates show before any cycle, computed as `plan` does
-        import dispatch_cycle           # noqa: PLC0415  (dispatch_cycle imports this module)
-        planned = dispatch_cycle.evaluate(repo, policy, max_age=0)["candidates"]
-        known = {h.get("item") for h in held}
-        held += [{"item": c["item"], "reason": c["reason"], "detail": c["detail"]} for c in planned
-                 if c["verdict"] == "held" and c["reason"] == "budget" and c["item"] not in known]
+    waiting = [{**w, "position": i} for i, w in enumerate(cycle.get("waiting") or [], 1)]
+    slots = {"total": int(st["steering"].get("slots") or policy.values["slots"]), "units": rows,
+             "manual": manual_rows(slug), **_remote_status_rows(slug, titles)}
+    free = slots_doc(slug, policy, st, repo)["free"]
+    escalated = _escalated_today(slug, repo)
     running = ds.loop_alive(slug)
     return {"schema": SCHEMA, "repo": slug, "loop": {"running": running, "pid": ds.loop_pid(slug) if running else None},
-            "paused": st["steering"].get("paused"),
-            "slots": {"total": int(st["steering"].get("slots") or policy.values["slots"]), "units": rows,
-                      "manual": manual_rows(slug), **_remote_keys(slug, True)},
+            "paused": st["steering"].get("paused"), "slots": slots,
             "queue": [dict(q) for q in cycle.get("queue") or []], "held": held,
-            "escalated": _escalated_today(slug, repo), "tokens": tokens_doc(slug, policy, st), "last_cycle": cycle.get("at"),
-            "release_hold": release_hold.view(slug), "platform": dispatch_platform.state(repo), **budget_docs(g)}
+            "escalated": escalated, "tokens": tokens_doc(slug, policy, st), "last_cycle": cycle.get("at"),
+            "release_hold": release_hold.view(slug), "platform": dispatch_platform.state(repo), **budget_docs(g),
+            "starts": starts_doc(slug, policy, st, g),
+            "idle": dispatch_waiting.idle(free, slots["total"], st["steering"].get("paused"), g, waiting),
+            "waiting": waiting, "needs_you": _needs_you(slug, cycle, held), "today": _today(st, escalated)}
 
 
 def _hold_line(hold: dict) -> str:

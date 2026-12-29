@@ -151,7 +151,9 @@ def _hold(state: dict, policy: dp.Policy, usage: db.Usage, pace: dpace.Pace | No
     return None
 
 
-def gate(slug: str, policy: dp.Policy, state: dict, usage: db.Usage, *, now: dt.datetime | None = None) -> Gate:
+def gate(slug: str, policy: dp.Policy, state: dict, usage: db.Usage, *, now: dt.datetime | None = None,
+         with_needs: bool = True) -> Gate:
+    """`with_needs=False` leaves `needs` empty: building a need writes `budget_since`, which a read-only view must not do."""
     now = ds.now() if now is None else now
     plan_mode = dp.mode(policy) == "plan"
     pace = dpace.pace(policy, now) if plan_mode else None
@@ -165,7 +167,8 @@ def gate(slug: str, policy: dp.Policy, state: dict, usage: db.Usage, *, now: dt.
     out.new_reading = pace is not None and pace.new_reading
     if pace is not None:
         out.plan = dpace.doc(pace, policy)
-    out.needs = _needs(slug, policy, usage, pace is not None and pace.hold is not None and pace.hold[0] == "plan usage unknown")
+    if with_needs:
+        out.needs = _needs(slug, policy, usage, pace is not None and pace.hold is not None and pace.hold[0] == "plan usage unknown")
     if _limits(policy)[2] is not None:
         out.warnings.append(WARN_TOKENS.format(usd=usd(usage.usd)))
     return out
