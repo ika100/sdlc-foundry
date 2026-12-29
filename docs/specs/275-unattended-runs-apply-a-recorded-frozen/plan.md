@@ -52,6 +52,7 @@ tasks:
     covers: [AC-275.7]
     parallel_safe: true
     depends_on: [t3]
+    done: true
   - id: t8
     title: Test-approval prompt, register sources, spec 239 note, ADR-152 amendment, docs, version and changelog
     files: [plugins/component/references/build-test-approval.md, docs/rules/plugins/component/references/build-test-approval.yml, docs/rules/register.yml, docs/specs/239-unattended-runs-record-a-deferred/spec.md, docs/adr/152-deferred-test-approval-is-a-recorded-exception.md, docs/dispatch.md, docs/unattended-delivery.md, .claude-plugin/marketplace.json, plugins/component/.claude-plugin/plugin.json, docs/changelog.d/275-recorded-frozen-test-approval.added.md]
