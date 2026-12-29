@@ -439,7 +439,7 @@ def test_pr_open_ignores_the_no_spec_label_for_the_docs_rule_ac_289_5(pro_docs, 
 
 
 def test_pr_open_outside_the_platform_repo_ignores_docs_none_with_a_note_ac_289_5(pro_docs, capsys):  # AC-289.5
-    (pro_docs.repo / ".platform-settings.yml").write_text("shape: service-python\n")
+    (pro_docs.repo / ".platform-settings.yml").unlink()    # a component repo declares no shape
     code, out = open_cmd(pro_docs, capsys, "--docs-none", "internal")
     assert "note: --docs-none ignored, only the platform repo has the docs rule" in out
 
