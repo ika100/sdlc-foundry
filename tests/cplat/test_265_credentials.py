@@ -96,6 +96,16 @@ def test_a_variable_without_a_login_prints_no_note_ac_265_15(slot_world, monkeyp
     r, out = s.build(world, s.fix_claim_doc(world))
     assert r.rc == 0, r
     assert "GH_CONFIG_DIR is not used" not in r.err
+    # the other half of "no note": a login alone (no variable) builds and prints no note naming a variable
+    monkeypatch.delenv("GH_TOKEN")
+    folder = tmp_path / "slot-gh"
+    folder.mkdir()
+    (folder / "hosts.yml").write_text(hosts("old-token"))
+    monkeypatch.setenv("GH_CONFIG_DIR", str(folder))
+    s.install_slot(world, {"then": "done"})
+    r, out = s.build(world, s.fix_claim_doc(world))
+    assert r.rc == 0, r
+    assert "is set, so the gh login" not in r.err and "GH_CONFIG_DIR is not used" not in r.err
 
 
 # ---------------------------------------------------------------- AC-265.16
@@ -147,4 +157,5 @@ def test_a_missing_claude_credential_is_refused_whatever_stored_login_exists_ac_
     before = s.origin_refs(world)
     r, out = s.build(world, s.fix_claim_doc(world))
     assert r.rc == 1 and "missing credential: CLAUDE_CODE_OAUTH_TOKEN" in r.err, r
+    assert "missing credential: GH_TOKEN" not in r.err, r      # the login in GH_CONFIG_DIR is accepted: only the Claude credential is refused
     assert not out.exists() and s.origin_refs(world) == before and s.slot_calls(world) == []
