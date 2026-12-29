@@ -31,6 +31,7 @@ tasks:
     covers: [AC-275.1, AC-275.2, AC-275.3, AC-275.4, AC-275.8]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
   - id: t5
     title: cplat needs shows one escalation need per spec for frozen-test stops
     files: [scripts/cplat/needs.py, tests/cplat/test_needs_frozen.py]
