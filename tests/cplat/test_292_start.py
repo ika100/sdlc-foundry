@@ -73,7 +73,7 @@ def test_a_start_for_ship_names_the_ship_pr_command_ac_292_1(tmp_path, monkeypat
     World(tmp_path, monkeypatch, repo)
     rc, out, err = start(repo, capsys, "--ship")
     assert rc == 0, out + err
-    assert "cplat component ship pr" in out
+    assert "cplat component ship pr" in out  # interface: the command line that `start --ship` prints (design.md brief)
 
 
 @pytest.mark.parametrize("name", ["build.md", "ship.md"])
