@@ -126,6 +126,9 @@ def _dispatch_state(root: Path, mp) -> None:
         last_cycle={"at": "2026-11-10T11:59:00",
                     "queue": [{"item": "#4", "kind": "fix", "mode": "single", "roadmap": "now (item-4)"}],
                     "held": [{"item": "#5", "reason": "blocked", "detail": "#1 is open", "roadmap": "next (item-5)"}]}))
+    ds.update(SLUG, lambda st: st.update(watchdog={"slow": {"issue-1.1": {
+        "id": "slow:acme/shop-api:issue-1.1", "kind": "slow", "since": "2026-11-10T10:30:00Z",
+        "reason": "slow: issue-1.1 running 3.0 h in phase running (usual 1.0 h)"}}}))
     ds.pause(SLUG)
     mp.setattr(dispatch_view.run_slot, "holders", lambda slug: [types.SimpleNamespace(
         command="cplat headless", pid=999, since="2026-11-10T10:00:00", checkout="/work/manual", unit=None)])

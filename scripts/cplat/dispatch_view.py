@@ -218,6 +218,24 @@ def _escalated_today(slug: str, repo: Path | str | None = None) -> list[dict]:
     return out
 
 
+def _watchdog_rows(state: dict) -> list[dict]:
+    """Spec 271: the open watchdog notices (idle, slow, reminders) of the state's `watchdog` section."""
+    wd = state.get("watchdog") or {}
+    rows = []
+    need = (wd.get("idle") or {}).get("need")
+    if need:
+        waiting = (need.get("consequence") or {}).get("waiting") or []
+        rows.append({"kind": "idle", "item": str(waiting[0]) if waiting else "", "since": need.get("since"),
+                     "text": need.get("reason") or ""})
+    for unit, n in (wd.get("slow") or {}).items():
+        rows.append({"kind": "slow", "item": str(unit), "since": n.get("since"), "text": n.get("reason") or ""})
+    for rec in (wd.get("reminders") or {}).values():
+        if int(rec.get("count") or 0) >= 1:
+            rows.append({"kind": "reminder", "item": str(rec.get("item") or ""), "since": rec.get("first"),
+                         "text": f"reminder {rec['count']} of 3"})
+    return rows
+
+
 def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | None = None) -> dict:
     st = ds.load(slug)
     g = _gate(slug, policy, st, gate)
@@ -242,7 +260,7 @@ def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | N
                       "manual": manual_rows(slug), **_remote_keys(slug, True)},
             "queue": [dict(q) for q in cycle.get("queue") or []], "held": held,
             "escalated": _escalated_today(slug, repo), "tokens": tokens_doc(slug, policy, st), "last_cycle": cycle.get("at"),
-            "release_hold": release_hold.view(slug), "platform": dispatch_platform.state(repo), **budget_docs(g)}
+            "watchdog": _watchdog_rows(st), "release_hold": release_hold.view(slug), "platform": dispatch_platform.state(repo), **budget_docs(g)}
 
 
 def _hold_line(hold: dict) -> str:
@@ -375,6 +393,8 @@ def render_status(doc: dict) -> str:
     escalated = doc.get("escalated") or []
     lines.append(f"escalated today ({len(escalated)}):")
     lines += [f"  {e['unit']}  {e['item']}  {e['label']}  {_one_line(e['reason'])}" for e in escalated]
+    if doc.get("watchdog"):
+        lines.append("watchdog: " + ", ".join(f"{w['kind']} {w['item']}" for w in doc["watchdog"]))
     lines += _budget_lines(doc)
     t = doc["tokens"]
     lines.append(f"tokens today ({t['day']}): {_n(t['used'])} of {_n(t['limit']) if t['limit'] is not None else 'no limit set'}"
@@ -393,7 +413,7 @@ def _flat(values: dict) -> list[tuple[str, object]]:
     """The leaf keys of the policy in file order (`budget.per_unit` is one leaf)."""
     out: list[tuple[str, object]] = []
     for key, value in values.items():
-        if key in ("ready", "gates", "guard"):
+        if key in ("ready", "gates", "guard", "watchdog"):
             out += [(f"{key}.{k}", v) for k, v in value.items()]
         elif key == "budget":
             out += [(f"budget.{k}", value.get(k)) for k in ("mode", "usd_per_day", "usd_per_month", "tokens_per_day", "per_unit")]
