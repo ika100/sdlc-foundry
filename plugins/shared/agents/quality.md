@@ -1,6 +1,6 @@
 ---
 name: quality
-description: "Enforces code quality in a repo of any shape: runs its lint, format and type checks (devbox run quality). In Python repos also configures pyproject.toml and pre-commit hooks. Reports violations with file:line references. Does not fix application logic. Reads spec files only when the brief lacks a fact."
+description: "Runs the lint, format and type checks of a repo of any shape (devbox run quality) and reports violations with file:line. Does not fix application logic. Reads spec files only when the brief lacks a fact."
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: sonnet
 ---
