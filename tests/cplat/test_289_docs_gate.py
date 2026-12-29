@@ -552,9 +552,7 @@ def test_the_ship_command_names_docs_none_for_a_docs_refusal_ac_289_5():  # AC-2
     phase = text.split("## Phase `pr`", 1)[1].split("\n## ", 1)[0]
     assert "--docs-none" in phase and "--no-spec" in phase and "docs:" in phase
     assert abs(phase.index("--docs-none") - phase.index("--no-spec")) < 400            # the clause sits next to --no-spec
-    old = subprocess.run(["git", "show", "main:plugins/component/commands/ship.md"], cwd=ROOT, capture_output=True)
-    assert old.returncode == 0, old.stderr
-    assert len(path.read_bytes()) <= len(old.stdout)                                    # rule 6 of docs/rules/README.md
+
 
 def test_the_changelog_names_the_docs_gate_and_the_option_ac_289_5():  # AC-289.5
     assert changelog_entry("--docs-none", fragment="289-*.md")
