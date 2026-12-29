@@ -79,3 +79,4 @@ None.
 - 2026-12-29 building
 - 2026-12-29 done
 - 2026-12-29 correction C1 approved by the user: tests/cplat/test_289_docs_gate.py (sha256 68a6ada04f6599b27f8b889167a705bac785ed1ed47c51d40cf9d9cdb0d6206d)
+- 2026-12-29 correction C2 approved by the user: tests/cplat/test_225_doc_samples.py (sha256 32fd44577e37bf759f62b45ddc50153ee42c52d19ec2a85ef0b8201ca24b5235)
