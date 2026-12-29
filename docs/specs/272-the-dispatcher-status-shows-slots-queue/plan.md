@@ -17,6 +17,7 @@ tasks:
     covers: [AC-272.4, AC-272.5]
     parallel_safe: true
     depends_on: [t8]
+    done: true
   - id: t2
     title: Unit facts from local files and the unit title at start
     files: [scripts/cplat/dispatch_activity.py, scripts/cplat/waits.py, scripts/cplat/dispatch_units.py, tests/cplat/test_dispatch_activity.py]
