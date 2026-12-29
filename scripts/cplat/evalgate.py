@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Callable
 
 import model_ids
+import onesession_state
 from core import PlatformError
 
 PROMPT = re.compile(r"^plugins/[^/]+/(agents|commands|references|skills)/.+\.md$")
@@ -104,6 +105,7 @@ def verdict_runs(records: list[dict], *, head_tree: str, tree_of: Callable[[str]
 
     `need` (family -> new model ID, spec 281): the newest candidate must have run on every one of them, and the token
     baseline leaves out runs that carry one. The candidates leave the baseline only when `prompts_changed`."""
+    records = [r for r in records if not onesession_state.is_one_session_record(r)]     # spec 292: never a gate run or baseline
     fails = []
     passed: dict[str, str] = {}
     for w in workflows:
@@ -194,6 +196,7 @@ def _newest_id(recs: list[dict], family: str) -> str | None:
 
 def model_diff(records: list[dict], baseline_version: str) -> tuple[bool, list[ModelChange]]:
     """(were model IDs recorded for REF, the families whose newest ID differs from REF's). Pure (spec 281)."""
+    records = [r for r in records if not onesession_state.is_one_session_record(r)]
     of_ref = [r for r in records if str(r.get("platform_version")) == baseline_version]
     ref = [r for r in of_ref if r.get("kind") == "benchmark" and r.get("outcome") == "done"]
     if not any(model_ids.record_ids(r) for r in ref):

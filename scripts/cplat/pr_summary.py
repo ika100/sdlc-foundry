@@ -127,7 +127,27 @@ def _follow_ups(spec_dir: Path | None) -> list[str]:
     return out
 
 
-def _review(sp, spec_dir: Path | None, rec: dict | None, deviations: list[str]) -> str:
+def fault_line(spec_dir: Path | None) -> str:
+    """The first line under `## Fault check` of verification.md (spec 292), or "" without one."""
+    try:
+        text = (spec_dir / "verification.md").read_text() if spec_dir else ""
+    except OSError:
+        return ""
+    return next((ln.strip() for ln in runs_built._section(text, "Fault check") if ln.strip()), "")
+
+
+def _one_session(repo: Path, sp) -> int | None:
+    """The rounds used when the spec is built on the one-session path, else None."""
+    if sp is None:
+        return None
+    import onesession_state
+    return onesession_state.rounds(repo, sp.id) if onesession_state.is_one_session(repo, sp.id) else None
+
+
+def _review(sp, spec_dir: Path | None, rec: dict | None, deviations: list[str], used: int | None = None) -> str:
+    if used is not None:
+        prefix = f"one-session build, rounds {used} of 3; "
+        return prefix + _review(sp, spec_dir, rec, deviations)
     state = "not yet"
     try:
         m = _RESULT.search((spec_dir / "verification.md").read_text()) if spec_dir else None
@@ -164,11 +184,14 @@ def render(repo: Path, *, body: str, title: str, spec: str | None, base: str) ->
     if rec is not None and not runs_built._same_spec(rec.get("spec"), spec):
         rec = None
     deviations = runs_built.accepted_deviations(spec_dir) or []
+    used = _one_session(repo, sp)
+    fault = fault_line(spec_dir) if used is not None else ""
+    first = [fault] if fault.startswith(("fault check incomplete", "fault check skipped")) else []
     values = [
         ("Changed", _changed(repo, sp, title, files)),
         ("Why", _why(repo, sp, body)),
-        ("Review", _review(sp, spec_dir, rec, deviations)),
-        ("Risks and follow-ups", _more(deviations + _follow_ups(spec_dir)) or "none recorded"),
+        ("Review", _review(sp, spec_dir, rec, deviations, used)),
+        ("Risks and follow-ups", _more(first + deviations + _follow_ups(spec_dir)) or "none recorded"),
     ]
     lines = []
     for label, value in values:
