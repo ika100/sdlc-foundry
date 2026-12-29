@@ -13,6 +13,7 @@ import threading
 import time
 
 import pytest
+import waiting
 
 import quiet
 import quiet_limit
@@ -137,7 +138,7 @@ def quiet_world(tmp_path, monkeypatch, runs):
     bindir = tmp_path / "bin"
     bindir.mkdir()
     fake = bindir / "devbox"
-    fake.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$FAKE_DIR/args"\necho "1 passed"\nexit 0\n')
+    fake.write_text(waiting.with_prelude('#!/bin/sh\nprintf "%s\\n" "$@" > "$FAKE_DIR/args"\necho "1 passed"\nexit 0\n'))
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     work = tmp_path / "myrepo"
     work.mkdir()
@@ -173,7 +174,7 @@ def test_an_idle_host_gives_the_run_the_whole_budget_ac_270_12(runs, quiet_world
 @pytest.mark.parametrize("exit_code", [0, 1], ids=["passing", "failing"])
 def test_the_same_run_ends_the_same_idle_or_with_four_units_testing_ac_270_12(runs, quiet_world, capsys, exit_code):  # AC-270.12
     fake = quiet_world.parent / "bin" / "devbox"
-    fake.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "$FAKE_DIR/args"\necho "1 passed"\nexit {exit_code}\n')
+    fake.write_text(waiting.with_prelude(f'#!/bin/sh\nprintf "%s\\n" "$@" > "$FAKE_DIR/args"\necho "1 passed"\nexit {exit_code}\n'))
     assert quiet.main(["test-fast"]) == exit_code                     # idle host: the whole budget
     idle_args = (quiet_world / "args").read_text().split()
     idle_out = capsys.readouterr().out
@@ -183,7 +184,9 @@ def test_the_same_run_ends_the_same_idle_or_with_four_units_testing_ac_270_12(ru
     busy_args = (quiet_world / "args").read_text().split()
     busy_out = capsys.readouterr().out
     assert "TEST_FAST_WORKERS=12" in idle_args and "TEST_FAST_WORKERS=3" in busy_args          # only the share differs
-    assert [a for a in idle_args if not a.startswith("TEST_FAST_WORKERS=")] == [a for a in busy_args if not a.startswith("TEST_FAST_WORKERS=")]
+    # the share, and the two file names that hold the second the run began
+    differs = ("TEST_FAST_WORKERS=", "PYTEST_PROGRESS_FILE=", "PLATFORM_TEST_LIMITS_FILE=")
+    assert [a for a in idle_args if not a.startswith(differs)] == [a for a in busy_args if not a.startswith(differs)]
     assert ("1 passed" in idle_out) == ("1 passed" in busy_out)
     assert "waiting for a share" not in busy_out                      # the budget covered all four: no wait
 

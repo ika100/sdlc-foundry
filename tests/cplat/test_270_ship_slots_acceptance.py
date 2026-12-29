@@ -11,6 +11,7 @@ import stat
 import sys
 
 import pytest
+import waiting
 
 from dispatch_world import git, world  # noqa: F401  (fixture)
 
@@ -168,8 +169,9 @@ def test_a_spec_without_a_plan_is_not_held_for_overlap_ac_270_4(world):  # AC-27
     world.policy(sources=["specs"], slots=3, ship_slots=2)
     specs(world, (7, ["src/a.py"]), (8, None))
     world.behave(mode="wait")
+    before = cand(world.plan(), 8)
+    assert before.get("reason") != "overlaps"
     assert world.run("start", "--once").rc == 0
-    assert cand(world.plan(), 8).get("reason") != "overlaps"
     assert started(world)[0] == "spec-007.1" and len(started(world)) == 2     # it starts (its plan is written and checked then)
 
 
@@ -384,7 +386,7 @@ exec "%s" "$@"
 
 def test_two_units_at_once_run_apart_and_both_ship_ac_270_3(world, monkeypatch):  # AC-270.3
     wrapper = world.bin / "env-headless"
-    wrapper.write_text(TMP_WRAPPER % (world.bin / "fake-headless"))
+    wrapper.write_text(waiting.with_prelude(TMP_WRAPPER % (world.bin / "fake-headless")))
     wrapper.chmod(wrapper.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("CPLAT_DISPATCH_HEADLESS", str(wrapper))
     world.policy(sources=["specs"], slots=3, ship_slots=2)
