@@ -20,8 +20,10 @@ See [the domain model](DOMAIN-MODEL.md) and [ADR-060](adr/060-a-cluster-repo-own
 ## Install a system
 
 1. Run `/cluster:add <owner>/<system-gitops-repo>` in the cluster repo (`--name` when the repo holds several systems). It adds the system to `cluster.yaml`, renders `rendered/systems/<system>.yaml` and opens a pull request.
-2. The system repo installs no operators: from 6.0 the cluster repo is their only owner ([ADR-162](adr/162-cluster-repo-owns-operators.md)), and `system.yaml` has no `operators` key.
+2. The system repo installs no operators: from 6.0 the cluster repo is their only owner, External Secrets, Kyverno and LGTM included ([ADR-162](adr/162-cluster-repo-owns-operators.md), [upgrades](UPGRADES.md)).
 3. Merge the cluster PR. Argo CD syncs the system's `bootstrap/`. The CI check of the cluster repo names any operator the system still needs and any platform release mismatch.
+
+A later change, such as a first backup, can need a new operator. The command then opens or extends a cluster repo pull request and names it. Merge that first, then run `cplat cluster wait` there.
 
 To take a system away, run `/cluster:remove <system>`. Merging deletes nothing: the namespaces `<system>-dev`, `<system>-staging` and `<system>-prod`, the application `<system>-root` and everything it created, and all data stay until a human deletes them.
 
@@ -32,8 +34,6 @@ An operator exists once per cluster, so its version moves once: a system's `/pla
 A cluster repo can install LGTM, the dev observability stack. List `lgtm` in `operators`, or in the exception file of one cluster (`clusters/<name>/cluster.yaml`). An LGTM you run yourself is declared external with `- lgtm: {external: "<x.y.z>"}` (quote the version; it is compared with the pinned image tag). A registered system needs LGTM on the cluster of every environment with `observability: {ui: lgtm}`, and `devbox run check` fails when that cluster neither lists nor declares it.
 
 Warning: anyone who reaches the cluster's Gateway with the Host header `grafana.localhost` reaches Grafana, which takes logins without real credentials. On a shared or public cluster, declare LGTM external instead of listing it.
-
-From 6.0 every operator, including External Secrets, Kyverno and LGTM, comes from the cluster repo; a system repo renders none. See [UPGRADES.md](UPGRADES.md).
 
 ## Operators and secret stores provided outside the repo
 

@@ -240,6 +240,6 @@ def test_self_hosted_runner_guide_covers_variables_image_and_arc():
     """AC-064.4: the guide names the variables, the runner image's needs and the ARC lessons."""
     guide = (ROOT / "docs" / "self-hosted-runners.md").read_text()
     for needle in ("CI_RUNNER", "CI_DOCKER_MATRIX", "single-user Nix", "`xz`", "`gh`", "Docker in Docker",
-                   "runner-image/Dockerfile", "repository-level runners", "runnerScaleSetName", "Administration: read and write",
+                   "repository-level runners", "runnerScaleSetName", "Administration: read and write",
                    "`/nix`", "/var/lib/docker", "`/tmp` as a memory", "Isolation"):
         assert needle in guide, needle

@@ -1,101 +1,90 @@
 ---
 spec_id: 206-headless-deny-rules-are-checked-before-a
 shape: platform
-spec_hash: e2f1e4160810
-summary: An unattended run checks its refused rules against a fixed must-allow and must-refuse sample before the first session; gh api merge rules narrowed
+spec_hash: aa971a5215c4
+summary: Unattended runs refuse raw kubectl and helm writes; the deny-rules samples gain cluster reads and writes; earlier refused rules stay an unchanged prefix
 tasks:
   - id: t1
-    title: Add denyrules module (deny matcher, samples, check, correction) and narrow the gh api merge rule
-    files: [scripts/cplat/denyrules.py, scripts/cplat/preflight.py, tests/cplat/test_184_allowlist.py]
-    covers: [AC-206.3, AC-206.4, AC-206.5, AC-206.6, AC-206.7]
+    title: Append the kubectl and helm write rules and extend both samples
+    files: [scripts/cplat/denyrules.py, tests/cplat/test_184_allowlist.py, docs/specs/184-parallel-ships-do-not-stop-each-other/spec.md]
+    covers: [AC-206.8, AC-206.9, AC-206.10, AC-206.1, AC-206.2, AC-206.3, AC-206.4, AC-206.5, AC-206.6, AC-206.7]
     parallel_safe: true
     depends_on: []
     done: true
   - id: t2
-    title: Run the deny-rules check first in the preflight of headless
-    files: [scripts/cplat/preflight.py, scripts/cplat/headless.py]
-    covers: [AC-206.1, AC-206.2, AC-206.4, AC-206.5]
-    parallel_safe: false
-    depends_on: [t1]
-    done: true
-  - id: t3
-    title: Document the deny-rules preflight and add the changelog fragment
-    files: [docs/unattended-delivery.md, docs/changelog.d/206-deny-rules-checked-before-a-run.fixed.md]
-    covers: [AC-206.4]
+    title: Document the refused cluster writes and add the changelog fragment
+    files: [docs/run-gates.md, docs/changelog.d/1769-unattended-runs-refuse-raw-cluster-writes.changed.md]
+    covers: [AC-206.8, AC-206.9]
     parallel_safe: true
     depends_on: []
     done: true
 ---
 
-# Plan — 206 Headless deny rules are checked before a session starts
+# Plan — 206 Headless deny rules are checked before a session starts (amendment: raw cluster writes)
 
-Contract and the exact algorithms are in [design.md](design.md). No prompt, plugin or template changes, so the plan has
-no plugin version bump and no rules-register entry.
+This plan covers the amendment of 2026-12-28 (AC-206.8 to AC-206.10, A8 to A11). AC-206.1 to AC-206.7 are already built
+([plan.v1.md](plan.v1.md)). t1 also lists them, because it extends the samples of AC-206.1 and AC-206.2, the check of
+AC-206.4, AC-206.5 and AC-206.7 now runs on those larger samples, and the matcher of AC-206.3 and the `gh api` rules of
+AC-206.6 must stay green with the longer list. Their code does not change.
 
-## t1 — Add denyrules module (deny matcher, samples, check, correction) and narrow the gh api merge rule
+The contract (rule forms, order, exact sample texts) is in [design.md](design.md): "Amendment" and Contract. The
+amendment changes no prompt, plugin or template, so it needs no plugin version bump and no rules-register entry. The
+testers update the acceptance file `tests/cplat/test_206_deny_rules.py` (design.md, "Acceptance tests"). It is in no task.
 
-**Files:** scripts/cplat/denyrules.py, scripts/cplat/preflight.py, tests/cplat/test_184_allowlist.py
-**Covers:** AC-206.3, AC-206.4, AC-206.5, AC-206.6, AC-206.7
-**Goal:** a pure, offline module that can tell whether a list of refused rules over-matches or under-matches the run's
-commands for a default branch and the run branches, and that says how to fix it. The generated list stops refusing reads
-of `mergeable` and `mergeStateStatus`.
+## t1 — Append the kubectl and helm write rules and extend both samples
 
-**Implementation notes:**
-- Move `refused_rules` from `preflight.py` to `denyrules.py`. Replace `Bash(gh api *merge*)` in place with
-  `Bash(gh api */pulls/*/merge*)`, `Bash(gh api */merges*)`, `Bash(gh api *mutation*merge*)`. In `preflight.py`, add
-  `from denyrules import refused_rules` so that `preflight.refused_rules is denyrules.refused_rules`. `_self_check` keeps
-  working unchanged.
-- `must_allow(default, branch)` and `must_refuse(default, branch)`: the sample texts of AC-206.1 and AC-206.2, in spec order.
-- `refuses(rule, command)`: the glob of the design (`:*` prefix, `*` matching any text, trailing ` *` matching the bare
-  command). Split compound commands outside quotes, strip leading assignments and the wrappers `timeout`, `time`, `nice`,
-  `nohup` and `stdbuf` with their options. Use a small scanner that keeps character offsets, so the stripped text is the
-  original substring. Do not use `shlex.join`.
-- `problem(rules, default, branches)` and `correction(rule, rules, default, branches)`, exactly as the design specifies
-  them: check order, line texts and candidate-edit order.
-- `denyrules.py` imports no cplat module except stdlib, so that `preflight` can import it without a cycle.
-- `tests/cplat/test_184_allowlist.py`: in `REFUSED_BEFORE`, replace `"Bash(gh api *merge*)"` with the three new rules,
-  with a comment that spec 206 (AC-206.6) changed the list on purpose. That test compares the list exactly, so it must
-  change with the rule.
-- Leave `preflight.matches` unchanged (design, Decisions).
-
-**Done when:** the acceptance tests for AC-206.3, AC-206.6 and AC-206.7, and the unit-level parts of AC-206.4 and
-AC-206.5 (detail lines from `problem`), pass for `main`, `master`, `trunk` and `develop` with component and system
-branches. `test_184_allowlist.py`, `test_preflight_131.py`, `test_179_allowlist.py`, `test_156_system_benchmark.py` and
-`test_186_plan_merge.py` stay green.
-
-## t2 — Run the deny-rules check first in the preflight of headless
-
-**Files:** scripts/cplat/preflight.py, scripts/cplat/headless.py
-**Covers:** AC-206.1, AC-206.2, AC-206.4, AC-206.5
-**Goal:** an unattended `/component:build`, `/component:ship` or `/system:ship` whose refused rules fail the check stops
-before any session with `preflight failed: deny-rules: …` and exit 1.
+**Files:** scripts/cplat/denyrules.py, tests/cplat/test_184_allowlist.py, docs/specs/184-parallel-ships-do-not-stop-each-other/spec.md
+**Covers:** AC-206.8, AC-206.9, AC-206.10 (new); AC-206.1 to AC-206.7 (samples extended, rest kept green)
+**Goal:** every session of an unattended run gets refused rules that block the raw `kubectl` and `helm` writes of
+AC-206.8 (plain, with flags before the verb, in a pipe) and leave the cluster reads and platform commands of AC-206.9
+open. The startup check proves both on every run, and the list from before the amendment stays an unchanged prefix.
 
 **Implementation notes:**
-- `preflight.check(repo, command, specs, targets=None, deny=None)`: compute
-  `default = default_branch(repo)` and `branches = ["feature/x" if b == "feature/*" else b for b in branches_of(command, specs)]`,
-  with `deny` defaulting to `refused_rules(default)`. When `denyrules.problem(deny, default, branches)` returns a detail,
-  return `Failure("deny-rules", detail)` before `_no_allowlist`.
-- `headless._main`: pass `deny=deny` to `preflight.check`. The existing failure path already prints the line, records
-  reason `preflight failed: deny-rules`, starts no session and exits 1. `stop_of` needs no change.
-- Headless module docstring: the preflight also checks the refused rules against the run's commands (one clause).
-- `check_repo` stays unchanged.
+- `denyrules.py`: add the module constants `KUBECTL_WRITES` and `HELM_WRITES` and the function `cluster_rules()`, exactly
+  as in the design (two rules per verb: `Bash(<tool> <verb> *)` then `Bash(<tool> -* <verb> *)`; kubectl verbs first,
+  then helm). Return `[...existing list...] + cluster_rules()` from `refused_rules`. Do not reorder or touch any earlier
+  rule. A comment names spec 206 / #1769 as the source.
+- `must_allow` and `must_refuse`: append the commands of the design's lists at the end, in exactly that text and order.
+  Leave every existing entry alone.
+- Leave the matcher, `problem` and `correction` unchanged. The plain rule refuses the `kustomize … | kubectl apply -f -`
+  pipe through the existing compound split.
+- `tests/cplat/test_184_allowlist.py`: this test compares the whole list (`== REFUSED_BEFORE`), so it must change in this
+  task. Add a hand-written `CLUSTER` list built from literal verb tuples in the test. Do not import `KUBECTL_WRITES`,
+  so that a change to the generator cannot hide a fault. Compare `refused_rules("main") == REFUSED_BEFORE + CLUSTER`.
+  Add a comment: "AC-206.8 (spec 206) appends the kubectl and helm write rules; AC-184.4's 'stay as before' is about
+  spec 184's own change."
+- `docs/specs/184-parallel-ships-do-not-stop-each-other/spec.md`, `## Changelog`: append
+  `- 2026-12-29 AC-206.8 (spec 206) appends the kubectl and helm write rules to the refused rules; "stay as before" in AC-184.4 is about spec 184's own change`.
+  Change nothing else in that spec.
+- `preflight._self_check` runs at import and must stay green. No run-allowlist sample starts with `kubectl` or `helm`,
+  so it should pass, but confirm it.
 
-**Done when:** the acceptance tests for AC-206.1, AC-206.2, AC-206.4 and AC-206.5 pass through `cplat headless`, using
-the fake world of `test_headless_131.py` (no session is started and the fake claude is never called). The existing
-`test_headless_131.py`, `test_171_preflight.py` and `test_preflight_131.py` stay green.
+**Done when:** the acceptance tests for AC-206.8, AC-206.9 and AC-206.10 in `test_206_deny_rules.py` pass, and so do
+the existing AC-206.1 to AC-206.7 tests. `problem(refused_rules(d), d, [component branch, "feature/x"])` is None for
+`main`, `master`, `trunk` and `develop`. These stay green under `devbox run test-fast`: `test_184_allowlist.py`,
+`test_preflight_131.py`, `test_179_allowlist.py`, `test_156_system_benchmark.py`, `test_186_plan_merge.py`,
+`test_1494_unit_git_mv.py`, `test_1531_unit_read_shapes.py`, `test_241_codescan_read.py`, `test_207_*.py`,
+`test_headless_131.py` and `test_285_*.py`.
 
-## t3 — Document the deny-rules preflight and add the changelog fragment
+## t2 — Document the refused cluster writes and add the changelog fragment
 
-**Files:** docs/unattended-delivery.md, docs/changelog.d/206-deny-rules-checked-before-a-run.fixed.md
-**Covers:** AC-206.4
-**Goal:** users learn about the new preflight category and what to do about it.
+**Files:** docs/run-gates.md, docs/changelog.d/1769-unattended-runs-refuse-raw-cluster-writes.changed.md
+**Covers:** AC-206.8, AC-206.9
+**Goal:** users learn that an unattended session cannot change a cluster with raw `kubectl` or `helm`, and how a run
+changes one instead.
 
 **Implementation notes:**
-- `docs/unattended-delivery.md`, after the preflight paragraph of "Unit sessions and the run allowlist": the run first
-  checks its refused rules against the commands it needs and the commands it must never run. A failure prints
-  `preflight failed: deny-rules: …` with the corrected rule (`use: …`) or the missing rule (`add: …`). A `gh api` read of a
-  pull request's `mergeable` or `mergeStateStatus` is no longer refused. Do not use spec numbers in the guide.
-- Fragment in the style of the existing fragments (for example `209-…fixed.md`): a bold one-sentence summary ending in
-  `(spec 206).`, then the W46 stalls (a refused rule that matched a read-only `gh api` query) and what happens now.
+- `docs/run-gates.md`, in the deny-rules paragraph after "…a push to the default branch, a force push, a merge.": the
+  refused rules also block raw cluster writes in every unattended session. List them: `kubectl apply`, `delete`,
+  `patch`, `exec`, `rollout restart` and the other write verbs, and `helm install`, `upgrade`, `uninstall`, `delete`,
+  `rollback`. They are refused written plainly, with flags before the verb, in a pipe, and with `--dry-run`. Reads stay
+  open: `get`, `describe`, `logs`, `top`, `config`, `rollout status`, `wait`, `auth can-i`, `port-forward`, `helm list`,
+  `helm template`. A run changes a cluster through `cplat` or a `devbox` script. The rules hold for every cluster,
+  the local one included. Use no spec numbers in the guide.
+- Fragment in the style of `285-secret-read-blocks-publishing.added.md`: a bold one-sentence summary ending in `(#1769).`,
+  then three points. Unattended sessions now refuse raw `kubectl` and `helm` writes (name the verbs briefly). Reads and
+  the `cplat` and `devbox` cluster commands still run. The startup check of the refused rules covers them. The section
+  is `changed`, so the fragment needs no `Caused by:` line.
 
-**Done when:** `devbox run quality` (link check, `check-docs.py`, `release-check.py rows`) passes.
+**Done when:** `devbox run ci` passes the docs checks: the link check, `check-docs.py`, and `release-check.py rows` for
+the fragment.

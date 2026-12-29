@@ -39,7 +39,7 @@ export default defineConfig({
           codeForeground: 'var(--code-fg)',
         },
       },
-      // pages written for the site link to their source; pages copied from docs/ set editUrl: false
+      // pages written for the site link to their source here; sync-docs.mjs sets editUrl on pages copied from docs/
       editLink: { baseUrl: 'https://github.com/ika100/sdlc-foundry/edit/main/site/' },
       // the header links the sibling site (Castline, which runs sdlc-foundry on a server) at top level
       components: { Footer: './src/components/Footer.astro', SocialIcons: './src/components/SocialIcons.astro' },
@@ -154,6 +154,8 @@ export default defineConfig({
                 { label: 'Backup and restore', slug: 'guides/backup-and-restore' },
                 { label: 'Shared clusters', slug: 'guides/clusters' },
                 { autogenerate: { directory: 'guides/clusters' } },
+                { label: 'External components', slug: 'guides/external-components' },
+                { label: 'Self-hosted CI runners', slug: 'guides/self-hosted-runners' },
               ],
             },
             {
@@ -163,6 +165,7 @@ export default defineConfig({
                 { label: 'How a run lands', slug: 'guides/run-gates' },
                 { label: 'Merging on its own', slug: 'guides/auto-merge' },
                 { label: 'The dispatcher', slug: 'guides/dispatch' },
+                { label: 'Remote slots', slug: 'guides/dispatch-remote' },
               ],
             },
             {

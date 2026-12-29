@@ -205,6 +205,21 @@ def isolated_state_home(monkeypatch, tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
+def gh_state_in_temp(monkeypatch, tmp_path_factory):
+    """#1751: `gh` keeps its state (`gh/device-id`, config, cache) below XDG_STATE_HOME, GH_CONFIG_DIR and, when those are unset,
+    below $HOME. With HOME empty or relative that is `.local/state/gh/` in the current directory, which is the checkout: CI
+    found `.local/state/gh/device-id` there. A test never starts `gh` against a path it does not own: the homes are absolute
+    temporary folders, and HOME is one too when it is unset, empty or relative."""
+    root = tmp_path_factory.mktemp("gh-state")
+    monkeypatch.setenv("GH_CONFIG_DIR", str(root / "gh-config"))
+    for name, sub in (("XDG_CONFIG_HOME", "config"), ("XDG_CACHE_HOME", "cache")):
+        if not os.path.isabs(os.environ.get(name, "")):
+            monkeypatch.setenv(name, str(root / sub))
+    if not os.path.isabs(os.environ.get("HOME", "")):
+        monkeypatch.setenv("HOME", str(root / "home"))
+
+
+@pytest.fixture(autouse=True)
 def no_real_auto_issues(monkeypatch):
     """Spec 088: automatic issue filing never reaches GitHub in tests. Tests that need GitHub behaviour install their own
     tracker; the switches that move or stop filing are unset, whatever the developer's shell exports."""

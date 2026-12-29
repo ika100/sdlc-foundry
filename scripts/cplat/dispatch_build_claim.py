@@ -129,6 +129,9 @@ def _env(doc: dict, clone: Path, workdir: Path) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if k not in DROP_ENV and not k.startswith("CPLAT_SHIP_ANSWER")}
     env.update({"CPLAT_RUNS_DIR": str(workdir / "runs"), "CPLAT_RUN_PARENT": doc["run_id"], "CPLAT_DISPATCH_UNIT": doc["unit"],
                 "CPLAT_DISPATCH_RESULT": str(ds.result_path(clone)), "CPLAT_NO_MERGE": "1", "CPLAT_USAGE_LIMIT_END": "1"})
+    env.pop("CPLAT_ANSWER_COMMITS", None)      # spec 275: only the claim's own commits, never an inherited list
+    if doc.get("answer_commits"):
+        env["CPLAT_ANSWER_COMMITS"] = ",".join(str(c) for c in doc["answer_commits"])
     if doc.get("answer"):
         env.update({"CPLAT_SHIP_ANSWER": str(doc["answer"]), "CPLAT_SHIP_ANSWER_FROM": dispatch_units.ANSWER_FROM})
     return env

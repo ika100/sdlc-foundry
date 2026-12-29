@@ -14,7 +14,7 @@ Two layers:
 
 Runs are lean by default:
 
-- A headless session starts its coordinator on Sonnet. `--model` or `coordinator_model` in `.platform-settings.yml` or `~/.config/sdlc-foundry/settings.yml` changes it. The architect and reviewer keep their own model.
+- A headless session starts its coordinator on Sonnet. `--model` or `coordinator_model` in `.platform-settings.yml` or `~/.config/sdlc-foundry/settings.yml` changes it; a full model ID such as `claude-sonnet-4-5` pins it, and any other value is refused. The subagents follow their alias, which Claude Code resolves: pin them with `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL` and `ANTHROPIC_DEFAULT_HAIKU_MODEL`. The architect and reviewer keep their own model.
 - `cplat pr open` commits, pushes and opens the pull request in one step.
 - `cplat quiet <script>` prints one line for a passing check. A failing check gets a compact summary, not a raw log tail.
 - Agents get a brief with their criteria and task instead of rereading the whole [spec](/sdlc-foundry/reference/glossary/#spec).
@@ -30,4 +30,4 @@ Runs are also bounded:
 
 Details: [Unattended delivery](/sdlc-foundry/guides/unattended-delivery/).
 
-Rules every agent follows: use `devbox run <recipe>` and never call tools directly; ask before pushes, pull requests, repository creation and anything that touches a [cluster](/sdlc-foundry/reference/glossary/#cluster); stop and offer `/issue:report` when a platform template or script misbehaves. The full model, including phases and context hand-offs, is in [the agent model](/sdlc-foundry/guides/agents/).
+Every agent uses `devbox run <recipe>` and never calls tools directly. It pushes only feature branches, never to `main`. It asks before anything your command or an approved spec does not cover, above all what touches a [cluster](/sdlc-foundry/reference/glossary/#cluster). It stops and offers `/issue:report` when a platform template or script misbehaves. The full model, including phases and context hand-offs, is in [the agent model](/sdlc-foundry/guides/agents/).

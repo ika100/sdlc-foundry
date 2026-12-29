@@ -30,6 +30,17 @@
             "statusMessage": "Checking the run's budget (spec 102)"
           }
         ]
+      },
+      {
+        "matcher": "Read|Grep|Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch|WebSearch|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec \"${CLAUDE_PLUGIN_ROOT}/bin/cplat\" taint hook",
+            "timeout": 10,
+            "statusMessage": "Checking for secret reads and publishing (spec 285)"
+          }
+        ]
       }
     ],
     "Stop": [

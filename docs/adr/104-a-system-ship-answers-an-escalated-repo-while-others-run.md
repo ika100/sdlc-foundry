@@ -4,7 +4,10 @@
 
 ## Context
 
-<!-- why a decision is needed: the forces and constraints -->
+In a recorded journey the API repo escalated on a decision while the web repo was still building. The coordinator learned of
+it only when web finished, about 10 minutes later, because `cplat system ship next --wait` returned nothing for an
+escalated repo while another one ran. The question had a suggested answer all along.
+The full design is in the [spec](../specs/186-the-journey-waits-less/design.md).
 
 ## Decision
 
@@ -12,4 +15,9 @@ next returns answer for an escalated repo while others run; the coordinator resu
 
 ## Consequences
 
-<!-- what becomes easier or harder, what a later change must keep -->
+- Easier: a question no longer waits for the other repos, and their sessions run on untouched while it is answered.
+- Harder: `next` has one more action (`answer`), and every coordinator must handle it before `wait` and `start`.
+- A later change must keep the limit on what the coordinator settles alone: only cause `decision`, and only when every question
+  has a suggested answer. Every other escalation is held for the person, and `escalate` still means that nothing runs and
+  nothing can start.
+- In an attended run the coordinator asks at once instead of holding (#986).

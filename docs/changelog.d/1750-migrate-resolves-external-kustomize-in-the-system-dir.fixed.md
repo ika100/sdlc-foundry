@@ -1,0 +1,2 @@
+**`update --migrate` finds an external kustomize package under `applications/<system>/` (#1750).** The migration checked the system with its `system.yaml` copied alone into a temporary directory, so a component with `external.kustomize: external/<name>/{env}` failed with "`external/<name>/dev/kustomization.yaml` does not exist" although `render` found the file. The check now sees the other entries of `applications/<system>/` too, and the dry run goes on to the migration preview.
+Caused by: unknown

@@ -69,7 +69,7 @@ def _rel(root: Path, sp) -> str:
 
 
 def done_commit(root: Path, sp) -> str:
-    """The newest commit whose spec.md ends its Changelog with the current file's last `done` bullet."""
+    """The newest commit whose spec.md ends its Changelog with the current file's last `done` bullet (answers to stops may follow it, an amendment may not)."""
     rel, done = _rel(root, sp), _last_done(sp)
     log = core.run(["git", "log", "--format=%H", "HEAD", "--", rel], cwd=root, check=False)
     for sha in log.stdout.split() if log.returncode == 0 else []:
@@ -77,8 +77,9 @@ def done_commit(root: Path, sp) -> str:
         if shown.returncode != 0:
             continue
         bullets = _bullets(shown.stdout)
-        if bullets and bullets[-1] == done:
-            return sha
+        dones = [i for i, b in enumerate(bullets) if DONE.match(b)]
+        if dones and bullets[dones[-1]] == done and not any(AMENDED.match(b) for b in bullets[dones[-1] + 1:]):
+            return sha  # answers to stops may follow `done`; an `amended` bullet after it ends the baseline
     raise PlatformError(f'no commit of {rel} ends its Changelog with "{done}"; fetch the full history (git fetch --unshallow)')
 
 

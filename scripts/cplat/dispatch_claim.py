@@ -15,6 +15,7 @@ import json
 import secrets
 from pathlib import Path
 
+import answer_records
 import claim
 import claim_docs
 import core
@@ -140,7 +141,9 @@ def _hand_out(repo: Path, slug: str, cand, mode: str, slot: int, policy, *, bran
               "admission_value": verdict.value, "approve": "self" if cand.kind == "ship" and cand.status == "draft" else None,
               "task": task, "budget": _budget(policy),
               "loop_guard": {"calls": guard["loop_calls"], "minutes": guard["loop_minutes"]}, "issue": issue,
-              "resume": head is not None, "resume_commit": resume_commit, "answer": du.stop_answer(prev) if prev and prev.get("status") == "escalated" else None,
+              "resume": head is not None, "resume_commit": resume_commit,
+              "answer_commits": answer_records.commits(slug, cand.spec_id) if cand.spec_id else [],
+              "answer": du.stop_answer(prev) if prev and prev.get("status") == "escalated" else None,
               "status": dispatch_claims.BUILDING}
     dispatch_claims.update(slug, claim_id, lambda r: r.update(record))
     made.append(record)

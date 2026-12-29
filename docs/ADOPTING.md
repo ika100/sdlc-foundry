@@ -97,6 +97,8 @@ If you also want skeleton updates (CI workflow, devbox recipes, Dockerfile, CLAU
 
 2. Commit that file, then run `/platform:update`. It works on a review branch, re-applies the template, and **overwrites skeleton files** (CI workflow, Dockerfile, k8s base except `deployment.yaml`, `CLAUDE.md`, `.claude/settings.json`, lint config). It never touches project-owned files: `README.md`, `src/`, `app/`, `cmd/`, `internal/`, `tests/`, `docs/`, and `pyproject.toml`, `pom.xml`, `go.mod` or `package.json`. The report says when the template's README changed and how to see it. `devbox.json` is **merged**: the template's recipes, packages and env vars win, and the ones only your repo has are kept. The report lists what was kept, and for every template recipe it replaced, your old line.
 
+   One exception: in a [system repo](GLOSSARY.md#system-repo), `cplat` rewrites the overview block of `README.md`, which stands between two HTML comment markers.
+
 3. Review the diff. Skeleton files stay platform-owned, so put additions where an update cannot reach them ([ADR-031](adr/031-repo-owned-companions-for-skeleton-files.md)):
 
    - extra gates in the `ci-extra` recipe (`devbox run ci` and the `ci-extra` CI check run it);

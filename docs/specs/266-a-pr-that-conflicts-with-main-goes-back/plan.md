@@ -1,7 +1,7 @@
 ---
 spec_id: 266-a-pr-that-conflicts-with-main-goes-back
 shape: platform
-spec_hash: d528ef25fa2b
+spec_hash: 812fb7bec493
 summary: Amendment (#1662) on the shipped land re-plan. The ship's land settles the spec's own spec.md and plan.md; the re-plan takes the gate samples manifest from main and restamps it after the reopened tasks; a path no task lists goes to the architect, who adds it to exactly one task
 tasks:
   - id: t1

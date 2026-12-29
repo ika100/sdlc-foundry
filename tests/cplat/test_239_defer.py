@@ -443,6 +443,18 @@ def test_a_refusal_names_the_command_the_file_and_the_approve_fix_1566(world):
     assert f"command: cplat spec test-diff --defer {FILE}" in out and f"--approve {FILE}" in out and "cause decision" in out
 
 
+def test_a_refusal_never_removes_committed_content_beyond_the_last_accepted_1759(world):
+    world.unattended()
+    world.write(KEPT)
+    git(world.root, "add", FILE)
+    git(world.root, "commit", "-q", "-m", "test: tighten")
+    world.write(CHANGED_VALUE)                       # an uncommitted edit on top of the committed one
+    rc, out, _ = world.defer(FILE)
+    assert rc == 1 and f"{FILE}: put back to its last committed content" in out
+    assert (world.root / FILE).read_text() == KEPT   # the committed lines stay
+    assert git(world.root, "status", "--porcelain", "--", FILE) == ""
+
+
 def test_a_refused_committed_change_is_not_put_back_as_a_staged_revert_1566(world):
     world.unattended()
     world.write(CHANGED_VALUE)

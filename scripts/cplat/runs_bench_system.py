@@ -310,7 +310,7 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog=f"cplat platform runs benchmark {WORKFLOW}", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--reset-first", action="store_true", help="put every sample repo back to its pinned revision before starting")
-    ap.add_argument("--model", help="coordinator model (sonnet, opus, haiku); else the settings files")
+    ap.add_argument("--model", help="coordinator model (sonnet, opus, haiku or a full model ID claude-<…>); else the settings files")
     ap.add_argument("--plugins", metavar="DIR", help="run with the plugins in DIR (this worktree's plugins/) instead of the installed ones")
     ap.add_argument("--dir", default=os.environ.get("CPLAT_BENCH_SYSTEM_DIR"),
                     help="the folder that holds the four sample clones, each trusted in Claude Code "

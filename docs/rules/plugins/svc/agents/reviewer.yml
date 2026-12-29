@@ -21,3 +21,11 @@ rules:
     text: "Run one plain command per call from the repo, never `-C`, `;`, `&&` or variables, since unattended runs refuse them."
     class: experience
     source: "#1194"
+  - id: R6
+    text: "Write only the `## Docs` section of `verification.md`, so that no verdict changes."
+    class: practice
+    source: spec 261
+  - id: R7
+    text: "A criterion the docs blocks do not name is a deviation, never `not met`, because the docs are no criterion."
+    class: practice
+    source: spec 261

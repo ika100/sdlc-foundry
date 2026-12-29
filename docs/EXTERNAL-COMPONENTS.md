@@ -1,9 +1,12 @@
 # External components per environment
 
-An external component ([ADR-029](adr/029-external-services.md)) is a kustomize package or a Helm chart that you write by hand and register in `system.yaml`. This guide covers what changes when a system's environments run on different clusters or share one: the namespace per environment, the chart's CRDs, a shared namespace, and moving a running environment.
+An external [component](GLOSSARY.md#component) ([ADR-029](adr/029-external-services.md)) is a kustomize package or a Helm chart that you write by hand and register in `system.yaml`. This guide is for owners of a [system](GLOSSARY.md#system) whose [environments](GLOSSARY.md#environment) run on different [clusters](GLOSSARY.md#cluster) or share one.
+
+It covers the namespace per environment, the chart's CRDs, a shared namespace, and moving a running environment.
 
 ## The keys
 
+<!-- sample: illustration -->
 ```yaml
 environments:
   dev: {cluster: local}
@@ -25,7 +28,7 @@ components:
 
 - `external.envNamespace` maps an environment to its namespace. An environment missing from it uses `external.namespace`, and without that `<system>-<env>`. Above, dev deploys into `ai-ops-dev`, staging into `ai-ops-staging` and prod keeps `ai-ops`, where its release and data live.
 - `external.helm.skipCrds` is `true` (skip the chart's `crds/` folder in every environment), or a map of environments to `true`/`false`. Only the `crds/` folder is skipped; CRDs in `templates/` stay. A kustomize component has no `skipCrds`: leave the CRDs out of one environment's package with `{env}` in its path.
-- A kustomize package that is deployed into a namespace set this way includes a `Namespace` object (the overlay's `namespace:` renames it): Argo CD creates only the Application's own destination namespace, so a namespace set by `envNamespace` or `namespace` does not exist unless the package declares it. A helm release gets its namespace created.
+- A kustomize package that is deployed into a namespace set this way includes a `Namespace` object (the overlay's `namespace:` renames it). Argo CD creates only the Application's own destination namespace. A namespace set by `envNamespace` or `namespace` therefore does not exist unless the package declares it. A helm release gets its namespace created.
 - A key for an environment the component does not run in fails the render, so a typo never passes silently. The environments a component runs in are the keys of `instances`.
 - To promote a component into a second environment, add `instances.<env>` and `envNamespace.<env>` in one edit; the namespace key alone fails until the environment exists.
 
@@ -46,7 +49,7 @@ An existing repo whose helm component runs in two environments of one cluster un
 
 ## Turn on skipCrds for an environment that installed the CRDs
 
-Turning `skipCrds` on for an environment whose Application installed the CRDs would make automated prune delete them, and with them every custom resource on the cluster. Run these steps in this order:
+Turning `skipCrds` on for an environment whose Application installed the CRDs would make automated prune delete them, and with them every custom [resource](GLOSSARY.md#resource) on the cluster. Run these steps in this order:
 
 1. Protect each CRD of the chart from pruning: `kubectl annotate crd <each chart CRD> argocd.argoproj.io/sync-options=Prune=false --overwrite`.
 2. Merge the `skipCrds` change for the environment and let it sync. Pruning of the CRDs is skipped.

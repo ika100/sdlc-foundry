@@ -1,7 +1,7 @@
 # Design — 266 A PR that conflicts with main goes back to re-plan
 
 The first build (plan.v1.md, PR #1592) shipped AC-266.1 to AC-266.7. The amendment of 2026-12-23 (#1662) adds AC-266.8 to
-AC-266.10 and changes AC-266.2 and A9. Sections marked **(amended)** describe what the amendment adds or replaces. Everything
+AC-266.10 and changes A9; the one addition the check of AC-266.2 accepts is stated in AC-266.10. Sections marked **(amended)** describe what the amendment adds or replaces. Everything
 else is on `main` and stays as it is.
 
 ## Decisions

@@ -8,6 +8,7 @@ import json
 
 import pytest
 
+import answer_records
 import spec
 import testdiff_defer
 from support_239 import CHANGED_VALUE, FILE, OLD, OTHER, SPEC, git, world  # noqa: F401  (fixture)
@@ -32,8 +33,9 @@ def state(world, resumed=None):
     (world.root / ".git" / "cplat-ship.json").write_text(json.dumps(st))
 
 
-def spec_answers(world, *texts, commit=True):
-    """Record answers the way `cplat dispatch answer` does: a Changelog line per answer in spec.md, committed."""
+def spec_answers(world, *texts, commit=True, record=False):
+    """Record answers the way `cplat dispatch answer` does: a Changelog line per answer in spec.md, committed, and with
+    `record` the commit in the ledger of answer commits. Without it the commit is one the run made itself."""
     path = world.root / "docs" / "specs" / SPEC / "spec.md"
     meta, body = spec.load(path)
     for n, text in enumerate(texts, 1):
@@ -42,6 +44,10 @@ def spec_answers(world, *texts, commit=True):
     if commit:
         git(world.root, "add", "-A")
         git(world.root, "commit", "-qm", "docs(spec): answer to the stop of 007-price-alerts")
+        if record:
+            for n, text in enumerate(texts, 1):
+                answer_records.record(testdiff_defer.repo_slug(world.root), SPEC, git(world.root, "rev-parse", "HEAD"),
+                                      f"spec-007.{n}", text)
 
 
 def refused(out, why):
@@ -78,12 +84,21 @@ def test_a_restarted_unit_finds_the_approval_the_spec_recorded(world):
     """Spec 255: two approved answers in the spec's Changelog, the second names the file; the restarted unit has no
     `resumed_from` and no CPLAT_SHIP_ANSWER."""
     world.unattended()
-    spec_answers(world, FIRST, SECOND)
+    spec_answers(world, FIRST, SECOND, record=True)
     state(world)
     world.write(CHANGED_VALUE)
     rc, out, err = world.defer(FILE)
     assert rc == 0 and out.splitlines() == [ANSWER_LINE], out + err
     assert world.entry()["answer"] == SECOND
+
+
+def test_a_commit_the_run_made_itself_is_not_found(world):
+    world.unattended()
+    spec_answers(world, FIRST, SECOND)
+    state(world)
+    world.write(CHANGED_VALUE)
+    rc, out, _ = world.defer(FILE)
+    assert rc == 1 and refused(out, NO_ANSWER)
 
 
 def test_an_answer_only_in_the_work_tree_of_the_spec_is_not_found(world):

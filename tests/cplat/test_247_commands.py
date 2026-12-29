@@ -159,7 +159,8 @@ def test_ac_247_4_an_open_pr_on_the_operator_branch_is_reused(world, repo, capsy
     monkeypatch.setenv("GH_OPEN_PRS", json.dumps({"cluster/operators-shop": "https://github.com/acme/home/pull/5"}))
     rc, out = add_database(repo, capsys)
     assert rc == 0, out
-    assert "operator cloudnative-pg (dev): acme/home does not provide it; opened https://github.com/acme/home/pull/5" in lines(out), out
+    assert "operator cloudnative-pg (dev): acme/home does not provide it; added to https://github.com/acme/home/pull/5" in lines(out), out
+    assert "cloudnative-pg" in git(bare, "show", "cluster/operators-shop:cluster.yaml"), "the open PR carries the operator (#1745)"
     assert not any(c.startswith("pr create") for c in world.gh()), "the open PR is reused, no second one"
 
 

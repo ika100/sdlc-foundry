@@ -260,7 +260,7 @@ def test_named_workflows_win_and_rebaseline_keeps_its_two_ac_222_7(platform, mon
     change(platform, "plugins/web/agents/ux-designer.md", "ux v2\n")
     assert asked(evalgate.check(platform, workflows=("ux-plan",), records=lambda d: [])[1]) == ["ux-plan"]
     seen = []
-    monkeypatch.setattr(evalgate, "check", lambda repo, base, workflows: seen.append(workflows) or ([], []))
+    monkeypatch.setattr(evalgate, "gate", lambda repo, base, workflows: seen.append(workflows) or evalgate.Gate("v1", [], True, [], []))
     assert evalgate.main(["--repo", str(platform), "--workflow", "ux-plan"]) == 0 and evalgate.main(["--repo", str(platform)]) == 0
     assert seen == [("ux-plan",), None]
     assert rules_rebaseline.WORKFLOWS == ("quick-task", "build")
