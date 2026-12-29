@@ -10,18 +10,21 @@ tasks:
     covers: [AC-289.1, AC-289.2, AC-289.3]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t5
     title: Three read-only e2e doc samples with their output on three guides
     files: [docs/autonomy.md, docs/HOW-IT-WORKS.md, docs/RESOURCES.md]
     covers: [AC-289.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t7
     title: PR template, contributing guide, ADR-074 coverage and changelog fragment
     files: [.github/PULL_REQUEST_TEMPLATE.md, CONTRIBUTING.md, docs/adr/074-a-gate-that-checked-nothing-fails.md, docs/changelog.d/289-feature-prs-state-their-docs.added.md]
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Docs rule in CI (own job, meta runs), pr-check and ci-local
     files: [scripts/check-docs-required.py, .github/workflows/ci.yml, scripts/check-pr-local.py, scripts/cplat/house_rules.py, tests/cplat/test_docs_required_ci.py]
