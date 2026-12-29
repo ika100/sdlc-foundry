@@ -1,7 +1,7 @@
 ---
 spec_id: 289-feature-prs-state-their-docs-and-e2e-doc
 title: Feature PRs state their docs and e2e doc samples run
-status: building
+status: done
 priority: P1
 shape: platform
 docs: needed
@@ -77,3 +77,4 @@ None.
 - 2026-12-27 priority P1 proposed: P1: normal bug or feature
 - 2026-12-27 approved
 - 2026-12-29 building
+- 2026-12-29 done
