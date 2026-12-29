@@ -129,6 +129,38 @@ def test_lost_names_the_criteria_a_branch_untraces(repo):
     assert land_trace.lost(repo) == ["001-old-alerts: AC-001.2"]
 
 
+# ---------------- #1843: only the branch's own loss counts, not what main gained since the branch point ----------------
+
+def _commit(repo, msg):
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", msg)
+
+
+def test_a_test_main_gained_after_the_branch_point_is_not_lost(repo):
+    built_spec(repo, "def test_a():\n    pass\n")                       # spec 001: no test names its ids at the branch point
+    git(repo, "checkout", "-qb", "feature/x")
+    git(repo, "checkout", "-q", "-")
+    (repo / "tests" / "test_sample.py").write_text("IDS = ['AC-001.1', 'AC-001.2']\n")   # main gains a test naming them
+    git(repo, "add", "-A")
+    _commit(repo, "main gains a sample")
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(repo, "checkout", "-q", "feature/x")
+    assert land_trace.lost(repo) == []
+
+
+def test_a_retag_is_still_lost_when_main_has_moved(repo):
+    t = built_spec(repo, BOTH)
+    git(repo, "checkout", "-qb", "feature/x")
+    t.write_text(BOTH.replace("AC-001.2", "AC-007.2"))
+    _commit(repo, "retag")
+    git(repo, "checkout", "-q", "-")
+    (repo / "tests" / "test_other.py").write_text("def test_o():\n    pass\n")
+    git(repo, "add", "-A")
+    _commit(repo, "main moves")
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(repo, "checkout", "-q", "feature/x")
+    assert land_trace.lost(repo) == ["001-old-alerts: AC-001.2"]
+
+
 def test_a_criterion_untraced_on_main_already_is_not_the_branchs(repo):
     t = built_spec(repo, BOTH.replace("  # AC-001.2", ""))
     assert land_trace.lost(repo) == []
