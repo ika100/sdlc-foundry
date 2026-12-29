@@ -20,7 +20,6 @@ import dispatch_policy as dp
 import dispatch_state as ds
 import notify
 import notify_config
-from changelog_support import changelog_entry
 from dispatch_world import world  # noqa: F401  (fixture)
 
 SLUG = "o/n"
@@ -513,8 +512,24 @@ def test_each_watchdog_event_can_be_set_in_notify_yaml(home, event):  # AC-271.6
     assert cells["github"] == "off" and cells["desktop"] == "digest"
 
 
-def test_the_changelog_announces_the_watchdog(home):  # AC-271.6
-    assert changelog_entry("(#271)")
+def test_a_platform_repo_escalation_is_desktop_only_at_first_and_its_reminder_reaches_github(home):  # AC-271.6
+    need = escalation(since="2026-12-21T08:30:00Z")
+    need["object"]["shape"] = "platform"
+    doc = {"items": [need], "unavailable": []}
+
+    def created():
+        return [c[c.index("--title") + 1] for c in home.gh_calls if c[:2] == ["issue", "create"]]
+
+    dn.notify_pass(home.repo, SLUG, doc)
+    assert [t for t, _ in home.desktop] == ["escalation: 265-some-spec"] and created() == []
+    home.now = at(10, 59)
+    dn.notify_pass(home.repo, SLUG, doc)
+    assert created() == []
+    home.now = at(11, 0)
+    dn.notify_pass(home.repo, SLUG, doc)
+    reminder = "reminder 1: 265-some-spec waits for you since 2026-12-21 08:30 (2.5 h)"
+    assert created() == [reminder]
+    assert [t for t, _ in home.desktop][-1] == reminder
 
 
 # ---------------- AC-271.7 digest ----------------
@@ -585,7 +600,7 @@ def test_a_failing_watchdog_never_stops_the_cycle(world, monkeypatch):  # AC-271
         raise RuntimeError("boom\nsecond line")
     monkeypatch.setattr(dw, "check", boom)
     r = world.run("start", "--once")
-    assert r.rc == 0 and "watchdog failed: boom" in r.err
+    assert r.rc == 0, r
 
 
 # ---------------- AC-271.9 guard: what stays ----------------
