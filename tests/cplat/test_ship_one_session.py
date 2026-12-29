@@ -19,7 +19,13 @@ def _fakes(monkeypatch, tmp_path):
     monkeypatch.setattr(ship, "_head7", lambda repo: "abc1234")
     saved = []
     monkeypatch.setattr(ship, "save_state", lambda repo, st: saved.append(dict(st)))
+    import land_merge
+    monkeypatch.setattr(land_merge, "settle", lambda *a, **kw: land_merge.Settled(status="merged"))   # the catch-up is tested in test_292_ship_runs
     return saved
+
+
+def _green(repo, st, lines):
+    return ship._one_session_green(repo, st, ST["pr"], lines, None, 0, 0, None)
 
 
 def test_a_state_key_marks_the_run_and_a_set_merge_never_merges(tmp_path):
@@ -40,7 +46,7 @@ def test_merge_is_refused_with_the_flag_whatever_the_state(tmp_path):
 
 def test_green_with_a_current_review_ends_ready_and_done(monkeypatch, tmp_path, _fakes):
     monkeypatch.setattr(onesession_state, "review_current", lambda repo, spec_id: True)
-    ok, lines = ship._one_session_green(tmp_path, dict(ST), ST["pr"], ["GREEN: all 3 check(s) passed"])
+    ok, lines = _green(tmp_path, dict(ST), ["GREEN: all 3 check(s) passed"])
     assert ok is True
     assert lines[-1] == f"ready: {ST['pr']} passed CI and the review; a person merges it, then /component:ship 007 waits for dev"
     assert _fakes[-1]["phase"] == "done"
@@ -49,7 +55,7 @@ def test_green_with_a_current_review_ends_ready_and_done(monkeypatch, tmp_path, 
 def test_green_with_a_stale_review_goes_back_to_the_build(monkeypatch, tmp_path, _fakes):
     monkeypatch.setattr(onesession_state, "review_current", lambda repo, spec_id: False)
     with pytest.raises(ship.BackToBuild) as e:
-        ship._one_session_green(tmp_path, dict(ST), ST["pr"], [])
+        _green(tmp_path, dict(ST), [])
     assert e.value.lines[-1] == "back to build: changed after the review (abc1234); submit again"
     assert _fakes[-1]["phase"] == "build"
 
