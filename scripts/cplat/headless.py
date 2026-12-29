@@ -287,6 +287,12 @@ def end_one_session(repo: Path, spec_id: str, reason: str) -> str | None:
     import onesession_state
     import spec as specmod
     sp = specmod.find(repo, spec_id)
+    if sp.status == "approved":   # the session never reached `one-session start`: the spec stays `building` (design.md)
+        specmod.set_status(sp, "building", None)
+        core.run(["git", "add", f"docs/specs/{sp.id}/spec.md"], cwd=repo, check=False)
+        core.run(["git", *core.git_identity(repo), "commit", "-q", "-s", "-m", f"docs(spec): start building {sp.id}",
+                  "-m", onesession_state.MARKER], cwd=repo, check=False)
+        sp = specmod.find(repo, spec_id)
     if onesession.stop_unfinished(repo, sp, []) == 0:
         return None
     line = (onesession_state.load(repo, spec_id).get("stop") or {}).get("reason", reason)

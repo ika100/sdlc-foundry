@@ -73,12 +73,14 @@ tasks:
     covers: [AC-292.4, AC-292.5, AC-292.6, AC-292.7, AC-292.8, AC-292.9, AC-292.10]
     parallel_safe: true
     depends_on: [t1, t2, t3, t4, t5]
+    done: true
   - id: t11
     title: Headless without units or Agent tool, cplat next, test-diff refusal
     files: [scripts/cplat/headless.py, scripts/cplat/nextstate.py, scripts/cplat/spec.py, tests/cplat/test_headless_one_session.py]
     covers: [AC-292.1, AC-292.2, AC-292.9, AC-292.10]
     parallel_safe: true
     depends_on: [t1, t6]
+    done: true
   - id: t12
     title: build.md and ship.md hand over to the one-session path
     files: [plugins/component/commands/build.md, plugins/component/commands/ship.md, docs/rules/plugins/component/commands/build.yml, docs/rules/plugins/component/commands/ship.yml, plugins/component/.claude-plugin/plugin.json, .claude-plugin/marketplace.json]
