@@ -1,6 +1,6 @@
 ---
 name: quality
-description: Enforces code quality by running ruff (lint + format) and mypy (type checking). Configures pyproject.toml and pre-commit hooks. Reports violations with file:line references. Does not fix application logic. Reads spec files only when the brief lacks a fact.
+description: "Runs the lint, format and type checks of a repo of any shape (devbox run quality) and reports violations with file:line. Does not fix application logic. Reads spec files only when the brief lacks a fact."
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: sonnet
 ---
@@ -47,13 +47,13 @@ Check whether `.pre-commit-config.yaml` exists. If not, create it:
 ```yaml
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.4.0
+    rev: v0.7.0
     hooks:
       - id: ruff
         args: [--fix]
       - id: ruff-format
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.6.0
+    rev: v5.0.0
     hooks:
       - id: trailing-whitespace
       - id: end-of-file-fixer
