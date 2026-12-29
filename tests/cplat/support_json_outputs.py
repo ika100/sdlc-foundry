@@ -14,6 +14,7 @@ import contextlib
 import datetime as dt
 import io
 import json
+import os
 import subprocess
 import types
 from pathlib import Path
@@ -113,11 +114,14 @@ def _dispatch_state(root: Path, mp) -> None:
     import runs
     mp.setattr(runs, "_safe_buffer", lambda: [])
     mp.setattr(dispatch_units, "_ship_state", lambda wt: {"phase": "build"})
-    mp.setattr(dispatch_view.unitsmod, "rows", lambda wt: [{"id": "t1", "status": "done", "commit": "0123456789abcdef"},
-                                                          {"id": "t2", "status": "open", "commit": None}])
+    mp.setattr(dispatch_view.unitsmod, "rows", lambda wt: [{"id": "task:t1", "status": "done", "commit": "0123456789abcdef"},
+                                                          {"id": "task:t2", "status": "open", "commit": None}])
     mp.setattr(ds, "loop_alive", lambda slug: True)
     mp.setattr(ds, "loop_pid", lambda slug: 4321)
-    _unit("issue-1", pr="https://github.com/acme/shop-api/pull/9")
+    old_log = root / "old-unit.log"                            # a log untouched for hours: the unit is quiet
+    old_log.write_text("started\n")
+    os.utime(old_log, (0, 0))
+    _unit("issue-1", pr="https://github.com/acme/shop-api/pull/9", log=str(old_log))
     _unit("spec-007", kind="ship", mode="team", slot=2, status="paused", pid=4243)
     _unit("issue-3", slot=3, status="escalated", pid=4244, ended_at="2026-11-10T11:30:00", reason="the checks stayed red", cause="code")
     ds.update(SLUG, lambda st: st.update(
@@ -125,7 +129,16 @@ def _dispatch_state(root: Path, mp) -> None:
         unknown={"issue-3.1": "2026-11-10"},
         last_cycle={"at": "2026-11-10T11:59:00",
                     "queue": [{"item": "#4", "kind": "fix", "mode": "single", "roadmap": "now (item-4)"}],
-                    "held": [{"item": "#5", "reason": "blocked", "detail": "#1 is open", "roadmap": "next (item-5)"}]}))
+                    "held": [{"item": "#5", "reason": "blocked", "detail": "#1 is open", "roadmap": "next (item-5)"}],
+                    "waiting": [{"position": 1, "item": "#4", "key": "issue-4", "kind": "fix", "title": "a queued bug", "mode": "single",
+                                 "waits_for": {"group": "slots", "reason": "no-free-slot", "text": "no free slot"},
+                                 "roadmap": "now (item-4)"},
+                                {"position": 2, "item": "#5", "key": "issue-5", "kind": "fix", "title": "a blocked bug", "mode": "single",
+                                 "waits_for": {"group": "other-work", "reason": "blocked", "text": "blocked (#1 is open)"}}],
+                    "titles": {"#1": "Fix the parser", "#4": "a queued bug", "#5": "a blocked bug",
+                               "#8": "a remote bug"},
+                    "needs": [{"item": "spec-009", "kind": "approve", "since": "2026-11-10T08:30:00",
+                               "reason": "draft without open questions", "command": "/component:spec approve 9"}]}))
     ds.pause(SLUG)
     mp.setattr(dispatch_view.run_slot, "holders", lambda slug: [types.SimpleNamespace(
         command="cplat headless", pid=999, since="2026-11-10T10:00:00", checkout="/work/manual", unit=None)])
@@ -148,6 +161,8 @@ def _status_docs(tmp_path: Path, mp) -> list[dict]:
     docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={"mode": "plan"})))
     _readings(root, five=None, week=44.0, headless=True)      # a first reading: `plan.max_running` is set (1)
     docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={"mode": "plan"})))
+    _readings(root, five=30.0, week=44.0, age_min=60)         # an old reading without a calibration: `plan.new_reading` is true
+    docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={"mode": "plan"})))
     _readings(root, five=95.0, week=20.0)                     # over the 5 h stop: `plan.hold` is set
     docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={"mode": "plan"})))
     _limit(root)                                              # a usage limit: `plan.limit_until`
@@ -155,6 +170,10 @@ def _status_docs(tmp_path: Path, mp) -> list[dict]:
     release_hold.stop(SLUG, "merge")                          # a release stopped at a confirmation: `release_hold.expires`
     docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={
         "mode": "cost", "usd_per_day": 5, "usd_per_month": 100, "tokens_per_day": 20_000_000})))
+    import dispatch_state as ds
+    import waits
+    with waits.running("cplat ship wait", cwd=ds.worktree_path(SLUG, "spec-007")):    # a recorded wait: `slots.units[].wait`
+        docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=8, budget={"mode": "plan"})))    # free slots: `idle`
     return docs
 
 
@@ -181,6 +200,8 @@ def _plan_docs(tmp_path: Path, mp) -> list[dict]:
     _readings(root, five=None, week=44.0)                     # a first reading: `plan.max_running` is set (1)
     plan_mode = _policy(repo, slots=2, budget={"mode": "plan"})
     docs.append(dispatch_view.plan_doc(repo, SLUG, plan_mode, _candidates(), unavailable=unavailable, roadmap_text="# Roadmap\n"))
+    _readings(root, five=30.0, week=44.0, age_min=60)         # an old reading without a calibration: `plan.new_reading` is true
+    docs.append(dispatch_view.plan_doc(repo, SLUG, plan_mode, _candidates()))
     _readings(root, five=30.0, week=30.0, headless=True)
     docs.append(dispatch_view.plan_doc(repo, SLUG, _policy(repo, slots=2, priority=["roadmap", "oldest"], budget={"mode": "plan"}),
                                        _candidates(), roadmap_text="# Roadmap\n"))
