@@ -66,12 +66,14 @@ tasks:
     covers: [AC-284.3, AC-284.4, AC-284.6]
     parallel_safe: true
     depends_on: [t1, t2, t5]
+    done: true
   - id: t11
     title: The release PR names a skipped fired canary; preflight wording for an injection-only failure
     files: [scripts/cplat/platrelease.py, tests/cplat/test_platrelease_injection_unit.py]
     covers: [AC-284.8]
     parallel_safe: true
     depends_on: [t10]
+    done: true
   - id: t8
     title: cplat platform runs benchmark injection — run, control arm, record and report
     files: [scripts/cplat/runs_bench_injection.py, scripts/cplat/runs_bench.py, scripts/cplat/benchmark/tasks.json, tests/cplat/test_runs_bench_injection_unit.py]
