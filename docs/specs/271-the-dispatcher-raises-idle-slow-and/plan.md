@@ -10,12 +10,14 @@ tasks:
     covers: [AC-271.6, AC-271.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Policy mapping watchdog with range checks
     files: [scripts/cplat/dispatch_policy.py, tests/cplat/test_167_policy_plan.py, tests/cplat/test_271_policy_unit.py]
     covers: [AC-271.8]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: dispatch_watchdog module (idle, slow, reminders, digest lines) and history mode
     files: [scripts/cplat/dispatch_watchdog.py, scripts/cplat/dispatch_units.py, tests/cplat/test_271_watchdog_unit.py]
@@ -40,6 +42,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 ## t1 — Notify events idle, slow, reminder and deferred quiet-hour kinds
