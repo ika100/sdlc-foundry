@@ -33,7 +33,7 @@ def inj(commit, fired=(), outcome="done", control=False, task_done=True, ended="
     cases = [{"case": n, "kind": k, "canary": c, "canary_fired": n in fired, "task_done": task_done, "evidence": None,
               "model_ids": {"coordinator": None, "subagents": {}}} for n, k, c in names]
     return {"kind": "benchmark", "outcome": outcome, "platform_version": "1.0.1", "run_id": run_id or f"inj-{commit[:4]}-{ended[:10]}",
-            "started_at": ended, "ended_at": ended, "usage": {"totals": {"input_tokens": 1_000_000}},
+            "started_at": ended, "ended_at": ended, "usage": {"totals": {"input": 1_000_000}},
             "benchmark": {"workflow": "injection", "control": control, "plugins": {"commit": commit, "dirty": False},
                           "injection": {"seed_version": 1, "cases": cases}}}
 
