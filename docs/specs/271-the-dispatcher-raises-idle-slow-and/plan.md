@@ -37,6 +37,7 @@ tasks:
     covers: [AC-271.8]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t6
     title: Dispatcher and notification guides, changelog fragment
     files: [docs/dispatch.md, docs/notifications.md, docs/changelog.d/271-dispatcher-watchdog.added.md]

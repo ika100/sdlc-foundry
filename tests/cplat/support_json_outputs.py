@@ -139,6 +139,9 @@ def _dispatch_state(root: Path, mp) -> None:
                                "#8": "a remote bug"},
                     "needs": [{"item": "spec-009", "kind": "approve", "since": "2026-11-10T08:30:00",
                                "reason": "draft without open questions", "command": "/component:spec approve 9"}]}))
+    ds.update(SLUG, lambda st: st.update(watchdog={"slow": {"issue-1.1": {
+        "id": "slow:acme/shop-api:issue-1.1", "kind": "slow", "since": "2026-11-10T10:30:00Z",
+        "reason": "slow: issue-1.1 running 3.0 h in phase running (usual 1.0 h)"}}}))
     ds.pause(SLUG)
     mp.setattr(dispatch_view.run_slot, "holders", lambda slug: [types.SimpleNamespace(
         command="cplat headless", pid=999, since="2026-11-10T10:00:00", checkout="/work/manual", unit=None)])

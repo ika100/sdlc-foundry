@@ -180,6 +180,8 @@ def render(doc: dict, *, all_items: bool = False, width: int | None = None) -> s
     escalated = doc.get("escalated") or []
     lines.append(f"escalated today ({len(escalated)}):")
     lines += [f"  {e['unit']}  {e['item']}  {e['label']}  {_one_line(e['reason'])}" for e in escalated]
+    if doc.get("watchdog"):
+        lines.append("watchdog: " + ", ".join(f"{w['kind']} {w['item']}" for w in doc["watchdog"]))
     lines += list(doc.get("warnings") or []) + list(doc.get("hints") or [])
     if doc["tokens"]["unknown"]:
         lines.append("usage unknown: " + ", ".join(doc["tokens"]["unknown"]))

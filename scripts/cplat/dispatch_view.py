@@ -222,6 +222,24 @@ def _escalated_today(slug: str, repo: Path | str | None = None) -> list[dict]:
     return out
 
 
+def _watchdog_rows(state: dict) -> list[dict]:
+    """The open watchdog notices (idle, slow, reminders) of the state's `watchdog` section."""
+    wd = state.get("watchdog") or {}
+    rows = []
+    need = (wd.get("idle") or {}).get("need")
+    if need:
+        waiting = (need.get("consequence") or {}).get("waiting") or []
+        rows.append({"kind": "idle", "item": str(waiting[0]) if waiting else "", "since": need.get("since"),
+                     "text": need.get("reason") or ""})
+    for unit, n in (wd.get("slow") or {}).items():
+        rows.append({"kind": "slow", "item": str(unit), "since": n.get("since"), "text": n.get("reason") or ""})
+    for rec in (wd.get("reminders") or {}).values():
+        if int(rec.get("count") or 0) >= 1:
+            rows.append({"kind": "reminder", "item": str(rec.get("item") or ""), "since": rec.get("first"),
+                         "text": f"reminder {rec['count']} of 3"})
+    return rows
+
+
 def _unit_rows(units: list[dict], counted: dict, titles: dict[str, str]) -> list[dict]:
     """One `slots.units[]` row: the stored facts plus the local-file facts of spec 272 (title, tasks, last activity, quiet, wait)."""
     now = ds.now()
@@ -323,6 +341,7 @@ def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | N
             "paused": st["steering"].get("paused"), "slots": slots,
             "queue": [dict(q) for q in cycle.get("queue") or []], "held": held,
             "escalated": escalated, "tokens": tokens_doc(slug, policy, st), "last_cycle": cycle.get("at"),
+            "watchdog": _watchdog_rows(st),
             "release_hold": release_hold.view(slug), "platform": dispatch_platform.state(repo), **budget_docs(g),
             "starts": starts_doc(slug, policy, st, g),
             "idle": dispatch_waiting.idle(free, slots["total"], st["steering"].get("paused"), g, waiting),
@@ -450,7 +469,7 @@ def _flat(values: dict) -> list[tuple[str, object]]:
     """The leaf keys of the policy in file order (`budget.per_unit` is one leaf)."""
     out: list[tuple[str, object]] = []
     for key, value in values.items():
-        if key in ("ready", "gates", "guard"):
+        if key in ("ready", "gates", "guard", "watchdog"):
             out += [(f"{key}.{k}", v) for k, v in value.items()]
         elif key == "budget":
             out += [(f"budget.{k}", value.get(k)) for k in ("mode", "usd_per_day", "usd_per_month", "tokens_per_day", "per_unit")]
