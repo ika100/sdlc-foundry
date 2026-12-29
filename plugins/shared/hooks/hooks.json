@@ -54,6 +54,32 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "Read|Grep|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec \"${CLAUDE_PLUGIN_ROOT}/bin/cplat\" taint hook",
+            "timeout": 10,
+            "statusMessage": "Marking a secret read that ran (spec 285)"
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Read|Grep|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec \"${CLAUDE_PLUGIN_ROOT}/bin/cplat\" taint hook",
+            "timeout": 10,
+            "statusMessage": "Marking a secret read that ran (spec 285)"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
