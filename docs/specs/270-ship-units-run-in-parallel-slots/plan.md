@@ -1,7 +1,7 @@
 ---
 spec_id: 270-ship-units-run-in-parallel-slots
 shape: platform
-spec_hash: 0d0193944bc0
+spec_hash: 302e4ef26fdd
 summary: Up to ship_slots ship units run at once, held apart by an overlap check on their plan files, counted with remote claims, capped by pace, the cost reservation and the host load, isolated per worktree, sharing one host test-worker budget, and reported per day
 tasks:
   - id: t1
@@ -24,12 +24,14 @@ tasks:
     covers: [AC-270.1, AC-270.2, AC-270.4, AC-270.7, AC-270.8, AC-270.9, AC-270.10]
     parallel_safe: true
     depends_on: [t1, t2, t6]
+    done: true
   - id: t4
     title: status and plan show slots.ship and the ship units line
     files: [scripts/cplat/dispatch_view.py, docs/JSON-OUTPUTS.md, tests/cplat/test_dispatch_view_ship_slots_unit.py]
     covers: [AC-270.1, AC-270.2, AC-270.8, AC-270.10]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t5
     title: A shared git ref lock is waited out for up to 30 s; the land of a second branch merges the moved main
     files: [scripts/cplat/gitlock.py, scripts/cplat/core.py, scripts/cplat/land_merge.py, tests/cplat/test_gitlock_shared_unit.py]
@@ -97,6 +99,7 @@ tasks:
     covers: [AC-270.12]
     parallel_safe: true
     depends_on: [t13]
+    done: true
   - id: t15
     title: ADR for the host hold and the worker budget, dispatch guide, changelog fragment
     files: [docs/adr/README.md, docs/dispatch.md, docs/changelog.d/270-ship-units-run-in-parallel-slots.added.md]
