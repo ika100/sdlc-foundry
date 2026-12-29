@@ -1,7 +1,7 @@
 ---
 spec_id: 272-the-dispatcher-status-shows-slots-queue
 title: The dispatcher status shows slots, queue order and why
-status: draft
+status: approved
 priority: P1
 shape: platform
 explored: true
@@ -83,3 +83,4 @@ None.
 - 2026-12-22 amended (answers): tracks no issue; `plan` stays unchanged (A12) and blocked items join the queue (A4)
 - 2026-12-22 approved
 - 2026-12-29 draft: amend: an old reading without a calibration lets one unit run instead of holding every start for good (AC-272.11, #1795)
+- 2026-12-29 approved
