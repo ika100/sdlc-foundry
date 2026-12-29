@@ -39,6 +39,8 @@ adopts them. One loop per repo and machine.
 |---|---|---|
 | `slots` | integer 1 to 10: units building at once. A unit that only lands (status `landing`, or a ship in its land phase) holds no build slot, at most `slots` of them land at once (#1622); a unit beyond that waits, shown as phase `waits to land`; `status` shows `slots: 2 of 3 building, 3 landing`. A unit's end stops the detached test runs it left behind | `1` |
 | `ship_slots` | integer 1 to `slots`: ship units that run at once per repo | `1` |
+| `host.max_load` | number > 0 or `null`: no start at this 5-minute load | `null`: the CPU cores of the machine |
+| `host.min_free_memory` | number >= 0: no start below this many GiB free; `0` is off | `4` |
 | `budget.mode` | `cost`, `plan` | `cost` |
 | `budget.usd_per_day` | number > 0: the daily limit in US dollars | none: in mode `cost`, `start` and `resume` refuse without it (or without the deprecated `budget.tokens_per_day`) |
 | `budget.usd_per_month` | number > 0: the limit since the 1st of the local month | none |
@@ -104,7 +106,8 @@ with status `approved` or `building`, or a draft. A spec and the issues it track
 | `needs-spec` | the issue is `tracked` and no approved spec tracks it yet |
 | `needs-approval` | a draft waits for your approval (or, with `self`, has an open question or a failing spec check) |
 | `ship-busy` | `ship_slots` ship units already run (default 1) |
-| `overlaps` | a running ship unit's plan lists the same files; it starts when that unit ends |
+| `overlaps` | a running ship unit's plan lists the same files |
+| `host busy` | the machine's 5-minute load or free memory passes `host.max_load` or `host.min_free_memory`, (load 14.2 of 12, 3.1 GiB free); holds starts before any model call |
 | `stale` | `plan` only: the premise check found the issue already resolved on `main` |
 
 **Order.** Items you pinned with `prioritize` come first; then the `priority` rules, each breaking ties of the rules before it. A spec
@@ -130,8 +133,9 @@ that names `cplat dispatch`). Fix units are landed by the dispatcher itself (`cp
   `guard.loop_minutes`. The unit **escalates** with cause `platform` and a reason that starts `looping:`. `status` lists it under `escalated today` as
   `escalated: looping`. The dispatcher passes the effective guard to every unit as `--loop-guard <calls>/<minutes>`
   ([ADR-115](adr/115-a-waiting-session-stops-and-its-wait-outlives-it.md)).
-- **Parallel ship units**: `status` shows `ship units: <k> of <N>`; pace and the cost reservation limit new starts only; a live remote
-  claim counts as a running unit; each unit has its own `TMPDIR` ([ADR-178](adr/178-ship-units-run-in-parallel-slots.md)).
+- **Parallel ship units**: `status` shows `ship units: <k> of <N>` ([ADR-178](adr/178-ship-units-run-in-parallel-slots.md)).
+- **Host**: `status` shows `host: load 3.2 of 12, 18.4 GiB free`. Test runs of a machine share `$CPLAT_TEST_WORKER_BUDGET`
+  pytest workers (default: the CPU cores) and wait at most 10 minutes ([ADR-179](adr/179-host-load-cap-and-test-worker-budget.md)).
 - Labels used: `triaged`, `needs-decision`, `stale-premise`, `in-progress`.
 
 ## The merge lock
