@@ -79,10 +79,14 @@ def test_every_field_is_listed_with_type_nullability_and_a_meaning_ac_282_2(name
 
 def test_the_page_names_the_kinds_with_their_outcomes_and_says_positions_are_opaque_ac_282_2():  # AC-282.2
     text = section(EVENT)
+    every_outcome = {o for outs in OUTCOMES.values() for o in outs}
     for kind, outcomes in OUTCOMES.items():
         assert f"`{kind}`" in text, kind
-        for outcome in outcomes:
-            assert f"`{outcome}`" in text, (kind, outcome)
+        others = every_outcome - set(outcomes)
+        # one line (table row or sentence) of the section names this kind with exactly its outcomes: no other kind, no other outcome
+        lines = [ln for ln in text.splitlines() if f"`{kind}`" in ln and all(f"`{o}`" in ln for o in outcomes)
+                 and not any(f"`{o}`" in ln for o in others) and not any(f"`{k}`" in ln for k in OUTCOMES if k != kind)]
+        assert lines, f"no line of the page gives `{kind}` its outcomes {outcomes}"
     body = section(EVENT) + section(CONTROL)
     assert "opaque" in body.lower() and "--after" in body
     assert "`start`" in section(CONTROL) and "`gap`" in section(CONTROL)
@@ -96,8 +100,8 @@ def test_the_page_says_a_release_may_add_kinds_without_a_new_schema_number_ac_28
 
 
 def test_the_intro_counts_the_event_lines_next_to_the_outputs_and_documents_ac_282_2():  # AC-282.2
-    head = page_text().split("## `cplat next --json`")[0]
-    assert "cplat events" in head
+    head = re.sub(r"\s+", " ", page_text().split("## `cplat next --json`")[0].lower())
+    assert "six outputs, two documents and the lines of `cplat events`" in head
 
 
 def test_hand_made_lines_conform_to_the_page_ac_282_2():  # AC-282.2

@@ -18,6 +18,9 @@ from pathlib import Path
 import pytest
 
 import support_282 as s
+from test_headless import repo  # noqa: F401  (fixture: a git checkout)
+from wait202_support import detached_dir
+from waiting import budget, wait_for
 
 CPLAT = Path(__file__).resolve().parents[2] / "scripts" / "cplat" / "cplat.py"
 OTHER = "cd" * 16
@@ -379,6 +382,45 @@ def test_the_follow_is_a_wait_command_only_with_follow_ac_282_5(tmp_path, monkey
     assert waitdetach.wanted(["events"]) is False
     assert waitdetach.wanted(["events", "--after", f"{OTHER}:1"]) is False
     assert waitdetach.command_of(["events", "--follow", "--kind", "drained"]).startswith("cplat events")
+
+
+def test_a_follow_of_a_headless_session_outlives_it_and_records_its_result_ac_282_5(repo, monkeypatch):  # AC-282.5
+    """The real mechanism of spec 202: under `cplat headless` the follow runs detached, survives the death of its caller and leaves
+    its result (exit code and the lines it printed) for the next session."""
+    import signal
+
+    for name in ("CLAUDE_CODE_SESSION_ID", "CPLAT_SESSION_ID", "CPLAT_DISPATCH_RESULT", "CPLAT_DISPATCH_UNIT", "CPLAT_WAIT_CHILD"):
+        monkeypatch.delenv(name, raising=False)
+    env = {**os.environ, "CPLAT_HEADLESS": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+    env.pop("CPLAT_WAIT_CHILD", None)
+    caller = subprocess.Popen([sys.executable, str(CPLAT), "events", "--follow", "--once", "--timeout", "120"], cwd=repo, env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+    record = None
+    try:
+        wait_for(lambda: list(detached_dir(repo).glob("*.json")) if detached_dir(repo).is_dir() else None, budget(20),
+                 what="the detached record of the follow")
+        (record_file,) = [f for f in detached_dir(repo).glob("*.json") if not f.name.endswith(".result.json")]
+        record = json.loads(record_file.read_text())
+        assert record["command"].startswith("cplat events") and record["pid"] != caller.pid
+        os.killpg(caller.pid, signal.SIGKILL)                      # the session's process group ends
+        caller.wait(timeout=budget())
+        assert os.getpgid(record["pid"]) == record["pid"]         # the follow leads its own group and still runs
+        result_file = detached_dir(repo) / f"{record['id']}.result.json"
+        # an event written before the follow has taken its start position is not printed: write until the result is there
+        wait_for(lambda: (s.emit(ref="for-the-next-session"), result_file.is_file())[1], budget(30), what="the recorded result")
+        result = json.loads(result_file.read_text())
+        assert result["code"] == 0 and result["command"].startswith("cplat events")
+        assert any("for-the-next-session" in ln for ln in result["tail"])
+    finally:
+        if caller.poll() is None:
+            caller.kill()
+        if caller.stdout:
+            caller.stdout.close()
+        if record:
+            try:
+                os.killpg(record["pid"], signal.SIGKILL)
+            except OSError:
+                pass
 
 
 def test_a_follow_runs_as_a_marked_wait_so_that_the_stop_hook_sees_it_ac_282_5(monkeypatch, tmp_path):  # AC-282.5

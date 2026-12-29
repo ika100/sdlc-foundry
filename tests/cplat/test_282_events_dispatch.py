@@ -120,7 +120,7 @@ def test_neither_the_claim_nor_the_outcome_document_carries_events_and_the_slots
     outcome = s265.load(out)
     for document in (doc, outcome):
         assert not [k for k in document if "event" in k or k in ("position", "seq", "list")], sorted(document)
-    assert [e for e in s.retained() if e["run_kind"] == "dispatch"] == []      # nothing from the slot's machine reached this list
+    assert s.retained() == []                                  # nothing at all from the slot's machine reached this list
 
 
 # ---------------------------------------------------------------- AC-282.8: a drain
@@ -187,6 +187,37 @@ def test_a_drain_ends_the_same_when_its_event_cannot_be_written_ac_282_10(world)
     assert world.run("status", "--json").json()["paused"] == "drain"
 
 
+def test_a_report_ends_the_same_when_its_event_cannot_be_written_ac_282_10(world):  # AC-282.10
+    doc = claimed(world, slots=1)
+    s.block_events()
+    r = s265.report(world, s265.outcome(doc, "done"))
+    assert r.rc == 0 and f"reported {doc['claim_id']}: done" in r.out and not s.notes(r.out)
+    assert len(s.notes(r.err)) == 1
+    assert [c["claim_id"] for c in world.run("status", "--json").json()["slots"]["remote"]] == []     # the slot is free as without events
+
+
+def test_a_lost_lease_ends_the_same_when_its_event_cannot_be_written_ac_282_10(world):  # AC-282.10
+    doc = claimed(world, slots=1)
+    s.block_events()
+    s265.later(world, 361)
+    r = world.run("status")
+    assert r.rc == 0 and f"lease expired: {doc['claim_id']}" in r.out and not s.notes(r.out)
+    assert len(s.notes(r.err)) == 1
+    again = world.run("status")
+    assert again.rc == 0 and s.notes(again.err) == []                                   # the lease is lost once
+
+
+def test_a_landing_ends_the_same_when_its_events_cannot_be_written_ac_282_10(world):  # AC-282.10
+    doc = claimed(world, slots=1)
+    head = s265.push_branch(world, "fix/issue-42", "fix.txt")
+    url = world.pr(100, "fix/issue-42", closes=[42])
+    s.block_events()
+    r = s265.report(world, s265.outcome(doc, "ready-to-land", head_commit=head, pull_request=url))
+    assert r.rc == 0, r
+    assert s265.pr_state(world, 100) == "MERGED"
+    assert len(s.notes(r.err)) >= 2                    # one note per event: the outcome's, the landing's (and the merge's)
+
+
 # ---------------------------------------------------------------- AC-282.11: `cplat dispatch wait` is as before
 
 def escalate_once(world):
@@ -202,6 +233,27 @@ def test_wait_reports_an_escalation_once_and_then_idle_ac_282_11(world):  # AC-2
     escalate_once(world)
     r = world.run("wait", "--timeout", "1")
     assert r.rc == 1 and r.lines[0].startswith("ESCALATED:") and "issue-1.1" in r.lines[0] and "tests keep failing" in r.lines[0], r
+    again = world.run("wait", "--timeout", "1")
+    assert again.rc == 0 and again.lines[0].startswith("IDLE:"), again
+
+
+def test_other_readers_of_the_dispatcher_do_not_hide_an_event_from_wait_ac_282_11(world):  # AC-282.11 (guard)
+    escalate_once(world)
+    for argv in (["status", "--json"], ["report", "--json"], ["inbox", "--json"], ["plan", "--json"]):
+        world.run(*argv)                                         # no reader but `wait` marks an event as seen
+    r = world.run("wait", "--timeout", "1")
+    assert r.rc == 1 and r.lines[0].startswith("ESCALATED:") and "tests keep failing" in r.lines[0], r
+    assert world.run("wait", "--timeout", "1").lines[0].startswith("IDLE:")
+
+
+def test_wait_reports_a_red_event_once_and_then_idle_ac_282_11(world):  # AC-282.11 (guard)
+    doc = claimed(world, slots=1)
+    head = s265.push_branch(world, "fix/issue-42", "fix.txt")
+    url = world.pr(100, "fix/issue-42", closes=[42])
+    world.set_default_checks([[{"name": "ci", "bucket": "fail"}]])
+    assert s265.report(world, s265.outcome(doc, "ready-to-land", head_commit=head, pull_request=url)).rc == 0
+    r = world.run("wait", "--timeout", "1")
+    assert r.rc == 1 and r.lines[0].startswith("RED:") and "#42" in r.lines[0] and "/pull/100" in r.lines[0], r
     again = world.run("wait", "--timeout", "1")
     assert again.rc == 0 and again.lines[0].startswith("IDLE:"), again
 
