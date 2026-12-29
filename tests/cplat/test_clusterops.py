@@ -216,3 +216,11 @@ def test_a_cluster_repo_gets_the_cluster_topic_and_a_service_its_own():
     assert newsvc.topic_of({"entry": {"deployable": False}, "shape": "cluster-gitops"}) == "cluster-gitops"
     assert newsvc.topic_of({"entry": {"deployable": True}, "shape": "service-python"}) == "deployable-service"
     assert newsvc.topic_of({"entry": {"deployable": False}, "shape": "library-python"}) is None
+
+
+def test_needs_refuses_a_renderer_without_operator_needs(tmp_path):
+    """#1758: a 5.x repo's renderer has no `operator_needs`; the refusal names the way forward instead of an AttributeError."""
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "render.py").write_text("def load_system(path):\n    return {}\n")
+    with pytest.raises(core.PlatformError, match="older than 6.0"):
+        clusterops.needs(tmp_path)

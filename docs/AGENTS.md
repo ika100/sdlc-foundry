@@ -1,6 +1,6 @@
 # Claude Code Multi-Agent Setup
 
-This document describes the orchestration model used by the `svc`, `web`, `svc-java`, `svc-go`, `svc-ts`, `svc-dotnet`, `shared` and `system` plugins, and by the noun plugins `component`, `api`, `resource`, `instance`, `issue` and `platform`, whose commands carry no agents. Read this first when adding or modifying agents.
+This document describes the orchestration model used by the `svc`, `web`, `svc-java`, `svc-go`, `svc-ts`, `svc-dotnet`, `shared` and `system` plugins, and by the noun plugins `component`, `api`, `resource`, `instance`, `issue`, `platform` and `cluster`, whose commands carry no agents. Read this first when adding or modifying agents.
 
 ---
 
@@ -23,7 +23,7 @@ A consumer repo that installs any of these plugins is therefore devbox-aware out
 
 While a `/component:ship` run is unfinished, the shared plugin's `Stop` hook keeps the session going ([ADR-028](adr/028-unattended-delivery-without-branch-protection.md)). It looks for `<git dir>/cplat-ship.json` in shell first (the worktree's own git dir, so one worktree's run never blocks a session in another, [ADR-051](adr/051-run-state-is-per-worktree.md)), so sessions without a run never start Python. With a run it calls `cplat component ship gate`, which blocks the stop with the next step, and in the build phase the untraced criteria and the red `devbox run test-fast` output. It lets the session stop when the run is done, when the orchestrator escalated (`cplat component ship escalate '<reason>'`: a merge conflict after its re-plan (or the 4th re-plan of a build), a changed acceptance test that no rule or review accepts, a security finding with no fix released or a bump that breaks a gate, a decision the spec does not answer, the user asked to stop), or after two stops without progress (recorded as the escalation). Who is held and when: the session that started or resumed the run (its owner) is held; any other session is not, and a run without an owner holds nobody and says so at each stop. Progress is a new commit on the feature branch or a phase change (for a `/system:ship` run also a repo's state change). After two stops of the owner without progress the run escalates as `no progress: 2 stops in phase <phase> without a new commit or phase change`, with the last message as an excerpt. The cause comes from a fixed rule: a matching escalation rule on the last message, else `code` when the evidence is red (untraced criteria, red tests, red required checks), else `decision`. See [ADR-070](adr/070-the-stop-hook-holds-only-the-owning-session-until-it-stops-progressing.md).
 
-**Unit sessions ([ADR-075](adr/075-an-unattended-ship-runs-one-session-per-unit-saved-at-checkpoints.md)).** `cplat headless` runs a ship or build as one `claude -p` session per unit (`plan`, `red-tests`, `task:<id>` (one session for all tasks of a plan of at most 2 tasks or of a chain: `task:<id>,<id>`), or `batch:<id>,<id>` for up to `--parallel N` (default 3) independent `parallel_safe` tasks whose one session runs their coders at once as build Phase 2's parallel batch, `verification`, `land`) and passes `--unit <unit>` to the command, which then reads `plugins/component/references/unit-mode.md` and does only that unit. The hook also runs when `CPLAT_UNIT` is set: it holds a unit session until the unit has its checkpoint, once per `HEAD`, and a second stop without a new commit is let through and counted as a stall. Two sessions in a row without a commit on one unit escalate the run as `no progress: unit <unit> after 2 sessions without a commit`. Before the first session a preflight checks the repo allowlist, the settings rules, the git identity, `gh` login and push access, and a failure prints `preflight failed: <category>: <detail>` and escalates with cause `environment`. The sessions get a run allowlist ([ADR-076](adr/076-an-unattended-run-gets-its-permissions-per-session-from-a-checked-run-allowlist.md)): the feature branch, `commit -s`, push without force and `gh pr create`. Budgets follow the plan size and verification gets one grace ([ADR-077](adr/077-budgets-scale-with-the-plan-and-verification-gets-one-grace.md)). Details and the categories: [unattended-delivery.md](run-gates.md#unit-sessions-and-the-run-allowlist).
+**Unit sessions ([ADR-075](adr/075-an-unattended-ship-runs-one-session-per-unit-saved-at-checkpoints.md)).** `cplat headless` runs a ship or build as one `claude -p` session per unit (`plan`, `red-tests`, `task:<id>` (one session for all tasks of a plan of at most 2 tasks or of a chain: `task:<id>,<id>`), or `batch:<id>,<id>` for up to `--parallel N` (default 3) independent `parallel_safe` tasks whose one session runs their coders at once as build Phase 2's parallel batch, `verification`, `land`) and passes `--unit <unit>` to the command, which then reads `plugins/component/references/unit-mode.md` and does only that unit. The hook also runs when `CPLAT_UNIT` is set: it holds a unit session until the unit has its checkpoint, once per `HEAD`, and a second stop without a new commit is let through and counted as a stall. Two sessions in a row without a commit on one unit escalate the run as `no progress: unit <unit> after 2 sessions without a commit`. Before the first session a preflight checks the repo allowlist, the settings rules, the git identity, `gh` login and push access, and a failure prints `preflight failed: <category>: <detail>` and escalates with cause `environment`. The sessions get a run allowlist ([ADR-076](adr/076-an-unattended-run-gets-its-permissions-per-session-from-a-checked-run-allowlist.md)): the feature branch, `commit -s`, push without force and `gh pr create`. Budgets follow the plan size and verification gets one grace ([ADR-077](adr/077-budgets-scale-with-the-plan-and-verification-gets-one-grace.md)). Details and the categories: [run-gates.md](run-gates.md#unit-sessions-and-the-run-allowlist).
 
 ---
 
@@ -97,7 +97,7 @@ The orchestrator:
 1. **Topologically sorts** tasks by `depends_on`.
 2. At each dependency level, **greedily groups `parallel_safe: true` tasks into batches** whose `files` sets are disjoint.
 3. For each batch ≥ 2: spawns one coder per task **in one assistant turn** (multiple Agent tool calls in parallel), each in its own worktree. Each coder commits inside its worktree before returning, and runs only its own task's tests with `cplat quiet test-fast -- <its tests>` ([ADR-094](adr/094-a-build-runs-each-coder-on-its-own-tests-and-new-tests-under-load.md)).
-4. **Merges sequentially** back onto the base branch with `cplat component build merge` (`git merge --no-ff`). After each merge: `devbox run lint-fix`, then `cplat spec test-diff <red commit>` (acceptance tests may only be reformatted, or change comments, docstrings and static imports; any other change needs a rule or an independent review), `devbox run quality` and `devbox run test-fast`. On failure, hand back to that task's coder for lint/type fixes only. Each merged task is marked `done` in the plan and committed on its own (one commit per task), so the next merge starts from a clean tree.
+4. **Merges sequentially** back onto the base branch with `cplat component build merge` (`git merge --no-ff`). After each merge: `devbox run lint-fix`, then `cplat spec test-diff --task <task>` (acceptance tests may only be reformatted, or change comments, docstrings and static imports; any other change needs a rule or an independent review), `devbox run quality` and `cplat validate run` (the checks the change can affect). A lint, type or test failure goes back to that task's coder. Each merged task is marked `done` in the plan and committed on its own (one commit per task), so the next merge starts from a clean tree.
 5. Cleans up worktrees and branches as it merges.
 
 In the platform repo `cplat component build merge` refuses a task branch with an unsigned commit (DCO), so the coder signs off with `git commit -s`. Before Phase 3 the build runs the spec's new acceptance tests three times at once (the load run, step 2.6); a failure that does not repeat goes to the tester as a harness problem.
@@ -121,7 +121,7 @@ Both `/component:fix` and `/component:build` include:
 
 The PR phase explicitly scans for GitHub issue references — `#NNN` patterns — in:
 - The task/feature description (`$ARGUMENTS`)
-- The last 10–20 commit messages on the branch
+- Every commit message on the branch
 - the spec's `tracks:` issues (`build` only)
 
 Each candidate issue is verified via `gh issue view` to confirm it is `OPEN`. Live `Closes #NNN` lines (not HTML comments) are injected into the PR body. When the PR merges into `main`, GitHub automatically closes each linked issue.
@@ -187,7 +187,7 @@ Before the spec, a person can run `/component:explore <topic | #issue>` (`/syste
 | `tester` | sonnet | Acceptance tests from the spec before the code; pytest, coverage, bandit |
 | `migrations` | sonnet | Alembic migrations |
 | `observability` | sonnet | structlog + Prometheus + OTel scaffolding |
-| `release` | sonnet | Semver, CHANGELOG, release branch + PR |
+| `release` | sonnet | Follow-up after the tag: CHANGELOG entry and next development version in a PR; never tags |
 | `deployment` | sonnet | Dockerfile and GHCR CI (image only — manifests live in the system repo, ADR-017) |
 
 **Docs step.** After verification, `/component:build` reads `references/build-docs.md` in a repo whose shape declares `docs_writer` in `shapes.yml`. `cplat spec docs <id>` answers `needed` or `none` (the spec's `docs:` field, else its criteria); on `needed`, `cplat component build docs <id> --start` exports the OpenAPI document where `devbox.json` has an `openapi-export` recipe (the Python service template), the `docs-writer` (sonnet) writes only the README `docs:features` and `docs:usage` blocks and, in a service, `docs/api.md`, `--check` refuses any other change (one retry, then `--restore`), and the reviewer in docs mode records `## Docs` in `verification.md` (ADR-174).
@@ -254,7 +254,7 @@ The spec formats (`spec.md`, `design.md`, `plan.md`, `verification.md`, test tag
 | `observability` | sonnet | prometheus-net, OpenTelemetry .NET SDK, trace ids in the JSON log lines |
 | `release` | sonnet | CHANGELOG + PR; the tag is the version (the image's, or the package's for a library) |
 
-### Noun plugins (`component`, `api`, `resource`, `instance`, `issue`, `platform`)
+### Noun plugins (`component`, `api`, `resource`, `instance`, `issue`, `platform`, `cluster`)
 
 They have no agent. `/instance:promote`, `/instance:rollback`, `/component:add|set|remove`, `/resource:add|remove`, `/instance:secret`, `/instance:verify`, `/api:list` and `/platform:update` run `cplat instance promote|rollback|secret|verify`, `cplat component add|set|remove`, `cplat resource add|remove`, `cplat api list` and `cplat platform update` and relay its output; `/component:spec|plan|build|ship|verify|fix|release` dispatch the `svc` agents above.
 
@@ -262,7 +262,7 @@ They have no agent. `/instance:promote`, `/instance:rollback`, `/component:add|s
 
 | Agent | Model | Job |
 |---|---|---|
-| `system:planner` | opus | Multi-repo plan (`docs/plan/<slug>.md`, ADR-011): which repos change, in what order, with paste-ready prompts. opus because decomposition across repos is the hard judgement call |
+| `system:planner` | opus | Multi-repo plan (`docs/plan/<spec_id>.md`, ADR-011, ADR-026): which repo implements which criteria, in what order, against which contract. opus because decomposition across repos is the hard judgement call |
 
 ### `shared` plugin
 
@@ -314,4 +314,4 @@ Every rule in an agent or command prompt states its reason, so that an agent can
 - `model: opus` — agents whose primary output is *decisions* downstream agents consume (`product-manager`, `architect`, `system:planner`) or that judge the result (`reviewer`). One bad plan poisons the whole run, so the reasoning headroom pays for itself.
 - `model: sonnet` — execution agents (everything else).
 
-When adding a new agent that needs to run shell commands, copy the **devbox rule** from `coder.md` or `quality.md` into the system prompt so the new agent inherits the same convention: shell only via `devbox run <script>`, recipes pinned in `devbox.json`.
+When adding a new agent that needs to run shell commands, copy the **Shell rule** from `coder.md` or `quality.md` into the system prompt so the new agent inherits the same convention: shell only via `devbox run <script>`, recipes pinned in `devbox.json`.

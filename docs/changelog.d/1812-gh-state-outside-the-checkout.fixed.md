@@ -1,0 +1,2 @@
+A test of the image-reuse script no longer starts the real `gh` against the checkout (#1812): the test of a missing `gh` ran with `/usr/bin` on the PATH and no `HOME` or `XDG_STATE_HOME`, so a runner's real `gh` wrote `.local/state/gh/device-id` into the checkout and the suite blamed a random test (#1799, #1805, #1808). It now runs in a temporary directory with its own state homes.
+Caused by: unknown

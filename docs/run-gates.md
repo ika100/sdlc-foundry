@@ -1,6 +1,6 @@
 # How a run lands
 
-This page is for anyone who wants to know what an unattended run checks before it counts a change as done, and what it settles without asking you. It covers the smoke test in dev, the deploy gate, the unit sessions and the run allowlist.
+This page says what an unattended run checks before it counts a change as done, and what it settles without asking you. It covers the smoke test in dev, the deploy gate, the unit sessions and the run allowlist.
 
 ## Smoke in dev
 
@@ -15,9 +15,9 @@ After dev is healthy, `cplat component ship deploy` checks the [spec](GLOSSARY.m
 - **Retry and limit:** a red run is repeated once after 30 s; a pass on retry is reported as `passed on retry`. A run is killed after 600 s and counts as red.
 - **Red:** deploy escalates with cause `code` (`smoke red in dev: <n> failing (<spec>)`) and prints the failing tests and the last 60 output lines (secrets redacted). It files one `smoke-failure` issue in the service repo; one issue per failing set, a repeat adds a +1 comment. Dev is not rolled back. `/component:ship <spec>` resumes with smoke only.
 - **Not run:** no `--context`, a service not exposed in dev, an unreachable URL, a repo without the recipe or without a [system repo](GLOSSARY.md#system-repo) link. Deploy finishes `done`, never reports "passed", and lists the unchecked `(smoke)` criteria.
-- **The record:** the run record has a `smoke` section (outcome, counts, duration, retry, per-criterion result, failing tests, issue).
+- **The record:** the run record has a `smoke` section (outcome, counts, duration, retry, results, failing tests, issue).
 - **By hand:** `cplat instance verify [dev] [--base-url URL] [--spec SPEC] [--json]` in a service repo (exit 0 passed, 1 red, 3 not run); it files no issue.
-- **The dev URL** comes from the linked system repo: the service needs `expose:` and a `hosts.dev` template in `system.yaml`. An optional `urls.dev` overrides it (`{host}` is the host from `hosts`). For `*.localhost` hosts the port is `LOCAL_HTTP_PORT` when it is a number, else the port the k3d [cluster](GLOSSARY.md#cluster)'s Gateway listens on (cluster `LOCAL_CLUSTER`, a configured `k3d-<name>` context, else `<system>-local`), else 8088.
+- **The dev URL** comes from the linked system repo: the service needs `expose:` and a `hosts.dev` template in `system.yaml`. An optional `urls.dev` overrides it (`{host}` is the host from `hosts`). For `*.localhost` hosts the port is `LOCAL_HTTP_PORT` when numeric, else the one the k3d [cluster](GLOSSARY.md#cluster)'s Gateway listens on, else 8088.
 
 ## Deploy gate
 
@@ -42,7 +42,7 @@ A replay of `cplat component ship deploy` skips the dev smoke only when the reco
 The command `cplat instance promote <component> --to prod` compares the registry digest of the `sha-<40>` image staging runs with the release `X.Y.Z` image before it writes anything, for all services first.
 
 - **Equal digests:** the promotion goes on. The evidence and the PR body say `image digest: <digest> (same in staging and prod)`.
-- **A mismatch** refuses with "prod would not run what staging tested", both tags and both digests, and the fix. Either re-publish the release from the tested image (the release job re-tags the `sha-<40>` image instead of rebuilding it), or promote the release whose image is the staging one.
+- **A mismatch** refuses with "prod would not run what staging tested", both tags and digests, and the fix. Either re-publish the release from the tested image (the release job re-tags the `sha-<40>` image instead of rebuilding it), or promote the release whose image is the staging one.
 - **A missing tag,** a failed lookup (`gh auth refresh -s read:packages`) and a staging tag that is not a `sha-<40>` build refuse too.
 
 - `--dry-run` prints `staging: <tag> <digest>`, `prod: <tag> <digest>` and `match` or `mismatch` per service (`data.digests` with `--json`). A mismatch exits 1.
@@ -59,15 +59,15 @@ The command `cplat headless` runs a ship or build as a series of short sessions,
 - `verification`;
 - `land`.
 
-A batch holds up to `--parallel N` tasks (default 3) of one level that are `parallel_safe` with disjoint files. The session runs their coders at once and merges them in order, as build Phase 2 does. `--parallel 1` keeps one task per session.
+A batch holds up to `--parallel N` tasks (default 3) of one level that are `parallel_safe` with disjoint files. The session runs their coders at once and merges them in order. `--parallel 1` keeps one task per session.
 
 A plan of at most 2 tasks, or a chain of tasks (each depends on the one before) none of which is `parallel_safe`, is one unit `task:<id>,<id>`, whatever `--parallel` says. Its session builds the tasks in order and marks each done in a commit, so a later session starts at the first open task.
 
-A session gets `--unit <unit>`, follows only that unit (`plugins/component/references/unit-mode.md`) and stops at its checkpoint, a commit recorded in the run's units file. The next session starts the next unit, so one hard task no longer uses up the context, the stops and the budget of everything after it.
+A session gets `--unit <unit>`, follows only that unit (`plugins/component/references/unit-mode.md`) and stops at its checkpoint, a commit recorded in the run's units file. The next session starts the next unit, so one hard task cannot use up what the later ones need.
 
 Every unattended session starts lean. It has no MCP server and only the plugins the repo's [shape](GLOSSARY.md#shape) and the command use. It has only the built-in tools it and its subagents call: `Bash`, `Read`, `Edit`, `Write`, `Agent`, `SendMessage`. The `plan` unit and a session that runs a whole command also keep `Glob`, `Grep`, `WebSearch` and `WebFetch` for the architect, which has no `Bash` to search with.
 
-A call to a tool left out is denied, even when a subagent names it. A unit session's first model call went from 33 k to 21 k tokens of context, and every later call reads that context again. Set `CPLAT_HEADLESS_LEAN=0` to keep the defaults.
+A call to a tool left out is denied, even when a subagent names it. Lean cuts a unit session's first call from 33 k to 21 k tokens of context. Set `CPLAT_HEADLESS_LEAN=0` to keep the defaults.
 
 A unit session starts from its **briefing**. The command `cplat component ship start <spec> --unit <unit>` prints it (a build unit uses `cplat component ship unit --brief`; without `--brief` that command prints only where the run stands). It shows where the run stands and the unit's own instructions, cut at print time from the build instructions and `unit-mode.md` by heading ([ADR-128](adr/128-unit-briefings-are-cut-from-the-build-instructions.md)). When it cannot be cut, the command says why and the session reads `unit-mode.md` and the build instructions in full.
 
@@ -77,10 +77,12 @@ Before the first session, `cplat headless` and `cplat system ship repo start` ru
 
 The preflight first checks the run's refused rules against two sets of commands. One set is what the run needs, such as `git push origin feature/x`, `gh pr create` and a `gh api` read of a pull request. The other is what it must never run: a push to the default branch, a force push, a merge.
 
+The refused rules also block raw cluster writes in every unattended session: `kubectl apply`, `delete`, `patch`, `exec`, `rollout restart` and the other write verbs, and `helm install`, `upgrade`, `uninstall`, `delete`, `rollback`. They are refused plainly, with flags before the verb, in a pipe and with `--dry-run`. Reads stay open: `get`, `describe`, `logs`, `top`, `config`, `rollout status`, `wait`, `auth can-i`, `port-forward`, `helm list`, `helm template`. A run changes a cluster through `cplat` or a `devbox` script. The rules hold for every cluster, the local one included.
+
 - A refused rule that blocks a needed command prints `preflight failed: deny-rules: <rule> refuses "<command>", which the run needs; use: <corrected rule>`.
 - A command that no rule refuses prints `preflight failed: deny-rules: no rule refuses "<command>"; add: <rule>`.
 
-The run stops before any session. A `gh api` read of a pull request's `mergeable` or `mergeStateStatus` is not refused; the merge calls still are.
+A `gh api` read of a pull request's `mergeable` or `mergeStateStatus` is not refused; the merge calls still are.
 
 | Category | What to do |
 |---|---|
@@ -94,7 +96,7 @@ The run stops before any session. A `gh api` read of a pull request's `mergeable
 | `agent-worktree` | an agent worktree cannot be created, or lands outside the folders the session may work in: run `git worktree prune`, and make `.claude/worktrees` a plain folder inside the repo |
 | `model-unreachable` | a model the run uses is excluded by `availableModels` or `deniedModels`, or cannot be called with this machine's login: change the setting, run `claude /login`, or set a model the account may use |
 
-The checks run in this order: the existing ones, then the trust of each folder, the commands the agents run, the agent definitions, the agent worktree, and the models' settings. A model check call happens only when every other check passed. It is not counted in the budget, it is cached for an hour per model and account, and its tokens are listed under `preflight` in the run's log.
+The model check call happens only when every other check passed. It is not in the budget, is cached for an hour per model and account, and its tokens are listed under `preflight` in the run's log.
 
 The sessions get a **run allowlist** ([ADR-076](adr/076-an-unattended-run-gets-its-permissions-per-session-from-a-checked-run-allowlist.md)): the feature branch (switch, create), `commit -s`, `push` of that branch without force and `gh pr create`. It applies to this run's sessions only and no settings file is changed; `cplat headless` prints it at the start. Force pushes, pushes to the default branch and merges outside `cplat component ship land` stay refused.
 
@@ -134,7 +136,7 @@ The final gate is never selective. Before a PR is marked ready or landed, `devbo
 
 `cplat component ship land` and `cplat pr wait --merge` settle the small problems that have an obvious answer and stop only for a decision that is yours ([ADR-092](adr/092-a-land-settles-what-has-an-obvious-answer.md)):
 
-- **Merged is merged.** When GitHub accepted the merge, a failed local step after it prints one `WARNING:` line naming the step and the git error. Such steps are switching to or updating `main` and deleting the branch. The command exits 0 with the merge recorded. With `main` checked out in another worktree nothing tries to switch to it. "Merge conflicts" appears only when GitHub reports the PR as conflicting with its base.
+- **Merged is merged.** When GitHub accepted the merge, a failed local step after it (switching to or updating `main`, deleting the branch) prints one `WARNING:` line naming the step and the git error. The command exits 0 with the merge recorded. With `main` checked out in another worktree nothing tries to switch to it. "Merge conflicts" appears only when GitHub reports the PR as conflicting with its base.
 - **The head guard.** The merge is made only if the PR head is still the commit whose checks were judged. A commit pushed in between means no merge and a wait for the checks of the new head.
 - **Local commits go first.** Commits of the feature branch that the PR's head lacks are pushed the way `cplat component ship pr` does (local checks, no force), and only the checks of the pushed commit count. A refused push stops with `local commits not pushed` and the command to run.
 - **Generated-file conflicts.** A conflict only in the backlog index (`docs/backlog.md`, written by `cplat spec index`) is settled by merging `main`, regenerating the file, committing with sign-off and pushing. The land then waits for the new checks, at most 3 times per land.

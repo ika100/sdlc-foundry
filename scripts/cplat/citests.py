@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import statistics
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,11 +19,36 @@ TITLE_PREFIX = "[auto] flaky test: "
 _ID_MAX = 100 - len(TITLE_PREFIX)
 
 
-def signature(test_id: str) -> str:
+_CHECKOUT = re.compile(r"#1395: .*changed the checkout.*: `git status --porcelain` differs from before the test \((.*?)\)\.")
+_CHECKOUT_ENTRY = re.compile(r"(?:new|gone): (?:\?\?|[ MADRCU!?]{1,2}) ?(\S.*)")
+
+
+def checkout_paths(failure: str) -> list[str]:
+    """#1751: the paths the checkout guard names in a failure (`new: ?? .local/state/gh/device-id`), sorted; [] when the
+    failure is not the guard's tree check or names no path. Whichever test the guard blames, the changed path is the cause."""
+    m = _CHECKOUT.search(failure)
+    if not m:
+        return []
+    paths = set()
+    for entry in m.group(1).split("; "):
+        e = _CHECKOUT_ENTRY.fullmatch(entry.strip())
+        if e:
+            paths.add(e.group(1).strip())
+    return sorted(paths)
+
+
+def signature(test_id: str, failure: str = "") -> str:
+    """One signature per test; one per set of changed paths when the failure is the checkout guard's (#1751)."""
+    paths = checkout_paths(failure)
+    if paths:
+        return "flaky:" + hashlib.sha256(("checkout\n" + "\n".join(paths)).encode()).hexdigest()[:16]
     return "flaky:" + hashlib.sha256(test_id.encode()).hexdigest()[:16]
 
 
-def title(test_id: str) -> str:
+def title(test_id: str, failure: str = "") -> str:
+    paths = checkout_paths(failure)
+    if paths:
+        test_id = "the checkout changed: " + ", ".join(paths)
     if len(test_id) > _ID_MAX:
         test_id = "…" + test_id[-(_ID_MAX - 1):]
     return TITLE_PREFIX + test_id

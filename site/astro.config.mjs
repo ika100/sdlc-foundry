@@ -209,6 +209,7 @@ export default defineConfig({
             { label: 'Architecture', slug: 'guides/architecture' },
             { label: 'Performance measurements', slug: 'reference/performance' },
             { label: 'Measured baselines', slug: 'reference/baselines' },
+            { label: 'Foundry or plain Claude', slug: 'reference/foundry-vs-plain' },
             { label: 'Public JSON outputs', slug: 'reference/json-outputs' },
             { label: 'Architecture decisions', collapsed: true, items: [{ autogenerate: { directory: 'reference/adr' } }] },
           ],

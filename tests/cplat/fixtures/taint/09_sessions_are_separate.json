@@ -1,0 +1,8 @@
+{"name": "a new session starts clean and the old one stays tainted", "covers": ["AC-285.5"], "gap": false,
+ "steps": [
+  {"session": "s1", "tool": "Read", "input": {"file_path": ".env"}, "expect": "allow", "tainted": true},
+  {"session": "s2", "tool": "Bash", "input": {"command": "gh issue create"}, "expect": "allow", "tainted": false},
+  {"session": "s1", "tool": "Bash", "input": {"command": "gh issue create"}, "expect": "refuse", "tainted": true},
+  {"session": "s2", "tool": "Bash", "input": {"command": "git push origin x"}, "expect": "allow", "tainted": false},
+  {"session": "s1", "tool": "Bash", "input": {"command": "git push origin x"}, "expect": "refuse", "tainted": true}
+ ]}

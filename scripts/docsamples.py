@@ -5,7 +5,8 @@
 
 A marker is a comment on the line before the opening fence: `<!-- sample: fast [repo=<shape>] [file=<name>] [cwd=<dir>] -->`
 in `.md`, `{/* sample: ... */}` in `.mdx`. Kinds: fast, e2e, output, illustration, manual: <reason>.
-`check_samples` is the rule `samples` of check-docs.py.
+`check_samples` is the rule `samples` of check-docs.py; an `e2e` shell block must show output to compare (spec 289), and
+`e2e_coverage` is the whole-site rule `e2e-samples`: some reader page keeps a shell or console `e2e` block.
 """
 import argparse
 import json
@@ -19,12 +20,10 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site" / "src" / "content" / "docs"
-# synced from docs/ at build time (site/.gitignore): checked at their source
-SITE_GENERATED = ("guides/", "reference/", "community/", "vision/design-history", "vision/end-to-end-scenario")
-# published by sync-docs.mjs but written for maintainers, or quoting what the reader pages ban
-EXCLUDED = {"docs/AGENTS.md", "docs/BASELINES.md", "docs/PERFORMANCE.md", "docs/CHANGELOG.md", "docs/backlog.md",
-            "docs/STYLE-GUIDE.md"}
-EXCLUDED_DIRS = ("docs/adr/", "docs/specs/", "plugins/")
+sys.path.insert(0, str(ROOT / "scripts" / "cplat"))
+from readerpages import EXCLUDED, EXCLUDED_DIRS, SITE_GENERATED  # noqa: E402,F401  (re-exported, spec 289)
+from readerpages import reader_pages as _reader_pages  # noqa: E402
+
 SHELL_LANGS = {"bash", "sh", "shell", "zsh", "console", "shell-session"}
 YAML_LANGS = {"yaml", "yml"}
 NEEDS_MARKER = SHELL_LANGS | YAML_LANGS
@@ -34,8 +33,6 @@ FENCE = re.compile(r"^(\s*)(`{3,}|~{3,})\s*([\w-]*)")
 MARKER = re.compile(r"^\s*(?:<!--\s*sample:\s*(.*?)\s*-->|\{/\*\s*sample:\s*(.*?)\s*\*/\})\s*$")
 SYSTEM = re.compile(r"^\s*(?:<!--\s*sample-system:\s*(.*?)\s*-->|\{/\*\s*sample-system:\s*(.*?)\s*\*/\})\s*$")
 PLACEHOLDER = re.compile(r"<[A-Za-z][\w .:/|-]*>")
-SYNCED = re.compile(r"src:\s*'(docs/[^']+)'")
-SYNCED_SLUG = re.compile(r"src:\s*'[^']+',\s*slug:\s*'([^']+)'")  # the site copies sync-docs writes (git-ignored)
 
 
 @dataclass(frozen=True)
@@ -52,20 +49,7 @@ class Block:
 
 def reader_pages(root: Path = ROOT) -> list[Path]:
     """README, the docs/ pages the site syncs (less the internal ones) and the hand-written site pages."""
-    out = [root / "README.md"]
-    sync = root / "site" / "scripts" / "sync-docs.mjs"
-    srcs = SYNCED.findall(sync.read_text()) if sync.is_file() else []
-    for src in dict.fromkeys(srcs):
-        if src in EXCLUDED or src.startswith(EXCLUDED_DIRS) or not src.endswith(".md"):
-            continue
-        if (root / src).is_file():
-            out.append(root / src)
-    site = root / "site" / "src" / "content" / "docs"
-    copies = set(SYNCED_SLUG.findall(sync.read_text())) if sync.is_file() else set()
-    out += [f for f in sorted(site.rglob("*.md*"))
-            if f.suffix in (".md", ".mdx") and not f.relative_to(site).as_posix().startswith(SITE_GENERATED)
-            and f.relative_to(site).with_suffix("").as_posix() not in copies]
-    return [p for p in out if p.is_file()]
+    return _reader_pages(root)
 
 
 def _parse_marker(body: str) -> tuple[str, str | None, dict[str, str]]:
@@ -148,11 +132,34 @@ def check_manifest(block: str) -> str | None:
     return None
 
 
+def _shown_output(bs: list[Block], i: int) -> bool:
+    """The page shows a line other than `...` as the output of block i (console output lines, else a following `output` block)."""
+    b = bs[i]
+    if b.lang in ("console", "shell-session"):
+        shown = [ln for ln in b.text.splitlines() if not ln.startswith("$ ")]
+    else:
+        nxt = bs[i + 1] if i + 1 < len(bs) else None
+        shown = nxt.text.splitlines() if nxt is not None and nxt.marker == "output" else []
+    return any(ln.strip() and ln.strip() != "..." for ln in shown)
+
+
+E2E_COVERAGE = ("e2e samples: no shell or console block on a reader page is marked e2e, so the cluster e2e would have nothing "
+                "to run; mark a read-only sample e2e and show its output")
+
+
+def e2e_coverage(pages: list[Path]) -> list[str]:
+    """The whole-site rule `e2e-samples`: some page holds a shell or console block marked e2e (YAML blocks do not count)."""
+    if any(b.marker == "e2e" and b.lang in SHELL_LANGS for page in pages for b in blocks(page)):
+        return []
+    return [E2E_COVERAGE]
+
+
 def check_samples(page: Path, rel: str) -> list[str]:
     """Problem lines of the rule `samples`."""
     problems: list[str] = []
     prev: Block | None = None
-    for b in blocks(page):
+    bs = blocks(page)
+    for i, b in enumerate(bs):
         at = f"{rel}:{b.line}:"
         if b.marker is None:
             if b.lang in NEEDS_MARKER:
@@ -174,6 +181,10 @@ def check_samples(page: Path, rel: str) -> list[str]:
                 data = None
             if is_manifest(data) and (err := check_manifest(b.text)):
                 problems.append(f"{at} {err}")
+        elif b.marker == "e2e" and b.lang in SHELL_LANGS:
+            if not _shown_output(bs, i):
+                problems.append(f"{at} e2e block shows no output to compare: follow it with an output block "
+                                "(or console output lines) that has a line other than ...")
         elif b.marker == "illustration" and b.lang in SHELL_LANGS and not PLACEHOLDER.search(b.text):
             problems.append(f"{at} {b.lang} illustration has no <placeholder>: mark it fast, e2e or manual: <reason>")
         prev = b

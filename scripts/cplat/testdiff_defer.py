@@ -65,6 +65,42 @@ def judge(old: str | None, new: str | None, f: str, answer: str | None) -> tuple
     return False, NO_ANSWER
 
 
+def judge_recorded(root: Path, old: str | None, new: str | None, f: str,
+                   answer: str | None) -> tuple[bool, str, list[dict]]:
+    """Spec 275: `judge` after the one-to-one retag that a spec on the default branch records, or the answer settles, is
+    applied. (ok, rule or reason, retag) with retag `[{"from", "to", "by", "spec"}]`."""
+    import answer_records
+    import spec
+    import testdiff_retag
+    if old is None or new is None:
+        return False, "new or deleted file", []
+    gone = spec._test_names(old) - spec._test_names(new)
+    if gone:
+        return False, f"test removed or renamed: {', '.join(sorted(gone))}", []
+    ps = testdiff_retag.pairs(old, new)
+    ids_old, ids_new = set(spec.AC_ANY.findall(old)), set(spec.AC_ANY.findall(new))
+    if ps is None:
+        return False, f"criterion ids changed: {sorted(ids_old ^ ids_new)}", []
+    ref = answer_records.default_ref(root)
+    by_spec = {p: testdiff_retag.recorded_in(root, p, ref) for p in ps}
+    open_ = [p for p in ps if by_spec[p] is None]
+    if open_ and answer is None:
+        return False, f"criterion ids changed: {sorted(ids_old ^ ids_new)} {NO_RECORD}{testdiff_retag.describe(open_)})", []
+    ok, rule = judge(testdiff_retag.apply(old, ps), new, f, answer)
+    if not ok:
+        return False, rule, []
+    if open_:
+        rule = "answer"
+    retag = [{"from": a, "to": b, "by": "answer" if by_spec[(a, b)] is None else "spec", "spec": by_spec[(a, b)]}
+             for a, b in ps]
+    return True, rule, retag
+
+
+def _retag_text(retag: list[dict]) -> str:
+    return "".join(f"; retag {r['from']} -> {r['to']} " + (f"recorded in {r['spec']}" if r["by"] == "spec" else "by the answer")
+                   for r in retag)
+
+
 def _segments(text: str) -> dict[str, str]:
     import spec
     starts = sorted((m.start(), m.group(m.lastindex)) for rx in spec._TEST_DEFS for m in rx.finditer(text))
@@ -115,24 +151,32 @@ def names_file(text: str, f: str) -> bool:
     return re.search(rf"(?<![\w.-])(?:\./)?{path}(?![\w-])|(?<![\w./-]){base}(?![\w-])", text) is not None
 
 
-def _spec_answers(root: Path) -> list[str]:
-    """The answers the person gave with `cplat dispatch answer`, as the committed spec.md records them in its Changelog
-    (`- <date> answer to the stop of <unit> approved by the user: "<text>"`), newest first. #1408: a restarted unit has no
-    `resumed_from` and no CPLAT_SHIP_ANSWER, but the spec keeps the answer. Only the committed spec counts (HEAD), not an
-    edit of the work tree."""
+def _answer_spec(root: Path, red: str | None) -> str | None:
+    """The spec whose Changelog answers count (AC-275.3); without `red` the ship state's spec alone."""
+    if red:
+        import answer_records
+        return answer_records.spec_for_answers(root, red)
     sid = _state(root).get("spec")
-    if not sid:
-        return []
-    out = _git_bytes(root, "show", f"HEAD:docs/specs/{sid}/spec.md")
-    if out.returncode != 0:
-        return []
-    return [m.group(1) for m in _CHANGELOG_ANSWER.finditer(out.stdout.decode("utf-8", "replace"))][::-1]
+    return str(sid) if sid else None
 
 
-def answers_about(root: Path, f: str) -> list[str]:
+def _spec_answers(root: Path, red: str | None = None) -> list[str]:
+    """The answers the person gave with `cplat dispatch answer`, as the Changelog of the spec found by AC-275.3 records them
+    (`- <date> answer to the stop of <unit> approved by the user: "<text>"`), newest first. #1408: a restarted unit has no
+    `resumed_from` and no CPLAT_SHIP_ANSWER, but the spec keeps the answer. Only a trusted line counts: one the default
+    branch holds, or one a recorded answer commit added (`answer_records.trusted_answers`)."""
+    import answer_records
+    sid = _answer_spec(root, red)
+    return answer_records.trusted_answers(root, sid) if sid else []
+
+
+def answers_about(root: Path, f: str, red: str | None = None) -> list[str]:
     """Every recorded answer that is about `f`, newest first: the resume's answer (`resumed_from.answer`, which
     CPLAT_SHIP_ANSWER sets) when it names `f` itself, or when the escalation it answered was a decision whose reason or
-    questions named `f` (a bare `yes` to "Apply the change to <f>?"); then each answer in the spec's Changelog that names `f`."""
+    questions named `f` (a bare `yes` to "Apply the change to <f>?"); then each trusted answer in the spec's Changelog that
+    names `f`. With `red` and no spec for answers, none (AC-275.3)."""
+    if red and _answer_spec(root, red) is None:
+        return []
     found: list[str] = []
     prev = _state(root).get("resumed_from")
     answer = prev.get("answer") if isinstance(prev, dict) else None
@@ -141,14 +185,14 @@ def answers_about(root: Path, f: str) -> list[str]:
         texts += [str(q.get("text") or "") if isinstance(q, dict) else str(q) for q in prev.get("questions") or []]
         if names_file(answer, f) or (prev.get("cause") == "decision" and any(names_file(t, f) for t in texts)):
             found.append(answer)
-    found += [a for a in _spec_answers(root) if a.strip() and names_file(a, f) and a not in found]
+    found += [a for a in _spec_answers(root, red) if a.strip() and names_file(a, f) and a not in found]
     return found
 
 
-def answer_for(root: Path, f: str) -> str | None:
+def answer_for(root: Path, f: str, red: str | None = None) -> str | None:
     """The answer that approves a change of `f`: the newest answer about `f` (`answers_about`), when it is affirmative.
     A newer answer that rejects the change (`no, do not apply …`) is never outweighed by an older approval."""
-    found = answers_about(root, f)
+    found = answers_about(root, f, red)
     return found[0] if found and affirmative(found[0]) else None
 
 
@@ -187,11 +231,15 @@ def repo_slug(root: Path) -> str | None:
     return f"{m.group(1)}/{m.group(2)}" if m else runs.repo_slug(root)
 
 
-def _spec_id(root: Path, f: str, text: str) -> str:
+def _spec_id(root: Path, f: str, text: str, red: str | None = None) -> str:
     import spec
     sid = _state(root).get("spec")
     if sid:
         return str(sid)
+    if red:
+        import answer_records
+        if (found_id := answer_records.spec_for_answers(root, red)):
+            return found_id
     found = spec.judged_specs(root)
     ids = set(spec.AC_ANY.findall(text))
     mine = [s for s in found if ids & {a.id for a in s.acs()}]
@@ -260,7 +308,7 @@ def _upsert(entry: dict) -> None:
         items = _read()
         for e in items:
             if (e.get("repo"), e.get("spec"), e.get("file"), e.get("status")) == (entry["repo"], entry["spec"], entry["file"], "pending"):
-                for k in ("rule", "reason", "answer", "diff", "sha256", "task", "at"):
+                for k in ("rule", "reason", "answer", "diff", "sha256", "task", "at", "retag"):
                     e[k] = entry[k]
                 break
         else:
@@ -271,7 +319,7 @@ def _upsert(entry: dict) -> None:
 # ---------------- recording ----------------
 
 def _record(root: Path, red: str, f: str, old: str, new_bytes: bytes, rule: str, answer: str, task: str | None, reason: str,
-            spec_id: str | None = None) -> None:
+            spec_id: str | None = None, retag: list[dict] | None = None) -> None:
     import spec
     new = new_bytes.decode("utf-8", "replace")
     path = spec._approvals_path(root)
@@ -293,13 +341,14 @@ def _record(root: Path, red: str, f: str, old: str, new_bytes: bytes, rule: str,
     mine[f] = {"sha256": digest, "reason": reason, "kind": "deferred", "rule": rule, "at": at, "blob": kept}
     path.write_text(json.dumps(data, indent=2) + "\n")
     run_id = runs.current_run(root)
-    _upsert({"repo": repo_slug(root), "spec": spec_id or _spec_id(root, f, new),
+    _upsert({"repo": repo_slug(root), "spec": spec_id or _spec_id(root, f, new, red),
              "branch": core.run(["git", "branch", "--show-current"], cwd=root, check=False).stdout.strip(),
              "run_id": run_id, "file": f, "task": task, "rule": rule, "reason": reason, "answer": answer, "diff": diff,
              "red": sha, "sha256": digest, "before_blob": before, "previous_approval": previous, "status": "pending", "at": at,
-             "settled_at": None, "settle_reason": None, "settle_ref": None})
+             "settled_at": None, "settle_reason": None, "settle_ref": None,
+             "retag": retag or []})
     item = {"file": f, "task": task, "rule": rule, "reason": reason, "answer": answer, "diff": diff, "red": sha,
-            "sha256": digest, "status": "pending", "at": at}
+            "sha256": digest, "status": "pending", "at": at, "retag": retag or []}
 
     def upsert(rec: dict) -> None:
         items = [i for i in rec.get("deferred_test_approvals") or [] if not (isinstance(i, dict) and i.get("file") == f)]
@@ -307,8 +356,10 @@ def _record(root: Path, red: str, f: str, old: str, new_bytes: bytes, rule: str,
     runs.mutate(run_id, upsert)
 
 
-def _refused(root: Path, f: str, task: str | None, why: str) -> None:
-    item = {"file": f, "task": task, "reason": why, "at": _now()}
+def _refused(root: Path, f: str, task: str | None, why: str, sha256: str | None = None, proposed: str | None = None,
+             diff: str | None = None, spec: str | None = None) -> None:
+    item = {"file": f, "task": task, "reason": why, "at": _now(), "sha256": sha256, "proposed": proposed, "diff": diff,
+            "spec": spec}
 
     def add(rec: dict) -> None:
         rec["deferred_test_refusals"] = [*(rec.get("deferred_test_refusals") or []), item]
@@ -317,6 +368,7 @@ def _refused(root: Path, f: str, task: str | None, why: str) -> None:
 
 ANSWERABLE = "assertion lines changed"    # the one refusal an answer naming the file lets through (`judge`)
 NO_ANSWER = "assertion lines changed (no answer names this file)"
+NO_RECORD = "(no spec or answer records "
 REJECTED = "assertion lines changed (the newest answer naming this file does not approve it)"
 
 
@@ -327,6 +379,10 @@ def escalate_hint(f: str, why: str, reason: str, summary: str) -> str:
     def q(text: str) -> str:
         return text.replace("'", "’")
     head = f"  escalate: cplat component ship escalate '{q(f)}: frozen acceptance test change refused ({q(why)})' --cause decision "
+    if why.startswith("criterion ids changed:") and NO_RECORD in why:
+        pairs = why.split(NO_RECORD, 1)[1].removesuffix(")")
+        return (head + f"--question 'Apply the retag {q(pairs)} to {q(f)} as a deferred approval ({q(reason)}; {q(summary)})? "
+                "(suggested: yes, apply the retag as a deferred approval)'")
     if why.startswith(ANSWERABLE):
         return (head + f"--question 'Apply the proposed change to {q(f)}: {q(reason)}; {q(summary)}? "
                 "(suggested: yes, apply it as a deferred approval)'")
@@ -336,7 +392,9 @@ def escalate_hint(f: str, why: str, reason: str, summary: str) -> str:
 
 def defer(root: Path, red: str, files: list[str], task: str | None, reason: str) -> list[tuple[str, bool, str]]:
     """Judge and record each file; [(file, accepted, output text)] in argument order."""
+    import answer_records
     out: list[tuple[str, bool, str]] = []
+    spec_found = answer_records.spec_for_answers(root, red)
     for f in files:
         old = last_accepted(root, red, f)
         raw = (root / f).read_bytes() if (root / f).is_file() else None
@@ -344,16 +402,19 @@ def defer(root: Path, red: str, files: list[str], task: str | None, reason: str)
         if old is not None and new is not None and old == new:
             out.append((f, True, f"{f}: unchanged — nothing recorded"))
             continue
-        answer = answer_for(root, f)
-        ok, what = judge(old, new, f, answer)
-        if not ok and what == NO_ANSWER and answers_about(root, f):
+        lead = f"{f}: no spec found for recorded answers\n" if spec_found is None else ""
+        answer = None if spec_found is None else answer_for(root, f, red)
+        ok, what, retag = judge_recorded(root, old, new, f, answer)
+        if not ok and what == NO_ANSWER and answers_about(root, f, red):
             what = REJECTED                     # #1408: an answer names the file but does not approve the change
         if ok:
-            _record(root, red, f, old or "", raw or b"", what, (answer or "") if what == "answer" else "", task, reason)
-            out.append((f, True, f"{f}: deferred approval recorded (rule: {what})"))
+            _record(root, red, f, old or "", raw or b"", what, (answer or "") if what == "answer" else "", task, reason,
+                    retag=retag)
+            out.append((f, True, f"{lead}{f}: deferred approval recorded (rule: {what}{_retag_text(retag)})"))
             continue
-        _refused(root, f, task, what)
         summary = diff_summary(old, new) if old is not None and new is not None else "no comparable content"
+        _refused(root, f, task, what, sha256=hashlib.sha256(raw).hexdigest() if raw is not None else None, proposed=reason,
+                 diff=summary, spec=spec_found or _spec_id(root, f, new or "", red) or None)
         back = ""
         if old is not None and new is not None:
             if _committed(root, f, raw):
@@ -369,7 +430,7 @@ def defer(root: Path, red: str, files: list[str], task: str | None, reason: str)
                             "(committed lines are never removed)")
             elif _put_back(root, f, old):
                 back = f"\n{f}: put back to its last accepted content"
-        out.append((f, False, f"{f}: refused — {what}{back}\n{escalate_hint(f, what, reason, summary)}{refusal_fix(f)}"))
+        out.append((f, False, f"{lead}{f}: refused — {what}{back}\n{escalate_hint(f, what, reason, summary)}{refusal_fix(f)}"))
     return out
 
 

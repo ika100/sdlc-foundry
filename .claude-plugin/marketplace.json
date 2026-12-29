@@ -9,7 +9,7 @@
     {
       "name": "svc",
       "source": "./plugins/svc",
-      "version": "5.1.0",
+      "version": "5.1.2",
       "description": "Spec-driven pipeline for every service shape: spec → plan → failing acceptance tests → parallel coders → quality ‖ tests ‖ security → verify against the spec → PR.",
       "category": "agents",
       "tags": [
@@ -22,7 +22,7 @@
     {
       "name": "web",
       "source": "./plugins/web",
-      "version": "0.10.0",
+      "version": "0.10.1",
       "description": "Agents for Next.js (App Router, pnpm, TypeScript) web repos: coder, tester, deployment, observability, release.",
       "category": "agents",
       "tags": [
@@ -36,7 +36,7 @@
     {
       "name": "svc-ts",
       "source": "./plugins/svc-ts",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "description": "Agents for TypeScript service and library repos (Fastify, pino, Vitest, pnpm, distroless Node; ESM npm packages on GitHub Packages): coder, tester, deployment, observability, release.",
       "category": "agents",
       "tags": [
@@ -49,7 +49,7 @@
     {
       "name": "svc-dotnet",
       "source": "./plugins/svc-dotnet",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Agents for .NET service repos (ASP.NET Core minimal APIs, xUnit, optional EF Core/PostgreSQL, chiseled .NET image): coder, tester, deployment, observability, release.",
       "category": "agents",
       "tags": [
@@ -62,7 +62,7 @@
     {
       "name": "svc-go",
       "source": "./plugins/svc-go",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "description": "Agents for Go service repos (chi, slog, golangci-lint, distroless): coder, tester, deployment, observability, release.",
       "category": "agents",
       "tags": [
@@ -75,7 +75,7 @@
     {
       "name": "svc-java",
       "source": "./plugins/svc-java",
-      "version": "0.10.0",
+      "version": "0.10.1",
       "description": "Agents for Java service and library repos (Spring Boot 4, Maven, JDK 21, distroless; plain jars on GitHub Packages): coder, tester, deployment, observability, release.",
       "category": "agents",
       "tags": [
@@ -89,7 +89,7 @@
     {
       "name": "shared",
       "source": "./plugins/shared",
-      "version": "2.0.0",
+      "version": "2.2.2",
       "description": "The cplat launcher every sdlc-foundry command calls, the quality and security agents and the session hooks. The other plugins depend on it and install it with them.",
       "category": "agents",
       "tags": [
@@ -101,7 +101,7 @@
     {
       "name": "system",
       "source": "./plugins/system",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "description": "Spec-driven features across a system's components (system repo): /system:new creates a system, /system:status shows it, /system:spec writes the system spec, /system:plan assigns its criteria to the component repos (ADR-011/026), /system:ship ships it unattended in plan order (ADR-042). Provides the planner agent.",
       "category": "agents",
       "tags": [
@@ -115,7 +115,7 @@
     {
       "name": "component",
       "source": "./plugins/component",
-      "version": "1.39.0",
+      "version": "1.41.0",
       "description": "The component commands: /component:new, add, set, remove, spec, plan, build, verify, check, ship, fix and release. Component repos run the spec-driven pipeline (spec, plan, build, verify, ship); system repos add, change and remove components. Agents come from the svc and language plugins.",
       "category": "agents",
       "tags": [
