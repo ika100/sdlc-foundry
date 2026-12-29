@@ -17,18 +17,21 @@ tasks:
     covers: [AC-277.1, AC-277.2, AC-277.3, AC-277.4, AC-277.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: "Go audit: govulncheck JSON and vulncheck-verdict.go"
     files: [templates/service-go/scripts/deps.sh, templates/service-go/scripts/vulncheck-verdict.go, templates/service-go/devbox.json.jinja]
     covers: [AC-277.1, AC-277.2, AC-277.3, AC-277.4, AC-277.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: "Java audit: Dependency-Check suppressions, trivy ignorefile, plain .trivyignore transition"
     files: [templates/service-java/scripts/deps.sh, templates/library-java/scripts/deps.sh]
     covers: [AC-277.1, AC-277.2, AC-277.3, AC-277.5, AC-277.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: ".NET audit: trivy ignorefile, plain .trivyignore transition"
     files: [templates/service-dotnet/scripts/deps.sh, templates/library-dotnet/scripts/deps.sh]
