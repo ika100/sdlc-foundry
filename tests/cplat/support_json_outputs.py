@@ -140,6 +140,10 @@ def _status_docs(tmp_path: Path, mp) -> list[dict]:
     release_hold.stop(SLUG, "merge")                          # a release stopped at a confirmation: `release_hold.expires`
     docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={
         "mode": "cost", "usd_per_day": 5, "usd_per_month": 100, "tokens_per_day": 20_000_000})))
+    import dispatch_slots
+    with mp.context() as m:                                   # the pace lowers the ship cap: `slots.ship.cap_reason` is set
+        m.setattr(dispatch_slots, "pace_cap", lambda pace, total, running, now: (1, "pace"))
+        docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, ship_slots=3, budget={"mode": "plan"})))
     return docs
 
 
@@ -179,6 +183,10 @@ def _plan_docs(tmp_path: Path, mp) -> list[dict]:
         command="cplat headless", pid=999, since="2026-11-10T10:00:00", checkout="/work/manual", unit=None)])
     docs.append(dispatch_view.plan_doc(repo, SLUG, _policy(repo, slots=2, budget={"mode": "cost", "tokens_per_day": 20_000_000}),
                                        _candidates()))
+    import dispatch_slots
+    with mp.context() as m:                                   # the pace lowers the ship cap: `slots.ship.cap_reason` is set
+        m.setattr(dispatch_slots, "pace_cap", lambda pace, total, running, now: (1, "pace"))
+        docs.append(dispatch_view.plan_doc(repo, SLUG, _policy(repo, slots=2, ship_slots=2, budget={"mode": "plan"}), _candidates()))
     return docs
 
 
