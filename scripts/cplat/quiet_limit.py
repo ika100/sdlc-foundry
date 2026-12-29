@@ -3,7 +3,8 @@ started and names the tests that still run, learned from an injected pytest plug
 
 A hung test stops the run sooner: in a repo whose `platform_test_limit` plugin has the backstop, one test that started and did
 not end within HUNG_SECONDS (its own limit plus 60 s when it sets one) makes quiet print every test process's stacks into the
-log, stop the run and name the test with its place in the stacks (`hung: <test id> … at <file>:<line> in <function>`)."""
+log, stop the run and name the test with its place in the stacks (`hung: <test id> … at <file>:<line> in <function>`).
+A run whose log or progress file still grows is neither hung nor stalled: a slow test on a loaded host is not a blocked one (AC-270.12)."""
 from __future__ import annotations
 
 import atexit
@@ -262,6 +263,13 @@ def start(cmd: list[str], *, cwd: Path, out, env: dict[str, str]) -> subprocess.
     return proc
 
 
+def _size(path: Path | None) -> int:
+    try:
+        return -1 if path is None else path.stat().st_size
+    except OSError:
+        return -1
+
+
 def _ended(progress: Path) -> int:
     try:
         return sum(1 for ln in progress.read_text(errors="replace").splitlines() if ln.startswith("end "))
@@ -270,10 +278,11 @@ def _ended(progress: Path) -> int:
 
 
 def wait_until(proc: subprocess.Popen, deadline: float, watch: Path | None = None, *, stall: float | None = None,
-               progress: Path | None = None) -> int | Hung | Stalled | None:
+               progress: Path | None = None, log: Path | None = None) -> int | Hung | Stalled | None:
     """Exit code of `proc`, None when the monotonic `deadline` passes first, a `Hung` when `watch` (a progress file) shows a
     test that started and did not end within its time, or a `Stalled` when `stall` seconds pass with no test ending in
-    `progress` (counted from the start of the wait)."""
+    `progress` (counted from the start of the wait or the last growth of `log` or `progress`, whichever is later); a test
+    past its time is hung only when neither file grew for that time either."""
     if watch is None and stall is None:
         try:
             return proc.wait(timeout=max(deadline - time.monotonic(), 0))
@@ -281,6 +290,7 @@ def wait_until(proc: subprocess.Popen, deadline: float, watch: Path | None = Non
             return None
     seen: dict[str, float] = {}
     ended, last_end, size = 0, time.monotonic(), -1
+    grew_at, sizes = last_end, (_size(log), _size(progress))
     while True:
         left = deadline - time.monotonic()
         if left <= 0:
@@ -290,8 +300,11 @@ def wait_until(proc: subprocess.Popen, deadline: float, watch: Path | None = Non
         except subprocess.TimeoutExpired:
             pass
         now = time.monotonic()
+        current = (_size(log), _size(progress))
+        if current != sizes:
+            sizes, grew_at = current, now
         if watch is not None:
-            hung = _hung(watch, seen, now)
+            hung = _hung(watch, seen, now, grew_at)
             if hung is not None:
                 return hung
         if stall is not None and progress is not None:
@@ -304,7 +317,7 @@ def wait_until(proc: subprocess.Popen, deadline: float, watch: Path | None = Non
                 count = _ended(progress)
                 if count != ended:
                     ended, last_end = count, now
-            if now - last_end >= stall:
+            if now - max(last_end, grew_at) >= stall:
                 return Stalled(stall)
 
 
@@ -334,7 +347,7 @@ def stack_pids(progress: Path) -> list[int]:
     return [int(rest) for kind, rest in _limit_records(progress) if kind == "pid" and rest.strip().isdigit()]
 
 
-def _hung(progress: Path, seen: dict[str, float], now: float) -> Hung | None:
+def _hung(progress: Path, seen: dict[str, float], now: float, grew_at: float = float("-inf")) -> Hung | None:
     """The first running test past its time; `seen` keeps when each running test was first seen."""
     running = still_running(progress) or []
     for gone in set(seen) - set(running):
@@ -347,7 +360,7 @@ def _hung(progress: Path, seen: dict[str, float], now: float) -> Hung | None:
         if own == 0:
             continue
         after = HUNG_SECONDS if own is None else max(HUNG_SECONDS, own + HUNG_MARGIN_SECONDS)
-        if now - seen[node] >= after:
+        if now - seen[node] >= after and now - grew_at >= after:
             return Hung(node, after)
     return None
 
