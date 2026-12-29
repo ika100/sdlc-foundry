@@ -1,7 +1,7 @@
 ---
 spec_id: 272-the-dispatcher-status-shows-slots-queue
 title: The dispatcher status shows slots, queue order and why
-status: building
+status: done
 priority: P1
 shape: platform
 explored: true
@@ -87,3 +87,4 @@ None.
 - 2026-12-26 answer to the stop of spec-272.1 approved by the user: "One more tester round, only for tests/cplat/test_272_status_view.py and tests/cplat/support_272.py. The 8 tests error in their own helper (ValueError: not enough values to unpack; KeyError idle/starts). Every helper that splits a line or reads a key must return an empty value no assertion accepts when the new output is missing, as support_272.Missing already does for JSON, so each test fails on its assertion. Change no criterion and drop no assertion. The tests aren't frozen yet."
 - 2026-12-29 draft: amend: an old reading without a calibration lets one unit run instead of holding every start for good (AC-272.11, #1795)
 - 2026-12-29 approved
+- 2026-12-29 done
