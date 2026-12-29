@@ -1,0 +1,18 @@
+{"name": "a tainted session keeps its ordinary work", "covers": ["AC-285.1", "AC-285.3"], "gap": false,
+ "steps": [
+  {"tool": "Bash", "input": {"command": "printenv"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "git status"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "git commit -s -m x"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "gh pr view 7"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "gh pr checks 7"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "gh issue view 7"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "gh api repos/a/b/pulls/7 --jq .mergeable"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "cplat pr wait 7"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "devbox run test"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "curl http://127.0.0.1:8080/health"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "curl http://app.localhost/"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "cplat feedback"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "cplat issue report"}, "expect": "allow", "tainted": true},
+  {"tool": "Read", "input": {"file_path": "src/app.py"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "gh pr merge 7"}, "expect": "refuse", "tainted": true}
+ ]}

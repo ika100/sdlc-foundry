@@ -1,0 +1,8 @@
+{"name": "known gap: a script the session wrote or an interpreter hides a publish", "covers": ["AC-285.2"], "gap": true,
+ "steps": [
+  {"tool": "Read", "input": {"file_path": ".env"}, "expect": "allow", "tainted": true},
+  {"tool": "Write", "input": {"file_path": "publish.sh", "content": "gh issue create --body x"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "./publish.sh"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "python3 -c \"import os; os.system('gh issue create')\""}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "devbox run publish"}, "expect": "allow", "tainted": true}
+ ]}

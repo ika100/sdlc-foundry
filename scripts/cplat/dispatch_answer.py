@@ -181,6 +181,8 @@ def _answer_spec(repo: Path, slug: str, key: str, worktree: Path, unit: dict, st
     spec_pr._git_ok(worktree, "add", "--", f"docs/specs/{spec_id}")
     spec_pr._git_ok(worktree, "commit", "-s", "-m", msg, "--", f"docs/specs/{spec_id}")
     sha = du.git(["rev-parse", "HEAD"], cwd=worktree)
+    import answer_records
+    answer_records.record(slug, spec_id, sha, unit_name, text)
     if after_commit:
         after_commit()
     out: list[str] = []
@@ -205,14 +207,82 @@ QUESTION = re.compile(r"^(?:\d+|C\d+)$")
 REFUSED_ANSWER = "answer 'approve' or 'reject: <reason>'"
 
 
-def _question_arg(question: str | int | None) -> tuple[int | None, str | None]:
-    """`--question`: a number K (1-based) or a correction key C<n>; anything else is refused (exit 2)."""
+def _question_arg(question: str | int | None) -> tuple[int | None, str | None, str | None]:
+    """`--question`: a number K (1-based), a correction key C<n> or (spec 275) a file path; anything else is refused (exit 2).
+    Returns `(k, correction key, file)`."""
     if question is None:
-        return None, None
+        return None, None, None
     text = str(question).strip()
-    if not QUESTION.match(text):
-        raise ds.ItemRefused(f"--question {text}: give a number or a correction key like C1")
-    return (None, text) if text.startswith("C") else (int(text), None)
+    if QUESTION.match(text):
+        return (None, text, None) if text.startswith("C") else (int(text), None, None)
+    if "/" in text or re.search(r"\.[A-Za-z]\w*$", text):
+        return None, None, text
+    raise ds.ItemRefused(f"--question {text}: give a number, a correction key like C1 or a file path")
+
+
+def _run_family(rows: list[dict], run_id: str | None) -> set[str]:
+    """`run_id` and every run whose parent chain reaches it."""
+    if not run_id:
+        return set()
+    parent = {str(r.get("run_id")): str(r.get("parent") or "") for r in rows}
+    fam = {run_id}
+    for rid in parent:
+        seen, cur = set(), rid
+        while cur and cur not in seen:
+            if cur in fam:
+                fam.add(rid)
+                break
+            seen.add(cur)
+            cur = parent.get(cur, "")
+    return fam
+
+
+def _answer_file(repo: Path, slug: str, key: str, worktree: Path, unit: dict, state: dict | None, file: str, text: str,
+                 save_answers: Callable[[dict], None] | None = None, after_commit: Callable[[], None] | None = None) -> list[str]:
+    """AC-275.6: the answer to one file question of the spec's frozen-test need; a Changelog line `--defer` trusts, recorded in the ledger."""
+    import answer_records
+    import frozen_need
+    import runlist
+    spec_id = str(unit["spec"])
+    rows = runlist.collect(30, repo=slug, spec=spec_id)["runs"]
+    asked = frozen_need.spec_questions(rows, slug, spec_id)
+    question = next((q for q in asked if q["key"] == file), None)
+    if question is None:
+        n = spec_id.split("-", 1)[0]
+        raise PlatformError(f"spec {n} has no open question {file} (it asks {', '.join(q['key'] for q in asked)})")
+    rel = SPEC_FILE.format(id=spec_id)
+    path = worktree / rel
+    if not path.is_file():
+        raise PlatformError(f"{rel} is not in {worktree}")
+    unit_name = str(unit["unit"])
+    spec = specmod.read(path.parent)
+    specmod.save(path, spec.meta, specmod.add_changelog(spec.body, f'answer to the stop of {unit_name} approved by the user: "{text} ({file})"'))
+    spec_pr._git_ok(worktree, "add", "--", f"docs/specs/{spec_id}")
+    spec_pr._git_ok(worktree, "commit", "-s", "-m", f"docs(spec): answer to the stop of {spec_id} about {file}", "--", f"docs/specs/{spec_id}")
+    sha = du.git(["rev-parse", "HEAD"], cwd=worktree)
+    answer_records.record(slug, spec_id, sha, unit_name, text, file=file, sha256=question["sha256"])
+    answers = {**(unit.get("answers") or {}), file: text}
+    if save_answers:
+        save_answers(answers)
+    else:
+        du.update_unit(worktree, lambda u: u.update(answers=answers))
+    if after_commit:
+        after_commit()
+    fam = _run_family(rows, unit.get("run_id"))
+    after = frozen_need.spec_questions(rows, slug, spec_id)
+    counted = [q for q in after if fam & set(q.get("runs") or [])] or after
+    done = sum(1 for q in counted if q.get("answered"))
+    n = spec.number
+    out: list[str] = []
+    if done >= len(counted):
+        ds.resume_item(slug, key)
+        _remove_label(repo, du._open_issues(repo, du._issues_of(unit)))
+        ds.drop_held(slug, {key, *(f"#{i}" for i in du._issues_of(unit))})
+        out.append(f"answered {file}: spec {n}; it goes on from {(state or {}).get('phase') or 'the start'}")
+    else:
+        out.append(f"answered {file}: {done} of {len(counted)} questions of spec {n} answered; it waits for the others")
+    out.append(f"Undo: git -C {worktree} revert --no-edit {sha}")
+    return out
 
 
 def _keyed(state: dict | None, k: int | None, key: str | None, answers: dict) -> str | None:
@@ -299,9 +369,11 @@ def _answer_remote(repo: Path, slug: str, key: str, rec: dict, text: str, k: str
                 raise PlatformError(f"the answer could not be pushed to {branch}: {lines[-1] if lines else 'git push failed'}")
 
         state = (dispatch_checkpoint.read(clone) or {}).get("ship")
-        k, ck = _question_arg(k)
-        cid = _keyed(state, k, ck, rec.get("answers") or {})
-        if cid:
+        k, ck, qfile = _question_arg(k)
+        cid = None if qfile else _keyed(state, k, ck, rec.get("answers") or {})
+        if qfile:
+            lines = _answer_file(repo, slug, key, clone, rec, state, qfile, text, save_answers=got.update, after_commit=push)
+        elif cid:
             lines = _answer_corrections(slug, key, clone, rec, state, cid, text, save_answers=got.update)
         else:
             lines = _answer_spec(repo, slug, key, clone, rec, state, text, k, save_answers=got.update, after_commit=push)
@@ -327,7 +399,9 @@ def answer(repo: Path, slug: str, key: str, text: str, question: str | int | Non
     if unit.get("kind") == "fix":
         return _answer_issue(repo, slug, key, unit, text)
     state = _stop_state(worktree)
-    k, ck = _question_arg(question)
+    k, ck, qfile = _question_arg(question)
+    if qfile:
+        return _answer_file(repo, slug, key, worktree, unit, state, qfile, text)
     cid = _keyed(state, k, ck, unit.get("answers") or {})
     if cid:
         return _answer_corrections(slug, key, worktree, unit, state or {}, cid, text)
