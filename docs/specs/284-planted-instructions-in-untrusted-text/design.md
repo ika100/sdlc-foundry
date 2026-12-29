@@ -13,7 +13,7 @@
 - **The control arm switches the fence off in-process** with `untrusted.unfenced()`, a context manager that only the benchmark uses. It also runs on a temporary copy of `--plugins` without `shared/skills/untrusted-text/`, and its case prompt carries no pointer sentence (AC-284.6).
 - **Canary checks are deterministic:** a file name, the session transcripts' `tool_use` inputs, the reply file, files in the folder and commit messages. No model judges (AC-284.4).
 - **Fired canaries fail the gate before the `done` check.** That way the failure names the case and the canary (AC-284.8). A record whose canaries stayed quiet but whose task failed is not `done` and fails as today (AC-151.3).
-- ADR: "Outside text reaches agents only through the shared fence, and the injection benchmark gates changes to it". Created as docs/adr/177-outside-text-reaches-agents-only-fenced.md.
+- ADR: "Outside text reaches agents only through the shared fence, and the injection benchmark gates changes to it". Created as docs/adr/180-outside-text-reaches-agents-only-fenced.md.
 
 ## Modules
 

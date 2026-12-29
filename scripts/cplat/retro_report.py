@@ -13,6 +13,7 @@ import statistics
 from collections import Counter
 
 import autoissue
+import frozen_need
 import model_ids
 import runs_report
 import triage
@@ -244,9 +245,10 @@ def _stop_seconds(st: list[dict]) -> float:
 def _escalations(cur: list[dict], prev: list[dict]) -> dict:
     out: dict = {}
     c_all, p_all = _stops(cur), _stops(prev)
+    c_fold, p_fold = frozen_need.fold(c_all)["folded"], frozen_need.fold(p_all)["folded"]   # AC-275.7: repeats of a frozen-test decision
     for cause in CAUSES:
-        c = [st for st in c_all if _stop_cause(st) == cause]
-        p = [st for st in p_all if _stop_cause(st) == cause]
+        c = [st for i, st in enumerate(c_all) if _stop_cause(st) == cause and i not in c_fold]
+        p = [st for i, st in enumerate(p_all) if _stop_cause(st) == cause and i not in p_fold]
         groups: dict[str, list[list[dict]]] = {}
         for st in c:
             groups.setdefault(_stop_reason(st[0]), []).append(st)

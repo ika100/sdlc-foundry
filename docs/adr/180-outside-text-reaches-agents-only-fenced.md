@@ -1,4 +1,4 @@
-# ADR-177: Outside text reaches agents only fenced
+# ADR-180: Outside text reaches agents only fenced
 
 **Status:** Proposed (2026-12-28)
 

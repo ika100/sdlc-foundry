@@ -1,7 +1,7 @@
 ---
 spec_id: 275-unattended-runs-apply-a-recorded-frozen
 title: Unattended runs apply a recorded frozen-test approval
-status: approved
+status: done
 priority: P1
 shape: platform
 tracks: [1582]
@@ -79,3 +79,5 @@ What stays.
 - 2026-12-24 priority P1 proposed: P1: normal bug or feature
 - 2026-12-28 open question answered by the user: a line the run itself added does not count as an approval (AC-275.2)
 - 2026-12-28 approved
+- 2026-12-29 building
+- 2026-12-29 done

@@ -14,13 +14,19 @@ cmd="${1:-}"
 
 skip=(--skip-dirs .devbox --skip-dirs '**/bin' --skip-dirs '**/obj')
 
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 stage=""
+work=""
+cleanup() { [ -z "$stage" ] || rm -rf "$stage"; [ -z "$work" ] || rm -rf "$work"; }
+trap cleanup EXIT
+
+# shellcheck source=audit-accepted.sh
+. "$here/audit-accepted.sh"
 
 # Spec 229: the scan reads a staging directory holding only the git-tracked lock files, never the working tree.
 lock_stage() { # $1 = recipe name; sets $stage, or fails with one line naming the lock file
   local recipe="$1" f
   stage="$(mktemp -d)"
-  trap 'rm -rf "$stage"' EXIT
   while IFS= read -r -d '' f; do
     case "$f" in bin/*|obj/*|*/bin/*|*/obj/*) continue ;; esac
     mkdir -p "$stage/$(dirname "$f")"
@@ -37,8 +43,12 @@ lock_stage() { # $1 = recipe name; sets $stage, or fails with one line naming th
 }
 
 audit() {
+  work="$(mktemp -d)"
+  audit_accepted "$work/accepted" || exit 1
+  plain_trivyignore "$work/plain" warn
+  cat "$work/accepted" "$work/plain" > "$work/ignore"
   lock_stage audit
-  trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "${skip[@]}" "$stage"
+  trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --ignorefile "$work/ignore" "${skip[@]}" "$stage"
 }
 
 findings() {
@@ -48,8 +58,10 @@ findings() {
     exit 2
   fi
   rm -f "$out"
+  work="$(mktemp -d)"
+  plain_trivyignore "$work/plain" quiet
   lock_stage deps-findings
-  trivy fs --scanners vuln --format json --output "$out" "${skip[@]}" "$stage" >&2
+  trivy fs --scanners vuln --format json --output "$out" --ignorefile "$work/plain" "${skip[@]}" "$stage" >&2
   [ -s "$out" ] || { echo "deps-findings: trivy wrote no report" >&2; exit 1; }
 }
 

@@ -214,6 +214,24 @@ def test_owner_environments_are_those_that_say_owner(tmp_path):
     assert migrate6.owner_envs(system_repo(tmp_path), "shop") == ["dev", "prod"]
 
 
+def test_owner_needs_renders_with_the_systems_external_packages_in_reach(tmp_path):
+    repo = system_repo(tmp_path)
+    write(repo / "applications" / "shop" / "external" / "x" / "dev" / "kustomization.yaml", "resources: []\n")
+    seen = {}
+
+    class Mod:
+        @staticmethod
+        def load_system(d):
+            seen["package"] = (d / "external" / "x" / "dev" / "kustomization.yaml").is_file()
+            return {}
+
+        @staticmethod
+        def operator_needs(system):
+            return {"dev": {"keda"}}
+    assert migrate6.owner_needs(repo, "shop", Mod, {}) == {"keda": ["dev"]}
+    assert seen == {"package": True}
+
+
 @pytest.mark.parametrize("setup, needed", [
     (lambda r: write(r / "operators" / "root.yaml", "x"), True),
     (lambda r: write(r / ".copier-answers.yml", "resource_metrics: provided\n"), True),

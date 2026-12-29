@@ -28,6 +28,13 @@ REFUSED_BEFORE = [
     "Bash(git -C * --output*)",   # #1531: the git -C reads of the worktree
     "Bash(git -C *..*)",   # #1594: the agent-worktree reads never leave the worktree
     "Bash(gh api *code-scanning*)"]   # AC-241.9 adds the code-scanning rule
+# AC-206.8 (spec 206) appends the kubectl and helm write rules; AC-184.4's 'stay as before' is about spec 184's own change.
+CLUSTER = [rule for tool, verbs in (
+    ("kubectl", ("apply", "create", "replace", "patch", "edit", "delete", "scale", "autoscale", "expose", "run", "set",
+                 "label", "annotate", "drain", "cordon", "uncordon", "taint", "exec", "attach", "debug", "cp",
+                 "rollout restart", "rollout undo", "rollout pause", "rollout resume")),
+    ("helm", ("install", "upgrade", "uninstall", "delete", "rollback"))) for v in verbs
+    for rule in (f"Bash({tool} {v} *)", f"Bash({tool} -* {v} *)")]
 
 
 def allowed(rules, cmd):
@@ -88,7 +95,7 @@ def test_a_build_gets_none_of_them_ac_184_4():  # AC-184.4
 
 
 def test_the_refused_rules_stay_as_before_and_match_none_of_the_new_rules_ac_184_4():  # AC-184.4
-    assert preflight.refused_rules("main") == REFUSED_BEFORE
+    assert preflight.refused_rules("main") == REFUSED_BEFORE + CLUSTER
     for command in LAND:
         for rule in preflight.run_allowlist(command, [BRANCH], [LOGS]):
             sample = rule[5:-1].replace("*", "x")

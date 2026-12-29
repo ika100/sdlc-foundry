@@ -39,7 +39,7 @@ A criterion whose line ends with `(smoke)` is also checked in dev after deploy b
 
 ## Shell rules
 
-Write files with Write and Edit, never through the shell (`cat >`, heredocs, `tee`, `echo >`), because headless runs refuse those commands.
+Write files with Write and Edit, never through the shell (`cat >`, heredocs, `tee`, `echo >`), because headless runs refuse those commands. Run one plain command per call from the worktree root, never with `cd`, `;`, `&&` or variables, because unattended runs refuse them. Redo a refused call as single commands or with Read and Grep and go on, because other calls still run; when a plain command is refused too, report the shell as denied and quote that command.
 
 **Shell rule:** run every tool through `devbox run <script>`, never `go` or `govulncheck` directly, so that versions and flags match CI; add a missing recipe to `devbox.json` first. Run test, quality and lint recipes as `cplat quiet <script>` (for example `cplat quiet test-fast`): it prints one line on success and, on failure, the failed checks with file, line and message plus the log path; read the summary first, the log if it is not enough, and never rerun for full output, because the log holds it.
 

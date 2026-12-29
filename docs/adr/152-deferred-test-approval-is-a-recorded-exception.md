@@ -13,3 +13,7 @@ An unattended run may record a frozen acceptance-test change as a deferred appro
 ## Consequences
 
 Unattended runs go on after a mechanical test fix; code (not a model) judges the change by two fixed rules and records the rule used. Every entry sits in a machine-local ledger and the PR body until the user confirms or reverts it. Later changes must keep the refusals (removed test, changed criterion ids, added skip, fewer assertions) and must never let `--approve` work unattended.
+
+## Amendment (spec 275, 2026-12-29)
+
+A one-to-one retag of criterion ids is a deferred approval when a spec on the default branch records it or the person's answer settles it. A Changelog answer counts only from the default branch or a `cplat dispatch answer` commit. Merged, dropped or added ids stay refused.

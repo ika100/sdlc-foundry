@@ -97,6 +97,18 @@ def file_errors(spec: specmod.Spec) -> list[str]:
     return errs
 
 
+def link_errors(spec: specmod.Spec) -> list[str]:
+    """#1765: a spec with a `ux.md` and a `plan.md` needs `design.md` or `plan.md` to name `ux.md`, since coders learn of
+    the UX design only from them. A `done` spec is left alone, so existing repos stay green."""
+    if spec.status == "done" or not (spec.dir / UX_FILE).is_file() or not (spec.dir / "plan.md").is_file():
+        return []
+    for name in ("design.md", "plan.md"):
+        path = spec.dir / name
+        if path.is_file() and UX_FILE in path.read_text():
+            return []
+    return [f"neither design.md nor plan.md names {UX_FILE}: add the link, so that the coders learn that a UX design exists (#1765)"]
+
+
 def _visible_word(spec: specmod.Spec) -> str | None:
     parts = specmod.sections(spec.body)
     active = [ln for ln in parts.get("acceptance criteria", "").splitlines()

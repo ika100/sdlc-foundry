@@ -5,8 +5,10 @@ where nothing else of the platform is installed.
 """
 from __future__ import annotations
 
+import importlib.util
 import re
 import subprocess
+from pathlib import Path
 
 TITLE_PATTERN = r"^(feat|fix|docs|style|refactor|perf|test|chore|ci|build|revert)(\(.+\))?!?: .{1,72}$"   # the pr-title job's pattern
 MAX_SUBJECT = 72
@@ -67,3 +69,74 @@ def changed_files(repo, base: str, head: str = "HEAD") -> list[str]:
     """The files `git diff --name-only <base>...<head>` lists in `repo`."""
     out = subprocess.run(["git", "diff", "--name-only", f"{base}...{head}"], cwd=repo, capture_output=True, text=True, check=True)
     return out.stdout.splitlines()
+
+
+DOCS_PLACEHOLDER = "<reason>"
+BREAKING_FRAGMENT = re.compile(r"^docs/changelog\.d/[^/]+\.breaking\.md$")
+_COMMENT = re.compile(r"<!--.*?-->", re.S)
+_DOCS_LINE = re.compile(r"^[ \t]*docs:[ \t]*none,[ \t]*(?P<reason>.*?)[ \t]*$", re.I | re.M)
+
+
+def docs_reason(body: str) -> str | None:
+    """The reason of the first valid `Docs: none, <reason>` line outside HTML comments, else None."""
+    text = _COMMENT.sub("", body or "").split("<!--", 1)[0]
+    for m in _DOCS_LINE.finditer(text):
+        reason = m.group("reason")
+        if reason and reason != DOCS_PLACEHOLDER:
+            return reason
+    return None
+
+
+def with_docs_line(body: str, reason: str) -> str:
+    """The body with one `Docs: none, <reason>` line added; unchanged when it already has a valid one."""
+    reason = " ".join((reason or "").split())
+    if not reason or reason == DOCS_PLACEHOLDER:
+        raise ValueError("--docs-none needs a reason")
+    if docs_reason(body) is not None:
+        return body
+    return f"{(body or '').rstrip(chr(10))}\n\nDocs: none, {reason}\n"
+
+
+def docs_scope(title: str, files: list[str], added: list[str]) -> str | None:
+    """`feat`, `breaking` or None: whether the docs rule applies to this PR."""
+    m = _SPLIT.match(title or "")
+    if not m or m.group(1) == "revert" or not any(f.startswith(CODE) for f in files):
+        return None
+    if m.group(1) == "feat":
+        return "feat"
+    if m.group(3) or any(BREAKING_FRAGMENT.match(f) for f in added):
+        return "breaking"
+    return None
+
+
+def reader_paths(repo) -> set[str] | None:
+    """The reader pages as POSIX paths relative to `repo`; None without the sync config that defines them."""
+    root = Path(repo)
+    if not (root / "site" / "scripts" / "sync-docs.mjs").is_file():
+        return None
+    path = Path(__file__).resolve().parent / "readerpages.py"
+    spec = importlib.util.spec_from_file_location("_readerpages_by_path", path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return {p.relative_to(root).as_posix() for p in mod.reader_pages(root)}
+
+
+def added_files(repo, base: str, head: str = "HEAD") -> list[str]:
+    """The files `git diff --name-only --diff-filter=A <base>...<head>` lists in `repo`."""
+    out = subprocess.run(["git", "diff", "--name-only", "--diff-filter=A", f"{base}...{head}"], cwd=repo,
+                         capture_output=True, text=True, check=True)
+    return out.stdout.splitlines()
+
+
+def docs_error(title: str, body: str, files: list[str], added: list[str], readers: set[str] | None) -> str | None:
+    """None when the docs rule is satisfied or does not apply, else the one-line message (starts with `docs:`)."""
+    if readers is None:
+        return None
+    scope = docs_scope(title, files, added)
+    if scope is None or any(f in readers for f in files) or docs_reason(body) is not None:
+        return None
+    code = [f for f in files if f.startswith(CODE)]
+    return (f"docs: this {scope} PR changes {len(code)} platform file(s) ({', '.join(code[:3])}{' …' if len(code) > 3 else ''}) "
+            "but no reader page: change a reader page (README.md, a guide under docs/ or a site page) that describes it, "
+            "or add the line `Docs: none, <reason>` to the PR description")

@@ -119,7 +119,7 @@ baseline:
 hard:
   acceptance-tests-fixed:
     enforced_by: cplat spec test-diff
-    source: spec 048, spec 165, spec 239, spec 269
+    source: spec 048, spec 165, spec 239, spec 269, spec 275
   conflicts-not-resolved-by-hand:
     enforced_by: cplat component build merge
     source: ADR-023
