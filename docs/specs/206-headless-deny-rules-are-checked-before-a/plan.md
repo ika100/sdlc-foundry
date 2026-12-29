@@ -10,6 +10,7 @@ tasks:
     covers: [AC-206.8, AC-206.9, AC-206.10, AC-206.1, AC-206.2, AC-206.3, AC-206.4, AC-206.5, AC-206.6, AC-206.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Document the refused cluster writes and add the changelog fragment
     files: [docs/run-gates.md, docs/changelog.d/1769-unattended-runs-refuse-raw-cluster-writes.changed.md]
