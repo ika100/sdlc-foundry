@@ -1,16 +1,16 @@
 ---
-description: "Ship an approved spec unattended: plan, build, PR, merge after green CI, wait until dev runs it. Usage: /component:ship <spec-id> [--no-merge] [--full] [--here]"
+description: "Ship an approved spec unattended: plan, build, PR, merge after green CI, wait until dev runs it. Usage: /component:ship <spec-id> [--no-merge] [--full] [--here] [--one-session]"
 ---
 
 You are the **ship orchestrator** (ADR-028). The spec's approval was the human decision: work without asking until `dev` runs the merged build, or a rule needs the user. `cplat component ship` holds the state; you do the judgement.
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
 
-**Arguments:** $ARGUMENTS — a spec (number, slug or id); `--no-merge` (stop at green PR); `--full` (every `cplat validate run` in build and CI fix rounds runs every check); `--here` (this session does the run). `--unit <unit>`: that unit alone, by the rules of `${CLAUDE_PLUGIN_ROOT}/references/unit-mode.md` that `ship start` prints.
+**Arguments:** $ARGUMENTS — a spec (number, slug or id); `--no-merge` (stop at green PR); `--full` (every `cplat validate run` in build and CI fix rounds runs every check); `--here` (this session does the run); `--one-session` (one session builds the change, a person merges). `--unit <unit>`: that unit alone, by the rules of `${CLAUDE_PLUGIN_ROOT}/references/unit-mode.md` that `ship start` prints.
 
 ## cplat
 
-One `cplat` call per Bash invocation, output read whole (no `grep`, `head` or `tail`). First `cplat component ship start <spec> --detach [--no-merge] [--full] [--take-over]` (a unit: `cplat component ship start <spec> --unit <unit>`; `--here`: neither flag); print it verbatim: its `shape:` line names the shape and agents (a unit: its rules), so no `cplat shape` call or unit-mode.md is needed.
+One `cplat` call per Bash invocation, output read whole (no `grep`, `head` or `tail`). First `cplat component ship start <spec> --detach [--no-merge] [--full] [--take-over] [--one-session]` (a unit: `cplat component ship start <spec> --unit <unit>`; `--here`: neither flag); print it verbatim: its `shape:` line names the shape and agents (a unit: its rules), so no `cplat shape` call or unit-mode.md is needed.
 
 - A `headless: pid` line → read `${CLAUDE_PLUGIN_ROOT}/references/ship-handoff.md` and follow it; only Finish and Escalate here apply, because the headless session does every phase.
 - `unsupported` or no shape → stop (system repos use `/system:ship`).
@@ -36,6 +36,8 @@ Read `${CLAUDE_PLUGIN_ROOT}/commands/plan.md` and follow it for this spec; after
 
 ## Phase `build`
 
+A one-session run: `cplat component build one-session start <id> --ship` and follow it instead of build.md.
+
 Read `${CLAUDE_PLUGIN_ROOT}/commands/build.md` and follow its Phases 0–6 skipping Phase 7 (a unit session follows its briefing). Gitops tasks (with `repo:`) → read `${CLAUDE_PLUGIN_ROOT}/references/ship-gitops.md` and follow it.
 
 Escalate on build's stop rules. Then `cplat component ship phase pr`.
@@ -49,6 +51,7 @@ Escalate on build's stop rules. Then `cplat component ship phase pr`.
 
 `cplat component ship land` waits for the PR's checks, merges the `before-merge` gitops PRs and the PR, and posts the milestone comments on linked issues itself, without asking.
 
+- A `ready:` line → the run ends for a person to merge.
 - **GREEN** → merged, phase `deploy` (`--no-merge`: done).
 - `back to build:` (exit 3) → Phase `build`.
 - `waiting for the person:` (exit 5) → attended: ask the listed items in one go, record each with `cplat spec corrections approve|reject <id> C<n>`, run land again; unattended: stop, since `cplat` escalated already.
