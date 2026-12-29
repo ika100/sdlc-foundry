@@ -24,6 +24,7 @@ tasks:
     covers: [AC-271.1, AC-271.2, AC-271.3, AC-271.4, AC-271.5, AC-271.7]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t4
     title: Wire the watchdog into the cycle, needs file, notify pass and digest
     files: [scripts/cplat/dispatch_notify.py, scripts/cplat/dispatch_cycle.py, tests/cplat/test_dispatch_notify.py, tests/cplat/test_273_console_removed.py, tests/cplat/test_271_cycle_unit.py]
@@ -36,6 +37,7 @@ tasks:
     covers: [AC-271.8]
     parallel_safe: true
     depends_on: [t2]
+    done: true
   - id: t6
     title: Dispatcher and notification guides, changelog fragment
     files: [docs/dispatch.md, docs/notifications.md, docs/changelog.d/271-dispatcher-watchdog.added.md]
