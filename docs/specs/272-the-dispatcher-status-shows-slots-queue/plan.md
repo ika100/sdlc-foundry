@@ -45,6 +45,7 @@ tasks:
     covers: [AC-272.1, AC-272.2, AC-272.3, AC-272.4, AC-272.5, AC-272.6, AC-272.7, AC-272.10, AC-272.11]
     parallel_safe: true
     depends_on: [t4]
+    done: true
   - id: t6
     title: cplat dispatch status --all and --watch
     files: [scripts/cplat/dispatch.py, tests/cplat/test_dispatch_watch.py]
@@ -57,6 +58,7 @@ tasks:
     covers: [AC-272.9, AC-272.10]
     parallel_safe: true
     depends_on: [t4]
+    done: true
 ---
 
 ## t8 — An old reading without a calibration opens one unit (dispatch_pace)

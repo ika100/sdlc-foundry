@@ -35,9 +35,12 @@ def tasks(worktree: Path | str) -> dict[str, int] | None:
     ids: set[str] = set()
     done: set[str] = set()
     for r in rows:
-        for one in str(r["id"]).split(","):
+        rid = str(r["id"]).strip()
+        if not rid.startswith(COUNTED):
+            continue
+        for one in rid.split(":", 1)[1].split(","):
             one = one.strip()
-            if one.startswith(COUNTED):
+            if one:
                 ids.add(one)
                 if r["status"] == "done":
                     done.add(one)

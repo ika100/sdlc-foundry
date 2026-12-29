@@ -96,7 +96,7 @@ def test_tasks_count_task_and_batch_ids(tmp_path):
     assert act.tasks(wt) is None
     write_units(wt, [{"id": "task:t1", "status": "done"}, {"id": "batch:t2,t3", "status": "done"},
                      {"id": "task:t4", "status": "open"}, {"id": "spec", "status": "done"}])
-    assert act.tasks(wt) == {"done": 2, "total": 3}
+    assert act.tasks(wt) == {"done": 3, "total": 4}
 
 
 def test_a_broken_units_file_gives_no_tasks(tmp_path):
