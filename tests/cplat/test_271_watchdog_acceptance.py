@@ -507,9 +507,9 @@ def test_a_watchdog_item_is_notified_on_desktop_and_as_a_github_issue_once(home,
 
 @pytest.mark.parametrize("event", ["idle", "slow", "reminder"])
 def test_each_watchdog_event_can_be_set_in_notify_yaml(home, event):  # AC-271.6
-    home.config.write_text(yaml.safe_dump({"events": {event: {"github": "off", "slack": "off", "email": "off", "desktop": "digest"}}}))
+    home.config.write_text(yaml.safe_dump({"events": {event: {"github": "off", "slack": "off", "email": "digest", "desktop": "off"}}}))
     cells = notify_config.cells_for(notify_config.load(), event, "platform")
-    assert cells["github"] == "off" and cells["desktop"] == "digest"
+    assert cells["github"] == "off" and cells["email"] == "digest" and cells["desktop"] == "off"
 
 
 def test_a_platform_repo_escalation_is_desktop_only_at_first_and_its_reminder_reaches_github(home):  # AC-271.6
