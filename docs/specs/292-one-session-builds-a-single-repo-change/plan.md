@@ -45,12 +45,14 @@ tasks:
     covers: [AC-292.1, AC-292.3, AC-292.9, AC-292.10]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t7
     title: build_path on run records, the continues line of runs begin, the per-path report
     files: [scripts/cplat/runs.py, scripts/cplat/runs_report.py, tests/cplat/test_runs_build_path.py]
     covers: [AC-292.10, AC-292.12]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t8
     title: Ship with --one-session (start, pr, land, Stop hook, report, detach)
     files: [scripts/cplat/ship.py, scripts/cplat/ship_handoff.py, scripts/cplat/ship_report.py, tests/cplat/test_ship_one_session.py]
