@@ -38,6 +38,7 @@ tasks:
     covers: [AC-275.5]
     parallel_safe: true
     depends_on: [t3]
+    done: true
   - id: t6
     title: dispatch answer --question <file>, answer commits recorded and passed to remote runners
     files: [scripts/cplat/dispatch_answer.py, scripts/cplat/dispatch.py, scripts/cplat/dispatch_units.py, scripts/cplat/dispatch_claim.py, scripts/cplat/dispatch_build_claim.py, tests/cplat/test_dispatch_answer_files.py]
