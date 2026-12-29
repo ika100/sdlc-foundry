@@ -119,6 +119,7 @@ def test_a_run_ends_with_the_same_result_when_its_event_cannot_be_written_ac_282
     rid = runs.start("ship", repo="acme/shop-api")
     result = runs.finish(rid, "done")
     cap = capsys.readouterr()
-    assert result == ok_result and runs.active(rid) is None
+    expected = ok_result.replace("; 1 record(s) buffered", "; 2 record(s) buffered")      # the first run's record is still in the buffer
+    assert result == expected and runs.active(rid) is None
     assert len(s.notes(cap.err)) == 1 and cap.out == ""
     assert rid in [r.get("run_id") for r in runs._read_buffer()]               # the record is kept as without events
