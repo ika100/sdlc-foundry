@@ -239,7 +239,8 @@ def stop_answer(prev: dict | None) -> str | None:
         return None
     answers = prev.get("answers") if isinstance(prev.get("answers"), dict) else {}
     keys = sorted(answers, key=lambda k: (not str(k).isdigit(), int(k) if str(k).isdigit() else 0, str(k)))
-    texts = [str(answers[k]).strip() for k in keys if str(answers[k]).strip()]
+    texts = [f"{str(answers[k]).strip()} ({k})" if "/" in str(k) or "." in str(k) else str(answers[k]).strip()
+             for k in keys if str(answers[k]).strip()]   # spec 275: a file-keyed answer carries its file
     return "; ".join(texts) or None
 
 
@@ -518,7 +519,7 @@ def start(repo: Path, slug: str, cand, mode: str, slot: int, policy, *, filler: 
     unit = {"unit": unit_id, "item": cand.item, "key": cand.key, "kind": kind, "mode": mode, "branch": branch, "worktree": str(path),
             "slot": slot, "pid": None, "land_pid": None, "log": str(ds.log_path(slug, unit_id)), "starts": 1, "run_id": run_id,
             "status": "starting", "pr": None, "started_at": ds.stamp(), "ended_at": None, "reason": None, "tokens": None,
-            "spec": cand.spec_id, "tracks": list(cand.tracks), "draft_pr": draft_pr}
+            "spec": cand.spec_id, "tracks": list(cand.tracks), "draft_pr": draft_pr, "title": cand.title}
     if answer:
         unit["answer"] = answer
     if kind in FILLER:

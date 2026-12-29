@@ -55,6 +55,7 @@ def phase4():
 
 def test_the_reviewer_reports_a_loose_smoke_test_as_a_smoke_line_not_a_failure_ac_179_9():  # AC-179.9
     text = read("plugins/svc/agents/reviewer.md")
+    # interface: the tester parses this SMOKE line format from the reviewer report
     assert "SMOKE: <test file> — <finding" in text
     line = next(ln for ln in text.splitlines() if "SMOKE:" in ln)
     assert re.search(r"not a `?NOT MET`?|never .*NOT MET|no `?NOT MET`?|does not make", text)

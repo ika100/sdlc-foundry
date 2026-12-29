@@ -13,6 +13,8 @@ import statistics
 from collections import Counter
 
 import autoissue
+import frozen_need
+import model_ids
 import runs_report
 import triage
 
@@ -243,9 +245,10 @@ def _stop_seconds(st: list[dict]) -> float:
 def _escalations(cur: list[dict], prev: list[dict]) -> dict:
     out: dict = {}
     c_all, p_all = _stops(cur), _stops(prev)
+    c_fold, p_fold = frozen_need.fold(c_all)["folded"], frozen_need.fold(p_all)["folded"]   # AC-275.7: repeats of a frozen-test decision
     for cause in CAUSES:
-        c = [st for st in c_all if _stop_cause(st) == cause]
-        p = [st for st in p_all if _stop_cause(st) == cause]
+        c = [st for i, st in enumerate(c_all) if _stop_cause(st) == cause and i not in c_fold]
+        p = [st for i, st in enumerate(p_all) if _stop_cause(st) == cause and i not in p_fold]
         groups: dict[str, list[list[dict]]] = {}
         for st in c:
             groups.setdefault(_stop_reason(st[0]), []).append(st)
@@ -436,7 +439,7 @@ def previous_index(report: dict) -> dict:
 
 def build(records: list[dict], *, auto_issues: list[dict], open_issues: list[dict], specs: list[dict], week: str, store: str,
           generated_at: str, malformed: int = 0, rules_to_retire: dict | None = None, explore: dict | None = None,
-          suite_time: dict | None = None, flaky: dict | None = None) -> dict:
+          suite_time: dict | None = None, flaky: dict | None = None, followups: list[dict] | None = None) -> dict:
     cur, prev = _split(records, week)
     start, end = week_bounds(week)
     by_shape, repo_list = _repos(cur, prev)
@@ -463,6 +466,8 @@ def build(records: list[dict], *, auto_issues: list[dict], open_issues: list[dic
         rep["suite_time"] = suite_time
     if flaky is not None:
         rep["flaky"] = flaky
+    rep["spec_corrections"] = runs_report.aggregate_corrections(cur, followups or [])
+    rep["model_changes"] = model_ids.changes(records, start, end)
     rep["evidence"] = _evidence(rep)
     return rep
 
@@ -573,6 +578,9 @@ def _render(report: dict, proposals_md: str | None, public: bool) -> str:
         for kind, outs in r["runs"].items():
             out.append(f"| {kinds[kind]} | " + " | ".join(_cell(outs[c]) for c in cols) + " |")
 
+    if r.get("spec_corrections") is not None:     # spec 269; older report.json files have none
+        out.append(runs_report.corrections_line(r["spec_corrections"]))
+
     out.append("## Repos per shape")
     if "runs" in nd:
         out.append(none)
@@ -651,6 +659,11 @@ def _render(report: dict, proposals_md: str | None, public: bool) -> str:
                 for row in rows:
                     causes = "; ".join(f"{c['count']}× {c['cause']} ({c['run_id']})" for c in row["top_causes"]) or "none"
                     out.append(f"{row['agent']} on {row['shape']} causes: {causes}")
+
+    if r.get("model_changes") is not None:   # a report.json from before spec 281 has none
+        out.append("## Model changes")
+        out += [f"- model change {e['family']}: {e['old']} -> {e['new']} on {e['date']} (run {e['run_id']})"
+                for e in r["model_changes"]] or ["none"]
 
     if r.get("suite_time") is not None:      # a report.json from before spec 185 has none
         import retro_suite     # retro_suite reads the week helpers of this module

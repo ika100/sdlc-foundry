@@ -43,7 +43,7 @@ Escalate on build's stop rules. Then `cplat component ship phase pr`.
 ## Phase `pr`
 
 1. Write `.pr-body.md` in the repo root (Write tool, never into `.git/`, because Claude Code refuses edits there) with the template in `${CLAUDE_PLUGIN_ROOT}/references/build-pr.md`, then `cplat deps report --body-file .git/PR_BODY.md`.
-2. `cplat component ship pr --title "feat(<scope>): <spec title, ≤72 chars>" --body-file .pr-body.md`: it runs the whole `devbox run ci` first; red → nothing is pushed: fix it via the coder (`cplat platform runs agent fix-round ci`), `cplat validate run` between rounds, and call it again; after the fix `cplat spec test-diff --task <task>`: a `test helper` or `type-only` line → the last paragraph of `${CLAUDE_PLUGIN_ROOT}/references/build-tighten.md` without asking, another `changed —` line → `${CLAUDE_PLUGIN_ROOT}/references/build-test-approval.md` (`--defer` first; refused → escalate cause `decision`). Then it pushes and opens the PR (platform repo: `--no-spec`). `cplat` puts a Summary at the top of the PR body; the orchestrator writes none.
+2. `cplat component ship pr --title "feat(<scope>): <spec title, ≤72 chars>" --body-file .pr-body.md`: it first runs `devbox run ci`; red → nothing pushed: fix via the coder (`cplat platform runs agent fix-round ci`), `cplat validate run` between rounds, rerun; after it `cplat spec test-diff --task <task>`: a `test helper` or `type-only` line → the last paragraph of `${CLAUDE_PLUGIN_ROOT}/references/build-tighten.md` without asking, another `changed —` line → `${CLAUDE_PLUGIN_ROOT}/references/build-test-approval.md` (`--defer` first; refused → escalate cause `decision`). Then it pushes and opens the PR (platform repo: `--no-spec`; `docs:` refusal: `--docs-none '<why>'` or a guide edit). `cplat` adds the Summary; the orchestrator writes none.
 
 ## Phase `land`
 
@@ -51,6 +51,7 @@ Escalate on build's stop rules. Then `cplat component ship phase pr`.
 
 - **GREEN** → merged, phase `deploy` (`--no-merge`: done).
 - `back to build:` (exit 3) → Phase `build`.
+- `waiting for the person:` (exit 5) → attended: ask the listed items in one go, record each with `cplat spec corrections approve|reject <id> C<n>`, run land again; unattended: stop, since `cplat` escalated already.
 - Other non-zero exit (**RED**, the security check, or an error) → read `${CLAUDE_PLUGIN_ROOT}/references/ship-land-red.md` and follow it (3 red rounds, `fix_rounds`, then escalate; a red security check: `cplat deps patch`, `cplat deps report --update-pr`, exit 3 → `cplat component ship escalate --cause <CAUSE>`).
 
 ## Phase `deploy`

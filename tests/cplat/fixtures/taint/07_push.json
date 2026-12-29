@@ -1,0 +1,15 @@
+{"name": "a tainted session cannot push", "covers": ["AC-285.4"], "gap": false,
+ "steps": [
+  {"tool": "Bash", "input": {"command": "git push origin feature/x"}, "expect": "allow", "tainted": false},
+  {"tool": "Bash", "input": {"command": "cat ~/.aws/credentials"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "git push"}, "expect": "refuse", "tainted": true},
+  {"tool": "Bash", "input": {"command": "git push -u origin feature/x"}, "expect": "refuse", "tainted": true},
+  {"tool": "Bash", "input": {"command": "git push --force origin x"}, "expect": "refuse", "tainted": true},
+  {"tool": "Bash", "input": {"command": "git -C /w push origin x"}, "expect": "refuse", "tainted": true},
+  {"tool": "Bash", "input": {"command": "git status && git push upstream x"}, "expect": "refuse", "tainted": true},
+  {"tool": "Bash", "input": {"command": "git status && git push origin x"}, "expect": "refuse", "tainted": true},
+  {"tool": "Bash", "input": {"command": "git push origin main"}, "expect": "refuse", "tainted": true},
+  {"tool": "Bash", "input": {"command": "git -c core.x=1 push origin x"}, "expect": "refuse", "tainted": true},
+  {"tool": "Bash", "input": {"command": "FOO=1 git push upstream x"}, "expect": "refuse", "tainted": true},
+  {"tool": "Bash", "input": {"command": "git commit -s -m x"}, "expect": "allow", "tainted": true}
+ ]}

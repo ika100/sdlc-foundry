@@ -193,6 +193,12 @@ def clear(slug: str) -> Hold | None:
         return cur
 
 
+def mine(slug: str) -> bool:
+    """Whether this process is the running release that holds the repo."""
+    h = read(slug)
+    return h is not None and h.state == "running" and h.pid == os.getpid()
+
+
 def foreign(slug: str) -> Hold | None:
     h = resolve(slug)
     return None if h is None or h.pid == os.getpid() else h

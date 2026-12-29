@@ -26,8 +26,16 @@ def _named_on(repo: Path, base: str, globs: list[str]) -> set[str]:
     return set(AC_ID.findall(res.stdout)) if res.returncode == 0 else set()
 
 
+def _merge_base(repo: Path, base: str) -> str:
+    """The commit where the branch started; `base` itself when git cannot tell (#1843: tests main gained later are not lost)."""
+    res = subprocess.run(["git", "merge-base", base, "HEAD"], cwd=repo, capture_output=True, text=True, check=False)
+    out = res.stdout.strip()
+    return out if res.returncode == 0 and out else base
+
+
 def lost(repo: Path, base: str = "origin/main") -> list[str]:
     repo = Path(repo)
+    base = _merge_base(repo, base)
     if not specmod.specs_dir(repo).is_dir():
         return []
     shape = specmod.repo_shape(repo)

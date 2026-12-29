@@ -155,6 +155,8 @@ class SmokeResult:
         if not self.ok:
             if self.failure_class:
                 out.append(f"failure class: {self.failure_class}")
+            if self.failure_class == "environment" and self.reason:
+                out.append(self.reason)
             out.append("failing: " + ", ".join(self.failing))
             out.append(f"--- smoke output (last {TAIL_LINES} lines, secrets redacted) ---")
             out += self.tail.splitlines()
@@ -264,9 +266,23 @@ def status(url: str, timeout: float = 10.0) -> int | str:
         return f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
 
 
+BROWSER_BROKEN = re.compile(
+    r"error while loading shared libraries|Host system is missing dependencies|Fontconfig error|"
+    r"Executable doesn't exist at|FATAL:third_party/skia", re.I)
+BROWSER_INSTALL = ("the test browser cannot start on this machine (missing system libraries or fonts): "
+                   "run `npx playwright install --with-deps chromium` (Linux), then resume")
+
+
+def browser_broken(attempt: Attempt) -> bool:
+    """#1708: the smoke browser itself cannot start or crashes on every page: the machine is at fault, not the code."""
+    return not any(k == "PASS" for k, _ in attempt.tests) and bool(BROWSER_BROKEN.search(attempt.output or ""))
+
+
 def classify(base_url: str, attempt: Attempt) -> str:
     """Spec 105: `environment` when the base URL does not answer (or answers 502/503/504) and every test of the attempt
-    failed; otherwise `application`."""
+    failed; otherwise `application`. #1708: also `environment` when the test browser cannot run."""
+    if browser_broken(attempt):
+        return "environment"
     if not attempt.tests or any(k != "FAIL" for k, _ in attempt.tests):
         return "application"
     try:
@@ -320,6 +336,8 @@ def _criteria(repo: Path, spec: specmod.Spec | None, tests: list[tuple[str, str]
 
 
 def _result(repo: Path, spec: specmod.Spec | None, env: str, url: str, a: Attempt, outcome: str, **kw) -> SmokeResult:
+    if kw.get("failure_class") == "environment" and browser_broken(a):
+        kw.setdefault("reason", BROWSER_INSTALL)
     failing = [TIMED_OUT] if outcome == "timed-out" else _failing(a)
     if outcome.startswith("passed") and read_only(env) and not a.passed:
         # #474: outside dev the writing tests are left out; a run that checked nothing is not a pass

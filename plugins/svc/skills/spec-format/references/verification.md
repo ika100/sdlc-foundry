@@ -34,6 +34,18 @@ Matches `design.md`. ✔
 | `tests/test_alerts.py` | 41 | `noqa: S105` | yes: a test password, not a secret |
 ```
 
+```markdown
+## Docs
+
+Docs updated: AC-007.1, AC-007.2
+
+| Criterion | Deviation |
+|---|---|
+| AC-007.3 | not named in the docs blocks |
+
+<!-- after a restore, only: Docs step failed: <the FAIL lines> -->
+```
+
 Include the suppressions section when the build suppressed a lint finding in an acceptance test, so that the reviewer judges each one (spec 160).
 
 ## Rules

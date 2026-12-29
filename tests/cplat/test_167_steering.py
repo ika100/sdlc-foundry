@@ -148,8 +148,9 @@ def test_status_lists_slots_queue_held_pause_state_and_the_days_tokens_ac_167_11
     assert [(h["item"], h["reason"]) for h in doc["held"]] == [("#4", "blocked")]
     assert doc["tokens"]["limit"] == 20_000_000 and doc["tokens"]["used"] >= 0 and doc["tokens"]["day"] == "2026-11-10"
     text = world.run("status").out
-    for needle in ("issue-1.1", "issue-2.1", "#3", "#4", "blocked", "20,000,000"):
+    for needle in ("#1", "#2", "#3", "20,000,000"):
         assert needle in text, (needle, text)
+    assert re.search(r"^\d+\. #4  fix  .*  waits for: blocked \(#1 is open\)$", text, re.M), text
 
 
 def test_wait_exits_0_when_nothing_runs_and_nothing_is_queued_ac_167_11(world):  # AC-167.11

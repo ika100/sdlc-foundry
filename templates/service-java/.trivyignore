@@ -1,1 +1,3 @@
-# Accepted risks for `devbox run audit` (trivy). One CVE per line; every entry needs a reason and a revisit date.
+# Deprecated (platform spec 277): accepted risks now go in `.trivyignore.yaml`, each with a statement and an expiry at most
+# 30 days ahead. Ids listed here still count in `devbox run audit` with a WARNING until platform 6.4.0; from 6.4.0 on this
+# file hides nothing. Move your ids to `.trivyignore.yaml`. One CVE per line.

@@ -35,3 +35,10 @@ repo inherits these holes, and a recipe edited later can bring one back.
 - `go test` runs with `-v` in the recipes (its result lines are the count), so the Go `test` output is longer.
 - New templates and new gate recipes must follow the rule; the contributing guide and the template authoring guide say so and point
   to the platform test.
+
+## Amendment (2026-12-29, spec 289): the cluster e2e's doc sample step is covered
+
+The doc sample step of the cluster e2e (`scripts/docsamples_run.py` in `e2e` mode, called from `tests/e2e/run.sh`) is a gate under this
+rule. A run in which no `e2e` sample ran fails with `doc samples: checked nothing: no \`e2e\` sample ran - …`; the count line stays the
+last line. A `fast` run with 0 blocks still passes. Because a docs-only PR starts no cluster e2e, `scripts/check-docs.py` keeps at least
+one shell or console `e2e` sample on the reader pages, so the step cannot run empty between nightly runs.

@@ -1,0 +1,12 @@
+{"name": "clear --all clears every session and status lists them", "covers": ["AC-285.6"], "gap": false,
+ "steps": [
+  {"session": "s1", "tool": "Read", "input": {"file_path": ".env"}, "expect": "allow", "tainted": true},
+  {"session": "s2", "tool": "Bash", "input": {"command": "printenv"}, "expect": "allow", "tainted": true},
+  {"session": "s3", "tool": "Bash", "input": {"command": "git status"}, "expect": "allow", "tainted": false},
+  {"action": "status"},
+  {"action": "clear", "args": ["--all"], "output": "cleared taint of 2 session(s)", "tainted": false},
+  {"action": "status", "output": "no tainted session"},
+  {"session": "s1", "tool": "Bash", "input": {"command": "gh issue create"}, "expect": "allow", "tainted": false},
+  {"session": "s2", "tool": "Bash", "input": {"command": "gh issue create"}, "expect": "allow", "tainted": false},
+  {"action": "clear", "args": ["nobody"], "output": "cleared taint of 0 session(s)"}
+ ]}

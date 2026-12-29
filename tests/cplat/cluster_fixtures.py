@@ -231,6 +231,10 @@ if "get" in a and ("ns" in a or "namespace" in a) and "argocd" in a:
     sys.exit(1 if os.environ.get("KUBE_NO_ARGOCD") else 0)
 if "get" in a and "crd" in a:
     sys.exit(1 if os.environ.get("KUBE_NO_CRD") else 0)
+if "application" in a and "jsonpath={.spec.destination.namespace}" in a and os.environ.get("KUBE_APP_NS"):
+    print(os.environ["KUBE_APP_NS"])
+if "wait" in a and os.environ.get("KUBE_NO_READY"):
+    sys.exit(1)
 if "create" in a and "secret" in a:
     print("apiVersion: v1\\nkind: Secret\\nmetadata:\\n  name: stub\\n  namespace: argocd")
 sys.exit(0)
@@ -276,7 +280,7 @@ def stubs(tmp_path: Path, monkeypatch, fixtures: Path | None = None, *, extra: t
     monkeypatch.setenv("GH_LOG", str(gh_log))
     monkeypatch.setenv("KUBE_LOG", str(kube_log))
     monkeypatch.setenv("GH_TOKEN", "gh-token")
-    for k in ("GH_EXISTING", "GH_NO_SECRET", "KUBE_NO_ARGOCD", "KUBE_NO_CRD", "KUBE_CONTEXT", "REPO_TOKEN", "LOCAL_CLUSTER"):
+    for k in ("GH_EXISTING", "GH_NO_SECRET", "KUBE_NO_ARGOCD", "KUBE_NO_CRD", "KUBE_APP_NS", "KUBE_NO_READY", "KUBE_CONTEXT", "REPO_TOKEN", "LOCAL_CLUSTER"):
         monkeypatch.delenv(k, raising=False)
     for k, v in (("GIT_AUTHOR_NAME", "t"), ("GIT_AUTHOR_EMAIL", "t@t"), ("GIT_COMMITTER_NAME", "t"), ("GIT_COMMITTER_EMAIL", "t@t")):
         monkeypatch.setenv(k, v)

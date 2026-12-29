@@ -49,6 +49,8 @@ def agents_for(shape: str) -> dict[str, str]:
         agents["migrations"] = "svc:migrations"
     if entry.get("ux_designer"):
         agents["ux-designer"] = f"{plugin}:ux-designer"   # spec 219: the UX step of /component:plan
+    if entry.get("docs_writer"):
+        agents["docs-writer"] = f"{plugin}:docs-writer"   # spec 261: the docs step of /component:build
     return agents
 
 

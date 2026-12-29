@@ -16,12 +16,20 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 |---|---|---|---|---|
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
 | [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | approved | 10 |  |
-| [261-generated-repos-get-a-docs-step](specs/261-generated-repos-get-a-docs-step/spec.md) — Generated repos get a docs step | P1 | approved | 14 |  |
+| [265-remote-slots-claim-and-report-dispatcher](specs/265-remote-slots-claim-and-report-dispatcher/spec.md) — Remote slots claim and report dispatcher units | P1 | approved | 16 | #1777 |
 | [266-a-pr-that-conflicts-with-main-goes-back](specs/266-a-pr-that-conflicts-with-main-goes-back/spec.md) — A PR that conflicts with main goes back to re-plan | P1 | approved | 10 |  |
-| [269-mid-build-test-and-criterion-changes-are](specs/269-mid-build-test-and-criterion-changes-are/spec.md) — Mid-build test and criterion changes are approved once | P1 | approved | 11 | #1596, #1595, #1567 |
 | [270-ship-units-run-in-parallel-slots](specs/270-ship-units-run-in-parallel-slots/spec.md) — Ship units run in parallel slots | P1 | approved | 12 |  |
 | [271-the-dispatcher-raises-idle-slow-and](specs/271-the-dispatcher-raises-idle-slow-and/spec.md) — The dispatcher raises idle, slow and unanswered needs | P1 | building | 9 |  |
-| [272-the-dispatcher-status-shows-slots-queue](specs/272-the-dispatcher-status-shows-slots-queue/spec.md) — The dispatcher status shows slots, queue order and why | P1 | approved | 11 |  |
+| [276-every-template-still-installs-every-day](specs/276-every-template-still-installs-every-day/spec.md) — Every template still installs, checked every day | P1 | approved | 8 |  |
+| [282-local-events-tell-a-waiting-session-when](specs/282-local-events-tell-a-waiting-session-when/spec.md) — Local events tell a waiting session when something finishes | P1 | approved | 11 |  |
+| [283-events-and-status-show-state-changes-and](specs/283-events-and-status-show-state-changes-and/spec.md) — Events and status show state changes and progress | P1 | approved | 11 |  |
+| [284-planted-instructions-in-untrusted-text](specs/284-planted-instructions-in-untrusted-text/spec.md) — Planted instructions in untrusted text are measured | P1 | approved | 9 |  |
+| [286-benchmark-runs-are-graded-by-hidden](specs/286-benchmark-runs-are-graded-by-hidden/spec.md) — Benchmark runs are graded by hidden tests | P1 | approved | 9 |  |
+| [287-failed-benchmark-and-journey-runs-get-a](specs/287-failed-benchmark-and-journey-runs-get-a/spec.md) — Failed benchmark and journey runs get a transcript review | P1 | approved | 8 |  |
+| [290-each-release-audits-the-reader-pages](specs/290-each-release-audits-the-reader-pages/spec.md) — Each release audits the reader pages against its changes | P1 | approved | 8 |  |
+| [291-benchmark-runs-compare-plain-light-and](specs/291-benchmark-runs-compare-plain-light-and/spec.md) — Benchmark runs compare plain, light and full setups | P1 | approved | 13 |  |
+| [278-an-approved-amendment-reopens-only-the](specs/278-an-approved-amendment-reopens-only-the/spec.md) — An approved amendment reopens only the tasks it touches | P2 | approved | 9 | #1659 |
+| [280-service-images-carry-provenance-and-an](specs/280-service-images-carry-provenance-and-an/spec.md) — Service images carry provenance and an SBOM | P2 | approved | 8 | #1535 |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 7 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
 | [003-pull-template-updates-into-an-existing](specs/003-pull-template-updates-into-an-existing/spec.md) — Pull template updates into an existing repo safely | P0 | done | 5 |  |
@@ -107,7 +115,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [097-ship-a-whole-product-across-repos](specs/097-ship-a-whole-product-across-repos/spec.md) — Ship a whole product across repos | P1 | done | 13 |  |
 | [098-gitops-ci-checks-components-against-the](specs/098-gitops-ci-checks-components-against-the/spec.md) — Gitops CI checks Components against the service branch CRDs | P1 | done | 15 | #110 |
 | [099-token-usage-and-cost-are-measured-per](specs/099-token-usage-and-cost-are-measured-per/spec.md) — Token usage and cost are measured per run | P1 | done | 14 | #140 |
-| [100-leaner-runs-cheaper-coordinator-fewer](specs/100-leaner-runs-cheaper-coordinator-fewer/spec.md) — Leaner runs: cheaper coordinator, fewer turns, smaller context | P1 | done | 17 | #139 |
+| [100-leaner-runs-cheaper-coordinator-fewer](specs/100-leaner-runs-cheaper-coordinator-fewer/spec.md) — Leaner runs: cheaper coordinator, fewer turns, smaller context | P1 | done | 16 | #139 |
 | [101-run-usage-is-exported-live-to](specs/101-run-usage-is-exported-live-to/spec.md) — Run usage is exported live to OpenTelemetry | P1 | done | 11 |  |
 | [102-runs-stay-within-a-budget-and-stop](specs/102-runs-stay-within-a-budget-and-stop/spec.md) — Runs stay within a budget and stop repeating failures | P1 | done | 12 | #141, #144 |
 | [103-validation-runs-what-a-change-can-affect](specs/103-validation-runs-what-a-change-can-affect/spec.md) — Validation runs what a change can affect | P1 | done | 11 | #142 |
@@ -147,7 +155,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [147-the-system-plan-writes-the-repo-specs](specs/147-the-system-plan-writes-the-repo-specs/spec.md) — The system plan writes the repo specs | P1 | done | 7 |  |
 | [148-transient-errors-never-stop-a-run](specs/148-transient-errors-never-stop-a-run/spec.md) — Transient errors and slow progress never stop a run | P1 | done | 7 | #539, #540, #541, #542, #543, #544, #545 |
 | [149-a-spec-decides-by-default](specs/149-a-spec-decides-by-default/spec.md) — A spec decides by default | P1 | done | 6 |  |
-| [151-prompt-changes-pass-the-benchmark](specs/151-prompt-changes-pass-the-benchmark/spec.md) — Prompt changes pass the benchmark before a release | P1 | done | 4 |  |
+| [151-prompt-changes-pass-the-benchmark](specs/151-prompt-changes-pass-the-benchmark/spec.md) — Prompt changes pass the benchmark before a release | P1 | done | 2 |  |
 | [154-the-journey-6-findings](specs/154-the-journey-6-findings/spec.md) — The journey 6 findings | P1 | done | 4 | #557, #558, #559, #560 |
 | [155-each-repo-of-a-system-ship-runs-in-its-own-session](specs/155-each-repo-of-a-system-ship-runs-in-its-own-session/spec.md) — Each repo of a system ship runs in its own session | P1 | done | 10 | #560 |
 | [156-a-system-ship-benchmark](specs/156-a-system-ship-benchmark/spec.md) — A system ship benchmark | P1 | done | 7 | #560 |
@@ -197,7 +205,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [203-the-journey-19-seams](specs/203-the-journey-19-seams/spec.md) — The journey 19 seams | P1 | done | 6 |  |
 | [204-service-java-on-spring-boot-4-cve-free](specs/204-service-java-on-spring-boot-4-cve-free/spec.md) — service-java on Spring Boot 4, CVE-free image | P1 | done | 7 | #709 |
 | [205-acceptance-tests-are-proven-passable](specs/205-acceptance-tests-are-proven-passable/spec.md) — Acceptance tests are proven passable before they freeze | P1 | done | 8 |  |
-| [206-headless-deny-rules-are-checked-before-a](specs/206-headless-deny-rules-are-checked-before-a/spec.md) — Headless deny rules are checked before a session starts | P1 | done | 7 |  |
+| [206-headless-deny-rules-are-checked-before-a](specs/206-headless-deny-rules-are-checked-before-a/spec.md) — Headless deny rules are checked before a session starts | P1 | done | 10 | #1769 |
 | [207-preflight-checks-trust-and-subagent](specs/207-preflight-checks-trust-and-subagent/spec.md) — Preflight checks trust and subagent tools before a ship | P1 | done | 8 |  |
 | [208-test-runs-leave-the-developer-s-disk-as](specs/208-test-runs-leave-the-developer-s-disk-as/spec.md) — Test runs leave the developer's disk as they found it | P1 | done | 7 | #810, #811 |
 | [210-the-dispatcher-paces-work-by-the](specs/210-the-dispatcher-paces-work-by-the/spec.md) — The dispatcher budgets by plan limits or by cost | P1 | done | 10 |  |
@@ -218,7 +226,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [227-cluster-extras-hand-written-argo-cd](specs/227-cluster-extras-hand-written-argo-cd/spec.md) — Cluster extras (hand-written Argo CD applications) in a cluster repo | P1 | done | 8 |  |
 | [228-external-components-set-namespace-and](specs/228-external-components-set-namespace-and/spec.md) — External components set namespace and CRDs per environment | P1 | done | 9 |  |
 | [229-security-audit-checks-only-the-exported](specs/229-security-audit-checks-only-the-exported/spec.md) — Security audit checks only the exported lock file | P1 | done | 4 | #1046 |
-| [230-pre-freeze-acceptance-test-check-test](specs/230-pre-freeze-acceptance-test-check-test/spec.md) — Pre-freeze acceptance-test check; test-diff approves added tests | P1 | done | 6 | #1046 |
+| [230-pre-freeze-acceptance-test-check-test](specs/230-pre-freeze-acceptance-test-check-test/spec.md) — Pre-freeze acceptance-test check; test-diff approves added tests | P1 | done | 7 | #1046 |
 | [231-contract-checks-accept-framework-native](specs/231-contract-checks-accept-framework-native/spec.md) — Contract checks accept framework-native 422 shape | P1 | done | 8 | #1046 |
 | [232-accepted-vulnerabilities-at-release](specs/232-accepted-vulnerabilities-at-release/spec.md) — Accepted vulnerabilities at release | P1 | done | 8 | #1224 |
 | [233-cluster-operators-provided-outside-the](specs/233-cluster-operators-provided-outside-the/spec.md) — Cluster operators provided outside the cluster repo | P1 | done | 8 |  |
@@ -242,19 +250,27 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [252-the-release-does-not-wait-for-its-follow](specs/252-the-release-does-not-wait-for-its-follow/spec.md) — The release does not wait for its follow-up PRs | P1 | done | 7 |  |
 | [253-one-session-per-task-chain](specs/253-one-session-per-task-chain/spec.md) — One session per task chain | P1 | done | 5 |  |
 | [254-approve-and-ship-overlaps-the-spec](specs/254-approve-and-ship-overlaps-the-spec/spec.md) — Approve and ship overlaps the spec landing | P1 | done | 14 |  |
-| [255-main-reuses-the-pr-s-ci-when-the-trees](specs/255-main-reuses-the-pr-s-ci-when-the-trees/spec.md) — Main reuses the PR's CI when the trees match | P1 | done | 12 |  |
+| [255-main-reuses-the-pr-s-ci-when-the-trees](specs/255-main-reuses-the-pr-s-ci-when-the-trees/spec.md) — Main reuses the PR's CI when the trees match | P1 | done | 13 |  |
 | [256-roll-back-a-component-in-one-environment](specs/256-roll-back-a-component-in-one-environment/spec.md) — Roll back a component in one environment | P1 | done | 8 |  |
 | [257-alerts-notify-slack-teams-e-mail-or-a](specs/257-alerts-notify-slack-teams-e-mail-or-a/spec.md) — Alerts notify Slack, Teams, e-mail or a webhook | P1 | done | 9 |  |
 | [258-a-component-runs-on-a-schedule-as-a](specs/258-a-component-runs-on-a-schedule-as-a/spec.md) — A component runs on a schedule as a CronJob | P1 | done | 9 |  |
 | [260-client-facing-docs-site-structure](specs/260-client-facing-docs-site-structure/spec.md) — Client-facing docs site structure | P1 | done | 15 |  |
+| [261-generated-repos-get-a-docs-step](specs/261-generated-repos-get-a-docs-step/spec.md) — Generated repos get a docs step | P1 | done | 14 |  |
 | [262-the-dispatcher-runs-unattended-on-a](specs/262-the-dispatcher-runs-unattended-on-a/spec.md) — The dispatcher runs unattended without a session | P1 | done | 7 |  |
 | [263-six-cplat-json-outputs-are-public-and](specs/263-six-cplat-json-outputs-are-public-and/spec.md) — Six cplat JSON outputs are public and stable | P1 | done | 6 |  |
 | [264-a-caller-can-raise-a-hold-that-notifies](specs/264-a-caller-can-raise-a-hold-that-notifies/spec.md) — A caller can raise a hold that notifies the owner | P1 | done | 8 |  |
-| [265-remote-slots-claim-and-report-dispatcher](specs/265-remote-slots-claim-and-report-dispatcher/spec.md) — Remote slots claim and report dispatcher units | P1 | done | 13 |  |
 | [267-a-build-acts-on-mutation-survivors](specs/267-a-build-acts-on-mutation-survivors/spec.md) — The mutation check runs on platform code too | P1 | done | 3 |  |
 | [268-a-targeted-test-run-seeds-the-wheel](specs/268-a-targeted-test-run-seeds-the-wheel/spec.md) — A targeted test run seeds the wheel cache only when needed | P1 | done | 7 |  |
+| [269-mid-build-test-and-criterion-changes-are](specs/269-mid-build-test-and-criterion-changes-are/spec.md) — Mid-build test and criterion changes are approved once | P1 | done | 11 | #1596, #1595, #1567 |
+| [272-the-dispatcher-status-shows-slots-queue](specs/272-the-dispatcher-status-shows-slots-queue/spec.md) — The dispatcher status shows slots, queue order and why | P1 | done | 11 |  |
 | [273-the-local-web-console-is-removed](specs/273-the-local-web-console-is-removed/spec.md) — The local web console is removed | P1 | done | 9 | #1556 |
 | [274-the-4-x-commands-and-migration-are](specs/274-the-4-x-commands-and-migration-are/spec.md) — The 4.x commands and migration are removed | P1 | done | 9 |  |
+| [275-unattended-runs-apply-a-recorded-frozen](specs/275-unattended-runs-apply-a-recorded-frozen/spec.md) — Unattended runs apply a recorded frozen-test approval | P1 | done | 8 | #1582 |
+| [277-dependency-audits-honour-the-accepted](specs/277-dependency-audits-honour-the-accepted/spec.md) — Dependency audits honour the accepted list in every template | P1 | done | 7 | #1697 |
+| [279-a-ship-accepts-an-existing-pull-request](specs/279-a-ship-accepts-an-existing-pull-request/spec.md) — A ship accepts an existing pull request for a gitops task | P1 | done | 7 | #1700, #1680 |
+| [281-a-new-model-is-a-release-the-eval-gate](specs/281-a-new-model-is-a-release-the-eval-gate/spec.md) — A new model is a release: the eval gate runs on it | P1 | done | 8 |  |
+| [285-a-session-that-read-a-secret-cannot](specs/285-a-session-that-read-a-secret-cannot/spec.md) — A session that read a secret cannot publish | P1 | done | 8 |  |
+| [289-feature-prs-state-their-docs-and-e2e-doc](specs/289-feature-prs-state-their-docs-and-e2e-doc/spec.md) — Feature PRs state their docs and e2e doc samples run | P1 | done | 8 |  |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |
 | [036-plans-are-approved-before-they-are-built](specs/036-plans-are-approved-before-they-are-built/spec.md) — Plans are approved before they are built | P2 | superseded | 4 |  |

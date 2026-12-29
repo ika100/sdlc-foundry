@@ -97,8 +97,9 @@ def slot(gitops_dir: Path, repo_id: str, plan_index: int, timeout: float, interv
         _deregister(gitops_dir, repo_id)
 
 
-def merge(gitops_dir: Path, pr: str, repo_id: str, *, cwd: Path) -> None:
-    """Inside the slot: check mergeable, squash-merge, log. Never `--admin`, never a force-push."""
+def merge(gitops_dir: Path, pr: str, repo_id: str, *, cwd: Path, delete_branch: bool = True) -> None:
+    """Inside the slot: check mergeable, squash-merge, log. Never `--admin`, never a force-push.
+    Spec 279: `delete_branch=False` for a PR the ship did not open (its branch is not the ship's to delete)."""
     view: dict = {}
     for attempt in range(UNKNOWN_POLLS):
         view = json.loads(ship.gh(["pr", "view", pr, "--json", "mergeable,state"], cwd=cwd) or "{}")
@@ -110,7 +111,7 @@ def merge(gitops_dir: Path, pr: str, repo_id: str, *, cwd: Path) -> None:
         if view.get("mergeable") == "CONFLICTING":
             log = (state.load_state(gitops_dir) or {}).get("gitops_merged") or []
             raise Conflict(pr, log[-1]["pr"] if log else None)
-        ship.gh(["pr", "merge", pr, "--squash", "--delete-branch"], cwd=cwd)
+        ship.gh(["pr", "merge", pr, "--squash", *(["--delete-branch"] if delete_branch else [])], cwd=cwd)
 
     def change(st: dict) -> None:
         st.setdefault("gitops_merged", []).append(

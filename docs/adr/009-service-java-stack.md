@@ -90,6 +90,10 @@ Verified against a rendered project with real Maven/JDK runs; differences from t
 - `devbox run audit` no longer fails when `NVD_API_KEY` is unset: an empty key made OWASP Dependency-Check abort with "Invalid API Key" in CI. With a key it runs Dependency-Check as before; without one it runs `trivy fs` (HIGH/CRITICAL, `--exit-code 1`). Accepted risks live in a project-owned `.trivyignore`.
 - A fresh Spring Boot 3.5.16 project failed that audit on day one: Tomcat 10.1.55 and Jackson 2.21.4 (BOM-managed) have fixed releases, so `pom.xml` overrides `tomcat.version` (10.1.60) and `jackson-bom.version` (2.21.7); the Spring Framework 6.2 XsltView CVE-2026-47884 is fixed only in Spring 7 / Boot 4 and is listed in `.trivyignore` with its rationale. Remove overrides as the parent catches up; revisit the ignore when moving to Boot 4.
 
+## Amendment (accepted risks, spec 277)
+
+**Date:** 2026-12-29. Accepted risks moved from the project-owned `.trivyignore` to `.trivyignore.yaml` (statement and expiry per id; spec 277); the plain `.trivyignore` is deprecated and stops counting with platform 6.4.0.
+
 ## Amendment (Spring Boot 4 and distroless debian13, spec 204)
 
 **Date:** 2026-11-17. Supersedes the Framework and Container image base rows of the table above.

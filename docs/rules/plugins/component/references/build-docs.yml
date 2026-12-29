@@ -1,0 +1,9 @@
+rules:
+  - id: R1
+    text: "`cplat component build docs <id> --check --json`. `FAIL` → the docs-writer once more with the FAIL lines only, then `--check --json` again, because the check names exactly what to repair."
+    class: practice
+    source: spec 261
+  - id: R2
+    text: "The step never fails the build, because the docs are no criterion: a restored or deviating result is listed in `verification.md` and the PR."
+    class: practice
+    source: spec 261

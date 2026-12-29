@@ -120,11 +120,11 @@ def stop(root: Path, spec_id: str, reason: str) -> dict | None:
 
 
 def unchanged(root: Path, spec_id: str) -> tuple[bool, list[str]]:
-    """The `before_merge` check: the spec is still approved or building with the criteria the land started with."""
+    """The `before_merge` check: the spec is still approved, building or done (by its own ship) with the criteria the land started with."""
     rec = load(root, spec_id)
     try:
         s = specmod.find(root, spec_id)
-        same = s.status in ("approved", "building") and (rec is None or s.ac_hash() == rec.get("ac_hash"))
+        same = s.status in ("approved", "building", "done") and (rec is None or s.ac_hash() == rec.get("ac_hash"))
     except core.PlatformError:
         same = False
     if same:

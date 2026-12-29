@@ -143,6 +143,9 @@ def owner_needs(repo: Path, system: str, mod, installed: dict[str, str]) -> dict
     with tempfile.TemporaryDirectory() as td:
         d = Path(td) / system
         d.mkdir()
+        for entry in (repo / "applications" / system).iterdir():     # external kustomize packages resolve against this directory
+            if entry.name != "system.yaml":
+                (d / entry.name).symlink_to(entry.resolve())
         (d / "system.yaml").write_text(yaml.safe_dump(doc, sort_keys=False))
         try:
             needs = mod.operator_needs(mod.load_system(d))

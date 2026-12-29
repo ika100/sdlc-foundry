@@ -347,3 +347,11 @@ def test_a_missing_ci_run_on_a_mergeable_pr_still_blames_the_runner_863(qconflic
     qconflict.runs = [[CODEQL_RUN]]
     with pytest.raises(ship.NoChecks, match="no pull_request workflow run"):
         prmod.wait(tmp_path, PR, True, 3600, 10, 300)
+
+
+def test_unexpanded_matrix_name_never_holds_the_wait_1787(wf, tmp_path):
+    raw = "tests (shard ${{ matrix.shard }}/4)"
+    wf.checks = [[_run_check("build", "pass", 42), _run_check(raw, "pending", 42)],
+                 [_run_check("build", "pass", 42)]]
+    ok, lines = prmod.wait(tmp_path, PR, False, 600, 10, 300)
+    assert ok and lines[0].startswith("GREEN: all 1 check(s)")

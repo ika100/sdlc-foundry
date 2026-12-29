@@ -1,0 +1,2 @@
+**The Java smoke jobs in platform CI no longer fail on Maven Central 429 answers (#1815).** All Java jobs shared one Maven cache key, so the job that finished first saved a repository that could lack what the other variants need, and a cache hit was never saved again. Each Java job and variant now has its own cache, and `MAVEN_OPTS` retries a 429 or 503 after a growing wait (5 s up to 60 s). Downloads stay on; the jobs still build and test the templates.
+Caused by: v5.30.0

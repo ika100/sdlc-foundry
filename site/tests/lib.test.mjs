@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { keyPaths, plainText, pyList, codeCommands, usageCell, convertWikiLinks, firstHeading, rewriteLinks, splitDescription, stripFirstHeading, withFrontMatter } from '../scripts/lib.mjs';
+import { keyPaths, plainText, pyList, codeCommands, usageCell, convertWikiLinks, firstHeading, rewriteLinks, splitDescription, stripFirstHeading, withFrontMatter, latestRelease } from '../scripts/lib.mjs';
 
 const BASE = '/sdlc-foundry';
 const ctx = (pages = {}, files = {}) => ({ pageFor: (p) => pages[p], exists: (p) => files[p] ?? null, base: BASE });
@@ -51,6 +51,7 @@ test('front matter quotes titles safely and the first heading is stripped', () =
   assert.equal(stripFirstHeading('# Title\n\nBody'), 'Body');
   const fm = withFrontMatter('Body', { title: 'A: "b"', description: 'd', order: 3, editUrl: false });
   assert.match(fm, /^---\ntitle: "A: \\"b\\""\ndescription: "d"\nsidebar:\n {2}order: 3\neditUrl: false\n---\nBody$/);
+  assert.match(withFrontMatter('Body', { title: 'A', editUrl: 'https://example.org/edit/a.md' }), /^editUrl: "https:\/\/example\.org\/edit\/a\.md"$/m);
 });
 
 test('command descriptions split into summary and usage', () => {
@@ -146,4 +147,9 @@ test('keyPaths derives the path of each line from its indentation and attaches c
   assert.ok(at('components.<component>.scale').some((e) => e.comment === 'min and max are whole numbers'));
   assert.equal(at('components.<component>.command')[0].code, 'command: [python]');
   assert.equal(at('environments.<env>').length, 0, 'a bare <env> line adds nothing');
+});
+
+test('the latest release is the first version heading, never [Unreleased]', () => {
+  assert.equal(latestRelease('# Changelog\n\n## [Unreleased]\n\n## [6.1.0] - 2026-12-27\n\n## [6.0.2] - 2026-12-26\n'), '6.1.0');
+  assert.equal(latestRelease('# Changelog\n'), null);
 });

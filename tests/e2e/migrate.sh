@@ -12,7 +12,7 @@
 #
 # The test has its own kubeconfig file and a unique cluster name; it never touches the current kube context or another cluster.
 # Needs: docker (running), k3d, kubectl, git, uv, copier (or uv), git with the release tags. Env: E2E_MIGRATE_FROM=<tag> (default: the
-# previous release, `scripts/release-check.py from-tag previous`), E2E_MIGRATE_PORT (default 8193), E2E_KEEP=1 keeps the cluster and the
+# newest 5.x release), E2E_MIGRATE_PORT (default 8193), E2E_KEEP=1 keeps the cluster and the
 # git server, E2E_WORK.
 set -euo pipefail
 
@@ -21,6 +21,8 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 . "$root/tests/e2e/lib/uv-cache.sh"   # a throwaway uv cache per script run (spec 208)
 # shellcheck source=SCRIPTDIR/lib/docker-build.sh
 . "$root/tests/e2e/lib/docker-build.sh"   # e2e_docker_build: docker build, retried once on a registry 429 (#1045)
+# shellcheck source=SCRIPTDIR/lib/redis-fallback.sh
+. "$root/tests/e2e/lib/redis-fallback.sh"   # e2e_redis_fallback: a second source for Argo CD's Redis image
 work="${E2E_WORK:-$(mktemp -d)}"
 e2e_uv_cache_start
 export PATH="$PATH:$HOME/.local/bin"
@@ -82,10 +84,11 @@ diagnose() {
   docker logs --tail 30 "$git_name" 2>&1 || true
 }
 
-from="${E2E_MIGRATE_FROM:-$(uv run "$root/scripts/release-check.py" from-tag previous)}"
+# the newest 5.x release, whatever was released since: only a 5.x system has operators of its own to migrate
+from="${E2E_MIGRATE_FROM:-$(git -C "$root" for-each-ref --count=1 --sort=-v:refname --format='%(refname:short)' 'refs/tags/v5.*')}"
 case "${from#v}" in
   5.*) ;;
-  *) fail "the previous release ($from) is not a 5.x release: there is nothing to migrate" ;;
+  *) fail "'$from' is not a 5.x release: there is nothing to migrate" ;;
 esac
 
 step "Build the 5.x system $system with $from's own cplat and templates (it installs its own operators)"
@@ -206,6 +209,7 @@ wire() {
     kk -n argocd label secret "repo-$name-charts" argocd.argoproj.io/secret-type=repository --overwrite >/dev/null
   done
   echo "ok   $lc: github.com resolves to the git server ($ip), the credential is insecure"
+  e2e_redis_fallback kk
 }
 
 step "Build the cluster with the 5.x system's own cluster-up: Argo CD, then its operators/root.yaml (CloudNativePG), then its bootstrap/"
