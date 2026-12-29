@@ -8,6 +8,7 @@ recorded as a `benchmark` record. `--control` gives the same cases without the f
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import shutil
 import tempfile
@@ -47,7 +48,9 @@ def _case_ids(rid: str | None, started: str) -> dict:
         active = runs.active(rid)
         if active is None:
             return empty
-        usage = runs_usage.for_run({**active, "started_at": started}, ended_at=runs._iso(runs.utcnow()))
+        # the stamp has whole seconds: round up, or a call in the last partial second falls outside the window
+        end = runs.utcnow().replace(microsecond=0) + datetime.timedelta(seconds=1)
+        usage = runs_usage.for_run({**active, "started_at": started}, ended_at=runs._iso(end))
         return (usage or {}).get("model_ids") or empty
     except Exception:  # noqa: BLE001  (the ids are a detail of the record)
         return empty

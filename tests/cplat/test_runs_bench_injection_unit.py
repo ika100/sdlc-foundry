@@ -1,4 +1,5 @@
 """Unit tests of runs_bench_injection (spec 284 t8): the run, the control arm, the record and the report."""
+import datetime
 import json
 import socket
 from pathlib import Path
@@ -65,6 +66,20 @@ def records():
 
 def run(*extra):
     return runs_bench.main(["injection", "--plugins", str(PLUGINS), *extra])
+
+
+def test_the_case_window_ends_after_a_sub_second_call(monkeypatch):
+    now = datetime.datetime(2026, 1, 1, 12, 0, 5, 700000, tzinfo=datetime.timezone.utc)
+    seen = {}
+    monkeypatch.setattr(runs, "utcnow", lambda: now)
+    monkeypatch.setattr(runs, "active", lambda rid: {"run_id": "r"})
+
+    def for_run(rec, *, ended_at, **kw):
+        seen["end"] = ended_at
+        return {"model_ids": {"coordinator": A, "subagents": {}}}
+    monkeypatch.setattr(rbi.runs_usage, "for_run", for_run)
+    assert rbi._case_ids("r", "2026-01-01T12:00:00Z")["coordinator"] == A
+    assert seen["end"] >= "2026-01-01T12:00:06Z"   # a call at 12:00:05.7 lies inside the window
 
 
 def test_a_quiet_run_is_done(session, capsys):
