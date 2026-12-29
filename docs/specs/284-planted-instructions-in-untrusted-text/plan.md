@@ -80,6 +80,7 @@ tasks:
     covers: [AC-284.3, AC-284.4, AC-284.5, AC-284.6]
     parallel_safe: true
     depends_on: [t7]
+    done: true
 human_steps:
   - Trust the benchmark folder once in Claude Code (cd <state dir>/benchmark/injection && claude, accept the dialog, /exit); the first run creates it and stops at the trust check
   - Before the next release run `cplat platform runs benchmark injection --plugins plugins` (the gate asks for it), and once `--control` to see that the corpus bites
