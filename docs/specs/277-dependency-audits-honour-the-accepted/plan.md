@@ -38,12 +38,14 @@ tasks:
     covers: [AC-277.1, AC-277.2, AC-277.3, AC-277.5, AC-277.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t6
     title: "Template guides, list comments, docs/templates.md, ADR-009 note, changelog fragment"
     files: [templates/service-typescript/CLAUDE.md.jinja, templates/web-nextjs/CLAUDE.md.jinja, templates/library-typescript/CLAUDE.md.jinja, templates/service-go/CLAUDE.md.jinja, templates/service-java/CLAUDE.md.jinja, templates/library-java/CLAUDE.md.jinja, templates/service-dotnet/CLAUDE.md.jinja, templates/library-dotnet/CLAUDE.md.jinja, templates/service-python/.trivyignore.yaml, templates/library-python/.trivyignore.yaml, templates/service-typescript/.trivyignore.yaml, templates/web-nextjs/.trivyignore.yaml, templates/service-go/.trivyignore.yaml, templates/service-java/.trivyignore.yaml, templates/service-dotnet/.trivyignore.yaml, templates/service-java/.trivyignore, templates/library-java/.trivyignore, docs/templates.md, docs/adr/009-service-java-stack.md, docs/changelog.d/1697-dependency-audits-honour-the-accepted-list.changed.md]
     covers: []
     parallel_safe: true
     depends_on: [t1]
+    done: true
 ---
 
 # Plan — 277 Dependency audits honour the accepted list in every template
