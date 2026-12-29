@@ -345,7 +345,8 @@ _CPLAT_PREFIXES = (("issue", "report"), ("taint", "status"), ("spec", "check"), 
                    ("spec", "list"), ("budget", "show"), ("budget", "gate"), ("model", "show"), ("api", "list"),
                    ("explore", "context"), ("waits", "handover"), ("platform", "doctor"), ("platform", "versions"),
                    ("instance", "secret", "list"), ("component", "ready"), ("component", "build", "state"),
-                   ("system", "status"))
+                   ("component", "build", "schedule"), ("component", "build", "merge"), ("component", "build", "tests"),
+                   ("component", "build", "reviewed"), ("component", "build", "resolved"), ("system", "status"))
 _CURL_VALUES = ("-H", "--header", "-o", "--output", "-u", "--user", "-A", "--user-agent", "-e", "--referer", "-x", "--proxy",
                 "-m", "--max-time", "-w", "--write-out", "-b", "--cookie", "-c", "--cookie-jar", "--connect-timeout",
                 "--retry", "--cacert", "--cert", "--key", "-K", "--config", "-X", "--request")
