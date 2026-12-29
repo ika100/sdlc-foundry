@@ -48,7 +48,7 @@ Channels and limits.
 
 What stays.
 
-- **AC-271.9** Given a unit that starts, lands or ends well, when a cycle runs, then no notification is sent for it, as before; every notice of spec 167 keeps its text and channels (guard).
+- **AC-271.9** Given a unit that starts, lands or ends well, when a cycle runs, then no notification is sent for it, as before; every notice of spec 167 keeps its text and channels. (guard)
 
 ## Non-goals
 
