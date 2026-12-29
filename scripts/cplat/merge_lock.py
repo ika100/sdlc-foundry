@@ -140,7 +140,9 @@ def _enter_queue(slug: str) -> Path:
     qd = queue_dir(slug)
     qd.mkdir(parents=True, exist_ok=True)
     ticket = qd / f"{time_ns():020d}-{os.getpid()}-{_ticket_n}.json"
-    ticket.write_text(json.dumps({"pid": os.getpid()}))
+    partial = ticket.with_suffix(".tmp")        # written whole, then renamed: a placer never reads an empty ticket and drops it
+    partial.write_text(json.dumps({"pid": os.getpid()}))
+    partial.replace(ticket)
     return ticket
 
 
