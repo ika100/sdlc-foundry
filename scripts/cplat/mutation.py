@@ -52,6 +52,8 @@ BUDGET = 90                          # seconds of wall clock for the whole check
 MIN_RUN = 5                          # do not start a run with less time than this left
 SETUP = 120                          # seconds a `--copy` run may spend on its worktree and environment before the budget
 WAIT_POLL = 2
+ONE_SESSION_MAX = 20                 # `--one-session` (spec 292): faults and seconds
+ONE_SESSION_BUDGET = 1800
 HEADING = "## Mutation check (report only)"
 _SWAP = {ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.Lt: ast.GtE, ast.GtE: ast.Lt, ast.Gt: ast.LtE, ast.LtE: ast.Gt,
          ast.Is: ast.IsNot, ast.IsNot: ast.Is, ast.In: ast.NotIn, ast.NotIn: ast.In}
@@ -165,14 +167,16 @@ def _drop_pyc(path: Path) -> None:
 clock = time.monotonic                  # tests replace this
 
 
-def mutate(root: Path, spec_id: str, base: str = "origin/main", limit: int = MAX_MUTANTS, budget: float = BUDGET) -> dict:
+def mutate(root: Path, spec_id: str, base: str = "origin/main", limit: int = MAX_MUTANTS, budget: float = BUDGET,
+           all_tests: bool = False) -> dict:
+    """`all_tests` (spec 292, `--one-session`): every run is the whole fast suite, so no test needs to name a criterion."""
     spec = specmod.find(root, spec_id)
     shape = specmod.spec_shape(spec, specmod.repo_shape(root))
     if shape not in SHAPES:
         return {"spec": spec.id, "status": "skipped", "reason": f"no mutation check for shape {shape or 'unknown'} yet"}
-    tests = sorted({f for fs in specmod.trace(root, spec, specmod.repo_test_globs(root, shape)).values() for f in fs
-                    if _is_test_file(f) and not f.endswith("conftest.py")})
-    if not tests:
+    tests = [] if all_tests else sorted({f for fs in specmod.trace(root, spec, specmod.repo_test_globs(root, shape)).values()
+                                         for f in fs if _is_test_file(f) and not f.endswith("conftest.py")})
+    if not tests and not all_tests:
         return {"spec": spec.id, "status": "skipped", "reason": "no test names a criterion of the spec"}
     lines = changed_lines(root, base, SOURCES[shape])
     found = mutants(root, lines, limit)
@@ -182,6 +186,9 @@ def mutate(root: Path, spec_id: str, base: str = "origin/main", limit: int = MAX
     deadline = start + budget
     baseline = run_tests(root, tests, timeout=max(min(TIMEOUT, budget), MIN_RUN))
     if baseline is False or (baseline is None and budget >= TIMEOUT):
+        if all_tests:                    # the line of the path counts a setup error as nothing tried
+            return {"spec": spec.id, "status": "error", "reason": "the fast test suite fails before any mutation",
+                    "selected": len(found), "tried": 0, "caught": 0, "survivors": []}
         raise SetupError(f"the acceptance tests of {spec.id} fail before any mutation", hint="make `devbox run test-fast` green first")
     for m in found if baseline else []:
         left = deadline - clock()
@@ -203,9 +210,19 @@ def mutate(root: Path, spec_id: str, base: str = "origin/main", limit: int = MAX
     tested = [m for m in found if m.killed is not None]
     killed = sum(1 for m in tested if m.killed)
     return {"spec": spec.id, "status": "done", "tests": tests, "mutants": len(found), "tested": len(tested), "killed": killed,
-            "score": round(killed / len(tested), 2) if tested else None, "seconds": round(clock() - start),
+            "selected": len(found), "tried": len(tested), "caught": killed, "score": round(killed / len(tested), 2) if tested else None, "seconds": round(clock() - start),
             "budget": round(budget), "budget_hit": len(tested) < len(found),
             "survivors": [f"{m.file}:{m.line} {m.what}" for m in tested if not m.killed]}
+
+
+def one_session_line(result: dict) -> str:
+    """The one line of the one-session fault check (spec 292, AC-292.5); a setup error counts as nothing tried."""
+    if result["status"] == "skipped":
+        return "fault check skipped: no changed source line"
+    selected, tried = result.get("selected", 0), result.get("tried", 0)
+    if result["status"] != "done" or tried < selected:
+        return f"fault check incomplete: {tried} of {selected} faults tried"
+    return f"fault check: {result['caught']} of {selected} faults caught"
 
 
 def render(result: dict) -> str:
@@ -255,7 +272,8 @@ def prepare(tree: Path) -> None:                 # tests replace this
                    env=repo_env())
 
 
-def mutate_copy(root: Path, spec_id: str, base: str = "origin/main", limit: int = MAX_MUTANTS, budget: float = BUDGET) -> dict:
+def mutate_copy(root: Path, spec_id: str, base: str = "origin/main", limit: int = MAX_MUTANTS, budget: float = BUDGET,
+                all_tests: bool = False) -> dict:
     """`mutate` in a temporary git worktree of HEAD (removed afterwards); the result is saved for `--write`. A failure saves
     nothing, so `--write` runs the check in place."""
     sid = specmod.find(root, spec_id).id
@@ -265,7 +283,7 @@ def mutate_copy(root: Path, spec_id: str, base: str = "origin/main", limit: int 
     try:
         _git(root, "worktree", "add", "--detach", str(tree), head)
         prepare(tree)
-        result = mutate(tree, sid, base, limit, budget)
+        result = mutate(tree, sid, base, limit, budget, all_tests)
         saved.write_text(json.dumps({"head": head, "base": base, "result": result}))
         return result
     finally:
@@ -273,14 +291,14 @@ def mutate_copy(root: Path, spec_id: str, base: str = "origin/main", limit: int 
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def start(root: Path, spec_id: str, base: str, limit: int, budget: float) -> int:
+def start(root: Path, spec_id: str, base: str, limit: int, budget: float, one_session: bool = False) -> int:
     """Start a detached `--copy` run and return its pid; an older result of the spec is removed first."""
     from detached import cplat_cmd, refuse_ephemeral
     sid = specmod.find(root, spec_id).id
     saved = _saved(root, sid)
     saved.unlink(missing_ok=True)
     cmd = [*cplat_cmd(), "spec", "--repo", str(root), "mutate", sid, "--copy", "--base", base, "--max", str(limit),
-           "--budget", str(budget)]
+           "--budget", str(budget), *(["--one-session"] if one_session else [])]
     with open(saved.with_suffix(".log"), "ab") as out:
         p = spawn(refuse_ephemeral(cmd), cwd=root, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
                              start_new_session=True)
@@ -339,6 +357,8 @@ def add_parser(sub) -> None:
                    help="put the result into the spec's verification.md (the result of a `--start` run for this HEAD, else a new run)")
     p.add_argument("--start", action="store_true", help="run the check detached in a copy of HEAD and return at once")
     p.add_argument("--copy", action="store_true", help="run the check in a temporary worktree of HEAD and save the result")
+    p.add_argument("--one-session", action="store_true", dest="one_session",
+                   help=f"spec 292: the whole fast suite per fault, at most {ONE_SESSION_MAX} faults, {ONE_SESSION_BUDGET} s")
     p.add_argument("--json", action="store_true")
 
 
@@ -369,18 +389,21 @@ def _docs_step_due(root: Path, ref: str) -> bool:
 
 
 def main(ns: argparse.Namespace, root: Path) -> int:
+    one = getattr(ns, "one_session", False)
+    if one:
+        ns.max, ns.budget = ONE_SESSION_MAX, ONE_SESSION_BUDGET
     if getattr(ns, "start", False):
-        pid = start(root, ns.id, ns.base, ns.max, ns.budget)
+        pid = start(root, ns.id, ns.base, ns.max, ns.budget, one)
         print(f"mutation check started in a copy of HEAD (pid {pid}); `cplat spec mutate {ns.id} --write` collects it")
         return 0
     if getattr(ns, "copy", False):
-        result = mutate_copy(root, ns.id, ns.base, ns.max, ns.budget)
+        result = mutate_copy(root, ns.id, ns.base, ns.max, ns.budget, one)
         print(json.dumps(result, indent=2) if ns.json else render(result), end="" if not ns.json else "\n")
         return 0
     result = collect(root, ns.id, ns.base, ns.budget) if ns.write else None
     if result is None:
         try:
-            result = mutate(root, ns.id, ns.base, ns.max, ns.budget)
+            result = mutate(root, ns.id, ns.base, ns.max, ns.budget, one)
         except SetupError as e:
             if not ns.write:
                 raise
