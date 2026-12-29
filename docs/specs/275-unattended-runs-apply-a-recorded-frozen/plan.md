@@ -17,6 +17,7 @@ tasks:
     covers: [AC-275.1, AC-275.4]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Open refusals, the spec need's fold and the decision fold; run rows carry frozen refusals
     files: [scripts/cplat/frozen_need.py, scripts/cplat/runlist.py, tests/cplat/test_frozen_need.py]
