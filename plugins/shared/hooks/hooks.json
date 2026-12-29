@@ -41,6 +41,17 @@
             "statusMessage": "Checking for secret reads and publishing (spec 285)"
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -n \"$CPLAT_UNIT\" ] || [ \"$CPLAT_HEADLESS\" = 1 ] || exit 0; exec \"${CLAUDE_PLUGIN_ROOT}/bin/cplat\" gitlock hook",
+            "timeout": 30,
+            "statusMessage": "Clearing a stale git index.lock (#1832)"
+          }
+        ]
       }
     ],
     "Stop": [
