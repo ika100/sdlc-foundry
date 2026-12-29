@@ -8,8 +8,9 @@
                                                                       GitHub, branches, worktrees or claims
 
 Both share `_schedule`: the ready items in order take the free slots one by one (a ship candidate first meets ship-busy, overlaps and
-the daily USD reservation of `dispatch_slots.ShipSlots`, up to `ship_slots` units at once; then the premise check of an issue, the
-mode check of a spec, then `start`); `evaluate` only records what would happen. Whether anything starts comes from `dispatch_gate.gate`
+the daily USD reservation of `dispatch_slots.ShipSlots`, up to `ship_slots` units at once; then the free slot, the host check
+(`host_load`: a busy host holds the first candidate as `host busy` and starts nothing else in the pass, filler included); then the
+premise check of an issue, the mode check of a spec, then `start`); `evaluate` only records what would happen. Whether anything starts comes from `dispatch_gate.gate`
 (paused, drain, the plan pace, the USD and token caps, usage unknown); under a hold no agent call is made and the ready items are
 held as `budget`. The pace band caps the running units. Agent usage is booked right after each call and the gate asked again, so a
 cap also stops the calls. In the filler window, when no regular item is ready, the filler queue (filler-only items, filler tasks,
@@ -30,6 +31,7 @@ import dispatch_notify
 import dispatch_ready
 import dispatch_slots
 import dispatch_waits
+import host_load
 import run_slot
 import dispatch_state as ds
 import dispatch_units as du
@@ -75,6 +77,7 @@ class Schedule:
     gate: dispatch_gate.Gate | None = None
     unavailable: dict[str, str] = field(default_factory=dict)
     ships: dispatch_slots.ShipSlots | None = None
+    host: _Host | None = None           # the pass's host reading
 
 
 def _first(error: object) -> str:
@@ -156,6 +159,29 @@ def _band(state: dict, policy, gate: dispatch_gate.Gate) -> int:
     return total if gate.max_running is None else min(total, gate.max_running)
 
 
+class _Host:
+    """The host reading of one scheduling pass (spec 270, AC-270.11): read the first time a start is about to happen."""
+
+    def __init__(self, policy) -> None:
+        self.policy = policy
+        self.detail: str | None = None
+        self.read = False
+        self.held = False                # a candidate of this pass was held `host busy`: nothing else starts
+
+    def busy(self) -> str | None:
+        if not self.read:
+            self.detail = host_load.read(self.policy).busy()
+            self.read = True
+        return self.detail
+
+    def hold(self, v: dispatch_ready.Verdict) -> dispatch_ready.Verdict | None:
+        """The held verdict for the first candidate of a busy pass; None for the later ones (they stay in the queue)."""
+        if self.held:
+            return None
+        self.held = True
+        return _held(v, "host busy", self.detail)
+
+
 def _ship_hold(slug: str, policy, state: dict, usage, ships: dispatch_slots.ShipSlots,
                v: dispatch_ready.Verdict) -> dispatch_ready.Verdict | None:
     """The hold of a ship candidate (spec 270): `ship-busy` at the cap, `overlaps` with a holder's plan files, `budget` when the
@@ -179,6 +205,8 @@ def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict
     sched.ships = ships
     sched.why_not, sched.why_text = gate.why_not, gate.text
     rows = {int(r["number"]): r for r in snap.issues}
+    host = _Host(policy)
+    sched.host = host
 
     def stop() -> None:
         sched.gate = dispatch_gate.gate(slug, policy, state, _usage_now(slug, usage))
@@ -200,6 +228,10 @@ def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict
             continue                                       # no free slot: it queues
         if sched.why_not is not None:
             continue                                        # paused or draining: nothing starts and no agent is asked
+        if host.busy() is not None:                         # a busy host: this candidate is held, the later ones queue
+            if (hold := host.hold(v)) is not None:
+                e.v = hold
+            continue
         if cand.kind == "fix":
             row = rows.get(int(cand.number))
             if row is not None and not _marker_seen(row, state):
@@ -245,7 +277,7 @@ def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict
         if cand.kind == "ship":
             ships.take(cand.item, dispatch_slots.candidate_files(cand))
     if gate.filler and sched.why_not is None and not any(e.v.ready for e in sched.entries):
-        _fill(repo, slug, policy, snap, state, units, filler or [], free, ships, usage, sched, act=act)
+        _fill(repo, slug, policy, snap, state, units, filler or [], free, ships, usage, sched, act=act, host=host)
     else:
         sched.entries += [Entry(v, mode="single", filler=True) for v in filler or []]       # they wait for the window to be free
     sched.entries += [_entry(v) for v in held]
@@ -253,9 +285,10 @@ def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict
 
 
 def _fill(repo: Path, slug: str, policy, snap, state: dict, units: list[dict], filler_only: list, free: list[int],
-          ships: dispatch_slots.ShipSlots, usage, sched: Schedule, *, act: bool) -> None:
+          ships: dispatch_slots.ShipSlots, usage, sched: Schedule, *, act: bool, host: _Host | None = None) -> None:
     """The filler window with no regular item ready: filler-only items, then filler tasks, then a retro draft take the free slots.
     No premise or mode call is made; every start is marked filler."""
+    host = host or sched.host or _Host(policy)
     window = ((sched.gate.plan or {}).get("seven_day") or {}).get("resets_at")
     if act:
         dispatch_filler.window_rollover(slug, window)
@@ -277,6 +310,10 @@ def _fill(repo: Path, slug: str, policy, snap, state: dict, units: list[dict], f
             continue
         if not free:
             continue                                        # no free slot: it queues
+        if host.busy() is not None:
+            if (hold := host.hold(e.v)) is not None:
+                e.v = hold
+            continue
         if act and (ds.load(slug).get("steering") or {}).get("paused"):
             sched.why_not, sched.why_text = dispatch_gate.PAUSED, dispatch_gate.PAUSED   # #858
             break
@@ -394,6 +431,8 @@ def run_cycle(repo: Path | str, policy, *, max_age: int = 0, announce: bool | No
     out.ship = sched.ships.doc() if sched.ships else {}
     if sched.why_text:
         out.lines.append(f"no starts: {sched.why_text}")
+    elif sched.host is not None and sched.host.held:
+        out.lines.append(f"no starts: host busy ({sched.host.detail})")
     if sched.closed:
         ds.update(slug, lambda st: st.__setitem__("snapshot", {}))      # the closed issue must not come back from the cache
     out.queue = [{"item": e.v.item, "kind": e.v.cand.kind, "mode": e.mode, **_roadmap_tag(e.v.cand)} for e in sched.entries
