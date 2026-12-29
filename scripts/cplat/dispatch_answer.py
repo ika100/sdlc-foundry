@@ -215,7 +215,7 @@ def _question_arg(question: str | int | None) -> tuple[int | None, str | None, s
     text = str(question).strip()
     if QUESTION.match(text):
         return (None, text, None) if text.startswith("C") else (int(text), None, None)
-    if "/" in text or "." in text:
+    if "/" in text or re.search(r"\.[A-Za-z]\w*$", text):
         return None, None, text
     raise ds.ItemRefused(f"--question {text}: give a number, a correction key like C1 or a file path")
 

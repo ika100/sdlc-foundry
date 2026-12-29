@@ -10,7 +10,7 @@ It records each file's content and adds an `approved_test_diffs` run-record entr
 
 **Unattended** (`--approve` is refused): `cplat spec test-diff --defer <file>... --task <task> --reason '<the defect>'`. Code judges the change (every test, id and assertion kept, a retag a spec records, or an answer naming the file).
 - Exit 0 → on.
-- Exit 1 → the file is back (no git); run its `escalate:` line (cause `decision`), since a person decides.
+- Exit 1 → the file is back (no git); run its `escalate:` line (`cplat component ship escalate`, cause `decision`), since a person decides.
 - Resumed with an answer naming the file → apply it, `--defer` it again.
 
 ## A frozen test a task cannot pass
