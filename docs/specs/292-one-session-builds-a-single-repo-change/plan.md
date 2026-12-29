@@ -38,6 +38,7 @@ tasks:
     covers: [AC-292.4]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t6
     title: cplat component build one-session start, status and end
     files: [scripts/cplat/onesession.py, scripts/cplat/buildcmd.py, tests/cplat/test_onesession_start.py]
