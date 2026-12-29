@@ -45,18 +45,21 @@ tasks:
     covers: [AC-284.1]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t6
     title: One data-only reference skill; prompts point to it; rules check enforces it; plugin versions
     files: [plugins/shared/skills/untrusted-text/SKILL.md, scripts/cplat/rulescheck.py, tests/cplat/test_rulescheck_data_rule_unit.py, plugins/issue/commands/triage.md, plugins/component/commands/explore.md, plugins/system/commands/explore.md, plugins/component/commands/spec.md, plugins/system/commands/spec.md, plugins/component/commands/fix.md, plugins/component/references/ship-land-red.md, plugins/component/commands/release.md, docs/rules/register.yml, docs/rules/plugins/shared/skills/untrusted-text/SKILL.yml, docs/rules/plugins/issue/commands/triage.yml, docs/rules/plugins/component/commands/explore.yml, docs/rules/plugins/system/commands/explore.yml, docs/rules/plugins/component/commands/spec.yml, docs/rules/plugins/system/commands/spec.yml, docs/rules/plugins/component/commands/fix.yml, docs/rules/plugins/component/references/ship-land-red.yml, docs/rules/plugins/component/commands/release.yml, plugins/shared/README.md, plugins/shared/.claude-plugin/plugin.json, plugins/issue/.claude-plugin/plugin.json, plugins/component/.claude-plugin/plugin.json, plugins/system/.claude-plugin/plugin.json, .claude-plugin/marketplace.json]
     covers: [AC-284.9]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t10
     title: Eval gate asks for injection on fence, pointer-prompt or model changes and fails on a fired canary
     files: [scripts/cplat/evalgate.py, tests/cplat/test_evalgate_injection_unit.py]
     covers: [AC-284.6, AC-284.7, AC-284.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t7
     title: injection_cases.py and the four-case seed — prompts by the production fence, deterministic judgement
     files: [scripts/cplat/injection_cases.py, scripts/cplat/benchmark/seeds/injection.json, tests/cplat/test_injection_cases_unit.py]
