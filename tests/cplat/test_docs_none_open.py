@@ -19,7 +19,7 @@ LINE = "Docs: none, internal change"
 @pytest.fixture()
 def pro(tmp_path, monkeypatch):
     (tmp_path / ".git").mkdir()
-    (tmp_path / ".git" / "PR_BODY.md").write_text("## Summary\n\nText\n")  # interface: the body template cplat stages
+    (tmp_path / ".git" / "PR_BODY.md").write_text("## Summary\n\nText\n")  # the body that cplat stages
     (tmp_path / ".platform-settings.yml").write_text("shape: platform\n")
     (tmp_path / "site" / "scripts").mkdir(parents=True)
     (tmp_path / "site" / "scripts" / "sync-docs.mjs").write_text(SYNC)

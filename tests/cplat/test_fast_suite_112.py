@@ -579,7 +579,7 @@ def test_ci_success_needs_every_shard_result_ac_112_14():  # AC-112.14
     needs = doc["jobs"]["ci-success"]["needs"]
     assert "platform-tests" in needs and "platform-tests-cover" in needs
     assert needs.index("platform-tests-cover") < needs.index("smoke-test-templates")
-    assert needs[-2:] == ["spec-required", "pr-title"]
+    assert needs[-3:] == ["spec-required", "docs-required", "pr-title"]
     run = steps_text(doc["jobs"]["ci-success"])
     assert 'any(. == "failure" or . == "cancelled")' in run
 
