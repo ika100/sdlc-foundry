@@ -38,6 +38,7 @@ tasks:
     covers: [AC-272.1, AC-272.3, AC-272.7, AC-272.9, AC-272.11]
     parallel_safe: true
     depends_on: [t2, t3]
+    done: true
   - id: t5
     title: The status text (header, fitted slot table, queue, needs you, held, today)
     files: [scripts/cplat/dispatch_status_text.py, scripts/cplat/dispatch_view.py, tests/cplat/test_dispatch_status_text.py, tests/cplat/test_dispatch_view.py, tests/cplat/test_167_steering.py, tests/cplat/test_264_caller_hold_dispatch.py]
