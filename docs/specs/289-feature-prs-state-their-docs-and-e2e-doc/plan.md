@@ -31,18 +31,21 @@ tasks:
     covers: [AC-289.1, AC-289.2, AC-289.3, AC-289.4]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: pr open and component ship pr refuse before pushing; --docs-none
     files: [scripts/cplat/pr_open.py, scripts/cplat/pr.py, scripts/cplat/ship.py, tests/cplat/test_docs_none_open.py]
     covers: [AC-289.5]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: Empty e2e sample run fails; check-docs guards e2e samples and their output
     files: [scripts/docsamples.py, scripts/docsamples_run.py, scripts/check-docs.py, tests/e2e/run.sh, tests/cplat/test_docsamples_e2e_guard.py]
     covers: [AC-289.6, AC-289.7, AC-289.8]
     parallel_safe: true
     depends_on: [t1, t5]
+    done: true
   - id: t6
     title: /component:ship names --docs-none for a docs refusal
     files: [plugins/component/commands/ship.md, docs/rules/plugins/component/commands/ship.yml, plugins/component/.claude-plugin/plugin.json, .claude-plugin/marketplace.json]

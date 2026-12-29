@@ -506,7 +506,7 @@ def test_ship_pr_refuses_with_exit_2_before_ci_and_push_and_escalates_nothing_ac
 def test_ship_pr_with_docs_none_opens_a_pr_with_the_line_once_ac_289_5(dworld):  # AC-289.5
     dworld.change("scripts/x.py", "docs/specs/289-x/spec.md")
     assert dworld.pr("--docs-none", "an internal change of the runner") == 0
-    assert dworld.body.read_text().count("Docs: none, an internal change of the runner") == 1
+    assert [x for x in dworld.events if x[0] == "ci"][-1][1]["PR_BODY"].count("Docs: none, an internal change of the runner") == 1
     assert dworld.gh.has("pr", "create")
     assert ship.load_state(dworld.repo)["phase"] == "land"
     [(_, env_)] = [x for x in dworld.events if x[0] == "ci"]
@@ -517,8 +517,9 @@ def test_ship_pr_run_twice_with_the_option_still_holds_the_line_once_ac_289_5(dw
     dworld.change("scripts/x.py", "docs/specs/289-x/spec.md")
     assert dworld.pr("--docs-none", "internal") == 0
     dworld.gh.open = [{"number": 7, "url": PR_URL, "title": SHIP_TITLE, "labels": []}]
+    dworld.body.write_text(BODY)                       # the first run moved the body file to .git/PR_BODY.md
     assert dworld.pr("--docs-none", "internal") == 0
-    assert dworld.body.read_text().count("Docs: none, internal") == 1
+    assert [x for x in dworld.events if x[0] == "ci"][-1][1]["PR_BODY"].count("Docs: none, internal") == 1
 
 
 @pytest.mark.parametrize("reason", ["", "<reason>"])
