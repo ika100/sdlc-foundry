@@ -225,7 +225,7 @@ def change(r, path, text):
 
 def bench(workflow, commit):
     return {"kind": "benchmark", "outcome": "done", "platform_version": "1.0.1", "run_id": f"r-{workflow}",
-            "ended_at": "2026-11-24T10:00:00Z", "usage": {"totals": {"input_tokens": 1}},
+            "ended_at": "2026-11-24T10:00:00Z", "usage": {"totals": {"input": 1}},
             "benchmark": {"workflow": workflow, "plugins": {"commit": commit, "dirty": False}}}
 
 
