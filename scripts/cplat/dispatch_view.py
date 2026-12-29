@@ -229,7 +229,7 @@ def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | N
              **({"paused_at": _paused_at(u)} if _phase(u) == "paused" else {})} for u in units]
     cycle = st.get("last_cycle") or {}
     held = [dict(h) for h in cycle.get("held") or []]
-    if g.first_reading:                  # spec 262: the waiting candidates show before any cycle, computed as `plan` does
+    if g.first_reading or g.new_reading:                  # spec 262: the waiting candidates show before any cycle, computed as `plan` does
         import dispatch_cycle           # noqa: PLC0415  (dispatch_cycle imports this module)
         planned = dispatch_cycle.evaluate(repo, policy, max_age=0)["candidates"]
         known = {h.get("item") for h in held}
@@ -284,6 +284,8 @@ def plan_line(p: dict, now: dt.datetime | None = None) -> str:
     now = ds.now() if now is None else now
     if p.get("first_reading"):
         return dispatch_gate.FIRST_READING_TEXT
+    if p.get("new_reading"):
+        return dispatch_gate.NEW_READING_TEXT
     if p["source"] == "unknown":
         return "plan usage: unknown (install the sensor and open an interactive session)"
     five, week, pct = p["five_hour"], p["seven_day"], dispatch_pace.fmt_pct

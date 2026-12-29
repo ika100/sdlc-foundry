@@ -262,6 +262,7 @@ The state of one repository's dispatcher: its loop, slots, queue, held and escal
 | `plan.limit_until` | string | yes | Until when a usage limit holds, null without one. |
 | `plan.origin` | string | yes | Which session wrote the reading: statusline or headless, null when unknown. |
 | `plan.first_reading` | boolean | no | True while no reading has arrived yet. |
+| `plan.new_reading` | boolean | no | True while the newest reading is older than 30 minutes and has no calibration: one unit runs until a new reading. |
 | `cost` | object | no | The cost of today and this month. |
 | `cost.day` | string | no | The day the numbers are for. |
 | `cost.used_usd` | number | no | The cost of today in US dollars. |
@@ -324,6 +325,7 @@ What the next cycle of a repository's dispatcher would do: the policy, the budge
 | `plan.limit_until` | string | yes | Until when a usage limit holds, null without one. |
 | `plan.origin` | string | yes | Which session wrote the reading: statusline or headless, null when unknown. |
 | `plan.first_reading` | boolean | no | True while no reading has arrived yet. |
+| `plan.new_reading` | boolean | no | True while the newest reading is older than 30 minutes and has no calibration: one unit runs until a new reading. |
 | `cost` | object | no | The cost of today and this month. |
 | `cost.day` | string | no | The day the numbers are for. |
 | `cost.used_usd` | number | no | The cost of today in US dollars. |

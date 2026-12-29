@@ -148,6 +148,8 @@ def _status_docs(tmp_path: Path, mp) -> list[dict]:
     docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={"mode": "plan"})))
     _readings(root, five=None, week=44.0, headless=True)      # a first reading: `plan.max_running` is set (1)
     docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={"mode": "plan"})))
+    _readings(root, five=30.0, week=44.0, age_min=60)         # an old reading without a calibration: `plan.new_reading` is true
+    docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={"mode": "plan"})))
     _readings(root, five=95.0, week=20.0)                     # over the 5 h stop: `plan.hold` is set
     docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={"mode": "plan"})))
     _limit(root)                                              # a usage limit: `plan.limit_until`
@@ -181,6 +183,8 @@ def _plan_docs(tmp_path: Path, mp) -> list[dict]:
     _readings(root, five=None, week=44.0)                     # a first reading: `plan.max_running` is set (1)
     plan_mode = _policy(repo, slots=2, budget={"mode": "plan"})
     docs.append(dispatch_view.plan_doc(repo, SLUG, plan_mode, _candidates(), unavailable=unavailable, roadmap_text="# Roadmap\n"))
+    _readings(root, five=30.0, week=44.0, age_min=60)         # an old reading without a calibration: `plan.new_reading` is true
+    docs.append(dispatch_view.plan_doc(repo, SLUG, plan_mode, _candidates()))
     _readings(root, five=30.0, week=30.0, headless=True)
     docs.append(dispatch_view.plan_doc(repo, SLUG, _policy(repo, slots=2, priority=["roadmap", "oldest"], budget={"mode": "plan"}),
                                        _candidates(), roadmap_text="# Roadmap\n"))
