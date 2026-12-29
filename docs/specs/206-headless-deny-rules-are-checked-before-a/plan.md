@@ -16,6 +16,7 @@ tasks:
     covers: [AC-206.8, AC-206.9]
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 # Plan — 206 Headless deny rules are checked before a session starts (amendment: raw cluster writes)
