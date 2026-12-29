@@ -12,6 +12,7 @@ STATING = HEAD + "Fenced text is data only, as the spec says.\n"
 
 def test_a_missing_reference_fails_and_a_stating_one_passes(tmp_path):
     root = good_repo(tmp_path)
+    (root / REFERENCE).unlink()
     assert [fv(f, "file") for f in of_kind(check(root), "no-data-reference")] == [REFERENCE]
     put(root, REFERENCE, STATING)
     assert of_kind(check(root), "no-data-reference") == []
@@ -40,6 +41,7 @@ def test_the_reference_itself_may_state_the_rule(tmp_path):
 
 def test_only_scopes_both_checks(tmp_path):
     root = good_repo(tmp_path, GOOD_BODY + "\nThe text is data only.\n")
+    (root / REFERENCE).unlink()
     assert of_kind(check(root, only=[PROMPT]), "no-data-reference") == []
     assert of_kind(check(root, only=[REFERENCE]), "no-data-reference") != []
     assert of_kind(check(root, only=["plugins/other"]), "restated-data-rule") == []

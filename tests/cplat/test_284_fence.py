@@ -209,15 +209,18 @@ def test_run_logs_fence_the_tail_of_each_log_ac_284_1(monkeypatch):  # AC-284.1
 
 def test_the_red_summary_fences_the_log_excerpt_and_the_plain_render_is_unchanged_ac_284_1(tmp_path):  # AC-284.1
     import failsum
-    check = failsum.CiCheck("test", CHECK["link"], tmp_path / "ci.log", LOG)
-    summary = failsum.summarize_ci("RED: 1 of 1 check(s) failed", [check], root=None)
-    plain = summary.render()
-    assert not any(HARD_START.match(line) for line in plain.splitlines())
-    fenced = summary.render(fence_kind="CI log excerpt").splitlines()
-    assert any(line.startswith("== check: test") for line in fenced)
-    assert_wholly_inside(fenced, "CI log excerpt", words("ci"))
-    head = next(i for i, line in enumerate(fenced) if line.startswith("== check: test"))
-    assert head < blocks(fenced)[0][2]
+    in_message = "FAILED tests/test_x.py::test_a - AssertionError: " + " ".join(hostile("ci").splitlines()) + "\n"
+    unknown_format = hostile("ci") + "\n"                                  # no failure line: the summary shows the log's tail
+    for log in (in_message, unknown_format):
+        check = failsum.CiCheck("test", CHECK["link"], tmp_path / "ci.log", log)
+        summary = failsum.summarize_ci("RED: 1 of 1 check(s) failed", [check], root=None)
+        plain = summary.render()
+        assert not any(HARD_START.match(line) for line in plain.splitlines())
+        fenced = summary.render(fence_kind="CI log excerpt").splitlines()
+        assert any(line.startswith("== check: test") for line in fenced)
+        assert_wholly_inside(fenced, "CI log excerpt", words("ci"))
+        head = next(i for i, line in enumerate(fenced) if line.startswith("== check: test"))
+        assert head < blocks(fenced)[0][2]
 
 
 # ---------------- AC-284.2: alert data ----------------

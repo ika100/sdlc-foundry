@@ -22,6 +22,7 @@ POINT_TO = "point to `shared:untrusted-text` instead of restating that fenced te
 
 def test_a_tree_without_the_reference_fails_with_no_data_reference_ac_284_9(tmp_path):  # AC-284.9
     root = good_repo(tmp_path)
+    (root / REFERENCE).unlink()
     res = check(root)
     found = of_kind(res, "no-data-reference")
     assert len(found) == 1, kinds(res)
