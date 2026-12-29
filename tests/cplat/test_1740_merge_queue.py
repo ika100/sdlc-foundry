@@ -105,3 +105,10 @@ def test_a_merge_waits_its_turn_when_another_process_holds_main(world, monkeypat
     entry.unlink()
     t.join(10)
     assert order == ["merge"]
+
+
+def test_a_ticket_is_written_whole_before_it_is_visible(world):  # noqa: F811
+    """#1818: a placer that read an empty ticket took it for a dead waiter's and deleted it, so that waiter lost its place."""
+    ticket = merge_lock._enter_queue(SLUG)
+    assert json.loads(ticket.read_text()) == {"pid": os.getpid()}
+    assert [p.name for p in merge_lock.queue_dir(SLUG).iterdir()] == [ticket.name]
