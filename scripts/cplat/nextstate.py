@@ -53,6 +53,7 @@ import dispatch_notify
 import dispatch_view
 import needs
 import nextbuild
+import onesession_state
 import notify
 import notify_config
 import runlist
@@ -565,6 +566,9 @@ def _ship_items(repo_dir: Path, slug: str, shape: str | None, local: dict, items
         if s.status != "approved" or number(sid) in taken:
             continue
         n = str(number(sid))
+        if onesession_state.is_one_session(repo_dir, sid):    # spec 292: built on one path; never planned, and the option is never added here
+            out.append(_ship_item(repo_dir, slug, sid, titles, "building on the one-session path", f"/component:ship {n}", None))
+            continue
         out.append(_ship_item(repo_dir, slug, sid, titles, "approved, not built yet" if s.plan else "approved, not planned or built yet",
                               f"/component:ship {n}", None if s.plan else f"/component:plan {n}"))
     return out
