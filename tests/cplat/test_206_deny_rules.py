@@ -102,12 +102,12 @@ def cluster_rules_by_hand():
 
 # ---------------- the samples ----------------
 
-def test_the_samples_are_the_ones_of_the_spec_ac_206_1():  # AC-206.1
+def test_the_samples_are_the_ones_of_the_spec_ac_206_1():  # AC-206.1 AC-206.9
     assert dr().must_allow("main", BRANCH) == must_allow("main", BRANCH)
     assert dr().must_allow("trunk", "feature/x") == must_allow("trunk", "feature/x")
 
 
-def test_the_must_refuse_sample_is_the_one_of_the_spec_ac_206_2():  # AC-206.2
+def test_the_must_refuse_sample_is_the_one_of_the_spec_ac_206_2():  # AC-206.2 AC-206.8
     assert dr().must_refuse("main", BRANCH) == must_refuse("main", BRANCH)
     assert dr().must_refuse("develop", "feature/x") == must_refuse("develop", "feature/x")
 
