@@ -64,12 +64,14 @@ tasks:
     covers: [AC-270.3, AC-270.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t10
     title: host_load module and the host policy keys (max_load, min_free_memory)
     files: [scripts/cplat/host_load.py, scripts/cplat/dispatch_policy.py, tests/cplat/test_host_load_unit.py]
     covers: [AC-270.11]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t11
     title: The cycle and the filler hold the next start as host busy
     files: [scripts/cplat/dispatch_cycle.py, tests/cplat/test_dispatch_cycle_host_unit.py]
@@ -88,6 +90,7 @@ tasks:
     covers: [AC-270.12]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t14
     title: A test run is not hung or stalled while its log or progress file grows
     files: [scripts/cplat/quiet_limit.py, scripts/cplat/quiet.py, tests/cplat/test_quiet_growth_watch_unit.py]
