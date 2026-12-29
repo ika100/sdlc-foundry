@@ -17,6 +17,7 @@ tasks:
     covers: [AC-270.1, AC-270.4, AC-270.7, AC-270.8, AC-270.10]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: The cycle, the filler and the preview schedule ship units through ShipSlots; reason overlaps; waits observed
     files: [scripts/cplat/dispatch_cycle.py, scripts/cplat/dispatch_ready.py, tests/cplat/test_dispatch_cycle_ship_slots_unit.py]
@@ -49,12 +50,14 @@ tasks:
     covers: [AC-270.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t8
     title: ADR amending ADR-088, dispatch guide, changelog fragment
     files: [docs/adr/README.md, docs/adr/088-a-dispatcher-schedules-orchestrator-runs-from-a-policy-file.md, docs/dispatch.md, docs/changelog.d/270-ship-units-run-in-parallel-slots.added.md]
     covers: [AC-270.1, AC-270.4]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t9
     title: Every unit process gets its own TMPDIR and no automatic git gc
     files: [scripts/cplat/dispatch_isolation.py, scripts/cplat/dispatch_units.py, tests/cplat/test_dispatch_isolation_unit.py]
