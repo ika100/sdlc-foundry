@@ -17,6 +17,7 @@ tasks:
     covers: [AC-282.1, AC-282.2, AC-282.3, AC-282.4, AC-282.5]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: Runs write run-ended and benchmark-finished at their end
     files: [scripts/cplat/runs.py]

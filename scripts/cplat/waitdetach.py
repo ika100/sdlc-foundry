@@ -43,6 +43,7 @@ WAIT_COMMANDS: tuple[tuple[str, ...], ...] = (
     ("quiet", "test-fast"),   # #1414: the platform's full run outlasts one foreground command; a hung test still stops it
 )
 _NEXT = ("system", "ship", "next")
+_EVENTS = ("events",)   # spec 282: only `cplat events --follow` is a wait (ADR-115)
 
 
 @dataclass
@@ -89,6 +90,8 @@ def _matches(argv: list[str]) -> tuple[str, ...] | None:
             return prefix
     if tuple(argv[:3]) == _NEXT and "--wait" in argv:
         return _NEXT
+    if tuple(argv[:1]) == _EVENTS and "--follow" in argv:
+        return _EVENTS
     return None
 
 

@@ -23,7 +23,7 @@ import dispatch_state
 
 SCHEMA = 1
 KEEP_DAYS = 30
-POLL = 1.0                                   # seconds between two looks of a follow; seam
+POLL = 2.0                                   # seconds between two looks of a follow (AC-282.1: within 5 s); seam
 PRUNE_EVERY = timedelta(hours=1)
 KINDS = ("run-ended", "drained", "pr-merged", "release-finished", "benchmark-finished")
 OUTCOMES = {
