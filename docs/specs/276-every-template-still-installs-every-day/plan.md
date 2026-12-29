@@ -10,6 +10,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: template-install.py selects templates, installs one fresh or locked and checks its lock
     files: [scripts/template-install.py, tests/cplat/test_template_install_internals.py]
@@ -54,7 +55,7 @@ The contract (CLIs, result file, issue format, workflow shape) is in [design.md]
 
 **Implementation notes:**
 - Per template: `copier copy ./templates/<t> <scratch>/<t> --defaults --trust --skip-tasks --data project_name=lock-<t>`, then `devbox install` in the render, then copy the rendered `devbox.lock` to `templates/<t>/devbox.lock`. Work under your home directory or `/private/tmp` on macOS (docs/templates.md, pitfalls).
-- Never edit a lock by hand. Check each lock: one entry per package of the default render's `devbox.json`, `resolved` names a nixpkgs commit, `systems` holds `aarch64-darwin`, `x86_64-linux`, `aarch64-linux`.
+- Never edit a lock by hand. Check each lock: one entry per package of the default render's `devbox.json`, `resolved` names a nixpkgs commit, `systems` holds `aarch64-darwin`, `x86_64-linux`, `aarch64-linux` (the two exceptions: design.md, `lock_problems`).
 - The four templates with `_templates_suffix: ""` (service-python, library-python, system, cluster-gitops) render the lock through Jinja: confirm the rendered file equals the source.
 
 **Done when:** the acceptance tests of AC-276.5 and AC-276.6 that read the rendered lock pass.

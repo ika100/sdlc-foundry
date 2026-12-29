@@ -95,7 +95,7 @@ Result file (`--out`), the input of the report:
 
 `packages` lists every package of the rendered `devbox.json` (`ok: true` with empty `error` and `stage` for good ones) plus a pseudo-package `(setup)`, `(lock)` or `(combination)` when one applies. `run_url` is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY`, `GITHUB_RUN_ID` (empty outside Actions).
 
-`lock_problems(project: Path) -> list[str]` (AC-276.5): empty when `devbox.lock` exists, parses, holds an entry for every `devbox.json` package and no other, every entry's `resolved` names a 40-hex nixpkgs commit, and every entry has `systems` for `aarch64-darwin`, `x86_64-linux` and `aarch64-linux`. Each problem is one line naming the entry.
+`lock_problems(project: Path) -> list[str]` (AC-276.5): empty when `devbox.lock` exists, parses, holds an entry for every `devbox.json` package and no other, every entry's `resolved` names a 40-hex nixpkgs commit, and every entry has `systems` for `aarch64-darwin`, `x86_64-linux` and `aarch64-linux`. Each problem is one line naming the entry. Two things are no problem, seen in the locks devbox 0.19 writes: its own entry `github:NixOS/nixpkgs/…`, which every lock holds, and a `jdk*` entry without `aarch64-darwin`. The search service does not list the macOS build of that commit, but devbox installs it from the locked commit (checked on macOS arm64, 2026-12-29).
 
 ### `scripts/template_install_issues.py`
 
