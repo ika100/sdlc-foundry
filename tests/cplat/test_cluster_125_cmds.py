@@ -2,11 +2,15 @@
 
 Contract: design.md section 7. Everything runs through `cplat.main`; `gh` is a PATH stub that serves fixture system repos and records
 calls, git pushes to a local bare `origin`. A missing noun, module or flag fails the test, never the collection."""
+import subprocess
+
 import pytest
 
 import cluster_fixtures as cf
+import clusterrepo
 import cplat
 from cluster_fixtures import ORG, base, cluster_repo, git, git_repo, render_ok, stubs
+from core import PlatformError
 from system_fixtures import files
 
 TODO = f"{ORG}/todo-gitops"
@@ -329,6 +333,22 @@ def test_ac_125_8_remove_from_a_cluster_without_systems_says_none(world, tmp_pat
     repo = committed(world, tmp_path, base())
     rc, out, err = run("remove", "todo", "--repo-dir", repo, capsys=capsys)
     assert rc == 1 and "unknown system 'todo' (registered: none)" in err
+
+
+def test_the_token_is_asked_for_only_when_a_system_repo_is_not_public(world, tmp_path, monkeypatch):  # #1683
+    repo = committed(world, tmp_path, base(systems={"ai-ops": {"repo": f"{ORG}/ai"}}))
+    seen = {TODO: "PUBLIC", f"{ORG}/ai": "PUBLIC"}
+
+    def fake(cmd, **kw):
+        out = seen.get(cmd[3], "") if cmd[:3] == ["gh", "repo", "view"] else "" if cmd[:3] == ["gh", "secret", "list"] else None
+        assert out is not None, cmd
+        return subprocess.CompletedProcess(cmd, 0 if cmd[1] == "secret" or out else 1, out + "\n", "")
+    monkeypatch.setattr(clusterrepo, "run", fake)
+    clusterrepo._require_token(repo, TODO)                    # every system repo is public: no secret needed
+    for other in ("PRIVATE", ""):                             # one private repo, or one GitHub does not answer for
+        seen[f"{ORG}/ai"] = other
+        with pytest.raises(PlatformError, match="has no SYSTEMS_TOKEN secret"):
+            clusterrepo._require_token(repo, TODO)
 
 
 @pytest.mark.parametrize("dry", [False, True], ids=["run", "dry-run"])

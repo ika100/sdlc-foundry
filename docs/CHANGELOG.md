@@ -6,6 +6,132 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [6.2.0] - 2026-12-27
+
+### Added
+
+**Generated service repos get a docs step in `/component:build` (spec 261).** After verification, a spec that adds or changes an endpoint, flag, configuration key or something a user sees (`docs: needed`, or detected by `cplat spec docs`) gets a Sonnet `docs-writer` that fills the `docs:features` and `docs:usage` blocks of the README and writes `docs/api.md`; `cplat component build docs` checks that nothing else changed, and the reviewer records a `## Docs` section in `verification.md`. Every service shape and the website carry a `docs-writer` agent, system repos get a README block listing their components and environments, and `docs_step` appears in the benchmark and journey records ([ADR-174](adr/174-readme-docs-blocks-written-by-a-conditional-step.md)). Update the plugins (`/plugin marketplace update`).
+
+**A build no longer stops for a wrong frozen test or a criterion change that follows another spec (spec 269).** When an independent reviewer judges a frozen test wrong, the tester corrects it (`cplat spec test-diff --correct`), a criterion change of another approved spec is recorded (`cplat spec corrections add`), and the build goes on; the person approves every item once before the merge (`cplat component ship land` waits, `cplat dispatch answer --question C<n>` or `cplat spec corrections approve|reject`). A rejected item is rebuilt once. A change to the criteria of the spec being built still stops the build at once. Update the plugins (`/plugin marketplace update`).
+
+### Changed
+
+**A failed template render in the tests now shows the error output of the render (#1669).** The message named only the failed command before, so the cause of a render that fails under load could not be seen.
+
+### Fixed
+
+**The `pr-title` check no longer fails grouped Dependabot PRs (#1576).** In every template's CI, a PR opened by `dependabot[bot]` still needs a Conventional Commits type, but its subject may run past 72 characters, which grouped update titles do.
+Caused by: none
+
+**Merges that wait for the merge lock get it first come, first served (#1740).** Each waiting merge takes a place in a queue and the lock goes to the oldest live entry, so a ready pull request is no longer overtaken again and again. Entries of gone processes are dropped, the fast lane works as before, a release that holds `main` goes before the merges that wait for it, and the `waiting for the merge lock` line names the place.
+Caused by: none
+
+**A release no longer waits behind merges that wait for the release (#1740).** The release that holds `main` takes the merge lock first; other merges keep first come, first served.
+Caused by: #1748
+
+**A missing cluster operator is really requested, and every command says what it did (#1745, #1744).** When a pull request for the system's operators was already open in the cluster repo, `cplat resource backup` and the other system commands reused it unchanged and still printed "opened", so a prod backup schedule could be merged without the operators that run it. The open pull request now takes in main and gets the operators it lacks, the line says "opened", "added to" or "already in", and a pull request that cannot be changed is named with the step by hand. `cplat system ship entry apply` now shows these lines and the step to merge the cluster pull request first; it dropped them before.
+Caused by: #1522
+
+**`cplat system wait` no longer turns RED while the platform's pull-secret job is still due (#1746).** A refused image pull of a pod without `imagePullSecrets` now gets 150 s, not 60 s, so the once-a-minute job can attach the secret and recreate the pod first. A missing tag is still RED after 60 s.
+Caused by: none
+
+**The red check finds the baseline of an amended spec when answers to stops follow its `done` line (#1747).** The baseline is now the newest commit whose Changelog has the last `done` bullet with no `amended` bullet after it, so answer bullets between the two no longer make the check fail with "no commit ... ends its Changelog".
+Caused by: unknown
+
+## [6.1.0] - 2026-12-27
+
+### Added
+
+**A CI job runs the dispatcher in a clean Linux container on every pull request that touches it (#1614).** The `headless-container` workflow starts a plain container (no `gh` or Claude Code login, an empty home directory, no terminal) when a PR changes `scripts/cplat/dispatch*`, `headless*`, `usage*` or the doctor. Credentials are fake variables only, `claude` and `gh` are stubs, and the GitHub API is a local fixture. `cplat platform doctor --unattended` must pass and `cplat dispatch start --once` must start one unit whose `cplat headless` run reaches the stub `claude`; the job fails when anything asks for a login or a terminal, or writes into the home directory. A hidden dependency on a stored login or a laptop's state is now caught in the PR, not in the next real headless run. The real-token run of AC-262.7 stays a person's check per release.
+
+**The repo variable `PIN_DEV=off` stops the automatic dev pin (#1698).** When `GITOPS_TOKEN` cannot reach the system repo, the `pin-dev` step failed every run of `main`. With `gh variable set PIN_DEV --body off` the step prints a notice and succeeds; `gh variable delete PIN_DEV` turns the pin on again. `cplat platform doctor` names the switch beside a missing `GITOPS_TOKEN`. **Action:** `/platform:update` in service repos.
+
+**A component ship accepts an existing system repo pull request for a gitops task (spec 279).** `cplat component ship gitops use <task> <pr-url>` records a PR that already holds the gitops change (checked against the task's files). `gitops prepare` reports a covered task instead of making a checkout, and also finds PRs the system ship passed on with the new `--gitops-pr` option of `cplat system ship repo start` and `repo resume`. A recorded PR is merged in plan order without being edited, and a joint run's dev PR is left to the system ship. `gitops pr` now validates and commits the session's change itself, so the session only edits files; the checkout moved to a folder an unattended `/component:ship` session may edit. The remote build slot's escalation now says the ship has gitops PRs to merge (opened or recorded). Update the plugins (`/plugin marketplace update`).
+
+### Changed
+
+**The coder reads a red check's code-scanning annotations before its second fix round, and the tester lists its expected passes before the red check.** The coder restructures the code until the flagged pattern no longer applies, never repeats an equivalent fix or dismisses the alert, and reports a needed change to a frozen test once as an open question. The tester traces a test of unchanged behaviour that passes at red time to a guard criterion, makes a new test fail for missing behaviour rather than a missing helper or a setup error, and lists the tests expected to pass, and why, first (retro 2026-W51, #1600). The architect prompt is unchanged: the out-of-plan rise came from two large specs, not many runs.
+
+### Fixed
+
+**The dispatcher starts a fix whose issue quotes a uv path (#1669).** The check that a detached process does not run on uv's temporary Python looked at every word of the command, also at the issue's text. An issue with such a path in its evidence ended at once with "the headless process could not be started". Only the words that run are checked now.
+Caused by: #1157
+
+**`component set --expose` and the other system commands refuse a 5.x system repo before any edit (#1679).** On a system repo whose own `scripts/render.py` predates 6.0, `component add|set|remove`, `resource add|remove`, `resource backup` and `system set` edited `system.yaml` and the overlay and then crashed with `AttributeError: operator_needs`, leaving the edits behind. They now stop first with a `fix:` line naming `/platform:update --migrate`, and a command that has already rendered restores the tree.
+**Action:** none; run `/platform:update --migrate` in a 5.x system repo before using these commands.
+Caused by: v6.0.0
+
+**`scripts/bootstrap.sh` of a cluster repo no longer hangs on a credential prompt when it fetches origin/main (#1685).** The fetch of the private cluster repo ran without a time limit and asked the git credential helper, so on macOS a Keychain dialog could block `cluster-up` with no output. The fetch now uses `REPO_TOKEN`, never prompts, and gives up after `FETCH_TIMEOUT` seconds (default 30) with one line saying the check was skipped. **Action:** `/platform:update` in cluster repos.
+Caused by: unknown
+
+**`system new` shows the cluster repo's warning, next step and undo lines (#1686).** The report dropped what creating the cluster repo reported: a failed branch protection (on GitHub Free) and its "protect main by hand" step, and "To undo" left out the cluster repo. They now appear like those of the other repos.
+Caused by: unknown
+
+**`devbox run bootstrap` now waits until each operator's Deployments are Available, not only for its CRD (#1687).** A cluster PR that added an operator such as `external-secrets` let bootstrap finish once the CRD existed, while the operator's webhook had no ready pod yet. Argo CD's first sync of the `ClusterSecretStore` was refused (`no endpoints available`), and the next `cplat system wait` ended RED for about two minutes. Bootstrap now waits for the Deployments in each operator's namespace (up to 10 minutes) before it applies the systems. Re-render the cluster repo (`/platform:update`) to get it.
+Caused by: unknown
+
+**Dev is pinned sooner after a merge that reuses the pull request's image (#1690).** `main` recognised the tested image at once, but published it and asked for the dev pin in a chain of four jobs, which took 76 to 128 seconds instead of the promised 60. Now one job, `publish-reused`, does both right after the check, without waiting for the gate jobs that only repeat the pull request's result. A run without reuse is unchanged. **Action:** run `/platform:update` in each service and website repo.
+Caused by: #1568
+
+**A retry of a merged spec goes on at its deploy (#1693).** `cplat component ship start` revived an archived escalated run only for a spec that was not `done`; a done spec needed a clone whose tree equals `origin/main`, and otherwise started again at the red tests (`unit red-tests is stale`). A done spec whose escalated run had merged its PR now resumes that run at its phase, usually deploy.
+Caused by: unknown
+
+**A repo session of a system ship gets the ship's `--context` (#1693).** `cplat system ship start --context C` kept the context in its own state only, so each repo's headless ship ran its deploy smoke on whatever kube context the shell had selected, and a repo restarted after `repo resume --answer` held again for the same reason. The session is now started with `CPLAT_KUBE_CONTEXT` set to the ship's context.
+Caused by: unknown
+
+**A plan that adds a test to a frozen TypeScript or JavaScript test file no longer stops an unattended ship (#1694).** `cplat spec test-diff` now accepts whole `test(...)` and `it(...)` calls added at the top level or inside an existing `describe` block (AC-230.7, spec 230), as it already did for Python; skips, hooks, other statements and anything it cannot read as whole calls are still refused.
+Caused by: unknown
+
+**`cplat resource restore|backup|query` and `system restore` refuse a kube context that runs another system (#1695).** Without `--context` they took the current context unchecked, so a context another session had switched to another system's cluster was found out only after the first read. They now check that the context runs the system (its Argo CD application `<system>-root`), and refuse, naming it, when it does not.
+Caused by: unknown
+
+**`system ship` finds a repo spec on its branch and no longer shows a dead session as running (#1696).** A component checkout that was back on `main` made `system ship next` and `component ship start` fail with "no single spec matches", crashed the driver and escalated it as `environment`. Both now look for the spec on its `feature/<id>` branch and switch to it; a spec that is still not found escalates that repo with the reason, and a repo whose session has ended shows `session ended` instead of `running`.
+Caused by: unknown
+
+**`cplat system wait` no longer turns RED while a restored database copy is still starting (#1706).** An app whose only Degraded resource is a CloudNativePG Cluster now waits 60 s (`DEGRADED_GRACE`) before it is RED; any other Degraded resource is RED at once as before.
+Caused by: unknown
+
+**A merged ship no longer stays open at `red-tests` when the local feature branch is gone (#1707).** The unit check fell back to `HEAD` and found no acceptance-test commit. It now falls back to the remote feature branch and counts the unit done once the PR is merged.
+Caused by: unknown
+
+**A smoke browser that cannot start is now an environment failure, not a code failure (#1708).** When Chromium could not start on the machine running the ship (missing system libraries or fonts), the dev smoke ended red, the ship escalated with cause code and filed a "Smoke red in dev" issue in the component repo, although the deployed app was fine. A smoke run where no test passed and the output shows a broken browser (`error while loading shared libraries`, `Fontconfig error`, a missing browser executable) is now classed as environment: no issue is filed, staging is not promoted, and the escalation names the install command (`npx playwright install --with-deps chromium`).
+Caused by: unknown
+
+## [6.0.2] - 2026-12-26
+
+### Fixed
+
+**New Python repos can be created again (#1703).** A change in the package source devbox uses broke its build of `pip-audit`, so `devbox install` failed in every new `service-python` and `library-python` repo. The templates never used that build: `scripts/deps.sh` runs pip-audit with `uvx`. It is no longer a devbox package, and `deps.sh` holds its version. **Action:** run `/platform:update`; it removes the package from `devbox.json` unless your repo pinned another version.
+Caused by: none
+
+**`devbox run validate` says why it fails (#1705).** In a system or cluster repo it ended without a message when kubeconform failed, because devbox stops a recipe at the first failing command. It now prints what kubeconform found. When a schema could not be downloaded, it tries once more before it turns red. **Action:** run `/platform:update`.
+Caused by: unknown
+
+## [6.0.1] - 2026-12-25
+
+### Fixed
+
+**A new system can pull its private images again (#1682).** Packages that GitHub Actions pushes are private, also from a public repo, and 6.0.0 created no pull secret, so the first deploy of a new system ended in `ImagePullBackOff`. `/system:new` now writes `external-secrets` and `pullSecret` into the first commit of the cluster repo it creates. **Action:** a cluster repo created with 6.0.0 needs both by hand: see [the cluster guide](CLUSTERS.md).
+Caused by: #1522
+
+**The cluster repo's CI reads public system repos without `SYSTEMS_TOKEN` (#1683).** In 6.0.0 its check stayed red until a person had created that token, even when every system repo was public. The check now falls back to the workflow's own token, `/cluster:add` asks for the secret only when a listed repo is not public, and `/system:new` leaves the step out for public systems. Private system repos still need it.
+Caused by: #1522
+
+**The rendered pull secret passes the cluster repo's own secrets scan (#1684).** The scan took three field names in `rendered/operators/pull-secret.yaml` for credentials. The render now writes the scan's allow comment on those lines.
+Caused by: #1485
+
+**"Approve and ship" lands the spec pull request (#1688).** The background landing crashed on the pull request's number, so no spec landed, and "Land again" was refused once the ship had finished the spec. Both work now.
+Caused by: #1511
+
+**A docs-only pull request can merge in a protected repo again (#1689).** Since 6.0.0 the CI jobs `quality`, `test`, `security` and `ci-extra` had a computed name, which GitHub shows as raw text when the job is skipped, so the required checks never appeared. The jobs have fixed names again; a reused run is named in the run summary. **Action:** run `/platform:update` in repos that took the 6.0.0 templates.
+Caused by: #1568
+
+**cplat finds the local cluster that runs a system (#1691).** Since 6.0.0 the local cluster is named after the cluster repo, but the ship, the smoke tests, `/instance:secret` and the local URLs still looked for `k3d-<system>-local`. They now take the local cluster whose Argo CD holds the system, and never guess when several fit.
+Caused by: #1522
+
+**`/resource:backup` names the operators a backup needs and opens the cluster pull request (#1692).** In 6.0.0 it said nothing about the missing operators for the bucket and the backup plugin, so the environment got neither the backup nor the database.
+Caused by: #1522
+
 ## [6.0.0] - 2026-12-24
 
 ### BREAKING

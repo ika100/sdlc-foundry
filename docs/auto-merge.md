@@ -47,6 +47,8 @@ The land step (`cplat component ship land`, the same code for dispatched fixes) 
 3. **The repo's merge lock is held**, so parallel runs land one after another. A branch behind `main` is updated and its checks run again. The lock covers one machine; a second machine merging the same repo is not covered ([ADR-089](adr/089-every-merge-into-main-holds-the-repo-merge-lock.md)).
 4. **The head commit is unchanged** since the checks ran (`--match-head-commit`). Then it squash-merges.
 
+A ship has one more condition: **no spec correction waits for your answer** ([What a run no longer asks](unattended-delivery.md#what-a-run-no-longer-asks)). While one does, nothing merges.
+
 If CI is red, a coder gets the logs and pushes a fix, for at most 3 rounds. That limit is a rule in the prompt ([ship-land-red.md](../plugins/component/references/ship-land-red.md)). Code escalates earlier when the same failure repeats without progress ([budget.py](../scripts/cplat/budget.py)).
 
 An unknown failure goes to a separate diagnose agent first ([ADR-144](adr/144-the-coordinator-diagnoses-in-a-subagent.md)). Its verdict can guide the next fix round. A verdict of *false alarm* never passes a gate that `cplat` refused; only a person overrules that.
@@ -82,7 +84,7 @@ The grey fork at step 6 stands for a short-lived cycle. It runs once per task in
 | 2 | **Create** | One coder per task starts in a single message, each in its own worktree on its own branch. The templates set `worktree.baseRef: "head"`, so worktrees usually start from the feature branch; the reset in row 3 makes sure of it. |
 | 3 | **Align** | The coder first runs `cplat component build reset <FEATURE_HEAD>`. It moves the clean worktree to the head of `feature/<id>`, where the spec, the plan and the frozen tests are. |
 | 4 | **Work** | The coder changes its task's files, runs only its own tests and commits locally with sign-off (`git commit -s`). |
-| 5 | **Merge back** | One branch at a time, `cplat component build merge` merges it into `feature/<id>` with `--no-ff`. It refuses a branch without the acceptance tests (and, in the platform repo, unsigned commits). After each merge: `lint-fix`, `test-diff`, `quality`, `validate run`. A lint, type or test failure goes back to that task's coder; a changed acceptance test stops the run. |
+| 5 | **Merge back** | One branch at a time, `cplat component build merge` merges it into `feature/<id>` with `--no-ff`. It refuses a branch without the acceptance tests (and, in the platform repo, unsigned commits). After each merge: `lint-fix`, `test-diff`, `quality`, `validate run`. A lint, type or test failure goes back to that task's coder; a changed acceptance test that no rule or review accepts stops the run (step 6 below). |
 | 6 | **Clean up** | `git worktree remove <path>`, then `git branch -d <branch>`, which works only because the branch is fully merged. |
 | 7 | **Record** | The task is marked `done` in `plan.md` and committed on its own, so the next merge starts from a clean tree. |
 
@@ -108,7 +110,7 @@ Every step ends in a gate. Most gates are code that checks what an agent produce
 8. **Full local CI.** `devbox run ci` runs lint, types, tests and security scans. Only the agent that owns a red gate is called (2 rounds). A vulnerable dependency is bumped by `cplat deps patch`, the only thing allowed to bump, with 2 rounds of its own ([ADR-034](adr/034-fixable-dependency-findings-are-patched-by-the-run.md)).
 9. **Verify against the spec.** The `reviewer` checks for each criterion that its tests *"assert the outcome it states"* ([reviewer.md](../plugins/svc/agents/reviewer.md)). It looks for code the non-goals exclude, files outside the plan and contract differences. It writes `verification.md`; every criterion must be `met`, else the coder gets two more cycles.
 
-The test-diff of step 6 refuses any change except formatting, rule-named lint suppressions and type-only lines. A test an agent made stricter passes only if no test is removed or skipped, no criterion dropped and no assertion lost. Such a test is listed for the reviewer, and any other change stops the run.
+The test-diff of step 6 refuses any change except formatting, rule-named lint suppressions and type-only lines. A test an agent made stricter passes only if no test is removed or skipped, no criterion dropped and no assertion lost. Such a test is listed for the reviewer. A test that an independent review calls wrong is corrected, and the correction waits for your approval before the merge ([details](unattended-delivery.md#what-a-run-no-longer-asks)). Any other change stops the run.
 
 In step 9, `cplat spec mutate` reports how many injected faults the tests catch. It never fails the build.
 

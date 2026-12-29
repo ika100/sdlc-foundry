@@ -42,7 +42,7 @@ This supports an audit; it is not a certification. You remain responsible for yo
 ### Finance and operations
 
 - **CI minutes:** pull requests run only what a change needs; documentation-only changes run the cheap validation jobs, superseded runs are cancelled and dependency updates arrive monthly in groups.
-- **Agent cost:** the token cost of the platform's recorded end-to-end run, from an empty folder to two [components](/sdlc-foundry/reference/glossary/#component) in prod with backups, is on [Proof: measured runs](/sdlc-foundry/proof/). Of the 39 agents, 34 run on Sonnet; the spec, design, review and planning agents run on Opus. Scripts replace long prompts, and headless runs start on a Sonnet coordinator. One budget per run (USD 15 per ship by default) caps the worst case.
+- **Agent cost:** the token cost of the platform's recorded end-to-end run, from an empty folder to two [components](/sdlc-foundry/reference/glossary/#component) in prod with backups, is on [Proof: measured runs](/sdlc-foundry/proof/). Of the 45 agents, 40 run on Sonnet; the spec, design, review and planning agents run on Opus. Scripts replace long prompts, and headless runs start on a Sonnet coordinator. One budget per run (USD 15 per ship by default) caps the worst case.
 - **No platform to license or host:** it is a repository, a CLI and plugins.
 
 ## Evidence

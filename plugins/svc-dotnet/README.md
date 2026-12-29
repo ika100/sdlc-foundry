@@ -6,6 +6,7 @@ Agents for **.NET repos** — the `service-dotnet` shape (ASP.NET Core minimal A
 
 | Agent | Model | Purpose |
 |---|---|---|
+| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification, only for specs that change what a consumer sees (spec 261; `cplat spec docs` decides) |
 | `coder` | sonnet | C# with nullable on, minimal API routes with input checks, `[LoggerMessage]` logging, EF Core migrations, following the architect's plan |
 | `tester` | sonnet | xUnit v3 through `WebApplicationFactory` (`TestApp.Create()`), Testcontainers for PostgreSQL, smoke tests of category `smoke`, coverage |
 | `deployment` | sonnet | chiseled ASP.NET Core Dockerfile, GHCR CI (image only) |

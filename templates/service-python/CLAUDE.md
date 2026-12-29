@@ -28,6 +28,7 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 | `security` | `audit` + `secrets-scan` + `bandit` |
 | `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags, stage it (`git add`) and print the new or moved entries to audit (never run `detect-secrets scan` by hand) |
 | `ci` | `quality` + `test` + `security`: the gates CI runs, then `ci-extra` when your repo defines it; run it before every push |
+| `openapi-export` | write the app's OpenAPI document to `docs/openapi.json`; the build's docs step runs it, never edit that file by hand |
 | `image-build` | Build local container image `{{ project_name }}:scan` |
 | `image-scan` | `trivy image --severity CRITICAL,HIGH` against `{{ project_name }}:scan`; CI reads the accepted findings in `.trivyignore.yaml` (reason, expiry at most 30 days ahead) |
 {%- if needs_migrations %}
@@ -81,6 +82,7 @@ CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` 
 - **HTTP services:** expose `/health` and `/ready` endpoints
 - **Logging:** structured JSON{% if needs_observability %} via structlog{% endif %}
 - **Tests:** pytest, in `tests/`, fixtures in `conftest.py`
+- **User docs:** the build's docs step rewrites only the text between `<!-- docs:* -->` markers in `README.md` and the file `docs/api.md`; put your own text outside the markers. `docs: none` in `.platform-settings.yml` turns the step off.
 - **Docs:** feature specs in `docs/specs/` (index in `docs/backlog.md`), ADRs in `docs/adr/`
 
 ## Smoke tests

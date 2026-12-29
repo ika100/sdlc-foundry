@@ -163,6 +163,7 @@ def validate(shapes: list[dict]) -> list[str]:
         errs += _validation_errors(sid, s)
         errs += _publish_field_errors(sid, s)
         errs += _ux_designer_errors(sid, s)
+        errs += _docs_writer_errors(sid, s)
         if s.get("library") and s.get("deployable"):
             errs.append(f"{sid}: a library cannot be deployable")
     return errs
@@ -174,6 +175,16 @@ def _ux_designer_errors(sid: str, s: dict) -> list[str]:
         return []
     agent = f"plugins/{s.get('plugin')}/agents/ux-designer.md"
     return [] if (ROOT / agent).is_file() else [f"{sid}: ux_designer needs the agent {agent} (spec 219)"]
+
+
+def _docs_writer_errors(sid: str, s: dict) -> list[str]:
+    """Spec 261: `docs_writer` is for deployable, non-library shapes whose plugin has the agent `cplat shape` routes to."""
+    if not s.get("docs_writer"):
+        return []
+    if s.get("library") or not s.get("deployable"):
+        return [f"{sid}: docs_writer is only for deployable, non-library shapes (spec 261)"]
+    agent = f"plugins/{s.get('plugin')}/agents/docs-writer.md"
+    return [] if (ROOT / agent).is_file() else [f"{sid}: docs_writer needs the agent {agent} (spec 261)"]
 
 
 def _publish_field_errors(sid: str, s: dict) -> list[str]:

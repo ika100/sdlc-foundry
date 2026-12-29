@@ -45,6 +45,14 @@ def cmd_file(paths: list[str]) -> None:
             if r.get("result") != "flaky" or test_id in seen:
                 continue
             seen.add(test_id)
+            import citests
+            changed = citests.checkout_paths(str(r.get("tail") or ""))   # #1751: one changed path, one issue
+            if changed:
+                key = "checkout:" + "\n".join(changed)
+                if key in seen:
+                    print(f"{test_id}: not filed: the checkout change {', '.join(changed)} is filed once")
+                    continue
+                seen.add(key)
             if fork:
                 print(f"{test_id}: not filed: {FORK_REASON}")
                 continue

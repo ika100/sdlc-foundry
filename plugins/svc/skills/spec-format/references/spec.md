@@ -14,6 +14,7 @@ parent: acme/shop-gitops:012-checkout   # optional: the system spec this compone
 environments: [dev]                # optional: promotion refuses other environments
 explored: true                     # optional: set by `cplat spec new --explored`, never by hand
 ux: needed                         # optional, website specs: needed | none; without it, criteria naming a visible element mean needed
+docs: needed                       # optional, service specs: needed | none; without it, `cplat spec docs` decides from the criteria
 roadmap: offline-mode              # optional: an item of the repo's docs/roadmap.md
 ---
 

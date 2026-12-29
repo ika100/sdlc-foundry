@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 import gitops
+import localcluster
 import model
 from core import PlatformError, Report
 
@@ -41,7 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
     for sp in (s, l):
         sp.add_argument("--system")
         sp.add_argument("--repo-dir", default=".")
-        sp.add_argument("--context", help="kube context (default k3d-<system>-local)")
+        sp.add_argument("--context", help="kube context (default: the local cluster that runs the system)")
     return p
 
 
@@ -50,7 +51,7 @@ def main(argv: list[str]) -> int:
     repo = Path(ns.repo_dir).resolve()
     app_dir = gitops.find_app(repo, ns.system)
     system = app_dir.name
-    ctx = ["--context", ns.context or f"k3d-{system}-local"]
+    ctx = ["--context", ns.context or localcluster.context(system) or f"k3d-{system}-local"]
     m = model.load_dir(app_dir)
 
     if ns.action == "list":

@@ -1,7 +1,7 @@
 ---
 spec_id: 272-the-dispatcher-status-shows-slots-queue
 shape: platform
-spec_hash: cd5ac99ba6cd
+spec_hash: 8a878f9b5ae9
 summary: The cycle records one waits-for reason per queued item, the queue in processing order and the inbox needs; cplat dispatch status renders a header with starts and idle lines, a fitted slot table with last activity and quiet marks, one ordered queue with reasons, needs you and held sections and a today line, adds --all and --watch, and status --json gains starts, idle, waiting, needs_you, today and per-unit facts
 tasks:
   - id: t8

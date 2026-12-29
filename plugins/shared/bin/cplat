@@ -11,6 +11,8 @@
 #   5. the marketplace checkout ~/.claude/plugins/marketplaces/<marketplace>/: the version the plugins were installed from,
 #                               no network
 #   6. main, fetched into ~/.cache/sdlc-foundry (the behaviour before this launcher)
+# Fast path (spec 285): `cplat taint hook` runs on every Read, Grep and Bash call, so after the root is resolved it runs
+# the stdlib-only scripts/cplat/taint.py with python3 -I and skips uv; without python3 it takes the normal path.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}"
@@ -47,6 +49,9 @@ else
 fi
 export CPLAT_SOURCE="$source $root"   # shown by `cplat doctor`
 export PYTHONUNBUFFERED=1              # #335: progress shows as it happens when output goes to a file or a pipe
+if [ "${1:-}" = taint ] && [ "${2:-}" = hook ] && command -v python3 >/dev/null 2>&1; then
+  exec python3 -I "$root/scripts/cplat/taint.py" hook
+fi
 if [ -f "$root/scripts/uv-script.sh" ]; then   # #209: one uv environment per dependency list, not per worktree path
   exec bash "$root/scripts/uv-script.sh" "$root/scripts/cplat/cplat.py" "$@"
 fi

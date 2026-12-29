@@ -10,6 +10,11 @@ runs the same check before it opens the release PR. Exit 0 pass, 1 fail (one lin
 A changed prompt under `plugins/web/` or a change to the UX step's decision (`scripts/cplat/spec_ux.py`) also asks for the
 opt-in `ux-plan` benchmark (spec 222); a change to `spec_ux.py` alone asks for it only. A change to
 `plugins/svc/agents/reviewer.md` also asks for the `test-review` benchmark (spec 230).
+
+A model ID behind an alias is part of what a release ships (spec 281): per family (opus, sonnet, haiku) the gate compares the
+newest recorded model ID with the one REF's runs used. When one differs, `quick-task` and `build` need a benchmark of this
+`plugins/` tree on the new IDs, `done` and within the token limit. Records without IDs: "model change not checked".
+`--json` adds `models: {checked, changed: [{family, old, new}]}`.
 """
 from __future__ import annotations
 
@@ -19,9 +24,11 @@ import json
 import re
 import statistics
 import subprocess
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+import model_ids
 from core import PlatformError
 
 PROMPT = re.compile(r"^plugins/[^/]+/(agents|commands|references|skills)/.+\.md$")
@@ -43,18 +50,18 @@ def latest_tag(repo: Path) -> str:
     return _git(repo, "describe", "--tags", "--abbrev=0", "--match", "v*") or ""
 
 
-def prompt_changes(repo: Path, base: str) -> list[str]:
-    return [f for f in _git(repo, "diff", "--name-only", f"{base}...HEAD").splitlines() if PROMPT.match(f)]
+def prompt_changes(repo: Path, base: str, rev: str = "HEAD") -> list[str]:
+    return [f for f in _git(repo, "diff", "--name-only", f"{base}...{rev}").splitlines() if PROMPT.match(f)]
 
 
-def ux_changes(repo: Path, base: str) -> list[str]:
+def ux_changes(repo: Path, base: str, rev: str = "HEAD") -> list[str]:
     """The changed files that ask for the `ux-plan` benchmark: the web prompts and the UX step's decision (spec 222)."""
-    return [f for f in _git(repo, "diff", "--name-only", f"{base}...HEAD").splitlines() if UX_STEP.match(f)]
+    return [f for f in _git(repo, "diff", "--name-only", f"{base}...{rev}").splitlines() if UX_STEP.match(f)]
 
 
-def review_changes(repo: Path, base: str) -> list[str]:
+def review_changes(repo: Path, base: str, rev: str = "HEAD") -> list[str]:
     """The changed files that ask for the `test-review` benchmark: the reviewer's prompt (spec 230)."""
-    return [f for f in _git(repo, "diff", "--name-only", f"{base}...HEAD").splitlines() if f == REVIEW_STEP]
+    return [f for f in _git(repo, "diff", "--name-only", f"{base}...{rev}").splitlines() if f == REVIEW_STEP]
 
 
 def selected(changed: list[str], ux: list[str], workflows: tuple[str, ...] | None, review: list[str] | tuple[str, ...] = ()) -> tuple[str, ...]:
@@ -85,8 +92,12 @@ def verdict(records: list[dict], *, head_tree: str, tree_of: Callable[[str], str
 
 
 def verdict_runs(records: list[dict], *, head_tree: str, tree_of: Callable[[str], str], baseline_version: str,
-                 workflows: tuple[str, ...] = WORKFLOWS) -> tuple[list[str], dict[str, str]]:
-    """(the failures, `{workflow: run_id}` of the record that passed for each passing workflow)."""
+                 workflows: tuple[str, ...] = WORKFLOWS, need: dict[str, str] | None = None,
+                 prompts_changed: bool = True) -> tuple[list[str], dict[str, str]]:
+    """(the failures, `{workflow: run_id}` of the record that passed for each passing workflow).
+
+    `need` (family -> new model ID, spec 281): the newest candidate must have run on every one of them, and the token
+    baseline leaves out runs that carry one. The candidates leave the baseline only when `prompts_changed`."""
     fails = []
     passed: dict[str, str] = {}
     for w in workflows:
@@ -101,12 +112,20 @@ def verdict_runs(records: list[dict], *, head_tree: str, tree_of: Callable[[str]
             fails.append(f"{w}: no benchmark ran with these prompts; run `{run_it}`")
             continue
         last = max(cand, key=lambda r: str(r.get("ended_at") or r.get("started_at") or ""))
+        record = model_ids.record_ids(last)
+        lacking = sorted(f for f, new in (need or {}).items() if record.get(f) != new)
+        if lacking and need:
+            fails.append(f"{w}: the last benchmark with these prompts (run {last.get('run_id')}) did not run on "
+                         f"{lacking[0]} {need[lacking[0]]}; run `{run_it}`")
+            continue
         if last.get("outcome") != "done":
             fails.append(f"{w}: the last benchmark with these prompts ended {last.get('outcome')} (run {last.get('run_id')}); "
                          f"fix the prompts and run `{run_it}` again")
             continue
+        new_ids = set((need or {}).values())
         base = [t for r in mine if r.get("outcome") == "done" and str(r.get("platform_version")) == baseline_version
-                and r not in cand and (t := tokens(r)) is not None]
+                and (r not in cand or (need is not None and not prompts_changed))
+                and not (new_ids & set(model_ids.record_ids(r).values())) and (t := tokens(r)) is not None]
         have = tokens(last)
         if base and have is not None and have > TOKEN_LIMIT * statistics.median(base):
             fails.append(f"{w}: {have:,} tokens, more than {TOKEN_LIMIT}× the {baseline_version} median of "
@@ -116,13 +135,17 @@ def verdict_runs(records: list[dict], *, head_tree: str, tree_of: Callable[[str]
     return fails, passed
 
 
+class StoreUnset(PlatformError):
+    """`CPLAT_RUNS_REPO` is not set: there is no run store to read."""
+
+
 def _records(days: int) -> list[dict]:
     import runs
     import runs_report
     import runs_store
     slug = runs.configured_repo()
     if slug is None:
-        raise PlatformError("no run store configured (CPLAT_RUNS_REPO is not set): the gate reads the benchmark records there",
+        raise StoreUnset("no run store configured (CPLAT_RUNS_REPO is not set): the gate reads the benchmark records there",
                             hint="set CPLAT_RUNS_REPO=<owner/name>")
     now = runs.utcnow()
     try:
@@ -132,18 +155,97 @@ def _records(days: int) -> list[dict]:
     return runs_report.parse([t for _, t in files])[0]
 
 
-def check(repo: Path, base: str | None = None, workflows: tuple[str, ...] | None = None,
-          records: Callable[[int], list[dict]] = _records) -> tuple[list[str], list[str]]:
-    """(the changed prompt and UX-step files, the failures). `workflows` None: the defaults, plus `ux-plan` for a UX change."""
+@dataclass
+class ModelChange:
+    family: str
+    old: str
+    new: str
+
+
+@dataclass
+class Gate:
+    base: str
+    changed: list[str]
+    models_checked: bool
+    model_changes: list[ModelChange]
+    failures: list[str]
+    passed: dict[str, str] = field(default_factory=dict)
+
+
+def _when(rec: dict) -> str:
+    return str(rec.get("ended_at") or rec.get("started_at") or "")
+
+
+def _newest_id(recs: list[dict], family: str) -> str | None:
+    """The family's ID in the newest record that has it; records ending together: the larger ID."""
+    have = [(_when(r), model_ids.record_ids(r)[family]) for r in recs if family in model_ids.record_ids(r)]
+    return max(have)[1] if have else None
+
+
+def model_diff(records: list[dict], baseline_version: str) -> tuple[bool, list[ModelChange]]:
+    """(were model IDs recorded for REF, the families whose newest ID differs from REF's). Pure (spec 281)."""
+    of_ref = [r for r in records if str(r.get("platform_version")) == baseline_version]
+    ref = [r for r in of_ref if r.get("kind") == "benchmark" and r.get("outcome") == "done"]
+    if not any(model_ids.record_ids(r) for r in ref):
+        ref = [r for r in of_ref if r.get("kind") != "benchmark"]
+    out = []
+    for family in model_ids.FAMILIES:
+        old, new = _newest_id(ref, family), _newest_id(records, family)
+        if old and new and old != new:
+            out.append(ModelChange(family, old, new))
+    return any(model_ids.record_ids(r) for r in ref), sorted(out, key=lambda c: c.family)
+
+
+def gate(repo: Path, base: str | None = None, workflows: tuple[str, ...] | None = None,
+         records: Callable[[int], list[dict]] = _records, rev: str = "HEAD") -> Gate:
+    """The full result. `workflows` None: the defaults when a prompt or a model changed, plus `ux-plan` for a UX change."""
     base = base or latest_tag(repo)
     if not base:
-        return [], []
-    changed, ux = prompt_changes(repo, base), ux_changes(repo, base)
-    if not changed and not ux:
-        return [], []
-    fails = verdict(records(WINDOW_DAYS), head_tree=plugins_tree(repo, "HEAD"), tree_of=lambda c: plugins_tree(repo, c),
-                    baseline_version=base.lstrip("v"), workflows=selected(changed, ux, workflows, review_changes(repo, base)))
-    return changed + [f for f in ux if f not in changed], fails
+        return Gate("", [], False, [], [])
+    changed, ux, review = prompt_changes(repo, base, rev), ux_changes(repo, base, rev), review_changes(repo, base, rev)
+    try:
+        recs = records(WINDOW_DAYS)
+    except StoreUnset:
+        if changed or ux:
+            raise
+        recs = []
+    ver = base.lstrip("v")
+    checked, models = model_diff(recs, ver)
+    need = {m.family: m.new for m in models}
+    asked = selected(changed, ux, workflows, review) if (changed or ux or models) else ()
+    if models and not workflows:
+        asked = WORKFLOWS + tuple(w for w in asked if w not in WORKFLOWS)
+    fails: list[str] = []
+    passed: dict[str, str] = {}
+    model_failed = False
+    head_tree = plugins_tree(repo, rev)
+    for w in asked:
+        f, p = verdict_runs(recs, head_tree=head_tree, tree_of=lambda c: plugins_tree(repo, c), baseline_version=ver, workflows=(w,),
+                            need=need if need and w in WORKFLOWS else None, prompts_changed=bool(changed))
+        fails += f
+        passed.update(p)
+        model_failed = model_failed or bool(f and need and w in WORKFLOWS)
+    if model_failed:
+        fails = [f"model {m.family}: {m.old} -> {m.new}" for m in models] + fails
+    return Gate(base, changed + [f for f in ux if f not in changed], checked, models, fails, passed)
+
+
+def check(repo: Path, base: str | None = None, workflows: tuple[str, ...] | None = None,
+          records: Callable[[int], list[dict]] = _records) -> tuple[list[str], list[str]]:
+    """(the changed prompt and UX-step files, the failures)."""
+    g = gate(repo, base, workflows, records=records)
+    return g.changed, g.failures
+
+
+def release_models(repo: Path, *, rev: str = "origin/main", skipped: bool = False,
+                   records: Callable[[int], list[dict]] = _records) -> list[str]:
+    """The `Models:` lines of the release PR, one per changed family; never raises (spec 281)."""
+    try:
+        g = gate(repo, records=records, rev=rev)
+    except PlatformError:
+        return []
+    runs = "" if skipped else ", ".join(g.passed[w] for w in WORKFLOWS if w in g.passed)
+    return [f"Models: {m.family} {m.old} -> {m.new}; benchmark runs: {runs or 'none'}" for m in g.model_changes]
 
 
 def main(argv: list[str]) -> int:
@@ -153,15 +255,28 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--repo", default=".")
     ns = ap.parse_args(argv)
-    changed, fails = check(Path(ns.repo).resolve(), ns.base, tuple(ns.workflow) if ns.workflow else None)
+    g = gate(Path(ns.repo).resolve(), ns.base, tuple(ns.workflow) if ns.workflow else None)
     if ns.json:
-        print(json.dumps({"prompts_changed": changed, "ok": not fails, "failures": fails}, indent=2))
-    elif not changed:
-        print("OK: no prompt changed since the last release; no benchmark needed")
-    else:
-        print(f"{len(changed)} prompt file(s) changed since the last release")
-        for f in fails:
+        models = {"checked": g.models_checked, "changed": [{"family": m.family, "old": m.old, "new": m.new} for m in g.model_changes]}
+        print(json.dumps({"prompts_changed": g.changed, "ok": not g.failures, "failures": g.failures, "models": models}, indent=2))
+        return 1 if g.failures else 0
+    if g.changed:
+        print(f"{len(g.changed)} prompt file(s) changed since the last release")
+    if g.base and not g.models_checked:
+        print(f"no model IDs recorded for {g.base}: model change not checked")
+    for m in g.model_changes:
+        print(f"model {m.family}: {m.old} -> {m.new}")
+    for f in g.failures:
+        if not f.startswith("model "):
             print(f"FAIL: {f}")
-        if not fails:
+    if not g.failures:
+        for w in WORKFLOWS:
+            for m in g.model_changes if w in g.passed else []:
+                print(f"OK: model change {m.family} {m.old} -> {m.new} passed the benchmark (run {g.passed[w]})")
+        if g.changed:
             print("OK: the benchmark passed with these prompts")
-    return 1 if fails else 0
+        elif g.models_checked and not g.model_changes:
+            print("OK: no prompt and no model changed since the last release; no benchmark needed")
+        elif not g.model_changes:
+            print("OK: no prompt changed since the last release; no benchmark needed")
+    return 1 if g.failures else 0

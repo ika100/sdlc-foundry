@@ -13,14 +13,11 @@ cmd="${1:-}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 helper="$here/deps_pyproject.py"
 
-# The pip-audit version devbox.json pins (the pin scripts/bump_template_pins.py moves); empty: the latest
-pip_audit_version() {
-  sed -n 's/.*"pip-audit@\([0-9][0-9.]*\)".*/\1/p' "$here/../devbox.json" 2>/dev/null | head -n 1
-}
+PIP_AUDIT_VERSION=2.10.1   # run with uvx, never a devbox package: nothing used it, and a Nix build of it that breaks stops `devbox install`
 
 # pip-audit on an export of uv.lock, so the result depends on the repo, not on the Python that runs it (#936).
 # Every workspace member's dependencies, never the members themselves (#1244: without --all-packages a workspace
-# exports only the root's). pip-audit runs from uvx in its own environment: devbox's Nix pip-audit has no pip, and
+# exports only the root's). pip-audit runs from uvx in its own environment: a Nix pip-audit has no pip, and
 # its pip_api calls `python -m pip` at import even with --disable-pip (#1244).
 #
 # export_lock <recipe> <req-file>: uv.lock must exist and match pyproject.toml (--locked, not --frozen, which
@@ -38,10 +35,9 @@ export_lock() {
 }
 
 pip_audit() { # <req-file> [pip-audit args]
-  local req="$1" ver
+  local req="$1"
   shift
-  ver="$(pip_audit_version)"
-  uvx --from "pip-audit${ver:+==$ver}" pip-audit -r "$req" --no-deps --disable-pip "$@"
+  uvx --from "pip-audit==$PIP_AUDIT_VERSION" pip-audit -r "$req" --no-deps --disable-pip "$@"
 }
 
 # The vulnerabilities this repo accepts (.trivyignore.yaml, spec 232, #1625): scripts/accepted-cves.sh checks every

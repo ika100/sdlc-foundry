@@ -445,19 +445,41 @@ def _promotion(conf: dict, env: str) -> str:
     return "manual"
 
 
-def _url(system: str, c: Component, e: Environment) -> str | None:
+def _host(system: str, c: Component, e: Environment) -> tuple[str, str | None] | None:
+    """The environment's host for a component and its url_template result (None: not exposed, or a bad template)."""
     if not c.expose or not e.host:
         return None
     component = (c.expose.get("host") if isinstance(c.expose, dict) else None) or c.name
     try:
         host = e.host.format(component=component, system=system, env=e.name)
         if e.url_template:
-            return e.url_template.format(host=host, component=c.name, system=system, env=e.name)
+            return host, e.url_template.format(host=host, component=c.name, system=system, env=e.name)
     except (KeyError, IndexError, ValueError):
         return None
+    return host, None
+
+
+def _url(system: str, c: Component, e: Environment) -> str | None:
+    found = _host(system, c, e)
+    if not found:
+        return None
+    host, templated = found
+    if templated:
+        return templated
     if host.endswith(".localhost"):
         return f"http://{host}:{local_port(system)}"
     return f"https://{host}"
+
+
+def docs_url(system: str, c: Component, e: Environment) -> str | None:
+    """The URL for a README: as `_url`, but `http://<host>` without a port for `*.localhost` (no machine-specific port)."""
+    found = _host(system, c, e)
+    if not found:
+        return None
+    host, templated = found
+    if templated:
+        return templated
+    return f"http://{host}" if host.endswith(".localhost") else f"https://{host}"
 
 
 GRAFANA_HOST = "grafana.localhost"

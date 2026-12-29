@@ -94,6 +94,35 @@ def test_find_by_number_slug_or_id(tmp_path):
         spec.find(tmp_path, "8")
 
 
+def test_find_switching_finds_the_spec_on_its_branch(tmp_path):  # #1696
+    import subprocess
+
+    def git(*a):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=tmp_path, check=True, capture_output=True)
+    git("init", "-q", "-b", "main")
+    git("commit", "-q", "--allow-empty", "-m", "init")
+    git("checkout", "-q", "-b", "feature/007-price-alerts")
+    make(tmp_path)
+    git("add", "-A")
+    git("commit", "-q", "-m", "spec")
+    git("checkout", "-q", "main")
+    with pytest.raises(core.PlatformError):
+        spec.find(tmp_path, "007")
+    assert spec.find_switching(tmp_path, "007").id == "007-price-alerts"
+    with pytest.raises(core.PlatformError):
+        spec.find_switching(tmp_path, "009")
+
+
+def test_a_repo_whose_session_is_gone_is_not_shown_running(monkeypatch):  # #1696
+    import appship_proc
+    import appship_report
+    monkeypatch.setattr(appship_proc, "alive", lambda pid: pid == 1)      # the suite fakes `alive` as always true
+    gone = {"state": "running", "proc": {"pid": 4242}}
+    assert appship_report.shown_state({}, gone) == "session ended"
+    assert appship_report.shown_state({}, {"state": "running", "proc": {"pid": 1}}) == "running"
+    assert appship_report.shown_state({}, {"state": "running"}) == "running"
+
+
 # ---------------- spec checks ----------------
 
 def test_approval_is_refused_with_open_questions(tmp_path):

@@ -41,6 +41,8 @@ class Recorder:
         self.calls.append(list(cmd))
         if list(cmd[:3]) == ["git", "status", "--porcelain"]:       # #504: the tree is clean after the commit
             return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+        if list(cmd[:2]) == ["git", "ls-remote"]:                     # #1784: no remote branch, so no earlier PR to resume
+            return subprocess.CompletedProcess(cmd, 2, stdout="", stderr="")
         return subprocess.CompletedProcess(cmd, 0, stdout=URL + "\n", stderr="")
 
     def first(self, *prefix: str) -> list[str]:

@@ -56,3 +56,7 @@ rules:
     text: "A criterion that keeps behaviour must end with `(guard)`, since its tests already pass."
     class: practice
     source: spec 234
+  - id: R16
+    text: "Set `docs: needed` in the front matter when a criterion adds or changes an endpoint, flag, configuration key or what a consumer or user sees, else `docs: none`, because the build documents only what the field asks and `cplat spec check` warns when the detector disagrees."
+    class: practice
+    source: spec 261

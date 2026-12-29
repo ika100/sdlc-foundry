@@ -67,7 +67,7 @@ GATES = ("acceptance", "security")
 GATE_RESULTS = ("passed", "failed")
 RERUN_REASONS = ("stale", "stuck", "transient")
 FILED_RESULTS = ("new", "+1", "suppressed", "pending")
-BUILD_MARKERS = ("build:tests", "build:implement", "build:qa", "build:verify", "build:image", "build:close", "build:pr")
+BUILD_MARKERS = ("build:tests", "build:implement", "build:qa", "build:verify", "build:docs", "build:image", "build:close", "build:pr")
 UNIT_MARKERS = {"red-tests": "build:tests", "batch": "build:implement", "task": "build:implement"}
 BUFFER_CAP = 1000
 BUDGET_SECONDS = 20.0
@@ -738,6 +738,15 @@ def deferred_followup(run_id: str | None, file: str, status: str, reason: str, r
         return None
     return _buffer_followups([{"schema": SCHEMA, "followup": "deferred-test-approval", "signature": f"deferred:{file}",
                                "run_id": run_id, "at": _iso(utcnow()), "file": file, "status": status, "reason": reason, "ref": ref}])
+
+
+def correction_followup(run_id: str | None, cid: str, status: str, reason: str) -> str | None:
+    """Buffer the follow-up line of a spec correction's status change (spec 269); the report folds it in. A correction made
+    outside a run has no run_id and no line. Never raises."""
+    if not run_id:
+        return None
+    return _buffer_followups([{"schema": SCHEMA, "followup": "spec-correction", "signature": f"correction:{cid}",
+                               "run_id": run_id, "at": _iso(utcnow()), "id": cid, "status": status, "reason": reason}])
 
 
 def code_scanning_followup(run_id: str | None, slug: str, number: int, at: str) -> str | None:

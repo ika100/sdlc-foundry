@@ -23,7 +23,7 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 | `lint-fix` | `gofmt -w . && goimports -w . && golangci-lint run --fix` |
 | `typecheck` | `go build ./...` |
 | `quality` | `lint` then `typecheck` — the gate CI runs |
-| `audit` | `govulncheck ./...` |
+| `audit` | `govulncheck ./...`; ids accepted in `.trivyignore.yaml` (reason, expiry at most 30 days ahead; matched by CVE or GHSA alias) pass and are printed |
 | `secrets-scan` | detect-secrets against `.secrets.baseline.json` |
 | `security` | `audit` + `secrets-scan` |
 | `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags, stage it (`git add`) and print the new or moved entries to audit (never run `detect-secrets scan` by hand) |
@@ -52,6 +52,8 @@ A feature starts with a spec, not code ([ADR-026](https://github.com/ika100/sdlc
 Branch prefixes: `feature/`, `fix/`, `chore/`, `docs/`, `refactor/`, `release/`. Slugs: lowercase, hyphens, ≤40 chars. Main is protected; all changes via PR. Required CI checks: `quality`, `test`, `security`, `pr-title`, `docker`. PR titles follow Conventional Commits (`type(scope): description ≤72 chars`).
 
 ## Module layout and conventions
+
+- **User docs:** the build's docs step rewrites only the text between `<!-- docs:* -->` markers in `README.md` and the file `docs/api.md`; put your own text outside the markers. `docs: none` in `.platform-settings.yml` turns the step off.
 
 ```
 cmd/{{ project_name }}/main.go   entrypoint: config, slog JSON logger, graceful shutdown; `Version` set via ldflags

@@ -57,7 +57,7 @@ Before the first parallel batch, a probe Agent in a worktree reports `git rev-pa
 - "**Hard rule:** never edit, skip or weaken the acceptance tests, because they are the approved criteria. A linter false positive in one gets the linter's line suppression naming the rule, nothing else (spec 160); name the suppressed rules in the commit." A type-only change the type check needs (type annotation, cast or import; no assertion line touched) is allowed, since the build records it.
 - `git rm` of tracked files is allowed (never `-f`), because the allowlist refuses it.
 - Undo a change outside `files` with Edit, never `git checkout` or `git restore`, because unattended runs refuse them.
-- A re-planned task (`replans[].tasks[]` in `cplat component build state <id> --json`, unmerged) → read `${CLAUDE_PLUGIN_ROOT}/references/build-replan.md` and add its text to the prompt.
+- A re-planned task (`replans[].tasks[]` in `cplat component build state <id> --json`, unmerged) → read `${CLAUDE_PLUGIN_ROOT}/references/build-replan.md` and add its text to the prompt. A `rebuilds[]` task → `${CLAUDE_PLUGIN_ROOT}/references/build-test-approval.md` (its coder text), and Phases 3–4 run again after it.
 - Parallel batch only (`FEATURE_HEAD` = HEAD before the batch): "You are in an isolated worktree. First `cplat component build reset <FEATURE_HEAD>`. Commit locally (`git add` + `git commit -s -m '<type>(<scope>): <title>'`, task id in the body; `-s` is required) before returning. **Hard rule:** do not push or switch branches, because `cplat pr open` pushes after its checks."
 
 ### 2.4 Run batches
@@ -70,7 +70,7 @@ Before the first parallel batch, a probe Agent in a worktree reports `git rev-pa
 
 **Sequential task:** `PRE=$(git rev-parse HEAD)`, one coder without isolation on `$FEATURE_BRANCH`; then `cplat platform runs agent merged <task> --since $PRE [--helper <path>]...`; then as above.
 
-Each task merged and green: `cplat spec task-done <id> <task-id>`, `cplat component build resolved <id> <task-id>`, commit `chore(plan): <spec_id> <task id> done` with its lint-fixes.
+Each task merged and green: `cplat spec task-done <id> <task-id>` (exit 1 or 4: `build-test-approval.md`), `cplat component build resolved <id> <task-id>`, commit `chore(plan): <spec_id> <task id> done` with its lint-fixes.
 
 ### 2.4a Re-plan after a conflict
 
@@ -78,7 +78,7 @@ Merge exit 3, a `replans[]` task or a `land re-plan: pending` schedule line → 
 
 ### 2.5 All green
 
-`cplat quiet test-fast`: every acceptance test passes. A test with `test error` in `cplat quiet test-fast --red -- <failing tests>` (pytest; others: the summary's innermost frame is in a test) goes to the tester as a harness fix (`${CLAUDE_PLUGIN_ROOT}/references/build-tighten.md`) unasked, since the test is wrong. Others go to a coder of a covering task (at most 2 rounds, each `cplat platform runs agent fix-round test --task <task>`), then escalate. All pass → `cplat platform runs gate acceptance passed`; failing → `... gate acceptance failed`.
+`cplat quiet test-fast`: every acceptance test passes. A test with `test error` in `cplat quiet test-fast --red -- <failing tests>` (pytest; others: the summary's innermost frame is in a test) goes to the tester as a harness fix (`${CLAUDE_PLUGIN_ROOT}/references/build-tighten.md`) unasked, since the test is wrong. Others go to a coder of a covering task (at most 2 rounds, each `cplat platform runs agent fix-round test --task <task>`; a test it names wrong: `build-test-approval.md`), then escalate. All pass → `cplat platform runs gate acceptance passed`; failing → `... gate acceptance failed`.
 
 `TOUCHED_FILES=$(git diff --name-only $BASE_REF..HEAD)`.
 
@@ -105,6 +105,7 @@ Run the line `cplat component build tests <id> --load` prints (`cplat quiet test
 3. A `NOT MET` item marked `DEFERRED LOOSER` → `cplat spec deferred restore <id> <file> --finding '<finding>'`, commit, escalate cause `decision` naming the file and the finding. A `NOT MET` item marked `TEST LOOSER` → read `${CLAUDE_PLUGIN_ROOT}/references/build-tighten.md` and follow it. `RESULT: fail` → each other `NOT MET` item to a coder of a covering task (`cplat platform runs agent fix-round verification --task <task>`), then `cplat spec test-diff --task <task>` (exit 1 stops; a `test helper` line: `build-tighten.md`), `cplat quiet test-fast` and the reviewer; at most 2 cycles, then escalate. A `SMOKE: <file> — <finding>` line is no `NOT MET`: first `cplat platform runs agent smoke <file> --finding '<finding>'`; a `frozen acceptance test` line → leave the file (a PR follow-up). Else the tester gets it in the same round without asking: "Tighten only `<file>` so that it fails without the feature: `<finding>`. Change no other test."; run it (`cplat quiet test-fast -- <file>`, else `cplat quiet e2e`); a failure goes back once. `SMOKE` items alone need no new cycle.
 4. `cplat spec mutate <id> --write` (it never fails the build).
 5. Commit `docs/specs/<spec_id>/verification.md`: `docs(spec): verify <spec_id>`.
+6. With `agents.docs-writer`: read `${CLAUDE_PLUGIN_ROOT}/references/build-docs.md` and follow it, so that only specs that need docs pay for it.
 
 ## Phase 5 — Container image
 

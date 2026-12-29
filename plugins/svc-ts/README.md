@@ -6,6 +6,7 @@ Agents for **TypeScript service and library repos** — the `service-typescript`
 
 | Agent | Model | Purpose |
 |---|---|---|
+| `docs-writer` | sonnet | README docs blocks and `docs/api.md` after verification, only for specs that change what a consumer sees (spec 261; `cplat spec docs` decides) |
 | `coder` | sonnet | Strict TypeScript, Fastify routes with JSON schemas, pino logging, Drizzle migrations, following the architect's plan |
 | `tester` | sonnet | Vitest through `app.inject`, Testcontainers for PostgreSQL, `@smoke` tests in `tests/smoke/`, coverage |
 | `deployment` | sonnet | distroless Node Dockerfile (production dependencies only), GHCR CI (image only) |

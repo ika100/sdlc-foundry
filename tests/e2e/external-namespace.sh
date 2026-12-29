@@ -19,6 +19,8 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 . "$root/tests/e2e/lib/uv-cache.sh"   # a throwaway uv cache per script run (spec 208)
 # shellcheck source=SCRIPTDIR/lib/docker-build.sh
 . "$root/tests/e2e/lib/docker-build.sh"   # e2e_docker_build: docker build, retried once on a registry 429 (#1045)
+# shellcheck source=SCRIPTDIR/lib/redis-fallback.sh
+. "$root/tests/e2e/lib/redis-fallback.sh"   # e2e_redis_fallback: a second source for Argo CD's Redis image
 work="${E2E_WORK:-$(mktemp -d)}"
 e2e_uv_cache_start
 export PATH="$PATH:$HOME/.local/bin"
@@ -315,6 +317,7 @@ wire() {
     kk -n argocd label secret "repo-$r" argocd.argoproj.io/secret-type=repository --overwrite >/dev/null
   done
   echo "ok   $lc: github.com resolves to the git server ($ip), the credential is insecure"
+  e2e_redis_fallback kk
 }
 
 step "Build and bootstrap the cluster with cluster-up (one k3d cluster with its own Argo CD)"

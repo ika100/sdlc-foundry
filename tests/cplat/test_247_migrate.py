@@ -318,7 +318,7 @@ def test_ac_247_9_after_the_takeover_both_prs_open_and_the_render_is_byte_identi
     changed = git(repo, "diff", "--name-only", "main", "chore/platform-migrate-6").split()
     # nothing else changes: the removals, the answers, the stamp, and the one file the (fake) template update brings, the 6.0 renderer
     for n in changed:
-        assert n.startswith("operators/") or n in (".copier-answers.yml", ".platform-version", "applications/shop/system.yaml", "scripts/render.py"), \
+        assert n.startswith("operators/") or n in (".copier-answers.yml", ".platform-version", "applications/shop/system.yaml", "scripts/render.py", "README.md"), \
             f"{n} must not change in the migration"
     # the registration PR in the cluster repo
     reg = [b for b in branches(cdir) if b not in ("main", "cluster/migrate-shop")]

@@ -23,6 +23,7 @@ import autonomy
 import dispatch_policy
 import dispatch_state
 import engine_issue
+import frozen_need
 import gitops
 import model
 import releases
@@ -701,7 +702,7 @@ def collect_repo(repo_dir: Path) -> dict:
         try:
             rows = rows_f.result()
             done = [r for r in rows if r.get("phase") == "done"]
-            items += _escalations(rows, {slug: texts} if (texts := _MAIN_TEXTS.pop(slug, None)) is not None else None)
+            items += frozen_need.group(_escalations(rows, {slug: texts} if (texts := _MAIN_TEXTS.pop(slug, None)) is not None else None), rows)
         except Exception as e:  # noqa: BLE001
             src.fail("runs", e, ["escalation"])
         try:
@@ -750,7 +751,7 @@ def _collect(repo_dir: Path, system: str | None, since_days: int) -> dict:
         try:
             rows = rows_f.result()
             done = [r for r in rows if r.get("phase") == "done"]
-            items += _escalations(rows)
+            items += frozen_need.group(_escalations(rows), rows)
             items += _reviews(rows, m, gitops_slug)
         except Exception as e:  # noqa: BLE001
             src.fail("runs", e, ["escalation"])
@@ -799,8 +800,12 @@ def _what(item: dict) -> str:
 
 def render(doc: dict) -> str:
     """One line per item, then the count."""
-    lines = [f"{i['kind']:<10} {i['stage']:<8} {_what(i)}{i['reason']}" + (f" (cause {i['cause']})" if i.get("cause") else "")
-             + f"  [{i['command']}]" for i in doc["items"]]
+    lines = []
+    for i in doc["items"]:
+        lines.append(f"{i['kind']:<10} {i['stage']:<8} {_what(i)}{i['reason']}" + (f" (cause {i['cause']})" if i.get("cause") else "")
+                     + f"  [{i['command']}]")
+        lines += [f"  question {q['key']}: {q.get('reason') or q.get('text') or ''}" + (" (answered)" if q.get("answered") else "")
+                  for q in i.get("questions") or []]
     lines.append(f"{len(doc['items'])} item{'s' if len(doc['items']) != 1 else ''} need you")
     lines += [f"unavailable: {u['source']}: {u['error']} (hides {', '.join(u['kinds'])})" for u in doc["unavailable"]]
     return "\n".join(lines)

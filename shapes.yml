@@ -9,6 +9,7 @@ shapes:
     plugin: svc
     template: service-python
     deployable: true
+    docs_writer: true   # spec 261: /component:build runs <plugin>:docs-writer after verification for specs a consumer or user sees
     test_globs: ["tests/**/*.py"]   # where `cplat spec trace` looks for AC ids (ADR-026)
     smoke_tag: 'pytest\.mark\.smoke\b'   # regex: a test file naming a (smoke) criterion must match it (spec 091)
     ci_checks: ["quality (ruff + mypy)", "test (pytest + coverage)", "security (pip-audit + detect-secrets + bandit)", "ci-extra"]   # required on main by new-service (spec 054)
@@ -62,6 +63,7 @@ shapes:
     plugin: web
     template: web-nextjs
     deployable: true
+    docs_writer: true   # spec 261
     test_globs: ["tests/**/*.ts", "tests/**/*.tsx", "e2e/**/*.ts"]   # where `cplat spec trace` looks for AC ids (ADR-026)
     smoke_tag: '@smoke\b'   # regex: a test file naming a (smoke) criterion must match it (spec 091)
     smoke_globs: ["e2e/**/*.ts"]   # where trace looks for smoke tests (default: test_globs)
@@ -130,6 +132,7 @@ shapes:
     plugin: svc-java
     template: service-java
     deployable: true
+    docs_writer: true   # spec 261
     test_globs: ["src/test/**/*.java"]   # where `cplat spec trace` looks for AC ids (ADR-026)
     smoke_tag: '@Tag\(\s*"smoke"\s*\)'   # regex: a test file naming a (smoke) criterion must match it (spec 091)
     ci_checks: ["quality (spotless + checkstyle + compile)", "test (mvn verify + JaCoCo)", "security (OWASP dependency-check + detect-secrets)", "ci-extra"]   # required on main by new-service (spec 054)
@@ -165,6 +168,7 @@ shapes:
     plugin: svc-go
     template: service-go
     deployable: true
+    docs_writer: true   # spec 261
     test_globs: ["**/*_test.go"]   # where `cplat spec trace` looks for AC ids (ADR-026)
     smoke_tag: 'func\s+TestSmoke\w*\s*\('   # regex: a test file naming a (smoke) criterion must match it (spec 091)
     ci_checks: ["quality (golangci-lint + go build)", "test (go test -race -cover)", "security (govulncheck + detect-secrets)", "ci-extra"]   # required on main by new-service (spec 054)
@@ -197,6 +201,7 @@ shapes:
     plugin: svc-ts
     template: service-typescript
     deployable: true
+    docs_writer: true   # spec 261
     test_globs: ["tests/**/*.ts"]   # where `cplat spec trace` looks for AC ids (ADR-026)
     smoke_tag: '@smoke\b'   # regex: a test file naming a (smoke) criterion must match it (spec 091)
     smoke_globs: ["tests/smoke/**/*.ts"]   # where trace looks for smoke tests (default: test_globs)
@@ -253,6 +258,7 @@ shapes:
     plugin: svc-dotnet
     template: service-dotnet
     deployable: true
+    docs_writer: true   # spec 261
     test_globs: ["tests/**/*.cs"]   # where `cplat spec trace` looks for AC ids (ADR-026)
     smoke_tag: 'Trait\(\s*"Category"\s*,\s*"smoke"\s*\)'   # regex: a test file naming a (smoke) criterion must match it (spec 091)
     ci_checks: ["quality (dotnet format + analyzers)", "test (xunit + coverage)", "security (trivy + detect-secrets)", "ci-extra"]   # required on main by new-service (spec 054)

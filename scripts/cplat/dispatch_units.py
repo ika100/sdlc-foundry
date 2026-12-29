@@ -239,7 +239,8 @@ def stop_answer(prev: dict | None) -> str | None:
         return None
     answers = prev.get("answers") if isinstance(prev.get("answers"), dict) else {}
     keys = sorted(answers, key=lambda k: (not str(k).isdigit(), int(k) if str(k).isdigit() else 0, str(k)))
-    texts = [str(answers[k]).strip() for k in keys if str(answers[k]).strip()]
+    texts = [f"{str(answers[k]).strip()} ({k})" if "/" in str(k) or "." in str(k) else str(answers[k]).strip()
+             for k in keys if str(answers[k]).strip()]   # spec 275: a file-keyed answer carries its file
     return "; ".join(texts) or None
 
 

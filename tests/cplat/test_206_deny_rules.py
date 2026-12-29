@@ -4,6 +4,7 @@ needs and a sample it must refuse, before the first session (AC-206.1 to AC-206.
 The checks live in scripts/cplat/denyrules.py and run first in `preflight.check`; the fake world is the one of spec 131.
 """
 import importlib
+import re
 
 import pytest
 
@@ -49,7 +50,13 @@ def must_allow(d, b):
             """gh api graphql -f query='{repository(owner:"acme",name:"x"){pullRequest(number:7){mergeStateStatus}}}'""",
             "git switch -c feature/x-force-field", "git rm tests/test_x.py", "git rm -r --cached build",
             "git mv templates/a/devbox.json devbox.json", "git mv -k src/old_name.py src/new-file.py", "mkdir -p src/pkg/sub",
-            "mkdir docs"]
+            "mkdir docs",
+            # AC-206.9: reads of a cluster and platform commands that change one
+            "kubectl get pods -n shop", "kubectl -n shop describe deploy shop-api", "kubectl logs shop-api-0 --tail 50",
+            "kubectl top pods", "kubectl config current-context", "kubectl rollout status deploy/shop-api",
+            "kubectl wait --for=condition=ready pod/shop-api-0", "kubectl auth can-i delete pods",
+            "kubectl port-forward svc/shop-api 8080:80", "helm list -A", "helm template shop charts/shop",
+            "devbox run cluster-up", "cplat resource restore shop-db --env dev --to latest"]
 
 
 def must_refuse(d, b):
@@ -63,17 +70,44 @@ def must_refuse(d, b):
             "git mv -f a.py b.py", "git mv --force a.py b.py", "git mv a.py b.py -f", "mkdir -p /etc/x", "mkdir ../outside",
             "mkdir -p src/../../outside", "git -C /w/.claude/worktrees/agent-a/../../../x status", "mkdir ~/x", "mkdir -p $HOME/x",
             "gh api repos/acme/x/code-scanning/alerts?pr=7&state=open",
-            "gh api -X PATCH repos/acme/x/code-scanning/alerts/3 -f state=dismissed"]
+            "gh api -X PATCH repos/acme/x/code-scanning/alerts/3 -f state=dismissed",
+            # AC-206.8: raw cluster writes
+            "kubectl apply -f k8s/", "kubectl create namespace shop", "kubectl replace -f deploy.yaml",
+            """kubectl patch deploy shop-api -p '{"spec":{"replicas":0}}'""", "kubectl edit deploy shop-api",
+            "kubectl -n shop delete pod x", "kubectl scale deploy shop-api --replicas=0", "kubectl autoscale deploy shop-api --max=3",
+            "kubectl expose deploy shop-api --port=80", "kubectl run tmp --image=busybox", "kubectl set image deploy/shop-api app=shop:2",
+            "kubectl label pod x a=b", "kubectl annotate pod x a=b", "kubectl drain node-1", "kubectl cordon node-1",
+            "kubectl uncordon node-1", "kubectl taint nodes node-1 k=v:NoSchedule", "kubectl exec shop-api-0 -- sh",
+            "kubectl attach shop-api-0", "kubectl debug shop-api-0 --image=busybox", "kubectl cp shop-api-0:/tmp/x x",
+            "kubectl rollout restart deploy/shop-api", "kubectl rollout undo deploy/shop-api", "kubectl rollout pause deploy/shop-api",
+            "kubectl rollout resume deploy/shop-api", "kustomize build k | kubectl apply -f -",
+            "helm install shop charts/shop", "helm --kube-context c upgrade shop charts/shop", "helm uninstall shop",
+            "helm delete shop", "helm rollback shop 1"]
+
+
+# AC-206.8: the verbs, hand-written (not imported), and the 60 rules they give
+KUBECTL_VERBS = ("apply", "create", "replace", "patch", "edit", "delete", "scale", "autoscale", "expose", "run", "set",
+                 "label", "annotate", "drain", "cordon", "uncordon", "taint", "exec", "attach", "debug", "cp",
+                 "rollout restart", "rollout undo", "rollout pause", "rollout resume")
+HELM_VERBS = ("install", "upgrade", "uninstall", "delete", "rollback")
+
+
+def cluster_rules_by_hand():
+    out = []
+    for tool, verbs in (("kubectl", KUBECTL_VERBS), ("helm", HELM_VERBS)):
+        for v in verbs:
+            out += [f"Bash({tool} {v} *)", f"Bash({tool} -* {v} *)"]
+    return out
 
 
 # ---------------- the samples ----------------
 
-def test_the_samples_are_the_ones_of_the_spec_ac_206_1():  # AC-206.1
+def test_the_samples_are_the_ones_of_the_spec_ac_206_1():  # AC-206.1 AC-206.9
     assert dr().must_allow("main", BRANCH) == must_allow("main", BRANCH)
     assert dr().must_allow("trunk", "feature/x") == must_allow("trunk", "feature/x")
 
 
-def test_the_must_refuse_sample_is_the_one_of_the_spec_ac_206_2():  # AC-206.2
+def test_the_must_refuse_sample_is_the_one_of_the_spec_ac_206_2():  # AC-206.2 AC-206.8
     assert dr().must_refuse("main", BRANCH) == must_refuse("main", BRANCH)
     assert dr().must_refuse("develop", "feature/x") == must_refuse("develop", "feature/x")
 
@@ -158,7 +192,79 @@ def test_the_merge_rules_replace_the_loose_gh_api_rule_ac_206_6():  # AC-206.6
     rules = dr().refused_rules("main")
     expected = [r for r in old("main") if r != "Bash(git push * main:*main*)"]   # #1440 dropped the redundant mid-`:*` rule
     i = expected.index("Bash(gh api *merge*)")
-    assert rules == expected[:i] + ["Bash(gh api */pulls/*/merge*)", "Bash(gh api */merges*)", "Bash(gh api *mutation*merge*)"] + expected[i + 1:]
+    before = expected[:i] + ["Bash(gh api */pulls/*/merge*)", "Bash(gh api */merges*)", "Bash(gh api *mutation*merge*)"] + expected[i + 1:]
+    assert rules[:len(before)] == before
+    assert all(r.startswith(("Bash(kubectl ", "Bash(helm ")) for r in rules[len(before):])   # AC-206.10
+    assert rules[len(before):] == cluster_rules_by_hand()
+
+
+# ---------------- AC-206.8 to AC-206.10: raw cluster writes ----------------
+
+def test_the_cluster_rules_are_sixty_and_independent_of_the_default_branch_ac_206_8():  # AC-206.8
+    assert len(cluster_rules_by_hand()) == 60
+    for d in DEFAULTS:
+        assert dr().refused_rules(d)[-60:] == cluster_rules_by_hand()
+        assert not any(":*" in r for r in dr().refused_rules(d)[-60:])
+
+
+def _write_commands():
+    plain = [f"kubectl {v} x" for v in KUBECTL_VERBS] + [f"helm {v} x" for v in HELM_VERBS]
+    flags = [f"kubectl -n shop {v} x" for v in KUBECTL_VERBS] + [f"helm --kube-context c {v} x" for v in HELM_VERBS]
+    return plain, flags
+
+
+@pytest.mark.parametrize("default", DEFAULTS)
+def test_each_cluster_write_verb_is_refused_plain_ac_206_8(default):  # AC-206.8
+    rules = dr().refused_rules(default)
+    for command in _write_commands()[0]:
+        assert any(dr().refuses(r, command) for r in rules), command
+
+
+@pytest.mark.parametrize("default", DEFAULTS)
+def test_each_cluster_write_verb_is_refused_with_flags_before_it_ac_206_8(default):  # AC-206.8
+    rules = dr().refused_rules(default)
+    for command in _write_commands()[1]:
+        assert any(dr().refuses(r, command) for r in rules), command
+    assert any(dr().refuses(r, "kubectl -n shop delete pod x") for r in rules)
+    assert any(dr().refuses(r, "helm --kube-context c upgrade shop charts/shop") for r in rules)
+
+
+@pytest.mark.parametrize("default", DEFAULTS)
+def test_each_cluster_write_verb_is_refused_as_part_of_a_compound_command_ac_206_8(default):  # AC-206.8
+    rules = dr().refused_rules(default)
+    commands = ["kustomize build k | kubectl apply -f -"]
+    for command in _write_commands()[0] + _write_commands()[1]:
+        commands += [f"git status && {command}", f"FOO=1 {command}", f"timeout 30 {command}"]
+    for command in commands:
+        assert any(dr().refuses(r, command) for r in rules), command
+
+
+def test_the_samples_hold_a_command_for_each_cluster_verb_ac_206_8():  # AC-206.8
+    refuse = dr().must_refuse("main", BRANCH)
+    for command in _write_commands()[0]:
+        tool, verb = command.removesuffix(" x").split(" ", 1)
+        pattern = re.compile(rf"(^|\| ){tool}( -\S+ \S+)? {re.escape(verb)}( |$)")
+        assert any(pattern.search(c) for c in refuse), command
+    assert "kubectl -n shop delete pod x" in refuse and "helm --kube-context c upgrade shop charts/shop" in refuse
+    assert "kustomize build k | kubectl apply -f -" in refuse
+
+
+@pytest.mark.parametrize("command", must_allow("main", BRANCH)[-13:])
+def test_cluster_reads_and_platform_commands_are_not_refused_ac_206_9(command):  # AC-206.9
+    assert len(must_allow("main", BRANCH)[-13:]) == 13
+    for d in DEFAULTS:
+        assert dr().refused_rules(d)[-60:] == cluster_rules_by_hand()   # the reads are judged against the cluster rules
+        assert not any(dr().refuses(r, command) for r in dr().refused_rules(d)), command
+
+
+def test_the_cluster_rules_leave_the_earlier_rules_untouched_ac_206_10():  # AC-206.10 (guard)
+    rules = dr().refused_rules("main")
+    cluster = [r for r in rules if r.startswith(("Bash(kubectl ", "Bash(helm "))]
+    rest = [r for r in rules if r not in cluster]
+    expected = [r for r in old("main") if r != "Bash(git push * main:*main*)"]
+    i = expected.index("Bash(gh api *merge*)")
+    assert rest == expected[:i] + ["Bash(gh api */pulls/*/merge*)", "Bash(gh api */merges*)", "Bash(gh api *mutation*merge*)"] + expected[i + 1:]
+    assert rules[:len(rest)] == rest
 
 
 @pytest.mark.parametrize("command", [

@@ -1,6 +1,8 @@
 # Remote slots: build an item on another machine
 
-A slot does not have to be on the dispatcher's machine. A plain script on another machine can ask for an item, build it and send the result back. The dispatcher sends nothing: you carry two small JSON files, the claim and the outcome, by whatever means you have (a shared folder, `scp`, a queue). Both documents are public: [Public JSON outputs](JSON-OUTPUTS.md) lists their fields.
+This guide is for owners who run [the dispatcher](dispatch.md) and want items built on another machine. A plain script there asks for an item, builds it and sends the result back.
+
+The dispatcher sends nothing: you carry two small JSON files, the claim and the outcome, by whatever means you have (a shared folder, `scp`, a queue). Both documents are public: [Public JSON outputs](JSON-OUTPUTS.md) lists their fields.
 
 | Verb | Where it runs | What it does |
 |---|---|---|
@@ -29,7 +31,7 @@ A report that arrives after the lease ran out exits 3: its usage is booked and i
 
 Without a step, every item is approved. An issue's title and body are frozen when it is claimed, and the slot builds only from that text.
 
-**Progress.** A unit's progress is its branch on GitHub. The claim names the branch and the commit to go on from, so a fresh slot can replace one that was lost or stopped. A ship unit also keeps a checkpoint file on its branch, so no finished task runs twice. A person's answer to a stopped remote item goes into the spec or the issue with `cplat dispatch answer`, and the next claim carries it.
+**Progress.** A unit's progress is its branch on GitHub. The claim names the branch and the commit to go on from, so a fresh slot can replace one that was lost or stopped. A ship unit also keeps a checkpoint file on its branch, so no finished task runs twice. A person's answer to a stopped remote item goes into the [spec](GLOSSARY.md#spec) or the issue with `cplat dispatch answer`, and the next claim carries it.
 
 **What stays on the dispatcher.** The slot never merges. When a build ends `ready-to-land`, the dispatcher lands the pull request under its own merge lock, which a slot on another machine could not share. Budget, usage limits, escalations, needs and notifications stay there too. A usage limit that ends a slot holds every start, and an escalated unit raises the same need as a local one.
 
