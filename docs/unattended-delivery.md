@@ -46,6 +46,8 @@ A frozen test or a criterion of another spec that must change no longer stops th
 
 The person approves every recorded item once, before the merge: `cplat component ship land` prints `waiting for the person:` and the unit ends escalated with one question per item (`C<n>`). Answer with `cplat dispatch answer <item> --question C<n> --answer approve` (or `reject: <reason>`), or run `cplat spec corrections approve <spec> C<n>` or `cplat spec corrections reject <spec> C<n> --reason '<why>'`. A rejected item's file goes back to its frozen content and its task is built once more with your reason. An unattended session cannot approve.
 
+A frozen test whose criterion ids were only retagged one to one (`AC-a` to `AC-b` at the same places) is applied by `cplat spec test-diff --defer` when an approved spec on the default branch records the pair (a strike line or a `(replaces AC-a)` marker) or when your recorded answer settles it; merged, dropped or added ids stay refused. A Changelog answer counts only from the default branch or a commit `cplat dispatch answer` wrote. The frozen-test stops of one spec show as one need in `cplat needs`, with a question per file: answer each with `cplat dispatch answer <item> --question <file> --answer <text>`.
+
 ### Dependency patches
 
 When the security gate is red because of dependencies with a released fix, the run bumps them itself (`cplat deps patch`), re-runs the gates and commits the bump, or reverts it exactly. The PR body lists each bump under "Dependency patches" (a major bump is marked) and the run record has a `patches` section. At most 2 rounds; a finding without a fix, or a bump that breaks a gate, escalates.

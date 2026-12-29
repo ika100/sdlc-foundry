@@ -54,6 +54,7 @@ tasks:
     covers: [AC-275.1, AC-275.2, AC-275.6]
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 # Plan — 275 Unattended runs apply a recorded frozen-test approval
