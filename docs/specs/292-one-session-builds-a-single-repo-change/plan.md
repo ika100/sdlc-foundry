@@ -59,12 +59,14 @@ tasks:
     covers: [AC-292.1, AC-292.2, AC-292.3, AC-292.8, AC-292.10, AC-292.11]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t9
     title: PR texts, cplat pr open refusal, eval gate and benchmark exclusion
     files: [scripts/cplat/runs_built.py, scripts/cplat/pr_summary.py, scripts/cplat/pr_open.py, scripts/cplat/evalgate.py, scripts/cplat/runs_bench.py, tests/cplat/test_pr_one_session.py]
     covers: [AC-292.5, AC-292.7, AC-292.12]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t10
     title: submit, the detached drive and wait
     files: [scripts/cplat/onesession_drive.py, tests/cplat/test_onesession_drive.py]
