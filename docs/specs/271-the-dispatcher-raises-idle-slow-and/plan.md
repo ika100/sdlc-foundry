@@ -1,7 +1,7 @@
 ---
 spec_id: 271-the-dispatcher-raises-idle-slow-and
 shape: platform
-spec_hash: e905b632f745
+spec_hash: 94c7894c9fd0
 summary: A watchdog in each dispatcher cycle raises idle and slow needs and reminds unanswered escalation/stuck needs up to 3 times, delayed by quiet hours, routed through new notify events idle, slow and reminder, configured under watchdog in dispatch.yml, shown in status and the digest
 tasks:
   - id: t1
