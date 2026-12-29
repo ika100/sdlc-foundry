@@ -1,7 +1,7 @@
 ---
 spec_id: 291-benchmark-runs-compare-plain-light-and
 title: Benchmark runs compare plain, light and full setups
-status: draft
+status: approved
 priority: P1
 shape: platform
 docs: needed
@@ -124,3 +124,4 @@ What the `due-dates` statement asks for, and its hidden tests check, each point 
 - 2026-12-29 approved
 - 2026-12-29 draft: amend: sessions under test see no sign of the comparison
 - 2026-12-29 names and texts the comparison adds are neutral and checked before the first session; the private copy of `todo-api` starts from one new commit without the older history: AC-291.13 added, AC-291.6 and the text on the candidate tasks clarified, one non-goal and A27 to A30 added, notes for the architect changed
+- 2026-12-29 approved
