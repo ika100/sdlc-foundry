@@ -1,7 +1,7 @@
 ---
 spec_id: 276-every-template-still-installs-every-day
 title: Every template still installs, checked every day
-status: approved
+status: building
 priority: P1
 shape: platform
 ---
@@ -67,3 +67,4 @@ The locked tools.
 - 2026-12-26 draft, after journey 53 (#1703)
 - 2026-12-26 approved by the user, both parts
 - 2026-12-26 approved
+- 2026-12-29 building
