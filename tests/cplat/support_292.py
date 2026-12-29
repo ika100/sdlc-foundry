@@ -113,6 +113,8 @@ def make_repo(tmp_path: Path, monkeypatch, *, shape="library-python", status="ap
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     (tmp_path / "gitconfig").write_text("")
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    # a ship runs with the per-run grant (ADR-076): `gh pr create` is allowed there
+    monkeypatch.setenv("CPLAT_RUN_ALLOWLIST", '["Bash(gh pr create *)"]')
     monkeypatch.setattr(spec, "repo_shape", lambda root: shape)
     repo = tmp_path / "work"
     repo.mkdir()
