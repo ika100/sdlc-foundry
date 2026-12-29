@@ -26,6 +26,7 @@ import dispatch_policy
 import dispatch_slots
 import dispatch_state as ds
 import dispatch_units
+import host_load
 import release_hold
 import roadmap
 import run_slot
@@ -223,7 +224,8 @@ def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | N
                       "manual": manual_rows(slug), "ship": _ship_doc(repo, slug, policy, st, _running(slug, repo), g)},
             "queue": [dict(q) for q in cycle.get("queue") or []], "held": held,
             "escalated": _escalated_today(slug, repo), "tokens": tokens_doc(slug, policy, st), "last_cycle": cycle.get("at"),
-            "release_hold": release_hold.view(slug), "platform": dispatch_platform.state(repo), **budget_docs(g)}
+            "release_hold": release_hold.view(slug), "platform": dispatch_platform.state(repo),
+            "host": host_load.read(policy).doc(), **budget_docs(g)}
 
 
 def _hold_line(hold: dict) -> str:
@@ -319,6 +321,11 @@ def _ship_line(ship: dict) -> str:
     return f"ship units: {ship['running']} of {ship['total']}" + (" (pace)" if ship["cap_reason"] == "pace" else "")
 
 
+def _host_line(host: dict) -> str:
+    free = "?" if host["free_gib"] is None else f"{host['free_gib']:.1f}"
+    return f"host: load {host['load']:.1f} of {host['max_load']:g}, {free} GiB free"
+
+
 def render_status(doc: dict) -> str:
     loop = doc["loop"]
     head = f"dispatcher: {'running (pid ' + str(loop['pid']) + ')' if loop['running'] else 'not running'}"
@@ -328,6 +335,8 @@ def render_status(doc: dict) -> str:
     lines = [head, *([_hold_line(hold)] if hold else []), _slots_line(doc["slots"])]
     if doc["slots"]["ship"]["configured"]:
         lines.append(_ship_line(doc["slots"]["ship"]))
+    if doc.get("host"):
+        lines.append(_host_line(doc["host"]))
     for u in doc["slots"]["units"]:
         pr = f"  {u['pr']}" if u.get("pr") else ""
         phase = u["phase"]
