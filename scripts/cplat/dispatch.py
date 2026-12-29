@@ -9,7 +9,7 @@
   cplat dispatch inbox [--json]                  what needs you in this repo (`cplat needs` in repo scope)
   cplat dispatch budget [--today N | --reset-today]   the day's limit, raised for today only (local state), or back to the policy
   cplat dispatch setup (--show [--json] | --tokens-per-day N)   the policy file from the 7-day hint, landed by a pull request
-  cplat dispatch answer <item> --answer TEXT [--question K]   the answer to a stopped unit, written into its spec or issue
+  cplat dispatch answer <item> --answer TEXT [--question K|C<n>|<file>] the answer to a stopped unit, written into its spec or issue
   cplat dispatch pause [--drain] | resume [<item>] | slots <N> | prioritize <item> | skip <item> --reason <text>
   cplat dispatch hold <item> (--reason <text> | --clear)   a caller hold: notifies the owner, needs no policy file (spec 264)
 
@@ -518,7 +518,7 @@ def build_parser() -> argparse.ArgumentParser:
     a = verb("answer", "answer the stop of an item")
     a.add_argument("item")
     a.add_argument("--answer", required=True, metavar="TEXT")
-    a.add_argument("--question", metavar="K|C<n>", help="question K (1-based) of the stop, or the key C<n> of a spec correction")
+    a.add_argument("--question", metavar="K|C<n>|<file>", help="question K (1-based) of the stop, the key C<n> of a spec correction, or the file of a frozen-test question")
     verb("plan", "what the next cycle would do", json_flag=True)
     verb("status", "slots, queue, held items and tokens", json_flag=True)
     verb("inbox", "what needs you in this repo", json_flag=True)

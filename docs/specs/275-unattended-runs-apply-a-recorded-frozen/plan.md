@@ -45,6 +45,7 @@ tasks:
     covers: [AC-275.2, AC-275.6]
     parallel_safe: true
     depends_on: [t1, t3]
+    done: true
   - id: t7
     title: Runs report and weekly retro count each frozen-test decision once
     files: [scripts/cplat/runs_report.py, scripts/cplat/retro_report.py, tests/cplat/test_runs_report.py, tests/cplat/test_frozen_report.py]
