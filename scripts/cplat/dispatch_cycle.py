@@ -190,6 +190,8 @@ def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict
         if sched.why_not is None and not free:
             if gate.first_reading:
                 e.v = _held(v, "budget", dispatch_gate.FIRST_READING_HELD)
+            elif gate.new_reading:
+                e.v = _held(v, "budget", dispatch_gate.NEW_READING_HELD)
             continue                                       # no free slot: it queues
         if sched.why_not is not None:
             continue                                        # paused or draining: nothing starts and no agent is asked
