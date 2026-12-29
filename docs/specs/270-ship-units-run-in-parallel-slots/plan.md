@@ -6,7 +6,7 @@ summary: Up to ship_slots ship units run at once, held apart by an overlap check
 tasks:
   - id: t1
     title: Policy key ship_slots (default 1, 1..slots); the platform repo sets 2
-    files: [scripts/cplat/dispatch_policy.py, tests/cplat/test_dispatch_policy_ship_slots.py, .platform/dispatch.yml]
+    files: [scripts/cplat/dispatch_policy.py, tests/cplat/test_dispatch_policy_ship_slots.py, .platform/dispatch.yml, tests/cplat/test_167_policy_plan.py]
     covers: [AC-270.1, AC-270.2]
     parallel_safe: true
     depends_on: []
@@ -27,7 +27,7 @@ tasks:
     done: true
   - id: t4
     title: status and plan show slots.ship and the ship units line
-    files: [scripts/cplat/dispatch_view.py, docs/JSON-OUTPUTS.md, tests/cplat/test_dispatch_view_ship_slots_unit.py]
+    files: [scripts/cplat/dispatch_view.py, docs/JSON-OUTPUTS.md, tests/cplat/test_dispatch_view_ship_slots_unit.py, tests/cplat/test_167_policy_plan.py]
     covers: [AC-270.1, AC-270.2, AC-270.8, AC-270.10]
     parallel_safe: true
     depends_on: [t2]
@@ -69,7 +69,7 @@ tasks:
     done: true
   - id: t10
     title: host_load module and the host policy keys (max_load, min_free_memory)
-    files: [scripts/cplat/host_load.py, scripts/cplat/dispatch_policy.py, tests/cplat/test_host_load_unit.py]
+    files: [scripts/cplat/host_load.py, scripts/cplat/dispatch_policy.py, tests/cplat/test_host_load_unit.py, tests/cplat/test_167_policy_plan.py]
     covers: [AC-270.11]
     parallel_safe: true
     depends_on: [t1]
@@ -90,7 +90,7 @@ tasks:
     done: true
   - id: t13
     title: One host test-worker budget shared by test-fast, quality and ci runs
-    files: [scripts/cplat/quiet_limit.py, scripts/cplat/quiet.py, scripts/ci-local.sh, tests/cplat/test_quiet_worker_budget_unit.py]
+    files: [scripts/cplat/quiet_limit.py, scripts/cplat/quiet.py, scripts/ci-local.sh, tests/cplat/test_quiet_worker_budget_unit.py, tests/cplat/test_drift.py]
     covers: [AC-270.12]
     parallel_safe: true
     depends_on: []
@@ -113,7 +113,7 @@ tasks:
 
 ## t1 — Policy key ship_slots (default 1, 1..slots); the platform repo sets 2
 
-**Files:** scripts/cplat/dispatch_policy.py, tests/cplat/test_dispatch_policy_ship_slots.py, .platform/dispatch.yml
+**Files:** scripts/cplat/dispatch_policy.py, tests/cplat/test_dispatch_policy_ship_slots.py, .platform/dispatch.yml, tests/cplat/test_167_policy_plan.py
 **Covers:** AC-270.1, AC-270.2
 **Goal:** the policy accepts `ship_slots`, an integer from 1 to the file's `slots`, with default 1. The platform repo opts in with 2
 (A6). Contract: design.md, Policy.
@@ -217,7 +217,7 @@ pass. `tests/cplat/test_167_units.py`, `tests/cplat/test_dispatch_ready.py`, `te
 
 ## t4 — status and plan show slots.ship and the ship units line
 
-**Files:** scripts/cplat/dispatch_view.py, docs/JSON-OUTPUTS.md, tests/cplat/test_dispatch_view_ship_slots_unit.py
+**Files:** scripts/cplat/dispatch_view.py, docs/JSON-OUTPUTS.md, tests/cplat/test_dispatch_view_ship_slots_unit.py, tests/cplat/test_167_policy_plan.py
 **Covers:** AC-270.1, AC-270.2, AC-270.8, AC-270.10
 **Goal:** `cplat dispatch status` prints `ship units: <k> of <N>`, with ` (pace)` when pace lowers the cap. Both JSON documents
 carry `slots.ship`, and remote claims are counted in `k`. Contract: design.md, `cplat dispatch status` and `plan`.
@@ -365,7 +365,7 @@ already per worktree (design.md, Decisions). Contract: design.md, Unit environme
 
 ## t10 — host_load module and the host policy keys (max_load, min_free_memory)
 
-**Files:** scripts/cplat/host_load.py, scripts/cplat/dispatch_policy.py, tests/cplat/test_host_load_unit.py
+**Files:** scripts/cplat/host_load.py, scripts/cplat/dispatch_policy.py, tests/cplat/test_host_load_unit.py, tests/cplat/test_167_policy_plan.py
 **Covers:** AC-270.11
 **Goal:** one module reads the machine's 5-minute load and available memory and says whether a new unit may start, with the hold
 detail and the status line; the policy carries the two limits with their defaults. Contract: design.md, Host policy keys,
@@ -441,7 +441,7 @@ object. Contract: design.md, `host_load` (Status).
 
 ## t13 — One host test-worker budget shared by test-fast, quality and ci runs
 
-**Files:** scripts/cplat/quiet_limit.py, scripts/cplat/quiet.py, scripts/ci-local.sh, tests/cplat/test_quiet_worker_budget_unit.py
+**Files:** scripts/cplat/quiet_limit.py, scripts/cplat/quiet.py, scripts/ci-local.sh, tests/cplat/test_quiet_worker_budget_unit.py, tests/cplat/test_drift.py
 **Covers:** AC-270.12
 **Goal:** the pytest workers of all test runs on the machine stay within one budget (default: the CPU cores): a run takes
 `max(1, budget // live runs)` at its start, waits for that share when the others hold it, and after 10 minutes starts with 1
