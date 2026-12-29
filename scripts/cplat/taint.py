@@ -134,7 +134,7 @@ def decide(event: dict, store: Path, now: datetime) -> Decision:
         return Decision(False, GUARD_MESSAGE, False, None, None)
     state, entries = _read(store, sid)
     found = taintrules.taints(tool, tool_input)
-    # The hook sees a call before the permission rules decide, so it may never run: only the PostToolUse event (`confirm`)
+    # The hook sees a call before the permission rules decide, so it may never run: only the event after the call (`confirm`)
     # marks the session for it, unless this hook refuses it for publishing too (the session is marked then, AC-285.4).
     deferred = event.get("hook_event_name") == "PreToolUse"
     label = taintrules.publishes(tool, tool_input) if (state == "unreadable" or entries or found is not None) else None
@@ -155,7 +155,7 @@ def decide(event: dict, store: Path, now: datetime) -> Decision:
 
 
 def confirm(event: dict, store: Path, now: datetime) -> None:
-    """PostToolUse: the call ran, so what it read marks the session."""
+    """PostToolUse, or PostToolUseFailure for a call that ran and failed (its output is read too): the call marks the session."""
     import taintrules
 
     tool = str(event.get("tool_name") or "")
@@ -220,7 +220,7 @@ def _hook() -> int:
     try:
         event = json.loads(sys.stdin.read())
         store = store_dir(Path(str(event.get("cwd") or ".")))
-        if event.get("hook_event_name") == "PostToolUse":
+        if event.get("hook_event_name") in ("PostToolUse", "PostToolUseFailure"):
             confirm(event, store, clock())
             return 0
         decision = decide(event, store, clock())
