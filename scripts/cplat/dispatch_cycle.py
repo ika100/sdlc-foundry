@@ -33,6 +33,7 @@ import run_slot
 import dispatch_state as ds
 import dispatch_units as du
 import dispatch_view
+import dispatch_watchdog
 import spec as specmod
 from core import PlatformError
 
@@ -403,9 +404,14 @@ def run_cycle(repo: Path | str, policy, *, max_age: int = 0, announce: bool | No
     _record(slug, snap, final, policy, out)
     needs = dispatch_gate.gate(slug, policy, ds.load(slug), _usage_now(slug, usage)).needs
     fresh = snap.read_at != prev_read and "issues" not in snap.unavailable
-    dispatch_notify.write_needs(slug, needs + new_needs, snap.issues if fresh else None)
+    wd = None
     try:
-        dispatch_notify.notify_pass(repo, slug)
+        wd = dispatch_watchdog.check(repo, slug, policy, out, gate, final)
+    except Exception as err:  # noqa: BLE001  the watchdog only reports; it never stops the dispatcher
+        print(f"watchdog failed: {_first(err)}", file=sys.stderr)
+    dispatch_notify.write_needs(slug, needs + new_needs, snap.issues if fresh else None, watchdog=wd)
+    try:
+        dispatch_notify.notify_pass(repo, slug, policy=policy)
     except Exception as err:  # noqa: BLE001  a failing notification never stops the dispatcher
         print(f"notify failed: {_first(err)}", file=sys.stderr)
     return out

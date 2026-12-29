@@ -163,8 +163,8 @@ def test_no_command_table_names_the_console_ac_273_2():  # AC-273.2
 
 def test_the_dispatcher_keeps_budget_stuck_and_hold_for_a_linked_repo_ac_273_3():  # AC-273.3 (guard)
     import dispatch_notify
-    assert dispatch_notify.KINDS == ("approve", "answer", "escalation", "triage", "budget", "stuck", "hold")
-    assert dispatch_notify.SYSTEM_KINDS == ("budget", "stuck", "hold")
+    assert dispatch_notify.KINDS == ("approve", "answer", "escalation", "triage", "budget", "stuck", "hold", "idle", "slow", "reminder")
+    assert dispatch_notify.SYSTEM_KINDS == ("budget", "stuck", "hold", "idle", "slow", "reminder")
 
 
 def test_the_dispatcher_wording_names_the_systems_notifier_ac_273_5():  # AC-273.5
