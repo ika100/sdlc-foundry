@@ -268,6 +268,26 @@ def test_the_queue_lists_specs_and_fixes_in_the_order_of_the_cycle_with_a_pin_fi
     assert ready == [r[1] for r in rows]                                # `plan` lists the ready items in the same order
 
 
+def test_specs_and_fixes_share_one_list_and_filler_only_items_come_after_all_regular_ones_ac_272_4(world, monkeypatch):  # AC-272.4
+    loop_running(monkeypatch)
+    world.policy(slots=1, sources=["issues", "specs"], budget={"mode": "plan"})
+    world.issue(1, title="nice to have", labels=["triaged", "enhancement"], created="2026-10-01T08:00:00Z")
+    world.issue(2, title="plain bug", labels=["triaged", "bug"], created="2026-11-02T08:00:00Z")
+    world.issue(3, title="p0", labels=["triaged", "p0"], created="2026-11-03T08:00:00Z")
+    world.spec(7, "regular-spec", priority="P1", plan="single")
+    world.spec(8, "filler-spec", priority="P2", plan="single")
+    world.behave(mode="wait")
+    fresh(world, five=10.0, week=30.0, week_remaining=dt.timedelta(days=4))  # outside the filler window
+    cycle(world)
+    rows = queue(status(world))
+    assert [r[0] for r in rows] == ["1", "2", "3", "4"]
+    assert {r[2] for r in rows[:2]} == {"fix", "ship"}                  # a spec and a fix in one list
+    assert "#2" in {r[1] for r in rows[:2]}
+    assert [r[4] for r in rows[2:]] == ["filler only", "filler only"]   # filler-only items after every regular item
+    assert {r[2] for r in rows[2:]} == {"fix", "ship"} and "#1" in {r[1] for r in rows[2:]}
+    assert all(r[4] != "filler only" for r in rows[:2])
+
+
 def test_a_blocked_item_waits_in_its_priority_place_with_its_reason_ac_272_5(world, monkeypatch):  # AC-272.5
     loop_running(monkeypatch)
     world.policy(slots=1)
@@ -330,8 +350,10 @@ def test_the_first_reading_ends_the_single_unit_limit_ac_272_11(world, monkeypat
     cycle(world)
     fresh(world, five=10.0, week=30.0)
     cycle(world)
-    assert len(world.calls()) == 2                                      # paced by the reading as in AC-210.6
-    assert FIRST_TEXT not in status(world)
+    assert len(world.calls()) == 3                                      # paced by the reading as in AC-210.6: units start up to the slots
+    lines = status(world)
+    assert FIRST_TEXT not in lines
+    assert "starts: allowed" in lines and "idle: 1 of 4 slots free: nothing ready" in lines
 
 
 # ---------------- AC-272.6: how many queue lines ----------------
