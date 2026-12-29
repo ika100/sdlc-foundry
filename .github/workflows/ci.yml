@@ -1189,7 +1189,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      MAVEN_OPTS: -Daether.connector.http.retryHandler.count=3   # spec 084: a dropped download is retried, not a red job
+      MAVEN_OPTS: -Daether.connector.http.retryHandler.count=3 -Daether.connector.http.retryHandler.serviceUnavailable=429,503 -Daether.connector.http.retryHandler.interval=5000 -Daether.connector.http.retryHandler.intervalMax=60000   # spec 084: a dropped download is retried, not a red job; #1815: a 429 too, after a wait
     strategy:
       fail-fast: false   # spec 084: independent variants; one flaky job must not cancel the rest
       matrix:
@@ -1201,12 +1201,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # #1815: one Maven cache per job and variant. setup-java's key hashed the same two files for every job, so the
+      # first job to finish (often the library, without the Spring artifacts) saved an incomplete repository for all.
+      - name: Name the Maven cache of this job
+        run: echo "service-java obs=${{ matrix.observability }} db=${{ matrix.database }}" > .maven-cache-job
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
           cache-dependency-path: |
+            .maven-cache-job
             templates/service-java/pom.xml.jinja
             templates/library-java/pom.xml.jinja
       - name: Install copier
@@ -1296,16 +1301,20 @@ jobs:
     if: needs.changes.outputs.javalib == 'true'
     runs-on: ubuntu-latest
     env:
-      MAVEN_OPTS: -Daether.connector.http.retryHandler.count=3   # spec 084: a dropped download is retried, not a red job
+      MAVEN_OPTS: -Daether.connector.http.retryHandler.count=3 -Daether.connector.http.retryHandler.serviceUnavailable=429,503 -Daether.connector.http.retryHandler.interval=5000 -Daether.connector.http.retryHandler.intervalMax=60000   # spec 084: a dropped download is retried, not a red job; #1815: a 429 too, after a wait
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # #1815: one Maven cache per job (see smoke-test-service-java)
+      - name: Name the Maven cache of this job
+        run: echo "library-java" > .maven-cache-job
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'   # = templates/library-java/copier.yml java_version
           cache: maven
           cache-dependency-path: |
+            .maven-cache-job
             templates/service-java/pom.xml.jinja
             templates/library-java/pom.xml.jinja
       - name: Install copier
@@ -1373,16 +1382,20 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      MAVEN_OPTS: -Daether.connector.http.retryHandler.count=3   # spec 084: a dropped download is retried, not a red job
+      MAVEN_OPTS: -Daether.connector.http.retryHandler.count=3 -Daether.connector.http.retryHandler.serviceUnavailable=429,503 -Daether.connector.http.retryHandler.interval=5000 -Daether.connector.http.retryHandler.intervalMax=60000   # spec 084: a dropped download is retried, not a red job; #1815: a 429 too, after a wait
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # #1815: one Maven cache per job (see smoke-test-service-java)
+      - name: Name the Maven cache of this job
+        run: echo "service-java-update" > .maven-cache-job
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
           cache-dependency-path: |
+            .maven-cache-job
             templates/service-java/pom.xml.jinja
             templates/library-java/pom.xml.jinja
       - name: Install copier

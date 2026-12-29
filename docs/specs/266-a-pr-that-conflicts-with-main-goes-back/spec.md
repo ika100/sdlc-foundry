@@ -26,7 +26,7 @@ As the person who answers stops, I want to send a unit that is already stopped a
 Going back to the build.
 
 - **AC-266.1** Given a ship whose land finds that its pull request conflicts with `main` in at least one path that the land's own resolutions (generated files, ADR index, rule registers) do not settle, when the land runs, then it merges nothing, aborts the merge attempt so the feature branch holds no half-merged state, does not escalate, moves the ship back to the build phase with the conflicting paths recorded, and prints one line `back to build: <PR> conflicts with main in <paths>; re-plan of the tasks that touch them`. This supersedes the stop clause of AC-171.6 and of AC-184.7 for a ship's land only (see Notes for the architect).
-- **AC-266.2** Given a ship back in the build after a land conflict, when the re-plan runs, then the tasks whose files include a conflicting path are reopened, every other done task stays done with its commits unchanged, the architect runs in re-plan mode without asking the person, and the re-plan is accepted only if it changes nothing but `files`, `depends_on` and `parallel_safe` of tasks that are not done, and the additions of AC-266.10; any other change is refused as a BLOCKER.
+- **AC-266.2** Given a ship back in the build after a land conflict, when the re-plan runs, then the tasks whose files include a conflicting path are reopened, every other done task stays done with its commits unchanged, the architect runs in re-plan mode without asking the person, and the re-plan is accepted only if it changes nothing but `files`, `depends_on` and `parallel_safe` of tasks that are not done; any other change is refused as a BLOCKER.
 - **AC-266.3** Given an accepted re-plan after a land conflict, when the ship goes on, then the reopened tasks are built from the feature branch with current `main` merged into it, the whole verification runs again, the same pull request is updated by a push without force, and the land runs again and merges when its checks are green. After it, `main` is an ancestor of the merged head, no committed file contains conflict markers (`<<<<<<<`, `=======`, `>>>>>>>` line starts), and the PR's "How this was built" block names the land re-plan with its conflicting paths and reopened tasks.
 
 Bounds.
@@ -42,7 +42,7 @@ Files that no task lists (#1662).
 
 - **AC-266.8** Given a land conflict in `spec.md` or `plan.md` of the spec being shipped, when the land or the re-plan runs, then code settles it without a re-plan of any task: the approved text (criteria, non-goals, assumptions) is main's, the status and the `done` marks are this run's, and the Changelog lines of both sides are kept once each. When both sides changed the approved text itself, the run stops with cause `decision` and names the criteria that differ.
 - **AC-266.9** Given a land conflict in the gate samples manifest (`tests/cplat/fixtures/gates/manifest.yml`), when the re-plan runs, then main's version is taken, no task is reopened for it, and the samples are restamped with a recorded reason after the reopened tasks are built. When the restamp is refused because a real capture is needed, the run stops as today and says so.
-- **AC-266.10** Given a land conflict in any other path that no task lists and that the branch history assigns to no task, when the re-plan runs, then the architect gets the path with the branch's change to it and adds it to the `files` of exactly one existing task, which is reopened if it was done; the run goes on without asking the person. Only when the architect reports a BLOCKER for the path does the run stop as in AC-266.4, naming the path.
+- **AC-266.10** Given a land conflict in any other path that no task lists and that the branch history assigns to no task, when the re-plan runs, then the architect gets the path with the branch's change to it and adds it to the `files` of exactly one existing task, which is reopened if it was done; the check of AC-266.2 accepts this one addition; the run goes on without asking the person. Only when the architect reports a BLOCKER for the path does the run stop as in AC-266.4, naming the path.
 
 What stays.
 
@@ -95,3 +95,5 @@ None.
 - 2026-12-23 draft: amend: a land re-plan settles or assigns files that no task lists (#1662)
 - 2026-12-23 amended: files that no task lists are settled in code or assigned by the architect (new AC-266.8 to AC-266.10, AC-266.2 and A9 changed; #1662), by the person's decision
 - 2026-12-23 approved; the old plan is plan.v1.md
+- 2026-12-29 amended: AC-266.2 has its built wording again, and the one addition its check accepts is stated in AC-266.10 only, so the tests of the built criterion stay as they are, by the person's decision
+- 2026-12-29 approved
