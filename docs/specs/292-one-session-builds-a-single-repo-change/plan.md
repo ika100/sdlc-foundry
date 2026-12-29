@@ -87,12 +87,14 @@ tasks:
     covers: [AC-292.1, AC-292.2, AC-292.11]
     parallel_safe: true
     depends_on: [t6, t8, t10]
+    done: true
   - id: t13
     title: Reader docs, orchestration model and changelog fragment
     files: [docs/AGENTS.md, docs/unattended-delivery.md, docs/run-records.md, site/src/content/docs/concepts/delivery-flow.md, docs/changelog.d/292-one-session-build.added.md]
     covers: []
     parallel_safe: true
     depends_on: [t6, t7, t8, t10]
+    done: true
 ---
 
 # Plan — 292 One session builds a single-repo change, as an option
