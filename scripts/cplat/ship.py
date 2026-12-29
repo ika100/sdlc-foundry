@@ -11,7 +11,7 @@ It needs no branch protection or auto-merge, so it works for private repos on Gi
   cplat component ship unit [--brief] [--json]     in a unit session ($CPLAT_UNIT): the shape, where the run stands, is the unit
                                          at its checkpoint; --brief adds its briefing (specs 131, 211; --json always has it)
   cplat component ship phase <phase>               record progress (plan, build, pr, land, deploy, done)
-  cplat component ship pr --title T --body-file F [--no-spec]   check the title and the spec rule, run `devbox run ci`, push and open (or reuse) its PR
+  cplat component ship pr --title T --body-file F [--no-spec] [--docs-none R]   check the title, the spec and docs rules, run `devbox run ci`, push and open (or reuse) its PR
   cplat component ship gitops use <task> <pr-url>  record an existing PR that covers a gitops task (spec 279)
   cplat component ship gitops prepare <task>       a checkout of a gitops task's repo on spec/<spec>-<task> (spec 076), or the covering PR
   cplat component ship gitops pr <task> --title T --body-file F   validate and commit its changes, push, open (or reuse) its draft PR
@@ -801,6 +801,11 @@ class BodyRefused(PlatformError):
     exit_code = 2     # read by `cplat.main`, which prints `ERROR:` and `  fix:`
 
 
+class DocsRefused(PlatformError):
+    """Exit 2: an in-scope PR names no reader page and no `Docs: none, <reason>` line (spec 289); nothing was pushed."""
+    exit_code = 2
+
+
 def _fill_closes(repo: Path, st: dict, body: str) -> str:
     """Spec 175: `{{CLOSES}}` -> the `Closes #N` lines `cplat pr open --spec` writes; refused when it stays."""
     if "{{CLOSES}}" not in body:
@@ -822,7 +827,7 @@ def _fill_closes(repo: Path, st: dict, body: str) -> str:
     return body
 
 
-def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False) -> dict:
+def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False, docs_none: str | None = None) -> dict:
     st = require_state(repo)
     branch = st["branch"]
     cur = run(["git", "symbolic-ref", "--short", "HEAD"], cwd=repo).stdout.strip()
@@ -839,19 +844,35 @@ def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False) -> d
     if filled != body:
         body_file.write_text(filled)
         body = filled
-    existing = json.loads(gh(["pr", "list", "--head", branch, "--state", "open", "--json", "number,url,title,labels,isDraft"], cwd=repo) or "[]")
+    original_body = body
+    existing =json.loads(gh(["pr", "list", "--head", branch, "--state", "open", "--json", "number,url,title,labels,isDraft"], cwd=repo) or "[]")
     open_pr_ = existing[0] if existing else None
     labels = [lb["name"] for lb in (open_pr_ or {}).get("labels", [])]
     if _is_platform(repo, st):
+        if docs_none is not None:
+            try:
+                body = pr_rules.with_docs_line(body, docs_none)
+            except ValueError:
+                raise DocsRefused("--docs-none needs a reason",
+                                  hint='write why no reader page changes: --docs-none "<reason>"') from None
+            if body != original_body:
+                body_file.write_text(body)
         if no_spec and pr_rules.NO_SPEC not in labels:
             labels.append(pr_rules.NO_SPEC)
         base = "origin/main" if run(["git", "rev-parse", "--verify", "--quiet", "origin/main"], cwd=repo, check=False).returncode == 0 else "main"
         err = pr_rules.spec_error(body, labels, pr_rules.changed_files(repo, base))
         if err:
             raise PlatformError(err)
-    elif no_spec:
-        say("note: --no-spec ignored, only the platform repo has the spec rule")
-        no_spec = False
+        derr = pr_rules.docs_error(title, body, pr_rules.changed_files(repo, base), pr_rules.added_files(repo, base),
+                                   pr_rules.reader_paths(repo))
+        if derr:
+            raise DocsRefused(derr, hint=pr_open.DOCS_HINT)
+    else:
+        if no_spec:
+            say("note: --no-spec ignored, only the platform repo has the spec rule")
+            no_spec = False
+        if docs_none is not None:
+            say("note: --docs-none ignored, only the platform repo has the docs rule")
     import spec_approved
     changed = spec_approved.findings(repo, specmod.judged_specs(repo))     # #1512: never land changed approved criteria
     if changed:
@@ -867,7 +888,6 @@ def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False) -> d
     if not open_pr_ and nothing_to_merge(repo):
         raise PlatformError(f"{branch} changes nothing on origin/main: a pull request would merge an empty commit (#452)",
                             hint=f"the spec's code is already on main; resume at deploy: cplat component ship start {st['spec']}")
-    original_body = body
     body = _summary(repo, st, title, body, body_file)
     body = _built_block(repo, st, body, body_file)
     body = _deferred_block(repo, st, body, body_file)
@@ -3187,6 +3207,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("--title", required=True)
     p.add_argument("--body-file", required=True)
     p.add_argument("--no-spec", action="store_true", help="platform repo: add the label no-spec (a one-line fix or docs)")
+    p.add_argument("--docs-none", metavar="REASON", help="platform repo: state why no reader page changes (adds `Docs: none, REASON`)")
     g = sub.add_parser("gitops").add_subparsers(dest="gcmd", required=True)
     p = g.add_parser("use")
     p.add_argument("task")
@@ -3302,7 +3323,7 @@ def main(argv: list[str]) -> int:
         import waits
         try:
             with waits.running("cplat component ship pr", repo):    # #1347: its local CI runs for minutes; the Stop hook sees it
-                st = open_pr(repo, ns.title, core.stage_pr_body(repo, ns.body_file), ns.no_spec)
+                st = open_pr(repo, ns.title, core.stage_pr_body(repo, ns.body_file), ns.no_spec, ns.docs_none)
         except spec_land_join.Stopped as e:
             return _stopped(repo, e)
         print(f"PR: {st['pr']}\n{describe(st)}")

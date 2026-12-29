@@ -38,7 +38,7 @@ def change(repo, path, text):
 
 def bench(workflow, commit, outcome="done", tokens=1_000_000, version="1.0.1", dirty=False):
     return {"kind": "benchmark", "outcome": outcome, "platform_version": version, "run_id": f"r-{workflow}-{commit[:4]}",
-            "ended_at": "2026-11-07T10:00:00Z", "usage": {"totals": {"input_tokens": tokens}},
+            "ended_at": "2026-11-07T10:00:00Z", "usage": {"totals": {"input": tokens}},
             "benchmark": {"workflow": workflow, "plugins": {"commit": commit, "dirty": dirty}}}
 
 

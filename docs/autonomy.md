@@ -103,7 +103,18 @@ Run these in the [system repo](GLOSSARY.md#system-repo)'s clone.
 /system:autonomy resume
 ```
 
-(`cplat system autonomy <verb>` is the underlying command.) `set <env> <level>` takes `--routes`, `--max-criticality`, `--max-files`, `--max-lines`, `--regression-test`, `--second-review`, `--runs-per-day`, `--merges-per-day`, `--per-run KEY=VALUE`, `--days`, `--from`, `--to`, `--timezone`, `--undo-window` and `--engine`. Add `--dry-run` to see the plan, and `--pr` to signal the engines and open the pull request. Only `environments.<env>.autonomy` changes.
+(`cplat system autonomy <verb>` is the underlying command.) `show` only reads `system.yaml`, so you can run it at any time. For a new system it reports every environment as observing, not supervised:
+
+<!-- sample: e2e -->
+```console
+$ cplat system autonomy show
+System e2e
+
+dev: observe declared, observe effective (at most improve), not paused
+...
+```
+
+`set <env> <level>` takes `--routes`, `--max-criticality`, `--max-files`, `--max-lines`, `--regression-test`, `--second-review`, `--runs-per-day`, `--merges-per-day`, `--per-run KEY=VALUE`, `--days`, `--from`, `--to`, `--timezone`, `--undo-window` and `--engine`. Add `--dry-run` to see the plan, and `--pr` to signal the engines and open the pull request. Only `environments.<env>.autonomy` changes.
 
 How a change takes effect:
 

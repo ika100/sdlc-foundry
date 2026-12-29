@@ -21,7 +21,7 @@ run-name: >-
 # head commit, so it never cancels the full run of that commit; within that group a newer meta run cancels the older
 # one. The older one's ci-success (`if: always()`) still runs to its end, so the newer run waits for it: its script
 # skips runs named as meta runs, so the two never wait on each other (#1482).
-# Such a meta run re-checks only what reads the title, body or labels (spec-required, pr-title); every other job is
+# Such a meta run re-checks only what reads the title, body or labels (spec-required, pr-title, docs-required); every other job is
 # skipped, and its ci-success takes their results from the full run of the same commit (#1469).
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}${{ contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) && format('-meta-{0}', github.event.pull_request.head.sha) || '' }}
@@ -1508,6 +1508,24 @@ jobs:
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: python3 scripts/check-spec-required.py
 
+  docs-required:
+    name: docs-required (feature PRs state their docs)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: a feat or breaking PR that changes platform code changes a reader page or says Docs none
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/check-docs-required.py
+
   pr-title:
     name: pr-title (conventional commits)
     runs-on: ubuntu-latest
@@ -1529,7 +1547,7 @@ jobs:
     permissions:
       contents: read
       actions: read   # the full run of the head commit and its jobs
-    needs: [changes, validate-manifests, validate-shapes, release-check, platform-tests, platform-tests-cover, smoke-test-templates, smoke-test-gitops-app, smoke-test-cluster-gitops, smoke-test-web-nextjs, smoke-test-service-go, smoke-test-service-typescript, smoke-test-library-typescript, smoke-test-service-dotnet, smoke-test-library-dotnet, smoke-test-service-java, smoke-test-library-java, smoke-test-service-java-update, site, dco, spec-required, pr-title]
+    needs: [changes, validate-manifests, validate-shapes, release-check, platform-tests, platform-tests-cover, smoke-test-templates, smoke-test-gitops-app, smoke-test-cluster-gitops, smoke-test-web-nextjs, smoke-test-service-go, smoke-test-service-typescript, smoke-test-library-typescript, smoke-test-service-dotnet, smoke-test-library-dotnet, smoke-test-service-java, smoke-test-library-java, smoke-test-service-java-update, site, dco, spec-required, docs-required, pr-title]
     runs-on: ubuntu-latest
     steps:
       - name: every needed job passed or was skipped
@@ -1553,5 +1571,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           MARKER_JOB: detect what changed
-          OWN_JOBS: spec-required,pr-title,ci-success
+          OWN_JOBS: spec-required,pr-title,docs-required,ci-success
         run: python3 scripts/ci-meta-success.py

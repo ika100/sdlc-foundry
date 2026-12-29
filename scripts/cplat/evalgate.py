@@ -39,7 +39,7 @@ REVIEW_WORKFLOW = "test-review"
 REVIEW_STEP = "plugins/svc/agents/reviewer.md"
 TOKEN_LIMIT = 1.5
 WINDOW_DAYS = 45
-TOKEN_FIELDS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+TOKEN_FIELDS = ("input", "output", "cache_read", "cache_write")     # as `usage_cost.section` writes them, not the API's names
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -77,9 +77,15 @@ def plugins_tree(repo: Path, rev: str) -> str:
     return _git(repo, "rev-parse", "-q", "--verify", f"{rev}:plugins")
 
 
-def tokens(rec: dict) -> int | None:
+def _totals(rec: dict) -> dict:
     totals = (rec.get("usage") or {}).get("totals") if isinstance(rec.get("usage"), dict) else None
-    if not isinstance(totals, dict):
+    return totals if isinstance(totals, dict) else {}
+
+
+def tokens(rec: dict) -> int | None:
+    """The run's tokens; None when its totals hold none of the token fields, so that an unknown shape never reads as 0 (#1839)."""
+    totals = _totals(rec)
+    if not any(f in totals for f in TOKEN_FIELDS):
         return None
     return int(sum(float(totals.get(f) or 0) for f in TOKEN_FIELDS))
 
@@ -127,6 +133,10 @@ def verdict_runs(records: list[dict], *, head_tree: str, tree_of: Callable[[str]
                 and (r not in cand or (need is not None and not prompts_changed))
                 and not (new_ids & set(model_ids.record_ids(r).values())) and (t := tokens(r)) is not None]
         have = tokens(last)
+        if have is None and _totals(last):
+            fails.append(f"{w}: the token totals of run {last.get('run_id')} have none of the fields {', '.join(TOKEN_FIELDS)}, "
+                         "so the token limit cannot be checked")
+            continue
         if base and have is not None and have > TOKEN_LIMIT * statistics.median(base):
             fails.append(f"{w}: {have:,} tokens, more than {TOKEN_LIMIT}× the {baseline_version} median of "
                          f"{int(statistics.median(base)):,} ({len(base)} run(s)); make the prompts leaner or explain it in the release")
