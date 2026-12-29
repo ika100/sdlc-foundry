@@ -173,7 +173,7 @@ def _main(argv: list[str], ran: list[bool] | None = None) -> int:
             entry = detached_runs.register(cwd, proc.pid, tmp)      # #1622: the unit's end stops what this run leaves behind
             try:
                 code = quiet_limit.wait_until(proc, deadline, watch=quiet_limit.watched(cwd, progress),
-                                              stall=quiet_limit.stall_seconds(), progress=progress)
+                                              stall=quiet_limit.stall_seconds(), progress=progress, log=log)
                 if isinstance(code, quiet_limit.Hung):
                     offset = quiet_limit.dump_stacks(proc, log, progress)
             finally:
