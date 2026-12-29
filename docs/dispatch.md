@@ -59,6 +59,9 @@ adopts the units that still run. One loop per repo and machine.
 | `serialize` | subset of `merge`, `e2e`; must contain `merge` | `[merge]` |
 | `guard.loop_calls` | integer 3 to 100: model calls without a tool call or other progress that make a unit "looping" | `10` |
 | `guard.loop_minutes` | integer 1 to 60: the window those calls are counted in | `5` |
+| `watchdog.remind_after` | duration, at least `30m`: the wait between reminders of an unanswered need | `2h` |
+| `watchdog.idle_after` | duration, at least `10m`: how long slots stay free with work waiting before an `idle` notice | `30m` |
+| `watchdog.slow_factor` | number >= 1.5: a unit is slow when it runs longer than this factor times the median of similar units | `2` |
 
 A full file:
 
@@ -284,6 +287,18 @@ starts and completions are not notified.
 **Daily digest.** Once a day at `digest.at` of `notify.yaml` (default 09:00 local), outside quiet hours, a digest goes out. Every `slack` or `email` channel
 with an event set to `digest` gets the sections Delivered, Escalated, Held, Queue and Tokens since the last digest. An empty digest is
 not sent.
+
+## Watchdog
+
+Each cycle the watchdog raises notices. It only reports and never stops, restarts or kills a unit.
+
+| Notice | Fires when | Not when |
+|---|---|---|
+| `idle` | slots (`ship_slots` for ship items) stay free for `idle_after` while queued items, or items held only for `ship-busy`, could start. A pace band that caps units counts, and the reason names it. Text: `idle: <k> of <n> slots used for <minutes> min while <m> items wait (<reasons>)` | paused, draining, a budget cap or the plan stop level holds starts, usage unknown, first reading, empty queue |
+| `slow` | a unit runs longer than `slow_factor` times the median of the last 10 done units of its kind and mode (5 h when fewer than 3). Once per unit; closes when it ends | the unit is paused, or is a remote claim |
+| `reminder` | an `escalation` or `stuck` need stays unanswered: every `remind_after`, at most 3 times. Quiet hours delay it | answered, resumed or skipped. In a system repo only `stuck` |
+
+`cplat dispatch status` lists open notices after the escalated-today lines: `watchdog: idle spec-266, slow spec-265.1, reminder #42`; `--json` has `watchdog[]`. The digest gains a Watchdog section.
 
 ## State
 
