@@ -10,6 +10,7 @@ tasks:
     covers: [AC-272.11]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t1
     title: Waits-for reasons, queue order and idle reason (dispatch_waiting)
     files: [scripts/cplat/dispatch_waiting.py, tests/cplat/test_dispatch_waiting.py]
@@ -22,6 +23,7 @@ tasks:
     covers: [AC-272.2, AC-272.3]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: The cycle sets a reason per entry and records waiting, titles and needs
     files: [scripts/cplat/dispatch_cycle.py, tests/cplat/test_dispatch_cycle_waiting.py]
