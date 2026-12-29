@@ -7,8 +7,9 @@
   evaluate(repo, policy, *, max_age=0) -> dict                        the `plan --json` document: the same decisions, no write to
                                                                       GitHub, branches, worktrees or claims
 
-Both share `_schedule`: the ready items in order take the free slots one by one (ship-busy, the premise check of an issue, the mode
-check of a spec, then `start`); `evaluate` only records what would happen. Whether anything starts comes from `dispatch_gate.gate`
+Both share `_schedule`: the ready items in order take the free slots one by one (a ship candidate first meets ship-busy, overlaps and
+the daily USD reservation of `dispatch_slots.ShipSlots`, up to `ship_slots` units at once; then the premise check of an issue, the
+mode check of a spec, then `start`); `evaluate` only records what would happen. Whether anything starts comes from `dispatch_gate.gate`
 (paused, drain, the plan pace, the USD and token caps, usage unknown); under a hold no agent call is made and the ready items are
 held as `budget`. The pace band caps the running units. Agent usage is booked right after each call and the gate asked again, so a
 cap also stops the calls. In the filler window, when no regular item is ready, the filler queue (filler-only items, filler tasks,
@@ -27,6 +28,8 @@ import dispatch_filler
 import dispatch_gate
 import dispatch_notify
 import dispatch_ready
+import dispatch_slots
+import dispatch_waits
 import run_slot
 import dispatch_state as ds
 import dispatch_units as du
@@ -47,6 +50,7 @@ class CycleResult:
     queue: list[dict] = field(default_factory=list)       # ready items without a slot: {item, kind, mode}
     held: list[dict] = field(default_factory=list)        # held items: {item, reason, detail}
     unavailable: dict[str, str] = field(default_factory=dict)
+    ship: dict = field(default_factory=dict)              # `slots.ship` of the cycle (dispatch_slots.ShipSlots.doc)
 
 
 @dataclass
@@ -70,6 +74,7 @@ class Schedule:
     closed: bool = False
     gate: dispatch_gate.Gate | None = None
     unavailable: dict[str, str] = field(default_factory=dict)
+    ships: dispatch_slots.ShipSlots | None = None
 
 
 def _first(error: object) -> str:
@@ -151,14 +156,27 @@ def _band(state: dict, policy, gate: dispatch_gate.Gate) -> int:
     return total if gate.max_running is None else min(total, gate.max_running)
 
 
+def _ship_hold(slug: str, policy, state: dict, usage, ships: dispatch_slots.ShipSlots,
+               v: dispatch_ready.Verdict) -> dispatch_ready.Verdict | None:
+    """The hold of a ship candidate (spec 270): `ship-busy` at the cap, `overlaps` with a holder's plan files, `budget` when the
+    daily USD limit cannot cover one more unit; None when it may start."""
+    if (busy := ships.busy()) is not None:
+        return dispatch_ready.hold_ship_busy(v, busy)
+    if (over := ships.overlap(dispatch_slots.candidate_files(v.cand))) is not None:
+        return dispatch_ready.hold_overlaps(v, over)
+    if (short := dispatch_slots.budget_short(slug, policy, state, usage, ships)) is not None:
+        return _held(v, "budget", short)
+    return None
+
+
 def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict], ordered: list, held: list, usage, *,
               act: bool, gate: dispatch_gate.Gate, filler: list | None = None) -> Schedule:
     """Fill the free slots with the ready items in order. `act` False only records the decisions (`plan`)."""
     sched = Schedule([], gate=gate)
     running = _running(units) + _manual(slug)
     free = free_numbers(running, _band(state, policy, gate))
-    ship_unit = dispatch_ready.ship_busy_unit(units)
-    ship_taken: str | None = None
+    ships = dispatch_slots.build(repo, slug, policy, state, units, gate)
+    sched.ships = ships
     sched.why_not, sched.why_text = gate.why_not, gate.text
     rows = {int(r["number"]): r for r in snap.issues}
 
@@ -173,8 +191,8 @@ def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict
         if sched.why_not not in (None, dispatch_gate.PAUSED, dispatch_gate.DRAIN):
             e.v = _held(v, "budget", sched.why_text)         # a budget hold: nothing starts and no agent is asked
             continue
-        if cand.kind == "ship" and (ship_unit or ship_taken):
-            e.v = dispatch_ready.hold_ship_busy(v, ship_unit or ship_taken)
+        if cand.kind == "ship" and (hold := _ship_hold(slug, policy, state, usage, ships, v)) is not None:
+            e.v = hold
             continue
         if sched.why_not is None and not free:
             if gate.first_reading:
@@ -225,9 +243,9 @@ def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict
         free.pop(0)
         e.slot = slot
         if cand.kind == "ship":
-            ship_taken = cand.item
+            ships.take(cand.item, dispatch_slots.candidate_files(cand))
     if gate.filler and sched.why_not is None and not any(e.v.ready for e in sched.entries):
-        _fill(repo, slug, policy, snap, state, units, filler or [], free, ship_unit, sched, act=act)
+        _fill(repo, slug, policy, snap, state, units, filler or [], free, ships, usage, sched, act=act)
     else:
         sched.entries += [Entry(v, mode="single", filler=True) for v in filler or []]       # they wait for the window to be free
     sched.entries += [_entry(v) for v in held]
@@ -235,7 +253,7 @@ def _schedule(repo: Path, slug: str, policy, snap, state: dict, units: list[dict
 
 
 def _fill(repo: Path, slug: str, policy, snap, state: dict, units: list[dict], filler_only: list, free: list[int],
-          ship_unit: str | None, sched: Schedule, *, act: bool) -> None:
+          ships: dispatch_slots.ShipSlots, usage, sched: Schedule, *, act: bool) -> None:
     """The filler window with no regular item ready: filler-only items, then filler tasks, then a retro draft take the free slots.
     No premise or mode call is made; every start is marked filler."""
     window = ((sched.gate.plan or {}).get("seven_day") or {}).get("resets_at")
@@ -251,12 +269,11 @@ def _fill(repo: Path, slug: str, policy, snap, state: dict, units: list[dict], f
         sched.unavailable["retro"] = _first(err)
         cands = []
     entries = first + [Entry(dispatch_ready.Verdict(c, "ready"), mode="single", filler=True) for c in cands]
-    ship_taken: str | None = None
     for e in entries:
         sched.entries.append(e)
         cand = e.v.cand
-        if cand.kind == "ship" and (ship_unit or ship_taken):
-            e.v = dispatch_ready.hold_ship_busy(e.v, ship_unit or ship_taken)
+        if cand.kind == "ship" and (hold := _ship_hold(slug, policy, state, usage, ships, e.v)) is not None:
+            e.v = hold
             continue
         if not free:
             continue                                        # no free slot: it queues
@@ -282,7 +299,7 @@ def _fill(repo: Path, slug: str, policy, snap, state: dict, units: list[dict], f
         free.pop(0)
         e.slot = slot
         if cand.kind == "ship":
-            ship_taken = cand.item
+            ships.take(cand.item, dispatch_slots.candidate_files(cand))
 
 
 def _remember(slug: str, cand, unit: str) -> None:
@@ -374,6 +391,7 @@ def run_cycle(repo: Path | str, policy, *, max_age: int = 0, announce: bool | No
     out.lines += sched.lines
     out.started = sched.started
     out.why_not = sched.why_not
+    out.ship = sched.ships.doc() if sched.ships else {}
     if sched.why_text:
         out.lines.append(f"no starts: {sched.why_text}")
     if sched.closed:
@@ -413,12 +431,17 @@ def _record(slug: str, snap, units: list[dict], policy, out: CycleResult) -> Non
     def go(st: dict) -> None:
         total = effective_slots(st, policy)
         st["last_cycle"] = {"at": ds.stamp(), "read_at": snap.read_at, "queue": out.queue, "held": out.held,
-                            "slots": {"total": total, "running": len(running), "free": max(0, total - du.occupied(running, total))}}
+                            "slots": {"total": total, "running": len(running), "free": max(0, total - du.occupied(running, total)),
+                                      "ship": out.ship}}
         if out.held:
             record = st["days"].setdefault(day, {"held": {}}).setdefault("held", {})
             for h in out.held:
                 record[h["item"]] = h["reason"]
     ds.update(slug, go)
+    try:
+        dispatch_waits.observe(slug, out.held, ds.now())
+    except Exception as err:  # noqa: BLE001  a wait that cannot be recorded never stops the dispatcher
+        print(f"waits not recorded: {_first(err)}", file=sys.stderr)
 
 
 # ---------------- the plan ----------------
@@ -453,15 +476,19 @@ def preview(repo: Path | str, policy) -> list[dict]:
     state = ds.load(slug)
     gate = dispatch_gate.gate(slug, policy, state, dispatch_budget.usage_today(slug))   # today's usage, booking nothing
     ordered, _held, _filler = _judge(repo, slug, policy, snap, state, units, gate)
-    busy = dispatch_ready.ship_busy_unit(units)
-    waiting_for = _ref(ds.unit_key(busy)) if busy else None
+    ships = dispatch_slots.build(repo, slug, policy, state, units, gate or dispatch_gate.Gate())
     out: list[dict] = []
     for v in ordered:
         cand = v.cand
         after = None
         if cand.kind == "ship":
-            after = waiting_for
-            waiting_for = waiting_for or _ref(cand.key)
+            files = dispatch_slots.plan_files((getattr(cand, "spec", None) or {}).get("plan"))
+            holder = ships.busy() or ships.overlap(files)
+            if holder:
+                name = holder.split(",")[0].split(":")[0].strip()
+                after = _ref(ds.unit_key(name) if "." in name else name)
+            else:
+                ships.take(cand.item, files)
         out.append({"n": len(out) + 1, "key": cand.key, "item": cand.item, "ref": _ref(cand.key), "kind": cand.kind,
                     "title": cand.title, "spec": cand.spec_id, "tracks": list(cand.tracks), "after": after})
     return out
