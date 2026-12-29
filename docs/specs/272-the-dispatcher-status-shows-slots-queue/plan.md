@@ -31,6 +31,7 @@ tasks:
     covers: [AC-272.4, AC-272.5, AC-272.7, AC-272.10, AC-272.11]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: status_doc gains starts, idle, waiting, needs_you, today and unit facts, read-only
     files: [scripts/cplat/dispatch_view.py, scripts/cplat/dispatch_gate.py, tests/cplat/test_dispatch_status_doc.py, tests/cplat/test_262_plan.py]
