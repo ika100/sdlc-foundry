@@ -4,12 +4,18 @@ shape: platform
 spec_hash: cd5ac99ba6cd
 summary: The cycle records one waits-for reason per queued item, the queue in processing order and the inbox needs; cplat dispatch status renders a header with starts and idle lines, a fitted slot table with last activity and quiet marks, one ordered queue with reasons, needs you and held sections and a today line, adds --all and --watch, and status --json gains starts, idle, waiting, needs_you, today and per-unit facts
 tasks:
+  - id: t8
+    title: An old reading without a calibration opens one unit (dispatch_pace)
+    files: [scripts/cplat/dispatch_pace.py, scripts/cplat/dispatch_gate.py, scripts/cplat/dispatch_cycle.py, scripts/cplat/dispatch_view.py, tests/cplat/test_210_pace_module.py, docs/JSON-OUTPUTS.md, tests/cplat/support_json_outputs.py]
+    covers: [AC-272.11]
+    parallel_safe: true
+    depends_on: []
   - id: t1
     title: Waits-for reasons, queue order and idle reason (dispatch_waiting)
     files: [scripts/cplat/dispatch_waiting.py, tests/cplat/test_dispatch_waiting.py]
     covers: [AC-272.4, AC-272.5]
     parallel_safe: true
-    depends_on: []
+    depends_on: [t8]
   - id: t2
     title: Unit facts from local files and the unit title at start
     files: [scripts/cplat/dispatch_activity.py, scripts/cplat/waits.py, scripts/cplat/dispatch_units.py, tests/cplat/test_dispatch_activity.py]
@@ -48,6 +54,28 @@ tasks:
     depends_on: [t4]
 ---
 
+## t8 — An old reading without a calibration opens one unit (dispatch_pace)
+
+**Files:** scripts/cplat/dispatch_pace.py, scripts/cplat/dispatch_gate.py, scripts/cplat/dispatch_cycle.py, scripts/cplat/dispatch_view.py, tests/cplat/test_210_pace_module.py, docs/JSON-OUTPUTS.md, tests/cplat/support_json_outputs.py
+**Covers:** AC-272.11
+**Goal:** the pace of design.md "An old reading without a calibration opens one unit": a dispatcher whose only readings come from
+its own units never stands still for good.
+
+**Implementation notes:**
+- `Window` gains an internal `floor: float | None = None` (the last value, 0 after the reset), set by `_window` only when `used` is
+  None and a reading exists. `_hold` compares `used`, else `floor`; a window with neither is skipped, and the
+  `plan usage unknown` hold goes. `doc()` never shows the floor.
+- `Pace.new_reading`: no hold, not `first_reading`, and a window has a reading but no `used`. Then `max_running = 1`,
+  `filler = False`, `source = "unknown"`, `origin = None`. With a hold from a floor: `new_reading` False, `source = "unknown"`.
+- `doc()` gains `new_reading`; `Gate.new_reading` and `NEW_READING_TEXT = "plan usage unknown: 1 unit until the new reading"`,
+  `NEW_READING_HELD = "plan usage unknown (waiting for the new reading)"` beside the first-reading ones; `_schedule` and
+  `plan_line` use them exactly where they use the first-reading texts.
+- `docs/JSON-OUTPUTS.md`: a row `plan.new_reading` beside each `plan.first_reading` row, with its fixture.
+- `tests/cplat/test_210_pace_module.py`: the unit test that expects the hold for a stale reading without a calibration expects
+  `new_reading` and no hold; add the floor cases (at the stop, after the reset, ahead of the weekly pace).
+
+**Done when:** `test_272_old_reading.py` (all but the queue lines of its first test, which t3 to t5 build), `test_210_*`, `test_262_*`, `test_263_*` and the JSON page's contract test pass.
+
 ## t1 — Waits-for reasons, queue order and idle reason (dispatch_waiting)
 
 **Files:** scripts/cplat/dispatch_waiting.py, tests/cplat/test_dispatch_waiting.py
@@ -60,7 +88,7 @@ cycle (t3) and the view (t4) share it and nothing else spells a reason.
 - `line(why_not, text) -> Wait`: map the gate keys (`dispatch_gate.PAUSED`, `DRAIN`, `DAILY`, `MONTHLY`, `UNKNOWN`, and the pace
   keys `ahead of weekly pace`, `weekly target reached`, `plan window`, `usage limit`, `plan usage unknown`) exactly as the table;
   `usage limit` keeps the gate text as its text.
-- `no_slot(gate, total, room) -> Wait`: `first-reading` when `gate.first_reading`; `pace-band` when `gate.max_running` is set,
+- `no_slot(gate, total, room) -> Wait`: `first-reading` when `gate.first_reading`; `new-reading` when `gate.new_reading`; `pace-band` when `gate.max_running` is set,
   below `total` and `room > 0`; else `no-free-slot`.
 - `ship_busy(item)`, `held(verdict) -> Wait | None` (blocked, overlaps, ship-slots, filler only; None for a reason that is not
   queued), `fallback(kind) -> Wait` (fix: `premise`, ship: `no-free-slot`), `QUEUED = {"budget", "ship-busy", "ship-slots",

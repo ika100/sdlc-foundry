@@ -32,6 +32,12 @@
   `plan usage unknown: 1 unit until the first reading` (AC-272.11). Queued items follow AC-272.5's order, where `first reading`
   comes before `pace band`, so they read `waits for: first reading`. The idle text `plan usage unknown: 1 unit until the first
   reading` is kept in the order but is only reached if a future pace sets `first_reading` without a band.
+- **An old reading without a calibration opens one unit, like no reading** (AC-272.11 as amended 2026-12-29, #1795). `pace()` sets
+  `new_reading` when both windows have a reading and at least one of them is stale without a calibration; the hold
+  `plan usage unknown` is gone, because nothing but a unit's own run brings a new reading on an unattended machine. The old value
+  stays a floor: `_hold` compares `used`, else the last value (0 after its window's reset), with the same limits, so a
+  reading of 85 % keeps `plan-window 85 % ≥ 80 %` until the reset. `used` in the JSON stays null and `source` stays `unknown`,
+  since the floor is no reading of now. `first_reading` keeps its meaning (public JSON); `plan.new_reading` is a new key.
 - **Header order with the lines other specs pin.** AC-198.9 pins `release hold:` as the second line; it stays there, so the
   AC-272.1 header lines keep their relative order with it in between. Warnings and hints (AC-210.4, AC-210.10) move from the
   header to the tail, so `starts:` directly follows the plan/cost lines.
@@ -165,6 +171,7 @@ today (2026-11-10): delivered 3 · escalated 1 · tokens 1,234,567 of 20,000,000
 | `line` | `monthly-budget` | `monthly budget` | start hold `monthly budget reached` |
 | `line` | `usage-unknown` | `usage unknown` | start hold `usage unknown` or `plan usage unknown` |
 | `line` | `first-reading` | `first reading` | no free slot while `gate.first_reading` |
+| `line` | `new-reading` | `new reading` | no free slot while `gate.new_reading` |
 | `line` | `pace-band` | `pace band (at most <m> running)` | no free slot, `gate.max_running < total` and fewer than `total` slots occupied |
 | `line` | `paused` | `paused` | the pass is paused (steering or #858 mid-pass) |
 | `line` | `draining` | `draining` | the pass drains |
