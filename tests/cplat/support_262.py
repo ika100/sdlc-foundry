@@ -16,6 +16,8 @@ from waiting import with_prelude
 HEADLESS = "headless"
 FIRST_TEXT = "plan usage unknown: 1 unit until the first reading"
 FIRST_HELD = "plan usage unknown (waiting for the first reading)"
+NEW_TEXT = "plan usage unknown: 1 unit until the new reading"
+NEW_HELD = "plan usage unknown (waiting for the new reading)"
 
 
 def event(five=None, seven=None, **extra) -> dict:
