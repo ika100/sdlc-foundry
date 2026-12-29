@@ -52,6 +52,7 @@ tasks:
     covers: [AC-289.5]
     parallel_safe: true
     depends_on: [t3]
+    done: true
 ---
 
 # Plan — 289 Feature PRs state their docs and e2e doc samples run
