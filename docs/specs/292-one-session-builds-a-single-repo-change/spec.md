@@ -1,7 +1,7 @@
 ---
 spec_id: 292-one-session-builds-a-single-repo-change
 title: One session builds a single-repo change, as an option
-status: approved
+status: done
 priority: P1
 shape: platform
 docs: needed
@@ -87,3 +87,5 @@ As the platform maintainer, I want each run to record which path built it, so th
 - 2026-12-29 priority P1 proposed: P1: normal bug or feature
 - 2026-12-29 a one-session ship always stops at the open PR and a person merges (decided by the maintainer): AC-292.5, .8 and .11, A2 and A7 changed, one non-goal and one note for the architect added
 - 2026-12-29 approved
+- 2026-12-29 building
+- 2026-12-30 done

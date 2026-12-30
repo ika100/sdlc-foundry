@@ -259,13 +259,56 @@ def lean(repo: Path, prompt: str) -> tuple[dict[str, bool], list[str]]:
     return off, NO_MCP
 
 
-def session_tools(prompt: str) -> list[str]:
+def one_session_run(repo: Path | None, prompt: str) -> bool:
+    """Spec 292: the prompt names a one-session build (`--one-session`, or the marker on the branch of its spec)."""
+    if "--one-session" in prompt:
+        return True
+    refs = budget.spec_refs(prompt)
+    if repo is None or not refs:
+        return False
+    import onesession_state
+    return onesession_state.is_one_session(repo, spec_ids(repo, refs[:1])[0])
+
+
+def drive_alive(repo: Path, spec_id: str) -> bool:
+    """A one-session driver (the detached checks and review of `submit`) still runs for this spec."""
+    import onesession_state
+    drive = onesession_state.load(repo, spec_id).get("drive")
+    if not isinstance(drive, dict) or not drive:
+        return False
+    pid = drive.get("pid")
+    return waitdetach._alive(int(pid)) if isinstance(pid, int) else True
+
+
+def end_one_session(repo: Path, spec_id: str, reason: str) -> str | None:
+    """Spec 292 (AC-292.9): a session of a one-session run ended without a passed review and no driver runs: print the stop.
+    Returns the result line when the build stopped, None when nothing is missing."""
+    import onesession
+    import onesession_state
+    import spec as specmod
+    sp = specmod.find(repo, spec_id)
+    if sp.status == "approved":   # the session never reached `one-session start`: the spec stays `building` (design.md)
+        specmod.set_status(sp, "building", None)
+        core.run(["git", "add", f"docs/specs/{sp.id}/spec.md"], cwd=repo, check=False)
+        core.run(["git", *core.git_identity(repo), "commit", "-q", "-s", "-m", f"docs(spec): start building {sp.id}",
+                  "-m", onesession_state.MARKER], cwd=repo, check=False)
+        sp = specmod.find(repo, spec_id)
+    if onesession.stop_unfinished(repo, sp, []) == 0:
+        return None
+    line = (onesession_state.load(repo, spec_id).get("stop") or {}).get("reason", reason)
+    return f"needs you: {spec_id} stopped ({reason}): {line}"
+
+
+def session_tools(prompt: str, repo: Path | None = None) -> list[str]:
     """The `--tools` of an unattended session: the architect's search and web tools only where it may plan (the `plan`
-    unit, or a session that runs the whole command). `CPLAT_HEADLESS_LEAN=0` keeps the default set."""
+    unit, or a session that runs the whole command). A one-session build gets no `Agent` and `SendMessage` (spec 292).
+    `CPLAT_HEADLESS_LEAN=0` keeps the default set."""
     if os.environ.get("CPLAT_HEADLESS_LEAN") == "0":
         return []
     unit = m.group(1) if (m := re.search(r"--unit\s+(\S+)", prompt)) else None
-    return ["--tools", ",".join([*SESSION_TOOLS, *(PLAN_TOOLS if unit in (None, "plan") else ())])]
+    one = one_session_run(repo, prompt)
+    tools = [t for t in SESSION_TOOLS if not (one and t in ("Agent", "SendMessage"))]
+    return ["--tools", ",".join([*tools, *(PLAN_TOOLS if unit in (None, "plan") else ())])]
 
 
 def claude_cmd(prompt: str, model: str | None, plugin_dirs: list[str] | None = None,
@@ -274,7 +317,7 @@ def claude_cmd(prompt: str, model: str | None, plugin_dirs: list[str] | None = N
     exe = os.environ.get("CPLAT_CLAUDE") or "claude"
     cmd = [exe, "-p", prompt, "--permission-mode", "acceptEdits", "--output-format", "stream-json", "--verbose"]
     plugins_off, mcp = lean(repo, prompt) if repo is not None else ({}, [])
-    cmd += mcp + (session_tools(prompt) if repo is not None else [])
+    cmd += mcp + (session_tools(prompt, repo) if repo is not None else [])
     for d in add_dirs or []:      # a system ship's clones next to the gitops repo (a session may work only where it may cd)
         cmd += ["--add-dir", d]
     if model:
@@ -607,7 +650,7 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
     command = command_of(prompt)
     refs = budget.spec_refs(prompt)
     covered = command in COVERED_COMMANDS
-    unit_mode = command in UNIT_COMMANDS and bool(refs)
+    unit_mode = command in UNIT_COMMANDS and bool(refs) and not one_session_run(repo, prompt)   # spec 292: one session, no units
     dirs = plugin_dirs_of(ns.plugin_dir)
     if ns.parallel is not None:                # spec 159: read by units.py in this process and in every session
         if ns.parallel < 1:
@@ -665,7 +708,8 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
             targets = plan_targets(repo, ids) if command == "/system:ship" else None
             run_ctx = preflight.RunContext(allow=allow, deny=deny or [], plugin_dirs=dirs, model=model, run_id=rid,
                                            add_dirs=session_dirs or [])
-            failure = preflight.check(repo, command, ids, targets, deny=deny, run=run_ctx)
+            # spec 292: a one-session run starts no role agent, so the preflight of their rules and tools has nothing to check
+            failure = None if one_session_run(repo, prompt) else preflight.check(repo, command, ids, targets, deny=deny, run=run_ctx)
             if failure:
                 print(failure.line(), flush=True)
                 state.update(result=failure.reason(), code=EXIT_STOPPED)
@@ -764,6 +808,7 @@ def _drive(ns: argparse.Namespace, repo: Path, prompt: str, window, cmd: list[st
     result = "finished"
     pauser = usagelimit.Pauser()
     waits = Waits()
+    one_spec = spec_ids(repo, budget.spec_refs(prompt)[:1])[0] if one_session_run(repo, prompt) and budget.spec_refs(prompt) else None
     while runs < max_runs:
         wait = seconds_left_in_window(window, clock())
         if wait:
@@ -787,6 +832,8 @@ def _drive(ns: argparse.Namespace, repo: Path, prompt: str, window, cmd: list[st
         limit = budget.check(rid, "session")
         if limit:                                       # spec 102: nothing is killed, the next session is not started
             result = budget.stop(rid, limit, "session")
+            if one_spec and not drive_alive(repo, one_spec):    # spec 292: the build ends with the AC-292.9 stop, kept as the budget stop
+                end_one_session(repo, one_spec, "budget")
             if (open_ship := unfinished(repo)) is not None:
                 ship.budget_stop(repo, open_ship, limit, "session")
             else:
@@ -847,6 +894,10 @@ def _drive(ns: argparse.Namespace, repo: Path, prompt: str, window, cmd: list[st
             budget.add_pause(rid, pause.seconds / 60)
             continue
         pauser.resumed()
+        if one_spec and not drive_alive(repo, one_spec):     # spec 292 (AC-292.9): no second session for a build that ended unfinished
+            if stopped := end_one_session(repo, one_spec, "session-ended"):
+                state.update(result=stopped, code=EXIT_STOPPED)
+                return finish(repo, log, stopped, EXIT_STOPPED)
         if st is None:
             result = ended
             if result == "finished" and message:        # #1107: the dispatcher reports the session's own reason, not "finished"

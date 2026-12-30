@@ -1264,6 +1264,19 @@ def _init_agents(kind: str, run_id: str | None) -> None:
         pass
 
 
+def _record_build_path(kind: str, rid: str | None, repo_dir: Path, spec: str | None) -> bool:
+    """Record `build_path` on a build or ship run (AC-292.12); True when the path is one-session. Never fails."""
+    if kind not in ("build", "ship") or not rid:
+        return False
+    try:
+        import onesession_state
+        path = onesession_state.path_of(repo_dir.resolve(), spec)
+        set_section(rid, "build_path", path)
+        return path == "one-session"
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _budget_options(ns: argparse.Namespace) -> dict:
     import budget
     return budget.parse_options(getattr(ns, "budget", None))
@@ -1333,6 +1346,8 @@ def _recording_command(ns: argparse.Namespace) -> None:
             _atomic_write(pointer, json.dumps({"run_id": rid, "kind": ns.kind, "attached": False}))
         _init_agents(ns.kind, rid)
         print(f"run {rid}")
+        if _record_build_path(ns.kind, rid, repo_dir, ns.spec):
+            print("continues: one-session build")
         line = _limits_line(rid)
         if line:
             print(line)
