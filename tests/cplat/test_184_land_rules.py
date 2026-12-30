@@ -13,7 +13,7 @@ import yaml
 
 from land184_world import (assert_landed_by_a_signed_merge_of_main, assert_stops_or_goes_back, conflicts, git, land, make_world, merged_head,
                            on_branch, on_main, seed, show)
-from rules_support import R1, R2, e, entries_text, prompt_text, register_text
+from rules_support import DATA_REFERENCE, DATA_REFERENCE_TEXT, R1, R2, e, entries_text, prompt_text, register_text
 from test_runs import clock, mem, store, stored  # noqa: F401  (fixtures)
 
 ENTRIES = ["ship", "pr"]
@@ -30,7 +30,8 @@ NOTES = "Rule R3 asks for the report.\nSee R3 and R30 and XR3.\n"
 
 
 def base_files(header=""):
-    return {PROMPT: prompt_text(BODY), YML: header + entries_text(BASE), REGISTER: register_text({}, 10_000_000)}
+    return {PROMPT: prompt_text(BODY), YML: header + entries_text(BASE), REGISTER: register_text({}, 10_000_000),
+            DATA_REFERENCE: DATA_REFERENCE_TEXT}
 
 
 @pytest.fixture()

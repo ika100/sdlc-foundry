@@ -286,7 +286,8 @@ def local(repo, tmp_path, pr, handed=None, no_gh=False):
     return p.returncode, p.stdout
 
 
-SKIPPED = ["pr-title: skipped (no pull request yet)", "spec-required: skipped (no pull request yet)"]
+SKIPPED = ["pr-title: skipped (no pull request yet)", "spec-required: skipped (no pull request yet)",
+           "docs: skipped (no pull request yet)"]
 
 
 def test_ac_126_13_without_a_pull_request_both_checks_are_skipped_and_do_not_fail(tmp_path):  # AC-126.13
@@ -325,14 +326,16 @@ def test_ac_126_13_an_open_pull_request_with_the_no_spec_label_and_a_valid_title
     pr = {"title": "fix(x): one-line fix", "body": "Closes #5", "labels": [{"name": "no-spec"}], "baseRefName": "main", "state": "OPEN"}
     rc, out = local(repo, tmp_path, pr)
     assert rc == 0
-    assert out.splitlines() == ["pr-title: OK: PR title is valid.", "spec-required: OK: spec rule satisfied"]
+    assert out.splitlines() == ["pr-title: OK: PR title is valid.", "spec-required: OK: spec rule satisfied",
+                                "docs: OK: docs rule satisfied"]
 
 
 def test_ac_126_13_handed_values_win_over_the_open_pull_request(tmp_path):  # AC-126.13
     repo, _, _ = make_repo(tmp_path, ["scripts/x.py"])
     pr = {"title": "Bad title", "body": "", "labels": [], "baseRefName": "main", "state": "OPEN"}
     rc, out = local(repo, tmp_path, pr, handed={"PR_TITLE": "fix(x): handed", "PR_BODY": "no issue", "PR_LABELS": ""})
-    assert rc == 0 and out.splitlines() == ["pr-title: OK: PR title is valid.", "spec-required: OK: spec rule satisfied"]
+    assert rc == 0 and out.splitlines() == ["pr-title: OK: PR title is valid.", "spec-required: OK: spec rule satisfied",
+                                            "docs: OK: docs rule satisfied"]
 
 
 def test_ac_126_13_devbox_run_ci_has_a_step_for_the_pull_request_checks():  # AC-126.13

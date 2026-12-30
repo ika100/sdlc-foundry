@@ -145,7 +145,7 @@ def test_the_meta_success_script_tells_a_meta_run_by_its_name(action):
     assert name and cms.named_meta({"display_title": name}) == (action in META), name
 
 
-LABEL_JOBS = {"spec-required", "pr-title", "ci-success"}
+LABEL_JOBS = {"spec-required", "pr-title", "docs-required", "ci-success"}
 
 
 @pytest.mark.parametrize("action", META)

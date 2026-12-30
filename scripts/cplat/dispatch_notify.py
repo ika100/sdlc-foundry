@@ -20,9 +20,10 @@ import dispatch_state as ds
 import needs
 import notify
 import notify_config
+from core import PlatformError
 
-KINDS = ("approve", "answer", "escalation", "triage", "budget", "stuck", "hold")
-SYSTEM_KINDS = ("budget", "stuck", "hold")          # the kinds left to the dispatcher when the repo belongs to a system
+KINDS = ("approve", "answer", "escalation", "triage", "budget", "stuck", "hold", "idle", "slow", "reminder")
+SYSTEM_KINDS = ("budget", "stuck", "hold", "idle", "slow", "reminder")        # the kinds left to the dispatcher when the repo belongs to a system
 APP_FILE = ".platform-app.yml"
 NEEDS_DECISION = "needs-decision"
 
@@ -58,18 +59,24 @@ def _stuck_open(slug: str, item: dict, issues: list[dict] | None, holds: dict) -
     return ds.unit_key(unit) in holds or (obj.get("spec") or "") in holds
 
 
-def write_needs(slug: str, items: list[dict], issues: list[dict] | None = None) -> list[dict]:
+WATCHDOG_KINDS = ("idle", "slow")
+
+
+def write_needs(slug: str, items: list[dict], issues: list[dict] | None = None, *,
+                watchdog: list[dict] | None = None) -> list[dict]:
     """Write the repo's `needs.json` (`{"items": [...]}`) and return the items.
 
     `items` are what the cycle found now: today's `budget` item (when the limit is reached) and new `stuck` items. The `stuck`
     items already in the file stay while they are open (`issues` is the snapshot's open issues; None = unknown, keep them); a
-    `budget` item of an earlier day, or one the cycle no longer reports, is resolved and dropped."""
-    given = {i["id"]: i for i in items}
+    `budget` item of an earlier day, or one the cycle no longer reports, is resolved and dropped. `watchdog` are the open `idle`
+    and `slow` items: None keeps those already in the file, a list replaces them."""
+    given = {i["id"]: i for i in [*items, *(watchdog or [])]}
     old = ds.read_json(ds.needs_path(slug)) or {}
     holds = ds.load(slug)["steering"].get("holds") or {}
     kept = [i for i in old.get("items") or []
-            if isinstance(i, dict) and i.get("kind") == "stuck" and i.get("id") not in given
-            and _stuck_open(slug, i, issues, holds)]
+            if isinstance(i, dict) and i.get("id") not in given
+            and ((i.get("kind") == "stuck" and _stuck_open(slug, i, issues, holds))
+                 or (watchdog is None and i.get("kind") in WATCHDOG_KINDS))]
     out = sorted([*kept, *given.values()], key=lambda i: i.get("since") or "")
     if out or old:
         ds.write_json(ds.needs_path(slug), {"items": out})
@@ -95,11 +102,24 @@ def notify_path(slug: str) -> Path:
     return notify.state_path(f"dispatch-{ds.slug_dir(slug)}")
 
 
-def notify_pass(repo: Path, slug: str, doc: dict | None = None) -> None:
-    """Instant notifications for the new items of `doc` (the inbox; read when None), quiet hours kept, and the daily digest."""
+def notify_pass(repo: Path, slug: str, doc: dict | None = None, *, policy=None) -> None:
+    """Instant notifications for the new items of `doc` (the inbox; read when None), the reminders of open escalation and stuck
+    needs, quiet hours kept (idle, slow and reminder are delayed, the rest held), and the daily digest."""
+    import dispatch_policy
+    import dispatch_watchdog
     cfg = notify_config.load()
     doc = doc if doc is not None else inbox(repo)
-    notify.process(cfg, {"needs": doc}, notify_path(slug), kinds=notify_kinds(repo), digest=functools.partial(digest, slug))
+    if policy is None:
+        try:
+            policy = dispatch_policy.load(Path(repo))
+        except PlatformError:
+            policy = None
+    kinds = notify_kinds(repo)
+    path = notify_path(slug)
+    due = dispatch_watchdog.reminders(slug, doc, kinds, dispatch_watchdog.settings(policy), cfg, notify.load_state(path) or {}, ds.now())
+    full = {**doc, "items": [*(doc.get("items") or []), *due]}
+    notify.process(cfg, {"needs": full}, path, kinds=kinds, digest=functools.partial(digest, slug),
+                   defer=("idle", "slow", "reminder"))
 
 
 def notify_hold(repo: Path, slug: str, key: str) -> dict:
@@ -143,7 +163,9 @@ def _sections(st: dict, last: dt.datetime | None, seen: dict) -> tuple[dict[str,
     queue = [f"{q.get('item')} ({q.get('kind')}, {q.get('mode')})" for q in cycle.get("queue") or []]
     booked = sum(max(0, total - int(seen.get(day) or 0)) for day, total in _totals(st.get("ledger") or {}).items())
     tokens = max(booked, sum(int(h.get("tokens") or 0) for h in history))      # the history covers units the ledger lost (pruned)
-    return {"Delivered": delivered, "Escalated": escalated, "Held": held, "Queue": queue}, tokens
+    import dispatch_watchdog
+    watchdog = dispatch_watchdog.digest_lines(st, last, ds.now())          # digest_text adds the "- "
+    return {"Delivered": delivered, "Escalated": escalated, "Held": held, "Queue": queue, "Watchdog": watchdog}, tokens
 
 
 def digest_text(slug: str, last: dt.datetime | None, seen: dict | None = None) -> tuple[str | None, dict[str, int]]:

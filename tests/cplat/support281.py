@@ -13,21 +13,21 @@ def ids(coordinator=None, **subagents):
 def base_bench(workflow, model_ids=None, tokens=1_000_000, version="1.0.0", ended="2026-11-07T10:00:00Z"):
     """A `done` benchmark record of the release REF (no `plugins` entry, like spec 151's `baseline`)."""
     return {"kind": "benchmark", "outcome": "done", "platform_version": version, "run_id": f"base-{workflow}-{tokens}",
-            "started_at": ended, "ended_at": ended, "usage": {"totals": {"input_tokens": tokens}},
+            "started_at": ended, "ended_at": ended, "usage": {"totals": {"input": tokens}},
             "benchmark": {"workflow": workflow, **({"model_ids": model_ids} if model_ids else {})}}
 
 
 def real_run(model_ids, ended="2026-12-01T10:00:00Z", run_id="real-1", version="1.0.1", kind="ship"):
     """A real (not benchmark) run record whose usage carries model IDs."""
     return {"kind": kind, "outcome": "done", "platform_version": version, "run_id": run_id, "started_at": ended,
-            "ended_at": ended, "usage": {"totals": {"input_tokens": 10}, "model_ids": model_ids}}
+            "ended_at": ended, "usage": {"totals": {"input": 10}, "model_ids": model_ids}}
 
 
 def new_bench(workflow, commit, model_ids, outcome="done", tokens=1_200_000, version="1.0.1", dirty=False,
               ended="2026-12-02T10:00:00Z"):
     """A benchmark record of this checkout's plugins tree (`commit`) that ran on `model_ids`."""
     return {"kind": "benchmark", "outcome": outcome, "platform_version": version, "run_id": f"new-{workflow}-{commit[:4]}",
-            "started_at": ended, "ended_at": ended, "usage": {"totals": {"input_tokens": tokens}, "model_ids": model_ids},
+            "started_at": ended, "ended_at": ended, "usage": {"totals": {"input": tokens}, "model_ids": model_ids},
             "benchmark": {"workflow": workflow, "plugins": {"commit": commit, "dirty": dirty}, "model_ids": model_ids}}
 
 

@@ -1,6 +1,6 @@
 ---
 name: security
-description: Runs dependency CVE scans (pip-audit), secrets detection (detect-secrets), and container image scanning (trivy). Documents findings in docs/security/. Does not fix application code.
+description: "Scans a repo of any shape: dependency CVEs (the shape's audit tool), secrets (detect-secrets) and the container image (trivy). Documents findings in docs/security/. Does not fix application code."
 tools: Read, Write, Glob, Grep, Bash
 model: sonnet
 ---

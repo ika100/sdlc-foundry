@@ -84,7 +84,8 @@ def test_plan_without_a_file_prints_the_marked_defaults_and_the_unset_budget_wit
                                                     "tokens_per_day": None, "per_unit": {}, "plan": None}, "sources": ["issues"],
                              "ready": {"labels": [], "exclude_labels": []}, "priority": ["label:p0", "label:bug", "label:p1", "spec-order", "oldest"],
                              "gates": {"approve_specs": "human", "merge": "green-ci"}, "serialize": ["merge"],
-                             "guard": {"loop_calls": 10, "loop_minutes": 5}}
+                             "guard": {"loop_calls": 10, "loop_minutes": 5},
+                             "watchdog": {"remind_after": "2h", "idle_after": "30m", "slow_factor": 2}}
     assert "slots" in pol["defaulted"] and pol["unset"] == ["budget.usd_per_day"]  # replaced by AC-210.2
     hint = pol["usage_hint"]
     today = world.now.date()

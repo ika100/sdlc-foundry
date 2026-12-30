@@ -63,7 +63,13 @@ def test_status_shows_the_units_the_queue_the_limit_and_the_unknown_usage(home):
     _unit(home, "issue-3", status="done")
     ds.update(SLUG, lambda st: st.update(counted={"issue-1.1": 1500}, unknown={"issue-2.1": "2026-11-10", "old.1": "2026-11-01"},
                                          last_cycle={"at": "2026-11-10T11:59:00", "queue": [{"item": "#4", "kind": "fix", "mode": "single"}],
-                                                     "held": [{"item": "#5", "reason": "blocked", "detail": "#1 is open"}]}))
+                                                     "held": [{"item": "#5", "reason": "blocked", "detail": "#1 is open"}],
+                                                     "waiting": [
+                                                         {"item": "#4", "key": "issue-4", "kind": "fix", "title": "Crash", "mode": "single",
+                                                          "waits_for": {"group": "slots", "reason": "no-free-slot", "text": "no free slot"}},
+                                                         {"item": "#5", "key": "issue-5", "kind": "fix", "title": "Retry", "mode": "single",
+                                                          "waits_for": {"group": "other-work", "reason": "blocked",
+                                                                        "text": "blocked (#1 is open)"}}]}))
     ds.pause(SLUG)
     doc = dv.status_doc(home, SLUG, _policy(home, slots=3, budget={"tokens_per_day": 20_000_000}))
     assert doc["paused"] == "pause" and doc["slots"]["total"] == 3 and doc["loop"] == {"running": False, "pid": None}
@@ -71,8 +77,8 @@ def test_status_shows_the_units_the_queue_the_limit_and_the_unknown_usage(home):
                                                                                     ("issue-2.1", "paused", None)]
     assert doc["tokens"]["unknown"] == ["issue-2.1"] and doc["tokens"]["limit"] == 20_000_000
     text = dv.render_status(doc)
-    for needle in ("not running", "[pause]", "issue-1.1", "since 09:05", "tokens 1,500", "#4  fix  single", "#5  blocked (#1 is open)",
-                   "of 20,000,000", "usage unknown: issue-2.1"):
+    for needle in ("not running", "[pause]", "#1  ", "09:05", "1,500", "queue (2):", "1. #4  fix  Crash  waits for: no free slot",
+                   "2. #5  fix  Retry  waits for: blocked (#1 is open)", "of 20,000,000", "usage unknown: issue-2.1"):
         assert needle in text, (needle, text)
 
 
@@ -206,5 +212,5 @@ def test_status_shows_building_and_landing_apart(home):
     _unit(home, "issue-2", slot=2, status="landing")
     _unit(home, "issue-3", slot=3, status="landing")
     doc = dv.status_doc(home, SLUG, _policy(home, slots=3, budget=dict(tokens_per_day=20_000_000)))
-    assert dv.render_status(doc).splitlines()[1] == "slots: 1 of 3 building, 2 landing"
+    assert "slots: 1 of 3 building, 2 landing" in dv.render_status(doc).splitlines()
     assert dv.slots_doc(SLUG, _policy(home, slots=3))["free"] == 2

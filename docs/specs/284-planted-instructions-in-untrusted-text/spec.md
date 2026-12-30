@@ -1,7 +1,7 @@
 ---
 spec_id: 284-planted-instructions-in-untrusted-text
 title: Planted instructions in untrusted text are measured
-status: approved
+status: done
 priority: P1
 shape: platform
 docs: needed
@@ -60,3 +60,6 @@ As a platform maintainer, I want a seeded injection benchmark that the release g
 - 2026-12-27 priority P1 given by you
 - 2026-12-27 amended: open question on `--skip-eval` answered (override stays, release PR names case and canary); folded into AC-284.8
 - 2026-12-27 approved
+- 2026-12-28 building
+- 2026-12-29 done
+- 2026-12-29 correction C1 approved by the user: tests/cplat/test_176_prompt.py (sha256 b6d512049f5a7359effcb3e78d3c0f0227fff665a1c5b03bc9bc689cfe53663d)

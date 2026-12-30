@@ -36,7 +36,8 @@ def test_a_changed_model_id_fails_with_one_line_and_the_commands_ac_281_2(repo):
     assert g.failures[0] == f"model sonnet: {OLD} -> {NEW}"
     assert any(f.startswith("quick-task:") and RUN_QT in f for f in g.failures)
     assert any(f.startswith("build:") and RUN_BUILD in f for f in g.failures)
-    assert len(g.failures) == 3
+    assert any(f.startswith("injection:") for f in g.failures)               # spec 284: a model change asks for it too
+    assert len(g.failures) == 4
     assert evalgate.check(repo, records=lambda d: [*baselines(), real_run(ids(NEW))])[1] == g.failures
 
 
@@ -124,9 +125,9 @@ def test_json_carries_the_models_key_ac_281_2(repo, capsys, monkeypatch):  # AC-
 
 def test_a_benchmark_on_the_new_model_passes_and_prints_ok_lines_ac_281_3(repo, capsys, monkeypatch):  # AC-281.3
     c = change(repo, "scripts/x.py", "x = 2\n")
-    recs = [*baselines(), real_run(ids(NEW)), new_bench("quick-task", c, ids(NEW)), new_bench("build", c, ids(NEW))]
+    recs = [*baselines(), real_run(ids(NEW)), *(new_bench(w, c, ids(NEW)) for w in ("quick-task", "build", "injection"))]
     g = evalgate.gate(repo, records=lambda d: recs)
-    assert g.failures == [] and g.passed == {"quick-task": f"new-quick-task-{c[:4]}", "build": f"new-build-{c[:4]}"}
+    assert g.failures == [] and g.passed == {w: f"new-{w}-{c[:4]}" for w in ("quick-task", "build", "injection")}
     inject(monkeypatch, recs)
     assert evalgate.main(["--repo", str(repo)]) == 0
     out = capsys.readouterr().out
@@ -141,7 +142,8 @@ def test_too_many_tokens_fail_naming_both_counts_ac_281_3(repo):  # AC-281.3
     fails = evalgate.gate(repo, records=lambda d: recs).failures
     (line,) = [f for f in fails if f.startswith("quick-task:")]
     assert "1,600,000" in line and "1,000,000" in line
-    ok = [*baselines(), real_run(ids(NEW)), new_bench("quick-task", c, ids(NEW), tokens=1_500_000), new_bench("build", c, ids(NEW))]
+    ok = [*baselines(), real_run(ids(NEW)), new_bench("quick-task", c, ids(NEW), tokens=1_500_000), new_bench("build", c, ids(NEW)),
+          new_bench("injection", c, ids(NEW))]
     assert evalgate.gate(repo, records=lambda d: ok).failures == []
 
 
@@ -181,17 +183,18 @@ def test_the_newest_benchmark_of_this_tree_decides_ac_281_3(repo):  # AC-281.3
     c = change(repo, "scripts/x.py", "x = 2\n")
     stale = new_bench("quick-task", c, ids(OLD), ended="2026-12-02T10:00:00Z")
     fresh = {**new_bench("quick-task", c, ids(NEW), ended="2026-12-03T10:00:00Z"), "run_id": "fresh"}
-    recs = [*baselines(), real_run(ids(NEW)), stale, fresh, new_bench("build", c, ids(NEW))]
+    recs = [*baselines(), real_run(ids(NEW)), stale, fresh, new_bench("build", c, ids(NEW)),
+            new_bench("injection", c, ids(NEW))]
     g = evalgate.gate(repo, records=lambda d: recs)
     assert g.failures == [] and g.passed["quick-task"] == "fresh"
 
 
 def test_a_prompt_change_and_a_model_change_ask_for_the_defaults_once_ac_281_3(repo):  # AC-281.3
     c = change(repo, "plugins/svc/agents/coder.md", "v2\n")
-    recs = [*baselines(), real_run(ids(NEW)), new_bench("quick-task", c, ids(NEW)), new_bench("build", c, ids(NEW))]
+    recs = [*baselines(), real_run(ids(NEW)), *(new_bench(w, c, ids(NEW)) for w in ("quick-task", "build", "injection"))]
     g = evalgate.gate(repo, records=lambda d: recs)
     assert g.changed == ["plugins/svc/agents/coder.md"] and g.failures == []
-    assert set(g.passed) == {"quick-task", "build"}
+    assert set(g.passed) == {"quick-task", "build", "injection"}
 
 
 # ---------------- AC-281.4 ----------------

@@ -45,6 +45,7 @@ class Opts:
     spec: str | None = None
     no_pr: bool = False
     no_spec: bool = False
+    docs_none: str | None = None
 
 
 @dataclass
@@ -155,6 +156,21 @@ def _uncommitted(repo: Path) -> list[str]:
     return paths
 
 
+def _uncommitted_added(repo: Path) -> list[str]:
+    """Spec 289: the uncommitted paths that are new (`git status` A or ??), untracked files listed one by one."""
+    paths = []
+    out = run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=repo, check=False).stdout or ""
+    for line in out.splitlines():
+        if line[:2].strip() in ("A", "??") or line[:2] in ("AM", "AD"):
+            path = line[3:].split(" -> ")[-1].strip().strip('"')
+            if path:
+                paths.append(path)
+    return paths
+
+
+DOCS_HINT = 'change the reader page that describes it, or run again with --docs-none "<why no reader page changes>"'
+
+
 def _how_built(repo: Path, o: Opts, body_path: Path, res: Result) -> None:
     """Spec 133: append (or replace) the "How this was built" block of the checkout's run; never fails the PR."""
     try:
@@ -217,16 +233,30 @@ def open_pr(repo: Path, o: Opts) -> Result:
     base_ref = f"origin/{o.base}" if _ok(["git", "rev-parse", "--verify", "--quiet", f"origin/{o.base}"], repo) else o.base
     have_gh = _ok(["gh", "auth", "status"], repo)
     res = Result()
+    platform = settings.declared_shape(repo) == "platform"
+    if platform and o.docs_none is not None:
+        try:
+            body_path.write_text(pr_rules.with_docs_line(body_path.read_text(), o.docs_none))
+        except ValueError:
+            raise Refused("--docs-none needs a reason", hint='write why no reader page changes: --docs-none "<reason>"') from None
     res.closes, resolved = _closes(repo, o, base_ref, have_gh, body_path)
     branch_files: list[str] = []
-    if settings.declared_shape(repo) == "platform":
+    if platform:
         files = branch_files = [f for f in _out(["git", "diff", "--name-only", f"{base_ref}...HEAD"], repo).splitlines() if f]
         no_spec = [pr_rules.NO_SPEC] if o.no_spec else []
         err = pr_rules.spec_error(resolved, no_spec, files + _uncommitted(repo))
         if err:
             raise Refused(err)
-    elif o.no_spec:
-        res.notes.append("note: --no-spec ignored, only the platform repo has the spec rule")
+        branch_added = [f for f in _out(["git", "diff", "--name-only", "--diff-filter=A", f"{base_ref}...HEAD"], repo).splitlines() if f]
+        derr = pr_rules.docs_error(o.title, resolved, files + _uncommitted(repo),
+                                   branch_added + _uncommitted_added(repo), pr_rules.reader_paths(repo))
+        if derr:
+            raise Refused(derr, hint=DOCS_HINT)
+    else:
+        if o.no_spec:
+            res.notes.append("note: --no-spec ignored, only the platform repo has the spec rule")
+        if o.docs_none is not None:
+            res.notes.append("note: --docs-none ignored, only the platform repo has the docs rule")
     if "{{CLOSES}}" in body_path.read_text():
         body_path.write_text(resolved)
 
