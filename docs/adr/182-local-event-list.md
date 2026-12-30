@@ -1,4 +1,4 @@
-# ADR-179: Local event list
+# ADR-182: Local event list
 
 **Status:** Proposed (2026-12-29)
 

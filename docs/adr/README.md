@@ -175,4 +175,4 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [176](176-model-ids-gate-releases.md) | A model ID behind an alias is part of what a release ships: runs record the IDs from the transcripts and the eval gate compares them per family since the last tag |
 | [177](177-secret-taint-blocks-publishing.md) | A session that read secret material is tainted by session id and cannot publish outside the machine until a person clears it |
 | [178](178-one-accepted-list-for-every-scan.md) | Every dependency audit and image scan of a repo reads .trivyignore.yaml; a scanner without an ignore option gets a verdict script; the plain .trivyignore is retired |
-| [179](179-local-event-list.md) | Each machine keeps one append-only event list under its state directory; readers keep their own position and writers never fail the work they describe |
+| [182](182-local-event-list.md) | Each machine keeps one append-only event list under its state directory; readers keep their own position and writers never fail the work they describe |
