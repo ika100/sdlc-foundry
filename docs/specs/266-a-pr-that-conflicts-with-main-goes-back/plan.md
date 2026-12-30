@@ -43,6 +43,7 @@ tasks:
     covers: [AC-266.2, AC-266.10]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t7
     title: ADR-166 consequence, auto-merge guide, changelog fragment
     files: [docs/adr/166-land-conflict-goes-back-to-build.md, docs/auto-merge.md, docs/changelog.d/1662-land-replan-settles-unlisted-files.changed.md]
