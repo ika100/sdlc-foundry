@@ -49,6 +49,7 @@ tasks:
     covers: [AC-266.8, AC-266.9, AC-266.10]
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 The code of plan.v1.md is on `main` (land_replan.py, replan.py, land_merge.py, buildcmd.py, ship.py, units.py, dispatch_answer.py, the prompts). This plan changes only what the amendment needs. Contract: design.md, sections marked **(amended)**. The acceptance tests (`tests/cplat/test_266_*.py`, `support_266.py`) are the testers'. Among them, the AC-266.4 test of a path no task changed becomes the AC-266.10 assignment. No coder edits those files.
