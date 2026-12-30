@@ -101,6 +101,7 @@ tasks:
     covers: []
     parallel_safe: false
     depends_on: [t13]
+    done: true
 human_steps:
   - "Build spec 286 first: the build candidate uses its hidden tests and reference solution, and its reference check fails until 286 has merged."
   - "Create the private repo ika100-demo/todo-service (description: 'A small todo service') with one commit whose files are identical to ika100/todo-api@136a96f, no older history and no PRs; check the name and description have none of the words of AC-291.13."

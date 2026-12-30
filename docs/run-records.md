@@ -25,11 +25,12 @@ A record also holds a `usage` section ([ADR-035](adr/035-token-usage-from-sessio
   - `build` is two phases: `/component:plan 900`, then `/component:build 900`.
   - `cplat platform runs report --benchmarks` shows median tokens and cost per workflow and platform version.
   - `ship` merges and deploys to the sample's dev. So the command resets the sample repo to the pinned revision afterwards (force-push of its main branch).
-  - `--reset-first` repairs a sample left in a bad state by an earlier failed reset.
-  - Benchmark runs never count in the normal report.
-  - Each workflow reuses one clone, `~/.local/state/sdlc-foundry/runs/benchmark/<workflow>`, reset before every run. The reset leaves PRs, branches and tags that existed before alone.
-  - Claude Code ignores a repo's permission rules in an untrusted folder. Trust the clone once: `cd` there, run `claude`, accept the dialog. The benchmark refuses to start until you have.
+  - `--reset-first` repairs a sample an earlier failed reset left bad.
+  - They never count in the normal report.
+  - Each workflow reuses one clone, `~/.local/state/sdlc-foundry/runs/benchmark/<workflow>`, reset before every run; PRs, branches and tags that existed before stay.
+  - Claude Code ignores a repo's permission rules in an untrusted folder. Trust the clone once: `cd` there, run `claude`, accept the dialog; the benchmark refuses to start before.
   - A run counts as `done` only when it produced its result: a new open PR for `quick-task` and `build`, a new merged PR for `ship`. Otherwise it is `failed` and `result_check` says why.
+- **Comparison:** `runs compare` records reach no gate ([ADR-183](adr/183-comparison-runs-stay-out-of-gates.md)).
 
 ### Agent metrics
 
