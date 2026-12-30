@@ -90,6 +90,8 @@ def test_a_skipped_check_is_stated_the_same_way_ac_294_1(tmp_path, monkeypatch, 
     w.fault_result = {"spec": SID, "status": "skipped", "reason": "no changed source line to mutate"}
     rc, out, err = w.drive(capsys)
     assert rc == 0 and first(out).startswith("PASSED: "), out + err
+    (call,) = w.fault_calls
+    assert call["limit"] is None and "prior" in call and call["prior"] is None      # the skipped round went through the new path
     assert "fault check skipped: no changed source line" in out
     assert "fault check skipped: no changed source line" in verification(repo)
     assert_line_in_pr_summary_and_report(repo, "fault check skipped: no changed source line")

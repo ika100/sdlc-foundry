@@ -149,8 +149,13 @@ def test_without_a_changed_source_line_the_check_is_skipped_with_its_line_ac_294
     (repo / UNITS).write_text(BASE)                                  # the feature changes only a prompt
     (repo / "plugins/component/prompt.md").write_text("two\n")
     git(repo, "commit", "-qam", "prompt only")
-    Fake(monkeypatch, repo)
+    fake = Fake(monkeypatch, repo)
+    import faultcheck                                                # the one-session run lives in its own module (design.md)
+    seen = []
+    real = faultcheck.run
+    monkeypatch.setattr(faultcheck, "run", lambda *a, **kw: seen.append(1) or real(*a, **kw))
     r = one_session(repo)
+    assert len(seen) == 1 and fake.calls == []
     assert r["status"] == "skipped"
     assert line(r) == "fault check skipped: no changed source line"
 
