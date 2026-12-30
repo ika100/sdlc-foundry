@@ -53,6 +53,7 @@ tasks:
     covers: [AC-280.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t9
     title: Prove it on a real public run and recapture the gate samples
     files: [tests/cplat/fixtures/gates/manifest.yml, tests/cplat/fixtures/gates/main-run-list.json, tests/cplat/fixtures/gates/main-run-view.json, tests/cplat/fixtures/gates/main-run-view-in-progress.json, tests/cplat/fixtures/gates/main-run-artifacts.json, tests/cplat/fixtures/gates/image-scan-amd64.json, tests/cplat/fixtures/gates/tag-run-list.json, tests/cplat/fixtures/gates/tag-run-view.json, tests/cplat/fixtures/gates/image-scan-release.json, tests/cplat/fixtures/gates/commit.json, tests/cplat/fixtures/gates/pin-pr-list.json, tests/cplat/fixtures/gates/runstore-ship-record.json, tests/cplat/fixtures/gates/runstore-verify-record.json]
