@@ -314,7 +314,7 @@ def test_a_blocker_for_the_path_stops_naming_it_and_changes_nothing(world, capsy
     conflict_in_unowned(world)
     start_replan(world, capsys)
     head = git(world.repo, "rev-parse", "HEAD")
-    rc, out, err = build(world, capsys, "replan-abort", "--reason", "BLOCKER: extra.txt belongs to no task")
+    rc, out, err = build(world, capsys, "replan-abort", "--reason", "BLOCKER: no owner")
     assert rc == 0, out + err
     assert any(ln.startswith("STOPPED: ") and "extra.txt" in ln for ln in out.splitlines()), out
     st = state(world)
