@@ -7,6 +7,8 @@
 `Policy.values` is the full effective mapping (`budget.tokens_per_day` is None when unset), `Policy.file` the absolute path
 of the file or None, `Policy.defaulted` the dotted leaf keys that came from the defaults and `Policy.unset` the keys that
 have no default and were not given (`budget.tokens_per_day`).
+
+`ship_slots` (default 1, an integer 1..`slots`) caps the ship units that run at once (spec 270).
 """
 from __future__ import annotations
 
@@ -45,6 +47,7 @@ ROADMAP_NOTE = "docs/roadmap.md is not used: priority has no roadmap rule"
 
 DEFAULTS: dict = {
     "slots": 1,
+    "ship_slots": 1,
     "budget": {"mode": "cost", "usd_per_day": None, "usd_per_month": None, "tokens_per_day": None,
                "per_unit": {}, "plan": None},
     "sources": ["issues"],
@@ -60,7 +63,7 @@ WATCHDOG_MIN = {"remind_after": (dt.timedelta(minutes=30), "30m, like 2h or 90m"
                 "idle_after": (dt.timedelta(minutes=10), "10m, like 30m or 1h")}
 SLOW_FACTOR_MIN = 1.5
 # The dotted keys that take a default (the leaves of DEFAULTS; `budget.per_unit` is one leaf, a mapping).
-DEFAULTED_KEYS = ("slots", "budget.mode", "budget.per_unit", "sources", "ready.labels", "ready.exclude_labels", "priority",
+DEFAULTED_KEYS = ("slots", "ship_slots", "budget.mode", "budget.per_unit", "sources", "ready.labels", "ready.exclude_labels", "priority",
                   "gates.approve_specs", "gates.merge", "serialize", "guard.loop_calls", "guard.loop_minutes",
                   "watchdog.remind_after", "watchdog.idle_after", "watchdog.slow_factor")
 
@@ -239,6 +242,8 @@ def _validate(data) -> dict:
     out = copy.deepcopy(DEFAULTS)
     if "slots" in top:
         out["slots"] = _int("slots", top["slots"], 1, 10)
+    if "ship_slots" in top:
+        out["ship_slots"] = _int("ship_slots", top["ship_slots"], 1, out["slots"])
     if "budget" in top:
         b = _mapping("budget", top["budget"] or {}, BUDGET_KEYS)
         mode = b.get("mode", "cost")
