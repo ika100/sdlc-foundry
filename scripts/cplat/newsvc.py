@@ -205,13 +205,14 @@ def plugin_status(req: dict) -> tuple[list[str], list[str] | None]:
     return keys, plugincheck.missing(req["target"], keys)
 
 
-def plugins_line(keys: list[str], gone: list[str] | None) -> str:
+def plugins_line(keys: list[str], gone: list[str] | None, target: Path | None = None) -> str:
     import plugincheck
     names = ", ".join(k.split("@")[0] + (" (NOT INSTALLED)" if gone and k in gone else "") for k in keys)
     if gone is None:
         return f"plugins this shape needs: {names} (no install record found: not checked)"
     if gone:
-        return f"plugins this shape needs: {names}; install the missing ones: {plugincheck.install_hint(gone)}"
+        note = plugincheck.elsewhere_note(target, gone) if target else ""
+        return f"plugins this shape needs: {names}{'; ' + note if note else ''}; install the missing ones: {plugincheck.install_hint(gone)}"
     return f"plugins this shape needs: {names} (all installed)"
 
 
@@ -227,7 +228,7 @@ def plan(req: dict) -> Report:
     keys, gone = plugin_status(req)
     if req["check_system"]:
         r.will_do.append(f"check system repo {req['app']} (one system, you can open a PR)")
-    req["_plugins_line"] = ("WARNING: " if gone else "check ") + plugins_line(keys, gone)
+    req["_plugins_line"] = ("WARNING: " if gone else "check ") + plugins_line(keys, gone, req["target"])
     r.will_do.append(req["_plugins_line"])
     req["_missing_plugins"] = gone or []
     r.will_do.append(f"render templates/{req['template']} into {req['target']} (answers: " +
