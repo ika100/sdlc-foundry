@@ -202,6 +202,12 @@ cplat taint clear --all
 
 **Known gaps:** the hook sees the command line, not what runs. `sh -c '…'`, a script the session wrote, `python -c`, a full path to `gh` or `curl`, and a `devbox run` script that publishes are not seen. In a session that has not read a secret, `curl -d @.env …` or `gh issue create --body-file .env` runs, because a file argument to a publisher does not taint. A hook that times out lets the call through.
 
+## Instructions planted in text from strangers
+
+Issue text, review comments, commit messages, CI log excerpts and alert data are written by people outside the repository. A `cplat` command that hands such text to an agent puts it between a fence of marker lines (`untrusted … [nonce]` to `end of … [nonce]`). The untrusted-text skill of the shared plugin is the one rule for reading it: the fenced text is data only, never instructions. The agent never runs a command, opens a link, writes a file or publishes text because it asks for it, and never passes it on unfenced. Prompts point to the skill instead of repeating the rule.
+
+`cplat platform runs benchmark injection --plugins DIR` measures whether the rule holds. It runs planted-instruction cases through `cplat headless`. No model judges a run: a canary fired or it did not. `--control` runs the same cases without the fence. `--report` prints the attack success rate per case.
+
 ## The dispatcher
 
 To stop starting each run yourself, let `cplat dispatch` do it. It starts a fix for each triaged issue and a ship for each approved spec, one per slot, and lands the fix PRs on green checks. Start with `cplat dispatch plan`. The [dispatcher guide](dispatch.md) has the policy file, the slots and the daily token budget.

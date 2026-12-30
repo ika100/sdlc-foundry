@@ -117,6 +117,48 @@ def test_a_missing_credential_is_refused_without_an_outcome(world, tmp_path, mon
     assert rc == 1 and "missing credential: GH_TOKEN" in capsys.readouterr().err and not out.exists()
 
 
+def _login(tmp_path, monkeypatch, with_token=True):
+    d = tmp_path / "ghcfg"
+    d.mkdir()
+    if with_token:
+        (d / "hosts.yml").write_text("github.com:\n    user: bot\n    oauth_token: secret-tok\n")
+    monkeypatch.setenv("GH_CONFIG_DIR", str(d))
+    return d
+
+
+def test_a_token_variable_and_a_folder_login_print_the_note_once(world, tmp_path, monkeypatch, capsys):
+    _login(tmp_path, monkeypatch)
+    rc, _ = run(tmp_path, monkeypatch, "done")
+    err = capsys.readouterr().err
+    note = "note: GH_TOKEN is set, so the gh login in GH_CONFIG_DIR is not used and the token cannot be renewed during the build"
+    assert rc == 0 and err.count(note) == 1 and "secret-tok" not in err
+
+
+def test_an_empty_folder_prints_no_note(world, tmp_path, monkeypatch, capsys):
+    _login(tmp_path, monkeypatch, with_token=False)
+    rc, _ = run(tmp_path, monkeypatch, "done")
+    assert rc == 0 and "note:" not in capsys.readouterr().err
+
+
+def test_a_folder_login_alone_passes_the_credential_step(world, tmp_path, monkeypatch, capsys):
+    _login(tmp_path, monkeypatch)
+    monkeypatch.delenv("GH_TOKEN")
+    rc, out = run(tmp_path, monkeypatch, "done")
+    assert rc == 0 and out.exists() and "missing credential" not in capsys.readouterr().err
+
+
+def test_a_relative_folder_reaches_the_headless_env_absolute(world, tmp_path, monkeypatch):
+    _login(tmp_path, monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GH_CONFIG_DIR", "ghcfg")
+    monkeypatch.delenv("GH_TOKEN")
+    seen = tmp_path / "seen.txt"
+    exe = tmp_path / "fake-headless"
+    exe.write_text(exe.read_text() + f"\nimport os\npathlib.Path({str(seen)!r}).write_text(os.environ['GH_CONFIG_DIR'])\n")
+    rc, _ = run(tmp_path, monkeypatch, "done")
+    assert rc == 0 and seen.read_text() == str((tmp_path / "ghcfg").resolve())
+
+
 def test_an_issue_text_that_does_not_match_its_hash_is_refused(world, tmp_path, monkeypatch, capsys):
     issue = {"number": 4, "title": "t", "body": "secret body", "sha256": "0" * 64}
     rc, out = run(tmp_path, monkeypatch, "done", kind="fix", spec=None, issue=issue, item="#4", unit="issue-4.1",

@@ -54,3 +54,7 @@ rules:
   text: never file an issue without the user's OK, because the platform repository is public; a `platform` escalation is the one issue the platform files itself (ADR-033).
   class: hard
   hard: issue-filing-needs-consent
+- id: R17
+  text: "Run one plain command per call from the worktree root, never with `cd`, `;`, `&&` or variables, because unattended runs refuse them."
+  class: experience
+  source: "#1821"

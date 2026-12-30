@@ -6,6 +6,7 @@ raised with `cplat dispatch hold`, the dispatcher is driven with `plan`, `status
 """
 import datetime as dt
 import json
+import re
 
 import pytest
 import yaml
@@ -81,7 +82,9 @@ def test_status_shows_the_held_item_with_the_reason_after_a_cycle(world):  # AC-
     doc = world.run("status", "--json").json()
     [row] = [h for h in doc["held"] if h["item"] == "#1"]
     assert row["reason"] == "hold" and row["detail"] == REASON
-    assert f"#1  held: {REASON}" in world.run("status").out
+    text = world.run("status").out
+    assert re.search(rf"^  #1  .+  held: {re.escape(REASON)}$", text, re.M), text
+    assert re.search(rf"^  #1  hold  since \d\d:\d\d  {re.escape(REASON)}  → cplat dispatch hold ", text, re.M), text
 
 
 def test_a_unit_already_running_when_the_hold_is_raised_is_not_stopped(world):  # AC-264.2

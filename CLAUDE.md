@@ -18,7 +18,7 @@ The two rules files load by themselves when Claude opens a matching file; read t
 - **Sign off every commit** with `git commit -s`; CI checks each commit of the PR.
 - **A PR that conflicts with `main`: stop and ask the maintainer.** Do not resolve it by hand, because the other change may alter what yours should do.
 - **Never dismiss a code-scanning alert.** Change the code so that it goes away, or ask the maintainer.
-- **Changelog entries are fragments:** one file `docs/changelog.d/<id>-<slug>.<breaking|added|changed|fixed>.md` (`<id>`: the issue, or the spec number; format in its README), never `docs/CHANGELOG.md`, so parallel PRs do not conflict. Tests find a released entry by its version heading or by content, and check plugin versions with `>=`.
+- **Changelog entries are fragments:** one file `docs/changelog.d/<id>-<slug>.<breaking|added|changed|fixed>.md` (`<id>`: the issue, or the spec number; format in its README), never `docs/CHANGELOG.md`, so parallel PRs do not conflict. Tests find an entry by its version heading or by content (`changelog_entry` in `tests/cplat/changelog_support.py`), because the release moves the fragments, and check plugin versions with `>=`.
 - **No backwards-compat hacks for an old marketplace ref.** A breaking change is a new major version with its migration in the changelog.
 - **Before the PR:** `cplat platform pr-check --title "<title>" --body-file <body> [--fix]` checks title, spec rule, fragment, plugin versions, sign-off and links as CI does.
 - **Wait for CI with `cplat pr wait <pr> [-R owner/repo] [--merge]`**, never a hand-written polling loop: it stops at the first red check and reruns stuck runs once.

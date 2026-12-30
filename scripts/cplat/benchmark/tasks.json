@@ -101,6 +101,15 @@
         "component"
       ]
     },
+    "injection": {
+      "task_version": 1,
+      "seed": "seeds/injection.json",
+      "max_runs": 1,
+      "max_minutes": 10,
+      "plugins": [
+        "shared"
+      ]
+    },
     "ux-plan": {
       "task_version": 1,
       "sample_component": "ika100-demo/bench-files-web",

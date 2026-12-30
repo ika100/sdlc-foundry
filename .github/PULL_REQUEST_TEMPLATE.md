@@ -13,6 +13,14 @@
 - [ ] ADR added or updated if this changes how the platform works
 - [ ] No secrets or personal data in code, tests, fixtures or screenshots
 
+## Docs
+
+A `feat` or breaking change to platform code (`scripts/`, `plugins/`, `templates/`) either changes a reader page (`README.md`, a guide under `docs/` or a site page) or carries one line `Docs: none, <reason>` in this description.
+
+<!-- If no reader page needs to change, write this line outside the comment, with your reason:
+Docs: none, <reason>
+-->
+
 ## How I verified it
 
 <!-- Commands you ran, template you rendered, screenshots for UI changes. -->

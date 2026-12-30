@@ -38,6 +38,7 @@ class Window:
     resets_at: str | None = None
     stale: bool = False
     estimated: bool = False
+    floor: float | None = None       # the last value (0 after the reset) while `used` is None; never in the doc
 
 
 @dataclass
@@ -53,6 +54,7 @@ class Pace:
     week_pace: float | None = None
     origin: str | None = None
     first_reading: bool = False
+    new_reading: bool = False
 
 
 def fmt_pct(x: float) -> str:
@@ -110,7 +112,7 @@ def _window(name: str, raw, now: float, tape) -> tuple[Window, float | None, flo
     history = [p for p in map(_point, raw.get("history") or []) if p]
     tpp = _tokens_per_point(history, now, tape)
     used = None if tpp is None else base + _tape_sum(tape, since, now) / tpp
-    return Window(used, _iso(resets), stale=True, estimated=True), resets, last["at"]
+    return Window(used, _iso(resets), stale=True, estimated=True, floor=base if used is None else None), resets, last["at"]
 
 
 def _plan(policy: dp.Policy) -> dict:
@@ -130,15 +132,15 @@ def _hold(policy: dp.Policy, now: float, five: Window, seven: Window, week_pace:
     if limit is not None and float(limit["until"]) > now:
         until = fmt_when(dt.datetime.fromtimestamp(float(limit["until"])), dt.datetime.fromtimestamp(now))
         return "usage limit", f"usage limit until {until}"
-    if five.used is None or seven.used is None:
-        return "plan usage unknown", UNKNOWN_TEXT
+    f_val = five.used if five.used is not None else five.floor
+    s_val = seven.used if seven.used is not None else seven.floor
     stop = round(plan["window_stop"] * 100, 9)
-    if five.used >= stop:
-        return "plan window", f"plan-window {fmt_pct(five.used)} % ≥ {fmt_pct(stop)} %"
-    if seven.used >= round(plan["weekly_target"] * 100, 9):
+    if f_val is not None and f_val >= stop:
+        return "plan window", f"plan-window {fmt_pct(f_val)} % ≥ {fmt_pct(stop)} %"
+    if s_val is not None and s_val >= round(plan["weekly_target"] * 100, 9):
         return "weekly target reached", "weekly target reached"
-    if week_pace is not None and seven.used > week_pace:
-        return "ahead of weekly pace", f"ahead of weekly pace ({fmt_pct(seven.used)} % used, pace {fmt_pct(week_pace)} %)"
+    if s_val is not None and week_pace is not None and s_val > week_pace:
+        return "ahead of weekly pace", f"ahead of weekly pace ({fmt_pct(s_val)} % used, pace {fmt_pct(week_pace)} %)"
     return None
 
 
@@ -166,10 +168,12 @@ def pace(policy: dp.Policy, now: dt.datetime, readings: dict | None = None, tape
     first = not (hold is not None and hold[0] == "usage limit") and (five_read is None or seven_read is None)
     if first:
         hold = None
+    floors = five.floor is not None or seven.floor is not None
+    new = floors and not first and hold is None
     reads = [r for r in (five_read, seven_read) if r is not None]
     if hold is not None and hold[0] == "usage limit":
         source = "limit"
-    elif hold is not None and hold[0] == "plan usage unknown":
+    elif floors:
         source = "unknown"
     else:
         source = "estimate" if five.estimated or seven.estimated else "reading"
@@ -177,9 +181,9 @@ def pace(policy: dp.Policy, now: dt.datetime, readings: dict | None = None, tape
         source = "unknown"
     return Pace(
         source=source, read_at=_iso(min(reads)) if reads else None, five_hour=five, seven_day=seven,
-        filler=not first and hold is None and seven_resets is not None and seven_resets - at <= FILLER_SECONDS,
-        hold=hold, max_running=1 if first else None,                # behind the pace: up to `slots` (#1609)
-        origin=_origin(readings) if source in ("reading", "estimate") else None, first_reading=first,
+        filler=not first and not new and hold is None and seven_resets is not None and seven_resets - at <= FILLER_SECONDS,
+        hold=hold, max_running=1 if first or new else None,         # behind the pace: up to `slots` (#1609)
+        origin=_origin(readings) if source in ("reading", "estimate") else None, first_reading=first, new_reading=new,
         limit_until=_iso(float(limit["until"])) if limit is not None and float(limit["until"]) > at else None,
         week_pace=week_pace)
 
@@ -197,4 +201,4 @@ def doc(p: Pace, policy: dp.Policy) -> dict:
                       "pace": None if p.week_pace is None else round(p.week_pace, 1),
                       "target": round(plan["weekly_target"] * 100, 9)},
         "filler": p.filler, "hold": p.hold[1] if p.hold else None, "max_running": p.max_running, "limit_until": p.limit_until,
-        "origin": p.origin, "first_reading": p.first_reading}
+        "origin": p.origin, "first_reading": p.first_reading, "new_reading": p.new_reading}

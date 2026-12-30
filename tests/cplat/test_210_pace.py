@@ -192,17 +192,6 @@ def test_no_reading_at_all_lets_one_unit_run_and_raises_no_need_ac_262_8(world):
     assert not [i for i in world.needs("--json").json()["items"] if i["kind"] == "budget"]
 
 
-def test_a_stale_reading_without_a_calibration_holds_starts_ac_210_7(world):  # AC-210.7
-    _mode_plan(world)
-    at = world.now - 3 * H
-    put_readings(world, five=window(reading(at, 20, world.now + 2 * H)), seven=window(reading(at, 20, world.now + 3 * D)))
-    tape(world, (world.now - 2 * H, 10_000_000))
-    r = world.run("start", "--once")
-    assert r.rc == 0 and f"no starts: {UNKNOWN_TEXT}" in r.out, r
-    _nothing_started(world)
-    assert world.plan()["plan"]["source"] == "unknown"
-
-
 def test_two_readings_without_booked_tokens_between_them_are_no_calibration_ac_210_7(world):  # AC-210.7
     _mode_plan(world)
     a, b = world.now - 3 * H, world.now - 2 * H
