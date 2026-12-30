@@ -37,12 +37,14 @@ tasks:
     covers: [AC-276.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t6
     title: /platform:update keeps the repo's own devbox.lock
     files: [scripts/cplat/update.py, tests/cplat/test_update_devbox_lock.py]
     covers: [AC-276.8]
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 # Plan — 276 Every template still installs, checked every day
