@@ -46,7 +46,9 @@ A frozen test or a criterion of another spec that must change no longer stops th
 
 The person approves every recorded item once, before the merge: `cplat component ship land` prints `waiting for the person:` and the unit ends escalated with one question per item (`C<n>`). Answer with `cplat dispatch answer <item> --question C<n> --answer approve` (or `reject: <reason>`), or run `cplat spec corrections approve <spec> C<n>` or `cplat spec corrections reject <spec> C<n> --reason '<why>'`. A rejected item's file goes back to its frozen content and its task is built once more with your reason. An unattended session cannot approve.
 
-A frozen test may have its criterion ids only retagged one to one (`AC-a` to `AC-b`). `cplat spec test-diff --defer` applies that when an approved spec on the default branch records the pair (a strike line or a `(replaces AC-a)` marker) or your recorded answer settles it. Merged, dropped or added ids stay refused. The frozen-test stops of one spec show as one need in `cplat needs`, with a question per file; answer each with `cplat dispatch answer <item> --question <file> --answer <text>`.
+A frozen test may have its criterion ids only retagged one to one (`AC-a` to `AC-b`).
+
+`cplat spec test-diff --defer` applies that when an approved spec on the default branch records the pair (a strike line or a `(replaces AC-a)` marker). It also applies it when your recorded answer settles it. Merged, dropped or added ids stay refused. The frozen-test stops of one spec show as one need in `cplat needs`, with a question per file; answer each with `cplat dispatch answer <item> --question <file> --answer <text>`.
 
 ### Build in one session (try it)
 
@@ -248,7 +250,7 @@ A session that read secret material cannot publish anything from this machine un
 - Reading a secret file with Read or Grep, or in Bash with `cat`, `head`, `tail`, `less`, `grep`, `source` or `<`. The files are `.env` and `.env.*` (not `.example`, `.sample`, `.template`), `*.pem`, `*.key`, private keys such as `id_rsa` (not `*.pub`), and credential files such as `~/.aws/credentials`, `~/.kube/config` and `~/.netrc`.
 - Commands that print secrets: `kubectl get secret -o yaml|json|…`, `gh auth token`, `gh auth status --show-token`, `printenv`, `env` and `set` without a command, `export -p`, `cplat instance secret set`.
 
-**What is refused while tainted:** `git push`, `gh` writes (only `view`, `list`, `checks`, `diff`, `status`, `watch` and `download` run), `curl` and `wget` to a host other than localhost or with a body, `ssh`, `scp`, `rsync`, package publishing, WebFetch, WebSearch, every MCP tool and every `cplat` verb that pushes or files. Local reads, tests and edits keep working. The message is:
+**What is refused while tainted:** `git push`, `gh` writes (only `view`, `list`, `checks`, `diff`, `status`, `watch` and `download` run), and `curl` and `wget` to a host other than localhost or with a body. So are `ssh`, `scp`, `rsync`, package publishing, WebFetch, WebSearch, every MCP tool and every `cplat` verb that pushes or files. Local reads, tests and edits keep working. The message is:
 
 ```
 refused: this session read secret material (<pattern>, <time>); publishing outside this machine is blocked. A person clears it with: cplat taint clear <session-id>
