@@ -344,7 +344,8 @@ def world(tmp_path, monkeypatch):
     monkeypatch.chdir(ROOT)
     sleeps: list[float] = []
     # Patched before runpy imports the script, so `time.sleep(...)` and `from time import sleep` both reach the fake.
-    monkeypatch.setattr("time.sleep", lambda s: sleeps.append(s))
+    # Stdlib internals (subprocess timeout waits) sleep for milliseconds; only the script's retry waits count.
+    monkeypatch.setattr("time.sleep", lambda s: sleeps.append(s) if s >= 1 else None)
 
     class World:
         pass
