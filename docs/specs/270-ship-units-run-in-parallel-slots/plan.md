@@ -10,6 +10,7 @@ tasks:
     covers: [AC-270.1, AC-270.2]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: dispatch_slots — ShipSlots, plan files, overlap, live claims, pace cap, cost reservation
     files: [scripts/cplat/dispatch_slots.py, scripts/cplat/dispatch_pace.py, scripts/cplat/dispatch_gate.py, tests/cplat/test_dispatch_slots_unit.py]
