@@ -99,3 +99,4 @@ None.
 - 2026-12-29 amended: AC-266.2 has its built wording again, and the one addition its check accepts is stated in AC-266.10 only, so the tests of the built criterion stay as they are, by the person's decision
 - 2026-12-29 approved
 - 2026-12-30 done
+- 2026-12-30 correction C1 approved by the user: tests/cplat/test_266_land_back_to_build.py (sha256 0ade0c8d1a74e2402da8b6a0fd8c03b5d65db7eda266ac284ffaf7d4aab8afcb)
