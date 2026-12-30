@@ -12,6 +12,7 @@ import datetime as dt
 import re
 from pathlib import Path
 
+import events
 import sysrelease
 import sysrelease_waiter
 import waits
@@ -126,6 +127,19 @@ def _report(st: dict, comps: dict, dead: bool, log: str) -> tuple[int, list[str]
     return 1, out
 
 
+def _write_events(gitops: Path, st: dict, comps: dict, dead: bool) -> None:
+    """Spec 282: one `release-finished` per component, once per release (`st["events_written"]`)."""
+    if st.get("events_written"):
+        return
+    _, stopped, _ = _table(st, comps, dead)
+    failed = {s[0] for s in stopped}
+    for e in st.get("components") or []:
+        events.emit("release-finished", repo=e.get("repo"), ref="v" + str(e.get("version")).lstrip("v"),
+                    outcome="failed" if e["name"] in failed else "done")
+    st["events_written"] = True
+    sysrelease.save_state(gitops, st)
+
+
 def main_wait(gitops: Path, timeout: float, interval: float) -> int:
     gitops = Path(gitops)
     st = sysrelease.load_state(gitops)
@@ -158,10 +172,12 @@ def main_wait(gitops: Path, timeout: float, interval: float) -> int:
             end = prog.get("end")
             if end and end.get("kind") == "done":
                 code, out = _report(st, comps, False, log)
+                _write_events(gitops, st, comps, False)
                 print("\n".join(out))
                 return code
             if not sysrelease.alive(drv.get("pid")):
                 code, out = _report(st, comps, True, log)
+                _write_events(gitops, st, comps, True)
                 print("\n".join(out))
                 return code
             if waits.now() >= deadline:
