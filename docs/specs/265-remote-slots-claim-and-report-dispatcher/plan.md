@@ -17,6 +17,7 @@ tasks:
     covers: [AC-265.14, AC-265.15, AC-265.16]
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 # Plan — 265 Remote slots claim and report dispatcher units (amendment: a renewable GitHub login, #1777)
