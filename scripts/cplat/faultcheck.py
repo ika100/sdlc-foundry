@@ -133,13 +133,14 @@ def run(root: Path, spec: specmod.Spec, shape: str | None, base: str, budget: fl
     queue, carried = faultcarry.plan(faults, prior, changed, setup_changed)
     reaching: dict[str, list[str]] = {}
     earlier = {f.get("key") for f in (prior or {}).get("faults", []) if f.get("result") == "survivor"}
-    longest = 0.0                            # the slowest fault so far: a fault that cannot finish in what is left is not started
+    longest = 0.0                            # the slowest finished fault so far: one that cannot finish in what is left is not started
     for fault in queue:
         began = mutation.clock()
         if deadline - began < max(mutation.MIN_RUN, longest):
             break
         verdict = _try(root, shape, sites[fault["key"]], reaching, hang, deadline)
-        longest = max(longest, mutation.clock() - began)
+        if verdict is not None and verdict != ("caught", None):   # a hang says nothing of how long a fault takes
+            longest = max(longest, mutation.clock() - began)
         if verdict is None:
             break                            # cut off by the time limit, not hung: this fault is not tried
         fault["result"], fault["by"] = verdict

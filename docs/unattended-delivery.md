@@ -46,12 +46,13 @@ A frozen test or a criterion of another spec that must change no longer stops th
 
 The person approves every recorded item once, before the merge: `cplat component ship land` prints `waiting for the person:` and the unit ends escalated with one question per item (`C<n>`). Answer with `cplat dispatch answer <item> --question C<n> --answer approve` (or `reject: <reason>`), or run `cplat spec corrections approve <spec> C<n>` or `cplat spec corrections reject <spec> C<n> --reason '<why>'`. A rejected item's file goes back to its frozen content and its task is built once more with your reason. An unattended session cannot approve.
 
-A frozen test may have its criterion ids only retagged one to one (`AC-a` to `AC-b`). `cplat spec test-diff --defer` applies that when an approved spec on the default branch records the pair. A strike line or a `(replaces AC-a)` marker records it. Merged, dropped or added ids stay refused. A Changelog answer counts only from the default branch or a commit `cplat dispatch answer` wrote.
+A frozen test may have its criterion ids only retagged one to one (`AC-a` to `AC-b`). `cplat spec test-diff --defer` applies that when an approved spec on the default branch records the pair. A strike line or a `(replaces AC-a)` marker records it. It also applies it when your recorded answer settles it. Merged, dropped or added ids stay refused. A Changelog answer counts only from the default branch or a commit `cplat dispatch answer` wrote. The frozen-test stops of one spec show as one need in `cplat needs`, with a question per file. Answer each with `cplat dispatch answer <item> --question <file> --answer <text>`.
+
 ### Build in one session (try it)
 
 For a small single-repo change you can let one session build it instead of the plan, tester, coder and reviewer chain. It is an option; today's path stays the default and nothing adds the flag for you ([ADR-181](adr/181-one-session-build-trades-locked-tests-for-fault-check-and-independent-review.md)).
 
-**When to use it.** [Measured](FOUNDRY-VS-PLAIN.md#one-session-instead-of-many-agents): same hidden-test result for less than half the cost, but weaker tests on a hard task. Keep today's path for migrations and security.
+**When to use it.** [Measured](FOUNDRY-VS-PLAIN.md#one-session-instead-of-many-agents): same hidden-test result for less than half the cost, but weaker tests on a hard task. Keep today's path for data migrations and security.
 
 ```
 /component:build <n> --one-session
@@ -73,13 +74,15 @@ The session writes code, tests and docs and commits with `git commit -s`. Then i
 - It has more than 12 active criteria.
 - `plan.md` exists, or acceptance tests are already committed.
 
-**Limits.** At most 3 rounds: a red check or a refused review adds one, and with 3 used the build stops. A session that ends with criteria not done stops with `not finished in one session`; split the spec.
+The next line names today's path.
+
+**Limits.** At most 3 rounds: a red check or a refused review adds one, and with 3 used the build stops (`after 3 rounds: <n> open findings`). A session that ends with criteria not done stops with `not finished in one session`; split the spec or build it on today's path.
 
 **Fault check.** No maximum: each round tries every possible fault or stops at 30 minutes. The line reads `fault check: <n> of <m> faults tried, <c> caught` (`incomplete` when time ran out), plus `(<k> from an earlier round)`. Later rounds try earlier survivors first and take over a catch only while its source file, catching test and test setup are unchanged. Every survivor goes to the reviewer; a doubtful one is a `gap`.
 
-**Review.** The reviewer sees the spec, the diff, the check results, the faults the tests missed and every changed, removed or skipped test and loosened check. Tests that change or loosen something need a criterion that asks for it.
+**Review.** The reviewer sees the spec, the diff, the check results, the faults the tests missed and every changed, removed or skipped test and loosened check. It does not see what the builder said. Tests that change or loosen something need a criterion that asks for it.
 
-**A person merges.** The run stops at the open PR: `ready: <pr> passed CI and the review; a person merges it`. `ship start --merge` on this path exits 2 with `one-session ship never merges: a person merges the PR`. A red CI counts as a round. The run record carries `build_path` ([Run records](run-records.md#run-records)).
+**A person merges.** The run stops at the open PR: `ready: <pr> passed CI and the review; a person merges it`. `ship start --merge` on this path exits 2 with `one-session ship never merges: a person merges the PR`. A red CI counts as a round; a conflict with `main` stops for the person. The run record carries `build_path` ([Run records](run-records.md#run-records)).
 
 ### Dependency patches
 
@@ -112,15 +115,15 @@ Each session is `claude -p <prompt> --permission-mode acceptEdits`:
 - the repo's committed allowlist (`.claude/settings.json`) governs every other tool;
 - everything else is refused instead of prompting.
 
-Until 4.5.0 this was `dontAsk`, which also refused every file edit, because no allowlist grants `Edit` or `Write`. The commands `git push origin main` and `gh pr create` are `ask` rules there, so they are refused. The tool `cplat component ship` does the narrow pushes and the PR itself.
+The commands `git push origin main` and `gh pr create` are `ask` rules there, so they are refused. The tool `cplat component ship` does the narrow pushes and the PR itself.
 
 Logs are in `~/.cache/sdlc-foundry/headless/<repo>/`. The file `summary.log` has one line per run, and a desktop notification says how it ended: exit 0 shipped, 1 needs you, 3 inside the quiet window with `--no-wait`.
 
-The coordinator session runs on Sonnet unless you choose otherwise ([ADR-036](adr/036-coordinator-model-default-and-settings.md)); `cplat headless` always passes `--model`. Precedence: the `--model` flag, then `coordinator_model` in the repo's `.platform-settings.yml`, then in `~/.config/sdlc-foundry/settings.yml`, then `sonnet`. The value is `sonnet`, `opus` or `haiku`, a full model ID that starts with `claude-`, or a map with a `default` and one entry per workflow (`build: opus`). Any other name is refused before anything starts, with a message naming the three aliases and the `claude-<…>` form.
+The coordinator session runs on Sonnet unless you choose otherwise ([ADR-036](adr/036-coordinator-model-default-and-settings.md)). Precedence: the `--model` flag, then `coordinator_model` in the repo's `.platform-settings.yml`, then in `~/.config/sdlc-foundry/settings.yml`, then `sonnet`. The value is `sonnet`, `opus` or `haiku`, a full model ID that starts with `claude-`, or a map with a `default` and one entry per workflow (`build: opus`).
 
-To roll back after a model change, pin the coordinator with a full ID such as `claude-sonnet-4-5`. Subagents follow their alias, which Claude Code resolves; pin them with the alias settings `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL` and `ANTHROPIC_DEFAULT_HAIKU_MODEL`. The architect, reviewer and product-manager agents have their own model and keep it.
+To roll back after a model change, pin the coordinator with a full ID such as `claude-sonnet-4-5`. Subagents follow their alias, which Claude Code resolves; pin them with the alias settings `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL` and `ANTHROPIC_DEFAULT_HAIKU_MODEL`.
 
-The option `--plugin-dir PATH` (repeatable) loads a plugin from a folder. The command `cplat platform runs benchmark <workflow> --plugins <worktree>/plugins` measures a change with the worktree's plugins before it is released. The record names the plugins (`dir`, `commit`, `dirty`) and the coordinator model.
+The option `--plugin-dir PATH` (repeatable) loads a plugin from a folder. The command `cplat platform runs benchmark <workflow> --plugins <worktree>/plugins` measures a change with the worktree's plugins before it is released.
 
 Open the repo interactively once before the first headless run: Claude Code ignores a project's allowlist in a workspace it has not trusted yet ([Troubleshooting → Unattended runs](troubleshooting.md#unattended-runs)). How a run splits into unit sessions and what it checks first is in [How a run lands](run-gates.md#unit-sessions-and-the-run-allowlist).
 

@@ -81,6 +81,23 @@ def test_a_cut_off_at_the_time_limit_is_not_tried(repo, monkeypatch):  # AC-294.
     assert (repo / UNITS).read_text() == suite.good
 
 
+def test_after_a_hung_fault_the_remaining_time_is_still_used(repo, monkeypatch):  # AC-294.1
+    suite = Suite(monkeypatch, repo, stage1=True, stage2=True, run_secs=1)
+    plain = suite.run
+
+    def run(root, files, timeout):
+        if (root / UNITS).read_text() != suite.good and not suite.mutated():
+            suite.calls.append({"files": list(files), "timeout": timeout, "mutated": True})
+            suite.now += timeout                           # the first fault hangs for the whole hang limit
+            return None
+        return plain(root, files, timeout)
+
+    monkeypatch.setattr(mutation, "run_suite", run)
+    r = go(repo, budget=200)                               # 10 s baseline + 120 s hang leave 70 s: less than the hang limit
+    assert (r["selected"], r["tried"], r["caught"]) == (3, 3, 1)
+    assert [f["result"] for f in r["faults"]].count("untried") == 0
+
+
 def test_a_200_second_baseline_gives_a_400_second_hang_limit(repo, monkeypatch):  # AC-294.2
     suite = Suite(monkeypatch, repo, base_secs=200, run_secs=300)
     r = go(repo)
