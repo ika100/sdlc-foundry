@@ -94,6 +94,7 @@ tasks:
     covers: [AC-291.1, AC-291.2, AC-291.7, AC-291.8, AC-291.11, AC-291.12, AC-291.13]
     parallel_safe: false
     depends_on: [t1, t3, t5, t7, t10, t11, t12]
+    done: true
   - id: t14
     title: Docs and changelog fragment
     files: [scripts/cplat/benchmark/README.md, docs/run-records.md, docs/FOUNDRY-VS-PLAIN.md, docs/changelog.d/291-setup-comparison.added.md]

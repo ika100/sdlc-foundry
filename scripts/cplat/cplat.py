@@ -46,7 +46,7 @@ and run it for real. Everything that can be code is code (and has tests in tests
   cplat platform rules check|rebaseline [--only PATH …] [--json] [--reason WHY] every prompt rule classified, reasoned and marked (spec 168)
   cplat platform change-quality [--since vX.Y.Z] [--json]   fix causes, blast radius, change-failure rate (spec 223)
   cplat platform app token|git-credential|setup ...   the owner's GitHub App mints CI and dispatcher tokens (spec 242)
-  cplat platform runs init|flush|report|begin|phase|end|agent|gate|usage|benchmark ...   private run records, agent metrics, usage and cost
+  cplat platform runs init|flush|report|begin|phase|end|agent|gate|usage|benchmark|compare ...   private run records, agent metrics, usage and cost
   cplat system set --env ENV [--promote RULE] [--policy POLICY] [--host HOST] [--observability lgtm|none|off] [--notify TARGET|off]   one environment's promote rule, policy, host, observability or alert notify target
   cplat runs [--json] [--since DAYS] [--repo OWNER/NAME] [--spec ID]   the run list (active and recent runs)
   cplat needs [--json] [--repo-dir DIR] [--system NAME]   what waits for your decision
