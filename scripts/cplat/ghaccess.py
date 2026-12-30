@@ -118,7 +118,7 @@ def _is_session_pair(key: str, value: str) -> bool:
 def strip_env(env: dict[str, str]) -> dict[str, str]:
     """`env` without a session's limit (a unit started from a limited session gets its own)."""
     out = {k: v for k, v in env.items() if k != "CPLAT_GH_ACCESS" and not k.startswith("CPLAT_APP_") and k != "CPLAT_REAL_GH"}
-    if out.get("GIT_TERMINAL_PROMPT") == "0":
+    if "CPLAT_GH_ACCESS" in env and out.get("GIT_TERMINAL_PROMPT") == "0":   # only the session's own value
         del out["GIT_TERMINAL_PROMPT"]
     shim = shim_dir(env)
     if "PATH" in out:
