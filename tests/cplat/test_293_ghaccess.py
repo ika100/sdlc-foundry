@@ -526,6 +526,7 @@ def test_pr_open_pushes_a_platform_update_branch_with_the_full_login_and_the_pr_
     asked = []
     monkeypatch.setattr(ghaccess, "update_push_step", lambda repo, base, branch, slug: asked.append(branch) or "push the platform update branch X of Y")
     (tmp_path / ".git").mkdir()
+    # interface: the PR body template cplat fills in
     (tmp_path / ".git" / "PR_BODY.md").write_text("## Related issues\n\n{{CLOSES}}\n")
     fake = t.Fake(tmp_path)
     logins = {}
