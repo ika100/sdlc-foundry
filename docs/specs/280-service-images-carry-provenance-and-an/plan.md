@@ -52,6 +52,7 @@ tasks:
     covers: [AC-280.1, AC-280.2, AC-280.3, AC-280.4, AC-280.5, AC-280.6, AC-280.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t8
     title: Verifying a service image (SECURITY.md), ADR-019, auto-merge and template guide, changelog
     files: [SECURITY.md, docs/adr/019-supply-chain-hardening.md, docs/auto-merge.md, docs/templates.md, docs/changelog.d/280-service-images-carry-provenance.added.md]
