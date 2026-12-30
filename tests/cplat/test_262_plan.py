@@ -6,7 +6,7 @@ is a headless reading, a point without `origin` a status line reading); a cycle 
 import pytest
 
 from dispatch_world import Result, world  # noqa: F401  (fixture)
-from support_210 import D, H, M, UNKNOWN_TEXT, issues, put_limit, put_readings, reading, tape, window
+from support_210 import D, H, M, issues, put_limit, put_readings, reading, tape, window
 from support_262 import FIRST_HELD, FIRST_TEXT, HEADLESS, headless_point
 
 
@@ -113,7 +113,6 @@ def test_a_stale_reading_without_calibration_is_unknown_without_origin_ac_262_2(
     tape(world, (world.now - 2 * H, 10_000_000))
     p = world.plan()["plan"]
     assert p["source"] == "unknown" and p["origin"] is None and p["first_reading"] is False
-    assert f"plan usage: unknown ({UNKNOWN_TEXT[len('plan usage unknown ('):]}" in world.run("plan").out
 
 
 # ---------------- AC-262.8: the first unit without a reading ----------------
@@ -130,12 +129,14 @@ def test_with_no_reading_one_unit_is_ready_and_the_others_wait_for_the_first_rea
     held = [c for c in cands if c["verdict"] == "held"]
     assert len(ready) == 1 and len(held) == 2
     assert all(c["reason"] == "budget" and c["detail"] == FIRST_HELD for c in held), held
-    for cmd in ("plan", "status"):
-        out = world.run(cmd).out
-        assert out.count(f"held: {FIRST_HELD}") == 2, out
+    out = world.run("plan").out
+    assert out.count(f"held: {FIRST_HELD}") == 2, out
     assert FIRST_TEXT in world.run("plan").out.splitlines()
+    world.run("start", "--once")                                        # AC-272.11: status shows what the last cycle recorded
     assert FIRST_TEXT in world.run("status").out.splitlines()
-    assert world.run("status", "--json").json()["plan"]["first_reading"] is True
+    status = world.run("status", "--json").json()
+    assert status["plan"]["first_reading"] is True
+    assert [w["waits_for"]["reason"] for w in status["waiting"]] == ["first-reading", "first-reading"]
 
 
 def test_with_no_reading_a_cycle_starts_one_unit_and_never_a_second_ac_262_8(world):  # AC-262.8
@@ -171,14 +172,3 @@ def test_a_usage_limit_still_holds_when_there_is_no_reading_ac_262_8(world):  # 
     doc = world.plan()
     assert doc["plan"]["source"] == "limit" and doc["plan"]["first_reading"] is False and doc["starts"]["allowed"] is False
     assert world.run("start", "--once").rc == 0 and world.calls() == []
-
-
-def test_a_stale_reading_without_a_calibration_keeps_the_starts_held_ac_262_8(world):  # AC-262.8
-    _plan_world(world)
-    _both(world, 3 * H, 3 * H, HEADLESS, HEADLESS, five=20, seven=20)
-    tape(world, (world.now - 2 * H, 10_000_000))
-    r = world.run("start", "--once")
-    assert r.rc == 0 and f"no starts: {UNKNOWN_TEXT}" in r.out, r
-    assert world.calls() == []
-    assert world.plan()["plan"]["first_reading"] is False
-

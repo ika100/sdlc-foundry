@@ -17,6 +17,7 @@ import core
 import escalation_noise
 import escalation_rules
 import feedback
+import frozen_need
 import runs_chains
 import runs_usage_report
 
@@ -417,6 +418,8 @@ def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buf
     out["pr_wait_outcome"] = aggregate_pr_wait_outcome(kept)   # AC-238.8 appends the key last
     out["deferred_test_approvals"] = aggregate_deferred(kept, followups)
     out["spec_corrections"] = aggregate_corrections(kept, followups)   # AC-269.10 appends the key after the deferred approvals
+    folded = frozen_need.fold([[r] for r in sorted(kept, key=lambda r: str(r.get("ended_at") or ""))])   # AC-275.7 follows the spec corrections
+    out["frozen_test_decisions"] = {k: folded[k] for k in ("decisions", "specs", "repeats_folded")}
     validation = aggregate_validation(kept)
     if validation["rules"]:   # spec 103: only when a run recorded a validation section
         out["validation"] = validation
@@ -621,6 +624,9 @@ def render_text(agg: dict) -> str:
         lines.append("deferred share of frozen-test changes: " + ("none" if d["deferred_share"] is None else f"{100 * d['deferred_share']:.1f} %"))
     if "spec_corrections" in agg:
         lines.append(corrections_line(agg["spec_corrections"]))
+    if "frozen_test_decisions" in agg:
+        f = agg["frozen_test_decisions"]
+        lines.append(f"frozen-test decisions: {f['decisions']} over {f['specs']} specs (repeats folded: {f['repeats_folded']})")
     validation = agg.get("validation") or {}
     if validation.get("rules"):
         lines.append("Validation checks per rule: " + "; ".join(

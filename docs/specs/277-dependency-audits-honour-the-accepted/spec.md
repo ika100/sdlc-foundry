@@ -1,7 +1,7 @@
 ---
 spec_id: 277-dependency-audits-honour-the-accepted
 title: Dependency audits honour the accepted list in every template
-status: approved
+status: done
 priority: P1
 shape: platform
 tracks: [1697]
@@ -77,3 +77,5 @@ So an owner can accept a finding for the image scan and still be blocked by the 
 - 2026-12-26 created
 - 2026-12-26 priority P1 proposed at the triage
 - 2026-12-26 approved
+- 2026-12-29 building
+- 2026-12-29 done

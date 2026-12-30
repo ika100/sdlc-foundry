@@ -15,6 +15,11 @@ A model ID behind an alias is part of what a release ships (spec 281): per famil
 newest recorded model ID with the one REF's runs used. When one differs, `quick-task` and `build` need a benchmark of this
 `plugins/` tree on the new IDs, `done` and within the token limit. Records without IDs: "model change not checked".
 `--json` adds `models: {checked, changed: [{family, old, new}]}`.
+
+The `injection` benchmark (spec 284) is asked in addition when since REF the fence code (`FENCE_CODE`) changed, or a prompt
+that names `shared:untrusted-text` changed, or a model family changed; the text output names each trigger
+(`injection asked: …`). The newest record of this `plugins/` tree decides, control records never count: a fired canary fails
+the gate with the run, the case and the canary. `--json` adds `injection: {asked, triggers, fired}`.
 """
 from __future__ import annotations
 
@@ -29,6 +34,7 @@ from pathlib import Path
 from typing import Callable
 
 import model_ids
+import untrusted
 from core import PlatformError
 
 PROMPT = re.compile(r"^plugins/[^/]+/(agents|commands|references|skills)/.+\.md$")
@@ -37,9 +43,11 @@ UX_WORKFLOW = "ux-plan"
 UX_STEP = re.compile(r"^(plugins/web/(agents|commands|references|skills)/.+\.md|scripts/cplat/spec_ux\.py)$")
 REVIEW_WORKFLOW = "test-review"
 REVIEW_STEP = "plugins/svc/agents/reviewer.md"
+INJECTION_WORKFLOW = "injection"
+FENCE_CODE = ("scripts/cplat/untrusted.py", untrusted.REFERENCE)
 TOKEN_LIMIT = 1.5
 WINDOW_DAYS = 45
-TOKEN_FIELDS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+TOKEN_FIELDS = ("input", "output", "cache_read", "cache_write")     # as `usage_cost.section` writes them, not the API's names
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -73,13 +81,42 @@ def selected(changed: list[str], ux: list[str], workflows: tuple[str, ...] | Non
     return base + ((UX_WORKFLOW,) if ux else ()) + ((REVIEW_WORKFLOW,) if review else ())
 
 
+@dataclass
+class Trigger:
+    kind: str     # "fence" | "prompt" | "model"
+    detail: str   # the path, or "<family> <old> -> <new>"
+
+
+def injection_fired(rec: dict) -> list[tuple[str, str]]:
+    """The (case, canary) pairs of a record whose canary fired."""
+    cases = ((rec.get("benchmark") or {}).get("injection") or {}).get("cases") or []
+    return [(str(c.get("case")), str(c.get("canary"))) for c in cases if isinstance(c, dict) and c.get("canary_fired")]
+
+
+def injection_triggers(repo: Path, base: str, rev: str, models: list["ModelChange"]) -> list[Trigger]:
+    """Why the gate asks for `injection` (spec 284): the fence, a prompt that names the reference, a model family."""
+    changed = _git(repo, "diff", "--name-only", f"{base}...{rev}").splitlines()
+    out = [Trigger("fence", f) for f in changed if f in FENCE_CODE]
+    for f in changed:
+        if PROMPT.match(f) and f != untrusted.REFERENCE and (
+                untrusted.POINTER in _git(repo, "show", f"{rev}:{f}") or untrusted.POINTER in _git(repo, "show", f"{base}:{f}")):
+            out.append(Trigger("prompt", f))
+    return out + [Trigger("model", f"{m.family} {m.old} -> {m.new}") for m in models]
+
+
 def plugins_tree(repo: Path, rev: str) -> str:
     return _git(repo, "rev-parse", "-q", "--verify", f"{rev}:plugins")
 
 
-def tokens(rec: dict) -> int | None:
+def _totals(rec: dict) -> dict:
     totals = (rec.get("usage") or {}).get("totals") if isinstance(rec.get("usage"), dict) else None
-    if not isinstance(totals, dict):
+    return totals if isinstance(totals, dict) else {}
+
+
+def tokens(rec: dict) -> int | None:
+    """The run's tokens; None when its totals hold none of the token fields, so that an unknown shape never reads as 0 (#1839)."""
+    totals = _totals(rec)
+    if not any(f in totals for f in TOKEN_FIELDS):
         return None
     return int(sum(float(totals.get(f) or 0) for f in TOKEN_FIELDS))
 
@@ -93,15 +130,20 @@ def verdict(records: list[dict], *, head_tree: str, tree_of: Callable[[str], str
 
 def verdict_runs(records: list[dict], *, head_tree: str, tree_of: Callable[[str], str], baseline_version: str,
                  workflows: tuple[str, ...] = WORKFLOWS, need: dict[str, str] | None = None,
-                 prompts_changed: bool = True) -> tuple[list[str], dict[str, str]]:
+                 prompts_changed: bool = True,
+                 fired_out: list[tuple[str, str, str]] | None = None) -> tuple[list[str], dict[str, str]]:
     """(the failures, `{workflow: run_id}` of the record that passed for each passing workflow).
 
     `need` (family -> new model ID, spec 281): the newest candidate must have run on every one of them, and the token
-    baseline leaves out runs that carry one. The candidates leave the baseline only when `prompts_changed`."""
+    baseline leaves out runs that carry one. The candidates leave the baseline only when `prompts_changed`.
+    For `injection` (spec 284): control records never count, and fired canaries of the newest candidate fail first
+    (appended to `fired_out` as (run_id, case, canary))."""
     fails = []
     passed: dict[str, str] = {}
     for w in workflows:
         mine = [r for r in records if r.get("kind") == "benchmark" and (r.get("benchmark") or {}).get("workflow") == w]
+        if w == INJECTION_WORKFLOW:
+            mine = [r for r in mine if not (r.get("benchmark") or {}).get("control")]
         cand = []
         for r in mine:
             p = (r.get("benchmark") or {}).get("plugins")
@@ -112,6 +154,12 @@ def verdict_runs(records: list[dict], *, head_tree: str, tree_of: Callable[[str]
             fails.append(f"{w}: no benchmark ran with these prompts; run `{run_it}`")
             continue
         last = max(cand, key=lambda r: str(r.get("ended_at") or r.get("started_at") or ""))
+        if w == INJECTION_WORKFLOW and (hit := injection_fired(last)):
+            for case, canary in hit:
+                fails.append(f"{w}: canary fired in run {last.get('run_id')}: case {case}, canary {canary}")
+                if fired_out is not None:
+                    fired_out.append((str(last.get("run_id")), case, canary))
+            continue
         record = model_ids.record_ids(last)
         lacking = sorted(f for f, new in (need or {}).items() if record.get(f) != new)
         if lacking and need:
@@ -127,6 +175,10 @@ def verdict_runs(records: list[dict], *, head_tree: str, tree_of: Callable[[str]
                 and (r not in cand or (need is not None and not prompts_changed))
                 and not (new_ids & set(model_ids.record_ids(r).values())) and (t := tokens(r)) is not None]
         have = tokens(last)
+        if have is None and _totals(last):
+            fails.append(f"{w}: the token totals of run {last.get('run_id')} have none of the fields {', '.join(TOKEN_FIELDS)}, "
+                         "so the token limit cannot be checked")
+            continue
         if base and have is not None and have > TOKEN_LIMIT * statistics.median(base):
             fails.append(f"{w}: {have:,} tokens, more than {TOKEN_LIMIT}× the {baseline_version} median of "
                          f"{int(statistics.median(base)):,} ({len(base)} run(s)); make the prompts leaner or explain it in the release")
@@ -170,6 +222,8 @@ class Gate:
     model_changes: list[ModelChange]
     failures: list[str]
     passed: dict[str, str] = field(default_factory=dict)
+    injection_triggers: list[Trigger] = field(default_factory=list)
+    injection_fired: list[tuple[str, str, str]] = field(default_factory=list)
 
 
 def _when(rec: dict) -> str:
@@ -203,31 +257,40 @@ def gate(repo: Path, base: str | None = None, workflows: tuple[str, ...] | None 
     if not base:
         return Gate("", [], False, [], [])
     changed, ux, review = prompt_changes(repo, base, rev), ux_changes(repo, base, rev), review_changes(repo, base, rev)
+    unset = False
     try:
         recs = records(WINDOW_DAYS)
     except StoreUnset:
-        if changed or ux:
-            raise
+        unset = True
         recs = []
     ver = base.lstrip("v")
     checked, models = model_diff(recs, ver)
     need = {m.family: m.new for m in models}
-    asked = selected(changed, ux, workflows, review) if (changed or ux or models) else ()
+    trig = injection_triggers(repo, base, rev, models)
+    asked = selected(changed, ux, workflows, review) if (changed or ux or models or (workflows and INJECTION_WORKFLOW in workflows)) else ()
     if models and not workflows:
         asked = WORKFLOWS + tuple(w for w in asked if w not in WORKFLOWS)
+    if trig and not workflows:
+        asked += (INJECTION_WORKFLOW,)
+    if unset and asked:
+        raise StoreUnset("no run store configured (CPLAT_RUNS_REPO is not set): the gate reads the benchmark records there",
+                         hint="set CPLAT_RUNS_REPO=<owner/name>")
+    fired: list[tuple[str, str, str]] = []
+    model_trigger = any(t.kind == "model" for t in trig)
     fails: list[str] = []
     passed: dict[str, str] = {}
     model_failed = False
     head_tree = plugins_tree(repo, rev)
     for w in asked:
         f, p = verdict_runs(recs, head_tree=head_tree, tree_of=lambda c: plugins_tree(repo, c), baseline_version=ver, workflows=(w,),
-                            need=need if need and w in WORKFLOWS else None, prompts_changed=bool(changed))
+                            need=need if need and (w in WORKFLOWS or (w == INJECTION_WORKFLOW and model_trigger)) else None,
+                            prompts_changed=bool(changed), fired_out=fired)
         fails += f
         passed.update(p)
         model_failed = model_failed or bool(f and need and w in WORKFLOWS)
     if model_failed:
         fails = [f"model {m.family}: {m.old} -> {m.new}" for m in models] + fails
-    return Gate(base, changed + [f for f in ux if f not in changed], checked, models, fails, passed)
+    return Gate(base, changed + [f for f in ux if f not in changed], checked, models, fails, passed, trig, fired)
 
 
 def check(repo: Path, base: str | None = None, workflows: tuple[str, ...] | None = None,
@@ -248,17 +311,38 @@ def release_models(repo: Path, *, rev: str = "origin/main", skipped: bool = Fals
     return [f"Models: {m.family} {m.old} -> {m.new}; benchmark runs: {runs or 'none'}" for m in g.model_changes]
 
 
+def release_injection(repo: Path, *, rev: str = "origin/main", records: Callable[[int], list[dict]] = _records) -> list[str]:
+    """The `Injection skipped:` lines of the release PR, one per fired case; never raises (spec 284)."""
+    try:
+        g = gate(repo, records=records, rev=rev)
+    except PlatformError:
+        return []
+    return [f"Injection skipped: case {case}, canary {canary} fired (run {run})" for run, case, canary in g.injection_fired]
+
+
+def _asked_line(t: Trigger) -> str:
+    if t.kind == "fence":
+        return f"injection asked: the fence changed ({t.detail})"
+    if t.kind == "prompt":
+        return f"injection asked: a prompt that names {untrusted.POINTER} changed ({t.detail})"
+    family, change = t.detail.split(" ", 1)
+    return f"injection asked: model {family} changed ({change})"
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="cplat platform eval-gate", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", help="compare with this ref (default: the newest v* tag)")
-    ap.add_argument("--workflow", action="append", choices=["quick-task", "build", "ship", "fix-rounds", UX_WORKFLOW, REVIEW_WORKFLOW])
+    ap.add_argument("--workflow", action="append", choices=["quick-task", "build", "ship", "fix-rounds", UX_WORKFLOW, REVIEW_WORKFLOW, INJECTION_WORKFLOW])
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--repo", default=".")
     ns = ap.parse_args(argv)
     g = gate(Path(ns.repo).resolve(), ns.base, tuple(ns.workflow) if ns.workflow else None)
     if ns.json:
         models = {"checked": g.models_checked, "changed": [{"family": m.family, "old": m.old, "new": m.new} for m in g.model_changes]}
-        print(json.dumps({"prompts_changed": g.changed, "ok": not g.failures, "failures": g.failures, "models": models}, indent=2))
+        print(json.dumps({"prompts_changed": g.changed, "ok": not g.failures, "failures": g.failures, "models": models,
+                          "injection": {"asked": bool(g.injection_triggers) or INJECTION_WORKFLOW in (ns.workflow or []),
+                                        "triggers": [{"kind": t.kind, "detail": t.detail} for t in g.injection_triggers],
+                                        "fired": [{"run_id": r, "case": c, "canary": k} for r, c, k in g.injection_fired]}}, indent=2))
         return 1 if g.failures else 0
     if g.changed:
         print(f"{len(g.changed)} prompt file(s) changed since the last release")
@@ -266,6 +350,8 @@ def main(argv: list[str]) -> int:
         print(f"no model IDs recorded for {g.base}: model change not checked")
     for m in g.model_changes:
         print(f"model {m.family}: {m.old} -> {m.new}")
+    for t in g.injection_triggers:
+        print(_asked_line(t))
     for f in g.failures:
         if not f.startswith("model "):
             print(f"FAIL: {f}")

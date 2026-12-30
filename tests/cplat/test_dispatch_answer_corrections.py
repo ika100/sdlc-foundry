@@ -25,9 +25,9 @@ def test_a_question_that_is_no_number_or_key_is_refused(text):
 
 
 def test_a_number_and_a_key_are_told_apart():
-    assert da._question_arg("2") == (2, None)
-    assert da._question_arg("C3") == (None, "C3")
-    assert da._question_arg(None) == (None, None)
+    assert da._question_arg("2") == (2, None, None)
+    assert da._question_arg("C3") == (None, "C3", None)
+    assert da._question_arg(None) == (None, None, None)
 
 
 def test_an_unkeyed_stop_keeps_the_number_path():

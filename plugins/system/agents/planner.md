@@ -49,7 +49,7 @@ gitops_app: <org>/<repo>
 status: draft
 repos:
   - id: <repo-name>
-    shape: <shape-id>             # service-python | library-python | web-nextjs | service-java | service-go
+    shape: <shape-id>             # service-python | library-python | web-nextjs | service-java | library-java | service-go | service-typescript | library-typescript | service-dotnet | library-dotnet
     summary: <one line, the title of the repo's spec>
     acs: [AC-<NNN>.1, AC-<NNN>.3]
     criteria:

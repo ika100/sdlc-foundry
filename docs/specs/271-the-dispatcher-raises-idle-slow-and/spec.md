@@ -1,7 +1,7 @@
 ---
 spec_id: 271-the-dispatcher-raises-idle-slow-and
 title: The dispatcher raises idle, slow and unanswered needs
-status: approved
+status: done
 priority: P1
 shape: platform
 ---
@@ -64,6 +64,7 @@ What stays.
 - **A3** Reminders go to GitHub as well for a `platform` repo, because desktop alone reached nobody overnight (other option: same channels as the first notice; affects AC-271.6) (decided by the person 2026-12-22).
 - **A4** Quiet hours delay reminders and `idle`/`slow` notices to the end of the quiet window, never drop them (affects AC-271.1, AC-271.2, AC-271.4).
 - **A5** The watchdog runs as part of each dispatcher cycle; no new process (affects all).
+- Decided by the user (2026-12-26, stop of spec-271.1): red-tests unit: the tester subagent had Bash denied (even ls), so no acceptance tests could be written or verified red; needs Bash allowed for the tester agent in this worktree Answer: "Start the red-tests unit again. The tester agent may use the Bash commands of the run's allowlist; if one is denied, use the exact allowed form (cplat quiet test-fast -- <files>, git status, ls) and write the tests with the Write tool. Stop again only when an allowed command is refused, and quote that command and the refusal."
 
 ## Notes for the architect
 
@@ -80,3 +81,8 @@ None.
 - 2026-12-22 created
 - 2026-12-22 priority P1 proposed: P1: normal bug or feature
 - 2026-12-22 approved
+- 2026-12-24 building
+- 2026-12-26 answer to the stop of spec-271.1 approved by the user: "Start the red-tests unit again. The tester agent may use the Bash commands of the run's allowlist; if one is denied, use the exact allowed form (cplat quiet test-fast -- <files>, git status, ls) and write the tests with the Write tool. Stop again only when an allowed command is refused, and quote that command and the refusal."
+- 2026-12-29 done
+- 2026-12-29 back to building: re-plan after a land conflict (spec 266)
+- 2026-12-29 done

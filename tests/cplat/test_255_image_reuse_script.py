@@ -341,8 +341,11 @@ def test_a_missing_tool_is_a_full_run_too_ac_255_3(tmp_path):  # AC-255.3
     summary.write_text("")
     env = {"PATH": f"{tmp_path / 'bin'}:/usr/bin:/bin", "FIX": str(fix), "GH_TOKEN": "t", "GITHUB_REPOSITORY": REPO, "GITHUB_SHA": SHA,
            "GITHUB_SERVER_URL": "https://github.example", "IMAGE": f"ghcr.io/{REPO}", "MATRIX": MATRIX, "ATTEST": "false",
-           "GITHUB_OUTPUT": str(out), "GITHUB_STEP_SUMMARY": str(summary)}
-    r = subprocess.run(["bash", str(SCRIPT), "decide"], env=env, capture_output=True, text=True, timeout=60)
+           "GITHUB_OUTPUT": str(out), "GITHUB_STEP_SUMMARY": str(summary),
+           # #1812: /usr/bin may hold a real `gh` (a CI runner does); with no HOME or XDG_STATE_HOME it keeps its state
+           # (`.local/state/gh/device-id`) below the working directory, which was the checkout
+           "HOME": str(tmp_path / "home"), "XDG_STATE_HOME": str(tmp_path / "state"), "GH_CONFIG_DIR": str(tmp_path / "gh-config")}
+    r = subprocess.run(["bash", str(SCRIPT), "decide"], env=env, cwd=tmp_path, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0 and "reuse=false" in out.read_text() and summary.read_text().startswith("full run: ")
 
 

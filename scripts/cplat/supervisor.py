@@ -204,7 +204,13 @@ def drive(repo: Path, command: str, specs: list[str], prompt: str, make_cmd: Cal
                 reason = waits.looped(repo, guard, state)
                 _summary(h, log, repo, spec, unit, k, f"escalated: {reason}")
                 return end(reason, h.EXIT_STOPPED)
-            said = h.last_message(log, start)
+            if refused := h.refused_result(repo, sid):      # spec 285: a publish was refused: a person decides
+                units.end_session(repo, kind, spec, unit, before, paused=True)
+                h.taint_escalate(repo, refused)
+                state["cause"] = "decision"
+                _summary(h, log, repo, spec, unit, k, f"escalated: {refused}")
+                return end(refused, h.EXIT_STOPPED)
+            said =h.last_message(log, start)
             hit = None if waited else usagelimit.detect(said, (ended - began).total_seconds(), ended)
             if hit is not None and not said and (units.feature_head(repo, spec) != before or units.detect(repo, kind, spec, unit)):
                 hit = None   # a short silent session that committed or reached its checkpoint is no limit: it made progress

@@ -30,6 +30,54 @@
             "statusMessage": "Checking the run's budget (spec 102)"
           }
         ]
+      },
+      {
+        "matcher": "Read|Grep|Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch|WebSearch|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec \"${CLAUDE_PLUGIN_ROOT}/bin/cplat\" taint hook",
+            "timeout": 10,
+            "statusMessage": "Checking for secret reads and publishing (spec 285)"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -n \"$CPLAT_UNIT\" ] || [ \"$CPLAT_HEADLESS\" = 1 ] || exit 0; exec \"${CLAUDE_PLUGIN_ROOT}/bin/cplat\" gitlock hook",
+            "timeout": 30,
+            "statusMessage": "Clearing a stale git index.lock (#1832)"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Read|Grep|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec \"${CLAUDE_PLUGIN_ROOT}/bin/cplat\" taint hook",
+            "timeout": 10,
+            "statusMessage": "Marking a secret read that ran (spec 285)"
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Read|Grep|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec \"${CLAUDE_PLUGIN_ROOT}/bin/cplat\" taint hook",
+            "timeout": 10,
+            "statusMessage": "Marking a secret read that ran (spec 285)"
+          }
+        ]
       }
     ],
     "Stop": [
