@@ -10,6 +10,7 @@ tasks:
     covers: [AC-294.1, AC-294.3]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: The one-session run of the fault check (two stages, hang limit, no maximum, the new line)
     files: [scripts/cplat/faultcheck.py, scripts/cplat/mutation.py, tests/cplat/test_faultcheck.py, tests/cplat/test_mutation_one_session.py]
@@ -22,6 +23,7 @@ tasks:
     covers: [AC-294.4]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: The driver passes the earlier round, stores the full fault record and drops the old constants
     files: [scripts/cplat/onesession_drive.py, scripts/cplat/onesession_state.py, tests/cplat/test_onesession_drive.py, tests/cplat/test_onesession_state.py]
@@ -34,6 +36,7 @@ tasks:
     covers: [AC-294.6]
     parallel_safe: true
     depends_on: []
+    done: true
 human_steps:
   - "AC-294.6: after the build is merged, repeat the three one-session runs of \"safe edits\" from 2026-12-30 once (same task, hidden tests, 120 planted faults per run, same rule for noticeable faults; a run broken by its setup is replaced, a second attempt only with the maintainer's OK). Record in docs/FOUNDRY-VS-PLAIN.md, next to the 2026-12-30 values and also when a limit is missed: hidden tests passed (limit 80 of 80 each), faults caught by the three runs together without faults that change nothing (limit 97 %), median cost (limit USD 5.37), share of possible faults the first fault check of each run tried (limit 80 %), missed faults a caller can notice and how many of them the reviewer called not observable, minutes, rounds and models; add the journey rows to docs/PERFORMANCE.md"
 ---
