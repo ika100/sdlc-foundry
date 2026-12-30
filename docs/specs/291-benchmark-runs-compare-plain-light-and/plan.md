@@ -52,6 +52,7 @@ tasks:
     covers: [AC-291.4, AC-291.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t8
     title: due-dates candidate (statement, hidden tests, reference solution)
     files: [scripts/cplat/benchmark/compare/due-dates/statement.md, scripts/cplat/benchmark/compare/due-dates/hidden/conftest.py, scripts/cplat/benchmark/compare/due-dates/hidden/test_due_dates.py, scripts/cplat/benchmark/compare/due-dates/reference.patch]
