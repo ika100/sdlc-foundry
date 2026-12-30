@@ -31,8 +31,38 @@ TOP_RED_CHECKS = 5
 MAX_UNCLASSIFIED = 20
 
 
-def parse(texts: list[str]) -> tuple[list[dict], list[dict], int]:
-    """Lines of the store files -> (records, follow-ups, malformed line count)."""
+COMPARISON = "comparison"
+
+
+def comparison_ids(records: list[dict], followups: list[dict]) -> set[str]:
+    """Run ids of comparison records and of every run started inside one (AC-291.10).
+
+    A run belongs to a comparison when its `parent` chain reaches a comparison record or the run id of a
+    `comparison-*` follow-up (the run wrote no record yet, or never will).
+    """
+    roots = {str(r.get("run_id")) for r in records if r.get("kind") == COMPARISON}
+    roots |= {str(f.get("run_id")) for f in followups if str(f.get("followup", "")).startswith("comparison-")}
+    children: dict[str, list[str]] = {}
+    for r in records:
+        parent = r.get("parent")
+        if parent:
+            children.setdefault(str(parent), []).append(str(r.get("run_id")))
+    found = set(roots)
+    todo = list(roots)
+    while todo:
+        for child in children.get(todo.pop(), ()):
+            if child not in found:
+                found.add(child)
+                todo.append(child)
+    return found
+
+
+def parse(texts: list[str], *, comparisons: bool = False) -> tuple[list[dict], list[dict], int]:
+    """Lines of the store files -> (records, follow-ups, malformed line count).
+
+    Comparison records, `comparison-*` follow-ups and everything started inside a comparison are dropped, so no
+    gate, baseline or report counts them (AC-291.10). `comparisons=True` keeps all, for the comparison's own reader.
+    """
     records: list[dict] = []
     followups: list[dict] = []
     malformed = 0
@@ -50,6 +80,11 @@ def parse(texts: list[str]) -> tuple[list[dict], list[dict], int]:
                 followups.append(obj)
             else:
                 records.append(obj)
+    if not comparisons:
+        dropped = comparison_ids(records, followups)
+        records = [r for r in records if str(r.get("run_id")) not in dropped]
+        followups = [f for f in followups
+                     if not str(f.get("followup", "")).startswith("comparison-") and str(f.get("run_id")) not in dropped]
     return records, followups, malformed
 
 

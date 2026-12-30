@@ -17,6 +17,7 @@ tasks:
     covers: [AC-291.10]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Neutral-name word check
     files: [scripts/cplat/compare_neutral.py, tests/cplat/test_compare_neutral_unit.py]
