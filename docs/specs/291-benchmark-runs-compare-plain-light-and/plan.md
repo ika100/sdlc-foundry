@@ -73,12 +73,14 @@ tasks:
     covers: [AC-291.1, AC-291.4, AC-291.6, AC-291.7]
     parallel_safe: true
     depends_on: [t4, t6]
+    done: true
   - id: t11
     title: Comparison records, open comparison, spent cost and qualification
     files: [scripts/cplat/compare_records.py, tests/cplat/test_compare_records_unit.py]
     covers: [AC-291.2, AC-291.6, AC-291.11, AC-291.12]
     parallel_safe: true
     depends_on: [t2, t4]
+    done: true
   - id: t12
     title: Comparison report and its JSON
     files: [scripts/cplat/compare_report.py, tests/cplat/test_compare_report_unit.py]
