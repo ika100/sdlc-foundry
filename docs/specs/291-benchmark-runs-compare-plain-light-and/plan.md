@@ -31,6 +31,7 @@ tasks:
     covers: [AC-291.3, AC-291.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t5
     title: Hidden-test grader and reference check for comparison tasks
     files: [scripts/cplat/compare_grade.py, tests/cplat/test_compare_grade_unit.py]
