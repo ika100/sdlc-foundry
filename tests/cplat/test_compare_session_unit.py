@@ -12,6 +12,7 @@ import pytest
 import compare_session as cs
 import compare_tasks
 import core
+import waiting
 
 SETTINGS = {"permissions": {"allow": ["Bash(devbox run *)", "Bash(git *)"]},
             "enabledPlugins": {"shared@sdlc-foundry": True, "svc@sdlc-foundry": True, "other@elsewhere": False}}
@@ -78,7 +79,7 @@ def git(monkeypatch, tmp_path):
     monkeypatch.setenv("FAKE_OUT", str(tmp_path / "out"))
     (tmp_path / "out").mkdir()
     exe = tmp_path / "claude"
-    exe.write_text(FAKE_CLAUDE.format(py=sys.executable))
+    exe.write_text(waiting.with_prelude(FAKE_CLAUDE.format(py=sys.executable)))
     exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("CPLAT_CLAUDE", str(exe))
     monkeypatch.setenv("CPLAT_BENCHMARK", "leak")
@@ -192,7 +193,7 @@ def test_a_light_claude_md_that_names_an_agent_is_cleaned_line_by_line(git):
 def test_a_plain_session_has_the_common_flags_and_a_path_without_cplat(git, tmp_path, monkeypatch):
     bin_dir = tmp_path / "bin-with-cplat"
     bin_dir.mkdir()
-    (bin_dir / "cplat").write_text("#!/bin/sh\n")
+    (bin_dir / "cplat").write_text(waiting.with_prelude("#!/bin/sh\n"))
     (bin_dir / "cplat").chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     plan = plan_of("plain", tmp_path)

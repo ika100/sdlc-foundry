@@ -8,7 +8,6 @@ import base64
 import io
 import socket
 import subprocess
-import sys
 import time
 import urllib.error
 import urllib.request
@@ -17,6 +16,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
+from sys import executable as PYTHON  # the interpreter running these tests, for the test server only
 from urllib.parse import urljoin
 
 import pytest
@@ -132,7 +132,7 @@ def serve(packages: Path, tmp_path: Path) -> Iterator[Callable[..., Server]]:
     def start(*options: str, roots: list[Path] | None = None) -> Server:
         port = _free_port()
         access = [] if "-P" in options else ["-P", ".", "-a", "."]
-        cmd = [sys.executable, "-m", "pypiserver", "run", "-i", "127.0.0.1", "-p", str(port), "--disable-fallback",
+        cmd = [PYTHON, "-m", "pypiserver", "run", "-i", "127.0.0.1", "-p", str(port), "--disable-fallback",
                "--server", "wsgiref", *access, *options, *(str(r) for r in roots or [packages])]
         log_path = tmp_path / f"server-{port}.log"
         with log_path.open("wb") as log:
