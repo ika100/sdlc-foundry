@@ -24,6 +24,7 @@ tasks:
     covers: [AC-280.1, AC-280.2, AC-280.3, AC-280.4, AC-280.5, AC-280.6, AC-280.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: service-java ci.yml attests the published image
     files: [templates/service-java/.github/workflows/ci.yml, templates/service-java/CLAUDE.md.jinja]
