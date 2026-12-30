@@ -39,6 +39,9 @@ ADR-026 decision 5, ADR-101, 121, 131, 149, 152, 154 and ADR-028 stay in force f
 
 - Two build paths exist until a later spec decides the default from a comparison of three tasks with three runs each;
   the run report shows both side by side.
+- A first comparison of two tasks with three runs each (2026-12-30, `docs/FOUNDRY-VS-PLAIN.md`) found the same hidden-test
+  result at less than half the cost, but fewer planted faults caught on the harder task (94 % against 98 %). So it
+  supports the option and not a new default.
 - A one-session build cannot merge or deploy without a person; lifting that belongs to the same later decision.
 - The fault check covers Python source only: a platform change to prompts or templates alone rests on the review and
   says `fault check skipped: no changed source line`.

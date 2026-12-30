@@ -2,7 +2,8 @@
 
 `collect(repo, base, rev)` lists every Python test of `base` that is removed, changed or skipped at `rev`, and every loosened
 check (lower coverage limit, excluded tests or paths, disabled or suppressed rules, type-check switches turned off). Tests
-only added are never listed. The items are `{"id": "C<n>", "kind", "file", "line", "detail"}`, ordered by file and line. Pure apart from git show and git diff.
+only added are never listed. The items are `{"id": "C<n>", "kind", "file", "line", "detail"}`, ordered by file and line.
+Pure apart from git show and git diff.
 """
 import ast
 import copy
