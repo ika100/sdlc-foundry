@@ -87,6 +87,7 @@ tasks:
     covers: [AC-291.8, AC-291.9]
     parallel_safe: true
     depends_on: [t11]
+    done: true
   - id: t13
     title: cplat platform runs compare command
     files: [scripts/cplat/runs_compare.py, scripts/cplat/runs.py, scripts/cplat/cplat.py, tests/cplat/test_runs_compare_unit.py]
