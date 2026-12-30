@@ -134,6 +134,7 @@ unchanged, and the new unit tests pass.
 Contract: design.md, `dispatch_slots`, Remote claims, Pace cap, Cost reservation.
 
 **Implementation notes:**
+- After the re-plan with main (2026-12-30): `live_claims` in dispatch_slots.py reads remote claims through `dispatch_claims.live` (status BUILDING), no longer `state["claims"]`; the unit tests of t2, t3 and t4 that write claims into the state follow. The setup `remote_claim()` of the AC-270.10 acceptance test changes only through a spec correction (approved in principle by the person, 2026-12-30).
 - `dispatch_slots.py` (new), with the API of the design. `build` takes the local holders from `units` (kind ship, status not in
   `dispatch_ready.ENDED`, in `started_at` order), then `live_claims(slug, now)`.
 - `plan_files` parses the front matter with `dispatch_backlog._split`. It drops tasks with `done: true` and tasks with `repo:`
@@ -171,6 +172,7 @@ Contract: design.md, `dispatch_slots`, Remote claims, Pace cap, Cost reservation
 Contract: design.md, Held reasons, Decisions.
 
 **Implementation notes:**
+- After the re-plan with main (2026-12-30): keep main's `starter`, `limit` and `e.wait` paths in `_schedule`: dispatch_claim.py calls it.
 - `dispatch_ready.py`:
   - `REASONS` gains `"overlaps"` after `"ship-busy"`;
   - add `hold_overlaps(v, detail)` and `ship_units(units) -> list[str]` (ids in start order);
@@ -214,6 +216,7 @@ pass. `tests/cplat/test_167_units.py`, `tests/cplat/test_dispatch_ready.py`, `te
 carry `slots.ship`, and remote claims are counted in `k`. Contract: design.md, `cplat dispatch status` and `plan`.
 
 **Implementation notes:**
+- After the re-plan with main (2026-12-30): main moved the status text to dispatch_status_text.py; test_dispatch_view_remote.py pins the exact `slots` keys.
 - `slots_doc` (plan) and `status_doc` add `"ship": dispatch_slots.build(repo, slug, policy, st, units, g, read_plans=False).doc()`.
   `units` is the list `_running` returns (the #1329 filter stays).
 - `render_status`: after `_slots_line`, append the line when `doc["slots"]["ship"]["configured"]`.
@@ -389,6 +392,7 @@ held `host busy (<detail>)`, nothing else starts in that pass, no agent call is 
 Contract: design.md, `host_load` (Cycle).
 
 **Implementation notes:**
+- After the re-plan with main (2026-12-30): `host busy` joins `QUEUED` in dispatch_waiting.py and gets a waits-for text, else the held item drops out of the queue view.
 - `_schedule`: a lazy `host` reading (`host_load.read(policy)` the first time it is needed). Place the check after the
   `sched.why_not is not None` step and before the premise/mode calls: when `host.busy()` is set and no candidate was held for it
   yet, `e.v = _held(v, "host busy", detail)`; then, and for every later candidate, `continue` (they stay ready and queue).
@@ -417,6 +421,7 @@ Contract: design.md, `host_load` (Cycle).
 object. Contract: design.md, `host_load` (Status).
 
 **Implementation notes:**
+- After the re-plan with main (2026-12-30): the `idle:` line stays directly after `slots:` (test_272_status_view.py), so `ship units:` and `host:` go below it; t12's own unit test pins the old place.
 - `status_doc`: `"host": host_load.read(policy).doc()`.
 - `render_status`: the host line after the `slots:` line, after `ship units:` when that is shown.
 - `docs/JSON-OUTPUTS.md`: the six `host*` rows of the design in the `cplat dispatch status --json` table. `Schema: 1` stays (only
@@ -439,6 +444,7 @@ object. Contract: design.md, `host_load` (Status).
 worker. Contract: design.md, Test worker budget.
 
 **Implementation notes:**
+- After the re-plan with main (2026-12-30): test_1666_quiet_ci.py uses the removed `MIN_WORKERS`; main's `_run_ci` in quiet.py takes its share through `claim_workers()`.
 - `quiet_limit.py`: `BUDGET_ENV`, `WAIT_CAP_SECONDS`, `WAIT_POLL_SECONDS`, `pause`, `SHARED_SCRIPTS`, `budget()`, `share(runs)`
   and `claim_workers()` as in the design; entries hold the worker count (`0` while waiting); `workers()` becomes
   `share(active_runs())`, and the floor `MIN_WORKERS = 4` goes. `progress_env` takes the claimed count as a parameter instead of
