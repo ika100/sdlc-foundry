@@ -94,10 +94,10 @@ def test_a_conflict_off_the_path_is_left_to_the_replan(monkeypatch, tmp_path):
 
 
 def test_the_report_names_the_path_instead_of_the_plan():
-    d = {"path": "one-session", "rounds": 1, "cap": 3, "fault_line": "fault check: 2 of 2 faults caught", "plan_tasks": 0,
+    d = {"path": "one-session", "rounds": 1, "cap": 3, "fault_line": "fault check: 2 of 2 faults tried, 2 caught", "plan_tasks": 0,
          "criteria_total": 2, "verification": "pass", "pr": "p", "merged": False, "ci_rounds": 1, "merge_sha": None,
          "deployed": None, "deploy_lines": [], "smoke_dev": None, "promotion_staging": None, "smoke_staging": None,
          "dependency_patches": [], "human_steps": []}
     lines = ship_report.lines(d)
-    assert "  path: one-session, rounds 1 of 3, fault check: 2 of 2 faults caught" in lines
+    assert "  path: one-session, rounds 1 of 3, fault check: 2 of 2 faults tried, 2 caught" in lines
     assert not any("plan:" in ln for ln in lines)

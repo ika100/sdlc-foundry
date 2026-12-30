@@ -34,7 +34,8 @@ def fake_claude(tmp_path, monkeypatch, reply, code=0):
 
 
 def inputs():
-    return rv.Inputs("SPEC TEXT", "+code", [{"name": "lint", "result": "green"}], [("F1", "src/a.py:2 x")], [])
+    return rv.Inputs("SPEC TEXT", "+code", [{"name": "lint", "result": "green"}],
+                     [{"id": "F1", "file": "src/a.py", "line": 2, "what": "x", "source": "y = 1", "not_tried_again": False}], [])
 
 
 def test_the_reviewer_is_read_only_and_gets_no_unit_env(tmp_path, monkeypatch):
@@ -99,11 +100,13 @@ def test_render_verification_format():
     v = {"criteria": CRIT, "survivors": [{"id": "F1", "verdict": "not observable", "reason": "r"}],
          "changes": [{"id": "C1", "verdict": "allowed", "criterion": "AC-1.1"}]}
     text = rv.render_verification("007-x", v, True, rounds=1, sha="abcdef1234", active_ids=["AC-1.1", "AC-1.2"],
-                                  survivors=[("F1", "a.py:2 x")], changes=chg, checks=[{"name": "lint", "result": "green"}],
-                                  fault_line="fault check: 1 of 2 faults caught")
+                                  survivors=[{"id": "F1", "file": "a.py", "line": 2, "what": "x", "source": "y = 1",
+                                              "not_tried_again": False}],
+                                  changes=chg, checks=[{"name": "lint", "result": "green"}],
+                                  fault_line="fault check: 2 of 2 faults tried, 1 caught")
     assert "**Result:** pass" in text and "rounds 1 of 3 · reviewed abcdef1" in text
     assert "| C1 | test removed | t.py:3 | allowed | criterion AC-1.1 |" in text
-    assert "fault check: 1 of 2 faults caught" in text and "| F1 a.py:2 x | not observable | r |" in text
+    assert "fault check: 2 of 2 faults tried, 1 caught" in text and "| F1 a.py:2 x | not observable | r |" in text
     assert "| lint | green |" in text
     none = rv.render_verification("007-x", v, False, rounds=0, sha="abc", active_ids=[], survivors=[], changes=[], checks=[],
                                   fault_line="l")

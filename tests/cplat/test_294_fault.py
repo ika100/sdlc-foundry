@@ -128,8 +128,8 @@ def test_an_incomplete_check_counts_all_possible_faults_as_m_ac_294_1(repo, monk
 def test_an_incomplete_check_tries_a_fault_in_every_changed_file_ac_294_1(repo, monkeypatch):  # AC-294.1
     many(repo, 5, UNITS)
     many(repo, 1, OTHER)
-    # the baseline takes 400 s, so the limit of 1,800 s leaves room for two faults of 700 s: n = 2 = the number of files
-    fake = Fake(monkeypatch, repo, sources=(UNITS, OTHER), base_secs=400, run_secs=700)
+    # the baseline takes 400 s, so the limit of 1,800 s leaves room for two faults of 600 s (100 s of slack), never three
+    fake = Fake(monkeypatch, repo, sources=(UNITS, OTHER), base_secs=400, run_secs=600)
     r = one_session(repo)
     assert r["tried"] == 2 and r["selected"] == 18
     assert {c["mutated"][0] for c in fake.runs()} == {UNITS, OTHER}
@@ -150,13 +150,10 @@ def test_without_a_changed_source_line_the_check_is_skipped_with_its_line_ac_294
     (repo / "plugins/component/prompt.md").write_text("two\n")
     git(repo, "commit", "-qam", "prompt only")
     fake = Fake(monkeypatch, repo)
-    import faultcheck                                                # the one-session run lives in its own module (design.md)
-    seen = []
-    real = faultcheck.run
-    monkeypatch.setattr(faultcheck, "run", lambda *a, **kw: seen.append(1) or real(*a, **kw))
     r = one_session(repo)
-    assert len(seen) == 1 and fake.calls == []
-    assert r["status"] == "skipped"
+    assert fake.calls == []                                          # no suite is run for a check that has no fault
+    assert r["status"] == "skipped" and r["reason"] == "no changed source line to mutate"
+    assert hasattr(mutation, "run_suite") and hasattr(mutation, "SuiteRun")      # the seam of the one-session path (design.md)
     assert line(r) == "fault check skipped: no changed source line"
 
 
