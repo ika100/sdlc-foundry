@@ -45,6 +45,7 @@ tasks:
     covers: [AC-291.3, AC-291.4]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t7
     title: Loaded list, setup check, forbidden reads and end causes
     files: [scripts/cplat/compare_loaded.py, tests/cplat/test_compare_loaded_unit.py]

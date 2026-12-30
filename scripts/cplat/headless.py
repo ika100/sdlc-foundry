@@ -227,11 +227,11 @@ SESSION_TOOLS = ("Bash", "Read", "Edit", "Write", "Agent", "SendMessage")
 PLAN_TOOLS = ("Glob", "Grep", "WebSearch", "WebFetch")
 
 
-def _enabled_plugins(repo: Path) -> dict[str, bool]:
-    """The plugins Claude Code would enable here: the user's settings, then the repo's (later files win)."""
+def _enabled_plugins(repo: Path, user: bool = True) -> dict[str, bool]:
+    """The plugins Claude Code would enable here: the user's settings (unless `user` is off), then the repo's (later files win)."""
     home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     out: dict[str, bool] = {}
-    for f in (home / "settings.json", repo / ".claude" / "settings.json", repo / ".claude" / "settings.local.json"):
+    for f in (*((home / "settings.json",) if user else ()), repo / ".claude" / "settings.json", repo / ".claude" / "settings.local.json"):
         try:
             data = json.loads(f.read_text()).get("enabledPlugins") or {}
         except (OSError, ValueError, AttributeError):
@@ -268,6 +268,13 @@ def session_tools(prompt: str) -> list[str]:
     return ["--tools", ",".join([*SESSION_TOOLS, *(PLAN_TOOLS if unit in (None, "plan") else ())])]
 
 
+def _plugin_name(d: str) -> str:
+    try:
+        return str(json.loads((Path(d) / ".claude-plugin" / "plugin.json").read_text()).get("name") or Path(d).name)
+    except (OSError, ValueError, AttributeError):
+        return Path(d).name
+
+
 def claude_cmd(prompt: str, model: str | None, plugin_dirs: list[str] | None = None,
                allow: list[str] | None = None, deny: list[str] | None = None, add_dirs: list[str] | None = None,
                rules: dict[str, list[str]] | None = None, repo: Path | None = None) -> list[str]:
@@ -284,6 +291,13 @@ def claude_cmd(prompt: str, model: str | None, plugin_dirs: list[str] | None = N
     perms = {k: list(v) for k, v in (rules or {}).items()}
     if plugin_dirs:   # plugins loaded in place are not under ~/.claude/plugins, so their files need their own Read rule
         perms.setdefault("allow", []).extend(f"Read(/{d}/**)" for d in plugin_dirs)
+    sources = os.environ.get("CPLAT_SETTING_SOURCES")
+    if sources:     # spec 291: no user-level settings; the repo's marketplace copy of a plugin loaded by --plugin-dir goes off
+        cmd += ["--setting-sources", sources]
+        if repo is not None and plugin_dirs:
+            names = {_plugin_name(d) for d in plugin_dirs}
+            plugins_off = {**plugins_off, **{k: False for k, on in _enabled_plugins(repo, user=False).items()
+                                             if on and "@" in k and k.split("@", 1)[0] in names}}
     extra = ({"permissions": perms} if perms else {}) | ({"enabledPlugins": plugins_off} if plugins_off else {})
     if extra:
         cmd += ["--settings", json.dumps(extra)]
@@ -585,6 +599,8 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
                     "every slot of the repo is held (spec 184)")
     ap.add_argument("--model", help="coordinator model: sonnet (default), opus, haiku or a full model ID claude-<…>; else the settings files")
     ap.add_argument("--plugin-dir", action="append", default=[], help="load a plugin from this folder (repeatable)")
+    ap.add_argument("--setting-sources", metavar="SOURCES", default=None,
+                    help="settings sources the sessions load (`project`: no user-level settings); sets CPLAT_SETTING_SOURCES")
     ap.add_argument("--parallel", type=int, default=None, metavar="N",
                     help="unit mode: independent tasks run at once, at most N per batch (default 3; 1 runs one task per session; spec 159)")
     ap.add_argument("--budget", action="append", default=[], metavar="KEY=VALUE",
@@ -613,6 +629,8 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
         if ns.parallel < 1:
             raise PlatformError("--parallel needs at least 1")
         os.environ["CPLAT_PARALLEL_TASKS"] = str(ns.parallel)
+    if ns.setting_sources:                     # spec 291: unit sessions built by supervisor read it too
+        os.environ["CPLAT_SETTING_SOURCES"] = ns.setting_sources
     if dirs:                                   # spec 155: a system ship's repo sessions load the same plugins
         os.environ["CPLAT_PLUGIN_DIRS"] = os.pathsep.join(dirs)
     allow = deny = None
