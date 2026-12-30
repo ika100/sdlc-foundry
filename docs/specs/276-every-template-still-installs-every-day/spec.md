@@ -1,7 +1,7 @@
 ---
 spec_id: 276-every-template-still-installs-every-day
 title: Every template still installs, checked every day
-status: building
+status: done
 priority: P1
 shape: platform
 ---
@@ -74,3 +74,4 @@ The locked tools.
 - 2026-12-30 answer to the stop of spec-276.2 approved by the user: "Approved by the user (2026-12-30): the report job of template-install.yml may write issues too. AC-238.2 and its test are changed on this branch. Go on with t4. ADR-178 of this branch is taken on main: renumber it with cplat spec adr-next."
 - 2026-12-30 answer to the stop of spec-276.2 approved by the user: "yes"
 - 2026-12-30 answer to the stop of spec-276.3 approved by the user: "The test run did not hang: it ran the whole suite in 28 minutes (20500 passed) and has ended. Its two failures are the known flaky tests of test_172_quiet.py; rerun alone they pass (2 passed). Merge main first, then go on with the verification."
+- 2026-12-30 done
