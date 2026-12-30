@@ -1,7 +1,7 @@
 ---
 spec_id: 294-the-one-session-fault-check-tries-every
 title: The one-session fault check tries every fault it can
-status: draft
+status: approved
 priority: P1
 shape: platform
 docs: needed
@@ -72,3 +72,4 @@ As the platform maintainer, I want the comparison on the harder task repeated, s
 
 - 2026-12-30 created
 - 2026-12-30 priority P1 proposed: P1: normal bug or feature
+- 2026-12-30 approved
