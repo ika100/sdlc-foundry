@@ -177,3 +177,4 @@ Decisions that shape how the platform works, with the context and the alternativ
 | [177](177-secret-taint-blocks-publishing.md) | A session that read secret material is tainted by session id and cannot publish outside the machine until a person clears it |
 | [178](178-one-accepted-list-for-every-scan.md) | Every dependency audit and image scan of a repo reads .trivyignore.yaml; a scanner without an ignore option gets a verdict script; the plain .trivyignore is retired |
 | [180](180-outside-text-reaches-agents-only-fenced.md) | Outside text reaches agents only through the shared fence, and the injection benchmark gates changes to it |
+| [183](183-comparison-runs-stay-out-of-gates.md) | Records of setup comparisons and their trials, and every run started inside one, are dropped where the run store is parsed, so no gate, baseline, report or retro counts them; only the comparison command reads them |
