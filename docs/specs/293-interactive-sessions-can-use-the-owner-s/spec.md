@@ -55,6 +55,7 @@ An interactive Claude Code session uses the person's own `gh` login, so every `g
 - **A9** Outside the system the person sees GitHub's own error, and the line at the session start explains it (other option: an own message that names the system; affects AC-293.4, AC-293.5).
 - **A10** Public repos outside the system stay readable, because GitHub lets any token read them (other option: block them locally; affects AC-293.5).
 - **A11** An existing App without the two new permissions keeps working for units and CI, and only limited access needs them (other option: fail until the owner grants them, which would stop running dispatchers; affects AC-293.2, AC-293.6).
+- Decided by the user (2026-12-30, stop of spec-293.1): AC-293.1 grants the App Actions read only, but GitHub needs Actions write to rerun or cancel a CI run. Accept that a limited session cannot rerun runs (t10 prints the refusal plus the gh run rerun command to run outside the session), or give the App Actions write? Answer: "accept: AC-293.1 and assumption A1 of the approved spec fix Actions as read only, and the plan follows them. Build t10 as planned."
 
 ## Notes for the architect
 
@@ -77,3 +78,4 @@ An interactive Claude Code session uses the person's own `gh` login, so every `g
 - 2026-12-30 priority P2 proposed: P2: convenience
 - 2026-12-30 open question answered by the maintainer: the full login may be used for exactly the seven steps of AC-293.7
 - 2026-12-30 approved
+- 2026-12-30 answer to the stop of spec-293.1 approved by the user: "accept: AC-293.1 and assumption A1 of the approved spec fix Actions as read only, and the plan follows them. Build t10 as planned."
