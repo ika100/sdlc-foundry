@@ -38,18 +38,21 @@ tasks:
     covers: [AC-293.1, AC-293.7]
     parallel_safe: true
     depends_on: [t1, t3]
+    done: true
   - id: t4
     title: "Dispatcher units: shared shim, strip a session's limit, purpose unit"
     files: [scripts/cplat/dispatch_app.py, tests/cplat/test_dispatch_app.py]
     covers: [AC-293.4]
     parallel_safe: true
     depends_on: [t3]
+    done: true
   - id: t6
     title: "Full-login steps: login name, run store, platform issue, repo creation and branch protection"
     files: [scripts/cplat/core.py, scripts/cplat/runs_store.py, scripts/cplat/feedback.py, scripts/cplat/autoissue.py, scripts/cplat/newsvc.py]
     covers: [AC-293.7]
     parallel_safe: true
     depends_on: [t3]
+    done: true
   - id: t7
     title: "Full-login step: the cluster repo pull request and cluster repo creation"
     files: [scripts/cplat/clusterops.py, scripts/cplat/clusterrepo.py]
