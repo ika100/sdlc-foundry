@@ -4,7 +4,7 @@
 resume commit), runs the claim's task through `cplat headless` in the foreground while a thread pushes the branch, classifies how the
 run ended, saves the ship checkpoint when a ship stopped, pushes the branch and writes the outcome document. It needs no dispatcher
 state and never merges (`CPLAT_NO_MERGE=1`). A failure before the clone ends exits 1 with `ERROR: <problem>` and writes nothing; one
-after it writes the outcome `unfinished` with the cause `environment`. Credentials are only read from the environment; no credential
+after it writes the outcome `unfinished` with the cause `environment`. Credentials come from the environment, and for GitHub also from a gh login in the folder GH_CONFIG_DIR names (read again at every call); no credential
 value and no issue text is printed. Seams: `clone_url`, `$CPLAT_DISPATCH_HEADLESS`, `PUSH_EVERY`.
 """
 from __future__ import annotations
@@ -63,9 +63,15 @@ def _now() -> str:
 # ---------------------------------------------------------------- steps 1 to 3
 
 def _load(claim_file: Path) -> dict:
-    missing = unattended.env_missing()
+    host = os.environ.get("GH_HOST") or "github.com"
+    missing = unattended.env_missing(host)
     if missing:
         raise Refused("\n".join(f"missing credential: {name} ({why})" for name, why in missing))
+    notice = unattended.github_notice(host)
+    if notice:
+        print(f"note: {notice}", file=sys.stderr)
+    if os.environ.get("GH_CONFIG_DIR"):
+        os.environ["GH_CONFIG_DIR"] = str(Path(os.environ["GH_CONFIG_DIR"]).expanduser().resolve())
     try:
         doc = json.loads(claim_file.read_text())
     except (OSError, ValueError) as exc:

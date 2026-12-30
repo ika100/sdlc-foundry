@@ -10,6 +10,7 @@ tasks:
     covers: [AC-265.14, AC-265.15, AC-265.16, AC-265.1, AC-265.2, AC-265.3, AC-265.4, AC-265.5, AC-265.6, AC-265.7, AC-265.8, AC-265.9, AC-265.10, AC-265.11, AC-265.12, AC-265.13]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: The remote slot guide names the GitHub login, changelog fragment
     files: [docs/dispatch-remote.md, docs/changelog.d/1777-remote-slot-gh-login.added.md]
