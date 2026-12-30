@@ -13,7 +13,7 @@ import sys
 import pytest
 import waiting
 
-from dispatch_world import git, world  # noqa: F401  (fixture)
+from dispatch_world import SLUG, git, world  # noqa: F401  (fixture)
 
 PLAN_FILES = "files: [f1.py]"      # the files line of the plan that `world.spec(plan="single")` writes
 
@@ -323,7 +323,7 @@ CLAIMED_PLAN = ("---\nspec_id: 260-claimed\nshape: platform\ntasks:\n"
 
 
 def remote_claim(world, files=("src/shared.py",), lease="2026-11-10T18:00:00", reported=None):
-    """A ship item a remote slot claimed (spec 265): its branch with the plan on origin, its record in `state.json`."""
+    """A ship item a remote slot claimed (spec 265): its branch with the plan on origin, its record in the claim store."""
     sid, branch = "260-claimed", "feature/260-claimed"
     git(world.repo, "switch", "-q", "-c", branch)
     d = world.repo / "docs" / "specs" / sid
@@ -334,8 +334,11 @@ def remote_claim(world, files=("src/shared.py",), lease="2026-11-10T18:00:00", r
     git(world.repo, "push", "-q", "-u", "origin", branch)
     git(world.repo, "switch", "-q", "main")
     git(world.repo, "fetch", "-q", "origin")
-    world.write_state(claims={"c-1": {"claim_id": "c-1", "item": "spec-260", "key": "spec-260", "kind": "ship", "branch": branch,
-                                      "spec": sid, "lease_expires_at": lease, "reported_at": reported}})
+    import dispatch_claims
+    status = "escalated" if reported else dispatch_claims.BUILDING             # a report ends the claim (spec 265)
+    dispatch_claims.update(SLUG, "c-1", lambda r: r.update(
+        item="spec-260", key="spec-260", kind="ship", branch=branch, spec=sid, status=status, slot=1, unit="spec-260.1",
+        claimed_at="2026-11-10T10:00:00", lease_expires_at=lease, reported_at=reported))
 
 
 def test_a_live_claim_counts_against_ship_slots_like_a_local_unit_ac_270_10(world):  # AC-270.10
