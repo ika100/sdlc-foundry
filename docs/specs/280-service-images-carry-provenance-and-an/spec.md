@@ -1,7 +1,7 @@
 ---
 spec_id: 280-service-images-carry-provenance-and-an
 title: Service images carry provenance and an SBOM
-status: approved
+status: building
 priority: P2
 shape: platform
 tracks: [1535]
@@ -78,3 +78,4 @@ As a security reviewer, I want to read the SBOM of a released image from the ima
 - 2026-12-26 created
 - 2026-12-26 priority P2 proposed at the triage
 - 2026-12-26 approved
+- 2026-12-30 building
