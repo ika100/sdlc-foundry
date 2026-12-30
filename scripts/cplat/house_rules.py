@@ -2,7 +2,7 @@
 
   cplat platform pr-check --title T [--body-file F] [--label L …] [--base REF] [--fix] [--json]
 
-The rules are CI's own (`scripts/check-pr-title.py`, `scripts/check-spec-required.py`, the `dco` job, the `validate` and
+The rules are CI's own (`scripts/check-pr-title.py`, `scripts/check-spec-required.py`, `scripts/check-docs-required.py` (spec 289), the `dco` job, the `validate` and
 `quality` version loop, `scripts/check-links.py`, the fragment names of `scripts/release-check.py`); this module calls the
 same functions, so a check that passes here passes there. `--fix` shortens the title to 72 characters and prints it, and
 writes the benchmark run ids into newly retired register entries (spec 168).
@@ -32,7 +32,7 @@ from core import PlatformError
 
 KINDS_WITH_ENTRY = ("feat", "fix", "perf")   # a change users can notice; docs/chore/ci/test/refactor need no fragment
 SIGNED = re.compile(r"^Signed-off-by: .+ <.+>$", re.M)
-RULES = ("pr-title", "spec-required", "fragment", "validate", "dco", "links", "rules", "rules-retired", "rules-baseline", "json-schema")
+RULES = ("pr-title", "spec-required", "docs", "fragment", "validate", "dco", "links", "rules", "rules-retired", "rules-baseline", "json-schema")
 PR_OPEN_RULES = ("fragment", "validate", "json-schema")   # `cplat pr open` checks title and spec itself and commits with a sign-off
 
 
@@ -116,6 +116,10 @@ def check(repo: Path, *, title: str, body: str, labels: list[str], base: str, fi
     err = pr_rules.spec_error(body, labels, files) if "spec-required" in rules else None
     if err:
         problems.append("spec-required: " + err)
+    err = (pr_rules.docs_error(title, body, files, added(repo, base), pr_rules.reader_paths(repo))
+           if "docs" in rules else None)
+    if err:
+        problems.append(err)   # starts with `docs:` itself
     kind = (pr_rules._SPLIT.match(title) or [None, ""])[1]
     new_fragments = [f for f in added(repo, base) if f.startswith(fragments.FRAGMENTS + "/") and not f.endswith("README.md")]
     for f in new_fragments if "fragment" in rules else []:
@@ -200,6 +204,6 @@ def main(argv: list[str]) -> int:
             print(f"ERROR: {p}")
         if not problems:
             extra = ", json-schema" if (repo / json_outputs.PAGE).is_file() else ""
-            print("OK: the house rules pass (pr-title, spec-required, changelog fragment, validate, dco, links, rules, "
+            print("OK: the house rules pass (pr-title, spec-required, docs, changelog fragment, validate, dco, links, rules, "
                   f"rules-retired, rules-baseline{extra})")
     return 1 if problems else 0

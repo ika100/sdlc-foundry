@@ -32,6 +32,8 @@ NEED_PLAN_UNKNOWN = "cplat dispatch sensor install, then open an interactive Cla
 NEED_PLAN_UNKNOWN_REASON = "plan usage unknown: no current reading of the subscription's limits"
 FIRST_READING_TEXT = "plan usage unknown: 1 unit until the first reading"
 FIRST_READING_HELD = "plan usage unknown (waiting for the first reading)"
+NEW_READING_TEXT = "plan usage unknown: 1 unit until the new reading"
+NEW_READING_HELD = "plan usage unknown (waiting for the new reading)"
 HINT_PLAN ="hint: subscription usage readings found; budget.mode: plan paces by your plan's limits"
 HINT_COST = "hint: an API key and no subscription readings; budget.mode: cost caps spending in USD"
 WARN_TOKENS = "budget.tokens_per_day is deprecated: set budget.usd_per_day (cost today: {usd})"
@@ -49,6 +51,7 @@ class Gate:
     hints: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     first_reading: bool = False
+    new_reading: bool = False
 
 
 def usd(x: float) -> str:
@@ -148,7 +151,9 @@ def _hold(state: dict, policy: dp.Policy, usage: db.Usage, pace: dpace.Pace | No
     return None
 
 
-def gate(slug: str, policy: dp.Policy, state: dict, usage: db.Usage, *, now: dt.datetime | None = None) -> Gate:
+def gate(slug: str, policy: dp.Policy, state: dict, usage: db.Usage, *, now: dt.datetime | None = None,
+         with_needs: bool = True) -> Gate:
+    """`with_needs=False` leaves `needs` empty: building a need writes `budget_since`, which a read-only view must not do."""
     now = ds.now() if now is None else now
     plan_mode = dp.mode(policy) == "plan"
     pace = dpace.pace(policy, now) if plan_mode else None
@@ -159,13 +164,15 @@ def gate(slug: str, policy: dp.Policy, state: dict, usage: db.Usage, *, now: dt.
     elif pace is not None:
         out.max_running, out.filler = pace.max_running, pace.filler
     out.first_reading = pace is not None and pace.first_reading
+    out.new_reading = pace is not None and pace.new_reading
     if pace is not None:
         out.plan = dpace.doc(pace, policy)
-    out.needs = _needs(slug, policy, usage, pace is not None and pace.hold is not None and pace.hold[0] == "plan usage unknown")
+    if with_needs:
+        out.needs = _needs(slug, policy, usage, pace is not None and pace.hold is not None and pace.hold[0] == "plan usage unknown")
     if _limits(policy)[2] is not None:
         out.warnings.append(WARN_TOKENS.format(usd=usd(usage.usd)))
     return out
 
 
-__all__ = ["DAILY", "DRAIN", "FIRST_READING_HELD", "FIRST_READING_TEXT", "Gate", "HINT_COST", "HINT_PLAN", "MONTHLY", "NEED_DAILY_USD", "NEED_MONTHLY_USD", "NEED_PLAN_UNKNOWN",
+__all__ = ["DAILY", "DRAIN", "FIRST_READING_HELD", "FIRST_READING_TEXT", "Gate", "HINT_COST", "HINT_PLAN", "MONTHLY", "NEED_DAILY_USD", "NEED_MONTHLY_USD", "NEED_PLAN_UNKNOWN", "NEW_READING_HELD", "NEW_READING_TEXT",
            "NEED_PLAN_UNKNOWN_REASON", "PAUSED", "UNKNOWN", "WARN_TOKENS", "cost_doc", "gate", "usd"]

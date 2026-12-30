@@ -129,8 +129,9 @@ def running(command: str, cwd: Path | None = None) -> Iterator[None]:
             mark.unlink(missing_ok=True)
 
 
-def live(repo: Path, session: str | None = None) -> list[str]:
-    """Commands of the waits running in the checkout of `repo`, oldest first; the marks of dead processes are removed.
+def live(repo: Path, session: str | None = None, *, prune: bool = True) -> list[str]:
+    """Commands of the waits running in the checkout of `repo`, oldest first; the marks of dead processes are removed
+    (with `prune=False` they are skipped and left, for a read-only look).
     With `session`, only the waits that session runs (and marks that name no session): another session's wait in the
     same checkout, such as the shipping session's `ship wait` on its detached run (spec 200), never holds this one (#765)."""
     try:
@@ -147,7 +148,8 @@ def live(repo: Path, session: str | None = None) -> list[str]:
         except (OSError, ValueError, KeyError, TypeError):
             continue
         if not _alive(pid) or _reused(pid, data.get("started_at")):
-            f.unlink(missing_ok=True)
+            if prune:
+                f.unlink(missing_ok=True)
             continue
         if session and data.get("session") and data["session"] != session:
             continue

@@ -23,6 +23,7 @@ _skip_if_exists:
   - src/**
   - config/**
   - .trivyignore
+  - .trivyignore.yaml
   - docs/adr/**
   - docs/backlog.md
   - docs/plan/**

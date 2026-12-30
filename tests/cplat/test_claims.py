@@ -122,4 +122,4 @@ def test_platform_prs_that_close_an_issue_carry_a_spec(body, labels, files, ok):
 def test_the_rule_runs_in_ci():
     """AC-082.2: a job in the platform CI, required by ci-success, rerun when a label changes."""
     text = (core.PLATFORM_ROOT / ".github" / "workflows" / "ci.yml").read_text()
-    assert "python3 scripts/check-spec-required.py" in text and "spec-required, pr-title]" in text and "labeled" in text
+    assert "python3 scripts/check-spec-required.py" in text and "spec-required, docs-required, pr-title]" in text and "labeled" in text

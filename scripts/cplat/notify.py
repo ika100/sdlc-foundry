@@ -170,6 +170,15 @@ def events_of(doc: dict, kinds: tuple[str, ...] = NOTIFIER_KINDS) -> dict[str, d
                              "text": it.get("reason") or "", "repo": obj.get("repo") or it.get("cwd_repo"), "number": None,
                              "prod": False, "spec": what, "stage": it.get("stage") or "", "since": it.get("since") or ""}
             continue
+        if it["kind"] in ("idle", "slow", "reminder"):
+            text = it.get("detail") or it.get("reason") or ""
+            if it["kind"] == "reminder" and it.get("command"):
+                text = f"{text}\n{it['command']}"
+            out[it["id"]] = {"event": it["kind"], "title": it.get("reason") or it["kind"], "text": text,
+                             "repo": obj.get("repo") or it.get("cwd_repo"), "number": None, "prod": False,
+                             "spec": obj.get("spec") or obj.get("run_id") or "", "stage": it.get("stage") or "",
+                             "since": it.get("since") or ""}
+            continue
         if it["kind"] == "review":
             out[it["id"]] = {"event": "review", "title": f"review: {obj.get('repo')}#{obj.get('pr')}", "text": it.get("reason") or "",
                              "repo": obj.get("repo"), "number": obj.get("pr"), "prod": False, "spec": ""}
@@ -462,7 +471,7 @@ def run_once(repo_dir: Path) -> None:
 
 
 def process(cfg: notify_config.Config, doc: dict, path: Path, *, kinds: tuple[str, ...] = NOTIFIER_KINDS, digest=None,
-            every_day: bool | None = None, scope: str | None = None) -> dict[str, dict]:
+            every_day: bool | None = None, scope: str | None = None, defer: tuple[str, ...] = ()) -> dict[str, dict]:
     """One pass over `doc` with the state at `path`: instant notifications for new events (needs items of `kinds`), quiet
     hours, resolving gone events, and `digest(cfg, state, doc, when)` when due and not quiet. `every_day` defaults to
     true when a custom `digest` is given only (the dispatcher's digest is daily, the system's notifier follows `digest.days`).
@@ -470,18 +479,19 @@ def process(cfg: notify_config.Config, doc: dict, path: Path, *, kinds: tuple[st
     `scope` limits the pass to the events and state records whose key starts with it, and skips the digest (spec 264).
     The result maps each handled key to what happened per channel: `sent`, `already`, `quiet`, `failed` ({channel: error})
     and `unconfigured`. A failed channel stays unsent, so a later pass retries it. The whole pass holds a file lock on
-    `path` with the suffix `.lock`, so two passes never send one event twice."""
+    `path` with the suffix `.lock`, so two passes never send one event twice. In quiet hours an instant cell of an event in
+    `defer` records nothing and is reported under `quiet`, so the first pass after the window sends it; others are held."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path.with_suffix(".lock"), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         try:
-            return _process(cfg, doc, path, kinds, digest, every_day, scope)
+            return _process(cfg, doc, path, kinds, digest, every_day, scope, defer)
         finally:
             fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 def _process(cfg: notify_config.Config, doc: dict, path: Path, kinds: tuple[str, ...], digest, every_day: bool | None,
-             scope: str | None) -> dict[str, dict]:
+             scope: str | None, defer: tuple[str, ...] = ()) -> dict[str, dict]:
     when = now()
     state = load_state(path)
     fresh = state is None
@@ -524,6 +534,9 @@ def _process(cfg: notify_config.Config, doc: dict, path: Path, kinds: tuple[str,
                 continue
             if channel in rec["sent"]:
                 out["quiet" if rec["sent"][channel].get("ref") == HELD else "already"].append(channel)
+                continue
+            if quiet and ev["event"] in defer:
+                out["quiet"].append(channel)
                 continue
             if quiet and not (ev["event"] in ("alert", "signal") and ev["prod"]):
                 rec["sent"][channel] = {"at": _iso(when), "ref": HELD}

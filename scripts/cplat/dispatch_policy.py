@@ -11,6 +11,7 @@ have no default and were not given (`budget.tokens_per_day`).
 from __future__ import annotations
 
 import copy
+import datetime as dt
 import math
 import re
 from dataclasses import dataclass, field
@@ -18,6 +19,7 @@ from pathlib import Path
 
 import yaml
 
+import autonomy
 import priority
 import roadmap
 from core import PlatformError
@@ -51,10 +53,16 @@ DEFAULTS: dict = {
     "gates": {"approve_specs": "human", "merge": "green-ci"},
     "serialize": ["merge"],
     "guard": {"loop_calls": 10, "loop_minutes": 5},
+    "watchdog": {"remind_after": "2h", "idle_after": "30m", "slow_factor": 2},
 }
+WATCHDOG_KEYS = ("remind_after", "idle_after", "slow_factor")
+WATCHDOG_MIN = {"remind_after": (dt.timedelta(minutes=30), "30m, like 2h or 90m"),
+                "idle_after": (dt.timedelta(minutes=10), "10m, like 30m or 1h")}
+SLOW_FACTOR_MIN = 1.5
 # The dotted keys that take a default (the leaves of DEFAULTS; `budget.per_unit` is one leaf, a mapping).
 DEFAULTED_KEYS = ("slots", "budget.mode", "budget.per_unit", "sources", "ready.labels", "ready.exclude_labels", "priority",
-                  "gates.approve_specs", "gates.merge", "serialize", "guard.loop_calls", "guard.loop_minutes")
+                  "gates.approve_specs", "gates.merge", "serialize", "guard.loop_calls", "guard.loop_minutes",
+                  "watchdog.remind_after", "watchdog.idle_after", "watchdog.slow_factor")
 
 
 @dataclass
@@ -200,6 +208,27 @@ def _per_unit(value) -> dict:
     return out
 
 
+def _watchdog(value) -> dict:
+    w = _mapping("watchdog", value or {}, WATCHDOG_KEYS)
+    out: dict = {}
+    for k, v in w.items():
+        key = f"watchdog.{k}"
+        if k == "slow_factor":
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < SLOW_FACTOR_MIN:
+                raise _bad(key, v, f"a number >= {SLOW_FACTOR_MIN}")
+            out[k] = v
+            continue
+        minimum, shown = WATCHDOG_MIN[k]
+        try:
+            ok = autonomy.parse_duration(v) >= minimum
+        except ValueError:
+            ok = False
+        if not ok:
+            raise _bad(key, v, f"a duration of at least {shown}")
+        out[k] = v
+    return out
+
+
 def _validate(data) -> dict:
     """The effective mapping of a parsed file (None for an empty file); `defaulted` keys come from the caller."""
     if data is None:
@@ -248,6 +277,8 @@ def _validate(data) -> dict:
             out["guard"]["loop_calls"] = _int("guard.loop_calls", g["loop_calls"], 3, 100)
         if "loop_minutes" in g:
             out["guard"]["loop_minutes"] = _int("guard.loop_minutes", g["loop_minutes"], 1, 60)
+    if "watchdog" in top:
+        out["watchdog"].update(_watchdog(top["watchdog"]))
     if "serialize" in top:
         out["serialize"] = _subset("serialize", top["serialize"], SERIALIZE, must_have="merge")
     return out

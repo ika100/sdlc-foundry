@@ -64,3 +64,7 @@ rules:
     text: "always assert state set in an effect (focus, messages) with `await screen.findBy…` or `waitFor`, and in Playwright open a page with `gotoHydrated` (`e2e/hydration.ts`) before any input, because a check before the effect or hydration passes locally and fails on slower CI or a cold instance."
     class: experience
     source: "#1445"
+  - id: R20
+    text: "Run one plain command per call from the worktree root, never with `cd`, `;`, `&&` or variables, because unattended runs refuse them."
+    class: experience
+    source: "#1821"

@@ -62,7 +62,10 @@ SNAPSHOT_AGE = 300         # the loop reads GitHub again when its snapshot is ol
 LEASE_MIN, LEASE_MAX, LEASE_DEFAULT = 30, 1440, 360   # minutes a remote slot holds a claim (spec 265)
 INBOX_KINDS = ("approve", "answer", "escalation", "triage", "budget", "stuck", "hold")
 
+WATCH_EVERY = 30.0        # seconds between the redraws of `status --watch`
+
 sleep = time.sleep         # seams for tests
+isatty = lambda: sys.stdout.isatty()   # noqa: E731
 clock = time.monotonic
 execv = os.execv
 
@@ -313,12 +316,33 @@ def _plan(repo: Path, as_json: bool) -> int:
     return 0
 
 
-def _status(repo: Path, as_json: bool) -> int:
+def _status(repo: Path, as_json: bool, all_items: bool = False, watch: bool = False) -> int:
+    if watch and as_json:
+        raise ds.ItemRefused("--watch cannot be combined with --json")
+    if watch and not isatty():
+        raise ds.ItemRefused("--watch needs a terminal (use cplat dispatch status or --json)")
     policy = dispatch_policy.load(repo)
+    if watch:
+        return _watch(repo, policy, all_items)
     _expire_and_publish(repo, policy)
     doc = dispatch_view.status_doc(repo, ds.slug_of(repo), policy)
-    _json(doc) if as_json else _out(dispatch_view.render_status(doc))
+    _json(doc) if as_json else _out(dispatch_view.render_status(doc, **({"all_items": True} if all_items else {})))
     return 0
+
+
+def _watch(repo: Path, policy, all_items: bool) -> int:
+    """Redraw the status every WATCH_EVERY seconds until Ctrl-C; reads local files only and writes none."""
+    import dispatch_status_text
+    try:
+        while True:
+            doc = dispatch_view.status_doc(repo, ds.slug_of(repo), policy, readonly=True)
+            text = dispatch_view.render_status(doc, all_items=all_items, width=dispatch_status_text.width())
+            stamp = time.strftime("%H:%M:%S")
+            sys.stdout.write(f"\x1b[H\x1b[2Jevery {WATCH_EVERY:g} s · updated {stamp} · Ctrl-C to stop\n\n{text}\n")
+            sys.stdout.flush()
+            sleep(WATCH_EVERY)
+    except KeyboardInterrupt:
+        return 0
 
 
 def _wait(repo: Path, timeout: float) -> int:
@@ -520,7 +544,9 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--answer", required=True, metavar="TEXT")
     a.add_argument("--question", metavar="K|C<n>|<file>", help="question K (1-based) of the stop, the key C<n> of a spec correction, or the file of a frozen-test question")
     verb("plan", "what the next cycle would do", json_flag=True)
-    verb("status", "slots, queue, held items and tokens", json_flag=True)
+    sv = verb("status", "slots, queue, held items and tokens", json_flag=True)
+    sv.add_argument("--all", action="store_true", help="list every queued item, not the first 10")
+    sv.add_argument("--watch", action="store_true", help="redraw every 30 s on a terminal until Ctrl-C")
     verb("inbox", "what needs you in this repo", json_flag=True)
     w = verb("wait", "block until something needs you or nothing runs")
     w.add_argument("--timeout", type=float, default=waits.DEFAULT_TIMEOUT, metavar="S", help="seconds (default 540)")
@@ -604,7 +630,7 @@ def _run(ns: argparse.Namespace) -> int:
     if v == "plan":
         return _plan(repo, ns.json)
     if v == "status":
-        return _status(repo, ns.json)
+        return _status(repo, ns.json, ns.all, ns.watch)
     if v == "wait":
         return _wait(repo, ns.timeout)
     if v == "report":

@@ -2283,6 +2283,9 @@ export LOCAL_CLUSTER=$cluster WITH_ARGO=0 REGISTRY_PORT=$regport
 doc_rc=0
 uv run -q --with-requirements "$root/requirements-test.txt" python "$root/scripts/docsamples_run.py" --mode e2e --work "$work" --system e2e --port "$port" > "$doc_log" 2>&1 || doc_rc=$?
 cat "$doc_log"
+# spec 289: a run that ran 0 blocks fails with its `checked nothing` line
+doc_nothing=$(grep -m1 '^doc samples: checked nothing' "$doc_log" || true)
+[ "$doc_rc" != 0 ] && [ -n "$doc_nothing" ] && fail "$doc_nothing"
 [ "$doc_rc" = 0 ] || fail "doc block $(sed -n 's/^FAIL //p' "$doc_log" | head -1)"
 fi  # end part
 

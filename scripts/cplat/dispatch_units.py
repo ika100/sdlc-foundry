@@ -519,7 +519,7 @@ def start(repo: Path, slug: str, cand, mode: str, slot: int, policy, *, filler: 
     unit = {"unit": unit_id, "item": cand.item, "key": cand.key, "kind": kind, "mode": mode, "branch": branch, "worktree": str(path),
             "slot": slot, "pid": None, "land_pid": None, "log": str(ds.log_path(slug, unit_id)), "starts": 1, "run_id": run_id,
             "status": "starting", "pr": None, "started_at": ds.stamp(), "ended_at": None, "reason": None, "tokens": None,
-            "spec": cand.spec_id, "tracks": list(cand.tracks), "draft_pr": draft_pr}
+            "spec": cand.spec_id, "tracks": list(cand.tracks), "draft_pr": draft_pr, "title": cand.title}
     if answer:
         unit["answer"] = answer
     if kind in FILLER:
@@ -866,7 +866,7 @@ def _end(repo: Path, slug: str, unit: dict, status: str, *, reason: str | None =
         if run:
             escalation["run"] = run         # the escalated ship run this unit served: the needs list shows that run's item
         runs.finish(unit.get("run_id"), "escalated", escalation=escalation, fields=fields)
-    ds.history_add(slug, {"unit": unit["unit"], "item": unit["item"], "kind": unit["kind"], "outcome": status, "pr": pr, "tokens": tokens,
+    ds.history_add(slug, {"unit": unit["unit"], "item": unit["item"], "kind": unit["kind"], "mode": unit.get("mode"), "outcome": status, "pr": pr, "tokens": tokens,
                           "reason": reason, "started_at": unit.get("started_at"), "ended_at": ended, "run_id": unit.get("run_id")})
     if wt:
         ended_unit = update_unit(wt, lambda u: u.update(status=status, ended_at=ended, reason=reason, cause=cause, tokens=tokens, pr=pr))

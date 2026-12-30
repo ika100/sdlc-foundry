@@ -134,13 +134,16 @@ def decide(event: dict, store: Path, now: datetime) -> Decision:
         return Decision(False, GUARD_MESSAGE, False, None, None)
     state, entries = _read(store, sid)
     found = taintrules.taints(tool, tool_input)
-    if found is not None and state != "unreadable":
+    # The hook sees a call before the permission rules decide, so it may never run: only the event after the call (`confirm`)
+    # marks the session for it, unless this hook refuses it for publishing too (the session is marked then, AC-285.4).
+    deferred = event.get("hook_event_name") == "PreToolUse"
+    label = taintrules.publishes(tool, tool_input) if (state == "unreadable" or entries or found is not None) else None
+    if found is not None and state != "unreadable" and (label is not None or not deferred):
         entries = [*entries, {"at": _text(now), "kind": found.kind, "tool": tool, "pattern": found.pattern}]
         _write(store / f"{sid}.json", {"session_id": sid, "taints": entries})
         state = "ok"
     tainted = state == "unreadable" or bool(entries)
-    label = taintrules.publishes(tool, tool_input) if tainted else None
-    if label is None:
+    if label is None or not tainted:
         return Decision(True, None, tainted, found, None)
     if state == "unreadable":
         pattern, moment = UNREADABLE, _mtime(store, sid, now)
@@ -149,6 +152,25 @@ def decide(event: dict, store: Path, now: datetime) -> Decision:
     if _valid(sid):
         _write(store / f"{sid}.refused.json", {"session_id": sid, "at": _text(now), "command": label, "pattern": pattern})
     return Decision(False, _publish_message(pattern, moment, sid), True, found, label)
+
+
+def confirm(event: dict, store: Path, now: datetime) -> None:
+    """PostToolUse, or PostToolUseFailure for a call that ran and failed (its output is read too): the call marks the session."""
+    import taintrules
+
+    tool = str(event.get("tool_name") or "")
+    tool_input = event.get("tool_input")
+    sid = event.get("session_id")
+    if not isinstance(tool_input, dict) or not isinstance(sid, str) or not _valid(sid):
+        return
+    found = taintrules.taints(tool, tool_input)
+    if found is None:
+        return
+    state, entries = _read(store, sid)
+    if state == "unreadable":
+        return
+    entries = [*entries, {"at": _text(now), "kind": found.kind, "tool": tool, "pattern": found.pattern}]
+    _write(store / f"{sid}.json", {"session_id": sid, "taints": entries})
 
 
 def refusal(repo: Path, session_id: str) -> Optional[dict]:
@@ -197,7 +219,11 @@ def _hook() -> int:
     event: Any = None
     try:
         event = json.loads(sys.stdin.read())
-        decision = decide(event, store_dir(Path(str(event.get("cwd") or "."))), clock())
+        store = store_dir(Path(str(event.get("cwd") or ".")))
+        if event.get("hook_event_name") in ("PostToolUse", "PostToolUseFailure"):
+            confirm(event, store, clock())
+            return 0
+        decision = decide(event, store, clock())
         if not decision.allow:
             _deny(decision.message or "", decision.publish is not None and os.environ.get("CPLAT_HEADLESS") == "1")
     except Exception:   # noqa: BLE001 - the hook decides on every call; any failure must reach the fail-closed path

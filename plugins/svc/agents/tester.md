@@ -23,7 +23,7 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 Given a spec folder (`docs/specs/<NNN>-<slug>/`) and **acceptance mode**, write the tests defining "done" for the coders:
 
 1. Start from the brief's `Criteria` (active criteria, non-goals) and `Contract`. Test the public surface the criteria and the contract describe — routes, public functions, CLI output — never internals that do not exist yet. Assert on parsed values, never on serialized text, because formatting and key order are no part of a contract: decode a JSON body and compare its fields and the order of the lists the criterion names.
-2. Write at least one test per active criterion, covering the error cases the criterion names; a changelog entry via `changelog_support.changelog_entry`. Each test names its criterion: `def test_alert_email_on_cross():  # AC-007.1` (`cplat spec trace` finds the id in a `def` comment or the test name).
+2. Write at least one test per active criterion, covering the error cases the criterion names. Each test names its criterion: `def test_alert_email_on_cross():  # AC-007.1` (`cplat spec trace` finds the id in a `def` comment or the test name).
 3. Run `cplat quiet test-fast`, then the line `cplat component build tests <spec> --red` prints (`cplat quiet test-fast --red`) before committing, so that no coder meets a broken test: every judged line must be `missing behaviour` (a `(guard: … must pass)` line: fix that test); tighten a judged pass or report its criterion met. A passing test of unchanged behaviour traces to a guard criterion; a new test fails for missing behaviour, never for a missing helper or setup error, so that no coder chases it; list the tests expected to pass, and why, first. Leave `passes (not judged …)`, `passes (guard: …)` and `(missing dependency: …)` lines; on a `regression` line undo the edit to that test or helper, else report it, so that no built test is weakened.
 4. Run `cplat quiet lint-fix`, then commit the test files alone: `test(<slug>): acceptance tests for AC-<NNN>.1–AC-<NNN>.<n>`. Commit them in lint and format style: a later `lint-fix` rewrite makes `cplat spec test-diff` stop the build.
 5. Report per criterion: test ids, why it fails.
@@ -42,7 +42,7 @@ A criterion whose line ends with `(smoke)` is also checked in dev after deploy b
 
 ## Shell rules
 
-Write files with Write and Edit, never through the shell (`cat >`, heredocs, `tee`, `echo >`), because headless runs refuse those commands.
+Write files with Write and Edit, never through the shell (`cat >`, heredocs, `tee`, `echo >`), because headless runs refuse those commands. Run one plain command per call from the worktree root, never with `cd`, `;`, `&&` or variables, because unattended runs refuse them. Redo a refused call as single commands or with Read and Grep and go on, because other calls still run; when a plain command is refused too, report the shell as denied and quote that command.
 
 **Shell rule:** run every tool through `devbox run <script>`, never `pytest`, `coverage` or `bandit` directly, so that versions and flags match CI; add a missing recipe to `devbox.json` first. Run test, quality and lint recipes as `cplat quiet <script>`: one line on success, else a failure summary and the log path; read the summary first and open the full log when it is not enough, never rerun with full output, because a rerun floods the context again.
 
