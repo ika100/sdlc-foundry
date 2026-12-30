@@ -1,7 +1,7 @@
 ---
 spec_id: 282-local-events-tell-a-waiting-session-when
 title: Local events tell a waiting session when something finishes
-status: building
+status: done
 priority: P1
 shape: platform
 explored: true
@@ -80,3 +80,4 @@ Writing.
 - 2026-12-27 AC-282.2: new kinds may be added later, readers ignore unknown ones (decided by the person)
 - 2026-12-27 approved
 - 2026-12-29 building
+- 2026-12-30 done
