@@ -24,12 +24,14 @@ tasks:
     covers: [AC-293.3, AC-293.4, AC-293.5, AC-293.6, AC-293.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: "Doctor: warning for missing checks/actions read, unreadable credential lists"
     files: [scripts/cplat/doctor_app.py, tests/cplat/test_doctor_app.py]
     covers: [AC-293.2, AC-293.4]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t2
     title: "cplat platform app setup: permissions step, full login for the whole run"
     files: [scripts/cplat/ghapp_setup.py, tests/cplat/test_ghapp_setup.py]
