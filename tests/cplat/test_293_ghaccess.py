@@ -508,9 +508,9 @@ def test_the_topic_and_the_branch_protection_of_a_new_repo_use_the_full_login_an
     monkeypatch.setattr(newsvc, "topic_of", lambda req: "some-topic")
     monkeypatch.setattr(newsvc.core, "web_url", lambda slug, target: f"https://github.com/{slug}")
     req = {"want_github": True, "github": True, "org": "acme", "name": "shop-new", "visibility": "private", "description": "d",
-           "shape": "service-python", "entry": {"ci_checks": ["ci"]}}
+           "shape": "service-python", "entry": {"ci_checks": ["ci"]}, "app": None, "in_system_new": False}
     capsys.readouterr()
-    newsvc._publish(req, tmp_path, SimpleNamespace(did=[], next_steps=[]))
+    newsvc._publish(req, tmp_path, SimpleNamespace(did=[], next_steps=[], undo=[]))
     topic = [login for cmd, login in seen if "--add-topic" in cmd]
     protection = [login for cmd, login in seen if any("protection" in part for part in cmd)]
     assert topic == [True] and protection == [True]
