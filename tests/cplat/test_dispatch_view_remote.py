@@ -112,9 +112,10 @@ def test_wait_counts_building_claims_as_running_ac_265_1(home):  # AC-265.1
 
 def test_without_claim_records_the_documents_and_text_are_as_before_ac_265_9(home):  # AC-265.9
     pol = _slots(home, 1)
-    assert dv.slots_doc(SLUG, pol) == {"total": 1, "running": 0, "free": 1, "manual": []}
+    ship = {"total": 1, "running": 0, "claims": 0, "cap": 1, "cap_reason": None, "configured": False}
+    assert dv.slots_doc(SLUG, pol) == {"total": 1, "running": 0, "free": 1, "manual": [], "ship": ship}
     doc = dv.status_doc(home, SLUG, pol)
-    assert set(doc["slots"]) == {"total", "units", "manual"}
+    assert set(doc["slots"]) == {"total", "ship", "units", "manual"}
     text = dv.render_status(doc)
     assert "remote" not in text and "lease expired" not in text and "slots: 0 of 1 in use" in text
     assert dv.tokens_doc(SLUG, pol)["unknown"] == []
