@@ -37,3 +37,7 @@ rules:
     text: "Never write credentials into an example connection URL (`postgresql://host/<db>`), because the secrets scan flags `user:pass@`."
     class: experience
     source: "#1438"
+  - id: R10
+    text: "An `unassigned:` path joins the `files` of exactly one task, done or not, because cplat reopens that task; a path no task fits is a BLOCKER."
+    class: practice
+    source: "spec 266 (#1662)"

@@ -9,3 +9,7 @@ rules:
     text: "Change only `files`, `depends_on` and `parallel_safe` of tasks that are not done, so that merged work stays as it is"
     class: practice
     source: spec 094
+  - id: R4
+    text: "Add each `unassigned:` path to the `files` of exactly one task, done or not, because cplat reopens it"
+    class: practice
+    source: "spec 266 (#1662)"
