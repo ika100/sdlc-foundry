@@ -4,7 +4,7 @@
 can be code: open the PR, wait for its checks, merge only when all of them passed, wait until `dev` runs the merge.
 It needs no branch protection or auto-merge, so it works for private repos on GitHub Free.
 
-  cplat component ship start <spec> [--no-merge|--merge] [--detach] [--context C] [--system-dir DIR] [--budget KEY=VALUE] [--unit UNIT]   begin or resume; prints the state, the budget and the next step
+  cplat component ship start <spec> [--no-merge|--merge] [--one-session] [--detach] [--context C] [--system-dir DIR] [--budget KEY=VALUE] [--unit UNIT]   begin or resume; prints the state, the budget and the next step
                                          (--unit: a unit session's start; first the shape, last the unit line and its briefing, spec 211)
                                          (--system-dir: /system:ship only, links the run to a system ship, spec 097)
   cplat component ship status [--json]             the state of the current run
@@ -49,6 +49,7 @@ import escalation_rules
 import failsum
 import feedback
 import model
+import onesession_state
 import pr_open
 import pr_rules
 import pr_summary
@@ -157,6 +158,7 @@ def _ensure_run(repo: Path, st: dict) -> str | None:
         return rid
     st["run_id"] = runs.start("ship", repo=runs.repo_slug(repo), spec=st.get("spec"), run_id=rid,
                               started_at=_utc_iso(st.get("started")), parent=(st.get("product") or {}).get("run_id"))
+    runs.set_section(st["run_id"], "build_path", "one-session" if st.get("build_path") == "one-session" else "role-agents")   # AC-292.12
     return st["run_id"]
 
 
@@ -193,6 +195,10 @@ def require_state(repo: Path) -> dict:
 def next_step(st: dict) -> str:
     """What the orchestrator does next, in words the Stop hook can hand back to the model."""
     sid, phase = st["spec"], st["phase"]
+    if phase == "build" and st.get("build_path") == "one-session":
+        return (f"build it in this session: `cplat component build one-session start {sid} --ship`, write code, tests and docs, "
+                f"then `cplat component build one-session submit {sid}` and `... wait {sid}` until PASSED, "
+                "then `cplat component ship phase pr`")
     return {
         "plan": f"plan the spec: follow /component:plan {sid}, then `cplat component ship phase build`",
         "build": f"build it: follow /component:build {sid} (Phases 0–6) until every acceptance test passes and verification.md says pass, "
@@ -318,6 +324,83 @@ def drop_foreign_pr(repo: Path, st: dict) -> bool:
     return True
 
 
+# ---------------- the one-session path (spec 292) ----------------
+
+NEVER_MERGES = "one-session ship never merges: a person merges the PR"
+
+
+def one_session(repo: Path, st: dict) -> bool:
+    """True for a run on the one-session path: its state key, or the marker on the feature branch (AC-292.10)."""
+    return st.get("build_path") == "one-session" or (bool(st.get("spec")) and onesession_state.is_one_session(repo, st["spec"]))
+
+
+def _merges(repo: Path, st: dict) -> bool:
+    """Whether the run merges its PR: never on the one-session path, whatever its state says (AC-292.11)."""
+    return bool(st.get("merge", True)) and not one_session(repo, st)
+
+
+def _number(repo: Path, spec_id: str) -> str:
+    try:
+        return specmod.find(repo, spec_id).number
+    except PlatformError:
+        return spec_id
+
+
+def _head7(repo: Path) -> str:
+    return run(["git", "rev-parse", "--short=7", "HEAD"], cwd=repo, check=False).stdout.strip()
+
+
+def merge_refused(repo: Path, spec_ref: str, flag: bool) -> bool:
+    """True when `ship start --merge` must exit 2: with `--one-session`, or on a run that is on the one-session path."""
+    if flag:
+        return True
+    try:
+        st = load_state(repo)
+        sp = specmod.find_switching(repo, spec_ref)
+    except PlatformError:
+        return False
+    return bool(st and st.get("spec") == sp.id and one_session(repo, st))
+
+
+def verification_section(repo: Path, spec_id: str, heading: str) -> list[str]:
+    """The lines under `## <heading>` of the spec's verification.md (without the heading), blank edges trimmed."""
+    try:
+        text = (specmod.find(repo, spec_id).dir / "verification.md").read_text()
+    except (OSError, PlatformError):
+        return []
+    out: list[str] = []
+    on = False
+    for ln in text.splitlines():
+        if ln.startswith("## "):
+            if on:
+                break
+            on = ln[3:].strip() == heading
+        elif on:
+            out.append(ln.rstrip())
+    while out and not out[0]:
+        out.pop(0)
+    while out and not out[-1]:
+        out.pop()
+    return out
+
+
+def fault_line(repo: Path, spec_id: str) -> str:
+    """The AC-292.5 line: from the last driver result, else the first line of verification.md's fault check section."""
+    line = (((onesession_state.load(repo, spec_id).get("last") or {}).get("fault")) or {}).get("line")
+    if line:
+        return str(line)
+    return next(iter(verification_section(repo, spec_id, "Fault check")), "fault check: no result")
+
+
+def one_session_body(repo: Path, st: dict, body: str) -> str:
+    """AC-292.12: the checklist fix and path line (`pr_body`), and the `Changed tests and checks` table of verification.md."""
+    out = onesession_state.pr_body(body, onesession_state.rounds(repo, st["spec"]), fault_line(repo, st["spec"]))
+    table = verification_section(repo, st["spec"], "Changed tests and checks")
+    if table and "Changed tests and checks" not in out:
+        out = out.rstrip("\n") + "\n\n## Changed tests and checks\n\n" + "\n".join(table) + "\n"
+    return out
+
+
 def _plugins_ready(repo: Path) -> None:
     """#1342: refuse when a plugin the shape's agents come from is not installed for this repo (no record: no check)."""
     import plugincheck
@@ -328,7 +411,7 @@ def _plugins_ready(repo: Path) -> None:
 
 
 def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, product: Path | None = None,
-          budget_options: list[str] | dict | None = None, *, detach: bool = False) -> dict:
+          budget_options: list[str] | dict | None = None, *, detach: bool = False, one_session_flag: bool = False) -> dict:
     import shapecmd
     shape = shapecmd.resolve(repo)             # spec 123: a declaration error stops here, before any state changes
     _plugins_ready(repo)                       # #1342: a missing agent plugin stops here too, before any state changes
@@ -336,6 +419,13 @@ def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, pro
     link = product_link(product) if product else None
     sp = specmod.find_switching(repo, ref)     # #1696: a checkout back on main finds the spec on its branch
     st = load_state(repo)
+    on_path = bool(st and st.get("spec") == sp.id and st.get("build_path") == "one-session") or \
+        onesession_state.is_one_session(repo, sp.id)
+    if one_session_flag and not on_path:       # AC-292.3: before the claim, the state and the run record
+        reason = onesession_state.refusal(repo, sp)
+        if reason:
+            raise PlatformError(f"one-session build refused: {reason}", hint=f"today's path: /component:ship {sp.number}")
+    on_path = on_path or one_session_flag
     if st and st["spec"] != sp.id and st["phase"] != "done" and not st.get("escalated"):
         if not take_over:
             raise PlatformError(f"another ship run is in progress: {st['spec']} (phase {st['phase']})",
@@ -354,7 +444,13 @@ def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, pro
             _resume_escalated(repo, st, link["run_id"] if link else None)
         if link:
             st["product"] = link
-        if merge is not None and bool(st.get("merge", True)) != merge:   # #703: a hold needed a hand edit of the state
+        if on_path and st.get("build_path") != "one-session":   # AC-292.10: the marker or the flag fixes the path
+            st["build_path"] = "one-session"
+            if st["phase"] == "plan":
+                st["phase"] = "build"
+        if st.get("build_path") == "one-session":
+            st["merge"] = False                # AC-292.11: nothing that resumes the run can turn the merge on again
+        elif merge is not None and bool(st.get("merge", True)) != merge:   # #703: a hold needed a hand edit of the state
             st["merge"] = merge
             say("this run now merges its PR after green CI" if merge else "this run now stops at a green PR (--no-merge): you merge")
         st.pop("escalated", None)              # a re-run after an escalation resumes where it stopped
@@ -393,18 +489,21 @@ def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, pro
         raise PlatformError("this repo is linked to a system repo, but the secret GITOPS_TOKEN is not set: dev would never "
                             "be pinned (spec 077)", hint=GITOPS_TOKEN_FIX.format(slug=service_slug(repo)))
     merged = merged_run(repo, sp.id) if sp.status == "done" else None
+    on_path = on_path or bool(merged and merged.get("build_path") == "one-session")   # the person merged: still the same path
     if merged:
         phase = "deploy"                       # #452: the code is merged; deploy and smoke it again, no new PR
     elif sp.status == "done":
         phase = "pr"
-    elif sp.plan and not specmod.check_plan(sp, *sp.plan):
-        phase = "build"
+    elif on_path or (sp.plan and not specmod.check_plan(sp, *sp.plan)):
+        phase = "build"                        # the one-session path has no plan.md
     else:
         phase = "plan"
     if st and st["spec"] != sp.id and st["phase"] != "done" and not st.get("escalated") and not st.get("recorded"):
         runs.finish(st.get("run_id"), "abandoned")   # take-over: only after every check that can still refuse
     st = {"spec": sp.id, "phase": phase, "merge": merge is not False, "branch": f"feature/{sp.id}", "fix_rounds": 0,
           "started": dt.datetime.now().isoformat(timespec="seconds"), "recorded": False}
+    if on_path:
+        st.update({"build_path": "one-session", "merge": False})   # AC-292.11: a person merges, whatever `--merge` says
     if merged:
         st.update({k: merged[k] for k in ("pr", "merge_sha", "deployed") if merged.get(k)})
         say(f"{sp.id} is merged ({merged['pr']}, {str(merged['merge_sha'])[:7]}): resuming at deploy")
@@ -834,6 +933,10 @@ def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False, docs
     cur = run(["git", "symbolic-ref", "--short", "HEAD"], cwd=repo).stdout.strip()
     if cur != branch:
         raise PlatformError(f"on '{cur}', expected the feature branch '{branch}'", hint=f"git switch {branch}")
+    one = one_session(repo, st)
+    if one and not onesession_state.review_current(repo, st["spec"]):     # AC-292.11: no PR before checks and review passed
+        raise PlatformError(f"not ready: checks and review have not passed for {_head7(repo)}; "
+                            f"run cplat component build one-session submit {_number(repo, st['spec'])}")
     import spec_land_join
     for line in spec_land_join.join(repo, st["spec"]):       # spec 254: nothing is pushed before the spec PR landed
         say(line)
@@ -889,6 +992,9 @@ def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False, docs
     if not open_pr_ and nothing_to_merge(repo):
         raise PlatformError(f"{branch} changes nothing on origin/main: a pull request would merge an empty commit (#452)",
                             hint=f"the spec's code is already on main; resume at deploy: cplat component ship start {st['spec']}")
+    if one:                                    # AC-292.12: the checklist line and the path, before the summary reads the body
+        body = one_session_body(repo, st, body)
+        body_file.write_text(body)
     body = _summary(repo, st, title, body, body_file)
     body = _built_block(repo, st, body, body_file)
     body = _deferred_block(repo, st, body, body_file)
@@ -1892,14 +1998,14 @@ def land(repo: Path, timeout: float, interval: float, queue_timeout: float = QUE
         why = land_trace.reason(found)
         escalate(repo, why, "decision", questions=[land_trace.question(found)])
         return False, [f"NOT MERGED: {why}", f"escalated (cause decision): {land_trace.question(found)}"]
-    if st.get("spec") and st.get("branch") and st.get("merge", True) and \
+    if st.get("spec") and st.get("branch") and _merges(repo, st) and \
             run(["git", "symbolic-ref", "--short", "-q", "HEAD"], cwd=repo, check=False).stdout.strip() == st["branch"]:
         import land_bookkeeping                 # #1656: never merge a spec at `building`; push_ahead carries the commit to the PR
         for line in land_bookkeeping.finish(repo, str(st["spec"]), run):
             say(line)
     import dispatch_policy                  # spec 167: every merge into main holds the repo merge lock
     slug, who = merge_lock.slug_of(repo, pr), merge_lock.who_of(pr)
-    whole = bool(st.get("merge", True)) and "e2e" in dispatch_policy.serialize(repo)   # with e2e: the whole land phase
+    whole = _merges(repo, st) and "e2e" in dispatch_policy.serialize(repo)   # with e2e: the whole land phase
     try:
         import land_merge
         with land_merge.lock(repo, pr, slug, who, timeout, min(interval, 5)) if whole else contextlib.nullcontext() as hold:
@@ -1911,6 +2017,7 @@ def land(repo: Path, timeout: float, interval: float, queue_timeout: float = QUE
             f"(suggested: main's, then re-plan with /component:plan {number})"])
         raise LandStopped(str(e)) from e
     except land_merge.Unresolvable as e:    # spec 266: a conflict that names paths goes back to the build (before Conflict: its base)
+        _one_session_conflict(repo, st, e)
         if not e.paths:
             raise PlatformError(str(e), hint=CONFLICT_HINT) from e
         import land_replan
@@ -1920,7 +2027,17 @@ def land(repo: Path, timeout: float, interval: float, queue_timeout: float = QUE
             raise LandStopped(stop.reason) from e
         raise BackToBuild([line]) from e
     except merge_lock.Conflict as e:        # spec 171: only a conflict that is not a generated file's reaches here
+        _one_session_conflict(repo, st, e)
         raise PlatformError(str(e), hint=CONFLICT_HINT) from e
+
+
+def _one_session_conflict(repo: Path, st: dict, e: Exception) -> None:
+    """AC-292.11: a conflict with main on the one-session path stops for the person (no plan to re-plan, A12)."""
+    if not one_session(repo, st):
+        return
+    why = "conflict with main: a person resolves it (a one-session build is not re-planned)"
+    escalate(repo, why, "decision", evidence=str(e))
+    raise LandStopped(why) from e
 
 
 class BackToBuild(Exception):
@@ -2039,6 +2156,8 @@ def _land(repo: Path, st: dict, pr: str, timeout: float, interval: float, queue_
             st["fix_rounds"] = st.get("fix_rounds", 0) + 1
             save_state(repo, st)
             lines += carried + outcome.lines
+            if one_session(repo, st):          # AC-292.11: a red CI is a red check of the build: a round, or the stop
+                _one_session_red(repo, st, pr, lines)
             text ="\n".join(lines)
             if summary and outcome.exclude:
                 summary = failsum.Summary(summary.title, [c for c in summary.checks if c.name not in outcome.exclude])
@@ -2050,6 +2169,8 @@ def _land(repo: Path, st: dict, pr: str, timeout: float, interval: float, queue_
             return False, lines
         lines = [*regenerated, f"GREEN: all {len(cs)} check(s) passed on {pr}"]
         _await_corrections(repo, st, lines)
+        if one_session(repo, st):              # AC-292.11: ends at the open PR, never merges
+            return _one_session_green(repo, st, pr, lines, watch, timeout, interval, rounds)
         if not st.get("merge", True):
             st["phase"] = "done"
             st["deploy_lines"] = []
@@ -2066,6 +2187,41 @@ def _land(repo: Path, st: dict, pr: str, timeout: float, interval: float, queue_
             return result[0], [*carried, *result[1]]
         carried += result[1]
         watch = CheckWatch(repo, pr, queue_timeout, st.get("run_id"))
+
+
+def _one_session_red(repo: Path, st: dict, pr: str, lines: list[str]) -> None:
+    """A red CI on a one-session run: back to the building session as a round; with the rounds used up it stops, PR open."""
+    if not onesession_state.add_round(repo, st["spec"], "red CI"):
+        why = f"after {onesession_state.ROUND_CAP} rounds: red CI on {pr}; {pr} stays open and is not ready"
+        escalate(repo, why, "code", evidence="\n".join(lines), stage="ci")
+        raise LandStopped(why)
+    st["phase"] = "build"
+    save_state(repo, st)
+    raise BackToBuild([*lines, f"back to build: red CI on {pr}; fix in the building session and submit again"])
+
+
+def _one_session_green(repo: Path, st: dict, pr: str, lines: list[str], watch: CheckWatch, timeout: float,
+                       interval: float, rounds) -> tuple[bool, list[str]]:
+    """Green CI on a one-session run: the branch is caught up with main first (a conflict stops for the person, the PR is
+    never merged), then ready when the review is current for the code tree, else back to the build."""
+    import land_merge
+    settled = land_merge.settle(repo, pr, watch, timeout, interval, rounds, run,
+                                before_merge=lambda: (False, []),     # refuses: settle catches up and checks, never merges
+                                mode=land_merge.CATCH_UP)
+    lines = [*lines, *settled.lines]
+    if settled.updated:
+        run(["git", "pull", "-q", "--ff-only", "origin", st.get("branch") or "HEAD"], cwd=repo, check=False)
+    if settled.failed:                                # the checks of the caught-up head are red
+        _one_session_red(repo, st, pr, lines)
+    n = _number(repo, st["spec"])
+    if not onesession_state.review_current(repo, st["spec"]):
+        st["phase"] = "build"
+        save_state(repo, st)
+        raise BackToBuild([*lines, f"back to build: changed after the review ({_head7(repo)}); submit again"])
+    st["phase"] = "done"
+    st["deploy_lines"] = []
+    save_state(repo, st)
+    return True, [*lines, f"ready: {pr} passed CI and the review; a person merges it, then /component:ship {n} waits for dev"]
 
 
 def _await_corrections(repo: Path, st: dict, lines: list[str]) -> None:
@@ -2950,6 +3106,7 @@ def gate(repo: Path, hook_input: dict, run_tests: bool = True) -> dict | None:
         if session and session == ship_handoff.read_file(repo).get("by"):
             return ship_handoff.gate(repo, st, hook_input)
     mark = {"head": _head(repo, st["branch"]), "phase": st["phase"]}
+    building = st["phase"] == "build" and one_session(repo, st)
     running = stopgate.running_agents(hook_input)
     import waits
     if st.get("owner") and session == st["owner"] and stopgate.pause_requested(repo):   # AC-202.7: let it stop, count nothing
@@ -2970,14 +3127,21 @@ def gate(repo: Path, hook_input: dict, run_tests: bool = True) -> dict | None:
         return {"systemMessage": f"ship {st['spec']}: waiting for {running} background agent(s) in phase {st['phase']}"}
     if verdict.action == "escalate":
         message = stopgate.last_message(hook_input)
-        cause = no_progress_cause(repo, st, message, run_tests)
+        cause = "decision" if building else no_progress_cause(repo, st, message, run_tests)
         why = stopgate.no_progress_reason(st["phase"], message)
+        if building:                           # AC-292.9: the stop line names the criteria that are not done
+            why = onesession_state.unfinished_line(repo, st["spec"]) or why
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             escalate(repo, why, cause)
         return {"systemMessage": f"ship {st['spec']}: escalated ({why}); resume it with {command}"}
     reason = [f"The ship run of {st['spec']} is not finished (phase {st['phase']}, "
               f"stops without progress: {verdict.no_progress}/{stopgate.NO_PROGRESS_LIMIT}).",
               f"Next: {next_step(st)}."]
+    if building:                               # AC-292.9: the session hands its work to `submit`, never runs the checks itself
+        n = _number(repo, st["spec"])
+        return {"decision": "block", "reason": "\n".join([
+            reason[0], f"run cplat component build one-session submit {n} "
+                       "(with --not-done <id> for each criterion that is not done)"])}
     if st["phase"] == "build" and run_tests:
         reason += build_status(repo, st["spec"])
     reason.append("Keep going. Only if a rule needs the user (a merge conflict after its re-plan, a changed acceptance test, a CRITICAL finding, "
@@ -3165,7 +3329,13 @@ def start_plain(repo: Path, ns: argparse.Namespace) -> int:
         print("shape: " + json.dumps(shapecmd.route(repo)), flush=True)
     else:
         print(shape_line(repo))                # #869: no `cplat shape` call before `ship start`
-    st = start(repo, ns.spec, merge_flag(ns), ns.take_over, Path(ns.system_dir).resolve() if ns.system_dir else None, ns.budget)
+    prior = load_state(repo)
+    st = start(repo, ns.spec, merge_flag(ns), ns.take_over, Path(ns.system_dir).resolve() if ns.system_dir else None, ns.budget,
+               one_session_flag=getattr(ns, "one_session", False))
+    if st.get("build_path") == "one-session" and (
+            (prior and prior.get("spec") == st["spec"] and prior.get("build_path") == "one-session")
+            or onesession_state.is_one_session(repo, st["spec"])):
+        print("continues: one-session build")     # AC-292.10: the same command again, with or without the flag
     if st["phase"] in ("plan", "build", "pr"):
         say(on_branch(repo, st["branch"]))
     print(describe(st, repo if unit else None))
@@ -3195,6 +3365,7 @@ def main(argv: list[str]) -> int:
     g = p.add_mutually_exclusive_group()
     g.add_argument("--no-merge", action="store_true", help="stop at a green PR; you merge (also changes a run that already started)")
     g.add_argument("--merge", action="store_true", help="merge after green CI again, on a run started with --no-merge")
+    p.add_argument("--one-session", action="store_true", help="build in one session without a plan; a person merges the PR (spec 292)")
     p.add_argument("--take-over", action="store_true", help="move a claim on a tracked issue to this run (spec 082)")
     p.add_argument("--detach", action="store_true", help="hand the run to its own `cplat headless` process (spec 200)")
     p.add_argument("--unit", default=None, help="the unit this session runs (default $CPLAT_UNIT): print the shape, where the run "
@@ -3281,6 +3452,9 @@ def main(argv: list[str]) -> int:
             return 2
         if ns.unit and ns.detach:
             print("ERROR: --unit cannot be combined with --detach", file=sys.stderr)
+            return 2
+        if ns.merge and (ns.one_session or merge_refused(repo, ns.spec, False)):   # AC-292.11: a person merges
+            print(f"ERROR: {NEVER_MERGES}", file=sys.stderr)
             return 2
         import appship_proc
         try:

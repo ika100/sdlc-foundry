@@ -24,7 +24,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [287-failed-benchmark-and-journey-runs-get-a](specs/287-failed-benchmark-and-journey-runs-get-a/spec.md) — Failed benchmark and journey runs get a transcript review | P1 | approved | 8 |  |
 | [290-each-release-audits-the-reader-pages](specs/290-each-release-audits-the-reader-pages/spec.md) — Each release audits the reader pages against its changes | P1 | approved | 8 |  |
 | [291-benchmark-runs-compare-plain-light-and](specs/291-benchmark-runs-compare-plain-light-and/spec.md) — Benchmark runs compare plain, light and full setups | P1 | approved | 13 |  |
-| [292-one-session-builds-a-single-repo-change](specs/292-one-session-builds-a-single-repo-change/spec.md) — One session builds a single-repo change, as an option | P1 | approved | 12 |  |
 | [278-an-approved-amendment-reopens-only-the](specs/278-an-approved-amendment-reopens-only-the/spec.md) — An approved amendment reopens only the tasks it touches | P2 | approved | 9 | #1659 |
 | [280-service-images-carry-provenance-and-an](specs/280-service-images-carry-provenance-and-an/spec.md) — Service images carry provenance and an SBOM | P2 | approved | 8 | #1535 |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 7 |  |
@@ -272,6 +271,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [284-planted-instructions-in-untrusted-text](specs/284-planted-instructions-in-untrusted-text/spec.md) — Planted instructions in untrusted text are measured | P1 | done | 9 |  |
 | [285-a-session-that-read-a-secret-cannot](specs/285-a-session-that-read-a-secret-cannot/spec.md) — A session that read a secret cannot publish | P1 | done | 8 |  |
 | [289-feature-prs-state-their-docs-and-e2e-doc](specs/289-feature-prs-state-their-docs-and-e2e-doc/spec.md) — Feature PRs state their docs and e2e doc samples run | P1 | done | 8 |  |
+| [292-one-session-builds-a-single-repo-change](specs/292-one-session-builds-a-single-repo-change/spec.md) — One session builds a single-repo change, as an option | P1 | done | 12 |  |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |
 | [036-plans-are-approved-before-they-are-built](specs/036-plans-are-approved-before-they-are-built/spec.md) — Plans are approved before they are built | P2 | superseded | 4 |  |

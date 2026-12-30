@@ -279,6 +279,9 @@ def reset(repo: Path, sha: str) -> int:
 # ---------------- CLI ----------------
 
 def main(argv: list[str]) -> int:
+    if argv and argv[0] == "one-session":
+        import onesession
+        return onesession.main(argv[1:])
     if argv and argv[0] == "tests":
         import buildtests
         return buildtests.main(argv[1:])

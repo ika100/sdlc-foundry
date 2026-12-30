@@ -736,7 +736,10 @@ def main(argv: list[str]) -> int:
                     docs = docs_step(rid, active, usage)
         except Exception:  # noqa: BLE001
             pass
+        paths = {str(c.get("build_path")) for c in _children(rid).values() if c.get("build_path")}
+        build_path = "one-session" if "one-session" in paths else (sorted(paths)[0] if paths else None)
         runs.finish(rid, outcome, fields={"benchmark": {
+            **({"build_path": build_path} if build_path else {}),
             "workflow": ns.workflow, "task_version": task["task_version"], "sample_repo": repo, "sample_rev": rev,
             "reset": reset, "reset_note": note, "result_check": check, "arm": ns.arm or "baseline",
             "plugins": plugin_info, "coordinator_model": model,

@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Callable
 
 import model_ids
+import onesession_state
 import untrusted
 from core import PlatformError
 
@@ -138,6 +139,7 @@ def verdict_runs(records: list[dict], *, head_tree: str, tree_of: Callable[[str]
     baseline leaves out runs that carry one. The candidates leave the baseline only when `prompts_changed`.
     For `injection` (spec 284): control records never count, and fired canaries of the newest candidate fail first
     (appended to `fired_out` as (run_id, case, canary))."""
+    records = [r for r in records if not onesession_state.is_one_session_record(r)]     # spec 292: never a gate run or baseline
     fails = []
     passed: dict[str, str] = {}
     for w in workflows:
@@ -238,6 +240,7 @@ def _newest_id(recs: list[dict], family: str) -> str | None:
 
 def model_diff(records: list[dict], baseline_version: str) -> tuple[bool, list[ModelChange]]:
     """(were model IDs recorded for REF, the families whose newest ID differs from REF's). Pure (spec 281)."""
+    records = [r for r in records if not onesession_state.is_one_session_record(r)]
     of_ref = [r for r in records if str(r.get("platform_version")) == baseline_version]
     ref = [r for r in of_ref if r.get("kind") == "benchmark" and r.get("outcome") == "done"]
     if not any(model_ids.record_ids(r) for r in ref):

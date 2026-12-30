@@ -1,12 +1,13 @@
 # When the foundry pays off, and when plain Claude is enough
 
-This page is for anyone who decides between sdlc-foundry and Claude Code on its own. It shows what we measured on 2026-12-29, what follows for your choice, and how the foundry gets better and simpler because of it.
+This page is for anyone who decides between sdlc-foundry and Claude Code on its own. It shows what we measured on 2026-12-29 and 2026-12-30, what follows for your choice, and how the foundry gets better and simpler because of it.
 
 ## Short answer
 
 | Your task | Use | Why |
 |---|---|---|
 | A clearly described change in one existing repo | **Plain Claude Code**, with the repo's own checks in CI | Same result in every run, at about a quarter of the cost and time |
+| The same, but you want each criterion of a [spec](GLOSSARY.md#spec) reviewed and recorded | **The foundry with `--one-session`** | Same hidden-test result as the full setup for less than half the cost, but [somewhat weaker tests](#one-session-instead-of-many-agents) on the harder task |
 | A new service | **The foundry's template**, then plain Claude Code | 20 of 23 production basics in one second and without tokens; a short prompt to plain Claude gave 14 and 16 |
 | A new service, and you can list every production requirement yourself | Either one | With the full list, plain Claude met 23 of 23 |
 | Kubernetes manifests for several environments | **Plain Claude Code** for the first version | It deployed without a fix and added protections that the foundry leaves out today |
@@ -55,6 +56,37 @@ A fresh plain session then made a second change on top of each plain "safe edits
 Full is a little ahead of plain here, but not of light. So strong tests need the repo's `CLAUDE.md` and checks at most, not the role agents. With two or three results per row, the gap to plain may also be chance. The last column leaves out faults that nobody could observe, by one fixed rule for all setups.
 
 The last row had one more session. It was asked to break the new code, see whether a test notices, and add what is missing. With it, Sonnet's results came with green tests, for USD 1.67 to 2.37 and 17 to 19 minutes in total. On a light Opus result, the same extra session cost USD 4.16 and gained 3 of 120 faults, so it is not worth it there.
+
+## One session instead of many agents
+
+Step S1 of the plan below is built as an option: [`--one-session`](unattended-delivery.md#build-in-one-session-try-it). One session writes code, tests and docs. Then `cplat` runs the checks, tries up to 20 small faults and starts a fresh reviewer that can only read. On 2026-12-30 we compared it with the full setup, on the same two tasks and with the same hidden tests. The first full runs are the ones from the table above.
+
+| | Due dates, one session | Due dates, full | Safe edits, one session | Safe edits, full |
+|---|---|---|---|---|
+| Runs | 3 | 3 | 3 | 3 |
+| Hidden tests passed | 67 of 67 each | 67 of 67 each | 80 of 80 each | 80 of 80 each |
+| Cost per run, USD | 2.62, 2.93, 2.44 | 5.75, 7.37, 5.09 | 4.50, 4.36, 3.40 | 10.92, 10.69, 10.74 |
+| Minutes per run | 16, 27, 20 | 28, 34, 26 | 33, 39, 22 | 60, 57, 82 |
+| Faults its own tests caught | 137 of 146 (94 %) | 186 of 197 (94 %) | 316 of 360 (88 %) | 335 of 360 (93 %) |
+| Without faults that change nothing | 137 of 143 (96 %) | 186 of 190 (98 %) | 314 of 334 (94 %) | 333 of 341 (98 %) |
+| Missed faults that a caller can notice | 0 | 0 | 8 | 3 |
+
+We set four limits before the first result. The option meets three of them.
+
+| Limit | Result | Met |
+|---|---|---|
+| Every run passes every hidden test | 6 of 6 runs | yes |
+| At most half the cost of the full setup | 46 % and 41 %, comparing the middle runs | yes |
+| The reviewer refuses results that we broke on purpose | All four: a deleted test, a weakened test, a lint rule turned off and a criterion that is not met | yes |
+| Catches about as many faults as the full setup | Level on "due dates". On "safe edits", all three runs were below all three full runs | **no** |
+
+**What the missed limit means.** The delivered code was right in every run, but on the harder task its tests protect it less well against a later mistake. For example, no test in one run checked the history of an entry that a batch created. We found the 8 and the 3 by sending 101 requests to each version with a missed fault. These numbers are small, so chance may explain part of the difference.
+
+**Compared with plain Claude Code.** On "safe edits", the one-session tests caught about as many faults as those of the plain runs above (88 % each), for more money: USD 3.40 to 4.50 against USD 2.70 to 3.39. What the option adds is a review against each criterion, a record of it and a stop when a test or a check was weakened.
+
+**What the comparison repaired.** We found two defects in the option and fixed them after the six runs. A second submit after a passed review crashed. And turning off strict type checking was not on the list that the reviewer must judge; with the fix, it refuses that too. A harmless change passes.
+
+**What follows.** `--one-session` stays an option that you choose for each run, and a person merges every pull request. Use it for small and medium changes in one repo. Keep the full setup where a missing test would be expensive, such as moving data or security. The default changes only after the larger comparison in step S1.
 
 ## A new service
 
@@ -107,6 +139,8 @@ The platform records its runs. These figures cover 45 days up to 2026-12-29.
 - Folder and branch names contained words such as `plain` and `pilot`, so a session could have guessed that it was being tested.
 - Plain Claude has never made the whole journey from an empty folder to prod, which takes the foundry 89 minutes and USD 14.69.
 - On the test cluster we applied the manifests by hand, not with Argo CD. For the restore we used another S3 endpoint and smaller database pods.
+- In the comparison of 2026-12-30, the full setup ran on a slightly older version of the platform, and the reviewer of the one-session runs used Opus 5.5.
+- We wrote the 101 requests after we had seen which faults were missed, but used the same ones for both setups.
 - One full run stopped at once because our own setup used a spec number twice. We started it again; the table shows the second start.
 - Other work ran on the same computer, so times are rough. Costs are list prices.
 
@@ -118,20 +152,20 @@ Each step names its proof. A step that misses its proof is dropped.
 |---|---|---|---|
 | I1 | Render default CPU and memory requests, network policies, a disruption budget and spread replicas | Plain Claude does it in every run, the foundry in none | `kube-linter` finds nothing in the rendered sample; the e2e test stays green; an e2e step empties one of two nodes and the API keeps answering |
 | I2 | Close the three gaps of the service template | It promises a coverage limit that does not exist | The 23 checks run in CI against the rendered template and all pass |
-| I3 | Give the fault check enough time to try every fault. Start a session to strengthen the tests only when it catches fewer than 90 % | Today it tries too few faults to say anything. The extra session helped Sonnet much and Opus hardly | Three builds in a row try all their faults and end at 90 % or more |
+| I3 | Give the fault check enough time to try every fault, also with `--one-session`, which tries 20 of about 150 on "safe edits". Start a session to strengthen the tests only when it catches fewer than 90 % | Today it tries too few faults to say anything. The extra session helped Sonnet much and Opus hardly | Three builds in a row try all their faults and end at 90 % or more |
 | I4 | Benchmark what plain Claude gets wrong: restore, upgrade, moving data, a node failure | Every setup solves the coding tasks, so they cannot tell setups apart | Plain Claude fails the new task at least once in three runs |
 
 ## Plan: simplify
 
 | # | Step | Why | Proof that it worked |
 |---|---|---|---|
-| S1 | One session plans, writes code and tests, and opens the PR. CI, the fault check and one review by a fresh agent follow. Role agents stay for changes across several repos | Same hidden-test result, a quarter of the cost; half of the full run's cost is coordination | Three tasks, three runs each: every hidden test passes, at least as many faults caught as today, at most half the cost |
+| S1 | One session plans, writes code and tests, and opens the PR. CI, the fault check and one review by a fresh agent follow. Role agents stay for changes across several repos | Same hidden-test result, a quarter of the cost; half of the full run's cost is coordination | Three tasks, three runs each: every hidden test passes, at least as many faults caught as today, at most half the cost. **Status 2026-12-30:** built as an option; [two tasks measured](#one-session-instead-of-many-agents), the fault limit is not met yet |
 | S2 | Stop locking tests that were written before the code. A reviewer checks changed tests instead | The largest single cause of stops | Stops per shipped spec fall by a quarter in 30 days, and no more bugs are found after the merge than before |
 | S3 | A new platform feature needs a real system that asks for it | Most of the cost goes into the platform itself | The platform's share of the cost falls below half within 60 days |
 
 **Keep as it is:** the templates in all languages, the GitOps generator, backup and restore, promotion by digest, the CI checks and `/platform:fleet`. They cost no tokens to run, and that is where the foundry was ahead.
 
-**Order.** I2 and I1 first, because they are small and help every generated repo. Then I3, because S1 and S2 rely on it as their safety net. Then S1 behind an option, next to today's path, until its proof is in. S3 is a decision for the maintainer and needs no code.
+**Order.** I2 and I1 first, because they are small and help every generated repo. Then I3, because S1 and S2 rely on it as their safety net. S1 is built as an option next to today's path and stays one until its proof is in; I3 is the next step for it. S3 is a decision for the maintainer and needs no code.
 
 ## Background
 
