@@ -1,7 +1,7 @@
 ---
 spec_id: 266-a-pr-that-conflicts-with-main-goes-back
 title: A PR that conflicts with main goes back to re-plan
-status: building
+status: done
 priority: P1
 shape: platform
 explored: true
@@ -98,3 +98,4 @@ None.
 - 2026-12-27 building
 - 2026-12-29 amended: AC-266.2 has its built wording again, and the one addition its check accepts is stated in AC-266.10 only, so the tests of the built criterion stay as they are, by the person's decision
 - 2026-12-29 approved
+- 2026-12-30 done
