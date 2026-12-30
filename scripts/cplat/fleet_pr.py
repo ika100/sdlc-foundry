@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import core
+import ghaccess
 import pr
 import pr_rules
 import ship
@@ -50,8 +51,8 @@ def _first(text: str) -> str:
     return lines[0].strip() if lines else ""
 
 
-def _git(ctx: Ctx, *args: str, check: bool = True) -> str:
-    return run(["git", *args], cwd=ctx.clone, check=check).stdout.strip()
+def _git(ctx: Ctx, *args: str, check: bool = True, env: dict[str, str] | None = None) -> str:
+    return run(["git", *args], cwd=ctx.clone, check=check, env=env).stdout.strip()
 
 
 def _gh(ctx: Ctx, step: str, args: list[str], input: str | None = None) -> str:
@@ -222,12 +223,14 @@ def update(ctx: Ctx, old: str | None, target: str, ref: str | None) -> Result:  
     if not report.data:
         return Result("up to date", None, existing["url"] if existing else None, [])
     nxt = follow_ups(report)
+    step = ghaccess.update_push_step(ctx.clone, ctx.default_branch, branch, ctx.slug)   # spec 293: workflow files need the full login
+    login = ghaccess.full_login(step) if step else None
     if head:
         sha = _git(ctx, "rev-parse", f"origin/{head}")
         if _git(ctx, "rev-parse", "HEAD^{tree}") != _git(ctx, "rev-parse", f"origin/{head}^{{tree}}"):
-            _git(ctx, "push", "-q", f"--force-with-lease={head}:{sha}", "origin", branch)
+            _git(ctx, "push", "-q", f"--force-with-lease={head}:{sha}", "origin", branch, env=login)
     else:
-        _git(ctx, "push", "-q", "-u", "origin", branch)
+        _git(ctx, "push", "-q", "-u", "origin", branch, env=login)
     title = pr_rules.fit(f"chore: platform update {old or 'none'} → {target}")
     body = pr_body(old, target, report.data, nxt)
     if existing:
