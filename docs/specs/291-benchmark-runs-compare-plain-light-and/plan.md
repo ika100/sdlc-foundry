@@ -59,6 +59,7 @@ tasks:
     covers: [AC-291.1, AC-291.3]
     parallel_safe: true
     depends_on: [t4, t5]
+    done: true
   - id: t9
     title: existing-change candidate on a private pypiserver copy, with adoption patch
     files: [scripts/cplat/benchmark/compare/tasks.json, scripts/cplat/benchmark/compare/existing-change/statement.md, scripts/cplat/benchmark/compare/existing-change/hidden/conftest.py, scripts/cplat/benchmark/compare/existing-change/hidden/test_yanked.py, scripts/cplat/benchmark/compare/existing-change/reference.patch, scripts/cplat/benchmark/compare/existing-change/adoption.patch]
