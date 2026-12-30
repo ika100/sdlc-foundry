@@ -61,6 +61,7 @@ def test_attest_runs_after_the_publish_on_main_only_ac_280_4(t):  # AC-280.4
 @pytest.mark.parametrize("t", IMAGE)
 def test_nothing_that_pins_dev_waits_for_attest_ac_280_4(t):  # AC-280.4
     j = jobs(t)
+    attest(t)                                                 # the job exists: the absence checks below mean something
     assert as_list(j["pin-dev"]["needs"]) == ["docker-publish"]
     for name, job in j.items():
         if name != "attest":
@@ -147,6 +148,7 @@ def test_the_job_reads_this_runs_sbom_and_digest_artifacts_ac_280_2(t):  # AC-28
 
 @pytest.mark.parametrize("t", IMAGE)
 def test_the_release_run_creates_no_attestation_ac_280_3(t):  # AC-280.3
+    attest(t)                                                 # the job exists: the absence checks below mean something
     rel = jobs(t)["release-image"]
     perms = rel.get("permissions") or {}
     assert "id-token" not in perms and "attestations" not in perms
@@ -216,4 +218,5 @@ def test_the_section_explains_the_reused_image_attestations_ac_280_7():  # AC-28
 
 def test_the_section_follows_the_hardening_list_ac_280_7():  # AC-280.7
     text = (ROOT / "SECURITY.md").read_text()
+    assert "## Verifying a service image" in text, "SECURITY.md has no section '## Verifying a service image'"
     assert text.index("## Hardening already in place") < text.index("## Verifying a service image")
