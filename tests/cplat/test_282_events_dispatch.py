@@ -192,7 +192,7 @@ def test_a_report_ends_the_same_when_its_event_cannot_be_written_ac_282_10(world
     s.block_events()
     r = s265.report(world, s265.outcome(doc, "done"))
     assert r.rc == 0 and f"reported {doc['claim_id']}: done" in r.out and not s.notes(r.out)
-    assert len(s.notes(r.err)) == 1
+    assert len(s.notes(r.err)) == 2  # two events: the claim's and its run record's run-ended (design A11)
     assert [c["claim_id"] for c in world.run("status", "--json").json()["slots"]["remote"]] == []     # the slot is free as without events
 
 
@@ -202,8 +202,8 @@ def test_a_lost_lease_ends_the_same_when_its_event_cannot_be_written_ac_282_10(w
     s265.later(world, 361)
     r = world.run("status")
     assert r.rc == 0 and f"lease expired: {doc['claim_id']}" in r.out and not s.notes(r.out)
-    assert len(s.notes(r.err)) == 1
-    again = world.run("status")
+    assert len(s.notes(r.err)) == 2  # two events: the claim's and its run record's run-ended (design A11)
+    again =world.run("status")
     assert again.rc == 0 and s.notes(again.err) == []                                   # the lease is lost once
 
 

@@ -31,12 +31,14 @@ tasks:
     covers: [AC-282.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: A drain writes one drained event
     files: [scripts/cplat/dispatch_drain.py, scripts/cplat/dispatch_state.py, scripts/cplat/dispatch.py, scripts/cplat/dispatch_cycle.py]
     covers: [AC-282.8, AC-282.10, AC-282.11]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t6
     title: Merges cplat made write pr-merged
     files: [scripts/cplat/land_merge.py, scripts/cplat/appship_merge.py, scripts/cplat/ship.py]
