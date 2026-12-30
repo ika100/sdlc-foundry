@@ -85,8 +85,10 @@ def _row(cells: list[str]) -> str:
     return "| " + " | ".join(cells) + " |"
 
 
-def _table(st: dict, comps: dict, dead: bool) -> tuple[list[str], list[tuple[str, str, str, list[str]]], int]:
-    """The report table, the stopped components as (name, step, reason, lines) and the number of `merging` follow-up cells."""
+def _table(st: dict, comps: dict, dead: bool, ask: bool = True) -> tuple[list[str], list[tuple[str, str, str, list[str]]], int]:
+    """The report table, the stopped components as (name, step, reason, lines) and the number of `merging` follow-up cells.
+
+    `ask=False` leaves the follow-up cells unread (no GitHub call): the caller wants only the stopped components."""
     rows = [_row(HEAD), _row(["---"] * len(HEAD))]
     stopped: list[tuple[str, str, str, list[str]]] = []
     merging = 0
@@ -101,7 +103,7 @@ def _table(st: dict, comps: dict, dead: bool) -> tuple[list[str], list[tuple[str
             stopped.append((n, str(stop.get("step")), str(stop.get("reason")), list(stop.get("lines") or [])))
         version = res.get("version") or f"stopped at {stop.get('step')}"
         commit = waits.short(res["commit"]) if res.get("commit") else "-"
-        cell, state = _follow_up(res)
+        cell, state = _follow_up(res) if ask else ("-", None)
         merging += state == "merging"
         rows.append(_row([n, version, commit, res.get("tag_job") or "-", cell,
                           ", ".join(res.get("issues") or []) or "-"]))
@@ -131,7 +133,7 @@ def _write_events(gitops: Path, st: dict, comps: dict, dead: bool) -> None:
     """Spec 282: one `release-finished` per component, once per release (`st["events_written"]`)."""
     if st.get("events_written"):
         return
-    _, stopped, _ = _table(st, comps, dead)
+    _, stopped, _ = _table(st, comps, dead, ask=False)
     failed = {s[0] for s in stopped}
     for e in st.get("components") or []:
         events.emit("release-finished", repo=e.get("repo"), ref="v" + str(e.get("version")).lstrip("v"),

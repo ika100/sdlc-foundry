@@ -59,7 +59,7 @@ def test_a_read_only_events_dir_is_one_note_and_none(capsys):
         assert err.startswith("note: event not written: ") and len(err.strip().splitlines()) == 1
     finally:
         events.path().chmod(0o600)
-        d.chmod(0o700)
+        d.chmod(0o750)
 
 
 def test_prune_keeps_the_id_and_sets_pruned_through(monkeypatch):
