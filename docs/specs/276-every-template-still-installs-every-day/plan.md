@@ -17,12 +17,14 @@ tasks:
     covers: [AC-276.1, AC-276.2, AC-276.3, AC-276.4, AC-276.5, AC-276.6, AC-276.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Install results become one issue per package, commented at most daily and when green again
     files: [scripts/template_install_issues.py, scripts/cplat/autoissue.py, tests/cplat/test_template_install_issues_internals.py]
     covers: [AC-276.3]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: Daily, manual and pull request workflow template-install, docs and changelog
     files: [.github/workflows/template-install.yml, docs/templates.md, docs/changelog.d/276-every-template-still-installs-every-day.added.md]
