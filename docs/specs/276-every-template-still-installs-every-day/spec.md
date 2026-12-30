@@ -55,6 +55,7 @@ The locked tools.
 - Decided by the user (2026-12-30, stop of spec-276.2): Widen AC-238.2 and its test_238_workflow test to also allow template-install.yml report job with issues: write, or have report use a separate token secret as GH_TOKEN? Answer: "Approved by the user (2026-12-30): the report job of template-install.yml may write issues too. AC-238.2 and its test are changed on this branch. Go on with t4. ADR-178 of this branch is taken on main: renumber it with cplat spec adr-next."
 - Decided by the user (2026-12-30, stop of spec-276.2): Also: ADR-178 number clashes with 178-ship-units-run-in-parallel-slots on feature/270 branch; renumber via cplat spec adr-next before the PR? Answer: "yes"
 - Decided by the user (2026-12-30, stop of spec-276.3): verification unit: cplat quiet test-fast hangs (detached pid 54602, >27 min, exit 2 on every follow; it passed in 6s at session start); needs someone to inspect/kill pid 54602 and rerun Answer: "The test run did not hang: it ran the whole suite in 28 minutes (20500 passed) and has ended. Its two failures are the known flaky tests of test_172_quiet.py; rerun alone they pass (2 passed). Merge main first, then go on with the verification."
+- Decided by the user (2026-12-30, stop of spec-276.4): branch is 26 commits behind origin/main; the answer says merge main first, but git merge is refused in this session (needs approval); a person merges main or allows it, then rerun the land unit Answer: "No merge of main is needed in the session: only docs/adr/README.md and docs/backlog.md differ in a conflicting way, both generated, and cplat component ship pr and land settle them. Open the pull request and land it. The added devbox test of AC-276.6 (75c504f3) only adds a check."
 
 ## Risks
 
@@ -75,3 +76,4 @@ The locked tools.
 - 2026-12-30 answer to the stop of spec-276.2 approved by the user: "yes"
 - 2026-12-30 answer to the stop of spec-276.3 approved by the user: "The test run did not hang: it ran the whole suite in 28 minutes (20500 passed) and has ended. Its two failures are the known flaky tests of test_172_quiet.py; rerun alone they pass (2 passed). Merge main first, then go on with the verification."
 - 2026-12-30 done
+- 2026-12-30 answer to the stop of spec-276.4 approved by the user: "No merge of main is needed in the session: only docs/adr/README.md and docs/backlog.md differ in a conflicting way, both generated, and cplat component ship pr and land settle them. Open the pull request and land it. The added devbox test of AC-276.6 (75c504f3) only adds a check."
