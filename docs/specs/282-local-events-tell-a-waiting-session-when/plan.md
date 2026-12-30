@@ -45,18 +45,21 @@ tasks:
     covers: [AC-282.9, AC-282.10]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t7
     title: Platform, component and system releases write release-finished
     files: [scripts/cplat/platrelease_publish.py, scripts/cplat/comprelease.py, scripts/cplat/sysrelease_wait.py]
     covers: [AC-282.9, AC-282.10]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t8
     title: The event lines on the public JSON page, dispatch guide and changelog
     files: [scripts/cplat/json_outputs.py, docs/JSON-OUTPUTS.md, tests/cplat/support_json_outputs.py, tests/cplat/test_json_outputs_unit.py, docs/dispatch.md, docs/changelog.d/282-local-events.added.md]
     covers: [AC-282.2]
     parallel_safe: true
     depends_on: [t2]
+    done: true
 ---
 
 # Plan — 282 Local events tell a waiting session when something finishes
