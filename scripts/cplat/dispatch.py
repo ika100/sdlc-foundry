@@ -38,6 +38,7 @@ import dispatch_budget
 import dispatch_build_claim
 import dispatch_claim
 import dispatch_cycle
+import dispatch_drain
 import dispatch_hold
 import dispatch_items
 import dispatch_platform
@@ -308,6 +309,7 @@ def _expire_and_publish(repo: Path, policy) -> None:
 def _plan(repo: Path, as_json: bool) -> int:
     policy = dispatch_policy.load(repo)
     _expire_and_publish(repo, policy)
+    dispatch_drain.settle(repo, ds.slug_of(repo))
     doc = dispatch_cycle.evaluate(repo, policy, max_age=0)
     _json(doc) if as_json else _out(dispatch_view.render_plan(doc))
     return 0
@@ -316,6 +318,7 @@ def _plan(repo: Path, as_json: bool) -> int:
 def _status(repo: Path, as_json: bool) -> int:
     policy = dispatch_policy.load(repo)
     _expire_and_publish(repo, policy)
+    dispatch_drain.settle(repo, ds.slug_of(repo))
     doc = dispatch_view.status_doc(repo, ds.slug_of(repo), policy)
     _json(doc) if as_json else _out(dispatch_view.render_status(doc))
     return 0
@@ -356,6 +359,7 @@ def _pause(repo: Path, drain: bool) -> int:
     mode = ds.pause(ds.slug_of(repo), drain)
     _out("draining: running units finish, nothing new starts" if mode == "drain"
          else "paused: nothing new starts; running units stop at their next stop")
+    dispatch_drain.settle(repo, ds.slug_of(repo))
     return 0
 
 
