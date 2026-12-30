@@ -38,6 +38,7 @@ tasks:
     covers: [AC-266.2, AC-266.3, AC-266.4, AC-266.5, AC-266.6, AC-266.8, AC-266.9, AC-266.10]
     parallel_safe: true
     depends_on: [t2, t3, t4]
+    done: true
   - id: t6
     title: The re-plan prompts tell the architect to assign unassigned paths; SETTLED and STOPPED from resolved; plugin versions
     files: [plugins/component/references/build-replan.md, plugins/svc/agents/architect.md, docs/rules/plugins/component/references/build-replan.yml, docs/rules/plugins/svc/agents/architect.yml, plugins/component/.claude-plugin/plugin.json, plugins/svc/.claude-plugin/plugin.json, .claude-plugin/marketplace.json]

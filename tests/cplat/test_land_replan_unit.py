@@ -56,10 +56,10 @@ def test_a_path_whose_newest_commit_names_no_task_is_a_blocker(world, capsys):
     conflict_in_unowned(world)
     head = git(world.repo, "rev-parse", "HEAD")
     rc, out, err = started(world, capsys, ("extra.txt",))
-    assert rc == 4, out + err
-    assert "no task of the plan changed extra.txt" in out
+    assert rc == 0, out + err
+    assert "UNASSIGNED extra.txt" in out
     assert git(world.repo, "rev-parse", "HEAD") == head
-    assert state(world)["phase"] == "land" and state(world)["cause"] == "decision"
+    assert state(world)["land_replan"]["unassigned"] == ["extra.txt"]
     clean_checkout(world)
 
 
@@ -68,8 +68,11 @@ def test_a_message_that_names_two_tasks_names_none(world, capsys):
     feature_commit(world, {"extra.txt": "base\n"}, "feat: extra, t1 and t2 together")
     world.other_commit({"extra.txt": "main\n"})
     feature_commit(world, {"extra.txt": "feature\n"}, "feat: extra, t1 and t2 together again")
+    head = git(world.repo, "rev-parse", "HEAD")
     rc, out, err = started(world, capsys, ("extra.txt",))
-    assert rc == 4, out + err
+    assert rc == 0, out + err
+    assert "UNASSIGNED extra.txt" in out
+    assert git(world.repo, "rev-parse", "HEAD") == head
 
 
 # ---------------- the `done` edit ----------------

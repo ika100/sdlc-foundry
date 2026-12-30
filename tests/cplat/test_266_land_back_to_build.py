@@ -229,15 +229,15 @@ def test_the_pr_block_names_the_land_re_plan_with_paths_and_tasks(world, store):
 # ---------------- AC-266.4: the bounds ----------------
 
 def test_a_path_no_task_changed_is_a_blocker_that_escalates_and_changes_nothing(world, capsys):  # AC-266.4
+    # Name and tag kept for test-diff: since the amendment the path is no blocker; the architect gets it as UNASSIGNED.
     conflict_in_unowned(world)
     go_back(world, capsys)
     head = git(world.repo, "rev-parse", "HEAD")
     rc, out, err = build(world, capsys, "replan-land")
-    assert rc == 4, out + err
-    stop = [ln for ln in out.splitlines() if ln.startswith("STOPPED: ")]
-    assert len(stop) == 1 and "extra.txt" in stop[0]
+    assert rc == 0, out + err
+    assert "UNASSIGNED extra.txt" in out and "STOPPED" not in out
     st = state(world)
-    assert st["phase"] == "land" and st["cause"] == "decision" and "extra.txt" in st["escalated"]
+    assert st["phase"] == "build" and "escalated" not in st
     assert git(world.repo, "rev-parse", "HEAD") == head
     clean_checkout(world)
 

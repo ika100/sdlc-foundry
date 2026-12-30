@@ -6,7 +6,7 @@
   cplat.py build replan-land <spec>     spec 266: start the re-plan of a PR that conflicts with main (exit 0, 1, 4)
   cplat.py build replan-commit <spec>
   cplat.py build replan-abort <spec> --reason TEXT
-  cplat.py build resolved <spec> <task>
+  cplat.py build resolved <spec> <task>     exit 0, 4 (spec 266: the gate samples restamp after a land re-plan was refused)
   cplat.py build reset <sha>     a coder moves its fresh agent worktree to the feature head
   cplat.py build tests ...       the build's test-running steps (buildtests.main)
   cplat.py build reviewed ...    the reviewed marker commit that freezes the acceptance tests (testreview.main)
@@ -203,6 +203,20 @@ def _rebuilds(repo: Path) -> list[dict]:
     return [{k: t.get(k) for k in ("task", "cid", "file", "reason")} for t in items if isinstance(t, dict)]
 
 
+UNASSIGNED_LINES = 80
+
+
+def _unassigned_diffs(repo: Path, land: dict | None) -> list[dict]:
+    """AC-266.10: the paths no task lists, each with the branch's change to it (the architect has no shell)."""
+    land = land or {}
+    paths = [str(p) for p in land.get("unassigned") or []]
+    pre, base = str(land.get("pre") or ""), str(land.get("base") or "")
+    if not paths or land.get("state") != "pending" or not pre or not base:
+        return []
+    mb = _out(repo, "merge-base", pre, base) or base
+    return [{"path": p, "diff": _git(repo, "diff", mb, pre, "--", p).stdout.rstrip("\n")} for p in paths]
+
+
 def state(repo: Path, ref: str, as_json: bool) -> int:
     sp, tasks = _load(repo, ref)
     done = {t.get("id") for t in tasks if t.get("done")}
@@ -215,9 +229,10 @@ def state(repo: Path, ref: str, as_json: bool) -> int:
     builds = len([h for h in hist if h["kind"] == "build"])
     land = land_replan.current(repo)
     rebuilds = _rebuilds(repo)
+    unassigned = _unassigned_diffs(repo, land)
     if as_json:
         print(json.dumps({"spec": sp.id, "cap": replan.CAP, "count": builds, "replans": replans, "pending": pending,
-                          "land": land, "rebuilds": rebuilds}, indent=2))
+                          "land": land, "rebuilds": rebuilds, "unassigned": unassigned}, indent=2))
         return 0
     lines = [f"re-plans: {builds} of {replan.CAP}"]
     for r in replans:
@@ -229,6 +244,12 @@ def state(repo: Path, ref: str, as_json: bool) -> int:
         lines.append(f"pending: {p['task']} with {replan._who(p['with'])}: {', '.join(p['paths'])} (branch {branch})")
     if land and land.get("state"):
         lines.append(f"land re-plan: {land['state']} ({', '.join(land.get('paths') or [])})")
+    for u in unassigned:
+        lines.append(f"unassigned: {u['path']} (no task lists it; add it to the files of exactly one task)")
+        diff = u["diff"].splitlines()
+        lines += [f"    {ln}" for ln in diff[:UNASSIGNED_LINES]] or ["    (no change of the branch)"]
+        if len(diff) > UNASSIGNED_LINES:
+            lines.append(f"    … {len(diff) - UNASSIGNED_LINES} more lines")
     lines += [f"rebuild: {r['task']} ({r['cid']} rejected: {r['reason']})" for r in rebuilds]     # spec 269
     print("\n".join(lines))
     return 0
@@ -316,7 +337,7 @@ def main(argv: list[str]) -> int:
             print(f"{len(errs)} error(s)")
             return 1
         sp = specmod.find(repo, ns.spec)
-        if replan.is_land(replan.pending(repo, sp.id)):
+        if replan.land_pending(repo, sp.id):
             code, lines = land_replan.commit_land(repo, sp, replan.pending(repo, sp.id))
             print("\n".join(lines))
             if code == 0:
@@ -333,4 +354,7 @@ def main(argv: list[str]) -> int:
         print(replan.abort(repo, ns.spec, ns.reason))
         return 0
     print(replan.resolve(repo, ns.spec, ns.task))
-    return 0
+    code, lines = land_replan.after_task(repo, specmod.find(repo, ns.spec))
+    if lines:
+        print("\n".join(lines))
+    return code
