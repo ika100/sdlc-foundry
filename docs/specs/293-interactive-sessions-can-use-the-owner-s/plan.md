@@ -59,18 +59,21 @@ tasks:
     covers: [AC-293.7]
     parallel_safe: true
     depends_on: [t3]
+    done: true
   - id: t8
     title: "Full-login step: pushing a /platform:update branch that changes workflow files"
     files: [scripts/cplat/pr_open.py, scripts/cplat/fleet_pr.py]
     covers: [AC-293.7]
     parallel_safe: true
     depends_on: [t3]
+    done: true
   - id: t10
     title: "pr wait: say when GitHub refuses a rerun or cancel in a limited session"
     files: [scripts/cplat/ship.py]
     covers: [AC-293.4]
     parallel_safe: true
     depends_on: [t3]
+    done: true
 human_steps:
   - "Early probe (spec note): with an App that has the permissions of AC-293.1, mint a session token for a private repo with an open PR and run `gh pr checks <pr>` and `gh api repos/<o>/<r>/commits/<sha>/status`; if commit statuses or checks are missing, stop and decide whether the App gets more access"
   - "Owner of an existing App: run `cplat platform app setup` in the system or cluster repo once and grant Checks: read and Actions: read in the page it opens, then accept them on the installation"
