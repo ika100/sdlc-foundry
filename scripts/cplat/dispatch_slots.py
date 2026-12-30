@@ -10,7 +10,7 @@
   plan_files(text) -> frozenset | None       the files of the tasks of a plan that are not done and not of another repo
   candidate_files(cand) -> frozenset | None  the same from the snapshot's plan of a ship candidate
   overlapping(mine, theirs, repo=None)       the paths of `mine` that overlap one of `theirs`, sorted
-  live_claims(slug, now=None) -> [dict]      the remote ship claims under a live lease (`state.json["claims"]`)
+  live_claims(slug, now=None) -> [dict]      the remote ship claims building under a live lease (`dispatch_claims.live`)
   pace_cap(pace, total, running, now)        `(cap, "pace" | None)`: the weekly projection lowers the ship cap toward 1
   estimate_usd(slug, policy, state)          what one ship unit costs, or None
   budget_short(slug, policy, state, usage, ships) -> str | None   the detail of a `budget` hold, None while the day still covers one more
@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import dispatch_backlog
+import dispatch_claims
 import dispatch_gate
 import dispatch_ready
 import dispatch_state as ds
@@ -147,19 +148,8 @@ def overlapping(mine: frozenset[str], theirs: frozenset[str], repo: Path | None 
 
 def live_claims(slug: str, now: dt.datetime | None = None) -> list[dict]:
     now = ds.now() if now is None else now
-    out = []
-    for claim in (ds.load(slug).get("claims") or {}).values():
-        if not isinstance(claim, dict) or claim.get("kind") != "ship" or claim.get("reported_at"):
-            continue
-        try:
-            expires = dt.datetime.fromisoformat(str(claim.get("lease_expires_at")))
-        except ValueError:
-            continue
-        if expires.tzinfo:
-            expires = expires.astimezone().replace(tzinfo=None)
-        if expires > now:
-            out.append(claim)
-    return out
+    return [c for c in dispatch_claims.live(slug, now)
+            if c.get("status") == dispatch_claims.BUILDING and c.get("kind") == "ship" and not c.get("reported_at")]
 
 
 def _read(path: Path) -> str | None:
