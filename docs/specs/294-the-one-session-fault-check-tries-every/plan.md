@@ -31,6 +31,7 @@ tasks:
     covers: [AC-294.1, AC-294.3, AC-294.4]
     parallel_safe: true
     depends_on: [t2, t3]
+    done: true
   - id: t5
     title: ADR-181 sentence, reader pages, comparison page and changelog fragment
     files: [docs/adr/181-one-session-build-trades-locked-tests-for-fault-check-and-independent-review.md, docs/unattended-delivery.md, docs/FOUNDRY-VS-PLAIN.md, docs/changelog.d/294-one-session-fault-check-tries-every-fault.changed.md]

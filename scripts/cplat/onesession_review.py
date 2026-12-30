@@ -67,11 +67,6 @@ class Review:
     model: str = DEFAULT_MODEL
 
 
-def survivor_pairs(survivors: list[str]) -> list[tuple[str, str]]:
-    """The survivors of the fault check as `F<n>` ids in order."""
-    return [(f"F{i}", s) for i, s in enumerate(survivors, 1)]
-
-
 def survivor_rows(survivors: list[dict]) -> list[dict]:
     """Every survivor sorted by file and line (stable), with ids `F1…` and `fault` text `<file>:<line> <what>`."""
     ordered = sorted(survivors, key=lambda s: (s["file"], s["line"]))
