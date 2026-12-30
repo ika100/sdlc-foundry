@@ -91,7 +91,7 @@ def weak_but_for(what):
 
 def test_no_maximum_applies_and_the_line_counts_every_fault_ac_294_1(repo, monkeypatch):  # AC-294.1
     many(repo, 10)                                                   # 30 possible faults
-    fake = Fake(monkeypatch, repo)
+    fake = Fake(monkeypatch, repo, run_secs=1)
     r = one_session(repo)
     assert (r["selected"], r["tried"], r["caught"], r["survivors"]) == (30, 30, 30, [])
     assert len(fake.tried_texts()) == 30

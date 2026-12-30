@@ -17,6 +17,7 @@ tasks:
     covers: [AC-294.1, AC-294.2, AC-294.3, AC-294.5]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: Reviewer gets every survivor sorted and grouped by line, with the not-observable rule
     files: [scripts/cplat/onesession_review.py, tests/cplat/test_onesession_review.py]
