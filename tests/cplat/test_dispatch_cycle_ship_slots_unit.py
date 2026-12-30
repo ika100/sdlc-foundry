@@ -11,6 +11,7 @@ import pytest
 import dispatch_agent
 import dispatch_backlog
 import dispatch_budget
+import dispatch_claims
 import dispatch_cycle as dc
 import dispatch_gate
 import dispatch_pace
@@ -120,8 +121,9 @@ def test_a_spec_without_a_plan_starts_ac_270_4(env):  # AC-270.4
 
 
 def test_a_live_claim_counts_as_a_holder_and_its_overlap_holds_ac_270_10(env, monkeypatch):  # AC-270.10
-    env.state["claims"] = {"c-1": {"item": "spec-009", "kind": "ship", "branch": "feature/9", "spec": "009-s",
-                                   "lease_expires_at": "2999-01-01T00:00:00", "reported_at": None}}
+    claim = {"claim_id": "c-1", "item": "spec-009", "kind": "ship", "branch": "feature/9", "spec": "009-s",
+             "status": dispatch_claims.BUILDING, "lease_expires_at": "2999-01-01T00:00:00", "reported_at": None}
+    monkeypatch.setattr(dispatch_claims, "live", lambda slug, now=None: [claim])
     monkeypatch.setattr(dispatch_slots, "_show", lambda repo, branch, spec: plan("src/shared.py"))
     sched = schedule(env, policy(3), [], candidate(1, "src/shared.py"), candidate(2, "src/x.py"))
     assert env.started == ["spec-002"]
