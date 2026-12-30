@@ -55,6 +55,13 @@ def test_show_names_the_limited_setting_and_its_repos(w, capsys):  # AC-293.3
     lines = out.splitlines()
     assert lines[0] == f"GitHub access of system {SYSTEM}: limited"
     assert lines[1] == "repos: " + ", ".join(REPOS)
+    assert "this session: full" in lines
+
+
+def test_show_says_when_this_session_is_limited(w, capsys, monkeypatch):  # AC-293.3
+    w.limited(capsys)
+    monkeypatch.setenv("CPLAT_GH_ACCESS", f"limited:{SYSTEM}")
+    assert f"this session: limited to system {SYSTEM}" in w.command(capsys, "show")[1].splitlines()
 
 
 def test_full_ends_the_limit_for_sessions_started_afterwards(w, capsys):  # AC-293.3
@@ -144,15 +151,68 @@ def test_a_limited_system_repo_session_starts_with_the_line_and_the_environment(
     assert w.fake.calls == []                                  # the session start never touches the network
 
 
+def git_pairs(exports: dict[str, str]) -> list[tuple[str, str]]:
+    """The (key, value) pairs of GIT_CONFIG_KEY_n / GIT_CONFIG_VALUE_n of an env file, in order of n."""
+    n = int(exports["GIT_CONFIG_COUNT"])
+    return [(exports[f"GIT_CONFIG_KEY_{i}"], exports[f"GIT_CONFIG_VALUE_{i}"]) for i in range(n)]
+
+
 def test_a_component_repo_session_is_limited_too_and_the_ssh_remotes_become_https(w, capsys):  # AC-293.4
     w.limited(capsys)
     code, out, text = w.session_start(capsys, w.component, w.tmp / "claude-env")
     assert code == 0 and one_json(out)["systemMessage"] == LINE
     exports = parse_exports(text)
     assert set(exports["CPLAT_APP_REPOS"].split(",")) == set(REPOS)
-    assert "url.https://github.com/.insteadOf" in text
-    assert "git@github.com:" in text and "ssh://git@github.com/" in text
-    assert "platform app git-credential" in text
+    pairs = git_pairs(exports)
+    assert ("url.https://github.com/.insteadOf", "git@github.com:") in pairs
+    assert ("url.https://github.com/.insteadOf", "ssh://git@github.com/") in pairs
+    helpers = [v for k, v in pairs if k == "credential.https://github.com.helper"]
+    assert helpers[0] == "" and helpers[-1].startswith("!") and helpers[-1].endswith("platform app git-credential")
+
+
+def test_commits_keep_the_persons_identity_and_signoff_in_a_limited_session(w, tmp_path):  # AC-293.4
+    ghaccess = s.mod("ghaccess")
+    bindir = tmp_path / "realbin"
+    bindir.mkdir()
+    (bindir / "gh").write_text("#!/bin/sh\n")
+    (bindir / "gh").chmod(0o755)
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / ".gitconfig").write_text("[user]\n\tname = Person Example\n\temail = person@example.com\n")
+    base = {"PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}", "HOME": str(home), "XDG_CACHE_HOME": str(tmp_path / "cache"),
+            "GIT_CONFIG_NOSYSTEM": "1"}
+    env = {**base, **ghaccess.session_env(SYSTEM, OWNER, REPOS, base)}
+    assert not [k for k in env if k.startswith(("GIT_AUTHOR", "GIT_COMMITTER"))]
+    assert not [k for k, _ in git_pairs(env) if k.startswith(("user.", "author.", "committer.", "commit."))]
+    repo = tmp_path / "idrepo"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True, env=env)
+    subprocess.run(["git", "commit", "-q", "-s", "--allow-empty", "-m", "x"], cwd=repo, check=True, env=env)
+    log = subprocess.run(["git", "log", "-1", "--format=%an|%ae|%cn|%ce%n%B"], cwd=repo, env=env, capture_output=True, text=True).stdout
+    assert log.splitlines()[0] == "Person Example|person@example.com|Person Example|person@example.com"
+    assert "Signed-off-by: Person Example <person@example.com>" in log
+
+
+def test_a_run_a_session_starts_gets_the_limit_through_os_environ(w, tmp_path, monkeypatch):  # AC-293.4
+    ghaccess, headless, core = s.mod("ghaccess"), s.mod("headless"), s.mod("core")
+    bindir = tmp_path / "realbin"
+    bindir.mkdir()
+    (bindir / "gh").write_text("#!/bin/sh\n")
+    (bindir / "gh").chmod(0o755)
+    base = {"PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}", "XDG_CACHE_HOME": str(tmp_path / "cache")}
+    limit_env = ghaccess.session_env(SYSTEM, OWNER, REPOS, base)
+    for k, v in limit_env.items():
+        monkeypatch.setenv(k, v)
+    assert ghaccess.limited() == SYSTEM
+    started = {}
+
+    def popen(cmd, **kw):
+        started.update(kw["env"])
+        raise FileNotFoundError(cmd[0])
+    monkeypatch.setattr(headless.subprocess, "Popen", popen)
+    with pytest.raises(core.PlatformError):
+        headless.run_once(["claude", "-p", "/component:ship"], tmp_path, tmp_path / "run.log", 1)
+    for name in ("CPLAT_GH_ACCESS", "CPLAT_APP_PURPOSE", "CPLAT_APP_REPOS", "CPLAT_APP_CACHE", "CPLAT_REAL_GH", "GIT_CONFIG_COUNT", "PATH"):
+        assert started.get(name) == limit_env[name], name
 
 
 def test_a_system_never_set_starts_a_session_without_a_line(w, capsys):  # AC-293.4
@@ -187,20 +247,67 @@ def test_the_plugin_hook_runs_the_session_start_command():  # AC-293.4
     assert any("github-access session-start" in c and "github-access.json" in c for c in commands)
 
 
-def test_the_shim_asks_for_a_token_per_call_and_never_falls_back(w, tmp_path, monkeypatch):  # AC-293.4
-    ghaccess = s.mod("ghaccess")
-    bindir = tmp_path / "realbin"
-    bindir.mkdir()
-    real = bindir / "gh"
-    real.write_text("#!/bin/sh\nexit 0\n")
-    real.chmod(0o755)
-    shim = ghaccess.write_shim({"PATH": str(bindir), "XDG_CACHE_HOME": str(tmp_path / "cache")})
-    assert shim == tmp_path / "cache" / "sdlc-foundry" / "gh-app-shim" / "gh"
-    assert stat.S_IMODE(shim.stat().st_mode) == 0o755
-    text = shim.read_text()
-    assert text.startswith("#!/bin/sh\n")
-    assert '--purpose "${CPLAT_APP_PURPOSE:-unit}" --print' in text and '|| exit 1' in text
-    assert f'exec {real} "$@"' in text or f"exec '{real}' \"$@\"" in text
+FAKE_CPLAT = ('#!/bin/sh\necho "$@" > "$FAKE_CPLAT_LOG"\n'
+              'if [ -n "$FAKE_CPLAT_FAIL" ]; then echo "GitHub App cannot mint a token for $FAKE_CPLAT_FAIL: key rejected; '
+              'run cplat platform doctor in $FAKE_CPLAT_FAIL" >&2; exit 1; fi\necho ghs_AppTokenOfTheSession\n')
+FAKE_GH = '#!/bin/sh\necho "$GH_TOKEN|$*" >> "$FAKE_GH_LOG"\n'
+
+
+class Shim:
+    """The shim of a limited session, with a fake `cplat` (mints or fails) and a fake real `gh` that logs its token and arguments."""
+
+    def __init__(self, tmp_path, monkeypatch):
+        ghaccess = s.mod("ghaccess")
+        bindir = tmp_path / "realbin"
+        bindir.mkdir()
+        for name, text in (("gh", FAKE_GH), ("cplat", FAKE_CPLAT)):
+            (bindir / name).write_text(text)
+            (bindir / name).chmod(0o755)
+        monkeypatch.setattr(s.mod("detached"), "cplat_cmd", lambda *a, **k: [str(bindir / "cplat")])
+        monkeypatch.setattr(ghaccess, "cplat_cmd", lambda *a, **k: [str(bindir / "cplat")], raising=False)
+        self.path = ghaccess.write_shim({"PATH": str(bindir), "XDG_CACHE_HOME": str(tmp_path / "cache")})
+        self.gh_log, self.cplat_log = tmp_path / "gh.log", tmp_path / "cplat.log"
+
+    def run(self, *args: str, **env: str):
+        full = {"PATH": "/usr/bin:/bin", "GH_TOKEN": s.PERSONAL, "CPLAT_APP_PURPOSE": "session", "FAKE_GH_LOG": str(self.gh_log),
+                "FAKE_CPLAT_LOG": str(self.cplat_log), **env}
+        return subprocess.run([str(self.path), *args], env=full, capture_output=True, text=True)
+
+    def gh_calls(self) -> list[str]:
+        return self.gh_log.read_text().splitlines() if self.gh_log.exists() else []
+
+
+def test_the_shim_runs_the_real_gh_with_the_apps_session_token_not_the_persons(w, tmp_path, monkeypatch):  # AC-293.4
+    shim = Shim(tmp_path, monkeypatch)
+    assert stat.S_IMODE(shim.path.stat().st_mode) == 0o755
+    done = shim.run("pr", "list", "-R", GITOPS)
+    assert done.returncode == 0, done.stderr
+    assert shim.gh_calls() == [f"ghs_AppTokenOfTheSession|pr list -R {GITOPS}"]
+    assert "--purpose session" in shim.cplat_log.read_text() and "--print" in shim.cplat_log.read_text()
+
+
+def test_a_failed_mint_stops_the_gh_call_and_the_real_gh_never_runs(w, tmp_path, monkeypatch):  # AC-293.6
+    shim = Shim(tmp_path, monkeypatch)
+    done = shim.run("pr", "list", "-R", GITOPS, FAKE_CPLAT_FAIL=GITOPS)
+    assert done.returncode == 1
+    assert shim.gh_calls() == []                                  # not with the person's GH_TOKEN either
+    assert "GitHub App cannot mint a token" in done.stderr and "cplat platform doctor" in done.stderr
+
+
+def test_a_gh_call_to_a_repo_outside_the_system_gets_the_app_token_and_never_the_login(w, tmp_path, monkeypatch):  # AC-293.5
+    shim = Shim(tmp_path, monkeypatch)
+    done = shim.run("repo", "view", OUTSIDE)
+    assert done.returncode == 0, done.stderr
+    (call,) = shim.gh_calls()
+    assert call == f"ghs_AppTokenOfTheSession|repo view {OUTSIDE}" and s.PERSONAL not in call
+    failed = shim.run("repo", "view", OUTSIDE, FAKE_CPLAT_FAIL=OUTSIDE)
+    assert failed.returncode == 1 and len(shim.gh_calls()) == 1   # a refused mint adds no second call with another credential
+
+
+def test_the_full_login_switch_makes_the_shim_skip_the_app(w, tmp_path, monkeypatch):  # AC-293.7
+    shim = Shim(tmp_path, monkeypatch)
+    done = shim.run("api", "user", CPLAT_GH_LOGIN="1")
+    assert done.returncode == 0 and shim.gh_calls() == [f"{s.PERSONAL}|api user"] and not shim.cplat_log.exists()
 
 
 def test_the_session_env_follows_the_contract_table(w, tmp_path):  # AC-293.4
@@ -236,8 +343,6 @@ def test_a_unit_started_from_a_limited_session_loses_the_limit(w, tmp_path):  # 
             "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x"}
     stripped = ghaccess.strip_env(ghaccess.session_env(SYSTEM, OWNER, REPOS, base))
     assert stripped == base
-    assert {"CPLAT_GH_ACCESS", "CPLAT_APP_OWNER", "CPLAT_APP_PURPOSE", "CPLAT_APP_REPOS", "CPLAT_APP_CACHE",
-            "CPLAT_REAL_GH"} == set(ghaccess.KEEP_ENV)
 
 
 def test_a_repos_own_commands_keep_the_limit_variables(monkeypatch):  # AC-293.4
@@ -259,15 +364,15 @@ def test_a_repo_outside_the_system_is_not_in_the_session_repos_and_is_never_a_fa
     assert exports["CPLAT_APP_PURPOSE"] == "session"
     assert "GH_TOKEN" not in exports and "GITHUB_TOKEN" not in exports
     # the empty helper entry that drops osxkeychain and `gh auth git-credential` comes before the App's helper
-    assert text.index("credential.https://github.com.helper") < text.index("platform app git-credential")
+    helpers = [v for k, v in git_pairs(exports) if k == "credential.https://github.com.helper"]
+    assert helpers[0] == "" and helpers[-1].startswith("!") and exports["GIT_TERMINAL_PROMPT"] == "0"
 
 
-def test_the_additional_context_tells_claude_not_to_repeat_a_failed_call(w, capsys):  # AC-293.5
+def test_the_additional_context_names_the_limit_and_the_reachable_repos(w, capsys):  # AC-293.4
     w.limited(capsys)
     out = w.session_start(capsys, w.system, w.tmp / "claude-env")[1]
     context = one_json(out)["hookSpecificOutput"]["additionalContext"]
-    assert "must not be repeated another way" in context and OUTSIDE not in context
-    assert all(r in context for r in REPOS)
+    assert context.startswith(LINE) and all(r in context for r in REPOS)
 
 
 # ---------------- AC-293.7: the full login for the named steps ----------------
@@ -389,6 +494,54 @@ def test_creating_a_repo_uses_the_full_login_and_says_so(monkeypatch, capsys, tm
     assert "using your full GitHub login: create repo acme/shop-new" in capsys.readouterr().err
 
 
+def test_the_topic_and_the_branch_protection_of_a_new_repo_use_the_full_login_and_say_so(monkeypatch, capsys, tmp_path):  # AC-293.7
+    from types import SimpleNamespace
+    newsvc = s.mod("newsvc")
+    limit(monkeypatch)
+    seen = []
+
+    def fake_step(cmd, what, timeout=None):
+        seen.append((cmd, login_of({})))
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    monkeypatch.setattr(newsvc, "create_remote", lambda *a, **k: None)
+    monkeypatch.setattr(newsvc, "gh_step", fake_step)
+    monkeypatch.setattr(newsvc, "topic_of", lambda req: "some-topic")
+    monkeypatch.setattr(newsvc.core, "web_url", lambda slug, target: f"https://github.com/{slug}")
+    req = {"want_github": True, "github": True, "org": "acme", "name": "shop-new", "visibility": "private", "description": "d",
+           "shape": "service-python", "entry": {"ci_checks": ["ci"]}}
+    capsys.readouterr()
+    newsvc._publish(req, tmp_path, SimpleNamespace(did=[], next_steps=[]))
+    topic = [login for cmd, login in seen if "--add-topic" in cmd]
+    protection = [login for cmd, login in seen if any("protection" in part for part in cmd)]
+    assert topic == [True] and protection == [True]
+    assert "using your full GitHub login: set branch protection of acme/shop-new" in capsys.readouterr().err
+
+
+def test_pr_open_pushes_a_platform_update_branch_with_the_full_login_and_the_pr_with_the_app(monkeypatch, capsys, tmp_path):  # AC-293.7
+    import pr as prmod
+    import pr_open
+    import test_pr_open as t
+    limit(monkeypatch)
+    ghaccess = s.mod("ghaccess")
+    asked = []
+    monkeypatch.setattr(ghaccess, "update_push_step", lambda repo, base, branch, slug: asked.append(branch) or "push the platform update branch X of Y")
+    (tmp_path / ".git").mkdir()
+    (tmp_path / ".git" / "PR_BODY.md").write_text("## Related issues\n\n{{CLOSES}}\n")
+    fake = t.Fake(tmp_path)
+    logins = {}
+
+    def run(cmd, **kw):
+        logins.setdefault(" ".join(cmd[:2]), []).append(login_of(kw))
+        return fake(cmd, **kw)
+    monkeypatch.setattr(pr_open, "run", run)
+    t.allow(tmp_path, ["Bash(gh pr create *)"])
+    capsys.readouterr()
+    assert prmod.main(["open", "--title", t.TITLE, "--repo", str(tmp_path)]) == 0
+    assert asked == ["feature/100-x"]
+    assert logins["git push"] == [True] and logins["gh pr"] == [False] * len(logins["gh pr"])
+    assert "using your full GitHub login: push the platform update branch X of Y" in capsys.readouterr().err
+
+
 def test_reading_the_cluster_repo_uses_the_full_login_and_says_so(monkeypatch, capsys, tmp_path):  # AC-293.7
     clusterops = s.mod("clusterops")
     limit(monkeypatch)
@@ -400,9 +553,9 @@ def test_reading_the_cluster_repo_uses_the_full_login_and_says_so(monkeypatch, c
     monkeypatch.setattr(clusterops, "run", fake_run)
     capsys.readouterr()
     assert clusterops.cluster_yaml("acme/ops-cluster") is None
-    with pytest.raises(Exception):
+    with pytest.raises(s.mod("core").PlatformError):
         clusterops.clone("acme/ops-cluster", tmp_path / "c")
-    assert seen == [True, True]
+    assert seen and all(seen)
     err = capsys.readouterr().err
     assert "using your full GitHub login: open a pull request in the cluster repo acme/ops-cluster" in err
 

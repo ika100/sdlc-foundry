@@ -36,6 +36,21 @@ def test_an_app_with_all_six_permissions_is_ok(tmp_path, monkeypatch):  # AC-293
     assert s.mod("ghapp").missing_permissions(d.fake.granted, s.mod("ghapp").NEW_PERMISSIONS) == {}
 
 
+def test_the_doctor_mint_of_a_limited_session_never_asks_for_the_full_login(tmp_path, monkeypatch, capsys):  # AC-293.7
+    ghaccess = s.mod("ghaccess")
+    monkeypatch.setenv("CPLAT_GH_ACCESS", "limited:shop")
+    monkeypatch.delenv("CPLAT_GH_LOGIN", raising=False)
+    assert ghaccess.limited() == "shop"
+
+    def refuse(*a, **k):
+        raise AssertionError("the full login was asked for")
+    monkeypatch.setattr(ghaccess, "full_login", refuse)
+    monkeypatch.setattr(ghaccess, "full_login_scope", refuse)
+    d = doctor(tmp_path, monkeypatch, NEW_PERMS)
+    assert d.app_row()["status"] == "ok"
+    assert "CPLAT_GH_LOGIN" not in __import__("os").environ and "using your full GitHub login" not in capsys.readouterr().err
+
+
 def test_a_unit_style_token_of_the_old_app_still_mints_while_doctor_warns(tmp_path, monkeypatch):  # AC-293.2
     d = doctor(tmp_path, monkeypatch, OLD_PERMS)
     ghapp = s.mod("ghapp")

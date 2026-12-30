@@ -73,6 +73,31 @@ def test_a_second_run_with_all_permissions_opens_no_browser_and_creates_no_app(w
     assert PERM_LINE in out.splitlines()
 
 
+def test_an_existing_app_with_all_permissions_lists_the_selected_repos_without_a_browser(w):  # AC-293.1
+    w.with_app_stored({w.holder})
+    code, out, err = w.setup()
+    assert code == 0, out + err
+    assert w.browser == []
+    assert PERM_LINE in out.splitlines() and w.wanted <= selected_line(out)
+
+
+def test_a_selection_that_must_grow_opens_the_browser_once_for_the_installation_not_the_permissions(w):  # AC-293.1
+    w.with_app_stored({w.holder, "acme/shop-api"})
+    w.refuse = {"acme/shop-web"}               # the API refuses this add: the owner grants it on the installation page
+    code, out, err = w.setup()
+    assert code == 0, out + err
+    assert len(w.browser) == 1
+    assert "installations" in w.browser[0] and not w.browser[0].rstrip("/").endswith("/permissions")
+    assert "acme/shop-web" in w.fake.selected and PERM_LINE in out.splitlines()
+
+
+def test_a_selection_that_grows_by_the_api_needs_no_browser(w):  # AC-293.1
+    w.with_app_stored({w.holder})
+    code, out, err = w.setup()
+    assert code == 0, out + err
+    assert {*t.COMPONENTS} <= w.fake.selected and w.browser == [] and PERM_LINE in out.splitlines()
+
+
 # ---------------- AC-293.1: an existing App without the two permissions ----------------
 
 def test_a_missing_permission_is_named_and_the_permissions_page_opens_once(w, monkeypatch):  # AC-293.1
