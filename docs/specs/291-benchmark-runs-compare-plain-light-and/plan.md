@@ -38,6 +38,7 @@ tasks:
     covers: [AC-291.1, AC-291.2, AC-291.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t6
     title: headless --setting-sources and first-line spec refs
     files: [scripts/cplat/headless.py, scripts/cplat/budget.py, tests/cplat/test_headless_setting_sources_unit.py, tests/cplat/test_budget_spec_refs_unit.py]
