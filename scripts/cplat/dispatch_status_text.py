@@ -160,6 +160,13 @@ def _today(doc: dict) -> str:
             f"tokens {_n(t['used'])} of {limit}" + (RAISED if t.get("raised") else ""))
 
 
+def _ship_line(ship: dict | None) -> list[str]:
+    """Spec 270: `ship units: 1 of 3 (pace)`, only when the policy file sets `ship_slots`."""
+    if not ship or not ship.get("configured"):
+        return []
+    return [f"ship units: {ship['running']} of {ship['total']}" + (" (pace)" if ship.get("cap_reason") == "pace" else "")]
+
+
 def render(doc: dict, *, all_items: bool = False, width: int | None = None) -> str:
     loop = doc["loop"]
     head = f"dispatcher: {'running (pid ' + str(loop['pid']) + ')' if loop['running'] else 'not running'}"
@@ -168,6 +175,7 @@ def render(doc: dict, *, all_items: bool = False, width: int | None = None) -> s
     hold = doc.get("release_hold")
     lines = [head, *([_hold_line(hold)] if hold else []), *_budget_lines(doc, notes=False)]
     lines += [_starts(doc["starts"]), _slots_line(doc["slots"])]
+    lines += _ship_line(doc["slots"].get("ship"))
     idle = doc.get("idle")
     if idle:
         lines.append(f"idle: {idle['free']} of {idle['total']} slots free: {idle['text']}")
