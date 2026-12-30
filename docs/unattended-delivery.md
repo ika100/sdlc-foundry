@@ -78,8 +78,7 @@ The next line names today's path.
 
 **Limits.** At most 3 rounds: a red check or a refused review adds one, and with 3 used the build stops (`after 3 rounds: <n> open findings`). A session that ends with criteria not done stops with `not finished in one session`; split the spec or build it on today's path.
 
-**Fault check.** No maximum: each round tries every possible fault or stops at 30 minutes. The line reads `fault check: <n> of <m> faults tried, <c> caught` (`incomplete` when time ran out), plus `(<k> from an earlier round)`. Later rounds try earlier survivors first and take over a catch only while its source file, catching test and test setup are unchanged. Every survivor goes to the reviewer; a doubtful one is a `gap`.
-
+**Fault check.** No maximum: each round tries every possible fault or stops at 30 minutes. The line reads `fault check: <n> of <m> faults tried, <c> caught` (`incomplete` when time ran out), plus `(<k> from an earlier round)`.
 **Review.** The reviewer sees the spec, the diff, the check results, the faults the tests missed and every changed, removed or skipped test and loosened check. It does not see what the builder said. Tests that change or loosen something need a criterion that asks for it.
 
 **A person merges.** The run stops at the open PR: `ready: <pr> passed CI and the review; a person merges it`. `ship start --merge` on this path exits 2 with `one-session ship never merges: a person merges the PR`. A red CI counts as a round; a conflict with `main` stops for the person. The run record carries `build_path` ([Run records](run-records.md#run-records)).
@@ -119,11 +118,11 @@ The commands `git push origin main` and `gh pr create` are `ask` rules there, so
 
 Logs are in `~/.cache/sdlc-foundry/headless/<repo>/`. The file `summary.log` has one line per run, and a desktop notification says how it ended: exit 0 shipped, 1 needs you, 3 inside the quiet window with `--no-wait`.
 
-The coordinator session runs on Sonnet unless you choose otherwise ([ADR-036](adr/036-coordinator-model-default-and-settings.md)). Precedence: the `--model` flag, then `coordinator_model` in the repo's `.platform-settings.yml`, then in `~/.config/sdlc-foundry/settings.yml`, then `sonnet`. The value is `sonnet`, `opus` or `haiku`, a full model ID that starts with `claude-`, or a map with a `default` and one entry per workflow (`build: opus`).
+The coordinator session runs on Sonnet unless you choose otherwise ([ADR-036](adr/036-coordinator-model-default-and-settings.md)). Precedence: the `--model` flag, then `coordinator_model` in the repo's `.platform-settings.yml`, then in `~/.config/sdlc-foundry/settings.yml`, then `sonnet`. The value is `sonnet`, `opus` or `haiku`, a full model ID that starts with `claude-`, or a map with a `default` and one entry per workflow (`build: opus`). Any other name is refused before anything starts, with a message naming the three aliases and the `claude-<…>` form.
 
-To roll back after a model change, pin the coordinator with a full ID such as `claude-sonnet-4-5`. Subagents follow their alias, which Claude Code resolves; pin them with the alias settings `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL` and `ANTHROPIC_DEFAULT_HAIKU_MODEL`.
+To roll back after a model change, pin the coordinator with a full ID such as `claude-sonnet-4-5`. Subagents follow their alias, which Claude Code resolves; pin them with the alias settings `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL` and `ANTHROPIC_DEFAULT_HAIKU_MODEL`. The architect, reviewer and product-manager agents have their own model and keep it.
 
-The option `--plugin-dir PATH` (repeatable) loads a plugin from a folder. The command `cplat platform runs benchmark <workflow> --plugins <worktree>/plugins` measures a change with the worktree's plugins before it is released.
+The option `--plugin-dir PATH` (repeatable) loads a plugin from a folder. The command `cplat platform runs benchmark <workflow> --plugins <worktree>/plugins` measures a change with the worktree's plugins before it is released. It names the plugins (`dir`, `commit`, `dirty`) and the coordinator model.
 
 Open the repo interactively once before the first headless run: Claude Code ignores a project's allowlist in a workspace it has not trusted yet ([Troubleshooting → Unattended runs](troubleshooting.md#unattended-runs)). How a run splits into unit sessions and what it checks first is in [How a run lands](run-gates.md#unit-sessions-and-the-run-allowlist).
 
