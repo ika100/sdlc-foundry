@@ -15,6 +15,7 @@ import support_242 as s
 import support_293 as t
 from support_242 import GITOPS, OWNER
 from support_293 import NEW_PERMS, OLD_PERMS, OUTSIDE, REPOS, SYSTEM, World, parse_exports
+from waiting import with_prelude
 
 LINE = f"GitHub access: limited to system {SYSTEM}"
 
@@ -174,7 +175,7 @@ def test_commits_keep_the_persons_identity_and_signoff_in_a_limited_session(w, t
     ghaccess = s.mod("ghaccess")
     bindir = tmp_path / "realbin"
     bindir.mkdir()
-    (bindir / "gh").write_text("#!/bin/sh\n")
+    (bindir / "gh").write_text(with_prelude("#!/bin/sh\n"))
     (bindir / "gh").chmod(0o755)
     home = tmp_path / "home"
     home.mkdir()
@@ -196,7 +197,7 @@ def test_a_run_a_session_starts_gets_the_limit_through_os_environ(w, tmp_path, m
     ghaccess, headless, core = s.mod("ghaccess"), s.mod("headless"), s.mod("core")
     bindir = tmp_path / "realbin"
     bindir.mkdir()
-    (bindir / "gh").write_text("#!/bin/sh\n")
+    (bindir / "gh").write_text(with_prelude("#!/bin/sh\n"))
     (bindir / "gh").chmod(0o755)
     base = {"PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}", "XDG_CACHE_HOME": str(tmp_path / "cache")}
     limit_env = ghaccess.session_env(SYSTEM, OWNER, REPOS, base)
@@ -261,7 +262,7 @@ class Shim:
         bindir = tmp_path / "realbin"
         bindir.mkdir()
         for name, text in (("gh", FAKE_GH), ("cplat", FAKE_CPLAT)):
-            (bindir / name).write_text(text)
+            (bindir / name).write_text(with_prelude(text))
             (bindir / name).chmod(0o755)
         monkeypatch.setattr(s.mod("detached"), "cplat_cmd", lambda *a, **k: [str(bindir / "cplat")])
         monkeypatch.setattr(ghaccess, "cplat_cmd", lambda *a, **k: [str(bindir / "cplat")], raising=False)
@@ -314,7 +315,7 @@ def test_the_session_env_follows_the_contract_table(w, tmp_path):  # AC-293.4
     ghaccess = s.mod("ghaccess")
     bindir = tmp_path / "realbin"
     bindir.mkdir()
-    (bindir / "gh").write_text("#!/bin/sh\n")
+    (bindir / "gh").write_text(with_prelude("#!/bin/sh\n"))
     (bindir / "gh").chmod(0o755)
     base = {"PATH": str(bindir), "XDG_CACHE_HOME": str(tmp_path / "cache"), "GIT_CONFIG_COUNT": "1",
             "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x"}
@@ -337,7 +338,7 @@ def test_a_unit_started_from_a_limited_session_loses_the_limit(w, tmp_path):  # 
     ghaccess = s.mod("ghaccess")
     bindir = tmp_path / "realbin"
     bindir.mkdir()
-    (bindir / "gh").write_text("#!/bin/sh\n")
+    (bindir / "gh").write_text(with_prelude("#!/bin/sh\n"))
     (bindir / "gh").chmod(0o755)
     base = {"PATH": str(bindir), "XDG_CACHE_HOME": str(tmp_path / "cache"), "GIT_CONFIG_COUNT": "1",
             "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x"}

@@ -2,12 +2,13 @@
 import os
 
 import ghaccess
+from waiting import with_prelude
 
 
 def _real_gh(tmp_path):
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    (bindir / "gh").write_text("#!/bin/sh\n")
+    (bindir / "gh").write_text(with_prelude("#!/bin/sh\n"))
     (bindir / "gh").chmod(0o755)
     return bindir
 

@@ -13,6 +13,7 @@ import support_242 as s
 import support_293 as t
 from support_242 import APP_ID, GITOPS, HOLDER, OWNER
 from support_293 import NEW_PERMS, OLD_PERMS, World
+from waiting import with_prelude
 
 NEW_ONLY = {"checks": "read", "actions": "read"}
 
@@ -141,7 +142,7 @@ def test_the_git_credential_helper_hands_out_the_session_token(w, monkeypatch, c
 
 def test_the_credential_helper_hands_the_request_to_the_real_gh_for_the_full_login(w, monkeypatch, capsys, tmp_path):  # AC-293.7
     fake_gh = tmp_path / "real-gh"
-    fake_gh.write_text('#!/bin/sh\ncat >/dev/null\necho "username=person"\necho "password=full-login-secret"\nexit 0\n')
+    fake_gh.write_text(with_prelude('#!/bin/sh\ncat >/dev/null\necho "username=person"\necho "password=full-login-secret"\nexit 0\n'))
     fake_gh.chmod(fake_gh.stat().st_mode | stat.S_IXUSR)
     token_env(w, purpose="session")
     monkeypatch.setenv("CPLAT_GH_LOGIN", "1")
