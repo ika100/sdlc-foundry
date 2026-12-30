@@ -1,7 +1,7 @@
 ---
 spec_id: 293-interactive-sessions-can-use-the-owner-s
 title: Interactive sessions can use the owner's GitHub App
-status: approved
+status: building
 priority: P2
 shape: platform
 tracks: [1889]
@@ -79,3 +79,4 @@ An interactive Claude Code session uses the person's own `gh` login, so every `g
 - 2026-12-30 open question answered by the maintainer: the full login may be used for exactly the seven steps of AC-293.7
 - 2026-12-30 approved
 - 2026-12-30 answer to the stop of spec-293.1 approved by the user: "accept: AC-293.1 and assumption A1 of the approved spec fix Actions as read only, and the plan follows them. Build t10 as planned."
+- 2026-12-30 building
