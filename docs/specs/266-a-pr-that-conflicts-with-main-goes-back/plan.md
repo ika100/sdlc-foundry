@@ -10,18 +10,21 @@ tasks:
     covers: [AC-266.8]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: gate_restamp checks and restamps the gate samples and commits the manifest
     files: [scripts/cplat/gate_restamp.py, tests/cplat/test_gate_restamp.py]
     covers: [AC-266.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: The re-plan check accepts an unassigned path added to exactly one task; land_pending routes commit and abort
     files: [scripts/cplat/replan.py, tests/cplat/test_replan_land_assign.py]
     covers: [AC-266.2, AC-266.10]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: The ship's land settles its spec's own files (Mode.own_spec) and stops for a decision on SpecDiffers
     files: [scripts/cplat/land_merge.py, scripts/cplat/ship.py, tests/cplat/test_land_merge_own_spec.py]
