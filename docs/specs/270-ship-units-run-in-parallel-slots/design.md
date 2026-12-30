@@ -17,9 +17,8 @@
 - **Overlap uses the plan files of tasks that are not done** (A2). A running local unit's plan is read from its worktree
   (`<worktree>/docs/specs/<spec>/plan.md`, which has the `done` flags), a candidate's plan from the snapshot (main's plan of an
   approved or building spec). Without a readable plan nothing is held (A3, A9).
-- **Remote claims are read from `state.json["claims"]`** (contract below). Spec 265 is not built yet (A8). This design fixes the
-  record 265 must write, so AC-270.10 can be built and tested now with claims written by the test. No code of spec 265 is
-  written here.
+- **Remote claims are read through `dispatch_claims`** (contract below), the claim store of spec 265, which is on `main`: one file
+  per claim, `<base>/claims/<claim_id>.json`. This design only reads it. `state.json` has no `claims` key.
 - **Pace lowers new ship starts only (A5).** In mode plan the cycle projects the weekly use at the current burn. When the
   projection passes `weekly_target`, the ship cap falls toward 1. Fix units are not capped this way: the spec's line is about ship
   units (`ship units: 1 of 3 (pace)`).
@@ -143,7 +142,7 @@ def build(repo, slug, policy, state, units, gate, *, now=None, read_plans=True) 
 def plan_files(text: str | None) -> frozenset[str] | None          # tasks without `done: true` and without `repo:`; None when unparsable or no tasks
 def candidate_files(cand) -> frozenset[str] | None                 # plan_files((cand.spec or {}).get("plan"))
 def overlapping(mine: frozenset[str], theirs: frozenset[str], repo: Path | None = None) -> list[str]
-def live_claims(slug, now=None) -> list[dict]                      # kind ship, lease_expires_at > now, reported_at null
+def live_claims(slug, now=None) -> list[dict]                      # dispatch_claims.live(): kind ship, status BUILDING
 def pace_cap(pace, total: int, running: int, now) -> tuple[int, str | None]
 def estimate_usd(slug, policy, state) -> float | None
 def budget_short(slug, policy, state, usage, ships: ShipSlots) -> str | None   # detail of a `budget` hold, None = covered
@@ -185,16 +184,18 @@ left < est -> f"daily budget: {usd(left)} left after the running ship units, a s
 
 The candidate is held with reason `budget` and that detail. Nothing is booked.
 
-### Remote claims in `state.json` (to be written by spec 265)
+### Remote claims (the claim store of spec 265)
 
-```json
-"claims": {"<claim_id>": {"claim_id": "c-…", "item": "spec-260", "key": "spec-260", "kind": "ship",
-                          "branch": "feature/260-…", "spec": "260-…", "lease_expires_at": "2026-12-22T18:00:00",
-                          "reported_at": null}}
-```
+`live_claims(slug, now)` returns the records of `dispatch_claims.live(slug, now)` with `kind == "ship"` and
+`status == dispatch_claims.BUILDING`. The record is the one in spec 265's design.md, Data; read here are `claim_id`, `item`, `key`,
+`kind`, `status`, `branch` and `spec`.
 
-A claim counts while `kind == "ship"`, `reported_at` is null and `lease_expires_at` (local ISO time, as `ds.stamp()`) is later than
-`ds.now()`. An expired or reported claim counts for nothing, at once (A8).
+- `dispatch_claims.live` compares the lease (it carries the dispatcher's UTC offset) with `now` and leaves out an expired one, so an
+  expired claim counts for nothing, at once (A8). The lease is not compared a second time here.
+- A reported claim has left the status `BUILDING`, so it counts for nothing (AC-270.10 "not yet reported"), although
+  `dispatch_claims.live` still lists a landing one.
+- Tests write claims with `dispatch_claims.update`, never into `state.json`. The acceptance test of AC-270.10 was written for the old
+  place: its setup changes through a spec correction, its assertions stay.
 
 ### `cplat dispatch status` and `plan`
 
@@ -382,7 +383,7 @@ Messages, exit codes (124) and the stack dump stay as they are.
 
 ## Data
 
-- `state.json`: new keys `waits` (open wait intervals) and `claims` (written by spec 265; read here). `last_cycle.slots.ship` is
-  added.
+- `state.json`: new key `waits` (open wait intervals). `last_cycle.slots.ship` is added.
+- `<base>/claims/<claim_id>.json` (spec 265): read only, through `dispatch_claims`.
 - Run store: a new follow-up kind, `dispatch-wait`.
 - The test run registry (`/tmp/cplat-test-fast-runs-<uid>/<pid>`): each entry now holds the run's worker count.
