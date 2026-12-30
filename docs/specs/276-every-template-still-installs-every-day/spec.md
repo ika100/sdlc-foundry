@@ -53,6 +53,7 @@ The locked tools.
 - **A2** The issue is filed as `triage`, so a person decides about it (other option: straight to the dispatcher as P1; affects AC-276.3).
 - **A3** Each template holds its own lock file next to `devbox.json` (other option: one shared list that the render turns into locks; affects AC-276.5, AC-276.7).
 - Decided by the user (2026-12-30, stop of spec-276.2): Widen AC-238.2 and its test_238_workflow test to also allow template-install.yml report job with issues: write, or have report use a separate token secret as GH_TOKEN? Answer: "Approved by the user (2026-12-30): the report job of template-install.yml may write issues too. AC-238.2 and its test are changed on this branch. Go on with t4. ADR-178 of this branch is taken on main: renumber it with cplat spec adr-next."
+- Decided by the user (2026-12-30, stop of spec-276.2): Also: ADR-178 number clashes with 178-ship-units-run-in-parallel-slots on feature/270 branch; renumber via cplat spec adr-next before the PR? Answer: "yes"
 
 ## Risks
 
@@ -70,3 +71,4 @@ The locked tools.
 - 2026-12-26 approved
 - 2026-12-29 building
 - 2026-12-30 answer to the stop of spec-276.2 approved by the user: "Approved by the user (2026-12-30): the report job of template-install.yml may write issues too. AC-238.2 and its test are changed on this branch. Go on with t4. ADR-178 of this branch is taken on main: renumber it with cplat spec adr-next."
+- 2026-12-30 answer to the stop of spec-276.2 approved by the user: "yes"
