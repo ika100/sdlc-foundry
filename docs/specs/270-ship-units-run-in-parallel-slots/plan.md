@@ -10,28 +10,24 @@ tasks:
     covers: [AC-270.1, AC-270.2]
     parallel_safe: true
     depends_on: []
-    done: true
   - id: t2
     title: dispatch_slots — ShipSlots, plan files, overlap, live claims, pace cap, cost reservation
     files: [scripts/cplat/dispatch_slots.py, scripts/cplat/dispatch_pace.py, scripts/cplat/dispatch_gate.py, tests/cplat/test_dispatch_slots_unit.py]
     covers: [AC-270.1, AC-270.4, AC-270.7, AC-270.8, AC-270.10]
     parallel_safe: true
     depends_on: [t1]
-    done: true
   - id: t3
     title: The cycle, the filler and the preview schedule ship units through ShipSlots; reason overlaps; waits observed
     files: [scripts/cplat/dispatch_cycle.py, scripts/cplat/dispatch_ready.py, tests/cplat/test_dispatch_cycle_ship_slots_unit.py]
     covers: [AC-270.1, AC-270.2, AC-270.4, AC-270.7, AC-270.8, AC-270.9, AC-270.10]
     parallel_safe: true
     depends_on: [t1, t2, t6]
-    done: true
   - id: t4
     title: status and plan show slots.ship and the ship units line
-    files: [scripts/cplat/dispatch_view.py, docs/JSON-OUTPUTS.md, tests/cplat/test_dispatch_view_ship_slots_unit.py, tests/cplat/test_167_policy_plan.py]
+    files: [scripts/cplat/dispatch_view.py, scripts/cplat/dispatch_status_text.py, docs/JSON-OUTPUTS.md, tests/cplat/test_dispatch_view_ship_slots_unit.py, tests/cplat/test_167_policy_plan.py, tests/cplat/support_json_outputs.py, tests/cplat/test_dispatch_view_remote.py]
     covers: [AC-270.1, AC-270.2, AC-270.8, AC-270.10]
     parallel_safe: true
-    depends_on: [t2]
-    done: true
+    depends_on: [t2, t10]
   - id: t5
     title: A shared git ref lock is waited out for up to 30 s; the land of a second branch merges the moved main
     files: [scripts/cplat/gitlock.py, scripts/cplat/core.py, scripts/cplat/land_merge.py, tests/cplat/test_gitlock_shared_unit.py]
@@ -66,35 +62,30 @@ tasks:
     covers: [AC-270.3, AC-270.6]
     parallel_safe: true
     depends_on: []
-    done: true
   - id: t10
     title: host_load module and the host policy keys (max_load, min_free_memory)
     files: [scripts/cplat/host_load.py, scripts/cplat/dispatch_policy.py, tests/cplat/test_host_load_unit.py, tests/cplat/test_167_policy_plan.py]
     covers: [AC-270.11]
     parallel_safe: true
     depends_on: [t1]
-    done: true
   - id: t11
     title: The cycle and the filler hold the next start as host busy
-    files: [scripts/cplat/dispatch_cycle.py, tests/cplat/test_dispatch_cycle_host_unit.py]
+    files: [scripts/cplat/dispatch_cycle.py, scripts/cplat/dispatch_waiting.py, tests/cplat/test_dispatch_cycle_host_unit.py]
     covers: [AC-270.11]
     parallel_safe: true
     depends_on: [t3, t10]
-    done: true
   - id: t12
     title: status shows the host line and the host JSON object
-    files: [scripts/cplat/dispatch_view.py, docs/JSON-OUTPUTS.md, tests/cplat/test_dispatch_view_host_unit.py]
+    files: [scripts/cplat/dispatch_view.py, scripts/cplat/dispatch_status_text.py, docs/JSON-OUTPUTS.md, tests/cplat/test_dispatch_view_host_unit.py]
     covers: [AC-270.11]
     parallel_safe: true
     depends_on: [t4, t10]
-    done: true
   - id: t13
     title: One host test-worker budget shared by test-fast, quality and ci runs
-    files: [scripts/cplat/quiet_limit.py, scripts/cplat/quiet.py, scripts/ci-local.sh, tests/cplat/test_quiet_worker_budget_unit.py, tests/cplat/test_drift.py]
+    files: [scripts/cplat/quiet_limit.py, scripts/cplat/quiet.py, scripts/ci-local.sh, tests/cplat/test_quiet_worker_budget_unit.py, tests/cplat/test_drift.py, tests/cplat/test_1666_quiet_ci.py]
     covers: [AC-270.12]
     parallel_safe: true
     depends_on: []
-    done: true
   - id: t14
     title: A test run is not hung or stalled while its log or progress file grows
     files: [scripts/cplat/quiet_limit.py, scripts/cplat/quiet.py, tests/cplat/test_quiet_growth_watch_unit.py]
@@ -217,7 +208,7 @@ pass. `tests/cplat/test_167_units.py`, `tests/cplat/test_dispatch_ready.py`, `te
 
 ## t4 — status and plan show slots.ship and the ship units line
 
-**Files:** scripts/cplat/dispatch_view.py, docs/JSON-OUTPUTS.md, tests/cplat/test_dispatch_view_ship_slots_unit.py, tests/cplat/test_167_policy_plan.py
+**Files:** scripts/cplat/dispatch_view.py, scripts/cplat/dispatch_status_text.py, docs/JSON-OUTPUTS.md, tests/cplat/test_dispatch_view_ship_slots_unit.py, tests/cplat/test_167_policy_plan.py, tests/cplat/support_json_outputs.py, tests/cplat/test_dispatch_view_remote.py
 **Covers:** AC-270.1, AC-270.2, AC-270.8, AC-270.10
 **Goal:** `cplat dispatch status` prints `ship units: <k> of <N>`, with ` (pace)` when pace lowers the cap. Both JSON documents
 carry `slots.ship`, and remote claims are counted in `k`. Contract: design.md, `cplat dispatch status` and `plan`.
@@ -391,7 +382,7 @@ pass unchanged, and the policy parts of the AC-270.11 acceptance tests pass.
 
 ## t11 — The cycle and the filler hold the next start as host busy
 
-**Files:** scripts/cplat/dispatch_cycle.py, tests/cplat/test_dispatch_cycle_host_unit.py
+**Files:** scripts/cplat/dispatch_cycle.py, scripts/cplat/dispatch_waiting.py, tests/cplat/test_dispatch_cycle_host_unit.py
 **Covers:** AC-270.11
 **Goal:** a cycle (and `plan`) starts a new unit only while the host is not busy; otherwise the candidate that would have started is
 held `host busy (<detail>)`, nothing else starts in that pass, no agent call is made, and running units are left alone.
@@ -420,7 +411,7 @@ Contract: design.md, `host_load` (Cycle).
 
 ## t12 — status shows the host line and the host JSON object
 
-**Files:** scripts/cplat/dispatch_view.py, docs/JSON-OUTPUTS.md, tests/cplat/test_dispatch_view_host_unit.py
+**Files:** scripts/cplat/dispatch_view.py, scripts/cplat/dispatch_status_text.py, docs/JSON-OUTPUTS.md, tests/cplat/test_dispatch_view_host_unit.py
 **Covers:** AC-270.11
 **Goal:** `cplat dispatch status` always prints `host: load <l> of <max>, <m> GiB free`, and `status --json` carries the `host`
 object. Contract: design.md, `host_load` (Status).
@@ -441,7 +432,7 @@ object. Contract: design.md, `host_load` (Status).
 
 ## t13 — One host test-worker budget shared by test-fast, quality and ci runs
 
-**Files:** scripts/cplat/quiet_limit.py, scripts/cplat/quiet.py, scripts/ci-local.sh, tests/cplat/test_quiet_worker_budget_unit.py, tests/cplat/test_drift.py
+**Files:** scripts/cplat/quiet_limit.py, scripts/cplat/quiet.py, scripts/ci-local.sh, tests/cplat/test_quiet_worker_budget_unit.py, tests/cplat/test_drift.py, tests/cplat/test_1666_quiet_ci.py
 **Covers:** AC-270.12
 **Goal:** the pytest workers of all test runs on the machine stay within one budget (default: the CPU cores): a run takes
 `max(1, budget // live runs)` at its start, waits for that share when the others hold it, and after 10 minutes starts with 1

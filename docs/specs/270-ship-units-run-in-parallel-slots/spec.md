@@ -1,7 +1,7 @@
 ---
 spec_id: 270-ship-units-run-in-parallel-slots
 title: Ship units run in parallel slots
-status: done
+status: building
 priority: P1
 shape: platform
 ---
@@ -106,3 +106,4 @@ None.
 - 2026-12-29 building
 - 2026-12-29 done
 - 2026-12-30 answer to the stop of spec-270.8 approved by the user: "Yes, re-plan again (approved by the user, 2026-12-30). The blocker is settled: design.md on the branch now reads remote claims through dispatch_claims, the claim store of spec 265. The setup of the AC-270.10 acceptance test changes through a spec correction; its assertions stay."
+- 2026-12-30 back to building: re-plan after a land conflict (spec 266)
