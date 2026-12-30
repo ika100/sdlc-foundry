@@ -130,6 +130,14 @@ def test_the_job_runs_the_script_and_gives_it_the_run_context_ac_280_5(t):  # AC
 
 
 @pytest.mark.parametrize("t", IMAGE)
+def test_the_job_logs_in_to_ghcr_and_checks_out_the_script_ac_280_1(t):  # AC-280.1
+    login = uses(t, "docker/login-action")
+    assert login and all(s["with"].get("registry") == "ghcr.io" for s in login)
+    checkout = uses(t, "actions/checkout")
+    assert checkout and any("scripts/image-attest.sh" in str(s.get("with", {}).get("sparse-checkout", "")) for s in checkout)
+
+
+@pytest.mark.parametrize("t", IMAGE)
 def test_the_job_reads_this_runs_sbom_and_digest_artifacts_ac_280_2(t):  # AC-280.2
     dl = uses(t, "actions/download-artifact")
     patterns = {str(s["with"].get("pattern")): s["with"] for s in dl}
@@ -150,18 +158,27 @@ def test_the_release_run_creates_no_attestation_ac_280_3(t):  # AC-280.3
 
 @pytest.mark.parametrize("t", IMAGE)
 def test_attest_is_never_run_for_a_tag_ac_280_3(t):  # AC-280.3
-    assert "refs/tags" not in str(attest(t)["if"]).replace("!startsWith(github.ref, 'refs/tags", "")
+    cond = str(attest(t)["if"])
+    assert "github.ref == 'refs/heads/main'" in cond and "github.event_name == 'push'" in cond
+    assert "refs/tags" not in cond
 
 
 @pytest.mark.parametrize("t", IMAGE)
 def test_sboms_are_still_uploaded_for_90_days_and_scans_still_report_only_ac_280_8(t):  # AC-280.8
-    text = (TEMPLATES / t / ".github" / "workflows" / "ci.yml").read_text()
-    assert len(re.findall(r"retention-days: 90", text)) >= 2          # docker and image-scan upload sbom-<arch>
-    assert "sbom-" in text
     j = jobs(t)
-    scan = [s for s in j["image-scan"]["steps"] if "trivy" in str(s.get("uses", ""))]
+    for job in ("docker", "image-scan"):                              # both upload sbom-<arch>
+        sboms = [s for s in j[job]["steps"] if str(s.get("uses", "")).startswith("actions/upload-artifact@")
+                 and str(s["with"].get("name", "")).startswith("sbom-")]
+        assert sboms, f"{t}: {job} uploads no sbom-<arch>"
+        assert all(str(s["with"].get("retention-days")) == "90" for s in sboms), f"{t}: {job} sbom retention is not 90 days"
+    docker_scans = [s for s in j["docker"]["steps"] if "trivy-action" in str(s.get("uses", "")) and "exit-code" in s["with"]]
+    assert docker_scans
+    for s in docker_scans:                                            # report-only on main, blocking only for a tag
+        ec = str(s["with"].get("exit-code"))
+        assert ec == "0" or ec == "${{ startsWith(github.ref, 'refs/tags/v') && '1' || '0' }}", f"{t}: docker scan exit-code {ec}"
+    scan = [s for s in j["image-scan"]["steps"] if "trivy" in str(s.get("uses", "")) and "exit-code" in s["with"]]
     assert scan and all(str(s["with"].get("exit-code")) == "0" for s in scan)
-    rel = [s for s in j["release-image"]["steps"] if "trivy" in str(s.get("uses", ""))]
+    rel = [s for s in j["release-image"]["steps"] if "trivy" in str(s.get("uses", "")) and "exit-code" in s["with"]]
     assert rel and all(str(s["with"].get("exit-code")) == "1" for s in rel)
     assert as_list(j["release-image"]["needs"]) == ["main-ci"] or "main-ci" in as_list(j["release-image"]["needs"])
 

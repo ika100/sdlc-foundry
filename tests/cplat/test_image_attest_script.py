@@ -338,6 +338,13 @@ def test_a_skipped_step_is_no_problem_ac_280_6(tmp_path):  # AC-280.6
     assert SUBJECT in r.stdout
 
 
+def test_every_step_skipped_after_a_good_prepare_means_already_attested_ac_280_6(tmp_path):  # AC-280.6
+    r, _ = report(tmp_path, PROVENANCE="skipped", SBOM_AMD64="skipped", SBOM_ARM64="skipped")
+    assert r.returncode == 0, r.stderr
+    assert annotations(r.stdout) == []
+    assert "already attested by this run" in r.stdout and SUBJECT in r.stdout
+
+
 def test_report_without_a_digest_names_the_sha_tag_ac_280_6(tmp_path):  # AC-280.6
     r, _ = report(tmp_path, DIGEST="", PREPARE="failure")
     notes = annotations(r.stdout)
