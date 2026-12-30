@@ -287,6 +287,17 @@ def _checks(repo: Path, sp: specmod.Spec, sha: str) -> list[checks_mod.CheckResu
     return results
 
 
+def _mark_done(repo: Path, sp: specmod.Spec) -> None:
+    specmod.set_status(sp, "done", None)
+    paths = [str((sp.dir / "spec.md").relative_to(repo))]
+    try:
+        specmod.write_index(repo)
+        paths.append(str(Path("docs") / "backlog.md"))
+    except Exception:  # noqa: BLE001  (the index is a convenience)
+        pass
+    _commit(repo, [p for p in paths if (repo / p).exists()], f"docs(spec): {sp.id} done")
+
+
 def _run(repo: Path, sp: specmod.Spec, sha: str) -> int:
     if _head(repo) != sha:
         raise checks_mod.TreeChanged()
@@ -331,14 +342,8 @@ def _run(repo: Path, sp: specmod.Spec, sha: str) -> int:
                        met=met)
 
     spec_now = specmod.find(repo, sp.id)
-    specmod.set_status(spec_now, "done", None)
-    paths = [str((spec_now.dir / "spec.md").relative_to(repo))]
-    try:
-        specmod.write_index(repo)
-        paths.append(str(Path("docs") / "backlog.md"))
-    except Exception:  # noqa: BLE001  (the index is a convenience)
-        pass
-    _commit(repo, [p for p in paths if (repo / p).exists()], f"docs(spec): {sp.id} done")
+    if spec_now.status != "done":                   # done already: a change after an earlier passed review (AC-292.11)
+        _mark_done(repo, spec_now)
     st.record_outcome(repo, sp.id, sha, "passed", checks=check_dicts, fault=fault, changes=items, findings=[], met=met)
     _record_run(repo, sp.id)
     return 0

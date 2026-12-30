@@ -149,6 +149,38 @@ def test_a_removed_step_of_the_ci_script_is_a_disabled_rule_ac_292_7(base):  # A
     assert [(i["kind"], i["file"]) for i in items] == [("rule disabled", "scripts/ci-local.sh")]
 
 
+MYPY = "\n[tool.mypy]\nstrict = true\nwarn_unreachable = true\n"
+RUFF = '\n[tool.ruff.lint]\nselect = ["E", "F", "B"]\n'
+COVER = "[tool.coverage.report]\nfail_under = 80\n"
+
+
+@pytest.mark.parametrize("before,after", [
+    (MYPY, MYPY.replace("strict = true", "strict = false")),
+    (MYPY, MYPY.replace("strict = true\n", "")),
+    (MYPY, MYPY.replace("warn_unreachable = true", "warn_unreachable = false")),
+    (MYPY, MYPY + '\n[[tool.mypy.overrides]]\nmodule = "app"\ndisallow_untyped_defs = false\n'),
+    (MYPY, MYPY + "ignore_missing_imports = true\n"),
+    (RUFF, RUFF.replace(', "B"', "")),
+    (RUFF, RUFF.replace('"E"', '"E4"')),
+    (RUFF.replace('["E", "F", "B"]', '[\n    "E",\n    "B",\n]'), RUFF.replace('["E", "F", "B"]', '[\n    "E",\n]')),
+], ids=["strict-off", "strict-removed", "warning-off", "override-off", "missing-imports", "select-shorter", "select-narrower",
+        "select-lines"])
+def test_a_loosened_type_check_or_rule_selection_is_a_disabled_rule_ac_292_7(base, before, after):  # AC-292.7
+    items = loosened(base, {"pyproject.toml": COVER + before}, {"pyproject.toml": COVER + after})
+    assert [(i["kind"], i["file"]) for i in items] == [("rule disabled", "pyproject.toml")], items
+
+
+@pytest.mark.parametrize("before,after", [
+    (MYPY.replace("strict = true", "strict = false"), MYPY),
+    (MYPY, MYPY.replace("strict = true\nwarn_unreachable = true", "warn_unreachable = true\nstrict = true")),
+    (RUFF, RUFF.replace('"E", "F", "B"', '"B", "E", "F", "UP"')),
+    (RUFF.replace('"E"', '"E4"'), RUFF),
+    (RUFF, RUFF.replace('["E", "F", "B"]', '["E", "F"]\nextend-select = ["B"]')),
+], ids=["strict-on", "moved", "select-longer", "select-wider", "select-moved"])
+def test_a_stricter_or_moved_setting_is_not_a_loosening_ac_292_7(base, before, after):  # AC-292.7
+    assert loosened(base, {"pyproject.toml": COVER + before}, {"pyproject.toml": COVER + after}) == []
+
+
 def test_a_higher_coverage_limit_is_not_a_loosening_ac_292_7(base):  # AC-292.7
     repo, sha = base
     commit(repo, "feat: stricter", {"pyproject.toml": BASE_CONFIG.replace("fail_under = 80", "fail_under = 90")})

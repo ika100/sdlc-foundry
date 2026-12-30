@@ -389,6 +389,18 @@ def test_a_submit_after_a_passed_review_on_another_tree_adds_a_round_ac_292_8(tm
     assert onesession_state.rounds(repo, SID) == 1
 
 
+def test_a_changed_tree_passes_again_after_the_spec_is_done_ac_292_11(tmp_path, monkeypatch, capsys):  # AC-292.11
+    repo, w = ready(tmp_path, monkeypatch)
+    assert w.drive(capsys)[0] == 0 and "status: done" in spec_text(repo)
+    build_commit(repo, 2)                                                              # for example the fix of a red CI
+    sha = git(repo, "rev-parse", "HEAD")
+    rc, out, err = w.drive(capsys)
+    assert rc == 0 and first(out).startswith(f"PASSED: {sha[:7]}: "), out + err
+    assert len(w.reviews()) == 2 and "status: done" in spec_text(repo) and "**Result:** pass" in verification(repo)
+    assert git(repo, "log", "--format=%s").splitlines().count(f"docs(spec): {SID} done") == 1     # nothing to mark twice
+    assert git(repo, "status", "--porcelain") == ""
+
+
 def test_add_round_counts_three_rounds_then_says_stop_ac_292_8(tmp_path, monkeypatch):  # AC-292.8
     import onesession_state
     repo = make_repo(tmp_path, monkeypatch)

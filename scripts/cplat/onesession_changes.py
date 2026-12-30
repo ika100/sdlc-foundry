@@ -1,14 +1,15 @@
 """Spec 292 (AC-292.7): the tests and checks a one-session build changed, from `git diff base..rev`.
 
 `collect(repo, base, rev)` lists every Python test of `base` that is removed, changed or skipped at `rev`, and every loosened
-check (lower coverage limit, excluded tests or paths, disabled or suppressed rules). Tests only added are never listed. The
-items are `{"id": "C<n>", "kind", "file", "line", "detail"}`, ordered by file and line. Pure apart from git show and git diff.
+check (lower coverage limit, excluded tests or paths, disabled or suppressed rules, type-check switches turned off). Tests
+only added are never listed. The items are `{"id": "C<n>", "kind", "file", "line", "detail"}`, ordered by file and line. Pure apart from git show and git diff.
 """
 import ast
 import copy
 import json
 import re
 import textwrap
+import tomllib
 from pathlib import Path
 
 import core
@@ -25,6 +26,9 @@ PATH_EXCLUDED = re.compile(r"^\s*(?:omit|exclude|extend-exclude|exclude_dirs|exc
 RULE_DISABLED = re.compile(r"^\s*(?:ignore|extend-ignore|per-file-ignores|extend-per-file-ignores|disable_error_code|"
                            r"ignore_errors|skips)\s*[=:]\s*(.*)")
 SUPPRESSION = re.compile(r"#\s*(?:noqa\b|type:\s*ignore\b|nosec\b|pragma:\s*no cover\b|pylint:\s*disable\b)")
+SWITCH = re.compile(r"^\s*(strict\w*|disallow_\w+|check_untyped_defs|warn_\w+|no_implicit_\w+)\s*[=:]\s*(true|false)\b", re.I)
+SWITCH_OFF = re.compile(r"^\s*(ignore_missing_imports|implicit_\w+|allow_(?:untyped|redefinition)\w*)\s*[=:]\s*true\b", re.I)
+SELECTS = ("select", "extend-select")
 TESTPATHS = re.compile(r"^\s*testpaths\s*[=:]\s*(.*)")
 EMPTY = {"", "[", "{", "[]", "{}", "false", "none"}
 
@@ -146,6 +150,51 @@ def _value(m: re.Match) -> str:
     return m.group(1).strip().lower()
 
 
+def _switches(fresh: list[tuple[int, str]], added: list[tuple[int, str]], removed: list[tuple[int, str]]) -> list[tuple[int, str]]:
+    """Type-check switches (mypy) that are turned off or taken out, as (line, detail)."""
+    out = []
+    off = set()
+    for n, t in fresh:
+        m = SWITCH.match(t)
+        if (m and m.group(2).lower() == "false") or SWITCH_OFF.match(t):
+            out.append((n, f"a check is loosened: {t.strip()}"))
+            off.add(m.group(1) if m else "")
+    kept = [m.group(1) for _, t in added if (m := SWITCH.match(t)) and m.group(2).lower() == "true"]
+    for n, t in removed:
+        m = SWITCH.match(t)
+        if not m or m.group(2).lower() != "true" or m.group(1) in off:
+            continue
+        if m.group(1) in kept:
+            kept.remove(m.group(1))
+        else:
+            out.append((n, f"a check is removed: {t.strip()}"))
+    return out
+
+
+def _selected(text: str | None) -> set[str]:
+    """The rules ruff selects in a pyproject.toml or ruff.toml."""
+    try:
+        data = tomllib.loads(text or "")
+    except tomllib.TOMLDecodeError:
+        return set()
+    ruff = (data.get("tool") or {}).get("ruff") or data
+    tables = [ruff, ruff.get("lint") or {}]
+    return {r for t in tables for key in SELECTS if isinstance(t.get(key), list) for r in t[key] if isinstance(r, str)}
+
+
+def _narrowed_select(repo: Path, base: str, rev: str, f: str) -> list[Item]:
+    if not f.endswith(".toml"):
+        return []
+    text = _git(repo, "show", f"{rev}:{f}") or ""
+    new = _selected(text)
+    gone = sorted(r for r in _selected(_git(repo, "show", f"{base}:{f}"))
+                  if "ALL" not in new and not any(r.startswith(n) for n in new))
+    if not gone:
+        return []
+    line = next((i for i, t in enumerate(text.splitlines(), 1) if re.match(r"^\s*(?:extend-)?select\s*=", t)), 1)
+    return [{"kind": "rule disabled", "file": f, "line": line, "detail": f"no longer selected: {', '.join(gone)}"}]
+
+
 def _config_items(repo: Path, base: str, rev: str, f: str, added: list[tuple[int, str]],
                   removed: list[tuple[int, str]]) -> list[Item]:
     items: list[Item] = []
@@ -177,6 +226,8 @@ def _config_items(repo: Path, base: str, rev: str, f: str, added: list[tuple[int
         m = RULE_DISABLED.match(t)
         if m and _value(m) not in EMPTY:
             add("rule disabled", n, f"a rule is disabled: {s}")
+    items += [{"kind": "rule disabled", "file": f, "line": n, "detail": d} for n, d in _switches(fresh, added, removed)]
+    items += _narrowed_select(repo, base, rev, f)
     old_paths = {p for _, t in removed if (m := TESTPATHS.match(t)) for p in re.findall(r"[\w./-]+", m.group(1))}
     for n, t in added:
         m = TESTPATHS.match(t)
