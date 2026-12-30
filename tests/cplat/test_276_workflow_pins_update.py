@@ -180,7 +180,7 @@ def test_main_refreshes_the_locks_after_the_pin_bumps(monkeypatch, capsys):  # A
     monkeypatch.setattr(core, "find_copier", lambda: ["copier"])
     monkeypatch.setattr(b, "bump_devbox", lambda root: calls.append("bump_devbox") or ([], []))
     monkeypatch.setattr(b, "bump_pip_audit", lambda root: calls.append("bump_pip_audit") or ([], []))
-    monkeypatch.setattr(b, "refresh_locks", lambda root, copier, *a, **k: calls.append("refresh_locks") or (["alpha: devbox.lock refreshed"], []))
+    monkeypatch.setattr(b, "refresh_locks", lambda root, copier, *a, **k: calls.append("refresh_locks") or (["alpha: devbox.lock refreshed"], []), raising=False)
     monkeypatch.setattr(b.shutil, "which", lambda tool: "/bin/devbox" if tool == "devbox" else None)   # the per-template updaters are skipped
     assert b.main([]) == 0
     assert calls.count("refresh_locks") == 1
@@ -194,7 +194,7 @@ def test_main_notes_that_devbox_is_missing(monkeypatch, capsys):  # AC-276.7
     monkeypatch.setattr(core, "find_copier", lambda: ["copier"])
     monkeypatch.setattr(b, "bump_devbox", lambda root: ([], []))
     monkeypatch.setattr(b, "bump_pip_audit", lambda root: ([], []))
-    monkeypatch.setattr(b, "refresh_locks", lambda *a, **k: ([], []))
+    monkeypatch.setattr(b, "refresh_locks", lambda *a, **k: ([], []), raising=False)
     monkeypatch.setattr(b.shutil, "which", lambda tool: None)
     assert b.main([]) == 0
     assert "devbox is not installed" in capsys.readouterr().out
