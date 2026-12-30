@@ -493,7 +493,8 @@ def has_gh() -> bool:
 def gh_login() -> str | None:
     if not has_gh():
         return None
-    p = run(["gh", "api", "user", "-q", ".login"], check=False, env={"CPLAT_GH_LOGIN": "1"})   # /user refuses App tokens
+    import ghaccess   # here: ghaccess imports core
+    p = run(["gh", "api", "user", "-q", ".login"], check=False, env=ghaccess.full_login("read your login name"))   # /user refuses App tokens
     return p.stdout.strip() or None if p.returncode == 0 else None
 
 

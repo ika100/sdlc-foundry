@@ -58,9 +58,10 @@ def web_url(slug: str) -> str:
 def gh(args: list[str], *, input: str | None = None, timeout: float = 10.0) -> tuple[int, str, str]:
     """`gh <args>` on the store's host -> (exit code, stdout, stderr). Never raises: a timeout is (124, "", "timeout"), a
     missing gh 127."""
+    import ghaccess
     try:
         proc = subprocess.run(["gh", *args], input=input, text=True, capture_output=True, timeout=max(timeout, 0.1),
-                              env={**os.environ, "GH_HOST": store_host(), "CPLAT_GH_LOGIN": "1"})
+                              env={**os.environ, "GH_HOST": store_host(), **ghaccess.full_login(f"use the run store {os.environ.get('CPLAT_RUNS_REPO', '').strip() or store_host()}")})
     except subprocess.TimeoutExpired:
         return 124, "", "timeout"
     except FileNotFoundError:
