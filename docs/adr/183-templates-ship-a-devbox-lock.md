@@ -1,4 +1,4 @@
-# ADR-178: Templates ship a devbox lock
+# ADR-183: Templates ship a devbox lock
 
 **Status:** Proposed (2026-12-29)
 

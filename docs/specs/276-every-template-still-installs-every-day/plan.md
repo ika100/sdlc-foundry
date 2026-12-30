@@ -31,6 +31,7 @@ tasks:
     covers: [AC-276.1, AC-276.2, AC-276.3, AC-276.4, AC-276.7]
     parallel_safe: true
     depends_on: [t2, t3]
+    done: true
   - id: t5
     title: The weekly pin update regenerates every template's lock in its pull request
     files: [scripts/bump_template_pins.py, .github/workflows/bump-template-pins.yml, tests/cplat/test_bump_template_pins.py]
