@@ -260,7 +260,8 @@ def repo_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     """os.environ without any CPLAT_* variable, then `extra` (which may set CPLAT_* on purpose, e.g. CPLAT_REPEAT_RUN).
     A repository's own commands must not see the variables of the run that started them (spec 178), nor cplat's own Python
     environment (#941): its VIRTUAL_ENV and that environment's bin on PATH, which `uv run` set for cplat."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("CPLAT_")}
+    from ghaccess import KEEP_ENV    # a limited session's limit stays on a repo's own commands (spec 293)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("CPLAT_") or k in KEEP_ENV}
     venv = env.get("VIRTUAL_ENV")
     if venv and os.path.realpath(venv) == os.path.realpath(sys.prefix):
         del env["VIRTUAL_ENV"]
