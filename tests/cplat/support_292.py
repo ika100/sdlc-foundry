@@ -196,9 +196,14 @@ class World:
 
     # ---- the fake fault check
     @staticmethod
-    def fault(selected=2, tried=2, caught=2, survivors=()):
+    def fault(selected=2, tried=2, caught=2, survivors=(), carried=0, faults=None):
+        """A result of the fault check in the shape of spec 294: `survivors` as `<file>:<line> <what>`, one fault record each."""
+        recs = faults if faults is not None else [
+            {"key": f"{i:016x}", "file": s.split(":")[0], "line": int(s.split(":")[1].split(" ")[0]), "what": s.split(" ", 1)[1],
+             "source": "return age >= 18", "result": "survivor", "by": None, "carried": False, "not_tried_again": False}
+            for i, s in enumerate(survivors, 1)]
         return {"spec": SID, "status": "done", "mutants": selected, "selected": selected, "tested": tried, "tried": tried,
-                "killed": caught, "caught": caught, "survivors": list(survivors), "score": 1.0,
+                "killed": caught, "caught": caught, "carried": carried, "survivors": list(survivors), "faults": recs, "score": 1.0,
                 "budget_hit": tried < selected, "seconds": 3, "budget": 1800}
 
     def _mutate_copy(self, root, spec_id, base="origin/main", limit=20, budget=90, **kw):
