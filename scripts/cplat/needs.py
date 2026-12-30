@@ -261,6 +261,24 @@ def _finished(r: dict, issue: dict | None, cache: dict, texts: dict | None = Non
     return bool(pr.get("number")) and ask(("pr", repo, pr["number"]), lambda: merged(["pr", "view", str(pr["number"]), "-R", repo, "--json", "state"]))
 
 
+def _held_by_skip(r: dict, issue: dict | None, cache: dict[str, set]) -> bool:
+    """#1852: the item of the run is skipped in its dispatcher (`cplat dispatch skip`): it is held, so not a need until
+    `resume`. The skip key is `issue-<N>` for an issue, else `spec-<NNN>`; an unreadable state holds nothing."""
+    repo = r.get("repo")
+    if not repo:
+        return False
+    if repo not in cache:
+        try:
+            cache[repo] = set((dispatch_state.load(repo).get("steering") or {}).get("skipped") or {})
+        except (PlatformError, OSError, ValueError, AttributeError):
+            cache[repo] = set()
+    if not cache[repo]:
+        return False
+    number = (r.get("spec") or "").split("-", 1)[0]
+    keys = ([f"issue-{issue['number']}"] if issue else []) + ([f"spec-{int(number):03d}"] if number.isdigit() else [])
+    return any(k in cache[repo] for k in keys)
+
+
 def _escalations(rows: list[dict], texts: dict | None = None) -> list[dict]:
     """Escalated runs with no newer active or done run of the same repo and spec (of a run for an issue: the same issue)
     and whose work is not already finished (`_finished`); a dispatcher unit whose `escalation.run` names another
@@ -270,6 +288,7 @@ def _escalations(rows: list[dict], texts: dict | None = None) -> list[dict]:
     escalated = {r["run_id"] for r in rows if r.get("phase") == "escalated"}
     ids = {r.get("run_id") for r in rows}
     cache: dict = {}
+    skipped_by_repo: dict[str, set] = {}
     for r in rows:
         if r.get("phase") != "escalated":
             continue
@@ -281,7 +300,7 @@ def _escalations(rows: list[dict], texts: dict | None = None) -> list[dict]:
         newer = [o for o in rows if o is not r and o.get("repo") == r.get("repo") and o.get("spec") == r.get("spec")
                  and (not issue or (_issue_of(o) or {}).get("number") == issue["number"])
                  and (o.get("active") or o.get("phase") == "done") and str(o.get("started_at") or "") >= str(r.get("ended_at") or r.get("started_at") or "")]
-        if newer or _finished(r, issue, cache, texts):
+        if newer or _held_by_skip(r, issue, skipped_by_repo) or _finished(r, issue, cache, texts):
             continue
         spec_id, pr = r.get("spec"), r.get("pr") or {}
         number = (spec_id or "").split("-", 1)[0]
