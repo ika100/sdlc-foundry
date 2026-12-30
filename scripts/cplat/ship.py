@@ -1882,6 +1882,12 @@ def land(repo: Path, timeout: float, interval: float, queue_timeout: float = QUE
         import land_merge
         with land_merge.lock(repo, pr, slug, who, timeout, min(interval, 5)) if whole else contextlib.nullcontext() as hold:
             return _land(repo, st, pr, timeout, interval, queue_timeout, (slug, who, whole), hold)
+    except land_merge.SpecDiffers as e:     # AC-266.8: both sides changed the approved text: a person's decision, never a re-plan
+        number = e.spec.split("-", 1)[0]
+        escalate(repo, str(e), "decision", questions=[
+            f"Which text holds for {e.spec}: main's or this branch's? Differing: {', '.join(e.criteria or e.what)} "
+            f"(suggested: main's, then re-plan with /component:plan {number})"])
+        raise LandStopped(str(e)) from e
     except land_merge.Unresolvable as e:    # spec 266: a conflict that names paths goes back to the build (before Conflict: its base)
         if not e.paths:
             raise PlatformError(str(e), hint=CONFLICT_HINT) from e
@@ -1982,8 +1988,8 @@ def _land(repo: Path, st: dict, pr: str, timeout: float, interval: float, queue_
     rounds = land_merge.Rounds()                 # one budget of regeneration rounds for the whole land
     carried: list[str] = []                      # spec 241: what the handler said in passes that waited again
     while True:
-        status, cs, failed, regenerated = land_merge.wait_green(repo, pr, watch, timeout, interval, rounds, run,
-                                                                      mode=land_merge.CATCH_UP)
+        mode = land_merge.for_spec(repo, st.get("spec"))      # spec 266: the land settles its own spec.md and plan.md
+        status, cs, failed, regenerated = land_merge.wait_green(repo, pr, watch, timeout, interval, rounds, run, mode=mode)
         try:  # agent metrics (spec 089): never changes the result
             import runs_agents
             runs_agents.red_ci(st.get("run_id"), repo, [c["name"] for c in failed] if status == "red" else [])
@@ -2033,7 +2039,7 @@ def _land(repo: Path, st: dict, pr: str, timeout: float, interval: float, queue_
             try:
                 result = _merge_locked(repo, st, pr, watch, lines, timeout, interval, queue_timeout, rounds, hold)
             finally:
-                land_merge.record_land(repo, pr, watch, hold, land_merge.CATCH_UP)
+                land_merge.record_land(repo, pr, watch, hold, mode)
         if not isinstance(result, Again):
             return result[0], [*carried, *result[1]]
         carried += result[1]
@@ -2098,7 +2104,7 @@ def _merge_locked(repo: Path, st: dict, pr: str, watch: CheckWatch, lines: list[
 
     try:
         settled = land_merge.settle(repo, pr, watch, timeout, interval, rounds, run, before_merge=before_merge,
-                                   mode=land_merge.CATCH_UP, hold=hold)
+                                   mode=land_merge.for_spec(repo, st.get("spec")), hold=hold)
     except land_merge.Unresolvable:      # spec 266: `land()` decides between back to build and the human stop
         raise
     except land_merge.MergeRefused:

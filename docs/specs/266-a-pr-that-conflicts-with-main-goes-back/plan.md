@@ -31,6 +31,7 @@ tasks:
     covers: [AC-266.1, AC-266.7, AC-266.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: replan-land classifies the paths (own spec, manifest, task, unassigned), settles without a task, reopens assigned tasks, restamps after them
     files: [scripts/cplat/land_replan.py, scripts/cplat/buildcmd.py, tests/cplat/test_land_replan_unit.py, tests/cplat/test_land_replan_unassigned.py]
