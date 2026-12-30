@@ -9,7 +9,7 @@
     {
       "name": "svc",
       "source": "./plugins/svc",
-      "version": "5.1.2",
+      "version": "5.2.0",
       "description": "Spec-driven pipeline for every service shape: spec → plan → failing acceptance tests → parallel coders → quality ‖ tests ‖ security → verify against the spec → PR.",
       "category": "agents",
       "tags": [
