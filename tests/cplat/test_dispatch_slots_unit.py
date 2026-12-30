@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 import dispatch_budget as db
+import dispatch_claims
 import dispatch_gate
 import dispatch_pace as dpace
 import dispatch_ready
@@ -125,12 +126,13 @@ def test_doc_counts_running_and_claims():
 # ---------------- remote claims ----------------
 
 def _claim(item, *, kind="ship", expires=NOW + dt.timedelta(hours=1), reported=None, branch="feature/x", spec="1-x"):
-    return {"claim_id": f"c-{item}", "item": item, "key": item, "kind": kind, "branch": branch, "spec": spec,
+    return {"claim_id": f"c-{item}", "status": "out", "item": item, "key": item, "kind": kind, "branch": branch, "spec": spec,
             "lease_expires_at": expires.isoformat(timespec="seconds"), "reported_at": reported}
 
 
 def _write_claims(slug, *claims):
-    ds.update(slug, lambda st: st.update(claims={c["claim_id"]: c for c in claims}))
+    for c in claims:
+        dispatch_claims.update(slug, c["claim_id"], lambda rec, c=c: c)
 
 
 def test_live_claims_are_ship_claims_under_a_lease_and_not_reported(tmp_path, monkeypatch):
