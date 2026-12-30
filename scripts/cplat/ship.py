@@ -60,6 +60,7 @@ import spec as specmod
 import staging_deploy
 import stopgate
 import units
+import untrusted
 from core import PlatformError, run
 
 PHASES = ["plan", "build", "pr", "land", "deploy", "done"]
@@ -1186,7 +1187,8 @@ def failure_logs(repo: Path, failed: list[dict], limit: int = 60) -> list[str]:
         log = gh(["run", "view", r[1], "-R", r[0], "--log-failed"], cwd=repo, check=False)
         tail = [ln for ln in log.splitlines() if ln.strip()][-limit:]
         if tail:
-            out += [f"--- {c['name']} (run {r[1]}) ---", *tail]
+            out += [f"--- {c['name']} (run {r[1]}) ---",
+                    *untrusted.fence("\n".join(tail), kind="CI log excerpt").splitlines()]
     return out
 
 
@@ -1951,7 +1953,7 @@ def red_summary(repo: Path, pr: str, cs: list[dict], failed: list[dict]) -> tupl
     for c in summary.checks:
         if c.log and not c.log.startswith("none"):
             failsum.write_sidecar(Path(c.log), failsum.Summary(title, [c]))
-    return [*summary.render().splitlines(), *rerun_lines(failed)], summary
+    return [*summary.render(fence_kind="CI log excerpt").splitlines(), *rerun_lines(failed)], summary
 
 
 def rerun_lines(failed: list[dict]) -> list[str]:
@@ -2920,7 +2922,7 @@ def run_logs(repo: Path, runs: list[tuple[str, str]], limit: int = 60) -> list[s
     for slug, rid in runs:
         log = gh(["run", "view", rid, "-R", slug, "--log-failed"], cwd=repo, check=False)
         tail = [ln for ln in log.splitlines() if ln.strip()][-limit:]
-        out += [f"--- run {rid} ({slug}) ---", *tail]
+        out += [f"--- run {rid} ({slug}) ---", *untrusted.fence("\n".join(tail), kind="CI log excerpt").splitlines()]
     return out
 
 

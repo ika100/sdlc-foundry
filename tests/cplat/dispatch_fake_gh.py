@@ -36,7 +36,19 @@ def save():
     os.replace(tmp, PATH)
 
 
-S["log"].append({"argv": args, "t": time.time(), "cwd": os.getcwd()})
+def folder_token():
+    """The token in the login folder `GH_CONFIG_DIR` names, as it stands now (spec 265: what a real gh reads at each call)."""
+    try:
+        text = open(os.path.join(os.environ["GH_CONFIG_DIR"], "hosts.yml")).read()
+    except (KeyError, OSError):
+        return None
+    m = re.search(r"oauth_token:\s*(\S+)", text)
+    return m.group(1) if m else None
+
+
+S["log"].append({"argv": args, "t": time.time(), "cwd": os.getcwd(),
+                 "cred": {"GH_TOKEN": os.environ.get("GH_TOKEN"), "GITHUB_TOKEN": os.environ.get("GITHUB_TOKEN"),
+                          "GH_CONFIG_DIR": os.environ.get("GH_CONFIG_DIR"), "folder_token": folder_token()}})
 save()
 
 
@@ -266,6 +278,11 @@ elif args[:1] == ["api"]:
         emit(S["issues"][m.group(1)]["comments"] if m else {})
 elif args[:2] in (["run", "list"], ["secret", "list"]):
     print("[]")
+elif args[:2] == ["auth", "git-credential"]:      # gh's own order: the variables, then the token in the folder GH_CONFIG_DIR names
+    sys.stdin.read()
+    tok = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or folder_token()
+    if args[2:3] == ["get"] and tok:
+        print(f"protocol=https\nhost=github.com\nusername=x-access-token\npassword={tok}")
 save()
 '''
 

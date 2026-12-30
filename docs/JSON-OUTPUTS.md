@@ -89,7 +89,7 @@ What waits for a person across a [system](GLOSSARY.md#system) or a repository: i
 | `read_at` | string | no | When the document was built, as a UTC time stamp. |
 | `items` | array | no | The items that wait for a person, oldest first. |
 | `items[].id` | string | no | The id of the item, unique in the document. |
-| `items[].kind` | string | no | The kind: answer, approve, escalation, triage, promote, review, budget, stuck or hold (a hold a caller raised with `cplat dispatch hold`). |
+| `items[].kind` | string | no | The kind: answer, approve, escalation, triage, promote, review, budget, stuck, idle, slow or hold (a hold a caller raised with `cplat dispatch hold`). |
 | `items[].stage` | string | no | The stage of the flow the item belongs to. |
 | `items[].object` | object | no | What the item is about. |
 | `items[].object.type` | string | no | The type of the object: spec, run, issue, dispatch or another. |
@@ -244,6 +244,11 @@ The state of one repository's dispatcher: its loop, slots, queue, held and escal
 | `escalated[].reason` | string | no | Why the unit stopped, possibly empty. |
 | `escalated[].ended_at` | string | yes | When the unit stopped. |
 | `escalated[].log` | string | yes | The path of the unit's log file. |
+| `watchdog` | array | no | The open watchdog notices of the dispatcher: idle slots, slow units, reminders. |
+| `watchdog[].kind` | string | no | idle, slow or reminder. |
+| `watchdog[].item` | string | no | The first waiting item, the unit, or the item reminded of. |
+| `watchdog[].since` | string | no | Since when the notice is open. |
+| `watchdog[].text` | string | no | The notice in one line. |
 | `tokens` | object | no | The token budget of today. |
 | `tokens.day` | string | no | The day the numbers are for. |
 | `tokens.used` | integer | no | The tokens used today. |
