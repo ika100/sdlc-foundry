@@ -10,6 +10,7 @@ tasks:
     covers: [AC-291.2]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Run store parse drops comparison records and their children
     files: [scripts/cplat/runs_report.py, tests/cplat/test_runs_report_291_unit.py]
