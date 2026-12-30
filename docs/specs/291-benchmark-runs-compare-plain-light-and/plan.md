@@ -66,6 +66,7 @@ tasks:
     covers: [AC-291.1, AC-291.3, AC-291.6]
     parallel_safe: true
     depends_on: [t4, t5]
+    done: true
   - id: t10
     title: Session setup and launch per setup, limits, PR lookup and reset
     files: [scripts/cplat/compare_session.py, tests/cplat/test_compare_session_unit.py]

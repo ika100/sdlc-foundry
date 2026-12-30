@@ -27,6 +27,19 @@
       "hidden_tests": "due-dates/hidden",
       "reference": "due-dates/reference.patch",
       "test_command": ["devbox", "run", "--", "uv", "run", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml={junit}", "{tests}"]
+    },
+    {
+      "name": "existing-change",
+      "kind": "foreign",
+      "sample": {
+        "repo": "ika100-demo/package-index",
+        "rev": "14d1e994dc4160ffb1cd36191a72dc5005cb9aef"
+      },
+      "adoption": "existing-change/adoption.patch",
+      "statement": "existing-change/statement.md",
+      "hidden_tests": "existing-change/hidden",
+      "reference": "existing-change/reference.patch",
+      "test_command": ["env", "-u", "UV_PROJECT_ENVIRONMENT", "-u", "VIRTUAL_ENV", "-u", "PYTHONPATH", "uv", "run", "--no-default-groups", "--group", "test", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml={junit}", "{tests}"]
     }
   ]
 }
