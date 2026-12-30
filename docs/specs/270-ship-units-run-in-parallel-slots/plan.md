@@ -88,6 +88,7 @@ tasks:
     covers: [AC-270.12]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t14
     title: A test run is not hung or stalled while its log or progress file grows
     files: [scripts/cplat/quiet_limit.py, scripts/cplat/quiet.py, tests/cplat/test_quiet_growth_watch_unit.py]

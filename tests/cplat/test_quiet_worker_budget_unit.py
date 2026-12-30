@@ -108,13 +108,22 @@ def test_quality_and_ci_pass_the_share_and_unregister(runs, tmp_path, monkeypatc
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     seen = []
 
+    real_run = subprocess.run
+
     def fake_run(cmd, **kw):
+        if cmd[0] != "devbox":
+            return real_run(cmd, **kw)
         seen.append(cmd)
         return subprocess.CompletedProcess(cmd, 0)
 
+    def fake_start(cmd, **kw):   # `ci` starts its own process through quiet_limit.start
+        seen.append(cmd)
+        return subprocess.Popen([sys.executable, "-c", "pass"])
+
     monkeypatch.setattr(quiet.subprocess, "run", fake_run)
+    monkeypatch.setattr(quiet_limit, "start", fake_start)
     for _ in range(2):
         other(runs, "0")
     assert quiet.main([script]) == 0
-    assert seen[0][:5] == ["devbox", "run", "-e", "TEST_FAST_WORKERS=4", script]
+    assert seen[0][:2] == ["devbox", "run"] and seen[0][-1] == script and "TEST_FAST_WORKERS=4" in seen[0]
     assert not (runs / str(os.getpid())).exists()

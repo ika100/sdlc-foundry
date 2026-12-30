@@ -125,14 +125,14 @@ def _run_ci(cmd: list[str], cwd: Path, log: Path) -> int:
     """#1666: `ci` runs with a temp folder of its own (removed at the end, also when stopped), takes its test workers from
     the budget shared with the live test-fast runs, and counts as a live run for them."""
     import quiet_limit
-    quiet_limit.register_run()
+    claimed = quiet_limit.claim_workers()
     tmp = detached_runs.make_tmp()
-    add = {"TMPDIR": str(tmp), quiet_limit.WORKERS_ENV: str(quiet_limit.workers())}
+    add = {quiet_limit.WORKERS_ENV: str(claimed)} | {"TMPDIR": str(tmp)}   # the share first: the devbox line `run -e TEST_FAST_WORKERS=<n> … ci`
     entry = None
     proc = None
     try:
         with log.open("wb") as fh:
-            proc = quiet_limit.start(cmd, cwd=cwd, out=fh, env=repo_env(add))   # devbox passes the environment on
+            proc = quiet_limit.start(quiet_limit.with_env(cmd, add), cwd=cwd, out=fh, env=repo_env(add))
             entry = detached_runs.register(cwd, proc.pid, tmp)
             return proc.wait()
     finally:
