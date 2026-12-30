@@ -223,7 +223,8 @@ def test_a_red_package_never_gets_a_green_comment(issues):  # AC-276.3
 
 def run_cli(monkeypatch, capsys, results: Path, tracker_class):
     assert SCRIPT.is_file(), "scripts/template_install_issues.py does not exist"
-    monkeypatch.setattr(autoissue, "GhTracker", tracker_class)
+    for mod in [m for m in list(sys.modules.values()) if getattr(m, "__name__", "").split(".")[-1] == "autoissue" and hasattr(m, "GhTracker")]:
+        monkeypatch.setattr(mod, "GhTracker", tracker_class)   # before runpy: `from autoissue import GhTracker` then gets the fake too
     monkeypatch.setattr(sys, "argv", ["template_install_issues.py", "--results", str(results), "--today", TODAY])
     try:
         runpy.run_path(str(SCRIPT), run_name="__main__")

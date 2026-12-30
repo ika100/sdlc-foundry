@@ -1,7 +1,9 @@
 """Spec 276: the template-install workflow, the weekly lock refresh (bump_template_pins.refresh_locks) and the lock guard of /platform:update."""
 
+import ast
 import inspect
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -56,11 +58,24 @@ def test_workflow_decide_job_selects_with_the_script():  # AC-276.4
     assert "template-install.py select" in runs and "GITHUB_OUTPUT" in runs
 
 
+def string_values(node):
+    """Every string key and value of a parsed YAML document (comments are gone after parsing)."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            yield from string_values(k)
+            yield from string_values(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from string_values(v)
+    elif isinstance(node, str):
+        yield node
+
+
 def test_workflow_names_no_template_so_a_new_one_needs_no_change():  # AC-276.4
-    assert WORKFLOW.is_file(), ".github/workflows/template-install.yml does not exist"
-    text = WORKFLOW.read_text()
-    shapes = yaml.safe_load((ROOT / "shapes.yml").read_text())["shapes"]
-    assert not [s["template"] for s in shapes if s.get("template") and s["template"] in text]
+    templates = [s["template"] for s in yaml.safe_load((ROOT / "shapes.yml").read_text())["shapes"] if s.get("template")]
+    values = list(string_values(workflow()))
+    named = [t for t in templates if any(re.search(rf"(?<![\w-]){re.escape(t)}(?![\w-])", v) for v in values)]
+    assert named == []
 
 
 def test_workflow_install_job_is_one_matrix_job_per_template():  # AC-276.1
@@ -145,7 +160,8 @@ def test_refresh_locks_regenerates_the_lock_from_scratch(templates):  # AC-276.7
 
 
 def test_refresh_locks_leaves_a_lock_whose_packages_did_not_change(templates):  # AC-276.7
-    changes, notes = b.refresh_locks(templates, ["copier"], run=fake_devbox(lock(modified="t2"), []))
+    only_outside_packages = json.dumps({**json.loads(lock()), "generated_by": "a newer devbox"})   # `packages` is identical
+    changes, notes = b.refresh_locks(templates, ["copier"], run=fake_devbox(only_outside_packages, []))
     assert changes == [] and notes == []
     assert (templates / "alpha" / "devbox.lock").read_text() == lock()
 
@@ -157,11 +173,31 @@ def test_refresh_locks_keeps_the_old_lock_and_names_a_failed_install(templates):
     assert (templates / "alpha" / "devbox.lock").read_text() == lock()
 
 
-def test_main_refreshes_the_locks_after_the_pin_bumps():  # AC-276.7
-    src = inspect.getsource(b.main)
-    assert "refresh_locks(" in src
-    assert src.index("bump_pip_audit(") < src.index("refresh_locks(")
-    assert "devbox locks:" in src and "devbox is not installed" in inspect.getsource(b)
+def test_main_refreshes_the_locks_after_the_pin_bumps(monkeypatch, capsys):  # AC-276.7
+    import core
+
+    calls: list[str] = []
+    monkeypatch.setattr(core, "find_copier", lambda: ["copier"])
+    monkeypatch.setattr(b, "bump_devbox", lambda root: calls.append("bump_devbox") or ([], []))
+    monkeypatch.setattr(b, "bump_pip_audit", lambda root: calls.append("bump_pip_audit") or ([], []))
+    monkeypatch.setattr(b, "refresh_locks", lambda root, copier, *a, **k: calls.append("refresh_locks") or (["alpha: devbox.lock refreshed"], []))
+    monkeypatch.setattr(b.shutil, "which", lambda tool: "/bin/devbox" if tool == "devbox" else None)   # the per-template updaters are skipped
+    assert b.main([]) == 0
+    assert calls.count("refresh_locks") == 1
+    assert calls.index("bump_devbox") < calls.index("refresh_locks") and calls.index("bump_pip_audit") < calls.index("refresh_locks")
+    assert "devbox locks:" in capsys.readouterr().out
+
+
+def test_main_notes_that_devbox_is_missing(monkeypatch, capsys):  # AC-276.7
+    import core
+
+    monkeypatch.setattr(core, "find_copier", lambda: ["copier"])
+    monkeypatch.setattr(b, "bump_devbox", lambda root: ([], []))
+    monkeypatch.setattr(b, "bump_pip_audit", lambda root: ([], []))
+    monkeypatch.setattr(b, "refresh_locks", lambda *a, **k: ([], []))
+    monkeypatch.setattr(b.shutil, "which", lambda tool: None)
+    assert b.main([]) == 0
+    assert "devbox is not installed" in capsys.readouterr().out
 
 
 # ---------------- keep_repo_lock (AC-276.8) ----------------
@@ -190,7 +226,19 @@ def test_a_lock_that_copier_removed_comes_back(tmp_path):  # AC-276.8
 
 
 def test_execute_guards_the_lock_around_copier_and_before_the_owned_files_drop():  # AC-276.8
-    src = inspect.getsource(update.execute)
-    assert "keep_repo_lock(" in src, "update.execute does not call keep_repo_lock"
-    assert "devbox.lock" in src
-    assert src.index("devbox.lock") < src.index("run(cmd, cwd=repo)") < src.index("keep_repo_lock(") < src.index("drop_new_project_owned_files(")
+    """Call order in update.execute, read from its syntax tree: the lock is read, copier runs, the lock is put back, then the drop."""
+    tree = ast.parse(inspect.getsource(update.execute).lstrip())
+
+    def pos(n):
+        return (n.lineno, n.col_offset)
+
+    def calls(name):
+        return [pos(n) for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", getattr(n.func, "id", None)) == name]
+
+    lock_reads = [pos(n) for n in ast.walk(tree) if isinstance(n, ast.Constant) and n.value == "devbox.lock"]
+    copier_runs = [pos(n) for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "run"
+                   and n.args and isinstance(n.args[0], ast.Name) and n.args[0].id == "cmd"]
+    keeps, drops = calls("keep_repo_lock"), calls("drop_new_project_owned_files")
+    assert keeps, "update.execute does not call keep_repo_lock"
+    assert lock_reads and copier_runs and drops
+    assert min(lock_reads) < min(copier_runs) < min(keeps) < min(drops)

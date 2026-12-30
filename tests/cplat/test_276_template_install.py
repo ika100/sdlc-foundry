@@ -7,6 +7,7 @@ import importlib.util
 import json
 import os
 import runpy
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -145,7 +146,10 @@ def test_every_template_renders_with_a_complete_lock(tool, tmp_path, template): 
 
 
 def test_another_python_version_leaves_only_the_python_entries_stale(tool, tmp_path):  # AC-276.6
-    """The lock of the default render still serves every package except the one the answer changed."""
+    """The lock of the default render still serves every package except the one the answer changed.
+
+    Accepted gap: only the python entries are asserted stale; that the other entries keep their commit is not asserted.
+    """
     project = render_default("service-python", tmp_path / "p", "python_version=3.13")
     assert (project / "devbox.lock").read_bytes() == (ROOT / "templates" / "service-python" / "devbox.lock").read_bytes()
     problems = tool.lock_problems(project)
@@ -155,9 +159,9 @@ def test_another_python_version_leaves_only_the_python_entries_stale(tool, tmp_p
 # ---------------- select (AC-276.1, AC-276.4, AC-276.7) ----------------
 
 
-def run_select(*args: str, cwd: Path = ROOT) -> dict[str, str]:
+def run_select(*args: str, cwd: Path = ROOT, script: Path = SCRIPT) -> dict[str, str]:
     assert SCRIPT.is_file(), "scripts/template-install.py does not exist"
-    proc = subprocess.run([sys.executable, str(SCRIPT), "select", *args], capture_output=True, text=True, timeout=60, cwd=cwd)
+    proc = subprocess.run([sys.executable, str(script), "select", *args], capture_output=True, text=True, timeout=60, cwd=cwd)
     assert proc.returncode == 0, proc.stderr
     return dict(line.split("=", 1) for line in proc.stdout.splitlines() if "=" in line)
 
@@ -182,15 +186,23 @@ def pr_select(tmp_path: Path, changed: list[str]) -> dict[str, str]:
     repo.mkdir()
     git(repo, "init", "-q", "-b", "main")
     (repo / "README.md").write_text("x")
+    # The scratch repo has the real layout (shapes.yml at its root, the scripts beside it), so the script finds its shapes.yml
+    # whether it resolves it from the repository root or from its own location.
+    shutil.copy(SHAPES, repo / "shapes.yml")
+    shutil.copytree(ROOT / "scripts", repo / "scripts", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "base")
     base = git(repo, "rev-parse", "HEAD")
     for rel in changed:
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
-        (repo / rel).write_text("changed")
+        if (repo / rel).is_file():
+            with (repo / rel).open("a") as fh:   # a changed script must stay a runnable script
+                fh.write("\n# changed\n")
+        else:
+            (repo / rel).write_text("changed")
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "change")
-    return run_select("--event", "pull_request", "--base", base, cwd=repo)
+    return run_select("--event", "pull_request", "--base", base, cwd=repo, script=repo / "scripts" / "template-install.py")
 
 
 @pytest.mark.parametrize("name", ["devbox.json", "devbox.json.jinja", "devbox.lock", "copier.yml"])
@@ -240,10 +252,15 @@ argv = sys.argv[1:]
 log = os.environ["FAKE_LOG"]
 if argv[:1] == ["run"]:
     rest = [a for a in argv[1:] if a != "--"]
-    with open(log, "a") as fh:
-        fh.write(json.dumps({{"run": rest}}) + "\\n")
+    script = Path(rest[1]).read_text() if rest[:1] == ["bash"] and len(rest) > 1 and Path(rest[1]).is_file() else ""
     env = {{**os.environ, "PATH": os.environ["FAKE_TOOLS"] + os.pathsep + os.environ["PATH"]}}
-    sys.exit(subprocess.run(rest, env=env).returncode)
+    proc = subprocess.run(rest, env=env, capture_output=True, text=True)
+    sys.stdout.write(proc.stdout)
+    sys.stderr.write(proc.stderr)
+    probes = [ln.split()[1:] for ln in proc.stdout.splitlines() if ln.startswith("PROBE ")]
+    with open(log, "a") as fh:
+        fh.write(json.dumps({{"run": rest, "script": script, "probes": probes}}) + "\\n")
+    sys.exit(proc.returncode)
 cwd = Path.cwd()
 pkgs = json.loads((cwd / "devbox.json").read_text())["packages"]
 names = [p.split("@")[0] for p in pkgs]
@@ -311,6 +328,7 @@ def world(tmp_path, monkeypatch):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.chdir(ROOT)
     sleeps: list[float] = []
+    # Patched before runpy imports the script, so `time.sleep(...)` and `from time import sleep` both reach the fake.
     monkeypatch.setattr("time.sleep", lambda s: sleeps.append(s))
 
     class World:
@@ -353,6 +371,10 @@ def test_check_fresh_renders_removes_the_lock_installs_and_probes(world, capsys)
     assert full and full[0]["lock"] is False                       # the lock of the render was removed before the install
     runs = [e["run"] for e in world.events() if "run" in e]
     assert runs and runs[0][0] == "bash"                          # one shell script with every probe
+    run = [e for e in world.events() if "run" in e][0]
+    for command in ("python --version", "uv --version", "pip-audit --version", "ruff --version"):
+        assert command in run["script"], f"the probe script does not run `{command}`"
+    assert sorted(run["probes"]) == sorted([n, "0"] for n in ("python", "uv", "pip-audit", "ruff"))   # PROBE <name> <exit code>
     assert result["ok"] is True and result["template"] == "service-python" and result["mode"] == "fresh"
     assert [p["name"] for p in result["packages"]] == ["python", "uv", "pip-audit", "ruff"]
     assert all(p["ok"] and not p["error"] and not p["stage"] for p in result["packages"])
@@ -407,6 +429,8 @@ def test_check_names_a_package_whose_probe_fails(world, capsys):  # AC-276.2
     bad = pkg(result, "uv")
     assert bad["ok"] is False and bad["stage"] == "probe" and "boom, cannot run" in bad["error"]
     assert "::error title=service-python: uv does not install::probe:" in out
+    probes = [e["probes"] for e in world.events() if "run" in e][0]
+    assert ["uv", "3"] in probes and ["python", "0"] in probes     # the PROBE lines of the script drive the result
     assert pkg(result, "python")["ok"]
 
 
@@ -467,6 +491,6 @@ def test_check_locked_is_red_when_the_install_moves_a_locked_entry(world, capsys
     assert "::error title=service-python: uv does not install::lock:" in out
 
 
-def test_check_with_an_unknown_mode_is_a_usage_error(world, capsys):  # AC-276.2
+def test_check_with_an_unknown_mode_is_a_usage_error(world, capsys):
     code, _, _ = run_check(world, capsys, mode="sideways")
     assert code == 2
