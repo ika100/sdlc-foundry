@@ -15,6 +15,12 @@
             "command": "d=\"$(git rev-parse --git-dir 2>/dev/null)\"; [ -n \"$d\" ] && [ -d \"$d/cplat-waits/detached\" ] || exit 0; exec \"${CLAUDE_PLUGIN_ROOT}/bin/cplat\" waits handover",
             "timeout": 30,
             "statusMessage": "Reading the result of waits the last session left (spec 202)"
+          },
+          {
+            "type": "command",
+            "command": "[ -n \"$CPLAT_GH_ACCESS\" ] || [ -f \"${XDG_CONFIG_HOME:-$HOME/.config}/sdlc-foundry/github-access.json\" ] || exit 0; exec \"${CLAUDE_PLUGIN_ROOT}/bin/cplat\" system github-access session-start",
+            "timeout": 30,
+            "statusMessage": "Limiting GitHub access to the system's GitHub App (spec 293)"
           }
         ]
       }
