@@ -17,6 +17,7 @@ tasks:
     covers: [AC-270.1, AC-270.4, AC-270.7, AC-270.8, AC-270.10]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: The cycle, the filler and the preview schedule ship units through ShipSlots; reason overlaps; waits observed
     files: [scripts/cplat/dispatch_cycle.py, scripts/cplat/dispatch_ready.py, tests/cplat/test_dispatch_cycle_ship_slots_unit.py]
@@ -70,6 +71,7 @@ tasks:
     covers: [AC-270.11]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t11
     title: The cycle and the filler hold the next start as host busy
     files: [scripts/cplat/dispatch_cycle.py, scripts/cplat/dispatch_waiting.py, tests/cplat/test_dispatch_cycle_host_unit.py]
