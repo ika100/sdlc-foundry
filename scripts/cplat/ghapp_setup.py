@@ -14,6 +14,7 @@ import hmac
 import html
 import http.server
 import json
+import os
 import queue
 import secrets
 import subprocess
@@ -26,6 +27,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import core
+import ghaccess
 import ghapp
 
 MANIFEST_URL = "https://github.com/ika100/sdlc-foundry"
@@ -33,6 +35,7 @@ WAIT_S = 600
 POLL_S = 5
 POLLS = WAIT_S // POLL_S
 CODES: queue.Queue[tuple[str, str]] = queue.Queue()     # (state, code) the callback of the local server received
+_OWNER: list[str] = []                                  # the owner of this run (set by _run), for the full-login step text
 
 
 class SetupFailed(Exception):
@@ -53,9 +56,10 @@ def wait_code(timeout: float = WAIT_S) -> str | None:   # seam: the manifest cod
         return None
 
 
-def gh(args: list[str], input: str | None = None) -> str:   # seam: the person's gh; PlatformError with its message on failure
+def gh(args: list[str], input: str | None = None) -> str:   # seam: the person's gh (full login, AC-293.7); PlatformError on failure
+    env = {**os.environ, **ghaccess.full_login(f"set up the GitHub App {ghapp.app_name(_OWNER[0])}")} if _OWNER else None
     try:
-        proc = subprocess.run(["gh", *args], input=input, capture_output=True, text=True, check=False)
+        proc = subprocess.run(["gh", *args], input=input, env=env, capture_output=True, text=True, check=False)
     except FileNotFoundError:
         raise core.PlatformError("`gh` is not installed or not on PATH", hint=core.install_hint("gh")) from None
     if proc.returncode != 0:
@@ -224,6 +228,37 @@ def _install(ctx: Ctx, app: ghapp.StoredApp) -> dict:
     return {**doc, "html_url": url}
 
 
+def _permissions(ctx: Ctx, app: ghapp.StoredApp, inst: dict) -> str | None:
+    """Print the permissions line; None when the installation grants all of APP_PERMISSIONS, else the failed line's text."""
+    if "permissions" not in inst:
+        return None
+    name = ghapp.app_name(ctx.owner)
+    wanted = ghapp.APP_PERMISSIONS
+    gap = ghapp.missing_permissions(inst["permissions"] or {}, wanted)
+    if gap:
+        def lacks(missing: dict[str, str]) -> str:
+            return f"{name} lacks " + ", ".join(f"{k}={v}" for k, v in missing.items())
+        perms_url = f"{ctx.settings_url(app.slug)}/permissions"
+        print(f"permissions: {lacks(gap)}; grant them at {perms_url}, then accept them at {inst['html_url']}")
+        try:
+            status, doc = ghapp.api("GET", "/app", bearer=ghapp.jwt(app.app_id, app.pem, ghapp.now()))
+        except (ghapp.AppError, OSError):
+            status, doc = 0, {}
+        app_lacks = status == 200 and bool(ghapp.missing_permissions(doc.get("permissions") or {}, wanted))
+        open_browser(perms_url if app_lacks or status != 200 else inst["html_url"])
+        for _ in range(POLLS):
+            fresh = _find_installation(ctx, app)
+            gap = ghapp.missing_permissions((fresh or {}).get("permissions") or {}, wanted)
+            if not gap:
+                break
+            time.sleep(POLL_S)
+        if gap:
+            return (f"permissions: failed: {lacks(gap)}; fix: grant them at {perms_url}, accept them at {inst['html_url']} "
+                    "and run cplat platform app setup again")
+    print("permissions: " + ", ".join(f"{k}={v}" for k, v in wanted.items()))
+    return None
+
+
 def _names(repo: str, path: str = "") -> list[str]:
     try:
         out = gh(["api", f"repos/{repo}/contents/{path}", "--jq", ".[].name"])
@@ -320,6 +355,7 @@ def _run(args: argparse.Namespace) -> int:
         return 1
     holder = found[1]
     owner = holder.split("/", 1)[0]
+    _OWNER[:] = [owner]
     kind = gh(["api", f"users/{owner}", "--jq", ".type"]).strip()
     ctx = Ctx(repo_dir, owner, holder, kind, gitops)
     try:
@@ -338,6 +374,13 @@ def _run(args: argparse.Namespace) -> int:
         print(str(e))
         return 1
     print(f"installation: {owner} (selected repositories)")
+    try:
+        perm_failed = _permissions(ctx, app, inst)
+    except SetupFailed as e:
+        print(str(e))
+        return 1
+    if perm_failed:
+        print(perm_failed)
     wanted, mints = _wanted(ctx)
     failed = _select(inst, wanted)
     lines: list[str] = []
@@ -352,7 +395,7 @@ def _run(args: argparse.Namespace) -> int:
             lines.append(f"  {repo}: selected")
     print("\n".join(lines))
     print("selected: " + ", ".join(r for r in wanted if r not in failed))
-    return 1 if any(": failed: " in ln for ln in lines) else 0
+    return 1 if perm_failed or any(": failed: " in ln for ln in lines) else 0
 
 
 def main(argv: list[str]) -> int:
