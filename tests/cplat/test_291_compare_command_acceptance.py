@@ -17,6 +17,7 @@ import pytest
 
 import core
 import runs
+import waiting
 from test_runs import clock, mem, store, stored  # noqa: F401  (fixtures)
 from test_runs import followups as stored_followups
 from usage_support import projects  # noqa: F401  (fixture)
@@ -67,7 +68,7 @@ class World:
         self.out = tmp_path / "fake-out"
         self.out.mkdir()
         exe = tmp_path / "claude"
-        exe.write_text(FAKE_CLAUDE.format(py=sys.executable))
+        exe.write_text(waiting.with_prelude(FAKE_CLAUDE.format(py=sys.executable)))
         exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
         monkeypatch.setenv("CPLAT_CLAUDE", str(exe))
         monkeypatch.setenv("FAKE_OUT", str(self.out))
@@ -528,7 +529,7 @@ def test_a_plain_session_has_none_of_the_foundry_and_nothing_personal(world, cap
     import compare_tasks
     cplat_dir = tmp_path / "bin-with-cplat"
     cplat_dir.mkdir()
-    (cplat_dir / "cplat").write_text("#!/bin/sh\n")
+    (cplat_dir / "cplat").write_text(waiting.with_prelude("#!/bin/sh\n"))
     (cplat_dir / "cplat").chmod(0o755)
     monkeypatch.setenv("PATH", f"{cplat_dir}{os.pathsep}{os.environ['PATH']}")
     world.prs = [{"number": 7, "headRefOid": "b" * 40, "headRefName": "feature/x", "state": "OPEN"}]
