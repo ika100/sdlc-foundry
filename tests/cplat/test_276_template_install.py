@@ -156,6 +156,21 @@ def test_another_python_version_leaves_only_the_python_entries_stale(tool, tmp_p
     assert problems and all("python" in p for p in problems)
 
 
+@pytest.mark.timeout(1800)
+@pytest.mark.skipif(shutil.which("devbox") is None, reason="devbox is missing")
+def test_another_python_version_keeps_every_other_locked_commit_after_install(tool, tmp_path):  # AC-276.6
+    """A real devbox install of python_version=3.13 resolves python live and leaves every other locked commit as it was."""
+    project = render_default("service-python", tmp_path / "p", "python_version=3.13")
+    before = json.loads((project / "devbox.lock").read_text())["packages"]
+    subprocess.run(["devbox", "install"], cwd=project, check=True, capture_output=True, text=True, timeout=1800)
+    after = json.loads((project / "devbox.lock").read_text())["packages"]
+    others = {k for k in before if "python" not in k}
+    assert others, "the lock holds no non-python package"
+    for key in others:
+        assert after[key]["resolved"] == before[key]["resolved"], key
+    assert any("python" in k for k in after), "python was not resolved"
+
+
 # ---------------- select (AC-276.1, AC-276.4, AC-276.7) ----------------
 
 
