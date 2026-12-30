@@ -24,6 +24,7 @@ tasks:
     covers: [AC-282.6, AC-282.9, AC-282.10]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: Remote claims write run-ended on report, landing end and lost lease
     files: [scripts/cplat/dispatch_report_claim.py, scripts/cplat/dispatch_remote.py]
