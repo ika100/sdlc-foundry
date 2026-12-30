@@ -24,6 +24,7 @@ tasks:
     covers: [AC-291.13]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: Candidate tasks, statements, hashes and prompts per setup
     files: [scripts/cplat/compare_tasks.py, scripts/cplat/benchmark/compare/tasks.json, scripts/cplat/benchmark/compare/build/statement.md, tests/cplat/test_compare_tasks_unit.py]
