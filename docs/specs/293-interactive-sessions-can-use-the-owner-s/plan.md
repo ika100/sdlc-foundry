@@ -10,12 +10,14 @@ tasks:
     covers: [AC-293.1, AC-293.2, AC-293.4, AC-293.5, AC-293.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t9
     title: "Guide section on limited GitHub access and changelog fragment"
     files: [docs/unattended-delivery.md, docs/changelog.d/293-limited-github-access.added.md]
     covers: [AC-293.8]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: "ghaccess: setting, cplat system github-access, session env, shim, full-login helpers, SessionStart hook"
     files: [scripts/cplat/ghaccess.py, scripts/cplat/cplat.py, scripts/cplat/core.py, plugins/shared/hooks/hooks.json, plugins/shared/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, plugins/shared/README.md, tests/cplat/test_ghaccess.py, tests/cplat/test_repo_env_941.py]
