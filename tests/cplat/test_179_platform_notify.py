@@ -12,7 +12,7 @@ import needs
 import runlist
 import runs
 import spec
-from console_support import need
+from needs_fixtures import need
 from test_autoissue import PLATFORM_REPO, SIG_LINE, TOKEN, Clock, FakeTracker, boom, clk, tr, ai  # noqa: F401  (fixtures)
 from test_autoissue_ship import escalate, started
 from test_notify import TUE_NOON, World, env, write_cfg  # noqa: F401  (env is an autouse fixture)

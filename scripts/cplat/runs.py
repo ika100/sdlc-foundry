@@ -6,6 +6,7 @@ Public API for the callers (ship, pr wait, headless, doctor) and for later specs
   phase / ci_round / rerun / event / set_section / add_to / filed    change it in place (never raise, print nothing)
   finish(run_id, outcome, escalation=, fields=)                      redact, buffer, flush; at most one stderr line
   followup(run_id, kind, data) -> warning | None                     a follow-up line of a finished run (spec 181)
+  import_records(records) -> warning | None                          the records of a remote slot into this buffer (spec 265)
   person_answer(shown_at=, answered_at=, option=, refs=, minutes_total=)  one `person` follow-up per item answered (spec 192)
   dispatch_wait(repo, item, spec, reason, start, end)                one `dispatch-wait` follow-up, run_id `wait-<12 hex>` (spec 270)
   flush(budget=, strict=) -> FlushResult                           buffer (and pending filings) -> store
@@ -67,7 +68,7 @@ GATES = ("acceptance", "security")
 GATE_RESULTS = ("passed", "failed")
 RERUN_REASONS = ("stale", "stuck", "transient")
 FILED_RESULTS = ("new", "+1", "suppressed", "pending")
-BUILD_MARKERS = ("build:tests", "build:implement", "build:qa", "build:verify", "build:image", "build:close", "build:pr")
+BUILD_MARKERS = ("build:tests", "build:implement", "build:qa", "build:verify", "build:docs", "build:image", "build:close", "build:pr")
 UNIT_MARKERS = {"red-tests": "build:tests", "batch": "build:implement", "task": "build:implement"}
 BUFFER_CAP = 1000
 BUDGET_SECONDS = 20.0
@@ -740,6 +741,15 @@ def deferred_followup(run_id: str | None, file: str, status: str, reason: str, r
                                "run_id": run_id, "at": _iso(utcnow()), "file": file, "status": status, "reason": reason, "ref": ref}])
 
 
+def correction_followup(run_id: str | None, cid: str, status: str, reason: str) -> str | None:
+    """Buffer the follow-up line of a spec correction's status change (spec 269); the report folds it in. A correction made
+    outside a run has no run_id and no line. Never raises."""
+    if not run_id:
+        return None
+    return _buffer_followups([{"schema": SCHEMA, "followup": "spec-correction", "signature": f"correction:{cid}",
+                               "run_id": run_id, "at": _iso(utcnow()), "id": cid, "status": status, "reason": reason}])
+
+
 def code_scanning_followup(run_id: str | None, slug: str, number: int, at: str) -> str | None:
     """Buffer the follow-up line of an alert reopened after its run finished (spec 241); the report folds it in. Never raises."""
     if not run_id:
@@ -848,6 +858,16 @@ def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, 
         line = _warning(why or "recording failed: record not written", buffered_count(), dropped)
         return _emit(line) if dropped or _announce(problem) else line   # a skipped store is warned once per process
     return None
+
+
+def import_records(records: list) -> str | None:
+    """Put the finished records of a remote slot into this machine's buffer (replace by key) and flush (spec 265).
+
+    Items that are not dicts with a string `run_id` and `kind` are skipped. Same warning contract as `finish`; never raises."""
+    items = [_scrub(r) for r in records if isinstance(r, dict) and isinstance(r.get("run_id"), str) and isinstance(r.get("kind"), str)]
+    if not items:
+        return None
+    return _buffer_followups(items)
 
 
 def _hand_to_parent(rec: dict, ended_at: str) -> None:

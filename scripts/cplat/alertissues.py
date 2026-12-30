@@ -18,10 +18,12 @@ from typing import Protocol
 import alertsources
 import autoissue
 import triage
+import untrusted
 from alertsources import SEVERITIES, Alert
 from autoissue import Issue, TrackerError
 
 CAP_PER_POLL = 10
+ALERT_LIMIT = 8000
 REOPEN_WINDOW = datetime.timedelta(days=7)
 RESOLVED = "**Resolved** at "
 FIRED_AGAIN = "**Fired again** "
@@ -76,6 +78,8 @@ class Action:
     number: int | None = None
     url: str | None = None
     detail: str = ""
+    alert: Alert | None = None     # file, fired-again, reopen, defer and the summary issue (spec 257)
+    signature: str = ""            # resolve: the signature of the issue that stopped firing (spec 257)
 
 
 @dataclass
@@ -130,25 +134,27 @@ def render_body(alert: Alert, *, gitops_repo: str, closed: Issue | None = None, 
     if closed is not None:
         parts += [f"Seen again after #{closed.number} was closed.", ""]
     parts += ["## Alert",
-              f"- alert: {_plain(alert.name)}",
-              f"- severity: {_plain(alert.severity)}",
-              f"- environment: {_plain(alert.environment)}",
-              f"- service: {_plain(alert.service) or 'unknown'}",
               f"- started firing: {_stamp(alert.started_at)}",
               f"- source: {'Alertmanager' if am else 'Prometheus rule'}",
               f"- application: {_line(alert.app)} ({_line(gitops_repo)})",
-              "",
-              "## Summary"]
+              ""]
+    data = [f"- alert: {_plain(alert.name)}",
+            f"- severity: {_plain(alert.severity)}",
+            f"- environment: {_plain(alert.environment)}",
+            f"- service: {_plain(alert.service) or 'unknown'}",
+            "",
+            "## Summary"]
     summary = autoissue.scrub(alert.summary.strip()) if alert.summary.strip() else "(none)"
-    parts += [summary.translate(_NEUTRAL) if am else summary, "", "## Query"]
-    parts += _block("text" if am else "promql", alert.query.strip() or "(none)")
-    parts += ["## Labels"]
-    parts += _block("text", "\n".join(_kv(s) for s in alert.series[:10]) or "(none)")
+    data += [summary.translate(_NEUTRAL) if am else summary, "", "## Query"]
+    data += _block("text" if am else "promql", alert.query.strip() or "(none)")
+    data += ["## Labels"]
+    data += _block("text", "\n".join(_kv(s) for s in alert.series[:10]) or "(none)")
     if am:
-        parts += ["## Annotations"]
-        parts += _block("text", _kv(alert.annotations) or "(none)")
+        data += ["## Annotations"]
+        data += _block("text", _kv(alert.annotations) or "(none)")
     if alert.unmapped:
-        parts += ["## Not mapped", *(f"- {_line(n)}" for n in alert.unmapped), ""]
+        data += ["## Not mapped", *(f"- {_line(n)}" for n in alert.unmapped)]
+    parts += [untrusted.fence("\n".join(data), kind="alert data", limit=ALERT_LIMIT), ""]
     if intended is not None:
         repo, reason = intended
         parts += ["## Intended repo",
@@ -161,7 +167,7 @@ def render_body(alert: Alert, *, gitops_repo: str, closed: Issue | None = None, 
 
 def render_fired_again(alert: Alert, occurrence: int, at: datetime.datetime) -> str:
     return "\n".join([f"{FIRED_AGAIN}(occurrence {occurrence}) at {_stamp(at)}", "",
-                      f"- severity: {_plain(alert.severity)}", f"- environment: {_plain(alert.environment)}"])
+                      untrusted.fence(f"- severity: {_plain(alert.severity)}\n- environment: {_plain(alert.environment)}", kind="alert data")])
 
 
 def render_resolved(alert_title: str, at: datetime.datetime, *, closed: bool) -> str:
@@ -218,6 +224,11 @@ def _label_defs(labels: list[str]) -> dict[str, tuple[str, str]]:
     return out
 
 
+def _rank(severity: str) -> int:
+    """Position in SEVERITIES; a value outside it (label text is not trusted) sorts last."""
+    return SEVERITIES.index(severity) if severity in SEVERITIES else len(SEVERITIES)
+
+
 def _group(alerts: list[Alert]) -> list[Alert]:
     by_sig: dict[str, Alert] = {}
     for a in alerts:
@@ -225,9 +236,9 @@ def _group(alerts: list[Alert]) -> list[Alert]:
         if old is None:
             by_sig[a.signature] = a
             continue
-        best = a if SEVERITIES.index(a.severity) < SEVERITIES.index(old.severity) else old
+        best = a if _rank(a.severity) < _rank(old.severity) else old
         by_sig[a.signature] = dataclasses.replace(best, started_at=min(a.started_at, old.started_at))
-    return sorted(by_sig.values(), key=lambda a: (SEVERITIES.index(a.severity), a.started_at, a.signature))
+    return sorted(by_sig.values(), key=lambda a: (_rank(a.severity), a.started_at, a.signature))
 
 
 @dataclass
@@ -322,7 +333,7 @@ class _Run:
                 else:
                     self.tr.comment(repo, issue.number, body, _CALL_S)
                     self.res.lines.append(f"fired again {_url(repo, issue.number)}: {name}")
-                self.res.actions.append(Action("fired-again", repo, name, issue.number, _url(repo, issue.number)))
+                self.res.actions.append(Action("fired-again", repo, name, issue.number, _url(repo, issue.number), alert=alert))
             elif plan.kind == "reopen":
                 issue = plan.issue
                 assert issue is not None
@@ -333,7 +344,7 @@ class _Run:
                     self.tr.reopen(repo, issue.number, _CALL_S)
                     self.tr.comment(repo, issue.number, body, _CALL_S)
                     self.res.lines.append(f"reopened {_url(repo, issue.number)}: {name}")
-                self.res.actions.append(Action("reopen", repo, name, issue.number, _url(repo, issue.number)))
+                self.res.actions.append(Action("reopen", repo, name, issue.number, _url(repo, issue.number), alert=alert))
         except TrackerError as e:
             if self._no_access(repo, e) and plan.kind != "suppressed":
                 again = self.decide(alert, self.gitops, self._reroute(repo, e))
@@ -350,7 +361,7 @@ class _Run:
             self.res.lines.append(f"DRY RUN: would file in {repo}: {name}")
             if plan.intended:
                 self.res.lines.append(f"DRY RUN: would file in {self.gitops} instead of {plan.intended[0]}: {plan.intended[1]}")
-            self.res.actions.append(Action("file", repo, name))
+            self.res.actions.append(Action("file", repo, name, alert=alert))
             return
         self.ensure(repo, sorted(set(labels) | set(labels_for_repo or [])))
         url = self.tr.create(repo, name, body, labels, _CALL_S)
@@ -358,7 +369,7 @@ class _Run:
         if plan.intended:
             self.res.lines.append(f"filed in {self.gitops} instead of {plan.intended[0]}: {plan.intended[1]}")
         m = re.search(r"/issues/(\d+)\s*$", url)
-        self.res.actions.append(Action("file", repo, name, int(m.group(1)) if m else None, url))
+        self.res.actions.append(Action("file", repo, name, int(m.group(1)) if m else None, url, alert=alert))
 
     # ----- summary issue of the cap
     def summarise(self, app: str, deferred: list[tuple[Alert, str]]) -> Alert:
@@ -374,13 +385,13 @@ class _Run:
             if found:
                 issue = sorted(found, key=lambda i: (i.created_at, i.number))[0]
                 body = "\n".join([f"{DEFERRED}{_stamp(self.now)}: {len(deferred)} alerts wait for the next poll", "",
-                                  *(autoissue.scrub(f"- {title(a)} ({repo})") for a, repo in deferred)])
+                                  untrusted.fence("\n".join(autoissue.scrub(f"- {title(a)} ({repo})") for a, repo in deferred), kind="alert data")])
                 if self.dry:
                     self.res.lines.append(f"DRY RUN: would comment on {self.gitops}#{issue.number} (deferred list)")
                 else:
                     self.tr.comment(self.gitops, issue.number, body, _CALL_S)
                     self.res.lines.append(f"deferred list on {_url(self.gitops, issue.number)}")
-                self.res.actions.append(Action("summary-comment", self.gitops, name, issue.number, _url(self.gitops, issue.number)))
+                self.res.actions.append(Action("summary-comment", self.gitops, name, issue.number, _url(self.gitops, issue.number), alert=summary))
                 return
             self.apply(_Plan("new", summary, self.gitops))
         except TrackerError as e:
@@ -401,9 +412,9 @@ class _Run:
                 m = _SIGNATURE.search(issue.body or "")
                 if not m or marker not in issue.body.splitlines() or m.group(1) in firing:
                     continue
-                self._resolve_one(repo, issue)
+                self._resolve_one(repo, issue, m.group(1))
 
-    def _resolve_one(self, repo: str, issue: Issue) -> None:
+    def _resolve_one(self, repo: str, issue: Issue, signature: str) -> None:
         name = _issue_title(issue)
         n = issue.number
         close = "triage" in issue.labels
@@ -415,7 +426,7 @@ class _Run:
                 else:
                     self.tr.comment(repo, n, render_resolved(name, self.now, closed=close), _CALL_S)
                     self.res.lines.append(f"resolved {_url(repo, n)}: {name}")
-                self.res.actions.append(Action("resolve", repo, name, n, _url(repo, n)))
+                self.res.actions.append(Action("resolve", repo, name, n, _url(repo, n), signature=signature))
             elif not close:
                 return
             if close:
@@ -446,7 +457,7 @@ def reconcile(alerts: list[Alert], *, app: str, gitops_repo: str, repos: list[st
                 if new_seen > CAP_PER_POLL:
                     deferred.append((p.alert, p.repo))
                     run.res.lines.append(f"deferred (cap of {CAP_PER_POLL} new issues per poll): {title(p.alert)}")
-                    run.res.actions.append(Action("defer", p.repo, title(p.alert)))
+                    run.res.actions.append(Action("defer", p.repo, title(p.alert), alert=p.alert))
                     continue
             final.append(p)
         labels_by_repo: dict[str, set[str]] = {}

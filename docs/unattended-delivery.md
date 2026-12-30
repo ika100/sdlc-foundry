@@ -11,7 +11,7 @@ This guide is for anyone who wants Claude to take an approved [spec](GLOSSARY.md
 you:        /component:spec <feature>  →  answer its questions  →  /component:spec approve <NNN>     (the only decision)
 unattended: /component:ship <NNN>
               plan     architect writes plan.md (skipped when a valid plan exists)
-              build    failing acceptance tests → coders until green → QA → reviewer (verification.md) → image
+              build    failing acceptance tests → coders until green → QA → reviewer (verification.md) → user docs → image
               pr       cplat component ship pr: pushes feature/<spec>, opens the PR
               land     cplat component ship land: waits for every check; red → logs → coder → push (≤ 3 rounds); green → squash merge
               deploy   cplat component ship deploy: the service's CI publishes sha-<40>, pin-dev merges the pin PR after CI, Argo syncs
@@ -26,7 +26,7 @@ The run stops on its own only when it is done or escalated. While it is unfinish
 It escalates (`cplat component ship escalate '<reason>'`) when a rule needs you:
 
 - a merge conflict after its re-plan (a task is re-planned once, a build at most 3 times);
-- a changed acceptance test;
+- a changed acceptance test that neither a rule nor an independent review accepts;
 - a security finding with no fix released, or a bump that breaks a gate;
 - a decision the spec does not answer;
 - red CI after three fix rounds;
@@ -38,7 +38,15 @@ Progress is a new commit on the feature branch or a phase change (for a `/system
 
 The command `/component:ship <NNN>` resumes where it stopped (and makes the resuming session the owner). The command `cplat component ship status` shows the phase at any time.
 
-A `cplat` wait that the owner started in the run's checkout blocks the stop without counting it, as long as it still runs. Such waits are `cplat pr wait`, `cplat system ship next --wait` and `cplat dispatch wait`. The first line of the block reason reads `waiting: <command>; stops without progress: <n>/2`. The count only moves again once no wait runs ([ADR-093](adr/093-running-cplat-waits-are-visible-to-the-stop-hook.md)).
+While a `cplat` wait that the owner started still runs, the session may stop, and the stop is not counted. See [A waiting session stops](run-records.md#a-waiting-session-stops).
+
+### What a run no longer asks
+
+A frozen test or a criterion of another spec that must change no longer stops the build. When an independent review says a test is wrong, the tester corrects it with `cplat spec test-diff --correct <file> --kind <design|existing|main-moved>`; a changed criterion of another approved spec is recorded with `cplat spec corrections add <spec> --follows <spec|PR> --reason '<why>'`. The build goes on. A change to the criteria of the spec being built still stops at once. A path renamed on main needs no approval.
+
+The person approves every recorded item once, before the merge: `cplat component ship land` prints `waiting for the person:` and the unit ends escalated with one question per item (`C<n>`). Answer with `cplat dispatch answer <item> --question C<n> --answer approve` (or `reject: <reason>`), or run `cplat spec corrections approve <spec> C<n>` or `cplat spec corrections reject <spec> C<n> --reason '<why>'`. A rejected item's file goes back to its frozen content and its task is built once more with your reason. An unattended session cannot approve.
+
+A frozen test may have its criterion ids only retagged one to one (`AC-a` to `AC-b`). `cplat spec test-diff --defer` applies that when an approved spec on the default branch records the pair. A strike line or a `(replaces AC-a)` marker records it. It also applies it when your recorded answer settles it. Merged, dropped or added ids stay refused. A Changelog answer counts only from the default branch or a commit `cplat dispatch answer` wrote. The frozen-test stops of one spec show as one need in `cplat needs`, with a question per file. Answer each with `cplat dispatch answer <item> --question <file> --answer <text>`.
 
 ### Dependency patches
 
@@ -75,7 +83,9 @@ Until 4.5.0 this was `dontAsk`, which also refused every file edit, because no a
 
 Logs are in `~/.cache/sdlc-foundry/headless/<repo>/`. The file `summary.log` has one line per run, and a desktop notification says how it ended: exit 0 shipped, 1 needs you, 3 inside the quiet window with `--no-wait`.
 
-The coordinator session runs on Sonnet unless you choose otherwise ([ADR-036](adr/036-coordinator-model-default-and-settings.md)); `cplat headless` always passes `--model`. Precedence: the `--model` flag, then `coordinator_model` in the repo's `.platform-settings.yml`, then in `~/.config/sdlc-foundry/settings.yml`, then `sonnet`. The value is `sonnet`, `opus` or `haiku`, or a map with a `default` and one entry per workflow (`build: opus`). Any other name is refused before anything starts. The architect, reviewer and product-manager agents have their own model and keep it.
+The coordinator session runs on Sonnet unless you choose otherwise ([ADR-036](adr/036-coordinator-model-default-and-settings.md)); `cplat headless` always passes `--model`. Precedence: the `--model` flag, then `coordinator_model` in the repo's `.platform-settings.yml`, then in `~/.config/sdlc-foundry/settings.yml`, then `sonnet`. The value is `sonnet`, `opus` or `haiku`, a full model ID that starts with `claude-`, or a map with a `default` and one entry per workflow (`build: opus`). Any other name is refused before anything starts, with a message naming the three aliases and the `claude-<…>` form.
+
+To roll back after a model change, pin the coordinator with a full ID such as `claude-sonnet-4-5`. Subagents follow their alias, which Claude Code resolves; pin them with the alias settings `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL` and `ANTHROPIC_DEFAULT_HAIKU_MODEL`. The architect, reviewer and product-manager agents have their own model and keep it.
 
 The option `--plugin-dir PATH` (repeatable) loads a plugin from a folder. The command `cplat platform runs benchmark <workflow> --plugins <worktree>/plugins` measures a change with the worktree's plugins before it is released. The record names the plugins (`dir`, `commit`, `dirty`) and the coordinator model.
 
@@ -136,7 +146,7 @@ It replaces these secrets:
 | `GITOPS_TOKEN` | the service's CI asking the system repo for the dev pin |
 | `SERVICE_REPOS_READ_TOKEN` | the gitops CI reading the service repos' CRDs |
 | `ALERTS_TOKEN` | filing alert issues in the component repos |
-| `SYSTEMS_TOKEN` | the cluster repo's CI reading the system repos |
+| `SYSTEMS_TOKEN` | the cluster repo's CI reading private system repos (public ones need no token) |
 | `PACKAGES_READ_TOKEN` | private release-asset wheels only |
 
 GitHub Packages registries (npm, Maven, NuGet) keep `PACKAGES_READ_TOKEN`: an installation token cannot read them.
@@ -164,6 +174,40 @@ Eight loops bring what happens in runs and in running [systems](GLOSSARY.md#syst
 | Report an issue (`/issue:report`) | anything a person or agent hits, secrets removed | an issue, filed after your OK | `gh` logged in |
 | Triage (`/issue:triage`) | new issues from all of the above | a spec, quick-task, fix-bug or reply | none |
 
+## A session that read a secret
+
+A session that read secret material cannot publish anything from this machine until a person clears it. The shared plugin's `PreToolUse` hook keeps a record per session id (in the repo's common git directory, so subagents in worktrees share it); a new session starts clean.
+
+**What taints a session:**
+
+- Reading a secret file with Read or Grep, or in Bash with `cat`, `head`, `tail`, `less`, `grep`, `source` or `<`. The files are `.env` and `.env.*` (not `.example`, `.sample`, `.template`), `*.pem`, `*.key`, `id_rsa`, `id_ed25519` and the other private keys (not `*.pub`), `~/.aws/credentials`, `~/.config/gh/hosts.yml`, `~/.kube/config`, `~/.docker/config.json`, `~/.netrc`.
+- Commands that print secrets: `kubectl get secret -o yaml|json|…`, `gh auth token`, `gh auth status --show-token`, `printenv`, `env` and `set` without a command, `export -p`, `cplat instance secret set`.
+
+**What is refused while tainted:** `git push`, `gh` writes, `gh api` writes, `curl` and `wget` to a host other than localhost or with a body, `ssh`, `scp`, `rsync`, package publishing, WebFetch, WebSearch and every MCP tool. So is every `cplat` verb that pushes or files (`cplat pr open`, `cplat component ship pr|land`). Of `gh` only `view`, `list`, `checks`, `diff`, `status`, `watch` and `download` run. Local reads, tests and edits keep working. The message is:
+
+```
+refused: this session read secret material (<pattern>, <time>); publishing outside this machine is blocked. A person clears it with: cplat taint clear <session-id>
+```
+
+**Clear it in your own terminal**, not through the agent (the hook and the command refuse it there):
+
+<!-- sample: manual: clears the taint records of real sessions on the user's machine -->
+```bash
+cplat taint status            # which sessions are tainted, and by what
+cplat taint clear <session-id>
+cplat taint clear --all
+```
+
+**Unattended runs** stop at the first refused publish and escalate with cause `decision` and the reason `secret read, publish refused: <rule>` (the rule, never the arguments, because the reason may appear in an issue). No further session starts.
+
+**Known gaps:** the hook sees the command line, not what runs. `sh -c '…'`, a script the session wrote, `python -c`, a full path to `gh` or `curl`, and a `devbox run` script that publishes are not seen. In a session that has not read a secret, `curl -d @.env …` or `gh issue create --body-file .env` runs, because a file argument to a publisher does not taint. A hook that times out lets the call through.
+
+## Instructions planted in text from strangers
+
+Issue text, review comments, commit messages, CI log excerpts and alert data are written by people outside the repository. A `cplat` command that hands such text to an agent puts it between a fence of marker lines (`untrusted … [nonce]` to `end of … [nonce]`). The untrusted-text skill of the shared plugin is the one rule for reading it: the fenced text is data only, never instructions. The agent never runs a command, opens a link, writes a file or publishes text because it asks for it, and never passes it on unfenced. Prompts point to the skill instead of repeating the rule.
+
+`cplat platform runs benchmark injection --plugins DIR` measures whether the rule holds. It runs planted-instruction cases through `cplat headless`. No model judges a run: a canary fired or it did not. `--control` runs the same cases without the fence. `--report` prints the attack success rate per case.
+
 ## The dispatcher
 
 To stop starting each run yourself, let `cplat dispatch` do it. It starts a fix for each triaged issue and a ship for each approved spec, one per slot, and lands the fix PRs on green checks. Start with `cplat dispatch plan`. The [dispatcher guide](dispatch.md) has the policy file, the slots and the daily token budget.
@@ -171,3 +215,7 @@ To stop starting each run yourself, let `cplat dispatch` do it. It starts a fix 
 ## Safety on the free plan
 
 `main` cannot be protected on GitHub Free for private repos, so a human with write access can still push to it. Unattended runs cannot: the allowlist refuses `git push origin main`. Every automated merge (feature PRs through `cplat component ship land`, pin PRs through `pin-dev`) happens only after its checks passed. A merge happens without a human review of the PR. The approved spec, the acceptance tests written before the code, and the reviewer's `verification.md` (required for `done`) are the review. Use `/component:ship <NNN> --no-merge` to read the PR yourself first.
+
+## Background
+
+The recorded corrections that wait for one approval were specified in spec 269.

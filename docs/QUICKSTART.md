@@ -80,7 +80,7 @@ Then run:
 /system:new taskboard.yaml
 ```
 
-**You will see** a plan first (a dry run): which repositories it creates and which steps reach GitHub, marked `[outward]`. Your command is the confirmation. It then creates two private repositories, `taskboard-gitops` (what runs where) and `taskboard-api` (the service, from the Python template), and opens a pull request in `taskboard-gitops` that adds the API to its `system.yaml`. It ends with the next steps, among them one manual step: a fine-grained `GITOPS_TOKEN` secret for the service repository (the command prints it), so that dev follows `main`.
+**You will see** a plan first (a dry run): which repositories it creates and which steps reach GitHub, marked `[outward]`. Your command is the confirmation. It then creates three private repositories: `taskboard-gitops` (what runs where), `taskboard-api` (the service) and `<your-github-user>-cluster` (installs the operators, lists the system). It opens a pull request in `taskboard-gitops` that adds the API. Last come the next steps, among them one manual step: a fine-grained `GITOPS_TOKEN` secret for the service repository, so that dev follows `main`.
 
 > [!TIP]
 > **If it stops:** a name that is taken or invalid is refused before anything is created; change it in `taskboard.yaml`. If it stops halfway (a dropped network), run `/system:new taskboard.yaml --resume`.
@@ -90,15 +90,15 @@ Then run:
 > [!WARNING]
 > The first `cluster-up` starts a k3d cluster in Docker and reads your GitHub login. Make sure Docker is running.
 
-Open Claude Code in the new `taskboard-gitops` folder.
+Open Claude Code in the folder `taskboard-gitops` that step 2 created.
 
 <!-- steps -->
-1. Merge the pull request from step 2 once its CI is green.
-2. Start the cluster:
+1. Merge the pull request in `taskboard-gitops` from step 2 once its CI is green.
+2. Start the cluster from the cluster repo, the folder `<your-github-user>-cluster` next to this one:
 
    <!-- sample: manual: starts a k3d cluster in Docker and reads your GitHub login -->
    ```bash
-   devbox run cluster-up
+   cd ../<your-github-user>-cluster && devbox run cluster-up
    ```
 
    It creates a k3d cluster with Argo CD and the Gateway API, and prints its URLs. The first run takes about two minutes. It needs no merged pull request, so you can start it right away in a second terminal (Claude runs it in the background) and merge meanwhile.
@@ -170,7 +170,7 @@ curl http://taskboard-api.taskboard-dev.localhost:8088/tasks
 
 - **One file says what runs where.** `system.yaml` in the GitOps repository lists the [components](GLOSSARY.md#component), their [resources](GLOSSARY.md#resource) and [environments](GLOSSARY.md#environment); every Kubernetes manifest is rendered from it.
 - **Specs drive the code.** Your sentence became acceptance criteria, the criteria became tests, and the build was done when they passed.
-- **Pull requests are the only way in.** Every change, including the deployment, was a reviewed pull request that Argo CD then applied.
+- **Pull requests are the only way in.** Every change, including the deployment, was a pull request with green checks that Argo CD then applied.
 
 ## Next steps
 
@@ -178,16 +178,17 @@ curl http://taskboard-api.taskboard-dev.localhost:8088/tasks
 - Add a web UI and ship one spec across both repos: [User journey](USER-JOURNEY.md), chapters 2 to 4.
 - Promote to staging and prod: [Promote safely](https://ika100.github.io/sdlc-foundry/scenarios/promote-safely/).
 - Lost track? `/platform:next` shows where you are in the process and what waits for you, as choices.
-- See what waits for you in a browser: `/platform:ui` ([the local console](console.md)).
+- See what waits for you with `/platform:next` (`cplat next`), and choose how you are told in the [notifications guide](notifications.md).
 - See a recorded local run, from a manifest to two running components: [Watch a real run](https://ika100.github.io/sdlc-foundry/get-started/watch-a-run/).
 
 ## Clean up
 
 <!-- sample: manual: removes the cluster and deletes your GitHub repositories -->
 ```bash
-devbox run cluster-down              # in taskboard-gitops: removes the cluster and its registry
+devbox run cluster-down              # in <owner>-cluster: removes the cluster and its registry
 gh repo delete <owner>/taskboard-api --yes
 gh repo delete <owner>/taskboard-gitops --yes
+gh repo delete <owner>/<owner>-cluster --yes
 ```
 
 Something broken? Run `/issue:report`: it drafts an issue with diagnostics, secrets removed, and files it only after your OK.

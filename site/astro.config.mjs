@@ -39,7 +39,7 @@ export default defineConfig({
           codeForeground: 'var(--code-fg)',
         },
       },
-      // pages written for the site link to their source; pages copied from docs/ set editUrl: false
+      // pages written for the site link to their source here; sync-docs.mjs sets editUrl on pages copied from docs/
       editLink: { baseUrl: 'https://github.com/ika100/sdlc-foundry/edit/main/site/' },
       // the header links the sibling site (Castline, which runs sdlc-foundry on a server) at top level
       components: { Footer: './src/components/Footer.astro', SocialIcons: './src/components/SocialIcons.astro' },
@@ -149,10 +149,13 @@ export default defineConfig({
               label: 'Run',
               items: [
                 { label: 'Autonomy per environment', slug: 'guides/autonomy' },
+                { label: 'Alerts', slug: 'guides/alerts' },
                 { label: 'Upgrades', slug: 'guides/upgrades' },
                 { label: 'Backup and restore', slug: 'guides/backup-and-restore' },
                 { label: 'Shared clusters', slug: 'guides/clusters' },
                 { autogenerate: { directory: 'guides/clusters' } },
+                { label: 'External components', slug: 'guides/external-components' },
+                { label: 'Self-hosted CI runners', slug: 'guides/self-hosted-runners' },
               ],
             },
             {
@@ -162,6 +165,7 @@ export default defineConfig({
                 { label: 'How a run lands', slug: 'guides/run-gates' },
                 { label: 'Merging on its own', slug: 'guides/auto-merge' },
                 { label: 'The dispatcher', slug: 'guides/dispatch' },
+                { label: 'Remote slots', slug: 'guides/dispatch-remote' },
               ],
             },
             {
@@ -175,7 +179,7 @@ export default defineConfig({
             {
               label: 'Tools',
               items: [
-                { label: 'The local console', slug: 'guides/console' },
+                { label: 'Notifications', slug: 'guides/notifications' },
                 { label: 'Live usage in Grafana', slug: 'guides/live-usage' },
               ],
             },
@@ -205,6 +209,7 @@ export default defineConfig({
             { label: 'Architecture', slug: 'guides/architecture' },
             { label: 'Performance measurements', slug: 'reference/performance' },
             { label: 'Measured baselines', slug: 'reference/baselines' },
+            { label: 'Foundry or plain Claude', slug: 'reference/foundry-vs-plain' },
             { label: 'Public JSON outputs', slug: 'reference/json-outputs' },
             { label: 'Architecture decisions', collapsed: true, items: [{ autogenerate: { directory: 'reference/adr' } }] },
           ],

@@ -106,7 +106,7 @@ def test_other_languages_need_no_marker_ac_225_1(tmp_path):  # AC-225.1
 def test_every_marker_kind_is_accepted_ac_225_1(tmp_path):  # AC-225.1
     text = page_of(
         fence("bash", "echo hi", "fast"), fence("text", "hi", "output"),
-        fence("bash", "cplat system status", "e2e"),
+        fence("bash", "cplat system status", "e2e"), fence("text", "ok", "output"),
         fence("bash", "echo <name>", "illustration"), fence("yaml", "a: 1", "illustration"),
         fence("bash", "gh repo create", "manual: needs a GitHub account"))
     rc, out = strict(mini_root(tmp_path), text)
@@ -501,11 +501,6 @@ def test_an_unknown_cplat_subcommand_fails_in_blocks_and_spans_ac_225_6(tmp_path
     assert rc == 1 and "docs/page.md:7: cplat frobnicate is not a cplat command" in out, out
     rc, out = strict(root, "# Page\n\nA lead.\n\nRun `cplat frobnicate` first.\n")
     assert rc == 1 and re.search(r"docs/page\.md:5: cplat frobnicate is not a cplat command", out), out
-
-
-def test_a_moved_cplat_command_names_its_new_form_ac_225_6(tmp_path):  # AC-225.6
-    rc, out = strict(mini_root(tmp_path), "# Page\n\nA lead.\n\nRun `cplat compose add x`.\n")
-    assert rc == 1 and re.search(r"docs/page\.md:5: cplat compose is cplat component add\|set\|remove since 5\.0", out), out
 
 
 def test_an_unknown_verb_lists_the_verbs_ac_225_6(tmp_path):  # AC-225.6

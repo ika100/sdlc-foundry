@@ -24,6 +24,7 @@ import settings
 import spec as specmod
 import triage
 import units
+import untrusted
 import usage_headless
 from core import PlatformError, run
 
@@ -134,11 +135,17 @@ def _git(repo: Path, *args: str) -> tuple[int, str]:
 def hints(repo: Path, issue: dict) -> list[str]:
     """Commits on `origin/main` since the issue was created that mention `#N` (`<sha> <subject>`)."""
     n = int(issue["number"])
-    args = ["log", "origin/main", "-E", f"--grep=#{n}([^0-9]|$)", f"--max-count={HINT_LIMIT}", "--format=%h %s"]
+    args = ["log", "origin/main", "-E", f"--grep=#{n}([^0-9]|$)", f"--max-count={HINT_LIMIT}", "--format=%ae%x1f%h %s"]
     if issue.get("createdAt"):
         args.append(f"--since={issue['createdAt']}")
     code, out = _git(repo, *args)
-    return out.splitlines() if code == 0 and out else []
+    if code != 0 or not out:
+        return []
+    rows: list[tuple[str, str]] = []
+    for ln in out.splitlines():
+        email, sep, text = ln.partition("\x1f")
+        rows.append((email, text) if sep else ("", ln))   # no author column: treat as outside
+    return untrusted.commit_block(rows, untrusted.session_email(repo))
 
 
 def _prompt_premise(issue: dict, found: list[str]) -> str:
@@ -146,7 +153,7 @@ def _prompt_premise(issue: dict, found: list[str]) -> str:
     text = f"{issue.get('title') or ''}\n\n{issue.get('body') or ''}"
     commits = "\n".join(found) if found else "(none)"
     return (
-        f"Decide whether issue #{n} of this repository is already resolved on origin/main. Title: {issue.get('title')}\n"
+        f"Decide whether issue #{n} of this repository is already resolved on origin/main.\n"
         "Read-only: look at the code and the history of origin/main (git log, git show origin/main:<path>), change nothing.\n"
         f"Commits on origin/main since the issue was created that mention #{n}:\n{commits}\n\n"
         f"{triage.fenced(text, BODY_LIMIT)}\n\n"

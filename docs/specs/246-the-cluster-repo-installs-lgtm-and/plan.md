@@ -1,7 +1,7 @@
 ---
 spec_id: 246-the-cluster-repo-installs-lgtm-and
 shape: platform
-spec_hash: "0f7be9908605"
+spec_hash: "fe9e48d8e7e3"
 summary: A cluster repo lists lgtm like any operator (rendered or external), renders the system render's LGTM stack as operator-lgtm, and its check fails for an environment with ui lgtm on a cluster without it
 tasks:
   - id: t1

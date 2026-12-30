@@ -3,7 +3,7 @@
 Contract: design.md "Stage vocabulary". Pure functions of scripts/cplat/stages.py."""
 import pytest
 
-from console_support import STAGES
+from needs_fixtures import STAGES
 
 
 def stages():

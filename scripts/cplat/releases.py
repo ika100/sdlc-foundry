@@ -1,6 +1,6 @@
 """What lies between two refs of a component repo (spec 122): commits, specs, fixes, migrations, the next version, digests.
 
-The console and `cplat needs` use it for the consequence of a promotion, the way back and Cut release. `gh` goes through
+`cplat needs` uses it for the consequence of a promotion, the way back and Cut release. `gh` goes through
 one replaceable function; nothing here raises: what cannot be read becomes `None` with a reason under `unavailable`.
 """
 from __future__ import annotations

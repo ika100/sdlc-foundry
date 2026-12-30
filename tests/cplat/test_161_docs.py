@@ -44,7 +44,7 @@ def test_the_repository_docs_pass_the_check_ac_161_1():  # AC-161.1
 
 @pytest.mark.parametrize("line, found", [
     ("Run `/component:shipp 001`.", "/component:shipp is not a command"),
-    ("Run `/svc:ship 001`.", "/svc:ship is a tombstone"),
+    ("Run `/svc:ship 001`.", "/svc:ship is not a command"),
     ("Run `/component:ship 001 --fast`.", "/component:ship has no --fast"),
     ("```text\n/plugin install gitops@sdlc-foundry\n```", "plugin gitops does not exist or holds only tombstones"),
     ("Then `devbox run cluster-upp`.", "devbox run cluster-upp is not a recipe"),
@@ -57,7 +57,7 @@ def test_a_page_naming_what_does_not_exist_fails_with_file_and_line_ac_161_1(tmp
 def test_what_exists_passes_and_history_is_skipped_ac_161_1(tmp_path, monkeypatch):  # AC-161.1
     ok = ("# Page\n\nRun `/component:ship 001 --no-merge`, then `devbox run cluster-up`.\n\n"
           "`cplat headless \"/component:ship 012\" --quiet 23:30-07:00` waits for the window.\n\n"
-          "| `/svc:ship` | `/component:ship` |\n\n## Migrating from 4.x\n\n`/gitops:addon` became a resource.\n")
+          "## Migrating from 4.x\n\n| `/svc:ship` | `/component:ship` |\n\n`/gitops:addon` became a resource.\n")
     assert problems_in(tmp_path, monkeypatch, ok) == []
     assert problems_in(tmp_path, monkeypatch, "<!-- historical -->\n# Old\n\n`/svc:ship 001 --fast`\n") == []
 

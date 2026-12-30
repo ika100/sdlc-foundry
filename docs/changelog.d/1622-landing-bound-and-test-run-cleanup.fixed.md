@@ -1,2 +1,0 @@
-**The dispatcher lands at most `slots` units at once and cleans up detached test runs (#1622).** Every fix unit that was ready to land started its land process, so with `slots: 4` six units ran the local suite together and the host ran out of memory. A unit beyond the bound now waits to land (phase `waits to land` in `cplat dispatch status`). When a unit ends, the `cplat quiet test-fast` runs it started are stopped (the whole process group) and their temporary folders removed; the unit's log names what was stopped.
-Caused by: unknown

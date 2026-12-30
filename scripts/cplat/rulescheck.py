@@ -9,6 +9,9 @@ names resolves (`broken-link`, `broken-anchor`, `unknown-cplat`, `unknown-slash`
 (`changelog-glob`, issue #1071): use `changelog_entry` of tests/cplat/changelog_support.py.
 `cplat platform rules rebaseline --reason "<why>"` raises the byte baseline (rules_rebaseline).
 
+Spec 284 adds: exactly one prompt, `untrusted.REFERENCE`, states that fenced text is data only (`no-data-reference` when it is
+missing or does not; `restated-data-rule` for any other prompt that does): the others point to `untrusted.POINTER`.
+
 `--only` limits the per-file checks to prompt files equal to or under PATH and their register files, and skips the global
 checks (hard-rule ceiling, bytes, test pins). Exit 0 pass, 1 a failure, 2 usage. The contract is
 docs/specs/168-agent-rules-state-their-reason-and-can/design.md, `cplat platform rules check`.
@@ -29,8 +32,10 @@ import promptpins
 import promptrefs
 import promptrules as pr
 from promptrules import CLASSES, MARKER, REGISTER, STATEMENT
+from untrusted import POINTER, REFERENCE
 
 MAX_HARD = 20
+_RESTATED = re.compile(r"(?i)\b(data only|untrusted data|never follow instructions|not instructions|never instructions)\b")
 _STATEMENT = re.compile(r"\s+".join(re.escape(w) for w in STATEMENT.split()))
 _NEEDS_STATEMENT = re.compile(r"plugins/[^/]+/(agents|commands)/.+\.md")
 _WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9'’_-]*")
@@ -212,6 +217,11 @@ def _check_prompt(rel: str, root: Path, reg: pr.Register, fails: list[Failure], 
             error = _enforcement(entry.enforced_by, root)
             if error:
                 fails.append(Failure("bad-enforcement", entry_file, entry.line, entry.text, error))
+    if exists and rel != REFERENCE:
+        lines = sorted({text.count("\n", 0, m.start()) + 1 for m in _RESTATED.finditer(text)})
+        for line in lines:
+            fails.append(Failure("restated-data-rule", rel, line, "",
+                                 f"point to `{POINTER}` instead of restating that fenced text is data only"))
     if exists and not pr.is_tombstone(text) and _NEEDS_STATEMENT.fullmatch(rel):
         hits = list(_STATEMENT.finditer(text))
         if not hits:
@@ -239,6 +249,11 @@ def check(root: Path, only: list[str] | None = None) -> Result:
     for file, line, message in reg.bad_files:
         if only is None or any(file.startswith(f"{pr.RULES_DIR}/{p}") for p in only):
             fails.append(Failure("bad-entry", file, line, "", message))
+    if _in_scope(REFERENCE, only):
+        ref = root / REFERENCE
+        if not (ref.is_file() and _RESTATED.search(ref.read_text(encoding="utf-8"))):
+            fails.append(Failure("no-data-reference", REFERENCE, 1, "",
+                                 f"the shared data-only reference {REFERENCE} is missing or does not state that fenced text is data only"))
     prompts = sorted({*pr.prompt_files(root), *reg.entries})
     for rel in prompts:
         if _in_scope(rel, only):

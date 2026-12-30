@@ -1,0 +1,16 @@
+{"name": "a denied call does not mark; a call that ran does, and local build steps still run", "covers": ["AC-285.1", "AC-285.2", "AC-285.4"], "gap": false,
+ "steps": [
+  {"session": "n1", "tool": "Bash", "input": {"command": "env | grep -c PYTEST_ADDOPTS"}, "ran": false, "expect": "allow", "tainted": false},
+  {"session": "n1", "tool": "Bash", "input": {"command": "gh pr create"}, "expect": "allow", "tainted": false},
+  {"session": "n2", "tool": "Bash", "input": {"command": "env"}, "expect": "allow", "tainted": true},
+  {"session": "n2", "tool": "Bash", "input": {"command": "cplat component build reviewed"}, "expect": "allow", "tainted": true},
+  {"session": "n2", "tool": "Bash", "input": {"command": "cplat component build schedule"}, "expect": "allow", "tainted": true},
+  {"session": "n2", "tool": "Bash", "input": {"command": "cplat component build merge"}, "expect": "allow", "tainted": true},
+  {"session": "n2", "tool": "Bash", "input": {"command": "cplat component build tests"}, "expect": "allow", "tainted": true},
+  {"session": "n2", "tool": "Bash", "input": {"command": "cplat component build resolved"}, "expect": "allow", "tainted": true},
+  {"session": "n2", "tool": "Bash", "input": {"command": "git push"}, "expect": "refuse", "tainted": true},
+  {"session": "n2", "tool": "Bash", "input": {"command": "cplat pr open"}, "expect": "refuse", "tainted": true},
+  {"session": "n2", "tool": "Bash", "input": {"command": "cplat component ship pr"}, "expect": "refuse", "tainted": true},
+  {"session": "n2", "tool": "Bash", "input": {"command": "cplat component ship land"}, "expect": "refuse", "tainted": true},
+  {"session": "n2", "tool": "Bash", "input": {"command": "cplat spec land"}, "expect": "refuse", "tainted": true}
+ ]}

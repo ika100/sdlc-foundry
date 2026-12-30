@@ -19,6 +19,7 @@ This page helps you decide whether sdlc-foundry suits your team before you spend
 - Teams that need a certified or vendor-supported tool with a service-level agreement.
 - Teams that want a hosted platform to log in to. There is nothing to sign up for: it is a repository, a command-line tool and plugins that you run yourself.
 - Teams that want to run deploys by hand, outside GitOps, and keep it that way.
+- Anyone who only changes code in one existing repository. Claude Code on its own did that equally well in our tests, for about a quarter of the cost: see [Foundry or plain Claude](/sdlc-foundry/reference/foundry-vs-plain/).
 
 ## What you need
 
@@ -33,8 +34,8 @@ The [quickstart](/sdlc-foundry/get-started/) walks through the first steps.
 ## Honest limits
 
 - **Claude Code and GitHub are assumed.** The commands are Claude Code plugins. The templates target GitHub Actions and a container registry you name (GHCR by default), on github.com or a GitHub Enterprise host. Other Git hosts need work.
-- **Slash commands are prompts around scripts.** The scripts are tested. The prompts that call them are not deterministic, and they always ask before outward actions.
-- **Cross-repository work is planned centrally and built per repository.** `/system:spec` and `/system:plan` produce a [system spec](/sdlc-foundry/reference/glossary/#system-spec) and a validated plan that assigns every criterion to a repository. Each repository builds its part from its own [spec](/sdlc-foundry/reference/glossary/#spec), and nothing merges without you.
+- **Slash commands are prompts around scripts.** The scripts are tested. The prompts that call them are not deterministic. They ask before outward actions that neither your command nor an approved [spec](/sdlc-foundry/reference/glossary/#spec) covers.
+- **Cross-repository work is planned centrally and built per repository.** `/system:spec` and `/system:plan` produce a [system spec](/sdlc-foundry/reference/glossary/#system-spec) and a validated plan that assigns every criterion to a repository. Each repository builds its part from its own spec, and its pull request merges on green checks once you approved the system spec.
 - **The cluster is yours.** The platform installs operators and ArgoCD on a local k3d cluster. A person bootstraps a real cluster once with `devbox run bootstrap`, and the operators (External Secrets, CloudNativePG, Kyverno) must exist there if you use their features. Credentials for ArgoCD and the registry stay outside the platform.
 - **[Resources](/sdlc-foundry/reference/glossary/#resource) are deliberately small.** The Postgres resource has no connection pooling. Scheduled backups to a bucket resource and point-in-time restore are there (`/resource:backup`, `/resource:restore`). Alert rules are declared in `system.yaml`, with a built-in `ServiceDown` rule, and there are no ready-made rule packs per framework. Go services expose Prometheus metrics but no OpenTelemetry traces yet.
 - **Guard rails cover what the platform renders.** Policies check Deployments. Pods created by operators are out of scope.

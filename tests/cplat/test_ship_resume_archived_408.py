@@ -39,3 +39,13 @@ def test_only_the_newest_archive_counts(repo):  # noqa: F811
     newer = old.with_name(old.name.replace(old.stem.rsplit("-", 1)[-1], "29991231235959"))
     newer.write_text(json.dumps({**json.loads(old.read_text()), "phase": "done", "escalated": None}))
     assert ship.revive_escalated(repo, json.loads(old.read_text())["spec"]) is None
+
+
+def test_a_merged_escalated_run_revives_for_a_done_spec_only_with_its_merge(repo):  # noqa: F811
+    """#1693: a retry of a merged spec goes on at deploy, never at the red tests."""
+    archived = _escalate_and_finish(repo)
+    spec_id = json.loads(archived.read_text())["spec"]
+    assert ship.revive_escalated(repo, spec_id, merged_only=True)["phase"] == "deploy"
+    ship.finish(repo)
+    data = json.loads(next(ship.state_path(repo).parent.glob(f"cplat-ship-{spec_id}-[0-9]*.json")).read_text())
+    assert data["merge_sha"] == SHA

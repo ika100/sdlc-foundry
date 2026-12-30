@@ -2,19 +2,19 @@
  {
   "attempt": 1,
   "conclusion": "success",
-  "createdAt": "2026-12-19T17:15:29Z",
-  "databaseId": 50516048077,
-  "displayTitle": "feat: name both probes in the service docstring",
+  "createdAt": "2026-12-26T15:53:16Z",
+  "databaseId": 51971150313,
+  "displayTitle": "ci: publish a reused image and pin dev in one job (#9)",
   "event": "push",
   "headBranch": "main",
-  "headSha": "60a6a0ea8b144a69cfeb64d897d2051220f4c68b",
+  "headSha": "89fe63c300cf78ca2a39ff26c3cc97d5d7c7f4d3",
   "name": "ci",
-  "number": 5,
-  "startedAt": "2026-12-19T17:15:29Z",
+  "number": 22,
+  "startedAt": "2026-12-26T15:53:16Z",
   "status": "completed",
-  "updatedAt": "2026-12-19T17:18:08Z",
-  "url": "https://github.com/acme/svc/actions/runs/50516048077",
-  "workflowDatabaseId": 460582931,
+  "updatedAt": "2026-12-26T15:56:01Z",
+  "url": "https://github.com/acme/svc/actions/runs/51971150313",
+  "workflowDatabaseId": 466727047,
   "workflowName": "ci"
  }
 ]

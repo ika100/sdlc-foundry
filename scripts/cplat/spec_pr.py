@@ -16,7 +16,10 @@ import dispatch_state
 import milestones
 import pr_rules
 import spec as specmod
+import untrusted
 from core import PlatformError, run
+
+REVIEW_LIMIT = 4000   # characters of one review comment that reach the prompt
 
 JSON_FIELDS = "number,url,body,isDraft"
 
@@ -205,15 +208,15 @@ def _background(root: Path, spec: specmod.Spec) -> tuple[bool, list[str]]:
     rec = spec_land_bg.load(root, spec.id)
     if rec is None:
         raise PlatformError(f"{spec.id} has no land record", hint=f"run `cplat spec land {spec.id} --detach`")
-    res = pr.wait(root, rec["pr"], True, 3600, 20, ship.QUEUE_TIMEOUT, mode=land_merge.REMOTE,
+    res = pr.wait(root, str(rec["pr"]), True, 3600, 20, ship.QUEUE_TIMEOUT, mode=land_merge.REMOTE,
                   before_merge=lambda: spec_land_bg.unchanged(root, spec.id))
     ok, lines = res if isinstance(res, tuple) else (res == 0, [])
     return ok, [*lines, *(milestones.spec_approved(root, spec) if ok else [])]
 
 
 def _landable(root: Path, spec: specmod.Spec, detach: bool) -> bool:
-    """Approved, or building (the ship moved it on) with a land record or unfinished ship state: the recovery land."""
-    return spec.status == "approved" or (spec.status == "building" and not detach and _overlap(root, spec)[0])
+    """Approved, or building or done (the ship moved it on) with a land record or unfinished ship state: the recovery land."""
+    return spec.status == "approved" or (spec.status in ("building", "done") and not detach and _overlap(root, spec)[0])
 
 
 def land(root: Path, spec: specmod.Spec, *, detach: bool = False, background: bool = False) -> tuple[bool, list[str]]:
@@ -281,7 +284,8 @@ def comments(root: Path, spec: specmod.Spec) -> list[dict]:
     rows = []
     for c in [*(doc.get("reviews") or []), *(doc.get("comments") or [])]:
         if (c.get("body") or "").strip():
-            rows.append({"author": (c.get("author") or {}).get("login", ""), "body": c["body"],
+            rows.append({"author": (c.get("author") or {}).get("login", ""),
+                         "body": untrusted.fence(c["body"], kind="pull request review comment", limit=REVIEW_LIMIT),
                          "at": c.get("submittedAt") or c.get("createdAt") or ""})
     return sorted(rows, key=lambda r: r["at"])
 
@@ -324,5 +328,6 @@ def main(ns, root: Path, spec: specmod.Spec) -> int:
         print(json.dumps(rows, indent=2))
     else:
         for r in rows:
-            print(f"{r['at']} {r['author']}: {r['body']}")
+            print(f"{r['at']} {r['author']}:")
+            print(r["body"])
     return 0

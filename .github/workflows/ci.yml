@@ -21,7 +21,7 @@ run-name: >-
 # head commit, so it never cancels the full run of that commit; within that group a newer meta run cancels the older
 # one. The older one's ci-success (`if: always()`) still runs to its end, so the newer run waits for it: its script
 # skips runs named as meta runs, so the two never wait on each other (#1482).
-# Such a meta run re-checks only what reads the title, body or labels (spec-required, pr-title); every other job is
+# Such a meta run re-checks only what reads the title, body or labels (spec-required, pr-title, docs-required); every other job is
 # skipped, and its ci-success takes their results from the full run of the same commit (#1469).
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}${{ contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) && format('-meta-{0}', github.event.pull_request.head.sha) || '' }}
@@ -1189,7 +1189,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      MAVEN_OPTS: -Daether.connector.http.retryHandler.count=3   # spec 084: a dropped download is retried, not a red job
+      MAVEN_OPTS: -Daether.connector.http.retryHandler.count=3 -Daether.connector.http.retryHandler.serviceUnavailable=429,503 -Daether.connector.http.retryHandler.interval=5000 -Daether.connector.http.retryHandler.intervalMax=60000   # spec 084: a dropped download is retried, not a red job; #1815: a 429 too, after a wait
     strategy:
       fail-fast: false   # spec 084: independent variants; one flaky job must not cancel the rest
       matrix:
@@ -1201,12 +1201,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # #1815: one Maven cache per job and variant. setup-java's key hashed the same two files for every job, so the
+      # first job to finish (often the library, without the Spring artifacts) saved an incomplete repository for all.
+      - name: Name the Maven cache of this job
+        run: echo "service-java obs=${{ matrix.observability }} db=${{ matrix.database }}" > .maven-cache-job
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
           cache-dependency-path: |
+            .maven-cache-job
             templates/service-java/pom.xml.jinja
             templates/library-java/pom.xml.jinja
       - name: Install copier
@@ -1296,16 +1301,20 @@ jobs:
     if: needs.changes.outputs.javalib == 'true'
     runs-on: ubuntu-latest
     env:
-      MAVEN_OPTS: -Daether.connector.http.retryHandler.count=3   # spec 084: a dropped download is retried, not a red job
+      MAVEN_OPTS: -Daether.connector.http.retryHandler.count=3 -Daether.connector.http.retryHandler.serviceUnavailable=429,503 -Daether.connector.http.retryHandler.interval=5000 -Daether.connector.http.retryHandler.intervalMax=60000   # spec 084: a dropped download is retried, not a red job; #1815: a 429 too, after a wait
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # #1815: one Maven cache per job (see smoke-test-service-java)
+      - name: Name the Maven cache of this job
+        run: echo "library-java" > .maven-cache-job
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'   # = templates/library-java/copier.yml java_version
           cache: maven
           cache-dependency-path: |
+            .maven-cache-job
             templates/service-java/pom.xml.jinja
             templates/library-java/pom.xml.jinja
       - name: Install copier
@@ -1373,16 +1382,20 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      MAVEN_OPTS: -Daether.connector.http.retryHandler.count=3   # spec 084: a dropped download is retried, not a red job
+      MAVEN_OPTS: -Daether.connector.http.retryHandler.count=3 -Daether.connector.http.retryHandler.serviceUnavailable=429,503 -Daether.connector.http.retryHandler.interval=5000 -Daether.connector.http.retryHandler.intervalMax=60000   # spec 084: a dropped download is retried, not a red job; #1815: a 429 too, after a wait
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # #1815: one Maven cache per job (see smoke-test-service-java)
+      - name: Name the Maven cache of this job
+        run: echo "service-java-update" > .maven-cache-job
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
           cache-dependency-path: |
+            .maven-cache-job
             templates/service-java/pom.xml.jinja
             templates/library-java/pom.xml.jinja
       - name: Install copier
@@ -1495,6 +1508,24 @@ jobs:
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: python3 scripts/check-spec-required.py
 
+  docs-required:
+    name: docs-required (feature PRs state their docs)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: a feat or breaking PR that changes platform code changes a reader page or says Docs none
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/check-docs-required.py
+
   pr-title:
     name: pr-title (conventional commits)
     runs-on: ubuntu-latest
@@ -1516,7 +1547,7 @@ jobs:
     permissions:
       contents: read
       actions: read   # the full run of the head commit and its jobs
-    needs: [changes, validate-manifests, validate-shapes, release-check, platform-tests, platform-tests-cover, smoke-test-templates, smoke-test-gitops-app, smoke-test-cluster-gitops, smoke-test-web-nextjs, smoke-test-service-go, smoke-test-service-typescript, smoke-test-library-typescript, smoke-test-service-dotnet, smoke-test-library-dotnet, smoke-test-service-java, smoke-test-library-java, smoke-test-service-java-update, site, dco, spec-required, pr-title]
+    needs: [changes, validate-manifests, validate-shapes, release-check, platform-tests, platform-tests-cover, smoke-test-templates, smoke-test-gitops-app, smoke-test-cluster-gitops, smoke-test-web-nextjs, smoke-test-service-go, smoke-test-service-typescript, smoke-test-library-typescript, smoke-test-service-dotnet, smoke-test-library-dotnet, smoke-test-service-java, smoke-test-library-java, smoke-test-service-java-update, site, dco, spec-required, docs-required, pr-title]
     runs-on: ubuntu-latest
     steps:
       - name: every needed job passed or was skipped
@@ -1540,5 +1571,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           MARKER_JOB: detect what changed
-          OWN_JOBS: spec-required,pr-title,ci-success
+          OWN_JOBS: spec-required,pr-title,docs-required,ci-success
         run: python3 scripts/ci-meta-success.py

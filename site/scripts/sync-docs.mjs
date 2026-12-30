@@ -8,6 +8,9 @@ import { alertsToAsides, convertWikiLinks, firstHeading, regionsToMdx, rewriteLi
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = path.join(ROOT, 'site', 'src', 'content', 'docs');
 const BASE = '/sdlc-foundry';
+// "Edit page" of a copied page opens its source; the changelog has none, because entries are fragments in docs/changelog.d/
+const EDIT = 'https://github.com/ika100/sdlc-foundry/edit/main/';
+const NOT_EDITED = new Set(['docs/CHANGELOG.md']);
 
 /** repo file -> site page. `slug` is relative to the docs collection. */
 const PAGES = [
@@ -16,7 +19,7 @@ const PAGES = [
   { src: 'docs/HOW-IT-WORKS.md', slug: 'guides/how-it-works', title: 'How it works', order: 2 },
   { src: 'docs/REVIEWING-A-SPEC.md', slug: 'guides/reviewing-a-spec', title: 'Reviewing a spec before you approve it', label: 'Reviewing a spec', order: 2 },
   { src: 'docs/spec-documents.md', slug: 'guides/spec-documents', title: 'The documents behind a spec', label: 'Spec documents', order: 2 },
-  { src: 'docs/console.md', slug: 'guides/console', title: 'The local console', order: 3 },
+  { src: 'docs/notifications.md', slug: 'guides/notifications', title: 'Notifications', order: 3 },
   { src: 'docs/autonomy.md', slug: 'guides/autonomy', title: 'Autonomy per environment', order: 4 },
   { src: 'docs/dispatch.md', slug: 'guides/dispatch', title: 'The dispatcher', order: 6 },
   { src: 'docs/planning-with-a-roadmap.md', slug: 'guides/roadmap', title: 'Planning with a roadmap', order: 6 },
@@ -29,9 +32,13 @@ const PAGES = [
   { src: 'docs/migrating-from-4x.md', slug: 'guides/migrate-from-4x', title: 'Migrating from 4.x to 5.0', label: 'Migrating from 4.x', order: 6 },
   { src: 'docs/troubleshooting.md', slug: 'guides/troubleshooting', title: 'Troubleshooting', order: 6 },
   { src: 'docs/UPGRADES.md', slug: 'guides/upgrades', title: 'Upgrades', order: 7 },
+  { src: 'docs/ALERTS.md', slug: 'guides/alerts', title: 'Alerts and notifications', label: 'Alerts', order: 8 },
   { src: 'docs/BACKUP-AND-RESTORE.md', slug: 'guides/backup-and-restore', title: 'Backup and restore', order: 8 },
   { src: 'docs/CLUSTERS.md', slug: 'guides/clusters', title: 'Clusters shared by several systems', label: 'Shared clusters', order: 9 },
   { src: 'docs/several-clusters.md', slug: 'guides/clusters/several-clusters', title: 'Several clusters', label: 'Several clusters', order: 9 },
+  { src: 'docs/EXTERNAL-COMPONENTS.md', slug: 'guides/external-components', title: 'External components per environment', label: 'External components', order: 9 },
+  { src: 'docs/self-hosted-runners.md', slug: 'guides/self-hosted-runners', title: 'Self-hosted CI runners', order: 9 },
+  { src: 'docs/dispatch-remote.md', slug: 'guides/dispatch-remote', title: 'Remote slots: build an item on another machine', label: 'Remote slots', order: 6 },
   { src: 'docs/RESOURCES.md', slug: 'reference/domain-model/resources', title: 'Resources, scaling and upgrades', label: 'Resources, scaling and upgrades', order: 12 },
   { src: 'docs/AGENTS.md', slug: 'guides/agents', title: 'The agent orchestration model', label: 'Agent orchestration', order: 10 },
   { src: 'docs/ARCHITECTURE.md', slug: 'guides/architecture', title: 'Architecture', order: 11 },
@@ -39,6 +46,7 @@ const PAGES = [
   { src: 'docs/templates.md', slug: 'guides/add-a-shape', title: 'Adding a new shape', order: 13 },
   { src: 'docs/BASELINES.md', slug: 'reference/baselines', title: 'Measured baselines', order: 20 },
   { src: 'docs/PERFORMANCE.md', slug: 'reference/performance', title: 'Performance measurements', order: 19 },
+  { src: 'docs/FOUNDRY-VS-PLAIN.md', slug: 'reference/foundry-vs-plain', title: 'When the foundry pays off, and when plain Claude is enough', label: 'Foundry or plain Claude', order: 19 },
   { src: 'docs/JSON-OUTPUTS.md', slug: 'reference/json-outputs', title: 'Public JSON outputs of cplat', label: 'Public JSON outputs', order: 21 },
   { src: 'docs/GLOSSARY.md', slug: 'reference/glossary', title: 'Glossary', order: 5 },
   { src: 'docs/STYLE-GUIDE.md', slug: 'community/style-guide', title: 'Writing the docs', order: 6 },
@@ -99,7 +107,7 @@ for (const page of PAGES) {
   const outBase = path.join(OUT, page.slug);
   fs.mkdirSync(path.dirname(outBase), { recursive: true });
   for (const ext of ['.md', '.mdx']) fs.rmSync(outBase + ext, { force: true });
-  fs.writeFileSync(outBase + (hasRegions ? '.mdx' : '.md'), withFrontMatter(converted, { title: page.title, label: page.label, description: description(src), order: page.order, editUrl: false }));
+  fs.writeFileSync(outBase + (hasRegions ? '.mdx' : '.md'), withFrontMatter(converted, { title: page.title, label: page.label, description: description(src), order: page.order, editUrl: NOT_EDITED.has(page.src) ? false : EDIT + page.src }));
 }
 // the ADR index is the landing page of its folder
 fs.mkdirSync(path.join(OUT, 'reference', 'adr'), { recursive: true });

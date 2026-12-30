@@ -10,6 +10,7 @@ import os
 import subprocess
 from pathlib import Path
 
+import localcluster
 import settings
 from core import PlatformError
 
@@ -22,6 +23,7 @@ def reset() -> None:
     """Forget the cached ports and the repo named by `use_repo`."""
     global _REPO
     _CACHE.clear()
+    localcluster.reset()
     _REPO = None
 
 
@@ -67,5 +69,8 @@ def lookup(system: str | None) -> int | None:
     if name is None:
         return None
     if name not in _CACHE:
-        _CACHE[name] = docker_port(name)
+        port = docker_port(name)
+        if port is None and name == f"{system}-local" and (found := localcluster.context(system)):   # #1691: named after its cluster repo
+            port = docker_port(found.removeprefix("k3d-"))
+        _CACHE[name] = port
     return _CACHE[name]

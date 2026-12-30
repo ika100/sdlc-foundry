@@ -1,196 +1,224 @@
 ---
 spec_id: 266-a-pr-that-conflicts-with-main-goes-back
 shape: platform
-spec_hash: 85aa248f4102
-summary: A ship's land that conflicts with main in a hand-written file goes back to the build, re-plans the tasks that touch the paths on top of main, rebuilds, verifies and lands again; a dispatcher answer to such a stop does the same
+spec_hash: 812fb7bec493
+summary: Amendment (#1662) on the shipped land re-plan. The ship's land settles the spec's own spec.md and plan.md; the re-plan takes the gate samples manifest from main and restamps it after the reopened tasks; a path no task lists goes to the architect, who adds it to exactly one task
 tasks:
   - id: t1
-    title: land_merge names the unsettled paths, takes main's version of listed paths, tries a merge
-    files: [scripts/cplat/land_merge.py, tests/cplat/test_land_merge_take_theirs.py]
-    covers: [AC-266.1, AC-266.3, AC-266.7]
+    title: land_specfiles settles the spec's own spec.md and plan.md from three stages
+    files: [scripts/cplat/land_specfiles.py, tests/cplat/test_land_specfiles.py]
+    covers: [AC-266.8]
     parallel_safe: true
     depends_on: []
     done: true
   - id: t2
-    title: The land re-plan (land_replan.py) on the build's re-plan, and cplat component build replan-land
-    files: [scripts/cplat/land_replan.py, scripts/cplat/replan.py, scripts/cplat/buildcmd.py, scripts/cplat/cplat.py, tests/cplat/test_land_replan_unit.py, tests/cplat/test_replan.py]
-    covers: [AC-266.2, AC-266.3, AC-266.4]
-    parallel_safe: false
-    depends_on: [t1]
-    done: true
-  - id: t3
-    title: ship land goes back to build (exit 3) or stops after one land re-plan; the PR block names it
-    files: [scripts/cplat/ship.py, scripts/cplat/runs_built.py, tests/cplat/test_ship_land_back_to_build.py]
-    covers: [AC-266.1, AC-266.3, AC-266.5, AC-266.7]
-    parallel_safe: true
-    depends_on: [t2]
-    done: true
-  - id: t4
-    title: Units reopen re-planned tasks and verification; the land unit may stop after going back to build
-    files: [scripts/cplat/units.py, tests/cplat/test_units_land_replan.py]
-    covers: [AC-266.3, AC-266.6]
+    title: gate_restamp checks and restamps the gate samples and commits the manifest
+    files: [scripts/cplat/gate_restamp.py, tests/cplat/test_gate_restamp.py]
+    covers: [AC-266.9]
     parallel_safe: true
     depends_on: []
     done: true
-  - id: t5
-    title: cplat dispatch answer sends a land-conflict stop back to the build
-    files: [scripts/cplat/dispatch_answer.py, tests/cplat/test_dispatch_answer_land.py]
-    covers: [AC-266.6, AC-266.7]
+  - id: t3
+    title: The re-plan check accepts an unassigned path added to exactly one task; land_pending routes commit and abort
+    files: [scripts/cplat/replan.py, tests/cplat/test_replan_land_assign.py]
+    covers: [AC-266.2, AC-266.10]
     parallel_safe: true
-    depends_on: [t2]
+    depends_on: []
+    done: true
+  - id: t4
+    title: The ship's land settles its spec's own files (Mode.own_spec) and stops for a decision on SpecDiffers
+    files: [scripts/cplat/land_merge.py, scripts/cplat/ship.py, tests/cplat/test_land_merge_own_spec.py]
+    covers: [AC-266.1, AC-266.7, AC-266.8]
+    parallel_safe: true
+    depends_on: [t1]
+    done: true
+  - id: t5
+    title: replan-land classifies the paths (own spec, manifest, task, unassigned), settles without a task, reopens assigned tasks, restamps after them
+    files: [scripts/cplat/land_replan.py, scripts/cplat/buildcmd.py, tests/cplat/test_land_replan_unit.py, tests/cplat/test_land_replan_unassigned.py]
+    covers: [AC-266.2, AC-266.3, AC-266.4, AC-266.5, AC-266.6, AC-266.8, AC-266.9, AC-266.10]
+    parallel_safe: true
+    depends_on: [t2, t3, t4]
     done: true
   - id: t6
-    title: Ship, build and unit prompts follow back to build and the land re-plan; plugin version
-    files: [plugins/component/commands/ship.md, plugins/component/commands/build.md, plugins/component/references/build-replan.md, plugins/component/references/unit-mode.md, docs/rules/plugins/component/commands/ship.yml, docs/rules/plugins/component/commands/build.yml, docs/rules/plugins/component/references/build-replan.yml, docs/rules/plugins/component/references/unit-mode.yml, tests/cplat/test_build_replan_docs.py, plugins/component/.claude-plugin/plugin.json, .claude-plugin/marketplace.json]
-    covers: [AC-266.2, AC-266.3]
+    title: The re-plan prompts tell the architect to assign unassigned paths; SETTLED and STOPPED from resolved; plugin versions
+    files: [plugins/component/references/build-replan.md, plugins/svc/agents/architect.md, docs/rules/plugins/component/references/build-replan.yml, docs/rules/plugins/svc/agents/architect.yml, plugins/component/.claude-plugin/plugin.json, plugins/svc/.claude-plugin/plugin.json, .claude-plugin/marketplace.json]
+    covers: [AC-266.2, AC-266.10]
     parallel_safe: true
-    depends_on: [t2]
+    depends_on: []
     done: true
   - id: t7
-    title: ADR, guides, supersession lines in specs 171 and 184, changelog fragment
-    files: [docs/adr/README.md, docs/adr/089-every-merge-into-main-holds-the-repo-merge-lock.md, docs/adr/092-a-land-settles-what-has-an-obvious-answer.md, docs/auto-merge.md, docs/unattended-delivery.md, docs/specs/171-unattended-runs-settle-their-own-small/spec.md, docs/specs/184-parallel-ships-do-not-stop-each-other/spec.md, docs/changelog.d/266-land-conflict-goes-back-to-build.changed.md]
-    covers: [AC-266.1, AC-266.7]
+    title: ADR-166 consequence, auto-merge guide, changelog fragment
+    files: [docs/adr/166-land-conflict-goes-back-to-build.md, docs/auto-merge.md, docs/changelog.d/1662-land-replan-settles-unlisted-files.changed.md]
+    covers: [AC-266.8, AC-266.9, AC-266.10]
     parallel_safe: true
     depends_on: []
     done: true
 ---
 
-## t1 — land_merge names the unsettled paths, takes main's version of listed paths, tries a merge
+The code of plan.v1.md is on `main` (land_replan.py, replan.py, land_merge.py, buildcmd.py, ship.py, units.py, dispatch_answer.py, the prompts). This plan changes only what the amendment needs. Contract: design.md, sections marked **(amended)**. The acceptance tests (`tests/cplat/test_266_*.py`, `support_266.py`) are the testers'. Among them, the AC-266.4 test of a path no task changed becomes the AC-266.10 assignment. No coder edits those files.
 
-**Files:** scripts/cplat/land_merge.py, tests/cplat/test_land_merge_take_theirs.py
-**Covers:** AC-266.1, AC-266.3, AC-266.7
-**Goal:** the land's merge tells its callers which paths no resolution settles, and two new abilities serve the land re-plan: taking `origin/main`'s version of listed paths during a merge, and a trial merge that only reports. Contract: design.md, `land_merge`.
+## t1 — land_specfiles settles the spec's own spec.md and plan.md from three stages
 
-**Implementation notes:**
-- `Unresolvable.__init__(self, message, hint=None, paths=())` stores `self.paths = tuple(paths)`. Every existing raise keeps its message and hint, so `pr.py`, `spec_land_join.py` and the spec 171/184 tests are unchanged.
-- In `_merge_base`, pass `paths=others` for the hand-written conflict, `paths=(p,)` for a generated file `_regenerate_file` refuses and for a `land_resolve.Refused`, and the unmerged `land_resolve.RULES_DIR` paths for the failing rule-register check. `_human(...)` and the regeneration-rounds stop keep `paths=()`.
-- `merge_base_into(..., take_theirs=())` passes it to `_merge_base`. After `git merge --no-commit`, and before `keep_ours`, each listed path gets `git checkout <base_ref> -- <p>` when `git cat-file -e <base_ref>:<p>` succeeds, else `git rm -q --ignore-unmatch -- <p>`, then `git add -A -- <p>`. Unmerged paths are computed after that. The first output line names the paths taken from the base.
-- `unsettled_paths(repo, base_ref, run) -> list[str]`: `git merge --no-ff --no-commit <base_ref>`, unmerged paths not in `GENERATED` and not `land_resolve.handles(p)`, then always `git merge --abort` (in a `finally`). It returns `[]` when the branch already contains `base_ref` or the merge is clean. It refuses with `PlatformError` on a dirty tree.
-- The module docstring names `take_theirs` and `unsettled_paths`, and says the re-plan, not this module, decides what a conflict means.
-- Unit tests (`tests/cplat/test_land_merge_take_theirs.py`, real git repos in `tmp_path` as `test_land_merge_unit.py` does): `paths` on the hand-written and refused cases; `take_theirs` with a modified and with a deleted path; `unsettled_paths` leaves HEAD, index and `MERGE_HEAD` as before.
-
-**Done when:** the acceptance tests of AC-266.1 and AC-266.7 that exercise `land_merge` pass, `tests/cplat/test_land_merge_unit.py`, `test_171_land.py`, `test_184_land_adr.py` and `test_184_land_rules.py` pass unchanged, and the new unit tests pass.
-
-## t2 — The land re-plan (land_replan.py) on the build's re-plan, and cplat component build replan-land
-
-**Files:** scripts/cplat/land_replan.py, scripts/cplat/replan.py, scripts/cplat/buildcmd.py, scripts/cplat/cplat.py, tests/cplat/test_land_replan_unit.py, tests/cplat/test_replan.py
-**Covers:** AC-266.2, AC-266.3, AC-266.4
-**Goal:** a ship whose state holds a pending `land_replan` is re-planned by the build's own machinery. The tasks touching the conflicting paths are reopened, the architect's plan is checked, and only an accepted re-plan commits the plan, sets the spec back to `building` and merges `origin/main` with main's version of those paths. Every failure leaves the branch as it was and escalates `decision`. Contract: design.md, `replan-land`, `replan-commit`, `replan-abort`, `build state`, `replan.history`.
+**Files:** scripts/cplat/land_specfiles.py, tests/cplat/test_land_specfiles.py
+**Covers:** AC-266.8
+**Goal:** a text-only module, like `land_resolve.py`, that settles a conflict in the shipped spec's `spec.md` and `plan.md` from the base, ours and theirs texts. Main's approved text, this run's status and `done` marks, and the Changelog lines of both sides once each. It raises `Differs` when both sides changed the approved text, or when the plan's `spec_hash` no longer matches the settled criteria. Contract: design.md, `land_specfiles`.
 
 **Implementation notes:**
-- `land_replan.py` (new, a library like `replan.py`): `back_to_build(repo, st, pr, paths) -> str` (AC-266.1 record, phase `build`, the `back to build:` line; with `count >= 1` it escalates `decision` with the AC-266.5 reason and raises `LandStop(reason)`), `start(repo, spec_ref) -> (code, lines)`, `commit_land(repo, sp, pend, sha) -> (code, lines)` (steps 1, 3–5 of design `commit`), `abort(repo, spec_ref, reason) -> line`, `is_land_stop(state, mergeable) -> bool`, `reopen_stop(state) -> dict`. Ship state goes through `ship.load_state`/`save_state`, escalation through `ship.escalate(..., "decision", questions=[...])`.
-- `start`: the preconditions, then fetch and `--ff-only` follow. Paths are `land_merge.unsettled_paths(repo, "origin/main", run)` ∪ the recorded paths still unmerged. Tasks are mapped by the A9 rule: newest first-parent commit, with a `merge(<task>):` subject or exactly one task id in the message (the regex of `buildcmd._partner` (c)). Then the `count`, the pending entries via `replan.set_pending`, and `done` removed from those tasks in the working tree's `plan.md`, by a line edit inside the YAML front matter that leaves every other byte as it was.
-- Spec status: `specmod.load`/`save` with `status: building` and `specmod.add_changelog(body, "back to building: re-plan after a land conflict (spec 266)")`, then `specmod.write_index(repo)`. `TRANSITIONS` stays unchanged.
-- The merge step uses `land_merge.merge_base_into(repo, base, run, label=<branch>, take_theirs=tuple(paths))`. The marker scan runs over `git diff --name-only <pre>..HEAD` (text files only). On any failure: `git reset -q --hard <pre>`, `replan.clear_pending`, `abort`.
-- `replan.py`:
-  - `_TRAILER` takes the optional `base=`.
-  - `history()` adds `kind` from a `Replan-Kind: land` trailer, and `decide()` uses only `kind == "build"` entries.
-  - `check_amended()` strips `done` from the HEAD version of tasks with a pending `kind: land` entry, and errors `task <t>: done must stay removed` when the new version carries it.
-  - `commit()` and `abort()` delegate to `land_replan` when any pending entry has `kind == "land"`.
-  - Build-kind behaviour stays byte for byte as today.
-- `buildcmd.py`: a `replan-land` subparser (`--repo`, `spec`) prints the `land_replan.start` lines and returns its exit code (0, 1, 4). `replan-commit` and `replan-abort` print the land lines and return 4 / 0 as in the contract. `state` and `schedule` gain the additive fields and the `land re-plan:` line.
-- `cplat.py`: add `replan-land` to the `cplat component build` line of the module docstring.
-- Unit tests in `tests/cplat/test_land_replan_unit.py`: A9 mapping (file owner, last-commit owner, BLOCKER), the `done` edit, the check accepting and refusing, `replan-commit` resetting the branch on a new conflict, `decide` ignoring land commits. Extend `tests/cplat/test_replan.py` only where the trailer parsing gained the `base=` field.
+- No git, no file I/O: the functions take and return strings, so `land_merge` (t4) and its trial merge use them alike.
+- `owns(spec_rel, path)`: exact match on `<spec_rel>/spec.md` and `<spec_rel>/plan.md`, False for an empty `spec_rel`.
+- `merge_spec`: split each text with `spec.FRONT`. Mask the `status:` line in the front matter, and mask the content of the `## Changelog` section in the body (keep its heading). Compare the masked front matter and the masked body as wholes, by the three-way rule of the contract.
+- Changelog: ours' lines, then theirs' lines not in ours, stable-sorted by the `- YYYY-MM-DD` prefix (a line without one keeps its place after the dated lines of its side). No line twice.
+- `Differs.criteria`: the AC ids (`spec.AC_LINE`) whose line text differs between ours and theirs. `Differs.what`: the differing `## ` section names, or `front matter`.
+- `merge_plan`: compare `yaml.safe_load` of each front matter with `done` dropped from every task, plus the prose after the front matter. When theirs wins, apply ours' `done` per task id with `spec._set_done_in_text` / `land_replan._clear_done_in_text`. Import `land_replan` inside the function, because `land_replan` imports `land_merge`.
+- `check_hash(ours_spec, merged_spec, merged_plan)`: the hash as `spec.Spec.ac_hash` computes it, from the text. The plan's hash is read with the `spec_hash:` regex of `spec.plan_hash`, so an all-digit hash stays a string.
+- A missing stage (empty string for an added or deleted file) raises `Differs`.
+- The module docstring says this settles regions, never hunks or markers, and that a `Differs` is a person's decision.
+- Unit tests:
+  - main changed the Assumptions while the branch changed the status and the Changelog → main's Assumptions, ours' status, both Changelog lines once;
+  - both changed AC-x.2 → `Differs` naming `AC-x.2`;
+  - plan with main's prose change and ours' `done` marks;
+  - plan changed on both sides → `Differs`;
+  - hash guard;
+  - flow-style and block-style plans.
 
-**Done when:** the acceptance tests of AC-266.2 and AC-266.4 pass, together with the AC-266.3 tests that drive `replan-land`/`replan-commit` (reopened tasks, merge of main, no conflict markers). `tests/cplat/test_replan.py` and the new unit tests pass.
+**Done when:** the new unit tests pass and `cplat quiet quality` is green for the module.
 
-## t3 — ship land goes back to build (exit 3) or stops after one land re-plan; the PR block names it
+## t2 — gate_restamp checks and restamps the gate samples and commits the manifest
 
-**Files:** scripts/cplat/ship.py, scripts/cplat/runs_built.py, tests/cplat/test_ship_land_back_to_build.py
-**Covers:** AC-266.1, AC-266.3, AC-266.5, AC-266.7
-**Goal:** `cplat component ship land` sends a hand-written conflict with main back to the build without escalating (exit 3, one `back to build:` line). It stops with cause `decision` when one land re-plan was already made, and keeps every other stop as it is. The PR's "How this was built" block names the land re-plan. Contract: design.md, `ship land`, run record.
-
-**Implementation notes:**
-- `_merge_locked`: re-raise `land_merge.Unresolvable` unchanged instead of wrapping it, so `land()` handles both the whole-lock and the inner path.
-- `land()`: on `land_merge.Unresolvable` with `e.paths`, it calls `land_replan.back_to_build(repo, load_state(repo), pr, list(e.paths))` and raises `BackToBuild(lines)`. On `land_replan.LandStop` (already escalated) it raises `LandStopped(reason)`. Without paths it raises the existing `PlatformError(str(e), hint=CONFLICT_HINT)`.
-- `main` (`land`): `BackToBuild` → print its lines, return 3; `LandStopped` → print `STOPPED: <reason>`, return 1, with no second escalation. Both are caught outside the lock context, so the lock is released and `record_land` (in `finally`) has run.
-- `describe(st, ...)`: one line `  land re-plan: <state> (<paths>)` when `land_replan.state` is set, so `ship start` and `ship status` show it to the session that resumes.
-- `_built_block`: write the section when `rec.get("approved_test_diffs") or rec.get("land_replans")`.
-- `runs_built.collect`: for each item of `rec.get("land_replans")` (a list of dicts) add the hand-back `land re-plan: <pr> conflicts with main in <paths>; reopened <tasks>`.
-- Unit tests in `tests/cplat/test_ship_land_back_to_build.py`, with `land_merge.settle` replaced to raise `Unresolvable(paths=...)`:
-  - exit 3 and the exact line, state phase `build`, no `escalated`;
-  - the second time `STOPPED:` and exit 1;
-  - a path-less `Unresolvable` keeps the hint;
-  - the block line from a record with `land_replans`.
-
-**Done when:** the acceptance tests of AC-266.1 and AC-266.5 pass, together with the AC-266.3 tests on the PR block and the AC-266.7 guard on `pr wait --merge`. `tests/cplat/test_171_land.py` and `tests/cplat/test_runs_built_133.py` pass, and the new unit tests pass.
-
-## t4 — Units reopen re-planned tasks and verification; the land unit may stop after going back to build
-
-**Files:** scripts/cplat/units.py, tests/cplat/test_units_land_replan.py
-**Covers:** AC-266.3, AC-266.6
-**Goal:** in unit mode (headless and dispatcher runs), the units after a land re-plan run again. A done task unit whose task the committed plan no longer marks done reopens, and so does `verification` on a spec that is no longer `done` with a passing verification.md. The `land` unit session that went back to build may stop instead of being held. Contract: design.md, Units.
+**Files:** scripts/cplat/gate_restamp.py, tests/cplat/test_gate_restamp.py
+**Covers:** AC-266.9
+**Goal:** one call that brings the gate samples manifest in line with the branch's workflow after main's manifest was taken. It does nothing when the samples already match, restamps with a recorded reason when they do not, and reports a refusal without committing, because that refusal means a real capture is needed. Contract: design.md, `gate_restamp`.
 
 **Implementation notes:**
-- `prepare`: in the validity loop (`u["status"] == "done" and not skip_validity`), after the ancestor check, set `ok = ok and all(_finished(sp, t) for t in tasks_of(u["id"]))` for task units, and `ok = ok and _verified(repo, spec_id, head, sp)` for `verification`.
-- `gate`: after reading `st`, when `unit == "land"` and `st.get("phase") == "build"` and `st.get("land_replan")`, return None.
-- Read `land_replan` only as data (no import of `land_replan.py`), so this task does not wait for t2.
-- Unit tests (`tests/cplat/test_units_land_replan.py`, real git repo fixtures as in `test_units_131.py`):
-  - a done `task:t2` with `done` removed in the committed plan reopens;
-  - `verification` reopens when the committed status is `building`;
-  - the land unit's gate lets the session stop in phase `build` with a `land_replan`;
-  - a run without `land_replan` behaves as before.
+- `applies(repo)`: `repo / MANIFEST` and `repo / SCRIPT` are files. In a component repo both are missing, so callers skip the restamp.
+- Run the script as `[sys.executable, str(repo / SCRIPT), …]` with `cwd=repo` through `core.run(check=False)`. The script finds its root from its own path, and cplat's interpreter has PyYAML.
+- `check` exit 0 → the "no restamp needed" line. Otherwise `restamp --since <since> --reason <reason>`: exit 0 → `git add` and `git commit -s -m … -- MANIFEST` with `core.git_identity(repo)`; exit 1 → `(False, stderr lines)`; any other exit → `PlatformError` with the last line.
+- Unit tests, in a `tmp_path` git repo holding a copy of `scripts/gate-samples.py`, a workflow at its `WORKFLOW` path and a manifest:
+  - matching samples → nothing committed;
+  - a workflow change outside scan lines → one signed-off commit touching only the manifest, with `restamped_reason` set;
+  - a change to a `trivy` line → `False`, nothing committed;
+  - `applies` false without the script.
 
-**Done when:** the acceptance tests of AC-266.6 and AC-266.3 that run in unit mode pass. `tests/cplat/test_units_131.py`, `tests/cplat/test_167_units.py` and `tests/cplat/test_ship_units_131.py` pass, and the new unit tests pass.
+**Done when:** the new unit tests pass.
 
-## t5 — cplat dispatch answer sends a land-conflict stop back to the build
+## t3 — The re-plan check accepts an unassigned path added to exactly one task; land_pending routes commit and abort
 
-**Files:** scripts/cplat/dispatch_answer.py, tests/cplat/test_dispatch_answer_land.py
-**Covers:** AC-266.6, AC-266.7
-**Goal:** a person answers a dispatcher unit that stopped at landing because its PR conflicts with main, including stops recorded before this spec. The answer is recorded as today. The ship state goes to phase `build` with a pending land re-plan whose count starts at 0, and the output says `answered: spec <n>; it goes on from build (re-plan after a land conflict)`. No person edits a state file. Contract: design.md, `cplat dispatch answer`.
-
-**Implementation notes:**
-- `_stop_state` returns the path with the document (`(path, doc)`); callers that only read keep working through a small wrapper.
-- In `_answer_spec`, in the branch that resumes the item: when the state is in phase `land` with a PR, read `mergeable` with `du.gh(["pr", "view", pr, "--json", "mergeable"], cwd=worktree)`, then call `land_replan.is_land_stop(state, mergeable)`.
-- When it holds:
-  - Move an archived state back in place (`ship.revive_escalated(worktree, spec_id)` when the live file is missing).
-  - Write `land_replan.reopen_stop(state)` (phase `build`, `land_replan` count 0, state pending, `pr`, recorded paths) with `ship.save_state(worktree, st)`. Keep `escalated`, so the resumed run starts as a resume (spec 087).
-  - Print the build line instead of `it goes on from <phase>`.
-- Every other stop, and the `back to approval` and `answered k of n` branches, stay unchanged (AC-266.7).
-- Unit tests (`tests/cplat/test_dispatch_answer_land.py`, the seams of `test_193_answer.py`):
-  - a live and an archived land stop, each with a pre-spec free-text reason;
-  - after the answer, `land_replan.count` is 0 and the phase is `build`;
-  - a non-land stop keeps its phase line.
-
-**Done when:** the acceptance tests of AC-266.6 and the AC-266.7 dispatcher guard pass. `tests/cplat/test_193_answer.py` and `tests/cplat/test_dispatch_answer_keeps_approval.py` pass, and the new unit tests pass.
-
-## t6 — Ship, build and unit prompts follow back to build and the land re-plan; plugin version
-
-**Files:** plugins/component/commands/ship.md, plugins/component/commands/build.md, plugins/component/references/build-replan.md, plugins/component/references/unit-mode.md, docs/rules/plugins/component/commands/ship.yml, docs/rules/plugins/component/commands/build.yml, docs/rules/plugins/component/references/build-replan.yml, docs/rules/plugins/component/references/unit-mode.yml, tests/cplat/test_build_replan_docs.py, plugins/component/.claude-plugin/plugin.json, .claude-plugin/marketplace.json
-**Covers:** AC-266.2, AC-266.3
-**Goal:** the orchestrators act on the new outputs without asking. `ship land` exit 3 (`back to build:`) leads to Phase build. The build runs the land re-plan before Phase 2 (`replan-land`, the architect in re-plan mode, `replan-commit`/`replan-abort`), then Phases 2–6 again, then `pr` and `land`. A `land` unit runs the land re-plan and stops. Contract: design.md, Flow.
+**Files:** scripts/cplat/replan.py, tests/cplat/test_replan_land_assign.py
+**Covers:** AC-266.2, AC-266.10
+**Goal:** `replan-commit`'s check lets the architect add each path of `land_replan.unassigned` to the `files` of exactly one task, done or not, and refuses everything else as before. A land re-plan whose only open items are unassigned paths (no pending task entry) is still a land re-plan for `check_amended`, `commit` and `abort`. Contract: design.md, `replan (amended)`.
 
 **Implementation notes:**
-- `ship.md`, Phase land: one bullet, `back to build:` (exit 3) → Phase build, whose 2.4a starts with the land re-plan. Phase plan's "a merge-conflict re-plan (build.md 2.4a) is the exception" already covers the land re-plan, so it needs no new sentence.
-- `build.md` 2.4a: add "a `land re-plan: pending` line of `cplat component build schedule`" to its trigger. The steps stay in `build-replan.md`.
-- `build-replan.md`: a new section "Re-plan after a land conflict".
-  - It starts with `cplat component build replan-land <id>`: `NOTHING TO RE-PLAN` → `cplat component ship land`; `STOPPED:` → print it and stop, because cplat already escalated.
-  - Then steps 1–4 of the existing re-plan, with the pending conflicts `with main`. A `STOPPED:` from `replan-commit` or `replan-abort` is handled the same way.
-  - Then Phases 2–6 run again, because the spec is back in `building` and main changed under every task.
-  - The coder reference for a `kind: land` task is `git diff <base>...<branch> -- <paths>`.
-- `unit-mode.md`, `land` row: after `back to build:`, run the land re-plan (`build-replan.md`) and stop.
-- Each new or changed rule sentence carries its reason and an entry in the prompt's register file (`docs/rules/README.md`, Add a rule). The changed files must not grow in total bytes (rule 6): trim wording in the same files. If the four files cannot stay within it, stop and report, because raising the baseline needs the two benchmarks and `cplat platform rules rebaseline`.
-- `tests/cplat/test_build_replan_docs.py`: structure checks only (`tests/cplat/structure.py`): `build-replan.md` points to `cplat component build replan-land`, and `ship.md` points to `build.md`.
-- Bump `component` minor in `plugins/component/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, read from both files at the time of the change.
-- `cplat platform rules check` must pass (it resolves `cplat component build replan-land`, which t2 adds).
+- `land_pending(repo, spec_id)`: `is_land(pending(repo, spec_id))`, or the ship state's `land_replan` (read through `land_replan.current`, imported inside the function, as `commit` already does) with `state == "pending"`, a `pre`, and the ship state's `spec == spec_id`.
+- `check_amended`: the "nothing to re-plan" early return only when `land_pending` is false. Compute `unassigned` once.
+- Exactly-one rule over non-gitops tasks of the new plan, with the two error texts of the contract.
+- Done task at HEAD: when `set(new files) ⊇ set(old files)` and the added ones are all unassigned, compare the two task dicts without `files` and `done`. Equal → accepted (skip the `is done and changed` error). Otherwise the error as today.
+- `commit()` and `abort()`: `land = land_pending(repo, sp.id)` instead of `is_land(pend)`. `commit()` without pending entries must no longer raise "nothing to re-plan" while `land_pending` holds.
+- Build-kind behaviour stays byte for byte as today; `tests/cplat/test_replan.py` passes unchanged.
+- Unit tests (real git repo with a committed plan and a ship state holding `land_replan.unassigned`):
+  - a done task gaining the path is accepted;
+  - the path in no task, and in two tasks, is refused with the exact texts;
+  - a done task gaining another file is refused;
+  - `land_pending` true with no pending entry.
 
-**Done when:** `cplat platform rules check`, `devbox run validate` and `tests/cplat/test_build_replan_docs.py` pass, and so do the AC-266.2/AC-266.3 acceptance tests that check the prompts' structure.
+**Done when:** the new unit tests, `tests/cplat/test_replan.py` and `tests/cplat/test_land_replan_unit.py::test_the_check_*` pass.
 
-## t7 — ADR, guides, supersession lines in specs 171 and 184, changelog fragment
+## t4 — The ship's land settles its spec's own files (Mode.own_spec) and stops for a decision on SpecDiffers
 
-**Files:** docs/adr/README.md, docs/adr/089-every-merge-into-main-holds-the-repo-merge-lock.md, docs/adr/092-a-land-settles-what-has-an-obvious-answer.md, docs/auto-merge.md, docs/unattended-delivery.md, docs/specs/171-unattended-runs-settle-their-own-small/spec.md, docs/specs/184-parallel-ships-do-not-stop-each-other/spec.md, docs/changelog.d/266-land-conflict-goes-back-to-build.changed.md
-**Covers:** AC-266.1, AC-266.7
-**Goal:** the decision and its supersession are visible where people read them. A new ADR amends ADR-089 and ADR-092 rule 4 for a ship's land. The guides say that a ship's land sends a hand-written conflict back to the build, and that `cplat pr wait --merge` still stops. Specs 171 and 184 name AC-266.1 in their Changelog. A changelog fragment records the change. Contract: design.md, Decisions.
+**Files:** scripts/cplat/land_merge.py, scripts/cplat/ship.py, tests/cplat/test_land_merge_own_spec.py
+**Covers:** AC-266.1, AC-266.7, AC-266.8
+**Goal:** a ship's land whose PR conflicts with main in its own `spec.md` or `plan.md` merges main, settles them through `land_specfiles`, pushes and lands with no re-plan. Both sides changing the approved text, or the hash guard, stop with cause `decision`, naming the criteria. Paths that still go back to the build are exactly the ones nothing settles (AC-266.1). `cplat pr wait --merge` and `dispatch land` pass no spec folder and keep their stops (AC-266.7). Contract: design.md, `land_merge` and `ship land` (amended).
 
 **Implementation notes:**
-- Create the ADR with `cplat adr add land-conflict-goes-back-to-build --decision "A ship's land sends a conflict in a hand-written file back to the build for a re-plan of the tasks that touch it; no conflict is ever resolved by hand"`. Never number it by hand, because other branches may hold the next number. The command writes the new `docs/adr/<n>-land-conflict-goes-back-to-build.md` and the `docs/adr/README.md` row. Fill in its MADR sections:
-  - context: specs 247, 255 and 257 stuck at landing;
-  - the decision;
-  - the option rejected in A2: revert the tasks' commits, then merge;
-  - consequences: at most one land re-plan per run (A5), and `pr wait --merge` unchanged.
-- ADR-089 and ADR-092: one line each, "Amended by ADR-<n> for a ship's land (spec 266)". The rest of each text stays as it is.
-- `docs/auto-merge.md` item 2 and `docs/unattended-delivery.md` ("Everything else is a person's decision"): a ship's land goes back to the build (one re-plan per run), and `cplat pr wait --merge` outside a ship still stops with "rebase is a human decision".
-- Specs 171 and 184: one Changelog line each, `- 2026-12-22 the stop clause of AC-171.6 (AC-184.7) is superseded for a ship's land by AC-266.1 (spec 266)`. No criterion line changes, so their hash stays.
-- Fragment `docs/changelog.d/266-land-conflict-goes-back-to-build.changed.md`, in the format and reference rule of `docs/changelog.d/README.md`: the bold summary, what was wrong (a spec stuck at landing), what happens now, and "Update the plugins (`/plugin marketplace update`)".
+- `Mode` gains `own_spec: str = ""`. Add `for_spec(repo, spec_ref)`: `dataclasses.replace(CATCH_UP, own_spec=str(spec.find(repo, ref).dir.relative_to(repo)))`, or `CATCH_UP` when the ref is empty or not found.
+- `SpecDiffers(Unresolvable)` with `paths=()`, `spec`, `criteria`, `what`, and the three message forms of the contract.
+- Thread `own_spec`:
+  - `wait_green` and `settle` pass `own_spec=mode.own_spec` to `regenerate`;
+  - `regenerate` passes it to `_merge_base`;
+  - `merge_base_into` and `unsettled_paths` take `own_spec=""`.
+- `_merge_base`: settle owned unmerged paths after `take_theirs`/`keep_ours`, then run `check_hash`, as the contract says. Exclude them from `others`, map `land_specfiles.Differs` to `SpecDiffers`, and add the `settled …` line. Leave the `except BaseException: _abort` path as it is.
+- `unsettled_paths`: drop owned paths from the result and run the same settlement on their stages inside the `try`, so a `SpecDiffers` surfaces after the `finally` abort.
+- `ship.py`: `_land` and `_merge_locked` use `mode = land_merge.for_spec(repo, st.get("spec"))` wherever they passed `land_merge.CATCH_UP` (`wait_green`, `settle`, `record_land`). `record_land` reads only `mode.name`, so the record is unchanged.
+- `ship.land()`: `except land_merge.SpecDiffers` before `except land_merge.Unresolvable` → `escalate(..., "decision", questions=[…])` and `raise LandStopped(str(e))`. `land_replan` is left untouched, so an answer resumes at `land`.
+- Update the module docstring of `land_merge` (`own_spec`, `SpecDiffers`).
+- Unit tests (real repos as in `tests/cplat/test_land_merge_take_theirs.py`):
+  - `merge_base_into(own_spec=…)` with a status and Changelog conflict merges and leaves no marker;
+  - both sides changed a criterion → `SpecDiffers`, merge aborted, HEAD unchanged;
+  - `unsettled_paths` drops the own files and raises `SpecDiffers`;
+  - with `own_spec=""` the same conflict is an `Unresolvable` naming spec.md;
+  - `ship.land` with `settle` raising `SpecDiffers` → exit 1, `STOPPED:`, cause `decision`, phase `land`.
 
-**Done when:** `cplat platform pr-check` reports no fragment problem, `scripts/check-links.py` and `scripts/check-docs.py` pass, and `cplat spec check` passes for specs 171 and 184.
+**Done when:** the new unit tests pass, together with `tests/cplat/test_land_merge_unit.py`, `test_land_merge_take_theirs.py`, `test_171_land.py`, `test_184_land_adr.py`, `test_184_land_rules.py` and `test_ship_land_back_to_build.py`, and the acceptance tests of AC-266.8 that drive the land and of AC-266.1 and AC-266.7.
+
+## t5 — replan-land classifies the paths (own spec, manifest, task, unassigned), settles without a task, reopens assigned tasks, restamps after them
+
+**Files:** scripts/cplat/land_replan.py, scripts/cplat/buildcmd.py, tests/cplat/test_land_replan_unit.py, tests/cplat/test_land_replan_unassigned.py
+**Covers:** AC-266.2, AC-266.3, AC-266.4, AC-266.5, AC-266.6, AC-266.8, AC-266.9, AC-266.10
+**Goal:** the land re-plan no longer stops on a path no task lists. The spec's own files are settled (AC-266.8) and the gate samples manifest is taken from main (AC-266.9). Paths without an owner go to the architect with the branch's change (AC-266.10). A conflict that reopens no task is settled at once without counting as a re-plan (AC-266.5). A pre-amendment stop whose recorded paths include spec.md re-plans cleanly after an answer (AC-266.6). Contract: design.md, `replan-land`, `state`, `replan-commit`, `replan-abort`, `resolved` (amended).
+
+**Implementation notes:**
+- `start`: steps 2–5 of the amended contract. `own_spec` is the spec's folder relative to the repo, passed to `unsettled_paths`, and the recorded paths are filtered through `land_specfiles.owns` (t1). A `SpecDiffers` → `_stop(str(e))`, exit 4. The A9 history lookup stays as it is. The `_stop("no task of the plan changed …")` call is removed.
+- The "only `theirs`" branch: `merge_base_into(…, take_theirs=theirs, own_spec=…)`, then `gate_restamp.restamp(repo, base, reason)` when the manifest is in `theirs`. On any failure: `git reset -q --hard <pre>`, then `_stop`, exit 4. On success: the `SETTLED:` line, `phase = "land"`, `land_replan = {"count": count}`.
+- Store `unassigned` and `theirs` in `land_replan`. Print the `UNASSIGNED` and `TAKEN FROM MAIN` lines. Write the run event only when `tasks` is non-empty.
+- `commit_land`:
+  - Find the assigned tasks (holders of unassigned paths in the working plan) and remove their `done` with `_clear_done_in_text` before staging plan.md.
+  - Add their pending entries and trailers; union `tasks`; add the second run event.
+  - `take_theirs` = all `paths`, plus `own_spec`. Catch `land_merge.SpecDiffers` with the other merge failures (→ `_fail`).
+  - Set `restamp = base` when the manifest is in `theirs`.
+  - `pend` may be empty on entry.
+- `abort`: the reason forms of the contract (unassigned paths named, no-task wording).
+- `after_task(repo, sp) -> tuple[int, list[str]]` (new): the restamp check of `resolved` (contract).
+- `buildcmd.py`:
+  - `state` prints the `unassigned:` block, with the diff of `git diff <merge-base(pre, base)> <pre> -- <path>` cut at 80 lines, and adds the JSON `unassigned` list;
+  - `replan-commit` routes on `replan.land_pending` (t3);
+  - `resolved` prints `land_replan.after_task` lines and returns its code;
+  - the module docstring names the exit codes of `resolved` (0, 4).
+- `tests/cplat/test_land_replan_unit.py`: `test_a_path_whose_newest_commit_names_no_task_is_a_blocker` and `test_a_message_that_names_two_tasks_names_none` now assert `UNASSIGNED <path>` and an unchanged HEAD instead of a stop.
+- New unit tests (`tests/cplat/test_land_replan_unassigned.py`):
+  - the manifest only → `SETTLED:`, count unchanged, phase `land`, restamp commit;
+  - unassigned path → `state` shows its diff;
+  - architect adds it to a done task → `replan-commit` reopens that task (no `done` in the committed plan, trailer present);
+  - the restamp in the last `resolved`, and its refusal → `STOPPED:`, exit 4;
+  - recorded paths holding spec.md are dropped.
+
+**Done when:** the acceptance tests of AC-266.2, AC-266.4, AC-266.9 and AC-266.10, the AC-266.3 tests that drive `replan-land`/`replan-commit`, the AC-266.8 tests that drive the re-plan, and the AC-266.5/AC-266.6 tests pass. The new and updated unit tests, `tests/cplat/test_units_land_replan.py` and `tests/cplat/test_dispatch_answer_land.py` pass too.
+
+## t6 — The re-plan prompts tell the architect to assign unassigned paths; SETTLED and STOPPED from resolved; plugin versions
+
+**Files:** plugins/component/references/build-replan.md, plugins/svc/agents/architect.md, docs/rules/plugins/component/references/build-replan.yml, docs/rules/plugins/svc/agents/architect.yml, plugins/component/.claude-plugin/plugin.json, plugins/svc/.claude-plugin/plugin.json, .claude-plugin/marketplace.json
+**Covers:** AC-266.2, AC-266.10
+**Goal:** the orchestrator and the architect act on the new outputs without asking the person. Contract: design.md, Flow and Decisions (the architect prompt).
+- The architect adds each `unassigned:` path of the state output to the `files` of exactly one task, done or not, because cplat reopens that task.
+- A path no task fits is the architect's BLOCKER.
+- `SETTLED` leads to `cplat component ship land`, as `NOTHING TO RE-PLAN` does.
+- A `STOPPED:` from `cplat component build resolved` stops the run.
+
+**Implementation notes:**
+- `build-replan.md`, step 1 of "Re-plan after a conflict": the quoted architect instruction adds the `unassigned:` rule with its reason. "Re-plan after a land conflict", step 1: `NOTHING TO RE-PLAN` or `SETTLED` → `cplat component ship land`; `STOPPED:` also from `replan-commit`, `replan-abort` and `resolved`.
+- `architect.md`, "Re-plan mode": the first bullet keeps "tasks that are not `done`" for every other change. A new sentence covers an `unassigned:` path joining exactly one task (done or not, because cplat reopens it), with a path no task fits as a BLOCKER. No `only when`/`unless` (rule 2).
+- Each new or changed rule sentence carries its reason and a register entry: `build-replan.yml` R3 text updated if its sentence changes, plus a new entry; `architect.yml` a new `R10`. Use `class: practice` and `source: spec 266 (#1662)`.
+- Rule 6: the changed prompt files may not grow in total bytes. Trim wording in the same two files (for example the "You get the pending conflicts (task, colliding task, paths)" sentence of `architect.md`, and the step wording of `build-replan.md`). If they cannot stay within it, stop and report, because raising the baseline needs the two benchmarks and `cplat platform rules rebaseline`.
+- Bump `component` and `svc` minor in their `plugin.json` and in `.claude-plugin/marketplace.json`, read from both files at the time of the change.
+- `tests/cplat/test_build_replan_docs.py` stays as it is (structure only); no sentence is pinned.
+
+**Done when:** `cplat platform rules check`, `devbox run validate` and `tests/cplat/test_build_replan_docs.py` pass.
+
+## t7 — ADR-166 consequence, auto-merge guide, changelog fragment
+
+**Files:** docs/adr/166-land-conflict-goes-back-to-build.md, docs/auto-merge.md, docs/changelog.d/1662-land-replan-settles-unlisted-files.changed.md
+**Covers:** AC-266.8, AC-266.9, AC-266.10
+**Goal:** the refined decision is visible where people read it. Contract: design.md, Decisions (amended).
+
+**Implementation notes:**
+- ADR-166, Consequences: one bullet, "Amended 2026-12-23 (spec 266, #1662)".
+  - A ship's land settles its spec's own spec.md/plan.md, with main's approved text, this run's status and done marks, and both Changelogs; both sides changing the approved text is a person's decision.
+  - The re-plan takes the gate samples manifest from main and restamps it after the reopened tasks.
+  - A path no task lists goes to the architect, who adds it to exactly one task.
+  - The rest of the ADR stays as it is.
+- `docs/auto-merge.md` item 2: one sentence after the ADR-166 link that says the same in user terms.
+- Fragment `docs/changelog.d/1662-land-replan-settles-unlisted-files.changed.md`, in the format of `docs/changelog.d/README.md`:
+  - a bold summary ending in `(#1662).`;
+  - what was wrong: a land re-plan stopped on spec.md, plan.md, the gate manifest or a file no task lists;
+  - what happens now;
+  - "Update the plugins (`/plugin marketplace update`)".
+
+**Done when:** `cplat platform pr-check` reports no fragment problem, and `scripts/check-links.py` and `scripts/check-docs.py` pass.

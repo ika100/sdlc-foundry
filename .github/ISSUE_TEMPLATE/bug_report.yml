@@ -4,7 +4,7 @@ labels: [triage, feedback, bug]
 body:
   - type: markdown
     attributes:
-      value: "Tip: `/shared:report-issue` in Claude Code fills this in for you (versions, OS, tools) and removes secrets."
+      value: "Tip: `/issue:report` in Claude Code fills this in for you (versions, OS, tools) and removes secrets."
   - type: textarea
     id: what
     attributes:
@@ -15,7 +15,7 @@ body:
     id: command
     attributes:
       label: Command or step
-      placeholder: /gitops:compose add todo-api
+      placeholder: /component:add todo-api
   - type: textarea
     id: output
     attributes:
@@ -26,4 +26,4 @@ body:
     id: env
     attributes:
       label: Environment
-      description: Output of `/shared:doctor` is ideal.
+      description: Output of `/platform:doctor` is ideal.

@@ -36,7 +36,7 @@ import claim
 import core
 import dispatch_backlog
 import dispatch_budget
-import dispatch_isolation
+import dispatch_claims
 import dispatch_notify
 import dispatch_platform
 import dispatch_policy
@@ -79,6 +79,7 @@ class Start:
     unit: dict | None = None
     held: str | None = None              # `claimed` when the claim was refused (nothing was left behind)
     detail: str | None = None
+    declined: bool = False
     lines: list[str] = field(default_factory=list)
 
 
@@ -238,7 +239,8 @@ def stop_answer(prev: dict | None) -> str | None:
         return None
     answers = prev.get("answers") if isinstance(prev.get("answers"), dict) else {}
     keys = sorted(answers, key=lambda k: (not str(k).isdigit(), int(k) if str(k).isdigit() else 0, str(k)))
-    texts = [str(answers[k]).strip() for k in keys if str(answers[k]).strip()]
+    texts = [f"{str(answers[k]).strip()} ({k})" if "/" in str(k) or "." in str(k) else str(answers[k]).strip()
+             for k in keys if str(answers[k]).strip()]   # spec 275: a file-keyed answer carries its file
     return "; ".join(texts) or None
 
 
@@ -254,7 +256,6 @@ def spawn(unit: dict, policy) -> int:   # tests replace this
     if unit.get("answer"):                             # #1505: the resumed ship records it for `spec test-diff --defer`
         env.update({"CPLAT_SHIP_ANSWER": str(unit["answer"]), "CPLAT_SHIP_ANSWER_FROM": ANSWER_FROM})
     cmd = task_cmd(unit, unit.get("repo") or wt) if unit["kind"] == "task" else headless_cmd(unit, policy)
-    env = dispatch_isolation.unit_env(wt, env)
     return _detach(cmd, wt, _app_env(Path(wt), unit, env), Path(unit["log"]))
 
 
@@ -270,7 +271,6 @@ def spawn_land(repo: Path, unit: dict) -> int:   # tests replace this
     env = {**os.environ}
     if unit.get("run_id"):
         env["CPLAT_RUN_PARENT"] = unit["run_id"]
-    env = dispatch_isolation.unit_env(unit.get("worktree") or repo, env)
     env = _app_env(repo, unit, env)
     cmd = [*cplat_cmd(), "dispatch", "land", unit["unit"], "--repo", str(repo)]
     return _detach(cmd, repo, env, Path(unit["log"]))
@@ -490,10 +490,13 @@ def start(repo: Path, slug: str, cand, mode: str, slot: int, policy, *, filler: 
         ds.resume_item(slug, cand.key)                      # a hold of an earlier unit clears itself
         return Start(lines=[f"not started: {note}"])
     numbers = [] if kind in FILLER else [cand.number] if kind == "fix" else [int(n) for n in cand.tracks]
-    try:
-        fresh = _claim(repo, numbers, branch)
-    except PlatformError as e:
-        return Start(held="claimed", detail=str(e).splitlines()[0])
+    with dispatch_claims.start_lock(slug):
+        if remote := dispatch_claims.live_key(slug, cand.key):
+            return Start(held="claimed", detail=f"remote: {remote}")
+        try:
+            fresh = _claim(repo, numbers, branch)
+        except PlatformError as e:
+            return Start(held="claimed", detail=str(e).splitlines()[0])
     lines: list[str] = dispatch_platform.advance(repo)
     try:
         if kind in FILLER:
@@ -516,7 +519,7 @@ def start(repo: Path, slug: str, cand, mode: str, slot: int, policy, *, filler: 
     unit = {"unit": unit_id, "item": cand.item, "key": cand.key, "kind": kind, "mode": mode, "branch": branch, "worktree": str(path),
             "slot": slot, "pid": None, "land_pid": None, "log": str(ds.log_path(slug, unit_id)), "starts": 1, "run_id": run_id,
             "status": "starting", "pr": None, "started_at": ds.stamp(), "ended_at": None, "reason": None, "tokens": None,
-            "spec": cand.spec_id, "tracks": list(cand.tracks), "draft_pr": draft_pr}
+            "spec": cand.spec_id, "tracks": list(cand.tracks), "draft_pr": draft_pr, "title": cand.title}
     if answer:
         unit["answer"] = answer
     if kind in FILLER:
@@ -774,8 +777,19 @@ def land(repo: Path, slug: str, unit_id: str) -> int:
     unit = ds.read_unit(wt)
     if not unit or unit.get("unit") != unit_id or not unit.get("pr"):
         raise PlatformError(f"no unit {unit_id} with a pull request in {wt}", "`cplat dispatch status` lists the units")
+    landed, summary, cause, evidence = land_pr(wt, slug, str(unit["pr"]))
+    if cause:
+        update_unit(wt, lambda u: u.update(landed="red", landed_cause=cause, landed_summary=summary, landed_evidence=evidence))
+        return 1
+    update_unit(wt, lambda u: u.update(landed=landed, landed_summary=summary))
+    return 0 if landed == "merged" else 1
+
+
+def land_pr(cwd: Path | str, slug: str, pr: str) -> tuple[str, str, str | None, str | None]:
+    """Wait for the checks of `pr` and merge it (under the merge lock), printing the log. Returns `(landed, summary, cause, evidence)`:
+    `landed` is `merged`, `red`, `closed` or `merge-failed`; `cause` and `evidence` are set only by a codescan verdict on a red PR."""
     try:
-        ok, lines = prmod.wait(wt, str(unit["pr"]), True, LAND_TIMEOUT, LAND_INTERVAL, ship.QUEUE_TIMEOUT, slug, mode=land_merge.CATCH_UP)
+        ok, lines = prmod.wait(cwd, pr, True, LAND_TIMEOUT, LAND_INTERVAL, ship.QUEUE_TIMEOUT, slug, mode=land_merge.CATCH_UP)
         landed, lines = ("merged" if ok else "red"), list(lines)
     except prmod.Closed as e:
         landed, lines = "closed", [str(e)]
@@ -789,13 +803,11 @@ def land(repo: Path, slug: str, unit_id: str) -> int:
     summary = (red_reason(lines) if landed == "red" else None) or full
     print(full, flush=True)
     if landed == "red":
-        verdict = codescan_verdict(wt, str(unit["pr"]))
+        verdict = codescan_verdict(cwd, pr)
         if verdict:
             cause, reason, evidence = verdict
-            update_unit(wt, lambda u: u.update(landed="red", landed_cause=cause, landed_summary=reason, landed_evidence=evidence))
-            return 1
-    update_unit(wt, lambda u: u.update(landed=landed, landed_summary=summary))
-    return 0 if landed == "merged" else 1
+            return "red", reason, cause, evidence
+    return landed, summary, None, None
 
 
 def run_task(repo: Path, slug: str, unit_id: str) -> int:
@@ -838,9 +850,10 @@ def _end(repo: Path, slug: str, unit: dict, status: str, *, reason: str | None =
          event: str | None = None, pr: str | None = None) -> dict:
     """The common end of a unit: book its tokens, finish its run record, add the history entry, write the unit file, add the event."""
     _book(slug)
-    wt = unit["worktree"]
-    _reap_test_runs(unit)
-    tokens = dispatch_budget.unit_tokens(unit, ds.read_result(wt))
+    wt = unit.get("worktree")
+    if wt:
+        _reap_test_runs(unit)
+    tokens = dispatch_budget.unit_tokens(unit, ds.read_result(wt)) if wt else unit.get("tokens")
     pr = pr or unit.get("pr")
     ended = ds.stamp()
     fields: dict = {"tokens": tokens}
@@ -853,9 +866,12 @@ def _end(repo: Path, slug: str, unit: dict, status: str, *, reason: str | None =
         if run:
             escalation["run"] = run         # the escalated ship run this unit served: the needs list shows that run's item
         runs.finish(unit.get("run_id"), "escalated", escalation=escalation, fields=fields)
-    ds.history_add(slug, {"unit": unit["unit"], "item": unit["item"], "kind": unit["kind"], "outcome": status, "pr": pr, "tokens": tokens,
+    ds.history_add(slug, {"unit": unit["unit"], "item": unit["item"], "kind": unit["kind"], "mode": unit.get("mode"), "outcome": status, "pr": pr, "tokens": tokens,
                           "reason": reason, "started_at": unit.get("started_at"), "ended_at": ended, "run_id": unit.get("run_id")})
-    ended_unit = update_unit(wt, lambda u: u.update(status=status, ended_at=ended, reason=reason, cause=cause, tokens=tokens, pr=pr))
+    if wt:
+        ended_unit = update_unit(wt, lambda u: u.update(status=status, ended_at=ended, reason=reason, cause=cause, tokens=tokens, pr=pr))
+    else:
+        ended_unit = {**unit, "status": status, "ended_at": ended, "reason": reason, "cause": cause, "tokens": tokens, "pr": pr}
     ds.events_add(slug, event or status, unit["unit"], unit["item"], reason, pr)
     return ended_unit
 
@@ -888,7 +904,8 @@ def _draft_ended(repo: Path, slug: str, unit: dict) -> None:
 
 
 def _note(unit: dict, reason: str) -> str:
-    return f"{ESCALATION_MARK}\n{reason}\nLog: {_log_of(unit)}\nRemove the label {NEEDS_DECISION} to let cplat dispatch try again."
+    log = f"remote slot {unit['claim_id']}" if unit.get("claim_id") else _log_of(unit)
+    return f"{ESCALATION_MARK}\n{reason}\nLog: {log}\nRemove the label {NEEDS_DECISION} to let cplat dispatch try again."
 
 
 _ASKS_A_PERSON = re.compile(
@@ -910,7 +927,7 @@ def _cause_for(reason: str, cause: str | None) -> str | None:
 
 
 def escalate(repo: Path, slug: str, unit: dict, reason: str, cause: str | None, *, run: str | None = None, event: str = "escalated",
-             pr: str | None = None, status: str = "escalated") -> Step:
+             pr: str | None = None, status: str = "escalated", stuck_reason: str | None = None) -> Step:
     """Release the claim, label the issue (a spec: each open tracked issue) `needs-decision` with the reason and the log path, finish the
     run record `escalated`, add the event and free the slot; the worktree stays. Without an open issue the item is held in the state."""
     repo = Path(repo)
@@ -931,7 +948,7 @@ def escalate(repo: Path, slug: str, unit: dict, reason: str, cause: str | None, 
     ended = _end(repo, slug, unit, status, reason=reason, cause=cause, run=run, event=event, pr=pr)
     _draft_ended(repo, slug, ended)
     if status == "stuck":
-        need = dispatch_notify.stuck_need(slug, ended, cause or "environment")
+        need = dispatch_notify.stuck_need(slug, ended, cause or "environment", reason=stuck_reason)
         dispatch_notify.write_needs(slug, [need])
         return Step([f"stuck {ended['unit']}: {_log_of(ended)}"], [need])
     return Step([f"escalated {ended['unit']}: {_one_line(reason)}"])
@@ -1053,7 +1070,6 @@ def cleanup(repo: Path, slug: str, read_at: str) -> list[str]:
         if res.returncode != 0 and Path(u["worktree"]).exists():
             out.append(f"kept {u['unit']}: its worktree {u['worktree']} has uncommitted changes")
             continue
-        dispatch_isolation.remove_tmp(u["worktree"])
         if u.get("branch"):
             git(["branch", "-D", u["branch"]], cwd=repo, check=False)
     return out

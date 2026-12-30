@@ -11,9 +11,10 @@ It needs no branch protection or auto-merge, so it works for private repos on Gi
   cplat component ship unit [--brief] [--json]     in a unit session ($CPLAT_UNIT): the shape, where the run stands, is the unit
                                          at its checkpoint; --brief adds its briefing (specs 131, 211; --json always has it)
   cplat component ship phase <phase>               record progress (plan, build, pr, land, deploy, done)
-  cplat component ship pr --title T --body-file F [--no-spec]   check the title and the spec rule, run `devbox run ci`, push and open (or reuse) its PR
-  cplat component ship gitops prepare <task>       a checkout of a gitops task's repo on spec/<spec>-<task> (spec 076)
-  cplat component ship gitops pr <task> --title T --body-file F   push it and open (or reuse) its draft PR
+  cplat component ship pr --title T --body-file F [--no-spec] [--docs-none R]   check the title, the spec and docs rules, run `devbox run ci`, push and open (or reuse) its PR
+  cplat component ship gitops use <task> <pr-url>  record an existing PR that covers a gitops task (spec 279)
+  cplat component ship gitops prepare <task>       a checkout of a gitops task's repo on spec/<spec>-<task> (spec 076), or the covering PR
+  cplat component ship gitops pr <task> --title T --body-file F   validate and commit its changes, push, open (or reuse) its draft PR
   cplat component ship land [--timeout S]          wait for the PR's checks (the first red one ends the wait, stuck runs are rerun
                                          once); all green → merge the before-merge gitops PRs, then the PR
   cplat component ship reopen-alert <owner>/<repo> <n> --run <run id>   reopen a code-scanning alert the run dismissed (spec 241)
@@ -58,6 +59,7 @@ import spec as specmod
 import staging_deploy
 import stopgate
 import units
+import untrusted
 from core import PlatformError, run
 
 PHASES = ["plan", "build", "pr", "land", "deploy", "done"]
@@ -195,7 +197,7 @@ def next_step(st: dict) -> str:
         "plan": f"plan the spec: follow /component:plan {sid}, then `cplat component ship phase build`",
         "build": f"build it: follow /component:build {sid} (Phases 0–6) until every acceptance test passes and verification.md says pass, "
                  "then `cplat component ship phase pr`. Gitops tasks (plan tasks with `repo:`): `cplat component ship gitops prepare <task>`, "
-                 "change and commit in that checkout, then `cplat component ship gitops pr <task> --title <title> --body-file <file>`",
+                 "change files in that checkout (or `cplat component ship gitops use <task> <pr-url>` for an existing PR), then `cplat component ship gitops pr <task> --title <title> --body-file <file>`",
         "pr": "open the PR: write the body to .pr-body.md, then `cplat component ship pr --title <title> --body-file .pr-body.md`",
         "land": "wait for CI and merge: `cplat component ship land`; on red checks fix the failures on the feature branch, push "
                 "(`cplat component ship pr ...` again) and land again",
@@ -332,7 +334,7 @@ def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, pro
     _plugins_ready(repo)                       # #1342: a missing agent plugin stops here too, before any state changes
     options = budget.parse_options(budget_options)
     link = product_link(product) if product else None
-    sp = specmod.find(repo, ref)
+    sp = specmod.find_switching(repo, ref)     # #1696: a checkout back on main finds the spec on its branch
     st = load_state(repo)
     if st and st["spec"] != sp.id and st["phase"] != "done" and not st.get("escalated"):
         if not take_over:
@@ -343,7 +345,8 @@ def start(repo: Path, ref: str, merge: bool | None, take_over: bool = False, pro
         import claim
         for note in claim.claim(repo, sp.meta["tracks"], f"feature/{sp.id}", take_over=take_over, what=f"ship {sp.id}"):
             say(note)
-    if st is None and sp.status != "done" and (revived := revive_escalated(repo, sp.id)):
+    # #1693: a done (merged) spec revives too when its escalated run merged: it goes on at its phase (deploy), not at red-tests
+    if st is None and (revived := revive_escalated(repo, sp.id, merged_only=sp.status == "done")):
         st = revived                           # #408: its state was archived by `ship finish`; resume it, PR and merge kept
         say(f"resuming the escalated run of {sp.id} (phase {st['phase']}) from its archived state")
     if st and st["spec"] == sp.id:
@@ -572,7 +575,7 @@ def _file_platform_failure(repo: Path, st: dict, reason: str, command: str | Non
 
 def escalate(repo: Path, reason: str, cause: str | None = None, *, command: str | None = None, evidence: str = "",
              report: list[str] | None = None, stage: str | None = None, summary: str | None = None,
-             questions: list[str] | None = None) -> dict:
+             questions: list[str] | None = None, keys: list[str] | None = None) -> dict:
     st = require_state(repo)
     report = report if report is not None else []
     if (prev := st.get("resumed_from")) and reason.strip() == str(prev.get("reason") or "").strip() and \
@@ -597,6 +600,8 @@ def escalate(repo: Path, reason: str, cause: str | None = None, *, command: str 
     if questions:
         st["questions"] = [{"text": q["text"], "suggested": (q["options"] or [None])[0], "options": q["options"]}
                            for q in map(specmod._question, questions)]
+        for q, key in zip(st["questions"], keys or []):     # spec 269: a keyed question is answered by `dispatch answer --question C<n>`
+            q["key"] = key
     else:
         st.pop("questions", None)
     if cause == "platform":
@@ -613,7 +618,7 @@ def escalate(repo: Path, reason: str, cause: str | None = None, *, command: str 
     return st
 
 
-def revive_escalated(repo: Path, spec_id: str) -> dict | None:
+def revive_escalated(repo: Path, spec_id: str, merged_only: bool = False) -> dict | None:
     """The newest archived state of `spec_id` when that run ended escalated (not done): `ship finish` archives an escalated
     run too, and a new start without it would begin again at `pr`, without the PR or merge commit it already has (#408).
     Moves the archive (and its units file) back in place."""
@@ -628,6 +633,8 @@ def revive_escalated(repo: Path, spec_id: str) -> dict | None:
         return None
     if st.get("spec") != spec_id or not st.get("escalated") or st.get("phase") == "done":
         return None
+    if merged_only and (not (st.get("merge_sha") and st.get("pr")) or _empty_commit(repo, str(st["merge_sha"]))):
+        return None                            # #1693: only a real merge; an empty duplicate (#452) is left to merged_run
     stamp = newest.stem.rsplit("-", 1)[-1]
     newest.rename(f)
     uf = units._path(repo)
@@ -795,6 +802,11 @@ class BodyRefused(PlatformError):
     exit_code = 2     # read by `cplat.main`, which prints `ERROR:` and `  fix:`
 
 
+class DocsRefused(PlatformError):
+    """Exit 2: an in-scope PR names no reader page and no `Docs: none, <reason>` line (spec 289); nothing was pushed."""
+    exit_code = 2
+
+
 def _fill_closes(repo: Path, st: dict, body: str) -> str:
     """Spec 175: `{{CLOSES}}` -> the `Closes #N` lines `cplat pr open --spec` writes; refused when it stays."""
     if "{{CLOSES}}" not in body:
@@ -816,7 +828,7 @@ def _fill_closes(repo: Path, st: dict, body: str) -> str:
     return body
 
 
-def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False) -> dict:
+def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False, docs_none: str | None = None) -> dict:
     st = require_state(repo)
     branch = st["branch"]
     cur = run(["git", "symbolic-ref", "--short", "HEAD"], cwd=repo).stdout.strip()
@@ -833,36 +845,54 @@ def open_pr(repo: Path, title: str, body_file: Path, no_spec: bool = False) -> d
     if filled != body:
         body_file.write_text(filled)
         body = filled
-    existing = json.loads(gh(["pr", "list", "--head", branch, "--state", "open", "--json", "number,url,title,labels,isDraft"], cwd=repo) or "[]")
+    original_body = body
+    existing =json.loads(gh(["pr", "list", "--head", branch, "--state", "open", "--json", "number,url,title,labels,isDraft"], cwd=repo) or "[]")
     open_pr_ = existing[0] if existing else None
     labels = [lb["name"] for lb in (open_pr_ or {}).get("labels", [])]
     if _is_platform(repo, st):
+        if docs_none is not None:
+            try:
+                body = pr_rules.with_docs_line(body, docs_none)
+            except ValueError:
+                raise DocsRefused("--docs-none needs a reason",
+                                  hint='write why no reader page changes: --docs-none "<reason>"') from None
+            if body != original_body:
+                body_file.write_text(body)
         if no_spec and pr_rules.NO_SPEC not in labels:
             labels.append(pr_rules.NO_SPEC)
         base = "origin/main" if run(["git", "rev-parse", "--verify", "--quiet", "origin/main"], cwd=repo, check=False).returncode == 0 else "main"
         err = pr_rules.spec_error(body, labels, pr_rules.changed_files(repo, base))
         if err:
             raise PlatformError(err)
-    elif no_spec:
-        say("note: --no-spec ignored, only the platform repo has the spec rule")
-        no_spec = False
+        derr = pr_rules.docs_error(title, body, pr_rules.changed_files(repo, base), pr_rules.added_files(repo, base),
+                                   pr_rules.reader_paths(repo))
+        if derr:
+            raise DocsRefused(derr, hint=pr_open.DOCS_HINT)
+    else:
+        if no_spec:
+            say("note: --no-spec ignored, only the platform repo has the spec rule")
+            no_spec = False
+        if docs_none is not None:
+            say("note: --docs-none ignored, only the platform repo has the docs rule")
     import spec_approved
     changed = spec_approved.findings(repo, specmod.judged_specs(repo))     # #1512: never land changed approved criteria
     if changed:
-        raise PlatformError("the branch changed approved criteria without a new approval:\n  " + "\n  ".join(changed),
-                            hint="undo those edits as each line says; a criterion change needs `/component:spec --amend` "
-                                 "and the user's approval")
+        how = ("undo those edits as each line says; a criterion change that follows another spec is recorded with "
+               "cplat spec corrections add <spec> --follows <spec|PR> --reason '<why>'; a change of this spec's "
+               "own criteria needs /component:spec --amend and the user's approval")
+        raise PlatformError("the branch changed approved criteria without a new approval:\n  " + "\n  ".join(changed)
+                            + "\n" + how, hint=how)           # AC-269.6: the message carries it too, tests read the message
     missing = [t["id"] for t in gitops_tasks(repo, st) if not st.get("gitops", {}).get(t["id"], {}).get("pr")]
     if missing:
         raise PlatformError(f"gitops task(s) without a PR: {', '.join(missing)}",
-                            hint="cplat component ship gitops prepare <task>, change and commit there, then cplat component ship gitops pr <task> ...")
+                            hint="cplat component ship gitops prepare <task>, change files there, then cplat component ship gitops pr <task> ... (or gitops use <task> <pr-url>)")
     if not open_pr_ and nothing_to_merge(repo):
         raise PlatformError(f"{branch} changes nothing on origin/main: a pull request would merge an empty commit (#452)",
                             hint=f"the spec's code is already on main; resume at deploy: cplat component ship start {st['spec']}")
-    original_body = body
     body = _summary(repo, st, title, body, body_file)
     body = _built_block(repo, st, body, body_file)
     body = _deferred_block(repo, st, body, body_file)
+    body = _corrections_block(repo, st, body, body_file)
     body = _codescan_block(st, body, body_file)
     run_ci(repo, {"PR_TITLE": title, "PR_BODY": body, "PR_LABELS": ",".join(labels)})
     run(["git", "push", "-q", "-u", "origin", branch], cwd=repo)
@@ -929,6 +959,21 @@ def _deferred_block(repo: Path, st: dict, body: str, body_file: Path) -> str:
             return new
     except Exception as e:  # noqa: BLE001
         say(f"note: the 'Deferred test approvals' block was not written: {e}")
+    return body
+
+
+def _corrections_block(repo: Path, st: dict, body: str, body_file: Path) -> str:
+    """Spec 269: the PR lists the spec changes awaiting approval and the paths renamed on main; a failure is a note."""
+    try:
+        import corrections_pr
+        section = corrections_pr.section(repo, st["spec"])
+        if section:
+            new = corrections_pr.apply(body, section)
+            if new != body:
+                body_file.write_text(new)
+            return new
+    except Exception as e:  # noqa: BLE001
+        say(f"note: the 'Spec changes awaiting approval' block was not written: {e}")
     return body
 
 
@@ -1036,8 +1081,15 @@ def failure_logs(repo: Path, failed: list[dict], limit: int = 60) -> list[str]:
         log = gh(["run", "view", r[1], "-R", r[0], "--log-failed"], cwd=repo, check=False)
         tail = [ln for ln in log.splitlines() if ln.strip()][-limit:]
         if tail:
-            out += [f"--- {c['name']} (run {r[1]}) ---", *tail]
+            out += [f"--- {c['name']} (run {r[1]}) ---",
+                    *untrusted.fence("\n".join(tail), kind="CI log excerpt").splitlines()]
     return out
+
+
+def unexpanded(name: str) -> bool:
+    """#1787: a matrix job skipped or cancelled before its matrix expanded is listed under its raw name (`${{ matrix.x }}`);
+    no run of the head is behind it, so it never holds a wait."""
+    return "${{" in name
 
 
 class CheckWatch:
@@ -1083,7 +1135,7 @@ class CheckWatch:
             seen = {c["name"] for c in checks(self.repo, self.pr) if c.get("bucket") in ("pass", "skipping")}
         except GhError:
             seen = set()
-        self.expected = {n: True for n in required} | {n: False for n in seen - required}
+        self.expected = {n: True for n in required if not unexpanded(n)} | {n: False for n in seen - required if not unexpanded(n)}
         self.expected_workflow = {}
         try:
             for c in checks(self.repo, self.pr):
@@ -1128,7 +1180,7 @@ class CheckWatch:
             contexts += [c["context"] for c in data.get("checks") or [] if isinstance(c, dict) and c.get("context")]
         except (ValueError, TypeError, AttributeError, GhError):
             contexts = []
-        self.expected = {n: True for n in contexts}
+        self.expected = {n: True for n in contexts if not unexpanded(n)}
         self.concluded_since = None
 
     def _unmet(self, cs: list[dict]) -> list[str]:
@@ -1286,6 +1338,7 @@ class CheckWatch:
         if head:
             cs = [c for c, sha in zip(cs, shas) if sha in (None, head)]
         self.all_head_runs = self.head_runs = self._list_head_runs()
+        cs = [c for c in cs if not (unexpanded(c.get("name", "")) and c.get("bucket") in ("pending", "cancel"))]   # #1787
         if self.skip:
             names = self.skip[1]
             cs = [c for c in cs if c.get("workflow") not in names]
@@ -1794,7 +1847,7 @@ def red_summary(repo: Path, pr: str, cs: list[dict], failed: list[dict]) -> tupl
     for c in summary.checks:
         if c.log and not c.log.startswith("none"):
             failsum.write_sidecar(Path(c.log), failsum.Summary(title, [c]))
-    return [*summary.render().splitlines(), *rerun_lines(failed)], summary
+    return [*summary.render(fence_kind="CI log excerpt").splitlines(), *rerun_lines(failed)], summary
 
 
 def rerun_lines(failed: list[dict]) -> list[str]:
@@ -1839,6 +1892,11 @@ def land(repo: Path, timeout: float, interval: float, queue_timeout: float = QUE
         why = land_trace.reason(found)
         escalate(repo, why, "decision", questions=[land_trace.question(found)])
         return False, [f"NOT MERGED: {why}", f"escalated (cause decision): {land_trace.question(found)}"]
+    if st.get("spec") and st.get("branch") and st.get("merge", True) and \
+            run(["git", "symbolic-ref", "--short", "-q", "HEAD"], cwd=repo, check=False).stdout.strip() == st["branch"]:
+        import land_bookkeeping                 # #1656: never merge a spec at `building`; push_ahead carries the commit to the PR
+        for line in land_bookkeeping.finish(repo, str(st["spec"]), run):
+            say(line)
     import dispatch_policy                  # spec 167: every merge into main holds the repo merge lock
     slug, who = merge_lock.slug_of(repo, pr), merge_lock.who_of(pr)
     whole = bool(st.get("merge", True)) and "e2e" in dispatch_policy.serialize(repo)   # with e2e: the whole land phase
@@ -1846,6 +1904,12 @@ def land(repo: Path, timeout: float, interval: float, queue_timeout: float = QUE
         import land_merge
         with land_merge.lock(repo, pr, slug, who, timeout, min(interval, 5)) if whole else contextlib.nullcontext() as hold:
             return _land(repo, st, pr, timeout, interval, queue_timeout, (slug, who, whole), hold)
+    except land_merge.SpecDiffers as e:     # AC-266.8: both sides changed the approved text: a person's decision, never a re-plan
+        number = e.spec.split("-", 1)[0]
+        escalate(repo, str(e), "decision", questions=[
+            f"Which text holds for {e.spec}: main's or this branch's? Differing: {', '.join(e.criteria or e.what)} "
+            f"(suggested: main's, then re-plan with /component:plan {number})"])
+        raise LandStopped(str(e)) from e
     except land_merge.Unresolvable as e:    # spec 266: a conflict that names paths goes back to the build (before Conflict: its base)
         if not e.paths:
             raise PlatformError(str(e), hint=CONFLICT_HINT) from e
@@ -1861,6 +1925,14 @@ def land(repo: Path, timeout: float, interval: float, queue_timeout: float = QUE
 
 class BackToBuild(Exception):
     """`ship land` sent the PR back to the build (spec 266): the lines to print, exit code 3."""
+
+    def __init__(self, lines: list[str]):
+        super().__init__("\n".join(lines))
+        self.lines = lines
+
+
+class AwaitingPerson(Exception):
+    """`ship land` found spec corrections nobody approved yet (spec 269): the lines to print, exit code 5."""
 
     def __init__(self, lines: list[str]):
         super().__init__("\n".join(lines))
@@ -1938,8 +2010,8 @@ def _land(repo: Path, st: dict, pr: str, timeout: float, interval: float, queue_
     rounds = land_merge.Rounds()                 # one budget of regeneration rounds for the whole land
     carried: list[str] = []                      # spec 241: what the handler said in passes that waited again
     while True:
-        status, cs, failed, regenerated = land_merge.wait_green(repo, pr, watch, timeout, interval, rounds, run,
-                                                                      mode=land_merge.CATCH_UP)
+        mode = land_merge.for_spec(repo, st.get("spec"))      # spec 266: the land settles its own spec.md and plan.md
+        status, cs, failed, regenerated = land_merge.wait_green(repo, pr, watch, timeout, interval, rounds, run, mode=mode)
         try:  # agent metrics (spec 089): never changes the result
             import runs_agents
             runs_agents.red_ci(st.get("run_id"), repo, [c["name"] for c in failed] if status == "red" else [])
@@ -1977,6 +2049,7 @@ def _land(repo: Path, st: dict, pr: str, timeout: float, interval: float, queue_
                 lines.append(why)
             return False, lines
         lines = [*regenerated, f"GREEN: all {len(cs)} check(s) passed on {pr}"]
+        _await_corrections(repo, st, lines)
         if not st.get("merge", True):
             st["phase"] = "done"
             st["deploy_lines"] = []
@@ -1988,14 +2061,33 @@ def _land(repo: Path, st: dict, pr: str, timeout: float, interval: float, queue_
             try:
                 result = _merge_locked(repo, st, pr, watch, lines, timeout, interval, queue_timeout, rounds, hold)
             finally:
-                land_merge.record_land(repo, pr, watch, hold, land_merge.CATCH_UP)
+                land_merge.record_land(repo, pr, watch, hold, mode)
         if not isinstance(result, Again):
             return result[0], [*carried, *result[1]]
         carried += result[1]
         watch = CheckWatch(repo, pr, queue_timeout, st.get("run_id"))
 
 
-SETTLE = 300                 # seconds the dismissed code-scanning check gets to turn green before a new analysis is started
+def _await_corrections(repo: Path, st: dict, lines: list[str]) -> None:
+    """Spec 269 (AC-269.7): a pending spec correction is approved once by the person before anything merges, whatever
+    `gates.approve_specs` says. Unattended, the stop is escalated with one keyed question per item; attended, the items
+    and the answer commands are listed. `AwaitingPerson` carries the lines, exit 5."""
+    import corrections
+    import corrections_pr
+    items = corrections_pr.waiting(repo, st["spec"])
+    if not items:
+        return
+    attended = corrections.person_present()
+    out = [*lines, *corrections_pr.lines(st["spec"], items, attended)]
+    if not attended:
+        st["corrections"] = items
+        save_state(repo, st)
+        texts, keys = corrections_pr.questions(items)
+        escalate(repo, out[len(lines)], "decision", questions=texts, keys=keys)
+    raise AwaitingPerson(out)
+
+
+SETTLE = 300              # seconds the dismissed code-scanning check gets to turn green before a new analysis is started
 
 
 class Again(tuple):
@@ -2034,7 +2126,7 @@ def _merge_locked(repo: Path, st: dict, pr: str, watch: CheckWatch, lines: list[
 
     try:
         settled = land_merge.settle(repo, pr, watch, timeout, interval, rounds, run, before_merge=before_merge,
-                                   mode=land_merge.CATCH_UP, hold=hold)
+                                   mode=land_merge.for_spec(repo, st.get("spec")), hold=hold)
     except land_merge.Unresolvable:      # spec 266: `land()` decides between back to build and the human stop
         raise
     except land_merge.MergeRefused:
@@ -2116,13 +2208,59 @@ def _gitops_task(repo: Path, st: dict, task_id: str) -> dict:
 
 
 def gitops_checkout(repo: Path, slug: str) -> Path:
-    return state_path(repo).parent / "cplat-gitops" / slug.replace("/", "__")
+    """Outside the clone's git dir (spec 279): Claude Code protects writes below `.git`, so a session could not edit there."""
+    import gitops_cover
+    return gitops_cover.gitops_root(repo) / slug.replace("/", "__")
 
 
-def gitops_prepare(repo: Path, task_id: str) -> Path:
-    """A checkout of the task's gitops repo on `spec/<spec>-<task>`, kept next to the run's state."""
+def _covered_line(task_id: str, info: dict) -> str:
+    return f"gitops task {task_id} is covered by {info['pr']} ({'merged' if info.get('merged') else 'open'}); nothing to commit"
+
+
+def gitops_use(repo: Path, task_id: str, url: str, by: str | None = None) -> dict:
+    """Record the PR `url` as the PR of gitops task `task_id` when it covers the task (spec 279)."""
+    import gitops_cover
     st = require_state(repo)
     t = _gitops_task(repo, st, task_id)
+    old = (st.get("gitops") or {}).get(task_id) or {}
+    if old.get("pr") and not old.get("recorded"):
+        raise PlatformError(f"gitops task {task_id} already has its own PR {old['pr']}")
+    pr = gitops_cover.facts(url, repo)
+    why = gitops_cover.reasons(t, pr)
+    if why:
+        raise PlatformError(f"{url} does not cover gitops task {task_id}: {'; '.join(why)}")
+    entry = gitops_cover.record(st, t, pr, by or gitops_cover.opened_by(st, url))
+    save_state(repo, st)
+    return entry
+
+
+def _use_line(task_id: str, info: dict) -> str:
+    tail = "; it lands with the system ship (spec 144)" if info.get("with_system") else ""
+    return f"gitops task {task_id} uses {info['pr']} ({'merged' if info.get('merged') else 'open'}){tail}"
+
+
+def gitops_prepare(repo: Path, task_id: str) -> Path | None:
+    """The checkout of the task's gitops repo on `spec/<spec>-<task>`; None when a PR covers the task (spec 279)."""
+    return _prepare(repo, task_id)[1]
+
+
+def _prepare(repo: Path, task_id: str) -> tuple[list[str], Path | None]:
+    """The lines `gitops prepare` prints and the checkout (None when a recorded or passed-on PR covers the task)."""
+    import gitops_cover
+    st = require_state(repo)
+    t = _gitops_task(repo, st, task_id)
+    info = (st.get("gitops") or {}).get(task_id) or {}
+    if info.get("recorded") and info.get("pr"):
+        return [_covered_line(task_id, info)], None
+    notes: list[str] = []
+    if st.get("product") and not info.get("pr"):
+        for url, by in gitops_cover.passed_on(repo, st):
+            why = gitops_cover.reasons(t, gitops_cover.facts(url, repo))
+            if why:
+                notes.append(f"note: {url} does not cover gitops task {task_id}: {'; '.join(why)}; the task gets its own branch")
+                continue
+            entry = gitops_use(repo, task_id, url, by)
+            return notes + [_covered_line(task_id, entry)], None
     d, branch = gitops_checkout(repo, t["repo"]), f"spec/{st['spec']}-{task_id}"
     if not (d / ".git").exists():
         d.parent.mkdir(parents=True, exist_ok=True)
@@ -2131,11 +2269,16 @@ def gitops_prepare(repo: Path, task_id: str) -> Path:
         run(["git", "fetch", "-q", "origin"], cwd=d)
     if run(["git", "rev-parse", "--verify", "-q", branch], cwd=d, check=False).returncode == 0:
         run(["git", "switch", "-q", branch], cwd=d)
+    elif run(["git", "rev-parse", "--verify", "-q", f"origin/{branch}"], cwd=d, check=False).returncode == 0:
+        run(["git", "switch", "-q", "-c", branch, f"origin/{branch}"], cwd=d)      # pushed by a run before spec 279
     else:
         run(["git", "switch", "-q", "-c", branch, "origin/main"], cwd=d)
+    st = require_state(repo)
     st.setdefault("gitops", {}).setdefault(task_id, {}).update({"repo": t["repo"], "order": t["order"], "branch": branch})
     save_state(repo, st)
-    return d
+    return notes + [f"gitops checkout for {task_id}: {d}",
+                    f"edit the task's files there; then cplat component ship gitops pr {task_id} --title <title> "
+                    "--body-file <file> validates, commits and opens the draft PR"], d
 
 
 SERVICE_REF = re.compile(r"^\s*service-ref\s*:", re.I | re.M)   # candidate lines of the spec 098 marker
@@ -2167,10 +2310,19 @@ def gitops_pr(repo: Path, task_id: str, title: str, body_file: Path) -> dict:
     t = _gitops_task(repo, st, task_id)
     info = st.get("gitops", {}).get(task_id)
     d = gitops_checkout(repo, t["repo"])
+    if info and info.get("recorded"):
+        raise PlatformError(f"gitops task {task_id} is covered by {info['pr']}: nothing to push")
     if not info or not (d / ".git").exists():
         raise PlatformError(f"gitops task {task_id} has no checkout", hint=f"cplat component ship gitops prepare {task_id}")
     if not body_file.is_file():
         raise PlatformError(f"{body_file} does not exist")
+    if run(["git", "status", "--porcelain"], cwd=d, check=False).stdout.strip():     # spec 279: cplat validates and commits
+        res = run(["devbox", "run", "validate"], cwd=d, check=False, timeout=900)
+        if res.returncode != 0:
+            tail = " / ".join(((res.stdout or "") + (res.stderr or "")).strip().splitlines()[-5:])
+            raise PlatformError(f"`devbox run validate` is red in {d}: {tail}")
+        run(["git", "add", "-A"], cwd=d)
+        run(["git", *core.git_identity(d), "commit", "-q", "-s", "-m", title], cwd=d)
     ahead = run(["git", "rev-list", "--count", "origin/main..HEAD"], cwd=d, check=False).stdout.strip()
     if ahead in {"", "0"}:
         raise PlatformError(f"{d} has no commit on {info['branch']}", hint="change the task's files there and commit first")
@@ -2197,19 +2349,32 @@ def merge_gitops(repo: Path, st: dict, order: str, timeout: float, interval: flo
                  queue_timeout: float) -> tuple[bool, list[str]]:
     """Merge the run's gitops PRs of one order, in plan order, each only after its checks passed."""
     lines: list[str] = []
+    merged_urls: dict[str, str] = {}         # recorded PR url → the task that merged it (spec 279, A9)
     for t in gitops_tasks(repo, st, order):
         info = st.get("gitops", {}).get(t["id"]) or {}
         pr = info.get("pr")
         if not pr:
             raise PlatformError(f"gitops task {t['id']} ({order}) has no PR; nothing was merged",
-                                hint=f"cplat component ship gitops prepare {t['id']}, commit, cplat component ship gitops pr {t['id']} ...")
+                                hint=f"cplat component ship gitops prepare {t['id']}, change files, cplat component ship gitops pr {t['id']} ... (or gitops use {t['id']} <pr-url>)")
+        if info.get("with_system"):          # spec 279: a joint run's dev PR lands with `cplat system ship land` (spec 144)
+            lines.append(f"gitops task {t['id']} ({order}): {pr} lands with the system ship (spec 144)")
+            continue
         if info.get("merged"):
+            continue
+        recorded = bool(info.get("recorded"))
+        if recorded and pr in merged_urls:   # spec 279: one PR over several tasks is merged once, at the first
+            info["merged"] = True
+            save_state(repo, st)
+            lines.append(f"gitops task {t['id']} ({order}): {pr} merged with {merged_urls[pr]}")
             continue
         view = json.loads(gh(["pr", "view", pr, "--json", "state,isDraft"], cwd=repo) or "{}")
         if view.get("state") == "CLOSED":
             raise PlatformError(f"gitops PR {pr} ({t['id']}) was closed without merging", hint="reopen it, or escalate")
         if view.get("state") != "MERGED":
             if view.get("isDraft"):
+                if recorded and info.get("opened_by") != "system-ship":
+                    return False, lines + [f"gitops PR {pr} ({t['id']}) is a draft: ask its author to mark it ready for review, "
+                                           "then run the ship again; nothing more was merged"]
                 gh(["pr", "ready", pr], cwd=repo, check=False)
             watch = CheckWatch(repo, pr, queue_timeout, st.get("run_id"))
             status, cs, failed = wait_checks(watch, timeout, interval)
@@ -2222,17 +2387,18 @@ def merge_gitops(repo: Path, st: dict, order: str, timeout: float, interval: flo
                 gitops_dir, me = Path(st["product"]["dir"]), service_name(repo)
                 try:
                     with appship_merge.slot(gitops_dir, me, appship_merge.plan_index(gitops_dir, me), timeout, interval):
-                        appship_merge.merge(gitops_dir, pr, me, cwd=repo)
+                        appship_merge.merge(gitops_dir, pr, me, cwd=repo, **({"delete_branch": False} if recorded else {}))
                 except appship_merge.Conflict as e:
                     escalate(repo, str(e), "decision")
                     return False, lines + [str(e)]
                 res = None
             else:
-                res = run(["gh", "pr", "merge", pr, "--squash", "--delete-branch"], cwd=repo, check=False)
+                res = run(["gh", "pr", "merge", pr, "--squash", *([] if recorded else ["--delete-branch"])], cwd=repo, check=False)
             if res is not None and res.returncode != 0:
                 detail = (res.stderr or res.stdout or "").strip().splitlines()[-1:] or ["unknown error"]
                 raise PlatformError(f"merging gitops PR {pr} failed: {detail[0]}", hint="escalate: a conflict is a human decision")
         info["merged"] = True
+        merged_urls.setdefault(pr, t["id"])
         save_state(repo, st)
         lines.append(f"merged gitops task {t['id']} ({order}): {pr}")
         import milestones
@@ -2306,7 +2472,7 @@ def _smoke_finish(repo: Path, st: dict, result: smoke.SmokeResult, lines: list[s
         row = result.row()
         _smoke_state(repo, st, result, row, None)
         save_state(repo, st)
-        reason = f"smoke red in dev: environment ({result.base_url})"
+        reason = f"smoke red in dev: environment ({result.base_url})" + (f"; {result.reason}" if result.reason else "")
         skipped = staging_deploy.skip(repo, st, "dev smoke red", [])
         save_state(repo, st)
         escalate(repo, reason, "environment", report=lines)
@@ -2606,7 +2772,7 @@ def run_logs(repo: Path, runs: list[tuple[str, str]], limit: int = 60) -> list[s
     for slug, rid in runs:
         log = gh(["run", "view", rid, "-R", slug, "--log-failed"], cwd=repo, check=False)
         tail = [ln for ln in log.splitlines() if ln.strip()][-limit:]
-        out += [f"--- run {rid} ({slug}) ---", *tail]
+        out += [f"--- run {rid} ({slug}) ---", *untrusted.fence("\n".join(tail), kind="CI log excerpt").splitlines()]
     return out
 
 
@@ -3049,7 +3215,11 @@ def main(argv: list[str]) -> int:
     p.add_argument("--title", required=True)
     p.add_argument("--body-file", required=True)
     p.add_argument("--no-spec", action="store_true", help="platform repo: add the label no-spec (a one-line fix or docs)")
+    p.add_argument("--docs-none", metavar="REASON", help="platform repo: state why no reader page changes (adds `Docs: none, REASON`)")
     g = sub.add_parser("gitops").add_subparsers(dest="gcmd", required=True)
+    p = g.add_parser("use")
+    p.add_argument("task")
+    p.add_argument("url")
     p = g.add_parser("prepare")
     p.add_argument("task")
     p = g.add_parser("pr")
@@ -3161,14 +3331,16 @@ def main(argv: list[str]) -> int:
         import waits
         try:
             with waits.running("cplat component ship pr", repo):    # #1347: its local CI runs for minutes; the Stop hook sees it
-                st = open_pr(repo, ns.title, core.stage_pr_body(repo, ns.body_file), ns.no_spec)
+                st = open_pr(repo, ns.title, core.stage_pr_body(repo, ns.body_file), ns.no_spec, ns.docs_none)
         except spec_land_join.Stopped as e:
             return _stopped(repo, e)
         print(f"PR: {st['pr']}\n{describe(st)}")
         return 0
+    if ns.cmd == "gitops" and ns.gcmd == "use":
+        print(_use_line(ns.task, gitops_use(repo, ns.task, ns.url)))
+        return 0
     if ns.cmd == "gitops" and ns.gcmd == "prepare":
-        print(f"gitops checkout for {ns.task}: {gitops_prepare(repo, ns.task)}\nchange the task's files there, commit, "
-              f"then `cplat component ship gitops pr {ns.task} --title <title> --body-file <file>`")
+        print("\n".join(_prepare(repo, ns.task)[0]))
         return 0
     if ns.cmd == "gitops":
         info = gitops_pr(repo, ns.task, ns.title, core.stage_pr_body(repo, ns.body_file))
@@ -3189,6 +3361,9 @@ def main(argv: list[str]) -> int:
         except LandStopped as e:
             print(f"STOPPED: {e.reason}")
             return 1
+        except AwaitingPerson as e:
+            print("\n".join(e.lines))
+            return 5
         print("\n".join(lines))
         return 0 if ok else 1
     if ns.cmd == "deploy":

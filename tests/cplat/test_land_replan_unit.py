@@ -56,10 +56,10 @@ def test_a_path_whose_newest_commit_names_no_task_is_a_blocker(world, capsys):
     conflict_in_unowned(world)
     head = git(world.repo, "rev-parse", "HEAD")
     rc, out, err = started(world, capsys, ("extra.txt",))
-    assert rc == 4, out + err
-    assert "no task of the plan changed extra.txt" in out
+    assert rc == 0, out + err
+    assert "UNASSIGNED extra.txt" in out
     assert git(world.repo, "rev-parse", "HEAD") == head
-    assert state(world)["phase"] == "land" and state(world)["cause"] == "decision"
+    assert state(world)["land_replan"]["unassigned"] == ["extra.txt"]
     clean_checkout(world)
 
 
@@ -68,8 +68,11 @@ def test_a_message_that_names_two_tasks_names_none(world, capsys):
     feature_commit(world, {"extra.txt": "base\n"}, "feat: extra, t1 and t2 together")
     world.other_commit({"extra.txt": "main\n"})
     feature_commit(world, {"extra.txt": "feature\n"}, "feat: extra, t1 and t2 together again")
+    head = git(world.repo, "rev-parse", "HEAD")
     rc, out, err = started(world, capsys, ("extra.txt",))
-    assert rc == 4, out + err
+    assert rc == 0, out + err
+    assert "UNASSIGNED extra.txt" in out
+    assert git(world.repo, "rev-parse", "HEAD") == head
 
 
 # ---------------- the `done` edit ----------------
@@ -153,3 +156,20 @@ def test_the_stop_and_the_reopening_are_decided_from_the_state():
     assert reopened["phase"] == "build" and reopened["land_replan"] == {"count": 0, "state": "pending", "pr": PR_URL,
                                                                         "paths": ["a.py"]}
     assert stopped["phase"] == "land"
+
+
+# ---------------- a path main renamed (#1651) ----------------
+
+def test_a_path_main_renamed_is_looked_up_under_its_old_name(world, capsys):
+    planned(world)
+    feature_commit(world, {"f.txt": FEATURE_F}, "chore: edit")           # no task id: only the plan's `files` can own it
+    git(world.other, "pull", "-q", "--ff-only", "origin", "main")
+    (world.other / "moved").mkdir()
+    git(world.other, "mv", "f.txt", "moved/f.txt")
+    (world.other / "moved/f.txt").write_text(MAIN_F)
+    git(world.other, "add", "-A")
+    git(world.other, "commit", "-qm", "main renames f.txt and edits it")
+    git(world.other, "push", "-q", "origin", "main")
+    rc, out, err = started(world, capsys, ("moved/f.txt",))
+    assert rc == 0, out + err
+    assert "REOPENED t1: moved/f.txt" in out

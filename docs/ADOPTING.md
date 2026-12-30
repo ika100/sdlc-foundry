@@ -97,6 +97,8 @@ If you also want skeleton updates (CI workflow, devbox recipes, Dockerfile, CLAU
 
 2. Commit that file, then run `/platform:update`. It works on a review branch, re-applies the template, and **overwrites skeleton files** (CI workflow, Dockerfile, k8s base except `deployment.yaml`, `CLAUDE.md`, `.claude/settings.json`, lint config). It never touches project-owned files: `README.md`, `src/`, `app/`, `cmd/`, `internal/`, `tests/`, `docs/`, and `pyproject.toml`, `pom.xml`, `go.mod` or `package.json`. The report says when the template's README changed and how to see it. `devbox.json` is **merged**: the template's recipes, packages and env vars win, and the ones only your repo has are kept. The report lists what was kept, and for every template recipe it replaced, your old line.
 
+   One exception: in a [system repo](GLOSSARY.md#system-repo), `cplat` rewrites the overview block of `README.md`, which stands between two HTML comment markers.
+
 3. Review the diff. Skeleton files stay platform-owned, so put additions where an update cannot reach them ([ADR-031](adr/031-repo-owned-companions-for-skeleton-files.md)):
 
    - extra gates in the `ci-extra` recipe (`devbox run ci` and the `ci-extra` CI check run it);
@@ -160,7 +162,7 @@ For a system's GitOps repo (Kustomize + Argo) that is not on the platform yet:
 ## What you get after adoption
 
 - Slash commands by noun:
-  - everywhere: `/component:spec`, `/component:plan`, `/component:build`, `/component:verify`, `/component:check`, `/component:fix`, `/component:release`, `/component:ship`, `/component:new`, `/component:explore`, `/api:list`, `/instance:promote`, `/instance:secret`, `/instance:verify`, `/issue:triage`, `/issue:report`, `/platform:doctor`, `/platform:update`, `/platform:fleet`, `/platform:next`, `/platform:ui`, `/platform:runs`, `/platform:retro`, `/platform:release`;
+  - everywhere: `/component:spec`, `/component:plan`, `/component:build`, `/component:verify`, `/component:check`, `/component:fix`, `/component:release`, `/component:ship`, `/component:new`, `/component:explore`, `/api:list`, `/instance:promote`, `/instance:secret`, `/instance:verify`, `/issue:triage`, `/issue:report`, `/platform:doctor`, `/platform:update`, `/platform:fleet`, `/platform:next`, `/platform:runs`, `/platform:retro`, `/platform:release`;
   - in system repos also `/system:new`, `/system:set`, `/system:status`, `/system:explore`, `/system:spec`, `/system:plan`, `/system:ship`, `/system:restore`, `/system:autonomy`, `/component:add`, `/component:set`, `/component:remove`, `/resource:add`, `/resource:remove`, `/resource:backup`, `/resource:restore`, `/resource:query`, `/resource:upgrade`;
   - in cluster repos `/cluster:new`, `/cluster:add`, `/cluster:remove`, `/cluster:promote`.
 - Shape-specific agents (`coder`, `tester`, `deployment`, `observability`, `release`) from the plugin that owns your shape (the web plugin also has `ux-designer`, the `svc` plugin `migrations`), plus the shape-agnostic `product-manager`, `architect`, `reviewer`, `planner`, `quality`, `security`.

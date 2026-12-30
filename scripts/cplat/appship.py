@@ -10,12 +10,12 @@ Run in the system repo (`--repo DIR`, default `.`). State: <git dir>/cplat-app-s
   cplat system ship phase <plan|publish|repos|complete|done>
   cplat system ship publish [--timeout S]                  spec and plan on main: PR merged on green checks (nothing to do when they are)
   cplat system ship next [--json]                          which repos start, run, wait, escalated; the action
-  cplat system ship repo start <id>                        mark running; prints the clone path (the entry: its worktree on compose/<spec>);
+  cplat system ship repo start <id> [--gitops-pr URL]...   mark running; prints the clone path (the entry: its worktree on compose/<spec>);
                                                            a component repo gets its spec from the plan and its own headless
                                                            `/component:ship` session (spec 155)
   cplat system ship repo result <id>                       read the clone's finished ship, evaluate the gate (exit 1: escalated)
   cplat system ship repo escalate <id> <reason> --cause C  a repo that escalated before its ship existed (open questions)
-  cplat system ship repo resume <id> --answer TEXT         spec 186: the escalated repo's ship again in its own session, with your answer
+  cplat system ship repo resume <id> --answer TEXT [--gitops-pr URL]...  spec 186: the escalated repo's ship again in its own session, with your answer
   cplat system ship repo hold <id>                         spec 186: keep the escalated repo for the user; the run escalates once nothing runs
   cplat system ship entry apply <id>                    the plan's gitops operations in the entry worktree, a commit each, validate
   cplat system ship entry pr <id> --title T [--body-file F]  push the entry's branch and open (or reuse) its PR
@@ -178,6 +178,7 @@ def entry_apply(repo: Path, repo_id: str) -> list[str]:
     entry = next((r for r in state.plan_repos(repo, st["spec"]) if r["id"] == repo_id), {})
     cplat = [sys.executable, str(Path(__file__).with_name("cplat.py"))]
     lines: list[str] = []
+    operators: list[str] = []
     for op in entry.get("gitops") or []:
         args = entry_ops(op)
         if args is None:
@@ -185,6 +186,7 @@ def entry_apply(repo: Path, repo_id: str) -> list[str]:
         res = run([*cplat, *args, "--repo-dir", str(wt)], cwd=wt, check=False)
         if res.returncode != 0:
             raise PlatformError(f"`cplat {' '.join(args)}` failed: {(res.stderr or res.stdout).strip().splitlines()[-1:]}")
+        operators += [ln for ln in (res.stdout or "").splitlines() if ln.startswith("operator ") and ln not in operators]
         git(wt, "add", "-A")
         if run(["git", "diff", "--cached", "--quiet"], cwd=wt, check=False).returncode == 0:
             lines.append(f"unchanged: cplat {' '.join(args)}")
@@ -195,7 +197,15 @@ def entry_apply(repo: Path, repo_id: str) -> list[str]:
     if res.returncode != 0:
         tail = (res.stdout + res.stderr).strip().splitlines()[-5:]
         raise PlatformError("`devbox run validate` is red in the entry worktree: " + " / ".join(tail))
-    return lines + ["validate: green", f"next: cplat system ship entry pr {repo_id} --title 'feat(compose): {st['spec']} — <summary>'"]
+    return [*lines, *operators, *cluster_steps(operators), "validate: green",
+            f"next: cplat system ship entry pr {repo_id} --title 'feat(compose): {st['spec']} — <summary>'"]
+
+
+def cluster_steps(operators: list[str]) -> list[str]:
+    """What the pull requests named in the lines about missing operators ask for before the ship lands dev (#1744)."""
+    prs = sorted({(m[1], m[2]) for ln in operators for m in re.finditer(r"https://github\.com/([^/\s]+/[^/\s]+)/pull/(\d+)", ln)})
+    return [f"before the ship lands dev: `cplat pr wait {n} -R {slug} --merge`, then `cplat cluster wait` in {slug}; open no second PR for it"
+            for slug, n in prs]
 
 
 def entry_body(repo: Path, st: dict, repo_id: str, wt: Path) -> str:
@@ -243,6 +253,10 @@ def entry_land(repo: Path, repo_id: str, timeout: float) -> tuple[bool, list[str
         raise PlatformError(f"{repo_id} has no PR", hint=f"cplat system ship entry pr {repo_id} --title T --body-file F")
     if st.get("joint"):
         return _entry_green(repo, st, repo_id, pr, timeout)
+    stop = operator_gate(repo, Path(cur.get("clone") or ""))
+    if stop:
+        appship_sched.escalate_repo(repo, repo_id, stop, "environment")
+        return False, [stop]
     ok, lines = appship_merge.land(repo, pr, repo_id, timeout, INTERVAL)
     if not ok:
         appship_sched.escalate_repo(repo, repo_id, red_reason("gitops entry PR", pr, lines), "code")
@@ -250,11 +264,10 @@ def entry_land(repo: Path, repo_id: str, timeout: float) -> tuple[bool, list[str
     wt = Path(cur.get("clone") or "")
     if wt.is_dir():
         run(["git", "worktree", "remove", "--force", str(wt)], cwd=repo, check=False)
-    more, steps = install_operators(repo, st.get("context"))
-    lines += more
+    _land_main(repo)
 
     def change(s: dict) -> None:
-        s["repos"][repo_id].update(state="passed", gate="entry", fix_rounds=0, human_steps=steps)
+        s["repos"][repo_id].update(state="passed", gate="entry", fix_rounds=0)
     state.update(repo, change)
     return True, lines
 
@@ -278,30 +291,34 @@ def _entry_green(repo: Path, st: dict, repo_id: str, pr: str, timeout: float) ->
                   "(`cplat system ship land`, spec 144)"]
 
 
-LOCAL_CONTEXT = re.compile(r"k3d-[a-z0-9-]+-local")   # the cluster `devbox run cluster-up` makes
-
-
-def install_operators(repo: Path, context: str | None) -> tuple[list[str], list[str]]:
-    """Spec 142 (AC-142.2): after the gitops entry merged a change under operators/, apply the operators. A cluster that
-    already runs the Argo CD application platform-operators gets them from git (#522). Otherwise, on the local cluster of
-    `devbox run cluster-up` the run applies operators/root.yaml itself (`devbox run bootstrap`); on any other cluster it
-    is a human step. Returns (lines, human steps). `main` is pulled first, so bootstrap never applies a stale checkout."""
-    _land_main(repo)
-    changed = git(repo, "diff", "--name-only", "HEAD~1", "HEAD", check=False).splitlines()
-    if not any(f.startswith("operators/") for f in changed) or not (repo / "operators" / "root.yaml").is_file():
-        return [], []
-    cmd = f"KUBE_CONTEXT={context or '<context>'} devbox run bootstrap"
-    if context and run(["kubectl", "--context", context, "-n", "argocd", "get", "application", "platform-operators",
-                        "-o", "name"], check=False, timeout=60).returncode == 0:
-        # #522: operators/root.yaml is applied, so Argo CD syncs the new files under operators/apps from git
-        return [f"operators changed: the Argo CD application platform-operators on {context} syncs them from git"], []
-    if not (context and LOCAL_CONTEXT.fullmatch(context)):
-        return [f"operators changed: apply them once on the cluster: {cmd}"], [f"apply the new operators: {cmd} (in {repo.name})"]
-    res = run(["devbox", "run", "bootstrap"], cwd=repo, check=False, env={"KUBE_CONTEXT": context}, timeout=1800)
-    if res.returncode == 0:
-        return [f"operators changed: applied them on the local cluster {context} ({cmd})"], []
-    tail = (res.stderr or res.stdout or "").strip().splitlines()[-1:] or ["no output"]
-    return [f"operators changed, but applying them on {context} failed: {tail[0]}"], [f"apply the new operators: {cmd} (in {repo.name})"]
+def operator_gate(repo: Path, tree: Path | None = None) -> str | None:
+    """Spec 247 (AC-247.4, replaces AC-142.2): /system:ship applies no operator. Before the gitops PR is merged, compare what the system
+    needs in dev with what the cluster repo that lists it provides. Returns the line the run stops with, or None when nothing is missing
+    or nothing can be known (no GitHub, no cluster repo lists the system). `tree` is the checkout that holds the PR's render."""
+    import clusterops
+    tree = tree if tree is not None and tree.is_dir() else repo
+    gaps: dict[str, list[str]] = {}
+    try:
+        slug = clusterops.repo_slug(repo)
+        clusters = clusterops.listing(slug.split("/", 1)[0], slug) if core.has_gh() else []
+        if not clusters:
+            return None
+        have: set[str] = set()
+        for c in clusters:
+            with clusterops.Target(c).work() as cdir:
+                have |= clusterops.provided(cdir, slug).get("dev", set())
+        for system in clusterops.systems_of(tree):
+            gap = clusterops.needs(tree, system, "metrics-server" in have).get("dev", set()) - have
+            if gap:
+                gaps[system] = sorted(gap)
+    except PlatformError:
+        return None
+    if not gaps:
+        return None
+    ops = sorted({o for g in gaps.values() for o in g})
+    pr = next((u for name in gaps if (u := clusterops.Target(clusters[0]).open_url(clusterops.operator_branch(name)))), None)
+    return (f"stopped before deploying: {clusters[0]} does not provide {', '.join(ops)} for dev; "
+            + (f"merge {pr}" if pr else "run the system command again to open the cluster PR"))
 
 
 # ---------------- complete ----------------
@@ -404,6 +421,7 @@ def main(argv: list[str]) -> int:
     r = sub.add_parser("repo").add_subparsers(dest="rcmd", required=True)
     p = r.add_parser("start")
     p.add_argument("id")
+    p.add_argument("--gitops-pr", action="append", default=[], help="a system repo PR that holds this repo's gitops change (spec 279)")
     p = r.add_parser("result")
     p.add_argument("id")
     p = r.add_parser("escalate")
@@ -414,6 +432,7 @@ def main(argv: list[str]) -> int:
     p = r.add_parser("resume")
     p.add_argument("id")
     p.add_argument("--answer", required=True)
+    p.add_argument("--gitops-pr", action="append", default=[], help="a system repo PR that holds this repo's gitops change (spec 279)")
     p = r.add_parser("hold")
     p.add_argument("id")
     e = sub.add_parser("entry").add_subparsers(dest="ecmd", required=True)
@@ -498,7 +517,11 @@ def main(argv: list[str]) -> int:
         return 0
     if ns.cmd == "repo":
         if ns.rcmd == "start":
-            print(appship_sched.start_repo(repo, ns.id))
+            before = set((state.require_state(repo)["repos"].get(ns.id) or {}).get("gitops_prs") or [])
+            print(appship_sched.start_repo(repo, ns.id, ns.gitops_pr))
+            for url in dict.fromkeys(ns.gitops_pr):
+                if url not in before:
+                    print(f"{ns.id}: gitops PR passed on: {url}")
             proc = state.require_state(repo)["repos"].get(ns.id, {}).get("proc")
             if proc:                                  # spec 155: the repo ships in its own session
                 print(f"{ns.id}: ship session started (pid {proc['pid']}, log {proc['log']}); next: cplat system ship next --wait")
@@ -511,7 +534,11 @@ def main(argv: list[str]) -> int:
             print(appship_sched.hold_repo(repo, ns.id))
             return 0
         if ns.rcmd == "resume":
-            proc = appship_sched.resume_repo(repo, ns.id, ns.answer)
+            before = set((state.require_state(repo)["repos"].get(ns.id) or {}).get("gitops_prs") or [])
+            proc = appship_sched.resume_repo(repo, ns.id, ns.answer, ns.gitops_pr)
+            for url in dict.fromkeys(ns.gitops_pr):
+                if url not in before:
+                    print(f"{ns.id}: gitops PR passed on: {url}")
             import appship_driver
             drv = state.require_state(repo).get("driver")
             if drv and os.environ.get(appship_driver.SWITCH) != "0" and not appship_driver.alive(drv.get("pid")):

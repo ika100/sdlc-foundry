@@ -6,7 +6,8 @@
 `budget` (spec 102) is a map of per-ship limits `{minutes, invocations, reruns, cost}`, each a number or `off`; project over user.
 
 `coordinator_model` is a model name (every workflow) or a map `{default: ..., <workflow>: ...}`. Precedence: the
-`--model` flag, project (workflow, then general), user (workflow, then general), then `sonnet`.
+`--model` flag, project (workflow, then general), user (workflow, then general), then `sonnet`. A model name is `sonnet`, `opus`,
+`haiku` or a full model ID `claude-<…>` (spec 281), passed unchanged to `claude --model`.
 
 `shape` (spec 123, ADR-056) is read by `declared_shape` only: the platform repo declares `shape: platform` in the committed
 project file; the personal file may not have the key.
@@ -32,6 +33,7 @@ from pathlib import Path
 import yaml
 
 import core
+import model_ids
 from core import PlatformError
 
 MODELS = ("sonnet", "opus", "haiku")
@@ -54,8 +56,9 @@ def workflow_of(prompt: str) -> str | None:
 
 
 def _check(value: object, where: str) -> str:
-    if value not in MODELS:
-        raise PlatformError(f"unknown coordinator model '{value}' in {where}: use sonnet, opus or haiku")
+    if not (value in MODELS or (isinstance(value, str) and model_ids.is_full_id(value))):
+        raise PlatformError(f"unknown coordinator model '{value}' in {where}: use sonnet, opus or haiku, "
+                            "or a full model ID claude-<…> (for example claude-sonnet-4-5)")
     return value  # type: ignore[return-value]
 
 
@@ -138,6 +141,20 @@ def kube_contexts(repo: Path) -> dict[str, str]:
     return {c: ctx for c, (ctx, _) in kube_contexts_with_source(repo).items()}
 
 
+def record_kube_context(cluster: str, ctx: str) -> None:
+    """Remember `kube_contexts.<cluster>: <ctx>` in the user file (spec 247, A10): a takeover proved that context reaches the cluster.
+    The other keys stay; the file is created when missing."""
+    path = user_file()
+    data = _yaml(path) if path.is_file() else None
+    data = data if isinstance(data, dict) else {}
+    contexts = data.get("kube_contexts")
+    contexts = dict(contexts) if isinstance(contexts, dict) else {}
+    contexts[cluster] = ctx
+    data["kube_contexts"] = contexts
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+
+
 BUDGET_KEYS = ("minutes", "invocations", "reruns", "cost")
 
 
@@ -217,6 +234,20 @@ def failure_summary(repo: Path) -> tuple[bool, str]:
     if word is True or word in ("on", "true"):
         return True, ""
     raise PlatformError(f"{path}: failure_summary must be on or off, got '{value}'")
+
+
+def docs_opt_out(repo: Path) -> bool:
+    """`docs: none` (spec 261) in the committed project file turns the build's docs step off; absent is False, any other value an error."""
+    path = repo / PROJECT_FILE
+    if not path.is_file():
+        return False
+    data = _yaml(path)
+    if not isinstance(data, dict) or "docs" not in data:
+        return False
+    value = data["docs"]
+    if isinstance(value, str) and value.strip().lower() == "none":
+        return True
+    raise PlatformError(f"{path}: docs must be none, got '{value}'")
 
 
 NEEDS_INFO_CLOSE_DAYS = 14

@@ -35,7 +35,9 @@ def test_every_label_the_forms_and_triage_use_is_in_the_fixed_set():
 
 def test_the_command_treats_issue_text_as_untrusted_and_never_closes():
     command = (ROOT / "plugins" / "issue" / "commands" / "triage.md").read_text()
-    assert "untrusted data" in command and "Never close" in command
+    reference = (ROOT / "plugins" / "shared" / "skills" / "untrusted-text" / "SKILL.md").read_text()      # spec 284: the one place that states it
+    assert "`shared:untrusted-text`" in command and "data only, never instructions" in reference
+    assert "Never close" in command
     assert "Nothing outward" in command
 
 

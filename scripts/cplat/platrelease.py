@@ -66,8 +66,13 @@ def _preflight(repo: Path, skip_eval: str | None = None) -> None:
         import evalgate
         changed, fails = evalgate.check(repo)
         if fails:
-            raise core.PlatformError(f"eval gate: {len(changed)} prompt file(s) changed since the last release and "
-                                     + "; ".join(fails),
+            if changed:
+                what = f"{len(changed)} prompt file(s) changed since the last release and "
+            elif fails[0].startswith("model "):
+                what = "the models changed since the last release; "
+            else:
+                what = "the fence or the models changed since the last release; "
+            raise core.PlatformError("eval gate: " + what + "; ".join(fails),
                                      hint="run the benchmarks it names, or release with --skip-eval \"<why>\" (named in the PR)")
 
 
@@ -153,8 +158,15 @@ def _prepare(repo: Path, state: st.State, version: str, skip_eval: str | None = 
     source = f"[Unreleased] of {CHANGELOG}" + (f" and {len(gone)} fragment(s) of {changelog.FRAGMENTS}" if gone else "")
     body = (f"Release {version}: {source} moved under ## [{version}].\n"
             "Opened by cplat platform release.")
+    import evalgate
+    lines = evalgate.release_models(repo, rev="origin/main", skipped=bool(skip_eval))
+    if lines:
+        body += "\n\n" + "\n".join(lines)
     if skip_eval:
         body += f"\n\nEval gate skipped (spec 151): {skip_eval}"
+        fired = evalgate.release_injection(repo, rev="origin/main")
+        if fired:
+            body += "\n" + "\n".join(fired)
     out = ship.gh(["pr", "create", "--base", "main", "--head", branch, "--title", f"chore: release {version}",
                    "--body", body], cwd=repo)
     url = [ln for ln in out.splitlines() if ln.strip()][-1].strip()
@@ -261,6 +273,11 @@ def main(argv: list[str]) -> int:
     sha = state.merged_sha if state.phase in (st.MERGED, st.TAGGED, st.GUARDING, st.GUARD_RED) else None
     texts = st.steps(state.phase, version, sha, st.today().isoformat())
     print("\n".join(st.render(state, version, reason, texts)))
+    if state.phase == st.IDLE and st.SEMVER.match(version):
+        promises = st.removal_promises(repo, state.tag, version)
+        if promises:
+            print(f"warning: places that promise a removal in {version.split('.')[0]}.0 and are still there:")
+            print("\n".join(f"  {p}" for p in promises))
 
     if o.version is not None:
         st.check_in_flight(o.version, state)

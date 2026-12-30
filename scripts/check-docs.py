@@ -12,14 +12,15 @@ docs/media.yml for screenshots and recordings. The landing page and Proof also g
 scripts/docfigures.py): no run figure typed by hand. Without page paths it also runs the rule `nav` (spec 260, scripts/docnav.py):
 every page of the site is in exactly one top-level sidebar group of site/astro.config.mjs, and the rule `identity`
 (scripts/docidentity.py): no reader page names the maintainer's account, organisation or home path more often than
-scripts/docs-identity-baseline.json records. `--generated` checks the generated site/src/content/docs/reference pages with the
+scripts/docs-identity-baseline.json records, and the rule `e2e-samples` (spec 289, scripts/docsamples.py): some reader page keeps
+a shell or console block marked `e2e` (a shell `e2e` block on a page also shows output, rule `samples`). `--generated` checks the generated site/src/content/docs/reference pages with the
 plain-language rule only. Rules in `ADVISORY` print as `WARN` and are not counted; `--strict` counts them.
 
 For every page it checks: each `/<plugin>:<command>` exists and is not a tombstone, each `--flag` written after a command in
 code is in the command's usage line, each `/plugin install <name>@sdlc-foundry` names a plugin that is more than tombstones,
 the plugins a page installs in code include the starter set (read from plugins/starter; installing `starter` counts as all of it), each `devbox run <recipe>` is defined, and each YAML block with
-`system` and `components` is a valid system manifest. Tombstones may appear in a `## … 4.x …` section or next to the
-command that replaced them. Reader pages may not name a spec or criterion outside a closing
+`system` and `components` is a valid system manifest. A command that no longer exists (a 4.x command) may appear only in a
+`## … 4.x …` section. Reader pages may not name a spec or criterion outside a closing
 "Background" section. A page with `<!-- historical -->` is skipped. Run with pyyaml (`uv run --with-requirements
 requirements-test.txt python scripts/check-docs.py`).
 """
@@ -170,6 +171,8 @@ def check_base(f: Path, cmds, plugins, known_recipes) -> list[str]:
         for m in COMMAND.finditer(snippet):
             name = m.group(0)
             if name not in cmds:
+                if history:  # a removed 4.x command in a `## … 4.x …` section is an old-to-new mapping
+                    continue
                 problems.append(f"{rel}:{n}: {name} is not a command")
             elif cmds[name][0] and not mapping:
                 problems.append(f"{rel}:{n}: {name} is a tombstone (moved in 5.0)")
@@ -257,12 +260,14 @@ def main(argv: list[str]) -> int:
     if not argv:  # the whole-site rules (spec 260)
         found += [("nav", p) for p in docnav.check_nav(ROOT)]
         found += [("identity", p) for p in docidentity.check(ROOT, sorted(READERS))]
+        found += [("e2e-samples", p) for p in docsamples.e2e_coverage(sorted(READERS))]
     advisory = [t for r, t in found if r in ADVISORY and not strict]
     problems = [t for r, t in found if r not in ADVISORY or strict]
     for t in advisory:
         print(f"WARN {t}")
-    for t in problems:
-        print(t)
+    for r, t in found:
+        if r not in ADVISORY or strict:
+            print(f"[e2e-samples] {t}" if r == "e2e-samples" else t)  # a whole-site problem names no page: name the rule
     extra = f" ({len(advisory)} advisory)" if advisory else ""
     print(f"{'FAIL' if problems else 'OK'}: {len(problems)} problem(s) in the user-facing docs{extra}")
     return 1 if problems else 0

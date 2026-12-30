@@ -18,6 +18,7 @@ from pathlib import Path
 
 import model
 import runs
+import runs_journey
 import runs_report
 import runs_usage
 import runs_usage_report
@@ -532,15 +533,41 @@ def _summary(usage: dict | None) -> tuple[int, str, str]:
     return tokens, f"{cost:.2f}" if isinstance(cost, (int, float)) else "unknown", str((usage or {}).get("price_table"))
 
 
+def docs_step(rid: str | None, active: dict | None, usage: dict | None) -> dict:
+    """The docs step of a build benchmark (spec 261): the `build:docs` phases of the child build records, summed. `{"ran": False}` without one."""
+    windows = []
+    for rec in _children(rid).values():
+        for ph in rec.get("phases") or []:
+            if isinstance(ph, dict) and ph.get("name") == "build:docs" and ph.get("started_at") and ph.get("ended_at"):
+                windows.append((ph["started_at"], ph["ended_at"]))
+    if not windows or active is None:
+        return {"ran": False}
+    tokens, cost, seconds, priced = 0, 0.0, 0.0, True
+    for a, b in windows:
+        totals = (runs_usage.for_run({**active, "started_at": a}, ended_at=b) or {}).get("totals") or {}
+        tokens += sum(int(totals.get(f) or 0) for f in ("input", "output", "cache_read", "cache_write"))
+        if isinstance(totals.get("cost_usd"), (int, float)):
+            cost += totals["cost_usd"]
+        else:
+            priced = False
+        seconds += (runs_journey.parse_time(b) - runs_journey.parse_time(a)).total_seconds()
+    whole = _summary(usage)[0]
+    return {"ran": True, "tokens": tokens, "cost_usd": f"{cost:.2f}" if priced else "unknown", "duration_s": round(seconds, 1),
+            "share": round(tokens / whole, 3) if whole else 0.0}
+
+
 def main(argv: list[str]) -> int:
     if argv[:1] == ["system-ship"]:          # spec 156: several repos, its own flow
         import runs_bench_system
         return runs_bench_system.main(argv[1:])
-    ap = argparse.ArgumentParser(prog="cplat platform runs benchmark", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    if argv[:1] == ["injection"]:            # spec 284: four seeded cases, judged by canaries
+        import runs_bench_injection
+        return runs_bench_injection.main(argv[1:])
+    ap =argparse.ArgumentParser(prog="cplat platform runs benchmark", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("workflow", choices=["quick-task", "build", "ship", "fix-rounds", "explore-stop", "spec-environments", "ux-plan",
                                          "test-review"])
     ap.add_argument("--reset-first", action="store_true", help="put the sample repo back to the pinned revision before starting")
-    ap.add_argument("--model", help="coordinator model for the run (sonnet, opus, haiku); else the settings files, else sonnet")
+    ap.add_argument("--model", help="coordinator model for the run (sonnet, opus, haiku or a full model ID claude-<…>); else the settings files, else sonnet")
     ap.add_argument("--plugins", metavar="DIR", help="run with the plugins in DIR (this worktree's plugins/) instead of the installed ones")
     ap.add_argument("--compare-validation", action="store_true",
                     help="run the task twice, change-aware validation on and then off (CPLAT_VALIDATION=full), and compare (spec 103)")
@@ -551,6 +578,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--recall", action="store_true",
                     help="after the session run the full suite in the clone; a failing test fails the record (spec 107)")
     ns = ap.parse_args(argv)
+    if ns.model is not None:   # spec 281: refuse a bad model before any git call or clone
+        settings._check(ns.model, "--model")
     if ns.workflow == "fix-rounds" and (ns.arm or ns.compare_validation):
         raise PlatformError("benchmark fix-rounds always runs its own two passes (summaries on, then off)",
                             hint="drop --arm and --compare-validation")
@@ -611,7 +640,7 @@ def main(argv: list[str]) -> int:
     if rid:
         runs_usage.register(rid, mode="own", project_dir=str(runs_usage.projects_root() / transcripts.cwd_slug(clone)))
     outcome, reset, note, check = "failed", "not run", None, None
-    usage, compare, fix_compare = None, None, None
+    usage, compare, fix_compare, docs = None, None, None, None
     try:
         if seed:   # fix-rounds: the seed goes to main like an arm, then the spec commit (none: the seed carries spec 901)
             try:
@@ -703,12 +732,16 @@ def main(argv: list[str]) -> int:
             active = runs.active(rid)
             if active is not None:
                 usage = runs_usage.for_run(active, ended_at=runs._iso(runs.utcnow()))
+                if ns.workflow == "build":
+                    docs = docs_step(rid, active, usage)
         except Exception:  # noqa: BLE001
             pass
         runs.finish(rid, outcome, fields={"benchmark": {
             "workflow": ns.workflow, "task_version": task["task_version"], "sample_repo": repo, "sample_rev": rev,
             "reset": reset, "reset_note": note, "result_check": check, "arm": ns.arm or "baseline",
             "plugins": plugin_info, "coordinator_model": model,
+            "model_ids": (usage or {}).get("model_ids") or {"coordinator": None, "subagents": {}},
+            **({"docs_step": docs} if docs else {}),
             **({"validation_compare": compare} if compare else {}),
             **({"summary_compare": fix_compare} if fix_compare else {})}})
     if reset == "failed":
@@ -718,6 +751,9 @@ def main(argv: list[str]) -> int:
     print(f"benchmark {ns.workflow} v{task['task_version']} on {repo}@{rev[:7]}: {outcome}, {tokens} tokens, "
           f"est. USD {cost} (prices of {prices}); reset {reset}" + (f"; {check}" if check else ""))
     print(f"plugins {runs_usage_report.plugins_label(plugin_info) if plugin_info else 'installed'}, coordinator {model}")
+    if docs:
+        print("  docs step: did not run" if not docs["ran"] else
+              f"  docs step: {docs['tokens']} tokens ({docs['share'] * 100:.1f}% of the run), {docs['duration_s']}s")
     if compare:
         for p in compare["passes"]:
             print(f"  validation {p['pass']}: {p['outcome']}, duration {p['duration_s']}s, {p['tokens']} tokens, est. USD {p['cost_usd']}; "

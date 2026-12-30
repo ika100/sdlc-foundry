@@ -98,7 +98,7 @@ def test_nothing_is_recorded_with_tighten_or_approve_ac_230_4(built, capsys, fla
     assert spec._approvals(root, "HEAD") == {}
 
 
-@pytest.mark.parametrize("name", ["page.test.ts", "report_test.go", "ReportTest.java", "notes.md"])
+@pytest.mark.parametrize("name", ["report_test.go", "ReportTest.java", "notes.md"])
 def test_other_languages_keep_the_refusal_ac_230_4(name):  # AC-230.4
     assert judge("// AC-007.1\ntest('a', () => {});\n", "// AC-007.1\ntest('a', () => {});\n// AC-007.2\ntest('b', () => {});\n", name) is None
 

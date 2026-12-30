@@ -9,13 +9,19 @@
   cplat dispatch inbox [--json]                  what needs you in this repo (`cplat needs` in repo scope)
   cplat dispatch budget [--today N | --reset-today]   the day's limit, raised for today only (local state), or back to the policy
   cplat dispatch setup (--show [--json] | --tokens-per-day N)   the policy file from the 7-day hint, landed by a pull request
-  cplat dispatch answer <item> --answer TEXT [--question K]   the answer to a stopped unit, written into its spec or issue
+  cplat dispatch answer <item> --answer TEXT [--question K|C<n>|<file>] the answer to a stopped unit, written into its spec or issue
   cplat dispatch pause [--drain] | resume [<item>] | slots <N> | prioritize <item> | skip <item> --reason <text>
+  cplat dispatch hold <item> (--reason <text> | --clear)   a caller hold: notifies the owner, needs no policy file (spec 264)
 
   cplat dispatch sensor install | remove         record the plan's two usage windows from every interactive session (spec 210)
 
-Every verb takes `--repo DIR` (default `.`). The policy is `.platform/dispatch.yml` (see docs/dispatch.md). `land` is the hidden verb
-the dispatcher spawns for a fix unit with an open pull request, `task <unit>` the one it spawns for a filler task (spec 210).
+  cplat dispatch claim [--lease MINUTES] [--admit CMD]        hand out one ready unit as a claim document (JSON) for a remote slot
+  cplat dispatch build-claim <file> [--out F] [--workdir D] [--keep]   on the slot: build the claim, write an outcome document
+  cplat dispatch report-claim <file>             book the outcome of a remote unit, release it and end it
+
+Every verb takes `--repo DIR` (default `.`; `build-claim` ignores it). The policy is `.platform/dispatch.yml` (see docs/dispatch.md).
+`land` is the hidden verb the dispatcher spawns for a fix unit with an open pull request, `task <unit>` the one it spawns for a filler
+task (spec 210), `land-claim <claim_id>` the one it spawns to merge the pull request of a remote unit (spec 265).
 """
 from __future__ import annotations
 
@@ -29,10 +35,15 @@ from pathlib import Path
 
 import dispatch_answer
 import dispatch_budget
+import dispatch_build_claim
+import dispatch_claim
 import dispatch_cycle
+import dispatch_hold
 import dispatch_items
 import dispatch_platform
 import dispatch_policy
+import dispatch_remote
+import dispatch_report_claim
 import dispatch_sensor
 import dispatch_setup
 import dispatch_state as ds
@@ -48,9 +59,13 @@ RESTART_WAIT = 300.0       # the same after a requirements change: uv first buil
 TICK = 5.0                # seconds between looks at the units
 CYCLE_EVERY = 60.0         # a cycle at least this often
 SNAPSHOT_AGE = 300         # the loop reads GitHub again when its snapshot is older than this
-INBOX_KINDS = ("approve", "answer", "escalation", "triage", "budget", "stuck")
+LEASE_MIN, LEASE_MAX, LEASE_DEFAULT = 30, 1440, 360   # minutes a remote slot holds a claim (spec 265)
+INBOX_KINDS = ("approve", "answer", "escalation", "triage", "budget", "stuck", "hold")
+
+WATCH_EVERY = 30.0        # seconds between the redraws of `status --watch`
 
 sleep = time.sleep         # seams for tests
+isatty = lambda: sys.stdout.isatty()   # noqa: E731
 clock = time.monotonic
 execv = os.execv
 
@@ -275,7 +290,7 @@ def _setup(repo: Path, show: bool, as_json: bool, tokens: str | None) -> int:
     return 0
 
 
-def _answer(repo: Path, item: str, text: str, question: int | None) -> int:
+def _answer(repo: Path, item: str, text: str, question: str | None) -> int:
     dispatch_policy.load(repo)
     slug = ds.slug_of(repo)
     found = dispatch_items.resolve(repo, slug, item)
@@ -286,18 +301,48 @@ def _answer(repo: Path, item: str, text: str, question: int | None) -> int:
 
 # ---------------- the read verbs ----------------
 
+def _expire_and_publish(repo: Path, policy) -> None:
+    """Lapsed remote leases end here too; a stuck need they raise is published (notified once) like the cycle's."""
+    step = dispatch_remote.expire(repo, ds.slug_of(repo))
+    if step is not None and step.needs:
+        dispatch_remote.publish(repo, ds.slug_of(repo), policy, step.needs)
+
+
 def _plan(repo: Path, as_json: bool) -> int:
     policy = dispatch_policy.load(repo)
+    _expire_and_publish(repo, policy)
     doc = dispatch_cycle.evaluate(repo, policy, max_age=0)
     _json(doc) if as_json else _out(dispatch_view.render_plan(doc))
     return 0
 
 
-def _status(repo: Path, as_json: bool) -> int:
+def _status(repo: Path, as_json: bool, all_items: bool = False, watch: bool = False) -> int:
+    if watch and as_json:
+        raise ds.ItemRefused("--watch cannot be combined with --json")
+    if watch and not isatty():
+        raise ds.ItemRefused("--watch needs a terminal (use cplat dispatch status or --json)")
     policy = dispatch_policy.load(repo)
+    if watch:
+        return _watch(repo, policy, all_items)
+    _expire_and_publish(repo, policy)
     doc = dispatch_view.status_doc(repo, ds.slug_of(repo), policy)
-    _json(doc) if as_json else _out(dispatch_view.render_status(doc))
+    _json(doc) if as_json else _out(dispatch_view.render_status(doc, **({"all_items": True} if all_items else {})))
     return 0
+
+
+def _watch(repo: Path, policy, all_items: bool) -> int:
+    """Redraw the status every WATCH_EVERY seconds until Ctrl-C; reads local files only and writes none."""
+    import dispatch_status_text
+    try:
+        while True:
+            doc = dispatch_view.status_doc(repo, ds.slug_of(repo), policy, readonly=True)
+            text = dispatch_view.render_status(doc, all_items=all_items, width=dispatch_status_text.width())
+            stamp = time.strftime("%H:%M:%S")
+            sys.stdout.write(f"\x1b[H\x1b[2Jevery {WATCH_EVERY:g} s · updated {stamp} · Ctrl-C to stop\n\n{text}\n")
+            sys.stdout.flush()
+            sleep(WATCH_EVERY)
+    except KeyboardInterrupt:
+        return 0
 
 
 def _wait(repo: Path, timeout: float) -> int:
@@ -343,6 +388,7 @@ def _resume(repo: Path, item: str | None) -> int:
     slug = ds.slug_of(repo)
     if item:
         found = dispatch_items.resolve(repo, slug, item)
+        dispatch_hold.clear(repo, slug, found.key)
         ds.resume_item(slug, found.key)
         removed, kept = _lift_label(repo, slug, found.key)
         if kept:
@@ -423,6 +469,18 @@ def _skip(repo: Path, item: str, reason: str) -> int:
     return 0
 
 
+def _hold(repo: Path, item: str, reason: str | None, clear: bool) -> int:
+    """A caller hold (spec 264): reads no policy file, so it works in any platform repo."""
+    if clear:
+        key, _spec = dispatch_hold.validate(repo, item, None)
+        lines = dispatch_hold.clear(repo, ds.slug_of(repo), key)
+    else:
+        lines = dispatch_hold.raise_hold(repo, item, reason or "")
+    for line in lines:
+        _out(line)
+    return 0
+
+
 def _sensor(action: str) -> int:
     _out(dispatch_sensor.install() if action == "install" else dispatch_sensor.remove())
     return 0
@@ -434,6 +492,28 @@ def _land(repo: Path, unit: str) -> int:
 
 def _task(repo: Path, unit: str) -> int:
     return du.run_task(repo, ds.slug_of(repo), unit)
+
+
+# ---------------- remote slots (spec 265) ----------------
+
+def _claim(repo: Path, lease: str, admit: str | None) -> int:
+    missing = unattended.start_missing()
+    if missing:
+        raise PlatformError("missing credential: " + "; ".join(f"{n} ({why})" for n, why in missing),
+                            f"export {missing[0][0]}=<value> (cplat platform doctor --unattended shows every row)")
+    dispatch_policy.load(repo, require_file=True, require_budget=True)
+    try:
+        minutes = int(lease)
+    except ValueError:
+        minutes = 0
+    if not LEASE_MIN <= minutes <= LEASE_MAX:
+        raise ds.ItemRefused(f"lease {lease} is not allowed (allowed: {LEASE_MIN}..{LEASE_MAX} minutes)")
+    _json(dispatch_claim.claim(repo, minutes, admit))
+    return 0
+
+
+def _land_claim(repo: Path, claim_id: str) -> int:
+    return dispatch_remote.land(repo, ds.slug_of(repo), claim_id)
 
 
 # ---------------- the command line ----------------
@@ -462,9 +542,11 @@ def build_parser() -> argparse.ArgumentParser:
     a = verb("answer", "answer the stop of an item")
     a.add_argument("item")
     a.add_argument("--answer", required=True, metavar="TEXT")
-    a.add_argument("--question", type=int, metavar="K", help="question K (1-based) of the stop")
+    a.add_argument("--question", metavar="K|C<n>|<file>", help="question K (1-based) of the stop, the key C<n> of a spec correction, or the file of a frozen-test question")
     verb("plan", "what the next cycle would do", json_flag=True)
-    verb("status", "slots, queue, held items and tokens", json_flag=True)
+    sv = verb("status", "slots, queue, held items and tokens", json_flag=True)
+    sv.add_argument("--all", action="store_true", help="list every queued item, not the first 10")
+    sv.add_argument("--watch", action="store_true", help="redraw every 30 s on a terminal until Ctrl-C")
     verb("inbox", "what needs you in this repo", json_flag=True)
     w = verb("wait", "block until something needs you or nothing runs")
     w.add_argument("--timeout", type=float, default=waits.DEFAULT_TIMEOUT, metavar="S", help="seconds (default 540)")
@@ -478,8 +560,25 @@ def build_parser() -> argparse.ArgumentParser:
     s = verb("skip", "hold an item until `resume <item>`")
     s.add_argument("item")
     s.add_argument("--reason", required=True, metavar="TEXT")
+    h = verb("hold", "hold an item with a reason and notify the owner, or clear the hold")
+    h.add_argument("item")
+    hg = h.add_mutually_exclusive_group(required=True)
+    hg.add_argument("--reason", metavar="TEXT")
+    hg.add_argument("--clear", action="store_true")
     verb("sensor", "install or remove the usage status line sensor", json_flag=True).add_argument(
         "action", choices=("install", "remove"))
+    c = verb("claim", "hand out one ready unit as a claim document for a slot on another machine")
+    c.add_argument("--lease", default=str(LEASE_DEFAULT), metavar="MINUTES", help=f"{LEASE_MIN}..{LEASE_MAX} (default {LEASE_DEFAULT})")
+    c.add_argument("--admit", metavar="CMD", help="the admission command (default $CPLAT_DISPATCH_ADMIT)")
+    bc = verb("build-claim", "on the slot: build a claim, write its outcome document")
+    bc.add_argument("file")
+    bc.add_argument("--out", metavar="FILE", help="the outcome file (default ./<claim_id>.outcome.json)")
+    bc.add_argument("--workdir", metavar="DIR", help="the working directory (default under the state directory)")
+    bc.add_argument("--keep", action="store_true", help="keep the working directory")
+    verb("report-claim", "book the outcome of a remote unit and end it").add_argument("file")
+    lc = sub.add_parser("land-claim", help=argparse.SUPPRESS)  # hidden: spawned by the dispatcher
+    lc.add_argument("claim_id")
+    lc.add_argument("--repo", default=".", metavar="DIR")
     lnd = sub.add_parser("land", help=argparse.SUPPRESS)       # hidden: spawned by the dispatcher
     lnd.add_argument("unit")
     lnd.add_argument("--repo", default=".", metavar="DIR")
@@ -531,7 +630,7 @@ def _run(ns: argparse.Namespace) -> int:
     if v == "plan":
         return _plan(repo, ns.json)
     if v == "status":
-        return _status(repo, ns.json)
+        return _status(repo, ns.json, ns.all, ns.watch)
     if v == "wait":
         return _wait(repo, ns.timeout)
     if v == "report":
@@ -548,6 +647,16 @@ def _run(ns: argparse.Namespace) -> int:
         return _prioritize(repo, ns.item)
     if v == "skip":
         return _skip(repo, ns.item, ns.reason)
+    if v == "hold":
+        return _hold(repo, ns.item, ns.reason, ns.clear)
+    if v == "claim":
+        return _claim(repo, ns.lease, ns.admit)
+    if v == "build-claim":
+        return dispatch_build_claim.build(ns.file, ns.out, ns.workdir, ns.keep)
+    if v == "report-claim":
+        return dispatch_report_claim.report(repo, ns.file)
+    if v == "land-claim":
+        return _land_claim(repo, ns.claim_id)
     if v == "task":
         return _task(repo, ns.unit)
     return _land(repo, ns.unit)

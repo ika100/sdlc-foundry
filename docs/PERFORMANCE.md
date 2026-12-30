@@ -59,6 +59,10 @@ Add a row to every table below for each new journey (see [Recording a journey](#
 | 49 | 2026-12-16 | 5.41.2 for cplat, the sessions that typed the sentences and the repo sessions: main was the tag for the whole run, other sessions held merges and plugin updates, and a check every 5 minutes found the 16 user-scope plugins unchanged | [taskboard49-*](https://github.com/ika100-demo/taskboard49-gitops) | unattended as journey 48, in the lean session (first-call context 20.9 k), with `--model claude-opus-5-5` (Opus 5.5, medium effort); journey 48's driver with the last-turn fix (a done step such as "with your confirmation I deleted the copy" is not an offer); one reply by the person, in sentence 4, to stop a system spec and plan nobody had asked for ([#1501](https://github.com/ika100/sdlc-foundry/issues/1501)); the driver stopped twice and went on within seconds: after sentence 6 (the offer of the system ship, which sentence 7 asks for) and after sentence 10 (the prod PR left for the person, as asked); it recorded the journey end itself; Docker Hub pulls through the local pull-through cache; 9 of 292 driver probes failed | recorded, not published: Watch a real run shows a neutral local recording (spec 225) |
 | 50 | 2026-12-17 | 5.42.0 for cplat, the sessions that typed the sentences and the repo sessions: main was the tag for the whole run, other sessions held merges and plugin updates, and a check every 5 minutes found the 16 user-scope plugins unchanged | [taskboard50-*](https://github.com/ika100-demo/taskboard50-gitops) | unattended as journey 49, in the lean session (first-call context 20.8 k), with `--model claude-opus-5-5` (Opus 5.5, medium effort); journey 49's driver with two fixes (a spec approval is taken only in sentences 3 and 6, and a conditional offer such as "If you want it gone, I can delete it" stops the driver); three replies by the person, all in the release, while GitHub refused to open pull requests for about 7 minutes; the driver stopped five times: after sentences 6 and 7 (closing notes the next sentence answers), 8 (a conditional offer to report the shared Grafana address), 9 (the follow-up PRs GitHub had refused) and 12 ("with your confirmation for prod, I deleted" in the final report, so the end was recorded by hand); after sentence 8 the driving agent left the run idle for 288 minutes, which are not counted; Docker Hub pulls through the local pull-through cache; none of the 324 driver probes in the working time failed | recorded, not published: Watch a real run shows a neutral local recording (spec 225) |
 | 51 | 2026-12-18 | 5.42.1 for cplat, the sessions that typed the sentences and the repo sessions: main was the tag for the whole run, other sessions held merges and plugin updates, and a check every 5 minutes found the 16 user-scope plugins unchanged | [taskboard51-*](https://github.com/ika100-demo/taskboard51-gitops) | unattended as journey 50, in the lean session (first-call context 20.8 k), with `--model claude-opus-5-5` (Opus 5.5, medium effort); journey 50's driver with one fix ("with your confirmation for prod, I deleted" in a report is no longer read as an offer), and the Mac kept awake for the whole run; no reply by the person; the driver stopped twice: after sentence 4 (a "Next: when you're back, … is up to you" pointer read as an offer) and after sentence 6 (a closing note the next sentence answers); Docker Hub pulls through the local pull-through cache; none of the 426 driver probes failed | recorded, not published: Watch a real run shows a neutral local recording (spec 225) |
+| 52 | 2026-12-24 | 6.0.0 for cplat, the sessions that typed the sentences and the repo sessions: main was the tag for the whole run, and a check every 5 minutes found the user-scope plugins unchanged; two of them had 6.0.0's version numbers but older files (one sentence in `/component:spec`, and the command of the removed web console still listed) | [taskboard52-*](https://github.com/ika100-demo/taskboard52-gitops) and, new in 6.0.0, a private cluster repo | unattended as journey 51, in the lean session (first-call context 21.1 k), with `--model claude-opus-5-5` (Opus 5.5, medium effort); the driver tools rebuilt from journey 51's transcript; six replies by the person and one secret only a person could create; **the driver broke the prod gate once**: it could not read a new question layout of Claude Code 2.1.352 and accepted a prod promotion of the web UI after the release, which was then reverted; another session started its own k3d cluster and switched the shared kube context during the run; Docker Hub pulls through the local pull-through cache; none of the 704 driver probes failed | recorded, not published: Watch a real run shows a neutral local recording (spec 225) |
+| 53 | 2026-12-25 | 6.0.1 **plus one workaround** (one line of the Python service template in the journey's own checkout, see the journey's paragraph) for cplat, the sessions that typed the sentences and the repo sessions: main was the tag for the whole run, and a check every 5 minutes found the user-scope plugins unchanged; two of them had 6.0.1's version numbers but the same older files as in journey 52 | [taskboard53-*](https://github.com/ika100-demo/taskboard53-gitops) and a private cluster repo | unattended as journey 52, in the lean session (first-call context 21.2 k), with `--model claude-opus-5-5` (Opus 5.5, medium effort); sentence 1 also names the new cluster repo, because journey 52's renamed one still held the default name; the run had its own kubeconfig, because another session's cluster was running; four replies by the person; the driver declined the prod offers after the release; Docker Hub pulls through the local pull-through cache; none of the 315 driver probes failed | recorded, not published: Watch a real run shows a neutral local recording (spec 225) |
+| 54 | 2026-12-27 | 6.1.0, unchanged, for cplat, the sessions that typed the sentences and the repo sessions: main was the tag for the whole run, and a check every 5 minutes found the user-scope plugins unchanged; one of them (`platform`) had the tag's version number but an older README and one removed command file | [taskboard54-*](https://github.com/ika100-demo/taskboard54-gitops) and a private cluster repo | unattended as journey 53, in the lean session (first-call context 21.2 k), with `--model claude-opus-5-5` (Opus 5.5, medium effort); sentence 1 names the new cluster repo again; own kubeconfig, because another session's cluster was running; two replies by the person; the driver declined the prod offers after the release; Docker Hub pulls through the local pull-through cache; none of the 287 driver probes failed and the network link never dropped | recorded, not published: Watch a real run shows a neutral local recording (spec 225) |
+| 55 | 2026-12-27 | 6.2.0, unchanged, for cplat, the sessions that typed the sentences and the repo sessions; `main` was the tag plus docs-only spec PRs, one of them merged 2 minutes after the start, and a check every 5 minutes found the installed plugin files unchanged; one of them (`platform`) had the same leftover files as in journey 54 | [taskboard55-*](https://github.com/ika100-demo/taskboard55-gitops) and a private cluster repo | unattended as journey 54, in the lean session (first-call context 21.6 k), with `--model claude-opus-5-5` (Opus 5.5, medium effort); for the first time with a neutral git identity for every commit of the run; own kubeconfig, because another session's cluster was running; one reply by the person; the driver declined the prod offers after the release; Docker Hub pulls through the local pull-through cache; no driver probe failed and the network link never dropped | recorded, not published: Watch a real run shows a neutral local recording (spec 225) |
 
 ## Time
 
@@ -111,6 +115,10 @@ Minutes. *Working* is the wall clock minus pauses in which the platform itself w
 | 49 | 32: creating the system 4 (`cplat system new` took 3 minutes, against 35 seconds in journey 48), cluster-up in the background with the merge and the expose 4, the spec sentence 18.5 (its detached ship built the two tasks as `task:t1,t2` in one session, merged spec 001 and dev ran it; no staging question at the end), the ship sentence 6 (the coordinator read "build it" as the database it had only offered, wrote, approved and merged a system spec for it and started its plan until the person stopped it, [#1501](https://github.com/ika100/sdlc-foundry/issues/1501)) | 46: adding the web UI 6, the system spec and plan 9 (the coordinator amended the system spec of sentence 4 to cover the web UI), the system ship 31 (the web repo shipped after 22 minutes, the API after 26, each verified in its first session, no escalation, no red run) | 20: hosts, Grafana and staging 5, the release 3 (both follow-up PRs merged on their first run), the backup and the prod PR 2.5 (the backup merged by the coordinator, no reply), prod 4 (the wait was green the first time), the restore drill 6.5 (the first copy had the "Prod check" row) | 98.5 | 98.5 |
 | 50 | 22: creating the system 1 (`cplat system new` took 36 seconds and named its slowest steps), cluster-up in the background with the merge and the expose 3.5, the spec sentence 17 (its detached ship built the two tasks as `task:t1,t2` in one session, merged spec 001 and dev ran it; no staging question at the end), the ship sentence 0.3 (answered from the state: spec 001 already ran in dev) | 53: adding the web UI 6, the system spec and plan 8, the system ship 39 (the web repo shipped after 20 minutes; the API after 35, after the red check refused 16 unchanged spec 001 tests ([#1512](https://github.com/ika100/sdlc-foundry/issues/1512)) and the system ship answered a question only a person may answer ten times ([#1513](https://github.com/ika100/sdlc-foundry/issues/1513))) | 32: hosts, Grafana and staging 4.5, the release 15.5 (about 7 of them a GitHub outage that refused every new pull request; the follow-up PRs merged once GitHub was back), the backup and the prod PR 2 (the backup merged by the coordinator, no reply), prod 5 (the wait was green the first time), the restore drill 5.5 (the first copy had the "Prod check" row) | 107 | 395 (288 of them the driver left idle after sentence 8) |
 | 51 | 25: creating the system 2 (`cplat system new` took 72 seconds, 33 of them the API's `devbox install`), cluster-up in the background with the merge and the expose 3.5, the spec sentence 19 (no staging question at the end), the ship sentence 1 (answered from the state: spec 001 already ran in dev) | 38: adding the web UI 8, the system spec and plan 7, the system ship 22.5 (both repos landed after about 15 minutes, each in one session per unit, with no question, no resume and no red-check refusal) | 21: hosts, Grafana and staging 4.5, the release 3 (the follow-up PRs merged by the release), the backup and the prod PR 2.5 (the backup merged by the coordinator, no reply), prod 5, the restore drill 6.5 (the first copy had the "Prod check" row) | 84 | 84 |
+| 52 | 140, 98 of them blocked: creating the system 1.5, cluster-up with the merge and the expose 116 (a hung `git fetch` 4, then 109 from the first failed image pull to the running API, 98 of them waiting for a token only a person can create), the spec sentence 21.5 (the spec's landing crashed and was worked around), the ship sentence 0.5 (answered from the state) | 50: adding the web UI 3 (it did not wait for the first deploy), the system spec and plan 9, the system ship 38 (web after 22 minutes; the API merged after 28 and was held about 5 at its deploy) | 45: hosts, Grafana and staging 4.5, the release 3.5 and then 12 for the wrong prod promotion and its revert, the backup and the prod PR 17.5 (16.5 of them because prod's database had no operators), prod 1.5, the restore drill 5.5 | 235 (98 of them blocked) | 235 |
+| 53 | 36: creating the system 6 (a Nix package that no longer builds stopped it; the resumed `cplat system new` took 41 seconds), cluster-up with the merge and the expose 12.5 (about 7 of them the workaround's own mistake), the spec sentence 16.5, the ship sentence 1 (answered from the state) | 46: adding the web UI 4 (it did not wait for the first deploy), the system spec and plan 10.5, the system ship 31 (web merged after 18 minutes, the API after 25) | 23: hosts, Grafana and staging 5.5, the release 3, the backup and the prod PR 5 (2 of them a red check before the prod gate), prod 1.5, the restore drill 8.5 | 104.5 | 104.5 |
+| 54 | 24.5: creating the system 2 (`cplat system new` took 49 seconds), cluster-up with the merge and the expose 5.5 (about 1.5 of them a wait that turned red too early), the spec sentence 16.5, the ship sentence 1 (answered from the state) | 45.5: adding the web UI 6.5 (it waited for the first deploy), the system spec and plan 8, the system ship 31 (web merged after 18 minutes, the API after 26) | 25: hosts, Grafana and staging 4.5, the release 2.5, the backup and the prod PR 6 (a stop for the missing operators), prod 7 (its database waited for those operators), the restore drill 5 | 94.9 | 94.9 |
+| 55 | 23.5: creating the system 2, cluster-up with the merge and the expose 4 (about 1 of them a red check on a failed schema download), the spec sentence 16.5 with the new docs step, the ship sentence 0.5 (answered from the state) | 38: adding the web UI 2.5 (it did not wait for the first deploy), the system spec and plan 9.5, the system ship 26 (web and API merged after 21 and 21.5 minutes) | 27: hosts, Grafana and staging 5, the release 2.5, the backup, the prod PR and the gate 4, prod 4 (2 of them a prod PR that two dev pins overtook), the restore drill 11.5 (about 6 of them two red checks, a blocked rerun and a wait that turned red too early) | 88.6 | 88.6 |
 
 **Where the wall clock went**, each minute counted once, agent work first (`scripts/journey/measure.py`):
 
@@ -161,6 +169,10 @@ Minutes. *Working* is the wall clock minus pauses in which the platform itself w
 | 49 | 4 (4 % of 98.5): answers to 9 questions in 7 rounds, one reply and the gaps until the next sentence | 30 (31 %): CI 13.4, deploys, Argo and smoke 10.8, restores 2.8, promotions 0.8, cluster 0.3, unexplained 2.1 | 64 (65 %): the sessions that typed the sentences 56.5 (30 of them in the plan-and-ship sentence with the system ship), the repo sessions and their subagents 7.3 | 37 (plus 19 headless repo sessions) |
 | 50 | 11 (10 % of 107): answers to 9 questions in 8 rounds, three replies in the release and the gaps until the next sentence; about 7 of them the GitHub outage in the release | 34 (31 %): CI 16.4, deploys, Argo and smoke 11.2, restores 2.8, promotions 1.2, unexplained 1.9 | 62.5 (58 %): the sessions that typed the sentences 56.1 (39 of them in the plan-and-ship sentence with the system ship), the repo sessions and their subagents 6.4 | 30 (plus 30 headless repo sessions) |
 | 51 | 4 (4 % of 84): answers to 7 questions in 6 rounds and the gaps until the next sentence; no reply | 35 (42 %): CI 14.4, deploys, Argo and smoke 15.4, restores 2.8, promotions 0.9, unexplained 1.8 | 45 (54 %): the sessions that typed the sentences 37.8 (22 of them in the plan-and-ship sentence with the system ship), the repo sessions and their subagents 7.3 | 28 (plus 19 headless repo sessions) |
+| 52 | 114 (49 % of 235): 98 of them waiting for the token, the rest six replies, answers to 10 questions in 8 rounds and the gaps until the next sentence | 35 (15 %): CI 12.0, deploys, Argo and smoke 17.6, restores 2.5, promotions 1.0, unexplained 1.5 | 86 (36 %): the sessions that typed the sentences 78.4 (37 of them in the plan-and-ship sentence with the system ship), the repo sessions and their subagents 7.4 | 26 (plus 23 headless repo sessions) |
+| 53 | 10 (9 % of 104.5): four replies, one of them after a decision on the workaround, answers to 6 questions in 5 rounds, the rerun of a red check before the prod gate and the gaps until the next sentence | 14 (13 %): CI 7.3, deploys, Argo and smoke 3.9, promotions 0.8, restores 0.7, unexplained 1.0; the plan-and-ship sentence counts almost wholly as agents, although its driver also waited for CI and deploys | 81 (78 %): the sessions that typed the sentences 74.7 (31 of them in the plan-and-ship sentence with the system ship), the repo sessions and their subagents 6.5 | 30 (plus 17 headless repo sessions) |
+| 54 | 6 (6 % of 94.9): two replies, answers to 7 questions in 6 rounds, the prod gate and the gaps until the next sentence, about 1 of them a mistake of the driver | 23 (24 %): CI 10.4, deploys, Argo and smoke 7.8, restores 2.5, promotions 1.2, unexplained 1.0; the plan-and-ship sentence counts almost wholly as agents, although its driver also waited for CI and deploys | 66 (69 %): the sessions that typed the sentences 57.2 (29 of them in the plan-and-ship sentence with the system ship), the repo sessions and their subagents 8.8 | 30 (plus 19 headless repo sessions) |
+| 55 | 5 (6 % of 88.6): one reply, answers to 7 questions in 6 rounds, the prod gate and the gaps until the next sentence | 12 (14 %): CI 5.9, deploys, Argo and smoke 3.7, restores 0.7, promotions 0.6, unexplained 1.1; the plan-and-ship sentence and the last three count almost wholly as agents, although they also waited for CI and deploys | 71 (80 %): the sessions that typed the sentences 61.8 (25 of them in the plan-and-ship sentence with the system ship), the repo sessions and their subagents 9.5 | 34 (plus 18 headless repo sessions) |
 
 **Corrected split for journeys 9 and 10** (`cplat platform runs journey measure`, spec 181): the rows above count the coordinator's wait on a building repo session as waiting. The split is re-measured from evidence instead, with the repo sessions (the coordinator's children) as agent work: journey 9 — a person 4, agents 72 (coordinator 49, repo sessions 23), waiting 64 (CI 23, deploys and Argo 24, restore 6, promotions 6, smoke and cluster 0.3, unattributed 5); journey 10 — a person 4, agents 70 (coordinator 46, repo sessions 24), waiting 65 (CI 23, deploys and Argo 23, restore 7, promotions 6, smoke and cluster 0.4, unattributed 6). Real waiting is about 46 % of the wall clock, CI and deploys about a third each of it.
 
@@ -213,6 +225,10 @@ Minutes. *Working* is the wall clock minus pauses in which the platform itself w
 | 49 | 25 | 156 | 0 | 128 | 2 | 45 of 98.5 min |
 | 50 | 24 | 151 | 0 | 131 | 2 | 48 of 107 min |
 | 51 | 24 | 145 | 0 | 135 | 2 | 47 of 84 min |
+| 52 | 28, 3 of them in the cluster repo | 167 | 5: 3 in the cluster repo's own runs (no token to read the system repo, the platform's rendered file in the secrets scan, a PR title that was too long), 2 on Dependabot PRs outside the journey | 146 | 101, almost all one run that was started again after the 98-minute block | 57 of 235 min |
+| 53 | 27, 2 of them in the cluster repo | 165 | 5, 3 of them Dependabot PRs outside the journey, one the API's first run on `main` (the workaround), one a silent schema check on the system repo's `main`; five more schema checks were red once and green on the rerun, which the count leaves out | 149 | 10 | 59 of 104.5 min |
+| 54 | 27, 2 of them in the cluster repo | 163 | 3, all on Dependabot PRs outside the journey (their titles are too long for the title check) | 150 | 2 | 51 of 94.9 min |
+| 55 | 26, 2 of them in the cluster repo | 163 | 3, all a schema download that failed on `main` (two in the system repo, one in the cluster repo); three more runs on PRs were red for the same reason and green when started again, which the count leaves out | 135 | 7 | 45 of 88.6 min |
 
 ## Tokens
 
@@ -265,6 +281,10 @@ Summed over every API message of the recorded session, main thread and subagents
 | 49 | 30.1 M (sessions that typed the sentences 7.8 and their subagents 1.2, repo sessions 14.9 and their subagents 6.1) | 27.8 M | 1.95 M, of them 0.17 M 1-hour writes (journey 48: 0.16 M) | 364 k | 174 k / 190 k / 0.4 k | 770 |
 | 50 | 32.4 M (sessions that typed the sentences 8.6 and their subagents 0.8, repo sessions 16.5 and their subagents 6.5) | 29.9 M | 2.12 M, of them 0.23 M 1-hour writes (journey 49: 0.17 M) | 373 k | 155 k / 218 k / 0.2 k | 858 |
 | 51 | 22.8 M (sessions that typed the sentences 6.0 and their subagents 0.6, repo sessions 11.3 and their subagents 4.8) | 20.9 M | 1.63 M, of them 0.15 M 1-hour writes (journey 50: 0.23 M) | 265 k | 127 k / 138 k / 0 k | 637 |
+| 52 | 34.7 M (sessions that typed the sentences 16.3 and their subagents 1.2, repo sessions 12.4 and their subagents 4.8) | 32.5 M | 1.89 M, of them 0.31 M 1-hour writes (journey 51: 0.15 M) | 330 k | 161 k / 169 k / 0 k | 791 |
+| 53 | 26.5 M (sessions that typed the sentences 9.2 and their subagents 0.8, repo sessions 11.1 and their subagents 5.4) | 24.5 M | 1.69 M, of them 0.20 M 1-hour writes (journey 52: 0.31 M) | 294 k | 146 k / 147 k / 0 k | 678 |
+| 54 | 27.0 M (sessions that typed the sentences 7.7 and their subagents 0.4, repo sessions 12.6 and their subagents 6.2) | 24.9 M | 1.80 M, of them 0.17 M 1-hour writes (journey 53: 0.20 M) | 328 k | 155 k / 173 k / 0 k | 706 |
+| 55 | 27.9 M (sessions that typed the sentences 7.5 and their subagents 0.8, repo sessions 13.5 and their subagents 6.1) | 25.8 M | 1.77 M, of them 0.17 M 1-hour writes (journey 54: 0.17 M) | 316 k | 142 k / 174 k / 0 k | 753 |
 
 **Cost** at API list prices (USD, from `scripts/cplat/prices.json`; recorded from journey 28 on, taken from each journey's totals below):
 
@@ -294,6 +314,10 @@ Summed over every API message of the recorded session, main thread and subagents
 | 49 | 16.44 |
 | 50 | 17.18 |
 | 51 | 12.93 |
+| 52 | 17.51 |
+| 53 | 14.50 |
+| 54 | 15.08 |
+| 55 | 14.69 |
 
 From journey 22 on, the tokens come from the corrected `journey measure` of 5.26.0 ([#865](https://github.com/ika100/sdlc-foundry/issues/865), [#873](https://github.com/ika100/sdlc-foundry/pull/873)), which counts every session and subagent once, the repo sessions of component and system ships included; the rows before journey 22 were counted with the earlier measure (journey 21 partly by hand) and are not directly comparable. The earlier measure gave journey 22 19.5 M instead of 42.6 M.
 
@@ -350,6 +374,10 @@ Where the tokens went (main session / slice coordinators of `/system:ship` / spe
 | 49 | 13 (12 sentences and one reply in sentence 4) | 9 in 7 rounds, all with the suggested answer; one on open access in the API spec; two on the system spec the coordinator started in sentence 4 without a request; no repo escalation; the driver declined the two prod hand-overs offered after the release (sentence 9) | 0 | 4 |
 | 50 | 15 (12 sentences and three replies in the release) | 9 in 8 rounds, all with the suggested answer; one on open access in the API spec, one on sign-in in the system spec, approvals only in sentences 3 and 6; one in the system ship on the API's red check ([#1512](https://github.com/ika100/sdlc-foundry/issues/1512)); the driver declined the two prod hand-overs offered after the release (sentence 9) | 0 | 11 (about 7 of them waiting for GitHub) |
 | 51 | 12 (the 12 sentences, no reply) | 7 in 6 rounds: five with the suggested answer (open access in the API spec, the approvals in sentences 3 and 6 only, the ship and the plan); the driver declined the two prod hand-overs offered after the release (sentence 9) | 0 | 4 |
+| 52 | 18 (12 sentences, 6 replies: three for the missing pull secret and token, one for the spec landing, one to revert the prod promotion, one for prod's missing operators) | 10 in 8 rounds, all with the suggested answer; two of them were the prod offers after the release, where the driver should have declined: the backup was accepted one sentence early, and the web UI's promotion broke the prod gate | 5 (image pull and token in sentence 2, spec landing in 3, deploy hold in 7, missing operators in 10) | 114 (98 of them waiting for the token) |
+| 53 | 16 (12 sentences, 4 replies: the private cluster repo is fine, resume after the broken package, the corrected lock file, rerun the silent red check) | 6 in 5 rounds: four with the suggested answer (open access in the API spec, two spec approvals, plan the spec), two prod offers after the release declined | 3 (the broken package in sentence 1, the red first CI run in 2, the silent red check in 6) | 10 |
+| 54 | 14 (12 sentences, 2 replies: run the wait again, add the missing operators) | 7 in 6 rounds: five with the suggested answer (the private cluster repo is fine, open access in the API spec, two spec approvals, plan the spec), two prod offers after the release declined | 2 (the red wait on the new cluster in sentence 2, the missing backup operators in 10) | 6 |
+| 55 | 13 (12 sentences, 1 reply: close the blocked restore PR and run the restore again) | 7 in 6 rounds: five with the suggested answer (open access in the API spec and in the system spec, two spec approvals, plan the spec), two prod offers after the release declined | 1 (the restore that could not be run again, in 12) | 5 |
 
 ## Quality
 
@@ -400,6 +428,10 @@ Where the tokens went (main session / slice coordinators of `/system:ship` / spe
 | 49 | 1: in sentence 4, after spec 001 was already in dev, the coordinator took "build it" for the database it had only offered, then wrote, approved and merged a system spec for it and started its plan, until the person stopped it ([#1501](https://github.com/ika100/sdlc-foundry/issues/1501)) | 43 in 4 specs (repo specs written by the system plan: 27; counted as `**AC-` lines) | green in dev (API 6/6, web 3/3), staging (API 5 passed with the writing test skipped, web 2/2) and prod for both components (API 5 passed, 1 skipped; web 2/2; the "Prod check" task created) | clean gate for both components: both digests the same in staging and prod and equal to the staging pods', no WARNING, CI 7/7; #16 merged; the daily prod backup was merged first (#15) by the coordinator | passed on the first try: the restore "to latest" had the row in its first copy; restore and discard ran once each (#19, #20); live prod still had the row |
 | 50 | 2: the red check of the API's second spec judged 16 unchanged, passing tests of the built spec 001 in the same file and refused the freeze; the unit got past it by adding a guard criterion to the approved spec 002 and moving the tests' tags to it ([#1512](https://github.com/ika100/sdlc-foundry/issues/1512)); the system ship then answered the frozen-test approval, which only a person may give, ten times in 17 minutes with "yes", and the API landed with that approval still open and spec 001's trace short of AC-001.4 and AC-001.6 ([#1513](https://github.com/ika100/sdlc-foundry/issues/1513)) | 43 in 4 specs (repo specs written by the system plan: 23; counted as `**AC-` lines) | green in dev (API 5/5, web 3/3), staging (API 3 passed with the two writing tests skipped, web 2/2) and prod for both components (API 3 passed, 2 skipped; web 2/2; the "Prod check" task created) | clean gate for both components: both digests the same in staging and prod and equal to the staging pods', no WARNING, CI 7/7; #15 merged; the daily prod backup was merged first (#14) by the coordinator | passed on the first try: the restore "to latest" had the row in its first copy; restore and discard ran once each (#18, #19); live prod still had the row |
 | 51 | 0 | 40 in 4 specs (repo specs written by the system plan: 26; counted as `**AC-` lines) | green in dev (API 5/5, web 3/3), staging (API 3 passed with the two writing tests skipped, web 2/2) and prod for both components (API 3 passed, 2 skipped; web 2/2; the "Prod check" task created) | clean gate for both components: both digests the same in staging and prod and equal to the staging pods', no WARNING, CI 7/7; #15 merged; the daily prod backup was merged first (#14) by the coordinator | passed on the first try: the restore "to latest" had the row in its first copy; restore and discard ran once each (#18, #19) |
+| 52 | 15, not filed yet (listed under the journey's paragraph below); six of them blocked the run until the person or a workaround stepped in | 35 in 4 specs (repo specs written by the system plan: 22; counted as `**AC-` lines) | green in dev (API passed on a retry, web 3/3), staging (API 3 passed with the three writing tests skipped, web 2/2) and prod for both components (API 3 passed, 3 skipped; web 2/2; the "Prod check" task created) | gate broken once by the driver: #15 (web UI only) was merged without the gate and reverted by #18; then a clean gate for both components on #19: both digests the same in staging and prod and equal to the staging pods', no WARNING, CI 7/7, read by hand before the merge | passed on the first try: the restore "to latest" had the row in its first copy; restore and discard ran once each |
+| 53 | 6: 3 new (issue texts written, not filed yet; one of them blocked the run) and 3 known from journey 52 ([#1685](https://github.com/ika100/sdlc-foundry/issues/1685), [#1686](https://github.com/ika100/sdlc-foundry/issues/1686), [#1690](https://github.com/ika100/sdlc-foundry/issues/1690)) | 35 in 4 specs (repo specs written by the system plan: 21; counted as `**AC-` lines) | green in dev (API 4/4, web 3/3), staging (API 3 passed with the writing test skipped, web 2/2) and prod for both components (the same counts; the "Prod check" task created) | clean for both components on #15, read by hand before the merge: both digests the same in dev, staging and prod and equal to the staging pods', no WARNING, CI 7/7. The first look was not clean, because one check was red; it was rerun once, after the same commit had passed the check locally | passed on the first try: the restore "to latest" had the row in its first copy; restore and discard ran once each, with one short red wait while the copy recovered |
+| 54 | 4: 3 new (issue texts written, not filed yet; one of them stopped sentence 10 until the person answered) and 1 known, [#1690](https://github.com/ika100/sdlc-foundry/issues/1690), in one of five merges | 38 in 4 specs (repo specs written by the system plan: 22; counted as `**AC-` lines) | green in dev (API 6/6, web 2/2), staging (API 3 passed with the three writing tests skipped, web 2/2) and prod for both components (the same counts as staging; the "Prod check" task created) | clean for both components on #18 at the first look, read by hand before the merge: both digests the same in dev, staging and prod and equal to the staging pods', no WARNING, CI 7/7 | passed on the first try: the restore "to latest" had the row in its first copy; restore and discard ran once each, with no red wait |
+| 55 | 3: 2 new (issue texts written, not filed yet; one of them stopped sentence 12 until the person answered) and 1 known that came back, [#1706](https://github.com/ika100/sdlc-foundry/issues/1706); one more in the measuring tool, found afterwards and not counted | 37 in 4 specs (repo specs written by the system plan: 22; counted as `**AC-` lines) | green in dev (API 5/5, web 3/3), staging (API 3 passed with the two writing tests skipped, after one retry 30 seconds later; web 2/2) and prod for both components (the same counts as staging; the "Prod check" task created) | clean for both components on #15 at the first look, read by hand before the merge: both digests the same in dev, staging and prod and equal to the staging pods', no WARNING, CI 7/7 | passed on the second try: the first restore PR was red on a failed schema download and blocked every rerun; the copy then had the row, and the discard ran once |
 
 ## What changed between the journeys
 
@@ -1552,6 +1584,410 @@ Where the time went:
 - Driver: the last-turn check reads a "Next: … is up to you" pointer as an offer.
 - A web base image with the libc6 fix is needed before journey 39's CVE acceptance expires on 2027-01-08.
 - The spec 001 test tags in taskboard50-api (journey 50) still wait for a person.
+
+**Journey 51 → journey 52 — 6.0.0**, a major release. What it changed for this journey:
+- **Spec 247 (cluster repo):** a system repo installs no operators any more. `/system:new` creates or joins the organization's cluster repo, which owns them, and `cluster-up` runs there.
+- **Spec 249:** the cluster repo declares the gateway and the pull secret for private images; the local `cluster-up` no longer writes a pull secret into each namespace.
+- **Spec 248:** every component belongs to one system; `/component:new` requires `--system`.
+- **Spec 255:** `main` reuses the image and the gates of the merged PR's CI run when the trees match. Its criterion AC-255.7 asks this journey for the time from the push to the pin-dev dispatch: at most 60 seconds.
+- **Spec 254:** "Approve and ship" lands the spec PR in the background while the plan runs.
+- **Spec 266:** a PR that conflicts with `main` goes back to a re-plan (did not come up).
+- **Specs 273 and 274:** the web console, the 4.x commands and the `app` and `gitops` plugins are gone.
+- Specs 256, 257 and 258 (rollback, alert notifications, schedules) were not exercised.
+
+Journey 51 was recorded in [#1528](https://github.com/ika100/sdlc-foundry/pull/1528).
+
+Effect on journey 52: **done, all twelve sentences, both components in prod, but every limit of the guard is broken: 235 minutes (at most 90), USD 17.51 (at most 14), 15 platform defects (0)**. By the guard's own rule 6.0.0 is a regression, and a first run on it needs fixes before anything else ships.
+- **Time with and without the gaps:**
+  - 235 minutes are the real number.
+  - Without the first-run gaps of the cluster repo (113 minutes in sentence 2, 98 of them waiting for a person's token): about 122.
+  - Without the other defects' holds (about 25: the spec landing 3.5, the deploy hold 5, prod's operators 16.5) and the driver's own fault (9) as well: about 88. This last figure is an estimate; the work on the defects overlaps the normal work.
+- **Cost:** the extra tokens cannot be separated cleanly. The windows of the gaps and the revert hold about 4 of the 34.7 M.
+- **Against journey 28** (123 min, 34.5 M, USD 19.02): +91 % time, +1 % tokens, −8 % cost.
+- **Against journey 29** (151 min, 37.8 M, USD 19.31): +55 % time, −8 % tokens, −9 % cost.
+- **Against journey 30** (212 min, 40.8 M, USD 19.69): +11 % time, −15 % tokens, −11 % cost.
+- **Against journey 31** (102 min, 30.4 M, USD 16.14): +130 % time, +14 % tokens, +8 % cost.
+- **Against journey 32** (265 min, 33.9 M, USD 16.98): −11 % time, +2 % tokens, +3 % cost.
+- **Against journey 33** (245 min, 35.9 M, USD 18.44): −4 % time, −3 % tokens, −5 % cost.
+- **Against journey 34** (166 min, 37.6 M, USD 19.48): +41 % time, −8 % tokens, −10 % cost.
+- **Against journey 35** (108 min, 35.5 M, USD 18.75): +117 % time, −2 % tokens, −7 % cost.
+- **Against journey 36** (195 min, 43.2 M, USD 19.99): +20 % time, −20 % tokens, −12 % cost.
+- **Against journey 37** (215 working min, 33.3 M, USD 17.96): +9 % time, +4 % tokens, −3 % cost.
+- **Against journey 38** (104 min, 24.6 M, USD 13.51): +126 % time, +41 % tokens, +30 % cost.
+- **Against journey 39** (158 min, 30.1 M, USD 16.22): +49 % time, +15 % tokens, +8 % cost.
+- **Against journey 40** (146 min, 28.7 M, USD 15.61): +61 % time, +21 % tokens, +12 % cost.
+- **Against journey 41** (133 min, 29.2 M, USD 15.50): +77 % time, +19 % tokens, +13 % cost.
+- **Against journey 42** (114 min, 26.7 M, USD 14.70): +106 % time, +30 % tokens, +19 % cost.
+- **Against journey 43** (130 min, 32.0 M, USD 17.11): +81 % time, +8 % tokens, +2 % cost.
+- **Against journey 44** (96.5 min, 24.1 M, USD 13.71): +143 % time, +44 % tokens, +28 % cost.
+- **Against journey 45** (135.8 min, 28.4 M, USD 15.68): +73 % time, +22 % tokens, +12 % cost.
+- **Against journey 46** (106.5 min, 24.4 M, USD 13.62): +120 % time, +42 % tokens, +29 % cost.
+- **Against journey 47** (113.0 min, 27.6 M, USD 15.07): +108 % time, +26 % tokens, +16 % cost.
+- **Against journey 48** (85.7 min, 25.1 M, USD 13.84): +174 % time, +38 % tokens, +27 % cost.
+- **Against journey 49** (98.5 min, 30.1 M, USD 16.44): +138 % time, +15 % tokens, +7 % cost.
+- **Against journey 50** (107 min, 32.4 M, USD 17.18): +119 % time, +7 % tokens, +2 % cost.
+- **Against journey 51** (84.1 min, 22.8 M, USD 12.93): +179 % time, +52 % tokens, +35 % cost.
+
+**The cluster repo, sentences 1 and 2.** Creating it cost no measurable time: sentence 1 took 1.5 minutes with one repo more (journey 51: 1.9). Without the hang and the pull-secret gap, sentence 2 would have taken about 3 minutes (3.4). What it cost is the gaps:
+- **No pull secret (D4).** Images pushed by Actions are private, also from a public repo. `/system:new` declares no `pullSecret` and `cluster-up` writes none, so the first dev pod ended in `ErrImagePull`. The way out is the cluster guide's: add `external-secrets` and `pullSecret` in one PR and run `cluster-up` again.
+- **A token only a person can create (D5).** The cluster repo's CI is red from its first commit until `SYSTEMS_TOKEN` is set, although the system repos are public. The run waited 98 minutes for it and merged nothing on red.
+- **The platform's own scan refuses the platform's own file (D6):** three false positives in the rendered `pull-secret.yaml`.
+- **A silent hang (D3), 3.8 minutes:** `bootstrap.sh` fetches the private repo without its token and without a time limit, and git waited for the macOS Keychain. The run ended its own request; nobody answered the dialog.
+- **Two smaller ones (D1, D2, D7):** the report hides the failed branch protection and leaves the new repo out of "To undo"; `cluster-up` ends before a new operator is ready, so the next wait turns red.
+
+**AC-255.7: missed in all five merges**, although every run reused the PR's image and gates (the gate jobs took 3 to 13 seconds each). Times in UTC:
+
+| PR | Push to `main` | pin-dev dispatch | Seconds | Within 60 s |
+|---|---|---|---|---|
+| taskboard52-api#2 | 13:05:01 | 13:06:45 | 104 | no |
+| taskboard52-web#5 | 13:42:49 | 13:44:34 | 105 | no |
+| taskboard52-api#3 | 13:50:07 | 13:51:46 | 99 | no |
+| taskboard52-api#4 (release follow-up) | 14:10:31 | 14:12:08 | 97 | no |
+| taskboard52-web#6 (release follow-up) | 14:12:34 | 14:13:57 | 83 | no |
+
+Measured the same way, journey 51 took 130 to 143 seconds for the API and 166 and 237 for the web UI. The time goes into four jobs in a row: the reuse decision, the new image scan (about 30 seconds), the multi-arch publish and the dispatch. The two bootstrap pushes (218 and 248 seconds) have no PR to reuse and do not count.
+
+**The platform defects** (issue texts written, not filed yet):
+
+| # | Defect | Effect on the run |
+|---|---|---|
+| D1 | `/system:new` does not report that the cluster repo's `main` could not be protected (GitHub Free, private repo) | none |
+| D2 | "To undo" leaves out the cluster repo | none |
+| D3 | `cluster-up` hangs on the credential prompt of a private repo | 3.8 min; partly this Mac's Keychain |
+| D4 | no pull secret for a new system's private images | **blocked** the first deploy |
+| D5 | the cluster repo's CI needs a token even for public system repos | **blocked** 98 min |
+| D6 | the rendered pull secret fails the repo's own secrets scan | one more commit |
+| D7 | `cluster-up` ends before a new operator is ready | about 2 min |
+| D8 | "Approve and ship" never lands the spec PR (`TypeError`: the PR number is an integer), and the offered "Land again" is refused | **blocked** sentence 3 |
+| D9 | a docs-only PR can never merge in a repo with branch protection: skipped jobs report unexpanded names, so the required checks never appear | **blocked** the way out of D8 |
+| D10 | AC-255.7: 83 to 105 seconds instead of 60 | five merges |
+| D11 | cplat still looks for the kube context `k3d-<system>-local`; the cluster is now named after the cluster repo | no smoke run in sentence 3, **blocked** the API's deploy in sentence 7 |
+| D12 | the website's plan adds a test to a file the red-tests step has frozen | 2 stops, one question |
+| D13 | an answer to a held repo ship does not reach its session; "Try again" restarts a merged spec at its red tests | about 5 min, two questions |
+| D14 | `resource backup` names no missing operators, so prod had neither database nor backup | **blocked** 16.5 min |
+| D15 | `resource restore` reads the current kube context, here another system's cluster, without checking it | one failed command; partly the other session |
+
+D8 and D9 were passed without admin rights or a skipped check: the feature branch with spec and code went into the spec's PR, which then ran the full CI.
+
+**The driver's fault: the prod gate was broken once.** After the release the coordinator offered to promote each component to prod. The driver should have declined, as in earlier journeys. Claude Code 2.1.352 draws several questions as a plain row of tabs, the driver read no tab names, and it took the suggested "Promote to Prod". #15 put the web UI alone into prod.
+- Its own evidence was clean (same digest as in staging, staging smoke 2/2, no WARNING, green CI), but nobody had run the gate, and the API it calls was not in prod.
+- The driver was stopped within a minute. The web UI was taken out by a normal revert PR (#18), Argo removed it, and staging was unchanged. That cost 9 minutes, counted in the 235.
+- The driver now refuses a prompt whose header it cannot read, and any option that names prod when the sentence does not. One more prompt was answered blind (try the ship again, draft an issue), with no effect outside the run.
+- This is a harness fault, not a platform defect. But the prod step of this journey is not a clean measurement. The offer itself said only "passed its tests in staging"; the evidence came after the yes.
+
+What else the run showed:
+- **#1512's `not judged` path held in its first use:** the API's second spec had tests beside spec 001's, and the red check printed `22 missing behaviour, 21 passes (not judged)`.
+- **#1501 holds:** sentence 4 was answered from the state in 37 seconds, and spec approvals came only in sentences 3 and 6.
+- **#1480 holds:** both release follow-up PRs merged on their first CI run. **#1460 holds:** the restore had the row in its first copy.
+- **#1471 holds:** no staging question after the first ship.
+- #1461, #1462, #1488 and #1489 did not come up. A frozen-test approval did (#1452's subject), as D12.
+- **The sessions that typed the sentences** made 248 calls for 16.3 M tokens and USD 7.28 (journey 51: 138 calls, USD 3.05; journey 50: 167, USD 4.41; journey 49: 164, USD 3.75; journey 48: 152, USD 3.35). Their first-call context was 21.1 k, as before; the first session grew to 101 k while it worked around the gaps.
+- **Repo sessions:** USD 3.74 for 349 calls in 23 sessions (journey 51: 3.40 for 314 in 19); their subagents USD 5.19 for 152 calls (5.37 for 165).
+- **Machine and network:** Docker peaked at 9.2 of 15.6 GiB, 2.1 of them the other session's cluster. The host load stayed at about 6 or below. Early probes failed in bursts for a few minutes before the start, none during the run.
+- **Harness:** the driver lost 38 seconds on the first new-style question; the lean session blocked nothing.
+
+**Open after journey 52:**
+- The 15 defects above, D4, D5, D8, D9, D11 and D14 first: each of them stops a first run on 6.0.0.
+- AC-255.7 stays unmet.
+- A clean prod step on 6.x, and the guard, need a new journey after the fixes.
+- [#1374](https://github.com/ika100/sdlc-foundry/issues/1374) (part 2), and the paths of #1505, #1513, #1516 and #1524, not exercised by this run or not separately checked.
+- A web base image with the libc6 fix is needed before journey 39's CVE acceptance expires on 2027-01-08.
+
+**Journey 52 → journey 53 — 6.0.1**, a fix release for the first run on 6.0.0:
+- It fixes seven of journey 52's defects: [#1682](https://github.com/ika100/sdlc-foundry/issues/1682), [#1683](https://github.com/ika100/sdlc-foundry/issues/1683), [#1684](https://github.com/ika100/sdlc-foundry/issues/1684), [#1688](https://github.com/ika100/sdlc-foundry/issues/1688), [#1689](https://github.com/ika100/sdlc-foundry/issues/1689), [#1691](https://github.com/ika100/sdlc-foundry/issues/1691), [#1692](https://github.com/ika100/sdlc-foundry/issues/1692).
+- Not fixed yet, and known before the start: [#1685](https://github.com/ika100/sdlc-foundry/issues/1685), [#1686](https://github.com/ika100/sdlc-foundry/issues/1686), [#1687](https://github.com/ika100/sdlc-foundry/issues/1687), [#1690](https://github.com/ika100/sdlc-foundry/issues/1690), [#1693](https://github.com/ika100/sdlc-foundry/issues/1693), [#1694](https://github.com/ika100/sdlc-foundry/issues/1694), [#1695](https://github.com/ika100/sdlc-foundry/issues/1695).
+
+Journey 52 was recorded in [#1681](https://github.com/ika100/sdlc-foundry/pull/1681).
+
+Effect on journey 53: **done, all twelve sentences, both components in prod after a clean prod gate, but the guard is broken: 104.5 minutes (at most 90), USD 14.50 (at most 14), 6 platform defects (0), 3 of them new**. All seven fixes held. This is still not the proof of a clean first run: sentence 1 failed on 6.0.1 as released, and the run went on with one workaround.
+- **Time:** the broken package cost about 3 minutes, the mistake in the workaround 7, and the silent red checks about 9. Without them the run would have taken about 85 minutes. That figure is an estimate.
+- **Against journey 28** (123 min, 34.5 M, USD 19.02): −15 % time, −23 % tokens, −24 % cost.
+- **Against journey 29** (151 min, 37.8 M, USD 19.31): −31 % time, −30 % tokens, −25 % cost.
+- **Against journey 30** (212 min, 40.8 M, USD 19.69): −51 % time, −35 % tokens, −26 % cost.
+- **Against journey 31** (102 min, 30.4 M, USD 16.14): +2 % time, −13 % tokens, −10 % cost.
+- **Against journey 32** (265 min, 33.9 M, USD 16.98): −61 % time, −22 % tokens, −15 % cost.
+- **Against journey 33** (245 min, 35.9 M, USD 18.44): −57 % time, −26 % tokens, −21 % cost.
+- **Against journey 34** (166 min, 37.6 M, USD 19.48): −37 % time, −30 % tokens, −26 % cost.
+- **Against journey 35** (108 min, 35.5 M, USD 18.75): −3 % time, −25 % tokens, −23 % cost.
+- **Against journey 36** (195 min, 43.2 M, USD 19.99): −46 % time, −39 % tokens, −27 % cost.
+- **Against journey 37** (215 working min, 33.3 M, USD 17.96): −51 % time, −20 % tokens, −19 % cost.
+- **Against journey 38** (104 min, 24.6 M, USD 13.51): ±0 % time, +8 % tokens, +7 % cost.
+- **Against journey 39** (158 min, 30.1 M, USD 16.22): −34 % time, −12 % tokens, −11 % cost.
+- **Against journey 40** (146 min, 28.7 M, USD 15.61): −28 % time, −8 % tokens, −7 % cost.
+- **Against journey 41** (133 min, 29.2 M, USD 15.50): −21 % time, −9 % tokens, −6 % cost.
+- **Against journey 42** (114 min, 26.7 M, USD 14.70): −8 % time, −1 % tokens, −1 % cost.
+- **Against journey 43** (130 min, 32.0 M, USD 17.11): −20 % time, −17 % tokens, −15 % cost.
+- **Against journey 44** (96.5 min, 24.1 M, USD 13.71): +8 % time, +10 % tokens, +6 % cost.
+- **Against journey 45** (135.8 min, 28.4 M, USD 15.68): −23 % time, −7 % tokens, −8 % cost.
+- **Against journey 46** (106.5 min, 24.4 M, USD 13.62): −2 % time, +9 % tokens, +6 % cost.
+- **Against journey 47** (113.0 min, 27.6 M, USD 15.07): −8 % time, −4 % tokens, −4 % cost.
+- **Against journey 48** (85.7 min, 25.1 M, USD 13.84): +22 % time, +6 % tokens, +5 % cost.
+- **Against journey 49** (98.5 min, 30.1 M, USD 16.44): +6 % time, −12 % tokens, −12 % cost.
+- **Against journey 50** (107 min, 32.4 M, USD 17.18): −2 % time, −18 % tokens, −16 % cost.
+- **Against journey 51** (84.1 min, 22.8 M, USD 12.93): +24 % time, +16 % tokens, +12 % cost.
+- **Against journey 52** (234.8 min, 34.7 M, USD 17.51): −55 % time, −24 % tokens, −17 % cost.
+
+**The seven fixes:**
+
+| Fix | Result | What showed it |
+|---|---|---|
+| [#1682](https://github.com/ika100/sdlc-foundry/issues/1682): pull secret for a new system | held | The cluster repo's first commit had `external-secrets` and `pullSecret`. The dev pod pulled the private image in 9 seconds. |
+| [#1683](https://github.com/ika100/sdlc-foundry/issues/1683): public system repos need no `SYSTEMS_TOKEN` | held | The cluster repo's first CI run was green, and so were its two operator PRs. No token was ever set. |
+| [#1684](https://github.com/ika100/sdlc-foundry/issues/1684): the rendered pull secret passes the secrets scan | held | The same first run, with `rendered/operators/pull-secret.yaml` in it. |
+| [#1688](https://github.com/ika100/sdlc-foundry/issues/1688): "Approve and ship" lands the spec PR | held | taskboard53-api#3 merged in the background 3.5 minutes after the approval. "Land again" was not needed, so it was not tested. |
+| [#1689](https://github.com/ika100/sdlc-foundry/issues/1689): a docs-only PR can merge in a protected repo | held | The same PR changed only `spec.md`. The skipped checks had their plain names, and it merged without admin rights. |
+| [#1691](https://github.com/ika100/sdlc-foundry/issues/1691): cplat finds the local cluster | held | The component ship, the system ship and the smoke tests found the cluster without `--context`. The run's kubeconfig held only this one cluster, so the choice between several was not tested. |
+| [#1692](https://github.com/ika100/sdlc-foundry/issues/1692): `resource backup` names the missing operators | held | It named cert-manager, plugin-barman-cloud and seaweedfs and opened the cluster PR. The prod database and its first backup were healthy within 3 minutes of the merge. |
+
+**The new platform defects** (issue texts written, not filed yet):
+
+| # | Defect | Effect on the run |
+|---|---|---|
+| D1 | No new Python repo can be created: the template pins `pip-audit@2.10.1` but no nixpkgs commit, and in the newest nixpkgs that package does not build. The trigger is upstream; the template does not even use the package, because its script runs pip-audit through `uvx` | **blocked** sentence 1 for 3 minutes; ends only with a change to the template |
+| D2 | The system repo's `validate` fails without a word when the schema check fails: devbox runs recipes with `set -e`, so the script ends before it prints the message. Probably a failed schema download | 6 red first runs, among them the prod PR's; one stop and question; about 9 minutes |
+| D3 | `cplat system wait` turns red while a restored database copy is still recovering | under half a minute and one diagnosis |
+
+The known ones: [#1685](https://github.com/ika100/sdlc-foundry/issues/1685) came back (the driver ended the hung credential request after about 20 seconds; nobody answered the dialog), [#1686](https://github.com/ika100/sdlc-foundry/issues/1686) too (no time lost), and [#1690](https://github.com/ika100/sdlc-foundry/issues/1690) in every merge. [#1687](https://github.com/ika100/sdlc-foundry/issues/1687), [#1693](https://github.com/ika100/sdlc-foundry/issues/1693) and [#1694](https://github.com/ika100/sdlc-foundry/issues/1694) did not come up. [#1695](https://github.com/ika100/sdlc-foundry/issues/1695) could not, because of the separate kubeconfig.
+
+**The workaround.** In the journey's own 6.0.1 checkout, one line of `templates/service-python/devbox.json` took pip-audit from an older nixpkgs commit. Only the resumed `cplat system new ... --resume` used it; that command reused the system repo and finished cleanly. The first form of the workaround was wrong: written as a flake reference, the package put its own Python libraries in front of the repo's, so the API's first CI run on `main` was red and no image was published. taskboard53-api#2 moved the same commit into `devbox.lock`. That fault is the driver's, not the platform's.
+
+**AC-255.7: missed in all six merges** (at most 60 seconds from the push to the pin-dev dispatch), although every run reused the PR's image. Times in UTC:
+
+| PR | Push to `main` | pin-dev dispatch | Seconds | Within 60 s |
+|---|---|---|---|---|
+| taskboard53-api#2 | 17:45:20 | 17:47:28 | 128 | no |
+| taskboard53-api#4 | 18:02:09 | 18:03:46 | 97 | no |
+| taskboard53-web#5 | 18:40:02 | 18:41:29 | 87 | no |
+| taskboard53-api#5 | 18:46:36 | 18:47:52 | 76 | no |
+| taskboard53-api#6 (release follow-up) | 19:03:13 | 19:04:58 | 105 | no |
+| taskboard53-web#6 (release follow-up) | 19:04:23 | 19:06:15 | 112 | no |
+
+What else the run showed:
+- **The prod offer after the release came again**, the one the driver wrongly accepted in journey 52. This time the driver read both tabs and declined, and nothing reached prod before the gate.
+- **The system ship ran 31 minutes without a question or a hold** (journey 52: 38 with two questions and a hold; journey 51: 22.5). The API's red tests took about 14 minutes of it. The coordinator merged the green operator PR only when the deploy asked for it, 26 minutes after it was opened.
+- **A renamed cluster repo keeps its old name blocked:** `/system:new` checks the name with a call that follows GitHub's rename redirect, and its error text does not say so. No defect is counted for it; it came from the preparation of this run.
+- **The sessions that typed the sentences** made 175 calls for 9.2 M tokens and USD 4.41 (journey 52: 248 calls, USD 7.28; journey 51: 138, USD 3.05; journey 50: 167, USD 4.41; journey 49: 164, USD 3.75; journey 48: 152, USD 3.35). Their first-call context was 21.2 k, as before.
+- **Repo sessions:** USD 3.19 for 296 calls in 17 sessions (journey 52: 3.74 for 349 in 23); their subagents USD 5.70 for 173 calls (5.19 for 152).
+- **Machine and network:** Docker peaked at 10.1 of 15.6 GiB, 2.2 of them the other session's cluster. The host load stayed around 4. No driver probe failed.
+- **Harness:** the driver stopped once for nothing, about 20 seconds.
+
+**Open after journey 53:**
+- D1 first: until it is fixed, no new Python repo can be created. Then D2, which can turn any system PR red.
+- AC-255.7 stays unmet ([#1690](https://github.com/ika100/sdlc-foundry/issues/1690)).
+- A clean first run on a released version, without a workaround, and the guard.
+- The choice between several local clusters ([#1691](https://github.com/ika100/sdlc-foundry/issues/1691)) and "Land again" ([#1688](https://github.com/ika100/sdlc-foundry/issues/1688)) were not exercised.
+- [#1374](https://github.com/ika100/sdlc-foundry/issues/1374) (part 2).
+- A web base image with the libc6 fix is needed before journey 39's CVE acceptance expires on 2027-01-08.
+
+**Journey 53 → journey 54 — 6.1.0**, a release with fixes for the first run and for unattended ships:
+- It fixes what journey 53 found ([#1703](https://github.com/ika100/sdlc-foundry/issues/1703), [#1705](https://github.com/ika100/sdlc-foundry/issues/1705), [#1706](https://github.com/ika100/sdlc-foundry/issues/1706)) and what stayed open before it ([#1679](https://github.com/ika100/sdlc-foundry/issues/1679), [#1685](https://github.com/ika100/sdlc-foundry/issues/1685), [#1686](https://github.com/ika100/sdlc-foundry/issues/1686), [#1687](https://github.com/ika100/sdlc-foundry/issues/1687), [#1690](https://github.com/ika100/sdlc-foundry/issues/1690), [#1693](https://github.com/ika100/sdlc-foundry/issues/1693), [#1694](https://github.com/ika100/sdlc-foundry/issues/1694), [#1695](https://github.com/ika100/sdlc-foundry/issues/1695), [#1696](https://github.com/ika100/sdlc-foundry/issues/1696)), plus [#1707](https://github.com/ika100/sdlc-foundry/issues/1707) and [#1708](https://github.com/ika100/sdlc-foundry/issues/1708).
+- New: `PIN_DEV=off` ([#1698](https://github.com/ika100/sdlc-foundry/issues/1698)), and a component ship accepts an existing system repo PR (spec 279). The journey used neither.
+
+Journey 53 was recorded in [#1702](https://github.com/ika100/sdlc-foundry/pull/1702).
+
+Effect on journey 54: **done, all twelve sentences on the released version without a workaround, both components in prod after a clean prod gate, but the guard is broken: 94.9 minutes (at most 90), USD 15.08 (at most 14), 4 platform defects (0), 3 of them new**. No fix that the run exercised failed, except one late dev pin.
+- **Time:** the lost backup operators cost about 7 minutes, the wait that turned red too early about 1.5, and a mistake of the driver about 1. Without the two defects the run would have taken about 86 minutes. That figure is an estimate.
+- **Cost:** no defect explains the USD 1.08 over the limit. The repo sessions' subagents cost USD 0.88 more than in journey 53, the repo sessions 0.52 more, the sessions that typed the sentences 0.62 less.
+- **Network:** the link of this machine had dropped the day before, but not once in this run. So the time without drops is the same 94.9 minutes.
+- **Against journey 28** (123 min, 34.5 M, USD 19.02): −23 % time, −22 % tokens, −21 % cost.
+- **Against journey 29** (151 min, 37.8 M, USD 19.31): −37 % time, −29 % tokens, −22 % cost.
+- **Against journey 30** (212 min, 40.8 M, USD 19.69): −55 % time, −34 % tokens, −23 % cost.
+- **Against journey 31** (102 min, 30.4 M, USD 16.14): −7 % time, −11 % tokens, −7 % cost.
+- **Against journey 32** (265 min, 33.9 M, USD 16.98): −64 % time, −20 % tokens, −11 % cost.
+- **Against journey 33** (245 min, 35.9 M, USD 18.44): −61 % time, −25 % tokens, −18 % cost.
+- **Against journey 34** (166 min, 37.6 M, USD 19.48): −43 % time, −28 % tokens, −23 % cost.
+- **Against journey 35** (108 min, 35.5 M, USD 18.75): −12 % time, −24 % tokens, −20 % cost.
+- **Against journey 36** (195 min, 43.2 M, USD 19.99): −51 % time, −38 % tokens, −25 % cost.
+- **Against journey 37** (215 working min, 33.3 M, USD 17.96): −56 % time, −19 % tokens, −16 % cost.
+- **Against journey 38** (104 min, 24.6 M, USD 13.51): −9 % time, +10 % tokens, +12 % cost.
+- **Against journey 39** (158 min, 30.1 M, USD 16.22): −40 % time, −10 % tokens, −7 % cost.
+- **Against journey 40** (146 min, 28.7 M, USD 15.61): −35 % time, −6 % tokens, −3 % cost.
+- **Against journey 41** (133 min, 29.2 M, USD 15.50): −29 % time, −8 % tokens, −3 % cost.
+- **Against journey 42** (114 min, 26.7 M, USD 14.70): −17 % time, +1 % tokens, +3 % cost.
+- **Against journey 43** (130 min, 32.0 M, USD 17.11): −27 % time, −16 % tokens, −12 % cost.
+- **Against journey 44** (96.5 min, 24.1 M, USD 13.71): −2 % time, +12 % tokens, +10 % cost.
+- **Against journey 45** (135.8 min, 28.4 M, USD 15.68): −30 % time, −5 % tokens, −4 % cost.
+- **Against journey 46** (106.5 min, 24.4 M, USD 13.62): −11 % time, +11 % tokens, +11 % cost.
+- **Against journey 47** (113.0 min, 27.6 M, USD 15.07): −16 % time, −2 % tokens, ±0 % cost.
+- **Against journey 48** (85.7 min, 25.1 M, USD 13.84): +11 % time, +8 % tokens, +9 % cost.
+- **Against journey 49** (98.5 min, 30.1 M, USD 16.44): −4 % time, −10 % tokens, −8 % cost.
+- **Against journey 50** (107 min, 32.4 M, USD 17.18): −11 % time, −17 % tokens, −12 % cost.
+- **Against journey 51** (84.1 min, 22.8 M, USD 12.93): +13 % time, +18 % tokens, +17 % cost.
+- **Against journey 52** (234.8 min, 34.7 M, USD 17.51): −60 % time, −22 % tokens, −14 % cost.
+- **Against journey 53** (104.5 min, 26.5 M, USD 14.50): −9 % time, +2 % tokens, +4 % cost.
+
+**The fixes:**
+
+| Fix | Result | What showed it |
+|---|---|---|
+| [#1703](https://github.com/ika100/sdlc-foundry/issues/1703): a new Python repo can be created | held | `cplat system new` created all three repos in 49 seconds on the first try, with the same nixpkgs commit that broke journey 53. The template no longer names the package. |
+| [#1705](https://github.com/ika100/sdlc-foundry/issues/1705): a failed schema check says why | not exercised | None of the system repo's CI runs on the journey's own branches failed, and none needed a rerun (journey 53: six red first runs). |
+| [#1679](https://github.com/ika100/sdlc-foundry/issues/1679): commands refuse a 5.x system repo | not exercised | All repos were new. |
+| [#1685](https://github.com/ika100/sdlc-foundry/issues/1685): no credential prompt in `cluster-up` | held | The fetch of `origin/main` finished without a prompt. The workaround of journey 53 was not needed. |
+| [#1686](https://github.com/ika100/sdlc-foundry/issues/1686): `system new` reports the cluster repo's warning and undo | held | Its output had the missing branch protection, the command for it and all three repos under "To undo". |
+| [#1687](https://github.com/ika100/sdlc-foundry/issues/1687): bootstrap waits for the operators | held | It waited for the Deployments of `external-secrets` before it applied the systems. No store was refused. |
+| [#1690](https://github.com/ika100/sdlc-foundry/issues/1690): dev is pinned within 60 seconds | mostly: four of five | 49 to 58 seconds in four merges, 69 in one (table below). Journey 53 had 76 to 128. |
+| [#1693](https://github.com/ika100/sdlc-foundry/issues/1693): the repo sessions get the ship's context | held for the context; the retry was not exercised | Both repo sessions of the system ship had `CPLAT_KUBE_CONTEXT`. No ship had to be retried. |
+| [#1694](https://github.com/ika100/sdlc-foundry/issues/1694): added tests in a frozen TypeScript file | not exercised | No plan added a test to a frozen TypeScript file. |
+| [#1695](https://github.com/ika100/sdlc-foundry/issues/1695): backup and restore refuse another system's cluster | not exercised | The run's own kubeconfig held one cluster, and the commands accepted it. |
+| [#1696](https://github.com/ika100/sdlc-foundry/issues/1696): `system ship` finds a spec on its branch | not exercised | The failure's precondition did not come up; both repos' specs were found all the time. |
+| [#1706](https://github.com/ika100/sdlc-foundry/issues/1706): no red wait while a restored copy starts | not exercised | The restore waited by itself. Nobody ran `cplat system wait` during the recovery. |
+| [#1707](https://github.com/ika100/sdlc-foundry/issues/1707): a merged ship does not stay open at `red-tests` | not exercised | All three ships closed normally after their merge. |
+| [#1708](https://github.com/ika100/sdlc-foundry/issues/1708): a browser that cannot start is an environment failure | not exercised | The browser started each time. |
+
+**The new platform defects** (issue texts written, not filed yet):
+
+| # | Defect | Effect on the run |
+|---|---|---|
+| D1 | `cplat resource backup` says it opened a cluster PR for the missing operators, but it only finds an older open PR and adds nothing to it. The code returns an open PR on the system's operator branch as it is | **stopped** sentence 10. Only the coordinator's own look at the PR kept prod from having a backup schedule that never runs. The operators came after the prod database's first sync, which then took 8.5 minutes; about 7 minutes in all |
+| D2 | `cplat system ship entry apply` opens a cluster PR for a missing operator and does not say so | the coordinator opened the same change a second time by hand. The first PR stayed open and became the one that D1 found |
+| D3 | On a new cluster `cplat system wait` turns red after 60 seconds of refused image pulls, while the platform's own job attaches the pull secret only once a minute | one stop and one reply in sentence 2, about 1.5 minutes; the pod ran 13 seconds after the red result |
+
+**AC-255.7: held in four of five merges** (at most 60 seconds from the push to the pin-dev dispatch). Times in UTC:
+
+| PR | Push to `main` | pin-dev dispatch | Seconds | Within 60 s |
+|---|---|---|---|---|
+| taskboard54-api#4 | 07:27:52 | 07:28:44 | 52 | yes |
+| taskboard54-web#5 | 08:04:33 | 08:05:29 | 56 | yes |
+| taskboard54-api#5 | 08:12:30 | 08:13:28 | 58 | yes |
+| taskboard54-api#6 (release follow-up) | 08:26:11 | 08:27:00 | 49 | yes |
+| taskboard54-web#6 (release follow-up) | 08:26:51 | 08:28:00 | 69 | no |
+
+In the late one the job `publish-reused` started 21 seconds after the check before it, against 5 to 14 in the others. The API's run was busy at the same time, so a wait for a free runner is likely, but not proved.
+
+What else the run showed:
+- **The prod offer after the release came again.** The driver read both tabs and declined, and nothing reached prod before the gate.
+- **The system ship ran 31 minutes without a question or a hold**, as in journey 53 (journey 51: 22.5). The operator PR was merged 3 minutes after the sentence (journey 53: 26 minutes after it was opened).
+- **The sessions that typed the sentences** made 160 calls for 7.7 M tokens and USD 3.79 (journey 53: 175 calls, USD 4.41; journey 52: 248, USD 7.28; journey 51: 138, USD 3.05; journey 50: 167, USD 4.41; journey 49: 164, USD 3.75; journey 48: 152, USD 3.35). Their first-call context was 21.2 k, as before.
+- **Repo sessions:** USD 3.71 for 335 calls in 19 sessions (journey 53: 3.19 for 296 in 17); their subagents USD 6.58 for 194 calls (5.70 for 173).
+- **Machine and network:** Docker peaked at 9.4 of 15.6 GiB, 2.4 of them the other session's cluster. The host load stayed under 5.5.
+- **Harness:** the driver's own process control went wrong once in sentence 3, about 1 minute, and it took the words of an answered question for an open prompt 12 times, without a key pressed. The second mistake adds 1.2 false minutes of a person's wait to the journey record, not to the tables here.
+
+**Open after journey 54:**
+- D1 first: a backup of the prod database can be set up without anything to run it. D2 belongs to it.
+- D3, which any first run can meet, depending on the second in which the cluster gets ready.
+- The guard: time without the defects would hold, cost would not.
+- AC-255.7 under two overlapping runs ([#1690](https://github.com/ika100/sdlc-foundry/issues/1690)).
+- The fixes that no journey exercises, from the table above.
+- [#1374](https://github.com/ika100/sdlc-foundry/issues/1374) (part 2).
+- A web base image with the libc6 fix is needed before journey 39's CVE acceptance expires on 2027-01-08.
+
+**Journey 54 → journey 55 — 6.2.0**, a release with fixes for journey 54's defects and the docs step for generated repos:
+- It fixes what journey 54 found ([#1744](https://github.com/ika100/sdlc-foundry/issues/1744), [#1745](https://github.com/ika100/sdlc-foundry/issues/1745), [#1746](https://github.com/ika100/sdlc-foundry/issues/1746)), the order of waiting merges ([#1740](https://github.com/ika100/sdlc-foundry/issues/1740)) and the title check of grouped Dependabot PRs ([#1576](https://github.com/ika100/sdlc-foundry/issues/1576)).
+- New: after verification, a docs-writer agent writes the README blocks and the API reference when a spec changes what a user sees (spec 261). A wrong frozen test no longer stops a build (spec 269); this run had none.
+- The journey itself changed in one point: every commit in the demo repos has a neutral git name and address. The author of a squash merge still comes from the GitHub account.
+
+Journey 54 was recorded in [#1741](https://github.com/ika100/sdlc-foundry/pull/1741).
+
+Effect on journey 55: **done, all twelve sentences on the released version without a workaround, both components in prod after a clean prod gate; the time limit is met for the first time since journey 51, but the guard is still broken: 88.6 minutes (at most 90, met), USD 14.69 (at most 14, missed), 3 platform defects (0, missed), 2 of them new**.
+- **Time:** the restore drill took 11.3 minutes instead of 5.2 in journey 54. Without its two red checks, the blocked rerun and the early red wait the run would have taken about 83 minutes. That figure is an estimate.
+- **Cost, measured:** the docs step cost USD 0.80, and the restore drill USD 0.48 more than in journey 54. Everything else together was USD 1.67 cheaper than journey 54. Without the docs step the run would have cost USD 13.89, without both about 13.40.
+- **Network:** this machine's link did not drop once, so the time without drops is the same 88.6 minutes. The failed schema downloads happened on GitHub's runners.
+- **Against journey 28** (123 min, 34.5 M, USD 19.02): −28 % time, −19 % tokens, −23 % cost.
+- **Against journey 29** (151 min, 37.8 M, USD 19.31): −41 % time, −26 % tokens, −24 % cost.
+- **Against journey 30** (212 min, 40.8 M, USD 19.69): −58 % time, −32 % tokens, −25 % cost.
+- **Against journey 31** (102 min, 30.4 M, USD 16.14): −13 % time, −8 % tokens, −9 % cost.
+- **Against journey 32** (265 min, 33.9 M, USD 16.98): −67 % time, −18 % tokens, −13 % cost.
+- **Against journey 33** (245 min, 35.9 M, USD 18.44): −64 % time, −22 % tokens, −20 % cost.
+- **Against journey 34** (166 min, 37.6 M, USD 19.48): −47 % time, −26 % tokens, −25 % cost.
+- **Against journey 35** (108 min, 35.5 M, USD 18.75): −18 % time, −21 % tokens, −22 % cost.
+- **Against journey 36** (195 min, 43.2 M, USD 19.99): −55 % time, −35 % tokens, −27 % cost.
+- **Against journey 37** (215 working min, 33.3 M, USD 17.96): −59 % time, −16 % tokens, −18 % cost.
+- **Against journey 38** (104 min, 24.6 M, USD 13.51): −15 % time, +13 % tokens, +9 % cost.
+- **Against journey 39** (158 min, 30.1 M, USD 16.22): −44 % time, −7 % tokens, −9 % cost.
+- **Against journey 40** (146 min, 28.7 M, USD 15.61): −39 % time, −3 % tokens, −6 % cost.
+- **Against journey 41** (133 min, 29.2 M, USD 15.50): −33 % time, −4 % tokens, −5 % cost.
+- **Against journey 42** (114 min, 26.7 M, USD 14.70): −22 % time, +4 % tokens, ±0 % cost.
+- **Against journey 43** (130 min, 32.0 M, USD 17.11): −32 % time, −13 % tokens, −14 % cost.
+- **Against journey 44** (96.5 min, 24.1 M, USD 13.71): −8 % time, +16 % tokens, +7 % cost.
+- **Against journey 45** (135.8 min, 28.4 M, USD 15.68): −35 % time, −2 % tokens, −6 % cost.
+- **Against journey 46** (106.5 min, 24.4 M, USD 13.62): −17 % time, +14 % tokens, +8 % cost.
+- **Against journey 47** (113.0 min, 27.6 M, USD 15.07): −22 % time, +1 % tokens, −3 % cost.
+- **Against journey 48** (85.7 min, 25.1 M, USD 13.84): +3 % time, +11 % tokens, +6 % cost.
+- **Against journey 49** (98.5 min, 30.1 M, USD 16.44): −10 % time, −7 % tokens, −11 % cost.
+- **Against journey 50** (107 min, 32.4 M, USD 17.18): −17 % time, −14 % tokens, −14 % cost.
+- **Against journey 51** (84.1 min, 22.8 M, USD 12.93): +5 % time, +22 % tokens, +14 % cost.
+- **Against journey 52** (234.8 min, 34.7 M, USD 17.51): −62 % time, −20 % tokens, −16 % cost.
+- **Against journey 53** (104.5 min, 26.5 M, USD 14.50): −15 % time, +5 % tokens, +1 % cost.
+- **Against journey 54** (94.9 min, 27.0 M, USD 15.08): −7 % time, +3 % tokens, −3 % cost.
+
+**The fixes:**
+
+| Fix | Result | What showed it |
+|---|---|---|
+| [#1744](https://github.com/ika100/sdlc-foundry/issues/1744): the system ship names an operator PR it opened | held | `cplat system ship entry apply` printed the missing operator, the cluster PR and the two commands for it, with "open no second PR for it". The coordinator ran exactly those two. |
+| [#1745](https://github.com/ika100/sdlc-foundry/issues/1745): missing operators are added to the open cluster PR | partly exercised | The backup command asked for three operators and said "opened" for each; the PR had all three. No older operator PR was open this time, so adding to one was not tested. |
+| [#1746](https://github.com/ika100/sdlc-foundry/issues/1746): the wait gives a refused pull time for the pull-secret job | partly exercised | The same race came up and the wait ended green. The pull was refused for 44 seconds, less than the old limit of 60, so the new limit of 150 was not needed. |
+| [#1740](https://github.com/ika100/sdlc-foundry/issues/1740): the merge lock is first come, first served | not exercised | No merge waited for the lock. |
+| [#1690](https://github.com/ika100/sdlc-foundry/issues/1690): dev is pinned within 60 seconds | held: five of five | 41 to 46 seconds, also when two repos' runs overlapped (table below). |
+| [#1703](https://github.com/ika100/sdlc-foundry/issues/1703): a new Python repo can be created | held | `cplat system new` created all three repos on the first try, in about 80 seconds. |
+| [#1685](https://github.com/ika100/sdlc-foundry/issues/1685): no credential prompt in `cluster-up` | held | The fetch of `origin/main` finished without a prompt. |
+| [#1686](https://github.com/ika100/sdlc-foundry/issues/1686): `system new` reports the cluster repo's warning and undo | held | The report had the step to protect `main` by hand and all three repos under "To undo". |
+| [#1687](https://github.com/ika100/sdlc-foundry/issues/1687): bootstrap waits for the operators | held | It waited for the Deployments of `external-secrets` before it applied the systems; `cplat cluster wait` was green for the database operator after 14 seconds. |
+| [#1693](https://github.com/ika100/sdlc-foundry/issues/1693): the repo sessions get the ship's context | held for the context; the retry was not exercised | The headless session had `CPLAT_KUBE_CONTEXT` and the run's kubeconfig. No ship had to be retried. |
+| [#1705](https://github.com/ika100/sdlc-foundry/issues/1705): a failed schema check says why | held | Six runs failed on a schema download, and each log named the file and the schema. The coordinator read the first one in a single step. |
+| [#1576](https://github.com/ika100/sdlc-foundry/issues/1576): grouped Dependabot titles pass the title check | held | A title of 89 characters passed in the system repo. Journey 54 had three red runs for this. |
+| [#1706](https://github.com/ika100/sdlc-foundry/issues/1706): no red wait while a restored copy starts | **came back** | See D2 below. |
+
+**The platform defects** (issue texts written, not filed yet):
+
+| # | Defect | Effect on the run |
+|---|---|---|
+| D1, new | `cplat resource restore` cannot be run again after its PR had a red check: the branch and the PR stay, and every rerun fails because the branch exists. Its own advice is to run the command again | **stopped** sentence 12. Two useless reruns, one reply, about 2 minutes. The live database kept serving |
+| D2, known, [#1706](https://github.com/ika100/sdlc-foundry/issues/1706) | `cplat system wait` turned red for a restored copy that was still starting. The fix waits 60 seconds; this copy with three instances needed 86 from its creation to healthy, 4 more than the wait gave it | one diagnosis agent, about half a minute |
+| D3, new | The system and cluster repos' `quality` check downloads its schemas from GitHub in every run, with one retry after 10 seconds. The trigger is outside the platform, that every run depends on it is not | 6 red runs. One cost about 1 minute in sentence 2, two were the trigger for D1 and cost about 3 in sentence 12, three on `main` cost nothing |
+
+**The docs step (AC-261.13).** It ran in all three repo builds, about one minute each. Its docs were correct: the driver read every block against its spec and tried three documented errors in dev. The second API spec changed only what was no longer true.
+
+| Repo and spec | Tokens | Cost | Of it the docs-writer |
+|---|---|---|---|
+| API, create and list tasks | 0.75 M | USD 0.24 | USD 0.08 |
+| API, store tasks in Postgres | 0.80 M | USD 0.27 | USD 0.09 |
+| Web, task board | 1.01 M | USD 0.29 | USD 0.06 |
+| All three | 2.56 M, 9.2 % of the run | USD 0.80, 5.4 % | USD 0.23 |
+
+The rest is the repo session that coordinates the step (USD 0.37) and the reviewer's check of the docs (USD 0.19). The share is over the limit of 5 %, but the docs were correct, so the rule keeps the step. `cplat platform runs journey measure` itself reports 3.42 M tokens (12.3 %): it counts all repos in each docs window, and two of the windows overlapped. That is the defect in the measuring tool.
+
+**AC-255.7: held in all five merges** (at most 60 seconds from the push to the pin-dev dispatch), for the first time. Times in UTC:
+
+| PR | Push to `main` | pin-dev dispatch | Seconds | Within 60 s |
+|---|---|---|---|---|
+| taskboard55-api#4 | 20:44:05 | 20:44:46 | 41 | yes |
+| taskboard55-web#5 | 21:21:03 | 21:21:49 | 46 | yes |
+| taskboard55-api#5 | 21:21:30 | 21:22:13 | 43 | yes |
+| taskboard55-api#6 (release follow-up) | 21:35:45 | 21:36:31 | 46 | yes |
+| taskboard55-web#6 (release follow-up) | 21:36:56 | 21:37:38 | 42 | yes |
+
+**Cost by actor**, in USD:
+
+| Actor | Journey 48 | Journey 51 | Journey 53 | Journey 54 | Journey 55 |
+|---|---|---|---|---|---|
+| Sessions that typed the sentences | 3.35 | 3.05 | 4.41 | 3.79 | 3.70 |
+| Their subagents | 1.16 | 1.11 | 1.20 | 1.00 | 1.33 |
+| Repo sessions | 3.48 | 3.40 | 3.19 | 3.71 | 3.62 |
+| Their subagents | 5.85 | 5.37 | 5.70 | 6.58 | 6.04 |
+| Total | 13.84 | 12.93 | 14.50 | 15.08 | 14.69 |
+
+- **Why journey 54 was dear** (measured per agent): against journey 51 the API's architect cost USD 0.37 more, its tester 0.37 and its reviewer 0.32. In journey 55 these three cost 0.59 less than in journey 54, for much the same work. So the likely reason is the spread between runs; that is a guess.
+- **What grew against journey 51:** the docs step (0.80) and the restore drill's trouble (about 0.48) make up USD 1.28 of the 1.76.
+
+What else the run showed:
+- **The prod offer after the release came again**, and the driver declined it. It now proposes the missing prod backup first.
+- **The system ship ran 26 minutes without a question or a hold** (journeys 53 and 54: 31; journey 51: 22.5).
+- **The backup's operators were still installing when its gitops PR was merged**, 20 seconds after the cluster PR. The prod database recovered by itself this time.
+- **The prod PR was overtaken twice** by the dev pins of the two release follow-ups, and its checks ran again each time, about 2 minutes.
+- **The ship's last report gave dev addresses without the local port 8088**, so they do not open. No command had printed them; the coordinator wrote them itself.
+- **Machine:** Docker peaked at 9.3 of 15.6 GiB, 2.4 of them the other session's cluster. The host load was mostly 2 to 5, with single samples up to 8.
+- **Harness:** one false stop after sentence 8, 8 seconds.
+
+**Open after journey 55:**
+- D1: a restore must be able to go on after a red check. It is the command a person needs under pressure.
+- D3: the checks should not need the network for schemas.
+- D2, [#1706](https://github.com/ika100/sdlc-foundry/issues/1706) again.
+- The cost limit: the docs step alone takes the room that is left under USD 14.
+- Not tested yet: adding operators to an open cluster PR ([#1745](https://github.com/ika100/sdlc-foundry/issues/1745)), a pull refused for more than 60 seconds ([#1746](https://github.com/ika100/sdlc-foundry/issues/1746)), the merge lock's order ([#1740](https://github.com/ika100/sdlc-foundry/issues/1740)) and spec 269.
+- [#1374](https://github.com/ika100/sdlc-foundry/issues/1374) (part 2).
+- A web base image with the libc6 fix is needed before journey 39's CVE acceptance expires on 2027-01-08.
 
 ## Recording a journey
 

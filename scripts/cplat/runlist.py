@@ -1,4 +1,4 @@
-"""`cplat runs [--json] [--since DAYS] [--repo OWNER/NAME] [--spec ID]`: the run list the console reads (spec 122, AC-122.5).
+"""`cplat runs [--json] [--since DAYS] [--repo OWNER/NAME] [--spec ID]`: the run list (spec 122, AC-122.5).
 
 Active records, the local buffer and the private run store become one row per run (design.md "cplat runs"): the phase, the
 stage, the budget, the last activity, the escalation and failure of a stopped run, the session. A store that is unset or
@@ -304,7 +304,7 @@ def _pr(rec: dict, repo_dir: str | None, phase: str) -> dict | None:
 
 def _pr_cache_file() -> Path:
     base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
-    return base / "sdlc-foundry" / "console" / "prs.json"
+    return base / "sdlc-foundry" / "runs" / "prs.json"
 
 
 def _merged_pr(rec: dict) -> dict | None:
@@ -407,6 +407,7 @@ def row(rec: dict, active: bool) -> dict:
     session, repo_dir = _session(rec["run_id"])
     pr = _pr(rec, repo_dir, phase)
     shape = rec.get("shape") or _dir_shape(repo_dir)
+    import frozen_need
     return {
         "run_id": rec["run_id"], "kind": rec.get("kind"), "level": "system" if rec.get("kind") == "product-ship" else "component",
         "spec": rec.get("spec"), "repo": rec.get("repo"), "parent": rec.get("parent"), "children": _children(rec),
@@ -415,7 +416,7 @@ def row(rec: dict, active: bool) -> dict:
         "escalation": esc, "failure": _failure(rec, esc, repo_dir), "budget": _budget(rec, active),
         "activity": _activity(rec, esc), "session_id": session, "repo_dir": repo_dir,
         "pr": pr, "ci_url": rec.get("ci_url") or (f"{pr['url']}/checks" if pr and pr.get("url") else None),
-        "image": _image(rec), "smoke": _smoke(rec), **_engine_keys(rec),
+        "image": _image(rec), "smoke": _smoke(rec), "frozen_refusals": frozen_need.open_refusals(rec), **_engine_keys(rec),
         **({"shape": shape} if shape else {}),
     }
 

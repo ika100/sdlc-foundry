@@ -32,8 +32,8 @@ def test_the_suite_runs_in_parallel_locally_and_in_ci():
     """AC-084.1: `pytest -n auto` with pytest-xdist in scripts/ci-local.sh and the platform CI."""
     for f in ("scripts/ci-local.sh", ".github/workflows/ci.yml"):
         text = (core.PLATFORM_ROOT / f).read_text()
-        pytest_n = 'pytest tests/cplat -q -n "${TEST_FAST_WORKERS:-auto}"' if f.endswith(".sh") else "pytest tests/cplat -q -n auto"  # spec 270: one worker budget
-        assert "--with-requirements requirements-test.txt" in text and pytest_n in text, f  # spec 127
+        n = '-n "${TEST_FAST_WORKERS:-auto}"' if f.endswith(".sh") else "-n auto"   # #1666: the local run takes the shared budget
+        assert "--with-requirements requirements-test.txt" in text and f"pytest tests/cplat -q {n}" in text, f  # spec 127
 
 
 def test_smoke_matrices_run_to_the_end_and_maven_retries():

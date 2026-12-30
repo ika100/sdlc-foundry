@@ -4,12 +4,16 @@
   Pauser().pause(hit, now) -> Pause              the wait before the next session, or `stop` once the pauses would pass the cap
   Pauser().resumed()                             a session that was no pause: the backoff starts again at 5 minutes
 
+End mode (spec 265): with CPLAT_USAGE_LIMIT_END=1 the first hit ends the run (`stop` = `usage limit: resets at <time>`), so a
+remote slot hands the unit back instead of waiting.
+
 No sleeping here: the drivers (headless, ship) print the line and sleep. record(hit, ended) is the one writer
 (spec 210): it hands a hit that carries a message to usage_readings, so the dispatcher holds starts until the reset.
 """
 from __future__ import annotations
 
 import datetime
+import os
 import re
 import zoneinfo
 from dataclasses import dataclass
@@ -19,6 +23,8 @@ BACKOFF_MINUTES = (5, 10, 20, 40, 60)
 CAP_MINUTES = 360
 GRACE_SECONDS = 60
 STOP_PREFIX = "environment pause: usage limit resets at "
+END_ENV = "CPLAT_USAGE_LIMIT_END"
+END_PREFIX = "usage limit: resets at "
 
 _TIME_FORMAT = "%Y-%m-%d %H:%M"
 _MESSAGE = re.compile(r"usage limit|limit reached|hit your .*limit", re.IGNORECASE)
@@ -150,8 +156,12 @@ class Pauser:
     def __init__(self) -> None:
         self.total_seconds: float = 0.0
         self._tries = 0
+        self._end = os.environ.get(END_ENV) == "1"
 
     def pause(self, hit: Hit, now: datetime.datetime) -> Pause:
+        if self._end:
+            when = hit.reset.astimezone().isoformat(timespec="seconds") if hit.reset is not None else "unknown"
+            return Pause(seconds=0, line="", stop=END_PREFIX + when)
         if hit.reset is not None:
             wait = max(0.0, (hit.reset - now).total_seconds() + GRACE_SECONDS)
         else:

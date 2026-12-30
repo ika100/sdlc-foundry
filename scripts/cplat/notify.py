@@ -1,4 +1,4 @@
-"""`cplat ui notify [--once | --loop] [--repo-dir DIR]`: the local notifier of the console (spec 122, AC-122.2, AC-122.23 - AC-122.26).
+"""`cplat notify [--once | --loop] [--repo-dir DIR]`: the notifier of a system (spec 122, AC-122.2, AC-122.23 - AC-122.26).
 
 It turns events (needs items, open alert/smoke/retro issues, runs newly done) into one notification per `instant` channel,
 resolves them everywhere when the event leaves its source, holds them during quiet hours and sends the digest.
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import fcntl
 import hashlib
 import json
 import os
@@ -31,7 +32,7 @@ REVIEW_REQUEST = ("approve", "answer")           # GitHub already asks for a rev
 ASSIGN = ("alert", "smoke", "retro", "signal")           # GitHub: assign the user to the existing issue
 ISSUE_LABELS = {"alert": "alert", "smoke-failure": "smoke", "signal": "signal"}
 HELD = "held"
-CONSOLE_KINDS = ("approve", "answer", "escalation", "promote", "review")      # the needs kinds the console notifier sends
+NOTIFIER_KINDS = ("approve", "answer", "escalation", "promote", "review")      # the needs kinds the system's notifier sends
 STALE_AFTER = dt.timedelta(hours=72)    # an escalation not sent by then is not news any more (#355)
 FINISHED = ("done", "superseded")       # spec statuses after which an escalation of the spec is stale (#355)
 
@@ -156,18 +157,27 @@ def collect(repo_dir: Path) -> dict:
             "issues_failed": failed}
 
 
-def events_of(doc: dict, kinds: tuple[str, ...] = CONSOLE_KINDS) -> dict[str, dict]:
+def events_of(doc: dict, kinds: tuple[str, ...] = NOTIFIER_KINDS) -> dict[str, dict]:
     """key -> event: `event`, `title`, `text`, `repo`, `number`, `prod`, `spec`; needs items of `kinds` only."""
     out: dict[str, dict] = {}
     for it in (doc.get("needs") or {}).get("items") or []:
         if it.get("kind") not in kinds:
             continue
         obj = it.get("object") or {}
-        if it["kind"] in ("triage", "budget", "stuck"):
+        if it["kind"] in ("triage", "budget", "stuck", "hold"):
             what = (f"#{obj['issue']}" if obj.get("issue") else "") or obj.get("run_id") or obj.get("spec") or ""
             out[it["id"]] = {"event": it["kind"], "title": f"{it['kind']}: {what}".rstrip(": ") if what else it["kind"],
                              "text": it.get("reason") or "", "repo": obj.get("repo") or it.get("cwd_repo"), "number": None,
                              "prod": False, "spec": what, "stage": it.get("stage") or "", "since": it.get("since") or ""}
+            continue
+        if it["kind"] in ("idle", "slow", "reminder"):
+            text = it.get("detail") or it.get("reason") or ""
+            if it["kind"] == "reminder" and it.get("command"):
+                text = f"{text}\n{it['command']}"
+            out[it["id"]] = {"event": it["kind"], "title": it.get("reason") or it["kind"], "text": text,
+                             "repo": obj.get("repo") or it.get("cwd_repo"), "number": None, "prod": False,
+                             "spec": obj.get("spec") or obj.get("run_id") or "", "stage": it.get("stage") or "",
+                             "since": it.get("since") or ""}
             continue
         if it["kind"] == "review":
             out[it["id"]] = {"event": "review", "title": f"review: {obj.get('repo')}#{obj.get('pr')}", "text": it.get("reason") or "",
@@ -382,7 +392,7 @@ def _spec_status(repo: str, spec: str, cache: dict) -> str | None:
 
 def _why_dropped(ev: dict, doc: dict, when: dt.datetime, cache: dict) -> str | None:
     """`stale`, `finished` or None: an escalation that was not sent yet is dropped when it is older than STALE_AFTER, when a
-    run of its spec finished after it, or when its spec is done in its repo. A notifier started late (the console's
+    run of its spec finished after it, or when its spec is done in its repo. A notifier started late (the system's
     first start, a new state file) would otherwise post every escalation of the last 30 days at once (#355)."""
     if ev.get("event") != "escalation":
         return None
@@ -456,21 +466,41 @@ def run_once(repo_dir: Path) -> None:
     """One pass: detect events, send instant notifications, resolve gone events, send the digest when due."""
     cfg = notify_config.load()
     doc = collect(Path(repo_dir))
-    process(cfg, doc, state_path((doc.get("needs") or {}).get("system") or "system"), kinds=CONSOLE_KINDS,
+    process(cfg, doc, state_path((doc.get("needs") or {}).get("system") or "system"), kinds=NOTIFIER_KINDS,
             digest=_send_digest, every_day=False)
 
 
-def process(cfg: notify_config.Config, doc: dict, path: Path, *, kinds: tuple[str, ...] = CONSOLE_KINDS, digest=None,
-            every_day: bool | None = None) -> None:
+def process(cfg: notify_config.Config, doc: dict, path: Path, *, kinds: tuple[str, ...] = NOTIFIER_KINDS, digest=None,
+            every_day: bool | None = None, scope: str | None = None, defer: tuple[str, ...] = ()) -> dict[str, dict]:
     """One pass over `doc` with the state at `path`: instant notifications for new events (needs items of `kinds`), quiet
     hours, resolving gone events, and `digest(cfg, state, doc, when)` when due and not quiet. `every_day` defaults to
-    true when a custom `digest` is given only (the dispatcher's digest is daily, the console's follows `digest.days`)."""
+    true when a custom `digest` is given only (the dispatcher's digest is daily, the system's notifier follows `digest.days`).
+
+    `scope` limits the pass to the events and state records whose key starts with it, and skips the digest (spec 264).
+    The result maps each handled key to what happened per channel: `sent`, `already`, `quiet`, `failed` ({channel: error})
+    and `unconfigured`. A failed channel stays unsent, so a later pass retries it. The whole pass holds a file lock on
+    `path` with the suffix `.lock`, so two passes never send one event twice. In quiet hours an instant cell of an event in
+    `defer` records nothing and is reported under `quiet`, so the first pass after the window sends it; others are held."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path.with_suffix(".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            return _process(cfg, doc, path, kinds, digest, every_day, scope, defer)
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+def _process(cfg: notify_config.Config, doc: dict, path: Path, kinds: tuple[str, ...], digest, every_day: bool | None,
+             scope: str | None, defer: tuple[str, ...] = ()) -> dict[str, dict]:
     when = now()
     state = load_state(path)
     fresh = state is None
     state = state or {"events": {}, "last_digest": None}
     state.setdefault("events", {})
     current = events_of(doc, kinds)
+    if scope is not None:
+        current = {k: ev for k, ev in current.items() if k.startswith(scope)}
+    outcomes: dict[str, dict] = {}
     hidden = {k for u in (doc.get("needs") or {}).get("unavailable") or [] for k in u.get("kinds") or []}
     quiet = in_quiet_hours(cfg, when)
     cache: dict = {}
@@ -498,20 +528,35 @@ def process(cfg: notify_config.Config, doc: dict, path: Path, *, kinds: tuple[st
                 dropped[why] += 1
                 continue
             signed[sig] = key
+        out = outcomes[key] = {"sent": [], "already": [], "quiet": [], "failed": {}, "unconfigured": []}
         for channel, value in notify_config.cells_for(cfg, ev["event"], ev.get("shape")).items():
-            if value != "instant" or channel in rec["sent"]:
+            if value != "instant":
+                continue
+            if channel in rec["sent"]:
+                out["quiet" if rec["sent"][channel].get("ref") == HELD else "already"].append(channel)
+                continue
+            if quiet and ev["event"] in defer:
+                out["quiet"].append(channel)
                 continue
             if quiet and not (ev["event"] in ("alert", "signal") and ev["prod"]):
                 rec["sent"][channel] = {"at": _iso(when), "ref": HELD}
+                out["quiet"].append(channel)
                 continue
             try:
                 ref = _deliver(cfg, channel, key, ev, cache)
             except Exception as e:  # noqa: BLE001
                 _log(f"{channel} notification for {key} failed: {e}")
+                text = str(e).strip()
+                out["failed"][channel] = text.splitlines()[0] if text else type(e).__name__
                 continue
             if ref is not None:
                 rec["sent"][channel] = {"at": _iso(when), "ref": ref}
+                out["sent"].append(channel)
+            else:
+                out["unconfigured"].append(channel)
     for key, rec in state["events"].items():
+        if scope is not None and not key.startswith(scope):
+            continue
         if key in current or rec.get("resolved_at") or rec.get("event") in hidden:
             continue
         if rec.get("event") in ("alert", "smoke", "retro", "signal") and doc.get("issues_failed"):
@@ -523,13 +568,14 @@ def process(cfg: notify_config.Config, doc: dict, path: Path, *, kinds: tuple[st
                                      f"{int(STALE_AFTER.total_seconds() // 3600)} h, {dropped['finished']} of finished specs, "
                                      f"{dropped['duplicate']} duplicates"}), file=sys.stderr)
     daily = (digest is not None) if every_day is None else every_day
-    if digest is not None and not quiet and digest_due(cfg, state, when, every_day=daily):
+    if digest is not None and scope is None and not quiet and digest_due(cfg, state, when, every_day=daily):
         digest(cfg, state, doc, when)
     save_state(path, state)
+    return outcomes
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="cplat ui notify", description="Send notifications and digests for a system (spec 122).")
+    p = argparse.ArgumentParser(prog="cplat notify", description="Send notifications and digests for a system (spec 122).")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--once", action="store_true", help="one pass, then exit (default)")
     mode.add_argument("--loop", action="store_true", help=f"repeat every {INTERVAL} seconds")

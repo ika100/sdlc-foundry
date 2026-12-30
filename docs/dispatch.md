@@ -60,6 +60,9 @@ adopts them. One loop per repo and machine.
 | `serialize` | subset of `merge`, `e2e`; must contain `merge` | `[merge]` |
 | `guard.loop_calls` | integer 3 to 100: model calls without a tool call or other progress that make a unit "looping" | `10` |
 | `guard.loop_minutes` | integer 1 to 60: the window those calls are counted in | `5` |
+| `watchdog.remind_after` | duration, at least `30m`: the wait between reminders of an unanswered need | `2h` |
+| `watchdog.idle_after` | duration, at least `10m`: how long slots stay free with work waiting before an `idle` notice | `30m` |
+| `watchdog.slow_factor` | number >= 1.5: a unit is slow when it runs longer than this factor times the median of similar units | `2` |
 
 A full file:
 
@@ -97,6 +100,7 @@ with status `approved` or `building`, or a draft. A spec and the issues it track
 
 | Held reason | Meaning and what to do |
 |---|---|
+| `hold` | a caller ran `dispatch hold`; `resume <item>` lifts it |
 | `skipped` | you ran `cplat dispatch skip`; `resume <item>` lifts it |
 | `needs-decision` | a run escalated; remove the label `needs-decision` from the issue (or `resume <item>` for a spec without issue) |
 | `stuck` | the last unit ended twice without finishing; read its log, then remove the label or `resume <item>` |
@@ -133,7 +137,7 @@ that names `cplat dispatch`). Fix units are landed by the dispatcher itself (`cp
   `guard.loop_minutes`. The unit **escalates** with cause `platform` and a reason that starts `looping:`. `status` lists it under `escalated today` as
   `escalated: looping`. The dispatcher passes the effective guard to every unit as `--loop-guard <calls>/<minutes>`
   ([ADR-115](adr/115-a-waiting-session-stops-and-its-wait-outlives-it.md)).
-- **Parallel ship units**: `status` shows `ship units: <k> of <N>` ([ADR-178](adr/178-ship-units-run-in-parallel-slots.md)).
+- **Parallel ship units**: `status` shows `ship units: <k> of <N>` ([ADR-183](adr/183-ship-units-run-in-parallel-slots.md)).
 - **Host**: `status` shows `host: load 3.2 of 12, 18.4 GiB free`. Test runs of a machine share `$CPLAT_TEST_WORKER_BUDGET`
   pytest workers (default: the CPU cores) and wait at most 10 minutes ([ADR-179](adr/179-host-load-cap-and-test-worker-budget.md)).
 - Labels used: `triaged`, `needs-decision`, `stale-premise`, `in-progress`.
@@ -199,7 +203,7 @@ wins; `plan` and `status` name which one is in use (`plan.origin` in `--json`):
   or for 60 minutes without one. `plan` shows `source: limit`. Usage credits are never spent.
 
 `budget.usd_per_day`, `budget.usd_per_month` and `budget.tokens_per_day` are optional in mode `plan`; when set, they cap as in mode `cost`.
-While a start is held, each candidate shows `held: <reason>` in `plan` and `status`.
+While a start is held, each candidate shows `held: <reason>` in `plan`, and `status` shows `starts: held: <reason>` and, under `queue`, `waits for: <reason>` per item.
 
 ## Plan usage sensor
 
@@ -226,7 +230,7 @@ The loop can run without a terminal, for example in a Linux container, with cred
    dispatcher runs. (`ANTHROPIC_API_KEY` works for mode `cost`; mode `plan` needs the token, because a pay-per-use key has no plan limits.)
 2. **GitHub.** Export `GH_TOKEN=<token with contents, pull requests and issues write>`, or use the [GitHub App](#github-app-for-units).
 3. **A channel that reaches you.** In `notify.yaml` set the events you want to `instant` or `digest` on `github`, `slack` or `email`;
-   a desktop channel reaches nobody on a server ([console](console.md)).
+   a desktop channel reaches nobody on a server ([notifications](notifications.md)).
 4. **Check.** `cplat platform doctor --unattended` checks five rows: the Claude credential, the GitHub credential,
    the state directory, the notification channel and the budget mode. Each failing row gets a `fix:` line; the exit is 0
    when all are `ok`. No row shows a value.
@@ -239,19 +243,7 @@ A container works like any host. With mode `plan`, one unit runs until the first
 
 ## Filler work
 
-Unused plan is spent on work that can wait. The filler window opens in the last 24 hours before the
-weekly reset, when no limit holds and no regular candidate is ready. Filler starts show `(filler)`. In this order:
-
-1. **Filler-only candidates**, in priority order: the ones that match `budget.plan.filler_only` (by default P2 specs and `enhancement`
-   issues). Outside the filler window they are held as `held: filler only`.
-2. **`budget.plan.filler_tasks`**: each named command runs once per weekly window, in its own worktree. Use it for the benchmark, the
-   mutation run or a journey; the commands differ per machine, so the list is empty by default.
-3. **Retro drafts**, with `filler_drafts: true`: one run per proposal of the latest weekly retro issue that no spec or open pull request
-   answers yet, at most 3 per weekly window, one at a time. Each opens a pull request with a draft spec that tracks the retro issue.
-   The pull request stays open for you: the dispatcher never approves or lands it, even with `gates.approve_specs: self`.
-
-`cplat dispatch budget --today N` raises the limit for today only (N above the current limit). It is local state, no file changes, and it ends at
-midnight. `cplat dispatch budget --reset-today` takes it back; `cplat dispatch budget` prints the limit of the day ([ADR-119](adr/README.md)).
+Unused plan is spent on work that can wait, in the last 24 hours before the weekly reset. [Filler work](dispatch-filler.md) lists what runs then and how `cplat dispatch budget --today N` raises the day's limit.
 
 ## GitHub App for units
 
@@ -269,10 +261,10 @@ All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox
 | `cplat dispatch start --detach` | run the loop in its own session (log `loop.log` in the state directory) and return; a loop that runs already is adopted |
 | `cplat dispatch budget [--today N \| --reset-today]` | the limit of the day; raise it for today only, or go back to the policy |
 | `cplat dispatch setup (--show [--json] \| --tokens-per-day N)` | the policy file from the 7-day hint; `--tokens-per-day` commits it through a pull request that merges on green CI (refused when the file exists) |
-| `cplat dispatch answer <item> --answer TEXT [--question K]` | answer the stop of an item: into its spec as an assumption (back to draft when a criterion changes) or as a comment on its issue; the item goes on once every question has an answer |
+| `cplat dispatch answer <item> --answer TEXT [--question K\|C<n>\|<file>]` | answer the stop of an item: a file question (a spec's frozen-test need) records the answer in the spec's Changelog, and the item goes on once its files are answered; a `C<n>` question (a [spec correction](unattended-delivery.md#what-a-run-no-longer-asks)) takes `approve` or `reject: <reason>`; any other answer goes into its spec as an assumption (back to draft when a criterion changes) or as a comment on its issue; the item goes on once every question has an answer |
 | `cplat dispatch start [--once]` | run the loop (one cycle with `--once`); prints one line per action: `started`, `adopted`, `landing`, `done`, `escalated`, `restarted`, `stuck`, `closed ... as stale`, `approved`, `no starts: <why>` |
 | `cplat dispatch plan` | read-only view: policy, tokens, candidates with verdict, mode, slot and premise |
-| `cplat dispatch status` | local reads: loop, units with phase and tokens, queue, held, tokens |
+| `cplat dispatch status [--all] [--watch] [--json]` | local reads, no model call and no `gh`: the loop, whether starts are allowed, the slots in use and why free ones stay free (`idle:`), a table of the running units (item, name, kind, phase, tasks done of total, since, tokens, last activity, PR; a unit without news for 30 minutes shows `quiet <m> min` and its log path, a unit in a recorded wait shows `waiting: <command>`), the queue with what each item `waits for`, what `needs you`, held items, today's escalations and a `today` line. `waits for` is one of: a start hold (`paused`, `draining`, `daily budget`, `monthly budget`, `usage unknown`, `pace`, `weekly target`, `5-hour stop`, `usage limit until HH:MM`), `pace band (at most N running)`, `first reading`, `no free slot`, `ship slot busy (<item>)`, `ship_slots reached`, `blocked (<why>)`, `overlaps (<what>)`, `filler only` or `premise not yet checked`. The queue shows 10 items; `--all` shows every one. `--watch` redraws every 30 s on a terminal (Ctrl-C stops; not with `--json`). The queue, reasons and titles are those of the last cycle. `--json` is public, see [Public JSON outputs](JSON-OUTPUTS.md) |
 | `cplat dispatch wait [--timeout S]` | exit 0 `IDLE`; exit 1 `ESCALATED:` or `RED:` for an event you have not seen; exit 2 `TIMEOUT` after 540 s by default, with the running units |
 | `cplat dispatch report [--since D]` | per day: delivered, escalated, held, tokens (default 7 days) |
 | `cplat dispatch inbox` | `cplat needs` for this repo: approvals, answers, escalations, triage, budget, stuck |
@@ -281,21 +273,38 @@ All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox
 | `cplat dispatch slots <N>` | override the slots (1 to 10); a lower number stops nothing, it only delays starts |
 | `cplat dispatch prioritize <item>` | pin an item first |
 | `cplat dispatch skip <item> --reason <text>` | hold an item |
+| `cplat dispatch hold <item> --reason <text> \| --clear` | hold an item for a caller, or lift it; notifies as `hold`, routed like `stuck` unless `events.hold` is set |
 
 An item is `#<N>` or `issue-<N>` (the issue), or `spec-<N>`, a zero-padded number (`054`) or the spec id (the spec). A bare number is the spec or the open issue with that number; it is refused (exit 2, nothing changes) when it is both or neither, or when the open issues cannot be read. Write `spec-<N>` or `#<N>` then. Steering takes effect within one cycle (60 seconds) and survives a restart of the loop.
+
+## Remote slots
+
+A slot does not have to be on the dispatcher's machine. A plain script on another machine can ask for an item with `cplat dispatch claim`, build it with `cplat dispatch build-claim` and send the result back with `cplat dispatch report-claim`. The slot never merges: the dispatcher lands the pull request under its own merge lock. [Remote slots](dispatch-remote.md) has the loop, the leases, the admission step and what stays on the dispatcher.
 
 ## Needs and notifications
 
 `cplat needs` in a repo with `.platform/dispatch.yml` but no [system](GLOSSARY.md#system) lists the needs of that repo. Inside a system nothing changes except two
 new kinds: `budget` (the daily limit was reached) and `stuck` (a unit ended twice without finishing).
 
-Each cycle the dispatcher sends notifications through the channels of `notify.yaml` ([console](console.md)). In a repo linked to a system the console notifies `approve`,
-`answer`, `escalation` and `triage`, and the dispatcher only `budget` and `stuck`. Elsewhere it sends all six. No event is notified twice;
+Each cycle the dispatcher sends notifications through the channels of `notify.yaml` ([notifications](notifications.md)). In a repo linked to a system the system's notifier (`cplat notify`) notifies `approve`,
+`answer`, `escalation` and `triage`, and the dispatcher only `budget`, `stuck` and `hold`. Elsewhere it sends all seven. No event is notified twice;
 starts and completions are not notified.
 
 **Daily digest.** Once a day at `digest.at` of `notify.yaml` (default 09:00 local), outside quiet hours, a digest goes out. Every `slack` or `email` channel
 with an event set to `digest` gets the sections Delivered, Escalated, Held, Queue and Tokens since the last digest. An empty digest is
 not sent.
+
+## Watchdog
+
+Each cycle the watchdog raises notices. It only reports and never stops, restarts or kills a unit.
+
+| Notice | Fires when | Not when |
+|---|---|---|
+| `idle` | slots (`ship_slots` for ship items) stay free for `idle_after` while queued items, or items held only for `ship-busy`, could start. A pace band that caps units counts, and the reason names it. Text: `idle: <k> of <n> slots used for <minutes> min while <m> items wait (<reasons>)` | paused, draining, a budget cap or the plan stop level holds starts, usage unknown, first reading, empty queue |
+| `slow` | a unit runs longer than `slow_factor` times the median of the last 10 done units of its kind and mode (5 h when fewer than 3). Once per unit; closes when it ends | the unit is paused, or is a remote claim |
+| `reminder` | an `escalation` or `stuck` need stays unanswered: every `remind_after`, at most 3 times. Quiet hours delay it | answered, resumed or skipped. In a system repo only `stuck` |
+
+`cplat dispatch status` lists open notices after the escalated-today lines: `watchdog: idle spec-266, slow spec-265.1, reminder #42`; `--json` has `watchdog[]`. The digest gains a Watchdog section.
 
 ## State
 

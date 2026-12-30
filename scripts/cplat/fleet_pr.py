@@ -39,7 +39,7 @@ class Ctx:
 
 @dataclass
 class Result:
-    outcome: str                # "up to date" | "merged" | "left open" | "failed"
+    outcome: str                # "up to date" | "merged" | "left open" | "failed" | "skipped"
     reason: str | None
     pr: str | None              # PR URL
     next: list[str]
@@ -88,20 +88,13 @@ def _major(v: str) -> int:
     return core.vtuple(v)[0]
 
 
-def _proved_migration(old: str, target: str, data: dict) -> bool:
-    """AC-114.68: a 4 → 5 migration that proved its render and overwrote nothing merges although it is a major version."""
-    mig = data.get("migration") or {}
-    return bool(mig.get("ran") and _major(old) == 4 and _major(target) == 5 and not data.get("lost")
-                and (mig.get("kind") == "component" or mig.get("byte_identical") is True))
-
-
 def pre_wait_reasons(old: str | None, target: str, data: dict) -> list[str]:
     reasons = []
     if data.get("lost"):
         reasons.append("local customisation")
     if old is None:
         reasons.append(f"major version unknown → {_major(target)}")
-    elif _major(old) < _major(target) and not _proved_migration(old, target, data):
+    elif _major(old) < _major(target):
         reasons.append(f"major version {_major(old)} → {_major(target)}")
     return reasons
 
@@ -208,14 +201,24 @@ def _manual_commits(ctx: Ctx, head: str) -> bool:
     return any(s and not s.startswith(UPDATE_SUBJECT) for s in subjects)
 
 
+def needs_migration(ctx: Ctx) -> bool:
+    """Spec 247: a 5.x system repo that installs operators itself takes 6.0 only through `/platform:update --migrate` (a person's two runs)."""
+    try:
+        return upd.detect_shape(ctx.clone) == "system" and upd.needs_migration6(ctx.clone)
+    except core.PlatformError:
+        return False
+
+
 def update(ctx: Ctx, old: str | None, target: str, ref: str | None) -> Result:  # noqa: A001  (the contract's name)
+    if needs_migration(ctx):     # never migrated by the fleet: no branch, no PR
+        return Result("skipped", f"run /platform:update --migrate in {ctx.slug} (6.0 moves its operators to a cluster repo)", None, [])
     existing = open_fleet_pr(ctx)
     head = existing["headRefName"] if existing else None
     if head and _manual_commits(ctx, head):
         return _manual(ctx, existing, head, old, target)
     branch = head or new_branch(ctx)
     _git(ctx, "checkout", "-q", "-b", branch)
-    report = _run_update(ctx, ref, old, target)
+    report = _run_update(ctx, ref)
     if not report.data:
         return Result("up to date", None, existing["url"] if existing else None, [])
     nxt = follow_ups(report)
@@ -241,16 +244,9 @@ def update(ctx: Ctx, old: str | None, target: str, ref: str | None) -> Result:  
         return Result("failed", _first(str(e)) or type(e).__name__, url, nxt)
 
 
-def _run_update(ctx: Ctx, ref: str | None, old: str | None = None, target: str | None = None) -> core.Report:
-    migrate = target is not None and (old is None or _major(old) < 5) and _major(target) >= 5   # an unreadable stamp counts as below 5
-    req = upd.resolve(["--repo", str(ctx.clone)] + (["--ref", ref] if ref else []) + (["--migrate"] if migrate else []))
-    try:
-        return upd.execute(req)
-    except Exception as e:  # noqa: BLE001
-        lines = [ln.strip() for ln in str(e).strip().splitlines() if ln.strip()]
-        if migrate and lines and lines[0].startswith("cannot migrate"):   # the bad keys are on the lines after the first
-            raise RuntimeError(" ".join(lines)) from e
-        raise
+def _run_update(ctx: Ctx, ref: str | None) -> core.Report:
+    req = upd.resolve(["--repo", str(ctx.clone)] + (["--ref", ref] if ref else []))
+    return upd.execute(req)
 
 
 def _decide(ctx: Ctx, url: str, labelled: bool, old: str | None, target: str, data: dict, nxt: list[str]) -> Result:

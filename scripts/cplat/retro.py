@@ -75,7 +75,7 @@ def build_report(week: str) -> dict:
         texts = [t for _, t in store.read(days)]
     except runs_store.StoreError as e:
         raise PlatformError(f"run store {slug} cannot be read: {e}", hint=f"gh repo view {slug}") from None
-    records, _followups, malformed = runs_report.parse(texts)
+    records, followups, malformed = runs_report.parse(texts)
     repo = autoissue.default_repo()
     try:
         tracker = retro_github.tracker()
@@ -102,7 +102,7 @@ def build_report(week: str) -> dict:
         flaky = retro_flaky.unavailable(str(e) or type(e).__name__)
     return retro_report.build(records, auto_issues=autos, open_issues=opens, specs=specs, week=week, store=slug,
                               generated_at=_now(), malformed=malformed, rules_to_retire=rules, explore=explore,
-                              suite_time=suite_time, flaky=flaky)
+                              suite_time=suite_time, flaky=flaky, followups=followups)
 
 
 # ---------------- report ----------------

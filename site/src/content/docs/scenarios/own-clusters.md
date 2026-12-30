@@ -13,7 +13,7 @@ Create the cluster repo once:
 /cluster:new home --server https://192.168.1.20:6443 --operators cloudnative-pg,external-secrets
 ```
 
-Give its CI read access to the [system repos](/sdlc-foundry/reference/glossary/#system-repo) (`gh secret set SYSTEMS_TOKEN -R acme/home`, a fine-grained token with Contents: read), then bootstrap the cluster once from the new repo:
+Give its CI read access to the private [system repos](/sdlc-foundry/reference/glossary/#system-repo) (`gh secret set SYSTEMS_TOKEN -R acme/home`, a fine-grained token with Contents: read), then bootstrap the cluster once from the new repo:
 
 <!-- sample: manual: bootstraps a real cluster with a read-only token -->
 ```bash
@@ -27,7 +27,7 @@ Install each system, in the cluster repo:
 /cluster:add acme/todo-gitops
 ```
 
-In each system's GitOps repo, set `operators: owner` on every [environment](/sdlc-foundry/reference/glossary/#environment) in `system.yaml` and render, so the system stops installing its own operators. Merge the system's pull request, then the cluster's.
+A system repo installs no operators for any [environment](/sdlc-foundry/reference/glossary/#environment); the cluster repo is their only owner. A 5.x system that still installs its own moves with `/platform:update --migrate` (preview with `--dry-run`); it opens the cluster repo's operator pull request first, then the system's. Merge the system's pull request, then the cluster's.
 
 ## What you get
 

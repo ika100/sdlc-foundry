@@ -14,19 +14,22 @@ through today's raise (spec 193): `raised` says so and the text adds ` (raised f
 from __future__ import annotations
 
 import datetime as dt
+import re
 import time
 from collections.abc import Callable
 from pathlib import Path
 
+import dispatch_activity
 import dispatch_budget
+import dispatch_claims
 import dispatch_gate
+import dispatch_hold
 import dispatch_pace
 import dispatch_platform
 import dispatch_policy
-import dispatch_slots
 import dispatch_state as ds
 import dispatch_units
-import host_load
+import dispatch_waiting
 import release_hold
 import roadmap
 import run_slot
@@ -72,15 +75,15 @@ def tokens_doc(slug: str, policy, st: dict | None = None) -> dict:
     usage = dispatch_budget.usage_today(slug)
     limit = dispatch_budget.limit_of(policy, slug)
     return {"day": usage.day, "used": usage.used, "limit": limit, "raised": limit != dispatch_budget.policy_limit(policy),
-            "unknown": _unknown(st)}
+            "unknown": sorted(set(_unknown(st)) | set(dispatch_claims.unknown_today(slug)))}
 
 
-def _gate(slug: str, policy, st: dict, gate: dispatch_gate.Gate | None) -> dispatch_gate.Gate:
+def _gate(slug: str, policy, st: dict, gate: dispatch_gate.Gate | None, with_needs: bool = True) -> dispatch_gate.Gate:
     if gate:
         return gate
     usage = dispatch_budget.usage_today(slug)
     usage.unknown, usage.unknown_usd = _unknown(st), _unknown(st, "unknown_usd")
-    return dispatch_gate.gate(slug, policy, st, usage)
+    return dispatch_gate.gate(slug, policy, st, usage, with_needs=with_needs)
 
 
 def starts_doc(slug: str, policy, st: dict | None = None, gate: dispatch_gate.Gate | None = None) -> dict:
@@ -120,19 +123,38 @@ def _held_line(row: dict) -> str:
     return f"  held by {row['command']} (manual)  pid {row['pid']}  since {row['since']}  {row['checkout']}"
 
 
-def _ship_doc(repo: Path | str | None, slug: str, policy, st: dict, units: list[dict], g: dispatch_gate.Gate) -> dict:
-    return dispatch_slots.build(Path(repo) if repo else Path.cwd(), slug, policy, st, units, g, read_plans=False).doc()
+def remote_rows(slug: str) -> list[dict]:
+    """Spec 265: the claims that hold their item (a building one holds a slot, a landing one lands like a landing unit)."""
+    return [{"claim_id": r.get("claim_id"), "unit": r.get("unit"), "item": r.get("item"), "kind": r.get("kind"),
+             "slot": int(r.get("slot") or 0), "phase": "landing" if r.get("status") == dispatch_claims.LANDING else "building",
+             "claimed_at": r.get("claimed_at"), "lease_expires_at": r.get("lease_expires_at"), "pr": r.get("pr")}
+            for r in dispatch_claims.live(slug)]
 
 
-def slots_doc(slug: str, policy, st: dict | None = None, repo: Path | str | None = None,
-              gate: dispatch_gate.Gate | None = None) -> dict:
+def expired_rows(slug: str) -> list[dict]:
+    """Spec 265: the leases lost today."""
+    day = ds.today()
+    return [{"claim_id": r.get("claim_id"), "unit": r.get("unit"), "item": r.get("item"), "expired_at": r.get("ended_at")}
+            for r in dispatch_claims.records(slug)
+            if r.get("status") == "lost" and str(r.get("ended_at") or r.get("lease_expires_at") or "").startswith(day)]
+
+
+def _remote_keys(slug: str, expired: bool) -> dict:
+    """`remote` (and `expired` for status) once the repo has any claim record: without one the documents stay as before (AC-265.9)."""
+    if not dispatch_claims.records(slug):
+        return {}
+    return {"remote": remote_rows(slug), **({"expired": expired_rows(slug)} if expired else {})}
+
+
+def slots_doc(slug: str, policy, st: dict | None = None, repo: Path | str | None = None) -> dict:
     st = st or ds.load(slug)
     total = int(st["steering"].get("slots") or policy.values["slots"])
     manual = manual_rows(slug)
     units = _running(slug, repo)
-    used = dispatch_units.occupied(units, total) + len(manual)
-    return {"total": total, "running": len(units) + len(manual), "free": max(total - used, 0), "manual": manual,
-            "ship": _ship_doc(repo, slug, policy, st, units, _gate(slug, policy, st, gate))}
+    held = [*units, *dispatch_claims.slot_rows(slug)]
+    used = dispatch_units.occupied(held, total) + len(manual)
+    doc = {"total": total, "running": len(held) + len(manual), "free": max(total - used, 0), "manual": manual}
+    return {**doc, **_remote_keys(slug, False)}
 
 
 def plan_doc(repo: Path | str, slug: str, policy, candidates: list[dict], *, read_at: str | None = None,
@@ -143,7 +165,7 @@ def plan_doc(repo: Path | str, slug: str, policy, candidates: list[dict], *, rea
     g = _gate(slug, policy, st, gate)
     doc = {"schema": SCHEMA, "repo": slug, "read_at": read_at or ds.stamp(), "policy": policy_doc(slug, policy),
            "tokens": tokens_doc(slug, policy, st), "starts": starts_doc(slug, policy, st, g), **budget_docs(g),
-           "slots": slots_doc(slug, policy, st, repo, g), "candidates": candidates, "unavailable": unavailable or []}
+           "slots": slots_doc(slug, policy, st, repo), "candidates": candidates, "unavailable": unavailable or []}
     if roadmap_text is not None:
         used = "roadmap" in policy.values["priority"]
         doc["roadmap"] = {"file": roadmap.FILE, "used": used, "note": None if used else dispatch_policy.ROADMAP_NOTE}
@@ -200,32 +222,130 @@ def _escalated_today(slug: str, repo: Path | str | None = None) -> list[dict]:
     return out
 
 
-def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | None = None) -> dict:
+def _watchdog_rows(state: dict) -> list[dict]:
+    """The open watchdog notices (idle, slow, reminders) of the state's `watchdog` section."""
+    wd = state.get("watchdog") or {}
+    rows = []
+    need = (wd.get("idle") or {}).get("need")
+    if need:
+        waiting = (need.get("consequence") or {}).get("waiting") or []
+        rows.append({"kind": "idle", "item": str(waiting[0]) if waiting else "", "since": need.get("since"),
+                     "text": need.get("reason") or ""})
+    for unit, n in (wd.get("slow") or {}).items():
+        rows.append({"kind": "slow", "item": str(unit), "since": n.get("since"), "text": n.get("reason") or ""})
+    for rec in (wd.get("reminders") or {}).values():
+        if int(rec.get("count") or 0) >= 1:
+            rows.append({"kind": "reminder", "item": str(rec.get("item") or ""), "since": rec.get("first"),
+                         "text": f"reminder {rec['count']} of 3"})
+    return rows
+
+
+def _unit_rows(units: list[dict], counted: dict, titles: dict[str, str]) -> list[dict]:
+    """One `slots.units[]` row: the stored facts plus the local-file facts of spec 272 (title, tasks, last activity, quiet, wait)."""
+    now = ds.now()
+    rows = []
+    for u in units:
+        phase = _phase(u)
+        wt = u.get("worktree")
+        last = dispatch_activity.last_activity(u)
+        rows.append({"slot": u.get("slot"), "unit": u.get("unit"), "item": u.get("item"), "kind": u.get("kind"), "mode": u.get("mode"),
+                     "phase": phase, "since": u.get("started_at"), "tokens": counted.get(u.get("unit")), "pid": u.get("pid"),
+                     "log": u.get("log"), "pr": u.get("pr"),
+                     **({"paused_at": _paused_at(u)} if phase == "paused" else {}),
+                     "title": dispatch_activity.title(u, titles), "tasks": dispatch_activity.tasks(wt) if wt else None,
+                     "last_activity": last.isoformat(timespec="seconds") if last else None,
+                     "quiet_minutes": dispatch_activity.quiet_minutes(u, phase, now),
+                     "wait": dispatch_activity.wait(wt) if wt else None})
+    return rows
+
+
+def _remote_status_rows(slug: str, titles: dict[str, str]) -> dict:
+    keys = _remote_keys(slug, True)
+    if "remote" in keys:
+        claimed = {r.get("claim_id"): str((r.get("issue") or {}).get("title") or "") for r in dispatch_claims.live(slug)}
+        keys["remote"] = [{**r, "title": titles.get(str(r.get("item"))) or claimed.get(r.get("claim_id")) or None, "tasks": None,
+                           "last_activity": None, "quiet_minutes": None} for r in keys["remote"]]
+    return keys
+
+
+_HELD_NEED = {"needs-decision": ("answer", 'cplat dispatch answer {item} --answer "<text>"'),
+              "stuck": ("stuck", "cplat dispatch resume {item}"),
+              "needs-approval": ("approve", "/component:spec approve {n}")}
+_FRESH_KINDS = ("budget", "stuck", "hold")      # kinds the view reads from local files, replacing the recorded ones
+
+
+def _need_name(obj: dict) -> str:
+    if obj.get("issue"):
+        return f"#{obj['issue']}"
+    m = re.search(r"\d+", str(obj.get("spec") or ""))
+    return f"spec-{int(m.group()):03d}" if m else "-"
+
+
+def _need_row(n: dict) -> dict:
+    return {"item": _need_name(n.get("object") or {}), "kind": n.get("kind"), "since": str(n.get("since") or ""),
+            "reason": n.get("reason"), "command": n.get("command")}
+
+
+def _needs_you(slug: str, cycle: dict, held: list[dict]) -> list[dict]:
+    """The `needs you` lines: the recorded inbox items (minus the kinds read fresh), `needs.json`, the caller holds, and a line
+    per held item that needs a person and has no need yet."""
+    rows = [dict(n) for n in cycle.get("needs") or [] if n.get("kind") not in _FRESH_KINDS]
+    for r in rows:      # an issue the dispatcher holds with `needs-decision` is resolved by `answer`, not by the label edit
+        if r.get("kind") == "escalation" and "--remove-label needs-decision" in str(r.get("command")):
+            r.update(kind="answer", command=_HELD_NEED["needs-decision"][1].format(item=r["item"]))
+    stored = ds.read_json(ds.needs_path(slug)) or {}
+    rows += [_need_row(n) for n in stored.get("items") or [] if isinstance(n, dict) and n.get("kind") in _FRESH_KINDS]
+    rows += [_need_row(n) for n in dispatch_hold.items(slug)]
+    at =str(cycle.get("at") or "")
+    for h in held:
+        kind_command = _HELD_NEED.get(str(h.get("reason")))
+        item = str(h.get("item"))
+        if not kind_command or any(r["item"] == item for r in rows):
+            continue
+        kind, command = kind_command
+        number = re.search(r"\d+", item)
+        rows.append({"item": item, "kind": kind, "since": at, "reason": h.get("detail") or h.get("reason"),
+                     "command": command.format(item=item, n=int(number.group()) if number else item)})
+    unique, done = [], set()
+    for r in rows:
+        key = (r["item"], r["kind"])
+        if key not in done:
+            done.add(key)
+            unique.append(r)
+    return sorted(unique, key=lambda r: str(r.get("since") or ""))
+
+
+def _today(st: dict, escalated: list[dict]) -> dict:
+    day = ds.today()
+    delivered = sum(1 for h in st.get("history") or [] if h.get("outcome") == "done" and _day_of(h) == day)
+    return {"delivered": delivered, "escalated": len(escalated)}
+
+
+def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | None = None, *, readonly: bool = False) -> dict:
+    """The `status --json` document. It reads the last cycle's record and local files only; `readonly` writes no file at all
+    (it reads wait marks without pruning and asks the gate without its needs)."""
     st = ds.load(slug)
-    g = _gate(slug, policy, st, gate)
-    counted = st.get("counted") or {}
-    units = sorted(_running(slug, repo), key=lambda u: (int(u.get("slot") or 0), str(u.get("unit"))))
-    rows = [{"slot": u.get("slot"), "unit": u.get("unit"), "item": u.get("item"), "kind": u.get("kind"), "mode": u.get("mode"),
-             "phase": _phase(u), "since": u.get("started_at"), "tokens": counted.get(u.get("unit")), "pid": u.get("pid"),
-             "log": u.get("log"), "pr": u.get("pr"),
-             **({"paused_at": _paused_at(u)} if _phase(u) == "paused" else {})} for u in units]
+    g = _gate(slug, policy, st, gate, with_needs=False)
     cycle = st.get("last_cycle") or {}
+    titles = cycle.get("titles") or {}
+    units = sorted(_running(slug, repo), key=lambda u: (int(u.get("slot") or 0), str(u.get("unit"))))
+    rows = _unit_rows(units, st.get("counted") or {}, titles)
     held = [dict(h) for h in cycle.get("held") or []]
-    if g.first_reading:                  # spec 262: the waiting candidates show before any cycle, computed as `plan` does
-        import dispatch_cycle           # noqa: PLC0415  (dispatch_cycle imports this module)
-        planned = dispatch_cycle.evaluate(repo, policy, max_age=0)["candidates"]
-        known = {h.get("item") for h in held}
-        held += [{"item": c["item"], "reason": c["reason"], "detail": c["detail"]} for c in planned
-                 if c["verdict"] == "held" and c["reason"] == "budget" and c["item"] not in known]
+    waiting = [{**w, "position": i} for i, w in enumerate(cycle.get("waiting") or [], 1)]
+    slots = {"total": int(st["steering"].get("slots") or policy.values["slots"]), "units": rows,
+             "manual": manual_rows(slug), **_remote_status_rows(slug, titles)}
+    free = slots_doc(slug, policy, st, repo)["free"]
+    escalated = _escalated_today(slug, repo)
     running = ds.loop_alive(slug)
     return {"schema": SCHEMA, "repo": slug, "loop": {"running": running, "pid": ds.loop_pid(slug) if running else None},
-            "paused": st["steering"].get("paused"),
-            "slots": {"total": int(st["steering"].get("slots") or policy.values["slots"]), "units": rows,
-                      "manual": manual_rows(slug), "ship": _ship_doc(repo, slug, policy, st, _running(slug, repo), g)},
+            "paused": st["steering"].get("paused"), "slots": slots,
             "queue": [dict(q) for q in cycle.get("queue") or []], "held": held,
-            "escalated": _escalated_today(slug, repo), "tokens": tokens_doc(slug, policy, st), "last_cycle": cycle.get("at"),
-            "release_hold": release_hold.view(slug), "platform": dispatch_platform.state(repo),
-            "host": host_load.read(policy).doc(), **budget_docs(g)}
+            "escalated": escalated, "tokens": tokens_doc(slug, policy, st), "last_cycle": cycle.get("at"),
+            "watchdog": _watchdog_rows(st),
+            "release_hold": release_hold.view(slug), "platform": dispatch_platform.state(repo), **budget_docs(g),
+            "starts": starts_doc(slug, policy, st, g),
+            "idle": dispatch_waiting.idle(free, slots["total"], st["steering"].get("paused"), g, waiting),
+            "waiting": waiting, "needs_you": _needs_you(slug, cycle, held), "today": _today(st, escalated)}
 
 
 def _hold_line(hold: dict) -> str:
@@ -267,6 +387,8 @@ def plan_line(p: dict, now: dt.datetime | None = None) -> str:
     now = ds.now() if now is None else now
     if p.get("first_reading"):
         return dispatch_gate.FIRST_READING_TEXT
+    if p.get("new_reading"):
+        return dispatch_gate.NEW_READING_TEXT
     if p["source"] == "unknown":
         return "plan usage: unknown (install the sensor and open an interactive session)"
     five, week, pct = p["five_hour"], p["seven_day"], dispatch_pace.fmt_pct
@@ -285,18 +407,18 @@ def cost_line(c: dict) -> str:
     return line
 
 
-def _budget_lines(doc: dict) -> list[str]:
-    """The plan line, the cost line (mode cost or any USD cap), then each warning and each hint."""
+def _budget_lines(doc: dict, notes: bool = True) -> list[str]:
+    """The plan line, the cost line (mode cost or any USD cap), then (with `notes`) each warning and each hint."""
     cost = doc["cost"]
     lines = [plan_line(doc["plan"])] if doc.get("plan") else []
     if not doc.get("plan") or cost["limit_usd"] is not None or cost["month_limit_usd"] is not None:
         lines.append(cost_line(cost))
-    return lines + list(doc.get("warnings") or []) + list(doc.get("hints") or [])
+    return lines + (list(doc.get("warnings") or []) + list(doc.get("hints") or []) if notes else [])
 
 
 def _held_text(h: dict) -> str:
     """`held: <detail>` for a budget hold, `held: filler only` for a filler-only candidate, else `<reason> (<detail>)`."""
-    if h.get("reason") == "budget":
+    if h.get("reason") in ("budget", "hold"):
         return f"held: {h.get('detail')}"
     if h.get("reason") == "filler only":
         return "held: filler only"
@@ -308,60 +430,37 @@ def _tag(row: dict) -> str:
     return f"  roadmap: {row['roadmap']}" if row.get("roadmap") else ""
 
 
+def _lease_hhmm(iso: object) -> str:
+    when = dispatch_claims._naive(iso, ds.now())  # noqa: SLF001  (the claim store's own reading of a lease time)
+    return when.strftime("%H:%M") if when else "--:--"
+
+
+def _remote_lines(doc_slots: dict) -> list[str]:
+    """`  remote: <claim_id> <item> (lease until HH:MM)` or `... landing <pr>` per claim, `  lease expired: <claim_id>` per lost one."""
+    lines = []
+    for r in doc_slots.get("remote") or []:
+        if r["phase"] == "landing":
+            lines.append(f"  remote: {r['claim_id']} {r['item']} landing {r.get('pr') or '-'}")
+        else:
+            lines.append(f"  remote: {r['claim_id']} {r['item']} (lease until {_lease_hhmm(r['lease_expires_at'])})")
+    lines += [f"  lease expired: {e['claim_id']}" for e in doc_slots.get("expired") or []]
+    return lines
+
+
 def _slots_line(slots: dict) -> str:
     """`slots: 2 of 3 building, 3 landing` when a unit lands (#1033), else `slots: 2 of 3 in use`."""
-    landing = sum(1 for u in slots["units"] if u["phase"] in ("landing", "land"))
+    remote = slots.get("remote") or []
+    landing = sum(1 for u in slots["units"] if u["phase"] in ("landing", "land")) + sum(1 for r in remote if r["phase"] == "landing")
     if not landing:
-        return f"slots: {len(slots['units']) + len(slots['manual'])} of {slots['total']} in use"
-    building = len(slots["units"]) - landing + len(slots["manual"])
+        return f"slots: {len(slots['units']) + len(slots['manual']) + len(remote)} of {slots['total']} in use"
+    building = len(slots["units"]) + len(remote) - landing + len(slots["manual"])
     return f"slots: {building} of {slots['total']} building, {landing} landing"
 
 
-def _ship_line(ship: dict) -> str:
-    return f"ship units: {ship['running']} of {ship['total']}" + (" (pace)" if ship["cap_reason"] == "pace" else "")
-
-
-def _host_line(host: dict) -> str:
-    free = "?" if host["free_gib"] is None else f"{host['free_gib']:.1f}"
-    return f"host: load {host['load']:.1f} of {host['max_load']:g}, {free} GiB free"
-
-
-def render_status(doc: dict) -> str:
-    loop = doc["loop"]
-    head = f"dispatcher: {'running (pid ' + str(loop['pid']) + ')' if loop['running'] else 'not running'}"
-    if doc["paused"]:
-        head += f"  [{doc['paused']}]"
-    hold = doc.get("release_hold")
-    lines = [head, *([_hold_line(hold)] if hold else []), _slots_line(doc["slots"])]
-    if doc["slots"]["ship"]["configured"]:
-        lines.append(_ship_line(doc["slots"]["ship"]))
-    if doc.get("host"):
-        lines.append(_host_line(doc["host"]))
-    for u in doc["slots"]["units"]:
-        pr = f"  {u['pr']}" if u.get("pr") else ""
-        phase = u["phase"]
-        if u.get("paused_at"):
-            phase = f"paused (phase {u['paused_at']['phase']}, checkpoint {(u['paused_at']['checkpoint'] or '-')[:7]})"
-        lines.append(f"  slot {u['slot']}  {u['unit']}  {u['item']}  {u['kind']}  {u['mode']}  {phase}  since {_hhmm(u['since'])}"
-                     f"  tokens {_n(u['tokens'])}  pid {u['pid']}  log: {u['log']}{pr}")
-    lines += [_held_line(m) for m in doc["slots"]["manual"]]
-    lines.append(f"queue ({len(doc['queue'])}):")
-    lines += [f"  {q.get('item')}  {q.get('kind')}  {q.get('mode')}{_tag(q)}" for q in doc["queue"]]
-    lines.append(f"held ({len(doc['held'])}):")
-    lines += [f"  {h.get('item')}  {_held_text(h)}{_tag(h)}" for h in doc["held"]]
-    escalated = doc.get("escalated") or []
-    lines.append(f"escalated today ({len(escalated)}):")
-    lines += [f"  {e['unit']}  {e['item']}  {e['label']}  {_one_line(e['reason'])}" for e in escalated]
-    lines += _budget_lines(doc)
-    t = doc["tokens"]
-    lines.append(f"tokens today ({t['day']}): {_n(t['used'])} of {_n(t['limit']) if t['limit'] is not None else 'no limit set'}"
-                 + (RAISED if t.get("raised") else ""))
-    if t["unknown"]:
-        lines.append("usage unknown: " + ", ".join(t["unknown"]))
-    lines.append(f"last cycle: {doc['last_cycle'] or 'never'}")
-    if doc.get("platform"):
-        lines.append(dispatch_platform.line(doc["platform"]))
-    return "\n".join(lines)
+def render_status(doc: dict, *, all_items: bool = False, width: int | None = None) -> str:
+    """The status text (`dispatch_status_text.render`); without a `width` the terminal's (None off a terminal) fits the slot table."""
+    import dispatch_status_text      # imports this module's helpers, so it is loaded on the first call
+    return dispatch_status_text.render(doc, all_items=all_items, width=width if width is not None else dispatch_status_text.width())
 
 
 # ---------------- plan (text) ----------------
@@ -370,7 +469,7 @@ def _flat(values: dict) -> list[tuple[str, object]]:
     """The leaf keys of the policy in file order (`budget.per_unit` is one leaf)."""
     out: list[tuple[str, object]] = []
     for key, value in values.items():
-        if key in ("ready", "gates", "guard"):
+        if key in ("ready", "gates", "guard", "watchdog"):
             out += [(f"{key}.{k}", v) for k, v in value.items()]
         elif key == "budget":
             out += [(f"budget.{k}", value.get(k)) for k in ("mode", "usd_per_day", "usd_per_month", "tokens_per_day", "per_unit")]
@@ -421,6 +520,7 @@ def render_plan(doc: dict) -> str:
         lines.append("usage unknown: " + ", ".join(t["unknown"]))
     if doc["starts"].get("text"):
         lines.append(f"no starts: {doc['starts']['text']}")
+    lines += _remote_lines(doc["slots"])
     lines += [_held_line(m) for m in doc["slots"]["manual"]]
     lines.append(f"candidates ({len(doc['candidates'])}):")
     for c in doc["candidates"]:
@@ -428,7 +528,7 @@ def render_plan(doc: dict) -> str:
             verdict = "ready"
         elif c.get("reason") == "skipped":
             verdict = f"held: skipped: {c['detail']}" if c.get("detail") else "held: skipped"
-        elif c.get("reason") in ("budget", "filler only"):
+        elif c.get("reason") in ("budget", "hold", "filler only"):
             verdict = _held_text(c)
         else:
             verdict = f"held: {c.get('reason')}" + (f" ({c['detail']})" if c.get("detail") else "")
@@ -452,7 +552,7 @@ def report_doc(slug: str, since_days: int = 7) -> dict:
     days: dict[str, dict] = {}
 
     def row(day: str) -> dict:
-        return days.setdefault(day, {"day": day, "delivered": [], "escalated": [], "held": [], "tokens": 0})
+        return days.setdefault(day, {"day": day, "delivered": [], "escalated": [], "held": [], "tokens": 0, "usage_unknown": []})
 
     for h in st.get("history") or []:
         day = _day_of(h)
@@ -472,6 +572,10 @@ def report_doc(slug: str, since_days: int = 7) -> dict:
             tokens = sum(int(v or 0) for v in units.values()) + int(entry.get("agent") or 0)
             if tokens or day in days:
                 row(day)["tokens"] = tokens
+    for r in dispatch_claims.records(slug):
+        day = str(r.get("ended_at") or r.get("lease_expires_at") or "")[:10]
+        if r.get("status") == "lost" and not r.get("stale_reported") and day >= cutoff:
+            row(day)["usage_unknown"].append(str(r.get("unit")))
     return {"schema": SCHEMA, "days": [days[d] for d in sorted(days, reverse=True)]}
 
 
@@ -481,7 +585,7 @@ def render_report(doc: dict) -> str:
     lines: list[str] = []
     for d in doc["days"]:
         lines.append(f"{d['day']}  delivered {len(d['delivered'])}  escalated {len(d['escalated'])}  held {len(d['held'])}  "
-                     f"tokens {_n(d['tokens'])}")
+                     f"tokens {_n(d['tokens'])}" + (f"  usage unknown: {', '.join(d['usage_unknown'])}" if d.get("usage_unknown") else ""))
         lines += [f"  delivered {e['item']}  {e['unit']}  {e.get('pr') or '-'}  tokens {_n(e.get('tokens'))}" for e in d["delivered"]]
         lines += [f"  escalated {e['item']}  {e['unit']}: {_one_line(e.get('reason'))}" for e in d["escalated"]]
         lines += [f"  held {e['item']}: {e['reason']}" for e in d["held"]]
@@ -505,14 +609,16 @@ def check(slug: str, timeout: float | None = None) -> tuple[int | None, list[str
             ds.mark_seen(slug, e["seq"])
         return 1, [_event_line(e) for e in events]
     running = _running(slug)
+    remote = [r for r in remote_rows(slug) if r["phase"] == "building"]
     queued = (ds.load(slug).get("last_cycle") or {}).get("queue") or []
     alone = [] if ds.loop_alive(slug) else ["no dispatcher loop runs for this repo (cplat dispatch start)"]
-    if not running and not queued:
+    if not running and not remote and not queued:
         return 0, ["IDLE: no unit runs and nothing ready is queued", *alone]
     if timeout is None:
         return None, []
-    lines = [f"TIMEOUT: {len(running)} unit(s) running after {timeout:g}s"]
+    lines = [f"TIMEOUT: {len(running) + len(remote)} unit(s) running after {timeout:g}s"]
     lines += [f"  {u['unit']} {u['item']} {_phase(u)} since {_hhmm(u.get('started_at'))}" for u in running]
+    lines += [f"  remote {r['claim_id']} {r['item']} lease until {_lease_hhmm(r['lease_expires_at'])}" for r in remote]
     return 2, [*lines, *alone]
 
 

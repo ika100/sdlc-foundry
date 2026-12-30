@@ -332,11 +332,7 @@ def test_doctor_has_no_row_for_a_cache_in_any_cluster_ac_118_23(tmp_path, monkey
     kube(monkeypatch)
     write_system(tmp_path / "in", system({"sessions": cache()}, {"api": comp("api", ["sessions"])}))
     write_system(tmp_path / "ext", system({"sessions": cache(external=True)}, {"api": comp("api", ["sessions"])}))
-    doc = system({"sessions": cache()}, {"api": comp("api", ["sessions"])})
-    for e in ("dev", "staging", "prod"):
-        doc["environments"][e]["operators"] = "owner"
-    write_system(tmp_path / "owner", doc)
-    for d in ("in", "ext", "owner"):
+    for d in ("in", "ext"):
         assert cache_rows(tmp_path / d) == [], d
 
 
@@ -351,11 +347,14 @@ def test_doctor_still_lists_the_database_operator_next_to_a_cache_ac_118_23(tmp_
     import doctor
     kube(monkeypatch)
     write_system(tmp_path, system({"sessions": cache(), "d": db()}, {"api": comp("api", ["sessions", "d"])}))
-    assert [c["name"] for c in doctor.check_operators(tmp_path)] == ["operator cloudnative-pg"]
+    (tmp_path / "scripts").mkdir()
+    shutil.copy(RENDER5, tmp_path / "scripts" / "render.py")   # doctor reads the repo's renderer for operator_needs (AC-247.1)
+    names = [c["name"] for c in doctor.check_operators(tmp_path)]   # operator_needs also names external-secrets and kyverno (AC-247.1)
+    assert "operator cloudnative-pg" in names and not [n for n in names if re.search(r"(?i)cache|valkey|redis", n)]
 
 
 def test_cluster_up_and_bootstrap_have_no_cache_step_ac_118_23():  # AC-118.23
-    for script in ("local-cluster.sh", "bootstrap.sh"):
+    for script in ("local-cluster.sh", "cluster-pointer.sh"):  # bootstrap.sh went in 6.0 (AC-247.3)
         text = (ROOT / "templates" / "system" / "scripts" / script).read_text().lower()
         assert "valkey" not in text and "redis" not in text, script
 
@@ -449,8 +448,8 @@ def test_the_e2e_script_proves_the_secret_contract_and_that_the_password_survive
 
 
 def test_the_e2e_script_proves_no_operator_is_added_for_a_cache_ac_118_23():  # AC-118.23 (needs a cluster)
-    need(e2e(), "operators/apps")
-    assert re.search(r"(?is)no operator|operators/apps.{0,400}(unchanged|cache)", e2e())
+    need(e2e(), '[ ! -e "$gitops_repo/operators" ]')
+    assert re.search(r"(?is)no operator|operators/.{0,400}(unchanged|cache)", e2e())
 
 
 def test_the_e2e_script_proves_no_cache_data_is_in_the_backup_ac_118_14():  # AC-118.14 (needs a cluster)

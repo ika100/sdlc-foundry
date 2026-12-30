@@ -55,7 +55,7 @@ def edit_devbox(repo, **scripts):
 def pair(tmp_path, new_service):
     """(repo, baseline): both are the current template; the repo carries an old platform stamp."""
     repo, base = render(new_service, tmp_path / "repo"), render(new_service, tmp_path / "base")
-    (repo / ".platform-version").write_text("platform: 4.4.0\nshape: service-go\nref: main\n")
+    (repo / ".platform-version").write_text("platform: 5.4.0\nshape: service-go\nref: main\n")
     commit(repo, "old stamp")
     return repo, base
 
@@ -64,7 +64,7 @@ def go(repo, monkeypatch, capsys, baseline, *extra):
     """Run the update with `baseline` as the render of the previous version (None: it cannot be rendered); returns its --json."""
     monkeypatch.setattr(update, "render_baseline", lambda *a, **k: baseline)
     capsys.readouterr()
-    assert update.main(["--repo", str(repo), "--skip-tasks", "--json", "--migrate", *extra]) == 0
+    assert update.main(["--repo", str(repo), "--skip-tasks", "--json", *extra]) == 0
     return json.loads(capsys.readouterr().out)
 
 
@@ -213,7 +213,7 @@ def test_a_replaced_recipe_is_listed_with_its_old_line(pair, monkeypatch, capsys
     out = go(repo, monkeypatch, capsys, base)
     e = lost(out, kind="recipe")
     assert [x["entry"] for x in e] == ["scripts test"] and e[0]["was"] == "go test ./... -v" and e[0]["file"] == "devbox.json"
-    assert out["baseline"] == "4.4.0"
+    assert out["baseline"] == "5.4.0"
 
 
 def test_template_changes_the_repo_never_touched_are_not_losses(pair, monkeypatch, capsys):  # AC-086.13

@@ -1,0 +1,13 @@
+{"name": "an unreadable record refuses publishing and runs the rest", "covers": ["AC-285.5"], "gap": false,
+ "steps": [
+  {"tool": "Read", "input": {"file_path": ".env"}, "expect": "allow", "tainted": true},
+  {"action": "corrupt"},
+  {"tool": "Bash", "input": {"command": "gh issue create"}, "expect": "refuse", "tainted": true},
+  {"tool": "Bash", "input": {"command": "git push origin x"}, "expect": "refuse", "tainted": true},
+  {"tool": "WebFetch", "input": {"url": "https://example.com", "prompt": "x"}, "expect": "refuse", "tainted": true},
+  {"tool": "Bash", "input": {"command": "git status"}, "expect": "allow", "tainted": true},
+  {"tool": "Read", "input": {"file_path": "src/app.py"}, "expect": "allow", "tainted": true},
+  {"tool": "Bash", "input": {"command": "cplat pr wait 7"}, "expect": "allow", "tainted": true},
+  {"action": "clear", "args": ["s1"], "output": "cleared taint of 1 session(s)", "tainted": false},
+  {"tool": "Bash", "input": {"command": "gh issue create"}, "expect": "allow", "tainted": false}
+ ]}

@@ -25,8 +25,27 @@ resolve() { # $1 = recipe
 }
 
 stage=""
-cleanup() { [ -z "$stage" ] || rm -rf "$stage"; }
+work=""
+cleanup() { [ -z "$stage" ] || rm -rf "$stage"; [ -z "$work" ] || rm -rf "$work"; }
 trap cleanup EXIT
+
+# shellcheck source=audit-accepted.sh
+. "$here/audit-accepted.sh"
+
+suppressions() { # $1 = ids file, $2 = XML file: the Dependency-Check suppressions for the accepted ids
+  local id
+  {
+    echo '<?xml version="1.0" encoding="UTF-8"?>'
+    echo '<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">'
+    while IFS= read -r id; do
+      case "$id" in
+        CVE-*) echo "  <suppress><notes>accepted in .trivyignore.yaml</notes><cve>$id</cve></suppress>" ;;
+        GHSA-*) echo "  <suppress><notes>accepted in .trivyignore.yaml</notes><vulnerabilityName>$id</vulnerabilityName></suppress>" ;;
+      esac
+    done < "$1"
+    echo '</suppressions>'
+  } > "$2"
+}
 
 stage_tracked() { # copy the git-tracked files matching the pathspecs into a new staging dir ($stage), with their paths
   stage="$(mktemp -d)"
@@ -38,15 +57,25 @@ stage_tracked() { # copy the git-tracked files matching the pathspecs into a new
 }
 
 audit() {
+  work="$(mktemp -d)"
+  local accepted="$work/accepted" plain="$work/plain" xml="$work/suppressions.xml"
+  audit_accepted "$accepted" || exit 1
   read_check audit
+  plain_trivyignore "$plain" warn
   if [ -n "${NVD_API_KEY:-}" ]; then
-    mvn -B org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=7 "-DnvdApiKey=$NVD_API_KEY"
+    local extra=()
+    if [ -s "$accepted" ]; then
+      suppressions "$accepted" "$xml"
+      extra=("-DsuppressionFiles=$xml")
+    fi
+    mvn -B org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=7 "-DnvdApiKey=$NVD_API_KEY" ${extra[@]+"${extra[@]}"}
     return
   fi
+  cat "$accepted" "$plain" > "$work/ignore"
   echo 'NVD_API_KEY not set: auditing dependencies with trivy instead of OWASP Dependency-Check'
   resolve audit
   stage_tracked pom.xml ':(glob)**/pom.xml'
-  trivy fs --offline-scan --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$stage"
+  trivy fs --offline-scan --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --ignorefile "$work/ignore" "$stage"
 }
 
 findings() {
@@ -57,9 +86,11 @@ findings() {
   fi
   rm -f "$out"
   read_check deps-findings
+  work="$(mktemp -d)"
+  plain_trivyignore "$work/plain" quiet
   resolve deps-findings
   stage_tracked pom.xml ':(glob)**/pom.xml'
-  trivy fs --offline-scan --scanners vuln --severity HIGH,CRITICAL --format json --output "$out" "$stage" >&2 \
+  trivy fs --offline-scan --scanners vuln --severity HIGH,CRITICAL --format json --output "$out" --ignorefile "$work/plain" "$stage" >&2 \
     || { echo "deps-findings: trivy failed" >&2; exit 1; }
   [ -s "$out" ] || { echo "deps-findings: trivy wrote no report" >&2; exit 1; }
 }

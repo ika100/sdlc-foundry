@@ -31,7 +31,7 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 | `migrate-new` | `drizzle-kit generate --name <name>`: the SQL migration for a change of `src/db/schema.ts` |
 {%- endif %}
 | `smoke` | the `@smoke` Vitest tests in `tests/smoke/` against a running deployment: `SMOKE_BASE_URL=https://<host> devbox run smoke` (`test` and `ci` skip them) |
-| `audit` | `pnpm audit --prod --audit-level high` |
+| `audit` | `pnpm audit --prod --audit-level high`; ids accepted in `.trivyignore.yaml` (reason, expiry at most 30 days ahead; an npm finding needs its GHSA id) pass and are printed |
 | `secrets-scan` | detect-secrets against `.secrets.baseline.json` |
 | `security` | `audit` + `secrets-scan` |
 | `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags, stage it (`git add`) and print the new or moved entries to audit (never run `detect-secrets scan` by hand) |
@@ -74,6 +74,8 @@ Updates (`/platform:update`) overwrite the skeleton files below. Put your own wo
 CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` names a runner label. Set it when jobs stay queued without starting (a GitHub Enterprise host whose organization provides its own runners) or for self-hosted runners: `gh variable set CI_RUNNER --body <label>`; `cplat platform doctor` reminds you on such a host ([self-hosted runners](https://github.com/ika100/sdlc-foundry/blob/main/docs/self-hosted-runners.md)).
 
 ## Conventions
+
+- **User docs:** the build's docs step rewrites only the text between `<!-- docs:* -->` markers in `README.md` and the file `docs/api.md`; put your own text outside the markers. `docs: none` in `.platform-settings.yml` turns the step off.
 
 - **Layout.** `src/app.ts` builds the Fastify app (routes, hooks) without listening; `src/server.ts` starts it. Add routes as Fastify plugins under `src/routes/` registered in `buildApp`. ESM throughout: relative imports end in `.js`.
 - **TypeScript strict.** No `any` without a justifying comment; `devbox run typecheck` must be clean.

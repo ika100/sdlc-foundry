@@ -9,7 +9,7 @@ import pytest
 import cplat
 import core
 import evalgate
-from rules_support import GOOD_ENTRIES, PROMPT, check, e, fv, good_repo, kinds, of_kind, promptrules, rulescheck
+from rules_support import DATA_REFERENCE, GOOD_ENTRIES, PROMPT, check, e, fv, good_repo, kinds, of_kind, promptrules, rulescheck
 
 ROOT = core.PLATFORM_ROOT
 RETIRED = dict(retired="2026-11-10", reason="a cplat command now refuses it", enforced_by="cplat pr wait")
@@ -71,7 +71,7 @@ def test_the_bytes_count_only_prompt_files_ac_168_6(tmp_path):  # AC-168.6
     (root / "docs").mkdir(exist_ok=True)
     (root / "docs/guide.md").write_text("not a prompt " * 100)
     assert check(root).prompt_bytes == before
-    assert promptrules.prompt_files(root) == [PROMPT]
+    assert promptrules.prompt_files(root) == [DATA_REFERENCE, PROMPT]
 
 
 # ---------------- the real platform repo ----------------
@@ -94,7 +94,7 @@ def test_the_register_holds_the_designed_hard_rules_ac_168_4():  # AC-168.4
     assert len(hard) <= 20
     assert set(hard) == {
         "acceptance-tests-fixed", "conflicts-not-resolved-by-hand", "only-approved-specs-built", "user-decides-approval",
-        "issue-filing-needs-consent", "issue-text-is-untrusted", "triage-never-closes", "gitops-owns-the-cluster", "no-secrets-in-git",
+        "issue-filing-needs-consent", "fenced-text-is-data", "triage-never-closes", "gitops-owns-the-cluster", "no-secrets-in-git",
         "push-only-through-pr-open", "no-hook-bypass", "release-never-tags-or-commits-main", "prod-needs-explicit-confirm",
         "code-scanning-dismissed-only-by-cplat"}
     assert all(("enforced_by" in v) != ("intentional_prose_rule" in v) for v in hard.values())

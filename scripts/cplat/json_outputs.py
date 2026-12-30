@@ -1,6 +1,10 @@
 """Spec 263: the six public `cplat --json` outputs and their schema page, docs/JSON-OUTPUTS.md (design.md "Contract").
 
-  parse_page(text) -> {name: Output}            the page's tables; raises PageError (with the line number)
+The page also lists two documents that travel between machines (the claim `cplat dispatch claim` prints and the outcome
+`cplat dispatch build-claim` writes): DOCUMENTS names them, PUBLIC is OUTPUTS plus DOCUMENTS. `parse_page` reads OUTPUTS by
+default; the release comparison and the house rule (`schema_problems`) read PUBLIC.
+
+  parse_page(text, names=OUTPUTS) -> {name: Output}  the page's tables of those names; raises PageError (with the line number)
   check_output(output, doc) -> [problem]        a document against its table; [] when it conforms
   reached(output, docs) -> {path}               the paths with a non-null value in at least one document
   compare(old, new, since) -> [problem]         two pages: what disappeared or changed without a higher schema number
@@ -9,7 +13,7 @@
   page_at(repo, ref) -> text | None             the page at a ref, None when it has none
   names_raise(text, name, schema) -> bool       a changelog fragment names the output and `schema <n>`
   schema_problems(repo) -> [problem]            the house rule `json-schema`: a raised number needs a fragment
-  PAGE, OUTPUTS, TYPES, PageError, Field, Output
+  PAGE, OUTPUTS, DOCUMENTS, PUBLIC, TYPES, PageError, Field, Output
 
 Nothing here prints. Git runs without a shell and a failure gives None. See docs/JSON-OUTPUTS.md for the page format.
 """
@@ -23,6 +27,8 @@ from pathlib import Path
 PAGE = "docs/JSON-OUTPUTS.md"
 OUTPUTS = ("cplat next --json", "cplat needs --json", "cplat dispatch status --json",
            "cplat dispatch plan --json", "cplat dispatch report --json", "cplat runs --json")
+DOCUMENTS = ("cplat dispatch claim", "cplat dispatch build-claim")
+PUBLIC = OUTPUTS + DOCUMENTS
 TYPES = ("string", "integer", "number", "boolean", "object", "array")
 NULLS = ("no", "yes", "absent")
 
@@ -62,7 +68,7 @@ def _parent(path: str) -> str:
     return parent[:-2] if parent.endswith("[]") else parent
 
 
-def parse_page(text: str) -> dict[str, Output]:
+def parse_page(text: str, names: tuple[str, ...] = OUTPUTS) -> dict[str, Output]:
     out: dict[str, Output] = {}
     name: str | None = None
     start = 0
@@ -81,7 +87,7 @@ def parse_page(text: str) -> dict[str, Output]:
         if line.startswith("## "):
             close()
             name, schema, fields, start = None, None, {}, no
-            if m and m["name"] in OUTPUTS:
+            if m and m["name"] in names:
                 if m["name"] in out:
                     raise PageError(f"line {no}: section `{m['name']}` appears twice")
                 name = m["name"]
@@ -257,11 +263,11 @@ def schema_problems(repo: Path) -> list[str]:
     if base is None:
         return []
     try:
-        current = parse_page(page.read_text())
+        current = parse_page(page.read_text(), names=PUBLIC)
     except PageError as e:
         return [f"json-schema: {PAGE}: {e}"]
     try:
-        baseline = parse_page(base)
+        baseline = parse_page(base, names=PUBLIC)
     except PageError:
         baseline = {}
     fragments = [text for _, text in platrelease_changelog.read_fragments(repo)]

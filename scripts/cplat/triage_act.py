@@ -22,7 +22,7 @@ import triage_view as view
 from core import PlatformError
 
 WIDTH = 80
-FIX_POINTER = "(cplat dispatch status, or the console Board)"
+FIX_POINTER = "(cplat dispatch status, or cplat next)"
 MARKER = "<!-- cplat:triage-specs -->"
 BRANCH = re.compile(r"^docs/triage-(\d{4}-\d{2}-\d{2})(?:-\d+)?$")
 FIX_CLASSES = ("bug", "small-change")

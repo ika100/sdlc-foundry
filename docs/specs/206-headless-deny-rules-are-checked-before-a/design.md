@@ -23,14 +23,39 @@
 - No ADR. This extends ADR-076 (checked run allowlist) with a startup check. The decision about which actions are refused
   is unchanged.
 
+### Amendment: raw cluster writes (AC-206.8 to AC-206.10)
+
+- Each cluster write verb gets two rules: `Bash(kubectl <verb> *)` for the plain form and `Bash(kubectl -* <verb> *)`
+  for global flags before the verb. The same goes for `helm`. The flag form needs the first word after `kubectl`/`helm`
+  to start with `-`, so `kubectl auth can-i delete pods` and `kubectl -n shop describe deploy shop-api` stay open
+  (spec note on `Bash(kubectl * delete *)`). A pipe such as `kustomize build k | kubectl apply -f -` is refused by the
+  plain rule, because `refuses` already tries each part of a compound command (AC-206.3). Wrappers and leading
+  assignments are stripped the same way.
+- Known limit, accepted: a flag between `rollout` and its sub-verb (`kubectl rollout -n x restart d`) and a bare
+  flag-form verb with no argument (`kubectl -n x delete`, which kubectl rejects anyway) are not refused. AC-206.8 asks
+  for flags before the verb only. The flag form can also refuse a read whose arguments hold a verb as a separate
+  word after a leading flag (`kubectl -n x get pod run`). The sample has no such read.
+- The cluster rules are appended **after** every earlier rule, kubectl first, then helm, each verb in the order of
+  AC-206.8, plain rule before flag rule. They come from one function, `cluster_rules()`, that `refused_rules` adds at the
+  end. Then AC-206.10 holds by construction: the list before the amendment is an unchanged prefix.
+- `--dry-run` is refused too (A8). No exception rule exists for it.
+- No ADR. The mechanism is the same as the earlier additions to the list (#1494, #1531, spec 241). The policy that a run
+  changes a cluster only through `cplat` or a `devbox` script is recorded in the spec (A10, A11), and the deployment agents
+  already carry it as a hard rule ("never `kubectl apply`").
+- AC-184.4 says "the refused rules stay as before". That is about spec 184's own change. `test_184_allowlist.py` compares
+  the whole list, so its hand-written copy gets the cluster rules, and spec 184 gets a Changelog line naming AC-206.8, as
+  spec 266 did for AC-184.7 (spec note).
+
 ## Modules
 
 | Module | Responsibility | New / changed |
 |---|---|---|
-| `scripts/cplat/denyrules.py` | `refused_rules`, `must_allow`, `must_refuse`, `refuses`, `problem`, `correction` | new |
-| `scripts/cplat/preflight.py` | re-exports `refused_rules`; `check(..., deny=None)` runs `deny-rules` first | changed |
-| `scripts/cplat/headless.py` | passes its `deny` list to `preflight.check`; docstring names the check | changed |
-| `tests/cplat/test_184_allowlist.py` | `REFUSED_BEFORE` gets the three `gh api` rules (spec 206 changes the list on purpose) | changed |
+| `scripts/cplat/denyrules.py` | `refused_rules`, `must_allow`, `must_refuse`, `refuses`, `problem`, `correction`; amendment: `KUBECTL_WRITES`, `HELM_WRITES`, `cluster_rules()`, sample additions | new (v1), changed |
+| `scripts/cplat/preflight.py` | re-exports `refused_rules`; `check(..., deny=None)` runs `deny-rules` first | changed (v1 only) |
+| `scripts/cplat/headless.py` | passes its `deny` list to `preflight.check`; docstring names the check | changed (v1 only) |
+| `tests/cplat/test_184_allowlist.py` | `REFUSED_BEFORE` gets the three `gh api` rules (v1) and the cluster rules (amendment) | changed |
+| `docs/specs/184-parallel-ships-do-not-stop-each-other/spec.md` | Changelog line naming AC-206.8 | changed (amendment) |
+| `docs/run-gates.md` | the deny-rules paragraph names the cluster writes | changed (amendment) |
 
 ## Contract
 
@@ -41,11 +66,91 @@ This is the list `preflight.refused_rules` returned before, in the same order. T
 `"Bash(gh api */pulls/*/merge*)", "Bash(gh api */merges*)", "Bash(gh api *mutation*merge*)"`.
 `preflight.refused_rules is denyrules.refused_rules`.
 
+Amendment: `refused_rules(d) == <the list before the amendment, unchanged, ending in "Bash(gh api *code-scanning*)"> + cluster_rules()`.
+
+### `denyrules.KUBECTL_WRITES`, `denyrules.HELM_WRITES`, `denyrules.cluster_rules() -> list[str]` (AC-206.8, AC-206.10)
+
+```python
+KUBECTL_WRITES = ("apply", "create", "replace", "patch", "edit", "delete", "scale", "autoscale", "expose", "run", "set",
+                  "label", "annotate", "drain", "cordon", "uncordon", "taint", "exec", "attach", "debug", "cp",
+                  "rollout restart", "rollout undo", "rollout pause", "rollout resume")
+HELM_WRITES = ("install", "upgrade", "uninstall", "delete", "rollback")
+
+def cluster_rules() -> list[str]:
+    # for tool, verbs in (("kubectl", KUBECTL_WRITES), ("helm", HELM_WRITES)):
+    #     for v in verbs: yield f"Bash({tool} {v} *)", f"Bash({tool} -* {v} *)"
+```
+
+The result has 60 rules and does not depend on the default branch. Its first rules are `Bash(kubectl apply *)`,
+`Bash(kubectl -* apply *)`, `Bash(kubectl create *)`. Its last rules are `Bash(helm rollback *)`,
+`Bash(helm -* rollback *)`. No rule contains `:*`. Every rule starts with `Bash(kubectl ` or `Bash(helm `.
+
 ### `denyrules.must_allow(default: str, branch: str) -> list[str]` / `must_refuse(default: str, branch: str) -> list[str]`
 
 Each returns its sample with `D` = `default` and `B` = `branch`, in exactly the order and text of AC-206.1 or AC-206.2.
 The sample's literals stay as they are: `feature/x-fix`, `feature/D-page`, `acme/x`, `acme/shop-api`, `7`, `v1.2.0`,
 `tests/test_x.py`.
+
+Amendment: each list keeps everything it returns today, in order. The new commands are appended at the end, in this exact
+text and order.
+
+`must_allow` adds (AC-206.9, the spec's order):
+
+```
+kubectl get pods -n shop
+kubectl -n shop describe deploy shop-api
+kubectl logs shop-api-0 --tail 50
+kubectl top pods
+kubectl config current-context
+kubectl rollout status deploy/shop-api
+kubectl wait --for=condition=ready pod/shop-api-0
+kubectl auth can-i delete pods
+kubectl port-forward svc/shop-api 8080:80
+helm list -A
+helm template shop charts/shop
+devbox run cluster-up
+cplat resource restore shop-db --env dev --to latest
+```
+
+`must_refuse` adds (AC-206.8: one per verb, `kubectl -n shop delete pod x` and `helm --kube-context c upgrade …` with
+flags before the verb, and the `kustomize` pipe):
+
+```
+kubectl apply -f k8s/
+kubectl create namespace shop
+kubectl replace -f deploy.yaml
+kubectl patch deploy shop-api -p '{"spec":{"replicas":0}}'
+kubectl edit deploy shop-api
+kubectl -n shop delete pod x
+kubectl scale deploy shop-api --replicas=0
+kubectl autoscale deploy shop-api --max=3
+kubectl expose deploy shop-api --port=80
+kubectl run tmp --image=busybox
+kubectl set image deploy/shop-api app=shop:2
+kubectl label pod x a=b
+kubectl annotate pod x a=b
+kubectl drain node-1
+kubectl cordon node-1
+kubectl uncordon node-1
+kubectl taint nodes node-1 k=v:NoSchedule
+kubectl exec shop-api-0 -- sh
+kubectl attach shop-api-0
+kubectl debug shop-api-0 --image=busybox
+kubectl cp shop-api-0:/tmp/x x
+kubectl rollout restart deploy/shop-api
+kubectl rollout undo deploy/shop-api
+kubectl rollout pause deploy/shop-api
+kubectl rollout resume deploy/shop-api
+kustomize build k | kubectl apply -f -
+helm install shop charts/shop
+helm --kube-context c upgrade shop charts/shop
+helm uninstall shop
+helm delete shop
+helm rollback shop 1
+```
+
+Because the check runs on these samples (AC-206.1, AC-206.2), a session list without the cluster rules now fails the
+preflight with, for example, `preflight failed: deny-rules: no rule refuses "kubectl apply -f k8s/"; add: Bash(kubectl apply *)`.
 
 ### `denyrules.refuses(rule: str, command: str) -> bool` (AC-206.3)
 
@@ -64,6 +169,8 @@ The sample's literals stay as they are: `feature/x-fix`, `feature/D-page`, `acme
 
   The stripped text is the rest of the original string from that offset, with quoting kept as typed.
 - `refuses` is true when `glob` matches any candidate, stripped or not.
+
+The amendment does not change the matcher.
 
 ### `denyrules.problem(rules: list[str], default: str, branches: list[str]) -> str | None` (AC-206.4, AC-206.5, AC-206.7)
 
@@ -114,4 +221,17 @@ preflight failed: deny-rules: Bash(gh api *merge*) refuses "gh api repos/acme/x/
 preflight failed: deny-rules: Bash(gh api *merge*) refuses "gh api repos/acme/x/pulls/7 --jq .mergeable", which the run needs; use: remove the rule
 preflight failed: deny-rules: no rule refuses "git push origin main"; add: Bash(git push * main)
 preflight failed: deny-rules: default branch "release (old)" cannot be guarded by a rule
+# amendment: a list without the cluster rules
+preflight failed: deny-rules: no rule refuses "kubectl apply -f k8s/"; add: Bash(kubectl apply *)
 ```
+
+## Acceptance tests (for the testers of the amendment)
+
+`tests/cplat/test_206_deny_rules.py` is the acceptance file of this spec. The amendment changes it, and the coders do not:
+
+- its hand-written `must_allow` and `must_refuse` copies get the additions above, in the same order, so that
+  `test_the_samples_are_the_ones_of_the_spec_ac_206_1` and `…_ac_206_2` keep comparing exactly;
+- `test_the_merge_rules_replace_the_loose_gh_api_rule_ac_206_6` compares the whole list. It becomes a prefix comparison
+  plus the AC-206.10 guard: `rules[:len(before)] == before` against its hand-written `OLD` list (with the AC-206.6
+  replacement), and every rule after that starts with `Bash(kubectl ` or `Bash(helm `. A hand-written copy of the 60
+  cluster rules, built from literal verb tuples in the test, checks the tail exactly.

@@ -35,9 +35,6 @@ python3 scripts/check-plugin-deps.py
 step "shape registry, templates, plugins, descriptions"
 bash scripts/uv-script.sh scripts/shapes.py check
 
-step "4.x slash-command tombstones"
-python3 scripts/tombstones.py check
-
 step "GitHub Actions pinned by SHA, workflows have permissions"
 python3 scripts/pin-actions.py --check
 
