@@ -149,7 +149,7 @@ def test_no_session_starts_inside_the_quiet_window(repo, tmp_path, monkeypatch, 
 
 def test_1836_the_log_header_is_one_line_so_last_message_skips_the_prompt(repo, tmp_path):
     exe = tmp_path / "claude"
-    exe.write_text("#!/bin/bash\necho 'the read of a file was refused'\n")
+    exe.write_text("#!/bin/bash\n" + fake_prelude("sh") + "\necho 'the read of a file was refused'\n")
     exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
     log = tmp_path / "run.log"
     prompt = "fix it\n----- untrusted issue text -----\nrate limit reached, resets 5pm\n=== not a header"
