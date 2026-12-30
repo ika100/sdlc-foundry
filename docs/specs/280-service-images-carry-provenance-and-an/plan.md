@@ -10,6 +10,7 @@ tasks:
     covers: [AC-280.2, AC-280.5, AC-280.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: service-python ci.yml attests the published image
     files: [templates/service-python/.github/workflows/ci.yml, templates/service-python/CLAUDE.md]
