@@ -171,7 +171,7 @@ A pull request that changes only `docs/**` and `CHANGELOG.md` runs only `pr-titl
 
 ## One GitHub App instead of personal tokens
 
-CI and the dispatcher authenticate with a GitHub App you own, not with personal tokens. One command creates it: `cplat platform app setup`, run in the [system](GLOSSARY.md#system)'s [system repo](GLOSSARY.md#system-repo) (or the [cluster](GLOSSARY.md#cluster) repo). It opens the App creation in your browser; confirm it, and install it with **Only select repositories**. The App has Contents, Pull requests and Issues on write and Metadata on read, and no Workflows permission.
+CI and the dispatcher authenticate with a GitHub App you own, not with personal tokens. One command creates it: `cplat platform app setup`, run in the [system](GLOSSARY.md#system)'s [system repo](GLOSSARY.md#system-repo) (or the [cluster](GLOSSARY.md#cluster) repo). It opens the App creation in your browser; confirm it, and install it with **Only select repositories**. The App has Contents, Pull requests and Issues on write and Metadata, Checks and Actions on read, and no Workflows permission.
 
 It replaces these secrets:
 
@@ -192,6 +192,37 @@ GitHub Packages registries (npm, Maven, NuGet) keep `PACKAGES_READ_TOKEN`: an in
 3. Run `cplat platform doctor`. When `github app` is OK it warns about each secret the App replaces. Delete them with `gh secret delete <SECRET> -R <owner/name>`.
 
 Without the App, the token path above still works. How dispatched runs use the App is in [dispatch.md](dispatch.md#github-app-for-units).
+
+### Limit a session to one system
+
+An interactive session can use the App's token instead of your full GitHub login, so it reaches only the repositories of one system. Run one of these in the system repo:
+
+- `cplat system github-access limited` turns the limit on. It limits sessions you start afterwards; a session already running keeps its access.
+- `cplat system github-access full` ends the limit and turns off the App token, also for sessions started afterwards.
+- `cplat system github-access show` prints the current setting.
+
+A limited session prints the start line `GitHub access: limited to system <system>`. `gh`, `git` over HTTPS and SSH, and `cplat pr wait` keep working in it, within the repositories the App is installed on.
+
+This is a guardrail, not a security boundary: your full login stays on the machine, and a person or a tool with access to the machine can still use it. It is made for one person, not for teams.
+
+**Owners of an existing App:** an App created before this change lacks two permissions. Run `cplat platform app setup`, grant Checks and Actions read on the page it opens, then accept them on the installation. Until you accept, units and CI keep working and `cplat platform doctor` warns.
+
+**What does not work in a limited session** (use a terminal outside the limited session):
+
+- Pushing workflow files by hand: the App has no Workflows permission.
+- Reading GitHub Packages with `gh auth token`, also in `devbox run cluster-up`.
+- `gh api user`: it fails, because the App token has no user.
+- Rerunning or cancelling CI runs: the App has Actions read only. `cplat pr wait` prints the command to run outside the session.
+
+Seven steps use your full login even then, and print `using your full GitHub login: <step>`:
+
+1. create a repo and set its branch protection;
+2. set up the App, its repo selection and credentials;
+3. push a `/platform:update` branch that changes workflow files;
+4. open a PR in the cluster repo that lists the system;
+5. read your login name;
+6. file an issue in the platform repo;
+7. read or write the private run store.
 
 ## Feedback loops
 
