@@ -452,10 +452,10 @@ def result(gitops_dir: Path, repo_id: str, context: str | None) -> tuple[bool, l
     if cur.get("state") in PASSED:
         return True, [f"{repo_id}: {cur['state']}"]
     clone = Path(cur.get("clone") or clone_path(gitops_dir, repo_id))
-    import shipwait
-    sh = shipwait.own_state(ship.load_state(clone) if clone.is_dir() else None, cur)   # #1827
+    sh = ship.load_state(clone) if clone.is_dir() else None
     archived = False
     if not sh and cur.get("spec") and clone.is_dir():   # spec 155: the repo's session archived its ship already
+        import shipwait
         sh = shipwait._archived(clone, cur["spec"])
         archived = sh is not None
     if not sh:
