@@ -31,6 +31,7 @@ tasks:
     covers: [AC-280.1, AC-280.2, AC-280.3, AC-280.4, AC-280.5, AC-280.6, AC-280.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: service-typescript ci.yml attests the published image
     files: [templates/service-typescript/.github/workflows/ci.yml, templates/service-typescript/CLAUDE.md.jinja]
