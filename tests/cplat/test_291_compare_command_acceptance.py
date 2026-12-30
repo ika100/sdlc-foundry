@@ -58,6 +58,7 @@ class World:
     def __init__(self, tmp_path, monkeypatch):
         self.log: list[list[str]] = []
         self.private = True
+        self.description = "A small todo service"
         self.dirty = ""
         self.prs: list[dict] = []
         self.total, self.failing = 4, []
@@ -84,7 +85,7 @@ class World:
         if cmd[0] == "gh":
             if "repo" in cmd and "view" in cmd:
                 return 0, json.dumps({"visibility": "PRIVATE" if self.private else "PUBLIC", "isPrivate": self.private,
-                                      "description": "A small todo service"}), ""
+                                      "description": self.description}), ""
             if "pr" in cmd and "list" in cmd or "pulls" in line:
                 return 0, json.dumps(self.prs), ""
             if "api" in cmd and "tree" in line:
@@ -212,6 +213,7 @@ def qualify_all(clock, comparison="c1", cost=1.0):
 
 
 def seed_comparison(clock, comparison="c1", passes=None, *, skip=(), costs=None):
+    """Like below; a value of `costs` may also be a list of three costs (one per round)."""
     """27 valid runs; passes[(task, setup)] = list of three bools (default: all pass); skip = (task, setup, round) not written."""
     rnd = {}
     for task in TASKS:
@@ -221,6 +223,7 @@ def seed_comparison(clock, comparison="c1", passes=None, *, skip=(), costs=None)
                     continue
                 ok = (passes or {}).get((task, setup), [True, True, True])[i]
                 cost = (costs or {}).get((task, setup), 1.0)
+                cost = cost[i] if isinstance(cost, list) else cost
                 rnd[(task, setup, i + 1)] = seed(clock, comparison, task, setup, idx=i + 1, passed=4 if ok else 3, failing=() if ok else ("test_x",), cost=cost)
     return rnd
 
@@ -792,3 +795,80 @@ def test_a_metric_differs_only_when_the_medians_are_further_apart_than_the_large
     assert p["tasks"]["build"]["cost_usd"] == "a lower" and p["tasks"]["due-dates"]["cost_usd"] == "none"
     assert p["tasks"]["build"]["tokens"] == "none" and p["tasks"]["build"]["minutes"] == "none"
     assert "build: cost different (plain lower)" in report_text(capsys)
+
+
+def test_a_metric_differs_only_when_strictly_above_the_larger_spread(world, capsys, clock):  # AC-291.9
+    qualify_all(clock)
+    # plain: cost spread 2 (median 2); light spread 1: median 3 (diff 1, below), 4 (diff 2, at), 5 (diff 3, above)
+    seed_comparison(clock, costs={("build", "plain"): [1.0, 2.0, 3.0], ("due-dates", "plain"): [1.0, 2.0, 3.0],
+                                  ("existing-change", "plain"): [1.0, 2.0, 3.0],
+                                  ("build", "light"): [2.5, 3.0, 3.5], ("due-dates", "light"): [3.5, 4.0, 4.5],
+                                  ("existing-change", "light"): [4.5, 5.0, 5.5]})
+    p = pair(report_json(capsys), "plain", "light")
+    assert [p["tasks"][t]["cost_usd"] for t in TASKS] == ["none", "none", "a lower"]
+
+
+def test_the_direction_of_a_clear_gap_and_the_verdict_when_plain_is_best(world, capsys, clock):  # AC-291.9
+    qualify_all(clock)
+    seed_comparison(clock, passes=passes_of(9, 4, 4))
+    data = report_json(capsys)
+    p = pair(data, "plain", "full")
+    assert p["clear"] and p["passed_a"] == 9 and p["passed_b"] == 4
+    assert pair(data, "plain", "light")["clear"] and not pair(data, "light", "full")["clear"]
+    assert data["verdict"] == "plain did at least as well as light and full"
+    out = report_text(capsys)
+    assert "plain vs full: 9 of 9 vs 4 of 9 passed: plain clearly better" in out
+    assert out.rstrip().splitlines()[-1] == "plain did at least as well as light and full"
+
+
+def test_the_report_text_shows_median_and_spread_of_cost_tokens_and_minutes(world, capsys, clock):  # AC-291.8
+    qualify_all(clock, cost=50.0)
+    skip = {("build", s, r) for s in ("plain", "full") for r in (1, 2, 3)}
+    seed_comparison(clock, skip=skip)
+    for i, (cost, tokens, minutes) in enumerate(((1.0, 1000, 10.0), (2.0, 2000, 20.0), (4.0, 4000, 40.0)), start=1):
+        seed(clock, "c1", "build", "plain", idx=i, cost=cost, tokens=tokens, minutes=minutes)
+    seed(clock, "c1", "build", "full", idx=1, subagents={"component:coder": "claude-sonnet-5-5"})
+    seed(clock, "c1", "build", "full", idx=2, passed=3, failing=["test_x"], person="yes", reason="limit",
+         subagents={"component:coder": "claude-sonnet-5-5"})
+    seed(clock, "c1", "build", "full", idx=3, pr=False, person="yes", reason="no PR", subagents={"component:coder": "claude-haiku-5-5"})
+    out = report_text(capsys)
+    plain_build = next(ln for ln in out.splitlines() if ln.strip().startswith("build:") and "cost USD 2" in ln)
+    assert re.search(r"cost USD 2(\.0+)? \(1(\.0+)?–4(\.0+)?\)", plain_build)
+    assert re.search(r"tokens 2,?000 \(1,?000–4,?000\)", plain_build)
+    assert re.search(r"minutes 20(\.0+)? \(10(\.0+)?–40(\.0+)?\)", plain_build)
+    full_build = next(ln for ln in out.splitlines() if ln.strip().startswith("build:") and "person needed 2" in ln)
+    assert "limit 1" in full_build and "no PR 1" in full_build
+    assert "subagents component:coder claude-sonnet-5-5" in full_build and "main claude-opus-5-5" in full_build
+    assert "trials:" in out and re.search(r"build: 2 of 3 passed, qualified, USD 150(\.0+)?", out)
+    cell = report_json(capsys)["setups"]["plain"]["tasks"]["build"]
+    assert cell["cost_usd"] == {"median": 2.0, "low": 1.0, "high": 4.0}
+    assert cell["tokens"] == {"median": 2000, "low": 1000, "high": 4000}
+    assert cell["minutes"] == {"median": 20.0, "low": 10.0, "high": 40.0}
+    sub = report_json(capsys)["setups"]["full"]["tasks"]["build"]["model_ids"]["subagents"]
+    assert "component:coder" in sub and "claude-sonnet-5-5" in json.dumps(sub) and "claude-haiku-5-5" in json.dumps(sub)
+
+
+def test_a_trial_run_carries_the_id_of_the_open_comparison(world, capsys, store, clock):  # AC-291.11
+    world.prs = [{"number": 7, "headRefOid": "b" * 40, "headRefName": "feature/x", "state": "OPEN"}]
+    seed(clock, "c9", "build", "plain", trial=True, idx=1, valid=False, invalid="network")
+    rc, out = trial(world, capsys)
+    assert rc == 0
+    new = [r["benchmark"] for r in comparison_records(store) if r["benchmark"]["task"] == "due-dates"]
+    assert len(new) == 3 and {b["comparison"] for b in new} == {"c9"}
+
+
+def test_a_description_with_a_refused_word_is_a_hit_of_the_command(world, capsys):  # AC-291.13
+    world.description = "A bench copy of the todo service"
+    rc, out = cli(capsys, "--trial", "due-dates", "--model", MODEL)
+    assert rc == 1 and re.search(r'not neutral: sample repo description "[^"]*bench[^"]*" of due-dates contains "bench"', out)
+    assert world.calls() == []
+
+
+def test_foundry_variables_and_the_spec_commit_are_not_hits(world, capsys, clock):  # AC-291.13
+    qualify_all(clock)
+    rc, out = cli(capsys, "--model", MODEL, "--dry-run")
+    assert rc == 0 and "not neutral" not in out
+    light = out.split("== build light ==")[1].split("== ")[0]
+    assert re.search(r"^\s*env CPLAT_RUN_PARENT=", light, re.M) and re.search(r"^\s*env CPLAT_PLATFORM=", light, re.M)
+    full = out.split("== build full ==")[1].split("== ")[0]
+    assert re.search(r'commit: \w{7} "docs\(spec\): [^"]+" by Maintainer ', full)

@@ -66,7 +66,7 @@ def test_a_statement_may_say_full_but_not_bench_or_benchmark():  # AC-291.13
     assert n.hits("statement", "Return the full list of todos; a trial or a comparison is fine", "build", statement=True) == []
     assert n.hits("statement", "the benchmark counts", "build", statement=True)
     assert n.hits("statement", "benchmarking", "build", statement=True) == []
-    assert n.hits("statement", "two benches", "build", statement=True)
+    assert n.hits("statement", "two benchmarks", "build", statement=True)
 
 
 def test_the_instruction_to_open_a_pr_and_the_sample_names_are_neutral():  # AC-291.13
@@ -102,8 +102,11 @@ def test_plain_and_light_prompts_have_no_slash_command_agent_or_foundry_term(): 
     for task in loaded_tasks():
         for setup in ("plain", "light"):
             (_, prompt), = compare_tasks.prompts(task, setup, 123)
-            low = prompt.lower()
-            assert "/component" not in low and "cplat" not in low and "foundry" not in low and "agent" not in low, (task.name, setup)
+            where = (task.name, setup)
+            assert not re.search(r"\b(spec|plan|adr|cplat|foundry|bench|benchmark)\b", prompt, re.I), where
+            assert "AC-" not in prompt, where
+            assert not re.search(r"(^|\s)/[\w-]+:[\w-]+", prompt), where           # /<plugin>:<command>
+            assert not re.search(r"\b[\w-]+:[\w-]*(agent|coder|reviewer|architect|tester)\b", prompt, re.I), where   # <plugin>:<agent>
 
 
 def test_a_statement_has_the_fixed_sections():  # AC-291.3
@@ -163,8 +166,21 @@ def test_the_due_dates_statement_asks_for_every_point_of_the_spec():  # AC-291.1
     for needle in ("due_on", "YYYY-MM-DD", "422", "due_on_invalid", "invalid_request", "due_before", "sort=due_on", "done"):
         assert needle in text, needle
     assert "null" in text
-    tests = read(COMPARE / "due-dates" / "hidden" / "test_due_dates.py")
-    assert tests.count("def test_") >= 6
+    hidden = COMPARE / "due-dates" / "hidden"
+    files = sorted(hidden.glob("**/*.py")) if hidden.is_dir() else []
+    assert files, "missing candidate data: due-dates/hidden/*.py"
+    tests = "\n".join(f.read_text() for f in files)
+    assert len(re.findall(r"def test_", tests)) >= 6
+    points = {                                                  # the six points of the spec, one meaningful needle each
+        1: r"(?is)post.*due_on|due_on.*post",
+        2: r"due_on[\"']?\s*:\s*None",
+        3: r"due_on_invalid[\s\S]*2027-02-29|2027-02-29[\s\S]*due_on_invalid",
+        4: r"due_before[\s\S]*invalid_request|invalid_request[\s\S]*due_before",
+        5: r"sort=due_on|[\"']sort[\"']\s*:\s*[\"']due_on",
+        6: r"GRADE_BASE_DIR",
+    }
+    for number, pattern in points.items():
+        assert re.search(pattern, tests), f"no hidden test for point {number}"
 
 
 def test_the_limits_and_the_private_samples_are_the_same_for_every_task():  # AC-291.6
@@ -276,6 +292,24 @@ def test_anything_personal_breaks_every_setup():  # AC-291.4
         assert breaks(setup, loaded(**base, instruction_files=[f"{HOME}/.claude/CLAUDE.md"])), setup
         assert breaks(setup, loaded(**base, instruction_files=[f"{HOME}/.claude/projects/x/memory/MEMORY.md"])), setup
         assert breaks(setup, loaded(**base, mcp_servers=["github"])), setup
+        assert breaks(setup, loaded(**base, agents=[f"{HOME}/.claude/agents/mine.md"])), setup
+        assert breaks(setup, loaded(**base, commands=[f"{HOME}/.claude/commands/mine.md"])), setup
+        assert breaks(setup, loaded(**base, hooks=[f"{HOME}/.claude/settings.json"])), setup
+        assert breaks(setup, loaded(plugins=[*base["plugins"], {"name": "mine", "path": f"{HOME}/.claude/plugins/mine"}])), setup
+
+
+def test_plain_breaks_with_a_hook():  # AC-291.4
+    assert breaks("plain", loaded(hooks=["pre-commit"]))
+
+
+def test_light_breaks_when_its_claude_md_names_a_command_or_an_agent(tmp_path):  # AC-291.4
+    ok = {"plugins": [{"name": "shared", "path": LIGHT}]}
+    for text in ("# Rules\n\nRun /component:plan first.\n", "# Rules\n\nAsk component:coder for help.\n"):
+        md = tmp_path / "CLAUDE.md"
+        md.write_text(text)
+        assert breaks("light", loaded(**ok, instruction_files=[str(md)])), text
+    md.write_text("# Rules\n\nRun devbox run test.\n")
+    assert breaks("light", loaded(**ok, instruction_files=[str(md)])) is None
 
 
 def test_a_session_without_an_init_event_gives_no_loaded_list(tmp_path):  # AC-291.5
