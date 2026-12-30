@@ -63,6 +63,7 @@ tasks:
     covers: [AC-270.3, AC-270.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t10
     title: host_load module and the host policy keys (max_load, min_free_memory)
     files: [scripts/cplat/host_load.py, scripts/cplat/dispatch_policy.py, tests/cplat/test_host_load_unit.py, tests/cplat/test_167_policy_plan.py]
