@@ -14,6 +14,7 @@ Re-plan **without asking the user**:
 2. `cplat component build replan-commit <id>`. On exit 1, send its errors to the architect once and call it again.
 3. The architect reports a BLOCKER, or the second call also exits 1 → `cplat component build replan-abort <id> --reason '<why>'`, `cplat platform runs end --outcome escalated --reason '<its ESCALATE line>'`, stop.
 4. Exit 0 → continue from the schedule it printed.
+
 ## Re-plan after a land conflict
 
 1. `cplat component build replan-land <id>`: `NOTHING TO RE-PLAN` or `SETTLED` → `cplat component ship land`; `STOPPED:` (also from `replan-commit`, `-abort`, `resolved`) → print it, stop.
