@@ -29,10 +29,10 @@ import feedback
 import runs
 import triage
 
-KINDS = ("platform", "smoke", "alert", "token", "flaky")
-KIND_LABELS = {"platform": ["bug"], "smoke": ["smoke-failure"], "alert": ["alert"], "flaky": ["bug", "flaky"]}
+KINDS = ("platform", "smoke", "alert", "token", "flaky", "install")
+KIND_LABELS = {"platform": ["bug"], "smoke": ["smoke-failure"], "alert": ["alert"], "flaky": ["bug", "flaky"], "install": ["bug"]}
 BASE_LABELS = ["triage", "auto-filed"]
-SIGNATURE_LINE = re.compile(r"^Signature: (platform|smoke|alert|token|flaky):[0-9a-f]{16}$", re.M)
+SIGNATURE_LINE = re.compile(r"^Signature: (platform|smoke|alert|token|flaky|install):[0-9a-f]{16}$", re.M)
 DEFAULT_BRANCHES = {"main", "master", "trunk", "develop"}
 SUBCOMMAND_GROUPS = {"system", "component", "api", "resource", "instance", "issue", "platform", "spec", "pr", "shape"}
 VERB_GROUPS = {("system", "ship"), ("component", "ship"), ("component", "build"), ("instance", "secret"),
