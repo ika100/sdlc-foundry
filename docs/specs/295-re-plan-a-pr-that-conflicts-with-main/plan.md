@@ -31,6 +31,7 @@ tasks:
     covers: [AC-295.6]
     parallel_safe: false
     depends_on: [t3]
+    done: true
   - id: t5
     title: Reader docs, ADR-166 consequence, spec 266 changelog line and the changelog fragment
     files: [docs/dispatch.md, docs/run-gates.md, docs/auto-merge.md, docs/adr/166-land-conflict-goes-back-to-build.md, docs/specs/266-a-pr-that-conflicts-with-main-goes-back/spec.md, docs/changelog.d/295-re-plan-a-pr-that-conflicts-with-main.changed.md]

@@ -99,8 +99,9 @@ def drive(repo: Path, command: str, specs: list[str], prompt: str, make_cmd: Cal
             st = ship.load_state(repo)
         except PlatformError:
             return None
-        if not st or st.get("phase") != "build" or (st.get(land_replan.KEY) or {}).get("state") != "pending":
-            return None
+        lr = (st or {}).get(land_replan.KEY) or {}
+        if not st or st.get("phase") != "build" or lr.get("state") != "pending" or lr.get("pre"):
+            return None          # spec 295: with `pre` recorded, start ran; the `replan` unit goes on
         try:
             code, lines = land_replan.begin(repo, spec)
         except PlatformError as e:
@@ -109,6 +110,8 @@ def drive(repo: Path, command: str, specs: list[str], prompt: str, make_cmd: Cal
             return f"needs you: {reason}"
         for ln in lines:
             print(ln, flush=True)
+        if not code:
+            units.prepare(repo, kind, spec)       # spec 295: a `replan` unit appears once start recorded the head
         return f"needs you: {lines[-1]}" if code else None
 
     for spec in specs:
@@ -234,9 +237,10 @@ def drive(repo: Path, command: str, specs: list[str], prompt: str, make_cmd: Cal
             _summary(h, log, repo, spec, unit, k, what)
             if reason:
                 return end(f"needs you: {reason}", h.EXIT_STOPPED)
-            if commit and unit == "plan":
-                budget.rescale(rid, repo, [spec])
-                units.prepare(repo, kind, spec)   # the plan is committed: the task units appear now
+            if commit and unit in ("plan", "replan"):
+                if unit == "plan":
+                    budget.rescale(rid, repo, [spec])
+                units.prepare(repo, kind, spec)   # the plan is committed: the task units appear now (replan: the reopened ones)
             elif commit and unit == "verification":
                 budget.end_grace(rid)
             if hit is not None:

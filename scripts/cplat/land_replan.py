@@ -445,10 +445,12 @@ def commit_land(repo: Path, sp: specmod.Spec, pend: dict[str, dict]) -> tuple[in
     unassigned = [str(p) for p in lr.get("unassigned") or []]
     theirs = [str(p) for p in lr.get("theirs") or []]
     assigned: dict[str, list[str]] = {}
+    joined: dict[str, str] = {}
     for p in unassigned:
         for t in _plan_tasks(sp):
             if _lists(t, p):
                 assigned.setdefault(str(t["id"]), []).append(p)
+                joined.setdefault(p, str(t["id"]))
     pend = dict(pend)
     if assigned:
         _reopen(sp, list(assigned))
@@ -489,6 +491,7 @@ def commit_land(repo: Path, sp: specmod.Spec, pend: dict[str, dict]) -> tuple[in
     ship.save_state(repo, st)
     if assigned:
         runs.add_to(st.get("run_id"), "land_replans", {"pr": lr.get("pr"), "paths": unassigned, "tasks": list(assigned),
+                                                       "assigned": joined,
                                                        "at": _now()})
     try:
         import units
