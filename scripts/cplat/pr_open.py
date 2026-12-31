@@ -182,6 +182,56 @@ def _how_built(repo: Path, o: Opts, body_path: Path, res: Result) -> None:
         res.notes.append(f"note: how-this-was-built skipped: {type(e).__name__}: {e}"[:200])
 
 
+CHANGES_HEADING = "## Changed tests and checks"
+
+
+def one_session_spec(repo: Path, o: Opts):
+    """The spec of `--spec` when its branch is built on the one-session path (spec 292), else None."""
+    if not o.spec:
+        return None
+    import onesession_state
+    try:
+        sp = specmod.find(repo, o.spec)
+    except PlatformError:
+        return None
+    return sp if onesession_state.is_one_session(repo, sp.id) else None
+
+
+def check_one_session(repo: Path, sp) -> None:
+    """Exit 2 on a one-session branch whose checks and review have not passed for HEAD."""
+    import onesession_state
+    if onesession_state.review_current(repo, sp.id):
+        return
+    sha = _out(["git", "rev-parse", "--short=7", "HEAD"], repo)
+    num = re.match(r"\d+", sp.id)
+    raise Refused(f"not ready: checks and review have not passed for {sha}; "
+                  f"run cplat component build one-session submit {num.group() if num else sp.id}")
+
+
+def _one_session_body(repo: Path, sp, body_path: Path, res: Result) -> None:
+    """Spec 292: the tests-first line replaced, the path line and the table of changed tests and checks; never fails the PR."""
+    try:
+        import onesession_state
+        import pr_summary
+        import runs_built
+        text = body_path.read_text()
+        if onesession_state.CHECKLIST_NEW not in text:
+            fault = pr_summary.fault_line(sp.dir) or "fault check: not recorded"
+            text = onesession_state.pr_body(text, onesession_state.rounds(repo, sp.id), fault)
+        if CHANGES_HEADING not in text:
+            try:
+                ver = (sp.dir / "verification.md").read_text()
+            except OSError:
+                ver = ""
+            lines = runs_built._section(ver, "Changed tests and checks")
+            table = "\n".join(lines).strip()
+            if table:
+                text = text.rstrip("\n") + f"\n\n{CHANGES_HEADING}\n\n{table}\n"
+        body_path.write_text(text)
+    except Exception as e:  # noqa: BLE001
+        res.notes.append(f"note: one-session body skipped: {type(e).__name__}: {e}"[:200])
+
+
 def _deferred(repo: Path, o: Opts, body_path: Path, res: Result) -> None:
     """Spec 239: the "Deferred test approvals" block of the spec's ledger entries; never fails the PR."""
     try:
@@ -229,6 +279,9 @@ def open_pr(repo: Path, o: Opts) -> Result:
     bad = pr_rules.title_error(o.title)
     if bad:
         raise Refused(bad)
+    one_session = one_session_spec(repo, o)
+    if one_session is not None:
+        check_one_session(repo, one_session)
 
     base_ref = f"origin/{o.base}" if _ok(["git", "rev-parse", "--verify", "--quiet", f"origin/{o.base}"], repo) else o.base
     have_gh = _ok(["gh", "auth", "status"], repo)
@@ -264,6 +317,8 @@ def open_pr(repo: Path, o: Opts) -> Result:
     text = body_path.read_text()
     if any(s.startswith("wip(") for s in subjects) and WIP_NOTE not in text:
         body_path.write_text(text.rstrip("\n") + f"\n\n{WIP_NOTE}\n")
+    if one_session is not None:
+        _one_session_body(repo, one_session, body_path, res)
     _how_built(repo, o, body_path, res)
     _deferred(repo, o, body_path, res)
     _corrections(repo, o, body_path, res)

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Callable, Protocol
 
 import feedback
+import untrusted
 
 MAX_ENTRIES = 20
 MAX_EXCERPT = 10
@@ -272,9 +273,9 @@ class Summary:
     title: str
     checks: list[Check] = field(default_factory=list)
 
-    def render(self) -> str:
+    def render(self, fence_kind: str | None = None) -> str:
         for ec, tl, sh in _schedule():
-            lines = self._lines(ec, tl, sh)
+            lines = self._lines(ec, tl, sh, fence_kind)
             if len(lines) <= MAX_LINES:
                 break
         keep = {c.log for c in self.checks if c.log and not c.log.startswith("none")}
@@ -291,29 +292,38 @@ class Summary:
                 out.append(f"{c.name}|{FORMAT_UNKNOWN}|{normalise(chr(10).join(c.tail))}")
         return "\n".join(out)
 
-    def _lines(self, ec: int, tl: int, sh: int) -> list[str]:
+    def _lines(self, ec: int, tl: int, sh: int, fence_kind: str | None = None) -> list[str]:
         out = [self.title]
         for c in self.checks:
             head = (f"== check: {c.name} | format: {', '.join(c.formats) or FORMAT_UNKNOWN} | command: {c.command} "
                     f"| exit: {c.exit} | log: {c.log}")
+            body: list[str] = []
+            after: list[str] = []
             if not c.entries:
-                out.append(head)
-                out.extend((c.tail if c.keep else c.tail[-tl:]) if c.tail else ["(no output)"])
-                continue
-            out.append(f"{head} | entries: {len(c.entries)}")
-            for e in c.entries[:sh]:
-                loc = f"{e.locator} at {e.where}" if e.test and e.where else e.locator
-                line = f"- {loc} | {e.kind} | {e.message}"
-                if e.count > 1:
-                    line += f" | x{e.count}" + (f" (lines {', '.join(str(n) for n in e.lines)})" if e.lines else "")
-                out.append(line)
-                out.extend(f"    > {x}" for x in e.excerpt[:ec])
-            rest = len(c.entries) - min(len(c.entries), sh)
-            if rest:
-                out.append(f"- ... {rest} more entries not shown (log: {c.log})")
-            if c.reported is not None and c.reported > c.read:
-                out.append(f"  (the tool reports {c.reported} failures, {c.read} read; last lines of the check:)")
-                out.extend(c.tail[-tl:])
+                head_line = head
+                body.extend((c.tail if c.keep else c.tail[-tl:]) if c.tail else ["(no output)"])
+            else:
+                head_line = f"{head} | entries: {len(c.entries)}"
+                for e in c.entries[:sh]:
+                    loc = f"{e.locator} at {e.where}" if e.test and e.where else e.locator
+                    line = f"- {loc} | {e.kind} | {e.message}"
+                    if e.count > 1:
+                        line += f" | x{e.count}" + (f" (lines {', '.join(str(n) for n in e.lines)})" if e.lines else "")
+                    body.append(line)
+                    body.extend(f"    > {x}" for x in e.excerpt[:ec])
+                rest = len(c.entries) - min(len(c.entries), sh)
+                if rest:
+                    after.append(f"- ... {rest} more entries not shown (log: {c.log})")
+                if c.reported is not None and c.reported > c.read:
+                    body.append(f"  (the tool reports {c.reported} failures, {c.read} read; last lines of the check:)")
+                    body.extend(c.tail[-tl:])
+            out.append(head_line)
+            if fence_kind and tuple(c.formats) != ("code-scanning",):
+                if body:
+                    out.extend(untrusted.fence("\n".join(body), kind=fence_kind).splitlines())
+            else:
+                out.extend(body)
+            out.extend(after)
         return out
 
 

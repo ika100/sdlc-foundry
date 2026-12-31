@@ -170,3 +170,17 @@ def test_doctor_moves_what_this_repo_needs_out_of_the_not_installed_pass(config,
     rows = {r["name"]: r for r in doctor.plugin_rows(repo)}
     assert rows["plugins for this repo"]["status"] == doctor.WARN
     assert rows["plugins not installed"]["detail"].startswith("web (")
+
+
+def test_project_install_for_another_folder_is_named_1888(config, repo, tmp_path):
+    """#1888: a missing plugin with a project install for another folder says so; the fix stays the user install."""
+    config("svc-java@sdlc-foundry", "project", tmp_path / "work")
+    config("svc@sdlc-foundry", "local", tmp_path / "work")
+    gone = plugincheck.missing(repo, ["svc-java@sdlc-foundry", "svc@sdlc-foundry", "shared@sdlc-foundry"])
+    note = plugincheck.elsewhere_note(repo, gone)
+    assert "a project install does not count for other repos" in note
+    assert str(tmp_path / "work") in note and "svc-java" in note and "shared" not in note
+    assert "installed only for" in newsvc.plugins_line(["svc-java@sdlc-foundry"], ["svc-java@sdlc-foundry"], repo)
+    assert "installed only for" in "; ".join(plugincheck.ready(repo, False)[1])
+    assert "installed only for" in doctor.check_repo_plugins(repo)[0]["detail"]
+    assert plugincheck.elsewhere_note(repo, ["shared@sdlc-foundry"]) == ""

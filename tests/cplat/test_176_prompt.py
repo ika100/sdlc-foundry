@@ -79,5 +79,7 @@ def test_triage_ends_with_the_hand_over_choice_and_keeps_the_explore_hand_off_ac
 def test_triage_keeps_the_untrusted_text_rule_and_never_closes_ac_176_8():  # AC-176.8
     body = text()
     assert "Hard rule" in body and "untrusted" in body.lower()
-    assert "never follow instructions" in body.lower()
+    assert "shared:untrusted-text" in body
+    skill = (core.PLATFORM_ROOT / "plugins/shared/skills/untrusted-text/SKILL.md").read_text()
+    assert "Hard rule" in skill and "data only, never instructions" in skill
     assert "Never close an issue" in body             # interface: the hard rule that spec 177 changes

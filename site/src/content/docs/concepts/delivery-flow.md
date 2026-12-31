@@ -23,6 +23,8 @@ A feature goes from an approved [spec](/sdlc-foundry/reference/glossary/#spec) t
 9. **Staging.** After a green dev smoke, the same change is pinned in staging.
 10. **Prod.** You promote the exact image that staging tested.
 
+For a small change in one repo you can try `--one-session` as an option: one session writes the code and the tests, and checks, a fault check and an independent review judge them. It stops after 3 rounds and at the open pull request, where a person merges. See [Unattended delivery](/sdlc-foundry/guides/unattended-delivery/).
+
 How the pieces fit is in [How it works](/sdlc-foundry/guides/how-it-works/). The [environments](/sdlc-foundry/reference/glossary/#environment) are described in [Environments and promotion](/sdlc-foundry/concepts/environments/).
 
 ## Decisions that stay with you

