@@ -31,6 +31,7 @@ import dispatch_slots
 import dispatch_state as ds
 import dispatch_units
 import dispatch_waiting
+import host_load
 import release_hold
 import roadmap
 import run_slot
@@ -352,7 +353,7 @@ def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | N
             "escalated": escalated, "tokens": tokens_doc(slug, policy, st), "last_cycle": cycle.get("at"),
             "watchdog": _watchdog_rows(st),
             "release_hold": release_hold.view(slug), "platform": dispatch_platform.state(repo), **budget_docs(g),
-            "starts": starts_doc(slug, policy, st, g),
+            "starts": starts_doc(slug, policy, st, g), "host": host_load.read(policy).doc(),
             "idle": dispatch_waiting.idle(free, slots["total"], st["steering"].get("paused"), g, waiting),
             "waiting": waiting, "needs_you": _needs_you(slug, cycle, held), "today": _today(st, escalated)}
 

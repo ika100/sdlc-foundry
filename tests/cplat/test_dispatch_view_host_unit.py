@@ -44,14 +44,19 @@ def test_the_line_shows_a_question_mark_for_an_unknown_free_memory(home, monkeyp
     assert "host: load 3.2 of 12, ? GiB free" in _lines(home, "3.2,?", monkeypatch, slots=2, host={"max_load": 12})
 
 
-def test_the_line_follows_the_slots_line(home, monkeypatch):
+def test_the_line_comes_after_the_slots_and_idle_lines(home, monkeypatch):
     lines = _lines(home, "3.2,18.4", monkeypatch, slots=2, host={"max_load": 12})
-    assert lines.index("host: load 3.2 of 12, 18.4 GiB free") == lines.index(next(x for x in lines if x.startswith("slots:"))) + 1
+    slots = next(i for i, x in enumerate(lines) if x.startswith("slots:"))
+    idle = next(i for i, x in enumerate(lines) if x.startswith("idle:"))
+    assert idle == slots + 1
+    assert lines[idle + 1] == "host: load 3.2 of 12, 18.4 GiB free"
 
 
 def test_the_line_follows_the_ship_units_line(home, monkeypatch):
     lines = _lines(home, "3.2,18.4", monkeypatch, slots=3, ship_slots=2, host={"max_load": 12})
+    slots = next(i for i, x in enumerate(lines) if x.startswith("slots:"))
     ship = next(i for i, x in enumerate(lines) if x.startswith("ship units:"))
+    assert slots < ship
     assert lines[ship + 1] == "host: load 3.2 of 12, 18.4 GiB free"
 
 
