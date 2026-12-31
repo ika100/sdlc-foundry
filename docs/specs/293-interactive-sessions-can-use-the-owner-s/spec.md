@@ -1,7 +1,7 @@
 ---
 spec_id: 293-interactive-sessions-can-use-the-owner-s
 title: Interactive sessions can use the owner's GitHub App
-status: building
+status: done
 priority: P2
 shape: platform
 tracks: [1889]
@@ -82,3 +82,4 @@ An interactive Claude Code session uses the person's own `gh` login, so every `g
 - 2026-12-30 answer to the stop of spec-293.1 approved by the user: "accept: AC-293.1 and assumption A1 of the approved spec fix Actions as read only, and the plan follows them. Build t10 as planned."
 - 2026-12-30 building
 - 2026-12-31 answer to the stop of spec-293.3 approved by the user: "The test runs were not hung: the full suite takes 28-34 min on this machine. I ran it to the end on b10510e0: 21637 passed, 3 timeouts under load, all 3 pass alone; the earlier failures (test_178_fake_prelude, test_172_quiet, test_dispatch_app) are fixed. The new dependency map is recorded, and devbox run test-fast now passes in 31 s (102 tests). Go on with verification and landing."
+- 2026-12-31 done
