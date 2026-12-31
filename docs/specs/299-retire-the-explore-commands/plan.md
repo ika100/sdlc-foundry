@@ -31,6 +31,7 @@ tasks:
     covers: [AC-299.4]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t5
     title: ADR-107 retired, the breaking fragment, the superseded criteria
     files: [docs/adr/107-explore-hands-its-decisions-to-the-spec-inline.md, docs/adr/README.md, docs/changelog.d/299-retire-the-explore-commands.breaking.md, docs/specs/188-explore-a-feature-before-its-spec-is/spec.md, docs/specs/274-the-4-x-commands-and-migration-are/spec.md]

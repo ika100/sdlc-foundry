@@ -221,12 +221,12 @@ def test_without_new_specs_the_choice_is_done_or_show_the_fix_runs_ac_176_15(wor
     assert data["choice"]["options"][1]["command"] == "cplat dispatch status"
 
 
-def test_a_row_to_explore_names_the_command_for_the_person_ac_176_15(world):  # AC-176.15
+def test_a_too_open_row_names_no_command_and_has_no_next_step_ac_299_4(world):  # AC-299.4
     world.issue(7)
     world.batch()
     data = act(world, [row(7, **{"class": "needs-exploring", "priority": None, "expected": None})], "--json").json()
-    assert data["next"] == [{"kind": "explore #7 (you)", "who": "you", "numbers": [7], "command": "/component:explore #7"}]
-    assert [o["label"] for o in data["choice"]["options"]] == ["Explore #7 now (Recommended)", "Later"]
+    assert data["next"] == [{"kind": "nothing", "who": "nobody", "numbers": [7], "command": None}]
+    assert data["choice"]["text"] == "The triage is done. What next?"
 
 
 def test_a_question_to_the_reporter_is_waiting_for_the_reporter_ac_176_15(world):  # AC-176.15
