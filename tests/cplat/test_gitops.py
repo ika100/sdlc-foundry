@@ -595,10 +595,10 @@ def test_public_repos_approve_only_their_own_held_pin_runs_368(gitops_repo, name
     wf = _workflow(gitops_repo, name)
     assert wf["permissions"]["actions"] == "write"
     script = next(s for s in wf["jobs"]["pin"]["steps"] if "Start the PR's required checks" in s.get("name", ""))["run"]
-    public = script[script.index('--jq .private)" != "false" ]'):]
+    public = script
     assert "event=pull_request&head_sha=$sha" in public                          # the commit this workflow pushed
     assert 'head_branch == \\"$BRANCH\\"' in public and '.conclusion == "action_required"' in public
-    assert 'actions/runs/$id/approve' in public and "::warning::" in public     # a refused approval is reported, not fatal
+    assert 'actions/runs/$id/approve' in public and "::warning::" in public     # a refused approval is reported (#1895: then the job ends red)
 
 
 @pytest.mark.parametrize("name", ["pin-dev.yml", "pin-staging.yml"])
@@ -612,7 +612,7 @@ def test_every_held_run_is_approved_and_a_ci_run_that_never_started_is_retried(g
     reopen = script[script.index("if ! approve_held; then"):]
     assert 'gh pr close "$PR" && gh pr reopen "$PR"' in reopen
     assert reopen.index("gh pr reopen") < reopen.rindex("approve_held")
-    assert "close and reopen $PR by hand" in reopen
+    assert "close and reopen the PR by hand" in reopen
 
 
 def test_a_failing_pin_never_reaches_main(gitops_repo):

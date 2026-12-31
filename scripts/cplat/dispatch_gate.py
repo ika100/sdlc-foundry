@@ -51,6 +51,7 @@ class Gate:
     hints: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     first_reading: bool = False
+    pace: object | None = None            # the `Pace` in mode plan (spec 270; internal, in no JSON)
     new_reading: bool = False
 
 
@@ -165,6 +166,7 @@ def gate(slug: str, policy: dp.Policy, state: dict, usage: db.Usage, *, now: dt.
         out.max_running, out.filler = pace.max_running, pace.filler
     out.first_reading = pace is not None and pace.first_reading
     out.new_reading = pace is not None and pace.new_reading
+    out.pace = pace
     if pace is not None:
         out.plan = dpace.doc(pace, policy)
     if with_needs:

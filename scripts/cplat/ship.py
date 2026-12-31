@@ -48,6 +48,7 @@ import core
 import escalation_rules
 import failsum
 import feedback
+import ghaccess
 import model
 import onesession_state
 import pr_open
@@ -95,6 +96,17 @@ def gh(args: list[str], *, cwd: Path, check: bool = True) -> str:
     GH_ERRORS[" ".join(args[:2])] = (proc.stderr or "").strip() if proc.returncode not in (0, 8) else ""
     GH_CODES[" ".join(args[:2])] = proc.returncode
     return proc.stdout
+
+
+def gh_run_action(verb: str, rid: str, slug: str, *, cwd: Path, extra: list[str] | None = None) -> None:
+    """`gh run rerun|cancel`; spec 293: in a limited session a refusal (HTTP 403) is said with the command to run outside it."""
+    key = f"run {verb}"
+    GH_ERRORS.pop(key, None)
+    GH_CODES.pop(key, None)
+    gh(["run", verb, rid, *(["-R", slug] if slug else []), *(extra or [])], cwd=cwd, check=False)
+    if GH_CODES.get(key, 0) != 0 and "HTTP 403" in GH_ERRORS.get(key, "") and ghaccess.limited():
+        say(f"  {verb:<8} refused: the GitHub App of a limited session may only read CI runs; "
+            f"run it outside the session: gh run {verb} {rid}" + (f" -R {slug}" if slug else ""))
 
 
 def gh_usage(err: str) -> bool:
@@ -1268,8 +1280,7 @@ class CheckWatch:
             if wf not in names or r.get("status") == "completed" or not r.get("databaseId"):
                 continue
             rid = r["databaseId"]
-            GH_ERRORS.pop("run cancel", None)
-            gh(["run", "cancel", str(rid)] + (["-R", slug] if slug else []), cwd=self.repo, check=False)
+            gh_run_action("cancel", str(rid), slug, cwd=self.repo)
             err = GH_ERRORS.get("run cancel", "")
             if err:
                 lines.append(f"WARNING: cancelling run {rid} ({wf}) failed: {err.splitlines()[-1]}")
@@ -1597,7 +1608,7 @@ class CheckWatch:
                     continue
                 say(f"  rerun    run {r[1]}: {c['name']} judged run(s) {', '.join(sorted(f[1] for f in self.fill[r]))} "
                     "before their rerun")
-                gh(["run", "rerun", r[1], "-R", r[0], "--failed"], cwd=self.repo, check=False)
+                gh_run_action("rerun", r[1], r[0], cwd=self.repo, extra=["--failed"])
                 runs.rerun(self.run_id, ", ".join(sorted(x["name"] for x in failed if run_of(x) == r)), "transient")
                 self.healed[r] = ("transient", now())
                 rerun_now.add(r)
@@ -1608,7 +1619,7 @@ class CheckWatch:
                     final.append(c)
                     continue
                 say(f"  rerun    run {r[1]}: cancelled, and no other run of its workflow on this commit")
-                gh(["run", "rerun", r[1], "-R", r[0]], cwd=self.repo, check=False)
+                gh_run_action("rerun", r[1], r[0], cwd=self.repo)
                 runs.rerun(self.run_id, ", ".join(sorted(x["name"] for x in failed if run_of(x) == r)), "stuck")
                 self.healed[r] = ("cancelled", now())
                 rerun_now.add(r)
@@ -1634,7 +1645,7 @@ class CheckWatch:
                 final.append(c)
                 continue
             say(f"  rerun    run {r[1]}: {c['name']} failed on a transient error ({hit.group(0)})")
-            gh(["run", "rerun", r[1], "-R", r[0], "--failed"], cwd=self.repo, check=False)
+            gh_run_action("rerun", r[1], r[0], cwd=self.repo, extra=["--failed"])
             runs.rerun(self.run_id, ", ".join(sorted(x["name"] for x in failed if run_of(x) == r)), "transient")
             self.healed[r] = ("transient", now())
             rerun_now.add(r)
@@ -1693,7 +1704,7 @@ class CheckWatch:
                     self.refused, self.refused_checks = budget.REFUSED_RERUN, cs
                     continue
                 say(f"  rerun    run {rid}: {names} in progress, but the run completed (stale)")
-                gh(["run", "rerun", rid, "-R", slug], cwd=self.repo, check=False)
+                gh_run_action("rerun", rid, slug, cwd=self.repo)
                 runs.rerun(self.run_id, ", ".join(sorted(c["name"] for c in cs)), "stale")
                 self.healed[r] = ("stale", now())
                 self.stale_seen.pop(r, None)
@@ -1730,11 +1741,11 @@ def runner_labels(slug: str, rid: str) -> str:
 
 
 def cancel_and_rerun(repo: Path, slug: str, rid: str, wait: float = 120) -> None:
-    gh(["run", "cancel", rid, "-R", slug], cwd=repo, check=False)
+    gh_run_action("cancel", rid, slug, cwd=repo)
     begin = now()
     while run_status(slug, rid) != "completed" and now() - begin < wait:
         sleep(5)
-    gh(["run", "rerun", rid, "-R", slug], cwd=repo, check=False)
+    gh_run_action("rerun", rid, slug, cwd=repo)
 
 
 class NoChecks(PlatformError):
