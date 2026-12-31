@@ -42,6 +42,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
 human_steps:
   - Add gate_capture (owner and runner of spec 255's private capture, optional docker_matrix) to ~/.config/sdlc-foundry/settings.yml on each machine that runs the dispatcher
   - Give the gh login the capture scopes once - gh auth refresh -h github.com -s delete_repo,delete:packages,read:packages,workflow

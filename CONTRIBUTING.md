@@ -61,6 +61,26 @@ Locally, `devbox run test-fast` and `ci-local.sh` run only the cplat test files 
 
 CI runs the same checks plus a smoke test per template (generated repos must pass their own `quality` and `test` recipes). Pull requests that only touch documentation run a reduced set of jobs.
 
+## Gate samples
+
+The files under `tests/cplat/fixtures/gates/` are real output of the template CI, and `scripts/gate-samples.py check` fails when the workflow `templates/service-python/.github/workflows/ci.yml` changed after they were captured. Refresh them with one command:
+
+```bash
+cplat platform gate-samples refresh          # nothing, restamp or capture, as the change needs
+cplat platform gate-samples refresh --check  # only says whether a capture is possible here; creates nothing
+cplat platform gate-samples leftovers        # lists capture repositories a failed run left behind (--remove <owner/name> removes one)
+```
+
+It does nothing when the samples match, restamps them when the change since their capture touches no scan, upload or artifact line, and otherwise captures: it renders the template into a marked, private throwaway repository, runs the pull request, main and tag runs there, captures and scrubs the samples, commits them and removes the repository and its images. The build and the land re-plan of an unattended run call it themselves; a capture that is not possible stops them once, with the reason.
+
+A capture needs, on the machine that runs it:
+
+- `gate_capture` in `${XDG_CONFIG_HOME:-~/.config}/sdlc-foundry/settings.yml` (never in `.platform-settings.yml`, because it names an account): `owner` (the organization or user that owns the temporary repositories) and `runner` (the self-hosted runner label every job runs on), optionally `docker_matrix`.
+- A `gh` login with the scopes `repo`, `workflow`, `delete_repo`, `delete:packages` and `read:packages`: `gh auth refresh -h github.com -s delete_repo,delete:packages,read:packages,workflow`. The refresh uses your full login for this and says so before the first call.
+- `copier` and `devbox` on the PATH.
+
+The jobs run only on the self-hosted runner, and the repository is removed on every exit, also on a signal or after the 90-minute limit; a repository that cannot be removed is named in a `WARNING:` line and found by `leftovers`. The decision is in [ADR-188](docs/adr/188-gate-samples-captured-in-a-throwaway-repo.md).
+
 ## Documentation site
 
 The site at <https://ika100.github.io/sdlc-foundry/> is built from `site/` (Astro Starlight). Narrative pages (vision, problem, value, scenarios, concepts, the laptop and recorded-run pages) live in `site/src/content/docs`; the quickstart is `docs/QUICKSTART.md`, the one getting-started page the README and the user journey link to; the guides, ADRs, changelog and community pages are **synced from the repository's Markdown** at build time, and the command, shape, configuration and CLI reference pages are **generated from the code**, so edit the source (`docs/`, `plugins/`, `shapes.yml`, `render.py`), not the copies. Preview locally:
