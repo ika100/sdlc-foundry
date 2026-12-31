@@ -135,6 +135,55 @@ def test_proc_meminfo_is_parsed(tmp_path, monkeypatch):
     assert host_load.free_gib() == pytest.approx(8.0)
 
 
+def test_fseventsd_over_the_limit_holds_a_start_and_names_the_fix():
+    """#1899: above 10 GiB the host is busy, whatever load and memory say, and the detail carries the command to run."""
+    h = HostLoad(load=1.0, max_load=12, free_gib=18.0, min_free_gib=4, fseventsd_gib=58.0)
+    assert h.busy() == "fseventsd holds 58.0 GiB, over 10; run: sudo killall fseventsd"
+    assert h.doc()["busy"] is True and h.doc()["fseventsd_gib"] == 58.0
+
+
+def test_fseventsd_at_or_below_the_limit_or_unknown_is_not_busy():
+    ok = dict(load=1.0, max_load=12, free_gib=18.0, min_free_gib=4)
+    assert HostLoad(**ok, fseventsd_gib=10.0).busy() is None
+    assert HostLoad(**ok, fseventsd_gib=None).busy() is None
+    assert "fseventsd_gib" not in HostLoad(**ok).doc()
+
+
+def test_the_probe_env_takes_a_third_value_for_fseventsd(tmp_path, monkeypatch):
+    monkeypatch.setenv(host_load.PROBE_ENV, "1.0,18,42.5")
+    h = host_load.read(_policy(tmp_path))
+    assert h.fseventsd_gib == 42.5 and h.busy().endswith("run: sudo killall fseventsd")
+    monkeypatch.setenv(host_load.PROBE_ENV, "1.0,18,?")
+    assert host_load.read(_policy(tmp_path)).fseventsd_gib is None
+
+
+@pytest.mark.parametrize("text,gib", [("3072K\n", 3 / 1024), ("MEM\n58G\n", 58.0), ("1.5G+\n", 1.5), ("512M-\n", 0.5), ("nothing\n", None), ("", None)])
+def test_top_output_is_parsed(text, gib):
+    assert host_load._top_gib(text) == (pytest.approx(gib) if gib is not None else None)
+
+
+def test_fseventsd_is_never_read_off_macos(monkeypatch):
+    monkeypatch.setattr(host_load.sys, "platform", "linux")
+    monkeypatch.setattr(host_load.subprocess, "run", lambda *a, **k: pytest.fail("run"))
+    assert host_load.fseventsd_gib() is None
+
+
+def test_fseventsd_is_read_with_pgrep_and_top(monkeypatch):
+    calls = []
+
+    class R:
+        def __init__(self, out):
+            self.stdout = out
+
+    def run(cmd, **kw):
+        calls.append(cmd[0])
+        return R("4242\n" if cmd[0] == "pgrep" else "MEM\n58G\n")
+
+    monkeypatch.setattr(host_load.sys, "platform", "darwin")
+    monkeypatch.setattr(host_load.subprocess, "run", run)
+    assert host_load.fseventsd_gib() == 58.0 and calls == ["pgrep", "top"]
+
+
 def test_an_unreadable_source_gives_none(tmp_path, monkeypatch):
     monkeypatch.setattr(host_load.sys, "platform", "linux")
     monkeypatch.setattr(host_load, "MEMINFO", tmp_path / "missing")
