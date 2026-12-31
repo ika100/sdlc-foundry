@@ -20,12 +20,32 @@ def _origin(repo: Path) -> tuple[str | None, str] | None:
     return doctor.origin_of(repo)
 
 
-def _listed(host: str | None, slug: str, kind: str) -> dict[str, set[str]]:
+def _listed(host: str | None, slug: str, kind: str) -> dict[str, set[str]] | None:
+    """None when the list cannot be read (a limited session), apart from an empty one."""
     import doctor_delivery
     try:
-        return doctor_delivery.listed(host, slug, kind) or {}
-    except Exception:  # noqa: BLE001 - an unreadable list is "nothing listed", never a doctor failure
+        return doctor_delivery.listed(host, slug, kind)
+    except Exception:  # noqa: BLE001 - an unreadable list is "unknown", never a doctor failure
+        return None
+
+
+def _unwarned(host: str | None, app: str) -> dict[str, str]:
+    """The permissions `gh api apps/<app>` shows that limited access needs but the App lacks; {} when unreadable."""
+    import json
+
+    import doctor_delivery
+    try:
+        out = doctor_delivery._api(host, f"apps/{app}", ".permissions")  # noqa: SLF001 - the one gh seam of doctor
+        granted = json.loads(out) if out else None
+    except Exception:  # noqa: BLE001 - extra information, never a doctor failure
         return {}
+    return ghapp.missing_permissions(granted, ghapp.NEW_PERMISSIONS) if isinstance(granted, dict) else {}
+
+
+def _warn_row(app: str, lacking: dict[str, str], fix: str) -> dict:
+    from doctor import WARN
+    names = ", ".join(f"{k}={v}" for k, v in lacking.items())
+    return _row(WARN, f"{app} lacks {names}, which limited GitHub access needs", fix)
 
 
 def app_mode(repo: Path) -> bool:
@@ -36,7 +56,7 @@ def app_mode(repo: Path) -> bool:
             _MODE[key] = False
         else:
             host, slug = found
-            _MODE[key] = ("PLATFORM_APP_ID" in _listed(host, slug, "variable") or "PLATFORM_APP_PRIVATE_KEY" in _listed(host, slug, "secret")
+            _MODE[key] = ("PLATFORM_APP_ID" in (_listed(host, slug, "variable") or {}) or "PLATFORM_APP_PRIVATE_KEY" in (_listed(host, slug, "secret") or {})
                           or ghapp.stored(slug.split("/")[0]) is not None)
     return _MODE[key]
 
@@ -88,20 +108,23 @@ def check_app(repo: Path) -> list[dict]:
     host, slug = found
     owner = slug.split("/")[0]
     fix = f"cplat platform app setup in {setup_slug(repo, slug)}"
-    have = set(_listed(host, slug, "variable")) | set(_listed(host, slug, "secret"))
-    missing = [n for n in CREDS if n not in have]
-    if missing:
-        return [_row(FAIL, f"credentials missing in this repo: {', '.join(missing)}", fix)]
+    lists = [_listed(host, slug, "variable"), _listed(host, slug, "secret")]
+    if any(x is not None for x in lists):   # both unreadable (a limited session): the live mint decides
+        have = set().union(*(x for x in lists if x is not None))
+        missing = [n for n in CREDS if n not in have]
+        if missing:
+            return [_row(FAIL, f"credentials missing in this repo: {', '.join(missing)}", fix)]
     stored = ghapp.stored(owner)
     app = stored.slug if stored else ghapp.app_name(owner)
     perms = _perm_text(repo)
     if stored:
         targets = [t for p in ghapp.purposes_for(repo) for t in ghapp.repos_for(p, repo)]
         try:
-            ghapp.mint(stored.app_id, stored.pem, list(dict.fromkeys([slug, *targets])), _permissions(repo), holder=slug)
+            token = ghapp.mint(stored.app_id, stored.pem, list(dict.fromkeys([slug, *targets])), _permissions(repo), holder=slug)
         except ghapp.AppError as e:
             return [_row(FAIL, _failure(e.reason, e.repo or slug, owner, app, perms), fix)]
-        return [_row(OK, f"{app} is installed and selects {slug}")]
+        lacking = ghapp.missing_permissions(token.granted, ghapp.NEW_PERMISSIONS)
+        return [_warn_row(app, lacking, fix) if lacking else _row(OK, f"{app} is installed and selects {slug}")]
     import tokens
     try:
         issues = [i for i in tokens.open_app_issues(slug) if i.holder == slug]
@@ -110,6 +133,9 @@ def check_app(repo: Path) -> list[dict]:
     for reason in _ISSUE_ORDER:
         if any(i.reason == reason for i in issues):
             return [_row(FAIL, _failure(reason, slug, owner, app, perms), fix)]
+    lacking = _unwarned(host, app)
+    if lacking:
+        return [_warn_row(app, lacking, fix)]
     return [_row(OK, f"{app} is installed and selects {slug} (daily token check)")]
 
 
@@ -137,7 +163,7 @@ def apply(rows: list[dict], repo: Path) -> list[dict]:
                 for r in rows]
     gone = {f"secret {n}" for n in replaced}
     out = [r for r in rows if r["name"] not in gone]
-    still_set = _listed(host, slug, "secret")
+    still_set = _listed(host, slug, "secret") or {}
     for n in replaced:
         if n in still_set:
             cmd = f"gh secret delete {n} -R {slug}"

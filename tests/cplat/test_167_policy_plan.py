@@ -80,12 +80,13 @@ def test_plan_without_a_file_prints_the_marked_defaults_and_the_unset_budget_wit
     doc = r.json()
     pol = doc["policy"]
     assert pol["file"] is None
-    assert pol["values"] == {"slots": 1, "budget": {"mode": "cost", "usd_per_day": None, "usd_per_month": None,  # replaced by AC-210.1
+    assert pol["values"] == {"slots": 1, "ship_slots": 1, "budget": {"mode": "cost", "usd_per_day": None, "usd_per_month": None,  # replaced by AC-210.1
                                                     "tokens_per_day": None, "per_unit": {}, "plan": None}, "sources": ["issues"],
                              "ready": {"labels": [], "exclude_labels": []}, "priority": ["label:p0", "label:bug", "label:p1", "spec-order", "oldest"],
                              "gates": {"approve_specs": "human", "merge": "green-ci"}, "serialize": ["merge"],
                              "guard": {"loop_calls": 10, "loop_minutes": 5},
-                             "watchdog": {"remind_after": "2h", "idle_after": "30m", "slow_factor": 2}}
+                             "watchdog": {"remind_after": "2h", "idle_after": "30m", "slow_factor": 2},
+                             "host": {"max_load": None, "min_free_memory": 4}}
     assert "slots" in pol["defaulted"] and pol["unset"] == ["budget.usd_per_day"]  # replaced by AC-210.2
     hint = pol["usage_hint"]
     today = world.now.date()
@@ -125,7 +126,8 @@ def test_plan_lists_every_candidate_once_in_order_with_kind_verdict_mode_and_slo
     assert [c["slot"] for c in ready] == [1, 2, None]               # two slots: the third queues
     held = world.cand(doc, "#4")
     assert held["verdict"] == "held" and held["reason"] == "blocked" and held["slot"] is None
-    assert doc["slots"] == {"total": 2, "running": 0, "free": 2, "manual": []}
+    assert doc["slots"] == {"total": 2, "running": 0, "free": 2, "manual": [],
+                            "ship": {"total": 1, "running": 0, "claims": 0, "cap": 1, "cap_reason": None, "configured": False}}
     assert doc["starts"]["allowed"] is True
     lines = world.run("plan").out.splitlines()
     rows = [re.split(r"\s{2,}", ln.strip()) for ln in lines[next(i for i, ln in enumerate(lines) if ln.startswith("candidates (")) + 1:]

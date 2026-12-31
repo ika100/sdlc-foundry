@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "run_id": "20261225T185737Z-500c89ef",
+ "run_id": "20261227T213053Z-86056d65",
  "kind": "verify",
  "repo": "acme/svc",
  "spec": null,
- "platform_version": "6.0.1",
+ "platform_version": "6.2.0",
  "mode": "interactive",
- "started_at": "2026-12-25T18:57:37Z",
- "ended_at": "2026-12-25T18:57:37Z",
+ "started_at": "2026-12-27T21:30:53Z",
+ "ended_at": "2026-12-27T21:30:53Z",
  "phases": [],
  "ci_rounds": 0,
  "reruns": [],
@@ -25,7 +25,7 @@
   "failed": 0,
   "skipped": 0,
   "total": 2,
-  "duration_s": 1.6,
+  "duration_s": 2.4,
   "retried": false,
   "flaky": [],
   "reason": null,
@@ -36,12 +36,12 @@
   "class": null,
   "attempts": 1,
   "read_only": true,
-  "image": "sha-083d71153d601cabbc1a7b0e6052de547649fb26",
-  "at": "2026-12-25T18:57:37Z"
+  "image": "sha-017bd82560d642211909a7963c280b656145861b",
+  "at": "2026-12-27T21:30:53Z"
  },
  "usage": {
   "sessions": [
-   "26f0dc7b-0667-4aea-ae49-a794f59b55b6"
+   "39c4d3c7-124a-43b4-8928-44349a4a5e4d"
   ],
   "price_table": "2026-11-21",
   "incomplete": null,

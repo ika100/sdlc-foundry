@@ -1,7 +1,7 @@
 ---
 spec_id: 294-the-one-session-fault-check-tries-every
 title: The one-session fault check tries every fault it can
-status: approved
+status: done
 priority: P1
 shape: platform
 docs: needed
@@ -73,3 +73,6 @@ As the platform maintainer, I want the comparison on the harder task repeated, s
 - 2026-12-30 created
 - 2026-12-30 priority P1 proposed: P1: normal bug or feature
 - 2026-12-30 approved
+- 2026-12-30 building
+- 2026-12-30 done
+- 2026-12-31 correction C1 approved by the user: tests/cplat/test_294_fault.py (sha256 9f46d24c5251084808a3f4c839c85d122b557f80defd03f49a367f3e2424f6ca)

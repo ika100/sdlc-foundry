@@ -225,7 +225,8 @@ def test_the_manifest_asks_for_a_private_app_with_exactly_the_four_permissions(w
     manifest, action = w.manifest()
     assert manifest["name"] == "acme-cplat"
     assert manifest["public"] is False
-    assert manifest["default_permissions"] == {"contents": "write", "pull_requests": "write", "issues": "write", "metadata": "read"}
+    assert manifest["default_permissions"] == {"contents": "write", "pull_requests": "write", "issues": "write", "metadata": "read",
+                                               "checks": "read", "actions": "read"}
     assert re.fullmatch(r"http://(127\.0\.0\.1|localhost):\d+/callback", manifest["redirect_url"])
     assert action.startswith("https://github.com/organizations/acme/settings/apps/new")
 

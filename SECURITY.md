@@ -22,4 +22,31 @@ Out of scope: vulnerabilities in third-party software the templates install (rep
 
 ## Hardening already in place
 
-Actions are pinned by commit SHA and updated through Dependabot; workflows run with read-only tokens by default; images are scanned with Trivy and ship an SBOM; secrets are created in the cluster by External Secrets Operator and never stored in git; Kyverno guard rails are available for the GitOps repo. See ADR-018, ADR-019 and ADR-022.
+Actions are pinned by commit SHA and updated through Dependabot; workflows run with read-only tokens by default; images are scanned with Trivy and ship an SBOM; service and web images published from `main` also carry build provenance and SBOM attestations (ADR-185); secrets are created in the cluster by External Secrets Operator and never stored in git; Kyverno guard rails are available for the GitOps repo. See ADR-018, ADR-019, ADR-022 and ADR-185.
+
+## Verifying a service image
+
+A repository from a service or web template attests the image that a push to `main` publishes: a build provenance attestation for the manifest, and one CycloneDX SBOM attestation for each architecture. Both are attached to the manifest digest, so the tag is all you need. A release tag (`vX.Y.Z`) attests nothing new: the release image is the same manifest, so the same commands work on `ghcr.io/<owner>/<repo>:X.Y.Z`.
+
+Verify the provenance. The output names the repository, the `ci.yml` workflow and the commit that main built:
+
+```bash
+gh attestation verify oci://ghcr.io/<owner>/<repo>:sha-<commit> --repo <owner>/<repo> \
+  --signer-workflow <owner>/<repo>/.github/workflows/ci.yml --format json
+```
+
+Read the SBOMs. You get one per architecture, and each names the per-architecture digest it describes:
+
+```bash
+gh attestation verify oci://ghcr.io/<owner>/<repo>:sha-<commit> --repo <owner>/<repo> \
+  --signer-workflow <owner>/<repo>/.github/workflows/ci.yml \
+  --predicate-type https://cyclonedx.org/bom --format json
+```
+
+Which repositories have attestations:
+
+- Public repositories, and private repositories owned by an organization on GitHub Enterprise Cloud, have them.
+- User-owned private repositories and lower plans get none. Their main runs print one notice saying so, stay green, and releases go through as before.
+- In a public repository the SBOM and the provenance are public, and the signing record goes to a public log that cannot be deleted.
+
+On a reused image (main reuses the pull request's image), the manifest's attestation names main's run and commit, while the per-architecture attestation names the pull request's run that built it. An image published before the repository took this template version has no attestation. A warning on main means attesting failed or took too long: rerun the job `attest` of that run. Nothing is blocked either way, and signing with cosign is not part of this ([ADR-019](docs/adr/019-supply-chain-hardening.md), [ADR-185](docs/adr/185-service-images-carry-provenance-and-sbom-attestations.md)).

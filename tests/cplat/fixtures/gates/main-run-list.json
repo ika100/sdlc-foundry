@@ -2,19 +2,19 @@
  {
   "attempt": 1,
   "conclusion": "success",
-  "createdAt": "2026-12-26T15:53:16Z",
-  "databaseId": 51971150313,
-  "displayTitle": "ci: publish a reused image and pin dev in one job (#9)",
+  "createdAt": "2026-12-31T00:13:48Z",
+  "databaseId": 52868585703,
+  "displayTitle": "fix: add a comment",
   "event": "push",
   "headBranch": "main",
-  "headSha": "89fe63c300cf78ca2a39ff26c3cc97d5d7c7f4d3",
+  "headSha": "05ba40b8ce7aaa589bd657a28fa3a7a7226e3440",
   "name": "ci",
-  "number": 22,
-  "startedAt": "2026-12-26T15:53:16Z",
+  "number": 6,
+  "startedAt": "2026-12-31T00:13:48Z",
   "status": "completed",
-  "updatedAt": "2026-12-26T15:56:01Z",
-  "url": "https://github.com/acme/svc/actions/runs/51971150313",
-  "workflowDatabaseId": 466727047,
+  "updatedAt": "2026-12-31T00:15:44Z",
+  "url": "https://github.com/acme/svc/actions/runs/52868585703",
+  "workflowDatabaseId": 475030879,
   "workflowName": "ci"
  }
 ]

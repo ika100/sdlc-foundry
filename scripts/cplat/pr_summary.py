@@ -186,7 +186,7 @@ def render(repo: Path, *, body: str, title: str, spec: str | None, base: str) ->
     deviations = runs_built.accepted_deviations(spec_dir) or []
     used = _one_session(repo, sp)
     fault = fault_line(spec_dir) if used is not None else ""
-    first = [fault] if fault.startswith(("fault check incomplete", "fault check skipped")) else []
+    first = [fault] if fault.startswith("fault check") else []
     values = [
         ("Changed", _changed(repo, sp, title, files)),
         ("Why", _why(repo, sp, body)),

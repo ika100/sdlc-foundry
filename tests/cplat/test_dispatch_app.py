@@ -67,8 +67,8 @@ exit 3
 ''')
     _script(bin_dir / "gh", 'echo "gh GH_TOKEN=${GH_TOKEN:-none} $*"\n')
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
-    detached, du, app = s.mod("detached"), s.mod("dispatch_units"), s.mod("dispatch_app")
-    for m in (detached, du, app):
+    detached, du, app, access = s.mod("detached"), s.mod("dispatch_units"), s.mod("dispatch_app"), s.mod("ghaccess")
+    for m in (detached, du, app, access):
         monkeypatch.setattr(m, "cplat_cmd", lambda: [str(cplat)], raising=False)
     return type("T", (), {"log": log, "bin": bin_dir, "cplat": cplat})
 

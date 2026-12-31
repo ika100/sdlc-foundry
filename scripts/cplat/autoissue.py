@@ -258,7 +258,8 @@ def gh(args: list[str], *, input: str | None = None, timeout: float = 10.0, toke
     if token:
         kw["env"] = {**{k: v for k, v in os.environ.items() if k != "GITHUB_TOKEN"}, "GH_TOKEN": token}
     if _HOST.get():                  # the platform repository: on its host, not origin's GitHub Enterprise host (#1361)
-        kw["env"] = {**kw.get("env", os.environ), "GH_HOST": _HOST.get()}
+        import ghaccess
+        kw["env"] = {**kw.get("env", os.environ), "GH_HOST": _HOST.get(), **ghaccess.full_login(f"file an issue in {feedback.REPO}")}
     try:
         p = subprocess.run(["gh", *args], input=input, capture_output=True, text=True, timeout=timeout, check=False, **kw)
         return p.returncode, p.stdout, p.stderr

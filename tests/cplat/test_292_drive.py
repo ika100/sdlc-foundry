@@ -1,4 +1,4 @@
-"""Spec 292 acceptance tests: checks, fault check, review, rounds and resume of one commit (AC-292.4 to AC-292.8, AC-292.10).
+"""Spec 292 acceptance tests: checks, review, rounds and resume of one commit (AC-292.4, AC-292.6 to AC-292.8, AC-292.10).
 
 `drive` is the detached process `submit` starts; here it runs in this process for one commit, then `wait` reports it (support_292).
 `devbox` and `claude` are scripts on PATH, `mutation.mutate_copy` is a recorder: no check, fault run or reviewer is ever real.
@@ -7,8 +7,6 @@ import re
 
 import pytest
 
-import pr_summary
-import ship_report
 from support_292 import SID, World, build_commit, commit, git, make_repo, mark, verification
 
 BRANCH = f"feature/{SID}"
@@ -120,58 +118,7 @@ def test_the_checks_do_not_run_in_the_session_that_wrote_the_code_ac_292_4(tmp_p
     assert w.devbox_runs() == [] and w.reviews() == []                   # nothing runs before a submit and its driver
 
 
-# ---------------- AC-292.5: the fault check of the path and its lines ----------------
-
-def test_the_fault_check_gets_20_faults_30_minutes_and_the_whole_suite_ac_292_5(tmp_path, monkeypatch, capsys):  # AC-292.5
-    repo, w = ready(tmp_path, monkeypatch)
-    rc, out, err = w.drive(capsys)
-    assert rc == 0, out + err
-    (call,) = w.fault_calls
-    assert call["limit"] == 20 and call["budget"] == 1800 and call["all_tests"] is True
-
-
-def test_an_incomplete_fault_check_is_stated_in_the_report_and_does_not_stop_the_build_ac_292_5(tmp_path, monkeypatch, capsys):  # AC-292.5
-    repo, w = ready(tmp_path, monkeypatch)
-    w.fault_result = w.fault(selected=3, tried=1, caught=1)
-    rc, out, err = w.drive(capsys)
-    assert rc == 0 and first(out).startswith("PASSED: "), out + err
-    assert "fault check incomplete: 1 of 3 faults tried" in out
-    assert "fault check incomplete: 1 of 3 faults tried" in verification(repo)
-    assert_line_in_pr_summary_and_report(repo, "fault check incomplete: 1 of 3 faults tried")
-
-
-def assert_line_in_pr_summary_and_report(repo, line):
-    """The top of the PR summary names the path and rounds and puts the line first among the risks; the ship report says it too."""
-    block = pr_summary.render(repo, body="## Summary\n", title="feat(app): is_adult", spec=SID, base="main")
-    review = next(ln for ln in block.splitlines() if ln.startswith("- **Review:**"))
-    risks = next(ln for ln in block.splitlines() if ln.startswith("- **Risks and follow-ups:**"))
-    assert "one-session build, rounds 0 of 3" in review
-    assert risks.removeprefix("- **Risks and follow-ups:** ").startswith(line)
-    st = {"spec": SID, "pr": "https://github.com/acme/work/pull/1", "merge": False, "build_path": "one-session", "fix_rounds": 0}
-    report = "\n".join(ship_report.lines(ship_report.data(repo, st)))
-    assert f"path: one-session, rounds 0 of 3, {line}" in report and "plan:" not in report
-
-
-def test_a_skipped_fault_check_is_stated_the_same_way_ac_292_5(tmp_path, monkeypatch, capsys):  # AC-292.5
-    repo, w = ready(tmp_path, monkeypatch)
-    w.fault_result = {"spec": SID, "status": "skipped", "reason": "no changed source line to mutate"}
-    rc, out, err = w.drive(capsys)
-    assert rc == 0 and first(out).startswith("PASSED: "), out + err
-    assert "fault check skipped: no changed source line" in out
-    assert "fault check skipped: no changed source line" in verification(repo)
-    assert_line_in_pr_summary_and_report(repo, "fault check skipped: no changed source line")
-
-
-def test_a_complete_fault_check_reports_the_count_and_each_survivor_ac_292_5(tmp_path, monkeypatch, capsys):  # AC-292.5
-    repo, w = ready(tmp_path, monkeypatch)
-    w.fault_result = w.fault(selected=2, tried=2, caught=1, survivors=["src/app.py:2 18 → 19"])
-    w.reply(w.good_reply(survivors=["F1"]))
-    rc, out, err = w.drive(capsys)
-    assert rc == 0, out + err
-    text = verification(repo)
-    assert "fault check: 1 of 2 faults caught" in text and "F1" in text and "not observable" in text
-    assert "fault check: 1 of 2 faults caught" in out
-
+# The fault check of the path and its lines (AC-292.5, superseded by AC-294.1) are tested in test_294_drive.py.
 
 # ---------------- AC-292.6: the review ----------------
 
@@ -191,7 +138,8 @@ def test_the_reviewer_is_a_new_read_only_agent_that_gets_only_records_ac_292_6(t
     checks = prompt.split("CHECKS", 1)[1].split("SURVIVORS", 1)[0]
     for name in ("lint", "typecheck", "test", "security", "trace"):                # each check with its result
         assert re.search(rf"(?m)^.*\b{name}\b.*\bgreen\b", checks), (name, checks)
-    assert "F1 src/app.py:2 18 → 19" in prompt                                    # the survivor
+    survivors = prompt.split("SURVIVORS", 1)[1].split("CHANGES", 1)[0]
+    assert "src/app.py:2" in survivors and "F1 18 → 19" in survivors               # the survivor, grouped under its line (AC-294.4)
     assert SECRET not in prompt and "feat(app): is_adult" not in prompt            # nothing the builder said
 
 
