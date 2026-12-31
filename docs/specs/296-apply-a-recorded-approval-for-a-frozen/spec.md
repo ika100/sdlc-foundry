@@ -37,7 +37,7 @@ Asking once, with the file and lines named.
 
 Applying the recorded approval.
 
-- **AC-296.3** Given that question answered by the person with `cplat dispatch answer <item> --question <file> --answer 'approve…'`, when any run or unit of the spec later runs `--defer <file>` and the file holds the proposed content with that sha256, or the file holds its last accepted content and the kept proposal of AC-296.1 is written back by the command, then the content is recorded as approved by the user with the reason `answer of <date>: <answer text>`, the command prints `<file>: approved by the user (recorded answer of <date>, lines <ranges>)` and exits 0, no escalation follows, a later `cplat spec test-diff` passes the file while it keeps that content, and the run's PR lists it with the user's approved test changes.
+- **AC-296.3** Given that question answered by the person from their own session with `cplat dispatch answer <item> --question <file> --answer 'approve…'`, and the answer recorded with the file, the line ranges and the content sha256 shown in the question, when any run or unit of the spec later runs `--defer <file>` and the file holds the proposed content with that sha256, or the file holds its last accepted content and the kept proposal of AC-296.1 is written back by the command, then the content is recorded as approved by the user with the reason `answer of <date>: <answer text>`, the command prints `<file>: approved by the user (recorded answer of <date>, lines <ranges>)` and exits 0, no escalation follows, a later `cplat spec test-diff` passes the file while it keeps that content, and the run's PR lists it with the user's approved test changes.
 - **AC-296.4** Given a recorded `approve` for a file and sha256, when a run meets that file with any other content, then the approval is not applied: the change is judged by the rules of spec 239 and spec 275 as today, and a person-only refusal asks a new question for the new sha256 by AC-296.1.
 - **AC-296.5** Given that question, when the person answers `reject: <reason>`, then the file stays at its last accepted content, the reason is handed to the run's next coder for that task, the question is closed, and a later `--defer` of the same content exits 1 with `<file>: rejected by the person on <date>: <reason>` without adding a question; an answer that starts with neither `approve` nor `reject:` leaves the question open and exits 1 with `answer 'approve' or 'reject: <reason>'`.
 - **AC-296.6** Given a question of AC-296.1, when an answer comes from an unattended session (`cplat dispatch answer` with an unattended session's environment, a resume answer of the shipping session, or a system ship coordinator's answer), then it is not applied to a person-only refusal: `cplat dispatch answer` exits 1 with `only the person approves a frozen-test change` and records nothing, and a resume answer leaves the refusal as it is.
@@ -68,6 +68,7 @@ What stays.
 - **A5** The proposed content is kept with the refusal record, so the run that applies the approval writes it back instead of having the coder repeat the change (other option: the run must make the same content again; affects AC-296.1, AC-296.3).
 - **A6** A rejected content is not asked again; the rejection reason goes to the coder once, and a later different content is a new question (other option: ask again on every refusal; affects AC-296.5).
 - **A7** AC-296.3 adds a person's rule next to `--approve`; it narrows neither AC-239.3's refusal reasons nor AC-275.8, which restrict the unattended rules, so neither is struck; a Changelog line in specs 239 and 275 names AC-296.3 (other option: supersede AC-275.8 with a restated guard; affects AC-296.3, AC-296.9).
+- **A8** The person's `approve` through `cplat dispatch answer` may approve every person-only refusal, which today only `--approve` in the person's own session can; it counts only when it comes from the person's own session and names the file, lines and content sha256 shown in the question, and an unattended session's answer never counts (other option: only `--approve` in the person's own session; affects AC-296.3, AC-296.6) (decided by the user 2026-12-31).
 
 ## Notes for the architect
 
@@ -78,7 +79,7 @@ What stays.
 
 ## Open questions
 
-- May the person's `approve`, given through `cplat dispatch answer` for one file and one content sha256, approve a change that only `--approve` in the person's own session can approve today (a removed or renamed test, an added skip, fewer assertions, a new or deleted file, an id change that is not a one-to-one retag)? (suggested: yes, when the answer comes from the person's own session and names the file, lines and sha256 shown in the question; an unattended session's answer never counts; affects AC-296.3, AC-296.6)
+None.
 
 <!-- Priority levels (spec 196) for the product-manager's PRIORITY line: P0 an outage, data loss, a security problem, or something that blocks all other work; P1 a normal bug or feature; the fallback when nothing signals urgency; P2 cosmetic, a convenience, or something with an easy workaround. A reason is "P<n>: <phrase>", one of: P0: outage, data loss, security problem, blocks all other work; P1: normal bug or feature; P2: cosmetic, convenience, easy workaround. -->
 
@@ -86,3 +87,4 @@ What stays.
 
 - 2026-12-31 created
 - 2026-12-31 priority P1 proposed: P1: normal bug or feature
+- 2026-12-31 open question answered by the user ("Yes, from my session"): AC-296.3 clarified, A8 added
