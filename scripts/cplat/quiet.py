@@ -6,6 +6,7 @@ of the script passes through. Only keys of `shell.scripts` in ./devbox.json are 
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import subprocess
@@ -28,9 +29,13 @@ def _scripts(cwd: Path) -> dict:
         return {}
 
 
-def _log_path(cwd: Path, script: str) -> Path:
+def log_dir(cwd: Path) -> Path:
     base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
-    d = base / "sdlc-foundry" / "logs" / cwd.name
+    return base / "sdlc-foundry" / "logs" / cwd.name
+
+
+def _log_path(cwd: Path, script: str) -> Path:
+    d = log_dir(cwd)
     d.mkdir(parents=True, exist_ok=True)
     return d / f"{datetime.now():%Y%m%d-%H%M%S}-{script}.log"
 
@@ -185,6 +190,9 @@ def _main(argv: list[str], ran: list[bool] | None = None) -> int:
         claimed = quiet_limit.claim_workers()           # AC-270.12: the share of the host's one worker budget
         add, progress = quiet_limit.progress_env(log, cwd, claimed)
         began = time.monotonic()
+        if not targs:                                    # #1898: marks a full run, so only a full run is compared with one
+            with contextlib.suppress(OSError):
+                Path(f"{log}.full").write_text("")
         deadline = time.monotonic() + quiet_limit.give_up_seconds()
         offset = 0
         tmp = detached_runs.make_tmp()
@@ -213,6 +221,8 @@ def _main(argv: list[str], ran: list[bool] | None = None) -> int:
                 stalled=code if isinstance(code, quiet_limit.Stalled) else None)))
             return 124
         rc = code
+        if not targs:      # #1898: the duration of a full run, for the wait message
+            quiet_limit.record_full_run(log, time.monotonic() - began, progress)
     elif script == "ci":
         rc = _run_ci(cmd, cwd, log)
     else:
