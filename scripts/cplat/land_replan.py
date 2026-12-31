@@ -15,7 +15,9 @@ import re
 from pathlib import Path
 
 import core
+import gate_restamp
 import land_merge
+import land_specfiles
 import replan
 import runs
 import ship
@@ -92,7 +94,10 @@ def abort(repo: Path, spec_ref: str, reason: str) -> str:
     pr = lr.get("pr") or "the PR"
     paths = _paths_text(lr.get("paths") or [])
     tasks = ", ".join(lr.get("tasks") or [])
-    return _stop(repo, f"{pr} conflicts with main in {paths}; the land re-plan of {tasks} failed: {reason.strip().rstrip('.')}")
+    what = f"the land re-plan of {tasks} failed" if tasks else "the land re-plan failed"
+    if lr.get("unassigned"):
+        what += f" (no task lists {_paths_text(lr['unassigned'])})"
+    return _stop(repo, f"{pr} conflicts with main in {paths}; {what}: {reason.strip().rstrip('.')}")
 
 
 def is_land_stop(state: dict, mergeable: str | None) -> bool:
@@ -211,6 +216,40 @@ def _reopen(sp: specmod.Spec, tasks: list[str]) -> None:
 
 # ---------------- start ----------------
 
+def _now() -> str:
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _restamp_reason(spec_id: str, since: str) -> str:
+    return f"land re-plan of {spec_id}: main's samples, this branch's workflow change since {replan.short(since)}"
+
+
+def _settle(repo: Path, st: dict, sp: specmod.Spec, *, pr: str, paths: list[str], theirs: list[str], pre: str, base: str,
+            count: int, own: str, branch: str) -> tuple[int, list[str]]:
+    """AC-266.9: only paths taken from main conflict, so no task is reopened: merge main, restamp, back to `land`."""
+    manifest = gate_restamp.MANIFEST in theirs
+    note = ""
+    try:
+        land_merge.merge_base_into(repo, base, ship.run, label=branch, take_theirs=tuple(theirs), own_spec=own)
+        if manifest:
+            ok, got = gate_restamp.restamp(repo, base, _restamp_reason(sp.id, base))
+            if not ok:
+                _git(repo, "reset", "-q", "--hard", pre)
+                first = got[0] if got else "the restamp was refused"
+                return 4, [_stop(repo, f"{pr} conflicts with main in {gate_restamp.MANIFEST}: the gate samples need a real "
+                                       f"capture: {first}")]
+            note = f"; {got[0]}" if got else ""
+    except (land_merge.Unresolvable, PlatformError) as e:
+        _git(repo, "reset", "-q", "--hard", pre, check=False)
+        return 4, [_stop(repo, f"{pr} conflicts with main in {_paths_text(paths)}; merging main ({replan.short(base)}) "
+                               f"failed: {e}")]
+    st[KEY] = {"count": count}
+    st["phase"] = "land"
+    ship.save_state(repo, st)
+    return 0, [f"SETTLED: merged main ({replan.short(base)}) into {branch}; took {_paths_text(theirs)} from main{note}; "
+               "land again: cplat component ship land"]
+
+
 def start(repo: Path, spec_ref: str) -> tuple[int, list[str]]:
     """`cplat component build replan-land`: exit code and lines."""
     sp = specmod.find(repo, spec_ref)
@@ -239,12 +278,17 @@ def start(repo: Path, spec_ref: str) -> tuple[int, list[str]]:
             _git(repo, "merge", "-q", "--ff-only", f"origin/{branch}")
     base = _git(repo, "rev-parse", "origin/main")
     pre = _git(repo, "rev-parse", "HEAD")
-    paths = land_merge.unsettled_paths(repo, "origin/main", ship.run)
+    own = replan._rel_dir(repo, sp)
+    try:
+        paths = land_merge.unsettled_paths(repo, "origin/main", ship.run, own_spec=own)
+    except land_merge.SpecDiffers as e:
+        return 4, [_stop(repo, str(e))]
     mb = _git(repo, "merge-base", "HEAD", "origin/main", check=False)
     if mb:
         ours = set(_git(repo, "diff", "--name-only", mb, "HEAD").splitlines())
-        theirs = set(_git(repo, "diff", "--name-only", mb, "origin/main").splitlines())
-        paths += [p for p in lr.get("paths") or [] if p not in paths and p in ours and p in theirs]
+        theirs_changed = set(_git(repo, "diff", "--name-only", mb, "origin/main").splitlines())
+        paths += [p for p in lr.get("paths") or []
+                  if p not in paths and p in ours and p in theirs_changed and not land_specfiles.owns(own, p)]
     count = int(lr.get("count") or 0)
     if not paths:
         st[KEY] = {"count": count}
@@ -254,7 +298,12 @@ def start(repo: Path, spec_ref: str) -> tuple[int, list[str]]:
                    "land again: cplat component ship land"]
     tasks = _plan_tasks(sp)
     owned: dict[str, list[str]] = {}
+    unassigned: list[str] = []
+    theirs: list[str] = []
     for p in paths:
+        if p == gate_restamp.MANIFEST and gate_restamp.applies(repo):
+            theirs.append(p)
+            continue
         owners = [str(t["id"]) for t in tasks if _lists(t, p)]
         old = None
         if not owners:
@@ -263,22 +312,29 @@ def start(repo: Path, spec_ref: str) -> tuple[int, list[str]]:
         if not owners:
             owner = _owner_by_history(repo, tasks, p) or (_owner_by_history(repo, tasks, old) if old else None)
             if owner is None:
-                return 4, [_stop(repo, f"no task of the plan changed {p}; {pr} conflicts with main in {_paths_text(paths)}")]
+                unassigned.append(p)
+                continue
             owners = [owner]
         for o in owners:
             owned.setdefault(o, []).append(p)
+    if not owned and not unassigned:
+        return _settle(repo, st, sp, pr=pr, paths=paths, theirs=theirs, pre=pre, base=base, count=count, own=own,
+                       branch=branch)
     order = replan._plan_order(sp, list(owned))
     _reopen(sp, order)
-    st[KEY] = {"count": count + 1, "state": "pending", "pr": pr, "paths": paths, "tasks": order, "pre": pre, "base": base}
+    st[KEY] = {"count": count + 1, "state": "pending", "pr": pr, "paths": paths, "tasks": order,
+               "unassigned": unassigned, "theirs": theirs, "pre": pre, "base": base}
     st["phase"] = "build"
     ship.save_state(repo, st)
     for t in order:
         replan.set_pending(repo, sp.id, t, {"kind": "land", "with": "main", "paths": owned[t], "branch": pre,
                                             "base": base, "at": pre})
-    runs.add_to(st.get("run_id"), "land_replans", {"pr": pr, "paths": paths, "tasks": order,
-                                                   "at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+    if order:
+        runs.add_to(st.get("run_id"), "land_replans", {"pr": pr, "paths": paths, "tasks": order, "at": _now()})
     lines = [f"LAND RE-PLAN {sp.id}: {pr} conflicts with main ({replan.short(base)}) in {_paths_text(paths)}"]
     lines += [f"REOPENED {t}: {_paths_text(owned[t])}" for t in order]
+    lines += [f"UNASSIGNED {p}: no task lists it; the architect adds it to the files of exactly one task" for p in unassigned]
+    lines += [f"TAKEN FROM MAIN {p}: the gate samples are restamped after the reopened tasks" for p in theirs]
     lines.append(f"NEXT: the architect in re-plan mode with `cplat component build state {sp.number}`, "
                  f"then `cplat component build replan-commit {sp.number}`")
     return 0, lines
@@ -315,18 +371,35 @@ def _fail(repo: Path, sp: specmod.Spec, pre: str, reason: str) -> tuple[int, lis
 
 def commit_land(repo: Path, sp: specmod.Spec, pend: dict[str, dict]) -> tuple[int, list[str]]:
     """Steps 1-5 of `replan-commit` for a land re-plan: the plan and the spec status are committed, then `origin/main` is
-    merged with main's version of the recorded paths. Any failure resets the branch to its head before the re-plan."""
+    merged with main's version of the recorded paths. Any failure resets the branch to its head before the re-plan.
+    `pend` may be empty: the architect then only assigned unassigned paths, and the tasks that gained them are reopened here."""
     lr = current(repo) or {}
     pre, base = str(lr.get("pre") or ""), str(lr.get("base") or "")
     if not pre or not base:
         raise PlatformError("the land re-plan has no recorded head: run `cplat component build replan-land` first")
+    own = replan._rel_dir(repo, sp)
+    paths = [p for p in lr.get("paths") or [] if not land_specfiles.owns(own, p)]
+    unassigned = [str(p) for p in lr.get("unassigned") or []]
+    theirs = [str(p) for p in lr.get("theirs") or []]
+    assigned: dict[str, list[str]] = {}
+    for p in unassigned:
+        for t in _plan_tasks(sp):
+            if _lists(t, p):
+                assigned.setdefault(str(t["id"]), []).append(p)
+    pend = dict(pend)
+    if assigned:
+        _reopen(sp, list(assigned))
+    for t in assigned:
+        if t not in pend:
+            pend[t] = {"kind": "land", "with": "main", "paths": assigned[t], "branch": pre, "base": base, "at": pre}
+            replan.set_pending(repo, sp.id, t, pend[t])
     order = replan._plan_order(sp, list(pend))
-    paths = list(lr.get("paths") or [])
     _set_building(sp)
     index = specmod.write_index(repo)
     rel = [f"{replan._rel_dir(repo, sp)}/plan.md", f"{replan._rel_dir(repo, sp)}/spec.md", str(index.relative_to(repo))]
-    subject = f"chore(plan): {sp.id} re-plan {', '.join(order)} after a land conflict"
-    body = f"Conflicting files: {_paths_text(paths)}\nRe-planned: " + ", ".join(f"{t} (conflicts with main)" for t in order)
+    subject = f"chore(plan): {sp.id} re-plan {', '.join(order) or 'no task'} after a land conflict"
+    body = (f"Conflicting files: {_paths_text(paths)}\nRe-planned: "
+            + (", ".join(f"{t} (conflicts with main)" for t in order) or "no task"))
     trailers = [f"Replan-Spec: {sp.id}", "Replan-Kind: land"]
     for t in order:
         e = pend[t]
@@ -338,15 +411,22 @@ def commit_land(repo: Path, sp: specmod.Spec, pend: dict[str, dict]) -> tuple[in
     sha = replan._git(repo, "rev-parse", "HEAD")
     branch = _git(repo, "branch", "--show-current") or "the branch"
     try:
-        land_merge.merge_base_into(repo, base, ship.run, label=branch, take_theirs=tuple(paths))
-    except (land_merge.Unresolvable, PlatformError) as e:
+        land_merge.merge_base_into(repo, base, ship.run, label=branch, take_theirs=tuple(paths), own_spec=own)
+    except (land_merge.Unresolvable, PlatformError) as e:      # SpecDiffers is an Unresolvable
         return _fail(repo, sp, pre, f"merging main ({replan.short(base)}) failed: {e}")
     if bad := _markers(repo, pre):
         return _fail(repo, sp, pre, f"conflict markers are left in {_paths_text(bad)} after merging main")
     replan.clear_pending(repo, sp.id)
     st = ship.require_state(repo)
-    st[KEY] = {**(st.get(KEY) or {}), "state": "planned", "commit": sha}
+    done = {**(st.get(KEY) or {}), "state": "planned", "commit": sha,
+            "tasks": replan._plan_order(sp, list({*(lr.get("tasks") or []), *assigned}))}
+    if gate_restamp.MANIFEST in theirs:
+        done["restamp"] = base
+    st[KEY] = done
     ship.save_state(repo, st)
+    if assigned:
+        runs.add_to(st.get("run_id"), "land_replans", {"pr": lr.get("pr"), "paths": unassigned, "tasks": list(assigned),
+                                                       "at": _now()})
     try:
         import units
         data = units._read(repo)
@@ -356,3 +436,26 @@ def commit_land(repo: Path, sp: specmod.Spec, pend: dict[str, dict]) -> tuple[in
         pass
     return 0, [f"RE-PLANNED {', '.join(order)} after a land conflict in {replan.short(sha)}; merged main "
                f"({replan.short(base)}) into {branch}, taken from main: {_paths_text(paths)}"]
+
+
+def after_task(repo: Path, sp: specmod.Spec) -> tuple[int, list[str]]:
+    """`cplat component build resolved`: once every task of a planned land re-plan is done, restamp the gate samples
+    (AC-266.9). Exit 4 and a `STOPPED:` line when the restamp is refused."""
+    lr = current(repo) or {}
+    base = str(lr.get("restamp") or "")
+    if lr.get("state") != "planned" or not base:
+        return 0, []
+    fresh = specmod.find(repo, sp.id)
+    ids = set(lr.get("tasks") or [])
+    if any(not t.get("done") for t in replan._tasks(fresh) if t.get("id") in ids):
+        return 0, []
+    ok, got = gate_restamp.restamp(repo, base, _restamp_reason(sp.id, base))
+    if not ok:
+        pr = lr.get("pr") or "the PR"
+        first = got[0] if got else "the restamp was refused"
+        return 4, [_stop(repo, f"{pr} conflicts with main in {gate_restamp.MANIFEST}: the gate samples need a real "
+                               f"capture: {first}")]
+    st = ship.require_state(repo)
+    st[KEY] = {k: v for k, v in (st.get(KEY) or {}).items() if k != "restamp"}
+    ship.save_state(repo, st)
+    return 0, got

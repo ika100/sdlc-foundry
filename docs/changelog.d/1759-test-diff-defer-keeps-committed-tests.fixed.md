@@ -1,2 +1,0 @@
-**`cplat spec test-diff --defer` no longer removes committed test content (#1759).** When a refused acceptance test file had committed changes on the branch beyond the last accepted content, the refusal put the file back to the older accepted version and the next commit deleted the committed lines. Now the file goes back to its last committed content, never further, and the output says so.
-Caused by: #1458

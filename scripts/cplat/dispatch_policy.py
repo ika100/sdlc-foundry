@@ -7,6 +7,10 @@
 `Policy.values` is the full effective mapping (`budget.tokens_per_day` is None when unset), `Policy.file` the absolute path
 of the file or None, `Policy.defaulted` the dotted leaf keys that came from the defaults and `Policy.unset` the keys that
 have no default and were not given (`budget.tokens_per_day`).
+
+`ship_slots` (default 1, an integer 1..`slots`) caps the ship units that run at once (spec 270).
+
+`host` (`max_load` null = the CPU cores, `min_free_memory` in GiB, default 4) holds back a start on a busy machine.
 """
 from __future__ import annotations
 
@@ -45,6 +49,7 @@ ROADMAP_NOTE = "docs/roadmap.md is not used: priority has no roadmap rule"
 
 DEFAULTS: dict = {
     "slots": 1,
+    "ship_slots": 1,
     "budget": {"mode": "cost", "usd_per_day": None, "usd_per_month": None, "tokens_per_day": None,
                "per_unit": {}, "plan": None},
     "sources": ["issues"],
@@ -54,15 +59,16 @@ DEFAULTS: dict = {
     "serialize": ["merge"],
     "guard": {"loop_calls": 10, "loop_minutes": 5},
     "watchdog": {"remind_after": "2h", "idle_after": "30m", "slow_factor": 2},
+    "host": {"max_load": None, "min_free_memory": 4},
 }
 WATCHDOG_KEYS = ("remind_after", "idle_after", "slow_factor")
 WATCHDOG_MIN = {"remind_after": (dt.timedelta(minutes=30), "30m, like 2h or 90m"),
                 "idle_after": (dt.timedelta(minutes=10), "10m, like 30m or 1h")}
 SLOW_FACTOR_MIN = 1.5
 # The dotted keys that take a default (the leaves of DEFAULTS; `budget.per_unit` is one leaf, a mapping).
-DEFAULTED_KEYS = ("slots", "budget.mode", "budget.per_unit", "sources", "ready.labels", "ready.exclude_labels", "priority",
+DEFAULTED_KEYS = ("slots", "ship_slots", "budget.mode", "budget.per_unit", "sources", "ready.labels", "ready.exclude_labels", "priority",
                   "gates.approve_specs", "gates.merge", "serialize", "guard.loop_calls", "guard.loop_minutes",
-                  "watchdog.remind_after", "watchdog.idle_after", "watchdog.slow_factor")
+                  "watchdog.remind_after", "watchdog.idle_after", "watchdog.slow_factor", "host.max_load", "host.min_free_memory")
 
 
 @dataclass
@@ -239,6 +245,8 @@ def _validate(data) -> dict:
     out = copy.deepcopy(DEFAULTS)
     if "slots" in top:
         out["slots"] = _int("slots", top["slots"], 1, 10)
+    if "ship_slots" in top:
+        out["ship_slots"] = _int("ship_slots", top["ship_slots"], 1, out["slots"])
     if "budget" in top:
         b = _mapping("budget", top["budget"] or {}, BUDGET_KEYS)
         mode = b.get("mode", "cost")
@@ -279,12 +287,24 @@ def _validate(data) -> dict:
             out["guard"]["loop_minutes"] = _int("guard.loop_minutes", g["loop_minutes"], 1, 60)
     if "watchdog" in top:
         out["watchdog"].update(_watchdog(top["watchdog"]))
+    if "host" in top:
+        h = _mapping("host", top["host"] or {}, ("max_load", "min_free_memory"))
+        if h.get("max_load") is not None:
+            v = h["max_load"]
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0:
+                raise _bad("host.max_load", v, "a number > 0 or null")
+            out["host"]["max_load"] = v
+        if "min_free_memory" in h:
+            v = h["min_free_memory"]
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0:
+                raise _bad("host.min_free_memory", v, "a number >= 0 (GiB)")
+            out["host"]["min_free_memory"] = v
     if "serialize" in top:
         out["serialize"] = _subset("serialize", top["serialize"], SERIALIZE, must_have="merge")
     return out
 
 
-_NULLABLE = ("tokens_per_day", "usd_per_day", "usd_per_month")
+_NULLABLE = ("tokens_per_day", "usd_per_day", "usd_per_month", "max_load")
 
 
 def _given(data: dict | None, dotted: str) -> bool:

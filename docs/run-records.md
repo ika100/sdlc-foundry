@@ -6,11 +6,11 @@ This page is for anyone who runs the platform unattended and wants to know what 
 
 Every run is recorded as one JSON record in a private GitHub repo ([ADR-032](adr/032-private-run-store.md)).
 
-- **Setup:** `cplat platform runs init <owner/name>` creates the repo private (or checks an existing one) and prints `export CPLAT_RUNS_REPO=<owner/name>`. Put that line where non-interactive shells read it too, because the shells of Claude Code's Bash tool do not load an interactive profile: `~/.zshenv` for zsh (not `~/.zshrc`); for bash, a file named in `BASH_ENV`. Without it, records are only buffered locally. `cplat platform doctor` run from inside Claude Code shows whether the store is configured there.
+- **Setup:** `cplat platform runs init <owner/name>` creates the repo private (or checks an existing one) and prints `export CPLAT_RUNS_REPO=<owner/name>`. Put that line where non-interactive shells read it, since Claude Code's Bash tool loads no interactive profile: `~/.zshenv` for zsh (not `~/.zshrc`); for bash, a file named in `BASH_ENV`. Without it, records are only buffered locally. `cplat platform doctor` run from inside Claude Code shows whether the store is configured there.
 - **Store host:** the store is on github.com. For a store on another GitHub host, also set `CPLAT_RUNS_HOST=<host>`. A `GH_HOST` you set yourself counts too.
 - **A record holds** kind, repo, [spec](GLOSSARY.md#spec), phases with durations, CI rounds, reruns, the escalation reason and cause, and the outcome. **It never holds** secrets (redacted), file contents or logs.
-- **Offline:** without a store, or when it is unreachable, records wait in a local buffer (1000) and one warning line says so. After a timeout or network error the store is skipped for 3 minutes. The run itself is never affected. `cplat platform runs flush` writes the buffer; `cplat platform doctor` shows what is waiting.
-- **Read it:** `cplat platform runs report [--json] [--since DAYS]`.
+- **Offline:** without a store, or when it is unreachable, records wait in a local buffer (1000) and one warning line says so. After a timeout or network error the store is skipped for 3 minutes. The run is never affected. `cplat platform runs flush` writes the buffer; `cplat platform doctor` shows it.
+- **Read it:** `cplat platform runs report [--json] [--since DAYS]`; `Build paths:` splits runs by `build_path` and `one_session`.
 - **Why a `pr wait` ended:** its own record carries `pr_wait.result` (`green`, `merged`, `red`, `budget-refused`, `timeout`, `no-checks`, `closed`, `merge-failed` or `error`) with the failing or pending check names. The report and the weekly retro show the count per result and the 5 checks that fail most. They count a red result as `red-ci`, not `failed`: red CI means the gate worked. Older records count as `unrecorded`.
 
 ### Token usage and cost

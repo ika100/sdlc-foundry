@@ -19,6 +19,7 @@ import yaml
 
 import clusterrepo
 import core
+import ghaccess
 import model
 import pr_rules
 from core import PlatformError, run
@@ -30,9 +31,15 @@ BRANCH_PREFIX = "cluster/operators-"
 
 # ---------------- discovery ----------------
 
+def _login(slug: str):
+    """The full login for a call to the cluster repo `slug` (no-op for a repo of the session or an unlimited session)."""
+    return ghaccess.full_login_for(slug, f"open a pull request in the cluster repo {slug}")
+
+
 def cluster_repos(org: str) -> list[str]:
     """The cluster repos (`owner/name`) of an organization: the repos with the topic `cluster-gitops`."""
-    res = run(["gh", "repo", "list", org, "--topic", TOPIC, "--json", "nameWithOwner", "--limit", "1000"], check=False)
+    with _login(org):
+        res = run(["gh", "repo", "list", org, "--topic", TOPIC, "--json", "nameWithOwner", "--limit", "1000"], check=False)
     if res.returncode != 0:
         raise PlatformError(f"cannot list the cluster repos of {org}: {_first_line(res)}", hint="check gh auth status and the organization name")
     try:
@@ -49,7 +56,8 @@ def _first_line(res) -> str:
 
 def cluster_yaml(cluster: str) -> dict | None:
     """cluster.yaml on the main branch of a cluster repo, or None when it cannot be read (best effort)."""
-    res = run(["gh", "api", f"repos/{cluster}/contents/cluster.yaml?ref=main"], check=False)
+    with _login(cluster):
+        res = run(["gh", "api", f"repos/{cluster}/contents/cluster.yaml?ref=main"], check=False)
     if res.returncode != 0:
         return None
     try:
@@ -70,7 +78,8 @@ def listing(org: str, slug: str) -> list[str]:
 
 
 def clone(slug: str, dest: Path) -> Path:
-    res = run(["gh", "repo", "clone", slug, str(dest)], check=False)
+    with _login(slug):
+        res = run(["gh", "repo", "clone", slug, str(dest)], check=False)
     if res.returncode != 0:
         raise PlatformError(f"cannot clone {slug}: {_first_line(res)}", hint="check that your gh login can read it")
     return dest
@@ -157,14 +166,16 @@ class Target:
         """The pull request open on `branch` (local: the branch exists and is not merged), else None."""
         if self.local:
             return f"{self.dir}@{branch}" if self._branch_exists(branch) and not self.merged(branch) else None
-        res = run(["gh", "pr", "list", "-R", self.slug, "--head", branch, "--state", "open", "--json", "url", "--jq", ".[].url"], check=False)
+        with _login(self.slug):
+            res = run(["gh", "pr", "list", "-R", self.slug, "--head", branch, "--state", "open", "--json", "url", "--jq", ".[].url"], check=False)
         urls = [ln.strip() for ln in (res.stdout or "").splitlines() if ln.strip()] if res.returncode == 0 else []
         return urls[0] if urls else None
 
     def merged(self, branch: str) -> bool:
         if self.local:
             return self._branch_exists(branch) and run(["git", "merge-base", "--is-ancestor", branch, "main"], cwd=self.dir, check=False).returncode == 0
-        res = run(["gh", "pr", "list", "-R", self.slug, "--head", branch, "--state", "merged", "--json", "url", "--jq", ".[].url"], check=False)
+        with _login(self.slug):
+            res = run(["gh", "pr", "list", "-R", self.slug, "--head", branch, "--state", "merged", "--json", "url", "--jq", ".[].url"], check=False)
         return res.returncode == 0 and bool((res.stdout or "").strip())
 
     def _branch_exists(self, branch: str) -> bool:
@@ -183,7 +194,8 @@ class Target:
         """Run `change(repo)` (edits and renders; returns nothing the caller needs) on a new branch and open the pull request."""
         if not self.local:
             change(repo)
-            return clusterrepo._pr(repo, branch, title, body)
+            with _login(self.slug):
+                return clusterrepo._pr(repo, branch, title, body)
         run(["git", "checkout", "-q", "-b", branch], cwd=repo)
         try:
             change(repo)
@@ -200,7 +212,8 @@ class Target:
         if self.local:
             run(["git", "checkout", "-q", branch], cwd=repo)
         else:
-            run(["git", "fetch", "-q", "origin", branch], cwd=repo)
+            with _login(self.slug):
+                run(["git", "fetch", "-q", "origin", branch], cwd=repo)
             run(["git", "checkout", "-q", "-B", branch, f"origin/{branch}"], cwd=repo)
         try:
             had = _listed_operators(repo)
@@ -217,8 +230,9 @@ class Target:
             run(["git", "add", "-A", "--", *tree], cwd=repo)
             run(["git", *who, "commit", "-q", "-s", "-m", pr_rules.fit(title)], cwd=repo)
             if not self.local:
-                run(["git", "push", "-q", "origin", branch], cwd=repo)
-                run(["gh", "pr", "edit", branch, "-R", self.slug, "--title", pr_rules.fit(title), "--body", body], cwd=repo, check=False)
+                with _login(self.slug):
+                    run(["git", "push", "-q", "origin", branch], cwd=repo)
+                    run(["gh", "pr", "edit", branch, "-R", self.slug, "--title", pr_rules.fit(title), "--body", body], cwd=repo, check=False)
             return "added to"
         finally:
             if self.local:

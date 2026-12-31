@@ -182,6 +182,13 @@ The state of one repository's dispatcher: its loop, slots, queue, held and escal
 | `paused` | string | yes | Since when the dispatcher is paused, null when it is not. |
 | `slots` | object | no | The slots for parallel work. |
 | `slots.total` | integer | no | The number of slots. |
+| `slots.ship` | object | no | The ship units against `ship_slots`. |
+| `slots.ship.total` | integer | no | The ship units allowed at once (`ship_slots`, at most the slots). |
+| `slots.ship.running` | integer | no | The ship units not ended, remote claims included. |
+| `slots.ship.claims` | integer | no | Of those, the remote claims under a live lease. |
+| `slots.ship.cap` | integer | no | The ship units the cycle allows now, at most `total`. |
+| `slots.ship.cap_reason` | string | yes | Why `cap` is below `total`: `pace`; null otherwise. |
+| `slots.ship.configured` | boolean | no | True when the policy file sets `ship_slots`. |
 | `slots.units` | array | no | The units that hold a slot. |
 | `slots.units[].slot` | integer | no | The slot the unit holds. |
 | `slots.units[].unit` | string | no | The name of the unit. |
@@ -287,6 +294,12 @@ The state of one repository's dispatcher: its loop, slots, queue, held and escal
 | `today.escalated` | integer | no | The units escalated today. |
 | `release_hold` | object | yes | The hold a release puts on new starts, null without one; the inner keys are not promised. |
 | `platform` | object | yes | The platform checkout the dispatcher runs; the inner keys are not promised. |
+| `host` | object | no | The machine's load against the host limits of the policy. |
+| `host.load` | number | no | The 5-minute load average, one decimal. |
+| `host.max_load` | number | no | `host.max_load` of the policy, else the CPU cores. |
+| `host.free_gib` | number | yes | The available memory in GiB, one decimal; null when it cannot be read. |
+| `host.min_free_gib` | number | no | `host.min_free_memory` of the policy (GiB). |
+| `host.busy` | boolean | no | True when a cycle would hold a start as `host busy` now. |
 | `plan` | object | yes | The plan usage, null in mode cost. |
 | `plan.source` | string | no | Where the usage comes from: reading, estimate, limit or unknown. |
 | `plan.read_at` | string | yes | When the usage was read. |
@@ -381,6 +394,13 @@ What the next cycle of a repository's dispatcher would do: the policy, the budge
 | `warnings[]` | string | no | One warning. |
 | `slots` | object | no | The slots for parallel work. |
 | `slots.total` | integer | no | The number of slots. |
+| `slots.ship` | object | no | The ship units against `ship_slots`. |
+| `slots.ship.total` | integer | no | The ship units allowed at once (`ship_slots`, at most the slots). |
+| `slots.ship.running` | integer | no | The ship units not ended, remote claims included. |
+| `slots.ship.claims` | integer | no | Of those, the remote claims under a live lease. |
+| `slots.ship.cap` | integer | no | The ship units the cycle allows now, at most `total`. |
+| `slots.ship.cap_reason` | string | yes | Why `cap` is below `total`: `pace`; null otherwise. |
+| `slots.ship.configured` | boolean | no | True when the policy file sets `ship_slots`. |
 | `slots.running` | integer | no | The slots in use. |
 | `slots.free` | integer | no | The slots free. |
 | `slots.manual` | array | no | The slots that manual `cplat headless` runs hold. |

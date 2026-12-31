@@ -131,6 +131,8 @@ CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` 
 
 CI's `docker` job builds the multi-stage, non-root, chiseled image on every run and pushes on `main` (`latest`, `sha-<40>`, `sha-<short>`); a `v*.*.*` tag gives the tested `sha-<40>` image its semver tags (`release-image`). Registry: `{{ docker_registry }}/{{ project_name }}`, authenticated with `GITHUB_TOKEN`.
 
+Main attests the published manifest's provenance and one SBOM per architecture where GitHub allows it, and the platform's SECURITY.md shows how to verify it.
+
 The image is the chiseled ASP.NET Core base image (about 125 MB unpacked, 57 MB to pull) plus the published service, without `web.config` or the API documentation file. Keep it framework-dependent and untrimmed: trimming the runtime breaks EF Core and reflection-based code at run time (`PublishTrimmed` reports over 100 trim warnings for this service).
 
 ## Deployment

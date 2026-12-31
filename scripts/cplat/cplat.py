@@ -66,7 +66,6 @@ Plumbing keeps its name:
   cplat dispatch start|plan|status|wait|report|inbox|pause|resume|slots|prioritize|skip|hold ...   run the backlog in slots (spec 167)
   cplat quiet [--raw] <script> | test-fast [--repeat N] -- <test args>  run it with output in a log: one line on success, the failure summary and log path on failure (--raw: the tail)
   cplat validate plan|run|final [--base REF] [--full] [--risk low|medium|high]   change-aware validation of the inner loop
-  cplat events [--after POSITION] [--follow] [--kind K]... [--repo R] [--once] [--timeout S]   the local event list as JSON lines (spec 282)
   cplat waits handover [--repo-dir DIR]   the result of the waits a headless session left running (spec 202)
   cplat headless <prompt> [--max-runs N] [--max-minutes M] [--quiet HH:MM-HH:MM]   unattended claude -p runs that resume
   cplat deps findings|patch|report ...   patch fixable dependency findings of a red security gate
@@ -97,7 +96,8 @@ if os.environ.get("SDLC_DEPS_TRACE"):   # spec 212: started from a recorded test
 NOUNS: dict[str, dict[str, tuple[str, list[str]]]] = {
     "system": {"new": ("newapp", []), "status": ("status", []), "ship": ("appship", []), "plan": ("sysplan", []),
                "restore": ("envrestore", []), "release": ("sysrelease", []),
-               "set": ("systemset", []), "autonomy": ("autonomycmd", []), "wait": ("envwait", ["system"])},
+               "set": ("systemset", []), "autonomy": ("autonomycmd", []), "wait": ("envwait", ["system"]),
+               "github-access": ("ghaccess", [])},
     "component": {"new": ("newsvc", []), "add": ("compose", ["add"]), "set": ("compose", ["set"]), "remove": ("compose", ["remove"]),
                   "ship": ("ship", []), "build": ("buildcmd", []), "release": ("comprelease", []),
                   "ready": ("plugincheck", [])},
@@ -117,7 +117,7 @@ PLUMBING = {
     "shape": "shapecmd", "feedback": "feedback", "model": "modelcmd", "spec": "spec", "pr": "pr", "quiet": "quiet", "validate": "validate",
     "headless": "headless", "deps": "deps", "alerts": "alerts", "tokens": "tokens", "budget": "budget", "adopt": "adopt",
     "needs": "needs", "notify": "notify", "dispatch": "dispatch", "adr": "adrcmd", "plan": "plancmd",
-    "explore": "explore", "events": "eventscmd", "next": "nextcmd", "waits": "waitdetach", "roadmap": "roadmap", "taint": "taint",
+    "explore": "explore", "next": "nextcmd", "waits": "waitdetach", "roadmap": "roadmap", "taint": "taint",
     "gitlock": "gitlockhook",
 }
 
