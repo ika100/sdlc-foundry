@@ -1,7 +1,7 @@
 ---
 spec_id: 296-apply-a-recorded-approval-for-a-frozen
 title: Apply a recorded approval for a frozen test change
-status: draft
+status: approved
 priority: P1
 shape: platform
 tracks: [1811]
@@ -88,3 +88,4 @@ None.
 - 2026-12-31 created
 - 2026-12-31 priority P1 proposed: P1: normal bug or feature
 - 2026-12-31 open question answered by the user ("Yes, from my session"): AC-296.3 clarified, A8 added
+- 2026-12-31 approved
