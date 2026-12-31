@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import core
+import ghaccess
 import pr_rules
 import settings
 import spec as specmod
@@ -45,6 +46,7 @@ class Opts:
     spec: str | None = None
     no_pr: bool = False
     no_spec: bool = False
+    docs_none: str | None = None
 
 
 @dataclass
@@ -155,6 +157,21 @@ def _uncommitted(repo: Path) -> list[str]:
     return paths
 
 
+def _uncommitted_added(repo: Path) -> list[str]:
+    """Spec 289: the uncommitted paths that are new (`git status` A or ??), untracked files listed one by one."""
+    paths = []
+    out = run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=repo, check=False).stdout or ""
+    for line in out.splitlines():
+        if line[:2].strip() in ("A", "??") or line[:2] in ("AM", "AD"):
+            path = line[3:].split(" -> ")[-1].strip().strip('"')
+            if path:
+                paths.append(path)
+    return paths
+
+
+DOCS_HINT = 'change the reader page that describes it, or run again with --docs-none "<why no reader page changes>"'
+
+
 def _how_built(repo: Path, o: Opts, body_path: Path, res: Result) -> None:
     """Spec 133: append (or replace) the "How this was built" block of the checkout's run; never fails the PR."""
     try:
@@ -164,6 +181,56 @@ def _how_built(repo: Path, o: Opts, body_path: Path, res: Result) -> None:
             body_path.write_text(runs_built.apply(body_path.read_text(), section))
     except Exception as e:  # noqa: BLE001
         res.notes.append(f"note: how-this-was-built skipped: {type(e).__name__}: {e}"[:200])
+
+
+CHANGES_HEADING = "## Changed tests and checks"
+
+
+def one_session_spec(repo: Path, o: Opts):
+    """The spec of `--spec` when its branch is built on the one-session path (spec 292), else None."""
+    if not o.spec:
+        return None
+    import onesession_state
+    try:
+        sp = specmod.find(repo, o.spec)
+    except PlatformError:
+        return None
+    return sp if onesession_state.is_one_session(repo, sp.id) else None
+
+
+def check_one_session(repo: Path, sp) -> None:
+    """Exit 2 on a one-session branch whose checks and review have not passed for HEAD."""
+    import onesession_state
+    if onesession_state.review_current(repo, sp.id):
+        return
+    sha = _out(["git", "rev-parse", "--short=7", "HEAD"], repo)
+    num = re.match(r"\d+", sp.id)
+    raise Refused(f"not ready: checks and review have not passed for {sha}; "
+                  f"run cplat component build one-session submit {num.group() if num else sp.id}")
+
+
+def _one_session_body(repo: Path, sp, body_path: Path, res: Result) -> None:
+    """Spec 292: the tests-first line replaced, the path line and the table of changed tests and checks; never fails the PR."""
+    try:
+        import onesession_state
+        import pr_summary
+        import runs_built
+        text = body_path.read_text()
+        if onesession_state.CHECKLIST_NEW not in text:
+            fault = pr_summary.fault_line(sp.dir) or "fault check: not recorded"
+            text = onesession_state.pr_body(text, onesession_state.rounds(repo, sp.id), fault)
+        if CHANGES_HEADING not in text:
+            try:
+                ver = (sp.dir / "verification.md").read_text()
+            except OSError:
+                ver = ""
+            lines = runs_built._section(ver, "Changed tests and checks")
+            table = "\n".join(lines).strip()
+            if table:
+                text = text.rstrip("\n") + f"\n\n{CHANGES_HEADING}\n\n{table}\n"
+        body_path.write_text(text)
+    except Exception as e:  # noqa: BLE001
+        res.notes.append(f"note: one-session body skipped: {type(e).__name__}: {e}"[:200])
 
 
 def _deferred(repo: Path, o: Opts, body_path: Path, res: Result) -> None:
@@ -213,20 +280,37 @@ def open_pr(repo: Path, o: Opts) -> Result:
     bad = pr_rules.title_error(o.title)
     if bad:
         raise Refused(bad)
+    one_session = one_session_spec(repo, o)
+    if one_session is not None:
+        check_one_session(repo, one_session)
 
     base_ref = f"origin/{o.base}" if _ok(["git", "rev-parse", "--verify", "--quiet", f"origin/{o.base}"], repo) else o.base
     have_gh = _ok(["gh", "auth", "status"], repo)
     res = Result()
+    platform = settings.declared_shape(repo) == "platform"
+    if platform and o.docs_none is not None:
+        try:
+            body_path.write_text(pr_rules.with_docs_line(body_path.read_text(), o.docs_none))
+        except ValueError:
+            raise Refused("--docs-none needs a reason", hint='write why no reader page changes: --docs-none "<reason>"') from None
     res.closes, resolved = _closes(repo, o, base_ref, have_gh, body_path)
     branch_files: list[str] = []
-    if settings.declared_shape(repo) == "platform":
+    if platform:
         files = branch_files = [f for f in _out(["git", "diff", "--name-only", f"{base_ref}...HEAD"], repo).splitlines() if f]
         no_spec = [pr_rules.NO_SPEC] if o.no_spec else []
         err = pr_rules.spec_error(resolved, no_spec, files + _uncommitted(repo))
         if err:
             raise Refused(err)
-    elif o.no_spec:
-        res.notes.append("note: --no-spec ignored, only the platform repo has the spec rule")
+        branch_added = [f for f in _out(["git", "diff", "--name-only", "--diff-filter=A", f"{base_ref}...HEAD"], repo).splitlines() if f]
+        derr = pr_rules.docs_error(o.title, resolved, files + _uncommitted(repo),
+                                   branch_added + _uncommitted_added(repo), pr_rules.reader_paths(repo))
+        if derr:
+            raise Refused(derr, hint=DOCS_HINT)
+    else:
+        if o.no_spec:
+            res.notes.append("note: --no-spec ignored, only the platform repo has the spec rule")
+        if o.docs_none is not None:
+            res.notes.append("note: --docs-none ignored, only the platform repo has the docs rule")
     if "{{CLOSES}}" in body_path.read_text():
         body_path.write_text(resolved)
 
@@ -234,6 +318,8 @@ def open_pr(repo: Path, o: Opts) -> Result:
     text = body_path.read_text()
     if any(s.startswith("wip(") for s in subjects) and WIP_NOTE not in text:
         body_path.write_text(text.rstrip("\n") + f"\n\n{WIP_NOTE}\n")
+    if one_session is not None:
+        _one_session_body(repo, one_session, body_path, res)
     _how_built(repo, o, body_path, res)
     _deferred(repo, o, body_path, res)
     _corrections(repo, o, body_path, res)
@@ -273,7 +359,9 @@ def open_pr(repo: Path, o: Opts) -> Result:
             raise Refused("the platform's house rules fail (spec 150): " + "; ".join(problems),
                           hint="fix them (`cplat platform pr-check --title …` shows each), then run `cplat pr open` again")
 
-    push = run(["git", "push", "-u", "origin", branch], cwd=repo, check=False)
+    found = core.origin_remote(repo)
+    step = ghaccess.update_push_step(repo, o.base, branch, found[1] if found else "")   # spec 293: workflow files need the full login
+    push = run(["git", "push", "-u", "origin", branch], cwd=repo, check=False, env=ghaccess.full_login(step) if step else None)
     if push.returncode != 0:
         res.push = ("failed", _last(push))
         return res

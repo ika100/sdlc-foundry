@@ -2055,7 +2055,13 @@ def main(argv: list[str]) -> int:
         import spec_pr
         return spec_pr.main(ns, root, find(root, ns.id))
     if ns.cmd == "test-diff" and ns.base is None:   # spec 211: find the base, then run as with it given
+        import onesession_state
         import testdiff_base
+        for judged in judged_specs(root):    # spec 292: its review judges changed tests; the fallback would list the builder's new ones
+            if onesession_state.is_one_session(root, judged.id):
+                print(f"ERROR: no base: {judged.id} is built on the one-session path; its review judges changed tests "
+                      f"(cplat component build one-session status {judged.number})", file=sys.stderr)
+                return 2
         try:
             sha, sid = testdiff_base.resolve(root)
         except testdiff_base.NoBase as e:

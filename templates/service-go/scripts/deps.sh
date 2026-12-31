@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Platform-owned (spec 095): the recipes behind `devbox run deps-findings` and `devbox run deps-bump`.
+#   deps.sh audit                    the audit recipe (spec 277): govulncheck, minus the findings .trivyignore.yaml accepts
 #   deps.sh findings <out-file>      write govulncheck's JSON stream to <out-file>
 #   deps.sh bump <module> <version>  move <module> to <version> (go get, go mod tidy)
 # Only go.mod and go.sum ever change.
@@ -19,6 +20,29 @@ findings() {
   rm -f "$out"
   # in -json mode govulncheck exits 0 even with findings; a non-zero exit is a scanner failure
   govulncheck -json ./... > "$out" || { echo "deps-findings: govulncheck failed" >&2; exit 1; }
+}
+
+audit() {
+  local ids report here bin
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  # shellcheck source=audit-accepted.sh
+  . "$here/audit-accepted.sh"
+  ids="$(mktemp)"
+  report="$(mktemp)"
+  bin="$(mktemp -d)"
+  trap "rm -rf '$ids' '$report' '$bin'" EXIT
+  audit_accepted "$ids" || exit 1
+  local rc=0
+  govulncheck -json ./... > "$report" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "audit: govulncheck failed (exit $rc)" >&2
+    exit 1
+  fi
+  # built first: `go run` would add its own "exit status 1" line to the verdict
+  go build -o "$bin/verdict" "$here/vulncheck-verdict.go" || { echo "audit: cannot build vulncheck-verdict.go" >&2; exit 1; }
+  rc=0
+  "$bin/verdict" "$report" "$ids" || rc=$?
+  exit "$rc"
 }
 
 bump() {
@@ -46,7 +70,8 @@ bump() {
 }
 
 case "$cmd" in
+  audit) audit ;;
   findings) findings "$@" ;;
   bump) bump "$@" ;;
-  *) echo "usage: deps.sh findings <out-file> | bump <package> <version>" >&2; exit 2 ;;
+  *) echo "usage: deps.sh audit | findings <out-file> | bump <package> <version>" >&2; exit 2 ;;
 esac

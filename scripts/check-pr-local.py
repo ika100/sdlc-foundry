@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The `pr-title` and `spec-required` checks, locally (spec 126, AC-126.13): a step of scripts/ci-local.sh.
+"""The `pr-title`, `spec-required` and `docs` checks, locally (spec 126, AC-126.13; spec 289): a step of scripts/ci-local.sh.
 
-Checks PR_TITLE/PR_BODY/PR_LABELS when set, else the open pull request of the current branch (via `gh`). Without one both checks are skipped.
+Checks PR_TITLE/PR_BODY/PR_LABELS when set, else the open pull request of the current branch (via `gh`). Without one the checks are skipped.
 The rules live in scripts/cplat/pr_rules.py, the same module CI runs.
 """
 from __future__ import annotations
@@ -49,6 +49,7 @@ def main() -> int:
         if pr is None:
             print(f"pr-title: {SKIPPED}")
             print(f"spec-required: {SKIPPED}")
+            print(f"docs: {SKIPPED}")
             return 0
         title, body = pr.get("title") or "", pr.get("body") or ""
         labels = [x.get("name", "") if isinstance(x, dict) else str(x) for x in pr.get("labels") or []]
@@ -73,6 +74,16 @@ def main() -> int:
         print(f"spec-required: ERROR: {err}")
     else:
         print("spec-required: OK: spec rule satisfied")
+    try:
+        added = pr_rules.added_files(".", base)
+    except (subprocess.CalledProcessError, OSError):
+        added = []
+    err = pr_rules.docs_error(title, body, files, added, pr_rules.reader_paths("."))
+    if err:
+        failed = True
+        print(f"ERROR: {err}")
+    else:
+        print("docs: OK: docs rule satisfied")
     return 1 if failed else 0
 
 

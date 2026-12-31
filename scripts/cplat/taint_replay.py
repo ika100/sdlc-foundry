@@ -61,10 +61,13 @@ def _person(args: list[str], store: Path) -> str:
 
 def _tool_step(name: str, n: int, step: dict, store: Path, result: Result) -> None:
     tool = step["tool"]
-    event = {"session_id": step.get("session", "s1"), "cwd": str(store), "tool_name": tool, "tool_input": step["input"]}
+    event = {"session_id": step.get("session", "s1"), "cwd": str(store), "tool_name": tool, "tool_input": step["input"],
+             "hook_event_name": "PreToolUse"}
     start = time.perf_counter()
     decision = taint.decide(event, store, taint.clock())
     result.millis.append((time.perf_counter() - start) * 1000)
+    if decision.allow and step.get("ran", True):   # the call ran: its PostToolUse event marks the session
+        taint.confirm({**event, "hook_event_name": "PostToolUse"}, store, taint.clock())
     want_allow, want_taint = step["expect"] == "allow", step["tainted"]
     where = f'fixture "{name}" step {n} ({tool})'
     now_tainted = _tainted(store, event["session_id"])   # the record after the call (a guard refusal leaves it as it was)

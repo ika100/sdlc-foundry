@@ -36,7 +36,7 @@ never reach private repos, so the App's credentials must be repo secrets.
 
 ## Acceptance criteria
 
-- **AC-242.1** Given an owner (user account or organization) without the platform's GitHub App, when the person runs
+- ~~**AC-242.1**~~ superseded by AC-293.1 on 2026-12-30: Given an owner (user account or organization) without the platform's GitHub App, when the person runs
   `cplat platform app setup` in that owner's gitops-app or cluster repo, then after one browser confirmation to create
   the App and one to install it, the owner has one private App named `<owner>-cplat` with exactly the permissions
   Contents read and write, Pull requests read and write, Issues read and write and Metadata read, installed on selected
@@ -147,3 +147,4 @@ never reach private repos, so the App's credentials must be repo secrets.
 - 2026-12-11 approved
 - 2026-12-12 building
 - 2026-12-12 done
+- 2026-12-30 AC-242.1 superseded by AC-293.1 (spec 293: the App also reads checks and CI runs)

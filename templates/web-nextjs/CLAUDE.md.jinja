@@ -27,7 +27,7 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 | `quality` | `lint` then `typecheck` — the gate CI runs |
 | `e2e` | Playwright tests in `e2e/` (installs Chromium; starts the app on `E2E_PORT`, else `PORT`, else a free port, unless `SMOKE_BASE_URL` is set) |
 | `smoke` | the `@smoke` Playwright tests against a running deployment: `SMOKE_BASE_URL=https://<host> devbox run smoke` (`test` and `ci` never run them) |
-| `audit` | `pnpm audit --prod --audit-level high` |
+| `audit` | `pnpm audit --prod --audit-level high`; ids accepted in `.trivyignore.yaml` (reason, expiry at most 30 days ahead; an npm finding needs its GHSA id) pass and are printed |
 | `secrets-scan` | detect-secrets against `.secrets.baseline.json` |
 | `security` | `audit` + `secrets-scan` |
 | `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags, stage it (`git add`) and print the new or moved entries to audit (never run `detect-secrets scan` by hand) |
@@ -101,6 +101,8 @@ CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` 
 ## Docker image pipeline
 
 CI's `docker` job builds the multi-stage, non-root image on every run and pushes on `main` (`latest`, `sha-<short>`) and on `v*.*.*` tags (semver tags). Registry: `{{ docker_registry }}/{{ project_name }}`, authenticated with `GITHUB_TOKEN`.
+
+Main attests the published manifest's provenance and one SBOM per architecture where GitHub allows it, and the platform's SECURITY.md shows how to verify it.
 
 A private `@<owner>` package needs the library's `.npmrc` lines and the repository secret `PACKAGES_READ_TOKEN`: CI passes it to the install steps and to the image build as a BuildKit secret (never in a layer or build argument). Locally, `export NODE_AUTH_TOKEN=$(gh auth token)` before `devbox run image-build`; without it the build runs with no token. <!-- pragma: allowlist secret -->
 

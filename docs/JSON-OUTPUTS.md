@@ -89,7 +89,7 @@ What waits for a person across a [system](GLOSSARY.md#system) or a repository: i
 | `read_at` | string | no | When the document was built, as a UTC time stamp. |
 | `items` | array | no | The items that wait for a person, oldest first. |
 | `items[].id` | string | no | The id of the item, unique in the document. |
-| `items[].kind` | string | no | The kind: answer, approve, escalation, triage, promote, review, budget, stuck or hold (a hold a caller raised with `cplat dispatch hold`). |
+| `items[].kind` | string | no | The kind: answer, approve, escalation, triage, promote, review, budget, stuck, idle, slow or hold (a hold a caller raised with `cplat dispatch hold`). |
 | `items[].stage` | string | no | The stage of the flow the item belongs to. |
 | `items[].object` | object | no | What the item is about. |
 | `items[].object.type` | string | no | The type of the object: spec, run, issue, dispatch or another. |
@@ -168,7 +168,9 @@ What waits for a person across a [system](GLOSSARY.md#system) or a repository: i
 
 Schema: 1
 
-The state of one repository's dispatcher: its loop, slots, queue, held and escalated items, budget and plan usage.
+The state of one repository's dispatcher: its loop, slots, queue, held and escalated items, budget and plan usage, why slots stay free, what each queued item waits for and what needs a person.
+
+`waiting` always lists every queued item, with or without `--all` in the text view. Each row of `slots.remote[]` also carries `tasks`, `last_activity` and `quiet_minutes`, always null: a remote claim has no local worktree to read.
 
 | Field | Type | Null | Meaning |
 |---|---|---|---|
@@ -180,6 +182,13 @@ The state of one repository's dispatcher: its loop, slots, queue, held and escal
 | `paused` | string | yes | Since when the dispatcher is paused, null when it is not. |
 | `slots` | object | no | The slots for parallel work. |
 | `slots.total` | integer | no | The number of slots. |
+| `slots.ship` | object | no | The ship units against `ship_slots`. |
+| `slots.ship.total` | integer | no | The ship units allowed at once (`ship_slots`, at most the slots). |
+| `slots.ship.running` | integer | no | The ship units not ended, remote claims included. |
+| `slots.ship.claims` | integer | no | Of those, the remote claims under a live lease. |
+| `slots.ship.cap` | integer | no | The ship units the cycle allows now, at most `total`. |
+| `slots.ship.cap_reason` | string | yes | Why `cap` is below `total`: `pace`; null otherwise. |
+| `slots.ship.configured` | boolean | no | True when the policy file sets `ship_slots`. |
 | `slots.units` | array | no | The units that hold a slot. |
 | `slots.units[].slot` | integer | no | The slot the unit holds. |
 | `slots.units[].unit` | string | no | The name of the unit. |
@@ -192,6 +201,13 @@ The state of one repository's dispatcher: its loop, slots, queue, held and escal
 | `slots.units[].pid` | integer | no | The process id of the unit. |
 | `slots.units[].log` | string | yes | The path of the unit's log file. |
 | `slots.units[].pr` | string | yes | The link to the unit's pull request, null before one exists. |
+| `slots.units[].title` | string | yes | The issue or specification title, null when unknown. |
+| `slots.units[].tasks` | object | yes | The plan tasks of the unit, null without a plan. |
+| `slots.units[].tasks.done` | integer | no | The tasks that are done. |
+| `slots.units[].tasks.total` | integer | no | All tasks of the plan. |
+| `slots.units[].last_activity` | string | yes | Local time of the newest log write, commit, phase or task change; null when none is known. |
+| `slots.units[].quiet_minutes` | integer | yes | Minutes without activity when 30 or more and the unit can be quiet; else null. |
+| `slots.units[].wait` | string | yes | The command of a recorded wait that still runs in the unit's worktree, else null. |
 | `slots.units[].paused_at` | object | absent | Where a paused unit stands; present only while the unit is paused. |
 | `slots.units[].paused_at.phase` | string | yes | The phase the unit stopped in. |
 | `slots.units[].paused_at.checkpoint` | string | yes | The commit of the unit's last finished step. |
@@ -210,6 +226,7 @@ The state of one repository's dispatcher: its loop, slots, queue, held and escal
 | `slots.remote[].claimed_at` | string | no | When the claim was handed out. |
 | `slots.remote[].lease_expires_at` | string | no | When the lease of the claim runs out. |
 | `slots.remote[].pr` | string | yes | The link to the pull request, null before one is reported. |
+| `slots.remote[].title` | string | yes | The title of the claimed item, null when unknown. |
 | `slots.expired` | array | absent | The leases that ran out today; present once the repository has a claim. |
 | `slots.expired[].claim_id` | string | no | The id of the claim. |
 | `slots.expired[].unit` | string | no | The name of the unit. |
@@ -234,6 +251,11 @@ The state of one repository's dispatcher: its loop, slots, queue, held and escal
 | `escalated[].reason` | string | no | Why the unit stopped, possibly empty. |
 | `escalated[].ended_at` | string | yes | When the unit stopped. |
 | `escalated[].log` | string | yes | The path of the unit's log file. |
+| `watchdog` | array | no | The open watchdog notices of the dispatcher: idle slots, slow units, reminders. |
+| `watchdog[].kind` | string | no | idle, slow or reminder. |
+| `watchdog[].item` | string | no | The first waiting item, the unit, or the item reminded of. |
+| `watchdog[].since` | string | no | Since when the notice is open. |
+| `watchdog[].text` | string | no | The notice in one line. |
 | `tokens` | object | no | The token budget of today. |
 | `tokens.day` | string | no | The day the numbers are for. |
 | `tokens.used` | integer | no | The tokens used today. |
@@ -242,8 +264,42 @@ The state of one repository's dispatcher: its loop, slots, queue, held and escal
 | `tokens.unknown` | array | no | The units whose token use is unknown today. |
 | `tokens.unknown[]` | string | no | The name of one unit. |
 | `last_cycle` | string | yes | When the last cycle ran, null before the first. |
+| `starts` | object | no | Whether a cycle may start units now. |
+| `starts.allowed` | boolean | no | True when nothing holds starts. |
+| `starts.why_not` | string | yes | The key of the hold (`paused`, `drain`, `plan window` and so on), null when allowed. |
+| `starts.text` | string | yes | The text of the hold, null when allowed. |
+| `idle` | object | yes | Why slots stay free; null when no slot is free. |
+| `idle.free` | integer | no | The free slots. |
+| `idle.total` | integer | no | All slots. |
+| `idle.reason` | string | no | One of `paused`, `draining`, `start-hold`, `pace-band`, `first-reading`, `ship-slots`, `overlaps`, `nothing-ready`. |
+| `idle.text` | string | no | The reason in words. |
+| `waiting` | array | no | Every queued item of the last cycle in queue order; empty before the first cycle. |
+| `waiting[].position` | integer | no | The 1-based place in the queue. |
+| `waiting[].item` | string | no | The queued issue or specification. |
+| `waiting[].kind` | string | no | The kind of work: fix or ship. |
+| `waiting[].title` | string | no | The title of the item, possibly empty. |
+| `waiting[].waits_for` | object | no | What the item waits for. |
+| `waiting[].waits_for.group` | string | no | One of `line`, `slots`, `other-work`, `checks`. |
+| `waiting[].waits_for.reason` | string | no | The reason as a short key. |
+| `waiting[].waits_for.text` | string | no | The reason in words. |
+| `waiting[].roadmap` | string | absent | The roadmap entry of the item, when it has one. |
+| `needs_you` | array | no | The items that need a person. |
+| `needs_you[].item` | string | no | The issue or specification, or `-` without one. |
+| `needs_you[].kind` | string | no | The kind of need. |
+| `needs_you[].since` | string | no | Since when the need stands. |
+| `needs_you[].reason` | string | no | Why a person is needed. |
+| `needs_you[].command` | string | no | The command that answers it. |
+| `today` | object | no | The counts of today. |
+| `today.delivered` | integer | no | The units delivered today. |
+| `today.escalated` | integer | no | The units escalated today. |
 | `release_hold` | object | yes | The hold a release puts on new starts, null without one; the inner keys are not promised. |
 | `platform` | object | yes | The platform checkout the dispatcher runs; the inner keys are not promised. |
+| `host` | object | no | The machine's load against the host limits of the policy. |
+| `host.load` | number | no | The 5-minute load average, one decimal. |
+| `host.max_load` | number | no | `host.max_load` of the policy, else the CPU cores. |
+| `host.free_gib` | number | yes | The available memory in GiB, one decimal; null when it cannot be read. |
+| `host.min_free_gib` | number | no | `host.min_free_memory` of the policy (GiB). |
+| `host.busy` | boolean | no | True when a cycle would hold a start as `host busy` now. |
 | `plan` | object | yes | The plan usage, null in mode cost. |
 | `plan.source` | string | no | Where the usage comes from: reading, estimate, limit or unknown. |
 | `plan.read_at` | string | yes | When the usage was read. |
@@ -262,6 +318,7 @@ The state of one repository's dispatcher: its loop, slots, queue, held and escal
 | `plan.limit_until` | string | yes | Until when a usage limit holds, null without one. |
 | `plan.origin` | string | yes | Which session wrote the reading: statusline or headless, null when unknown. |
 | `plan.first_reading` | boolean | no | True while no reading has arrived yet. |
+| `plan.new_reading` | boolean | no | True while the newest reading is older than 30 minutes and has no calibration: one unit runs until a new reading. |
 | `cost` | object | no | The cost of today and this month. |
 | `cost.day` | string | no | The day the numbers are for. |
 | `cost.used_usd` | number | no | The cost of today in US dollars. |
@@ -324,6 +381,7 @@ What the next cycle of a repository's dispatcher would do: the policy, the budge
 | `plan.limit_until` | string | yes | Until when a usage limit holds, null without one. |
 | `plan.origin` | string | yes | Which session wrote the reading: statusline or headless, null when unknown. |
 | `plan.first_reading` | boolean | no | True while no reading has arrived yet. |
+| `plan.new_reading` | boolean | no | True while the newest reading is older than 30 minutes and has no calibration: one unit runs until a new reading. |
 | `cost` | object | no | The cost of today and this month. |
 | `cost.day` | string | no | The day the numbers are for. |
 | `cost.used_usd` | number | no | The cost of today in US dollars. |
@@ -336,6 +394,13 @@ What the next cycle of a repository's dispatcher would do: the policy, the budge
 | `warnings[]` | string | no | One warning. |
 | `slots` | object | no | The slots for parallel work. |
 | `slots.total` | integer | no | The number of slots. |
+| `slots.ship` | object | no | The ship units against `ship_slots`. |
+| `slots.ship.total` | integer | no | The ship units allowed at once (`ship_slots`, at most the slots). |
+| `slots.ship.running` | integer | no | The ship units not ended, remote claims included. |
+| `slots.ship.claims` | integer | no | Of those, the remote claims under a live lease. |
+| `slots.ship.cap` | integer | no | The ship units the cycle allows now, at most `total`. |
+| `slots.ship.cap_reason` | string | yes | Why `cap` is below `total`: `pace`; null otherwise. |
+| `slots.ship.configured` | boolean | no | True when the policy file sets `ship_slots`. |
 | `slots.running` | integer | no | The slots in use. |
 | `slots.free` | integer | no | The slots free. |
 | `slots.manual` | array | no | The slots that manual `cplat headless` runs hold. |

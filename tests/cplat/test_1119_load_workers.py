@@ -27,9 +27,9 @@ def test_workers_follow_the_active_runs_not_the_load(monkeypatch):
         assert quiet_limit.active_runs() == 3
         assert quiet_limit.workers() == 5            # 16 // 3
         fake(monkeypatch, 8, 0.0)
-        assert quiet_limit.workers() == 4            # floor
+        assert quiet_limit.workers() == 2            # 8 // 3: no floor of 4 any more (AC-270.12)
         fake(monkeypatch, 2, 0.0)
-        assert quiet_limit.workers() == 2            # never above the CPUs
+        assert quiet_limit.workers() == 1            # at least 1
     finally:
         for p in others:
             p.kill()

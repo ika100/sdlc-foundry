@@ -16,7 +16,10 @@ import dispatch_state
 import milestones
 import pr_rules
 import spec as specmod
+import untrusted
 from core import PlatformError, run
+
+REVIEW_LIMIT = 4000   # characters of one review comment that reach the prompt
 
 JSON_FIELDS = "number,url,body,isDraft"
 
@@ -281,7 +284,8 @@ def comments(root: Path, spec: specmod.Spec) -> list[dict]:
     rows = []
     for c in [*(doc.get("reviews") or []), *(doc.get("comments") or [])]:
         if (c.get("body") or "").strip():
-            rows.append({"author": (c.get("author") or {}).get("login", ""), "body": c["body"],
+            rows.append({"author": (c.get("author") or {}).get("login", ""),
+                         "body": untrusted.fence(c["body"], kind="pull request review comment", limit=REVIEW_LIMIT),
                          "at": c.get("submittedAt") or c.get("createdAt") or ""})
     return sorted(rows, key=lambda r: r["at"])
 
@@ -324,5 +328,6 @@ def main(ns, root: Path, spec: specmod.Spec) -> int:
         print(json.dumps(rows, indent=2))
     else:
         for r in rows:
-            print(f"{r['at']} {r['author']}: {r['body']}")
+            print(f"{r['at']} {r['author']}:")
+            print(r["body"])
     return 0

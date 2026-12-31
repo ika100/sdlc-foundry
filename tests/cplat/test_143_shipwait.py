@@ -167,6 +167,16 @@ def test_next_wait_times_out_with_the_running_repos_and_phases_ac_143_9(sw, tick
     assert r.rc == 2 and "shop-api (build)" in first and "shop-worker (land)" in first
 
 
+def test_next_wait_ignores_a_finished_ship_of_an_earlier_spec_1827(sw, tick):  # #1827
+    sw.started(states={GITOPS: "passed", "shop-lib": "passed", "shop-api": "running", "shop-worker": "running"})
+    import os   # the repo's session runs (this process), so the driver only waits
+    sw.edit(lambda s: s["repos"]["shop-api"].update(spec="008-new", proc={"pid": os.getpid(), "starts": 1}))
+    ship.save_state(sw.clone("shop-api"), {"spec": "007-old", "phase": "done", "recorded": True, "run_id": "r-old"})
+    running(sw, "shop-worker", "build")
+    r = next_wait(sw, "--timeout", "30")
+    assert r.rc == 2 and "shop-api: phase not started" in r.out
+
+
 # ---------------- AC-143.10 ----------------
 
 def test_the_ship_wait_counts_toward_the_run_it_runs_in_ac_143_10(repo, tick, capsys, monkeypatch, store):  # AC-143.10

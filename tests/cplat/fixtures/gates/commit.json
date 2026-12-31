@@ -1,57 +1,55 @@
 {
- "sha": "89fe63c300cf78ca2a39ff26c3cc97d5d7c7f4d3",
- "node_id": "C_kwDOWgCXpNoAKDg5ZmU2M2MzMDBjZjc4Y2EyYTM5ZmYyNmMzY2M5N2Q1ZDdjN2Y0ZDM",
+ "sha": "05ba40b8ce7aaa589bd657a28fa3a7a7226e3440",
+ "node_id": "C_kwDOWobiE9oAKDA1YmE0MGI4Y2U3YWFhNTg5YmQ2NTdhMjhmYTNhN2E3MjI2ZTM0NDA",
  "commit": {
   "author": {
-   "name": "ika100",
+   "name": "sample",
    "email": "dev@example.invalid",
-   "date": "2026-12-26T15:53:12Z"
+   "date": "2026-12-31T00:13:44Z"
   },
   "committer": {
-   "name": "GitHub",
+   "name": "sample",
    "email": "dev@example.invalid",
-   "date": "2026-12-26T15:53:12Z"
+   "date": "2026-12-31T00:13:44Z"
   },
-  "message": "ci: publish a reused image and pin dev in one job (#9)\n\nSigned-off-by: ika100 <dev@example.invalid>",
+  "message": "fix: add a comment",
   "tree": {
-   "sha": "4e46fa38bf297858712946deab09bfd6ac2224f2"
+   "sha": "eafd02d87ddefc399a00df02b270489d82be9549"
   },
   "comment_count": 0,
   "verification": {
-   "verified": true,
-   "reason": "valid"
+   "verified": false,
+   "reason": "unsigned"
   }
  },
- "html_url": "https://github.com/acme/svc/commit/89fe63c300cf78ca2a39ff26c3cc97d5d7c7f4d3",
- "author": {
-  "login": "acme",
-  "type": "User"
- },
- "committer": {
-  "login": "acme",
-  "type": "User"
- },
+ "html_url": "https://github.com/acme/svc/commit/05ba40b8ce7aaa589bd657a28fa3a7a7226e3440",
+ "author": null,
+ "committer": null,
  "parents": [
   {
-   "sha": "1d028fb88e5d3e993b82dd6b8ca1a5f7b3816379",
-   "html_url": "https://github.com/acme/svc/commit/1d028fb88e5d3e993b82dd6b8ca1a5f7b3816379"
+   "sha": "8678e2d383bb71e24b90d55b369f250ab09529e9",
+   "html_url": "https://github.com/acme/svc/commit/8678e2d383bb71e24b90d55b369f250ab09529e9"
+  },
+  {
+   "sha": "0670844514db107dc19555990923bc9eb45c7c01",
+   "html_url": "https://github.com/acme/svc/commit/0670844514db107dc19555990923bc9eb45c7c01"
   }
  ],
  "stats": {
-  "total": 86,
-  "additions": 83,
-  "deletions": 3
+  "total": 2,
+  "additions": 2,
+  "deletions": 0
  },
  "files": [
   {
-   "sha": "b1f8154849185331feef1662316f2502512dc514",
-   "filename": ".github/workflows/ci.yml",
+   "sha": "8c5920303b4950b7f17bd2e6717bb2a8e382983c",
+   "filename": "src/attest_sample/__init__.py",
    "status": "modified",
-   "additions": 83,
-   "deletions": 3,
-   "changes": 86,
-   "blob_url": "https://github.com/acme/svc/blob/89fe63c300cf78ca2a39ff26c3cc97d5d7c7f4d3/.github%2Fworkflows%2Fci.yml",
-   "raw_url": "https://github.com/acme/svc/raw/89fe63c300cf78ca2a39ff26c3cc97d5d7c7f4d3/.github%2Fworkflows%2Fci.yml"
+   "additions": 2,
+   "deletions": 0,
+   "changes": 2,
+   "blob_url": "https://github.com/acme/svc/blob/05ba40b8ce7aaa589bd657a28fa3a7a7226e3440/src%2Fattest_sample%2F__init__.py",
+   "raw_url": "https://github.com/acme/svc/raw/05ba40b8ce7aaa589bd657a28fa3a7a7226e3440/src%2Fattest_sample%2F__init__.py"
   }
  ]
 }

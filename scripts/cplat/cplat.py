@@ -59,6 +59,7 @@ Plumbing keeps its name:
   cplat model show [--json] [--app APP] [--repo-dir DIR]   the declared domain model of a system repo
   cplat spec new|check|approve|set-status|task-done|hash|trace|index|list|migrate ...   feature specs in docs/specs/ (ADR-026)
   cplat taint status | clear <session-id>|--all   sessions that read secret material; only a person clears them
+  cplat gitlock hook                   PreToolUse hook: clears a stale empty index.lock before an unattended agent's git write
   cplat adr add <slug> --decision "<one line>" [--offline]   the next ADR from the template and its index row
   cplat explore context "<topic>" [--json]   read-only context for /component:explore and /system:explore
   cplat pr wait|open…   wait <number|url> [-R owner/repo] [--merge]: CI watch; open --title T: commit -s, push, PR in one step
@@ -95,7 +96,8 @@ if os.environ.get("SDLC_DEPS_TRACE"):   # spec 212: started from a recorded test
 NOUNS: dict[str, dict[str, tuple[str, list[str]]]] = {
     "system": {"new": ("newapp", []), "status": ("status", []), "ship": ("appship", []), "plan": ("sysplan", []),
                "restore": ("envrestore", []), "release": ("sysrelease", []),
-               "set": ("systemset", []), "autonomy": ("autonomycmd", []), "wait": ("envwait", ["system"])},
+               "set": ("systemset", []), "autonomy": ("autonomycmd", []), "wait": ("envwait", ["system"]),
+               "github-access": ("ghaccess", [])},
     "component": {"new": ("newsvc", []), "add": ("compose", ["add"]), "set": ("compose", ["set"]), "remove": ("compose", ["remove"]),
                   "ship": ("ship", []), "build": ("buildcmd", []), "release": ("comprelease", []),
                   "ready": ("plugincheck", [])},
@@ -116,6 +118,7 @@ PLUMBING = {
     "headless": "headless", "deps": "deps", "alerts": "alerts", "tokens": "tokens", "budget": "budget", "adopt": "adopt",
     "needs": "needs", "notify": "notify", "dispatch": "dispatch", "adr": "adrcmd", "plan": "plancmd",
     "explore": "explore", "next": "nextcmd", "waits": "waitdetach", "roadmap": "roadmap", "taint": "taint",
+    "gitlock": "gitlockhook",
 }
 
 RUNLIST_VALUED = ("--since", "--repo", "--spec")

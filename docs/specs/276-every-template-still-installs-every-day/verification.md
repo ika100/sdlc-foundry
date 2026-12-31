@@ -25,7 +25,7 @@
 
 - t5 and t6 list `tests/cplat/test_bump_template_pins.py` and `tests/cplat/test_update_devbox_lock.py`. Neither file was changed. The tests are in the frozen acceptance file `tests/cplat/test_276_workflow_pins_update.py` instead. Acceptable.
 - Files in no task's `files`:
-  - `docs/adr/183-templates-ship-a-devbox-lock.md` and `docs/adr/README.md`: design.md asks for this ADR; renumbered as the user decided. Acceptable.
+  - `docs/adr/187-templates-ship-a-devbox-lock.md` and `docs/adr/README.md`: design.md asks for this ADR; renumbered as the user decided. Acceptable.
   - `tests/cplat/test_238_workflow.py` and the plan and spec of 238: user-approved widening of AC-238.2. Acceptable.
   - The `tests/cplat/test_276_*.py` acceptance files: written in the test phase. Acceptable.
 - Every task has `done: true`.

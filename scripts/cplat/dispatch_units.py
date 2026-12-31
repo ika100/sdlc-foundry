@@ -37,6 +37,7 @@ import core
 import dispatch_backlog
 import dispatch_budget
 import dispatch_claims
+import dispatch_isolation
 import dispatch_notify
 import dispatch_platform
 import dispatch_policy
@@ -255,6 +256,7 @@ def spawn(unit: dict, policy) -> int:   # tests replace this
         env["CPLAT_RUN_PARENT"] = unit["run_id"]       # readiness counts the unit's own runs by the parent chain
     if unit.get("answer"):                             # #1505: the resumed ship records it for `spec test-diff --defer`
         env.update({"CPLAT_SHIP_ANSWER": str(unit["answer"]), "CPLAT_SHIP_ANSWER_FROM": ANSWER_FROM})
+    env = dispatch_isolation.unit_env(wt, env)         # spec 270: its own TMPDIR, no automatic gc
     cmd = task_cmd(unit, unit.get("repo") or wt) if unit["kind"] == "task" else headless_cmd(unit, policy)
     return _detach(cmd, wt, _app_env(Path(wt), unit, env), Path(unit["log"]))
 
@@ -271,6 +273,7 @@ def spawn_land(repo: Path, unit: dict) -> int:   # tests replace this
     env = {**os.environ}
     if unit.get("run_id"):
         env["CPLAT_RUN_PARENT"] = unit["run_id"]
+    env = dispatch_isolation.unit_env(unit.get("worktree") or repo, env)
     env = _app_env(repo, unit, env)
     cmd = [*cplat_cmd(), "dispatch", "land", unit["unit"], "--repo", str(repo)]
     return _detach(cmd, repo, env, Path(unit["log"]))
@@ -519,7 +522,7 @@ def start(repo: Path, slug: str, cand, mode: str, slot: int, policy, *, filler: 
     unit = {"unit": unit_id, "item": cand.item, "key": cand.key, "kind": kind, "mode": mode, "branch": branch, "worktree": str(path),
             "slot": slot, "pid": None, "land_pid": None, "log": str(ds.log_path(slug, unit_id)), "starts": 1, "run_id": run_id,
             "status": "starting", "pr": None, "started_at": ds.stamp(), "ended_at": None, "reason": None, "tokens": None,
-            "spec": cand.spec_id, "tracks": list(cand.tracks), "draft_pr": draft_pr}
+            "spec": cand.spec_id, "tracks": list(cand.tracks), "draft_pr": draft_pr, "title": cand.title}
     if answer:
         unit["answer"] = answer
     if kind in FILLER:
@@ -866,7 +869,7 @@ def _end(repo: Path, slug: str, unit: dict, status: str, *, reason: str | None =
         if run:
             escalation["run"] = run         # the escalated ship run this unit served: the needs list shows that run's item
         runs.finish(unit.get("run_id"), "escalated", escalation=escalation, fields=fields)
-    ds.history_add(slug, {"unit": unit["unit"], "item": unit["item"], "kind": unit["kind"], "outcome": status, "pr": pr, "tokens": tokens,
+    ds.history_add(slug, {"unit": unit["unit"], "item": unit["item"], "kind": unit["kind"], "mode": unit.get("mode"), "outcome": status, "pr": pr, "tokens": tokens,
                           "reason": reason, "started_at": unit.get("started_at"), "ended_at": ended, "run_id": unit.get("run_id")})
     if wt:
         ended_unit = update_unit(wt, lambda u: u.update(status=status, ended_at=ended, reason=reason, cause=cause, tokens=tokens, pr=pr))
@@ -1070,6 +1073,7 @@ def cleanup(repo: Path, slug: str, read_at: str) -> list[str]:
         if res.returncode != 0 and Path(u["worktree"]).exists():
             out.append(f"kept {u['unit']}: its worktree {u['worktree']} has uncommitted changes")
             continue
+        dispatch_isolation.remove_tmp(u["worktree"])
         if u.get("branch"):
             git(["branch", "-D", u["branch"]], cwd=repo, check=False)
     return out

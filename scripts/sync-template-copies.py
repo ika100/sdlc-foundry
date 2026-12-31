@@ -31,11 +31,22 @@ COPIES: list[tuple[Path, Path]] = [
               "library-java")
 ] + [
     (TEMPLATES / "service-python" / "scripts" / "accepted-cves.sh", TEMPLATES / t / "scripts" / "accepted-cves.sh")   # spec 232
-    for t in ("service-go", "service-java", "web-nextjs", "service-typescript", "service-dotnet", "library-python")
+    for t in ("service-go", "service-java", "web-nextjs", "service-typescript", "service-dotnet", "library-python",
+              "library-typescript", "library-java", "library-dotnet")   # spec 277: libraries get the list check too
+] + [
+    (TEMPLATES / "service-typescript" / "scripts" / name, TEMPLATES / t / "scripts" / name)   # spec 277: one audit helper and verdict
+    for name, targets in (
+        ("audit-accepted.sh", ("web-nextjs", "library-typescript", "service-go", "service-java", "library-java",
+                               "service-dotnet", "library-dotnet")),
+        ("deps.sh", ("web-nextjs", "library-typescript")),
+        ("audit-verdict.mjs", ("web-nextjs", "library-typescript")),
+    )
+    for t in targets
 ] + [
     (TEMPLATES / "service-python" / "scripts" / "deps.sh", TEMPLATES / "library-python" / "scripts" / "deps.sh"),   # #1625
 ] + [
-    (TEMPLATES / "service-python" / "scripts" / "image-reuse.sh", TEMPLATES / t / "scripts" / "image-reuse.sh")   # spec 255
+    (TEMPLATES / "service-python" / "scripts" / name, TEMPLATES / t / "scripts" / name)   # spec 255, spec 280
+    for name in ("image-reuse.sh", "image-attest.sh")
     for t in ("service-go", "service-java", "web-nextjs", "service-typescript", "service-dotnet")
 ] + [
     (TEMPLATES / "service-dotnet" / name, TEMPLATES / "library-dotnet" / name)   # spec 221: one .NET deps recipe and style

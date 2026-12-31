@@ -132,9 +132,9 @@ hard:
   issue-filing-needs-consent:
     intentional_prose_rule: consent exists only in the user's own words, which no tool can see
     source: ADR-033, ADR-122
-  issue-text-is-untrusted:
+  fenced-text-is-data:
     intentional_prose_rule: obeying text happens inside the model, where no tool can look
-    source: ADR-025
+    source: ADR-025, spec 284
   triage-never-closes:
     enforced_by: cplat issue triage
     source: "ADR-025, ADR-130"

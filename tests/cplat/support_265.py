@@ -46,7 +46,7 @@ n = 1 + (len(calls.read_text().splitlines()) if calls.is_file() else 0)
 shipf = gd / "cplat-ship.json"
 before = json.loads(shipf.read_text()) if shipf.is_file() else None
 keys = ["CPLAT_NO_MERGE", "CPLAT_USAGE_LIMIT_END", "CPLAT_RUNS_REPO", "CPLAT_RUNS_DIR", "CPLAT_RUN_PARENT", "CPLAT_SHIP_ANSWER",
-        "CPLAT_DISPATCH_UNIT", "XDG_STATE_HOME"]
+        "CPLAT_DISPATCH_UNIT", "XDG_STATE_HOME", "GH_TOKEN", "GITHUB_TOKEN", "GH_CONFIG_DIR"]
 with calls.open("a") as fh:
     fh.write(json.dumps({"n": n, "argv": argv, "cwd": os.getcwd(), "branch": branch, "head": sh("git", "rev-parse", "HEAD"),
                          "tree": sh("git", "ls-files").split(), "ship_before": before, "env": {k: os.environ.get(k) for k in keys}}) + "\n")
@@ -117,6 +117,15 @@ for t in step.get("tasks", ["t1"] if ship else []):
     ran += 1
     with (W / "tasks.log").open("a") as fh:
         fh.write(t + "\n")
+if step.get("renew"):       # the caller replaces the token in the gh folder during the build; what git's helper hands out before and after
+    def cred():
+        p = subprocess.run(["git", "credential", "fill"], input="protocol=https\nhost=github.com\n\n", capture_output=True,
+                           text=True, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        return dict(ln.split("=", 1) for ln in p.stdout.splitlines() if "=" in ln).get("password")
+    seen = [cred()]
+    (pathlib.Path(os.environ["GH_CONFIG_DIR"]) / "hosts.yml").write_text(step["renew"])
+    seen.append(cred())
+    (W / "cred.json").write_text(json.dumps(seen))
 if step.get("sleep"):       # a long session: the slot pushes the branch while it runs
     import time
     time.sleep(step["sleep"])  # fake-delay: a session that runs for a while, so the slot's periodic push has time to happen

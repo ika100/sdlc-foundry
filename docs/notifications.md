@@ -5,7 +5,7 @@ This page is for people who run a [system](GLOSSARY.md#system) and want to choos
 ## Who notifies
 
 - The system's notifier, `cplat notify`, sends the events about decisions and runs.
-- The dispatcher sends `budget`, `stuck` and `hold` itself.
+- The dispatcher sends `budget`, `stuck` and `hold` itself, and the watchdog notices `idle`, `slow` and `reminder`, in [system repos](GLOSSARY.md#system-repo) too ([dispatcher watchdog](dispatch.md#watchdog)).
 
 To see what waits for you right now, run `cplat next` or `cplat needs`. Notifications tell you when something new waits.
 
@@ -28,6 +28,9 @@ To see what waits for you right now, run `cplat next` or `cplat needs`. Notifica
 | `budget` | a run used up its budget (sent by the dispatcher) |
 | `stuck` | a run made no progress (sent by the dispatcher) |
 | `hold` | a run is on hold (sent by the dispatcher) |
+| `idle` | slots stay free while work waits (sent by the dispatcher) |
+| `slow` | a unit runs much longer than similar units (sent by the dispatcher) |
+| `reminder` | an escalation or stuck need is still unanswered (sent by the dispatcher) |
 
 ## Channels
 
@@ -50,11 +53,11 @@ quiet_hours: "22:00-07:00"
 
 ## Quiet hours and the digest
 
-Quiet hours hold instant sends, except an alert on prod. Held events go into the next digest. The digest goes out at the time and on the days you set. When someone resolves an event anywhere, the notification issue is closed and the next digest marks it done.
+Quiet hours hold instant sends, except an alert on prod. Held events go into the next digest, except `idle`, `slow` and `reminder`: these are delayed until the window ends, not put in the digest. The digest goes out at the time and on the days you set. When someone resolves an event anywhere, the notification issue is closed and the next digest marks it done.
 
 ## Platform repo escalations
 
-Escalations of runs in the platform repo (`shape: platform`) go to the desktop, never to GitHub, unless you set `events.escalation.github` yourself. The issues a platform run files by itself are unaffected. Other [shapes](GLOSSARY.md#shape) are unchanged.
+Escalations of runs in the platform repo (`shape: platform`) go to the desktop, never to GitHub, unless you set `events.escalation.github` yourself. The first escalation notice stays on the desktop, but its reminders go to GitHub as well. The issues a platform run files by itself are unaffected. Other [shapes](GLOSSARY.md#shape) are unchanged.
 
 ## Where secrets go
 

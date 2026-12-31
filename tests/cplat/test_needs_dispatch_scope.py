@@ -93,3 +93,13 @@ def test_a_unit_naming_an_escalated_ship_run_is_left_to_that_run(repo, capsys):
     unit_run(7, run=ship)
     [e] = kind(doc_of(d, capsys), "escalation")
     assert e["object"]["run_id"] == ship
+
+
+def test_an_escalated_item_that_is_skipped_is_not_a_need_until_resumed_1852(repo, capsys):
+    d, _ = repo
+    unit_run(7)
+    unit_run(8)
+    dispatch_state.skip(SLUG, "issue-7", "decided: later")
+    assert [e["object"]["issue"] for e in kind(doc_of(d, capsys), "escalation")] == [8]      # 7 is held, 8 is unchanged
+    dispatch_state.update(SLUG, lambda st: st["steering"]["skipped"].pop("issue-7"))
+    assert sorted(e["object"]["issue"] for e in kind(doc_of(d, capsys), "escalation")) == [7, 8]

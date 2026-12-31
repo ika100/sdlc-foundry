@@ -62,8 +62,23 @@
 - **The public page (AC-265.11):** `json_outputs.OUTPUTS` stays the six; a new `DOCUMENTS` tuple names the two documents and
   `PUBLIC = OUTPUTS + DOCUMENTS`. `parse_page(text, names=OUTPUTS)` keeps its default, so spec 263's check of "exactly the six"
   still holds; the contract test, `compare` and the house rule use `PUBLIC`.
-- **Credentials on the slot are environment variables only** (spec 262's definition): `unattended.env_missing()` ignores stored
-  logins. The claim command checks credentials as `start` does (`unattended.start_missing()`): it may make agent calls.
+- **Credentials on the slot (A3, A26 to A29; amended 2026-12-28, #1777).** Claude: `CLAUDE_CODE_OAUTH_TOKEN` or
+  `ANTHROPIC_API_KEY` only; a stored Claude login never counts (A29). GitHub, in `gh`'s own order: `GH_TOKEN`, then
+  `GITHUB_TOKEN`, then a `gh` login in the folder `GH_CONFIG_DIR` names. The default folder (`$XDG_CONFIG_HOME/gh`,
+  `~/.config/gh`) never counts, so the slot check never falls back the way `stored_gh_login` does for `start` (A26).
+  - **A login counts when the folder holds its token:** `<GH_CONFIG_DIR>/hosts.yml` has, for the host, a non-empty string
+    `oauth_token` (at host level, or under `users.<user>` for the host's active `user`). Only a token in the folder can be
+    replaced in the folder (AC-265.14). A login whose token is in the system keyring does not count, and the refusal says how to
+    keep the token in the folder (`gh auth login --insecure-storage`). The host is `GH_HOST` or `github.com`, the same as
+    `clone_url`.
+  - **The build reads no token itself (A28).** git's credential helper in the clone is already `gh auth git-credential`, and
+    the sessions inherit `GH_CONFIG_DIR`. So every `git` and `gh` call reads the folder again, and a token the caller replaces is
+    used from the next push or `gh` call on, with no restart. The build sets no GitHub variable. It makes `GH_CONFIG_DIR`
+    absolute in its own environment before the clone, because the sessions run with the clone as their working directory.
+  - **With both given, the variable wins (A27),** as in `gh`. The build prints one `note:` line on stderr (AC-265.15), and only
+    when the folder holds a login that counts: a folder without one gives no line.
+  - **Nothing changes on the dispatcher's machine.** The claim command keeps `unattended.start_missing()`, as `start` does,
+    because it may make agent calls there.
 
 ## Modules
 
@@ -74,7 +89,7 @@
 | `scripts/cplat/dispatch_admission.py` | run the admission step, parse its answer | new |
 | `scripts/cplat/dispatch_claim.py` | the claim command: the starter, the frozen issue, the task, the claim document | new |
 | `scripts/cplat/dispatch_checkpoint.py` | write, restore and read `.platform/dispatch-checkpoint.json` | new |
-| `scripts/cplat/dispatch_build_claim.py` | the build command on the slot | new |
+| `scripts/cplat/dispatch_build_claim.py` | the build command on the slot; (#1777) the `note:` line, absolute `GH_CONFIG_DIR` | new, changed |
 | `scripts/cplat/dispatch_remote.py` | ends of remote units on the dispatcher: expiry, the outcome's actions, landing, needs | new |
 | `scripts/cplat/dispatch_report_claim.py` | the report command: validate, book, readings, run records, act | new |
 | `scripts/cplat/dispatch.py` | verbs `claim`, `build-claim`, `report-claim`, hidden `land-claim`; `plan`/`status` expire leases first | changed |
@@ -87,10 +102,10 @@
 | `scripts/cplat/dispatch_answer.py` | the remote stop | changed |
 | `scripts/cplat/run_slot.py` | the pool is `total - live claims` | changed |
 | `scripts/cplat/usagelimit.py`, `scripts/cplat/headless.py` | end mode; `usage-limit` stop reason | changed |
-| `scripts/cplat/unattended.py` | `env_missing()` | changed |
+| `scripts/cplat/unattended.py` | `env_missing(host)`; (#1777) `gh_config_login(host)`, `github_variable()`, `github_notice(host)` | changed |
 | `scripts/cplat/runs.py` | `import_records(records)` | changed |
 | `scripts/cplat/json_outputs.py` | `DOCUMENTS`, `PUBLIC`, `parse_page(names=)` | changed |
-| `docs/JSON-OUTPUTS.md`, `docs/dispatch.md` | the two documents, the new fields, the remote slot guide | changed |
+| `docs/JSON-OUTPUTS.md`, `docs/dispatch.md`, `docs/dispatch-remote.md` | the two documents, the new fields, the remote slot guide; (#1777) the slot's GitHub login | changed |
 
 ## Contract
 
@@ -203,14 +218,29 @@ def run(cmd, stdin_text, cwd, timeout) -> tuple[int, str]             # seam: te
 Runs anywhere; needs no checkout and no dispatcher state. In this order, each failure printing `ERROR: <problem>` and exiting 1
 with no outcome written and nothing pushed:
 
-1. Credentials: `unattended.env_missing()` → `missing credential: <VAR> (<why>)` for `CLAUDE_CODE_OAUTH_TOKEN` (neither it nor
-   `ANTHROPIC_API_KEY` set) and `GH_TOKEN` (neither it nor `GITHUB_TOKEN` set).
+1. Credentials: `unattended.env_missing(host)`, `host` = `GH_HOST` or `github.com`. One line per missing credential, Claude first:
+   - `missing credential: CLAUDE_CODE_OAUTH_TOKEN (no Claude credential in the environment and no stored login)` when neither it
+     nor `ANTHROPIC_API_KEY` is set, whatever stored login exists (AC-265.16, wording unchanged from AC-265.3).
+   - `missing credential: GH_TOKEN (<why>)` when neither `GH_TOKEN` nor `GITHUB_TOKEN` is set and
+     `unattended.gh_config_login(host)` is false (AC-265.16). `<why>` is exactly one of:
+     - `GH_CONFIG_DIR` unset: `neither GH_TOKEN nor GITHUB_TOKEN is set and GH_CONFIG_DIR is not set; give one: export GH_TOKEN, or set GH_CONFIG_DIR to a folder with a gh login for <host> (a login in the default gh folder does not count)`
+     - `GH_CONFIG_DIR` set: `neither GH_TOKEN nor GITHUB_TOKEN is set and GH_CONFIG_DIR (<path as given>) has no gh login with a token for <host>; give one: export GH_TOKEN, or a gh login in that folder that keeps its token there (gh auth login --insecure-storage)`
+
+   When nothing is missing:
+   - `unattended.github_notice(host)` is not None (a variable is set and `gh_config_login(host)` is true): print it once on
+     stderr (AC-265.15), exactly:
+     `note: <VAR> is set, so the gh login in GH_CONFIG_DIR is not used and the token cannot be renewed during the build`.
+     `<VAR>` is `unattended.github_variable()`: `GH_TOKEN` when it is set, else `GITHUB_TOKEN`.
+   - `GH_CONFIG_DIR` set: `os.environ["GH_CONFIG_DIR"] = str(Path(value).expanduser().resolve())`, so the clone, the push thread
+     and the sessions all read the same folder.
 2. The file: not JSON → `<file>: malformed claim: not JSON`; `schema` ≠ 1 → `<file>: claim schema <n> is not supported
    (expected 1)`; `claim_docs.validate_claim` problems → `<file>: malformed claim: <field>: <why>` (first problem).
 3. A fix claim: `issue.sha256` ≠ `claim_docs.issue_sha256(title, body)` → `<file>: the text of issue #<N> does not match its sha256`.
 4. Workdir (`--workdir`, default `${XDG_STATE_HOME:-~/.local/state}/sdlc-foundry/slot/<claim_id>`) must not exist or be empty.
    Clone `clone_url(repo)` (seam; `https://<GH_HOST or github.com>/<repo>.git`) with
    `git -c credential.helper= -c "credential.helper=!gh auth git-credential" clone -q`, the helper also set in the clone's config.
+   `gh auth git-credential` reads `GH_TOKEN`/`GITHUB_TOKEN`, else `GH_CONFIG_DIR`, at every call (AC-265.14); no other helper
+   (no cache, no store) is in front of it.
 5. `resume` true: `git fetch origin <branch>`; `resume_commit` not `origin/<branch>` nor an ancestor of it →
    `resume commit <sha> is not on origin/<branch>`; else `git checkout -q -B <branch> <resume_commit>`. `resume` false:
    `git checkout -q -b <branch> origin/<base>`.
@@ -224,7 +254,9 @@ Then (an error from here on writes the outcome `unfinished` with `escalation` `{
    `CPLAT_RUNS_REPO`, `CPLAT_SHIP_ANSWER*`, plus `CPLAT_RUNS_DIR=<workdir>/runs`, `CPLAT_RUN_PARENT=<run_id>`,
    `CPLAT_DISPATCH_UNIT=<unit>`, `CPLAT_DISPATCH_RESULT=<clone git dir>/cplat-dispatch-result.json`, `CPLAT_NO_MERGE=1`,
    `CPLAT_USAGE_LIMIT_END=1`, and `CPLAT_SHIP_ANSWER=<answer>`, `CPLAT_SHIP_ANSWER_FROM="person (cplat dispatch answer)"`
-   when `answer` is set. A thread pushes `refs/heads/<branch>` to `origin` whenever it moved, every `PUSH_EVERY = 30` s.
+   when `answer` is set. `GH_TOKEN`, `GITHUB_TOKEN` and the absolute `GH_CONFIG_DIR` pass through as the caller set them; the
+   build adds or removes no GitHub variable. A thread pushes `refs/heads/<branch>` to `origin` whenever it moved, every
+   `PUSH_EVERY = 30` s.
 8. The outcome (first match):
    - result `stop_reason == "usage-limit"` → `usage-limit`, `reset_at` from the result text (`usage limit: resets at <ISO>|unknown`).
    - ship state with a non-empty `gitops` → `escalated` (the decision above).
@@ -277,6 +309,40 @@ def outcome_doc(claim: dict, **fields) -> dict
 def validate_outcome(doc: object) -> list[str]
 def schema_of(doc: object) -> int | None
 ```
+
+### The slot's GitHub login (`GH_CONFIG_DIR`, AC-265.14 to AC-265.16)
+
+The folder is `gh`'s own configuration folder; the caller writes it and replaces the token in it whenever it likes (A28). A login
+counts when `hosts.yml` in it parses as YAML and holds, for the host, a non-empty string token:
+
+```yaml
+github.com:                 # the host: GH_HOST or github.com
+    user: some-bot
+    oauth_token: <token>    # host level (gh's file storage), or
+    users:
+        some-bot:
+            oauth_token: <token>   # the active user's entry, used when the host level has none
+    git_protocol: https
+```
+
+A missing or unreadable file, YAML that does not parse, no entry for the host, or no token string all mean "no login". The token's
+validity is not probed (no network call): a token GitHub rejects fails the clone, which is step 4's `clone of <repo> failed`.
+
+```python
+# unattended.py
+def gh_config_login(host: str = "github.com") -> bool
+    # True when $GH_CONFIG_DIR is set and its hosts.yml holds a token for host as above. Never reads the default folder
+    # ($XDG_CONFIG_HOME/gh, ~/.config/gh), never raises, never returns or prints the token.
+def github_variable() -> str | None                 # "GH_TOKEN" when set (non-empty), else "GITHUB_TOKEN" when set, else None
+def env_missing(host: str = "github.com") -> list[tuple[str, str]]
+    # [(name, why)] as in build-claim step 1; GitHub is satisfied by github_variable() or gh_config_login(host);
+    # a stored Claude login and a default-folder gh login are ignored
+def github_notice(host: str = "github.com") -> str | None
+    # the AC-265.15 line (without "note: ") when github_variable() and gh_config_login(host), else None:
+    # "<VAR> is set, so the gh login in GH_CONFIG_DIR is not used and the token cannot be renewed during the build"
+```
+
+`start_missing()` and `stored_gh_login()` (the dispatcher's machine) do not change.
 
 ### `cplat dispatch report-claim <outcome file> [--repo DIR]`
 
@@ -374,8 +440,7 @@ def stuck_need(slug, unit, cause="environment", reason: str | None = None) -> di
 # usagelimit.py
 END_ENV = "CPLAT_USAGE_LIMIT_END"; END_PREFIX = "usage limit: resets at "    # + ISO with offset, or "unknown"
 # headless.stop_of: result.startswith("usage limit:") -> ("usage-limit", "abandoned")
-# unattended.py
-def env_missing() -> list[tuple[str, str]]       # as start_missing, stored logins ignored
+# unattended.py: env_missing, gh_config_login, github_variable, github_notice: see "The slot's GitHub login"
 # runs.py
 def import_records(records: list[dict]) -> str | None   # each dict with run_id and kind: scrubbed, buffered by key, then flush; never raises
 # json_outputs.py

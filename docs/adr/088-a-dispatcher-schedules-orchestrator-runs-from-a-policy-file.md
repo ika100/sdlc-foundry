@@ -36,5 +36,6 @@ when no valid plan answers it). It never designs, triages or reviews; it starts 
 - Every unit is an ordinary orchestrator run: the run store, budgets, escalations and the console see it as before.
 - One ship unit at a time and one machine: a central spec-number reservation and a ship slot per worktree are a
   follow-up spec; a merge lock across machines is out of scope.
+- Amended by [ADR-183](183-ship-units-run-in-parallel-slots.md) (spec 270): up to ship_slots ship units run at once.
 - `cplat needs` gains a repo scope, so a repo outside any system (the platform repo) has an inbox too.
 - New labels are part of the platform's vocabulary: `triaged` (set by triage), `needs-decision`, `stale-premise`.

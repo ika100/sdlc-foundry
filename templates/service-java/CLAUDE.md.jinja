@@ -30,7 +30,7 @@ Canonical `devbox run` scripts (configured in `devbox.json`):
 | `lint-fix` | `mvn spotless:apply` |
 | `typecheck` | `mvn -DskipTests compile test-compile` |
 | `quality` | `lint` then `typecheck` — the gate CI runs |
-| `audit` | With `NVD_API_KEY` set: OWASP Dependency-Check (fails at CVSS ≥ 7). Without it: `trivy fs` for HIGH/CRITICAL on the git-tracked `pom.xml` files only (accepted risks go in `.trivyignore`, each with a reason) |
+| `audit` | With `NVD_API_KEY` set: OWASP Dependency-Check (fails at CVSS ≥ 7). Without it: `trivy fs` for HIGH/CRITICAL on the git-tracked `pom.xml` files only (ids accepted in `.trivyignore.yaml`, with a reason and an expiry at most 30 days ahead, pass and are printed; the plain `.trivyignore` is deprecated) |
 | `secrets-scan` | detect-secrets against `.secrets.baseline.json` |
 | `security` | `audit` + `secrets-scan` |
 | `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags, stage it (`git add`) and print the new or moved entries to audit (never run `detect-secrets scan` by hand) |
@@ -102,6 +102,8 @@ CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` 
 ## Docker image pipeline
 
 CI's `docker` job builds a multi-stage image (Maven builder → `gcr.io/distroless/java{{ java_version }}-debian13:nonroot`, no shell) and pushes on `main` (`latest`, `sha-<short>`) and on `v*.*.*` tags (semver tags). Registry: `{{ docker_registry }}/{{ project_name }}`.
+
+Main attests the published manifest's provenance and one SBOM per architecture where GitHub allows it, and the platform's SECURITY.md shows how to verify it.
 
 A private Maven package from GitHub Packages (a `library-java` component) needs the library's `<repository>` (id `github`) in `pom.xml` and the repository secret `PACKAGES_READ_TOKEN`, a classic token with `read:packages`: `.mvn/settings.xml` (loaded through `.mvn/maven.config`, one argument per line) reads it from the environment, CI sets it in every Maven job and passes it to the image build as a BuildKit secret (never in a layer or build argument). GitHub's Maven registry has no per-package "Manage Actions access": this repo's `GITHUB_TOKEN` can never read another repo's Maven package. Locally `export PACKAGES_READ_TOKEN=$(gh auth token)` before `devbox run image-build`; without it the build resolves public dependencies only. The image build caches the Maven repository in a BuildKit cache mount. <!-- pragma: allowlist secret -->
 

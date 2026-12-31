@@ -1,7 +1,7 @@
 ---
 spec_id: 265-remote-slots-claim-and-report-dispatcher
 title: Remote slots claim and report dispatcher units
-status: approved
+status: done
 priority: P1
 shape: platform
 tracks: [1777]
@@ -141,3 +141,5 @@ A renewable GitHub login (#1777).
 - 2026-12-28 draft: amend: a remote slot may use a renewable gh login (#1777)
 - 2026-12-28 amended: a remote slot may use a gh login in GH_CONFIG_DIR, which its caller can renew during the build (new AC-265.14 to AC-265.16, A26 to A29; #1777), by the person's decision
 - 2026-12-28 approved; the old plan is plan.v1.md
+- 2026-12-29 building
+- 2026-12-30 done

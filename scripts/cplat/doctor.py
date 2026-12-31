@@ -193,8 +193,10 @@ def check_repo_plugins(repo: Path) -> list[dict]:
     gone = plugincheck.missing(repo, keys) if keys else None
     if not gone:
         return []
+    note = plugincheck.elsewhere_note(repo, gone)
     return [check(WARN, "plugins for this repo", f"enabled in {plugincheck.SETTINGS} or needed by the shape's agents, but not "
-                  f"installed for {repo}: {', '.join(gone)} (their commands arrive as plain text, their agents are not found)",
+                  f"installed for {repo}: {', '.join(gone)} (their commands arrive as plain text, their agents are not found)"
+                  + (f"; {note}" if note else ""),
                   plugincheck.install_hint(gone, repo))]
 
 

@@ -106,7 +106,7 @@ def test_other_languages_need_no_marker_ac_225_1(tmp_path):  # AC-225.1
 def test_every_marker_kind_is_accepted_ac_225_1(tmp_path):  # AC-225.1
     text = page_of(
         fence("bash", "echo hi", "fast"), fence("text", "hi", "output"),
-        fence("bash", "cplat system status", "e2e"),
+        fence("bash", "cplat system status", "e2e"), fence("text", "ok", "output"),
         fence("bash", "echo <name>", "illustration"), fence("yaml", "a: 1", "illustration"),
         fence("bash", "gh repo create", "manual: needs a GitHub account"))
     rc, out = strict(mini_root(tmp_path), text)

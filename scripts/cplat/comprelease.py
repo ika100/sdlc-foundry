@@ -24,6 +24,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import verdict
+import untrusted
 import core
 from core import PlatformError, run
 
@@ -107,6 +108,13 @@ def next_dev(version: str, shape: str, repo: Path) -> dict | None:
     return None
 
 
+def _authored(repo: Path, rng: str) -> list[tuple[str, str]]:
+    """`(author e-mail, subject)` of the non-merge commits in `rng`, oldest first."""
+    out = _git(repo, "log", "--no-merges", "--reverse", "--format=%ae%x1f%s", rng)
+    rows = [ln.split("\x1f", 1) for ln in out.splitlines() if "\x1f" in ln]
+    return [(e, t) for e, t in rows if t]
+
+
 def target(repo: Path) -> dict:
     """The release decision: {"ok": True, "verdict": "ready", ...}, {"ok": False, "verdict": "refused", "reason", "staging",
     "candidate", "next"}, or {"ok": False, "verdict": "unknown", "what", "reason", "recheck"} when a source cannot be read
@@ -157,32 +165,59 @@ def target(repo: Path) -> dict:
         return refuse(f"{commit} is already released as {tagged}", commit if source == "staging" else None)
     previous = _git(repo, "describe", "--tags", "--abbrev=0", "--match", RELEASE_TAG, commit, check=False) or None
     rng = f"{previous}..{commit}" if previous else commit
-    subjects = [s for s in _git(repo, "log", "--no-merges", "--reverse", "--format=%s", rng).splitlines() if s]
-    new = [s for s in subjects if not FOLLOW_UP.match(s)]
+    new_rows = [r for r in _authored(repo, rng) if not FOLLOW_UP.match(r[1])]
+    new = [r[1] for r in new_rows]
     if not new:
         return refuse(f"nothing new since {previous or 'the start'} but release follow-up commits",
                       commit if source == "staging" else None)
     import releases
     version = "v" + releases.next_version(previous, new).lstrip("v") if previous else "v0.1.0"   # the templates declare 0.1.0
-    after = [s for s in _git(repo, "log", "--no-merges", "--reverse", "--format=%s", f"{commit}..origin/main").splitlines() if s]
+    after_rows = _authored(repo, f"{commit}..origin/main")
+    after = [r[1] for r in after_rows]
     return {"ok": True, "verdict": "ready", "commit": commit, "source": source, "why": why, "version": version,
             "previous": previous, "subjects": new, "main": head, "after": after, "staging": pin, "shape": shape,
+            "subject_authors": [r[0] for r in new_rows], "after_authors": [r[0] for r in after_rows],
             "version_file": next_dev(version, shape, repo)}
 
 
-def lines(d: dict) -> list[str]:
+def present(d: dict, repo: Path | None = None) -> dict:
+    """`d` with `subjects` and `after` cut to the session's own commits; the others' subjects go into `outside_commits`, one
+    fence of kind `commit messages` (None when there are none). A decision without commits is returned as it is."""
+    if "subject_authors" not in d:
+        return d
+    me = untrusted.session_email(repo or Path.cwd())
+
+    def split(texts: list[str], authors: list[str], prefix: str) -> tuple[list[str], list[str]]:
+        own: list[str] = []
+        outside: list[str] = []
+        for text, email in zip(texts, authors, strict=True):
+            if me and email.casefold() == me.casefold():
+                own.append(text)
+            else:
+                outside.append(prefix + text)
+        return own, outside
+
+    own_s, out_s = split(d["subjects"], d["subject_authors"], "")
+    own_a, out_a = split(d["after"], d["after_authors"], "after the tag: ")
+    outside = [*out_s, *out_a]
+    return {**d, "subjects": own_s, "after": own_a,
+            "outside_commits": untrusted.fence("\n".join(outside), kind="commit messages") if outside else None}
+
+
+def lines(d: dict, repo: Path | None = None) -> list[str]:
     if d.get("verdict") == "unknown":
         return verdict.Unknown(d["what"], d["reason"], d["recheck"]).lines()
     if not d["ok"]:
         return [f"REFUSED: {d['reason']}", f"Staging commit: {d['staging'] or 'none'}",
                 f"Candidate commit: {d['candidate'] or 'none'} (main's head)", f"Next: {d['next']}"]
     n = len(d["subjects"])
+    k = len(d["after"])
+    d = present(d, repo)
     out = [f"Release: {d['version']} (previous {d['previous'] or 'none: the first release'}, {n} commit{'s' if n != 1 else ''})"]
     if d["source"] == "staging":
         out.append(f"Tag: {d['commit']} — {d['why'].replace('its image', 'its image ' + d['version'].lstrip('v'), 1)}")
     else:
         out.append(f"Tag: {d['commit']} — main's head: {d['why']}; tagged after main's ci run on it passed")
-    k = len(d["after"])
     if k:
         out.append(f"Main: {d['main']} — {k} commit{'s' if k != 1 else ''} after the tagged commit {'are' if k != 1 else 'is'} "
                    "not in this release")
@@ -199,6 +234,8 @@ def lines(d: dict) -> list[str]:
     else:
         out.append(f"Version file: none (the version comes from the tag at build time); the release version is the tag, "
                    f"the image's {rel} tag and the CHANGELOG")
+    if d.get("outside_commits"):
+        out += ["Commits by other authors:", *d["outside_commits"].splitlines()]
     return out
 
 
@@ -750,9 +787,9 @@ def main(argv: list[str]) -> int:
     repo = Path(ns.repo).resolve()
     d = target(repo)
     if ns.json:
-        print(json.dumps({**d, "route": shape_route(repo), "lines": lines(d)}, indent=2))
+        print(json.dumps({**present(d, repo), "route": shape_route(repo), "lines": lines(d, repo)}, indent=2))
     else:
-        print("\n".join(lines(d)))
+        print("\n".join(lines(d, repo)))
     return verdict.UNKNOWN_EXIT if d.get("verdict") == "unknown" else (0 if d["ok"] else 1)
 
 

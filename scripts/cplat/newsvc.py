@@ -14,6 +14,7 @@ import yaml
 
 import compose
 import core
+import ghaccess
 import model
 import systemrepo
 from core import PLATFORM_ROOT, PlatformError, Report, run
@@ -205,13 +206,14 @@ def plugin_status(req: dict) -> tuple[list[str], list[str] | None]:
     return keys, plugincheck.missing(req["target"], keys)
 
 
-def plugins_line(keys: list[str], gone: list[str] | None) -> str:
+def plugins_line(keys: list[str], gone: list[str] | None, target: Path | None = None) -> str:
     import plugincheck
     names = ", ".join(k.split("@")[0] + (" (NOT INSTALLED)" if gone and k in gone else "") for k in keys)
     if gone is None:
         return f"plugins this shape needs: {names} (no install record found: not checked)"
     if gone:
-        return f"plugins this shape needs: {names}; install the missing ones: {plugincheck.install_hint(gone)}"
+        note = plugincheck.elsewhere_note(target, gone) if target else ""
+        return f"plugins this shape needs: {names}{'; ' + note if note else ''}; install the missing ones: {plugincheck.install_hint(gone)}"
     return f"plugins this shape needs: {names} (all installed)"
 
 
@@ -227,7 +229,7 @@ def plan(req: dict) -> Report:
     keys, gone = plugin_status(req)
     if req["check_system"]:
         r.will_do.append(f"check system repo {req['app']} (one system, you can open a PR)")
-    req["_plugins_line"] = ("WARNING: " if gone else "check ") + plugins_line(keys, gone)
+    req["_plugins_line"] = ("WARNING: " if gone else "check ") + plugins_line(keys, gone, req["target"])
     r.will_do.append(req["_plugins_line"])
     req["_missing_plugins"] = gone or []
     r.will_do.append(f"render templates/{req['template']} into {req['target']} (answers: " +
@@ -408,12 +410,13 @@ def create_remote(slug: str, visibility: str, description: str, target: Path) ->
     if _has_origin(target) and not _repo_exists(slug):
         run(["git", "remote", "remove", "origin"], cwd=target)   # left by a create that never reached GitHub
     create = ["gh", "repo", "create", slug, f"--{visibility}", "--description", description, "--source=.", "--remote=origin"]
-    with timed("gh repo create"):
-        _create(create, slug, visibility, target)
-    if not _has_origin(target):
-        run(["git", "remote", "add", "origin", _clone_url(slug)], cwd=target)
-    with timed("git push"):
-        push_main(target)
+    with ghaccess.full_login_scope(f"create repo {slug}"):
+        with timed("gh repo create"):
+            _create(create, slug, visibility, target)
+        if not _has_origin(target):
+            run(["git", "remote", "add", "origin", _clone_url(slug)], cwd=target)
+        with timed("git push"):
+            push_main(target)
 
 
 def _create(create: list[str], slug: str, visibility: str, target: Path) -> None:
@@ -544,13 +547,15 @@ def _publish(req: dict, target: Path, r: Report) -> None:
         r.did.append(f"created {req['visibility']} GitHub repo {url} and pushed")
         say(f"pushed main to {url}")
         if tname := topic_of(req):
-            topic = gh_step(["gh", "repo", "edit", slug, "--add-topic", tname], f"adding the topic {tname}")
+            with ghaccess.full_login_scope(f"create repo {slug}"):
+                topic = gh_step(["gh", "repo", "edit", slug, "--add-topic", tname], f"adding the topic {tname}")
             if topic.returncode != 0:
                 raise PlatformError(f"`gh repo edit {slug} --add-topic {tname}` failed: {_why(topic)}",
                                     hint=f"the repo is created and pushed; add the topic by hand: gh repo edit {slug} --add-topic {tname}")
             r.did.append(f"added topic {tname}")
         protect = protection_cmd(slug, req["entry"].get("ci_checks") or [])
-        res = gh_step(protect, "protecting main")
+        with ghaccess.full_login_scope(f"set branch protection of {slug}"):
+            res = gh_step(protect, "protecting main")
         if res.returncode == 0:
             r.did.append("protected main: " + ", ".join(req["entry"].get("ci_checks") or []) + " must pass before merging")
         else:
