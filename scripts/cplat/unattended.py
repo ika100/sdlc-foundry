@@ -1,6 +1,7 @@
 """`cplat platform doctor --unattended` (spec 262): the five rows a dispatcher on a machine nobody sits at needs.
 
 No row ever contains a credential's value; GitHub requests go through the `ghapp.api` seam.
+A slot's GitHub login may also be a gh login in the folder GH_CONFIG_DIR names (`gh_config_login`, #1777).
 """
 from __future__ import annotations
 
@@ -197,11 +198,57 @@ def start_missing() -> list[tuple[str, str]]:
     return missing
 
 
-def env_missing() -> list[tuple[str, str]]:
-    """Like `start_missing`, but only the environment counts: a slot on another machine never uses a stored login (spec 265)."""
+def _token_in(entry: object) -> bool:
+    return isinstance(entry, dict) and isinstance(entry.get("oauth_token"), str) and bool(entry["oauth_token"])
+
+
+def gh_config_login(host: str = "github.com") -> bool:
+    """True when $GH_CONFIG_DIR holds a gh login with a token for `host` (spec 265, #1777); the default gh folder never counts."""
+    cfg = os.environ.get("GH_CONFIG_DIR")
+    if not cfg:
+        return False
+    try:
+        data = yaml.safe_load((Path(cfg).expanduser() / "hosts.yml").read_text())
+        entry = data.get(host) if isinstance(data, dict) else None
+        if not isinstance(entry, dict):
+            return False
+        if _token_in(entry):
+            return True
+        users = entry.get("users")
+        user = entry.get("user")
+        return isinstance(users, dict) and isinstance(user, str) and _token_in(users.get(user))
+    except (OSError, yaml.YAMLError, UnicodeDecodeError, ValueError, TypeError):
+        return False
+
+
+def github_variable() -> str | None:
+    for name in GITHUB_VARS:
+        if _set(name):
+            return name
+    return None
+
+
+def env_missing(host: str = "github.com") -> list[tuple[str, str]]:
+    """Like `start_missing`, but only the environment counts: a slot on another machine never uses a stored login (spec 265).
+
+    GitHub is satisfied by GH_TOKEN/GITHUB_TOKEN or by a gh login in the folder GH_CONFIG_DIR names (never the default folder)."""
     missing = []
     if not any(_set(v) for v in CLAUDE_VARS):
         missing.append(("CLAUDE_CODE_OAUTH_TOKEN", "no Claude credential in the environment and no stored login"))
-    if not any(_set(v) for v in GITHUB_VARS):
-        missing.append(("GH_TOKEN", "no GitHub credential in the environment and no gh login"))
+    if github_variable() is None and not gh_config_login(host):
+        cfg = os.environ.get("GH_CONFIG_DIR")
+        if not cfg:
+            why = (f"neither GH_TOKEN nor GITHUB_TOKEN is set and GH_CONFIG_DIR is not set; give one: export GH_TOKEN, "
+                   f"or set GH_CONFIG_DIR to a folder with a gh login for {host} (a login in the default gh folder does not count)")
+        else:
+            why = (f"neither GH_TOKEN nor GITHUB_TOKEN is set and GH_CONFIG_DIR ({cfg}) has no gh login with a token for {host}; "
+                   f"give one: export GH_TOKEN, or a gh login in that folder that keeps its token there (gh auth login --insecure-storage)")
+        missing.append(("GH_TOKEN", why))
     return missing
+
+
+def github_notice(host: str = "github.com") -> str | None:
+    var = github_variable()
+    if var and gh_config_login(host):
+        return f"{var} is set, so the gh login in GH_CONFIG_DIR is not used and the token cannot be renewed during the build"
+    return None

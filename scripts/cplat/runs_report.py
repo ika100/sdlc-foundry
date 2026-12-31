@@ -344,6 +344,58 @@ def aggregate_classified_spend(filled: list[dict]) -> float | None:
     return round(classified / total, 3) if total else 0.0
 
 
+BUILD_PATHS = ("one-session", "role-agents")
+
+
+def _minutes(r: dict) -> float:
+    total = 0.0
+    for p in _list(r.get("phases")):
+        a, b = (_ts(p.get("started_at")), _ts(p.get("ended_at"))) if isinstance(p, dict) else (None, None)
+        if a is not None and b is not None:
+            total += (b - a).total_seconds()
+    return total / 60
+
+
+def _fix_rounds(r: dict, path: str) -> int:
+    if path == "one-session":
+        one = r.get("one_session")
+        n = one.get("rounds") if isinstance(one, dict) else 0
+        return n if isinstance(n, int) else 0
+    return sum(1 for a in _list(r.get("agents")) if isinstance(a, dict)
+               for e in _list(a.get("events")) if isinstance(e, dict) and e.get("kind") == "fix-round")
+
+
+def _is_stop(r: dict) -> bool:
+    one = r.get("one_session")
+    return r.get("outcome") == "escalated" or (isinstance(one, dict) and one.get("outcome") == "stopped")
+
+
+def aggregate_build_paths(kept: list[dict]) -> dict:
+    """Runs, cost, minutes, fix rounds and stops of the build and ship records, per build path (AC-292.12)."""
+    groups: dict[str, list[dict]] = {p: [] for p in BUILD_PATHS}
+    for r in kept:
+        if r.get("kind") in ("build", "ship"):
+            groups[r.get("build_path") if r.get("build_path") == "one-session" else "role-agents"].append(r)
+    out = {}
+    for path, rs in groups.items():
+        costs = [c for c in (_known_cost(r) for r in rs) if c is not None]
+        mins = [_minutes(r) for r in rs]
+        out[path] = {"runs": len(rs), "cost_usd": _r(sum(costs)),
+                     "cost_median_usd": _r(statistics.median(costs)) if costs else None,
+                     "minutes_median": _r(statistics.median(mins)) if mins else None,
+                     "fix_rounds_avg": _avg(sum(_fix_rounds(r, path) for r in rs), len(rs)),
+                     "stops": sum(1 for r in rs if _is_stop(r))}
+    return out
+
+
+def _build_path_lines(paths: dict) -> list[str]:
+    def f(x):
+        return "none" if x is None else f"{x:g}"
+    return ["Build paths:"] + [
+        f"  {p}: runs {d['runs']}, cost USD {f(d['cost_usd'])} (median {f(d['cost_median_usd'])}), minutes median "
+        f"{f(d['minutes_median'])}, fix rounds {f(d['fix_rounds_avg'])} per run, stops {d['stops']}" for p, d in paths.items()]
+
+
 def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buffered: int, since_days: int,
               repo: str | None, store: str, now: datetime.datetime) -> dict:
     selected = select(records, since_days=since_days, repo=repo, now=now)
@@ -420,6 +472,7 @@ def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buf
     out["spec_corrections"] = aggregate_corrections(kept, followups)   # AC-269.10 appends the key after the deferred approvals
     folded = frozen_need.fold([[r] for r in sorted(kept, key=lambda r: str(r.get("ended_at") or ""))])   # AC-275.7 follows the spec corrections
     out["frozen_test_decisions"] = {k: folded[k] for k in ("decisions", "specs", "repeats_folded")}
+    out["build_paths"] = aggregate_build_paths(kept)   # AC-292.12 (additive)
     validation = aggregate_validation(kept)
     if validation["rules"]:   # spec 103: only when a run recorded a validation section
         out["validation"] = validation
@@ -593,6 +646,8 @@ def render_text(agg: dict) -> str:
              + f": {w['records']} record(s); {w['malformed']} malformed line(s) skipped",
              "Runs per kind and outcome:"]
     lines += [f"  {kind}: {_pairs(outcomes)}" for kind, outcomes in agg["runs"].items()] or ["  none"]
+    if "build_paths" in agg:
+        lines += _build_path_lines(agg["build_paths"])
     pw = agg["pr_wait"]
     lines.append("pr-wait results: " + (", ".join(f"{k} {n}" for k, n in pw["results"].items()) if any(pw["results"].values()) else "none"))
     po = agg["pr_wait_outcome"]

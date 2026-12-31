@@ -7,7 +7,7 @@ The dispatcher sends nothing: you carry two small JSON files, the claim and the 
 | Verb | Where it runs | What it does |
 |---|---|---|
 | `cplat dispatch claim [--lease MINUTES] [--admit CMD]` | the dispatcher's machine | runs one scheduling pass and prints one claim as JSON, or `{"schema": 1, "claim": null, "reason": …}` with exit 0 when nothing can start; the lease is 360 minutes by default (30 to 1440) |
-| `cplat dispatch build-claim <claim file> [--out FILE] [--workdir DIR] [--keep]` | any machine with `CLAUDE_CODE_OAUTH_TOKEN` (or `ANTHROPIC_API_KEY`) and `GH_TOKEN` (or `GITHUB_TOKEN`) | clones the repository, builds the item with `cplat headless`, pushes the branch and writes the outcome file; it needs no dispatcher state |
+| `cplat dispatch build-claim <claim file> [--out FILE] [--workdir DIR] [--keep]` | any machine with `CLAUDE_CODE_OAUTH_TOKEN` (or `ANTHROPIC_API_KEY`) and either `GH_TOKEN` (or `GITHUB_TOKEN`) or a `gh` login in the folder `GH_CONFIG_DIR` names | clones the repository, builds the item with `cplat headless`, pushes the branch and writes the outcome file; it needs no dispatcher state |
 | `cplat dispatch report-claim <outcome file>` | the dispatcher's machine | books the usage, stores the run records and carries out the outcome |
 
 The script in the middle is a loop:
@@ -24,6 +24,15 @@ grep -q '"claim": null' claim.json || {
 ```
 
 **Slots and leases.** A claim takes one of the `slots` of the policy, next to local units. Its lease runs out after the lease time, and there is no renewal. A lease that ran out frees the slot and counts as an unfinished end. `status` shows it as `lease expired`, and the day's total shows `usage unknown` for that unit. Starts are never held for it. The second loss in a row makes the item `stuck`.
+
+**GitHub login.** A token in a variable cannot change during a build. For builds longer than the token lives, point `GH_CONFIG_DIR` at a folder of your own. Its `hosts.yml` holds the token (`gh auth login --insecure-storage`, or write the file). Replace the token there whenever you like: the next push and the next `gh` call use it. A login in your own default `gh` folder never counts. With both a variable and a login given, the variable wins, and the build prints a `note:` line. The Claude credential stays a variable.
+
+<!-- sample: manual: a hosts.yml in a folder GH_CONFIG_DIR names on the slot -->
+```yaml
+github.com:
+    user: some-bot
+    oauth_token: <token>
+```
 
 A report that arrives after the lease ran out exits 3: its usage is booked and its run records are stored, but no item changes. A report that was already booked exits 0 and books nothing.
 

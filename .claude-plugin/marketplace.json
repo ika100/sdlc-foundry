@@ -9,7 +9,7 @@
     {
       "name": "svc",
       "source": "./plugins/svc",
-      "version": "5.1.2",
+      "version": "5.2.0",
       "description": "Spec-driven pipeline for every service shape: spec → plan → failing acceptance tests → parallel coders → quality ‖ tests ‖ security → verify against the spec → PR.",
       "category": "agents",
       "tags": [
@@ -115,7 +115,7 @@
     {
       "name": "component",
       "source": "./plugins/component",
-      "version": "1.41.1",
+      "version": "1.42.1",
       "description": "The component commands: /component:new, add, set, remove, spec, plan, build, verify, check, ship, fix and release. Component repos run the spec-driven pipeline (spec, plan, build, verify, ship); system repos add, change and remove components. Agents come from the svc and language plugins.",
       "category": "agents",
       "tags": [
