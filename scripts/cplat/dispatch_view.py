@@ -27,9 +27,11 @@ import dispatch_hold
 import dispatch_pace
 import dispatch_platform
 import dispatch_policy
+import dispatch_slots
 import dispatch_state as ds
 import dispatch_units
 import dispatch_waiting
+import host_load
 import release_hold
 import roadmap
 import run_slot
@@ -146,14 +148,21 @@ def _remote_keys(slug: str, expired: bool) -> dict:
     return {"remote": remote_rows(slug), **({"expired": expired_rows(slug)} if expired else {})}
 
 
-def slots_doc(slug: str, policy, st: dict | None = None, repo: Path | str | None = None) -> dict:
+def _ship_doc(slug: str, policy, st: dict, units: list[dict], gate: dispatch_gate.Gate, repo: Path | str | None) -> dict:
+    """Spec 270: `slots.ship`, the ship units against `ship_slots` (plans are not read: the cycle does that)."""
+    return dispatch_slots.build(Path(repo or "."), slug, policy, st, units, gate, read_plans=False).doc()
+
+
+def slots_doc(slug: str, policy, st: dict | None = None, repo: Path | str | None = None,
+              gate: dispatch_gate.Gate | None = None) -> dict:
     st = st or ds.load(slug)
     total = int(st["steering"].get("slots") or policy.values["slots"])
     manual = manual_rows(slug)
     units = _running(slug, repo)
     held = [*units, *dispatch_claims.slot_rows(slug)]
     used = dispatch_units.occupied(held, total) + len(manual)
-    doc = {"total": total, "running": len(held) + len(manual), "free": max(total - used, 0), "manual": manual}
+    doc = {"total": total, "running": len(held) + len(manual), "free": max(total - used, 0), "manual": manual,
+           "ship": _ship_doc(slug, policy, st, units, _gate(slug, policy, st, gate, with_needs=False), repo)}
     return {**doc, **_remote_keys(slug, False)}
 
 
@@ -165,7 +174,7 @@ def plan_doc(repo: Path | str, slug: str, policy, candidates: list[dict], *, rea
     g = _gate(slug, policy, st, gate)
     doc = {"schema": SCHEMA, "repo": slug, "read_at": read_at or ds.stamp(), "policy": policy_doc(slug, policy),
            "tokens": tokens_doc(slug, policy, st), "starts": starts_doc(slug, policy, st, g), **budget_docs(g),
-           "slots": slots_doc(slug, policy, st, repo), "candidates": candidates, "unavailable": unavailable or []}
+           "slots": slots_doc(slug, policy, st, repo, g), "candidates": candidates, "unavailable": unavailable or []}
     if roadmap_text is not None:
         used = "roadmap" in policy.values["priority"]
         doc["roadmap"] = {"file": roadmap.FILE, "used": used, "note": None if used else dispatch_policy.ROADMAP_NOTE}
@@ -332,9 +341,10 @@ def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | N
     rows = _unit_rows(units, st.get("counted") or {}, titles)
     held = [dict(h) for h in cycle.get("held") or []]
     waiting = [{**w, "position": i} for i, w in enumerate(cycle.get("waiting") or [], 1)]
-    slots = {"total": int(st["steering"].get("slots") or policy.values["slots"]), "units": rows,
+    slots = {"total": int(st["steering"].get("slots") or policy.values["slots"]),
+             "ship": _ship_doc(slug, policy, st, units, g, repo), "units": rows,
              "manual": manual_rows(slug), **_remote_status_rows(slug, titles)}
-    free = slots_doc(slug, policy, st, repo)["free"]
+    free = slots_doc(slug, policy, st, repo, g)["free"]
     escalated = _escalated_today(slug, repo)
     running = ds.loop_alive(slug)
     return {"schema": SCHEMA, "repo": slug, "loop": {"running": running, "pid": ds.loop_pid(slug) if running else None},
@@ -343,7 +353,7 @@ def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | N
             "escalated": escalated, "tokens": tokens_doc(slug, policy, st), "last_cycle": cycle.get("at"),
             "watchdog": _watchdog_rows(st),
             "release_hold": release_hold.view(slug), "platform": dispatch_platform.state(repo), **budget_docs(g),
-            "starts": starts_doc(slug, policy, st, g),
+            "starts": starts_doc(slug, policy, st, g), "host": host_load.read(policy).doc(),
             "idle": dispatch_waiting.idle(free, slots["total"], st["steering"].get("paused"), g, waiting),
             "waiting": waiting, "needs_you": _needs_you(slug, cycle, held), "today": _today(st, escalated)}
 

@@ -1,75 +1,75 @@
 template_workflow: templates/service-python/.github/workflows/ci.yml
 samples:
   commit.json:
-    platform_version: 6.0.2
-    template_sha256: af084f15b9766c272fc8821a2314ce3da168349e03bb081fe961e71fce185cce
-    captured_at: '2026-12-26'
-    source: gh api repos/acme/svc/commits/89fe63c300cf78ca2a39ff26c3cc97d5d7c7f4d3 (user objects, signature payload, file patches and API links dropped)
-    restamped_reason: '2026-12-26 since origin/main: Only the ''Validate PR title'' step changed (#1576); no gate reads it and no scan, upload or artifact line changed'
+    platform_version: 6.2.0
+    template_sha256: df79f3a64491f006427b9f94b9fb07769dad439379a5317a30a8fa3cc53ca4ee
+    captured_at: '2026-12-31'
+    source: gh api repos/acme/svc/commits/05ba40b8ce7aaa589bd657a28fa3a7a7226e3440 (user objects, signature payload, file patches and API links dropped)
+    restamped_reason: '2026-12-31 since 87e734d1: ADR number in a comment of the attest job changed from 183 to 185; no scan, upload or artifact line'
   image-scan-amd64.json:
-    platform_version: 6.0.2
-    template_sha256: af084f15b9766c272fc8821a2314ce3da168349e03bb081fe961e71fce185cce
-    captured_at: '2026-12-26'
-    source: gh run download 51971150313 -R acme/svc -n image-scan-amd64 (the Trivy JSON inside)
-    restamped_reason: '2026-12-26 since origin/main: Only the ''Validate PR title'' step changed (#1576); no gate reads it and no scan, upload or artifact line changed'
+    platform_version: 6.2.0
+    template_sha256: df79f3a64491f006427b9f94b9fb07769dad439379a5317a30a8fa3cc53ca4ee
+    captured_at: '2026-12-31'
+    source: gh run download 52868585703 -R acme/svc -n image-scan-amd64 (the Trivy JSON inside)
+    restamped_reason: '2026-12-31 since 87e734d1: ADR number in a comment of the attest job changed from 183 to 185; no scan, upload or artifact line'
   image-scan-release.json:
-    platform_version: 6.0.2
-    template_sha256: af084f15b9766c272fc8821a2314ce3da168349e03bb081fe961e71fce185cce
-    captured_at: '2026-12-26'
-    source: gh run download 51971517730 -R acme/svc -n image-scan-release (the Trivy JSON inside)
-    restamped_reason: '2026-12-26 since origin/main: Only the ''Validate PR title'' step changed (#1576); no gate reads it and no scan, upload or artifact line changed'
+    platform_version: 6.2.0
+    template_sha256: df79f3a64491f006427b9f94b9fb07769dad439379a5317a30a8fa3cc53ca4ee
+    captured_at: '2026-12-31'
+    source: gh run download 52868969487 -R acme/svc -n image-scan-release (the Trivy JSON inside)
+    restamped_reason: '2026-12-31 since 87e734d1: ADR number in a comment of the attest job changed from 183 to 185; no scan, upload or artifact line'
   main-run-artifacts.json:
-    platform_version: 6.0.2
-    template_sha256: af084f15b9766c272fc8821a2314ce3da168349e03bb081fe961e71fce185cce
-    captured_at: '2026-12-26'
-    source: gh api repos/acme/svc/actions/runs/51971150313/artifacts (API links dropped)
-    restamped_reason: '2026-12-26 since origin/main: Only the ''Validate PR title'' step changed (#1576); no gate reads it and no scan, upload or artifact line changed'
+    platform_version: 6.2.0
+    template_sha256: df79f3a64491f006427b9f94b9fb07769dad439379a5317a30a8fa3cc53ca4ee
+    captured_at: '2026-12-31'
+    source: gh api repos/acme/svc/actions/runs/52868585703/artifacts (API links dropped)
+    restamped_reason: '2026-12-31 since 87e734d1: ADR number in a comment of the attest job changed from 183 to 185; no scan, upload or artifact line'
   main-run-list.json:
-    platform_version: 6.0.2
-    template_sha256: af084f15b9766c272fc8821a2314ce3da168349e03bb081fe961e71fce185cce
-    captured_at: '2026-12-26'
-    source: gh run list -R acme/svc --workflow ci --branch main --commit 89fe63c300cf78ca2a39ff26c3cc97d5d7c7f4d3 --event push --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName
-    restamped_reason: '2026-12-26 since origin/main: Only the ''Validate PR title'' step changed (#1576); no gate reads it and no scan, upload or artifact line changed'
+    platform_version: 6.2.0
+    template_sha256: df79f3a64491f006427b9f94b9fb07769dad439379a5317a30a8fa3cc53ca4ee
+    captured_at: '2026-12-31'
+    source: gh run list -R acme/svc --workflow ci --branch main --commit 05ba40b8ce7aaa589bd657a28fa3a7a7226e3440 --event push --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName
+    restamped_reason: '2026-12-31 since 87e734d1: ADR number in a comment of the attest job changed from 183 to 185; no scan, upload or artifact line'
   main-run-view-in-progress.json:
-    platform_version: 6.0.2
-    template_sha256: af084f15b9766c272fc8821a2314ce3da168349e03bb081fe961e71fce185cce
-    captured_at: '2026-12-26'
-    source: gh run view 51971150313 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
-      (saved live while the run was in_progress)
-    restamped_reason: '2026-12-26 since origin/main: Only the ''Validate PR title'' step changed (#1576); no gate reads it and no scan, upload or artifact line changed'
+    platform_version: 6.2.0
+    template_sha256: df79f3a64491f006427b9f94b9fb07769dad439379a5317a30a8fa3cc53ca4ee
+    captured_at: '2026-12-31'
+    source: gh run view 52869539311 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
+      (saved live while the run was queued)
+    restamped_reason: '2026-12-31 since 87e734d1: ADR number in a comment of the attest job changed from 183 to 185; no scan, upload or artifact line'
   main-run-view.json:
-    platform_version: 6.0.2
-    template_sha256: af084f15b9766c272fc8821a2314ce3da168349e03bb081fe961e71fce185cce
-    captured_at: '2026-12-26'
-    source: gh run view 51971150313 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
-    restamped_reason: '2026-12-26 since origin/main: Only the ''Validate PR title'' step changed (#1576); no gate reads it and no scan, upload or artifact line changed'
+    platform_version: 6.2.0
+    template_sha256: df79f3a64491f006427b9f94b9fb07769dad439379a5317a30a8fa3cc53ca4ee
+    captured_at: '2026-12-31'
+    source: gh run view 52868585703 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
+    restamped_reason: '2026-12-31 since 87e734d1: ADR number in a comment of the attest job changed from 183 to 185; no scan, upload or artifact line'
   pin-pr-list.json:
-    platform_version: 6.0.2
-    template_sha256: af084f15b9766c272fc8821a2314ce3da168349e03bb081fe961e71fce185cce
-    captured_at: '2026-12-26'
-    source: gh pr list -R acme/svc --state all --head pin/dev-svc-89fe63c --json number,state,url (the system has no system repo, so the component repo was asked; no pin PR exists)
-    restamped_reason: '2026-12-26 since origin/main: Only the ''Validate PR title'' step changed (#1576); no gate reads it and no scan, upload or artifact line changed'
+    platform_version: 6.2.0
+    template_sha256: df79f3a64491f006427b9f94b9fb07769dad439379a5317a30a8fa3cc53ca4ee
+    captured_at: '2026-12-31'
+    source: gh pr list -R acme/svc --state all --head pin/dev-svc-05ba40b --json number,state,url (the system has no system repo, so the component repo was asked; no pin PR exists)
+    restamped_reason: '2026-12-31 since 87e734d1: ADR number in a comment of the attest job changed from 183 to 185; no scan, upload or artifact line'
   runstore-ship-record.json:
-    platform_version: 6.0.2
-    template_sha256: af084f15b9766c272fc8821a2314ce3da168349e03bb081fe961e71fce185cce
-    captured_at: '2026-12-26'
-    source: 'run store (CPLAT_RUNS_REPO): newest ship record with a smoke section, runs/2026/12/25/20261225T175216Z-e2880461.json; its repo rewritten to acme/svc'
-    restamped_reason: '2026-12-26 since origin/main: Only the ''Validate PR title'' step changed (#1576); no gate reads it and no scan, upload or artifact line changed'
+    platform_version: 6.2.0
+    template_sha256: df79f3a64491f006427b9f94b9fb07769dad439379a5317a30a8fa3cc53ca4ee
+    captured_at: '2026-12-31'
+    source: 'run store (CPLAT_RUNS_REPO): newest ship record with a smoke section, runs/2026/12/27/20261227T203325Z-b002494f.json; its repo rewritten to acme/svc'
+    restamped_reason: '2026-12-31 since 87e734d1: ADR number in a comment of the attest job changed from 183 to 185; no scan, upload or artifact line'
   runstore-verify-record.json:
-    platform_version: 6.0.2
-    template_sha256: af084f15b9766c272fc8821a2314ce3da168349e03bb081fe961e71fce185cce
-    captured_at: '2026-12-26'
-    source: 'run store (CPLAT_RUNS_REPO): newest verify record with a dev or staging smoke of a sha- image, runs/2026/12/25/20261225T185737Z-500c89ef.json; its repo rewritten to acme/svc'
-    restamped_reason: '2026-12-26 since origin/main: Only the ''Validate PR title'' step changed (#1576); no gate reads it and no scan, upload or artifact line changed'
+    platform_version: 6.2.0
+    template_sha256: df79f3a64491f006427b9f94b9fb07769dad439379a5317a30a8fa3cc53ca4ee
+    captured_at: '2026-12-31'
+    source: 'run store (CPLAT_RUNS_REPO): newest verify record with a dev or staging smoke of a sha- image, runs/2026/12/27/20261227T213053Z-86056d65.json; its repo rewritten to acme/svc'
+    restamped_reason: '2026-12-31 since 87e734d1: ADR number in a comment of the attest job changed from 183 to 185; no scan, upload or artifact line'
   tag-run-list.json:
-    platform_version: 6.0.2
-    template_sha256: af084f15b9766c272fc8821a2314ce3da168349e03bb081fe961e71fce185cce
-    captured_at: '2026-12-26'
-    source: gh run list -R acme/svc --workflow ci --branch v0.1.3 --event push --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName
-    restamped_reason: '2026-12-26 since origin/main: Only the ''Validate PR title'' step changed (#1576); no gate reads it and no scan, upload or artifact line changed'
+    platform_version: 6.2.0
+    template_sha256: df79f3a64491f006427b9f94b9fb07769dad439379a5317a30a8fa3cc53ca4ee
+    captured_at: '2026-12-31'
+    source: gh run list -R acme/svc --workflow ci --branch v0.1.0 --event push --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName
+    restamped_reason: '2026-12-31 since 87e734d1: ADR number in a comment of the attest job changed from 183 to 185; no scan, upload or artifact line'
   tag-run-view.json:
-    platform_version: 6.0.2
-    template_sha256: af084f15b9766c272fc8821a2314ce3da168349e03bb081fe961e71fce185cce
-    captured_at: '2026-12-26'
-    source: gh run view 51971517730 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
-    restamped_reason: '2026-12-26 since origin/main: Only the ''Validate PR title'' step changed (#1576); no gate reads it and no scan, upload or artifact line changed'
+    platform_version: 6.2.0
+    template_sha256: df79f3a64491f006427b9f94b9fb07769dad439379a5317a30a8fa3cc53ca4ee
+    captured_at: '2026-12-31'
+    source: gh run view 52868969487 -R acme/svc --json attempt,conclusion,createdAt,databaseId,displayTitle,event,headBranch,headSha,name,number,startedAt,status,updatedAt,url,workflowDatabaseId,workflowName,jobs
+    restamped_reason: '2026-12-31 since 87e734d1: ADR number in a comment of the attest job changed from 183 to 185; no scan, upload or artifact line'

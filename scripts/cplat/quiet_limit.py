@@ -3,7 +3,8 @@ started and names the tests that still run, learned from an injected pytest plug
 
 A hung test stops the run sooner: in a repo whose `platform_test_limit` plugin has the backstop, one test that started and did
 not end within HUNG_SECONDS (its own limit plus 60 s when it sets one) makes quiet print every test process's stacks into the
-log, stop the run and name the test with its place in the stacks (`hung: <test id> … at <file>:<line> in <function>`)."""
+log, stop the run and name the test with its place in the stacks (`hung: <test id> … at <file>:<line> in <function>`).
+A run whose log or progress file still grows is neither hung nor stalled: a slow test on a loaded host is not a blocked one (AC-270.12)."""
 from __future__ import annotations
 
 import atexit
@@ -25,13 +26,16 @@ GIVE_UP_MAX_SECONDS = 3600
 DETACHED_CEILING_SECONDS = 3 * 3600   # seam: a detached run (CPLAT_WAIT_CHILD) is stopped at this age even when it progresses (#1633)
 STALL_SECONDS = 600               # seam: a detached run is stopped when no test ended for this long
 RUNS_DIR_ENV = "CPLAT_TEST_RUNS_DIR"
-MIN_WORKERS = 4
 MAX_LISTED = 20
 STOP_GRACE_SECONDS = 5
 PROGRESS_ENV = "PYTEST_PROGRESS_FILE"
 PLUGIN_DIR = Path(__file__).resolve().parent / "test_progress"
 NOT_REPORTED = "not reported by this test runner"
 WORKERS_ENV = "TEST_FAST_WORKERS"
+BUDGET_ENV = "CPLAT_TEST_WORKER_BUDGET"   # an integer >= 1; anything else is ignored (AC-270.12)
+WAIT_CAP_SECONDS = 600                    # seam: tests lower it
+WAIT_POLL_SECONDS = 5.0                   # seam
+SHARED_SCRIPTS = ("test-fast", "quality", "ci")   # the scripts that take a share of the host's test workers
 OVERLOAD_PER_CPU = 1.0            # load per CPU from which a slow run is the machine's, not the tests'
 HUNG_SECONDS = 180                # seam: the plugin's backstop (120 s limit + 30 s grace) fires first; this is the second line
 HUNG_MARGIN_SECONDS = 30          # over a test's own backstop (from the limits file)
@@ -79,6 +83,9 @@ class Hung:
     seconds: float
 
 
+pause = time.sleep   # seam: tests replace this
+
+
 def cpus() -> int:   # seam: tests replace this
     return os.cpu_count() or 1
 
@@ -108,15 +115,20 @@ def _alive(pid: int) -> bool:
     return True
 
 
-def register_run() -> None:
-    """Record this process as a live test-fast run (a file named by its pid); removed by `unregister_run` or at exit."""
+def _write_entry(text: str) -> bool:
     d = runs_dir()
     try:
         d.mkdir(parents=True, exist_ok=True)
-        (d / str(os.getpid())).write_text("")
+        (d / str(os.getpid())).write_text(text)
     except OSError:
-        return
-    atexit.register(unregister_run)
+        return False
+    return True
+
+
+def register_run() -> None:
+    """Record this process as a live test run (a file named by its pid); removed by `unregister_run` or at exit."""
+    if _write_entry(""):
+        atexit.register(unregister_run)
 
 
 def unregister_run() -> None:
@@ -126,31 +138,78 @@ def unregister_run() -> None:
         pass
 
 
-def active_runs() -> int:
-    """The test-fast runs alive now, this one included; entries of dead processes are removed."""
-    live = {os.getpid()}
+def _live() -> dict[int, str]:
+    """{pid: entry text} of the live runs other than this one; entries of dead processes are removed."""
+    live: dict[int, str] = {}
     try:
         entries = list(runs_dir().iterdir())
     except OSError:
-        return 1
+        return live
     for f in entries:
-        if not f.name.isdigit():
+        if not f.name.isdigit() or int(f.name) == os.getpid():
             continue
         if _alive(int(f.name)):
-            live.add(int(f.name))
+            try:
+                live[int(f.name)] = f.read_text().strip()
+            except OSError:
+                live[int(f.name)] = ""
         else:
             try:
                 f.unlink()
             except OSError:
                 pass
-    return len(live)
+    return live
+
+
+def active_runs() -> int:
+    """The test runs alive now, this one included; entries of dead processes are removed."""
+    return len(_live()) + 1
+
+
+def budget() -> int:
+    """The pytest workers all test runs of the machine share: `$CPLAT_TEST_WORKER_BUDGET` (an integer >= 1), else the CPUs."""
+    raw = os.environ.get(BUDGET_ENV, "")
+    if raw.isascii() and raw.isdigit() and int(raw) >= 1:
+        return int(raw)
+    return cpus()
+
+
+def share(runs: int) -> int:
+    return max(1, budget() // max(runs, 1))
 
 
 def workers() -> int:
-    """pytest-xdist workers (#1633): the CPUs shared by the test-fast runs active now (this one included), at least
-    MIN_WORKERS and at most all CPUs. Not the load at one moment: a run started while others were busy kept 2 workers."""
-    n = cpus()
-    return min(n, max(MIN_WORKERS, n // active_runs()))
+    """What a run would take now (AC-270.12, #1633): the budget divided by the live runs, this one included, at least 1."""
+    return share(active_runs())
+
+
+def _taken(others: dict[int, str]) -> int:
+    """Workers the other live runs hold; an empty or unreadable entry counts as a share of the live runs."""
+    return sum(int(t) if t.isdigit() else share(len(others) + 1) for t in others.values())
+
+
+def claim_workers() -> int:
+    """Register this run, wait until its share of the budget is free (at most WAIT_CAP_SECONDS), record it and return it."""
+    if _write_entry("0"):
+        atexit.register(unregister_run)
+    started = time.monotonic()
+    announced = False
+    while True:
+        others = _live()
+        want = share(len(others) + 1)
+        taken = _taken(others)
+        if budget() - taken >= want:
+            _write_entry(str(want))
+            return want
+        if time.monotonic() - started >= WAIT_CAP_SECONDS:
+            _write_entry("1")
+            print("test workers: waited 10 min; starting with 1 worker", flush=True)
+            return 1
+        if not announced:
+            announced = True
+            print(f"test workers: waiting for a share ({taken} of {budget()} taken by {len(others)} other runs; "
+                  "starting with 1 worker after 10 min at the latest)", flush=True)
+        pause(WAIT_POLL_SECONDS)
 
 
 def overloaded() -> float | None:
@@ -159,8 +218,9 @@ def overloaded() -> float | None:
     return v if v >= OVERLOAD_PER_CPU * cpus() else None
 
 
-def progress_env(log: Path, cwd: Path | None = None) -> tuple[dict[str, str], Path]:
+def progress_env(log: Path, cwd: Path | None = None, workers_n: int | None = None) -> tuple[dict[str, str], Path]:
     """Environment additions that load the progress plugin into a pytest run, and the progress file it writes.
+    `workers_n` is the count the run claimed (callers that claim none get what `workers()` says now).
     A repo that carries the per-test limit plugin with the backstop gets it loaded too, so a hung test is named (#1633)."""
     progress = Path(f"{log}.progress")
     old_path = os.environ.get("PYTHONPATH", "")
@@ -174,7 +234,7 @@ def progress_env(log: Path, cwd: Path | None = None) -> tuple[dict[str, str], Pa
         "PYTEST_ADDOPTS": f"{old_opts} {opts}".strip(),
         PROGRESS_ENV: str(progress),
         LIMITS_ENV: str(limits_path(progress)),
-        WORKERS_ENV: str(workers()),
+        WORKERS_ENV: str(workers() if workers_n is None else workers_n),
     }, progress
 
 
@@ -203,6 +263,13 @@ def start(cmd: list[str], *, cwd: Path, out, env: dict[str, str]) -> subprocess.
     return proc
 
 
+def _size(path: Path | None) -> int:
+    try:
+        return -1 if path is None else path.stat().st_size
+    except OSError:
+        return -1
+
+
 def _ended(progress: Path) -> int:
     try:
         return sum(1 for ln in progress.read_text(errors="replace").splitlines() if ln.startswith("end "))
@@ -211,10 +278,11 @@ def _ended(progress: Path) -> int:
 
 
 def wait_until(proc: subprocess.Popen, deadline: float, watch: Path | None = None, *, stall: float | None = None,
-               progress: Path | None = None) -> int | Hung | Stalled | None:
+               progress: Path | None = None, log: Path | None = None) -> int | Hung | Stalled | None:
     """Exit code of `proc`, None when the monotonic `deadline` passes first, a `Hung` when `watch` (a progress file) shows a
     test that started and did not end within its time, or a `Stalled` when `stall` seconds pass with no test ending in
-    `progress` (counted from the start of the wait)."""
+    `progress` (counted from the start of the wait or the last growth of `log` or `progress`, whichever is later); a test
+    past its time is hung only when neither file grew for that time either."""
     if watch is None and stall is None:
         try:
             return proc.wait(timeout=max(deadline - time.monotonic(), 0))
@@ -222,6 +290,7 @@ def wait_until(proc: subprocess.Popen, deadline: float, watch: Path | None = Non
             return None
     seen: dict[str, float] = {}
     ended, last_end, size = 0, time.monotonic(), -1
+    grew_at, sizes = last_end, (_size(log), _size(progress))
     while True:
         left = deadline - time.monotonic()
         if left <= 0:
@@ -231,8 +300,11 @@ def wait_until(proc: subprocess.Popen, deadline: float, watch: Path | None = Non
         except subprocess.TimeoutExpired:
             pass
         now = time.monotonic()
+        current = (_size(log), _size(progress))
+        if current != sizes:
+            sizes, grew_at = current, now
         if watch is not None:
-            hung = _hung(watch, seen, now)
+            hung = _hung(watch, seen, now, grew_at)
             if hung is not None:
                 return hung
         if stall is not None and progress is not None:
@@ -245,7 +317,7 @@ def wait_until(proc: subprocess.Popen, deadline: float, watch: Path | None = Non
                 count = _ended(progress)
                 if count != ended:
                     ended, last_end = count, now
-            if now - last_end >= stall:
+            if now - max(last_end, grew_at) >= stall:
                 return Stalled(stall)
 
 
@@ -275,7 +347,7 @@ def stack_pids(progress: Path) -> list[int]:
     return [int(rest) for kind, rest in _limit_records(progress) if kind == "pid" and rest.strip().isdigit()]
 
 
-def _hung(progress: Path, seen: dict[str, float], now: float) -> Hung | None:
+def _hung(progress: Path, seen: dict[str, float], now: float, grew_at: float = float("-inf")) -> Hung | None:
     """The first running test past its time; `seen` keeps when each running test was first seen."""
     running = still_running(progress) or []
     for gone in set(seen) - set(running):
@@ -288,7 +360,7 @@ def _hung(progress: Path, seen: dict[str, float], now: float) -> Hung | None:
         if own == 0:
             continue
         after = HUNG_SECONDS if own is None else max(HUNG_SECONDS, own + HUNG_MARGIN_SECONDS)
-        if now - seen[node] >= after:
+        if now - seen[node] >= after and now - grew_at >= after:
             return Hung(node, after)
     return None
 

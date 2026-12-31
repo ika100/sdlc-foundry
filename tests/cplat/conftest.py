@@ -188,6 +188,8 @@ def no_run_environment(monkeypatch):
     CPLAT_UNIT, CPLAT_RUN_PARENT, ...), so the suite gives the same result inside and outside a run. Tests set their own."""
     for name in [n for n in os.environ if n.startswith("CPLAT_")]:
         monkeypatch.delenv(name, raising=False)
+    # Spec 270 (AC-270.11): a test never sees the load of the machine it runs on; the host tests set their own reading.
+    monkeypatch.setenv("CPLAT_HOST_PROBE", "0.0,64.0")
 
 
 @pytest.fixture(autouse=True)

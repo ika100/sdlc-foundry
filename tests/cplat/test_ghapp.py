@@ -46,7 +46,8 @@ def test_an_unreadable_key_is_rejected_by_the_jwt():  # AC-242.4
 def test_the_registry_names_the_replaced_secrets_and_the_permissions():  # AC-242.3
     ghapp = s.mod("ghapp")
     assert ghapp.REPLACED == ("GITOPS_TOKEN", "SERVICE_REPOS_READ_TOKEN", "ALERTS_TOKEN", "SYSTEMS_TOKEN", "PACKAGES_READ_TOKEN")
-    assert ghapp.APP_PERMISSIONS == {"contents": "write", "pull_requests": "write", "issues": "write", "metadata": "read"}
+    assert ghapp.APP_PERMISSIONS == {"contents": "write", "pull_requests": "write", "issues": "write", "metadata": "read",
+                                     "checks": "read", "actions": "read"}
     assert ghapp.app_name("acme") == "acme-cplat"
 
 
@@ -444,3 +445,17 @@ def test_cplat_platform_app_dispatches_to_the_app_commands(capsys, tmp_path, mon
     assert cplat.main(["platform", "app", "setup", "--repo-dir", str(tmp_path / "nowhere")]) != 0   # reaches setup, which refuses it
     err = capsys.readouterr().err
     assert "usage: cplat platform" not in err
+
+
+# ---------------- spec 293: optional, granted, missing, delegation ----------------
+
+def test_missing_permissions_lets_write_satisfy_read_and_names_the_gap():  # AC-293.1
+    ghapp = s.mod("ghapp")
+    assert ghapp.missing_permissions({"checks": "write"}, {"checks": "read"}) == {}
+    assert ghapp.missing_permissions({"checks": "read"}, {"checks": "write", "actions": "read"}) == {"checks": "write", "actions": "read"}
+
+
+def test_an_app_error_carries_the_missing_permissions():  # AC-293.6
+    ghapp = s.mod("ghapp")
+    assert ghapp.AppError("permission missing", "a/b").missing == {}
+    assert ghapp.AppError("permission missing", "a/b", missing={"checks": "read"}).missing == {"checks": "read"}

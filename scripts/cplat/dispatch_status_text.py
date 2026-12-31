@@ -15,6 +15,7 @@ import sys
 
 import dispatch_platform
 import dispatch_waiting
+import host_load
 from dispatch_view import (RAISED, _budget_lines, _held_line, _hhmm, _hold_line, _lease_hhmm, _n, _one_line, _remote_lines, _slots_line,
                            _tag)
 
@@ -160,6 +161,20 @@ def _today(doc: dict) -> str:
             f"tokens {_n(t['used'])} of {limit}" + (RAISED if t.get("raised") else ""))
 
 
+def _ship_line(ship: dict | None) -> list[str]:
+    """Spec 270: `ship units: 1 of 3 (pace)`, only when the policy file sets `ship_slots`."""
+    if not ship or not ship.get("configured"):
+        return []
+    return [f"ship units: {ship['running']} of {ship['total']}" + (" (pace)" if ship.get("cap_reason") == "pace" else "")]
+
+
+def _host_line(host: dict | None) -> list[str]:
+    """Spec 270: `host: load 3.2 of 12, 18.4 GiB free`, always (from the `host` object of the document)."""
+    if not host:
+        return []
+    return [host_load.HostLoad(host["load"], host["max_load"], host["free_gib"], host["min_free_gib"]).line()]
+
+
 def render(doc: dict, *, all_items: bool = False, width: int | None = None) -> str:
     loop = doc["loop"]
     head = f"dispatcher: {'running (pid ' + str(loop['pid']) + ')' if loop['running'] else 'not running'}"
@@ -171,6 +186,8 @@ def render(doc: dict, *, all_items: bool = False, width: int | None = None) -> s
     idle = doc.get("idle")
     if idle:
         lines.append(f"idle: {idle['free']} of {idle['total']} slots free: {idle['text']}")
+    lines += _ship_line(doc["slots"].get("ship"))
+    lines += _host_line(doc.get("host"))
     lines += _table(doc["slots"], width)
     lines += _remote_lines(doc["slots"])
     lines += [_held_line(m) for m in doc["slots"]["manual"]]
