@@ -80,12 +80,14 @@ tasks:
     covers: [AC-270.11]
     parallel_safe: true
     depends_on: [t3, t10]
+    done: true
   - id: t12
     title: status shows the host line and the host JSON object
     files: [scripts/cplat/dispatch_view.py, scripts/cplat/dispatch_status_text.py, docs/JSON-OUTPUTS.md, tests/cplat/test_dispatch_view_host_unit.py]
     covers: [AC-270.11]
     parallel_safe: true
     depends_on: [t4, t10]
+    done: true
   - id: t13
     title: One host test-worker budget shared by test-fast, quality and ci runs
     files: [scripts/cplat/quiet_limit.py, scripts/cplat/quiet.py, scripts/ci-local.sh, tests/cplat/test_quiet_worker_budget_unit.py, tests/cplat/test_drift.py, tests/cplat/test_1666_quiet_ci.py]
