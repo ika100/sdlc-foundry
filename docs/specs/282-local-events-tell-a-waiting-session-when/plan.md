@@ -17,14 +17,12 @@ tasks:
     covers: [AC-282.1, AC-282.2, AC-282.3, AC-282.4, AC-282.5]
     parallel_safe: true
     depends_on: [t1]
-    done: true
   - id: t3
     title: Runs write run-ended and benchmark-finished at their end
     files: [scripts/cplat/runs.py]
     covers: [AC-282.6, AC-282.9, AC-282.10]
     parallel_safe: true
     depends_on: [t1]
-    done: true
   - id: t4
     title: Remote claims write run-ended on report, landing end and lost lease
     files: [scripts/cplat/dispatch_report_claim.py, scripts/cplat/dispatch_remote.py]
