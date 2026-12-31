@@ -10,6 +10,7 @@ tasks:
     covers: [AC-295.2, AC-295.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: The dispatcher's land of a local ship unit goes back to the build
     files: [scripts/cplat/dispatch_units.py, tests/cplat/test_dispatch_land_ship_unit.py]
