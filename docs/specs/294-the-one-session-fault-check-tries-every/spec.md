@@ -75,3 +75,4 @@ As the platform maintainer, I want the comparison on the harder task repeated, s
 - 2026-12-30 approved
 - 2026-12-30 building
 - 2026-12-30 done
+- 2026-12-31 correction C1 approved by the user: tests/cplat/test_294_fault.py (sha256 9f46d24c5251084808a3f4c839c85d122b557f80defd03f49a367f3e2424f6ca)
