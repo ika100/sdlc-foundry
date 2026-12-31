@@ -24,6 +24,7 @@ tasks:
     covers: [AC-299.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: Triage says needs-exploring stays open, next step nothing
     files: [scripts/cplat/triage_act.py, scripts/cplat/triage_view.py, tests/cplat/test_176_act.py, tests/cplat/test_176_view.py]

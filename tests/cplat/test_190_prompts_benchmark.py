@@ -4,7 +4,7 @@ the promotion guide (AC-190.7).
 
 Prompts and guides are tested by structure, as `docs/rules/README.md` asks: the command, flag and field names the text must carry
 (each one is code or a reader's handle, never a sentence of prose), never a sentence of wording. The benchmark check runs on a tmp
-clone with `runs_bench.run` replaced, as in the explore-stop tests."""
+clone with `runs_bench.run` replaced."""
 import json
 import re
 
