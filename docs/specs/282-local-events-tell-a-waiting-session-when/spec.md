@@ -62,6 +62,7 @@ Writing.
 - **A10** `drained` belongs to `pause --drain` only (other option: also when the queue runs empty; affects AC-282.8).
 - **A11** Every run that ends writes its own event, nested ones too, and `run_kind` tells them apart (other option: only the outermost run; affects AC-282.6).
 - **A12** For a remote unit `outcome` is the slot's own word (`ready-to-land`, `done`, `escalated`, `unfinished`, `usage-limit`) or `lost` (other option: map them to the four outcomes of local runs; affects AC-282.7).
+- Decided by the user (2026-12-31, stop of spec-282.2): Re-plan the tasks touching scripts/cplat/cplat.py (build-replan, at most once per task) or hold until the other change on main is understood? Answer: "Decided by the maintainer: resolve the conflict of PR #1867 with main through the land re-plan of spec 266. Merge main, re-plan and rebuild the tasks that touch scripts/cplat/cplat.py and scripts/cplat/runs.py on top of main's code, keep main's behaviour and tests, settle the docs index files, never force-push; then verify and land once the checks are green."
 
 ## Notes for the architect
 
@@ -81,3 +82,4 @@ Writing.
 - 2026-12-27 approved
 - 2026-12-29 building
 - 2026-12-30 done
+- 2026-12-31 answer to the stop of spec-282.2 approved by the user: "Decided by the maintainer: resolve the conflict of PR #1867 with main through the land re-plan of spec 266. Merge main, re-plan and rebuild the tasks that touch scripts/cplat/cplat.py and scripts/cplat/runs.py on top of main's code, keep main's behaviour and tests, settle the docs index files, never force-push; then verify and land once the checks are green."
