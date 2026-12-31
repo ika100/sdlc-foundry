@@ -96,3 +96,44 @@ def test_hidden_tests_use_the_public_interface_not_the_sessions_tests_ac_286_2(w
         text = p.read_text()
         assert not re.search(r"^\s*(from|import)\s+tests\b", text, re.MULTILINE), p.name
         assert "test_todos_api" not in text and "git diff" not in text and "subprocess" not in text, p.name
+
+
+def test_the_hidden_folder_is_copied_only_into_the_grading_checkout_ac_286_1(monkeypatch, tmp_path):  # AC-286.1
+    """The real `run_tests` under `grade`, with git, gh and subprocess faked: `.bench_hidden` appears in the fresh grading folder
+    and never in the session's clone."""
+    import subprocess
+    from pathlib import Path
+
+    import runs
+    import runs_bench_grade
+    hidden = tmp_path / "hidden"
+    hidden.mkdir()
+    (hidden / "hidden_a.py").write_text("def test_a():\n    pass\n")
+    (hidden / "conftest.py").write_text("")
+    (hidden / "reference.patch").write_text("diff --git a/x b/x\n")
+    clone = runs.state_dir() / "benchmark" / "quick-task"
+    clone.mkdir(parents=True)
+    commit = "a" * 40
+
+    def git(cmd, cwd=None):
+        cmd = [str(c) for c in cmd]
+        return (0, json.dumps({"headRefOid": commit, "mergeCommit": {"oid": commit}}), "") if cmd[:3] == ["gh", "pr", "view"] else (0, "", "")
+    monkeypatch.setattr(runs_bench, "run", git)
+    monkeypatch.setattr(runs_bench_grade, "hidden_dir", lambda task: hidden)
+    seen = []
+
+    def sub(cmd, *a, **kw):
+        cmd = [str(c) for c in cmd]
+        cwd = Path(kw.get("cwd") or ".")
+        seen.append((cwd, (cwd / ".bench_hidden" / "hidden_a.py").is_file()))
+        if "--junitxml" in cmd:
+            Path(cmd[cmd.index("--junitxml") + 1]).write_text('<testsuites><testsuite><testcase name="test_a"/></testsuite></testsuites>')
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    monkeypatch.setattr(subprocess, "run", sub)
+    grade = getattr(runs_bench_grade, "REAL_GRADE", None) or runs_bench_grade.grade
+    result = grade("quick-task", {"hidden": "hidden/quick-task"}, "ika100/todo-api", 12, "open")
+    assert result["error"] is None and result["passed"] == 1
+    with_copy = [cwd for cwd, has in seen if has]
+    assert with_copy, "the hidden tests were never copied into a checkout"
+    assert all(c.name.startswith("cplat-grade-") and clone not in c.parents and c != clone for c in with_copy)
+    assert not (clone / ".bench_hidden").exists() and not list(clone.rglob("hidden_*.py"))

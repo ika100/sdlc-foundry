@@ -143,3 +143,14 @@ def test_no_ref_runs_means_no_baseline_and_no_failure_ac_286_9(bt):  # AC-286.9
 def test_no_own_tokens_never_fails_ac_286_9(bt):  # AC-286.9
     change = bt.token_change([], [1_000_000])
     assert change.fail is False and change.mine is None
+
+
+def test_a_median_exactly_1_5x_the_ref_does_not_fail_ac_286_9(bt):  # AC-286.9
+    change = bt.token_change([1_450_000, 1_500_000, 1_550_000], [1_000_000, 1_000_000, 1_000_000])
+    assert change.mine == (1_500_000, 1_450_000, 1_550_000) and change.fail is False
+
+
+def test_a_difference_exactly_the_larger_spread_does_not_fail_ac_286_9(bt):  # AC-286.9
+    # medians 1.6M vs 1.0M (above 1.5x); the difference 0.6M equals the larger spread (1.2M to 1.8M)
+    change = bt.token_change([1_200_000, 1_600_000, 1_800_000], [1_000_000, 1_000_000, 1_000_000])
+    assert change.mine == (1_600_000, 1_200_000, 1_800_000) and change.fail is False

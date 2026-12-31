@@ -161,6 +161,33 @@ def test_the_test_run_gets_at_most_ten_minutes_ac_286_4(g, world):  # AC-286.4
     assert g.GRADE_LIMIT_S == 600 and 0 < world.seen[0]["timeout"] <= 600
 
 
+def test_the_time_spent_fetching_is_deducted_from_the_test_run_ac_286_4(g, world, monkeypatch):  # AC-286.4
+    """One deadline covers fetch, sync and tests: a fetch that takes 100 s (fake clock) leaves at most 500 s for the tests."""
+    class Clock:
+        now = 1000.0
+
+        def monotonic(self):
+            return self.now
+
+        def time(self):
+            return self.now
+
+        def sleep(self, s):
+            self.now += s
+    clock = Clock()
+    monkeypatch.setattr("runs_bench_grade.time", clock, raising=False)
+    slow = world.run
+
+    def run(cmd, cwd=None):
+        if "fetch" in [str(c) for c in cmd]:
+            clock.now += 100
+        return slow(cmd, cwd)
+    monkeypatch.setattr(runs_bench, "run", run)
+    real_grade(g)("quick-task", TASK, "ika100/todo-api", 12, "open")
+    assert world.seen, "the tests never ran"
+    assert 0 < world.seen[0]["timeout"] <= 500
+
+
 # ---------------- grade: faults (AC-286.4) ----------------
 
 def assert_fault(grade, error, commit=COMMIT):
