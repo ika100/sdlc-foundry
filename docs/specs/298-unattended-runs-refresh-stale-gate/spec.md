@@ -1,7 +1,7 @@
 ---
 spec_id: 298-unattended-runs-refresh-stale-gate
 title: Unattended runs refresh stale gate samples
-status: draft
+status: approved
 priority: P1
 shape: platform
 tracks: [1603]
@@ -65,6 +65,9 @@ Unattended runs.
 - **A6** A failed removal is a warning and does not make a good capture fail, because the next refresh removes the leftover (other option: exit 1; affects AC-298.3, AC-298.4).
 - **A7** When a capture is not possible, the run still builds all tasks and then stops once, because the capture needs the finished workflow (other option: stop before the first task; affects AC-298.8).
 - **A8** AC-266.9 is replaced, because otherwise a land conflict would still stop for a capture the run can now make (other option: keep the stop there; affects AC-298.9).
+- **A9** (decided by the user, 2026-12-31) The refresh may use the person's full GitHub login inside an unattended unit, in this command only, to create, push to, read and remove its own temporary repository. No other step gets the login, and the App gets no new permissions. This is an exception to AC-242.6 (AC-298.7).
+- **A10** (decided by the user, 2026-12-31) The refresh may delete its temporary repositories and their images without asking, including leftovers, but only those with both its name pattern and its marker (AC-298.3, AC-298.4).
+- **A11** (decided by the user, 2026-12-31) Captures use the account and the self-hosted runner of spec 255's private capture, and no paid GitHub Actions minutes (AC-298.1, AC-298.6).
 
 ## Notes for the architect
 
@@ -77,11 +80,7 @@ Unattended runs.
 
 ## Open questions
 
-None. Decided by the user on 2026-12-31:
-
-- The refresh may use the person's full GitHub login inside an unattended unit, in this command only, to create, push to, read and remove its own temporary repository. No other step gets the login, and the App gets no new permissions. This is an exception to AC-242.6 (AC-298.7).
-- The refresh may delete its temporary repositories and their images without asking, including leftovers, but only those with both its name pattern and its marker (AC-298.3, AC-298.4).
-- Captures use the account and the self-hosted runner of spec 255's private capture, and no paid GitHub Actions minutes (AC-298.1, AC-298.6).
+None.
 
 <!-- Priority levels (spec 196) for the product-manager's PRIORITY line: P0 an outage, data loss, a security problem, or something that blocks all other work; P1 a normal bug or feature; the fallback when nothing signals urgency; P2 cosmetic, a convenience, or something with an easy workaround. A reason is "P<n>: <phrase>", one of: P0: outage, data loss, security problem, blocks all other work; P1: normal bug or feature; P2: cosmetic, convenience, easy workaround. -->
 
@@ -90,3 +89,4 @@ None. Decided by the user on 2026-12-31:
 - 2026-12-31 created
 - 2026-12-31 priority P1 given by you
 - 2026-12-31 the three open questions answered by the user, all as suggested; AC-298.1, AC-298.4, AC-298.6 and AC-298.7 made more exact
+- 2026-12-31 approved
