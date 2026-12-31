@@ -46,6 +46,8 @@ A frozen test or a criterion of another spec that must change no longer stops th
 
 The person approves every recorded item once, before the merge: `cplat component ship land` prints `waiting for the person:` and the unit ends escalated with one question per item (`C<n>`). Answer with `cplat dispatch answer <item> --question C<n> --answer approve` (or `reject: <reason>`), or run `cplat spec corrections approve <spec> C<n>` or `cplat spec corrections reject <spec> C<n> --reason '<why>'`. A rejected item's file goes back to its frozen content and its task is built once more with your reason. An unattended session cannot approve.
 
+A frozen test change that only the person may approve (spec 296) is asked as one question naming the file, the line ranges and the content's sha256, and the proposed content is kept. Answer `approve` or `reject: <reason>` with `cplat dispatch answer` from your own session. The answer is bound to that file and that sha256: every later run of the spec applies an `approve` (recorded as approved by the user) or refuses a `reject` without asking again, and changed content gets a new question. An unattended session or a resume never approves, and `--approve` stays refused there.
+
 A frozen test may have its criterion ids only retagged one to one (`AC-a` to `AC-b`).
 
 `cplat spec test-diff --defer` applies that when an approved spec on the default branch records the pair (a strike line or a `(replaces AC-a)` marker). It also applies it when your recorded answer settles it. Merged, dropped or added ids stay refused. The frozen-test stops of one spec show as one need in `cplat needs`, with a question per file; answer each with `cplat dispatch answer <item> --question <file> --answer <text>`.

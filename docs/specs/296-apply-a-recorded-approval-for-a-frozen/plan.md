@@ -31,6 +31,7 @@ tasks:
     covers: [AC-296.3, AC-296.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: test-diff --defer applies or refuses a recorded bound answer and asks the person-only question; test-diff passes it
     files: [scripts/cplat/testdiff_defer.py, scripts/cplat/spec.py, tests/cplat/test_testdiff_defer_person.py, tests/cplat/test_testdiff_defer_retag.py, tests/cplat/test_1513_person_only_stops.py]
