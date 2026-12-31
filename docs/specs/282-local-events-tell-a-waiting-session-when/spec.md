@@ -85,3 +85,4 @@ Writing.
 - 2026-12-31 answer to the stop of spec-282.2 approved by the user: "Decided by the maintainer: resolve the conflict of PR #1867 with main through the land re-plan of spec 266. Merge main, re-plan and rebuild the tasks that touch scripts/cplat/cplat.py and scripts/cplat/runs.py on top of main's code, keep main's behaviour and tests, settle the docs index files, never force-push; then verify and land once the checks are green."
 - 2026-12-31 back to building: re-plan after a land conflict (spec 266)
 - 2026-12-31 done
+- 2026-12-31 correction C1 approved by the user: tests/cplat/test_282_events_dispatch.py (sha256 68e1099a8031c58cb9b0b0fa1f83cee3002bbe414b804c7ae189a5f7a8c5d21b)
