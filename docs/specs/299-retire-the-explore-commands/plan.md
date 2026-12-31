@@ -10,6 +10,7 @@ tasks:
     covers: [AC-299.8]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: The retro loses its Explore section
     files: [scripts/cplat/retro.py, scripts/cplat/retro_report.py, scripts/cplat/retro_explore.py, tests/cplat/test_188_retro.py]
