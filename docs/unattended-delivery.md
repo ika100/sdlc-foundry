@@ -131,6 +131,8 @@ Open the repo interactively once before the first headless run: Claude Code igno
 
 ### On a schedule (macOS launchd)
 
+`cplat` is not on the PATH outside a Claude session: the example uses the launcher's full path.
+
 <!-- sample: illustration -->
 ```xml
 <!-- ~/Library/LaunchAgents/com.me.shop-api-ship.plist -->
@@ -139,13 +141,11 @@ Open the repo interactively once before the first headless run: Claude Code igno
   <key>WorkingDirectory</key><string>/Users/me/Dev/shop-api</string>
   <key>ProgramArguments</key><array>
     <string>/bin/zsh</string><string>-lc</string>
-    <string>cplat headless "/component:ship 012" --quiet 23:30-07:00 --no-wait</string>
+    <string>/Users/me/.claude/plugins/marketplaces/sdlc-foundry/plugins/shared/bin/cplat headless "/component:ship 012" --quiet 23:30-07:00 --no-wait</string>
   </array>
   <key>StartCalendarInterval</key><dict><key>Hour</key><integer>8</integer><key>Minute</key><integer>0</integer></dict>
 </dict></plist>
 ```
-
-Outside a Claude session `cplat` is not on the PATH: use the plugin's launcher (`~/.claude/plugins/marketplaces/sdlc-foundry/plugins/shared/bin/cplat`), or `uv run <sdlc-foundry checkout>/scripts/cplat/cplat.py`.
 
 ## What has to be in place
 
@@ -255,16 +255,17 @@ A session that read secret material cannot publish anything from this machine un
 **What is refused while tainted:** `git push`, `gh` writes (only `view`, `list`, `checks`, `diff`, `status`, `watch` and `download` run), and `curl` and `wget` to a host other than localhost or with a body. So are `ssh`, `scp`, `rsync`, package publishing, WebFetch, WebSearch, every MCP tool and every `cplat` verb that pushes or files. Local reads, tests and edits keep working. The message is:
 
 ```
-refused: this session read secret material (<pattern>, <time>); publishing outside this machine is blocked. A person clears it with: cplat taint clear <session-id>
+refused: this session read secret material (<pattern>, <time>); publishing outside this machine is blocked. A person clears it with: <launcher> taint clear <session-id> --repo-dir <repo>
 ```
 
 **Clear it in your own terminal**, not through the agent (the hook and the command refuse it there):
 
 <!-- sample: manual: clears the taint records of real sessions on the user's machine -->
 ```bash
-cplat taint status            # which sessions are tainted, and by what
-cplat taint clear <session-id>
-cplat taint clear --all
+L=~/.claude/plugins/marketplaces/sdlc-foundry/plugins/shared/bin/cplat
+$L taint status --repo-dir <repo>            # which sessions are tainted, and by what
+$L taint clear <session-id> --repo-dir <repo>
+$L taint clear --all --repo-dir <repo>
 ```
 
 **Unattended runs** stop at the first refused publish and escalate with cause `decision` and the reason `secret read, publish refused: <rule>` (the rule, never the arguments, because the reason may appear in an issue). No further session starts.
