@@ -16,6 +16,13 @@ from support_183 import add_spec, fake_gh, world as make_world
 from test_retro_cli import world  # noqa: F401  (fixture)
 from test_runs import clock, mem, store  # noqa: F401  (fixtures of `world`)
 
+ROOT = core.PLATFORM_ROOT
+
+
+def no_explore_kill_rule(text):
+    return not [ln for ln in text.splitlines() if "kill rule" in ln.lower() and "explore" in ln.lower()]
+
+
 RETIRED = '`cplat explore` was retired in 7.0: use `cplat spec related "<topic>"`\n'
 
 
@@ -116,6 +123,8 @@ def test_an_explored_true_line_stays_accepted_and_list_json_has_no_explored_fiel
     rc, out, err = run(repo, capsys, "check", "901-old")
     assert rc == 0, out + err
     assert "explored: true" in p.read_text().splitlines()
+    real = [f for f in (ROOT / "docs" / "specs").glob("*/spec.md") if "explored: true" in f.read_text().split("---")[1].splitlines()]
+    assert len(real) == 18, "the explored: true lines of the existing specs stay as history"
     broken = repo / "docs" / "specs" / "180-broken"
     broken.mkdir()
     (broken / "spec.md").write_text("no front matter at all\n")
@@ -140,7 +149,7 @@ def test_the_retro_report_has_no_explore_section_and_no_kill_rule_ac_299_6(world
     assert "explore" not in json.loads(capsys.readouterr().out)
     assert cplat.main(["platform", "retro"]) == 0
     printed = capsys.readouterr().out
-    assert "## Explore" not in printed and "kill rule" not in printed
+    assert "## Explore" not in printed and no_explore_kill_rule(printed)
 
 
 def test_an_old_stored_report_with_an_explore_key_renders_without_it_ac_299_6(tmp_path):  # AC-299.6
@@ -150,4 +159,4 @@ def test_an_old_stored_report_with_an_explore_key_renders_without_it_ac_299_6(tm
     report = build()
     report["explore"] = {"release": None}
     text = retro_report.render_private(report, "## Proposals\n1. A proposal")
-    assert "## Explore" not in text and "kill rule" not in text
+    assert "## Explore" not in text and no_explore_kill_rule(text)

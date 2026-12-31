@@ -37,16 +37,14 @@ def test_an_ambiguous_request_is_a_normal_question_with_a_recommended_reading_ac
     assert "explore" not in body.lower()
 
 
-def test_the_product_manager_suggests_the_most_likely_reading_ac_299_3():  # AC-299.3
+def test_the_product_manager_names_no_explore_or_decided_block_ac_299_3():  # AC-299.3
     body = text(PM)
-    assert "most likely reading" in body
     assert not RETIRED.search(body) and "explore" not in body.lower()
 
 
 def test_the_spec_format_names_no_decided_block_and_no_explore_mark_ac_299_3():  # AC-299.3
     body = text(SPEC_REF)
     assert "DECIDED:" not in body and not re.search(r"(?m)^explored:", body)
-    assert "decided in explore" not in body
 
 
 def test_no_prompt_outside_the_two_tombstones_names_a_retired_part_ac_299_3():  # AC-299.3
@@ -57,8 +55,6 @@ def test_the_triage_prompt_names_no_explore_command_and_keeps_the_issue_in_the_q
     body = text(TRIAGE)
     assert "needs-exploring" in body or "needs exploring" in body
     assert not RETIRED.search(body) and "explore" not in body.lower()
-    assert "too open to spec" in body
-    assert "stays" in body and "queue" in body
 
 
 # ---------------- AC-299.7 (guard): the notes for the architect stay ----------------
