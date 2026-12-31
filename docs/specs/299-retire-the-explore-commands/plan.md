@@ -52,6 +52,7 @@ tasks:
     covers: [AC-299.3, AC-299.4, AC-299.7, AC-299.8]
     parallel_safe: true
     depends_on: [t6]
+    done: true
   - id: t8
     title: cplat explore retired, spec new --explored and spec discard gone, spec related kept
     files: [scripts/cplat/cplat.py, scripts/cplat/explore.py, scripts/cplat/spec_related.py, scripts/cplat/spec.py, scripts/cplat/spec_discard.py, scripts/cplat/taintrules.py, tests/cplat/test_188_explore_context.py, tests/cplat/test_188_spec_cli.py, tests/cplat/test_spec_related.py]
