@@ -71,8 +71,9 @@ def _tail(text: str) -> str:
 
 
 def run_tests(checkout: Path, hidden: Path, timeout: float) -> TestRun:
-    """Copy hidden/* into <checkout>/.bench_hidden/, `uv sync --frozen`, then pytest on the `hidden_*.py` files with a JUnit file
-    outside the checkout; one deadline of `timeout` seconds over both steps."""
+    """Copy hidden/* into <checkout>/.bench_hidden/, `uv sync --frozen --all-extras` (the sample keeps pytest in an extra), then pytest
+    on the `hidden_*.py` files with a JUnit file outside the checkout; one deadline of `timeout` seconds over both steps. The packages
+    go into the checkout's own `.venv`: the caller's shell can name another environment, which uv would overwrite."""
     import os
     deadline = time.monotonic() + timeout
     target = Path(checkout) / ".bench_hidden"
@@ -81,11 +82,12 @@ def run_tests(checkout: Path, hidden: Path, timeout: float) -> TestRun:
         if f.is_file() and f.name != "reference.patch":
             shutil.copy2(f, target / f.name)
     tmp = Path(tempfile.mkdtemp(prefix="cplat-junit-"))
-    env = {**os.environ, "SMOKE_BASE_URL": ""}
+    env = {**os.environ, "SMOKE_BASE_URL": "", "UV_PROJECT_ENVIRONMENT": str((Path(checkout) / ".venv").resolve())}
+    env.pop("VIRTUAL_ENV", None)
     try:
         steps = [
-            ["uv", "sync", "--frozen"],
-            ["uv", "run", "--frozen", "python", "-m", "pytest", *[f".bench_hidden/{p.name}" for p in sorted(Path(hidden).glob("hidden_*.py"))],
+            ["uv", "sync", "--frozen", "--all-extras"],
+            ["uv", "run", "--frozen", "--all-extras", "python", "-m", "pytest", *[f".bench_hidden/{p.name}" for p in sorted(Path(hidden).glob("hidden_*.py"))],
              "-q", "-p", "no:cacheprovider", "--junitxml", str(tmp / "grade.xml")],
         ]
         out = ""

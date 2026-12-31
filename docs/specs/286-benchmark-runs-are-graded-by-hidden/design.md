@@ -57,9 +57,9 @@ class TestRun:
     timed_out: bool
 
 def run_tests(checkout: Path, hidden: Path, timeout: float) -> TestRun:     # **tests replace this**
-    """Copy hidden/* into <checkout>/.bench_hidden/, `uv sync --frozen`, then
-    `uv run --frozen python -m pytest .bench_hidden/hidden_*.py -q -p no:cacheprovider --junitxml <tmp>/grade.xml`
-    with SMOKE_BASE_URL="" in the env; one deadline of `timeout` seconds over both."""
+    """Copy hidden/* into <checkout>/.bench_hidden/, `uv sync --frozen --all-extras`, then
+    `uv run --frozen --all-extras python -m pytest .bench_hidden/hidden_*.py -q -p no:cacheprovider --junitxml <tmp>/grade.xml`
+    with SMOKE_BASE_URL="" and UV_PROJECT_ENVIRONMENT=<checkout>/.venv in the env; one deadline of `timeout` seconds over both."""
 
 def parse_junit(xml: str) -> tuple[int, int, list[str]]:   # (passed, total, failing test names = the testcase `name`); errors and failures fail, skips count as failed
 def delivered_commit(repo: str, pr: int, state: str) -> str:   # `gh pr view <pr> --repo <repo> --json headRefOid,mergeCommit`; open → headRefOid, merged → mergeCommit.oid (A1)

@@ -178,3 +178,25 @@ def test_check_reference_fetch_fault_and_missing_hidden_tests(world, monkeypatch
     monkeypatch.setattr(rbg, "hidden_dir", none)
     with pytest.raises(PlatformError, match="benchmark build has no hidden tests"):
         rbg.check_reference("build", TASKS)
+
+
+def test_run_tests_installs_the_extras_into_the_checkouts_own_environment(monkeypatch, tmp_path):
+    """The sample keeps pytest in an extra, and uv would overwrite the environment the caller's shell names."""
+    import subprocess
+    monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", "/elsewhere/.venv")
+    monkeypatch.setenv("VIRTUAL_ENV", "/elsewhere/.venv")
+    calls = []
+
+    def run(cmd, *a, **kw):
+        calls.append(([str(c) for c in cmd], kw["env"]))
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    monkeypatch.setattr(subprocess, "run", run)
+    checkout, hidden = tmp_path / "co", tmp_path / "hid"
+    checkout.mkdir()
+    hidden.mkdir()
+    (hidden / "hidden_a.py").write_text("")
+    rbg.run_tests(checkout, hidden, 5)
+    assert [c[:2] for c, _ in calls] == [["uv", "sync"], ["uv", "run"]]
+    for cmd, env in calls:
+        assert "--all-extras" in cmd
+        assert env["UV_PROJECT_ENVIRONMENT"] == str((checkout / ".venv").resolve()) and "VIRTUAL_ENV" not in env
