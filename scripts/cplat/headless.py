@@ -457,7 +457,8 @@ def run_once(cmd: list[str], repo: Path, log: Path, minutes: float, run_id: str 
     session_env = {"CPLAT_SESSION_ID": session_id} if session_id else {}
     prompt = cmd[cmd.index("-p") + 1] if "-p" in cmd[:-1] else ""
     with log.open("a") as fh, telemetry.session(repo, run_id, settings.workflow_of(prompt) or "headless") as otel:
-        fh.write(f"\n=== {clock():%Y-%m-%d %H:%M:%S} {shlex.join(cmd)}\n")
+        header = shlex.join(cmd).replace("\r", "\\r").replace("\n", "\\n")   # one line, so `last_message` reads only what the session wrote
+        fh.write(f"\n=== {clock():%Y-%m-%d %H:%M:%S} {header}\n")
         fh.flush()
         try:
             p = subprocess.Popen(cmd, cwd=repo, stdout=subprocess.PIPE, stderr=fh, text=True, errors="replace",
