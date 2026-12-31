@@ -262,7 +262,13 @@ def _stream(d: Path, ident: str, gone: Callable[[], bool], command: str, pid: in
             with contextlib.suppress(OSError):
                 (d / f"{ident}.{LEFT}").write_text("")
             where = f" (pid {pid})" if pid else ""
-            print(f"TIMEOUT: {command} still runs detached{where} after {round(FRONT_SECONDS / 60)} min; run the same command "
+            note = ""
+            if command.endswith("quiet test-fast"):      # #1898: a full run is slow, not hung; say how far it is
+                with contextlib.suppress(Exception):
+                    import quiet
+                    import quiet_limit
+                    note = f" [{quiet_limit.progress_note(quiet.log_dir(Path.cwd()))}]"
+            print(f"TIMEOUT: {command} still runs detached{where} after {round(FRONT_SECONDS / 60)} min{note}; run the same command "
                   "again to follow it and get its result, or stop: the next session is told its result", flush=True)
             return 2
         pause(STREAM_POLL)
