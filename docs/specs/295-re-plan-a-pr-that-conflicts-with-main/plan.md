@@ -17,6 +17,7 @@ tasks:
     covers: [AC-295.1, AC-295.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: The land re-plan start checks out, merges a diverged branch, sets changes aside, else stops once
     files: [scripts/cplat/land_replan.py, scripts/cplat/buildcmd.py, scripts/cplat/supervisor.py, tests/cplat/test_land_replan_start_295.py]
