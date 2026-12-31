@@ -1,7 +1,7 @@
 ---
 spec_id: 282-local-events-tell-a-waiting-session-when
 title: Local events tell a waiting session when something finishes
-status: building
+status: done
 priority: P1
 shape: platform
 explored: true
@@ -84,3 +84,4 @@ Writing.
 - 2026-12-30 done
 - 2026-12-31 answer to the stop of spec-282.2 approved by the user: "Decided by the maintainer: resolve the conflict of PR #1867 with main through the land re-plan of spec 266. Merge main, re-plan and rebuild the tasks that touch scripts/cplat/cplat.py and scripts/cplat/runs.py on top of main's code, keep main's behaviour and tests, settle the docs index files, never force-push; then verify and land once the checks are green."
 - 2026-12-31 back to building: re-plan after a land conflict (spec 266)
+- 2026-12-31 done
