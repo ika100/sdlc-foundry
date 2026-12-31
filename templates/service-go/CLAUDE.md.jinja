@@ -86,6 +86,8 @@ internal/server/                 chi router, handlers, middleware{% if needs_obs
 
 CI's `docker` job builds the static binary into `gcr.io/distroless/static-debian12:nonroot` (no shell; probes are Kubernetes-side) and pushes on `main` (`latest`, `sha-<short>`) and on `v*.*.*` tags (semver tags; the tag is passed as `VERSION` build arg). Registry: `{{ docker_registry }}/{{ project_name }}`.
 
+Main attests the published manifest's provenance and one SBOM per architecture where GitHub allows it, and the platform's SECURITY.md shows how to verify it.
+
 ## Deployment
 
 This repo ships **only a container image**. Kubernetes manifests, environment wiring (e.g. `API_URL`), replicas, resources and exposure belong to the system's `system` repo (platform ADR-017): register the component with `/component:add {{ project_name }}` in the system's repo (needs the GitHub topic `deployable-service`, set by `/component:new`), then `/instance:promote {{ project_name }} --to <env>`. Change how the service runs by editing its entry under `components:` in that repo's `system.yaml`; change the port, probe paths or user in the Dockerfile/app and update the entry to match.

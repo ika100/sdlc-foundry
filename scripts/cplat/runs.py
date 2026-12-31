@@ -8,7 +8,8 @@ Public API for the callers (ship, pr wait, headless, doctor) and for later specs
   followup(run_id, kind, data) -> warning | None                     a follow-up line of a finished run (spec 181)
   import_records(records) -> warning | None                          the records of a remote slot into this buffer (spec 265)
   person_answer(shown_at=, answered_at=, option=, refs=, minutes_total=)  one `person` follow-up per item answered (spec 192)
-  flush(budget=, strict=) -> FlushResult                             buffer (and pending filings) -> store
+  dispatch_wait(repo, item, spec, reason, start, end)                one `dispatch-wait` follow-up, run_id `wait-<12 hex>` (spec 270)
+  flush(budget=, strict=) -> FlushResult                           buffer (and pending filings) -> store
   store_status() / buffered_count() / pending_count()                for `cplat platform doctor`
   attach_point(repo) / link_parent(run_id)                           nested runs and headless parents
   current(repo_dir) -> run_id | None                                 the recorded run a command in repo_dir runs inside
@@ -772,6 +773,25 @@ def person_answer(*, shown_at: str, answered_at: str, option: str, refs: list[tu
               "issue": int(ident) if kind == "issue" else None, "option": option, "questions": 1, "minutes": each}
              for kind, repo, ident in refs]
     return _buffer_followups(items)
+
+
+def _utc_z(when: datetime.datetime | str) -> str:
+    """A UTC `Z` stamp of a datetime or ISO string; a naive one is local time."""
+    if isinstance(when, str):
+        when = datetime.datetime.fromisoformat(when.replace("Z", "+00:00"))
+    return _iso(when.astimezone(datetime.timezone.utc))
+
+
+def dispatch_wait(repo: str, item: str, spec: str | None, reason: str, start: datetime.datetime | str,
+                  end: datetime.datetime | str) -> str | None:
+    """One `dispatch-wait` follow-up: a ready item held as `ship-busy` or `overlaps` from `start` to `end` (spec 270,
+    AC-270.9), with a fresh run_id. Same warning contract as `person_answer`."""
+    try:
+        data = {"repo": repo, "item": item, "spec": spec, "reason": reason, "from": _utc_z(start), "to": _utc_z(end)}
+    except Exception as e:  # noqa: BLE001
+        return _emit(_warning(f"recording failed: {type(e).__name__}: {e}", buffered_count(), 0))
+    return _buffer_followups([{"schema": SCHEMA, "followup": "dispatch-wait", "signature": "dispatch-wait",
+                               "run_id": f"wait-{secrets.token_hex(6)}", "at": _iso(utcnow()), **data}])
 
 
 def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, fields: dict | None = None) -> str | None:

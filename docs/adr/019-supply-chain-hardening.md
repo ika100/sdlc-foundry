@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-10-07
 
+**Amended 2026-12-30 (spec 280):** service and web images carry build provenance and SBOM attestations on main ([ADR-185](185-service-images-carry-provenance-and-sbom-attestations.md)); cosign signing stays out.
+
 ## Decision
 
 1. **Actions are pinned by commit SHA** (`uses: owner/repo@<40 hex> # vX`) in the platform's own workflows and in every generated repo. A mutable tag such as `@v4` lets a compromised upstream release run in our CI with our tokens. `scripts/pin-actions.py` resolves and rewrites pins; `--check` is a CI guard on the platform. Dependabot's `github-actions` ecosystem (now configured in every generated repo and in the platform) keeps the SHAs current and understands the version comment.
@@ -12,4 +14,4 @@
 
 ## Not included (deliberately)
 
-- **Keyless signing / SLSA attestations** (cosign, `actions/attest-build-provenance`): attestations need GitHub Enterprise for private repos, and cosign's public-good Sigstore writes the repository identity to a public transparency log. Revisit when a repo is public or a private Sigstore is available. BuildKit's own provenance attestation stays at its default.
+- **Keyless signing / SLSA attestations** (attestations are superseded by [ADR-185](185-service-images-carry-provenance-and-sbom-attestations.md); cosign signing stays out) (cosign, `actions/attest-build-provenance`): attestations need GitHub Enterprise for private repos, and cosign's public-good Sigstore writes the repository identity to a public transparency log. Revisit when a repo is public or a private Sigstore is available. BuildKit's own provenance attestation stays at its default.

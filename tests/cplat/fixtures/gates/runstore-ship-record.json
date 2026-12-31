@@ -1,73 +1,78 @@
 {
  "schema": 1,
- "run_id": "20261225T175216Z-e2880461",
+ "run_id": "20261227T203325Z-b002494f",
  "kind": "ship",
  "repo": "acme/svc",
- "spec": "001-create-and-list-in-memory-tasks",
- "platform_version": "6.0.1",
+ "spec": "001-create-and-list-tasks-in-memory",
+ "platform_version": "6.2.0",
  "mode": "interactive",
- "started_at": "2026-12-25T17:52:16Z",
- "ended_at": "2026-12-25T18:05:40Z",
+ "started_at": "2026-12-27T20:33:25Z",
+ "ended_at": "2026-12-27T20:46:50Z",
  "phases": [
   {
    "name": "plan",
-   "started_at": "2026-12-25T17:52:16Z",
-   "ended_at": "2026-12-25T17:53:56Z"
+   "started_at": "2026-12-27T20:33:25Z",
+   "ended_at": "2026-12-27T20:35:17Z"
   },
   {
    "name": "build",
-   "started_at": "2026-12-25T17:53:56Z",
-   "ended_at": "2026-12-25T17:58:46Z"
+   "started_at": "2026-12-27T20:35:17Z",
+   "ended_at": "2026-12-27T20:41:28Z"
   },
   {
    "name": "build:tests",
-   "started_at": "2026-12-25T17:54:04Z",
-   "ended_at": "2026-12-25T17:54:09Z"
+   "started_at": "2026-12-27T20:35:26Z",
+   "ended_at": "2026-12-27T20:35:36Z"
   },
   {
    "name": "build:implement",
-   "started_at": "2026-12-25T17:54:09Z",
-   "ended_at": "2026-12-25T17:57:37Z"
+   "started_at": "2026-12-27T20:35:36Z",
+   "ended_at": "2026-12-27T20:39:11Z"
   },
   {
    "name": "build:qa",
-   "started_at": "2026-12-25T17:57:37Z",
-   "ended_at": "2026-12-25T17:57:46Z"
+   "started_at": "2026-12-27T20:39:11Z",
+   "ended_at": "2026-12-27T20:39:21Z"
   },
   {
    "name": "build:verify",
-   "started_at": "2026-12-25T17:57:46Z",
-   "ended_at": "2026-12-25T17:58:26Z"
+   "started_at": "2026-12-27T20:39:21Z",
+   "ended_at": "2026-12-27T20:40:28Z"
+  },
+  {
+   "name": "build:docs",
+   "started_at": "2026-12-27T20:40:28Z",
+   "ended_at": "2026-12-27T20:41:15Z"
   },
   {
    "name": "build:image",
-   "started_at": "2026-12-25T17:58:26Z",
-   "ended_at": "2026-12-25T17:58:44Z"
+   "started_at": "2026-12-27T20:41:15Z",
+   "ended_at": "2026-12-27T20:41:24Z"
   },
   {
    "name": "build:close",
-   "started_at": "2026-12-25T17:58:44Z",
-   "ended_at": "2026-12-25T17:58:46Z"
+   "started_at": "2026-12-27T20:41:24Z",
+   "ended_at": "2026-12-27T20:41:28Z"
   },
   {
    "name": "pr",
-   "started_at": "2026-12-25T17:58:46Z",
-   "ended_at": "2026-12-25T17:59:10Z"
+   "started_at": "2026-12-27T20:41:28Z",
+   "ended_at": "2026-12-27T20:41:55Z"
   },
   {
    "name": "land",
-   "started_at": "2026-12-25T17:59:10Z",
-   "ended_at": "2026-12-25T18:02:12Z"
+   "started_at": "2026-12-27T20:41:55Z",
+   "ended_at": "2026-12-27T20:44:08Z"
   },
   {
    "name": "deploy",
-   "started_at": "2026-12-25T18:02:12Z",
-   "ended_at": "2026-12-25T18:05:40Z"
+   "started_at": "2026-12-27T20:44:08Z",
+   "ended_at": "2026-12-27T20:46:50Z"
   },
   {
    "name": "done",
-   "started_at": "2026-12-25T18:05:40Z",
-   "ended_at": "2026-12-25T18:05:40Z"
+   "started_at": "2026-12-27T20:46:50Z",
+   "ended_at": "2026-12-27T20:46:50Z"
   }
  ],
  "ci_rounds": 2,
@@ -79,7 +84,7 @@
  "parent": null,
  "shape": "service-python",
  "ships": [
-  "20261225T175217Z-5febbb97"
+  "20261227T203327Z-465326fb"
  ],
  "agents": [
   {
@@ -94,15 +99,7 @@
     "conflicts_resolved": 0,
     "replans": 0
    },
-   "events": [
-    {
-     "id": "task-merge:1",
-     "kind": "task-merge",
-     "task": "t1",
-     "into": "t2",
-     "reason": "acceptance tests of t1 criteria go through the t2 routes; t1 alone cannot turn them green"
-    }
-   ]
+   "events": []
   },
   {
    "id": "svc:tester|service-python|sonnet",
@@ -123,7 +120,7 @@
    "agent": "svc:reviewer",
    "shape": "service-python",
    "model": "opus",
-   "model_id": null,
+   "model_id": "sonnet",
    "counts": {},
    "events": []
   },
@@ -132,7 +129,7 @@
    "agent": "svc:coder",
    "shape": "service-python",
    "model": "sonnet",
-   "model_id": null,
+   "model_id": "claude-sonnet-5-5",
    "counts": {
     "fix_rounds": {
      "lint/type": 0,
@@ -158,8 +155,8 @@
    "events": []
   },
   {
-   "id": "svc:deployment|service-python|sonnet",
-   "agent": "svc:deployment",
+   "id": "svc:docs-writer|service-python|sonnet",
+   "agent": "svc:docs-writer",
    "shape": "service-python",
    "model": "sonnet",
    "model_id": null,
@@ -202,19 +199,19 @@
     "name": "test",
     "decision": "run",
     "rule": "mandatory:acceptance-test",
-    "reason": "acceptance-test changed (tests/test_smoke_ac_001_1_ac_001_3.py)"
+    "reason": "acceptance-test changed (tests/test_smoke_tasks.py)"
    },
    {
     "name": "acceptance",
     "decision": "run",
     "rule": "mandatory:acceptance-test",
-    "reason": "acceptance-test changed (tests/test_smoke_ac_001_1_ac_001_3.py)"
+    "reason": "acceptance-test changed (tests/test_smoke_tasks.py)"
    },
    {
     "name": "security",
     "decision": "run",
     "rule": "mandatory:acceptance-test",
-    "reason": "acceptance-test changed (tests/test_smoke_ac_001_1_ac_001_3.py)"
+    "reason": "acceptance-test changed (tests/test_smoke_tasks.py)"
    },
    {
     "name": "image",
@@ -234,7 +231,7 @@
   "acceptance": "passed",
   "security": "passed"
  },
- "waiting_s": 540.0591449737549,
+ "waiting_s": 540.0588529109955,
  "waits": [
   {
    "wait": "component ship wait",
@@ -260,26 +257,26 @@
   "env": "dev",
   "outcome": "passed",
   "base_url": "http://svc.acme-dev.localhost:8088",
-  "passed": 4,
+  "passed": 5,
   "failed": 0,
   "skipped": 0,
-  "total": 4,
-  "duration_s": 0.9,
+  "total": 5,
+  "duration_s": 1.0,
   "retried": false,
   "flaky": [],
   "reason": null,
   "criteria": {
    "AC-001.1": "passed",
-   "AC-001.3": "passed"
+   "AC-001.4": "passed"
   },
   "failing": [],
   "filed": null,
-  "digest": "sha256:8c5156ff8f6c4a7b1b2114c365673dc32b5c49d9485893f75a382cbc39af6fb1",
+  "digest": "sha256:72443ce1ecd03d3547989d7f1663c2b731bb3c681d9bbf9e6abe1afa05cf2303",
   "class": null,
   "attempts": 1,
   "read_only": false,
-  "image": "sha-116b3fa72e315fbf5f662648301d9f1dab09d12d",
-  "at": "2026-12-25T18:05:39Z"
+  "image": "sha-aa6cdadb3ac9c64f47aae3afda3c5a97c418d01a",
+  "at": "2026-12-27T20:46:49Z"
  },
  "promotion": {
   "staging": {
@@ -300,16 +297,16 @@
   },
   "used": {
    "minutes": 13.4,
-   "invocations": 12,
+   "invocations": 13,
    "reruns": 0,
-   "cost": 1.7932
+   "cost": 2.0299
   },
   "limit": null,
   "phase": null,
   "point": null,
   "parts": {
-   "acme/svc:001-create-and-list-in-memory-tasks": {
-    "T": 1,
+   "acme/svc:001-create-and-list-tasks-in-memory": {
+    "T": 2,
     "C": 7
    }
   },
@@ -317,7 +314,7 @@
  },
  "usage": {
   "sessions": [
-   "18b1694e-effe-485a-88a6-d127a8bb1e62"
+   "a3b752a3-3a47-419e-a3bf-2423f73bccb9"
   ],
   "price_table": "2026-11-21",
   "incomplete": null,
@@ -325,10 +322,10 @@
    "calls": 3,
    "failed_calls": 0,
    "input": 6,
-   "output": 416,
-   "cache_read": 239878,
-   "cache_write": 1440,
-   "cost_usd": 0.0635196,
+   "output": 369,
+   "cache_read": 173205,
+   "cache_write": 1407,
+   "cost_usd": 0.04908,
    "cost_complete": true,
    "models_without_price": []
   },
@@ -337,19 +334,19 @@
     "calls": 2,
     "failed_calls": 0,
     "input": 4,
-    "output": 228,
-    "cache_read": 159424,
-    "cache_write": 954,
-    "cost_usd": 0.0412308
+    "output": 234,
+    "cache_read": 114969,
+    "cache_write": 942,
+    "cost_usd": 0.0323998
    },
    "land": {
     "calls": 1,
     "failed_calls": 0,
     "input": 2,
-    "output": 188,
-    "cache_read": 80454,
-    "cache_write": 486,
-    "cost_usd": 0.0222888
+    "output": 135,
+    "cache_read": 58236,
+    "cache_write": 465,
+    "cost_usd": 0.0166802
    }
   },
   "by_role": {
@@ -357,10 +354,10 @@
     "calls": 3,
     "failed_calls": 0,
     "input": 6,
-    "output": 416,
-    "cache_read": 239878,
-    "cache_write": 1440,
-    "cost_usd": 0.0635196
+    "output": 369,
+    "cache_read": 173205,
+    "cache_write": 1407,
+    "cost_usd": 0.04908
    }
   },
   "by_model": {
@@ -368,10 +365,10 @@
     "calls": 3,
     "failed_calls": 0,
     "input": 6,
-    "output": 416,
-    "cache_read": 239878,
-    "cache_write": 1440,
-    "cost_usd": 0.0635196
+    "output": 369,
+    "cache_read": 173205,
+    "cache_write": 1407,
+    "cost_usd": 0.04908
    }
   }
  }

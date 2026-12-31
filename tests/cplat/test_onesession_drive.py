@@ -131,4 +131,4 @@ def test_the_run_record_gets_the_one_session_section_and_the_reviewer_is_counted
     assert rc == 0, out + err
     name, value = sections[-1]
     assert name == "one_session" and value["outcome"] == "passed" and value["reviews"] == 1 and value["rounds"] == 0
-    assert value["fault"] == {"status": "done", "selected": 2, "tried": 2, "caught": 2} and spawned == ["reviewer"]
+    assert value["fault"] == {"status": "done", "selected": 2, "tried": 2, "caught": 2, "carried": 0} and spawned == ["reviewer"]

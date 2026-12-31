@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import io
 import json
 import re
@@ -12,6 +13,7 @@ import yaml
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 import core
+import ghaccess
 import gitops
 import newsvc
 import pr_rules
@@ -146,7 +148,11 @@ def create(org: str, name: str, operators: list[str], systems: dict[str, str], p
         if on:
             argv.append(flag)
     req = newsvc.resolve(argv)
-    r = newsvc.execute(req)
+    if no_github:
+        r = newsvc.execute(req)
+    else:
+        with ghaccess.full_login_scope(f"create repo {org}/{name}"):
+            r = newsvc.execute(req)
     r.title = f"New cluster repo: {org}/{name}"
     r.data["extra_steps"] = r.next_steps[len(newsvc._next_steps(req)):]   # what only this run needs (e.g. protect main by hand)
     return r
@@ -285,8 +291,10 @@ def _pr(repo: Path, branch: str, title: str, body: str) -> str:
     tree = [p for p in ("rendered", "cluster") if (repo / p).exists() or run(["git", "ls-files", "--", p], cwd=repo).stdout.strip()]
     run(["git", "add", "-A", "--", "cluster.yaml", *tree], cwd=repo)
     run(["git", *core.git_identity(repo), "commit", "-q", "-s", "-m", title], cwd=repo)
-    run(["git", "push", "-q", "-u", "origin", branch], cwd=repo)
-    out = run(["gh", "pr", "create", "--base", "main", "--title", title, "--body", body], cwd=repo).stdout.strip().splitlines()
+    slug = (core.origin_remote(repo) or ("", ""))[1]
+    with ghaccess.full_login_for(slug or "none/none", f"open a pull request in the cluster repo {slug}") if slug else contextlib.nullcontext():
+        run(["git", "push", "-q", "-u", "origin", branch], cwd=repo)
+        out = run(["gh", "pr", "create", "--base", "main", "--title", title, "--body", body], cwd=repo).stdout.strip().splitlines()
     return out[-1] if out else ""
 
 
