@@ -38,6 +38,7 @@ tasks:
     covers: [AC-299.8]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t6
     title: The two explore commands become tombstones; plugin versions; docs check reads moved-to
     files: [plugins/component/commands/explore.md, plugins/system/commands/explore.md, plugins/component/README.md, plugins/system/README.md, plugins/issue/README.md, docs/rules/plugins/component/commands/explore.yml, docs/rules/plugins/system/commands/explore.yml, plugins/component/.claude-plugin/plugin.json, plugins/system/.claude-plugin/plugin.json, plugins/svc/.claude-plugin/plugin.json, plugins/issue/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, scripts/check-docs.py, tests/cplat/test_plugins_114.py, tests/cplat/test_274_4x_removed.py, tests/cplat/test_284_data_rule.py, tests/cplat/test_188_prompts.py]
