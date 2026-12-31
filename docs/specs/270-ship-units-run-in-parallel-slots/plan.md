@@ -24,12 +24,14 @@ tasks:
     covers: [AC-270.1, AC-270.2, AC-270.4, AC-270.7, AC-270.8, AC-270.9, AC-270.10]
     parallel_safe: true
     depends_on: [t1, t2, t6]
+    done: true
   - id: t4
     title: status and plan show slots.ship and the ship units line
     files: [scripts/cplat/dispatch_view.py, scripts/cplat/dispatch_status_text.py, docs/JSON-OUTPUTS.md, tests/cplat/test_dispatch_view_ship_slots_unit.py, tests/cplat/test_167_policy_plan.py, tests/cplat/support_json_outputs.py, tests/cplat/test_dispatch_view_remote.py]
     covers: [AC-270.1, AC-270.2, AC-270.8, AC-270.10]
     parallel_safe: true
     depends_on: [t2, t10]
+    done: true
   - id: t5
     title: A shared git ref lock is waited out for up to 30 s; the land of a second branch merges the moved main
     files: [scripts/cplat/gitlock.py, scripts/cplat/core.py, scripts/cplat/land_merge.py, tests/cplat/test_gitlock_shared_unit.py]
