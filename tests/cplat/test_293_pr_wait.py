@@ -85,3 +85,13 @@ def test_the_refusal_is_not_announced_outside_a_limited_session(repo, refusing, 
     assert s.mod("ghaccess").limited() is None
     stale(repo, refusing)
     assert not refused_lines(refusing.said, "rerun")
+
+
+def test_a_cancelled_run_the_session_may_not_rerun_is_no_red_check_but_a_command_for_a_person(repo, refusing, monkeypatch):  # #1894
+    monkeypatch.setenv("CPLAT_GH_ACCESS", "limited:shop")
+    to_land(repo, refusing)
+    refusing.checks = [[check("Analyze (actions)", "cancel")]]
+    with pytest.raises(core.PlatformError, match="may not rerun it") as e:
+        ship.land(repo, timeout=3600, interval=20)
+    assert "gh run rerun 42 -R acme/shop-api" in str(e.value.hint)
+    assert not any("red" in ln or "fail" in ln for ln in refusing.said), refusing.said
