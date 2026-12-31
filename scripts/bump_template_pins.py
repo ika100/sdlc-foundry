@@ -17,6 +17,10 @@ Spec 081: it also bumps the devbox pins of the gate tools (GATE_TOOLS) in every 
 only (a 0.x tool stays within its 0.minor), using the version resolver devbox itself uses. The Python templates run pip-audit with uvx: its pin
 (PIP_AUDIT_VERSION in scripts/deps.sh) follows PyPI under the same rule.
 
+Spec 276: after the pin bumps it regenerates every template's devbox.lock from scratch (refresh_locks), so a moved pin
+or a floating tool that moved upstream changes the lock in the same pull request; its `template-install` check then
+installs every changed template from the new lock. A failed install keeps the old lock and is noted.
+
 Lines it cannot map back (Jinja on the line, or ambiguous) are reported, never guessed.
 """
 from __future__ import annotations
@@ -157,6 +161,43 @@ def bump_pip_audit(templates_dir: Path) -> tuple[list[str], list[str]]:
     return changes, notes
 
 
+def lock_packages(path: Path) -> object:
+    try:
+        return json.loads(path.read_text()).get("packages")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def refresh_locks(templates_dir: Path, copier: list[str], run=subprocess.run) -> tuple[list[str], list[str]]:
+    """Spec 276: regenerate the devbox.lock of every template from scratch; returns (changes, notes).
+
+    The defaults are rendered, the rendered lock is deleted and `devbox install` resolves it anew, so a floating tool
+    (`@latest`) moves and a moved pin is locked. The lock is copied back only when its `packages` differ.
+    """
+    changes, notes = [], []
+    for f in sorted(templates_dir.glob("*/devbox.json*")):
+        name, committed = f.parent.name, f.parent / "devbox.lock"
+        if not committed.is_file():
+            continue
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "project"
+            try:
+                render(f.parent, project, copier)
+            except (subprocess.CalledProcessError, OSError) as e:
+                notes.append(f"{name}: render failed, kept the old lock: {(str(e).strip().splitlines() or [''])[-1][:150]}")
+                continue
+            (project / "devbox.lock").unlink(missing_ok=True)
+            res = run(["devbox", "install"], cwd=project, capture_output=True, text=True)
+            fresh = project / "devbox.lock"
+            if res.returncode != 0 or not fresh.is_file():
+                lines = ((res.stderr or res.stdout or "").strip().splitlines() or ["no output"])
+                notes.append(f"{name}: devbox install failed, kept the old lock: {lines[-1]}")
+            elif lock_packages(fresh) != lock_packages(committed):
+                committed.write_text(fresh.read_text())
+                changes.append(f"{name}: devbox.lock refreshed")
+    return changes, notes
+
+
 def source_of(template_dir: Path, rel: str) -> Path | None:
     for candidate in (template_dir / rel, template_dir / f"{rel}.jinja"):
         if candidate.is_file():
@@ -267,6 +308,14 @@ def main(argv: list[str]) -> int:
         print(f"gate tools: {len(changes)} pin(s) bumped" + "".join(f"\n  {c}" for c in changes))
         for n in notes:
             print(f"  note: {n}")
+        if shutil.which("devbox") is None:
+            print("devbox locks: skipped, devbox is not installed")
+        else:
+            locks, lock_notes = refresh_locks(ROOT / "templates", copier)
+            total += len(locks)
+            print(f"devbox locks: {len(locks)} refreshed" + "".join(f"\n  {c}" for c in locks))
+            for n in lock_notes:
+                print(f"  note: {n}")
     for n in names:
         tool = UPDATERS[n]["commands"][0][0]
         if shutil.which(tool) is None:
