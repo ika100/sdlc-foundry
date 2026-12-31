@@ -17,6 +17,7 @@ tasks:
     covers: [AC-299.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Remove the explore-stop benchmark workflow
     files: [scripts/cplat/benchmark/tasks.json, scripts/cplat/runs.py, scripts/cplat/runs_bench.py, tests/cplat/test_188_explore_stop.py, tests/cplat/test_190_prompts_benchmark.py]
