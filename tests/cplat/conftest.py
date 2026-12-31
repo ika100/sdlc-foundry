@@ -21,17 +21,20 @@ _git_auto_maintenance_off()
 
 def _own_tmpdir() -> None:
     """#1666: a suite started without `cplat quiet` keeps what its tests leave (uv-<hash>.lock) out of the shared temp folder.
-    Set at import in the controller, so xdist workers inherit it; removed when the process ends."""
+    Set at import in the controller, so xdist workers inherit it; removed when the process ends, or by a later run when this one
+    was killed (suitetemp.py)."""
     import atexit
-    import shutil
     import tempfile
 
     if os.environ.get("PYTEST_XDIST_WORKER"):
         return
-    own = tempfile.mkdtemp(prefix="cplat-suite-")
-    os.environ["TMPDIR"] = own
+    import suitetemp
+    base = Path(tempfile.gettempdir())
+    suitetemp.sweep(base)
+    own, _lock = suitetemp.create(base)   # the descriptor stays open, and so the lock held, until the process ends
+    os.environ["TMPDIR"] = str(own)
     tempfile.tempdir = None
-    atexit.register(shutil.rmtree, own, True)
+    atexit.register(suitetemp.remove, own)
 
 
 _own_tmpdir()
@@ -188,8 +191,6 @@ def no_run_environment(monkeypatch):
     CPLAT_UNIT, CPLAT_RUN_PARENT, ...), so the suite gives the same result inside and outside a run. Tests set their own."""
     for name in [n for n in os.environ if n.startswith("CPLAT_")]:
         monkeypatch.delenv(name, raising=False)
-    # Spec 270 (AC-270.11): a test never sees the load of the machine it runs on; the host tests set their own reading.
-    monkeypatch.setenv("CPLAT_HOST_PROBE", "0.0,64.0")
 
 
 @pytest.fixture(autouse=True)
