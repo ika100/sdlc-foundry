@@ -90,3 +90,4 @@ None.
 - 2026-12-23 answer to the stop of spec-274.3 approved by the user: "No markers needed: spec 114 has an approved changelog bullet (the person approved spec 274 with A4 on 2026-12-23); committed, the approval check has no findings. Go on with ship pr and land."
 - 2026-12-23 answer to the stop of spec-274.3 approved by the user: "not in this PR; name it as a follow-up in the PR body"
 - 2026-12-31 AC-274.1 superseded by AC-299.2 (spec 299): the retired explore commands stay as the only two tombstones; the rest is kept
+- 2026-12-31 approved: the criteria above are superseded by spec 299; the person approved this with spec 299 (assumption A8)

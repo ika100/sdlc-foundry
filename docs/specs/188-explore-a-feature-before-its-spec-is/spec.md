@@ -75,3 +75,4 @@ As the platform owner, I want to see whether explored specs need fewer revisions
 - 2026-11-12 building
 - 2026-11-13 done: verified; explore-stop eval passed (#701)
 - 2026-12-31 AC-188.1 to AC-188.12 superseded by AC-299.1 and AC-299.3 to AC-299.8 (spec 299): the kill rule is met and the explore commands are retired
+- 2026-12-31 approved: the criteria above are superseded by spec 299; the person approved this with spec 299 (assumption A8)

@@ -1,7 +1,7 @@
 ---
 spec_id: 299-retire-the-explore-commands
 title: Retire the explore commands
-status: draft
+status: approved
 priority: P2
 shape: platform
 docs: needed
@@ -69,3 +69,4 @@ None.
 
 - 2026-12-31 created
 - 2026-12-31 priority P2 given by you
+- 2026-12-31 approved
