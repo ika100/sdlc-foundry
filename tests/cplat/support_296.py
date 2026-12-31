@@ -46,7 +46,7 @@ def bound_text(text: str, file: str, lines: str, digest: str) -> str:
     return f"{text} ({file}, lines {lines}, sha256 {digest})"
 
 
-def person_answer(world, text, content, lines, *, file=FILE, record=True, write_file=True, unit="spec-007.1"):
+def person_answer(world, text, content, lines, *, file=FILE, record=True, write_file=True, unit="spec-007.1", blob=None):
     """Commit a bound answer line for `content` of `file` on the branch, with `content` in the file (or the file removed when
     `content` is None), and record the commit as `cplat dispatch answer` does. Returns the commit and the full line text."""
     full = bound_text(text, file, lines, sha(content))
@@ -62,7 +62,13 @@ def person_answer(world, text, content, lines, *, file=FILE, record=True, write_
     git(world.root, "add", "-A")
     git(world.root, "commit", "-qm", f"docs(spec): answer to the stop of {SPEC} about {file}")
     commit = git(world.root, "rev-parse", "HEAD")
-    if record:
+    if record and blob:
+        try:
+            answer_records.record(testdiff_defer.repo_slug(world.root), SPEC, commit, unit, full, file=file, sha256=sha(content),
+                                  lines=lines, verdict="approve", blob=blob)
+        except TypeError as e:
+            raise AssertionError(f"answer_records.record takes no lines, verdict and blob yet: {e}") from e
+    elif record:
         answer_records.record(testdiff_defer.repo_slug(world.root), SPEC, commit, unit, full)
     return commit, full
 

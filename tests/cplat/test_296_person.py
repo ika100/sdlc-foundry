@@ -172,6 +172,15 @@ def test_the_proposal_is_found_in_the_answer_commit_and_checked_by_its_sha_ac_29
     assert tp().proposal(world.root, d) == SKIPPED.encode()                # no blob given: the answer commit is the source
 
 
+def test_a_kept_blob_is_a_proposal_source_without_an_answer_commit_copy_ac_296_3(world):  # AC-296.3
+    import testdiff_defer
+    person_answer(world, "approve", SKIPPED, SKIP_LINES, write_file=False)
+    (d,) = tp().decisions(world.root, world.red, FILE)
+    assert tp().proposal(world.root, d) is None                          # no blob, no copy in the commit or on the default branch
+    blob = testdiff_defer.store_blob(world.root, SKIPPED.encode())
+    assert tp().proposal(world.root, d, blob) == SKIPPED.encode()
+
+
 def test_a_blob_with_another_content_is_no_proposal_ac_296_4(world):  # AC-296.4
     person_answer(world, "approve", SKIPPED, SKIP_LINES, write_file=False)
     world.write(OLD)

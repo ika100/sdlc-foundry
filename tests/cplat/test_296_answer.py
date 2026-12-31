@@ -62,6 +62,22 @@ def changelog(path):
     return re.findall(r'^- \d{4}-\d\d-\d\d answer to the stop of spec-007\.1 approved by the user: "(.*)"$', path.read_text(), re.M)
 
 
+def closed(sid):
+    """`cplat needs` holds the question of the file as answered."""
+    import frozen_need
+    import runlist
+    asked = [soft(q) for q in frozen_need.spec_questions(runlist.collect(30, repo=SLUG, spec=sid)["runs"], SLUG, sid)]
+    return [q["key"] for q in asked] == [A] and all(q["answered"] is True for q in asked)
+
+
+def resume_answer(wt):
+    """What the next start of the unit hands its session: the answers of the stop, `<text> (<file>)`."""
+    import dispatch_state
+    import dispatch_units
+    unit = dispatch_state.read_unit(wt) or {}
+    return dispatch_units.stop_answer({"kind": "ship", "status": "escalated", "answers": unit.get("answers")})
+
+
 def nothing_recorded(sid, wt, spec_md, followups, file=A):
     assert changelog(spec_md) == []
     assert not (wt / file).exists() or (wt / file).read_text() == BEFORE
@@ -80,6 +96,7 @@ def test_an_approve_writes_the_proposed_content_and_a_bound_line_in_one_commit_a
     changed = git(wt, "show", "--name-only", "--format=", "HEAD").split()
     assert A in changed and f"docs/specs/{sid}/spec.md" in changed
     assert any("Undo: git -C" in ln for ln in r.lines)
+    assert closed(sid)
 
 
 def test_an_approve_is_recorded_in_the_ledger_and_trusted_ac_296_3(world, followups):  # AC-296.3
@@ -143,6 +160,8 @@ def test_a_reject_puts_the_file_back_and_records_the_reason_ac_296_5(world, foll
     line = soft(followups[0])
     assert (line["followup"], line["verdict"], line["file"], line["sha256"]) == ("frozen-test-answer", "reject", A, sha(SKIPPED))
     assert f"answered {A}: spec 007; it goes on from build" in r.lines
+    assert closed(sid)
+    assert resume_answer(wt) == f"reject: the skip hides a defect ({A})"     # the reason reaches the next coder
 
 
 @pytest.mark.parametrize("text", ["maybe", "yes", "no", "rejected", "reject:", "reject"])

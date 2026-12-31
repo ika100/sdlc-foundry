@@ -13,7 +13,7 @@ import pytest
 
 import spec
 import testdiff_defer
-from support_239 import CHANGED_VALUE, FILE, OLD, WHY, git, world  # noqa: F401  (fixture)
+from support_239 import CHANGED_VALUE, FILE, OLD, SPEC, WHY, git, world  # noqa: F401  (fixture)
 from support_296 import (FEWER, FEWER_LINES, NEW_FILE, NEW_TEXT, SKIP_LINES, SKIPPED, bound_text, decoded, person_answer, question,
                          refusals, sha, soft)
 
@@ -143,6 +143,30 @@ def test_an_approve_of_this_content_is_applied_as_approved_by_the_user_ac_296_3(
     assert (item["file"], item["kind"], item["sha256"], item["lines"]) == (FILE, "answer", sha(SKIPPED), SKIP_LINES)
     assert item["reason"] == f"answer of {spec.today()}: approve"
     assert refusals(world) == [] and world.ledger() == []
+
+
+def test_the_pr_lists_the_applied_approval_with_the_approved_test_changes_ac_296_3(world):  # AC-296.3
+    import runs_built
+    world.unattended()
+    world.with_run()
+    person_answer(world, "approve", SKIPPED, SKIP_LINES)
+    assert world.defer(FILE)[0] == 0
+    section = runs_built.pr_section(world.root, SPEC)
+    assert section and "test change approved" in section and FILE in section
+
+
+def test_a_kept_blob_is_the_source_of_the_write_back_without_an_answer_commit_copy_ac_296_3(world):  # AC-296.3
+    world.unattended()
+    world.with_run()
+    world.write(SKIPPED)
+    assert world.defer(FILE)[0] == 1                                     # the refusal keeps the proposal as a git blob
+    (item,) = refusals(world)
+    assert item["blob"]
+    assert (world.root / FILE).read_text() == OLD
+    person_answer(world, "approve", SKIPPED, SKIP_LINES, write_file=False, blob=item["blob"])   # the answer commit holds no copy
+    rc, out, err = world.defer(FILE)
+    assert rc == 0 and out.splitlines() == [applied_line(SKIP_LINES)], out + err
+    assert (world.root / FILE).read_text() == SKIPPED
 
 
 def test_a_later_test_diff_passes_the_file_while_it_keeps_the_content_ac_296_3(world):  # AC-296.3
@@ -296,7 +320,8 @@ def test_the_refusal_of_approve_names_what_an_unattended_run_does_ac_296_3(world
     world.unattended()
     world.write(SKIPPED)
     _, _, err = world.test_diff("--approve", FILE, "--reason", "the person said so")
-    assert err.splitlines()[1] == FIX
+    fix = err.splitlines()[1]
+    assert fix.startswith("  fix:") and "--defer" in fix and "recorded approve" in fix
 
 
 def test_the_deferred_approval_of_spec_239_is_unchanged_ac_296_9(world):  # AC-296.9

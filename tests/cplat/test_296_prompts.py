@@ -29,13 +29,17 @@ def test_an_escalation_of_the_task_names_the_coders_lines_ac_296_7():  # AC-296.
     text = read(APPROVAL)
     assert "frozen test:" in text
     lines = [ln for ln in text.splitlines() if "frozen test:" in ln]
-    assert any("escalat" in ln or "question" in ln for ln in lines), lines
+    told = [ln for ln in lines if "escalat" in ln or "question" in ln]
+    # an escalation of the task is told to quote the file, the ranges and the reason of those lines
+    assert any(all(word in ln for word in ("file", "ranges", "reason")) for ln in told), lines
 
 
 def test_the_approval_reference_knows_the_persons_answer_and_rejection_ac_296_5():  # AC-296.5
     text = read(APPROVAL)
     assert "rejected by the person" in text
     assert "reject:" in text
+    handover = [ln for ln in text.splitlines() if "rejected by the person" in ln or "reject:" in ln]
+    assert any("coder" in ln and "<reason>" in ln for ln in handover), handover   # the reason goes to the task's next coder
 
 
 def test_the_approval_reference_names_the_third_way_to_approve_ac_296_3():  # AC-296.3
