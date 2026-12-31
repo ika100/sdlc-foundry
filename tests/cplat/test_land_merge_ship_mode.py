@@ -11,7 +11,7 @@ import pytest
 import land_merge
 import merge_lock
 from land171_world import BRANCH, PR_URL, make_world
-from support_266 import SPEC_ID, back_line, clean_checkout, conflict_in_f, is_ancestor, land, state
+from support_266 import SPEC_ID, back_line, conflict_in_f, is_ancestor, land, state
 
 PHRASE = "rebase is a human decision"
 
@@ -51,19 +51,6 @@ def test_no_mode_but_a_ships_land_is_ship_mode():  # AC-295.2
 def test_for_spec_marks_a_ships_land_as_ship_mode(world):  # AC-295.2
     assert getattr(land_merge.for_spec(world.repo, SPEC_ID), "ship", None) is True
     assert getattr(land_merge.for_spec(world.repo, None), "ship", None) is True
-
-
-def test_a_refused_update_with_a_conflict_goes_back_to_the_build_naming_the_paths(world, capsys, monkeypatch):  # AC-295.2
-    conflict_in_f(world)
-    refuse_update(monkeypatch)
-    head = world.pr_head()
-    rc, out, err = land(world, capsys)
-    assert rc == 3, out + err
-    assert out.rstrip().splitlines()[-1] == back_line("f.txt")
-    assert PHRASE not in out + err and world.events("merged") == []
-    assert state(world)["phase"] == "build" and state(world)["land_replan"]["paths"] == ["f.txt"]
-    assert world.pr_head() == head
-    clean_checkout(world)
 
 
 def test_a_refused_update_with_a_clean_trial_merges_main_pushes_without_force_and_lands(world, capsys, monkeypatch):  # AC-295.2

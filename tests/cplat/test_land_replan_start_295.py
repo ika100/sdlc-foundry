@@ -1,19 +1,16 @@
 """Spec 295 acceptance tests: the start of a land re-plan fixes what it can and stops once for the rest (AC-295.3 to AC-295.5).
 
 The world is the land world of spec 171 with the plan of spec 266 (support_266.py); `replan-land` is called through `cplat.main`.
-The answer to the stop (AC-295.5) runs in the dispatcher world of spec 167, as in test_266_answer.py.
+The answer to the stop is spec 266's (test_266_answer.py): the stop is recorded as phase `land`, land re-plan `stopped`, cause `decision`.
 """
-import json
 import re
 
 import pytest
 
 import ship
-from dispatch_world import git as dgit, world as dispatch_world  # noqa: F401  (fixture)
-from land171_world import BRANCH, make_world
-from land171_world import git
-from support_266 import (SPEC_DIR, SPEC_ID, build, clean_checkout, commit_all, conflict_in_f, feature_commit, go_back, is_ancestor,
-                         spec_in_worktree, state, stopped_spec, tasks)
+from land171_world import BRANCH, git, make_world
+from support_266 import (SPEC_DIR, build, clean_checkout, commit_all, conflict_in_f, feature_commit, go_back, is_ancestor, state,
+                         tasks)
 
 PLAN_MD = f"{SPEC_DIR}/plan.md"
 COULD_NOT_START = "the land re-plan could not start:"
@@ -156,24 +153,3 @@ def test_a_re_plan_without_ship_state_stops_with_the_same_prefix(world, capsys):
     rc, out, err = build(world, capsys, "replan-land")
     assert rc != 0
     assert f"{COULD_NOT_START} " in out + err and "no pending land re-plan" in out + err
-
-
-LINE = "answered: spec 007; it goes on from build (re-plan after a land conflict)"
-CANNOT_START = f"{COULD_NOT_START} the layout of plan.md is not one `replan-land` can edit (task t1)"
-
-
-def test_the_answer_to_that_stop_goes_on_from_the_build_with_the_count_at_zero(dispatch_world):  # AC-295.5
-    world = dispatch_world
-    sid = stopped_spec(world, reason=CANNOT_START, phase="land")
-    path = dgit(world.worktree("spec-007"), "rev-parse", "--absolute-git-dir") + "/cplat-ship.json"
-    with open(path) as f:
-        st = json.load(f)
-    st["land_replan"] = {"count": 1, "state": "stopped", "paths": ["f.txt"], "reason": CANNOT_START}
-    with open(path, "w") as f:
-        json.dump(st, f)
-    r = world.run("answer", "spec-7", "--answer", "go on")
-    assert r.rc == 0 and LINE in r.lines, r
-    with open(path) as f:
-        st = json.load(f)
-    assert st["phase"] == "build" and st["land_replan"]["count"] == 0 and st["land_replan"]["state"] == "pending"
-    assert "Answer: \"go on\"" in spec_in_worktree(world, sid).read_text()

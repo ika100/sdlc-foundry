@@ -133,6 +133,9 @@ def test_the_supervisor_runs_the_replan_unit_when_the_land_re_plan_waits_for_the
 def test_the_replan_unit_is_never_derived_otherwise(repo, land_replan):  # AC-295.6
     finish_all(repo)
     units.prepare(repo, "ship", SPEC_ID)
+    head = git(repo, "rev-parse", "HEAD")
+    write_state(repo, count=1, state="pending", paths=["f.txt"], pre=head, base=head)
+    assert "replan" in [u["id"] for u in units.prepare(repo, "ship", SPEC_ID)["units"]]       # derived while it waits for the architect
     write_state(repo, **land_replan)
     units.prepare(repo, "ship", SPEC_ID)
     assert "replan" not in ids(repo)
