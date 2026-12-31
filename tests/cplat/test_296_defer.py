@@ -279,7 +279,7 @@ def test_a_rejection_of_one_content_does_not_reject_another_ac_296_5(world):  # 
     person_answer(world, "reject: no", SKIPPED, SKIP_LINES, write_file=False)
     world.write(FEWER)
     rc, out, _ = world.defer(FILE)
-    assert rc == 1 and "rejected by the person" not in out and ASKED in out
+    assert rc == 1 and "rejected by the person" not in out and ASKED in out  # interface: the --defer line for a rejection
 
 
 # ---------------- AC-296.6: an unattended answer never counts ----------------

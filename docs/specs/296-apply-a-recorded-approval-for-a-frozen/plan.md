@@ -24,6 +24,7 @@ tasks:
     covers: [AC-296.5, AC-296.7, AC-296.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t7
     title: ADR-152 amendment, spec 239 and 275 notes, dispatch and unattended docs, changelog fragment
     files: [docs/adr/152-deferred-test-approval-is-a-recorded-exception.md, docs/specs/239-unattended-runs-record-a-deferred/spec.md, docs/specs/275-unattended-runs-apply-a-recorded-frozen/spec.md, docs/dispatch.md, docs/unattended-delivery.md, docs/changelog.d/296-recorded-frozen-test-approval.added.md]

@@ -20,7 +20,7 @@ def read(rel):
 @pytest.mark.parametrize("rel", CODERS)
 def test_a_coder_reports_a_frozen_test_it_judges_wrong_in_one_line_per_file_ac_296_7(rel):  # AC-296.7
     text = read(rel)
-    assert REPORT_LINE in text, rel  # interface: the report line the build reads is fixed by AC-296.7
+    assert REPORT_LINE in text, rel
     assert "report a needed test change once as an open question" not in text, rel  # interface: the old instruction the criterion replaces
     assert "Never edit, skip or weaken them" in text, rel                # the hard rule stays word for word (register R3)
 
@@ -36,9 +36,9 @@ def test_an_escalation_of_the_task_names_the_coders_lines_ac_296_7():  # AC-296.
 
 def test_the_approval_reference_knows_the_persons_answer_and_rejection_ac_296_5():  # AC-296.5
     text = read(APPROVAL)
-    assert "rejected by the person" in text
+    assert "rejected by the person" in text  # interface: the --defer line the build reads to hand the reason on
     assert "reject:" in text
-    handover = [ln for ln in text.splitlines() if "rejected by the person" in ln or "reject:" in ln]
+    handover = [ln for ln in text.splitlines() if "rejected by the person" in ln or "reject:" in ln]  # interface: the --defer line the build reads
     assert any("coder" in ln and "<reason>" in ln for ln in handover), handover   # the reason goes to the task's next coder
 
 
