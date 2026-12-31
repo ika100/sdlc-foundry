@@ -54,7 +54,7 @@ A frozen test may have its criterion ids only retagged one to one (`AC-a` to `AC
 
 For a small single-repo change you can let one session build it instead of the plan, tester, coder and reviewer chain. It is an option; today's path stays the default and nothing adds the flag for you ([ADR-181](adr/181-one-session-build-trades-locked-tests-for-fault-check-and-independent-review.md)).
 
-**When to use it.** [Measured](FOUNDRY-VS-PLAIN.md#one-session-instead-of-many-agents): same hidden-test result for less than half the cost, but weaker tests on a hard task. Keep today's path for data migrations and security.
+**When to use it.** [Measured](FOUNDRY-VS-PLAIN.md#one-session-instead-of-many-agents): same hidden-test result; on a hard task, equally strong tests for two thirds of the cost. Keep today's path for data migrations and security.
 
 ```
 /component:build <n> --one-session
