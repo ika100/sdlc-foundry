@@ -1,7 +1,7 @@
 ---
 spec_id: 295-re-plan-a-pr-that-conflicts-with-main
 title: Re-plan a PR that conflicts with main automatically
-status: draft
+status: approved
 priority: P1
 shape: platform
 tracks: [1811]
@@ -79,3 +79,4 @@ None.
 
 - 2026-12-31 created
 - 2026-12-31 priority P1 proposed: P1: normal bug or feature
+- 2026-12-31 approved
