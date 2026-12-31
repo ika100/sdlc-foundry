@@ -33,6 +33,8 @@ def prompts_with_the_retired_names():
 def test_an_ambiguous_request_is_a_normal_question_with_a_recommended_reading_ac_299_3(rel):  # AC-299.3
     body = text(rel)
     assert "(Recommended)" in body
+    # the suggested answer comes first, with alternatives beside it (the question's shape)
+    assert "suggested answer first" in body
     assert not RETIRED.search(body)
     assert "explore" not in body.lower()
 
@@ -40,6 +42,14 @@ def test_an_ambiguous_request_is_a_normal_question_with_a_recommended_reading_ac
 def test_the_product_manager_names_no_explore_or_decided_block_ac_299_3():  # AC-299.3
     body = text(PM)
     assert not RETIRED.search(body) and "explore" not in body.lower()
+
+
+def test_the_suggested_answer_is_the_most_likely_reading_with_other_readings_ac_299_3():  # AC-299.3
+    body = " ".join(text(PM).split())
+    assert "the suggested answer is the most likely reading of the request" in body   # interface: the criterion's words
+    assert re.search(r"with (one or two|1-2) other readings as alternatives", body)
+    # the question carries a suggested answer, so the prompt that asks it keeps "(Recommended)" first
+    assert re.search(r"(?i)suggested answer first", text(SPEC_COMMANDS[0]))
 
 
 def test_the_spec_format_names_no_decided_block_and_no_explore_mark_ac_299_3():  # AC-299.3
