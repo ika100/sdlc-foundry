@@ -1,7 +1,7 @@
 ---
 spec_id: 280-service-images-carry-provenance-and-an
 title: Service images carry provenance and an SBOM
-status: building
+status: done
 priority: P2
 shape: platform
 tracks: [1535]
@@ -81,3 +81,4 @@ As a security reviewer, I want to read the SBOM of a released image from the ima
 - 2026-12-26 approved
 - 2026-12-30 building
 - 2026-12-31 answer to the stop of spec-280.1 given by the Claude session that runs the dispatcher: "t9 is done on the branch (commit d86cabe0): both main paths and the release verified on a temporary public repo, exit 0 each; gate samples recaptured, gate-samples.py check passes; the repo and its package are deleted, so the human step is settled. Go on with verification and landing."
+- 2026-12-31 done
