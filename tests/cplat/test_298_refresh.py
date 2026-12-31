@@ -3,6 +3,7 @@ the `capture()` seam, `Outcome`) and the CLI. The capture seam and the preflight
 (nothing, restamp, capture), the exit 3 line, `--check`, the order of the leftovers' removal and the detached wait are checked here."""
 import datetime as dt
 import json
+import re
 from datetime import timedelta
 
 import pytest
@@ -114,11 +115,67 @@ def test_a_capture_that_fails_is_returned_unchanged_and_the_committed_samples_st
 
 # ---------------- AC-298.4: leftovers older than 3 hours go first ----------------
 
-def test_old_leftovers_are_removed_before_a_new_repository_is_created(repo, seams):  # AC-298.4
+def pipeline(tmp_path, monkeypatch, *, removal_ok: bool = True) -> FakeGh:
+    """The real capture against a scripted `gh` whose `variable` call fails right after the repository was created."""
+    settings_file(tmp_path, monkeypatch, capture_settings())
+    monkeypatch.delenv("CPLAT_GH_ACCESS", raising=False)
+    fake = FakeGh(tmp_path, monkeypatch)
+    reachable(fake)
+    fake.rule("variable", rc=1, stderr="HTTP 500 ghp_secretsecret123456 refused\n")
+    if not removal_ok:
+        fake.rule("DELETE", rc=1, stderr="HTTP 403: forbidden\n")
+        fake.rule("delete", rc=1, stderr="HTTP 403: forbidden\n")
+    fake.rule("repos", stdout="[]")
+    fake.rule("repo", "list", stdout="[]")
+    fake.rule("")
+    return fake
+
+
+def created_name(fake: FakeGh) -> tuple[int, str]:
+    for i, j in enumerate(fake.joined()):
+        m = re.search(r"gate-capture-\d{8}t\d{6}z-[0-9a-f]{6}", j)
+        if m and "create" in j:
+            return i, m.group(0)
+    raise AssertionError("no repository was created: " + "; ".join(fake.joined()))
+
+
+def test_leftovers_are_listed_before_any_repository_is_created(repo, tmp_path, monkeypatch):  # AC-298.4
+    fake = pipeline(tmp_path, monkeypatch)
     scan_change(repo)
     module("gate_refresh").refresh(repo)
-    assert [c[0] for c in seams["calls"]] == ["leftovers", "capture"]
-    assert seams["calls"][0][1:] == (OWNER, timedelta(hours=3))
+    calls = fake.joined()
+    made, _ = created_name(fake)
+    listed = [i for i, j in enumerate(calls) if ("repos" in j or "repo list" in j) and "create" not in j and "variable" not in j]
+    assert listed and min(listed) < made
+
+
+# ---------------- AC-298.3: the repository is removed before the command returns ----------------
+
+def test_a_github_call_failing_after_the_create_exits_3_and_removes_the_repository(repo, tmp_path, monkeypatch):  # AC-298.3
+    fake = pipeline(tmp_path, monkeypatch)
+    scan_change(repo)
+    head, before = git(repo, "rev-parse", "HEAD"), (repo / MANIFEST).read_text()
+    out = module("gate_refresh").refresh(repo)
+    assert out.code == 3 and out.reason.startswith("a GitHub call failed at ")
+    made, name = created_name(fake)
+    calls = fake.joined()
+    gone = [i for i, j in enumerate(calls) if name in j and i > made and ("delete" in j.lower()) and "packages" not in j]
+    assert gone, calls
+    images = [i for i, j in enumerate(calls) if name in j and "packages" in j and "DELETE" in j]
+    assert not images or max(images) < min(gone)
+    assert git(repo, "rev-parse", "HEAD") == head and (repo / MANIFEST).read_text() == before
+    assert "ghp_secretsecret" not in "\n".join(out.lines) and "ghp_secretsecret" not in out.reason
+
+
+def test_a_failed_removal_is_one_warning_line_and_the_exit_code_stays(repo, tmp_path, monkeypatch, capsys):  # AC-298.3
+    fake = pipeline(tmp_path, monkeypatch, removal_ok=False)
+    scan_change(repo)
+    out = module("gate_refresh").refresh(repo)
+    _, name = created_name(fake)
+    text = "\n".join([*out.lines, capsys.readouterr().out])
+    warnings = [ln for ln in text.splitlines() if ln.startswith("WARNING:")]
+    assert out.code == 3 and len(warnings) == 1
+    assert f"{OWNER}/{name}" in warnings[0] and f"cplat platform gate-samples leftovers --remove {OWNER}/{name}" in warnings[0]
 
 
 # ---------------- AC-298.6: a machine that cannot capture ----------------
@@ -189,12 +246,22 @@ def leftover_listing(now: dt.datetime) -> str:
                        row("svc", 900, "a service")])
 
 
-def test_leftovers_lists_each_with_its_age_and_no_other_repository(repo, tmp_path, monkeypatch, capsys):  # AC-298.4
+AAA = "gate-capture-20261231t070000z-aaaaaa"
+
+
+def image_rules(fake: FakeGh) -> None:
+    """The leftover AAA published one container image; deletes succeed; every other package is not found."""
+    fake.rule("DELETE", "packages")
+    fake.rule("packages", f"container/{AAA}", stdout=json.dumps({"name": AAA, "package_type": "container"}))
+    fake.rule("packages", stdout=json.dumps([{"name": AAA, "package_type": "container"}]))
+
+
+def test_leftovers_lists_each_with_its_age_images_and_no_other_repository(repo, tmp_path, monkeypatch, capsys):  # AC-298.4
     settings_file(tmp_path, monkeypatch, capture_settings())
     monkeypatch.delenv("CPLAT_GH_ACCESS", raising=False)
     fake = FakeGh(tmp_path, monkeypatch)
     reachable(fake)
-    fake.rule("packages", rc=1, stderr="gh: Not Found (HTTP 404)\n")
+    image_rules(fake)
     fake.rule("repos", stdout=leftover_listing(dt.datetime.now(dt.timezone.utc)))
     fake.rule("repo", "list", stdout=leftover_listing(dt.datetime.now(dt.timezone.utc)))
     fake.rule("")
@@ -202,10 +269,27 @@ def test_leftovers_lists_each_with_its_age_and_no_other_repository(repo, tmp_pat
     assert cplat.main(["platform", "gate-samples", "leftovers", "--json"]) == 0
     [entry] = json.loads(capsys.readouterr().out)
     assert entry["repo"] == f"{OWNER}/gate-capture-20261231t070000z-aaaaaa"
-    assert 295 <= entry["age_minutes"] <= 310 and entry["images"] == []
+    assert 295 <= entry["age_minutes"] <= 310 and len(entry["images"]) == 1
     assert cplat.main(["platform", "gate-samples", "leftovers"]) == 0
     [line] = capsys.readouterr().out.strip().splitlines()
-    assert line.startswith(f"{OWNER}/gate-capture-20261231t070000z-aaaaaa") and "5h" in line and "images: 0" in line
+    assert line.startswith(f"{OWNER}/gate-capture-20261231t070000z-aaaaaa") and "5h" in line and "images: 1" in line
+
+
+def test_removing_a_leftover_with_an_image_removes_the_image_then_the_repository(repo, tmp_path, monkeypatch):  # AC-298.4
+    settings_file(tmp_path, monkeypatch, capture_settings())
+    monkeypatch.delenv("CPLAT_GH_ACCESS", raising=False)
+    fake = FakeGh(tmp_path, monkeypatch)
+    reachable(fake)
+    image_rules(fake)
+    fake.rule("repos", stdout=leftover_listing(dt.datetime.now(dt.timezone.utc)))
+    fake.rule("repo", "list", stdout=leftover_listing(dt.datetime.now(dt.timezone.utc)))
+    fake.rule("")
+    monkeypatch.chdir(repo)
+    assert cplat.main(["platform", "gate-samples", "leftovers", "--remove", f"{OWNER}/{AAA}"]) == 0
+    calls = fake.joined()
+    image = next(i for i, j in enumerate(calls) if "packages" in j and "DELETE" in j and AAA in j)
+    gone = next(i for i, j in enumerate(calls) if "packages" not in j and AAA in j and "delete" in j.lower())
+    assert image < gone
 
 
 def test_leftovers_says_so_when_there_is_none(repo, tmp_path, monkeypatch, capsys):  # AC-298.4

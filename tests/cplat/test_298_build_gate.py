@@ -7,6 +7,7 @@ import shutil
 
 import pytest
 
+import runs
 import spec
 from support_298 import BASE_TEXT, NEXT_STEP, REAL_SCRIPT, WORKFLOW, module, write_manifest
 from test_replan import SPEC_ID, build, commit, write_plan
@@ -164,6 +165,32 @@ def test_after_the_persons_capture_the_run_goes_on(repo, capsys, seams):  # AC-2
     rc, out, err = resolved(capsys, repo, "t3")
     assert rc == 0, out + err
     assert "STOPPED" not in out and seams["refreshes"] == before
+
+
+def test_the_persons_step_is_recorded_in_the_run_with_its_reason(repo, capsys, seams, monkeypatch):  # AC-298.8
+    platform(repo)
+    not_possible(seams)
+    added: list[tuple] = []
+    monkeypatch.setattr(runs, "current_run", lambda r: "run-298")
+    monkeypatch.setattr(runs, "current", lambda r: "run-298")
+    monkeypatch.setattr(runs, "add_to", lambda run_id, name, item, **kw: added.append((run_id, name, item)))
+    rc, out, err = build(capsys, repo, "schedule")
+    assert rc == 0, err
+    steps = [item for run_id, name, item in added if name == "person_steps"]
+    assert len(steps) == 1 and steps[0]["step"] == "gate samples capture" and steps[0]["reason"] == REASON and steps[0]["at"]
+
+
+def test_a_later_workflow_change_after_the_stop_stops_again(repo, capsys, seams):  # AC-298.8
+    platform(repo)
+    not_possible(seams)
+    done(repo, "t1", "t2", "t3")
+    rc, out, err = resolved(capsys, repo, "t3")
+    assert rc == 4, out + err
+    (repo / WORKFLOW).write_text(BASE_TEXT.replace("pytest", "pytest -q"))      # a later change to the workflow
+    commit(repo, "ci: another change")
+    rc, out, err = resolved(capsys, repo, "t3")
+    assert rc == 4, out + err
+    assert [ln for ln in out.splitlines() if ln.startswith("STOPPED: ")]
 
 
 def test_a_failed_capture_is_a_defect_of_the_branch_naming_the_workflow_tasks(repo, capsys, seams):  # AC-298.5

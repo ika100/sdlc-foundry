@@ -1,15 +1,18 @@
 """Spec 298: the GitHub steps of a capture (scripts/cplat/gate_capture_gh.py) and the `gate_capture` setting, against a scripted `gh`
 on PATH (support_298.FakeGh). Covers the preflight of AC-298.6, the marker, the removal and the leftovers of AC-298.3 and AC-298.4, the
 kept log of AC-298.5 and the full login of AC-298.7. No GitHub access."""
+import builtins
 import datetime as dt
 import json
 import os
 import re
 import subprocess
+import time
 from datetime import timedelta
 
 import pytest
 
+import cplat
 import core
 from support_298 import (OWNER, RUNNER, FakeGh, capture_settings, is_package_delete, is_repo_delete, module, platform_repo,
                          reachable, settings_file)
@@ -277,3 +280,45 @@ def test_the_refresh_calls_use_the_full_login_say_so_once_and_leak_no_token(fake
     text = "\n".join([*outcome.lines, cap.out, cap.err])
     assert f"using your full GitHub login: check gate sample captures in {owner}" in text
     assert "ghs_apptoken" not in text
+
+
+@pytest.mark.parametrize("limited", [False, True])
+def test_the_login_message_comes_once_and_before_the_first_call(fake, tmp_path, monkeypatch, capsys, limited):  # AC-298.7
+    owner = f"acme-once-{'lim' if limited else 'open'}"
+    reachable(fake, login=owner)
+    settings_file(tmp_path, monkeypatch, capture_settings(owner=owner))
+    if limited:
+        monkeypatch.setenv("CPLAT_GH_ACCESS", "limited:sys")
+    repo = platform_repo(tmp_path / "repo")
+    monkeypatch.chdir(repo)
+    sentence = f"using your full GitHub login: check gate sample captures in {owner}"
+    spoken: list[float] = []
+    real_print = builtins.print
+
+    def spy(*args, **kwargs):
+        if sentence in " ".join(str(a) for a in args):
+            spoken.append(time.time())
+        real_print(*args, **kwargs)
+
+    monkeypatch.setattr(builtins, "print", spy)
+    assert cplat.main(["platform", "gate-samples", "refresh", "--check"]) == 0
+    cap = capsys.readouterr()
+    assert (cap.out + cap.err).count(sentence) == 1
+    if spoken:
+        assert spoken[0] <= min(c["t"] for c in fake.calls())
+
+
+def test_a_gh_call_outside_the_refresh_keeps_the_app_token(fake, tmp_path, monkeypatch):  # AC-298.7
+    owner = "acme-outside"
+    reachable(fake, login=owner)
+    fake.rule("")
+    settings_file(tmp_path, monkeypatch, capture_settings(owner=owner))
+    monkeypatch.setenv("GH_TOKEN", "ghs_apptoken0123456789")
+    monkeypatch.setenv("CPLAT_GH_ACCESS", "limited:sys")
+    monkeypatch.delenv("CPLAT_GH_LOGIN", raising=False)
+    assert module("gate_refresh").check(platform_repo(tmp_path / "repo")).code == 0
+    subprocess.run(["gh", "api", "repos/other/thing"], env=os.environ.copy(), capture_output=True, check=False)
+    *own, outside = fake.calls()
+    assert own and all(c["login"] == "1" for c in own)
+    assert outside["args"] == ["api", "repos/other/thing"] and outside["login"] is None
+    assert outside["token"] == "ghs_apptoken0123456789"
