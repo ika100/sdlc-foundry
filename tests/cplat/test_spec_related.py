@@ -4,7 +4,46 @@ It replaces `cplat spec list --all` there, whose output grows with every spec (a
 import json
 
 import cplat
-from test_188_explore_context import add_spec
+
+SPEC = """---
+spec_id: {name}
+title: {title}
+status: {status}
+priority: P1
+tracks: {tracks}
+---
+
+# {num}
+
+## Problem
+
+Something.
+
+## Acceptance criteria
+
+- **AC-{num}.1** {criterion}
+- ~~**AC-{num}.2**~~ withdrawn: {withdrawn}
+
+## Non-goals
+
+- None
+
+## Open questions
+
+None.
+
+## Changelog
+
+- 2026-11-01 created
+"""
+
+
+def add_spec(root, name, title, criterion="Given a thing, when it runs, then it works.", status="approved", tracks="[]",
+             withdrawn="nothing"):
+    d = root / "docs" / "specs" / name
+    d.mkdir(parents=True)
+    (d / "spec.md").write_text(SPEC.format(name=name, num=name[:3], title=title, criterion=criterion, status=status, tracks=tracks,
+                                           withdrawn=withdrawn))
 
 
 def related(capsys, root, *args):

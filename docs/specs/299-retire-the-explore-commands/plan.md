@@ -59,6 +59,7 @@ tasks:
     covers: [AC-299.5, AC-299.6, AC-299.7]
     parallel_safe: true
     depends_on: [t7]
+    done: true
 ---
 
 # Plan — 299 Retire the explore commands

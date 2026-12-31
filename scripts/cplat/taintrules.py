@@ -343,7 +343,7 @@ _GH_API_FIELDS = ("-f", "-F", "--field", "--raw-field", "--input")
 _CPLAT_NOUNS = ("feedback", "quiet", "validate", "shape", "next", "needs", "runs")
 _CPLAT_PREFIXES = (("issue", "report"), ("taint", "status"), ("spec", "check"), ("spec", "hash"), ("spec", "trace"),
                    ("spec", "list"), ("budget", "show"), ("budget", "gate"), ("model", "show"), ("api", "list"),
-                   ("explore", "context"), ("waits", "handover"), ("platform", "doctor"), ("platform", "versions"),
+                   ("waits", "handover"), ("platform", "doctor"), ("platform", "versions"),
                    ("instance", "secret", "list"), ("component", "ready"), ("component", "build", "state"),
                    ("component", "build", "schedule"), ("component", "build", "merge"), ("component", "build", "tests"),
                    ("component", "build", "reviewed"), ("component", "build", "resolved"), ("system", "status"))
