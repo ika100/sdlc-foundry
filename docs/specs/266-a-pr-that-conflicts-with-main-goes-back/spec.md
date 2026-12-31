@@ -41,7 +41,7 @@ A unit already stopped.
 Files that no task lists (#1662).
 
 - **AC-266.8** Given a land conflict in `spec.md` or `plan.md` of the spec being shipped, when the land or the re-plan runs, then code settles it without a re-plan of any task: the approved text (criteria, non-goals, assumptions) is main's, the status and the `done` marks are this run's, and the Changelog lines of both sides are kept once each. When both sides changed the approved text itself, the run stops with cause `decision` and names the criteria that differ.
-- **AC-266.9** Given a land conflict in the gate samples manifest (`tests/cplat/fixtures/gates/manifest.yml`), when the re-plan runs, then main's version is taken, no task is reopened for it, and the samples are restamped with a recorded reason after the reopened tasks are built. When the restamp is refused because a real capture is needed, the run stops as today and says so.
+- ~~**AC-266.9**~~ superseded by AC-298.9 on 2026-12-31: Given a land conflict in the gate samples manifest (`tests/cplat/fixtures/gates/manifest.yml`), when the re-plan runs, then main's version is taken, no task is reopened for it, and the samples are restamped with a recorded reason after the reopened tasks are built. When the restamp is refused because a real capture is needed, the run stops as today and says so.
 - **AC-266.10** Given a land conflict in any other path that no task lists and that the branch history assigns to no task, when the re-plan runs, then the architect gets the path with the branch's change to it and adds it to the `files` of exactly one existing task, which is reopened if it was done; the check of AC-266.2 accepts this one addition; the run goes on without asking the person. Only when the architect reports a BLOCKER for the path does the run stop as in AC-266.4, naming the path.
 
 What stays.
@@ -100,3 +100,5 @@ None.
 - 2026-12-29 approved
 - 2026-12-30 done
 - 2026-12-30 correction C1 approved by the user: tests/cplat/test_266_land_back_to_build.py (sha256 0ade0c8d1a74e2402da8b6a0fd8c03b5d65db7eda266ac284ffaf7d4aab8afcb)
+- 2026-12-31 AC-266.9 superseded by AC-298.9 (spec 298: when the restamp is refused, the run captures the samples itself)
+- 2026-12-31 approved: AC-266.9 is superseded by spec 298; the person approved this with spec 298 (assumption A8)
