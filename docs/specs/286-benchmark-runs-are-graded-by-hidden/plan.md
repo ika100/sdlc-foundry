@@ -17,6 +17,7 @@ tasks:
     covers: [AC-286.2, AC-286.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: bench_trials.py — pass^K, pass@K, median and spread, token verdict
     files: [scripts/cplat/bench_trials.py, tests/cplat/test_bench_trials_unit.py]
