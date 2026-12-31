@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-10-07
 
-**Amended 2026-12-30 (spec 280):** service and web images carry build provenance and SBOM attestations on main ([ADR-183](183-service-images-carry-provenance-and-sbom-attestations.md)); cosign signing stays out.
+**Amended 2026-12-30 (spec 280):** service and web images carry build provenance and SBOM attestations on main ([ADR-185](185-service-images-carry-provenance-and-sbom-attestations.md)); cosign signing stays out.
 
 ## Decision
 
@@ -14,4 +14,4 @@
 
 ## Not included (deliberately)
 
-- **Keyless signing / SLSA attestations** (attestations are superseded by [ADR-183](183-service-images-carry-provenance-and-sbom-attestations.md); cosign signing stays out) (cosign, `actions/attest-build-provenance`): attestations need GitHub Enterprise for private repos, and cosign's public-good Sigstore writes the repository identity to a public transparency log. Revisit when a repo is public or a private Sigstore is available. BuildKit's own provenance attestation stays at its default.
+- **Keyless signing / SLSA attestations** (attestations are superseded by [ADR-185](185-service-images-carry-provenance-and-sbom-attestations.md); cosign signing stays out) (cosign, `actions/attest-build-provenance`): attestations need GitHub Enterprise for private repos, and cosign's public-good Sigstore writes the repository identity to a public transparency log. Revisit when a repo is public or a private Sigstore is available. BuildKit's own provenance attestation stays at its default.

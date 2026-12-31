@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Decides what the ci.yml job `attest` attests and prints its one line (spec 280, ADR-183).
+# Decides what the ci.yml job `attest` attests and prints its one line (spec 280, ADR-185).
 #
 #   image-attest.sh prepare   resolve the manifest digest, stamp and size-check the SBOMs, find what this run already attested
 #   image-attest.sh report    print the run's only notice or warning; always exits 0

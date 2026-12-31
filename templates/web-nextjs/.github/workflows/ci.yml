@@ -807,7 +807,7 @@ jobs:
 
   attest:
     name: attest (provenance and SBOM of the published image)
-    # Spec 280 / ADR-183: attests the manifest main published. Nothing that pins dev waits for it, and it never fails the run.
+    # Spec 280 / ADR-185: attests the manifest main published. Nothing that pins dev waits for it, and it never fails the run.
     needs: [docker, image-scan, docker-publish, publish-reused]
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && (needs.docker-publish.result == 'success' || needs.publish-reused.result == 'success') }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}

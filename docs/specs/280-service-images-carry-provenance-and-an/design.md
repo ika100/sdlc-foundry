@@ -2,7 +2,7 @@
 
 ## Decisions
 
-- **One new job `attest` in each of the six `ci.yml`, after the publish, on main only.** It needs `docker`, `image-scan`, `docker-publish` and `publish-reused`. It runs when either publish job succeeded, so one job serves the full and the reused path. `pin-dev` keeps `needs: docker-publish`, and `publish-reused` keeps its inline dispatch, so nothing that pins dev waits for it (AC-280.4). On the reused path `attest` starts after `publish-reused` finishes, which is after the dispatch. That follows the note "attest beside or after it". ADR: [docs/adr/183-service-images-carry-provenance-and-sbom-attestations.md](../../adr/183-service-images-carry-provenance-and-sbom-attestations.md).
+- **One new job `attest` in each of the six `ci.yml`, after the publish, on main only.** It needs `docker`, `image-scan`, `docker-publish` and `publish-reused`. It runs when either publish job succeeded, so one job serves the full and the reused path. `pin-dev` keeps `needs: docker-publish`, and `publish-reused` keeps its inline dispatch, so nothing that pins dev waits for it (AC-280.4). On the reused path `attest` starts after `publish-reused` finishes, which is after the dispatch. That follows the note "attest beside or after it". ADR: [docs/adr/185-service-images-carry-provenance-and-sbom-attestations.md](../../adr/185-service-images-carry-provenance-and-sbom-attestations.md).
 - **The subject is the manifest digest** of `ghcr.io/<repo>:sha-<40>`, as A4 and A5 say. `release-image` re-tags that digest unchanged (spec 106), so `X.Y.Z` inherits every attestation, and the release run gets no attestation permission and no step (AC-280.3). The release job stays unchanged.
 - **The SBOMs come from this run's `sbom-<arch>` artifacts.** `docker` uploads them on a full run and `image-scan` on a reused one. The per-arch digests come from this run's `digests-<arch>` artifacts, which `docker` uploads on both paths: on a reused run its `Image digest` step takes the recorded digest. So `attest` reads the same two artifact sets on both paths. The uploaded artifacts are not changed (AC-280.8). The job attests stamped copies.
 - **Each SBOM names its architecture and digest.** Before attesting, the script adds two properties to the copy's `metadata.component.properties`: `sdlc-foundry:image:arch` and `sdlc-foundry:image:digest`. This holds no matter what Trivy writes there (AC-280.2).
@@ -24,7 +24,7 @@
 | `templates/<six>/.github/workflows/ci.yml` | job `attest` | changed |
 | `templates/<six>/CLAUDE.md[.jinja]` | one sentence in "Docker image pipeline" | changed |
 | `SECURITY.md` | section `## Verifying a service image` | changed |
-| `docs/adr/019-…`, `docs/auto-merge.md`, `docs/templates.md` | point to ADR-183; fix the SBOM row; add a row for `image-attest.sh` | changed |
+| `docs/adr/019-…`, `docs/auto-merge.md`, `docs/templates.md` | point to ADR-185; fix the SBOM row; add a row for `image-attest.sh` | changed |
 | `tests/cplat/fixtures/gates/*` | recaptured from a real run | changed |
 
 ## Contract
@@ -34,7 +34,7 @@
 ```yaml
 attest:
   name: attest (provenance and SBOM of the published image)
-  # Spec 280 / ADR-183: attests the manifest main published. Nothing that pins dev waits for it, and it never fails the run.
+  # Spec 280 / ADR-185: attests the manifest main published. Nothing that pins dev waits for it, and it never fails the run.
   needs: [docker, image-scan, docker-publish, publish-reused]
   if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && (needs.docker-publish.result == 'success' || needs.publish-reused.result == 'success') }}
   runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}

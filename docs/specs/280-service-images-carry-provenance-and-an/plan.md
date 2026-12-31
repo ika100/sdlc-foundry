@@ -171,9 +171,9 @@ The contract is in [design.md](design.md): the `attest` job, the inputs, outputs
 **Goal:** One published section shows how to verify an image, and the older docs stop saying that images carry no attestation and that pull requests write no SBOM.
 
 **Implementation notes:**
-- In `SECURITY.md`, add `## Verifying a service image` after "Hardening already in place", with the content of design.md's section of that name. Write `<owner>/<repo>` placeholders and no real names. Also update the hardening paragraph to name ADR-183.
-- ADR-019: add `**Amended 2026-12-30 (spec 280):** service and web images carry build provenance and SBOM attestations on main ([ADR-183](183-service-images-carry-provenance-and-sbom-attestations.md)); cosign signing stays out.` Also mark the "Not included" item as superseded for attestations.
-- `docs/auto-merge.md`, the supply-chain row: pull requests also scan and write an SBOM (spec 255), main attests the published manifest, and image signing with cosign stays out (ADR-019, ADR-183).
+- In `SECURITY.md`, add `## Verifying a service image` after "Hardening already in place", with the content of design.md's section of that name. Write `<owner>/<repo>` placeholders and no real names. Also update the hardening paragraph to name ADR-185.
+- ADR-019: add `**Amended 2026-12-30 (spec 280):** service and web images carry build provenance and SBOM attestations on main ([ADR-185](185-service-images-carry-provenance-and-sbom-attestations.md)); cosign signing stays out.` Also mark the "Not included" item as superseded for attestations.
+- `docs/auto-merge.md`, the supply-chain row: pull requests also scan and write an SBOM (spec 255), main attests the published manifest, and image signing with cosign stays out (ADR-019, ADR-185).
 - `docs/templates.md`: in the `ci.yml` row, add that main's `attest` job attests the published manifest. Add a row `scripts/image-attest.sh` worded like the `image-reuse.sh` row.
 - Changelog fragment, in the format of `docs/changelog.d/README.md`: service and web images on main carry provenance and SBOM attestations. Existing repositories get this through `/platform:update`, and nothing gets blocked.
 - Keep the reader-page prose checks green (`devbox run ci`'s docs checks).

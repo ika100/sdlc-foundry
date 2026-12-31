@@ -22,7 +22,7 @@ Out of scope: vulnerabilities in third-party software the templates install (rep
 
 ## Hardening already in place
 
-Actions are pinned by commit SHA and updated through Dependabot; workflows run with read-only tokens by default; images are scanned with Trivy and ship an SBOM; service and web images published from `main` also carry build provenance and SBOM attestations (ADR-183); secrets are created in the cluster by External Secrets Operator and never stored in git; Kyverno guard rails are available for the GitOps repo. See ADR-018, ADR-019, ADR-022 and ADR-183.
+Actions are pinned by commit SHA and updated through Dependabot; workflows run with read-only tokens by default; images are scanned with Trivy and ship an SBOM; service and web images published from `main` also carry build provenance and SBOM attestations (ADR-185); secrets are created in the cluster by External Secrets Operator and never stored in git; Kyverno guard rails are available for the GitOps repo. See ADR-018, ADR-019, ADR-022 and ADR-185.
 
 ## Verifying a service image
 
@@ -49,4 +49,4 @@ Which repositories have attestations:
 - User-owned private repositories and lower plans get none. Their main runs print one notice saying so, stay green, and releases go through as before.
 - In a public repository the SBOM and the provenance are public, and the signing record goes to a public log that cannot be deleted.
 
-On a reused image (main reuses the pull request's image), the manifest's attestation names main's run and commit, while the per-architecture attestation names the pull request's run that built it. An image published before the repository took this template version has no attestation. A warning on main means attesting failed or took too long: rerun the job `attest` of that run. Nothing is blocked either way, and signing with cosign is not part of this ([ADR-019](docs/adr/019-supply-chain-hardening.md), [ADR-183](docs/adr/183-service-images-carry-provenance-and-sbom-attestations.md)).
+On a reused image (main reuses the pull request's image), the manifest's attestation names main's run and commit, while the per-architecture attestation names the pull request's run that built it. An image published before the repository took this template version has no attestation. A warning on main means attesting failed or took too long: rerun the job `attest` of that run. Nothing is blocked either way, and signing with cosign is not part of this ([ADR-019](docs/adr/019-supply-chain-hardening.md), [ADR-185](docs/adr/183-service-images-carry-provenance-and-sbom-attestations.md)).

@@ -1,4 +1,4 @@
-# ADR-183: Service images carry provenance and sbom attestations
+# ADR-185: Service images carry provenance and sbom attestations
 
 **Status:** Proposed (2026-12-30)
 
