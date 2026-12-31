@@ -13,7 +13,7 @@ import units
 from land171_world import PR_URL, make_world
 from support_266 import architect, build, conflict_in_unowned, start_replan, state, tasks
 from test_runs import clock, mem, store, stored  # noqa: F401  (fixtures)
-from test_units_land_replan import finish_all, git
+from test_units_land_replan import finish_all, git, reopen_t2_and_building
 from units131_support import BRANCH, SPEC_ID, make_repo
 
 
@@ -74,6 +74,55 @@ def test_the_replan_unit_is_done_once_the_land_re_plan_is_planned(repo):  # AC-2
     assert units.detect(repo, "ship", SPEC_ID, "replan") == head
     units.prepare(repo, "ship", SPEC_ID)
     assert "replan" not in ids(repo) or status(repo, "replan") == "done"
+
+
+def test_after_the_replan_checkpoint_the_reopened_task_units_appear(repo):  # AC-295.6
+    finish_all(repo)
+    units.prepare(repo, "ship", SPEC_ID)
+    head = git(repo, "rev-parse", "HEAD")
+    write_state(repo, count=1, state="pending", paths=["f.txt"], pre=head, base=head)
+    assert "replan" in [u["id"] for u in units.prepare(repo, "ship", SPEC_ID)["units"]]
+    reopen_t2_and_building(repo)                                    # what `replan-commit` commits
+    new = git(repo, "rev-parse", "HEAD")
+    write_state(repo, count=1, state="planned", paths=["f.txt"], pre=head, base=head, commit=new)
+    assert units.detect(repo, "ship", SPEC_ID, "replan") == new
+    data = units.prepare(repo, "ship", SPEC_ID)                     # the supervisor calls it after the checkpoint
+    assert status(repo, "replan") == "done" and status(repo, "task:t2") == "open" and status(repo, "task:t1") == "done"
+    assert status(repo, "verification") == "open" and units.next_open(data) == "task:t2"
+
+
+class StopDrive(BaseException):
+    """Ends the supervisor loop once the unit under test was seen."""
+
+
+def test_the_supervisor_runs_the_replan_unit_when_the_land_re_plan_waits_for_the_architect(tmp_path, monkeypatch):  # AC-295.6
+    import land_replan
+    import supervisor
+    from units131_support import World
+    w = World(tmp_path, monkeypatch, plan=True)
+    repo = w.repo
+    git(repo, "checkout", "-qb", BRANCH)
+    units.prepare(repo, "ship", SPEC_ID)
+    head = git(repo, "rev-parse", "HEAD")
+
+    def done(data):
+        for uid in ("plan", "red-tests"):
+            units._checkpoint(units._unit(data, uid), head)
+    units._update(repo, done)
+    write_state(repo, count=1, state="pending", paths=["f.txt"], pre=head, base=head)
+    monkeypatch.setattr(land_replan, "start", lambda r, s: (0, [f"LAND RE-PLAN {SPEC_ID}: reopened t1"]))
+    seen = []
+
+    def session(h, cmd, r, log, minutes, rid, sid, env, guard=None):
+        seen.append(env["CPLAT_UNIT"])
+        if env["CPLAT_UNIT"] != "replan":
+            raise StopDrive
+        write_state(repo, count=1, state="planned", paths=["f.txt"], pre=head, base=head, commit=head)     # the architect's work
+        return 0
+    monkeypatch.setattr(supervisor, "_run_session", session)
+    with pytest.raises(StopDrive):
+        w.run()
+    assert seen[0] == "replan" and seen[1:] == ["task:t1"]
 
 
 @pytest.mark.parametrize("land_replan", [
