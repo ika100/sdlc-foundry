@@ -20,8 +20,8 @@ def read(rel):
 @pytest.mark.parametrize("rel", CODERS)
 def test_a_coder_reports_a_frozen_test_it_judges_wrong_in_one_line_per_file_ac_296_7(rel):  # AC-296.7
     text = read(rel)
-    assert REPORT_LINE in text, rel
-    assert "report a needed test change once as an open question" not in text, rel
+    assert REPORT_LINE in text, rel  # interface: the report line the build reads is fixed by AC-296.7
+    assert "report a needed test change once as an open question" not in text, rel  # interface: the old instruction the criterion replaces
     assert "Never edit, skip or weaken them" in text, rel                # the hard rule stays word for word (register R3)
 
 

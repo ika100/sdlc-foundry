@@ -210,7 +210,7 @@ def test_another_content_than_the_approved_one_is_refused_with_a_new_question_ac
     other = SKIPPED.replace("def test_alert(client):", "@pytest.mark.skip\ndef test_alert(client):")
     world.write(other)
     rc, out, _ = world.defer(FILE)
-    assert rc == 1 and "approved by the user" not in out
+    assert rc == 1 and "approved by the user" not in out  # interface: the line cplat prints for an applied approval
     assert f"sha256 {sha(other)[:12]})? (suggested: approve)'" in out
     assert world.approvals() == {}
     (item,) = refusals(world)
@@ -232,7 +232,7 @@ def test_a_file_the_answer_does_not_name_is_not_approved_ac_296_4(world):  # AC-
     person_answer(world, "approve", NEW_TEXT, "1-2", file=NEW_FILE)
     world.write(SKIPPED)
     rc, out, _ = world.defer(FILE)
-    assert rc == 1 and "approved by the user" not in out and ASKED in out
+    assert rc == 1 and "approved by the user" not in out and ASKED in out  # interface: the line cplat prints for an applied approval
 
 
 # ---------------- AC-296.5: a rejection ----------------
@@ -265,7 +265,7 @@ def test_a_line_the_run_committed_itself_is_no_approval_ac_296_6(world):  # AC-2
     world.with_run()
     person_answer(world, "approve", SKIPPED, SKIP_LINES, record=False)   # no answer commit of the ledger
     rc, out, _ = world.defer(FILE)
-    assert rc == 1 and "approved by the user" not in out and ASKED in out
+    assert rc == 1 and "approved by the user" not in out and ASKED in out  # interface: the line cplat prints for an applied approval
     nothing_applied(world)
 
 
@@ -276,7 +276,7 @@ def test_a_resume_answer_never_settles_a_person_only_refusal_ac_296_6(world):  #
                      question=f"Approve this change of {FILE}? (suggested: approve)")
     world.write(SKIPPED)
     rc, out, _ = world.defer(FILE)
-    assert rc == 1 and "approved by the user" not in out and ASKED in out
+    assert rc == 1 and "approved by the user" not in out and ASKED in out  # interface: the line cplat prints for an applied approval
     nothing_applied(world)
 
 
