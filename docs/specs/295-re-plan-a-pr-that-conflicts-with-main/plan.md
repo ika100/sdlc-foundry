@@ -38,6 +38,7 @@ tasks:
     covers: [AC-295.1, AC-295.2, AC-295.6]
     parallel_safe: true
     depends_on: [t1, t2, t3, t4]
+    done: true
 ---
 
 # Plan — 295 Re-plan a PR that conflicts with main automatically
