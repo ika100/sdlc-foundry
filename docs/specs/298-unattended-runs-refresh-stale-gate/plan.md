@@ -17,6 +17,7 @@ tasks:
     covers: [AC-298.1, AC-298.3, AC-298.4, AC-298.5, AC-298.6, AC-298.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: cplat platform gate-samples refresh and leftovers
     files: [scripts/cplat/gate_refresh.py, scripts/cplat/gate_restamp.py, scripts/cplat/cplat.py, scripts/cplat/waitdetach.py, tests/cplat/test_gate_refresh.py]

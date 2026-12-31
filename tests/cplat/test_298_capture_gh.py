@@ -176,9 +176,9 @@ NO_PATTERN = "my-gate-capture-notes"                # marker, no pattern
 PLAIN = "svc"
 
 
-def leftover_world(fake):
-    created = {OLD: NOW - timedelta(hours=5), YOUNG: NOW - timedelta(hours=1), FOREIGN: NOW - timedelta(hours=9),
-               OTHER_ID: NOW - timedelta(hours=9), NO_PATTERN: NOW - timedelta(hours=9), PLAIN: NOW - timedelta(days=90)}
+def leftover_world(fake, now=NOW):
+    created = {OLD: now - timedelta(hours=5), YOUNG: now - timedelta(hours=1), FOREIGN: now - timedelta(hours=9),
+               OTHER_ID: now - timedelta(hours=9), NO_PATTERN: now - timedelta(hours=9), PLAIN: now - timedelta(days=90)}
     marker = {OLD: "cplat-gate-capture:aaaaaa", YOUNG: "cplat-gate-capture:bbbbbb", FOREIGN: "my notes",
               OTHER_ID: "cplat-gate-capture:eeeeee", NO_PATTERN: "cplat-gate-capture:ffffff", PLAIN: "a service"}
     fake.rule("DELETE", "packages", rc=1, stderr="gh: Not Found (HTTP 404)\n")
@@ -197,7 +197,7 @@ def test_only_a_repo_with_the_name_pattern_and_the_marker_of_its_id_is_a_leftove
 
 
 def test_removing_leftovers_older_than_three_hours_touches_only_the_old_marked_one(fake):  # AC-298.4
-    leftover_world(fake)
+    leftover_world(fake, dt.datetime.now(dt.timezone.utc))  # remove_leftovers reads the real clock
     module("gate_capture_gh").remove_leftovers(OWNER, older_than=timedelta(hours=3))
     deleted = [j for j in fake.joined() if is_repo_delete(j)]
     assert len(deleted) == 1 and OLD in deleted[0]
