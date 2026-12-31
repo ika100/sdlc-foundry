@@ -185,6 +185,7 @@ def test_a_session_that_read_other_files_stays_done_ac_286_1(world, store, grade
     session(monkeypatch, world, projects, clock, lines=[tool_line("Read", file_path="/work/clone/src/todo_api/todos/router.py")])
     assert runs.main(["benchmark", "quick-task"]) == 0
     assert one(store)["outcome"] == "done"
+    assert "grade" in one(store)["benchmark"]   # a graded run: the grade is recorded next to `done`
 
 
 def test_the_scan_only_covers_transcripts_of_this_run_ac_286_1(world, store, grader, monkeypatch, projects, clock):  # AC-286.1
@@ -194,6 +195,7 @@ def test_the_scan_only_covers_transcripts_of_this_run_ac_286_1(world, store, gra
     os.utime(projects / transcripts.cwd_slug(clone) / "earlier-run.jsonl", (time.time() - 3600, time.time() - 3600))
     session(monkeypatch, world, projects, clock)
     assert runs.main(["benchmark", "quick-task"]) == 0
+    assert "grade" in one(store)["benchmark"]   # graded, and not exposed by the earlier run's transcript
 
 
 # ---------------- other workflows keep their rules ----------------
@@ -202,6 +204,7 @@ def test_a_workflow_that_is_not_graded_has_no_grade_ac_286_2(world, store, grade
     runs.main(["benchmark", "fix-rounds"])
     (r,) = benchmark_records(store)
     assert "grade" not in r["benchmark"] and grader.calls == []
+    assert hasattr(runs_bench, "new_pr")   # the graded workflows' PR lookup of the design exists
 
 
 # ---------------- AC-286.6: --repeat ----------------
@@ -264,6 +267,7 @@ def test_repeat_one_is_a_single_graded_run_with_a_summary_ac_286_6(world, store,
 def test_without_repeat_there_is_no_summary_line_ac_286_6(world, store, grader, capsys):  # AC-286.6
     runs.main(["benchmark", "quick-task"])
     assert "pass^" not in capsys.readouterr().out
+    assert "grade" in one(store)["benchmark"]   # still a graded run
 
 
 # ---------------- AC-286.5: --check-reference ----------------

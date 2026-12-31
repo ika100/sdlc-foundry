@@ -40,11 +40,13 @@ def test_a_failing_gate_keeps_the_message_form_and_the_skip_hint_ac_286_8(monkey
         platrelease._preflight(tmp_path)
     assert f"eval gate: 1 prompt file(s) changed since the last release and {line}" in str(e.value)
     assert "--skip-eval" in (e.value.hint or "")
+    assert hasattr(evalgate, "RELEASE_TRIALS")
 
 
 def test_skip_eval_does_not_run_the_gate_ac_286_8(monkeypatch, tmp_path):  # AC-286.8
     preflight_world(monkeypatch, lambda repo, **kw: pytest.fail("the gate must not run"))
     platrelease._preflight(tmp_path, "benchmark sample repo is down")
+    assert hasattr(evalgate, "release_benchmarks")
 
 
 @pytest.fixture()
