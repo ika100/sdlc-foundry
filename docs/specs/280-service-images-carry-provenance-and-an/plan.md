@@ -66,6 +66,7 @@ tasks:
     covers: [AC-280.1, AC-280.2, AC-280.3, AC-280.6, AC-280.8]
     parallel_safe: false
     depends_on: [t2]
+    done: true
 human_steps:
   - If the build's GitHub token lacks the delete_repo scope, delete the temporary public sample repository that t9 created (its name is in the t9 commit message)
 ---
