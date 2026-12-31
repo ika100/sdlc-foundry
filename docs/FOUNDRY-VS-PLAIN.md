@@ -59,7 +59,7 @@ The last row had one more session. It was asked to break the new code, see wheth
 
 ## One session instead of many agents
 
-Step S1 of the plan below is built as an option: [`--one-session`](unattended-delivery.md#build-in-one-session-try-it). One session writes code, tests and docs. Then `cplat` runs the checks, tries up to 20 small faults and starts a fresh reviewer that can only read. On 2026-12-30 we compared it with the full setup, on the same two tasks and with the same hidden tests. The first full runs are the ones from the table above.
+Step S1 of the plan below is built as an option: [`--one-session`](unattended-delivery.md#build-in-one-session-try-it). One session writes code, tests and docs. Then `cplat` runs the checks, tries every small fault it can find within 30 minutes per round, and starts a fresh reviewer that can only read. On 2026-12-30 we compared it with the full setup, on the same two tasks and with the same hidden tests. The first full runs are the ones from the table above.
 
 | | Due dates, one session | Due dates, full | Safe edits, one session | Safe edits, full |
 |---|---|---|---|---|
@@ -80,7 +80,7 @@ We set four limits before the first result. The option meets three of them.
 | The reviewer refuses results that we broke on purpose | All four: a deleted test, a weakened test, a lint rule turned off and a criterion that is not met | yes |
 | Catches about as many faults as the full setup | Level on "due dates". On "safe edits", all three runs were below all three full runs | **no** |
 
-**What the missed limit means.** The delivered code was right in every run, but on the harder task its tests protect it less well against a later mistake. For example, no test in one run checked the history of an entry that a batch created. We found the 8 and the 3 by sending 101 requests to each version with a missed fault. These numbers are small, so chance may explain part of the difference.
+**What the missed limit means.** The delivered code was right in every run, but on the harder task its tests protect it less well against a later mistake. For example, no test in one run checked the history of an entry that a batch created. We found the 8 and the 3 by sending 101 requests to each version with a missed fault. These numbers are small, so chance may explain part of the difference. The runs of 2026-12-30 tried 20 of about 150 possible faults. That maximum is lifted now, and the repeated "safe edits" runs are pending.
 
 **Compared with plain Claude Code.** On "safe edits", the one-session tests caught about as many faults as those of the plain runs above (88 % each), for more money: USD 3.40 to 4.50 against USD 2.70 to 3.39. What the option adds is a review against each criterion, a record of it and a stop when a test or a check was weakened.
 
@@ -152,14 +152,14 @@ Each step names its proof. A step that misses its proof is dropped.
 |---|---|---|---|
 | I1 | Render default CPU and memory requests, network policies, a disruption budget and spread replicas | Plain Claude does it in every run, the foundry in none | `kube-linter` finds nothing in the rendered sample; the e2e test stays green; an e2e step empties one of two nodes and the API keeps answering |
 | I2 | Close the three gaps of the service template | It promises a coverage limit that does not exist | The 23 checks run in CI against the rendered template and all pass |
-| I3 | Give the fault check enough time to try every fault, also with `--one-session`, which tries 20 of about 150 on "safe edits". Start a session to strengthen the tests only when it catches fewer than 90 % | Today it tries too few faults to say anything. The extra session helped Sonnet much and Opus hardly | Three builds in a row try all their faults and end at 90 % or more |
+| I3 | Give the fault check enough time to try every fault, also with `--one-session`, which tries 20 of about 150 on "safe edits". Start a session to strengthen the tests only when it catches fewer than 90 % | Today it tries too few faults to say anything. The extra session helped Sonnet much and Opus hardly | Three builds in a row try all their faults and end at 90 % or more. **Status 2026-12-30:** the maximum of `--one-session` is lifted; the repeated "safe edits" runs are pending |
 | I4 | Benchmark what plain Claude gets wrong: restore, upgrade, moving data, a node failure | Every setup solves the coding tasks, so they cannot tell setups apart | Plain Claude fails the new task at least once in three runs |
 
 ## Plan: simplify
 
 | # | Step | Why | Proof that it worked |
 |---|---|---|---|
-| S1 | One session plans, writes code and tests, and opens the PR. CI, the fault check and one review by a fresh agent follow. Role agents stay for changes across several repos | Same hidden-test result, a quarter of the cost; half of the full run's cost is coordination | Three tasks, three runs each: every hidden test passes, at least as many faults caught as today, at most half the cost. **Status 2026-12-30:** built as an option; [two tasks measured](#one-session-instead-of-many-agents), the fault limit is not met yet |
+| S1 | One session plans, writes code and tests, and opens the PR. CI, the fault check and one review by a fresh agent follow. Role agents stay for changes across several repos | Same hidden-test result, a quarter of the cost; half of the full run's cost is coordination | Three tasks, three runs each: every hidden test passes, at least as many faults caught as today, at most half the cost. **Status 2026-12-30:** built as an option; [two tasks measured](#one-session-instead-of-many-agents), the fault limit is not met yet; the maximum of faults is lifted, and the repeated "safe edits" runs are pending |
 | S2 | Stop locking tests that were written before the code. A reviewer checks changed tests instead | The largest single cause of stops | Stops per shipped spec fall by a quarter in 30 days, and no more bugs are found after the merge than before |
 | S3 | A new platform feature needs a real system that asks for it | Most of the cost goes into the platform itself | The platform's share of the cost falls below half within 60 days |
 

@@ -249,12 +249,12 @@ def test_the_pr_body_loses_the_tests_first_line_and_names_path_rounds_and_fault_
     import onesession_state
     body = ("## Summary\n\nA change.\n\n## Checklist\n\n- [x] Acceptance tests were written from the approved spec before the code\n"
             "- [x] Tests pass\n")
-    out = onesession_state.pr_body(body, 2, "fault check: 3 of 3 faults caught")
+    out = onesession_state.pr_body(body, 2, "fault check: 3 of 3 faults tried, 3 caught")
     assert "Acceptance tests were written from the approved spec before the code" not in out  # interface: the PR template line that design.md says pr_body removes
     assert "- [x] Tests pass" in out
     assert ("- [x] Built in one session: tests were written with the code; checks, a fault check and an independent review "
             "judged them") in out
-    assert "**Build path:** one-session, rounds 2 of 3 · fault check: 3 of 3 faults caught" in out
+    assert "**Build path:** one-session, rounds 2 of 3 · fault check: 3 of 3 faults tried, 3 caught" in out
     unchecked = onesession_state.pr_body(body.replace("[x] Acceptance", "[ ] Acceptance"), 1, "x")
     assert "Acceptance tests were written" not in unchecked  # interface: the PR template line, unchecked form (design.md pr_body)
 

@@ -34,7 +34,8 @@ def fake_claude(tmp_path, monkeypatch, reply, code=0):
 
 
 def inputs():
-    return rv.Inputs("SPEC TEXT", "+code", [{"name": "lint", "result": "green"}], [("F1", "src/a.py:2 x")], [])
+    return rv.Inputs("SPEC TEXT", "+code", [{"name": "lint", "result": "green"}],
+                     [{"id": "F1", "file": "src/a.py", "line": 2, "what": "x", "source": "y = 1", "not_tried_again": False}], [])
 
 
 def test_the_reviewer_is_read_only_and_gets_no_unit_env(tmp_path, monkeypatch):
@@ -99,15 +100,64 @@ def test_render_verification_format():
     v = {"criteria": CRIT, "survivors": [{"id": "F1", "verdict": "not observable", "reason": "r"}],
          "changes": [{"id": "C1", "verdict": "allowed", "criterion": "AC-1.1"}]}
     text = rv.render_verification("007-x", v, True, rounds=1, sha="abcdef1234", active_ids=["AC-1.1", "AC-1.2"],
-                                  survivors=[("F1", "a.py:2 x")], changes=chg, checks=[{"name": "lint", "result": "green"}],
-                                  fault_line="fault check: 1 of 2 faults caught")
+                                  survivors=[{"id": "F1", "file": "a.py", "line": 2, "what": "x", "source": "y = 1",
+                                              "not_tried_again": False}],
+                                  changes=chg, checks=[{"name": "lint", "result": "green"}],
+                                  fault_line="fault check: 2 of 2 faults tried, 1 caught")
     assert "**Result:** pass" in text and "rounds 1 of 3 · reviewed abcdef1" in text
     assert "| C1 | test removed | t.py:3 | allowed | criterion AC-1.1 |" in text
-    assert "fault check: 1 of 2 faults caught" in text and "| F1 a.py:2 x | not observable | r |" in text
+    assert "fault check: 2 of 2 faults tried, 1 caught" in text and "| F1 a.py:2 x | not observable | r |" in text
     assert "| lint | green |" in text
     none = rv.render_verification("007-x", v, False, rounds=0, sha="abc", active_ids=[], survivors=[], changes=[], checks=[],
                                   fault_line="l")
     assert "**Result:** fail" in none and "None listed." in none
+
+
+def surv(file, line, what, source="x = 1", again=False):
+    return {"file": file, "line": line, "what": what, "source": source, "not_tried_again": again}
+
+
+def test_forty_survivors_all_in_prompt_and_verification_in_order():
+    rows = rv.survivor_rows([surv(f"src/f{i % 4}.py", 40 - i, f"w{i}") for i in range(40)])
+    assert [r["id"] for r in rows] == [f"F{i}" for i in range(1, 41)]
+    assert rows == sorted(rows, key=lambda r: (r["file"], r["line"]))
+    p = rv.prompt(rv.Inputs("s", "d", [], rows, []))
+    text = rv.render_verification("007-x", {}, False, rounds=1, sha="abc", active_ids=[], survivors=rows, changes=[],
+                                  checks=[], fault_line="l")
+    for src in (p, text):
+        pos = [src.index(f"F{i} ") for i in range(1, 41)]
+        assert pos == sorted(pos)
+    assert all(f"| {r['id']} {r['fault']} | no verdict |" in text for r in rows)
+
+
+def test_two_survivors_of_one_line_stand_under_one_source_line():
+    rows = rv.survivor_rows([surv("a.py", 12, "Lt → GtE", "if a < b:"), surv("a.py", 12, "return value → None", "if a < b:", True),
+                             surv("b.py", 3, "True → False", "return True")])
+    p = rv.prompt(rv.Inputs("s", "d", [], rows, []))
+    assert "a.py:12  if a < b:\n  F1 Lt → GtE\n  F2 return value → None (not tried again)\nb.py:3  return True\n  F3 True → False" in p
+    assert p.count("if a < b:") == 1
+
+
+def test_no_survivors_say_none():
+    assert rv.prompt(rv.Inputs("s", "d", [], [], [])).endswith("## SURVIVORS\nnone\n\n## CHANGES\nnone")
+
+
+def test_prompt_carries_the_not_observable_rule():
+    assert "no input, output, stored data or error could show the fault" in rv.RULES
+    assert "Give each id its own verdict" in rv.RULES
+
+
+def test_a_missing_verdict_for_one_survivor_of_a_line_is_a_finding():
+    ok, f = rv.judge({"criteria": CRIT, "survivors": [{"id": "F1", "verdict": "not observable", "reason": "r"}], "changes": []},
+                     ["AC-1.1", "AC-1.2"], ["F1", "F2"], [], labels={"F2": "F2 a.py:12 Lt → GtE"})
+    assert not ok and f == ["- F2: no verdict"]
+
+
+def test_review_labels_name_the_fault(tmp_path, monkeypatch):
+    fake_claude(tmp_path, monkeypatch, json.dumps({"criteria": CRIT, "survivors": [
+        {"id": "F1", "verdict": "gap", "reason": "pin it"}], "changes": []}))
+    r = rv.review(tmp_path, Sp(), inputs())
+    assert r.findings == ["- F1 src/a.py:2 x: gap — pin it"]
 
 
 def test_model_of_reads_the_reviewer_front_matter(tmp_path):

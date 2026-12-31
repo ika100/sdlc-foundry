@@ -22,8 +22,6 @@ import spec as specmod
 SHAPES = ("service-python", "library-python", "platform")
 MAX_CRITERIA = specmod.MANY_CRITERIA
 ROUND_CAP = 3
-FAULT_BUDGET = 1800
-FAULT_MAX = 20
 MARKER = "Build-path: one-session"
 ROUND_TRAILER = "One-session-round"
 STATE_FILE = "cplat-one-session.json"

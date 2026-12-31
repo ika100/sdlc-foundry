@@ -80,6 +80,8 @@ The next line names today's path.
 
 **Limits.** At most 3 rounds: a red check or a refused review adds one, and with 3 used the build stops (`after 3 rounds: <n> open findings`). Criteria not done stop it with `not finished in one session`.
 
+**Fault check.** Each round tries every fault (30 minutes): `fault check: <n> of <m> faults tried, <c> caught` or `incomplete`; `(<k> from an earlier round)`.
+
 **Review.** The reviewer sees the spec, the diff, the check results, the faults the tests missed and every changed, removed or skipped test. It does not see what the builder said.
 
 **A person merges.** The run stops at the open PR: `ready: <pr> passed CI and the review; a person merges it`. `ship start --merge` on this path exits 2 with `one-session ship never merges: a person merges the PR`. A red CI counts as a round. The run record carries `build_path` ([Run records](run-records.md#run-records)).
