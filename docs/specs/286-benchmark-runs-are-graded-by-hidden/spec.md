@@ -1,7 +1,7 @@
 ---
 spec_id: 286-benchmark-runs-are-graded-by-hidden
 title: Benchmark runs are graded by hidden tests
-status: approved
+status: building
 priority: P1
 shape: platform
 docs: needed
@@ -63,3 +63,4 @@ As a platform maintainer, I want to check each graded task against its reference
 - 2026-12-27 created
 - 2026-12-27 priority P1 proposed: P1: normal bug or feature
 - 2026-12-28 approved
+- 2026-12-31 building
