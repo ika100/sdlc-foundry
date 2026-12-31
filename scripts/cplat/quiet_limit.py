@@ -8,6 +8,7 @@ A run whose log or progress file still grows is neither hung nor stalled: a slow
 from __future__ import annotations
 
 import atexit
+import contextlib
 import os
 import re
 import signal
@@ -275,6 +276,46 @@ def _ended(progress: Path) -> int:
         return sum(1 for ln in progress.read_text(errors="replace").splitlines() if ln.startswith("end "))
     except OSError:
         return 0
+
+
+FULL_RUNS = "test-fast.full-runs"       # #1898: one line `<seconds> <tests ended>` per ended full run, next to the logs
+
+
+def record_full_run(log: Path, elapsed: float, progress: Path) -> None:
+    """Remember how long a full run (no test arguments) took; never raises."""
+    with contextlib.suppress(OSError):
+        with (log.parent / FULL_RUNS).open("a") as fh:
+            fh.write(f"{elapsed:.0f} {_ended(progress)}\n")
+
+
+def last_full_run(folder: Path) -> tuple[int, int] | None:
+    """(seconds, tests ended) of the last recorded full run in `folder`, else None."""
+    try:
+        parts = (folder / FULL_RUNS).read_text().split()[-2:]
+        return int(parts[0]), int(parts[1])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def progress_note(folder: Path, now: float | None = None) -> str:
+    """What the wait message adds for a running `test-fast`: tests ended so far, when the last one ended, how long the last
+    full run took and that cplat itself stops a hung run, so a run that is alive is not hung (#1898)."""
+    now = time.time() if now is None else now
+    try:
+        files = sorted(folder.glob("*-test-fast.log.progress"), key=lambda p: p.stat().st_mtime)
+    except OSError:
+        files = []
+    parts = []
+    if files:
+        ago = max(now - files[-1].stat().st_mtime, 0)
+        when = f"{ago / 60:.0f} min" if ago >= 60 else f"{ago:.0f} s"
+        parts.append(f"{_ended(files[-1])} tests ended, the last {when} ago")
+    last = last_full_run(folder)
+    if last is not None and files and Path(f"{str(files[-1]).removesuffix('.progress')}.full").exists():   # never against a few files
+        parts.append(f"the last full run ({last[1]} tests) took {last[0] / 60:.0f} min")
+    parts.append(f"cplat stops a hung run itself (one test without an end for {HUNG_SECONDS // 60} min, or no test ended for "
+                 f"{STALL_SECONDS // 60} min): a run that still progresses is not hung, do not escalate it")
+    return "; ".join(parts)
 
 
 def wait_until(proc: subprocess.Popen, deadline: float, watch: Path | None = None, *, stall: float | None = None,

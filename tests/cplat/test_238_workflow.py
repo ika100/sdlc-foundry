@@ -259,7 +259,10 @@ def test_the_ci_workflow_alone_may_write_issues_ac_238_2():  # AC-238.2
         for name, job in (doc.get("jobs") or {}).items():
             if isinstance(job.get("permissions"), dict) and job["permissions"].get("issues") == "write":
                 writers.append((path.name, name))
-    assert writers == [("ci.yml", "platform-tests-cover")]
+    assert writers == [("ci.yml", "platform-tests-cover"), ("template-install.yml", "report")]   # the second: AC-276.3
+    install = yaml.safe_load((WORKFLOWS / "template-install.yml").read_text(encoding="utf-8"))
+    assert "github.event_name != 'pull_request'" in install["jobs"]["report"]["if"]
+    assert install["permissions"] == {"contents": "read"}
     assert ci()["permissions"] == {"contents": "read"}
 
 

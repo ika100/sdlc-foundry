@@ -21,17 +21,20 @@ _git_auto_maintenance_off()
 
 def _own_tmpdir() -> None:
     """#1666: a suite started without `cplat quiet` keeps what its tests leave (uv-<hash>.lock) out of the shared temp folder.
-    Set at import in the controller, so xdist workers inherit it; removed when the process ends."""
+    Set at import in the controller, so xdist workers inherit it; removed when the process ends, or by a later run when this one
+    was killed (suitetemp.py)."""
     import atexit
-    import shutil
     import tempfile
 
     if os.environ.get("PYTEST_XDIST_WORKER"):
         return
-    own = tempfile.mkdtemp(prefix="cplat-suite-")
-    os.environ["TMPDIR"] = own
+    import suitetemp
+    base = Path(tempfile.gettempdir())
+    suitetemp.sweep(base)
+    own, _lock = suitetemp.create(base)   # the descriptor stays open, and so the lock held, until the process ends
+    os.environ["TMPDIR"] = str(own)
     tempfile.tempdir = None
-    atexit.register(shutil.rmtree, own, True)
+    atexit.register(suitetemp.remove, own)
 
 
 _own_tmpdir()

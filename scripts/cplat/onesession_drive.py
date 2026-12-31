@@ -95,7 +95,7 @@ def _record_run(repo: Path, spec_id: str, stop: str | None = None) -> None:
     outcome = "stopped" if stop else ("passed" if last.get("outcome") == "passed" else None)
     runs.set_section(runs.current_run(repo), "one_session", {
         "rounds": st.rounds(repo, spec_id), "outcome": outcome, "stop": stop,
-        "fault": {k: fault.get(k) for k in ("status", "selected", "tried", "caught")},
+        "fault": {k: fault.get(k) for k in ("status", "selected", "tried", "caught", "carried")},
         "changes": len(last.get("changes") or []), "reviews": int(data.get("reviews") or 0)})
 
 
@@ -184,20 +184,33 @@ def _red_findings(results: list[checks_mod.CheckResult]) -> list[str]:
     return [f"- {r.name}: red — {r.summary} (log {r.log})" for r in results if r.result == "red"]
 
 
+def _prior(repo: Path, spec_id: str, sha: str) -> dict | None:
+    """The earlier round's faults: the newest other commit whose fault record holds a `faults` list."""
+    found = [(c.get("at") or "", other, c["fault"]["faults"]) for other, c in (st.load(repo, spec_id).get("commits") or {}).items()
+             if other != sha and isinstance(c, dict) and isinstance(c.get("fault"), dict) and c["fault"].get("faults")]
+    if not found:
+        return None
+    _, commit, faults = max(found, key=lambda t: t[0])
+    return {"commit": commit, "faults": faults}
+
+
 def _fault(repo: Path, sp: specmod.Spec, sha: str, base: str) -> dict:
-    """The fault check of the commit (cached): the AC-292.5 line and the survivors."""
+    """The fault check of the commit (cached): the AC-294.1 line, the survivors and every fault for the next round."""
     cached = _cached(repo, sp.id, sha, "fault")
     if isinstance(cached, dict):
         return cached
     try:
-        result = mutation.mutate_copy(repo, sp.id, base, limit=st.FAULT_MAX, budget=st.FAULT_BUDGET, all_tests=True)
+        result = mutation.mutate_copy(repo, sp.id, base, limit=None, budget=mutation.ONE_SESSION_BUDGET, all_tests=True,
+                                      prior=_prior(repo, sp.id, sha))
     except Exception as e:  # noqa: BLE001  (a fault check that cannot run is a line, not a crash)
-        result = {"status": "error", "reason": f"{type(e).__name__}: {e}", "selected": 0, "tried": 0, "caught": 0, "survivors": []}
+        result = {"status": "error", "reason": f"{type(e).__name__}: {e}", "selected": 0, "tried": 0, "caught": 0, "carried": 0,
+                  "survivors": [], "faults": []}
     line = mutation.one_session_line(result)
     status = "skipped" if result.get("status") == "skipped" else ("incomplete" if line.startswith("fault check incomplete") else "done")
-    survivors = [str(s) for s in result.get("survivors") or []]
+    faults = list(result.get("faults") or [])
     rec = {"status": status, "selected": result.get("selected", 0), "tried": result.get("tried", 0), "caught": result.get("caught", 0),
-           "survivors": [{"id": i, "fault": t} for i, t in review_mod.survivor_pairs(survivors)], "line": line}
+           "carried": result.get("carried", 0),
+           "survivors": review_mod.survivor_rows([f for f in faults if f.get("result") == "survivor"]), "line": line, "faults": faults}
     _cache(repo, sp.id, sha, "fault", rec)
     return rec
 
@@ -312,7 +325,7 @@ def _run(repo: Path, sp: specmod.Spec, sha: str) -> int:
     items = changes_mod.collect(repo, base, "HEAD")
 
     _set_drive(repo, sp.id, step="review")
-    survivors = [s["fault"] for s in fault["survivors"]]
+    survivors = fault["survivors"]
     inputs = review_mod.build_inputs(repo, sp, base, [{"name": c["name"], "result": c["result"]} for c in check_dicts],
                                      survivors, items)
     try:
@@ -325,7 +338,7 @@ def _run(repo: Path, sp: specmod.Spec, sha: str) -> int:
     round_no = st.rounds(repo, sp.id)               # counted before the commit: its trailer must not count twice
     active = sp.active_acs()
     text = review_mod.render_verification(sp.id, rv.verdicts, rv.passed, rounds=round_no, sha=sha, active_ids=active,
-                                          survivors=review_mod.survivor_pairs(survivors), changes=items, checks=check_dicts,
+                                          survivors=survivors, changes=items, checks=check_dicts,
                                           fault_line=fault["line"])
     path = sp.dir / "verification.md"
     path.write_text(text)

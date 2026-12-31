@@ -98,8 +98,9 @@ def gh(args: list[str], *, cwd: Path, check: bool = True) -> str:
     return proc.stdout
 
 
-def gh_run_action(verb: str, rid: str, slug: str, *, cwd: Path, extra: list[str] | None = None) -> None:
-    """`gh run rerun|cancel`; spec 293: in a limited session a refusal (HTTP 403) is said with the command to run outside it."""
+def gh_run_action(verb: str, rid: str, slug: str, *, cwd: Path, extra: list[str] | None = None) -> bool:
+    """`gh run rerun|cancel`; spec 293: in a limited session a refusal (HTTP 403) is said with the command to run outside it.
+    False when that refusal happened (#1894: the caller must not treat the run as rerun)."""
     key = f"run {verb}"
     GH_ERRORS.pop(key, None)
     GH_CODES.pop(key, None)
@@ -107,6 +108,8 @@ def gh_run_action(verb: str, rid: str, slug: str, *, cwd: Path, extra: list[str]
     if GH_CODES.get(key, 0) != 0 and "HTTP 403" in GH_ERRORS.get(key, "") and ghaccess.limited():
         say(f"  {verb:<8} refused: the GitHub App of a limited session may only read CI runs; "
             f"run it outside the session: gh run {verb} {rid}" + (f" -R {slug}" if slug else ""))
+        return False
+    return True
 
 
 def gh_usage(err: str) -> bool:
@@ -1619,7 +1622,11 @@ class CheckWatch:
                     final.append(c)
                     continue
                 say(f"  rerun    run {r[1]}: cancelled, and no other run of its workflow on this commit")
-                gh_run_action("rerun", r[1], r[0], cwd=self.repo)
+                if not gh_run_action("rerun", r[1], r[0], cwd=self.repo):
+                    # #1894: the session may not rerun it; its cancelled jobs are no failed checks, a person reruns it
+                    raise PlatformError(f"run {r[1]} ({r[0]}) was cancelled and no other run of its workflow replaces it; "
+                                        "this session may not rerun it",
+                                        hint=f"gh run rerun {r[1]} -R {r[0]}, then run the command again")
                 runs.rerun(self.run_id, ", ".join(sorted(x["name"] for x in failed if run_of(x) == r)), "stuck")
                 self.healed[r] = ("cancelled", now())
                 rerun_now.add(r)
