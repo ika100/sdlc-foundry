@@ -1,7 +1,7 @@
 ---
 spec_id: 270-ship-units-run-in-parallel-slots
 title: Ship units run in parallel slots
-status: building
+status: done
 priority: P1
 shape: platform
 ---
@@ -112,3 +112,4 @@ None.
 - 2026-12-30 back to building: re-plan after a land conflict (spec 266)
 - 2026-12-30 answer to the stop of spec-270.10 approved by the user: "Done and approved by the user (2026-12-30): remote_claim() now writes to the dispatch_claims store (ad274ce9), recorded with spec test-diff --approve; 28 tests of the file passed. t3 and t4 are merged: mark them done and go on with t11 and t12."
 - 2026-12-31 answer to the stop of spec-270.11 given by the Claude session that runs the dispatcher: "Nothing hung: the build's own full test run took 27:21 on 180ac288 (21526 passed, 2 failed, see #1903 for the time limit). The 2 failures (test_172_quiet, ac_172_3) are not from this spec: they fail the same way on main under cplat quiet, and pass alone. The dependency map is recorded; the selected tests pass. Go on with verification and landing."
+- 2026-12-31 done
