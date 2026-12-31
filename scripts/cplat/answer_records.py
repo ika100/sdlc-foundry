@@ -61,11 +61,12 @@ def _write(items: list[dict]) -> None:
 
 
 def record(repo: str | None, spec_id: str, commit: str, unit: str, text: str,
-           file: str | None = None, sha256: str | None = None) -> dict:
+           file: str | None = None, sha256: str | None = None, lines: str | None = None,
+           verdict: str | None = None, blob: str | None = None) -> dict:
     """Append the commit that wrote one answer line; returns the entry."""
     import testdiff_defer
     entry = {"repo": repo, "spec": spec_id, "commit": commit, "unit": unit, "file": file, "sha256": sha256,
-             "text": text, "at": testdiff_defer._now()}
+             "lines": lines, "verdict": verdict, "blob": blob, "text": text, "at": testdiff_defer._now()}
     with _lock():
         items = _read()
         items.append(entry)
@@ -163,9 +164,10 @@ def spec_for_answers(root: Path, red: str) -> str | None:
     return None
 
 
-def trusted_answers(root: Path, spec_id: str) -> list[str]:
-    """The texts of the answer lines the person gave, newest first: lines of the default branch's spec.md, plus lines a
-    recorded commit that is an ancestor of HEAD added. HEAD order, last first, then lines gone from HEAD by date."""
+def trusted_answer_lines(root: Path, spec_id: str) -> list[dict]:
+    """The answer lines the person gave, newest first, as `{"date", "text", "commit"}`: lines of the default branch's spec.md
+    (`commit` None), plus lines a recorded commit that is an ancestor of HEAD added (`commit` is that commit). HEAD order,
+    last first, then lines gone from HEAD by date."""
     import testdiff_defer
     rx = testdiff_defer._CHANGELOG_ANSWER
     path = f"docs/specs/{spec_id}/spec.md"
@@ -173,10 +175,10 @@ def trusted_answers(root: Path, spec_id: str) -> list[str]:
     def lines(text: str) -> list[str]:
         return [m.group(0).strip() for m in rx.finditer(text)]
 
-    trusted: set[str] = set()
+    trusted: dict[str, str | None] = {}
     ref = default_ref(root)
     if ref and (out := _git(root, "show", f"{ref}:{path}")).returncode == 0:
-        trusted |= set(lines(out.stdout))
+        trusted.update({ln: None for ln in lines(out.stdout)})
     slug = testdiff_defer.repo_slug(root)
     for c in commits(slug, spec_id):
         if _git(root, "merge-base", "--is-ancestor", c, "HEAD").returncode != 0:
@@ -184,15 +186,22 @@ def trusted_answers(root: Path, spec_id: str) -> list[str]:
         shown = _git(root, "show", "--format=", "-U0", c, "--", path)
         if shown.returncode == 0:
             added = "\n".join(ln[1:] for ln in shown.stdout.splitlines() if ln.startswith("+") and not ln.startswith("+++"))
-            trusted |= set(lines(added))
+            for ln in lines(added):
+                trusted.setdefault(ln, c)
     head = _git(root, "show", f"HEAD:{path}")
     in_head = lines(head.stdout) if head.returncode == 0 else []
     ordered = [ln for ln in reversed(in_head) if ln in trusted]
     seen = set(ordered)
     rest = sorted((ln for ln in trusted if ln not in seen),
                   key=lambda ln: (_DATE.match(ln).group(1) if _DATE.match(ln) else ""), reverse=True)
-    out: list[str] = []
+    found: list[dict] = []
     for ln in [*ordered, *rest]:
-        if (m := rx.match(ln)) and m.group(1) not in out:
-            out.append(m.group(1))
-    return out
+        m, d = rx.match(ln), _DATE.match(ln)
+        if m and not any(e["text"] == m.group(1) for e in found):
+            found.append({"date": d.group(1) if d else "", "text": m.group(1), "commit": trusted[ln]})
+    return found
+
+
+def trusted_answers(root: Path, spec_id: str) -> list[str]:
+    """The texts of the answer lines the person gave, newest first (see `trusted_answer_lines`)."""
+    return [e["text"] for e in trusted_answer_lines(root, spec_id)]

@@ -10,6 +10,7 @@ tasks:
     covers: [AC-296.1, AC-296.3, AC-296.4, AC-296.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t5
     title: Runs report and weekly retro count frozen-test approvals applied from recorded answers
     files: [scripts/cplat/runs_report.py, scripts/cplat/retro_report.py, tests/cplat/test_runs_report.py, tests/cplat/test_frozen_report.py]
