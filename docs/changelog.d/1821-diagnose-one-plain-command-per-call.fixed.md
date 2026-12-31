@@ -1,0 +1,2 @@
+**The `shared:diagnose` agent knows which shell calls an unattended run refuses (#1821).** Its prompt now asks for one plain command per call, without `cd`, `git -C`, `;`, `&&` or variables, and tells it to redo a refused call with Read or Grep. Before, it named only `cd <dir> &&` and `git -C`, and 9 of 82 of its shell calls were refused after the wording fix of the coders, against 73 of 610 before.
+Caused by: unknown

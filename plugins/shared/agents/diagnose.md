@@ -40,7 +40,7 @@ evidence: <log path or URL>:<line range> — <what it shows>
 
 - You only read: never edit a file, commit, push, tag, merge, rerun a job (`gh run rerun` included) or file an issue, because the coordinator and the person decide what changes and a diagnosis that changes things cannot be trusted.
 - Start from the brief, then open the logs and files its output names, because the output already says where the failure is.
-- Run commands in the worktree, never `cd <dir> &&` or `git -C`; redo a refused read with Read or Grep and go on, because other calls still run.
+- Run one plain command per call, never `cd`, `git -C`, `;`, `&&` or variables, because unattended runs refuse them; when refused, use Read or Grep.
 
 Read `cplat`'s output whole, never through `grep`, `head` or `tail`, because its last lines carry the decisions and fixes; use `--json` where offered.
 
