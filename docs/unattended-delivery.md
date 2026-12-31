@@ -80,7 +80,7 @@ The next line names today's path.
 
 **Limits.** At most 3 rounds: a red check or a refused review adds one, and with 3 used the build stops (`after 3 rounds: <n> open findings`). Criteria not done stop it with `not finished in one session`.
 
-**Fault check.** No maximum: each round tries every possible fault or stops at 30 minutes. The line reads `fault check: <n> of <m> faults tried, <c> caught` (`incomplete` when time ran out), plus `(<k> from an earlier round)`.
+**Fault check.** Each round tries every fault (30 minutes): `fault check: <n> of <m> faults tried, <c> caught` or `incomplete`; `(<k> from an earlier round)`.
 
 **Review.** The reviewer sees the spec, the diff, the check results, the faults the tests missed and every changed, removed or skipped test. It does not see what the builder said.
 
