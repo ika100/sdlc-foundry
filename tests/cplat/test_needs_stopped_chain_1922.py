@@ -50,6 +50,8 @@ def test_a_fix_attempt_answered_is_not_listed(repo, capsys, monkeypatch):
 
 def test_a_fix_attempt_replaced_by_a_newer_one_is_not_listed(repo, capsys):
     d, _ = repo
-    unit_run(7)
+    old = runs.start("dispatch", repo=SLUG, run_id="20200101T000000Z-aaaaaaaa", started_at="2020-01-01T00:00:00Z")   # ids sort by start
+    runs.finish(old, "escalated", escalation={"reason": "tests keep failing", "cause": "code"},
+                fields={"issue": {"repo": SLUG, "number": 7, "url": f"https://github.com/{SLUG}/issues/7"}})
     newest = unit_run(7)
     assert [e["object"]["run_id"] for e in kind(doc_of(d, capsys), "escalation")] == [newest]
