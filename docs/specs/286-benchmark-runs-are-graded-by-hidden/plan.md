@@ -48,6 +48,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 # Plan — 286 Benchmark runs are graded by hidden tests
