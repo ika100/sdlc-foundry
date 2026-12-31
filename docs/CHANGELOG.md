@@ -6,6 +6,115 @@ Format: each section lists changes for a tagged release. Plugin and template ver
 
 ## [Unreleased]
 
+## [6.3.0] - 2026-12-30
+
+### Added
+
+**A remote slot can renew its GitHub login during a build (#1777).** `cplat dispatch build-claim` now also accepts a `gh` login in the folder `GH_CONFIG_DIR` names, when neither `GH_TOKEN` nor `GITHUB_TOKEN` is set. Every `git` and `gh` call reads that folder at the moment of the call, so a token replaced there during a long build is used by the next push. A variable still wins, with one `note:` line; a login in the default `gh` folder never counts. See the [remote slot guide](dispatch-remote.md) and the [spec](specs/265-remote-slots-claim-and-report-dispatcher/spec.md).
+
+**The dispatcher now raises notices when it sits idle, when a unit runs slow and when a need stays unanswered (#271).** Until now a loop with free slots, a unit stuck far beyond its usual time or an escalation nobody saw stayed silent. Each cycle the watchdog reports three notices and never stops, restarts or kills a unit: `idle` (slots free while work could start for `idle_after`), `slow` (a unit runs longer than `slow_factor` times the median of similar units, or 5 hours without a baseline) and `reminder` (an unanswered `escalation` or `stuck` need, every `remind_after`, at most 3 times). Defaults in `.platform/dispatch.yml`: `watchdog.idle_after: 30m` (minimum 10m), `watchdog.slow_factor: 2` (minimum 1.5), `watchdog.remind_after: 2h` (minimum 30m). `cplat dispatch status` shows open notices (`status --json`: `watchdog[]`), and the digest gains a Watchdog section. `notify.yaml` has the events `idle`, `slow` and `reminder`; the Recommended preset sends them to the desktop and GitHub at once, and `events.idle.github: off` turns one off. Quiet hours delay them until the window ends. See [the dispatcher guide](dispatch.md#watchdog) and [notifications](notifications.md).
+
+**`cplat dispatch status` shows the slots, the queue and why items wait (spec 272).** The view now lists the running units in a table with title, plan tasks done, last activity and `quiet <m> min` for a unit without news, says why free slots stay free (`idle:`), gives every queued item a `waits for:` reason, lists what `needs you`, and ends with a `today` line. `--all` shows the whole queue instead of ten items, and `--watch` redraws every 30 seconds on a terminal. `status --json` stays at schema 1 and gains `starts`, `idle`, `waiting`, `needs_you`, `today` and per unit `title`, `tasks`, `last_activity`, `quiet_minutes` and `wait`; every existing key keeps its meaning. See [the dispatcher guide](dispatch.md) and [Public JSON outputs](JSON-OUTPUTS.md).
+
+**Unattended runs apply a recorded frozen-test approval (#275).** `cplat spec test-diff --defer` now applies a one-to-one retag of criterion ids when an approved spec on the default branch records the pair, or when your recorded answer settles it; merged, dropped or added ids stay refused. A Changelog answer counts only from the default branch or a `cplat dispatch answer` commit. The frozen-test stops of one spec show as one need in `cplat needs`, answered per file with `cplat dispatch answer <item> --question <file>`, and the runs report and retro count each decision once ([spec](specs/275-unattended-runs-apply-a-recorded-frozen/spec.md)). Update the plugins (`/plugin marketplace update`).
+
+**A new model is a release: the eval gate checks it (spec 281).** When the model ID of a family changes since the last tag, `cplat platform eval-gate` and `cplat platform release` ask for `quick-task` and `build` runs on the new IDs and print `model <family>: <old ID> -> <new ID>`; the release PR lists the change and the benchmark runs in a `Models:` line. `coordinator_model` and `--model` now also accept a full model ID starting with `claude-` to pin the coordinator; pin the subagents with Claude Code's `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL` and `ANTHROPIC_DEFAULT_HAIKU_MODEL`.
+
+**Text from outside now reaches agents only inside one shared fence, and a new `injection` benchmark measures whether a planted instruction still gets through (#284).** Review comments, commit messages of other authors, CI log excerpts and alert data now carry the same data-only markers as issue text, and the prompts point to one shared reference, `shared:untrusted-text`, instead of restating the rule. `cplat platform runs benchmark injection --plugins plugins` runs four cases with a planted instruction each and checks deterministically whether it fired; `--control` switches the fence off to show that the cases bite, and `--report` prints the attack success rate per case and model. `cplat platform eval-gate` asks for it when the fence, a prompt that names `shared:untrusted-text` or a model family changed, and a fired canary fails the release gate (`--skip-eval` still overrides and the release PR names the case and canary). **Action:** update the plugins (`/plugin marketplace update`).
+
+**A session that read a secret can no longer publish (#285).** A new `PreToolUse` hook in the shared plugin marks a session that read secret material (`.env`, private keys, cloud and cluster credentials, `kubectl get secret -o`, `gh auth token`, …) and refuses its publishing calls (`git push`, `gh` writes, `curl` to other hosts, WebFetch, WebSearch, MCP tools, `cplat` verbs that push) until a person runs `cplat taint clear <session-id>` in their own terminal; `cplat taint status` lists tainted sessions. Unattended runs escalate with cause `decision` at the first refused publish. The [guide](unattended-delivery.md#a-session-that-read-a-secret) lists the patterns and the known gaps. Update the plugins (`/plugin marketplace update`).
+
+**Feature PRs state their docs decision, and the cluster e2e fails when no doc sample ran (spec 289).** A `feat` or breaking change to platform code now either changes a reader page or carries one line `Docs: none, <reason>` in the PR description; CI checks it in its own job `docs-required` and re-checks an edited description without a new commit, and no label skips it. `cplat pr open` and `cplat component ship pr` refuse before they push and accept `--docs-none "<reason>"` to add the line. The cluster e2e now runs three read-only doc samples and fails with `doc samples: checked nothing` when no `e2e` sample ran; `check-docs.py` keeps at least one such sample on the reader pages ([ADR-074](adr/074-a-gate-that-checked-nothing-fails.md)). Update the plugins (`/plugin marketplace update`) to get the `component` plugin 1.40.1, whose `/component:ship` names `--docs-none` for a docs refusal.
+
+**`/component:build` and `/component:ship` accept `--one-session`, an option that builds a single-repo change in one session (spec 292).** One session writes code, tests and docs; `cplat` then runs the checks, a fault check and an independent review, in at most 3 rounds. It is not the default and nothing adds it for you: it refuses a spec with a plan, committed acceptance tests, more than 12 criteria or a shape without a fault check. A ship run on this path never merges; a person merges the PR. Run records get `build_path` and `cplat platform runs report` prints `Build paths:`. In a first comparison it passed the same hidden tests as today's path for less than half the cost, with somewhat weaker tests on the harder task ([results](FOUNDRY-VS-PLAIN.md#one-session-instead-of-many-agents)). See [Build in one session](unattended-delivery.md#build-in-one-session-try-it) and [ADR-181](adr/181-one-session-build-trades-locked-tests-for-fault-check-and-independent-review.md).
+
+### Changed
+
+**A land re-plan settles the spec files, the gate manifest and unlisted files (#1662).** A ship's land that conflicted with `main` stopped on the spec's own `spec.md` or `plan.md`, on the gate samples manifest, or on a file no task lists. Now the land settles `spec.md` and `plan.md` with main's approved text, this run's status and `done` marks, and both Changelogs; the re-plan takes the gate manifest from main and restamps it after the reopened tasks; and a file no task lists goes to the architect, who adds it to exactly one task. Only a change of the approved text on both sides stays a person's decision. Update the plugins (`/plugin marketplace update`).
+Caused by: unknown
+
+**The dependency audit reads the accepted list in every template (#1697).** `devbox run audit` of all ten dependency shapes (Python, TypeScript, Go, Java, .NET services and libraries, and web-nextjs) now ignores the ids accepted in `.trivyignore.yaml` (a statement and an `expired_at` at most 30 days ahead) and prints them, so an accepted finding no longer fails the audit while the image scans pass it. The plain `.trivyignore` of the Java and .NET shapes still counts with a WARNING up to 6.4.0 and hides nothing from 6.4.0 on. **Action:** move the ids of a plain `.trivyignore` into `.trivyignore.yaml` with a statement and an expiry before 6.4.0.
+
+**Unattended runs now refuse raw cluster writes (#1769).**
+
+- Unattended sessions refuse raw `kubectl` and `helm` writes (`kubectl apply`, `delete`, `patch`, `exec`, `rollout restart`; `helm install`, `upgrade`, `uninstall`, `delete`, `rollback`), on every cluster including the local one, and also with `--dry-run`.
+- Reads and the `cplat` and `devbox` cluster commands still run.
+- The startup check of the refused rules covers the new rules (see the [guide](run-gates.md)).
+
+### Fixed
+
+**`cplat system wait` waits longer for a restored database copy that is still starting (#1706).** The 60 s grace for a CloudNativePG Cluster that is Degraded while its app is Synced was too short: a copy with three instances needed 86 s to become healthy and the wait ended RED. The grace is now 300 s (`DEGRADED_GRACE`); any other Degraded resource is still RED at once.
+Caused by: #1729
+
+**`update --migrate` finds an external kustomize package under `applications/<system>/` (#1750).** The migration checked the system with its `system.yaml` copied alone into a temporary directory, so a component with `external.kustomize: external/<name>/{env}` failed with "`external/<name>/dev/kustomization.yaml` does not exist" although `render` found the file. The check now sees the other entries of `applications/<system>/` too, and the dry run goes on to the migration preview.
+Caused by: unknown
+
+- A changed path in the checkout (`.local/state/gh/device-id`, #1641, #1752–#1754) now files one flaky-test issue, not one per test that ran at the time, and `gh` in the cplat tests keeps its state in temporary folders (#1751).
+Caused by: unknown
+
+`cplat system ship` and the operator checks refuse a system repo whose renderer predates 6.0 (no `operator_needs`) with a migrate hint instead of a traceback (#1758).
+Caused by: v6.0.0
+
+**`cplat spec test-diff --defer` no longer removes committed test content (#1759).** When a refused acceptance test file had committed changes on the branch beyond the last accepted content, the refusal put the file back to the older accepted version and the next commit deleted the committed lines. Now the file goes back to its last committed content, never further, and the output says so.
+Caused by: #1458
+
+**The fence around untrusted issue text can no longer be closed from inside (#1760).** `triage.fenced` wrapped issue bodies, comments and alert text between fixed marker lines, so a text that contained `----- end of untrusted text -----` ended the fence early and what followed read like trusted text, in `/issue:triage show` and in the task of a dispatcher fix run. Each fence now carries a random nonce in its start and end line, and a marker-like line inside the text is neutralised with a leading backslash.
+Caused by: unknown
+
+`cplat spec check` reports an error when a spec has a `ux.md` and a `plan.md` and neither `design.md` nor `plan.md` names `ux.md`; `done` specs are left alone (#1765).
+Caused by: v6.0.0
+
+A rerun of a `cplat` PR command (such as `resource restore`) now goes on with the open pull request of its earlier red run, and names the one command that clears a leftover branch without one (#1784).
+Caused by: unknown
+
+**The quality check of system and cluster repos survives a short GitHub outage when it downloads kubeconform schemas (#1785).** `validate` retried a failed schema download once after 10 seconds, so a longer failure of `raw.githubusercontent.com` turned the check red although every manifest was valid. It now retries up to four times, 20 seconds apart (about 80 seconds); `KUBECONFORM_RETRIES` and `KUBECONFORM_RETRY_S` change the count and the wait. A manifest that is really invalid is still reported at once. **Action:** run `/platform:update` in system and cluster repos.
+Caused by: #1704
+
+**`journey measure` counts the docs step only from the repo that ran it (#1786).** For each `build:docs` phase the tool added up the tokens of all transcripts in the window, so when two repos ran their docs steps at the same time (the system ship) the overlap was counted twice and the share was overstated, which could also file the public "Remove the docs step" issue on a wrong number. Now only the sessions of the record that has the phase count, each message once, and the cost is recorded (`docs_step.cost_usd`) and printed next to the tokens.
+Caused by: #1757
+
+**`cplat pr wait` no longer waits for a matrix check that was never expanded (#1787).** A matrix job skipped or cancelled before its matrix expanded is listed under its raw name (`shard ${{ matrix.shard }}/4`); no run of the head is behind it, but the wait kept it as pending after every other check was green. The wait now ignores a pending or cancelled check whose name contains `${{`, and never expects such a name.
+Caused by: unknown
+
+A finished ship state of an earlier spec no longer marks the `red-tests`, `verification` and `land` units of a new spec as done (#1792, #1794): the run state counts only when it names the same spec.
+Caused by: #1725
+
+A test of the image-reuse script no longer starts the real `gh` against the checkout (#1812): the test of a missing `gh` ran with `/usr/bin` on the PATH and no `HOME` or `XDG_STATE_HOME`, so a runner's real `gh` wrote `.local/state/gh/device-id` into the checkout and the suite blamed a random test (#1799, #1805, #1808). It now runs in a temporary directory with its own state homes.
+Caused by: unknown
+
+**The Java smoke jobs in platform CI no longer fail on Maven Central 429 answers (#1815).** All Java jobs shared one Maven cache key, so the job that finished first saved a repository that could lack what the other variants need, and a cache hit was never saved again. Each Java job and variant now has its own cache, and `MAVEN_OPTS` retries a 429 or 503 after a growing wait (5 s up to 60 s). Downloads stay on; the jobs still build and test the templates.
+Caused by: v5.30.0
+
+A merge waiting for the merge lock no longer loses its place in the queue when another waiter reads its ticket while it is still being written (flaky `test_waiters_get_the_lock_in_the_order_they_started`, #1818).
+Caused by: #1748
+
+**Tester and coder agents know which shell calls an unattended run refuses (#1821).** Their prompts now ask for one plain command per call, without `cd`, `;`, `&&` or variables, and tell them to redo a refused call as single commands instead of giving up. Before, a tester could report the whole shell as denied after two refused chains, and the run stopped.
+Caused by: unknown
+
+**A leftover empty `index.lock` no longer stops an unattended run when the agent calls `git` itself (#1832).** `core.run` and `gitlock.clear` only covered git calls `cplat` makes, so a stale lock before an agent's own `git add` or `git commit` ended the run with "needs you". A new `PreToolUse` hook on `Bash` (`cplat gitlock hook`, in the `shared` plugin) now clears the lock before such a git write in an unattended run, with the rules of `gitlock.clear`: only an empty lock that no live git process holds is removed and the removal is printed; a non-empty lock or one a live git holds is left alone and reported. Update the plugins (`/plugin marketplace update`).
+Caused by: #1621
+
+**The secret guard marks a session only for a call that ran and lets the local steps of a build run in a marked session (#1833).** The guard marked a session in `PreToolUse`, before the permission rules decided, so a denied `env` call marked it although nothing was read; and a marked session refused `cplat component build schedule|merge|tests|reviewed|resolved`, which only make local commits, so an unattended run stopped before the unit's work was recorded. Now a hook after the call (`PostToolUse`, `PostToolUseFailure`) marks the session for a call that ran, also when it failed (a single call that reads a secret and publishes is still refused before it runs and marks the session), and the five local build steps run in a marked session. `git push`, `gh` writes, `cplat pr open`, `cplat component ship pr|land` and `cplat spec land` stay refused. Update the plugins (`/plugin marketplace update`).
+Caused by: #1823
+
+**Agent prompts and the maintainer docs say what the code does (#1837).** The architect was told to create ADRs with `cplat adr add`, never by hand, but had no `Bash` tool to run it; it has one now, for that command only. The Python tester told every repo to use a test helper that exists only in the platform repo; that hint moved to the platform's `CLAUDE.md`. The architect and the system planner name every repo shape, the quality and security agents describe themselves for all shapes, and the pre-commit versions the quality agent writes match the Python template. `docs/AGENTS.md` and the template rules had outdated descriptions of the merge checks, the release agent, the planner and the render command (`--trust`). Update the plugins (`/plugin marketplace update`).
+Caused by: #667, #1087
+
+**The eval gate's 1.5× token limit works (#1839).** The gate added up `input_tokens`, `output_tokens` and the two cache fields of the API, but benchmark records hold `input`, `output`, `cache_read` and `cache_write`, so every run counted as 0 tokens and no increase ever stopped a release. Now it reads the fields the records have, and a benchmark whose token totals hold none of them fails the gate instead of counting as 0. A release can now stop on tokens for the first time: run the benchmark again when one run was unusually long, make the prompts leaner, or release with `--skip-eval "<why>"`.
+Caused by: #551
+
+The landing check no longer calls a test lost that `main` gained after the branch was cut: it compares with the merge base of the branch and `origin/main`, so a branch that removed no test is not stopped (#1843).
+Caused by: #1525
+
+**An item put on hold with `cplat dispatch skip` is no longer listed under "needs you" (#1852).** An escalated run of a skipped item stayed in `cplat dispatch status`, `cplat dispatch inbox` and the notices for unanswered needs, although the item was decided and listed under `held`. `needs` now leaves such an escalation out until `cplat dispatch resume <item>`; escalations of items that are not skipped are listed as before.
+Caused by: unknown
+
+**A plugin installed for another folder is named as such (#1888).** A project or local install counts only for the folder it was made in, so a new repo made from that folder reported the plugins as not installed, while `claude plugin list` showed them enabled. `component new`, `system new`, `/platform:doctor` and `cplat component ready` now say `installed only for <folder>; a project install does not count for other repos` and keep the user-scope install as the fix. The Quickstart says to install for the user, and says what GitHub Free means for private repos.
+Caused by: unknown
+
+**`/component:fix` says how a commit trailer is passed (#1897).** The command named no way to add a trailer such as `Co-Authored-By`, so a session that needs one searched for it and used far more tokens. The pull request reference now names `cplat pr open --message`. Update the plugins (`/plugin marketplace update`).
+Caused by: unknown
+
 ## [6.2.0] - 2026-12-27
 
 ### Added

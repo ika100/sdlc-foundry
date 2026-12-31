@@ -151,11 +151,41 @@ def test_on_a_public_repo_the_held_pr_runs_are_approved_and_no_ci_is_dispatched(
 
 
 @pytest.mark.parametrize("name", NAMES)
-def test_on_a_private_repo_ci_is_dispatched_once_on_the_pin_branch(name, fake):
+def test_on_a_private_repo_the_held_pr_runs_are_approved_too_1895(name, fake):
     p, calls, _ = fake(step(name, "pin", title="Start the PR's required checks")["run"], held_runs_scenario(private=True))
     assert p.returncode == 0, p.stderr
-    assert [c for c in calls if c[:2] == ["workflow", "run"]] == [["workflow", "run", "ci.yml", "--ref", "pin/dev-shop-api-0123456"]]
-    assert not any(c[:3] == ["api", "-X", "POST"] for c in calls)
+    approved = [c[-1] for c in calls if c[:3] == ["api", "-X", "POST"]]
+    assert approved == ["repos/acme/shop-gitops/actions/runs/11/approve", "repos/acme/shop-gitops/actions/runs/12/approve"]
+    assert not any(c[:2] == ["workflow", "run"] for c in calls)
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_run_that_cannot_be_approved_ends_red_with_a_comment_1895(name, fake):
+    scenario = held_runs_scenario(private=True)
+    scenario["-X POST"] = None
+    p, calls, _ = fake("gh() { if [ \"$1 $2\" = 'api -X' ]; then command gh \"$@\" >/dev/null; return 1; fi; command gh \"$@\"; }\n"
+                       + step(name, "pin", title="Start the PR's required checks")["run"], scenario,
+                       RUN_URL="https://github.com/acme/shop-gitops/actions/runs/9")
+    assert p.returncode == 1
+    comment = next(c for c in calls if c[:2] == ["pr", "comment"])
+    assert "refused to approve" in comment[-1] and "Checks tab" in comment[-1]
+    assert "::error::" in p.stdout
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_both_workflows_may_read_checks_and_statuses_1895(name):
+    perms = workflow(name)["permissions"]
+    assert perms["checks"] == "read" and perms["statuses"] == "read" and perms["actions"] == "write"
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_pr_without_any_check_ends_red_after_about_3_minutes_1895(name, fake):
+    p, calls, _ = fake(merge_script(name), {"pr checks": None}, REQUIRED=REQUIRED, PIN_RESULT="success", CI_RESULT="skipped")
+    assert p.returncode == 1
+    assert len([c for c in calls if c[:2] == ["pr", "checks"]]) < 60   # not the 30 min of 180 polls
+    assert not merges(calls)
+    comment = next(c for c in calls if c[:2] == ["pr", "comment"])
+    assert "no checks" in comment[-1] and "approve" in comment[-1]
 
 
 def merge_script(name):

@@ -260,7 +260,8 @@ def repo_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     """os.environ without any CPLAT_* variable, then `extra` (which may set CPLAT_* on purpose, e.g. CPLAT_REPEAT_RUN).
     A repository's own commands must not see the variables of the run that started them (spec 178), nor cplat's own Python
     environment (#941): its VIRTUAL_ENV and that environment's bin on PATH, which `uv run` set for cplat."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("CPLAT_")}
+    from ghaccess import KEEP_ENV    # a limited session's limit stays on a repo's own commands (spec 293)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("CPLAT_") or k in KEEP_ENV}
     venv = env.get("VIRTUAL_ENV")
     if venv and os.path.realpath(venv) == os.path.realpath(sys.prefix):
         del env["VIRTUAL_ENV"]
@@ -292,6 +293,7 @@ def _run(cmd: list[str], cwd: Path | str | None, check: bool, capture: bool, env
     offline, net_backoff, net_said, net_paused = 0.0, 10.0, None, False
     creating, create_backoff = 0.0, 10.0
     unlocked = False
+    shared_waited, shared_backoff = 0.0, 1.0
     while True:
         try:
             proc = subprocess.run(cmd, cwd=cwd, env=full_env, text=True, capture_output=capture, timeout=timeout, input=input)
@@ -304,6 +306,14 @@ def _run(cmd: list[str], cwd: Path | str | None, check: bool, capture: bool, env
         if lock:                                 # a killed git's empty index.lock: remove it and run once more (#1155)
             gitlock.remove(lock, cmd)
             unlocked = True
+            continue
+        shared = gitlock.shared_lock(said, cwd) if proc.returncode != 0 and cmd and cmd[0] == "git" else None
+        if shared and shared_waited + shared_backoff <= gitlock.SHARED_LOCK_MAX_WAIT:   # another unit's ref update (spec 270)
+            print(f"git: {shared} is held by another git process; trying again in {int(shared_backoff)} s",
+                  file=sys.stderr, flush=True)
+            sleep(shared_backoff)
+            shared_waited += shared_backoff
+            shared_backoff *= 2
             continue
         transient = PUSH_TRANSIENT.search(said) if proc.returncode != 0 and _is_push(cmd) else None
         if transient and pushed + push_backoff <= PUSH_RETRY_MAX_WAIT:
@@ -359,7 +369,8 @@ def _run(cmd: list[str], cwd: Path | str | None, check: bool, capture: bool, env
         _RATE_WAITED[0] += slept
         _journey_wait(slept, kind)
     if check and proc.returncode != 0:
-        detail = (proc.stderr or proc.stdout or "").strip().splitlines()[-6:]
+        lines = (proc.stderr or proc.stdout or "").strip().splitlines()
+        detail = lines[:1] + lines[-5:] if shared and len(lines) > 6 else lines[-6:]   # a lock error: keep the line naming it
         raise PlatformError(f"`{' '.join(cmd[:4])}` failed (exit {proc.returncode}): " + " | ".join(detail))
     return proc
 
@@ -492,7 +503,8 @@ def has_gh() -> bool:
 def gh_login() -> str | None:
     if not has_gh():
         return None
-    p = run(["gh", "api", "user", "-q", ".login"], check=False, env={"CPLAT_GH_LOGIN": "1"})   # /user refuses App tokens
+    import ghaccess   # here: ghaccess imports core
+    p = run(["gh", "api", "user", "-q", ".login"], check=False, env=ghaccess.full_login("read your login name"))   # /user refuses App tokens
     return p.stdout.strip() or None if p.returncode == 0 else None
 
 

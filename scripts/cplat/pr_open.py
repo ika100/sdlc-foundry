@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import core
+import ghaccess
 import pr_rules
 import settings
 import spec as specmod
@@ -358,7 +359,9 @@ def open_pr(repo: Path, o: Opts) -> Result:
             raise Refused("the platform's house rules fail (spec 150): " + "; ".join(problems),
                           hint="fix them (`cplat platform pr-check --title …` shows each), then run `cplat pr open` again")
 
-    push = run(["git", "push", "-u", "origin", branch], cwd=repo, check=False)
+    found = core.origin_remote(repo)
+    step = ghaccess.update_push_step(repo, o.base, branch, found[1] if found else "")   # spec 293: workflow files need the full login
+    push = run(["git", "push", "-u", "origin", branch], cwd=repo, check=False, env=ghaccess.full_login(step) if step else None)
     if push.returncode != 0:
         res.push = ("failed", _last(push))
         return res

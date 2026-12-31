@@ -48,7 +48,7 @@ def repo(tmp_path, monkeypatch):
     monkeypatch.chdir(r)
 
     def ci_runs():
-        return [ln for ln in log.read_text().splitlines() if ln == "run ci"]
+        return [ln for ln in log.read_text().splitlines() if ln == "run ci" or (ln.startswith("run -e TEST_FAST_WORKERS=") and ln.endswith(" ci"))]  # spec 270: the worker share
 
     return r, ci_runs
 

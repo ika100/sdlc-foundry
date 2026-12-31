@@ -96,7 +96,8 @@ if os.environ.get("SDLC_DEPS_TRACE"):   # spec 212: started from a recorded test
 NOUNS: dict[str, dict[str, tuple[str, list[str]]]] = {
     "system": {"new": ("newapp", []), "status": ("status", []), "ship": ("appship", []), "plan": ("sysplan", []),
                "restore": ("envrestore", []), "release": ("sysrelease", []),
-               "set": ("systemset", []), "autonomy": ("autonomycmd", []), "wait": ("envwait", ["system"])},
+               "set": ("systemset", []), "autonomy": ("autonomycmd", []), "wait": ("envwait", ["system"]),
+               "github-access": ("ghaccess", [])},
     "component": {"new": ("newsvc", []), "add": ("compose", ["add"]), "set": ("compose", ["set"]), "remove": ("compose", ["remove"]),
                   "ship": ("ship", []), "build": ("buildcmd", []), "release": ("comprelease", []),
                   "ready": ("plugincheck", [])},
