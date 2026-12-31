@@ -46,6 +46,7 @@ and run it for real. Everything that can be code is code (and has tests in tests
   cplat platform rules check|rebaseline [--only PATH …] [--json] [--reason WHY] every prompt rule classified, reasoned and marked (spec 168)
   cplat platform change-quality [--since vX.Y.Z] [--json]   fix causes, blast radius, change-failure rate (spec 223)
   cplat platform app token|git-credential|setup ...   the owner's GitHub App mints CI and dispatcher tokens (spec 242)
+  cplat platform gate-samples refresh [--check] [--since REF] [--reason TEXT] | leftovers [--json] [--remove OWNER/NAME]   refresh the gate samples (spec 298)
   cplat platform runs init|flush|report|begin|phase|end|agent|gate|usage|benchmark ...   private run records, agent metrics, usage and cost
   cplat system set --env ENV [--promote RULE] [--policy POLICY] [--host HOST] [--observability lgtm|none|off] [--notify TARGET|off]   one environment's promote rule, policy, host, observability or alert notify target
   cplat runs [--json] [--since DAYS] [--repo OWNER/NAME] [--spec ID]   the run list (active and recent runs)
@@ -110,7 +111,8 @@ NOUNS: dict[str, dict[str, tuple[str, list[str]]]] = {
     "issue": {"triage": ("triage", [])},
     "platform": {"doctor": ("doctor", []), "update": ("update", []), "versions": ("versions", []), "fleet": ("fleet", []), "runs": ("runs", []), "retro": ("retro", []),
                  "release": ("platrelease", []), "pr-check": ("house_rules", []), "eval-gate": ("evalgate", []), "rules": ("rulescheck", []),
-                 "hold": ("holdcmd", []), "change-quality": ("changequality", []), "app": ("ghapp", [])},
+                 "hold": ("holdcmd", []), "change-quality": ("changequality", []), "app": ("ghapp", []),
+                 "gate-samples": ("gate_refresh", [])},
 }
 
 PLUMBING = {
