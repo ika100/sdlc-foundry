@@ -7,7 +7,8 @@ import pytest
 import core
 import ship
 import support_242 as s
-from support_242 import FakeGH, GITOPS, HOLDER, OTHER_GITOPS
+from support_242 import GITOPS, HOLDER, OTHER_GITOPS
+from support_293 import FakeApp
 from test_ship import repo  # noqa: F401  (fixture)
 from test_ship_checks import gh  # noqa: F401  (fixture)
 
@@ -20,12 +21,14 @@ class Doctor:
     def __init__(self, tmp_path, monkeypatch, repo=None):
         self.mp = monkeypatch
         self.repo = repo or s.origin(s.component_repo(tmp_path / "svc"), HOLDER)
-        self.fake = FakeGH(selected={HOLDER, GITOPS, OTHER_GITOPS}).install(monkeypatch)
+        self.fake = FakeApp(selected={HOLDER, GITOPS, OTHER_GITOPS}).install(monkeypatch)
         self.listing: dict[str, dict] = {"secret": {}, "variable": {}}
         self.issues: list = []
         monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
         monkeypatch.setattr(s.mod("doctor_delivery"), "listed", lambda host, slug, kind: self.listing.get(kind))
         monkeypatch.setattr(s.mod("tokens"), "open_app_issues", lambda slug: list(self.issues), raising=False)
+        self.app_permissions: str | None = None     # what `gh api apps/<app> --jq .permissions` prints; None = unreadable
+        monkeypatch.setattr(s.mod("doctor_delivery"), "_api", lambda host, path, jq: self.app_permissions)
 
     def creds(self, *which):
         self.listing["variable"] = {"PLATFORM_APP_ID": {"repo"}} if "PLATFORM_APP_ID" in which else {}
@@ -137,6 +140,17 @@ def test_the_first_failure_wins(d):  # AC-242.7
 def test_one_github_app_row_and_no_more(d):  # AC-242.7
     full(d)
     assert len(d.app_rows()) == 1
+
+
+def test_without_the_key_the_apps_own_permissions_decide_the_warning(d):  # AC-293.2
+    d.creds(*CREDS)
+    d.app_permissions = '{"contents": "write", "metadata": "read"}'
+    assert d.app_row() == {"status": "warn", "name": "github app", "fix": FIX,
+                           "detail": "acme-cplat lacks checks=read, actions=read, which limited GitHub access needs"}
+    d.app_permissions = '{"checks": "read", "actions": "write"}'
+    assert d.app_row()["status"] == "ok"
+    d.app_permissions = "not json"
+    assert d.app_row()["status"] == "ok"
 
 
 def test_without_the_key_on_this_host_the_open_issues_of_the_daily_check_speak(d):  # AC-242.7

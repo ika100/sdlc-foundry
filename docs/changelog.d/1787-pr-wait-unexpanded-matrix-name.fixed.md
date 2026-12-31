@@ -1,2 +1,0 @@
-**`cplat pr wait` no longer waits for a matrix check that was never expanded (#1787).** A matrix job skipped or cancelled before its matrix expanded is listed under its raw name (`shard ${{ matrix.shard }}/4`); no run of the head is behind it, but the wait kept it as pending after every other check was green. The wait now ignores a pending or cancelled check whose name contains `${{`, and never expects such a name.
-Caused by: unknown

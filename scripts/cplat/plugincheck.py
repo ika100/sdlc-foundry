@@ -136,6 +136,32 @@ def missing(repo: Path, keys: list[str]) -> list[str] | None:
     return [k for k in keys if k not in have and f"{k.split('@')[0]}@*" not in have]
 
 
+def elsewhere(repo: Path, keys: list[str]) -> dict[str, list[str]]:
+    """#1888: per key, the folders it is installed for with a project or local install that does not count for `repo`."""
+    rec = record() or {}
+    here = roots(repo)
+    out: dict[str, list[str]] = {}
+    for k in keys:
+        for e in rec.get(k, []):
+            path, folder = e.get("installPath"), e.get("projectPath")
+            if e.get("scope") not in PROJECT_SCOPES or not isinstance(folder, str):
+                continue
+            if (isinstance(path, str) and not Path(path).exists()) or Path(folder).resolve() in here:
+                continue
+            if folder not in out.setdefault(k, []):
+                out[k].append(folder)
+    return {k: v for k, v in out.items() if v}
+
+
+def elsewhere_note(repo: Path, gone: list[str]) -> str:
+    """#1888: why a plugin that `claude plugin list` shows as enabled is still missing; "" when no install explains it."""
+    other = elsewhere(repo, gone)
+    if not other:
+        return ""
+    each = "; ".join(f"{_name(k)} only for {', '.join(v)}" for k, v in other.items())
+    return f"installed only for another folder ({each}); a project install does not count for other repos"
+
+
 def install_hint(keys: list[str], repo: Path | None = None) -> str:
     """The install commands (user scope: they leave the repo's .claude/settings.json as it is, #1341) and the restart."""
     cmds = " && ".join(f"claude plugin install {k}" for k in keys)
@@ -174,6 +200,8 @@ def ready(repo: Path, clean: bool) -> tuple[bool, list[str]]:
     if gone:
         ok = False
         out.append(f"plugins missing: {', '.join(gone)} (agents of this shape come from them), not installed for {repo}")
+        if note := elsewhere_note(repo, gone):
+            out.append(note)
         out.append(f"fix: {install_hint(gone, repo)}")
     elif keys:
         out.append(f"plugins: {', '.join(k.split('@')[0] for k in keys)}" + (" (no install record: not checked)" if gone is None else ""))

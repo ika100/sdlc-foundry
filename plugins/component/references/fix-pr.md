@@ -1,6 +1,6 @@
 # Quick-task: the pull request
 
-Write the PR body with the Write tool to `.pr-body.md` in the repo root (never into `.git/`, because Claude Code refuses edits there; cplat moves the file out of the work tree before it commits). The lines under "Related issues / stories" stay `{{CLOSES}}`; the command fills them.
+Write the PR body with the Write tool to `.pr-body.md` in the repo root (never into `.git/`, because Claude Code refuses edits there). The lines under "Related issues / stories" stay `{{CLOSES}}`; the command fills them.
 
 ```markdown
 ## Summary
@@ -26,7 +26,7 @@ Write the PR body with the Write tool to `.pr-body.md` in the repo root (never i
 - [x] No secrets, credentials, or API keys committed
 - [ ] Docs: <tick only if public-facing behaviour changed AND the docs were updated; otherwise write "n/a, no public-facing change">
 
-Not run by fix: `devbox run security` (use `/component:check` for a full audit before merging risky changes).
+Not run by fix: `devbox run security` (see `/component:check`).
 ```
 
 Then make **one** Bash call (it commits everything with `-s`, finds the open issues to close, pushes the branch and opens the PR):
@@ -35,7 +35,7 @@ Then make **one** Bash call (it commits everything with `-s`, finds the open iss
 cplat pr open --title "<type>(<scope>): <imperative description of the task>" [--issues "#NNN …"] [--no-spec]
 ```
 
-Use `fix:` for bug fixes, `chore:` for tooling, `docs:` for documentation, etc.; the title must be a Conventional Commits title, otherwise the `pr-title` CI check fails. Pass `--issues` for `#NNN` references in the task.
+Use `fix:` for bug fixes, `chore:` for tooling, `docs:` for documentation, etc.; the title must be a Conventional Commits title, otherwise the `pr-title` CI check fails. Pass `--issues` for `#NNN` references in the task. The title is the commit message; a trailer needs `--message "<title>`, a blank line, `<trailer>"`.
 
 Relay its three lines (`commit:`, `push:`, `pr:`). Exit 1: report which part failed and stop; `pr: failed: already open <url>` means the PR exists, so use that URL. Exit 2: fix the reason it prints, then call it again. A re-run makes no second commit or PR.
 

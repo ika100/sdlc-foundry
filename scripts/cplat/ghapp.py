@@ -17,14 +17,20 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-APP_PERMISSIONS: dict[str, str] = {"contents": "write", "pull_requests": "write", "issues": "write", "metadata": "read"}
+APP_PERMISSIONS: dict[str, str] = {"contents": "write", "pull_requests": "write", "issues": "write", "metadata": "read",
+                                   "checks": "read", "actions": "read"}
+NEW_PERMISSIONS: dict[str, str] = {"checks": "read", "actions": "read"}   # what an App from before spec 293 may lack
+UNIT_OPTIONAL = NEW_PERMISSIONS                                            # asked by `unit` only when granted
+_SPEC_242_PERMISSIONS = {"contents": "write", "pull_requests": "write", "issues": "write", "metadata": "read"}   # an answer without `permissions`
+_LEVELS = {"read": 1, "write": 2, "admin": 3}
 REPLACED = ("GITOPS_TOKEN", "SERVICE_REPOS_READ_TOKEN", "ALERTS_TOKEN", "SYSTEMS_TOKEN", "PACKAGES_READ_TOKEN")
 TIMEOUT_S = 10.0
 MAX_TTL = datetime.timedelta(minutes=60)
@@ -46,6 +52,8 @@ PURPOSES: dict[str, Purpose] = {
     "systems": Purpose("SYSTEMS_TOKEN", {"contents": "read"}),
     "wheels": Purpose("PACKAGES_READ_TOKEN", {"contents": "read"}),
     "unit": Purpose("(dispatcher)", {"contents": "write", "pull_requests": "write", "issues": "write"}),
+    "session": Purpose("(interactive session)", {"contents": "write", "pull_requests": "write", "issues": "write",
+                                                 "checks": "read", "actions": "read"}),
 }
 
 
@@ -55,6 +63,7 @@ class Token:
     expires_at: datetime.datetime
     repos: tuple[str, ...]
     permissions: dict[str, str]
+    granted: dict[str, str] = field(default_factory=dict)   # the installation's permissions
 
 
 @dataclass(frozen=True)
@@ -69,10 +78,11 @@ class StoredApp:
 class AppError(Exception):
     """A mint failed for one of the fixed reasons; `repo` is the owner/name the error line names."""
 
-    def __init__(self, reason: str, repo: str = "") -> None:
+    def __init__(self, reason: str, repo: str = "", missing: dict[str, str] | None = None) -> None:
         super().__init__(reason)
         self.reason = reason
         self.repo = repo
+        self.missing = dict(missing or {})
 
 
 def app_name(owner: str) -> str:
@@ -184,7 +194,13 @@ def _parse_time(text: str) -> datetime.datetime:
 
 # ---------------- mint ----------------
 
-def mint(app_id: str, pem: str, repos: list[str], permissions: dict[str, str], *, holder: str) -> Token:
+def missing_permissions(granted: dict[str, str], wanted: dict[str, str]) -> dict[str, str]:
+    """The entries of `wanted` that `granted` does not satisfy ("write" satisfies "read")."""
+    return {k: v for k, v in wanted.items() if _LEVELS.get(granted.get(k, ""), 0) < _LEVELS.get(v, 1)}
+
+
+def mint(app_id: str, pem: str, repos: list[str], permissions: dict[str, str], *, holder: str,
+         optional: dict[str, str] | None = None) -> Token:
     """An installation token for `repos` with `permissions`, or an AppError with one of the fixed reasons (design.md)."""
     if not (pem or "").strip():
         raise AppError("key missing", holder)
@@ -195,9 +211,13 @@ def mint(app_id: str, pem: str, repos: list[str], permissions: dict[str, str], *
             raise AppError("key rejected", holder)
         if status != 200:
             raise AppError(f"GitHub answered HTTP {status}", holder)
-        installation = _installation(bearer, repos, holder)
+        installation, granted = _installation(bearer, repos, holder)
+        gap = missing_permissions(granted, permissions)
+        if gap:
+            raise AppError("permission missing", holder, missing=gap)
+        asked = {**permissions, **{k: v for k, v in (optional or {}).items() if not missing_permissions(granted, {k: v})}}
         status, doc = api("POST", f"/app/installations/{installation}/access_tokens", bearer=bearer,
-                          body={"repositories": [r.split("/", 1)[-1] for r in repos], "permissions": permissions})
+                          body={"repositories": [r.split("/", 1)[-1] for r in repos], "permissions": asked})
     except AppError as e:
         e.repo = e.repo or holder
         raise
@@ -209,14 +229,14 @@ def mint(app_id: str, pem: str, repos: list[str], permissions: dict[str, str], *
         raise AppError(f"GitHub answered HTTP {status}", holder)
     try:
         expires = min(_parse_time(str(doc["expires_at"])), now() + MAX_TTL)
-        return Token(str(doc["token"]), expires, tuple(repos), dict(permissions))
+        return Token(str(doc["token"]), expires, tuple(repos), asked, dict(granted))
     except (KeyError, ValueError) as e:
         raise AppError("GitHub answered HTTP 201", holder) from e
 
 
-def _installation(bearer: str, repos: list[str], holder: str) -> int | str:
-    """The installation id; the first repo's answer counts (one installation per owner)."""
-    found: int | str | None = None
+def _installation(bearer: str, repos: list[str], holder: str) -> tuple[int | str, dict[str, str]]:
+    """The installation id and permissions; the first repo's answer counts (one installation per owner)."""
+    found: tuple[int | str, dict[str, str]] | None = None
     for repo in repos:
         owner, name = repo.split("/", 1)
         status, doc = api("GET", f"/repos/{owner}/{name}/installation", bearer=bearer)
@@ -231,10 +251,29 @@ def _installation(bearer: str, repos: list[str], holder: str) -> int | str:
             raise AppError("key rejected", holder)
         if status != 200 or "id" not in doc:
             raise AppError(f"GitHub answered HTTP {status}", holder)
-        found = found if found is not None else doc["id"]
+        perms = doc.get("permissions")
+        found = found if found is not None else (doc["id"], {str(k): str(v) for k, v in perms.items()}
+                                                 if isinstance(perms, dict) else _SPEC_242_PERMISSIONS)
     if found is None:
         raise AppError("repo not selected", holder)
     return found
+
+
+def installation_permissions(app: StoredApp, repo: str) -> dict[str, str]:
+    """The permissions the installation grants for `repo`; AppError with a fixed reason on failure."""
+    try:
+        bearer = jwt(app.app_id, app.pem, now())
+        status, _ = api("GET", "/app", bearer=bearer)
+        if status == 401:
+            raise AppError("key rejected", repo)
+        if status != 200:
+            raise AppError(f"GitHub answered HTTP {status}", repo)
+        return _installation(bearer, [repo], repo)[1]
+    except AppError as e:
+        e.repo = e.repo or repo
+        raise
+    except OSError as e:
+        raise AppError("network error", repo) from e
 
 
 # ---------------- the repos of a purpose ----------------
@@ -347,7 +386,7 @@ def store(app: StoredApp) -> None:
 # ---------------- the token cache of a unit ----------------
 
 def cached(cache: Path, app: StoredApp, repos: list[str], permissions: dict[str, str], margin_s: int = 600,
-           *, holder: str | None = None) -> Token:
+           *, holder: str | None = None, optional: dict[str, str] | None = None) -> Token:
     """The token in `cache` while it has `margin_s` left and covers exactly `repos`; else a new one (under a file lock)."""
     import fcntl
     cache = Path(cache)
@@ -358,12 +397,14 @@ def cached(cache: Path, app: StoredApp, repos: list[str], permissions: dict[str,
             doc = json.loads(cache.read_text())
             expires = _parse_time(doc["expires_at"])
             if doc["repos"] == repos and (expires - now()).total_seconds() >= margin_s and doc["token"]:
-                return Token(str(doc["token"]), expires, tuple(repos), dict(permissions))
+                asked, granted = doc.get("permissions"), doc.get("granted")
+                return Token(str(doc["token"]), expires, tuple(repos), dict(asked) if isinstance(asked, dict) else dict(permissions),
+                             dict(granted) if isinstance(granted, dict) else {})
         except (OSError, ValueError, KeyError, TypeError):
             pass
-        token = mint(app.app_id, app.pem, repos, permissions, holder=holder or repos[0])
+        token = mint(app.app_id, app.pem, repos, permissions, holder=holder or repos[0], optional=optional)
         _write_private(cache, json.dumps({"token": token.value, "expires_at": token.expires_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                                          "repos": list(repos)}))
+                                          "repos": list(repos), "permissions": token.permissions, "granted": token.granted}))
         return token
 
 
@@ -378,7 +419,7 @@ def _holder(repo_dir: Path, fallback: str = "") -> str:
     return found[1] if found else fallback
 
 
-def _unit_token(repo_dir: Path) -> Token:
+def _app_env_token(repo_dir: Path, purpose: str) -> Token:
     repos = [r for r in os.environ.get("CPLAT_APP_REPOS", "").split(",") if r]
     holder = _holder(repo_dir, repos[0] if repos else "")
     owner = os.environ.get("CPLAT_APP_OWNER", "")
@@ -386,7 +427,8 @@ def _unit_token(repo_dir: Path) -> Token:
     cache = os.environ.get("CPLAT_APP_CACHE", "")
     if not repos or app is None or not cache:
         raise AppError("key missing", holder)
-    return cached(Path(cache), app, repos, PURPOSES["unit"].permissions, holder=holder)
+    return cached(Path(cache), app, repos, PURPOSES[purpose].permissions, holder=holder,
+                  optional=UNIT_OPTIONAL if purpose == "unit" else None)
 
 
 def _step_token(purpose: str, repos: list[str], holder: str) -> Token:
@@ -405,8 +447,8 @@ def _token(args: argparse.Namespace) -> int:
     repo_dir = Path(args.repo_dir)
     holder = _holder(repo_dir)
     try:
-        if args.purpose == "unit":
-            token = _unit_token(repo_dir)
+        if args.purpose in ("unit", "session"):
+            token = _app_env_token(repo_dir, args.purpose)
         else:
             repos = repos_for(args.purpose, repo_dir)
             if not repos:
@@ -442,11 +484,21 @@ def _token(args: argparse.Namespace) -> int:
 def _git_credential(args: argparse.Namespace) -> int:
     if args.action != "get":
         return 0
-    fields = dict(ln.split("=", 1) for ln in sys.stdin.read().splitlines() if "=" in ln)
+    text = sys.stdin.read()
+    fields = dict(ln.split("=", 1) for ln in text.splitlines() if "=" in ln)
     if fields.get("host", "github.com") != "github.com":
         return 0
+    if os.environ.get("CPLAT_GH_LOGIN"):
+        real = os.environ.get("CPLAT_REAL_GH", "")
+        if not real:
+            print("git credential: CPLAT_GH_LOGIN is set but the real gh is unknown", file=sys.stderr)
+            return 1
+        done = subprocess.run([real, "auth", "git-credential", "get"], input=text, stdout=subprocess.PIPE, text=True, check=False)
+        sys.stdout.write(done.stdout)
+        return done.returncode
+    purpose = os.environ.get("CPLAT_APP_PURPOSE") or "unit"
     try:
-        token = _unit_token(Path.cwd())
+        token = _app_env_token(Path.cwd(), purpose if purpose in ("unit", "session") else "unit")
     except AppError as e:
         print(error_line(e), file=sys.stderr)
         return 1

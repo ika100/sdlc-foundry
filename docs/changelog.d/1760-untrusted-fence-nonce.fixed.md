@@ -1,2 +1,0 @@
-**The fence around untrusted issue text can no longer be closed from inside (#1760).** `triage.fenced` wrapped issue bodies, comments and alert text between fixed marker lines, so a text that contained `----- end of untrusted text -----` ended the fence early and what followed read like trusted text, in `/issue:triage show` and in the task of a dispatcher fix run. Each fence now carries a random nonce in its start and end line, and a marker-like line inside the text is neutralised with a leading backslash.
-Caused by: unknown

@@ -139,6 +139,12 @@ def _head(clone: Path) -> str:
     return (p.stdout.strip() if p and p.returncode == 0 else "")
 
 
+def own_state(sh: dict | None, entry: dict) -> dict | None:
+    """#1827: a ship state counts only when it names the spec `repo start` recorded; a finished run of an earlier
+    spec still in the clone is "not started" (no recorded spec: any state counts)."""
+    return sh if sh and (not entry.get("spec") or sh.get("spec") == entry["spec"]) else None
+
+
 def _before_start(sh: dict, entry: dict) -> bool:
     """Spec 169 (AC-169.4): the clone's escalation was saved before the repo's current session started, which is still
     alive: it belongs to the run before, and the new session clears it when it resumes."""
@@ -167,7 +173,7 @@ def next_wait(gitops: Path, timeout: float, as_json: bool, interval: float = NEX
         for rid in action["running"]:
             entry = (st.get("repos") or {}).get(rid, {})
             clone = Path(entry.get("clone") or sched.clone_path(gitops, rid))
-            sh = ship.load_state(clone) if clone.is_dir() else None
+            sh = own_state(ship.load_state(clone) if clone.is_dir() else None, entry)
             if sh is None and entry.get("spec") and clone.is_dir():   # spec 155: archived by the repo's own session
                 sh = _archived(clone, entry["spec"])
             if sh and sh.get("escalated") and _before_start(sh, entry):   # spec 169: the session just started has not resumed yet

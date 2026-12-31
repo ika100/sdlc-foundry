@@ -260,7 +260,8 @@ def repo_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     """os.environ without any CPLAT_* variable, then `extra` (which may set CPLAT_* on purpose, e.g. CPLAT_REPEAT_RUN).
     A repository's own commands must not see the variables of the run that started them (spec 178), nor cplat's own Python
     environment (#941): its VIRTUAL_ENV and that environment's bin on PATH, which `uv run` set for cplat."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("CPLAT_")}
+    from ghaccess import KEEP_ENV    # a limited session's limit stays on a repo's own commands (spec 293)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("CPLAT_") or k in KEEP_ENV}
     venv = env.get("VIRTUAL_ENV")
     if venv and os.path.realpath(venv) == os.path.realpath(sys.prefix):
         del env["VIRTUAL_ENV"]
@@ -502,7 +503,8 @@ def has_gh() -> bool:
 def gh_login() -> str | None:
     if not has_gh():
         return None
-    p = run(["gh", "api", "user", "-q", ".login"], check=False, env={"CPLAT_GH_LOGIN": "1"})   # /user refuses App tokens
+    import ghaccess   # here: ghaccess imports core
+    p = run(["gh", "api", "user", "-q", ".login"], check=False, env=ghaccess.full_login("read your login name"))   # /user refuses App tokens
     return p.stdout.strip() or None if p.returncode == 0 else None
 
 

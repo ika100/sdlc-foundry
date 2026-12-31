@@ -15,7 +15,9 @@ on:
 permissions:
   contents: write        # push the pin branch, merge the PR
   pull-requests: write   # open, close superseded, comment, merge
-  actions: write         # dispatch ci.yml on the pin branch and approve its held PR runs (main requires PR checks: #368, #1470)
+  actions: write         # approve the held pull_request runs of the pin PR (main requires PR checks: #368, #1470, #1895)
+  checks: read           # #1895: `gh pr checks` reads the check runs of the PR
+  statuses: read         # #1895: ... and its commit statuses
 
 concurrency:
   group: pin-staging-${{ github.event.client_payload.service }}
@@ -91,15 +93,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR: ${{ steps.pin.outputs.pr }}
           BRANCH: ${{ steps.pin.outputs.branch }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          if [ "$(gh api "repos/$GH_REPO" --jq .private)" != "false" ]; then
-            # Private repo: a PR opened with the workflow token starts no pull_request runs, so run ci.yml on its branch.
-            gh workflow run ci.yml --ref "$BRANCH"
-            echo "started ci on $BRANCH for $PR"
-            exit 0
-          fi
-          # Public repos (#368): GitHub holds the runs of a PR that github-actions[bot] opened until someone approves them.
+          # #368, #1895: GitHub holds the pull_request runs of a PR that github-actions[bot] opened (public and private repos)
+          # until someone with write access approves them.
           # Approve only this pin branch's pull_request runs at the commit this workflow pushed.
           sha=$(gh pr view "$PR" --json headRefOid --jq .headRefOid)
           runs() { gh api "repos/$GH_REPO/actions/runs?event=pull_request&head_sha=$sha" --jq ".workflow_runs[] | select(.head_branch == \"$BRANCH\") | $1"; }
@@ -109,23 +107,30 @@ jobs:
             id=$(runs 'select(.name == "ci" and .conclusion != "action_required") | .id' | head -1)
             [ -n "$id" ] && [ "$(gh api "repos/$GH_REPO/actions/runs/$id/jobs" --jq .total_count)" != "0" ]
           }
+          refused=0
           approve_held() {
             for _ in $(seq 1 12); do
               for id in $(runs 'select(.conclusion == "action_required") | .id'); do
                 if gh api -X POST "repos/$GH_REPO/actions/runs/$id/approve" >/dev/null; then echo "approved held run $id of $PR"
-                else echo "::warning::could not approve run $id: approve it on $PR (Checks tab) so it can merge"; fi
+                else echo "::warning::could not approve run $id: approve it on $PR (Checks tab) so it can merge"; refused=1; fi
               done
               ci_ok && return 0
               sleep 10
             done
             return 1
           }
+          giveup() {   # #1895: red with a comment, not a green job over a PR that never merges
+            gh pr comment "$PR" --body "$1 (workflow run $RUN_URL). Open the Checks tab of this PR, approve the held workflow runs, and merge it when the required checks pass; or close it, a newer build supersedes it."
+            echo "::error::$1: $PR is not merged"
+            exit 1
+          }
           if ! approve_held; then
             # No `ci` run of the PR, or one that never started: close and reopen the PR so GitHub runs its checks again.
             echo "::notice::the ci run of $PR is missing or never started: reopening $PR to run its checks again"
             gh pr close "$PR" && gh pr reopen "$PR"
-            approve_held || echo "::warning::the ci run of $PR still did not run: close and reopen $PR by hand so it can merge"
+            approve_held || giveup "The ci run of this PR still did not run; close and reopen the PR by hand"
           fi
+          [ "$refused" = 0 ] || giveup "GitHub refused to approve a held run of this PR (the workflow token may not approve runs in this repo)"
 
   ci:
     needs: pin
@@ -177,9 +182,15 @@ jobs:
               echo "$result"
             }
             state=pending
-            for _ in $(seq 1 180); do
+            for i in $(seq 1 180); do
               state=$(checks_state)
               [ "$state" = pending ] || break
+              # #1895: a PR with no check at all after about 3 min has none that will start (held runs): stop early
+              if [ "$i" -ge 18 ] && [ -z "$(gh pr checks "$PR" --json name --jq '.[].name' || true)" ]; then
+                gh pr comment "$PR" --body "This PR still has no checks after 3 minutes ($RUN_URL), so it was not merged. Its workflow runs are probably held: open the Checks tab, approve them, and merge the PR when the required checks pass; or close it, a newer build supersedes it."
+                echo "::error::$PR has no checks after 3 min: approve its held runs"
+                exit 1
+              fi
               sleep 10
             done
             case "$state" in

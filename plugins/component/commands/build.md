@@ -1,5 +1,5 @@
 ---
-description: "Build an approved, planned spec: failing acceptance tests first, then coders until they pass, QA, verification, PR. Usage: /component:build <spec-id> [--full]"
+description: "Build an approved, planned spec: failing acceptance tests first, then coders, QA, verification, PR. Usage: /component:build <spec-id> [--full] [--one-session]"
 ---
 
 A rule marked **Hard rule:** is never departed from. Any other rule is a practice: where its stated purpose does not apply, depart from it and name each departure and its reason in one line of your report.
@@ -12,9 +12,11 @@ Run the phases in order, printing `## Phase N complete — <one line>` after eac
 
 One `cplat` call per Bash invocation, output read whole (no `grep`, `head` or `tail`). First `cplat shape` (in a ship: the `shape:` line `ship start` printed); a unit session runs `cplat component ship unit --brief` (shape, briefing) instead. `unsupported` or no shape → stop.
 
-- A `cplat shape` error that names `.platform-settings.yml` (an invalid shape declaration) → stop and show it; never ask for the shape, since the user declared it.
+- A `cplat shape` error that names `.platform-settings.yml` → stop and show it; never ask for the shape, since the user declared it.
 
 ## Phase 0 — Pre-flight
+
+With `--one-session`, or a `continues: one-session build` line from step 0: run `cplat component build one-session start <id>` and follow its output instead of the phases.
 
 0. `cplat platform runs begin build --spec <id>`. A stop that needs the user runs `cplat platform runs end --outcome escalated --reason '<why>'` first (`failed` on failure); the end `--outcome done`. After every subagent: `cplat platform runs agent spawned <role> [--model-id <id>]`.
 1. `git status --porcelain`: dirty on a spec whose status is not `building` → stop: clean the tree. Dirty on `building` → read `${CLAUDE_PLUGIN_ROOT}/references/build-resume.md` and follow it (`git restore --staged`; `wip(<task-id>): interrupted`).
@@ -74,7 +76,7 @@ Each task merged and green: `cplat spec task-done <id> <task-id>` (exit 1 or 4: 
 
 ### 2.4a Re-plan after a conflict
 
-Merge exit 3, a `replans[]` task or a `land re-plan: pending` schedule line → read `${CLAUDE_PLUGIN_ROOT}/references/build-replan.md` and follow it (BLOCKER: `replan-abort`): re-plan **without asking the user**, attended or not.
+Merge exit 3, a `replans[]` task or a `land re-plan: pending` schedule line → read `${CLAUDE_PLUGIN_ROOT}/references/build-replan.md` and follow it (BLOCKER: `replan-abort`): re-plan **without asking the user**.
 
 ### 2.5 All green
 
@@ -88,7 +90,7 @@ Run the line `cplat component build tests <id> --load` prints (`cplat quiet test
 
 ## Phase 3 — QA: one CI gate, agents only where it is red
 
-1. Stage the tree, then `devbox run lint-fix` and `devbox run ci` as `cplat quiet lint-fix` and `cplat quiet ci`: the CI gates; `ci` records the security gate and stage.
+1. Stage the tree, then `devbox run lint-fix` and `devbox run ci` as `cplat quiet lint-fix` and `cplat quiet ci`; `ci` records the security gate and stage.
 2. **Red** → `cplat validate final --check <name> failed` per failed check, then spawn only the agent that owns the red gate, with `<project-map>`, `<touched-files>` and the summary and log path `cplat quiet` printed (log if not enough), so that no green gate is touched:
    - lint or type → **quality** (`agents.quality`), lint/type fixes only;
    - tests → the **coder** of the task whose files are involved (acceptance tests stay fixed; `cplat platform runs agent fix-round ci --task <task>`);

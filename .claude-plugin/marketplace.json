@@ -89,7 +89,7 @@
     {
       "name": "shared",
       "source": "./plugins/shared",
-      "version": "2.2.3",
+      "version": "2.3.0",
       "description": "The cplat launcher every sdlc-foundry command calls, the quality and security agents and the session hooks. The other plugins depend on it and install it with them.",
       "category": "agents",
       "tags": [
@@ -115,7 +115,7 @@
     {
       "name": "component",
       "source": "./plugins/component",
-      "version": "1.41.2",
+      "version": "1.42.1",
       "description": "The component commands: /component:new, add, set, remove, spec, plan, build, verify, check, ship, fix and release. Component repos run the spec-driven pipeline (spec, plan, build, verify, ship); system repos add, change and remove components. Agents come from the svc and language plugins.",
       "category": "agents",
       "tags": [
