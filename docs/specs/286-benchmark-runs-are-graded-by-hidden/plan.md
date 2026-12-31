@@ -10,6 +10,7 @@ tasks:
     covers: [AC-286.1, AC-286.2, AC-286.3, AC-286.4, AC-286.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Hidden tests and reference patches for quick-task and spec 900; tasks.json names them
     files: [scripts/cplat/benchmark/hidden/quick-task/hidden_quick_task.py, scripts/cplat/benchmark/hidden/quick-task/conftest.py, scripts/cplat/benchmark/hidden/quick-task/reference.patch, scripts/cplat/benchmark/hidden/spec-900/hidden_count.py, scripts/cplat/benchmark/hidden/spec-900/conftest.py, scripts/cplat/benchmark/hidden/spec-900/reference.patch, scripts/cplat/benchmark/tasks.json]
