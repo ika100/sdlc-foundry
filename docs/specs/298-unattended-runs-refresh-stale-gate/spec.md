@@ -30,16 +30,16 @@ As the owner of the GitHub account, I want every temporary repository removed, a
 
 Capturing.
 
-- **AC-298.1** Given samples that need a real capture, when the refresh runs, then it renders the service-python template from the checkout's current commit into a new private repository, captures the samples from a `main` run that reused a pull request's image and from the run of the tag `v0.1.0`, commits only the sample files and their manifest with sign-off, prints one line that names the number of samples and says that the repository is removed, and exits 0. After it the freshness check of AC-236.7 passes, and no sample names the account, the repository or a person.
+- **AC-298.1** Given samples that need a real capture, when the refresh runs, then it renders the service-python template from the checkout's current commit into a new private repository in the account set for captures, whose CI jobs all run on the self-hosted runner set for captures and use no paid GitHub Actions minutes, captures the samples from a `main` run that reused a pull request's image and from the run of the tag `v0.1.0`, commits only the sample files and their manifest with sign-off, prints one line that names the number of samples and says that the repository is removed, and exits 0. After it the freshness check of AC-236.7 passes, and no sample names the account, the repository or a person.
 - **AC-298.2** Given samples that match the workflow, when the refresh runs, then it changes nothing and exits 0. Given a workflow change that a restamp accepts, then it restamps the samples with a recorded reason, commits the manifest and exits 0. In both cases it creates no repository.
 - **AC-298.3** Given a refresh that created a repository, when it ends by success, by an error, by an interrupt or terminate signal, or by its time limit of 90 minutes, then the repository and the container images published from it are removed before the command exits. When a removal fails, one `WARNING:` line names what is left and the command that removes it.
-- **AC-298.4** Given a refresh that was killed before it could remove its repository, when `cplat platform gate-samples leftovers` runs, then it lists each leftover with its age. The next refresh removes every leftover older than 3 hours before it creates a new repository. Only a repository that has both the refresh's name pattern and the marker the refresh wrote when it created it counts as a leftover; no other repository is ever listed or removed.
+- **AC-298.4** Given a refresh that was killed before it could remove its repository, when `cplat platform gate-samples leftovers` runs, then it lists each leftover with its age. The next refresh removes every leftover older than 3 hours, with its images and without asking, before it creates a new repository. Only a repository that has both the refresh's name pattern and the marker the refresh wrote when it created it counts as a leftover; no other repository is ever listed or removed.
 - **AC-298.5** Given a template whose CI fails in the temporary repository, when the refresh runs, then the committed samples stay unchanged, the failed job's log is kept on the machine, and the command exits 1 with one line that names the failed job and the log. An unattended run treats this as a defect of its branch and fixes it, and does not report it as a missing right.
 
 Rights.
 
-- **AC-298.6** Given a machine where a capture is not possible (no account set for captures, a login that may not create or remove repositories or remove their images, GitHub not reachable), when the refresh or `cplat platform gate-samples refresh --check` runs, then it creates nothing and exits 3 with one line `cannot capture here: <reason>; a person runs: cplat platform gate-samples refresh`. A capture whose first job gets no runner within 15 minutes ends the same way, after the removal of AC-298.3. `--check` exits 0 when a capture is possible, and never creates a repository.
-- **AC-298.7** Given a dispatched unit whose GitHub calls use the App token of AC-242.6, when the refresh runs in it, then only the refresh's own calls for its temporary repository, that repository's images and its leftovers use the person's login, and it prints `using your full GitHub login: capture gate samples in <owner/name>` before the first one. Every other GitHub call of the unit keeps its App token, and no token appears in the output.
+- **AC-298.6** Given a machine where a capture is not possible (no account or no self-hosted runner set for captures, a login that may not create or remove repositories or remove their images, GitHub not reachable), when the refresh or `cplat platform gate-samples refresh --check` runs, then it creates nothing and exits 3 with one line `cannot capture here: <reason>; a person runs: cplat platform gate-samples refresh`. A capture whose first job gets no runner within 15 minutes ends the same way, after the removal of AC-298.3. `--check` exits 0 when a capture is possible, and never creates a repository.
+- **AC-298.7** Given a dispatched unit whose GitHub calls use the App token of AC-242.6, when the refresh runs in it, then only the refresh's own calls that create, push to, read and remove its temporary repository, that repository's images and its leftovers use the person's login, and it prints `using your full GitHub login: capture gate samples in <owner/name>` before the first one. Every other GitHub call of the unit keeps its App token, and no token appears in the output.
 
 Unattended runs.
 
@@ -70,16 +70,18 @@ Unattended runs.
 
 - Prompts are 20 bytes below their size limit, so AC-298.5, AC-298.8 and AC-298.9 belong in code, not in prompt text.
 - A capture takes longer than one foreground shell call of a session may last, so the refresh needs a wait that a unit can resume.
-- An App installation token probably cannot create a repository in a user account, and in an organization it would need the Administration permission. This was not confirmed in GitHub's docs. The suggested answer to the first open question avoids it.
+- An App installation token probably cannot create a repository in a user account, and in an organization it would need the Administration permission. This was not confirmed in GitHub's docs. The user's decision on the login avoids it.
 - Deleting a repository needs the `delete_repo` scope with a classic or OAuth token. Check separately what removing its container images needs, and whether they outlive the repository.
 - In spec 236 a private repository had no runner, while spec 255 captured from a private one. Find out which account and runner spec 255 used before the design.
 - The stale-sample messages should name the refresh as well as today's capture command, which AC-236.7's tests check.
 
 ## Open questions
 
-- May the refresh use your full GitHub login inside an unattended unit, only to create, push to, read and remove its own temporary private repository? This is an exception to AC-242.6, which limits a unit to its repo and the linked system repo. (suggested: yes, inside this one command only and without new App permissions; if no, every real capture stays a person's step, announced up front; affects AC-298.6, AC-298.7, AC-298.8, AC-298.9)
-- May the refresh delete repositories and their images without asking each time, including leftovers of a killed refresh? (suggested: yes, only those that have both its name pattern and its marker; affects AC-298.3, AC-298.4)
-- Which account and CI capacity may the captures use? (suggested: the account and runner that spec 255's private capture used, set once on the dispatcher's machine, with no paid Actions minutes; affects AC-298.1, AC-298.6)
+None. Decided by the user on 2026-12-31:
+
+- The refresh may use the person's full GitHub login inside an unattended unit, in this command only, to create, push to, read and remove its own temporary repository. No other step gets the login, and the App gets no new permissions. This is an exception to AC-242.6 (AC-298.7).
+- The refresh may delete its temporary repositories and their images without asking, including leftovers, but only those with both its name pattern and its marker (AC-298.3, AC-298.4).
+- Captures use the account and the self-hosted runner of spec 255's private capture, and no paid GitHub Actions minutes (AC-298.1, AC-298.6).
 
 <!-- Priority levels (spec 196) for the product-manager's PRIORITY line: P0 an outage, data loss, a security problem, or something that blocks all other work; P1 a normal bug or feature; the fallback when nothing signals urgency; P2 cosmetic, a convenience, or something with an easy workaround. A reason is "P<n>: <phrase>", one of: P0: outage, data loss, security problem, blocks all other work; P1: normal bug or feature; P2: cosmetic, convenience, easy workaround. -->
 
@@ -87,3 +89,4 @@ Unattended runs.
 
 - 2026-12-31 created
 - 2026-12-31 priority P1 given by you
+- 2026-12-31 the three open questions answered by the user, all as suggested; AC-298.1, AC-298.4, AC-298.6 and AC-298.7 made more exact
