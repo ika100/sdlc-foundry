@@ -67,6 +67,7 @@ Plumbing keeps its name:
   cplat quiet [--raw] <script> | test-fast [--repeat N] -- <test args>  run it with output in a log: one line on success, the failure summary and log path on failure (--raw: the tail)
   cplat validate plan|run|final [--base REF] [--full] [--risk low|medium|high]   change-aware validation of the inner loop
   cplat waits handover [--repo-dir DIR]   the result of the waits a headless session left running (spec 202)
+  cplat events [--after ID] [--follow] [--kind K] [--repo R] [--once] [--timeout S] [--json]   the local events a waiting session reads (spec 282)
   cplat headless <prompt> [--max-runs N] [--max-minutes M] [--quiet HH:MM-HH:MM]   unattended claude -p runs that resume
   cplat deps findings|patch|report ...   patch fixable dependency findings of a red security gate
   cplat alerts poll [--dry-run] [--app APP]   firing alerts become issues
@@ -118,7 +119,7 @@ PLUMBING = {
     "headless": "headless", "deps": "deps", "alerts": "alerts", "tokens": "tokens", "budget": "budget", "adopt": "adopt",
     "needs": "needs", "notify": "notify", "dispatch": "dispatch", "adr": "adrcmd", "plan": "plancmd",
     "explore": "explore", "next": "nextcmd", "waits": "waitdetach", "roadmap": "roadmap", "taint": "taint",
-    "gitlock": "gitlockhook",
+    "gitlock": "gitlockhook", "events": "eventscmd",
 }
 
 RUNLIST_VALUED = ("--since", "--repo", "--spec")
