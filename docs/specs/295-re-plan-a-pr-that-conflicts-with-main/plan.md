@@ -24,6 +24,7 @@ tasks:
     covers: [AC-295.3, AC-295.4, AC-295.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: Unit `replan` runs the architect for a land re-plan unattended; the PR block names an assigned path
     files: [scripts/cplat/units.py, scripts/cplat/supervisor.py, scripts/cplat/land_replan.py, scripts/cplat/runs_built.py, plugins/component/references/unit-mode.md, docs/rules/README.md, plugins/component/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, tests/cplat/test_units_replan_unit.py]

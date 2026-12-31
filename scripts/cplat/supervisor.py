@@ -102,10 +102,11 @@ def drive(repo: Path, command: str, specs: list[str], prompt: str, make_cmd: Cal
         if not st or st.get("phase") != "build" or (st.get(land_replan.KEY) or {}).get("state") != "pending":
             return None
         try:
-            code, lines = land_replan.start(repo, spec)
+            code, lines = land_replan.begin(repo, spec)
         except PlatformError as e:
-            ship.escalate(repo, f"the land re-plan could not start: {e}", "decision")
-            return f"needs you: the land re-plan could not start: {e}"
+            reason = str(e) if str(e).startswith("the land re-plan could not start:") else f"the land re-plan could not start: {e}"
+            units.escalate(repo, reason, "decision")
+            return f"needs you: {reason}"
         for ln in lines:
             print(ln, flush=True)
         return f"needs you: {lines[-1]}" if code else None
