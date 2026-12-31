@@ -83,7 +83,9 @@ def one(store):
 def test_a_run_whose_hidden_tests_all_pass_is_done_and_records_the_grade_ac_286_2(world, store, grader, workflow, capsys):  # AC-286.2
     assert runs.main(["benchmark", workflow]) == 0
     r = one(store)
+    assert "grade" in r["benchmark"]
     assert r["outcome"] == "done" and r["benchmark"]["grade"] == PASS and r["benchmark"]["result_check"] is None
+    assert len(grader.calls) == 1
     ((w, task, repo, pr, state),) = grader.calls
     assert (w, repo, pr, state) == (workflow, REPO, 12, STATE[workflow])
     assert task == tasks()["workflows"][workflow]
@@ -93,7 +95,9 @@ def test_a_run_whose_hidden_tests_all_pass_is_done_and_records_the_grade_ac_286_
 
 def test_the_pr_is_graded_before_the_reset_closes_it_ac_286_2(world, store, grader):  # AC-286.2
     runs.main(["benchmark", "quick-task"])
-    at = next(i for i, c in enumerate(world.log) if c[0] == "<grade>")
+    graded_at = [i for i, c in enumerate(world.log) if c[0] == "<grade>"]
+    assert graded_at, "the PR was never graded"
+    at = graded_at[0]
     resets = [i for i, c in enumerate(world.log) if "push" in c and "--force" in c]
     assert resets and at < min(resets)
     assert not any(c[:3] == ["gh", "pr", "close"] for c in world.log[:at])
@@ -124,6 +128,7 @@ def test_a_ship_run_without_a_merged_pr_says_merged_ac_286_3(world, store, grade
     session(monkeypatch, world, projects, clock, deliver=False)
     assert runs.main(["benchmark", "ship"]) == 1
     r = one(store)
+    assert "grade" in r["benchmark"]
     assert r["benchmark"]["result_check"] == f"no new merged PR in {REPO}" and r["benchmark"]["grade"] is None and grader.calls == []
 
 
@@ -138,6 +143,7 @@ def test_the_lowest_new_pr_is_the_one_graded_ac_286_2(world, store, grader, monk
         return real(cmd, cwd)
     monkeypatch.setattr(runs_bench, "run", run)
     runs.main(["benchmark", "quick-task"])
+    assert grader.calls, "the PR was never graded"
     assert grader.calls[0][3] == 12
 
 

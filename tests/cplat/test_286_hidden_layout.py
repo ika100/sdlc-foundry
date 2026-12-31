@@ -25,6 +25,7 @@ def test_tasks_json_names_the_hidden_folder_of_each_graded_workflow_ac_286_2(wor
 
 
 def test_build_and_ship_share_one_folder_because_both_deliver_spec_900_ac_286_2():  # AC-286.2
+    assert "hidden" in TASKS["workflows"]["build"] and "hidden" in TASKS["workflows"]["ship"]
     assert TASKS["workflows"]["build"]["hidden"] == TASKS["workflows"]["ship"]["hidden"]
     assert TASKS["workflows"]["build"]["spec_id"] == TASKS["workflows"]["ship"]["spec_id"]
 

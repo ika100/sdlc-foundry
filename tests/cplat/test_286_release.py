@@ -63,6 +63,7 @@ def prepared(monkeypatch, tmp_path):
     def run(lines, models=(), skip=None):
         seen = []
         monkeypatch.setattr(evalgate, "release_models", lambda repo, rev=None, skipped=False, **k: list(models))
+        assert hasattr(evalgate, "release_benchmarks"), "evalgate.release_benchmarks is missing"
         monkeypatch.setattr(evalgate, "release_benchmarks", lambda repo, rev=None, **k: seen.append(rev) or list(lines))
         platrelease._prepare(tmp_path, st.State(phase=st.IDLE, tag="v1.0.0"), "1.1.0", skip)
         a = calls[-1]
