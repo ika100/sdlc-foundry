@@ -45,6 +45,7 @@ tasks:
     covers: [AC-299.1, AC-299.2, AC-299.8]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t7
     title: Spec commands, product-manager, format reference and triage prompt without explore
     files: [plugins/component/commands/spec.md, plugins/system/commands/spec.md, plugins/svc/agents/product-manager.md, plugins/svc/skills/spec-format/references/spec.md, plugins/issue/commands/triage.md, docs/rules/plugins/component/commands/spec.yml, docs/rules/plugins/system/commands/spec.yml, docs/rules/plugins/svc/agents/product-manager.yml, docs/rules/plugins/svc/skills/spec-format/references/spec.yml, docs/rules/plugins/issue/commands/triage.yml, tests/cplat/test_176_prompt.py, tests/cplat/test_188_prompts.py]
