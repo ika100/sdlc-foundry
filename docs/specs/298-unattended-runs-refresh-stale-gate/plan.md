@@ -10,6 +10,7 @@ tasks:
     covers: [AC-298.1]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: gate_capture setting and the GitHub steps of a capture (preflight, repo, runs, removal, leftovers)
     files: [scripts/cplat/settings.py, scripts/cplat/gate_capture_gh.py, tests/cplat/test_gate_capture_gh.py]
