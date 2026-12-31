@@ -201,11 +201,43 @@ def _same(a: object, b: object) -> bool:
     return a == b
 
 
+def land_pending(repo: Path, spec_id: str) -> bool:
+    """True when the spec has a land re-plan to settle (spec 266): a pending land entry, or a pending `land_replan`."""
+    if is_land(pending(repo, spec_id)):
+        return True
+    import land_replan
+    import ship
+    lr = land_replan.current(repo) or {}
+    if lr.get("state") != "pending" or not lr.get("pre"):
+        return False
+    try:
+        return (ship.load_state(repo) or {}).get("spec") == spec_id
+    except PlatformError:
+        return False
+
+
+def _unassigned(repo: Path) -> list[str]:
+    import land_replan
+    return [str(p) for p in ((land_replan.current(repo) or {}).get("unassigned") or [])]
+
+
+def _files_gain_only(o: dict, n: dict, unassigned: list[str]) -> bool:
+    """A done task that differs only by `files` (old ⊆ new, the added ones unassigned) and `done` is accepted."""
+    old_f, new_f = [str(f) for f in o.get("files") or []], [str(f) for f in n.get("files") or []]
+    added = set(new_f) - set(old_f)
+    if not added or not set(old_f) <= set(new_f) or not added <= set(unassigned):
+        return False
+    skip = {"files", "done"}
+    return {k: v for k, v in o.items() if k not in skip} == {k: v for k, v in n.items() if k not in skip}
+
+
 def check_amended(repo: Path, spec_id: str) -> list[str]:
     """Steps 1-4 of `replan-commit`, in order; the first failing step ends the check."""
     sp = _load(repo, spec_id)
-    if not pending(repo, sp.id):
+    land_open = land_pending(repo, sp.id)
+    if not pending(repo, sp.id) and not land_open:
         return ["nothing to re-plan: no pending conflict"]
+    unassigned = _unassigned(repo) if land_open else []
     rel_dir = _rel_dir(repo, sp)
     plan_rel = f"{rel_dir}/plan.md"
     changed = []
@@ -247,13 +279,21 @@ def check_amended(repo: Path, spec_id: str) -> list[str]:
                 errs.append(f"task {tid}: done must stay removed")
                 n = {k: v for k, v in n.items() if k != "done"}
         if o.get("done"):
-            if o != n:
+            if o != n and not _files_gain_only(o, n, unassigned):
                 errs.append(f"task {tid} is done and changed")
             continue
         for k in sorted((set(o) | set(n)) - set(KEPT_KEYS)):
             if not _same(o.get(k, _MISSING), n.get(k, _MISSING)):
                 errs.append(f"task {tid}: {k} changed (only files, depends_on and parallel_safe of tasks that are not "
                             "done may change)")
+    if unassigned:
+        import land_replan
+        plain = [t for t in new_t.values() if not t.get("repo")]
+        for p in unassigned:
+            owners = [str(t.get("id")) for t in plain if land_replan._lists(t, p)]
+            if len(owners) != 1:
+                errs.append(f"unassigned path {p} must join the files of exactly one task "
+                            f"(now: {', '.join(owners) or 'none'})")
     if errs:
         return errs
     return specmod.check(sp)
@@ -273,9 +313,10 @@ def commit(repo: Path, spec_id: str) -> str:
     """Commit the amended plan (only plan.md), clear the pending conflicts and record the re-plan. Returns the sha."""
     sp = _load(repo, spec_id)
     pend = pending(repo, sp.id)
-    if not pend:
+    land = land_pending(repo, sp.id)
+    if not pend and not land:
         raise PlatformError("nothing to re-plan: no pending conflict")
-    if is_land(pend):                                # spec 266: the land re-plan commits the plan and merges main
+    if land:                            # spec 266: the land re-plan commits the plan and merges main
         import land_replan
         code, lines = land_replan.commit_land(repo, sp, pend)
         if code:
@@ -324,7 +365,7 @@ def abort(repo: Path, spec_id: str, reason: str) -> str:
     """Restore the last committed plan, record `escalated`, forget the pending conflicts; return the ESCALATE line."""
     sp = _load(repo, spec_id)
     rel_dir = _rel_dir(repo, sp)
-    land = is_land(pending(repo, sp.id))
+    land = land_pending(repo, sp.id)
     tasks = _plan_order(sp, list(pending(repo, sp.id)))
     _git(repo, "checkout", "HEAD", "--", rel_dir)
     for p in _git(repo, "ls-files", "--others", "--exclude-standard", "--", rel_dir).splitlines():

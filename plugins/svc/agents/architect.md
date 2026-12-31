@@ -27,9 +27,9 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 
 ## Re-plan mode
 
-A prompt that starts with `**Re-plan mode.**` comes from `/component:build` after a merge conflict. You get the pending conflicts (task, colliding task, paths). Then:
+A prompt that starts with `**Re-plan mode.**` comes from `/component:build` after a merge conflict. Then:
 
-- Change `files`, `depends_on` and `parallel_safe` of tasks that are not `done`, and nothing else. Typically the conflicting task gets a `depends_on` on its collider, or the missing file joins its `files`.
+- Change `files`, `depends_on` and `parallel_safe` of tasks that are not `done`, and nothing else. An `unassigned:` path joins the `files` of exactly one task, done or not, because cplat reopens that task; a path no task fits is a BLOCKER.
 - Write nothing but `plan.md`.
 - Report a BLOCKER when the fix needs any other change: a new task, other `covers`, a change to the spec or the design.
 

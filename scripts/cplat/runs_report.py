@@ -344,6 +344,58 @@ def aggregate_classified_spend(filled: list[dict]) -> float | None:
     return round(classified / total, 3) if total else 0.0
 
 
+BUILD_PATHS = ("one-session", "role-agents")
+
+
+def _minutes(r: dict) -> float:
+    total = 0.0
+    for p in _list(r.get("phases")):
+        a, b = (_ts(p.get("started_at")), _ts(p.get("ended_at"))) if isinstance(p, dict) else (None, None)
+        if a is not None and b is not None:
+            total += (b - a).total_seconds()
+    return total / 60
+
+
+def _fix_rounds(r: dict, path: str) -> int:
+    if path == "one-session":
+        one = r.get("one_session")
+        n = one.get("rounds") if isinstance(one, dict) else 0
+        return n if isinstance(n, int) else 0
+    return sum(1 for a in _list(r.get("agents")) if isinstance(a, dict)
+               for e in _list(a.get("events")) if isinstance(e, dict) and e.get("kind") == "fix-round")
+
+
+def _is_stop(r: dict) -> bool:
+    one = r.get("one_session")
+    return r.get("outcome") == "escalated" or (isinstance(one, dict) and one.get("outcome") == "stopped")
+
+
+def aggregate_build_paths(kept: list[dict]) -> dict:
+    """Runs, cost, minutes, fix rounds and stops of the build and ship records, per build path (AC-292.12)."""
+    groups: dict[str, list[dict]] = {p: [] for p in BUILD_PATHS}
+    for r in kept:
+        if r.get("kind") in ("build", "ship"):
+            groups[r.get("build_path") if r.get("build_path") == "one-session" else "role-agents"].append(r)
+    out = {}
+    for path, rs in groups.items():
+        costs = [c for c in (_known_cost(r) for r in rs) if c is not None]
+        mins = [_minutes(r) for r in rs]
+        out[path] = {"runs": len(rs), "cost_usd": _r(sum(costs)),
+                     "cost_median_usd": _r(statistics.median(costs)) if costs else None,
+                     "minutes_median": _r(statistics.median(mins)) if mins else None,
+                     "fix_rounds_avg": _avg(sum(_fix_rounds(r, path) for r in rs), len(rs)),
+                     "stops": sum(1 for r in rs if _is_stop(r))}
+    return out
+
+
+def _build_path_lines(paths: dict) -> list[str]:
+    def f(x):
+        return "none" if x is None else f"{x:g}"
+    return ["Build paths:"] + [
+        f"  {p}: runs {d['runs']}, cost USD {f(d['cost_usd'])} (median {f(d['cost_median_usd'])}), minutes median "
+        f"{f(d['minutes_median'])}, fix rounds {f(d['fix_rounds_avg'])} per run, stops {d['stops']}" for p, d in paths.items()]
+
+
 def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buffered: int, since_days: int,
               repo: str | None, store: str, now: datetime.datetime) -> dict:
     selected = select(records, since_days=since_days, repo=repo, now=now)
@@ -420,9 +472,13 @@ def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buf
     out["spec_corrections"] = aggregate_corrections(kept, followups)   # AC-269.10 appends the key after the deferred approvals
     folded = frozen_need.fold([[r] for r in sorted(kept, key=lambda r: str(r.get("ended_at") or ""))])   # AC-275.7 follows the spec corrections
     out["frozen_test_decisions"] = {k: folded[k] for k in ("decisions", "specs", "repeats_folded")}
+    out["build_paths"] = aggregate_build_paths(kept)   # AC-292.12 (additive)
     validation = aggregate_validation(kept)
     if validation["rules"]:   # spec 103: only when a run recorded a validation section
         out["validation"] = validation
+    parallel = aggregate_parallel_ships(kept, followups, since_days=since_days, repo=repo, now=now)
+    if any(d["shipped"] or d["mean_running"] is not None or any(d["waited_h"].values()) for d in parallel["days"]):
+        out["parallel_ships"] = parallel   # spec 270: only when the window has ship units or waits, so the key list of older stores holds
     return out
 
 
@@ -587,12 +643,91 @@ def _lands_lines(lands: dict | None) -> list[str]:
     return lines
 
 
+WAIT_REASONS = ("ship-busy", "overlaps")
+
+
+def _local_midnight(day: datetime.date) -> datetime.datetime:
+    return datetime.datetime.combine(day, datetime.time()).astimezone()
+
+
+def _day_slices(start: datetime.datetime, end: datetime.datetime):
+    """Yield (local date, slice start, slice end) for [start, end], split at local midnight."""
+    start, end = start.astimezone(), end.astimezone()
+    while start < end:
+        stop = min(end, _local_midnight(start.date() + datetime.timedelta(days=1)))
+        yield start.date(), start, stop
+        start = stop
+
+
+def aggregate_parallel_ships(kept: list[dict], followups: list[dict], *, since_days: int, repo: str | None,
+                             now: datetime.datetime) -> dict:
+    """Spec 270 (AC-270.9): per local day the shipped specs, the mean ship units at once and the wait hours by reason."""
+    today = now.astimezone().date()
+    days = [today - datetime.timedelta(days=n) for n in range(since_days, -1, -1)]
+    shipped: dict[datetime.date, set[str]] = {d: set() for d in days}
+    edges: dict[datetime.date, list[tuple[datetime.datetime, int]]] = {d: [] for d in days}
+    waited: dict[datetime.date, dict[str, float]] = {d: dict.fromkeys(WAIT_REASONS, 0.0) for d in days}
+    for r in kept:
+        disp = r.get("dispatch")
+        if r.get("kind") != "dispatch" or not isinstance(disp, dict) or disp.get("kind") != "ship":
+            continue
+        start, end = _ts(r.get("started_at")), _ts(r.get("ended_at"))
+        if r.get("outcome") == "done" and end is not None and isinstance(r.get("spec"), str):
+            day = end.astimezone().date()
+            if day in shipped:
+                shipped[day].add(r["spec"])
+        if start is None:
+            continue
+        for day, a, b in _day_slices(start, end or now):
+            if day in edges:
+                edges[day] += [(a, 1), (b, -1)]
+    for f in followups:
+        if f.get("followup") != "dispatch-wait" or f.get("reason") not in WAIT_REASONS:
+            continue
+        if repo is not None and f.get("repo") != repo:
+            continue
+        a, b = _ts(f.get("from")), _ts(f.get("to"))
+        if a is None or b is None:
+            continue
+        for day, s, e in _day_slices(a, b):
+            if day in waited:
+                waited[day][f["reason"]] += (e - s).total_seconds() / 3600
+    rows = []
+    for day in days:
+        busy = weighted = 0.0
+        level = 0
+        points = sorted(edges[day], key=lambda e: (e[0], e[1]))
+        for i, (t, delta) in enumerate(points):
+            level += delta
+            if i + 1 < len(points) and level > 0:
+                seconds = (points[i + 1][0] - t).total_seconds()
+                busy += seconds
+                weighted += level * seconds
+        specs = sorted(shipped[day])
+        rows.append({"day": day.isoformat(), "shipped": len(specs), "specs": specs,
+                     "mean_running": round(weighted / busy, 2) if busy else None,
+                     "waited_h": {k: round(v, 1) for k, v in waited[day].items()}})
+    return {"days": rows}
+
+
+def _parallel_lines(parallel: dict) -> list[str]:
+    lines = ["Parallel ship units (spec 270):"]
+    for d in parallel["days"]:
+        nums = ", ".join(s.split("-", 1)[0] for s in d["specs"])
+        mean = "–" if d["mean_running"] is None else f"{d['mean_running']:.1f}"
+        waits = ", ".join(f"{k} {v:.1f} h" for k, v in d["waited_h"].items())
+        lines.append(f"  {d['day']}  shipped {d['shipped']}" + (f" ({nums})" if nums else "") + f"  at once {mean}  waited {waits}")
+    return lines
+
+
 def render_text(agg: dict) -> str:
     w = agg["window"]
     lines = [f"Runs {w['since']} to {w['until']} ({w['days']} days) in {w['store']}" + (f", repo {w['repo']}" if w["repo"] else "")
              + f": {w['records']} record(s); {w['malformed']} malformed line(s) skipped",
              "Runs per kind and outcome:"]
     lines += [f"  {kind}: {_pairs(outcomes)}" for kind, outcomes in agg["runs"].items()] or ["  none"]
+    if "build_paths" in agg:
+        lines += _build_path_lines(agg["build_paths"])
     pw = agg["pr_wait"]
     lines.append("pr-wait results: " + (", ".join(f"{k} {n}" for k, n in pw["results"].items()) if any(pw["results"].values()) else "none"))
     po = agg["pr_wait_outcome"]
@@ -617,6 +752,8 @@ def render_text(agg: dict) -> str:
     lines += runs_usage_report.render_usage_lines(agg["usage"])
     if "unattended_ships" in agg:
         lines += _unattended_lines(agg["unattended_ships"])
+    if "parallel_ships" in agg:
+        lines += _parallel_lines(agg["parallel_ships"])
     if "deferred_test_approvals" in agg:
         d = agg["deferred_test_approvals"]
         lines.append(f"deferred test approvals: {d['total']} (assertions kept {d['assertions_kept']}, answer {d['answer']}; "

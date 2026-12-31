@@ -55,6 +55,8 @@ class Pace:
     origin: str | None = None
     first_reading: bool = False
     new_reading: bool = False
+    week_burn: float | None = None          # weekly percent points per hour over the last 1 to 6 hours (spec 270); not in `doc`
+    week_target: float | None = None        # `weekly_target` in percent (spec 270)
 
 
 def fmt_pct(x: float) -> str:
@@ -126,6 +128,19 @@ def _week_pace(policy: dp.Policy, now: float, seven_resets: float | None) -> flo
     return _plan(policy)["weekly_target"] * elapsed * 100
 
 
+def _week_burn(raw) -> float | None:
+    """Percent points per hour from the oldest seven-day history point of the same window taken 1 to 6 hours before the last one."""
+    raw = raw if isinstance(raw, dict) else {}
+    last = _point(raw.get("last"))
+    if last is None:
+        return None
+    for p in sorted(filter(None, map(_point, raw.get("history") or [])), key=lambda x: x["at"]):
+        gap = last["at"] - p["at"]
+        if 3600 <= gap <= 6 * 3600 and abs(p["resets_at"] - last["resets_at"]) <= PAIR_RESET_TOLERANCE:
+            return (last["used"] - p["used"]) / gap * 3600
+    return None
+
+
 def _hold(policy: dp.Policy, now: float, five: Window, seven: Window, week_pace: float | None,
           limit: dict | None) -> tuple[str, str] | None:
     plan = _plan(policy)
@@ -185,7 +200,7 @@ def pace(policy: dp.Policy, now: dt.datetime, readings: dict | None = None, tape
         hold=hold, max_running=1 if first or new else None,         # behind the pace: up to `slots` (#1609)
         origin=_origin(readings) if source in ("reading", "estimate") else None, first_reading=first, new_reading=new,
         limit_until=_iso(float(limit["until"])) if limit is not None and float(limit["until"]) > at else None,
-        week_pace=week_pace)
+        week_pace=week_pace, week_burn=_week_burn(readings.get("seven_day")), week_target=_plan(policy)["weekly_target"] * 100)
 
 
 def doc(p: Pace, policy: dp.Policy) -> dict:
