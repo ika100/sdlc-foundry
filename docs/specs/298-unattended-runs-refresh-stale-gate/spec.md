@@ -1,7 +1,7 @@
 ---
 spec_id: 298-unattended-runs-refresh-stale-gate
 title: Unattended runs refresh stale gate samples
-status: approved
+status: done
 priority: P1
 shape: platform
 tracks: [1603]
@@ -98,3 +98,5 @@ None.
 - 2027-01-01 answer to the stop of spec-298.1 approved by the user: "The user approved: the test removes the settings file that the fixture wrote and uses the real preflight, which finds no account. Committed and recorded with test-diff --approve; it passes."
 - 2027-01-01 answer to the stop of spec-298.1 approved by the user: "The user approved: change gate_capture_gh.leftovers() to list through gh api as a fix round; the test stays as it is."
 - 2027-01-01 answer to the stop of spec-298.1 approved by the user: "The user approved: shorten the paragraph in docs/auto-merge.md to at most 100 words without dropping a fact."
+- 2027-01-01 building
+- 2027-01-01 done
