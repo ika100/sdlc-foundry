@@ -1,7 +1,7 @@
 ---
 spec_id: 295-re-plan-a-pr-that-conflicts-with-main
 title: Re-plan a PR that conflicts with main automatically
-status: building
+status: done
 priority: P1
 shape: platform
 tracks: [1811]
@@ -85,3 +85,4 @@ None.
 - 2026-12-31 building
 - 2026-12-31 answer to the stop of spec-295.1 approved by the user: "Diagnosed as the machine's load, not the branch: all 6 errors are the 120 s limit of a nested headless run while other full suites ran (load up to 195); the same file passes alone in 59 s. Change nothing and do not raise the limit. Run 'cplat quiet ci' again now that the host is quiet. If the same 6 fail again below load 12, stop and say so with the load."
 - 2027-01-01 answer to the stop of spec-295.2 approved by the user: "Cause found and removed: the 6 test_178_seam errors are #1918, fixed on main by #1920. By the user's word main is merged into this branch (eb0ec7c4), with both changelog lines of spec 266 kept. Run the verification again and go on to the PR and the land."
+- 2027-01-01 done
