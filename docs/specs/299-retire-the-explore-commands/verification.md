@@ -1,0 +1,34 @@
+# Verification — 299 Retire the explore commands
+
+**Result:** fail
+**Commit:** ed87e7ee · **Base:** d75bba85 · **Trace:** 8/8 criteria named by tests
+
+| Criterion | Verdict | Tests | Implementation | Notes |
+|---|---|---|---|---|
+| AC-299.1 | met | `tests/cplat/test_299_tombstones.py::test_component_explore_is_the_one_line_tombstone_byte_for_byte_ac_299_1`, `::test_system_explore_is_the_one_line_tombstone_byte_for_byte_ac_299_1`, `::test_a_tombstone_runs_nothing_and_the_model_cannot_start_it_ac_299_1` | `plugins/component/commands/explore.md:1-8`, `plugins/system/commands/explore.md:1-8` | byte-for-byte tests against the design's contract; `disable-model-invocation: true`, no `allowed-tools`, no `$ARGUMENTS` |
+| AC-299.2 | met | `tests/cplat/test_299_tombstones.py::test_the_only_tombstones_in_the_marketplace_are_the_two_explore_commands_ac_299_2`, `::test_the_marketplace_has_no_app_and_no_gitops_plugin_and_no_folders_ac_299_2`, `::test_shared_and_svc_stay_installable_without_commands_ac_299_2` | `plugins/*/commands/explore.md:3` (`moved-to:`), `.claude-plugin/marketplace.json` | old `test_no_plugin_contains_a_tombstone_command_ac_274_1` deleted (AC-274.1 superseded, A9) |
+| AC-299.3 | not met | `tests/cplat/test_299_prompts.py::test_an_ambiguous_request_is_a_normal_question_with_a_recommended_reading_ac_299_3`, `::test_the_product_manager_names_no_explore_or_decided_block_ac_299_3`, `::test_the_spec_format_names_no_decided_block_and_no_explore_mark_ac_299_3`, `::test_no_prompt_outside_the_two_tombstones_names_a_retired_part_ac_299_3` | `plugins/svc/agents/product-manager.md:25`, `plugins/component/commands/spec.md:55`, `plugins/system/commands/spec.md:46` | TEST LOOSER: the code is right (rule 3(d) now says "the most likely reading of the request, with one or two other readings as alternatives"), but no test asserts that the suggested answer is the most likely reading or that 1-2 other readings are offered; the tests check only the absence of explore names plus "(Recommended)", which was already present before the change |
+| AC-299.4 | met | `tests/cplat/test_299_triage.py` (3 tests), `tests/cplat/test_299_prompts.py::test_the_triage_prompt_names_no_explore_command_and_keeps_the_issue_in_the_queue_ac_299_4`, `tests/cplat/test_176_act.py::test_a_too_open_row_names_no_command_and_has_no_next_step_ac_299_4` | `scripts/cplat/triage_view.py:35,45`, `scripts/cplat/triage_act.py:30,168` (explore branch of `_next`/`_choice` removed), `plugins/issue/commands/triage.md:39` | asserts the overview, confirm and result texts, `next` = `nothing`, the default choice, `writes() == []` and that the next batch lists #7 again. See deviation on the `too-open` display name |
+| AC-299.5 | met | `tests/cplat/test_299_cplat.py::test_cplat_explore_exits_2_with_the_one_line_pointer_ac_299_5` (4 argv cases), `::test_the_usage_text_has_no_explore_line_and_spec_related_works_as_before_ac_299_5`, `::test_spec_new_explored_is_a_usage_error_and_creates_nothing_ac_299_5`, `::test_spec_discard_is_a_usage_error_and_removes_nothing_ac_299_5`, `::test_the_explore_stop_benchmark_is_a_usage_error_and_starts_nothing_ac_299_5`, `tests/cplat/test_spec_related.py` | `scripts/cplat/cplat.py:150-151`, `scripts/cplat/spec.py:1775,1937-1939`, `scripts/cplat/spec_related.py`, `scripts/cplat/runs_bench.py:553` | exact stderr line, exit 2, empty stdout, nothing imported/created/removed/started |
+| AC-299.6 | met | `tests/cplat/test_299_cplat.py::test_an_explored_true_line_stays_accepted_and_list_json_has_no_explored_field_ac_299_6`, `::test_the_retro_report_has_no_explore_section_and_no_kill_rule_ac_299_6`, `::test_an_old_stored_report_with_an_explore_key_renders_without_it_ac_299_6` | `scripts/cplat/spec.py` (no `explored` reader or row field), `scripts/cplat/retro.py:99-101`, `scripts/cplat/retro_report.py:440-442` | the 18 real `explored: true` lines are counted and unchanged (no other spec.md in the diff) |
+| AC-299.7 | met | `tests/cplat/test_299_prompts.py::test_check_accepts_notes_and_a_decided_in_explore_assumption_ac_299_7`, `::test_notes_are_no_criteria_and_a_changed_note_keeps_the_hash_ac_299_7`, `::test_the_format_and_the_architect_keep_notes_and_departures_ac_299_7` | `plugins/svc/skills/spec-format/references/spec.md:79`, `plugins/svc/agents/architect.md` ("Departs from note"), `scripts/cplat/spec.py` (unchanged notes handling) | guard |
+| AC-299.8 | met | `tests/cplat/test_299_records.py` (5 tests) | `docs/adr/107-explore-hands-its-decisions-to-the-spec-inline.md:3,48-`, `docs/adr/README.md`, `docs/changelog.d/299-retire-the-explore-commands.breaking.md:1-10`, `scripts/check-docs.py:92`, reader pages and `docs/img/spec-documents.svg` | prompt size checked against 428,015 (the spec's "without the change" figure) and the register limit is not raised (`docs/rules/register.yml` untouched) |
+
+## Non-goals
+
+- No replacement command, mode or question style added. ✔
+- No new triage class or label; the class value stays `needs-exploring` in rows. A new display name was added, see deviations.
+- Finished specs, released changelog sections, retro reports and benchmark records not rewritten (spec 188/274 strikes were already on `main`). ✔
+- Tombstones kept. ✔
+- No template-owned layout (header, footer, navigation) changed. ✔
+
+## Deviations from the plan
+
+- `scripts/cplat/triage_view.py:36-40` adds `SHOWN = {"needs-exploring": "too-open"}`: the overview and confirm rows, and the `class` of the `act --json` done entry (`scripts/cplat/triage_act.py:168`), now show `too-open`. The design does not have this. A1 approved keeping the name `needs-exploring` and turned down the `too-open` rename. **Not acceptable as is:** it brings back the option A1 rejected for everything a person reads, and it changes a JSON value. The frozen test asserts `"explor" not in` the whole output (`test_299_triage.py:27,42`), which is stricter than AC-299.4 ("no explore command is named"). The test and A1 should be reconciled with the user, not settled in code.
+- `plugins/component/commands/spec.md:67-70`: the F summary lost "(decided by default)", "short" and the `File: docs/specs/<spec_id>/spec.md ·` line. `plugins/svc/agents/product-manager.md:25` lost the backticks around the assumption bullet format. No criterion or design decision asks for this; it is most likely a byte squeeze for the 6,000-byte target. **Questionable:** the summary the user sees changes outside scope. Justify it in the PR or revert it.
+- All files changed are in some task's `files`; every task is `done: true`. ✔
+- `docs/rules/plugins/svc/skills/spec-format/references/spec.yml` is in t7's `files` but is unchanged; acceptable (no rule text quoted the changed sentence).
+
+## Contract
+
+Matches `design.md` for the tombstones, the `cplat` table, the retro, the fragment and ADR-107. The triage texts match, except for the extra `too-open` display name above.
