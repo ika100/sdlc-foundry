@@ -433,6 +433,36 @@ def _runs_docs(tmp_path: Path, mp) -> list[dict]:
     return [runlist.collect(30)]
 
 
+# ---------------- cplat events (spec 282) ----------------
+
+def _event_docs(tmp_path: Path, mp) -> dict[str, list[dict]]:
+    """The lines the real `eventscmd.main` prints: a run-ended with every field, a drained, a start and an expired gap line."""
+    import events
+    import eventscmd
+    root = tmp_path / "events"
+    root.mkdir()
+    _isolate(mp, root)
+
+    def run(*argv: str) -> list[dict]:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            eventscmd.main(list(argv))
+        return [json.loads(line) for line in buf.getvalue().splitlines()]
+
+    mp.setattr(events, "utcnow", lambda: UTC_NOW - 40 * D)
+    assert events.emit("run-ended", repo=SLUG, ref="run-0", run_kind="ship", outcome="done") == 1
+    mp.setattr(events, "utcnow", lambda: UTC_NOW)                     # the next write prunes the 40 day old event
+    assert events.emit("run-ended", repo=SLUG, ref="run-1", run_kind="ship", outcome="escalated") == 2
+    assert events.emit("drained", repo=SLUG, ref=None, outcome="done") == 3
+    lines = run()
+    list_id = lines[0]["position"].split(":")[0]
+    lines += run("--after", f"{list_id}:0")                           # the first event is gone: a gap with reason `expired`
+    found = {"cplat events": [x for x in lines if x["kind"] not in ("start", "gap")],
+             "cplat events (control line)": [x for x in lines if x["kind"] in ("start", "gap")]}
+    assert {x.get("reason") for x in found["cplat events (control line)"]} == {None, "expired"}
+    return found
+
+
 def documents(tmp_path: Path, monkeypatch) -> dict[str, list[dict]]:
     """The fixture documents of the six outputs and (spec 265) the claim and the outcome, keyed by the output names; `cplat next` is run with its stdout captured."""
     def run_next(call) -> str:
@@ -449,6 +479,8 @@ def documents(tmp_path: Path, monkeypatch) -> dict[str, list[dict]]:
         found[NEXT] = _next_docs(tmp_path, mp, run_next)
     import support_265
     found.update(support_265.documents())
+    with monkeypatch.context() as mp:
+        found.update(_event_docs(tmp_path, mp))
     for name, docs in found.items():
         assert docs and all(d.get("schema") == 1 for d in docs), name
     return found

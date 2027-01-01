@@ -275,6 +275,8 @@ All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox
 | `cplat dispatch skip <item> --reason <text>` | hold an item |
 | `cplat dispatch hold <item> --reason <text> \| --clear` | hold an item for a caller, or lift it; notifies as `hold`, routed like `stuck` unless `events.hold` is set |
 
+When a `pause --drain` has run out (no unit is open and no remote claim is live), the dispatcher writes one `drained` event to the local event list, once per drain. To wait for it without polling, run `cplat events --follow --kind drained --once`; it exits 0 at the first `drained` event. See [JSON-OUTPUTS.md](JSON-OUTPUTS.md) for the lines.
+
 An item is `#<N>` or `issue-<N>` (the issue), or `spec-<N>`, a zero-padded number (`054`) or the spec id (the spec). A bare number is the spec or the open issue with that number; it is refused (exit 2, nothing changes) when it is both or neither, or when the open issues cannot be read. Write `spec-<N>` or `#<N>` then. Steering takes effect within one cycle (60 seconds) and survives a restart of the loop.
 
 ## Remote slots
