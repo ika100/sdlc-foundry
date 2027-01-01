@@ -694,6 +694,8 @@ def _scrub(value, chain: tuple[str, ...] = ()):
             return value
         if chain in (("agents", "events", "spec"), ("replans", "spec")):
             return value
+        if chain == ("deferred_test_refusals", "proposal") and re.fullmatch(r"[A-Za-z0-9+/=]*", value):
+            return value    # spec 296: the kept proposal is base64 of zlib; redaction would cut it and no run could decode it
         return feedback.redact(value)[:MAX_TEXT]
     return value
 

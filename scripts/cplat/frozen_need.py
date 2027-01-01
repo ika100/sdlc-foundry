@@ -120,6 +120,28 @@ def spec_questions(rows: list[dict], repo: str, spec_id: str) -> list[dict]:
     return _questions(repo, spec_id, found)
 
 
+def find_proposal(repo: str, spec_id: str, file: str, sha256: str) -> bytes | None:
+    """Spec 296: the kept proposed content of a person-only refusal of `file` at `sha256`, from the stored, buffered and active
+    run records of the spec (the sources `runlist._collect` reads); None when no record keeps it."""
+    import runlist
+    import runs
+    import testdiff_person
+    records = [*runlist._store(30)[1], *runs._safe_buffer(), *runlist._active_records()]
+    for rec in records:
+        if rec.get("repo") != repo or rec.get("spec") != spec_id or rec.get("followup"):
+            continue
+        for it in rec.get("deferred_test_refusals") or []:
+            if not (isinstance(it, dict) and it.get("file") == file and it.get("sha256") == sha256 and it.get("proposal")):
+                continue
+            try:
+                raw = testdiff_person.decode(str(it["proposal"]))
+            except Exception:  # noqa: BLE001
+                continue
+            if testdiff_person.content_sha(raw) == sha256:
+                return raw
+    return None
+
+
 def _dispatch_item(spec: str, folded: list[dict], rows: list[dict]) -> str | None:
     ids = {r.get("run_id") for r in folded}
     reach = {r.get("run_id") for f in folded for r in _descendants(f, rows)} | ids

@@ -52,6 +52,7 @@ tasks:
     covers: [AC-296.3, AC-296.5, AC-296.6]
     parallel_safe: true
     depends_on: [t1, t3]
+    done: true
 ---
 
 # Plan — 296 Apply a recorded approval for a frozen test change
