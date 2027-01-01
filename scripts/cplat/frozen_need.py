@@ -10,7 +10,7 @@ from __future__ import annotations
 import answer_records
 
 STOP = "frozen acceptance test change refused"
-_KEYS = ("file", "sha256", "reason", "proposed", "diff", "spec", "task", "at")
+_KEYS = ("file", "sha256", "reason", "proposed", "diff", "spec", "task", "at", "person_only", "lines", "question")
 
 
 def _at(item: dict) -> str:
@@ -102,8 +102,11 @@ def _questions(repo: str | None, spec: str | None, found: list[tuple[dict, dict]
             if g["file"] == file and g["sha256"] == sha and r["run_id"] not in runs:
                 runs.append(r["run_id"])
         proposed, diff = f.get("proposed") or "", f.get("diff") or ""
-        out.append({"key": file, "text": f"Apply the proposed change to {file}: {proposed}; {diff}?", "reason": f.get("reason") or "",
+        person = bool(f.get("person_only"))
+        text = (f.get("question") if person else None) or f"Apply the proposed change to {file}: {proposed}; {diff}?"
+        out.append({"key": file, "text": text, "reason": f.get("reason") or "",
                     "proposed": proposed, "diff": diff, "sha256": sha, "since": f.get("at"), "runs": runs,
+                    "lines": f.get("lines") if person else None, "person_only": person,
                     "answered": any(e.get("sha256") == sha for e in answered.get(file, []))})
     return out
 

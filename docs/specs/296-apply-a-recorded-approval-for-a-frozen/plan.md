@@ -38,12 +38,14 @@ tasks:
     covers: [AC-296.1, AC-296.3, AC-296.4, AC-296.5, AC-296.6, AC-296.9]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: The spec need's person-only questions carry text, sha256 and lines; the kept proposal is found
     files: [scripts/cplat/frozen_need.py, scripts/cplat/needs.py, tests/cplat/test_frozen_need.py, tests/cplat/test_needs_frozen.py]
     covers: [AC-296.2]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: dispatch answer settles a person-only question with the person's approve or reject
     files: [scripts/cplat/dispatch_answer.py, tests/cplat/test_dispatch_answer_files.py]
