@@ -31,6 +31,7 @@ tasks:
     covers: [AC-300.2, AC-300.4, AC-300.5]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t5
     title: Hook entries, launcher fast path, plugin version and changelog
     files: [plugins/shared/hooks/hooks.json, plugins/shared/bin/cplat, plugins/shared/README.md, plugins/shared/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, docs/changelog.d/300-open-stops-in-the-session.added.md]
