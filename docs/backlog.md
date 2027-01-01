@@ -16,7 +16,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 |---|---|---|---|---|
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
 | [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | approved | 10 |  |
-| [282-local-events-tell-a-waiting-session-when](specs/282-local-events-tell-a-waiting-session-when/spec.md) — Local events tell a waiting session when something finishes | P1 | building | 11 |  |
+| [271-the-dispatcher-raises-idle-slow-and](specs/271-the-dispatcher-raises-idle-slow-and/spec.md) — The dispatcher raises idle, slow and unanswered needs | P1 | approved | 11 |  |
 | [283-events-and-status-show-state-changes-and](specs/283-events-and-status-show-state-changes-and/spec.md) — Events and status show state changes and progress | P1 | approved | 11 |  |
 | [287-failed-benchmark-and-journey-runs-get-a](specs/287-failed-benchmark-and-journey-runs-get-a/spec.md) — Failed benchmark and journey runs get a transcript review | P1 | approved | 8 |  |
 | [290-each-release-audits-the-reader-pages](specs/290-each-release-audits-the-reader-pages/spec.md) — Each release audits the reader pages against its changes | P1 | approved | 8 |  |
@@ -24,8 +24,9 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [296-apply-a-recorded-approval-for-a-frozen](specs/296-apply-a-recorded-approval-for-a-frozen/spec.md) — Apply a recorded approval for a frozen test change | P1 | approved | 9 | #1811 |
 | [297-probe-subagent-commands-before-an](specs/297-probe-subagent-commands-before-an/spec.md) — Probe subagent commands before an unattended unit | P1 | approved | 8 | #1811 |
 | [298-unattended-runs-refresh-stale-gate](specs/298-unattended-runs-refresh-stale-gate/spec.md) — Unattended runs refresh stale gate samples | P1 | approved | 9 | #1603 |
+| [300-open-stops-are-shown-and-asked-in-the](specs/300-open-stops-are-shown-and-asked-in-the/spec.md) — Open stops are shown and asked in the Claude session | P1 | approved | 7 |  |
 | [278-an-approved-amendment-reopens-only-the](specs/278-an-approved-amendment-reopens-only-the/spec.md) — An approved amendment reopens only the tasks it touches | P2 | approved | 9 | #1659 |
-| [299-retire-the-explore-commands](specs/299-retire-the-explore-commands/spec.md) — Retire the explore commands | P2 | approved | 8 |  |
+| [299-retire-the-explore-commands](specs/299-retire-the-explore-commands/spec.md) — Retire the explore commands | P2 | building | 8 |  |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 7 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
 | [003-pull-template-updates-into-an-existing](specs/003-pull-template-updates-into-an-existing/spec.md) — Pull template updates into an existing repo safely | P0 | done | 5 |  |
@@ -261,7 +262,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [268-a-targeted-test-run-seeds-the-wheel](specs/268-a-targeted-test-run-seeds-the-wheel/spec.md) — A targeted test run seeds the wheel cache only when needed | P1 | done | 7 |  |
 | [269-mid-build-test-and-criterion-changes-are](specs/269-mid-build-test-and-criterion-changes-are/spec.md) — Mid-build test and criterion changes are approved once | P1 | done | 11 | #1596, #1595, #1567 |
 | [270-ship-units-run-in-parallel-slots](specs/270-ship-units-run-in-parallel-slots/spec.md) — Ship units run in parallel slots | P1 | done | 12 |  |
-| [271-the-dispatcher-raises-idle-slow-and](specs/271-the-dispatcher-raises-idle-slow-and/spec.md) — The dispatcher raises idle, slow and unanswered needs | P1 | done | 9 |  |
 | [272-the-dispatcher-status-shows-slots-queue](specs/272-the-dispatcher-status-shows-slots-queue/spec.md) — The dispatcher status shows slots, queue order and why | P1 | done | 11 |  |
 | [273-the-local-web-console-is-removed](specs/273-the-local-web-console-is-removed/spec.md) — The local web console is removed | P1 | done | 9 | #1556 |
 | [274-the-4-x-commands-and-migration-are](specs/274-the-4-x-commands-and-migration-are/spec.md) — The 4.x commands and migration are removed | P1 | done | 8 |  |
@@ -270,6 +270,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [277-dependency-audits-honour-the-accepted](specs/277-dependency-audits-honour-the-accepted/spec.md) — Dependency audits honour the accepted list in every template | P1 | done | 7 | #1697 |
 | [279-a-ship-accepts-an-existing-pull-request](specs/279-a-ship-accepts-an-existing-pull-request/spec.md) — A ship accepts an existing pull request for a gitops task | P1 | done | 7 | #1700, #1680 |
 | [281-a-new-model-is-a-release-the-eval-gate](specs/281-a-new-model-is-a-release-the-eval-gate/spec.md) — A new model is a release: the eval gate runs on it | P1 | done | 8 |  |
+| [282-local-events-tell-a-waiting-session-when](specs/282-local-events-tell-a-waiting-session-when/spec.md) — Local events tell a waiting session when something finishes | P1 | done | 11 |  |
 | [284-planted-instructions-in-untrusted-text](specs/284-planted-instructions-in-untrusted-text/spec.md) — Planted instructions in untrusted text are measured | P1 | done | 9 |  |
 | [285-a-session-that-read-a-secret-cannot](specs/285-a-session-that-read-a-secret-cannot/spec.md) — A session that read a secret cannot publish | P1 | done | 8 |  |
 | [286-benchmark-runs-are-graded-by-hidden](specs/286-benchmark-runs-are-graded-by-hidden/spec.md) — Benchmark runs are graded by hidden tests | P1 | done | 9 |  |

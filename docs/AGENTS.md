@@ -134,7 +134,7 @@ The `/component:release` pipeline adds a second safety net: **Phase 7** scans al
 
 ## Overview
 
-Before the spec, a person can run `/component:explore <topic | #issue>` (`/system:explore` in a system repo): an optional, read-only conversation with no agent and no unattended caller. It ends in a DECIDED block that `/component:spec` takes as the starting point; nothing is written until the spec.
+Before the spec, a person can talk a topic through in the chat and then run `/component:spec` (`/system:spec` in a system repo); there is no separate step before the spec.
 
 ```
 /component:spec   ──►  product-manager  ──►  your answers to its open questions  ──►  your approval
