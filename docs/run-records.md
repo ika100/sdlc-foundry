@@ -30,7 +30,7 @@ A record also holds a `usage` section ([ADR-035](adr/035-token-usage-from-sessio
   - Each workflow reuses one clone, `~/.local/state/sdlc-foundry/runs/benchmark/<workflow>`, reset before every run; PRs, branches and tags that existed before stay.
   - Claude Code ignores a repo's permission rules in an untrusted folder. Trust the clone once: `cd` there, run `claude`, accept the dialog; the benchmark refuses to start before.
   - A run counts as `done` only when it produced its result: a new open PR for `quick-task` and `build`, a new merged PR for `ship`. Otherwise it is `failed` and `result_check` says why.
-- **Comparison:** `runs compare` records reach no gate ([ADR-190](adr/190-comparison-runs-stay-out-of-gates.md)).
+- **Comparison:** `runs compare` records reach no gate ([ADR-193](adr/193-comparison-runs-stay-out-of-gates.md)).
 
 ### Agent metrics
 

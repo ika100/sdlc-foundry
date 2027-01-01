@@ -44,7 +44,7 @@ benchmark quick-task x3: pass^3 yes, pass@3 no, 2 of 3 runs passed; tokens media
 
 ## compare
 
-`cplat platform runs compare` (spec 291) measures three setups on the same three tasks: `plain` (Claude Code alone: no `CLAUDE.md`, no `.claude/`, no plugin), `light` (one plugin with the `cplat` launcher and the sample's hooks, no agents or commands, and a `CLAUDE.md` without the foundry's agents) and `full` (the plugins as a generated repo has them, run through `cplat headless`: `/component:plan`, then `/component:build`). It is not a gate: its records are kind `comparison` and no report, baseline or release check counts them ([ADR-190](../../../docs/adr/190-comparison-runs-stay-out-of-gates.md)). It is separate from the benchmarks above and changes none of them.
+`cplat platform runs compare` (spec 291) measures three setups on the same three tasks: `plain` (Claude Code alone: no `CLAUDE.md`, no `.claude/`, no plugin), `light` (one plugin with the `cplat` launcher and the sample's hooks, no agents or commands, and a `CLAUDE.md` without the foundry's agents) and `full` (the plugins as a generated repo has them, run through `cplat headless`: `/component:plan`, then `/component:build`). It is not a gate: its records are kind `comparison` and no report, baseline or release check counts them ([ADR-193](../../../docs/adr/193-comparison-runs-stay-out-of-gates.md)). It is separate from the benchmarks above and changes none of them.
 
 Every session gets the same permission rules, no personal Claude Code settings, no MCP server and no auto memory. The record keeps what each session really loaded; a run that loaded something its setup forbids is `invalid`, not trusted.
 

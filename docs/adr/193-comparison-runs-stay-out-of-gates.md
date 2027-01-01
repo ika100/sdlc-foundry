@@ -1,4 +1,4 @@
-# ADR-190: Comparison runs stay out of gates
+# ADR-193: Comparison runs stay out of gates
 
 **Status:** Proposed (2026-12-30)
 
