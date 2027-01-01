@@ -38,6 +38,7 @@ tasks:
     covers: [AC-300.1, AC-300.2, AC-300.7]
     parallel_safe: true
     depends_on: [t2]
+    done: true
 ---
 
 # Plan — 300 Open stops are shown and asked in the Claude session
