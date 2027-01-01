@@ -137,7 +137,7 @@ that names `cplat dispatch`). Fix units are landed by the dispatcher itself (`cp
   `guard.loop_minutes`. The unit **escalates** with cause `platform` and a reason that starts `looping:`. `status` lists it under `escalated today` as
   `escalated: looping`. The dispatcher passes the effective guard to every unit as `--loop-guard <calls>/<minutes>`
   ([ADR-115](adr/115-a-waiting-session-stops-and-its-wait-outlives-it.md)).
-- **A conflict with `main` goes back to the build**, as in `ship land`. A re-plan that cannot start stops with `the land re-plan could not start:`.
+- **A conflict with `main` goes back to the build**, as in `ship land`.
 - **Parallel ship units**: `status` shows `ship units: <k> of <N>` ([ADR-183](adr/183-ship-units-run-in-parallel-slots.md)).
 - **Host**: `status` shows `host: load 3.2 of 12, 18.4 GiB free`. Test runs of a machine share `$CPLAT_TEST_WORKER_BUDGET`
   pytest workers (default: the CPU cores) and wait at most 10 minutes ([ADR-179](adr/179-host-load-cap-and-test-worker-budget.md)).
