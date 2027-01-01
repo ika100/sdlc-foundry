@@ -10,6 +10,7 @@ tasks:
     covers: [AC-300.2, AC-300.5, AC-300.6, AC-300.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Notice text and the session hook entry
     files: [scripts/cplat/stopnotice.py, scripts/cplat/cplat.py]
