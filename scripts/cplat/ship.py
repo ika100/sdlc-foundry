@@ -2083,7 +2083,7 @@ class LandStopped(Exception):
         self.reason = reason
 
 
-CONFLICT_HINT = "merge conflicts with main: rebase is a human decision; cplat component ship escalate 'merge failed'"
+CONFLICT_HINT = "the land could not bring the branch up to main; cplat component ship escalate 'merge failed'"
 
 
 def push_ahead(repo: Path, st: dict, pr: str, watch: CheckWatch) -> str | None:

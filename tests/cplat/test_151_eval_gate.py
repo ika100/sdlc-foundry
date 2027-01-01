@@ -39,7 +39,8 @@ def change(repo, path, text):
 def bench(workflow, commit, outcome="done", tokens=1_000_000, version="1.0.1", dirty=False):
     return {"kind": "benchmark", "outcome": outcome, "platform_version": version, "run_id": f"r-{workflow}-{commit[:4]}",
             "ended_at": "2026-11-07T10:00:00Z", "usage": {"totals": {"input": tokens}},
-            "benchmark": {"workflow": workflow, "plugins": {"commit": commit, "dirty": dirty}}}
+            "benchmark": {"workflow": workflow, "plugins": {"commit": commit, "dirty": dirty},
+                          "grade": {"passed": 3, "total": 3, "failing": [], "commit": "a" * 40, "error": None}}}
 
 
 def baseline(workflow, tokens=1_000_000):
@@ -79,7 +80,7 @@ def test_a_benchmark_of_these_prompts_passes_and_another_tree_does_not_ac_151_2(
     assert evalgate.check(repo, records=lambda d: [bench("quick-task", old), bench("build", old)])[1] != []
     assert evalgate.check(repo, records=lambda d: [bench("quick-task", new), bench("build", new)])[1] == []
     assert evalgate.check(repo, records=lambda d: [bench("quick-task", later), bench("build", later, dirty=True)])[1] == [
-        "build: no benchmark ran with these prompts; run `cplat platform runs benchmark build --plugins plugins --reset-first`"]
+        "build: 0 of 1 graded runs with these prompts; run cplat platform runs benchmark build --plugins plugins --reset-first"]
 
 
 # ---------------- AC-151.3 ----------------
@@ -99,7 +100,7 @@ def test_a_failed_or_costly_benchmark_fails_the_gate_ac_151_3(repo):  # AC-151.3
 
 def test_the_release_stops_before_its_branch_and_skip_eval_overrides_ac_151_4(monkeypatch, tmp_path):  # AC-151.4
     import platrelease
-    monkeypatch.setattr(evalgate, "check", lambda repo: (["plugins/svc/agents/coder.md"], ["build: no benchmark ran"]))
+    monkeypatch.setattr(evalgate, "check", lambda repo, **kw: (["plugins/svc/agents/coder.md"], ["build: no benchmark ran"]))
     answers = {"config": "t", "status": "", "rev-parse": "abc", "show": "## [Unreleased]\n"}
     monkeypatch.setattr(platrelease, "_git", lambda repo, *a, check=True: answers.get(a[0], ""))
     monkeypatch.setattr(platrelease, "_fragments_at", lambda repo, ref: [("1-x.fixed.md", "x")])

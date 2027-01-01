@@ -170,6 +170,6 @@ def test_the_index_rounds_share_the_limit_of_three_per_land_ac_184_6(world, caps
     world.on_new_head_checks(lambda: main_adds(world, next(numbers), "later"), times=3)      # main moves after every pushed head
     rc, out, err = land(world, entry, capsys)
     assert rc == 1 and world.events("merged") == []
-    assert "rebase is a human decision" in err
+    assert ("could not be brought up to main" if entry == "ship" else "rebase is a human decision") in err     # AC-295.2
     assert int(world.bare_git("rev-list", "--merges", "--count", f"{start}..{world.pr_head()}")) == 3
     assert git(world.repo, "status", "--porcelain") == ""

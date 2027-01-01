@@ -100,5 +100,6 @@ None.
 - 2026-12-29 approved
 - 2026-12-30 done
 - 2026-12-30 correction C1 approved by the user: tests/cplat/test_266_land_back_to_build.py (sha256 0ade0c8d1a74e2402da8b6a0fd8c03b5d65db7eda266ac284ffaf7d4aab8afcb)
+- 2026-12-31 AC-295.1 supersedes the stop of the dispatcher's land of a ship unit: it now goes back to the build like `ship land` (spec 295)
 - 2026-12-31 AC-266.9 superseded by AC-298.9 (spec 298: when the restamp is refused, the run captures the samples itself)
 - 2026-12-31 approved: AC-266.9 is superseded by spec 298; the person approved this with spec 298 (assumption A8)

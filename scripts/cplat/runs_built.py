@@ -283,6 +283,8 @@ def collect(rec: dict, repo: Path) -> dict:
             handbacks.append(f"land re-plan: {item.get('pr')} conflicts with main in "
                              f"{', '.join(str(p) for p in _list(item.get('paths')))}; "
                              f"reopened {', '.join(str(t) for t in _list(item.get('tasks')))}")
+            for path, task in _dict(item.get("assigned")).items():     # spec 295
+                handbacks.append(f"land re-plan: {path} joined {task} (no task listed it)")
     if spec_dir is not None:
         try:
             for item in testreview.unresolved(repo, spec_dir.name):
