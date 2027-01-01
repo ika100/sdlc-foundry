@@ -13,7 +13,9 @@
 (GitHub user objects, API URLs, e-mail addresses) and writes the samples plus `manifest.yml`. A run view taken while the run
 was still going cannot be fetched afterwards: pass the file saved then with `--in-progress-view`; without it the old sample
 and its manifest entry stay (and `check` names it once the workflow changes). The run-store records come from
-`--runs-repo` or `CPLAT_RUNS_REPO`.
+`--runs-repo` or `CPLAT_RUNS_REPO`; without one they are not read (the platform workflow produces no run-store records, spec 298).
+Every sample a capture does not write keeps its file, gets the current workflow hash and a `restamped_reason`. A stale sample is
+refreshed by `cplat platform gate-samples refresh`.
 
 `check` exits 1 and names every sample whose workflow hash differs from the current template workflow.
 
@@ -81,7 +83,9 @@ class Scrub:
     def __init__(self, repo: str, extra: dict[str, str] | None = None) -> None:
         owner, name = repo.split("/", 1)
         self.pairs = [(repo, SLUG)] + list((extra or {}).items()) + [(name, "svc"), (owner, "acme")]
-        self.words = {owner, name, *(extra or {})}
+        if owner.lower() != owner:                                          # GHCR image names are lower case
+            self.pairs.append((owner.lower(), "acme"))
+        self.words = {owner, owner.lower(), name, *(extra or {})}
 
     def text(self, s: str) -> str:
         for old, new in self.pairs:
@@ -201,14 +205,13 @@ def capture(args: argparse.Namespace) -> int:
         " was asked; no pin PR exists)")
 
     runs_repo = args.runs_repo or os.environ.get("CPLAT_RUNS_REPO")
-    if not runs_repo:
-        raise CaptureError("no run store: pass --runs-repo or set CPLAT_RUNS_REPO")
-    (ship_path, ship_rec), (ver_path, ver_rec) = newest_records(runs_repo)
-    for sample, path, rec, what in (("runstore-ship-record.json", ship_path, ship_rec, "newest ship record with a smoke section"),
-                                    ("runstore-verify-record.json", ver_path, ver_rec,
-                                     "newest verify record with a dev or staging smoke of a sha- image")):
-        s = store_scrub(rec)
-        samples[sample] = (s(rec), f"run store (CPLAT_RUNS_REPO): {what}, {path}; its repo rewritten to {SLUG}", s)
+    if runs_repo:
+        (ship_path, ship_rec), (ver_path, ver_rec) = newest_records(runs_repo)
+        for sample, path, rec, what in (("runstore-ship-record.json", ship_path, ship_rec, "newest ship record with a smoke section"),
+                                        ("runstore-verify-record.json", ver_path, ver_rec,
+                                         "newest verify record with a dev or staging smoke of a sha- image")):
+            s = store_scrub(rec)
+            samples[sample] = (s(rec), f"run store (CPLAT_RUNS_REPO): {what}, {path}; its repo rewritten to {SLUG}", s)
 
     if args.in_progress_view:
         raw = json.loads(Path(args.in_progress_view).read_text())
@@ -233,6 +236,16 @@ def capture(args: argparse.Namespace) -> int:
             continue
         (out / name).write_text(text)
         entries[name] = {**meta, "source": source}
+    if not problems:
+        why_kept = {"runstore-ship-record.json": "the workflow does not produce run-store records (spec 298)",
+                    "runstore-verify-record.json": "the workflow does not produce run-store records (spec 298)",
+                    IN_PROGRESS: "the main run finished before a view in progress was read"}
+        for name, e in entries.items():
+            if name in samples or not (out / name).is_file():
+                continue
+            e["restamped_reason"] = (f"{meta['captured_at']} kept from {e.get('captured_at')}: "
+                                     f"{why_kept.get(name, 'this capture does not produce it')}")
+            e["template_sha256"] = meta["template_sha256"]
     manifest_path.write_text(yaml.safe_dump({"template_workflow": WORKFLOW, "samples": dict(sorted(entries.items()))},
                                             sort_keys=False, width=200))
     if problems:
@@ -255,7 +268,8 @@ def check(args: argparse.Namespace) -> int:
     stale = [n for n, s in m["samples"].items() if s.get("template_sha256") != digest or not (Path(args.out) / n).is_file()]
     if stale:
         print(f"stale gate samples ({m['template_workflow']} changed since their capture): {', '.join(stale)}\n"
-              "recapture: uv run scripts/gate-samples.py capture --repo <owner/repo> --commit <sha> --tag <vX.Y.Z>", file=sys.stderr)
+              "refresh: cplat platform gate-samples refresh (or: uv run scripts/gate-samples.py capture --repo <owner/repo> --commit <sha> "
+              "--tag <vX.Y.Z>)", file=sys.stderr)
         return 1
     print(f"{len(m['samples'])} gate samples match {m['template_workflow']}")
     return 0

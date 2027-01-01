@@ -21,7 +21,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [287-failed-benchmark-and-journey-runs-get-a](specs/287-failed-benchmark-and-journey-runs-get-a/spec.md) — Failed benchmark and journey runs get a transcript review | P1 | approved | 8 |  |
 | [290-each-release-audits-the-reader-pages](specs/290-each-release-audits-the-reader-pages/spec.md) — Each release audits the reader pages against its changes | P1 | approved | 8 |  |
 | [291-benchmark-runs-compare-plain-light-and](specs/291-benchmark-runs-compare-plain-light-and/spec.md) — Benchmark runs compare plain, light and full setups | P1 | approved | 13 |  |
-| [298-unattended-runs-refresh-stale-gate](specs/298-unattended-runs-refresh-stale-gate/spec.md) — Unattended runs refresh stale gate samples | P1 | approved | 9 | #1603 |
+| [302-waiting-for-a-drain-ends-when-the-last](specs/302-waiting-for-a-drain-ends-when-the-last/spec.md) — Waiting for a drain ends when the last unit has ended | P1 | approved | 6 | #1762 |
 | [278-an-approved-amendment-reopens-only-the](specs/278-an-approved-amendment-reopens-only-the/spec.md) — An approved amendment reopens only the tasks it touches | P2 | approved | 9 | #1659 |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 7 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
@@ -276,6 +276,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [295-re-plan-a-pr-that-conflicts-with-main](specs/295-re-plan-a-pr-that-conflicts-with-main/spec.md) — Re-plan a PR that conflicts with main automatically | P1 | done | 7 | #1811 |
 | [296-apply-a-recorded-approval-for-a-frozen](specs/296-apply-a-recorded-approval-for-a-frozen/spec.md) — Apply a recorded approval for a frozen test change | P1 | done | 9 | #1811 |
 | [297-probe-subagent-commands-before-an](specs/297-probe-subagent-commands-before-an/spec.md) — Probe subagent commands before an unattended unit | P1 | done | 8 | #1811 |
+| [298-unattended-runs-refresh-stale-gate](specs/298-unattended-runs-refresh-stale-gate/spec.md) — Unattended runs refresh stale gate samples | P1 | done | 9 | #1603 |
 | [300-open-stops-are-shown-and-asked-in-the](specs/300-open-stops-are-shown-and-asked-in-the/spec.md) — Open stops are shown and asked in the Claude session | P1 | done | 7 |  |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |

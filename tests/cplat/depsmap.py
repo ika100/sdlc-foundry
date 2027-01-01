@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CONFTEST = Path(__file__).resolve().with_name("conftest.py")
 VERSION = 1
 KEEP_MAPS = 5
+TRACE_AGE = 24 * 3600        # seconds; no recording run lasts that long
 RECORDED_STATUSES = (0, 1)   # all passed, some failed; an interrupted run records nothing
 
 
@@ -77,6 +78,7 @@ def pytest_configure(config):
     state: dict = {}
     if not worker:
         shutil.rmtree(trace, ignore_errors=True)
+        sweep_traces(trace.parent)
         trace.mkdir(parents=True)
         state = {"commit": _git("rev-parse", "HEAD").strip(), "dirty": dirty_files()}
     rec = depstrace.start(ROOT, trace, quiet=depstrace.autouse_fixtures(CONFTEST))
@@ -192,3 +194,19 @@ def prune(store: Path, keep: int = KEEP_MAPS) -> None:
             continue
     for _, old in sorted(dated, reverse=True)[keep:]:
         old.unlink(missing_ok=True)
+
+
+def sweep_traces(store: Path, now: float | None = None) -> list[Path]:
+    """Remove the `.trace` folders of killed recordings (#1899). A killed run never reaches its own removal, and each folder has
+    more than a thousand files. A folder changed within TRACE_AGE may belong to a live run and stays."""
+    now = time.time() if now is None else now
+    removed = []
+    for d in sorted(store.glob("*.json.trace")):
+        try:
+            if d.is_symlink() or not d.is_dir() or now - d.stat().st_mtime < TRACE_AGE:
+                continue
+        except OSError:              # another run removes it right now
+            continue
+        shutil.rmtree(d, ignore_errors=True)
+        removed.append(d)
+    return removed
