@@ -864,6 +864,8 @@ def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, 
     except Exception as e:  # noqa: BLE001
         return _emit(_warning(f"recording failed: {type(e).__name__}: {e}", buffered_count(), dropped))
     _end_event(rec)
+    with contextlib.suppress(Exception):   # spec 287: queue a run that gets a transcript review
+        importlib.import_module("runs_review_select").note(rec)
     problem = None
     try:
         res = flush(budget=max(0.0, BUDGET_SECONDS - (monotonic() - t0)))
