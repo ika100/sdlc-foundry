@@ -56,6 +56,7 @@ Words used below. A **stop** is a dispatcher item whose unattended run ended and
 - **A8** A stop is taken when a session starts to work on it, by a command, and not when it is shown (other option: the first session that shows it takes it; affects AC-300.5).
 - **A9** A `stuck` item always counts as technical, because it has no question and `cplat dispatch answer` refuses it (other option: sort it by its cause only; affects AC-300.3, AC-300.4).
 - **A10** The checks prove the text of the notice and the taking of a stop. Whether a model follows the text is measured by an eval and is no criterion (other option: an eval as a release condition; affects AC-300.3, AC-300.4).
+- **A11** A session never passes on its own technical finding through `cplat dispatch answer` without asking, because that command records every text as the person's decision (AC-275.2, AC-275.6); it only resumes the item (other option: allow it; affects AC-300.3). Decided by the user on 2027-01-01.
 
 ## Notes for the architect
 
@@ -73,7 +74,7 @@ Words used below. A **stop** is a dispatcher item whose unattended run ended and
 
 ## Open questions
 
-- May a session answer a technical stop with its own finding through `cplat dispatch answer`, without asking? That command records every text as decided and approved by the user, and AC-275.2 and AC-275.6 treat such a line as the person's answer, so the finding would count as a decision the person never made. (suggested: no, the session only resumes the item, and asks the person when a text must be passed on, as AC-300.3 says; affects AC-300.3)
+None.
 
 <!-- Priority levels (spec 196) for the product-manager's PRIORITY line: P0 an outage, data loss, a security problem, or something that blocks all other work; P1 a normal bug or feature; the fallback when nothing signals urgency; P2 cosmetic, a convenience, or something with an easy workaround. A reason is "P<n>: <phrase>", one of: P0: outage, data loss, security problem, blocks all other work; P1: normal bug or feature; P2: cosmetic, convenience, easy workaround. -->
 
