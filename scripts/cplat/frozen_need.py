@@ -10,7 +10,7 @@ from __future__ import annotations
 import answer_records
 
 STOP = "frozen acceptance test change refused"
-_KEYS = ("file", "sha256", "reason", "proposed", "diff", "spec", "task", "at")
+_KEYS = ("file", "sha256", "reason", "proposed", "diff", "spec", "task", "at", "person_only", "lines", "question")
 
 
 def _at(item: dict) -> str:
@@ -102,8 +102,11 @@ def _questions(repo: str | None, spec: str | None, found: list[tuple[dict, dict]
             if g["file"] == file and g["sha256"] == sha and r["run_id"] not in runs:
                 runs.append(r["run_id"])
         proposed, diff = f.get("proposed") or "", f.get("diff") or ""
-        out.append({"key": file, "text": f"Apply the proposed change to {file}: {proposed}; {diff}?", "reason": f.get("reason") or "",
+        person = bool(f.get("person_only"))
+        text = (f.get("question") if person else None) or f"Apply the proposed change to {file}: {proposed}; {diff}?"
+        out.append({"key": file, "text": text, "reason": f.get("reason") or "",
                     "proposed": proposed, "diff": diff, "sha256": sha, "since": f.get("at"), "runs": runs,
+                    "lines": f.get("lines") if person else None, "person_only": person,
                     "answered": any(e.get("sha256") == sha for e in answered.get(file, []))})
     return out
 
@@ -115,6 +118,28 @@ def spec_questions(rows: list[dict], repo: str, spec_id: str) -> list[dict]:
         if r.get("repo") == repo and r.get("spec") == spec_id and r.get("phase") == "escalated" and is_frozen_stop(r):
             found += _refusals_of(r, rows)
     return _questions(repo, spec_id, found)
+
+
+def find_proposal(repo: str, spec_id: str, file: str, sha256: str) -> bytes | None:
+    """Spec 296: the kept proposed content of a person-only refusal of `file` at `sha256`, from the stored, buffered and active
+    run records of the spec (the sources `runlist._collect` reads); None when no record keeps it."""
+    import runlist
+    import runs
+    import testdiff_person
+    records = [*runlist._store(30)[1], *runs._safe_buffer(), *runlist._active_records()]
+    for rec in records:
+        if rec.get("repo") != repo or rec.get("spec") != spec_id or rec.get("followup"):
+            continue
+        for it in rec.get("deferred_test_refusals") or []:
+            if not (isinstance(it, dict) and it.get("file") == file and it.get("sha256") == sha256 and it.get("proposal")):
+                continue
+            try:
+                raw = testdiff_person.decode(str(it["proposal"]))
+            except Exception:  # noqa: BLE001
+                continue
+            if testdiff_person.content_sha(raw) == sha256:
+                return raw
+    return None
 
 
 def _dispatch_item(spec: str, folded: list[dict], rows: list[dict]) -> str | None:
