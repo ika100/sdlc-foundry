@@ -47,9 +47,20 @@ class Session:
         return ps.Outcome(lines=stream(plan_of(prompt_of(argv)), **self.answer), stderr="", returncode=0, timed_out=False)
 
 
-def go(w, seams, *args, prompt=None):
+def go(w, seams, *args, prompt=None, runs="1"):
     seams.install()
-    return w.run("--max-runs", "1", *args, prompt=prompt)
+    return w.run("--max-runs", runs, *args, prompt=prompt)
+
+
+def run_of(store, before=()):
+    """The record of the run that ended after the ids in `before` were stored: picked by its id, because a frozen clock
+    gives two runs the same end time and the order of the stored records then says nothing."""
+    (rec,) = [r for r in stored(store) if r["run_id"] not in before]
+    return rec
+
+
+def ids_of(store):
+    return {r["run_id"] for r in stored(store)}
 
 
 def refusing(monkeypatch):
@@ -113,16 +124,20 @@ def test_an_added_folder_reaches_every_session_and_the_probe_ac_297_2(w, seams, 
     probe = session.calls[0]
     run_argv = w.sessions()[0]["argv"]
     assert probe[probe.index("--permission-mode") + 1] == run_argv[run_argv.index("--permission-mode") + 1]
-    assert probe[probe.index("--allowedTools"):] == run_argv[run_argv.index("--allowedTools"):]
+    def without_session_id(argv):
+        tail = argv[argv.index("--allowedTools"):]
+        return [a for i, a in enumerate(tail) if a != "--session-id" and (i == 0 or tail[i - 1] != "--session-id")]
+
+    assert without_session_id(probe) == without_session_id(run_argv)
 
 
 # ---------------- AC-297.8: a stop after a passed probe ----------------
 
 def test_a_refusal_stop_after_a_passed_probe_carries_probe_passed_and_its_time_ac_297_8(w, seams, store, monkeypatch):  # AC-297.8
     Session(monkeypatch)
-    w.behave({"*": ["say-approval"]})
-    go(w, seams)
-    rec = stored(store)[-1]
+    w.behave({"*": ["say-approval", "say-approval"]})       # two sessions without a commit: "no progress", cause environment
+    go(w, seams, runs="2")
+    rec = run_of(store)
     assert rec["outcome"] == "escalated" and rec["escalation"]["cause"] == "environment"
     assert rec["escalation"]["probe"] == "passed"
     assert rec["escalation"]["probe_at"] == rec["preflight"]["probe"]["at"]
@@ -130,20 +145,22 @@ def test_a_refusal_stop_after_a_passed_probe_carries_probe_passed_and_its_time_a
 
 def test_a_cached_pass_counts_as_a_passed_probe_ac_297_8(w, seams, store, monkeypatch):  # AC-297.8
     session = Session(monkeypatch)
-    w.behave({"*": ["say-approval"]})
+    w.behave({"*": ["say-approval", "say-approval", "say-approval", "say-approval"]})
     go(w, seams)
+    first = ids_of(store)
     go(w, seams)
     assert len(session.calls) == 1
-    rec = stored(store)[-1]
+    rec = run_of(store, first)
     assert rec["preflight"]["probe"]["state"] == "cached-passed" and rec["escalation"]["probe"] == "passed"
 
 
 def test_a_stop_after_a_skipped_probe_does_not_say_probe_passed_ac_297_8(w, seams, store, monkeypatch):  # AC-297.8
     Session(monkeypatch)
-    w.behave({"*": ["say-approval"]})
+    w.behave({"*": ["say-approval", "say-approval", "say-approval", "say-approval"]})
     go(w, seams)
+    first = ids_of(store)
     w.user_settings.write_text(json.dumps({"env": {"CHANGED": "1"}}))       # another input: the second run is not probed
     go(w, seams)
-    rec = stored(store)[-1]
+    rec = run_of(store, first)
     assert rec["preflight"]["probe"]["state"] == "skipped"
     assert "probe" not in rec["escalation"] and "probe_at" not in rec["escalation"]

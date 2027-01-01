@@ -57,6 +57,7 @@ tasks:
   covers: [AC-297.2, AC-297.3, AC-297.7, AC-297.8, AC-297.1, AC-297.4, AC-297.5, AC-297.6]
   parallel_safe: false
   depends_on: [t5, t1, t2, t3, t4]
+  done: true
 ---
 
 # Plan — 297 Probe subagent commands before an unattended unit
