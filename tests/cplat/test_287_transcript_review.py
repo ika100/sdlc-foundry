@@ -275,11 +275,12 @@ def test_every_class_of_the_list_is_accepted_ac_287_3(w, klass):  # AC-287.3
 
 
 def test_the_step_may_be_unphased_and_a_long_finding_is_cut_to_300_characters_ac_287_3(w):  # AC-287.3
-    w.claude.answer(step="unphased", finding="x" * 500)
+    finding = " ".join(["finding"] * 70)                         # words: one run of 40 or more characters is redacted as a key
+    w.claude.answer(step="unphased", finding=finding)
     run_id = put(w.store, bench_rec())
     assert cli("review", run_id) == 0
     (r,) = review_files(w.store).values()
-    assert r["evidence"] == f"{SID} unphased" and r["finding"] == "x" * 300
+    assert r["evidence"] == f"{SID} unphased" and len(finding) > 300 and r["finding"] == finding[:300]
 
 
 @pytest.mark.parametrize("answer, message", [
