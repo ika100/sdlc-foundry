@@ -14,7 +14,9 @@ from pathlib import Path
 import retro_report
 
 MAX_SPECS, MAX_PROMPTS, MAX_SENTENCES = 5, 3, 5
+QUOTE_CHARS = 30
 PRIORITIES = ("P0", "P1", "P2")
+_CAUSE_REF = re.compile(r"^failure_causes\.(.+)$")
 PROMPT_ASSET = Path(__file__).parent / "assets" / "retro-prompt.md"
 _ISSUE_REF = re.compile(r"^issues\.#(\d+)$")
 
@@ -115,10 +117,36 @@ def _title(p, key: str = "title") -> str:
     return str(p.get(key)) if isinstance(p, dict) and isinstance(p.get(key), str) else "?"
 
 
+def _norm(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+def _findings(report: dict) -> list[str]:
+    runs = (report.get("failure_causes") or {}).get("runs") or {}
+    out = []
+    for items in runs.values() if isinstance(runs, dict) else []:
+        for it in items if isinstance(items, list) else []:
+            if isinstance(it, dict) and isinstance(it.get("finding"), str) and it["finding"].strip():
+                out.append(_norm(it["finding"]))
+    return out
+
+
+def _quotes_finding(p: dict, findings: list[str]) -> bool:
+    for key in ("title", "problem", "spec_line"):
+        text = _norm(p[key])
+        for f in findings:
+            if len(f) < QUOTE_CHARS:
+                continue
+            if any(f[i:i + QUOTE_CHARS] in text for i in range(len(f) - QUOTE_CHARS + 1)):
+                return True
+    return False
+
+
 def validate(data: dict, report: dict) -> Checked:
     index = report.get("evidence") or {}
     before = retro_report.previous_index(report)
     out = Checked()
+    findings = _findings(report)
     specs = data.get("specs") if isinstance(data.get("specs"), list) else []
     for i, p in enumerate(specs, 1):
         def refuse(why, p=p, i=i):
@@ -137,6 +165,9 @@ def validate(data: dict, report: dict) -> Checked:
         covers, why = _covers(p, evidence, report)
         if why:
             refuse(why)
+            continue
+        if _quotes_finding(p, findings):
+            refuse("quotes a review finding")
             continue
         if len(out.specs) >= MAX_SPECS:
             refuse(f"over the limit of {MAX_SPECS} proposed specs")
@@ -185,6 +216,10 @@ def _evidence_text(p: dict) -> str:
         m = _ISSUE_REF.match(ref)
         if m:
             parts.append(f"#{m.group(1)} ({_value(v)} this week)")
+            continue
+        c = _CAUSE_REF.match(ref)
+        if c:
+            parts.append(f"{c.group(1)}: {_value(v)} runs")
             continue
         prev = (p.get("previous") or {}).get(ref)
         parts.append(f"`{ref}` = {_value(v)}" + (f" (prev {_value(prev)})" if prev is not None else ""))
