@@ -30,6 +30,7 @@ import dispatch_claims
 import dispatch_drain
 import dispatch_filler
 import dispatch_gate
+import dispatch_leftovers
 import dispatch_notify
 import dispatch_ready
 import dispatch_remote
@@ -468,6 +469,7 @@ def run_cycle(repo: Path | str, policy, *, max_age: int = 0, announce: bool | No
     snap = dispatch_backlog.snapshot(repo, slug, max_age=max_age, fetch=True)
     out.unavailable = dict(snap.unavailable)
     out.lines += du.cleanup(repo, slug, snap.read_at)
+    out.lines += dispatch_leftovers.sweep(repo, slug)     # #1899: containers and empty temp folders of ended runs
     units = ds.all_units(slug)
     _clear_merged_holds(slug, snap)
     state = ds.load(slug)
