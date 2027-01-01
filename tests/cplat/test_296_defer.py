@@ -69,7 +69,7 @@ def test_a_person_only_refusal_asks_one_question_naming_file_lines_and_sha_ac_29
     q = question(file, why, WHY, summary, sha(content), lines)
     escalate = f"  escalate: cplat component ship escalate '{file}: frozen acceptance test change refused ({why})' --cause decision --question '{q}'"
     assert any(ln.startswith(escalate) for ln in out.splitlines()), out
-    assert out.count("--question") == 1
+    assert out.count(" --question '") == 1                                # one question; the hint's `--question <file>` asks none
 
 
 @pytest.mark.parametrize("case", list(CASES))
