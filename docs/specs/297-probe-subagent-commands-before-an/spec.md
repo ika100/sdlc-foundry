@@ -1,7 +1,7 @@
 ---
 spec_id: 297-probe-subagent-commands-before-an
 title: Probe subagent commands before an unattended unit
-status: building
+status: done
 priority: P1
 shape: platform
 tracks: [1811]
@@ -77,3 +77,4 @@ None.
 - 2027-01-01 building
 - 2027-01-01 answer to the stop of spec-297.1 approved by the user: "The user approved: compare the two command lines without the session id; everything else in the test stays."
 - 2027-01-01 answer to the stop of spec-297.1 approved by the user: "The user approved: the three AC-297.8 tests end in a real refusal escalation and pick the run by its id; what they check stays the same."
+- 2027-01-01 done
