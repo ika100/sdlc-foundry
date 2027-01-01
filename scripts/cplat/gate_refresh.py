@@ -283,6 +283,9 @@ def capture(repo: Path, cfg: dict) -> Outcome:
     if _git(repo, "status", "--porcelain", "--", GATES, check=False):
         raise PlatformError(f"uncommitted changes under {GATES}/: commit or discard them first")
     lines: list[str] = []
+    name, ident = gh.new_name(dt.datetime.now(dt.timezone.utc))
+    slug = f"{owner}/{name}"
+    gh.announce(f"capture gate samples in {slug}")
     try:
         now = dt.datetime.now(dt.timezone.utc)
         for item in gh.leftovers(owner, now):
@@ -291,8 +294,6 @@ def capture(repo: Path, cfg: dict) -> Outcome:
         lines += gh.remove_leftovers(owner, older_than=LEFTOVER_AGE)
     except PlatformError as e:
         return _cannot(gh.mask(str(e)), lines)
-    name, ident = gh.new_name(dt.datetime.now(dt.timezone.utc))
-    slug = f"{owner}/{name}"
     deadline = time.monotonic() + LIMIT.total_seconds()
     log_dir = _common_dir(repo) / "cplat-gate-capture" / name
     created, removing = False, False
@@ -311,7 +312,6 @@ def capture(repo: Path, cfg: dict) -> Outcome:
     try:
         with tempfile.TemporaryDirectory() as t:
             try:
-                gh.announce(f"capture gate samples in {slug}")
                 gh.create(owner, name, ident)
                 created = True
                 count = _pipeline(repo, cfg, name, Path(t), deadline, log_dir)

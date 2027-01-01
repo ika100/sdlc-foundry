@@ -56,7 +56,10 @@ def mask(text: str) -> str:
 
 def announce(text: str) -> None:
     """Say once per process that the person's full login is used (a limited session says it through `full_login`)."""
-    if ghaccess.limited() or text in _ANNOUNCED:
+    if ghaccess.limited():
+        ghaccess.full_login(text)
+        return
+    if text in _ANNOUNCED:
         return
     _ANNOUNCED.add(text)
     print(f"using your full GitHub login: {text}", file=sys.stderr)
