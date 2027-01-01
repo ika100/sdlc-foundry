@@ -91,6 +91,7 @@ def test_other_content_is_judged_as_today_and_asks_a_new_question(world):
     world.write(OTHER_REMOVED)
     rc, out, _ = world.defer(FILE)
     new = testdiff_person.content_sha(OTHER_REMOVED.encode())
+    # interface: the test-diff output line that code prints
     assert rc == 1 and "approved by the user" not in out and f"sha256 {new[:12]})? (suggested: approve)" in out
     assert SHA[:12] not in out
 
@@ -117,6 +118,7 @@ def test_an_approve_the_run_committed_itself_and_a_resume_answer_are_ignored(wor
     world.write(REMOVED)
     answer(world, record=False)
     rc, out, _ = world.defer(FILE)
+    # interface: the test-diff output line that code prints
     assert rc == 1 and "approved by the user" not in out and f"{FILE}: refused — {WHAT}" in out
 
 

@@ -197,7 +197,7 @@ Without the App, the token path works. How dispatched runs use the App is in [di
 
 ### Limit a session to one system
 
-An interactive session can use the App's token instead of your full GitHub login and reach only one system's repositories. Run in the system repo:
+An interactive session can use the App's token instead of your full login and reach one system's repositories only. Run in the system repo:
 
 - `cplat system github-access limited` turns the limit on for sessions you start afterwards.
 - `cplat system github-access full` ends the limit and turns off the App token, also for later sessions.
@@ -205,9 +205,9 @@ An interactive session can use the App's token instead of your full GitHub login
 
 A limited session prints `GitHub access: limited to system <system>`; `gh`, `git` over HTTPS and SSH, and `cplat pr wait` work in it.
 
-This is a guardrail, not a security boundary: your full login stays on the machine. It is made for one person.
+This is a guardrail, not a security boundary: your full login stays on the machine. It is made for one person, not for teams.
 
-**Owners of an existing App:** an older App lacks two permissions. Run `cplat platform app setup`, grant Checks and Actions read on the page it opens, then accept them on the installation. Until then units and CI work and `cplat platform doctor` warns.
+**Owners of an existing App:** an older App lacks two permissions. Run `cplat platform app setup`, grant Checks and Actions read on the page it opens, then accept them on the installation. Until then `cplat platform doctor` warns.
 
 **What does not work in a limited session** (use a terminal outside the limited session):
 
