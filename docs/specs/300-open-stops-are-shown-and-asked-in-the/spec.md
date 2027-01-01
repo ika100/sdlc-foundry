@@ -1,7 +1,7 @@
 ---
 spec_id: 300-open-stops-are-shown-and-asked-in-the
 title: Open stops are shown and asked in the Claude session
-status: approved
+status: building
 priority: P1
 shape: platform
 docs: needed
@@ -83,3 +83,4 @@ None.
 - 2027-01-01 created
 - 2027-01-01 priority P1 given by you
 - 2027-01-01 approved
+- 2027-01-01 building
