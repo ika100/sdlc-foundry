@@ -71,6 +71,7 @@ Unattended runs.
 - Decided by the user (2027-01-01, stop of spec-298.1): test_298_capture_gh.py::test_the_repository_is_created_private_with_the_marker_in_the_creating_call: its FakeGh has no rule for `gh repo create`, so create() correctly raises; approve adding rule("repo","create") to the test? Answer: "The user approved: the fake gh in this test has a rule for repo create. Committed and recorded with test-diff --approve."
 - Decided by the user (2027-01-01, stop of spec-298.1): test_298_refresh.py::test_without_the_setting_the_refresh_creates_nothing_and_exits_3_with_one_line: the seams fixture writes the settings file, so the setting is never missing; approve the test deleting/overriding it? Answer: "The user approved: the test removes the settings file that the fixture wrote and uses the real preflight, which finds no account. Committed and recorded with test-diff --approve; it passes."
 - Decided by the user (2027-01-01, stop of spec-298.1): test_298_refresh.py::test_leftovers_are_listed_before_any_repository_is_created: counts listing calls by text without "create", but leftovers() lists with `--json name,description,createdAt`; change t2 gate_capture_gh.leftovers() to list via `gh api` (no test change)? Answer: "The user approved: change gate_capture_gh.leftovers() to list through gh api as a fix round; the test stays as it is."
+- Decided by the user (2027-01-01, stop of spec-298.1): docs/auto-merge.md:46 paragraph over 100 words fails quality: let the fix round shorten it in t6 text? Answer: "The user approved: shorten the paragraph in docs/auto-merge.md to at most 100 words without dropping a fact."
 
 ## Notes for the architect
 
@@ -96,3 +97,4 @@ None.
 - 2027-01-01 answer to the stop of spec-298.1 approved by the user: "The user approved: the fake gh in this test has a rule for repo create. Committed and recorded with test-diff --approve."
 - 2027-01-01 answer to the stop of spec-298.1 approved by the user: "The user approved: the test removes the settings file that the fixture wrote and uses the real preflight, which finds no account. Committed and recorded with test-diff --approve; it passes."
 - 2027-01-01 answer to the stop of spec-298.1 approved by the user: "The user approved: change gate_capture_gh.leftovers() to list through gh api as a fix round; the test stays as it is."
+- 2027-01-01 answer to the stop of spec-298.1 approved by the user: "The user approved: shorten the paragraph in docs/auto-merge.md to at most 100 words without dropping a fact."
