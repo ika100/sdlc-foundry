@@ -37,6 +37,7 @@ tasks:
     covers: [AC-287.6, AC-287.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t6
     title: Retro proposals may cite a recurring failure cause
     files: [scripts/cplat/retro_proposals.py, scripts/cplat/assets/retro-prompt.md, tests/cplat/test_retro_proposals_causes_unit.py]
