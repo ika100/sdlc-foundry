@@ -38,6 +38,7 @@ tasks:
     covers: [AC-297.3, AC-297.7]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Add preflight_session (prompt, argv, running the session with its limits, reading the stream) and keep its usage out of the run
     files: [scripts/cplat/preflight_session.py, scripts/cplat/runs_usage.py]
