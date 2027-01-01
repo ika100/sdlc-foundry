@@ -171,7 +171,8 @@ def test_for_spec_names_the_spec_folder_and_falls_back_to_catch_up(tmp_path):
     repo = make(tmp_path, branch_spec=spec_text(status="building"), main_spec=spec_text())
     assert land_merge.for_spec(repo, SID).own_spec == OWN and land_merge.for_spec(repo, "007").own_spec == OWN
     assert land_merge.for_spec(repo, SID).catch_up and land_merge.for_spec(repo, SID).name == "catch-up"
-    assert land_merge.for_spec(repo, "999-none") is land_merge.CATCH_UP and land_merge.for_spec(repo, None) is land_merge.CATCH_UP
+    ship_only = land_merge.replace(land_merge.CATCH_UP, ship=True)      # spec 295: a ship's land, without a spec folder
+    assert land_merge.for_spec(repo, "999-none") == ship_only and land_merge.for_spec(repo, None) == ship_only
     assert spec.find(repo, SID).id == SID
 
 

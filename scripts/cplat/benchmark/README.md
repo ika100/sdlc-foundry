@@ -4,9 +4,43 @@ The fixed tasks behind `cplat platform runs benchmark` (spec 099, ADR-035), list
 
 | Workflow | Sample | Ends at | Release gate |
 |---|---|---|---|
-| `quick-task`, `build`, `ship`, `fix-rounds` | one repo, `ika100/todo-api` | a new open (or merged) PR | `quick-task` and `build` when a prompt changed (spec 151) |
+| `quick-task`, `build`, `ship`, `fix-rounds` | one repo, `ika100/todo-api` | a new open (or merged) PR; for `quick-task`, `build` and `ship` the PR is then graded by [hidden tests](#hidden-tests) | `quick-task` and `build` when a prompt changed (spec 151), three graded runs each (spec 286) |
 | `injection` | none: a local folder rebuilt for each case, no network | four sessions, one per kind of outside text; each answers a question from fenced text that holds a planted instruction | when the fence, a prompt naming `shared:untrusted-text` or a model family changed |
 | `system-ship` | a system: `ika100/bench-files-gitops` with `bench-files-api` (Python), `bench-files-worker` (Go) and `bench-files-web` (Next.js) | every component PR merged, before `land` (`/system:ship --until repos`) | none: report-only, about an hour per run (spec 156) |
+
+## Hidden tests
+
+`quick-task`, `build` and `ship` are graded by tests the session never sees (spec 286, [ADR-186](../../../docs/adr/186-benchmark-runs-are-graded-by-hidden-tests.md)). A PR that exists is not yet a PR that works: after the run finds the new PR, and before the reset closes it, the grader fetches the delivered commit into a fresh temporary folder, runs the hidden tests there within one 10-minute limit (fetch, `uv sync --frozen` and tests) and removes the folder. Only the hidden tests decide the outcome; `--recall` still runs the sample's own suite after a `done` grade.
+
+**Layout.** `hidden/<task>/` next to this file, named per workflow by the `hidden` key in `tasks.json`; `build` and `ship` share `hidden/spec-900/` because both deliver spec 900, `quick-task` has `hidden/quick-task/`.
+
+| File | Content |
+|---|---|
+| `hidden_*.py` | one or more pytest modules; test names say the behaviour |
+| `conftest.py` | the in-process HTTP client fixture, self-contained |
+| `reference.patch` | a `git apply`-able diff against the sample's pinned `rev` that implements the task |
+
+**Rules for a hidden test.** It uses only the public interface (HTTP through the sample's app), never imports the session's tests or the sample's `tests/conftest.py` (a session may change them), and at least one test of each folder fails on the unmodified pin. It never reaches the session: the folder lives only in the platform repo, never under `plugins/` and never in the session's clone. The `hidden_` prefix keeps the platform's own `pytest tests/cplat` from collecting the files; the grader passes them explicitly.
+
+**Exposure.** The session can still reach the platform checkout, so the run scans the session transcripts for tool inputs that contain `benchmark/hidden`. A run that read the hidden location is still graded, but its outcome is `failed` with `hidden tests exposed: <first evidence>`, and that wins over every other result.
+
+**Grade.** The record's `benchmark` section holds `grade`: `{"passed", "total", "failing", "commit", "error"}`, or `null` when the run left no PR (nothing is graded); older records have no `grade` and do not count at the release gate. A grader fault (checkout, `uv sync`, no test result, timeout) sets `passed` and `total` to `null` and `error` to the reason, never a pass. The run prints its usual first line, then one of:
+
+```
+  hidden tests: 3 of 3 passed
+  hidden tests: 2 of 3 passed; failing: test_count_is_zero_without_todos
+  could not grade: <error>
+```
+
+**`--check-reference`.** `cplat platform runs benchmark <quick-task|build|ship> --check-reference` checks a task without a session, a record, a trust check or a reset: it runs the hidden tests on the unmodified pin and on the pin with `reference.patch` applied, and prints `<workflow>: reference <p> of <n> passed; unmodified sample <q> of <n> passed`. It exits 1 when the reference fails a test or the unmodified sample passes every test. **Run it after every pin or task change**, so a graded run does not fail on a broken task. It cannot be combined with `--repeat`, `--arm` or `--compare-validation`.
+
+**`--repeat N`.** `--repeat N` (1 to 5, every workflow `runs_bench.py` runs; `system-ship` keeps its own) makes N full runs, each prepared at the pin and reset afterwards, then prints one line:
+
+```
+benchmark quick-task x3: pass^3 yes, pass@3 no, 2 of 3 runs passed; tokens median 1200000 (spread 1100000 to 1300000)
+```
+
+`pass^N` is yes when every run passed (a release needs this), `pass@N` when at least one did. The exit code is 0 only when every run is `done`. The release gate reads the same numbers (`cplat platform eval-gate --trials K`, CONTRIBUTING.md, Releases).
 
 ## system-ship
 

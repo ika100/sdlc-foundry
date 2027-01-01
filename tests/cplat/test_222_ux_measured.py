@@ -226,7 +226,8 @@ def change(r, path, text):
 def bench(workflow, commit):
     return {"kind": "benchmark", "outcome": "done", "platform_version": "1.0.1", "run_id": f"r-{workflow}",
             "ended_at": "2026-11-24T10:00:00Z", "usage": {"totals": {"input": 1}},
-            "benchmark": {"workflow": workflow, "plugins": {"commit": commit, "dirty": False}}}
+            "benchmark": {"workflow": workflow, "plugins": {"commit": commit, "dirty": False},
+                          "grade": {"passed": 3, "total": 3, "failing": [], "commit": "a" * 40, "error": None}}}
 
 
 def asked(fails: list[str]) -> list[str]:
@@ -260,7 +261,7 @@ def test_named_workflows_win_and_rebaseline_keeps_its_two_ac_222_7(platform, mon
     change(platform, "plugins/web/agents/ux-designer.md", "ux v2\n")
     assert asked(evalgate.check(platform, workflows=("ux-plan",), records=lambda d: [])[1]) == ["ux-plan"]
     seen = []
-    monkeypatch.setattr(evalgate, "gate", lambda repo, base, workflows: seen.append(workflows) or evalgate.Gate("v1", [], True, [], []))
+    monkeypatch.setattr(evalgate, "gate", lambda repo, base, workflows, **kw: seen.append(workflows) or evalgate.Gate("v1", [], True, [], []))
     assert evalgate.main(["--repo", str(platform), "--workflow", "ux-plan"]) == 0 and evalgate.main(["--repo", str(platform)]) == 0
     assert seen == [("ux-plan",), None]
     assert rules_rebaseline.WORKFLOWS == ("quick-task", "build")

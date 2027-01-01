@@ -626,6 +626,8 @@ def _observe_land(unit: dict) -> Obs:
         return Obs("done", pr=unit.get("pr"))
     if landed == "red":
         return Obs("escalate", reason=summary or "the checks of the pull request are red", cause=cause, pr=unit.get("pr"), event="red")
+    if landed == "back-to-build":
+        return Obs("restart-build", reason=summary)
     if landed in ("closed", "merge-failed"):
         return Obs("escalate", reason=summary or f"the pull request could not be merged ({landed})", cause="decision", pr=unit.get("pr"),
                    event="red")
@@ -706,6 +708,11 @@ def advance(repo: Path, slug: str, unit: dict, policy, *, land_room: Callable[[]
         return Step(_start_land(repo, unit, obs.pr))
     if obs.state == "restart-land":
         return Step(_start_land(repo, unit, unit.get("pr")))
+    if obs.state == "restart-build":      # spec 295: the land re-plan is recorded; the build starts again, not counted, never escalated
+        update_unit(wt, lambda u: u.update(status="running", landed=None, landed_cause=None, landed_summary=None, land_pid=None))
+        lines = restart(repo, slug, unit, policy, count=False)
+        why = str(obs.reason or "").removeprefix("back to build: ")
+        return Step([f"{unit['unit']} back to build: {why}", *lines])
     if obs.state == "done":
         return Step(finish_done(repo, slug, unit, obs.pr, reason=obs.reason))
     if obs.state == "escalate":
@@ -780,24 +787,45 @@ def land(repo: Path, slug: str, unit_id: str) -> int:
     unit = ds.read_unit(wt)
     if not unit or unit.get("unit") != unit_id or not unit.get("pr"):
         raise PlatformError(f"no unit {unit_id} with a pull request in {wt}", "`cplat dispatch status` lists the units")
-    landed, summary, cause, evidence = land_pr(wt, slug, str(unit["pr"]))
+    landed, summary, cause, evidence = land_pr(wt, slug, str(unit["pr"]), ship_unit=unit.get("kind") == "ship")
     if cause:
         update_unit(wt, lambda u: u.update(landed="red", landed_cause=cause, landed_summary=summary, landed_evidence=evidence))
         return 1
     update_unit(wt, lambda u: u.update(landed=landed, landed_summary=summary))
-    return 0 if landed == "merged" else 1
+    return 0 if landed == "merged" else 3 if landed == "back-to-build" else 1
 
 
-def land_pr(cwd: Path | str, slug: str, pr: str) -> tuple[str, str, str | None, str | None]:
-    """Wait for the checks of `pr` and merge it (under the merge lock), printing the log. Returns `(landed, summary, cause, evidence)`:
-    `landed` is `merged`, `red`, `closed` or `merge-failed`; `cause` and `evidence` are set only by a codescan verdict on a red PR."""
+def _back_to_build(cwd: Path | str, st: dict, pr: str, e: land_merge.Unresolvable) -> tuple[str, list[str]]:
+    """Spec 295: a ship unit's conflict that names paths goes back to the build (like `ship land`); a one-session build, a conflict
+    without paths and a second land re-plan keep the stop."""
+    import land_replan
+    if not e.paths or ship.one_session(Path(cwd), st) or int((st.get("land_replan") or {}).get("count") or 0) >= 1:
+        return "merge-failed", [str(e)]      # the second conflict: the dispatcher escalates it (`decision`), the ship state stays as it is
     try:
-        ok, lines = prmod.wait(cwd, pr, True, LAND_TIMEOUT, LAND_INTERVAL, ship.QUEUE_TIMEOUT, slug, mode=land_merge.CATCH_UP)
+        return "back-to-build", [land_replan.back_to_build(Path(cwd), _ship_state(str(cwd)) or st, pr, list(e.paths))]
+    except land_replan.LandStop as stop:
+        return "merge-failed", [stop.reason]
+
+
+def land_pr(cwd: Path | str, slug: str, pr: str, *, ship_unit: bool = False) -> tuple[str, str, str | None, str | None]:
+    """Wait for the checks of `pr` and merge it (under the merge lock), printing the log. Returns `(landed, summary, cause, evidence)`:
+    `landed` is `merged`, `red`, `closed`, `merge-failed` or (a local ship unit, spec 295) `back-to-build`; `cause` and `evidence`
+    are set only by a codescan verdict on a red PR."""
+    st = (_ship_state(str(cwd)) or {}) if ship_unit else {}
+    mode = land_merge.for_spec(Path(cwd), st.get("spec")) if ship_unit else land_merge.CATCH_UP
+    try:
+        ok, lines = prmod.wait(cwd, pr, True, LAND_TIMEOUT, LAND_INTERVAL, ship.QUEUE_TIMEOUT, slug, mode=mode)
         landed, lines = ("merged" if ok else "red"), list(lines)
     except prmod.Closed as e:
         landed, lines = "closed", [str(e)]
     except merge_lock.Busy:
         raise
+    except land_merge.Unresolvable as e:        # `prmod.wait` re-raises it as a plain Unresolvable: the original is its cause
+        orig = e.__cause__ if isinstance(e.__cause__, land_merge.Unresolvable) else e
+        if ship_unit and not isinstance(orig, land_merge.SpecDiffers):
+            landed, lines = _back_to_build(cwd, st, pr, orig)
+        else:
+            landed, lines = "merge-failed", [str(e)]
     except (prmod.MergeFailed, merge_lock.Conflict) as e:
         landed, lines = "merge-failed", [str(e)]
     except PlatformError as e:                  # checks that never came or never ended

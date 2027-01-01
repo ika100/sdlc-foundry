@@ -1,5 +1,5 @@
 ---
-title: "Compared with other frameworks"
+title: "AI SDLC tools and frameworks compared"
 description: "A platform team for a small team: what sdlc-foundry does that the spec-driven frameworks, coding agents and DevOps agents we compared do not, ranked by value, with the method and the sources."
 sidebar:
   label: Compared with others

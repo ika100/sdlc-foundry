@@ -1,7 +1,7 @@
 ---
 spec_id: 286-benchmark-runs-are-graded-by-hidden
 title: Benchmark runs are graded by hidden tests
-status: approved
+status: done
 priority: P1
 shape: platform
 docs: needed
@@ -55,6 +55,8 @@ As a platform maintainer, I want to check each graded task against its reference
 - **A9** The release asks for 3 trials of `quick-task` and `build` only; `ship`, `ux-plan`, `test-review` and `injection` keep one record, and `cplat platform rules rebaseline` (spec 180) keeps one graded run (other option: 3 trials for every workflow the gate asks for; affects AC-286.8).
 - **A10** With K > 1 a token increase fails the gate only when it is above 1.5 times REF's median and outside the larger spread, so that noise is no change (other option: the 1.5 times rule alone; affects AC-286.9).
 - **A11** `--repeat` and `--trials` accept 1 to 5, because one build run takes one to two hours (other option: no upper limit; affects AC-286.6, AC-286.7).
+- Decided by the user (2026-12-31, stop of spec-286.1): task t2 blocked: the sandbox denies creating a temp dir and cloning ika100/todo-api at 136a96f, which the hidden tests and reference patches need to be written and verified; allow clone + uv run in a temp dir outside the repo, then rerun ship unit task:t2 Answer: "Written by Claude; the user chose on 2026-12-31 that an interactive session does task t2. Task t2 is built, committed and marked done on the branch: hidden tests and reference patches for quick-task and spec 900, checked against the real ika100/todo-api at 136a96f (reference passes all, the unmodified pin fails). It also fixed run_tests of t1 (--all-extras, the checkout's own .venv). Do not redo t2 and do not clone the sample; go on with t3. No permission changes."
+- Decided by the user (2027-01-01, stop of spec-286.2): Approve changing those two tests to apply plain() to the expected strings too, via build-test-approval? Answer: "The user approved the test fix: plain() in tests/cplat/test_286_trials.py removes only the commas inside numbers; it is committed and recorded with test-diff --approve, and the 18 tests of the file pass. Mark t3 done and go on with the plan."
 
 ## Open questions
 
@@ -63,3 +65,8 @@ As a platform maintainer, I want to check each graded task against its reference
 - 2026-12-27 created
 - 2026-12-27 priority P1 proposed: P1: normal bug or feature
 - 2026-12-28 approved
+- 2026-12-31 building
+- 2026-12-31 answer to the stop of spec-286.1 approved by the user: "Written by Claude; the user chose on 2026-12-31 that an interactive session does task t2. Task t2 is built, committed and marked done on the branch: hidden tests and reference patches for quick-task and spec 900, checked against the real ika100/todo-api at 136a96f (reference passes all, the unmodified pin fails). It also fixed run_tests of t1 (--all-extras, the checkout's own .venv). Do not redo t2 and do not clone the sample; go on with t3. No permission changes."
+- 2027-01-01 answer to the stop of spec-286.2 approved by the user: "The user approved the test fix: plain() in tests/cplat/test_286_trials.py removes only the commas inside numbers; it is committed and recorded with test-diff --approve, and the 18 tests of the file pass. Mark t3 done and go on with the plan."
+- 2027-01-01 done
+- 2027-01-01 correction C1 approved by the user: tests/cplat/test_286_bench_run.py (sha256 b251228fcc0fccd03168b7a09977a66bc1aaf6ff48b0c1cab64681ba21377684)

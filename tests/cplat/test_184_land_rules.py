@@ -169,7 +169,7 @@ def test_generated_block_adr_index_and_rule_register_rounds_share_one_limit_of_t
     tip = git(world.repo, "rev-parse", "HEAD")
     rc, out, err = land(world, entry, capsys)
     assert rc == 1 and world.events("merged") == []
-    assert "rebase is a human decision" in err
+    assert ("could not be brought up to main" if entry == "ship" else "rebase is a human decision") in err     # AC-295.2
     assert int(world.bare_git("rev-list", "--merges", "--count", f"{start}..{world.pr_head()}")) == 3     # three rounds of three kinds, no fourth
     assert git(world.repo, "status", "--porcelain") == ""
     assert git(world.repo, "rev-parse", "HEAD") == world.pr_head() != tip

@@ -1,0 +1,2 @@
+**Every full run of the cplat suite takes its workers from the machine's shared budget (#1954).** `devbox run ci` (so `cplat component ship pr`), `devbox run test-fast` and `scripts/ci-local.sh` claim a share through `scripts/claim-workers.py` and count for the other runs, as `cplat quiet` does; a run inside `cplat quiet` already has its share and is not counted twice. CI runners (`CI` set) keep one worker per CPU.
+Caused by: unknown

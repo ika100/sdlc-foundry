@@ -346,7 +346,8 @@ def test_a_one_session_record_is_known_by_either_field_ac_292_12():  # AC-292.12
 def bench(workflow, commit_sha, **extra):                                                # a benchmark record of version 1.0.1
     return {"kind": "benchmark", "outcome": "done", "platform_version": "1.0.1", "run_id": f"r-{workflow}",
             "ended_at": "2026-11-07T10:00:00Z", "usage": {"totals": {"input": 1_000_000}},
-            "benchmark": {"workflow": workflow, "plugins": {"commit": commit_sha, "dirty": False}, **extra}}
+            "benchmark": {"workflow": workflow, "plugins": {"commit": commit_sha, "dirty": False},
+                          "grade": {"passed": 3, "total": 3, "failing": [], "commit": "a" * 40, "error": None}, **extra}}
 
 
 def test_a_one_session_run_never_counts_for_the_release_gate_ac_292_12():  # AC-292.12
@@ -355,9 +356,9 @@ def test_a_one_session_run_never_counts_for_the_release_gate_ac_292_12():  # AC-
 
     def failures(record):
         return evalgate.verdict_runs([record], head_tree="T", tree_of=lambda c: "T", baseline_version="1.0.0", workflows=(w,))[0]
-    assert not any("no benchmark ran" in f for f in failures(bench(w, sha)))
-    assert any("no benchmark ran" in f for f in failures(bench(w, sha, build_path="one-session")))
-    assert any("no benchmark ran" in f for f in failures({**bench(w, sha), "build_path": "one-session"}))
+    assert not any("0 of 1 graded runs" in f for f in failures(bench(w, sha)))
+    assert any("0 of 1 graded runs" in f for f in failures(bench(w, sha, build_path="one-session")))
+    assert any("0 of 1 graded runs" in f for f in failures({**bench(w, sha), "build_path": "one-session"}))
 
 
 def test_a_one_session_run_is_not_in_the_token_baseline_ac_292_12():  # AC-292.12
