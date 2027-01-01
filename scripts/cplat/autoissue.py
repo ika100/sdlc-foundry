@@ -29,10 +29,10 @@ import feedback
 import runs
 import triage
 
-KINDS = ("platform", "smoke", "alert", "token", "flaky")
-KIND_LABELS = {"platform": ["bug"], "smoke": ["smoke-failure"], "alert": ["alert"], "flaky": ["bug", "flaky"]}
+KINDS = ("platform", "smoke", "alert", "token", "flaky", "install")
+KIND_LABELS = {"platform": ["bug"], "smoke": ["smoke-failure"], "alert": ["alert"], "flaky": ["bug", "flaky"], "install": ["bug"]}
 BASE_LABELS = ["triage", "auto-filed"]
-SIGNATURE_LINE = re.compile(r"^Signature: (platform|smoke|alert|token|flaky):[0-9a-f]{16}$", re.M)
+SIGNATURE_LINE = re.compile(r"^Signature: (platform|smoke|alert|token|flaky|install):[0-9a-f]{16}$", re.M)
 DEFAULT_BRANCHES = {"main", "master", "trunk", "develop"}
 SUBCOMMAND_GROUPS = {"system", "component", "api", "resource", "instance", "issue", "platform", "spec", "pr", "shape"}
 VERB_GROUPS = {("system", "ship"), ("component", "ship"), ("component", "build"), ("instance", "secret"),
@@ -258,7 +258,8 @@ def gh(args: list[str], *, input: str | None = None, timeout: float = 10.0, toke
     if token:
         kw["env"] = {**{k: v for k, v in os.environ.items() if k != "GITHUB_TOKEN"}, "GH_TOKEN": token}
     if _HOST.get():                  # the platform repository: on its host, not origin's GitHub Enterprise host (#1361)
-        kw["env"] = {**kw.get("env", os.environ), "GH_HOST": _HOST.get()}
+        import ghaccess
+        kw["env"] = {**kw.get("env", os.environ), "GH_HOST": _HOST.get(), **ghaccess.full_login(f"file an issue in {feedback.REPO}")}
     try:
         p = subprocess.run(["gh", *args], input=input, capture_output=True, text=True, timeout=timeout, check=False, **kw)
         return p.returncode, p.stdout, p.stderr

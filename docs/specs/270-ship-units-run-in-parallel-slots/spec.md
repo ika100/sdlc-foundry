@@ -1,7 +1,7 @@
 ---
 spec_id: 270-ship-units-run-in-parallel-slots
 title: Ship units run in parallel slots
-status: approved
+status: done
 priority: P1
 shape: platform
 ---
@@ -25,14 +25,14 @@ As the person who watches the dispatcher, I want parallel units not to break eac
 Parallel ship units.
 
 - **AC-270.1** Given a dispatch policy with `ship_slots: N` (an integer from 1 to `slots`) and more than one ready spec, when a cycle runs, then it starts ship units until N of them are not ended or no slot is free, each in its own worktree on its own branch, and holds the next ready spec with `ship-busy` only when N ship units are already running; `cplat dispatch status` shows `ship units: <k> of <N>`.
-- **AC-270.2** Given a policy without `ship_slots`, when a cycle runs, then at most 1 ship unit runs per repo, as before, and `ship-busy` keeps its meaning (guard).
+- **AC-270.2** Given a policy without `ship_slots`, when a cycle runs, then at most 1 ship unit runs per repo, as before, and `ship-busy` keeps its meaning. (guard)
 - **AC-270.3** Given two ship units running at once, when each runs its build, verification, test-fast and quality checks, then neither reads or writes the other's run state, worktree, test caches, logs or ports. A run of two units of a fixture repo at once ends with both shipped and with the same results as running them one after the other.
 
 Keeping parallel units apart.
 
 - **AC-270.4** Given a ready spec whose approved plan lists files (`files` of its tasks) that overlap the files of a running ship unit's plan, when a cycle schedules, then it does not start that spec and holds it with the new reason `overlaps (<unit>: <up to 3 paths>)`; a spec without a plan yet, or with no overlap, starts as in AC-270.1. The hold ends when the overlapping unit ends.
-- **AC-270.5** Given a ship unit whose land finds that `main` moved since its branch point, when it lands, then it merges `main` into its branch under the repo merge lock and runs the land's checks on the merged head, as ADR-089 already demands; a conflict with a path the land cannot settle goes back to the build (spec 266), never to a hand resolution.
-- **AC-270.6** Given a git lock file (`index.lock` and other `*.lock` files git writes) in one unit's git dir, when another unit runs git, then it is not blocked by it: every unit's git writes touch only its own worktree's git dir and the refs of its own branch, and a fetch of the shared object store does not stop for another unit's ref update for more than 30 seconds.
+- **AC-270.5** Given a ship unit whose land finds that `main` moved since its branch point, when it lands, then it merges `main` into its branch under the repo merge lock and runs the land's checks on the merged head, as ADR-089 already demands; a conflict with a path the land cannot settle goes back to the build (spec 266), never to a hand resolution. (guard)
+- **AC-270.6** Given a git lock file (`index.lock` and other `*.lock` files git writes) in one unit's git dir, when another unit runs git, then it is not blocked by it: every unit's git writes touch only its own worktree's git dir and the refs of its own branch, and a fetch of the shared object store does not stop for another unit's ref update for more than 30 seconds. (guard)
 
 Budget and pacing.
 
@@ -72,6 +72,13 @@ Host load.
 - **A8** Spec 265 is built before AC-270.10; a remote claim counts against `ship_slots` and for the overlap hold only while its lease is live, and an expired lease frees the ship slot at once, as it frees the slot in spec 265 (other option: count it until the dispatcher records the `unfinished` end; affects AC-270.10).
 - **A9** A remotely claimed item's plan files are those of the plan the dispatcher's machine can read for it: the approved plan, or the plan on the unit's branch as last pushed; a claimed item with no readable plan holds no spec for overlap, as A3 does for a local unit (other option: hold every overlapping-unknown spec while a claim without a plan runs; affects AC-270.10).
 - **A10** The load cap and the worker budget come from 2026-12-22: with 4 building and 4 landing units, about 33 pytest processes ran on 12 cores (load about 190), a 31 s test run took 29 minutes, two specs (264, 265) stopped as "hung" while their tests still ran, and memory ran out (#1622). Both limits are on by default, so `ship_slots` can go up safely (other option: rely on the person setting `slots` by hand; affects AC-270.11, AC-270.12) (decided by the person 2026-12-22).
+- Decided by the user (2026-12-22, stop of spec-270.1): red-tests unit: acceptance tests written and red (trace 10/10) but uncommitted; stale index.lock in the worktree git dir (.git/worktrees/sdlc-foundry-spec-270/index.lock, held >20 min, see #1605) blocks git add/commit. Remove the lock if no git process runs, commit tests/cplat/test_270_*_acceptance.py, then run the test review and cplat component build reviewed Answer: "The stale lock is removed and the red tests are committed (b16e429a). Main is merged in with the amended, approved spec: AC-270.11 (host load cap) and AC-270.12 (shared test-worker budget) are new. Re-plan for them with the architect, add red tests for both, run the test review, then build. #1605 is fixed on main."
+- Decided by the user (2026-12-26, stop of spec-270.2): Mark AC-270.5 and AC-270.6 (guard) in spec.md (they keep existing behaviour, ADR-089 / git lock isolation)? Answer: "Approved by the person on 2026-12-26 and committed on the branch: AC-270.5 and AC-270.6 are marked (guard), like AC-270.2, so their tests may pass at red time. Close the gap the test review named for AC-270.3 (and for AC-270.5 if it still stands), run build reviewed again and go on with the build."
+- Decided by the user (2026-12-26, stop of spec-270.3): test_a_ship_busy_hold_becomes_one_wait_record_when_it_ends_ac_270_9 (seen at T0 and T0+5min, hold ends at T0+1h) expects 3600 s, but test_a_gap_of_more_than_15_minutes_closes_the_wait_at_the_last_cycle_that_saw_it_ac_270_9 (seen at T0 and T0+10min, hold gone at T0+2h) expects 600 s, and design.md says now-seen > 15 min closes at seen (which gives 300 s for the first). Both cannot pass with a 15-minute threshold. Which changes? Answer: "Approved by the user on 2026-12-26 and done: the two AC-270.9 tests with gaps of 55 and 30 minutes now have check-ins at most 10 minutes apart, their expected results are unchanged, and the 15-minute rule of the design stays. The approval is recorded with cplat spec test-diff --approve. Go on with the remaining tasks."
+- Decided by the user (2026-12-30, stop of spec-270.8): Send https://github.com/ika100/sdlc-foundry/pull/1841 back to the build for another land re-plan? Answer: "Yes, re-plan again (approved by the user, 2026-12-30). The blocker is settled: design.md on the branch now reads remote claims through dispatch_claims, the claim store of spec 265. The setup of the AC-270.10 acceptance test changes through a spec correction; its assertions stay."
+- Decided by the user (2026-12-30, stop of spec-270.10): Change remote_claim() in test_270_ship_slots_acceptance.py to write the claim through the dispatch_claims store, tests only, as a spec correction? Answer: "Done and approved by the user (2026-12-30): remote_claim() now writes to the dispatch_claims store (ad274ce9), recorded with spec test-diff --approve; 28 tests of the file passed. t3 and t4 are merged: mark them done and go on with t11 and t12."
+- Answered by the Claude session that runs the dispatcher (2026-12-31, stop of spec-270.11): test-fast hangs in verification unit of spec 270 (pid 27311, 27+ min, normally 15 s); needs a look at the stuck process and log
+The platform checkout /Users/eike/Dev/sdlc-foundry-dispatch-main is at 1db1baca, 2 commits behind origin/main: fixes merged since are not in this run. Answer: "Nothing hung: the build's own full test run took 27:21 on 180ac288 (21526 passed, 2 failed, see #1903 for the time limit). The 2 failures (test_172_quiet, ac_172_3) are not from this spec: they fail the same way on main under cplat quiet, and pass alone. The dependency map is recorded; the selected tests pass. Go on with verification and landing."
 
 ## Notes for the architect
 
@@ -95,3 +102,14 @@ None.
 - 2026-12-22 draft: amend: host load cap and shared test-worker budget
 - 2026-12-22 amended: host load cap and shared test-worker budget (new AC-270.11, AC-270.12, A10), by the person's decision
 - 2026-12-22 approved
+- 2026-12-22 answer to the stop of spec-270.1 approved by the user: "The stale lock is removed and the red tests are committed (b16e429a). Main is merged in with the amended, approved spec: AC-270.11 (host load cap) and AC-270.12 (shared test-worker budget) are new. Re-plan for them with the architect, add red tests for both, run the test review, then build. #1605 is fixed on main."
+- 2026-12-26 approved by the user: AC-270.5 and AC-270.6 are marked (guard); they describe what the platform already does, so their tests may pass before the build
+- 2026-12-26 answer to the stop of spec-270.2 approved by the user: "Approved by the person on 2026-12-26 and committed on the branch: AC-270.5 and AC-270.6 are marked (guard), like AC-270.2, so their tests may pass at red time. Close the gap the test review named for AC-270.3 (and for AC-270.5 if it still stands), run build reviewed again and go on with the build."
+- 2026-12-26 answer to the stop of spec-270.3 approved by the user: "Approved by the user on 2026-12-26 and done: the two AC-270.9 tests with gaps of 55 and 30 minutes now have check-ins at most 10 minutes apart, their expected results are unchanged, and the 15-minute rule of the design stays. The approval is recorded with cplat spec test-diff --approve. Go on with the remaining tasks."
+- 2026-12-29 building
+- 2026-12-29 done
+- 2026-12-30 answer to the stop of spec-270.8 approved by the user: "Yes, re-plan again (approved by the user, 2026-12-30). The blocker is settled: design.md on the branch now reads remote claims through dispatch_claims, the claim store of spec 265. The setup of the AC-270.10 acceptance test changes through a spec correction; its assertions stay."
+- 2026-12-30 back to building: re-plan after a land conflict (spec 266)
+- 2026-12-30 answer to the stop of spec-270.10 approved by the user: "Done and approved by the user (2026-12-30): remote_claim() now writes to the dispatch_claims store (ad274ce9), recorded with spec test-diff --approve; 28 tests of the file passed. t3 and t4 are merged: mark them done and go on with t11 and t12."
+- 2026-12-31 answer to the stop of spec-270.11 given by the Claude session that runs the dispatcher: "Nothing hung: the build's own full test run took 27:21 on 180ac288 (21526 passed, 2 failed, see #1903 for the time limit). The 2 failures (test_172_quiet, ac_172_3) are not from this spec: they fail the same way on main under cplat quiet, and pass alone. The dependency map is recorded; the selected tests pass. Go on with verification and landing."
+- 2026-12-31 done

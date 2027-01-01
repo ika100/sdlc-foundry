@@ -173,6 +173,15 @@ def widen_generated_lines(repo: Path) -> bool:
     return True
 
 
+def keep_repo_lock(repo: Path, before: bytes | None) -> None:
+    """AC-276.8: put the repo's devbox.lock back after copier; without one before, remove the template's."""
+    lock = repo / "devbox.lock"
+    if before is None:
+        lock.unlink(missing_ok=True)
+    elif not lock.is_file() or lock.read_bytes() != before:
+        lock.write_bytes(before)
+
+
 def drop_new_project_owned_files(repo: Path, patterns: list[str], keep: tuple[str, ...] = ()) -> list[str]:
     """copier creates files that do not exist yet even inside `_skip_if_exists` paths. For an update that is wrong: a repo that
     evolved its own app code or tests must not receive new starter files (and tests that assert the starter UI). Remove them.
@@ -1170,7 +1179,9 @@ def execute(req: dict) -> Report:
     try:
         if later:
             frozen = keep_later_clusters(repo, req["old"], later)
+        lock_before = (repo / "devbox.lock").read_bytes() if (repo / "devbox.lock").is_file() else None
         run(cmd, cwd=repo)
+        keep_repo_lock(repo, lock_before)
         kept_paths = tuple(f"clusters/{c}/release.yaml" for c in later) + (".platform/releases/",) if later else ()
         dropped = drop_new_project_owned_files(repo, project_owned_patterns(req["template"]), kept_paths)
         if dropped:

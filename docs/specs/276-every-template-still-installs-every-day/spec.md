@@ -1,7 +1,7 @@
 ---
 spec_id: 276-every-template-still-installs-every-day
 title: Every template still installs, checked every day
-status: approved
+status: done
 priority: P1
 shape: platform
 ---
@@ -52,6 +52,12 @@ The locked tools.
 - **A1** Once a day, at night (other option: weekly, cheaper, but a break can last a week; affects AC-276.1).
 - **A2** The issue is filed as `triage`, so a person decides about it (other option: straight to the dispatcher as P1; affects AC-276.3).
 - **A3** Each template holds its own lock file next to `devbox.json` (other option: one shared list that the render turns into locks; affects AC-276.5, AC-276.7).
+- Decided by the user (2026-12-30, stop of spec-276.2): Widen AC-238.2 and its test_238_workflow test to also allow template-install.yml report job with issues: write, or have report use a separate token secret as GH_TOKEN? Answer: "Approved by the user (2026-12-30): the report job of template-install.yml may write issues too. AC-238.2 and its test are changed on this branch. Go on with t4. ADR-178 of this branch is taken on main: renumber it with cplat spec adr-next."
+- Decided by the user (2026-12-30, stop of spec-276.2): Also: ADR-178 number clashes with 178-ship-units-run-in-parallel-slots on feature/270 branch; renumber via cplat spec adr-next before the PR? Answer: "yes"
+- Decided by the user (2026-12-30, stop of spec-276.3): verification unit: cplat quiet test-fast hangs (detached pid 54602, >27 min, exit 2 on every follow; it passed in 6s at session start); needs someone to inspect/kill pid 54602 and rerun Answer: "The test run did not hang: it ran the whole suite in 28 minutes (20500 passed) and has ended. Its two failures are the known flaky tests of test_172_quiet.py; rerun alone they pass (2 passed). Merge main first, then go on with the verification."
+- Decided by the user (2026-12-30, stop of spec-276.4): branch is 26 commits behind origin/main; the answer says merge main first, but git merge is refused in this session (needs approval); a person merges main or allows it, then rerun the land unit Answer: "No merge of main is needed in the session: only docs/adr/README.md and docs/backlog.md differ in a conflicting way, both generated, and cplat component ship pr and land settle them. Open the pull request and land it. The added devbox test of AC-276.6 (75c504f3) only adds a check."
+- Decided by the user (2026-12-31, stop of spec-276.5): PR #1893 land: the CodeQL run 52785337626 is cancelled and cplat reports its 3 Analyze jobs as red (BlobNotFound logs); no rerun is possible from the session, a person reruns it: gh run rerun 52785337626 -R ika100/sdlc-foundry, then land again Answer: "Decided by the maintainer: PR #1893 now conflicts with main only in docs/adr/README.md and docs/backlog.md. Go on: merge main into the branch, settle the two index files (keep both sides' rows, regenerate the backlog with cplat spec index), push and land again. The push starts a new CodeQL run, so the cancelled run 52785337626 needs no rerun."
+- Decided by the user (2026-12-31, stop of spec-276.6): PR #1893: the three CodeQL Analyze checks fail twice with an Azure BlobNotFound log body (GitHub-side); rerun failed jobs of run 52785337626 once GitHub recovers, then land again Answer: "Not a GitHub outage: the three red CodeQL checks belong to the old head ec5284cc (cancelled run of 2026-12-30). The local branch has merged main (87061621) but was never pushed (43 commits ahead of origin). Run 'cplat component ship pr' so that the branch is pushed, confirm that the head of PR #1893 changed, then land; the new head gets its own CodeQL run. Do not rerun 52785337626."
 
 ## Risks
 
@@ -67,3 +73,11 @@ The locked tools.
 - 2026-12-26 draft, after journey 53 (#1703)
 - 2026-12-26 approved by the user, both parts
 - 2026-12-26 approved
+- 2026-12-29 building
+- 2026-12-30 answer to the stop of spec-276.2 approved by the user: "Approved by the user (2026-12-30): the report job of template-install.yml may write issues too. AC-238.2 and its test are changed on this branch. Go on with t4. ADR-178 of this branch is taken on main: renumber it with cplat spec adr-next."
+- 2026-12-30 answer to the stop of spec-276.2 approved by the user: "yes"
+- 2026-12-30 answer to the stop of spec-276.3 approved by the user: "The test run did not hang: it ran the whole suite in 28 minutes (20500 passed) and has ended. Its two failures are the known flaky tests of test_172_quiet.py; rerun alone they pass (2 passed). Merge main first, then go on with the verification."
+- 2026-12-30 done
+- 2026-12-30 answer to the stop of spec-276.4 approved by the user: "No merge of main is needed in the session: only docs/adr/README.md and docs/backlog.md differ in a conflicting way, both generated, and cplat component ship pr and land settle them. Open the pull request and land it. The added devbox test of AC-276.6 (75c504f3) only adds a check."
+- 2026-12-31 answer to the stop of spec-276.5 approved by the user: "Decided by the maintainer: PR #1893 now conflicts with main only in docs/adr/README.md and docs/backlog.md. Go on: merge main into the branch, settle the two index files (keep both sides' rows, regenerate the backlog with cplat spec index), push and land again. The push starts a new CodeQL run, so the cancelled run 52785337626 needs no rerun."
+- 2026-12-31 answer to the stop of spec-276.6 approved by the user: "Not a GitHub outage: the three red CodeQL checks belong to the old head ec5284cc (cancelled run of 2026-12-30). The local branch has merged main (87061621) but was never pushed (43 commits ahead of origin). Run 'cplat component ship pr' so that the branch is pushed, confirm that the head of PR #1893 changed, then land; the new head gets its own CodeQL run. Do not rerun 52785337626."

@@ -24,6 +24,14 @@ def test_another_virtualenv_is_left_alone(monkeypatch, tmp_path):
     assert env["VIRTUAL_ENV"] == str(other) and env["PATH"].startswith(str(other / "bin"))
 
 
+def test_the_limit_of_a_github_session_is_kept_and_other_cplat_variables_are_not(monkeypatch):
+    monkeypatch.setenv("CPLAT_GH_ACCESS", "limited:shop")
+    monkeypatch.setenv("CPLAT_APP_REPOS", "acme/shop-gitops")
+    monkeypatch.setenv("CPLAT_RUN", "x")
+    env = core.repo_env()
+    assert env["CPLAT_GH_ACCESS"] == "limited:shop" and env["CPLAT_APP_REPOS"] == "acme/shop-gitops" and "CPLAT_RUN" not in env
+
+
 def test_extra_still_wins(monkeypatch):
     monkeypatch.setenv("VIRTUAL_ENV", sys.prefix)
     monkeypatch.setenv("CPLAT_RUN", "x")

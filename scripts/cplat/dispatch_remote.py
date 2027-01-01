@@ -25,6 +25,7 @@ import dispatch_gate
 import dispatch_notify
 import dispatch_state as ds
 import dispatch_units as du
+import events
 import runs
 import usage_readings
 from core import PlatformError
@@ -140,6 +141,7 @@ def _lost(repo: Path, slug: str, rec: dict) -> du.Step:
     twice = prev is not None and prev.get("status") == "lost"
     stuck = prev is not None
     done = dispatch_claims.update(slug, cid, lambda r: r.update(status="lost", ended_at=ds.stamp(), **({"stuck": True} if stuck else {})))
+    claim_event(slug, cid, "lost")
     line = f"lease expired {done['unit']}: {cid}"
     if stuck:
         reason = LOST_TWICE if twice else _twice_unfinished(_view(done))
@@ -251,6 +253,7 @@ def _landed(repo: Path, slug: str, rec: dict) -> du.Step:
     if landed == "merged":
         lines = du.finish_done(repo, slug, _view(rec), rec.get("pr"))
         _mark(slug, cid, status="done", ended_at=ds.stamp())
+        claim_event(slug, cid, "done")
         return du.Step(lines)
     if landed == "red":
         cause = rec.get("landed_cause") or "code"
@@ -262,7 +265,13 @@ def _landed(repo: Path, slug: str, rec: dict) -> du.Step:
         reason = summary or f"the pull request could not be merged ({landed})"
     step = du.escalate(repo, slug, _view(rec), reason, cause, event="red", pr=rec.get("pr"))
     _mark(slug, cid, status="escalated", ended_at=ds.stamp())
+    claim_event(slug, cid, "escalated")
     return step
+
+
+def claim_event(slug: str, claim_id: str, outcome: str) -> None:
+    """The `run-ended` event of a claim on the dispatcher's machine (never raises)."""
+    events.emit("run-ended", repo=slug, ref=claim_id, run_kind="dispatch", outcome=outcome)
 
 
 def advance_landings(repo: Path | str, slug: str) -> du.Step:
@@ -287,6 +296,7 @@ def advance_landings(repo: Path | str, slug: str) -> du.Step:
             reason = _twice_unfinished(_view(rec))
             step = _stuck(repo, slug, rec, reason, reason)
             _mark(slug, cid, status="stuck", ended_at=ds.stamp())
+            claim_event(slug, cid, "escalated")
         out.lines += step.lines
         out.needs += step.needs
     return out

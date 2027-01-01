@@ -145,3 +145,14 @@ def test_no_session_starts_inside_the_quiet_window(repo, tmp_path, monkeypatch, 
     monkeypatch.setattr(headless, "sleep", sleep)
     assert headless.main(["/svc:ship 7", "--repo", str(repo), "--quiet", "23:30-07:00"]) == 0
     assert waited == [7 * 3600 + 15 * 60] and runs(repo) == 1
+
+
+def test_1836_the_log_header_is_one_line_so_last_message_skips_the_prompt(repo, tmp_path):
+    exe = tmp_path / "claude"
+    exe.write_text("#!/bin/bash\n" + fake_prelude("sh") + "\necho 'the read of a file was refused'\n")
+    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    log = tmp_path / "run.log"
+    prompt = "fix it\n----- untrusted issue text -----\nrate limit reached, resets 5pm\n=== not a header"
+    assert headless.run_once([str(exe), "-p", prompt, "--model", "x"], repo, log, 1) == 0
+    assert headless.last_message(log, 0) == "the read of a file was refused"
+    assert sum(ln.startswith("=== ") for ln in log.read_text().splitlines()) == 1

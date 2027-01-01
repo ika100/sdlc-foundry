@@ -31,6 +31,16 @@ def new_bench(workflow, commit, model_ids, outcome="done", tokens=1_200_000, ver
             "benchmark": {"workflow": workflow, "plugins": {"commit": commit, "dirty": dirty}, "model_ids": model_ids}}
 
 
+GRADE = {"passed": 3, "total": 3, "failing": [], "commit": "a" * 40, "error": None}     # a `benchmark.grade` (spec 286)
+
+
+def graded_bench(*args, **kw):
+    """`new_bench` of a graded run: the gate counts `quick-task`, `build` and `ship` records with a `benchmark.grade` only."""
+    rec = new_bench(*args, **kw)
+    rec["benchmark"] = {**rec["benchmark"], "grade": GRADE}
+    return rec
+
+
 def inject(monkeypatch, recs):
     """`evalgate.main` reads its records through `evalgate.gate`: run the real gate on `recs` instead of the run store."""
     import evalgate

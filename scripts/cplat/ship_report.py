@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import onesession_state
 import ship
 import spec as specmod
 from core import PlatformError
@@ -35,8 +36,12 @@ def data(repo: Path, st: dict) -> dict:
     promotion = staging.get("row")
     if isinstance(promotion, str):
         promotion = promotion.removeprefix(PROMOTION_PREFIX)
+    one = ship.one_session(repo, st)
+    extra = ({"path": "one-session", "rounds": onesession_state.rounds(repo, st["spec"]), "cap": onesession_state.ROUND_CAP,
+              "fault_line": ship.fault_line(repo, st["spec"])} if one else {})
     return {
-        "plan_tasks": len(ship.plan_meta(repo, st).get("tasks") or []),
+        **extra,
+        "plan_tasks": 0 if one else len(ship.plan_meta(repo, st).get("tasks") or []),
         "criteria_total": criteria,
         "verification": verification,
         "pr": st.get("pr"),
@@ -61,7 +66,9 @@ def lines(d: dict) -> list[str]:
         pr = f"{d['pr']}, merged after {d['ci_rounds']} CI round(s)"
     else:
         pr = f"{d['pr']}, green, not merged (--no-merge)"
-    out = ["report:", f"  plan: {d['plan_tasks']} tasks", f"  build: {build}", f"  pr: {pr}",
+    plan = (f"  path: one-session, rounds {d['rounds']} of {d['cap']}, {d['fault_line']}" if d.get("path") == "one-session"
+            else f"  plan: {d['plan_tasks']} tasks")
+    out = ["report:", plan, f"  build: {build}", f"  pr: {pr}",
            f"  merge: {d['merge_sha'] or '-'}"]
     out += [f"  deploy: {ln}" for ln in d["deploy_lines"]] or ["  deploy: -"]
     out += [f"  smoke (dev): {d['smoke_dev'] or '-'}",

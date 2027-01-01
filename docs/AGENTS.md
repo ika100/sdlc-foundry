@@ -117,6 +117,8 @@ Both `/component:fix` and `/component:build` include:
 
 `/component:ship` goes further without asking: `cplat component ship pr` pushes only the spec's feature branch and opens the PR, `cplat component ship land` merges it after every reported check passed (never with a pending, failed or missing check), and `cplat component ship deploy` waits for the system repo's pin PR. None of it needs branch protection or auto-merge, which private repos on GitHub Free lack ([ADR-028](adr/028-unattended-delivery-without-branch-protection.md)); the system repo's `pin-dev` workflow merges pin PRs the same way.
 
+**The one-session path** ([ADR-181](adr/181-one-session-build-trades-locked-tests-for-fault-check-and-independent-review.md)) is an option: `/component:build <n> --one-session` or `/component:ship <n> --one-session`. The command session itself writes code, tests and docs and starts no subagent; `cplat component build one-session submit` then starts a detached driver that runs the checks, a fault check and a list of changed tests and checks, and starts the reviewer as its own `claude -p` process with only Read, Glob and Grep. It stops after 3 rounds, and a ship run on this path never merges: it stops at the open PR and a person merges it, because the unattended merge rests on tests written before the code. The path is marked in git (`Build-path: one-session`), so any worktree finds it again. Neither the dispatcher nor `cplat next` adds the option. How to try it: [Build in one session](unattended-delivery.md#build-in-one-session-try-it).
+
 ### Automatic issue linking and closing
 
 The PR phase explicitly scans for GitHub issue references — `#NNN` patterns — in:
@@ -147,6 +149,9 @@ Before the spec, a person can run `/component:explore <topic | #issue>` (`/syste
                        │                         │ (1 worktree per task)                │                              │              │
                        ▼                         ▼                                      ▼                              ▼              ▼
                 failing tests per AC     code until they pass                 lint, coverage, CVEs            verification.md   Dockerfile image
+
+/component:build <n> --one-session  (option, never the default; approved spec, no plan, no acceptance tests yet)
+                  ──►  one session writes code, tests and docs ──► one-session submit (detached: checks ──► fault check ──► changed-test list ──► independent reviewer, claude -p) ──► one-session wait ──► PR (max 3 rounds; a person merges)
 
 /component:verify ──►  cplat spec trace + reviewer (no code changes)
 

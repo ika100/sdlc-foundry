@@ -1,6 +1,7 @@
 # The dispatcher's policy for this repo (docs/dispatch.md): triaged issues and approved specs; specs are approved by a person.
 # Budget by the subscription's limits (spec 210): needs the usage sensor (`cplat dispatch sensor install`).
 slots: 4
+ship_slots: 2   # 3 after one week without a stop caused by parallel units (A6)
 budget:
   mode: plan
   plan:

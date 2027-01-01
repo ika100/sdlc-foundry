@@ -41,7 +41,7 @@ def pages(names=None):
 # ---------------------------------------------------------------- AC-265.11
 
 def test_public_is_the_six_outputs_and_the_two_documents_ac_265_11():  # AC-265.11
-    assert tuple(jo().DOCUMENTS) == (CLAIM, OUTCOME) and tuple(jo().PUBLIC) == tuple(jo().OUTPUTS) + tuple(jo().DOCUMENTS)
+    assert tuple(jo().DOCUMENTS) == (CLAIM, OUTCOME) and tuple(jo().PUBLIC) == tuple(jo().OUTPUTS) + tuple(jo().DOCUMENTS) + tuple(jo().STREAMS)
     assert len(jo().OUTPUTS) == 6
 
 

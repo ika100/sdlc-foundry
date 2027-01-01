@@ -5,7 +5,9 @@
   text(verdict) -> str                                    `ready`, `held: <reason> (<detail>)`, `held: skipped: <text>`, `held: <reason>` (a caller hold)
   hold_ship_busy(verdict, unit) / hold_stale(verdict, evidence) -> Verdict     applied while slots are assigned
   hold_filler(verdict) -> Verdict                         `filler only` (spec 210); a draft of a retro issue is `needs-approval`
-  ship_busy_unit(units) -> str | None                     the ship unit that is not ended, if any
+  hold_overlaps(verdict, detail) -> Verdict               `overlaps (<unit>: <paths>)`: plan files meet a ship holder's (spec 270)
+  ship_busy_unit(units) -> str | None                     the first ship unit that is not ended, if any
+  ship_units(units) -> [str]                              the ids of every ship unit that is not ended, in start order
 
 Pure functions over the snapshot (`dispatch_backlog.Snapshot`), the state (`dispatch_state.load`) and the unit files
 (`dispatch_state.all_units`): nothing is read from GitHub or written anywhere. Reasons are checked in the order of `REASONS`; the
@@ -26,7 +28,7 @@ import dispatch_state
 import spec as specmod
 from dispatch_backlog import Candidate, Snapshot
 
-REASONS = ("hold", "skipped", "needs-decision", "stuck", "claimed", "blocked", "duplicate", "needs-spec", "needs-approval", "ship-busy", "stale")
+REASONS = ("hold", "skipped", "needs-decision", "stuck", "claimed", "blocked", "duplicate", "needs-spec", "needs-approval", "ship-busy", "overlaps", "stale")
 ENDED = ("done", "escalated", "stuck")
 RETRO_TITLE = re.compile(r"^Weekly retro \d{4}-W\d{2}$")
 BLOCKED =re.compile(r"(?i)\b(?:blocked by|depends on)\s+#(\d+)")
@@ -74,6 +76,11 @@ def hold_ship_busy(v: Verdict, unit: str | None) -> Verdict:
     return _held(v, "ship-busy", unit)
 
 
+def hold_overlaps(v: Verdict, detail: str | None) -> Verdict:
+    """The plan files of the candidate overlap those of a ship holder: `<holder>: <up to 3 paths>`."""
+    return _held(v, "overlaps", detail)
+
+
 def hold_filler(v: Verdict) -> Verdict:
     """Mode plan, outside the filler window: a filler-only candidate waits for it."""
     return _held(v, "filler only", None)
@@ -104,6 +111,12 @@ def _units_of(units: list[dict], key: str) -> list[dict]:
 def ship_busy_unit(units: list[dict]) -> str | None:
     """The id of a ship unit that is not ended (one ship unit at a time: the `ship-busy` reason), else None."""
     return next((str(u.get("unit")) for u in units if u.get("kind") == "ship" and u.get("status") not in ENDED), None)
+
+
+def ship_units(units: list[dict]) -> list[str]:
+    """The ids of the ship units that are not ended, oldest start first."""
+    live = [u for u in units if u.get("kind") == "ship" and u.get("status") not in ENDED]
+    return [str(u.get("unit")) for u in sorted(live, key=lambda u: str(u.get("started_at") or ""))]
 
 
 def _time(s) -> dt.datetime | None:

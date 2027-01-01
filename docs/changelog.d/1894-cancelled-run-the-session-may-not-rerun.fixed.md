@@ -1,0 +1,2 @@
+**`cplat component ship land` no longer reports the jobs of a cancelled run as failed checks when the session may not rerun it (#1894).** A cancelled run that no other run of its workflow replaces (a CodeQL run, say) is rerun once. When the session's GitHub App is refused (HTTP 403), the land now stops at once with the exact command, `gh run rerun <id> -R <repo>`, and "run the command again after"; before, it counted the run as rerun and, after the grace period, reported its cancelled jobs as red.
+Caused by: #1905

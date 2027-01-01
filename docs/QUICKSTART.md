@@ -49,6 +49,10 @@ Start Claude Code in an empty folder and run:
 
 `starter` installs the four plugins you need to begin: <!-- generated: starter -->`shared`, `system`, `component` and `platform`<!-- /generated: starter -->. You can also install a plugin on its own; `component`, for example, brings `shared` with it. This needs Claude Code 2.1.311 or later (`claude update`).
 
+Install for the user (the default scope), not with `--scope project`. A project install counts only for the folder it was made in. The repositories the platform creates would report the plugins as not installed.
+
+> **GitHub Free:** private repositories work, and the automated merges wait for green CI. Without a paid GitHub plan, `main` cannot be protected against a direct push; see [Safety on the free plan](unattended-delivery.md#safety-on-the-free-plan).
+
 **Restart Claude Code** (a running session keeps the old commands), then check your machine:
 
 ```text

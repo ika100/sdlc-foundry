@@ -3,6 +3,7 @@
   Wait(group, reason, text)                 one reason; `as_dict()` is the `waits_for` object of `last_cycle.waiting`
   line(why_not, text) -> Wait               a start hold of the gate (paused, drain, budgets, pace keys)
   no_slot(gate, total, room) -> Wait        why a ready item has no free slot
+  host_busy(detail) -> Wait                 the host is over its load or memory limit
   ship_busy(item) -> Wait                   a ship unit runs, or an earlier ship candidate took the slot
   held(verdict) -> Wait | None              a judge hold that is queued (blocked, overlaps, ship-slots, filler only)
   fallback(kind) -> Wait                    a ready entry left without a decision (fix: premise, ship: no free slot)
@@ -21,7 +22,7 @@ from dataclasses import dataclass
 import dispatch_gate
 import dispatch_ready
 
-QUEUED = {"budget", "ship-busy", "ship-slots", "overlaps", "blocked", "filler only"}
+QUEUED = {"budget", "ship-busy", "ship-slots", "overlaps", "blocked", "filler only", "host busy"}
 
 _LINE = {
     dispatch_gate.PAUSED: ("paused", "paused"),
@@ -68,9 +69,16 @@ def ship_busy(item: str | None) -> Wait:
     return Wait("slots", "ship-busy", f"ship slot busy ({item})" if item else "ship slot busy")
 
 
+def host_busy(detail: str | None) -> Wait:
+    """The host is over its load or memory limit (spec 270): no start in this pass."""
+    return Wait("slots", "host-busy", f"host busy ({detail})" if detail else "host busy")
+
+
 def held(verdict) -> Wait | None:
     """The waits-for of a queued judge hold, None for a reason that is not queued (or not decided by the judge)."""
     detail = f" ({verdict.detail})" if verdict.detail else ""
+    if verdict.reason == "host busy":
+        return host_busy(verdict.detail)
     if verdict.reason == "blocked":
         return Wait("other-work", "blocked", f"blocked{detail}")
     if verdict.reason == "overlaps":

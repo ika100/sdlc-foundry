@@ -112,7 +112,7 @@ human_steps:
 
 # Plan — 291 Benchmark runs compare plain, light and full setups
 
-The design is in [design.md](design.md). It holds the contract (command, output lines, record, follow-ups, prompts, sessions, report) and the decisions; [ADR-183](../../adr/183-comparison-runs-stay-out-of-gates.md) covers the exclusion. Spec 286 must be built first (design, Decisions).
+The design is in [design.md](design.md). It holds the contract (command, output lines, record, follow-ups, prompts, sessions, report) and the decisions; [ADR-190](../../adr/190-comparison-runs-stay-out-of-gates.md) covers the exclusion. Spec 286 must be built first (design, Decisions).
 
 ## t1 — Exact price lookup for a model ID
 
@@ -130,7 +130,7 @@ The design is in [design.md](design.md). It holds the contract (command, output 
 
 **Files:** scripts/cplat/runs_report.py, tests/cplat/test_runs_report_291_unit.py
 **Covers:** AC-291.10
-**Goal:** no gate, baseline, report or retro counts a comparison or trial record, or a run started inside one (ADR-183).
+**Goal:** no gate, baseline, report or retro counts a comparison or trial record, or a run started inside one (ADR-190).
 
 **Implementation notes:**
 - `parse(texts, comparisons: bool = False)`. With the default it removes: records of kind `comparison`; follow-ups whose `followup` starts with `comparison-`; and every record whose `parent` chain (transitively, within the parsed set) reaches a comparison record's `run_id` or a `comparison-run` follow-up's `run_id`. Malformed counts stay as they are.
@@ -311,7 +311,7 @@ The design is in [design.md](design.md). It holds the contract (command, output 
 
 **Implementation notes:**
 - `benchmark/README.md`: a `compare` section covering the three setups, candidates and replacement, the private samples and their neutral names, trial, confirm, comparison, resume, spending limit, report, and what a run's `invalid` means.
-- `docs/run-records.md`: kind `comparison` and the exclusion (ADR-183).
+- `docs/run-records.md`: kind `comparison` and the exclusion (ADR-190).
 - `docs/FOUNDRY-VS-PLAIN.md`: a pointer under "Plan" saying the measured comparison is `cplat platform runs compare`. Results are not published (non-goal).
 - Changelog fragment in the house style, ending with `(#291).`
 

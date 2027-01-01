@@ -283,6 +283,8 @@ def collect(rec: dict, repo: Path) -> dict:
             handbacks.append(f"land re-plan: {item.get('pr')} conflicts with main in "
                              f"{', '.join(str(p) for p in _list(item.get('paths')))}; "
                              f"reopened {', '.join(str(t) for t in _list(item.get('tasks')))}")
+            for path, task in _dict(item.get("assigned")).items():     # spec 295
+                handbacks.append(f"land re-plan: {path} joined {task} (no task listed it)")
     if spec_dir is not None:
         try:
             for item in testreview.unresolved(repo, spec_dir.name):
@@ -291,7 +293,10 @@ def collect(rec: dict, repo: Path) -> dict:
             pass
 
     gates = _dict(rec.get("gates"))
+    rounds = _dict(rec.get("one_session")).get("rounds")
+    path = f"one-session, rounds {rounds if isinstance(rounds, int) else 0} of 3" if rec.get("build_path") == "one-session" else None
     return {
+        "build_path": path,
         "run_id": rec.get("run_id"), "kind": rec.get("kind"),
         "wall": _dur(sum(secs)) if secs else NOT_RECORDED, "runs": len(recs),
         "execution": (f"{'sequentially' if execution['mode'] == 'sequential' else 'in parallel batches'}"
@@ -321,6 +326,7 @@ def _items(values: list[str], empty: str) -> list[str]:
 def render(f: dict) -> str:
     over = f" over {f['runs']} runs" if f["runs"] > 1 else ""
     ran = [f"run {f['run_id']} ({f['kind']}), wall time {f['wall']}{over}",
+           *([f"Build path: {f['build_path']}"] if f.get("build_path") else []),
            f"tasks: {f['execution']}",
            f"re-plans: {f['replans']} · CI rounds: {f['ci_rounds']} · reruns: {f['reruns']}",
            f"gates: {f['gates']}", f['budget'],

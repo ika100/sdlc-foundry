@@ -2,7 +2,8 @@
 import subprocess
 
 import evalgate
-from support281 import HAIKU_ID, NEW, OLD, OPUS_ID, base_bench, ids, new_bench, real_run
+from support281 import HAIKU_ID, NEW, OLD, OPUS_ID, base_bench, ids, real_run
+from support281 import graded_bench as new_bench
 from test_151_eval_gate import change, repo  # noqa: F401  (fixture, helper)
 
 
@@ -35,12 +36,12 @@ def test_need_passes_when_the_candidate_ran_on_the_new_id():
 def test_need_fails_when_the_candidate_ran_on_the_old_id():
     fails, passed = _verdict([new_bench("build", "abcd", ids(OLD))], "T", {"haiku": HAIKU_ID, "sonnet": NEW})
     (line,) = fails
-    assert "did not run on haiku" in line and HAIKU_ID in line and "new-build-abcd" in line and passed == {}
+    assert line.startswith("build: 0 of 1 graded runs with these prompts") and passed == {}     # the run on the old IDs does not count
 
 
 def test_need_without_a_candidate_names_the_command():
     (line,) = _verdict([], "T", {"sonnet": NEW})[0]
-    assert line.startswith("build: no benchmark ran with these prompts")
+    assert line.startswith("build: 0 of 1 graded runs with these prompts")
 
 
 def test_need_keeps_the_ref_median_when_no_prompt_changed():

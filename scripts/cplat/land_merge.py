@@ -8,6 +8,9 @@
   land_merge.merge_base_into()  the merge part of that, reusable: the base merged into the checked-out branch, nothing pushed
                                 (`take_theirs=` paths take the base's version first, spec 266)
   land_merge.unsettled_paths()  the paths a trial merge of the base leaves that no resolution settles (always aborted)
+  land_merge.for_spec()         the land's mode for one spec: `Mode.own_spec` names the folder whose spec.md and plan.md the
+                                merge settles through `land_specfiles` (spec 266, AC-266.8); `SpecDiffers` is the stop of a
+                                spec.md or plan.md that both sides changed (a person's decision, never a re-plan)
 
 Three modes (`Mode`): CATCH_UP follows the base, RELEASE never touches the branch, REMOTE (spec 254) follows the base on
 GitHub only and never touches the checkout: no regeneration, no local cleanup (a conflict stops it as `Unresolvable`).
@@ -23,14 +26,16 @@ import json
 import re
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import adr
 import core
 import dispatch_state
 import e2e_gate
+import events
 import land_resolve
+import land_specfiles
 import merge_lock
 import rulescheck
 import runs
@@ -61,6 +66,25 @@ class Unresolvable(merge_lock.Conflict):
         self.paths = tuple(paths)
 
 
+class SpecDiffers(Unresolvable):
+    """AC-266.8: the spec's own spec.md or plan.md differs on both sides where only a person can say which text holds. It names
+    no path (`paths == ()`): the land stops for a decision and never goes back to the build."""
+
+    def __init__(self, spec_id: str, differs: land_specfiles.Differs):
+        self.spec, self.criteria, self.what = spec_id, tuple(differs.criteria), tuple(differs.what)
+        ids = ", ".join(self.criteria)
+        if "acceptance criteria hash" in self.what:
+            msg = (f"{spec_id}: main changed the acceptance criteria ({ids or 'see spec.md'}) after this branch's plan was written; "
+                   "which criteria hold is a person's decision")
+        elif self.what and self.what[0] == "plan.md":
+            msg = (f"{spec_id}: main and this branch both changed plan.md beyond its done marks; "
+                   "which plan holds is a person's decision")
+        else:
+            msg = (f"{spec_id}: main and this branch both changed the approved text of spec.md ({ids or ', '.join(self.what)}); "
+                   "which text holds is a person's decision")
+        super().__init__(msg, hint="correct the spec on the branch or on main, then run the land again")
+
+
 class MergeFailed(PlatformError):
     """GitHub refused the merge for a reason that is neither a conflict nor a moved head."""
 
@@ -71,11 +95,29 @@ class Mode:
     name: str
     catch_up: bool
     local: bool = True          # False: never touches the checkout (no regeneration, no local cleanup)
+    own_spec: str = ""          # spec 266: the repo-relative spec folder whose spec.md/plan.md the land settles; "" = none
+    ship: bool = False          # spec 295: a ship's land: a refused catch-up is judged by the trial merge, never "a human decision"
 
 
 CATCH_UP = Mode("catch-up", True)
 RELEASE = Mode("release", False)
 REMOTE = Mode("remote", True, False)
+
+
+def for_spec(repo: Path, spec_ref: str | None) -> Mode:
+    """CATCH_UP of a ship's land (`ship=True`) that settles the own spec.md/plan.md of `spec_ref`; without such a spec only
+    `ship=True`."""
+    ship_mode = replace(CATCH_UP, ship=True)
+    if not spec_ref:
+        return ship_mode
+    try:
+        rel = spec.find(repo, str(spec_ref)).dir
+        rel = rel.relative_to(repo) if rel.is_absolute() else rel
+    except (PlatformError, ValueError):
+        return ship_mode
+    return replace(ship_mode, own_spec=rel.as_posix())
+
+
 MAX_REFUSALS = 3
 REFUSED = re.compile(r"required status check|is expected|head branch was modified|base branch was modified|match-head-commit", re.I)
 
@@ -224,7 +266,7 @@ def wait_green(repo: Path, url: str, watch: ship.CheckWatch, timeout: float, int
                 raise _base_moved(repo, url) from e
             if not mode.local:
                 raise _not_local(repo, url) from e
-            lines += regenerate(repo, url, watch, rounds, run)
+            lines += regenerate(repo, url, watch, rounds, run, mode)
             continue
         if status == "red" or not watch.head or watch.head_sha() in (None, watch.head):
             return status, cs, failed, lines
@@ -272,15 +314,18 @@ def merge(repo: Path, url: str, head: str | None, run, polls: int = LANDED_POLLS
     cmd = ["gh", "pr", "merge", url, "--squash"] + (["--match-head-commit", head] if head else [])
     res = run(cmd, cwd=repo, check=False)
     if res.returncode == 0:
+        events.merged(repo, url)
         return "merged", (_view(repo, url, "mergeCommit").get("mergeCommit") or {}).get("oid") or ""
     detail = _last_line(res)
     unknown = False
     for attempt in range(max(polls, 1)):
         view = _view(repo, url, "state,mergeable,headRefOid,mergeCommit,number,baseRefName,createdAt")
         if view.get("state") == "MERGED":
+            events.merged(repo, url)
             return "merged", (view.get("mergeCommit") or {}).get("oid") or ""
         sha = landed(repo, url, view)
         if sha:
+            events.merged(repo, url)
             return "merged", sha
         unknown = sha is None or not view
         new = view.get("headRefOid")
@@ -383,7 +428,9 @@ def _local(repo: Path, head: str, base: str, run, warnings: list[str]) -> None:
 
 # ---------------- regeneration of a conflict in a generated file ----------------
 
-def _human(url: str, base: str, why: str) -> Unresolvable:
+def _human(url: str, base: str, why: str, ship_mode: bool = False) -> Unresolvable:
+    if ship_mode:      # spec 295: a ship's land never calls a refused catch-up "a human decision"
+        return Unresolvable(f"{url} could not be brought up to {base}: {why}", hint="fix that, then run the land again")
     return Unresolvable(f"{url} conflicts with {base}: rebase is a human decision ({why})",
                         hint="resolve the conflict on the branch, then run the land again")
 
@@ -436,23 +483,50 @@ def _contains(repo: Path, run, ref: str) -> bool:
 
 
 def merge_base_into(repo: Path, base_ref: str, run, *, label: str, keep_ours: tuple[str, ...] = (),
-                    take_theirs: tuple[str, ...] = ()) -> list[str]:
+                    take_theirs: tuple[str, ...] = (), own_spec: str = "") -> list[str]:
     """Merge `base_ref` into the checked-out branch (`--no-ff`, signed-off commit): generated files are regenerated, the files
     `land_resolve` handles are resolved, every path under a `keep_ours` prefix keeps the branch's side, every `take_theirs`
-    path takes `base_ref`'s version (or is removed when `base_ref` has none). Any other conflict
+    path takes `base_ref`'s version (or is removed when `base_ref` has none), the spec.md and plan.md of `own_spec` are
+    settled by `land_specfiles` (`SpecDiffers` when only a person can). Any other conflict
     aborts the merge as `Unresolvable`; a `base_ref` the branch already contains is no merge. Returns the lines saying what
     was done."""
     if _contains(repo, run, base_ref):
         return [f"{label} already contains {base_ref}"]
-    return _merge_base(repo, base_ref, run, label=label, into=label, keep_ours=keep_ours, take_theirs=take_theirs)
+    return _merge_base(repo, base_ref, run, label=label, into=label, keep_ours=keep_ours, take_theirs=take_theirs,
+                       own_spec=own_spec)
 
 
 def _unmerged(repo: Path, run) -> list[str]:
     return [p for p in _git(repo, run, "diff", "--name-only", "--diff-filter=U").stdout.splitlines() if p]
 
 
-def unsettled_paths(repo: Path, base_ref: str, run) -> list[str]:
-    """The paths a trial merge of `base_ref` leaves unmerged that are not generated and that `land_resolve` does not handle.
+def _show(repo: Path, run, ref: str) -> str:
+    res = _git(repo, run, "show", ref)
+    return res.stdout if res.returncode == 0 else ""
+
+
+def _settle_own(repo: Path, run, own_spec: str, unmerged: list[str]) -> list[str]:
+    """AC-266.8: settle the unmerged spec.md and plan.md of `own_spec` from the three stages (`land_specfiles`), stage the
+    result and check the plan's hash against the settled criteria. The paths settled; `SpecDiffers` when only a person can."""
+    owned = [p for p in unmerged if land_specfiles.owns(own_spec, p)]
+    if not owned:
+        return []
+    try:
+        for p in owned:
+            stages = [_show(repo, run, f":{n}:{p}") for n in (1, 2, 3)]
+            merge = land_specfiles.merge_spec if p.endswith("/spec.md") else land_specfiles.merge_plan
+            (repo / p).write_text(merge(*stages))
+            _git(repo, run, "add", "--", p, check=True)
+        land_specfiles.check_hash(_show(repo, run, f"HEAD:{own_spec}/spec.md"),
+                                  (repo / own_spec / "spec.md").read_text(), (repo / own_spec / "plan.md").read_text())
+    except land_specfiles.Differs as e:
+        raise SpecDiffers(Path(own_spec).name, e) from e
+    return owned
+
+
+def unsettled_paths(repo: Path, base_ref: str, run, own_spec: str = "") -> list[str]:
+    """The paths a trial merge of `base_ref` leaves unmerged that are not generated and that `land_resolve` does not handle;
+    the spec.md and plan.md of `own_spec` are settled (a `SpecDiffers` raised) and left out.
     The merge is always aborted: HEAD, the index and the tree are as before. [] when the branch contains `base_ref` or the
     merge is clean."""
     if _git(repo, run, "status", "--porcelain", "--untracked-files=no").stdout.strip():
@@ -462,15 +536,16 @@ def unsettled_paths(repo: Path, base_ref: str, run) -> list[str]:
         return []
     try:
         _git(repo, run, "merge", "--no-ff", "--no-commit", base_ref)
-        return [p for p in _unmerged(repo, run) if p not in GENERATED and not land_resolve.handles(p)]
+        owned = _settle_own(repo, run, own_spec, _unmerged(repo, run))
+        return [p for p in _unmerged(repo, run) if p not in GENERATED and not land_resolve.handles(p) and p not in owned]
     finally:
         _git(repo, run, "merge", "--abort")
 
 
 def _merge_base(repo: Path, base_ref: str, run, *, label: str, into: str, keep_ours: tuple[str, ...],
-                take_theirs: tuple[str, ...] = ()) -> list[str]:
+                take_theirs: tuple[str, ...] = (), own_spec: str = "", ship_mode: bool = False) -> list[str]:
     """The merge of `merge_base_into` (`label` names the branch in a stop, `into` in the first line); `regenerate` calls it
-    with the pull request's URL as label."""
+    with the pull request's URL as label; `ship_mode` words a failed merge as in a ship's land (spec 295)."""
     base = base_ref.removeprefix("origin/")
     pre = _git(repo, run, "rev-parse", "HEAD", check=True).stdout.strip()
     paths: list[str] = []
@@ -481,9 +556,9 @@ def _merge_base(repo: Path, base_ref: str, run, *, label: str, into: str, keep_o
         merging = _git(repo, run, "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0
         unmerged = [p for p in _git(repo, run, "diff", "--name-only", "--diff-filter=U").stdout.splitlines() if p]
         if res.returncode not in (0, 1) or (res.returncode == 1 and not unmerged):
-            raise _human(label, base, f"git merge failed: {_last_line(res)}")
+            raise _human(label, base, f"git merge failed: {_last_line(res)}", ship_mode)
         if not merging:
-            raise _human(label, base, f"{into} already contains {base}")
+            raise _human(label, base, f"{into} already contains {base}", ship_mode)
         for p in take_theirs:
             if _git(repo, run, "cat-file", "-e", f"{base_ref}:{p}").returncode == 0:
                 _git(repo, run, "checkout", base_ref, "--", p, check=True)     # also stages it
@@ -496,6 +571,8 @@ def _merge_base(repo: Path, base_ref: str, run, *, label: str, into: str, keep_o
             _git(repo, run, "add", "--", prefix)
         if keep_ours:
             unmerged = [p for p in _git(repo, run, "diff", "--name-only", "--diff-filter=U").stdout.splitlines() if p]
+        settled = _settle_own(repo, run, own_spec, unmerged)
+        unmerged = [p for p in unmerged if p not in settled]
         others = [p for p in unmerged if p not in GENERATED and not land_resolve.handles(p)]
         if others:
             raise Unresolvable(f"{label} conflicts with {base} in {', '.join(others)}: rebase is a human decision",
@@ -535,45 +612,55 @@ def _merge_base(repo: Path, base_ref: str, run, *, label: str, into: str, keep_o
         _abort(repo, run)
         raise
     took = [f"took {', '.join(take_theirs)} from {base}"] if take_theirs else []
+    done = [f"settled {', '.join(settled)} (spec 266)"] if settled else []
     if paths:
-        return took + [f"regenerated {', '.join(paths)} after merging {base} into {into}"] + extra
-    return took + [f"merged {base} into {into} without a conflict"]
+        return took + [f"regenerated {', '.join(paths)} after merging {base} into {into}"] + extra + done
+    return took + [f"merged {base} into {into} without a conflict"] + done
 
 
-def regenerate(repo: Path, url: str, watch: ship.CheckWatch, rounds: Rounds, run) -> list[str]:
+def regenerate(repo: Path, url: str, watch: ship.CheckWatch, rounds: Rounds, run, mode: Mode = CATCH_UP) -> list[str]:
     """Merge the base into the PR branch, regenerate the generated files that conflict, commit (signed off), push (never
     forced) and wait for GitHub to show the new head. One line says what was done; `Unresolvable` stops the rest;
-    `AlreadyMerged` when the pull request is merged already (#1488)."""
+    `AlreadyMerged` when the pull request is merged already (#1488). In a ship's land (`mode.ship`, spec 295) local commits
+    are carried by the push, a branch that contains the base is pushed, and no stop says "rebase is a human decision"."""
     ensure_open(repo, url)
     view = _view(repo, url, "headRefName,baseRefName")
     head, base = view.get("headRefName") or "", view.get("baseRefName") or "main"
+    sm = mode.ship
+
+    def human(why: str) -> Unresolvable:
+        return _human(url, base, why, sm)
     rounds.used += 1
     if rounds.used > MAX_REGEN_ROUNDS:
+        if sm:
+            raise human(f"it still conflicts after {MAX_REGEN_ROUNDS} regeneration rounds")
         raise Unresolvable(f"{url} still conflicts with {base} after {MAX_REGEN_ROUNDS} regeneration rounds: rebase is a human decision",
                            hint="resolve the conflict on the branch, then run the land again")
     if not head:
-        raise _human(url, base, "the pull request's branch could not be read")
+        raise human("the pull request's branch could not be read")
     if dispatch_state.slug_of(repo) != merge_lock.slug_of(repo, url):
-        raise _human(url, base, "this checkout is not the repository of the pull request")
+        raise human("this checkout is not the repository of the pull request")
     current = _git(repo, run, "branch", "--show-current").stdout.strip()
     if current != head:
-        raise _human(url, base, f"this checkout is on {current or 'no branch'}, not on {head}")
+        raise human(f"this checkout is on {current or 'no branch'}, not on {head}")
     if _git(repo, run, "status", "--porcelain", "--untracked-files=no").stdout.strip():
-        raise _human(url, base, "this checkout has uncommitted changes to tracked files")
+        raise human("this checkout has uncommitted changes to tracked files")
     res = _git(repo, run, "fetch", "-q", "origin", base, head)
     if res.returncode != 0:
         raise PlatformError(f"fetching {base} and {head} failed: {_last_line(res)}", hint="run the land again")
     counts = _git(repo, run, "rev-list", "--left-right", "--count", f"HEAD...origin/{head}").stdout.split()
     ahead, behind = (int(counts[0]), int(counts[1])) if len(counts) == 2 and all(c.isdigit() for c in counts) else (0, 0)
-    if ahead:
-        raise _human(url, base, f"{ahead} local commit(s) of {head} are not pushed")
+    if ahead and not sm:
+        raise human(f"{ahead} local commit(s) of {head} are not pushed")
     if behind and _git(repo, run, "merge", "-q", "--ff-only", f"origin/{head}").returncode != 0:
-        raise _human(url, base, f"the local {head} cannot follow origin/{head}")
+        raise human(f"the local {head} cannot follow origin/{head}")
     pre = _git(repo, run, "rev-parse", "HEAD", check=True).stdout.strip()
 
-    if _contains(repo, run, f"origin/{base}"):
-        raise _human(url, base, f"{head} already contains {base}")
-    merged = _merge_base(repo, f"origin/{base}", run, label=url, into=head, keep_ours=())
+    contains = _contains(repo, run, f"origin/{base}")
+    if contains and not (sm and ahead):
+        raise human(f"{head} already contains {base}")
+    merged = [] if contains else _merge_base(repo, f"origin/{base}", run, label=url, into=head, keep_ours=(), own_spec=mode.own_spec,
+                                        ship_mode=sm)
     new = _git(repo, run, "rev-parse", "HEAD", check=True).stdout.strip()
     watch.expect_from_current()
     res = _git(repo, run, "push", "-q", "origin", head)
@@ -584,6 +671,8 @@ def regenerate(repo: Path, url: str, watch: ship.CheckWatch, rounds: Rounds, run
     if not await_head(watch, new):
         raise PlatformError(f"GitHub does not show the pushed head {new[:7]} of {url} yet", hint="run the land again")
     n = f"round {rounds.used}/{MAX_REGEN_ROUNDS}"
+    if contains:
+        return [f"pushed {ahead} local commit(s) of {head} that already contain {base} ({n})"]
     return [f"{merged[0]} ({n})", *merged[1:]]
 
 
@@ -663,7 +752,7 @@ def settle(repo: Path, url: str, watch: ship.CheckWatch, timeout: float, interva
                     raise _base_moved(repo, url) from None
                 if not mode.local:
                     raise _not_local(repo, url) from None
-                lines += regenerate(repo, url, watch, rounds, run)
+                lines += regenerate(repo, url, watch, rounds, run, mode)
                 updated = True
                 status, cs, failed, more = wait_green(repo, url, watch, timeout, interval, rounds, run, mode=mode)
                 lines += more
@@ -702,7 +791,7 @@ def settle(repo: Path, url: str, watch: ship.CheckWatch, timeout: float, interva
                     raise _base_moved(repo, url)
                 if not mode.local:
                     raise _not_local(repo, url)
-                lines += regenerate(repo, url, watch, rounds, run)
+                lines += regenerate(repo, url, watch, rounds, run, mode)
                 updated = True
             status, cs, failed, more = wait_green(repo, url, watch, timeout, interval, rounds, run, mode=mode)
             lines += more
