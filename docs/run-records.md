@@ -44,6 +44,18 @@ A build record also says how each agent did, per agent, [shape](GLOSSARY.md#shap
 - **Releases:** `--by-version` splits every row by platform version, so you can compare before and after a release.
 - **Incomplete:** a recording call that failed never stops the build. It marks the run `incomplete` (counted in the row).
 
+### Transcript reviews
+
+A failed run gets one read-only transcript review that names its cause ([ADR-189](adr/189-failed-runs-get-a-transcript-review.md)).
+
+- **Which runs:** benchmark runs that failed or were graded wrong, journeys that are not done or broke the guard (over 90 wall-clock minutes, over USD 14, or more than 0 platform defects), and escalated runs in headless mode. A headless run whose driven ship run is reviewed is not reviewed twice.
+- **When:** `cplat headless`, `cplat platform runs benchmark` and `cplat platform runs journey end` review their own run tree right after the run record is written, and print one last line: `review: <run_id> <class>[; <run_id> unreviewable (<reason>)][; <run_id> pending (<why>)]`. The line holds no finding and does not change the exit code. Any other selected run stays pending.
+- **By hand:** `cplat platform runs review <run_id> [--again] [--model M]` reviews one run (`--again` replaces a stored review), and `cplat platform runs review --pending` reviews every pending run, oldest first. `--model` defaults to `haiku`.
+- **What the reviewer is:** a headless Claude session with `Read`, `Grep` and `Glob` only, working on a temporary copy of the run's transcripts. It answers with one of eight causes (`platform-defect`, `agent-behaviour`, `wrong-result`, `spec-gap`, `environment`, `external`, `slow`, `unknown`), the session and step it found the cause in, and a finding. An answer without a valid cause or evidence pointer is refused and nothing is stored.
+- **Weekly limit:** at most 20 reviewer sessions per machine and ISO week (UTC). Over it, a run stays `pending (weekly limit)` until the next week or a later `--pending`.
+- **Off switch:** `CPLAT_REVIEW=off` turns the automatic review off. Selected runs are still queued.
+- **Where it is stored:** as a `review` follow-up next to the run record in the run store (the same buffering and private-store check as other follow-ups). The finding is redacted and cut to 300 characters.
+
 ### Weekly retro
 
 Every Monday the platform looks back at the last complete week and proposes what to build next ([ADR-039](adr/039-weekly-retro-evidence-checked-proposals.md)).
@@ -57,6 +69,7 @@ Every Monday the platform looks back at the last complete week and proposes what
   - reruns by check;
   - platform issues counted again in the week;
   - the per-agent metrics.
+- **Failure causes:** the report counts the reviewed runs of the week per cause next to the week before, with the unreviewable and not reviewed runs (and those held back by the weekly limit). The public issue shows counts and run ids only; findings and evidence pointers stay in the private report, and `retro post` refuses a body that holds one. A cause with at least 3 runs (not `unknown`) can back a spec proposal.
 - **Proposals are checked:** each cites evidence refs of the report with their exact values. A proposal without a matching ref, with a bad format, or over the limit (5 specs, 3 prompt changes) is refused and counted. A finding an open spec or issue already covers is shown as `amends spec NNN` or `see #N`.
 - **Public and private:** the issue `Weekly retro <week>` in the platform repo has counts and placeholders only. A leak check stops the post if a repo, spec or store name remains. The full report goes to `retros/<week>.md` and `.json` in the run store. An earlier week's open retro issue is commented on and closed.
 - **Setup:** `cplat platform runs init <owner/name>` adds `.github/workflows/cplat-retro.yml` and the daily token check `.github/workflows/cplat-tokens.yml` (warns before `RETRO_GH_TOKEN` expires) to the store; it needs `gh auth refresh -h github.com -s workflow` once. Give the store repo a self-hosted runner (variable `CI_RUNNER`) and the secrets `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) and `RETRO_GH_TOKEN` (fine-grained: Issues read/write on the platform repo, Contents read/write on the store). `cplat platform doctor` warns about what is missing.

@@ -52,6 +52,7 @@ tasks:
     covers: [AC-287.2, AC-287.5, AC-287.6]
     parallel_safe: true
     depends_on: [t4, t6]
+    done: true
 ---
 
 # Plan: 287 Failed benchmark and journey runs get a transcript review
