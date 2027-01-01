@@ -333,7 +333,7 @@ def main(argv: list[str]) -> int:
     if ns.cmd == "state":
         return state(repo, ns.spec, ns.json)
     if ns.cmd == "replan-land":
-        code, lines = land_replan.start(repo, ns.spec)
+        code, lines = land_replan.begin(repo, ns.spec)
         print("\n".join(lines))
         return code
     if ns.cmd == "replan-commit":

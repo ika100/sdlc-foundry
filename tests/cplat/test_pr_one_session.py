@@ -67,12 +67,13 @@ def test_body_gets_path_line_and_changes_table_once(tmp_path, monkeypatch):
 def bench(build_path=None):
     extra = {"build_path": build_path} if build_path else {}
     return {"kind": "benchmark", "outcome": "done", "platform_version": "1.0.1", "run_id": "r",
-            "benchmark": {"workflow": "build", "plugins": {"commit": "a" * 40, "dirty": False}, **extra}}
+            "benchmark": {"workflow": "build", "plugins": {"commit": "a" * 40, "dirty": False},
+                          "grade": {"passed": 3, "total": 3, "failing": [], "commit": "a" * 40, "error": None}, **extra}}
 
 
 def test_gate_skips_one_session_records():
     def fails(rec):
         return evalgate.verdict_runs([rec], head_tree="T", tree_of=lambda c: "T", baseline_version="1.0.0",
                                      workflows=("build",))[0]
-    assert fails(bench()) == [] or not any("no benchmark ran" in f for f in fails(bench()))
-    assert any("no benchmark ran" in f for f in fails(bench("one-session")))
+    assert fails(bench()) == [] or not any("0 of 1 graded runs" in f for f in fails(bench()))
+    assert any("0 of 1 graded runs" in f for f in fails(bench("one-session")))

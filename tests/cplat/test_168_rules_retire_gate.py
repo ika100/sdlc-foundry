@@ -64,7 +64,8 @@ def retire(repo, *ids, drop=(), extra=()):
 def bench(workflow, commit_sha, outcome="done", tokens=1_000_000):
     return {"kind": "benchmark", "outcome": outcome, "platform_version": "1.0.1", "run_id": f"r-{workflow}-{commit_sha[:4]}",
             "ended_at": "2026-11-07T10:00:00Z", "usage": {"totals": {"input": tokens}},
-            "benchmark": {"workflow": workflow, "plugins": {"commit": commit_sha, "dirty": False}}}
+            "benchmark": {"workflow": workflow, "plugins": {"commit": commit_sha, "dirty": False},
+                          "grade": {"passed": 3, "total": 3, "failing": [], "commit": "a" * 40, "error": None}}}
 
 
 def records(monkeypatch, recs):
@@ -90,7 +91,7 @@ def test_a_retirement_without_a_benchmark_fails_with_the_gate_failures_and_comma
     retire(repo, "R2")
     records(monkeypatch, [])
     assert problems(repo) == [
-        f"rules-retired: 1 register entry retired or removed ({KEY}R2); {w}: no benchmark ran with these prompts; run `{RUN_IT.format(w)}`"
+        f"rules-retired: 1 register entry retired or removed ({KEY}R2); {w}: 0 of 1 graded runs with these prompts; run {RUN_IT.format(w)}"
         for w in ("quick-task", "build")]
 
 

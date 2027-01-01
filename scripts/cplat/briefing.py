@@ -17,11 +17,12 @@ from core import PlatformError
 PLUGIN_ROOT = core.PLATFORM_ROOT / "plugins" / "component"
 BUILD_FILE = "commands/build.md"
 UNIT_FILE = "references/unit-mode.md"
-KNOWN_UNITS = ("plan", "red-tests", "batch:<id>,<id>…", "task:<id>[,<id>…]", "verification", "land")
+KNOWN_UNITS = ("plan", "red-tests", "replan", "batch:<id>,<id>…", "task:<id>[,<id>…]", "verification", "land")
 GENERAL = ("cplat", "Rules")
 MAPPING = {
     "plan": (),
     "red-tests": ("Phase 0", "Phase 1"),
+    "replan": ("Phase 0", "2.4a"),
     "batch": ("Phase 0", "Phase 2", "2.1", "2.2", "2.3", "2.4", "2.4a"),
     "task": ("Phase 0", "Phase 2", "2.1", "2.3", "2.4", "2.4a"),
     "verification": ("Phase 0", "2.5", "2.6", "Phase 3", "Phase 4", "Phase 5", "Phase 6"),
@@ -38,7 +39,7 @@ _GENERAL_OPENER = "A rule marked **Hard rule:**"
 _UNIT_RULES = "Rules for every unit"
 _FALLBACK = "Full build instructions, for a step this briefing lacks:"
 _BUILD_REL = "plugins/component/commands/build.md"
-_PROBLEM_UNITS = (("plan", "ship"), ("plan", "build"), ("red-tests", "build"), ("batch:a,b", "build"), ("batch:a,b", "ship"),
+_PROBLEM_UNITS = (("plan", "ship"), ("plan", "build"), ("red-tests", "build"), ("replan", "ship"), ("batch:a,b", "build"), ("batch:a,b", "ship"),
                   ("task:a", "build"), ("task:a", "ship"), ("task:a,b", "ship"), ("verification", "build"), ("verification", "ship"),
                   ("land", "build"), ("land", "ship"))
 
@@ -72,7 +73,7 @@ class Problem:
 
 
 def kind(unit: str, command: str) -> str:
-    if unit in ("plan", "red-tests", "verification"):
+    if unit in ("plan", "red-tests", "replan", "verification"):
         return unit
     if unit == "land":
         return "land:build" if command == "build" else "land:ship"

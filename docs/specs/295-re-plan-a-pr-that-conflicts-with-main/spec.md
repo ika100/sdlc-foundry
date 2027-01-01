@@ -1,7 +1,7 @@
 ---
 spec_id: 295-re-plan-a-pr-that-conflicts-with-main
 title: Re-plan a PR that conflicts with main automatically
-status: approved
+status: done
 priority: P1
 shape: platform
 tracks: [1811]
@@ -61,6 +61,8 @@ What stays.
 - **A3** A diverged feature branch is joined by merging the remote branch into the local one, never by a rebase or reset (other option: reset to the remote branch, losing local commits; affects AC-295.3).
 - **A4** Uncommitted changes at the re-plan's start are kept on a local backup ref, never pushed and never discarded (other option: stop for a person as today; affects AC-295.4).
 - **A5** The supersession of the stop by the dispatcher's land is recorded the same way spec 266 recorded AC-171.6 and AC-184.7: in plain words and with a Changelog line in spec 266, without a `(replaces …)` marker. The reason is that AC-266.7 keeps its other clauses (other option: withdraw AC-266.7 and restate it; affects AC-295.1, AC-295.7).
+- Decided by the user (2026-12-31, stop of spec-295.1): devbox run ci red only inside ci: 6 test_178_seam errors (headless ship fixture >120s) though the same tests pass alone; blocks Phase 3 of spec 295 verification Answer: "Diagnosed as the machine's load, not the branch: all 6 errors are the 120 s limit of a nested headless run while other full suites ran (load up to 195); the same file passes alone in 59 s. Change nothing and do not raise the limit. Run 'cplat quiet ci' again now that the host is quiet. If the same 6 fail again below load 12, stop and say so with the load."
+- Decided by the user (2027-01-01, stop of spec-295.2): The 6 test_178_seam errors (headless ship fixture, 120 s limit) fail again at load ~5, so load is not the cause; investigate the fixture, or raise the limit? Answer: "Cause found and removed: the 6 test_178_seam errors are #1918, fixed on main by #1920. By the user's word main is merged into this branch (eb0ec7c4), with both changelog lines of spec 266 kept. Run the verification again and go on to the PR and the land."
 
 ## Notes for the architect
 
@@ -80,3 +82,7 @@ None.
 - 2026-12-31 created
 - 2026-12-31 priority P1 proposed: P1: normal bug or feature
 - 2026-12-31 approved
+- 2026-12-31 building
+- 2026-12-31 answer to the stop of spec-295.1 approved by the user: "Diagnosed as the machine's load, not the branch: all 6 errors are the 120 s limit of a nested headless run while other full suites ran (load up to 195); the same file passes alone in 59 s. Change nothing and do not raise the limit. Run 'cplat quiet ci' again now that the host is quiet. If the same 6 fail again below load 12, stop and say so with the load."
+- 2027-01-01 answer to the stop of spec-295.2 approved by the user: "Cause found and removed: the 6 test_178_seam errors are #1918, fixed on main by #1920. By the user's word main is merged into this branch (eb0ec7c4), with both changelog lines of spec 266 kept. Run the verification again and go on to the PR and the land."
+- 2027-01-01 done
