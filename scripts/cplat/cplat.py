@@ -61,7 +61,6 @@ Plumbing keeps its name:
   cplat taint status | clear <session-id>|--all   sessions that read secret material; only a person clears them
   cplat gitlock hook                   PreToolUse hook: clears a stale empty index.lock before an unattended agent's git write
   cplat adr add <slug> --decision "<one line>" [--offline]   the next ADR from the template and its index row
-  cplat explore context "<topic>" [--json]   read-only context for /component:explore and /system:explore
   cplat pr wait|open…   wait <number|url> [-R owner/repo] [--merge]: CI watch; open --title T: commit -s, push, PR in one step
   cplat dispatch start|plan|status|wait|report|inbox|pause|resume|slots|prioritize|skip|hold ...   run the backlog in slots (spec 167)
   cplat quiet [--raw] <script> | test-fast [--repeat N] -- <test args>  run it with output in a log: one line on success, the failure summary and log path on failure (--raw: the tail)
@@ -118,7 +117,7 @@ PLUMBING = {
     "shape": "shapecmd", "feedback": "feedback", "model": "modelcmd", "spec": "spec", "pr": "pr", "quiet": "quiet", "validate": "validate",
     "headless": "headless", "deps": "deps", "alerts": "alerts", "tokens": "tokens", "budget": "budget", "adopt": "adopt",
     "needs": "needs", "notify": "notify", "dispatch": "dispatch", "adr": "adrcmd", "plan": "plancmd",
-    "explore": "explore", "next": "nextcmd", "waits": "waitdetach", "roadmap": "roadmap", "taint": "taint",
+    "next": "nextcmd", "waits": "waitdetach", "roadmap": "roadmap", "taint": "taint",
     "gitlock": "gitlockhook", "events": "eventscmd",
 }
 
@@ -149,6 +148,8 @@ def _removed(argv: list[str]) -> str:
     """Spec 273: the line for a removed name (fixed text, never the caller's words), or "". Nothing is imported."""
     if argv[:2] == ["ui", "notify"]:
         return "`cplat ui notify` is `cplat notify` in 6.0"
+    if argv[:1] == ["explore"]:
+        return '`cplat explore` was retired in 7.0: use `cplat spec related "<topic>"`'
     if argv[:1] == ["ui"]:
         return f"`cplat ui` {_GONE}"
     if argv[:2] == ["platform", "ui"]:

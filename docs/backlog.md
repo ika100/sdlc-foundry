@@ -25,7 +25,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [298-unattended-runs-refresh-stale-gate](specs/298-unattended-runs-refresh-stale-gate/spec.md) — Unattended runs refresh stale gate samples | P1 | approved | 9 | #1603 |
 | [300-open-stops-are-shown-and-asked-in-the](specs/300-open-stops-are-shown-and-asked-in-the/spec.md) — Open stops are shown and asked in the Claude session | P1 | approved | 7 |  |
 | [278-an-approved-amendment-reopens-only-the](specs/278-an-approved-amendment-reopens-only-the/spec.md) — An approved amendment reopens only the tasks it touches | P2 | approved | 9 | #1659 |
-| [299-retire-the-explore-commands](specs/299-retire-the-explore-commands/spec.md) — Retire the explore commands | P2 | approved | 8 |  |
+| [299-retire-the-explore-commands](specs/299-retire-the-explore-commands/spec.md) — Retire the explore commands | P2 | building | 8 |  |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 7 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
 | [003-pull-template-updates-into-an-existing](specs/003-pull-template-updates-into-an-existing/spec.md) — Pull template updates into an existing repo safely | P0 | done | 5 |  |

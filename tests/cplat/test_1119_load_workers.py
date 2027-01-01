@@ -132,6 +132,7 @@ def _run_test_fast(tmp_path, env_workers, *args):
     script = json.loads((core.PLATFORM_ROOT / "devbox.json").read_text())["shell"]["scripts"]["test-fast"]
     env = {k: v for k, v in os.environ.items() if k != quiet_limit.WORKERS_ENV}
     env["PATH"] = f"{bin_}{os.pathsep}{env['PATH']}"
+    env["CI"] = "1"                                         # CI: no share of the host's workers is claimed (#1954)
     if env_workers is not None:
         env[quiet_limit.WORKERS_ENV] = env_workers
     subprocess.run(["bash", "-c", script, "test-fast", *args], cwd=core.PLATFORM_ROOT, env=env, check=True)
