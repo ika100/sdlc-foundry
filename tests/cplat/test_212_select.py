@@ -368,3 +368,25 @@ def test_a_map_that_vanishes_during_the_prune_is_skipped_988(tmp_path, monkeypat
     with pytest.raises(OSError):
         depsmap.write_map(tmp_path / "new.json", {"tests": {}})
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_the_traces_of_killed_recordings_are_removed_and_a_live_one_stays_1899(tmp_path):  # #1899
+    import depsmap
+    now = 1_800_000_000.0
+    for name, age in (("dead.json.trace", depsmap.TRACE_AGE + 60), ("live.json.trace", 60), ("other", depsmap.TRACE_AGE * 9)):
+        (tmp_path / name / "b-1").mkdir(parents=True)
+        (tmp_path / name / "b-1" / "name").write_text("tests/cplat/test_x.py")
+        os.utime(tmp_path / name, (now - age, now - age))
+    (tmp_path / "m.json").write_text("{}")
+    os.utime(tmp_path / "m.json", (1000, 1000))
+    assert [p.name for p in depsmap.sweep_traces(tmp_path, now)] == ["dead.json.trace"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["live.json.trace", "m.json", "other"]
+    assert depsmap.sweep_traces(tmp_path / "missing", now) == []
+
+
+def test_a_recording_run_removes_an_old_trace_first_1899(repo):  # #1899
+    old = repo.store / "20261123T114518-1.json.trace"
+    (old / "b-1").mkdir(parents=True)
+    os.utime(old, (1000, 1000))
+    repo.record()
+    assert not old.exists()
