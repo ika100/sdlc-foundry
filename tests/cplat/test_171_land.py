@@ -334,6 +334,7 @@ def test_after_three_regeneration_rounds_in_one_land_it_stops(world, capsys, ent
     world.on_new_head_checks(lambda: world.other_adds_spec(next(numbers)), times=3)     # main moves after every pushed head
     rc, out, err = land(world, entry, capsys)
     assert rc == 1 and world.events("merged") == []
-    assert "rebase is a human decision" in err
+    # superseded for a ship's land by AC-295.2: the stop names the condition, never "rebase is a human decision"
+    assert ("could not be brought up to main" if entry == "ship" else "rebase is a human decision") in err
     assert int(world.bare_git("rev-list", "--merges", "--count", f"{start}..{world.pr_head()}")) == 3     # three rounds, no fourth
     clean_checkout(world)

@@ -41,6 +41,7 @@ CREATED = re.compile(r"^\s*[-*]\s+(\d{4}-\d{2}-\d{2})\b", re.MULTILINE)
 UNATTENDED = ["Plan", "Build", "Land", "Dev", "Staging"]
 TRIAGE_LABELS = {"alert", "smoke-failure", "signal"}
 MIN_COMPARABLE = 3
+NEEDS_DECISION = "needs-decision"      # the label a stopped dispatcher unit puts on its issue; removing it answers the stop
 _PARSED: dict[tuple[str, str], specmod.Spec] = {}   # the drafts `_drafts` parsed, read through `draft_spec`
 _MAIN_TEXTS: dict[str, dict[str, str | None]] = {}  # repo -> spec directory -> its spec.md on main; `collect_repo` takes it (#859)
 
@@ -251,8 +252,17 @@ def _finished(r: dict, issue: dict | None, cache: dict, texts: dict | None = Non
 
     if issue:
         slug = issue.get("repo") or repo
-        return ask(("issue", slug, issue["number"]),
-                   lambda: (_json(["issue", "view", str(issue["number"]), "-R", slug, "--json", "state"]) or {}).get("state") == "CLOSED")
+        dispatched = r.get("kind") == "dispatch"
+
+        def issue_done() -> bool:
+            data = _json(["issue", "view", str(issue["number"]), "-R", slug, "--json", "state,labels" if dispatched else "state"]) or {}
+            if data.get("state") == "CLOSED":
+                return True
+            # #1922: `cplat dispatch answer` (or the person) took `needs-decision` off the issue: the stop is answered
+            return dispatched and isinstance(data.get("labels"), list) and not any(
+                (lb.get("name") if isinstance(lb, dict) else lb) == NEEDS_DECISION for lb in data["labels"])
+
+        return ask(("issue", slug, issue["number"], dispatched), issue_done)
     if spec_id and ask(("spec", repo, spec_id), lambda: getattr(_parse(spec_id, _main_text(repo, spec_id, texts) or ""), "status", None) == "done"):
         return True
     if spec_id and ask(("branch", repo, spec_id), lambda: merged(["pr", "list", "-R", repo, "--head", f"feature/{spec_id}", "--state", "merged",
@@ -287,6 +297,10 @@ def _escalations(rows: list[dict], texts: dict | None = None) -> list[dict]:
     items = []
     escalated = {r["run_id"] for r in rows if r.get("phase") == "escalated"}
     ids = {r.get("run_id") for r in rows}
+    # #1922: the escalated run a dispatcher unit names owns the item of the unit, however deep its parent chain
+    # (dispatch -> headless -> ship); the two skips below must not drop each other's item
+    named = {(r.get("escalation") or {}).get("run") for r in rows if r.get("kind") == "dispatch" and r.get("phase") == "escalated"
+             and (r.get("escalation") or {}).get("run") in escalated - {r["run_id"]}}
     cache: dict = {}
     skipped_by_repo: dict[str, set] = {}
     for r in rows:
@@ -295,11 +309,18 @@ def _escalations(rows: list[dict], texts: dict | None = None) -> list[dict]:
         issue = _issue_of(r)
         if r.get("kind") == "dispatch" and (r.get("escalation") or {}).get("run") in escalated - {r["run_id"]}:
             continue
-        if r.get("parent") and (r.get("kind") == "headless" or r["parent"] in ids):
+        if r.get("parent") and (r.get("kind") == "headless" or (r["parent"] in ids and r["run_id"] not in named)):
             continue        # #1236: the session of a run (headless) or a child run stops with its parent run, whose item it is
+        started = str(r.get("ended_at") or r.get("started_at") or "")
+        # a newer active or done run takes the stop over; so does a newer escalated attempt of the same issue or spec (#1922)
         newer = [o for o in rows if o is not r and o.get("repo") == r.get("repo") and o.get("spec") == r.get("spec")
                  and (not issue or (_issue_of(o) or {}).get("number") == issue["number"])
-                 and (o.get("active") or o.get("phase") == "done") and str(o.get("started_at") or "") >= str(r.get("ended_at") or r.get("started_at") or "")]
+                 and (o.get("active") or o.get("phase") == "done"
+                      or (o.get("phase") == "escalated" and o.get("kind") != "headless" and issue
+                          and str(o.get("run_id")) > str(r["run_id"])      # run ids sort by start: two attempts never replace each other
+                          and o.get("run_id") != r.get("parent") and r["run_id"] != o.get("parent")
+                          and (o.get("escalation") or {}).get("run") != r["run_id"]))
+                 and str(o.get("started_at") or "") >= started]
         if newer or _held_by_skip(r, issue, skipped_by_repo) or _finished(r, issue, cache, texts):
             continue
         spec_id, pr = r.get("spec"), r.get("pr") or {}

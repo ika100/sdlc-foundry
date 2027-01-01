@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import appship_state as state
+import events
 import milestones
 import ship
 from core import PlatformError
@@ -112,6 +113,7 @@ def merge(gitops_dir: Path, pr: str, repo_id: str, *, cwd: Path, delete_branch: 
             log = (state.load_state(gitops_dir) or {}).get("gitops_merged") or []
             raise Conflict(pr, log[-1]["pr"] if log else None)
         ship.gh(["pr", "merge", pr, "--squash", *(["--delete-branch"] if delete_branch else [])], cwd=cwd)
+        events.merged(cwd, pr)
 
     def change(st: dict) -> None:
         st.setdefault("gitops_merged", []).append(

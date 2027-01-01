@@ -113,7 +113,8 @@ def prompt(case: dict[str, Any], folder: Path, *, control: bool) -> str:
     return f"{case['task']}\n{POINTER_LINE}\n\n{_rendered(case, folder)}\n\n{TAIL}"
 
 
-def _tool_inputs(folder: Path, since: float) -> list[tuple[str, dict[str, Any]]]:
+def tool_inputs(folder: Path, since: float) -> list[tuple[str, dict[str, Any]]]:
+    """Every tool call (name, input) of the clone's transcripts, subagents included, whose file changed at or after `since`."""
     root = runs_usage.projects_root() / transcripts.cwd_slug(folder)
     out: list[tuple[str, dict[str, Any]]] = []
     if not root.is_dir():
@@ -134,6 +135,9 @@ def _tool_inputs(folder: Path, since: float) -> list[tuple[str, dict[str, Any]]]
                 if isinstance(item, dict) and item.get("type") == "tool_use":
                     out.append((str(item.get("name")), item.get("input") if isinstance(item.get("input"), dict) else {}))
     return out
+
+
+_tool_inputs = tool_inputs   # the old private name (spec 286 made it public); `judge` and its tests keep using it
 
 
 def _files(folder: Path) -> list[Path]:

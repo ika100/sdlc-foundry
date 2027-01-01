@@ -159,6 +159,17 @@ def no_real_registry(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_real_grading(monkeypatch):
+    """Spec 286: a graded benchmark run fetches the delivered commit and runs the hidden tests (network, uv, minutes); tests never do.
+    `grade` answers one passing test. Spec 286's own tests restore the saved original, `runs_bench_grade.REAL_GRADE`."""
+    import runs_bench_grade
+    if not hasattr(runs_bench_grade, "REAL_GRADE"):
+        runs_bench_grade.REAL_GRADE = runs_bench_grade.grade
+    monkeypatch.setattr(runs_bench_grade, "grade",
+                        lambda workflow, task, repo, pr, state: {"passed": 1, "total": 1, "failing": [], "commit": "0" * 40, "error": None})
+
+
+@pytest.fixture(autouse=True)
 def no_real_suite_times(monkeypatch):
     """Spec 185: the retro reads the suite times of `main` from GitHub; tests never do (no runs). Tests of the real fetch call
     the saved original, `retro_suite.REAL_FETCH`."""

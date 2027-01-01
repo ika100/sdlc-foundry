@@ -8,6 +8,9 @@
 # Maven, pnpm) stay in CI.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [ -z "${TEST_FAST_WORKERS:-}" ] && [ -z "${CI:-}" ]; then   # #1954: a run outside cplat quiet takes its share of the workers too
+  exec python3 scripts/claim-workers.py bash scripts/ci-local.sh "$@"
+fi
 
 full=0 site=0 render=0
 for arg in "$@"; do

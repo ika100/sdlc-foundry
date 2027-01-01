@@ -56,7 +56,7 @@ A frozen test may have its criterion ids only retagged one to one (`AC-a` to `AC
 
 For a small single-repo change one session can build instead of the plan, tester, coder and reviewer chain. It is an option; today's path stays the default and nothing adds the flag for you ([ADR-181](adr/181-one-session-build-trades-locked-tests-for-fault-check-and-independent-review.md)).
 
-**When to use it.** [Measured](FOUNDRY-VS-PLAIN.md#one-session-instead-of-many-agents): same hidden-test result for under half the cost, but weaker tests on a hard task. Keep today's path for data migrations and security.
+**When to use it.** [Measured](FOUNDRY-VS-PLAIN.md#one-session-instead-of-many-agents): same hidden-test result; on a hard task, equally strong tests for two thirds of the cost. Keep today's path for data migrations and security.
 
 ```
 /component:build <n> --one-session
@@ -129,6 +129,8 @@ Open the repo interactively once first: Claude Code ignores a project's allowlis
 
 ### On a schedule (macOS launchd)
 
+`cplat` is not on the PATH outside a Claude session: the example uses the launcher's full path.
+
 <!-- sample: illustration -->
 ```xml
 <!-- ~/Library/LaunchAgents/com.me.shop-api-ship.plist -->
@@ -137,13 +139,11 @@ Open the repo interactively once first: Claude Code ignores a project's allowlis
   <key>WorkingDirectory</key><string>/Users/me/Dev/shop-api</string>
   <key>ProgramArguments</key><array>
     <string>/bin/zsh</string><string>-lc</string>
-    <string>cplat headless "/component:ship 012" --quiet 23:30-07:00 --no-wait</string>
+    <string>/Users/me/.claude/plugins/marketplaces/sdlc-foundry/plugins/shared/bin/cplat headless "/component:ship 012" --quiet 23:30-07:00 --no-wait</string>
   </array>
   <key>StartCalendarInterval</key><dict><key>Hour</key><integer>8</integer><key>Minute</key><integer>0</integer></dict>
 </dict></plist>
 ```
-
-Outside a Claude session `cplat` is not on the PATH: use the plugin's launcher (`~/.claude/plugins/marketplaces/sdlc-foundry/plugins/shared/bin/cplat`), or `uv run <sdlc-foundry checkout>/scripts/cplat/cplat.py`.
 
 ## What has to be in place
 
@@ -253,16 +253,17 @@ A session that read secret material cannot publish from this machine until a per
 **What is refused while tainted:** `git push`, `gh` writes (only `view`, `list`, `checks`, `diff`, `status`, `watch` and `download` run), and `curl` and `wget` to a host other than localhost or with a body. So are `ssh`, `scp`, `rsync`, package publishing, WebFetch, WebSearch, every MCP tool and every `cplat` verb that pushes or files. Local reads, tests and edits work. The message is:
 
 ```
-refused: this session read secret material (<pattern>, <time>); publishing outside this machine is blocked. A person clears it with: cplat taint clear <session-id>
+refused: this session read secret material (<pattern>, <time>); publishing outside this machine is blocked. A person clears it with: <launcher> taint clear <session-id> --repo-dir <repo>
 ```
 
 **Clear it in your own terminal**, not through the agent (the hook and the command refuse it there):
 
 <!-- sample: manual: clears the taint records of real sessions on the user's machine -->
 ```bash
-cplat taint status            # which sessions are tainted, and by what
-cplat taint clear <session-id>
-cplat taint clear --all
+L=~/.claude/plugins/marketplaces/sdlc-foundry/plugins/shared/bin/cplat
+$L taint status --repo-dir <repo>            # which sessions are tainted, and by what
+$L taint clear <session-id> --repo-dir <repo>
+$L taint clear --all --repo-dir <repo>
 ```
 
 **Unattended runs** stop at the first refused publish and escalate with cause `decision` and the reason `secret read, publish refused: <rule>` (the rule, never the arguments, because the reason may appear in an issue). No further session starts.
