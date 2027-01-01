@@ -84,5 +84,5 @@ def test_a_refusal_records_the_sha_the_proposal_and_the_spec(world):
 
 
 def test_the_retag_question_is_asked_only_for_the_missing_record(world):
-    other = td.escalate_hint(FILE, "criterion ids changed: ['AC-007.1']", WHY, "s")
-    assert "Only the person can approve" in other and "suggested" not in other
+    other = td.escalate_hint(FILE, "criterion ids changed: ['AC-007.1']", WHY, "s", "cd" * 32, "3")
+    assert f"--question 'Approve this change of {FILE}, lines 3 (" in other and "sha256 " + "cd" * 6 + ")? (suggested: approve)'" in other

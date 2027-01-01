@@ -33,6 +33,8 @@ def _own_tmpdir() -> None:
     suitetemp.sweep(base)
     own, _lock = suitetemp.create(base)   # the descriptor stays open, and so the lock held, until the process ends
     os.environ["TMPDIR"] = str(own)
+    os.environ["CPLAT_NO_LEFTOVER_SWEEP"] = "1"
+    os.environ["CPLAT_UNIT_TMP_ROOT"] = str(own)  # #1899: the per-worktree folders of units started for temporary repos go with the run
     tempfile.tempdir = None
     atexit.register(suitetemp.remove, own)
 
