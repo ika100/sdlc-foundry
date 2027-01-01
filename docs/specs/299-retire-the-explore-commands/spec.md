@@ -1,7 +1,7 @@
 ---
 spec_id: 299-retire-the-explore-commands
 title: Retire the explore commands
-status: building
+status: done
 priority: P2
 shape: platform
 docs: needed
@@ -81,3 +81,4 @@ None.
 - 2027-01-01 answer to the stop of spec-299.2 approved by the user: "The user approved: main is merged into this branch (b3f01422); in scripts/cplat/cplat.py the events command of 282 stays and explore is gone. The 35 tests of spec 299 and the rules check pass. Run the checks again and land PR #1946."
 - 2027-01-01 back to building: re-plan after a land conflict (spec 266)
 - 2027-01-01 answer to the stop of spec-299.3 approved by the user: "yes, answer to re-plan again"
+- 2027-01-01 done
