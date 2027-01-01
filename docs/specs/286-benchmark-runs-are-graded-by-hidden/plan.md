@@ -24,6 +24,7 @@ tasks:
     covers: [AC-286.6, AC-286.8, AC-286.9]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: runs benchmark grades the delivered PR, fails exposed runs, --check-reference and --repeat
     files: [scripts/cplat/runs_bench.py, tests/cplat/test_runs_bench_graded_unit.py]
