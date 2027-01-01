@@ -78,3 +78,4 @@ None.
 - 2027-01-01 answer to the stop of spec-297.1 approved by the user: "The user approved: compare the two command lines without the session id; everything else in the test stays."
 - 2027-01-01 answer to the stop of spec-297.1 approved by the user: "The user approved: the three AC-297.8 tests end in a real refusal escalation and pick the run by its id; what they check stays the same."
 - 2027-01-01 done
+- 2027-01-01 correction C1 approved by the user: tests/cplat/test_297_session.py (sha256 56c358acb07a1a362a73b00f6c521f467bd21543bb586a61bbbf3bd50998a277)
