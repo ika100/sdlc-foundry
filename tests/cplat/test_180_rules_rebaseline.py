@@ -46,7 +46,8 @@ def repo(tmp_path):
 def bench(workflow, commit_sha, outcome="done"):
     return {"kind": "benchmark", "outcome": outcome, "platform_version": "1.0.1", "run_id": f"r-{workflow}-{commit_sha[:4]}",
             "ended_at": "2026-11-07T10:00:00Z", "usage": {"totals": {"input": 1_000_000}},
-            "benchmark": {"workflow": workflow, "plugins": {"commit": commit_sha, "dirty": False}}}
+            "benchmark": {"workflow": workflow, "plugins": {"commit": commit_sha, "dirty": False},
+                          "grade": {"passed": 3, "total": 3, "failing": [], "commit": "a" * 40, "error": None}}}
 
 
 def records(monkeypatch, recs):
