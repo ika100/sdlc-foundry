@@ -156,6 +156,7 @@ def test_a_new_name_has_the_pattern_and_the_id_it_returns():  # AC-298.4
 def test_the_repository_is_created_private_with_the_marker_in_the_creating_call(fake):  # AC-298.4
     gh = module("gate_capture_gh")
     name, ident = gh.new_name(NOW)
+    fake.rule("repo", "create")
     gh.create(OWNER, name, ident)
     [call] = [c for c in fake.calls() if "create" in c["args"]]
     assert "repo" in call["args"] and f"{OWNER}/{name}" in call["args"] and "--private" in call["args"]

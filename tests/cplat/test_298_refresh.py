@@ -28,7 +28,7 @@ def seams(monkeypatch, tmp_path):
     """Records the calls of the capture seam, of the preflight and of the leftovers' removal; none reaches GitHub."""
     gr, gh = module("gate_refresh"), module("gate_capture_gh")
     calls: list[tuple] = []
-    state = {"preflight": None, "capture": gr.Outcome(0, [CAPTURED])}
+    state = {"real_preflight": gh.preflight, "preflight": None, "capture": gr.Outcome(0, [CAPTURED])}
     settings_file(tmp_path, monkeypatch, capture_settings())
 
     def capture(repo, cfg):
@@ -185,7 +185,8 @@ def cannot(reason: str) -> str:
 
 
 def test_without_the_setting_the_refresh_creates_nothing_and_exits_3_with_one_line(repo, seams, tmp_path, monkeypatch):  # AC-298.6
-    settings_file(tmp_path, monkeypatch, None)
+    settings_file(tmp_path, monkeypatch, None).unlink()                  # the fixture wrote one
+    monkeypatch.setattr(module("gate_capture_gh"), "preflight", seams["real_preflight"])
     scan_change(repo)
     head = git(repo, "rev-parse", "HEAD")
     out = module("gate_refresh").refresh(repo)
