@@ -55,6 +55,7 @@ These build on the preflight of spec 131 (AC-131.8 to AC-131.12) and spec 207 (A
 - **A7** One failure line names the first refusal and counts the rest, so AC-131.11's one-line format holds; the run log lists every refusal (other option: one line per refusal; affects AC-297.3).
 - **A8** The probe may spend up to USD 0.30 of model usage per run, outside the run's budget and at most once per 60 minutes per repo (affects AC-297.5, AC-297.6) (decided by the user 2026-12-31).
 - **A9** When the limit of A8 blocks a new probe and the inputs changed, the run goes on with the static checks only, because waiting up to 60 minutes would hold up every fix and every dispatcher unit on a new commit (other options: stop the run until the 60 minutes are over, or allow a new probe on changed inputs, which needs a wider spending limit from the user; affects AC-297.6).
+- Decided by the user (2027-01-01, stop of spec-297.1): AC-297.2 test line 116 compares probe[--allowedTools:] with the run session argv tail, but the run appends --session-id <sid> after --disallowedTools (test_headless_131.py:77 requires that order) and the probe has its own id: amend the test to compare up to --disallowedTools values? Answer: "The user approved: compare the two command lines without the session id; everything else in the test stays."
 
 ## Notes for the architect
 
@@ -73,3 +74,4 @@ None.
 - 2026-12-31 open question answered by the user (yes): the probe may spend up to USD 0.30 per run, outside the run's budget, at most once per 60 minutes per repo; AC-297.5 and AC-297.6 state the limit, A8 and A9 added
 - 2026-12-31 approved
 - 2027-01-01 building
+- 2027-01-01 answer to the stop of spec-297.1 approved by the user: "The user approved: compare the two command lines without the session id; everything else in the test stays."
