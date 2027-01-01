@@ -22,10 +22,11 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [287-failed-benchmark-and-journey-runs-get-a](specs/287-failed-benchmark-and-journey-runs-get-a/spec.md) — Failed benchmark and journey runs get a transcript review | P1 | approved | 8 |  |
 | [290-each-release-audits-the-reader-pages](specs/290-each-release-audits-the-reader-pages/spec.md) — Each release audits the reader pages against its changes | P1 | approved | 8 |  |
 | [291-benchmark-runs-compare-plain-light-and](specs/291-benchmark-runs-compare-plain-light-and/spec.md) — Benchmark runs compare plain, light and full setups | P1 | approved | 13 |  |
-| [295-re-plan-a-pr-that-conflicts-with-main](specs/295-re-plan-a-pr-that-conflicts-with-main/spec.md) — Re-plan a PR that conflicts with main automatically | P1 | approved | 7 | #1811 |
 | [296-apply-a-recorded-approval-for-a-frozen](specs/296-apply-a-recorded-approval-for-a-frozen/spec.md) — Apply a recorded approval for a frozen test change | P1 | approved | 9 | #1811 |
 | [297-probe-subagent-commands-before-an](specs/297-probe-subagent-commands-before-an/spec.md) — Probe subagent commands before an unattended unit | P1 | approved | 8 | #1811 |
+| [298-unattended-runs-refresh-stale-gate](specs/298-unattended-runs-refresh-stale-gate/spec.md) — Unattended runs refresh stale gate samples | P1 | approved | 9 | #1603 |
 | [278-an-approved-amendment-reopens-only-the](specs/278-an-approved-amendment-reopens-only-the/spec.md) — An approved amendment reopens only the tasks it touches | P2 | approved | 9 | #1659 |
+| [299-retire-the-explore-commands](specs/299-retire-the-explore-commands/spec.md) — Retire the explore commands | P2 | approved | 8 |  |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 7 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
 | [003-pull-template-updates-into-an-existing](specs/003-pull-template-updates-into-an-existing/spec.md) — Pull template updates into an existing repo safely | P0 | done | 5 |  |
@@ -183,7 +184,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [185-a-hung-test-fails-fast-and-names-itself](specs/185-a-hung-test-fails-fast-and-names-itself/spec.md) — A hung test fails fast and names itself | P1 | done | 8 |  |
 | [186-the-journey-waits-less](specs/186-the-journey-waits-less/spec.md) — The journey waits less | P1 | done | 11 | #681, #684 |
 | [187-settings-agents-edited-by-hand-have-a](specs/187-settings-agents-edited-by-hand-have-a/spec.md) — Settings agents edited by hand have a command | P1 | done | 8 |  |
-| [188-explore-a-feature-before-its-spec-is](specs/188-explore-a-feature-before-its-spec-is/spec.md) — Explore a feature before its spec is written | P1 | done | 12 | #662 |
+| [188-explore-a-feature-before-its-spec-is](specs/188-explore-a-feature-before-its-spec-is/spec.md) — Explore a feature before its spec is written | P1 | done | 0 | #662 |
 | [189-the-web-image-has-no-known-critical-cve](specs/189-the-web-image-has-no-known-critical-cve/spec.md) — The web image has no known critical CVE and the platform scans template images | P1 | done | 7 | #682 |
 | [190-promotion-respects-an-environment-limit](specs/190-promotion-respects-an-environment-limit/spec.md) — Promotion respects an environment limit in the spec | P1 | done | 7 | #688 |
 | [191-upgrades-are-tested-fast-across-skipped](specs/191-upgrades-are-tested-fast-across-skipped/spec.md) — Upgrades are tested fast, across skipped versions, and the database drill leaves the release gate | P1 | done | 8 | #400 |
@@ -256,7 +257,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [263-six-cplat-json-outputs-are-public-and](specs/263-six-cplat-json-outputs-are-public-and/spec.md) — Six cplat JSON outputs are public and stable | P1 | done | 6 |  |
 | [264-a-caller-can-raise-a-hold-that-notifies](specs/264-a-caller-can-raise-a-hold-that-notifies/spec.md) — A caller can raise a hold that notifies the owner | P1 | done | 8 |  |
 | [265-remote-slots-claim-and-report-dispatcher](specs/265-remote-slots-claim-and-report-dispatcher/spec.md) — Remote slots claim and report dispatcher units | P1 | done | 16 | #1777 |
-| [266-a-pr-that-conflicts-with-main-goes-back](specs/266-a-pr-that-conflicts-with-main-goes-back/spec.md) — A PR that conflicts with main goes back to re-plan | P1 | done | 10 |  |
+| [266-a-pr-that-conflicts-with-main-goes-back](specs/266-a-pr-that-conflicts-with-main-goes-back/spec.md) — A PR that conflicts with main goes back to re-plan | P1 | done | 9 |  |
 | [267-a-build-acts-on-mutation-survivors](specs/267-a-build-acts-on-mutation-survivors/spec.md) — The mutation check runs on platform code too | P1 | done | 3 |  |
 | [268-a-targeted-test-run-seeds-the-wheel](specs/268-a-targeted-test-run-seeds-the-wheel/spec.md) — A targeted test run seeds the wheel cache only when needed | P1 | done | 7 |  |
 | [269-mid-build-test-and-criterion-changes-are](specs/269-mid-build-test-and-criterion-changes-are/spec.md) — Mid-build test and criterion changes are approved once | P1 | done | 11 | #1596, #1595, #1567 |
@@ -264,7 +265,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [271-the-dispatcher-raises-idle-slow-and](specs/271-the-dispatcher-raises-idle-slow-and/spec.md) — The dispatcher raises idle, slow and unanswered needs | P1 | done | 9 |  |
 | [272-the-dispatcher-status-shows-slots-queue](specs/272-the-dispatcher-status-shows-slots-queue/spec.md) — The dispatcher status shows slots, queue order and why | P1 | done | 11 |  |
 | [273-the-local-web-console-is-removed](specs/273-the-local-web-console-is-removed/spec.md) — The local web console is removed | P1 | done | 9 | #1556 |
-| [274-the-4-x-commands-and-migration-are](specs/274-the-4-x-commands-and-migration-are/spec.md) — The 4.x commands and migration are removed | P1 | done | 9 |  |
+| [274-the-4-x-commands-and-migration-are](specs/274-the-4-x-commands-and-migration-are/spec.md) — The 4.x commands and migration are removed | P1 | done | 8 |  |
 | [275-unattended-runs-apply-a-recorded-frozen](specs/275-unattended-runs-apply-a-recorded-frozen/spec.md) — Unattended runs apply a recorded frozen-test approval | P1 | done | 8 | #1582 |
 | [276-every-template-still-installs-every-day](specs/276-every-template-still-installs-every-day/spec.md) — Every template still installs, checked every day | P1 | done | 8 |  |
 | [277-dependency-audits-honour-the-accepted](specs/277-dependency-audits-honour-the-accepted/spec.md) — Dependency audits honour the accepted list in every template | P1 | done | 7 | #1697 |
@@ -275,6 +276,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [289-feature-prs-state-their-docs-and-e2e-doc](specs/289-feature-prs-state-their-docs-and-e2e-doc/spec.md) — Feature PRs state their docs and e2e doc samples run | P1 | done | 8 |  |
 | [292-one-session-builds-a-single-repo-change](specs/292-one-session-builds-a-single-repo-change/spec.md) — One session builds a single-repo change, as an option | P1 | done | 11 |  |
 | [294-the-one-session-fault-check-tries-every](specs/294-the-one-session-fault-check-tries-every/spec.md) — The one-session fault check tries every fault it can | P1 | done | 6 |  |
+| [295-re-plan-a-pr-that-conflicts-with-main](specs/295-re-plan-a-pr-that-conflicts-with-main/spec.md) — Re-plan a PR that conflicts with main automatically | P1 | done | 7 | #1811 |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |
 | [036-plans-are-approved-before-they-are-built](specs/036-plans-are-approved-before-they-are-built/spec.md) — Plans are approved before they are built | P2 | superseded | 4 |  |
