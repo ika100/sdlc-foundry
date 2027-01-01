@@ -45,6 +45,7 @@ tasks:
     covers: [AC-286.8, AC-286.9]
     parallel_safe: true
     depends_on: [t5]
+    done: true
   - id: t7
     title: Docs — graded benchmarks, --check-reference, --repeat, the gate's trials; changelog fragment
     files: [scripts/cplat/benchmark/README.md, CONTRIBUTING.md, docs/changelog.d/286-benchmark-runs-are-graded-by-hidden.added.md]
