@@ -59,6 +59,7 @@ Words used below. A **stop** is a dispatcher item whose unattended run ended and
 - **A11** A session never passes on its own technical finding through `cplat dispatch answer` without asking, because that command records every text as the person's decision (AC-275.2, AC-275.6); it only resumes the item (other option: allow it; affects AC-300.3). Decided by the user on 2027-01-01.
 - Decided by the user (2027-01-01, stop of spec-300.1): May take_cli in tests/cplat/test_300_stops_acceptance.py chdir to env.real_repo() like the answer test does? Answer: "yes"
 - Decided by the user (2027-01-01, stop of spec-300.2): May the AC-300.7 timing tests be measured differently under load (fastest-batch median, or run serially/marked serial) instead of one median of 20 runs? Answer: "Yes, the fastest of up to 6 rounds of 20 runs counts and the 100 ms limit stays. This test change is approved and recorded; the serial marking is not wanted."
+- Decided by the user (2027-01-01, stop of spec-300.2): Is a 100 ms bound at one median of 20 runs acceptable to fail in the 3-parallel load run, i.e. skip the load run for these three tests? Answer: "No, the load run is not skipped for these tests: with the approved measurement (fastest of up to 6 rounds of 20 runs) they stay in it."
 
 ## Notes for the architect
 
@@ -88,3 +89,4 @@ None.
 - 2027-01-01 building
 - 2027-01-01 answer to the stop of spec-300.1 approved by the user: "yes"
 - 2027-01-01 answer to the stop of spec-300.2 approved by the user: "Yes, the fastest of up to 6 rounds of 20 runs counts and the 100 ms limit stays. This test change is approved and recorded; the serial marking is not wanted."
+- 2027-01-01 answer to the stop of spec-300.2 approved by the user: "No, the load run is not skipped for these tests: with the approved measurement (fastest of up to 6 rounds of 20 runs) they stay in it."
