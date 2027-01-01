@@ -24,6 +24,7 @@ tasks:
     covers: [AC-300.1, AC-300.3, AC-300.4, AC-300.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: Resolving marks a stop at once; cplat dispatch take
     files: [scripts/cplat/dispatch_state.py, scripts/cplat/dispatch.py, docs/dispatch.md]

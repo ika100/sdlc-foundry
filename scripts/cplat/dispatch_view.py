@@ -291,8 +291,14 @@ def _need_name(obj: dict) -> str:
 
 
 def _need_row(n: dict) -> dict:
-    return {"item": _need_name(n.get("object") or {}), "kind": n.get("kind"), "since": str(n.get("since") or ""),
-            "reason": n.get("reason"), "command": n.get("command")}
+    row = {"item": _need_name(n.get("object") or {}), "kind": n.get("kind"), "since": str(n.get("since") or ""),
+           "reason": n.get("reason"), "command": n.get("command")}
+    cause = n.get("cause") or (n.get("consequence") or {}).get("cause")
+    if cause:
+        row["cause"] = cause
+    if n.get("questions"):
+        row["questions"] = n["questions"]
+    return row
 
 
 def _needs_you(slug: str, cycle: dict, held: list[dict]) -> list[dict]:
