@@ -539,9 +539,9 @@ def unsettled_paths(repo: Path, base_ref: str, run, own_spec: str = "") -> list[
 
 
 def _merge_base(repo: Path, base_ref: str, run, *, label: str, into: str, keep_ours: tuple[str, ...],
-                take_theirs: tuple[str, ...] = (), own_spec: str = "") -> list[str]:
+                take_theirs: tuple[str, ...] = (), own_spec: str = "", ship_mode: bool = False) -> list[str]:
     """The merge of `merge_base_into` (`label` names the branch in a stop, `into` in the first line); `regenerate` calls it
-    with the pull request's URL as label."""
+    with the pull request's URL as label; `ship_mode` words a failed merge as in a ship's land (spec 295)."""
     base = base_ref.removeprefix("origin/")
     pre = _git(repo, run, "rev-parse", "HEAD", check=True).stdout.strip()
     paths: list[str] = []
@@ -552,9 +552,9 @@ def _merge_base(repo: Path, base_ref: str, run, *, label: str, into: str, keep_o
         merging = _git(repo, run, "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0
         unmerged = [p for p in _git(repo, run, "diff", "--name-only", "--diff-filter=U").stdout.splitlines() if p]
         if res.returncode not in (0, 1) or (res.returncode == 1 and not unmerged):
-            raise _human(label, base, f"git merge failed: {_last_line(res)}")
+            raise _human(label, base, f"git merge failed: {_last_line(res)}", ship_mode)
         if not merging:
-            raise _human(label, base, f"{into} already contains {base}")
+            raise _human(label, base, f"{into} already contains {base}", ship_mode)
         for p in take_theirs:
             if _git(repo, run, "cat-file", "-e", f"{base_ref}:{p}").returncode == 0:
                 _git(repo, run, "checkout", base_ref, "--", p, check=True)     # also stages it
@@ -655,7 +655,8 @@ def regenerate(repo: Path, url: str, watch: ship.CheckWatch, rounds: Rounds, run
     contains = _contains(repo, run, f"origin/{base}")
     if contains and not (sm and ahead):
         raise human(f"{head} already contains {base}")
-    merged = [] if contains else _merge_base(repo, f"origin/{base}", run, label=url, into=head, keep_ours=(), own_spec=mode.own_spec)
+    merged = [] if contains else _merge_base(repo, f"origin/{base}", run, label=url, into=head, keep_ours=(), own_spec=mode.own_spec,
+                                        ship_mode=sm)
     new = _git(repo, run, "rev-parse", "HEAD", check=True).stdout.strip()
     watch.expect_from_current()
     res = _git(repo, run, "push", "-q", "origin", head)

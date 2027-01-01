@@ -16,7 +16,6 @@ import tempfile
 from pathlib import Path
 
 import core
-import core
 import gate_restamp
 import land_merge
 import land_specfiles
