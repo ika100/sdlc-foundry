@@ -64,10 +64,10 @@ Print the summary below with the `Priority:` and `Environment limit:` lines of `
 ## Spec <spec_id> — <title>   [<status>]
 <n> acceptance criteria:
 - AC-NNN.1 …
-Assumptions:
+Assumptions (decided by default):
 - A1 …
-Open questions: <n or none> · Non-goals: <list>
-Branch: feature/<spec_id>
+Open questions: <n or none> · Non-goals: <short list>
+File: docs/specs/<spec_id>/spec.md · Branch: feature/<spec_id>
 ```
 
 ## Rules
