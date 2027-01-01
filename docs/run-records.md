@@ -46,7 +46,7 @@ A build record also says how each agent did, per agent, [shape](GLOSSARY.md#shap
 
 ### Transcript reviews
 
-A failed run gets one read-only transcript review that names its cause ([ADR-189](adr/189-failed-runs-get-a-transcript-review.md)).
+A failed run gets one read-only transcript review that names its cause ([ADR-190](adr/190-failed-runs-get-a-transcript-review.md)).
 
 - **Which runs:** benchmark runs that failed or were graded wrong, journeys that are not done or broke the guard (over 90 wall-clock minutes, over USD 14, or more than 0 platform defects), and escalated runs in headless mode. A headless run whose driven ship run is reviewed is not reviewed twice.
 - **When:** `cplat headless`, `cplat platform runs benchmark` and `cplat platform runs journey end` review their own run tree right after the run record is written, and print one last line: `review: <run_id> <class>[; <run_id> unreviewable (<reason>)][; <run_id> pending (<why>)]`. The line holds no finding and does not change the exit code. Any other selected run stays pending.

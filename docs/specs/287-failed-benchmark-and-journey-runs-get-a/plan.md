@@ -57,7 +57,7 @@ tasks:
 
 # Plan: 287 Failed benchmark and journey runs get a transcript review
 
-The contract (selection rules, local files, reviewer command, answer checks, stored follow-up, closing line, CLI, retro section, proposal rules) is in [design.md](design.md). ADR: [ADR-189](../../adr/189-failed-runs-get-a-transcript-review.md).
+The contract (selection rules, local files, reviewer command, answer checks, stored follow-up, closing line, CLI, retro section, proposal rules) is in [design.md](design.md). ADR: [ADR-190](../../adr/190-failed-runs-get-a-transcript-review.md).
 
 ## t1: Select and queue reviewable runs when they finish
 
@@ -159,6 +159,6 @@ The contract (selection rules, local files, reviewer command, answer checks, sto
 
 **Implementation notes:**
 - `docs/run-records.md`: a section `### Transcript reviews` under `## Run records`. It says which runs are reviewed, the closing line, `cplat platform runs review <run_id> [--again] [--model M]` and `--pending`, the weekly limit of 20, `CPLAT_REVIEW=off`, where the review is stored and that it is redacted. In `### Weekly retro`, add one paragraph on `Failure causes` (the public issue shows counts and run ids only).
-- Fragment: one paragraph in the style of the README, starting with `**Failed benchmark, journey and escalated unattended runs get a named failure cause (spec 287).**`, linking `../specs/287-failed-benchmark-and-journey-runs-get-a/spec.md` and `../adr/189-failed-runs-get-a-transcript-review.md`.
+- Fragment: one paragraph in the style of the README, starting with `**Failed benchmark, journey and escalated unattended runs get a named failure cause (spec 287).**`, linking `../specs/287-failed-benchmark-and-journey-runs-get-a/spec.md` and `../adr/190-failed-runs-get-a-transcript-review.md`.
 
 **Done when:** `devbox run ci` passes the link and fragment checks.
