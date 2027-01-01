@@ -1,7 +1,7 @@
 ---
 spec_id: 297-probe-subagent-commands-before-an
 title: Probe subagent commands before an unattended unit
-status: approved
+status: building
 priority: P1
 shape: platform
 tracks: [1811]
@@ -72,3 +72,4 @@ None.
 - 2026-12-31 priority P1 proposed: P1: normal bug or feature
 - 2026-12-31 open question answered by the user (yes): the probe may spend up to USD 0.30 per run, outside the run's budget, at most once per 60 minutes per repo; AC-297.5 and AC-297.6 state the limit, A8 and A9 added
 - 2026-12-31 approved
+- 2027-01-01 building
