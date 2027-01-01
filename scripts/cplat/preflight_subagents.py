@@ -76,7 +76,7 @@ def _detail(repo: Path, refusal: session.Refusal, worktree: str, fix: str) -> st
 
 def _flags(repo: Path, command: str, run: RunContext, model: str | None) -> dict:
     flags = {"command": command, "allow": list(run.allow), "deny": list(run.deny), "plugin_dirs": list(run.plugin_dirs),
-             "add_dirs": list(run.add_dirs), "model": model}
+             "add_dirs": [d for d in run.add_dirs if Path(d) != repo], "model": model}   # a unit's own folder is no input
     return json.loads(json.dumps(flags).replace(str(repo), "<repo>"))
 
 
@@ -141,6 +141,7 @@ def check(repo: Path, command: str, specs: list[str], agents: list[Agent], run: 
         if found.inputs == inputs and found.state == "failed":
             _log(run, "cached-failed", at, probes, shown, model)
             return CATEGORY, found.detail or ""
+        cache.settle(clone, found)          # the answer stays for its 60 minutes: one probe session per clone in that time
         print(f"preflight: probe skipped: last probe {_minutes(found.at)} min ago, inputs changed", flush=True)
         _log(run, "skipped", at, probes, shown, model)
         return None

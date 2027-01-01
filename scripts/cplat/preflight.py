@@ -10,7 +10,7 @@ import platform
 import re
 import subprocess
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import core
@@ -313,6 +313,8 @@ class RunContext:
     add_dirs: list[str]
     model: str | None
     run_id: str | None
+    session_argv: list[str] = field(default_factory=list)   # the run's own claude argv; empty = no probe (check_repo)
+    session_env: dict[str, str] = field(default_factory=dict)  # what headless adds to its sessions' env
 
     @classmethod
     def from_env(cls, repo: Path) -> "RunContext":
@@ -385,6 +387,10 @@ def check(repo: Path, command: str, specs: list[str], targets: list[tuple[Path, 
         return Failure("model-unreachable", detail)
     if (detail := preflight_probe.check_models(models, run.run_id)):
         return Failure("model-unreachable", detail)
+    if command in ("/component:build", "/component:ship", "/system:ship"):
+        import preflight_subagents
+        if (found := preflight_subagents.check(repo, command, specs, agents.get(repo, []), run)):
+            return Failure(*found)
     return None
 
 

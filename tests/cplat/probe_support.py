@@ -88,6 +88,10 @@ class Probe:
         self.tmp, self.mp, self.command = tmp_path, monkeypatch, command
         self.env = Env(tmp_path, monkeypatch)
         self.repo = self.env.repo
+        answers = self.repo / ".copier-answers.yml"      # the roles are the `svc` ones (`svc:coder`, as the tests name them)
+        answers.write_text(answers.read_text().replace("templates/service-go", "templates/service-python"))
+        git_out(self.repo, "add", ".copier-answers.yml")
+        git_out(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-qm", "shape: service-python")
         self.seams = Seams(tmp_path, monkeypatch).install()
         self.seams.trust(self.repo)
         self.calls: list[tuple[list[str], Path, dict]] = []

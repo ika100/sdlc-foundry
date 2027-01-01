@@ -99,8 +99,8 @@ def take(repo: Path) -> Snapshot:
         worktrees=_worktrees(repo), refs=_refs(repo), stash=_git(repo, "stash", "list", "--format=%H"),
         head=_git(repo, "rev-parse", "HEAD").strip(), head_ref=_git(repo, "symbolic-ref", "-q", "HEAD").strip(),
         index=_sha(_git(repo, "ls-files", "--stage")),
-        status=_sha(_git(repo, "status", "--porcelain=v1", "-z", "--untracked-files=all")),
-        tree=_sha(_git(repo, "diff", "--binary", "HEAD")),
+        status=_sha(_git(repo, "ls-files", "-z", "--others", "--exclude-standard")),     # untracked files; a staged change is the index's
+        tree=_sha(_git(repo, "diff", "--binary")),                                        # unstaged changes to tracked files
         layers=_layers(repo), worktree_dir=_worktree_root(repo).exists(), trusted=_trusted())
 
 
