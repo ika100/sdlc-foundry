@@ -1,7 +1,7 @@
 ---
 spec_id: 296-apply-a-recorded-approval-for-a-frozen
 title: Apply a recorded approval for a frozen test change
-status: building
+status: done
 priority: P1
 shape: platform
 tracks: [1811]
@@ -94,3 +94,4 @@ None.
 - 2026-12-31 building
 - 2027-01-01 answer to the stop of spec-296.1 approved by the user: "The user approved the test fix: test_296_defer.py counts the question asked (--question with quoted text), not the option named in the hint; it is committed and recorded with test-diff --approve, and the 32 tests of the file pass. Finish t2, shorten the paragraph in docs/unattended-delivery.md that fails quality without dropping a fact, and go on with the plan."
 - 2027-01-01 answer to the stop of spec-296.1 approved by the user: "Yes: shorten docs/unattended-delivery.md to its limit of 2,500 words as part of the build, without losing facts."
+- 2027-01-01 done
