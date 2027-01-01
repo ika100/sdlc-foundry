@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from support_300 import ROOT, SLUG, URL, Env, block, listed, notice, now_utc, stop, stops_at, utc
+from waiting import with_prelude
 
 HOOKS = ROOT / "plugins" / "shared" / "hooks" / "hooks.json"
 LAUNCHER = ROOT / "plugins" / "shared" / "bin" / "cplat"
@@ -735,7 +736,7 @@ def test_the_launcher_never_fetches_for_the_hook_ac_300_7(tmp_path):  # AC-300.7
     import subprocess
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    (bin_dir / "git").write_text(f"#!/bin/sh\necho \"$@\" >> {tmp_path}/git.log\nexit 1\n")
+    (bin_dir / "git").write_text(with_prelude(f"#!/bin/sh\necho \"$@\" >> {tmp_path}/git.log\nexit 1\n"))
     (bin_dir / "git").chmod(0o755)
     environ = {k: v for k, v in os.environ.items() if k not in ("CPLAT_PLATFORM", "CPLAT_UNIT", "CPLAT_HEADLESS")}
     environ.update(PATH=f"{bin_dir}{os.pathsep}{environ['PATH']}", CPLAT_REF="v9.9.9", XDG_CACHE_HOME=str(tmp_path / "cache"),
