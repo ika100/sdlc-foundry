@@ -10,6 +10,7 @@ tasks:
     covers: [AC-297.1]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Add preflight_snapshot (repo snapshot, clean-up of the probe's footprint, comparison)
     files: [scripts/cplat/preflight_snapshot.py]
