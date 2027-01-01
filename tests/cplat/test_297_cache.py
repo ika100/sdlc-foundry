@@ -10,7 +10,12 @@ from pf207_support import Env, Seams, mod
 from probe_support import git_out
 from units131_support import SPEC_ID
 
-NOW = dt.datetime.now(dt.timezone.utc)
+
+def now():
+    """Read at each use: a time taken at import is minutes old when a long run reaches the test (#1965)."""
+    return dt.datetime.now(dt.timezone.utc)
+
+
 FLAGS = {"command": "/component:build", "allow": ["Bash(cplat *)"], "deny": ["Bash(git push *)"], "plugin_dirs": ["/p"],
          "add_dirs": ["<repo>"], "model": "sonnet"}
 
@@ -46,7 +51,7 @@ def commit(repo, msg="c"):
 
 
 def record(w, state="passed", minutes=5, inputs="k", detail=None, pid=None):
-    return w.cache.Record(state=state, at=NOW - dt.timedelta(minutes=minutes), inputs=inputs, detail=detail, pid=pid or os.getpid())
+    return w.cache.Record(state=state, at=now() - dt.timedelta(minutes=minutes), inputs=inputs, detail=detail, pid=pid or os.getpid())
 
 
 def file_of(w):
@@ -117,7 +122,7 @@ def test_a_fresh_pass_and_a_fresh_failure_are_returned_ac_297_6(w):  # AC-297.6
         w.cache.settle(clone, record(w, state, minutes=0, detail=detail))
         got = w.cache.reserve(clone, "other-inputs")
         assert (got.state, got.inputs, got.detail) == (state, "k", detail)
-        assert isinstance(got.at, dt.datetime) and (NOW - got.at).total_seconds() < 120
+        assert isinstance(got.at, dt.datetime) and (now() - got.at).total_seconds() < 120
 
 
 def test_two_reservations_in_a_row_give_the_second_the_first_ones_record_ac_297_6(w, monkeypatch):  # AC-297.6
@@ -132,7 +137,7 @@ def test_two_reservations_in_a_row_give_the_second_the_first_ones_record_ac_297_
 def test_a_live_running_record_is_waited_for_at_most_330_seconds_ac_297_6(w, monkeypatch):  # AC-297.6
     clone = w.cache.clone_key(w.repo)
     file_of(w).parent.mkdir(parents=True, exist_ok=True)
-    file_of(w).write_text(json.dumps({clone: {"state": "running", "at": NOW.isoformat(), "inputs": "k", "detail": None, "pid": os.getppid()}}))
+    file_of(w).write_text(json.dumps({clone: {"state": "running", "at": now().isoformat(), "inputs": "k", "detail": None, "pid": os.getppid()}}))
     waited = []
 
     def nap(seconds):
@@ -149,7 +154,7 @@ def test_a_running_record_of_a_dead_process_is_dropped_ac_297_6(w):  # AC-297.6
     dead.wait()
     clone = w.cache.clone_key(w.repo)
     file_of(w).parent.mkdir(parents=True, exist_ok=True)
-    file_of(w).write_text(json.dumps({clone: {"state": "running", "at": NOW.isoformat(), "inputs": "k", "detail": None, "pid": dead.pid}}))
+    file_of(w).write_text(json.dumps({clone: {"state": "running", "at": now().isoformat(), "inputs": "k", "detail": None, "pid": dead.pid}}))
     assert w.cache.reserve(clone, "k") is None
     assert w.waits == []
     assert json.loads(file_of(w).read_text())[clone]["pid"] == os.getpid()
