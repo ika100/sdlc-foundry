@@ -127,7 +127,7 @@ issue `stale-premise` and closes it. A reopened issue is never closed as stale a
 
 Each unit runs `cplat headless` in its own worktree under `${XDG_STATE_HOME:-~/.local/state}/sdlc-foundry/dispatch/<owner>__<name>/worktrees/`
 on `fix/issue-<N>` or `feature/<spec id>`. Before it starts, the dispatcher claims the issue (label `in-progress`, assignee `@me`, a comment
-that names `cplat dispatch`). Fix units are landed by the dispatcher itself (`cplat dispatch land`); ship units land themselves.
+that names `cplat dispatch`). Fix units are landed by the dispatcher (`cplat dispatch land`); ship units land themselves.
 
 - A unit that ends without finishing is **restarted once** in the same worktree; a second time it is `stuck` and you get a `stuck` need
   with the log path.
@@ -254,7 +254,7 @@ Each unit gets a `gh` shim and a git credential helper that mint a short-lived t
 
 ## Stops in your Claude session
 
-An interactive session lists open stops until answered, resumed or skipped; answering stays yours. A take leases a stop to one session for two hours.
+An interactive session lists open stops until answered, resumed or skipped; you answer. A take leases a stop to one session for two hours.
 
 ## Verbs
 
