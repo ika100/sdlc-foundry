@@ -92,8 +92,8 @@ Every slash command names the noun it acts on, and the same verbs work for a sys
 
 | Noun | Verbs |
 |---|---|
-| `system` | `new` · `set` · `status` · `explore` · `spec` · `plan` · `ship` · `restore` · `autonomy` |
-| `component` | `new` · `add` · `set` · `remove` (`add` and `set` take `--provides` and `--consumes`) · `explore` · `spec` · `plan` · `build` · `verify` · `check` · `ship` · `fix` · `release` |
+| `system` | `new` · `set` · `status` · `spec` · `plan` · `ship` · `restore` · `autonomy` |
+| `component` | `new` · `add` · `set` · `remove` (`add` and `set` take `--provides` and `--consumes`) · `spec` · `plan` · `build` · `verify` · `check` · `ship` · `fix` · `release` |
 | `api` | `list` |
 | `resource` | `add` · `remove` · `backup` · `restore` · `query` · `upgrade` |
 | `cluster` | `new` · `add` · `remove` · `promote` |

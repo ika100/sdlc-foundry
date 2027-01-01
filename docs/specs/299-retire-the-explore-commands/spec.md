@@ -1,7 +1,7 @@
 ---
 spec_id: 299-retire-the-explore-commands
 title: Retire the explore commands
-status: approved
+status: done
 priority: P2
 shape: platform
 docs: needed
@@ -51,6 +51,10 @@ docs: needed
 - **A7** This is a breaking change, as for the tombstones of 5.0 and the removals of 6.0: the fragment is `breaking`, `component` and `system` get a new major version, and **the next platform release becomes 7.0.0**. The tombstones stay for that major and go in the one after (other option: a `changed` fragment and minor versions, so that the next release stays 6.x and only the later removal of the tombstones is breaking; affects AC-299.8).
 - **A8** All criteria of spec 188 are superseded: .1, .3, .4 and .11 by AC-299.1; .2 by AC-299.5; .5 by AC-299.7, which keeps its part about notes; .6 and .9 by AC-299.3; .7 and .8 by AC-299.6; .10 by AC-299.4; .12 by AC-299.8. AC-274.1 is superseded by AC-299.2, which keeps the rest of it. No criterion of spec 176, 177 or 196 changes (affects all criteria).
 - **A9** Approving this spec approves deleting the frozen tests that test only the retired parts, and changing the expectations of the others where they name explore (specs 114, 176, 188, 274, 284). Tests that also cover kept behaviour, such as the notes for the architect, keep those checks; the pull request lists every changed frozen test (other option: ask per test during the build; affects all criteria).
+- Decided by the user (2027-01-01, stop of spec-299.1): Keep A1 (class name needs-exploring in act --json/overview) and loosen the blanket "explor" not in assertions in test_299_triage.py to check only that no explore command is named, or keep the rename to too-open and amend A1/AC-196.1? Answer: "The user decided: assumption A1 stands, triage shows the class name needs-exploring. The test now forbids the word explore (the commands) instead of explor; it is recorded with test-diff --approve. The too-open display name is removed again (7ace6f94), and 265 triage and prompt tests pass. Run the verification again, update verification.md and go on to the PR and the land."
+- Decided by the user (2027-01-01, stop of spec-299.1): The final summary of plugins/component/commands/spec.md and rule 3 backticks of product-manager.md were trimmed to hit the 6,000-byte target: keep the trim and justify it in the PR, or revert? Answer: "The user decided: revert these cuts. Done and committed: the final summary in plugins/component/commands/spec.md and rule 3 of product-manager.md read as on main again. cplat platform rules check passes, and the prompts stay more than 6,000 bytes below main."
+- Decided by the user (2027-01-01, stop of spec-299.2): Re-plan the tasks that touch scripts/cplat/cplat.py against current main and rebuild them? Answer: "The user approved: main is merged into this branch (b3f01422); in scripts/cplat/cplat.py the events command of 282 stays and explore is gone. The 35 tests of spec 299 and the rules check pass. Run the checks again and land PR #1946."
+- Decided by the user (2027-01-01, stop of spec-299.3): Send https://github.com/ika100/sdlc-foundry/pull/1946 back to the build for another land re-plan? Answer: "yes, answer to re-plan again"
 
 ## Notes for the architect
 
@@ -70,3 +74,11 @@ None.
 - 2026-12-31 created
 - 2026-12-31 priority P2 given by you
 - 2026-12-31 approved
+- 2026-12-31 building
+- 2027-01-01 answer to the stop of spec-299.1 approved by the user: "The user decided: assumption A1 stands, triage shows the class name needs-exploring. The test now forbids the word explore (the commands) instead of explor; it is recorded with test-diff --approve. The too-open display name is removed again (7ace6f94), and 265 triage and prompt tests pass. Run the verification again, update verification.md and go on to the PR and the land."
+- 2027-01-01 answer to the stop of spec-299.1 approved by the user: "The user decided: revert these cuts. Done and committed: the final summary in plugins/component/commands/spec.md and rule 3 of product-manager.md read as on main again. cplat platform rules check passes, and the prompts stay more than 6,000 bytes below main."
+- 2027-01-01 done
+- 2027-01-01 answer to the stop of spec-299.2 approved by the user: "The user approved: main is merged into this branch (b3f01422); in scripts/cplat/cplat.py the events command of 282 stays and explore is gone. The 35 tests of spec 299 and the rules check pass. Run the checks again and land PR #1946."
+- 2027-01-01 back to building: re-plan after a land conflict (spec 266)
+- 2027-01-01 answer to the stop of spec-299.3 approved by the user: "yes, answer to re-plan again"
+- 2027-01-01 done

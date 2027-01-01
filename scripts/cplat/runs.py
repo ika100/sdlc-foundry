@@ -28,7 +28,7 @@ error a marker skips the store for 3 minutes, in this process and the next comma
   cplat platform runs begin <kind> [--spec S] [--budget KEY=VALUE] | phase <name> | gate <acceptance|security> <passed|failed> | end --outcome O
   cplat platform runs agent <event> ...                                       agent metrics of the current run (spec 089)
   cplat platform runs usage <run_id> | --session <id> [--json]                tokens and estimated cost per run (spec 099)
-  cplat platform runs benchmark <quick-task|build|ship|explore-stop|spec-environments> [--reset-first] [--plugins DIR] fixed task on the sample repo (spec 099)
+  cplat platform runs benchmark <quick-task|build|ship|spec-environments> [--reset-first] [--plugins DIR] fixed task on the sample repo (spec 099)
   cplat platform runs journey begin|stage|wait|pr|round|show|end ...         the stages of a journey run (spec 136)
   cplat platform runs review <run_id> [--again] [--model M] | --pending      transcript review of a failed run (spec 287)
 
@@ -841,6 +841,9 @@ def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, 
                 rec["escalation"] = {"reason": reason, "cause": res.cause, "cause_source": res.source}
                 if res.rule:
                     rec["escalation"]["rule"] = res.rule
+                probe, probe_at = escalation.get("probe"), escalation.get("probe_at")
+                if isinstance(probe, str) and isinstance(probe_at, str) and escalation_rules.refusal(res, reason):
+                    rec["escalation"]["probe"], rec["escalation"]["probe_at"] = probe, probe_at   # AC-297.8
                 if escalation.get("run"):    # a dispatcher unit names the escalated ship run it served (spec 167)
                     rec["escalation"]["run"] = str(escalation["run"])
                 if rec.get("parent"):        # AC-234.6: hand the escalation to the parent's active record

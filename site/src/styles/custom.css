@@ -512,6 +512,18 @@ header.header {
   cursor: zoom-in;
 }
 
+/* a wide diagram keeps a readable size on a phone: it scrolls inside its frame instead of shrinking */
+.map-scroll {
+  overflow-x: auto;
+}
+
+@media (max-width: 50rem) {
+  .sl-markdown-content .map-scroll > img[src*='/img/'] {
+    width: 56rem;
+    max-width: none;
+  }
+}
+
 .map figcaption {
   margin-top: 0.7rem;
   color: var(--sl-color-gray-3);

@@ -73,7 +73,7 @@ def test_triage_publishes_new_specs_on_one_branch_before_act_ac_176_4():  # AC-1
 def test_triage_ends_with_the_hand_over_choice_and_keeps_the_explore_hand_off_ac_176_15():  # AC-176.15
     body = text()
     assert first("act") > 0 and body.lower().rfind("choice") > first("act")
-    assert structure.points_to(TRIAGE, "/component:explore") and structure.points_to(TRIAGE, "/system:explore")
+    assert not structure.points_to(TRIAGE, "/component:explore") and not structure.points_to(TRIAGE, "/system:explore")
 
 
 def test_triage_keeps_the_untrusted_text_rule_and_never_closes_ac_176_8():  # AC-176.8

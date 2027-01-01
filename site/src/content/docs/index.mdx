@@ -37,6 +37,28 @@ sdlc-foundry covers the whole AI-native software development lifecycle (SDLC), f
 
 One slash command creates a repository that already builds, scans and publishes images. Adding Postgres, secrets or observability is one declaration in one file, and promotion is a pull request you can review. You decide at three points: route an issue, approve its spec, promote to prod. Everything between runs on its own.
 
+## You decide three times, the platform does the rest
+
+Agents do the judgement work, such as design, code and review. Tested code runs every check, merge and deploy. In the map, orange is you and the green band runs without asking you.
+
+<figure class="map">
+  <div class="map-scroll" tabindex="0" role="region" aria-label="Map of the delivery flow">
+    <img src="/sdlc-foundry/img/sdlc-map.svg" width="1440" height="650" loading="lazy" alt="Map of the delivery flow: you route an issue, approve the spec and promote to prod; agents plan, test, code and review; tested code merges on green CI and deploys; failures and alerts come back as issues" />
+  </div>
+  <figcaption>From an issue to production, and back: failures and alerts return as new issues. <a href="/sdlc-foundry/guides/how-it-works/">How it works</a></figcaption>
+</figure>
+
+## One approved spec drives every step
+
+You describe a feature in your own words. An agent turns it into numbered acceptance criteria, and you approve them. Each number then follows the work: into the plan, into the tests and into the final check.
+
+<figure class="map">
+  <div class="map-scroll" tabindex="0" role="region" aria-label="The documents behind a spec">
+    <img src="/sdlc-foundry/img/spec-documents.svg" width="1010" height="720" loading="lazy" alt="The documents behind a feature: a request or issue becomes a spec with numbered acceptance criteria, a person approves it, then design, plan, acceptance tests and verification follow, tied together by the criterion numbers" />
+  </div>
+  <figcaption>All of it lives in your repository, next to the code. <a href="/sdlc-foundry/guides/spec-documents/">The documents behind a spec</a></figcaption>
+</figure>
+
 ## Measured, not promised
 
 The recorded run goes from an empty folder to an [API](/sdlc-foundry/reference/glossary/#api), Postgres and a web UI in prod, with backups and a restore drill. It takes <Measure k="latest.minutes"/> minutes, needs about <Measure k="latest.personMinutes"/> minutes of a person and costs <Measure k="latest.costUsd"/> in tokens at API list prices. Tokens per run changed by <Measure k="change.tokensPercent"/> since the first unattended run. [Every journey, and how it is measured](/sdlc-foundry/proof/).
@@ -49,4 +71,15 @@ The recorded run goes from an empty folder to an [API](/sdlc-foundry/reference/g
 
 [How we compared, and where others are ahead](/sdlc-foundry/compare/)
 
-**You need** a Claude Code account, a GitHub account or organisation, and [Devbox](https://www.jetify.com/devbox) on the machine that runs the commands. A local [cluster](/sdlc-foundry/reference/glossary/#cluster) is enough to try it. The [quickstart](/sdlc-foundry/get-started/) lists the rest.
+## Try it on your laptop
+
+Start Claude Code in an empty folder and install the plugins:
+
+```text
+/plugin marketplace add ika100/sdlc-foundry
+/plugin install starter@sdlc-foundry
+```
+
+The [quickstart](/sdlc-foundry/get-started/) then takes you to an API running in a local [cluster](/sdlc-foundry/reference/glossary/#cluster), and on to your first feature. Just looking? [Watch a real run](/sdlc-foundry/get-started/watch-a-run/).
+
+**You need** a Claude Code account, a GitHub account or organisation, and [Devbox](https://www.jetify.com/devbox) on the machine that runs the commands. A local cluster is enough to try it. The quickstart lists the rest.

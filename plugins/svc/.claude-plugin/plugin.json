@@ -1,6 +1,6 @@
 {
   "name": "svc",
-  "version": "5.2.0",
+  "version": "5.3.0",
   "description": "Spec-driven pipeline: spec → plan → build → verify. Provides product-manager, architect, reviewer, and the Python coder, tester, migrations, observability, release and deployment agents and the spec-format skill. Requires `devbox run` recipes from the platform templates.",
   "author": {
     "name": "Eike Hensler"
