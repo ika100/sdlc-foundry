@@ -7,6 +7,7 @@ import importlib
 import io
 import json
 import os
+import shlex
 import subprocess
 import sys
 from datetime import datetime, timedelta
@@ -139,10 +140,21 @@ def test_the_message_names_the_first_taint_of_the_record_ac_285_2(store):  # AC-
     assert d.message == publish_message(".env*", "s1")
 
 
-def test_the_message_names_the_session_to_clear_ac_285_2(store):  # AC-285.2
+def test_the_message_names_the_session_to_clear_ac_285_2(store, monkeypatch):  # AC-285.2
+    monkeypatch.setenv("CPLAT_LAUNCHER", "/p/shared/bin/cplat")
     taint_session(store, "abc-123_X")
     d = run(store, bash("gh issue create"), "abc-123_X")
-    assert d.message.endswith("A person clears it with: cplat taint clear abc-123_X")
+    assert d.message.endswith("A person clears it with: /p/shared/bin/cplat taint clear abc-123_X")
+
+
+def test_the_message_runs_in_any_terminal_with_the_repo_ac_285_2(tmp_path, monkeypatch):  # AC-285.2
+    monkeypatch.setenv("CPLAT_LAUNCHER", "/my plugins/shared/bin/cplat")
+    store = tmp_path / "my repo" / ".git" / "cplat-taint"
+    store.mkdir(parents=True)
+    taint_session(store)
+    d = run(store, bash("gh issue create"))
+    want = f"'/my plugins/shared/bin/cplat' taint clear s1 --repo-dir '{tmp_path / 'my repo'}'"
+    assert d.message.endswith("A person clears it with: " + want)
 
 
 def test_a_refusal_is_written_for_the_run_ac_285_2(store):  # AC-285.2
@@ -448,7 +460,7 @@ def test_the_hook_denies_a_publish_of_a_tainted_session_ac_285_2(repo, monkeypat
     spec = out["hookSpecificOutput"]
     assert spec["hookEventName"] == "PreToolUse" and spec["permissionDecision"] == "deny"
     assert spec["permissionDecisionReason"].startswith("refused: this session read secret material (.env*, ")
-    assert spec["permissionDecisionReason"].endswith("cplat taint clear s1")
+    assert spec["permissionDecisionReason"].endswith(f"cplat taint clear s1 --repo-dir {shlex.quote(str(repo))}")
     assert "continue" not in out
 
 

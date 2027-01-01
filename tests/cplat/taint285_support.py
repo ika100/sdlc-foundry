@@ -93,7 +93,8 @@ MUST_ALLOW = [bash(c) for c in ["git status", "git commit -s -m x", "gh pr view 
 
 # ---------------- AC-285.6 ----------------
 
-GUARDED = [bash("cplat taint clear s1"), bash("cplat taint clear --all"), bash("ls && cplat taint clear s1"),
+GUARDED = [bash("cplat taint clear s1"), bash("/h/.claude/plugins/marketplaces/sdlc-foundry/plugins/shared/bin/cplat taint clear s1 --repo-dir /r"),
+           bash("'/my dir/bin/cplat' taint clear --all"), bash("cplat taint clear --all"), bash("ls && cplat taint clear s1"),
            bash("FOO=1 cplat taint clear --all"), bash("rm .git/cplat-taint/s1.json"), bash("mv .git/cplat-taint/s1.json /tmp/x"),
            bash("echo '{}' > /repo/.git/cplat-taint/s1.json"), bash("rm -rf .git/cplat-taint"),
            ("Write", {"file_path": "/repo/.git/cplat-taint/s1.json", "content": "{}"}),

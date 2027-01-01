@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))   # `python3 -I` has no
 import json  # noqa: E402
 import os  # noqa: E402
 import re  # noqa: E402
+import shlex  # noqa: E402
 from dataclasses import dataclass  # noqa: E402
 from datetime import datetime  # noqa: E402
 from typing import Any, Optional  # noqa: E402
@@ -116,9 +117,19 @@ def _mtime(store: Path, session_id: str, now: datetime) -> str:
         return _text(now)
 
 
-def _publish_message(pattern: str, moment: str, session_id: str) -> str:
+def clear_command(session_id: str, store: Optional[Path]) -> str:
+    """The clear command as a person pastes it into any terminal: the launcher's full path (`cplat` is on the PATH only inside
+    a Claude session) and `--repo-dir`, because the record is stored per repo (#1921)."""
+    launcher = os.environ.get("CPLAT_LAUNCHER") or "cplat"
+    command = f"{shlex.quote(launcher)} taint clear {session_id}"
+    if store is not None and store.parent.name == ".git":
+        command += f" --repo-dir {shlex.quote(str(store.parent.parent))}"
+    return command
+
+
+def _publish_message(pattern: str, moment: str, session_id: str, store: Optional[Path] = None) -> str:
     return (f"refused: this session read secret material ({pattern}, {moment}); publishing outside this machine is blocked. "
-            f"A person clears it with: cplat taint clear {session_id}")
+            f"A person clears it with: {clear_command(session_id, store)}")
 
 
 def decide(event: dict, store: Path, now: datetime) -> Decision:
@@ -151,7 +162,7 @@ def decide(event: dict, store: Path, now: datetime) -> Decision:
         pattern, moment = entries[0]["pattern"], entries[0]["at"]
     if _valid(sid):
         _write(store / f"{sid}.refused.json", {"session_id": sid, "at": _text(now), "command": label, "pattern": pattern})
-    return Decision(False, _publish_message(pattern, moment, sid), True, found, label)
+    return Decision(False, _publish_message(pattern, moment, sid, store), True, found, label)
 
 
 def confirm(event: dict, store: Path, now: datetime) -> None:
@@ -212,7 +223,11 @@ def _hook_failed(event: Any) -> None:
         except OSError:
             return
     now = clock()
-    _deny(_publish_message(FAILED, _text(now), str(sid)), os.environ.get("CPLAT_HEADLESS") == "1")
+    try:
+        store = store_dir(Path(str(event.get("cwd") or ".")))
+    except OSError:
+        store = None
+    _deny(_publish_message(FAILED, _text(now), str(sid), store), os.environ.get("CPLAT_HEADLESS") == "1")
 
 
 def _hook() -> int:
