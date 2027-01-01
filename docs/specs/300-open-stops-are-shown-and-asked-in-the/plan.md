@@ -17,6 +17,7 @@ tasks:
     covers: [AC-300.1, AC-300.2, AC-300.3, AC-300.4, AC-300.5, AC-300.6, AC-300.7]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: The cycle records its stops with cause and questions
     files: [scripts/cplat/dispatch_stops.py, scripts/cplat/dispatch_cycle.py, scripts/cplat/dispatch_view.py, scripts/cplat/dispatch_notify.py, docs/JSON-OUTPUTS.md]
