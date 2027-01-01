@@ -40,8 +40,9 @@ def stops_mod():
     return stops
 
 
-def take_cli(capsys, *argv):
+def take_cli(capsys, monkeypatch, env, *argv):
     import cplat
+    monkeypatch.chdir(env.real_repo())                                        # the repo slug comes from the checkout
     try:
         rc = cplat.main(["dispatch", "take", *argv])
     except SystemExit as e:
@@ -358,11 +359,11 @@ def test_the_take_prints_the_full_question_and_leaves_the_stop_open_ac_300_4(env
     assert [r["key"] for r in stops_mod().open_stops(SLUG, now_utc())] == ["spec-101"]      # taking resolves nothing
 
 
-def test_the_take_command_prints_the_resolve_line_per_open_key_ac_300_4(env, capsys):  # AC-300.4
+def test_the_take_command_prints_the_resolve_line_per_open_key_ac_300_4(env, capsys, monkeypatch):  # AC-300.4
     row = stop("spec-130", now_utc() - timedelta(hours=1), questions=[{"key": "C1", "text": "a", "answered": False},
                                                                        {"key": "C2", "text": "b", "answered": False}])
     env.record([row])
-    rc, out, _ = take_cli(capsys, "spec-130", "--session", "s1")
+    rc, out, _ = take_cli(capsys, monkeypatch, env, "spec-130", "--session", "s1")
     assert rc == 0
     assert 'resolve: cplat dispatch answer spec-130 --answer "<text>" --question C1' in out
     assert 'resolve: cplat dispatch answer spec-130 --answer "<text>" --question C2' in out
@@ -446,25 +447,25 @@ def test_a_resolved_stop_is_no_longer_held_and_cannot_be_taken_ac_300_5(env):  #
     assert rc == 2 and "has no open stop to take" in "\n".join(lines)
 
 
-def test_taking_a_stop_that_is_not_in_the_record_is_refused_ac_300_5(env, capsys):  # AC-300.5
+def test_taking_a_stop_that_is_not_in_the_record_is_refused_ac_300_5(env, capsys, monkeypatch):  # AC-300.5
     env.record(stops_at(1))
-    rc, out, err = take_cli(capsys, "spec-999", "--session", "s1")
+    rc, out, err = take_cli(capsys, monkeypatch, env, "spec-999", "--session", "s1")
     assert rc == 2 and "ERROR: spec-999 has no open stop to take" in err and out == ""
 
 
-def test_a_bad_session_id_or_a_bare_number_is_refused_ac_300_5(env, capsys):  # AC-300.5
+def test_a_bad_session_id_or_a_bare_number_is_refused_ac_300_5(env, capsys, monkeypatch):  # AC-300.5
     env.record(stops_at(1))
-    rc, _, err = take_cli(capsys, "spec-101", "--session", "a b/c")
+    rc, _, err = take_cli(capsys, monkeypatch, env, "spec-101", "--session", "a b/c")
     assert rc == 2 and "is not a session id" in err
-    rc, _, err = take_cli(capsys, "101", "--session", "s1")
+    rc, _, err = take_cli(capsys, monkeypatch, env, "101", "--session", "s1")
     assert rc == 2 and "bare number" in err
 
 
-def test_the_take_command_gives_one_session_the_stop_and_tells_the_other_ac_300_5(env, capsys):  # AC-300.5
+def test_the_take_command_gives_one_session_the_stop_and_tells_the_other_ac_300_5(env, capsys, monkeypatch):  # AC-300.5
     env.record(stops_at(1))
-    rc, out, err = take_cli(capsys, "spec-101", "--session", "s1")
+    rc, out, err = take_cli(capsys, monkeypatch, env, "spec-101", "--session", "s1")
     assert rc == 0 and out.startswith("taken: spec-101 until ") and err == ""
-    rc2, out2, _ = take_cli(capsys, "spec-101", "--session", "s2")
+    rc2, out2, _ = take_cli(capsys, monkeypatch, env, "spec-101", "--session", "s2")
     assert rc2 == 1 and out2.startswith("spec-101 is taken by another session since ") and out2.rstrip().endswith("do not work on it.")
 
 
