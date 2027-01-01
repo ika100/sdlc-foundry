@@ -24,6 +24,7 @@ tasks:
     covers: [AC-287.1, AC-287.2, AC-287.3, AC-287.4, AC-287.5]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
   - id: t4
     title: Review right after headless, benchmark and journey runs end
     files: [scripts/cplat/headless.py, scripts/cplat/runs_bench.py, scripts/cplat/runs_bench_system.py, scripts/cplat/runs_bench_injection.py, scripts/cplat/runs_journey.py, tests/cplat/conftest.py]
