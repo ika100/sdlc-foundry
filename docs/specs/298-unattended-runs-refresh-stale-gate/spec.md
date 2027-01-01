@@ -69,6 +69,7 @@ Unattended runs.
 - **A10** (decided by the user, 2026-12-31) The refresh may delete its temporary repositories and their images without asking, including leftovers, but only those with both its name pattern and its marker (AC-298.3, AC-298.4).
 - **A11** (decided by the user, 2026-12-31) Captures use the account and the self-hosted runner of spec 255's private capture, and no paid GitHub Actions minutes (AC-298.1, AC-298.6).
 - Decided by the user (2027-01-01, stop of spec-298.1): test_298_capture_gh.py::test_the_repository_is_created_private_with_the_marker_in_the_creating_call: its FakeGh has no rule for `gh repo create`, so create() correctly raises; approve adding rule("repo","create") to the test? Answer: "The user approved: the fake gh in this test has a rule for repo create. Committed and recorded with test-diff --approve."
+- Decided by the user (2027-01-01, stop of spec-298.1): test_298_refresh.py::test_without_the_setting_the_refresh_creates_nothing_and_exits_3_with_one_line: the seams fixture writes the settings file, so the setting is never missing; approve the test deleting/overriding it? Answer: "The user approved: the test removes the settings file that the fixture wrote and uses the real preflight, which finds no account. Committed and recorded with test-diff --approve; it passes."
 
 ## Notes for the architect
 
@@ -92,3 +93,4 @@ None.
 - 2026-12-31 the three open questions answered by the user, all as suggested; AC-298.1, AC-298.4, AC-298.6 and AC-298.7 made more exact
 - 2026-12-31 approved
 - 2027-01-01 answer to the stop of spec-298.1 approved by the user: "The user approved: the fake gh in this test has a rule for repo create. Committed and recorded with test-diff --approve."
+- 2027-01-01 answer to the stop of spec-298.1 approved by the user: "The user approved: the test removes the settings file that the fixture wrote and uses the real preflight, which finds no account. Committed and recorded with test-diff --approve; it passes."
