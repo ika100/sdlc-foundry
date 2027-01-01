@@ -38,6 +38,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "cplat"))
 
 import plugin_set  # noqa: E402
+import promptrules  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import docfigures  # noqa: E402
@@ -81,14 +82,14 @@ READERS = {p.resolve() for p in docsamples.reader_pages(ROOT)}
 
 
 def commands() -> dict[str, tuple[bool, set[str]]]:
-    """`/plugin:command` -> (is a tombstone, the flags its command file names; `[flags]` in the usage allows any)."""
+    """`/plugin:command` -> (is a tombstone: its front matter has `moved-to:`, the flags its command file names; `[flags]` in the usage allows any)."""
     out = {}
     for f in sorted(ROOT.glob("plugins/*/commands/*.md")):
         text = f.read_text()
         head = text.split("---", 2)[1] if text.startswith("---") else ""
         desc = (yaml.safe_load(head) or {}).get("description", "")
         flags = {"*"} if "[flags]" in desc else set(FLAG.findall(text))
-        out[f"/{f.parent.parent.name}:{f.stem}"] = (desc.startswith("Moved in"), flags)
+        out[f"/{f.parent.parent.name}:{f.stem}"] = (promptrules.is_tombstone(text), flags)
     return out
 
 
@@ -175,7 +176,7 @@ def check_base(f: Path, cmds, plugins, known_recipes) -> list[str]:
                     continue
                 problems.append(f"{rel}:{n}: {name} is not a command")
             elif cmds[name][0] and not mapping:
-                problems.append(f"{rel}:{n}: {name} is a tombstone (moved in 5.0)")
+                problems.append(f"{rel}:{n}: {name} is a tombstone")
             elif code:
                 flags_after(snippet, m.end(), name, n)
         for m in INSTALL.finditer(snippet):

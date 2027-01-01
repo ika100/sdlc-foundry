@@ -31,8 +31,8 @@ A rule marked **Hard rule:** is never departed from. Any other rule is a practic
 
 ## B. New spec
 
-1. A title (≤ 60 chars) and any `#N` issues in the request: `cplat spec new "<title>" --branch feature/ [--tracks N …] [--no-shape]`, plus `--explored` when the request ends in a `DECIDED:` block (from `/component:explore`) and `--priority P<n>` when the request names `P0`, `P1` or `P2` literally (not "urgent"), because only the user's own level counts. An issue another branch claimed stops it: tell the user who has it; `--take-over` takes it from them, so use it after the user says yes.
-2. **product-manager** (`agents.product-manager`; `svc:product-manager` without a shape): `MODE: new`, `SPEC_DIR: docs/specs/<spec_id>/`, the request verbatim, the `<project-map>`, `cplat spec related "<title>"`. With a `DECIDED:` block instead `cplat explore context "<title>" --json`: pass the block verbatim and that output's `specs` and `adrs`, so a decision contradicting an active criterion or accepted ADR becomes an open question.
+1. A title (≤ 60 chars) and any `#N` issues in the request: `cplat spec new "<title>" --branch feature/ [--tracks N …] [--no-shape]`, plus `--priority P<n>` when the request names `P0`, `P1` or `P2` literally (not "urgent"), because only the user's own level counts. An issue another branch claimed stops it: tell the user who has it; `--take-over` takes it from them, so use it after the user says yes.
+2. **product-manager** (`agents.product-manager`; `svc:product-manager` without a shape): `MODE: new`, `SPEC_DIR: docs/specs/<spec_id>/`, the request verbatim, the `<project-map>`, `cplat spec related "<title>"`.
 3. Without `--priority`: `cplat spec priority <spec_id> <P> --propose "<reason>"` from its `PRIORITY:` line. `cplat spec check <spec_id>`; errors go back to the product-manager once; still failing → stop, show them.
 4. Questions loop (Q).
 5. Commit `docs(spec): <spec_id> — <title>`; when Q asked questions, `cplat spec publish <spec_id>`. Then F.
@@ -52,16 +52,16 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/spec-from-plan.md` and follow it.
 
 Only open questions are asked here, because assumptions are decided by default and shown at F. While the product-manager's `OPEN QUESTIONS:` is not `none` (at most 3 rounds):
 
-1. **AskUserQuestion**, up to 4 questions per call: the suggested answer first marked "(Recommended)", 1-2 alternatives. A suggested answer `explore first` becomes the option `/component:explore <topic>` (Recommended); chosen → `cplat spec discard <spec_id>`, `git switch main`, `git branch -d feature/<spec_id>`, print that command and stop.
+1. **AskUserQuestion**, up to 4 questions per call: the suggested answer first marked "(Recommended)", 1-2 alternatives.
 2. Answers to the product-manager: `MODE: amend`, "answers to open questions: …".
 3. `cplat spec check <spec_id>`; when the answers change a committed draft, commit `docs(spec): answer open questions for <spec_id>` and `cplat spec publish <spec_id>`.
 
 ## F. Finish
 
-Print the summary below with the `Priority:` and `Environment limit:` lines of `cplat spec show <spec_id>`. No open questions → one AskUserQuestion, because one answer carries approval and ship: "Approve and ship (Recommended)" / "Approve only" / "Change an assumption" / "I'll review the file first". Approve only → A, because that path stays as it was. Approve and ship → A.1–A.2, `cplat spec land <spec_id> --detach` (`CPLAT_SPEC_LAND_OVERLAP=0`: foreground), stop on failure, then follow `${CLAUDE_PLUGIN_ROOT}/commands/ship.md` for `<n>` with no `cplat next` and no question. Change or Review → first publish a draft never published (`cplat spec publish <spec_id>`), so that it can be read on GitHub. Change → ask which and the new decision: `priority P<n>` runs `cplat spec priority <spec_id> P<n>`, commit, publish; anything else is C; then F again. Otherwise: `cplat next --json`, follow its `how`.
+Print the summary below with the `Priority:` and `Environment limit:` lines of `cplat spec show <spec_id>`.
 
 ```
-## Spec <spec_id> — <title>   [<status>]
+Spec <spec_id> — <title>   [<status>]
 <n> acceptance criteria:
 - AC-NNN.1 …
 Assumptions (decided by default):
@@ -69,6 +69,8 @@ Assumptions (decided by default):
 Open questions: <n or none> · Non-goals: <short list>
 File: docs/specs/<spec_id>/spec.md · Branch: feature/<spec_id>
 ```
+
+No open questions → one AskUserQuestion, because one answer carries approval and ship: "Approve and ship (Recommended)" / "Approve only" / "Change an assumption" / "I'll review the file first". Approve only → A, because that path stays as it was. Approve and ship → A.1–A.2, `cplat spec land <spec_id> --detach` (`CPLAT_SPEC_LAND_OVERLAP=0`: foreground), stop on failure, then follow `${CLAUDE_PLUGIN_ROOT}/commands/ship.md` for `<n>` with no `cplat next` and no question. Change or Review → first publish a draft never published (`cplat spec publish <spec_id>`), so that it can be read on GitHub. Change → ask which and the new decision: `priority P<n>` runs `cplat spec priority <spec_id> P<n>`, commit, publish; anything else is C; then F again. Otherwise: `cplat next --json`, follow its `how`.
 
 ## Rules
 

@@ -27,7 +27,7 @@ MARKER = "<!-- cplat:triage-specs -->"
 BRANCH = re.compile(r"^docs/triage-(\d{4}-\d{2}-\d{2})(?:-\d+)?$")
 FIX_CLASSES = ("bug", "small-change")
 DONE_TEXT = {"question": "answered and closed", "duplicate": "marked as duplicate", "wontfix": "explained and closed",
-             "needs-info": "asked the reporter", "needs-exploring": "left to explore"}
+             "needs-info": "asked the reporter", "needs-exploring": "too open to spec, stays open"}
 
 
 # ---------------- git and gh seams (tests replace these) ----------------
@@ -95,11 +95,6 @@ def _next(done: list[dict], entries: dict) -> list[dict]:
     for spec_id, nums in new.items():
         num = view._number(spec_id)
         out.append({"kind": f"approve spec {num} (you)", "who": "you", "numbers": sorted(nums), "command": f"/component:spec approve {num}"})
-    explorer = "/system:explore" if _shape() == "system" else "/component:explore"
-    for d, _ in rows:
-        if d["class"] == "needs-exploring":
-            out.append({"kind": f"explore #{d['number']} (you)", "who": "you", "numbers": [d["number"]],
-                        "command": f"{explorer} #{d['number']}"})
     waiting = [d["number"] for d, _ in rows if d["class"] == "needs-info"]
     if waiting:
         out.append({"kind": "reporter answers", "who": "reporter", "numbers": sorted(waiting), "command": None})
@@ -110,26 +105,13 @@ def _next(done: list[dict], entries: dict) -> list[dict]:
     return out
 
 
-def _shape() -> str | None:
-    try:
-        return specmod.repo_shape(Path.cwd())
-    except PlatformError:
-        return None
-
-
 def _choice(nxt: list[dict]) -> dict:
     approve = [n for n in nxt if n["kind"].startswith("approve spec")]
-    explore = [n for n in nxt if n["kind"].startswith("explore")]
     if approve:
         nums = ", ".join(n["kind"].split()[2] for n in approve)
         return {"text": f"The new spec{'s' if len(approve) > 1 else ''} ({nums}) wait{'' if len(approve) > 1 else 's'} for you. What next?",
                 "options": [{"label": "Approve the new specs now (Recommended)", "recommended": True, "command": approve[0]["command"]},
                             {"label": "Read them first", "recommended": False, "command": None},
-                            {"label": "Later", "recommended": False, "command": None}]}
-    if explore:
-        n = explore[0]["numbers"][0]
-        return {"text": f"#{n} needs exploring before it is decided. What next?",
-                "options": [{"label": f"Explore #{n} now (Recommended)", "recommended": True, "command": explore[0]["command"]},
                             {"label": "Later", "recommended": False, "command": None}]}
     return {"text": "The triage is done. What next?",
             "options": [{"label": "Done (Recommended)", "recommended": True, "command": None},
@@ -223,7 +205,7 @@ def render(result: dict, dry_run: bool) -> str:
             tail = " " + FIX_POINTER
         elif item["command"] and item["kind"].startswith("approve spec") and specs_pr:
             tail = f" (draft PR #{specs_pr['number']})"
-        if item["kind"].startswith(("approve", "explore")):
+        if item["kind"].startswith("approve"):
             body = item["command"]
         else:
             body = ", ".join(f"#{n}" for n in item["numbers"])
