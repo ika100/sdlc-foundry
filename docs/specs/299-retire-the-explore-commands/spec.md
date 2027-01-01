@@ -1,7 +1,7 @@
 ---
 spec_id: 299-retire-the-explore-commands
 title: Retire the explore commands
-status: building
+status: done
 priority: P2
 shape: platform
 docs: needed
@@ -75,3 +75,4 @@ None.
 - 2026-12-31 building
 - 2027-01-01 answer to the stop of spec-299.1 approved by the user: "The user decided: assumption A1 stands, triage shows the class name needs-exploring. The test now forbids the word explore (the commands) instead of explor; it is recorded with test-diff --approve. The too-open display name is removed again (7ace6f94), and 265 triage and prompt tests pass. Run the verification again, update verification.md and go on to the PR and the land."
 - 2027-01-01 answer to the stop of spec-299.1 approved by the user: "The user decided: revert these cuts. Done and committed: the final summary in plugins/component/commands/spec.md and rule 3 of product-manager.md read as on main again. cplat platform rules check passes, and the prompts stay more than 6,000 bytes below main."
+- 2027-01-01 done
