@@ -14,7 +14,7 @@ from units131_support import SPEC_ID
 
 DENIED = "Permission to use Bash with command {c} has been denied."
 GUARD = ("cd to '/outside/dir' was blocked. For security, Claude Code may only change directories to the allowed working "
-         "directories for this session: /repo")
+         "directories for this session")
 REFUSED = ("coder", "git add src/x.py")
 N_AGENTS, N_COMMANDS = 5, 13             # coder 4, tester 3, reviewer, security and quality 2 each
 
@@ -92,8 +92,10 @@ def test_a_deny_rule_is_named_with_its_file_and_a_run_rule_says_run_attended_ac_
     path = p.env.set_layer("user", {"permissions": {"deny": ["Bash(git add:*)"]}})
     refuse(p, REFUSED)
     assert fix_of(step(p)[1]) == f'remove or narrow "Bash(git add:*)" in {path}'
-    p.env.set_layer("user", {})
-    refuse(p, ("coder", "git add src/x.py"))
+
+
+def test_a_run_deny_rule_says_run_the_command_attended_ac_297_3(p):  # AC-297.3
+    refuse(p, REFUSED)
     run_rules = p.ctx(deny=["Bash(git add *)"], **p.ctx_kw)
     assert fix_of(p.step(run_rules)[1]) == "run the command attended"
 
@@ -246,7 +248,7 @@ def test_the_unit_worktrees_of_one_clone_share_the_probe_ac_297_6(p, tmp_path, c
     git_out(p.repo, "worktree", "add", "-q", "-b", "feature/unit", str(unit))
     mod("preflight_subagents")
     p.env.arm()
-    got = mod("preflight_subagents").check(unit, p.command, [SPEC_ID], p.agents(unit), p.ctx(**p.ctx_kw, add_dirs=[str(unit)]))
+    got = mod("preflight_subagents").check(unit, p.command, [SPEC_ID], p.agents(), p.ctx(**p.ctx_kw, add_dirs=[str(unit)]))
     assert got is None and p.sessions() == 1
     assert "preflight: probe passed 0 min ago; not repeated" in lines(capsys)
 
