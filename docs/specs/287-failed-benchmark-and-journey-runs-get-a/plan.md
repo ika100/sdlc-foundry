@@ -17,6 +17,7 @@ tasks:
     covers: [AC-287.2, AC-287.3, AC-287.4, AC-287.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Review orchestration, stored review follow-up and the runs review command
     files: [scripts/cplat/runs_review.py, scripts/cplat/runs.py, scripts/cplat/runs_store.py, scripts/cplat/runs_report.py, tests/cplat/test_runs_review_unit.py]
