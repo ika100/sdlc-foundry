@@ -16,7 +16,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 |---|---|---|---|---|
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
 | [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | approved | 10 |  |
-| [282-local-events-tell-a-waiting-session-when](specs/282-local-events-tell-a-waiting-session-when/spec.md) — Local events tell a waiting session when something finishes | P1 | approved | 11 |  |
+| [282-local-events-tell-a-waiting-session-when](specs/282-local-events-tell-a-waiting-session-when/spec.md) — Local events tell a waiting session when something finishes | P1 | building | 11 |  |
 | [283-events-and-status-show-state-changes-and](specs/283-events-and-status-show-state-changes-and/spec.md) — Events and status show state changes and progress | P1 | approved | 11 |  |
 | [286-benchmark-runs-are-graded-by-hidden](specs/286-benchmark-runs-are-graded-by-hidden/spec.md) — Benchmark runs are graded by hidden tests | P1 | approved | 9 |  |
 | [287-failed-benchmark-and-journey-runs-get-a](specs/287-failed-benchmark-and-journey-runs-get-a/spec.md) — Failed benchmark and journey runs get a transcript review | P1 | approved | 8 |  |

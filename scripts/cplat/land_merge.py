@@ -33,6 +33,7 @@ import adr
 import core
 import dispatch_state
 import e2e_gate
+import events
 import land_resolve
 import land_specfiles
 import merge_lock
@@ -310,15 +311,18 @@ def merge(repo: Path, url: str, head: str | None, run, polls: int = LANDED_POLLS
     cmd = ["gh", "pr", "merge", url, "--squash"] + (["--match-head-commit", head] if head else [])
     res = run(cmd, cwd=repo, check=False)
     if res.returncode == 0:
+        events.merged(repo, url)
         return "merged", (_view(repo, url, "mergeCommit").get("mergeCommit") or {}).get("oid") or ""
     detail = _last_line(res)
     unknown = False
     for attempt in range(max(polls, 1)):
         view = _view(repo, url, "state,mergeable,headRefOid,mergeCommit,number,baseRefName,createdAt")
         if view.get("state") == "MERGED":
+            events.merged(repo, url)
             return "merged", (view.get("mergeCommit") or {}).get("oid") or ""
         sha = landed(repo, url, view)
         if sha:
+            events.merged(repo, url)
             return "merged", sha
         unknown = sha is None or not view
         new = view.get("headRefOid")

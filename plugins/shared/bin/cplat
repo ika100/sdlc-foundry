@@ -48,6 +48,7 @@ else
   fi
 fi
 export CPLAT_SOURCE="$source $root"   # shown by `cplat doctor`
+export CPLAT_LAUNCHER="$here/cplat"   # #1921: the path a person pastes into a terminal (the taint refusal names it)
 export PYTHONUNBUFFERED=1              # #335: progress shows as it happens when output goes to a file or a pipe
 if [ "${1:-}" = taint ] && [ "${2:-}" = hook ] && command -v python3 >/dev/null 2>&1; then
   exec python3 -I "$root/scripts/cplat/taint.py" hook

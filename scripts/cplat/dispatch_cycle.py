@@ -27,6 +27,7 @@ import dispatch_agent
 import dispatch_backlog
 import dispatch_budget
 import dispatch_claims
+import dispatch_drain
 import dispatch_filler
 import dispatch_gate
 import dispatch_notify
@@ -510,6 +511,10 @@ def run_cycle(repo: Path | str, policy, *, max_age: int = 0, announce: bool | No
         dispatch_notify.notify_pass(repo, slug, inbox, policy=policy)
     except Exception as err:  # noqa: BLE001  a failing notification never stops the dispatcher
         print(f"notify failed: {_first(err)}", file=sys.stderr)
+    try:
+        dispatch_drain.settle(repo, slug)
+    except Exception as err:  # noqa: BLE001  a failing drain event never stops the dispatcher
+        print(f"drain event failed: {_first(err)}", file=sys.stderr)
     return out
 
 
