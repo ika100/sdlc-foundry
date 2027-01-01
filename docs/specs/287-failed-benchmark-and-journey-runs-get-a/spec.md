@@ -1,7 +1,7 @@
 ---
 spec_id: 287-failed-benchmark-and-journey-runs-get-a
 title: Failed benchmark and journey runs get a transcript review
-status: building
+status: done
 priority: P1
 shape: platform
 docs: needed
@@ -72,3 +72,4 @@ The cause classes. A review names exactly one of: `platform-defect` (a platform 
 - 2027-01-01 building
 - 2027-01-01 answer to the stop of spec-287.1 approved by the user: "Yes, use normal words as the sample text. The change is approved, committed and recorded."
 - 2027-01-01 answer to the stop of spec-287.1 approved by the user: "No, the secret filter stays as it is: redaction first, then the cut to 300 characters."
+- 2027-01-01 done
