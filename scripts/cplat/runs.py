@@ -30,6 +30,7 @@ error a marker skips the store for 3 minutes, in this process and the next comma
   cplat platform runs usage <run_id> | --session <id> [--json]                tokens and estimated cost per run (spec 099)
   cplat platform runs benchmark <quick-task|build|ship|explore-stop|spec-environments> [--reset-first] [--plugins DIR] fixed task on the sample repo (spec 099)
   cplat platform runs journey begin|stage|wait|pr|round|show|end ...         the stages of a journey run (spec 136)
+  cplat platform runs review <run_id> [--again] [--model M] | --pending      transcript review of a failed run (spec 287)
 
 Usage (spec 099, ADR-035): `start` registers the Claude Code session as a claim, `finish` adds the `usage` section
 from the local transcripts (runs_usage) and fills missing `gates` of ship / build runs with "not run".
@@ -1272,6 +1273,9 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["journey"]:
         import runs_journey
         return runs_journey.main(argv[1:])
+    if argv[:1] == ["review"]:
+        import runs_review
+        return runs_review.main(argv[1:])
     ns = build_parser().parse_args(argv)
     if ns.cmd == "init":
         for line in init(ns.slug):

@@ -403,7 +403,7 @@ def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buf
     last_child = _last_children(selected, records)
 
     follow = {(f.get("run_id"), f.get("signature")): f for f in sorted(followups, key=lambda f: str(f.get("at", "")))
-              if f.get("followup") not in ("deferred-test-approval", "spec-correction")}
+              if f.get("followup") not in ("deferred-test-approval", "spec-correction", "review")}
     kinds: dict[str, Counter] = {}
     durations: dict[str, list[float]] = {}
     causes: Counter = Counter()
