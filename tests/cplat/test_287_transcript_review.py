@@ -232,11 +232,13 @@ def test_an_escalated_headless_run_ends_with_the_closing_line_ac_287_2(hl_repo, 
     ship.start(hl_repo, "7", True)
     set_state(hl_repo, phase="land", escalated="merge conflict in alerts.go")
     fake_claude(tmp_path, monkeypatch, "true")
-    headless.main(["/svc:ship 7", "--repo", str(hl_repo)])
+    code = headless.main(["/svc:ship 7", "--repo", str(hl_repo)])
     (h,) = [r for r in run_files(store).values() if r["kind"] == "headless"]
     assert h["outcome"] == "escalated"
     last = capsys.readouterr().out.rstrip("\n").splitlines()[-1]
     assert last == f"review: {h['run_id']} unreviewable (no session recorded)"
+    monkeypatch.setenv("CPLAT_REVIEW", "off")
+    assert headless.main(["/svc:ship 7", "--repo", str(hl_repo)]) == code      # the review never changes the exit code
 
 
 def test_no_closing_line_and_no_session_when_the_review_is_off_ac_287_2(world, store, grader, claude, monkeypatch, capsys):  # AC-287.2
@@ -395,6 +397,18 @@ def test_a_run_without_readable_transcripts_is_stored_unreviewable_and_starts_no
     (r,) = review_files(w.store).values()
     assert r["status"] == "unreviewable" and r["reason"] == "transcript not found"
     assert r["class"] is None and r["evidence"] is None and r["finding"] is None and r["model"] is None
+
+
+def test_an_unreadable_transcript_is_stored_unreviewable_and_starts_no_session_ac_287_5(w, capsys):  # AC-287.5
+    (transcript,) = w.projects.rglob(f"{SID}.jsonl")
+    transcript.unlink()
+    transcript.mkdir()                                  # a directory in place of the file: it cannot be read
+    run_id = put(w.store, bench_rec())
+    assert cli("review", run_id) == 0
+    assert f"review {run_id}: unreviewable (transcript unreadable)" in text(capsys)
+    assert w.claude.calls == []
+    (r,) = review_files(w.store).values()
+    assert r["status"] == "unreviewable" and r["reason"] == "transcript unreadable"
 
 
 def test_a_run_with_no_recorded_session_is_unreviewable_ac_287_5(w, capsys):  # AC-287.5

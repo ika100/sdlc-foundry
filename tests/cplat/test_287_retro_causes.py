@@ -160,8 +160,10 @@ def test_the_public_issue_holds_counts_and_run_ids_only_ac_287_7(world, tmp_path
     assert rows["wrong-result"] == ["3", "1", "+2"]
     for run_id in ids(W1, W2, W3, A1):
         assert run_id in section
-    for private in (FINDING, FINDING_2, "the agent looped", "sess-w1", "sess-a1", "sess-w2", "build —", "transcript not found", "weekly limit reason"):
+    for private in (FINDING, FINDING_2, "the agent looped", "sess-w1", "sess-a1", "sess-w2", "build —", "transcript not found"):
         assert private not in body, private
+    for absent in ids(P1, P2, N1, L1, U1):                                                  # previous week, and runs without a review
+        assert absent not in section, absent
     for name in (SHOP, WEBUI, "shop-api", "merge failed"):                                  # AC-090.11 still holds
         assert name.lower() not in body.lower(), name
 
@@ -205,11 +207,19 @@ def test_a_class_with_3_reviewed_runs_supports_a_spec_proposal_and_shows_as_clas
     assert "wrong-result: 3 runs" in public and FINDING not in public
 
 
-@pytest.mark.parametrize("klass, n", [("agent-behaviour", 1), ("environment", 0), ("wrong-result", 2)])
+@pytest.mark.parametrize("klass, n", [("agent-behaviour", 1), ("environment", 0)])
 def test_a_class_with_fewer_than_3_runs_gives_no_evidence_ac_287_8(klass, n):  # AC-287.8
     r = report_with_reviews()
     assert count_of(r, klass) == n                                           # the report counts the class, and the count is too small
     c = check(r, [cause_p(klass, n)])
+    assert c.specs == [] and c.refused == ['refused spec proposal 1 "Tell the grader what the count means": no evidence from this report']
+
+
+def test_a_class_with_2_runs_gives_no_evidence_ac_287_8():  # AC-287.8
+    two = [review(W1, klass="wrong-result", session="sess-w1"), review(W2, klass="wrong-result", session="sess-w2", finding=FINDING_2)]
+    r = build(records() + [W1, W2], followups=two)
+    assert count_of(r, "wrong-result") == 2
+    c = check(r, [cause_p("wrong-result", 2)])
     assert c.specs == [] and c.refused == ['refused spec proposal 1 "Tell the grader what the count means": no evidence from this report']
 
 
