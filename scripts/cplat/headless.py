@@ -34,6 +34,10 @@ exit 1, nothing started. For a ship or build, a command the committed plan.md/de
 `NAME=value devbox run <script>` is allowed verbatim (the others are listed as `not allowed: <command>`), and the ship
 reads the CI logs cplat saved (spec 184).
 
+Subagent probe (spec 297): after those checks, a ship or build that starts role agents asks Claude Code in a capped probe
+session (the run's own argv with four changes) whether each role's commands reach the shell: `preflight failed:
+subagent-probe: …`, exit 1, nothing started. `--add-dir PATH` (repeatable) lets every session and the probe work in PATH too.
+
 Usage limit (spec 184): a session that ends with the usage-limit message (or silent and short) is a pause, not a stop:
 `paused: usage limit, resumes at <time>` (or `next try at <time>`, backing off 5, 10, 20, 40, 60 min), then the same
 prompt starts again. A pause is no invocation, no stop without progress and no budget minutes. Pauses beyond 360 min
@@ -635,6 +639,8 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
                     help="replace a limit of the run's budget: minutes, invocations, reruns, cost (a number or off; spec 102)")
     ap.add_argument("--loop-guard", metavar="CALLS/MINUTES", default=None,
                     help="end a session that makes CALLS model calls in MINUTES without progress, and escalate (default 10/5; spec 202)")
+    ap.add_argument("--add-dir", action="append", default=[], metavar="PATH",
+                    help="let every session, and the preflight's subagent probe, work in this folder too (repeatable; spec 297)")
     ap.add_argument("--dry-run", action="store_true")
     ns = ap.parse_args(argv)
     ns.guard = loopguard.parse(ns.loop_guard) if ns.loop_guard is not None else loopguard.DEFAULT   # before anything starts
@@ -678,6 +684,8 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
         rules = {k: list(v) for k, v in rules.items()}
         rules.setdefault("allow", []).extend(f"{tool}(/{d}/**)" for d in gitops_dirs for tool in ("Edit", "Write"))
     session_dirs = system_clones(repo, ids) if command == "/system:ship" else gitops_dirs or None
+    if ns.add_dir:          # spec 297: the folders join every session's --add-dir and the probe's
+        session_dirs = [*(session_dirs or []), *(str(Path(d).resolve()) for d in ns.add_dir)]
     cmd = claude_cmd(prompt, model, dirs, allow, deny, session_dirs, rules, repo)
     if ns.dry_run:
         print(shlex.join(cmd))
@@ -708,7 +716,7 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
             print(allowlist_block(allow, deny or [], not_allowed), flush=True)
             targets = plan_targets(repo, ids) if command == "/system:ship" else None
             run_ctx = preflight.RunContext(allow=allow, deny=deny or [], plugin_dirs=dirs, model=model, run_id=rid,
-                                           add_dirs=session_dirs or [])
+                                           add_dirs=session_dirs or [], session_argv=cmd, session_env=preflight.env(allow or []))
             # spec 292: a one-session run starts no role agent, so the preflight of their rules and tools has nothing to check
             failure = None if one_session_run(repo, prompt) else preflight.check(repo, command, ids, targets, deny=deny, run=run_ctx)
             if failure:
@@ -761,6 +769,9 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
             if os.environ.get("CPLAT_DISPATCH_RESULT"):
                 tokens = run_tokens(rid)        # before runlog.finish removes the active record
                 cost = run_cost(rid)
+            probe = ((runlog.active(rid) or {}).get("preflight") or {}).get("probe") or {}
+            if probe.get("state") in ("passed", "cached-passed") and (target := esc or rec_esc) is not None:   # AC-297.8
+                target.update(probe="passed", probe_at=probe.get("at"))
             runlog.finish(rid, outcome, escalation=esc or rec_esc,fields={"command": prompt, "sessions": state["sessions"], "stop_reason": reason, **state_fields})
         if os.environ.get("CPLAT_DISPATCH_RESULT"):   # spec 167: tell the dispatcher how the run ended (also after an exception)
             cause = None

@@ -86,6 +86,21 @@ def denial(cause, reason) -> Resolved | None:
     return None
 
 
+# Claude Code's text for a refused command that names it: `Permission to use Bash with command git commit has been denied`.
+_PERMISSION_TEXT = re.compile(r"\bpermission to use \w+\b[^.;]{0,80}\b(has been |was )?denied\b", re.IGNORECASE)
+
+
+def refusal(resolved: Resolved, reason) -> bool:
+    """AC-297.8: the stop is a refused command: `permission-denied` (recorded as platform even when the session stated
+    environment) or an environment stop that reads as a denial or as a git action waiting for approval."""
+    if resolved.rule == DENIAL.name:
+        return True
+    text = reason if isinstance(reason, str) else ""
+    if resolved.cause in ("environment", "unknown") and _PERMISSION_TEXT.search(text):
+        return True
+    return resolved.cause == "environment" and (DENIAL.matches(text) or RULES[2].matches(text))   # git-action-awaits-approval
+
+
 def resolve(cause, reason) -> Resolved:
     """Writer side: a denied command is `platform` (`denial`); else a stated allowed cause wins; otherwise the rules;
     otherwise unknown."""
