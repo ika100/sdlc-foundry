@@ -19,6 +19,7 @@ import re
 import subprocess
 from pathlib import Path
 
+import build_gate
 import core
 import land_replan
 import replan
@@ -321,7 +322,11 @@ def main(argv: list[str]) -> int:
     if ns.cmd == "schedule":
         data = schedule(repo, ns.spec)
         runs.mark(repo, "build:implement")
-        print(json.dumps(data, indent=2) if ns.json else schedule_text(data))
+        gate = build_gate.at_schedule(repo, specmod.find(repo, ns.spec))
+        if ns.json:
+            print(json.dumps({**data, **({"gate_capture": gate} if gate else {})}, indent=2))
+        else:
+            print("\n".join([schedule_text(data), *gate]))
         return 0
     if ns.cmd == "merge":
         return merge(repo, ns.spec, ns.task, ns.branch, ns.helper)
@@ -357,7 +362,11 @@ def main(argv: list[str]) -> int:
         print(replan.abort(repo, ns.spec, ns.reason))
         return 0
     print(replan.resolve(repo, ns.spec, ns.task))
-    code, lines = land_replan.after_task(repo, specmod.find(repo, ns.spec))
+    sp = specmod.find(repo, ns.spec)
+    code, lines = land_replan.after_task(repo, sp)
+    if code == 0:
+        code, more = build_gate.after_task(repo, sp, ns.task)
+        lines = [*lines, *more]
     if lines:
         print("\n".join(lines))
     return code
