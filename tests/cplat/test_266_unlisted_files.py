@@ -171,7 +171,7 @@ def test_land_specfiles_raises_differs_with_the_criteria_both_sides_changed():  
     assert tuple(exc.value.criteria) == ("AC-007.1",)
 
 
-# ---------------- AC-266.9: the gate samples manifest is main's, restamped after the reopened tasks ----------------
+# ---------------- AC-298.9 (replaces AC-266.9): the gate samples manifest is main's, refreshed after the reopened tasks ----------------
 
 def gate_world(world, monkeypatch) -> None:
     """The gate script and a manifest on both sides, then a conflicting edit of the manifest on each."""
@@ -190,7 +190,7 @@ def gate_calls(world) -> list[str]:
     return log.read_text().splitlines() if log.is_file() else []
 
 
-def test_a_manifest_only_conflict_takes_mains_version_reopens_no_task_and_restamps(world, capsys, monkeypatch):  # AC-266.9
+def test_a_manifest_only_conflict_takes_mains_version_reopens_no_task_and_restamps(world, capsys, monkeypatch):  # AC-298.9
     gate_world(world, monkeypatch)
     planned(world)
     conflict_in_manifest(world)
@@ -210,24 +210,36 @@ def test_a_manifest_only_conflict_takes_mains_version_reopens_no_task_and_restam
     assert st["phase"] == "land" and "escalated" not in st
 
 
-def test_a_refused_restamp_stops_and_says_a_real_capture_is_needed(world, capsys, monkeypatch):  # AC-266.9
+def capture_returns(world, monkeypatch, code: int, reason: str = "") -> None:
+    """A refused restamp falls through to the capture: the preflight passes, `gate_refresh.capture` answers with `code`."""
+    import gate_capture_gh
+    import gate_refresh
+    from support_298 import capture_settings, settings_file
+    settings_file(world.tmp, monkeypatch, capture_settings())
+    monkeypatch.setattr(gate_capture_gh, "preflight", lambda cfg: None)
+    monkeypatch.setattr(gate_refresh, "capture",
+                        lambda repo, cfg: gate_refresh.Outcome(code, ["captured 14 gate samples"] if code == 0 else [reason], reason))
+
+
+def test_a_refused_restamp_is_captured_and_stops_only_when_the_capture_exits_3(world, capsys, monkeypatch):  # AC-298.9
     gate_world(world, monkeypatch)
     planned(world)
     conflict_in_manifest(world)
     go_back(world, capsys)
     monkeypatch.setenv("GATE_REFUSE", "1")
+    capture_returns(world, monkeypatch, 3, "no self-hosted runner set for captures")
     head = git(world.repo, "rev-parse", "HEAD")
     rc, out, err = build(world, capsys, "replan-land")
     assert rc == 4, out + err
     stops = [ln for ln in out.splitlines() if ln.startswith("STOPPED: ")]
-    assert len(stops) == 1 and "real capture" in stops[0] and "manifest.yml" in stops[0], out
+    assert len(stops) == 1 and "cannot capture here" in stops[0] and "manifest.yml" in stops[0], out
     st = state(world)
-    assert st["cause"] == "decision" and "real capture" in st["escalated"]
+    assert st["cause"] == "decision" and "cannot capture here" in st["escalated"]
     assert git(world.repo, "rev-parse", "HEAD") == head
     clean_checkout(world)
 
 
-def test_with_a_task_conflict_too_the_manifest_is_main_s_and_restamped_after_the_tasks(world, capsys, monkeypatch):  # AC-266.9
+def test_with_a_task_conflict_too_the_manifest_is_main_s_and_restamped_after_the_tasks(world, capsys, monkeypatch):  # AC-298.9
     gate_world(world, monkeypatch)
     conflict_in_f(world)
     conflict_in_manifest(world)
