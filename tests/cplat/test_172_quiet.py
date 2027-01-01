@@ -217,7 +217,7 @@ def test_a_python_template_test_fast_runs_only_the_given_file_or_k_expression_ac
 
     def ran(*args):
         p = subprocess.run(["sh", "-c", runner, "sh", *args], cwd=tmp_path, capture_output=True, text=True, check=False,
-                           env={**os.environ, "PYTHONPATH": ""})
+                           env={**{k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}, "PYTHONPATH": ""})
         assert p.returncode == 0, p.stdout + p.stderr
         return sorted(ln.split()[0] for ln in p.stdout.splitlines() if " PASSED" in ln)
 

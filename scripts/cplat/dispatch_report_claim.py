@@ -144,6 +144,7 @@ def report(repo: Path | str, outcome_file: Path | str) -> int:
         dispatch_remote.publish(repo, slug, policy, expired.needs)
         return STALE_EXIT
     print(f"reported {cid}: {doc['outcome']}")
+    dispatch_remote.claim_event(slug, cid, str(doc["outcome"]))
     if record.get("issues"):
         claim.release(repo, record["issues"], RELEASE_REASON)
     step = dispatch_remote.end(repo, slug, record, doc)

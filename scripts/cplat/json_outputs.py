@@ -1,8 +1,9 @@
 """Spec 263: the six public `cplat --json` outputs and their schema page, docs/JSON-OUTPUTS.md (design.md "Contract").
 
 The page also lists two documents that travel between machines (the claim `cplat dispatch claim` prints and the outcome
-`cplat dispatch build-claim` writes): DOCUMENTS names them, PUBLIC is OUTPUTS plus DOCUMENTS. `parse_page` reads OUTPUTS by
-default; the release comparison and the house rule (`schema_problems`) read PUBLIC.
+`cplat dispatch build-claim` writes): DOCUMENTS names them. It lists two line formats of `cplat events` (spec 282): STREAMS names the
+event line and the control line. PUBLIC is OUTPUTS plus DOCUMENTS plus STREAMS. `parse_page` reads OUTPUTS by default; the release
+comparison and the house rule (`schema_problems`) read PUBLIC.
 
   parse_page(text, names=OUTPUTS) -> {name: Output}  the page's tables of those names; raises PageError (with the line number)
   check_output(output, doc) -> [problem]        a document against its table; [] when it conforms
@@ -13,7 +14,7 @@ default; the release comparison and the house rule (`schema_problems`) read PUBL
   page_at(repo, ref) -> text | None             the page at a ref, None when it has none
   names_raise(text, name, schema) -> bool       a changelog fragment names the output and `schema <n>`
   schema_problems(repo) -> [problem]            the house rule `json-schema`: a raised number needs a fragment
-  PAGE, OUTPUTS, DOCUMENTS, PUBLIC, TYPES, PageError, Field, Output
+  PAGE, OUTPUTS, DOCUMENTS, STREAMS, PUBLIC, TYPES, PageError, Field, Output
 
 Nothing here prints. Git runs without a shell and a failure gives None. See docs/JSON-OUTPUTS.md for the page format.
 """
@@ -28,7 +29,8 @@ PAGE = "docs/JSON-OUTPUTS.md"
 OUTPUTS = ("cplat next --json", "cplat needs --json", "cplat dispatch status --json",
            "cplat dispatch plan --json", "cplat dispatch report --json", "cplat runs --json")
 DOCUMENTS = ("cplat dispatch claim", "cplat dispatch build-claim")
-PUBLIC = OUTPUTS + DOCUMENTS
+STREAMS = ("cplat events", "cplat events (control line)")
+PUBLIC = OUTPUTS + DOCUMENTS + STREAMS
 TYPES = ("string", "integer", "number", "boolean", "object", "array")
 NULLS = ("no", "yes", "absent")
 
@@ -178,6 +180,8 @@ def check_output(output: Output, doc: dict) -> list[str]:
     carried = doc.get("schema") if isinstance(doc, dict) else None
     if isinstance(carried, bool) or carried != output.schema or not isinstance(carried, int):
         problems.append(f"{n}: schema: the page names {output.schema}, the output carries {carried!r}")
+    if n in STREAMS and isinstance(doc, dict):      # a line of `cplat events` holds no other text (AC-282.2)
+        problems.extend(f"{n}: {key}: not on the page" for key in doc if key not in output.fields)
     for path, field in output.fields.items():
         if path == "schema":
             continue

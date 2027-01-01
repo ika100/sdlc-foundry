@@ -111,7 +111,7 @@ def test_compare_reports_a_null_change_only_when_it_widens():
 
 
 def test_public_adds_the_two_documents_and_parse_page_reads_the_names_it_is_given():
-    assert jo.PUBLIC == jo.OUTPUTS + jo.DOCUMENTS and len(jo.DOCUMENTS) == 2
+    assert jo.PUBLIC == jo.OUTPUTS + jo.DOCUMENTS + jo.STREAMS and len(jo.DOCUMENTS) == 2
     doc = jo.DOCUMENTS[0]
     text = page(SCHEMA) + f"## `{doc}`\n\nSchema: 1\n\nFor x.\n\n{HEAD}{SCHEMA}"
     assert tuple(jo.parse_page(text)) == jo.OUTPUTS

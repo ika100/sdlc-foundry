@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+import tempfile
 from pathlib import Path
 
 import core
@@ -28,6 +29,10 @@ KEY = "land_replan"
 CHANGELOG = "back to building: re-plan after a land conflict (spec 266)"
 MARKER = re.compile(r"^(?:<{7}|>{7}) ", re.M)
 _TASK_ID = r"(?<![\w-]){}(?![\w-])"
+
+
+class CannotStart(PlatformError):
+    """Spec 295: a condition the land re-plan cannot start under; the message names it (`begin` stops once with it)."""
 
 
 class LandStop(Exception):
@@ -209,12 +214,64 @@ def _reopen(sp: specmod.Spec, tasks: list[str]) -> None:
     for t in tasks:
         edited = _clear_done_in_text(text, t)
         if edited is None:
-            raise PlatformError(f"{sp.id}: the layout of plan.md is not one `replan-land` can edit (task {t})")
+            raise CannotStart(f"{sp.id}: the layout of plan.md is not one `replan-land` can edit (task {t})")
         text = edited
     path.write_text(text)
 
 
 # ---------------- start ----------------
+
+def _set_aside(repo: Path, sp: specmod.Spec) -> str:
+    """AC-295.4: the uncommitted changes to tracked files as one commit on a local ref (plumbing, never `git stash`), then a
+    clean tree. Returns the `SET ASIDE` line."""
+    head = _git(repo, "rev-parse", "HEAD")
+    index = _git(repo, "rev-parse", "--path-format=absolute", "--git-path", "index")
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_index = Path(tmp) / "index"
+        if Path(index).is_file():
+            tmp_index.write_bytes(Path(index).read_bytes())
+        env = {"GIT_INDEX_FILE": str(tmp_index)}
+        for args in (["add", "-u"], ["write-tree"]):
+            got = ship.run(["git", *args], cwd=repo, check=False, env=env)
+            if got.returncode != 0:
+                raise CannotStart(f"the uncommitted changes could not be set aside: {(got.stderr or got.stdout).strip()}")
+    tree = got.stdout.strip()
+    msg = f"cplat: set aside before the land re-plan of {sp.id}"
+    commit = _git(repo, *core.git_identity(repo), "commit-tree", tree, "-p", head, "-m", msg)
+    ref = f"refs/cplat/set-aside/{sp.number}-{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
+    _git(repo, "update-ref", ref, commit)
+    count = len([ln for ln in _git(repo, "diff", "--name-only", head, commit).splitlines() if ln])
+    _git(repo, "reset", "-q", "--hard", "HEAD")
+    return f"SET ASIDE {count} changed files to {ref}"
+
+
+def _join_diverged(repo: Path, branch: str) -> None:
+    """AC-295.3: merge `origin/<branch>` into the local branch; no force, no rebase. A conflict aborts the merge and stops."""
+    ident = core.git_identity(repo)
+    got = ship.run(["git", *ident, "merge", "--no-ff", "--no-commit", f"origin/{branch}"], cwd=repo, check=False)
+    if got.returncode == 0:
+        _git(repo, *ident, "commit", "-q", "-s", "--no-edit")
+        return
+    conflicts = [ln for ln in _git(repo, "diff", "--name-only", "--diff-filter=U", check=False).splitlines() if ln]
+    ship.run(["git", "merge", "--abort"], cwd=repo, check=False)
+    where = f"; merging them conflicts in {_paths_text(conflicts)}" if conflicts else ""
+    raise CannotStart(f"{branch} and origin/{branch} have diverged{where}")
+
+
+def begin(repo: Path, spec_ref: str) -> tuple[int, list[str]]:
+    """Spec 295: `start`, and every reason it cannot start stops once (`STOPPED: the land re-plan could not start: …`, exit 4)."""
+    prefix = "the land re-plan could not start:"
+    try:
+        return start(repo, spec_ref)
+    except PlatformError as e:
+        reason = f"{prefix} {e}"
+        try:
+            has_state = ship.load_state(repo) is not None
+        except PlatformError:
+            has_state = False
+        if not has_state:
+            raise PlatformError(reason) from e
+        return 4, [_stop(repo, reason)]
 
 def _now() -> str:
     return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -254,27 +311,32 @@ def start(repo: Path, spec_ref: str) -> tuple[int, list[str]]:
     """`cplat component build replan-land`: exit code and lines."""
     sp = specmod.find(repo, spec_ref)
     if not sp.plan:
-        raise PlatformError(f"{sp.id} has no plan.md", hint=f"run `/component:plan {sp.number}`")
+        raise CannotStart(f"{sp.id} has no plan.md", hint=f"run `/component:plan {sp.number}`")
     st = ship.load_state(repo)
     lr = (st or {}).get(KEY) or {}
     if not st or st.get("spec") != sp.id or lr.get("state") != "pending":
-        raise PlatformError(f"{sp.id} has no pending land re-plan",
-                            hint="`cplat component ship land` records one when the PR conflicts with main")
+        raise CannotStart(f"{sp.id} has no pending land re-plan",
+                          hint="`cplat component ship land` records one when the PR conflicts with main")
+    if replan.pending(repo, sp.id):
+        raise CannotStart("a re-plan is pending already", hint="finish it: `cplat component build replan-commit`")
+    notes: list[str] = []
+    if _git(repo, "status", "--porcelain", "--untracked-files=no"):
+        notes.append(_set_aside(repo, sp))
     branch = _git(repo, "branch", "--show-current")
     if st.get("branch") and branch != st["branch"]:
-        raise PlatformError(f"this checkout is on {branch or 'no branch'}, not on {st['branch']}")
-    if _git(repo, "status", "--porcelain", "--untracked-files=no"):
-        raise PlatformError("the working tree has uncommitted changes to tracked files",
-                            hint="commit or discard them, then run it again")
-    if replan.pending(repo, sp.id):
-        raise PlatformError("a re-plan is pending already", hint="finish it: `cplat component build replan-commit`")
+        got = ship.run(["git", "checkout", "-q", st["branch"]], cwd=repo, check=False)
+        if got.returncode != 0:
+            last = (got.stderr or got.stdout or "").strip().splitlines()
+            raise CannotStart(f"this checkout is on {branch or 'no branch'}, and {st['branch']} could not be checked out: "
+                              f"{last[-1] if last else 'exit ' + str(got.returncode)}")
+        branch = st["branch"]
     pr = lr.get("pr") or st.get("pr") or "the PR"
     _git(repo, "fetch", "-q", "origin", "main", branch)
     if _ok(repo, "rev-parse", "--verify", "-q", f"origin/{branch}"):
         ahead, behind = (_git(repo, "rev-list", "--left-right", "--count", f"HEAD...origin/{branch}").split() + ["0", "0"])[:2]
         if int(behind) and int(ahead):
-            raise PlatformError(f"{branch} and origin/{branch} have diverged")
-        if int(behind):
+            _join_diverged(repo, branch)
+        elif int(behind):
             _git(repo, "merge", "-q", "--ff-only", f"origin/{branch}")
     base = _git(repo, "rev-parse", "origin/main")
     pre = _git(repo, "rev-parse", "HEAD")
@@ -331,7 +393,7 @@ def start(repo: Path, spec_ref: str) -> tuple[int, list[str]]:
                                             "base": base, "at": pre})
     if order:
         runs.add_to(st.get("run_id"), "land_replans", {"pr": pr, "paths": paths, "tasks": order, "at": _now()})
-    lines = [f"LAND RE-PLAN {sp.id}: {pr} conflicts with main ({replan.short(base)}) in {_paths_text(paths)}"]
+    lines = notes + [f"LAND RE-PLAN {sp.id}: {pr} conflicts with main ({replan.short(base)}) in {_paths_text(paths)}"]
     lines += [f"REOPENED {t}: {_paths_text(owned[t])}" for t in order]
     lines += [f"UNASSIGNED {p}: no task lists it; the architect adds it to the files of exactly one task" for p in unassigned]
     lines += [f"TAKEN FROM MAIN {p}: the gate samples are restamped after the reopened tasks" for p in theirs]
@@ -382,10 +444,12 @@ def commit_land(repo: Path, sp: specmod.Spec, pend: dict[str, dict]) -> tuple[in
     unassigned = [str(p) for p in lr.get("unassigned") or []]
     theirs = [str(p) for p in lr.get("theirs") or []]
     assigned: dict[str, list[str]] = {}
+    joined: dict[str, str] = {}
     for p in unassigned:
         for t in _plan_tasks(sp):
             if _lists(t, p):
                 assigned.setdefault(str(t["id"]), []).append(p)
+                joined.setdefault(p, str(t["id"]))
     pend = dict(pend)
     if assigned:
         _reopen(sp, list(assigned))
@@ -426,6 +490,7 @@ def commit_land(repo: Path, sp: specmod.Spec, pend: dict[str, dict]) -> tuple[in
     ship.save_state(repo, st)
     if assigned:
         runs.add_to(st.get("run_id"), "land_replans", {"pr": lr.get("pr"), "paths": unassigned, "tasks": list(assigned),
+                                                       "assigned": joined,
                                                        "at": _now()})
     try:
         import units
