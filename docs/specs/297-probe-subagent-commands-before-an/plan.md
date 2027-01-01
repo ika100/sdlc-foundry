@@ -24,6 +24,7 @@ tasks:
     covers: [AC-297.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t5
     title: Carry probe passed on a refusal escalation and report probe_missed
     files: [scripts/cplat/escalation_rules.py, scripts/cplat/runs.py, scripts/cplat/runs_report.py, tests/cplat/test_runs_report.py, tests/cplat/test_runs_report_unclassified.py]
