@@ -104,7 +104,6 @@ export default defineConfig({
         {
           label: 'Why sdlc-foundry',
           items: [
-            { label: 'What is an AI SDLC?', slug: 'ai-sdlc' },
             { label: 'The problem', slug: 'problem' },
             { label: 'What you get', slug: 'value' },
             { label: 'Is it for you?', slug: 'fit' },

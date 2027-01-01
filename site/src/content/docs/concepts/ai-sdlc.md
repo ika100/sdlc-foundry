@@ -1,6 +1,8 @@
 ---
 title: "What is an AI SDLC?"
 description: "An AI SDLC is a software development lifecycle in which AI agents do the routine work of each stage and people make the decisions. The stages, the controls and how to start."
+sidebar:
+  order: 1.5
 ---
 
 This page is for team leads and engineers who want to know what an AI SDLC is. It explains the stages, the controls that make agents safe to use, and how to start.
