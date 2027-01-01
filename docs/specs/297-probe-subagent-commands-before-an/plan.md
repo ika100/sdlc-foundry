@@ -31,6 +31,7 @@ tasks:
     covers: [AC-297.8]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t8
     title: Document the subagent-probe category, --add-dir and the probe; add the changelog fragment
     files: [docs/run-gates.md, docs/changelog.d/297-probe-subagent-commands-before-an.added.md]

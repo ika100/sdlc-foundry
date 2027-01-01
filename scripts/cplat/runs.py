@@ -840,6 +840,9 @@ def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, 
                 rec["escalation"] = {"reason": reason, "cause": res.cause, "cause_source": res.source}
                 if res.rule:
                     rec["escalation"]["rule"] = res.rule
+                probe, probe_at = escalation.get("probe"), escalation.get("probe_at")
+                if isinstance(probe, str) and isinstance(probe_at, str) and escalation_rules.refusal(res, reason):
+                    rec["escalation"]["probe"], rec["escalation"]["probe_at"] = probe, probe_at   # AC-297.8
                 if escalation.get("run"):    # a dispatcher unit names the escalated ship run it served (spec 167)
                     rec["escalation"]["run"] = str(escalation["run"])
                 if rec.get("parent"):        # AC-234.6: hand the escalation to the parent's active record
