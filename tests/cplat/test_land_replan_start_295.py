@@ -3,14 +3,18 @@
 The world is the land world of spec 171 with the plan of spec 266 (support_266.py); `replan-land` is called through `cplat.main`.
 The answer to the stop is spec 266's (test_266_answer.py): the stop is recorded as phase `land`, land re-plan `stopped`, cause `decision`.
 """
+import json
+import pathlib
 import re
 
 import pytest
 
+import dispatch_world
+import land_replan
 import ship
 from land171_world import BRANCH, git, make_world
 from support_266 import (SPEC_DIR, build, clean_checkout, commit_all, conflict_in_f, feature_commit, go_back, is_ancestor, state,
-                         tasks)
+                         stopped_spec, tasks)
 
 PLAN_MD = f"{SPEC_DIR}/plan.md"
 COULD_NOT_START = "the land re-plan could not start:"
@@ -153,3 +157,29 @@ def test_a_re_plan_without_ship_state_stops_with_the_same_prefix(world, capsys):
     rc, out, err = build(world, capsys, "replan-land")
     assert rc != 0
     assert f"{COULD_NOT_START} " in out + err and "no pending land re-plan" in out + err
+
+
+@pytest.fixture()
+def dispatch(tmp_path, monkeypatch):
+    """The dispatcher world of spec 167 (test_266_answer.py), under a name of its own: `world` is the land world here."""
+    w = dispatch_world.World(tmp_path, monkeypatch)
+    yield w
+    w.close()
+
+
+def test_the_answer_to_the_could_not_start_stop_goes_on_from_build(dispatch):  # AC-295.5
+    sid = stopped_spec(dispatch, reason="escalated: which way?", phase="land")
+    wt = dispatch.worktree("spec-007")
+    ship_path = pathlib.Path(dispatch_world.git(wt, "rev-parse", "--absolute-git-dir")) / "cplat-ship.json"
+    ship_path.write_text(json.dumps({"spec": sid, "phase": "build", "branch": "feature/007", "pr": "#7",
+                                     "land_replan": {"count": 0, "state": "pending", "pr": "#7", "paths": ["f.txt"]}}))
+    (wt / "docs" / "specs" / sid / "plan.md").unlink()                                   # a plan the re-plan cannot start from
+    rc, lines = land_replan.begin(wt, sid)
+    assert rc == 4 and len(lines) == 1 and lines[0].startswith(f"STOPPED: {COULD_NOT_START}"), lines
+    st = json.loads(ship_path.read_text())
+    assert st["phase"] == "land" and st["land_replan"]["state"] == "stopped"
+    r = dispatch.run("answer", "spec-7", "--answer", "go ahead")
+    assert r.rc == 0, r
+    assert "answered: spec 007; it goes on from build (re-plan after a land conflict)" in r.lines, r
+    st = json.loads(ship_path.read_text())
+    assert st["phase"] == "build" and st["land_replan"]["count"] == 0 and st["land_replan"]["state"] == "pending"
