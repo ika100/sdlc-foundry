@@ -22,6 +22,7 @@ import os
 from pathlib import Path
 
 import runs
+import runs_review
 from core import PlatformError
 
 SCHEMA = 1
@@ -343,7 +344,8 @@ def end(ns: argparse.Namespace) -> list[str]:
     esc = {"reason": ns.reason or "journey stopped", "cause": "unknown"} if ns.outcome == "escalated" else None
     runs.finish(rid, ns.outcome, escalation=esc, fields={"journey": section})
     _pointer().unlink(missing_ok=True)
-    return [f"journey {rid}: {ns.outcome}", *table(section)]
+    closing = runs_review.after(rid)   # spec 287
+    return [f"journey {rid}: {ns.outcome}", *table(section), *([closing] if closing else [])]
 
 
 def note_external_wait(seconds: float, kind: str) -> None:
