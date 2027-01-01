@@ -1,7 +1,7 @@
 ---
 spec_id: 286-benchmark-runs-are-graded-by-hidden
 title: Benchmark runs are graded by hidden tests
-status: building
+status: done
 priority: P1
 shape: platform
 docs: needed
@@ -68,3 +68,4 @@ As a platform maintainer, I want to check each graded task against its reference
 - 2026-12-31 building
 - 2026-12-31 answer to the stop of spec-286.1 approved by the user: "Written by Claude; the user chose on 2026-12-31 that an interactive session does task t2. Task t2 is built, committed and marked done on the branch: hidden tests and reference patches for quick-task and spec 900, checked against the real ika100/todo-api at 136a96f (reference passes all, the unmodified pin fails). It also fixed run_tests of t1 (--all-extras, the checkout's own .venv). Do not redo t2 and do not clone the sample; go on with t3. No permission changes."
 - 2027-01-01 answer to the stop of spec-286.2 approved by the user: "The user approved the test fix: plain() in tests/cplat/test_286_trials.py removes only the commas inside numbers; it is committed and recorded with test-diff --approve, and the 18 tests of the file pass. Mark t3 done and go on with the plan."
+- 2027-01-01 done
