@@ -46,6 +46,7 @@ import codescan
 import codescan_land
 import core
 import escalation_rules
+import events
 import failsum
 import feedback
 import ghaccess
@@ -2571,6 +2572,8 @@ def merge_gitops(repo: Path, st: dict, order: str, timeout: float, interval: flo
             if res is not None and res.returncode != 0:
                 detail = (res.stderr or res.stdout or "").strip().splitlines()[-1:] or ["unknown error"]
                 raise PlatformError(f"merging gitops PR {pr} failed: {detail[0]}", hint="escalate: a conflict is a human decision")
+            if res is not None:
+                events.merged(repo, pr)
         info["merged"] = True
         merged_urls.setdefault(pr, t["id"])
         save_state(repo, st)
