@@ -63,7 +63,7 @@ tasks:
 # Plan — 297 Probe subagent commands before an unattended unit
 
 [design.md](design.md) holds the contract: line texts, details and fixes, interfaces, the stream the probe reads, the
-snapshot and the record. [ADR-188](../../adr/188-preflight-asks-claude-code-in-a-capped-probe-session.md) holds the
+snapshot and the record. [ADR-191](../../adr/191-preflight-asks-claude-code-in-a-capped-probe-session.md) holds the
 decision. The change touches no agent or command prompt, template or plugin file, so there is no plugin version bump
 and no rules-register entry. Levels: t1, t3, t4, t5, t8 → t2 → t6 → t7.
 

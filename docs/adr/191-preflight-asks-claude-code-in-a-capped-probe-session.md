@@ -1,4 +1,4 @@
-# ADR-188: Preflight asks claude code in a capped probe session
+# ADR-191: Preflight asks claude code in a capped probe session
 
 **Status:** Proposed (2027-01-01)
 **Extends:** [ADR-076](076-an-unattended-run-gets-its-permissions-per-session-from-a-checked-run-allowlist.md) (the preflight checks what the run's sessions need); spec 207, spec 297

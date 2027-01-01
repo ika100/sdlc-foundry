@@ -3,7 +3,7 @@
 ## Decisions
 
 - The preflight asks Claude Code itself, in one capped probe session per repo and hour. ADR:
-  [docs/adr/188-preflight-asks-claude-code-in-a-capped-probe-session.md](../../adr/188-preflight-asks-claude-code-in-a-capped-probe-session.md).
+  [docs/adr/191-preflight-asks-claude-code-in-a-capped-probe-session.md](../../adr/191-preflight-asks-claude-code-in-a-capped-probe-session.md).
 - The probe lives in five new modules next to the spec-207 ones, so each has its own test seam. `preflight.py` only
   orders the step and wraps its detail in `Failure`:
   - `preflight_roles.py`: the commands per role (AC-297.1);
