@@ -23,7 +23,7 @@ merges every PR.
   never a coordinating session or a subagent, because coordination is the cost the option removes.
 - The reviewer is a new `claude -p` process with only Read, Glob and Grep, whose input `cplat` composes from records
   (spec, diff against `main`, check results, survivors, the change list) and never from what the builder said.
-- In place of the lock: the fault check (`cplat spec mutate --one-session`, at most 20 faults in 1,800 s) and the
+- In place of the lock: the fault check (`cplat spec mutate --one-session`, every possible fault within 1,800 s per round, the tests that import the changed module first and the whole fast suite for each fault still alive, spec 294) and the
   listed, judged changes to tests that exist on `main` and to check settings. An unjudged item counts as refused.
 - Red checks and refusals share one limit of 3 rounds; the next one stops the build without a PR.
 - Only `service-python`, `library-python` and `platform` repos, specs without a `parent:` and with at most 12 active

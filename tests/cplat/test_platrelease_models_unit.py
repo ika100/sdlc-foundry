@@ -25,7 +25,7 @@ def _preflight_world(monkeypatch, tmp_path, check):
 
 
 def test_a_model_only_failure_says_the_models_changed(monkeypatch, tmp_path):
-    _preflight_world(monkeypatch, tmp_path, lambda repo: ([], ["model sonnet: a -> b", "build: run it"]))
+    _preflight_world(monkeypatch, tmp_path, lambda repo, **kw: ([], ["model sonnet: a -> b", "build: run it"]))
     with pytest.raises(core.PlatformError) as e:
         platrelease._preflight(tmp_path)
     assert "eval gate: the models changed since the last release; model sonnet: a -> b; build: run it" in str(e.value)
@@ -33,7 +33,7 @@ def test_a_model_only_failure_says_the_models_changed(monkeypatch, tmp_path):
 
 
 def test_a_prompt_failure_keeps_its_message(monkeypatch, tmp_path):
-    _preflight_world(monkeypatch, tmp_path, lambda repo: (["p.md"], ["build: run it"]))
+    _preflight_world(monkeypatch, tmp_path, lambda repo, **kw: (["p.md"], ["build: run it"]))
     with pytest.raises(core.PlatformError) as e:
         platrelease._preflight(tmp_path)
     assert "eval gate: 1 prompt file(s) changed since the last release and build: run it" in str(e.value)
@@ -53,6 +53,8 @@ def prepared(monkeypatch, tmp_path):
     monkeypatch.setattr(platrelease.changelog, "move_unreleased", lambda *a: "# C\n")
     monkeypatch.setattr(st, "today", lambda: __import__("datetime").date(2026, 1, 1))
     monkeypatch.setattr(ship, "gh", lambda args, cwd, check=True: calls.append(list(args)) or "https://x/pull/1\n")
+
+    monkeypatch.setattr(evalgate, "release_benchmarks", lambda repo, **k: [])   # spec 286: own tests in the trials file
 
     def run(lines, skip=None):
         seen = {}

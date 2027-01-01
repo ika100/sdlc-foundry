@@ -103,6 +103,11 @@ if "--max-turns" in sys.argv and "Reply with the single word ok." in sys.argv:  
     print(json.dumps({"type": "result", "is_error": False, "result": "ok",
                       "usage": {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}}))
     sys.exit(0)
+if "--max-budget-usd" in sys.argv:                                                  # spec 297: the preflight's subagent probe
+    sys.path.insert(0, %(tests)r)
+    import probe_stream
+    print("\n".join(probe_stream.passing_lines(sys.argv[sys.argv.index("-p") + 1])))
+    sys.exit(0)
 sys.path.insert(0, %(scripts)r)
 W = pathlib.Path(%(world)r)
 cfg = json.loads((W / "behave.json").read_text())
@@ -234,7 +239,7 @@ class World:
         self.cfg = {"command": "ship" if command != "build" else "build", "acs": self.acs}
         self.write_cfg()
         exe = self.dir / "claude"
-        exe.write_text(FAKE_CLAUDE % {"py": sys.executable, "scripts": SCRIPTS, "world": str(self.dir), "branch": BRANCH,
+        exe.write_text(FAKE_CLAUDE % {"py": sys.executable, "scripts": SCRIPTS, "tests": str(Path(__file__).parent), "world": str(self.dir), "branch": BRANCH,
                                       "spec_id": SPEC_ID, "sha": SHA, "prelude": fake_prelude()})
         exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
         self.bin = self.dir / "bin"

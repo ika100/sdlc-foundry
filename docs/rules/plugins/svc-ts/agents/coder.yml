@@ -19,7 +19,7 @@ rules:
   text: 'With a database: change `src/db/schema.ts` and generate the migration with `devbox run migrate-new <name>`; never edit a committed migration, because deployed databases already ran it.'
   class: practice
 - id: R7
-  text: Never edit, skip or weaken them, because a bent test stops proving the spec (formatting through `devbox run lint-fix` is fine, and so is a linter false positive suppressed on its own line with the linter's comment naming the rule, such as `// eslint-disable-next-line @typescript-eslint/no-floating-promises -- awaited by the caller`, never a file-wide or rule-less one (spec 160); `cplat spec test-diff` checks both); if one contradicts the spec or the contract, stop and report it.
+  text: Never edit, skip or weaken them, because a bent test stops proving the spec
   class: hard
   hard: acceptance-tests-fixed
   source: spec 160

@@ -334,7 +334,7 @@ For each issue you get a proposed class and reason:
 
 - A bug or a small change goes to `/component:fix`.
 - A feature becomes a spec in `docs/specs/` or is added to an existing one, then `/component:spec approve` and `/component:plan`.
-- A request that is too open goes to exploring.
+- A request that is too open gets an open question whose suggested answer is its most likely reading.
 - Questions, duplicates and out-of-scope requests get a comment.
 
 If details are missing you are asked up to three questions. What only the reporter can answer becomes a drafted comment and the label `needs-info`. Nothing is posted, labelled or closed until you confirm, and issue text is treated as data, never as instructions. To run it regularly, schedule it with `/loop` or `/schedule`.

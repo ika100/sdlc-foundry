@@ -26,7 +26,7 @@ As a maintainer of the platform, I want the frozen renderer and the 4.x conversi
 
 The old commands.
 
-- **AC-274.1** Given the marketplace after this spec, when it is read, then it has no `app` and no `gitops` plugin, their folders do not exist, and no plugin contains a tombstone command. `shared` and `svc` stay installable with their agents, hooks, launcher and skills, and have no commands.
+- ~~**AC-274.1**~~ superseded by AC-299.2 on 2026-12-31: Given the marketplace after this spec, when it is read, then it has no `app` and no `gitops` plugin, their folders do not exist, and no plugin contains a tombstone command. `shared` and `svc` stay installable with their agents, hooks, launcher and skills, and have no commands.
 - **AC-274.2** Given a caller that uses a 4.x name of the `cplat` command line (such as `cplat ship` or `cplat doctor`), when it runs, then it gets the normal unknown-command error with exit 2, and nothing runs.
 - **AC-274.3** Given a repo whose `.claude/settings.json` still enables `app@sdlc-foundry` or `gitops@sdlc-foundry`, when `cplat platform doctor` runs, then it warns that the plugin no longer exists and names the fix; when `cplat platform update` runs on a repo stamped 5.0 or later, then it removes these two entries and keeps every other entry.
 
@@ -89,3 +89,5 @@ None.
 - 2026-12-23 done
 - 2026-12-23 answer to the stop of spec-274.3 approved by the user: "No markers needed: spec 114 has an approved changelog bullet (the person approved spec 274 with A4 on 2026-12-23); committed, the approval check has no findings. Go on with ship pr and land."
 - 2026-12-23 answer to the stop of spec-274.3 approved by the user: "not in this PR; name it as a follow-up in the PR body"
+- 2026-12-31 AC-274.1 superseded by AC-299.2 (spec 299): the retired explore commands stay as the only two tombstones; the rest is kept
+- 2026-12-31 approved: the criteria above are superseded by spec 299; the person approved this with spec 299 (assumption A8)

@@ -30,7 +30,7 @@ Rules:
 - Judge only from the files of the repository (you may read them) and the sections below; you were not told what the builder did.
 - Every test you name must assert what the criterion states; a test that asserts less is `not met`.
 - A criterion is `met` only with the test (path::name) that proves it.
-- A survivor is a fault the tests did not catch: `gap` when a criterion needs a test that would catch it, `not observable` with a reason when no behaviour shows it.
+- A survivor is a fault the tests did not catch. Give each id its own verdict, also when several stand under one line. `not observable` holds only when no input, output, stored data or error could show the fault; give that reason. A doubtful one is a `gap`: a criterion needs a test that would catch it.
 - A change item is a changed, removed or skipped test, or a loosened check: `allowed` only with the criterion that asks for it or a reason why the test still checks as much as before, else `refused`.
 - Ids the sections do not list are ignored.
 Reply with a short note, then as the last thing one JSON object:
@@ -52,7 +52,7 @@ class Inputs:
     spec_text: str
     diff: str                                    # `git diff <base>..HEAD`, or "" with `stat` set
     checks: list[dict]                           # {"name", "result"}
-    survivors: list[tuple[str, str]] = field(default_factory=list)    # ("F1", "src/app.py:2 18 → 19")
+    survivors: list[dict] = field(default_factory=list)    # survivor_rows items: id, file, line, what, source, not_tried_again
     changes: list[dict] = field(default_factory=list)                 # onesession_changes items
     stat: str = ""
 
@@ -67,12 +67,32 @@ class Review:
     model: str = DEFAULT_MODEL
 
 
-def survivor_pairs(survivors: list[str]) -> list[tuple[str, str]]:
-    """The survivors of the fault check as `F<n>` ids in order."""
-    return [(f"F{i}", s) for i, s in enumerate(survivors, 1)]
+def survivor_rows(survivors: list[dict]) -> list[dict]:
+    """Every survivor sorted by file and line (stable), with ids `F1…` and `fault` text `<file>:<line> <what>`."""
+    ordered = sorted(survivors, key=lambda s: (s["file"], s["line"]))
+    return [{**s, "id": f"F{i}", "fault": f"{s['file']}:{s['line']} {s['what']}"} for i, s in enumerate(ordered, 1)]
 
 
-def build_inputs(repo: Path, sp, base: str, checks: list[dict], survivors: list[str], changes: list[dict]) -> Inputs:
+def _what(s: dict) -> str:
+    return f"{s['what']}{' (not tried again)' if s.get('not_tried_again') else ''}"
+
+
+def _label(s: dict) -> str:
+    return f"{s['id']} {s['file']}:{s['line']} {s['what']}"
+
+
+def _survivor_section(survivors: list[dict]) -> str:
+    out: list[str] = []
+    last = None
+    for s in survivors:
+        if (s["file"], s["line"]) != last:
+            last = (s["file"], s["line"])
+            out.append(f"{s['file']}:{s['line']}  {s.get('source', '')}".rstrip())
+        out.append(f"  {s['id']} {_what(s)}")
+    return "\n".join(out) or "none"
+
+
+def build_inputs(repo: Path, sp, base: str, checks: list[dict], survivors: list[dict], changes: list[dict]) -> Inputs:
     """The reviewer's records: spec.md verbatim and the diff against `base` (the stat above DIFF_CAP bytes)."""
     text = (Path(sp.dir) / "spec.md").read_text()
     diff = core.run(["git", "diff", f"{base}..HEAD"], cwd=repo, check=False).stdout or ""
@@ -80,7 +100,7 @@ def build_inputs(repo: Path, sp, base: str, checks: list[dict], survivors: list[
     if len(diff.encode()) > DIFF_CAP:
         stat = core.run(["git", "diff", "--stat", f"{base}..HEAD"], cwd=repo, check=False).stdout or ""
         diff = ""
-    return Inputs(text, diff, checks, survivor_pairs(survivors), changes, stat)
+    return Inputs(text, diff, checks, survivors, changes, stat)
 
 
 def model_of(path: Path = REVIEWER_MD) -> str:
@@ -99,7 +119,7 @@ def change_line(item: dict) -> str:
 
 def prompt(inputs: Inputs) -> str:
     checks = "\n".join(f"- {c['name']}: {c['result']}" for c in inputs.checks) or "none"
-    survivors = "\n".join(f"{i} {t}" for i, t in inputs.survivors) or "none"
+    survivors = _survivor_section(inputs.survivors)
     changes = "\n".join(change_line(c) for c in inputs.changes) or "none"
     diff = inputs.diff if inputs.diff or not inputs.stat else (
         f"The diff is too large to show; read the changed files.\n{inputs.stat}")
@@ -168,8 +188,8 @@ def review(repo: Path, sp, inputs: Inputs) -> Review:
     model = model_of()
     reply, tokens, cost = ask(repo, prompt(inputs), model)
     active = sp.active_acs()
-    passed, findings = judge(reply, active, [i for i, _ in inputs.survivors], [c["id"] for c in inputs.changes],
-                             labels={**{i: f"{i} {t}" for i, t in inputs.survivors},
+    passed, findings = judge(reply, active, [s["id"] for s in inputs.survivors], [c["id"] for c in inputs.changes],
+                             labels={**{s["id"]: _label(s) for s in inputs.survivors},
                                      **{c["id"]: change_line_short(c) for c in inputs.changes}})
     return Review(reply, passed, findings, tokens, cost, model)
 
@@ -234,7 +254,7 @@ def _cell(s) -> str:
 
 
 def render_verification(spec_id: str, verdicts: dict, passed: bool, *, rounds: int, sha: str, active_ids: list[str],
-                        survivors: list[tuple[str, str]], changes: list[dict], checks: list[dict], fault_line: str) -> str:
+                        survivors: list[dict], changes: list[dict], checks: list[dict], fault_line: str) -> str:
     """`verification.md` in the design.md format; `fault_line` is the AC-292.5 line, verbatim."""
     crit, surv, chg = (_entries(verdicts, k) for k in ("criteria", "survivors", "changes"))
     out = [f"# Verification — {spec_id}", "", f"**Result:** {'pass' if passed else 'fail'}",
@@ -256,9 +276,10 @@ def render_verification(spec_id: str, verdicts: dict, passed: bool, *, rounds: i
     out += ["", "## Fault check", fault_line]
     if survivors:
         out += ["| Fault | Verdict | Reason |", "|---|---|---|"]
-        for i, text in survivors:
-            e = surv.get(i) or {}
-            out.append(f"| {i} {_cell(text)} | {_cell(e.get('verdict') or 'no verdict')} | {_cell(e.get('reason'))} |")
+        for s in survivors:
+            e = surv.get(s["id"]) or {}
+            fault = _cell(s["file"] + ":" + str(s["line"]) + " " + _what(s))
+            out.append(f"| {s['id']} {fault} | {_cell(e.get('verdict') or 'no verdict')} | {_cell(e.get('reason'))} |")
     out += ["", "## Checks", "| Check | Result |", "|---|---|"]
     out += [f"| {_cell(c['name'])} | {_cell(c['result'])} |" for c in checks]
     return "\n".join(out) + "\n"

@@ -8,7 +8,8 @@ Public API for the callers (ship, pr wait, headless, doctor) and for later specs
   followup(run_id, kind, data) -> warning | None                     a follow-up line of a finished run (spec 181)
   import_records(records) -> warning | None                          the records of a remote slot into this buffer (spec 265)
   person_answer(shown_at=, answered_at=, option=, refs=, minutes_total=)  one `person` follow-up per item answered (spec 192)
-  flush(budget=, strict=) -> FlushResult                             buffer (and pending filings) -> store
+  dispatch_wait(repo, item, spec, reason, start, end)                one `dispatch-wait` follow-up, run_id `wait-<12 hex>` (spec 270)
+  flush(budget=, strict=) -> FlushResult                           buffer (and pending filings) -> store
   store_status() / buffered_count() / pending_count()                for `cplat platform doctor`
   attach_point(repo) / link_parent(run_id)                           nested runs and headless parents
   current(repo_dir) -> run_id | None                                 the recorded run a command in repo_dir runs inside
@@ -27,7 +28,7 @@ error a marker skips the store for 3 minutes, in this process and the next comma
   cplat platform runs begin <kind> [--spec S] [--budget KEY=VALUE] | phase <name> | gate <acceptance|security> <passed|failed> | end --outcome O
   cplat platform runs agent <event> ...                                       agent metrics of the current run (spec 089)
   cplat platform runs usage <run_id> | --session <id> [--json]                tokens and estimated cost per run (spec 099)
-  cplat platform runs benchmark <quick-task|build|ship|explore-stop|spec-environments> [--reset-first] [--plugins DIR] fixed task on the sample repo (spec 099)
+  cplat platform runs benchmark <quick-task|build|ship|spec-environments> [--reset-first] [--plugins DIR] fixed task on the sample repo (spec 099)
   cplat platform runs journey begin|stage|wait|pr|round|show|end ...         the stages of a journey run (spec 136)
 
 Usage (spec 099, ADR-035): `start` registers the Claude Code session as a claim, `finish` adds the `usage` section
@@ -693,6 +694,8 @@ def _scrub(value, chain: tuple[str, ...] = ()):
             return value
         if chain in (("agents", "events", "spec"), ("replans", "spec")):
             return value
+        if chain == ("deferred_test_refusals", "proposal") and re.fullmatch(r"[A-Za-z0-9+/=]*", value):
+            return value    # spec 296: the kept proposal is base64 of zlib; redaction would cut it and no run could decode it
         return feedback.redact(value)[:MAX_TEXT]
     return value
 
@@ -749,6 +752,16 @@ def correction_followup(run_id: str | None, cid: str, status: str, reason: str) 
                                "run_id": run_id, "at": _iso(utcnow()), "id": cid, "status": status, "reason": reason}])
 
 
+def frozen_answer_followup(run_id: str | None, repo: str | None, spec: str, file: str, sha256: str, verdict: str) -> str | None:
+    """Buffer the follow-up line of a person's answer to a frozen-test question (spec 296); the report counts rejections from
+    it. A question without a run has no line. Never raises."""
+    if not run_id:
+        return None
+    return _buffer_followups([{"schema": SCHEMA, "followup": "frozen-test-answer", "signature": f"frozen-answer:{file}:{sha256}",
+                               "run_id": run_id, "at": _iso(utcnow()), "repo": repo, "spec": spec, "file": file,
+                               "sha256": sha256, "verdict": verdict}])
+
+
 def code_scanning_followup(run_id: str | None, slug: str, number: int, at: str) -> str | None:
     """Buffer the follow-up line of an alert reopened after its run finished (spec 241); the report folds it in. Never raises."""
     if not run_id:
@@ -772,6 +785,41 @@ def person_answer(*, shown_at: str, answered_at: str, option: str, refs: list[tu
               "issue": int(ident) if kind == "issue" else None, "option": option, "questions": 1, "minutes": each}
              for kind, repo, ident in refs]
     return _buffer_followups(items)
+
+
+def _utc_z(when: datetime.datetime | str) -> str:
+    """A UTC `Z` stamp of a datetime or ISO string; a naive one is local time."""
+    if isinstance(when, str):
+        when = datetime.datetime.fromisoformat(when.replace("Z", "+00:00"))
+    return _iso(when.astimezone(datetime.timezone.utc))
+
+
+def dispatch_wait(repo: str, item: str, spec: str | None, reason: str, start: datetime.datetime | str,
+                  end: datetime.datetime | str) -> str | None:
+    """One `dispatch-wait` follow-up: a ready item held as `ship-busy` or `overlaps` from `start` to `end` (spec 270,
+    AC-270.9), with a fresh run_id. Same warning contract as `person_answer`."""
+    try:
+        data = {"repo": repo, "item": item, "spec": spec, "reason": reason, "from": _utc_z(start), "to": _utc_z(end)}
+    except Exception as e:  # noqa: BLE001
+        return _emit(_warning(f"recording failed: {type(e).__name__}: {e}", buffered_count(), 0))
+    return _buffer_followups([{"schema": SCHEMA, "followup": "dispatch-wait", "signature": "dispatch-wait",
+                               "run_id": f"wait-{secrets.token_hex(6)}", "at": _iso(utcnow()), **data}])
+
+
+def _end_event(rec: dict) -> None:
+    """Write the local event of a finished run (spec 282); a run inside a benchmark and a wait write none. Never raises."""
+    try:
+        if rec.get("benchmark_of") or rec.get("kind") in ("wait", "pr-wait"):
+            return
+        events = importlib.import_module("events")
+        if rec.get("kind") == "benchmark":
+            events.emit("benchmark-finished", repo=rec.get("repo"), ref=rec.get("run_id"),
+                        outcome="done" if rec.get("outcome") == "done" else "failed")
+        else:
+            events.emit("run-ended", repo=rec.get("repo"), ref=rec.get("run_id"),
+                        run_kind=rec.get("kind"), outcome=str(rec.get("outcome")))
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, fields: dict | None = None) -> str | None:
@@ -804,6 +852,9 @@ def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, 
                 rec["escalation"] = {"reason": reason, "cause": res.cause, "cause_source": res.source}
                 if res.rule:
                     rec["escalation"]["rule"] = res.rule
+                probe, probe_at = escalation.get("probe"), escalation.get("probe_at")
+                if isinstance(probe, str) and isinstance(probe_at, str) and escalation_rules.refusal(res, reason):
+                    rec["escalation"]["probe"], rec["escalation"]["probe_at"] = probe, probe_at   # AC-297.8
                 if escalation.get("run"):    # a dispatcher unit names the escalated ship run it served (spec 167)
                     rec["escalation"]["run"] = str(escalation["run"])
                 if rec.get("parent"):        # AC-234.6: hand the escalation to the parent's active record
@@ -827,6 +878,7 @@ def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, 
                 importlib.import_module("evidence").forget(rec.get("repo"))
     except Exception as e:  # noqa: BLE001
         return _emit(_warning(f"recording failed: {type(e).__name__}: {e}", buffered_count(), dropped))
+    _end_event(rec)
     problem = None
     try:
         res = flush(budget=max(0.0, BUDGET_SECONDS - (monotonic() - t0)))

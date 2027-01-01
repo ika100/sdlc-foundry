@@ -1,6 +1,6 @@
 # Public JSON outputs of cplat
 
-A tool that watches or operates an [instance](GLOSSARY.md#instance) can read the JSON that `cplat` prints. Six outputs and two documents of a remote slot (the claim and the outcome) are public: this page lists every field a tool may rely on, and a test holds them to it.
+A tool that watches or operates an [instance](GLOSSARY.md#instance) can read the JSON that `cplat` prints. Six outputs, two documents and the lines of `cplat events` are public: this page lists every field a tool may rely on, and a test holds them to it.
 
 ## Rules
 
@@ -182,6 +182,13 @@ The state of one repository's dispatcher: its loop, slots, queue, held and escal
 | `paused` | string | yes | Since when the dispatcher is paused, null when it is not. |
 | `slots` | object | no | The slots for parallel work. |
 | `slots.total` | integer | no | The number of slots. |
+| `slots.ship` | object | no | The ship units against `ship_slots`. |
+| `slots.ship.total` | integer | no | The ship units allowed at once (`ship_slots`, at most the slots). |
+| `slots.ship.running` | integer | no | The ship units not ended, remote claims included. |
+| `slots.ship.claims` | integer | no | Of those, the remote claims under a live lease. |
+| `slots.ship.cap` | integer | no | The ship units the cycle allows now, at most `total`. |
+| `slots.ship.cap_reason` | string | yes | Why `cap` is below `total`: `pace`; null otherwise. |
+| `slots.ship.configured` | boolean | no | True when the policy file sets `ship_slots`. |
 | `slots.units` | array | no | The units that hold a slot. |
 | `slots.units[].slot` | integer | no | The slot the unit holds. |
 | `slots.units[].unit` | string | no | The name of the unit. |
@@ -287,6 +294,12 @@ The state of one repository's dispatcher: its loop, slots, queue, held and escal
 | `today.escalated` | integer | no | The units escalated today. |
 | `release_hold` | object | yes | The hold a release puts on new starts, null without one; the inner keys are not promised. |
 | `platform` | object | yes | The platform checkout the dispatcher runs; the inner keys are not promised. |
+| `host` | object | no | The machine's load against the host limits of the policy. |
+| `host.load` | number | no | The 5-minute load average, one decimal. |
+| `host.max_load` | number | no | `host.max_load` of the policy, else the CPU cores. |
+| `host.free_gib` | number | yes | The available memory in GiB, one decimal; null when it cannot be read. |
+| `host.min_free_gib` | number | no | `host.min_free_memory` of the policy (GiB). |
+| `host.busy` | boolean | no | True when a cycle would hold a start as `host busy` now. |
 | `plan` | object | yes | The plan usage, null in mode cost. |
 | `plan.source` | string | no | Where the usage comes from: reading, estimate, limit or unknown. |
 | `plan.read_at` | string | yes | When the usage was read. |
@@ -381,6 +394,13 @@ What the next cycle of a repository's dispatcher would do: the policy, the budge
 | `warnings[]` | string | no | One warning. |
 | `slots` | object | no | The slots for parallel work. |
 | `slots.total` | integer | no | The number of slots. |
+| `slots.ship` | object | no | The ship units against `ship_slots`. |
+| `slots.ship.total` | integer | no | The ship units allowed at once (`ship_slots`, at most the slots). |
+| `slots.ship.running` | integer | no | The ship units not ended, remote claims included. |
+| `slots.ship.claims` | integer | no | Of those, the remote claims under a live lease. |
+| `slots.ship.cap` | integer | no | The ship units the cycle allows now, at most `total`. |
+| `slots.ship.cap_reason` | string | yes | Why `cap` is below `total`: `pace`; null otherwise. |
+| `slots.ship.configured` | boolean | no | True when the policy file sets `ship_slots`. |
 | `slots.running` | integer | no | The slots in use. |
 | `slots.free` | integer | no | The slots free. |
 | `slots.manual` | array | no | The slots that manual `cplat headless` runs hold. |
@@ -632,3 +652,49 @@ The outcome: what the slot reports back after it built a claim, with the usage i
 | `escalation.reason` | string | no | The reason, in one line. |
 | `run_record` | array | no | The run records of the slot; the items are not promised. |
 | `ended_at` | string | no | When the build ended, as a time stamp with its UTC offset. |
+
+## `cplat events`
+
+Schema: 1
+
+An event line: one thing that finished on this machine, as `cplat events` prints it, one JSON object per line. A session that waits reads these lines instead of polling.
+
+| Field | Type | Null | Meaning |
+|---|---|---|---|
+| `schema` | integer | no | The schema number of this line. |
+| `kind` | string | no | What finished, one of the kinds below; readers ignore kinds they do not know. |
+| `position` | string | no | The position of this event; pass it to `--after` to read what follows it. |
+| `list` | string | no | The id of the event list the event is in. |
+| `seq` | integer | no | The number of the event in its list, from 1, consecutive. |
+| `at` | string | no | When the event was written, as a UTC time stamp. |
+| `repo` | string | yes | The repository as `owner/name`, null when the event has none. |
+| `ref` | string | yes | The run id, claim id, pull request number or release tag, as a string; null for a drain. |
+| `run_kind` | string | yes | The kind of the run for a run that ended (`dispatch` for a remote claim), else null. |
+| `outcome` | string | no | How it ended, one of the outcomes of its kind below. |
+
+The kinds and their outcomes:
+
+- `run-ended`: `done`, `escalated`, `failed`, `abandoned`, `ready-to-land`, `unfinished`, `usage-limit` or `lost`
+- `drained`: `done`
+- `pr-merged`: `merged`
+- `release-finished`: `done` or `failed`
+- `benchmark-finished`: `done` or `failed`
+
+A position is opaque: do not parse or compare it, keep the last one you saw and pass it back with `--after`. No line carries any other text: no reason of a run, title, log line or command.
+
+A release may add event kinds without a new `schema` number; readers ignore kinds they do not know.
+
+## `cplat events (control line)`
+
+Schema: 1
+
+The first line of every `cplat events` run, and a second one when the list is replaced while it follows. It says where the reading starts.
+
+| Field | Type | Null | Meaning |
+|---|---|---|---|
+| `schema` | integer | no | The schema number of this line. |
+| `kind` | string | no | `start` when the reading goes on from the position, `gap` when events may be missing. |
+| `position` | string | no | Where the reading starts: events after it follow. It is opaque; pass it back with `--after`. |
+| `reason` | string | absent | Why there is a gap, `expired` or `replaced`; only on a `gap` line. |
+
+After a `gap` line the command prints the retained events and exits 3: the events between the position you passed and this one are lost.

@@ -186,7 +186,8 @@ def test_the_platform_test_fast_runs_only_the_given_tests_ac_172_3(tmp_path, arg
     uv.write_text(with_prelude('#!/bin/sh\nprintf \'%s\\n\' "$@" > "$UV_OUT"\n'))
     uv.chmod(uv.stat().st_mode | stat.S_IEXEC)
     out = tmp_path / "uv-args.txt"
-    env = {**{k: v for k, v in os.environ.items() if k != "TEST_FAST_WORKERS"}, "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}", "UV_OUT": str(out)}
+    env = {**{k: v for k, v in os.environ.items() if k != "TEST_FAST_WORKERS"}, "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}", "UV_OUT": str(out),
+           "CI": "1"}                                            # CI: no share of the host's workers is claimed (#1954)
     subprocess.run(["bash", "scripts/test-fast.sh", *args], cwd=ROOT, env=env, capture_output=True, check=False)
     assert out.exists(), "scripts/test-fast.sh did not run uv"
     got = out.read_text().splitlines()
@@ -217,7 +218,7 @@ def test_a_python_template_test_fast_runs_only_the_given_file_or_k_expression_ac
 
     def ran(*args):
         p = subprocess.run(["sh", "-c", runner, "sh", *args], cwd=tmp_path, capture_output=True, text=True, check=False,
-                           env={**os.environ, "PYTHONPATH": ""})
+                           env={**{k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}, "PYTHONPATH": ""})
         assert p.returncode == 0, p.stdout + p.stderr
         return sorted(ln.split()[0] for ln in p.stdout.splitlines() if " PASSED" in ln)
 

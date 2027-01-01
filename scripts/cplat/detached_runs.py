@@ -25,7 +25,10 @@ def _dir(cwd: Path | str) -> Path | None:
 
 def make_tmp() -> Path:
     """The temporary folder of one run: its `TMPDIR`."""
-    return Path(tempfile.mkdtemp(prefix="cplat-test-"))
+    base = Path(tempfile.gettempdir()) / f"cplat-test-{os.getpid()}"   # one per live process: runs on a host never share one
+    shutil.rmtree(base, ignore_errors=True)                            # a leftover of a dead process with this pid
+    base.mkdir(mode=0o700)
+    return base
 
 
 def register(cwd: Path | str, pgid: int, tmp: Path) -> Path | None:

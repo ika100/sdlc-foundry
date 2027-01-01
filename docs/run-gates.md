@@ -89,14 +89,15 @@ A `gh api` read of a pull request's `mergeable` or `mergeStateStatus` is not ref
 | `no-repo-allowlist` | `.claude/settings.json` is missing: run `/platform:update` or `cplat adopt` |
 | `blocked-by-settings` | a `deny` or `ask` rule matches a git or gh command the run needs: remove or narrow the rule, or run the command attended |
 | `git-identity` | set `git config --global user.name` and `user.email` (needed for `commit -s`) |
-| `gh-auth` | `gh auth login --hostname <host>`; the login is tried three times over 45 s, so a login that fails for a moment passes, and on macOS a locked login keychain is a possible cause: unlock it |
+| `gh-auth` | `gh auth login --hostname <host>`; the login is tried three times over 45 s; on macOS a locked login keychain is a possible cause: unlock it |
 | `no-push-access` | ask for write access to the repository |
 | `untrusted-folder` | the folder is not trusted and its committed settings set `env`, `permissions.additionalDirectories` or a plugin that is neither installed nor passed with `--plugin-dir`: open `claude` in the folder once and accept the trust dialog |
 | `subagent-tools` | an agent of the run is refused its shell or a command it needs (a deny or ask rule, a missing allow rule, a definition without `Bash`): remove or narrow the named rule, add the allow rule it prints, or add `Bash` to the agent's `tools` |
 | `agent-worktree` | an agent worktree cannot be created, or lands outside the folders the session may work in: run `git worktree prune`, and make `.claude/worktrees` a plain folder inside the repo |
 | `model-unreachable` | a model the run uses is excluded by `availableModels` or `deniedModels`, or cannot be called with this machine's login: change the setting, run `claude /login`, or set a model the account may use |
+| `subagent-probe` | Claude Code refused an agent a command, or the probe ran over 300 s or USD 0.30: apply the printed fix (a rule, or `--add-dir <folder>`) |
 
-The model check call happens only when every other check passed. It is not in the budget, is cached for an hour per model and account, and its tokens are listed under `preflight` in the run's log.
+The model check and the probe run only when every other check passed. Neither is in the budget; both are under `preflight` in the run's log. Both are cached for an hour. The probe tries each agent's commands in its own worktree.
 
 The sessions get a **run allowlist** ([ADR-076](adr/076-an-unattended-run-gets-its-permissions-per-session-from-a-checked-run-allowlist.md)): the feature branch (switch, create), `commit -s`, `push` of that branch without force and `gh pr create`. It applies to this run's sessions only and no settings file is changed; `cplat headless` prints it at the start. Force pushes, pushes to the default branch and merges outside `cplat component ship land` stay refused.
 
@@ -144,7 +145,7 @@ The final gate is never selective. Before a PR is marked ready or landed, `devbo
 - **A refused merge is waited for.** When GitHub refuses the merge because a required check is pending or the head moved, the land waits for the checks of the current head again. It does so at most 3 times inside the merge lock, then stops with `merge refused 3 times: <reason>`.
 - **A ship's land sends a hand-written conflict back to the build.** `cplat component ship land` exits 3 with `back to build:`; the build re-plans the tasks that touch the paths on top of `main`, rebuilds, verifies and lands again. One land re-plan per run, then it stops with cause `decision` ([ADR-166](adr/166-land-conflict-goes-back-to-build.md)). `cplat pr wait --merge` outside a ship is unchanged.
 - **Renumbering.** When another PR took the same ADR or rule number, the land renumbers yours and prints `renumbered ADR-<old> to ADR-<n> (<k> references)` or `renumbered R<old> to R<new> in <path> (<k> references)`. A conflict in any other part of the ADR index or the rule register stays a human decision.
-- **Everything else is a person's decision.** A conflict in any other file, a rebase or a force-push stops the run with "rebase is a human decision", and the merge attempt that stopped is aborted so the branch holds no half-merged state.
+- **Everything else.** A ship's land sends a conflict in any other file back to the build, or stops as "could not be brought up to main". Elsewhere it stops with "rebase is a human decision". A stopped merge is aborted.
 
 ## What a run no longer asks
 

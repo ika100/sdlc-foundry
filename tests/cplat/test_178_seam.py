@@ -84,6 +84,13 @@ def test_a_cplat_variable_of_the_outer_run_does_not_reach_the_test_command(shipp
     assert leaked == [], f"the test command of the unit sees {leaked} of the outer run"
 
 
+def test_the_ship_keeps_its_own_list_of_test_runs(shipped):  # #1918
+    """`cplat quiet` waits for its share of the workers all listed runs hold: with the machine's list, a unit waits for the suite it is in."""
+    env = shipped.env()
+    assert env["CPLAT_TEST_RUNS_DIR"] == str(shipped.tmp / "test-runs")
+    assert (shipped.tmp / "test-runs").is_dir()       # the unit's test run was listed there
+
+
 def test_a_repo_allowlist_without_a_required_rule_stops_the_run_before_any_session(seam):  # AC-178.8
     seam.write_settings(["Bash(devbox run *)", "Read(~/.claude/plugins/**)"], commit=True)      # `Bash(cplat *)` is missing
     res = seam.headless()

@@ -10,7 +10,7 @@ def sp_of(repo):
 
 def test_constants():
     assert st.SHAPES == ("service-python", "library-python", "platform")
-    assert (st.MAX_CRITERIA, st.ROUND_CAP, st.FAULT_BUDGET, st.FAULT_MAX) == (12, 3, 1800, 20)
+    assert (st.MAX_CRITERIA, st.ROUND_CAP) == (12, 3)
     assert st.MARKER == "Build-path: one-session" and st.STATE_FILE == "cplat-one-session.json"
 
 

@@ -10,6 +10,7 @@ from typing import Callable
 
 import core
 import dispatch_state
+import events
 import platrelease_changelog as changelog
 import platrelease_state as st
 import milestones_release
@@ -18,6 +19,10 @@ import ship
 
 APPEAR_WINDOW = 600     # seconds a workflow run may take to show up after its push
 STOP_EXIT = 3
+
+
+class StillRunning(core.PlatformError):
+    """A wait that ended by its time limit while the run still goes: the release is not over, so no event is written."""
 
 
 def wait_for_run(repo: Path, slug: str, list_args: list[str], select: Callable[[list[dict]], list[dict]],
@@ -88,7 +93,7 @@ def _upgrade_e2e(repo: Path, slug: str, sha: str, o) -> None:
                         f"(gh run rerun {url.rstrip('/').rsplit('/', 1)[-1]} -R {slug}) and run the release again",
            "timeout": f"still running after {int(o.timeout)}s"}.get(status)
     if why:
-        raise core.PlatformError(f"upgrade e2e on {sha}: {why}")
+        raise (StillRunning if status in ("timeout", "absent") else core.PlatformError)(f"upgrade e2e on {sha}: {why}")
 
 
 def _gate(repo: Path, sha: str) -> None:
@@ -164,7 +169,7 @@ def _guard(repo: Path, slug: str, tag: str, o) -> None:
     if status == "absent":
         raise core.PlatformError(f"release-guard on {tag}: no run started within {APPEAR_WINDOW // 60} minutes")
     if status == "timeout":
-        raise core.PlatformError(f"release-guard on {tag}: still running after {int(o.timeout)}s: {url}")
+        raise StillRunning(f"release-guard on {tag}: still running after {int(o.timeout)}s: {url}")
 
 
 def _release_issues(repo: Path, tag: str) -> None:
@@ -180,8 +185,19 @@ def _release_issues(repo: Path, tag: str) -> None:
 
 
 def continue_from(repo: Path, state: st.State, version: str, sha: str | None, o) -> int:
-    """merged → tagged → guarding, from the phase the run starts in (or the merge just made)."""
+    """merged → tagged → guarding, from the phase the run starts in (or the merge just made). Writes `release-finished` (spec 282):
+    `failed` when it raises a PlatformError other than StillRunning, `done` before RELEASED:; none at the tag stop."""
     tag, slug = f"v{version}", ship.service_slug(repo)
+    try:
+        return _continue(repo, state, version, sha, o, tag, slug)
+    except StillRunning:
+        raise
+    except core.PlatformError:
+        events.emit("release-finished", repo=slug, ref=tag, outcome="failed")
+        raise
+
+
+def _continue(repo: Path, state: st.State, version: str, sha: str | None, o, tag: str, slug: str) -> int:
     phase = state.phase
     release_url = state.release_url
     if phase == st.GUARD_RED:
@@ -202,5 +218,6 @@ def continue_from(repo: Path, state: st.State, version: str, sha: str | None, o)
         print(f"release: {release_url}")
     _release_issues(repo, tag)
     _guard(repo, slug, tag, o)
+    events.emit("release-finished", repo=slug, ref=tag, outcome="done")
     print(f"RELEASED: {tag}\n  tag: https://github.com/{slug}/tree/{tag}\n  release: {release_url}")
     return 0

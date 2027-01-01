@@ -55,7 +55,7 @@ def test_ci_runs_in_a_temp_folder_that_is_gone_afterwards(ci_repo, monkeypatch, 
 def test_ci_is_a_live_run_and_gets_a_worker_count(ci_repo):
     quiet.main(["--raw", "ci"])
     assert str(os.getpid()) in (ci_repo / "seen").read_text().split()
-    assert int((ci_repo / "workers").read_text()) >= quiet_limit.MIN_WORKERS
+    assert int((ci_repo / "workers").read_text()) == 12   # alone on the host: the whole budget (AC-270.12)
     assert not (ci_repo / "runs" / str(os.getpid())).exists()
 
 

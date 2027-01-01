@@ -249,12 +249,12 @@ def test_the_pr_body_loses_the_tests_first_line_and_names_path_rounds_and_fault_
     import onesession_state
     body = ("## Summary\n\nA change.\n\n## Checklist\n\n- [x] Acceptance tests were written from the approved spec before the code\n"
             "- [x] Tests pass\n")
-    out = onesession_state.pr_body(body, 2, "fault check: 3 of 3 faults caught")
+    out = onesession_state.pr_body(body, 2, "fault check: 3 of 3 faults tried, 3 caught")
     assert "Acceptance tests were written from the approved spec before the code" not in out  # interface: the PR template line that design.md says pr_body removes
     assert "- [x] Tests pass" in out
     assert ("- [x] Built in one session: tests were written with the code; checks, a fault check and an independent review "
             "judged them") in out
-    assert "**Build path:** one-session, rounds 2 of 3 · fault check: 3 of 3 faults caught" in out
+    assert "**Build path:** one-session, rounds 2 of 3 · fault check: 3 of 3 faults tried, 3 caught" in out
     unchecked = onesession_state.pr_body(body.replace("[x] Acceptance", "[ ] Acceptance"), 1, "x")
     assert "Acceptance tests were written" not in unchecked  # interface: the PR template line, unchecked form (design.md pr_body)
 
@@ -346,7 +346,8 @@ def test_a_one_session_record_is_known_by_either_field_ac_292_12():  # AC-292.12
 def bench(workflow, commit_sha, **extra):                                                # a benchmark record of version 1.0.1
     return {"kind": "benchmark", "outcome": "done", "platform_version": "1.0.1", "run_id": f"r-{workflow}",
             "ended_at": "2026-11-07T10:00:00Z", "usage": {"totals": {"input": 1_000_000}},
-            "benchmark": {"workflow": workflow, "plugins": {"commit": commit_sha, "dirty": False}, **extra}}
+            "benchmark": {"workflow": workflow, "plugins": {"commit": commit_sha, "dirty": False},
+                          "grade": {"passed": 3, "total": 3, "failing": [], "commit": "a" * 40, "error": None}, **extra}}
 
 
 def test_a_one_session_run_never_counts_for_the_release_gate_ac_292_12():  # AC-292.12
@@ -355,9 +356,9 @@ def test_a_one_session_run_never_counts_for_the_release_gate_ac_292_12():  # AC-
 
     def failures(record):
         return evalgate.verdict_runs([record], head_tree="T", tree_of=lambda c: "T", baseline_version="1.0.0", workflows=(w,))[0]
-    assert not any("no benchmark ran" in f for f in failures(bench(w, sha)))
-    assert any("no benchmark ran" in f for f in failures(bench(w, sha, build_path="one-session")))
-    assert any("no benchmark ran" in f for f in failures({**bench(w, sha), "build_path": "one-session"}))
+    assert not any("0 of 1 graded runs" in f for f in failures(bench(w, sha)))
+    assert any("0 of 1 graded runs" in f for f in failures(bench(w, sha, build_path="one-session")))
+    assert any("0 of 1 graded runs" in f for f in failures({**bench(w, sha), "build_path": "one-session"}))
 
 
 def test_a_one_session_run_is_not_in_the_token_baseline_ac_292_12():  # AC-292.12

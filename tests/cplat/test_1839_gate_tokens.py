@@ -3,7 +3,8 @@ import datetime
 
 import evalgate
 import usage_cost
-from support281 import base_bench, new_bench
+from support281 import base_bench
+from support281 import graded_bench as new_bench
 from transcripts import Call
 
 

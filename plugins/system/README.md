@@ -21,7 +21,6 @@ After phase `plan`, `/system:ship` runs `cplat system ship drive`, a detached dr
 | `/system:autonomy show \| set <env> <level> [flags] \| pause \| resume \| undo <event> \| approve <repo>#<n>` | Optional, off by default: show and change what an engine may do per environment (`cplat system autonomy`); lowering and pausing act at once, a higher level after the pull request merges. See [autonomy.md](../../docs/autonomy.md) |
 | `/system:set --env <name> …` | Change a system-wide setting of one or more environments, including `--observability lgtm|none|off` and `--notify <to>=<SECRET>|off` (alert targets; the secret is set with `gh secret set`) (`cplat system set`, one `--env` group per environment); one PR |
 | `/system:restore <env> [--backup <name\|latest>] [--replace] [--confirm prod]` | Restore an environment from a Velero backup |
-| `/system:explore <topic \| #issue>` | Optional, read-only conversation before the system spec: it ends in a DECIDED block that `/system:spec` takes; writes nothing |
 | `/system:spec <desc>` · `approve <id>` · `--amend <id> <change>` | System spec in `docs/specs/<NNN>-<slug>/spec.md`; asks you its open questions and for approval |
 | `/system:spec [--all\|show <id>\|done <id> <repo>\|abandon <id>]` | System specs and plan progress |
 | `/system:plan <id> [--no-merge]` | Planner, then `docs/plan/<spec_id>.md` validated by `plan-check` (every criterion assigned, topo order), then the plan PR merged on green CI (`--no-merge`: left for review) |

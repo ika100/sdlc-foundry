@@ -46,6 +46,7 @@ and run it for real. Everything that can be code is code (and has tests in tests
   cplat platform rules check|rebaseline [--only PATH …] [--json] [--reason WHY] every prompt rule classified, reasoned and marked (spec 168)
   cplat platform change-quality [--since vX.Y.Z] [--json]   fix causes, blast radius, change-failure rate (spec 223)
   cplat platform app token|git-credential|setup ...   the owner's GitHub App mints CI and dispatcher tokens (spec 242)
+  cplat platform gate-samples refresh [--check] [--since REF] [--reason TEXT] | leftovers [--json] [--remove OWNER/NAME]   refresh the gate samples (spec 298)
   cplat platform runs init|flush|report|begin|phase|end|agent|gate|usage|benchmark ...   private run records, agent metrics, usage and cost
   cplat system set --env ENV [--promote RULE] [--policy POLICY] [--host HOST] [--observability lgtm|none|off] [--notify TARGET|off]   one environment's promote rule, policy, host, observability or alert notify target
   cplat runs [--json] [--since DAYS] [--repo OWNER/NAME] [--spec ID]   the run list (active and recent runs)
@@ -61,12 +62,12 @@ Plumbing keeps its name:
   cplat taint status | clear <session-id>|--all   sessions that read secret material; only a person clears them
   cplat gitlock hook                   PreToolUse hook: clears a stale empty index.lock before an unattended agent's git write
   cplat adr add <slug> --decision "<one line>" [--offline]   the next ADR from the template and its index row
-  cplat explore context "<topic>" [--json]   read-only context for /component:explore and /system:explore
   cplat pr wait|open…   wait <number|url> [-R owner/repo] [--merge]: CI watch; open --title T: commit -s, push, PR in one step
   cplat dispatch start|plan|status|wait|report|inbox|pause|resume|slots|prioritize|skip|hold ...   run the backlog in slots (spec 167)
   cplat quiet [--raw] <script> | test-fast [--repeat N] -- <test args>  run it with output in a log: one line on success, the failure summary and log path on failure (--raw: the tail)
   cplat validate plan|run|final [--base REF] [--full] [--risk low|medium|high]   change-aware validation of the inner loop
   cplat waits handover [--repo-dir DIR]   the result of the waits a headless session left running (spec 202)
+  cplat events [--after ID] [--follow] [--kind K] [--repo R] [--once] [--timeout S] [--json]   the local events a waiting session reads (spec 282)
   cplat headless <prompt> [--max-runs N] [--max-minutes M] [--quiet HH:MM-HH:MM]   unattended claude -p runs that resume
   cplat deps findings|patch|report ...   patch fixable dependency findings of a red security gate
   cplat alerts poll [--dry-run] [--app APP]   firing alerts become issues
@@ -96,7 +97,8 @@ if os.environ.get("SDLC_DEPS_TRACE"):   # spec 212: started from a recorded test
 NOUNS: dict[str, dict[str, tuple[str, list[str]]]] = {
     "system": {"new": ("newapp", []), "status": ("status", []), "ship": ("appship", []), "plan": ("sysplan", []),
                "restore": ("envrestore", []), "release": ("sysrelease", []),
-               "set": ("systemset", []), "autonomy": ("autonomycmd", []), "wait": ("envwait", ["system"])},
+               "set": ("systemset", []), "autonomy": ("autonomycmd", []), "wait": ("envwait", ["system"]),
+               "github-access": ("ghaccess", [])},
     "component": {"new": ("newsvc", []), "add": ("compose", ["add"]), "set": ("compose", ["set"]), "remove": ("compose", ["remove"]),
                   "ship": ("ship", []), "build": ("buildcmd", []), "release": ("comprelease", []),
                   "ready": ("plugincheck", [])},
@@ -109,15 +111,16 @@ NOUNS: dict[str, dict[str, tuple[str, list[str]]]] = {
     "issue": {"triage": ("triage", [])},
     "platform": {"doctor": ("doctor", []), "update": ("update", []), "versions": ("versions", []), "fleet": ("fleet", []), "runs": ("runs", []), "retro": ("retro", []),
                  "release": ("platrelease", []), "pr-check": ("house_rules", []), "eval-gate": ("evalgate", []), "rules": ("rulescheck", []),
-                 "hold": ("holdcmd", []), "change-quality": ("changequality", []), "app": ("ghapp", [])},
+                 "hold": ("holdcmd", []), "change-quality": ("changequality", []), "app": ("ghapp", []),
+                 "gate-samples": ("gate_refresh", [])},
 }
 
 PLUMBING = {
     "shape": "shapecmd", "feedback": "feedback", "model": "modelcmd", "spec": "spec", "pr": "pr", "quiet": "quiet", "validate": "validate",
     "headless": "headless", "deps": "deps", "alerts": "alerts", "tokens": "tokens", "budget": "budget", "adopt": "adopt",
     "needs": "needs", "notify": "notify", "dispatch": "dispatch", "adr": "adrcmd", "plan": "plancmd",
-    "explore": "explore", "next": "nextcmd", "waits": "waitdetach", "roadmap": "roadmap", "taint": "taint",
-    "gitlock": "gitlockhook",
+    "next": "nextcmd", "waits": "waitdetach", "roadmap": "roadmap", "taint": "taint",
+    "gitlock": "gitlockhook", "events": "eventscmd",
 }
 
 RUNLIST_VALUED = ("--since", "--repo", "--spec")
@@ -147,6 +150,8 @@ def _removed(argv: list[str]) -> str:
     """Spec 273: the line for a removed name (fixed text, never the caller's words), or "". Nothing is imported."""
     if argv[:2] == ["ui", "notify"]:
         return "`cplat ui notify` is `cplat notify` in 6.0"
+    if argv[:1] == ["explore"]:
+        return '`cplat explore` was retired in 7.0: use `cplat spec related "<topic>"`'
     if argv[:1] == ["ui"]:
         return f"`cplat ui` {_GONE}"
     if argv[:2] == ["platform", "ui"]:

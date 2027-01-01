@@ -21,17 +21,22 @@ _git_auto_maintenance_off()
 
 def _own_tmpdir() -> None:
     """#1666: a suite started without `cplat quiet` keeps what its tests leave (uv-<hash>.lock) out of the shared temp folder.
-    Set at import in the controller, so xdist workers inherit it; removed when the process ends."""
+    Set at import in the controller, so xdist workers inherit it; removed when the process ends, or by a later run when this one
+    was killed (suitetemp.py)."""
     import atexit
-    import shutil
     import tempfile
 
     if os.environ.get("PYTEST_XDIST_WORKER"):
         return
-    own = tempfile.mkdtemp(prefix="cplat-suite-")
-    os.environ["TMPDIR"] = own
+    import suitetemp
+    base = Path(tempfile.gettempdir())
+    suitetemp.sweep(base)
+    own, _lock = suitetemp.create(base)   # the descriptor stays open, and so the lock held, until the process ends
+    os.environ["TMPDIR"] = str(own)
+    os.environ["CPLAT_NO_LEFTOVER_SWEEP"] = "1"
+    os.environ["CPLAT_UNIT_TMP_ROOT"] = str(own)  # #1899: the per-worktree folders of units started for temporary repos go with the run
     tempfile.tempdir = None
-    atexit.register(shutil.rmtree, own, True)
+    atexit.register(suitetemp.remove, own)
 
 
 _own_tmpdir()
@@ -70,6 +75,19 @@ def _gh_guard_dir(tmp_path_factory):
     gh.write_text(with_prelude('#!/bin/sh\necho "tests never call GitHub: gh $*" >&2\nexit 127\n'))
     gh.chmod(0o755)
     return d
+
+
+@pytest.fixture(autouse=True)
+def _the_subagent_probe_answers_from_a_passing_stream(monkeypatch):
+    """Spec 297: no test starts a real probe session. `preflight_session.REAL_RUN` keeps the original; the probe answers with the
+    stream of `probe_stream.passing_lines` (every command reached the shell, zero usage) unless a test replaces `run` itself."""
+    import preflight_session
+    from probe_stream import passing_lines
+
+    def answer(argv, cwd, env):
+        return preflight_session.Outcome(lines=passing_lines(argv[argv.index("-p") + 1]), stderr="", returncode=0, timed_out=False)
+
+    monkeypatch.setattr(preflight_session, "run", answer)
 
 
 @pytest.fixture(autouse=True)
@@ -156,6 +174,17 @@ def no_real_registry(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_real_grading(monkeypatch):
+    """Spec 286: a graded benchmark run fetches the delivered commit and runs the hidden tests (network, uv, minutes); tests never do.
+    `grade` answers one passing test. Spec 286's own tests restore the saved original, `runs_bench_grade.REAL_GRADE`."""
+    import runs_bench_grade
+    if not hasattr(runs_bench_grade, "REAL_GRADE"):
+        runs_bench_grade.REAL_GRADE = runs_bench_grade.grade
+    monkeypatch.setattr(runs_bench_grade, "grade",
+                        lambda workflow, task, repo, pr, state: {"passed": 1, "total": 1, "failing": [], "commit": "0" * 40, "error": None})
+
+
+@pytest.fixture(autouse=True)
 def no_real_suite_times(monkeypatch):
     """Spec 185: the retro reads the suite times of `main` from GitHub; tests never do (no runs). Tests of the real fetch call
     the saved original, `retro_suite.REAL_FETCH`."""
@@ -188,6 +217,8 @@ def no_run_environment(monkeypatch):
     CPLAT_UNIT, CPLAT_RUN_PARENT, ...), so the suite gives the same result inside and outside a run. Tests set their own."""
     for name in [n for n in os.environ if n.startswith("CPLAT_")]:
         monkeypatch.delenv(name, raising=False)
+    # Spec 270 (AC-270.11): a test never sees the load of the machine it runs on; the host tests set their own reading.
+    monkeypatch.setenv("CPLAT_HOST_PROBE", "0.0,64.0")
 
 
 @pytest.fixture(autouse=True)

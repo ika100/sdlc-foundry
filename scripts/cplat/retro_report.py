@@ -438,7 +438,7 @@ def previous_index(report: dict) -> dict:
 
 
 def build(records: list[dict], *, auto_issues: list[dict], open_issues: list[dict], specs: list[dict], week: str, store: str,
-          generated_at: str, malformed: int = 0, rules_to_retire: dict | None = None, explore: dict | None = None,
+          generated_at: str, malformed: int = 0, rules_to_retire: dict | None = None,
           suite_time: dict | None = None, flaky: dict | None = None, followups: list[dict] | None = None) -> dict:
     cur, prev = _split(records, week)
     start, end = week_bounds(week)
@@ -460,13 +460,12 @@ def build(records: list[dict], *, auto_issues: list[dict], open_issues: list[dic
     }
     if rules_to_retire is not None:
         rep["rules_to_retire"] = rules_to_retire
-    if explore is not None:
-        rep["explore"] = explore
     if suite_time is not None:
         rep["suite_time"] = suite_time
     if flaky is not None:
         rep["flaky"] = flaky
     rep["spec_corrections"] = runs_report.aggregate_corrections(cur, followups or [])
+    rep["frozen_test_recorded_approvals"] = runs_report.aggregate_recorded_approvals(cur, followups or [], (start, end))
     rep["model_changes"] = model_ids.changes(records, start, end)
     rep["evidence"] = _evidence(rep)
     return rep
@@ -557,9 +556,6 @@ def _render(report: dict, proposals_md: str | None, public: bool) -> str:
     if r.get("rules_to_retire") is not None:      # a report.json from before spec 168 has none
         import retro_rules     # retro_rules reads the week helpers of this module
         out.append(retro_rules.render(r["rules_to_retire"]).rstrip("\n"))
-    if r.get("explore") is not None:              # spec 188; older report.json files have none
-        import retro_explore
-        out.append(retro_explore.render(r["explore"]).rstrip("\n"))
 
     out.append("## Phases (median / longest)")
     if "runs" in nd or not r["phases"]:
@@ -580,6 +576,8 @@ def _render(report: dict, proposals_md: str | None, public: bool) -> str:
 
     if r.get("spec_corrections") is not None:     # spec 269; older report.json files have none
         out.append(runs_report.corrections_line(r["spec_corrections"]))
+    if r.get("frozen_test_recorded_approvals") is not None:     # spec 296; older report.json files have none
+        out.append(runs_report.recorded_approvals_line(r["frozen_test_recorded_approvals"]))
 
     out.append("## Repos per shape")
     if "runs" in nd:

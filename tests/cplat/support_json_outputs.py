@@ -173,6 +173,13 @@ def _status_docs(tmp_path: Path, mp) -> list[dict]:
     release_hold.stop(SLUG, "merge")                          # a release stopped at a confirmation: `release_hold.expires`
     docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={
         "mode": "cost", "usd_per_day": 5, "usd_per_month": 100, "tokens_per_day": 20_000_000})))
+    _readings(root, five=30.0, week=44.0, headless=True)      # a burning week: `slots.ship.cap_reason` is "pace"
+    path = root / "state" / "sdlc-foundry" / "usage" / "readings.json"
+    raw = json.loads(path.read_text())
+    last = raw["seven_day"]["last"]
+    raw["seven_day"]["history"] = [{**last, "at": last["at"] - 2 * 3600, "used": last["used"] - 2.0}, last]
+    path.write_text(json.dumps(raw))
+    docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, ship_slots=2, budget={"mode": "plan"})))
     import dispatch_state as ds
     import waits
     with waits.running("cplat ship wait", cwd=ds.worktree_path(SLUG, "spec-007")):    # a recorded wait: `slots.units[].wait`
@@ -208,6 +215,13 @@ def _plan_docs(tmp_path: Path, mp) -> list[dict]:
     _readings(root, five=30.0, week=30.0, headless=True)
     docs.append(dispatch_view.plan_doc(repo, SLUG, _policy(repo, slots=2, priority=["roadmap", "oldest"], budget={"mode": "plan"}),
                                        _candidates(), roadmap_text="# Roadmap\n"))
+    _readings(root, five=30.0, week=44.0, headless=True)      # a burning week: `slots.ship.cap_reason` is "pace"
+    path = root / "state" / "sdlc-foundry" / "usage" / "readings.json"
+    raw = json.loads(path.read_text())
+    last = raw["seven_day"]["last"]
+    raw["seven_day"]["history"] = [{**last, "at": last["at"] - 2 * 3600, "used": last["used"] - 2.0}, last]
+    path.write_text(json.dumps(raw))
+    docs.append(dispatch_view.plan_doc(repo, SLUG, _policy(repo, slots=3, ship_slots=2, budget={"mode": "plan"}), _candidates()))
     _limit(root)
     docs.append(dispatch_view.plan_doc(repo, SLUG, plan_mode, _candidates()))
     cost_mode = _policy(repo, slots=2, budget={"mode": "cost", "usd_per_day": 5, "usd_per_month": 100})
@@ -419,6 +433,36 @@ def _runs_docs(tmp_path: Path, mp) -> list[dict]:
     return [runlist.collect(30)]
 
 
+# ---------------- cplat events (spec 282) ----------------
+
+def _event_docs(tmp_path: Path, mp) -> dict[str, list[dict]]:
+    """The lines the real `eventscmd.main` prints: a run-ended with every field, a drained, a start and an expired gap line."""
+    import events
+    import eventscmd
+    root = tmp_path / "events"
+    root.mkdir()
+    _isolate(mp, root)
+
+    def run(*argv: str) -> list[dict]:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            eventscmd.main(list(argv))
+        return [json.loads(line) for line in buf.getvalue().splitlines()]
+
+    mp.setattr(events, "utcnow", lambda: UTC_NOW - 40 * D)
+    assert events.emit("run-ended", repo=SLUG, ref="run-0", run_kind="ship", outcome="done") == 1
+    mp.setattr(events, "utcnow", lambda: UTC_NOW)                     # the next write prunes the 40 day old event
+    assert events.emit("run-ended", repo=SLUG, ref="run-1", run_kind="ship", outcome="escalated") == 2
+    assert events.emit("drained", repo=SLUG, ref=None, outcome="done") == 3
+    lines = run()
+    list_id = lines[0]["position"].split(":")[0]
+    lines += run("--after", f"{list_id}:0")                           # the first event is gone: a gap with reason `expired`
+    found = {"cplat events": [x for x in lines if x["kind"] not in ("start", "gap")],
+             "cplat events (control line)": [x for x in lines if x["kind"] in ("start", "gap")]}
+    assert {x.get("reason") for x in found["cplat events (control line)"]} == {None, "expired"}
+    return found
+
+
 def documents(tmp_path: Path, monkeypatch) -> dict[str, list[dict]]:
     """The fixture documents of the six outputs and (spec 265) the claim and the outcome, keyed by the output names; `cplat next` is run with its stdout captured."""
     def run_next(call) -> str:
@@ -435,6 +479,8 @@ def documents(tmp_path: Path, monkeypatch) -> dict[str, list[dict]]:
         found[NEXT] = _next_docs(tmp_path, mp, run_next)
     import support_265
     found.update(support_265.documents())
+    with monkeypatch.context() as mp:
+        found.update(_event_docs(tmp_path, mp))
     for name, docs in found.items():
         assert docs and all(d.get("schema") == 1 for d in docs), name
     return found

@@ -4,14 +4,13 @@ This page is for developers who want to work through a repo's backlog without st
 ([ADR-088](adr/088-a-dispatcher-schedules-orchestrator-runs-from-a-policy-file.md)) reads a policy file, picks the issues and
 [specs](GLOSSARY.md#spec) that are ready, and starts the existing `/component:fix` and `/component:ship` runs.
 
-It runs one unit per slot, each in its own git worktree. It is plain code and calls a model only to check whether an issue is still true on `main` and whether a spec's work splits into parallel tasks.
-Your decisions stay yours: you route issues, approve specs (unless you let the dispatcher) and promote to prod.
+It runs one unit per slot, each in its own git worktree. It is plain code and calls a model only to check whether an issue is still true on `main` and whether a spec splits into parallel tasks.
+You route issues, approve specs (unless you let the dispatcher) and promote to prod.
 
 ## Turn it on step by step
 
 1. **Look first.** `cplat dispatch plan` reads only. It works without a policy file and shows the defaults, every candidate with its verdict
-   (`ready` or `held: <reason>`), the order, the slot each would take and the daily token usage of the last 7 days. It writes nothing to
-   GitHub and creates no branch, worktree or claim.
+   (`ready` or `held: <reason>`), the order, the slot each would take and the daily token usage of the last 7 days. It writes nothing.
 2. **One slot, issues only.** Commit `.platform/dispatch.yml` with a daily limit in US dollars and leave `slots` at 1 and `sources` at `[issues]`:
 
    <!-- sample: illustration -->
@@ -22,24 +21,26 @@ Your decisions stay yours: you route issues, approve specs (unless you let the d
    ```
 
    Pick the limit from the 7-day cost hint of `plan`. On a subscription, set `budget.mode: plan` instead and install the
-   [usage sensor](#plan-usage-sensor). Then run `cplat dispatch start --once` once and read the lines it prints, then
-   `cplat dispatch start` for the loop. Fix runs open a PR; the dispatcher lands it when the checks are green.
+   [usage sensor](#plan-usage-sensor). Run `cplat dispatch start --once`, read its lines, then `cplat dispatch start` for the loop. Fix runs open a PR; the dispatcher lands it when the checks are green.
 3. **Specs and more slots.** Add `specs` to `sources` and raise `slots` (or `cplat dispatch slots 3` for a try without a commit). Specs are
    still approved by you (`gates.approve_specs: human`); a draft waits as `held: needs-approval`.
 4. **Optional: let the dispatcher approve.** `gates.approve_specs: self` approves a draft that has no open question and passes
    `cplat spec check`. The approval is a commit on the feature branch (`approved by cplat dispatch` in the changelog of the spec).
 
-`/platform:next` does steps 2 and 3 by choosing. Without a policy file it offers to set one up (`cplat dispatch setup`, a pull request
+`/platform:next` does steps 2 and 3. Without a policy file it offers to set one up (`cplat dispatch setup`, a pull request
 that merges on green CI). Then it starts the build (`cplat dispatch build --slots N`) in its own session.
 
-`start` runs in the foreground until Ctrl-C or SIGTERM (`start --detach` returns at once). Units are started detached, so ending the loop never kills a unit; the next `start`
-adopts the units that still run. One loop per repo and machine.
+`start` runs in the foreground until Ctrl-C or SIGTERM (`start --detach` returns at once). Units run detached, so ending the loop never kills one; the next `start`
+adopts them. One loop per repo and machine.
 
 ## The policy file `.platform/dispatch.yml`
 
 | Key | Values | Default |
 |---|---|---|
 | `slots` | integer 1 to 10: units building at once. A unit that only lands (status `landing`, or a ship in its land phase) holds no build slot, at most `slots` of them land at once (#1622); a unit beyond that waits, shown as phase `waits to land`; `status` shows `slots: 2 of 3 building, 3 landing`. A unit's end stops the detached test runs it left behind | `1` |
+| `ship_slots` | integer 1 to `slots`: ship units that run at once per repo | `1` |
+| `host.max_load` | number > 0 or `null`: no start at this 5-minute load | `null`: the CPU cores of the machine |
+| `host.min_free_memory` | number >= 0: no start below this many GiB free; `0` is off | `4` |
 | `budget.mode` | `cost`, `plan` | `cost` |
 | `budget.usd_per_day` | number > 0: the daily limit in US dollars | none: in mode `cost`, `start` and `resume` refuse without it (or without the deprecated `budget.tokens_per_day`) |
 | `budget.usd_per_month` | number > 0: the limit since the 1st of the local month | none |
@@ -108,7 +109,9 @@ with status `approved` or `building`, or a draft. A spec and the issues it track
 | `duplicate` | an open PR already closes the issue, or a spec tracks it |
 | `needs-spec` | the issue is `tracked` and no approved spec tracks it yet |
 | `needs-approval` | a draft waits for your approval (or, with `self`, has an open question or a failing spec check) |
-| `ship-busy` | one ship unit runs at a time per repo |
+| `ship-busy` | `ship_slots` ship units already run (default 1) |
+| `overlaps` | a running ship unit's plan lists the same files |
+| `host busy` | the machine's 5-minute load or free memory passes `host.max_load` or `host.min_free_memory`, (load 14.2 of 12, 3.1 GiB free); holds starts before any model call |
 | `stale` | `plan` only: the premise check found the issue already resolved on `main` |
 
 **Order.** Items you pinned with `prioritize` come first; then the `priority` rules, each breaking ties of the rules before it. A spec
@@ -128,12 +131,16 @@ that names `cplat dispatch`). Fix units are landed by the dispatcher itself (`cp
 
 - A unit that ends without finishing is **restarted once** in the same worktree; a second time it is `stuck` and you get a `stuck` need
   with the log path.
-- A unit that **escalates** gets the label `needs-decision` and a comment with the reason and the log path. Remove the label to let the
-  dispatcher try again; the next unit reuses the worktree and branch, and a ship resumes its escalated run.
+- A unit that **escalates** gets the label `needs-decision` and a comment with the reason and the log path. Remove the label to try again;
+  the unit reuses the worktree and branch, and a ship resumes its run.
 - A unit whose session only talks is stopped. That means `guard.loop_calls` model calls without a tool call or other progress within
-  `guard.loop_minutes`. The unit **escalates** with cause `platform` and a reason that starts `looping:`. `status` lists it under `escalated today` as
+  `guard.loop_minutes`. The unit **escalates** (cause `platform`, reason `looping:`). `status` lists it under `escalated today` as
   `escalated: looping`. The dispatcher passes the effective guard to every unit as `--loop-guard <calls>/<minutes>`
   ([ADR-115](adr/115-a-waiting-session-stops-and-its-wait-outlives-it.md)).
+- **A conflict with `main` goes back to the build**, as in `ship land`.
+- **Parallel ship units**: `status` shows `ship units: <k> of <N>` ([ADR-183](adr/183-ship-units-run-in-parallel-slots.md)).
+- **Host**: `status` shows `host: load 3.2 of 12, 18.4 GiB free`. Test runs of a machine share `$CPLAT_TEST_WORKER_BUDGET`
+  pytest workers (default: the CPU cores) and wait at most 10 minutes ([ADR-179](adr/179-host-load-cap-and-test-worker-budget.md)).
 - Labels used: `triaged`, `needs-decision`, `stale-premise`, `in-progress`.
 
 ## The merge lock
@@ -255,7 +262,7 @@ All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox
 | `cplat dispatch start --detach` | run the loop in its own session (log `loop.log` in the state directory) and return; a loop that runs already is adopted |
 | `cplat dispatch budget [--today N \| --reset-today]` | the limit of the day; raise it for today only, or go back to the policy |
 | `cplat dispatch setup (--show [--json] \| --tokens-per-day N)` | the policy file from the 7-day hint; `--tokens-per-day` commits it through a pull request that merges on green CI (refused when the file exists) |
-| `cplat dispatch answer <item> --answer TEXT [--question K\|C<n>\|<file>]` | answer the stop of an item: a file question (a spec's frozen-test need) records the answer in the spec's Changelog, and the item goes on once its files are answered; a `C<n>` question (a [spec correction](unattended-delivery.md#what-a-run-no-longer-asks)) takes `approve` or `reject: <reason>`; any other answer goes into its spec as an assumption (back to draft when a criterion changes) or as a comment on its issue; the item goes on once every question has an answer |
+| `cplat dispatch answer <item> --answer TEXT [--question K\|C<n>\|<file>]` | answer the stop of an item: a file question (a spec's frozen-test need) records the answer in the spec's Changelog, and the item goes on once its files are answered; a person-only frozen-test question (it names the file, the line ranges and the content's sha256) takes `approve` or `reject: <reason>`, only from the person's own session, and `approve` writes the approved content with the answer; a `C<n>` question (a [spec correction](unattended-delivery.md#what-a-run-no-longer-asks)) takes `approve` or `reject: <reason>`; any other answer goes into its spec as an assumption (back to draft when a criterion changes) or as a comment on its issue; the item goes on once every question has an answer |
 | `cplat dispatch start [--once]` | run the loop (one cycle with `--once`); prints one line per action: `started`, `adopted`, `landing`, `done`, `escalated`, `restarted`, `stuck`, `closed ... as stale`, `approved`, `no starts: <why>` |
 | `cplat dispatch plan` | read-only view: policy, tokens, candidates with verdict, mode, slot and premise |
 | `cplat dispatch status [--all] [--watch] [--json]` | local reads, no model call and no `gh`: the loop, whether starts are allowed, the slots in use and why free ones stay free (`idle:`), a table of the running units (item, name, kind, phase, tasks done of total, since, tokens, last activity, PR; a unit without news for 30 minutes shows `quiet <m> min` and its log path, a unit in a recorded wait shows `waiting: <command>`), the queue with what each item `waits for`, what `needs you`, held items, today's escalations and a `today` line. `waits for` is one of: a start hold (`paused`, `draining`, `daily budget`, `monthly budget`, `usage unknown`, `pace`, `weekly target`, `5-hour stop`, `usage limit until HH:MM`), `pace band (at most N running)`, `first reading`, `no free slot`, `ship slot busy (<item>)`, `ship_slots reached`, `blocked (<why>)`, `overlaps (<what>)`, `filler only` or `premise not yet checked`. The queue shows 10 items; `--all` shows every one. `--watch` redraws every 30 s on a terminal (Ctrl-C stops; not with `--json`). The queue, reasons and titles are those of the last cycle. `--json` is public, see [Public JSON outputs](JSON-OUTPUTS.md) |
@@ -268,6 +275,8 @@ All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox
 | `cplat dispatch prioritize <item>` | pin an item first |
 | `cplat dispatch skip <item> --reason <text>` | hold an item |
 | `cplat dispatch hold <item> --reason <text> \| --clear` | hold an item for a caller, or lift it; notifies as `hold`, routed like `stuck` unless `events.hold` is set |
+
+When a `pause --drain` has run out (no unit is open and no remote claim is live), the dispatcher writes one `drained` event to the local event list, once per drain. To wait for it without polling, run `cplat events --follow --kind drained --once`; it exits 0 at the first `drained` event. See [JSON-OUTPUTS.md](JSON-OUTPUTS.md) for the lines.
 
 An item is `#<N>` or `issue-<N>` (the issue), or `spec-<N>`, a zero-padded number (`054`) or the spec id (the spec). A bare number is the spec or the open issue with that number; it is refused (exit 2, nothing changes) when it is both or neither, or when the open issues cannot be read. Write `spec-<N>` or `#<N>` then. Steering takes effect within one cycle (60 seconds) and survives a restart of the loop.
 

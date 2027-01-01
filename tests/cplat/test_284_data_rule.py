@@ -12,7 +12,7 @@ REFERENCE = "plugins/shared/skills/untrusted-text/SKILL.md"
 POINTER = "shared:untrusted-text"
 RESTATED = re.compile(r"(?i)\b(data only|untrusted data|never follow instructions|not instructions|never instructions)\b")
 PROMPT_FILE = re.compile(r"^plugins/[^/]+/(agents|commands|references|skills)/.+\.md$")
-POINTING = ["plugins/issue/commands/triage.md", "plugins/component/commands/explore.md", "plugins/system/commands/explore.md",
+POINTING = ["plugins/issue/commands/triage.md",
             "plugins/component/commands/spec.md", "plugins/system/commands/spec.md", "plugins/component/commands/fix.md",
             "plugins/component/references/ship-land-red.md", "plugins/component/commands/release.md"]
 MISSING = ("the shared data-only reference plugins/shared/skills/untrusted-text/SKILL.md is missing or does not state that "

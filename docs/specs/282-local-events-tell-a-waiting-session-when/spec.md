@@ -1,7 +1,7 @@
 ---
 spec_id: 282-local-events-tell-a-waiting-session-when
 title: Local events tell a waiting session when something finishes
-status: approved
+status: done
 priority: P1
 shape: platform
 explored: true
@@ -62,6 +62,9 @@ Writing.
 - **A10** `drained` belongs to `pause --drain` only (other option: also when the queue runs empty; affects AC-282.8).
 - **A11** Every run that ends writes its own event, nested ones too, and `run_kind` tells them apart (other option: only the outermost run; affects AC-282.6).
 - **A12** For a remote unit `outcome` is the slot's own word (`ready-to-land`, `done`, `escalated`, `unfinished`, `usage-limit`) or `lost` (other option: map them to the four outcomes of local runs; affects AC-282.7).
+- Decided by the user (2026-12-31, stop of spec-282.2): Re-plan the tasks touching scripts/cplat/cplat.py (build-replan, at most once per task) or hold until the other change on main is understood? Answer: "Decided by the maintainer: resolve the conflict of PR #1867 with main through the land re-plan of spec 266. Merge main, re-plan and rebuild the tasks that touch scripts/cplat/cplat.py and scripts/cplat/runs.py on top of main's code, keep main's behaviour and tests, settle the docs index files, never force-push; then verify and land once the checks are green."
+- Decided by the user (2026-12-31, stop of spec-282.4): ship CI red twice on 120s pytest timeouts (test_178_seam passed alone in 33s; test_180_repo_rules AC-180.4 spec.trace failed alone at 124s); looks like machine load or a slow trace, needs a person to check the machine or run the test on main Answer: "Technical finding, no change of scope: the test_178_seam timeouts are not machine load. Their cause (#1918: the nested ship waited for the outer run's test workers) is fixed on main by #1920 (d75bba85), and this branch does not contain that commit. Bring current main into the branch first. PR #1867 also conflicts with main in docs/backlog.md only (the row of 276 was removed on main, the row of 282 is yours); the user decided on 2026-12-31 that this run resolves its conflicts itself. Then run the checks again and land. If test_180_repo_rules AC-180.4 still times out alone with main merged, stop and report its run time on main as well."
+- Decided by the user (2027-01-01, stop of spec-282.5): May this session run git merge origin/main on the feature branch and resolve docs/backlog.md (keep 282 row, drop 276 row)? Answer: "Done by the user's word: main is merged into this branch (a8e7068b), the one conflict in docs/backlog.md is resolved, and the branch now contains #1920. No merge is needed in the session. Run the checks again and land PR #1867."
 
 ## Notes for the architect
 
@@ -79,3 +82,11 @@ Writing.
 - 2026-12-27 priority P1 proposed: P1: normal bug or feature
 - 2026-12-27 AC-282.2: new kinds may be added later, readers ignore unknown ones (decided by the person)
 - 2026-12-27 approved
+- 2026-12-29 building
+- 2026-12-30 done
+- 2026-12-31 answer to the stop of spec-282.2 approved by the user: "Decided by the maintainer: resolve the conflict of PR #1867 with main through the land re-plan of spec 266. Merge main, re-plan and rebuild the tasks that touch scripts/cplat/cplat.py and scripts/cplat/runs.py on top of main's code, keep main's behaviour and tests, settle the docs index files, never force-push; then verify and land once the checks are green."
+- 2026-12-31 back to building: re-plan after a land conflict (spec 266)
+- 2026-12-31 done
+- 2026-12-31 correction C1 approved by the user: tests/cplat/test_282_events_dispatch.py (sha256 68e1099a8031c58cb9b0b0fa1f83cee3002bbe414b804c7ae189a5f7a8c5d21b)
+- 2026-12-31 answer to the stop of spec-282.4 approved by the user: "Technical finding, no change of scope: the test_178_seam timeouts are not machine load. Their cause (#1918: the nested ship waited for the outer run's test workers) is fixed on main by #1920 (d75bba85), and this branch does not contain that commit. Bring current main into the branch first. PR #1867 also conflicts with main in docs/backlog.md only (the row of 276 was removed on main, the row of 282 is yours); the user decided on 2026-12-31 that this run resolves its conflicts itself. Then run the checks again and land. If test_180_repo_rules AC-180.4 still times out alone with main merged, stop and report its run time on main as well."
+- 2027-01-01 answer to the stop of spec-282.5 approved by the user: "Done by the user's word: main is merged into this branch (a8e7068b), the one conflict in docs/backlog.md is resolved, and the branch now contains #1920. No merge is needed in the session. Run the checks again and land PR #1867."

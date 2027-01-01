@@ -185,7 +185,10 @@ def answers_about(root: Path, f: str, red: str | None = None) -> list[str]:
         texts += [str(q.get("text") or "") if isinstance(q, dict) else str(q) for q in prev.get("questions") or []]
         if names_file(answer, f) or (prev.get("cause") == "decision" and any(names_file(t, f) for t in texts)):
             found.append(answer)
-    found += [a for a in _spec_answers(root, red) if a.strip() and names_file(a, f) and a not in found]
+    import testdiff_person
+    here = testdiff_person.content_sha((root / f).read_bytes() if (root / f).is_file() else None)
+    found += [a for a in _spec_answers(root, red) if a.strip() and names_file(a, f) and a not in found
+              and not ((m := testdiff_person.BOUND.match(a)) and m.group("sha") != here)]   # spec 296: bound to other content
     return found
 
 
@@ -357,9 +360,9 @@ def _record(root: Path, red: str, f: str, old: str, new_bytes: bytes, rule: str,
 
 
 def _refused(root: Path, f: str, task: str | None, why: str, sha256: str | None = None, proposed: str | None = None,
-             diff: str | None = None, spec: str | None = None) -> None:
+             diff: str | None = None, spec: str | None = None, person: dict | None = None) -> None:
     item = {"file": f, "task": task, "reason": why, "at": _now(), "sha256": sha256, "proposed": proposed, "diff": diff,
-            "spec": spec}
+            "spec": spec, "person_only": person is not None, **(person or {})}
 
     def add(rec: dict) -> None:
         rec["deferred_test_refusals"] = [*(rec.get("deferred_test_refusals") or []), item]
@@ -372,10 +375,11 @@ NO_RECORD = "(no spec or answer records "
 REJECTED = "assertion lines changed (the newest answer naming this file does not approve it)"
 
 
-def escalate_hint(f: str, why: str, reason: str, summary: str) -> str:
-    """The escalate line of a refused file. #1513: only the refusal an answer can settle suggests an answer; any other one
-    (criterion ids changed, a test removed, a skip, fewer assertions, a new or deleted file) is the person's own approval,
-    so its question suggests nothing and a system ship never answers it."""
+def escalate_hint(f: str, why: str, reason: str, summary: str, sha256: str | None = None, ranges: str | None = None) -> str:
+    """The escalate line of a refused file. #1513: only the refusal an answer can settle suggests an answer; a person-only
+    refusal (criterion ids changed, a test removed, a skip, fewer assertions, a new or deleted file) asks the person the
+    spec 296 question, whose suggestion a system ship never takes (`appship_sched.person_only`)."""
+    import testdiff_person
     def q(text: str) -> str:
         return text.replace("'", "’")
     head = f"  escalate: cplat component ship escalate '{q(f)}: frozen acceptance test change refused ({q(why)})' --cause decision "
@@ -386,6 +390,8 @@ def escalate_hint(f: str, why: str, reason: str, summary: str) -> str:
     if why.startswith(ANSWERABLE):
         return (head + f"--question 'Apply the proposed change to {q(f)}: {q(reason)}; {q(summary)}? "
                 "(suggested: yes, apply it as a deferred approval)'")
+    if testdiff_person.person_only(why):
+        return head + "--question '" + q(testdiff_person.question(f, why, reason, summary, sha256 or "", ranges or "")) + "'"
     return (head + f"--question 'Only the person can approve this change of {q(f)} ({q(reason)}; {q(summary)}): approve it with "
             f"cplat spec test-diff --approve {q(f)} in your own session, or say how the run goes on without it?'")
 
@@ -393,12 +399,16 @@ def escalate_hint(f: str, why: str, reason: str, summary: str) -> str:
 def defer(root: Path, red: str, files: list[str], task: str | None, reason: str) -> list[tuple[str, bool, str]]:
     """Judge and record each file; [(file, accepted, output text)] in argument order."""
     import answer_records
+    import testdiff_person
     out: list[tuple[str, bool, str]] = []
     spec_found = answer_records.spec_for_answers(root, red)
     for f in files:
         old = last_accepted(root, red, f)
         raw = (root / f).read_bytes() if (root / f).is_file() else None
         new = raw.decode("utf-8", "replace") if raw is not None else None
+        if (said := _recorded(root, red, f, old, raw, new, task)) is not None:    # spec 296: the person's bound answer
+            out.append((f, *said))
+            continue
         if old is not None and new is not None and old == new:
             out.append((f, True, f"{f}: unchanged — nothing recorded"))
             continue
@@ -413,25 +423,67 @@ def defer(root: Path, red: str, files: list[str], task: str | None, reason: str)
             out.append((f, True, f"{lead}{f}: deferred approval recorded (rule: {what}{_retag_text(retag)})"))
             continue
         summary = diff_summary(old, new) if old is not None and new is not None else "no comparable content"
-        _refused(root, f, task, what, sha256=hashlib.sha256(raw).hexdigest() if raw is not None else None, proposed=reason,
-                 diff=summary, spec=spec_found or _spec_id(root, f, new or "", red) or None)
-        back = ""
-        if old is not None and new is not None:
-            if _committed(root, f, raw):
-                # #1566: a committed change put back would leave a staged revert for the next session to trip over
-                back = (f"\n{f}: NOT put back — the change is committed, so reverting it would stage a revert; "
-                        "the file stays as it is and test-diff keeps refusing it until it is approved")
-            elif ((head := _git_bytes(root, "show", f"HEAD:{f}")).returncode == 0
-                  and head.stdout.decode("utf-8", "replace") not in (old, (_git_bytes(root, "show", f"{red}:{f}").stdout or b"").decode("utf-8", "replace"))):
-                # #1759: HEAD holds committed content beyond the red commit and the last accepted one; putting back `old`
-                # would delete it with the next commit. Only the uncommitted edit goes, back to HEAD.
-                if write_back(root, f, head.stdout):
-                    back = (f"\n{f}: put back to its last committed content, not to the last accepted one "
-                            "(committed lines are never removed)")
-            elif _put_back(root, f, old):
-                back = f"\n{f}: put back to its last accepted content"
-        out.append((f, False, f"{lead}{f}: refused — {what}{back}\n{escalate_hint(f, what, reason, summary)}{refusal_fix(f)}"))
+        sha, ranges, person = None, None, None
+        if testdiff_person.person_only(what):     # computed before any put-back
+            sha, ranges = testdiff_person.content_sha(raw), testdiff_person.line_ranges(old, new)
+            person = {"lines": ranges, "question": testdiff_person.question(f, what, reason, summary, sha, ranges),
+                      "blob": store_blob(root, raw) if raw is not None else None, "proposal": testdiff_person.encode(raw)}
+        _refused(root, f, task, what, sha256=sha or (hashlib.sha256(raw).hexdigest() if raw is not None else None),
+                 proposed=reason, diff=summary, spec=spec_found or _spec_id(root, f, new or "", red) or None, person=person)
+        back = _back(root, red, f, old, raw, new)
+        out.append((f, False, f"{lead}{f}: refused — {what}{back}\n{escalate_hint(f, what, reason, summary, sha, ranges)}"
+                              f"{refusal_fix(f)}"))
     return out
+
+
+def _back(root: Path, red: str, f: str, old: str | None, raw: bytes | None, new: str | None) -> str:
+    """The put-back of a refused file, as the line to append (empty when nothing was put back)."""
+    if old is None or new is None:
+        return ""
+    if _committed(root, f, raw):
+        # #1566: a committed change put back would leave a staged revert for the next session to trip over
+        return (f"\n{f}: NOT put back — the change is committed, so reverting it would stage a revert; "
+                "the file stays as it is and test-diff keeps refusing it until it is approved")
+    if ((head := _git_bytes(root, "show", f"HEAD:{f}")).returncode == 0
+            and head.stdout.decode("utf-8", "replace") not in (old, (_git_bytes(root, "show", f"{red}:{f}").stdout or b"").decode("utf-8", "replace"))):
+        # #1759: HEAD holds committed content beyond the red commit and the last accepted one; putting back `old`
+        # would delete it with the next commit. Only the uncommitted edit goes, back to HEAD.
+        if write_back(root, f, head.stdout):
+            return (f"\n{f}: put back to its last committed content, not to the last accepted one "
+                    "(committed lines are never removed)")
+        return ""
+    return f"\n{f}: put back to its last accepted content" if _put_back(root, f, old) else ""
+
+
+def _recorded(root: Path, red: str, f: str, old: str | None, raw: bytes | None, new: str | None,
+              task: str | None) -> tuple[bool, str] | None:
+    """Spec 296, cases 1 and 2 of `--defer`: apply the person's recorded `approve` of exactly the current content, write
+    back the kept proposal when the file holds its last accepted content, or refuse a rejected content. None: case 3."""
+    import testdiff_person
+    ds = testdiff_person.decisions(root, red, f)
+    if not ds:
+        return None
+    sha = testdiff_person.content_sha(raw)
+    d = next((x for x in ds if x.sha256 == sha and (raw is not None or x.lines == "deleted")), None)
+    if d is not None and d.verdict == "reject":
+        return False, f"{f}: rejected by the person on {d.date}: {d.reason}{_back(root, red, f, old, raw, new)}"
+    if d is None and old is not None and raw is not None and new == old:
+        newest = next((x for x in ds if x.verdict == "approve"), None)
+        p = testdiff_person.proposal(root, newest) if newest is not None else None
+        if newest is None or p is None:
+            return None
+        if newest.lines == "deleted":
+            _git_bytes(root, "rm", "--cached", "--quiet", "--ignore-unmatch", "--", f)
+            (root / f).unlink(missing_ok=True)
+            raw = None
+        else:
+            write_back(root, f, p)
+            raw = p
+        d = newest
+    if d is None:
+        return None
+    testdiff_person.record_applied(root, red, f, raw, d, task)
+    return True, f"{f}: approved by the user (recorded answer of {d.date}, lines {d.lines})"
 
 
 def _committed(root: Path, f: str, raw: bytes | None) -> bool:
@@ -443,7 +495,8 @@ def _committed(root: Path, f: str, raw: bytes | None) -> bool:
 def refusal_fix(f: str) -> str:
     """#1566: the tail of the escalate line: the command, the file and the fix, so a refusal never stalls a unit."""
     return (f" [command: cplat spec test-diff --defer {f}, a frozen acceptance test without approval; escalate now, "
-            f"the person records it with cplat spec test-diff --approve {f} --reason '<why>']")
+            f"the person answers it with cplat dispatch answer --question {f}, or with cplat spec test-diff --approve {f} "
+            "--reason '<why>' in their own session]")
 
 
 def _put_back(root: Path, f: str, old: str) -> bool:
