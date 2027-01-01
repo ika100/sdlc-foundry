@@ -132,6 +132,11 @@ if "--max-turns" in sys.argv and "Reply with the single word ok." in sys.argv:  
     print(json.dumps({"type": "result", "is_error": False, "result": "ok",
                       "usage": {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}}))
     sys.exit(0)
+if "--max-budget-usd" in sys.argv:                                                  # spec 297: the preflight's subagent probe
+    sys.path.insert(0, "@@TESTS@@")
+    import probe_stream
+    print("\n".join(probe_stream.passing_lines(sys.argv[sys.argv.index("-p") + 1])))
+    sys.exit(0)
 W = pathlib.Path("@@WORLD@@")
 PY, CPLAT, PLUGIN, HOOKS = "@@PY@@", "@@CPLAT@@", "@@PLUGIN@@", pathlib.Path("@@HOOKS@@")
 SPEC, BRANCH = "@@SPEC@@", "@@BRANCH@@"
@@ -318,7 +323,7 @@ class Seam:
     def claude_text(self) -> str:
         text = CLAUDE
         for key, value in (("PY", sys.executable), ("WORLD", self.dir), ("CPLAT", CPLAT_PY), ("PLUGIN", self.plugin), ("HOOKS", HOOKS),
-                           ("SPEC", SPEC_ID), ("BRANCH", BRANCH)):
+                           ("SPEC", SPEC_ID), ("BRANCH", BRANCH), ("TESTS", Path(__file__).parent)):
             text = text.replace(f"@@{key}@@", str(value))
         return text
 

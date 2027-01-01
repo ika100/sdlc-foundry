@@ -499,6 +499,8 @@ def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buf
     out["frozen_test_recorded_approvals"] = aggregate_recorded_approvals(
         kept, followups, (now - datetime.timedelta(days=since_days), upper))   # AC-296.8 follows the frozen-test decisions
     out["build_paths"] = aggregate_build_paths(kept)   # AC-292.12 (additive)
+    out["probe_missed"] = sum(1 for r in kept if r.get("kind") == "headless" and isinstance(r.get("escalation"), dict)
+                              and r["escalation"].get("probe") == "passed")   # AC-297.8 appends probe_missed
     validation = aggregate_validation(kept)
     if validation["rules"]:   # spec 103: only when a run recorded a validation section
         out["validation"] = validation
@@ -766,6 +768,7 @@ def render_text(agg: dict) -> str:
     lines += [f"  {n}: {_dur(p['median_s'])} / {_dur(p['p90_s'])} (n={p['count']})" for n, p in agg["phases"].items()] or ["  none"]
     lines += _lands_lines(agg.get("lands"))
     lines.append(f"Escalations per cause: {_pairs(agg['causes'])}")
+    lines.append(f"environment stops after a passed probe: {agg.get('probe_missed', 0)}")   # AC-297.8
     lines.append("Top escalation reasons:")
     lines += [f"  {e['count']}  {e['reason']}" for e in agg["escalations"]] or ["  none"]
     lines += _unclassified_lines(agg["unclassified"])

@@ -76,6 +76,19 @@ def _gh_guard_dir(tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
+def _the_subagent_probe_answers_from_a_passing_stream(monkeypatch):
+    """Spec 297: no test starts a real probe session. `preflight_session.REAL_RUN` keeps the original; the probe answers with the
+    stream of `probe_stream.passing_lines` (every command reached the shell, zero usage) unless a test replaces `run` itself."""
+    import preflight_session
+    from probe_stream import passing_lines
+
+    def answer(argv, cwd, env):
+        return preflight_session.Outcome(lines=passing_lines(argv[argv.index("-p") + 1]), stderr="", returncode=0, timed_out=False)
+
+    monkeypatch.setattr(preflight_session, "run", answer)
+
+
+@pytest.fixture(autouse=True)
 def _trace_of_every_spec_reads_each_file_once(request, monkeypatch):
     """AC-180.4 traces all ~220 specs over the same ~650 test files: 150 000 opens and 300 000 `relative_to` calls, 13 s alone and
     over the 120 s timeout when the machine is loaded. Within that one test each file is read once and each path judged once; the
