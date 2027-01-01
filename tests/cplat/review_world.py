@@ -19,6 +19,7 @@ import runs_store
 from retro_world import Lazy, rid
 from test_runs_report import rec
 from usage_support import call, write_session
+from waiting import with_prelude
 
 select_mod = Lazy("runs_review_select")
 session_mod = Lazy("runs_review_session")
@@ -43,7 +44,7 @@ class Reviewer:
         self.timeouts: list = []
         self.hang = False
         self.exe.parent.mkdir()
-        self.exe.write_text(f"""#!{sys.executable}
+        self.exe.write_text(with_prelude(f"""#!{sys.executable}
 import json, os, sys
 from pathlib import Path
 ctl = json.loads(Path({str(self.ctl)!r}).read_text())
@@ -61,7 +62,7 @@ if ctl["mode"] == "crash":
     sys.exit(2)
 print(json.dumps({{"type": "result", "subtype": "success", "is_error": False, "result": ctl["result"],
                    "total_cost_usd": 0.02, "usage": {{"input_tokens": 10, "output_tokens": 5}}}}))
-""")
+"""))
         self.exe.chmod(0o755)
         self.mode = "ok"
         self.answer()

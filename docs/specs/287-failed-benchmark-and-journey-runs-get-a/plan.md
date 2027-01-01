@@ -31,6 +31,7 @@ tasks:
     covers: [AC-287.2]
     parallel_safe: true
     depends_on: [t3]
+    done: true
   - id: t5
     title: Failure causes section in the weekly retro
     files: [scripts/cplat/retro_causes.py, scripts/cplat/retro.py, scripts/cplat/retro_report.py, tests/cplat/test_retro_causes_unit.py]
@@ -44,6 +45,7 @@ tasks:
     covers: [AC-287.8]
     parallel_safe: true
     depends_on: [t5]
+    done: true
   - id: t7
     title: Document transcript reviews and add the changelog fragment
     files: [docs/run-records.md, docs/changelog.d/287-failed-runs-get-a-transcript-review.added.md]
