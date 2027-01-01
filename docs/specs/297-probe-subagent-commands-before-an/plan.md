@@ -17,6 +17,7 @@ tasks:
     covers: [AC-297.4]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: Add preflight_probe_cache (per-clone probe record, inputs key, lock and reservation)
     files: [scripts/cplat/preflight_probe_cache.py]
