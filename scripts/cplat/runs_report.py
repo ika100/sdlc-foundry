@@ -214,6 +214,29 @@ def corrections_line(d: dict) -> str:
             f"paths renamed on main {d['paths_renamed_on_main']})")
 
 
+def aggregate_recorded_approvals(kept: list[dict], followups: list[dict],
+                                 window: tuple[datetime.datetime, datetime.datetime] | None = None) -> dict:
+    """Frozen-test approvals applied from recorded answers, questions asked, answers rejected (spec 296, AC-296.8)."""
+    asked: set[tuple] = set()
+    applied: set[tuple] = set()
+    for r in kept:
+        repo = r.get("repo")
+        for it in _list(r.get("deferred_test_refusals")):
+            if isinstance(it, dict) and it.get("person_only") is True:
+                asked.add((repo, it.get("spec") or r.get("spec"), it.get("file"), it.get("sha256")))
+        for it in _list(r.get("approved_test_diffs")):
+            if isinstance(it, dict) and it.get("kind") == "answer":
+                applied.add((repo, r.get("spec"), it.get("file"), it.get("sha256")))
+    rejected = {(f.get("repo"), f.get("spec"), f.get("file"), f.get("sha256"))
+                for f in followups if f.get("followup") == "frozen-test-answer" and f.get("verdict") == "reject"
+                and (window is None or ((at := _ts(f.get("at"))) is not None and window[0] <= at < window[1]))}
+    return {"applied": len(applied), "asked": len(asked), "rejected": len(rejected)}
+
+
+def recorded_approvals_line(d: dict) -> str:
+    return f"frozen-test approvals applied from recorded answers: {d['applied']} (asked {d['asked']}, rejected {d['rejected']})"
+
+
 def select(records: list[dict], *, since_days: int, repo: str | None, now: datetime.datetime) -> list[dict]:
     """Window, repo filter and run_id dedupe, shared by both reports."""
     cutoff = now - datetime.timedelta(days=since_days)
@@ -403,7 +426,7 @@ def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buf
     last_child = _last_children(selected, records)
 
     follow = {(f.get("run_id"), f.get("signature")): f for f in sorted(followups, key=lambda f: str(f.get("at", "")))
-              if f.get("followup") not in ("deferred-test-approval", "spec-correction")}
+              if f.get("followup") not in ("deferred-test-approval", "spec-correction", "frozen-test-answer")}
     kinds: dict[str, Counter] = {}
     durations: dict[str, list[float]] = {}
     causes: Counter = Counter()
@@ -472,6 +495,9 @@ def aggregate(records: list[dict], followups: list[dict], *, malformed: int, buf
     out["spec_corrections"] = aggregate_corrections(kept, followups)   # AC-269.10 appends the key after the deferred approvals
     folded = frozen_need.fold([[r] for r in sorted(kept, key=lambda r: str(r.get("ended_at") or ""))])   # AC-275.7 follows the spec corrections
     out["frozen_test_decisions"] = {k: folded[k] for k in ("decisions", "specs", "repeats_folded")}
+    upper = datetime.datetime.combine(now.date() + datetime.timedelta(days=1), datetime.time(), tzinfo=now.tzinfo)
+    out["frozen_test_recorded_approvals"] = aggregate_recorded_approvals(
+        kept, followups, (now - datetime.timedelta(days=since_days), upper))   # AC-296.8 follows the frozen-test decisions
     out["build_paths"] = aggregate_build_paths(kept)   # AC-292.12 (additive)
     out["probe_missed"] = sum(1 for r in kept if r.get("kind") == "headless" and isinstance(r.get("escalation"), dict)
                               and r["escalation"].get("probe") == "passed")   # AC-297.8 appends probe_missed
@@ -767,6 +793,8 @@ def render_text(agg: dict) -> str:
     if "frozen_test_decisions" in agg:
         f = agg["frozen_test_decisions"]
         lines.append(f"frozen-test decisions: {f['decisions']} over {f['specs']} specs (repeats folded: {f['repeats_folded']})")
+    if "frozen_test_recorded_approvals" in agg:
+        lines.append(recorded_approvals_line(agg["frozen_test_recorded_approvals"]))
     validation = agg.get("validation") or {}
     if validation.get("rules"):
         lines.append("Validation checks per rule: " + "; ".join(

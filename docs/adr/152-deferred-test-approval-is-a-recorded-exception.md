@@ -17,3 +17,7 @@ Unattended runs go on after a mechanical test fix; code (not a model) judges the
 ## Amendment (spec 275, 2026-12-29)
 
 A one-to-one retag of criterion ids is a deferred approval when a spec on the default branch records it or the person's answer settles it. A Changelog answer counts only from the default branch or a `cplat dispatch answer` commit. Merged, dropped or added ids stay refused.
+
+## Amendment (spec 296, 2026-12-31)
+
+A person-only frozen-test change is approved by the person's `approve` answer through `cplat dispatch answer`, from their own session. The answer is bound to the file and the sha256 of the content shown, it is trusted by spec 275's answer-commit rule and it is recorded as approved by the user. An unattended session's or a resume's answer never counts. A `reject:` answer is not asked again for the same content.

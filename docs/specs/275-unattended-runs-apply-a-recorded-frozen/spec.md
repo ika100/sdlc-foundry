@@ -81,3 +81,4 @@ What stays.
 - 2026-12-28 approved
 - 2026-12-29 building
 - 2026-12-29 done
+- 2026-12-31 AC-296.3 adds the person's content-bound approve of a person-only refusal; AC-275.8 and the one need per spec stay

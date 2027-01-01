@@ -465,6 +465,7 @@ def build(records: list[dict], *, auto_issues: list[dict], open_issues: list[dic
     if flaky is not None:
         rep["flaky"] = flaky
     rep["spec_corrections"] = runs_report.aggregate_corrections(cur, followups or [])
+    rep["frozen_test_recorded_approvals"] = runs_report.aggregate_recorded_approvals(cur, followups or [], (start, end))
     rep["model_changes"] = model_ids.changes(records, start, end)
     rep["evidence"] = _evidence(rep)
     return rep
@@ -575,6 +576,8 @@ def _render(report: dict, proposals_md: str | None, public: bool) -> str:
 
     if r.get("spec_corrections") is not None:     # spec 269; older report.json files have none
         out.append(runs_report.corrections_line(r["spec_corrections"]))
+    if r.get("frozen_test_recorded_approvals") is not None:     # spec 296; older report.json files have none
+        out.append(runs_report.recorded_approvals_line(r["frozen_test_recorded_approvals"]))
 
     out.append("## Repos per shape")
     if "runs" in nd:

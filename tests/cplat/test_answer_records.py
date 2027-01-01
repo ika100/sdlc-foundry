@@ -179,3 +179,27 @@ def test_no_spec_found_is_none(repo):
     assert ar.spec_for_answers(repo, "") is None
     red = commit(repo, "test(7): acceptance tests for 099-missing")
     assert ar.spec_for_answers(repo, red) is None
+
+
+# ---------------- trusted_answer_lines (spec 296) ----------------
+
+
+def test_trusted_answer_lines_carry_date_and_commit(repo):
+    c1 = commit(repo, "docs(spec): answer 1", line("2026-12-01", "first"))
+    ar.record(slug_of(repo), SPEC, c1, "u", "first")
+    assert ar.trusted_answer_lines(repo, SPEC) == [{"date": "2026-12-01", "text": "first", "commit": c1}]
+    assert ar.trusted_answers(repo, SPEC) == ["first"]
+
+
+def test_a_default_branch_line_has_no_commit(repo):
+    git(repo, "checkout", "-q", "main")
+    commit(repo, "docs: answer", line("2026-12-01", "on main"))
+    git(repo, "push", "-q", "origin", "main")
+    git(repo, "checkout", "-q", f"feature/{SPEC}")
+    git(repo, "merge", "-q", "main")
+    assert ar.trusted_answer_lines(repo, SPEC) == [{"date": "2026-12-01", "text": "on main", "commit": None}]
+
+
+def test_record_keeps_lines_verdict_and_blob(repo):
+    e = ar.record(SLUG, SPEC, "a" * 40, "u", "approve", file="t/a.py", sha256="1" * 64, lines="3", verdict="approve", blob="b" * 40)
+    assert (e["lines"], e["verdict"], e["blob"]) == ("3", "approve", "b" * 40)

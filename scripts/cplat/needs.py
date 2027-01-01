@@ -844,7 +844,7 @@ def render(doc: dict) -> str:
     for i in doc["items"]:
         lines.append(f"{i['kind']:<10} {i['stage']:<8} {_what(i)}{i['reason']}" + (f" (cause {i['cause']})" if i.get("cause") else "")
                      + f"  [{i['command']}]")
-        lines += [f"  question {q['key']}: {q.get('reason') or q.get('text') or ''}" + (" (answered)" if q.get("answered") else "")
+        lines += [f"  question {q['key']}: {(q.get('text') if q.get('person_only') else q.get('reason') or q.get('text')) or ''}" + (" (answered)" if q.get("answered") else "")
                   for q in i.get("questions") or []]
     lines.append(f"{len(doc['items'])} item{'s' if len(doc['items']) != 1 else ''} need you")
     lines += [f"unavailable: {u['source']}: {u['error']} (hides {', '.join(u['kinds'])})" for u in doc["unavailable"]]

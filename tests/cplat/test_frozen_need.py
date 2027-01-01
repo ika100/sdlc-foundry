@@ -53,7 +53,8 @@ def test_items_without_sha256_are_left_out():
 def test_the_newest_item_per_file_counts_with_all_fields():
     got = refusals(record("r", [ref(A, "a", "2026-10-22T08:00:00Z"), ref(A, "b", "2026-10-22T09:00:00Z"), ref(B, "c", "2026-10-22T08:30:00Z")]))
     assert [(g["file"], g["sha256"]) for g in got] == [(A, "b" * 64), (B, "c" * 64)]
-    assert set(got[0]) == {"file", "sha256", "reason", "proposed", "diff", "spec", "task", "at"}
+    assert set(got[0]) == {"file", "sha256", "reason", "proposed", "diff", "spec", "task", "at",
+                         "person_only", "lines", "question"}
 
 
 def test_a_refusal_accepted_later_in_the_record_is_not_open():
