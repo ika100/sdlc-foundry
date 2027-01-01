@@ -1,7 +1,7 @@
 ---
 spec_id: 300-open-stops-are-shown-and-asked-in-the
 title: Open stops are shown and asked in the Claude session
-status: building
+status: done
 priority: P1
 shape: platform
 docs: needed
@@ -90,3 +90,4 @@ None.
 - 2027-01-01 answer to the stop of spec-300.1 approved by the user: "yes"
 - 2027-01-01 answer to the stop of spec-300.2 approved by the user: "Yes, the fastest of up to 6 rounds of 20 runs counts and the 100 ms limit stays. This test change is approved and recorded; the serial marking is not wanted."
 - 2027-01-01 answer to the stop of spec-300.2 approved by the user: "No, the load run is not skipped for these tests: with the approved measurement (fastest of up to 6 rounds of 20 runs) they stay in it."
+- 2027-01-01 done
