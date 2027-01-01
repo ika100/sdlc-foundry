@@ -15,7 +15,7 @@ certifi==2026.11.20
     #   httpx
 execnet==2.1.2
     # via pytest-xdist
-fastapi==0.168.1
+fastapi==0.170.4
     # via -r requirements-test.in
 h11==0.16.0
     # via httpcore
