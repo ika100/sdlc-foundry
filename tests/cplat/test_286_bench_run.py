@@ -20,6 +20,11 @@ from test_runs import clock, mem, store, stored  # noqa: F401  (fixtures)
 from test_runs_usage_bench import benchmark_records, tasks, world  # noqa: F401  (fixtures, helpers)
 from usage_support import call, projects, write_session  # noqa: F401
 
+def plain(text):
+    """Without the thousands separators; the commas between words stay."""
+    return re.sub(r"(?<=\d),(?=\d{3})", "", text)
+
+
 PASS = {"passed": 3, "total": 3, "failing": [], "commit": "a" * 40, "error": None}
 FAIL = {"passed": 2, "total": 3, "failing": ["test_count_is_zero_without_todos"], "commit": "b" * 40, "error": None}
 FAULT = {"passed": None, "total": None, "failing": [], "commit": "c" * 40, "error": "grading took longer than 10 minutes"}
@@ -243,7 +248,7 @@ def test_repeat_runs_the_task_n_times_each_from_the_reset_sample_and_sums_up_ac_
     prepared = [c for c in world.log if "checkout" in c and "-B" in c]
     assert len(prepared) == 3 and all("main" in c and tasks()["sample"]["rev"] in c for c in prepared)
     assert len(world.pushed()) >= 3
-    line = next(ln for ln in capsys.readouterr().out.replace(",", "").splitlines() if ln.startswith("benchmark quick-task x3"))
+    line = next(ln for ln in plain(capsys.readouterr().out).splitlines() if ln.startswith("benchmark quick-task x3"))
     assert line == "benchmark quick-task x3: pass^3 yes, pass@3 yes, 3 of 3 runs passed; tokens median 2000 (spread 1000 to 3000)"
 
 
@@ -253,7 +258,7 @@ def test_repeat_with_one_failed_run_says_no_and_exits_one_ac_286_6(  # AC-286.6
     grader.answers = [PASS, FAIL, PASS]
     assert runs.main(["benchmark", "build", "--reset-first", "--repeat", "3"]) == 1
     assert [r["outcome"] for r in benchmark_records(store)] == ["done", "failed", "done"]
-    out = capsys.readouterr().out.replace(",", "")
+    out = plain(capsys.readouterr().out)
     assert "benchmark build x3: pass^3 no, pass@3 yes, 2 of 3 runs passed; tokens median 2000 (spread 1000 to 3000)" in out
 
 
@@ -261,7 +266,7 @@ def test_repeat_one_is_a_single_graded_run_with_a_summary_ac_286_6(world, store,
     grader.answers = [FAIL]   # the world's own session delivers PR #12
     assert runs.main(["benchmark", "quick-task", "--repeat", "1"]) == 1
     assert len(benchmark_records(store)) == 1
-    assert "benchmark quick-task x1: pass^1 no, pass@1 no, 0 of 1 runs passed; tokens median" in capsys.readouterr().out.replace(",", "")
+    assert "benchmark quick-task x1: pass^1 no, pass@1 no, 0 of 1 runs passed; tokens median" in plain(capsys.readouterr().out)
 
 
 def test_without_repeat_there_is_no_summary_line_ac_286_6(world, store, grader, capsys):  # AC-286.6

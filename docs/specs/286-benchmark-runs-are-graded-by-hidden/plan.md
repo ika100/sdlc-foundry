@@ -31,12 +31,14 @@ tasks:
     covers: [AC-286.1, AC-286.2, AC-286.3, AC-286.4, AC-286.5, AC-286.6]
     parallel_safe: true
     depends_on: [t1, t2, t3]
+    done: true
   - id: t5
     title: Eval gate counts graded runs only and judges pass^K with --trials
     files: [scripts/cplat/evalgate.py, tests/cplat/test_evalgate_trials_unit.py, tests/cplat/support281.py, tests/cplat/test_151_eval_gate.py, tests/cplat/test_168_rules_retire_gate.py, tests/cplat/test_180_rules_rebaseline.py, tests/cplat/test_1839_gate_tokens.py, tests/cplat/test_222_ux_measured.py, tests/cplat/test_281_eval_gate.py, tests/cplat/test_284_eval_gate.py, tests/cplat/test_292_ship_runs.py, tests/cplat/test_evalgate_injection_unit.py, tests/cplat/test_evalgate_models_unit.py, tests/cplat/test_pr_one_session.py]
     covers: [AC-286.7, AC-286.8, AC-286.9]
     parallel_safe: true
     depends_on: [t3]
+    done: true
   - id: t6
     title: Release runs the gate with three trials for quick-task and build and writes Benchmark lines
     files: [scripts/cplat/platrelease.py, tests/cplat/test_platrelease_trials_unit.py, tests/cplat/test_platrelease_models_unit.py, tests/cplat/test_platrelease_injection_unit.py]
