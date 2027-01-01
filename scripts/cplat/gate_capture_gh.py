@@ -250,18 +250,32 @@ def _parse_time(text: str) -> dt.datetime:
     return dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
 
 
+def _json_pages(text: str) -> list[dict]:
+    """The rows of `gh api --paginate` output: one JSON array per page."""
+    rows: list[dict] = []
+    dec, i, text = json.JSONDecoder(), 0, text.strip()
+    while i < len(text):
+        page, i = dec.raw_decode(text, i)
+        rows += page if isinstance(page, list) else [page]
+        while i < len(text) and text[i].isspace():
+            i += 1
+    return rows
+
+
 def leftovers(owner: str, now: dt.datetime) -> list[dict]:
     """The capture repos of `owner`: the name pattern and the marker of the same id."""
     step = f"list gate sample captures in {owner}"
-    listed = _gh(["repo", "list", owner, "--json", "name,description,createdAt", "--limit", "1000"], step)
+    login = _gh(["api", "user", "--jq", ".login"], step, check=False).stdout.strip()
+    path = "user/repos?affiliation=owner" if login.lower() == owner.lower() else f"orgs/{owner}/repos?type=private"
+    listed = _gh(["api", "--paginate", f"{path}&per_page=100"], step)
     found: list[dict] = []
-    for r in json.loads(listed.stdout or "[]"):
+    for r in _json_pages(listed.stdout):
         m = NAME_RE.match(r.get("name") or "")
         if not m or r.get("description") != f"{MARKER}{m.group(1)}":
             continue
-        created = _parse_time(r["createdAt"])
+        created = _parse_time(r["created_at"])
         probe = _gh(["api", _package_path(owner, r["name"], step)], step, check=False)
-        found.append({"repo": f"{owner}/{r['name']}", "created_at": r["createdAt"],
+        found.append({"repo": f"{owner}/{r['name']}", "created_at": r["created_at"],
                       "age_minutes": int((now - created).total_seconds() // 60),
                       "images": [] if probe.returncode != 0 else [f"ghcr.io/{owner}/{r['name']}"]})
     return found

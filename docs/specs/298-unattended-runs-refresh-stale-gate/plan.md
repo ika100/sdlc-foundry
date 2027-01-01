@@ -24,6 +24,7 @@ tasks:
     covers: [AC-298.1, AC-298.2, AC-298.3, AC-298.4, AC-298.5, AC-298.6, AC-298.7]
     parallel_safe: false
     depends_on: [t1, t2]
+    done: true
   - id: t4
     title: the build checks at the schedule and refreshes or stops once after the workflow tasks
     files: [scripts/cplat/build_gate.py, scripts/cplat/buildcmd.py, tests/cplat/test_build_gate.py]
