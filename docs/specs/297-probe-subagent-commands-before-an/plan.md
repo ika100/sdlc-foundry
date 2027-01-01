@@ -2,62 +2,61 @@
 spec_id: 297-probe-subagent-commands-before-an
 shape: platform
 spec_hash: 0c418f15d8f5
-summary: After the static checks, one capped probe session per repo and hour starts each shell-using role agent in a real agent worktree and tries its commands; a refusal fails the preflight as subagent-probe, and a later refusal stop after a passed probe is counted
+summary: After the static checks, one capped probe session per repo and hour starts each shell-using role agent in a real
+  agent worktree and tries its commands; a refusal fails the preflight as subagent-probe, and a later refusal stop after a
+  passed probe is counted
 tasks:
-  - id: t1
-    title: Add preflight_roles (the commands per role and the probe lines)
-    files: [scripts/cplat/preflight_roles.py]
-    covers: [AC-297.1]
-    parallel_safe: true
-    depends_on: []
-    done: true
-  - id: t3
-    title: Add preflight_snapshot (repo snapshot, clean-up of the probe's footprint, comparison)
-    files: [scripts/cplat/preflight_snapshot.py]
-    covers: [AC-297.4]
-    parallel_safe: true
-    depends_on: []
-    done: true
-  - id: t4
-    title: Add preflight_probe_cache (per-clone probe record, inputs key, lock and reservation)
-    files: [scripts/cplat/preflight_probe_cache.py]
-    covers: [AC-297.6]
-    parallel_safe: true
-    depends_on: []
-    done: true
-  - id: t5
-    title: Carry probe passed on a refusal escalation and report probe_missed
-    files: [scripts/cplat/escalation_rules.py, scripts/cplat/runs.py, scripts/cplat/runs_report.py, tests/cplat/test_runs_report.py, tests/cplat/test_runs_report_unclassified.py]
-    covers: [AC-297.8]
-    parallel_safe: true
-    depends_on: []
-    done: true
-  - id: t8
-    title: Document the subagent-probe category, --add-dir and the probe; add the changelog fragment
-    files: [docs/run-gates.md, docs/changelog.d/297-probe-subagent-commands-before-an.added.md]
-    covers: [AC-297.3, AC-297.7]
-    parallel_safe: true
-    depends_on: []
-    done: true
-  - id: t2
-    title: Add preflight_session (prompt, argv, running the session with its limits, reading the stream) and keep its usage out of the run
-    files: [scripts/cplat/preflight_session.py, scripts/cplat/runs_usage.py]
-    covers: [AC-297.2, AC-297.3, AC-297.5]
-    parallel_safe: true
-    depends_on: [t1]
-    done: true
-  - id: t6
-    title: Add preflight_subagents (the probe step, fixes, output lines, run-log section)
-    files: [scripts/cplat/preflight_subagents.py]
-    covers: [AC-297.1, AC-297.2, AC-297.3, AC-297.4, AC-297.5, AC-297.6]
-    parallel_safe: true
-    depends_on: [t1, t2, t3, t4]
-  - id: t7
-    title: Run the probe after AC-207.6 from preflight.check and headless; add --add-dir; seams for the tests
-    files: [scripts/cplat/preflight.py, scripts/cplat/headless.py, tests/cplat/conftest.py, tests/cplat/probe_stream.py, tests/cplat/units131_support.py, tests/cplat/seam178_world.py]
-    covers: [AC-297.2, AC-297.3, AC-297.7, AC-297.8]
-    parallel_safe: false
-    depends_on: [t5, t6]
+- id: t1
+  title: Add preflight_roles (the commands per role and the probe lines)
+  files: [scripts/cplat/preflight_roles.py]
+  covers: [AC-297.1]
+  parallel_safe: true
+  depends_on: []
+  done: true
+- id: t3
+  title: Add preflight_snapshot (repo snapshot, clean-up of the probe's footprint, comparison)
+  files: [scripts/cplat/preflight_snapshot.py]
+  covers: [AC-297.4]
+  parallel_safe: true
+  depends_on: []
+  done: true
+- id: t4
+  title: Add preflight_probe_cache (per-clone probe record, inputs key, lock and reservation)
+  files: [scripts/cplat/preflight_probe_cache.py]
+  covers: [AC-297.6]
+  parallel_safe: true
+  depends_on: []
+  done: true
+- id: t5
+  title: Carry probe passed on a refusal escalation and report probe_missed
+  files: [scripts/cplat/escalation_rules.py, scripts/cplat/runs.py, scripts/cplat/runs_report.py, tests/cplat/test_runs_report.py,
+    tests/cplat/test_runs_report_unclassified.py]
+  covers: [AC-297.8]
+  parallel_safe: true
+  depends_on: []
+  done: true
+- id: t8
+  title: Document the subagent-probe category, --add-dir and the probe; add the changelog fragment
+  files: [docs/run-gates.md, docs/changelog.d/297-probe-subagent-commands-before-an.added.md]
+  covers: [AC-297.3, AC-297.7]
+  parallel_safe: true
+  depends_on: []
+  done: true
+- id: t2
+  title: Add preflight_session (prompt, argv, running the session with its limits, reading the stream) and keep its usage
+    out of the run
+  files: [scripts/cplat/preflight_session.py, scripts/cplat/runs_usage.py]
+  covers: [AC-297.2, AC-297.3, AC-297.5]
+  parallel_safe: true
+  depends_on: [t1]
+  done: true
+- id: t7
+  title: Run the probe after AC-207.6 from preflight.check and headless; add --add-dir; seams for the tests
+  files: [scripts/cplat/preflight.py, scripts/cplat/headless.py, tests/cplat/conftest.py, tests/cplat/probe_stream.py, tests/cplat/units131_support.py,
+    tests/cplat/seam178_world.py, scripts/cplat/preflight_subagents.py]
+  covers: [AC-297.2, AC-297.3, AC-297.7, AC-297.8, AC-297.1, AC-297.4, AC-297.5, AC-297.6]
+  parallel_safe: false
+  depends_on: [t5, t1, t2, t3, t4]
 ---
 
 # Plan — 297 Probe subagent commands before an unattended unit
@@ -193,32 +192,10 @@ stream which command each agent was refused.
 order; a passing, a refused, a not-started, a not-tried, a budget-stopped and a timed-out stream each give the right
 verdict; the process group is gone after the limit; a transcript of the probe session is not counted in the run's usage.
 
-## t6 — Add preflight_subagents (the probe step, fixes, output lines, run-log section)
-
-**Files:** scripts/cplat/preflight_subagents.py
-**Covers:** AC-297.1, AC-297.2, AC-297.3, AC-297.4, AC-297.5, AC-297.6
-**Goal:** one function runs the whole probe step and returns the failure, or lets the run go on, with every line and
-log entry the spec asks for.
-
-**Implementation notes:**
-- `check(repo, command, specs, agents, run)` as the design's "The step" pseudocode. Print with `flush=True`.
-- Fixes in the design's order 1 to 4, built from `preflight_rules._refusals(repo, run.deny)`,
-  `preflight_rules._agent_rule`, `denyrules.refuses` and `preflight_rules._PATTERNS`; no `: ` inside a fix.
-- The several-refusals detail: the first refusal's detail plus ` (+<k> more refused; see the run log)`; every refusal
-  with its fix goes to `refusals` in the section.
-- While the session runs, a SIGTERM handler raises `KeyboardInterrupt`; the old handler is restored in `finally`, after
-  `clean_up` and `settle(clone, None)`.
-- The run-log section merged into `preflight` as the design says (keep `model_calls`).
-
-**Done when:** the AC-297.1 to AC-297.6 acceptance tests that call the step with the session seam pass: the `probe:`
-lines and the section; the pass line; each refusal detail with its fix and the `(+k more refused…)` tail; the repo
-unchanged after a pass, a refusal, a timeout and an interrupt; the limit detail; the offline detail without a record;
-the cached pass, the cached failure without a new session, and the skipped line.
-
 ## t7 — Run the probe after AC-207.6 from preflight.check and headless; add --add-dir; seams for the tests
 
-**Files:** scripts/cplat/preflight.py, scripts/cplat/headless.py, tests/cplat/conftest.py, tests/cplat/probe_stream.py, tests/cplat/units131_support.py, tests/cplat/seam178_world.py
-**Covers:** AC-297.2, AC-297.3, AC-297.7, AC-297.8
+**Files:** scripts/cplat/preflight.py, scripts/cplat/headless.py, tests/cplat/conftest.py, tests/cplat/probe_stream.py, tests/cplat/units131_support.py, tests/cplat/seam178_world.py, scripts/cplat/preflight_subagents.py
+**Covers:** AC-297.2, AC-297.3, AC-297.7, AC-297.8, AC-297.1, AC-297.4, AC-297.5, AC-297.6
 **Goal:** every covered unattended run that starts role agents probes after its other checks passed, fails with the
 existing outcome, and records a passed probe on a later refusal stop.
 
@@ -244,3 +221,26 @@ escalated with cause `environment`, the dispatch cause, 0 invocations and $0), t
 and AC-297.8 tests pass (the probe argv equals the run's with the four changes, `--add-dir` reaches sessions and probe,
 `probe: passed` on a later refusal stop), and `devbox run test-fast` is green, so every existing preflight, headless,
 dispatch and seam test still passes.
+
+**Merged from t6 — Add preflight_subagents (the probe step, fixes, output lines, run-log section)** (t6's step tests build RunContext(session_argv=…), a t7 change in preflight.py; t6 cannot pass without it):
+
+**Files:** scripts/cplat/preflight_subagents.py
+**Covers:** AC-297.1, AC-297.2, AC-297.3, AC-297.4, AC-297.5, AC-297.6
+**Goal:** one function runs the whole probe step and returns the failure, or lets the run go on, with every line and
+log entry the spec asks for.
+
+**Implementation notes:**
+- `check(repo, command, specs, agents, run)` as the design's "The step" pseudocode. Print with `flush=True`.
+- Fixes in the design's order 1 to 4, built from `preflight_rules._refusals(repo, run.deny)`,
+  `preflight_rules._agent_rule`, `denyrules.refuses` and `preflight_rules._PATTERNS`; no `: ` inside a fix.
+- The several-refusals detail: the first refusal's detail plus ` (+<k> more refused; see the run log)`; every refusal
+  with its fix goes to `refusals` in the section.
+- While the session runs, a SIGTERM handler raises `KeyboardInterrupt`; the old handler is restored in `finally`, after
+  `clean_up` and `settle(clone, None)`.
+- The run-log section merged into `preflight` as the design says (keep `model_calls`).
+
+**Done when:** the AC-297.1 to AC-297.6 acceptance tests that call the step with the session seam pass: the `probe:`
+lines and the section; the pass line; each refusal detail with its fix and the `(+k more refused…)` tail; the repo
+unchanged after a pass, a refusal, a timeout and an interrupt; the limit detail; the offline detail without a record;
+the cached pass, the cached failure without a new session, and the skipped line.
+
