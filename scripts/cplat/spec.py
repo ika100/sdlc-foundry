@@ -4,7 +4,6 @@ A spec folder holds spec.md (what: stories, acceptance criteria AC-<NNN>.<n>, no
 design.md (how, contract) and plan.md (tasks with `covers: [AC-…]`). The slash commands do the judgement; every
 check and every state change of a spec goes through this module so it is deterministic and tested.
 `trace --chain` shows the chain from issue to environment (spec 109); `ci` warns about tests naming withdrawn or unknown criteria.
-`new --explored` marks a spec made from an explore handoff and `discard` drops such a draft before it is committed (spec 188).
 """
 from __future__ import annotations
 
@@ -337,8 +336,6 @@ def check(spec: Spec, *, require: str | None = None, shape: str | None = None) -
         errs.append(f"spec.md: status must be one of {STATUSES}")
     if meta.get("priority") not in PRIORITIES:
         errs.append(f"spec.md: priority must be one of {sorted(PRIORITIES)}")
-    if "explored" in meta and not isinstance(meta["explored"], bool):
-        errs.append("spec.md: explored must be true or false")
     errs += envlimit.field_errors(meta)          # spec 190: the environments the spec's behaviour may run in
     import spec_ux
     errs += spec_ux.field_errors(meta) + spec_ux.file_errors(spec)   # spec 219: the ux field and ux.md
@@ -1103,7 +1100,7 @@ def branch_from_origin(root: Path, name: str) -> str:
 
 
 def new(root: Path, title: str, *, shape: str | None, priority: str, tracks: list[int], parent: str | None,
-        explored: bool = False, priority_line: str | None = None, roadmap: str | None = None,
+        priority_line: str | None = None, roadmap: str | None = None,
         branch: str | None = None, notes: list[str] | None = None) -> Spec:
     """`branch`: a prefix; the spec's own branch <prefix><spec_id> is created from origin/<default> before anything is written."""
     import specnumbers
@@ -1124,8 +1121,6 @@ def new(root: Path, title: str, *, shape: str | None, priority: str, tracks: lis
         meta["shape"] = shape
     if tracks:
         meta["tracks"] = tracks
-    if explored:
-        meta["explored"] = True
     if parent:
         meta["parent"] = parent
     if roadmap:
@@ -1415,7 +1410,7 @@ def summary(root: Path, spec: Spec) -> dict:
             "priority": spec.meta.get("priority", ""), **_priority_fields(spec), "acs": len(spec.active_acs()),
             "open_questions": len(spec.open_questions()), "assumptions": len(spec.assumptions()), "tasks": len(tasks),
             "tasks_done": sum(1 for t in tasks if t.get("done")), "tracks": spec.meta.get("tracks") or [],
-            "explored": spec.meta.get("explored") is True, "environments": envlimit.allowed(spec.meta),
+            "environments": envlimit.allowed(spec.meta),
             "next": next_step(spec), "path": str(spec.dir.relative_to(root))}
 
 
@@ -1505,7 +1500,7 @@ def detail(root: Path, spec: Spec, shape: str | None) -> dict:
 
 def broken_summary(root: Path, b: BrokenSpec) -> dict:
     return {"id": b.id, "title": "", "status": "broken", "priority": "", "priority_state": "unset", "priority_reason": "", "acs": 0, "open_questions": 0,
-            "tasks": 0, "tasks_done": 0, "tracks": [], "explored": False, "environments": None, "next": f"fix {b.rel} line {b.line}: {b.hint}",
+            "tasks": 0, "tasks_done": 0, "tracks": [], "environments": None, "next": f"fix {b.rel} line {b.line}: {b.hint}",
             "path": str(b.dir.relative_to(root))}
 
 
@@ -1744,13 +1739,10 @@ def main(argv: list[str]) -> int:
     p.add_argument("--take-over", action="store_true", help="move a claim on a tracked issue to this spec (spec 082)")
     p.add_argument("--parent")
     p.add_argument("--no-shape", action="store_true", help="do not record the repo's shape")
-    p.add_argument("--explored", action="store_true", help="the spec comes from an explore handoff (spec 188)")
     p.add_argument("--roadmap", metavar="ITEM_ID", help="the item of docs/roadmap.md the spec belongs to (spec 245)")
     p.add_argument("--branch", metavar="PREFIX", help="create and switch to <PREFIX><spec_id> from a freshly fetched origin/main")
     import spec_priority
     spec_priority.add_parser(sub)
-    p = sub.add_parser("discard", help="remove a never-committed draft spec and release its claims (spec 188)")
-    p.add_argument("id")
     p = sub.add_parser("check", help="validate specs and plans (all if none given)")
     p.add_argument("ids", nargs="*")
     p.add_argument("--require", choices=list(RANK))
@@ -1837,8 +1829,6 @@ def main(argv: list[str]) -> int:
     p = sub.add_parser("migrate", help="convert STORY-NNN stories in docs/backlog.md into spec folders")
     p.add_argument("--write", action="store_true", help="without it, only show what would happen")
     ns = ap.parse_args(argv)
-    if ns.cmd == "new" and ns.explored and ns.from_plan:
-        ap.error("--explored cannot be combined with --from-plan")
     if ns.cmd == "new" and ns.roadmap and ns.from_plan:
         ap.error("--roadmap cannot be combined with --from-plan")
     root = Path(ns.repo).resolve()
@@ -1864,7 +1854,7 @@ def main(argv: list[str]) -> int:
             tracks = list(dict.fromkeys(ns.tracks or []))
             level, line = spec_priority.resolve(root, ns.priority, tracks, spec_priority.headless())
             spec = new(root, " ".join(ns.title), shape=shape, priority=level, tracks=tracks, parent=ns.parent,
-                       explored=ns.explored, priority_line=line, roadmap=ns.roadmap, branch=ns.branch, notes=notes)
+                       priority_line=line, roadmap=ns.roadmap, branch=ns.branch, notes=notes)
         print(spec.dir.relative_to(root) / "spec.md")
         for note in notes:
             print(note)
@@ -1929,15 +1919,6 @@ def main(argv: list[str]) -> int:
             print(f"ERROR: {e}", file=sys.stderr)
             print(f"  fix: {e.hint}", file=sys.stderr)
             return 1
-    if ns.cmd == "discard":
-        import spec_discard
-        try:
-            print(f"{spec_discard.discard(root, find(root, ns.id))}: discarded")
-        except PlatformError as e:      # a refusal reads like any cplat error, as `check` prints its own
-            print(f"ERROR: {e}", file=sys.stderr)
-            print(f"  fix: {e.hint}", file=sys.stderr)
-            return 1
-        return 0
     if ns.cmd == "approve":
         spec = find(root, ns.id)
         aside = approve(spec, repo_shape(root))
@@ -1954,8 +1935,8 @@ def main(argv: list[str]) -> int:
             print(f"plan.md was written for the earlier criteria and is now {aside}; re-plan with `/component:plan {spec.number}`")
         return 0
     if ns.cmd == "related":   # a bounded list instead of `list --all`, whose size grows with every spec
-        import explore
-        rows = explore.find_specs(root, explore.words(" ".join(ns.topic)), set())[:max(ns.limit, 0)]
+        import spec_related
+        rows = spec_related.find_specs(root, spec_related.words(" ".join(ns.topic)), set())[:max(ns.limit, 0)]
         print(json.dumps(rows, indent=2) if ns.json else "\n".join(f"{r['id']}  {r['status']}  {r['title']}" for r in rows))
         return 0
     if ns.cmd == "show":

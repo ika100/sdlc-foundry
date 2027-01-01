@@ -160,7 +160,7 @@ def fake_uv(tmp_path: Path) -> tuple[dict[str, str], Path]:
     bin_dir.mkdir()
     (bin_dir / "uv").write_text(with_prelude(f'#!/bin/sh\necho "$*" >> "{log}"\n'))
     (bin_dir / "uv").chmod(0o755)
-    return clean_env(PATH=f"{bin_dir}:{os.environ['PATH']}"), log
+    return clean_env(PATH=f"{bin_dir}:{os.environ['PATH']}", CI="1"), log     # CI: no share of the host's workers is claimed (#1954)
 
 
 def run_recipe(repo: Repo, env: dict[str, str], name: str, *args: str) -> subprocess.CompletedProcess:
@@ -236,7 +236,7 @@ def ci_local_world(tmp_path: Path) -> tuple[Path, dict[str, str], Path]:
     for name, body in fakes.items():
         (bin_dir / name).write_text(with_prelude(f"#!/bin/sh\n{body}\n"))
         (bin_dir / name).chmod(0o755)
-    return w, clean_env(PATH=f"{bin_dir}:{os.environ['PATH']}"), log
+    return w, clean_env(PATH=f"{bin_dir}:{os.environ['PATH']}", CI="1"), log     # CI: no share of the host's workers is claimed (#1954)
 
 
 @pytest.mark.parametrize("args, select_call, site, render", [

@@ -150,7 +150,7 @@
   <g class="n c"><rect x="1002" y="286" width="88" height="48" rx="6"/><text class="t" x="1046" y="306">ship land</text><text class="s" x="1046" y="321">merge on green</text></g>
   <g class="n c"><rect x="1114" y="286" width="88" height="48" rx="6"/><text class="t" x="1158" y="306">ship deploy</text><text class="s" x="1158" y="321">dev + smoke</text></g>
   <g class="n c"><rect x="1226" y="286" width="88" height="48" rx="6"/><text class="t" x="1270" y="306">staging</text><text class="s" x="1270" y="321">pin + smoke</text></g>
-  <g class="n c"><rect x="1338" y="286" width="88" height="48" rx="6"/><text class="t" x="1382" y="306">cplat instance promote</text><text class="s" x="1382" y="321">pin tag PR</text></g>
+  <g class="n c"><rect x="1338" y="286" width="88" height="48" rx="6"/><text class="t" x="1382" y="306">promote</text><text class="s" x="1382" y="321">pin tag PR</text></g>
   <!-- GitHub, gitops, Argo -->
   <g class="n e"><rect x="106" y="391" width="88" height="48" rx="6"/><text class="t" x="150" y="411">GitHub issue</text><text class="s" x="150" y="426">any repo</text></g>
   <g class="n e"><rect x="218" y="391" width="88" height="48" rx="6"/><text class="t" x="262" y="411">Spec PR</text><text class="s" x="262" y="426">draft → merged</text></g>

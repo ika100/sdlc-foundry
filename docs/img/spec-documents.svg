@@ -51,19 +51,19 @@
 <text x="34" y="256" class="sm" text-anchor="start">comments on it at each milestone.</text>
 <rect x="20" y="275" width="270" height="75" rx="8" class="card"/>
 <rect x="20" y="275" width="5" height="75" rx="2" class="barp"/>
-<text x="34" y="295" class="ttl" text-anchor="start">Exploration (optional)</text>
+<text x="34" y="295" class="ttl" text-anchor="start">Conversation (optional)</text>
 <rect x="190.0" y="283" width="92.0" height="16" rx="8" class="tagp"/>
-<text x="236.0" y="295" class="tagpt" text-anchor="middle">person + agent</text>
-<text x="34" y="313" class="sm" text-anchor="start">/component:explore: a conversation on</text>
-<text x="34" y="328" class="sm" text-anchor="start">behaviour and constraints. Ends in a</text>
-<text x="34" y="343" class="sm" text-anchor="start">DECIDED block; no file is written.</text>
+<text x="236.0" y="295" class="tagpt" text-anchor="middle">person</text>
+<text x="34" y="313" class="sm" text-anchor="start">Talk the topic through in the chat,</text>
+<text x="34" y="328" class="sm" text-anchor="start">then run /component:spec with what</text>
+<text x="34" y="343" class="sm" text-anchor="start">you decided.</text>
 <rect x="20" y="362" width="270" height="75" rx="8" class="card"/>
 <rect x="20" y="362" width="5" height="75" rx="2" class="barr"/>
 <text x="34" y="382" class="ttl" text-anchor="start">Existing specs and ADRs</text>
 <rect x="232.0" y="370" width="50.0" height="16" rx="8" class="tagr"/>
 <text x="257.0" y="382" class="tagrt" text-anchor="middle">context</text>
 <text x="34" y="400" class="sm" text-anchor="start">docs/specs/ and docs/adr/, matched to</text>
-<text x="34" y="415" class="sm" text-anchor="start">the topic in an exploration, so a spec</text>
+<text x="34" y="415" class="sm" text-anchor="start">the topic by cplat spec related, so a spec</text>
 <text x="34" y="430" class="sm" text-anchor="start">doesn't contradict an accepted one.</text>
 <rect x="20" y="449" width="270" height="75" rx="8" class="card"/>
 <rect x="20" y="449" width="5" height="75" rx="2" class="bara"/>

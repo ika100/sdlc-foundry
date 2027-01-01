@@ -61,7 +61,7 @@ The levels below are read from the documentation and the source, not measured in
 
 | Phase | sdlc-foundry | BMad Method |
 |---|---|---|
-| Requirements | **L2** `explore`, **L3** `spec` | **L2** Analyst, **L3** PM writes the PRD |
+| Requirements | **L3** `spec` | **L2** Analyst, **L3** PM writes the PRD |
 | Planning | **L3** `plan`, close to L4 | **L3** architecture review and story breakdown |
 | Build | **L4** `build`, `fix` | **L3** full route, **L4** one-shot route and `bmad-build-auto` |
 | Review and QA | **L4** verification rounds inside `build` and `ship` | **L3** interactive code review, **L4** opt-in non-interactive |
@@ -80,7 +80,7 @@ The controls the paper asks for at each level:
 
 | Level: control | sdlc-foundry | BMad Method |
 |---|---|---|
-| **L2:** take over and edit | Yes: explore and spec are dialogues | Yes: every planning step is a dialogue |
+| **L2:** take over and edit | Yes: spec is a dialogue | Yes: every planning step is a dialogue |
 | **L3:** pause, change, resume | Yes: amend and approve a spec; runs resume from checkpoints | Yes: checkpoints with approve and continue |
 | **L4:** approvals set in advance | Yes: spec approval, `--no-merge`, `gates.approve_specs` | Partly: per skill and route |
 | **L4:** blockers escalated | Yes: a cause and a suggested answer | Yes: `blocked` with a reason |

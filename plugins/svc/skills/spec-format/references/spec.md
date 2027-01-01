@@ -12,7 +12,6 @@ shape: service-python              # the repo's shape (omitted in a repo without
 tracks: [42]                       # optional: GitHub issues this spec answers
 parent: acme/shop-gitops:012-checkout   # optional: the system spec this component's spec is a slice of
 environments: [dev]                # optional: promotion refuses other environments
-explored: true                     # optional: set by `cplat spec new --explored`, never by hand
 ux: needed                         # optional, website specs: needed | none; without it, criteria naming a visible element mean needed
 docs: needed                       # optional, service specs: needed | none; without it, `cplat spec docs` decides from the criteria
 roadmap: offline-mode              # optional: an item of the repo's docs/roadmap.md
@@ -77,7 +76,7 @@ A spec decides by default and asks only what may not be decided by default, so t
 
 - **Assumptions:** every decision with a sensible default (a limit, a format, an order, a status code, a wording, a small scope call) is taken, written into the criteria and listed as `- **A<n>** <decision> (other option: <…>; affects AC-…)`. The user approves them together with the spec. A changed assumption is struck through with the date and the new decision, never deleted, because the user approved the old one.
 - **Open questions** are only: (a) security, access or secrets; (b) money: paid services, quotas, cost limits; (c) deleting, migrating or exposing existing data; (d) a request so ambiguous that the default may build the wrong feature. Write each with a **suggested answer** and what it affects, so that the user can answer in one word.
-- **Notes for the architect** (optional section, after Assumptions): non-binding hints from an exploration, no criteria and not in the hash, because they are advice and not a contract. An assumption decided in an exploration ends with `(decided in explore)`.
+- **Notes for the architect** (optional section, after Assumptions): non-binding hints from the request, no criteria and not in the hash, because they are advice and not a contract.
 - Answered questions are struck through, the answer folded into a criterion or non-goal. `cplat spec approve` refuses while an unstruck question remains; assumptions block nothing.
 
 ## Amending

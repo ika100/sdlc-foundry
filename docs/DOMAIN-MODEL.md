@@ -233,8 +233,8 @@ Every command names the thing it acts on. The same verbs work for a system and f
 
 | Noun | Verbs |
 |---|---|
-| `system` | `new` · `set` · `status` · `explore` · `spec` · `plan` · `ship` · `restore` · `autonomy` |
-| `component` | `new` · `add` · `set` · `remove` (`add` and `set` take `--provides` and `--consumes`) · `explore` · `spec` · `plan` · `build` · `verify` · `check` · `ship` · `fix` · `release` |
+| `system` | `new` · `set` · `status` · `spec` · `plan` · `ship` · `restore` · `autonomy` |
+| `component` | `new` · `add` · `set` · `remove` (`add` and `set` take `--provides` and `--consumes`) · `spec` · `plan` · `build` · `verify` · `check` · `ship` · `fix` · `release` |
 | `api` | `list` |
 | `resource` | `add` · `remove` · `backup` · `restore` · `query` · `upgrade` |
 | `cluster` | `new` · `add` · `remove` · `promote` (`/cluster:new`, `/cluster:add`, `/cluster:remove`, `/cluster:promote <name>`) |
